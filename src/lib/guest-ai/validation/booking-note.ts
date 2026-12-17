@@ -7,14 +7,133 @@
  * dentro da janela da reserva recém-feita (`stay.bookedMinutesAgo`, só preenchido nas primeiras 3 h), uma resposta
  * cuja própria decisão diz que o hóspede não perguntou, não pediu e não alterou nada vira silêncio.
  *
- * Nunca silencia: pergunta (qualquer `?` na mensagem atual, inclusive "tudo bem?"), mídia, pedido, problema, emergência, alteração formal
+ * Nunca silencia: pergunta (qualquer `?` na mensagem atual, inclusive "tudo bem?", ou palavra de pergunta sem `?`), mídia,
+ * marcador léxico (`BOOKING_NOTE_BLOCKERS`), pedido, problema, emergência, alteração formal
  * (inclui anunciar algo que muda as condições, como pet ou mais pessoas), encaminhamento, compromisso,
  * credencial ou marco de hospitalidade. Função pura.
  */
 import { decisionSignals, type ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import type { HistoryResult } from "@/lib/guest-ai/history";
+import { normalizeText } from "@/lib/guest-ai/ops/lexical";
 
-const NOTE_ONLY_INTENTS = new Set(["acknowledgment", "other"]);
+/**
+ * M7.5.1 (GUEST-BOOKING-CONFIRMATION-SILENCE-01, parecer do GPT de 16/12): o silêncio não depende mais do RÓTULO do
+ * modelo. Antes, a nota só silenciava se o modelo dissesse `acknowledgment`/`other`; a sonda mostrou que "Boa noite!
+ * Chegamos na sexta, eu e minha esposa. Obrigado" rotulada `informational_query`, ou sem intenção, era respondida.
+ * Agora: o modelo pode IMPEDIR o silêncio (pedido, problema, emergência, alteração, encaminhamento, compromisso,
+ * credencial, marco), mas não é a única autoridade para concedê-lo; quem concede é o texto do turno, sem `?`, sem
+ * mídia e sem nenhum marcador léxico de pedido, alteração, problema, emergência, credencial ou pergunta sem ponto
+ * (lista conservadora abaixo; na dúvida, responde).
+ */
+const MODEL_BLOCKING_INTENTS = new Set(["operational_request", "problem_report", "emergency", "formal_change_request"]);
+
+const W = (words: string[]) => new RegExp(`(?:^|[^a-z0-9'])(?:${words.join("|")})(?=$|[^a-z0-9'])`);
+
+/** Pedido, pergunta sem `?`, alteração, problema, emergência ou credencial: nunca é só nota. */
+export const BOOKING_NOTE_BLOCKERS = W([
+  // pedido
+  "precis[a-z]*",
+  "necessit[a-z]*",
+  "gostari[a-z]*",
+  "queria(?:mos)?",
+  "quero",
+  "queremos",
+  "poderi[a-z]*",
+  "podem",
+  "pode (?:me|nos|mandar|enviar|passar|deixar|liberar|confirmar|verificar|ver|avisar|informar|reservar|separar|providenciar|colocar)",
+  "tem como",
+  "teria como",
+  "seria possivel",
+  "e possivel",
+  "da (?:pra|para)",
+  "favor",
+  "por gentileza",
+  "solicit[a-z]*",
+  "ped(?:ir|imos|ido|indo)",
+  "aguard[a-z]*",
+  "(?:me|nos) (?:manda|mande|envia|envie|passa|passe|informa|informe|diga|diz|fala|fale|avisa|avise|explica|explique|ajuda|ajude)",
+  "extras?",
+  "adiciona(?:l|is)",
+  "providenci[a-z]*",
+  // pergunta sem ponto de interrogação
+  "duvidas?",
+  "saber",
+  "qual",
+  "quais",
+  "quando",
+  "onde",
+  "como",
+  "que horas",
+  "quant[oa]s?",
+  "sera que",
+  // alteração / o que muda as condições
+  "alter[a-z]*",
+  "mud[a-z]*",
+  "troc[a-z]*",
+  "cancel[a-z]*",
+  "antecip[a-z]*",
+  "adi(?:ar|amos|ou)",
+  "estend[a-z]*",
+  "prorrog[a-z]*",
+  "levar",
+  "levaremos",
+  "levamos",
+  "levando",
+  "pets?",
+  "cachorr[a-z]*",
+  "cao",
+  "caes",
+  "gat[oa]s?",
+  "animal",
+  "animais",
+  "visita[a-z]*",
+  "festa",
+  "evento",
+  "mais (?:um|uma|dois|duas|tres|\\d+) (?:pessoas?|hospedes?|adultos?|criancas?|noites?|diarias?)",
+  "late check[- ]?out",
+  "early check[- ]?in",
+  "check[- ]?in antecipado",
+  "check[- ]?out tardio",
+  "(?:chegar|entrar) (?:mais )?cedo",
+  "sair (?:mais )?tarde",
+  // problema / emergência
+  "problemas?",
+  "nao (?:consig[a-z]*|consegu[a-z]*|funcion[a-z]*|abr[a-z]*|entr[a-z]*|recebi|recebemos|achei|encontr[a-z]*)",
+  "quebr[a-z]*",
+  "urgen[a-z]*",
+  "emergenc[a-z]*",
+  "socorro",
+  "ajuda[a-z]*",
+  "acidente",
+  "hospital",
+  "policia",
+  "medic[oa]",
+  "vazament[a-z]*",
+  "reclam[a-z]*",
+  "reembols[a-z]*",
+  "estorn[a-z]*",
+  "cobran[a-z]*",
+  "cobrad[oa]",
+  // credencial / acesso
+  "senhas?",
+  "codigos?",
+  "chaves?",
+  "acesso",
+  "cofre",
+  "fechadura",
+  "wi-?fi",
+  "endereco",
+  "localizacao",
+  "instruc[a-z]*",
+]);
+
+/** O texto, sozinho, é só nota (sem `?`, sem marcador)? */
+export function bookingNoteOnlyText(text: string): boolean {
+  if (text.includes("?")) return false;
+  const t = normalizeText(text);
+  if (t.trim().length === 0) return false;
+  return !BOOKING_NOTE_BLOCKERS.test(t);
+}
 
 
 /** Mensagens do hóspede que formam o turno atual (as últimas, depois da última fala de outra pessoa). */
@@ -37,12 +156,13 @@ export function bookingNoteSilence(
   // contrato sem `shouldReply` (v1) não admite silêncio
   if (d.shouldReply === undefined || d.strategy === "silence" || d.reply.trim().length === 0) return d;
   const sig = decisionSignals(d);
-  if (sig.intents.length === 0 || !sig.intents.every((i) => NOTE_ONLY_INTENTS.has(i))) return d;
+  // o modelo pode impedir o silêncio; o rótulo de nota não é mais exigido (M7.5.1)
+  if (sig.intents.some((i) => MODEL_BLOCKING_INTENTS.has(i))) return d;
   if (d.handoff.needed || d.commitments.length > 0 || d.credentialIntent !== "none") return d;
   if (sig.formalChangeRequests.length > 0 || sig.hospitalityMilestone !== null) return d;
   const current = currentGuestEntries(p.history);
   if (current.length === 0) return d;
-  if (current.some((e) => e.media !== null || e.text.includes("?"))) return d;
+  if (current.some((e) => e.media !== null || !bookingNoteOnlyText(e.text))) return d;
   return {
     ...d,
     strategy: "silence",

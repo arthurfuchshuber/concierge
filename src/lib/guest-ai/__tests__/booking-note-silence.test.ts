@@ -65,7 +65,6 @@ describe("nota no ato da reserva vira silêncio (casos Simone e Felipe, 17/11/20
   });
 
   it.each([
-    ["pergunta informativa", { intents: ["informational_query"] }],
     ["pedido", { intents: ["operational_request"] }],
     ["alteração (pet, mais pessoas)", { intents: ["formal_change_request"], formalChangeRequests: ["guest_count"] }],
     ["encaminhamento", { handoff: { needed: true, question: "?", urgency: "normal" } }],
@@ -73,6 +72,10 @@ describe("nota no ato da reserva vira silêncio (casos Simone e Felipe, 17/11/20
     ["credencial", { credentialIntent: "would_deliver" }],
   ])("nunca silencia %s", (_n, over) => {
     expect(bookingNoteSilence(reply(over as Partial<ModelDecision>), { bookedMinutesAgo: 1, history: hist(NOTA) }).strategy).not.toBe("silence");
+  });
+
+  it("M7.5.1: rótulo 'informational_query' numa nota sem pergunta não impede mais o silêncio (o texto decide)", () => {
+    expect(bookingNoteSilence(reply({ intents: ["informational_query"] } as Partial<ModelDecision>), { bookedMinutesAgo: 1, history: hist(NOTA) }).strategy).toBe("silence");
   });
 
   it("mensagem com foto não é silenciada", () => {
