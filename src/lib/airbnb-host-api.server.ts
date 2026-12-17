@@ -95,34 +95,48 @@ export async function fetchAirbnbNightlyPrices(
  */
 export function describeCalendarShape(raw: unknown): Record<string, unknown> | null {
   if (!raw || typeof raw !== "object") return null;
+  // Nomes de campo vêm da origem: só entram se parecem NOME de esquema (letras minúsculas e "_", sem dígitos, ≤32).
+  // Chave dinâmica (data, identificador, número) nunca é gravada: só entra na contagem `keysIgnored`.
+  let keysIgnored = 0;
+  const safe = (k: string): string | null => {
+    if (/^[a-z]+(?:_[a-z]+){0,3}$/.test(k) && k.length <= 32) return k;
+    keysIgnored += 1;
+    return null;
+  };
   const r = raw as Record<string, unknown>;
   const cal = r["calendar"] && typeof r["calendar"] === "object" ? (r["calendar"] as Record<string, unknown>) : null;
   const where = cal?.["days"] ? "calendar.days" : cal?.["calendar_days"] ? "calendar.calendar_days" : r["calendar_days"] ? "calendar_days" : r["days"] ? "days" : null;
   const days = (cal?.["days"] ?? cal?.["calendar_days"] ?? r["calendar_days"] ?? r["days"]) as unknown;
-  const topKeys = Object.keys(r).slice(0, 20);
-  if (!Array.isArray(days)) return { topKeys, container: where, days: null };
+  const topKeys = Object.keys(r)
+    .slice(0, 20)
+    .map(safe)
+    .filter((k): k is string => k !== null);
+  if (!Array.isArray(days)) return { topKeys, container: where, days: null, keysIgnored };
   const keyShape = (o: unknown, depth = 0): Record<string, string> => {
     const out: Record<string, string> = {};
     if (!o || typeof o !== "object" || depth > 3) return out;
     for (const [k, v] of Object.entries(o as Record<string, unknown>).slice(0, 40)) {
+      const name = safe(k);
+      if (name === null) continue;
       if (v && typeof v === "object" && !Array.isArray(v)) {
-        out[k] = "object";
-        for (const [ik, it] of Object.entries(keyShape(v, depth + 1))) out[`${k}.${ik}`] = it;
-      } else out[k] = Array.isArray(v) ? "array" : v === null ? "null" : typeof v;
+        out[name] = "object";
+        for (const [ik, it] of Object.entries(keyShape(v, depth + 1))) out[`${name}.${ik}`] = it;
+      } else out[name] = Array.isArray(v) ? "array" : v === null ? "null" : typeof v;
     }
     return out;
   };
   const presence: Record<string, number> = {};
   const types: Record<string, string> = {};
-  const currencies = new Set<string>();
+  const codes = new Set<string>();
   const walkCurrency = (o: unknown, depth = 0) => {
     if (!o || typeof o !== "object" || depth > 3) return;
     for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
-      if (/currency/i.test(k) && typeof v === "string" && /^[A-Z]{3}$/.test(v)) currencies.add(v);
+      if (/currency/i.test(k) && typeof v === "string" && /^[A-Z]{3}$/.test(v)) codes.add(v);
       else if (v && typeof v === "object") walkCurrency(v, depth + 1);
     }
   };
-  for (const d of days.slice(0, 400)) {
+  const sample = days.slice(0, SHAPE_SAMPLE_DAYS);
+  for (const d of sample) {
     for (const [k, t] of Object.entries(keyShape(d))) {
       presence[k] = (presence[k] ?? 0) + 1;
       types[k] = t;
@@ -133,11 +147,15 @@ export function describeCalendarShape(raw: unknown): Record<string, unknown> | n
     topKeys,
     container: where,
     dayCount: days.length,
+    sampledDays: sample.length,
     dayKeys: Object.fromEntries(Object.entries(presence).map(([k, n]) => [k, { n, type: types[k] }])),
-    currencyCodes: [...currencies].slice(0, 5),
+    // padrão de três letras maiúsculas sob chave com "currency": NÃO é validado contra a lista ISO 4217
+    currencyLikeCodes: [...codes].slice(0, 5),
+    keysIgnored,
     priceKeysPresent: PRICE_KEYS.filter((k) => Object.keys(presence).some((p) => p === k || p.endsWith(`.${k}`))),
   };
 }
+const SHAPE_SAMPLE_DAYS = 400;
 
 let lastShapeAt = 0;
 /** Grava UM evento de forma por hora por processo (melhor esforço; nunca atrapalha a leitura). */
