@@ -213,9 +213,8 @@ export const recordAssistantAction = createServerFn({ method: "POST" })
     // Não-repúdio (GOVERNANCE.md, Pilar 2): ação confirmada pela pessoa fica na trilha com o usuário logado.
     // M7.5.10: `audit_logs` só aceita INSERT do service role (RLS); com a sessão da pessoa a linha era recusada em
     // silêncio. O gravador central grava pelo service role DEPOIS da ação autorizada e nunca derruba a conversa.
-    const { writeAuditLog } = await import("@/lib/audit-log.server");
-    await writeAuditLog("assistente", {
-      user_id: context.userId,
+    const { writeAssistantAudit } = await import("@/lib/audit-log.server");
+    await writeAssistantAudit(context, "assistente", {
       action: "assistant_action_executed",
       table_name: "assistant_thread",
       record_id: data.threadId,

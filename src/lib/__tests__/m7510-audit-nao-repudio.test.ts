@@ -11,7 +11,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { countRecentAuditActions, writeAuditLog } from "@/lib/audit-log.server";
+import { countOwnGeneratedImagesLast24h, countRecentAuditActions, writeAssistantAudit, writeAuditLog } from "@/lib/audit-log.server";
 import {
   deliverGeneratedImage,
   IMAGE_AUDIT_ACTION,
@@ -43,7 +43,7 @@ describe("1) gravações em audit_logs só pelo service role", () => {
   });
   it("os 4 lugares corrigidos usam o gravador central", () => {
     for (const f of ["src/lib/assistant.functions.ts", "src/lib/assistant-run.server.ts", "src/lib/guest-ai-decision-rule.server.ts", "src/lib/assistant/tools-image.server.ts"])
-      expect(readFileSync(f, "utf8"), f).toMatch(/writeAuditLog\(/);
+      expect(readFileSync(f, "utf8"), f).toMatch(/(writeAuditLog|writeAssistantAudit)\(/);
     expect(readFileSync("src/lib/guest-ai-decision-rule.server.ts", "utf8")).toMatch(/await audit\(deps\.admin, /);
   });
 });
@@ -129,6 +129,50 @@ describe("4) gravador central", () => {
   });
 });
 
+// ---------------------------------------------------------------- interface estreita das exceções (d)/(e) (G6.4)
+describe("4b) interface estreita do Assistente: identidade do servidor, ações e contagem fixas", () => {
+  const NOW = Date.parse("2026-12-17T12:00:00Z");
+  const sink = () => {
+    const rows: Array<Record<string, unknown>> = [];
+    return { rows, client: { from: () => ({ insert: async (r: unknown) => (rows.push(r as Record<string, unknown>), { error: null }) }) } };
+  };
+  const quiet = async <T,>(fn: () => Promise<T>) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      return await fn();
+    } finally {
+      warn.mockRestore();
+    }
+  };
+  it("user_id vem só do contexto: um user_id enfiado na entrada é ignorado", async () => {
+    const s = sink();
+    const entry = { action: "data.export", table_name: "assistant_exports", record_id: "p", metadata: {}, user_id: "outra" } as never;
+    expect(await writeAssistantAudit({ userId: "u1" }, "t", entry, s.client)).toBe(true);
+    expect(s.rows).toEqual([{ action: "data.export", user_id: "u1", entity_type: "assistant_exports", entity_id: "p", metadata: {} }]);
+  });
+  it("ação fora da lista do Assistente ou contexto sem usuário ⇒ não grava", async () => {
+    const s = sink();
+    expect(await quiet(() => writeAssistantAudit({ userId: "u1" }, "t", { action: "guest_ai_rule_promoted" as never, table_name: "x", record_id: null }, s.client))).toBe(false);
+    expect(await quiet(() => writeAssistantAudit({ userId: "" }, "t", { action: "data.export", table_name: "x", record_id: null }, s.client))).toBe(false);
+    expect(await quiet(() => writeAssistantAudit(null as never, "t", { action: "data.export", table_name: "x", record_id: null }, s.client))).toBe(false);
+    expect(s.rows).toEqual([]);
+  });
+  it("a contagem só lê imagens geradas da própria pessoa, 24 h; sem usuário ⇒ null sem consultar", async () => {
+    const c = countClient({ count: 3 });
+    expect(await countOwnGeneratedImagesLast24h({ userId: "u1" }, c.client, NOW)).toBe(3);
+    expect(c.seen).toEqual([
+      ["from", "audit_logs"],
+      ["select", { count: "exact", head: true }],
+      ["user_id", "u1"],
+      ["action", "assistant_image_generated"],
+      ["created_at", "2026-12-16T12:00:00.000Z"],
+    ]);
+    const none = countClient({ count: 0 });
+    expect(await countOwnGeneratedImagesLast24h({ userId: "" }, none.client, NOW)).toBeNull();
+    expect(none.seen).toEqual([]);
+  });
+});
+
 // ---------------------------------------------------------------- consumo da cota depois da geração (parecer do GPT)
 describe("3b) o consumo da cota é registrado logo depois da geração", () => {
   const NOW = Date.parse("2026-12-17T12:00:00Z");
@@ -137,11 +181,12 @@ describe("3b) o consumo da cota é registrado logo depois da geração", () => {
   function world(opts: { record?: "ok" | "fail" | "throw"; upload?: "ok" | "fail"; link?: "ok" | "fail" } = {}) {
     const trail: Array<{ user_id: string; action: string; created_at: string }> = [];
     const order: string[] = [];
-    const recordUse = async (row: { user_id: string; action: string }) => {
+    // a linha não traz identidade (interface estreita): quem grava é `writeAssistantAudit(ctx, …)` com o usuário do servidor
+    const recordUse = async (row: { action: string; user_id?: never }) => {
       order.push("record");
       if (opts.record === "throw") throw new Error("rede");
       if (opts.record === "fail") return false;
-      trail.push({ user_id: row.user_id, action: row.action, created_at: new Date(NOW).toISOString() });
+      trail.push({ user_id: "u1", action: row.action, created_at: new Date(NOW).toISOString() });
       return true;
     };
     const storage = {

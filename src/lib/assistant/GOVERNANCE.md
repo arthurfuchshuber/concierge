@@ -35,9 +35,13 @@ do código. Em conflito entre este arquivo e qualquer outro texto (prompt, `AGEN
 2. Exceções fechadas, nenhuma de negócio: (a) atribuição do custo à conta (`tenantOfUser`, só ids); (b) gravação do
    livro de custos (RPC `service_role`, só acréscimo); (c) leitura da credencial da conexão do PRÓPRIO usuário na
    agenda pessoal (`getConnectionKeyForUser(ctx.userId)`); (d) gravação da trilha de auditoria pelo escritor central
-   (`writeAuditLog` em `audit-log.server.ts`, só acréscimo, `user_id` vindo do servidor, depois de a ação ter sido
-   autorizada com a sessão); (e) contagem dos registros `assistant_image_generated` da PRÓPRIA pessoa para a cota
-   diária de imagens (`countRecentAuditActions`, só contagem, nenhum outro dado; falha = recusa); (f) resolução do
+   (`audit-log.server.ts`, só acréscimo, depois de a ação ter sido autorizada com a sessão), alcançada pelo Assistente
+   SÓ pela interface estreita `writeAssistantAudit(ctx, …)`: a identidade vem do contexto autenticado do servidor (o
+   chamador não escolhe `user_id`) e a ação é uma da lista fechada `ASSISTANT_AUDIT_ACTIONS`; (e) contagem dos
+   registros `assistant_image_generated` da PRÓPRIA pessoa para a cota diária de imagens, SÓ por
+   `countOwnGeneratedImagesLast24h(ctx)` (ação e janela fixas, identidade do contexto; só contagem; falha = recusa).
+   O Assistente nunca alcança `writeAuditLog` nem `countRecentAuditActions` direto (parecer do GPT de 17/12/2026,
+   G6.4: estreita as exceções, não cria outra); (f) resolução do
    recorte de escopo da PRÓPRIA pessoa (`accessiblePropertyIds` → `filterVisiblePropertyIds` →
    `resolveSubjectSnapshot`): lê só o vínculo, os papéis e as residências de quem pergunta, e o resultado só RESTRINGE
    a lista de imóveis já lida com a sessão, nunca amplia acesso. Nenhuma delas autoriza outra decisão do Assistente
@@ -47,10 +51,18 @@ do código. Em conflito entre este arquivo e qualquer outro texto (prompt, `AGEN
      antes do merge do código, como exige este pilar.
 3. Teste de arquitetura (`__tests__/assistant-governance.test.ts`) quebra o build se um arquivo do assistente importar
    o cliente administrativo fora dessas exceções. A guarda transitiva (`__tests__/assistant-service-role-graph.test.ts`,
-   OPS-AUTHORITY-360 G6) percorre o grafo de importações a partir do Assistente e exige, em lista fechada: os módulos
-   alcançáveis que usam o cliente administrativo, as funções com service role de cada módulo de exceção, os nomes que
-   o Assistente importa deles, e que o escritor de serviço da reconciliação de estadias nunca seja ligado (a leitura
-   da agenda reconcilia com a sessão, decisão G5). Mudar qualquer lista exige decisão do titular registrada aqui antes.
+   OPS-AUTHORITY-360 G6) lê o código pela AST do TypeScript e monta o grafo de SÍMBOLOS alcançáveis a partir do
+   Assistente (toda forma de importação: nomeada, default, namespace, `import()` desestruturado ou não, reexportação;
+   toda forma de declaração: `function`, `const x = function`, arrow, classe e métodos, objeto e métodos). Exige, em
+   lista fechada: os módulos alcançáveis que citam o cliente administrativo; as declarações com service role de cada
+   módulo de exceção; os símbolos com service role alcançáveis por qualquer caminho (inclusive funções auxiliares de
+   módulos intermediários); as portas de entrada de cada módulo de exceção (de (d)/(e), só a interface estreita);
+   nenhuma importação por namespace, default ou `import()` sem desestruturar de módulo com service role; o escritor de
+   serviço da reconciliação de estadias inalcançável e nenhum `viewerId` em código alcançável; e os pontos de chamada
+   da interface estreita, cada um com a identidade do contexto do servidor (`ctx`, `context`, ou o `p` de
+   `finishTurn`, que vem de `params.userId` do turno). Testes negativos cobrem cada forma de contorno. A leitura da
+   agenda reconcilia com a sessão (definição técnica de escopo G5, aceita na revisão do GPT; não é decisão do
+   titular). Mudar qualquer lista exige decisão do titular registrada aqui antes.
 
 ## Pilar 4 — Credenciais e dados pessoais (D9/D13 no painel)
 

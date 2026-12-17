@@ -85,10 +85,9 @@ async function storeExport(
   const up = await st.upload(path, bytes, { contentType: mime, upsert: false });
   if (up.error) return { erro: "Não consegui guardar o arquivo agora. Tente de novo em instantes." };
   // Fase 48: toda exportação fica na trilha de auditoria (formato e quantidade de linhas, nunca o conteúdo).
-  const { writeAuditLog } = await import("@/lib/audit-log.server");
-  await writeAuditLog("assistant-export", {
+  const { writeAssistantAudit } = await import("@/lib/audit-log.server");
+  await writeAssistantAudit(ctx, "assistant-export", {
     action: "data.export",
-    user_id: ctx.userId,
     table_name: "assistant_exports",
     record_id: path,
     metadata: { format: ext, row_count: rowCount, title: titulo.slice(0, 120) },

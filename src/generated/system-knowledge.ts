@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T01:56:59.005Z";
+export const GENERATED_AT = "2026-12-17T02:14:03.131Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8671,15 +8671,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb.functions.ts",
     "audience": [],
     "content_hash": "dbc93c369f394c0a9f6b79b55a7a7b66"
-  },
-  {
-    "doc_key": "rule:src/lib/arrival-board.server.ts:10225",
-    "kind": "rule",
-    "title": "Regra em arrival-board.server.ts",
-    "content": "H3-a (H3-N2): quem pediu, quando `supabase` é a SESSÃO de uma pessoa. Com ele, a reconciliação lê com a sessão\ne grava com o client de serviço, só nos imóveis que essa pessoa alcança. Sem ele (cron, já com o client de\nserviço), tudo roda no client recebido, como antes.",
-    "source_path": "src/lib/arrival-board.server.ts",
-    "audience": [],
-    "content_hash": "60895c342fe9467475a42576628feabc"
   },
   {
     "doc_key": "rule:src/lib/arrival-sorting.ts:195",

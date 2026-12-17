@@ -703,9 +703,10 @@ async function finishTurn(p: {
   await db.from("assistant_threads").update({ updated_at: nowIso }).eq("id", threadId);
   if (p.pendingAction) {
     // M7.5.10: gravador central (service role; a sessão da pessoa não tem INSERT em `audit_logs`).
-    const { writeAuditLog } = await import("@/lib/audit-log.server");
-    await writeAuditLog("assistente", {
-      user_id: userId,
+    // Interface estreita (Pilar 3.2 (d)): `p.userId` = `params.userId` do turno, que vem do servidor
+    // (`context.userId` da server function ou `sub` do token validado na rota de streaming).
+    const { writeAssistantAudit } = await import("@/lib/audit-log.server");
+    await writeAssistantAudit(p, "assistente", {
       action: "assistant_action_prepared",
       table_name: "assistant_thread",
       record_id: threadId,

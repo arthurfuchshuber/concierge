@@ -14,7 +14,7 @@ export const IMAGE_DAILY_LIMIT = 20;
 export const IMAGE_AUDIT_ACTION = "assistant_image_generated";
 
 // LIMITE DIÁRIO DE IMAGENS (M7.5.10, 17/12/2026): a contagem lê `audit_logs` pelo gravador central
-// (`countRecentAuditActions`, service role, `user_id` do servidor). Com a sessão da pessoa a contagem era sempre 0 (a
+// (`countOwnGeneratedImagesLast24h`, service role, identidade do contexto do servidor). Com a sessão da pessoa a contagem era sempre 0 (a
 // política de leitura é só de admin) e a gravação era recusada (sem INSERT para a sessão): o limite nunca disparava.
 // Contagem indisponível ⇒ a ferramenta recusa (fail-closed): o limite protege custo.
 // LIMITAÇÃO CONHECIDA (documentada a pedido do revisor): a contagem e a gravação não são atômicas. Pedidos
@@ -30,7 +30,8 @@ type ImageStorage = {
   upload: (path: string, body: Uint8Array, opts: { contentType: string; upsert: boolean }) => PromiseLike<{ error: unknown }>;
   createSignedUrl: (path: string, expiresIn: number) => PromiseLike<{ data: { signedUrl?: string } | null }>;
 };
-export type ImageUseRow = { user_id: string; action: string; table_name: string; record_id: string; metadata: Record<string, unknown> };
+/** Linha de uso de imagem SEM identidade: quem grava (`writeAssistantAudit`) tira o usuário do contexto do servidor. */
+export type ImageUseRow = { action: typeof IMAGE_AUDIT_ACTION; table_name: string; record_id: string; metadata: Record<string, unknown> };
 export const IMAGE_USE_NOT_RECORDED =
   "A imagem foi gerada, mas não consegui registrar o uso no limite diário, então ela não foi entregue. Tente de novo em instantes.";
 export async function deliverGeneratedImage(
@@ -43,7 +44,6 @@ export async function deliverGeneratedImage(
   const path = `${input.userId}/imagens/${new Date(now).toISOString().slice(0, 10)}-${now.toString(36)}.${ext}`;
   const recorded = await deps
     .recordUse({
-      user_id: input.userId,
       action: IMAGE_AUDIT_ACTION,
       table_name: "assistant_image",
       record_id: path,
@@ -142,8 +142,8 @@ export function buildImageAssistantTools(ctx: AssistantToolContext): AgentTool[]
         const sb = ctx.supabase as any;
 
         // limite diário por pessoa (a trilha de auditoria é a contagem, lida pelo service role)
-        const { countRecentAuditActions } = await import("@/lib/audit-log.server");
-        const used = await countRecentAuditActions(ctx.userId, IMAGE_AUDIT_ACTION, 24 * 3600_000);
+        const { countOwnGeneratedImagesLast24h } = await import("@/lib/audit-log.server");
+        const used = await countOwnGeneratedImagesLast24h(ctx);
         const refusal = imageQuotaRefusal(used);
         if (refusal) return { erro: refusal };
 
@@ -220,13 +220,13 @@ export function buildImageAssistantTools(ctx: AssistantToolContext): AgentTool[]
             erro: "O gerador não devolveu uma imagem para esse pedido (pode ter sido recusado). Reescreva a descrição.",
           };
 
-        const { writeAuditLog } = await import("@/lib/audit-log.server");
+        const { writeAssistantAudit } = await import("@/lib/audit-log.server");
         return deliverGeneratedImage(
           { userId: ctx.userId, image: data, model, prompt },
           {
             storage: sb.storage.from("assistant-exports"),
             // gravador central (service role): a sessão da pessoa não tem INSERT em `audit_logs` (M7.5.10)
-            recordUse: (row) => writeAuditLog("assistente-imagem", row),
+            recordUse: (row) => writeAssistantAudit(ctx, "assistente-imagem", row),
           },
         );
       },
