@@ -50,6 +50,8 @@ import {
 import { fetchPropertyComplex } from "@/lib/guest-ai/data/property-complex.server";
 import { fetchGuestReservationLinks } from "@/lib/guest-ai/data/guest-reservations.server";
 import { fetchReservationAlteration } from "@/lib/guest-ai/data/reservation-alteration.server";
+import { fetchFeeAuthorization, type FeeAuthorization } from "@/lib/guest-ai/data/fee-facts.server";
+import { guestMonetaryEnabled } from "@/lib/guest-ai/turn/monetary-flag";
 import type { ReservationAlteration } from "@/lib/guest-ai/reservation-alteration";
 import type { GuestReservationLinks } from "@/lib/guest-ai/reservation-relation";
 import type { PropertyComplex } from "@/lib/guest-ai/property-complex";
@@ -78,6 +80,9 @@ export interface BuilderDeps {
   fetchGuestReservationLinks?: typeof fetchGuestReservationLinks;
   /** M7.5.7.2 A4: estado do pedido de alteração na plataforma (teste). */
   fetchReservationAlteration?: typeof fetchReservationAlteration;
+  /** M7.6.4-F1: só consultado com a chave GUEST_AI_MONETARY ligada. */
+  fetchFeeAuthorization?: typeof fetchFeeAuthorization;
+  monetaryEnabled?: () => boolean;
   fetchListingFacts?: typeof fetchListingFacts;
   fetchDossierKnowledge?: typeof fetchDossierKnowledge;
   fetchSensitiveCredentials?: (grant: CredentialGrant) => Promise<GuestCredentials | null>;
@@ -296,6 +301,16 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     }
     throwIfAborted(signal);
   }
+  // M7.6.4-F1: valores comerciais autorizados (taxas). Chave desligada = nenhuma leitura, nenhum campo novo.
+  let monetary: FeeAuthorization | null = null;
+  if ((deps.monetaryEnabled ?? guestMonetaryEnabled)()) {
+    try {
+      monetary = await (deps.fetchFeeAuthorization ?? fetchFeeAuthorization)(turn, { now: t0 }, { db });
+    } catch {
+      monetary = { status: "unavailable", authorized: [] };
+    }
+    throwIfAborted(signal);
+  }
   // Chamados de ocorrência abertos (15/11/2026): leitura de melhor esforço, nunca derruba o contexto.
   let incidents: IncidentView[] = [];
   try {
@@ -406,6 +421,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     calendar,
     ...(otherReservations ? { otherReservations } : {}),
     ...(reservationAlteration ? { reservationAlteration } : {}),
+    ...(monetary ? { monetary } : {}),
     audiences,
     access: {
       credentialsAllowed: policy.allowed && credentials !== null,
