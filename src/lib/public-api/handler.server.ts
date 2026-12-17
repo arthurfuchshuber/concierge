@@ -54,6 +54,18 @@ export function todayIso(nowMs: number = Date.now()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(nowMs));
 }
 
+/** Período máximo do resumo de repasses, em dias. */
+export const PAYOUT_SUMMARY_MAX_DAYS = 366;
+
+/** Período do resumo de repasses: padrão últimos 30 dias até hoje; `to` inclusivo; no máximo 366 dias. */
+export function payoutSummaryRange(params: URLSearchParams, nowMs: number = Date.now()): { from: string; to: string } {
+  const to = isoDateParam(params, "to") ?? todayIso(nowMs);
+  const from = isoDateParam(params, "from") ?? addDays(to, -30);
+  if (from > to) throw new ApiInputError('"to" deve ser igual ou posterior a "from".');
+  if (daysBetween(from, to) > PAYOUT_SUMMARY_MAX_DAYS) throw new ApiInputError(`O período máximo é de ${PAYOUT_SUMMARY_MAX_DAYS} dias.`);
+  return { from, to };
+}
+
 export type ApiReadContext = {
   caller: ApiCaller;
   db: ApiDb;

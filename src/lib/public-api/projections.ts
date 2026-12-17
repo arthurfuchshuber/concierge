@@ -27,7 +27,8 @@ export const FORBIDDEN_PROPERTY_COLUMNS = [
 
 export const RESERVATION_COLUMNS =
   "id, property_id, source, status, checkin_date, checkout_date, ota_name, occupancy, guest_contacts, created_at, updated_at";
-export const RESERVATION_FINANCE_COLUMNS = "amount, currency, net_total, cleaning_fee, ota_commission";
+export const RESERVATION_FINANCE_COLUMNS =
+  "amount, currency, net_total, cleaning_fee, ota_commission, cohost_payout, payout_meta:raw_payload->meta, payout_meta_attrs:raw_payload->attributes->meta";
 
 export const CLEANING_COLUMNS =
   "id, property_id, reservation_id, kind, status, done_at, concluded_at, cleaning_type, assigned_provider_id, manual, manual_date, manual_cleaning_type, updated_at";
@@ -43,7 +44,10 @@ const num = (v: unknown): number | null => {
 const int = (v: unknown): number => Math.max(0, Math.trunc(num(v) ?? 0));
 const obj = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : {});
 
-export function projectProperty(row: Row) {
+/** Rótulos internos de quem administra o anúncio (sem e-mail, telefone ou documento). */
+export type PropertyHosts = { host_label: string | null; cohost_label: string | null };
+
+export function projectProperty(row: Row, hosts: PropertyHosts = { host_label: null, cohost_label: null }) {
   return {
     id: String(row["id"]),
     name: str(row["name"]),
@@ -57,6 +61,8 @@ export function projectProperty(row: Row) {
     beds: num(row["airbnb_bed_count"]),
     bathrooms: num(row["airbnb_bathroom_count"]),
     active: row["activated_at"] != null,
+    host_label: hosts.host_label,
+    cohost_label: hosts.cohost_label,
     updated_at: str(row["updated_at"]),
   };
 }
@@ -83,7 +89,76 @@ export function reservationChannel(row: Row): string {
   return source === "airbnb" || source === "channex" ? "Airbnb" : (source ?? "outro");
 }
 
-export function projectReservation(row: Row, opts: { finance: boolean }) {
+// ---- Repasse da reserva (17/12/2026): SÓ o que a Channex guardou. Nada é estimado.
+export type PayoutRole = "host" | "cohost";
+export type PayoutRecipient = { role: PayoutRole; label: string | null; amount: number | null; percent: number | null; destination_label: string | null };
+export type Payout = {
+  destination_type: "company" | "owner" | "split" | "unknown";
+  destination_label: string | null;
+  company_amount: number | null;
+  owner_amount: number | null;
+  company_percent: number | null;
+  expected_date: string | null;
+  status: "scheduled" | "paid" | "unknown";
+  recipients: PayoutRecipient[];
+  /** `true` quando a soma de `recipients[].amount` fecha com `net_payout_total`; `false` quando não fecha; `null` sem divisão conhecida. */
+  amounts_reconciled: boolean | null;
+};
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
+
+/**
+ * Repasse de uma reserva a partir do que a Channex guardou:
+ *  - `net_total` (Repasse Líquido Total = anfitrião + coanfitrião, regra do titular de 16/12/2026);
+ *  - `cohost_payout` (`meta.cohost_payout` da Channex): parte do coanfitrião; o anfitrião é o total menos ela,
+ *    a mesma conta do quadrante financeiro da reserva no painel. Coluna vazia = divisão desconhecida (não presume);
+ *    zero = tudo para o anfitrião;
+ *  - `meta.paid_out_amount` (aviso de repasse do Airbnb): status "paid". Só `payout_notification` não basta.
+ * A Channex não informa banco, conta, data prevista nem divisão empresa/proprietário: esses campos saem `null`
+ * e `destination_type` sai "unknown".
+ */
+export function projectPayout(row: Row, hostLabel: string | null, cohostLabel: string | null): Payout {
+  const netRaw = num(row["net_total"]);
+  const net = netRaw != null && netRaw > 0 ? round2(netRaw) : null;
+  const cohostRaw = num(row["cohost_payout"]);
+  const cohost = cohostRaw != null && cohostRaw >= 0 ? round2(cohostRaw) : null;
+  const meta = { ...obj(row["payout_meta_attrs"]), ...obj(row["payout_meta"]) };
+  const paidOut = num(meta["paid_out_amount"]);
+  const pct = (amount: number | null) => (amount != null && net != null ? round2((amount / net) * 100) : null);
+  const recipient = (role: PayoutRole, amount: number | null): PayoutRecipient => ({
+    role,
+    label: role === "host" ? hostLabel : cohostLabel,
+    amount,
+    percent: pct(amount),
+    destination_label: null,
+  });
+
+  let recipients: PayoutRecipient[] = [];
+  if (net != null && cohost != null) {
+    if (cohost === 0) recipients = [recipient("host", net)];
+    else if (cohost < net) recipients = [recipient("host", round2(net - cohost)), recipient("cohost", cohost)];
+    // Não fecha (coanfitrião igual ou acima do total): devolve só o que está gravado, sem forçar a conta.
+    else recipients = [{ ...recipient("host", null), percent: null }, { ...recipient("cohost", cohost), percent: null }];
+  }
+  const known = recipients.map((r) => r.amount);
+  const reconciled =
+    recipients.length === 0 || net == null ? null : known.every((a): a is number => a != null) && near(round2(known.reduce((s, a) => s + a, 0)), net);
+
+  return {
+    destination_type: "unknown",
+    destination_label: null,
+    company_amount: null,
+    owner_amount: null,
+    company_percent: null,
+    expected_date: null,
+    status: paidOut != null && paidOut > 0 ? "paid" : "unknown",
+    recipients,
+    amounts_reconciled: reconciled,
+  };
+}
+
+export function projectReservation(row: Row, opts: { finance: boolean; hosts?: PropertyHosts }) {
   const occ = obj(row["occupancy"]);
   const adults = int(occ["adults"]);
   const children = int(occ["children"]);
@@ -114,6 +189,7 @@ export function projectReservation(row: Row, opts: { finance: boolean }) {
       net_payout_total: num(row["net_total"]),
       cleaning_fee: num(row["cleaning_fee"]),
       channel_commission: num(row["ota_commission"]),
+      payout: projectPayout(row, opts.hosts?.host_label ?? null, opts.hosts?.cohost_label ?? null),
     },
   };
 }

@@ -51,6 +51,7 @@ export const API_RESOURCES: readonly ApiResource[] = [
   { method: "PATCH", path: "/tasks/{id}", scope: "tasks:write", needs: "finance:write", what: "Conclui, reabre ou cancela a pendência", params: "status, resolution_note, amount_spent" },
   { method: "GET", path: "/banks", scope: "banks:read", what: "Bancos conectados, contas e saldos", params: "nenhum" },
   { method: "GET", path: "/banks/transactions", scope: "banks:read", what: "Extrato das contas conectadas", params: "from, to, account_id, limit, offset" },
+  { method: "GET", path: "/payouts/summary", scope: "finance:read", what: "Resumo dos repasses por destino e por anfitrião/coanfitrião", params: "from, to, property_id" },
   { method: "GET", path: "/finance/owners", scope: "finance:read", what: "Proprietários da conta, para os lançamentos", params: "nenhum" },
   { method: "GET", path: "/finance/entries", scope: "finance:read", what: "Lançamentos do financeiro dos proprietários", params: "owner_id, status, from, to, limit, offset, property_id" },
   { method: "POST", path: "/finance/entries", scope: "finance:write", what: "Cria um lançamento a receber ou a pagar", params: "owner_id, direction, description, amount, due_date, property_id, paid" },
