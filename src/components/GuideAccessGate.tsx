@@ -4,7 +4,6 @@ import { zonedTimeToUtc } from "@/lib/property-timezone";
 import { useServerFn } from "@tanstack/react-start";
 import {
   recordGuideAccess,
-  checkReservationBySlug,
   getGuideCalendarAvailability,
   validateGuideReservationCode,
 } from "@/lib/guide-access.functions";
@@ -232,7 +231,6 @@ export function GuideAccessGate({
   const themeClass = cn("sigma-public-guide", theme === "light" && "theme-light");
 
   const submit = useServerFn(recordGuideAccess);
-  const checkReservation = useServerFn(checkReservationBySlug);
   const loadAvailability = useServerFn(getGuideCalendarAvailability);
   const validateCode = useServerFn(validateGuideReservationCode);
   const [step, setStep] = useRestorableState<1 | 2>("GuideAccessGate:GuideAccessGate:step", 1, { perInstance: true });
@@ -265,13 +263,6 @@ export function GuideAccessGate({
   const [country, setCountry] = useState<Country>((prefill?.phoneCountry as Country) ?? "BR");
 
   const [loading, setLoading] = useState(false);
-  const [resCheck, setResCheck] = useState<
-    | { state: "idle" }
-    | { state: "checking" }
-    | { state: "matched"; matchType?: "reservation" | "block" }
-    | { state: "no-feed" }
-    | { state: "no-match"; suggestedCheckout?: string }
-  >({ state: "idle" });
   const [calendarAvailability, setCalendarAvailability] = useState<
     | { state: "loading" }
     | { state: "ready"; hasFeed: boolean; periods: CalendarPeriod[] }
@@ -442,43 +433,6 @@ export function GuideAccessGate({
     setCheckinPopoverOpen(false);
   };
 
-  // Cross-check with the official Airbnb reservations (soft warning)
-  useEffect(() => {
-    if (!range?.from || !range?.to) {
-      setResCheck({ state: "idle" });
-      return;
-    }
-    const checkin = format(range.from, "yyyy-MM-dd");
-    const checkout = format(range.to, "yyyy-MM-dd");
-    let cancelled = false;
-    setResCheck({ state: "checking" });
-    const t = setTimeout(() => {
-      checkReservation({
-        data: { slug, property_id: propertyId, checkin_date: checkin, checkout_date: checkout },
-      })
-        .then((r) => {
-          if (cancelled) return;
-          if (!r.hasFeed) return setResCheck({ state: "no-feed" });
-          if (r.matched)
-            return setResCheck({
-              state: "matched",
-              matchType: "matchType" in r ? r.matchType : "reservation",
-            });
-          setResCheck({
-            state: "no-match",
-            suggestedCheckout: undefined,
-          });
-        })
-        .catch(() => {
-          if (!cancelled) setResCheck({ state: "idle" });
-        });
-    }, 400);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
-  }, [range?.from, range?.to, slug, propertyId, checkReservation]);
-
   // sync vehicle rows with count
   useEffect(() => {
     setVehicles((prev) => {
@@ -543,30 +497,11 @@ export function GuideAccessGate({
       toast.error("Informe um telefone válido.");
       return false;
     }
-    if (resCheck.state === "checking") {
-      toast.error("Aguarde a validação das datas com a reserva do Airbnb.");
-      return false;
-    }
-    if (resCheck.state === "no-match") {
-      toast.error(
-        "As datas informadas não correspondem a uma reserva do Airbnb. Confira e ajuste.",
-      );
-      return false;
-    }
     return true;
   }
 
   async function finalizeSubmit() {
     if (!range?.from || !range?.to) return;
-    if (resCheck.state === "checking") {
-      toast.error("Aguarde a validação das datas com a reserva do Airbnb.");
-      return;
-    }
-    if (resCheck.state === "no-match") {
-      toast.error("As datas informadas não correspondem a uma reserva do Airbnb. Volte e ajuste.");
-      return;
-    }
-
     // Required optional fields
     const arrivalStr =
       arrivalAns === "yes" && arrivalTime.h
@@ -716,32 +651,10 @@ export function GuideAccessGate({
   }
 
   const reservationBanner =
-    resCheck.state === "matched" ? (
+    codeCheck.state === "valid" ? (
       <div className="flex items-center justify-center gap-2 rounded-[14px] border border-success/35 bg-success/[0.08] px-3.5 py-3 text-center text-[13px] font-medium text-success">
         <span aria-hidden>✓</span>
         <span>Reserva Airbnb encontrada para estas datas.</span>
-      </div>
-    ) : resCheck.state === "no-match" ? (
-      <div className="flex items-start gap-2 rounded-[14px] border border-warning/35 bg-warning/10 px-3.5 py-3 text-[12.5px] text-warning">
-        <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-        <span>
-          Não encontramos uma reserva Airbnb para estas datas.
-          {resCheck.suggestedCheckout && (
-            <>
-              {" "}
-              Sua chegada bate com uma reserva, mas a saída é{" "}
-              <b>
-                {new Date(resCheck.suggestedCheckout + "T12:00:00").toLocaleDateString("pt-BR", {
-                  day: "2-digit",
-                  month: "short",
-                })}
-              </b>
-              . Confira se digitou corretamente.
-            </>
-          )}
-          {!resCheck.suggestedCheckout &&
-            " Confira se selecionou exatamente a entrada e saída liberadas no calendário."}
-        </span>
       </div>
     ) : null;
 
