@@ -1,5 +1,5 @@
 /**
- * Etiqueta de status de cada conversa da lista de Atendimento (26/11/2026; teste temporário da CI M4.P2).
+ * Etiqueta de status de cada conversa da lista de Atendimento (26/11/2026).
  *
  * Fonte: o que a Channex nos manda (consulta, pedido de reserva, aceite/recusa)
  * e as reservas oficiais. Nada é estimado: sem dado, sem etiqueta.
