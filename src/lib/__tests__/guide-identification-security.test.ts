@@ -86,4 +86,8 @@ describe("completed guide identification", () => {
     expect(mocks.tables).toEqual(["properties"]);
     expect(mocks.header).toHaveBeenCalledWith("Cache-Control", "no-store");
   });
+  it("never exposes an unauthenticated reservation date-match oracle", async () => {
+    const guideAccess = await import("../guide-access.functions");
+    expect("checkReservationBySlug" in guideAccess).toBe(false);
+  });
 });

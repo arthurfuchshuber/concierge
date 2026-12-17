@@ -54,7 +54,7 @@ export function LandingDesktop() {
               gap: "12px",
             }}
           >
-            <Link to="/auth" className="pill-out">
+            <Link to="/auth" search={{ next: undefined }} className="pill-out">
               Entrar
             </Link>
             <a href="#contato" className="pill-in">
