@@ -35,6 +35,7 @@ import {
 import { loadConversationContext } from "@/lib/guest-ai/context/conversation-context.server";
 import { fetchConversationHistory } from "@/lib/guest-ai/data/history.server";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
+import { greetingDuringPending } from "@/lib/guest-ai/pending-interaction";
 import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-images.server";
 import { fetchGuestProfile } from "@/lib/guest-ai/data/guest-profile.server";
 import { fetchCityEvents } from "@/lib/guest-ai/data/city-events.server";
@@ -466,6 +467,8 @@ export function projectOutcome(
     imagesSent?: number;
     /** Já falamos com o hóspede há pouco: a resposta não abre com novo cumprimento. */
     greetedRecently?: boolean;
+    /** Cumprimento solto durante pendência válida nossa (M7.5.4): também não abre com novo cumprimento. */
+    pendingGreeting?: boolean;
   },
 ): Pick<
   TurnResultInput,
@@ -549,7 +552,7 @@ export function projectOutcome(
         // Pilar 3: forma do canal (letras estilizadas, Markdown, links no Airbnb); conteúdo intacto.
         // Visão: sem frase de recibo de anexo no início ("recebi sua foto"), rede de segurança do prompt.
         text: formatForChannel(
-          extra.greetedRecently ? stripOpeningGreeting(stripRoboticAck(outcome.text)) : stripRoboticAck(outcome.text),
+          extra.greetedRecently || extra.pendingGreeting ? stripOpeningGreeting(stripRoboticAck(outcome.text)) : stripRoboticAck(outcome.text),
           extra.surface,
         ),
         strategy: outcome.strategy,
@@ -1107,6 +1110,9 @@ export async function generateGuestAiTurn(
       reservationLinked,
       imagesSent: g.imagesSent,
       greetedRecently: ((h: HistoryResult | null) => !!h && h.status === "available" && greetedRecently(h.entries))(
+        history as HistoryResult | null,
+      ),
+      pendingGreeting: ((h: HistoryResult | null) => !!h && h.status === "available" && greetingDuringPending(h.entries) !== null)(
         history as HistoryResult | null,
       ),
     });

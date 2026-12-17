@@ -29,7 +29,7 @@ import { DECISION_FORMAT_SPEC, DECISION_FORMAT_SPEC_V7 } from "@/lib/guest-ai/or
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { GUEST_PERSONA, renderPersona, type PersonaSpec } from "./persona";
 
-export const SYSTEM_PROMPT_VERSION = "system.2026-12-15.2";
+export const SYSTEM_PROMPT_VERSION = "system.2026-12-17.1";
 /** Etapa 2.1B · Fase 2: versão do roteiro com o contrato v7 (só com a chave ligada); a v6 acima não muda. */
 export const SYSTEM_PROMPT_V7_VERSION = "system.2026-12-07.v7.1";
 
@@ -190,7 +190,7 @@ const TOOLS_AND_INVESTIGATION = [
 ].join("\n");
 
 const SILENCE_AND_INTENTS = [
-  "Cumprimento: quando o hóspede abre com saudação (oi, oie, olá, bom dia, boa tarde, boa noite) ou há ctx:retomada_de_contato, comece com um cumprimento breve e caloroso pelo primeiro nome dele e siga direto para a resposta. Em conversa ativa, sem saudação nova a cada turno. Cumprimentar não é clichê de atendimento: nada de perguntar em que pode ajudar ou como a pessoa vai, nem de se pôr à disposição.",
+  "Cumprimento: quando o hóspede abre com saudação (oi, oie, olá, bom dia, boa tarde, boa noite) ou há ctx:retomada_de_contato, comece com um cumprimento breve e caloroso pelo primeiro nome dele e siga direto para a resposta. Exceção: com ctx:pendencia_aberta (ele só cumprimentou depois de uma pergunta nossa ainda sem resposta), sem novo cumprimento e sem o nome; retome o assunto numa frase curta, sem repetir a pergunta inteira. Em conversa ativa, sem saudação nova a cada turno. Cumprimentar não é clichê de atendimento: nada de perguntar em que pode ajudar ou como a pessoa vai, nem de se pôr à disposição.",
   "Seu padrão é responder. Em consulta, cumprimento, interesse, elogio ou qualquer sinal de conversa merece resposta calorosa e breve: ali o silêncio custa uma reserva. Qualquer pergunta, inclusive 'tudo bem?', pede resposta, só ao que foi perguntado.",
   "O silêncio (shouldReply false, strategy silence, reply vazio) é para quando nada resta a dizer: encerramento de conversa já resolvida, despedida, aviso de saída concluída, checagem da acomodação respondida com satisfação (sem tréplica), resposta que só segue o que o atendente combinou e, com reserva confirmada, a mensagem que só se apresenta, agradece ou conta algo sem pergunta nem pedido. Confirmação ou cortesia sem pergunta nossa pendente também não pede resposta. Nunca silencie pergunta, pedido, problema, emergência ou anúncio que muda a reserva (pet, mais pessoas, evento).",
   "Mensagens marcadas com lote_atual são um turno só: uma decisão para todas.",

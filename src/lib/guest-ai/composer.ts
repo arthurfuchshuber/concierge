@@ -38,6 +38,7 @@ import { calendarFactValue } from "@/lib/guest-ai/calendar-occupancy";
 import type { ComposedPrompt, ConversationContext, UnitHandleTableLike } from "@/lib/guest-ai/orchestrator/contracts";
 import type { HistoryEntry, HistoryResult, HistoryUnavailableReason } from "./history";
 import { contactResumptionHours } from "./ack-silence";
+import { greetingDuringPending, type PendingInteraction } from "./pending-interaction";
 import { PERSONA_VERSION } from "./persona";
 import { CITY_EVENTS_TAG, CONTEXT_TAG, DOSSIER_TAG, GUEST_PROFILE_TAG, HISTORY_TAG, LIVING_DOCUMENT_TAG, SENT_AFTER_TAG, SYSTEM_PROMPT_VERSION, SYSTEM_PROMPT_V7_VERSION, buildSystemPrompt } from "./system-prompt";
 import { LEARNING_AUDIENCE, type LivingDocumentLoad } from "./learning/learning";
@@ -345,6 +346,7 @@ function buildContextData(
   unavailable: ReadonlyArray<{ secao: string; motivo: string }>,
   op: Operational | null = null,
   resumedAfterHours: number | null = null,
+  pending: PendingInteraction | null = null,
 ) {
   const g = ctx.guest;
   const facts: Fact[] = [
@@ -367,7 +369,19 @@ function buildContextData(
       : []),
   ];
   // Retomada de contato (04/12/2026, caso Carolina): horas sem mensagens antes do bloco atual do hóspede.
-  if (resumedAfterHours !== null) {
+  // Pendência válida (M7.5.4, caso L.): o hóspede só cumprimentou depois da nossa pergunta sem resposta. Retomar o
+  // assunto, sem novo cumprimento, sem o nome e sem repetir a pergunta inteira; prevalece sobre a retomada de contato.
+  if (pending) {
+    facts.push({
+      id: "ctx:pendencia_aberta",
+      valor: {
+        nossa_pergunta: guarded(pending.question, "history.pending_question"),
+        perguntada_ha_minutos: Math.floor(pending.ageMs / 60_000),
+        hospede_so_cumprimentou: true,
+      },
+      origem: "backend",
+    });
+  } else if (resumedAfterHours !== null) {
     facts.push({ id: "ctx:retomada_de_contato", valor: { horas_sem_mensagens: resumedAfterHours }, origem: "backend" });
   }
   if (op?.aiPausedByTeam) {
@@ -812,7 +826,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   const livingRefs: Array<{ ref: string; itemId: string }> = [];
   const guideIds = new Set<string>();
   try {
-    contextData = buildContextData(ctx, guarded, unavailable, input.operational ?? null, contactResumptionHours(history.entries));
+    contextData = buildContextData(ctx, guarded, unavailable, input.operational ?? null, contactResumptionHours(history.entries), greetingDuringPending(history.entries));
     contextJson = encodeDataBlock(contextData);
     // B2.5: lote declarado; sem ele, a RAJADA aparente no fim do histórico (mensagens seguidas do hóspede, ainda
     // sem resposta, terminando na atual) também é um único turno (refinamento de hospitalidade, 06/11/2026).

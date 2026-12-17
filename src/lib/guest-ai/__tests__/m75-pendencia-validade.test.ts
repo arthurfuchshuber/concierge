@@ -1,0 +1,150 @@
+/**
+ * Oráculo da M7.5.4 (GUEST-ACK-NONANSWER-01): pendência nossa com validade. Caso L.: pergunta nossa às 19:04,
+ * "Oiii" às 20:24; a IA repetiu cumprimento, nome e pergunta.
+ */
+import { describe, expect, it } from "vitest";
+import type { HistoryEntry } from "@/lib/guest-ai/history";
+import { shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
+import { PENDING_VALIDITY_MS, greetingDuringPending, pendingInteraction } from "@/lib/guest-ai/pending-interaction";
+
+const BASE = Date.parse("2026-12-10T22:04:00Z"); // 19:04 em São Paulo
+const iso = (min: number) => new Date(BASE + min * 60_000).toISOString();
+let n = 0;
+const e = (speaker: HistoryEntry["speaker"], text: string, min: number, media = false): HistoryEntry =>
+  ({
+    ref: `hist:${speaker}:h${++n}`,
+    messageId: `m${n}`,
+    speaker,
+    channel: "airbnb",
+    at: iso(min),
+    text,
+    media: media ? { kind: "image", durationMs: null, derivedText: { status: "missing" } } : null,
+    delivery: "delivered",
+    current: false,
+  }) as unknown as HistoryEntry;
+
+const Q = "Oi, Lara! Para organizarmos a limpeza: qual o horário previsto de chegada de vocês?";
+const base = (q = Q) => [e("guest", "Oi! Reservei para sexta.", -60), e("legacy_ai", q, 0)];
+
+describe("M7.5.4 · cumprimento solto durante pendência nossa", () => {
+  it.each([5, 30])("%i min depois: anti-eco cala (silêncio); não é retomada", (min) => {
+    const h = [...base(), e("guest", "Oiii", min)];
+    expect(shouldSilenceBareAck(h)).toBe(true);
+    expect(greetingDuringPending(h)).toBeNull();
+  });
+
+  it("CASO L. (80 min): pendência válida ⇒ retomada sem cumprimento, nome nem pergunta repetida", () => {
+    const h = [...base(), e("guest", "Oiii", 80)];
+    expect(shouldSilenceBareAck(h)).toBe(false);
+    const p = greetingDuringPending(h);
+    expect(p).toMatchObject({ question: "Para organizarmos a limpeza: qual o horário previsto de chegada de vocês?" });
+    expect(Math.round(p!.ageMs / 60_000)).toBe(80);
+  });
+
+  it("borda da validade: 12 h exatas vale; 12 h + 1 min expirou (conversa normal)", () => {
+    expect(greetingDuringPending([...base(), e("guest", "Bom dia!", PENDING_VALIDITY_MS / 60_000)])).not.toBeNull();
+    expect(greetingDuringPending([...base(), e("guest", "Bom dia!", PENDING_VALIDITY_MS / 60_000 + 1)])).toBeNull();
+  });
+
+  it("já respondida: a resposta do hóspede encerra; depois um 'oi' não reabre", () => {
+    const h = [...base(), e("guest", "Umas 15h", 10), e("legacy_ai", "Perfeito, anotado!", 11), e("guest", "Oi", 90)];
+    expect(greetingDuringPending(h)).toBeNull();
+  });
+
+  it("nova solicitação no turno: segue para o modelo como sempre (sem retomada forçada)", () => {
+    expect(greetingDuringPending([...base(), e("guest", "Oi! Tem garagem?", 80)])).toBeNull();
+    expect(greetingDuringPending([...base(), e("guest", "Oi", 79), e("guest", "Preciso de toalha extra", 80)])).toBeNull();
+  });
+
+  it("'ok'/'sim' junto do cumprimento pode ser a resposta: não é retomada", () => {
+    expect(greetingDuringPending([...base("Podemos fazer a limpeza amanhã às 10h?"), e("guest", "Oi", 79), e("guest", "ok", 80)])).toBeNull();
+  });
+
+  it("duas pendências no bloco: vale a última pergunta", () => {
+    const h = [
+      e("guest", "Oi", -60),
+      e("legacy_ai", "Qual o horário de chegada?", 0),
+      e("team", "Vão precisar de berço?", 2),
+      e("guest", "Boa tarde", 90),
+    ];
+    expect(greetingDuringPending(h)?.question).toBe("Vão precisar de berço?");
+    expect(pendingInteraction(h)?.messageId).toBe(h[2]!.messageId);
+  });
+
+  it("pergunta de cortesia não abre pendência", () => {
+    for (const q of ["Oi, Lara! Tudo bem por aí?", "Qualquer coisa estou por aqui. Posso ajudar em algo mais?", "Ficou alguma dúvida?"]) {
+      expect(pendingInteraction([...base(q), e("guest", "Oi", 80)])).toBeNull();
+    }
+  });
+
+  it("sem pergunta nossa: nada a retomar", () => {
+    expect(pendingInteraction([...base("Seja bem-vinda! O check-in é às 15h."), e("guest", "Oi", 80)])).toBeNull();
+  });
+
+  it("horário inválido ou fora de ordem ⇒ sem pendência (fail-closed)", () => {
+    const bad = [...base(), e("guest", "Oi", 80)];
+    (bad[1] as { at: string }).at = "";
+    expect(pendingInteraction(bad)).toBeNull();
+    expect(pendingInteraction([e("legacy_ai", Q, 100), e("guest", "Oi", 80)])).toBeNull();
+  });
+
+  it("foto ou áudio junto do cumprimento nunca é retomada automática", () => {
+    expect(greetingDuringPending([...base(), e("guest", "Oi", 80, true)])).toBeNull();
+  });
+
+  it("mensagem de sistema entre a pergunta e o turno não apaga a pendência", () => {
+    expect(greetingDuringPending([...base(), e("system", "Reserva alterada", 40), e("guest", "Oi", 80)])).not.toBeNull();
+  });
+
+  it("projeção: o cumprimento de abertura (com o nome) sai da resposta", () => {
+    expect(stripOpeningGreeting("Oi, Lara! Só falta o horário de chegada para organizarmos a limpeza.")).toBe(
+      "Só falta o horário de chegada para organizarmos a limpeza.",
+    );
+  });
+});
+
+describe("M7.5.4 · compositor e roteiro", async () => {
+  const { composeTurnPrompt } = await import("@/lib/guest-ai/composer");
+  const { normalizeHistory } = await import("@/lib/guest-ai/history");
+  const { buildSystemPrompt } = await import("@/lib/guest-ai/system-prompt");
+  const { conversationContext, CONV, MSG, row, TEST_GUARD } = await import("./helpers/b21-fixtures");
+  const hist = (gapMin: number) =>
+    normalizeHistory(
+      [
+        row({ content: "Oi! Reservei para sexta.", created_at: iso(-60) }),
+        row({ sender_type: "ai", role: "assistant", content: Q, created_at: iso(0) }),
+        row({ id: MSG, content: "Oiii", created_at: iso(gapMin) }),
+      ],
+      { conversationId: CONV, currentMessageId: MSG },
+    );
+  const prompt = (gapMin: number) => {
+    const r = composeTurnPrompt({ context: conversationContext({ phase: "pre_stay", audiences: ["G"] }), history: hist(gapMin) }, { guard: TEST_GUARD });
+    if (r.kind !== "prompt") throw new Error(r.kind);
+    return r.prompt.messages[0]!.content as string;
+  };
+
+  it("caso L. (80 min): o modelo recebe ctx:pendencia_aberta com a pergunta e a idade", () => {
+    const c = prompt(80);
+    expect(c).toContain('"id":"ctx:pendencia_aberta"');
+    expect(c).toContain('"perguntada_ha_minutos":80');
+    expect(c).toContain("qual o horário previsto de chegada de vocês?");
+  });
+
+  it("pendência válida prevalece sobre a retomada de contato (4 h): sem ctx:retomada_de_contato", () => {
+    const c = prompt(240);
+    expect(c).toContain('"id":"ctx:pendencia_aberta"');
+    expect(c).not.toContain("ctx:retomada_de_contato");
+  });
+
+  it("pendência expirada (13 h): volta a retomada normal, sem ctx:pendencia_aberta", () => {
+    const c = prompt(13 * 60);
+    expect(c).not.toContain("ctx:pendencia_aberta");
+    expect(c).toContain("ctx:retomada_de_contato");
+  });
+
+  it("roteiro: exceção do cumprimento com ctx:pendencia_aberta", () => {
+    expect(buildSystemPrompt("airbnb")).toMatch(
+      /Exceção: com ctx:pendencia_aberta \(ele só cumprimentou depois de uma pergunta nossa ainda sem resposta\), sem novo cumprimento e sem o nome; retome o assunto numa frase curta, sem repetir a pergunta inteira\./,
+    );
+  });
+});
