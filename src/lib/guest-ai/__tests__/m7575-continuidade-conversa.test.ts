@@ -85,4 +85,13 @@ describe("M7.5.7.5 · continuidade entre conversas da mesma reserva (Chat Centra
     const { db } = fakeDb({ data: [{ id: SIB }] }, { error: { message: "x" } });
     await expect(fetchConversationHistory(turnOf("r1"), { db })).resolves.toEqual({ status: "unavailable", reason: "lookup_failed" });
   });
+
+  it("C6 histórico combinado (reserva + irmãs) acima de 500 linhas ⇒ over_limit, sem lista parcial", async () => {
+    const rows = Array.from({ length: 501 }, (_, i) => row({ id: i === 0 ? MSG : undefined, conversation_id: i % 2 === 0 ? CONV : SIB, created_at: new Date(Date.UTC(2026, 10, 3, 0, 0, i)).toISOString() }));
+    const { db, calls } = fakeDb({ data: [{ id: SIB }] }, { data: rows });
+    const r = await fetchConversationHistory(turnOf("r1"), { db });
+    expect(r).toEqual({ status: "unavailable", reason: "over_limit" });
+    expect(calls[1]!.in).toEqual([["conversation_id", [CONV, SIB]]]);
+    expect(calls[1]!.limit).toBe(501);
+  });
 });
