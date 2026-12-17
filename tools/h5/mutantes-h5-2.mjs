@@ -85,7 +85,7 @@ const MUTANTES = [
   [
     "MH-08",
     "aceita guia não publicado",
-    [["return property.published === true && typeof", "return typeof"]],
+    [["        property.published === true &&\n", ""]],
   ],
   [
     "MH-09",
@@ -204,8 +204,8 @@ const MUTANTES = [
     "aceita og_image (como guia)",
     [
       [
-        'new Set(["team", "admin_panel", "public_guide", "integration"])',
-        'new Set(["team", "admin_panel", "public_guide", "integration", "og_image"])',
+        '  "integration",\n]);',
+        '  "integration",\n  "og_image",\n]);',
       ],
       ['    case "public_guide": {', '    case "og_image":\n    case "public_guide": {'],
     ],
