@@ -12,7 +12,7 @@ vi.mock("@/lib/playbook.functions", () => ({
   getPlaybook: async () => ({
     propertyId: "p1",
     propertyName: "Casa Charmosa",
-    owner: { name: "Arthur Exemplo", phone: null, country: null },
+    owner: { name: "Anfitrião Exemplo", phone: null, country: null },
     source: {
       property: { name: "Casa Charmosa", gate_code: "9999", maps_url: "https://maps.app.goo.gl/x", short_description: "Espaço inteiro: casa", city: "Foz do Iguaçu" },
       faqs: [],
@@ -51,7 +51,7 @@ function mount() {
 describe("PlaybookPage", () => {
   it("abre tudo recolhido, mostra o proprietário e abre uma seção por vez", async () => {
     mount();
-    expect(await screen.findByText("Arthur Exemplo")).toBeTruthy();
+    expect(await screen.findByText("Anfitrião Exemplo")).toBeTruthy();
     expect(screen.queryByText("Link do mapa")).toBeNull();
     const pills = screen.getAllByRole("button", { name: /\d+ campos$/ });
     expect(pills).toHaveLength(6);
@@ -64,7 +64,7 @@ describe("PlaybookPage", () => {
 
   it("mascara o código e a busca abre a seção com resultado", async () => {
     mount();
-    await screen.findByText("Arthur Exemplo");
+    await screen.findByText("Anfitrião Exemplo");
     fireEvent.change(screen.getByPlaceholderText("Buscar campo, valor ou observação"), { target: { value: "portão" } });
     expect(screen.getByText("Código do Portão")).toBeTruthy();
     expect(screen.queryByText("9999")).toBeNull();
@@ -73,7 +73,7 @@ describe("PlaybookPage", () => {
 
   it("quantas linhas quiser abertas e a Nota do anfitrião só aparece na aberta", async () => {
     mount();
-    await screen.findByText("Arthur Exemplo");
+    await screen.findByText("Anfitrião Exemplo");
     fireEvent.click(screen.getAllByRole("button", { name: /\d+ campos$/ })[0]);
     expect(screen.queryAllByText("Nota do anfitrião")).toHaveLength(0);
     for (const label of ["Título público", "Tipo de espaço", "Cidade"]) fireEvent.click(screen.getByText(label));
@@ -85,7 +85,7 @@ describe("PlaybookPage", () => {
 
   it("tem Voltar para a lista de proprietários e Modo leitura com entrada e saída explícitas", async () => {
     mount();
-    await screen.findByText("Arthur Exemplo");
+    await screen.findByText("Anfitrião Exemplo");
     fireEvent.click(screen.getByText("Voltar"));
     expect(navigate).toHaveBeenCalledWith({ to: "/admin/proprietarios" });
     expect(screen.queryByText("Sair do modo leitura")).toBeNull();
