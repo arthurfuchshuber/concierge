@@ -13,6 +13,7 @@ import { assertIssued } from "@/lib/guest-ai/trust";
 import { normalizeReservationStatus } from "@/lib/guest-ai/policy/status";
 import {
   deriveAlterationState,
+  type AlterationInitiator,
   type AlterationRequestEvent,
   type BookingRevisionStamp,
   type ReservationAlteration,
@@ -33,8 +34,18 @@ const REQUEST_SELECT = [
   `adults:${BMS}->>occ_adults`,
   `children:${BMS}->>occ_children`,
   `infants:${BMS}->>occ_infants`,
+  `initiated_by:${BMS}->raw_message->reservation->>initiated_by`,
 ].join(", ");
 const REVISION_SELECT = "first_seen_at, booking_id:payload->payload->>booking_id";
+
+/** A4-R1: só `host` e `guest` exatos (sem caixa e espaços); qualquer outra coisa é `unknown`, nunca "sem pedido". */
+export function normalizeInitiatedBy(value: unknown): AlterationInitiator {
+  if (typeof value !== "string") return "unknown";
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "host") return "host";
+  if (normalized === "guest") return "guest";
+  return "unknown";
+}
 
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
 const occ = (v: unknown): number | null => {
@@ -61,7 +72,13 @@ export async function fetchReservationAlteration(
       .eq("id", turn.reservationId)
       .maybeSingle();
     if (cur.error) return { status: "unavailable" };
-    const r = (cur.data ?? null) as { property_id?: unknown; status?: unknown; external_uid?: unknown; checkin_date?: unknown; checkout_date?: unknown } | null;
+    const r = (cur.data ?? null) as {
+      property_id?: unknown;
+      status?: unknown;
+      external_uid?: unknown;
+      checkin_date?: unknown;
+      checkout_date?: unknown;
+    } | null;
     if (!r || r.property_id !== turn.propertyId) return null;
     const validity = normalizeReservationStatus(r.status);
     if (validity === "invalid") return null;
@@ -84,25 +101,36 @@ export async function fetchReservationAlteration(
         .order("first_seen_at", { ascending: false })
         .limit(1),
     ]);
-    if (reqs.error || revs.error || !Array.isArray(reqs.data) || !Array.isArray(revs.data)) return { status: "unavailable" };
+    if (reqs.error || revs.error || !Array.isArray(reqs.data) || !Array.isArray(revs.data))
+      return { status: "unavailable" };
     if (reqs.data.length >= ALTERATION_READ_LIMIT) return { status: "unavailable" };
 
-    const requests: AlterationRequestEvent[] = (reqs.data as Array<Record<string, unknown>>).map((x) => ({
-      eventId: str(x.channex_id) ?? "",
-      seenAt: str(x.first_seen_at) ?? "",
-      bookingId: str(x.booking_id),
-      arrival: str(x.arrival),
-      departure: str(x.departure),
-      adults: occ(x.adults),
-      children: occ(x.children),
-      infants: occ(x.infants),
-    }));
-    const revisions: BookingRevisionStamp[] = (revs.data as Array<Record<string, unknown>>).map((x) => ({
-      bookingId: str(x.booking_id),
-      seenAt: str(x.first_seen_at) ?? "",
-    }));
+    const requests: AlterationRequestEvent[] = (reqs.data as Array<Record<string, unknown>>).map(
+      (x) => ({
+        eventId: str(x.channex_id) ?? "",
+        seenAt: str(x.first_seen_at) ?? "",
+        bookingId: str(x.booking_id),
+        arrival: str(x.arrival),
+        departure: str(x.departure),
+        adults: occ(x.adults),
+        children: occ(x.children),
+        infants: occ(x.infants),
+        initiatedBy: normalizeInitiatedBy(x.initiated_by),
+      }),
+    );
+    const revisions: BookingRevisionStamp[] = (revs.data as Array<Record<string, unknown>>).map(
+      (x) => ({
+        bookingId: str(x.booking_id),
+        seenAt: str(x.first_seen_at) ?? "",
+      }),
+    );
     return deriveAlterationState(
-      { bookingId, checkin: String(r.checkin_date ?? ""), checkout: String(r.checkout_date ?? ""), cancelled: validity === "cancelled" },
+      {
+        bookingId,
+        checkin: String(r.checkin_date ?? ""),
+        checkout: String(r.checkout_date ?? ""),
+        cancelled: validity === "cancelled",
+      },
       requests,
       revisions,
       opts.stayEnded,

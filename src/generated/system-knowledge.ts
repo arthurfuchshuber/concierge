@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T13:44:57.443Z";
+export const GENERATED_AT = "2026-12-17T13:49:41.073Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -621,10 +621,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ALTERATION_STATES",
     "kind": "rule",
     "title": "Regra — ALTERATION_STATES",
-    "content": "M7.5.7 · subtema 2 · A4 (DATE-CHANGE-GOVERNANCE, 17/12/2026) — estado do PEDIDO DE ALTERAÇÃO feito na plataforma\npara a reserva da conversa (código PURO: nada de banco, rede ou relógio).\n\nContrato aprovado pelo GPT (parecer do diagnóstico A4, 17/12):\n - vínculo SÓ por `bms.booking_id` = `external_uid` da reserva da conversa (nunca hóspede, nome ou imóvel);\n - vale só o pedido MAIS RECENTE (first_seen_at; empate desfeito pelo id do evento, determinístico); pedidos nunca\n se misturam; o mesmo evento reprocessado conta uma vez (id);\n - `alteracao_aplicada` exige as DUAS provas: revisão da MESMA reserva depois do pedido escolhido E datas atuais\n iguais às propostas; uma prova sozinha ⇒ `estado_indeterminado` (nunca aplicada, nunca recusada);\n - sem revisão e com datas diferentes: estadia não encerrada ⇒ `pedido_na_plataforma`; encerrada (saída oficial,\n fuso do imóvel) ⇒ `estado_indeterminado`; término não comprovado ⇒ `estado_indeterminado`;\n - reserva cancelada ⇒ `estado_indeterminado` com motivo `reserva_cancelada` (prevalece);\n - NÃO existe estado \"recusada\": não há fonte explícita de recusa;\n - a ocupação proposta nunca é apresentada como atual;\n - falha de leitura ⇒ `indisponivel` (o carregador devolve), nunca `nenhum_pedido`.\nO fato é CONTEXTO: não autoriza, não promete e não diz que a alteração é possível (Pilar 4.5 continua valendo).",
+    "content": "M7.5.7 · subtema 2 · A4 (DATE-CHANGE-GOVERNANCE, 17/12/2026) — estado do PEDIDO DE ALTERAÇÃO feito na plataforma\npara a reserva da conversa (código PURO: nada de banco, rede ou relógio).\n\nContrato aprovado pelo GPT (parecer do diagnóstico A4, 17/12):\n - vínculo SÓ por `bms.booking_id` = `external_uid` da reserva da conversa (nunca hóspede, nome ou imóvel);\n - vale só o pedido MAIS RECENTE (first_seen_at; empate desfeito pelo id do evento, determinístico); pedidos nunca\n se misturam; o mesmo evento reprocessado conta uma vez (id);\n - `alteracao_aplicada` exige as DUAS provas: revisão da MESMA reserva depois do pedido escolhido E datas atuais\n iguais às propostas; uma prova sozinha ⇒ `estado_indeterminado` (nunca aplicada, nunca recusada);\n - sem revisão e com datas diferentes: estadia não encerrada ⇒ `pedido_na_plataforma`; encerrada (saída oficial,\n fuso do imóvel) ⇒ `estado_indeterminado`; término não comprovado ⇒ `estado_indeterminado`;\n - reserva cancelada ⇒ `estado_indeterminado` com motivo `reserva_cancelada` (prevalece);\n - NÃO existe estado \"recusada\": não há fonte explícita de recusa;\n - a ocupação proposta nunca é apresentada como atual;\n - falha de leitura ⇒ `indisponivel` (o carregador devolve), nunca `nenhum_pedido`.\nO fato é CONTEXTO: em regra não autoriza, não promete e não diz que a alteração é possível (Pilar 4.5 continua valendo\ne só o anfitrião decide).…",
     "source_path": "src/lib/guest-ai/reservation-alteration.ts",
     "audience": [],
-    "content_hash": "ab83709c62ebc1f0dfbd05742a5691a3"
+    "content_hash": "3da009204413a4a3985274e6031bfae5"
+  },
+  {
+    "doc_key": "rule:AlterationInitiator",
+    "kind": "rule",
+    "title": "Regra — AlterationInitiator",
+    "content": "A4-R1 (17/12/2026): quem iniciou o pedido na plataforma, lido SÓ de `initiated_by` do registro (nunca do texto da\nconversa nem do remetente). Ausente, nulo, vazio ou estranho = `unknown`.",
+    "source_path": "src/lib/guest-ai/reservation-alteration.ts",
+    "audience": [],
+    "content_hash": "74aca0f21ada364217ebba3aba39cd89"
   },
   {
     "doc_key": "rule:alterationRequestNote",
@@ -6639,15 +6648,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3cddfa35c845cc78f6d619af13008426"
   },
   {
-    "doc_key": "rule:reservationAlterationFactValue",
-    "kind": "rule",
-    "title": "Regra — reservationAlterationFactValue",
-    "content": "Valor do fato `ctx:alteracao_reserva` (sem ids). Nunca diz que a alteração é possível: a regra da casa continua\nvalendo (Pilar 4.5) e só o anfitrião decide, na plataforma.",
-    "source_path": "src/lib/guest-ai/reservation-alteration.ts",
-    "audience": [],
-    "content_hash": "34f90a16f9c06991f8643c8d00ac2ba8"
-  },
-  {
     "doc_key": "rule:ReservationFactSource",
     "kind": "rule",
     "title": "Regra — ReservationFactSource",
@@ -10678,6 +10678,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/property-complex.ts",
     "audience": [],
     "content_hash": "7a9797bcc280d6564e4d47542eca233c"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/reservation-alteration.ts:9514",
+    "kind": "rule",
+    "title": "Regra em reservation-alteration.ts",
+    "content": "Valor do fato `ctx:alteracao_reserva` (sem ids). Em regra não diz que a alteração é possível: a regra da casa continua\nvalendo (Pilar 4.5) e só o anfitrião decide, na plataforma. Exceção A4-R1: proposta iniciada pelo anfitrião\n(`pedido_na_plataforma` + `host`), que vale como autorização só para as datas propostas e depende do aceite do hóspede.",
+    "source_path": "src/lib/guest-ai/reservation-alteration.ts",
+    "audience": [],
+    "content_hash": "58b282b78dd957a5206f64d7b1630d78"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/slot.server.ts:0",
