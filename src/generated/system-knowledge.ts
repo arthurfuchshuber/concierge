@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T10:36:14.067Z";
+export const GENERATED_AT = "2026-12-17T11:31:31.256Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1327,6 +1327,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ai-core/tool-agent.ts",
     "audience": [],
     "content_hash": "cc4b26f8c47d5a1e94a20d4186cd3478"
+  },
+  {
+    "doc_key": "rule:callerFromMcpCredential",
+    "kind": "rule",
+    "title": "Regra — callerFromMcpCredential",
+    "content": "Integração (MCP): `credentialUserId` é o usuário dono da credencial já validada pelo servidor.\nQualquer `onBehalfOf` informado pelo chamador é ignorado por construção (não há parâmetro).",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "ad2ed0e87d0ef51f3df6d39bebe943db"
   },
   {
     "doc_key": "rule:CAMINHO",
@@ -3847,6 +3856,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/offline/idb.ts",
     "audience": [],
     "content_hash": "a7f8dff20477a30fd7b9fba13939be27"
+  },
+  {
+    "doc_key": "rule:ImageAudience",
+    "kind": "rule",
+    "title": "Regra — ImageAudience",
+    "content": "H5.2 — Resolvedor central de imagens de imóveis (1º PR: núcleo, sem leitores).\n\nContrato: auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md rev 2.3 (branch auditoria/h5-2-contrato).\nOráculo: auditoria/h5/ORACULO-H5-2.md rev 2.\n\nRegras centrais:\n- quem chama e para qual audiência vem SEMPRE do servidor: o contexto só é aceito se tiver\n sido criado pelas fábricas `callerFromSession`, `callerFromGuestGuide` ou\n `callerFromMcpCredential` (objeto montado à mão, vindo do corpo da requisição, é recusado);\n- a autorização roda ANTES de qualquer assinatura; o porto de assinatura só recebe caminhos\n de itens já autorizados;\n- o caminho tem de começar pelo `owner_id` atual do imóvel E a referência tem de estar nas\n colunas do próprio imóvel (hero_image_url, gallery_images, theme_images);\n- qualquer falha (validação, RPC, storage) devolve `null`; nunca a URL crua nem token antigo;\n- `og_image` é rejeitada neste PR (a rota OG terá PR próprio).",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "fdb5415a3333930039e49f1063c772fc"
   },
   {
     "doc_key": "rule:ImageFormat",
@@ -6718,6 +6736,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/account-scope.server.ts",
     "audience": [],
     "content_hash": "278ccadef654cab57bea75a8bba7c7eb"
+  },
+  {
+    "doc_key": "rule:resolvePropertyImages",
+    "kind": "rule",
+    "title": "Regra — resolvePropertyImages",
+    "content": "Resolve um lote. Cada item é autorizado com o SEU propertyId; falha de um item não libera\nnem derruba outro; não há deduplicação de caminho entre imóveis.",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "ef25ae24205ae9e9e23d423184525579"
   },
   {
     "doc_key": "rule:resolvePropertyTimezone",
