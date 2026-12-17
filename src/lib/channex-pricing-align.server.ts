@@ -167,6 +167,8 @@ async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source
     return { updated: false, oldPrice, reason: "invalid_min_rate" };
   }
   const newPrice = Math.round(minRate);
+  // Autocura forçada (erro `price_too_low`, ativação): a tarifa padrão da unidade também sobe até a menor diária.
+  if (options.force) await raiseRatePlanDefaultRate(d, t, newPrice, source);
   const fee = Number(current?.pricing_setting?.price_per_extra_person ?? 0);
   const currency = current?.pricing_setting?.currency ?? current?.pricing_setting?.listing_currency;
   const needsFeeRepair = currency === "BRL" && fee > 0 && fee < 29;
@@ -236,6 +238,114 @@ async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source
   await rememberLivePricing(d, propertyId, t.listingId, { ...fresh, ...req.merge.values });
   await markRun(propertyId, { stage: "updated", listing: t.listingId, oldPrice: oldPrice ?? null, newPrice }, source);
   return { updated: true, oldPrice, newPrice };
+}
+
+/**
+ * TARIFA PADRÃO DA UNIDADE (17/12/2026, caso "Belíssima Casa"). As datas que a ferramenta de preços ainda não
+ * precificou (a borda da janela, que anda um dia por dia) saem para o Airbnb com a tarifa padrão do rate plan da
+ * Channex. Uma tarifa padrão residual abaixo da menor diária publicada (era R$ 3,60) é recusada todo dia com
+ * `price_too_low`, mesmo com o Preço Básico já alinhado. Regra: só SOBE até a menor diária publicada; nunca baixa,
+ * e tarifa padrão zerada (unidade nova, sem envio) fica como está.
+ */
+export function ratePlanDefaultNeedsRaise(defaultRate: unknown, minRate: number): boolean {
+  const r = Number(defaultRate);
+  return Number.isFinite(r) && r > 0 && Number.isFinite(minRate) && minRate >= MIN_SANE_RATE && minRate <= MAX_SANE_RATE && r < minRate;
+}
+
+export type DefaultRateResult = { raised: boolean; oldRate?: number; newRate?: number; reason?: string };
+
+/** Sobe a tarifa padrão do rate plan quando ela está abaixo da menor diária publicada. Nunca lança. */
+async function raiseRatePlanDefaultRate(d: any, t: AlignTarget, minRate: number, source: string): Promise<DefaultRateResult> {
+  try {
+    const rp = await cxGet<{ data?: { attributes?: { options?: Array<Record<string, any>> } } }>(`/rate_plans/${encodeURIComponent(t.ratePlanId)}`);
+    const options = rp?.data?.attributes?.options;
+    if (!Array.isArray(options) || options.length === 0) return { raised: false, reason: "rate_plan_unavailable" };
+    const primary = options.find((o) => o?.["is_primary"] === true) ?? options[0];
+    const oldRate = Number(primary?.["rate"]);
+    if (!ratePlanDefaultNeedsRaise(oldRate, minRate)) return { raised: false, oldRate, reason: "default_ok" };
+    const body = {
+      rate_plan: {
+        // A Channex lê número inteiro como CENTAVOS (330 vira R$ 3,30) e texto decimal como reais: sempre texto.
+        options: options.map((o) => ({ occupancy: o["occupancy"], is_primary: o["is_primary"] === true, rate: o === primary ? minRate.toFixed(2) : String(o["rate"]) })),
+      },
+    };
+    const { channexRequest } = await import("@/lib/channex-ari.server");
+    const res = await channexRequest({ operation: "rate_plan_default_rate", method: "PUT", path: `/rate_plans/${t.ratePlanId}`, body, timeoutMs: 15_000 });
+    await d
+      .from("channex_writeback_log")
+      .insert({
+        property_id: t.propertyId,
+        owner_id: t.ownerId,
+        user_id: null,
+        source,
+        operation: "rate_plan_default_rate",
+        request: body,
+        before: { rate: oldRate },
+        after: { rate: minRate.toFixed(2) },
+        status: res.ok ? "sent" : "failed",
+        http_status: res.status,
+        response: res.json,
+        error: res.error,
+      } as never)
+      .then(undefined, (e: unknown) => {
+        /* silent — writeback log failure must not hide the Channex result */
+        console.warn("[pricing-align] registro da tarifa padrão", t.propertyId, e instanceof Error ? e.message : String(e));
+      });
+    if (!res.ok) {
+      console.warn("[pricing-align] Channex recusou a tarifa padrão", t.propertyId, t.listingId, res.status, res.error);
+      return { raised: false, oldRate, newRate: minRate, reason: "channex_rejected" };
+    }
+    return { raised: true, oldRate, newRate: minRate };
+  } catch (e) {
+    /* silent — the default-rate heal is best effort; the next forced round retries */
+    console.warn("[pricing-align] tarifa padrão", t.propertyId, t.listingId, e instanceof Error ? e.message : String(e));
+    return { raised: false, reason: "failed" };
+  }
+}
+
+/**
+ * Confere e sobe a tarifa padrão das unidades do imóvel (a principal e as dos gêmeos) SEM tocar no Preço Básico do
+ * Airbnb. Só contas em Modo Full; cada unidade usa a menor diária do PRÓPRIO rate plan. Nunca lança.
+ */
+export async function healRatePlanDefaults(propertyId: string, source = "default_rate_heal"): Promise<Array<DefaultRateResult & { listingId: string }>> {
+  const out: Array<DefaultRateResult & { listingId: string }> = [];
+  try {
+    const d = await db();
+    const { data: row } = await d
+      .from("property_listing_raw_data")
+      .select("owner_id, airbnb_listing_id, channex_channel_id, channex_property_id, channex_rate_plan_id, sync_paused_at")
+      .eq("property_id", propertyId)
+      .maybeSingle();
+    if (!row?.owner_id || row.sync_paused_at) return out;
+    const { data: mode } = await d.from("channex_account_settings").select("operation_mode").eq("owner_id", row.owner_id).maybeSingle();
+    if (mode?.operation_mode !== "full") return out;
+    const targets: AlignTarget[] = [];
+    if (row.airbnb_listing_id && row.channex_channel_id && row.channex_property_id && row.channex_rate_plan_id) {
+      targets.push({ propertyId, ownerId: String(row.owner_id), channelId: String(row.channex_channel_id), listingId: String(row.airbnb_listing_id), channexPropertyId: String(row.channex_property_id), ratePlanId: String(row.channex_rate_plan_id) });
+    }
+    const { data: twins } = await d
+      .from("channex_twin_links")
+      .select("channel_id, twin_listing_id, twin_channex_property_id, twin_rate_plan_id")
+      .eq("property_id", propertyId)
+      .eq("status", "active");
+    for (const tw of (twins ?? []) as any[]) {
+      if (!tw?.channel_id || !tw.twin_listing_id || !tw.twin_channex_property_id || !tw.twin_rate_plan_id) continue;
+      targets.push({ propertyId, ownerId: String(row.owner_id), channelId: String(tw.channel_id), listingId: String(tw.twin_listing_id), channexPropertyId: String(tw.twin_channex_property_id), ratePlanId: String(tw.twin_rate_plan_id) });
+    }
+    for (const t of targets) {
+      const rates = await futureRates(t.channexPropertyId, t.ratePlanId, 270);
+      const minRate = rates ? minPublishedRate(rates) : null;
+      if (minRate == null) {
+        out.push({ listingId: t.listingId, raised: false, reason: "invalid_min_rate" });
+        continue;
+      }
+      out.push({ listingId: t.listingId, ...(await raiseRatePlanDefaultRate(d, t, Math.round(minRate), source)) });
+    }
+  } catch (e) {
+    /* silent — best-effort heal; callers only report what was raised */
+    console.warn("[pricing-align] tarifa padrão das unidades", propertyId, e instanceof Error ? e.message : String(e));
+  }
+  return out;
 }
 
 /**

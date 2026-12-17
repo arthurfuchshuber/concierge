@@ -1,10 +1,21 @@
 /**
  * LEITURAS DA API v1 (17/12/2026). Toda consulta parte dos imóveis que a chave pode ver
  * (`visiblePropertyIds`: imóveis NÃO arquivados da conta da chave, cortados pela lista da chave quando existe)
- * e filtra por `property_id IN (...)`. Só leitura: este arquivo não tem `insert`, `update`, `upsert` nem `delete`.
+ * e filtra por `property_id IN (...)`; bancos e prestadores são da conta da chave. Só leitura: este arquivo não tem
+ * `insert`, `update`, `upsert` nem `delete`.
  */
 import type { ApiCaller, ApiDb } from "./auth.server";
 import {
+  BANK_ACCOUNT_COLUMNS,
+  BANK_ITEM_COLUMNS,
+  BANK_TRANSACTION_COLUMNS,
+  PROVIDER_COLUMNS,
+  TASK_COLUMNS,
+  TASK_FINANCE_COLUMNS,
+  projectBank,
+  projectBankTransaction,
+  projectProvider,
+  projectTask,
   CLEANING_COLUMNS,
   CLEANING_FINANCE_COLUMNS,
   PROPERTY_COLUMNS,
@@ -17,6 +28,8 @@ import {
   type CalendarPeriod,
   type CleaningStatus,
 } from "./projections";
+
+import { apiEditableFields, apiFieldColumns, type ApiFieldDef } from "./property-fields";
 
 type Row = Record<string, unknown>;
 const PAGE = 1000;
@@ -211,4 +224,96 @@ export async function readCleanings(
   return out
     .filter((c) => !q.status || c.status === q.status)
     .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.property_id.localeCompare(b.property_id));
+}
+
+export type TaskQuery = { status: "pending" | "done" | "canceled" | "all"; limit: number; offset: number };
+
+/** Pendências ligadas aos imóveis que a chave vê (pendência sem imóvel não sai pela API). */
+export async function readTasks(db: ApiDb, caller: ApiCaller, propertyIds: string[], q: TaskQuery, finance: boolean) {
+  if (propertyIds.length === 0) return { data: [], hasMore: false };
+  const columns = finance ? `${TASK_COLUMNS}, ${TASK_FINANCE_COLUMNS}` : TASK_COLUMNS;
+  let query = db.from("tasks").select(columns).eq("account_owner_id", caller.ownerId).in("property_id", propertyIds);
+  if (q.status !== "all") query = query.eq("status", q.status);
+  const { data, error } = await query.order("created_at", { ascending: false }).order("id", { ascending: true }).range(q.offset, q.offset + q.limit);
+  if (error) throw new Error("public-api read failed");
+  const rows = (data ?? []) as Row[];
+  return { data: rows.slice(0, q.limit).map((r) => projectTask(r, { finance })), hasMore: rows.length > q.limit };
+}
+
+/** Prestadores da conta (para direcionar uma limpeza): só id, nome e situação do cadastro. */
+export async function readProviders(db: ApiDb, caller: ApiCaller) {
+  const rows = await readAll(() => db.from("service_providers").select(PROVIDER_COLUMNS).eq("account_owner_id", caller.ownerId).order("name").order("id"));
+  return rows.map(projectProvider);
+}
+
+/** Bancos conectados da conta (Open Finance e Asaas), com as contas e os saldos. São da conta inteira, não de um imóvel. */
+export async function readBanks(db: ApiDb, caller: ApiCaller) {
+  const items = await readAll(() =>
+    db.from("malvo_items").select(BANK_ITEM_COLUMNS).eq("account_owner_id", caller.ownerId).is("deleted_at", null).order("created_at").order("malvo_item_id"),
+  );
+  if (items.length === 0) return [];
+  const accounts = await readAll(() => db.from("malvo_accounts").select(BANK_ACCOUNT_COLUMNS).eq("account_owner_id", caller.ownerId).order("malvo_account_id"));
+  return items.map((it) => projectBank(it, accounts.filter((a) => a["malvo_item_id"] === it["malvo_item_id"])));
+}
+
+export type BankTransactionQuery = { from: string; to: string; accountId: string | null; limit: number; offset: number };
+
+/** Extrato das contas conectadas, do mais novo para o mais antigo. `to` é inclusivo. */
+export async function readBankTransactions(db: ApiDb, caller: ApiCaller, q: BankTransactionQuery) {
+  let query = db
+    .from("malvo_transactions")
+    .select(BANK_TRANSACTION_COLUMNS)
+    .eq("account_owner_id", caller.ownerId)
+    .is("deleted_at", null)
+    .gte("date", `${q.from}T00:00:00-03:00`)
+    .lte("date", `${q.to}T23:59:59.999-03:00`);
+  if (q.accountId) query = query.eq("malvo_account_id", q.accountId);
+  const { data, error } = await query.order("date", { ascending: false }).order("malvo_transaction_id", { ascending: true }).range(q.offset, q.offset + q.limit);
+  if (error) throw new Error("public-api read failed");
+  const rows = (data ?? []) as Row[];
+  return { data: rows.slice(0, q.limit).map(projectBankTransaction), hasMore: rows.length > q.limit };
+}
+
+function fieldValue(def: ApiFieldDef, property: Row, entries: Map<string, string | null>, lists: Record<string, string>, finance: boolean) {
+  const base = { field: def.key, label: def.label, section: def.section, type: def.kind };
+  if (def.kind === "parts") {
+    return {
+      ...base,
+      parts: (def.parts ?? []).map((p) => {
+        const v = property[p.column];
+        const head = { id: p.id, label: p.label, kind: p.kind };
+        if (p.kind === "money") return finance ? { ...head, value: typeof v === "number" ? v / 100 : null } : head;
+        if (p.kind === "bool") return { ...head, value: v === true };
+        return { ...head, value: v == null || v === "" ? null : p.kind === "duration" ? Number(v) : String(v) };
+      }),
+    };
+  }
+  if (def.kind === "list") return { ...base, value: lists[def.key] || null };
+  if (!def.column) return { ...base, value: entries.get(`f:${def.key}`) ?? null };
+  const v = property[def.column];
+  if (def.valueType === "bool") return { ...base, value: v === true };
+  if (def.valueType === "int") return { ...base, value: typeof v === "number" ? v : null };
+  return { ...base, value: typeof v === "string" && v.trim() ? v : null };
+}
+
+/**
+ * Campos do Dossiê que a API pode alterar, com o valor atual. Colunas de acesso não entram na consulta;
+ * valor em dinheiro só aparece com `finance:read`.
+ */
+export async function readPropertyFields(db: ApiDb, propertyId: string, finance: boolean, only?: string) {
+  const defs = apiEditableFields().filter((d) => !only || d.key === only);
+  const prop = await db.from("properties").select(["id", ...apiFieldColumns()].join(", ")).eq("id", propertyId).maybeSingle();
+  if (prop.error || !prop.data) throw new Error("public-api read failed");
+  const entryRows = await readAll(() => db.from("property_playbook_entries").select("field_key, value").eq("property_id", propertyId).order("field_key"));
+  const entries = new Map(entryRows.map((r) => [String(r["field_key"]), typeof r["value"] === "string" && r["value"].trim() ? r["value"] : null]));
+  const checkout = await readAll(() => db.from("property_checkout_items").select("label, position").eq("property_id", propertyId).order("position"));
+  const emergency = await readAll(() => db.from("property_emergency_contacts").select("label, number, position").eq("property_id", propertyId).order("position"));
+  const lists: Record<string, string> = {
+    checklist_de_saida: checkout.map((r) => String(r["label"] ?? "")).filter(Boolean).join("\n"),
+    contatos_de_emergencia: emergency
+      .map((r) => (r["number"] ? `${String(r["label"] ?? "")}: ${String(r["number"])}` : String(r["label"] ?? "")))
+      .filter(Boolean)
+      .join("\n"),
+  };
+  return defs.map((d) => fieldValue(d, prop.data as Row, entries, lists, finance));
 }

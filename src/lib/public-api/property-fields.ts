@@ -1,0 +1,82 @@
+/**
+ * CAMPOS DO DOSSIÊ QUE A API PODE LER E ALTERAR (17/12/2026). Puro: decide só PELO CATÁLOGO do Dossiê
+ * (`playbook-catalog`, `playbook-build`, `playbook-parts`), sem lista paralela de campos, então um campo novo do
+ * Dossiê aparece aqui sozinho.
+ *
+ * Nunca entram: campos secretos do catálogo, qualquer coluna de acesso (senhas, códigos, instruções de porta e
+ * portão, Wi-Fi, modo e ponto de acesso, telefone do anfitrião) e chaves com "senha", "código", "PIN" ou
+ * "fechadura" no nome. Valor em dinheiro (limpeza do imóvel) só muda com `finance:write`.
+ */
+import { COLUMN_FIELDS, ENTRY_FIELDS, LIST_FIELDS } from "@/lib/playbook-build";
+import { PLAYBOOK_FIELDS } from "@/lib/playbook-catalog";
+import { PLAYBOOK_PARTS } from "@/lib/playbook-parts";
+import { FORBIDDEN_PROPERTY_COLUMNS } from "./projections";
+
+const BLOCKED_COLUMNS = new Set<string>([...FORBIDDEN_PROPERTY_COLUMNS, "access_mode", "lock_label", "gate_label"]);
+const BLOCKED_KEY = /senha|codigo|fechadura|(^|_)pin(_|$)/;
+
+export type ApiFieldPart = { id: string; label: string; kind: "money" | "duration" | "time" | "bool" | "text"; column: string };
+export type ApiFieldDef = {
+  key: string;
+  label: string;
+  section: number | null;
+  kind: "text" | "list" | "parts";
+  /** `text`: coluna do imóvel (ausente = valor guardado na própria linha do Dossiê). */
+  column?: string;
+  valueType?: "text" | "bool" | "int";
+  parts?: ApiFieldPart[];
+};
+
+function build(): Map<string, ApiFieldDef> {
+  const meta = new Map(PLAYBOOK_FIELDS.map((f) => [f.key, f]));
+  const keys = new Set<string>([...Object.keys(PLAYBOOK_PARTS), ...Object.keys(COLUMN_FIELDS), ...ENTRY_FIELDS, ...LIST_FIELDS]);
+  const out = new Map<string, ApiFieldDef>();
+  for (const key of keys) {
+    const m = meta.get(key);
+    if (m?.secret || BLOCKED_KEY.test(key)) continue;
+    const base = { key, label: m?.label ?? key, section: m?.section ?? null };
+    const groups = PLAYBOOK_PARTS[key];
+    if (groups) {
+      const parts = groups.flatMap((g) => g.parts.map((d) => ({ id: d.id, label: `${g.title}: ${d.label}`, kind: d.kind, column: d.column })));
+      if (parts.some((d) => BLOCKED_COLUMNS.has(d.column))) continue;
+      out.set(key, { ...base, kind: "parts", parts });
+      continue;
+    }
+    const col = COLUMN_FIELDS[key];
+    if (col) {
+      if (BLOCKED_COLUMNS.has(col.column)) continue;
+      out.set(key, { ...base, kind: "text", column: col.column, valueType: col.kind === "bool" ? "bool" : col.kind === "int" ? "int" : "text" });
+      continue;
+    }
+    if (LIST_FIELDS.has(key)) out.set(key, { ...base, kind: "list" });
+    else if (ENTRY_FIELDS.has(key)) out.set(key, { ...base, kind: "text", valueType: "text" });
+  }
+  return out;
+}
+
+let cache: Map<string, ApiFieldDef> | null = null;
+const defs = () => (cache ??= build());
+
+export function apiEditableFields(): ApiFieldDef[] {
+  return [...defs().values()].sort((a, b) => (a.section ?? 99) - (b.section ?? 99) || a.key.localeCompare(b.key));
+}
+
+export function apiFieldDef(key: string): ApiFieldDef | null {
+  return defs().get(key) ?? null;
+}
+
+/** O campo existe no Dossiê, mas é de acesso/segredo: a API responde com a regra, não como "campo desconhecido". */
+export function isProtectedField(key: string): boolean {
+  if (defs().has(key)) return false;
+  return key in COLUMN_FIELDS || ENTRY_FIELDS.has(key) || key in PLAYBOOK_PARTS || PLAYBOOK_FIELDS.some((f) => f.key === key && f.secret);
+}
+
+/** Colunas do imóvel que a API lê para mostrar os campos (nunca uma coluna de acesso). */
+export function apiFieldColumns(): string[] {
+  const cols = new Set<string>();
+  for (const d of defs().values()) {
+    if (d.column) cols.add(d.column);
+    for (const p of d.parts ?? []) cols.add(p.column);
+  }
+  return [...cols].sort();
+}

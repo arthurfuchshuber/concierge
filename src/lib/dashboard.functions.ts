@@ -1551,7 +1551,8 @@ export async function runAdvanceArrival(
     /** Hóspede confirmou pelo guia: o guia manda o próprio aviso, então o painel NÃO manda o da equipe (08/10/2026: eram 2 pushes). */
     skipStaffPush?: boolean;
     /** Quem fez o avanço: grava a origem em `note` do carimbo "feito" (histórico da reserva). */
-    origin?: "guest" | "staff" | "system" | "ai";
+    /** "api" = feito por uma chave da API do ConciergeIA (17/12/2026), em nome da conta. */
+    origin?: "guest" | "staff" | "system" | "ai" | "api";
   },
 ) {
   // Resolve property + stay dates from the source record.
@@ -1671,7 +1672,9 @@ export async function runAdvanceArrival(
             ? "Confirmado automaticamente"
             : opts.origin === "ai"
               ? "Confirmado pela IA a partir da mensagem do hóspede"
-              : "Confirmado pela equipe";
+              : opts.origin === "api"
+                ? "Confirmado pela API do ConciergeIA"
+                : "Confirmado pela equipe";
       // Quem da equipe confirmou (02/11/2026): o Histórico da reserva mostra o
       // nome em vez de "Autor não registrado". Só para a equipe — hóspede e
       // sistema já são identificados pela nota.

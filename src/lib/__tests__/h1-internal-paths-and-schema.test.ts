@@ -44,6 +44,8 @@ describe("H1 · núcleo do funil: quem chama runAdvanceArrival", () => {
       "src/lib/guest-ai-ops-apply.server.ts",
       "src/lib/guide-access.functions.ts",
       "src/lib/host-milestone/standby.server.ts",
+      // API do ConciergeIA (17/12/2026): chave com permissão de escrita; conta e imóvel conferidos antes.
+      "src/lib/public-api/write.server.ts",
     ]);
   });
 
