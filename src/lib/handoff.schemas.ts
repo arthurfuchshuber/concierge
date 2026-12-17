@@ -47,7 +47,7 @@ export type HandoffReservationMatch = {
   checkout: string | null;
   /** Hóspedes da reserva (adultos + crianças), quando a Channex informa. */
   guests?: number | null;
-  /** Código da reserva na OTA (ex.: HMJBBHF9ZQ), quando a reserva está vinculada. */
+  /** Código da reserva na OTA (ex.: HMTESTE001), quando a reserva está vinculada. */
   code?: string | null;
 };
 

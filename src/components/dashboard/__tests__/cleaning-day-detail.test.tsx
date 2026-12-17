@@ -156,7 +156,7 @@ describe("CleaningDayDetailContent — tabela do dia", () => {
 
   it("limpezas (mockup Fin-01): título + valor, proprietário e data · hora com as etiquetas", () => {
     acesso.liberado = false;
-    prestador.nome = "Esther Villar";
+    prestador.nome = "Esther Exemplo";
     const html = renderToStaticMarkup(
       <CleaningDayDetailContent
         date="2026-09-17"
@@ -171,7 +171,7 @@ describe("CleaningDayDetailContent — tabela do dia", () => {
       />,
     );
     const t = text(html);
-    expect(t).toMatch(/Studio B R\$\s120,00 Patrícia Souza 17\/09 · 14:20 Normal Esther Villar/);
+    expect(t).toMatch(/Studio B R\$\s120,00 Patrícia Souza 17\/09 · 14:20 Normal Esther Exemplo/);
     expect(t).toContain("Clayton Lima");
     // Sem permissão: a etiqueta do prestador não é botão e nada abre edição na lista.
     expect(html).not.toContain("Alterar prestador");

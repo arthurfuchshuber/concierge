@@ -110,7 +110,7 @@ type ManualCleaningReservation = {
   propertyId: string;
   /** Nome do hóspede (do formulário do guia) ou, na falta, o que a reserva trouxe. */
   label: string;
-  /** Linha pronta do cartão: "Hóspede: Fulano" ou "Cód. Reserva: HM3WPKRQWM". */
+  /** Linha pronta do cartão: "Hóspede: Fulano" ou "Cód. Reserva: HMTESTE005". */
   guestLine: string;
   checkin: string;
   checkout: string | null;

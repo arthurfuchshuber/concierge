@@ -29,7 +29,7 @@ export function samePhone(a: unknown, b: unknown): boolean {
   return false;
 }
 
-/** Códigos de reserva citados na mensagem (ex.: HMCS9QXYK5, ou alfanuméricos ≥ 6). */
+/** Códigos de reserva citados na mensagem (ex.: HMTESTE004, ou alfanuméricos ≥ 6). */
 export function extractReservationCodes(text: unknown): string[] {
   const t = String(text ?? "").toUpperCase();
   const out = new Set<string>();
