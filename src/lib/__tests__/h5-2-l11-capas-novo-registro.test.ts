@@ -41,6 +41,11 @@ describe("H5.2 Onda 1H: L11 getNewRecordOptions sem URL de foto", () => {
     expect(nrb).toMatch(/propertyPhotoUrl=\{photoOf\(sheetProperty\?\.id\)\}/);
   });
 
+  it("P1 ServiceSituationUi: com a folha aberta o painel fecha e a lista deixa de pedir capas", () => {
+    expect(ssu).toMatch(/if \(step === 2 && !sheet\) \{/);
+    expect(ssu).toMatch(/open=\{!sheet\}/);
+  });
+
   it("O-UI-3 a folha não pede foto por conta própria", () => {
     expect(sheet).not.toMatch(/usePropertyCovers|usePropertyCoverSets|getPropertyCovers/);
   });

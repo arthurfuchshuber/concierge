@@ -118,6 +118,33 @@ describe("Novo registro: fotos dos imóveis", () => {
     await waitFor(() => expect(srcs(document.body)).toContain("https://img/p2.jpg"));
   });
 
+  it("P2 re-renderizar sem mudar os imóveis não repete o pedido", async () => {
+    const { rerender, ui } = mount([prop("p1", "Casa A"), prop("p2", "Casa B")]);
+    await openImovel();
+    await waitFor(() => expect(serverCalls).toHaveLength(1));
+    rerender(ui);
+    rerender(ui);
+    await act(async () => { await Promise.resolve(); });
+    expect(serverCalls).toHaveLength(1);
+  });
+
+  it("P2 a folha recebe a capa do próprio imóvel escolhido e nenhum pedido de lista é refeito ao abri-la", async () => {
+    mount([prop("p1", "Casa A"), prop("p2", "Casa B")]);
+    await openImovel();
+    await waitFor(() => expect(serverCalls).toHaveLength(1));
+    fireEvent.click(await screen.findByText("Casa B"));
+    fireEvent.click(await screen.findByText("Danos"));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    await screen.findByTestId("sheet");
+    const last = sheetProps[sheetProps.length - 1];
+    expect(last.propertyId).toBe("p2");
+    await waitFor(() => expect(sheetProps[sheetProps.length - 1].propertyPhotoUrl).toBe("https://img/p2.jpg"));
+    expect(sheetProps[sheetProps.length - 1].extraProperties).toEqual([]);
+    // com a folha aberta só o imóvel dela é pedido (sem a lista toda)
+    const after = serverCalls.slice(1).flat();
+    for (const id of after) expect(id).toBe("p2");
+  });
+
   it("O-UI-15 falha nas capas: a lista continua e o novo registro funciona", async () => {
     coversFail = true;
     mount([prop("p1", "Casa A")]);

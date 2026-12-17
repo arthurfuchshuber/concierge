@@ -653,7 +653,7 @@ export function NewServiceButton() {
  * "Nova situação" de sempre — mídias, título, descrição, ditado e fila de envio
  * em segundo plano são os mesmos.
  */
-function ServiceRecordTrail({
+export function ServiceRecordTrail({
   situation,
   ownerId,
   onClose,
@@ -696,7 +696,8 @@ function ServiceRecordTrail({
   // Fotos (H5.2 Onda 1H): UMA consulta com os imóveis da lista do passo 2 já filtrada pela busca.
   const coverIdsKey = (() => {
     const ids = new Set<string>();
-    if (step === 2) {
+    // Com a folha aberta o painel fecha (open={!sheet}): a lista não precisa mais de foto.
+    if (step === 2 && !sheet) {
       if (link === "imovel") for (const p of shownProps) ids.add(p.id);
       if (link === "reserva") for (const r of shownRes) ids.add(r.propertyId);
     }
