@@ -39,4 +39,39 @@ describe("cadastro do token sem interface", () => {
     expect(JSON.parse(text)).toEqual({ id: "c1", fingerprint: "abc123", webhookPath: "/api/public/webhooks/fiscal/c1/seg" });
     expect(save).toHaveBeenCalledWith(ok);
   });
+
+  // Fase 49 (lov_finding_a270ff1a18893b38): a rota de API não passa pelo `requirePasswordChanged` global.
+  const b64url = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const jwt = (claims: Record<string, unknown>) => `Bearer ${b64url({ alg: "HS256", typ: "JWT" })}.${b64url({ sub: "u1", ...claims })}.assinatura`;
+  it.each([
+    ["app_metadata", { app_metadata: { must_change_password: true } }],
+    ["user_metadata", { user_metadata: { must_change_password: true } }],
+  ])("senha provisória pendente (%s): 403 password_change_required, sem validar token, sem autorizar e sem salvar", async (_n, claims) => {
+    const userIdFromBearer = vi.fn(async () => "u1");
+    const authorize = vi.fn(async () => ({ save: vi.fn() }));
+    const { deps, save } = mk({ userIdFromBearer, authorize });
+    const res = await handleSaveConnection(req(ok, jwt(claims)), deps);
+    expect(res.status).toBe(403);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ error: "password_change_required", message: "Troque a senha temporária antes de continuar." });
+    expect(userIdFromBearer).not.toHaveBeenCalled();
+    expect(authorize).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["sem marcação", {}],
+    ["marcação false", { app_metadata: { must_change_password: false }, user_metadata: { must_change_password: false } }],
+    ["marcação em texto", { app_metadata: { must_change_password: "true" } }],
+  ])("JWT %s: segue o fluxo normal e salva", async (_n, claims) => {
+    const { deps, save } = mk();
+    const res = await handleSaveConnection(req(ok, jwt(claims)), deps);
+    expect(res.status).toBe(200);
+    expect(save).toHaveBeenCalledWith(ok);
+  });
+  it("senha provisória com token que não valida: continua recusado (403 do gate, nunca 200)", async () => {
+    const { deps, save } = mk({ userIdFromBearer: async () => null });
+    const res = await handleSaveConnection(req(ok, jwt({ app_metadata: { must_change_password: true } })), deps);
+    expect(res.status).toBe(403);
+    expect(save).not.toHaveBeenCalled();
+  });
 });

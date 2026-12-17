@@ -77,7 +77,7 @@ describe("resolveReservationIdentity", () => {
     expect(r.platformDetails).toEqual([
       { label: "Diárias", value: "+ R$\u00a01.137,60", tone: "pos" },
       { label: "Taxa de Limpeza", value: "+ R$\u00a0160,00", tone: "pos" },
-      { label: "Repasse Líquido Total", value: "R$\u00a01.061,27", tone: "info" },
+      { label: "Repasse Total", value: "+ R$\u00a01.061,27", tone: "pos" },
       { label: "Repasse", value: "R$\u00a01.061,27" },
     ]);
   });
@@ -94,8 +94,8 @@ describe("resolveReservationIdentity", () => {
       source: "channex",
       raw_payload: { notes: "Cleaning Fee: 160.00\nCohost Payout: 390.31\nListing Cancellation Payout: 1161.37\nListing Base Price: 1260.00" },
     });
-    expect(r.platformDetails.map((d) => d.label)).toEqual(["Diárias", "Taxa de Limpeza", "Repasse Líquido Total", "Repasse do Anfitrião", "Repasse do Coanfitrião", "Repasse"]);
-    expect(r.platformDetails.map((d) => d.value)).toEqual(["+ R$\u00a01.260,00", "+ R$\u00a0160,00", "R$\u00a01.161,37", "R$\u00a0771,06", "R$\u00a0390,31", "R$\u00a01.161,37"]);
+    expect(r.platformDetails.map((d) => d.label)).toEqual(["Diárias", "Taxa de Limpeza", "Repasse do Anfitrião", "Repasse do Coanfitrião", "Repasse Total", "Repasse"]);
+    expect(r.platformDetails.map((d) => d.value)).toEqual(["+ R$\u00a01.260,00", "+ R$\u00a0160,00", "R$\u00a0771,06", "R$\u00a0390,31", "+ R$\u00a01.161,37", "R$\u00a01.161,37"]);
   });
   it("never calls the payout a fine; a cancelled reservation says 'Repasse por cancelamento'", () => {
     const notes = "Listing Cancellation Payout: 1061.27";
@@ -128,9 +128,9 @@ describe("resolveReservationIdentity", () => {
       { label: "Diárias", value: "+ R$\u00a0759,60", tone: "pos" },
       { label: "Taxa de Limpeza", value: "+ R$\u00a0160,00", tone: "pos" },
       { label: "Comissão do Airbnb", value: "\u2212 R$\u00a0167,49", tone: "neg" },
-      { label: "Repasse Líquido Total", value: "R$\u00a0752,11", tone: "info" },
       { label: "Repasse do Anfitrião", value: "R$\u00a0455,92", tone: "info" },
       { label: "Repasse do Coanfitrião", value: "R$\u00a0296,19", tone: "info" },
+      { label: "Repasse Total", value: "+ R$\u00a0752,11", tone: "pos" },
       { label: "Repasse", value: "R$\u00a0752,11" },
     ]);
   });
@@ -140,32 +140,32 @@ describe("resolveReservationIdentity", () => {
       net_total: 500,
       raw_payload: { raw_message: { reservation: { pass_through_tax_amount: "37.50", extra_guest_fee: "40.00" } } },
     });
-    expect(r.platformDetails.map((d) => d.label)).toEqual(["Hóspede Extra ou Pets", "Impostos ou Retenções", "Repasse Líquido Total", "Repasse"]);
+    expect(r.platformDetails.map((d) => d.label)).toEqual(["Hóspede Extra ou Pets", "Impostos ou Retenções", "Repasse Total", "Repasse"]);
   });
   it("host + cohost always add up to the net total", () => {
     const r = resolveReservationIdentity({ source: "channex", net_total: "1061.27", cohost_payout: "693.97" });
     const v = (l: string) => Number(r.platformDetails.find((d) => d.label === l)!.value.replace(/[^\d,]/g, "").replace(",", "."));
-    expect(v("Repasse do Anfitrião") + v("Repasse do Coanfitrião")).toBeCloseTo(v("Repasse Líquido Total"), 2);
+    expect(v("Repasse do Anfitrião") + v("Repasse do Coanfitrião")).toBeCloseTo(v("Repasse Total"), 2);
   });
   it("without the cohost share ends at the net total, with no invented split and no note", () => {
     const r = resolveReservationIdentity({ source: "channex", net_total: "1061.27", cohost_payout: null });
     const labels = r.platformDetails.map((d) => d.label);
-    expect(labels).toEqual(["Repasse Líquido Total", "Repasse"]);
+    expect(labels).toEqual(["Repasse Total", "Repasse"]);
     expect(labels).not.toContain("Rateio de coanfitrião");
     expect(labels).not.toContain("Repasse do Anfitrião");
   });
 
-  // Regressão 16/12/2026: Repasse Líquido Total e "Repasse" = SOMA de todos os repasses (anfitrião + coanfitrião).
+  // Regressão 16/12/2026: Repasse Total e "Repasse" = SOMA de todos os repasses (anfitrião + coanfitrião).
   const brl = (v: string) => Number(v.replace(/[^\d,]/g, "").replace(",", "."));
   const byLabel = (r: ReturnType<typeof resolveReservationIdentity>, l: string) => r.platformDetails.find((d) => d.label === l)?.value;
-  it("row already corrected (net_total = total): Repasse and Repasse Líquido Total show the sum of every payout", () => {
+  it("row already corrected (net_total = total): Repasse and Repasse Total show the sum of every payout", () => {
     const r = resolveReservationIdentity({
       source: "channex",
       net_total: "449.84",
       cohost_payout: "203.56",
       raw_payload: { amount: "246.28", meta: { cohost_payout: "203.56", paid_out_amount: "246.28", payout_notification: true }, notes: "***" },
     });
-    expect(byLabel(r, "Repasse Líquido Total")).toBe("R$\u00a0449,84");
+    expect(byLabel(r, "Repasse Total")).toBe("+ R$\u00a0449,84");
     expect(byLabel(r, "Repasse do Anfitrião")).toBe("R$\u00a0246,28");
     expect(byLabel(r, "Repasse do Coanfitrião")).toBe("R$\u00a0203,56");
     expect(byLabel(r, "Repasse")).toBe("R$\u00a0449,84");
@@ -177,10 +177,10 @@ describe("resolveReservationIdentity", () => {
       cohost_payout: "203.56",
       raw_payload: { amount: "246.28", meta: { cohost_payout: "203.56", paid_out_amount: "246.28", payout_notification: true }, notes: "***" },
     });
-    expect(byLabel(r, "Repasse Líquido Total")).toBe("R$\u00a0449,84");
+    expect(byLabel(r, "Repasse Total")).toBe("+ R$\u00a0449,84");
     expect(byLabel(r, "Repasse do Anfitrião")).toBe("R$\u00a0246,28");
     expect(byLabel(r, "Repasse")).toBe("R$\u00a0449,84");
-    expect(brl(byLabel(r, "Repasse do Anfitrião")!) + brl(byLabel(r, "Repasse do Coanfitrião")!)).toBeCloseTo(brl(byLabel(r, "Repasse Líquido Total")!), 2);
+    expect(brl(byLabel(r, "Repasse do Anfitrião")!) + brl(byLabel(r, "Repasse do Coanfitrião")!)).toBeCloseTo(brl(byLabel(r, "Repasse Total")!), 2);
   });
   it("stale row flagged by the notes payout (net_total + cohost): uses the consolidated payout, also when cancelled", () => {
     const r = resolveReservationIdentity({
@@ -190,7 +190,7 @@ describe("resolveReservationIdentity", () => {
       cohost_payout: 203.56,
       raw_payload: { notes: "Listing Cancellation Payout: 449.84\nCohost Payout: 203.56" },
     });
-    expect(byLabel(r, "Repasse Líquido Total")).toBe("R$\u00a0449,84");
+    expect(byLabel(r, "Repasse Total")).toBe("+ R$\u00a0449,84");
     expect(byLabel(r, "Repasse por cancelamento")).toBe("R$\u00a0449,84");
   });
 });

@@ -208,7 +208,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   }, null);
   const pos = (n: number | null): n is number => n != null && n > 0;
   const cohost = col(r.cohost_payout) ?? fromNotes(COHOST_KEY);
-  // Repasse Líquido Total = SOMA de todos os repasses (anfitrião + coanfitrião), regra do titular (16/12/2026).
+  // Repasse Total = SOMA de todos os repasses (anfitrião + coanfitrião), regra do titular (16/12/2026).
   // Linha gravada antes da correção de `richReservationFields` pode ter só a parte do anfitrião em `net_total`
   // (o Airbnb já notificou o repasse e a Channex trocou `amount` pela parte dele): as notas ou o
   // `meta.paid_out_amount` do payload denunciam isso, e aí vale o consolidado.
@@ -229,7 +229,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   const channelFee = col(r.channel_host_fee);
   const taxes = payloadNum("pass_through_tax_amount") ?? payloadNum("airbnb_collected_tax_amount") ?? roomTaxes;
   // Quadrante financeiro (titular, 14/12/2026): SÓ campos de certeza absoluta da Channex, nesta ordem, e linha com valor zero fica oculta.
-  // Estilo DRE: só o VALOR muda de cor: verde "+" entradas, vermelho "−" deduções e azul (sem sinal) para Repasse Líquido Total e Repasse do Coanfitrião.
+  // Estilo DRE: só o VALOR muda de cor: verde "+" entradas, vermelho "−" deduções e azul (sem sinal) para Repasse do Anfitrião e do Coanfitrião; o Repasse Total fecha em verde "+".
   const plus = (n: number) => `+ ${money(n.toFixed(2))}`;
   const minus = (n: number) => `− ${money(n.toFixed(2))}`;
   const grossDays = col(r.listing_base_price) ?? fromNotes(BASE_KEY);
@@ -244,9 +244,8 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   if (pos(channelFee)) platformDetails.push({ label: `Comissão do ${channelName}`, value: minus(channelFee), tone: "neg" });
   if (pos(taxes)) platformDetails.push({ label: "Impostos ou Retenções", value: minus(taxes), tone: "neg" });
   if (pos(total)) {
-    platformDetails.push({ label: "Repasse Líquido Total", value: money(total.toFixed(2)), tone: "info" });
     if (pos(cohost) && cohost < total) {
-      // Anfitrião + Coanfitrião fecham no Repasse Líquido Total.
+      // Anfitrião + Coanfitrião fecham no Repasse Total (linha logo abaixo).
       const host = Math.round((total - cohost) * 100) / 100;
       platformDetails.push({ label: "Repasse do Anfitrião", value: money(host.toFixed(2)), tone: "info" });
       platformDetails.push({ label: "Repasse do Coanfitrião", value: money(cohost.toFixed(2)), tone: "info" });
@@ -264,6 +263,9 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
       }
     }
   }
+  // Fase 49 (titular, 17/12/2026): "Repasse Total" (= anfitrião + coanfitrião, regra de 16/12 inalterada) fecha o DRE,
+  // em verde com "+", DEPOIS das parcelas de Anfitrião e Coanfitrião.
+  if (pos(total)) platformDetails.push({ label: "Repasse Total", value: plus(total), tone: "pos" });
   // A linha "Repasse" (abaixo da linha de hóspedes) é o mesmo total e abre este quadrante.
   if (total != null) platformDetails.push({ label: cancelled ? "Repasse por cancelamento" : "Repasse", value: money(total.toFixed(2)) });
   const guestMessage = freeText.length > 0 ? freeText.join("\n") : null;
