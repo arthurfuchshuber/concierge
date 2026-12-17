@@ -160,8 +160,8 @@ describe("listOwnerGuestForms: só titular, clientes ou Ver hóspedes; leitura e
 describe("SensitiveMaskedField e telas", () => {
   it("máscaras de exibição", async () => {
     const { maskPhone, maskTaxId, maskDocument } = await import("@/lib/pii-mask");
-    expect(maskPhone("41998347838")).toBe("(41) 9****-7838");
-    expect(maskPhone("+55 41 99834-7838")).toBe("(41) 9****-7838");
+    expect(maskPhone("41999997838")).toBe("(41) 9****-7838");
+    expect(maskPhone("+55 41 99999-7838")).toBe("(41) 9****-7838");
     expect(maskTaxId("123.456.789-09")).toBe("***.456.***-**");
     expect(maskDocument("MG1234567")).toBe("*******67");
   });
@@ -231,9 +231,9 @@ describe("ferramentas do Copiloto não devolvem PII ao modelo", () => {
   it("chaves e formatos sensíveis são mascarados; links e ids seguem intactos", async () => {
     const { redactPiiForModel } = await import("@/lib/assistant/pii-redaction");
     const out = redactPiiForModel({
-      proprietario: { nome: "Maria", cpf: "12345678909", pix_key: "maria.pix@exemplo.com", phone: "41998347838" },
-      reservas: [{ id: "2f8a1c3e-1234-4abc-9def-123456789012", hospede: "João, tel (41) 99834-7838", senha_wifi: "abc12345" }],
-      link: "https://exemplo.com/a/41998347838",
+      proprietario: { nome: "Maria", cpf: "12345678909", pix_key: "maria.pix@exemplo.com", phone: "41999997838" },
+      reservas: [{ id: "2f8a1c3e-1234-4abc-9def-123456789012", hospede: "João, tel (41) 99999-7838", senha_wifi: "abc12345" }],
+      link: "https://exemplo.com/a/41999997838",
       wifi_password: "segredo",
     });
     expect(out.proprietario).toEqual({ nome: "Maria", cpf: "***.456.***-**", pix_key: expect.stringMatching(/^mar\*+om$/), phone: "(41) 9****-7838" });
@@ -242,13 +242,13 @@ describe("ferramentas do Copiloto não devolvem PII ao modelo", () => {
       hospede: "João, tel (41) 9****-7838",
       senha_wifi: "[oculto]",
     });
-    expect(out.link).toBe("https://exemplo.com/a/41998347838");
+    expect(out.link).toBe("https://exemplo.com/a/41999997838");
     expect(out.wifi_password).toBe("[oculto]");
   });
 
   it("as ferramentas de leitura passam pela sanitização", async () => {
     const { withPiiRedaction } = await import("@/lib/assistant/pii-redaction");
-    const tool = withPiiRedaction({ name: "t", execute: async (_args: Record<string, unknown>) => ({ telefone: "41998347838" }) });
+    const tool = withPiiRedaction({ name: "t", execute: async (_args: Record<string, unknown>) => ({ telefone: "41999997838" }) });
     await expect(tool.execute({})).resolves.toEqual({ telefone: "(41) 9****-7838" });
     expect(src("src/lib/assistant/tools-readonly.server.ts")).toContain("buildReadOnlyAssistantToolsRaw(ctx).map(withPiiRedaction)");
     const tools = src("src/lib/assistant/tools.server.ts");

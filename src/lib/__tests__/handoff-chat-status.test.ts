@@ -65,11 +65,11 @@ describe("buildChatFlows — registros brutos da Channex", () => {
       {
         entity_type: "webhook:reservation_request",
         first_seen_at: "2026-11-24T04:24:20Z",
-        payload: { payload: { message_thread_id: "T1", bms: { meta: { thread_id: "2739701924" } }, rooms: [{ checkin_date: "2026-11-27", checkout_date: "2026-11-29" }] } },
+        payload: { payload: { message_thread_id: "T1", bms: { meta: { thread_id: "1000000002" } }, rooms: [{ checkin_date: "2026-11-27", checkout_date: "2026-11-29" }] } },
       },
     ];
     const outs = [
-      { entity_type: "webhook:accepted_reservation", first_seen_at: "2026-11-24T04:48:21Z", payload: { payload: { bms: { meta: { thread_id: "2739701924" } } } } },
+      { entity_type: "webhook:accepted_reservation", first_seen_at: "2026-11-24T04:48:21Z", payload: { payload: { bms: { meta: { thread_id: "1000000002" } } } } },
     ];
     const f = buildChatFlows(rows, outs).get("T1");
     expect(f).toMatchObject({ kind: "request", state: "accepted", checkin: "2026-11-27", checkout: "2026-11-29" });

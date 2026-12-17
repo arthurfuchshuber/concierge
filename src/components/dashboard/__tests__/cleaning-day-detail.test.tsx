@@ -156,23 +156,23 @@ describe("CleaningDayDetailContent — tabela do dia", () => {
 
   it("limpezas (mockup Fin-01): título + valor, proprietário e data · hora com as etiquetas", () => {
     acesso.liberado = false;
-    prestador.nome = "Esther Villar";
+    prestador.nome = "Esther Exemplo";
     const html = renderToStaticMarkup(
       <CleaningDayDetailContent
         date="2026-09-17"
         source={{
           mode: "done",
           items: [
-            { ...items[1], ownerName: "Patrícia Souza", logId: "11111111-1111-1111-1111-111111111111" },
-            { ...items[2], ownerName: "Clayton Lima" },
+            { ...items[1], ownerName: "Patrícia Exemplo", logId: "11111111-1111-1111-1111-111111111111" },
+            { ...items[2], ownerName: "Clayton Exemplo" },
           ],
         }}
         caretX={null}
       />,
     );
     const t = text(html);
-    expect(t).toMatch(/Studio B R\$\s120,00 Patrícia Souza 17\/09 · 14:20 Normal Esther Villar/);
-    expect(t).toContain("Clayton Lima");
+    expect(t).toMatch(/Studio B R\$\s120,00 Patrícia Exemplo 17\/09 · 14:20 Normal Esther Exemplo/);
+    expect(t).toContain("Clayton Exemplo");
     // Sem permissão: a etiqueta do prestador não é botão e nada abre edição na lista.
     expect(html).not.toContain("Alterar prestador");
     expect(html).not.toContain("Tipo da Limpeza");
