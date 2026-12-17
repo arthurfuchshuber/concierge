@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T17:15:02.505Z";
+export const GENERATED_AT = "2026-12-17T17:25:35.501Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3037,6 +3037,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/llm/models.ts",
     "audience": [],
     "content_hash": "bf9ca227701fce71ab98e02419dab7ab"
+  },
+  {
+    "doc_key": "rule:FEE_BASIS",
+    "kind": "rule",
+    "title": "Regra — FEE_BASIS",
+    "content": "Base de cobrança = (charge_type, charge_period) EXATOS da fonte (valores reais em produção, 17/12/2026:\nlimpeza PER_GROUP+PER_BOOKING, pet PER_PET+PER_NIGHT). Combinação fora da tabela = não emite (nunca presume).",
+    "source_path": "src/lib/authorized-values.ts",
+    "audience": [],
+    "content_hash": "4d6e3a6784f953ce1dc3c215dcdd9b7a"
   },
   {
     "doc_key": "rule:feeFacts",
