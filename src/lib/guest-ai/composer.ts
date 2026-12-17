@@ -34,6 +34,7 @@
  * Não é instalado em lugar nenhum: o padrão de produção do Orchestrator continua `NO_COMPOSER`.
  */
 import { reservationLinksFactValue } from "@/lib/guest-ai/reservation-relation";
+import { reservationAlterationFactValue } from "@/lib/guest-ai/reservation-alteration";
 import { timeAnchorFact } from "@/lib/guest-ai/time-anchor";
 import { calendarFactValue } from "@/lib/guest-ai/calendar-occupancy";
 import type { ComposedPrompt, ConversationContext, UnitHandleTableLike } from "@/lib/guest-ai/orchestrator/contracts";
@@ -568,6 +569,16 @@ function buildContextData(
       id: "ctx:outras_reservas_do_hospede",
       valor: reservationLinksFactValue(links, (n) => guarded(n, "context.other_reservations")),
       origem: "reservas_confirmadas_do_mesmo_hospede",
+    });
+  }
+  // M7.5.7.2 A4 (17/12/2026): pedido de alteração feito na plataforma (estado, datas e ocupação PEDIDAS). Sem ids;
+  // nunca diz que alterar é possível. Indisponível ⇒ a IA não afirma que não há pedido.
+  const alteration = g.reservationAlteration ?? null;
+  if (alteration) {
+    facts.push({
+      id: "ctx:alteracao_reserva",
+      valor: reservationAlterationFactValue(alteration),
+      origem: "pedidos_de_alteracao_da_plataforma",
     });
   }
   // Visão de complexo (03/12/2026, caso Murilo): outras unidades da conta no mesmo endereço e a natureza das áreas

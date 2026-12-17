@@ -296,6 +296,12 @@ export interface GuestContext {
    * (nunca "não há outra reserva"). Contexto, não autoridade: a IA atende só a reserva da conversa e a D9 não muda.
    */
   otherReservations?: import("@/lib/guest-ai/reservation-relation").GuestReservationLinks | null;
+  /**
+   * M7.5.7.2 A4 (17/12/2026): estado do pedido de alteração feito na plataforma para ESTA reserva (só pelo id da
+   * reserva na plataforma). Ausente = não se aplica; `unavailable` = leitura falhou (nunca "nenhum pedido").
+   * Contexto: não autoriza nem diz que alterar é possível (Pilar 4.5).
+   */
+  reservationAlteration?: import("@/lib/guest-ai/reservation-alteration").ReservationAlteration | null;
   audiences: GuestAudience[];
   access: {
     credentialsAllowed: boolean;

@@ -49,6 +49,8 @@ import {
 } from "@/lib/guest-ai/data/credentials.server";
 import { fetchPropertyComplex } from "@/lib/guest-ai/data/property-complex.server";
 import { fetchGuestReservationLinks } from "@/lib/guest-ai/data/guest-reservations.server";
+import { fetchReservationAlteration } from "@/lib/guest-ai/data/reservation-alteration.server";
+import type { ReservationAlteration } from "@/lib/guest-ai/reservation-alteration";
 import type { GuestReservationLinks } from "@/lib/guest-ai/reservation-relation";
 import type { PropertyComplex } from "@/lib/guest-ai/property-complex";
 import { PROPERTY_SCOPE_COLUMNS, cols } from "@/lib/guest-ai/data/projections";
@@ -74,6 +76,8 @@ export interface BuilderDeps {
   fetchPropertyOccupancy?: typeof fetchPropertyOccupancy;
   /** M7.5.7.1: outras reservas do mesmo hóspede (teste). */
   fetchGuestReservationLinks?: typeof fetchGuestReservationLinks;
+  /** M7.5.7.2 A4: estado do pedido de alteração na plataforma (teste). */
+  fetchReservationAlteration?: typeof fetchReservationAlteration;
   fetchListingFacts?: typeof fetchListingFacts;
   fetchDossierKnowledge?: typeof fetchDossierKnowledge;
   fetchSensitiveCredentials?: (grant: CredentialGrant) => Promise<GuestCredentials | null>;
@@ -279,6 +283,19 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     }
     throwIfAborted(signal);
   }
+  // M7.5.7.2 A4 (17/12/2026): pedido de alteração feito na plataforma para ESTA reserva (só leitura). Término pela
+  // saída oficial no fuso do imóvel; sem fuso comprovado ⇒ não comprovado. Falha ⇒ indisponível (nunca "nenhum").
+  let reservationAlteration: ReservationAlteration | null = null;
+  if (turn.reservationId) {
+    try {
+      const nowAt = parseInstant(nowIso);
+      const stayEnded = closeAt && nowAt ? nowAt.getTime() >= closeAt.getTime() : null;
+      reservationAlteration = await (deps.fetchReservationAlteration ?? fetchReservationAlteration)(turn, { stayEnded }, { db });
+    } catch {
+      reservationAlteration = { status: "unavailable" };
+    }
+    throwIfAborted(signal);
+  }
   // Chamados de ocorrência abertos (15/11/2026): leitura de melhor esforço, nunca derruba o contexto.
   let incidents: IncidentView[] = [];
   try {
@@ -388,6 +405,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       : null,
     calendar,
     ...(otherReservations ? { otherReservations } : {}),
+    ...(reservationAlteration ? { reservationAlteration } : {}),
     audiences,
     access: {
       credentialsAllowed: policy.allowed && credentials !== null,
