@@ -10,6 +10,7 @@ import { BookOpen, Check, ChevronDown, CopyPlus, Eye, EyeOff, Info, KeyRound, Pl
 import { usePropertyCoverSets } from "@/hooks/usePropertyCovers";
 import { toast } from "sonner";
 import { PublicAmenitiesBlock, PUBLIC_AMENITIES_SECTION_ID } from "@/components/playbook/PublicAmenitiesBlock";
+import { ChoiceField, NumberStepperField } from "@/components/playbook/DossierFieldControls";
 import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
 import { ACTION_BUTTON_TONE, ACTION_ICON, ACTION_SEGMENT } from "@/components/dashboard/panel-chrome";
 import {
@@ -1509,54 +1510,15 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
 }
 
 function EditField({ row, draft, onChange, placeholder }: { row: PlaybookRow; draft: string; onChange: (v: string) => void; placeholder?: string }) {
-  const base = FIELD_BOX;
+  // Fase 55 (18/12/2026): campo com lista fechada (escolha, sim/não, enum do anúncio) NUNCA vira caixa de texto:
+  // até 4 opções curtas = botões de etiqueta; o resto = lista com busca. Quantidade inteira = contador [-] valor [+].
   const extra = listingExtraField(row.id);
-  if (extra?.kind === "choice") {
-    return (
-      <select aria-label={row.label} value={draft} onChange={(e) => onChange(e.target.value)} className={`h-10 ${base}`}>
-        {draft === "" ? <option value="">Escolha…</option> : null}
-        {extra.options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
-    );
-  }
-  if (listingField(row.id)?.kind === "dynamic" && row.edit === "bool") {
-    return <div role="radiogroup" aria-label={row.label} className="flex min-w-0 gap-2">
-      {[{ value: "true", label: "Sim" }, { value: "false", label: "Não" }].map((option) => (
-        <Button key={option.value} type="button" role="radio" aria-checked={draft === option.value}
-          variant={draft === option.value ? "default" : "outline"} className="min-w-0 flex-1 whitespace-normal"
-          onClick={() => onChange(option.value)}>{option.label}</Button>
-      ))}
-    </div>;
-  }
-  if (listingField(row.id)?.kind === "boolean") {
-    return <div role="radiogroup" aria-label={row.label} className="flex min-w-0 gap-2">
-      {[{ value: "true", label: "Permitido" }, { value: "false", label: "Não permitido" }].map((option) => (
-        <Button key={option.value} type="button" role="radio" aria-checked={draft === option.value}
-          variant={draft === option.value ? "default" : "outline"} className="min-w-0 flex-1 whitespace-normal"
-          onClick={() => onChange(option.value)}>{option.label}</Button>
-      ))}
-    </div>;
-  }
-  if (row.edit === "bool") {
-    return (
-      <select aria-label={row.label || "Tipo de condomínio"} value={draft} onChange={(e) => onChange(e.target.value)} className={`h-10 ${base}`}>
-        <option value="false">Não · casa independente, sem portaria</option>
-        <option value="true">Sim · em condomínio</option>
-      </select>
-    );
-  }
-  if (row.edit === "access") {
-    return (
-      <select aria-label={row.label || "Tipo de acesso"} value={draft} onChange={(e) => onChange(e.target.value)} className={`h-10 ${base}`}>
-        <option value="public">Público · sem fechadura eletrônica</option>
-        <option value="pin">Com código (PIN)</option>
-      </select>
-    );
+  const options = row.options?.length ? row.options : extra?.kind === "choice" ? extra.options : null;
+  if (options && (row.edit === "choice" || row.edit === "bool" || row.edit === "access")) {
+    return <ChoiceField options={options} value={draft} onChange={onChange} ariaLabel={row.label || "Escolha uma opção"} />;
   }
   if (row.edit === "int") {
-    return <input inputMode="numeric" aria-label={row.label || "Valor numérico"} placeholder="0" value={draft} onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))} className={`h-10 ${base}`} />;
+    return <NumberStepperField value={draft} min={row.min ?? 0} max={row.max ?? 1000} onChange={onChange} ariaLabel={row.label || "Valor numérico"} />;
   }
   return <AutoGrowField value={draft} onChange={onChange} placeholder={placeholder} ariaLabel={row.label} />;
 }

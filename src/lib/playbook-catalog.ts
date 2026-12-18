@@ -861,7 +861,7 @@ const LISTING_POLICY_KEYS = new Set([
 ]);
 
 export function groupOfRow(id: string): string {
-  if (id.startsWith("f:extra_channex_")) return CHANNEX_EXTRA_GROUP;
+  if (id.startsWith("f:extra_channex_") || id.startsWith("f:anuncio_fato__")) return CHANNEX_EXTRA_GROUP;
   if (id.startsWith("f:anuncio_campo__") || id.startsWith("f:anuncio_taxa__")) return "Políticas e taxas do anúncio";
   if (id.startsWith("f:")) return GROUP_BY_KEY.get(id.slice(2)) ?? (LISTING_POLICY_KEYS.has(id.slice(2)) ? "Políticas e taxas do anúncio" : "Outros");
   if (id.startsWith("faq:")) return "Perguntas frequentes";

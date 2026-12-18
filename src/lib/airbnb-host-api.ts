@@ -892,7 +892,54 @@ const TOKEN_PT: Record<string, string> = {
   rooms: "cômodos", room: "cômodo", beds: "camas", bathrooms: "banheiros", size: "tamanho", type: "tipo", description: "descrição",
   instructions: "instruções", instruction: "instrução", rules: "regras", wifi: "Wi-Fi", internet: "internet", noisy: "barulhento",
   to: "para", the: "o", and: "e", is: "é", has: "tem", allowed: "permitido", available: "disponível", free: "grátis", paid: "pago",
+  // Fase 55 (18/12/2026): vocabulário dos campos da Channex/Airbnb, para o Dossiê nunca mostrar rótulo em inglês.
+  setting: "configuração", settings: "configurações", booking: "reserva", bookings: "reservas", pricing: "preços",
+  availability: "disponibilidade", rule: "regra", listing: "anúncio", listings: "anúncios", day: "dia", days: "dias",
+  week: "semana", weekly: "semanal", monthly: "mensal", weekend: "fim de semana", night: "noite", nights: "noites",
+  stay: "estadia", lead: "antecedência", notice: "aviso", calendar: "calendário", restriction: "restrição",
+  restrictions: "restrições", price: "preço", prices: "preços", discount: "desconto", discounts: "descontos",
+  deposit: "caução", fee: "taxa", fees: "taxas", factor: "fator", currency: "moeda", allow: "permitir", allows: "permite",
+  request: "pedido", requests: "pedidos", above: "acima", below: "abaixo", beyond: "além", date: "data", dates: "datas",
+  start: "início", end: "fim", status: "situação", enabled: "ativado", disabled: "desativado", active: "ativo",
+  visible: "visível", policy: "política", cancellation: "cancelamento", instant: "instantânea", children: "crianças",
+  infants: "bebês", events: "eventos", details: "detalhes", message: "mensagem", welcome: "boas-vindas",
+  language: "idioma", timezone: "fuso horário", id: "identificador", name: "nome", title: "título", url: "link",
+  property: "imóvel", unit: "unidade", units: "unidades", rate: "tarifa", plan: "plano", channel: "canal", count: "quantidade",
+  total: "total", amount: "valor", percent: "percentual", tax: "imposto", taxes: "impostos", pass: "repasse",
+  through: "direto", rtb: "pedido de reserva", los: "estadia", checkin: "check-in", checkout: "checkout", default: "padrão",
+  included: "incluídos", extra: "extra", person: "pessoa", people: "pessoas", per: "por", collection: "cobrança",
+  eligible: "elegível", not: "não", turnover: "preparação", seasonal: "sazonal", group: "grupo",
+  address: "endereço", city: "cidade", country: "país", state: "estado", street: "rua", zip: "CEP", lat: "latitude",
+  lng: "longitude", floor: "andar", floors: "andares", year: "ano", built: "construção", square: "quadrado", feet: "pés",
+  meters: "metros", photo: "foto", photos: "fotos", picture: "foto", pictures: "fotos", caption: "legenda", tags: "etiquetas", tag: "etiqueta", note: "nota",
+  notes: "notas", option: "opção", options: "opções", value: "valor", values: "valores", mode: "modo", source: "origem",
+  created: "criado", updated: "atualizado", at: "em", last: "último", first: "primeiro", next: "próximo", on: "em",
+  off: "desligado", with: "com", without: "sem", for: "para", by: "por", from: "de", only: "só", all: "todos",
 };
+
+/** Palavras iguais em português (ou siglas) que não precisam de tradução para o rótulo ficar em português. */
+const SAME_IN_PT: ReadonlySet<string> = new Set(["wi", "fi", "wifi", "check", "in", "out", "tv", "pix", "cep", "total", "extra"]);
+/** Prefixos técnicos dos caminhos da Channex que dizem de onde veio o dado, não o que ele é. */
+const DYNAMIC_PATH_PREFIX = /^(?:extra_)?(?:channex_)?(?:meta_)?(?:live_listing_)?(?:(?:pricing_setting|availability_rule|booking_setting)s?_)?(?:guest_controls_)?/;
+
+/**
+ * Rótulo em português de um fato `extra_*` para a TELA (Fase 55): frase conhecida ou tradução palavra a palavra;
+ * `null` quando alguma palavra não tem tradução (a tela então usa um rótulo genérico, nunca texto em inglês).
+ */
+export function dynamicLabelPt(key: string): string | null {
+  const bare = key.replace(DYNAMIC_PATH_PREFIX, "") || key.replace(/^extra_/, "");
+  if (PHRASE_PT[bare]) return PHRASE_PT[bare]!;
+  const words = tokensOf(bare);
+  if (!words.length) return null;
+  const pt: string[] = [];
+  for (const w of words) {
+    if (/^\d+$/.test(w) || SAME_IN_PT.has(w)) pt.push(w);
+    else if (TOKEN_PT[w] !== undefined) pt.push(TOKEN_PT[w]!);
+    else return null;
+  }
+  const text = pt.filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  return text ? text[0]!.toUpperCase() + text.slice(1) : null;
+}
 
 /** Frases conhecidas, onde a ordem em português difere da do inglês. */
 const PHRASE_PT: Record<string, string> = {
@@ -900,6 +947,8 @@ const PHRASE_PT: Record<string, string> = {
   display_exact_location_to_guest: "Exibir localização exata ao hóspede",
   categories: "Categorias do anúncio",
   accessibility_features: "Recursos de acessibilidade",
+  picture_count: "Quantidade de fotos",
+  photo_count: "Quantidade de fotos",
 };
 
 /** `ev_charger_speed` → "Velocidade do carregador veicular": frase conhecida, ou palavra a palavra (o que não tem tradução fica humanizado). */
