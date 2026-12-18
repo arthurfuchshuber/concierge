@@ -38,7 +38,7 @@ export const CACHE_SAFETY_MS = 60_000;
 
 type CallerData =
   | { readonly kind: "user"; readonly userId: string }
-  | { readonly kind: "guest_guide"; readonly slug: string }
+  | { readonly kind: "guest_guide"; readonly slug: string; readonly preview: boolean }
   | { readonly kind: "admin_audit"; readonly userId: string; readonly accountOwnerId: string }
   | {
       readonly kind: "mcp";
@@ -61,7 +61,7 @@ function snapshot(data: CallerData): CallerData {
     case "user":
       return Object.freeze({ kind: "user", userId: data.userId });
     case "guest_guide":
-      return Object.freeze({ kind: "guest_guide", slug: data.slug });
+      return Object.freeze({ kind: "guest_guide", slug: data.slug, preview: data.preview === true });
     case "admin_audit":
       return Object.freeze({
         kind: "admin_audit",
@@ -102,7 +102,17 @@ export function callerFromAdminAudit(userId: string, accountOwnerId: string): Ca
 /** Hóspede no guia público: o slug vem da rota do servidor. */
 export function callerFromGuestGuide(slug: string): CallerContext | null {
   if (typeof slug !== "string" || slug.length === 0) return null;
-  return trust({ kind: "guest_guide", slug });
+  return trust({ kind: "guest_guide", slug, preview: false });
+}
+
+/**
+ * Pré-visualização do anfitrião (guia em rascunho). Só o servidor cria, DEPOIS de validar o token
+ * assinado, preso ao slug e ainda válido (`verifyGuidePreviewToken`). Nunca recebe valor do cliente:
+ * o estado de pré-visualização vem exclusivamente desta função, não de parâmetro de `callerFromGuestGuide`.
+ */
+export function callerFromGuidePreview(slug: string): CallerContext | null {
+  if (typeof slug !== "string" || slug.length === 0) return null;
+  return trust({ kind: "guest_guide", slug, preview: true });
 }
 
 /**
@@ -308,7 +318,7 @@ async function authorize(
     case "public_guide": {
       if (caller.kind !== "guest_guide") return false;
       return (
-        property.published === true &&
+        (property.published === true || caller.preview === true) &&
         typeof property.slug === "string" &&
         property.slug === caller.slug
       );
