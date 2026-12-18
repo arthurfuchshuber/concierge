@@ -114,7 +114,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
   const list = (items.data?.items ?? []).filter((i) => !i.activated);
   const thumbs = useThumbs(list.map((i) => i.id));
   const [sel, setSel] = React.useState<string | null>(null);
-  const [view, setView] = React.useState<"lista" | "acesso" | "checklist" | "info" | "limpeza" | "ficha" | "vincular" | "precos" | "calendario">("lista");
+  const [view, setView] = React.useState<"lista" | "acesso" | "checklist" | "info" | "limpeza" | "ficha" | "vincular" | "precos" | "calendario" | "guia">("lista");
   const [fichaProv, setFichaProv] = React.useState<SetupProvider | null>(null);
   const [q, setQ] = React.useState("");
   const [activating, setActivating] = React.useState(false);
@@ -201,6 +201,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
   if (item && view === "acesso") return <Acesso item={item} onSaved={() => setView("checklist")} onBack={back} />;
   if (item && view === "info") return <InfoImovel item={item} onBack={() => setView("checklist")} />;
   if (item && view === "limpeza") return <PrestadorServico item={item} onBack={() => setView("checklist")} onConfirmed={(p) => { setFichaProv(p); setView("ficha"); }} />;
+  if (item && view === "guia") return <GuiaHospede item={item} onBack={() => setView("checklist")} />;
   if (item && view === "precos") return <FerramentaPrecos item={item} onBack={() => setView("checklist")} onCalendario={() => setView("calendario")} />;
   if (item && view === "calendario") return <CalendarioDiarias item={item} onBack={() => setView("precos")} />;
   if (item && view === "ficha" && fichaProv) return <FichaPrestador item={item} provider={fichaProv} onBack={() => setView("checklist")} onVincular={() => setView("vincular")} />;
@@ -215,6 +216,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
         onInfo={() => setView("info")}
         onLimpeza={() => setView("limpeza")}
         onPrecos={() => setView("precos")}
+        onGuia={() => setView("guia")}
         onTrocar={back}
         onActivate={() => activate([item.id])}
         activating={activating}
@@ -450,6 +452,7 @@ function Checklist({
   onInfo,
   onLimpeza,
   onPrecos,
+  onGuia,
   onTrocar,
   onActivate,
   activating,
@@ -459,6 +462,7 @@ function Checklist({
   onInfo: () => void;
   onLimpeza: () => void;
   onPrecos: () => void;
+  onGuia: () => void;
   onTrocar: (() => void) | null;
   onActivate: () => void;
   activating: boolean;
@@ -562,7 +566,7 @@ function Checklist({
         <div className="grid gap-1.5">
           {rows.map((r) => {
             const Icon = r.icon;
-            const clickable = r.key === "horarios" || r.key === "acesso" || r.key === "limpeza" || r.key === "precos";
+            const clickable = r.key === "horarios" || r.key === "acesso" || r.key === "limpeza" || r.key === "precos" || r.key === "guia";
             const body = (
               <>
                 <Icon className="size-4 shrink-0 text-muted-foreground" />
@@ -580,9 +584,9 @@ function Checklist({
                 {clickable ? (
                   <button
                     type="button"
-                    onClick={r.key === "horarios" ? onInfo : r.key === "limpeza" ? onLimpeza : r.key === "precos" ? onPrecos : onAcesso}
+                    onClick={r.key === "horarios" ? onInfo : r.key === "limpeza" ? onLimpeza : r.key === "precos" ? onPrecos : r.key === "guia" ? onGuia : onAcesso}
                     className="flex min-w-0 flex-1 items-center gap-[11px] text-left"
-                    aria-label={r.key === "horarios" ? "Ver as informações do imóvel" : r.key === "limpeza" ? "Escolher o prestador de serviço" : r.key === "precos" ? "Ver a ferramenta de preços" : "Abrir o acesso do hóspede"}
+                    aria-label={r.key === "horarios" ? "Ver as informações do imóvel" : r.key === "limpeza" ? "Escolher o prestador de serviço" : r.key === "precos" ? "Ver a ferramenta de preços" : r.key === "guia" ? "Abrir o guia do hóspede" : "Abrir o acesso do hóspede"}
                   >
                     {body}
                   </button>
@@ -1060,6 +1064,61 @@ function CalendarioDiarias({ item, onBack }: { item: SetupItem; onBack: () => vo
         )}
       </div>
       <SecondaryButton outline icon={Check} onClick={onBack}>Voltar ao checklist</SecondaryButton>
+    </>
+  );
+}
+
+
+/**
+ * Guia do hóspede (mockup 9.7): situação do guia (Publicado ou Rascunho), endereço do link (clicar copia) e
+ * "Visualizar guia", que abre o guia real em outra aba. Publicar usa a mesma rotina do checklist.
+ * Editar o final do endereço (mockup) NÃO foi feito: trocar o endereço de um guia publicado quebra os links já
+ * enviados e não existe redirecionamento de endereços antigos; fica como decisão do titular.
+ */
+function GuiaHospede({ item, onBack }: { item: SetupItem; onBack: () => void }) {
+  const qc = useQueryClient();
+  const publishFn = useServerFn(bulkUpdateProperties);
+  const thumbs = useThumbs([item.id]);
+  const [publishing, setPublishing] = React.useState(false);
+  const published = item.checklist.guia === true;
+  const path = item.slug ? `/g/${item.slug}` : "";
+  const full = item.slug && typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+  async function publicar() {
+    setPublishing(true);
+    try {
+      await publishFn({ data: { ids: [item.id], patch: { published: true }, mode: "overwrite" } });
+      await qc.invalidateQueries({ queryKey: ["onboarding-setup-items"] });
+      toast.success("Guia publicado!");
+    } catch (e) {
+      toast.error(friendlyErrorMessage(e, "Não foi possível publicar o guia agora. Tente de novo."));
+    } finally {
+      setPublishing(false);
+    }
+  }
+  return (
+    <>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <PropertyHead item={item} coverUrl={thumbs.get(item.id) ?? null} big />
+        <div className="flex items-center gap-2 rounded-[12px] bg-foreground/[0.05] px-3 py-3">
+          <BookOpen className="size-4 shrink-0 text-muted-foreground" />
+          <b className="text-[13px]">{published ? "Publicado" : "Rascunho"}</b>
+          {path ? <span className="ml-auto truncate text-[12px] text-muted-foreground">{path}</span> : null}
+        </div>
+        {full ? <LockedValue title="Endereço do guia" value={full} copy /> : null}
+        {!published ? (
+          <PrimaryButton icon={Check} onClick={publicar} loading={publishing}>
+            Publicar guia
+          </PrimaryButton>
+        ) : null}
+      </div>
+      <ButtonPair
+        primary={
+          <PrimaryButton icon={Eye} onClick={() => window.open(path, "_blank", "noopener")} disabled={!path}>
+            Visualizar guia
+          </PrimaryButton>
+        }
+        secondary={<SecondaryButton outline icon={Check} onClick={onBack}>Voltar ao checklist</SecondaryButton>}
+      />
     </>
   );
 }

@@ -8,7 +8,7 @@ vi.mock("@/lib/guest-access.server", () => ({ verifyGuestToken: mocks.verify, lo
 vi.mock("@tanstack/react-start", () => ({
   createServerOnlyFn: <T,>(fn: T) => fn, createServerFn: () => ({ inputValidator: () => ({ handler: (h: unknown) => h }) }) }));
 vi.mock("@tanstack/react-start/server", () => ({ getCookie: mocks.cookie, setCookie: vi.fn(), setResponseHeader: mocks.header }));
-vi.mock("@/lib/guide-preview.server", () => ({ verifyGuidePreviewToken: async () => false, issueGuidePreviewProof: async () => null }));
+vi.mock("@/lib/guide-preview.server", () => ({ issueGuidePreviewProof: async () => null }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
   from: (table: string) => {
     mocks.tables.push(table);

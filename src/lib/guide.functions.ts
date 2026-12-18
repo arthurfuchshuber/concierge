@@ -35,8 +35,11 @@ export const getPublicGuide = createServerFn({ method: "POST" })
     setResponseHeader("Cache-Control", "no-store");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Pré-visualização do anfitrião: token assinado libera o guia mesmo em rascunho.
-    const { verifyGuidePreviewToken, issueGuidePreviewProof } = await import("@/lib/guide-preview.server");
-    const isPreview = await verifyGuidePreviewToken(data.slug, data.previewToken ?? null);
+    const { issueGuidePreviewProof } = await import("@/lib/guide-preview.server");
+    // Uma só validação: a prova (token assinado, preso ao slug, válido, com acesso atual) governa a leitura do
+    // rascunho E a resolução das fotos; sem prova, nada de pré-visualização.
+    const previewProof = await issueGuidePreviewProof(data.slug, data.previewToken ?? null);
+    const isPreview = previewProof !== null;
     // First fetch only access-control + display fields (no credentials, no pin_code).
     let baseQuery = supabaseAdmin
       .from("properties")
@@ -207,10 +210,6 @@ export const getPublicGuide = createServerFn({ method: "POST" })
     } catch {
       memberOwners = []; // como antes: sem a lista de membros, só a pasta do dono
     }
-    // A pré-visualização só chega ao resolvedor como PROVA emitida após validar o token deste slug.
-    const previewProof = isPreview
-      ? await issueGuidePreviewProof(data.slug, data.previewToken ?? null)
-      : null;
     const withCovers = await resolveGuideCovers(safeProp, {
       record: prop as never,
       slug: data.slug,

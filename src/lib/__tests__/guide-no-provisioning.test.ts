@@ -13,7 +13,7 @@ vi.mock("@tanstack/react-start", () => ({
   }),
 }));
 vi.mock("@tanstack/react-start/server", () => ({ getCookie: vi.fn(), setCookie: vi.fn(), setResponseHeader: vi.fn() }));
-vi.mock("@/lib/guide-preview.server", () => ({ verifyGuidePreviewToken: async () => false, issueGuidePreviewProof: async () => null }));
+vi.mock("@/lib/guide-preview.server", () => ({ issueGuidePreviewProof: async () => null }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     auth: { admin: { createUser: mocks.createUser } },

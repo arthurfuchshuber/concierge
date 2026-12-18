@@ -233,8 +233,10 @@ describe("O-LEI fonte de getPublicGuide", () => {
     expect(src).toMatch(/allowedOwnerPrefixes: \[\(prop as any\)\.owner_id as string, \.\.\.memberOwners\]/);
   });
   it("O-LEI-4 preview só do token verificado (isPreview vem de verifyGuidePreviewToken)", () => {
-    expect(src).toMatch(/const isPreview = await verifyGuidePreviewToken\(data\.slug, data\.previewToken \?\? null\)/);
-    expect(src).toContain("issueGuidePreviewProof(data.slug, data.previewToken ?? null)");
+    expect(src).toContain("const previewProof = await issueGuidePreviewProof(data.slug, data.previewToken ?? null)");
+    expect(src).toContain("const isPreview = previewProof !== null");
+    expect(src.match(/issueGuidePreviewProof\(/g)).toHaveLength(1); // uma só validação
+    expect(src).not.toContain("verifyGuidePreviewToken");
     expect(src).not.toMatch(/preview:\s*true/);
     expect(src).not.toMatch(/data\.preview\b/);
   });
