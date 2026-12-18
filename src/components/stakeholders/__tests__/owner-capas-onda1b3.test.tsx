@@ -150,8 +150,8 @@ describe("Importação do Airbnb (:764): ordem atual preservada", () => {
   it("O-UI-4 imóvel importado: fotos do imóvel e depois a externa; anúncio novo: só a externa", async () => {
     fresh();
     LISTINGS.list = [
-      lst({ listingId: "OLD", title: "Casa Charmosa", imported: true, propertyId: id("a"), imageUrl: "https://ext/old.jpg" }),
-      lst({ listingId: "NEW", title: "Studio Novo", imported: false, propertyId: null, imageUrl: "https://ext/new.jpg" }),
+      lst({ listingId: "OLD", title: "Casa Charmosa", imported: true, propertyId: id("a"), externalImageUrl: "https://ext/old.jpg" }),
+      lst({ listingId: "NEW", title: "Studio Novo", imported: false, propertyId: null, externalImageUrl: "https://ext/new.jpg" }),
     ];
     const props = [prop(id("a"), "Casa Charmosa")];
     wrap(<ReimportWindow open onClose={() => {}} accountProperties={props as any} ownersById={{}} owner={owner} ownerId="o1" onImported={() => {}} />);
@@ -170,6 +170,30 @@ describe("Importação do Airbnb (:764): ordem atual preservada", () => {
     wrap(<ReimportWindow open={false} onClose={() => {}} accountProperties={[prop(id("a"), "X")] as any} ownersById={{}} owner={owner} ownerId="o1" onImported={() => {}} />);
     await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
     expect(serverCalls).toHaveLength(0);
+  });
+});
+
+describe("Painel e janela de reimportar compartilham a mesma consulta de capas", () => {
+  it("abrir e fechar a janela de reimportar enquanto as capas do painel carregam não derruba a foto do painel", async () => {
+    fresh();
+    let release: () => void = () => {};
+    GATE.hold = new Promise<void>((r) => { release = r; });
+    const pid = id("aslow");
+    LISTINGS.list = [{ city: null, channelId: "c", paused: false, notFound: false, ownerName: null, ownerPhone: null, ownerPhoneCountry: null, listingId: "OLD", title: "Casa A", imported: true, propertyId: pid, externalImageUrl: null }];
+    const props = [prop(pid, "Casa A")];
+    const harness = (open: boolean) => (
+      <>
+        {panel(props)}
+        <ReimportWindow open={open} onClose={() => {}} accountProperties={props as any} ownersById={{}} owner={owner} ownerId="o1" onImported={() => {}} />
+      </>
+    );
+    const w = wrap(harness(false));
+    await waitFor(() => expect(serverCalls).toContainEqual([pid]));
+    w.rerender(w.el(harness(true)));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    w.rerender(w.el(harness(false)));
+    await act(async () => { release(); await new Promise((r) => setTimeout(r, 120)); });
+    expect(imgs()).toContain(`https://img/${pid}.jpg`);
   });
 });
 
