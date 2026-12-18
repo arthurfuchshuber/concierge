@@ -2222,3 +2222,22 @@ html[data-scroll-indicators-active]::-webkit-scrollbar {
 /* Balão sem rolagem (poucas linhas, como o do Repasse): mostra tudo, sem barra. */
 .glass-tip-full { padding: 12px 14px; }
 @media (prefers-reduced-motion: reduce) { .glass-tip { animation: none; } }
+
+
+/* Avisos (sonner), regra global: o aviso se adapta ao tamanho do texto e só quebra a linha ao passar da
+   largura do CONTEÚDO da tela (até 720 px no computador; tela menos 17 px de cada lado no celular). */
+[data-sonner-toaster][data-x-position="center"] {
+  --width: min(720px, calc(100vw - 34px));
+}
+[data-sonner-toaster][data-x-position="center"] [data-sonner-toast] {
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content !important;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  [data-sonner-toaster][data-x-position="center"] [data-sonner-toast] {
+    max-width: calc(100% - var(--mobile-offset-left) * 2);
+  }
+}

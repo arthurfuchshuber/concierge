@@ -23,6 +23,13 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       className="toaster group"
+      // Regra global dos avisos: centralizados no topo, 14 px do topo e 17 px de margem (computador e celular),
+      // vários avisos em cascata (fila vertical, todos visíveis, nunca um sobre o outro).
+      expand
+      visibleToasts={6}
+      gap={8}
+      offset={{ top: 14, left: 17, right: 17 }}
+      mobileOffset={{ top: 14, left: 17, right: 17 }}
       icons={{
         success: (
           <span className="grid size-6 shrink-0 place-items-center rounded-full bg-success/15 text-success">✓</span>
