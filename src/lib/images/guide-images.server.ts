@@ -14,6 +14,7 @@ import {
   type ImageResolverPorts,
   type PropertyImageRecord,
 } from "./property-image-resolver.server";
+import type { GuidePreviewProof } from "@/lib/guide-preview.server";
 
 /** Campos de capa resolvidos pelo resolvedor central. */
 export const GUIDE_COVER_FIELDS = ["hero_image_url", "gallery_images", "theme_images"] as const;
@@ -60,12 +61,12 @@ function rebuild(value: unknown, path: (string | number)[], repl: Map<string, st
  */
 export async function resolveGuideCovers<T extends Record<string, unknown>>(
   value: T,
-  ctx: { record: PropertyImageRecord; slug: string; preview: boolean; ports: ImageResolverPorts },
+  ctx: { record: PropertyImageRecord; slug: string; previewProof: GuidePreviewProof | null; ports: ImageResolverPorts },
 ): Promise<T> {
   const leaves: Leaf[] = [];
   for (const f of GUIDE_COVER_FIELDS) collectLeaves(value[f], [f], leaves);
   if (leaves.length === 0) return value;
-  const caller = ctx.preview ? callerFromGuidePreview(ctx.slug) : callerFromGuestGuide(ctx.slug);
+  const caller = ctx.previewProof ? callerFromGuidePreview(ctx.slug, ctx.previewProof) : callerFromGuestGuide(ctx.slug);
   const repl = new Map<string, string | null>();
   if (!caller) {
     for (const l of leaves) repl.set(JSON.stringify(l.path), null);

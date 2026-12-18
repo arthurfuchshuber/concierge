@@ -17,6 +17,7 @@
  * - `og_image` é rejeitada neste PR (a rota OG terá PR próprio).
  */
 
+import { guidePreviewProofSlug } from "@/lib/guide-preview.server";
 export type ImageAudience =
   "team" | "admin_panel" | "admin_audit" | "public_guide" | "og_image" | "integration";
 
@@ -106,12 +107,14 @@ export function callerFromGuestGuide(slug: string): CallerContext | null {
 }
 
 /**
- * Pré-visualização do anfitrião (guia em rascunho). Só o servidor cria, DEPOIS de validar o token
- * assinado, preso ao slug e ainda válido (`verifyGuidePreviewToken`). Nunca recebe valor do cliente:
- * o estado de pré-visualização vem exclusivamente desta função, não de parâmetro de `callerFromGuestGuide`.
+ * Pré-visualização do anfitrião (guia em rascunho). Exige uma PROVA opaca emitida por `issueGuidePreviewProof`
+ * (token assinado, preso ao slug, válido e com acesso atual): sem a prova do mesmo slug, devolve `null`.
+ * O estado de pré-visualização não vem de parâmetro livre nem de `callerFromGuestGuide`.
  */
-export function callerFromGuidePreview(slug: string): CallerContext | null {
+export function callerFromGuidePreview(slug: string, proof: unknown): CallerContext | null {
   if (typeof slug !== "string" || slug.length === 0) return null;
+  // A prova só existe se `issueGuidePreviewProof` validou o token para ESTE slug; sem ela, nada de preview.
+  if (guidePreviewProofSlug(proof) !== slug) return null;
   return trust({ kind: "guest_guide", slug, preview: true });
 }
 

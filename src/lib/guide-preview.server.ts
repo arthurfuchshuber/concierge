@@ -78,3 +78,26 @@ export async function verifyGuidePreviewToken(slug: string, token: string | null
     return false;
   }
 }
+
+declare const previewProofBrand: unique symbol;
+/** Prova opaca de que o token de pré-visualização foi validado AGORA para este slug. Só nasce de `issueGuidePreviewProof`. */
+export type GuidePreviewProof = { readonly [previewProofBrand]: true };
+const proofSlugs = new WeakMap<object, string>();
+
+/** Valida o token (assinatura, validade, slug e acesso atual) e só então emite a prova; `null` se qualquer etapa falhar. */
+export async function issueGuidePreviewProof(
+  slug: string,
+  token: string | null | undefined,
+): Promise<GuidePreviewProof | null> {
+  if (typeof slug !== "string" || slug.length === 0) return null;
+  if (!(await verifyGuidePreviewToken(slug, token))) return null;
+  const proof = Object.freeze({}) as GuidePreviewProof;
+  proofSlugs.set(proof, slug);
+  return proof;
+}
+
+/** Slug ao qual a prova foi emitida, ou `null` se o objeto não foi emitido por `issueGuidePreviewProof`. */
+export function guidePreviewProofSlug(proof: unknown): string | null {
+  if (typeof proof !== "object" || proof === null) return null;
+  return proofSlugs.get(proof) ?? null;
+}

@@ -3,7 +3,27 @@
  * Sem rede nem banco: portas falsas; relógio fixo.
  */
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+const UID = "11111111-1111-4111-8111-111111111111";
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    from: () => ({
+      select: () => ({
+        eq: (_c: string, slug: string) => ({
+          maybeSingle: async () => ({ data: slug === "casa-a" ? { id: "p1", owner_id: UID } : null, error: null }),
+        }),
+      }),
+    }),
+    rpc: async () => ({ data: false, error: null }),
+  },
+}));
+import { createGuidePreviewTokenFor, issueGuidePreviewProof, type GuidePreviewProof } from "@/lib/guide-preview.server";
+let PROOF: GuidePreviewProof;
+beforeAll(async () => {
+  process.env["SUPABASE_SERVICE_ROLE_KEY"] = "teste-chave-local";
+  PROOF = (await issueGuidePreviewProof("casa-a", await createGuidePreviewTokenFor("casa-a", UID)))!;
+});
 import {
   GUIDE_COVER_FIELDS,
   GUIDE_LEGACY_SIGNED_FIELDS,
@@ -62,7 +82,7 @@ function ports(opts: { members?: string[]; failSign?: boolean; calls?: string[][
 const ctx = (r: PropertyImageRecord, extra: Partial<{ slug: string; preview: boolean; p: ImageResolverPorts }> = {}) => ({
   record: r,
   slug: extra.slug ?? "casa-a",
-  preview: extra.preview ?? false,
+  previewProof: extra.preview ? PROOF : null,
   ports: extra.p ?? ports(),
 });
 
@@ -204,7 +224,7 @@ describe("O-LEI fonte de getPublicGuide", () => {
   it("O-LEI-1 capas pelo resolvedor e mídias pela assinatura legada; sem prefixos montados à mão", () => {
     expect(src).toContain("resolveGuideCovers(safeProp");
     expect(src).toContain("signGuideAccessMedia(withCovers");
-    expect(src).toContain("preview: isPreview");
+    expect(src).toContain("previewProof,");
     expect(src).not.toMatch(/signPropertyImages\(supabaseAdmin, safeProp/);
     expect(src).not.toContain("imgOwnerIds");
   });
@@ -214,6 +234,7 @@ describe("O-LEI fonte de getPublicGuide", () => {
   });
   it("O-LEI-4 preview só do token verificado (isPreview vem de verifyGuidePreviewToken)", () => {
     expect(src).toMatch(/const isPreview = await verifyGuidePreviewToken\(data\.slug, data\.previewToken \?\? null\)/);
+    expect(src).toContain("issueGuidePreviewProof(data.slug, data.previewToken ?? null)");
     expect(src).not.toMatch(/preview:\s*true/);
     expect(src).not.toMatch(/data\.preview\b/);
   });
@@ -239,8 +260,24 @@ describe("O-SRV preview não é forjável", () => {
     const res = await resolvePropertyImage({ propertyId: "p1", imageReference: r.hero_image_url }, "public_guide", fake, { ...ports(), loadProperty: async () => r });
     expect(res).toBeNull();
   });
-  it("callerFromGuidePreview exige slug", () => {
-    expect(callerFromGuidePreview("")).toBeNull();
-    expect(callerFromGuidePreview("casa-a")).not.toBeNull();
+  it("callerFromGuidePreview sem prova, com prova falsa ou de outro slug = null", () => {
+    expect(callerFromGuidePreview("casa-a", undefined)).toBeNull();
+    expect(callerFromGuidePreview("casa-a", {})).toBeNull();
+    expect(callerFromGuidePreview("casa-a", Object.freeze({}))).toBeNull();
+    expect(callerFromGuidePreview("outra", PROOF)).toBeNull();
+    expect(callerFromGuidePreview("", PROOF)).toBeNull();
+    expect(callerFromGuidePreview("casa-a", PROOF)).not.toBeNull();
+  });
+  it("a prova só nasce de token válido, do mesmo slug, não expirado e com acesso atual", async () => {
+    expect(await issueGuidePreviewProof("casa-a", null)).toBeNull();
+    expect(await issueGuidePreviewProof("casa-a", "lixo")).toBeNull();
+    const outro = await createGuidePreviewTokenFor("casa-a", UID);
+    expect(await issueGuidePreviewProof("outro-slug", outro)).toBeNull(); // token preso ao slug
+    const adulterado = outro.replace(/.$/, (c) => (c === "A" ? "B" : "A"));
+    expect(await issueGuidePreviewProof("casa-a", adulterado)).toBeNull();
+    const expirado = `${Date.now() - 1000}.${UID}.x`;
+    expect(await issueGuidePreviewProof("casa-a", expirado)).toBeNull();
+    const semAcesso = await createGuidePreviewTokenFor("casa-a", "22222222-2222-4222-8222-222222222222");
+    expect(await issueGuidePreviewProof("casa-a", semAcesso)).toBeNull(); // acesso revogado/ausente
   });
 });
