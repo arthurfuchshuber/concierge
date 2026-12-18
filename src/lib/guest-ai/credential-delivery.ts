@@ -40,8 +40,22 @@ const HOW_OR_TROUBLE =
   /\b(como|c[oó]mo|how)\b|n[aã]o\s+(?:consig|abr|funcion|d[aá])|no\s+(?:puedo|abre|funciona|logro|consigo|anda)|can'?t|cannot|won'?t|doesn'?t|not\s+(?:open|work)|travad|trancad|emperr|problema|dificuldade|dificultad|ayuda|help|ajuda|passo a passo|paso a paso|instru[cç]/iu;
 const ACCESS = /porta|port[aã]o|cofre|cadeado|fechadura|chave|entrar|entrada|acesso|c[oó]digo|pin\b|senha da (?:porta|entrada)|lockbox/iu;
 
-/** Wi-Fi só quando o assunto é Wi-Fi: na resposta ou na mensagem do hóspede, e sem pedido de acesso. */
+/**
+ * Pedido de acesso físico quando o hóspede JÁ falou de Wi-Fi na mesma mensagem: só palavras que nomeiam um ponto
+ * de entrada. "código", "senha", "PIN", "entrada" e "acesso" ficam de fora (ex.: "senha do Wi-Fi", "acesso à internet").
+ */
+const ACCESS_WITH_WIFI = /porta|port[aã]o|cofre|cadeado|fechadura|chave|entrar|lockbox/iu;
+
+/**
+ * O que a entrega inclui. UX-8 (18/12/2026, caso de dado sensível não pedido): quando a mensagem do HÓSPEDE já diz o
+ * assunto, só ela decide. Antes, qualquer "entrada"/"acesso"/"código" escrito pela própria IA na resposta ("qualquer
+ * dúvida na entrada…") somava o código da porta ao pedido de Wi-Fi. Sem sinal na mensagem do hóspede (vazia, "qual a
+ * senha?", resposta a um pedido da própria IA), vale a regra anterior, que olha também a resposta.
+ */
 function wantsWifi(reply: string, guestText: string): { wifi: boolean; access: boolean } {
+  const gWifi = WIFI.test(guestText);
+  const gAccess = gWifi ? ACCESS_WITH_WIFI.test(guestText) : ACCESS.test(guestText);
+  if (gWifi || gAccess) return { wifi: gWifi, access: gAccess };
   const talk = `${reply}\n${guestText}`;
   const wifi = WIFI.test(talk);
   const access = ACCESS.test(talk);
