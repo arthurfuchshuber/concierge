@@ -3,6 +3,7 @@ import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { PlanFeatures } from "@/lib/billing/plan";
+import { resolveMemberPermissionMap } from "@/lib/member-permission-resolver";
 
 export const MEMBER_PERMISSIONS = [
   "library_view",
@@ -22,10 +23,10 @@ export const MEMBER_PERMISSIONS = [
 ] as const;
 export type MemberPermission = (typeof MEMBER_PERMISSIONS)[number];
 
-// Defaults mirror the SQL function `has_member_permission`.
-// New members entram com tudo em VIEW e nada em EDIT.
-// Nada é herdado: um membro só tem o que o titular conceder explicitamente
-// (mesma regra aplicada no banco pela função has_member_permission).
+// Base "nenhuma permissão" (pessoa sem vínculo ativo). A regra de quem recebe o quê NÃO mora mais aqui:
+// desde a Fase 53 (18/12/2026) ela está em `member-permission-resolver.ts`, espelho da função SQL
+// `has_member_permission` (titular e co-titular: tudo; operador: tudo que não foi revogado, inclusive
+// permissão nova; leitor: só ver; prestador de serviço: só ver a operação).
 const DEFAULTS: Record<MemberPermission, boolean> = {
   library_view: false,
   library_edit: false,
@@ -207,19 +208,26 @@ export const runListMemberPermissions = createServerOnlyFn(async (data: ReturnTy
       }
     }
 
-    // Build matrix keyed by member -> permission -> boolean
-    const matrix: Record<string, Record<MemberPermission, boolean>> = {};
-    for (const id of ids) {
-      matrix[id] = { ...DEFAULTS };
-    }
+    // FASE 53: a matriz mostra o que o banco de fato concede (mesma regra de `has_member_permission`):
+    // co-titular e operador ativos ficam com tudo que não foi revogado, inclusive permissão nova do catálogo;
+    // prestador de serviço só vê a operação, mesmo que haja linha gravada para ele.
+    const providerIds = await loadServiceProviderUserIds(ids);
+    const explicitByMember: Record<string, Record<string, boolean>> = {};
     for (const r of rows ?? []) {
       const mid = r.member_user_id as string;
-      const perm = r.permission as MemberPermission;
-      if (!matrix[mid]) matrix[mid] = { ...DEFAULTS };
-      matrix[mid][perm] = !!r.granted;
+      (explicitByMember[mid] ??= {})[r.permission as string] = !!r.granted;
+    }
+    const matrix: Record<string, Record<MemberPermission, boolean>> = {};
+    for (const m of members ?? []) {
+      const mid = m.member_user_id as string;
+      matrix[mid] = resolveMemberPermissionMap(
+        MEMBER_PERMISSIONS,
+        { isAccountOwner: mid === ownerId, memberRole: (m.role as string) ?? null, isServiceProvider: providerIds.has(mid) },
+        explicitByMember[mid] ?? {},
+      );
     }
 
-    return { members: members ?? [], profiles, matrix, defaults: DEFAULTS };
+    return { members: members ?? [], profiles, matrix, defaults: DEFAULTS, serviceProviderIds: [...providerIds] };
   });
 
 
@@ -352,18 +360,65 @@ export const getMyPermissions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => MyPermsInput.parse(i))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
+    return runGetMyPermissions(data, context);
+  });
+
+/**
+ * FASE 53: o que a pessoa logada pode fazer na conta `ownerId`, pela MESMA regra da função SQL.
+ * Lê só as linhas da própria pessoa (filtro por owner + userId). Qualquer falha de leitura = nada concedido
+ * (falha fechada), para que um erro nunca vire "tudo liberado" pela regra de permissão nova.
+ */
+export const runGetMyPermissions = createServerOnlyFn(
+  async (data: { ownerId: string }, context: Pick<ScreenContext, "userId">) => {
+    const { userId } = context;
     if (data.ownerId === userId) {
-      const all: Record<MemberPermission, boolean> = { ...DEFAULTS };
-      for (const p of MEMBER_PERMISSIONS) all[p] = true;
+      const all = resolveMemberPermissionMap(
+        MEMBER_PERMISSIONS,
+        { isAccountOwner: true, memberRole: null, isServiceProvider: false },
+        {},
+      );
       return { isOwner: true, permissions: all };
     }
-    const { data: rows } = await supabase
-      .from("account_member_permissions")
-      .select("permission, granted")
-      .eq("owner_id", data.ownerId)
-      .eq("member_user_id", userId);
-    const perms: Record<MemberPermission, boolean> = { ...DEFAULTS };
-    for (const r of rows ?? []) perms[r.permission as MemberPermission] = !!r.granted;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [member, rows, providers] = await Promise.all([
+      supabaseAdmin
+        .from("account_members")
+        .select("role")
+        .eq("owner_id", data.ownerId)
+        .eq("member_user_id", userId)
+        .eq("status", "active")
+        .maybeSingle(),
+      supabaseAdmin
+        .from("account_member_permissions")
+        .select("permission, granted")
+        .eq("owner_id", data.ownerId)
+        .eq("member_user_id", userId),
+      supabaseAdmin.from("service_providers").select("id").eq("member_user_id", userId).limit(1),
+    ]);
+    if (member.error || rows.error || providers.error) return { isOwner: false, permissions: { ...DEFAULTS } };
+    const explicit: Record<string, boolean> = {};
+    for (const r of rows.data ?? []) explicit[r.permission as string] = !!r.granted;
+    const perms = resolveMemberPermissionMap(
+      MEMBER_PERMISSIONS,
+      {
+        isAccountOwner: false,
+        memberRole: (member.data?.role as string | undefined) ?? null,
+        isServiceProvider: (providers.data ?? []).length > 0,
+      },
+      explicit,
+    );
     return { isOwner: false, permissions: perms };
-  });
+  },
+);
+
+/** Quem, entre `userIds`, é prestador de serviço (em qualquer conta, igual à função SQL). Falha = todos tratados como prestador (fechado). */
+async function loadServiceProviderUserIds(userIds: string[]): Promise<Set<string>> {
+  if (!userIds.length) return new Set();
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("service_providers")
+    .select("member_user_id")
+    .in("member_user_id", userIds);
+  if (error) return new Set(userIds);
+  return new Set((data ?? []).map((r) => r.member_user_id as string).filter(Boolean));
+}

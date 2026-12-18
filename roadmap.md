@@ -139,6 +139,15 @@
 - [ ] SQL de ajuste da tabela (apagar imóvel/usuário com histórico) entregue ao titular, não aplicado.
 - [ ] Publicação: nada disso vale no site até o titular publicar.
 
+## Permissões: Fase 53, recurso novo nasce concedido (18/12/2026)
+- [x] Regra única em `src/lib/member-permission-resolver.ts`, espelho da função SQL `has_member_permission` aplicada pelo titular (conferida em produção, só leitura): titular e co-titular com tudo; operador com tudo que não foi revogado, inclusive permissão nova; leitor só ver; prestador de serviço só "Ver operação".
+- [x] "O que eu posso", matriz da tela Equipe e caminho de reserva do servidor usam a mesma regra (antes o caminho de reserva concedia "ver" por padrão a qualquer membro, inclusive prestador).
+- [x] Co-titular e operador que aceitam convite já recebem as 14 permissões gravadas como concedidas (nunca sobrescreve revogação; prestador e leitor ficam de fora).
+- [x] Chave da API com todos os 39 escopos de 18/12 vira chave mestra: reconhece sozinha escopo novo, sem regerar.
+- [x] Testes: `fase53-auto-grant-permissions.test.ts` (25), API pública e H1 verdes.
+- [ ] Merge só com o cartão do titular (muda regra de acesso dos operadores).
+- [ ] Publicação: nada disso vale no site até o titular publicar.
+
 ## Raiz sempre abre a landing (18/12/2026, ordem do titular)
 - [x] `https://conciergeia.app` (`/`) abre sempre a landing pública, com sessão ativa, app instalado ou histórico; o redirecionamento automático de `/` para `/admin` saiu do `__root.tsx`.
 - [x] Única exceção mantida: hóspede que abre o app e estava num guia (`/g/*`) volta para o guia (`src/lib/root-entry.ts`).
