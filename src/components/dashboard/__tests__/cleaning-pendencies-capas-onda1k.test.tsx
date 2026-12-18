@@ -27,7 +27,7 @@ vi.mock("@/integrations/supabase/client", () => {
 const named = vi.hoisted(() => (prefix: string) => new Proxy({}, { has: () => true, get: (_t, k) => (k === "then" || k === "__esModule" ? undefined : `${prefix}:${String(k)}`) }));
 vi.mock("@/lib/tasks.functions", () => named("tasks"));
 vi.mock("@/lib/reservation-records.functions", () => named("rec"));
-const TASKS = vi.hoisted(() => ({ list: [] as unknown[] }));
+const TASKS = vi.hoisted(() => ({ list: [] as unknown[], status: [] as unknown[], giveBack: [] as unknown[] }));
 vi.mock("@tanstack/react-start", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-start")>()),
   useServerFn: (fn: unknown) => {
@@ -46,6 +46,8 @@ vi.mock("@tanstack/react-start", async (importOriginal) => ({
       };
     }
     if (fn === "tasks:listTasks") return async () => ({ tasks: TASKS.list });
+    if (fn === "tasks:setTaskStatus") return async (a: unknown) => { TASKS.status.push(a); return { ok: true }; };
+    if (fn === "tasks:returnTaskToProvider") return async (a: unknown) => { TASKS.giveBack.push(a); return { ok: true }; };
     return async () => [];
   },
 }));
@@ -61,9 +63,9 @@ const task = (reservationId = "r1") => ({
   id: "t1", title: "Dano: porta", category: "maintenance", status: "pending", showInCleaning: true, reservationId, logId: null,
 });
 const imgs = () => Array.from(document.body.querySelectorAll("img")).map((i) => i.getAttribute("src")).filter((s) => s?.startsWith("https://img/"));
-function mount(propertyId?: string) {
+function mount(propertyId?: string, tasks: unknown[] = [task()]) {
   T = `t${++seq}`;
-  TASKS.list = [task()];
+  TASKS.list = tasks;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui = (r: unknown) => (
     <QueryClientProvider client={qc}>
@@ -80,6 +82,8 @@ async function openWindow() {
 afterEach(() => {
   cleanup();
   serverCalls.length = 0;
+  TASKS.status.length = 0;
+  TASKS.giveBack.length = 0;
   mode = "ok";
 });
 
@@ -148,5 +152,30 @@ describe("Pendências de limpeza: foto do imóvel pelo servidor", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Detalhes" }));
     expect((await screen.findAllByText(/Detalhe do Dano/)).length).toBeGreaterThan(0);
     expect(imgs()).toHaveLength(0);
+  });
+
+  it("O-UI-14b com as capas indisponíveis, CONCLUIR a pendência executa o caminho real (setTaskStatus done)", async () => {
+    mode = "fail";
+    mount();
+    await openWindow();
+    await waitFor(() => expect(serverCalls.length).toBeGreaterThan(0));
+    fireEvent.click(await screen.findByRole("button", { name: "Detalhes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Concluir pendência" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Concluir" }));
+    await waitFor(() => expect(TASKS.status).toHaveLength(1));
+    expect(TASKS.status[0]).toMatchObject({ data: { taskId: "t1", status: "done" } });
+    expect(imgs()).toHaveLength(0);
+  });
+
+  it("O-UI-14c com as capas indisponíveis, DEVOLVER ao prestador executa o caminho real (returnTaskToProvider)", async () => {
+    mode = "fail";
+    mount(undefined, [{ ...(task() as object), providerReport: { status: "resolved", note: "feito", amountCents: null, byName: "Prestador", at: null } }]);
+    await openWindow();
+    await waitFor(() => expect(serverCalls.length).toBeGreaterThan(0));
+    fireEvent.click(await screen.findByRole("button", { name: "Detalhes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Concluir pendência" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Devolver ao prestador" }));
+    await waitFor(() => expect(TASKS.giveBack).toHaveLength(1));
+    expect(TASKS.giveBack[0]).toMatchObject({ data: { taskId: "t1" } });
   });
 });
