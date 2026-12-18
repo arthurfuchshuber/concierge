@@ -35,8 +35,11 @@ export const getPublicGuide = createServerFn({ method: "POST" })
     setResponseHeader("Cache-Control", "no-store");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Pré-visualização do anfitrião: token assinado libera o guia mesmo em rascunho.
-    const { verifyGuidePreviewToken } = await import("@/lib/guide-preview.server");
-    const isPreview = await verifyGuidePreviewToken(data.slug, data.previewToken ?? null);
+    const { issueGuidePreviewProof } = await import("@/lib/guide-preview.server");
+    // Uma só validação: a prova (token assinado, preso ao slug, válido, com acesso atual) governa a leitura do
+    // rascunho E a resolução das fotos; sem prova, nada de pré-visualização.
+    const previewProof = await issueGuidePreviewProof(data.slug, data.previewToken ?? null);
+    const isPreview = previewProof !== null;
     // First fetch only access-control + display fields (no credentials, no pin_code).
     let baseQuery = supabaseAdmin
       .from("properties")
@@ -191,24 +194,31 @@ export const getPublicGuide = createServerFn({ method: "POST" })
       for (const key of ARRIVAL_PRIVATE_FIELDS) (safeProp as Record<string, unknown>)[key] = null;
     }
     const children = await loadFullGuide(supabaseAdmin, prop.id);
+    // H5.2 Onda 2 (L21): capas (hero, galeria, temas) pelo resolvedor central, audiência public_guide; mídias de
+    // acesso e logo seguem na assinatura legada (dono + membros ativos), lista fechada em guide-images.server.ts.
     const { signPropertyImages } = await import("@/lib/storage.server");
-    // Só assina fotos guardadas na pasta do dono do imóvel (ou da equipe ativa
-    // dele); links para arquivos de outras contas nunca viram link público.
-    const imgOwnerIds = new Set<string>();
-    {
-      const ownerIds = [(prop as any).owner_id as string];
-      for (const id of ownerIds) if (id) imgOwnerIds.add(id);
-      const { data: members } = await supabaseAdmin
-        .from("account_members")
-        .select("member_user_id")
-        .in("owner_id", ownerIds)
-        .eq("status", "active");
-      for (const m of (members ?? []) as Array<{ member_user_id: string | null }>) {
-        if (m.member_user_id) imgOwnerIds.add(m.member_user_id);
-      }
+    const { resolveGuideCovers, signGuideAccessMedia } = await import("@/lib/images/guide-images.server");
+    const { createImageResolverPorts, loadAllowedImageOwners } = await import(
+      "@/lib/images/property-image-ports.server"
+    );
+    const ports = createImageResolverPorts(supabaseAdmin as never, {
+      supabaseOrigin: new URL(process.env["SUPABASE_URL"] ?? "").origin,
+    });
+    let memberOwners: string[] = [];
+    try {
+      memberOwners = await loadAllowedImageOwners(supabaseAdmin as never, prop.id as string);
+    } catch {
+      memberOwners = []; // como antes: sem a lista de membros, só a pasta do dono
     }
-    const signedProp = await signPropertyImages(supabaseAdmin, safeProp, {
-      allowedOwnerPrefixes: [...imgOwnerIds],
+    const withCovers = await resolveGuideCovers(safeProp, {
+      record: prop as never,
+      slug: data.slug,
+      previewProof,
+      ports,
+    });
+    const signedProp = await signGuideAccessMedia(withCovers, {
+      sign: (v, o) => signPropertyImages(supabaseAdmin, v, o) as Promise<Record<string, unknown>>,
+      allowedOwnerPrefixes: [(prop as any).owner_id as string, ...memberOwners].filter(Boolean),
     });
     // Resolve owner plan to gate AI chat in the public guide UI.
     const { resolveOwnerPlanAdmin } = await import("@/lib/plan-guard.server");
