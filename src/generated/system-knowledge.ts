@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T14:35:12.006Z";
+export const GENERATED_AT = "2026-12-18T15:54:25.349Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -6189,15 +6189,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "51462777aebd78c017af93d4563fe320"
   },
   {
-    "doc_key": "rule:PrestadorLimpeza",
-    "kind": "rule",
-    "title": "Regra — PrestadorLimpeza",
-    "content": "9.2b: só o item \"Prestador de limpeza\". Lista suspensa com os prestadores de limpeza a até 10 km do imóvel,\nem ordem alfabética (a 1ª opção é o título do campo). CNPJ (ou CPF, se não houver CNPJ) e Contato do escolhido aparecem bloqueados.",
-    "source_path": "src/components/onboarding/StepConfigurar.tsx",
-    "audience": [],
-    "content_hash": "941c7fc5f63af495631726ebda5c33e5"
-  },
-  {
     "doc_key": "rule:PRICE_BANDS",
     "kind": "rule",
     "title": "Regra — PRICE_BANDS",
@@ -7710,6 +7701,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6c37cd837b82baaf367a78a79f51090a"
   },
   {
+    "doc_key": "rule:SearchMultiSelect",
+    "kind": "rule",
+    "title": "Regra — SearchMultiSelect",
+    "content": "Lista suspensa de MÚLTIPLA escolha com busca no topo (regra do titular, 15 a 17/12/2026, sistema inteiro): o\ntítulo fica SÓ no campo (a lista aberta não o repete), sem \"i\"; cada opção tem uma caixinha de 16 px à DIREITA;\na lista mostra 5 linhas e rola, com a barra de rolagem do sistema.",
+    "source_path": "src/components/onboarding/fields.tsx",
+    "audience": [],
+    "content_hash": "cefd36924a5456f2fe786904639a89d3"
+  },
+  {
     "doc_key": "rule:searchScore",
     "kind": "rule",
     "title": "Regra — searchScore",
@@ -7888,6 +7888,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/chunked-concurrency.ts",
     "audience": [],
     "content_hash": "84122ad633d51306928d13d5d47ffaae"
+  },
+  {
+    "doc_key": "rule:SETUP_PROVIDER_RADIUS_KM",
+    "kind": "rule",
+    "title": "Regra — SETUP_PROVIDER_RADIUS_KM",
+    "content": "Passo \"Prestador de serviço\" da jornada (mockups 9.3 a 9.4c, 18/12/2026).\n\n`listSetupProviders`: TODOS os prestadores ativos da conta que ficam a até 10 km, EM LINHA RETA, do imóvel\n(círculo do mapa), com endereço, serviços (do mais executado para o menos executado) e a distância por\nTRAJETO de carro (Google Maps, Distance Matrix). Regras do titular: a fonte do dado é o Google Maps; o\nendereço do prestador só aparece para quem tem permissão financeira (mesma regra do CNPJ).",
+    "source_path": "src/lib/setup-providers.functions.ts",
+    "audience": [],
+    "content_hash": "9c0a1e21e3b4398b9546dfdb83e3d1e0"
   },
   {
     "doc_key": "rule:setupCompanyWithCertificate",
