@@ -367,10 +367,10 @@ Executada pela Trilha C. Os itens 7.3.5 (time-boxing cognitivo), 7.3.6 (limites 
 | UX-2 | Seleção de informações pertinentes | G | desenho aprovado |
 | UX-3 | Resolução de autorização D9/D13 | G | desenho aprovado |
 | UX-4 | Contrato de saída por canal | G | desenho aprovado |
-| UX-5 | Renderização e validação da resposta | G | não iniciado |
+| UX-5 | Renderização e validação da resposta | G | critérios propostos pelo GPT em 18/12 (cinco camadas: pertinência, autorização, contrato do canal, renderização, validação final do texto enviado), ainda não aceitos pelo titular; falta desenho e oráculo por canal. Já existem `channel-format.ts` e `outbound-text.ts` (forma e tags), que não equivalem à validação final |
 | UX-6 | Linguagem natural no Airbnb e no WhatsApp | G | desenho aprovado |
 | UX-7 | Tags interativas no Guia Digital | G | desenho aprovado |
-| UX-8 | Regressão do caso de informação sensível não pedida (caso T.) | G | não iniciado |
+| UX-8 | Regressão do caso de informação sensível não pedida (caso T.) | G | EXECUTADA (parte determinística) em 18/12: PR 547 mergeado (b832497a, GOV-1, CI verde no HEAD 87fbe1e9). A IA julga a necessidade e declara `credentialDecision` (deliver/ask/none, tipos, catálogo sem valores); o código só autoriza (D9, existência, id do extra por field_key com colisão = negação, catálogo indisponível = nada entregue, revalidação na entrega; fail closed). Contrato v8 próprio, sem fallback entre autoridades. Chave `GUEST_AI_CREDENTIAL_DECISION` NÃO criada (só o titular cria, após homologação com caso real). RISCO CONHECIDO na main até a chave ligar: a seleção antiga por palavras pode somar acesso físico a um pedido de Wi-Fi. Camada de julgamento medida só com casos reais (rotina semanal). PR 530 (regex) fechado sem merge |
 | DM-01..05 | Menor privilégio da informação, fim da formatação cartorial, diferenciação por canal, espaçamento e concisão, check-in factual | G | desenho aprovado: faltam contratos técnicos e critérios de aceite [42.26] |
 
 **7.5 — Incidentes registrados ainda não executados (novo, 16/12)**

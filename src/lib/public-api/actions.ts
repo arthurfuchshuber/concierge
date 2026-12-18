@@ -285,6 +285,7 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
   A("sendWhatsappFromConversation", "whatsapp", "write", "chat:write", "Atendimento", "Envio pelo WhatsApp (hoje em espera: responde a situação, sem enviar)", { ids: { conversationId: "conversation" } }),
 
   // Guia Digital
+  A("changeGuideSlug", "guide-slug", "write", "properties:write", "Guia Digital", "Troca o endereço do guia (o antigo continua funcionando e redireciona)", { ids: { propertyId: "property" } }),
   A("bulkUpdateProperties", "properties", "write", "properties:write", "Guia Digital", "Edita vários guias de uma vez", { also: ["access:write"], ids: { ids: "property", "patch.owner_contact_id": "owner", "patch.property_type_id": "routine", patch: "free", lists: "free" } }),
   A("generateCityReferences", "city-references", "write", "properties:write", "Guia Digital", "Gera as recomendações de lugares do guia pelo Google", { ids: { propertyId: "property" } }),
   A("refreshRecommendationsFromGoogle", "maps", "write", "properties:write", "Guia Digital", "Atualiza no Google os lugares recomendados do guia", { ids: { propertyId: "property" } }),
