@@ -248,20 +248,16 @@ export const runGetProviderRoute = createServerOnlyFn(async (data: ReturnType<ty
     if (!a || !b) return { polyline: null };
     try {
       const { gatewayFetch } = await import("@/lib/maps.functions");
-      const q = new URLSearchParams({
-        origin: `${a.lat},${a.lng}`,
-        destination: `${b.lat},${b.lng}`,
-        mode: "driving",
+      const pt = (c: { lat: number; lng: number }) => ({ location: { latLng: { latitude: c.lat, longitude: c.lng } } });
+      // Routes API (computeRoutes): só a linha do trajeto; o Directions antigo foi descontinuado pelo Google.
+      const res = await gatewayFetch("/routes/directions/v2:computeRoutes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Goog-FieldMask": "routes.polyline.encodedPolyline" },
+        body: JSON.stringify({ origin: pt(a), destination: pt(b), travelMode: "DRIVE", routingPreference: "TRAFFIC_UNAWARE" }),
       });
-      const res = await gatewayFetch(`/maps/api/directions/json?${q.toString()}`);
       if (!res.ok) return { polyline: null };
-      const j = (await res.json()) as {
-        status?: string;
-        routes?: Array<{ overview_polyline?: { points?: string } }>;
-      };
-      return {
-        polyline: j.status === "OK" ? (j.routes?.[0]?.overview_polyline?.points ?? null) : null,
-      };
+      const j = (await res.json()) as { routes?: Array<{ polyline?: { encodedPolyline?: string } }> };
+      return { polyline: j.routes?.[0]?.polyline?.encodedPolyline ?? null };
     } catch {
       return { polyline: null };
     }
@@ -304,12 +300,13 @@ export const runListProviderProperties = createServerOnlyFn(async (data: ReturnT
   if (origin && dest.length > 0) {
     try {
       const { gatewayFetch } = await import("@/lib/maps.functions");
-      const { distanceMatrixPath, parseDistanceMatrix, ROUTE_MAX_DESTINATIONS } = await import("@/lib/route-distance");
+      const { routeMatrixRequest, parseRouteMatrix, ROUTE_MAX_DESTINATIONS } = await import("@/lib/route-distance");
       for (let i = 0; i < dest.length; i += ROUTE_MAX_DESTINATIONS) {
         const part = dest.slice(i, i + ROUTE_MAX_DESTINATIONS);
-        const res = await gatewayFetch(distanceMatrixPath(origin, part.map((d) => ({ lat: d.lat, lng: d.lng })), "driving"));
+        const req = routeMatrixRequest(origin, part.map((d) => ({ lat: d.lat, lng: d.lng })), "driving");
+        const res = await gatewayFetch(req.path, { method: req.method, body: req.body, headers: req.headers });
         if (!res.ok) continue;
-        parseDistanceMatrix(await res.json(), part.length, "driving").forEach((leg, j) => {
+        parseRouteMatrix(await res.json(), part.length, "driving").forEach((leg, j) => {
           if (leg) routes[part[j]!.id] = { meters: leg.meters, minutes: leg.seconds != null ? Math.max(1, Math.round(leg.seconds / 60)) : null };
         });
       }
