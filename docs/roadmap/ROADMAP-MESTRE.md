@@ -367,10 +367,10 @@ Executada pela Trilha C. Os itens 7.3.5 (time-boxing cognitivo), 7.3.6 (limites 
 | UX-2 | Seleção de informações pertinentes | G | desenho aprovado |
 | UX-3 | Resolução de autorização D9/D13 | G | desenho aprovado |
 | UX-4 | Contrato de saída por canal | G | desenho aprovado |
-| UX-5 | Renderização e validação da resposta | G | não iniciado |
+| UX-5 | Renderização e validação da resposta | G | critérios propostos pelo GPT em 18/12 (cinco camadas: pertinência, autorização, contrato do canal, renderização, validação final do texto enviado), ainda não aceitos pelo titular; falta desenho e oráculo por canal. Já existem `channel-format.ts` e `outbound-text.ts` (forma e tags), que não equivalem à validação final |
 | UX-6 | Linguagem natural no Airbnb e no WhatsApp | G | desenho aprovado |
 | UX-7 | Tags interativas no Guia Digital | G | desenho aprovado |
-| UX-8 | Regressão do caso de informação sensível não pedida (caso T.) | G | não iniciado |
+| UX-8 | Regressão do caso de informação sensível não pedida (caso T.) | G | desenho aprovado pelo GPT em 18/12; implementação aguarda cartão do titular. Direção (diretriz do titular de 18/12, sem regras "se isso, faça aquilo"): a IA julga a necessidade e declara `credentialDecision` (deliver/ask/none com tipos, catálogo sem valores); o código só tem autoridade (D9, fase da reserva, imóvel, existência, revalidação na entrega; fail closed). Contrato v8 próprio e chave `GUEST_AI_CREDENTIAL_DECISION` (só o titular cria). RISCO CONHECIDO, presente na main: a seleção atual por palavras (resposta da IA e mensagem do hóspede) pode somar acesso físico a um pedido de Wi-Fi; mitigação D9 e secret-scrub não corrigem o defeito semântico; a regex não será tocada até a nova versão. PR 530 (regex) fechado sem merge |
 | DM-01..05 | Menor privilégio da informação, fim da formatação cartorial, diferenciação por canal, espaçamento e concisão, check-in factual | G | desenho aprovado: faltam contratos técnicos e critérios de aceite [42.26] |
 
 **7.5 — Incidentes registrados ainda não executados (novo, 16/12)**
