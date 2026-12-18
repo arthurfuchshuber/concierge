@@ -128,4 +128,25 @@ describe("Pendências de limpeza: foto do imóvel pelo servidor", () => {
     await waitFor(() => expect(imgs()).toContain(`https://img/${first}-outro.jpg`));
     expect(imgs()).not.toContain(`https://img/${first}.jpg`);
   });
+
+  it("O-UI-7 todas as imagens falham ao carregar: sem foto na janela e a janela segue funcional", async () => {
+    mount();
+    await openWindow();
+    await waitFor(() => expect(imgs()).toContain(`https://img/${P()}.jpg`));
+    for (const i of Array.from(document.body.querySelectorAll("img")).filter((x) => x.getAttribute("src")?.startsWith("https://img/"))) {
+      fireEvent.error(i);
+    }
+    await waitFor(() => expect(imgs()).toHaveLength(0));
+    expect(screen.getAllByText(/porta/).length).toBeGreaterThan(0);
+  });
+
+  it("O-UI-14 com as capas indisponíveis, abrir o detalhe da pendência continua funcionando", async () => {
+    mode = "fail";
+    mount();
+    await openWindow();
+    await waitFor(() => expect(serverCalls.length).toBeGreaterThan(0));
+    fireEvent.click(await screen.findByRole("button", { name: "Detalhes" }));
+    expect((await screen.findAllByText(/Detalhe do Dano/)).length).toBeGreaterThan(0);
+    expect(imgs()).toHaveLength(0);
+  });
 });
