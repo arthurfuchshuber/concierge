@@ -9,7 +9,7 @@ const WIDTH = 280;
  * Balão de vidro fosco que abre ao tocar na seta de uma linha do card (titular, 18/12/2026), no lugar de expandir
  * o card para baixo. Regras do titular:
  * - fica o MAIS À DIREITA possível do botão que o abriu, pode passar da borda do card, mas NUNCA encosta na lateral
- *   da tela (14 px de margem);
+ *   da tela nem da janela em que o card está (14 px de margem, medida dentro da janela);
  * - anticorte: se a parte de baixo ficaria cortada, abre PARA CIMA;
  * - uma coluna; com mais de 5 linhas rola, com a barra de rolagem padrão do sistema colada na lateral do balão;
  * - fecha ao tocar fora, com Esc ou ao rolar a página. Um balão por vez (abrir outro fecha este).
@@ -38,11 +38,15 @@ export function GlassPopover({
     const box = boxRef.current;
     if (!a || !box) return;
     const r = a.getBoundingClientRect();
-    const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const width = Math.min(WIDTH, vw - MARGIN * 2);
+    // Limite lateral = a janela (modal, painel) em que o card está; sem janela, a tela. Nunca encosta na lateral (14 px).
+    const win = a.closest('[role="dialog"], [data-radix-dialog-content]') as HTMLElement | null;
+    const wr = win?.getBoundingClientRect();
+    const minX = Math.max(0, wr?.left ?? 0) + MARGIN;
+    const maxX = Math.min(window.innerWidth, wr?.right ?? window.innerWidth) - MARGIN;
+    const width = Math.min(WIDTH, maxX - minX);
     const cx = r.left + r.width / 2;
-    const left = Math.max(MARGIN, Math.min(cx - 18, vw - MARGIN - width));
+    const left = Math.max(minX, Math.min(cx - 18, maxX - width));
     const h = box.offsetHeight;
     let top = r.bottom + GAP;
     if (top + h > vh - 8) {
