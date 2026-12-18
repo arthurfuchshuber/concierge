@@ -70,6 +70,44 @@ function OwnerSelect({ value, owners, onChange, label, children, className }: { 
   );
 }
 
+/** Rascunho da 8.1/8.2 (anúncios marcados, proprietários e gêmeos) guardado na aba até a importação terminar. */
+type ImportDraft = { picked: string[]; general: string; exceptions: Record<string, string>; twinOf: Record<string, string> };
+const IMPORT_DRAFT_KEY = "onb-importar-rascunho";
+const EMPTY_DRAFT: ImportDraft = { picked: [], general: "", exceptions: {}, twinOf: {} };
+
+export function readImportDraft(): ImportDraft {
+  try {
+    const raw = sessionStorage.getItem(IMPORT_DRAFT_KEY);
+    if (!raw) return EMPTY_DRAFT;
+    const d = JSON.parse(raw) as Partial<ImportDraft>;
+    return {
+      picked: Array.isArray(d.picked) ? d.picked.filter((x): x is string => typeof x === "string") : [],
+      general: typeof d.general === "string" ? d.general : "",
+      exceptions: d.exceptions && typeof d.exceptions === "object" ? d.exceptions : {},
+      twinOf: d.twinOf && typeof d.twinOf === "object" ? d.twinOf : {},
+    };
+  } catch {
+    /* silent — browser storage may be restricted */
+    return EMPTY_DRAFT;
+  }
+}
+
+function saveImportDraft(d: ImportDraft) {
+  try {
+    sessionStorage.setItem(IMPORT_DRAFT_KEY, JSON.stringify(d));
+  } catch {
+    /* silent — browser storage may be restricted */
+  }
+}
+
+export function clearImportDraft() {
+  try {
+    sessionStorage.removeItem(IMPORT_DRAFT_KEY);
+  } catch {
+    /* silent — browser storage may be restricted */
+  }
+}
+
 export function StepImportar({ state, onDone, onBack }: { state: OnboardingState; onDone: () => void; /** Voltar da 8.1 → 7.5. */ onBack: () => void }) {
   const qc = useQueryClient();
   const listingsFn = useServerFn(listAirbnbAccountListings);
@@ -94,11 +132,17 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
     }
   });
   const [q, setQ] = React.useState("");
-  const [picked, setPicked] = React.useState<string[]>([]);
-  const [general, setGeneral] = React.useState("");
-  const [exceptions, setExceptions] = React.useState<Record<string, string>>({});
+  // Regra do titular (16/12): Voltar nunca perde o que foi feito. Voltar da 8.1 para a 7.5 desmonta esta etapa, então
+  // os anúncios marcados, o proprietário e os gêmeos ficam guardados nesta aba até a importação terminar.
+  const draft = React.useMemo(readImportDraft, []);
+  const [picked, setPicked] = React.useState<string[]>(draft.picked);
+  const [general, setGeneral] = React.useState(draft.general);
+  const [exceptions, setExceptions] = React.useState<Record<string, string>>(draft.exceptions);
   const [twinMode, setTwinMode] = React.useState(false);
-  const [twinOf, setTwinOf] = React.useState<Record<string, string>>({});
+  const [twinOf, setTwinOf] = React.useState<Record<string, string>>(draft.twinOf);
+  React.useEffect(() => {
+    saveImportDraft({ picked, general, exceptions, twinOf });
+  }, [picked, general, exceptions, twinOf]);
   const [formOpen, setFormOpen] = React.useState(false);
   const [result, setResult] = React.useState<Result | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -119,6 +163,13 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
     () => (inv.data?.listings ?? []).filter((l) => !l.imported && !l.notFound).map((l) => ({ listingId: l.listingId, title: l.title, city: l.city, channelId: l.channelId, externalImageUrl: l.externalImageUrl })),
     [inv.data],
   );
+
+  // Rascunho guardado: só valem os anúncios que ainda estão disponíveis para importar.
+  React.useEffect(() => {
+    if (!inv.data) return;
+    const ok = new Set(listings.map((l) => l.listingId));
+    setPicked((c) => (c.every((id) => ok.has(id)) ? c : c.filter((id) => ok.has(id))));
+  }, [inv.data, listings]);
   const owners = useQuery({
     queryKey: ["stakeholders", "self", "owner"],
     queryFn: () => ownersFn({ data: { kind: "owner", accountOwnerId: null } }),
@@ -184,6 +235,7 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
         chat: r.pending.filter((p) => p.kind === "chat").map((p) => ({ propertyId: p.propertyId, title: p.title })),
       }));
       setPct(100);
+      clearImportDraft();
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["onboarding-state"] }),
         qc.invalidateQueries({ queryKey: ["airbnb-account-listings"] }),
