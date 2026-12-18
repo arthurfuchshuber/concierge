@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T16:54:32.533Z";
+export const GENERATED_AT = "2026-12-18T16:55:38.363Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -103,6 +103,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/routes/_authenticated/admin.equipe.tsx",
     "audience": [],
     "content_hash": "d9fa3b1bc23dc8b3339249a44a7a68b0"
+  },
+  {
+    "doc_key": "route:/admin/equipe_/atividade",
+    "kind": "route",
+    "title": "Atividade da Equipe | ConciergeIA — tela /admin/equipe_/atividade",
+    "content": "Caminho no sistema: /admin/equipe_/atividade\n\nO que cada pessoa da equipe fez na conta, por dia, área e imóvel.",
+    "source_path": "src/routes/_authenticated/admin.equipe_.atividade.tsx",
+    "audience": [],
+    "content_hash": "eb2154cb0b3da30c5d64d0c8dc9d5b03"
   },
   {
     "doc_key": "route:/admin/guias",
@@ -8185,6 +8194,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-ari.server.ts",
     "audience": [],
     "content_hash": "7cc35a09b2e54793f3909ad2b261e5a8"
+  },
+  {
+    "doc_key": "rule:src/components/admin-pages/AtividadeEquipePage.tsx:0",
+    "kind": "rule",
+    "title": "Regra em AtividadeEquipePage.tsx",
+    "content": "ATIVIDADE DA EQUIPE (Fase 51, 18/12/2026): quem usou o sistema, quando, quanto e o que fez.\n\nFiltros no topo (operador, período 7/10/30 dias ou personalizado no calendário do sistema, área e imóvel; todo\nseletor com busca), cartões de resumo (dias ativos, total de ações, distribuição por área, último acesso e\nparticipação na equipe humana) e a linha do tempo, mais recente primeiro, com busca e o antes/depois de cada\nmudança. IA e automações aparecem na linha do tempo, mas nunca entram na participação da equipe.",
+    "source_path": "src/components/admin-pages/AtividadeEquipePage.tsx",
+    "audience": [],
+    "content_hash": "086d173b2de5fa759d7bfb6b1ccf0c6e"
   },
   {
     "doc_key": "rule:src/components/admin-pages/integration-window.tsx:445",
