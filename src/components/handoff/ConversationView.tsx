@@ -585,7 +585,9 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
     () => (coverPropertyId ? (coverSets.get(coverPropertyId) ?? []).map((c) => c.url).filter((u) => u.trim().length > 0) : []),
     [coverPropertyId, coverSets],
   );
-  const onCover = coverUrls.length > 0;
+  // Se todas as URLs falharem ao carregar, o cabeçalho volta ao estado sem capa (CoverImage avisa pelo conjunto).
+  const [failedCoverKey, setFailedCoverKey] = useState<string | null>(null);
+  const onCover = coverUrls.length > 0 && failedCoverKey !== Array.from(new Set(coverUrls)).join("|");
   /** Celular com foto e sem teclado: data e "‹ Voltar" sobre a capa (regra global da capa do imóvel). */
   const coverTop = onCover && !keyboardOpen && !!onBack;
 
@@ -817,7 +819,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
         {onCover ? (
           /* Foto centralizada, cores originais e desfoque mínimo; a leitura vem da sombra dos textos e do véu do quadro. */
           <div aria-hidden className="absolute inset-0 origin-center scale-[1.02] [filter:blur(1px)]">
-            <CoverImage urls={coverUrls} empty={false} />
+            <CoverImage urls={coverUrls} empty={false} onExhausted={setFailedCoverKey} />
           </div>
         ) : null}
         {coverTop ? (

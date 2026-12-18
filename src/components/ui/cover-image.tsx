@@ -15,17 +15,25 @@ export function CoverImage({
   urls,
   className = "absolute inset-0 size-full object-cover",
   empty = true,
+  onExhausted,
 }: {
   urls: Array<string | null | undefined>;
   className?: string;
   /** Mostra "Sem foto" quando não há (ou nenhuma carrega). */
   empty?: boolean;
+  /** Avisa o pai, uma vez por conjunto de URLs, quando há URLs e TODAS falharam (o pai deixa o estado "com capa"). */
+  onExhausted?: (key: string) => void;
 }) {
   const list = Array.from(new Set(urls.filter((u): u is string => !!u)));
   const key = list.join("|");
   const [i, setI] = useState(0);
   useEffect(() => setI(0), [key]);
   const src = list[i];
+  const exhausted = list.length > 0 && !src;
+  useEffect(() => {
+    if (exhausted) onExhausted?.(key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- avisa só ao esgotar este conjunto
+  }, [exhausted, key]);
   if (!src) {
     return empty ? (
       <div className="absolute inset-0 grid place-items-center text-[10px] text-muted-foreground">Sem foto</div>

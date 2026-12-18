@@ -27,8 +27,9 @@ describe("H5.2 Onda 1J: L6 getHandoffConversation sem URL de foto", () => {
     expect(view).toContain("coverSets.get(coverPropertyId) ?? []");
     expect(view).toContain(".filter((u) => u.trim().length > 0)");
   });
-  it("O-UI-6 onCover continua derivado das fotos resolvidas", () => {
-    expect(view).toContain("const onCover = coverUrls.length > 0;");
+  it("O-UI-6 onCover deriva das fotos resolvidas e volta a sem capa quando todas falham", () => {
+    expect(view).toContain("const onCover = coverUrls.length > 0 && failedCoverKey !== Array.from(new Set(coverUrls)).join(\"|\");");
+    expect(view).toContain("onExhausted={setFailedCoverKey}");
   });
   it("O-DOC a documentação diz que a tela não traz mais a foto", () => {
     expect(doc).toContain("`hero_image_url` e `gallery_images` removidos em 18/12/2026");

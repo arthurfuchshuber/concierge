@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 globalThis.ResizeObserver ??= class {
@@ -128,5 +128,27 @@ describe("Conversa de passagem: foto do cabeçalho", () => {
     await waitFor(() => expect(imgs()).toContain(`https://img/${first}-outra.jpg`));
     expect(imgs()).not.toContain(`https://img/${first}.jpg`);
     qc.clear();
+  });
+
+  const headerOnCover = () => !!document.body.querySelector("div.bg-secondary\\/60.relative.shrink-0");
+
+  it("O-UI-6 estados visuais: carregando = sem capa, disponível = com capa, todas as imagens falham = volta a sem capa", async () => {
+    mount();
+    expect(headerOnCover()).toBe(false);
+    await waitFor(() => expect(imgs()).toContain(`https://img/${P()}.jpg`));
+    expect(headerOnCover()).toBe(true);
+    for (const i of Array.from(document.body.querySelectorAll("img")).filter((x) => x.getAttribute("src")?.startsWith("https://img/"))) {
+      fireEvent.error(i);
+    }
+    await waitFor(() => expect(headerOnCover()).toBe(false));
+    expect(imgs()).toHaveLength(0);
+    expect(screen.getAllByText(/Hóspede/).length).toBeGreaterThan(0);
+  });
+
+  it("O-UI-6b falha da primeira imagem com alternativa válida segue com capa", async () => {
+    mode = "badMain";
+    mount();
+    await waitFor(() => expect(imgs()).toContain(`https://img/${P()}-alt.jpg`));
+    expect(headerOnCover()).toBe(true);
   });
 });
