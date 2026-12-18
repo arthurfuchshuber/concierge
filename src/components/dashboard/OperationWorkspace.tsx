@@ -8,6 +8,7 @@ import { searchScore } from "@/lib/search-score";
 import { POLICY_LABEL } from "@/lib/reservation-rich";
 import { trimSeries } from "@/lib/trim-series";
 import { PhoneActionButton } from "@/components/PhoneActionButton";
+import { GlassPopover } from "@/components/ds/GlassPopover";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -9526,7 +9527,9 @@ function ArrivalCard({
   setOpenFinRef.current = setOpenFin;
   const netRow = (row.platformDetails ?? []).find((d) => d.label === "Repasse" || d.label === "Repasse por cancelamento");
   const finRows = (row.platformDetails ?? []).filter((d) => d !== netRow);
-  const compact = openFull ? false : (compactProp ?? true);
+  // A seta das linhas abre um BALÃO de vidro (GlassPopover) em vez de expandir o card (titular, 18/12/2026): o card
+  // nunca muda de tamanho por causa dela.
+  const compact = compactProp ?? true;
   // O "card mínimo" de Concluídos/Não Compareceu SAIU (pedido explícito,
   // 09/10/2026: "os cards de concluídos, não compareceu etc. precisam ser do
   // mesmo estilo dos de check-ins pendentes — todas as mesmas infos no próprio
@@ -9748,10 +9751,13 @@ function ArrivalCard({
           .join(", ")
       : null;
   // SETA DE EXPANDIR ao lado da quantidade de pessoas (titular, 14/12/2026); sem ocupantes, fica na linha do período.
+  const chevronRef = useRef<HTMLButtonElement>(null);
+  const finChevronRef = useRef<HTMLButtonElement>(null);
   const chevronBtn = (
     <button
+      ref={chevronRef}
       type="button"
-      aria-label={openFull ? "Recolher card" : "Expandir card"}
+      aria-label={openFull ? "Fechar dados da reserva" : "Ver dados da reserva"}
       aria-expanded={openFull}
       onClick={(e) => {
         e.stopPropagation();
@@ -9772,6 +9778,9 @@ function ArrivalCard({
     </div>
   ) : null;
 
+  // "Checkout até as 11:00" vai para a DIREITA da linha do Repasse, só o texto (sem ícone), na cor do horário da
+  // previsão (titular, 18/12/2026). Vale só quando a frase é de checkout e a linha do Repasse existe.
+  const checkoutInNetLine = !!netRow && !cleaningWindowPhrase && predictionPrimary?.kind === "checkout" && !!allowedPhrase;
   const netLine = netRow ? (
     <div className={`flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 text-foreground ${openFull ? "" : "-mt-[3px]"}`} title="Repasse">
       <Wallet className="size-[13px] shrink-0" strokeWidth={2} aria-hidden />
@@ -9780,8 +9789,9 @@ function ArrivalCard({
       </span>
       {finRows.length > 0 ? (
         <button
+          ref={finChevronRef}
           type="button"
-          aria-label={openFin ? "Recolher repasse" : "Expandir repasse"}
+          aria-label={openFin ? "Fechar repasse" : "Ver repasse"}
           aria-expanded={openFin}
           onClick={(e) => {
             e.stopPropagation();
@@ -9793,6 +9803,9 @@ function ArrivalCard({
         >
           <ChevronDown className={`size-3.5 transition-transform duration-200 ${openFin ? "rotate-180" : ""}`} />
         </button>
+      ) : null}
+      {checkoutInNetLine ? (
+        <span className="ml-auto mr-[3px] min-w-0 shrink truncate text-warning first-letter:uppercase">Checkout {allowedPhrase}</span>
       ) : null}
     </div>
   ) : null;
@@ -10098,7 +10111,7 @@ function ArrivalCard({
           cortado cedo. Agora fica fora dessa coluna: o código encosta na
           mesma margem direita da previsão e dos botões. `-mt-1` mantém o
           mesmo respiro de 4px das outras linhas (o card usa gap-2). */}
-      {!compact && (
+      {openFull && (
         <>
           {/* DADOS DO HÓSPEDE — UMA INFORMAÇÃO POR LINHA, COM PONTILHADO
               (pedido explícito, 15/10/2026, mockup "Card — Opção D"
@@ -10179,7 +10192,7 @@ function ArrivalCard({
             // Dados que a plataforma informou na reserva (rótulo + valor, só os preenchidos): mesmo layout do detalhamento.
             if (lines.length === 0) return null;
             return (
-              <div className="flex flex-col gap-1 pl-[30px] pr-0.5">
+              <GlassPopover open={openFull} onClose={toggleOpenFull} anchorRef={chevronRef} scroll={lines.length > 5} label="Dados da reserva">
                 {lines.map((l) => (
                   <div
                     key={l.key}
@@ -10203,7 +10216,7 @@ function ArrivalCard({
                     <span className="flex min-w-0 max-w-[68%] items-center gap-[7px] font-bold text-foreground">{l.value}</span>
                   </div>
                 ))}
-              </div>
+              </GlassPopover>
             );
           })()}
         </>
@@ -10213,8 +10226,8 @@ function ArrivalCard({
       {netLine}
 
       {/* Dados de repasse (Anfitrião, Coanfitrião, Taxa de limpeza), abertos pela seta da linha "Repasse". */}
-      {openFin && finRows.length > 0 && (
-        <div className="flex flex-col gap-1 pl-[30px] pr-0.5">
+      {finRows.length > 0 && (
+        <GlassPopover open={openFin} onClose={() => setOpenFin(false)} anchorRef={finChevronRef} scroll={false} label="Dados do repasse">
           {finRows.map((d, i) => (
             <div key={`platform-${i}`} className="flex min-w-0 items-baseline gap-[7px] text-[11.5px]">
               <span className={`shrink-0 text-foreground`}>{d.label}</span>
@@ -10225,14 +10238,14 @@ function ArrivalCard({
               {/* Estilo DRE: só o valor muda de cor (verde "+", vermelho "−"). */}
               <span
                 className={`flex min-w-0 max-w-[68%] items-center gap-[7px] font-bold ${
-                  d.tone === "neg" ? "text-destructive" : d.tone === "pos" ? "text-success" : d.tone === "info" ? "text-blue-900 dark:text-blue-300" : "text-foreground"
+                  d.tone === "neg" ? "text-destructive dark:text-[#d4605c]" : d.tone === "pos" ? "text-success" : d.tone === "info" ? "text-blue-900 dark:text-[#5a8ac4]" : "text-foreground"
                 }`}
               >
                 <span className="truncate">{d.value}</span>
               </span>
             </div>
           ))}
-        </div>
+        </GlassPopover>
       )}
 
       {/* "PERMITIDO ENTRE/ATÉ X" — pedido explícito, 24/09/2026, print
@@ -10252,7 +10265,7 @@ function ArrivalCard({
       {/* Alertas de conferência com a reserva do Airbnb — divergência de datas,
           reserva não encontrada e horário fora da janela padrão, com correção
           em um clique. Some no modo "Lista" (pedido explícito). */}
-      {!compact &&
+      {openFull &&
         mode !== "cleaning" &&
         !isPendingFill &&
         (() => {
@@ -10414,7 +10427,7 @@ function ArrivalCard({
           fica ABAIXO das informações expandidas e logo acima dos botões (com o
           card recolhido, logo abaixo do período). Cor NEUTRA — a mesma
           (`CARD_MUTED`) do nome do proprietário —, em todos os status. */}
-      {showPrediction && allowedPhrase && (
+      {showPrediction && allowedPhrase && !checkoutInNetLine && (
         /* Mesmo padrão das outras linhas do card (período, pessoas, repasse): ícone à esquerda, fonte 11.5 px, sem
            caixa alta nem negrito (titular, 14/12/2026). */
         <div className={`flex min-w-0 items-center gap-[5px] text-[11.5px] leading-4 text-foreground`}>

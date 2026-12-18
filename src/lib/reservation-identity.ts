@@ -263,9 +263,9 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
       }
     }
   }
-  // Fase 49 (titular, 17/12/2026): "Repasse Total" (= anfitrião + coanfitrião, regra de 16/12 inalterada) fecha o DRE,
-  // em verde com "+", DEPOIS das parcelas de Anfitrião e Coanfitrião.
-  if (pos(total)) platformDetails.push({ label: "Repasse Total", value: plus(total), tone: "pos" });
+  // Fase 49 (titular, 17/12/2026): "Repasse Líquido Total" (= anfitrião + coanfitrião, regra de 16/12 inalterada) fecha o DRE,
+  // em verde e SEM o "+" (titular, 18/12/2026), DEPOIS das parcelas de Anfitrião e Coanfitrião.
+  if (pos(total)) platformDetails.push({ label: "Repasse Líquido Total", value: money(total.toFixed(2)), tone: "pos" });
   // A linha "Repasse" (abaixo da linha de hóspedes) é o mesmo total e abre este quadrante.
   if (total != null) platformDetails.push({ label: cancelled ? "Repasse por cancelamento" : "Repasse", value: money(total.toFixed(2)) });
   const guestMessage = freeText.length > 0 ? freeText.join("\n") : null;
