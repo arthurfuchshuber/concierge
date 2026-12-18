@@ -254,6 +254,7 @@ describe("Fase 51 · IA e automação fora do esforço humano", () => {
     ];
     const s = summarizeActivities(rows);
     expect(s.team_human_actions).toBe(4);
+    expect(s.team_active_days).toBe(3); // 10, 11 e 12 de dezembro; IA e automação não contam
     expect(s.automated_actions).toBe(50);
     const u1 = s.users.find((u) => u.user_id === U1)!;
     const u2 = s.users.find((u) => u.user_id === U2)!;

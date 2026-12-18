@@ -258,14 +258,18 @@ export function operationDay(iso: string): string {
 export function summarizeActivities(rows: readonly ActivityMetricRow[]): {
   users: UserActivityMetrics[];
   team_human_actions: number;
+  /** Dias de Brasília em que pelo menos uma PESSOA da equipe fez alguma ação (IA/automação não contam). */
+  team_active_days: number;
   automated_actions: number;
 } {
   type Acc = UserActivityMetrics & { days: Set<string> };
   const groups = new Map<string, Acc>();
   let teamHuman = 0;
   let automated = 0;
+  const teamDays = new Set<string>();
   for (const r of rows) {
     const human = isHumanOrigin(r.origin);
+    if (human) teamDays.add(operationDay(r.created_at));
     const key = human ? `u:${r.user_id ?? "sem"}` : `o:${r.origin}`;
     if (human) teamHuman += 1;
     else automated += 1;
@@ -306,5 +310,5 @@ export function summarizeActivities(rows: readonly ActivityMetricRow[]): {
     users.push(rest);
   }
   users.sort((a, b) => Number(b.human) - Number(a.human) || b.total_actions - a.total_actions);
-  return { users, team_human_actions: teamHuman, automated_actions: automated };
+  return { users, team_human_actions: teamHuman, team_active_days: teamDays.size, automated_actions: automated };
 }

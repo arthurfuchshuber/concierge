@@ -410,7 +410,7 @@ a imóveis só vê eventos desses imóveis (eventos sem imóvel, como entrada e 
 
 #### GET /activity/summary
 Permissão `activity:read`. Filtros `from`, `to` (mesmas regras). Resumo por pessoa (`users[]`: `total_actions`, `active_days`, `by_area`,
-`last_activity_at`, `team_share_pct`, mais `team_human_actions` e `automated_actions`): dias ativos (dias de Brasília com
+`last_activity_at`, `team_share_pct`, mais `team_human_actions`, `team_active_days` e `automated_actions`): dias ativos (dias de Brasília com
 pelo menos uma ação), total de ações, distribuição por área, último acesso e participação na equipe. A participação é
 calculada só sobre ações de pessoas; IA e automações aparecem à parte e não entram no denominador.
 
