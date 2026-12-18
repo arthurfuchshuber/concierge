@@ -569,7 +569,16 @@ export async function readBankTransactions(db: ApiDb, caller: ApiCaller, q: Bank
 }
 
 function fieldValue(def: ApiFieldDef, property: Row, entries: Map<string, string | null>, lists: Record<string, string>, finance: boolean) {
-  const base = { field: def.key, label: def.label, section: def.section, type: def.kind };
+  // Fase 55: tipo do valor e, quando houver, limites do número inteiro ou a lista fechada de opções (aditivo).
+  const shape =
+    def.kind !== "text" || !def.valueType
+      ? {}
+      : {
+          kind: def.valueType,
+          ...(def.min !== undefined ? { min: def.min, max: def.max, step: def.step } : {}),
+          ...(def.options ? { options: def.options } : {}),
+        };
+  const base = { field: def.key, label: def.label, section: def.section, type: def.kind, ...shape };
   if (def.kind === "parts") {
     return {
       ...base,

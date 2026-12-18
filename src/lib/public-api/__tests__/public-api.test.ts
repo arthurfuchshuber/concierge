@@ -1043,7 +1043,8 @@ describe("campos elásticos: o que entra ou sai do Dossiê e do anúncio entra o
     expect(by("custom:cred:1")).toBeUndefined();
     expect(by("custom:sec")).toBeUndefined();
     expect(by("faq:q2")).toBeUndefined();
-    const text = JSON.stringify(fields);
+    // Fase 55: limites numéricos (min/max, ex.: 100000) não são valor do imóvel; ficam fora da busca por vazamento.
+    const text = JSON.stringify(fields, (k, v) => (k === "min" || k === "max" ? undefined : v));
     for (const leak of ["TOKEN-SECRETO", "9999", "0000", "4321", "1234", "777"]) expect(text, leak).not.toContain(leak);
   });
 

@@ -131,7 +131,7 @@ describe("Dossiê: projeção das taxas e tarefas do anúncio", () => {
     }
     expect(row(src(), "f:taxa_de_limpeza")).toMatchObject({ raw: "120", value: "R$ 120,00 por reserva", edit: "int", section: 5 });
     expect(row(src(), "f:taxa_pet")).toMatchObject({ raw: "50", value: "R$ 50,00 por reserva, por animal" });
-    expect(row(src(), "f:taxa_pet_base")).toMatchObject({ raw: "PER_PET", value: "Por animal", edit: "text" });
+    expect(row(src(), "f:taxa_pet_base")).toMatchObject({ raw: "PER_PET", value: "Por animal", edit: "choice" });
     expect(row(src(), "f:preparacao_entre_reservas")).toMatchObject({ raw: "1", value: "1 dia antes e depois" });
     expect(row(src(), "f:valor_por_hospede_extra")).toMatchObject({ raw: "40", value: "R$ 40,00" });
     // A linha combinada antiga deu lugar às duas editáveis; nada aparece duas vezes.
@@ -187,7 +187,7 @@ describe("Dossiê: projeção das taxas e tarefas do anúncio", () => {
     expect(row(src(), "f:horario_de_check_out")!.edit).toBe("parts");
   });
 
-  it("dados úteis descobertos do canal (extra_channex_*) entram somente leitura na seção 4; ruído fica de fora", () => {
+  it("dados descobertos do canal (extra_channex_*) entram somente leitura (calendário/preço na seção 4); vazio fica de fora", () => {
     const extra = [
       { key: "extra_channex_availability_rule_min_price_mode", title: "Availability rule min price mode (Channex)", content: "smart" },
       { key: "extra_channex_pricing_availability_model_fee_mode", title: "Pricing availability model fee mode (Channex)", content: "linked" },
@@ -204,7 +204,8 @@ describe("Dossiê: projeção das taxas e tarefas do anúncio", () => {
     expect(r.deletable).toBe(false);
     expect(r.label).not.toMatch(/Channex/);
     expect(groupOfRow(r.id)).toBe("Outros dados do anúncio");
-    expect(all.some((x) => x.id === "f:extra_channex_meta_picture_count")).toBe(false);
+    // Fase 55 (materialização universal): todo fato do anúncio vira linha, inclusive o que não é de calendário/preço.
+    expect(all.find((x) => x.id === "f:extra_channex_meta_picture_count")).toMatchObject({ value: "12", edit: null, section: 1 });
     expect(all.some((x) => x.id === "f:extra_channex_pricing_setting_vazio")).toBe(false);
   });
 });

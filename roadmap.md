@@ -155,3 +155,12 @@
 - [x] Botões "Entrar" e CTAs da landing levam ao login com `next=/admin`.
 - [x] Teste de regressão: `src/routes/__tests__/landing-root-routing.test.ts`.
 - [ ] Publicação: só vale no site depois de publicar. Quem já tem o app instalado passa a abrir em `/admin` quando o navegador atualizar o manifesto (pode levar alguns dias, depende do navegador).
+
+## Dossiê: Fase 55, fatos do anúncio sem omissão, seletores e contador (18/12/2026)
+- [x] Todo fato do anúncio que ainda não aparece no Dossiê vira linha somente leitura na seção do assunto; o que já aparece não se repete; senha/código nunca vira linha; rótulo sempre em português.
+- [x] Campos de escolha (cobrança da taxa de pet, antecedência, janela, reserva instantânea, preparação, sim/não) com botões de etiqueta ou lista com busca, nunca caixa de texto.
+- [x] Quantidades (animais, noites mínimas e máximas, hóspedes incluídos, taxas, veículos) com contador [-] valor [+] e limites.
+- [x] API v1: limites (`min`, `max`, `step`) e opções nos campos.
+- [x] Testes: `fase55-dossier-forced-materialization.test.ts` (17) e suíte inteira verde.
+- [ ] Merge só com o cartão do titular (muda o que aparece no Dossiê).
+- [ ] Publicação: nada disso vale no site até o titular publicar.
