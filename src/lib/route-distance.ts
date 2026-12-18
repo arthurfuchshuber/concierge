@@ -2,7 +2,7 @@
  * Distância de TRAJETO (Google Maps) entre o imóvel e as recomendações — parte pura (sem rede).
  *
  * Diretriz de 06/11/2026 (Pilar 2): a distância informada ao hóspede é a do caminho real, não a linha reta.
- * Usamos a Distance Matrix do Google pelo mesmo gateway do Maps:
+ * Usamos a Routes API (matriz de rotas) do Google pelo mesmo gateway do Maps (a Distance Matrix foi descontinuada):
  *  - modo `walking` primeiro (caminho de pedestre: calçadas e travessias, sem rodovias — a rota mais segura
  *    para quem está a pé);
  *  - sem rota a pé para um destino, modo `driving` para aquele destino;
@@ -17,17 +17,17 @@ export type LatLng = { lat: number; lng: number };
 
 export type RouteLeg = { meters: number; seconds: number | null; mode: "walking" | "driving" };
 
+/** Elemento da resposta do `computeRouteMatrix` (Routes API). */
 type MatrixElement = {
-  status?: string;
-  distance?: { value?: number };
-  duration?: { value?: number };
-};
-export type DistanceMatrixResponse = {
-  status?: string;
-  rows?: Array<{ elements?: MatrixElement[] }>;
+  originIndex?: number;
+  destinationIndex?: number;
+  status?: { code?: number } | null;
+  condition?: string;
+  distanceMeters?: number;
+  duration?: string;
 };
 
-const coord = (p: LatLng) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
+export type RouteTravelMode = "walking" | "driving";
 
 const validPoint = (p: LatLng | null | undefined): p is LatLng =>
   !!p &&
@@ -36,47 +36,76 @@ const validPoint = (p: LatLng | null | undefined): p is LatLng =>
   Math.abs(p.lat) <= 90 &&
   Math.abs(p.lng) <= 180;
 
-/** Caminho (path + query) da Distance Matrix no gateway do Maps. */
-export function distanceMatrixPath(
+/** Destino da matriz: coordenada ou texto (nome/endereço do lugar). */
+export type RouteWaypoint = LatLng | string;
+
+const waypointBody = (w: RouteWaypoint) =>
+  typeof w === "string"
+    ? { waypoint: { address: w } }
+    : { waypoint: { location: { latLng: { latitude: Number(w.lat.toFixed(6)), longitude: Number(w.lng.toFixed(6)) } } } };
+
+/** Caminho da Routes API (matriz de rotas) no gateway do Maps. */
+export const ROUTE_MATRIX_PATH = "/routes/distanceMatrix/v2:computeRouteMatrix";
+/** Só os campos usados (a cobrança da Routes API depende do FieldMask). */
+export const ROUTE_MATRIX_FIELD_MASK = "originIndex,destinationIndex,status,condition,distanceMeters,duration";
+
+/**
+ * Pedido da Routes API (computeRouteMatrix): uma origem, até 25 destinos. A distância Matrix antiga não
+ * é mais aceita pelo conector (o Google a descontinuou). Carro sem trânsito (TRAFFIC_UNAWARE): o tempo é
+ * "em condições normais", como a IA apresenta; trânsito em tempo real custaria mais e não é o que se promete.
+ */
+export function routeMatrixRequest(
   origin: LatLng,
-  destinations: readonly LatLng[],
-  mode: "walking" | "driving",
-): string {
+  destinations: readonly RouteWaypoint[],
+  mode: RouteTravelMode,
+): { path: string; method: "POST"; body: string; headers: Record<string, string> } {
   if (!validPoint(origin)) throw new Error("route_origin_invalid");
   if (destinations.length === 0 || destinations.length > ROUTE_MAX_DESTINATIONS)
     throw new Error("route_destinations_invalid");
-  if (!destinations.every(validPoint)) throw new Error("route_destination_invalid");
-  const q = new URLSearchParams({
-    origins: coord(origin),
-    destinations: destinations.map(coord).join("|"),
-    mode,
-    units: "metric",
-  });
-  return `/maps/api/distancematrix/json?${q.toString()}`;
+  if (!destinations.every((d) => (typeof d === "string" ? d.trim().length > 0 : validPoint(d))))
+    throw new Error("route_destination_invalid");
+  const body: Record<string, unknown> = {
+    origins: [waypointBody(origin)],
+    destinations: destinations.map(waypointBody),
+    travelMode: mode === "walking" ? "WALK" : "DRIVE",
+    units: "METRIC",
+  };
+  if (mode === "driving") body["routingPreference"] = "TRAFFIC_UNAWARE";
+  return {
+    path: ROUTE_MATRIX_PATH,
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json", "X-Goog-FieldMask": ROUTE_MATRIX_FIELD_MASK },
+  };
 }
 
-/** Lê a resposta: um trecho por destino (na mesma ordem), `null` onde não há rota. Nunca lança. */
-export function parseDistanceMatrix(
-  json: unknown,
-  count: number,
-  mode: "walking" | "driving",
-): Array<RouteLeg | null> {
+/** "361s" / "361.5s" → segundos; qualquer outra coisa ⇒ null. */
+function parseDurationSeconds(v: unknown): number | null {
+  if (typeof v !== "string") return null;
+  const m = /^(\d+(?:\.\d+)?)s$/.exec(v);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+}
+
+/**
+ * Lê a resposta do `computeRouteMatrix`: um trecho por destino (na ordem pedida), `null` onde não há rota.
+ * Nunca lança. `status.code` diferente de zero ou `condition` ≠ ROUTE_EXISTS ⇒ sem rota.
+ */
+export function parseRouteMatrix(json: unknown, count: number, mode: RouteTravelMode): Array<RouteLeg | null> {
   const out: Array<RouteLeg | null> = Array.from({ length: count }, () => null);
-  const r = json as DistanceMatrixResponse | null;
-  if (!r || r.status !== "OK" || !Array.isArray(r.rows) || r.rows.length < 1) return out;
-  const elements = r.rows[0]?.elements;
-  if (!Array.isArray(elements)) return out;
-  for (let i = 0; i < count; i += 1) {
-    const e = elements[i];
-    const meters = e?.distance?.value;
-    if (!e || e.status !== "OK" || typeof meters !== "number" || !Number.isFinite(meters) || meters < 0)
-      continue;
-    const secs = e.duration?.value;
-    out[i] = {
-      meters: Math.round(meters),
-      seconds: typeof secs === "number" && Number.isFinite(secs) && secs >= 0 ? Math.round(secs) : null,
-      mode,
-    };
+  if (!Array.isArray(json)) return out;
+  for (const raw of json as MatrixElement[]) {
+    const e = raw as MatrixElement | null;
+    if (!e || typeof e !== "object") continue;
+    const i = e.destinationIndex ?? 0;
+    if (!Number.isInteger(i) || i < 0 || i >= count) continue;
+    if ((e.originIndex ?? 0) !== 0) continue;
+    if (e.status && typeof e.status === "object" && (e.status.code ?? 0) !== 0) continue;
+    if (e.condition !== "ROUTE_EXISTS") continue;
+    const meters = e.distanceMeters ?? 0;
+    if (typeof meters !== "number" || !Number.isFinite(meters) || meters < 0) continue;
+    out[i] = { meters: Math.round(meters), seconds: parseDurationSeconds(e.duration), mode };
   }
   return out;
 }

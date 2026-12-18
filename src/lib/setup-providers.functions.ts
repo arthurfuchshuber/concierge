@@ -140,21 +140,17 @@ export const runListSetupProviders = createServerOnlyFn(async (data: ReturnType<
     if (geo.length > 0) {
       try {
         const { gatewayFetch } = await import("@/lib/maps.functions");
-        const { distanceMatrixPath, parseDistanceMatrix, ROUTE_MAX_DESTINATIONS } =
-          await import("@/lib/route-distance");
+        const { routeMatrixRequest, parseRouteMatrix, ROUTE_MAX_DESTINATIONS } = await import("@/lib/route-distance");
         for (let i = 0; i < geo.length; i += ROUTE_MAX_DESTINATIONS) {
           const part = geo.slice(i, i + ROUTE_MAX_DESTINATIONS);
-          const res = await gatewayFetch(
-            distanceMatrixPath(
-              origin,
-              part.map((g) => ({ lat: g.lat, lng: g.lng })),
-              "driving",
-            ),
+          const req = routeMatrixRequest(
+            origin,
+            part.map((g) => ({ lat: g.lat, lng: g.lng })),
+            "driving",
           );
+          const res = await gatewayFetch(req.path, { method: req.method, body: req.body, headers: req.headers });
           if (!res.ok) continue;
-          parseDistanceMatrix(await res.json(), part.length, "driving").forEach(
-            (leg, j) => (legs[i + j] = leg),
-          );
+          parseRouteMatrix(await res.json(), part.length, "driving").forEach((leg, j) => (legs[i + j] = leg));
         }
       } catch {
         /* sem rota: o prestador aparece sem a distância por trajeto */

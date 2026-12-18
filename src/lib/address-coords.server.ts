@@ -1,6 +1,6 @@
 /**
  * Coordenadas de um endereço (regra do titular, 15/12/2026: tudo que tem
- * endereço tem lat/lng). Google Places primeiro (o mesmo do autocompletar);
+ * endereço tem lat/lng). Google Address Validation (precisão de número/prédio), depois Google Places (o mesmo do autocompletar);
  * se falhar, Nominatim/OpenStreetMap. Nunca lança: sem resultado devolve null.
  */
 export type AddressParts = {
@@ -37,6 +37,23 @@ export function validCoords(lat: unknown, lng: unknown): Coords | null {
 export async function geocodeAddress(a: AddressParts): Promise<Coords | null> {
   if (!hasAddress(a)) return null;
   const q = addressQuery(a);
+  try {
+    /* Address Validation primeiro: confirmando o endereço até o número/prédio, a coordenada é a mais precisa.
+     * API desativada, sem configuração ou precisão menor ⇒ segue a busca de sempre. */
+    const { addressValidationRequest, parseValidatedCoords } = await import("@/lib/address-validation");
+    const { productionMapsHttp } = await import("@/lib/guest-ai/tools/google-maps.server");
+    const req = addressValidationRequest(a);
+    const res = await productionMapsHttp(req.path, {
+      method: req.method,
+      body: req.body,
+      headers: req.headers,
+      signal: AbortSignal.timeout(4000),
+    });
+    const validated = res.ok ? parseValidatedCoords(await res.json()) : null;
+    if (validated) return validated;
+  } catch {
+    /* silent — Address Validation unavailable, Places lookup follows */
+  }
   try {
     const { searchAddressCandidatesGoogle } = await import("@/lib/maps.functions");
     const r = (await searchAddressCandidatesGoogle(q))[0];

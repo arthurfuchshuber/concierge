@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { routesCache } from "@/lib/guest-ai/tools/google-routes";
 import type { AssistantToolContext } from "../tools.server";
 import {
   buildLookupAssistantTools,
@@ -42,6 +43,8 @@ const SECRETS = {
 };
 
 afterEach(() => vi.restoreAllMocks());
+
+beforeEach(() => routesCache.clear());
 
 describe("consultar_credenciais_imovel", () => {
   it("devolve as credenciais quando o RLS permite", async () => {
@@ -158,10 +161,10 @@ describe("consultar_voo_hospede", () => {
   });
 });
 
-const MATRIX_OK = (meters: number) => ({
-  status: "OK",
-  rows: [{ elements: [{ status: "OK", distance: { value: meters }, duration: { value: 600 } }] }],
-});
+/** Resposta da Routes API (computeRouteMatrix) com um destino. */
+const MATRIX_OK = (meters: number) => [
+  { originIndex: 0, destinationIndex: 0, status: {}, condition: "ROUTE_EXISTS", distanceMeters: meters, duration: "600s" },
+];
 
 describe("buscar_locais_rotas", () => {
   const withCoords = fakeCtx({

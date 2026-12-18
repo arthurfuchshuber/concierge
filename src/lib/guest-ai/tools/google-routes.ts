@@ -6,13 +6,14 @@
  * - Destino: endereço/nome do lugar ou "lat,lng". Texto sem a cidade recebe a cidade do imóvel, para o
  *   Google não resolver um homônimo em outro lugar.
  * - Modo: trajeto a pé primeiro; até 1 km vale a pé, acima disso vale o trajeto de carro (sem rota de
- *   carro, fica o a pé). Distância Matrix do Google pelo mesmo gateway do Maps.
+ *   carro, fica o a pé). Routes API (matriz de rotas) do Google pelo mesmo gateway do Maps.
  * - Devolve distância (metros + texto "420 m" / "1,8 km"), modalidade e, desde 03/12/2026 (decisão do titular), o
  *   TEMPO ESTIMADO do Google para a modalidade e, na ferramenta de distância, a pé e de carro ("15 min", "1h 20 min").
  *   É estimativa em condições normais de trânsito; a IA apresenta como tal.
  * - Trajeto acima de `ROUTE_MAX_PLAUSIBLE_M` ⇒ `sem_rota` (sinal de que o Google achou outro lugar).
  */
-import { parseDistanceMatrix, type LatLng } from "@/lib/route-distance";
+import { createTtlCache } from "@/lib/ttl-cache";
+import { parseRouteMatrix, routeMatrixRequest, type LatLng, type RouteWaypoint } from "@/lib/route-distance";
 import type { GuestTool, GuestToolContext, MapsHttp, ToolResult } from "./contracts";
 
 export const WALK_LIMIT_M = 1_000;
@@ -77,22 +78,11 @@ export function anchoredDestination(
   return [clean, city, ctx.region?.trim(), ctx.country?.trim()].filter(Boolean).join(", ");
 }
 
-function destParam(d: Destination): string {
-  return typeof d === "string" ? d : `${d.lat.toFixed(6)},${d.lng.toFixed(6)}`;
-}
-
-function matrixPath(
-  origin: LatLng,
-  dests: readonly Destination[],
-  mode: "walking" | "driving",
-): string {
-  const q = new URLSearchParams({
-    origins: `${origin.lat.toFixed(6)},${origin.lng.toFixed(6)}`,
-    destinations: dests.map(destParam).join("|"),
-    mode,
-    units: "metric",
-  });
-  return `/maps/api/distancematrix/json?${q.toString()}`;
+/** Destino para a Routes API: "lat,lng" vira coordenada; texto continua endereço/nome do lugar. */
+function toWaypoint(d: Destination): RouteWaypoint {
+  if (typeof d !== "string") return d;
+  const m = COORDS.exec(d);
+  return m ? { lat: Number(m[1]), lng: Number(m[2]) } : d;
 }
 
 async function matrix(
@@ -102,10 +92,14 @@ async function matrix(
   mode: "walking" | "driving",
   signal: AbortSignal,
 ) {
-  const res = await http(matrixPath(origin, dests, mode), { method: "GET", signal });
+  const req = routeMatrixRequest(origin, dests.map(toWaypoint), mode);
+  const res = await http(req.path, { method: req.method, body: req.body, headers: req.headers, signal });
   if (!res.ok) throw new Error("maps_http_error");
-  return parseDistanceMatrix(await res.json(), dests.length, mode);
+  return parseRouteMatrix(await res.json(), dests.length, mode);
 }
+
+/** Cache de 10 min das rotas (só resultado com trajeto). */
+export const routesCache = createTtlCache<Array<PropertyRoute | null>>(10 * 60_000);
 
 /**
  * Trajeto real do imóvel até cada destino (mesma ordem). `null` onde não há rota confiável.
@@ -119,6 +113,9 @@ export async function routesFromProperty(
   opts: { bothModes?: boolean } = {},
 ): Promise<Array<PropertyRoute | null>> {
   if (!validPoint(origin) || dests.length === 0) return dests.map(() => null);
+  const cacheKey = JSON.stringify([origin, dests, !!opts.bothModes]);
+  const cached = routesCache.get(cacheKey);
+  if (cached) return cached;
   const batch = dests.slice(0, ROUTE_MAX_BATCH);
   const walk = await matrix(http, origin, batch, "walking", signal);
   // de carro: só os longe (lugares) ou todos (distância pedida, para dar o tempo de carro também)
@@ -168,7 +165,9 @@ export async function routesFromProperty(
       driveSeconds: d && d.meters <= ROUTE_MAX_PLAUSIBLE_M ? d.seconds : null,
     };
   });
-  return [...out, ...dests.slice(ROUTE_MAX_BATCH).map(() => null)];
+  const result = [...out, ...dests.slice(ROUTE_MAX_BATCH).map(() => null)];
+  if (out.some((r) => r !== null)) routesCache.set(cacheKey, result);
+  return result;
 }
 
 export interface DistanceArgs {
