@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T14:35:12.006Z";
+export const GENERATED_AT = "2026-12-18T15:42:54.624Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -13639,6 +13639,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/handoff/useConversationStay.ts",
     "audience": [],
     "content_hash": "7440cffc511bcc5e792c8ffcbe6b9fc3"
+  },
+  {
+    "doc_key": "rule:useCoverUrlsById",
+    "kind": "rule",
+    "title": "Regra — useCoverUrlsById",
+    "content": "Fotos por imóvel para uma LISTA de telas (H5.2 Onda 1b): um único pedido com ids únicos e ordenados; devolve, por id,\nas URLs (principal + alternativas, vazias descartadas) na ordem de tentativa. A associação é sempre por id, nunca pela posição.",
+    "source_path": "src/components/stakeholders/useCoverUrlsById.ts",
+    "audience": [],
+    "content_hash": "8da217034809c564b5659efadd140cdf"
   },
   {
     "doc_key": "rule:useIntegrationStatusQueries",

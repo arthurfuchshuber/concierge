@@ -35,11 +35,14 @@ export function instructionSteps(text: string): string[] {
 
 export function PropertyInstructionsDialog({
   property,
+  coverUrls = [],
   kind,
   ownerName,
   onOpenChange,
 }: {
   property: PropertyListItem | null;
+  /** Fotos do imóvel já resolvidas pelo servidor (principal + alternativas), vindas do pai. */
+  coverUrls?: string[];
   kind: InstructionsKind;
   ownerName?: string | null;
   onOpenChange: (open: boolean) => void;
@@ -68,7 +71,7 @@ export function PropertyInstructionsDialog({
         {p && (
           <>
             <PropertyCover
-              urls={[p.hero_image_url, ...(p.gallery_images ?? [])]}
+              urls={coverUrls}
               eyebrow={title}
               title={p.name}
               sub={ownerName || undefined}

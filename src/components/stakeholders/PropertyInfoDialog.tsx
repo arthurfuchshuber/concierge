@@ -68,11 +68,14 @@ function InfoRow({
 
 export function PropertyInfoDialog({
   property,
+  coverUrls = [],
   ownerName,
   onActivateGuide,
   onOpenChange,
 }: {
   property: PropertyListItem | null;
+  /** Fotos do imóvel já resolvidas pelo servidor (principal + alternativas), vindas do pai. */
+  coverUrls?: string[];
   ownerName: string;
   /** Guia inativo: o rodapé oferece "Ativar Guia Digital" (todo imóvel já nasce com o guia). */
   onActivateGuide?: (propertyId: string) => void;
@@ -109,7 +112,7 @@ export function PropertyInfoDialog({
           <>
             {/* Capa do imóvel (regra global de 02/12/2026): título + proprietário sobre a foto. */}
             <PropertyCover
-              urls={[p.hero_image_url, ...(p.gallery_images ?? [])]}
+              urls={coverUrls}
               title={p.name}
               sub={ownerName || undefined}
             />
