@@ -10,7 +10,7 @@
  */
 import { allowPublicRate, clientIpFrom } from "@/lib/public-rate-limit.server";
 import { bearerApiKey, hashApiKey } from "./key-format";
-import { isApiScope, isWriteScope, type ApiScope } from "./scopes";
+import { effectiveScopes, isWriteScope, type ApiScope } from "./scopes";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ApiDb = { from: (table: string) => any };
@@ -90,7 +90,8 @@ export async function authenticateApiRequest(
 
   if (!allowPublicRate(`api-v1:key:${row.id}`, API_RATE_PER_KEY, WINDOW_MS)) return { ok: false, response: tooMany() };
 
-  const scopes = Array.isArray(row.scopes) ? row.scopes.filter(isApiScope) : [];
+  // Fase 53: chave criada com permissão total reconhece sozinha os escopos novos (scopes.ts › effectiveScopes).
+  const scopes = effectiveScopes(row.scopes);
   const caller: ApiCaller = {
     keyId: row.id,
     ownerId: row.owner_id,

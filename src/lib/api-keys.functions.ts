@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { API_SCOPES, normalizeScopes, type ApiScope } from "@/lib/public-api/scopes";
+import { API_SCOPES, effectiveScopes, normalizeScopes, type ApiScope } from "@/lib/public-api/scopes";
 import { generateApiKey, hashApiKey, visiblePrefix } from "@/lib/public-api/key-format";
 
 /**
@@ -56,7 +56,8 @@ export const listApiKeys = createServerFn({ method: "GET" })
         id: String(r["id"]),
         name: String(r["name"] ?? ""),
         keyPrefix: String(r["key_prefix"] ?? ""),
-        scopes: normalizeScopes(r["scopes"]),
+        // Fase 53: mostra o que a chave pode de fato (chave mestra inclui escopos criados depois).
+        scopes: effectiveScopes(r["scopes"]),
         propertyIds: Array.isArray(r["property_ids"]) ? (r["property_ids"] as unknown[]).filter((v): v is string => typeof v === "string") : null,
         lastUsedAt: (r["last_used_at"] as string | null) ?? null,
         expiresAt: (r["expires_at"] as string | null) ?? null,
