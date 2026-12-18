@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T01:43:56.540Z";
+export const GENERATED_AT = "2026-12-18T12:33:49.654Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8187,7 +8187,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "65824de58ba08c658c44c614dd7c68ec"
   },
   {
-    "doc_key": "rule:src/components/dashboard/CleaningPendencies.tsx:1372",
+    "doc_key": "rule:src/components/dashboard/CleaningPendencies.tsx:1438",
     "kind": "rule",
     "title": "Regra em CleaningPendencies.tsx",
     "content": "\"PENDÊNCIAS DE LIMPEZA!\" — faixa âmbar no topo do card da Fila de Limpeza + a janela que ela abre\n(mockups \"Kanban REAL · Fila Limpeza com faixa de pendências\", pend, pend-concluir, pend-detalhe e\nrecorrência h — 13/11/2026).\n\n · A faixa só existe no card de Limpeza e só quando há pendência ABERTA ligada àquela reserva\n (`tasks.show_in_cleaning` + `reservation_id`/`log_id`); a pílula conta as abertas.\n · Toque na faixa → janela (capa desfocada do imóvel, \"Abertas · N\", \"Concluídas · N\", \"Total em aberto\").\n · Toque na caixinha → \"Concluir pendência\" (a mesma janela de prestação de contas das Pendências).\n · \"Detalhes\" abre o detalhe NA MESMA janela, com \"‹ Voltar\" no canto.\n · Ocorrência de recorrência mostra \"prevista dd/mm\" e, quando a data não é a do checkout,\n \"Movida para o checkout de dd/mm\" (ou \"· checkout do dia\").",
