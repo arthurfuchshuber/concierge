@@ -159,5 +159,6 @@ describe("Board 14/12 — Voltar, aviso do Airbnb e formulários sem título", (
     expect(src("StepSeusDados.tsx")).not.toContain('title="Seus Dados"');
     expect(src("StepPagamento.tsx")).not.toContain('title="Cartão de Crédito"');
     expect(src("StepConfigurar.tsx")).not.toContain("Acesso do Hóspede ao Imóvel");
+    expect(src("StepConfigurar.tsx")).not.toContain('title="Acesso ao Imóvel"');
   });
 });

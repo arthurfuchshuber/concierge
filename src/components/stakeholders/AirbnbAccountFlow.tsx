@@ -1462,7 +1462,7 @@ function AirbnbAccountFlowInner({
                   }
                 >
                   <Link2 className="size-[15px]" />
-                  Copiar link de conexão
+                  Copiar link direto
                 </SecondaryBtn>
                 <SecondaryBtn onClick={close}>Fechar (o link continua válido)</SecondaryBtn>
               </div>

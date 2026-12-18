@@ -48,7 +48,7 @@ function OperationLayout() {
               </p>
               <p>
                 <b className="text-foreground">Quer conectar outra conta?</b> Na janela de conexão,
-                toque em “Copiar link de conexão”, abra numa janela anônima e entre com a conta
+                toque em “Copiar link direto”, abra numa janela anônima e entre com a conta
                 certa.
               </p>
             </div>
