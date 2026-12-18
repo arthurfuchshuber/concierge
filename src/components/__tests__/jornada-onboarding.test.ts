@@ -112,7 +112,7 @@ describe("cobrança acompanha a ativação", () => {
 
 describe("9.2 — só o item do checklist (Horários de entrada e saída)", () => {
   const cfg = readFileSync(resolve(__dirname, "../onboarding/StepConfigurar.tsx"), "utf8");
-  const info = cfg.slice(cfg.indexOf("function InfoImovel"));
+  const info = cfg.slice(cfg.indexOf("function InfoImovel"), cfg.indexOf("function fmtPhone"));
   it("mostra só Check-In e Checkout, com Voltar ao checklist e Abrir no Airbnb", () => {
     expect(info).toContain('label: "Check-In"');
     expect(info).toContain('label: "Checkout"');

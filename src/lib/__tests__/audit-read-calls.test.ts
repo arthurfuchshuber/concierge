@@ -23,6 +23,7 @@ const REVIEWED_READS_WITH_SIDE_EFFECTS = new Set([
   "listConversationTransferTargets",
   "listNearbyProviders", // só completa lat/lng de endereço (cache de geocodificação, 15/12/2026); não é decisão de ninguém
   "listProviderCategories",
+  "listSetupProviders", // mesma regra do listNearbyProviders: só completa lat/lng (cache de geocodificação, 18/12/2026)
   "searchPlacesForRec",
 ]);
 

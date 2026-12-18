@@ -1,5 +1,6 @@
 import * as React from "react";
-import { ChevronDown } from "lucide-react";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/ds/InfoTitle";
 
@@ -162,5 +163,101 @@ export function ReadonlyRows({ rows }: { rows: Array<[string, string]> }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * Lista suspensa de MÚLTIPLA escolha com busca no topo (regra do titular, 15 a 17/12/2026, sistema inteiro): o
+ * título fica SÓ no campo (a lista aberta não o repete), sem "i"; cada opção tem uma caixinha de 16 px à DIREITA;
+ * a lista mostra 5 linhas e rola, com a barra de rolagem do sistema.
+ */
+export function SearchMultiSelect({
+  icon: Icon,
+  name,
+  selected,
+  onChange,
+  options,
+  disabled,
+  searchHint = "Buscar",
+}: {
+  icon?: React.ComponentType<{ className?: string }>;
+  name: string;
+  selected: string[];
+  onChange: (v: string[]) => void;
+  options: Array<{ value: string; label: string; hint?: React.ReactNode }>;
+  disabled?: boolean;
+  searchHint?: string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [q, setQ] = React.useState("");
+  const picked = options.filter((o) => selected.includes(o.value));
+  const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const shown = options.filter((o) => norm(o.label).includes(norm(q.trim())));
+  const summary = picked.length === 0 ? null : picked.length === 1 ? picked[0]!.label : `${picked[0]!.label} +${picked.length - 1}`;
+  return (
+    <PopoverPrimitive.Root
+      open={open && !disabled}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) setQ("");
+      }}
+    >
+      <PopoverPrimitive.Trigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={name}
+          className={cn(BOX, "w-full border-foreground/[0.12] text-left", disabled && "cursor-not-allowed opacity-55")}
+        >
+          {Icon ? <Icon className="size-[17px] shrink-0 text-[var(--faint)]" aria-hidden /> : null}
+          <span className={cn("min-w-0 flex-1 truncate", summary ? "font-medium" : "font-normal text-muted-foreground/80")}>{summary ?? name}</span>
+          <ChevronDown className="size-4 shrink-0 text-foreground/70" aria-hidden />
+        </button>
+      </PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          align="start"
+          sideOffset={6}
+          collisionPadding={16}
+          avoidCollisions
+          className="z-[95] w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-[14px] border border-foreground/[0.1] bg-card shadow-xl"
+        >
+          <div className="border-b border-foreground/[0.08] p-2">
+            <input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={searchHint}
+              aria-label={searchHint}
+              className="h-9 w-full rounded-[10px] bg-foreground/[0.05] px-3 text-[13px] outline-none placeholder:text-muted-foreground/80"
+            />
+          </div>
+          <ul role="listbox" aria-multiselectable className="max-h-[200px] overflow-y-auto">
+            {shown.length === 0 ? <li className="px-3.5 py-3 text-[12.5px] text-muted-foreground">Nada encontrado</li> : null}
+            {shown.map((o) => {
+              const on = selected.includes(o.value);
+              return (
+                <li key={o.value} role="option" aria-selected={on}>
+                  <button
+                    type="button"
+                    onClick={() => onChange(on ? selected.filter((v) => v !== o.value) : [...selected, o.value])}
+                    className="flex h-10 w-full min-w-0 items-center gap-2 px-3.5 text-left text-[13px] hover:bg-foreground/[0.04]"
+                  >
+                    <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                    {o.hint}
+                    <span
+                      aria-hidden
+                      className={cn("grid size-4 shrink-0 place-items-center rounded-[4px] border", on ? "border-foreground bg-foreground text-background" : "border-foreground/30")}
+                    >
+                      {on ? <Check className="size-3" strokeWidth={3} /> : null}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
   );
 }
