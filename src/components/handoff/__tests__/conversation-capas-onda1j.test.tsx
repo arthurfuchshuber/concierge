@@ -165,4 +165,18 @@ describe("Conversa de passagem: foto do cabeçalho", () => {
     await waitFor(() => expect(imgs()).toContain(`https://img/${P()}-alt.jpg`));
     expect(headerOnCover()).toBe(true);
   });
+
+  it("O-UI-6c o índice de falhas de um conjunto não contamina o conjunto novo (sem falso esgotado)", async () => {
+    const { rerender, ui } = mount();
+    const first = P();
+    await waitFor(() => expect(imgs()).toContain(`https://img/${first}.jpg`));
+    for (const i of Array.from(document.body.querySelectorAll("img")).filter((x) => x.getAttribute("src")?.startsWith("https://img/"))) {
+      fireEvent.error(i);
+    }
+    await waitFor(() => expect(headerOnCover()).toBe(false));
+    h.conv = data(`${first}-novo`);
+    rerender(ui("c3"));
+    await waitFor(() => expect(imgs()).toContain(`https://img/${first}-novo.jpg`));
+    expect(headerOnCover()).toBe(true);
+  });
 });

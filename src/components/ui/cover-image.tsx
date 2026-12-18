@@ -26,8 +26,10 @@ export function CoverImage({
 }) {
   const list = Array.from(new Set(urls.filter((u): u is string => !!u)));
   const key = list.join("|");
-  const [i, setI] = useState(0);
-  useEffect(() => setI(0), [key]);
+  // O índice pertence a UM conjunto: se as URLs mudarem, vale 0 já neste render (sem esperar o efeito),
+  // para um índice antigo nunca contar como "esgotado" no conjunto novo.
+  const [state, setState] = useState<{ key: string; i: number }>({ key, i: 0 });
+  const i = state.key === key ? state.i : 0;
   const src = list[i];
   const exhausted = list.length > 0 && !src;
   useEffect(() => {
@@ -47,7 +49,7 @@ export function CoverImage({
       loading="lazy"
       referrerPolicy="no-referrer"
       className={className}
-      onError={() => setI((n) => n + 1)}
+      onError={() => setState({ key, i: i + 1 })}
     />
   );
 }
