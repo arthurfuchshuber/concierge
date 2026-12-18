@@ -338,7 +338,7 @@ A coluna IA de cada linha diz se a entrega é da Guest AI ou da Operational AI.
 | M7.1-OF2 | Consulta de danos do portfólio | O | executado | PR #424, `9fa2dae` |
 | M7.1-OF3 | Pareamento do no-show | O | executado | PR #422, `4ee8dbe` |
 | M7.1-R | Remedição e homologação da M7.1 | G+O | não iniciado | Agendada para 22/12 10:00 BRT. O estado da flag `GUEST_AI_UNIT_REFS_V7` é fixado e registrado antes dela (D-FLAG-V7) |
-| M7.1-N | Naturalidade: menos repetição do nome do hóspede e de frases prontas | G | não iniciado | Requisito do titular de 06/12 |
+| M7.1-N | Naturalidade: menos repetição do nome do hóspede e de frases prontas | G | em revisão (prompt `system.2026-12-18.1`) | Requisito do titular de 06/12; decisão dele em 18/12 (cartão). Regra de estilo, só prompt e indicador: fora do cumprimento, o primeiro nome no máximo 1 vez a cada 3 respostas, nunca seguidas, nunca para amaciar negativa; exceções desambiguar e falha grave. Linha de base 62% (44% sem saudação) das respostas seguintes; meta < 15%, alerta > 25% (ROTINA item 8, fora do repo). Frases prontas de SAC já em 1,7%. Oráculo `m71n-nome.test.ts`. Sem validador (parecer do GPT) |
 
 **7.2 — Operational AI (M7.2, confiabilidade e desempenho do Assistente do Painel)**
 
