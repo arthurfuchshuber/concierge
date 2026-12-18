@@ -173,6 +173,30 @@ describe("Importação do Airbnb (:764): ordem atual preservada", () => {
   });
 });
 
+describe("Painel e janela de reimportar compartilham a mesma consulta de capas", () => {
+  it("abrir e fechar a janela de reimportar enquanto as capas do painel carregam não derruba a foto do painel", async () => {
+    fresh();
+    let release: () => void = () => {};
+    GATE.hold = new Promise<void>((r) => { release = r; });
+    const pid = id("aslow");
+    LISTINGS.list = [{ city: null, channelId: "c", paused: false, notFound: false, ownerName: null, ownerPhone: null, ownerPhoneCountry: null, listingId: "OLD", title: "Casa A", imported: true, propertyId: pid, externalImageUrl: null }];
+    const props = [prop(pid, "Casa A")];
+    const harness = (open: boolean) => (
+      <>
+        {panel(props)}
+        <ReimportWindow open={open} onClose={() => {}} accountProperties={props as any} ownersById={{}} owner={owner} ownerId="o1" onImported={() => {}} />
+      </>
+    );
+    const w = wrap(harness(false));
+    await waitFor(() => expect(serverCalls).toContainEqual([pid]));
+    w.rerender(w.el(harness(true)));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    w.rerender(w.el(harness(false)));
+    await act(async () => { release(); await new Promise((r) => setTimeout(r, 120)); });
+    expect(imgs()).toContain(`https://img/${pid}.jpg`);
+  });
+});
+
 describe("Diálogos recebem as fotos do pai", () => {
   const p = { id: "p1", name: "Casa A", slug: "casa-a", checkin_time: "15:00", checkin_instructions: "x" } as any;
   it("O-UI-5 informações e instruções mostram a capa recebida; sem fotos, sem erro", () => {
