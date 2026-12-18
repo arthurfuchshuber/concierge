@@ -12,8 +12,8 @@ import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { fetchSensitiveCredentials } from "@/lib/guest-ai/data/credentials.server";
 import { issue } from "@/lib/guest-ai/trust";
 
-const PLACEHOLDERS = ["[redacted]", "[REDACTED]", " [redacted] ", "***", "••••", "xxxx", "XXXXXX", "---", "n/a", "N/A", "<código>", "{senha}", "(sem código)", "Não informado", "nao informado", "segredo removido", "[segredo removido]", "undefined", "null", "—", "..."];
-const REAL = ["0000", "1234", "A1", "abc", "solnascente", "Casa#12", "ab12", "2610", "x", "xx", "Wi-Fi_2026", "senha forte 9"];
+const PLACEHOLDERS = ["[redacted]", "[REDACTED]", " [redacted] ", "***", "••••", "xxxx", "XXXXXX", "---", "n/a", "N/A", "<código>", "{senha}", "(sem código)", "[1234]", "{9090}", "(redacted)", "Não informado", "nao informado", "segredo removido", "[segredo removido]", "undefined", "null", "—", "..."];
+const REAL = ["(1234)", "[1234}", "<1234)", "(senha forte)", "0000", "1234", "A1", "abc", "solnascente", "Casa#12", "ab12", "2610", "x", "xx", "Wi-Fi_2026", "senha forte 9"];
 
 describe("A · detecção estrutural de placeholder", () => {
   it.each(PLACEHOLDERS)("placeholder: %s", (v) => expect(isPlaceholderCredentialValue(v)).toBe(true));

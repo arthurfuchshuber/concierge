@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T20:49:44.727Z";
+export const GENERATED_AT = "2026-12-18T20:52:55.986Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4941,10 +4941,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:MASK_WORDS",
     "kind": "rule",
     "title": "Regra — MASK_WORDS",
-    "content": "Valor de credencial que é MÁSCARA ou PLACEHOLDER do cadastro (incidente de 18/12/2026: o hóspede recebeu \"Código da\nPorta: [redacted]\" porque o campo do imóvel guardava esse texto). Detecção só ESTRUTURAL, nunca por comparação com\num valor real: sem letra nem dígito; texto inteiro entre colchetes/chaves/ângulos; só repetição de x, *, •, #, _ ou -;\nou uma palavra-máscara conhecida sozinha. Códigos curtos legítimos (0000, 1234, A1) NUNCA são placeholder.\nUm valor placeholder conta como NÃO cadastrado: nada é entregue e a equipe é avisada pelos caminhos já existentes.",
+    "content": "Valor de credencial que é MÁSCARA ou PLACEHOLDER do cadastro (incidente de 18/12/2026: o hóspede recebeu \"Código da\nPorta: [redacted]\" porque o campo do imóvel guardava esse texto). Detecção só ESTRUTURAL, nunca por comparação com\num valor real: sem letra nem dígito; texto inteiro entre [] {} ou <> (pares iguais; parênteses só com palavra-máscara); só repetição de x, *, •, #, _ ou -;\nou uma palavra-máscara conhecida sozinha. Códigos curtos legítimos (0000, 1234, A1) NUNCA são placeholder.\nUm valor placeholder conta como NÃO cadastrado: nada é entregue e a equipe é avisada pelos caminhos já existentes.",
     "source_path": "src/lib/guest-ai/credential-value.ts",
     "audience": [],
-    "content_hash": "652205d7467364d779f690318362801c"
+    "content_hash": "0ea6cf8d8620f4327ebc9e0d86e277bb"
   },
   {
     "doc_key": "rule:matchProperties",
