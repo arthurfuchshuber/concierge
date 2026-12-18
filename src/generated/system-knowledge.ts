@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T20:55:59.563Z";
+export const GENERATED_AT = "2026-12-18T21:04:08.561Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -6184,7 +6184,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "kind": "rule",
     "title": "Regra — PHRASES",
     "content": "Frase neutra por TIPO de credencial (fixa, nunca derivada da conversa): o valor entra numa frase, não numa linha\n\"Rótulo: valor\" (caso de 18/12/2026, orientação UX-5: sem saída cartorial no Airbnb e no WhatsApp).",
-    "source_path": "src/lib/guest-ai/credential-authority.ts",
+    "source_path": "src/lib/guest-ai/credential-delivery.ts",
     "audience": [],
     "content_hash": "7a5fa8e7c86e00fa82ce83b610c420d0"
   },

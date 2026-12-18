@@ -27,7 +27,7 @@ export type CredentialRejectReason =
   | "catalog_unavailable";
 
 export interface CredentialAuthorization {
-  items: Array<{ label: string; value: string; phrase?: string }>;
+  items: Array<{ label: string; value: string }>;
   instructions: string | null;
   /** Códigos fixos, sem valores. Vazio quando entregou. */
   rejected: Array<{ type: CredentialItem["type"]; reason: CredentialRejectReason }>;
@@ -36,17 +36,6 @@ export interface CredentialAuthorization {
   /** Motivo único da negativa total (sem valores). */
   reason: CredentialRejectReason | null;
 }
-
-/**
- * Frase neutra por TIPO de credencial (fixa, nunca derivada da conversa): o valor entra numa frase, não numa linha
- * "Rótulo: valor" (caso de 18/12/2026, orientação UX-5: sem saída cartorial no Airbnb e no WhatsApp).
- */
-export const PHRASES = {
-  lock: "O código da porta é",
-  gate: "O código do portão é",
-  pin: "O PIN de acesso é",
-  wifi: "A senha do Wi-Fi é",
-} as const;
 
 const LABELS = { wifi: "Senha do Wi-Fi", lock: "Código da Porta", gate: "Código do Portão", pin: "PIN de acesso" } as const;
 
@@ -58,7 +47,7 @@ const none = (reason: CredentialRejectReason, rejected: CredentialAuthorization[
   reason,
 });
 
-function valueOf(creds: GuestCredentials, item: CredentialItem): { label: string; value: string; phrase?: string } | CredentialRejectReason {
+function valueOf(creds: GuestCredentials, item: CredentialItem): { label: string; value: string } | CredentialRejectReason {
   if (item.type === "extra") {
     // identidade = field_key (ou o rótulo, sem chave); mais de um registro com o mesmo id = ambíguo, nunca o primeiro
     const hits = (creds.extras ?? []).filter((x) => extraIdFor(x.key ?? x.label) === item.id);
@@ -81,7 +70,7 @@ export function authorizeCredentialDecision(
   if (decision.items.length === 0) return none("deliver_without_items");
   creds = withoutPlaceholderValues(creds);
   if (!creds) return none("no_credentials");
-  const items: Array<{ label: string; value: string; phrase?: string }> = [];
+  const items: Array<{ label: string; value: string }> = [];
   const rejected: CredentialAuthorization["rejected"] = [];
   const seen = new Set<string>();
   for (const it of decision.items) {

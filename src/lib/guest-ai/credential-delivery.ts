@@ -19,7 +19,18 @@ import { withoutPlaceholderValues } from "@/lib/guest-ai/credential-value";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import type { GuestCredentials, GuestSurface } from "@/lib/guest-ai/types";
 import type { CredentialDecision } from "@/lib/guest-ai/orchestrator/contracts";
-import { PHRASES, authorizeCredentialDecision } from "@/lib/guest-ai/credential-authority";
+import { authorizeCredentialDecision } from "@/lib/guest-ai/credential-authority";
+
+/**
+ * Frase neutra por TIPO de credencial (fixa, nunca derivada da conversa): o valor entra numa frase, não numa linha
+ * "Rótulo: valor" (caso de 18/12/2026, orientação UX-5: sem saída cartorial no Airbnb e no WhatsApp).
+ */
+export const PHRASES = {
+  lock: "O código da porta é",
+  gate: "O código do portão é",
+  pin: "O PIN de acesso é",
+  wifi: "A senha do Wi-Fi é",
+} as const;
 
 /** Motivo do chamado quando a entrega automática não foi possível. */
 export const CREDENTIAL_UNAVAILABLE_REASON =
