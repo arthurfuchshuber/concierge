@@ -31,12 +31,13 @@ import { SearchMultiSelect, SelectField } from "@/components/onboarding/fields";
 import { ProviderMap } from "@/components/onboarding/ProviderMap";
 import { CopyValue } from "@/components/ds/CopyValue";
 import { GlassPopover } from "@/components/ds/GlassPopover";
-import { getProviderRoute, listSetupProviders, type SetupProvider } from "@/lib/setup-providers.functions";
+import { getProviderRoute, listProviderProperties, listSetupProviders, type SetupProvider } from "@/lib/setup-providers.functions";
 import {
   AfterCard,
   AirbnbLockNote,
   ButtonPair,
   DividedList,
+  CheckBox,
   PrimaryButton,
   PropertyMeta,
   PropertyThumb,
@@ -112,7 +113,8 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
   const list = (items.data?.items ?? []).filter((i) => !i.activated);
   const thumbs = useThumbs(list.map((i) => i.id));
   const [sel, setSel] = React.useState<string | null>(null);
-  const [view, setView] = React.useState<"lista" | "acesso" | "checklist" | "info" | "limpeza">("lista");
+  const [view, setView] = React.useState<"lista" | "acesso" | "checklist" | "info" | "limpeza" | "ficha" | "vincular">("lista");
+  const [fichaProv, setFichaProv] = React.useState<SetupProvider | null>(null);
   const [q, setQ] = React.useState("");
   const [activating, setActivating] = React.useState(false);
 
@@ -197,7 +199,9 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
 
   if (item && view === "acesso") return <Acesso item={item} onSaved={() => setView("checklist")} onBack={back} />;
   if (item && view === "info") return <InfoImovel item={item} onBack={() => setView("checklist")} />;
-  if (item && view === "limpeza") return <PrestadorServico item={item} onBack={() => setView("checklist")} />;
+  if (item && view === "limpeza") return <PrestadorServico item={item} onBack={() => setView("checklist")} onConfirmed={(p) => { setFichaProv(p); setView("ficha"); }} />;
+  if (item && view === "ficha" && fichaProv) return <FichaPrestador item={item} provider={fichaProv} onBack={() => setView("checklist")} onVincular={() => setView("vincular")} />;
+  if (item && view === "vincular" && fichaProv) return <VincularImoveis provider={fichaProv} onBack={() => setView("ficha")} />;
   if (item && view === "checklist")
     return (
       <>
@@ -696,7 +700,7 @@ function LockedValue({ title, value, copy = false }: { title: string; value: str
  * filtrado ao vivo pelos serviços e prestadores marcados; com um prestador escolhido, mostra o trajeto de carro.
  * O título dos campos fica só dentro do campo; nenhuma lista repete o título.
  */
-function PrestadorServico({ item, onBack }: { item: SetupItem; onBack: () => void }) {
+function PrestadorServico({ item, onBack, onConfirmed }: { item: SetupItem; onBack: () => void; onConfirmed: (p: SetupProvider) => void }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const thumbs = useThumbs([item.id]);
@@ -736,7 +740,7 @@ function PrestadorServico({ item, onBack }: { item: SetupItem; onBack: () => voi
       for (const p of chosen) await linkFn({ data: { providerId: p.id, propertyId: item.id, link: true } });
       await qc.invalidateQueries({ queryKey: ["onboarding-setup-items"] });
       toast.success("Prestador vinculado!");
-      onBack();
+      onConfirmed(chosen[0]!);
     } catch (e) {
       toast.error(friendlyErrorMessage(e, "Não foi possível vincular o prestador agora. Tente de novo."));
     } finally {
@@ -840,5 +844,128 @@ function ServiceTag({ provider }: { provider: SetupProvider }) {
         </>
       ) : null}
     </div>
+  );
+}
+
+
+/**
+ * Ficha do prestador (mockup 9.5): quem é, o que faz e os imóveis que ele atende, com "Vincular imóveis" (9.5a).
+ * As notas de avaliação do mockup NÃO aparecem: o sistema não tem fonte para elas (regra do titular: nada inventado).
+ */
+function FichaPrestador({ item, provider, onBack, onVincular }: { item: SetupItem; provider: SetupProvider; onBack: () => void; onVincular: () => void }) {
+  const itemsFn = useServerFn(listSetupItems);
+  const propsFn = useServerFn(listProviderProperties);
+  const items = useQuery({ queryKey: ["onboarding-setup-items"], queryFn: () => itemsFn() });
+  const pq = useQuery({ queryKey: ["onboarding-provider-properties", provider.id], queryFn: () => propsFn({ data: { providerId: provider.id } }) });
+  const atendidos = (items.data?.items ?? []).filter((i) => pq.data?.linkedIds.includes(i.id));
+  const thumbs = useThumbs(atendidos.map((i) => i.id));
+  return (
+    <>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-[54px] shrink-0 place-items-center rounded-full bg-foreground/[0.06] text-[18px] font-bold">{provider.name.charAt(0).toUpperCase()}</span>
+          <div className="grid min-w-0 gap-1">
+            <b className="truncate font-display text-[15px]">{provider.name}</b>
+            <ServiceTag provider={provider} />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-[1.45fr_1fr]">
+          <LockedValue title="CNPJ ou CPF" value={provider.taxId ? `${provider.taxId.label} ${provider.taxId.value.includes("*") ? provider.taxId.value : formatTaxId(provider.taxId.value)}` : ""} copy />
+          <LockedValue title="Contato" value={fmtPhone(provider.phone)} copy />
+        </div>
+        <LockedValue title="Endereço" value={provider.address ?? ""} copy />
+        <SecTitle title="Imóveis Atendidos" />
+        {pq.isLoading || items.isLoading ? (
+          <p className="flex items-center justify-center gap-2 py-4 text-[12.5px] text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" /> Carregando…
+          </p>
+        ) : atendidos.length === 0 ? (
+          <div className="grid justify-items-center gap-1 py-4 text-center">
+            <b className="text-[13px]">Nenhum imóvel atendido ainda</b>
+            <span className="text-[12.5px] text-muted-foreground">Vincule os imóveis em que este prestador faz a limpeza.</span>
+          </div>
+        ) : (
+          <DividedList>
+            {atendidos.map((i) => (
+              <div key={i.id} className="flex min-w-0 items-center gap-3 py-2">
+                <PropertyThumb src={thumbs.get(i.id) ?? null} size={54} />
+                <PropertyMeta name={i.name} city={i.city} owner={i.ownerName} nameClassName="text-[13.5px]" />
+                {pq.data?.routes[i.id] ? <span className="ml-auto shrink-0 text-[12px] text-muted-foreground">{km(pq.data.routes[i.id]!.meters)}</span> : null}
+              </div>
+            ))}
+          </DividedList>
+        )}
+      </div>
+      <ButtonPair
+        primary={<PrimaryButton icon={Building2} onClick={onVincular}>Vincular imóveis</PrimaryButton>}
+        secondary={<SecondaryButton outline icon={Check} onClick={onBack}>Voltar ao checklist</SecondaryButton>}
+      />
+      <span className="sr-only">{item.name}</span>
+    </>
+  );
+}
+
+const km = (m: number) => `${(m / 1000).toFixed(1).replace(".", ",")} km`;
+
+/** Vincular imóveis ao prestador (mockup 9.5a): busca, cartão padrão de imóvel, distância por trajeto no canto direito e caixa de marcar à esquerda. */
+function VincularImoveis({ provider, onBack }: { provider: SetupProvider; onBack: () => void }) {
+  const qc = useQueryClient();
+  const itemsFn = useServerFn(listSetupItems);
+  const propsFn = useServerFn(listProviderProperties);
+  const linkFn = useServerFn(linkPropertyToProvider);
+  const items = useQuery({ queryKey: ["onboarding-setup-items"], queryFn: () => itemsFn() });
+  const pq = useQuery({ queryKey: ["onboarding-provider-properties", provider.id], queryFn: () => propsFn({ data: { providerId: provider.id } }) });
+  const [q, setQ] = React.useState("");
+  const [sel, setSel] = React.useState<string[]>([]);
+  const [saving, setSaving] = React.useState(false);
+  const livres = (items.data?.items ?? []).filter((i) => !pq.data?.linkedIds.includes(i.id));
+  const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const lista = livres.filter((i) => !q.trim() || norm(`${i.name} ${i.city ?? ""} ${i.ownerName ?? ""}`).includes(norm(q.trim())));
+  const thumbs = useThumbs(lista.map((i) => i.id));
+  async function vincular() {
+    if (sel.length === 0) return;
+    setSaving(true);
+    try {
+      for (const id of sel) await linkFn({ data: { providerId: provider.id, propertyId: id, link: true } });
+      await Promise.all([qc.invalidateQueries({ queryKey: ["onboarding-setup-items"] }), qc.invalidateQueries({ queryKey: ["onboarding-provider-properties", provider.id] })]);
+      toast.success(sel.length > 1 ? "Imóveis vinculados!" : "Imóvel vinculado!");
+      onBack();
+    } catch (e) {
+      toast.error(friendlyErrorMessage(e, "Não foi possível vincular os imóveis agora. Tente de novo."));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+        <SecTitle title="Imóveis Atendidos" />
+        <SearchField value={q} onChange={setQ} placeholder="Buscar imóveis" />
+        {pq.isLoading || items.isLoading ? (
+          <p className="flex items-center justify-center gap-2 py-4 text-[12.5px] text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" /> Carregando…
+          </p>
+        ) : (
+          <DividedList>
+            {lista.map((i) => {
+              const on = sel.includes(i.id);
+              const r = pq.data?.routes[i.id];
+              return (
+                <button key={i.id} type="button" aria-pressed={on} onClick={() => setSel((c) => (on ? c.filter((x) => x !== i.id) : [...c, i.id]))} className="flex w-full min-w-0 items-center gap-3 py-2 text-left">
+                  <CheckBox on={on} />
+                  <PropertyThumb src={thumbs.get(i.id) ?? null} size={54} />
+                  <PropertyMeta name={i.name} city={i.city} owner={i.ownerName} nameClassName="text-[13.5px]" />
+                  {r ? <span className="ml-auto shrink-0 self-start text-[12px] text-muted-foreground">{km(r.meters)}</span> : null}
+                </button>
+              );
+            })}
+          </DividedList>
+        )}
+      </div>
+      <ButtonPair
+        primary={<PrimaryButton icon={Check} onClick={vincular} disabled={sel.length === 0 || saving}>Vincular selecionados</PrimaryButton>}
+        secondary={<SecondaryButton outline icon={Check} onClick={onBack}>Voltar à ficha</SecondaryButton>}
+      />
+    </>
   );
 }

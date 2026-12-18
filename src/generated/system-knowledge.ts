@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T17:18:28.768Z";
+export const GENERATED_AT = "2026-12-18T17:39:31.049Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3208,6 +3208,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/airbnb-thread.server.ts",
     "audience": [],
     "content_hash": "dec91edc8675a4c5113d7973d181afa6"
+  },
+  {
+    "doc_key": "rule:FichaPrestador",
+    "kind": "rule",
+    "title": "Regra — FichaPrestador",
+    "content": "Ficha do prestador (mockup 9.5): quem é, o que faz e os imóveis que ele atende, com \"Vincular imóveis\" (9.5a).\nAs notas de avaliação do mockup NÃO aparecem: o sistema não tem fonte para elas (regra do titular: nada inventado).",
+    "source_path": "src/components/onboarding/StepConfigurar.tsx",
+    "audience": [],
+    "content_hash": "ea443c86f1c8f0a8f9a0aa84919d7a93"
   },
   {
     "doc_key": "rule:FieldTypingBadge",
