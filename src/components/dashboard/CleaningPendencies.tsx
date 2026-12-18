@@ -9,6 +9,7 @@ import { PropertyCover } from "@/components/ds/PropertyCover";
 import { TaskResolveDialog, settlementToServer, type ResolveValues } from "@/components/dashboard/TaskResolveDialog";
 import { uploadPendingAttachments } from "@/components/dashboard/TaskAttachments";
 import { supabase } from "@/integrations/supabase/client";
+import { usePropertyCoverSets } from "@/hooks/usePropertyCovers";
 import { attachTaskRecord } from "@/lib/reservation-records.functions";
 import { listTaskLinkOptions, listTasks, reportTaskAsProvider, returnTaskToProvider, setTaskStatus } from "@/lib/tasks.functions";
 import { ProviderConcludeDialog } from "@/components/dashboard/ProviderConcludeDialog";
@@ -146,19 +147,12 @@ function CleaningPendenciesWindow({
   );
   const setResolving = (t: TaskRow | null) => setResolvingId(t?.id ?? null);
 
-  const covers = useQuery({
-    queryKey: ["property-covers", row.propertyId],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("properties")
-        .select("hero_image_url, gallery_images")
-        .eq("id", row.propertyId)
-        .maybeSingle();
-      const p = data as { hero_image_url: string | null; gallery_images: string[] | null } | null;
-      return [p?.hero_image_url, ...(p?.gallery_images ?? [])].filter((u): u is string => !!u);
-    },
-    staleTime: 5 * 60_000,
-  });
+  // Fotos do imóvel pelo servidor (getPropertyCovers, 15 min): a janela só existe montada quando aberta.
+  const coverSets = usePropertyCoverSets(useMemo(() => [row.propertyId], [row.propertyId]));
+  const coverUrls = useMemo(
+    () => (coverSets.get(row.propertyId) ?? []).map((c) => c.url).filter((u) => u.trim().length > 0),
+    [coverSets, row.propertyId],
+  );
 
   const reportMedia = useQuery({
     queryKey: ["task-report-media", resolving?.id ?? null],
@@ -265,7 +259,7 @@ function CleaningPendenciesWindow({
           {/* Capa do imóvel no padrão global (`PropertyCover`, 02/12/2026): no celular a data e o "‹ Voltar" ficam
               sobre a foto; antes a data ficava acima da capa e ela cobria o "‹ Voltar" (05/12/2026). */}
           <PropertyCover
-            urls={covers.data ?? []}
+            urls={coverUrls}
             eyebrow={detail ? detailEyebrow(splitTaskTitle(detail).label) : "Pendências de Limpeza!"}
             title={row.propertyName ?? "Imóvel"}
             sub={row.ownerName ?? row.guestName ?? undefined}
@@ -324,7 +318,7 @@ function CleaningPendenciesWindow({
 
       <ProviderConcludeDialog
         task={resolving && viewerIsProvider ? resolving : null}
-        covers={covers.data ?? []}
+        covers={coverUrls}
         onOpenChange={(v) => !v && setResolving(null)}
         onConfirm={async (v) => {
           if (!resolving) return;
@@ -335,7 +329,7 @@ function CleaningPendenciesWindow({
       />
 
       <TaskResolveDialog
-        covers={covers.data ?? []}
+        covers={coverUrls}
         reportMedia={reportMedia.data ?? []}
         onReturn={
           resolving?.providerReport?.status === "resolved"
