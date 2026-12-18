@@ -119,6 +119,21 @@ describe("A2 · identidade dos extras (field_key; colisão nunca escolhe o prime
   });
 });
 
+describe("A3 · colisão real de id entre chaves DISTINTAS (24 bits)", () => {
+  const K1 = "custom:cred:k13745";
+  const K2 = "custom:cred:k22823";
+  it("A15 as duas chaves produzem o mesmo id (premissa do teste)", () => {
+    expect(K1).not.toBe(K2);
+    expect(extraIdFor(K1)).toBe(extraIdFor(K2));
+  });
+  it("A16 a autoridade rejeita (ambiguous_extra), sem entregar nenhum dos dois valores", () => {
+    const c = { ...CREDS, extras: [{ label: "Cofre", value: "V-1", key: K1 }, { label: "Armário", value: "V-2", key: K2 }] };
+    const a = authorizeCredentialDecision(dec("deliver", [{ type: "extra", id: extraIdFor(K1) }]), c);
+    expect(a.delivered).toBe(false);
+    expect(a.reason).toBe("ambiguous_extra");
+  });
+});
+
 describe("B · parser do contrato v8", () => {
   const ok = (cd: unknown) => parseDecisionText(JSON.stringify({ ...v6({ credentialIntent: "would_deliver", reply: `Segue: ${CREDENTIAL_MARKER}` }), credentialDecision: cd }), { expectVersion: 8 });
   it("B01 forma válida", () => {
@@ -332,6 +347,10 @@ describe("G · leitor do catálogo (sem valores, falha fechada)", () => {
     const two = await fetchCredentialCatalog(T, { db: mkDb({ extras: [{ field_key: "custom:cred:1", custom_label: "Cofre" }, { field_key: "custom:cred:2", custom_label: "Cofre" }] }) as never });
     expect(two.status).toBe("ok");
     expect(two.extras.length).toBe(2);
+  });
+  it("G04 colisão real entre field_key distintas = catálogo indisponível", async () => {
+    const c = await fetchCredentialCatalog(T, { db: mkDb({ extras: [{ field_key: "custom:cred:k13745", custom_label: "Cofre" }, { field_key: "custom:cred:k22823", custom_label: "Armário" }] }) as never });
+    expect(c.status).toBe("unavailable");
   });
   it("G02 falha em qualquer leitura = indisponível", async () => {
     expect((await fetchCredentialCatalog(T, { db: mkDb({ fail: "gate_code" }) as never })).status).toBe("unavailable");
