@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T12:43:48.121Z";
+export const GENERATED_AT = "2026-12-18T12:51:56.576Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4533,6 +4533,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9be697d43aa4d82f4eec02db3ea6cd17"
   },
   {
+    "doc_key": "rule:linkedProviders",
+    "kind": "rule",
+    "title": "Regra — linkedProviders",
+    "content": "Prestador vinculado a cada imóvel (`property_providers` → `service_providers`), na regra do painel: um imóvel tem\nna prática um prestador; havendo mais de um, vale o vínculo mais antigo. Só prestadores da própria conta.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "febe1333132df29286ec93f7ee059bfe"
+  },
+  {
     "doc_key": "rule:listingAvailabilityRule",
     "kind": "rule",
     "title": "Regra — listingAvailabilityRule",
@@ -6304,6 +6313,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/playbook.functions.ts",
     "audience": [],
     "content_hash": "06c6709a551fcc7af7ae8b902b261ba2"
+  },
+  {
+    "doc_key": "rule:PropertyLinks",
+    "kind": "rule",
+    "title": "Regra — PropertyLinks",
+    "content": "Vínculos do imóvel (Fase 50, 18/12/2026): proprietário cadastrado, prestador de limpeza vinculado e taxa de\nlimpeza cobrada do hóspede no anúncio. Só id e nome: documento, telefone, banco e Pix nunca saem.",
+    "source_path": "src/lib/public-api/projections.ts",
+    "audience": [],
+    "content_hash": "c3fdc2c5f70f1a163e7d5639360eb79d"
   },
   {
     "doc_key": "rule:PropertyMapsButton",
