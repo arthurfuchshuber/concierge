@@ -62,6 +62,7 @@ import { ClampName } from "@/components/ui/clamp-name";
 import { PropertyThumb } from "@/components/ui/property-thumb";
 import { PhoneActionButton } from "@/components/PhoneActionButton";
 import { useUnsyncedProperties } from "./useUnsyncedProperties";
+import { listingCoverUrls, useCoverUrlsById } from "./useCoverUrlsById";
 import { StakeholderFormDialog, emptyStakeholderForm } from "./StakeholderFormDialog";
 import { useRestorableState } from "@/lib/window-restore";
 
@@ -104,8 +105,6 @@ type SyncPropertyInfo = {
   ownerName: string | null;
   ownerPhone?: string | null;
   ownerPhoneCountry?: string | null;
-  imageUrl?: string | null;
-  imageUrls?: string[];
 };
 
 type Step =
@@ -1318,6 +1317,21 @@ function AirbnbAccountFlowInner({
   const freeListings = listings.filter((l) => !l.imported && !l.notFound);
   const chosenSync =
     (inv.data?.listings ?? []).find((l) => l.listingId === syncListing && !l.imported) ?? null;
+  // Fotos pelo servidor (getPropertyCovers, 15 min): um pedido com os ids únicos e ordenados dos imóveis nossos que a janela mostra.
+  // A foto EXTERNA do anúncio (externalImageUrl) nunca vai ao servidor; só entra depois que o servidor respondeu sem foto do imóvel.
+  const coverIds = useMemo(
+    () =>
+      !open
+        ? []
+        : [
+            ...bulkAll.map((p) => p.id),
+            ...(syncProp ? [syncProp.id] : []),
+            ...(inv.data?.listings ?? []).map((l) => l.propertyId).filter((x): x is string => !!x),
+          ],
+    [open, bulkAll, syncProp, inv.data],
+  );
+  const coverUrlsOf = useCoverUrlsById(coverIds);
+  const thumbOf = (urls: string[]) => ({ src: urls[0] ?? null, fallbacks: urls.slice(1) });
 
   return (
     <>
@@ -1826,7 +1840,7 @@ function AirbnbAccountFlowInner({
                       {/* Mockup abnb-listings: foto de 46px, cidade (ou endereço completo + proprietário
                           no importado), "Importado" com cadeado à direita. */}
                       <PropertyThumb
-                        src={l.imageUrl}
+                        {...thumbOf(listingCoverUrls(coverUrlsOf, l.propertyId, l.externalImageUrl))}
                         className="size-[46px] shrink-0 rounded-[6px]"
                         iconClassName="size-[18px]"
                       />
@@ -1899,8 +1913,6 @@ function AirbnbAccountFlowInner({
                           ownerName: p.ownerName,
                           ownerPhone: p.ownerPhone,
                           ownerPhoneCountry: p.ownerPhoneCountry,
-                          imageUrl: p.imageUrl,
-                          imageUrls: p.imageUrls,
                         })),
                       });
                       return;
@@ -1966,7 +1978,7 @@ function AirbnbAccountFlowInner({
                           >
                             <span className="flex min-w-0 items-center gap-[11px]">
                               <PropertyThumb
-                                src={l.imageUrl}
+                                {...thumbOf(listingCoverUrls(coverUrlsOf, l.propertyId, l.externalImageUrl))}
                                 className="size-[46px] shrink-0 rounded-[6px]"
                                 iconClassName="size-[18px]"
                               />
@@ -2132,7 +2144,7 @@ function AirbnbAccountFlowInner({
                     >
                       <Radio on={on} />
                       <PropertyThumb
-                        src={l.imageUrl}
+                        {...thumbOf(listingCoverUrls(coverUrlsOf, l.propertyId, l.externalImageUrl))}
                         className="size-[46px] shrink-0 rounded-[6px]"
                         iconClassName="size-[18px]"
                       />
@@ -2194,7 +2206,7 @@ function AirbnbAccountFlowInner({
               <ArrowDown className="mx-auto size-4 text-foreground/45" />
               <div className={`flex min-w-0 items-center gap-[11px] rounded-md bg-foreground/[0.03] p-3 ${INSET}`}>
                 <PropertyThumb
-                  src={chosenSync.imageUrl}
+                  {...thumbOf(listingCoverUrls(coverUrlsOf, chosenSync.propertyId, chosenSync.externalImageUrl))}
                   className="size-[46px] shrink-0 rounded-[6px]"
                   iconClassName="size-[18px]"
                 />
@@ -2393,8 +2405,7 @@ function AirbnbAccountFlowInner({
                           {/* Mockup abnb-bulkPairs: foto de 40px + nome + endereço completo. */}
                           <div className="flex min-w-0 items-center gap-[11px]">
                             <PropertyThumb
-                              src={p.imageUrl}
-                              fallbacks={p.imageUrls}
+                              {...thumbOf(coverUrlsOf(p.id))}
                               className="size-10 shrink-0 rounded-[6px]"
                               iconClassName="size-4"
                             />
