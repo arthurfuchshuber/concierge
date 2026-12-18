@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T17:18:28.768Z";
+export const GENERATED_AT = "2026-12-18T18:01:08.305Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -760,6 +760,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-ari.server.ts",
     "audience": [],
     "content_hash": "2efb402a766977fe0ef71cb9e8ad4921"
+  },
+  {
+    "doc_key": "rule:applyCredentialDecision",
+    "kind": "rule",
+    "title": "Regra — applyCredentialDecision",
+    "content": "UX-8 v2: o mesmo trabalho de entrega, mas o QUE entra vem do julgamento da IA (`credentialDecision`) conferido pela\nautoridade (`authorizeCredentialDecision`), nunca de palavras. Sem decisão, `ask`, `none`, decisão incoerente ou item\nque a autoridade rejeita ⇒ nada é entregue (a frase do marcador some e a conversa vai para a equipe).",
+    "source_path": "src/lib/guest-ai/credential-delivery.ts",
+    "audience": [],
+    "content_hash": "01d8ee503c32d319e71582640662c618"
   },
   {
     "doc_key": "rule:applyHandoffAlert",
@@ -2283,6 +2292,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "81dd8bc961563d85fec7913464b3cfe1"
   },
   {
+    "doc_key": "rule:CREDENTIAL_DECISION_KEYS",
+    "kind": "rule",
+    "title": "Regra — CREDENTIAL_DECISION_KEYS",
+    "content": "v8: `credentialDecision`. Só FORMA: chaves exatas, `status` do enum, itens do tipo certo, `extra` com id do padrão do\ncatálogo, `includeAccessInstructions` booleano. Itens repetidos são deduplicados (ordem preservada). A coerência\n(deliver sem itens, ask/none com itens, item que não existe) é da AUTORIDADE, nunca do parser. `null` = inválido.",
+    "source_path": "src/lib/guest-ai/orchestrator/decision.ts",
+    "audience": [],
+    "content_hash": "969e1e92e9c7359edda81f28567a640d"
+  },
+  {
+    "doc_key": "rule:CREDENTIAL_DECISION_VERSION",
+    "kind": "rule",
+    "title": "Regra — CREDENTIAL_DECISION_VERSION",
+    "content": "UX-8 v2 — contrato v8 (18/12/2026): v6 inteira + `credentialDecision` (a IA declara QUAIS credenciais precisa; o\ncódigo só autoriza). NÃO depende da v7 (as duas ligadas ao mesmo tempo é erro de configuração). Só com a chave\n`GUEST_AI_CREDENTIAL_DECISION` ligada no turno.",
+    "source_path": "src/lib/guest-ai/orchestrator/contracts.ts",
+    "audience": [],
+    "content_hash": "238adf0e7050c2eefadeeb853fc7239b"
+  },
+  {
     "doc_key": "rule:CREDENTIAL_ENTRY_PREFIX",
     "kind": "rule",
     "title": "Regra — CREDENTIAL_ENTRY_PREFIX",
@@ -2299,6 +2326,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb-host-api.ts",
     "audience": [],
     "content_hash": "a4cbf4041070df14943a1116464db51b"
+  },
+  {
+    "doc_key": "rule:CredentialCatalog",
+    "kind": "rule",
+    "title": "Regra — CredentialCatalog",
+    "content": "UX-8 v2 — CATÁLOGO DE CREDENCIAIS (puro). O que a IA vê para julgar o que o hóspede precisa: só QUE tipos existem\ncadastrados no imóvel e os rótulos dos extras, NUNCA valores. Rótulos são dado não confiável (vêm do cadastro): são\nsaneados e entram no contexto como dado, nunca como instrução.",
+    "source_path": "src/lib/guest-ai/credential-catalog.ts",
+    "audience": [],
+    "content_hash": "3a1525ebedcd52c29d809bfad3293c90"
+  },
+  {
+    "doc_key": "rule:credentialDecisionEnabled",
+    "kind": "rule",
+    "title": "Regra — credentialDecisionEnabled",
+    "content": "UX-8 v2: chave do contrato v8 das credenciais (a IA declara, o código só autoriza). DESLIGADA por padrão: SÓ o valor\nexato `on` liga. Criar o segredo é decisão do titular, depois de merge, homologação e parecer. Desligada = a seleção\nantiga fica INALTERADA; ligada = SÓ a nova, nunca fallback entre as duas no mesmo turno.",
+    "source_path": "src/lib/guest-ai/turn/credential-decision-flag.ts",
+    "audience": [],
+    "content_hash": "15c54beb0e5bc3e80f52d07c928b48da"
   },
   {
     "doc_key": "rule:CredentialsMissingBanner",
@@ -2373,13 +2418,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "36752224feb33beeebda769b12e945ae"
   },
   {
-    "doc_key": "rule:DECISION_FORMAT_SPEC_V7",
+    "doc_key": "rule:DECISION_FORMAT_SPEC_V8",
     "kind": "rule",
-    "title": "Regra — DECISION_FORMAT_SPEC_V7",
-    "content": "Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas\nconstantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.",
+    "title": "Regra — DECISION_FORMAT_SPEC_V8",
+    "content": "UX-8 v2 — descrição do formato v8 (SÓ com a chave ligada): a v6 inteira, com a regra das credenciais trocada, mais\n`credentialDecision`. A v6 (`DECISION_FORMAT_SPEC`) não muda.",
     "source_path": "src/lib/guest-ai/orchestrator/decision.ts",
     "audience": [],
-    "content_hash": "247a2b191fc2b588541a3ba09c2aa4b0"
+    "content_hash": "a4d9a8d84705ec1c5d7b2d5557955ec7"
   },
   {
     "doc_key": "rule:DECISION_KINDS",
@@ -5485,6 +5530,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/reconcile.ts",
     "audience": [],
     "content_hash": "da65d97381b68907fe058cab0da2737f"
+  },
+  {
+    "doc_key": "rule:OutboundDecisionMode",
+    "kind": "rule",
+    "title": "Regra — OutboundDecisionMode",
+    "content": "Modo de decisão (UX-8 v2, chave ligada): o ÚNICO caminho de entrega de credencial é `credentialDecision` + autoridade.\nMarcador sem decisão `deliver`, ou `[[info:...]]` de credencial, não entrega nada e manda a conversa para a equipe;\nnunca cai na seleção antiga. Sem esta opção, o comportamento é exatamente o de antes.",
+    "source_path": "src/lib/guest-ai/outbound-text.ts",
+    "audience": [],
+    "content_hash": "8d261f1348e14cd647107190fcb2b3b2"
   },
   {
     "doc_key": "rule:OutputScanner",
@@ -10590,7 +10644,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fa9395eb0b16678cf73b59ae3b120b13"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6028",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6093",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.4: estado operacional VERIFICADO pelo sistema (nunca pelo modelo): autorizações formais de\nhorário (`policy/stay-authorizations.ts`) e atendimento humano por assunto (`case-ownership.ts`).\nAusente ⇒ o prompt declara `nao_informado`, como antes.",
@@ -10599,7 +10653,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6549",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6614",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -10608,7 +10662,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6892",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6957",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -10617,7 +10671,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7146",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7211",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -10626,7 +10680,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7389",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7454",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",
@@ -10644,7 +10698,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "972f348f0f0257f73fb0bf4e8b6fcdc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:5431",
+    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:5808",
     "kind": "rule",
     "title": "Regra em builder.server.ts",
     "content": "F2-B: `\"skip\"` = avalia a D9 (decisão e motivo) mas NUNCA busca credenciais — nem revalida\npara entrega, nem emite grant. Usado pelo Orchestrator (o modelo nunca recebe credenciais).\nPadrão `\"fetch\"` preserva o comportamento F1.",
@@ -10669,6 +10723,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/context/guest-profile.ts",
     "audience": [],
     "content_hash": "6ce6f6c862cf239f613dece99f6761c2"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/credential-authority.ts:0",
+    "kind": "rule",
+    "title": "Regra em credential-authority.ts",
+    "content": "UX-8 v2 — AUTORIDADE DE EXECUÇÃO das credenciais (pura). A IA JULGA o que o hóspede precisa agora e declara\n`credentialDecision`; este módulo só confere se o que ela declarou EXISTE nas credenciais já autorizadas pela D9\n(o `CredentialGrant` fresco do momento da entrega) e devolve exatamente isso. Nenhuma palavra do texto decide nada.\n\n - decisão ausente ⇒ nada (falha fechada); `ask`/`none` ⇒ nada, mesmo com itens (inconsistência registrada);\n - `deliver` sem itens ⇒ inválida, nada;\n - item inexistente, extra desconhecido ou sem valor ⇒ REJEITADO e a entrega INTEIRA é negada: nunca se substitui um\n item por outro nem se entrega uma parte sob uma frase que prometia mais;\n - o procedimento de acesso é recurso independente: só com a declaração própria E com pelo menos um item entregue.\nSem valores em motivo nenhum: os motivos são códigos fixos.",
+    "source_path": "src/lib/guest-ai/credential-authority.ts",
+    "audience": [],
+    "content_hash": "1aa7adba84f025385ef94a1d575ad47d"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/credential-delivery.server.ts:0",
@@ -10732,6 +10795,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/conversation-ownership.server.ts",
     "audience": [],
     "content_hash": "21b30d109e32e9b77ab8d7ca47a39df2"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/data/credential-catalog.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em credential-catalog.server.ts",
+    "content": "UX-8 v2 — leitor do CATÁLOGO de credenciais (só existência e rótulos, NUNCA valores).\n\nCada tipo fixo é uma consulta própria que seleciona apenas `id` com filtro de existência no banco; os extras\n(Dossiê, prefixo `custom:cred:`) selecionam só `field_key` e `custom_label` das linhas com valor preenchido.\nFalha em qualquer leitura = catálogo `unavailable` (a IA não vê nada e nada é entregue). Nunca lança.",
+    "source_path": "src/lib/guest-ai/data/credential-catalog.server.ts",
+    "audience": [],
+    "content_hash": "161a20880d28857ffaf4584cf6049cfa"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/data/credentials.server.ts:0",
@@ -11166,7 +11238,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea58bee5de7b6a796dacc14849396ee"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:16025",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:17304",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TODOS os chamados abertos da conversa (não só o primeiro). Hoje a fonte é o status da conversa,\nentão há no máximo 1; o contrato já suporta N. Motivo/horário do encaminhamento chegam na B2.",
@@ -11175,7 +11247,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7aed59877f46fe0fc090269f96d1f58c"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:5082",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:5213",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TIPOS de compromisso que o `reply` assume (conjunto, sem repetição). Classificação semântica\nfeita pelo MODELO; a AUTORIZAÇÃO de cada tipo é decidida pelo sistema (`semantic-validator.ts`).\nVazio ⇔ `commitments` vazio. Ausente (v1/v2) ⇒ compromissos não verificáveis.",
@@ -11184,7 +11256,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "25777e27b8ff24a2654486f522c06324"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:5696",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:5827",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Horários que o `reply` promete, um por compromisso temporal (hoje: saída tardia; entrada\nantecipada nunca é autorizada). Data ISO, hora HH:MM e fuso IANA do imóvel — sem formato livre.\nO sistema compara com a autorização formal (R6) e recusa qualquer divergência.",
@@ -11193,7 +11265,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ef586923924f97175d2f0abde31150e8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:6842",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:6973",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Manutenção adiável (01/12/2026, roteiro: nível (c) dos incidentes). Chave OPCIONAL da v6 (aditiva; ausente =\n`null`): o hóspede relatou um detalhe menor que não impede o uso (lâmpada secundária, torneira pingando, detalhe\nestético). O modelo só DECLARA; a política `ops/deferred-maintenance.ts` decide e os bastidores registram uma\npendência de prioridade baixa no checklist do próximo checkout. Nunca aciona prestador nem a equipe.",
@@ -11202,7 +11274,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2e889f825bcca81fa39a1249fb475528"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:7757",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:7888",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026), SÓ com a chave `GUEST_AI_UNIT_REFS_V7` ligada: referências às\nunidades citadas na resposta (marcadores `[[unidade:rN]]` e `[[link:rN]]`). O sistema renderiza nome e link\noficiais; o modelo nunca escreve nome de outra unidade nem link de anúncio fora de marcador. Ausente na v6.",
@@ -11218,6 +11290,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/orchestrator/decision.ts",
     "audience": [],
     "content_hash": "e05ed70b0144703b37b47f8f5c161c58"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:32512",
+    "kind": "rule",
+    "title": "Regra em decision.ts",
+    "content": "Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas\nconstantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.",
+    "source_path": "src/lib/guest-ai/orchestrator/decision.ts",
+    "audience": [],
+    "content_hash": "84f9ec80aafc944e863b73d6cdf0f846"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/orchestrator/handoff-scope.ts:0",
@@ -11391,7 +11472,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "13ab8bc44c7c075a8e33ce4d64154650"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:26307",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:27335",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -11553,7 +11634,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1ffdb550cccd9d75cb95475089e1c0c4"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:15220",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:15450",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,\nlinks, ids de imóvel nem texto). `null` = não chegou à etapa.",
@@ -11562,7 +11643,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fa015ca507821f1d2125d1322825c93"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:18715",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:18945",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Resposta barrada pelos validadores (17/11/2026, auditoria): texto que o modelo escreveu e os bloqueios, para\na auditoria ver POR QUE foi barrada. Só existe quando o guard de saída diz que o texto é seguro (sem\ncredencial); caso contrário fica `null`.",
@@ -11571,7 +11652,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c60fcb7d9af5cbe0e121a64ddf078d60"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19090",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19320",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash\ntruncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.",
@@ -11580,7 +11661,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "001afc4d22531e50c676fbd8fb893904"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:20528",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:20758",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade\n(imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha\n⇒ nada autorizado (não recusa o turno: só impede promessas).",
@@ -11589,7 +11670,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9bef0357039b4d1a134e33ef6ce4acc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21151",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21381",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Memória do hóspede recorrente — perfil canônico (só leitura). Enriquecimento: falha ou ausência ⇒\n`indisponivel` no prompt, nunca recusa o turno. Cancelamento externo continua encerrando o turno.",
@@ -11598,7 +11679,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "642fd8eac8b7c3de7c0c007c88868a35"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21673",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21903",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Pilar 1 (06/11/2026) — eventos da Home do guia para a cidade do imóvel (só leitura). Enriquecimento:\nfalha ⇒ bloco `indisponivel` (a IA admite não saber), nunca recusa o turno.",
@@ -11607,7 +11688,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:66529",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:67437",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -11661,7 +11742,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10056",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10146",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -11670,7 +11751,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8616",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8706",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -11679,7 +11760,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9110",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9200",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -11688,7 +11769,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9750",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9840",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -11796,7 +11877,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b5135f5f067a4e633ca25fdf27771276"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:13748",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13954",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
