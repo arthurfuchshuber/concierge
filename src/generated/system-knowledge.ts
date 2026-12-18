@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T14:35:12.006Z";
+export const GENERATED_AT = "2026-12-18T15:40:55.117Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -301,6 +301,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/ops/lexical.ts",
     "audience": [],
     "content_hash": "ed4061957b2bf5fb03281b7b46f5b2a2"
+  },
+  {
+    "doc_key": "rule:ACCESS_WITH_WIFI",
+    "kind": "rule",
+    "title": "Regra — ACCESS_WITH_WIFI",
+    "content": "Pedido de acesso físico quando o hóspede JÁ falou de Wi-Fi na mesma mensagem: só palavras que nomeiam um ponto\nde entrada. \"código\", \"senha\", \"PIN\", \"entrada\" e \"acesso\" ficam de fora (ex.: \"senha do Wi-Fi\", \"acesso à internet\").",
+    "source_path": "src/lib/guest-ai/credential-delivery.ts",
+    "audience": [],
+    "content_hash": "bc78abfa11e19d891954350a9f256f79"
   },
   {
     "doc_key": "rule:ACCESS_WORDS",
@@ -13792,6 +13801,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/vision/analyzer.ts",
     "audience": [],
     "content_hash": "7e90fd9b60d48470b7b728e597348cc8"
+  },
+  {
+    "doc_key": "rule:wantsWifi",
+    "kind": "rule",
+    "title": "Regra — wantsWifi",
+    "content": "O que a entrega inclui. UX-8 (18/12/2026, caso de dado sensível não pedido): quando a mensagem do HÓSPEDE já diz o\nassunto, só ela decide. Antes, qualquer \"entrada\"/\"acesso\"/\"código\" escrito pela própria IA na resposta (\"qualquer\ndúvida na entrada…\") somava o código da porta ao pedido de Wi-Fi. Sem sinal na mensagem do hóspede (vazia, \"qual a\nsenha?\", resposta a um pedido da própria IA), vale a regra anterior, que olha também a resposta.",
+    "source_path": "src/lib/guest-ai/credential-delivery.ts",
+    "audience": [],
+    "content_hash": "8b07b8be2c5a090e88da5c24e0aee3d2"
   },
   {
     "doc_key": "rule:warmed",
