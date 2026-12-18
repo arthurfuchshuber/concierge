@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-17T22:42:18.744Z";
+export const GENERATED_AT = "2026-12-17T23:23:32.199Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2452,6 +2452,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/permissions/permission.areas.ts",
     "audience": [],
     "content_hash": "622002b0ff14f46a12f145e7157539ef"
+  },
+  {
+    "doc_key": "rule:describeCalendarShape",
+    "kind": "rule",
+    "title": "Regra — describeCalendarShape",
+    "content": "M7.6.4-F2 (diagnóstico): descreve SÓ a forma da resposta do calendário (nomes de campos CONHECIDOS, tipos, contagens e\ncódigos com padrão de três letras maiúsculas achados só em campos de moeda de lista fechada, sem validação contra a lista\nISO 4217). Nunca devolve valores de preço, datas, textos nem identificadores; nome de campo fora da lista conhecida\né só contado (`keysIgnored`), nunca gravado. Pura.",
+    "source_path": "src/lib/airbnb-host-api.server.ts",
+    "audience": [],
+    "content_hash": "e8d5a1733e6e1b16090c5f0d251ead79"
   },
   {
     "doc_key": "rule:detectGuestArrivalEntry",
