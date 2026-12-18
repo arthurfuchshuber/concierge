@@ -477,8 +477,8 @@ rotina da tela; campo novo na tela aparece aqui sozinho. Valores pedem `finance:
 | `listOwnerLedger` | leitura | `finance:read` | Lançamentos de um proprietário, como a ficha mostra (conta inteira) |
 | `listOwnerLooseDocs` | leitura | `documents:read` | PDFs avulsos de um proprietário (conta inteira) |
 | `listActivePropertyOwnersForSelect` | leitura | `stakeholders:read` | Proprietários ativos, com nome e telefone (conta inteira) |
-| `listStakeholders` | leitura | `stakeholders:read` + `finance:read` | Cadastro completo de proprietários ou prestadores, com dados bancários e Pix (conta inteira) |
-| `getStakeholderDetail` | leitura | `stakeholders:read` + `finance:read` | Ficha completa de um cadastro, com eventos e atividades (conta inteira) |
+| `listStakeholders` | leitura | `stakeholders:read` + `finance:read` | Cadastro completo de proprietários ou prestadores, com dados bancários e Pix (conta inteira). Os imóveis do proprietário vêm sem foto (a foto vem de `getPropertyCovers`) |
+| `getStakeholderDetail` | leitura | `stakeholders:read` + `finance:read` | Ficha completa de um cadastro, com eventos e atividades (conta inteira). Imóveis sem foto no retorno (a foto vem de `getPropertyCovers`) |
 | `getOperationMode` | leitura | `integrations:read` | Modo de operação da conta (Leve ou Completo) (conta inteira) |
 | `listTasks` | leitura | `tasks:read` + `finance:read` | Pendências como a tela mostra, com custos, quem paga e relatório do prestador (conta inteira) |
 | `getPlaybook` | leitura | `properties:read` + `access:read` + `finance:read` | Dossiê completo do imóvel, inclusive dados de acesso. Não devolve foto do imóvel (a capa vem de `getPropertyCovers`, com `properties:read`), sem foto no retorno |
