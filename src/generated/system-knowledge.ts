@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T18:08:30.574Z";
+export const GENERATED_AT = "2026-12-18T18:12:00.611Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3516,6 +3516,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bc293126b855dc75b2dc72d357ae0c5d"
   },
   {
+    "doc_key": "rule:FULL_ACCESS_BASELINE_SCOPES",
+    "kind": "rule",
+    "title": "Regra — FULL_ACCESS_BASELINE_SCOPES",
+    "content": "FASE 53 (18/12/2026) — CHAVE MESTRA ELÁSTICA. Lista CONGELADA dos 39 escopos existentes em 18/12/2026\n(não editar ao criar escopo novo: escopo novo entra só em `API_SCOPES`).\n\nUma chave que tem TODOS estes escopos foi criada com permissão total; ela passa a valer para todo escopo\nde `API_SCOPES`, inclusive os criados depois, sem regerar a chave. Chave com qualquer escopo a menos\ncontinua exatamente com o que foi marcado (lista fechada). A restrição por imóveis da chave não muda.",
+    "source_path": "src/lib/public-api/scopes.ts",
+    "audience": [],
+    "content_hash": "ec81c528adea7b7c22e601943229d915"
+  },
+  {
     "doc_key": "rule:FullConnectGate",
     "kind": "rule",
     "title": "Regra — FullConnectGate",
@@ -4891,6 +4900,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/ReservationRecords.tsx",
     "audience": [],
     "content_hash": "83bc1983418c411310451061417a0c52"
+  },
+  {
+    "doc_key": "rule:MemberRole",
+    "kind": "rule",
+    "title": "Regra — MemberRole",
+    "content": "FASE 53 (18/12/2026) — CONTRATO ELÁSTICO DE PERMISSÕES, ESPELHO DA FUNÇÃO SQL `public.has_member_permission`.\n\nRegra do titular: todo recurso/permissão nova nasce concedida (leitura e escrita) para quem tem acesso\ngerencial/operacional, e prestador de serviço NUNCA herda nada além de ver a operação (salvaguarda da Fase 52).\n\nOrdem, a MESMA da função no banco (conferida em produção em 18/12/2026, só leitura):\n 1. titular da conta (a pessoa é o próprio dono) → sempre sim;\n 2. sem vínculo ATIVO com a conta → não;\n 3. prestador de serviço (`service_providers.member_user_id`, em qualquer conta) → só `operation_view`;\n 4. co-titular (`role = 'owner'`) → sempre sim, sem olhar a tabela;\n 5. linha gravada em `account_member_permissions` → vale o que está gravado (revogação explícita continua valendo);\n 6. operador (`role = 'agent'`) sem linha → sim (permissão nova nasce concedida);\n 7. leitor (`role = 'viewer'`) sem linha → só as permissões de ver (`*_view`);\n 8. qualquer outro caso → não.\n\nMódulo puro (sem banco): a tela, o \"o que eu posso\" e o caminho de reserva do servidor usam a MESMA regra,\ne a suíte da Fase 53 trava a equivalência com a função SQL.",
+    "source_path": "src/lib/member-permission-resolver.ts",
+    "audience": [],
+    "content_hash": "02c04e0999fc07285b33a2d760e0bf16"
   },
   {
     "doc_key": "rule:MEMORY",
@@ -7548,6 +7566,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6cae014812a08c5b1f5fa76a88e80cfe"
   },
   {
+    "doc_key": "rule:runGetMyPermissions",
+    "kind": "rule",
+    "title": "Regra — runGetMyPermissions",
+    "content": "FASE 53: o que a pessoa logada pode fazer na conta `ownerId`, pela MESMA regra da função SQL.\nLê só as linhas da própria pessoa (filtro por owner + userId). Qualquer falha de leitura = nada concedido\n(falha fechada), para que um erro nunca vire \"tudo liberado\" pela regra de permissão nova.",
+    "source_path": "src/lib/member-permissions.functions.ts",
+    "audience": [],
+    "content_hash": "775f27a03e06c77aac1d68a0ff071352"
+  },
+  {
     "doc_key": "rule:runGuestMemoryCycle",
     "kind": "rule",
     "title": "Regra — runGuestMemoryCycle",
@@ -9510,7 +9537,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbc93c369f394c0a9f6b79b55a7a7b66"
   },
   {
-    "doc_key": "rule:src/lib/api-keys.functions.ts:336",
+    "doc_key": "rule:src/lib/api-keys.functions.ts:353",
     "kind": "rule",
     "title": "Regra em api-keys.functions.ts",
     "content": "CHAVES DA API DO CONCIERGEIA (17/12/2026). Só o TITULAR da conta cria, vê e revoga as próprias chaves: toda\nconsulta usa a sessão de quem está logado e a regra do banco (`owner_id = auth.uid()`), sem acesso\nadministrativo. A chave inteira é devolvida UMA vez, na criação; o banco guarda apenas o resumo.",
@@ -12343,6 +12370,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/media-upload.ts",
     "audience": [],
     "content_hash": "2c80948e6babbc85eb5236de1a5124ab"
+  },
+  {
+    "doc_key": "rule:src/lib/member-permissions-seed.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em member-permissions-seed.server.ts",
+    "content": "FASE 53 (18/12/2026): quem entra na conta como co-titular (`owner`) ou operador (`agent`) já nasce com\nTODAS as permissões do catálogo gravadas como concedidas em `account_member_permissions`.\n\nRegras:\n - só grava para vínculo ATIVO com papel `owner`/`agent` (leitor `viewer` segue só com o que é de ver);\n - prestador de serviço (`service_providers.member_user_id`) NUNCA recebe linha (salvaguarda da Fase 52);\n - nunca sobrescreve linha existente: revogação explícita do titular continua valendo (`ignoreDuplicates`);\n - best-effort: falha aqui não desfaz a entrada na conta. A função SQL `has_member_permission` já concede\n por padrão a operador e co-titular quando não há linha, então nada fica bloqueado se esta gravação falhar.",
+    "source_path": "src/lib/member-permissions-seed.server.ts",
+    "audience": [],
+    "content_hash": "02139c2492cb14ca865308974018d0df"
   },
   {
     "doc_key": "rule:src/lib/offline/service-draft.ts:0",
