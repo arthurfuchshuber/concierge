@@ -680,7 +680,7 @@ rotina da tela; campo novo na tela aparece aqui sozinho. Valores pedem `finance:
 | `getPropertyCovers` | leitura | `properties:read` | Foto de capa dos imóveis; cada item traz `cover` (principal) e `alternatives` (até 4 fotos de reserva da galeria, na ordem) |
 | `listBulkTargets` | leitura | `properties:read` | Imóveis que podem receber a réplica de uma linha do Dossiê (conta inteira) |
 | `listPropertiesMissingCredentials` | leitura | `properties:read` | Imóveis ainda sem senhas e códigos de acesso (conta inteira) |
-| `getAccessSetup` | leitura | `access:read` | Forma de acesso do hóspede configurada no imóvel |
+| `getAccessSetup` | leitura | `access:read` | Forma de acesso do hóspede configurada no imóvel. Sem URL de foto: devolve só `hasOwnHero` (a foto vem de `getPropertyCovers`) |
 | `saveAccessSetup` | escrita | `access:write` | Define a forma de acesso do hóspede e os códigos |
 
 ### Guia Digital
@@ -759,7 +759,7 @@ rotina da tela; campo novo na tela aparece aqui sozinho. Valores pedem `finance:
 | `getAccountBilling` | leitura | `account:read` | Plano, unidades cobradas e situação da assinatura (conta inteira) |
 | `listMyPayments` | leitura | `account:read` | Pagamentos da assinatura (conta inteira) |
 | `activateProperties` | escrita | `account:write` + `finance:write` | Ativa imóveis prontos (passa a cobrar a unidade no cartão da conta) |
-| `listSetupItems` | leitura | `account:read` | Checklist de cada imóvel antes de ativar (conta inteira) |
+| `listSetupItems` | leitura | `account:read` | Checklist de cada imóvel antes de ativar (conta inteira). Sem foto no retorno (a miniatura vem de `getPropertyCovers`) |
 | `getOnboardingState` | leitura | `account:read` | Em que etapa da entrada a conta está (conta inteira) |
 | `getAccountPaymentMethod` | leitura | `account:read` | Cartão salvo da conta (bandeira e final) (conta inteira) |
 

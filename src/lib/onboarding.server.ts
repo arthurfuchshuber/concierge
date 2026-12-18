@@ -15,7 +15,6 @@ export type SetupItem = {
   name: string;
   city: string | null;
   ownerName: string | null;
-  imageUrl: string | null;
   slug: string | null;
   activated: boolean;
   checkinTime: string | null;
@@ -64,7 +63,7 @@ export function airbnbCategoryOf(normalized: any): string | null {
 
 /** Imóveis importados do Airbnb (com anúncio conectado), com o checklist de ativação de cada um. */
 export async function loadSetupItems(db: any, ownerId: string): Promise<SetupItem[]> {
-  const cols = "id, name, city, state, slug, hero_image_url, gallery_images, owner_contact_id, published, checkin_time, checkout_time, lock_label";
+  const cols = "id, name, city, state, slug, owner_contact_id, published, checkin_time, checkout_time, lock_label";
   let res = await db.from("properties").select(`${cols}, activated_at`).eq("owner_id", ownerId).is("archived_at", null).order("created_at");
   if (res.error && /activated_at/.test(res.error.message ?? "")) {
     res = await db.from("properties").select(cols).eq("owner_id", ownerId).is("archived_at", null).order("created_at");
@@ -109,13 +108,11 @@ export async function loadSetupItems(db: any, ownerId: string): Promise<SetupIte
     };
     const vals = Object.values(checklist).filter((v) => v !== null) as boolean[];
     const done = vals.filter(Boolean).length;
-    const gallery = Array.isArray(p.gallery_images) ? (p.gallery_images as unknown[]).find((x) => typeof x === "string") : null;
     return {
       id: String(p.id),
       name: String(p.name ?? "Imóvel"),
       city: cityLabel(p.city, p.state),
       ownerName: p.owner_contact_id ? (ownerById.get(p.owner_contact_id) ?? null) : null,
-      imageUrl: s(p.hero_image_url) || (typeof gallery === "string" ? gallery : null),
       slug: s(p.slug) || null,
       activated: "activated_at" in p ? !!p.activated_at : false,
       checkinTime: s(p.checkin_time).slice(0, 5) || null,

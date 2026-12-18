@@ -44,6 +44,7 @@ import {
 import { activateProperties } from "@/lib/billing/billing.functions";
 import { bulkUpdateProperties } from "@/lib/properties.functions";
 import { linkPropertyToProvider, listNearbyProviders } from "@/lib/stakeholders.functions";
+import { usePropertyCovers } from "@/hooks/usePropertyCovers";
 import { getAccessSetup, listSetupItems, saveAccessSetup, type AccessSetup } from "@/lib/onboarding.functions";
 import type { ChecklistKey, SetupItem } from "@/lib/onboarding.server";
 import type { AccessMethodId } from "@/lib/property-credentials";
@@ -74,10 +75,17 @@ function faltaTexto(it: SetupItem) {
   return `Falta ${falta.map((k) => NOMES[k]).join(" e ")}`;
 }
 
-function PropertyHead({ item, big = false }: { item: { name: string; city: string | null; ownerName: string | null; imageUrl: string | null }; big?: boolean }) {
+/** Miniatura do imóvel pelo servidor (getPropertyCovers, 15 min): só a principal; sem foto/falha = miniatura padrão. */
+function useThumbs(ids: readonly string[]): Map<string, string | null> {
+  const key = Array.from(new Set(ids.filter(Boolean))).sort().join(",");
+  const covers = usePropertyCovers(React.useMemo(() => (key ? key.split(",") : []), [key]));
+  return React.useMemo(() => new Map(Array.from(covers, ([id, c]) => [id, c?.url?.trim() ? c.url : null] as const)), [covers]);
+}
+
+function PropertyHead({ item, coverUrl = null, big = false }: { item: { name: string; city: string | null; ownerName: string | null }; coverUrl?: string | null; big?: boolean }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <PropertyThumb src={item.imageUrl} size={54} />
+      <PropertyThumb src={coverUrl} size={54} />
       <PropertyMeta name={item.name} city={item.city} owner={item.ownerName} nameClassName={big ? "font-display text-[15px]" : "text-[13.5px]"} />
     </div>
   );
@@ -98,6 +106,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
   const activateFn = useServerFn(activateProperties);
   const items = useQuery({ queryKey: ["onboarding-setup-items"], queryFn: () => listFn() });
   const list = (items.data?.items ?? []).filter((i) => !i.activated);
+  const thumbs = useThumbs(list.map((i) => i.id));
   const [sel, setSel] = React.useState<string | null>(null);
   const [view, setView] = React.useState<"lista" | "acesso" | "checklist" | "info" | "limpeza">("lista");
   const [q, setQ] = React.useState("");
@@ -218,7 +227,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
             const pct = Math.round((it.done / Math.max(1, it.total)) * 100);
             return (
               <button key={it.id} type="button" onClick={() => open(it)} className="grid w-full min-w-0 gap-2.5 p-3.5 text-left" aria-label={`Configurar ${it.name}`}>
-                <PropertyHead item={it} />
+                <PropertyHead item={it} coverUrl={thumbs.get(it.id) ?? null} />
                 <div className="grid gap-1.5">
                   <div className="h-[5px] overflow-hidden rounded-full bg-foreground/[0.08]">
                     <div className={cn("h-full rounded-full", it.ready ? "bg-[#16a34a]" : "bg-accent")} style={{ width: `${pct}%` }} />
@@ -277,6 +286,7 @@ function Acesso({ item, onSaved, onBack }: { item: SetupItem; onSaved: () => voi
   const saveFn = useServerFn(saveAccessSetup);
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["onboarding-access", item.id], queryFn: () => getFn({ data: { propertyId: item.id } }) });
+  const accessThumbs = useThumbs([item.id]);
   const [method, setMethod] = React.useState<AccessMethodId | null>(null);
   const [gate, setGate] = React.useState("");
   const [door, setDoor] = React.useState("");
@@ -321,7 +331,7 @@ function Acesso({ item, onSaved, onBack }: { item: SetupItem; onSaved: () => voi
   const lockedBox = "rounded-[14px] bg-foreground/[0.05] text-[13px] font-normal leading-[1.6] text-muted-foreground";
   return (
     <>
-      <PropertyHead item={d} />
+      <PropertyHead item={d} coverUrl={d.hasOwnHero ? (accessThumbs.get(d.id) ?? null) : null} />
       <div className="grid gap-2.5">
         <SecTitle title="Como o hóspede entra">{d.methodFromAirbnb ? <SyncedDot /> : null}</SecTitle>
         <div className="md:hidden">
@@ -440,6 +450,7 @@ function Checklist({
   activating: boolean;
 }) {
   const navigate = useNavigate();
+  const thumbs = useThumbs([item.id]);
   const qc = useQueryClient();
   const publishFn = useServerFn(bulkUpdateProperties);
   const [publishing, setPublishing] = React.useState(false);
@@ -508,7 +519,7 @@ function Checklist({
   return (
     <>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-        <PropertyHead item={item} big />
+        <PropertyHead item={item} coverUrl={thumbs.get(item.id) ?? null} big />
         {item.ready ? (
           <div className="flex min-w-0 items-center gap-2.5 rounded-[12px] bg-success/[0.09] px-[13px] py-3 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--success)_32%,transparent)]">
             <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-success/15 text-success">
@@ -605,10 +616,11 @@ function InfoImovel({ item, onBack }: { item: SetupItem; onBack: () => void }) {
   const getFn = useServerFn(getAccessSetup);
   const q = useQuery({ queryKey: ["onboarding-access", item.id], queryFn: () => getFn({ data: { propertyId: item.id } }) });
   const d = q.data;
+  const thumbs = useThumbs([item.id]);
   return (
     <>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-        <PropertyHead item={item} big />
+        <PropertyHead item={item} coverUrl={thumbs.get(item.id) ?? null} big />
         {!d ? (
           <p className="flex items-center justify-center gap-2 py-6 text-[12.5px] text-muted-foreground">
             <Loader2 className="size-4 animate-spin" /> Carregando…
@@ -673,6 +685,7 @@ function LockedValue({ title, value }: { title: string; value: string }) {
  */
 function PrestadorLimpeza({ item, onBack }: { item: SetupItem; onBack: () => void }) {
   const qc = useQueryClient();
+  const thumbs = useThumbs([item.id]);
   const listFn = useServerFn(listNearbyProviders);
   const linkFn = useServerFn(linkPropertyToProvider);
   const [sel, setSel] = React.useState("");
@@ -702,7 +715,7 @@ function PrestadorLimpeza({ item, onBack }: { item: SetupItem; onBack: () => voi
   return (
     <>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-        <PropertyHead item={item} big />
+        <PropertyHead item={item} coverUrl={thumbs.get(item.id) ?? null} big />
         {q.isLoading ? (
           <p className="flex items-center justify-center gap-2 py-6 text-[12.5px] text-muted-foreground">
             <Loader2 className="size-4 animate-spin" /> Carregando…
