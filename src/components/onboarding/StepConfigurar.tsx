@@ -31,6 +31,7 @@ import { SearchMultiSelect, SelectField } from "@/components/onboarding/fields";
 import { ProviderMap } from "@/components/onboarding/ProviderMap";
 import { CopyValue } from "@/components/ds/CopyValue";
 import { GlassPopover } from "@/components/ds/GlassPopover";
+import { getSetupPricing } from "@/lib/setup-pricing.functions";
 import { getProviderRoute, listProviderProperties, listSetupProviders, type SetupProvider } from "@/lib/setup-providers.functions";
 import {
   AfterCard,
@@ -113,7 +114,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
   const list = (items.data?.items ?? []).filter((i) => !i.activated);
   const thumbs = useThumbs(list.map((i) => i.id));
   const [sel, setSel] = React.useState<string | null>(null);
-  const [view, setView] = React.useState<"lista" | "acesso" | "checklist" | "info" | "limpeza" | "ficha" | "vincular">("lista");
+  const [view, setView] = React.useState<"lista" | "acesso" | "checklist" | "info" | "limpeza" | "ficha" | "vincular" | "precos" | "calendario">("lista");
   const [fichaProv, setFichaProv] = React.useState<SetupProvider | null>(null);
   const [q, setQ] = React.useState("");
   const [activating, setActivating] = React.useState(false);
@@ -200,6 +201,8 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
   if (item && view === "acesso") return <Acesso item={item} onSaved={() => setView("checklist")} onBack={back} />;
   if (item && view === "info") return <InfoImovel item={item} onBack={() => setView("checklist")} />;
   if (item && view === "limpeza") return <PrestadorServico item={item} onBack={() => setView("checklist")} onConfirmed={(p) => { setFichaProv(p); setView("ficha"); }} />;
+  if (item && view === "precos") return <FerramentaPrecos item={item} onBack={() => setView("checklist")} onCalendario={() => setView("calendario")} />;
+  if (item && view === "calendario") return <CalendarioDiarias item={item} onBack={() => setView("precos")} />;
   if (item && view === "ficha" && fichaProv) return <FichaPrestador item={item} provider={fichaProv} onBack={() => setView("checklist")} onVincular={() => setView("vincular")} />;
   if (item && view === "vincular" && fichaProv) return <VincularImoveis provider={fichaProv} onBack={() => setView("ficha")} />;
   if (item && view === "checklist")
@@ -211,6 +214,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
         onAcesso={() => setView("acesso")}
         onInfo={() => setView("info")}
         onLimpeza={() => setView("limpeza")}
+        onPrecos={() => setView("precos")}
         onTrocar={back}
         onActivate={() => activate([item.id])}
         activating={activating}
@@ -445,6 +449,7 @@ function Checklist({
   onAcesso,
   onInfo,
   onLimpeza,
+  onPrecos,
   onTrocar,
   onActivate,
   activating,
@@ -453,6 +458,7 @@ function Checklist({
   onAcesso: () => void;
   onInfo: () => void;
   onLimpeza: () => void;
+  onPrecos: () => void;
   onTrocar: (() => void) | null;
   onActivate: () => void;
   activating: boolean;
@@ -556,7 +562,7 @@ function Checklist({
         <div className="grid gap-1.5">
           {rows.map((r) => {
             const Icon = r.icon;
-            const clickable = r.key === "horarios" || r.key === "acesso" || r.key === "limpeza";
+            const clickable = r.key === "horarios" || r.key === "acesso" || r.key === "limpeza" || r.key === "precos";
             const body = (
               <>
                 <Icon className="size-4 shrink-0 text-muted-foreground" />
@@ -574,9 +580,9 @@ function Checklist({
                 {clickable ? (
                   <button
                     type="button"
-                    onClick={r.key === "horarios" ? onInfo : r.key === "limpeza" ? onLimpeza : onAcesso}
+                    onClick={r.key === "horarios" ? onInfo : r.key === "limpeza" ? onLimpeza : r.key === "precos" ? onPrecos : onAcesso}
                     className="flex min-w-0 flex-1 items-center gap-[11px] text-left"
-                    aria-label={r.key === "horarios" ? "Ver as informações do imóvel" : r.key === "limpeza" ? "Escolher o prestador de serviço" : "Abrir o acesso do hóspede"}
+                    aria-label={r.key === "horarios" ? "Ver as informações do imóvel" : r.key === "limpeza" ? "Escolher o prestador de serviço" : r.key === "precos" ? "Ver a ferramenta de preços" : "Abrir o acesso do hóspede"}
                   >
                     {body}
                   </button>
@@ -966,6 +972,94 @@ function VincularImoveis({ provider, onBack }: { provider: SetupProvider; onBack
         primary={<PrimaryButton icon={Check} onClick={vincular} disabled={sel.length === 0 || saving}>Vincular selecionados</PrimaryButton>}
         secondary={<SecondaryButton outline icon={Check} onClick={onBack}>Voltar à ficha</SecondaryButton>}
       />
+    </>
+  );
+}
+
+
+/** Ferramenta de preços (mockup 9.6): só mostra se a ferramenta já enviou as diárias e leva ao calendário. */
+function FerramentaPrecos({ item, onBack, onCalendario }: { item: SetupItem; onBack: () => void; onCalendario: () => void }) {
+  const thumbs = useThumbs([item.id]);
+  const ok = item.checklist.precos === true;
+  return (
+    <>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <PropertyHead item={item} coverUrl={thumbs.get(item.id) ?? null} big />
+        <div className="flex items-center gap-2 rounded-[12px] bg-foreground/[0.05] px-3 py-3">
+          <TrendingUp className="size-4 shrink-0 text-muted-foreground" />
+          <b className="text-[13px]">{ok ? "Conectada" : "Aguardando as diárias"}</b>
+          <span className="ml-auto text-[12px] text-muted-foreground">{ok ? "Diárias recebidas" : "A ferramenta ainda não enviou as diárias deste imóvel."}</span>
+        </div>
+      </div>
+      <ButtonPair
+        primary={<PrimaryButton icon={Eye} onClick={onCalendario}>Ver calendário</PrimaryButton>}
+        secondary={<SecondaryButton outline icon={Check} onClick={onBack}>Voltar ao checklist</SecondaryButton>}
+      />
+    </>
+  );
+}
+
+const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const reais = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
+/**
+ * Calendário de diárias (mockup 9.6a), só leitura, no mesmo layout do calendário do painel operacional: a reserva é
+ * uma barra do meio do dia do check-in ao meio do dia do checkout, com o nome à esquerda e o valor à direita; o bloqueio
+ * manual é cinza ("Manualmente"). Dias livres mostram a diária da ferramenta de preços.
+ */
+function CalendarioDiarias({ item, onBack }: { item: SetupItem; onBack: () => void }) {
+  const fn = useServerFn(getSetupPricing);
+  const now = new Date();
+  const [ym, setYm] = React.useState({ y: now.getFullYear(), m: now.getMonth() });
+  const month = `${ym.y}-${String(ym.m + 1).padStart(2, "0")}`;
+  const q = useQuery({ queryKey: ["onboarding-setup-pricing", item.id, month], queryFn: () => fn({ data: { propertyId: item.id, month } }) });
+  const first = new Date(Date.UTC(ym.y, ym.m, 1)).getUTCDay();
+  const days = new Date(Date.UTC(ym.y, ym.m + 1, 0)).getUTCDate();
+  const iso = (d: number) => `${month}-${String(d).padStart(2, "0")}`;
+  const cells: Array<number | null> = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  const res = q.data?.reservations ?? [];
+  const covering = (d: number) => res.find((r) => iso(d) >= r.checkin && iso(d) < r.checkout);
+  const go = (delta: number) => setYm((c) => { const d = new Date(c.y, c.m + delta, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
+  return (
+    <>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+        <div className="flex items-center justify-between">
+          <button type="button" onClick={() => go(-1)} aria-label="Mês anterior" className="px-2 text-[16px]">‹</button>
+          <b className="text-[13px]">{MESES[ym.m]} de {ym.y}</b>
+          <button type="button" onClick={() => go(1)} aria-label="Próximo mês" className="px-2 text-[16px]">›</button>
+        </div>
+        <div className="grid grid-cols-7 gap-px text-center text-[11px] text-muted-foreground">
+          {["D", "S", "T", "Q", "Q", "S", "S"].map((d, i) => <span key={i}>{d}</span>)}
+        </div>
+        {q.isLoading ? (
+          <p className="flex items-center justify-center gap-2 py-6 text-[12.5px] text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" /> Carregando…
+          </p>
+        ) : (
+          <div className="grid grid-cols-7 gap-px overflow-hidden rounded-[12px] bg-foreground/[0.08]">
+            {cells.map((d, i) => {
+              if (d === null) return <div key={i} className="min-h-[54px] bg-background" />;
+              const r = covering(d);
+              const rate = q.data?.rates[iso(d)];
+              const start = r && iso(d) === r.checkin;
+              return (
+                <div key={i} className="relative min-h-[54px] bg-background p-1 text-[11px]">
+                  <span className="text-muted-foreground">{d}</span>
+                  {r ? (
+                    <div className={cn("absolute inset-x-0 bottom-1 truncate px-1 text-[10.5px] leading-[1.3]", r.manual ? "bg-foreground/10 text-muted-foreground" : "bg-accent/15 text-foreground")}>
+                      {start ? (r.manual ? "Manualmente" : `${r.guestName ?? "Reserva"}${r.guests && r.guests > 1 ? ` + ${r.guests - 1}` : ""}${r.total != null ? ` · ${reais(r.total)}` : ""}`) : "\u00a0"}
+                    </div>
+                  ) : rate ? (
+                    <div className="mt-1 text-[11px] font-semibold">{reais(rate)}</div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <SecondaryButton outline icon={Check} onClick={onBack}>Voltar ao checklist</SecondaryButton>
     </>
   );
 }
