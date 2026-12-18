@@ -28,6 +28,7 @@ export type ApiResource = {
 export const API_RESOURCES: readonly ApiResource[] = [
   { method: "GET", path: "/capabilities", scope: null, what: "O que esta chave pode fazer agora: endereços, permissões e campos", params: "nenhum" },
   { method: "GET", path: "/properties", scope: "properties:read", what: "Imóveis", params: "property_id" },
+  { method: "GET", path: "/owners", scope: "properties:read", what: "Proprietários cadastrados e os imóveis vinculados a cada um", params: "nenhum" },
   { method: "GET", path: "/properties/{id}/fields", scope: "properties:read", what: "Campos do imóvel: Dossiê, taxas e regras do anúncio e linhas criadas à mão, sem dados de acesso", params: "nenhum" },
   { method: "PATCH", path: "/properties/{id}/fields", scope: "properties:write", needs: "finance:write", what: "Altera um campo; taxas e regras do anúncio seguem para o Airbnb", params: "field, value ou parts, dry_run" },
   { method: "POST", path: "/properties/{id}/fields", scope: "properties:write", what: "Cria uma linha nova no Dossiê do imóvel", params: "label, value, section, audience" },

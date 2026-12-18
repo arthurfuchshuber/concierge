@@ -22,6 +22,7 @@ import {
   CLEANING_COLUMNS,
   CLEANING_FINANCE_COLUMNS,
   PROPERTY_COLUMNS,
+  PROPERTY_FINANCE_COLUMNS,
   RESERVATION_COLUMNS,
   RESERVATION_FINANCE_COLUMNS,
   projectCalendarPeriod,
@@ -31,6 +32,10 @@ import {
   projectPayout,
   type CalendarPeriod,
   type PropertyHosts,
+  type PropertyLinks,
+  type PropertyCleaningDefaults,
+  type ProviderProperty,
+  centsToReais,
   type CleaningStatus,
 } from "./projections";
 
@@ -126,11 +131,124 @@ export async function readPropertyHosts(db: ApiDb, ownerId: string, propertyIds:
   return out;
 }
 
-export async function readProperties(db: ApiDb, propertyIds: string[], ownerId: string) {
+/** Nome cadastrado (nome fantasia, senão nome) dos proprietários da conta, por id. */
+async function ownerNames(db: ApiDb, ownerId: string, ids: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const part of chunks([...new Set(ids)])) {
+    const rows = await readAll(() => db.from("property_owners").select("id, name, trade_name").eq("account_owner_id", ownerId).in("id", part).order("id"));
+    for (const r of rows) {
+      const label = (typeof r["trade_name"] === "string" && r["trade_name"].trim()) || (typeof r["name"] === "string" && r["name"].trim()) || "";
+      if (label) out.set(String(r["id"]), label);
+    }
+  }
+  return out;
+}
+
+/**
+ * Prestador vinculado a cada imóvel (`property_providers` → `service_providers`), na regra do painel: um imóvel tem
+ * na prática um prestador; havendo mais de um, vale o vínculo mais antigo. Só prestadores da própria conta.
+ */
+async function linkedProviders(db: ApiDb, ownerId: string, propertyIds: string[]): Promise<Map<string, { id: string; label: string | null }>> {
+  const out = new Map<string, { id: string; label: string | null }>();
+  if (propertyIds.length === 0) return out;
+  const links: Row[] = [];
+  for (const part of chunks(propertyIds)) {
+    links.push(
+      ...(await readAll(() =>
+        db.from("property_providers").select("property_id, provider_id, created_at").eq("account_owner_id", ownerId).in("property_id", part).order("created_at").order("id"),
+      )),
+    );
+  }
+  const providerIds = [...new Set(links.map((l) => l["provider_id"]).filter((v): v is string => typeof v === "string"))];
+  const label = new Map<string, string | null>();
+  for (const part of chunks(providerIds)) {
+    const rows = await readAll(() => db.from("service_providers").select("id, name, trade_name").eq("account_owner_id", ownerId).in("id", part).order("id"));
+    for (const r of rows) {
+      const l = (typeof r["trade_name"] === "string" && r["trade_name"].trim()) || (typeof r["name"] === "string" && r["name"].trim()) || null;
+      label.set(String(r["id"]), l);
+    }
+  }
+  const sorted = [...links].sort((a, b) => String(a["created_at"] ?? "").localeCompare(String(b["created_at"] ?? "")));
+  for (const l of sorted) {
+    const pid = String(l["property_id"]);
+    const prov = String(l["provider_id"]);
+    // Prestador de outra conta (ou apagado) nunca aparece.
+    if (out.has(pid) || !label.has(prov)) continue;
+    out.set(pid, { id: prov, label: label.get(prov) ?? null });
+  }
+  return out;
+}
+
+/** Taxa de limpeza cobrada do hóspede no anúncio (mesma leitura do Dossiê: `taxa_de_limpeza`), em reais. */
+async function guestCleaningFees(db: ApiDb, propertyIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  for (const part of chunks(propertyIds)) {
+    const rows = await readAll(() => db.from("property_listing_raw_data").select("property_id, raw_settings").in("property_id", part).order("property_id"));
+    for (const r of rows) {
+      const pid = String(r["property_id"]);
+      if (out.has(pid) || !r["raw_settings"]) continue;
+      const fee = apiListingFields(r["raw_settings"], false, null).find((f) => f.field === "taxa_de_limpeza")?.value;
+      if (typeof fee === "number" && Number.isFinite(fee)) out.set(pid, fee);
+    }
+  }
+  return out;
+}
+
+export async function readProperties(db: ApiDb, propertyIds: string[], ownerId: string, finance = false) {
   if (propertyIds.length === 0) return [];
-  const rows = await readAll(() => db.from("properties").select(PROPERTY_COLUMNS).in("id", propertyIds).order("name").order("id"));
-  const hosts = await readPropertyHosts(db, ownerId, rows.map((r) => String(r["id"])));
-  return rows.map((r) => projectProperty(r, hosts.get(String(r["id"]))));
+  const columns = finance ? `${PROPERTY_COLUMNS}, ${PROPERTY_FINANCE_COLUMNS}` : PROPERTY_COLUMNS;
+  const rows = await readAll(() => db.from("properties").select(columns).in("id", propertyIds).order("name").order("id"));
+  const ids = rows.map((r) => String(r["id"]));
+  const hosts = await readPropertyHosts(db, ownerId, ids);
+  const owners = await ownerNames(db, ownerId, rows.map((r) => r["owner_contact_id"]).filter((v): v is string => typeof v === "string"));
+  const providers = await linkedProviders(db, ownerId, ids);
+  const fees = finance ? await guestCleaningFees(db, ids) : new Map<string, number>();
+  return rows.map((r) => {
+    const id = String(r["id"]);
+    const ownerContact = typeof r["owner_contact_id"] === "string" ? r["owner_contact_id"] : null;
+    const prov = providers.get(id);
+    const links: PropertyLinks = {
+      owner_label: ownerContact ? (owners.get(ownerContact) ?? null) : null,
+      provider_id: prov?.id ?? null,
+      provider_label: prov?.label ?? null,
+      guest_cleaning_fee: fees.get(id) ?? null,
+    };
+    return projectProperty(r, hosts.get(id), links, finance);
+  });
+}
+
+/**
+ * Proprietários com os imóveis vinculados (Fase 50). Só proprietários da conta da chave; cada um traz só os imóveis
+ * que a chave enxerga. Chave restrita a imóveis lista apenas os proprietários desses imóveis.
+ */
+export async function readOwnersWithProperties(db: ApiDb, caller: ApiCaller, propertyIds: string[]) {
+  const props: Row[] = [];
+  for (const part of chunks(propertyIds)) {
+    props.push(...(await readAll(() => db.from("properties").select("id, name, owner_contact_id").eq("owner_id", caller.ownerId).in("id", part).order("name").order("id"))));
+  }
+  const byOwner = new Map<string, Array<{ id: string; name: string | null }>>();
+  for (const p of props) {
+    const o = p["owner_contact_id"];
+    if (typeof o !== "string") continue;
+    const name = typeof p["name"] === "string" && p["name"].trim() ? p["name"].trim() : null;
+    (byOwner.get(o) ?? byOwner.set(o, []).get(o)!).push({ id: String(p["id"]), name });
+  }
+  let owners: Row[];
+  if (caller.propertyIds === null) {
+    owners = await readAll(() => db.from("property_owners").select("id, name, trade_name").eq("account_owner_id", caller.ownerId).order("name").order("id"));
+  } else {
+    owners = [];
+    for (const part of chunks([...byOwner.keys()])) {
+      owners.push(...(await readAll(() => db.from("property_owners").select("id, name, trade_name").eq("account_owner_id", caller.ownerId).in("id", part).order("name").order("id"))));
+    }
+  }
+  return owners
+    .map((o) => {
+      const { id, name } = projectOwner(o);
+      const properties = (byOwner.get(id) ?? []).sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "pt-BR") || a.id.localeCompare(b.id));
+      return { id, name, properties };
+    })
+    .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "pt-BR") || a.id.localeCompare(b.id));
 }
 
 export async function readCalendar(db: ApiDb, propertyIds: string[], range: { start: string; end: string }) {
@@ -311,6 +429,20 @@ export async function readCleanings(
     return typeof id === "string" ? (providerName.get(id) ?? null) : null;
   };
 
+  // Fase 50: valor cadastrado no imóvel e vínculo de prestador, para o fallback do valor da limpeza.
+  const defaults = new Map<string, PropertyCleaningDefaults>();
+  if (finance) {
+    const linked = await linkedProviders(db, caller.ownerId, propertyIds);
+    for (const part of chunks(propertyIds)) {
+      const rows = await readAll(() => db.from("properties").select(`id, ${PROPERTY_FINANCE_COLUMNS}`).eq("owner_id", caller.ownerId).in("id", part).order("id"));
+      for (const p of rows) {
+        const id = String(p["id"]);
+        const cents = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+        defaults.set(id, { normalCents: cents(p["cleaning_price_normal_cents"]), fullCents: cents(p["cleaning_price_full_cents"]), hasLinkedProvider: linked.has(id) });
+      }
+    }
+  }
+
   const checkout = new Map<string, Row>();
   const noShow = new Set<string>();
   for (const c of cards) {
@@ -327,7 +459,7 @@ export async function readCleanings(
     const row = checkout.get(rid) ?? null;
     out.push(
       projectCleaning(
-        { row, propertyId: String(r["property_id"]), reservationId: rid, date: String(r["checkout_date"]), providerName: nameOf(row) },
+        { row, propertyId: String(r["property_id"]), reservationId: rid, date: String(r["checkout_date"]), providerName: nameOf(row), defaults: defaults.get(String(r["property_id"])) },
         { finance },
       ),
     );
@@ -342,6 +474,7 @@ export async function readCleanings(
           reservationId: typeof linked === "string" ? linked : null,
           date: typeof m["manual_date"] === "string" ? m["manual_date"] : null,
           providerName: nameOf(m),
+          defaults: defaults.get(String(m["property_id"])),
         },
         { finance },
       ),
@@ -366,10 +499,43 @@ export async function readTasks(db: ApiDb, caller: ApiCaller, propertyIds: strin
   return { data: rows.slice(0, q.limit).map((r) => projectTask(r, { finance })), hasMore: rows.length > q.limit };
 }
 
-/** Prestadores da conta (para direcionar uma limpeza): só id, nome e situação do cadastro. */
-export async function readProviders(db: ApiDb, caller: ApiCaller) {
+/**
+ * Prestadores da conta (para direcionar uma limpeza): id, nome, situação do cadastro e, desde a Fase 50, os imóveis
+ * vinculados a cada um (só os que a chave enxerga), com os valores de limpeza cadastrados no imóvel (`null` sem
+ * `finance:read`).
+ */
+export async function readProviders(db: ApiDb, caller: ApiCaller, propertyIds: string[] = [], finance = false) {
   const rows = await readAll(() => db.from("service_providers").select(PROVIDER_COLUMNS).eq("account_owner_id", caller.ownerId).order("name").order("id"));
-  return rows.map(projectProvider);
+  const links: Row[] = [];
+  for (const part of chunks(propertyIds)) {
+    links.push(
+      ...(await readAll(() => db.from("property_providers").select("property_id, provider_id").eq("account_owner_id", caller.ownerId).in("property_id", part).order("property_id"))),
+    );
+  }
+  const props = new Map<string, Row>();
+  const linked = [...new Set(links.map((l) => String(l["property_id"])))];
+  const cols = finance ? `id, name, ${PROPERTY_FINANCE_COLUMNS}` : "id, name";
+  for (const part of chunks(linked)) {
+    for (const p of await readAll(() => db.from("properties").select(cols).eq("owner_id", caller.ownerId).in("id", part).order("id"))) props.set(String(p["id"]), p);
+  }
+  const byProvider = new Map<string, ProviderProperty[]>();
+  for (const l of links) {
+    const p = props.get(String(l["property_id"]));
+    if (!p) continue;
+    const pid = String(l["provider_id"]);
+    const list = byProvider.get(pid) ?? byProvider.set(pid, []).get(pid)!;
+    if (list.some((x) => x.property_id === String(p["id"]))) continue;
+    list.push({
+      property_id: String(p["id"]),
+      property_name: typeof p["name"] === "string" && p["name"].trim() ? p["name"].trim() : null,
+      cleaning_price_normal: finance ? centsToReais(p["cleaning_price_normal_cents"]) : null,
+      cleaning_price_full: finance ? centsToReais(p["cleaning_price_full_cents"]) : null,
+    });
+  }
+  return rows.map((r) => {
+    const list = (byProvider.get(String(r["id"])) ?? []).sort((a, b) => (a.property_name ?? "").localeCompare(b.property_name ?? "", "pt-BR") || a.property_id.localeCompare(b.property_id));
+    return projectProvider(r, list);
+  });
 }
 
 /** Bancos conectados da conta (Open Finance e Asaas), com as contas e os saldos. São da conta inteira, não de um imóvel. */

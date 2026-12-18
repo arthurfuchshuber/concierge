@@ -116,6 +116,15 @@
 - [ ] Publicação: nada vale no site até o titular publicar. Nenhuma escrita real foi feita pela API nos testes.
 - [x] Mais 11 rotinas da conta que estavam como "da pessoa logada" entraram (filas do atendimento, checklist e etapa da entrada, cartão salvo, forma de acesso do imóvel, link de convite, teste do provedor fiscal). Total: 227 ações.
 
+## API do ConciergeIA: Fase 50, ficha completa da conta para o integrador (18/12/2026)
+- [x] `GET /properties`: proprietário (`owner_id`, `owner_label`), prestador vinculado (`provider_id`, `provider_label`) e, com `finance:read`, valores de limpeza do imóvel e taxa de limpeza do anúncio. Só campos novos; nada renomeado ou removido.
+- [x] Novo `GET /owners` (proprietários e imóveis vinculados), no registro único da API.
+- [x] `GET /providers`: imóveis vinculados a cada prestador e os valores de limpeza (com `finance:read`).
+- [x] `GET /cleanings`: valor do prestador cai para o valor cadastrado no imóvel quando a limpeza ainda não tem valor e há prestador (`provider_price_source`).
+- [x] `GET /properties/{id}/fields`: campo sem valor vem com `value: null` (travado por teste).
+- [x] Repasse: data prevista só quando a plataforma gravar a data formal; destino bancário segue `null` (a Channex não envia).
+- [ ] Publicação: nada disso vale no site até o titular publicar.
+
 ## Raiz sempre abre a landing (18/12/2026, ordem do titular)
 - [x] `https://conciergeia.app` (`/`) abre sempre a landing pública, com sessão ativa, app instalado ou histórico; o redirecionamento automático de `/` para `/admin` saiu do `__root.tsx`.
 - [x] Única exceção mantida: hóspede que abre o app e estava num guia (`/g/*`) volta para o guia (`src/lib/root-entry.ts`).
