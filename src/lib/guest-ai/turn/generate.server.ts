@@ -228,6 +228,8 @@ export type TurnGenerateResult =
         /** UX-8 v2: decisão de credenciais declarada pelo modelo (só contrato v8); `flagOn` = chave ligada neste turno. */
         credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
         credentialDecisionFlagOn?: boolean;
+        /** UX-8 v2: o catálogo do turno estava disponível; sem isso nenhuma entrega é autorizada no servidor. */
+        credentialCatalogOk?: boolean;
         /** Turno do hóspede é só confirmação/cortesia e não há pergunta nossa pendente (10/11/2026). */
         bareAckWithoutQuestion?: boolean;
       };
@@ -978,11 +980,13 @@ export async function generateGuestAiTurn(
             toolHttp: deps.toolHttp,
             ...(routerOn ? { breaker } : {}),
           });
+    let credentialCatalogOk = false;
     let generator = makeGenerator();
     const chainDeps: ChainDeps = {
       loadContext: async (t, sg) => {
         const ctx = await ports.loadContext(t, sg);
         reservationLinked = !!ctx.guest.stay;
+        credentialCatalogOk = ctx.guest.credentialCatalog?.status === "ok";
         stayPhase = ctx.guest.phase;
         opsPhase = ctx.guest.phase;
         opsTimezone = ctx.guest.stay?.timezone ?? ctx.guest.property.timezone ?? null;
@@ -1322,6 +1326,7 @@ export async function generateGuestAiTurn(
           factCheck: outcome.kind === "reply" && outcome.decision.factCheck ? { ...outcome.decision.factCheck, options: [...outcome.decision.factCheck.options] } : null,
           bareAckWithoutQuestion: bareAck,
           credentialDecisionFlagOn: credentialDecision,
+          credentialCatalogOk,
           credentialDecision: "decision" in outcome ? (outcome.decision.credentialDecision ?? null) : null,
         },
       };

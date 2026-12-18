@@ -21,7 +21,9 @@ export type CredentialRejectReason =
   | "deliver_without_items"
   | "no_credentials"
   | "not_registered"
-  | "unknown_extra";
+  | "unknown_extra"
+  | "ambiguous_extra"
+  | "catalog_unavailable";
 
 export interface CredentialAuthorization {
   items: Array<{ label: string; value: string }>;
@@ -46,8 +48,11 @@ const none = (reason: CredentialRejectReason, rejected: CredentialAuthorization[
 
 function valueOf(creds: GuestCredentials, item: CredentialItem): { label: string; value: string } | CredentialRejectReason {
   if (item.type === "extra") {
-    const hit = (creds.extras ?? []).find((x) => extraIdFor(x.label) === item.id);
-    if (!hit) return "unknown_extra";
+    // identidade = field_key (ou o rótulo, sem chave); mais de um registro com o mesmo id = ambíguo, nunca o primeiro
+    const hits = (creds.extras ?? []).filter((x) => extraIdFor(x.key ?? x.label) === item.id);
+    if (hits.length === 0) return "unknown_extra";
+    if (hits.length > 1) return "ambiguous_extra";
+    const hit = hits[0]!;
     return hit.value ? { label: hit.label, value: hit.value } : "not_registered";
   }
   const v = item.type === "wifi" ? creds.wifiPassword : item.type === "lock" ? creds.lockCode : item.type === "gate" ? creds.gateCode : creds.pinCode;

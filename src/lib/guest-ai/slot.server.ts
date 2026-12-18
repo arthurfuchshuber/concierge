@@ -352,6 +352,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       bareAckWithoutQuestion?: boolean;
       credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
       credentialDecisionFlagOn?: boolean;
+      credentialCatalogOk?: boolean;
     };
 
     // 4a) PEDIDO DE EXCEÇÃO (late check-out, entrada antecipada, concessão): abre UMA decisão com botões para a
@@ -444,8 +445,10 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     //     UX-8 v2 (chave ligada neste turno): o ÚNICO caminho é a decisão estruturada + autoridade; sem fallback para a
     //     seleção antiga. Chave desligada: bloco antigo, byte a byte.
     if (r.state === "available" && text && res.credentialDecisionFlagOn === true) {
-      const decision = res.credentialDecision ?? null;
-      const need = decision?.status === "deliver" || needsCredentialLookup(text);
+      // catálogo indisponível ⇒ NENHUMA entrega (barreira no servidor, não só instrução de prompt)
+      const decision = res.credentialCatalogOk === true ? (res.credentialDecision ?? null) : null;
+      // só `deliver` busca credenciais; o resto da busca é só para endereço/telefone do anfitrião (não são credenciais)
+      const need = decision?.status === "deliver" || /\[\[\s*info\s*:\s*(address|host-phone)\b/iu.test(text);
       const ctx = await (deps.outboundContext
         ? deps.outboundContext(req, need)
         : (await import("@/lib/guest-ai/credential-delivery.server")).loadOutboundContext(req, turn.propertyId, need)

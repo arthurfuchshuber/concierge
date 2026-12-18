@@ -191,7 +191,7 @@ export interface GuestCredentials {
   wifiPassword?: string | null;
   accessInstructions?: string | null;
   /** Credenciais personalizadas do Dossiê (`custom:cred:*`, 02/12/2026): rótulo + valor, entregues só pela D9. */
-  extras?: Array<{ label: string; value: string }>;
+  extras?: Array<{ label: string; value: string; /** identidade estável do registro (field_key); ausente = o rótulo */ key?: string }>;
 }
 
 /**

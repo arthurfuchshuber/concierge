@@ -32,10 +32,12 @@ export async function fetchCredentialCatalog(turn: ValidatedTurn, deps?: { db?: 
     const extras: Array<{ id: string; label: string }> = [];
     for (const r of extrasRes.data as Array<Record<string, unknown>>) {
       const raw = typeof r["custom_label"] === "string" ? r["custom_label"] : "";
+      const key = typeof r["field_key"] === "string" && r["field_key"] ? r["field_key"] : "";
       const label = sanitizeCatalogLabel(raw);
-      if (!label) continue;
-      const id = extraIdFor(raw);
-      if (seen.has(id)) continue;
+      if (!label || !key) continue;
+      const id = extraIdFor(key);
+      // colisão ou registro repetido: nunca escolher em silêncio ⇒ catálogo indisponível (falha fechada)
+      if (seen.has(id)) return unavailableCatalog();
       seen.add(id);
       extras.push({ id, label });
     }

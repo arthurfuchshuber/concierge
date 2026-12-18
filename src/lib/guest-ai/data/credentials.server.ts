@@ -47,7 +47,7 @@ export async function fetchSensitiveCredentials(
       .like("field_key", `${CREDENTIAL_ENTRY_PREFIX}%`);
     if (!error && Array.isArray(data)) {
       extras = (data as Array<Record<string, unknown>>)
-        .map((r) => ({ label: s(r["custom_label"]) ?? "", value: s(r["value"]) ?? "" }))
+        .map((r) => ({ label: s(r["custom_label"]) ?? "", value: s(r["value"]) ?? "", key: s(r["field_key"]) ?? undefined }))
         .filter((r) => r.label && r.value);
     }
   } catch {

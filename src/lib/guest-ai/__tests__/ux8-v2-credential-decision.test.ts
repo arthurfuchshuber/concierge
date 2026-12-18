@@ -105,6 +105,20 @@ describe("A · autoridade determinística (o código só autoriza)", () => {
   });
 });
 
+describe("A2 · identidade dos extras (field_key; colisão nunca escolhe o primeiro)", () => {
+  it("A13 id vem do field_key: rótulos iguais com chaves diferentes são extras distintos", () => {
+    const c = { ...CREDS, extras: [{ label: "Cofre", value: "V-1", key: "custom:cred:a" }, { label: "Cofre", value: "V-2", key: "custom:cred:b" }] };
+    expect(authorizeCredentialDecision(dec("deliver", [{ type: "extra", id: extraIdFor("custom:cred:b") }]), c).items.map((i) => i.value)).toEqual(["V-2"]);
+  });
+  it("A14 dois registros com o mesmo id (colisão) = rejeitado, nunca o primeiro", () => {
+    const c = { ...CREDS, extras: [{ label: "A", value: "V-1", key: "k" }, { label: "B", value: "V-2", key: "k" }] };
+    const a = authorizeCredentialDecision(dec("deliver", [{ type: "extra", id: extraIdFor("k") }]), c);
+    expect(a.delivered).toBe(false);
+    expect(a.reason).toBe("ambiguous_extra");
+    expect(JSON.stringify(a)).not.toMatch(/V-[12]/);
+  });
+});
+
 describe("B · parser do contrato v8", () => {
   const ok = (cd: unknown) => parseDecisionText(JSON.stringify({ ...v6({ credentialIntent: "would_deliver", reply: `Segue: ${CREDENTIAL_MARKER}` }), credentialDecision: cd }), { expectVersion: 8 });
   it("B01 forma válida", () => {
@@ -246,6 +260,10 @@ describe("E · validador estrutural (decisão, intenção e marcador contam a me
   it("E03 deliver com a D9 negando continua bloqueado pela política", () => {
     expect(run(base({ reply: `Segue ${CREDENTIAL_MARKER}`, credentialIntent: "would_deliver", credentialDecision: dec("deliver", [{ type: "wifi" }]) }), "deny")).toContain("credential_intent_against_policy");
   });
+  it("E05 deliver com catálogo indisponível é incoerente (retentativa)", () => {
+    const d = base({ reply: `Segue ${CREDENTIAL_MARKER}`, credentialIntent: "would_deliver", credentialDecision: dec("deliver", [{ type: "wifi" }]) });
+    expect(validateDecision({ decision: d, credentialPolicy: "allow", credentialCatalogUnavailable: true, ownership: resolveCaseOwnership([], "no_open_case"), sourceIds: null }).blocks).toContain("credential_decision_inconsistent");
+  });
   it("E04 contrato antigo (sem credentialDecision) não é afetado", () => {
     expect(run(base({ reply: "ok" }))).not.toContain("credential_decision_inconsistent");
   });
@@ -304,9 +322,16 @@ describe("G · leitor do catálogo (sem valores, falha fechada)", () => {
     const c = await fetchCredentialCatalog(T, { db: mkDb({ present: ["wifi_password", "lock_code"], extras: [{ field_key: "custom:cred:1", custom_label: "Cofre da chave" }], log }) as never });
     expect(c.status).toBe("ok");
     expect(c.kinds).toMatchObject({ wifi: true, lock: true, gate: false, pin: false });
-    expect(c.extras).toEqual([{ id: SAFE_ID, label: "Cofre da chave" }]);
+    expect(c.extras).toEqual([{ id: extraIdFor("custom:cred:1"), label: "Cofre da chave" }]);
     for (const l of log) expect(l).not.toMatch(/wifi_password,|lock_code,|gate_code,|pin_code,/);
     expect(JSON.stringify(c)).not.toMatch(/value/);
+  });
+  it("G03 colisão ou chave repetida entre extras = catálogo indisponível (nunca escolhe em silêncio)", async () => {
+    const dup = await fetchCredentialCatalog(T, { db: mkDb({ extras: [{ field_key: "custom:cred:1", custom_label: "Cofre" }, { field_key: "custom:cred:1", custom_label: "Outro" }] }) as never });
+    expect(dup.status).toBe("unavailable");
+    const two = await fetchCredentialCatalog(T, { db: mkDb({ extras: [{ field_key: "custom:cred:1", custom_label: "Cofre" }, { field_key: "custom:cred:2", custom_label: "Cofre" }] }) as never });
+    expect(two.status).toBe("ok");
+    expect(two.extras.length).toBe(2);
   });
   it("G02 falha em qualquer leitura = indisponível", async () => {
     expect((await fetchCredentialCatalog(T, { db: mkDb({ fail: "gate_code" }) as never })).status).toBe("unavailable");
@@ -355,7 +380,7 @@ describe("I · cadeia do turno (contrato por turno, sem mistura)", () => {
 
 describe("J · fluxo completo no slot (entrega ao hóspede)", () => {
   const REQ = { surface: "airbnb", conversationId: "c1", messageId: "m1", expectedOwnerId: "o1" } as const;
-  const deps = (text: string, decision: CredentialDecision | null, flagOn: boolean, creds: unknown = CREDS) => ({
+  const deps = (text: string, decision: CredentialDecision | null, flagOn: boolean, creds: unknown = CREDS, catalogOk = true, onCtx?: (need: boolean) => void) => ({
     env: { GUEST_AI_AUTONOMOUS: "on" },
     validate: async () => ({ propertyId: "p1", reservationId: "r1" }),
     pendingDecision: async () => false,
@@ -363,9 +388,9 @@ describe("J · fluxo completo no slot (entrega ao hóspede)", () => {
     generate: async () => ({
       status: "stored",
       state: "available",
-      result: { text, handoffNeeded: false, handoffUrgency: null, internalQuestion: null, formalChangeRequests: [], credentialDecision: decision, credentialDecisionFlagOn: flagOn },
+      result: { text, handoffNeeded: false, handoffUrgency: null, internalQuestion: null, formalChangeRequests: [], credentialDecision: decision, credentialDecisionFlagOn: flagOn, credentialCatalogOk: catalogOk },
     }),
-    outboundContext: async () => ({ surface: "airbnb", credentials: creds, property: null, guideSlug: null }),
+    outboundContext: async (_r: unknown, need: boolean) => { onCtx?.(need); return { surface: "airbnb", credentials: creds, property: null, guideSlug: null }; },
   });
   it("J01 ligada + Wi-Fi: o hóspede recebe só o Wi-Fi, mesmo com 'entrada', 'acesso' e 'código' na frase", async () => {
     const r = await requestGuestAiReply(REQ, deps(`Para entrar e acessar o código da rede: ${CREDENTIAL_MARKER}`, dec("deliver", [{ type: "wifi" }]), true) as never);
@@ -401,6 +426,19 @@ describe("J · fluxo completo no slot (entrega ao hóspede)", () => {
   it("J07 desligada: o caminho antigo continua exatamente igual (entrega pela seleção antiga)", async () => {
     const r = await requestGuestAiReply(REQ, deps(`Segue o acesso: ${CREDENTIAL_MARKER}`, null, false, { lockCode: LOCK, accessInstructions: null }) as never);
     expect(r?.reply).toContain(LOCK);
+  });
+  it("J09 catálogo indisponível: mesmo que a IA declare deliver, o servidor nega tudo (barreira, não só prompt)", async () => {
+    const r = await requestGuestAiReply(REQ, deps(`Segue ${CREDENTIAL_MARKER}`, dec("deliver", [{ type: "wifi" }]), true, CREDS, false) as never);
+    expect(leaked(JSON.stringify(r))).toEqual([]);
+    expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "high" });
+  });
+  it("J10 ask/none/ausente não buscam credenciais; só deliver busca", async () => {
+    const needs: boolean[] = [];
+    for (const d of [dec("ask"), dec("none"), null]) await requestGuestAiReply(REQ, deps("Posso ajudar com o Wi-Fi ou o acesso, o que prefere?", d, true, CREDS, true, (n) => needs.push(n)) as never);
+    expect(needs.every((n) => n === false)).toBe(true);
+    const n2: boolean[] = [];
+    await requestGuestAiReply(REQ, deps(`Segue ${CREDENTIAL_MARKER}`, dec("deliver", [{ type: "wifi" }]), true, CREDS, true, (n) => n2.push(n)) as never);
+    expect(n2).toEqual([true]);
   });
   it("J08 ligada: decisão do turno anterior de outra conversa não vaza (cada turno traz a sua)", async () => {
     const a = await requestGuestAiReply(REQ, deps(`Segue ${CREDENTIAL_MARKER}`, dec("deliver", [{ type: "wifi" }]), true) as never);

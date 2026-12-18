@@ -1182,6 +1182,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         (deps.validators?.structural ?? validateDecision)({
           decision,
           credentialPolicy: ctx.credentialPolicy.decision,
+          ...(v8On ? { credentialCatalogUnavailable: ctx.guest.credentialCatalog?.status !== "ok" } : {}),
           ownership,
           sourceIds: prompt.sourceIds,
           // M7.6.4-F1: com a chave ligada a propriedade `monetary` SEMPRE existe (lista vazia = nenhum valor autorizado)
