@@ -20,6 +20,10 @@
  * Puro e seguro para o navegador.
  */
 export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
+  // route:/activity (Fase 51: a rota é a própria leitura inteira da tela "Atividade da Equipe")
+  listAccountActivitiesFn: "route:/activity",
+  getAccountActivitiesSummaryFn: "route:/activity",
+  listActivityOperatorsFn: "route:/activity",
   // route:/banks
   // route:/blocks
   createManualBlockFn: "route:/blocks",
@@ -183,6 +187,7 @@ export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   updateSigmaPack: "platform",
   updateSigmaRec: "platform",
   // session
+  recordSessionActivityFn: "session",
   acceptMyInvite: "session",
   auditPiiReveal: "session",
   auditRevokeOtherSessions: "session",

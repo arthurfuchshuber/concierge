@@ -2,6 +2,7 @@ import { createStart, createMiddleware, createCsrfMiddleware } from "@tanstack/r
 
 import { renderErrorPage } from "./lib/error-page";
 import { attachFreshSupabaseAuth } from "@/lib/fresh-auth-middleware";
+import { attachClientOrigin } from "@/lib/client-origin-middleware";
 import { auditServerCalls } from "@/lib/audit-fn-middleware";
 import { translateServerErrors } from "@/lib/translate-errors-middleware";
 import { requirePasswordChanged } from "@/lib/password-change-gate-middleware";
@@ -40,6 +41,7 @@ export const startInstance = createStart(() => ({
   // original, e o usuário recebe a frase em português.
   // attachFreshSupabaseAuth substitui o attacher gerado de propósito: renova o
   // token antes de vencer (queda horária). Não re-adicionar attachSupabaseAuth.
+  // attachClientOrigin (Fase 51): só o rótulo Web/App do registro de atividade.
   // requirePasswordChanged: sessão com senha temporária não lê nem grava nada no servidor.
-  functionMiddleware: [attachFreshSupabaseAuth, translateServerErrors, requirePasswordChanged, auditServerCalls],
+  functionMiddleware: [attachFreshSupabaseAuth, attachClientOrigin, translateServerErrors, requirePasswordChanged, auditServerCalls],
 }));

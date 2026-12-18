@@ -353,6 +353,11 @@ function AdminLayout() {
         data: { eventType: "logout", eventCategory: "AUTHENTICATION", description: "Sessão encerrada pelo usuário." },
       });
     } catch { /* silent — audit log failure must never block logout */ }
+    // Fase 51: saída no registro de atividade (espera no máximo 1,5 s; nunca bloqueia a saída).
+    try {
+      const { noteLogout } = await import("@/lib/session-activity");
+      await noteLogout();
+    } catch { /* silent — activity log failure must never block logout */ }
     await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();

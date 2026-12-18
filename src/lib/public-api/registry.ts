@@ -77,6 +77,8 @@ export const API_RESOURCES: readonly ApiResource[] = [
   { method: "PATCH", path: "/properties/{id}/access", scope: "access:write", what: "Altera um dado de acesso do imóvel", params: "field, value" },
   { method: "POST", path: "/properties/{id}/access", scope: "access:write", what: "Cria uma linha de acesso nova (senha, código, Wi-Fi…) no Dossiê", params: "label, value, section" },
   { method: "DELETE", path: "/properties/{id}/access", scope: "access:write", what: "Exclui uma linha de acesso criada à mão", params: "field" },
+  { method: "GET", path: "/activity", scope: "activity:read", what: "Registro de atividade da equipe: quem fez o quê, quando e onde", params: "user_id, from, to, area, property_id, limit, offset" },
+  { method: "GET", path: "/activity/summary", scope: "activity:read", what: "Resumo de uso por pessoa: dias ativos, ações, áreas, último acesso e participação na equipe", params: "from, to, property_id" },
   { method: "POST", path: "/files", scope: null, what: "Guarda uma foto, vídeo, áudio ou PDF (até 15 MB) para anexar depois por uma ação de registro, limpeza, pendência ou atendimento", params: "purpose (record ou chat), property_id ou conversation_id, mime, content_base64" },
   { method: "GET", path: "/actions", scope: null, what: "Ações das telas que esta chave pode acionar (equipe, hóspedes, registros, guia, notas fiscais, atendimento…)", params: "nenhum" },
   { method: "POST", path: "/actions/{name}", scope: null, what: "Aciona uma rotina das telas pelo nome; a permissão é a da própria ação", params: "os mesmos campos que a tela usa" },
@@ -98,4 +100,17 @@ export function resourcesFor(scopes: readonly string[]) {
     summary: r.what,
     fields: r.params,
   }));
+}
+
+/** Caminho do registro (`/blocks/{id}`) de um endereço real (`/api/public/v1/blocks/<uuid>`) e método. */
+export function registryPathOf(pathname: string, method: string): string | null {
+  const rest = pathname.replace(/^.*\/api\/public\/v1/, "").replace(/\/+$/, "") || "/";
+  const parts = rest.split("/");
+  for (const r of API_RESOURCES) {
+    if (r.method !== method) continue;
+    const tpl = r.path.split("/");
+    if (tpl.length !== parts.length) continue;
+    if (tpl.every((seg, i) => /^\{\w+\}$/.test(seg) || seg === parts[i])) return r.path;
+  }
+  return null;
 }
