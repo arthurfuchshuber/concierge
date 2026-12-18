@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T18:37:35.562Z";
+export const GENERATED_AT = "2026-12-18T18:36:33.599Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1417,15 +1417,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ai-core/tool-agent.ts",
     "audience": [],
     "content_hash": "cc4b26f8c47d5a1e94a20d4186cd3478"
-  },
-  {
-    "doc_key": "rule:callerFromGuidePreview",
-    "kind": "rule",
-    "title": "Regra — callerFromGuidePreview",
-    "content": "Pré-visualização do anfitrião (guia em rascunho). Exige uma PROVA opaca emitida por `issueGuidePreviewProof`\n(token assinado, preso ao slug, válido e com acesso atual): sem a prova do mesmo slug, devolve `null`.\nO estado de pré-visualização não vem de parâmetro livre nem de `callerFromGuestGuide`.",
-    "source_path": "src/lib/images/property-image-resolver.server.ts",
-    "audience": [],
-    "content_hash": "fec32adbb46502976ec9c520e305c254"
   },
   {
     "doc_key": "rule:callerFromMcpCredential",
@@ -3897,10 +3888,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:GuiaHospede",
     "kind": "rule",
     "title": "Regra — GuiaHospede",
-    "content": "Guia do hóspede (mockup 9.7): situação do guia (Publicado ou Rascunho), endereço do link (clicar copia) e\n\"Visualizar guia\", que abre o guia real em outra aba. Publicar usa a mesma rotina do checklist.\nEditar o final do endereço (mockup) NÃO foi feito: trocar o endereço de um guia publicado quebra os links já\nenviados e não existe redirecionamento de endereços antigos; fica como decisão do titular.",
+    "content": "Guia do hóspede (mockup 9.7): situação do guia (Publicado ou Rascunho), endereço do link (clicar copia) e\n\"Visualizar guia\", que abre o guia real em outra aba. Publicar usa a mesma rotina do checklist.\nO final do endereço é editável (decisão do titular, 18/12): o endereço antigo continua funcionando e redireciona\npara o novo, e um endereço antigo não pode ser usado por outro guia.",
     "source_path": "src/components/onboarding/StepConfigurar.tsx",
     "audience": [],
-    "content_hash": "cf0163ef8e224744ebe9584cf3ff2d90"
+    "content_hash": "97d143da115ba5fe6b46e090f48f9731"
   },
   {
     "doc_key": "rule:GUIDE_CHAT_OPEN_EVENT",
@@ -3919,6 +3910,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guide-live.ts",
     "audience": [],
     "content_hash": "6ad9219bacabd7222325ab59403790f6"
+  },
+  {
+    "doc_key": "rule:GUIDE_SLUG_RE",
+    "kind": "rule",
+    "title": "Regra — GUIDE_SLUG_RE",
+    "content": "Troca do endereço do guia (mockup 9.7, decisão do titular de 18/12/2026): a edição é sempre liberada e o endereço\nantigo continua funcionando, redirecionando para o novo (o gatilho `properties_slug_history` grava o antigo em\n`property_slug_history` e o guia público já redireciona). Aqui entram as regras de colisão: o endereço novo não pode\nser de outro guia NEM um endereço antigo de outro guia (a migration 20261218120000 repete essa regra no banco).\nO acesso ao guia continua só com o código da reserva: nada aqui mexe em acesso.",
+    "source_path": "src/lib/guide-slug.functions.ts",
+    "audience": [],
+    "content_hash": "c30a5bbe7200afab2c131154067a2b8a"
   },
   {
     "doc_key": "rule:GuidePlace",
@@ -4108,6 +4108,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/offline/idb.ts",
     "audience": [],
     "content_hash": "a7f8dff20477a30fd7b9fba13939be27"
+  },
+  {
+    "doc_key": "rule:ImageAudience",
+    "kind": "rule",
+    "title": "Regra — ImageAudience",
+    "content": "H5.2 — Resolvedor central de imagens de imóveis (1º PR: núcleo, sem leitores).\n\nContrato: auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md rev 2.4 (branch auditoria/h5-2-contrato).\nOráculo: auditoria/h5/ORACULO-H5-2.md rev 3.\n\nRegras centrais:\n- quem chama e para qual audiência vem SEMPRE do servidor: o contexto só é aceito se tiver\n sido criado pelas fábricas `callerFromSession`, `callerFromGuestGuide` ou\n `callerFromMcpCredential` (objeto montado à mão, vindo do corpo da requisição, é recusado);\n- a autorização roda ANTES de qualquer assinatura; o porto de assinatura só recebe caminhos\n de itens já autorizados;\n- o caminho tem de começar pela pasta do dono atual do imóvel OU de membro ATIVO da conta dele\n (porta `allowedImageOwners`, por imóvel, erro = null) E a referência tem de estar nas\n colunas do próprio imóvel (hero_image_url, gallery_images, theme_images);\n- qualquer falha (validação, RPC, storage) devolve `null`; nunca a URL crua nem token antigo;\n- `og_image` é rejeitada neste PR (a rota OG terá PR próprio).",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "9942c2bf74937d4c25dac6b65e5a0bb3"
   },
   {
     "doc_key": "rule:ImageFormat",
@@ -7294,15 +7303,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/plan-guard.server.ts",
     "audience": [],
     "content_hash": "e849061fb0a59522b74e7b88c070732d"
-  },
-  {
-    "doc_key": "rule:resolveGuideCovers",
-    "kind": "rule",
-    "title": "Regra — resolveGuideCovers",
-    "content": "Troca as capas do guia por URLs resolvidas. Mesmo formato e mesma ordem; referência não resolvida\n(não autorizada, inválida, storage fora do ar) vira `null`, nunca URL crua. Campos fora da lista\nfechada não são tocados.",
-    "source_path": "src/lib/images/guide-images.server.ts",
-    "audience": [],
-    "content_hash": "db10dc9183dadfad134e210db3e6b433"
   },
   {
     "doc_key": "rule:resolveParty",
@@ -12352,15 +12352,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/images/property-image-ports.server.ts",
     "audience": [],
     "content_hash": "bcd40d037f14a5f508034b6effe77ecf"
-  },
-  {
-    "doc_key": "rule:src/lib/images/property-image-resolver.server.ts:0",
-    "kind": "rule",
-    "title": "Regra em property-image-resolver.server.ts",
-    "content": "H5.2 — Resolvedor central de imagens de imóveis (1º PR: núcleo, sem leitores).\n\nContrato: auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md rev 2.4 (branch auditoria/h5-2-contrato).\nOráculo: auditoria/h5/ORACULO-H5-2.md rev 3.\n\nRegras centrais:\n- quem chama e para qual audiência vem SEMPRE do servidor: o contexto só é aceito se tiver\n sido criado pelas fábricas `callerFromSession`, `callerFromGuestGuide` ou\n `callerFromMcpCredential` (objeto montado à mão, vindo do corpo da requisição, é recusado);\n- a autorização roda ANTES de qualquer assinatura; o porto de assinatura só recebe caminhos\n de itens já autorizados;\n- o caminho tem de começar pela pasta do dono atual do imóvel OU de membro ATIVO da conta dele\n (porta `allowedImageOwners`, por imóvel, erro = null) E a referência tem de estar nas\n colunas do próprio imóvel (hero_image_url, gallery_images, theme_images);\n- qualquer falha (validação, RPC, storage) devolve `null`; nunca a URL crua nem token antigo;\n- `og_image` é rejeitada neste PR (a rota OG terá PR próprio).",
-    "source_path": "src/lib/images/property-image-resolver.server.ts",
-    "audience": [],
-    "content_hash": "c3f37d5d81310c5c4d9ab696f8906971"
   },
   {
     "doc_key": "rule:src/lib/listing-writeback.ts:2183",

@@ -54,11 +54,9 @@ function rebuild(value: unknown, path: (string | number)[], repl: Map<string, st
   return value;
 }
 
-/**
- * Troca as capas do guia por URLs resolvidas. Mesmo formato e mesma ordem; referência não resolvida
- * (não autorizada, inválida, storage fora do ar) vira `null`, nunca URL crua. Campos fora da lista
- * fechada não são tocados.
- */
+// Troca as capas do guia por URLs resolvidas. Mesmo formato e mesma ordem; referência não resolvida
+// (não autorizada, inválida, storage fora do ar) vira `null`, nunca URL crua. Campos fora da lista
+// fechada não são tocados.
 export async function resolveGuideCovers<T extends Record<string, unknown>>(
   value: T,
   ctx: { record: PropertyImageRecord; slug: string; previewProof: GuidePreviewProof | null; ports: ImageResolverPorts },

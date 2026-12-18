@@ -31,6 +31,7 @@ import { SearchMultiSelect, SelectField } from "@/components/onboarding/fields";
 import { ProviderMap } from "@/components/onboarding/ProviderMap";
 import { CopyValue } from "@/components/ds/CopyValue";
 import { GlassPopover } from "@/components/ds/GlassPopover";
+import { changeGuideSlug, GUIDE_SLUG_RE } from "@/lib/guide-slug.functions";
 import { getSetupPricing } from "@/lib/setup-pricing.functions";
 import { getProviderRoute, listProviderProperties, listSetupProviders, type SetupProvider } from "@/lib/setup-providers.functions";
 import {
@@ -1072,8 +1073,8 @@ function CalendarioDiarias({ item, onBack }: { item: SetupItem; onBack: () => vo
 /**
  * Guia do hóspede (mockup 9.7): situação do guia (Publicado ou Rascunho), endereço do link (clicar copia) e
  * "Visualizar guia", que abre o guia real em outra aba. Publicar usa a mesma rotina do checklist.
- * Editar o final do endereço (mockup) NÃO foi feito: trocar o endereço de um guia publicado quebra os links já
- * enviados e não existe redirecionamento de endereços antigos; fica como decisão do titular.
+ * O final do endereço é editável (decisão do titular, 18/12): o endereço antigo continua funcionando e redireciona
+ * para o novo, e um endereço antigo não pode ser usado por outro guia.
  */
 function GuiaHospede({ item, onBack }: { item: SetupItem; onBack: () => void }) {
   const qc = useQueryClient();
@@ -1082,7 +1083,6 @@ function GuiaHospede({ item, onBack }: { item: SetupItem; onBack: () => void }) 
   const [publishing, setPublishing] = React.useState(false);
   const published = item.checklist.guia === true;
   const path = item.slug ? `/g/${item.slug}` : "";
-  const full = item.slug && typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
   async function publicar() {
     setPublishing(true);
     try {
@@ -1104,7 +1104,7 @@ function GuiaHospede({ item, onBack }: { item: SetupItem; onBack: () => void }) 
           <b className="text-[13px]">{published ? "Publicado" : "Rascunho"}</b>
           {path ? <span className="ml-auto truncate text-[12px] text-muted-foreground">{path}</span> : null}
         </div>
-        {full ? <LockedValue title="Endereço do guia" value={full} copy /> : null}
+        {item.slug ? <GuideAddressField propertyId={item.id} slug={item.slug} origin={typeof window !== "undefined" ? window.location.origin : ""} /> : null}
         {!published ? (
           <PrimaryButton icon={Check} onClick={publicar} loading={publishing}>
             Publicar guia
@@ -1120,5 +1120,59 @@ function GuiaHospede({ item, onBack }: { item: SetupItem; onBack: () => void }) 
         secondary={<SecondaryButton outline icon={Check} onClick={onBack}>Voltar ao checklist</SecondaryButton>}
       />
     </>
+  );
+}
+
+
+/** Endereço do guia: o início é sempre o mesmo; só o final se edita (fundo branco = editável). Salvar troca e o antigo redireciona. */
+function GuideAddressField({ propertyId, slug, origin }: { propertyId: string; slug: string; origin: string }) {
+  const qc = useQueryClient();
+  const changeFn = useServerFn(changeGuideSlug);
+  const [value, setValue] = React.useState(slug);
+  const [saving, setSaving] = React.useState(false);
+  React.useEffect(() => setValue(slug), [slug]);
+  const next = value.trim().toLowerCase();
+  const valid = GUIDE_SLUG_RE.test(next);
+  const dirty = next !== slug;
+  async function salvar() {
+    if (!valid || !dirty) return;
+    setSaving(true);
+    try {
+      await changeFn({ data: { propertyId, slug: next } });
+      await qc.invalidateQueries({ queryKey: ["onboarding-setup-items"] });
+      toast.success("Endereço do guia atualizado. O endereço antigo continua funcionando.");
+    } catch (e) {
+      toast.error(friendlyErrorMessage(e, "Não foi possível trocar o endereço do guia agora. Tente de novo."));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <div className="grid gap-2">
+      <div className="flex h-[46px] min-w-0 items-center gap-1 rounded-[12px] bg-card px-3 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_10%,transparent)]">
+        <span className="shrink-0 text-[13px] text-muted-foreground">{origin.replace(/^https?:\/\//, "")}/g/</span>
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && void salvar()}
+          aria-label="Endereço do guia"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold underline decoration-foreground/40 underline-offset-4 outline-none"
+        />
+        <span title="É o link que o hóspede usa para abrir o guia do imóvel. Você pode editar o final do endereço; o início é sempre o mesmo. O endereço antigo continua funcionando." aria-label="Sobre o endereço do guia" role="img" className="shrink-0 text-muted-foreground">
+          <Info className="size-[15px]" />
+        </span>
+      </div>
+      {dirty ? (
+        <>
+          {!valid ? <p className="text-[12px] text-destructive">Use letras minúsculas, números e hífens (de 3 a 62 caracteres).</p> : null}
+          <SecondaryButton outline icon={Check} onClick={salvar} disabled={!valid || saving}>
+            Salvar endereço
+          </SecondaryButton>
+        </>
+      ) : null}
+    </div>
   );
 }
