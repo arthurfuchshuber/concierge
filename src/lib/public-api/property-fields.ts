@@ -24,8 +24,23 @@ export type ApiFieldDef = {
   /** `text`: coluna do imóvel (ausente = valor guardado na própria linha do Dossiê). */
   column?: string;
   valueType?: "text" | "bool" | "int";
+  /** Fase 55: número inteiro com limites (mesmos da tela e da gravação). */
+  min?: number;
+  max?: number;
+  step?: 1;
+  /** Fase 55: lista fechada de opções (campo sim/não ou de escolha do Dossiê). */
+  options?: Array<{ value: string; label: string }>;
   parts?: ApiFieldPart[];
 };
+
+/** Limite da gravação de número inteiro pela API (`write.server.ts`, `textValue`). */
+const API_INT_MAX = 999;
+const extrasOf = (col: { kind: string; options?: Array<{ value: string; label: string }>; min?: number; max?: number }) =>
+  col.kind === "int"
+    ? { min: col.min ?? 0, max: Math.min(col.max ?? API_INT_MAX, API_INT_MAX), step: 1 as const }
+    : col.options
+      ? { options: col.options }
+      : {};
 
 function build(): Map<string, ApiFieldDef> {
   const meta = new Map(PLAYBOOK_FIELDS.map((f) => [f.key, f]));
@@ -45,7 +60,7 @@ function build(): Map<string, ApiFieldDef> {
     const col = COLUMN_FIELDS[key];
     if (col) {
       if (BLOCKED_COLUMNS.has(col.column)) continue;
-      out.set(key, { ...base, kind: "text", column: col.column, valueType: col.kind === "bool" ? "bool" : col.kind === "int" ? "int" : "text" });
+      out.set(key, { ...base, kind: "text", column: col.column, valueType: col.kind === "bool" ? "bool" : col.kind === "int" ? "int" : "text", ...extrasOf(col) });
       continue;
     }
     if (LIST_FIELDS.has(key)) out.set(key, { ...base, kind: "list" });
@@ -101,6 +116,7 @@ function buildAccess(): Map<string, ApiFieldDef> {
       kind: "text",
       ...(col ? { column: col.column } : {}),
       valueType: col?.kind === "bool" ? "bool" : col?.kind === "int" ? "int" : "text",
+      ...(col ? extrasOf(col) : {}),
     });
   }
   return out;

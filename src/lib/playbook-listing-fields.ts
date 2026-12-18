@@ -1,5 +1,7 @@
 import { dynamicBlockOf, dynamicListingFields, effectiveListingSettings, isDynamicKey, LEAD_TIME_HOURS, MAX_DAYS_NOTICE, type DynamicBlock, type DynamicField, type FeeChargePeriod, type FeeChargeType, type ListingPatch } from "@/lib/listing-writeback";
 
+type Option = { value: string; label: string };
+
 /** Editable projections of raw_settings, never independent property copies. */
 export const PLAYBOOK_LISTING_FIELDS = [
   { key: "animais_de_estimacao", label: "Animais de estimação", group: "guest_controls", setting: "allows_pets_as_host", kind: "boolean" },
@@ -7,12 +9,21 @@ export const PLAYBOOK_LISTING_FIELDS = [
   { key: "bebes_permitidos", label: "Bebês", group: "guest_controls", setting: "allows_infants_as_host", kind: "boolean" },
   { key: "fumar", label: "Fumar", group: "guest_controls", setting: "allows_smoking_as_host", kind: "boolean" },
   { key: "festas_e_eventos", label: "Festas e eventos", group: "guest_controls", setting: "allows_events_as_host", kind: "boolean" },
-  { key: "limite_de_pets", label: "Máximo de animais de estimação", group: "guest_controls", setting: "pet_capacity", kind: "integer" },
-  { key: "estadia_minima", label: "Estadia mínima (noites)", group: "availability", setting: "default_min_nights", kind: "integer" },
-  { key: "estadia_maxima", label: "Estadia máxima (noites)", group: "availability", setting: "default_max_nights", kind: "integer" },
+  // Limites (Fase 55): animais 0 a 1000; estadia 1 a 1125 noites (1125 é o máximo do Airbnb e o valor padrão de vários
+  // anúncios). São os mesmos que `buildWriteback` confere antes de enviar.
+  { key: "limite_de_pets", label: "Máximo de animais de estimação", group: "guest_controls", setting: "pet_capacity", kind: "integer", min: 0, max: 1000 },
+  { key: "estadia_minima", label: "Estadia mínima (noites)", group: "availability", setting: "default_min_nights", kind: "integer", min: 1, max: 1125 },
+  { key: "estadia_maxima", label: "Estadia máxima (noites)", group: "availability", setting: "default_max_nights", kind: "integer", min: 1, max: 1125 },
 ] as const;
 
-type Option = { value: string; label: string };
+/** Opções das regras sim/não do anúncio (animais, crianças, bebês, fumar, festas). */
+export const LISTING_BOOL_OPTIONS: Option[] = [{ value: "true", label: "Permitido" }, { value: "false", label: "Não permitido" }];
+/** Opções dos campos sim/não descobertos sozinhos no anúncio. */
+export const DYNAMIC_BOOL_OPTIONS: Option[] = [{ value: "true", label: "Sim" }, { value: "false", label: "Não" }];
+
+/** Teto dos valores em dinheiro editados no Dossiê (mesmo da validação do envio). */
+const MONEY_MAX = 100000;
+
 /**
  * Demais dados do anúncio que o Airbnb aceita receber (15/12/2026): taxas, caução, hóspedes incluídos, preparação
  * entre reservas, antecedência, janela e reserva instantânea. Preço Básico e diárias NÃO entram: são da ferramenta
@@ -144,8 +155,9 @@ export function dynamicFeeLabel(feeType: string): string {
 export const DYN_FIELD_OBS = "Campo que o Airbnb expõe no anúncio, identificado automaticamente. Editar aqui altera o anúncio; o valor só vale depois de confirmado pelo Airbnb. A IA deve usar só como referência do que está configurado.";
 
 /** Linhas dinâmicas prontas para a tela: `raw` é o valor para o editor, `text` o que aparece na linha. */
-export function dynamicListingRows(settings: unknown): Array<{ id: string; label: string; raw: string; text: string; edit: "bool" | "int" | "text"; obs: string }> {
-  const out: Array<{ id: string; label: string; raw: string; text: string; edit: "bool" | "int" | "text"; obs: string }> = [];
+export type DynamicListingRow = { id: string; label: string; raw: string; text: string; edit: "bool" | "int" | "text"; obs: string; options?: Option[]; min?: number; max?: number };
+export function dynamicListingRows(settings: unknown): DynamicListingRow[] {
+  const out: DynamicListingRow[] = [];
   for (const f of dynamicListingFields(settings) as DynamicField[]) {
     const v = f.value;
     const raw = v === null ? "" : String(v);
@@ -153,6 +165,7 @@ export function dynamicListingRows(settings: unknown): Array<{ id: string; label
       id: dynamicFieldRowId(f), label: dynamicFieldLabel(f.key), raw,
       text: typeof v === "boolean" ? (v ? "Sim" : "Não") : raw,
       edit: typeof v === "boolean" ? "bool" : "text", obs: DYN_FIELD_OBS,
+      ...(typeof v === "boolean" ? { options: DYNAMIC_BOOL_OPTIONS } : {}),
     });
   }
   const pricing = asObject(asObject(settings)?.["pricing_setting"]);
@@ -164,7 +177,7 @@ export function dynamicListingRows(settings: unknown): Array<{ id: string; label
     out.push({
       id: dynamicFeeRowId(type), label: dynamicFeeLabel(type), raw: String(amount),
       text: fee["amount_type"] === "percent" ? `${amount}%` : `${brl(amount, currency)} ${period}`,
-      edit: "int", obs: FEE_OBS,
+      edit: "int", obs: FEE_OBS, min: 0, max: MONEY_MAX,
     });
   }
   return out;
@@ -177,6 +190,15 @@ export function dynamicListingRows(settings: unknown): Array<{ id: string; label
  */
 export function listingRowAlwaysVisible(row: { id: string; edit: unknown }): boolean {
   return !!row.edit && !!listingField(row.id);
+}
+
+/**
+ * Limites do contador numérico de uma linha extra (Fase 55): taxas e caução 0 a 100.000; hóspedes incluídos 1 a 100 e
+ * valor por hóspede adicional 0 a 300 (faixas que `buildWriteback` confere antes de enviar ao Airbnb).
+ */
+export function listingExtraLimits(field: ListingExtraField): { min: number; max: number } {
+  if (field.source === "pricing") return field.setting === "guests_included" ? { min: 1, max: 100 } : { min: 0, max: 300 };
+  return { min: 0, max: MONEY_MAX };
 }
 
 export function listingExtraField(rowId: string): ListingExtraField | undefined {
@@ -242,9 +264,10 @@ function extraFieldPatch(field: ListingExtraField, draft: string): ListingPatch 
   }
   if (!/^\d+$/.test(draft)) throw new Error("Informe um número inteiro, sem centavos.");
   const value = Number(draft);
-  if (!Number.isSafeInteger(value) || value > 100000) throw new Error("Informe um número entre 0 e 100000.");
+  const { min, max } = listingExtraLimits(field);
+  if (field.source === "pricing" && field.setting === "guests_included" && value < 1) throw new Error("Informe pelo menos 1 hóspede.");
+  if (!Number.isSafeInteger(value) || value < min || value > max) throw new Error(`Informe um número entre ${min} e ${max}.`);
   if (field.source === "fee") return { fees: [{ fee_type: field.fee, amount: value }] };
-  if (field.setting === "guests_included" && value < 1) throw new Error("Informe pelo menos 1 hóspede.");
   return { extra_guest: { [field.setting]: value } };
 }
 
@@ -317,7 +340,7 @@ export function listingFieldPatch(rowId: string, draft: string): ListingPatch {
   if (dyn?.kind === "dynamic_fee") {
     if (!/^\d+$/.test(draft)) throw new Error("Informe um número inteiro, sem centavos.");
     const amount = Number(draft);
-    if (!Number.isSafeInteger(amount) || amount > 100000) throw new Error("Informe um número entre 0 e 100000.");
+    if (!Number.isSafeInteger(amount) || amount > MONEY_MAX) throw new Error(`Informe um número entre 0 e ${MONEY_MAX}.`);
     return { fees: [{ fee_type: dyn.fee, amount }] };
   }
   const extra = listingExtraField(rowId);
@@ -332,8 +355,8 @@ export function listingFieldPatch(rowId: string, draft: string): ListingPatch {
     if (!/^\d+$/.test(draft)) throw new Error("Informe um número inteiro.");
     value = Number(draft);
     // Estadia: 1 a 1125 noites (1125 é o máximo do Airbnb e o valor padrão de vários anúncios; o teto antigo de
-    // 1000 impedia regravar o próprio valor do canal). Animais: 0 a 1000.
-    const [minimum, maximum] = field.group === "availability" ? [1, 1125] : [0, 1000];
+    // 1000 impedia regravar o próprio valor do canal). Animais: 0 a 1000. Limites declarados no próprio campo.
+    const [minimum, maximum] = "min" in field ? [field.min, field.max] : [0, 1000];
     if (!Number.isSafeInteger(value) || value < minimum || value > maximum)
       throw new Error(`Informe um número entre ${minimum} e ${maximum}.`);
   }

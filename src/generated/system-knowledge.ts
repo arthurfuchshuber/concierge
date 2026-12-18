@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T18:28:03.644Z";
+export const GENERATED_AT = "2026-12-18T19:06:24.661Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2758,6 +2758,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
     "audience": [],
     "content_hash": "5980a6e4e99217ed07eba1f83e60ab1c"
+  },
+  {
+    "doc_key": "rule:dynamicLabelPt",
+    "kind": "rule",
+    "title": "Regra — dynamicLabelPt",
+    "content": "Rótulo em português de um fato `extra_*` para a TELA (Fase 55): frase conhecida ou tradução palavra a palavra;\n`null` quando alguma palavra não tem tradução (a tela então usa um rótulo genérico, nunca texto em inglês).",
+    "source_path": "src/lib/airbnb-host-api.ts",
+    "audience": [],
+    "content_hash": "3ba27b1f3ba78d1f95090e007d647286"
   },
   {
     "doc_key": "rule:earliestCleaningQ",
@@ -9231,7 +9240,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8d4705288afa3ec476b79119186aeb4c"
   },
   {
-    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:12225",
+    "doc_key": "rule:src/components/playbook/DossierFieldControls.tsx:0",
+    "kind": "rule",
+    "title": "Regra em DossierFieldControls.tsx",
+    "content": "CONTROLES DE EDIÇÃO DO DOSSIÊ (Fase 55, 18/12/2026).\n\n - `NumberStepperField`: quantidade inteira (animais, noites, hóspedes, taxas) com [-] valor [+]. O valor do meio\n continua digitável; os botões param no piso e no teto do campo. Nunca uma caixa de texto solta.\n - `ChoiceField`: campo de lista fechada. Até 4 opções curtas viram botões de etiqueta em UMA linha com rolagem\n (`ds-segmented`, radiogroup); listas maiores ou rótulos longos viram lista suspensa COM BUSCA (regra do titular:\n todo dropdown do sistema tem campo de busca; 5 itens visíveis, barra de rolagem visível acima disso).",
+    "source_path": "src/components/playbook/DossierFieldControls.tsx",
+    "audience": [],
+    "content_hash": "aeb8ef6876f8c35b3503c9ceafb83748"
+  },
+  {
+    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:12319",
     "kind": "rule",
     "title": "Regra em PlaybookPage.tsx",
     "content": "DOSSIÊ SEM CAMPOS VAZIOS (24/10/2026): campo manual opcional sem valor não aparece.\nSó os campos-padrão abaixo ficam sempre visíveis; os demais entram pelo\n\"Adicionar campo\" da seção e somem de novo quando o valor é excluído.",
@@ -12786,6 +12804,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1b6493972c6abef67000f6d364645e7a"
   },
   {
+    "doc_key": "rule:src/lib/playbook-build.ts:3475",
+    "kind": "rule",
+    "title": "Regra em playbook-build.ts",
+    "content": "Fase 55 (18/12/2026): lista fechada de opções do campo (escolha, sim/não, enum do anúncio). Com opções, a tela\nNUNCA mostra caixa de texto livre: botões de etiqueta (2 a 4 opções curtas) ou lista com busca.",
+    "source_path": "src/lib/playbook-build.ts",
+    "audience": [],
+    "content_hash": "210a4046846640885f98db476f8302ee"
+  },
+  {
     "doc_key": "rule:src/lib/playbook-bulk.ts:0",
     "kind": "rule",
     "title": "Regra em playbook-bulk.ts",
@@ -12793,6 +12820,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/playbook-bulk.ts",
     "audience": [],
     "content_hash": "6de6c3cde4b1a6535c683e3e5b247e4c"
+  },
+  {
+    "doc_key": "rule:src/lib/playbook-residual-facts.ts:0",
+    "kind": "rule",
+    "title": "Regra em playbook-residual-facts.ts",
+    "content": "MATERIALIZAÇÃO UNIVERSAL DOS FATOS DO ANÚNCIO NO DOSSIÊ (Fase 55, 18/12/2026). Puro.\n\nTodo fato que o anúncio traz (Channex, API do anfitrião, página pública) e que ainda não aparece em nenhuma linha\ndo Dossiê vira linha SOMENTE LEITURA, na seção que o assunto indica. Nada fica escondido no JSON bruto.\n\nRegras:\n - fato já mostrado por linhas próprias (horários, regras estruturadas, comodidades por grupo, mensagem de reserva…)\n não se repete; nos demais, cada linha do fato que já aparece numa linha do Dossiê é retirada e só o RESTO vira\n linha (sem duplicar o que a pessoa já vê);\n - credencial nunca vira linha (D9): chave ou linha com senha, PIN, código de acesso/porta/portão/fechadura sai;\n - rótulo sempre em português: fato `extra_*` sem tradução completa sai como \"Outro dado do anúncio\";\n - audiência: a mesma que a IA já usa para o fato (`listingFactAudience`);\n - a IA (montagem sem `screen`) já recebe TODOS os fatos do anúncio direto (`normalizePropertyDossier`, item 2):\n ali só entram, como antes da Fase 55, os `extra_channex_*` de calendário/estadia/preço/taxa, para a procedência\n e a deduplicação do que a IA lê não mudarem;\n \"Diária base\"/\"Diária de fim de semana\" (Preço Básico, só na tela) ficam como Equipe Interna, que a IA não lê.",
+    "source_path": "src/lib/playbook-residual-facts.ts",
+    "audience": [],
+    "content_hash": "f09b82f6c37a4bd3cf14461841d4d114"
   },
   {
     "doc_key": "rule:src/lib/playbook.functions.ts:3542",

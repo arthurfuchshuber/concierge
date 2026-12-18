@@ -1,4 +1,4 @@
-import { LISTING_EXTRA_REPLACES, PLAYBOOK_LISTING_EXTRA_FIELDS, PLAYBOOK_LISTING_FIELDS, dynamicListingRows, listingExtraRaw, listingExtraText, listingFieldValue } from "@/lib/playbook-listing-fields";
+import { LISTING_BOOL_OPTIONS, LISTING_EXTRA_REPLACES, PLAYBOOK_LISTING_EXTRA_FIELDS, PLAYBOOK_LISTING_FIELDS, dynamicListingRows, listingExtraLimits, listingExtraRaw, listingExtraText, listingFieldValue } from "@/lib/playbook-listing-fields";
 import {
   AUDIENCE_LABEL,
   CUSTOM_OBS,
@@ -9,11 +9,9 @@ import {
 } from "@/lib/playbook-catalog";
 import { partsFor, partsFromProperty } from "@/lib/playbook-parts";
 import { floorLabel, spotsLabel, cleanLocationText } from "@/lib/property-location";
-import { dynamicFactAudience } from "@/lib/airbnb-host-api";
 import { dynamicListingFields } from "@/lib/listing-writeback";
+import { residualListingRows } from "@/lib/playbook-residual-facts";
 
-/** Chaves `extra_channex_*` que viram linha do Dossiê: calendário, estadia, preços e taxas. O resto fica só nos fatos. */
-const USEFUL_CHANNEX_EXTRA = /day_of_week|turnover|nights|stay|lead_time|notice|availability|calendar|restriction|price|pricing|fee|discount|deposit|los_/i;
 
 /**
  * PLAYBOOK DO IMÓVEL — monta as linhas a partir do cadastro (puro, testável).
@@ -63,7 +61,10 @@ export type PlaybookEntry = {
   section_num: number | null;
 };
 
-export type EditKind = "text" | "textarea" | "int" | "bool" | "access" | "parts";
+export type EditKind = "text" | "textarea" | "int" | "bool" | "access" | "parts" | "choice";
+
+/** Opção canônica de um campo de escolha (valor enviado + rótulo em português). */
+export type RowOption = { value: string; label: string };
 
 export type PlaybookRow = {
   /** Identificador estável da linha: f:<campo> · faq:<id> · prov:<id> · custom:<id> */
@@ -86,6 +87,14 @@ export type PlaybookRow = {
   guideField?: boolean;
   /** Campos compostos (opção B): valores atuais de cada parte, como texto. */
   parts?: Record<string, string>;
+  /**
+   * Fase 55 (18/12/2026): lista fechada de opções do campo (escolha, sim/não, enum do anúncio). Com opções, a tela
+   * NUNCA mostra caixa de texto livre: botões de etiqueta (2 a 4 opções curtas) ou lista com busca.
+   */
+  options?: RowOption[];
+  /** Limites do contador numérico (`edit: "int"`): piso e teto aceitos pelo destino do valor. */
+  min?: number;
+  max?: number;
 };
 
 export type PlaybookSectionData = { id: string; num: number; rows: PlaybookRow[] };
@@ -97,16 +106,23 @@ export const CREDENTIAL_ENTRY_KEY_PREFIX = "custom:cred:";
 const CUSTOM_SECRET_OBS = "Credencial cadastrada pela equipe. A IA nunca lê o valor: só sabe que existe e o entrega ao hóspede pela janela de 24 h antes do check-in até a saída, com os mesmos vetos das demais senhas.";
 
 /** Colunas do imóvel que o Playbook edita (manual) — chave do campo → coluna. */
-export const COLUMN_FIELDS: Record<string, { column: string; kind: EditKind }> = {
+export const COLUMN_FIELDS: Record<string, { column: string; kind: Exclude<EditKind, "choice">; options?: RowOption[]; min?: number; max?: number }> = {
   link_do_mapa: { column: "maps_url", kind: "text" },
   link_mapa_garagem: { column: "garage_maps_url", kind: "text" },
   como_chegar: { column: "address_note", kind: "textarea" },
   ponto_da_porta: { column: "lock_label", kind: "text" },
   codigo_da_porta: { column: "lock_code", kind: "text" },
   instrucoes_da_porta: { column: "lock_instructions", kind: "textarea" },
-  imovel_em_condominio: { column: "in_condominium", kind: "bool" },
-  maximo_de_veiculos: { column: "vehicles_max", kind: "int" },
-  modo_de_acesso: { column: "access_mode", kind: "access" },
+  imovel_em_condominio: {
+    column: "in_condominium", kind: "bool",
+    options: [{ value: "false", label: "Não · casa independente, sem portaria" }, { value: "true", label: "Sim · em condomínio" }],
+  },
+  // 0 a 999: mesmo limite da gravação pela API pública (`write.server.ts`).
+  maximo_de_veiculos: { column: "vehicles_max", kind: "int", min: 0, max: 999 },
+  modo_de_acesso: {
+    column: "access_mode", kind: "access",
+    options: [{ value: "public", label: "Público · sem fechadura eletrônica" }, { value: "pin", label: "Com código (PIN)" }],
+  },
   ponto_de_acesso: { column: "gate_label", kind: "text" },
   codigo_do_portao: { column: "gate_code", kind: "text" },
   instrucoes_do_portao: { column: "gate_instructions", kind: "textarea" },
@@ -523,6 +539,9 @@ export function buildPlaybook(src: PlaybookSource): PlaybookSectionData[] {
       removesRow: false,
       guideField: !!col || isList || isParts,
       ...(isParts ? { parts: partsFromProperty(meta.key, p) } : {}),
+      ...(col?.options ? { options: col.options } : {}),
+      ...(col?.min !== undefined ? { min: col.min } : {}),
+      ...(col?.max !== undefined ? { max: col.max } : {}),
     });
   }
 
@@ -543,6 +562,7 @@ export function buildPlaybook(src: PlaybookSource): PlaybookSectionData[] {
           obs: "Regra estruturada do anúncio. Usar o valor confirmado, sem presumir permissões quando não informado.",
           edit: src.listingEditable ? (field.kind === "boolean" ? "bool" : "int") : null,
           deletable: false, removesRow: false, guideField: src.listingEditable === true,
+          ...(field.kind === "boolean" ? { options: LISTING_BOOL_OPTIONS } : { min: field.min, max: field.max }),
         });
       }
     }
@@ -570,8 +590,9 @@ export function buildPlaybook(src: PlaybookSource): PlaybookSectionData[] {
       const row: PlaybookRow = {
         id, label: field.label, raw, value: raw ? text : EMPTY_TEXT, empty: !raw, secret: false, copy: false,
         au: (entryByKey.get(id)?.custom_audience as Audience | null | undefined) || "P", note: noteOf(id), obs: field.obs,
-        edit: src.listingEditable ? (field.kind === "text" ? "textarea" : field.kind === "choice" ? "text" : "int") : null,
+        edit: src.listingEditable ? (field.kind === "text" ? "textarea" : field.kind === "choice" ? "choice" : "int") : null,
         deletable: false, removesRow: false, guideField: src.listingEditable === true,
+        ...(field.kind === "choice" ? { options: field.options } : field.kind === "text" ? {} : listingExtraLimits(field)),
       };
       const host = sections.find((sec) => sec.rows.some((r) => r.id === id));
       // Sem o dado estruturado, a linha antiga (texto lido do anúncio) continua como estava.
@@ -586,28 +607,9 @@ export function buildPlaybook(src: PlaybookSource): PlaybookSectionData[] {
         id: d.id, label: d.label, raw: d.raw, value: d.raw ? d.text : EMPTY_TEXT, empty: !d.raw, secret: false, copy: false,
         au: (entryByKey.get(d.id)?.custom_audience as Audience | null | undefined) || "P", note: noteOf(d.id), obs: d.obs,
         edit: src.listingEditable ? d.edit : null, deletable: false, removesRow: false, guideField: src.listingEditable === true,
+        ...(d.options ? { options: d.options } : {}), ...(d.min !== undefined ? { min: d.min, max: d.max } : {}),
       });
     }
-  }
-
-  // Dados do canal descobertos sozinhos (`extra_channex_*`) úteis à operação (restrições de calendário, preços e
-  // taxas, estadia): linhas somente leitura na seção 4. Vazio não vira linha; credenciais já ficam fora na descoberta.
-  // O que já ganhou linha editável (campo dinâmico do anúncio) não se repete aqui como somente leitura.
-  const DYN_PATH = { pricing: "pricing_setting", availability: "availability_rule", booking: "booking_setting", guest: "booking_setting_guest_controls" } as const;
-  const dynCovered = new Set(
-    (src.listingSettings ? dynamicListingFields(src.listingSettings) : []).flatMap((d) => [`extra_channex_${DYN_PATH[d.block]}_${d.key}`, `extra_channex_live_listing_${DYN_PATH[d.block]}s_${d.key}`]),
-  );
-  for (const f of src.listingFacts ?? []) {
-    if (!f.key.startsWith("extra_channex_") || !USEFUL_CHANNEX_EXTRA.test(f.key) || dynCovered.has(f.key)) continue;
-    const raw = f.content.trim();
-    if (!raw) continue;
-    const id = `f:${f.key}`;
-    put(4, {
-      id, label: f.title.replace(/\s*\(Channex\)\s*$/i, "").trim() || "Dado do anúncio", value: raw, raw, empty: false,
-      secret: false, copy: false, au: dynamicFactAudience(f.key), note: noteOf(id),
-      obs: "Valor do anúncio, somente leitura. Dado do canal lido automaticamente; a IA deve usar só como referência do que está configurado no anúncio.",
-      edit: null, deletable: false, removesRow: false,
-    });
   }
 
   // FAQs (seção 6, "FAQ & Contatos") — uma linha por pergunta cadastrada.
@@ -675,6 +677,22 @@ export function buildPlaybook(src: PlaybookSource): PlaybookSectionData[] {
         removesRow: true,
       });
     });
+
+  // MATERIALIZAÇÃO UNIVERSAL (Fase 55, 18/12/2026, substitui o filtro antigo de `extra_channex_*`): todo fato do anúncio
+  // (Channex, API do anfitrião, página pública) cujo conteúdo ainda não aparece em nenhuma linha vira linha somente
+  // leitura na seção que o assunto indica (roda por último: compara com TODAS as linhas, inclusive as criadas à mão). O que já ganhou linha editável (campo dinâmico do anúncio) não se repete.
+  // Credenciais nunca viram linha (D9). A tela é a montagem com as configurações do anúncio; a da IA (sem elas) fica
+  // como antes, porque a IA já recebe todos os fatos direto. Regras em `playbook-residual-facts.ts`.
+  const DYN_PATH = { pricing: "pricing_setting", availability: "availability_rule", booking: "booking_setting", guest: "booking_setting_guest_controls" } as const;
+  const dynCovered = new Set(
+    (src.listingSettings ? dynamicListingFields(src.listingSettings) : []).flatMap((d) => [`extra_channex_${DYN_PATH[d.block]}_${d.key}`, `extra_channex_live_listing_${DYN_PATH[d.block]}s_${d.key}`]),
+  );
+  for (const r of residualListingRows(src.listingFacts ?? [], sections.flatMap((sec) => sec.rows), dynCovered, { screen: !!src.listingSettings })) {
+    put(r.section, {
+      id: r.id, label: r.label, value: r.value, raw: r.value, empty: false, secret: false, copy: false, au: r.au,
+      note: noteOf(r.id), obs: r.obs, edit: null, deletable: false, removesRow: false,
+    });
+  }
 
   return sections;
 }

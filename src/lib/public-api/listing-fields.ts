@@ -12,6 +12,9 @@ import {
   dossierListingSettings,
   dynamicListingRow,
   dynamicListingRows,
+  DYNAMIC_BOOL_OPTIONS,
+  LISTING_BOOL_OPTIONS,
+  listingExtraLimits,
   listingExtraRaw,
   listingFieldValue,
   PLAYBOOK_LISTING_EXTRA_FIELDS,
@@ -28,6 +31,10 @@ export type ApiListingField = {
   kind: ApiListingKind;
   value: boolean | number | string | null;
   options?: Array<{ value: string; label: string }>;
+  /** Fase 55: limites do número inteiro (quantidade ou valor sem centavos); sobe e desce de 1 em 1. */
+  min?: number;
+  max?: number;
+  step?: 1;
   /** O anúncio aceita alteração agora (conectado e sem pausa). */
   editable: boolean;
   /** Mexe no que o hóspede paga: alterar exige `finance:write`. */
@@ -43,21 +50,23 @@ export function apiListingFields(rawSettings: unknown, editable: boolean, checko
   const out: ApiListingField[] = [];
   const base = { section: 4, type: "listing" as const, editable };
   for (const f of PLAYBOOK_LISTING_FIELDS) {
-    out.push({ ...base, field: f.key, label: f.label, kind: f.kind === "boolean" ? "bool" : "int", value: listingFieldValue(settings, `f:${f.key}`), money: false });
+    const value = listingFieldValue(settings, `f:${f.key}`);
+    if (f.kind === "boolean") out.push({ ...base, field: f.key, label: f.label, kind: "bool", value, options: LISTING_BOOL_OPTIONS, money: false });
+    else out.push({ ...base, field: f.key, label: f.label, kind: "int", value, min: f.min, max: f.max, step: 1, money: false });
   }
   for (const f of PLAYBOOK_LISTING_EXTRA_FIELDS) {
     const raw = listingExtraRaw(settings, f);
     const money = f.source === "fee" || f.source === "pricing";
     if (f.kind === "choice") out.push({ ...base, field: f.key, label: f.label, kind: "choice", value: raw || null, options: f.options, money });
     else if (f.kind === "text") out.push({ ...base, field: f.key, label: f.label, kind: "text", value: raw || null, money });
-    else out.push({ ...base, field: f.key, label: f.label, kind: f.kind === "money" ? "money" : "int", value: numOrNull(raw), money });
+    else out.push({ ...base, field: f.key, label: f.label, kind: f.kind === "money" ? "money" : "int", value: numOrNull(raw), ...listingExtraLimits(f), step: 1, money });
   }
   for (const d of dynamicListingRows(settings)) {
     const ref = dynamicListingRow(d.id);
     const money = ref?.kind === "dynamic_fee" || (ref?.kind === "dynamic" && ref.block === "pricing");
     const field = d.id.slice(2);
-    if (d.edit === "bool") out.push({ ...base, field, label: d.label, kind: "bool", value: d.raw === "" ? null : d.raw === "true", money });
-    else if (d.edit === "int") out.push({ ...base, field, label: d.label, kind: "money", value: numOrNull(d.raw), money });
+    if (d.edit === "bool") out.push({ ...base, field, label: d.label, kind: "bool", value: d.raw === "" ? null : d.raw === "true", options: DYNAMIC_BOOL_OPTIONS, money });
+    else if (d.edit === "int") out.push({ ...base, field, label: d.label, kind: "money", value: numOrNull(d.raw), min: d.min, max: d.max, step: 1, money });
     else out.push({ ...base, field, label: d.label, kind: "text", value: d.raw || null, money });
   }
   out.push({ ...base, section: 2, field: LISTING_CHECKOUT_TASKS_KEY, label: "Tarefas de check-out do anúncio", kind: "list", value: checkoutTasks, money: false });
@@ -72,6 +81,8 @@ export function listingDraft(field: ApiListingField, value: unknown): string {
   }
   if (field.kind === "int" || field.kind === "money") {
     if (typeof value !== "number" || !Number.isInteger(value) || value < 0) throw new Error('O campo "value" deve ser um número inteiro, sem centavos.');
+    if ((field.min !== undefined && value < field.min) || (field.max !== undefined && value > field.max))
+      throw new Error(`O campo "value" deve ficar entre ${field.min ?? 0} e ${field.max ?? value}.`);
     return String(value);
   }
   if (field.kind === "list") {
@@ -81,6 +92,7 @@ export function listingDraft(field: ApiListingField, value: unknown): string {
   }
   if (field.kind === "choice") {
     if (typeof value !== "string" && typeof value !== "number") throw new Error('O campo "value" deve ser uma das opções.');
+    if (field.options && !field.options.some((o) => o.value === String(value))) throw new Error('O campo "value" deve ser uma das opções.');
     return String(value);
   }
   if (value == null) return "";
