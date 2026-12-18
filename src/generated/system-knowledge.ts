@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T19:08:37.558Z";
+export const GENERATED_AT = "2026-12-18T20:39:54.880Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4936,6 +4936,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb-account.functions.ts",
     "audience": [],
     "content_hash": "fee189785d188e0c5037350222e85248"
+  },
+  {
+    "doc_key": "rule:MASK_WORDS",
+    "kind": "rule",
+    "title": "Regra — MASK_WORDS",
+    "content": "Valor de credencial que é MÁSCARA ou PLACEHOLDER do cadastro (incidente de 18/12/2026: o hóspede recebeu \"Código da\nPorta: [redacted]\" porque o campo do imóvel guardava esse texto). Detecção só ESTRUTURAL, nunca por comparação com\num valor real: sem letra nem dígito; texto inteiro entre colchetes/chaves/ângulos; só repetição de x, *, •, #, _ ou -;\nou uma palavra-máscara conhecida sozinha. Códigos curtos legítimos (0000, 1234, A1) NUNCA são placeholder.\nUm valor placeholder conta como NÃO cadastrado: nada é entregue e a equipe é avisada pelos caminhos já existentes.",
+    "source_path": "src/lib/guest-ai/credential-value.ts",
+    "audience": [],
+    "content_hash": "652205d7467364d779f690318362801c"
   },
   {
     "doc_key": "rule:matchProperties",
@@ -14332,6 +14341,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/listing-writeback.ts",
     "audience": [],
     "content_hash": "749c2961a271c7abc5158671ab15a07d"
+  },
+  {
+    "doc_key": "rule:withoutPlaceholderValues",
+    "kind": "rule",
+    "title": "Regra — withoutPlaceholderValues",
+    "content": "Cópia das credenciais SEM os valores que são máscara/placeholder (fronteira de ENTREGA: vale mesmo que a leitura do\ncadastro tenha deixado passar). Valor placeholder = não cadastrado. Nunca inventa nem substitui valor.",
+    "source_path": "src/lib/guest-ai/credential-value.ts",
+    "audience": [],
+    "content_hash": "e76cd7a77a4f3dad07740df7b76b4d27"
   },
   {
     "doc_key": "rule:withPets",
