@@ -389,7 +389,7 @@ PATCH altera só o que for enviado (`direction`, `description`, `amount`, `due_d
 
 ### Atendimento
 - `GET /conversations?status=ai|needs_human|assigned|resolved`: conversas dos imóveis da chave, com canal e situação.
-- `GET /conversations/{id}/messages`: mensagens, da mais recente para a mais antiga. O texto é o que foi dito na conversa, inclusive códigos que tenham sido enviados ao hóspede.
+- `GET /conversations/{id}/messages`: mensagens, da mais recente para a mais antiga. O leitor da tela (`getHandoffConversation`) não traz mais a foto do imóvel (`hero_image_url` e `gallery_images` removidos em 18/12/2026): a foto vem de `getPropertyCovers`, que exige `properties:read`. O texto é o que foi dito na conversa, inclusive códigos que tenham sido enviados ao hóspede.
 - `POST /conversations/{id}/messages` com `{ "text", "internal_note": false }`: envia ao hóspede pelo canal da conversa, como uma resposta da equipe (a IA pausa nessa conversa, como quando alguém da equipe responde). Com `internal_note: true` grava só uma nota interna.
 
 ### Acessos do imóvel (senhas, códigos, Wi-Fi)
