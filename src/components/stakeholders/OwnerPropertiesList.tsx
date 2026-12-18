@@ -66,6 +66,7 @@ import { ClampName } from "@/components/ui/clamp-name";
 import { getPendingFullConnections } from "@/lib/channex-full-connect.functions";
 import type { PropertyConnectionRow } from "@/lib/property-connection";
 import { useRestorableState } from "@/lib/window-restore";
+import { useCoverUrlsById } from "./useCoverUrlsById";
 import { MiniSwitch } from "@/components/admin-pages/admin-mobile-ui";
 import { bulkUpdateProperties } from "@/lib/properties.functions";
 
@@ -122,6 +123,8 @@ export function OwnerPropertiesList({
   const { impersonation } = useImpersonation();
   const accountOwnerId = impersonation?.userId ?? null;
   const qc = useQueryClient();
+  // Fotos pelo servidor (getPropertyCovers, 15 min): um pedido com os ids únicos e ordenados; os dois diálogos recebem do pai.
+  const coverUrlsOf = useCoverUrlsById(useMemo(() => properties.map((p) => p.id), [properties]));
   const retryChatFn = useServerFn(retryAirbnbChat);
   async function retryChat(propertyId: string) {
     setMenuId(null);
@@ -564,7 +567,7 @@ export function OwnerPropertiesList({
                 className={`${PANEL_SHELL} flex h-[96px] min-w-0 cursor-pointer overflow-hidden transition-all`}
               >
                 <span className="relative w-24 shrink-0 overflow-hidden bg-foreground/[0.05] text-muted-foreground">
-                  <CoverImage urls={[p.hero_image_url, ...(p.gallery_images ?? [])]} />
+                  <CoverImage urls={coverUrlsOf(p.id)} />
                   {!p.active && dismissedIds.has(p.id) ? (
                     <span className="absolute inset-x-2 bottom-2 inline-flex h-5 items-center justify-center whitespace-nowrap rounded-full bg-background/80 px-1 text-[10px] font-bold text-muted-foreground backdrop-blur-sm">
                       Não sincronizar
@@ -758,6 +761,7 @@ export function OwnerPropertiesList({
       <AirbnbAccountFlow request={flow} onClose={() => setFlowKey(null)} />
       <PropertyInstructionsDialog
         property={items.find((i) => i.id === instr?.id) ?? null}
+        coverUrls={coverUrlsOf(instr?.id)}
         kind={instr?.kind ?? "checkin"}
         ownerName={(() => {
           const it = items.find((i) => i.id === instr?.id);
@@ -767,6 +771,7 @@ export function OwnerPropertiesList({
       />
       <PropertyInfoDialog
         property={infoItem ?? null}
+        coverUrls={coverUrlsOf(infoItem?.id)}
         ownerName={
           infoItem?.owner ? String(infoItem.owner.trade_name || infoItem.owner.name || "") : ""
         }

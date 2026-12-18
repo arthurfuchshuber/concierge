@@ -67,7 +67,7 @@ export const runListStakeholders = createServerOnlyFn(async (data: ReturnType<ty
         ? await supabase
             .from("properties")
             .select(
-              "id, name, slug, city, state, owner_contact_id, hero_image_url, gallery_images, address, lat, lng, maps_url, wifi_ssid, wifi_password, lock_code, lock_label, gate_code, gate_label, checkin_instructions, checkin_note, checkout_instructions, checkout_note, checkin_time, checkout_time, airbnb_guest_count, airbnb_bedroom_count, airbnb_bed_count, airbnb_listing_url, published",
+              "id, name, slug, city, state, owner_contact_id, address, lat, lng, maps_url, wifi_ssid, wifi_password, lock_code, lock_label, gate_code, gate_label, checkin_instructions, checkin_note, checkout_instructions, checkout_note, checkin_time, checkout_time, airbnb_guest_count, airbnb_bedroom_count, airbnb_bed_count, airbnb_listing_url, published",
             )
             .eq("owner_id", accountId)
             .is("archived_at", null)
@@ -581,8 +581,6 @@ export const runGetStakeholderDetail = createServerOnlyFn(async (data: ReturnTyp
       city: string | null;
       state: string | null;
       owner_contact_id: string | null;
-      hero_image_url?: string | null;
-      gallery_images?: string[] | null;
     };
     let properties: PropRow[] = [];
     let availableProperties: PropRow[] = [];
@@ -602,7 +600,7 @@ export const runGetStakeholderDetail = createServerOnlyFn(async (data: ReturnTyp
     if (data.kind === "owner") {
       const first = await supabase
         .from("properties")
-        .select("id, name, slug, published, city, state, owner_contact_id, hero_image_url, gallery_images")
+        .select("id, name, slug, published, city, state, owner_contact_id")
         .eq("owner_id", accountId)
         .order("name");
       if (first.error) console.error("[stakeholders] select de properties falhou: " + first.error.message);
