@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T12:52:50.083Z";
+export const GENERATED_AT = "2026-12-18T13:10:12.080Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3543,15 +3543,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5c305089d9b1dd7842ba30ff34ad4823"
   },
   {
-    "doc_key": "rule:getEarliestCleaningDate",
-    "kind": "rule",
-    "title": "Regra — getEarliestCleaningDate",
-    "content": "Data (dia local, SP) da limpeza CONCLUÍDA mais antiga que existe —\nignorando qualquer período/filtro de tela. Serve só pra limitar o\ncalendário de \"Período\" da aba Limpeza (pedido explícito, 23/09/2026:\n\"restringir tanto para trás, quanto para a frente\"), pra não deixar\nescolher uma data sem nenhum histórico por trás. Mesma regra de aprovação\ndo resto da aba: limpeza pendente de aprovação não conta como \"realizada\".",
-    "source_path": "src/lib/dashboard.functions.ts",
-    "audience": [],
-    "content_hash": "6cdbe3f22363885039b1eedc032f2c14"
-  },
-  {
     "doc_key": "rule:getPropertyLinkedUsers",
     "kind": "rule",
     "title": "Regra — getPropertyLinkedUsers",
@@ -5593,6 +5584,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-decision.ts",
     "audience": [],
     "content_hash": "74c8b24a8e4c1ff23247a1e8b4b858f7"
+  },
+  {
+    "doc_key": "rule:parseGetEarliestCleaningDate",
+    "kind": "rule",
+    "title": "Regra — parseGetEarliestCleaningDate",
+    "content": "Data (dia local, SP) da limpeza CONCLUÍDA mais antiga que existe —\nignorando qualquer período/filtro de tela. Serve só pra limitar o\ncalendário de \"Período\" da aba Limpeza (pedido explícito, 23/09/2026:\n\"restringir tanto para trás, quanto para a frente\"), pra não deixar\nescolher uma data sem nenhum histórico por trás. Mesma regra de aprovação\ndo resto da aba: limpeza pendente de aprovação não conta como \"realizada\".",
+    "source_path": "src/lib/dashboard.functions.ts",
+    "audience": [],
+    "content_hash": "2bc1ec8c4ec0bf219b9ed0e89bdac2b1"
   },
   {
     "doc_key": "rule:parseGetManualCleaningOptions",
@@ -10023,7 +10023,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c5d7c67ab36429e4ef7882a69012e930"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:104977",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:106097",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "Completa o identificador que faltou (pedido explícito, 08/09/2026: o\ncard marcado como \"não compareceu\" continuava espelhado na Fila de\nLimpeza).\n\nO card de chegada e o de saída da MESMA estadia nem sempre carregam o\nmesmo identificador — o casamento formulário↔reserva é mais exigente\ndo lado da chegada (ver `findLogsForReservation`). Gravando só o que o\ncard clicado tinha, o outro lado ficava sem chave em comum e escapava\ndo filtro. Aqui procuramos o par pela estadia e gravamos os DOIS, de\nmodo que qualquer consumidor — não só o quadro — reconheça o\nnão comparecimento por qualquer um dos lados.",
@@ -10032,7 +10032,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "47be47ef7e7c20587e5825edf22d4743"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:79743",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:80863",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "CORREÇÃO (16/09/2026): a trava não tinha recorte de data. Uma estadia\nantiga que ficou sem conclusão na esteira (ninguém arrastou o card até\n\"Concluído\") travava PARA SEMPRE todo check-in futuro do imóvel, sem\nforma de limpar pela tela. A regra só vale enquanto a estadia anterior\nainda está em curso: se a saída dela já passou, o imóvel está livre.",
@@ -10041,7 +10041,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f0dc32f8e039acbdce5c3d639d01aec7"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:83022",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:84142",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "\"Não Compareceu\" NÃO libera o imóvel (pedido explícito, 15/09/2026).\nA estadia continua ocupando o imóvel até que a reserva seja de fato\ncancelada no sistema — só então a próxima chegada é liberada. Como\nmarkNoShow grava concluded_at, essas linhas não aparecem na consulta\nacima; por isso olhamos para elas separadamente.\n\nCORREÇÃO (15/09/2026): a trava não tinha recorte de data. Um \"Não\nCompareceu\" do mês passado, cuja reserva importada por iCal continua\n\"confirmed\" para sempre, travava TODA chegada futura daquele imóvel,\nsem nenhuma forma de limpar. A regra só faz sentido enquanto a estadia\ndo no-show ainda está em curso: se a data de saída dela já passou, o\nimóvel está livre, independentemente do status da reserva.",
@@ -12750,7 +12750,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ed6b89b41faff137865671e57cb8069"
   },
   {
-    "doc_key": "rule:src/lib/tasks.functions.ts:27074",
+    "doc_key": "rule:src/lib/tasks.functions.ts:27446",
     "kind": "rule",
     "title": "Regra em tasks.functions.ts",
     "content": "RESPONSÁVEL PELA DESPESA (pedido explícito, 10/09/2026, renomeado de\n\"quem paga\" em 24/09/2026) — não é a mesma pergunta que \"quem resolveu\":\num dano pode ser consertado pelo prestador e cobrado do proprietário, ou\nabsorvido pela empresa. \"Hóspede\" (pedido explícito, 24/09/2026) também\npode ser o responsável — ex.: dano causado por ele.\n\n23/10/2026 (mockup 0k): o servidor agora IMPÕE as regras do seletor —\nproprietário = o dono do imóvel da pendência (não se escolhe outro),\nhóspede = o da reserva vinculada (sem reserva, não existe), anfitrião =\na própria conta, prestador = o único escolhido de uma lista.",
@@ -12759,7 +12759,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dd7c5944b5185be861772b4f779bd770"
   },
   {
-    "doc_key": "rule:src/lib/tasks.functions.ts:27849",
+    "doc_key": "rule:src/lib/tasks.functions.ts:28221",
     "kind": "rule",
     "title": "Regra em tasks.functions.ts",
     "content": "QUEM PAGOU DE FATO (pedido explícito, 24/09/2026) — pergunta nova,\nseparada do responsável: a empresa pode adiantar o pagamento e cobrar\ndepois do proprietário, por exemplo. `amountPaidCents` é o valor\nefetivamente pago, que pode ser menor que `amountSpentCents` (o \"Valor\nda Resolução\") em caso de pagamento parcial.",

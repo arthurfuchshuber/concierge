@@ -125,6 +125,11 @@
 - [x] Repasse: data prevista só quando a plataforma gravar a data formal; destino bancário segue `null` (a Channex não envia).
 - [ ] Publicação: nada disso vale no site até o titular publicar.
 
+## API do ConciergeIA: Fase 50b, leitura completa de cada tela (18/12/2026)
+- [x] 27 leituras de tela que só tinham atalho enxuto agora saem inteiras pela API (mesma rotina da tela).
+- [x] Pendências: criar e concluir pela API com todos os campos da tela.
+- [ ] Publicação: nada disso vale no site até o titular publicar.
+
 ## Raiz sempre abre a landing (18/12/2026, ordem do titular)
 - [x] `https://conciergeia.app` (`/`) abre sempre a landing pública, com sessão ativa, app instalado ou histórico; o redirecionamento automático de `/` para `/admin` saiu do `__root.tsx`.
 - [x] Única exceção mantida: hóspede que abre o app e estava num guia (`/g/*`) volta para o guia (`src/lib/root-entry.ts`).

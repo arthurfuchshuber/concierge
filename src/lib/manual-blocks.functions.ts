@@ -107,10 +107,14 @@ async function propertyBookingWindows(sb: any, propertyIds: string[]) {
   return out;
 }
 
+export const parseListManualBlocks = (i: unknown) => z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(i ?? {});
 export const listManualBlocks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ ownerId: z.string().uuid().nullable().optional() }).parse(i ?? {}))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListManualBlocks)
+  .handler(async ({ data, context }) => runListManualBlocks(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListManualBlocks = createServerOnlyFn(async (data: ReturnType<typeof parseListManualBlocks>, context: ScreenContext) => {
     const ids = await editableProperties(context.supabase, context.userId, data.ownerId);
     if (!ids.length || !(await isFullMode(context.supabase, context.userId, data.ownerId))) return { canEdit: false, windows: {} as Record<string, { minDays: number | null; maxDays: number | null }>, properties: [], blocks: [] };
     const today = new Date().toISOString().slice(0, 10);
