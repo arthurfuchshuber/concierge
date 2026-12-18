@@ -94,6 +94,25 @@ export async function resolveGuideCovers<T extends Record<string, unknown>>(
   return out as T;
 }
 
+/** Referência CRUA do bucket (não assinada): `storage://`, URL pública/autenticada ou `sign` sem token. */
+function isRawBucketReference(v: string): boolean {
+  if (v.startsWith("storage://")) return true;
+  if (!v.includes("/storage/v1/object/")) return false;
+  const signedWithToken = v.includes("/storage/v1/object/sign/") && /[?&]token=[^&#]+/.test(v);
+  return !signedWithToken;
+}
+
+function nullRawBucketReferences(value: unknown): unknown {
+  if (typeof value === "string") return isRawBucketReference(value) ? null : value;
+  if (Array.isArray(value)) return value.map(nullRawBucketReferences);
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = nullRawBucketReferences(v);
+    return out;
+  }
+  return value;
+}
+
 /** Assinatura legada SÓ para a lista fechada de mídias de acesso e logo. */
 export async function signGuideAccessMedia<T extends Record<string, unknown>>(
   value: T,
@@ -104,6 +123,12 @@ export async function signGuideAccessMedia<T extends Record<string, unknown>>(
 ): Promise<T> {
   const subset: Record<string, unknown> = {};
   for (const f of GUIDE_LEGACY_SIGNED_FIELDS) if (f in value) subset[f] = value[f];
-  const signed = await opts.sign(subset, { allowedOwnerPrefixes: opts.allowedOwnerPrefixes });
-  return { ...value, ...signed } as T;
+  let signed: Record<string, unknown>;
+  try {
+    signed = await opts.sign(subset, { allowedOwnerPrefixes: opts.allowedOwnerPrefixes });
+  } catch {
+    signed = subset; // a limpeza abaixo transforma qualquer referência crua em null
+  }
+  // O assinador legado devolve o valor ORIGINAL se o storage falhar por inteiro: nunca deixa URL crua do bucket sair.
+  return { ...value, ...(nullRawBucketReferences(signed) as Record<string, unknown>) } as T;
 }

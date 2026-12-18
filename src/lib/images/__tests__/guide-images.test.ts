@@ -212,6 +212,37 @@ describe("O-LEI mídias de acesso e logo seguem na assinatura legada, lista fech
     expect(out.name).toBe("N");
   });
 
+  it("O-SRV-4b storage fora do ar na assinatura legada: assinador devolve o valor original e a referência crua vira null", async () => {
+    const raw = old(OWNER, "porta.jpg");
+    const v = {
+      checkin_media: [{ url: raw, type: "image" }, { url: EXT, type: "image" }, { url: canon(OWNER, "x.jpg"), type: "image" }],
+      gate_media: [{ url: `${ORIGIN}/storage/v1/object/authenticated/property-images/${OWNER}/p.jpg`, type: "image" }],
+      lock_media: [{ url: `${ORIGIN}/storage/v1/object/sign/property-images/${OWNER}/l.jpg`, type: "image" }],
+      brand_logo_url: raw,
+    } as Record<string, unknown>;
+    const out = await signGuideAccessMedia(v, { allowedOwnerPrefixes: [OWNER], sign: async (sub) => sub });
+    expect(JSON.stringify(out)).not.toContain("/storage/v1/object/");
+    expect(JSON.stringify(out)).not.toContain("storage://");
+    expect((out.checkin_media as Array<{ url: string | null }>).map((x) => x.url)).toEqual([null, EXT, null]);
+    expect(out.brand_logo_url).toBeNull();
+  });
+
+  it("O-SRV-4c assinador que lança também fecha em null; link assinado com token e externa passam", async () => {
+    const raw = old(OWNER, "porta.jpg");
+    const ok = `${ORIGIN}/storage/v1/object/sign/property-images/${OWNER}/a.jpg?token=abc`;
+    const lancando = await signGuideAccessMedia({ brand_logo_url: raw } as Record<string, unknown>, {
+      allowedOwnerPrefixes: [OWNER],
+      sign: async () => { throw new Error("storage"); },
+    });
+    expect(lancando.brand_logo_url).toBeNull();
+    const bom = await signGuideAccessMedia({ brand_logo_url: raw, lock_media: [{ url: EXT }] } as Record<string, unknown>, {
+      allowedOwnerPrefixes: [OWNER],
+      sign: async (sub) => ({ ...sub, brand_logo_url: ok }),
+    });
+    expect(bom.brand_logo_url).toBe(ok);
+    expect(bom.lock_media).toEqual([{ url: EXT }]);
+  });
+
   it("O-LEI-3 listas fechadas e disjuntas", () => {
     expect([...GUIDE_COVER_FIELDS]).toEqual(["hero_image_url", "gallery_images", "theme_images"]);
     expect([...GUIDE_LEGACY_SIGNED_FIELDS]).toEqual(["checkin_media", "gate_media", "lock_media", "brand_logo_url"]);
