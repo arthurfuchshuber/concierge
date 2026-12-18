@@ -47,7 +47,7 @@ import {
 } from "@/components/ui/select";
 import { copyText, hasActiveGuide, mapsLinkOf, type PropertyListItem } from "./property-actions";
 import { useRestorableState } from "@/lib/window-restore";
-import { useCoverUrlsById } from "./useCoverUrlsById";
+import { listingCoverUrls, useCoverUrlsById } from "./useCoverUrlsById";
 import { splitListingTitle } from "@/lib/playbook-build";
 
 /**
@@ -766,8 +766,8 @@ export function ReimportWindow({
         <span
           className={`relative size-[46px] shrink-0 overflow-hidden rounded-sm bg-foreground/[0.05] ${locked ? "opacity-60" : ""}`}
         >
-          {/* Anúncio novo ainda não tem imóvel no sistema: a capa vem do próprio Airbnb (`imageUrl`). */}
-          <CoverImage urls={[...coverUrlsOf(l.prop?.id), l.imageUrl]} />
+          {/* Anúncio novo ainda não tem imóvel no sistema: a capa vem do próprio Airbnb (`externalImageUrl`). */}
+          <CoverImage urls={listingCoverUrls(coverUrlsOf, l.prop?.id, l.externalImageUrl)} />
         </span>
         <span className={`grid min-w-0 flex-1 gap-[3px] ${locked ? "opacity-60" : ""}`}>
           <b className="truncate text-[13px] font-bold" title={l.title}>

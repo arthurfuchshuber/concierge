@@ -32,8 +32,6 @@ const P = (id: string, name: string) => ({
   ownerName: "Livia",
   ownerPhone: null,
   ownerPhoneCountry: null,
-  imageUrl: null,
-  imageUrls: [],
 });
 const THREE = [
   P("a", "Apê Aconchegante a 2 km do Centro"),

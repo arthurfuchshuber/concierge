@@ -748,7 +748,7 @@ rotina da tela; campo novo na tela aparece aqui sozinho. Valores pedem `finance:
 | Ação | Tipo | Permissões | O que faz |
 | --- | --- | --- | --- |
 | `listAirbnbAccounts` | leitura | `integrations:read` | Contas do Airbnb conectadas (conta inteira) |
-| `listAirbnbAccountListings` | leitura | `integrations:read` | Anúncios de cada conta do Airbnb (conta inteira) |
+| `listAirbnbAccountListings` | leitura | `integrations:read` | Anúncios de cada conta do Airbnb (conta inteira). A foto vem em `externalImageUrl` (só a do anúncio no Airbnb); a foto do imóvel importado vem de `getPropertyCovers` pelo `propertyId` |
 | `setAirbnbListingActive` | escrita | `integrations:write` | Liga ou desliga a sincronização do anúncio |
 | `refreshListingFromAirbnb` | escrita | `integrations:write` | Busca agora os dados do anúncio no Airbnb |
 | `setPropertySyncDismissed` | escrita | `integrations:write` | Marca o imóvel como fora da sincronização com o Airbnb |
@@ -765,7 +765,7 @@ rotina da tela; campo novo na tela aparece aqui sozinho. Valores pedem `finance:
 | `syncAirbnbPair` | escrita | `integrations:write` + `properties:write` | Liga um anúncio a um imóvel existente ou cria o imóvel |
 | `syncExistingProperty` | escrita | `integrations:write` | Liga um imóvel existente a um anúncio do Airbnb |
 | `listSyncDismissedProperties` | leitura | `integrations:read` | Imóveis marcados como fora da sincronização (conta inteira) |
-| `listUnsyncedProperties` | leitura | `integrations:read` | Imóveis ainda sem anúncio do Airbnb ligado (conta inteira) |
+| `listUnsyncedProperties` | leitura | `integrations:read` | Imóveis ainda sem anúncio do Airbnb ligado (conta inteira). Sem foto no retorno (a foto vem de `getPropertyCovers`) |
 | `retryAirbnbChat` | escrita | `integrations:write` | Tenta de novo ativar o chat do Airbnb no imóvel |
 | `linkTwin` | escrita | `integrations:write` | Une um anúncio gêmeo ao anúncio principal (conta inteira) |
 

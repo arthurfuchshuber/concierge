@@ -42,7 +42,7 @@ import { cn } from "@/lib/utils";
 
 type View = "anuncios" | "proprietarios" | "importando" | "importados" | "bloqueios" | "links" | "finalizar";
 
-type Listing = { listingId: string; title: string; city: string | null; channelId: string; imageUrl: string | null };
+type Listing = { listingId: string; title: string; city: string | null; channelId: string; externalImageUrl: string | null };
 type Owner = { id: string; name: string };
 type Result = { imported: number; failed: Array<{ listingId: string; title: string }>; chat: Array<{ propertyId: string; title: string }> };
 
@@ -116,7 +116,7 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
     staleTime: 15_000,
   });
   const listings: Listing[] = React.useMemo(
-    () => (inv.data?.listings ?? []).filter((l) => !l.imported && !l.notFound).map((l) => ({ listingId: l.listingId, title: l.title, city: l.city, channelId: l.channelId, imageUrl: l.imageUrl })),
+    () => (inv.data?.listings ?? []).filter((l) => !l.imported && !l.notFound).map((l) => ({ listingId: l.listingId, title: l.title, city: l.city, channelId: l.channelId, externalImageUrl: l.externalImageUrl })),
     [inv.data],
   );
   const owners = useQuery({
@@ -142,7 +142,7 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
   const metaOf = (propertyId: string) => setup.data?.items.find((i) => i.id === propertyId);
   const pendingItems = (pending.data?.items ?? []).map((p) => ({ ...p, city: metaOf(p.propertyId)?.city ?? null }));
   // Miniaturas dos imóveis pendentes pelo servidor (getPropertyCovers, 15 min): um pedido com ids únicos e ordenados.
-  // Só imóveis JÁ importados (propertyId nosso); a foto externa do inventário do Airbnb (Listing.imageUrl) segue como está.
+  // Só imóveis JÁ importados (propertyId nosso); a foto externa do inventário do Airbnb (Listing.externalImageUrl) segue como está.
   const pendingThumbKey = Array.from(new Set(pendingItems.map((p) => p.propertyId).filter(Boolean))).sort().join(",");
   const pendingCovers = usePropertyCovers(React.useMemo(() => (pendingThumbKey ? pendingThumbKey.split(",") : []), [pendingThumbKey]));
   const pendingThumb = (id: string) => (pendingCovers.get(id)?.url?.trim() ? pendingCovers.get(id)!.url : null);
@@ -307,7 +307,7 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
                     )}
                   >
                     <CheckBox on={on} />
-                    <PropertyThumb src={l.imageUrl} size={36} />
+                    <PropertyThumb src={l.externalImageUrl} size={36} />
                     <PropertyMeta name={l.title} city={l.city} />
                   </button>
                 );
@@ -378,7 +378,7 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
               const other = !!exceptions[l.listingId] && !twinOf[l.listingId];
               return (
                 <div key={l.listingId} className="flex min-w-0 items-center gap-3 px-3.5 py-3">
-                  <PropertyThumb src={l.imageUrl} size={54} />
+                  <PropertyThumb src={l.externalImageUrl} size={54} />
                   <div className="grid min-w-0 flex-1 gap-1.5">
                     <PropertyMeta name={l.title} city={twinOf[l.listingId] ? `Gêmeo de ${listings.find((x) => x.listingId === twinOf[l.listingId])?.title ?? ""}` : l.city} nameClassName="text-[13.5px] leading-[1.3]" />
                     {twinOf[l.listingId] ? null : (
@@ -403,7 +403,7 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
             return (
               <div key={l.listingId} className="grid gap-2 rounded-[14px] bg-foreground/[0.03] px-3 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]">
                 <div className="flex min-w-0 items-center gap-3">
-                  <PropertyThumb src={l.imageUrl} size={36} />
+                  <PropertyThumb src={l.externalImageUrl} size={36} />
                   <PropertyMeta
                     name={l.title}
                     city={twinOf[l.listingId] ? `Gêmeo de ${listings.find((x) => x.listingId === twinOf[l.listingId])?.title ?? ""}` : l.city}

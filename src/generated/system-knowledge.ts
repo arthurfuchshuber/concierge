@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T16:47:01.887Z";
+export const GENERATED_AT = "2026-12-18T16:54:32.533Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4587,6 +4587,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bde8d43461d366d5e7216259b7117e3b"
   },
   {
+    "doc_key": "rule:listingCoverUrls",
+    "kind": "rule",
+    "title": "Regra — listingCoverUrls",
+    "content": "Fotos de um anúncio do inventário do Airbnb. O discriminador é SÓ a existência de `propertyId` (nunca o formato da URL):\ncom imóvel nosso = fotos do imóvel e, depois, a externa (só depois de o servidor responder); sem imóvel = só a externa.",
+    "source_path": "src/components/stakeholders/useCoverUrlsById.ts",
+    "audience": [],
+    "content_hash": "cca30e48b69f3482c2ae25ff352c57ae"
+  },
+  {
     "doc_key": "rule:listingDetailsNode",
     "kind": "rule",
     "title": "Regra — listingDetailsNode",
@@ -8176,15 +8185,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-ari.server.ts",
     "audience": [],
     "content_hash": "7cc35a09b2e54793f3909ad2b261e5a8"
-  },
-  {
-    "doc_key": "rule:src/components/admin-pages/AtividadeEquipePage.tsx:0",
-    "kind": "rule",
-    "title": "Regra em AtividadeEquipePage.tsx",
-    "content": "ATIVIDADE DA EQUIPE (Fase 51, 18/12/2026): quem usou o sistema, quando, quanto e o que fez.\n\nFiltros no topo (operador, período 7/10/30 dias ou personalizado no calendário do sistema, área e imóvel; todo\nseletor com busca), cartões de resumo (dias ativos, total de ações, distribuição por área, último acesso e\nparticipação na equipe humana) e a linha do tempo, mais recente primeiro, com busca e o antes/depois de cada\nmudança. IA e automações aparecem na linha do tempo, mas nunca entram na participação da equipe.",
-    "source_path": "src/components/admin-pages/AtividadeEquipePage.tsx",
-    "audience": [],
-    "content_hash": "086d173b2de5fa759d7bfb6b1ccf0c6e"
   },
   {
     "doc_key": "rule:src/components/admin-pages/integration-window.tsx:445",
@@ -13788,10 +13788,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:useCoverUrlsById",
     "kind": "rule",
     "title": "Regra — useCoverUrlsById",
-    "content": "Fotos por imóvel para uma LISTA de telas (H5.2 Onda 1b): um único pedido com ids únicos e ordenados; devolve, por id,\nas URLs (principal + alternativas, vazias descartadas) na ordem de tentativa. A associação é sempre por id, nunca pela posição.",
+    "content": "Fotos por imóvel para uma LISTA de telas (H5.2 Onda 1b): um único pedido com ids únicos e ordenados; devolve, por id,\nas URLs (principal + alternativas, vazias descartadas) na ordem de tentativa. A associação é sempre por id, nunca pela posição.\n`resolved(id)` separa \"ainda carregando / sem resposta\" de \"respondeu sem foto\": serve para a foto EXTERNA do anúncio do\nAirbnb só entrar depois que o servidor respondeu sem foto do imóvel (nunca durante o carregamento).",
     "source_path": "src/components/stakeholders/useCoverUrlsById.ts",
     "audience": [],
-    "content_hash": "8da217034809c564b5659efadd140cdf"
+    "content_hash": "fc4eec6c095f83a20daffa5e7a5cf0ba"
   },
   {
     "doc_key": "rule:useIntegrationStatusQueries",
