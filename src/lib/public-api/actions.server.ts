@@ -45,6 +45,7 @@ export const ACTION_MODULES: Record<string, () => Promise<ScreenModule>> = {
   "billing/billing": () => import("@/lib/billing/billing.functions"),
   "fiscal/fiscal": () => import("@/lib/fiscal/fiscal.functions"),
   "setup-pricing": () => import("@/lib/setup-pricing.functions"),
+  "guide-slug": () => import("@/lib/guide-slug.functions"),
   "setup-providers": () => import("@/lib/setup-providers.functions"),
   "stakeholder-trail": () => import("@/lib/stakeholder-trail.functions"),
   "city-reference-groups": () => import("@/lib/city-reference-groups.functions"),
