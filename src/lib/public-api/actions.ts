@@ -193,6 +193,8 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
 
   // ---- Segundo lote (17/12/2026): tudo o que a tela edita e cabia na mesma prova ----
   { name: "listPendingCancellations", module: "stakeholders", kind: "read", scope: "stakeholders:read", area: "Cadastros", what: "Cancelamentos agendados que venceram e pedem decisão", wide: true },
+  { name: "listSetupProviders", module: "setup-providers", kind: "read", scope: "stakeholders:read", area: "Cadastros", what: "Prestadores até 10 km de um imóvel, com serviços e trajeto", ids: { propertyId: "property" } },
+  { name: "getProviderRoute", module: "setup-providers", kind: "read", scope: "stakeholders:read", area: "Cadastros", what: "Trajeto de carro entre o imóvel e o prestador", ids: { propertyId: "property", providerId: "provider" } },
   { name: "listNearbyProviders", module: "stakeholders", kind: "read", scope: "stakeholders:read", area: "Cadastros", what: "Prestadores próximos de um imóvel", ids: { propertyId: "property" } },
   { name: "getStakeholderSystemTrail", module: "stakeholder-trail", kind: "read", scope: "stakeholders:read", area: "Cadastros", what: "O que a pessoa do cadastro fez no sistema", ids: { id: "stakeholder" }, wide: true },
   { name: "resendAllPendingInvites", module: "team", kind: "write", scope: "team:write", area: "Equipe", what: "Reenvia todos os convites pendentes (envia e-mails)", ids: acct, wide: true },

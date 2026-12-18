@@ -279,7 +279,7 @@ function extractCoords(url: string): { lat: number; lng: number } | null {
   return null;
 }
 
-async function gatewayFetch(path: string, init: RequestInit = {}) {
+export async function gatewayFetch(path: string, init: RequestInit = {}) {
   const apiKey = process.env.LOVABLE_API_KEY;
   const mapsKey = process.env.GOOGLE_MAPS_API_KEY_1 ?? process.env.GOOGLE_MAPS_API_KEY_2 ?? process.env.GOOGLE_MAPS_API_KEY;
   if (!apiKey || !mapsKey) throw new Error("Google Maps connector não configurado. Verifique LOVABLE_API_KEY e GOOGLE_MAPS_API_KEY nas variáveis de ambiente.");

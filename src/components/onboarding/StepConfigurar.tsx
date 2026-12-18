@@ -27,7 +27,11 @@ import { InfoTitle } from "@/components/ds/InfoTitle";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SyncedDot } from "@/components/ds/SyncedDot";
 import { LockedHint } from "@/components/ds/LockedHint";
-import { SelectField } from "@/components/onboarding/fields";
+import { SearchMultiSelect, SelectField } from "@/components/onboarding/fields";
+import { ProviderMap } from "@/components/onboarding/ProviderMap";
+import { CopyValue } from "@/components/ds/CopyValue";
+import { GlassPopover } from "@/components/ds/GlassPopover";
+import { getProviderRoute, listSetupProviders, type SetupProvider } from "@/lib/setup-providers.functions";
 import {
   AfterCard,
   AirbnbLockNote,
@@ -43,7 +47,7 @@ import {
 } from "@/components/onboarding/ui";
 import { activateProperties } from "@/lib/billing/billing.functions";
 import { bulkUpdateProperties } from "@/lib/properties.functions";
-import { linkPropertyToProvider, listNearbyProviders } from "@/lib/stakeholders.functions";
+import { linkPropertyToProvider } from "@/lib/stakeholders.functions";
 import { usePropertyCovers } from "@/hooks/usePropertyCovers";
 import { getAccessSetup, listSetupItems, saveAccessSetup, type AccessSetup } from "@/lib/onboarding.functions";
 import type { ChecklistKey, SetupItem } from "@/lib/onboarding.server";
@@ -193,7 +197,7 @@ export function StepConfigurar({ onActivated }: { onActivated: () => void }) {
 
   if (item && view === "acesso") return <Acesso item={item} onSaved={() => setView("checklist")} onBack={back} />;
   if (item && view === "info") return <InfoImovel item={item} onBack={() => setView("checklist")} />;
-  if (item && view === "limpeza") return <PrestadorLimpeza item={item} onBack={() => setView("checklist")} />;
+  if (item && view === "limpeza") return <PrestadorServico item={item} onBack={() => setView("checklist")} />;
   if (item && view === "checklist")
     return (
       <>
@@ -488,7 +492,7 @@ function Checklist({
     {
       key: "limpeza",
       icon: Brush,
-      title: "Prestador de limpeza",
+      title: "Prestador de serviço",
       sub: c.limpeza ? `Limpeza com ${item.providerName || "prestador vinculado"}` : "Nenhum prestador vinculado ao imóvel",
       st: c.limpeza ? "ok" : "falta",
       action: c.limpeza ? undefined : { label: "Vincular", run: () => void navigate({ to: "/admin/prestadores" }) },
@@ -568,7 +572,7 @@ function Checklist({
                     type="button"
                     onClick={r.key === "horarios" ? onInfo : r.key === "limpeza" ? onLimpeza : onAcesso}
                     className="flex min-w-0 flex-1 items-center gap-[11px] text-left"
-                    aria-label={r.key === "horarios" ? "Ver as informações do imóvel" : r.key === "limpeza" ? "Escolher o prestador de limpeza" : "Abrir o acesso do hóspede"}
+                    aria-label={r.key === "horarios" ? "Ver as informações do imóvel" : r.key === "limpeza" ? "Escolher o prestador de serviço" : "Abrir o acesso do hóspede"}
                   >
                     {body}
                   </button>
@@ -668,10 +672,16 @@ function fmtPhone(v: string | null): string {
 }
 
 /** Campo bloqueado: só o valor, em cinza; o título fica no "i" (regra global de campos, 15/12). */
-function LockedValue({ title, value }: { title: string; value: string }) {
+function LockedValue({ title, value, copy = false }: { title: string; value: string; copy?: boolean }) {
   return (
     <div className="flex h-[46px] min-w-0 items-center justify-between gap-2 rounded-[12px] bg-foreground/[0.05] px-2.5">
-      <span className="min-w-0 truncate text-[13px] text-muted-foreground">{value || "Não informado"}</span>
+      {copy && value ? (
+        <CopyValue value={value} className="min-w-0 truncate text-[13px] text-muted-foreground">
+          {value}
+        </CopyValue>
+      ) : (
+        <span className="min-w-0 truncate text-[13px] text-muted-foreground">{value || "Não informado"}</span>
+      )}
       <span title={title} aria-label={title} role="img" className="shrink-0 text-muted-foreground">
         <Info className="size-[15px]" />
       </span>
@@ -680,28 +690,50 @@ function LockedValue({ title, value }: { title: string; value: string }) {
 }
 
 /**
- * 9.2b: só o item "Prestador de limpeza". Lista suspensa com os prestadores de limpeza a até 10 km do imóvel,
- * em ordem alfabética (a 1ª opção é o título do campo). CNPJ (ou CPF, se não houver CNPJ) e Contato do escolhido aparecem bloqueados.
+ * Passo "Prestador de serviço" (mockups 9.3 a 9.4c, 18/12/2026). Começa só com Serviço e Prestador (divulgação
+ * progressiva): o Prestador fica desabilitado até escolher o serviço, e CNPJ, contato, endereço e trajeto só
+ * aparecem depois de escolher o prestador. Mapa do Google com todos os prestadores a até 10 km (linha reta) do imóvel,
+ * filtrado ao vivo pelos serviços e prestadores marcados; com um prestador escolhido, mostra o trajeto de carro.
+ * O título dos campos fica só dentro do campo; nenhuma lista repete o título.
  */
-function PrestadorLimpeza({ item, onBack }: { item: SetupItem; onBack: () => void }) {
+function PrestadorServico({ item, onBack }: { item: SetupItem; onBack: () => void }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const thumbs = useThumbs([item.id]);
-  const listFn = useServerFn(listNearbyProviders);
+  const listFn = useServerFn(listSetupProviders);
+  const routeFn = useServerFn(getProviderRoute);
   const linkFn = useServerFn(linkPropertyToProvider);
-  const [sel, setSel] = React.useState("");
+  const [services, setServices] = React.useState<string[]>([]);
+  const [provIds, setProvIds] = React.useState<string[]>([]);
   const [saving, setSaving] = React.useState(false);
   const q = useQuery({
-    queryKey: ["onboarding-nearby-cleaners", item.id],
-    queryFn: () => listFn({ data: { propertyId: item.id, category: "limpeza" } }),
+    queryKey: ["onboarding-setup-providers", item.id],
+    queryFn: () => listFn({ data: { propertyId: item.id } }),
   });
-  const providers = q.data?.providers ?? [];
-  const chosen = providers.find((p) => p.id === sel) ?? null;
+  const all = q.data?.providers ?? [];
+  const origin = q.data?.origin ?? null;
+  const filtered = services.length ? all.filter((p) => p.services.some((s) => services.includes(s.slug))) : all;
+  const chosen = provIds.map((id) => filtered.find((p) => p.id === id)).filter((p): p is SetupProvider => !!p);
+  const one = chosen.length === 1 ? chosen[0]! : null;
+  const routeQ = useQuery({
+    queryKey: ["onboarding-provider-route", item.id, one?.id],
+    enabled: !!one,
+    queryFn: () => routeFn({ data: { propertyId: item.id, providerId: one!.id } }),
+    staleTime: 10 * 60_000,
+  });
+  const nenhum = !q.isLoading && all.length === 0;
+
+  function mudarServicos(v: string[]) {
+    setServices(v);
+    // Só ficam marcados os prestadores que ainda atendem os serviços escolhidos.
+    setProvIds((cur) => cur.filter((id) => all.find((p) => p.id === id)?.services.some((s) => !v.length || v.includes(s.slug))));
+  }
 
   async function confirmar() {
-    if (!chosen) return;
+    if (chosen.length === 0) return;
     setSaving(true);
     try {
-      await linkFn({ data: { providerId: chosen.id, propertyId: item.id, link: true } });
+      for (const p of chosen) await linkFn({ data: { providerId: p.id, propertyId: item.id, link: true } });
       await qc.invalidateQueries({ queryKey: ["onboarding-setup-items"] });
       toast.success("Prestador vinculado!");
       onBack();
@@ -722,25 +754,55 @@ function PrestadorLimpeza({ item, onBack }: { item: SetupItem; onBack: () => voi
           </p>
         ) : (
           <>
-            <SelectField
-              name="Prestador de limpeza"
-              value={sel}
-              onChange={setSel}
-              placeholder="Prestador de limpeza"
-              options={providers.map((p) => ({ value: p.id, label: p.name }))}
-            />
-            <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-[1.45fr_1fr]">
-              <LockedValue title="CNPJ ou CPF" value={chosen?.taxId ? `${chosen.taxId.label} ${chosen.taxId.value.includes("*") ? chosen.taxId.value : formatTaxId(chosen.taxId.value)}` : ""} />
-              <LockedValue title="Contato" value={fmtPhone(chosen?.phone ?? null)} />
+            <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
+              <SearchMultiSelect
+                name="Serviço"
+                selected={services}
+                onChange={mudarServicos}
+                options={(q.data?.services ?? []).map((s) => ({ value: s.slug, label: s.label }))}
+                disabled={nenhum}
+              />
+              <SearchMultiSelect
+                name="Prestador"
+                selected={provIds}
+                onChange={setProvIds}
+                options={filtered.map((p) => ({ value: p.id, label: p.name }))}
+                disabled={nenhum || services.length === 0}
+              />
             </div>
+            {origin && !nenhum ? (
+              <ProviderMap origin={origin} providers={chosen.length ? chosen : filtered} chosenId={one?.id ?? null} routePolyline={routeQ.data?.polyline ?? null} onPick={(id) => setProvIds((c) => (c.includes(id) ? c : [...c, id]))} />
+            ) : null}
+            {chosen.map((p) => (
+              <div key={p.id} className="grid gap-2">
+                {chosen.length > 1 ? <div className="text-[12.5px] font-bold">{p.name}</div> : null}
+                <ServiceTag provider={p} />
+                <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-[1.45fr_1fr]">
+                  <LockedValue title="CNPJ ou CPF" value={p.taxId ? `${p.taxId.label} ${p.taxId.value.includes("*") ? p.taxId.value : formatTaxId(p.taxId.value)}` : ""} copy />
+                  <LockedValue title="Contato" value={fmtPhone(p.phone)} copy />
+                </div>
+                <LockedValue title="Endereço" value={p.address ?? ""} copy />
+                {one && p.routeMeters != null ? (
+                  <p className="text-center text-[12px] text-muted-foreground">
+                    {(p.routeMeters / 1000).toFixed(1).replace(".", ",")} km{p.routeMinutes != null ? ` · ${p.routeMinutes} min de carro` : ""} · por vias públicas
+                  </p>
+                ) : null}
+              </div>
+            ))}
           </>
         )}
       </div>
       <ButtonPair
         primary={
-          <PrimaryButton icon={Check} onClick={confirmar} disabled={!chosen || saving}>
-            Confirmar prestador
-          </PrimaryButton>
+          nenhum ? (
+            <PrimaryButton icon={User} onClick={() => void navigate({ to: "/admin/prestadores" })}>
+              Cadastrar prestador
+            </PrimaryButton>
+          ) : (
+            <PrimaryButton icon={Check} onClick={confirmar} disabled={chosen.length === 0 || saving}>
+              Confirmar prestador
+            </PrimaryButton>
+          )
         }
         secondary={
           <SecondaryButton outline icon={Check} onClick={onBack}>
@@ -748,6 +810,35 @@ function PrestadorLimpeza({ item, onBack }: { item: SetupItem; onBack: () => voi
           </SecondaryButton>
         }
       />
+      {nenhum ? <SupportNote icon={Info}>Nenhum prestador de serviço cadastrado a até 10 km deste imóvel. Cadastre um prestador com endereço para ele aparecer aqui.</SupportNote> : null}
     </>
+  );
+}
+
+/** Etiqueta do serviço MAIS executado do prestador e "+N" que abre todos, do mais para o menos executado. */
+function ServiceTag({ provider }: { provider: SetupProvider }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLButtonElement>(null);
+  const [first, ...rest] = provider.services;
+  if (!first) return null;
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="rounded-full bg-foreground/[0.06] px-2.5 py-0.5 text-[11.5px] font-semibold">{first.label}</span>
+      {rest.length > 0 ? (
+        <>
+          <button ref={ref} type="button" onClick={() => setOpen((v) => !v)} aria-label={`Ver os ${provider.services.length} serviços de ${provider.name}`} className="rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[11.5px] font-bold">
+            +{rest.length}
+          </button>
+          <GlassPopover open={open} onClose={() => setOpen(false)} anchorRef={ref} scroll={provider.services.length > 5} label={`Serviços de ${provider.name}`}>
+            {provider.services.map((s) => (
+              <div key={s.slug} className="flex min-w-0 items-baseline justify-between gap-3 text-[12px]">
+                <span className="min-w-0 truncate">{s.label}</span>
+                <span className="shrink-0 font-bold tabular-nums">{s.count} {s.count === 1 ? "vez" : "vezes"}</span>
+              </div>
+            ))}
+          </GlassPopover>
+        </>
+      ) : null}
+    </div>
   );
 }
