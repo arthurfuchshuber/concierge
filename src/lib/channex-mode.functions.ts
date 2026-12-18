@@ -17,10 +17,14 @@ async function targetOwner(ctx: { supabase: any; userId: string }, ownerId: stri
 }
 
 /** Modo atual da conta. */
+export const parseGetOperationMode = (d: unknown) => Owner.parse(d);
 export const getOperationMode = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => Owner.parse(d))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetOperationMode)
+  .handler(async ({ data, context }) => runGetOperationMode(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runGetOperationMode = createServerOnlyFn(async (data: ReturnType<typeof parseGetOperationMode>, context: ScreenContext) => {
     const ctx = context as any;
     const ownerId = await targetOwner(ctx, data.ownerId);
     const { getAccountMode } = await import("@/lib/channex-mode.server");

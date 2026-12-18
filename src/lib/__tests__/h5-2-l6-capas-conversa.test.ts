@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 const reader = readFileSync("src/lib/handoff.functions.ts", "utf8");
 const view = readFileSync("src/components/handoff/ConversationView.tsx", "utf8");
 const doc = readFileSync("docs/api/API-LEITURA-V1.md", "utf8");
-const fn = reader.slice(reader.indexOf("export const getHandoffConversation = "), reader.indexOf("export const getHandoffConversation = ") + 1500);
+const fn = reader.slice(reader.indexOf("export const runGetHandoffConversation = "), reader.indexOf("export const runGetHandoffConversation = ") + 1500);
 
 describe("H5.2 Onda 1J: L6 getHandoffConversation sem URL de foto", () => {
   it("O-LEI-1 o join não seleciona hero_image_url nem gallery_images", () => {

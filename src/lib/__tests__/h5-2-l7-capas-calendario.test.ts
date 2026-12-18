@@ -19,7 +19,7 @@ function between(src: string, from: string, to: string) {
   expect(b, to).toBeGreaterThan(a);
   return src.slice(a, b);
 }
-const board = between(dash, "export const getOccupancyBoard", "export const ");
+const board = between(dash, "export const runGetOccupancyBoard", "export const ");
 
 describe("O-LEI: getOccupancyBoard não carrega foto", () => {
   it("O-LEI-1 o select de properties não pede hero_image_url e nada devolve heroImageUrl", () => {

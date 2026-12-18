@@ -175,11 +175,14 @@ const ListTasksInput = z
   })
   .optional();
 
+export const parseListTasks = (i: unknown) => ListTasksInput.parse(i) ?? {};
 export const listTasks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ListTasksInput.parse(i) ?? {})
-  .handler(
-    async ({ data, context }): Promise<{ tasks: TaskRow[]; completions: TaskCompletion[]; viewerIsProvider: boolean }> => {
+  .inputValidator(parseListTasks)
+  .handler(async ({ data, context }) => runListTasks(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListTasks = createServerOnlyFn(async (data: ReturnType<typeof parseListTasks>, context: ScreenContext): Promise<{ tasks: TaskRow[]; completions: TaskCompletion[]; viewerIsProvider: boolean }> => {
       const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
       const accountOwnerId = await resolveAuthorizedAccountOwnerId(
         context.supabase as never,
@@ -542,9 +545,10 @@ const CreateTaskInput = z
     message: "Vincule a pendência a um imóvel ou a um proprietário.",
   });
 
+export const parseCreateTask = (i: unknown) => CreateTaskInput.parse(i);
 export const createTask = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => CreateTaskInput.parse(i))
+  .inputValidator(parseCreateTask)
   .handler(async ({ data, context }): Promise<{ id: string }> => runCreateTask(data, context));
 
 /**
@@ -552,10 +556,8 @@ export const createTask = createServerFn({ method: "POST" })
  * `context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da chave (API,
  * que confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.
  */
-export async function runCreateTask(
-  data: z.infer<typeof CreateTaskInput>,
-  context: { supabase: unknown; userId: string },
-): Promise<{ id: string }> {
+export const runCreateTask = createServerOnlyFn(async (data: z.infer<typeof CreateTaskInput>,
+  context: { supabase: unknown; userId: string }): Promise<{ id: string }> => {
   const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
   const accountOwnerId = await resolveAuthorizedAccountOwnerId(
     context.supabase as never,
@@ -614,7 +616,7 @@ export async function runCreateTask(
     .single();
   if (error) throw new Error(error.message);
   return { id: (inserted as { id: string }).id };
-}
+});
 
 // ----- Concluir / reabrir / arquivar (pendências pontuais e gestão geral) -----
 
@@ -729,9 +731,10 @@ async function loadPartyContext(
   return { ownerId, hasStay: !!(row?.reservation_id || row?.log_id) };
 }
 
+export const parseSetTaskStatus = (i: unknown) => SetTaskStatusInput.parse(i);
 export const setTaskStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => SetTaskStatusInput.parse(i))
+  .inputValidator(parseSetTaskStatus)
   .handler(async ({ data, context }) => runSetTaskStatus(data, context));
 
 /**
@@ -739,10 +742,8 @@ export const setTaskStatus = createServerFn({ method: "POST" })
  * `context.supabase` é a sessão de quem está logado (tela) ou o cliente de serviço com o titular da chave (API,
  * que confere a conta e o imóvel antes de chegar aqui). Nenhuma regra muda entre os dois caminhos.
  */
-export async function runSetTaskStatus(
-  data: z.infer<typeof SetTaskStatusInput>,
-  context: { supabase: unknown; userId: string },
-) {
+export const runSetTaskStatus = createServerOnlyFn(async (data: z.infer<typeof SetTaskStatusInput>,
+  context: { supabase: unknown; userId: string }) => {
   {
     const { mod, deps } = await tenantScope(context);
     await mod.assertTasksWritable(deps, [data.taskId]);
@@ -867,7 +868,7 @@ export async function runSetTaskStatus(
     throw new Error("A alteração não foi salva (sem permissão ou pendência indisponível). Tente novamente.");
   }
   return { ok: true, before };
-}
+});
 
 // ----- Checklist da Limpeza: marcar/desmarcar uma pendência RECORRENTE só
 // para esta ocorrência (não fecha a pendência — ela volta pendente na

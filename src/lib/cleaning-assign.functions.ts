@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -35,17 +36,20 @@ export function providerCanReceiveCleaning(status: string | null | undefined): b
   );
 }
 
-export const getCleaningProviderBoard = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseGetCleaningProviderBoard = (i: unknown) =>
     z
       .object({
         propertyIds: z.array(z.string().uuid()).max(2000).optional(),
         ownerId: z.string().uuid().nullable().optional(),
       })
-      .parse(i ?? {}),
-  )
-  .handler(async ({ data, context }) => {
+      .parse(i ?? {});
+export const getCleaningProviderBoard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseGetCleaningProviderBoard)
+  .handler(async ({ data, context }) => runGetCleaningProviderBoard(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runGetCleaningProviderBoard = createServerOnlyFn(async (data: ReturnType<typeof parseGetCleaningProviderBoard>, context: ScreenContext) => {
     const sb = context.supabase;
     // ISOLAMENTO POR CONTA: tudo aqui fica restrito à conta ativa validada.
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");

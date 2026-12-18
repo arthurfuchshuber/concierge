@@ -7,10 +7,14 @@ import { z } from "zod";
 // Dados bancários da empresa: o titular, os membros ativos da conta e o admin SaaS conectam e enxergam.
 // `ownerId` é a conta em tela; o servidor valida o acesso e grava SEMPRE sob o titular, nunca sob o membro.
 
+export const parseListBankConnections = (raw: unknown) => z.object({ ownerId: z.string().uuid().nullish() }).parse(raw ?? {});
 export const listBankConnections = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((raw: unknown) => z.object({ ownerId: z.string().uuid().nullish() }).parse(raw ?? {}))
-  .handler(async ({ data: input, context }) => {
+  .inputValidator(parseListBankConnections)
+  .handler(async ({ data, context }) => runListBankConnections(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListBankConnections = createServerOnlyFn(async (input: ReturnType<typeof parseListBankConnections>, context: ScreenContext) => {
     // Mesma resolução de conta das demais integrações (titular, membro ativo ou admin SaaS):
     // o status de Bancos/Asaas PJ tem que refletir a conta que está na tela.
     const { resolveManagedAccountOwnerId } = await import("@/lib/account-scope.server");

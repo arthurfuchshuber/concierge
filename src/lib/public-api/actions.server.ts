@@ -71,6 +71,9 @@ export const ACTION_MODULES: Record<string, () => Promise<ScreenModule>> = {
   onboarding: () => import("@/lib/onboarding.functions"),
   "stakeholder-feed": () => import("@/lib/stakeholder-feed.functions"),
   "stakeholder-access": () => import("@/lib/stakeholder-access.functions"),
+  "owner-finance": () => import("@/lib/owner-finance.functions"),
+  "property-access": () => import("@/lib/property-access.functions"),
+  "cleaning-assign": () => import("@/lib/cleaning-assign.functions"),
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

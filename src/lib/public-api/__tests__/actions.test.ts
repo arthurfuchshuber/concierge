@@ -46,7 +46,11 @@ vi.mock("@/lib/handoff.functions", () => ({
   runClaimHandoffConversation: screen.run,
   parseTransferHandoffConversation: screen.parse,
   runTransferHandoffConversation: screen.run,
+  parseGetHandoffConversation: screen.parse,
+  runGetHandoffConversation: screen.run,
 }));
+vi.mock("@/lib/dashboard.functions", () => ({ parseListDashboardArrivalsBatch: screen.parse, runListDashboardArrivalsBatch: screen.run }));
+vi.mock("@/lib/playbook.functions", () => ({ parseGetPlaybook: screen.parse, runGetPlaybook: screen.run }));
 vi.mock("@/lib/stakeholders.functions", () => ({ parseDeleteStakeholder: screen.parse, runDeleteStakeholder: screen.run }));
 vi.mock("@/lib/recurrences.functions", () => ({ parseListRecurrences: screen.parse, runListRecurrences: screen.run }));
 vi.mock("@/lib/team.functions", () => ({ parseListMyTeam: screen.parse, runListMyTeam: screen.run }));
@@ -353,5 +357,43 @@ describe("motor das ações: prova antes de rodar", () => {
     expect(kindOfPath(def, "property.owner_contact_id")).toBe("owner");
     expect(kindOfPath(def, "recommendations.place_ref")).toBe("free");
     expect(kindOfPath(def, "inventado")).toBeNull();
+  });
+});
+
+describe("Fase 50b: leitura completa de cada tela pela mesma rotina (ordem do titular, 18/12/2026)", () => {
+  const ALL_EXCEPT = (...out: string[]) => ALL.filter((s) => !out.includes(s));
+
+  it("cartões do painel: exigem a permissão de valores, valem para a conta inteira e a conta é sempre a da chave", async () => {
+    await expect(call("listDashboardArrivalsBatch", { requests: [{ kind: "checkin", range: "today" }] }, { scopes: ALL_EXCEPT("finance:read") })).rejects.toBeInstanceOf(ApiScopeError);
+    await expect(call("listDashboardArrivalsBatch", { requests: [{ kind: "checkin", range: "today" }] }, { propertyIds: [P1] }, [P1])).rejects.toBeInstanceOf(ApiRuleError);
+    await expect(call("listDashboardArrivalsBatch", { ownerId: OTHER, requests: [] })).rejects.toBeInstanceOf(ApiNotFoundError);
+    expect(screen.run).not.toHaveBeenCalled();
+    await call("listDashboardArrivalsBatch", { requests: [{ kind: "checkin", range: "today" }] });
+    expect(screen.parse).toHaveBeenLastCalledWith({ ownerId: OWNER, requests: [{ kind: "checkin", range: "today" }] });
+    expect(screen.run.mock.calls[0]?.[1]?.userId).toBe(OWNER);
+  });
+
+  it("Dossiê completo: só com a permissão de acessos, e só de imóvel da chave", async () => {
+    await expect(call("getPlaybook", { propertyId: P1 }, { scopes: ALL_EXCEPT("access:read") })).rejects.toBeInstanceOf(ApiScopeError);
+    await expect(call("getPlaybook", { propertyId: PX })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("getPlaybook", { propertyId: P2 }, { propertyIds: [P1] }, [P1])).rejects.toBeInstanceOf(ApiNotFoundError);
+    expect(screen.run).not.toHaveBeenCalled();
+    await call("getPlaybook", { propertyId: P1 });
+    expect(screen.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("conversa completa: só de imóvel da chave", async () => {
+    await expect(call("getHandoffConversation", { conversationId: CONV_X })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await call("getHandoffConversation", { conversationId: CONV });
+    expect(screen.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("toda leitura de tela que tinha só um atalho enxuto agora também sai inteira pelo catálogo", () => {
+    const full = ["listDashboardArrivalsBatch", "listConcludedArrivals", "listNoShowArrivals", "getOccupancyBoard", "getCleaningStats", "getCleaningProviderBoard", "getPlaybook", "getHandoffConversation", "listHandoffConversations", "listStakeholders", "getStakeholderDetail", "listTasks", "listBankConnections"];
+    const names = API_ACTIONS.filter((a) => a.kind === "read").map((a) => a.name);
+    for (const n of full) expect(names, n).toContain(n);
+    // Nenhuma leitura de tela ficou só no atalho: o que resta em "route:" é escrita (ou a rota é a própria leitura inteira).
+    const routeReads = Object.entries(SCREEN_COVERAGE).filter(([n, why]) => why.startsWith("route:") && /^(list|get)/.test(n)).map(([n]) => n).sort();
+    expect(routeReads).toEqual(["getChannexStatus", "getClicksignDocumentFile", "getConnectedListingsInventory", "getOwnerLooseDocFile", "listActivePropertyOwnersForSelect", "listMyProperties", "listMyPropertiesBrief"].filter((n) => !names.includes(n)).sort());
   });
 });
