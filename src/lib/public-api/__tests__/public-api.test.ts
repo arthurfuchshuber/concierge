@@ -94,7 +94,7 @@ import {
   projectPayout,
   projectReservation,
 } from "../projections";
-import { readBankTransactions, readBanks, readCalendar, readCleanings, readLedger, readOwners, readPayoutSummary, readProperties, readPropertyFields, readProviders, readReservations, readTasks } from "../read.server";
+import { readBankTransactions, readBanks, readCalendar, readCleanings, readLedger, readOwners, readOwnersWithProperties, readPayoutSummary, readProperties, readPropertyFields, readProviders, readReservations, readTasks } from "../read.server";
 import { API_RESOURCES, resourcesFor, routeFileOf } from "../registry";
 import { API_SCOPES, normalizeScopes } from "../scopes";
 
@@ -866,7 +866,7 @@ describe("escrita: pendências", () => {
 
   it("prestadores: só id, nome e situação, só da conta", async () => {
     const { db } = opsDb();
-    expect(await readProviders(db, caller(["cleanings:read"]))).toEqual([{ id: PROV, name: "Maria Limpeza", status: "active" }]);
+    expect(await readProviders(db, caller(["cleanings:read"]))).toEqual([{ id: PROV, name: "Maria Limpeza", status: "active", properties: [] }]);
   });
 });
 
@@ -1607,5 +1607,153 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
 
     const tooLong = await route(await payoutDb(okKey, ["finance:read"])).GET({ request: req(okKey, "/api/public/v1/payouts/summary?from=2025-01-01&to=2026-12-31", "5.5.5.5") });
     expect(tooLong.status).toBe(400);
+  });
+});
+
+// ============================== Fase 50 (18/12/2026): ficha completa da conta para o integrador (Muse) ==============================
+
+describe("Fase 50: proprietários, prestadores, valores de limpeza e repasse para o integrador", () => {
+  const OWN_A = "f5000000-0000-4000-8000-00000000000a";
+  const OWN_B = "f5000000-0000-4000-8000-00000000000b";
+  const OWN_EMPTY = "f5000000-0000-4000-8000-00000000000e";
+  const OWN_ALIEN = "f5000000-0000-4000-8000-00000000000f";
+  const PV = "f5000000-0000-4000-8000-0000000000c1";
+  const PV2 = "f5000000-0000-4000-8000-0000000000c2";
+  const PV_ALIEN = "f5000000-0000-4000-8000-0000000000c9";
+  const who = (scopes: string[], propertyIds: string[] | null = null) => ({ keyId: "key-1", ownerId: OWNER, scopes: normalizeScopes(scopes), propertyIds });
+
+  const db50 = () =>
+    fakeDb({
+      properties: [
+        { id: P1, owner_id: OWNER, archived_at: null, name: "Studio 101", owner_contact_id: OWN_A, cleaning_price_normal_cents: 15000, cleaning_price_full_cents: 30000, lock_code: "1234", wifi_password: "segredo" },
+        { id: P2, owner_id: OWNER, archived_at: null, name: "Studio 102", owner_contact_id: OWN_B, cleaning_price_normal_cents: null, cleaning_price_full_cents: null },
+        { id: P_OTHER, owner_id: OTHER, archived_at: null, name: "Alheio", owner_contact_id: OWN_ALIEN, cleaning_price_normal_cents: 99900 },
+      ],
+      property_owners: [
+        { id: OWN_A, account_owner_id: OWNER, name: "Ana Souza", trade_name: "Ana Imóveis", doc: "12345678900", phone: "+5545988887777" },
+        { id: OWN_B, account_owner_id: OWNER, name: "Bruno Lima", trade_name: null, doc: "98765432100" },
+        { id: OWN_EMPTY, account_owner_id: OWNER, name: "Carla Sem Imóvel", trade_name: null },
+        { id: OWN_ALIEN, account_owner_id: OTHER, name: "De outra conta", trade_name: null },
+      ],
+      property_providers: [
+        { id: "pp1", account_owner_id: OWNER, property_id: P1, provider_id: PV, created_at: "2026-01-01T00:00:00Z" },
+        { id: "pp2", account_owner_id: OWNER, property_id: P1, provider_id: PV2, created_at: "2026-06-01T00:00:00Z" },
+        { id: "pp3", account_owner_id: OTHER, property_id: P_OTHER, provider_id: PV_ALIEN, created_at: "2026-01-01T00:00:00Z" },
+      ],
+      service_providers: [
+        { id: PV, account_owner_id: OWNER, name: "Maria Silva", trade_name: "Maria Limpeza", status: "active", doc: "11122233344", phone: "+5545911112222" },
+        { id: PV2, account_owner_id: OWNER, name: "João Faxina", trade_name: null, status: "active" },
+        { id: PV_ALIEN, account_owner_id: OTHER, name: "Prestador alheio", trade_name: null, status: "active" },
+      ],
+      property_listing_raw_data: [
+        {
+          property_id: P1,
+          channex_channel_id: null,
+          normalized: { cohosts: [{ name: null, role: "co-anfitrião (repasse automático nas reservas)" }] },
+          raw_settings: { access_token: "TOKEN-SECRETO", pricing_setting: { listing_currency: "BRL", default_daily_price: 777, standard_fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 160, amount_type: "flat" }] } },
+        },
+      ],
+      property_reservations: [
+        { id: "z1", property_id: P1, source: "channex", status: "confirmed", checkin_date: "2026-12-10", checkout_date: "2026-12-13" },
+        { id: "z2", property_id: P2, source: "channex", status: "confirmed", checkin_date: "2026-12-10", checkout_date: "2026-12-14" },
+        { id: "z3", property_id: P1, source: "channex", status: "confirmed", checkin_date: "2026-12-14", checkout_date: "2026-12-15" },
+        { id: "z4", property_id: P1, source: "channex", status: "confirmed", checkin_date: "2026-12-15", checkout_date: "2026-12-16" },
+      ],
+      guest_arrival_status: [
+        // Cartão com valor gravado: vale o do cartão.
+        { id: "k1", property_id: P1, reservation_id: "z1", kind: "checkout", status: "done", concluded_at: "2026-12-13T15:00:00Z", cleaning_type: "completa", cleaning_price_cents: 22000, manual: false },
+        // Imóvel sem prestador vinculado e cartão sem prestador: sem valor.
+        { id: "k2", property_id: P2, reservation_id: "z2", kind: "checkout", status: "done", concluded_at: null, manual: false },
+        // Cartão sem valor, tipo completa, imóvel com prestador vinculado: valor da completa do imóvel.
+        { id: "k3", property_id: P1, reservation_id: "z3", kind: "checkout", status: "done", concluded_at: "2026-12-15T15:00:00Z", cleaning_type: "completa", manual: false },
+        // "Limpeza não será realizada": sem valor.
+        { id: "k4", property_id: P1, reservation_id: "z4", kind: "checkout", status: "done", concluded_at: "2026-12-16T15:00:00Z", cleaning_type: null, manual: false },
+      ],
+      airbnb_accounts: [],
+    });
+
+  it("GET /properties traz proprietário, coanfitrião, prestador e valores; valores só com finance:read; nada de acesso", async () => {
+    const { db } = db50();
+    const sem = await readProperties(db, [P1, P2], OWNER, false);
+    const p1 = sem.find((p) => p.id === P1)!;
+    expect(p1).toMatchObject({ owner_id: OWN_A, owner_label: "Ana Imóveis", cohost_label: null, provider_id: PV, provider_label: "Maria Limpeza", cleaning_price_normal: null, cleaning_price_full: null, guest_cleaning_fee: null });
+    expect(sem.find((p) => p.id === P2)).toMatchObject({ owner_id: OWN_B, owner_label: "Bruno Lima", provider_id: null, provider_label: null });
+    const com = await readProperties(db, [P1, P2], OWNER, true);
+    expect(com.find((p) => p.id === P1)).toMatchObject({ cleaning_price_normal: 150, cleaning_price_full: 300, guest_cleaning_fee: 160 });
+    // Valor não cadastrado continua null (nunca vira zero).
+    expect(com.find((p) => p.id === P2)).toMatchObject({ cleaning_price_normal: null, cleaning_price_full: null, guest_cleaning_fee: null });
+    const text = JSON.stringify(com);
+    for (const hidden of ["1234", "segredo", "TOKEN-SECRETO", "777", "12345678900", "+5545988887777", "11122233344", "Alheio"]) expect(text).not.toContain(hidden);
+    // Aditivo: os campos de antes continuam lá.
+    expect(Object.keys(p1)).toEqual(expect.arrayContaining(["id", "name", "city", "host_label", "cohost_label", "active", "updated_at"]));
+  });
+
+  it("GET /owners: chave irrestrita lista todos os proprietários da conta com os imóveis vinculados", async () => {
+    const { db } = db50();
+    const out = await readOwnersWithProperties(db, who(["properties:read"]), [P1, P2]);
+    expect(out).toEqual([
+      { id: OWN_A, name: "Ana Imóveis", properties: [{ id: P1, name: "Studio 101" }] },
+      { id: OWN_B, name: "Bruno Lima", properties: [{ id: P2, name: "Studio 102" }] },
+      { id: OWN_EMPTY, name: "Carla Sem Imóvel", properties: [] },
+    ]);
+    expect(JSON.stringify(out)).not.toMatch(/outra conta|Alheio|12345678900/);
+  });
+
+  it("GET /owners: chave restrita a imóveis lista só os proprietários desses imóveis e só os imóveis permitidos", async () => {
+    const { db } = db50();
+    expect(await readOwnersWithProperties(db, who(["properties:read"], [P2]), [P2])).toEqual([{ id: OWN_B, name: "Bruno Lima", properties: [{ id: P2, name: "Studio 102" }] }]);
+    expect(await readOwnersWithProperties(db, who(["properties:read"], []), [])).toEqual([]);
+  });
+
+  it("GET /owners pela casca única: rota registrada, permissão properties:read", async () => {
+    const key = generateApiKey();
+    const base = db50();
+    const keys = await seed(key);
+    const db: ApiDb = { from: (t: string) => (t === "account_api_keys" ? keys.db.from(t) : base.db.from(t)) };
+    const res = await apiReadHandlers("properties:read", async ({ db: d, caller: c, propertyIds }) => ({ data: await readOwnersWithProperties(d, c, propertyIds) }), async () => db).GET({ request: req(key, "/api/public/v1/owners") });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { data: Array<{ id: string }> }).data.map((o) => o.id)).toEqual([OWN_A, OWN_B, OWN_EMPTY]);
+    expect(API_RESOURCES).toContainEqual(expect.objectContaining({ method: "GET", path: "/owners", scope: "properties:read" }));
+  });
+
+  it("GET /properties/{id}/fields devolve todo campo do catálogo, com value: null quando não há valor gravado", async () => {
+    const { db } = opsDb();
+    const rows = await readPropertyFields(db, P1, true);
+    const fields = new Set(rows.map((r) => r.field));
+    for (const def of apiEditableFields()) expect(fields.has(def.key), def.key).toBe(true);
+    // Campo do catálogo sem valor gravado: a linha vem, com value: null (não é omitida).
+    expect(rows.find((r) => r.field === "regras_adicionais_da_casa")).toMatchObject({ label: expect.any(String), section: expect.anything(), type: "text", value: null });
+  });
+
+  it("GET /providers traz os imóveis vinculados que a chave vê e os valores de limpeza só com finance:read", async () => {
+    const { db } = db50();
+    const sem = await readProviders(db, who(["cleanings:read"]), [P1, P2], false);
+    expect(sem.find((p) => p.id === PV)).toEqual({ id: PV, name: "Maria Limpeza", status: "active", properties: [{ property_id: P1, property_name: "Studio 101", cleaning_price_normal: null, cleaning_price_full: null }] });
+    expect(sem.map((p) => p.id)).not.toContain(PV_ALIEN);
+    const com = await readProviders(db, who(["cleanings:read", "finance:read"]), [P1, P2], true);
+    expect(com.find((p) => p.id === PV2)?.properties).toEqual([{ property_id: P1, property_name: "Studio 101", cleaning_price_normal: 150, cleaning_price_full: 300 }]);
+    // Chave restrita a outro imóvel não vê o vínculo de P1.
+    expect((await readProviders(db, who(["cleanings:read"], [P2]), [P2], true)).every((p) => p.properties.length === 0)).toBe(true);
+    expect(JSON.stringify(com)).not.toMatch(/11122233344|\+5545911112222/);
+  });
+
+  it("GET /cleanings: sem valor no cartão, provider_price assume o valor do imóvel quando há prestador; o do cartão vence", async () => {
+    const { db } = db50();
+    const q = { from: "2026-12-01", to: "2026-12-31", status: null };
+    const out = await readCleanings(db, who(["cleanings:read", "finance:read"]), [P1, P2], q, true);
+    const byRes = (id: string) => out.find((c) => c.reservation_id === id) as unknown as { financial: { provider_price: number | null; provider_price_source: string | null } };
+    expect(byRes("z1").financial).toEqual({ currency: "BRL", provider_price: 220, provider_price_source: "cleaning" });
+    expect(byRes("z3").financial).toEqual({ currency: "BRL", provider_price: 300, provider_price_source: "property_default" });
+    expect(byRes("z2").financial).toEqual({ currency: "BRL", provider_price: null, provider_price_source: null });
+    expect(byRes("z4").financial).toEqual({ currency: "BRL", provider_price: null, provider_price_source: null });
+    expect(JSON.stringify(await readCleanings(db, who(["cleanings:read"]), [P1, P2], q, false))).not.toMatch(/financial|provider_price/);
+  });
+
+  it("repasse: data prevista só quando a plataforma grava a data formal; nunca estimada", () => {
+    const base = { id: "x", property_id: P1, status: "confirmed", net_total: 500, cohost_payout: 0 };
+    expect(projectPayout(base, "Anfitrião", null).expected_date).toBeNull();
+    expect(projectPayout({ ...base, payout_meta: { expected_payout_date: "2026-12-20" } }, "Anfitrião", null).expected_date).toBe("2026-12-20");
+    expect(projectPayout({ ...base, payout_meta: { expected_payout_date: "amanhã" } }, "Anfitrião", null).expected_date).toBeNull();
+    expect(projectPayout(base, "Anfitrião", null)).toMatchObject({ destination_label: null, recipients: [{ role: "host", label: "Anfitrião", destination_label: null }] });
   });
 });
