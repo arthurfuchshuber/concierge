@@ -10269,56 +10269,17 @@ function ArrivalCard({
         mode !== "cleaning" &&
         !isPendingFill &&
         (() => {
-          const iIn = row.ical.icalCheckin;
-          const iOut = row.ical.icalCheckout;
-          const dateMismatch =
-            row.ical.hasIcal &&
-            row.ical.matched &&
-            !!iIn &&
-            (iIn !== row.guestCheckin || (!!iOut && !!row.guestCheckout && iOut !== row.guestCheckout));
           if (!row.ical.hasIcal) return null;
-          const noMatch = !row.ical.matched;
+          // As faixas "Sem reserva correspondente no Airbnb" e "Data Divergente Hóspede-Airbnb" SAÍRAM do card
+          // (titular, 18/12/2026, como no board); fica só "Horário divergente do padrão", com Alinhar.
           // Pedido explícito: quando está tudo certo (reserva encontrada e
           // datas batendo) não mostra mais nenhum aviso — a antiga linha
           // "Confirmado via Airbnb" foi removida pra otimizar espaço nos
           // cards. Os alertas acionáveis abaixo continuam aparecendo
           // normalmente quando há algo a corrigir.
-          if (!noMatch && !dateMismatch && !divergent) return null;
+          if (!divergent) return null;
           return (
             <div className="flex flex-col gap-1.5">
-              {noMatch ? (
-                <div className="flex items-center gap-1.5 rounded-none border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-[11px] text-destructive">
-                  <AlertTriangle className="size-3 shrink-0" />
-                  <span className="min-w-0">Sem reserva correspondente no Airbnb</span>
-                </div>
-              ) : dateMismatch ? (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-none border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
-                  <span className="inline-flex items-center gap-1 font-medium">
-                    <AlertTriangle className="size-3 shrink-0" />
-                    Data Divergente Hóspede-Airbnb
-                  </span>
-                  <span className="tabular-nums">
-                    Informada: <RelPeriod checkin={row.guestCheckin} checkout={row.guestCheckout} layout="inline" /> · Correta:{" "}
-                    <RelPeriod checkin={iIn} checkout={iOut} layout="inline" />
-                  </span>
-                  {canEditDates && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        onEditDates(row, {
-                          checkinDate: iIn,
-                          ...(iOut ? { checkoutDate: iOut } : {}),
-                        })
-                      }
-                      className="ml-auto rounded-md border border-warning/40 px-2 py-0.5 font-semibold hover:bg-warning/20 disabled:opacity-50"
-                    >
-                      Usar Airbnb
-                    </button>
-                  )}
-                </div>
-              ) : null}
-
               {divergent && (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-none border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
                   <span className="inline-flex items-center gap-1">
@@ -10343,23 +10304,8 @@ function ArrivalCard({
           explícito, 16/10/2026): a nota automática de confirmação não aparece
           mais no card (continua no histórico da reserva). Só notas escritas
           pela equipe são exibidas abaixo. */}
-      {row.note && !noteOpen && !/^Confirmad[oa] /.test(row.note.trim()) && (
-        <button
-          type="button"
-          onClick={() => {
-            setNoteText(row.note ?? "");
-            setNoteOpen(true);
-          }}
-          className="w-full text-left text-xs rounded-lg bg-secondary/40 hover:bg-secondary/60 px-2 py-1.5 flex items-start gap-1.5 transition-colors"
-          title="Clique para editar a nota"
-        >
-          <StickyNote className="size-3.5 mt-0.5 shrink-0" />
-          <span className="ds-editable whitespace-pre-wrap flex-1">{row.note}</span>
-        </button>
-      )}
-
-      {/* MENSAGEM DA RESERVA (titular, 14/12/2026): o que o hóspede escreveu na plataforma aparece, só para
-          leitura, quando a equipe ainda não escreveu nota. Mesmo molde da nota, com ícone de mensagem. */}
+      {/* A faixa da nota da equipe SAIU do card (titular, 18/12/2026, como no board); a nota continua gravada e abre
+          pelo item "Nota" do menu "⋮". */}
       {row.platformNote && !noteOpen && (!row.note || /^Confirmad[oa] /.test(row.note.trim())) && (
         <div
           className="w-full text-left text-xs rounded-lg bg-secondary/40 px-2 py-1.5 flex items-start gap-1.5 text-muted-foreground"
