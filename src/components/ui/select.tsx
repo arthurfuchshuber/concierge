@@ -3,7 +3,7 @@
 import * as React from "react";
 import { OVERLAY_COLLISION_PADDING } from "@/components/ui/overlay-collision";
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Search } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useOverlayLayer } from "@/lib/global-overlay-store";
@@ -68,6 +68,24 @@ const SelectContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
 >(({ className, children, position = "popper", collisionPadding = OVERLAY_COLLISION_PADDING, ...props }, ref) => {
   const [, layerNodeRef] = useOverlayLayer("float", useAntiClipWindow(ref));
+  // Regra global (titular, 15/12): TODO dropdown do sistema tem campo de busca. O filtro esconde as opções que
+  // não batem com o texto (sem acento, sem diferença de maiúsculas) e não muda o valor nem as opções de quem usa.
+  const viewportRef = React.useRef<HTMLDivElement>(null);
+  const [query, setQuery] = React.useState("");
+  const [empty, setEmpty] = React.useState(false);
+  React.useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const nq = norm(query.trim());
+    let shown = 0;
+    vp.querySelectorAll<HTMLElement>('[role="option"]').forEach((el) => {
+      const ok = !nq || norm(el.textContent ?? "").includes(nq);
+      el.style.display = ok ? "" : "none";
+      if (ok) shown++;
+    });
+    setEmpty(shown === 0);
+  }, [query, children]);
   return (
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
@@ -88,8 +106,26 @@ const SelectContent = React.forwardRef<
       position={position}
       {...props}
     >
+      <div className="sticky top-0 z-[1] bg-[var(--panel)] p-1 pb-0">
+        <label className="flex h-9 items-center gap-2 rounded-[10px] bg-foreground/[0.05] px-2.5 text-muted-foreground">
+          <Search className="size-4 shrink-0" aria-hidden />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            // As teclas ficam no campo (sem a busca por letra do seletor); setas e Esc seguem para a lista.
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Escape" && e.key !== "Tab") e.stopPropagation();
+            }}
+            placeholder="Buscar…"
+            aria-label="Buscar na lista"
+            className="min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-muted-foreground"
+          />
+        </label>
+      </div>
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
+        ref={viewportRef}
         className={cn(
           "p-1",
           position === "popper" &&
@@ -97,6 +133,7 @@ const SelectContent = React.forwardRef<
         )}
       >
         {children}
+        {empty ? <div className="px-2 py-3 text-center text-[13px] text-muted-foreground">Nenhum resultado.</div> : null}
       </SelectPrimitive.Viewport>
       <SelectScrollDownButton />
     </SelectPrimitive.Content>
