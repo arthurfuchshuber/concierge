@@ -101,13 +101,19 @@ function blockFromEntries(
   surface: GuestSurface | undefined,
 ): string | null {
   const b = (v: string) => emphasize(v, surface);
-  // Frases seguidas no mesmo parágrafo ("O código da porta é X. A senha do Wi-Fi é Y."); rótulo "Rótulo: valor" só para
-  // credencial personalizada do Dossiê, que não tem tipo fixo.
-  const sentences = entries.items.map((x) => (x.phrase ? `${x.phrase} ${b(x.value)}.` : `${x.label}: ${b(x.value)}`));
-  const parts: string[] = [];
-  if (sentences.length) parts.push(sentences.join(entries.items.every((x) => x.phrase) ? " " : "\n"));
+  // Sem frase por tipo (caminho v8 e extras do Dossiê): forma de sempre, "Rótulo: valor" (Airbnb sem marcador de lista).
+  const dot = surface === "airbnb" ? "" : "• ";
+  if (!entries.items.some((x) => x.phrase)) {
+    const lines = entries.items.map((x) => `${dot}${x.label}: ${b(x.value)}`);
+    if (entries.instructions) lines.push(entries.instructions);
+    return lines.length > 0 ? lines.join("\n") : null;
+  }
+  // Caminho atual: frases seguidas no mesmo parágrafo ("O código da porta é X. A senha do Wi-Fi é Y."); credencial
+  // personalizada do Dossiê, sem tipo fixo, mantém "Rótulo: valor".
+  const sentences = entries.items.map((x) => (x.phrase ? `${x.phrase} ${b(x.value)}.` : `${dot}${x.label}: ${b(x.value)}`));
+  const parts: string[] = [sentences.join(entries.items.every((x) => x.phrase) ? " " : "\n")];
   if (entries.instructions) parts.push(entries.instructions);
-  return parts.length > 0 ? parts.join("\n\n") : null;
+  return parts.join("\n\n");
 }
 
 /** Monta o bloco de acesso rotulado; `null` quando não há nenhum dado utilizável. */

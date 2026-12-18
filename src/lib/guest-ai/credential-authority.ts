@@ -68,7 +68,7 @@ function valueOf(creds: GuestCredentials, item: CredentialItem): { label: string
     return hit.value ? { label: hit.label, value: hit.value } : "not_registered";
   }
   const v = item.type === "wifi" ? creds.wifiPassword : item.type === "lock" ? creds.lockCode : item.type === "gate" ? creds.gateCode : creds.pinCode;
-  return v ? { label: LABELS[item.type], value: v, phrase: PHRASES[item.type] } : "not_registered";
+  return v ? { label: LABELS[item.type], value: v } : "not_registered";
 }
 
 export function authorizeCredentialDecision(

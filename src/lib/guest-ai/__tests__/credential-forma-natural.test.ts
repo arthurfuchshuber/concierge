@@ -47,10 +47,10 @@ describe("forma natural da credencial (seleção atual)", () => {
 });
 
 describe("forma natural no caminho v8", () => {
-  it("decisão deliver com porta e Wi-Fi vira frases, sem rótulo avulso", () => {
+  // Escopo do PR (parecer GPT): o v8 NÃO muda aqui; a forma dele entra no PR dos espaços tipados.
+  it("decisão deliver (v8) mantém a forma atual, sem frases por tipo", () => {
     const r = applyCredentialDecision(`Segue: ${CREDENTIAL_MARKER}`, { lockCode: "4821", wifiPassword: "casa-praia" }, { status: "deliver", items: [{ type: "lock" }, { type: "wifi" }], includeAccessInstructions: false }, { surface: "airbnb" });
-    expect(r.text).toMatch(/O código da porta é 4821\. A senha do Wi-Fi é casa-praia\./);
-    expect(r.text).not.toMatch(AVULSA);
+    expect(r.text).toBe("Segue:\nCódigo da Porta: 4821\nSenha do Wi-Fi: casa-praia");
   });
 });
 
