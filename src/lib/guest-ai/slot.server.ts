@@ -350,6 +350,8 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       formalChangeRequests?: string[];
       factCheck?: { question: string; options: string[] } | null;
       bareAckWithoutQuestion?: boolean;
+      credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
+      credentialDecisionFlagOn?: boolean;
     };
 
     // 4a) PEDIDO DE EXCEÇÃO (late check-out, entrada antecipada, concessão): abre UMA decisão com botões para a
@@ -439,7 +441,23 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     //     `[[CREDENCIAIS]]` e `[[info:...]]` sensível só com credenciais de um CredentialGrant novo (D9 agora);
     //     sem elas, aviso seguro + equipe. `[[info:...]]` público e `[[tag:...]]` pelo formato do canal. O que
     //     sobrar é removido: nenhuma tag crua chega ao hóspede.
-    if (r.state === "available" && text && hasAnyTag(text)) {
+    //     UX-8 v2 (chave ligada neste turno): o ÚNICO caminho é a decisão estruturada + autoridade; sem fallback para a
+    //     seleção antiga. Chave desligada: bloco antigo, byte a byte.
+    if (r.state === "available" && text && res.credentialDecisionFlagOn === true) {
+      const decision = res.credentialDecision ?? null;
+      const need = decision?.status === "deliver" || needsCredentialLookup(text);
+      const ctx = await (deps.outboundContext
+        ? deps.outboundContext(req, need)
+        : (await import("@/lib/guest-ai/credential-delivery.server")).loadOutboundContext(req, turn.propertyId, need)
+      ).catch(() => null);
+      const o = resolveOutboundText(
+        text,
+        ctx ?? { surface: req.surface, credentials: null, property: null, guideSlug: null },
+        { decision },
+      );
+      text = o.text;
+      tagHandoff = o.needsHandoff;
+    } else if (r.state === "available" && text && hasAnyTag(text)) {
       const need = needsCredentialLookup(text);
       const ctx = await (deps.outboundContext
         ? deps.outboundContext(req, need)

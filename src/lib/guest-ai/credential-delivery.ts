@@ -17,6 +17,8 @@
  */
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import type { GuestCredentials, GuestSurface } from "@/lib/guest-ai/types";
+import type { CredentialDecision } from "@/lib/guest-ai/orchestrator/contracts";
+import { authorizeCredentialDecision } from "@/lib/guest-ai/credential-authority";
 
 /** Motivo do chamado quando a entrega automática não foi possível. */
 export const CREDENTIAL_UNAVAILABLE_REASON =
@@ -91,18 +93,25 @@ export function credentialEntries(
   return { items, instructions };
 }
 
+/** Bloco de acesso rotulado a partir das entradas; `null` quando não há nenhum dado utilizável. */
+function blockFromEntries(
+  entries: { items: Array<{ label: string; value: string }>; instructions: string | null },
+  surface: GuestSurface | undefined,
+): string | null {
+  const b = (v: string) => emphasize(v, surface);
+  // Airbnb não renderiza marcador de lista (03/12/2026, caso Carolina): lá a linha sai limpa, "Rótulo: valor"
+  const dot = surface === "airbnb" ? "" : "• ";
+  const lines = entries.items.map((x) => `${dot}${x.label}: ${b(x.value)}`);
+  if (entries.instructions) lines.push(entries.instructions);
+  return lines.length > 0 ? lines.join("\n") : null;
+}
+
 /** Monta o bloco de acesso rotulado; `null` quando não há nenhum dado utilizável. */
 export function renderCredentialBlock(
   creds: GuestCredentials | null | undefined,
   ctx: { reply: string; guestText?: string; surface?: GuestSurface },
 ): string | null {
-  const { items, instructions } = credentialEntries(creds, ctx);
-  const b = (v: string) => emphasize(v, ctx.surface);
-  // Airbnb não renderiza marcador de lista (03/12/2026, caso Carolina): lá a linha sai limpa, "Rótulo: valor"
-  const dot = ctx.surface === "airbnb" ? "" : "• ";
-  const lines = items.map((x) => `${dot}${x.label}: ${b(x.value)}`);
-  if (instructions) lines.push(instructions);
-  return lines.length > 0 ? lines.join("\n") : null;
+  return blockFromEntries(credentialEntries(creds, { reply: ctx.reply, guestText: ctx.guestText }), ctx.surface);
 }
 
 /**
@@ -169,10 +178,36 @@ export function applyCredentials(
 ): CredentialDelivery {
   if (!hasCredentialMarker(text)) return { text, delivered: false, fallback: false };
   const canonical = text.replace(MARKER_ANY, CREDENTIAL_MARKER);
-  const block = renderCredentialBlock(creds, { reply: canonical, guestText: ctx.guestText, surface: ctx.surface });
+  return applyEntries(canonical, credentialEntries(creds, { reply: canonical, guestText: ctx.guestText }), ctx.surface);
+}
+
+/**
+ * UX-8 v2: o mesmo trabalho de entrega, mas o QUE entra vem do julgamento da IA (`credentialDecision`) conferido pela
+ * autoridade (`authorizeCredentialDecision`), nunca de palavras. Sem decisão, `ask`, `none`, decisão incoerente ou item
+ * que a autoridade rejeita ⇒ nada é entregue (a frase do marcador some e a conversa vai para a equipe).
+ */
+export function applyCredentialDecision(
+  text: string,
+  creds: GuestCredentials | null | undefined,
+  decision: CredentialDecision | null | undefined,
+  ctx: { surface?: GuestSurface } = {},
+): CredentialDelivery {
+  if (!hasCredentialMarker(text)) return { text, delivered: false, fallback: false };
+  const canonical = text.replace(MARKER_ANY, CREDENTIAL_MARKER);
+  const auth = authorizeCredentialDecision(decision, creds);
+  return applyEntries(canonical, { items: auth.items, instructions: auth.instructions }, ctx.surface);
+}
+
+/** Núcleo comum: troca o marcador pelas entradas (ou pelo aviso seguro quando não há nenhuma). */
+function applyEntries(
+  canonical: string,
+  entries: { items: Array<{ label: string; value: string }>; instructions: string | null },
+  surface: GuestSurface | undefined,
+): CredentialDelivery {
+  const ctx = { surface };
+  const block = blockFromEntries(entries, surface);
   if (!block) return { text: stripCredentialMarker(canonical), delivered: false, fallback: true };
   const [first, ...rest] = canonical.split(CREDENTIAL_MARKER);
-  const entries = credentialEntries(creds, { reply: canonical, guestText: ctx.guestText });
   // UMA credencial, sem procedimento, e a frase já a apresenta: o valor entra no lugar do marcador, sem rótulo
   // nem quebra de linha ("Para abri-lo, utilize o código 2610.").
   if (entries.items.length === 1 && !entries.instructions && introducesCredential(first ?? "")) {

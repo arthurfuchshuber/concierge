@@ -190,3 +190,30 @@ export async function fetchAccessMethod(
 ): Promise<AccessMethod> {
   return (await fetchAccessMethodDetail(turn, deps)).method;
 }
+
+/**
+ * UX-8 v2 — existência por TIPO de credencial (catálogo da IA). Uma consulta por tipo, só `id`, filtro no banco: nenhum
+ * valor chega ao servidor. Qualquer falha ⇒ `null` (o catálogo vira indisponível). O PIN só conta com o modo de acesso `pin`.
+ */
+export async function readCredentialKindsPresence(
+  db: GuestAiDb,
+  propertyId: string,
+): Promise<{ wifi: boolean; lock: boolean; gate: boolean; pin: boolean; accessInstructions: boolean } | null> {
+  const one = async (columns: string[], pinOnly = false): Promise<boolean | null> => {
+    const filter = columns.map((c) => `and(${c}.not.is.null,${c}.neq.)`).join(",");
+    let q: any = db.from("properties").select("id").eq("id", propertyId);
+    if (pinOnly) q = q.eq("access_mode", "pin");
+    const { data, error } = await q.or(filter).limit(1);
+    if (error || !Array.isArray(data)) return null;
+    return data.length > 0;
+  };
+  const [wifi, lock, gate, pin, instr] = await Promise.all([
+    one(["wifi_password"]),
+    one(["lock_code"]),
+    one(["gate_code"]),
+    one(["pin_code"], true),
+    one(["lock_instructions", "gate_instructions"]),
+  ]);
+  if ([wifi, lock, gate, pin, instr].some((v) => v === null)) return null;
+  return { wifi: !!wifi, lock: !!lock, gate: !!gate, pin: !!pin, accessInstructions: !!instr };
+}

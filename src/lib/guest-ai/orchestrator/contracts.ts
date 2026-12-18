@@ -71,6 +71,8 @@ export interface ModelDecision {
   capabilityNeeds: Array<{ capability: CapabilityId; reason: string }>;
   /** O modelo nunca vê credenciais: só declara se as entregaria (usando `CREDENTIAL_MARKER`). */
   credentialIntent: "none" | "would_deliver";
+  /** UX-8 v2 (v8): julgamento estruturado das credenciais. Ausente nas versões 1–7. */
+  credentialDecision?: CredentialDecision;
   /** Compromissos/promessas que o `reply` assume perante o hóspede. */
   commitments: string[];
   // ── B2.1 (decisão v2). Opcionais NO TIPO só para manter a decisão v1 da B1 válida; o parser
@@ -290,12 +292,31 @@ export interface DecisionSignals {
 }
 
 /** Versões do contrato da decisão aceitas pelo parser (compatibilidade preservada). */
-export const DECISION_CONTRACT_VERSIONS = [1, 2, 3, 4, 5, 6, 7] as const;
+export const DECISION_CONTRACT_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 export type DecisionContractVersion = (typeof DECISION_CONTRACT_VERSIONS)[number];
 /** Versão que o prompt atual (G2) pede ao modelo e que a cadeia fail-closed exige. */
 export const CURRENT_DECISION_VERSION: DecisionContractVersion = 6;
 /** Contrato v7 (referências de unidade): só com a chave `GUEST_AI_UNIT_REFS_V7` ligada no turno. */
 export const UNIT_REFS_DECISION_VERSION: DecisionContractVersion = 7;
+/**
+ * UX-8 v2 — contrato v8 (18/12/2026): v6 inteira + `credentialDecision` (a IA declara QUAIS credenciais precisa; o
+ * código só autoriza). NÃO depende da v7 (as duas ligadas ao mesmo tempo é erro de configuração). Só com a chave
+ * `GUEST_AI_CREDENTIAL_DECISION` ligada no turno.
+ */
+export const CREDENTIAL_DECISION_VERSION: DecisionContractVersion = 8;
+
+/** Tipos de credencial que a IA pode pedir (v8). `extra` leva o id estável do catálogo. */
+export const CREDENTIAL_ITEM_TYPES = ["wifi", "lock", "gate", "pin", "extra"] as const;
+export type CredentialItemType = (typeof CREDENTIAL_ITEM_TYPES)[number];
+export type CredentialItem = { type: "wifi" | "lock" | "gate" | "pin" } | { type: "extra"; id: string };
+export const CREDENTIAL_DECISION_STATUSES = ["deliver", "ask", "none"] as const;
+/** Julgamento da IA (nunca autoridade): o que ela entende que o hóspede precisa AGORA. */
+export interface CredentialDecision {
+  status: (typeof CREDENTIAL_DECISION_STATUSES)[number];
+  items: CredentialItem[];
+  /** Procedimento de acesso do cadastro: recurso independente, com autorização própria. */
+  includeAccessInstructions: boolean;
+}
 
 export function decisionSignals(d: ModelDecision): DecisionSignals {
   if (d.shouldReply === undefined) {
@@ -367,6 +388,7 @@ export type ValidationBlock =
   | "credential_marker_without_intent"
   | "credential_intent_without_marker"
   | "credential_marker_repeated"
+  | "credential_decision_inconsistent"
   | "credential_intent_against_policy"
   | "possible_fabricated_credential"
   | "grounding_unknown_source"

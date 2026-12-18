@@ -26,6 +26,7 @@ import type { LivingDocumentLoad } from "./learning/learning";
 import {
   CURRENT_DECISION_VERSION,
   UNIT_REFS_DECISION_VERSION,
+  CREDENTIAL_DECISION_VERSION,
   TURN_MAX_DEADLINE_MS,
   decisionSignals,
   type ComposedPrompt,
@@ -174,7 +175,9 @@ export type ChainRefusalCode =
   | "semantic_block"
   | "semantic_validator_invalid"
   // decisão final (defesa redundante: incoerência que escapou às camadas anteriores)
-  | "final_inconsistent";
+  | "final_inconsistent"
+  // UX-8 v2: chaves v7 e v8 ligadas juntas, ou catálogo de credenciais incoerente com a chave do turno (fail-closed)
+  | "credential_decision_config_conflict";
 
 /** Códigos de erro TÉCNICO (exceção, prazo, leitura). Nunca viram resposta. */
 export type ChainTechnicalCode =
@@ -202,7 +205,7 @@ export const CHAIN_STAGES: readonly ChainStageSpec[] = Object.freeze(([
   { order: 3, id: "dossier", critical: true, preconditions: ["contexto íntegro", "dossiês emitidos pelo loader (opcional)"], result: "dossiê principal + candidatos do mesmo tenant, só públicos", refusals: ["dossier_out_of_scope", "dossier_internal_audience", "stage_timeout", "stage_failed"] },
   { order: 4, id: "history", critical: true, preconditions: ["contexto íntegro"], result: "histórico integral da mesma conversa até a mensagem atual", refusals: ["history_unavailable", "history_scope_mismatch", "stage_timeout", "stage_failed"] },
   { order: 5, id: "guard", critical: true, preconditions: ["guard com scan", "canário removido", "cada texto safe, ou sanitized com re-varredura confirmatória"], result: "todo texto livre saneado", refusals: ["guard_missing", "guard_failed", "guard_ambiguous", "guard_blocked"] },
-  { order: 6, id: "compose", critical: true, preconditions: ["etapas 1–5 aprovadas", "orçamento respeitado"], result: "prompt (system + 1 user) com ids citáveis", refusals: ["compose_unavailable", "compose_over_budget", "grounding_unverifiable"] },
+  { order: 6, id: "compose", critical: true, preconditions: ["etapas 1–5 aprovadas", "orçamento respeitado"], result: "prompt (system + 1 user) com ids citáveis", refusals: ["compose_unavailable", "compose_over_budget", "grounding_unverifiable", "credential_decision_config_conflict"] },
   { order: 7, id: "model_output", critical: true, preconditions: ["prompt composto", "gerador injetado (nunca o Gateway nesta fase)"], result: "texto bruto da saída", refusals: ["model_call_failed", "stage_timeout"] },
   { order: 8, id: "parse", critical: true, preconditions: ["saída textual"], result: `decisão tipada no contrato v${CURRENT_DECISION_VERSION}`, refusals: ["parse_*"] },
   { order: 9, id: "structural_validation", critical: true, preconditions: ["decisão tipada", "ids citáveis disponíveis"], result: "estrutura, credenciais, fundamento, posse humana, silêncio e marcos coerentes", refusals: ["structural_block", "structural_validator_invalid", "validator_exception"] },
@@ -461,6 +464,11 @@ export interface ChainInput {
    * ou `false` ⇒ v6 e Fase 1 exatamente como homologadas.
    */
   unitRefsV7?: boolean;
+  /**
+   * UX-8 v2 — chave `GUEST_AI_CREDENTIAL_DECISION` CAPTURADA UMA VEZ POR TURNO (como a v7). Ligada ⇒ contrato v8 (a IA
+   * declara `credentialDecision`; o código só autoriza). Desligada ou ausente ⇒ contrato e seleção antigos, inalterados.
+   */
+  credentialDecision?: boolean;
 }
 
 const TRACE = /^[\w.:-]{1,80}$/;
@@ -705,6 +713,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 
   // Etapa 2.1B · Fase 2: versão do contrato DESTE turno (capturada uma vez pelo chamador; nunca relida aqui)
   const v7On = input?.unitRefsV7 === true;
+  const v8On = input?.credentialDecision === true;
   const audit = (kind: ChainOutcome["kind"], stage: ChainStageId, code: string | null): ChainAudit => ({
     event: "guest_ai.chain",
     chainVersion: TURN_CHAIN_VERSION,
@@ -713,7 +722,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     stage,
     code,
     category: kind === "refused" ? "refusal" : kind,
-    contractVersion: v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION,
+    contractVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION,
     decisionVersion,
     parserVersion: DECISION_PARSER_VERSION,
     structuralValidatorVersion: STRUCTURAL_VALIDATOR_VERSION,
@@ -971,6 +980,9 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     if (batch && !batchMatchesHistory(batch, history)) return refuse("history", "batch_history_mismatch");
     completed.push("history");
 
+    // UX-8 v2: a chave do turno e o catálogo do contexto precisam concordar; v7 e v8 juntas não existem (sem fallback).
+    if ((v8On && v7On) || v8On !== (ctx.guest.credentialCatalog !== undefined)) return refuse("compose", "credential_decision_config_conflict");
+
     // 5 + 6) Guard e composição (o composer aplica a política §6.1 a cada texto livre)
     if (!timedGuard) return refuse("guard", "guard_missing");
     const composeStart = now();
@@ -1041,7 +1053,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 
     // 8) Parser (contrato exigido = o que o prompt pediu)
     const parsed = timeIt("parse", () =>
-      parseDecisionText(raw, { expectVersion: v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION }),
+      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION }),
     );
     if (!parsed.ok) return refuse("parse", `parse_${parsed.error.code}`);
     decisionVersion = parsed.version;
