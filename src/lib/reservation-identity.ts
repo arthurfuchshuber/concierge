@@ -38,7 +38,7 @@ export type ReservationIdentity = {
   /** Mensagem/observação que o hóspede deixou na reserva (só leitura). */
   guestMessage: string | null;
   /** Dados informados pela plataforma no campo de notas ("Rótulo: valor"), já em português e sem os vazios (N/A). */
-  platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info"; hint?: string }>;
+  platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" }>;
 };
 
 const CODE_RE = /^[A-Z0-9]{6,14}$/;
@@ -135,7 +135,7 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
   // Notas da reserva: a plataforma grava texto livre do hóspede e/ou linhas "Rótulo: valor" (valores da reserva).
   // As linhas viram campos (rótulo + valor) e só entram os preenchidos; o resto é a mensagem. Texto mascarado (***) fica de fora.
   const notesRaw = [str(raw["notes"]), str(raw["raw_message"]), str(rawAttrs["notes"])].filter((t): t is string => !!t && !t.includes("***"));
-  const platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info"; hint?: string }> = [];
+  const platformDetails: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" }> = [];
   // Valores em dinheiro no formato do sistema (R$ 1.137,60), na moeda da reserva quando ela vem no payload.
   const currency = (str(raw["currency"]) ?? str(rawAttrs["currency"]) ?? "BRL").toUpperCase();
   const money = (v: string): string => {
@@ -252,14 +252,14 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
     } else if (cohost == null && !cancelled) {
       // DIVISÃO ESTIMADA (decisão do titular, 17/12/2026): sem divisão do Airbnb, o banco estima pela última divisão real
       // do anúncio (sem nenhuma, 100% anfitrião). As ETIQUETAS ficam as mesmas (titular: nunca trocar por "Estimativa");
-      // a marcação é só o "i" ao lado do valor, e some quando o valor real chega.
+      // sem marcação extra no card (decisão do titular, 18/12/2026: o "i" saiu); a API e o Copiloto seguem marcando a estimativa.
       const est = col(r.cohost_payout_estimate);
       if (est === 0) {
-        platformDetails.push({ label: "Repasse do Anfitrião", value: money(total.toFixed(2)), tone: "info", hint: ESTIMATE_HINT_NO_RECORD });
+        platformDetails.push({ label: "Repasse do Anfitrião", value: money(total.toFixed(2)), tone: "info" });
       } else if (pos(est) && est < total) {
         const host = Math.round((total - est) * 100) / 100;
-        platformDetails.push({ label: "Repasse do Anfitrião", value: money(host.toFixed(2)), tone: "info", hint: ESTIMATE_HINT });
-        platformDetails.push({ label: "Repasse do Coanfitrião", value: money(est.toFixed(2)), tone: "info", hint: ESTIMATE_HINT });
+        platformDetails.push({ label: "Repasse do Anfitrião", value: money(host.toFixed(2)), tone: "info" });
+        platformDetails.push({ label: "Repasse do Coanfitrião", value: money(est.toFixed(2)), tone: "info" });
       }
     }
   }
@@ -286,12 +286,6 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
     platformDetails,
   };
 }
-
-/** Balões do "i" das divisões estimadas (17/12/2026): linguagem simples, sem termo técnico. */
-export const ESTIMATE_HINT =
-  "Valor estimado pela divisão da última reserva deste anúncio. Será substituído pelo valor do Airbnb quando ele informar.";
-export const ESTIMATE_HINT_NO_RECORD =
-  "Este anúncio ainda não tem divisão registrada. Será substituído pelo valor do Airbnb quando ele informar.";
 
 /** Colunas extras a selecionar em `property_reservations` para o resolvedor. */
 // As colunas nativas `occupancy` e `ota_name` (preenchidas pela sincronização) NÃO podem ser apelidadas aqui:

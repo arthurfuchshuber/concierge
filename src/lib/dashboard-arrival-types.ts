@@ -77,7 +77,7 @@ export type ArrivalRow = {
   /** Mensagem/observação que o hóspede deixou na reserva da plataforma (só leitura). */
   platformNote?: string | null;
   /** Campos informados pela plataforma na reserva (rótulo + valor), só os preenchidos. */
-  platformDetails?: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info"; hint?: string }>;
+  platformDetails?: Array<{ label: string; value: string; tone?: "pos" | "neg" | "info" }>;
   createdAt: string;
   status: "pending" | "done";
   note: string | null;
