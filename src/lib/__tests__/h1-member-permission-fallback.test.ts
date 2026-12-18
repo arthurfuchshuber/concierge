@@ -76,9 +76,12 @@ describe("H1-N2 · RPC falhando (caminho de reserva)", () => {
     for (const perm of DEFAULT_FALSE)
       await expect(check(P.AGENT_NONE, perm), perm).rejects.toThrow(/Sem permissão/);
   });
+  // Fase 53 (18/12/2026): o caminho de reserva passou a usar a mesma regra da função SQL
+  // (member-permission-resolver.ts). Membro de papel desconhecido (as fixtures H1 não gravam `role`) só vale
+  // linha gravada: o antigo padrão "ver tudo" do caminho de reserva deixou de existir (gap H1-N2 fechado).
   for (const perm of DEFAULT_TRUE)
-    it.fails(
-      `H1-N2 · permissão ausente (${perm}) ⇒ negada, como na RPC (hoje o padrão concede)`,
+    it(
+      `H1-N2 · permissão ausente (${perm}) ⇒ negada, como na RPC (papel desconhecido não ganha padrão)`,
       async () => {
         await expect(check(P.AGENT_NONE, perm)).rejects.toThrow(/Sem permissão/);
       },
