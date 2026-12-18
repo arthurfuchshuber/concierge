@@ -56,6 +56,7 @@ import {
 } from "@/lib/handoff.functions";
 import { getConversationRegional, closeRegionalSituation } from "@/lib/atendimento.functions";
 import { MessageText } from "@/components/handoff/MessageText";
+import { usePropertyCoverSets } from "@/hooks/usePropertyCovers";
 import { attachStaffMessage } from "@/lib/chat-attachments.functions";
 import { isPausedNow, minutesLeft } from "@/lib/chat/pause";
 import { messageActions } from "@/lib/chat/message-actions";
@@ -577,11 +578,16 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
   const propertyOwnerName = (q.data as { propertyOwnerName?: string | null } | undefined)?.propertyOwnerName ?? null;
   const ownerName = (owner?.name ?? propertyOwnerName)?.trim() || null;
   // Capa do cabeçalho do celular (regra de 02/12/2026): foto do imóvel centralizada, cores originais.
-  const coverProp = conv?.properties as { hero_image_url?: string | null; gallery_images?: string[] | null } | null;
-  const coverUrls = [coverProp?.hero_image_url ?? null, ...(coverProp?.gallery_images ?? [])].filter(
-    (u): u is string => typeof u === "string" && u.trim().length > 0,
+  // Fotos pelo caminho seguro (getPropertyCovers): um só pedido, só com a conversa carregada e o imóvel identificado.
+  const coverPropertyId = typeof conv?.property_id === "string" && conv.property_id.length > 0 ? conv.property_id : null;
+  const coverSets = usePropertyCoverSets(useMemo(() => (coverPropertyId ? [coverPropertyId] : []), [coverPropertyId]));
+  const coverUrls = useMemo(
+    () => (coverPropertyId ? (coverSets.get(coverPropertyId) ?? []).map((c) => c.url).filter((u) => u.trim().length > 0) : []),
+    [coverPropertyId, coverSets],
   );
-  const onCover = coverUrls.length > 0;
+  // Se todas as URLs falharem ao carregar, o cabeçalho volta ao estado sem capa (CoverImage avisa pelo conjunto).
+  const [failedCoverKey, setFailedCoverKey] = useState<string | null>(null);
+  const onCover = coverUrls.length > 0 && failedCoverKey !== Array.from(new Set(coverUrls)).join("|");
   /** Celular com foto e sem teclado: data e "‹ Voltar" sobre a capa (regra global da capa do imóvel). */
   const coverTop = onCover && !keyboardOpen && !!onBack;
 
@@ -813,7 +819,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
         {onCover ? (
           /* Foto centralizada, cores originais e desfoque mínimo; a leitura vem da sombra dos textos e do véu do quadro. */
           <div aria-hidden className="absolute inset-0 origin-center scale-[1.02] [filter:blur(1px)]">
-            <CoverImage urls={coverUrls} empty={false} />
+            <CoverImage urls={coverUrls} empty={false} onExhausted={setFailedCoverKey} />
           </div>
         ) : null}
         {coverTop ? (
