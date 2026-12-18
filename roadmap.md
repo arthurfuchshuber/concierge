@@ -115,3 +115,11 @@
 - [ ] Aprovar/recusar aprendizado, instruir a IA e salvar decisão como regra: dependem do titular rodar o SQL entregue no chat (a função do banco só aceita a sessão da pessoa).
 - [ ] Publicação: nada vale no site até o titular publicar. Nenhuma escrita real foi feita pela API nos testes.
 - [x] Mais 11 rotinas da conta que estavam como "da pessoa logada" entraram (filas do atendimento, checklist e etapa da entrada, cartão salvo, forma de acesso do imóvel, link de convite, teste do provedor fiscal). Total: 227 ações.
+
+## Raiz sempre abre a landing (18/12/2026, ordem do titular)
+- [x] `https://conciergeia.app` (`/`) abre sempre a landing pública, com sessão ativa, app instalado ou histórico; o redirecionamento automático de `/` para `/admin` saiu do `__root.tsx`.
+- [x] Única exceção mantida: hóspede que abre o app e estava num guia (`/g/*`) volta para o guia (`src/lib/root-entry.ts`).
+- [x] App instalado da equipe (`public/manifest.webmanifest`) abre direto em `/admin`.
+- [x] Botões "Entrar" e CTAs da landing levam ao login com `next=/admin`.
+- [x] Teste de regressão: `src/routes/__tests__/landing-root-routing.test.ts`.
+- [ ] Publicação: só vale no site depois de publicar. Quem já tem o app instalado passa a abrir em `/admin` quando o navegador atualizar o manifesto (pode levar alguns dias, depende do navegador).

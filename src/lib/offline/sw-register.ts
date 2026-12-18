@@ -199,8 +199,8 @@ export function rotaInternaSegura(caminho: string | null | undefined): caminho i
 export function lembrarRota(caminho: string): void {
   try {
     if (!rotaInternaSegura(caminho)) return;
-    // A landing ("/") nunca é guardada: ela é justamente a tela que o atalho
-    // do app abre sozinho, e guardá-la apagaria a última página de verdade.
+    // A landing ("/") nunca é guardada: ela é a vitrine pública, não uma página
+    // de trabalho, e guardá-la apagaria a última página de verdade.
     if (caminho && caminho !== "/auth" && caminho !== "/")
       window.localStorage.setItem(CHAVE_ROTA, caminho);
   } catch {

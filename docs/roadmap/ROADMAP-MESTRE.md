@@ -436,6 +436,7 @@ Prioridades do contraponto de 16/12. A P0 é exigida antes de F3/F4; o resto cor
 | P8 | Jornada do novo assinante (Fase 43, mockups e implementação) | P1 | parcial | PR #358 em draft desde 11/12 |
 | P9 | Regras globais de interface: avisos em cascata no topo e busca em todo dropdown | P1 | parcial | Board ajustado. O código dos avisos aguarda a ordem do titular. 18 `SelectTrigger` sem busca |
 | P10 | Frente Lovable 15–16/12: modo Full, Dossiê elástico, achados de segurança | — | parcial | Itens abertos no `roadmap.md` (log de execução do Lovable) |
+| P11 | Raiz `/` sempre abre a landing; sistema só por `/admin` (ordem do titular, 18/12) | P1 | executado | Sem redirecionamento de `/` para `/admin` (só o hóspede volta ao guia `/g/*` no app); app da equipe com `start_url` `/admin`; "Entrar" com `next=/admin`. Teste `src/routes/__tests__/landing-root-routing.test.ts` |
 
 O `roadmap.md` na raiz continua sendo o log de execução do Lovable. Ele não concorre com este documento: o que for de planejamento entra aqui.
 
