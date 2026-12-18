@@ -20,6 +20,20 @@ vi.mock("@/lib/active-account-sync", () => ({ activeAccountIdSync: () => null })
 vi.mock("@/hooks/useImpersonation", () => ({ useImpersonation: () => ({ impersonation: null }) }));
 vi.mock("@/hooks/useMyPermissions", () => ({ useMyPermissions: () => ({ can: () => true, isOwner: true }) }));
 const named = vi.hoisted(() => (prefix: string) => new Proxy({}, { has: () => true, get: (_t, k) => (k === "then" || k === "__esModule" ? undefined : `${prefix}:${String(k)}`) }));
+vi.mock("@/integrations/supabase/client", () => {
+  const ch: Record<string, unknown> = {};
+  ch.on = () => ch;
+  ch.subscribe = () => ch;
+  return {
+    supabase: {
+      channel: () => ch,
+      removeChannel: () => {},
+      auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
+      storage: { from: () => ({}) },
+      from: () => ({}),
+    },
+  };
+});
 vi.mock("@/lib/handoff.functions", () => named("handoff"));
 vi.mock("@/lib/atendimento.functions", () => named("atd"));
 vi.mock("@/lib/chat-attachments.functions", () => named("att"));
