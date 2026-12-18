@@ -230,9 +230,28 @@ export async function runAutoCheckoutScan(admin: Admin, now: Date = new Date()) 
     if (!target.logId && !target.reservationId) continue;
 
     try {
-      await runAdvanceArrival(admin, { ...target, from: "checkout" }, { origin: "system" });
+      const advanced = (await runAdvanceArrival(admin, { ...target, from: "checkout" }, { origin: "system" })) as
+        | { alreadyDone?: boolean }
+        | undefined;
       confirmed++;
       released.push(r.propertyId);
+      // Fase 51: registro de atividade da automação (fora do esforço humano). Nunca lança.
+      if (!advanced?.alreadyDone) {
+        await import("@/lib/activity-log.server")
+          .then(({ recordAutomationActivity }) => recordAutomationActivity({
+          origin: "automation",
+          propertyId: r.propertyId,
+          eventType: "conclude",
+          area: "checkin_checkout",
+          action: "checkout_automatico",
+          summary: "Check-out confirmado automaticamente no horário de saída",
+          entityType: target.reservationId ? "reservation" : "guide_log",
+          entityId: target.reservationId ?? target.logId ?? null,
+        }))
+          .catch(() => {
+            /* silent — activity log is best effort and never changes the automatic checkout */
+          });
+      }
     } catch (err) {
       failed++;
       console.error("[auto-checkout] falha ao confirmar checkout automático:", target, err);

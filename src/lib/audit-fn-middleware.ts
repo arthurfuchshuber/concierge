@@ -59,9 +59,14 @@ export const auditServerCalls = createMiddleware({ type: "function" }).server(
     const payload = (opts as unknown as { data?: unknown }).data;
     const startedAt = Date.now();
     const read = isReadCall(name);
+    // Fase 51: o "antes" (só das rotinas do catálogo que o declaram) é lido com prazo curto, antes da rotina.
+    const before = read ? null : await activityBefore(name, payload);
     try {
       const result = await next();
-      if (!read) await record(name, method, startedAt, null, payload, serverFnMeta?.filename);
+      if (!read) {
+        await record(name, method, startedAt, null, payload, serverFnMeta?.filename);
+        await scheduleActivity(name, payload, result, before);
+      }
       return result;
     } catch (error) {
       await record(name, method, startedAt, error, payload, serverFnMeta?.filename);
@@ -69,6 +74,61 @@ export const auditServerCalls = createMiddleware({ type: "function" }).server(
     }
   },
 );
+
+/** Catálogo da Fase 51 tem esta rotina? (import leve, só no servidor) */
+async function inActivityCatalog(name: string): Promise<boolean> {
+  try {
+    const { activityEntryFor } = await import("@/lib/activity-catalog");
+    return !!activityEntryFor(name);
+  } catch {
+    /* silent — the activity catalog is optional for the audit trail */
+    return false;
+  }
+}
+
+async function activityBefore(name: string, payload: unknown): Promise<Record<string, unknown> | null> {
+  if (!(await inActivityCatalog(name))) return null;
+  try {
+    const { captureScreenBefore } = await import("@/lib/activity-log.server");
+    return await captureScreenBefore(name, payload);
+  } catch {
+    /* silent — the before-state is optional context for the activity row */
+    return null;
+  }
+}
+
+/**
+ * REGISTRO DE ATIVIDADE DA EQUIPE (Fase 51): depois que a rotina DEU CERTO, agenda a linha de
+ * `account_user_activities` em segundo plano (`runInBackground`), fora do caminho da resposta. Best-effort:
+ * nenhuma falha aqui chega à tela.
+ */
+async function scheduleActivity(name: string, payload: unknown, result: unknown, before: Record<string, unknown> | null): Promise<void> {
+  try {
+    if (!(await inActivityCatalog(name))) return;
+    const { getRequestHeader, getRequestIP } = await import("@tanstack/react-start/server");
+    const actor = await subFromToken(getRequestHeader("authorization") ?? null);
+    if (!actor.id) return;
+    let ip: string | null = null;
+    try {
+      ip = getRequestIP({ xForwardedFor: true }) ?? null;
+    } catch {
+      ip = null;
+    }
+    const origin = getRequestHeader("x-concierge-origin") === "pwa" ? "pwa" : "web";
+    const userAgent = getRequestHeader("user-agent") ?? null;
+    // O retorno do `next()` do middleware embrulha o resultado da rotina em `result`.
+    const handlerResult = (result as { result?: unknown } | null)?.result ?? null;
+    const { recordScreenActivity } = await import("@/lib/activity-log.server");
+    const { runInBackground } = await import("@/lib/background.server");
+    const actorId = actor.id;
+    await runInBackground(() =>
+      recordScreenActivity(name, payload, handlerResult, before, { userId: actorId, email: actor.email, origin, ip, userAgent }),
+    );
+  } catch (e) {
+    /* silent — activity log must not break the main server action */
+    console.warn("[activity-log] falha ao agendar o registro", name, e instanceof Error ? e.message : String(e));
+  }
+}
 
 const nameCache = new Map<string, { name: string | null; until: number }>();
 

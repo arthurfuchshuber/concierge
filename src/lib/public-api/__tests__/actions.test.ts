@@ -394,6 +394,6 @@ describe("Fase 50b: leitura completa de cada tela pela mesma rotina (ordem do ti
     for (const n of full) expect(names, n).toContain(n);
     // Nenhuma leitura de tela ficou só no atalho: o que resta em "route:" é escrita (ou a rota é a própria leitura inteira).
     const routeReads = Object.entries(SCREEN_COVERAGE).filter(([n, why]) => why.startsWith("route:") && /^(list|get)/.test(n)).map(([n]) => n).sort();
-    expect(routeReads).toEqual(["getChannexStatus", "getClicksignDocumentFile", "getConnectedListingsInventory", "getOwnerLooseDocFile", "listActivePropertyOwnersForSelect", "listMyProperties", "listMyPropertiesBrief"].filter((n) => !names.includes(n)).sort());
+    expect(routeReads).toEqual(["getAccountActivitiesSummaryFn", "getChannexStatus", "getClicksignDocumentFile", "getConnectedListingsInventory", "getOwnerLooseDocFile", "listAccountActivitiesFn", "listActivePropertyOwnersForSelect", "listActivityOperatorsFn", "listMyProperties", "listMyPropertiesBrief"].filter((n) => !names.includes(n)).sort());
   });
 });

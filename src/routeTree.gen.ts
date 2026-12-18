@@ -66,6 +66,7 @@ import { Route as AuthenticatedAdminDashboardCalendarioRouteImport } from './rou
 import { Route as AuthenticatedAdminDashboardFinanceiroRouteImport } from './routes/_authenticated/admin.dashboard.financeiro'
 import { Route as AuthenticatedAdminDashboardKanbanRouteImport } from './routes/_authenticated/admin.dashboard.kanban'
 import { Route as AuthenticatedAdminDashboardRegistrosRouteImport } from './routes/_authenticated/admin.dashboard.registros'
+import { Route as AuthenticatedAdminEquipeAtividadeRouteImport } from './routes/_authenticated/admin.equipe_.atividade'
 import { Route as AuthenticatedAdminPlaybookIdRouteImport } from './routes/_authenticated/admin.playbook.$id'
 import { Route as AuthenticatedAdminPropertiesIdRouteImport } from './routes/_authenticated/admin.properties.$id'
 import { Route as AuthenticatedAdminRecomendacoesSigmaIndexRouteImport } from './routes/_authenticated/admin.recomendacoes-sigma.index'
@@ -89,6 +90,7 @@ import { Route as ApiPublicCronRefreshRecommendationsRouteImport } from './route
 import { Route as ApiPublicCronReindexSystemKnowledgeRouteImport } from './routes/api/public/cron.reindex-system-knowledge'
 import { Route as ApiPublicIaTurnoRouteImport } from './routes/api/public/ia.turno'
 import { Route as ApiPublicV1ActionsRouteImport } from './routes/api/public/v1.actions'
+import { Route as ApiPublicV1ActivityRouteImport } from './routes/api/public/v1.activity'
 import { Route as ApiPublicV1BanksRouteImport } from './routes/api/public/v1.banks'
 import { Route as ApiPublicV1BlocksRouteImport } from './routes/api/public/v1.blocks'
 import { Route as ApiPublicV1CalendarRouteImport } from './routes/api/public/v1.calendar'
@@ -113,6 +115,7 @@ import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/em
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as ApiPublicV1ActionsNameRouteImport } from './routes/api/public/v1.actions.$name'
+import { Route as ApiPublicV1ActivitySummaryRouteImport } from './routes/api/public/v1.activity.summary'
 import { Route as ApiPublicV1BanksTransactionsRouteImport } from './routes/api/public/v1.banks.transactions'
 import { Route as ApiPublicV1BlocksIdRouteImport } from './routes/api/public/v1.blocks.$id'
 import { Route as ApiPublicV1CleaningsAssignRouteImport } from './routes/api/public/v1.cleanings.assign'
@@ -445,6 +448,12 @@ const AuthenticatedAdminDashboardRegistrosRoute =
     path: '/registros',
     getParentRoute: () => AuthenticatedAdminDashboardRoute,
   } as any)
+const AuthenticatedAdminEquipeAtividadeRoute =
+  AuthenticatedAdminEquipeAtividadeRouteImport.update({
+    id: '/equipe_/atividade',
+    path: '/equipe/atividade',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminPlaybookIdRoute =
   AuthenticatedAdminPlaybookIdRouteImport.update({
     id: '/playbook/$id',
@@ -577,6 +586,11 @@ const ApiPublicV1ActionsRoute = ApiPublicV1ActionsRouteImport.update({
   path: '/api/public/v1/actions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1ActivityRoute = ApiPublicV1ActivityRouteImport.update({
+  id: '/api/public/v1/activity',
+  path: '/api/public/v1/activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1BanksRoute = ApiPublicV1BanksRouteImport.update({
   id: '/api/public/v1/banks',
   path: '/api/public/v1/banks',
@@ -700,6 +714,12 @@ const ApiPublicV1ActionsNameRoute = ApiPublicV1ActionsNameRouteImport.update({
   path: '/$name',
   getParentRoute: () => ApiPublicV1ActionsRoute,
 } as any)
+const ApiPublicV1ActivitySummaryRoute =
+  ApiPublicV1ActivitySummaryRouteImport.update({
+    id: '/summary',
+    path: '/summary',
+    getParentRoute: () => ApiPublicV1ActivityRoute,
+  } as any)
 const ApiPublicV1BanksTransactionsRoute =
   ApiPublicV1BanksTransactionsRouteImport.update({
     id: '/transactions',
@@ -873,6 +893,7 @@ export interface FileRoutesByFullPath {
   '/admin/dashboard/financeiro': typeof AuthenticatedAdminDashboardFinanceiroRoute
   '/admin/dashboard/kanban': typeof AuthenticatedAdminDashboardKanbanRoute
   '/admin/dashboard/registros': typeof AuthenticatedAdminDashboardRegistrosRoute
+  '/admin/equipe/atividade': typeof AuthenticatedAdminEquipeAtividadeRoute
   '/admin/playbook/$id': typeof AuthenticatedAdminPlaybookIdRoute
   '/admin/properties/$id': typeof AuthenticatedAdminPropertiesIdRoute
   '/admin/recomendacoes-sigma/$cityKey': typeof AuthenticatedAdminRecomendacoesSigmaCityKeyRoute
@@ -895,6 +916,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
   '/api/public/v1/actions': typeof ApiPublicV1ActionsRouteWithChildren
+  '/api/public/v1/activity': typeof ApiPublicV1ActivityRouteWithChildren
   '/api/public/v1/banks': typeof ApiPublicV1BanksRouteWithChildren
   '/api/public/v1/blocks': typeof ApiPublicV1BlocksRouteWithChildren
   '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
@@ -921,6 +943,7 @@ export interface FileRoutesByFullPath {
   '/admin/dashboard/': typeof AuthenticatedAdminDashboardIndexRoute
   '/admin/recomendacoes-sigma/': typeof AuthenticatedAdminRecomendacoesSigmaIndexRoute
   '/api/public/v1/actions/$name': typeof ApiPublicV1ActionsNameRoute
+  '/api/public/v1/activity/summary': typeof ApiPublicV1ActivitySummaryRoute
   '/api/public/v1/banks/transactions': typeof ApiPublicV1BanksTransactionsRoute
   '/api/public/v1/blocks/$id': typeof ApiPublicV1BlocksIdRoute
   '/api/public/v1/cleanings/assign': typeof ApiPublicV1CleaningsAssignRoute
@@ -995,6 +1018,7 @@ export interface FileRoutesByTo {
   '/admin/dashboard/financeiro': typeof AuthenticatedAdminDashboardFinanceiroRoute
   '/admin/dashboard/kanban': typeof AuthenticatedAdminDashboardKanbanRoute
   '/admin/dashboard/registros': typeof AuthenticatedAdminDashboardRegistrosRoute
+  '/admin/equipe/atividade': typeof AuthenticatedAdminEquipeAtividadeRoute
   '/admin/playbook/$id': typeof AuthenticatedAdminPlaybookIdRoute
   '/admin/properties/$id': typeof AuthenticatedAdminPropertiesIdRoute
   '/admin/recomendacoes-sigma/$cityKey': typeof AuthenticatedAdminRecomendacoesSigmaCityKeyRoute
@@ -1017,6 +1041,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
   '/api/public/v1/actions': typeof ApiPublicV1ActionsRouteWithChildren
+  '/api/public/v1/activity': typeof ApiPublicV1ActivityRouteWithChildren
   '/api/public/v1/banks': typeof ApiPublicV1BanksRouteWithChildren
   '/api/public/v1/blocks': typeof ApiPublicV1BlocksRouteWithChildren
   '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
@@ -1043,6 +1068,7 @@ export interface FileRoutesByTo {
   '/admin/dashboard': typeof AuthenticatedAdminDashboardIndexRoute
   '/admin/recomendacoes-sigma': typeof AuthenticatedAdminRecomendacoesSigmaIndexRoute
   '/api/public/v1/actions/$name': typeof ApiPublicV1ActionsNameRoute
+  '/api/public/v1/activity/summary': typeof ApiPublicV1ActivitySummaryRoute
   '/api/public/v1/banks/transactions': typeof ApiPublicV1BanksTransactionsRoute
   '/api/public/v1/blocks/$id': typeof ApiPublicV1BlocksIdRoute
   '/api/public/v1/cleanings/assign': typeof ApiPublicV1CleaningsAssignRoute
@@ -1122,6 +1148,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/dashboard/financeiro': typeof AuthenticatedAdminDashboardFinanceiroRoute
   '/_authenticated/admin/dashboard/kanban': typeof AuthenticatedAdminDashboardKanbanRoute
   '/_authenticated/admin/dashboard/registros': typeof AuthenticatedAdminDashboardRegistrosRoute
+  '/_authenticated/admin/equipe_/atividade': typeof AuthenticatedAdminEquipeAtividadeRoute
   '/_authenticated/admin/playbook/$id': typeof AuthenticatedAdminPlaybookIdRoute
   '/_authenticated/admin/properties/$id': typeof AuthenticatedAdminPropertiesIdRoute
   '/_authenticated/admin/recomendacoes-sigma/$cityKey': typeof AuthenticatedAdminRecomendacoesSigmaCityKeyRoute
@@ -1144,6 +1171,7 @@ export interface FileRoutesById {
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
   '/api/public/v1/actions': typeof ApiPublicV1ActionsRouteWithChildren
+  '/api/public/v1/activity': typeof ApiPublicV1ActivityRouteWithChildren
   '/api/public/v1/banks': typeof ApiPublicV1BanksRouteWithChildren
   '/api/public/v1/blocks': typeof ApiPublicV1BlocksRouteWithChildren
   '/api/public/v1/calendar': typeof ApiPublicV1CalendarRoute
@@ -1170,6 +1198,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/dashboard/': typeof AuthenticatedAdminDashboardIndexRoute
   '/_authenticated/admin/recomendacoes-sigma/': typeof AuthenticatedAdminRecomendacoesSigmaIndexRoute
   '/api/public/v1/actions/$name': typeof ApiPublicV1ActionsNameRoute
+  '/api/public/v1/activity/summary': typeof ApiPublicV1ActivitySummaryRoute
   '/api/public/v1/banks/transactions': typeof ApiPublicV1BanksTransactionsRoute
   '/api/public/v1/blocks/$id': typeof ApiPublicV1BlocksIdRoute
   '/api/public/v1/cleanings/assign': typeof ApiPublicV1CleaningsAssignRoute
@@ -1249,6 +1278,7 @@ export interface FileRouteTypes {
     | '/admin/dashboard/financeiro'
     | '/admin/dashboard/kanban'
     | '/admin/dashboard/registros'
+    | '/admin/equipe/atividade'
     | '/admin/playbook/$id'
     | '/admin/properties/$id'
     | '/admin/recomendacoes-sigma/$cityKey'
@@ -1271,6 +1301,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/ia/turno'
     | '/api/public/v1/actions'
+    | '/api/public/v1/activity'
     | '/api/public/v1/banks'
     | '/api/public/v1/blocks'
     | '/api/public/v1/calendar'
@@ -1297,6 +1328,7 @@ export interface FileRouteTypes {
     | '/admin/dashboard/'
     | '/admin/recomendacoes-sigma/'
     | '/api/public/v1/actions/$name'
+    | '/api/public/v1/activity/summary'
     | '/api/public/v1/banks/transactions'
     | '/api/public/v1/blocks/$id'
     | '/api/public/v1/cleanings/assign'
@@ -1371,6 +1403,7 @@ export interface FileRouteTypes {
     | '/admin/dashboard/financeiro'
     | '/admin/dashboard/kanban'
     | '/admin/dashboard/registros'
+    | '/admin/equipe/atividade'
     | '/admin/playbook/$id'
     | '/admin/properties/$id'
     | '/admin/recomendacoes-sigma/$cityKey'
@@ -1393,6 +1426,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/ia/turno'
     | '/api/public/v1/actions'
+    | '/api/public/v1/activity'
     | '/api/public/v1/banks'
     | '/api/public/v1/blocks'
     | '/api/public/v1/calendar'
@@ -1419,6 +1453,7 @@ export interface FileRouteTypes {
     | '/admin/dashboard'
     | '/admin/recomendacoes-sigma'
     | '/api/public/v1/actions/$name'
+    | '/api/public/v1/activity/summary'
     | '/api/public/v1/banks/transactions'
     | '/api/public/v1/blocks/$id'
     | '/api/public/v1/cleanings/assign'
@@ -1497,6 +1532,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/dashboard/financeiro'
     | '/_authenticated/admin/dashboard/kanban'
     | '/_authenticated/admin/dashboard/registros'
+    | '/_authenticated/admin/equipe_/atividade'
     | '/_authenticated/admin/playbook/$id'
     | '/_authenticated/admin/properties/$id'
     | '/_authenticated/admin/recomendacoes-sigma/$cityKey'
@@ -1519,6 +1555,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/reindex-system-knowledge'
     | '/api/public/ia/turno'
     | '/api/public/v1/actions'
+    | '/api/public/v1/activity'
     | '/api/public/v1/banks'
     | '/api/public/v1/blocks'
     | '/api/public/v1/calendar'
@@ -1545,6 +1582,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/dashboard/'
     | '/_authenticated/admin/recomendacoes-sigma/'
     | '/api/public/v1/actions/$name'
+    | '/api/public/v1/activity/summary'
     | '/api/public/v1/banks/transactions'
     | '/api/public/v1/blocks/$id'
     | '/api/public/v1/cleanings/assign'
@@ -1620,6 +1658,7 @@ export interface RootRouteChildren {
   ApiPublicCronReindexSystemKnowledgeRoute: typeof ApiPublicCronReindexSystemKnowledgeRoute
   ApiPublicIaTurnoRoute: typeof ApiPublicIaTurnoRoute
   ApiPublicV1ActionsRoute: typeof ApiPublicV1ActionsRouteWithChildren
+  ApiPublicV1ActivityRoute: typeof ApiPublicV1ActivityRouteWithChildren
   ApiPublicV1BanksRoute: typeof ApiPublicV1BanksRouteWithChildren
   ApiPublicV1BlocksRoute: typeof ApiPublicV1BlocksRouteWithChildren
   ApiPublicV1CalendarRoute: typeof ApiPublicV1CalendarRoute
@@ -2050,6 +2089,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminDashboardRegistrosRouteImport
       parentRoute: typeof AuthenticatedAdminDashboardRoute
     }
+    '/_authenticated/admin/equipe_/atividade': {
+      id: '/_authenticated/admin/equipe_/atividade'
+      path: '/equipe/atividade'
+      fullPath: '/admin/equipe/atividade'
+      preLoaderRoute: typeof AuthenticatedAdminEquipeAtividadeRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/playbook/$id': {
       id: '/_authenticated/admin/playbook/$id'
       path: '/playbook/$id'
@@ -2209,6 +2255,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/v1/actions'
       fullPath: '/api/public/v1/actions'
       preLoaderRoute: typeof ApiPublicV1ActionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/activity': {
+      id: '/api/public/v1/activity'
+      path: '/api/public/v1/activity'
+      fullPath: '/api/public/v1/activity'
+      preLoaderRoute: typeof ApiPublicV1ActivityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/v1/banks': {
@@ -2378,6 +2431,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/v1/actions/$name'
       preLoaderRoute: typeof ApiPublicV1ActionsNameRouteImport
       parentRoute: typeof ApiPublicV1ActionsRoute
+    }
+    '/api/public/v1/activity/summary': {
+      id: '/api/public/v1/activity/summary'
+      path: '/summary'
+      fullPath: '/api/public/v1/activity/summary'
+      preLoaderRoute: typeof ApiPublicV1ActivitySummaryRouteImport
+      parentRoute: typeof ApiPublicV1ActivityRoute
     }
     '/api/public/v1/banks/transactions': {
       id: '/api/public/v1/banks/transactions'
@@ -2567,6 +2627,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminProprietariosRoute: typeof AuthenticatedAdminProprietariosRoute
   AuthenticatedAdminStakeholdersRoute: typeof AuthenticatedAdminStakeholdersRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
+  AuthenticatedAdminEquipeAtividadeRoute: typeof AuthenticatedAdminEquipeAtividadeRoute
   AuthenticatedAdminPlaybookIdRoute: typeof AuthenticatedAdminPlaybookIdRoute
   AuthenticatedAdminPropertiesIdRoute: typeof AuthenticatedAdminPropertiesIdRoute
   AuthenticatedAdminRecomendacoesSigmaCityKeyRoute: typeof AuthenticatedAdminRecomendacoesSigmaCityKeyRoute
@@ -2589,6 +2650,8 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminProprietariosRoute: AuthenticatedAdminProprietariosRoute,
   AuthenticatedAdminStakeholdersRoute: AuthenticatedAdminStakeholdersRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+  AuthenticatedAdminEquipeAtividadeRoute:
+    AuthenticatedAdminEquipeAtividadeRoute,
   AuthenticatedAdminPlaybookIdRoute: AuthenticatedAdminPlaybookIdRoute,
   AuthenticatedAdminPropertiesIdRoute: AuthenticatedAdminPropertiesIdRoute,
   AuthenticatedAdminRecomendacoesSigmaCityKeyRoute:
@@ -2635,6 +2698,17 @@ const ApiPublicV1ActionsRouteChildren: ApiPublicV1ActionsRouteChildren = {
 
 const ApiPublicV1ActionsRouteWithChildren =
   ApiPublicV1ActionsRoute._addFileChildren(ApiPublicV1ActionsRouteChildren)
+
+interface ApiPublicV1ActivityRouteChildren {
+  ApiPublicV1ActivitySummaryRoute: typeof ApiPublicV1ActivitySummaryRoute
+}
+
+const ApiPublicV1ActivityRouteChildren: ApiPublicV1ActivityRouteChildren = {
+  ApiPublicV1ActivitySummaryRoute: ApiPublicV1ActivitySummaryRoute,
+}
+
+const ApiPublicV1ActivityRouteWithChildren =
+  ApiPublicV1ActivityRoute._addFileChildren(ApiPublicV1ActivityRouteChildren)
 
 interface ApiPublicV1BanksRouteChildren {
   ApiPublicV1BanksTransactionsRoute: typeof ApiPublicV1BanksTransactionsRoute
@@ -2842,6 +2916,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicCronReindexSystemKnowledgeRoute,
   ApiPublicIaTurnoRoute: ApiPublicIaTurnoRoute,
   ApiPublicV1ActionsRoute: ApiPublicV1ActionsRouteWithChildren,
+  ApiPublicV1ActivityRoute: ApiPublicV1ActivityRouteWithChildren,
   ApiPublicV1BanksRoute: ApiPublicV1BanksRouteWithChildren,
   ApiPublicV1BlocksRoute: ApiPublicV1BlocksRouteWithChildren,
   ApiPublicV1CalendarRoute: ApiPublicV1CalendarRoute,
