@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T14:35:12.006Z";
+export const GENERATED_AT = "2026-12-18T16:13:57.279Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -477,10 +477,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:AddressParts",
     "kind": "rule",
     "title": "Regra — AddressParts",
-    "content": "Coordenadas de um endereço (regra do titular, 15/12/2026: tudo que tem\nendereço tem lat/lng). Google Places primeiro (o mesmo do autocompletar);\nse falhar, Nominatim/OpenStreetMap. Nunca lança: sem resultado devolve null.",
+    "content": "Coordenadas de um endereço (regra do titular, 15/12/2026: tudo que tem\nendereço tem lat/lng). Google Address Validation (precisão de número/prédio), depois Google Places (o mesmo do autocompletar);\nse falhar, Nominatim/OpenStreetMap. Nunca lança: sem resultado devolve null.",
     "source_path": "src/lib/address-coords.server.ts",
     "audience": [],
-    "content_hash": "7a53286e0045e8d1e10c4506daca3a42"
+    "content_hash": "8f75d7757a16d6787da4bfad27424c03"
   },
   {
     "doc_key": "rule:adminUpdateSubscription",
@@ -3579,6 +3579,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6aa2df938706bbc76f29a6ee6b3860d4"
   },
   {
+    "doc_key": "rule:GOOGLE_WEATHER_MAX_DAYS",
+    "kind": "rule",
+    "title": "Regra — GOOGLE_WEATHER_MAX_DAYS",
+    "content": "Clima do Google (Weather API pelo conector do Maps) — parte pura, sem rede.\n\nDecisão do titular (18/12/2026, \"tudo de uma vez\"): o clima do sistema passa a vir do Google, a mesma fonte\ndo restante do Maps; o Open-Meteo fica só de reserva quando o Google não responde. O Google descreve a\ncondição por TIPO (`CLEAR`, `LIGHT_RAIN`…); os textos e ícones que o sistema já tem são indexados pelo código\nWMO, então o tipo é traduzido para o código WMO mais próximo. Assim nenhum texto, ícone ou alerta muda de\nlugar: só muda de onde vem o dado.",
+    "source_path": "src/lib/weather-google.ts",
+    "audience": [],
+    "content_hash": "6f67e60bb7be317bc0b28246049df4d3"
+  },
+  {
     "doc_key": "rule:greetingDuringPending",
     "kind": "rule",
     "title": "Regra — greetingDuringPending",
@@ -5685,6 +5694,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bf943a2547dba8de80a262d9094ca93f"
   },
   {
+    "doc_key": "rule:parseRouteMatrix",
+    "kind": "rule",
+    "title": "Regra — parseRouteMatrix",
+    "content": "Lê a resposta do `computeRouteMatrix`: um trecho por destino (na ordem pedida), `null` onde não há rota.\nNunca lança. `status.code` diferente de zero ou `condition` ≠ ROUTE_EXISTS ⇒ sem rota.",
+    "source_path": "src/lib/route-distance.ts",
+    "audience": [],
+    "content_hash": "07893eaaf502e48a76dfb284fd19b080"
+  },
+  {
     "doc_key": "rule:parseSavePlaybookAudience",
     "kind": "rule",
     "title": "Regra — parseSavePlaybookAudience",
@@ -7317,10 +7335,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ROUTE_MAX_DESTINATIONS",
     "kind": "rule",
     "title": "Regra — ROUTE_MAX_DESTINATIONS",
-    "content": "Distância de TRAJETO (Google Maps) entre o imóvel e as recomendações — parte pura (sem rede).\n\nDiretriz de 06/11/2026 (Pilar 2): a distância informada ao hóspede é a do caminho real, não a linha reta.\nUsamos a Distance Matrix do Google pelo mesmo gateway do Maps:\n - modo `walking` primeiro (caminho de pedestre: calçadas e travessias, sem rodovias — a rota mais segura\n para quem está a pé);\n - sem rota a pé para um destino, modo `driving` para aquele destino;\n - sem rota nenhuma, o chamador mantém a linha reta e grava `distance_kind = 'straight_line'`.\nAté 25 destinos por chamada (limite da API). O tempo vem do próprio trajeto (`duration`), nunca de\nvelocidade presumida.",
+    "content": "Distância de TRAJETO (Google Maps) entre o imóvel e as recomendações — parte pura (sem rede).\n\nDiretriz de 06/11/2026 (Pilar 2): a distância informada ao hóspede é a do caminho real, não a linha reta.\nUsamos a Routes API (matriz de rotas) do Google pelo mesmo gateway do Maps (a Distance Matrix foi descontinuada):\n - modo `walking` primeiro (caminho de pedestre: calçadas e travessias, sem rodovias — a rota mais segura\n para quem está a pé);\n - sem rota a pé para um destino, modo `driving` para aquele destino;\n - sem rota nenhuma, o chamador mantém a linha reta e grava `distance_kind = 'straight_line'`.\nAté 25 destinos por chamada (limite da API). O tempo vem do próprio trajeto (`duration`), nunca de\nvelocidade presumida.",
     "source_path": "src/lib/route-distance.ts",
     "audience": [],
-    "content_hash": "542658bcaaf35e757ea5ccce2e2963a4"
+    "content_hash": "1d58d5fa3f51aa607acf2cbf373d42f1"
   },
   {
     "doc_key": "rule:routeFields",
@@ -7330,6 +7348,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/route-distance.ts",
     "audience": [],
     "content_hash": "8ee9c98b51c8a50f0cdd9df65f79d211"
+  },
+  {
+    "doc_key": "rule:routeMatrixRequest",
+    "kind": "rule",
+    "title": "Regra — routeMatrixRequest",
+    "content": "Pedido da Routes API (computeRouteMatrix): uma origem, até 25 destinos. A distância Matrix antiga não\né mais aceita pelo conector (o Google a descontinuou). Carro sem trânsito (TRAFFIC_UNAWARE): o tempo é\n\"em condições normais\", como a IA apresenta; trânsito em tempo real custaria mais e não é o que se promete.",
+    "source_path": "src/lib/route-distance.ts",
+    "audience": [],
+    "content_hash": "c7ccd487791716f230a627bfc49fe200"
   },
   {
     "doc_key": "rule:routesFromProperty",
@@ -9067,6 +9094,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/access-pin-window.server.ts",
     "audience": [],
     "content_hash": "472982f8ac09b0dc9a5fe604246e974b"
+  },
+  {
+    "doc_key": "rule:src/lib/address-validation.ts:0",
+    "kind": "rule",
+    "title": "Regra em address-validation.ts",
+    "content": "Address Validation (Google, pelo conector do Maps) — parte pura, sem rede.\n\nUso (18/12/2026): `geocodeAddress` (a porta única das coordenadas de qualquer endereço do sistema) consulta\nprimeiro a validação: quando o Google confirma o endereço até o número/prédio, as coordenadas vêm dela (mais\nprecisas que a busca por texto); senão, o caminho de sempre (Places, depois OpenStreetMap) segue como antes.",
+    "source_path": "src/lib/address-validation.ts",
+    "audience": [],
+    "content_hash": "468e09c16cc89b0d0f34574bcf3f8953"
   },
   {
     "doc_key": "rule:src/lib/ai-core/catalog.ts:1982",
@@ -11313,10 +11349,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/tools/google-routes.ts:0",
     "kind": "rule",
     "title": "Regra em google-routes.ts",
-    "content": "Ferramenta `calculate_property_distance` — distância REAL de trajeto a partir da porta do imóvel.\n\n- Origem: SEMPRE as coordenadas do cadastro do imóvel do turno (`GuestToolContext.origin`); o modelo\n nunca escolhe a origem. Sem coordenadas ⇒ `sem_origem` (a IA não fala em metros).\n- Destino: endereço/nome do lugar ou \"lat,lng\". Texto sem a cidade recebe a cidade do imóvel, para o\n Google não resolver um homônimo em outro lugar.\n- Modo: trajeto a pé primeiro; até 1 km vale a pé, acima disso vale o trajeto de carro (sem rota de\n carro, fica o a pé). Distância Matrix do Google pelo mesmo gateway do Maps.\n- Devolve distância (metros + texto \"420 m\" / \"1,8 km\"), modalidade e, desde 03/12/2026 (decisão do titular), o\n TEMPO ESTIMADO do Google para a modalidade e, na ferramenta de distância, a pé e de carro (\"15 min\", \"1h 20 min\").\n É estimativa em condições normais de trânsito; a IA apresenta como tal.\n- Trajeto acima de `ROUTE_MAX_PLAUSIBLE_M` ⇒ `sem_rota` (sinal de que o Google achou outro lugar).",
+    "content": "Ferramenta `calculate_property_distance` — distância REAL de trajeto a partir da porta do imóvel.\n\n- Origem: SEMPRE as coordenadas do cadastro do imóvel do turno (`GuestToolContext.origin`); o modelo\n nunca escolhe a origem. Sem coordenadas ⇒ `sem_origem` (a IA não fala em metros).\n- Destino: endereço/nome do lugar ou \"lat,lng\". Texto sem a cidade recebe a cidade do imóvel, para o\n Google não resolver um homônimo em outro lugar.\n- Modo: trajeto a pé primeiro; até 1 km vale a pé, acima disso vale o trajeto de carro (sem rota de\n carro, fica o a pé). Routes API (matriz de rotas) do Google pelo mesmo gateway do Maps.\n- Devolve distância (metros + texto \"420 m\" / \"1,8 km\"), modalidade e, desde 03/12/2026 (decisão do titular), o\n TEMPO ESTIMADO do Google para a modalidade e, na ferramenta de distância, a pé e de carro (\"15 min\", \"1h 20 min\").\n É estimativa em condições normais de trânsito; a IA apresenta como tal.\n- Trajeto acima de `ROUTE_MAX_PLAUSIBLE_M` ⇒ `sem_rota` (sinal de que o Google achou outro lugar).",
     "source_path": "src/lib/guest-ai/tools/google-routes.ts",
     "audience": [],
-    "content_hash": "ae42c9a0917fcb73015abb48ca1ecc7f"
+    "content_hash": "6b028558a39cbc88193d122f0c21b710"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/tools/portfolio-search.ts:0",
@@ -11331,10 +11367,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/tools/weather.ts:0",
     "kind": "rule",
     "title": "Regra em weather.ts",
-    "content": "Ferramenta `get_weather_forecast` — previsão do tempo REAL para o imóvel do hóspede (Etapa 3, 08/11/2026).\n\n- Local: SEMPRE as coordenadas do cadastro do imóvel do turno; o modelo nunca escolhe o lugar. Sem\n coordenadas ⇒ `sem_origem`.\n- Fonte: Open-Meteo (público), fuso do próprio local (`timezone=auto`).\n- Devolve agora (temperatura, sensação, condição, vento) e até 7 dias (mín/máx, chance de chuva,\n condição). Sem dado completo ⇒ `sem_resultado`. A IA nunca afirma tempo sem este retorno.",
+    "content": "Ferramenta `get_weather_forecast` — previsão do tempo REAL para o imóvel do hóspede (Etapa 3, 08/11/2026).\n\n- Local: SEMPRE as coordenadas do cadastro do imóvel do turno; o modelo nunca escolhe o lugar. Sem\n coordenadas ⇒ `sem_origem`.\n- Fonte: Google Weather API pelo conector do Maps (decisão do titular, 18/12/2026); Open-Meteo (público, fuso do\n próprio local) só de reserva quando o Google não responde.\n- Devolve agora (temperatura, sensação, condição, vento) e até 7 dias (mín/máx, chance de chuva,\n condição). Sem dado completo ⇒ `sem_resultado`. A IA nunca afirma tempo sem este retorno.",
     "source_path": "src/lib/guest-ai/tools/weather.ts",
     "audience": [],
-    "content_hash": "db6baad64925be399a6f26238a9411a3"
+    "content_hash": "c7a41a1541ad0ad328ab94fbb4e8321c"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/tools/web-search.ts:0",
@@ -12811,6 +12847,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/untyped-table.ts",
     "audience": [],
     "content_hash": "884cf47de22cc1f11c1b3c4ca4e3da3e"
+  },
+  {
+    "doc_key": "rule:src/lib/weather-provider.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em weather-provider.server.ts",
+    "content": "Clima do sistema (servidor): Google Weather API pelo conector do Maps; Open-Meteo só de reserva.\n\nUm ponto único para o guia, a dica do dia e o Copiloto. Cache curto em memória (a previsão muda devagar e\ncada consulta ao Google é cobrada). Nunca lança: sem dado devolve `null` e o chamador mostra o que já mostrava.",
+    "source_path": "src/lib/weather-provider.server.ts",
+    "audience": [],
+    "content_hash": "7bc12bfbd04e2e5dddc18cbdc62844d9"
   },
   {
     "doc_key": "rule:src/lib/whatsapp-guest-match.ts:0",
