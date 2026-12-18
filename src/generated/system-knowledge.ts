@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T18:12:00.611Z";
+export const GENERATED_AT = "2026-12-18T18:20:48.646Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3838,6 +3838,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/router-flag.ts",
     "audience": [],
     "content_hash": "afcdf6d09cd87ad7487e5690218502ac"
+  },
+  {
+    "doc_key": "rule:GuiaHospede",
+    "kind": "rule",
+    "title": "Regra — GuiaHospede",
+    "content": "Guia do hóspede (mockup 9.7): situação do guia (Publicado ou Rascunho), endereço do link (clicar copia) e\n\"Visualizar guia\", que abre o guia real em outra aba. Publicar usa a mesma rotina do checklist.\nEditar o final do endereço (mockup) NÃO foi feito: trocar o endereço de um guia publicado quebra os links já\nenviados e não existe redirecionamento de endereços antigos; fica como decisão do titular.",
+    "source_path": "src/components/onboarding/StepConfigurar.tsx",
+    "audience": [],
+    "content_hash": "cf0163ef8e224744ebe9584cf3ff2d90"
   },
   {
     "doc_key": "rule:GUIDE_CHAT_OPEN_EVENT",
