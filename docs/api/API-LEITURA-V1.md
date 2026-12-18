@@ -30,13 +30,13 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | Permissão | Libera |
 | --- | --- |
 | qualquer chave | `GET /capabilities`, `GET /actions` (a lista); `POST /actions/{ação}` exige as permissões da própria ação |
-| `properties:read` | `GET /properties`, `GET /properties/{id}/fields` |
+| `properties:read` | `GET /properties`, `GET /properties/{id}/fields`, `GET /owners` |
 | `calendar:read` | `GET /calendar`, `GET /blocks` |
 | `reservations:read` | `GET /reservations` |
 | `cleanings:read` | `GET /cleanings`, `GET /providers` |
 | `tasks:read` | `GET /tasks` |
 | `banks:read` | `GET /banks`, `GET /banks/transactions` |
-| `finance:read` | Valores em reservas (inclusive o repasse), limpezas, pendências e campos do imóvel (sem ela, nenhum valor é devolvido); `GET /finance/owners`, `GET /finance/entries`, `GET /payouts/summary` |
+| `finance:read` | Valores em reservas (inclusive o repasse), limpezas, pendências, imóveis, prestadores e campos do imóvel (sem ela, nenhum valor é devolvido); `GET /finance/owners`, `GET /finance/entries`, `GET /payouts/summary` |
 | `documents:read` | `GET /documents`, `GET /documents/{id}` |
 | `contracts:read` | `GET /contracts`, `GET /contracts/{id}` |
 | `stakeholders:read` | `GET /stakeholders`, `GET /stakeholders/{id}` |
@@ -86,12 +86,30 @@ Filtros: `property_id`.
 { "data": [ { "id": "…", "name": "Studio 101", "city": "Foz do Iguaçu", "state": "PR", "country": "BR",
   "checkin_time": "15:00", "checkout_time": "11:00", "max_guests": 4, "bedrooms": 1, "beds": 2,
   "bathrooms": 1, "active": true, "host_label": "Anfitrião Sigma", "cohost_label": null,
-  "updated_at": "2026-12-17T12:00:00+00:00" } ] }
+  "updated_at": "2026-12-17T12:00:00+00:00",
+  "owner_id": "…", "owner_label": "Ana Imóveis", "provider_id": "…", "provider_label": "Maria Limpeza",
+  "cleaning_price_normal": 150, "cleaning_price_full": 300, "guest_cleaning_fee": 160 } ] }
 ```
+
+| Campo (desde 18/12/2026) | O que é |
+| --- | --- |
+| `owner_id`, `owner_label` | Proprietário cadastrado do imóvel (o mesmo `id` de `GET /owners`) e o nome dele (nome fantasia, senão o nome). Documento, telefone, banco e Pix nunca saem. `null` sem proprietário vinculado. |
+| `provider_id`, `provider_label` | Prestador de limpeza vinculado ao imóvel (o mesmo `id` de `GET /providers`). Havendo mais de um, vale o vínculo mais antigo, como no painel. `null` sem prestador. |
+| `cleaning_price_normal`, `cleaning_price_full` | Valor em reais da limpeza normal e da completa cadastrado no imóvel (o que é pago ao prestador). Só com `finance:read`; sem ela, ou sem valor cadastrado, vem `null`. |
+| `guest_cleaning_fee` | Taxa de limpeza cobrada do hóspede no anúncio do Airbnb, em reais. Só com `finance:read`; `null` sem anúncio ou sem a taxa. |
 
 `host_label` é o nome da conta do Airbnb conectada ao anúncio (o perfil do anfitrião, como chega pela Channex).
 `cohost_label` é o nome do coanfitrião quando o sistema tem esse nome guardado; a Channex hoje informa só o valor
 do repasse do coanfitrião, não o nome, então costuma vir `null`. Nenhum dos dois traz e-mail, telefone ou documento.
+
+### GET /owners
+Permissão `properties:read`. Proprietários cadastrados na conta e os imóveis vinculados a cada um. Chave restrita a
+imóveis lista só os proprietários desses imóveis, e em `properties` só os imóveis permitidos. Proprietário sem imóvel
+vinculado (só em chave sem restrição) vem com `properties: []`.
+
+```json
+{ "data": [ { "id": "…", "name": "Ana Imóveis", "properties": [ { "id": "…", "name": "Studio 101" } ] } ] }
+```
 
 ### GET /calendar
 Filtros: `start`, `end` (AAAA-MM-DD; padrão hoje + 30 dias; máximo 366 dias), `property_id`.
@@ -132,9 +150,9 @@ coanfitrião ainda não chegou, ela vem ESTIMADA, sempre marcada (`estimated: tr
 | `destination_type` | `company`, `owner`, `split` ou `unknown`. A Channex não informa o destino bancário nem a divisão entre empresa e proprietário, então hoje vem sempre `unknown`. |
 | `destination_label` | Banco e últimos 4 dígitos, ou um rótulo interno. Nunca o número completo da conta, documento, titular completo ou chave Pix. Hoje `null` (sem dado na Channex). |
 | `company_amount`, `owner_amount`, `company_percent` | Divisão entre empresa e proprietário. Quando conhecida, `company_amount` + `owner_amount` = `net_payout_total`. Hoje `null`. |
-| `expected_date` | Data prevista do repasse. Hoje `null` (a Channex não informa). |
+| `expected_date` | Data prevista do repasse (AAAA-MM-DD), só quando a plataforma grava a data formal (`expected_payout_date`). O sistema nunca estima essa data. Hoje `null` (a Channex não informa). |
 | `status` | `paid` quando o Airbnb já avisou o repasse com o valor pago; `scheduled` fica reservado para quando houver data prevista; nos demais casos `unknown`. |
-| `recipients` | Valor a valor, quem recebe: `role` `host` (anfitrião) ou `cohost` (coanfitrião), `label`, `amount`, `percent` e `destination_label`. O valor do coanfitrião é o que a Channex informa; o do anfitrião é o total menos o do coanfitrião (a mesma conta do painel). Quando a Channex ainda não informou o valor do coanfitrião, a lista traz a estimativa (`estimated: true`); sem estimativa, vem vazia. `estimated` diz se o valor é real (`false`) ou estimado (`true`). |
+| `recipients` | Valor a valor, quem recebe: `role` `host` (anfitrião) ou `cohost` (coanfitrião), `label` (nome do anfitrião = perfil do Airbnb do anúncio; do coanfitrião, quando o sistema tem o nome guardado, senão `null`), `amount`, `percent` e `destination_label`. O valor do coanfitrião é o que a Channex informa; o do anfitrião é o total menos o do coanfitrião (a mesma conta do painel). Quando a Channex ainda não informou o valor do coanfitrião, a lista traz a estimativa (`estimated: true`); sem estimativa, vem vazia. `estimated` diz se o valor é real (`false`) ou estimado (`true`). |
 | `split_source` | De onde veio a divisão: `platform` (informada pelo Airbnb), `estimate` (estimada pelo sistema) ou `unknown` (sem divisão). |
 | `estimate_basis` | Só com `split_source: "estimate"`: `rule` (regra reconhecida na última divisão real do mesmo anúncio: `somente_limpeza`, `limpeza_mais_pct`, `pct_sem_limpeza`, `pct_com_limpeza`, `proporcional`; ou `sem_registro_100_anfitriao` quando o anúncio ainda não tem nenhuma divisão real, caso em que 100% vai para o anfitrião), `percent` e `base_reservation_id`. A divisão real substitui a estimativa assim que chega. |
 | `amounts_reconciled` | `true` quando a soma de `recipients[].amount` fecha com `net_payout_total`; `false` quando não fecha (aí o valor que não dá para comprovar vem `null`, sem forçar a conta); `null` sem divisão conhecida. |
@@ -154,11 +172,15 @@ Filtros: `from`, `to` (data da saída; padrão hoje + 14 dias; máximo 92 dias),
 { "range": { "from": "2026-12-10", "to": "2026-12-24" },
   "data": [ { "id": "…", "property_id": "…", "reservation_id": "…", "date": "2026-12-13", "status": "done",
   "cleaning_type": "normal", "completed_at": "2026-12-13T15:00:00+00:00", "assigned_provider_name": null,
-  "manual": false, "financial": { "currency": "BRL", "provider_price": 150 } } ] }
+  "manual": false, "financial": { "currency": "BRL", "provider_price": 150, "provider_price_source": "cleaning" } } ] }
 ```
 
 Estadias marcadas como "Não compareceu" não geram limpeza. `provider_price` é o valor pago ao prestador
-(não a taxa de limpeza do anúncio) e só aparece com `finance:read`.
+(não a taxa de limpeza do anúncio) e só aparece com `finance:read`. `provider_price_source` diz de onde veio:
+`cleaning` = valor gravado naquela limpeza (inclusive ajuste); `property_default` = a limpeza ainda não tem valor
+gravado e vale o cadastrado no imóvel para o tipo (completa → valor da completa; normal ou ainda sem tipo → valor da
+normal), desde que haja prestador atribuído à limpeza ou vinculado ao imóvel; `null` quando não há valor (sem
+cadastro, sem prestador ou "Limpeza não será realizada").
 
 ### Bloqueios do calendário
 
@@ -198,7 +220,9 @@ Libera as datas. Responde `{ "data": { "id": "…", "released": true } }`.
 
 #### GET /properties/{id}/fields
 Lista os campos do Dossiê que a API pode alterar, com o valor atual. `type`: `text`, `list` (uma linha por item)
-ou `parts` (campo com várias partes). Valor em dinheiro só aparece com `finance:read`.
+ou `parts` (campo com várias partes). Valor em dinheiro só aparece com `finance:read`. Todo campo do catálogo do
+Dossiê vem na lista, mesmo vazio: sem valor gravado, a linha vem com `"value": null` (nunca é omitida). Dados de
+acesso nunca entram aqui (só em `/properties/{id}/access`).
 
 ```json
 { "property_id": "…", "data": [
@@ -234,7 +258,13 @@ Repetir não refaz a etapa (`already_done: true`). Confirmar a saída coloca a l
 ### Limpezas: concluir e direcionar
 
 #### GET /providers
-Prestadores da conta: `{ "data": [ { "id": "…", "name": "Maria Limpeza", "status": "active" } ] }`.
+Prestadores da conta, com os imóveis vinculados a cada um (só os que a chave enxerga) e os valores de limpeza
+cadastrados no imóvel (reais; `null` sem `finance:read` ou sem valor cadastrado):
+
+```json
+{ "data": [ { "id": "…", "name": "Maria Limpeza", "status": "active",
+  "properties": [ { "property_id": "…", "property_name": "Studio 101", "cleaning_price_normal": 150, "cleaning_price_full": 300 } ] } ] }
+```
 
 #### POST /cleanings/complete
 Corpo: `reservation_id` (ou `cleaning_id`, o `id` de `GET /cleanings`), `cleaning_type` (`normal` padrão ou

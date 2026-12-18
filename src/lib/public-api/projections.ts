@@ -8,7 +8,9 @@
 
 /** Colunas de `properties` que a API lê. NUNCA incluir colunas de acesso (D9) nem contato do anfitrião. */
 export const PROPERTY_COLUMNS =
-  "id, name, city, state, country, checkin_time, checkout_time, airbnb_guest_count, airbnb_bedroom_count, airbnb_bed_count, airbnb_bathroom_count, activated_at, updated_at";
+  "id, name, city, state, country, checkin_time, checkout_time, airbnb_guest_count, airbnb_bedroom_count, airbnb_bed_count, airbnb_bathroom_count, activated_at, updated_at, owner_contact_id";
+/** Valores da limpeza cadastrados no imóvel (centavos): só lidos quando a chave tem `finance:read`. */
+export const PROPERTY_FINANCE_COLUMNS = "cleaning_price_normal_cents, cleaning_price_full_cents";
 
 /** Colunas de acesso e segredo: um teste garante que nenhuma projeção da API as toca. */
 export const FORBIDDEN_PROPERTY_COLUMNS = [
@@ -47,7 +49,31 @@ const obj = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v
 /** Rótulos internos de quem administra o anúncio (sem e-mail, telefone ou documento). */
 export type PropertyHosts = { host_label: string | null; cohost_label: string | null };
 
-export function projectProperty(row: Row, hosts: PropertyHosts = { host_label: null, cohost_label: null }) {
+/**
+ * Vínculos do imóvel (Fase 50, 18/12/2026): proprietário cadastrado, prestador de limpeza vinculado e taxa de
+ * limpeza cobrada do hóspede no anúncio. Só id e nome: documento, telefone, banco e Pix nunca saem.
+ */
+export type PropertyLinks = {
+  owner_label: string | null;
+  provider_id: string | null;
+  provider_label: string | null;
+  /** Taxa de limpeza do anúncio (`PASS_THROUGH_CLEANING_FEE`), em reais. */
+  guest_cleaning_fee: number | null;
+};
+const NO_LINKS: PropertyLinks = { owner_label: null, provider_id: null, provider_label: null, guest_cleaning_fee: null };
+
+/** Centavos gravados → reais; vazio continua `null` (nunca vira zero). */
+export const centsToReais = (v: unknown): number | null => {
+  const n = num(v);
+  return n == null ? null : n / 100;
+};
+
+export function projectProperty(
+  row: Row,
+  hosts: PropertyHosts = { host_label: null, cohost_label: null },
+  links: PropertyLinks = NO_LINKS,
+  finance = false,
+) {
   return {
     id: String(row["id"]),
     name: str(row["name"]),
@@ -64,6 +90,14 @@ export function projectProperty(row: Row, hosts: PropertyHosts = { host_label: n
     host_label: hosts.host_label,
     cohost_label: hosts.cohost_label,
     updated_at: str(row["updated_at"]),
+    owner_id: str(row["owner_contact_id"]),
+    owner_label: links.owner_label,
+    provider_id: links.provider_id,
+    provider_label: links.provider_label,
+    // Valores só com `finance:read`; sem ela os campos existem e saem `null`.
+    cleaning_price_normal: finance ? centsToReais(row["cleaning_price_normal_cents"]) : null,
+    cleaning_price_full: finance ? centsToReais(row["cleaning_price_full_cents"]) : null,
+    guest_cleaning_fee: finance ? links.guest_cleaning_fee : null,
   };
 }
 
@@ -124,6 +158,10 @@ export type Payout = {
   amounts_reconciled: boolean | null;
 };
 
+const isoDate = (v: unknown): string | null => {
+  const s = str(v);
+  return s && /^\d{4}-\d{2}-\d{2}/.test(s) && Number.isFinite(Date.parse(s.slice(0, 10))) ? s.slice(0, 10) : null;
+};
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
 
@@ -178,7 +216,8 @@ export function projectPayout(row: Row, hostLabel: string | null, cohostLabel: s
     company_amount: null,
     owner_amount: null,
     company_percent: null,
-    expected_date: null,
+    // Só a data FORMAL que a plataforma gravar (`meta.expected_payout_date`); nunca uma estimativa do sistema.
+    expected_date: isoDate(meta["expected_payout_date"]),
     status: paidOut != null && paidOut > 0 ? "paid" : "unknown",
     recipients,
     split_source: recipients.length === 0 ? "unknown" : estimated ? "estimate" : "platform",
@@ -254,8 +293,19 @@ export function cleaningStatusOf(row: Row | null): CleaningStatus {
   return type ? "done" : "not_performed";
 }
 
+/** Valores da limpeza cadastrados no imóvel, em centavos, e se o imóvel tem prestador vinculado. */
+export type PropertyCleaningDefaults = { normalCents: number | null; fullCents: number | null; hasLinkedProvider: boolean };
+
 export function projectCleaning(
-  input: { row: Row | null; propertyId: string; reservationId: string | null; date: string | null; providerName: string | null },
+  input: {
+    row: Row | null;
+    propertyId: string;
+    reservationId: string | null;
+    date: string | null;
+    providerName: string | null;
+    /** Fase 50: valor padrão do imóvel, usado só quando o cartão não tem valor gravado. */
+    defaults?: PropertyCleaningDefaults | null;
+  },
   opts: { finance: boolean },
 ) {
   const row = input.row;
@@ -272,8 +322,22 @@ export function projectCleaning(
     manual: row ? row["manual"] === true : false,
   };
   if (!opts.finance) return base;
-  const cents = row ? (num(row["cleaning_price_override_cents"]) ?? num(row["cleaning_price_cents"])) : null;
-  return { ...base, financial: { currency: "BRL", provider_price: cents == null ? null : cents / 100 } };
+  const recorded = row ? (num(row["cleaning_price_override_cents"]) ?? num(row["cleaning_price_cents"])) : null;
+  if (recorded != null) return { ...base, financial: { currency: "BRL", provider_price: recorded / 100, provider_price_source: "cleaning" as const } };
+  // Fallback (Fase 50, mesma regra do painel na limpeza manual): sem valor no cartão, vale o valor cadastrado no
+  // imóvel para o tipo (completa → valor da completa; normal ou ainda sem tipo → valor da normal), desde que haja
+  // prestador atribuído ou vinculado. "Limpeza não será realizada" não tem valor.
+  const d = input.defaults;
+  const hasProvider = (row != null && typeof row["assigned_provider_id"] === "string") || d?.hasLinkedProvider === true;
+  const fallback = d && hasProvider && status !== "not_performed" ? (base.cleaning_type === "completa" ? d.fullCents : d.normalCents) : null;
+  return {
+    ...base,
+    financial: {
+      currency: "BRL",
+      provider_price: fallback == null ? null : fallback / 100,
+      provider_price_source: fallback == null ? null : ("property_default" as const),
+    },
+  };
 }
 
 export const TASK_COLUMNS =
@@ -305,8 +369,10 @@ export function projectTask(row: Row, opts: { finance: boolean }) {
 
 export const PROVIDER_COLUMNS = "id, name, trade_name, status";
 
-export function projectProvider(row: Row) {
-  return { id: String(row["id"]), name: str(row["trade_name"]) ?? str(row["name"]), status: str(row["status"]) };
+export type ProviderProperty = { property_id: string; property_name: string | null; cleaning_price_normal: number | null; cleaning_price_full: number | null };
+
+export function projectProvider(row: Row, properties: ProviderProperty[] = []) {
+  return { id: String(row["id"]), name: str(row["trade_name"]) ?? str(row["name"]), status: str(row["status"]), properties };
 }
 
 // ---- Bancos (Open Finance e Asaas): só leitura. Documento, titular e número inteiro da conta nunca saem.
