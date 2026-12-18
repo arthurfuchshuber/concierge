@@ -85,6 +85,23 @@ export const acceptMyInvite = createServerFn({ method: "POST" })
       _invite_id: data.inviteId,
     });
     if (error) throw new Error(error.message);
+    // FASE 53: co-titular e operador já entram com todas as permissões gravadas como concedidas
+    // (prestador de serviço e leitor ficam de fora; revogação existente nunca é sobrescrita). Best-effort.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: invite } = await supabaseAdmin
+        .from("account_member_invites")
+        .select("owner_id")
+        .eq("id", data.inviteId)
+        .maybeSingle();
+      if (invite?.owner_id) {
+        const { seedAllPermissionsForMember } = await import("@/lib/member-permissions-seed.server");
+        await seedAllPermissionsForMember(supabaseAdmin, invite.owner_id as string, context.userId);
+      }
+    } catch (e) {
+      /* silent — a função SQL has_member_permission já concede por padrão a operador e co-titular sem linha */
+      console.warn("[permissions] Falha ao gravar as permissões iniciais do novo membro:", e);
+    }
     return { ok: true };
   });
 
