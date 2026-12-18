@@ -6,6 +6,8 @@
  */
 import type { ApiCaller, ApiDb } from "./auth.server";
 import {
+  ACTIVITY_COLUMNS,
+  projectActivity,
   BANK_ACCOUNT_COLUMNS,
   BANK_ITEM_COLUMNS,
   BANK_TRANSACTION_COLUMNS,
@@ -667,4 +669,82 @@ export async function readLedger(db: ApiDb, caller: ApiCaller, propertyIds: stri
   if (error) throw new Error("public-api read failed");
   const rows = (data ?? []) as Row[];
   return { data: rows.slice(0, q.limit).map(projectLedgerEntry), hasMore: rows.length > q.limit };
+}
+
+// ─── Atividade da equipe (Fase 51, `activity:read`) ──────────────────────────
+export type ActivityQuery = {
+  userId: string | null;
+  area: string | null;
+  from: string;
+  to: string;
+  limit: number;
+  offset: number;
+};
+
+/** Início (inclusivo) e fim (exclusivo) do período em Brasília, `to` inclusivo. */
+export function activityBounds(from: string, to: string): { start: string; end: string } {
+  const start = new Date(`${from}T00:00:00-03:00`).toISOString();
+  const endDate = new Date(`${to}T00:00:00-03:00`);
+  endDate.setUTCDate(endDate.getUTCDate() + 1);
+  return { start, end: endDate.toISOString() };
+}
+
+/**
+ * Registro de atividade da conta da chave, mais recente primeiro. Sempre `account_owner_id = conta da chave`.
+ * Chave restrita a imóveis (ou pedido com `property_id`) lê só as linhas desses imóveis; linhas sem imóvel
+ * (entrada no sistema, equipe, chaves) são da conta inteira e só saem para chave sem restrição.
+ */
+export async function readAccountActivities(db: ApiDb, caller: ApiCaller, propertyIds: string[], restricted: boolean, q: ActivityQuery) {
+  if (restricted && propertyIds.length === 0) return { data: [], hasMore: false };
+  const { sanitizeActivityDiff } = await import("../activity-log");
+  const { start, end } = activityBounds(q.from, q.to);
+  let query = db
+    .from("account_user_activities")
+    .select(ACTIVITY_COLUMNS)
+    .eq("account_owner_id", caller.ownerId)
+    .gte("created_at", start)
+    .lt("created_at", end);
+  if (restricted) query = query.in("property_id", propertyIds);
+  if (q.userId) query = query.eq("user_id", q.userId);
+  if (q.area) query = query.eq("area", q.area);
+  const { data, error } = await query.order("created_at", { ascending: false }).order("id", { ascending: true }).range(q.offset, q.offset + q.limit);
+  if (error) throw new Error("public-api read failed");
+  const rows = (data ?? []) as Row[];
+  return { data: rows.slice(0, q.limit).map((r) => projectActivity(r, sanitizeActivityDiff)), hasMore: rows.length > q.limit };
+}
+
+/**
+ * Resumo por pessoa no período: ações, dias ativos, ações por área, último acesso e participação na equipe
+ * HUMANA (IA e automação aparecem à parte e nunca entram no denominador).
+ */
+export async function readAccountActivitiesSummary(
+  db: ApiDb,
+  caller: ApiCaller,
+  propertyIds: string[],
+  restricted: boolean,
+  range: { from: string; to: string },
+) {
+  const { summarizeActivities } = await import("../activity-log");
+  if (restricted && propertyIds.length === 0) return { ...summarizeActivities([]), truncated: false };
+  const { start, end } = activityBounds(range.from, range.to);
+  const rows: Row[] = [];
+  let truncated = true;
+  for (let page = 0; page < MAX_PAGES * 2; page += 1) {
+    let query = db
+      .from("account_user_activities")
+      .select("user_id, user_name, user_email, created_at, area, action, summary, origin")
+      .eq("account_owner_id", caller.ownerId)
+      .gte("created_at", start)
+      .lt("created_at", end);
+    if (restricted) query = query.in("property_id", propertyIds);
+    const { data, error } = await query.order("created_at", { ascending: false }).order("id", { ascending: true }).range(page * PAGE, page * PAGE + PAGE - 1);
+    if (error) throw new Error("public-api read failed");
+    const chunk = (data ?? []) as Row[];
+    rows.push(...chunk);
+    if (chunk.length < PAGE) {
+      truncated = false;
+      break;
+    }
+  }
+  return { ...summarizeActivities(rows as never), truncated };
 }

@@ -304,6 +304,78 @@ export type Database = {
         }
         Relationships: []
       }
+      account_user_activities: {
+        Row: {
+          account_owner_id: string
+          action: string
+          api_key_id: string | null
+          area: string
+          created_at: string
+          diff: Json
+          entity_id: string | null
+          entity_type: string | null
+          event_type: string
+          id: string
+          ip: string | null
+          origin: string
+          property_id: string | null
+          summary: string
+          user_agent: string | null
+          user_email: string | null
+          user_id: string | null
+          user_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_owner_id: string
+          action: string
+          api_key_id?: string | null
+          area: string
+          created_at?: string
+          diff?: Json
+          entity_id?: string | null
+          entity_type?: string | null
+          event_type: string
+          id?: string
+          ip?: string | null
+          origin?: string
+          property_id?: string | null
+          summary: string
+          user_agent?: string | null
+          user_email?: string | null
+          user_id?: string | null
+          user_name?: string | null
+        }
+        Update: {
+          account_owner_id?: string
+          action?: string
+          api_key_id?: string | null
+          area?: string
+          created_at?: string
+          diff?: Json
+          entity_id?: string | null
+          entity_type?: string | null
+          event_type?: string
+          id?: string
+          ip?: string | null
+          origin?: string
+          property_id?: string | null
+          summary?: string
+          user_agent?: string | null
+          user_email?: string | null
+          user_id?: string | null
+          user_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_user_activities_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       admin_invites: {
         Row: {
           accepted_at: string | null

@@ -564,3 +564,27 @@ export function projectMessage(row: Row) {
     edited_at: str(row["edited_at"]),
   };
 }
+
+// ─── Atividade da equipe (Fase 51) ───────────────────────────────────────────
+/** Colunas do registro de atividade que a API devolve. Nunca IP nem navegador. */
+export const ACTIVITY_COLUMNS =
+  "id, created_at, user_id, user_name, user_email, event_type, area, action, property_id, entity_type, entity_id, summary, diff, origin";
+
+export function projectActivity(r: Record<string, unknown>, sanitize: (diff: unknown) => unknown) {
+  return {
+    id: String(r["id"]),
+    created_at: (r["created_at"] as string) ?? null,
+    user_id: (r["user_id"] as string | null) ?? null,
+    user_name: (r["user_name"] as string | null) ?? null,
+    user_email: (r["user_email"] as string | null) ?? null,
+    event_type: (r["event_type"] as string) ?? null,
+    area: (r["area"] as string) ?? null,
+    action: (r["action"] as string) ?? null,
+    property_id: (r["property_id"] as string | null) ?? null,
+    entity_type: (r["entity_type"] as string | null) ?? null,
+    entity_id: (r["entity_id"] as string | null) ?? null,
+    summary: (r["summary"] as string) ?? "",
+    diff: sanitize(r["diff"]),
+    origin: (r["origin"] as string) ?? null,
+  };
+}

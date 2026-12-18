@@ -212,6 +212,24 @@ export async function applyOpsAction(
       // Alguém (equipe, hóspede, regra de horário) concluiu a etapa entre a leitura do card e a escrita:
       // a rotina não reescreve nada, e a ação da IA fica registrada como recusada por "card concluído".
       if (r?.alreadyDone) return { ok: false, code: "card_done" };
+      // Fase 51: registro de atividade da IA (fora do esforço humano). Só no caminho real (sem banco injetado
+      // de teste); best-effort, nunca muda o resultado da ação.
+      if (!deps.db) {
+        await import("@/lib/activity-log.server")
+          .then(({ recordAutomationActivity }) => recordAutomationActivity({
+          origin: "ai",
+          propertyId: req.propertyId,
+          eventType: "conclude",
+          area: "checkin_checkout",
+          action: kind === "checkin" ? "confirmou_checkin" : "confirmou_checkout",
+          summary: kind === "checkin" ? "A IA confirmou o check-in pela conversa" : "A IA confirmou o check-out pela conversa",
+          entityType: "reservation",
+          entityId: req.reservationId,
+        }))
+          .catch(() => {
+            /* silent — activity log is best effort and never changes the AI action result */
+          });
+      }
     } catch {
       // as travas do painel recusaram (ex.: estadia anterior ainda aberta no imóvel); nada a forçar
       return { ok: false, code: "panel_refused" };

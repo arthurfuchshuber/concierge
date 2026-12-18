@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T16:27:00.616Z";
+export const GENERATED_AT = "2026-12-18T16:54:32.533Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -436,6 +436,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/manual-block-conflict.ts",
     "audience": [],
     "content_hash": "2b554846540ca67987f0d5e1c06444a6"
+  },
+  {
+    "doc_key": "rule:ACTIVITY_EVENT_TYPES",
+    "kind": "rule",
+    "title": "Regra — ACTIVITY_EVENT_TYPES",
+    "content": "REGISTRO DE ATIVIDADE DA EQUIPE (Fase 51, 18/12/2026): peças PURAS, seguras para o navegador e para a API.\n\n- Tipos fechados (evento, área, origem) iguais aos aceitos pela tabela `account_user_activities`.\n- Sanitização D9: nada de senha, código de fechadura/portão, PIN, Wi-Fi ou dado bancário no `summary` ou no\n `diff`. Só o FATO fica registrado (\"Atualizou o código da fechadura\").\n- Métricas do resumo (dias ativos, total, áreas, último acesso e participação na equipe). Ações de IA e de\n automação NUNCA entram no denominador do esforço humano.",
+    "source_path": "src/lib/activity-log.ts",
+    "audience": [],
+    "content_hash": "6bec144b3ebaa7003b2336c9652d1819"
   },
   {
     "doc_key": "rule:Addr",
@@ -1482,6 +1491,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77aa723049231114b6ce56d16487186c"
   },
   {
+    "doc_key": "rule:captureScreenBefore",
+    "kind": "rule",
+    "title": "Regra — captureScreenBefore",
+    "content": "Lê o \"antes\" de uma ação do catálogo (quando declarado). Roda ANTES da rotina, por isso tem prazo curto e\nnunca lança: sem resposta a tempo, a linha sai sem o antes/depois.",
+    "source_path": "src/lib/activity-log.server.ts",
+    "audience": [],
+    "content_hash": "79a988079a4acc0720ec43f03a81187f"
+  },
+  {
     "doc_key": "rule:CARD",
     "kind": "rule",
     "title": "Regra — CARD",
@@ -1930,6 +1948,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/admin-pages/ClicksignImportDialog.tsx",
     "audience": [],
     "content_hash": "bc426c7922e62eda2632a7dea66064ef"
+  },
+  {
+    "doc_key": "rule:clientOrigin",
+    "kind": "rule",
+    "title": "Regra — clientOrigin",
+    "content": "Fase 51 (registro de atividade): diz ao servidor se a chamada saiu do app instalado (PWA, tela cheia) ou do\nnavegador comum, pelo cabeçalho `x-concierge-origin`. Só um rótulo do registro: não dá nem tira permissão.",
+    "source_path": "src/lib/client-origin-middleware.ts",
+    "audience": [],
+    "content_hash": "2d68bada06b7e6fb69bc0bec0222c257"
   },
   {
     "doc_key": "rule:clusterByProximity",
@@ -4722,6 +4749,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5a54de060063a5103e8c305d99e4ec1f"
   },
   {
+    "doc_key": "rule:LOGOUT_WAIT_MS",
+    "kind": "rule",
+    "title": "Regra — LOGOUT_WAIT_MS",
+    "content": "Fase 51 (registro de atividade): avisa o servidor da ENTRADA e da SAÍDA do sistema. Só navegador.\nNunca atrasa nem bloqueia o login ou a saída: a entrada vai depois do aviso do Supabase (fora do callback,\nque não pode chamar o Supabase), e a saída espera no máximo `LOGOUT_WAIT_MS`.",
+    "source_path": "src/lib/session-activity.ts",
+    "audience": [],
+    "content_hash": "1a8ac5d6a7f8316a0acb404af99ceb29"
+  },
+  {
     "doc_key": "rule:LONG_PRESS_COPY_MS",
     "kind": "rule",
     "title": "Regra — LONG_PRESS_COPY_MS",
@@ -6567,6 +6603,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "65ab4c04a2f2aa81981089932643064d"
   },
   {
+    "doc_key": "rule:readAccountActivities",
+    "kind": "rule",
+    "title": "Regra — readAccountActivities",
+    "content": "Registro de atividade da conta da chave, mais recente primeiro. Sempre `account_owner_id = conta da chave`.\nChave restrita a imóveis (ou pedido com `property_id`) lê só as linhas desses imóveis; linhas sem imóvel\n(entrada no sistema, equipe, chaves) são da conta inteira e só saem para chave sem restrição.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "54adcb2f4a571ca6e532242bce4114c2"
+  },
+  {
+    "doc_key": "rule:readAccountActivitiesSummary",
+    "kind": "rule",
+    "title": "Regra — readAccountActivitiesSummary",
+    "content": "Resumo por pessoa no período: ações, dias ativos, ações por área, último acesso e participação na equipe\nHUMANA (IA e automação aparecem à parte e nunca entram no denominador).",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "32a8474c7356d02956353adf8c1de789"
+  },
+  {
     "doc_key": "rule:readIntegrations",
     "kind": "rule",
     "title": "Regra — readIntegrations",
@@ -6808,6 +6862,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/RecordsWorkspace.tsx",
     "audience": [],
     "content_hash": "d1bb45e5f60645dbd78794a022740cc7"
+  },
+  {
+    "doc_key": "rule:recordSessionActivityFn",
+    "kind": "rule",
+    "title": "Regra — recordSessionActivityFn",
+    "content": "Entrada e saída. A entrada é registrada UMA vez por sessão de login (`session_id` do token), mesmo que o\nnavegador avise \"SIGNED_IN\" várias vezes; vai para cada conta da pessoa (a própria, se tiver imóveis, e as\nequipes em que está ativa). Nunca falha para a tela.",
+    "source_path": "src/lib/activity.functions.ts",
+    "audience": [],
+    "content_hash": "39a0b014a3a537d5c635691b3a4c31d3"
   },
   {
     "doc_key": "rule:RecordsFiltersButton",
@@ -7069,6 +7132,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/access-pin-window.server.ts",
     "audience": [],
     "content_hash": "2609d73eee708157058d5f5975617b5e"
+  },
+  {
+    "doc_key": "rule:resolveActivityAccount",
+    "kind": "rule",
+    "title": "Regra — resolveActivityAccount",
+    "content": "Conta da ação. Ordem: titular do imóvel → conta pedida pela tela (só se a pessoa for titular, membro ativo ou\nadministrador, mesma regra de `resolveAuthorizedAccountOwnerId`) → conta própria ou a única da equipe.",
+    "source_path": "src/lib/activity-log.server.ts",
+    "audience": [],
+    "content_hash": "985c7ffc1ba909179a68b6622c44f7ea"
   },
   {
     "doc_key": "rule:resolveCancellationPolicy",
@@ -7584,6 +7656,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "af2d730cc3f01bbccf32d922652bfbf9"
   },
   {
+    "doc_key": "rule:sanitizeActivityDiff",
+    "kind": "rule",
+    "title": "Regra — sanitizeActivityDiff",
+    "content": "Sanitizador obrigatório do `diff`: valor de chave sensível vira `[RESTRITO]` (antes e depois); o resto é\ncortado em tamanho e profundidade. Campos sem mudança real saem. Nunca lança.",
+    "source_path": "src/lib/activity-log.ts",
+    "audience": [],
+    "content_hash": "543ded385437f4b9a4a1292018bcbae9"
+  },
+  {
     "doc_key": "rule:sanitizeCover",
     "kind": "rule",
     "title": "Regra — sanitizeCover",
@@ -7636,6 +7717,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/manual-cleaning.server.ts",
     "audience": [],
     "content_hash": "d8a3283c49eebf84c22f5aff9f5dd5be"
+  },
+  {
+    "doc_key": "rule:scheduleApiActivity",
+    "kind": "rule",
+    "title": "Regra — scheduleApiActivity",
+    "content": "Fase 51: escrita da API que deu certo vira uma linha do registro de atividade (`origin: \"api\"`, com a chave),\nem segundo plano. Best-effort: nunca muda a resposta da API.",
+    "source_path": "src/lib/public-api/handler.server.ts",
+    "audience": [],
+    "content_hash": "a2ecf28f13d0db47838c2cbf7cc1f5d3"
   },
   {
     "doc_key": "rule:SCOPE_KEYS",
@@ -7861,6 +7951,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/outbound-text.ts",
     "audience": [],
     "content_hash": "58d08ff3acf2d437a81f9870667558be"
+  },
+  {
+    "doc_key": "rule:SENSITIVE_WORDS",
+    "kind": "rule",
+    "title": "Regra — SENSITIVE_WORDS",
+    "content": "Chaves cujo VALOR nunca é gravado (D9 e dados bancários). O nome é normalizado (sem acento, camelCase →\nsnake_case) e quebrado em palavras: `lock_code`, `wifiPassword`, `gate`, `pix_key`, `senha_do_cofre`… Palavra\ninteira evita falso alarme como `block` (contém \"lock\") ou `opinion` (contém \"pin\").",
+    "source_path": "src/lib/activity-log.ts",
+    "audience": [],
+    "content_hash": "f01ffecac188e0c595478bbc3d945392"
   },
   {
     "doc_key": "rule:SensitiveMaskedField",
@@ -9076,6 +9175,33 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/access-pin-window.server.ts",
     "audience": [],
     "content_hash": "472982f8ac09b0dc9a5fe604246e974b"
+  },
+  {
+    "doc_key": "rule:src/lib/activity-catalog.ts:0",
+    "kind": "rule",
+    "title": "Regra em activity-catalog.ts",
+    "content": "CATÁLOGO DE ATIVIDADES DAS TELAS (Fase 51, 18/12/2026).\n\nCada linha diz como uma rotina de tela (nome do `createServerFn`) vira UMA linha de `account_user_activities`:\nárea, tipo de evento, slug da ação, a frase em português simples e, quando houver, o registro de onde vem o\nimóvel (consulta só leitura por id). O registro acontece DEPOIS que a rotina deu certo, fora do caminho da\nresposta (`activity-log.server.ts`): falha aqui nunca quebra limpeza, check-in, atendimento ou qualquer fluxo.\n\nRegra D9: as frases dizem o FATO (\"Atualizou o código da fechadura\"), nunca o valor. Campos de acesso e\ndados bancários não entram no `diff` (o sanitizador ainda troca qualquer chave sensível por `[RESTRITO]`).\n\nPuro: o servidor faz as leituras declaradas em `lookup`/`before` e chama `describe`.",
+    "source_path": "src/lib/activity-catalog.ts",
+    "audience": [],
+    "content_hash": "b97fdd92439d2c3be6bb84fc1d89d196"
+  },
+  {
+    "doc_key": "rule:src/lib/activity-log.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em activity-log.server.ts",
+    "content": "GRAVADOR CANÔNICO DO REGISTRO DE ATIVIDADE (Fase 51, 18/12/2026).\n\n`recordUserActivity` grava UMA linha em `account_user_activities` com o cliente de serviço (a tabela só aceita\nescrita do `service_role`; é imutável por gatilho). É BEST-EFFORT: nunca lança e nunca interrompe a operação\nprincipal; uma falha vira `console.warn(\"[activity-log] ...\")` só com nomes, nunca com valores.\n\nTrês portas de entrada, sem duplicar:\n - telas: `recordScreenActivity`, chamado pelo middleware global de auditoria depois que a rotina deu certo\n (catálogo `activity-catalog.ts`), agendado em segundo plano (`runInBackground`);\n - API v1: `recordApiActivity`, chamado pela casca das rotas (`apiHandlers`) com `origin: \"api\"` e a chave;\n - IA e automações: `recordAutomationActivity` (ex.: check-in/out feito pela IA ou pelo relógio), sem pessoa.\nEntrada e saída do sistema: `recordSessionActivity` (`activity.functions.ts`).",
+    "source_path": "src/lib/activity-log.server.ts",
+    "audience": [],
+    "content_hash": "b749e789d3f21c3e1f4800689594c7c3"
+  },
+  {
+    "doc_key": "rule:src/lib/activity.functions.ts:0",
+    "kind": "rule",
+    "title": "Regra em activity.functions.ts",
+    "content": "TELA \"ATIVIDADE DA EQUIPE\" E ENTRADA/SAÍDA (Fase 51, 18/12/2026).\n\n- `listAccountActivitiesFn`: linha do tempo da conta (mais recente primeiro), com filtros e busca.\n- `getAccountActivitiesSummaryFn`: métricas do período por pessoa (dias ativos, total, áreas, último acesso e\n participação na equipe humana; IA e automação ficam fora do denominador).\n- `recordSessionActivityFn`: registra a entrada (uma vez por sessão de login) e a saída do sistema.\n\nQuem vê: o titular da conta, um co-titular (papel \"Titular\" na equipe) ou o administrador da plataforma. Não\nexiste hoje uma permissão \"ver equipe\" para membros; criar uma é decisão do titular (pede valor novo no banco).\nA leitura usa o cliente de serviço SÓ depois dessa conferência, sempre filtrando pela conta no código.",
+    "source_path": "src/lib/activity.functions.ts",
+    "audience": [],
+    "content_hash": "5532f1570cc99caa4b29812079166a90"
   },
   {
     "doc_key": "rule:src/lib/ai-core/catalog.ts:1982",
@@ -13045,6 +13171,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/billing/listing-billing.ts",
     "audience": [],
     "content_hash": "81c12d0437357bedca08bc625aa0a3dc"
+  },
+  {
+    "doc_key": "rule:summarizeActivities",
+    "kind": "rule",
+    "title": "Regra — summarizeActivities",
+    "content": "Agrupa por pessoa. Linhas de IA/automação formam grupos próprios (por origem) e não entram no denominador\nda participação: a participação de cada pessoa = ações humanas dela ÷ ações humanas da equipe.",
+    "source_path": "src/lib/activity-log.ts",
+    "audience": [],
+    "content_hash": "7f1f31cdf190f982c99bdf1335336f6f"
   },
   {
     "doc_key": "rule:Switch",
