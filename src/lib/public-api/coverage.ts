@@ -21,19 +21,13 @@
  */
 export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   // route:/banks
-  listBankConnections: "route:/banks",
   // route:/blocks
   createManualBlockFn: "route:/blocks",
-  listManualBlocks: "route:/blocks",
   removeManualBlockFn: "route:/blocks",
   updateManualBlockFn: "route:/blocks",
   // route:/calendar
-  getOccupancyBoard: "route:/calendar",
   // route:/cleanings
   createManualCleaning: "route:/cleanings",
-  getCleaningPriceInfo: "route:/cleanings",
-  getCleaningStats: "route:/cleanings",
-  getEarliestCleaningDate: "route:/cleanings",
   // route:/cleanings/assign
   setCleaningAssignment: "route:/cleanings/assign",
   // route:/cleanings/complete
@@ -41,70 +35,47 @@ export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   // route:/cleanings/price
   setCleaningPriceOverride: "route:/cleanings/price",
   // route:/contracts
-  listMyClicksignDocuments: "route:/contracts",
   // route:/contracts/sync
   syncMyClicksignDocuments: "route:/contracts/sync",
   // route:/contracts/{id}
   getClicksignDocumentFile: "route:/contracts/{id}",
-  getClicksignDocumentUrl: "route:/contracts/{id}",
   // route:/conversations
-  listHandoffConversations: "route:/conversations",
   // route:/conversations/{id}/messages
-  getHandoffConversation: "route:/conversations/{id}/messages",
   sendHandoffMessage: "route:/conversations/{id}/messages",
   // route:/documents
-  listOwnerLooseDocs: "route:/documents",
   uploadOwnerLooseDoc: "route:/documents",
   // route:/documents/{id}
   deleteOwnerLooseDoc: "route:/documents/{id}",
   getOwnerLooseDocFile: "route:/documents/{id}",
   // route:/finance/entries
-  listOwnerLedger: "route:/finance/entries",
   saveOwnerLedgerEntry: "route:/finance/entries",
   // route:/finance/entries/{id}
   deleteOwnerLedgerEntry: "route:/finance/entries/{id}",
   setOwnerLedgerPaid: "route:/finance/entries/{id}",
   // route:/finance/owners
-  listActivePropertyOwnersForSelect: "route:/finance/owners",
   // route:/integrations
   getChannexStatus: "route:/integrations",
   getConnectedListingsInventory: "route:/integrations",
-  getOperationMode: "route:/integrations",
   // route:/properties
-  bulkFetchProperties: "route:/properties",
   listMyProperties: "route:/properties",
   listMyPropertiesBrief: "route:/properties",
-  listPropertiesForAccount: "route:/properties",
   // route:/properties/{id}/access
-  getPropertyAccessInfo: "route:/properties/{id}/access",
-  getQuickCredentialsData: "route:/properties/{id}/access",
   savePropertyAccess: "route:/properties/{id}/access",
   // route:/properties/{id}/fields
   addPlaybookRow: "route:/properties/{id}/fields",
   deletePlaybookRow: "route:/properties/{id}/fields",
-  getPlaybook: "route:/properties/{id}/fields",
   pushListingSettingsFn: "route:/properties/{id}/fields",
   savePlaybookParts: "route:/properties/{id}/fields",
   savePlaybookRow: "route:/properties/{id}/fields",
   // route:/providers
-  getCleaningProviderBoard: "route:/providers",
-  listProvidersForProperty: "route:/providers",
   // route:/reservations
-  listConcludedArrivals: "route:/reservations",
-  listDashboardArrivalsBatch: "route:/reservations",
-  listNoShowArrivals: "route:/reservations",
   // route:/reservations/{id}/checkin
   advanceArrival: "route:/reservations/{id}/checkin",
   // route:/stakeholders
-  listStakeholders: "route:/stakeholders",
   saveStakeholder: "route:/stakeholders",
   // route:/stakeholders/{id}
-  getStakeholderDetail: "route:/stakeholders/{id}",
   // route:/tasks
-  createTask: "route:/tasks",
-  listTasks: "route:/tasks",
   // route:/tasks/{id}
-  setTaskStatus: "route:/tasks/{id}",
   // ai
   askAssistant: "ai",
   consolidateDecisionFn: "ai",

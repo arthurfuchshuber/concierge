@@ -34,10 +34,14 @@ async function financialMaskFor(supabase: unknown, userId: string, accountId: st
   return <T extends Record<string, unknown>>(row: T): T => (allowed ? row : maskStakeholderFinancial(row));
 }
 
+export const parseListStakeholders = (i: unknown) => ListInput.parse(i);
 export const listStakeholders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ListInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListStakeholders)
+  .handler(async ({ data, context }) => runListStakeholders(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListStakeholders = createServerOnlyFn(async (data: ReturnType<typeof parseListStakeholders>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId, data.accountOwnerId);
@@ -532,10 +536,14 @@ export const runDeleteStakeholder = createServerOnlyFn(async (data: ReturnType<t
   });
 
 
+export const parseGetStakeholderDetail = (i: unknown) => IdInput.parse(i);
 export const getStakeholderDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => IdInput.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetStakeholderDetail)
+  .handler(async ({ data, context }) => runGetStakeholderDetail(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runGetStakeholderDetail = createServerOnlyFn(async (data: ReturnType<typeof parseGetStakeholderDetail>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(userId, "stakeholders.read", { resource: data.id });
@@ -1013,7 +1021,10 @@ export const runDeleteStakeholderActivity = createServerOnlyFn(async (data: Retu
 // edição de imóvel (sem imóvel vinculado a um proprietário, sem guia).
 export const listActivePropertyOwnersForSelect = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }) => runListActivePropertyOwnersForSelect(undefined, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListActivePropertyOwnersForSelect = createServerOnlyFn(async (_data: unknown, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId);
@@ -1040,10 +1051,14 @@ export const listActivePropertyOwnersForSelect = createServerFn({ method: "GET" 
 // Prestadores da conta + quais deles já atendem um imóvel específico —
 // usado pelo quadrante "Prestadores de serviço" dentro do editor do imóvel
 // (o mesmo vínculo N:N da ficha do prestador, visto pelo outro lado).
+export const parseListProvidersForProperty = (i: unknown) => z.object({ propertyId: z.string().uuid() }).parse(i);
 export const listProvidersForProperty = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ propertyId: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListProvidersForProperty)
+  .handler(async ({ data, context }) => runListProvidersForProperty(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListProvidersForProperty = createServerOnlyFn(async (data: ReturnType<typeof parseListProvidersForProperty>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId);

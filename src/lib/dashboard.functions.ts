@@ -231,10 +231,14 @@ const CleaningStatsInput = z.object({
   providerNames: z.array(z.string()).optional(),
 });
 
+export const parseGetCleaningStats = (i: unknown) => CleaningStatsInput.parse(i ?? {});
 export const getCleaningStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => CleaningStatsInput.parse(i ?? {}))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetCleaningStats)
+  .handler(async ({ data, context }) => runGetCleaningStats(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runGetCleaningStats = createServerOnlyFn(async (data: ReturnType<typeof parseGetCleaningStats>, context: ScreenContext) => {
     let propIds = await accessiblePropertyIds(
       context.supabase as never,
       data.ownerId ?? null,
@@ -531,10 +535,14 @@ const EarliestCleaningInput = z.object({ ownerId: z.string().uuid().nullable().o
  * escolher uma data sem nenhum histórico por trás. Mesma regra de aprovação
  * do resto da aba: limpeza pendente de aprovação não conta como "realizada".
  */
+export const parseGetEarliestCleaningDate = (i: unknown) => EarliestCleaningInput.parse(i ?? {});
 export const getEarliestCleaningDate = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => EarliestCleaningInput.parse(i ?? {}))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetEarliestCleaningDate)
+  .handler(async ({ data, context }) => runGetEarliestCleaningDate(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runGetEarliestCleaningDate = createServerOnlyFn(async (data: ReturnType<typeof parseGetEarliestCleaningDate>, context: ScreenContext) => {
     const propIds = await accessiblePropertyIds(
       context.supabase as never,
       data.ownerId ?? null,
@@ -1097,10 +1105,14 @@ async function stripArrivalFinancials(
   }));
 }
 
+export const parseListDashboardArrivalsBatch = (i: unknown) => BatchInput.parse(i);
 export const listDashboardArrivalsBatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => BatchInput.parse(i))
-  .handler(async ({ data, context }): Promise<{ results: Array<{ rows: ArrivalRow[] }> }> => {
+  .inputValidator(parseListDashboardArrivalsBatch)
+  .handler(async ({ data, context }) => runListDashboardArrivalsBatch(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListDashboardArrivalsBatch = createServerOnlyFn(async (data: ReturnType<typeof parseListDashboardArrivalsBatch>, context: ScreenContext): Promise<{ results: Array<{ rows: ArrivalRow[] }> }> => {
     const propIds = await accessiblePropertyIds(context.supabase as never, data.ownerId ?? null, context.userId);
     if (propIds.length === 0) return { results: data.requests.map(() => ({ rows: [] })) };
     const today = todayISO();
@@ -2478,10 +2490,7 @@ type OccupancyStay = {
   note?: string | null;
 };
 
-export const getOccupancyBoard = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (i: unknown) =>
+export const parseGetOccupancyBoard = (i: unknown) =>
       z
         .object({
           ownerId: z.string().uuid().nullable().optional(),
@@ -2494,9 +2503,14 @@ export const getOccupancyBoard = createServerFn({ method: "GET" })
           fullRange: z.boolean().optional(),
         })
         .optional()
-        .parse(i) ?? {},
-  )
-  .handler(async ({ data, context }) => {
+        .parse(i) ?? {};
+export const getOccupancyBoard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseGetOccupancyBoard)
+  .handler(async ({ data, context }) => runGetOccupancyBoard(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runGetOccupancyBoard = createServerOnlyFn(async (data: ReturnType<typeof parseGetOccupancyBoard>, context: ScreenContext) => {
     let days = data.days ?? 14;
     let start = data.start ?? todayISO();
     // "Hoje" do indicador de imóveis livres: ancorado na data pedida, mesmo
@@ -2930,10 +2944,14 @@ const ConcludedInput = z
   })
   .optional();
 
+export const parseListConcludedArrivals = (i: unknown) => ConcludedInput.parse(i);
 export const listConcludedArrivals = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ConcludedInput.parse(i))
-  .handler(async ({ data, context }): Promise<{ rows: ArrivalRow[] }> => {
+  .inputValidator(parseListConcludedArrivals)
+  .handler(async ({ data, context }) => runListConcludedArrivals(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListConcludedArrivals = createServerOnlyFn(async (data: ReturnType<typeof parseListConcludedArrivals>, context: ScreenContext): Promise<{ rows: ArrivalRow[] }> => {
     const propIds = await accessiblePropertyIds(
       context.supabase as never,
       data?.ownerId ?? null,
@@ -3133,10 +3151,14 @@ export const listConcludedArrivals = createServerFn({ method: "GET" })
 // preenchido) — só troca o filtro (kind="checkin" + status="no_show") e a
 // ordenação (concluded_at, o timestamp gravado por markNoShow — NUNCA
 // done_at: ver comentário em markNoShow sobre por que done_at fica de fora).
+export const parseListNoShowArrivals = (i: unknown) => ConcludedInput.parse(i);
 export const listNoShowArrivals = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => ConcludedInput.parse(i))
-  .handler(async ({ data, context }): Promise<{ rows: ArrivalRow[] }> => {
+  .inputValidator(parseListNoShowArrivals)
+  .handler(async ({ data, context }) => runListNoShowArrivals(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListNoShowArrivals = createServerOnlyFn(async (data: ReturnType<typeof parseListNoShowArrivals>, context: ScreenContext): Promise<{ rows: ArrivalRow[] }> => {
     const propIds = await accessiblePropertyIds(
       context.supabase as never,
       data?.ownerId ?? null,

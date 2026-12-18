@@ -60,10 +60,14 @@ async function findCheckoutRow(
   return null;
 }
 
+export const parseGetCleaningPriceInfo = (i: unknown) => Key.parse(i);
 export const getCleaningPriceInfo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Key.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetCleaningPriceInfo)
+  .handler(async ({ data, context }) => runGetCleaningPriceInfo(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runGetCleaningPriceInfo = createServerOnlyFn(async (data: ReturnType<typeof parseGetCleaningPriceInfo>, context: ScreenContext) => {
     const r = await findCheckoutRow(context.supabase, data);
     if (!r) return null;
     const concluded = !!r.cleaning_type;
