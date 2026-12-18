@@ -19,37 +19,35 @@ export type DailyTip = {
 };
 
 async function fetchWeather(lat: number, lng: number): Promise<DailyTip["weather"]> {
+  /* Google Weather pelo conector do Maps; Open-Meteo só de reserva (`weather-provider.server.ts`). */
+  let now: Awaited<ReturnType<typeof import("@/lib/weather-provider.server").getWeatherNow>>;
   try {
-    const r = await fetch(
-      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code&timezone=auto`,
-      { signal: AbortSignal.timeout(3500) },
-    );
-    if (!r.ok) return null;
-    const j = (await r.json()) as { current?: { temperature_2m?: number; weather_code?: number } };
-    const c = j.current;
-    if (!c || typeof c.temperature_2m !== "number") return null;
-    const code = c.weather_code ?? 0;
-    const map: Record<number, { label: string; icon: string }> = {
-      0: { label: "Céu limpo", icon: "☀️" },
-      1: { label: "Predominantemente sol", icon: "🌤️" },
-      2: { label: "Parcialmente nublado", icon: "⛅" },
-      3: { label: "Nublado", icon: "☁️" },
-      45: { label: "Neblina", icon: "🌫️" },
-      48: { label: "Neblina", icon: "🌫️" },
-      51: { label: "Garoa leve", icon: "🌦️" },
-      61: { label: "Chuva", icon: "🌧️" },
-      63: { label: "Chuva forte", icon: "🌧️" },
-      65: { label: "Chuva intensa", icon: "⛈️" },
-      71: { label: "Neve", icon: "🌨️" },
-      80: { label: "Pancadas de chuva", icon: "🌦️" },
-      95: { label: "Tempestade", icon: "⛈️" },
-    };
-    const m = map[code] ?? { label: "Tempo estável", icon: "🌤️" };
-    return { tempC: Math.round(c.temperature_2m), label: m.label, icon: m.icon };
+    const { getWeatherNow } = await import("@/lib/weather-provider.server");
+    now = await getWeatherNow(lat, lng, 3500);
   } catch {
     /* silent — weather API fetch failure returns null */
     return null;
   }
+  if (!now || now.tempC === null) return null;
+  const map: Record<number, { label: string; icon: string }> = {
+    0: { label: "Céu limpo", icon: "☀️" },
+    1: { label: "Predominantemente sol", icon: "🌤️" },
+    2: { label: "Parcialmente nublado", icon: "⛅" },
+    3: { label: "Nublado", icon: "☁️" },
+    45: { label: "Neblina", icon: "🌫️" },
+    48: { label: "Neblina", icon: "🌫️" },
+    51: { label: "Garoa leve", icon: "🌦️" },
+    61: { label: "Chuva", icon: "🌧️" },
+    63: { label: "Chuva forte", icon: "🌧️" },
+    65: { label: "Chuva intensa", icon: "⛈️" },
+    71: { label: "Neve", icon: "🌨️" },
+    73: { label: "Neve", icon: "🌨️" },
+    80: { label: "Pancadas de chuva", icon: "🌦️" },
+    82: { label: "Pancadas de chuva", icon: "🌦️" },
+    95: { label: "Tempestade", icon: "⛈️" },
+  };
+  const m = map[now.code ?? 0] ?? { label: "Tempo estável", icon: "🌤️" };
+  return { tempC: Math.round(now.tempC), label: m.label, icon: m.icon };
 }
 
 async function generateWithAi(params: {

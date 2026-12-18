@@ -7,8 +7,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { AI_MODELS } from "@/lib/llm/models";
 import {
-  distanceMatrixPath,
-  parseDistanceMatrix,
+  parseRouteMatrix,
+  routeMatrixRequest,
   routeFields,
   ROUTE_MAX_DESTINATIONS,
   type RouteLeg,
@@ -1061,7 +1061,7 @@ export async function fetchPlaceDetails(placeId: string): Promise<PlaceRaw | nul
 }
 
 /**
- * Trajetos (Google Maps, Distance Matrix pelo gateway) do imóvel até os destinos: a pé primeiro; sem rota a pé,
+ * Trajetos (Google Maps, Routes API pelo gateway) do imóvel até os destinos: a pé primeiro; sem rota a pé,
  * de carro. Também traz o trajeto de carro dos destinos a mais de 1,5 km (o guia mostra "min de carro").
  * Falha de rede/API ⇒ `null` naquele destino (o chamador fica com a linha reta, marcada como tal).
  */
@@ -1075,8 +1075,9 @@ async function routeLegs(
     for (let i = 0; i < idx.length; i += ROUTE_MAX_DESTINATIONS) {
       const part = idx.slice(i, i + ROUTE_MAX_DESTINATIONS);
       try {
-        const res = await gatewayFetch(distanceMatrixPath(origin, part.map((k) => dests[k]!), mode));
-        const parsed = res.ok ? parseDistanceMatrix(await res.json(), part.length, mode) : part.map(() => null);
+        const req = routeMatrixRequest(origin, part.map((k) => dests[k]!), mode);
+        const res = await gatewayFetch(req.path, { method: req.method, body: req.body, headers: req.headers });
+        const parsed = res.ok ? parseRouteMatrix(await res.json(), part.length, mode) : part.map(() => null);
         parsed.forEach((leg, j) => (legs[i + j] = leg));
       } catch {
         /* silent — route lookup failure leaves leg null */
