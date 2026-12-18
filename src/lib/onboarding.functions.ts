@@ -151,7 +151,8 @@ export type AccessSetup = {
   name: string;
   city: string | null;
   ownerName: string | null;
-  imageUrl: string | null;
+  /** Sem URL de foto: só informa se o imóvel tem foto principal própria (a tela decide a miniatura pelo resolvedor de capas). */
+  hasOwnHero: boolean;
   method: AccessMethodId | null;
   /** O método veio do próprio anúncio do Airbnb. */
   methodFromAirbnb: boolean;
@@ -194,7 +195,7 @@ export const runGetAccessSetup = createServerOnlyFn(async (data: ReturnType<type
       name: String(p.name ?? "Imóvel"),
       city: cityLabel(p.city, p.state),
       ownerName: owner?.data ? String(owner.data.trade_name || owner.data.name || "") || null : null,
-      imageUrl: s(p.hero_image_url) || null,
+      hasOwnHero: !!s(p.hero_image_url),
       method: saved ?? fromAirbnb,
       methodFromAirbnb: !saved && !!fromAirbnb,
       checkinInstructions: s(p.checkin_instructions) || s(p.lock_instructions),

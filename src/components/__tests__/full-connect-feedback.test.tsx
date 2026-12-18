@@ -10,6 +10,7 @@ vi.mock("@/components/stakeholders/useUnsyncedProperties", () => ({ useUnsyncedP
 vi.mock("@/lib/window-restore", async () => { const { useState } = await import("react"); return { useRestorableState: (_k: any, initial: any) => useState(initial) }; });
 vi.mock("@/components/ui/dialog", () => ({ Dialog: ({ open, children }: any) => open ? children : null, DialogContent: ({ children }: any) => <div>{children}</div>, DialogTitle: ({ children }: any) => <h2>{children}</h2>, DialogDescription: ({ children }: any) => <p>{children}</p> }));
 vi.mock("@/components/ui/clamp-name", () => ({ ClampName: ({ text }: any) => <span>{text}</span> }));
+vi.mock("@/hooks/usePropertyCovers", () => ({ usePropertyCovers: () => new Map() }));
 vi.mock("@/components/ui/property-thumb", () => ({ PropertyThumb: () => null }));
 vi.mock("@/components/ds/CopyValue", () => ({ CopyValue: ({ children }: any) => children }));
 import { FullConnectGate } from "@/components/stakeholders/FullConnectGate";

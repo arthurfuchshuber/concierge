@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Loader2 } from "lucide-react";
@@ -11,6 +11,7 @@ import {
 import { useUnsyncedProperties } from "./useUnsyncedProperties";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ClampName } from "@/components/ui/clamp-name";
+import { usePropertyCovers } from "@/hooks/usePropertyCovers";
 import { PropertyThumb } from "@/components/ui/property-thumb";
 import { CopyValue } from "@/components/ds/CopyValue";
 import { useRestorableState } from "@/lib/window-restore";
@@ -51,6 +52,10 @@ export function FullConnectGate() {
     retry: 1,
   });
   const items = q.data?.items ?? [];
+  // Miniaturas pelo servidor (getPropertyCovers, 15 min): um pedido com os ids únicos e ordenados; sem foto = miniatura padrão.
+  const thumbKey = Array.from(new Set(items.map((i) => i.propertyId).filter(Boolean))).sort().join(",");
+  const thumbCovers = usePropertyCovers(useMemo(() => (thumbKey ? thumbKey.split(",") : []), [thumbKey]));
+  const thumbOf = (id: string) => (thumbCovers.get(id)?.url?.trim() ? thumbCovers.get(id)!.url : null);
   const open = perm.allowed && !syncBlocking && items.length > 0;
   const [pickSearch, setPickSearch] = useState("");
   const norm = (s: string) =>
@@ -287,7 +292,7 @@ export function FullConnectGate() {
             {items.map((it) => (
               <div key={it.propertyId} className={`${card} grid gap-1.5 px-3 py-2.5`}>
                 <div className="flex items-center gap-[11px]">
-                  <PropertyThumb src={it.imageUrl} className="size-[46px] shrink-0 rounded-sm" />
+                  <PropertyThumb src={thumbOf(it.propertyId)} className="size-[46px] shrink-0 rounded-sm" />
                   <span className="grid min-w-0 flex-1 gap-[3px]">
                     <ClampName
                       text={it.propertyName}
@@ -390,7 +395,7 @@ export function FullConnectGate() {
                       })
                     }
                   />
-                  <PropertyThumb src={it.imageUrl} className="size-8 shrink-0 rounded-[8px]" />
+                  <PropertyThumb src={thumbOf(it.propertyId)} className="size-8 shrink-0 rounded-[8px]" />
                   <ClampName text={it.propertyName} passThrough className="flex-1 font-semibold" />
                 </label>
               ))}

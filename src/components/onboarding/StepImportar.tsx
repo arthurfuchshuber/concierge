@@ -29,6 +29,7 @@ import { confirmFullConnectionFn, getPendingFullConnections, importIcalBlocksFn 
 import { isValidAirbnbIcalUrl } from "@/lib/airbnb-ical-url";
 import { activationNotice } from "@/lib/full-connect-status";
 import { listStakeholders } from "@/lib/stakeholders.functions";
+import { usePropertyCovers } from "@/hooks/usePropertyCovers";
 import { listSetupItems, type OnboardingState } from "@/lib/onboarding.functions";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { cn } from "@/lib/utils";
@@ -140,6 +141,11 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
   });
   const metaOf = (propertyId: string) => setup.data?.items.find((i) => i.id === propertyId);
   const pendingItems = (pending.data?.items ?? []).map((p) => ({ ...p, city: metaOf(p.propertyId)?.city ?? null }));
+  // Miniaturas dos imóveis pendentes pelo servidor (getPropertyCovers, 15 min): um pedido com ids únicos e ordenados.
+  // Só imóveis JÁ importados (propertyId nosso); a foto externa do inventário do Airbnb (Listing.imageUrl) segue como está.
+  const pendingThumbKey = Array.from(new Set(pendingItems.map((p) => p.propertyId).filter(Boolean))).sort().join(",");
+  const pendingCovers = usePropertyCovers(React.useMemo(() => (pendingThumbKey ? pendingThumbKey.split(",") : []), [pendingThumbKey]));
+  const pendingThumb = (id: string) => (pendingCovers.get(id)?.url?.trim() ? pendingCovers.get(id)!.url : null);
 
   const match = (t: string) => !q.trim() || norm(t).includes(norm(q.trim()));
   const ownerOf = (id: string): string => (twinOf[id] ? ownerOf(twinOf[id]) : exceptions[id] || general);
@@ -597,7 +603,7 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
                     className="flex w-full min-w-0 items-center gap-3 px-3.5 py-3 text-left"
                   >
                     <CheckBox on={on} />
-                    <PropertyThumb src={p.imageUrl} size={54} />
+                    <PropertyThumb src={pendingThumb(p.propertyId)} size={54} />
                     <PropertyMeta name={p.propertyName} city={p.city} owner={p.ownerName} />
                   </button>
                 );
@@ -659,7 +665,7 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
             {shown.map((p) => (
               <div key={p.propertyId} className="grid gap-3 p-3.5">
                 <div className="flex min-w-0 items-center gap-3">
-                  <PropertyThumb src={p.imageUrl} size={54} />
+                  <PropertyThumb src={pendingThumb(p.propertyId)} size={54} />
                   <PropertyMeta name={p.propertyName} city={p.city} owner={p.ownerName} />
                 </div>
                 <label className="flex h-11 min-w-0 items-center gap-2.5 rounded-[12px] bg-foreground/[0.05] px-3.5 text-[13.5px]">
@@ -732,7 +738,7 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
           return (
             <div key={p.propertyId} className="grid gap-2.5 px-3.5 py-3 md:flex md:flex-wrap md:items-center md:gap-3 md:p-3.5">
               <div className="flex min-w-0 flex-1 items-center gap-3">
-                <PropertyThumb src={p.imageUrl} size={54} />
+                <PropertyThumb src={pendingThumb(p.propertyId)} size={54} />
                 <PropertyMeta name={p.propertyName} city={p.city} owner={p.ownerName} />
               </div>
               {tag}
