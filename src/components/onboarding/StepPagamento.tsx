@@ -378,11 +378,6 @@ function FormularioCartao({ onBack, onDone }: { onBack: () => void; onDone: () =
   const elementBox = "[&>*]:w-full";
   return (
     <>
-      <InfoTitle
-        title="Cartão de Crédito"
-        info="Cadastre o cartão que será usado na cobrança. Os dados são criptografados e a cobrança só começa quando você ativa o primeiro imóvel."
-        raw
-      />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <CardField icon={CreditCard} error={numberError} filled={filled.number} name="Número do cartão">
           <div ref={setNumberNode} className={elementBox} aria-label="Número do cartão" />

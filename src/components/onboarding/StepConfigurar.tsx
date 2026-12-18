@@ -346,15 +346,6 @@ function Acesso({ item, onSaved, onBack }: { item: SetupItem; onSaved: () => voi
   const lockedBox = "rounded-[14px] bg-foreground/[0.05] text-[13px] font-normal leading-[1.6] text-muted-foreground";
   return (
     <>
-      <InfoTitle
-        title="Acesso ao Imóvel"
-        info={
-          method === "portaria"
-            ? "Imóvel com portaria 24 h: o hóspede não precisa de código. Confira as instruções de check-in."
-            : "Confira como o hóspede entra no imóvel. O que veio do Airbnb fica bloqueado aqui, e os códigos só são enviados ao hóspede no dia da chegada."
-        }
-        raw
-      />
       <PropertyHead item={d} coverUrl={d.hasOwnHero ? (accessThumbs.get(d.id) ?? null) : null} />
       <div className="grid gap-2.5">
         <SecTitle title="Como o hóspede entra">{d.methodFromAirbnb ? <SyncedDot /> : null}</SecTitle>
