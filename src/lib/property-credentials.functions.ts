@@ -75,10 +75,14 @@ export type QuickCredentialsProperty = {
   wifiSuggestion: { ssid: string; password: string } | null;
 };
 
+export const parseGetQuickCredentialsData = (i: unknown) => z.object({ propertyIds: z.array(z.string().uuid()).min(1).max(100) }).parse(i);
 export const getQuickCredentialsData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ propertyIds: z.array(z.string().uuid()).min(1).max(100) }).parse(i))
-  .handler(async ({ data, context }): Promise<QuickCredentialsProperty[]> => {
+  .inputValidator(parseGetQuickCredentialsData)
+  .handler(async ({ data, context }) => runGetQuickCredentialsData(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runGetQuickCredentialsData = createServerOnlyFn(async (data: ReturnType<typeof parseGetQuickCredentialsData>, context: ScreenContext): Promise<QuickCredentialsProperty[]> => {
     const sb = context.supabase as AnySb;
     const ids = Array.from(new Set(data.propertyIds));
     for (const id of ids) await assertPropertyAccess(sb, context.userId, id);

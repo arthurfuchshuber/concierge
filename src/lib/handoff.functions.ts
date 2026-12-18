@@ -54,10 +54,14 @@ function ownerIdOfJoin(joined: unknown): string | null {
 
 // -------- List conversations for the current user (filtered by queue) --------
 
+export const parseListHandoffConversations = parseHandoffListInput;
 export const listHandoffConversations = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseHandoffListInput)
-  .handler(async ({ data, context }): Promise<HandoffListResult> => {
+  .inputValidator(parseListHandoffConversations)
+  .handler(async ({ data, context }) => runListHandoffConversations(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListHandoffConversations = createServerOnlyFn(async (data: ReturnType<typeof parseListHandoffConversations>, context: ScreenContext): Promise<HandoffListResult> => {
     let list: HandoffConversationSummary[] = [];
     try {
       const { supabase, userId } = context;
@@ -710,10 +714,14 @@ export const runGetHandoffConversationStay = createServerOnlyFn(async (data: Ret
   });
 
 
+export const parseGetHandoffConversation = parseHandoffConversationInput;
 export const getHandoffConversation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseHandoffConversationInput)
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetHandoffConversation)
+  .handler(async ({ data, context }) => runGetHandoffConversation(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runGetHandoffConversation = createServerOnlyFn(async (data: ReturnType<typeof parseGetHandoffConversation>, context: ScreenContext) => {
     const { supabase } = context;
     const isPreviewName = (s: string | null | undefined) =>
       !!s && /pr[eé]\s*-?\s*visualiza|preview|h[oó]spede de teste/i.test(s.trim());

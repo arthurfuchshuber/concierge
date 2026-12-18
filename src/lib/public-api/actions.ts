@@ -349,6 +349,38 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
   A("getAccessSetup", "onboarding", "read", "access:read", "Imóvel", "Forma de acesso do hóspede configurada no imóvel", { ids: { propertyId: "property" } }),
   A("saveAccessSetup", "onboarding", "write", "access:write", "Imóvel", "Define a forma de acesso do hóspede e os códigos", { ids: { propertyId: "property" } }),
   A("fiscalTestConnection", "fiscal/fiscal", "write", "fiscal:write", "Notas Fiscais", "Testa a conexão com o provedor fiscal", { ids: { ...own, connectionId: "routine" }, wide: true }),
+  // ---- Fase 50b (18/12/2026, ordem do titular: "a API mostra absolutamente toda e qualquer informação do sistema"):
+  // a leitura COMPLETA de cada tela, pela mesma rotina. As rotas próprias seguem como atalhos enxutos; estas ações
+  // devolvem exatamente o que a tela mostra. Dinheiro pede `finance:read`, senhas e códigos pedem `access:read`.
+  A("listDashboardArrivalsBatch", "dashboard", "read", "reservations:read", "Operação", "Cartões de entrada e saída do painel (hoje, amanhã, 7 dias, todos), com hóspede, horários e repasse", { also: ["finance:read"], ids: own, wide: true }),
+  A("listConcludedArrivals", "dashboard", "read", "reservations:read", "Operação", "Estadias concluídas, com busca", { also: ["finance:read"], ids: own, wide: true }),
+  A("listNoShowArrivals", "dashboard", "read", "reservations:read", "Operação", "Reservas marcadas como Não Compareceu, com busca", { also: ["finance:read"], ids: own, wide: true }),
+  A("getOccupancyBoard", "dashboard", "read", "calendar:read", "Operação", "Calendário de ocupação do painel, com hóspedes e imóveis livres", { also: ["reservations:read"], ids: own, wide: true }),
+  A("getCleaningStats", "dashboard", "read", "cleanings:read", "Limpezas", "Indicadores e gráficos das limpezas no período, por prestador e imóvel", { also: ["finance:read"], ids: { ...own, propertyIds: "property" }, propertyScope: "propertyIds" }),
+  A("getEarliestCleaningDate", "dashboard", "read", "cleanings:read", "Limpezas", "Data da limpeza concluída mais antiga da conta", { ids: own, wide: true }),
+  A("getCleaningPriceInfo", "cleaning-price", "read", "cleanings:read", "Limpezas", "Valor de uma limpeza, com ajuste, motivo e quem ajustou", { also: ["finance:read"], ids: stay }),
+  A("getCleaningProviderBoard", "cleaning-assign", "read", "cleanings:read", "Limpezas", "Prestadores, prestador padrão de cada imóvel e limpezas direcionadas", { ids: { ...own, propertyIds: "property" }, propertyScope: "propertyIds" }),
+  A("listProvidersForProperty", "stakeholders", "read", "stakeholders:read", "Cadastros", "Prestadores da conta e quais estão vinculados a um imóvel", { ids: { propertyId: "property" } }),
+  A("listBankConnections", "malvo", "read", "banks:read", "Bancos", "Bancos conectados como a tela mostra: contas, saldos e lançamentos recentes", { ids: own, wide: true }),
+  A("listManualBlocks", "manual-blocks", "read", "calendar:read", "Calendário", "Bloqueios manuais e janelas de edição de cada imóvel", { ids: own, wide: true }),
+  A("listMyClicksignDocuments", "clicksign", "read", "contracts:read", "Contratos", "Contratos do ClickSign como a tela mostra, com links", { ids: own, wide: true }),
+  A("getClicksignDocumentUrl", "clicksign", "read", "contracts:read", "Contratos", "Link do PDF de um contrato", { ids: { id: "routine" }, wide: true }),
+  A("listHandoffConversations", "handoff", "read", "chat:read", "Atendimento", "Filas do Atendimento como a tela mostra", { ids: acct, wide: true }),
+  A("getHandoffConversation", "handoff", "read", "chat:read", "Atendimento", "Conversa completa: mensagens, hóspede, situação e quem atende", { ids: { conversationId: "conversation" } }),
+  A("listOwnerLedger", "owner-finance", "read", "finance:read", "Financeiro", "Lançamentos de um proprietário, como a ficha mostra", { ids: { ownerId: "owner", ...acct }, wide: true }),
+  A("listOwnerLooseDocs", "owner-finance", "read", "documents:read", "Cadastros", "PDFs avulsos de um proprietário", { ids: { ownerId: "owner", ...acct }, wide: true }),
+  A("listActivePropertyOwnersForSelect", "stakeholders", "read", "stakeholders:read", "Cadastros", "Proprietários ativos, com nome e telefone", { wide: true }),
+  A("listStakeholders", "stakeholders", "read", "stakeholders:read", "Cadastros", "Cadastro completo de proprietários ou prestadores, com dados bancários e Pix", { also: ["finance:read"], ids: acct, wide: true }),
+  A("getStakeholderDetail", "stakeholders", "read", "stakeholders:read", "Cadastros", "Ficha completa de um cadastro, com eventos e atividades", { also: ["finance:read"], ids: { id: "stakeholder", ...acct }, wide: true }),
+  A("getOperationMode", "channex-mode", "read", "integrations:read", "Integrações", "Modo de operação da conta (Leve ou Completo)", { ids: own, wide: true }),
+  A("listTasks", "tasks", "read", "tasks:read", "Pendências", "Pendências como a tela mostra, com custos, quem paga e relatório do prestador", { also: ["finance:read"], ids: own, wide: true }),
+  A("getPlaybook", "playbook", "read", "properties:read", "Imóvel", "Dossiê completo do imóvel, inclusive dados de acesso", { also: ["access:read", "finance:read"], ids: { propertyId: "property" } }),
+  A("bulkFetchProperties", "properties", "read", "properties:read", "Imóvel", "Todos os campos editáveis de vários imóveis", { also: ["access:read", "finance:read"], ids: { ids: "property" } }),
+  A("listPropertiesForAccount", "properties", "read", "properties:read", "Imóvel", "Imóveis da conta com guia, fotos, endereço e acesso", { also: ["access:read"], ids: own, wide: true }),
+  A("getPropertyAccessInfo", "property-access", "read", "access:read", "Imóvel", "Acesso do imóvel: portão, porta, Wi-Fi, vídeos e mídias", { also: ["properties:read"], ids: { propertyId: "property", ...own, providerId: "provider" } }),
+  A("getQuickCredentialsData", "property-credentials", "read", "access:read", "Imóvel", "Dados para o cadastro rápido de acessos de vários imóveis", { also: ["properties:read"], ids: { propertyIds: "property" }, propertyScope: "propertyIds" }),
+  A("createTask", "tasks", "write", "tasks:write", "Pendências", "Cria a pendência com todos os campos da tela (recorrência, proprietário, estadia, valor)", { also: ["finance:write"], ids: { ...own, propertyId: "property", ownerContactId: "owner", logId: "guest_form", reservationId: "reservation" }, wide: true }),
+  A("setTaskStatus", "tasks", "write", "tasks:write", "Pendências", "Conclui, reabre ou cancela com a prestação de contas inteira (quem resolveu, responsável, quem pagou, diferença)", { also: ["finance:write"], ids: { taskId: "task", resolvedByProviderId: "provider", costPayerId: "routine", paidById: "routine", differenceToId: "routine" } }),
 ];
 
 export const actionByName = (name: string): ApiActionDef | undefined => API_ACTIONS.find((a) => a.name === name);

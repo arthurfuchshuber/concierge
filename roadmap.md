@@ -124,3 +124,8 @@
 - [x] `GET /properties/{id}/fields`: campo sem valor vem com `value: null` (travado por teste).
 - [x] Repasse: data prevista só quando a plataforma gravar a data formal; destino bancário segue `null` (a Channex não envia).
 - [ ] Publicação: nada disso vale no site até o titular publicar.
+
+## API do ConciergeIA: Fase 50b, leitura completa de cada tela (18/12/2026)
+- [x] 27 leituras de tela que só tinham atalho enxuto agora saem inteiras pela API (mesma rotina da tela).
+- [x] Pendências: criar e concluir pela API com todos os campos da tela.
+- [ ] Publicação: nada disso vale no site até o titular publicar.
