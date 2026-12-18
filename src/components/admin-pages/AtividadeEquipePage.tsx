@@ -348,7 +348,8 @@ export function AtividadeEquipePage() {
   return (
     <div className="mt-4 space-y-4">
       {/* Filtros */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Período em coluna da largura do próprio conteúdo: nenhuma opção cortada (regra anticorte). */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
         <SearchSelect
           title="Operador"
           icon={User}
@@ -376,7 +377,7 @@ export function AtividadeEquipePage() {
           onChange={setPropertyId}
           searchPlaceholder="Buscar imóvel…"
         />
-        <div role="tablist" aria-label="Período" className="ds-segmented h-10 rounded-xl border border-border bg-muted/40 p-1">
+        <div role="tablist" aria-label="Período" className="ds-segmented h-10 rounded-xl border border-border bg-muted/40 p-1 sm:col-span-2 lg:col-span-1">
           {QUICK.map(([k, label]) =>
             k === "custom" ? (
               <Popover key={k} open={calOpen} onOpenChange={setCalOpen}>

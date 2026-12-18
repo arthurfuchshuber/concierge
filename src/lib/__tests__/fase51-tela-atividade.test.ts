@@ -25,6 +25,8 @@ describe("Fase 51: tela Atividade da Equipe", () => {
     expect(page).not.toMatch(/type=["']date["']/);
     expect(page).toContain("ds-segmented");
     expect(page).toContain("Personalizado");
+    // anticorte: no computador o período fica numa coluna da largura do próprio conteúdo
+    expect(page).toContain("lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]");
   });
 
   it("listas de escolha têm busca (Command) e o título dentro do campo com o \"i\" quando há valor", () => {
