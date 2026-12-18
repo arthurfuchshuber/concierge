@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T16:47:01.887Z";
+export const GENERATED_AT = "2026-12-18T16:52:10.092Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -103,6 +103,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/routes/_authenticated/admin.equipe.tsx",
     "audience": [],
     "content_hash": "d9fa3b1bc23dc8b3339249a44a7a68b0"
+  },
+  {
+    "doc_key": "route:/admin/equipe_/atividade",
+    "kind": "route",
+    "title": "Atividade da Equipe | ConciergeIA — tela /admin/equipe_/atividade",
+    "content": "Caminho no sistema: /admin/equipe_/atividade\n\nO que cada pessoa da equipe fez na conta, por dia, área e imóvel.",
+    "source_path": "src/routes/_authenticated/admin.equipe_.atividade.tsx",
+    "audience": [],
+    "content_hash": "eb2154cb0b3da30c5d64d0c8dc9d5b03"
   },
   {
     "doc_key": "route:/admin/guias",
