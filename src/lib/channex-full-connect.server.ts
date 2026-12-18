@@ -572,3 +572,22 @@ export async function confirmFullConnection(ownerId: string, propertyId: string,
   await scrapePublicListingForProperty(propertyId).catch((e) => console.error("[full-connect] scrap", e));
   return { ok: true as const, already: false };
 }
+
+/** Diárias que a ferramenta de preços publicou para uma acomodação, por dia (só leitura, para a tela da jornada). */
+export async function readPropertyRates(propertyId: string, start: string, end: string): Promise<Record<string, number> | null> {
+  const d = await db();
+  const { data: r } = await d
+    .from("property_listing_raw_data")
+    .select("channex_property_id, channex_rate_plan_id")
+    .eq("property_id", propertyId)
+    .maybeSingle();
+  if (!r?.channex_property_id || !r.channex_rate_plan_id) return null;
+  const cur = await cx<{ data: RestrictionDays }>(
+    `/restrictions?filter[property_id]=${r.channex_property_id}&filter[date][gte]=${start}&filter[date][lte]=${end}&filter[restrictions]=rate`,
+  ).catch(() => null);
+  if (!cur) return null;
+  const days = cur.data?.[r.channex_rate_plan_id] ?? {};
+  const out: Record<string, number> = {};
+  for (const [date, v] of Object.entries(days)) if (isToolRate(v?.rate)) out[date] = Number(v.rate);
+  return out;
+}

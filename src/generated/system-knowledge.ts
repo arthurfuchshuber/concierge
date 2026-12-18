@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T17:57:50.385Z";
+export const GENERATED_AT = "2026-12-18T18:11:04.337Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1413,10 +1413,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:callerFromGuidePreview",
     "kind": "rule",
     "title": "Regra — callerFromGuidePreview",
-    "content": "Pré-visualização do anfitrião (guia em rascunho). Só o servidor cria, DEPOIS de validar o token\nassinado, preso ao slug e ainda válido (`verifyGuidePreviewToken`). Nunca recebe valor do cliente:\no estado de pré-visualização vem exclusivamente desta função, não de parâmetro de `callerFromGuestGuide`.",
+    "content": "Pré-visualização do anfitrião (guia em rascunho). Exige uma PROVA opaca emitida por `issueGuidePreviewProof`\n(token assinado, preso ao slug, válido e com acesso atual): sem a prova do mesmo slug, devolve `null`.\nO estado de pré-visualização não vem de parâmetro livre nem de `callerFromGuestGuide`.",
     "source_path": "src/lib/images/property-image-resolver.server.ts",
     "audience": [],
-    "content_hash": "4b34b24e58797a805af34960ec049c43"
+    "content_hash": "fec32adbb46502976ec9c520e305c254"
   },
   {
     "doc_key": "rule:callerFromMcpCredential",
@@ -4047,15 +4047,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a7f8dff20477a30fd7b9fba13939be27"
   },
   {
-    "doc_key": "rule:ImageAudience",
-    "kind": "rule",
-    "title": "Regra — ImageAudience",
-    "content": "H5.2 — Resolvedor central de imagens de imóveis (1º PR: núcleo, sem leitores).\n\nContrato: auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md rev 2.4 (branch auditoria/h5-2-contrato).\nOráculo: auditoria/h5/ORACULO-H5-2.md rev 3.\n\nRegras centrais:\n- quem chama e para qual audiência vem SEMPRE do servidor: o contexto só é aceito se tiver\n sido criado pelas fábricas `callerFromSession`, `callerFromGuestGuide` ou\n `callerFromMcpCredential` (objeto montado à mão, vindo do corpo da requisição, é recusado);\n- a autorização roda ANTES de qualquer assinatura; o porto de assinatura só recebe caminhos\n de itens já autorizados;\n- o caminho tem de começar pela pasta do dono atual do imóvel OU de membro ATIVO da conta dele\n (porta `allowedImageOwners`, por imóvel, erro = null) E a referência tem de estar nas\n colunas do próprio imóvel (hero_image_url, gallery_images, theme_images);\n- qualquer falha (validação, RPC, storage) devolve `null`; nunca a URL crua nem token antigo;\n- `og_image` é rejeitada neste PR (a rota OG terá PR próprio).",
-    "source_path": "src/lib/images/property-image-resolver.server.ts",
-    "audience": [],
-    "content_hash": "9942c2bf74937d4c25dac6b65e5a0bb3"
-  },
-  {
     "doc_key": "rule:ImageFormat",
     "kind": "rule",
     "title": "Regra — ImageFormat",
@@ -5692,6 +5683,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/manual-cleaning.functions.ts",
     "audience": [],
     "content_hash": "4d3d74759f29257d9d2efd550268cb23"
+  },
+  {
+    "doc_key": "rule:parseGetSetupPricing",
+    "kind": "rule",
+    "title": "Regra — parseGetSetupPricing",
+    "content": "Passo \"Ferramenta de preços\" da jornada (mockups 9.6 e 9.6a, 18/12/2026): o calendário de diárias do mês, SÓ\nLEITURA. As diárias vêm da ferramenta de preços (Channex, só as publicadas por ela, nunca a tarifa-semente);\nas reservas e os bloqueios manuais vêm das reservas do imóvel. Nada é gravado aqui.",
+    "source_path": "src/lib/setup-pricing.functions.ts",
+    "audience": [],
+    "content_hash": "315b3a194fced0c7e7e4ca6a18e91665"
   },
   {
     "doc_key": "rule:parseGetTeamInviteLink",
@@ -12235,6 +12235,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/images/property-image-ports.server.ts",
     "audience": [],
     "content_hash": "bcd40d037f14a5f508034b6effe77ecf"
+  },
+  {
+    "doc_key": "rule:src/lib/images/property-image-resolver.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-image-resolver.server.ts",
+    "content": "H5.2 — Resolvedor central de imagens de imóveis (1º PR: núcleo, sem leitores).\n\nContrato: auditoria/h5/CONTRATO-H5-2-RESOLVEDOR.md rev 2.4 (branch auditoria/h5-2-contrato).\nOráculo: auditoria/h5/ORACULO-H5-2.md rev 3.\n\nRegras centrais:\n- quem chama e para qual audiência vem SEMPRE do servidor: o contexto só é aceito se tiver\n sido criado pelas fábricas `callerFromSession`, `callerFromGuestGuide` ou\n `callerFromMcpCredential` (objeto montado à mão, vindo do corpo da requisição, é recusado);\n- a autorização roda ANTES de qualquer assinatura; o porto de assinatura só recebe caminhos\n de itens já autorizados;\n- o caminho tem de começar pela pasta do dono atual do imóvel OU de membro ATIVO da conta dele\n (porta `allowedImageOwners`, por imóvel, erro = null) E a referência tem de estar nas\n colunas do próprio imóvel (hero_image_url, gallery_images, theme_images);\n- qualquer falha (validação, RPC, storage) devolve `null`; nunca a URL crua nem token antigo;\n- `og_image` é rejeitada neste PR (a rota OG terá PR próprio).",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "c3f37d5d81310c5c4d9ab696f8906971"
   },
   {
     "doc_key": "rule:src/lib/listing-writeback.ts:2183",
