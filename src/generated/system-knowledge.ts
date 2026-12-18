@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T17:57:05.124Z";
+export const GENERATED_AT = "2026-12-18T18:08:30.574Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5683,6 +5683,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/manual-cleaning.functions.ts",
     "audience": [],
     "content_hash": "4d3d74759f29257d9d2efd550268cb23"
+  },
+  {
+    "doc_key": "rule:parseGetSetupPricing",
+    "kind": "rule",
+    "title": "Regra — parseGetSetupPricing",
+    "content": "Passo \"Ferramenta de preços\" da jornada (mockups 9.6 e 9.6a, 18/12/2026): o calendário de diárias do mês, SÓ\nLEITURA. As diárias vêm da ferramenta de preços (Channex, só as publicadas por ela, nunca a tarifa-semente);\nas reservas e os bloqueios manuais vêm das reservas do imóvel. Nada é gravado aqui.",
+    "source_path": "src/lib/setup-pricing.functions.ts",
+    "audience": [],
+    "content_hash": "315b3a194fced0c7e7e4ca6a18e91665"
   },
   {
     "doc_key": "rule:parseGetTeamInviteLink",
