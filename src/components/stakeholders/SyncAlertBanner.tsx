@@ -29,8 +29,6 @@ const info = (p: UnsyncedProperty) => ({
   ownerName: p.ownerName,
   ownerPhone: p.ownerPhone,
   ownerPhoneCountry: p.ownerPhoneCountry,
-  imageUrl: p.imageUrl,
-  imageUrls: p.imageUrls,
 });
 
 export function SyncAlertBanner() {

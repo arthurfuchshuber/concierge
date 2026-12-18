@@ -42,7 +42,7 @@ describe("Telas", () => {
     expect(list).toMatch(/coverUrls=\{coverUrlsOf\(infoItem\?\.id\)\}/);
   });
   it("O-UI-4 ordem da importação: imóvel (por l.prop) e só depois a externa; decisão só por l.prop", () => {
-    expect(panel).toMatch(/urls=\{\[\.\.\.coverUrlsOf\(l\.prop\?\.id\), l\.imageUrl\]\}/);
+    expect(panel).toMatch(/urls=\{listingCoverUrls\(coverUrlsOf, l\.prop\?\.id, l\.externalImageUrl\)\}/);
     expect(panel).not.toMatch(/\.(startsWith|includes|endsWith)\([^)]*(http|\.jpg|supabase|airbnb)/i);
   });
   it("editor do imóvel (admin.properties.$id) continua com hero/gallery do formulário", () => {

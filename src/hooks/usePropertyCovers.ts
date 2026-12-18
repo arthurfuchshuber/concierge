@@ -37,6 +37,9 @@ function stateFor(key: string, identityPrefix: string): RenewalState {
  * A capa nunca bloqueia a operação. Falha localizada de um imóvel ou vencimento = `null` (marcador de lugar).
  * Falha GLOBAL do lote é erro da consulta: o agendador tenta de novo com 30 s de intervalo e teto de 5.
  */
+/** Quantas instâncias do hook usam cada chave: a consulta só é cancelada/removida quando a última sai. */
+const KEY_USERS = new Map<string, number>();
+
 /** Consulta, renovação e isolamento COMPARTILHADOS pelos dois hooks (uma única implementação). */
 function useCoverRows(propertyIds: readonly string[]): CoverRow[] {
   const qc = useQueryClient();
@@ -95,12 +98,20 @@ function useCoverRows(propertyIds: readonly string[]): CoverRow[] {
     };
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", resume);
+    KEY_USERS.set(keyId, (KEY_USERS.get(keyId) ?? 0) + 1);
     controller.start();
     return () => {
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("online", resume);
       controller.dispose();
       // Troca de usuário, de conta ou de ids: cancela e remove as consultas desta chave (nada fica em memória).
+      // Só quando nenhuma outra tela ainda usa a mesma chave (painel e janela abertos juntos).
+      const left = (KEY_USERS.get(keyId) ?? 1) - 1;
+      if (left > 0) {
+        KEY_USERS.set(keyId, left);
+        return;
+      }
+      KEY_USERS.delete(keyId);
       qc.cancelQueries({ queryKey: key, exact: true });
       qc.removeQueries({ queryKey: key, exact: true });
     };
