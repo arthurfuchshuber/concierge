@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T15:40:55.117Z";
+export const GENERATED_AT = "2026-12-18T15:45:42.111Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -13806,10 +13806,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:wantsWifi",
     "kind": "rule",
     "title": "Regra — wantsWifi",
-    "content": "O que a entrega inclui. UX-8 (18/12/2026, caso de dado sensível não pedido): quando a mensagem do HÓSPEDE já diz o\nassunto, só ela decide. Antes, qualquer \"entrada\"/\"acesso\"/\"código\" escrito pela própria IA na resposta (\"qualquer\ndúvida na entrada…\") somava o código da porta ao pedido de Wi-Fi. Sem sinal na mensagem do hóspede (vazia, \"qual a\nsenha?\", resposta a um pedido da própria IA), vale a regra anterior, que olha também a resposta.",
+    "content": "O que a entrega inclui. UX-8 (18/12/2026, caso de dado sensível não pedido). A IA entende a NECESSIDADE do momento\ne a expressa na frase do marcador (\"A senha do Wi-Fi é [[CREDENCIAIS]]\", \"Para abrir a porta: [[CREDENCIAIS]]\"):\n 1. a frase do marcador diz o assunto (Wi-Fi e/ou ponto de entrada) ⇒ ela decide; palavras soltas em outras frases\n da resposta (\"qualquer dúvida na entrada…\") não ampliam a entrega (antes somavam o código da porta ao Wi-Fi);\n 2. a frase não diz (\"Aqui está: [[CREDENCIAIS]]\") ⇒ decide a mensagem do hóspede, com \"código\"/\"senha\"/\"PIN\"\n genéricos não contando como acesso quando ele falou de Wi-Fi;\n 3. nenhuma das duas diz (vazia, \"qual a senha?\") ⇒ regra anterior (olha toda a resposta; sem Wi-Fi ⇒ acesso).",
     "source_path": "src/lib/guest-ai/credential-delivery.ts",
     "audience": [],
-    "content_hash": "8b07b8be2c5a090e88da5c24e0aee3d2"
+    "content_hash": "a3c260a4caba1f69ed1e3cdfcb697c69"
   },
   {
     "doc_key": "rule:warmed",
