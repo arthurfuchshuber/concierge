@@ -43,6 +43,7 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | `chat:read` | `GET /conversations`, `GET /conversations/{id}/messages` |
 | `integrations:read` | `GET /integrations` |
 | `access:read` | `GET /properties/{id}/access` |
+| `activity:read` | `GET /activity`, `GET /activity/summary` (registro detalhado e resumo de uso dos operadores da conta) |
 | `calendar:write` | `POST /blocks`, `PATCH /blocks/{id}`, `DELETE /blocks/{id}` |
 | `reservations:write` | `POST /reservations/{id}/checkin`, `POST /reservations/{id}/checkout` |
 | `cleanings:write` | `POST /cleanings`, `POST /cleanings/complete`, `POST /cleanings/assign` |
@@ -381,6 +382,37 @@ Enquanto a Channex não informar o destino bancário, `data` traz um grupo só, 
 `by_role` soma só as reservas com divisão comprovada (`amounts_reconciled: true`); as demais entram em
 `reservations_without_split`. Divisões estimadas nunca entram em `by_role`: somam à parte em `by_role_estimated`, e a
 quantidade vem em `reservations_with_estimated_split`. Reserva sem valor gravado não entra na soma e é contada em `reservations_without_amount`.
+
+### Atividade da equipe (Fase 51, 18/12/2026)
+
+Cada ação feita por uma pessoa da equipe (pelo painel, pelo app instalado ou pela API), pela IA ou por uma automação
+fica gravada em `account_user_activities`. Senhas, códigos de fechadura e portão, PINs, senhas de Wi-Fi e dados
+bancários nunca são gravados: no lugar do valor aparece `"[RESTRITO]"`. IP e navegador não saem pela API.
+
+#### GET /activity
+Permissão `activity:read`. Filtros: `user_id`, `from`, `to` (AAAA-MM-DD, horário de Brasília, `to` inclusivo; padrão
+últimos 30 dias; máximo 366 dias), `area` (`imoveis`, `dossie`, `acessos`, `reservas`, `checkin_checkout`, `limpezas`,
+`pendencias`, `atendimento`, `proprietarios`, `prestadores`, `financeiro`, `documentos`, `fiscal`, `equipe`,
+`integracoes`, `api_keys`, `auth`), `property_id`, `limit` (1–200, padrão 50),
+`offset`. Ordem: mais recente primeiro.
+
+```json
+{ "range": { "from": "2026-11-18", "to": "2026-12-18" },
+  "data": [ { "id": "…", "created_at": "2026-12-18T14:03:11Z", "user_id": "…", "user_name": "Ana", "user_email": "ana@…",
+  "event_type": "update", "area": "checkin_checkout", "action": "confirmou_checkin", "property_id": "…",
+  "entity_type": "reservation", "entity_id": "…", "summary": "Confirmou o check-in de Maria", "diff": {},
+  "origin": "web" } ],
+  "pagination": { "limit": 50, "offset": 0, "has_more": false } }
+```
+
+`origin`: `web` (painel), `pwa` (app instalado), `api`, `ai` (IA) ou `automation` (rotina automática). Chave restrita
+a imóveis só vê eventos desses imóveis (eventos sem imóvel, como entrada e saída, ficam de fora).
+
+#### GET /activity/summary
+Permissão `activity:read`. Filtros `from`, `to` (mesmas regras). Resumo por pessoa (`users[]`: `total_actions`, `active_days`, `by_area`,
+`last_activity_at`, `team_share_pct`, mais `team_human_actions` e `automated_actions`): dias ativos (dias de Brasília com
+pelo menos uma ação), total de ações, distribuição por área, último acesso e participação na equipe. A participação é
+calculada só sobre ações de pessoas; IA e automações aparecem à parte e não entram no denominador.
 
 ### Financeiro dos proprietários
 

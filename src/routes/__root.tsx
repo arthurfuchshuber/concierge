@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { noteLogin } from "@/lib/session-activity";
 import { activeAccountIdSync } from "@/lib/active-account-sync";
 import { shouldPersistQuery } from "@/lib/images/cover-persistence";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
@@ -332,6 +333,8 @@ function RootComponent() {
           /* silent — realtime client may be disconnected or uninitialized */
         }
       }
+      // Fase 51: entrada no sistema no registro de atividade (uma vez por sessão de login; nunca bloqueia).
+      if (event === "SIGNED_IN") noteLogin(session?.access_token);
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       if (event === "SIGNED_OUT") {
         // Nada do usuário anterior pode sobreviver no aparelho: sem isso, o

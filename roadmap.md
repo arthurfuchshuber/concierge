@@ -130,6 +130,15 @@
 - [x] Pendências: criar e concluir pela API com todos os campos da tela.
 - [ ] Publicação: nada disso vale no site até o titular publicar.
 
+## Atividade da equipe: Fase 51, registro completo por usuário (18/12/2026)
+- [x] Registro central (`recordUserActivity`) gravando em `account_user_activities` sem nunca travar a ação principal (falha só gera aviso no log).
+- [x] Regra D9: senhas, códigos de fechadura/portão, PINs, Wi-Fi e dados bancários viram `[RESTRITO]` no resumo e no antes/depois.
+- [x] Pontos gravados: entrada/saída, Dossiê e acessos, check-in/check-out, limpezas, pendências, Atendimento, cadastros, financeiro do proprietário, equipe, chaves da API, ações pela API v1, IA e automações (check-out automático).
+- [x] API v1: permissão `activity:read`, `GET /activity` e `GET /activity/summary`.
+- [ ] Tela "Atividade da Equipe" (PR separado).
+- [ ] SQL de ajuste da tabela (apagar imóvel/usuário com histórico) entregue ao titular, não aplicado.
+- [ ] Publicação: nada disso vale no site até o titular publicar.
+
 ## Raiz sempre abre a landing (18/12/2026, ordem do titular)
 - [x] `https://conciergeia.app` (`/`) abre sempre a landing pública, com sessão ativa, app instalado ou histórico; o redirecionamento automático de `/` para `/admin` saiu do `__root.tsx`.
 - [x] Única exceção mantida: hóspede que abre o app e estava num guia (`/g/*`) volta para o guia (`src/lib/root-entry.ts`).

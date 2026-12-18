@@ -194,6 +194,40 @@ export function isoDateField(value: unknown, name: string): string {
 }
 
 /**
+ * Fase 51: escrita da API que deu certo vira uma linha do registro de atividade (`origin: "api"`, com a chave),
+ * em segundo plano. Best-effort: nunca muda a resposta da API.
+ */
+async function scheduleApiActivity(
+  request: Request,
+  method: ApiMethod,
+  scope: ApiScope | null,
+  db: ApiDb,
+  caller: ApiCaller,
+  body: Record<string, unknown>,
+  pathParams: Record<string, string>,
+): Promise<void> {
+  try {
+    const { registryPathOf } = await import("./registry");
+    const path = registryPathOf(new URL(request.url).pathname, method);
+    if (!path) return;
+    const { recordApiActivity } = await import("@/lib/activity-log.server");
+    const { runInBackground } = await import("@/lib/background.server");
+    const { clientIpFrom } = await import("@/lib/public-rate-limit.server");
+    let ip: string | null = null;
+    try {
+      ip = clientIpFrom(request) ?? null;
+    } catch {
+      ip = null;
+    }
+    const userAgent = request.headers.get("user-agent");
+    await runInBackground(() => recordApiActivity({ db, caller, method, path, scope, body, pathParams, ip, userAgent }));
+  } catch (e) {
+    /* silent — activity log must never change the API response */
+    console.warn("[activity-log] falha ao agendar o registro da API", e instanceof Error ? e.message.slice(0, 120) : "erro");
+  }
+}
+
+/**
  * Casca única de TODA rota v1: cada método declara o próprio escopo. Método não declarado responde 405.
  * A identidade, o limite de uso, o escopo e o corte por imóvel acontecem antes de qualquer leitura ou escrita.
  */
@@ -217,6 +251,7 @@ export function apiHandlers(ops: Partial<Record<ApiMethod, ApiOperation>>, getDb
         const maxBody = typeof op.maxBodyBytes === "function" ? op.maxBodyBytes(routeParams ?? {}) : op.maxBodyBytes;
         const body = method === "GET" ? {} : await readJsonBody(request, maxBody);
         const result = await op.run({ caller, db, params, propertyIds, finance: caller.scopes.includes("finance:read"), body, pathParams: routeParams ?? {} });
+        if (method !== "GET") await scheduleApiActivity(request, method, op.scope, db, caller, body, routeParams ?? {});
         return new Response(JSON.stringify(result), { status: op.status ?? 200, headers: { "Content-Type": "application/json; charset=utf-8" } });
       } catch (e) {
         if (e instanceof ApiInputError) return apiError(400, "invalid_request", e.message);
