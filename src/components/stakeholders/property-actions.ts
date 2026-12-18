@@ -7,8 +7,6 @@ export type PropertyListItem = {
   city?: string | null;
   state?: string | null;
   owner_contact_id?: string | null;
-  hero_image_url?: string | null;
-  gallery_images?: string[] | null;
   address?: string | null;
   lat?: number | null;
   lng?: number | null;

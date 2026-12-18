@@ -14,6 +14,7 @@ import {
   Filter,
   Home,
   Link2,
+  Lock,
   MapPin,
   Pencil,
   RefreshCw,
@@ -46,6 +47,7 @@ import {
 } from "@/components/ui/select";
 import { copyText, hasActiveGuide, mapsLinkOf, type PropertyListItem } from "./property-actions";
 import { useRestorableState } from "@/lib/window-restore";
+import { useCoverUrlsById } from "./useCoverUrlsById";
 import { splitListingTitle } from "@/lib/playbook-build";
 
 /**
@@ -153,6 +155,8 @@ export function OwnerPropertiesPanel({
 
   const all = sel.length === 0 || sel.length === 2;
   const label = all ? "Todos" : sel[0] === "active" ? "Ativos" : "Inativos";
+  // Fotos pelo servidor (getPropertyCovers, 15 min): um pedido com os ids únicos e ordenados dos imóveis do proprietário.
+  const coverUrlsOf = useCoverUrlsById(useMemo(() => properties.map((p) => p.id), [properties]));
   const items = properties.map((p) => ({ ...p, active: activeIds.has(p.id) }));
   const nActive = items.filter((i) => i.active).length;
 
@@ -354,7 +358,7 @@ export function OwnerPropertiesPanel({
                 className={`${PANEL_SHELL} flex h-[96px] min-w-0 cursor-pointer overflow-hidden transition-all`}
               >
                 <span className="relative w-24 shrink-0 overflow-hidden bg-foreground/[0.05] text-muted-foreground">
-                  <CoverImage urls={[p.hero_image_url, ...(p.gallery_images ?? [])]} />
+                  <CoverImage urls={coverUrlsOf(p.id)} />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col justify-between py-2.5 pl-3.5 pr-2.5">
                   <span className="block min-w-0">
@@ -511,7 +515,7 @@ export function OwnerPropertiesPanel({
               <div className="flex items-center gap-2.5 rounded-sm bg-foreground/[0.04] px-[11px] py-[9px] text-[12.5px] font-bold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_9%,transparent)]">
                 <span className="relative size-[34px] shrink-0 overflow-hidden rounded-[9px] bg-foreground/[0.05]">
                   <CoverImage
-                    urls={[confirmProp.hero_image_url, ...(confirmProp.gallery_images ?? [])]}
+                    urls={coverUrlsOf(confirmProp.id)}
                   />
                 </span>
                 <span className="min-w-0 truncate">{confirmProp.name}</span>
@@ -670,6 +674,8 @@ export function ReimportWindow({
     () => new Map(accountProperties.map((p) => [p.id, p])),
     [accountProperties],
   );
+  // Anúncio já importado: fotos do imóvel pelo servidor (só com a janela aberta); anúncio novo segue só com a foto externa.
+  const coverUrlsOf = useCoverUrlsById(useMemo(() => (open ? accountProperties.map((p) => p.id) : []), [open, accountProperties]));
   const all = inv.data?.listings ?? [];
   const term = q.trim().toLowerCase();
   // Título do Airbnb com prefixo interno ("21999990542 Alexandre Exemplo · Studio…"): o nome do imóvel é o
@@ -761,7 +767,7 @@ export function ReimportWindow({
           className={`relative size-[46px] shrink-0 overflow-hidden rounded-sm bg-foreground/[0.05] ${locked ? "opacity-60" : ""}`}
         >
           {/* Anúncio novo ainda não tem imóvel no sistema: a capa vem do próprio Airbnb (`imageUrl`). */}
-          <CoverImage urls={[l.prop?.hero_image_url, ...(l.prop?.gallery_images ?? []), l.imageUrl]} />
+          <CoverImage urls={[...coverUrlsOf(l.prop?.id), l.imageUrl]} />
         </span>
         <span className={`grid min-w-0 flex-1 gap-[3px] ${locked ? "opacity-60" : ""}`}>
           <b className="truncate text-[13px] font-bold" title={l.title}>
