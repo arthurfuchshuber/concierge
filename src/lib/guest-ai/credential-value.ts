@@ -1,7 +1,7 @@
 /**
  * Valor de credencial que é MÁSCARA ou PLACEHOLDER do cadastro (incidente de 18/12/2026: o hóspede recebeu "Código da
  * Porta: [redacted]" porque o campo do imóvel guardava esse texto). Detecção só ESTRUTURAL, nunca por comparação com
- * um valor real: sem letra nem dígito; texto inteiro entre colchetes/chaves/ângulos; só repetição de x, *, •, #, _ ou -;
+ * um valor real: sem letra nem dígito; texto inteiro entre [] {} ou <> (pares iguais; parênteses só com palavra-máscara); só repetição de x, *, •, #, _ ou -;
  * ou uma palavra-máscara conhecida sozinha. Códigos curtos legítimos (0000, 1234, A1) NUNCA são placeholder.
  * Um valor placeholder conta como NÃO cadastrado: nada é entregue e a equipe é avisada pelos caminhos já existentes.
  */
@@ -18,9 +18,11 @@ export function isPlaceholderCredentialValue(raw: unknown): boolean {
   if (!v) return false;
   if (!/[\p{L}\p{N}]/u.test(v)) return true; // só símbolos: "---", "***", "•••"
   if (/^[xX*•#_\-.\s]+$/u.test(v) && v.replace(/[\s.\-_]/g, "").length >= 3) return true; // xxxx, ****
-  if (/^[\[({<].*[\])}>]$/su.test(v)) return true; // "[redacted]", "<código>", "{senha}"
-  const w = fold(v).replace(/[.]+$/u, "");
-  return MASK_WORDS.has(w) || MASK_WORDS.has(fold(v));
+  if (/^(?:\[.*\]|\{.*\}|<.*>)$/su.test(v)) return true; // pares iguais: "[redacted]", "<código>", "{senha}"
+  const paren = /^\((.*)\)$/su.exec(v); // parênteses sozinhos NÃO são máscara: "(1234)" é válido; só "(sem código)" etc.
+  const inner = paren ? paren[1].trim() : v;
+  const w = fold(inner).replace(/[.]+$/u, "");
+  return MASK_WORDS.has(w) || MASK_WORDS.has(fold(inner));
 }
 
 import type { GuestCredentials } from "@/lib/guest-ai/types";
