@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T17:18:28.768Z";
+export const GENERATED_AT = "2026-12-18T17:50:45.036Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1408,6 +1408,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ai-core/tool-agent.ts",
     "audience": [],
     "content_hash": "cc4b26f8c47d5a1e94a20d4186cd3478"
+  },
+  {
+    "doc_key": "rule:callerFromGuidePreview",
+    "kind": "rule",
+    "title": "Regra — callerFromGuidePreview",
+    "content": "Pré-visualização do anfitrião (guia em rascunho). Só o servidor cria, DEPOIS de validar o token\nassinado, preso ao slug e ainda válido (`verifyGuidePreviewToken`). Nunca recebe valor do cliente:\no estado de pré-visualização vem exclusivamente desta função, não de parâmetro de `callerFromGuestGuide`.",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "4b34b24e58797a805af34960ec049c43"
   },
   {
     "doc_key": "rule:callerFromMcpCredential",
@@ -7195,6 +7204,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/plan-guard.server.ts",
     "audience": [],
     "content_hash": "e849061fb0a59522b74e7b88c070732d"
+  },
+  {
+    "doc_key": "rule:resolveGuideCovers",
+    "kind": "rule",
+    "title": "Regra — resolveGuideCovers",
+    "content": "Troca as capas do guia por URLs resolvidas. Mesmo formato e mesma ordem; referência não resolvida\n(não autorizada, inválida, storage fora do ar) vira `null`, nunca URL crua. Campos fora da lista\nfechada não são tocados.",
+    "source_path": "src/lib/images/guide-images.server.ts",
+    "audience": [],
+    "content_hash": "db10dc9183dadfad134e210db3e6b433"
   },
   {
     "doc_key": "rule:resolveParty",
