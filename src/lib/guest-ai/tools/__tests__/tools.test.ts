@@ -4,7 +4,9 @@
  * (d) slot continua null e nada de credenciais/D9 passa pelas ferramentas.
  */
 import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { routesCache } from "@/lib/guest-ai/tools/google-routes";
+import { googleWeatherCache } from "@/lib/guest-ai/tools/weather";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { validateLlmRequest } from "@/lib/guest-ai/llm/gateway.server";
@@ -45,6 +47,11 @@ const call = (name: string, args: unknown, id = "call_1") => ({
 });
 
 // ───────────── (a) schemas ─────────────
+
+beforeEach(() => {
+  routesCache.clear();
+  googleWeatherCache.clear();
+});
 
 describe("(a) schemas das ferramentas", () => {
   it("registro tem exatamente as seis ferramentas, com schema de objeto e nomes válidos", () => {

@@ -12,6 +12,7 @@
  *   É estimativa em condições normais de trânsito; a IA apresenta como tal.
  * - Trajeto acima de `ROUTE_MAX_PLAUSIBLE_M` ⇒ `sem_rota` (sinal de que o Google achou outro lugar).
  */
+import { createTtlCache } from "@/lib/ttl-cache";
 import { parseRouteMatrix, routeMatrixRequest, type LatLng, type RouteWaypoint } from "@/lib/route-distance";
 import type { GuestTool, GuestToolContext, MapsHttp, ToolResult } from "./contracts";
 
@@ -97,6 +98,9 @@ async function matrix(
   return parseRouteMatrix(await res.json(), dests.length, mode);
 }
 
+/** Cache de 10 min das rotas (só resultado com trajeto). */
+export const routesCache = createTtlCache<Array<PropertyRoute | null>>(10 * 60_000);
+
 /**
  * Trajeto real do imóvel até cada destino (mesma ordem). `null` onde não há rota confiável.
  * Lança só em falha de rede/HTTP (o chamador converte em `indisponivel`).
@@ -109,6 +113,9 @@ export async function routesFromProperty(
   opts: { bothModes?: boolean } = {},
 ): Promise<Array<PropertyRoute | null>> {
   if (!validPoint(origin) || dests.length === 0) return dests.map(() => null);
+  const cacheKey = JSON.stringify([origin, dests, !!opts.bothModes]);
+  const cached = routesCache.get(cacheKey);
+  if (cached) return cached;
   const batch = dests.slice(0, ROUTE_MAX_BATCH);
   const walk = await matrix(http, origin, batch, "walking", signal);
   // de carro: só os longe (lugares) ou todos (distância pedida, para dar o tempo de carro também)
@@ -158,7 +165,9 @@ export async function routesFromProperty(
       driveSeconds: d && d.meters <= ROUTE_MAX_PLAUSIBLE_M ? d.seconds : null,
     };
   });
-  return [...out, ...dests.slice(ROUTE_MAX_BATCH).map(() => null)];
+  const result = [...out, ...dests.slice(ROUTE_MAX_BATCH).map(() => null)];
+  if (out.some((r) => r !== null)) routesCache.set(cacheKey, result);
+  return result;
 }
 
 export interface DistanceArgs {

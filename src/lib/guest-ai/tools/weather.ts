@@ -14,7 +14,11 @@ import {
   parseGoogleCurrent,
   parseGoogleForecastDays,
 } from "@/lib/weather-google";
+import { createTtlCache } from "@/lib/ttl-cache";
 import type { GuestTool, ToolExecDeps, ToolResult } from "./contracts";
+
+/** Mesmo prazo do clima do guia (10 min): a previsão muda devagar e cada consulta ao Google é cobrada. */
+export const googleWeatherCache = createTtlCache<Record<string, unknown>>(10 * 60_000);
 
 export const WEATHER_MAX_DAYS = 7;
 export const GOOGLE_WEATHER_TIMEOUT_MS = 3_000;
@@ -117,6 +121,9 @@ async function googleWeather(
   days: number,
   deps: ToolExecDeps,
 ): Promise<Record<string, unknown> | null> {
+  const ck = `${origin.lat.toFixed(2)},${origin.lng.toFixed(2)}:${days}`;
+  const hit = googleWeatherCache.get(ck);
+  if (hit) return hit;
   try {
     // prazo próprio do Google (3 s): se ele travar, ainda sobra tempo do turno para a reserva
     const signal = AbortSignal.any([deps.signal, AbortSignal.timeout(GOOGLE_WEATHER_TIMEOUT_MS)]);
@@ -128,7 +135,9 @@ async function googleWeather(
       get(currentConditionsPath(origin.lat, origin.lng)),
       get(forecastDaysPath(origin.lat, origin.lng, days)),
     ]);
-    return parseGoogleWeather(current, forecast, days);
+    const out = parseGoogleWeather(current, forecast, days);
+    if (out) googleWeatherCache.set(ck, out);
+    return out;
   } catch {
     /* silent — Google Weather unavailable (deadline, config or HTTP), Open-Meteo fallback follows */
     return null;

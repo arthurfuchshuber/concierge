@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { routesCache } from "@/lib/guest-ai/tools/google-routes";
 import type { AssistantToolContext } from "../tools.server";
 import {
   buildLookupAssistantTools,
@@ -42,6 +43,8 @@ const SECRETS = {
 };
 
 afterEach(() => vi.restoreAllMocks());
+
+beforeEach(() => routesCache.clear());
 
 describe("consultar_credenciais_imovel", () => {
   it("devolve as credenciais quando o RLS permite", async () => {
