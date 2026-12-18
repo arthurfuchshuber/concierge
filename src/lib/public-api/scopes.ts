@@ -105,3 +105,72 @@ export function normalizeScopes(values: unknown): ApiScope[] {
   const set = new Set(values.filter(isApiScope));
   return API_SCOPES.filter((s) => set.has(s));
 }
+
+/**
+ * FASE 53 (18/12/2026) — CHAVE MESTRA ELÁSTICA. Lista CONGELADA dos 39 escopos existentes em 18/12/2026
+ * (não editar ao criar escopo novo: escopo novo entra só em `API_SCOPES`).
+ *
+ * Uma chave que tem TODOS estes escopos foi criada com permissão total; ela passa a valer para todo escopo
+ * de `API_SCOPES`, inclusive os criados depois, sem regerar a chave. Chave com qualquer escopo a menos
+ * continua exatamente com o que foi marcado (lista fechada). A restrição por imóveis da chave não muda.
+ */
+export const FULL_ACCESS_BASELINE_SCOPES: readonly ApiScope[] = [
+  "properties:read",
+  "calendar:read",
+  "reservations:read",
+  "cleanings:read",
+  "tasks:read",
+  "banks:read",
+  "finance:read",
+  "documents:read",
+  "contracts:read",
+  "stakeholders:read",
+  "chat:read",
+  "integrations:read",
+  "access:read",
+  "records:read",
+  "guests:read",
+  "team:read",
+  "account:read",
+  "fiscal:read",
+  "ai:read",
+  "activity:read",
+  "calendar:write",
+  "reservations:write",
+  "cleanings:write",
+  "tasks:write",
+  "properties:write",
+  "finance:write",
+  "documents:write",
+  "contracts:write",
+  "stakeholders:write",
+  "chat:write",
+  "access:write",
+  "records:write",
+  "guests:write",
+  "team:write",
+  "account:write",
+  "fiscal:write",
+  "banks:write",
+  "integrations:write",
+  "ai:write",
+];
+
+/** A chave foi criada com permissão total (tem todos os escopos da lista congelada). */
+export function isFullAccessKey(stored: readonly string[]): boolean {
+  const set = new Set(stored);
+  return FULL_ACCESS_BASELINE_SCOPES.every((s) => set.has(s));
+}
+
+/** Escopos que valem de fato para a chave: chave mestra = todos os de `API_SCOPES`; as demais, o que foi gravado. */
+export function effectiveScopes(stored: unknown): ApiScope[] {
+  return effectiveScopesFor(stored, API_SCOPES);
+}
+
+/** Mesma regra sobre um catálogo qualquer (a suíte da Fase 53 simula escopo novo sem mexer na lista real). */
+export function effectiveScopesFor<S extends string>(stored: unknown, catalog: readonly S[]): S[] {
+  if (!Array.isArray(stored)) return [];
+  const set = new Set(stored.filter((v): v is string => typeof v === "string"));
+  const known = catalog.filter((s) => set.has(s));
+  return isFullAccessKey(known) ? [...catalog] : known;
+}
