@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T17:33:55.028Z";
+export const GENERATED_AT = "2026-12-18T18:11:12.826Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3210,6 +3210,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dec91edc8675a4c5113d7973d181afa6"
   },
   {
+    "doc_key": "rule:FichaPrestador",
+    "kind": "rule",
+    "title": "Regra — FichaPrestador",
+    "content": "Ficha do prestador (mockup 9.5): quem é, o que faz e os imóveis que ele atende, com \"Vincular imóveis\" (9.5a).\nAs notas de avaliação do mockup NÃO aparecem: o sistema não tem fonte para elas (regra do titular: nada inventado).",
+    "source_path": "src/components/onboarding/StepConfigurar.tsx",
+    "audience": [],
+    "content_hash": "ea443c86f1c8f0a8f9a0aa84919d7a93"
+  },
+  {
     "doc_key": "rule:FieldTypingBadge",
     "kind": "rule",
     "title": "Regra — FieldTypingBadge",
@@ -5674,6 +5683,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/manual-cleaning.functions.ts",
     "audience": [],
     "content_hash": "4d3d74759f29257d9d2efd550268cb23"
+  },
+  {
+    "doc_key": "rule:parseGetSetupPricing",
+    "kind": "rule",
+    "title": "Regra — parseGetSetupPricing",
+    "content": "Passo \"Ferramenta de preços\" da jornada (mockups 9.6 e 9.6a, 18/12/2026): o calendário de diárias do mês, SÓ\nLEITURA. As diárias vêm da ferramenta de preços (Channex, só as publicadas por ela, nunca a tarifa-semente);\nas reservas e os bloqueios manuais vêm das reservas do imóvel. Nada é gravado aqui.",
+    "source_path": "src/lib/setup-pricing.functions.ts",
+    "audience": [],
+    "content_hash": "315b3a194fced0c7e7e4ca6a18e91665"
   },
   {
     "doc_key": "rule:parseGetTeamInviteLink",
