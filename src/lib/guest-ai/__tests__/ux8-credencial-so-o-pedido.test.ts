@@ -65,6 +65,19 @@ describe("UX-8 · pediu os dois: recebe os dois", () => {
   it("porta e Wi-Fi na mesma mensagem", () => only(out("Qual o código da porta? E o wifi?", "[[CREDENCIAIS]]"), [LOCK, GATE, PIN, WIFI]));
 });
 
+describe("UX-8 · a IA entende a necessidade e a diz na frase do marcador (autonomia preservada)", () => {
+  it("hóspede perguntou 'como eu entro?' e a IA, ao ver que ele já está dentro, entrega o Wi-Fi", () =>
+    only(out("Como eu entro?", "Você já está dentro, então a senha do Wi-Fi é [[CREDENCIAIS]]"), [WIFI]));
+  it("hóspede falou de Wi-Fi mas a IA percebeu que a porta é o problema: frase da porta decide", () =>
+    only(out("O wifi não conecta e a luz acabou", "Para abrir a porta use [[CREDENCIAIS]]"), [LOCK, GATE, PIN]));
+  it("frase com os dois assuntos entrega os dois", () =>
+    only(out("oi", "Segue o código da porta e a senha do Wi-Fi: [[CREDENCIAIS]]"), [LOCK, GATE, PIN, WIFI]));
+  it("'O código é [[…]]' sem assunto na frase: decide o hóspede (Wi-Fi), código genérico não vira acesso", () =>
+    only(out("Qual o código do wifi?", "O código é [[CREDENCIAIS]]"), [WIFI]));
+  it("palavra de acesso em OUTRA frase da resposta não amplia", () =>
+    only(out("Qual a senha do wifi?", "Se precisar de acesso à porta, me avise. Aqui está: [[CREDENCIAIS]]"), [WIFI]));
+});
+
 describe("UX-8 · sem sinal na mensagem do hóspede, vale a regra anterior (olha também a resposta)", () => {
   it("'qual a senha?' sem assunto ⇒ acesso, sem Wi-Fi", () => only(out("Qual a senha?", "A senha é [[CREDENCIAIS]]"), [LOCK, GATE, PIN]));
   it("mensagem vazia e resposta sobre Wi-Fi ⇒ só Wi-Fi", () => only(out("", "A senha do Wi-Fi é [[CREDENCIAIS]]"), [WIFI]));

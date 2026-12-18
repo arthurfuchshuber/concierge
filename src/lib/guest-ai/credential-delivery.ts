@@ -46,17 +46,39 @@ const ACCESS = /porta|port[aã]o|cofre|cadeado|fechadura|chave|entrar|entrada|ac
  */
 const ACCESS_WITH_WIFI = /porta|port[aã]o|cofre|cadeado|fechadura|chave|entrar|lockbox/iu;
 
+/** Acesso físico nomeado SEM Wi-Fi na mesma frase: pontos de entrada e "acesso"/"entrada" (não "código"/"PIN"/"senha"). */
+const ACCESS_SPECIFIC = /porta|port[aã]o|cofre|cadeado|fechadura|chave|entrar|entrada|acesso|lockbox/iu;
+
+/** Frase da resposta (limites . ! ? e quebra de linha) que contém o marcador; "" sem marcador. */
+function markerSentence(reply: string): string {
+  const at = reply.indexOf(CREDENTIAL_MARKER);
+  if (at < 0) return "";
+  const isEnd = (c: string) => c === "." || c === "!" || c === "?" || c === "\n";
+  let start = at;
+  while (start > 0 && !isEnd(reply[start - 1]!)) start -= 1;
+  let end = at + CREDENTIAL_MARKER.length;
+  while (end < reply.length && !isEnd(reply[end]!)) end += 1;
+  return reply.slice(start, end).split(CREDENTIAL_MARKER).join(" ");
+}
+
 /**
- * O que a entrega inclui. UX-8 (18/12/2026, caso de dado sensível não pedido): quando a mensagem do HÓSPEDE já diz o
- * assunto, só ela decide. Antes, qualquer "entrada"/"acesso"/"código" escrito pela própria IA na resposta ("qualquer
- * dúvida na entrada…") somava o código da porta ao pedido de Wi-Fi. Sem sinal na mensagem do hóspede (vazia, "qual a
- * senha?", resposta a um pedido da própria IA), vale a regra anterior, que olha também a resposta.
+ * O que a entrega inclui. UX-8 (18/12/2026, caso de dado sensível não pedido). A IA entende a NECESSIDADE do momento
+ * e a expressa na frase do marcador ("A senha do Wi-Fi é [[CREDENCIAIS]]", "Para abrir a porta: [[CREDENCIAIS]]"):
+ *  1. a frase do marcador diz o assunto (Wi-Fi e/ou ponto de entrada) ⇒ ela decide; palavras soltas em outras frases
+ *     da resposta ("qualquer dúvida na entrada…") não ampliam a entrega (antes somavam o código da porta ao Wi-Fi);
+ *  2. a frase não diz ("Aqui está: [[CREDENCIAIS]]") ⇒ decide a mensagem do hóspede, com "código"/"senha"/"PIN"
+ *     genéricos não contando como acesso quando ele falou de Wi-Fi;
+ *  3. nenhuma das duas diz (vazia, "qual a senha?") ⇒ regra anterior (olha toda a resposta; sem Wi-Fi ⇒ acesso).
  */
 function wantsWifi(reply: string, guestText: string): { wifi: boolean; access: boolean } {
+  const sent = markerSentence(reply);
+  const sWifi = WIFI.test(sent);
+  const sAccess = sWifi ? ACCESS_WITH_WIFI.test(sent) : ACCESS_SPECIFIC.test(sent);
+  if (sWifi || sAccess) return { wifi: sWifi, access: sAccess };
   const gWifi = WIFI.test(guestText);
   const gAccess = gWifi ? ACCESS_WITH_WIFI.test(guestText) : ACCESS.test(guestText);
   if (gWifi || gAccess) return { wifi: gWifi, access: gAccess };
-  const talk = `${reply}\n${guestText}`;
+  const talk = `${reply.split(CREDENTIAL_MARKER).join(" ")}\n${guestText}`;
   const wifi = WIFI.test(talk);
   const access = ACCESS.test(talk);
   return { wifi, access: access || !wifi };
@@ -87,7 +109,7 @@ export function credentialEntries(
 ): { items: Array<{ label: string; value: string }>; instructions: string | null } {
   if (!creds) return { items: [], instructions: null };
   const talk = `${ctx.reply.split(CREDENTIAL_MARKER).join(" ")}\n${ctx.guestText ?? ""}`;
-  const want = wantsWifi(ctx.reply.split(CREDENTIAL_MARKER).join(" "), ctx.guestText ?? "");
+  const want = wantsWifi(ctx.reply, ctx.guestText ?? "");
   const items: Array<{ label: string; value: string }> = [];
   if (want.access) {
     if (creds.lockCode) items.push({ label: "Código da Porta", value: creds.lockCode });
