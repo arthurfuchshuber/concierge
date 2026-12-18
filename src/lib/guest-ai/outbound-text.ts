@@ -16,6 +16,7 @@
 import {
   CREDENTIAL_UNAVAILABLE_REASON,
   applyCredentials,
+  applyCredentialDecision,
   stripCredentialMarker,
 } from "@/lib/guest-ai/credential-delivery";
 import { finalizeForChannel } from "@/lib/guest-ai/turn/channel-format";
@@ -159,8 +160,65 @@ function infoSnapshot(ctx: OutboundContext): GuideInfoSnapshot {
   };
 }
 
-export function resolveOutboundText(text: string, ctx: OutboundContext): OutboundResult {
+/** UX-8 v2: chaves de `[[info:...]]` que carregam VALOR de credencial. No modo de decisão nunca são injetadas. */
+const CREDENTIAL_VALUE_INFO_KEYS = new Set(["wifi", "wifi-password", "gate-code", "lock-code", "pin-code", "gate-instructions", "lock-instructions"]);
+
+/**
+ * Modo de decisão (UX-8 v2, chave ligada): o ÚNICO caminho de entrega de credencial é `credentialDecision` + autoridade.
+ * Marcador sem decisão `deliver`, ou `[[info:...]]` de credencial, não entrega nada e manda a conversa para a equipe;
+ * nunca cai na seleção antiga. Sem esta opção, o comportamento é exatamente o de antes.
+ */
+export interface OutboundDecisionMode {
+  decision: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
+}
+
+function resolveDecisionMode(text: string, ctx: OutboundContext, mode: OutboundDecisionMode): OutboundResult {
+  let out = text;
+  let violation = false;
+  out = out.replace(INFO_RE, (m, rawKey: string) => {
+    const key = rawKey.toLowerCase();
+    if (CREDENTIAL_VALUE_INFO_KEYS.has(key)) {
+      violation = true;
+      return "";
+    }
+    if (SENSITIVE_INFO_KEYS.has(key) && !ctx.credentials) {
+      violation = true;
+      return "";
+    }
+    return m;
+  });
+  let delivered = false;
+  const firstAt = out.indexOf(CREDENTIAL_MARKER);
+  if (firstAt >= 0) {
+    out = out.slice(0, firstAt + CREDENTIAL_MARKER.length) + out.slice(firstAt + CREDENTIAL_MARKER.length).split(CREDENTIAL_MARKER).join("");
+    if (mode.decision?.status === "deliver") {
+      const cred = applyCredentialDecision(out, ctx.credentials, mode.decision, { surface: ctx.surface });
+      out = cred.text;
+      delivered = cred.delivered;
+      if (cred.fallback) violation = true;
+    } else {
+      out = stripCredentialMarker(out);
+      violation = true;
+    }
+  }
+  // o instantâneo do modo de decisão NUNCA carrega valor de credencial (defesa em profundidade)
+  const base = infoSnapshot(ctx);
+  const snapshot: GuideInfoSnapshot = { ...base, wifi_password: null, gate_code: null, lock_code: null, pin_code: null, gate_instructions: null, lock_instructions: null };
+  if (ctx.surface === "airbnb") {
+    out = out.replace(INFO_RE, (m, rawKey: string, rawParam?: string, rawLabel?: string) =>
+      rawKey.toLowerCase() === "marketplace" ? (rawLabel?.trim() || rawParam?.trim() || "marketplace") : m,
+    );
+  }
+  out = expandInfoTags(out, snapshot, { markdownLinks: ctx.surface === "guide_chat" });
+  out = expandGuideTags(out, ctx);
+  out = sanitizeResidualTags(tidy(out));
+  out = finalizeForChannel(out, ctx.surface);
+  return { text: out, needsHandoff: violation, credentialsDelivered: delivered };
+}
+
+export function resolveOutboundText(text: string, ctx: OutboundContext, mode?: OutboundDecisionMode): OutboundResult {
   if (!text) return { text, needsHandoff: false, credentialsDelivered: false };
+  if (mode) return resolveDecisionMode(text, ctx, mode);
   let out = text;
   let needsHandoff = false;
   // 1) info sensível sem D9 ⇒ marcador (aviso seguro + equipe); com D9, só destaca o valor no canal

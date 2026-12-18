@@ -20,6 +20,7 @@
  *    substitui a sugestão anterior (`superseded`) e o gerador confere isso antes da rede.
  * Nunca lança: todo desfecho vira um resultado fechado; nenhum texto de exceção ou do provedor sai em log.
  */
+import { credentialDecisionEnabled } from "@/lib/guest-ai/turn/credential-decision-flag";
 import { runTurnChain, type ChainDeps, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
 import {
@@ -224,6 +225,11 @@ export type TurnGenerateResult =
         formalChangeRequests?: string[];
         /** Confirmação de fato com botões para a equipe (03/12/2026). */
         factCheck?: { question: string; options: string[] } | null;
+        /** UX-8 v2: decisão de credenciais declarada pelo modelo (só contrato v8); `flagOn` = chave ligada neste turno. */
+        credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
+        credentialDecisionFlagOn?: boolean;
+        /** UX-8 v2: o catálogo do turno estava disponível; sem isso nenhuma entrega é autorizada no servidor. */
+        credentialCatalogOk?: boolean;
         /** Turno do hóspede é só confirmação/cortesia e não há pergunta nossa pendente (10/11/2026). */
         bareAckWithoutQuestion?: boolean;
       };
@@ -949,6 +955,8 @@ export async function generateGuestAiTurn(
     // Etapa 2.1B · Fase 2: chave do contrato v7 lida UMA vez por turno e repetida em todas as tentativas (sem mistura
     // v6/v7 dentro do turno; desligar vale a partir do turno seguinte). Só "on" exato liga; ausente = desligada.
     const unitRefsV7 = unitRefsV7Enabled(env);
+    // UX-8 v2: chave do contrato v8 das credenciais, lida UMA vez por turno (mesma regra da v7; desligada = tudo como antes).
+    const credentialDecision = credentialDecisionEnabled(env);
     const makeGenerator = (effort?: "low") =>
       deps.generator
         ? deps.generator({ ...(effort ? { reasoningEffort: effort } : {}), remainingMs, beforeNetwork, traceId: claimed!.suggestionId, loadVision, loadToolContext })
@@ -972,11 +980,13 @@ export async function generateGuestAiTurn(
             toolHttp: deps.toolHttp,
             ...(routerOn ? { breaker } : {}),
           });
+    let credentialCatalogOk = false;
     let generator = makeGenerator();
     const chainDeps: ChainDeps = {
       loadContext: async (t, sg) => {
         const ctx = await ports.loadContext(t, sg);
         reservationLinked = !!ctx.guest.stay;
+        credentialCatalogOk = ctx.guest.credentialCatalog?.status === "ok";
         stayPhase = ctx.guest.phase;
         opsPhase = ctx.guest.phase;
         opsTimezone = ctx.guest.stay?.timezone ?? ctx.guest.property.timezone ?? null;
@@ -1056,7 +1066,7 @@ export async function generateGuestAiTurn(
     let chainRuns = 1;
     let retryUsed: string | null = null;
     let outcome = await runTurnChain(
-      { turn, traceId: claimed.suggestionId, batch: null, retryNote: null, unitRefsV7 },
+      { turn, traceId: claimed.suggestionId, batch: null, retryNote: null, unitRefsV7, credentialDecision },
       fresh(),
     );
     // Etapa 2.1B — unidades recusadas: só HASH truncado (SHA-256) vai ao rastro; os nomes nunca saem da memória.
@@ -1092,7 +1102,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = "model_truncated_or_timeout";
       outcome = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: null, unitRefsV7 },
+        { turn, traceId: claimed.suggestionId, batch: null, retryNote: null, unitRefsV7, credentialDecision },
         fresh(),
       );
       await noteUnits(outcome);
@@ -1117,7 +1127,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       const next = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7 },
+        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision },
         fresh(),
       );
       await noteUnits(next);
@@ -1315,6 +1325,9 @@ export async function generateGuestAiTurn(
             "decision" in outcome ? [...(outcome.decision.formalChangeRequests ?? [])] : [],
           factCheck: outcome.kind === "reply" && outcome.decision.factCheck ? { ...outcome.decision.factCheck, options: [...outcome.decision.factCheck.options] } : null,
           bareAckWithoutQuestion: bareAck,
+          credentialDecisionFlagOn: credentialDecision,
+          credentialCatalogOk,
+          credentialDecision: "decision" in outcome ? (outcome.decision.credentialDecision ?? null) : null,
         },
       };
     if (stored.kind === "stale") return { status: "stale", suggestionId: claimed.suggestionId };

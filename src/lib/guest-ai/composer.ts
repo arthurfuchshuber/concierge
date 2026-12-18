@@ -33,6 +33,7 @@
  *
  * Não é instalado em lugar nenhum: o padrão de produção do Orchestrator continua `NO_COMPOSER`.
  */
+import { catalogFact } from "@/lib/guest-ai/credential-catalog";
 import { reservationLinksFactValue } from "@/lib/guest-ai/reservation-relation";
 import { reservationAlterationFactValue } from "@/lib/guest-ai/reservation-alteration";
 import { timeAnchorFact } from "@/lib/guest-ai/time-anchor";
@@ -593,6 +594,13 @@ function buildContextData(
       origem: "valores_autorizados_pelo_codigo",
     });
   }
+  // UX-8 v2: catálogo de credenciais (só tipos e rótulos saneados, NUNCA valores), só com a chave ligada.
+  const catalog = g.credentialCatalog ?? null;
+  if (catalog) {
+    const f = catalogFact(catalog) as { extras?: Array<{ id: string; rotulo: string }> };
+    if (Array.isArray(f.extras)) f.extras = f.extras.map((e) => ({ id: e.id, rotulo: guarded(e.rotulo, "credential_catalog") }));
+    facts.push({ id: "ctx:catalogo_de_credenciais", valor: f, origem: "cadastro_do_imovel_sem_valores" });
+  }
   // Visão de complexo (03/12/2026, caso Murilo): outras unidades da conta no mesmo endereço e a natureza das áreas
   // externas do local. Só nomes públicos; o endereço nunca entra.
   const complex = g.property?.complex ?? null;
@@ -840,7 +848,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let system: string;
   try {
     // prompt por fase (16/11/2026): a fase vem do contexto validado pelo backend, nunca do modelo nem do hóspede
-    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}) });
+    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}) });
   } catch {
     return { kind: "unavailable", reason: "surface_invalid" };
   }
