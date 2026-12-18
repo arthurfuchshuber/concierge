@@ -80,7 +80,6 @@ type AdminSigmaConciergeRow = {
   owner_id: string;
   owner_email: string | null;
   updated_at: string | null;
-  hero_image_url: string | null;
   sigma_pack_city_key: string | null;
 };
 
@@ -450,7 +449,7 @@ export const adminListPublishedGuidesForSigma = createServerFn({ method: "POST" 
     const [{ data: props, error }, usersData] = await Promise.all([
       supabaseAdmin
         .from("properties")
-        .select("id, name, slug, city, state, country, owner_id, updated_at, hero_image_url, sigma_pack_city_key")
+        .select("id, name, slug, city, state, country, owner_id, updated_at, sigma_pack_city_key")
         .eq("published", true)
         .order("updated_at", { ascending: false }),
       (async () => ({ data: { users: await (await import("@/lib/admin-users.server")).listAllAuthUsers() } }))(),

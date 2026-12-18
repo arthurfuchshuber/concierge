@@ -38,7 +38,7 @@ export const adminListUserProperties = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: props, error } = await supabaseAdmin
       .from("properties")
-      .select("id, name, slug, city, published, updated_at, hero_image_url")
+      .select("id, name, slug, city, published, updated_at")
       .eq("owner_id", data.userId)
       .order("updated_at", { ascending: false });
     if (error) throw new Error("Erro ao carregar guias");
@@ -768,15 +768,16 @@ export const adminListUserPropertiesFull = createServerFn({ method: "POST" })
     const { data: rows, error } = await supabaseAdmin
       .from("properties")
       .select(
-        "id, slug, name, tagline, hero_image_url, gallery_images, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id",
+        "id, slug, name, tagline, hero_image_url, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id",
       )
       .eq("owner_id", data.userId)
       .order("updated_at", { ascending: false });
     if (error) throw new Error("Não foi possível carregar os guias deste cliente.");
-    const { signPropertyImages } = await import("@/lib/storage.server");
-    const signed = await signPropertyImages(supabaseAdmin, rows ?? []);
+    // H5.2 Onda 3A (L22): a foto NÃO sai daqui; a tela pede ao servidor das capas (admin_panel). Fica só a presença
+    // da foto principal (`hasHero`), para o score de completude do cartão não mudar.
+    const lean = (rows ?? []).map(({ hero_image_url, ...rest }) => ({ ...rest, hasHero: !!hero_image_url }));
     const { attachOwnerNames } = await import("@/lib/property-owner-names.server");
-    return await attachOwnerNames(supabaseAdmin as never, signed);
+    return await attachOwnerNames(supabaseAdmin as never, lean);
   });
 
 // ───────────────── Exclusão total de cliente ─────────────────

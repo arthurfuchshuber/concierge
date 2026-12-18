@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageDateRow, PAGE_BACK_CLASS } from "@/components/ds/PageDateRow";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
+import { useAdminPropertyCoverSets } from "@/hooks/useAdminPropertyCovers";
 import { RecGroup, PlaceAutocomplete, type RecItem } from "@/routes/_authenticated/admin.properties.$id";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -123,6 +124,9 @@ function ApplySigmaToGuideButton({ cityKey, disabled }: { cityKey: string; disab
     queryFn: () => listFn({ data: { city_key: cityKey } }),
     enabled: open,
   });
+  // H5.2 Onda 3A (L25): fotos pelo servidor das capas do painel admin (admin_panel), só em memória.
+  const guideIds = useMemo(() => (open ? (q.data ?? []).map((g) => g.id) : []), [open, q.data]);
+  const guideCovers = useAdminPropertyCoverSets(guideIds);
 
   async function apply(propertyId: string) {
     setApplyingId(propertyId);
@@ -159,7 +163,7 @@ function ApplySigmaToGuideButton({ cityKey, disabled }: { cityKey: string; disab
               const sameCity = makeCityKey(g.city ?? "") === cityKey;
               return (
                 <div key={g.id} className="rounded-xl border border-border/60 bg-card/60 p-3 flex items-center gap-3">
-                  {g.hero_image_url ? <img src={g.hero_image_url} alt="" className="size-11 rounded-lg object-cover" /> : <div className="size-11 rounded-lg bg-muted grid place-items-center"><MapPin className="size-4 text-muted-foreground" /></div>}
+                  {guideCovers.get(g.id)?.[0]?.url ? <img src={guideCovers.get(g.id)![0].url} alt="" className="size-11 rounded-lg object-cover" /> : <div className="size-11 rounded-lg bg-muted grid place-items-center"><MapPin className="size-4 text-muted-foreground" /></div>}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
                       <p className="ds-card-title truncate">{g.name}</p>

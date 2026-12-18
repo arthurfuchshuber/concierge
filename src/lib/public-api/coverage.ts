@@ -153,6 +153,7 @@ export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   adminListSaasAdmins: "platform",
   adminListUserProperties: "platform",
   adminListUserPropertiesFull: "platform",
+  getAdminPropertyCovers: "platform",
   adminRefreshAllSigmaSubscribers: "platform",
   adminRevokeInvite: "platform",
   adminRevokeSaasAdmin: "platform",
