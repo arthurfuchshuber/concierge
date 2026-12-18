@@ -866,7 +866,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_clima_operacional",
       description:
-        "Previsão (Open-Meteo) para a cidade/coordenadas de um imóvel, com alertas para manutenção externa, piscina e telhado (chuva, vento, tempestade). Máx. 7 dias.",
+        "Previsão do tempo (Google) para a cidade/coordenadas de um imóvel, com alertas para manutenção externa, piscina e telhado (chuva, vento, tempestade). Máx. 7 dias.",
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
@@ -892,27 +892,21 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         if (p.lat == null || p.lng == null)
           return { erro: "O imóvel não tem coordenadas cadastradas." };
         try {
-          const url =
-            `https://api.open-meteo.com/v1/forecast?latitude=${Number(p.lat)}&longitude=${Number(p.lng)}` +
-            `&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,windspeed_10m_max` +
-            `&timezone=America%2FSao_Paulo&forecast_days=${days}`;
-          const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-          if (!res.ok) return { erro: "O serviço de clima não respondeu agora." };
-          const j = (await res.json()) as { daily?: Record<string, Array<number | string>> };
-          const d = j.daily;
-          if (!d?.["time"]) return { erro: "O serviço de clima voltou sem previsão." };
-          const dias = d["time"].map((date, i) => {
-            const precipMm = Number(d["precipitation_sum"]?.[i] ?? 0);
-            const windKmh = Number(d["windspeed_10m_max"]?.[i] ?? 0);
-            const code = d["weathercode"]?.[i] != null ? Number(d["weathercode"][i]) : null;
+          /* Google Weather pelo conector do Maps (Open-Meteo só de reserva), `weather-provider.server.ts`. */
+          const { getWeatherDays } = await import("@/lib/weather-provider.server");
+          const list = await getWeatherDays(Number(p.lat), Number(p.lng), days, 5000);
+          if (!list) return { erro: "O serviço de clima não respondeu agora." };
+          const dias = list.slice(0, days).map((d) => {
+            const precipMm = Number(d.precipMm ?? 0);
+            const windKmh = Number(d.windKmh ?? 0);
             return {
-              data: date,
-              condicao: wmoLabel(code),
-              minC: d["temperature_2m_min"]?.[i] ?? null,
-              maxC: d["temperature_2m_max"]?.[i] ?? null,
+              data: d.date,
+              condicao: wmoLabel(d.code),
+              minC: d.minC,
+              maxC: d.maxC,
               chuvaMm: precipMm,
               ventoMaxKmh: windKmh,
-              alertas: weatherAlerts({ precipMm, windKmh, code }),
+              alertas: weatherAlerts({ precipMm, windKmh, code: d.code }),
             };
           });
           return {

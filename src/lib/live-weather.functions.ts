@@ -97,54 +97,30 @@ export const getLiveWeather = createServerFn({ method: "POST" })
     if (lat == null || lng == null) return null;
 
     try {
-      const url =
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
-        `&current=temperature_2m,weather_code` +
-        `&daily=weather_code,temperature_2m_max,temperature_2m_min` +
-        `&forecast_days=10&timezone=auto`;
-      /* 3,5s era o prazo herdado da chamada de `daily-tip`, que pede SÓ o
-       * tempo de agora. Esta aqui pede também dez dias de previsão — resposta
-       * bem maior, e o prazo curto a derrubava com frequência. Como a falha
-       * caía num `.catch(() => {})` no componente, ninguém via nada além de
-       * "Previsão indisponível". */
-      const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
-      if (!r.ok) return null;
-      const j = (await r.json()) as {
-        current?: { time?: string; temperature_2m?: number; weather_code?: number };
-        daily?: {
-          time?: string[];
-          weather_code?: number[];
-          temperature_2m_max?: number[];
-          temperature_2m_min?: number[];
-        };
-      };
-      /* O tempo de AGORA falhar não pode levar a previsão junto: são dois
-       * blocos independentes na mesma resposta, e a previsão dos próximos dias
-       * é justamente a parte que o hóspede usa para decidir o passeio. */
-      const c = j.current;
-      const temAgora = !!c && typeof c.temperature_2m === "number";
-      const m = WEATHER_MAP[c?.weather_code ?? 0] ?? { label: "Tempo estável", icon: "🌤️" };
+      /* Google Weather pelo conector do Maps (Open-Meteo só de reserva), `weather-provider.server.ts`.
+       * O tempo de AGORA falhar não pode levar a previsão junto: são dois blocos independentes, e a previsão
+       * dos próximos dias é justamente a parte que o hóspede usa para decidir o passeio. */
+      const { getWeatherNow, getWeatherDays } = await import("@/lib/weather-provider.server");
+      const [now, days] = await Promise.all([getWeatherNow(lat, lng, 8000), getWeatherDays(lat, lng, 10, 8000)]);
+      const temAgora = !!now && now.tempC !== null;
+      const m = WEATHER_MAP[now?.code ?? 0] ?? { label: "Tempo estável", icon: "🌤️" };
 
-      const daily = j.daily;
       const forecast: ForecastDay[] = [];
-      if (
-        daily?.time &&
-        daily.weather_code &&
-        daily.temperature_2m_max &&
-        daily.temperature_2m_min
-      ) {
-        // Determina o índice de início — data do check-in se estiver no range, senão hoje.
+      if (days && days.length > 0) {
+        // Índice de início: data do check-in se estiver no intervalo, senão hoje.
         let startIdx = 0;
         if (data.fromDate) {
-          const idx = daily.time.indexOf(data.fromDate);
+          const idx = days.findIndex((d) => d.date === data.fromDate);
           if (idx >= 0) startIdx = idx;
         }
-        for (let i = startIdx; i < startIdx + 3 && i < daily.time.length; i++) {
-          const wm = WEATHER_MAP[daily.weather_code[i] ?? 0] ?? { label: "—", icon: "🌤️" };
+        for (let i = startIdx; i < startIdx + 3 && i < days.length; i++) {
+          const d = days[i]!;
+          if (d.minC === null || d.maxC === null) continue;
+          const wm = WEATHER_MAP[d.code ?? 0] ?? { label: "—", icon: "🌤️" };
           forecast.push({
-            date: daily.time[i],
-            tempMin: Math.round(daily.temperature_2m_min[i]),
-            tempMax: Math.round(daily.temperature_2m_max[i]),
+            date: d.date,
+            tempMin: Math.round(d.minC),
+            tempMax: Math.round(d.maxC),
             icon: wm.icon,
             label: wm.label,
           });
@@ -154,12 +130,11 @@ export const getLiveWeather = createServerFn({ method: "POST" })
       if (!temAgora && forecast.length === 0) return null;
 
       return {
-        // Sem o bloco "agora", o primeiro dia da previsão é a melhor
-        // aproximação — e é melhor que um quadrante vazio.
-        tempC: temAgora ? Math.round(c!.temperature_2m as number) : (forecast[0]?.tempMax ?? 0),
+        // Sem o bloco "agora", o primeiro dia da previsão é a melhor aproximação (melhor que um quadrante vazio).
+        tempC: temAgora ? Math.round(now!.tempC as number) : (forecast[0]?.tempMax ?? 0),
         label: temAgora ? m.label : (forecast[0]?.label ?? "Clima local"),
         icon: temAgora ? m.icon : (forecast[0]?.icon ?? "🌤️"),
-        observedAt: c?.time ?? new Date().toISOString(),
+        observedAt: now?.observedAt ?? new Date().toISOString(),
         forecast,
       };
     } catch {

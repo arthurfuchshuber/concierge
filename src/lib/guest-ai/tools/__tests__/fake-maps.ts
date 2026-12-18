@@ -34,23 +34,31 @@ export function fakeMaps(opts: FakeMapsOptions = {}) {
         json: async () => opts.places ?? { places: [] },
       });
     }
-    if (path.startsWith("/maps/api/distancematrix/json")) {
+    if (path.startsWith("/routes/distanceMatrix/v2:computeRouteMatrix")) {
       const status = opts.matrixStatus ?? 200;
-      const q = new URLSearchParams(path.split("?")[1]);
-      const mode = q.get("mode");
-      const dests = (q.get("destinations") ?? "").split("|");
-      const fn = mode === "walking" ? opts.walk : opts.drive;
-      const elements = dests.map((d) => {
-        const r = fn ? fn(d) : null;
+      const req = JSON.parse(init.body ?? "{}") as {
+        travelMode?: string;
+        destinations?: Array<{
+          waypoint?: { address?: string; location?: { latLng?: { latitude: number; longitude: number } } };
+        }>;
+      };
+      const fn = req.travelMode === "WALK" ? opts.walk : opts.drive;
+      const elements = (req.destinations ?? []).map((d, destinationIndex) => {
+        const ll = d.waypoint?.location?.latLng;
+        const key = d.waypoint?.address ?? (ll ? `${ll.latitude.toFixed(6)},${ll.longitude.toFixed(6)}` : "");
+        const r = fn ? fn(key) : null;
         return r
-          ? { status: "OK", distance: { value: r.meters }, duration: { value: r.seconds ?? 600 } }
-          : { status: "ZERO_RESULTS" };
+          ? {
+              originIndex: 0,
+              destinationIndex,
+              status: {},
+              condition: "ROUTE_EXISTS",
+              distanceMeters: r.meters,
+              duration: `${r.seconds ?? 600}s`,
+            }
+          : { originIndex: 0, destinationIndex, status: {}, condition: "ROUTE_NOT_FOUND" };
       });
-      return Promise.resolve({
-        ok: status < 400,
-        status,
-        json: async () => ({ status: "OK", rows: [{ elements }] }),
-      });
+      return Promise.resolve({ ok: status < 400, status, json: async () => elements });
     }
     return Promise.resolve({ ok: false, status: 404, json: async () => null });
   };

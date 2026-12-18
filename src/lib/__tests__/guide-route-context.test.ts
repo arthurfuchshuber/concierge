@@ -7,8 +7,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   carryServerRoutes,
-  distanceMatrixPath,
-  parseDistanceMatrix,
+  parseRouteMatrix,
+  routeMatrixRequest,
   routeFields,
   ROUTE_MAX_DESTINATIONS,
 } from "@/lib/route-distance";
@@ -18,43 +18,43 @@ import { cityNewsItemId } from "@/lib/city-news-window";
 const O = { lat: -27.59, lng: -48.55 };
 const D = { lat: -27.6, lng: -48.56 };
 
-describe("distância por trajeto (Distance Matrix pelo gateway)", () => {
-  it("caminho da API: origem, destinos (até 25), modo e unidades; recusa coordenadas inválidas", () => {
-    const p = distanceMatrixPath(O, [D, D], "walking");
-    expect(p.startsWith("/maps/api/distancematrix/json?")).toBe(true);
-    const q = new URLSearchParams(p.split("?")[1]);
-    expect(q.get("origins")).toBe("-27.590000,-48.550000");
-    expect(q.get("destinations")).toBe("-27.600000,-48.560000|-27.600000,-48.560000");
-    expect(q.get("mode")).toBe("walking");
-    expect(q.get("units")).toBe("metric");
-    expect(() => distanceMatrixPath(O, [], "walking")).toThrow();
-    expect(() =>
-      distanceMatrixPath(O, Array(ROUTE_MAX_DESTINATIONS + 1).fill(D), "walking"),
-    ).toThrow();
-    expect(() => distanceMatrixPath({ lat: 91, lng: 0 }, [D], "walking")).toThrow();
-    expect(() => distanceMatrixPath(O, [{ lat: Number.NaN, lng: 0 }], "driving")).toThrow();
+describe("distância por trajeto (Routes API pelo gateway)", () => {
+  it("pedido da API: uma origem, destinos (até 25), modo e unidades; recusa coordenadas inválidas", () => {
+    const r = routeMatrixRequest(O, [D, D], "walking");
+    expect(r.path).toBe("/routes/distanceMatrix/v2:computeRouteMatrix");
+    expect(r.method).toBe("POST");
+    expect(r.headers["X-Goog-FieldMask"]).toContain("distanceMeters");
+    const body = JSON.parse(r.body);
+    expect(body.travelMode).toBe("WALK");
+    expect(body.units).toBe("METRIC");
+    expect(body.routingPreference).toBeUndefined();
+    expect(body.origins).toHaveLength(1);
+    expect(body.origins[0].waypoint.location.latLng).toEqual({ latitude: -27.59, longitude: -48.55 });
+    expect(body.destinations).toHaveLength(2);
+    const drive = JSON.parse(routeMatrixRequest(O, ["Aeroporto de Foz"], "driving").body);
+    expect(drive.travelMode).toBe("DRIVE");
+    expect(drive.routingPreference).toBe("TRAFFIC_UNAWARE");
+    expect(drive.destinations[0].waypoint.address).toBe("Aeroporto de Foz");
+    expect(() => routeMatrixRequest(O, [], "walking")).toThrow();
+    expect(() => routeMatrixRequest(O, Array(ROUTE_MAX_DESTINATIONS + 1).fill(D), "walking")).toThrow();
+    expect(() => routeMatrixRequest({ lat: 91, lng: 0 }, [D], "walking")).toThrow();
+    expect(() => routeMatrixRequest(O, [{ lat: Number.NaN, lng: 0 }], "driving")).toThrow();
+    expect(() => routeMatrixRequest(O, ["  "], "driving")).toThrow();
   });
 
   it("lê um trecho por destino; sem rota ou resposta inválida ⇒ null (nunca lança)", () => {
-    const json = {
-      status: "OK",
-      rows: [
-        {
-          elements: [
-            { status: "OK", distance: { value: 452.4 }, duration: { value: 361 } },
-            { status: "ZERO_RESULTS" },
-            { status: "OK", distance: { value: -1 } },
-          ],
-        },
-      ],
-    };
-    expect(parseDistanceMatrix(json, 3, "walking")).toEqual([
-      { meters: 452, seconds: 361, mode: "walking" },
-      null,
-      null,
-    ]);
-    expect(parseDistanceMatrix({ status: "REQUEST_DENIED" }, 2, "walking")).toEqual([null, null]);
-    expect(parseDistanceMatrix(null, 1, "driving")).toEqual([null]);
+    const json = [
+      { originIndex: 0, destinationIndex: 0, status: {}, condition: "ROUTE_EXISTS", distanceMeters: 452.4, duration: "361s" },
+      { originIndex: 0, destinationIndex: 1, status: {}, condition: "ROUTE_NOT_FOUND" },
+      { originIndex: 0, destinationIndex: 2, status: {}, condition: "ROUTE_EXISTS", distanceMeters: -1, duration: "10s" },
+      { originIndex: 0, destinationIndex: 9, status: {}, condition: "ROUTE_EXISTS", distanceMeters: 5, duration: "1s" },
+    ];
+    expect(parseRouteMatrix(json, 3, "walking")).toEqual([{ meters: 452, seconds: 361, mode: "walking" }, null, null]);
+    expect(
+      parseRouteMatrix([{ destinationIndex: 0, status: { code: 3 }, condition: "ROUTE_EXISTS", distanceMeters: 10 }], 1, "driving"),
+    ).toEqual([null]);
+    expect(parseRouteMatrix({ error: { code: 403 } }, 2, "walking")).toEqual([null, null]);
+    expect(parseRouteMatrix(null, 1, "driving")).toEqual([null]);
   });
 
   it("campos gravados: metros do trajeto, minutos do próprio trajeto, mesmo formato de texto do guia", () => {

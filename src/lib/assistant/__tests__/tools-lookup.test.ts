@@ -158,10 +158,10 @@ describe("consultar_voo_hospede", () => {
   });
 });
 
-const MATRIX_OK = (meters: number) => ({
-  status: "OK",
-  rows: [{ elements: [{ status: "OK", distance: { value: meters }, duration: { value: 600 } }] }],
-});
+/** Resposta da Routes API (computeRouteMatrix) com um destino. */
+const MATRIX_OK = (meters: number) => [
+  { originIndex: 0, destinationIndex: 0, status: {}, condition: "ROUTE_EXISTS", distanceMeters: meters, duration: "600s" },
+];
 
 describe("buscar_locais_rotas", () => {
   const withCoords = fakeCtx({

@@ -215,7 +215,8 @@ describe("(b) Places e rotas reais (transporte falso)", () => {
     expect(body.textQuery).toBe("pizzaria em Foz do Iguaçu, PR, Brasil");
     expect(body.locationBias.circle.center).toEqual({ latitude: -25.5163, longitude: -54.5854 });
     expect(calls[0]!.headers!["X-Goog-FieldMask"]).toMatch(/currentOpeningHours\.openNow/);
-    expect(calls.some((c) => c.path.includes("origins=-25.516300%2C-54.585400"))).toBe(true);
+    const matrixBody = JSON.parse(calls.find((c) => c.path.includes("computeRouteMatrix"))!.body!);
+    expect(matrixBody.origins[0].waypoint.location.latLng).toEqual({ latitude: -25.5163, longitude: -54.5854 });
   });
 
   it("Airbnb: nenhum link no resultado", async () => {
@@ -277,7 +278,7 @@ describe("(b) Places e rotas reais (transporte falso)", () => {
       observacao_tempo: "estimativa do Google em condições normais de trânsito",
     });
     // destino sem a cidade recebe a cidade do imóvel (evita homônimo)
-    expect(decodeURIComponent(far.calls[0]!.path.replace(/\+/g, " "))).toContain(
+    expect(JSON.parse(far.calls[0]!.body!).destinations[0].waypoint.address).toBe(
       "Cataratas do Iguaçu, Foz do Iguaçu, PR, Brasil",
     );
   });

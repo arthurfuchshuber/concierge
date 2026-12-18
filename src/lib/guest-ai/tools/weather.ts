@@ -3,13 +3,21 @@
  *
  * - Local: SEMPRE as coordenadas do cadastro do imóvel do turno; o modelo nunca escolhe o lugar. Sem
  *   coordenadas ⇒ `sem_origem`.
- * - Fonte: Open-Meteo (público), fuso do próprio local (`timezone=auto`).
+ * - Fonte: Google Weather API pelo conector do Maps (decisão do titular, 18/12/2026); Open-Meteo (público, fuso do
+ *   próprio local) só de reserva quando o Google não responde.
  * - Devolve agora (temperatura, sensação, condição, vento) e até 7 dias (mín/máx, chance de chuva,
  *   condição). Sem dado completo ⇒ `sem_resultado`. A IA nunca afirma tempo sem este retorno.
  */
-import type { GuestTool, ToolResult } from "./contracts";
+import {
+  currentConditionsPath,
+  forecastDaysPath,
+  parseGoogleCurrent,
+  parseGoogleForecastDays,
+} from "@/lib/weather-google";
+import type { GuestTool, ToolExecDeps, ToolResult } from "./contracts";
 
 export const WEATHER_MAX_DAYS = 7;
+export const GOOGLE_WEATHER_TIMEOUT_MS = 3_000;
 
 /** Código WMO → condição em português (texto curto, sem inventar detalhe). */
 const WMO: Array<[number[], string]> = [
@@ -79,6 +87,54 @@ export function parseWeather(body: unknown, days: number): Record<string, unknow
   return { fuso: typeof b["timezone"] === "string" ? b["timezone"] : null, agora, dias };
 }
 
+/** Resposta do Google no mesmo formato do Open-Meteo (a IA vê o mesmo contrato). `null` ⇒ cai para a reserva. */
+export function parseGoogleWeather(current: unknown, forecast: unknown, days: number): Record<string, unknown> | null {
+  const now = parseGoogleCurrent(current);
+  const dias = parseGoogleForecastDays(forecast)
+    .slice(0, days)
+    .map((d) => ({
+      data: d.date,
+      min_c: Math.round(d.minC as number),
+      max_c: Math.round(d.maxC as number),
+      chance_chuva_pct: round(d.precipProbPct),
+      condicao: wmoText(d.code),
+    }));
+  if (!now && dias.length === 0) return null;
+  return {
+    fuso: null,
+    agora: {
+      temperatura_c: round(now?.tempC ?? null),
+      sensacao_c: round(now?.feelsLikeC ?? null),
+      condicao: wmoText(now?.code ?? null),
+      vento_kmh: round(now?.windKmh ?? null),
+    },
+    dias,
+  };
+}
+
+async function googleWeather(
+  origin: { lat: number; lng: number },
+  days: number,
+  deps: ToolExecDeps,
+): Promise<Record<string, unknown> | null> {
+  try {
+    // prazo próprio do Google (3 s): se ele travar, ainda sobra tempo do turno para a reserva
+    const signal = AbortSignal.any([deps.signal, AbortSignal.timeout(GOOGLE_WEATHER_TIMEOUT_MS)]);
+    const get = async (path: string) => {
+      const res = await deps.http(path, { method: "GET", signal });
+      return res.ok ? await res.json() : null;
+    };
+    const [current, forecast] = await Promise.all([
+      get(currentConditionsPath(origin.lat, origin.lng)),
+      get(forecastDaysPath(origin.lat, origin.lng, days)),
+    ]);
+    return parseGoogleWeather(current, forecast, days);
+  } catch {
+    /* silent — Google Weather unavailable (deadline, config or HTTP), Open-Meteo fallback follows */
+    return null;
+  }
+}
+
 export const getWeatherForecast: GuestTool<WeatherArgs> = {
   spec: {
     name: "get_weather_forecast",
@@ -101,6 +157,9 @@ export const getWeatherForecast: GuestTool<WeatherArgs> = {
   },
   async execute(args, ctx, deps): Promise<ToolResult> {
     if (!ctx.origin) return { ok: false, erro: "sem_origem" };
+    // Google primeiro; falhou (prazo, configuração, HTTP, sem dado) ⇒ reserva Open-Meteo, como antes.
+    const g = await googleWeather(ctx.origin, args.days, deps);
+    if (g) return { ok: true, fonte: "google", ...g };
     if (!deps.external) return { ok: false, erro: "indisponivel" };
     const res = await deps.external("open_meteo", weatherPath(ctx.origin.lat, ctx.origin.lng, args.days), {
       signal: deps.signal,
