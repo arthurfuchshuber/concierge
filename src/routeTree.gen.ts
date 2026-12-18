@@ -99,6 +99,7 @@ import { Route as ApiPublicV1ConversationsRouteImport } from './routes/api/publi
 import { Route as ApiPublicV1DocumentsRouteImport } from './routes/api/public/v1.documents'
 import { Route as ApiPublicV1FilesRouteImport } from './routes/api/public/v1.files'
 import { Route as ApiPublicV1IntegrationsRouteImport } from './routes/api/public/v1.integrations'
+import { Route as ApiPublicV1OwnersRouteImport } from './routes/api/public/v1.owners'
 import { Route as ApiPublicV1PropertiesRouteImport } from './routes/api/public/v1.properties'
 import { Route as ApiPublicV1ProvidersRouteImport } from './routes/api/public/v1.providers'
 import { Route as ApiPublicV1ReservationsRouteImport } from './routes/api/public/v1.reservations'
@@ -627,6 +628,11 @@ const ApiPublicV1IntegrationsRoute = ApiPublicV1IntegrationsRouteImport.update({
   path: '/api/public/v1/integrations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1OwnersRoute = ApiPublicV1OwnersRouteImport.update({
+  id: '/api/public/v1/owners',
+  path: '/api/public/v1/owners',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1PropertiesRoute = ApiPublicV1PropertiesRouteImport.update({
   id: '/api/public/v1/properties',
   path: '/api/public/v1/properties',
@@ -899,6 +905,7 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/documents': typeof ApiPublicV1DocumentsRouteWithChildren
   '/api/public/v1/files': typeof ApiPublicV1FilesRoute
   '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRoute
+  '/api/public/v1/owners': typeof ApiPublicV1OwnersRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRouteWithChildren
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
   '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRouteWithChildren
@@ -1020,6 +1027,7 @@ export interface FileRoutesByTo {
   '/api/public/v1/documents': typeof ApiPublicV1DocumentsRouteWithChildren
   '/api/public/v1/files': typeof ApiPublicV1FilesRoute
   '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRoute
+  '/api/public/v1/owners': typeof ApiPublicV1OwnersRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRouteWithChildren
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
   '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRouteWithChildren
@@ -1146,6 +1154,7 @@ export interface FileRoutesById {
   '/api/public/v1/documents': typeof ApiPublicV1DocumentsRouteWithChildren
   '/api/public/v1/files': typeof ApiPublicV1FilesRoute
   '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRoute
+  '/api/public/v1/owners': typeof ApiPublicV1OwnersRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRouteWithChildren
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
   '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRouteWithChildren
@@ -1272,6 +1281,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/documents'
     | '/api/public/v1/files'
     | '/api/public/v1/integrations'
+    | '/api/public/v1/owners'
     | '/api/public/v1/properties'
     | '/api/public/v1/providers'
     | '/api/public/v1/reservations'
@@ -1393,6 +1403,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/documents'
     | '/api/public/v1/files'
     | '/api/public/v1/integrations'
+    | '/api/public/v1/owners'
     | '/api/public/v1/properties'
     | '/api/public/v1/providers'
     | '/api/public/v1/reservations'
@@ -1518,6 +1529,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/documents'
     | '/api/public/v1/files'
     | '/api/public/v1/integrations'
+    | '/api/public/v1/owners'
     | '/api/public/v1/properties'
     | '/api/public/v1/providers'
     | '/api/public/v1/reservations'
@@ -1618,6 +1630,7 @@ export interface RootRouteChildren {
   ApiPublicV1DocumentsRoute: typeof ApiPublicV1DocumentsRouteWithChildren
   ApiPublicV1FilesRoute: typeof ApiPublicV1FilesRoute
   ApiPublicV1IntegrationsRoute: typeof ApiPublicV1IntegrationsRoute
+  ApiPublicV1OwnersRoute: typeof ApiPublicV1OwnersRoute
   ApiPublicV1PropertiesRoute: typeof ApiPublicV1PropertiesRouteWithChildren
   ApiPublicV1ProvidersRoute: typeof ApiPublicV1ProvidersRoute
   ApiPublicV1ReservationsRoute: typeof ApiPublicV1ReservationsRouteWithChildren
@@ -2268,6 +2281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1IntegrationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/owners': {
+      id: '/api/public/v1/owners'
+      path: '/api/public/v1/owners'
+      fullPath: '/api/public/v1/owners'
+      preLoaderRoute: typeof ApiPublicV1OwnersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/properties': {
       id: '/api/public/v1/properties'
       path: '/api/public/v1/properties'
@@ -2832,6 +2852,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicV1DocumentsRoute: ApiPublicV1DocumentsRouteWithChildren,
   ApiPublicV1FilesRoute: ApiPublicV1FilesRoute,
   ApiPublicV1IntegrationsRoute: ApiPublicV1IntegrationsRoute,
+  ApiPublicV1OwnersRoute: ApiPublicV1OwnersRoute,
   ApiPublicV1PropertiesRoute: ApiPublicV1PropertiesRouteWithChildren,
   ApiPublicV1ProvidersRoute: ApiPublicV1ProvidersRoute,
   ApiPublicV1ReservationsRoute: ApiPublicV1ReservationsRouteWithChildren,
