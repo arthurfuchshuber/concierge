@@ -481,7 +481,7 @@ rotina da tela; campo novo na tela aparece aqui sozinho. Valores pedem `finance:
 | `getStakeholderDetail` | leitura | `stakeholders:read` + `finance:read` | Ficha completa de um cadastro, com eventos e atividades (conta inteira) |
 | `getOperationMode` | leitura | `integrations:read` | Modo de operação da conta (Leve ou Completo) (conta inteira) |
 | `listTasks` | leitura | `tasks:read` + `finance:read` | Pendências como a tela mostra, com custos, quem paga e relatório do prestador (conta inteira) |
-| `getPlaybook` | leitura | `properties:read` + `access:read` + `finance:read` | Dossiê completo do imóvel, inclusive dados de acesso |
+| `getPlaybook` | leitura | `properties:read` + `access:read` + `finance:read` | Dossiê completo do imóvel, inclusive dados de acesso. Não devolve foto do imóvel (a capa vem de `getPropertyCovers`, com `properties:read`), sem foto no retorno |
 | `bulkFetchProperties` | leitura | `properties:read` + `access:read` + `finance:read` | Todos os campos editáveis de vários imóveis |
 | `listPropertiesForAccount` | leitura | `properties:read` + `access:read` | Imóveis da conta com guia, fotos, endereço e acesso (conta inteira) |
 | `getPropertyAccessInfo` | leitura | `access:read` + `properties:read` | Acesso do imóvel: portão, porta, Wi-Fi, vídeos e mídias |

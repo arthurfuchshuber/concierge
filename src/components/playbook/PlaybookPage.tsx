@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { BookOpen, Check, ChevronDown, CopyPlus, Eye, EyeOff, Info, KeyRound, Plus, Printer, Trash2 } from "lucide-react";
+import { usePropertyCoverSets } from "@/hooks/usePropertyCovers";
 import { toast } from "sonner";
 import { PublicAmenitiesBlock, PUBLIC_AMENITIES_SECTION_ID } from "@/components/playbook/PublicAmenitiesBlock";
 import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
@@ -298,6 +299,13 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
     staleTime: 15_000,
   });
 
+  // Capa do cabeçalho (regra de 02/12/2026; só exibição): fotos resolvidas pelo servidor (getPropertyCovers, 15 min).
+  const coverSets = usePropertyCoverSets(useMemo(() => [propertyId], [propertyId]));
+  const coverUrls = useMemo(
+    () => (coverSets.get(propertyId) ?? []).map((c) => c.url).filter((u) => u.trim().length > 0),
+    [coverSets, propertyId],
+  );
+
   // SEMPRE abre recolhido: estado só em memória, nada é lembrado entre visitas.
   const [q, setQ] = useState("");
   const [read, setRead] = useState(false);
@@ -503,7 +511,7 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
         {/* CABEÇALHO DE CAPA DO IMÓVEL (regra de 02/12/2026; mockup "Playbook do Imóvel"). */}
         <PropertyCover
           asPage
-          urls={query.data?.coverUrls ?? []}
+          urls={coverUrls}
           eyebrow="Playbook do Imóvel"
           title={query.data?.propertyName || "Carregando…"}
           sub={owner?.name ?? undefined}
