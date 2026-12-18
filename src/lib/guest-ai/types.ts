@@ -191,7 +191,7 @@ export interface GuestCredentials {
   wifiPassword?: string | null;
   accessInstructions?: string | null;
   /** Credenciais personalizadas do Dossiê (`custom:cred:*`, 02/12/2026): rótulo + valor, entregues só pela D9. */
-  extras?: Array<{ label: string; value: string }>;
+  extras?: Array<{ label: string; value: string; /** identidade estável do registro (field_key); ausente = o rótulo */ key?: string }>;
 }
 
 /**
@@ -308,6 +308,8 @@ export interface GuestContext {
    * validador recebe lista vazia e bloqueia qualquer valor. Os objetos NÃO podem ser clonados (a prova é a identidade).
    */
   monetary?: import("@/lib/guest-ai/data/fee-facts.server").FeeAuthorization;
+  /** UX-8 v2: catálogo de credenciais (só tipos e rótulos, sem valores), só com GUEST_AI_CREDENTIAL_DECISION ligada. */
+  credentialCatalog?: import("@/lib/guest-ai/credential-catalog").CredentialCatalog;
   audiences: GuestAudience[];
   access: {
     credentialsAllowed: boolean;

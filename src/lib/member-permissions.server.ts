@@ -1,22 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MemberPermission } from "./member-permissions.functions";
-
-const MEMBER_PERMISSION_DEFAULTS: Record<MemberPermission, boolean> = {
-  library_view: true,
-  library_edit: false,
-  ai_view: true,
-  ai_train: false,
-  chat_view: true,
-  chat_respond: false,
-  operation_view: true,
-  operation_edit: false,
-  guests_view: true,
-  guests_edit: false,
-  clients_manage: false,
-  trial_manage: false,
-  pricing_override: false,
-  financial_view: false,
-};
+import { resolveMemberPermission } from "./member-permission-resolver";
 
 /**
  * Server-side guard: throws if the caller does not have `permission`
@@ -46,7 +30,7 @@ export async function requireMemberPermission(
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: member, error: memberError } = await supabaseAdmin
     .from("account_members")
-    .select("id")
+    .select("id, role")
     .eq("owner_id", ownerId)
     .eq("member_user_id", userId)
     .eq("status", "active")
@@ -54,16 +38,26 @@ export async function requireMemberPermission(
   if (memberError) throw new Error("Não foi possível validar as permissões.");
   if (!member) throw new Error("Sem permissão para esta ação.");
 
-  const { data: row, error: rowError } = await supabaseAdmin
-    .from("account_member_permissions")
-    .select("granted")
-    .eq("owner_id", ownerId)
-    .eq("member_user_id", userId)
-    .eq("permission", permission as never)
-    .maybeSingle();
-  if (rowError) throw new Error("Não foi possível validar as permissões.");
+  const [{ data: row, error: rowError }, { data: providers, error: providerError }] = await Promise.all([
+    supabaseAdmin
+      .from("account_member_permissions")
+      .select("granted")
+      .eq("owner_id", ownerId)
+      .eq("member_user_id", userId)
+      .eq("permission", permission as never)
+      .maybeSingle(),
+    supabaseAdmin.from("service_providers").select("id").eq("member_user_id", userId).limit(1),
+  ]);
+  if (rowError || providerError) throw new Error("Não foi possível validar as permissões.");
 
-  const granted = row ? !!row.granted : MEMBER_PERMISSION_DEFAULTS[permission];
+  // FASE 53: o caminho de reserva decide pela MESMA regra da função SQL (member-permission-resolver.ts),
+  // inclusive a salvaguarda do prestador. Papel desconhecido nunca ganha padrão: só vale linha gravada.
+  const granted = resolveMemberPermission(permission, {
+    isAccountOwner: false,
+    memberRole: ((member as { role?: string | null }).role as string | null | undefined) ?? "unknown",
+    isServiceProvider: (providers ?? []).length > 0,
+    explicitGrant: row ? !!row.granted : undefined,
+  });
   if (!granted) throw new Error("Sem permissão para esta ação.");
 }
 

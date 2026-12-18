@@ -52,6 +52,9 @@ import { fetchGuestReservationLinks } from "@/lib/guest-ai/data/guest-reservatio
 import { fetchReservationAlteration } from "@/lib/guest-ai/data/reservation-alteration.server";
 import { fetchFeeAuthorization, type FeeAuthorization } from "@/lib/guest-ai/data/fee-facts.server";
 import { guestMonetaryEnabled } from "@/lib/guest-ai/turn/monetary-flag";
+import { credentialDecisionEnabled } from "@/lib/guest-ai/turn/credential-decision-flag";
+import { fetchCredentialCatalog } from "@/lib/guest-ai/data/credential-catalog.server";
+import { unavailableCatalog, type CredentialCatalog } from "@/lib/guest-ai/credential-catalog";
 import type { ReservationAlteration } from "@/lib/guest-ai/reservation-alteration";
 import type { GuestReservationLinks } from "@/lib/guest-ai/reservation-relation";
 import type { PropertyComplex } from "@/lib/guest-ai/property-complex";
@@ -83,6 +86,8 @@ export interface BuilderDeps {
   /** M7.6.4-F1: só consultado com a chave GUEST_AI_MONETARY ligada. */
   fetchFeeAuthorization?: typeof fetchFeeAuthorization;
   monetaryEnabled?: () => boolean;
+  credentialDecisionEnabled?: () => boolean;
+  fetchCredentialCatalog?: typeof fetchCredentialCatalog;
   fetchListingFacts?: typeof fetchListingFacts;
   fetchDossierKnowledge?: typeof fetchDossierKnowledge;
   fetchSensitiveCredentials?: (grant: CredentialGrant) => Promise<GuestCredentials | null>;
@@ -311,6 +316,16 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     }
     throwIfAborted(signal);
   }
+  // UX-8 v2: catálogo de credenciais (tipos e rótulos, nunca valores). Chave desligada = nenhuma leitura, nenhum campo.
+  let credentialCatalog: CredentialCatalog | null = null;
+  if ((deps.credentialDecisionEnabled ?? (() => credentialDecisionEnabled()))()) {
+    try {
+      credentialCatalog = await (deps.fetchCredentialCatalog ?? fetchCredentialCatalog)(turn, { db });
+    } catch {
+      credentialCatalog = unavailableCatalog();
+    }
+    throwIfAborted(signal);
+  }
   // Chamados de ocorrência abertos (15/11/2026): leitura de melhor esforço, nunca derruba o contexto.
   let incidents: IncidentView[] = [];
   try {
@@ -422,6 +437,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     ...(otherReservations ? { otherReservations } : {}),
     ...(reservationAlteration ? { reservationAlteration } : {}),
     ...(monetary ? { monetary } : {}),
+    ...(credentialCatalog ? { credentialCatalog } : {}),
     audiences,
     access: {
       credentialsAllowed: policy.allowed && credentials !== null,

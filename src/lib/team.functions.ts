@@ -152,6 +152,10 @@ export const runInviteTeamMember = createServerOnlyFn(async (data: ReturnType<ty
     }
     await assertInviteSendQuota(ownerId);
     // Assinatura ativa: atendentes ilimitados.
+    // FASE 53: convite como co-titular (`owner`) ou operador (`agent`) nasce com TODAS as permissões. O convite
+    // ainda não tem usuário; as linhas são gravadas quando a pessoa aceita (`acceptMyInvite` →
+    // `seedAllPermissionsForMember`) e, até lá ou se a gravação falhar, a função SQL `has_member_permission`
+    // já concede por padrão. Prestador de serviço nunca recebe (salvaguarda da Fase 52).
     const { data: inserted, error } = await supabase
       .from("account_member_invites")
       .insert({ owner_id: ownerId, email: data.email, role: data.role, invited_by: userId })
