@@ -65,10 +65,14 @@ export type PlaybookData = {
   source: PlaybookSource;
 };
 
+export const parseGetPlaybook = (i: unknown) => PropertyIdInput.parse(i);
 export const getPlaybook = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => PropertyIdInput.parse(i))
-  .handler(async ({ data, context }): Promise<PlaybookData> => {
+  .inputValidator(parseGetPlaybook)
+  .handler(async ({ data, context }) => runGetPlaybook(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runGetPlaybook = createServerOnlyFn(async (data: ReturnType<typeof parseGetPlaybook>, context: ScreenContext): Promise<PlaybookData> => {
     const sb = context.supabase as AnySb;
     await assertAccess(sb, context.userId, data.propertyId);
     const { safeDbError } = await import("@/lib/db-errors.server");

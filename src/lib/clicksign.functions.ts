@@ -520,10 +520,14 @@ export const runSyncClicksignDocuments = createServerOnlyFn(async (data: z.infer
     };
 });
 
+export const parseListMyClicksignDocuments = (raw: unknown) => z.object({ ownerId: z.string().uuid().nullish() }).parse(raw ?? {});
 export const listMyClicksignDocuments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((raw) => z.object({ ownerId: z.string().uuid().nullish() }).parse(raw ?? {}))
-  .handler(async ({ data: input, context }) => {
+  .inputValidator(parseListMyClicksignDocuments)
+  .handler(async ({ data, context }) => runListMyClicksignDocuments(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListMyClicksignDocuments = createServerOnlyFn(async (input: ReturnType<typeof parseListMyClicksignDocuments>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(supabase, userId, input.ownerId);
@@ -543,10 +547,14 @@ export const listMyClicksignDocuments = createServerFn({ method: "GET" })
  * Devolve uma URL de download recém-assinada para um documento.
  * As URLs salvas no banco expiram (S3 signed) e retornam "AccessDenied".
  */
+export const parseGetClicksignDocumentUrl = (raw: unknown) => z.object({ id: z.string().uuid() }).parse(raw);
 export const getClicksignDocumentUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((raw) => z.object({ id: z.string().uuid() }).parse(raw))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseGetClicksignDocumentUrl)
+  .handler(async ({ data, context }) => runGetClicksignDocumentUrl(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runGetClicksignDocumentUrl = createServerOnlyFn(async (data: ReturnType<typeof parseGetClicksignDocumentUrl>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const { data: doc } = await supabase
       .from("clicksign_documents")

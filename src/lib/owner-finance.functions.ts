@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
@@ -73,10 +74,14 @@ export type LedgerEntry = {
   created_at: string;
 };
 
+export const parseListOwnerLedger = (i: unknown) => Scope.parse(i);
 export const listOwnerLedger = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Scope.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListOwnerLedger)
+  .handler(async ({ data, context }) => runListOwnerLedger(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListOwnerLedger = createServerOnlyFn(async (data: ReturnType<typeof parseListOwnerLedger>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const accountId = await scope(supabase, userId, data);
     const { data: rows, error } = await supabase
@@ -292,10 +297,14 @@ type LooseDoc = { id: string; name: string; size_bytes: number | null; created_a
 const BUCKET = "owner-documents";
 const MAX_BYTES = 15 * 1024 * 1024;
 
+export const parseListOwnerLooseDocs = (i: unknown) => Scope.parse(i);
 export const listOwnerLooseDocs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => Scope.parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListOwnerLooseDocs)
+  .handler(async ({ data, context }) => runListOwnerLooseDocs(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListOwnerLooseDocs = createServerOnlyFn(async (data: ReturnType<typeof parseListOwnerLooseDocs>, context: ScreenContext) => {
     const { supabase, userId } = context;
     const accountId = await scope(supabase, userId, data);
     const { data: rows, error } = await supabase

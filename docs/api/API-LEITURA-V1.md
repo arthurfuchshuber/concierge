@@ -449,6 +449,46 @@ Regras que valem para toda ação:
 - Ações que mudam o modo de operação do Airbnb, unem anúncios gêmeos ou ligam a IA por anúncio seguem a regra da tela: só o administrador pode; para os demais respondem `422` com a frase da tela.
 - `activateProperties` ativa imóveis prontos e passa a cobrar a unidade no cartão da conta: pede `account:write` + `finance:write`.
 
+### Leitura completa de cada tela (18/12/2026)
+
+Os endereços próprios acima (`/reservations`, `/calendar`, `/cleanings`, `/properties`…) são atalhos enxutos e
+estáveis. Para ler **exatamente o que a tela mostra**, com todos os campos (hóspede, telefones, horários previstos,
+repasse, prestação de contas, Dossiê inteiro, ficha completa do cadastro), use as ações abaixo. Elas rodam a mesma
+rotina da tela; campo novo na tela aparece aqui sozinho. Valores pedem `finance:read`; senhas, códigos e Wi-Fi pedem
+`access:read`. As duas escritas da tabela aceitam todos os campos do formulário da tela.
+
+| Ação | Tipo | Permissões | O que devolve ou faz |
+| --- | --- | --- | --- |
+| `listDashboardArrivalsBatch` | leitura | `reservations:read` + `finance:read` | Cartões de entrada e saída do painel (hoje, amanhã, 7 dias, todos), com hóspede, horários e repasse (conta inteira) |
+| `listConcludedArrivals` | leitura | `reservations:read` + `finance:read` | Estadias concluídas, com busca (conta inteira) |
+| `listNoShowArrivals` | leitura | `reservations:read` + `finance:read` | Reservas marcadas como Não Compareceu, com busca (conta inteira) |
+| `getOccupancyBoard` | leitura | `calendar:read` + `reservations:read` | Calendário de ocupação do painel, com hóspedes e imóveis livres (conta inteira) |
+| `getCleaningStats` | leitura | `cleanings:read` + `finance:read` | Indicadores e gráficos das limpezas no período, por prestador e imóvel |
+| `getEarliestCleaningDate` | leitura | `cleanings:read` | Data da limpeza concluída mais antiga da conta (conta inteira) |
+| `getCleaningPriceInfo` | leitura | `cleanings:read` + `finance:read` | Valor de uma limpeza, com ajuste, motivo e quem ajustou |
+| `getCleaningProviderBoard` | leitura | `cleanings:read` | Prestadores, prestador padrão de cada imóvel e limpezas direcionadas |
+| `listProvidersForProperty` | leitura | `stakeholders:read` | Prestadores da conta e quais estão vinculados a um imóvel |
+| `listBankConnections` | leitura | `banks:read` | Bancos conectados como a tela mostra: contas, saldos e lançamentos recentes (conta inteira) |
+| `listManualBlocks` | leitura | `calendar:read` | Bloqueios manuais e janelas de edição de cada imóvel (conta inteira) |
+| `listMyClicksignDocuments` | leitura | `contracts:read` | Contratos do ClickSign como a tela mostra, com links (conta inteira) |
+| `getClicksignDocumentUrl` | leitura | `contracts:read` | Link do PDF de um contrato (conta inteira) |
+| `listHandoffConversations` | leitura | `chat:read` | Filas do Atendimento como a tela mostra (conta inteira) |
+| `getHandoffConversation` | leitura | `chat:read` | Conversa completa: mensagens, hóspede, situação e quem atende |
+| `listOwnerLedger` | leitura | `finance:read` | Lançamentos de um proprietário, como a ficha mostra (conta inteira) |
+| `listOwnerLooseDocs` | leitura | `documents:read` | PDFs avulsos de um proprietário (conta inteira) |
+| `listActivePropertyOwnersForSelect` | leitura | `stakeholders:read` | Proprietários ativos, com nome e telefone (conta inteira) |
+| `listStakeholders` | leitura | `stakeholders:read` + `finance:read` | Cadastro completo de proprietários ou prestadores, com dados bancários e Pix (conta inteira) |
+| `getStakeholderDetail` | leitura | `stakeholders:read` + `finance:read` | Ficha completa de um cadastro, com eventos e atividades (conta inteira) |
+| `getOperationMode` | leitura | `integrations:read` | Modo de operação da conta (Leve ou Completo) (conta inteira) |
+| `listTasks` | leitura | `tasks:read` + `finance:read` | Pendências como a tela mostra, com custos, quem paga e relatório do prestador (conta inteira) |
+| `getPlaybook` | leitura | `properties:read` + `access:read` + `finance:read` | Dossiê completo do imóvel, inclusive dados de acesso |
+| `bulkFetchProperties` | leitura | `properties:read` + `access:read` + `finance:read` | Todos os campos editáveis de vários imóveis |
+| `listPropertiesForAccount` | leitura | `properties:read` + `access:read` | Imóveis da conta com guia, fotos, endereço e acesso (conta inteira) |
+| `getPropertyAccessInfo` | leitura | `access:read` + `properties:read` | Acesso do imóvel: portão, porta, Wi-Fi, vídeos e mídias |
+| `getQuickCredentialsData` | leitura | `access:read` + `properties:read` | Dados para o cadastro rápido de acessos de vários imóveis |
+| `createTask` | escrita | `tasks:write` + `finance:write` | Cria a pendência com todos os campos da tela (recorrência, proprietário, estadia, valor) (conta inteira) |
+| `setTaskStatus` | escrita | `tasks:write` + `finance:write` | Conclui, reabre ou cancela com a prestação de contas inteira (quem resolveu, responsável, quem pagou, diferença) |
+
 ### Atendimento
 
 | Ação | Tipo | Permissões | O que faz |

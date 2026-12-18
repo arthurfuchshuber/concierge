@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { LocationComplementInput } from "@/lib/property-location";
@@ -71,18 +72,21 @@ const clean = (v: string | null | undefined) => {
   return s ? s : null;
 };
 
-export const getPropertyAccessInfo = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
+export const parseGetPropertyAccessInfo = (i: unknown) =>
     z
       .object({
         propertyId: z.string().uuid(),
         ownerId: z.string().uuid().nullable().optional(),
         providerId: z.string().uuid().nullable().optional(),
       })
-      .parse(i),
-  )
-  .handler(async ({ data, context }): Promise<PropertyAccessInfo> => {
+      .parse(i);
+export const getPropertyAccessInfo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseGetPropertyAccessInfo)
+  .handler(async ({ data, context }) => runGetPropertyAccessInfo(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runGetPropertyAccessInfo = createServerOnlyFn(async (data: ReturnType<typeof parseGetPropertyAccessInfo>, context: ScreenContext): Promise<PropertyAccessInfo> => {
     const sb = context.supabase;
     const { accessiblePropertyIds } = await import("@/lib/dashboard.functions");
     const allowed = await accessiblePropertyIds(sb as never, data.ownerId ?? null, context.userId);

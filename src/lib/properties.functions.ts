@@ -261,10 +261,14 @@ export const listMyProperties = createServerFn({ method: "GET" })
 // acessar via `account_members` (RLS `user_can_access_property` autoriza).
 // Diferente de `adminListUserPropertiesFull`, não exige papel de admin SaaS —
 // serve para atendentes/owners convidados navegando entre contas.
+export const parseListPropertiesForAccount = (i: unknown) => z.object({ ownerId: z.string().uuid() }).parse(i);
 export const listPropertiesForAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ ownerId: z.string().uuid() }).parse(i))
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseListPropertiesForAccount)
+  .handler(async ({ data, context }) => runListPropertiesForAccount(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runListPropertiesForAccount = createServerOnlyFn(async (data: ReturnType<typeof parseListPropertiesForAccount>, context: ScreenContext) => {
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
     await enforce(context.userId, "imoveis.read");
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
@@ -419,12 +423,15 @@ const BulkListsInput = z.object({
 
 // Retorna o conteúdo atual dos guias selecionados para exibir preview
 // no popup de edição em massa (valores por guia + contagem de listas).
+export const parseBulkFetchProperties = (i: unknown) =>
+    z.object({ ids: z.array(z.string().uuid()).min(1).max(200) }).parse(i);
 export const bulkFetchProperties = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) =>
-    z.object({ ids: z.array(z.string().uuid()).min(1).max(200) }).parse(i),
-  )
-  .handler(async ({ data, context }) => {
+  .inputValidator(parseBulkFetchProperties)
+  .handler(async ({ data, context }) => runBulkFetchProperties(data, context));
+
+/** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
+export const runBulkFetchProperties = createServerOnlyFn(async (data: ReturnType<typeof parseBulkFetchProperties>, context: ScreenContext) => {
     const sb = context.supabase;
     const cols = [
       "id","name",
