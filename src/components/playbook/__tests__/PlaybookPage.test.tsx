@@ -8,6 +8,8 @@ vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => fn,
   createServerFn: () => ({ middleware: () => ({ inputValidator: () => ({ handler: () => ({}) }) }) }),
 }));
+// Capas do cabeçalho vêm do hook (H5.2 Onda 1b-1); estes testes não exercitam a foto.
+vi.mock("@/hooks/usePropertyCovers", () => ({ usePropertyCoverSets: () => new Map() }));
 vi.mock("@/lib/listing-writeback.functions", () => ({ pushListingSettingsFn: vi.fn(async () => ({ ok: true, sent: [], errors: [] })) }));
 vi.mock("@/lib/playbook.functions", () => ({
   getPlaybook: async () => ({
