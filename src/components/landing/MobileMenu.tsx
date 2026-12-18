@@ -17,7 +17,7 @@ export function MobileMenu({ onClose }: { onClose: () => void }) {
         </a>
       ))}
       <div style={{ display: "flex", gap: "10px", marginTop: "6px" }}>
-        <Link to="/auth" search={{ next: undefined }} className="pill-out" onClick={onClose}>
+        <Link to="/auth" search={{ next: "/admin" } as never} className="pill-out" onClick={onClose}>
           Entrar
         </Link>
         <a href="#contato" className="pill-in" onClick={onClose}>

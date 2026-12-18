@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T13:23:28.444Z";
+export const GENERATED_AT = "2026-12-18T13:28:00.288Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2461,6 +2461,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb-host-api.server.ts",
     "audience": [],
     "content_hash": "e8d5a1733e6e1b16090c5f0d251ead79"
+  },
+  {
+    "doc_key": "rule:destinoAoAbrirRaiz",
+    "kind": "rule",
+    "title": "Regra — destinoAoAbrirRaiz",
+    "content": "O que a raiz (\"/\") faz ao abrir (18/12/2026, ordem do titular).\n\nA raiz é SEMPRE a landing pública: nunca leva ao painel (`/admin`), nem com sessão ativa,\napp instalado ou histórico. A única troca permitida é a do hóspede: aberto como app e com\na última rota num guia (`/g/*`), volta para o guia. Qualquer outro caso devolve `null`\n(fica na landing).",
+    "source_path": "src/lib/root-entry.ts",
+    "audience": [],
+    "content_hash": "91fbced06d88fb0d07245c67c9d9726b"
   },
   {
     "doc_key": "rule:detectGuestArrivalEntry",

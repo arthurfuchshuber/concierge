@@ -35,6 +35,7 @@ import {
 } from "@/lib/offline/sw-register";
 import { idbLimparTudo } from "@/lib/offline/idb";
 import { SITE_ORIGIN, siteUrl } from "@/lib/site-url";
+import { destinoAoAbrirRaiz } from "@/lib/root-entry";
 import { currentAuthUserIdSync } from "@/lib/auth-user-sync";
 import { consumeReauthFreeze, discardWindowRestore, reauthFreezeOwner } from "@/lib/window-restore";
 
@@ -484,32 +485,21 @@ function RootComponent() {
   }, [pathname]);
 
   /**
-   * ABRIR O APP CAI NA ÚLTIMA PÁGINA USADA (19/09/2026, pedido do cliente:
-   * "toda vez que abrimos pelo app ele volta para a tela da landing").
+   * A RAIZ ("/") É SEMPRE A LANDING (18/12/2026, ordem do titular; substitui a regra de
+   * 19/09/2026 que trocava a landing pela última página do painel no app instalado).
    *
-   * O atalho salvo na área de trabalho abre sempre o endereço inicial ("/"),
-   * que é a landing. Quando a abertura veio do app instalado — pelo `?app=1`
-   * do atalho novo ou pelo modo janela nos atalhos já instalados — trocamos
-   * a landing pela última página que a pessoa estava usando. Uma vez por
-   * abertura, e nunca durante a navegação normal pelo site.
+   * O link padrão (https://conciergeia.app) abre a landing pública em 100% dos casos,
+   * com sessão ativa, app instalado ou histórico no navegador. O sistema interno só abre
+   * por `/admin` — inclusive o app da equipe, cujo `start_url` agora é `/admin`
+   * (`public/manifest.webmanifest`).
+   *
+   * ÚNICA exceção preservada: o hóspede (22/09/2026). Quem estava num guia (`/g/*`) e abre
+   * um atalho instalado na raiz volta para o guia em toda abertura; a landing mostra a
+   * amostra de outro imóvel e já confundiu uma hóspede. A decisão é pura e testada em
+   * `src/lib/root-entry.ts`.
    */
   useEffect(() => {
     if (pathname !== "/") return;
-    const destino = ultimaRota();
-    if (!destino || destino === "/" || !destino.startsWith("/")) return;
-    // Hóspede NUNCA pode parar na página inicial (22/09/2026): a landing
-    // mostra a amostra de outro imóvel, e uma hóspede do Studio 105 acabou
-    // conversando ali achando que era o guia dela. Quem estava num guia volta
-    // para o guia, em toda abertura — sem a trava de "uma vez por sessão", que
-    // era justamente o que a deixava presa na landing na segunda abertura.
-    const eraGuia = destino.startsWith("/g/");
-    let jaFez = false;
-    try {
-      jaFez = window.sessionStorage.getItem("ci-app-retomou") === "1";
-    } catch {
-      /* silent — browser storage may be restricted */
-    }
-    if (jaFez && !eraGuia) return;
     const nav = window.navigator as Navigator & { standalone?: boolean };
     const comoApp =
       new URLSearchParams(window.location.search).get("app") === "1" ||
@@ -517,15 +507,8 @@ function RootComponent() {
       (window.matchMedia?.("(display-mode: standalone)").matches ?? false) ||
       (window.matchMedia?.("(display-mode: minimal-ui)").matches ?? false) ||
       (window.matchMedia?.("(display-mode: window-controls-overlay)").matches ?? false);
-    if (!comoApp) return;
-    try {
-      window.sessionStorage.setItem("ci-app-retomou", "1");
-    } catch {
-      /* silent — browser storage may be restricted */
-    }
-    // Painel: nunca volta para a última página — a abertura cai na primeira página do menu
-    // de quem entrou (`/admin` resolve pela permissão; ver regra de 30/11/2026 abaixo).
-    window.location.replace(destino.startsWith("/admin") ? "/admin" : destino);
+    const destino = destinoAoAbrirRaiz({ pathname, ultimaRota: ultimaRota(), comoApp });
+    if (destino) window.location.replace(destino);
   }, [pathname]);
 
   /**

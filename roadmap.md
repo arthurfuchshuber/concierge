@@ -129,3 +129,11 @@
 - [x] 27 leituras de tela que só tinham atalho enxuto agora saem inteiras pela API (mesma rotina da tela).
 - [x] Pendências: criar e concluir pela API com todos os campos da tela.
 - [ ] Publicação: nada disso vale no site até o titular publicar.
+
+## Raiz sempre abre a landing (18/12/2026, ordem do titular)
+- [x] `https://conciergeia.app` (`/`) abre sempre a landing pública, com sessão ativa, app instalado ou histórico; o redirecionamento automático de `/` para `/admin` saiu do `__root.tsx`.
+- [x] Única exceção mantida: hóspede que abre o app e estava num guia (`/g/*`) volta para o guia (`src/lib/root-entry.ts`).
+- [x] App instalado da equipe (`public/manifest.webmanifest`) abre direto em `/admin`.
+- [x] Botões "Entrar" e CTAs da landing levam ao login com `next=/admin`.
+- [x] Teste de regressão: `src/routes/__tests__/landing-root-routing.test.ts`.
+- [ ] Publicação: só vale no site depois de publicar. Quem já tem o app instalado passa a abrir em `/admin` quando o navegador atualizar o manifesto (pode levar alguns dias, depende do navegador).
