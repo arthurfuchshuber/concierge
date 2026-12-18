@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T13:22:50.681Z";
+export const GENERATED_AT = "2026-12-18T14:06:21.671Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8952,7 +8952,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8d4705288afa3ec476b79119186aeb4c"
   },
   {
-    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:12159",
+    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:12225",
     "kind": "rule",
     "title": "Regra em PlaybookPage.tsx",
     "content": "DOSSIÊ SEM CAMPOS VAZIOS (24/10/2026): campo manual opcional sem valor não aparece.\nSó os campos-padrão abaixo ficam sempre visíveis; os demais entram pelo\n\"Adicionar campo\" da seção e somem de novo quando o valor é excluído.",
@@ -12444,7 +12444,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6de6c3cde4b1a6535c683e3e5b247e4c"
   },
   {
-    "doc_key": "rule:src/lib/playbook.functions.ts:3654",
+    "doc_key": "rule:src/lib/playbook.functions.ts:3542",
     "kind": "rule",
     "title": "Regra em playbook.functions.ts",
     "content": "Comodidades do anúncio PÚBLICO agrupadas pelas categorias oficiais do Airbnb (Fase 45). Só exibição na\nseção 3 do Dossiê: fica FORA de `source`/`buildPlaybook`, então não muda o que a IA lê.",
