@@ -34,7 +34,7 @@ const base = {
   ownerName: null,
   ownerPhone: null,
   ownerPhoneCountry: null,
-  imageUrl: null,
+  externalImageUrl: null,
 };
 
 const LISTINGS = [

@@ -32,8 +32,8 @@ type AirbnbAccountListing = {
   ownerName: string | null;
   ownerPhone: string | null;
   ownerPhoneCountry: string | null;
-  /** Foto de capa (mockups abnb "foto + endereço completo"): do imóvel importado ou do anúncio. */
-  imageUrl: string | null;
+  /** Foto EXTERNA do anúncio no Airbnb (og:image em cache). A foto do imóvel importado vem de `getPropertyCovers`, pelo `propertyId`. */
+  externalImageUrl: string | null;
   /** Endereço completo do imóvel já importado (anúncio solto só tem a cidade). */
   address: string | null;
 };
@@ -73,7 +73,7 @@ const NO_OWNER = {
   ownerName: null,
   ownerPhone: null,
   ownerPhoneCountry: null,
-  imageUrl: null,
+  externalImageUrl: null,
   address: null,
 };
 
@@ -82,7 +82,7 @@ async function fillLooseCovers(
   out: AirbnbAccountListing[],
   payloads: Map<string, Record<string, unknown>>,
 ) {
-  const todo = out.filter((l) => !l.imported && !l.imageUrl && !coverTried.has(l.listingId)).slice(0, 24);
+  const todo = out.filter((l) => !l.imported && !l.externalImageUrl && !coverTried.has(l.listingId)).slice(0, 24);
   if (todo.length === 0) return;
   const { fetchListingCover } = await import("@/lib/airbnb-cover.server");
   const { saveRawRecords } = await import("@/lib/channex-raw.server");
@@ -90,7 +90,7 @@ async function fillLooseCovers(
     await Promise.all(
       todo.slice(i, i + 6).map(async (l) => {
         const cover = await fetchListingCover(l.listingId).catch(() => null);
-        l.imageUrl = cover;
+        l.externalImageUrl = cover;
         if (!cover) coverTried.add(l.listingId);
         if (cover)
           await saveRawRecords([
@@ -195,7 +195,7 @@ async function loadInventory(
         propertyId: row?.property_id ?? twinOf.get(id) ?? null,
         notFound: false,
         ...NO_OWNER,
-        imageUrl: typeof m._cover === "string" ? m._cover : null,
+        externalImageUrl: typeof m._cover === "string" ? m._cover : null,
       });
     }
     // Importado que sumiu do Airbnb: só sinaliza ("Não encontrado no Airbnb"). Nunca arquiva nem apaga.
@@ -246,13 +246,12 @@ async function loadInventory(
   if (propIds.length > 0) {
     const { data: props } = await admin
       .from("properties")
-      .select("id, owner_contact_id, hero_image_url, gallery_images, address")
+      .select("id, owner_contact_id, address")
       .in("id", propIds);
     const propById = new Map((props ?? []).map((p) => [p.id, p]));
     for (const l of out) {
       const p = l.propertyId ? propById.get(l.propertyId) : undefined;
       if (!p) continue;
-      l.imageUrl = p.hero_image_url || (p.gallery_images ?? [])[0] || l.imageUrl;
       l.address = p.address ?? null;
     }
     const ownerIds = [
@@ -669,10 +668,6 @@ export type UnsyncedProperty = {
   ownerName: string | null;
   ownerPhone: string | null;
   ownerPhoneCountry: string | null;
-  /** Foto principal do imóvel (capa ou a primeira da galeria), quando existir. */
-  imageUrl: string | null;
-  /** Todas as fotos conhecidas (capa primeiro), para o app tentar a próxima se uma falhar. */
-  imageUrls: string[];
   /** Endereço completo (mockups de sincronizar: "foto + endereço completo"). */
   address: string | null;
 };
@@ -694,7 +689,7 @@ export const runListUnsyncedProperties = createServerOnlyFn(async (data: ReturnT
     const baseQ = () =>
       admin
         .from("properties")
-        .select("id, name, city, address, owner_contact_id, hero_image_url, gallery_images")
+        .select("id, name, city, address, owner_contact_id")
         .eq("owner_id", accountId)
         .is("archived_at", null);
     // "Não sincronizar este imóvel": quem foi dispensado não trava o painel nem entra no alerta.
@@ -769,13 +764,6 @@ export const runListUnsyncedProperties = createServerOnlyFn(async (data: ReturnT
           ownerName: o ? String(o.trade_name || o.name || "") || null : null,
           ownerPhone: o?.phone ?? null,
           ownerPhoneCountry: o?.phone_country ?? null,
-          imageUrl:
-            (p.hero_image_url as string | null) ||
-            ((p.gallery_images as string[] | null)?.[0] ?? null),
-          imageUrls: [
-            p.hero_image_url as string | null,
-            ...((p.gallery_images as string[] | null) ?? []),
-          ].filter((u): u is string => !!u),
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));

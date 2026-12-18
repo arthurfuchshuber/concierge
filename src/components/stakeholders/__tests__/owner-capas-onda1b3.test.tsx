@@ -150,8 +150,8 @@ describe("Importação do Airbnb (:764): ordem atual preservada", () => {
   it("O-UI-4 imóvel importado: fotos do imóvel e depois a externa; anúncio novo: só a externa", async () => {
     fresh();
     LISTINGS.list = [
-      lst({ listingId: "OLD", title: "Casa Charmosa", imported: true, propertyId: id("a"), imageUrl: "https://ext/old.jpg" }),
-      lst({ listingId: "NEW", title: "Studio Novo", imported: false, propertyId: null, imageUrl: "https://ext/new.jpg" }),
+      lst({ listingId: "OLD", title: "Casa Charmosa", imported: true, propertyId: id("a"), externalImageUrl: "https://ext/old.jpg" }),
+      lst({ listingId: "NEW", title: "Studio Novo", imported: false, propertyId: null, externalImageUrl: "https://ext/new.jpg" }),
     ];
     const props = [prop(id("a"), "Casa Charmosa")];
     wrap(<ReimportWindow open onClose={() => {}} accountProperties={props as any} ownersById={{}} owner={owner} ownerId="o1" onImported={() => {}} />);
