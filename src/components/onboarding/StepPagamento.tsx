@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 /**
  * Etapa 2 do passo a passo (board 4.1 a 5.1): Tabela de Preços → formulário do cartão no próprio cartão do
  * passo a passo (Stripe Elements + SetupIntent, sem janela avulsa e sem página da Stripe) → validação ali mesmo →
- * "Cartão de Crédito OK". Nada é cobrado aqui: a cobrança começa na ativação do 1º anúncio.
+ * "Cartão de Crédito Validado". Nada é cobrado aqui: a cobrança começa na ativação do 1º anúncio.
  */
 
 /** Faixas da tabela oficial (a 1ª faixa da vitrine é "1 a 29"; o piso de 3 fica só na regra de cobrança). */
@@ -378,6 +378,11 @@ function FormularioCartao({ onBack, onDone }: { onBack: () => void; onDone: () =
   const elementBox = "[&>*]:w-full";
   return (
     <>
+      <InfoTitle
+        title="Cartão de Crédito"
+        info="Cadastre o cartão que será usado na cobrança. Os dados são criptografados e a cobrança só começa quando você ativa o primeiro imóvel."
+        raw
+      />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <CardField icon={CreditCard} error={numberError} filled={filled.number} name="Número do cartão">
           <div ref={setNumberNode} className={elementBox} aria-label="Número do cartão" />
@@ -431,7 +436,7 @@ const BRAND: Record<string, string> = {
   jcb: "JCB",
 };
 
-/** 5.1 Cartão de Crédito OK. */
+/** 5.1 Cartão de Crédito Validado. */
 export function CartaoOk({ onContinue }: { onContinue: () => void }) {
   const pmFn = useServerFn(getAccountPaymentMethod);
   const pm = useQuery({ queryKey: ["account-payment-method"], queryFn: () => pmFn({ data: {} }) });
@@ -442,7 +447,7 @@ export function CartaoOk({ onContinue }: { onContinue: () => void }) {
     <>
       <div className="grid justify-items-center gap-3 pb-1 pt-2 text-center md:pt-4">
         <StatusBadge kind="ok" icon={Check} />
-        <InfoTitle title="Cartão de Crédito OK" short="Cartão OK" info="Nenhuma cobrança foi feita. A cobrança em seu cartão de crédito iniciará apenas quando o primeiro anúncio for ativado." raw />
+        <InfoTitle title="Cartão de Crédito Validado" short="Cartão Validado" info="Nenhuma cobrança foi feita. A cobrança em seu cartão de crédito iniciará apenas quando o primeiro anúncio for ativado." raw />
         {card?.last4 ? (
           <div className="flex items-center gap-2.5 rounded-[12px] bg-foreground/[0.05] px-3.5 py-2.5 text-[13px] font-semibold">
             <CreditCard className="size-4 shrink-0" />

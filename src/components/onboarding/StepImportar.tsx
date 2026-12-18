@@ -732,7 +732,7 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
               ) : (
                 <AlertTriangle className="size-3 shrink-0" />
               )}
-              <span className="min-w-0">{st === "ok" ? "Sincronizado" : st === "wait" ? "Sincronizando" : "Confirmação pendente"}</span>
+              <span className="min-w-0">{st === "ok" ? "Sincronizado" : st === "wait" ? "Sincronizando" : "Não recebeu as tarifas"}</span>
             </div>
           );
           return (
@@ -755,12 +755,12 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
         <div className="grid justify-items-center gap-3 pb-1 pt-2 text-center md:pt-4">
           <StatusBadge kind="falta" icon={AlertTriangle} />
           <InfoTitle
-            title="Confirmação Pendente"
-            info={`${plural(failedN, "anúncio ainda não foi confirmado", "anúncios ainda não foram confirmados")}. Confira o motivo abaixo e tente novamente.`}
+            title="Tarifas Incompletas"
+            info={`${plural(failedN, "anúncio falhou", "anúncios falharam")}. Sincronize novamente as diárias na sua ferramenta de precificação para continuar.`}
             raw
           />
           <AccountLine icon={UserRound} text={accountsLabel(state)} />
-          <InfoBox kind="falta" items={[{ icon: AlertTriangle, text: `${failedN} de ${pendingItems.length} anúncios aguardam confirmação.` }]} />
+          <InfoBox kind="falta" items={[{ icon: AlertTriangle, text: `${failedN} de ${pendingItems.length} anúncios não receberam as tarifas.` }]} />
         </div>
         {lista}
         <PrimaryButton

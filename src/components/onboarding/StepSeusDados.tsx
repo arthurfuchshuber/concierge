@@ -5,6 +5,7 @@ import { AlertTriangle, Building2, Calendar, IdCard, Loader2, Mail, Phone, Refre
 import { toast } from "sonner";
 import { HintField, LockedField, MiniSwitch, ReadonlyRows, SelectField } from "@/components/onboarding/fields";
 import { PrimaryButton } from "@/components/onboarding/ui";
+import { InfoTitle } from "@/components/ds/InfoTitle";
 import { getMyProfile, setMissingCpf, updateMyProfile } from "@/lib/profile.functions";
 import { getMyCompany, lookupMyCompany, saveMyCompany, setMyCompanyChoice } from "@/lib/company-profile.functions";
 import { TAX_REGIME_LABEL, type CompanyFieldKey, type CompanyLookupResult, type TaxRegime } from "@/lib/company-profile.shared";
@@ -256,6 +257,11 @@ export function StepSeusDados({ email, onDone }: { email: string; onDone: () => 
 
   return (
     <>
+      <InfoTitle
+        title="Seus Dados"
+        info="Informe seus dados pessoais. Se você for uma empresa, ligue a chave e preencha o CNPJ; os dados da empresa vêm da Receita Federal."
+        raw
+      />
       <div className="grid gap-3">
         <HintField icon={User} hint="Insira seu nome completo" name="Nome completo" value={name} onChange={setName} autoComplete="name" maxLength={120} />
         <div className="grid gap-3 md:grid-cols-2">

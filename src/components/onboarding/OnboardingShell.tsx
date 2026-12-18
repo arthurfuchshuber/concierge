@@ -232,7 +232,7 @@ function DeleteAccountDialog({
             onChange={(e) => setAgree(e.target.checked)}
             className="mt-0.5 size-4 shrink-0 accent-[var(--destructive)]"
           />
-          <span>Entendo que a exclusão não pode ser desfeita.</span>
+          <span>Entendo que a exclusão não poderá ser desfeita.</span>
         </label>
         <div className="grid gap-2">
           <button

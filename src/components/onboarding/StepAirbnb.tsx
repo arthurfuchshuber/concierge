@@ -53,7 +53,7 @@ export function StepAirbnb({
 }: {
   state: OnboardingState;
   onModeChosen: () => void;
-  /** Voltar da 7.1: volta ao "Cartão de Crédito OK" (5.1). */
+  /** Voltar da 7.1: volta ao "Cartão de Crédito Validado" (5.1). */
   onBack: () => void;
   /** "modo": abre direto na 7.5 (Voltar da 8.1). */
   start?: "modo" | null;
@@ -199,7 +199,7 @@ export function StepAirbnb({
             Abrir o Airbnb de novo
           </SecondaryButton>
           <SecondaryButton icon={Link2} onClick={copyAgain}>
-            Copiar link de conexão
+            Copiar link direto
           </SecondaryButton>
         </div>
       </>
@@ -229,7 +229,7 @@ export function StepAirbnb({
           }
           secondary={
             <SecondaryButton icon={Link2} onClick={() => begin(true)} loading={busy === "copy"}>
-              Copiar link de conexão
+              Copiar link direto
             </SecondaryButton>
           }
         />
@@ -401,7 +401,7 @@ export function StepAirbnb({
           }
           secondary={
             <SecondaryButton icon={Link2} onClick={() => begin(true)} loading={busy === "copy"}>
-              Copiar link de conexão
+              Copiar link direto
             </SecondaryButton>
           }
         />
