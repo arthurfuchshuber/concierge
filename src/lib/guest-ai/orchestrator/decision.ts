@@ -22,7 +22,10 @@ import {
   type GuestEta,
   type DeferredMaintenanceSignal,
   type FactCheckSignal,
+  CREDENTIAL_DECISION_STATUSES,
   CREDENTIAL_MARKER,
+  type CredentialDecision,
+  type CredentialItem,
   FORMAL_CHANGE_KINDS,
   HANDOFF_URGENCIES,
   HOSPITALITY_MILESTONES,
@@ -70,7 +73,11 @@ const V6_OPTIONAL_KEYS = ["deferredMaintenance", "factCheck"] as const;
  * `GUEST_AI_UNIT_REFS_V7` ligada; com ela desligada a cadeia exige a v6 e uma v7 vira `version_mismatch`.
  */
 const V7_KEYS = ["unitRefs", "answers"] as const;
-const KNOWN_KEYS: readonly string[] = [...TOP_KEYS, ...V2_KEYS, ...V3_KEYS, ...V4_KEYS, ...V5_KEYS, ...V6_KEYS, ...V6_OPTIONAL_KEYS, ...V7_KEYS];
+/** UX-8 v2 — contrato v8: exige TODAS as chaves v6 + esta e NENHUMA da v7 (não dependem uma da outra). */
+const V8_KEYS = ["credentialDecision"] as const;
+const KNOWN_KEYS: readonly string[] = [...TOP_KEYS, ...V2_KEYS, ...V3_KEYS, ...V4_KEYS, ...V5_KEYS, ...V6_KEYS, ...V6_OPTIONAL_KEYS, ...V7_KEYS, ...V8_KEYS];
+/** Limites da v8 (fonte única para o parser e a descrição do formato). */
+export const CREDENTIAL_DECISION_LIMITS = { maxItems: 6, extraIdPattern: /^x[0-9a-f]{6}$/ } as const;
 const UNIT_REF_KEYS = ["ref", "unit", "use", "period", "echo"] as const;
 const UNIT_PERIOD_KEYS = ["checkin", "checkout"] as const;
 const UNIT_ECHO_KEYS = ["message", "quote"] as const;
@@ -145,6 +152,7 @@ export const DECISION_PARSE_ERRORS = [
   "invalid_milestone_quote",
   // Etapa 2.1B · Fase 2 (v7)
   "invalid_unit_refs",
+  "invalid_credential_decision",
   "invalid_answers",
 ] as const;
 export type DecisionParseErrorCode = (typeof DECISION_PARSE_ERRORS)[number];
@@ -159,6 +167,7 @@ export type DecisionField =
   | (typeof V6_KEYS)[number]
   | (typeof V6_OPTIONAL_KEYS)[number]
   | (typeof V7_KEYS)[number]
+  | (typeof V8_KEYS)[number]
   | null;
 
 export interface DecisionParseError {
@@ -293,6 +302,42 @@ function parseFactCheck(v: unknown): FactCheckSignal | null {
 }
 
 /**
+ * v8: `credentialDecision`. Só FORMA: chaves exatas, `status` do enum, itens do tipo certo, `extra` com id do padrão do
+ * catálogo, `includeAccessInstructions` booleano. Itens repetidos são deduplicados (ordem preservada). A coerência
+ * (deliver sem itens, ask/none com itens, item que não existe) é da AUTORIDADE, nunca do parser. `null` = inválido.
+ */
+const CREDENTIAL_DECISION_KEYS = ["status", "items", "includeAccessInstructions"] as const;
+function parseCredentialDecision(v: unknown): CredentialDecision | null {
+  if (!isObj(v) || !exactKeys(v, CREDENTIAL_DECISION_KEYS)) return null;
+  const status = v["status"];
+  if (!inEnum(status, CREDENTIAL_DECISION_STATUSES)) return null;
+  const items = v["items"];
+  if (!Array.isArray(items) || items.length > CREDENTIAL_DECISION_LIMITS.maxItems) return null;
+  if (typeof v["includeAccessInstructions"] !== "boolean") return null;
+  const out: CredentialItem[] = [];
+  const seen = new Set<string>();
+  for (const it of items) {
+    if (!isObj(it)) return null;
+    const t = it["type"];
+    let item: CredentialItem;
+    if (t === "wifi" || t === "lock" || t === "gate" || t === "pin") {
+      if (!exactKeys(it, ["type"])) return null;
+      item = { type: t };
+    } else if (t === "extra") {
+      if (!exactKeys(it, ["type", "id"])) return null;
+      const id = it["id"];
+      if (typeof id !== "string" || !CREDENTIAL_DECISION_LIMITS.extraIdPattern.test(id)) return null;
+      item = { type: "extra", id };
+    } else return null;
+    const key = item.type === "extra" ? `extra:${item.id}` : item.type;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return { status, items: out, includeAccessInstructions: v["includeAccessInstructions"] };
+}
+
+/**
  * v7: `unitRefs`. Chaves exatas, `ref` único, `use` do enum, período e eco exatos. Coerência entre papel, handle,
  * período, eco e texto é do validador v7 (`validation/unit-refs-v7.ts`), nunca do parser. `null` = inválido.
  */
@@ -367,6 +412,8 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
   const v5Present = V5_KEYS.filter((k) => has(raw, k)).length;
   const v6Present = V6_KEYS.filter((k) => has(raw, k)).length;
   const v7Present = V7_KEYS.filter((k) => has(raw, k)).length;
+  const v8Present = V8_KEYS.filter((k) => has(raw, k)).length;
+  if (v8Present > 0 && (v7Present > 0 || v6Present !== V6_KEYS.length || v5Present !== V5_KEYS.length)) return fail("mixed_version", "credentialDecision");
   if (
     (v2Present > 0 && v2Present < V2_KEYS.length) ||
     (v3Present > 0 && v2Present !== V2_KEYS.length) ||
@@ -380,7 +427,7 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
       V2_KEYS.find((k) => !has(raw, k)) ?? V3_KEYS.find((k) => !has(raw, k)) ?? V4_KEYS.find((k) => !has(raw, k)) ?? V5_KEYS.find((k) => !has(raw, k)) ?? V6_KEYS.find((k) => !has(raw, k)) ?? V7_KEYS.find((k) => !has(raw, k)) ?? null,
     );
   }
-  const version: DecisionContractVersion = v7Present ? 7 : v6Present ? 6 : v5Present ? 5 : v4Present ? 4 : v3Present ? 3 : v2Present ? 2 : 1;
+  const version: DecisionContractVersion = v8Present ? 8 : v7Present ? 7 : v6Present ? 6 : v5Present ? 5 : v4Present ? 4 : v3Present ? 3 : v2Present ? 2 : 1;
   if (options.expectVersion !== undefined && options.expectVersion !== version) return fail("version_mismatch");
 
   // Coerência (ex.: `silence` numa v1, que sempre significa responder) é do Validator, não do parser.
@@ -454,6 +501,12 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
     answers = [...new Set(a)];
   }
 
+  let credentialDecision: CredentialDecision | undefined;
+  if (version === 8) {
+    credentialDecision = parseCredentialDecision(raw["credentialDecision"]) ?? undefined;
+    if (!credentialDecision) return fail("invalid_credential_decision", "credentialDecision");
+  }
+
   const decision: ModelDecision = {
     strategy: raw["strategy"],
     reply: raw["reply"].trim(),
@@ -474,6 +527,7 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
     ...(guestEtas ? { guestEtas, milestoneQuote: milestoneQuote ?? null } : {}),
     ...(version >= 6 ? { visualDiagnosis, deferredMaintenance, factCheck } : {}),
     ...(version === 7 ? { unitRefs, answers } : {}),
+    ...(credentialDecision ? { credentialDecision } : {}),
   };
   return { ok: true, decision, version };
 }
@@ -557,6 +611,21 @@ Listas com no máximo ${DECISION_LIMITS.listMaxItems} itens.`;
  * Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas
  * constantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.
  */
+/**
+ * UX-8 v2 — descrição do formato v8 (SÓ com a chave ligada): a v6 inteira, com a regra das credenciais trocada, mais
+ * `credentialDecision`. A v6 (`DECISION_FORMAT_SPEC`) não muda.
+ */
+export const DECISION_FORMAT_SPEC_V8 = DECISION_FORMAT_SPEC.replace(
+  / \(com "would_deliver", escreva [^)]*\),\n "commitments"/,
+  ` (coerente com credentialDecision: "would_deliver" se e somente se credentialDecision.status for "deliver"; nesse caso escreva ${CREDENTIAL_MARKER} uma única vez no ponto da resposta; nunca escreva códigos ou senhas),
+ "commitments"`,
+).replace(
+  /\}\nListas com no máximo/,
+  `,
+ "credentialDecision": {"status": ${q(CREDENTIAL_DECISION_STATUSES)}, "items": [{"type": "wifi"|"lock"|"gate"|"pin"} ou {"type": "extra", "id": id do catalogo_de_credenciais}] (até ${CREDENTIAL_DECISION_LIMITS.maxItems}, só itens que o catálogo lista; vazio quando status não for "deliver"), "includeAccessInstructions": boolean (true só se o hóspede precisa do procedimento de acesso agora)}
+Listas com no máximo`,
+);
+
 export const DECISION_FORMAT_SPEC_V7 = DECISION_FORMAT_SPEC.replace(
   /\}\nListas com no máximo/,
   `,

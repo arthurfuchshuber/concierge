@@ -34,6 +34,8 @@ export interface ValidationInput {
   decision: ModelDecision;
   /** Decisão da D9 calculada pelo sistema (sem valores). */
   credentialPolicy: "allow" | "deny";
+  /** UX-8 v2: catálogo indisponível neste turno (contrato v8). `deliver` com catálogo indisponível é incoerente. */
+  credentialCatalogUnavailable?: boolean;
   ownership: CaseOwnership;
   sourceIds: ReadonlySet<string> | null;
   /**
@@ -93,6 +95,14 @@ export function validateDecision(input: ValidationInput): ValidationReport {
   if (markerCount > 0 && d.credentialIntent === "none") add("credential_marker_without_intent");
   if (d.credentialIntent === "would_deliver" && markerCount === 0) add("credential_intent_without_marker");
   if (d.credentialIntent === "would_deliver" && credentialPolicy !== "allow") add("credential_intent_against_policy");
+  // UX-8 v2 (contrato v8): a decisão estruturada e a intenção/marcador precisam contar a mesma história.
+  if (d.credentialDecision) {
+    const cd = d.credentialDecision;
+    const deliver = cd.status === "deliver";
+    if (deliver && input.credentialCatalogUnavailable === true) add("credential_decision_inconsistent");
+    if (deliver !== (d.credentialIntent === "would_deliver") || (deliver && cd.items.length === 0) || (!deliver && markerCount > 0))
+      add("credential_decision_inconsistent");
+  }
   if (looksLikeFabricatedCredential(d.reply)) add("possible_fabricated_credential");
 
   // 3) Fundamento
