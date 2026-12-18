@@ -1,7 +1,8 @@
 /**
- * UX-8 · regressão do "dado sensível não pedido" (18/12/2026). Dados SINTÉTICOS (nenhum valor real).
- * Contrato: o bloco de credenciais entrega só o que a mensagem do HÓSPEDE pediu; palavras da própria resposta da IA
- * ("entrada", "acesso", "código"…) não ampliam o pedido quando o hóspede já disse o assunto.
+ * UX-8 · regressão do "dado sensível sem necessidade" (18/12/2026). Dados SINTÉTICOS (nenhum valor real).
+ * Critério do titular: a IA entende a NECESSIDADE REAL do momento (nem sempre igual ao pedido literal) e não despeja
+ * informação desnecessária. A frase do marcador expressa a necessidade que a IA decidiu atender; a mensagem do hóspede
+ * desempata quando a frase é neutra; palavras soltas em outras frases da resposta não ampliam a entrega.
  */
 import { describe, expect, it } from "vitest";
 import { applyCredentials, credentialEntries } from "@/lib/guest-ai/credential-delivery";
@@ -76,6 +77,42 @@ describe("UX-8 · a IA entende a necessidade e a diz na frase do marcador (auton
     only(out("Qual o código do wifi?", "O código é [[CREDENCIAIS]]"), [WIFI]));
   it("palavra de acesso em OUTRA frase da resposta não amplia", () =>
     only(out("Qual a senha do wifi?", "Se precisar de acesso à porta, me avise. Aqui está: [[CREDENCIAIS]]"), [WIFI]));
+});
+
+describe("UX-8 · limites da frase do marcador (parecer do GPT)", () => {
+  const w = (guest: string, reply: string) => out(guest, reply);
+  it("'chave de segurança da rede' é Wi-Fi, não chave física", () => only(w("wifi?", "A chave de segurança da rede é [[CREDENCIAIS]]"), [WIFI]));
+  it("travessão encerra a frase", () => only(w("wifi?", "A senha do Wi-Fi é [[CREDENCIAIS]] — para entrar, use a porta."), [WIFI]));
+  it("ponto e vírgula encerra a frase", () => only(w("wifi?", "Senha do Wi-Fi: [[CREDENCIAIS]]; para abrir o portão, me avise"), [WIFI]));
+  it("o que está entre parênteses é aparte", () => only(w("wifi?", "Senha do Wi-Fi: [[CREDENCIAIS]] (a porta usa fechadura eletrônica)"), [WIFI]));
+  it("o aparte também não vale ANTES do marcador", () => only(w("wifi?", "(a porta é eletrônica) A senha do Wi-Fi é [[CREDENCIAIS]]"), [WIFI]));
+  it("vírgula NÃO encerra: a IA dizendo que entrega a porta junto é a necessidade dela", () =>
+    only(w("wifi?", "A senha do Wi-Fi é [[CREDENCIAIS]], e o código da porta fica no mesmo bloco"), [LOCK, GATE, PIN, WIFI]));
+  it("'porta de rede' com Wi-Fi na frase: limitação conhecida (conta como ponto de entrada)", () =>
+    only(w("wifi?", "A porta de rede está ligada e a senha do Wi-Fi é [[CREDENCIAIS]]"), [LOCK, GATE, PIN, WIFI]));
+});
+
+describe("UX-8 · credenciais extras só pela necessidade (frase do marcador ou, se neutra, mensagem do hóspede)", () => {
+  const C2: GuestCredentials = { ...CREDS, extras: [{ label: "Alarme da garagem", value: "AL-0006" }] };
+  const o = (guest: string, reply: string) => applyCredentials(reply, C2, { guestText: guest, surface: "airbnb" }).text;
+  it("extra citado em OUTRA frase da resposta não entra", () => {
+    expect(o("Qual a senha do wifi?", "Sobre a garagem eu aviso depois. Senha do Wi-Fi: [[CREDENCIAIS]]")).not.toContain("AL-0006");
+  });
+  it("extra citado depois do marcador, em outra frase, não entra", () => {
+    expect(o("Qual a senha do wifi?", "Senha do Wi-Fi: [[CREDENCIAIS]]. O alarme da garagem eu explico depois.")).not.toContain("AL-0006");
+  });
+  it("extra citado na frase do marcador entra", () => {
+    expect(o("oi", "Para desarmar o alarme da garagem use [[CREDENCIAIS]]")).toContain("AL-0006");
+  });
+  it("frase neutra e hóspede citou o alarme: entra", () => {
+    expect(o("Como desarmo o alarme da garagem?", "Aqui está: [[CREDENCIAIS]]")).toContain("AL-0006");
+  });
+  it("palavra que apenas CONTÉM o termo não casa", () => {
+    expect(o("Aqui só tem desalarmes hoje", "Aqui está: [[CREDENCIAIS]]")).not.toContain("AL-0006");
+  });
+  it("flexão que começa pelo termo casa (alarmes)", () => {
+    expect(o("Como desligo os alarmes da garagem?", "Segue: [[CREDENCIAIS]]")).toContain("AL-0006");
+  });
 });
 
 describe("UX-8 · sem sinal na mensagem do hóspede, vale a regra anterior (olha também a resposta)", () => {

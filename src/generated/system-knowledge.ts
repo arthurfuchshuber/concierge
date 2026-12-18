@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T15:45:42.111Z";
+export const GENERATED_AT = "2026-12-18T15:52:45.169Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -306,10 +306,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ACCESS_WITH_WIFI",
     "kind": "rule",
     "title": "Regra — ACCESS_WITH_WIFI",
-    "content": "Pedido de acesso físico quando o hóspede JÁ falou de Wi-Fi na mesma mensagem: só palavras que nomeiam um ponto\nde entrada. \"código\", \"senha\", \"PIN\", \"entrada\" e \"acesso\" ficam de fora (ex.: \"senha do Wi-Fi\", \"acesso à internet\").",
+    "content": "Pedido de acesso físico quando o hóspede JÁ falou de Wi-Fi na mesma mensagem: só palavras que nomeiam um ponto\nde entrada. \"código\", \"senha\", \"PIN\", \"entrada\", \"acesso\" e \"chave\" ficam de fora (ex.: \"senha do Wi-Fi\", \"acesso à internet\",\n\"chave de segurança da rede\"); \"chave da porta\" entra pelo \"porta\".",
     "source_path": "src/lib/guest-ai/credential-delivery.ts",
     "audience": [],
-    "content_hash": "bc78abfa11e19d891954350a9f256f79"
+    "content_hash": "eb0f41e70d27f348f34e22d00b102c48"
   },
   {
     "doc_key": "rule:ACCESS_WORDS",
@@ -4792,6 +4792,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb-account.functions.ts",
     "audience": [],
     "content_hash": "fee189785d188e0c5037350222e85248"
+  },
+  {
+    "doc_key": "rule:markerSentence",
+    "kind": "rule",
+    "title": "Regra — markerSentence",
+    "content": "Frase da resposta que contém o marcador: limites . ! ? ; travessão e quebra de linha; o que estiver entre parênteses\né aparte e não conta. \"\" sem marcador. Vírgula NÃO delimita (a IA que escreve \"Wi-Fi [[…]], e o código da porta fica\nno mesmo bloco\" está dizendo o que entrega).",
+    "source_path": "src/lib/guest-ai/credential-delivery.ts",
+    "audience": [],
+    "content_hash": "96162d52b1b8332731c83b0ceab8a4f0"
   },
   {
     "doc_key": "rule:matchProperties",

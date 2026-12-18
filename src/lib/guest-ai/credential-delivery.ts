@@ -42,23 +42,32 @@ const ACCESS = /porta|port[aã]o|cofre|cadeado|fechadura|chave|entrar|entrada|ac
 
 /**
  * Pedido de acesso físico quando o hóspede JÁ falou de Wi-Fi na mesma mensagem: só palavras que nomeiam um ponto
- * de entrada. "código", "senha", "PIN", "entrada" e "acesso" ficam de fora (ex.: "senha do Wi-Fi", "acesso à internet").
+ * de entrada. "código", "senha", "PIN", "entrada", "acesso" e "chave" ficam de fora (ex.: "senha do Wi-Fi", "acesso à internet",
+ * "chave de segurança da rede"); "chave da porta" entra pelo "porta".
  */
-const ACCESS_WITH_WIFI = /porta|port[aã]o|cofre|cadeado|fechadura|chave|entrar|lockbox/iu;
+const ACCESS_WITH_WIFI = /porta|port[aã]o|cofre|cadeado|fechadura|entrar|lockbox/iu;
 
 /** Acesso físico nomeado SEM Wi-Fi na mesma frase: pontos de entrada e "acesso"/"entrada" (não "código"/"PIN"/"senha"). */
 const ACCESS_SPECIFIC = /porta|port[aã]o|cofre|cadeado|fechadura|chave|entrar|entrada|acesso|lockbox/iu;
 
-/** Frase da resposta (limites . ! ? e quebra de linha) que contém o marcador; "" sem marcador. */
+/**
+ * Frase da resposta que contém o marcador: limites . ! ? ; travessão e quebra de linha; o que estiver entre parênteses
+ * é aparte e não conta. "" sem marcador. Vírgula NÃO delimita (a IA que escreve "Wi-Fi [[…]], e o código da porta fica
+ * no mesmo bloco" está dizendo o que entrega).
+ */
 function markerSentence(reply: string): string {
   const at = reply.indexOf(CREDENTIAL_MARKER);
   if (at < 0) return "";
-  const isEnd = (c: string) => c === "." || c === "!" || c === "?" || c === "\n";
+  const isEnd = (c: string) => c === "." || c === "!" || c === "?" || c === ";" || c === "\u2014" || c === "\u2013" || c === "\n";
   let start = at;
   while (start > 0 && !isEnd(reply[start - 1]!)) start -= 1;
   let end = at + CREDENTIAL_MARKER.length;
   while (end < reply.length && !isEnd(reply[end]!)) end += 1;
-  return reply.slice(start, end).split(CREDENTIAL_MARKER).join(" ");
+  return reply
+    .slice(start, end)
+    .split(CREDENTIAL_MARKER)
+    .join(" ")
+    .replace(/\([^)]*\)/g, " ");
 }
 
 /**
@@ -70,18 +79,18 @@ function markerSentence(reply: string): string {
  *     genéricos não contando como acesso quando ele falou de Wi-Fi;
  *  3. nenhuma das duas diz (vazia, "qual a senha?") ⇒ regra anterior (olha toda a resposta; sem Wi-Fi ⇒ acesso).
  */
-function wantsWifi(reply: string, guestText: string): { wifi: boolean; access: boolean } {
+function wantsWifi(reply: string, guestText: string): { wifi: boolean; access: boolean; source: "marker" | "guest" | "fallback"; sent: string } {
   const sent = markerSentence(reply);
   const sWifi = WIFI.test(sent);
   const sAccess = sWifi ? ACCESS_WITH_WIFI.test(sent) : ACCESS_SPECIFIC.test(sent);
-  if (sWifi || sAccess) return { wifi: sWifi, access: sAccess };
+  if (sWifi || sAccess) return { wifi: sWifi, access: sAccess, source: "marker", sent };
   const gWifi = WIFI.test(guestText);
   const gAccess = gWifi ? ACCESS_WITH_WIFI.test(guestText) : ACCESS.test(guestText);
-  if (gWifi || gAccess) return { wifi: gWifi, access: gAccess };
+  if (gWifi || gAccess) return { wifi: gWifi, access: gAccess, source: "guest", sent };
   const talk = `${reply.split(CREDENTIAL_MARKER).join(" ")}\n${guestText}`;
   const wifi = WIFI.test(talk);
   const access = ACCESS.test(talk);
-  return { wifi, access: access || !wifi };
+  return { wifi, access: access || !wifi, source: "fallback", sent };
 }
 
 const foldText = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -90,9 +99,10 @@ const ACCESS_PLACE = /porta|portao|cofre|cadeado|fechadura|chave|entrada|lockbox
 const LABEL_STOP = new Set(["senha", "codigo", "code", "pin", "do", "da", "de", "dos", "das", "the", "of", "para", "acesso"]);
 /** O rótulo da credencial personalizada aparece na conversa? (termos próprios do rótulo, sem "senha", "código"…) */
 function labelInTalk(label: string, talk: string): boolean {
-  const t = foldText(talk);
+  // palavra inteira (ou plural/flexão que COMEÇA pelo termo): "alarme" casa "alarmes", não "desalarmado"
+  const words = foldText(talk).split(/[^a-z0-9]+/).filter(Boolean);
   const terms = foldText(label).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !LABEL_STOP.has(w));
-  return terms.length > 0 && terms.some((w) => t.includes(w));
+  return terms.length > 0 && terms.some((w) => words.some((t) => t.startsWith(w)));
 }
 
 /** Destaque do valor por canal: negrito nativo no WhatsApp (`*x*`), Markdown no guia (`**x**`), limpo no Airbnb. */
@@ -108,9 +118,13 @@ export function credentialEntries(
   ctx: { reply: string; guestText?: string },
 ): { items: Array<{ label: string; value: string }>; instructions: string | null } {
   if (!creds) return { items: [], instructions: null };
-  const talk = `${ctx.reply.split(CREDENTIAL_MARKER).join(" ")}\n${ctx.guestText ?? ""}`;
   const want = wantsWifi(ctx.reply, ctx.guestText ?? "");
+  // Extras (UX-8, parecer do GPT): só pela FRASE do marcador; se ela não diz o assunto, também pela mensagem do
+  // hóspede. Nunca pela resposta inteira (menção solta em outra frase não entrega nada).
+  const talk = want.source === "marker" ? want.sent : `${want.sent}\n${ctx.guestText ?? ""}`;
   const items: Array<{ label: string; value: string }> = [];
+  // Acesso físico = PACOTE (porta, portão e PIN juntos): regra atual da entrega de chegada, mantida até o titular decidir
+  // se deve ser só a credencial do ponto citado (pergunta levada a ele em 18/12/2026; parecer do GPT, item D).
   if (want.access) {
     if (creds.lockCode) items.push({ label: "Código da Porta", value: creds.lockCode });
     if (creds.gateCode) items.push({ label: "Código do Portão", value: creds.gateCode });
