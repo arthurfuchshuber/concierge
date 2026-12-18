@@ -248,21 +248,71 @@ export const runGetProviderRoute = createServerOnlyFn(async (data: ReturnType<ty
     if (!a || !b) return { polyline: null };
     try {
       const { gatewayFetch } = await import("@/lib/maps.functions");
-      const q = new URLSearchParams({
-        origin: `${a.lat},${a.lng}`,
-        destination: `${b.lat},${b.lng}`,
-        mode: "driving",
+      const pt = (c: { lat: number; lng: number }) => ({ location: { latLng: { latitude: c.lat, longitude: c.lng } } });
+      // Routes API (computeRoutes): só a linha do trajeto; o Directions antigo foi descontinuado pelo Google.
+      const res = await gatewayFetch("/routes/directions/v2:computeRoutes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Goog-FieldMask": "routes.polyline.encodedPolyline" },
+        body: JSON.stringify({ origin: pt(a), destination: pt(b), travelMode: "DRIVE", routingPreference: "TRAFFIC_UNAWARE" }),
       });
-      const res = await gatewayFetch(`/maps/api/directions/json?${q.toString()}`);
       if (!res.ok) return { polyline: null };
-      const j = (await res.json()) as {
-        status?: string;
-        routes?: Array<{ overview_polyline?: { points?: string } }>;
-      };
-      return {
-        polyline: j.status === "OK" ? (j.routes?.[0]?.overview_polyline?.points ?? null) : null,
-      };
+      const j = (await res.json()) as { routes?: Array<{ polyline?: { encodedPolyline?: string } }> };
+      return { polyline: j.routes?.[0]?.polyline?.encodedPolyline ?? null };
     } catch {
       return { polyline: null };
     }
+});
+
+/**
+ * Ficha do prestador (mockups 9.5 e 9.5a, 18/12/2026): quais imóveis ele já atende e a distância por TRAJETO de carro
+ * (Google Maps, Distance Matrix) da casa do prestador até cada imóvel da conta.
+ */
+export const parseListProviderProperties = (i: unknown) => z.object({ providerId: z.string().uuid() }).parse(i);
+
+export type ProviderPropertiesResult = {
+  linkedIds: string[];
+  routes: Record<string, { meters: number; minutes: number | null }>;
+};
+
+export const listProviderProperties = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseListProviderProperties)
+  .handler(async ({ data, context }) => runListProviderProperties(data, context));
+
+export const runListProviderProperties = createServerOnlyFn(async (data: ReturnType<typeof parseListProviderProperties>, context: ScreenContext): Promise<ProviderPropertiesResult> => {
+  const { supabase, userId } = context;
+  const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
+  const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId);
+  const { validCoords } = await import("@/lib/address-coords.server");
+  const [{ data: prov }, { data: links }, { data: props }] = await Promise.all([
+    supabase.from("service_providers").select("lat, lng").eq("id", data.providerId).eq("account_owner_id", accountId).maybeSingle(),
+    supabase.from("property_providers").select("property_id").eq("account_owner_id", accountId).eq("provider_id", data.providerId),
+    supabase.from("properties").select("id, lat, lng").eq("owner_id", accountId),
+  ]);
+  if (!prov) throw new Error("Prestador não encontrado.");
+  const linkedIds = (links ?? []).map((l) => l.property_id as string);
+  const routes: ProviderPropertiesResult["routes"] = {};
+  const origin = validCoords(prov.lat, prov.lng);
+  const dest = (props ?? []).flatMap((p) => {
+    const c = validCoords(p.lat, p.lng);
+    return c ? [{ id: p.id as string, ...c }] : [];
+  });
+  if (origin && dest.length > 0) {
+    try {
+      const { gatewayFetch } = await import("@/lib/maps.functions");
+      const { routeMatrixRequest, parseRouteMatrix, ROUTE_MAX_DESTINATIONS } = await import("@/lib/route-distance");
+      for (let i = 0; i < dest.length; i += ROUTE_MAX_DESTINATIONS) {
+        const part = dest.slice(i, i + ROUTE_MAX_DESTINATIONS);
+        const req = routeMatrixRequest(origin, part.map((d) => ({ lat: d.lat, lng: d.lng })), "driving");
+        const res = await gatewayFetch(req.path, { method: req.method, body: req.body, headers: req.headers });
+        if (!res.ok) continue;
+        parseRouteMatrix(await res.json(), part.length, "driving").forEach((leg, j) => {
+          if (leg) routes[part[j]!.id] = { meters: leg.meters, minutes: leg.seconds != null ? Math.max(1, Math.round(leg.seconds / 60)) : null };
+        });
+      }
+    } catch {
+      /* sem rota: o imóvel aparece sem a distância */
+    }
+  }
+  return { linkedIds, routes };
 });
