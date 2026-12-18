@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T18:21:43.578Z";
+export const GENERATED_AT = "2026-12-18T18:29:45.087Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3627,10 +3627,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:GlassPopover",
     "kind": "rule",
     "title": "Regra — GlassPopover",
-    "content": "Balão de vidro fosco que abre ao tocar na seta de uma linha do card (titular, 18/12/2026), no lugar de expandir\no card para baixo. Regras do titular:\n- fica o MAIS À DIREITA possível do botão que o abriu, pode passar da borda do card, mas NUNCA encosta na lateral\n da tela (14 px de margem);\n- anticorte: se a parte de baixo ficaria cortada, abre PARA CIMA;\n- uma coluna; com mais de 5 linhas rola, com a barra de rolagem padrão do sistema colada na lateral do balão;\n- fecha ao tocar fora, com Esc ou ao rolar a página. Um balão por vez (abrir outro fecha este).",
+    "content": "Balão de vidro fosco que abre ao tocar na seta de uma linha do card (titular, 18/12/2026), no lugar de expandir\no card para baixo. Regras do titular:\n- fica o MAIS À DIREITA possível do botão que o abriu, pode passar da borda do card, mas NUNCA encosta na lateral\n da tela nem da janela em que o card está (14 px de margem, medida dentro da janela);\n- anticorte: se a parte de baixo ficaria cortada, abre PARA CIMA;\n- uma coluna; com mais de 5 linhas rola, com a barra de rolagem padrão do sistema colada na lateral do balão;\n- fecha ao tocar fora, com Esc ou ao rolar a página. Um balão por vez (abrir outro fecha este).",
     "source_path": "src/components/ds/GlassPopover.tsx",
     "audience": [],
-    "content_hash": "e201077e31ea779585d9f9453a22d9a9"
+    "content_hash": "c7a5a6fa0eae86b1a44c03e0d8fd6e92"
   },
   {
     "doc_key": "rule:GlobalOverlayScrim",
