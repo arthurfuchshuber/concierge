@@ -346,6 +346,15 @@ function Acesso({ item, onSaved, onBack }: { item: SetupItem; onSaved: () => voi
   const lockedBox = "rounded-[14px] bg-foreground/[0.05] text-[13px] font-normal leading-[1.6] text-muted-foreground";
   return (
     <>
+      <InfoTitle
+        title="Acesso ao Imóvel"
+        info={
+          method === "portaria"
+            ? "Imóvel com portaria 24 h: o hóspede não precisa de código. Confira as instruções de check-in."
+            : "Confira como o hóspede entra no imóvel. O que veio do Airbnb fica bloqueado aqui, e os códigos só são enviados ao hóspede no dia da chegada."
+        }
+        raw
+      />
       <PropertyHead item={d} coverUrl={d.hasOwnHero ? (accessThumbs.get(d.id) ?? null) : null} />
       <div className="grid gap-2.5">
         <SecTitle title="Como o hóspede entra">{d.methodFromAirbnb ? <SyncedDot /> : null}</SecTitle>
@@ -468,7 +477,6 @@ function Checklist({
   onActivate: () => void;
   activating: boolean;
 }) {
-  const navigate = useNavigate();
   const thumbs = useThumbs([item.id]);
   const qc = useQueryClient();
   const publishFn = useServerFn(bulkUpdateProperties);
@@ -510,7 +518,7 @@ function Checklist({
       title: "Prestador de serviço",
       sub: c.limpeza ? `Limpeza com ${item.providerName || "prestador vinculado"}` : "Nenhum prestador vinculado ao imóvel",
       st: c.limpeza ? "ok" : "falta",
-      action: c.limpeza ? undefined : { label: "Vincular", run: () => void navigate({ to: "/admin/prestadores" }) },
+      action: c.limpeza ? undefined : { label: "Vincular", run: onLimpeza },
     },
     {
       key: "precos",
@@ -537,6 +545,7 @@ function Checklist({
   );
   return (
     <>
+      <InfoTitle title="Checklist da Acomodação" info="Itens que precisam estar prontos antes de ativar o imóvel. Toque em cada um para configurar." raw />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <PropertyHead item={item} coverUrl={thumbs.get(item.id) ?? null} big />
         {item.ready ? (
@@ -616,7 +625,7 @@ function Checklist({
       </div>
       {onTrocar ? (
         <WithBack onBack={onTrocar}>
-          <ButtonPair primary={ativar} secondary={<SecondaryButton outline onClick={onTrocar}>Trocar de imóvel</SecondaryButton>} />
+          <ButtonPair primary={ativar} secondary={<SecondaryButton outline onClick={onTrocar}>Próximo imóvel</SecondaryButton>} />
         </WithBack>
       ) : (
         ativar
@@ -638,6 +647,7 @@ function InfoImovel({ item, onBack }: { item: SetupItem; onBack: () => void }) {
   const thumbs = useThumbs([item.id]);
   return (
     <>
+      <InfoTitle title="Check-In e Checkout" info="Horários oficiais de entrada e saída do imóvel. O hóspede recebe esses horários nas mensagens." raw />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <PropertyHead item={item} coverUrl={thumbs.get(item.id) ?? null} big />
         {!d ? (
@@ -761,6 +771,11 @@ function PrestadorServico({ item, onBack, onConfirmed }: { item: SetupItem; onBa
 
   return (
     <>
+      {nenhum ? (
+        <InfoTitle title="Prestador de Serviço" info="Ainda não há prestador cadastrado. Cadastre o primeiro para vinculá-lo a este imóvel." raw />
+      ) : (
+        <InfoTitle title="Prestadores de Serviço" info="Escolha o serviço e o prestador que atende este imóvel. Aparecem os prestadores num raio de 10 km." raw />
+      )}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
         <PropertyHead item={item} coverUrl={thumbs.get(item.id) ?? null} big />
         {q.isLoading ? (
@@ -872,6 +887,7 @@ function FichaPrestador({ item, provider, onBack, onVincular }: { item: SetupIte
   const thumbs = useThumbs(atendidos.map((i) => i.id));
   return (
     <>
+      <InfoTitle title="Ficha do Prestador" info="Dados do prestador de serviço. Ficam visíveis só para o gestor." raw />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid size-[54px] shrink-0 place-items-center rounded-full bg-foreground/[0.06] text-[18px] font-bold">{provider.name.charAt(0).toUpperCase()}</span>
@@ -949,8 +965,8 @@ function VincularImoveis({ provider, onBack }: { provider: SetupProvider; onBack
   }
   return (
     <>
+      <InfoTitle title="Imóveis Atendidos" info="Imóveis em que este prestador atua. Marque os que ele atende." raw />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-        <SecTitle title="Imóveis Atendidos" />
         <SearchField value={q} onChange={setQ} placeholder="Buscar imóveis" />
         {pq.isLoading || items.isLoading ? (
           <p className="flex items-center justify-center gap-2 py-4 text-[12.5px] text-muted-foreground">
@@ -988,6 +1004,7 @@ function FerramentaPrecos({ item, onBack, onCalendario }: { item: SetupItem; onB
   const ok = item.checklist.precos === true;
   return (
     <>
+      <InfoTitle title="Ferramenta de Preços" info="Conecte a ferramenta que define os preços das diárias deste imóvel." raw />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <PropertyHead item={item} coverUrl={thumbs.get(item.id) ?? null} big />
         <div className="flex items-center gap-2 rounded-[12px] bg-foreground/[0.05] px-3 py-3">
@@ -1028,6 +1045,7 @@ function CalendarioDiarias({ item, onBack }: { item: SetupItem; onBack: () => vo
   const go = (delta: number) => setYm((c) => { const d = new Date(c.y, c.m + delta, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
   return (
     <>
+      <InfoTitle title="Calendário de Diárias" info="Preço de cada noite, vindo da ferramenta de precificação. Reservas e bloqueios aparecem no calendário." raw />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
         <div className="flex items-center justify-between">
           <button type="button" onClick={() => go(-1)} aria-label="Mês anterior" className="px-2 text-[16px]">‹</button>
@@ -1097,6 +1115,7 @@ function GuiaHospede({ item, onBack }: { item: SetupItem; onBack: () => void }) 
   }
   return (
     <>
+      <InfoTitle title="Guia do Hóspede" info="Prévia do guia que o hóspede recebe com as informações do imóvel." raw />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <PropertyHead item={item} coverUrl={thumbs.get(item.id) ?? null} big />
         <div className="flex items-center gap-2 rounded-[12px] bg-foreground/[0.05] px-3 py-3">
