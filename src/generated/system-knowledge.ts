@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-18T18:13:00.347Z";
+export const GENERATED_AT = "2026-12-18T18:18:51.879Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3843,10 +3843,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:GuiaHospede",
     "kind": "rule",
     "title": "Regra — GuiaHospede",
-    "content": "Guia do hóspede (mockup 9.7): situação do guia (Publicado ou Rascunho), endereço do link (clicar copia) e\n\"Visualizar guia\", que abre o guia real em outra aba. Publicar usa a mesma rotina do checklist.\nEditar o final do endereço (mockup) NÃO foi feito: trocar o endereço de um guia publicado quebra os links já\nenviados e não existe redirecionamento de endereços antigos; fica como decisão do titular.",
+    "content": "Guia do hóspede (mockup 9.7): situação do guia (Publicado ou Rascunho), endereço do link (clicar copia) e\n\"Visualizar guia\", que abre o guia real em outra aba. Publicar usa a mesma rotina do checklist.\nO final do endereço é editável (decisão do titular, 18/12): o endereço antigo continua funcionando e redireciona\npara o novo, e um endereço antigo não pode ser usado por outro guia.",
     "source_path": "src/components/onboarding/StepConfigurar.tsx",
     "audience": [],
-    "content_hash": "cf0163ef8e224744ebe9584cf3ff2d90"
+    "content_hash": "97d143da115ba5fe6b46e090f48f9731"
   },
   {
     "doc_key": "rule:GUIDE_CHAT_OPEN_EVENT",
@@ -3865,6 +3865,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guide-live.ts",
     "audience": [],
     "content_hash": "6ad9219bacabd7222325ab59403790f6"
+  },
+  {
+    "doc_key": "rule:GUIDE_SLUG_RE",
+    "kind": "rule",
+    "title": "Regra — GUIDE_SLUG_RE",
+    "content": "Troca do endereço do guia (mockup 9.7, decisão do titular de 18/12/2026): a edição é sempre liberada e o endereço\nantigo continua funcionando, redirecionando para o novo (o gatilho `properties_slug_history` grava o antigo em\n`property_slug_history` e o guia público já redireciona). Aqui entram as regras de colisão: o endereço novo não pode\nser de outro guia NEM um endereço antigo de outro guia (a migration 20261218120000 repete essa regra no banco).\nO acesso ao guia continua só com o código da reserva: nada aqui mexe em acesso.",
+    "source_path": "src/lib/guide-slug.functions.ts",
+    "audience": [],
+    "content_hash": "c30a5bbe7200afab2c131154067a2b8a"
   },
   {
     "doc_key": "rule:GuidePlace",
