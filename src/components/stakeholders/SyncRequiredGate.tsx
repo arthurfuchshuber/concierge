@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, UserRound } from "lucide-react";
@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { ClampName } from "@/components/ui/clamp-name";
 import { PropertyThumb } from "@/components/ui/property-thumb";
 import { AirbnbAccountFlow, type AirbnbFlowRequest } from "./AirbnbAccountFlow";
+import { useCoverUrlsById } from "./useCoverUrlsById";
 import { useRestorableState } from "@/lib/window-restore";
 
 /**
@@ -106,6 +107,8 @@ export function SyncRequiredGate() {
   // Só os imóveis que ainda faltam: o que já foi vinculado sai da tela na hora.
   const rows = pending;
   const left = rows.length;
+  // Fotos pelo servidor (getPropertyCovers, 15 min): um pedido com os ids únicos e ordenados dos imóveis pendentes.
+  const coverUrlsOf = useCoverUrlsById(useMemo(() => rows.map((p) => p.id), [rows]));
 
   const info = (p: UnsyncedProperty) => ({
     id: p.id,
@@ -115,8 +118,6 @@ export function SyncRequiredGate() {
     ownerName: p.ownerName,
     ownerPhone: p.ownerPhone,
     ownerPhoneCountry: p.ownerPhoneCountry,
-    imageUrl: p.imageUrl,
-    imageUrls: p.imageUrls,
   });
   // Contas do Airbnb conectadas (informativo). Mesma chave de cache do fluxo de sincronização.
   const qc = useQueryClient();
@@ -271,8 +272,8 @@ export function SyncRequiredGate() {
                     className="flex items-center gap-3 rounded-md bg-foreground/[0.03] p-2.5 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_8%,transparent)]"
                   >
                     <PropertyThumb
-                      src={cur.imageUrl}
-                      fallbacks={cur.imageUrls}
+                      src={coverUrlsOf(cur.id)[0] ?? null}
+                      fallbacks={coverUrlsOf(cur.id).slice(1)}
                       className="size-[34px] rounded-[6px]"
                     />
                     <div className="grid min-w-0 flex-1 gap-1">

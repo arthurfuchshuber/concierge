@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   },
 }));
 
+// Fotos do imóvel vêm do hook (H5.2 Onda 1b-4); este teste só cobre a abertura da janela.
+vi.mock("@/hooks/usePropertyCovers", () => ({ usePropertyCoverSets: () => new Map() }));
 vi.mock("../useUnsyncedProperties", () => ({ useUnsyncedProperties: () => state.hook }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
 vi.mock("@/lib/airbnb-account.functions", () => ({
@@ -38,8 +40,6 @@ const P = (id: string, name: string) => ({
   ownerName: "Livia",
   ownerPhone: null,
   ownerPhoneCountry: null,
-  imageUrl: null,
-  imageUrls: [],
 });
 const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const wrap = (ui: ReactElement) => <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;

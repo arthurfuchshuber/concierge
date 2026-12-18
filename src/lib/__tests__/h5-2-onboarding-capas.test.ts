@@ -41,8 +41,8 @@ describe("Telas", () => {
     expect([...imp.matchAll(/pendingThumb\(p\.propertyId\)/g)].length).toBe(3);
     expect(imp).not.toMatch(/src=\{p\.imageUrl\}/);
   });
-  it("StepImportar: a foto externa do inventário (Listing.imageUrl) permanece", () => {
-    expect(imp).toMatch(/src=\{l\.imageUrl\}/);
+  it("StepImportar: a foto externa do inventário (Listing.externalImageUrl) permanece", () => {
+    expect(imp).toMatch(/src=\{l\.externalImageUrl\}/);
   });
   it("O-DOC documentação atualizada", () => {
     expect(doc).toMatch(/getAccessSetup[^\n]*hasOwnHero/);
