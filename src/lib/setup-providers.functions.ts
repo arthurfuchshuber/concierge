@@ -270,3 +270,56 @@ export const runGetProviderRoute = createServerOnlyFn(async (data: ReturnType<ty
       return { polyline: null };
     }
 });
+
+/**
+ * Ficha do prestador (mockups 9.5 e 9.5a, 18/12/2026): quais imóveis ele já atende e a distância por TRAJETO de carro
+ * (Google Maps, Distance Matrix) da casa do prestador até cada imóvel da conta.
+ */
+export const parseListProviderProperties = (i: unknown) => z.object({ providerId: z.string().uuid() }).parse(i);
+
+export type ProviderPropertiesResult = {
+  linkedIds: string[];
+  routes: Record<string, { meters: number; minutes: number | null }>;
+};
+
+export const listProviderProperties = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseListProviderProperties)
+  .handler(async ({ data, context }) => runListProviderProperties(data, context));
+
+export const runListProviderProperties = createServerOnlyFn(async (data: ReturnType<typeof parseListProviderProperties>, context: ScreenContext): Promise<ProviderPropertiesResult> => {
+  const { supabase, userId } = context;
+  const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
+  const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId);
+  const { validCoords } = await import("@/lib/address-coords.server");
+  const [{ data: prov }, { data: links }, { data: props }] = await Promise.all([
+    supabase.from("service_providers").select("lat, lng").eq("id", data.providerId).eq("account_owner_id", accountId).maybeSingle(),
+    supabase.from("property_providers").select("property_id").eq("account_owner_id", accountId).eq("provider_id", data.providerId),
+    supabase.from("properties").select("id, lat, lng").eq("owner_id", accountId),
+  ]);
+  if (!prov) throw new Error("Prestador não encontrado.");
+  const linkedIds = (links ?? []).map((l) => l.property_id as string);
+  const routes: ProviderPropertiesResult["routes"] = {};
+  const origin = validCoords(prov.lat, prov.lng);
+  const dest = (props ?? []).flatMap((p) => {
+    const c = validCoords(p.lat, p.lng);
+    return c ? [{ id: p.id as string, ...c }] : [];
+  });
+  if (origin && dest.length > 0) {
+    try {
+      const { gatewayFetch } = await import("@/lib/maps.functions");
+      const { distanceMatrixPath, parseDistanceMatrix, ROUTE_MAX_DESTINATIONS } = await import("@/lib/route-distance");
+      for (let i = 0; i < dest.length; i += ROUTE_MAX_DESTINATIONS) {
+        const part = dest.slice(i, i + ROUTE_MAX_DESTINATIONS);
+        const res = await gatewayFetch(distanceMatrixPath(origin, part.map((d) => ({ lat: d.lat, lng: d.lng })), "driving"));
+        if (!res.ok) continue;
+        parseDistanceMatrix(await res.json(), part.length, "driving").forEach((leg, j) => {
+          if (leg) routes[part[j]!.id] = { meters: leg.meters, minutes: leg.seconds != null ? Math.max(1, Math.round(leg.seconds / 60)) : null };
+        });
+      }
+    } catch {
+      /* sem rota: o imóvel aparece sem a distância */
+    }
+  }
+  return { linkedIds, routes };
+});
