@@ -125,6 +125,25 @@ describe("O-MCP get_property", () => {
     expect(p.lock_media_set).toBe(false);
   });
 
+  it("O-MCP-7b *_set só é true com referência reconhecida e válida (nada de texto solto, http, storage malformado)", async () => {
+    state.rows = {
+      p1: base({
+        brand_logo_url: "storage://outro-bucket/x.png",
+        checkin_media: [{ url: "", caption: "foto da porta" }],
+        gate_media: [{ url: "http://a0.muscache.com/x.jpg" }],
+        lock_media: [{ legenda: "so texto" }, { url: "storage://property-images/owner/l.jpg" }],
+      }),
+    };
+    const p = (await run({ id: ID })).structuredContent!.property;
+    expect([p.brand_logo_url_set, p.checkin_media_set, p.gate_media_set, p.lock_media_set]).toEqual([false, false, false, true]);
+  });
+
+  it("O-MCP-7c campo ausente, nulo, objeto vazio ou string em branco = false", async () => {
+    state.rows = { p1: base({ brand_logo_url: "   ", checkin_media: {}, gate_media: undefined, lock_media: null }) };
+    const p = (await run({ id: ID })).structuredContent!.property;
+    expect([p.brand_logo_url_set, p.checkin_media_set, p.gate_media_set, p.lock_media_set]).toEqual([false, false, false, false]);
+  });
+
   it("O-MCP-1/5/22 sem userId = erro; userId vindo de argumento é ignorado", async () => {
     const r = await run({ id: ID, userId: "owner", onBehalfOf: "owner" }, ctx(null));
     expect(r.isError).toBe(true);

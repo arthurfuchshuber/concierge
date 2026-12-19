@@ -3,6 +3,7 @@
 // acesso físico só informam se existem (booleanos). Só servidor. A identidade vem do contexto do MCP, nunca de argumento.
 import {
   callerFromMcpCredential,
+  parseImageReference,
   resolvePropertyImages,
   type ImageResolverPorts,
 } from "./property-image-resolver.server";
@@ -28,11 +29,12 @@ const EMPTY: McpPropertyImages = {
   lock_media_set: null,
 };
 
-function present(v: unknown): boolean {
-  if (typeof v === "string") return v.trim().length > 0;
-  if (Array.isArray(v)) return v.some(present);
-  if (v && typeof v === "object") return Object.values(v as Record<string, unknown>).some(present);
-  return false;
+// Indicador de presença: existe ao menos uma referência de mídia RECONHECIDA e válida (mesmo analisador do resolvedor).
+// Texto solto (legenda, descrição), URL insegura, storage:// malformado ou campo vazio não contam.
+function present(v: unknown, origin: string): boolean {
+  const leaves: Leaf[] = [];
+  collectLeaves(v, ["v"], leaves);
+  return leaves.some((l) => parseImageReference(l.value, origin) !== null);
 }
 
 async function canSee(userId: string, ownerId: string, propertyId: string, ports: ImageResolverPorts) {
@@ -66,10 +68,10 @@ export async function resolveMcpPropertyImages(
         .eq("id", propertyId)
         .maybeSingle();
       if (!r.error && r.data) {
-        out.brand_logo_url_set = present(r.data.brand_logo_url);
-        out.checkin_media_set = present(r.data.checkin_media);
-        out.gate_media_set = present(r.data.gate_media);
-        out.lock_media_set = present(r.data.lock_media);
+        out.brand_logo_url_set = present(r.data.brand_logo_url, deps.ports.supabaseOrigin);
+        out.checkin_media_set = present(r.data.checkin_media, deps.ports.supabaseOrigin);
+        out.gate_media_set = present(r.data.gate_media, deps.ports.supabaseOrigin);
+        out.lock_media_set = present(r.data.lock_media, deps.ports.supabaseOrigin);
       }
     }
   } catch {
