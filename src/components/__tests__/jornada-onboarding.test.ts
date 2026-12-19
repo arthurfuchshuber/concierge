@@ -159,5 +159,30 @@ describe("Board 14/12 — Voltar, aviso do Airbnb e formulários sem título", (
     expect(src("StepSeusDados.tsx")).not.toContain('title="Seus Dados"');
     expect(src("StepPagamento.tsx")).not.toContain('title="Cartão de Crédito"');
     expect(src("StepConfigurar.tsx")).not.toContain("Acesso do Hóspede ao Imóvel");
+    expect(src("StepConfigurar.tsx")).not.toContain('title="Acesso ao Imóvel"');
+  });
+});
+
+describe("Voltar nunca perde o que foi feito (titular, 16/12) — 8.1 → 7.5", () => {
+  const src = readFileSync(resolve(__dirname, "../onboarding/StepImportar.tsx"), "utf8");
+  const mig = readFileSync(
+    resolve(__dirname, "../../../supabase/migrations/20261218210000_versiona_guarda_ativacao_cobranca.sql"),
+    "utf8",
+  );
+  it("anúncios marcados, proprietário e gêmeos começam do rascunho guardado e são salvos a cada mudança", () => {
+    expect(src).toContain("React.useState<string[]>(draft.picked)");
+    expect(src).toContain("React.useState(draft.general)");
+    expect(src).toContain("React.useState<Record<string, string>>(draft.exceptions)");
+    expect(src).toContain("React.useState<Record<string, string>>(draft.twinOf)");
+    expect(src).toContain("saveImportDraft({ picked, general, exceptions, twinOf })");
+  });
+  it("o rascunho só some depois da importação concluída e só guarda anúncios ainda disponíveis", () => {
+    expect(src.indexOf("clearImportDraft();")).toBeGreaterThan(src.indexOf("const r = await importFn("));
+    expect(src).toContain("c.filter((id) => ok.has(id))");
+  });
+  it("guarda da ativação de cobrança versionado sem recriar o que já existe em produção", () => {
+    expect(mig).toContain("4a47dfcd44414f31b67feb01f727b3b2");
+    expect(mig).toContain("IF NOT EXISTS");
+    expect(mig).toContain("BEFORE UPDATE OF activated_at ON public.properties");
   });
 });

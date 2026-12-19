@@ -32,8 +32,9 @@ const RAW = /\[\[|\]\]|\{\{|\}\}/;
 describe("[[CREDENCIAIS]] · troca pela credencial real autorizada", () => {
   it("CASO RENAN: o marcador vira o código real do cofre (Airbnb: texto limpo) e nunca aparece cru", () => {
     const r = resolveOutboundText("Seguem os dados de acesso: [[CREDENCIAIS]] Qualquer coisa, me chama aqui!", ctx({ guestText: "Não consigo abrir o cofre" }));
-    expect(r.text).toContain("Código da Porta: 2610");
-    expect(r.text).toContain("Código do Portão: 4455");
+    expect(r.text).toContain("O código da porta é 2610.");
+    expect(r.text).toContain("O código do portão é 4455.");
+    expect(r.text).not.toMatch(/Código da Porta:|Código do Portão:/);
     expect(r.text).toContain("O cofre fica à direita da porta.");
     expect(r.text).not.toContain("**");
     expect(r.text).not.toMatch(RAW);
@@ -199,7 +200,7 @@ describe("[[CREDENCIAIS]] · pontuação e formatação no canal (caso Carolina)
 
   it("com quebras: 'O acesso é\\n\\n[[CREDENCIAIS]].\\n\\nQualquer dúvida me avise.' sai sem ponto flutuante", () => {
     const r = resolveOutboundText("O acesso é\n\n[[CREDENCIAIS]].\n\nQualquer dúvida me avise.", ctx({ guestText: "cheguei" }));
-    expect(r.text).toBe("O acesso é:\nCódigo da Porta: 2610\nCódigo do Portão: 4455\n\nQualquer dúvida me avise.");
+    expect(r.text).toBe("O acesso é:\nO código da porta é 2610. O código do portão é 4455.\n\nQualquer dúvida me avise.");
   });
 
   it("Airbnb: credenciais injetadas sem '• ', sem '**' e sem linhas órfãs; valores intactos", () => {
@@ -207,21 +208,22 @@ describe("[[CREDENCIAIS]] · pontuação e formatação no canal (caso Carolina)
     const r = resolveOutboundText("Seguem os dados [[CREDENCIAIS]] , qualquer coisa me chama.", ctx({ credentials: weird, guestText: "qual a senha do wifi e da porta?" }));
     expect(r.text).not.toMatch(/•|\*\*/);
     expect(r.text).not.toMatch(ORPHAN);
-    expect(r.text).toContain("Senha do Wi-Fi: _casa*praia_");
-    expect(r.text).toMatch(/^Seguem os dados:\nCódigo/);
+    expect(r.text).toContain("A senha do Wi-Fi é _casa*praia_.");
+    expect(r.text).toMatch(/^Seguem os dados:\nO código da porta é/);
   });
 
   it("WhatsApp e guia mantêm a lista; frase terminada em ponto não ganha ':'", () => {
     const wa = resolveOutboundText("Aqui estão os dados. [[CREDENCIAIS]] Boa estadia!", ctx({ surface: "whatsapp", guestText: "cheguei" }));
-    expect(wa.text).toContain("• Código da Porta: *2610*");
-    expect(wa.text).toMatch(/^Aqui estão os dados\.\n\n•/);
+    expect(wa.text).toContain("O código da porta é *2610*.");
+    expect(wa.text).not.toContain("• ");
+    expect(wa.text).toMatch(/^Aqui estão os dados\.\n\nO código da porta é/);
     expect(wa.text).not.toMatch(ORPHAN);
   });
 
   it("marcador no início e pontuação solta em qualquer ponto nunca viram linha própria", () => {
     const r = applyCredentials("[[CREDENCIAIS]]!\n\n.\n\nAté logo.", CREDS, { surface: "airbnb", guestText: "cheguei" });
     expect(r.text).not.toMatch(ORPHAN);
-    expect(r.text.startsWith("Código da Porta: 2610")).toBe(true);
+    expect(r.text.startsWith("O código da porta é 2610.")).toBe(true);
     expect(r.text.endsWith("Até logo.")).toBe(true);
   });
 });
@@ -258,17 +260,17 @@ describe("[[CREDENCIAIS]] · entrega fluida de UMA credencial (caso Studio 103 /
   });
   it("várias credenciais (cofre + portão) continuam listadas com rótulo, sem repetir 'código: Código…'", () => {
     const r = applyCredentials("Para entrar, utilize o código [[CREDENCIAIS]]. Boa estadia!", CREDS, { surface: "airbnb", guestText: "cheguei" });
-    expect(r.text).toBe("Para entrar, utilize os dados abaixo:\nCódigo da Porta: 2610\nCódigo do Portão: 4455\n\nBoa estadia!");
+    expect(r.text).toBe("Para entrar, utilize os dados abaixo:\nO código da porta é 2610. O código do portão é 4455.\n\nBoa estadia!");
     expect(r.text).not.toMatch(REPEAT);
   });
   it("introdução genérica continua com a lista rotulada, mesmo com uma credencial só", () => {
     expect(applyCredentials("Seguem os dados de acesso: [[CREDENCIAIS]]", LOCK, { surface: "airbnb", guestText: "cheguei" }).text).toBe(
-      "Seguem os dados de acesso:\nCódigo da Porta: 2610",
+      "Seguem os dados de acesso:\nO código da porta é 2610.",
     );
   });
   it("com o procedimento completo (pergunta como entrar) a entrega continua em bloco", () => {
     const r = applyCredentials("Para abri-lo, utilize o código [[CREDENCIAIS]].", LOCK, { surface: "airbnb", guestText: "como abro o cofre?" });
-    expect(r.text).toContain("Código da Porta: 2610");
+    expect(r.text).toContain("O código da porta é 2610.");
     expect(r.text).toContain("O cofre fica à direita.");
   });
 });

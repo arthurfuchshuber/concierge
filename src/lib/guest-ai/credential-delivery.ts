@@ -15,10 +15,22 @@
  *  - rede de segurança final (`stripCredentialMarker`): nenhuma variação do marcador sai para o canal.
  * Nada aqui vai para log; os valores só existem no texto devolvido ao canal.
  */
+import { withoutPlaceholderValues } from "@/lib/guest-ai/credential-value";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import type { GuestCredentials, GuestSurface } from "@/lib/guest-ai/types";
 import type { CredentialDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import { authorizeCredentialDecision } from "@/lib/guest-ai/credential-authority";
+
+/**
+ * Frase neutra por TIPO de credencial (fixa, nunca derivada da conversa): o valor entra numa frase, não numa linha
+ * "Rótulo: valor" (caso de 18/12/2026, orientação UX-5: sem saída cartorial no Airbnb e no WhatsApp).
+ */
+export const PHRASES = {
+  lock: "O código da porta é",
+  gate: "O código do portão é",
+  pin: "O PIN de acesso é",
+  wifi: "A senha do Wi-Fi é",
+} as const;
 
 /** Motivo do chamado quando a entrega automática não foi possível. */
 export const CREDENTIAL_UNAVAILABLE_REASON =
@@ -72,17 +84,18 @@ export function emphasize(value: string, surface: GuestSurface | undefined): str
 export function credentialEntries(
   creds: GuestCredentials | null | undefined,
   ctx: { reply: string; guestText?: string },
-): { items: Array<{ label: string; value: string }>; instructions: string | null } {
+): { items: Array<{ label: string; value: string; phrase?: string }>; instructions: string | null } {
+  creds = withoutPlaceholderValues(creds);
   if (!creds) return { items: [], instructions: null };
   const talk = `${ctx.reply.split(CREDENTIAL_MARKER).join(" ")}\n${ctx.guestText ?? ""}`;
   const want = wantsWifi(ctx.reply.split(CREDENTIAL_MARKER).join(" "), ctx.guestText ?? "");
-  const items: Array<{ label: string; value: string }> = [];
+  const items: Array<{ label: string; value: string; phrase?: string }> = [];
   if (want.access) {
-    if (creds.lockCode) items.push({ label: "Código da Porta", value: creds.lockCode });
-    if (creds.gateCode) items.push({ label: "Código do Portão", value: creds.gateCode });
-    if (creds.pinCode) items.push({ label: "PIN de acesso", value: creds.pinCode });
+    if (creds.lockCode) items.push({ label: "Código da Porta", value: creds.lockCode, phrase: PHRASES.lock });
+    if (creds.gateCode) items.push({ label: "Código do Portão", value: creds.gateCode, phrase: PHRASES.gate });
+    if (creds.pinCode) items.push({ label: "PIN de acesso", value: creds.pinCode, phrase: PHRASES.pin });
   }
-  if (want.wifi && creds.wifiPassword) items.push({ label: "Senha do Wi-Fi", value: creds.wifiPassword });
+  if (want.wifi && creds.wifiPassword) items.push({ label: "Senha do Wi-Fi", value: creds.wifiPassword, phrase: PHRASES.wifi });
   // credenciais personalizadas do Dossiê (02/12/2026): entram quando o assunto cita o rótulo (alarme, portão dos
   // fundos) ou, se o rótulo é de acesso, no bloco de acesso
   for (const x of creds.extras ?? []) {
@@ -95,15 +108,23 @@ export function credentialEntries(
 
 /** Bloco de acesso rotulado a partir das entradas; `null` quando não há nenhum dado utilizável. */
 function blockFromEntries(
-  entries: { items: Array<{ label: string; value: string }>; instructions: string | null },
+  entries: { items: Array<{ label: string; value: string; phrase?: string }>; instructions: string | null },
   surface: GuestSurface | undefined,
 ): string | null {
   const b = (v: string) => emphasize(v, surface);
-  // Airbnb não renderiza marcador de lista (03/12/2026, caso Carolina): lá a linha sai limpa, "Rótulo: valor"
+  // Sem frase por tipo (caminho v8 e extras do Dossiê): forma de sempre, "Rótulo: valor" (Airbnb sem marcador de lista).
   const dot = surface === "airbnb" ? "" : "• ";
-  const lines = entries.items.map((x) => `${dot}${x.label}: ${b(x.value)}`);
-  if (entries.instructions) lines.push(entries.instructions);
-  return lines.length > 0 ? lines.join("\n") : null;
+  if (!entries.items.some((x) => x.phrase)) {
+    const lines = entries.items.map((x) => `${dot}${x.label}: ${b(x.value)}`);
+    if (entries.instructions) lines.push(entries.instructions);
+    return lines.length > 0 ? lines.join("\n") : null;
+  }
+  // Caminho atual: frases seguidas no mesmo parágrafo ("O código da porta é X. A senha do Wi-Fi é Y."); credencial
+  // personalizada do Dossiê, sem tipo fixo, mantém "Rótulo: valor".
+  const sentences = entries.items.map((x) => (x.phrase ? `${x.phrase} ${b(x.value)}.` : `${dot}${x.label}: ${b(x.value)}`));
+  const parts: string[] = [sentences.join(entries.items.every((x) => x.phrase) ? " " : "\n")];
+  if (entries.instructions) parts.push(entries.instructions);
+  return parts.join("\n\n");
 }
 
 /** Monta o bloco de acesso rotulado; `null` quando não há nenhum dado utilizável. */
@@ -201,7 +222,7 @@ export function applyCredentialDecision(
 /** Núcleo comum: troca o marcador pelas entradas (ou pelo aviso seguro quando não há nenhuma). */
 function applyEntries(
   canonical: string,
-  entries: { items: Array<{ label: string; value: string }>; instructions: string | null },
+  entries: { items: Array<{ label: string; value: string; phrase?: string }>; instructions: string | null },
   surface: GuestSurface | undefined,
 ): CredentialDelivery {
   const ctx = { surface };
