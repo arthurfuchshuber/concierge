@@ -84,7 +84,11 @@ describe("O-SRV resolveAdminPanelCovers", () => {
     const base = ports();
     let n = 0;
     const p: ImageResolverPorts = { ...base, hasAdminRole: async () => ++n === 1 };
-    await expect(resolveAdminPanelCovers(["p1", "p2"], ADMIN, p, {}, allow())).rejects.toBeInstanceOf(AdminPanelDenied);
+    const audits: AdminPanelAuditEntry[] = [];
+    const scope = { allowAdminPanel: () => true, audit: async (e: AdminPanelAuditEntry) => void audits.push(e) };
+    await expect(resolveAdminPanelCovers(["p1", "p2"], ADMIN, p, {}, scope)).rejects.toBeInstanceOf(AdminPanelDenied);
+    expect(audits.map((a) => a.result)).not.toContain("partial");
+    expect(audits.every((a) => a.result === "failed" && a.resolved === 0)).toBe(true);
   });
 
   it("O-SRV-2d erro da consulta do papel na revalidação por imóvel = falha GLOBAL do lote", async () => {
@@ -97,7 +101,10 @@ describe("O-SRV resolveAdminPanelCovers", () => {
         throw new Error("rpc");
       },
     };
-    await expect(resolveAdminPanelCovers(["p1", "p2"], ADMIN, p, {}, allow())).rejects.toBeInstanceOf(CoverBatchFailure);
+    const audits: AdminPanelAuditEntry[] = [];
+    const scope = { allowAdminPanel: () => true, audit: async (e: AdminPanelAuditEntry) => void audits.push(e) };
+    await expect(resolveAdminPanelCovers(["p1", "p2"], ADMIN, p, {}, scope)).rejects.toBeInstanceOf(CoverBatchFailure);
+    expect(audits.every((a) => a.result === "failed" && a.resolved === 0)).toBe(true);
   });
 
   it("O-SRV-2e ausência de imóvel, referência inválida e pasta de ex-membro seguem null localizado (não negam o lote)", async () => {

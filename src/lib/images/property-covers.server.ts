@@ -309,8 +309,14 @@ export async function resolveAdminPanelCovers(
   if (!allowed) throw new AdminPanelDenied("Muitos pedidos de fotos. Tente de novo em instantes.");
   const caller = callerFromSession(userId);
   if (caller === null) throw new AdminPanelDenied("Acesso negado.");
+  let revalidation = "ok" as "ok" | "denied" | "error";
   const writeAudit = async (resolved: number, result: AdminPanelAuditEntry["result"]) => {
     if (!scope.audit) return;
+    // Revogação ou erro de autorização durante o lote: o lote é negado, então a auditoria diz "failed".
+    if (revalidation !== "ok") {
+      resolved = 0;
+      result = "failed";
+    }
     try {
       await scope.audit({ adminUserId: userId, count: ids.length, resolved, result, purpose: "painel_admin" });
     } catch {
@@ -320,7 +326,6 @@ export async function resolveAdminPanelCovers(
   };
   // A revalidação do papel por imóvel (dentro do resolvedor) engole erros por item; aqui ela é observada
   // para que revogação ou falha da consulta NEGUEM o lote inteiro, nunca virem nulos parciais.
-  let revalidation = "ok" as "ok" | "denied" | "error";
   const watched: ImageResolverPorts = {
     ...ports,
     hasAdminRole: async (id: string) => {
