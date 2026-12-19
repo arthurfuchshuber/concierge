@@ -157,10 +157,37 @@ export async function resolvePropertyCovers(
     }
     if (!allowed) return ids.map((propertyId) => ({ propertyId, cover: null, alternatives: [] }));
   }
-  const caller = decided.caller;
+  const writeAudit = async (resolved: number, result: AuditCoverEntry["result"]) => {
+    if (decided.audience !== "admin_audit" || !scope?.audit) return;
+    try {
+      await scope.audit({
+        adminUserId: userId,
+        accountOwnerId: decided.accountOwnerId,
+        count: ids.length,
+        resolved,
+        result,
+        purpose: "calendario_ocupacao",
+      });
+    } catch {
+      /* silent — a auditoria é melhor esforço e nunca derruba a capa */
+      console.warn("[property-covers] falha ao gravar a auditoria do lote admin_audit");
+    }
+  };
+  if (decided.caller === null) return ids.map((propertyId) => ({ propertyId, cover: null, alternatives: [] }));
+  return resolveCoversBody(ids, decided.audience, decided.caller, ports, opts, writeAudit);
+}
+
+// Corpo comum (team, admin_audit e admin_panel): lê cada imóvel uma vez, resolve principal + alternativas e conta falhas.
+async function resolveCoversBody(
+  ids: string[],
+  audience: "team" | "admin_audit" | "admin_panel",
+  caller: CallerContext,
+  ports: ImageResolverPorts,
+  opts: Pick<CoverOptions, "timeoutMs">,
+  writeAudit: (resolved: number, result: AuditCoverEntry["result"]) => Promise<void>,
+): Promise<PropertyCover[]> {
   const cover = (resolve: () => Promise<readonly unknown[]>) =>
     strictCovers(ids.length * (1 + MAX_COVER_ALTERNATIVES), resolve, { supabaseOrigin: ports.supabaseOrigin, ...opts });
-  if (caller === null) return ids.map((propertyId) => ({ propertyId, cover: null, alternatives: [] }));
 
   // Cada imóvel é lido uma vez neste pedido (o resolvedor reutiliza a leitura). Falhas são contadas para
   // distinguir degradação LOCALIZADA (um imóvel: capa nula) de falha GLOBAL (todos, ou a assinatura inteira: erro).
@@ -180,23 +207,6 @@ export async function resolvePropertyCovers(
         throw e;
       }
     },
-  };
-
-  const writeAudit = async (resolved: number, result: AuditCoverEntry["result"]) => {
-    if (decided.audience !== "admin_audit" || !scope?.audit) return;
-    try {
-      await scope.audit({
-        adminUserId: userId,
-        accountOwnerId: decided.accountOwnerId,
-        count: ids.length,
-        resolved,
-        result,
-        purpose: "calendario_ocupacao",
-      });
-    } catch {
-      /* silent — a auditoria é melhor esforço e nunca derruba a capa */
-      console.warn("[property-covers] falha ao gravar a auditoria do lote admin_audit");
-    }
   };
 
   let covers: (ResolvedImage | null)[];
@@ -231,7 +241,7 @@ export async function resolvePropertyCovers(
           requests.push({ propertyId: id, imageReference: ref });
         });
       });
-      const out = await resolvePropertyImages(requests, decided.audience, caller, memo);
+      const out = await resolvePropertyImages(requests, audience, caller, memo);
       if (signFailed) throw new CoverBatchFailure("assinatura das capas falhou");
       const flat: (ResolvedImage | null)[] = new Array(n * (1 + MAX_COVER_ALTERNATIVES)).fill(null);
       out.forEach((img, r) => {
@@ -253,4 +263,84 @@ export async function resolvePropertyCovers(
   const resolved = result.filter((r) => r.cover !== null).length;
   await writeAudit(resolved, resolved === result.length ? "ok" : "partial");
   return result;
+}
+
+// Auditoria do painel administrativo: uma linha por lote, melhor esforço, sem URL, token nem caminho de arquivo.
+export type AdminPanelAuditEntry = {
+  adminUserId: string;
+  count: number;
+  resolved: number;
+  result: "ok" | "partial" | "failed";
+  purpose: "painel_admin";
+};
+
+// H5.2 Onda 3A: capas para o PAINEL do administrador do SaaS (audiência `admin_panel`).
+// Autoriza só por papel admin (consultado a CADA chamada, sem vínculo à conta); recusa o lote INTEIRO se o chamador não é admin,
+// se a consulta do papel falha ou se o limite de frequência é excedido (nunca vira sucesso parcial de nulos).
+// Um id inválido ou inexistente vira `null` só para aquele imóvel. A auditoria é melhor esforço e nunca derruba o lote.
+export class AdminPanelDenied extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AdminPanelDenied";
+  }
+}
+
+export async function resolveAdminPanelCovers(
+  rawIds: unknown,
+  userId: string,
+  ports: ImageResolverPorts,
+  opts: Pick<CoverOptions, "timeoutMs"> = {},
+  scope: { allowAdminPanel(adminUserId: string): boolean; audit?(entry: AdminPanelAuditEntry): Promise<void> },
+): Promise<PropertyCover[]> {
+  const ids = validateCoverIds(rawIds);
+  let isAdmin = false;
+  try {
+    isAdmin = (await ports.hasAdminRole(userId)) === true;
+  } catch {
+    throw new CoverBatchFailure("validação do papel administrativo falhou");
+  }
+  if (!isAdmin) throw new AdminPanelDenied("Acesso negado.");
+  let allowed = false;
+  try {
+    allowed = scope.allowAdminPanel(userId) === true;
+  } catch {
+    allowed = false;
+  }
+  if (!allowed) throw new AdminPanelDenied("Muitos pedidos de fotos. Tente de novo em instantes.");
+  const caller = callerFromSession(userId);
+  if (caller === null) throw new AdminPanelDenied("Acesso negado.");
+  let revalidation = "ok" as "ok" | "denied" | "error";
+  const writeAudit = async (resolved: number, result: AdminPanelAuditEntry["result"]) => {
+    if (!scope.audit) return;
+    // Revogação ou erro de autorização durante o lote: o lote é negado, então a auditoria diz "failed".
+    if (revalidation !== "ok") {
+      resolved = 0;
+      result = "failed";
+    }
+    try {
+      await scope.audit({ adminUserId: userId, count: ids.length, resolved, result, purpose: "painel_admin" });
+    } catch {
+      /* silent — a auditoria é melhor esforço e nunca derruba a capa */
+      console.warn("[property-covers] falha ao gravar a auditoria do painel admin");
+    }
+  };
+  // A revalidação do papel por imóvel (dentro do resolvedor) engole erros por item; aqui ela é observada
+  // para que revogação ou falha da consulta NEGUEM o lote inteiro, nunca virem nulos parciais.
+  const watched: ImageResolverPorts = {
+    ...ports,
+    hasAdminRole: async (id: string) => {
+      try {
+        const r = await ports.hasAdminRole(id);
+        if (r !== true && revalidation === "ok") revalidation = "denied";
+        return r;
+      } catch (e) {
+        if (revalidation === "ok") revalidation = "error";
+        throw e;
+      }
+    },
+  };
+  const out = await resolveCoversBody(ids, "admin_panel", caller, watched, opts, writeAudit);
+  if (revalidation === "denied") throw new AdminPanelDenied("Acesso negado.");
+  if (revalidation === "error") throw new CoverBatchFailure("validação do papel administrativo falhou");
+  return out;
 }

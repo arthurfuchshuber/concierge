@@ -82,6 +82,8 @@ type StatusFilter = "all" | "published" | "draft";
 type AccessFilter = "all" | "public" | "pin";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminListUserPropertiesFull } from "@/lib/admin-subs.functions";
+import { guideCompleteness } from "@/components/guias/guide-completeness";
+import { useAdminPropertyCoverSets } from "@/hooks/useAdminPropertyCovers";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { listMyAccounts } from "@/lib/active-account.functions";
 
@@ -117,34 +119,6 @@ export const Route = createFileRoute("/_authenticated/admin/guias")({
     s.tab === "destinos" ? { tab: "destinos" } : {},
   component: GuiasTabs,
 });
-
-// Calculates a guide completeness score 0-100 based on filled fields.
-// Uses only fields available in listMyProperties.
-function guideCompleteness(p: {
-  name?: string | null;
-  tagline?: string | null;
-  hero_image_url?: string | null;
-  address?: string | null;
-  city?: string | null;
-  wifi_ssid?: string | null;
-  checkin_time?: string | null;
-  checkout_time?: string | null;
-}): { score: number; label: string; color: string } {
-  const checks = [
-    !!p.name,
-    !!p.tagline,
-    !!p.hero_image_url,
-    !!p.address,
-    !!p.city,
-    !!p.wifi_ssid,
-    !!p.checkin_time,
-    !!p.checkout_time,
-  ];
-  const score = Math.round((checks.filter(Boolean).length / checks.length) * 100);
-  if (score >= 90) return { score, label: "Completo", color: "bg-success" };
-  if (score >= 60) return { score, label: "Bom", color: "bg-warning text-warning-foreground" };
-  return { score, label: "Incompleto", color: "bg-destructive" };
-}
 
 const GUIA_TABS = [
   { key: "imoveis", label: "Imóveis" },
@@ -260,7 +234,7 @@ function Dashboard() {
       // Admin SaaS impersonando cliente → função admin (traz metadados extras).
       // Membro de conta → usa RLS via listPropertiesForAccount.
       return isSaasAdmin
-        ? listAsUser({ data: { userId: impersonation.userId } })
+        ? (listAsUser({ data: { userId: impersonation.userId } }) as unknown as ReturnType<typeof list>)
         : listForAccount({ data: { ownerId: impersonation.userId } });
     },
   });
@@ -336,7 +310,21 @@ function Dashboard() {
 
 
   // Todo imóvel nasce da conexão com o Airbnb já com o guia digital.
-  const guideRows = data ?? [];
+  // H5.2 Onda 3A (L22): só o admin do SaaS impersonando um cliente pede as fotos ao servidor do painel (admin_panel);
+  // a equipe (L1) e o membro (L2) seguem como estão. As URLs resolvidas entram nas linhas ANTES do GuideCard.
+  const adminCoverIds = useMemo(
+    () => (isSaasAdmin && impersonation ? (data ?? []).map((r: { id: string }) => r.id) : []),
+    [isSaasAdmin, impersonation, data],
+  );
+  const adminCovers = useAdminPropertyCoverSets(adminCoverIds);
+  const guideRows = useMemo(() => {
+    const rows = data ?? [];
+    if (!(isSaasAdmin && impersonation)) return rows;
+    return rows.map((r) => {
+      const set = adminCovers.get(r.id) ?? [];
+      return { ...r, hero_image_url: set[0]?.url ?? null, gallery_images: set.slice(1).map((c) => c.url) };
+    }) as typeof rows;
+  }, [data, isSaasAdmin, impersonation, adminCovers]);
 
   const filtered = useMemo(() => {
     const q = search.trim();

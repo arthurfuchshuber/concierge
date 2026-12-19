@@ -42,16 +42,25 @@ const KEY_USERS = new Map<string, number>();
 
 /** Consulta, renovação e isolamento COMPARTILHADOS pelos dois hooks (uma única implementação). */
 function useCoverRows(propertyIds: readonly string[]): CoverRow[] {
+  return useCoverRowsFrom(propertyIds, useServerFn(getPropertyCovers), "team");
+}
+
+// Mesma máquina com a função de servidor escolhida pelo chamador (painel admin usa outra, com outra audiência).
+// A chave do painel admin leva um sufixo próprio: nunca se mistura com a das telas da equipe.
+export function useCoverRowsFrom(
+  propertyIds: readonly string[],
+  fn: (args: { data: { propertyIds: string[]; accountOwnerId?: string | null } }) => Promise<CoverRow[]>,
+  source: "team" | "admin_panel",
+): CoverRow[] {
   const qc = useQueryClient();
-  const fn = useServerFn(getPropertyCovers);
   const userId = currentAuthUserIdSync() ?? "anon";
   const accountId = activeAccountIdSync() ?? "own";
   // Chave estável por conteúdo: um novo array com os mesmos ids NÃO reinicia a consulta nem o agendador.
   const idsKey = [...new Set(propertyIds)].sort().join(",");
   const ids = useMemo(() => (idsKey ? idsKey.split(",") : []), [idsKey]);
   const key = useMemo(
-    () => [PROPERTY_COVERS_KEY, userId, accountId, idsKey] as const,
-    [userId, accountId, idsKey],
+    () => (source === "team" ? [PROPERTY_COVERS_KEY, userId, accountId, idsKey] : [PROPERTY_COVERS_KEY, userId, accountId, idsKey, source]) as readonly string[],
+    [userId, accountId, idsKey, source],
   );
   // As linhas guardam a chave COMPLETA (usuário, conta, ids): nunca são devolvidas a outra identidade.
   const keyId = key.join("|");
