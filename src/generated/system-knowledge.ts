@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-19T12:25:01.858Z";
+export const GENERATED_AT = "2026-12-19T12:45:50.339Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5064,6 +5064,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "54e04195d9f1cf34e9126a2237c06c6c"
   },
   {
+    "doc_key": "rule:MessageOrigin",
+    "kind": "rule",
+    "title": "Regra — MessageOrigin",
+    "content": "ETIQUETA DE ORIGEM DA MENSAGEM (Fase 58, 19/12/2026, diretriz do titular): em cada balão do Atendimento, junto do\nhorário, o canal por onde a mensagem passou (Airbnb, Guia, WhatsApp) ou \"Nota Interna\". Vale para hóspede, IA e\nequipe. Mensagem sem `channel` gravado herda o canal da SESSÃO da própria conversa (no histórico unificado cada\nmensagem pode vir de uma conversa diferente).",
+    "source_path": "src/components/handoff/MessageOriginTag.tsx",
+    "audience": [],
+    "content_hash": "e8a6f9a84fb527a9e1094108a5c3c53e"
+  },
+  {
     "doc_key": "rule:messages",
     "kind": "rule",
     "title": "Regra — messages",
@@ -8275,6 +8284,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/ack-silence.ts",
     "audience": [],
     "content_hash": "bf512b61bcb2ea3515518009b88d99dd"
+  },
+  {
+    "doc_key": "rule:siblingReservationVerdict",
+    "kind": "rule",
+    "title": "Regra — siblingReservationVerdict",
+    "content": "Histórico da conversa aberta: uma conversa irmã (mesmo imóvel) entra pelo vínculo quando tem o MESMO\n`reservation_id` da reserva da conversa aberta, e NUNCA entra quando está vinculada a OUTRA reserva (mesmo que o\nnome ou o telefone batam: é outra estadia). `null` = sem vínculo dos dois lados, decide a regra antiga.",
+    "source_path": "src/lib/handoff-unify.ts",
+    "audience": [],
+    "content_hash": "3e283a412c996581ca22dc860027e97a"
   },
   {
     "doc_key": "rule:SideBlock",
@@ -14035,6 +14053,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/cleaning-approval.functions.ts",
     "audience": [],
     "content_hash": "4f205ac7e85e15f15c155c1faa6572fa"
+  },
+  {
+    "doc_key": "rule:UnifyConversation",
+    "kind": "rule",
+    "title": "Regra — UnifyConversation",
+    "content": "FASE 58 (19/12/2026, UNIFIED-CHAT-CHANNELS, diretriz do titular): chave canônica que junta, no Atendimento, as\nconversas da MESMA reserva no MESMO imóvel (Airbnb, Guia Digital, WhatsApp) numa linha só.\n\nOrdem da chave:\n 1. `reservation_id` da conversa (vínculo oficial, o mesmo que a IA usa) ⇒ `${imóvel}|resv_id:${id}`;\n 2. sem vínculo, o código da reserva resolvido. Se esse código pertence, no mesmo imóvel, a UMA reserva já\n vinculada a outra conversa da lista, a chave é a dessa reserva (senão a conversa do guia, sem vínculo, ficaria\n separada da conversa do Airbnb vinculada à mesma reserva, o que hoje já é unificado pelo código) ⇒\n `${imóvel}|resv_id:${id}`; senão `${imóvel}|resv_code:${CÓDIGO}`;\n 3. sem nada disso (consulta pré-reserva) ⇒ `__solo__:${conversa}`: nunca junta com outra.\n\nNunca junta por nome. O imóvel faz parte de toda chave: conversas de imóveis (ou contas) diferentes nunca se\nmisturam, e duas reservas do mesmo hóspede (estadias seguidas) têm ids e códigos diferentes, logo linhas diferentes.",
+    "source_path": "src/lib/handoff-unify.ts",
+    "audience": [],
+    "content_hash": "297cd430816f0cb4c71ae04c10f32cd2"
   },
   {
     "doc_key": "rule:uniqueStoragePaths",

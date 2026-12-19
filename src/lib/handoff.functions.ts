@@ -2,6 +2,11 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireMemberPermission } from "@/lib/member-permissions.server";
+import {
+  buildReservationCodeIndex,
+  canonicalConversationKey,
+  siblingReservationVerdict,
+} from "@/lib/handoff-unify";
 import { pausePatch, resumePatch } from "@/lib/chat/pause";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -328,17 +333,34 @@ export const runListHandoffConversations = createServerOnlyFn(async (data: Retur
       }
     }
 
-    // Unifica conversas SOMENTE pelo código da reserva confirmada (mesmo imóvel):
-    // aparelhos/hóspedes distintos com o mesmo código viram uma única linha.
-    // Sem código (consultas/pré-reserva) cada conversa fica isolada.
+    // UNIFICAÇÃO SOBERANA POR RESERVA (Fase 58, 19/12/2026): uma linha por reserva no mesmo imóvel, qualquer canal
+    // (Airbnb, Guia, WhatsApp). Chave: 1) `reservation_id` da conversa; 2) código da reserva (levado ao
+    // `reservation_id` quando outra conversa da lista já está vinculada à reserva desse código); 3) sem vínculo nem
+    // código (consulta pré-reserva) cada conversa fica isolada. Nunca por nome; o imóvel está em toda chave.
+    let codeIndex = new Map<string, string>();
+    try {
+      const linkedIds = Array.from(
+        new Set(list.map((c) => c.reservation_id).filter((v): v is string => !!v)),
+      );
+      let linkedRows: import("@/lib/handoff-unify").UnifyReservationRow[] = [];
+      if (linkedIds.length > 0) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const propIds = Array.from(new Set(list.map((c) => c.property_id).filter((v): v is string => !!v)));
+        const { data: resRows } = await supabaseAdmin
+          .from("property_reservations")
+          .select("id, property_id, external_uid, guest_contacts")
+          .in("id", linkedIds.slice(0, 500))
+          .in("property_id", propIds);
+        linkedRows = (resRows ?? []) as unknown as import("@/lib/handoff-unify").UnifyReservationRow[];
+      }
+      codeIndex = buildReservationCodeIndex(list, (id) => mergeDetails[id]?.reservationCode, linkedRows);
+    } catch (e) {
+      console.warn("[handoff] reservation code index failed", e instanceof Error ? e.message : e);
+    }
     const bestByKey = new Map<string, HandoffConversationSummary>();
     const ordered: HandoffConversationSummary[] = [];
-    const keyFor = (c: HandoffConversationSummary): string => {
-      const d = mergeDetails[c.id as string];
-      const code = (d?.reservationCode ?? "").trim().toUpperCase();
-      const propId = c.property_id ?? "";
-      return code && propId ? `${propId}|resv:${code}` : `__solo__:${c.id}`;
-    };
+    const keyFor = (c: HandoffConversationSummary): string =>
+      canonicalConversationKey(c, mergeDetails[c.id as string]?.reservationCode, codeIndex);
     for (const conv of list) {
       const key = keyFor(conv);
       const prev = bestByKey.get(key);
@@ -354,6 +376,13 @@ export const runListHandoffConversations = createServerOnlyFn(async (data: Retur
       }
     }
     const deduped = ordered.filter((c) => bestByKey.get(keyFor(c)) === c);
+    // Reserva canônica da linha unificada: a linha que sobra (mensagem mais recente) pode ser a do guia, sem vínculo,
+    // enquanto a do Airbnb da MESMA reserva tem o `reservation_id`; o cruzamento abaixo usa o vínculo do grupo.
+    const groupReservationId: Record<string, string> = {};
+    for (const c of deduped) {
+      const m = /\|resv_id:(.+)$/.exec(keyFor(c));
+      if (m?.[1]) groupReservationId[c.id] = m[1];
+    }
 
     // Ordena: 1) data/hora da última mensagem (desc); 2) data/hora do check-in do guia (desc).
     deduped.sort((a, b) => {
@@ -492,8 +521,9 @@ export const runListHandoffConversations = createServerOnlyFn(async (data: Retur
         for (const conv of deduped) {
           const pid = conv.property_id ?? "";
           // VÍNCULO DIRETO (a mesma reserva que a IA usa) vale antes de qualquer cruzamento por nome.
-          const direct = conv.reservation_id
-            ? ((resR.data ?? []) as ResRow[]).find((r) => r.id === conv.reservation_id && r.property_id === pid)
+          const linkedId = conv.reservation_id ?? groupReservationId[conv.id] ?? null;
+          const direct = linkedId
+            ? ((resR.data ?? []) as ResRow[]).find((r) => r.id === linkedId && r.property_id === pid)
             : null;
           if (direct) {
             const { stayMatchFromReservation } = await import("@/lib/handoff-stay");
@@ -728,7 +758,7 @@ export const runGetHandoffConversation = createServerOnlyFn(async (data: ReturnT
     const { data: conv, error: cErr } = await supabase
       .from("property_chat_conversations")
       .select(
-        "id, property_id, guest_session_id, guest_name, status, ai_paused, paused_until, assigned_to, claim_requested_by, claim_requested_at, handoff_reason, handoff_urgency, handoff_at, last_message_at, created_at, resolved_at, properties:property_id(id, name, owner_id, owner_contact_id, slug, city)",
+        "id, property_id, guest_session_id, guest_name, reservation_id, status, ai_paused, paused_until, assigned_to, claim_requested_by, claim_requested_at, handoff_reason, handoff_urgency, handoff_at, last_message_at, created_at, resolved_at, properties:property_id(id, name, owner_id, owner_contact_id, slug, city)",
       )
       .eq("id", data.conversationId)
       .maybeSingle();
@@ -858,6 +888,8 @@ export const runGetHandoffConversation = createServerOnlyFn(async (data: ReturnT
     // Regra: só consolidamos conversas quando há reserva confirmada (código).
     // Consultas pré-reserva usam o nome exato só para identificar, NUNCA agrupam.
     let confirmedReservation = false;
+    // Fase 58: reserva-âncora do histórico unificado = vínculo da conversa, senão a reserva achada pelo CÓDIGO.
+    let anchorReservationId: string | null = (conv as { reservation_id?: string | null }).reservation_id ?? null;
     const reservationNames = new Set<string>();
     try {
       if (!isPreviewConv && conv.property_id) {
@@ -866,12 +898,13 @@ export const runGetHandoffConversation = createServerOnlyFn(async (data: ReturnT
           String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
         const { data: resv } = await supabaseAdmin
           .from("property_reservations")
-          .select("external_uid, checkin_date, checkout_date, status, guest_hint, guest_contacts")
+          .select("id, external_uid, checkin_date, checkout_date, status, guest_hint, guest_contacts")
           .eq("property_id", conv.property_id)
           .in("source", ["airbnb", "channex"])
           .order("checkin_date", { ascending: false })
           .limit(300);
         type R = {
+          id?: string | null;
           external_uid: string;
           checkin_date: string;
           checkout_date: string;
@@ -893,10 +926,15 @@ export const runGetHandoffConversation = createServerOnlyFn(async (data: ReturnT
         );
         const wantCode = (guestDetails.reservationCode ?? "").trim().toUpperCase();
         const wantName = n(guestDetails.name ?? conv.guest_name);
+        const byCode = (wantCode && rows.find((r) => codeOf(r).toUpperCase() === wantCode)) || null;
+        // o vínculo oficial da conversa vence o cruzamento por código/nome
+        const linked = anchorReservationId ? rows.find((r) => r.id === anchorReservationId) ?? null : null;
         const hit =
-          (wantCode && rows.find((r) => codeOf(r).toUpperCase() === wantCode)) ||
+          linked ||
+          byCode ||
           (wantName && rows.find((r) => namesOf(r).some((x) => x === wantName))) ||
           null;
+        if (!anchorReservationId && byCode?.id) anchorReservationId = byCode.id;
         if (hit && codeOf(hit)) confirmedReservation = true;
         if (hit) {
           guestDetails = {
@@ -939,24 +977,39 @@ export const runGetHandoffConversation = createServerOnlyFn(async (data: ReturnT
     const conversationIds = new Set<string>([data.conversationId]);
     const guestNameByConversation: Record<string, string> = {};
     if (conv.guest_name && !isPreviewConv) guestNameByConversation[conv.id] = conv.guest_name;
+    // Fase 58: sessão de cada conversa do histórico unificado, para a etiqueta de origem de mensagens sem `channel`.
+    const sessionByConversation: Record<string, string> = {};
+    if (conv.guest_session_id) sessionByConversation[conv.id] = String(conv.guest_session_id);
     try {
       const targetName = isPreviewConv ? "" : normName(guestDetails.name ?? conv.guest_name);
       const targetPhone = isPreviewConv ? "" : digitsOf(guestDetails.phone);
-      if (confirmedReservation && conv.property_id && (targetName || targetPhone || reservationNames.size > 0)) {
+      const byName = confirmedReservation && (targetName || targetPhone || reservationNames.size > 0);
+      if (conv.property_id && (anchorReservationId || byName)) {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        // Mesmo imóvel e cliente do usuário (RLS): nunca traz conversa de outro imóvel ou de outra conta.
         const { data: siblings } = await supabase
           .from("property_chat_conversations")
-          .select("id, guest_name, guest_session_id")
+          .select("id, guest_name, guest_session_id, reservation_id")
           .eq("property_id", conv.property_id)
           .limit(500);
         for (const r of (siblings ?? []) as Array<{ id: string; guest_name: string | null }>) {
           if (r.guest_name) guestNameByConversation[r.id] = r.guest_name;
         }
-        const rows = (siblings ?? []) as Array<{
+        const allRows = (siblings ?? []) as Array<{
           id: string;
           guest_name: string | null;
           guest_session_id: string | null;
+          reservation_id?: string | null;
         }>;
+        // FASE 58: o vínculo decide primeiro. Mesma reserva ⇒ entra (mesmo com "Lucas" × "Lucas Roberto Cardoso");
+        // vinculada a OUTRA reserva ⇒ nunca entra, nem por nome/telefone (estadias seguidas do mesmo hóspede).
+        const rows: typeof allRows = [];
+        for (const r of allRows) {
+          if (r.guest_session_id) sessionByConversation[r.id] = r.guest_session_id;
+          const verdict = siblingReservationVerdict(anchorReservationId, r.reservation_id);
+          if (verdict === "same") conversationIds.add(r.id);
+          else if (verdict === null && byName) rows.push(r);
+        }
         const unknownSessions = rows
           .filter((r) => !normName(r.guest_name) && r.guest_session_id)
           .map((r) => r.guest_session_id as string);
@@ -1107,6 +1160,9 @@ export const runGetHandoffConversation = createServerOnlyFn(async (data: ReturnT
       senderProfiles,
       reservationActive,
       guestNameByConversation,
+      sessionByConversation: Object.fromEntries(
+        Object.entries(sessionByConversation).filter(([id]) => conversationIds.has(id)),
+      ),
     };
   });
 

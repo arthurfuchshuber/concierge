@@ -31,6 +31,7 @@ import {
   type StayView,
 } from "./stay-view";
 import { channelOf } from "./ChannelLogo";
+import { MessageOriginTag, messageOriginOf } from "./MessageOriginTag";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { ComposerPlusMenu } from "@/components/handoff/ComposerPlusMenu";
 import { LearnedBadge, useConversationLearnings } from "@/components/handoff/LearnedBadge";
@@ -569,6 +570,9 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
   const notes = allMsgs.filter((m) => m.is_internal_note);
   const guestNameByConversation =
     (q.data as { guestNameByConversation?: Record<string, string> } | undefined)?.guestNameByConversation ?? {};
+  // Fase 58: sessão de cada conversa do histórico unificado (etiqueta de origem de mensagens sem `channel`).
+  const sessionByConversation =
+    (q.data as { sessionByConversation?: Record<string, string> } | undefined)?.sessionByConversation ?? {};
   const guest = q.data?.guestDetails;
   const claimReq = q.data?.claimRequester;
   const assignedProfile = q.data?.assignedProfile;
@@ -951,7 +955,9 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
         const canTranslate = Boolean(detected && detected !== myLang);
         const tr = translations[m.id];
         const failed = !isGuest && m.delivery_status === "failed";
-        const airbnb = channelOf((m as { channel?: string | null }).channel ?? null, session) === "airbnb";
+        const msgSession = sessionByConversation[(m as { conversation_id?: string }).conversation_id ?? ""] ?? session;
+        const airbnb = channelOf((m as { channel?: string | null }).channel ?? null, msgSession) === "airbnb";
+        const origin = messageOriginOf(m as { is_internal_note?: boolean | null; channel?: string | null }, msgSession);
         const attachment: AttachmentInfo | null = m.attachment_path
           ? {
               type: m.attachment_type as AttachmentInfo["type"],
@@ -1047,6 +1053,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
                     {m.edited_at ? " · editada" : ""}
                   </span>
                   {!isGuest ? <DeliveryTicks status={m.delivery_status} /> : null}
+                  <MessageOriginTag origin={origin} className="ml-auto pl-2" />
                 </div>
               </div>
               {failed ? (
@@ -1431,8 +1438,11 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
               >
                 <div className="mb-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                   <span className="font-semibold text-foreground/80">{who}</span>
-                  <span className="tabular-nums">
-                    <RelDay iso={String(n.created_at).slice(0, 10)} toneClass="text-foreground/80" /> · {format(new Date(n.created_at), "HH:mm")}
+                  <span className="flex items-center gap-2">
+                    <span className="tabular-nums">
+                      <RelDay iso={String(n.created_at).slice(0, 10)} toneClass="text-foreground/80" /> · {format(new Date(n.created_at), "HH:mm")}
+                    </span>
+                    <MessageOriginTag origin="note" />
                   </span>
                 </div>
                 {editingId === n.id ? (
