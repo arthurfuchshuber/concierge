@@ -12,6 +12,7 @@
  */
 import type { CredentialDecision, CredentialItem } from "@/lib/guest-ai/orchestrator/contracts";
 import type { GuestCredentials } from "@/lib/guest-ai/types";
+import { withoutPlaceholderValues } from "@/lib/guest-ai/credential-value";
 import { extraIdFor } from "@/lib/guest-ai/credential-catalog";
 
 export type CredentialRejectReason =
@@ -67,6 +68,7 @@ export function authorizeCredentialDecision(
   if (decision.status === "ask" || decision.status === "none")
     return none(decision.items.length ? "ask_or_none_with_items" : "decision_not_deliver");
   if (decision.items.length === 0) return none("deliver_without_items");
+  creds = withoutPlaceholderValues(creds);
   if (!creds) return none("no_credentials");
   const items: Array<{ label: string; value: string }> = [];
   const rejected: CredentialAuthorization["rejected"] = [];

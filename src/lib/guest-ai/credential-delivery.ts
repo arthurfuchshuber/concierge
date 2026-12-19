@@ -15,6 +15,7 @@
  *  - rede de segurança final (`stripCredentialMarker`): nenhuma variação do marcador sai para o canal.
  * Nada aqui vai para log; os valores só existem no texto devolvido ao canal.
  */
+import { withoutPlaceholderValues } from "@/lib/guest-ai/credential-value";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import type { GuestCredentials, GuestSurface } from "@/lib/guest-ai/types";
 import type { CredentialDecision } from "@/lib/guest-ai/orchestrator/contracts";
@@ -73,6 +74,7 @@ export function credentialEntries(
   creds: GuestCredentials | null | undefined,
   ctx: { reply: string; guestText?: string },
 ): { items: Array<{ label: string; value: string }>; instructions: string | null } {
+  creds = withoutPlaceholderValues(creds);
   if (!creds) return { items: [], instructions: null };
   const talk = `${ctx.reply.split(CREDENTIAL_MARKER).join(" ")}\n${ctx.guestText ?? ""}`;
   const want = wantsWifi(ctx.reply.split(CREDENTIAL_MARKER).join(" "), ctx.guestText ?? "");
