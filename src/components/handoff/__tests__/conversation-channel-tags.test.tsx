@@ -101,7 +101,7 @@ function mount() {
 }
 
 const tagOf = (text: string) => {
-  const bubble = screen.getByText(text).closest("div.rounded-2xl") as HTMLElement | null;
+  const bubble = (screen.getAllByText(text).map((e) => e.closest("div.rounded-2xl")).find(Boolean) ?? null) as HTMLElement | null;
   return bubble?.querySelector("[data-origin] [data-origin-text]")?.textContent ?? null;
 };
 
@@ -117,14 +117,18 @@ describe("Fase 58: etiqueta de origem nos balões", () => {
     expect(tagOf("texto m-wa")).toBe("WhatsApp");
   });
 
-  it("a nota interna não vira balão (regra de 25/11) e leva a etiqueta Nota Interna na janela de notas", async () => {
+  it("a nota interna vira balão na ordem da conversa com a etiqueta Nota Interna, e segue na janela de notas", async () => {
     mount();
-    await waitFor(() => expect(screen.getByText("texto m-airbnb")).toBeTruthy());
-    expect(document.querySelectorAll('div.rounded-2xl [data-origin="note"]').length).toBe(0);
+    await waitFor(() => expect(screen.getAllByText("texto m-note").length).toBeGreaterThan(0));
+    expect(tagOf("texto m-note")).toBe("Nota Interna");
+    const order = Array.from(document.querySelectorAll("div.rounded-2xl [data-origin]")).map((e) => e.getAttribute("data-origin"));
+    expect(order).toEqual(["airbnb", "guide", "guide", "whatsapp", "note"]);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Ver" }));
     });
-    await waitFor(() => expect(document.querySelector('[data-origin="note"] [data-origin-text]')?.textContent).toBe("Nota Interna"));
+    await waitFor(() =>
+      expect(Array.from(document.querySelectorAll('[data-origin="note"] [data-origin-text]')).length).toBeGreaterThanOrEqual(2),
+    );
   });
 
   it("regra pura e a etiqueta isolada", () => {

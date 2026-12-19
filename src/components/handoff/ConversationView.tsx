@@ -565,8 +565,11 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
     return opts;
   };
   const allMsgs = q.data?.messages ?? [];
-  // NOTA INTERNA (25/11/2026): não vira balão — fica na faixa do rodapé (a mais recente) e na janela Notas Internas.
+  // NOTA INTERNA: desde a Fase 58 (19/12/2026, decisão do titular) a nota também vira balão na conversa, em ordem de
+  // horário, com a etiqueta "Nota Interna" (antes, regra de 25/11/2026, ficava só na faixa do rodapé e na janela Notas
+  // Internas, que continuam). `msgs` segue sem notas para as âncoras (sugestão regional, decisões).
   const msgs = allMsgs.filter((m) => !m.is_internal_note);
+  const timeline = allMsgs;
   const notes = allMsgs.filter((m) => m.is_internal_note);
   const guestNameByConversation =
     (q.data as { guestNameByConversation?: Record<string, string> } | undefined)?.guestNameByConversation ?? {};
@@ -946,8 +949,9 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
           <LoaderCircle className="size-3 animate-spin" /> Carregando…
         </div>
       ) : null}
-      {msgs.map((m) => {
+      {timeline.map((m) => {
         const isGuest = m.sender_type === "guest";
+        const isNote = !!m.is_internal_note;
         const day = String(m.created_at).slice(0, 10);
         const label = day !== lastDay ? dayLabel(String(m.created_at)) : null;
         lastDay = day;
@@ -993,9 +997,11 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
                 className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${
                   press.isHighlighted(m.id)
                     ? "text-foreground"
-                    : m.sender_type === "system"
-                      ? "bg-foreground/[0.05] text-foreground"
-                      : BUBBLE_BG
+                    : isNote
+                      ? "bg-warning/12 text-foreground"
+                      : m.sender_type === "system"
+                        ? "bg-foreground/[0.05] text-foreground"
+                        : BUBBLE_BG
                 } ${failed ? "opacity-55" : ""} ${longPressCopyClass(press.isHighlighted(m.id))}`}
               >
                 {labelEl}
@@ -1052,7 +1058,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
                     {format(new Date(m.created_at), "HH:mm")}
                     {m.edited_at ? " · editada" : ""}
                   </span>
-                  {!isGuest ? <DeliveryTicks status={m.delivery_status} /> : null}
+                  {!isGuest && !isNote ? <DeliveryTicks status={m.delivery_status} /> : null}
                   <MessageOriginTag origin={origin} className="ml-auto pl-2" />
                 </div>
               </div>
