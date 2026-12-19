@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-19T11:21:20.149Z";
+export const GENERATED_AT = "2026-12-19T11:58:43.777Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5856,6 +5856,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7d31dfa16b824b8759a64c7814de12f5"
   },
   {
+    "doc_key": "rule:parsePresenceReading",
+    "kind": "rule",
+    "title": "Regra — parsePresenceReading",
+    "content": "Valida a saída do leitor. QUALQUER campo ausente ou fora do enum invalida a leitura inteira (fail-closed): não se\naproveita \"o que deu para entender\". Lista vazia é válida (nenhuma evidência).",
+    "source_path": "src/lib/guest-ai/ops/presence-evidence.ts",
+    "audience": [],
+    "content_hash": "ee2ca1a92a233e62017361a2b595d2f6"
+  },
+  {
     "doc_key": "rule:parseRefreshListingFromAirbnb",
     "kind": "rule",
     "title": "Regra — parseRefreshListingFromAirbnb",
@@ -6385,6 +6394,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/offline/cache-age.ts",
     "audience": [],
     "content_hash": "2de69cb5ba3bbe16ca3dfad964bbd1d8"
+  },
+  {
+    "doc_key": "rule:presencePrecheck",
+    "kind": "rule",
+    "title": "Regra — presencePrecheck",
+    "content": "Travas que não dependem da leitura (reserva ativa, fuso, fase, card pendente, estado). Usadas também ANTES de\nchamar o modelo, para não gastar leitura em turno que não poderia concluir nada.",
+    "source_path": "src/lib/guest-ai/ops/presence-evidence.ts",
+    "audience": [],
+    "content_hash": "b84210ea73a58ff3c98cdbd700eace78"
   },
   {
     "doc_key": "rule:preservedPricing",
@@ -11328,6 +11346,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "220ad0b90bcd73516b221a6add1960c6"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/ops/presence-evidence.ts:0",
+    "kind": "rule",
+    "title": "Regra em presence-evidence.ts",
+    "content": "M7.5.13 · GUEST-MATERIAL-ARRIVAL-EVIDENCE — evidência de presença no imóvel (puro: sem banco, rede nem relógio).\n\nAo lado do caminho literal do check-in (o hóspede afirma \"entrei\", com trecho citado e trava léxica), a IA pode\ndeclarar que o hóspede JÁ ESTÁ dentro do imóvel por outra via: relato de uso de algo que só existe lá dentro ou\nrelato de problema com um aparelho que só se vê lá dentro. QUEM INTERPRETA É A IA (leitor `presence-reader`); este\nmódulo só VALIDA o contrato e as travas objetivas. Nenhuma lista de palavras decide se alguém entrou.\n\nFOTO: `interior_photo` é apenas o REGISTRO de que há uma imagem do hóspede no contexto. O conteúdo da imagem NÃO é\nlido (nem pelo leitor nem por este módulo), então a foto fica na auditoria (`counted=false`, código\n`presence_photo_not_verified`) e NUNCA conta para a suficiência, nem sozinha nem somada a outro item. Leitura\nvisual real é etapa própria (privacidade, custo, tamanho e falha).\n\nEste caminho é só OBSERVAÇÃO (modo sombra, autorização do titular de 19/12/2026): `evaluatePresence` diz o que\nteria acontecido e qual trava recusou; nada é escrito em card. A trava léxica do caminho literal NÃO é herdada\naqui (relato de problema com o chuveiro é prova de presença, não negação) e continua valendo no caminho literal.\nFail-closed: contrato ausente, enum inválido ou id desconhecido ⇒ recusa.",
+    "source_path": "src/lib/guest-ai/ops/presence-evidence.ts",
+    "audience": [],
+    "content_hash": "673116cd057ca57e67f258f131cc32db"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/ops/presence-shadow.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em presence-shadow.server.ts",
+    "content": "M7.5.13 · MODO SOMBRA da evidência de presença (servidor; nunca lança).\n\n`GUEST_AI_PRESENCE_MODE=shadow` liga a observação; AUSENTE ou qualquer outro valor ⇒ desligado (a chave é criada\npelo titular, só depois de aplicar o SQL da tabela de auditoria). Em sombra o código roda TODAS as validações\n(`ops/presence-evidence.ts`) e grava o que teria feito e qual trava recusou em `guest_ai_presence_shadow`, SEM\nescrever em card, SEM mexer no caminho literal do check-in e SEM tocar a resposta ao hóspede. Passar a modo direto\né outra etapa: exige evidência da conferência semanal e autorização específica do titular.\n\nA leitura do modelo só é paga quando as travas objetivas (reserva ativa, fase, card pendente) já permitiriam\nconcluir. A auditoria guarda versões (política, contrato, prompt), o resultado por item (tipo, proveniência,\ntempo, confiança) e a contagem. Nunca guarda texto, citação, credencial nem conteúdo de imagem.",
+    "source_path": "src/lib/guest-ai/ops/presence-shadow.server.ts",
+    "audience": [],
+    "content_hash": "a582df6188145bac04c434bb6558dc18"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/orchestrator/case-ownership.ts:0",
     "kind": "rule",
     "title": "Regra em case-ownership.ts",
@@ -11841,7 +11877,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10146",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10251",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -11850,7 +11886,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8706",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10540",
+    "kind": "rule",
+    "title": "Regra em generate.server.ts",
+    "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
+    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
+    "audience": [],
+    "content_hash": "33408e9223f99259481919fac21fbdc8"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8811",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -11859,7 +11904,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9200",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9305",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -11868,7 +11913,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9840",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9945",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -11929,6 +11974,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/ops-extractor.server.ts",
     "audience": [],
     "content_hash": "8f4ad04aa1b4556c1e605931fe140646"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/presence-reader.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em presence-reader.server.ts",
+    "content": "M7.5.13 · leitor de EVIDÊNCIA DE PRESENÇA (bastidores, modo sombra). Trabalho PRÓPRIO, separado do extrator dos\nmarcos literais (`ops-extractor.server.ts`, que NÃO muda) e da resposta ao hóspede (prompt do sistema NÃO muda).\n\nQuem interpreta se o hóspede já está dentro do imóvel é o modelo, lendo o texto da conversa e o contexto. A imagem\nNÃO é lida: o modelo só sabe que existe uma mídia de imagem do hóspede (registrada, sem valor de prova). O código só valida o contrato\n(`ops/presence-evidence.ts`). Contexto mínimo e varrido pelo `SECRET_SCRUBBER`; nunca lança: falha ⇒ `null`.",
+    "source_path": "src/lib/guest-ai/turn/presence-reader.server.ts",
+    "audience": [],
+    "content_hash": "a0f568ee06b12de2f0484496400e42ad"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/types.ts:10740",

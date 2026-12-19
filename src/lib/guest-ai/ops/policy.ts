@@ -169,7 +169,7 @@ function teamOrNegotiationBlock(input: OpsPolicyInput): OpsRefusalCode | null {
   return null;
 }
 
-function reservationBlock(input: OpsPolicyInput): OpsRefusalCode | null {
+export function reservationBlock(input: OpsPolicyInput): OpsRefusalCode | null {
   const r = input.reservation;
   if (!r) return "no_reservation";
   const st = (r.status ?? "").toLowerCase();
@@ -227,7 +227,7 @@ function accessResolvedBlock(
   return accessSupportContext(before, evidenceAt) ? null : "access_context_missing";
 }
 
-function cardBlock(card: OpsCardState | null, now: Date): OpsRefusalCode | null {
+export function cardBlock(card: OpsCardState | null, now: Date): OpsRefusalCode | null {
   if (!card) return null; // sem linha ⇒ pendente
   if (card.status === "done" || card.status === "no_show" || card.doneAt) return "card_done";
   if (card.mutedUntil) {

@@ -75,6 +75,7 @@ import {
   type OpsRunInput,
 } from "@/lib/guest-ai/ops/executor.server";
 import type { OpsRefusalCode } from "@/lib/guest-ai/ops/contracts";
+import { runPresenceShadow, type PresenceShadowInput } from "@/lib/guest-ai/ops/presence-shadow.server";
 import {
   hasOpsSignal,
   readerReasonFor,
@@ -199,6 +200,11 @@ export interface TurnGenerateDeps {
    */
   opsNoAdvance?: (input: OpsNoAdvanceInput) => Promise<unknown>;
   /**
+   * M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;
+   * nunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.
+   */
+  presenceShadow?: (input: PresenceShadowInput) => Promise<unknown>;
+  /**
    * Situação regional (26/11/2026): registra a conversa em que a resposta da IA se apoiou numa situação regional
    * confirmada (o "usada em N conversas" da faixa). Padrão: `recordRegionalUse`; melhor esforço.
    */
@@ -207,6 +213,8 @@ export interface TurnGenerateDeps {
 
 /** Prazo máximo do registro de "não avançou": a auditoria nunca atrasa a resposta além disto. */
 export const OPS_NO_ADVANCE_MAX_MS = 2_500;
+/** M7.5.13: tempo mínimo que precisa sobrar do turno para a leitura em sombra (senão nem tenta). */
+export const PRESENCE_MIN_MS = 3_000;
 
 export type TurnGenerateResult =
   | {
@@ -1285,6 +1293,28 @@ export async function generateGuestAiTurn(
         await accessSetup({ turn, access, phase: opsPhase, stay: opsStay as AccessSetupRunInput["stay"] });
       } catch {
         console.error("[ia-turno] pendência de código de acesso falhou");
+      }
+    }
+    // M7.5.13 · evidência de presença (modo sombra): observação paralela ao caminho literal; nunca avança card.
+    const presenceShadow = deps.presenceShadow ?? (deps.ops ? null : (i: PresenceShadowInput) => runPresenceShadow(i, { env }));
+    // (variável preenchida dentro de `loadContext`: o TypeScript não enxerga a atribuição no fechamento)
+    const presenceHistory = history as HistoryResult | null;
+    if (presenceShadow && presenceHistory && presenceHistory.status === "available" && (opsPhase === "pre_stay" || opsPhase === "in_stay") && remainingMs() >= PRESENCE_MIN_MS) {
+      try {
+        await presenceShadow({
+          turn,
+          history: presenceHistory,
+          phase: opsPhase,
+          timezone: opsTimezone,
+          checkInAt: opsCheckInAt,
+          suggestionId: claimed?.suggestionId ?? null,
+          regularEvaluated: opsEvaluated,
+          traceId: claimed?.suggestionId ?? turn.messageId,
+          remainingMs,
+          signal: controller.signal,
+        });
+      } catch {
+        console.error("[ia-turno] evidência de presença (sombra) falhou");
       }
     }
     // Nenhum sinal chegou à política ⇒ o motivo exato fica na auditoria (sem buraco negro).

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { FEE_SELECT, fetchFeeAuthorization } from "@/lib/guest-ai/data/fee-facts.server";
@@ -403,6 +403,13 @@ function hist() {
 }
 
 describe("F38–F57 cadeia real: validação, contingência e isolamento", () => {
+  // O validador compara a validade do valor autorizado (72 h) com o relógio REAL; a data fixa do cenário (NOW) é de
+  // 17/12. Sem congelar `Date`, o teste vira bomba-relógio e quebra três dias depois (19/12).
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterAll(() => vi.useRealTimers());
   const withMonetary = async (rows: Row[]) => (await read(rows)).r;
   const run = async (reply: string, monetary: unknown) => {
     const h = harness(v6({ reply, groundedOn: [] }), {
