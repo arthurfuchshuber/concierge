@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-19T11:58:43.777Z";
+export const GENERATED_AT = "2026-12-19T12:25:01.858Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3858,6 +3858,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0d8a05ea0a6e87c71a6e40845465afc9"
   },
   {
+    "doc_key": "rule:guestMessagePushTarget",
+    "kind": "rule",
+    "title": "Regra — guestMessagePushTarget",
+    "content": "Quem recebe push quando chega uma mensagem do hóspede, ANTES da avaliação da IA.\n- `humanInControl` (IA desligada no anúncio ou pausada por fala humana) ou chamado ativo ⇒ responsável, ou equipe;\n- condução autônoma da IA ⇒ ninguém (o push, se houver, sai só quando a IA transferir).",
+    "source_path": "src/lib/push-lifecycle.ts",
+    "audience": [],
+    "content_hash": "7feb6d715e434845e1648fe2735cee26"
+  },
+  {
     "doc_key": "rule:guestMonetaryEnabled",
     "kind": "rule",
     "title": "Regra — guestMonetaryEnabled",
@@ -6682,6 +6691,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/listing-writeback.server.ts",
     "audience": [],
     "content_hash": "674203c7f3348313684031d71f9fe2ef"
+  },
+  {
+    "doc_key": "rule:pushGuestMessage",
+    "kind": "rule",
+    "title": "Regra — pushGuestMessage",
+    "content": "Fase 57: push de uma mensagem do hóspede que chegou com chamado ativo ou com humano no comando\n(`guestMessagePushTarget`). Devolve quem foi avisado, para o push da transferência do mesmo turno não repetir a\nmesma mensagem para as mesmas pessoas. Nunca lança: falha ⇒ `[]` (a transferência, se houver, avisa todos).",
+    "source_path": "src/lib/handoff.server.ts",
+    "audience": [],
+    "content_hash": "737f795ec7df4d36c84f019078aeabfd"
   },
   {
     "doc_key": "rule:PushNotificationBanner",
@@ -10230,7 +10248,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "015ac335c5a65d46974274f74f998d2e"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:31301",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:31756",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "TURNO EM REQUISIÇÃO PRÓPRIA (17/11/2026, decisão do titular: mais tempo, raciocínio sem limite). O webhook é\nencerrado pela plataforma em ~30 s; o turno passa a rodar em `/api/public/ia/turno`, disparado pelo banco\n(`dispatch_guest_ai_turn`, pg_net com espera de 150 s), com os prazos de `LONG_TURN`. Se o disparo falhar, roda\naqui mesmo com os prazos curtos de antes (nunca perder a resposta). `GUEST_AI_TURN_DISPATCH=off` desliga.",
@@ -13063,6 +13081,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-api/write.server.ts",
     "audience": [],
     "content_hash": "bb7b429be152fc5bc8634c224566fd88"
+  },
+  {
+    "doc_key": "rule:src/lib/push-lifecycle.ts:0",
+    "kind": "rule",
+    "title": "Regra em push-lifecycle.ts",
+    "content": "FASE 57 (19/12/2026, diretriz do titular): ciclo de vida dos pushes de atendimento (PUSH-HANDOFF-LIFECYCLE).\n\nRegras (puras; os canais Airbnb e chat do guia usam as mesmas funções):\n1. Conversa em condução autônoma da IA (sem chamado ativo e sem humano no comando): a mensagem do hóspede NÃO gera\n push para a equipe.\n2. A IA transfere (handoff) ⇒ push para TODA a equipe notificável (`sendHandoffPush`).\n3. Chamado ativo (`needs_human` ou `assigned`): cada nova mensagem do hóspede gera push imediato\n (`sendGuestReplyPush`, layout atual): com responsável (`assigned_to`) só para ele; sem responsável, para a equipe.\n4. Uma conversa pode receber vários pushes ao longo do tempo: chamado encerrado (volta a `ai`/`resolved`) e nova\n transferência ⇒ novo push completo.\n\nSem push duplicado para a MESMA mensagem: quem já recebeu o push da mensagem na chegada (regra 3) não recebe de novo\no push da transferência que a IA fizer no mesmo turno (o conteúdo seria o mesmo, e o titular pediu, em 07/11/2026,\nque pushes não cheguem ao mesmo tempo). O resto da equipe recebe o push da transferência normalmente.\n\nNão reduz a autonomia: a IA continua conduzindo a conversa em todos os casos; muda só quem é avisado e quando.",
+    "source_path": "src/lib/push-lifecycle.ts",
+    "audience": [],
+    "content_hash": "1d2e55c50f10c057941477def81f2f14"
   },
   {
     "doc_key": "rule:src/lib/realtime-auth.ts:60",

@@ -592,6 +592,7 @@ export async function handleChannexMessage(payload: unknown): Promise<void> {
 
   let convId: string;
   let aiPaused = false;
+  let convStatus: string | null = "ai";
   if (existing?.id) {
     convId = existing.id as string;
     const { resolvePause, shouldReleaseHostTakeover } = await import("@/lib/chat/pause");
@@ -599,6 +600,9 @@ export async function handleChannexMessage(payload: unknown): Promise<void> {
     // Pausa vencida: o `assigned` deixado pelo anfitrião do Airbnb (sem responsável) volta para a IA (16/11/2026).
     if (shouldReleaseHostTakeover(existing as never, aiPaused)) {
       await admin.from("property_chat_conversations").update({ status: "ai" }).eq("id", convId).eq("status", "assigned").is("assigned_to", null);
+      convStatus = "ai";
+    } else {
+      convStatus = (existing as { status?: string | null }).status ?? null;
     }
   } else {
     const { data: created, error } = await admin
@@ -672,24 +676,26 @@ export async function handleChannexMessage(payload: unknown): Promise<void> {
   const { data: prop } = await admin.from("properties").select("*").eq("id", listing.property_id).maybeSingle();
   const propertyName = (prop as { name?: string } | null)?.name ?? "";
 
-  // Chave desligada ou humano no controle → só registra e avisa a equipe.
-  if (!listing.airbnb_ai_enabled || aiPaused) {
-    try {
-      const { getPropertyNotifiableUsers, sendGuestReplyPush } = await import("@/lib/handoff.server");
-      const assigned = (existing as { assigned_to?: string | null } | null)?.assigned_to ?? null;
-      const userIds = assigned ? [assigned] : await getPropertyNotifiableUsers(admin, listing.property_id);
-      await sendGuestReplyPush(admin, {
-        userIds,
-        conversationId: convId,
-        propertyName,
-        guestName: m.guestName,
-        guestMessage: content,
-      });
-    } catch (e) {
-      console.error("[channex-messages] push falhou", e);
-    }
-    return;
-  }
+  // FASE 57 (19/12/2026): push na CHEGADA só com humano no comando (chave desligada ou IA pausada) ou com chamado
+  // ativo (`needs_human`/`assigned`): responsável, ou equipe. Condução autônoma da IA ⇒ nenhum push aqui; a equipe só é
+  // avisada se a IA transferir (`runAirbnbAiTurn`).
+  const humanInControl = !listing.airbnb_ai_enabled || aiPaused;
+  const { guestMessagePushTarget } = await import("@/lib/push-lifecycle");
+  const { pushGuestMessage } = await import("@/lib/handoff.server");
+  const notifiedUserIds = await pushGuestMessage(admin, {
+    target: guestMessagePushTarget(
+      { status: convStatus, assigned_to: (existing as { assigned_to?: string | null } | null)?.assigned_to ?? null },
+      humanInControl,
+    ),
+    propertyId: listing.property_id,
+    conversationId: convId,
+    propertyName,
+    guestName: m.guestName,
+    guestMessage: content,
+  });
+
+  // Chave desligada ou humano no controle → só registra (a equipe já foi avisada acima).
+  if (humanInControl) return;
 
   if (!prop) return;
 
@@ -729,6 +735,7 @@ export async function handleChannexMessage(payload: unknown): Promise<void> {
     propertyName,
     guestMessageId: guestRow?.id ?? null,
     guestCreatedAt: guestRow?.created_at ?? null,
+    notifiedUserIds,
   });
 }
 
@@ -765,7 +772,18 @@ export function airbnbTurnPayload(p: AirbnbAiTurn): Record<string, string | null
     propertyName: p.propertyName,
     guestMessageId: p.guestMessageId,
     guestCreatedAt: p.guestCreatedAt,
+    notifiedUserIds: p.notifiedUserIds?.length ? p.notifiedUserIds.join(",") : null,
   };
+}
+
+/** Fase 57: ids já avisados na chegada (lista separada por vírgula; só UUIDs, no máximo 200; inválido é descartado). */
+export function parseNotifiedUserIds(v: unknown): string[] {
+  if (typeof v !== "string" || !v) return [];
+  return v
+    .split(",")
+    .map((x) => x.trim())
+    .filter((x) => UUID_RE.test(x))
+    .slice(0, 200);
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -782,6 +800,7 @@ export function parseAirbnbTurnPayload(body: unknown): AirbnbAiTurn | null {
   if (!guestMessageId || !UUID_RE.test(guestMessageId) || !threadId) return null;
   const ownerId = str("ownerId");
   if (ownerId !== null && !UUID_RE.test(ownerId)) return null;
+  const notified = parseNotifiedUserIds(b["notifiedUserIds"]);
   return {
     convId,
     threadId,
@@ -792,6 +811,7 @@ export function parseAirbnbTurnPayload(body: unknown): AirbnbAiTurn | null {
     propertyName: str("propertyName") ?? "",
     guestMessageId,
     guestCreatedAt: str("guestCreatedAt"),
+    ...(notified.length ? { notifiedUserIds: notified } : {}),
   };
 }
 
@@ -806,6 +826,11 @@ export interface AirbnbAiTurn {
   propertyName: string;
   guestMessageId: string | null;
   guestCreatedAt: string | null;
+  /**
+   * Fase 57: quem já recebeu o push DESTA mensagem na chegada (chamado ativo). O push da transferência do mesmo
+   * turno vai para o resto da equipe, sem repetir a mesma mensagem para as mesmas pessoas.
+   */
+  notifiedUserIds?: string[];
 }
 
 /**
@@ -929,7 +954,9 @@ export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longT
     let pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt = { kind: "not_attempted" };
     if (plan.push) try {
       const { getPropertyNotifiableUsers, sendHandoffPush } = await import("@/lib/handoff.server");
-      const userIds = await getPropertyNotifiableUsers(admin, p.propertyId);
+      // Fase 57: transferência ⇒ TODA a equipe, menos quem já recebeu o push desta mesma mensagem na chegada.
+      const { handoffPushRecipients } = await import("@/lib/push-lifecycle");
+      const userIds = handoffPushRecipients(await getPropertyNotifiableUsers(admin, p.propertyId), p.notifiedUserIds);
       const sent = await sendHandoffPush(admin, {
         userIds,
         conversationId: p.convId,
