@@ -167,20 +167,9 @@ async function runGuideChat(
         });
       }
       conversationId = created.id;
-
-      // Avisa o anfitrião que um hóspede iniciou uma conversa.
-      try {
-        const { sendConversationStartedPush } = await import("@/lib/ops-push.server");
-        await sendConversationStartedPush(supabaseAdmin, {
-          propertyId: prop.id,
-          propertyName: prop.name ?? null,
-          conversationId: created.id,
-          guestName: body.guestName ?? null,
-          firstMessage: body.message ?? null,
-        });
-      } catch (e) {
-        console.error("[guide-chat] conversation-started push failed", e);
-      }
+      // Fase 57 (19/12/2026): conversa nova começa na condução autônoma da IA e NÃO avisa a equipe (o antigo push
+      // "hóspede iniciou uma conversa" saiu). A equipe só é avisada se a IA transferir; sem IA instalada, o turno
+      // abaixo transfere e o push sai normalmente.
     }
 
     // If the conversation is currently handled by a human (ai_paused), just
@@ -255,24 +244,24 @@ async function runGuideChat(
     // persistida para o atendente responder. Push pra CADA mensagem do hóspede
     // numa conversa já assumida: se há um responsável específico, só ele
     // recebe; sem isso, cai pra todo o time notificável da propriedade.
-    if (humanoNoComando) {
-      try {
-        const { getPropertyNotifiableUsers, sendGuestReplyPush } =
-          await import("@/lib/handoff.server");
-        const userIds = convState?.assigned_to
-          ? [convState.assigned_to as string]
-          : await getPropertyNotifiableUsers(supabaseAdmin, prop.id);
-        await sendGuestReplyPush(supabaseAdmin, {
-          userIds,
-          conversationId,
-          propertyName: prop.name,
-          guestName: body.guestName ?? null,
-          guestMessage: body.message,
-        });
-      } catch (e) {
-        console.error("Guest reply push failed", e);
-      }
+    // FASE 57 (19/12/2026): push na chegada só com humano no comando ou chamado ativo (`needs_human`/`assigned`);
+    // conversa reaberta agora (`resolved` → `ai`) ou em condução autônoma ⇒ nenhum push antes da IA.
+    const { guestMessagePushTarget, handoffPushRecipients } = await import("@/lib/push-lifecycle");
+    const { pushGuestMessage } = await import("@/lib/handoff.server");
+    const statusNow = convState?.status === "resolved" ? "ai" : (convState?.status ?? "ai");
+    const notifiedUserIds = await pushGuestMessage(supabaseAdmin, {
+      target: guestMessagePushTarget(
+        { status: statusNow, assigned_to: statusNow === "ai" ? null : ((convState?.assigned_to as string | null) ?? null) },
+        humanoNoComando,
+      ),
+      propertyId: String(prop.id),
+      conversationId,
+      propertyName: prop.name,
+      guestName: body.guestName ?? null,
+      guestMessage: body.message,
+    });
 
+    if (humanoNoComando) {
       return new Response(
         JSON.stringify({ conversationId, reply: "", handoff: true, humanMode: true }),
         { status: 200, headers: { "Content-Type": "application/json" } },
@@ -306,7 +295,8 @@ async function runGuideChat(
       if (plan.push) try {
         const { getPropertyNotifiableUsers, sendHandoffPush } =
           await import("@/lib/handoff.server");
-        const userIds = await getPropertyNotifiableUsers(supabaseAdmin, prop.id);
+        // Fase 57: transferência ⇒ TODA a equipe, menos quem já recebeu o push desta mesma mensagem na chegada.
+        const userIds = handoffPushRecipients(await getPropertyNotifiableUsers(supabaseAdmin, prop.id), notifiedUserIds);
         const guestNameForLookup = (body.guestName ?? "").trim();
         const { data: accessLog } = guestNameForLookup
           ? await supabaseAdmin

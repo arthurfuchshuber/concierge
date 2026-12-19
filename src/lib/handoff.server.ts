@@ -106,9 +106,9 @@ export async function sendHandoffPush(
   // Corpo: a mensagem do hóspede (o que a equipe precisa ler); cai para o
   // motivo do encaminhamento quando não há mensagem. Falha de envio usa o
   // texto aprovado (`bodyText`).
-  const message =
-    opts.bodyText?.trim() ||
-    truncateText(opts.guestMessage || opts.reason || `${guest} precisa de suporte.`, 220);
+  // Fase 57 (19/12/2026, diretriz do titular): com mensagem e motivo, o corpo leva os dois (mensagem e, abaixo,
+  // "Motivo: …", só o problema mais recente do chamado). Sem mensagem, o motivo continua no lugar dela.
+  const message = opts.bodyText?.trim() || handoffPushMessage(guest, opts.guestMessage, opts.reason);
   const payload: PushPayload = {
     title: conversationTitle(guest, range),
     body: conversationBody(opts.propertyName, message),
@@ -126,6 +126,52 @@ export async function sendHandoffPush(
     await admin.from("push_subscriptions").delete().in("id", res.stale);
   }
   return { sent: res.sent, failed: res.failed };
+}
+
+/** Separador dos problemas acumulados no motivo (igual a `OPEN_PROBLEM_SEPARATOR` de `handoff-alert.ts`). */
+const OPEN_PROBLEM_SEPARATOR = " • Também em aberto: ";
+
+/** Texto do corpo do push de transferência (Fase 57): mensagem do hóspede + motivo do chamado. Puro. */
+export function handoffPushMessage(guest: string, guestMessage: string | null | undefined, reason: string | null | undefined): string {
+  const msg = (guestMessage ?? "").trim();
+  const why = (reason ?? "").split(OPEN_PROBLEM_SEPARATOR)[0]?.trim() ?? "";
+  if (!msg) return truncateText(why || `${guest} precisa de suporte.`, 220);
+  if (!why || why === msg) return truncateText(msg, 220);
+  return `${truncateText(msg, 160)}\nMotivo: ${truncateText(why, 120)}`;
+}
+
+/**
+ * Fase 57: push de uma mensagem do hóspede que chegou com chamado ativo ou com humano no comando
+ * (`guestMessagePushTarget`). Devolve quem foi avisado, para o push da transferência do mesmo turno não repetir a
+ * mesma mensagem para as mesmas pessoas. Nunca lança: falha ⇒ `[]` (a transferência, se houver, avisa todos).
+ */
+export async function pushGuestMessage(
+  admin: Admin,
+  opts: {
+    target: import("@/lib/push-lifecycle").GuestMessagePushTarget;
+    propertyId: string;
+    conversationId: string;
+    propertyName: string | null;
+    guestName: string | null;
+    guestMessage: string;
+  },
+): Promise<string[]> {
+  if (opts.target.kind === "none") return [];
+  try {
+    const userIds =
+      opts.target.kind === "assigned" ? [opts.target.userId] : await getPropertyNotifiableUsers(admin, opts.propertyId);
+    await sendGuestReplyPush(admin, {
+      userIds,
+      conversationId: opts.conversationId,
+      propertyName: opts.propertyName,
+      guestName: opts.guestName,
+      guestMessage: opts.guestMessage,
+    });
+    return userIds;
+  } catch (e) {
+    console.error("[handoff] push da mensagem do hóspede falhou", opts.conversationId, e instanceof Error ? e.message : "erro");
+    return [];
+  }
 }
 
 /**

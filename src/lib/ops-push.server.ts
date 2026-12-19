@@ -7,15 +7,12 @@ import {
   arrivalStepBody,
   arrivalStepTitle,
   bodyByCity,
-  conversationBody,
-  conversationTitle,
   dashboardWindowUrl,
   guestPushBody,
   inDailyWindow,
   opsTitles,
   rankScanCandidates,
   truncateLine,
-  truncateText,
   type ScanCandidate,
 } from "@/lib/push-format";
 import type { Database } from "@/integrations/supabase/types";
@@ -522,39 +519,6 @@ export async function notifyAutoCheckoutBatch(
     }
   }
   return { notifications };
-}
-
-/** Aviso de que um hóspede iniciou uma conversa com a IA. */
-export async function sendConversationStartedPush(
-  admin: Admin,
-  opts: { propertyId: string; propertyName: string | null; conversationId: string; guestName: string | null; firstMessage: string | null },
-) {
-  const { data: prop } = await admin
-    .from("properties")
-    .select("owner_id")
-    .eq("id", opts.propertyId)
-    .maybeSingle();
-  if (!prop?.owner_id) return { sent: 0, skipped: true };
-
-  // Padrão Airbnb (mockup 07/11/2026): "Nome • 7–8 de nov." / imóvel / mensagem.
-  const guest = opts.guestName?.trim() || "Hóspede";
-  const { resolveStayRange } = await import("@/lib/handoff.server");
-  const range = await resolveStayRange(admin, { propertyId: opts.propertyId, guestName: opts.guestName });
-  const message = truncateText(opts.firstMessage, 140) || "Nova conversa com a IA.";
-  return sendOpsPush(admin, {
-    ownerId: prop.owner_id as string,
-    kind: "conversation-started",
-    dedupeKey: `conversation-started:${opts.conversationId}`,
-    payload: {
-      title: conversationTitle(guest, range),
-      body: conversationBody(opts.propertyName, message),
-      data: {
-        url: `/admin/atendimento?conv=${opts.conversationId}`,
-        conversationId: opts.conversationId,
-        tag: `conv-start-${opts.conversationId}`,
-      },
-    },
-  });
 }
 
 // ===========================================================================
