@@ -82,8 +82,9 @@ begin
           and m.role = 'user' and coalesce(m.is_internal_note, false) = false) then
     return jsonb_build_object('result', 'invalid', 'reason', 'evidence');
   end if;
-  -- a reserva tem de ser do imóvel E a mesma que a conversa tem vinculada (nunca outra reserva do mesmo imóvel)
-  if p_reservation_id is not null and not exists (
+  -- a reserva é obrigatória, tem de ser do imóvel E a mesma que a conversa tem vinculada (nunca outra reserva do mesmo imóvel)
+  -- sem reserva vinculada não há presença a observar: o argumento nulo também é recusado
+  if p_reservation_id is null or not exists (
        select 1 from public.property_reservations r
          join public.property_chat_conversations c on c.reservation_id = r.id
         where r.id = p_reservation_id and r.property_id = p_property_id

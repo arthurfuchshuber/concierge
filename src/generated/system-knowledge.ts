@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-19T11:52:51.627Z";
+export const GENERATED_AT = "2026-12-19T11:58:43.777Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11349,10 +11349,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/ops/presence-evidence.ts:0",
     "kind": "rule",
     "title": "Regra em presence-evidence.ts",
-    "content": "M7.5.13 · GUEST-MATERIAL-ARRIVAL-EVIDENCE — evidência de presença no imóvel (puro: sem banco, rede nem relógio).\n\nAo lado do caminho literal do check-in (o hóspede afirma \"entrei\", com trecho citado e trava léxica), a IA pode\ndeclarar que o hóspede JÁ ESTÁ dentro do imóvel por outra via: relato de uso de algo interno, foto de ambiente\ninterno, problema com um aparelho que só se vê lá dentro. QUEM INTERPRETA É A IA (leitor `presence-reader`); este\nmódulo só VALIDA o contrato e as travas objetivas. Nenhuma lista de palavras decide se alguém entrou.\n\nEste caminho é só OBSERVAÇÃO (modo sombra, autorização do titular de 19/12/2026): `evaluatePresence` diz o que\nteria acontecido e qual trava recusou; nada é escrito em card. A trava léxica do caminho literal NÃO é herdada\naqui (relato de problema com o chuveiro é prova de presença, não negação) e continua valendo no caminho literal.\nFail-closed: contrato ausente, enum inválido ou id desconhecido ⇒ recusa.",
+    "content": "M7.5.13 · GUEST-MATERIAL-ARRIVAL-EVIDENCE — evidência de presença no imóvel (puro: sem banco, rede nem relógio).\n\nAo lado do caminho literal do check-in (o hóspede afirma \"entrei\", com trecho citado e trava léxica), a IA pode\ndeclarar que o hóspede JÁ ESTÁ dentro do imóvel por outra via: relato de uso de algo que só existe lá dentro ou\nrelato de problema com um aparelho que só se vê lá dentro. QUEM INTERPRETA É A IA (leitor `presence-reader`); este\nmódulo só VALIDA o contrato e as travas objetivas. Nenhuma lista de palavras decide se alguém entrou.\n\nFOTO: `interior_photo` é apenas o REGISTRO de que há uma imagem do hóspede no contexto. O conteúdo da imagem NÃO é\nlido (nem pelo leitor nem por este módulo), então a foto fica na auditoria (`counted=false`, código\n`presence_photo_not_verified`) e NUNCA conta para a suficiência, nem sozinha nem somada a outro item. Leitura\nvisual real é etapa própria (privacidade, custo, tamanho e falha).\n\nEste caminho é só OBSERVAÇÃO (modo sombra, autorização do titular de 19/12/2026): `evaluatePresence` diz o que\nteria acontecido e qual trava recusou; nada é escrito em card. A trava léxica do caminho literal NÃO é herdada\naqui (relato de problema com o chuveiro é prova de presença, não negação) e continua valendo no caminho literal.\nFail-closed: contrato ausente, enum inválido ou id desconhecido ⇒ recusa.",
     "source_path": "src/lib/guest-ai/ops/presence-evidence.ts",
     "audience": [],
-    "content_hash": "18f8d156a0393cad917710f90aca4f10"
+    "content_hash": "673116cd057ca57e67f258f131cc32db"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/presence-shadow.server.ts:0",
@@ -11979,10 +11979,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/turn/presence-reader.server.ts:0",
     "kind": "rule",
     "title": "Regra em presence-reader.server.ts",
-    "content": "M7.5.13 · leitor de EVIDÊNCIA DE PRESENÇA (bastidores, modo sombra). Trabalho PRÓPRIO, separado do extrator dos\nmarcos literais (`ops-extractor.server.ts`, que NÃO muda) e da resposta ao hóspede (prompt do sistema NÃO muda).\n\nQuem interpreta se o hóspede já está dentro do imóvel é o modelo, lendo texto, foto (só o fato de existir uma foto\nenviada pelo hóspede; o conteúdo da imagem não é lido aqui) e contexto. O código só valida o contrato\n(`ops/presence-evidence.ts`). Contexto mínimo e varrido pelo `SECRET_SCRUBBER`; nunca lança: falha ⇒ `null`.",
+    "content": "M7.5.13 · leitor de EVIDÊNCIA DE PRESENÇA (bastidores, modo sombra). Trabalho PRÓPRIO, separado do extrator dos\nmarcos literais (`ops-extractor.server.ts`, que NÃO muda) e da resposta ao hóspede (prompt do sistema NÃO muda).\n\nQuem interpreta se o hóspede já está dentro do imóvel é o modelo, lendo o texto da conversa e o contexto. A imagem\nNÃO é lida: o modelo só sabe que existe uma mídia de imagem do hóspede (registrada, sem valor de prova). O código só valida o contrato\n(`ops/presence-evidence.ts`). Contexto mínimo e varrido pelo `SECRET_SCRUBBER`; nunca lança: falha ⇒ `null`.",
     "source_path": "src/lib/guest-ai/turn/presence-reader.server.ts",
     "audience": [],
-    "content_hash": "b37b5fb3b749ea5515171f8c559052b8"
+    "content_hash": "a0f568ee06b12de2f0484496400e42ad"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/types.ts:10740",

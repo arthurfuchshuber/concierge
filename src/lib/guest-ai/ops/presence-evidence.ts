@@ -2,9 +2,14 @@
  * M7.5.13 · GUEST-MATERIAL-ARRIVAL-EVIDENCE — evidência de presença no imóvel (puro: sem banco, rede nem relógio).
  *
  * Ao lado do caminho literal do check-in (o hóspede afirma "entrei", com trecho citado e trava léxica), a IA pode
- * declarar que o hóspede JÁ ESTÁ dentro do imóvel por outra via: relato de uso de algo interno, foto de ambiente
- * interno, problema com um aparelho que só se vê lá dentro. QUEM INTERPRETA É A IA (leitor `presence-reader`); este
+ * declarar que o hóspede JÁ ESTÁ dentro do imóvel por outra via: relato de uso de algo que só existe lá dentro ou
+ * relato de problema com um aparelho que só se vê lá dentro. QUEM INTERPRETA É A IA (leitor `presence-reader`); este
  * módulo só VALIDA o contrato e as travas objetivas. Nenhuma lista de palavras decide se alguém entrou.
+ *
+ * FOTO: `interior_photo` é apenas o REGISTRO de que há uma imagem do hóspede no contexto. O conteúdo da imagem NÃO é
+ * lido (nem pelo leitor nem por este módulo), então a foto fica na auditoria (`counted=false`, código
+ * `presence_photo_not_verified`) e NUNCA conta para a suficiência, nem sozinha nem somada a outro item. Leitura
+ * visual real é etapa própria (privacidade, custo, tamanho e falha).
  *
  * Este caminho é só OBSERVAÇÃO (modo sombra, autorização do titular de 19/12/2026): `evaluatePresence` diz o que
  * teria acontecido e qual trava recusou; nada é escrito em card. A trava léxica do caminho literal NÃO é herdada

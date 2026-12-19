@@ -2,8 +2,8 @@
  * M7.5.13 · leitor de EVIDÊNCIA DE PRESENÇA (bastidores, modo sombra). Trabalho PRÓPRIO, separado do extrator dos
  * marcos literais (`ops-extractor.server.ts`, que NÃO muda) e da resposta ao hóspede (prompt do sistema NÃO muda).
  *
- * Quem interpreta se o hóspede já está dentro do imóvel é o modelo, lendo texto, foto (só o fato de existir uma foto
- * enviada pelo hóspede; o conteúdo da imagem não é lido aqui) e contexto. O código só valida o contrato
+ * Quem interpreta se o hóspede já está dentro do imóvel é o modelo, lendo o texto da conversa e o contexto. A imagem
+ * NÃO é lida: o modelo só sabe que existe uma mídia de imagem do hóspede (registrada, sem valor de prova). O código só valida o contrato
  * (`ops/presence-evidence.ts`). Contexto mínimo e varrido pelo `SECRET_SCRUBBER`; nunca lança: falha ⇒ `null`.
  */
 import type { HistoryResult } from "@/lib/guest-ai/history";
