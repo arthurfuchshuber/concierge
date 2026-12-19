@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-19T13:35:38.487Z";
+export const GENERATED_AT = "2026-12-19T14:27:18.366Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -12559,6 +12559,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/llm/transcribe.server.ts",
     "audience": [],
     "content_hash": "70266f89178604a5d61ad21edef12790"
+  },
+  {
+    "doc_key": "rule:src/lib/manager-side.functions.ts:307",
+    "kind": "rule",
+    "title": "Regra em manager-side.functions.ts",
+    "content": "LADO DO GESTOR POR PERFIL DO AIRBNB (19/12/2026, decisão do titular). Ninguém digita percentual: a taxa de gestão sai\nda divisão real do Airbnb em cada reserva, e o lado do gestor é deduzido pelo sistema. Estas funções:\n - `listManagerSides`: perfis do Airbnb da conta, com o lado deduzido, o confirmado (quem/quando) e se está pendente.\n - `confirmManagerSide`: grava a confirmação (ou a troca) do lado em `manager_side_events` (só acréscimo).\nEscrita: titular, membro com `clients_manage` ou admin SaaS membro (mesma regra do financeiro do proprietário),\nconferida no servidor sobre a conta DO PERFIL lido do banco e de novo pela RLS. Auditoria em `audit_logs`.",
+    "source_path": "src/lib/manager-side.functions.ts",
+    "audience": [],
+    "content_hash": "b64deed79980f379a66a7cbf4731252f"
   },
   {
     "doc_key": "rule:src/lib/manual-blocks.server.ts:0",

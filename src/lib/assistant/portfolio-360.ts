@@ -3,6 +3,7 @@
 // Tudo recebe o cliente DA PESSOA (RLS) e a lista de imóveis que ela enxerga; nada aqui importa o cliente administrativo.
 // Só LÊ. Onde o dado não existe no cadastro, o resultado diz que não existe (não inventa).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
+import { sumManagementFees, type SideStatus } from "./management-fee";
 import {
   ledgerTotals,
   reconcileProperty,
@@ -481,6 +482,8 @@ export function consolidateFinance(args: {
   names: Map<string, string>;
   taxaGestaoPct: number | null;
   ranking?: number;
+  // lado do gestor por imóvel (19/12/2026): sem ele, nada de gestão derivada dos pagamentos
+  sideOf?: (propertyId: string) => SideStatus | null;
 }) {
   const top = args.ranking ?? 5;
   const byProp = new Map<string, FinReservation[]>();
@@ -514,7 +517,11 @@ export function consolidateFinance(args: {
     taxaLimpeza: sum((r) => r.taxaLimpeza),
   };
   const lanc = ledgerTotals(args.ledger);
-  const repasse = repasseLiquido(totais, lanc, args.taxaGestaoPct);
+  const sideOf = args.sideOf;
+  const gestao = sideOf
+    ? sumManagementFees(args.reservations, (r) => sideOf((r as FinReservation).property_id))
+    : null;
+  const repasse = repasseLiquido(totais, lanc, args.taxaGestaoPct, gestao);
   const semImovel = args.ledger.filter((e) => !e.property_id).length;
   return {
     estadias: sum((r) => r.estadias),

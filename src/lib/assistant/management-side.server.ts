@@ -1,0 +1,155 @@
+// LADO DO GESTOR POR PERFIL DO AIRBNB, leitura no servidor (19/12/2026). Usa SEMPRE o cliente da sessão de quem pergunta
+// (RLS): o Assistente nunca usa o cliente administrativo para dado de negócio. Liga imóvel → anúncio (`property_listing_raw_data`)
+// → perfil (`airbnb_accounts` pelo canal da Channex), deduz o lado com TODAS as reservas dos imóveis daquele perfil e
+// aplica a confirmação mais recente de `manager_side_events`, quando houver.
+// Imóvel sem perfil ou com anúncios em MAIS DE UM perfil = sem lado (não se escolhe um dos dois): fica sem gestão.
+
+import {
+  deduceManagerSide,
+  resolveSide,
+  type ManagerSide,
+  type SideDeduction,
+  type SideStatus,
+  type SplitReservation,
+} from "./management-fee";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnySb = any;
+
+export type ProfileSide = {
+  airbnbAccountId: string;
+  perfil: string;
+  accountOwnerId: string;
+  status: SideStatus;
+  confirmadoPor: string | null;
+  confirmadoEm: string | null;
+};
+
+export type ManagerSides = {
+  byProperty: Map<string, SideStatus | null>;
+  perfis: ProfileSide[];
+  avisos: string[];
+};
+
+const EMPTY: ManagerSides = { byProperty: new Map(), perfis: [], avisos: [] };
+
+export async function loadManagerSides(db: AnySb, propertyIds: string[]): Promise<ManagerSides> {
+  if (!propertyIds.length) return EMPTY;
+  const avisos: string[] = [];
+  const lis = await db
+    .from("property_listing_raw_data")
+    .select("property_id, channex_channel_id")
+    .in("property_id", propertyIds)
+    .limit(2000);
+  if (lis.error)
+    return {
+      ...EMPTY,
+      avisos: ["não consegui ler os anúncios: taxa de gestão dos pagamentos não calculada"],
+    };
+  const chansOf = new Map<string, Set<string>>();
+  for (const l of (lis.data ?? []) as Array<{
+    property_id: string;
+    channex_channel_id: string | null;
+  }>) {
+    if (!l.channex_channel_id) continue;
+    chansOf.set(l.property_id, (chansOf.get(l.property_id) ?? new Set()).add(l.channex_channel_id));
+  }
+  const channels = [...new Set([...chansOf.values()].flatMap((s) => [...s]))];
+  if (!channels.length)
+    return { byProperty: new Map(propertyIds.map((id) => [id, null])), perfis: [], avisos };
+
+  const acc = await db
+    .from("airbnb_accounts")
+    .select("id, title, owner_id, channex_channel_id")
+    .in("channex_channel_id", channels)
+    .limit(500);
+  if (acc.error)
+    return {
+      ...EMPTY,
+      avisos: ["não consegui ler os perfis do Airbnb: taxa de gestão dos pagamentos não calculada"],
+    };
+  const accounts = (acc.data ?? []) as Array<{
+    id: string;
+    title: string | null;
+    owner_id: string;
+    channex_channel_id: string;
+  }>;
+  const accByChannel = new Map(accounts.map((a) => [a.channex_channel_id, a]));
+
+  // todos os imóveis de cada perfil (a dedução olha o perfil inteiro, não só o período nem só o imóvel perguntado)
+  const all = await db
+    .from("property_listing_raw_data")
+    .select("property_id, channex_channel_id")
+    .in("channex_channel_id", channels)
+    .limit(5000);
+  const propsOfAccount = new Map<string, Set<string>>();
+  for (const l of ((all.error ? lis.data : all.data) ?? []) as Array<{
+    property_id: string;
+    channex_channel_id: string;
+  }>) {
+    const a = accByChannel.get(l.channex_channel_id);
+    if (a) propsOfAccount.set(a.id, (propsOfAccount.get(a.id) ?? new Set()).add(l.property_id));
+  }
+  const allProps = [...new Set([...propsOfAccount.values()].flatMap((s) => [...s]))];
+  const res = await db
+    .from("property_reservations")
+    .select("id, property_id, status, net_total, amount, cleaning_fee, cohost_payout")
+    .in("property_id", allProps)
+    .in("status", ["confirmed", "completed"])
+    .limit(10000);
+  if (res.error)
+    return {
+      ...EMPTY,
+      avisos: [
+        "não consegui ler as reservas dos perfis: taxa de gestão dos pagamentos não calculada",
+      ],
+    };
+  const rowsByProp = new Map<string, SplitReservation[]>();
+  for (const r of (res.data ?? []) as Array<SplitReservation & { property_id: string }>)
+    rowsByProp.set(r.property_id, [...(rowsByProp.get(r.property_id) ?? []), r]);
+
+  const ev = await db
+    .from("manager_side_events")
+    .select("airbnb_account_id, side, actor_id, created_at")
+    .in(
+      "airbnb_account_id",
+      accounts.map((a) => a.id),
+    )
+    .order("created_at", { ascending: false })
+    .limit(1000);
+  // sem a tabela (migration ainda não aplicada) ou falha de leitura: vale só a dedução, sempre como estimativa
+  if (ev.error)
+    avisos.push("confirmações do lado do gestor indisponíveis: valores tratados como estimativa");
+  const latest = new Map<string, { side: ManagerSide; actor_id: string; created_at: string }>();
+  for (const e of (ev.error ? [] : (ev.data ?? [])) as Array<{
+    airbnb_account_id: string;
+    side: ManagerSide;
+    actor_id: string;
+    created_at: string;
+  }>)
+    if (!latest.has(e.airbnb_account_id)) latest.set(e.airbnb_account_id, e);
+
+  const perfis: ProfileSide[] = accounts.map((a) => {
+    const rows = [...(propsOfAccount.get(a.id) ?? [])].flatMap((p) => rowsByProp.get(p) ?? []);
+    const deducao: SideDeduction = deduceManagerSide(rows);
+    const conf = latest.get(a.id) ?? null;
+    return {
+      airbnbAccountId: a.id,
+      perfil: a.title ?? "Perfil do Airbnb",
+      accountOwnerId: a.owner_id,
+      status: resolveSide(deducao, conf?.side ?? null),
+      confirmadoPor: conf?.actor_id ?? null,
+      confirmadoEm: conf?.created_at ?? null,
+    };
+  });
+  const perfilById = new Map(perfis.map((p) => [p.airbnbAccountId, p]));
+  const byProperty = new Map<string, SideStatus | null>();
+  for (const id of propertyIds) {
+    const ids = [...(chansOf.get(id) ?? [])]
+      .map((c) => accByChannel.get(c)?.id)
+      .filter((x): x is string => Boolean(x));
+    const uniq = [...new Set(ids)];
+    byProperty.set(id, uniq.length === 1 ? (perfilById.get(uniq[0])?.status ?? null) : null);
+  }
+  return { byProperty, perfis, avisos };
+}
