@@ -75,6 +75,28 @@ export function opsRpcFrom(client: RpcCapableClient, signal?: AbortSignal): Gues
   };
 }
 
+/**
+ * M7.5.13 · AUDITORIA do modo sombra da evidência de presença: a ÚNICA RPC é a de registro em
+ * `guest_ai_presence_shadow` (EXECUTE só service_role). Só observação: nenhuma escrita em card passa por aqui.
+ */
+export const PRESENCE_RPC_FUNCTIONS = ["guest_ai_presence_record"] as const;
+export type PresenceRpcFunction = (typeof PRESENCE_RPC_FUNCTIONS)[number];
+export interface GuestAiPresenceRpc {
+  call(fn: PresenceRpcFunction, args: Record<string, unknown>): Promise<{ data: unknown; error: unknown }>;
+}
+export function presenceRpcFrom(client: RpcCapableClient, signal?: AbortSignal): GuestAiPresenceRpc {
+  return {
+    async call(fn, args) {
+      if (!(PRESENCE_RPC_FUNCTIONS as readonly string[]).includes(fn)) return { data: null, error: { code: "presence_rpc_not_allowed" } };
+      return await invokeRpc(client, fn, args, signal);
+    },
+  };
+}
+export async function getGuestAiPresenceRpc(signal?: AbortSignal): Promise<GuestAiPresenceRpc> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return presenceRpcFrom(supabaseAdmin as unknown as RpcCapableClient, signal);
+}
+
 export async function getGuestAiOpsRpc(signal?: AbortSignal): Promise<GuestAiOpsRpc> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return opsRpcFrom(supabaseAdmin as unknown as RpcCapableClient, signal);
