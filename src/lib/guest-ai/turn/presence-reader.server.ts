@@ -25,31 +25,25 @@ export const PRESENCE_READER_TIMEOUT_MS = 8_000;
 /** Teto de TAMANHO (não de dólar), como o extrator: o custo acompanha o catálogo sozinho. */
 export const PRESENCE_READER_MAX_INPUT_TOKENS = 9_833;
 
-/** FNV-1a de 48 bits (duas passagens de 32 bits) em hexadecimal de 12 dígitos: identifica o texto, não protege nada. */
-function shortHash(text: string): string {
-  let a = 0x811c9dc5;
-  let b = 0x01000193;
-  for (let i = 0; i < text.length; i += 1) {
-    const c = text.charCodeAt(i);
-    a = Math.imul(a ^ c, 0x01000193) >>> 0;
-    b = Math.imul(b ^ (c + i), 0x85ebca6b) >>> 0;
-  }
-  return (a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0")).slice(0, 12);
-}
-
 export const PRESENCE_READER_SYSTEM = [
   "Você lê a conversa entre o hóspede e a equipe de uma hospedagem e decide se o hóspede JÁ ESTÁ DENTRO do imóvel, a partir do que ele mesmo disse ou enviou. Não escreva resposta ao hóspede.",
   "Devolva estritamente um objeto JSON com as chaves presenceEvidence (lista) e contradiction (verdadeiro ou falso).",
   "Cada item de presenceEvidence: {\"kind\": \"use_report\"|\"interior_photo\"|\"in_property_problem\", \"messageIds\": [ids das mensagens do HÓSPEDE que sustentam o item], \"temporal\": \"past_or_present_fact\"|\"future_or_plan\"|\"question\"|\"hypothetical\", \"confidence\": \"high\"|\"medium\"|\"low\", \"provenance\": \"first_person_experience\"|\"direct_observation\"|\"reported_by_other\"|\"general_reference\"}.",
-  "use_report: o hóspede relata que usou algo que só existe dentro do imóvel. interior_photo: o hóspede enviou uma foto (mensagem com mídia de imagem) que, pelo contexto da conversa, é de dentro do imóvel. in_property_problem: o hóspede relata um problema com algo que só se vê estando lá dentro.",
-  "temporal: diga se o que o hóspede conta é um fato já ocorrido ou em curso (past_or_present_fact), um plano (future_or_plan), uma pergunta (question) ou uma hipótese (hypothetical). provenance: first_person_experience (o hóspede viveu), direct_observation (ele observou diretamente, como numa foto sua), reported_by_other (ele repete o que outra pessoa disse) ou general_reference (referência genérica a algo do imóvel, sem vivência).",
+  "use_report: o hóspede relata que usou algo que só existe dentro do imóvel. interior_photo: o hóspede enviou uma imagem (mensagem com mídia de imagem). Você NÃO vê o conteúdo da imagem: use este tipo apenas para registrar que há uma imagem do hóspede no contexto; ela não vale como prova de presença. in_property_problem: o hóspede relata um problema com algo que só se vê estando lá dentro.",
+  "temporal: diga se o que o hóspede conta é um fato já ocorrido ou em curso (past_or_present_fact), um plano (future_or_plan), uma pergunta (question) ou uma hipótese (hypothetical). provenance: first_person_experience (o hóspede viveu), direct_observation (ele observou diretamente algo que descreve com as próprias palavras), reported_by_other (ele repete o que outra pessoa disse) ou general_reference (referência genérica a algo do imóvel, sem vivência).",
   "confidence: seu grau de certeza de que o item prova que o hóspede está dentro AGORA. Na dúvida, use low ou deixe o item de fora. Nunca invente ids; use somente ids de mensagens do hóspede que aparecem abaixo.",
   "contradiction: verdadeiro se, na conversa recente, o hóspede disse depois que NÃO está no imóvel, que falava de outro lugar, de uma hipótese ou de outra pessoa.",
   "Se nada indica que o hóspede está dentro do imóvel, devolva presenceEvidence vazia e contradiction false.",
 ].join("\n");
 
-/** Hash curto do prompt (auditoria: qual texto produziu a decisão). */
-export const PRESENCE_PROMPT_HASH = shortHash(PRESENCE_READER_SYSTEM);
+/** SHA-256 completo do prompt (auditoria: qual texto produziu a decisão). Calculado uma vez, sob demanda. */
+let promptHash: Promise<string> | null = null;
+export function presencePromptHash(): Promise<string> {
+  promptHash ??= globalThis.crypto.subtle
+    .digest("SHA-256", new TextEncoder().encode(PRESENCE_READER_SYSTEM))
+    .then((buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join(""));
+  return promptHash;
+}
 
 const SPEAKER_LABEL: Record<string, string> = { guest: "hospede", team: "equipe", legacy_ai: "equipe", system: "sistema" };
 

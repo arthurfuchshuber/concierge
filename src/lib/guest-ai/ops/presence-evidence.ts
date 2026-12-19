@@ -45,7 +45,7 @@ export const PRESENCE_REFUSAL_CODES = [
   "presence_not_fact",
   "presence_not_first_hand",
   "presence_low_confidence",
-  "presence_photo_only",
+  "presence_photo_not_verified",
   "presence_insufficient",
 ] as const;
 export type PresenceRefusalCode = (typeof PRESENCE_REFUSAL_CODES)[number];
@@ -176,8 +176,6 @@ export function presencePrecheck(input: Omit<PresenceInput, "reading">): Presenc
   return cardBlock(input.card, input.now);
 }
 
-const MS_PER_DAY = 86_400_000;
-
 export function evaluatePresence(input: PresenceInput): PresenceEvaluation {
   const pre = presencePrecheck(input);
   if (pre) return refuse(pre);
@@ -210,7 +208,7 @@ export function evaluatePresence(input: PresenceInput): PresenceEvaluation {
       // janela: depois da data de entrada da reserva, antes de agora, até a data de saída (no fuso do imóvel)
       if (
         !Number.isFinite(at) ||
-        at > input.now.getTime() + MS_PER_DAY / 24 ||
+        at > input.now.getTime() ||
         !day ||
         !checkin ||
         day < checkin ||
@@ -225,6 +223,9 @@ export function evaluatePresence(input: PresenceInput): PresenceEvaluation {
       }
       entries.push(e);
     }
+    // A imagem NÃO é lida por este leitor (só se sabe que existe um anexo de imagem do hóspede): a foto fica
+    // registrada na auditoria, mas nunca conta como prova de que o hóspede está dentro (parecer do GPT, B1).
+    if (!code && item.kind === "interior_photo") code = "presence_photo_not_verified";
     if (!code && item.temporal !== "past_or_present_fact") code = "presence_not_fact";
     if (!code && item.provenance !== "first_person_experience" && item.provenance !== "direct_observation")
       code = "presence_not_first_hand";
@@ -246,8 +247,7 @@ export function evaluatePresence(input: PresenceInput): PresenceEvaluation {
   }
   const ids = (c: { entries: PresenceHistoryEntry[] }) => new Set(c.entries.map((e) => e.messageId));
   // um item direto e consumado de alta confiança (relato de uso ou problema interno) basta
-  const strong = counted.find((c) => c.item.kind !== "interior_photo" && c.item.confidence === "high");
-  let principal = strong ?? null;
+  let principal = counted.find((c) => c.item.confidence === "high") ?? null;
   if (!principal) {
     // dois itens INDEPENDENTES (mensagens distintas) de tipos diferentes, medium ou mais
     outer: for (let i = 0; i < counted.length; i += 1) {
@@ -257,15 +257,12 @@ export function evaluatePresence(input: PresenceInput): PresenceEvaluation {
         if (a.item.kind === b.item.kind) continue;
         const ia = ids(a);
         if ([...ids(b)].some((m) => ia.has(m))) continue;
-        principal = a.item.kind !== "interior_photo" ? a : b;
+        principal = a;
         break outer;
       }
     }
   }
-  if (!principal) {
-    const onlyPhoto = counted.every((c) => c.item.kind === "interior_photo");
-    return refuse(onlyPhoto ? "presence_photo_only" : "presence_insufficient", results);
-  }
+  if (!principal) return refuse("presence_insufficient", results);
   return {
     outcome: "would_conclude",
     code: null,

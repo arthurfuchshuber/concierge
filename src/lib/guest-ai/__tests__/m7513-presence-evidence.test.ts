@@ -2,6 +2,7 @@
  * M7.5.13 · GUEST-MATERIAL-ARRIVAL-EVIDENCE — oráculo da evidência de presença (modo sombra).
  * Determinístico, sem chamada paga: o leitor é substituído por leituras fixas. Valores sintéticos.
  */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -15,6 +16,7 @@ import {
   type PresenceReading,
 } from "@/lib/guest-ai/ops/presence-evidence";
 import { presenceMode, runPresenceShadow, type PresenceRecordArgs } from "@/lib/guest-ai/ops/presence-shadow.server";
+import { buildPresenceReaderInput, readPresenceEvidence, PRESENCE_READER_SYSTEM } from "@/lib/guest-ai/turn/presence-reader.server";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
 import type { HistoryResult } from "@/lib/guest-ai/history";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
@@ -66,15 +68,20 @@ describe("M7.5.13 · aceita (P)", () => {
   it("P02 problema interno consumado (alta) ⇒ teria concluído", () => {
     expect(outcome(base([G("O chuveiro desarma o disjuntor")], [item({ kind: "in_property_problem" })]))).toBe("would_conclude");
   });
-  it("P03 relato (medium) + foto interior (medium) em mensagens distintas ⇒ teria concluído", () => {
+  it("P03 relato (high) + foto: a foto fica registrada mas NÃO conta (a imagem não é lida); a conclusão vem do relato", () => {
     const rows = [G("Usei o fogão agora"), G("", "2026-12-11T12:31:00Z", "image")];
-    const items = [
-      item({ confidence: "medium" }),
-      item({ kind: "interior_photo", refs: [ref(2)], confidence: "medium", provenance: "direct_observation" }),
-    ];
+    const items = [item(), item({ kind: "interior_photo", refs: [ref(2)], confidence: "high", provenance: "direct_observation" })];
     const r = evaluatePresence(base(rows, items));
     expect(r.outcome).toBe("would_conclude");
     expect(r.evidenceMessageId).toBe("m1");
+    expect(r.itemCount).toBe(2);
+    expect(r.countedCount).toBe(1);
+    expect(r.items[1]).toMatchObject({ kind: "interior_photo", counted: false, code: "presence_photo_not_verified" });
+  });
+  it("P03b relato (medium) + foto (high) NÃO bastam: a foto nunca completa a suficiência", () => {
+    const rows = [G("Usei o fogão agora"), G("", "2026-12-11T12:31:00Z", "image")];
+    const items = [item({ confidence: "medium" }), item({ kind: "interior_photo", refs: [ref(2)], confidence: "high", provenance: "direct_observation" })];
+    expect(code(base(rows, items))).toBe("presence_insufficient");
   });
   it("P04 relato de uso + problema interno (tipos diferentes, medium, mensagens distintas) ⇒ teria concluído", () => {
     const rows = [G("Fiz um café"), G("A tomada da sala está solta")];
@@ -96,9 +103,9 @@ describe("M7.5.13 · aceita (P)", () => {
 });
 
 describe("M7.5.13 · recusa (N)", () => {
-  it("N01 foto sozinha ⇒ presence_photo_only", () => {
+  it("N01 foto sozinha ⇒ presence_photo_not_verified", () => {
     const i = base([G("", "2026-12-11T12:30:00Z", "image")], [item({ kind: "interior_photo", provenance: "direct_observation", confidence: "high" })]);
-    expect(code(i)).toBe("presence_photo_only");
+    expect(code(i)).toBe("presence_photo_not_verified");
   });
   it.each([
     ["N02 pergunta", "question"],
@@ -196,13 +203,13 @@ describe("M7.5.13 · recusa (N)", () => {
     const i = base(rows, [item({ refs: [ref(2)] })], { phase: "pre_stay", now: new Date("2026-12-10T13:05:00Z") });
     expect(code(i)).toBe("not_in_stay");
   });
-  it("N31 uma foto e outra foto (mesmo tipo) não bastam", () => {
+  it("N31 duas fotos não bastam", () => {
     const rows = [G("", "2026-12-11T12:30:00Z", "image"), G("", "2026-12-11T12:31:00Z", "image")];
     const items = [
       item({ kind: "interior_photo", refs: [ref(1)], provenance: "direct_observation", confidence: "high" }),
       item({ kind: "interior_photo", refs: [ref(2)], provenance: "direct_observation", confidence: "high" }),
     ];
-    expect(code(base(rows, items))).toBe("presence_photo_only");
+    expect(code(base(rows, items))).toBe("presence_photo_not_verified");
   });
   it("N32 foto (high) + item inválido ⇒ continua só foto", () => {
     const rows = [G("", "2026-12-11T12:30:00Z", "image"), G("x")];
@@ -210,7 +217,17 @@ describe("M7.5.13 · recusa (N)", () => {
       item({ kind: "interior_photo", provenance: "direct_observation", confidence: "high" }),
       item({ refs: [ref(2)], temporal: "question" }),
     ];
-    expect(code(base(rows, items))).toBe("presence_photo_only");
+    expect(code(base(rows, items))).toBe("presence_photo_not_verified");
+  });
+  it("N37 mensagem um minuto no futuro ⇒ fora da janela", () => {
+    expect(code(base([G("x", "2026-12-11T13:01:00Z")], [item()]))).toBe("presence_outside_window");
+  });
+  it("N38 mensagem 59 minutos no futuro ⇒ fora da janela", () => {
+    expect(code(base([G("x", "2026-12-11T13:59:00Z")], [item()]))).toBe("presence_outside_window");
+  });
+  it("N39 mensagem exatamente em 'agora' é aceita; um segundo depois, não", () => {
+    expect(outcome(base([G("x", "2026-12-11T13:00:00Z")], [item()]))).toBe("would_conclude");
+    expect(code(base([G("x", "2026-12-11T13:00:01Z")], [item()]))).toBe("presence_outside_window");
   });
 });
 
@@ -330,7 +347,8 @@ describe("M7.5.13 · modo sombra", () => {
     expect(a.p_evidence_message_id).toBe("m1");
     expect(a.p_policy_version).toBe("presence-policy.1");
     expect(a.p_contract_version).toBe("presence.1");
-    expect(a.p_prompt_hash).toMatch(/^[0-9a-f]{12}$/);
+    expect(a.p_prompt_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(a.p_prompt_hash).toBe(createHash("sha256").update(PRESENCE_READER_SYSTEM).digest("hex"));
     expect(a.p_regular_path).toBe("none");
     expect(JSON.stringify(a)).not.toContain("SEGREDO-TEXTO-DO-HOSPEDE");
     expect(Object.keys(a).some((k) => /text|quote|body/.test(k))).toBe(false);
@@ -404,6 +422,11 @@ describe("M7.5.13 · isolamento (fonte)", () => {
     expect(c).toMatch(/PRESENCE_RPC_FUNCTIONS = \["guest_ai_presence_record"\] as const/);
     expect(c).toMatch(/if \(!\(PRESENCE_RPC_FUNCTIONS as readonly string\[\]\)\.includes\(fn\)\) return/);
   });
+  it("a migration confere conversa⇄reserva e guarda SHA-256 completo", () => {
+    const sql = fs.readFileSync(path.resolve(__dirname, "../../../../supabase/migrations/20261219120000_guest_ai_presence_shadow.sql"), "utf8");
+    expect(sql).toMatch(/c\.reservation_id = r\.id/);
+    expect(sql).toMatch(/prompt_hash ~ '\^\[0-9a-f\]\{64\}\$'/);
+  });
   it("a precheck é a mesma usada antes de pagar a leitura", () => {
     expect(typeof presencePrecheck).toBe("function");
   });
@@ -411,7 +434,6 @@ describe("M7.5.13 · isolamento (fonte)", () => {
 
 // ───────────── leitor (Gateway real, transporte falso) ─────────────
 import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
-import { buildPresenceReaderInput, readPresenceEvidence, PRESENCE_READER_SYSTEM } from "@/lib/guest-ai/turn/presence-reader.server";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import type { ProviderRequest } from "@/lib/guest-ai/llm/providers/types";
 import { fakeProvider, okJson } from "./helpers/turn-provider";
@@ -440,6 +462,9 @@ describe("M7.5.13 · leitor de presença", () => {
   it("o prompt não traz lista de palavras nem regra de decisão em código: só contrato e critérios de leitura", () => {
     expect(PRESENCE_READER_SYSTEM).toMatch(/presenceEvidence/);
     expect(PRESENCE_READER_SYSTEM).not.toMatch(/regex|\|\s*"banho"|palavras-chave/i);
+  });
+  it("o prompt diz que a imagem não é lida e não vale como prova", () => {
+    expect(PRESENCE_READER_SYSTEM).toMatch(/NÃO vê o conteúdo da imagem/);
   });
   it("a entrada marca mídia de imagem e varre segredo", () => {
     const u = buildPresenceReaderInput(readerInput())!;

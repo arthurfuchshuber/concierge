@@ -35,7 +35,7 @@ create table if not exists public.guest_ai_presence_shadow (
   counted_count integer not null check (counted_count between 0 and 6),
   policy_version text not null check (policy_version ~ '^[a-z0-9._-]{1,40}$'),
   contract_version text not null check (contract_version ~ '^[a-z0-9._-]{1,40}$'),
-  prompt_hash text not null check (prompt_hash ~ '^[0-9a-f]{12}$'),
+  prompt_hash text not null check (prompt_hash ~ '^[0-9a-f]{64}$'),
   regular_path text not null check (regular_path in ('evaluated', 'none')),
   created_at timestamptz not null default now(),
   constraint guest_ai_presence_shadow_one_per_message unique (trigger_message_id),
@@ -82,8 +82,12 @@ begin
           and m.role = 'user' and coalesce(m.is_internal_note, false) = false) then
     return jsonb_build_object('result', 'invalid', 'reason', 'evidence');
   end if;
+  -- a reserva tem de ser do imóvel E a mesma que a conversa tem vinculada (nunca outra reserva do mesmo imóvel)
   if p_reservation_id is not null and not exists (
-       select 1 from public.property_reservations r where r.id = p_reservation_id and r.property_id = p_property_id) then
+       select 1 from public.property_reservations r
+         join public.property_chat_conversations c on c.reservation_id = r.id
+        where r.id = p_reservation_id and r.property_id = p_property_id
+          and c.id = p_conversation_id and c.property_id = p_property_id) then
     return jsonb_build_object('result', 'invalid', 'reason', 'reservation');
   end if;
   begin

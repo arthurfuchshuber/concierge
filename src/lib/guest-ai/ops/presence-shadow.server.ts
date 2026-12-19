@@ -26,7 +26,7 @@ import {
   type PresenceReading,
 } from "./presence-evidence";
 import {
-  PRESENCE_PROMPT_HASH,
+  presencePromptHash,
   readPresenceEvidence,
   type PresenceReaderInput,
 } from "@/lib/guest-ai/turn/presence-reader.server";
@@ -163,7 +163,7 @@ export async function runPresenceShadow(
       p_counted_count: evaluation.countedCount,
       p_policy_version: PRESENCE_POLICY_VERSION,
       p_contract_version: PRESENCE_CONTRACT_VERSION,
-      p_prompt_hash: PRESENCE_PROMPT_HASH,
+      p_prompt_hash: await presencePromptHash(),
       p_regular_path: input.regularEvaluated ? "evaluated" : "none",
     });
     const result = (r.data as { result?: unknown } | null)?.result;
