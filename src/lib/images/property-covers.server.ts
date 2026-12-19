@@ -318,5 +318,24 @@ export async function resolveAdminPanelCovers(
       console.warn("[property-covers] falha ao gravar a auditoria do painel admin");
     }
   };
-  return resolveCoversBody(ids, "admin_panel", caller, ports, opts, writeAudit);
+  // A revalidação do papel por imóvel (dentro do resolvedor) engole erros por item; aqui ela é observada
+  // para que revogação ou falha da consulta NEGUEM o lote inteiro, nunca virem nulos parciais.
+  let revalidation = "ok" as "ok" | "denied" | "error";
+  const watched: ImageResolverPorts = {
+    ...ports,
+    hasAdminRole: async (id: string) => {
+      try {
+        const r = await ports.hasAdminRole(id);
+        if (r !== true && revalidation === "ok") revalidation = "denied";
+        return r;
+      } catch (e) {
+        if (revalidation === "ok") revalidation = "error";
+        throw e;
+      }
+    },
+  };
+  const out = await resolveCoversBody(ids, "admin_panel", caller, watched, opts, writeAudit);
+  if (revalidation === "denied") throw new AdminPanelDenied("Acesso negado.");
+  if (revalidation === "error") throw new CoverBatchFailure("validação do papel administrativo falhou");
+  return out;
 }

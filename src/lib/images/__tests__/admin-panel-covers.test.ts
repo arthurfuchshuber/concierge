@@ -80,6 +80,33 @@ describe("O-SRV resolveAdminPanelCovers", () => {
     await expect(resolveAdminPanelCovers(["p1"], ADMIN, ports({ roleThrows: true }), {}, allow())).rejects.toBeInstanceOf(CoverBatchFailure);
   });
 
+  it("O-SRV-2c papel revogado DURANTE a resolução (revalidação por imóvel) = lote negado, sem nulos parciais", async () => {
+    const base = ports();
+    let n = 0;
+    const p: ImageResolverPorts = { ...base, hasAdminRole: async () => ++n === 1 };
+    await expect(resolveAdminPanelCovers(["p1", "p2"], ADMIN, p, {}, allow())).rejects.toBeInstanceOf(AdminPanelDenied);
+  });
+
+  it("O-SRV-2d erro da consulta do papel na revalidação por imóvel = falha GLOBAL do lote", async () => {
+    const base = ports();
+    let n = 0;
+    const p: ImageResolverPorts = {
+      ...base,
+      hasAdminRole: async () => {
+        if (++n === 1) return true;
+        throw new Error("rpc");
+      },
+    };
+    await expect(resolveAdminPanelCovers(["p1", "p2"], ADMIN, p, {}, allow())).rejects.toBeInstanceOf(CoverBatchFailure);
+  });
+
+  it("O-SRV-2e ausência de imóvel, referência inválida e pasta de ex-membro seguem null localizado (não negam o lote)", async () => {
+    const out = await resolveAdminPanelCovers(["nao-existe", "p3", "p1"], ADMIN, ports(), {}, allow());
+    expect(out[0].cover).toBeNull();
+    expect(out[1].cover).toBeNull();
+    expect(out[2].cover).not.toBeNull();
+  });
+
   it("O-SRV-4 id inexistente/inválido = null só para aquele imóvel", async () => {
     const out = await resolveAdminPanelCovers(["nao-existe", "p1"], ADMIN, ports(), {}, allow());
     expect(out[0].cover).toBeNull();
