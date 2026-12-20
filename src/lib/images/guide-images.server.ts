@@ -26,9 +26,9 @@ export const GUIDE_LEGACY_SIGNED_FIELDS = [
   "brand_logo_url",
 ] as const;
 
-type Leaf = { path: (string | number)[]; value: string };
+export type Leaf = { path: (string | number)[]; value: string };
 
-function collectLeaves(value: unknown, path: (string | number)[], out: Leaf[]): void {
+export function collectLeaves(value: unknown, path: (string | number)[], out: Leaf[]): void {
   if (typeof value === "string") {
     if (value.length > 0) out.push({ path, value });
   } else if (Array.isArray(value)) {
@@ -39,7 +39,7 @@ function collectLeaves(value: unknown, path: (string | number)[], out: Leaf[]): 
   }
 }
 
-function rebuild(value: unknown, path: (string | number)[], repl: Map<string, string | null>): unknown {
+export function rebuild(value: unknown, path: (string | number)[], repl: Map<string, string | null>): unknown {
   if (typeof value === "string") {
     const key = JSON.stringify(path);
     return repl.has(key) ? repl.get(key) : value;
