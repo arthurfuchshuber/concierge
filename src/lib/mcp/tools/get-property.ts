@@ -20,13 +20,16 @@ function supabaseForUser(ctx: ToolContext) {
 // para um assistente revisar/editar o guia) e devolvemos apenas *_set para
 // os campos sensíveis, para que o assistente saiba se estão preenchidos sem
 // nunca ver o valor.
+//
+// Fotos e mídias (H5.2, Onda 3B): as colunas de imagem e de mídia de acesso NÃO são selecionadas aqui. O app recebe
+// `images` (links de 15 min ou URL externa, pelo resolvedor central) e só booleanos `*_set` para logo e mídias de acesso.
 const PROPERTY_SAFE_COLUMNS =
   "id,owner_id,owner_contact_id,slug,name,tagline,city,state,country,address,address_note,maps_url,garage_maps_url,lat,lng," +
-  "hero_image_url,gallery_images,theme_images,brand_name,brand_logo_url,marketplace_links," +
-  "checkin_time,checkin_time_max,checkin_note,checkin_instructions,checkin_media," +
+  "brand_name,marketplace_links," +
+  "checkin_time,checkin_time_max,checkin_note,checkin_instructions," +
   "checkout_time,checkout_time_min,checkout_note,checkout_instructions," +
-  "gate_label,gate_instructions,gate_media,gate_video_url," +
-  "lock_label,lock_instructions,lock_media,lock_video_url," +
+  "gate_label,gate_instructions,gate_video_url," +
+  "lock_label,lock_instructions,lock_video_url," +
   "wifi_ssid,host_name,host_phone,portaria_email,house_rules," +
   "access_mode,pin_expires_at,require_access_gate,collect_arrival_time,collect_vehicles,vehicles_max,collect_document,document_scope," +
   "airbnb_listing_url," +
@@ -67,8 +70,22 @@ export default defineTool({
       .eq("id", row.id as string)
       .maybeSingle();
     const sf = (secretFlags ?? {}) as Record<string, unknown>;
+    const userId = ctx.getUserId();
+    if (!userId) return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { createImageResolverPorts } = await import("@/lib/images/property-image-ports.server");
+    const { resolveMcpPropertyImages } = await import("@/lib/images/mcp-property-images.server");
+    const ports = createImageResolverPorts(supabaseAdmin as never, {
+      supabaseOrigin: new URL(process.env.SUPABASE_URL ?? "").origin,
+    });
+    const media = await resolveMcpPropertyImages(row.id as string, userId, { ports, client: supabaseAdmin as never });
     const withFlags = {
       ...row,
+      images: media.images,
+      brand_logo_url_set: media.brand_logo_url_set,
+      checkin_media_set: media.checkin_media_set,
+      gate_media_set: media.gate_media_set,
+      lock_media_set: media.lock_media_set,
       wifi_password_set: !!String(sf.wifi_password ?? "").trim(),
       gate_code_set: !!String(sf.gate_code ?? "").trim(),
       lock_code_set: !!String(sf.lock_code ?? "").trim(),
