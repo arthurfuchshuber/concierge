@@ -153,6 +153,16 @@ export async function applyDossierUpdates(admin: Admin, input: DossierApplyInput
       audits.push({ id: c.key, label: c.label, audience: c.audience, secret: c.secret, old: curText, neu: c.value, kind: curText == null ? "created" : "replaced" });
     }
     if (audits.length === 0) return res;
+    {
+      // M7.1-CREDS-02: máscara nunca vira credencial pelo Dossiê (coluna do imóvel nem entrada de credencial).
+      const { assertCredentialsWritable, assertCredentialEntryWritable } = await import("@/lib/credential-write-guard");
+      try {
+        assertCredentialsWritable(patch as Record<string, unknown>);
+        for (const w of entryWrites) assertCredentialEntryWritable(String(w.field_key).startsWith("custom:cred:"), w.value);
+      } catch {
+        return { ...res, error: "credential_mask_rejected" };
+      }
+    }
     if (Object.keys(patch).length) {
       const { error: upErr } = await admin.from("properties").update(patch).eq("id", input.propertyId);
       if (upErr) return { ...res, error: "update_failed" };
