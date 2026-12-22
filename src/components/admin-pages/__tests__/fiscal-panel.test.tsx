@@ -10,6 +10,7 @@ const fns = vi.hoisted(() => ({
   fiscalCompanyUpdate: vi.fn(), fiscalSearchServiceCodes: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/stakeholders.functions", () => ({ listStakeholders: vi.fn(async () => ({ rows: [] })) }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock("@/lib/fiscal/fiscal.functions", () => fns);
 

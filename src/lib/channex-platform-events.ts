@@ -99,3 +99,9 @@ export function reviewEntryOf(p: Record<string, unknown>): ReviewEntry | null {
     raw: p,
   };
 }
+
+/** O último aviso de alteração da conversa ainda espera resposta? (as frases são as de `alterationRequestNote`) */
+export function hasOpenAlteration(messages: ReadonlyArray<{ sender_type?: string | null; content?: string | null }>): boolean {
+  const notes = messages.filter((m) => m.sender_type === "system" && (m.content ?? "").startsWith("Pedido de alteração da reserva "));
+  return (notes.at(-1)?.content ?? "").startsWith("Pedido de alteração da reserva enviado");
+}

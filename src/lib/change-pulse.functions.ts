@@ -34,6 +34,9 @@ const WATCH: Array<[table: string, col: string]> = [
   ["property_chat_conversations", "updated_at"],
   ["property_chat_messages", "created_at"],
   ["properties", "updated_at"],
+  // Fase 59: hora do último aviso recebido de cada integração (Asaas, ClickSign…). As tabelas de cobrança e
+  // transferência não estão na publicação ao vivo; por aqui a tela relê sozinha em até 30 s.
+  ["host_integration_credentials", "webhook_last_event_at"],
 ];
 
 export const WATCHED_TABLES: readonly string[] = WATCH.map(([t]) => t);
@@ -63,7 +66,7 @@ export const getChangePulse = createServerFn({ method: "GET" })
         ? Promise.all(
             WATCH.map(async ([table]) => {
               try {
-                const { count } = await sb.from(table).select("id", { count: "exact", head: true });
+                const { count } = await sb.from(table).select(table === "host_integration_credentials" ? "provider" : "id", { count: "exact", head: true });
                 return `${table}:${count ?? 0}`;
               } catch {
                 return `${table}:err`;

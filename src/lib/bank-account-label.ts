@@ -11,6 +11,8 @@ export type BankAccountLike = {
 
 /** Item sintético do Asaas PJ (ver `asaas.server.ts`): não é banco do Open Finance. */
 export const ASAAS_ITEM_ID = "asaas";
+/** Cada conta tem o seu item: `asaas` é o da empresa e `asaas:<conta>` o das demais (Fase 59). */
+export const isAsaasItem = (itemId: string) => itemId === ASAAS_ITEM_ID || itemId.startsWith(`${ASAAS_ITEM_ID}:`);
 
 function transferNumberOf(a: BankAccountLike): string | null {
   const bd = a.bank_data;
@@ -43,10 +45,10 @@ export type BankItemLike = { malvo_item_id: string; connector_name?: string | nu
 
 /** Só bancos do Open Finance (exclui o item do Asaas). */
 export const onlyBanks = <T extends BankItemLike>(items: T[]): T[] =>
-  items.filter((i) => i.malvo_item_id !== ASAAS_ITEM_ID);
+  items.filter((i) => !isAsaasItem(i.malvo_item_id));
 
 export const asaasItem = <T extends BankItemLike>(items: T[]): T | null =>
-  items.find((i) => i.malvo_item_id === ASAAS_ITEM_ID) ?? null;
+  items.find((i) => isAsaasItem(i.malvo_item_id)) ?? null;
 
 // ---- Janela "Bancos" / "Asaas PJ" (mockup aprovado 10/11/2026) ----
 

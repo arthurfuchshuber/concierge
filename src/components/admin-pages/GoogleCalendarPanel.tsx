@@ -10,6 +10,7 @@ import {
   listMyGoogleCalendarEvents,
 } from "@/lib/google-calendar.functions";
 import type { GcalEvent } from "@/lib/google-calendar.types";
+import { CalendarMirrorCard, MIRROR_KEY } from "@/components/admin-pages/CalendarMirrorCard";
 import { LinkEventDialog, type LinkTarget } from "@/components/stakeholders/LinkEventDialog";
 import {
   DisconnectMenu,
@@ -55,7 +56,7 @@ function waitForOAuthCompletion(popup: Window) {
   });
 }
 
-type Tab = "sem" | "vinculados";
+type Tab = "sem" | "vinculados" | "operacao";
 
 /** "30/10 · 13:00" (fuso da operação). */
 function shortWhen(iso: string | null): string {
@@ -161,6 +162,7 @@ export function GoogleCalendarPanel({
       toast.success("Google Agenda conectado.");
       qc.invalidateQueries({ queryKey: ["gcal-status"] });
       qc.invalidateQueries({ queryKey: ["gcal-events"] });
+      qc.invalidateQueries({ queryKey: MIRROR_KEY });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -281,6 +283,7 @@ export function GoogleCalendarPanel({
                 key: "vinculados",
                 label: loading ? "Vinculados" : `Vinculados (${linked.length})`,
               },
+              ...(readOnly ? [] : [{ key: "operacao" as const, label: "Operação" }]),
             ]}
             value={tab}
             onChange={setTab}
@@ -303,6 +306,8 @@ export function GoogleCalendarPanel({
                 Vincular {selected.size} {selected.size === 1 ? "Evento" : "Eventos"}
               </PrimaryAction>
             </>
+          ) : tab === "operacao" ? (
+            undefined
           ) : (
             <>
               <PrimaryAction
@@ -325,7 +330,9 @@ export function GoogleCalendarPanel({
         {status.data?.error ? (
           <p className="pb-2 text-[11.5px] text-destructive">{status.data.error}</p>
         ) : null}
-        {loading ? (
+        {tab === "operacao" ? (
+          <CalendarMirrorCard onReconnect={() => connect.mutate()} reconnecting={connect.isPending} />
+        ) : loading ? (
           <div className="flex items-center justify-center gap-2 py-10 text-[12px] text-muted-foreground">
             <Loader2 className="size-3.5 animate-spin" /> Carregando Eventos…
           </div>
