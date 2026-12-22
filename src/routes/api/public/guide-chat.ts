@@ -276,6 +276,9 @@ async function runGuideChat(
       conversationId,
       messageId: guestMsg?.id ?? "",
       expectedOwnerId: prop.owner_id ? String(prop.owner_id) : null,
+      // M7.1-OPS-01 (22/12/2026): o guia usa os MESMOS prazos de turno longo do Airbnb (geração 80 s, contingência
+      // 95 s; decisão do titular de 17/11). Antes, só o guia ficava com 30 s e a IA ficava muda em turnos de 30-50 s.
+      longTurn: true,
     });
 
     // FALLBACK: sem IA, a conversa vai para a fila humana e a equipe é avisada.
