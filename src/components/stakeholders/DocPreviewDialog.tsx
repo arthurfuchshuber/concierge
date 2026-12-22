@@ -5,6 +5,7 @@ import { ExternalLink, FileText, Loader2 } from "lucide-react";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getClicksignDocumentFile } from "@/lib/clicksign.functions";
+import { ContractActions } from "@/components/stakeholders/ContractActions";
 import { getOwnerLooseDocFile } from "@/lib/owner-finance.functions";
 
 /**
@@ -58,6 +59,7 @@ export function DocPreviewDialog({ doc, onClose }: { doc: PreviewTarget; onClose
         </DialogHeader>
         {doc && (
           <>
+            {doc.docId ? <ContractActions docId={doc.docId} onCanceled={onClose} /> : null}
             {isLoading ? (
               <div className="flex h-[70vh] items-center justify-center gap-2 rounded-sm bg-muted text-sm text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" /> Gerando link seguro…

@@ -1,7 +1,8 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import type { ScreenContext } from "@/lib/screen-routine";
 import type { GcalStatus, GcalEvent } from "@/lib/google-calendar.types";
 
 export type { GcalStatus, GcalCalendar, GcalEvent, GcalAttachment } from "@/lib/google-calendar.types";
@@ -15,10 +16,11 @@ export const getMyGoogleCalendarStatus = createServerFn({ method: "GET" })
     const ownerId = await resolveAuthorizedAccountOwnerId(context.supabase, context.userId, data.ownerId);
     const { getConnectionKeyForUser } = await import("@/lib/app-user-connections.server");
     const { CONNECTOR_ID, fetchCalendars } = await import("@/lib/google-calendar.server");
+    const { rawKeeper } = await import("@/lib/integration-raw.server");
     const connectionAPIKey = await getConnectionKeyForUser(ownerId, CONNECTOR_ID);
     if (!connectionAPIKey) return { connected: false, email: null, calendarsCount: 0, error: null };
     try {
-      const items = await fetchCalendars(ownerId);
+      const items = await fetchCalendars(ownerId, rawKeeper("gcal"));
       const primary = items.find((c) => c.primary) ?? items[0];
       return { connected: true, email: primary?.id ?? null, calendarsCount: items.length, error: null };
     } catch (e) {
@@ -26,7 +28,7 @@ export const getMyGoogleCalendarStatus = createServerFn({ method: "GET" })
         connected: true,
         email: null,
         calendarsCount: 0,
-        error: e instanceof Error ? e.message : String(e),
+        error: await (await import("@/lib/google-calendar.server")).gcalMessage(e, "ler suas agendas"),
       };
     }
   });
@@ -109,6 +111,8 @@ export const disconnectMyGoogleCalendar = createServerFn({ method: "POST" })
       }
     }
     await deleteConnectionForUser(context.userId, CONNECTOR_ID);
+    const { forgetMirror } = await import("@/lib/google-calendar-mirror.server");
+    await forgetMirror(context.userId);
     const { auditIntegration } = await import("@/lib/audit/platform.server");
     await auditIntegration("integration_disconnected", {
       userId: context.userId,
@@ -131,7 +135,114 @@ export const listMyGoogleCalendarEvents = createServerFn({ method: "POST" })
     const ownerId = await resolveAuthorizedAccountOwnerId(context.supabase, context.userId, data.ownerId);
     // Agenda pessoal: só o próprio dono da conexão lê seus eventos.
     if (ownerId !== context.userId) return [];
-    const { fetchAllEvents, fetchEventsForCalendar } = await import("@/lib/google-calendar.server");
-    if (data.calendarId === "all") return fetchAllEvents(context.supabase, ownerId);
-    return fetchEventsForCalendar(context.supabase, ownerId, data.calendarId);
+    const { fetchAllEvents, fetchEventsForCalendar, gcalMessage } = await import("@/lib/google-calendar.server");
+    const { rawKeeper } = await import("@/lib/integration-raw.server");
+    try {
+      if (data.calendarId === "all") return await fetchAllEvents(context.supabase, ownerId, rawKeeper("gcal"));
+      return await fetchEventsForCalendar(context.supabase, ownerId, data.calendarId, undefined, rawKeeper("gcal"));
+    } catch (e) {
+      throw new Error(await gcalMessage(e, "ler seus eventos"));
+    }
   });
+
+// ── Escrita (Fase 59, 22/12/2026): a agenda é sempre a de quem age ──────────
+
+const authorizeCalendar = createServerOnlyFn(async (userId: string) => {
+  const { enforce } = await import("@/lib/permissions/permission.enforce.server");
+  await enforce(userId, "integracoes.write", {});
+});
+const calendarId = z.string().min(1).max(300);
+const moment = z.string().refine((v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) || z.string().datetime({ offset: true }).safeParse(v).success) && !Number.isNaN(Date.parse(v)), "Informe uma data válida");
+
+/** Situação do envio automático da operação e agendas que aceitam eventos. */
+export const getCalendarMirror = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => runGetCalendarMirror(undefined, context));
+export const parseGetCalendarMirror = (raw: unknown) => z.object({}).parse(raw ?? {});
+export const runGetCalendarMirror = createServerOnlyFn(async (_data: ReturnType<typeof parseGetCalendarMirror> | undefined, context: ScreenContext) => {
+  const { readMirror } = await import("@/lib/google-calendar-mirror.server");
+  const { fetchCalendars, gcalMessage } = await import("@/lib/google-calendar.server");
+  const { rawKeeper } = await import("@/lib/integration-raw.server");
+  try {
+    const [mirror, calendars] = await Promise.all([readMirror(context.userId), fetchCalendars(context.userId, rawKeeper("gcal"))]);
+    return { ...mirror, calendars: calendars.filter((c) => c.writable).map((c) => ({ id: c.id, name: c.summary, primary: c.primary })) };
+  } catch (e) {
+    throw new Error(await gcalMessage(e, "ler suas agendas"));
+  }
+});
+
+/** Liga (ou atualiza agora) o envio de check-ins, check-outs e limpezas para a agenda escolhida. */
+export const parseStartCalendarMirror = (raw: unknown) => z.object({ calendarId }).parse(raw);
+export const startCalendarMirror = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(parseStartCalendarMirror).handler(async ({ data, context }) => runStartCalendarMirror(data, context));
+export const runStartCalendarMirror = createServerOnlyFn(async (data: ReturnType<typeof parseStartCalendarMirror>, context: ScreenContext) => {
+  const { userId } = context;
+  await authorizeCalendar(userId);
+  const { fetchCalendars, gcalMessage } = await import("@/lib/google-calendar.server");
+  const { rawKeeper } = await import("@/lib/integration-raw.server");
+  const { startMirror } = await import("@/lib/google-calendar-mirror.server");
+  try {
+    const target = (await fetchCalendars(userId, rawKeeper("gcal"))).find((c) => c.id === data.calendarId);
+    if (!target?.writable) throw new Error("Escolha uma agenda em que você pode criar eventos.");
+    const result = await startMirror(userId, data.calendarId);
+    const { writeAuditLog } = await import("@/lib/audit-log.server");
+    await writeAuditLog("gcal", { action: "gcal.mirror_started", user_id: userId, table_name: "google_calendar_synced_events", record_id: null, metadata: { provider: "gcal", ...result } });
+    return result;
+  } catch (e) {
+    throw new Error(await gcalMessage(e, "enviar a operação para a agenda"));
+  }
+});
+
+/** Desliga o envio e tira da agenda os eventos que o sistema criou. */
+export const parseStopCalendarMirror = (raw: unknown) => z.object({}).parse(raw ?? {});
+export const stopCalendarMirror = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(parseStopCalendarMirror).handler(async ({ data, context }) => runStopCalendarMirror(data, context));
+export const runStopCalendarMirror = createServerOnlyFn(async (_data: ReturnType<typeof parseStopCalendarMirror>, context: ScreenContext) => {
+  const { userId } = context;
+  await authorizeCalendar(userId);
+  const { gcalMessage } = await import("@/lib/google-calendar.server");
+  const { stopMirror } = await import("@/lib/google-calendar-mirror.server");
+  try {
+    const result = await stopMirror(userId);
+    const { writeAuditLog } = await import("@/lib/audit-log.server");
+    await writeAuditLog("gcal", { action: "gcal.mirror_stopped", user_id: userId, table_name: "google_calendar_synced_events", record_id: null, metadata: { provider: "gcal", ...result } });
+    return result;
+  } catch (e) {
+    throw new Error(await gcalMessage(e, "retirar os eventos da agenda"));
+  }
+});
+
+/** Evento avulso na agenda (API). O mesmo `requestId` atualiza o mesmo evento. */
+export const parseSaveCalendarEvent = (raw: unknown) =>
+  z
+    .object({ requestId: z.string().uuid(), calendarId, title: z.string().trim().min(1).max(300), description: z.string().max(4_000).default(""), location: z.string().max(500).default(""), start: moment, end: moment })
+    .refine((d) => d.start.length === 10 ? d.end.length === 10 : d.end.length > 10, { message: "Use o mesmo formato no início e no fim", path: ["end"] })
+    .refine((d) => Date.parse(d.end) > Date.parse(d.start), { message: "O fim precisa ser depois do início", path: ["end"] })
+    .parse(raw);
+export const saveCalendarEvent = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(parseSaveCalendarEvent).handler(async ({ data, context }) => runSaveCalendarEvent(data, context));
+const eventIdOf = (requestId: string) => `cia${requestId.replace(/-/g, "").toLowerCase()}`;
+export const runSaveCalendarEvent = createServerOnlyFn(async (data: ReturnType<typeof parseSaveCalendarEvent>, context: ScreenContext) => {
+  const { userId } = context;
+  await authorizeCalendar(userId);
+  const { upsertGoogleCalendarEvent, gcalMessage } = await import("@/lib/google-calendar.server");
+  try {
+    const saved = await upsertGoogleCalendarEvent(userId, data.calendarId, { id: eventIdOf(data.requestId), summary: data.title, description: data.description, location: data.location, start: data.start, end: data.end });
+    const { writeAuditLog } = await import("@/lib/audit-log.server");
+    await writeAuditLog("gcal", { action: "gcal.event_saved", user_id: userId, table_name: "google_calendar", record_id: data.requestId, metadata: { provider: "gcal", google_event_id: saved.id } });
+    return saved;
+  } catch (e) {
+    throw new Error(await gcalMessage(e, "gravar o evento"));
+  }
+});
+
+export const parseDeleteCalendarEvent = (raw: unknown) => z.object({ requestId: z.string().uuid(), calendarId }).parse(raw);
+export const deleteCalendarEvent = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(parseDeleteCalendarEvent).handler(async ({ data, context }) => runDeleteCalendarEvent(data, context));
+export const runDeleteCalendarEvent = createServerOnlyFn(async (data: ReturnType<typeof parseDeleteCalendarEvent>, context: ScreenContext) => {
+  const { userId } = context;
+  await authorizeCalendar(userId);
+  const { deleteGoogleCalendarEvent, gcalMessage } = await import("@/lib/google-calendar.server");
+  try {
+    await deleteGoogleCalendarEvent(userId, data.calendarId, eventIdOf(data.requestId));
+    const { writeAuditLog } = await import("@/lib/audit-log.server");
+    await writeAuditLog("gcal", { action: "gcal.event_deleted", user_id: userId, table_name: "google_calendar", record_id: data.requestId, metadata: { provider: "gcal" } });
+    return { ok: true };
+  } catch (e) {
+    throw new Error(await gcalMessage(e, "apagar o evento"));
+  }
+});

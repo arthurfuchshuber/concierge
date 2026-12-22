@@ -44,6 +44,7 @@ import { Route as AuthenticatedAdminIntegracoesRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminPrestadoresRouteImport } from './routes/_authenticated/admin.prestadores'
 import { Route as AuthenticatedAdminProprietariosRouteImport } from './routes/_authenticated/admin.proprietarios'
 import { Route as AuthenticatedAdminStakeholdersRouteImport } from './routes/_authenticated/admin.stakeholders'
+import { Route as ApiPublicAsaasWebhookRouteImport } from './routes/api/public/asaas-webhook'
 import { Route as ApiPublicChannexProcessarFilaRouteImport } from './routes/api/public/channex-processar-fila'
 import { Route as ApiPublicClicksignWebhookRouteImport } from './routes/api/public/clicksign-webhook'
 import { Route as ApiPublicGuestDocUploadRouteImport } from './routes/api/public/guest-doc-upload'
@@ -107,6 +108,7 @@ import { Route as ApiPublicV1ProvidersRouteImport } from './routes/api/public/v1
 import { Route as ApiPublicV1ReservationsRouteImport } from './routes/api/public/v1.reservations'
 import { Route as ApiPublicV1StakeholdersRouteImport } from './routes/api/public/v1.stakeholders'
 import { Route as ApiPublicV1TasksRouteImport } from './routes/api/public/v1.tasks'
+import { Route as ApiPublicWebhooksProviderRouteImport } from './routes/api/public/webhooks.$provider'
 import { Route as ApiPublicWebhooksAsaasRouteImport } from './routes/api/public/webhooks.asaas'
 import { Route as ApiPublicWebhooksMalvoRouteImport } from './routes/api/public/webhooks.malvo'
 import { Route as ApiPublicWebhooksStripeRouteImport } from './routes/api/public/webhooks.stripe'
@@ -325,6 +327,11 @@ const AuthenticatedAdminStakeholdersRoute =
     path: '/stakeholders',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const ApiPublicAsaasWebhookRoute = ApiPublicAsaasWebhookRouteImport.update({
+  id: '/api/public/asaas-webhook',
+  path: '/api/public/asaas-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicChannexProcessarFilaRoute =
   ApiPublicChannexProcessarFilaRouteImport.update({
     id: '/api/public/channex-processar-fila',
@@ -672,6 +679,12 @@ const ApiPublicV1TasksRoute = ApiPublicV1TasksRouteImport.update({
   path: '/api/public/v1/tasks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWebhooksProviderRoute =
+  ApiPublicWebhooksProviderRouteImport.update({
+    id: '/api/public/webhooks/$provider',
+    path: '/api/public/webhooks/$provider',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWebhooksAsaasRoute = ApiPublicWebhooksAsaasRouteImport.update({
   id: '/api/public/webhooks/asaas',
   path: '/api/public/webhooks/asaas',
@@ -871,6 +884,7 @@ export interface FileRoutesByFullPath {
   '/admin/prestadores': typeof AuthenticatedAdminPrestadoresRoute
   '/admin/proprietarios': typeof AuthenticatedAdminProprietariosRoute
   '/admin/stakeholders': typeof AuthenticatedAdminStakeholdersRoute
+  '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
   '/api/public/channex-processar-fila': typeof ApiPublicChannexProcessarFilaRoute
   '/api/public/clicksign-webhook': typeof ApiPublicClicksignWebhookRoute
   '/api/public/guest-doc-upload': typeof ApiPublicGuestDocUploadRoute
@@ -933,6 +947,7 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRouteWithChildren
   '/api/public/v1/stakeholders': typeof ApiPublicV1StakeholdersRouteWithChildren
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
+  '/api/public/webhooks/$provider': typeof ApiPublicWebhooksProviderRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
   '/api/public/webhooks/stripe': typeof ApiPublicWebhooksStripeRoute
@@ -996,6 +1011,7 @@ export interface FileRoutesByTo {
   '/admin/prestadores': typeof AuthenticatedAdminPrestadoresRoute
   '/admin/proprietarios': typeof AuthenticatedAdminProprietariosRoute
   '/admin/stakeholders': typeof AuthenticatedAdminStakeholdersRoute
+  '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
   '/api/public/channex-processar-fila': typeof ApiPublicChannexProcessarFilaRoute
   '/api/public/clicksign-webhook': typeof ApiPublicClicksignWebhookRoute
   '/api/public/guest-doc-upload': typeof ApiPublicGuestDocUploadRoute
@@ -1058,6 +1074,7 @@ export interface FileRoutesByTo {
   '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRouteWithChildren
   '/api/public/v1/stakeholders': typeof ApiPublicV1StakeholdersRouteWithChildren
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
+  '/api/public/webhooks/$provider': typeof ApiPublicWebhooksProviderRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
   '/api/public/webhooks/stripe': typeof ApiPublicWebhooksStripeRoute
@@ -1126,6 +1143,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/prestadores': typeof AuthenticatedAdminPrestadoresRoute
   '/_authenticated/admin/proprietarios': typeof AuthenticatedAdminProprietariosRoute
   '/_authenticated/admin/stakeholders': typeof AuthenticatedAdminStakeholdersRoute
+  '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
   '/api/public/channex-processar-fila': typeof ApiPublicChannexProcessarFilaRoute
   '/api/public/clicksign-webhook': typeof ApiPublicClicksignWebhookRoute
   '/api/public/guest-doc-upload': typeof ApiPublicGuestDocUploadRoute
@@ -1188,6 +1206,7 @@ export interface FileRoutesById {
   '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRouteWithChildren
   '/api/public/v1/stakeholders': typeof ApiPublicV1StakeholdersRouteWithChildren
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
+  '/api/public/webhooks/$provider': typeof ApiPublicWebhooksProviderRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
   '/api/public/webhooks/stripe': typeof ApiPublicWebhooksStripeRoute
@@ -1256,6 +1275,7 @@ export interface FileRouteTypes {
     | '/admin/prestadores'
     | '/admin/proprietarios'
     | '/admin/stakeholders'
+    | '/api/public/asaas-webhook'
     | '/api/public/channex-processar-fila'
     | '/api/public/clicksign-webhook'
     | '/api/public/guest-doc-upload'
@@ -1318,6 +1338,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/reservations'
     | '/api/public/v1/stakeholders'
     | '/api/public/v1/tasks'
+    | '/api/public/webhooks/$provider'
     | '/api/public/webhooks/asaas'
     | '/api/public/webhooks/malvo'
     | '/api/public/webhooks/stripe'
@@ -1381,6 +1402,7 @@ export interface FileRouteTypes {
     | '/admin/prestadores'
     | '/admin/proprietarios'
     | '/admin/stakeholders'
+    | '/api/public/asaas-webhook'
     | '/api/public/channex-processar-fila'
     | '/api/public/clicksign-webhook'
     | '/api/public/guest-doc-upload'
@@ -1443,6 +1465,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/reservations'
     | '/api/public/v1/stakeholders'
     | '/api/public/v1/tasks'
+    | '/api/public/webhooks/$provider'
     | '/api/public/webhooks/asaas'
     | '/api/public/webhooks/malvo'
     | '/api/public/webhooks/stripe'
@@ -1510,6 +1533,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/prestadores'
     | '/_authenticated/admin/proprietarios'
     | '/_authenticated/admin/stakeholders'
+    | '/api/public/asaas-webhook'
     | '/api/public/channex-processar-fila'
     | '/api/public/clicksign-webhook'
     | '/api/public/guest-doc-upload'
@@ -1572,6 +1596,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/reservations'
     | '/api/public/v1/stakeholders'
     | '/api/public/v1/tasks'
+    | '/api/public/webhooks/$provider'
     | '/api/public/webhooks/asaas'
     | '/api/public/webhooks/malvo'
     | '/api/public/webhooks/stripe'
@@ -1626,6 +1651,7 @@ export interface RootRouteChildren {
   ApiFiscalConnectionRoute: typeof ApiFiscalConnectionRoute
   GSlugRoute: typeof GSlugRouteWithChildren
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicAsaasWebhookRoute: typeof ApiPublicAsaasWebhookRoute
   ApiPublicChannexProcessarFilaRoute: typeof ApiPublicChannexProcessarFilaRoute
   ApiPublicClicksignWebhookRoute: typeof ApiPublicClicksignWebhookRoute
   ApiPublicGuestDocUploadRoute: typeof ApiPublicGuestDocUploadRoute
@@ -1675,6 +1701,7 @@ export interface RootRouteChildren {
   ApiPublicV1ReservationsRoute: typeof ApiPublicV1ReservationsRouteWithChildren
   ApiPublicV1StakeholdersRoute: typeof ApiPublicV1StakeholdersRouteWithChildren
   ApiPublicV1TasksRoute: typeof ApiPublicV1TasksRouteWithChildren
+  ApiPublicWebhooksProviderRoute: typeof ApiPublicWebhooksProviderRoute
   ApiPublicWebhooksAsaasRoute: typeof ApiPublicWebhooksAsaasRoute
   ApiPublicWebhooksMalvoRoute: typeof ApiPublicWebhooksMalvoRoute
   ApiPublicWebhooksStripeRoute: typeof ApiPublicWebhooksStripeRoute
@@ -1934,6 +1961,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/stakeholders'
       preLoaderRoute: typeof AuthenticatedAdminStakeholdersRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/api/public/asaas-webhook': {
+      id: '/api/public/asaas-webhook'
+      path: '/api/public/asaas-webhook'
+      fullPath: '/api/public/asaas-webhook'
+      preLoaderRoute: typeof ApiPublicAsaasWebhookRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/channex-processar-fila': {
       id: '/api/public/channex-processar-fila'
@@ -2374,6 +2408,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/v1/tasks'
       fullPath: '/api/public/v1/tasks'
       preLoaderRoute: typeof ApiPublicV1TasksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/webhooks/$provider': {
+      id: '/api/public/webhooks/$provider'
+      path: '/api/public/webhooks/$provider'
+      fullPath: '/api/public/webhooks/$provider'
+      preLoaderRoute: typeof ApiPublicWebhooksProviderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/webhooks/asaas': {
@@ -2880,6 +2921,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFiscalConnectionRoute: ApiFiscalConnectionRoute,
   GSlugRoute: GSlugRouteWithChildren,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicAsaasWebhookRoute: ApiPublicAsaasWebhookRoute,
   ApiPublicChannexProcessarFilaRoute: ApiPublicChannexProcessarFilaRoute,
   ApiPublicClicksignWebhookRoute: ApiPublicClicksignWebhookRoute,
   ApiPublicGuestDocUploadRoute: ApiPublicGuestDocUploadRoute,
@@ -2933,6 +2975,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicV1ReservationsRoute: ApiPublicV1ReservationsRouteWithChildren,
   ApiPublicV1StakeholdersRoute: ApiPublicV1StakeholdersRouteWithChildren,
   ApiPublicV1TasksRoute: ApiPublicV1TasksRouteWithChildren,
+  ApiPublicWebhooksProviderRoute: ApiPublicWebhooksProviderRoute,
   ApiPublicWebhooksAsaasRoute: ApiPublicWebhooksAsaasRoute,
   ApiPublicWebhooksMalvoRoute: ApiPublicWebhooksMalvoRoute,
   ApiPublicWebhooksStripeRoute: ApiPublicWebhooksStripeRoute,

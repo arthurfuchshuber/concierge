@@ -35,6 +35,8 @@ import { MessageOriginTag, messageOriginOf } from "./MessageOriginTag";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { ComposerPlusMenu } from "@/components/handoff/ComposerPlusMenu";
 import { LearnedBadge, useConversationLearnings } from "@/components/handoff/LearnedBadge";
+import { hasOpenAlteration } from "@/lib/channex-platform-events";
+import { AlterationRequestCard } from "@/components/handoff/AlterationRequestCard";
 import { DecisionRecord, DecisionStrip, decisionSending, useConversationDecisions } from "@/components/handoff/DecisionCard";
 import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -571,6 +573,8 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
   const msgs = allMsgs.filter((m) => !m.is_internal_note);
   const timeline = allMsgs;
   const notes = allMsgs.filter((m) => m.is_internal_note);
+  // Só consulta o Airbnb quando o último aviso de alteração desta reserva ainda está em aberto.
+  const alterationReservationId = hasOpenAlteration(msgs) ? ((conv as { reservation_id?: string | null } | undefined)?.reservation_id ?? null) : null;
   const guestNameByConversation =
     (q.data as { guestNameByConversation?: Record<string, string> } | undefined)?.guestNameByConversation ?? {};
   // Fase 58: sessão de cada conversa do histórico unificado (etiqueta de origem de mensagens sem `channel`).
@@ -1127,6 +1131,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
             <DecisionRecord key={d.id} decision={d} />
           ),
         )}
+      {alterationReservationId ? <AlterationRequestCard reservationId={alterationReservationId} conversationId={conversationId} /> : null}
     </div>
   );
 

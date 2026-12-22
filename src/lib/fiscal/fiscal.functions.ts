@@ -363,3 +363,20 @@ export const fiscalMenuVisible = createServerFn({ method: "GET" })
       return { visible: false as const };
     }
   });
+
+/** "Cancelar NFS-e": um clique confirmado pelo titular, com justificativa. A regra inteira está em `service.server.ts`. */
+export const parseCancelNfse = (i: unknown) =>
+  Owner.extend({
+    documentId: uuid,
+    justification: z.string().trim().min(15, "Escreva pelo menos 15 caracteres").max(255, "Escreva até 255 caracteres"),
+  }).parse(i);
+export const cancelNfse = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseCancelNfse)
+  .handler(async ({ data, context }) => runCancelNfse(data, context));
+export const runCancelNfse = createServerOnlyFn(async (data: ReturnType<typeof parseCancelNfse>, context: ScreenContext) => {
+  const s = await svc();
+  const { db, ownerId } = await s.authorizeFiscal(context.userId, data.ownerId, "documentos.cancelar-preparar");
+  await s.authorizeFiscal(context.userId, data.ownerId, "autorizacoes.autorizar");
+  return s.runCancelNfse(db, ownerId, context.userId, { documentId: data.documentId, justification: data.justification });
+});

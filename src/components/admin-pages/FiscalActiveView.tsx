@@ -7,6 +7,7 @@ import { fiscalDeactivate, fiscalPreferencesSave, fiscalServiceDelete, fiscalSer
 import { ActionSquare, IntegrationShell, PrimaryAction, SegmentedToggle, StatusTag } from "@/components/admin-pages/integration-window";
 import { Banner, InfoBox, Kv, SelectField, TextAreaField, TextField } from "@/components/admin-pages/fiscal-window-ui";
 import { fiscalErrorText, fmtCnpj, fmtNationalCode, simplesLabel } from "@/components/admin-pages/fiscal-format";
+import { FiscalNotesTab } from "@/components/admin-pages/FiscalNotesTab";
 import type { FiscalCompany, FiscalService, FiscalView, MainTab } from "@/components/admin-pages/fiscal-types";
 import { FISCAL_STATUS_KEY } from "@/components/admin-pages/fiscal-keys";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -16,6 +17,7 @@ import { useRestorableState } from "@/lib/window-restore";
 const TABS = [
   { key: "empresa", label: "Empresa" },
   { key: "servicos", label: "Serviços" },
+  { key: "notas", label: "Notas" },
   { key: "preferencias", label: "Preferências" },
 ] as const;
 const TAX_OPTIONS = [
@@ -25,7 +27,7 @@ const TAX_OPTIONS = [
 
 export const SERVICES_KEY = (companyId: string) => ["fiscal-services", companyId] as const;
 
-/** Janela com a empresa conectada (mockups D, G, H, L, R): abas Empresa | Serviços | Preferências. */
+/** Janela com a empresa conectada (mockups D, G, H, L, R): abas Empresa | Serviços | Notas | Preferências. */
 export function FiscalActiveView({ company, tab, setTab, setView, openService }: { company: FiscalCompany; tab: MainTab; setTab: (t: MainTab) => void; setView: (v: FiscalView) => void; openService: (s: FiscalService | null) => void }) {
   const qc = useQueryClient();
   const listFn = useServerFn(fiscalServicesList);
@@ -100,7 +102,7 @@ export function FiscalActiveView({ company, tab, setTab, setView, openService }:
       ) : (
         <PrimaryAction icon={<Plus />} onClick={() => openService(null)}>Adicionar serviço</PrimaryAction>
       )
-    ) : (
+    ) : tab === "notas" ? undefined : (
       <PrimaryAction icon={<Check />} onClick={() => savePrefs.mutate()} disabled={savePrefs.isPending}>Salvar alterações</PrimaryAction>
     );
 
@@ -161,6 +163,8 @@ export function FiscalActiveView({ company, tab, setTab, setView, openService }:
                 <div className="text-[11.5px] text-muted-foreground">1 a {items.length} do total de {items.length} {items.length === 1 ? "item" : "itens"}</div>
               </>
             )
+          ) : tab === "notas" ? (
+            <FiscalNotesTab companyId={company.companyId} />
           ) : (
             <>
               <SelectField label="Tributos aproximados na nota fiscal" value={taxes} options={TAX_OPTIONS} onChange={setTaxes} />

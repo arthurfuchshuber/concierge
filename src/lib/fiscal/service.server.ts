@@ -533,12 +533,14 @@ export async function rejectOperation(db: Db, ownerId: string, userId: string, o
 }
 
 /** Executa o envio imediato (único modo): P → S1 → S2 → S3 → S4. */
-export async function dispatchOperation(db: Db, ownerId: string, operationId: string, authorizationId: string, fetchImpl?: FetchLike): Promise<SendOutcome> {
+export async function dispatchOperation(db: Db, ownerId: string, operationId: string, authorizationId: string, fetchImpl?: FetchLike, onResponse?: (res: FocusHttpResult) => void): Promise<SendOutcome> {
   const { data: op } = await db.from("fiscal_operations").select("id, owner_id, company_id, kind, ref, payload, payload_hash, document_id").eq("id", operationId).maybeSingle();
   if (!op || op.owner_id !== ownerId) throw new Error("Operação não encontrada.");
   const { data: company } = await db.from("fiscal_companies").select("connection_id").eq("id", op.company_id).maybeSingle();
-  const { data: doc } = op.document_id ? await db.from("fiscal_documents").select("document_kind").eq("id", op.document_id).maybeSingle() : { data: null };
+  const { data: doc } = op.document_id ? await db.from("fiscal_documents").select("document_kind, ref").eq("id", op.document_id).maybeSingle() : { data: null };
   if (!company || !doc) throw new Error("Dados da operação incompletos.");
+  // Correção (Fase 59): o cancelamento vai com a ref da NOTA; antes ia com a da própria operação, que o provedor não conhece.
+  if (op.kind === "cancel" && !doc.ref) throw new Error("Dados da operação incompletos.");
   const client = await focusFor(db, ownerId, company.connection_id as string, fetchImpl);
   const kind = doc.document_kind as FocusDocumentPath;
   const sessionUsers = (process.env["FISCAL_DISPATCH_SESSION_USERS"] ?? "authenticator").split(",").map((s) => s.trim()).filter(Boolean);
@@ -552,7 +554,12 @@ export async function dispatchOperation(db: Db, ownerId: string, operationId: st
       markSent: async (att, auth) => (await rpc("fiscal_attempt_mark_sent", { p_attempt: att, p_authorization: auth, p_permitted_session_users: sessionUsers, p_dispatch_owner: dispatchOwner })) as { ok: boolean; reason?: string },
       markUnknown: async (att, reason) => void (await rpc("fiscal_attempt_mark_unknown", { p_attempt: att, p_reason: reason })),
       recordResponse: async (att, cls, st, h, red) => void (await rpc("fiscal_attempt_record_response", { p_attempt: att, p_response_class: cls, p_http_status: st, p_body_hash: h, p_body_redacted: red })),
-      send: () => (op.kind === "cancel" ? client.cancel(kind, op.ref as string, (op.payload as { justificativa: string }).justificativa) : client.issue(kind, op.ref as string, op.payload)),
+      send: async () => {
+        const reason = (op.payload as { justificativa: string }).justificativa;
+        const res = op.kind !== "cancel" ? await client.issue(kind, op.ref as string, op.payload) : kind === "nfse" ? await client.cancelNfse(doc.ref as string, reason) : await client.cancel(kind, doc.ref as string, reason);
+        onResponse?.(res);
+        return res;
+      },
     },
     { operationId, authorizationId, payloadHash: op.payload_hash as string, redactedPayload: redactBody(op.payload), adapterVersion: ADAPTER_VERSION, hashBody, redactBody },
   );
@@ -560,16 +567,114 @@ export async function dispatchOperation(db: Db, ownerId: string, operationId: st
 
 /* ------------------------------------------------------------ reconciliação */
 
+/** Ref com que a nota foi emitida, a partir da operação de cancelamento dela. */
+async function cancelledNoteRef(db: Db, operationId: string): Promise<string | null> {
+  const op = (await db.from("fiscal_operations").select("document_id").eq("id", operationId).maybeSingle()).data;
+  if (!op?.document_id) return null;
+  const doc = (await db.from("fiscal_documents").select("ref").eq("id", op.document_id).maybeSingle()).data;
+  return (doc?.ref as string | null | undefined) ?? null;
+}
+
+const protocolOf = (body: unknown): string | null => {
+  const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  for (const v of [b.protocolo, b.numero_protocolo]) if ((typeof v === "string" && v) || typeof v === "number") return String(v);
+  return null;
+};
+
+/** Cofre bruto da integração, sem segredo nem documento em claro. Nunca atrapalha o ato fiscal. */
+async function keepRaw(ownerId: string, entityType: string, remoteId: string | null, body: unknown): Promise<void> {
+  if (!remoteId || !body || typeof body !== "object") return;
+  const { saveIntegrationRawRecord } = await import("@/lib/integration-raw.server");
+  await saveIntegrationRawRecord(ownerId, "focus_nfe", entityType, remoteId, redactBody(body));
+}
+
+/** Quem cancelou, quando e por quê, gravado só depois de o provedor confirmar. Idempotente: a primeira confirmação vale. */
+async function stampCancellation(db: Db, ownerId: string, operationId: string, protocol: string | null): Promise<void> {
+  const op = (await db.from("fiscal_operations").select("document_id, created_by, payload").eq("id", operationId).eq("owner_id", ownerId).maybeSingle()).data;
+  if (!op?.document_id) return;
+  const justification = (op.payload as { justificativa?: unknown } | null)?.justificativa;
+  const { error } = await db.from("fiscal_documents").update({
+    canceled_at: new Date().toISOString(), canceled_by: op.created_by ?? null, cancellation_protocol: protocol,
+    cancellation_justification: typeof justification === "string" ? justification : null,
+  }).eq("id", op.document_id).eq("owner_id", ownerId).eq("status", "cancelled").is("canceled_at", null);
+  if (error) warnFiscal("nota cancelada: falha ao gravar os dados do cancelamento", { ownerId, operationId }, new Error(error.message));
+}
+
+export type CancelNfseResult = { state: "cancelled" | "refused" | "confirming"; message: string };
+
+/**
+ * CANCELAR NFS-e de ponta a ponta (Fase 59): prepara, autoriza (o titular acabou de confirmar), envia e confirma por
+ * consulta. Passa pelo mesmo portão de sempre (autorização humana de uso único) e só o titular chega aqui.
+ *  - confirmado: a nota fica `cancelled` (valor aceito pelo banco; a tela mostra "Cancelada");
+ *  - recusado: a nota VOLTA a `authorized`, porque nada mudou no provedor;
+ *  - sem resposta: nada é presumido nem reenviado; o aviso ou a próxima consulta resolve.
+ */
+export async function runCancelNfse(db: Db, ownerId: string, userId: string, args: { documentId: string; justification: string }, fetchImpl?: FetchLike): Promise<CancelNfseResult> {
+  const { data: doc } = await db.from("fiscal_documents").select("id, company_id, direction, document_kind, status, ref").eq("id", args.documentId).eq("owner_id", ownerId).maybeSingle();
+  if (!doc) throw new Error("Nota fiscal não encontrada.");
+  if (doc.status === "cancelled") return { state: "cancelled", message: "Esta nota já está cancelada." };
+  if (doc.status === "cancel_requested") return { state: "confirming", message: "O cancelamento desta nota já foi pedido e está em confirmação." };
+  if (doc.direction !== "issued" || !["nfse", "nfsen"].includes(doc.document_kind as string) || !doc.ref) throw new Error("Só é possível cancelar por aqui notas de serviço emitidas pelo sistema.");
+  if (doc.status !== "authorized") throw new Error("Só é possível cancelar uma nota já autorizada.");
+
+  const { writeAuditLog } = await import("@/lib/audit-log.server");
+  const trail = (result: string, extra: Record<string, unknown> = {}) =>
+    writeAuditLog("fiscal", { action: "fiscal.nfse_cancel", user_id: userId, table_name: "fiscal_documents", record_id: args.documentId, metadata: { provider: "focus_nfe", reference: doc.ref, justification: args.justification, result, ...extra } });
+
+  const { operationId } = await prepareOperation(db, ownerId, userId, { companyId: doc.company_id as string, kind: "cancel", documentId: args.documentId, payload: { justificativa: args.justification } });
+  const backToAuthorized = async () => {
+    must(await db.from("fiscal_operations").update({ state: "failed_definitive", state_reason: "provider_refused" }).eq("id", operationId).in("state", ["in_flight", "awaiting_authorization"]).select("id"), "encerrar operação");
+    must(await db.from("fiscal_documents").update({ status: "authorized" }).eq("id", args.documentId).eq("owner_id", ownerId).eq("status", "cancel_requested").select("id"), "reabrir nota");
+  };
+  let sent: FocusHttpResult | null = null;
+  let outcome: SendOutcome;
+  try {
+    const { authorizationId } = await authorizeOperation(db, ownerId, userId, operationId);
+    outcome = await dispatchOperation(db, ownerId, operationId, authorizationId, fetchImpl, (r) => { sent = r; });
+    if (outcome.kind === "denied") throw new Error("denied");
+  } catch (e) {
+    warnFiscal("cancelamento não enviado", { ownerId, operationId }, e);
+    // Só desfaz o que comprovadamente não saiu: operação ainda aguardando autorização.
+    const { data: op } = await db.from("fiscal_operations").select("state").eq("id", operationId).maybeSingle();
+    if (op?.state === "awaiting_authorization") await rejectOperation(db, ownerId, userId, operationId);
+    await trail("not_sent");
+    throw new Error("Não foi possível enviar o cancelamento agora. A nota continua válida.");
+  }
+  const body = (sent as FocusHttpResult | null)?.body;
+  await keepRaw(ownerId, "cancellation", operationId, body);
+  const said = body && typeof body === "object" ? (body as Record<string, unknown>).status : null;
+  const refused = outcome.kind === "responded" && (outcome.responseClass === "unsupported" || said === "erro_cancelamento");
+  if (refused) {
+    await backToAuthorized();
+    await trail("refused", { http_status: outcome.kind === "responded" ? outcome.httpStatus : null });
+    return { state: "refused", message: "A prefeitura não aceitou o cancelamento e a nota continua válida. Confira o prazo de cancelamento do seu município." };
+  }
+  const { data: comp } = await db.from("fiscal_companies").select("connection_id").eq("id", doc.company_id).eq("owner_id", ownerId).maybeSingle();
+  const checked = comp ? await reconcileCandidate(db, ownerId, { operationId, ref: doc.ref as string, documentKind: doc.document_kind as FocusDocumentPath, opKind: "cancel" }, comp.connection_id as string, fetchImpl) : null;
+  if (checked?.result === "cancelled") {
+    const protocol = protocolOf(body);
+    if (protocol) await db.from("fiscal_documents").update({ cancellation_protocol: protocol }).eq("id", args.documentId).eq("owner_id", ownerId);
+    await trail("cancelled", { protocol });
+    return { state: "cancelled", message: "Nota cancelada." };
+  }
+  await trail("confirming");
+  return { state: "confirming", message: "O cancelamento foi enviado e está sendo confirmado. A situação da nota será atualizada sozinha." };
+}
+
 export async function reconcileCandidate(db: Db, ownerId: string, c: ReconcileCandidate, connectionId: string, fetchImpl?: FetchLike) {
   const client = await focusFor(db, ownerId, connectionId, fetchImpl);
+  const ref = c.opKind === "cancel" ? ((await cancelledNoteRef(db, c.operationId)) ?? c.ref) : c.ref;
+  let answer: unknown = null;
   const out = await reconcileOne(
     {
-      query: (x) => client.query(x.documentKind, x.ref),
+      query: async (x) => { const res = await client.query(x.documentKind, ref); answer = res.body; return res; },
       applyQuery: async (op, result, st, proto, key, h, red) => void must(await db.rpc("fiscal_document_apply_query", { p_operation: op, p_result: result, p_provider_status: st, p_protocol: proto, p_access_key: key, p_body_hash: h, p_body_redacted: red }), "aplicar consulta"),
       hash: hashBody, redact: redactBody,
     },
     c,
   );
+  await keepRaw(ownerId, "document", ref, answer);
+  if (out.result === "cancelled") await stampCancellation(db, ownerId, c.operationId, protocolOf(answer));
   // Melhor esforço: nota recém-autorizada ⇒ guardar XML/PDF. Falha aqui nunca afeta o estado fiscal (há varredura de reparo).
   if (out.result === "authorized") {
     try {
@@ -614,9 +719,12 @@ export async function processWebhookEvent(db: Db, ev: WebhookEventRow, fetchImpl
     const doc = op?.document_id ? (await db.from("fiscal_documents").select("document_kind").eq("id", op.document_id).maybeSingle()).data : null;
     if (!op || !doc) return await finish("ignored");
     if (ev.owner_id && ev.owner_id !== op.owner_id) return await finish("ignored");
+    // O aviso traz a ref da NOTA, que acha a operação de emissão. Com um cancelamento em aberto, é ele que o aviso resolve.
+    const cancel = op.kind === "issue" ? (await db.from("fiscal_operations").select("id, kind").eq("document_id", op.document_id).eq("kind", "cancel").in("state", ["in_flight", "unknown_result"]).order("created_at", { ascending: false }).limit(1).maybeSingle()).data : null;
+    const target = cancel ?? op;
     const comp = (await db.from("fiscal_companies").select("connection_id").eq("id", op.company_id).eq("owner_id", op.owner_id).maybeSingle()).data;
     if (!comp) return await finish("ignored");
-    const r = await reconcileCandidate(db, op.owner_id as string, { operationId: op.id as string, ref: op.ref as string, documentKind: doc.document_kind as FocusDocumentPath, opKind: op.kind as string }, comp.connection_id as string, fetchImpl);
+    const r = await reconcileCandidate(db, op.owner_id as string, { operationId: target.id as string, ref: op.ref as string, documentKind: doc.document_kind as FocusDocumentPath, opKind: target.kind as string }, comp.connection_id as string, fetchImpl);
     return r.result === "transport_error" ? await finish("error", "transport_error") : await finish("processed");
   } catch (e) {
     return await finish("error", String((e as Error).message).slice(0, 200));
@@ -647,6 +755,21 @@ export async function processWebhookEventById(db: Db, eventId: string, fetchImpl
   try { await drainPendingEvents(db, (data as WebhookEventRow).connection_id, 5, fetchImpl, eventId); } catch (e) { warnFiscal("webhook: falha ao drenar eventos pendentes", { eventId, connectionId: (data as WebhookEventRow).connection_id }, e); }
 }
 
+/** Consulta no provedor as notas da conta que ainda esperam resposta (emissão ou cancelamento). Nunca reenvia. */
+export async function refreshOpenDocuments(db: Db, ownerId: string, fetchImpl?: FetchLike): Promise<number> {
+  const { data: ops } = await db.from("fiscal_operations").select("id, ref, kind, document_id, company_id").eq("owner_id", ownerId).in("state", ["in_flight", "unknown_result"]).order("created_at", { ascending: false }).limit(25);
+  let n = 0;
+  for (const op of ops ?? []) {
+    if (!op.document_id) continue;
+    const doc = (await db.from("fiscal_documents").select("document_kind").eq("id", op.document_id).eq("owner_id", ownerId).maybeSingle()).data;
+    const comp = (await db.from("fiscal_companies").select("connection_id").eq("id", op.company_id).eq("owner_id", ownerId).maybeSingle()).data;
+    if (!doc || !comp) continue;
+    await reconcileCandidate(db, ownerId, { operationId: op.id as string, ref: op.ref as string, documentKind: doc.document_kind as FocusDocumentPath, opKind: op.kind as string }, comp.connection_id as string, fetchImpl);
+    n++;
+  }
+  return n;
+}
+
 /** Varredura: marca `sent` órfão como desconhecido, consome webhooks pendentes e consulta candidatos. Nunca reenvia. */
 export async function runReconciliation(db: Db, fetchImpl?: FetchLike, limit = 25) {
   const swept = Number(must(await db.rpc("fiscal_attempt_sweep_unknown", { p_threshold: "15 minutes" }), "varredura") ?? 0);
@@ -668,8 +791,8 @@ export async function runReconciliation(db: Db, fetchImpl?: FetchLike, limit = 2
 /* ------------------------------------------------------------------ leituras */
 
 export async function listDocuments(db: Db, ownerId: string) {
-  const { data } = await db.from("fiscal_documents").select("id, company_id, direction, document_kind, status, ref, protocol, authorized_at, created_at").eq("owner_id", ownerId).order("created_at", { ascending: false }).limit(200);
-  return (data ?? []).map((d) => ({ id: d.id as string, companyId: d.company_id as string, direction: d.direction as string, kind: d.document_kind as string, status: d.status as string, ref: d.ref as string | null, protocol: d.protocol as string | null, authorizedAt: d.authorized_at as string | null, createdAt: d.created_at as string }));
+  const { data } = await db.from("fiscal_documents").select("id, company_id, direction, document_kind, status, ref, protocol, authorized_at, created_at, canceled_at, cancellation_protocol, cancellation_justification").eq("owner_id", ownerId).order("created_at", { ascending: false }).limit(200);
+  return (data ?? []).map((d) => ({ id: d.id as string, companyId: d.company_id as string, direction: d.direction as string, kind: d.document_kind as string, status: d.status as string, ref: d.ref as string | null, protocol: d.protocol as string | null, authorizedAt: d.authorized_at as string | null, createdAt: d.created_at as string, canceledAt: (d.canceled_at as string | null) ?? null, cancellationProtocol: (d.cancellation_protocol as string | null) ?? null, cancellationJustification: (d.cancellation_justification as string | null) ?? null }));
 }
 
 export async function listOperations(db: Db, ownerId: string) {

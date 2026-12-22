@@ -49,9 +49,9 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | `cleanings:write` | `POST /cleanings`, `POST /cleanings/complete`, `POST /cleanings/assign` |
 | `tasks:write` | `POST /tasks`, `PATCH /tasks/{id}` |
 | `properties:write` | `PATCH`, `POST` e `DELETE /properties/{id}/fields` |
-| `finance:write` | Alterar valores: gasto de uma pendência, valor da limpeza do imóvel, taxas e preços do anúncio, valor informado numa limpeza manual; `POST /cleanings/price`; `POST /finance/entries`, `PATCH` e `DELETE /finance/entries/{id}` (sem ela, valores nunca mudam) |
+| `finance:write` | Alterar valores: gasto de uma pendência, valor da limpeza do imóvel, taxas e preços do anúncio, valor informado numa limpeza manual; `POST /cleanings/price`; `POST /finance/entries`, `PATCH` e `DELETE /finance/entries/{id}` (sem ela, valores nunca mudam); ações do Asaas (cobrar, cancelar cobrança, pagar por Pix) |
 | `documents:write` | `POST /documents`, `DELETE /documents/{id}` |
-| `contracts:write` | `POST /contracts/sync` |
+| `contracts:write` | `POST /contracts/sync` e ações de Contratos (enviar, cancelar, reenviar o link, mudar o prazo) |
 | `stakeholders:write` | `POST /stakeholders`, `PATCH /stakeholders/{id}` |
 | `chat:write` | `POST /conversations/{id}/messages` |
 | `access:write` | `PATCH`, `POST` e `DELETE /properties/{id}/access` |
@@ -520,6 +520,40 @@ rotina da tela; campo novo na tela aparece aqui sozinho. Valores pedem `finance:
 | `getQuickCredentialsData` | leitura | `access:read` + `properties:read` | Dados para o cadastro rápido de acessos de vários imóveis |
 | `createTask` | escrita | `tasks:write` + `finance:write` | Cria a pendência com todos os campos da tela (recorrência, proprietário, estadia, valor) (conta inteira) |
 | `setTaskStatus` | escrita | `tasks:write` + `finance:write` | Conclui, reabre ou cancela com a prestação de contas inteira (quem resolveu, responsável, quem pagou, diferença) |
+
+### Integrações externas nos dois sentidos (Fase 59, 22/12/2026)
+
+ClickSign, Asaas, notas fiscais, Google Agenda e Airbnb. O que envolve dinheiro, contrato ou agenda leva um `requestId`
+(UUID criado por quem chama): repetir o pedido com o mesmo `requestId` devolve o que já foi feito e nunca cobra, paga ou
+envia duas vezes. Se a resposta disser que o registro ficou "Em conferência" (`UNKNOWN`), use `checkAsaasMovement`; não
+crie outro pedido.
+
+| Ação | Tipo | Permissões | O que faz |
+| --- | --- | --- | --- |
+| `getClicksignContract` | leitura | `contracts:read` | Situação atual do contrato no ClickSign: quem assinou, quem falta e o prazo (conta inteira) |
+| `uploadAndSendClicksignDocument` | escrita | `contracts:write` | Envia um PDF para assinatura no ClickSign. O mesmo requestId nunca cria dois contratos (conta inteira) |
+| `cancelClicksignDocument` | escrita | `contracts:write` | Cancela um contrato em aberto, com o motivo (conta inteira) |
+| `resendClicksignNotification` | escrita | `contracts:write` | Reenvia o link a quem ainda não assinou (conta inteira) |
+| `updateClicksignDeadline` | escrita | `contracts:write` | Muda o prazo de assinatura (até 90 dias) (conta inteira) |
+| `listAsaasMovements` | leitura | `banks:read` + `finance:read` + `stakeholders:read` | Cobranças e pagamentos feitos pelo sistema, com a situação (conta inteira) |
+| `createAsaasCharge` | escrita | `finance:write` | Cria uma cobrança por Pix, boleto, cartão ou à escolha de quem paga. O mesmo requestId nunca cobra duas vezes (conta inteira) |
+| `cancelAsaasCharge` | escrita | `finance:write` | Cancela uma cobrança que ainda não foi paga, com o motivo (conta inteira) |
+| `createAsaasTransfer` | escrita | `finance:write` | Paga por Pix um proprietário ou prestador cadastrado. O mesmo requestId nunca paga duas vezes (conta inteira) |
+| `checkAsaasMovement` | escrita | `finance:write` | Confere no Asaas a situação de uma cobrança ou pagamento (conta inteira) |
+| `cancelNfse` | escrita | `fiscal:write` | Cancela uma NFS-e autorizada, com justificativa de 15 a 255 caracteres (conta inteira) |
+| `getCalendarMirror` | leitura | `calendar:read` | Situação do envio da operação para o Google Agenda e as agendas disponíveis (conta inteira) |
+| `startCalendarMirror` | escrita | `calendar:write` + `guests:read` | Liga ou atualiza o envio de check-ins, check-outs e limpezas para uma agenda (conta inteira) |
+| `stopCalendarMirror` | escrita | `calendar:write` | Desliga o envio e retira da agenda os eventos criados pelo sistema (conta inteira) |
+| `saveCalendarEvent` | escrita | `calendar:write` | Cria ou altera um evento. O mesmo requestId altera o mesmo evento (conta inteira) |
+| `deleteCalendarEvent` | escrita | `calendar:write` | Exclui um evento criado pelo sistema (conta inteira) |
+| `listReservationAlterations` | leitura | `reservations:read` | Pedidos de alteração em aberto feitos no Airbnb |
+| `resolveReservationAlteration` | escrita | `reservations:write` + `finance:write` | Aceita ou recusa um pedido de alteração feito no Airbnb |
+| `testIntegration` | escrita | `integrations:write` | Confere se uma integração está respondendo (conta inteira) |
+| `syncIntegration` | escrita | `integrations:write` + `contracts:write` + `stakeholders:write` + `banks:write` + `fiscal:write` + `calendar:write` | Atualiza agora os dados de uma integração (conta inteira) |
+| `listIntegrationRecords` | leitura | `integrations:read` + `contracts:read` + `stakeholders:read` + `banks:read` + `finance:read` + `fiscal:read` + `guests:read` | Conteúdo integral recebido de cada integração. Sem entityType, devolve o catálogo de campos (conta inteira) |
+
+Exemplo de cobrança: `{ "requestId": "…", "stakeholderType": "owner", "stakeholderId": "…", "billingType": "UNDEFINED", "value": 150.5, "dueDate": "2027-01-10", "description": "Taxa" }`.
+O PDF do contrato vai em `pdfBase64` (até 10 MB). Prazos de contrato: até 90 dias.
 
 ### Atendimento
 

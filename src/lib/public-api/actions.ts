@@ -386,6 +386,28 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
   A("getQuickCredentialsData", "property-credentials", "read", "access:read", "Imóvel", "Dados para o cadastro rápido de acessos de vários imóveis", { also: ["properties:read"], ids: { propertyIds: "property" }, propertyScope: "propertyIds" }),
   A("createTask", "tasks", "write", "tasks:write", "Pendências", "Cria a pendência com todos os campos da tela (recorrência, proprietário, estadia, valor)", { also: ["finance:write"], ids: { ...own, propertyId: "property", ownerContactId: "owner", logId: "guest_form", reservationId: "reservation" }, wide: true }),
   A("setTaskStatus", "tasks", "write", "tasks:write", "Pendências", "Conclui, reabre ou cancela com a prestação de contas inteira (quem resolveu, responsável, quem pagou, diferença)", { also: ["finance:write"], ids: { taskId: "task", resolvedByProviderId: "provider", costPayerId: "routine", paidById: "routine", differenceToId: "routine" } }),
+  // ---- Integrações externas com ação nos dois sentidos (Fase 59) ----
+  A("getClicksignContract", "clicksign-contracts", "read", "contracts:read", "Contratos", "Situação atual do contrato no ClickSign: quem assinou, quem falta e o prazo", { ids: { id: "routine" }, wide: true }),
+  A("uploadAndSendClicksignDocument", "clicksign-contracts", "write", "contracts:write", "Contratos", "Envia um PDF para assinatura no ClickSign. O mesmo requestId nunca cria dois contratos", { ids: { requestId: "routine", stakeholderId: "stakeholder" }, wide: true, maxBodyBytes: 15_000_000 }),
+  A("cancelClicksignDocument", "clicksign-contracts", "write", "contracts:write", "Contratos", "Cancela um contrato em aberto, com o motivo", { ids: { id: "routine" }, wide: true }),
+  A("resendClicksignNotification", "clicksign-contracts", "write", "contracts:write", "Contratos", "Reenvia o link a quem ainda não assinou", { ids: { id: "routine", signerKey: "routine" }, wide: true }),
+  A("updateClicksignDeadline", "clicksign-contracts", "write", "contracts:write", "Contratos", "Muda o prazo de assinatura (até 90 dias)", { ids: { id: "routine" }, wide: true }),
+  A("listAsaasMovements", "asaas", "read", "banks:read", "Asaas", "Cobranças e pagamentos feitos pelo sistema, com a situação", { also: ["finance:read", "stakeholders:read"], wide: true }),
+  A("createAsaasCharge", "asaas", "write", "finance:write", "Asaas", "Cria uma cobrança por Pix, boleto, cartão ou à escolha de quem paga. O mesmo requestId nunca cobra duas vezes", { ids: { requestId: "routine", stakeholderId: "stakeholder", propertyId: "property", reservationId: "reservation" }, wide: true }),
+  A("cancelAsaasCharge", "asaas", "write", "finance:write", "Asaas", "Cancela uma cobrança que ainda não foi paga, com o motivo", { ids: { id: "routine" }, wide: true }),
+  A("createAsaasTransfer", "asaas", "write", "finance:write", "Asaas", "Paga por Pix um proprietário ou prestador cadastrado. O mesmo requestId nunca paga duas vezes", { ids: { requestId: "routine", stakeholderId: "stakeholder" }, wide: true }),
+  A("checkAsaasMovement", "asaas", "write", "finance:write", "Asaas", "Confere no Asaas a situação de uma cobrança ou pagamento", { ids: { id: "routine" }, wide: true }),
+  A("cancelNfse", "fiscal/fiscal", "write", "fiscal:write", "Notas Fiscais", "Cancela uma NFS-e autorizada, com justificativa de 15 a 255 caracteres", { ids: { ...own, documentId: "routine" }, wide: true }),
+  A("getCalendarMirror", "google-calendar", "read", "calendar:read", "Google Agenda", "Situação do envio da operação para o Google Agenda e as agendas disponíveis", { wide: true }),
+  A("startCalendarMirror", "google-calendar", "write", "calendar:write", "Google Agenda", "Liga ou atualiza o envio de check-ins, check-outs e limpezas para uma agenda", { also: ["guests:read"], wide: true }),
+  A("stopCalendarMirror", "google-calendar", "write", "calendar:write", "Google Agenda", "Desliga o envio e retira da agenda os eventos criados pelo sistema", { wide: true }),
+  A("saveCalendarEvent", "google-calendar", "write", "calendar:write", "Google Agenda", "Cria ou altera um evento. O mesmo requestId altera o mesmo evento", { ids: { requestId: "routine" }, wide: true }),
+  A("deleteCalendarEvent", "google-calendar", "write", "calendar:write", "Google Agenda", "Exclui um evento criado pelo sistema", { ids: { requestId: "routine" }, wide: true }),
+  A("listReservationAlterations", "reservation-alteration", "read", "reservations:read", "Reservas", "Pedidos de alteração em aberto feitos no Airbnb", { ids: { reservationId: "reservation" } }),
+  A("resolveReservationAlteration", "reservation-alteration", "write", "reservations:write", "Reservas", "Aceita ou recusa um pedido de alteração feito no Airbnb", { also: ["finance:write"], ids: { reservationId: "reservation", requestId: "routine" } }),
+  A("testIntegration", "integrations/integrations", "write", "integrations:write", "Integrações", "Confere se uma integração está respondendo", { wide: true }),
+  A("syncIntegration", "integrations/integrations", "write", "integrations:write", "Integrações", "Atualiza agora os dados de uma integração", { also: ["contracts:write", "stakeholders:write", "banks:write", "fiscal:write", "calendar:write"], wide: true }),
+  A("listIntegrationRecords", "integrations/integrations", "read", "integrations:read", "Integrações", "Conteúdo integral recebido de cada integração. Sem entityType, devolve o catálogo de campos", { also: ["contracts:read", "stakeholders:read", "banks:read", "finance:read", "fiscal:read", "guests:read"], ids: { remoteId: "routine" }, wide: true }),
 ];
 
 export const actionByName = (name: string): ApiActionDef | undefined => API_ACTIONS.find((a) => a.name === name);
