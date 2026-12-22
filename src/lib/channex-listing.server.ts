@@ -677,6 +677,12 @@ export async function applyListingToProperty(args: {
     // do imóvel (`properties`), nunca no Guia Digital; só preenche o vazio e a API do anfitrião prevalece.
     Object.assign(patch, publicPropertyPatch(args.pub, cur, patch, Boolean(args.host?.photos.length)));
   }
+  {
+    // M7.1-CREDS-02: o anúncio nunca grava máscara como credencial (ex.: Wi-Fi lido do texto); o valor anterior fica.
+    const { withoutInvalidCredentials } = await import("@/lib/credential-write-guard");
+    const clean = withoutInvalidCredentials(patch);
+    for (const k of Object.keys(patch)) if (!(k in clean)) delete patch[k];
+  }
   if (Object.keys(patch).length) {
     const { error } = await supabaseAdmin.from("properties").update(patch as never).eq("id", args.propertyId);
     if (error) throw new Error(error.message);
