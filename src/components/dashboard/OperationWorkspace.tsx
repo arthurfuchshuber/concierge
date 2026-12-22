@@ -4865,6 +4865,7 @@ function KpiCard({
 function EngagementFlags({
   openedGuide,
   readInstructions,
+  hasInstructions = true,
   hasPasswords,
   viewedPasswords,
   checkinDone = false,
@@ -4872,6 +4873,8 @@ function EngagementFlags({
 }: {
   openedGuide?: boolean;
   readInstructions?: boolean;
+  /** Só alerta se o guia tem dado na Chegada (sem guia/dado, nada a ler). */
+  hasInstructions?: boolean;
   hasPasswords?: boolean;
   viewedPasswords?: boolean;
   /** Check-in já concluído: quem entrou teve a senha — nunca alertar "Não viu as senhas". */
@@ -4880,7 +4883,7 @@ function EngagementFlags({
 }) {
   // "Não acessou o guia" foi removido a pedido: mostramos apenas instruções e senhas.
   const flags: Array<{ icon: typeof Eye; label: string }> = [];
-  if (!readInstructions && !checkinDone) flags.push({ icon: ListChecks, label: "Não leu as instruções" });
+  if (hasInstructions && !readInstructions && !checkinDone) flags.push({ icon: ListChecks, label: "Não leu as instruções" });
   if (hasPasswords && !viewedPasswords && !checkinDone) flags.push({ icon: KeyRound, label: "Não viu as senhas" });
   if (flags.length === 0) return null;
   if (variant === "pills") {
@@ -10528,6 +10531,7 @@ function ArrivalCard({
             <EngagementFlags
               openedGuide={row.openedGuide}
               readInstructions={row.readInstructions}
+              hasInstructions={row.hasInstructions ?? true}
               hasPasswords={row.hasPasswords}
               viewedPasswords={row.viewedPasswords}
               checkinDone={row.status === "done"}
