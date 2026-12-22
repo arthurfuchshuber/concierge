@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Clock, Info, Landmark, Plus, Trash2, Wallet } from "lucide-react";
+import { Clock, Info, KeyRound, Landmark, Plug, Plus, Send, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import {
   disconnectBank,
@@ -21,7 +21,10 @@ import {
   syncedLabel,
 } from "@/lib/bank-account-label";
 import { cn } from "@/lib/utils";
-import { IntegrationShell, PrimaryAction } from "@/components/admin-pages/integration-window";
+import { ActionSquare, IntegrationShell, PrimaryAction, SoftToggles } from "@/components/admin-pages/integration-window";
+import { ASAAS_CONFIG_KEY, AsaasChargeDialog, AsaasConnectDialog, AsaasMovementList, AsaasTransferDialog } from "@/components/admin-pages/AsaasActions";
+import { getMyAsaasConfig } from "@/lib/asaas.functions";
+import { useRestorableState } from "@/lib/window-restore";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 
 declare global {
@@ -247,13 +250,25 @@ function AccountLine({ title, detail, value, first }: { title: string; detail: s
   );
 }
 
-/** Janela "Asaas PJ": leitura da conta sincronizada pela API (não há o que conectar pelo painel). */
+type AsaasView = "conta" | "cobrancas" | "pagamentos";
+
+/** Janela "Asaas PJ": saldo, cobranças e pagamentos (Fase 59). As ações são só da própria conta de quem age. */
 export function AsaasPanel({ inWindow = false, readOnly = false, ownerId = null }: { inWindow?: boolean; readOnly?: boolean; ownerId?: string | null }) {
   const q = useBankConnections(true, ownerId);
   const qc = useQueryClient();
   const disconnectFn = useServerFn(disconnectBank);
   const [askConfirm, confirmDialog] = useConfirmDialog();
   const [busy, setBusy] = useState(false);
+  const canAct = !readOnly && !ownerId;
+  const configFn = useServerFn(getMyAsaasConfig);
+  const config = useQuery({ queryKey: ASAAS_CONFIG_KEY, queryFn: () => configFn(), enabled: canAct, retry: false });
+  const [view, setView] = useRestorableState<AsaasView>("BancosPanel:AsaasPanel:view", "conta", { perInstance: true });
+  const [dialog, setDialog] = useState<"connect" | "charge" | "transfer" | null>(null);
+  const connected = canAct && !!config.data?.connected;
+  const refreshAsaas = () => {
+    void qc.invalidateQueries({ queryKey: ASAAS_CONFIG_KEY });
+    void qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
+  };
   const item = asaasItem(q.data?.items ?? []);
   async function disconnect() {
     if (!item) return;
@@ -268,7 +283,8 @@ export function AsaasPanel({ inWindow = false, readOnly = false, ownerId = null 
     try {
       await disconnectFn({ data: { itemId: item.malvo_item_id, ownerId } });
       toast.success("Asaas desconectado.");
-      qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
+      setView("conta");
+      refreshAsaas();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -286,10 +302,45 @@ export function AsaasPanel({ inWindow = false, readOnly = false, ownerId = null 
       inWindow={inWindow}
       icon={<Wallet />}
       title="Asaas PJ"
-      subtitle="Extrato e transações"
-      bodyDeps={[accounts.length]}
+      subtitle="Extrato, cobranças e pagamentos"
+      bodyDeps={[accounts.length, view, connected]}
+      toggles={
+        connected ? (
+          <SoftToggles<AsaasView>
+            items={[
+              { key: "conta", label: "Conta" },
+              { key: "cobrancas", label: "Cobranças" },
+              { key: "pagamentos", label: "Pagamentos" },
+            ]}
+            value={view}
+            onChange={setView}
+          />
+        ) : undefined
+      }
+      footer={
+        !canAct || config.isLoading ? undefined : !connected ? (
+          <PrimaryAction icon={<Plug />} onClick={() => setDialog("connect")}>
+            Conectar
+          </PrimaryAction>
+        ) : view === "pagamentos" ? (
+          <PrimaryAction icon={<Send />} onClick={() => setDialog("transfer")}>
+            Novo pagamento
+          </PrimaryAction>
+        ) : (
+          <>
+            <PrimaryAction icon={<Plus strokeWidth={2.2} />} onClick={() => setDialog("charge")}>
+              Nova cobrança
+            </PrimaryAction>
+            <ActionSquare label="Trocar chave de API" onClick={() => setDialog("connect")}>
+              <KeyRound strokeWidth={1.8} />
+            </ActionSquare>
+          </>
+        )
+      }
     >
-      {accounts.length ? (
+      {connected && view !== "conta" ? (
+        <AsaasMovementList kind={view === "cobrancas" ? "charges" : "transfers"} readOnly={!canAct} />
+      ) : accounts.length ? (
         <>
           <SummaryCard
             label="Saldo da conta"
@@ -335,12 +386,17 @@ export function AsaasPanel({ inWindow = false, readOnly = false, ownerId = null 
       ) : (
         <p className="py-3 text-xs text-muted-foreground">Ainda sem dados do Asaas PJ nesta conta.</p>
       )}
-      <p className="flex items-start gap-2 pb-4 pt-3 text-[11px] leading-4 text-muted-foreground">
-        <Info className="mt-px size-[13px] shrink-0" strokeWidth={2} />
-        Os dados chegam automaticamente pela API do Asaas — não há nada para conectar por aqui.
-      </p>
+      {accounts.length && view === "conta" ? (
+        <p className="pb-4 pt-3 text-center text-[11px] leading-4 text-muted-foreground">
+          <Info className="mr-1.5 inline size-[13px] align-[-2px]" strokeWidth={2} />
+          Os dados chegam automaticamente do Asaas.
+        </p>
+      ) : null}
     </IntegrationShell>
     {confirmDialog}
+    {dialog === "connect" ? <AsaasConnectDialog onClose={() => setDialog(null)} onConnected={refreshAsaas} /> : null}
+    {dialog === "charge" ? <AsaasChargeDialog onClose={() => { setDialog(null); setView("cobrancas"); }} /> : null}
+    {dialog === "transfer" ? <AsaasTransferDialog onClose={() => setDialog(null)} /> : null}
     </>
   );
 }

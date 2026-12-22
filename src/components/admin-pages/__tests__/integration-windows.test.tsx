@@ -24,6 +24,8 @@ const fns = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/stakeholders.functions", () => ({ listStakeholders: vi.fn(async () => ({ rows: [] })) }));
+vi.mock("@/lib/clicksign-contracts.functions", () => ({ uploadAndSendClicksignDocument: vi.fn(), getClicksignContract: vi.fn(async () => null), cancelClicksignDocument: vi.fn(), resendClicksignNotification: vi.fn(), updateClicksignDeadline: vi.fn() }));
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), {
     success: fns.toastSuccess,

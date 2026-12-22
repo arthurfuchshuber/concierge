@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   fiscalStatus: vi.fn(async () => ({ companies: [] })),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/stakeholders.functions", () => ({ listStakeholders: vi.fn(async () => ({ rows: [] })) }));
+vi.mock("@/lib/asaas.functions", () => ({ getMyAsaasConfig: async () => ({ connected: false, hasOwnKey: false, webhookActive: false, lastEventAt: null }), listAsaasMovements: vi.fn(), createAsaasCharge: vi.fn(), createAsaasTransfer: vi.fn(), cancelAsaasCharge: vi.fn(), checkAsaasMovement: vi.fn(), saveMyAsaasConfig: vi.fn() }));
 vi.mock("@/lib/fiscal/fiscal.functions", () => ({ fiscalStatus: h.fiscalStatus, fiscalCompanyPrefill: vi.fn(async () => ({ ok: false, code: "no_cnpj" })) }));
 vi.mock("@/lib/channex.functions", () => ({ getChannexStatus: async () => ({ imported: 1 }) }));
 vi.mock("@/lib/clicksign.functions", () => ({ getMyClicksignConfig: async () => ({ hasToken: true }) }));

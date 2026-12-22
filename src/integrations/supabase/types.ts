@@ -991,6 +991,144 @@ export type Database = {
         }
         Relationships: []
       }
+      asaas_charges: {
+        Row: {
+          account_owner_id: string
+          asaas_payment_id: string
+          bank_slip_url: string | null
+          billing_type: string
+          created_at: string
+          customer_id: string
+          description: string | null
+          due_date: string
+          id: string
+          invoice_url: string | null
+          net_value: number | null
+          payload: Json | null
+          pix_copy_paste: string | null
+          pix_qr_code: string | null
+          property_id: string | null
+          reservation_id: string | null
+          status: string
+          updated_at: string
+          value: number
+        }
+        Insert: {
+          account_owner_id: string
+          asaas_payment_id: string
+          bank_slip_url?: string | null
+          billing_type: string
+          created_at?: string
+          customer_id: string
+          description?: string | null
+          due_date: string
+          id?: string
+          invoice_url?: string | null
+          net_value?: number | null
+          payload?: Json | null
+          pix_copy_paste?: string | null
+          pix_qr_code?: string | null
+          property_id?: string | null
+          reservation_id?: string | null
+          status: string
+          updated_at?: string
+          value: number
+        }
+        Update: {
+          account_owner_id?: string
+          asaas_payment_id?: string
+          bank_slip_url?: string | null
+          billing_type?: string
+          created_at?: string
+          customer_id?: string
+          description?: string | null
+          due_date?: string
+          id?: string
+          invoice_url?: string | null
+          net_value?: number | null
+          payload?: Json | null
+          pix_copy_paste?: string | null
+          pix_qr_code?: string | null
+          property_id?: string | null
+          reservation_id?: string | null
+          status?: string
+          updated_at?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asaas_charges_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asaas_charges_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "property_reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      asaas_transfers: {
+        Row: {
+          account_owner_id: string
+          asaas_transfer_id: string
+          authorized_by: string | null
+          confirmed_at: string | null
+          created_at: string
+          id: string
+          net_value: number | null
+          operation_type: string
+          payload: Json | null
+          pix_key: string | null
+          pix_key_type: string | null
+          schedule_date: string | null
+          stakeholder_id: string | null
+          stakeholder_type: string | null
+          status: string
+          value: number
+        }
+        Insert: {
+          account_owner_id: string
+          asaas_transfer_id: string
+          authorized_by?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          id?: string
+          net_value?: number | null
+          operation_type: string
+          payload?: Json | null
+          pix_key?: string | null
+          pix_key_type?: string | null
+          schedule_date?: string | null
+          stakeholder_id?: string | null
+          stakeholder_type?: string | null
+          status: string
+          value: number
+        }
+        Update: {
+          account_owner_id?: string
+          asaas_transfer_id?: string
+          authorized_by?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          id?: string
+          net_value?: number | null
+          operation_type?: string
+          payload?: Json | null
+          pix_key?: string | null
+          pix_key_type?: string | null
+          schedule_date?: string | null
+          stakeholder_id?: string | null
+          stakeholder_type?: string | null
+          status?: string
+          value?: number
+        }
+        Relationships: []
+      }
       assistant_budget_settings: {
         Row: {
           daily_assistant_cost_limit_usd: number
@@ -2171,7 +2309,11 @@ export type Database = {
       clicksign_documents: {
         Row: {
           account_owner_id: string
+          canceled_at: string | null
+          canceled_by: string | null
+          cancellation_reason: string | null
           created_at: string
+          deadline_at: string | null
           document_key: string
           finished_at: string | null
           guest_name: string | null
@@ -2191,7 +2333,11 @@ export type Database = {
         ComputedFields: never
         Insert: {
           account_owner_id: string
+          canceled_at?: string | null
+          canceled_by?: string | null
+          cancellation_reason?: string | null
           created_at?: string
+          deadline_at?: string | null
           document_key: string
           finished_at?: string | null
           guest_name?: string | null
@@ -2210,7 +2356,11 @@ export type Database = {
         }
         Update: {
           account_owner_id?: string
+          canceled_at?: string | null
+          canceled_by?: string | null
+          cancellation_reason?: string | null
           created_at?: string
+          deadline_at?: string | null
           document_key?: string
           finished_at?: string | null
           guest_name?: string | null
@@ -2670,6 +2820,10 @@ export type Database = {
         Row: {
           access_key: string | null
           authorized_at: string | null
+          canceled_at: string | null
+          canceled_by: string | null
+          cancellation_justification: string | null
+          cancellation_protocol: string | null
           company_id: string
           created_at: string
           direction: string
@@ -2687,6 +2841,10 @@ export type Database = {
         Insert: {
           access_key?: string | null
           authorized_at?: string | null
+          canceled_at?: string | null
+          canceled_by?: string | null
+          cancellation_justification?: string | null
+          cancellation_protocol?: string | null
           company_id: string
           created_at?: string
           direction: string
@@ -2703,6 +2861,10 @@ export type Database = {
         Update: {
           access_key?: string | null
           authorized_at?: string | null
+          canceled_at?: string | null
+          canceled_by?: string | null
+          cancellation_justification?: string | null
+          cancellation_protocol?: string | null
           company_id?: string
           created_at?: string
           direction?: string
@@ -3120,6 +3282,39 @@ export type Database = {
           created_at?: string
           property_id?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      google_calendar_synced_events: {
+        Row: {
+          account_owner_id: string
+          calendar_id: string
+          entity_id: string
+          entity_type: string
+          google_event_id: string
+          id: string
+          last_synced_hash: string | null
+          synced_at: string
+        }
+        Insert: {
+          account_owner_id: string
+          calendar_id: string
+          entity_id: string
+          entity_type: string
+          google_event_id: string
+          id?: string
+          last_synced_hash?: string | null
+          synced_at?: string
+        }
+        Update: {
+          account_owner_id?: string
+          calendar_id?: string
+          entity_id?: string
+          entity_type?: string
+          google_event_id?: string
+          id?: string
+          last_synced_hash?: string | null
+          synced_at?: string
         }
         Relationships: []
       }
@@ -4421,6 +4616,42 @@ export type Database = {
           status?: string
           updated_at?: string
           webhook_secret?: string
+        }
+        Relationships: []
+      }
+      integration_raw_records: {
+        Row: {
+          account_owner_id: string
+          entity_type: string
+          first_seen_at: string | null
+          hash: string | null
+          id: string
+          last_seen_at: string | null
+          payload: Json
+          provider: string
+          remote_id: string
+        }
+        Insert: {
+          account_owner_id: string
+          entity_type: string
+          first_seen_at?: string | null
+          hash?: string | null
+          id?: string
+          last_seen_at?: string | null
+          payload?: Json
+          provider: string
+          remote_id: string
+        }
+        Update: {
+          account_owner_id?: string
+          entity_type?: string
+          first_seen_at?: string | null
+          hash?: string | null
+          id?: string
+          last_seen_at?: string | null
+          payload?: Json
+          provider?: string
+          remote_id?: string
         }
         Relationships: []
       }

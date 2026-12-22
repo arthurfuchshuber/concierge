@@ -405,6 +405,39 @@ export async function sendChannexThreadMessage(threadId: string, text: string, s
 }
 
 /**
+ * FOTO OU ARQUIVO DO ATENDENTE no chat do Airbnb (Fase 59, 22/12/2026). Dois passos da API oficial: guarda o arquivo
+ * (`POST /attachments`) e manda a mensagem só com ele (`POST /bookings/:id/messages`; texto junto faria o arquivo ser
+ * ignorado). Sai sempre pela conta do anúncio: o fornecedor não documenta anexo pela conta escolhida em "Assinar
+ * como". Sem repetição automática: o segundo passo sem resposta pode ter chegado ao hóspede (`ProviderError.kind`).
+ */
+export async function sendChannexAttachment(threadId: string, file: { base64: string; name: string; mime: string }): Promise<string | null> {
+  const { providerJson, ProviderError } = await import("@/lib/provider-http.server");
+  const headers = { "user-api-key": apiKey() };
+  const call = (method: "GET" | "POST", path: string, body?: unknown) =>
+    providerJson("Airbnb", `${channexBase()}${path}`, { method, headers, body }, body ? 60_000 : 20_000);
+  let bookingId: string | null = null;
+  let attachmentId: string | null = null;
+  try {
+    const thread = (await call("GET", `/message_threads/${encodeURIComponent(threadId)}`)) as any;
+    bookingId = str(thread?.data?.relationships?.booking?.data?.id);
+    if (bookingId) {
+      const saved = (await call("POST", "/attachments", {
+        attachment: { file: file.base64, file_name: file.name, file_type: file.mime },
+      })) as any;
+      attachmentId = str(saved?.data?.id);
+    }
+  } catch (e) {
+    const status = e instanceof ProviderError ? e.status : null;
+    // Até aqui nada foi ao hóspede, qualquer que seja a falha.
+    throw new ProviderError("Airbnb", "rejected", status);
+  }
+  if (!bookingId) throw new ProviderError("Airbnb", "not_found", null);
+  if (!attachmentId) throw new ProviderError("Airbnb", "rejected", null);
+  const sent = (await call("POST", `/bookings/${encodeURIComponent(bookingId)}/messages`, { message: { attachment_id: attachmentId } })) as any;
+  return str(sent?.data?.id);
+}
+
+/**
  * Entrega no chat do Airbnb uma mensagem nascida fora do webhook (resposta do
  * atendente levada pela IA, ou atendente digitando no ConciergeIA). Higieniza
  * o texto, envia pela Channex, grava com status e reporta falhas.

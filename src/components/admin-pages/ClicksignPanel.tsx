@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { DatabaseZap, Eye, EyeOff, Loader2, Lock, Plug, Save } from "lucide-react";
+import { DatabaseZap, Eye, EyeOff, Loader2, Lock, Plug, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
   getMyClicksignConfig,
@@ -14,6 +14,7 @@ import {
 } from "@/lib/clicksign.functions";
 import { previewClicksignStakeholders } from "@/lib/clicksign-import.functions";
 import { ClicksignImportDialog } from "@/components/admin-pages/ClicksignImportDialog";
+import { ClicksignNewContractDialog } from "@/components/admin-pages/ClicksignNewContractDialog";
 import { ClicksignDisconnectDialog } from "@/components/admin-pages/ClicksignDisconnectDialog";
 import {
   ClicksignContractStartConflictDialog,
@@ -91,6 +92,7 @@ export function ClicksignPanel({
   const [updating, setUpdating] = useState(false);
   const [importOpen, setImportOpen] = useRestorableState("ClicksignPanel:ClicksignPanel:importOpen", false, { perInstance: true });
   const [disconnectOpen, setDisconnectOpen] = useRestorableState("ClicksignPanel:ClicksignPanel:disconnectOpen", false, { perInstance: true });
+  const [newContract, setNewContract] = useState(false);
   const [preview, setPreview] = useRestorableState<PreviewTarget>("ClicksignPanel:ClicksignPanel:preview", null, { perInstance: true });
   const [contractStartConflicts, setContractStartConflicts] = useState<
     ClicksignContractStartConflict[]
@@ -225,10 +227,9 @@ export function ClicksignPanel({
 
   const openDoc = (d: Doc) => {
     const url = d.url_signed ?? d.url_original;
-    if (!url) return;
     // Visão de outra conta (admin): o leitor busca pelo dono logado, então abre o link direto.
     if (accountOwnerId) {
-      window.open(url, "_blank", "noopener,noreferrer");
+      if (url) window.open(url, "_blank", "noopener,noreferrer");
       return;
     }
     setPreview({ name: d.name ?? d.document_key ?? "Contrato", docId: d.id });
@@ -338,13 +339,24 @@ export function ClicksignPanel({
         }
         footer={
           <>
-            <PrimaryAction
-              icon={updating ? <Loader2 className="animate-spin" /> : <DatabaseZap />}
-              onClick={() => void runUpdate(false)}
-              disabled={updating}
-            >
-              Atualizar Dados
-            </PrimaryAction>
+            {view === "contratos" && !readOnly ? (
+              <>
+                <PrimaryAction icon={<Plus strokeWidth={2.2} />} onClick={() => setNewContract(true)}>
+                  Novo Contrato
+                </PrimaryAction>
+                <ActionSquare label="Atualizar Dados" onClick={() => void runUpdate(false)} disabled={updating}>
+                  {updating ? <Loader2 className="animate-spin" /> : <DatabaseZap strokeWidth={1.8} />}
+                </ActionSquare>
+              </>
+            ) : (
+              <PrimaryAction
+                icon={updating ? <Loader2 className="animate-spin" /> : <DatabaseZap />}
+                onClick={() => void runUpdate(false)}
+                disabled={updating}
+              >
+                Atualizar Dados
+              </PrimaryAction>
+            )}
             <ActionSquare label="Salvar" onClick={() => save.mutate()} disabled={save.isPending}>
               {save.isPending ? <Loader2 className="animate-spin" /> : <Save strokeWidth={1.8} />}
             </ActionSquare>
@@ -430,7 +442,7 @@ export function ClicksignPanel({
                   key={d.id}
                   type="button"
                   data-clip-row
-                  disabled={!hasFile}
+                  disabled={!hasFile && (!!accountOwnerId || d.status === "sending")}
                   onClick={() => openDoc(d)}
                   className={`flex min-h-[42px] min-w-0 items-center gap-2 text-left disabled:cursor-default ${
                     i ? "border-t border-[var(--panel-div)]" : ""
@@ -480,6 +492,7 @@ export function ClicksignPanel({
         pending={disconnect.isPending}
         onConfirm={(purge) => disconnect.mutate(purge)}
       />
+      {newContract ? <ClicksignNewContractDialog onClose={() => setNewContract(false)} /> : null}
       <DocPreviewDialog doc={preview} onClose={() => setPreview(null)} />
     </>
   );

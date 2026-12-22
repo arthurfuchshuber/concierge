@@ -12,6 +12,8 @@ export type GcalCalendar = {
   summary: string;
   primary: boolean;
   timeZone: string | null;
+  /** A pessoa pode criar eventos nesta agenda. */
+  writable: boolean;
 };
 
 export type GcalAttachment = {

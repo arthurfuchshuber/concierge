@@ -261,3 +261,118 @@ export function SearchMultiSelect({
     </PopoverPrimitive.Root>
   );
 }
+
+/**
+ * Lista suspensa de UMA escolha com busca no topo: título só no campo, 5 linhas visíveis e rolagem do sistema.
+ * `modal` porque ela abre dentro de janelas: sem isso a roda do mouse não rola a lista.
+ */
+export function SearchSelect({
+  icon: Icon,
+  name,
+  value,
+  onChange,
+  options,
+  disabled,
+  searchHint = "Buscar",
+  emptyText = "Nada encontrado",
+}: {
+  icon?: React.ComponentType<{ className?: string }>;
+  name: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: ReadonlyArray<{ value: string; label: string; hint?: string | null }>;
+  disabled?: boolean;
+  searchHint?: string;
+  emptyText?: string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [q, setQ] = React.useState("");
+  const picked = options.find((o) => o.value === value);
+  const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const shown = options.filter((o) => norm(`${o.label} ${o.hint ?? ""}`).includes(norm(q.trim())));
+  return (
+    <PopoverPrimitive.Root
+      modal
+      open={open && !disabled}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) setQ("");
+      }}
+    >
+      <PopoverPrimitive.Trigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={picked ? `${name}: ${picked.label}` : name}
+          className={cn(BOX, "w-full border-foreground/[0.12] text-left", disabled && "cursor-not-allowed opacity-55")}
+        >
+          {Icon ? <Icon className="size-[17px] shrink-0 text-[var(--faint)]" aria-hidden /> : null}
+          <span className={cn("min-w-0 flex-1 truncate", picked ? "font-medium" : "font-normal text-muted-foreground/80")}>{picked?.label ?? name}</span>
+          <ChevronDown className="size-4 shrink-0 text-foreground/70" aria-hidden />
+        </button>
+      </PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          align="start"
+          sideOffset={6}
+          collisionPadding={16}
+          avoidCollisions
+          className="z-[200] w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-[14px] border border-foreground/[0.1] bg-card shadow-xl"
+        >
+          <div className="border-b border-foreground/[0.08] p-2">
+            <input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={searchHint}
+              aria-label={searchHint}
+              className="h-9 w-full rounded-[10px] bg-foreground/[0.05] px-3 text-[13px] outline-none placeholder:text-muted-foreground/80"
+            />
+          </div>
+          <ul role="listbox" className="sg-elegant-scroll max-h-[200px] overflow-y-auto">
+            {shown.length === 0 ? <li className="px-3.5 py-3 text-[12.5px] text-muted-foreground">{emptyText}</li> : null}
+            {shown.map((o) => (
+              <li key={o.value} role="option" aria-selected={o.value === value}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(o.value);
+                    setOpen(false);
+                    setQ("");
+                  }}
+                  className="flex h-10 w-full min-w-0 items-center gap-2 px-3.5 text-left text-[13px] hover:bg-foreground/[0.04]"
+                >
+                  <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                  {o.hint ? <span className="max-w-[45%] shrink-0 truncate text-[11.5px] text-muted-foreground">{o.hint}</span> : null}
+                  {o.value === value ? <Check className="size-3.5 shrink-0" aria-hidden /> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
+}
+
+/** Texto longo no mesmo padrão: a dica some ao digitar e o nome do campo passa para o "i". */
+export function HintArea({ name, hint, value, onChange, maxLength, counter }: { name: string; hint: string; value: string; onChange: (v: string) => void; maxLength: number; counter?: string }) {
+  return (
+    <div className="relative min-w-0 rounded-[14px] border border-foreground/[0.12] bg-card transition-colors focus-within:border-foreground/40">
+      <textarea
+        value={value}
+        maxLength={maxLength}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={hint}
+        aria-label={name}
+        className="block h-24 w-full resize-none bg-transparent px-3.5 py-3 pr-10 text-[14px] font-medium leading-[1.4] outline-none placeholder:font-normal placeholder:text-muted-foreground/80"
+      />
+      {value ? (
+        <InfoTip label={`Nome do campo: ${name}`} side="top" align="end" className="absolute right-3 top-3 ml-0 size-[17px] text-foreground/[0.28]" iconClassName="size-[17px]" contentClassName="w-auto whitespace-nowrap px-3 py-[7px] text-[12.5px] font-semibold">
+          {name}
+        </InfoTip>
+      ) : null}
+      {counter ? <p aria-live="polite" className="px-3.5 pb-2 text-right text-[11px] tabular-nums text-muted-foreground">{counter}</p> : null}
+    </div>
+  );
+}

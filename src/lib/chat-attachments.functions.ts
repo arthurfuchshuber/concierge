@@ -46,6 +46,54 @@ export const runSignChatAttachmentUrl = createServerOnlyFn(async (data: ReturnTy
   });
 
 
+/** Leva o arquivo já guardado ao chat do Airbnb. Recusa certa desfaz a pausa da IA; resultado incerto a mantém. */
+const deliverAttachmentToAirbnb = createServerOnlyFn(
+  async (
+    threadId: string,
+    data: { path: string; mime: string; name?: string | null; caption?: string | null },
+    undoPause: () => Promise<unknown>,
+  ): Promise<{ externalId: string | null; captionFailed: boolean }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { purgePendingChatForThread, sendChannexAttachment, sendChannexThreadMessage, toAirbnbPlainText } = await import("@/lib/channex-messages.server");
+    let base64: string;
+    try {
+      await purgePendingChatForThread(supabaseAdmin, threadId);
+      const { data: blob, error } = await supabaseAdmin.storage.from("chat-attachments").download(data.path);
+      if (error || !blob) throw new Error("Não encontramos o arquivo. Envie de novo.");
+      base64 = Buffer.from(await blob.arrayBuffer()).toString("base64");
+    } catch (e) {
+      await undoPause(); // nada saiu ainda
+      throw e;
+    }
+    const { ProviderError } = await import("@/lib/provider-http.server");
+    let id: string | null;
+    try {
+      id = await sendChannexAttachment(threadId, { base64, mime: data.mime, name: data.name?.trim() || (data.path.split("/").pop() ?? "arquivo") });
+    } catch (e) {
+      if (e instanceof ProviderError && !e.nothingHappened) {
+        throw new Error("O Airbnb demorou a responder. Confira a conversa no Airbnb antes de enviar o arquivo de novo.");
+      }
+      await undoPause();
+      if (e instanceof ProviderError && e.kind === "not_found") {
+        throw new Error("O Airbnb só aceita arquivos em conversas com reserva. Nada foi enviado.");
+      }
+      throw new Error("O Airbnb não aceitou este arquivo. Nada foi enviado.");
+    }
+    const caption = toAirbnbPlainText(data.caption ?? "");
+    let captionFailed = false;
+    if (caption) {
+      try {
+        await sendChannexThreadMessage(threadId, caption);
+      } catch (e) {
+        // O arquivo já chegou: a legenda é o que faltou, e repetir tudo duplicaria o arquivo.
+        captionFailed = true;
+        console.error("[chat-attachments] legenda não entregue ao Airbnb", e instanceof Error ? e.name : "erro");
+      }
+    }
+    return { externalId: id, captionFailed };
+  },
+);
+
 /**
  * Persists a chat message row that points at an already-uploaded storage object.
  * The client uploads directly to storage under
@@ -97,7 +145,7 @@ export const runAttachStaffMessage = createServerOnlyFn(async (data: ReturnType<
     const { data: conv, error: cErr } = await context.supabase
       .from("property_chat_conversations")
       .select(
-        "id, property_id, assigned_to, status, ai_paused, paused_until, last_message_at, properties:property_id(owner_id)",
+        "id, property_id, guest_session_id, assigned_to, status, ai_paused, paused_until, last_message_at, properties:property_id(owner_id)",
       )
       .eq("id", data.conversationId)
       .maybeSingle();
@@ -123,6 +171,13 @@ export const runAttachStaffMessage = createServerOnlyFn(async (data: ReturnType<
       throw new Error("Caminho de anexo inválido.");
     }
 
+    // Fase 59 (22/12/2026): em conversa do Airbnb o anexo precisa SAIR para o hóspede, e não só aparecer no painel.
+    const session = String((conv as { guest_session_id?: string | null }).guest_session_id ?? "");
+    const airbnbThread = !data.internalNote && session.startsWith("airbnb:") ? session.slice("airbnb:".length) : null;
+    if (airbnbThread && conv.assigned_to && conv.assigned_to !== context.userId) {
+      throw new Error("Esta conversa está sendo atendida por outro membro. Solicite acesso ou peça uma transferência.");
+    }
+
     // C0 (07/12/2026): a IA é pausada ANTES de o anexo virar mensagem, conferindo a gravação; sem pausa, nada sai.
     // Antes a pausa vinha depois e o erro era ignorado. Falha ao gravar a mensagem desfaz a pausa.
     const { applyHumanPause, revertHumanPause } = await import("@/lib/chat/human-pause.server");
@@ -131,14 +186,23 @@ export const runAttachStaffMessage = createServerOnlyFn(async (data: ReturnType<
       : { last_message_at: new Date().toISOString(), ...pausePatch() };
     if (pause) await applyHumanPause(context.supabase, data.conversationId, pause);
 
+    const delivered = airbnbThread
+      ? await deliverAttachmentToAirbnb(airbnbThread, data, async () => {
+          if (pause) await revertHumanPause(context.supabase, data.conversationId, conv as Record<string, unknown>, pause);
+        })
+      : null;
+
     // Insert message.
     const { data: inserted, error: iErr } = await context.supabase
       .from("property_chat_messages")
       .insert({
         conversation_id: data.conversationId,
         role: "assistant",
-        content: data.caption ?? "",
+        content: delivered?.captionFailed ? "" : (data.caption ?? ""),
         sender_type: "human",
+        ...(airbnbThread
+          ? { sender_user_id: context.userId, channel: "airbnb" as never, external_id: delivered?.externalId ?? null, delivery_status: "sent" }
+          : {}),
         is_internal_note: !!data.internalNote,
         attachment_path: data.path,
         attachment_type: data.attachmentType,
@@ -150,6 +214,7 @@ export const runAttachStaffMessage = createServerOnlyFn(async (data: ReturnType<
       .select("id")
       .single();
     if (iErr || !inserted) {
+      if (airbnbThread) throw new Error("O arquivo foi enviado ao hóspede, mas não apareceu aqui. Não envie de novo: confira no Airbnb.");
       if (pause)
         await revertHumanPause(
           context.supabase,
@@ -175,6 +240,6 @@ export const runAttachStaffMessage = createServerOnlyFn(async (data: ReturnType<
       });
     }
 
-    return { id: inserted.id };
+    return { id: inserted.id, ...(delivered?.captionFailed ? { warning: "O arquivo foi enviado, mas o texto não. Envie o texto em outra mensagem." } : {}) };
   });
 

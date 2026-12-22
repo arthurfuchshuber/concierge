@@ -112,14 +112,26 @@ export const runDisconnectBank = createServerOnlyFn(async (data: ReturnType<type
     const { resolveManagedAccountOwnerId } = await import("@/lib/account-scope.server");
     const owner = await resolveManagedAccountOwnerId(context.supabase, context.userId, data.ownerId);
     await assertOwnItem(owner, data.itemId);
-    const { malvoFetch } = await import("@/lib/malvo.server");
-    await malvoFetch(`/items/${encodeURIComponent(data.itemId)}`, { method: "DELETE" });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { isAsaasItem } = await import("@/lib/bank-account-label");
+    const asaas = isAsaasItem(data.itemId);
+    // O Asaas não está no Open Finance: não há conexão para encerrar lá, só a chave guardada aqui (Fase 59).
+    if (asaas) {
+      const { error } = await supabaseAdmin.from("host_integration_credentials").delete().eq("owner_id", owner).eq("provider", "asaas");
+      if (error) throw new Error("Não foi possível desconectar o Asaas. Tente novamente.");
+    } else {
+      const { malvoFetch } = await import("@/lib/malvo.server");
+      await malvoFetch(`/items/${encodeURIComponent(data.itemId)}`, { method: "DELETE" });
+    }
     await supabaseAdmin
       .from("malvo_items")
       .update({ deleted_at: new Date().toISOString() } as never)
       .eq("malvo_item_id", data.itemId)
       .eq("account_owner_id", owner);
+    if (asaas) {
+      const { auditIntegration } = await import("@/lib/audit/platform.server");
+      await auditIntegration("integration_disconnected", { userId: context.userId, integration: "asaas", description: "Asaas desconectado da conta.", severity: "notice" });
+    }
     return { ok: true };
   });
 
