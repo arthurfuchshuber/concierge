@@ -3,6 +3,8 @@
 // identifica o signatário "contratante" (externo) e tenta casá-lo com um
 // proprietário, prestador ou hóspede já cadastrado.
 
+import { providerJson } from "@/lib/provider-http.server";
+
 const CS_PROD = "https://app.clicksign.com";
 const CS_SANDBOX = "https://sandbox.clicksign.com";
 
@@ -119,4 +121,65 @@ export function selectCounterpartSigner(
   const external = eligible.filter((s) => !isInternal(s, internal));
   if (external.length === 1) return external[0]!;
   return null;
+}
+
+// ── Escrita (Fase 59, 22/12/2026) ───────────────────────────────────────────
+
+/** Chamada de escrita (ou leitura) com erro tipado: diz se a ação certamente NÃO aconteceu. */
+export function csWrite(
+  token: string,
+  method: "GET" | "POST" | "PATCH",
+  path: string,
+  body?: unknown,
+): Promise<Record<string, unknown>> {
+  return providerJson("ClickSign", `${CS_PROD}${path}?access_token=${encodeURIComponent(token)}`, { method, body });
+}
+
+const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+
+/**
+ * Junta os signatários recebidos com os já guardados (mesma chave). O ClickSign nem sempre devolve a chave do pedido
+ * de assinatura, e sem ela não dá para reenviar o link.
+ */
+export function mergeSigners(previous: unknown, next: Signer[]): Signer[] {
+  const known = new Map<string, Signer>();
+  for (const s of Array.isArray(previous) ? (previous as Signer[]) : []) {
+    const key = str(s?.["key"]);
+    if (key) known.set(key, s);
+  }
+  return next.map((s) => ({ ...(known.get(String(s?.["key"] ?? "")) ?? {}), ...s }));
+}
+
+export type SignerState = {
+  key: string;
+  name: string;
+  email: string | null;
+  signed: boolean;
+  requestKey: string | null;
+  whatsapp: boolean;
+};
+
+/** Quem já assinou: pelo próprio signatário (`signature`) ou pelo evento `sign` do documento. */
+export function signerStates(doc: Record<string, unknown>, signers: Signer[]): SignerState[] {
+  const signed = new Set<string>();
+  for (const e of Array.isArray(doc["events"]) ? (doc["events"] as Array<Record<string, unknown>>) : []) {
+    if (e?.["name"] !== "sign") continue;
+    const who = (e["data"] as { signer?: Record<string, unknown> } | null)?.signer;
+    for (const v of [str(who?.["key"]), str(who?.["email"])?.toLowerCase()]) if (v) signed.add(v);
+  }
+  return signers.flatMap((s) => {
+    const key = str(s?.["key"]);
+    if (!key) return [];
+    const email = str(s["email"]);
+    return [
+      {
+        key,
+        name: str(s["name"]) ?? email ?? "Signatário",
+        email,
+        signed: !!s["signature"] || signed.has(key) || (!!email && signed.has(email.toLowerCase())),
+        requestKey: str(s["request_signature_key"]),
+        whatsapp: Array.isArray(s["auths"]) && (s["auths"] as unknown[]).includes("whatsapp"),
+      },
+    ];
+  });
 }

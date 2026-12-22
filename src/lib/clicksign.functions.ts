@@ -299,6 +299,8 @@ export const runSyncClicksignDocuments = createServerOnlyFn(async (data: z.infer
       }
       if (list.length < 50) break;
     }
+    const { saveIntegrationRawRecords } = await import("@/lib/integration-raw.server");
+    await saveIntegrationRawRecords(userId, "clicksign", docs.map((d) => ({ entityType: "document", remoteId: String(d.csDoc["key"]), payload: d.csDoc })));
 
     // Hóspedes só dos imóveis DESTA conta, filtrados aqui e não só pela RLS: a rotina também roda com o cliente de
     // serviço (API do ConciergeIA, 17/12/2026), que enxerga todas as contas.
@@ -396,6 +398,7 @@ export const runSyncClicksignDocuments = createServerOnlyFn(async (data: z.infer
         url_original: (downloads["original_file_url"] as string) ?? null,
         url_signed: (downloads["signed_file_url"] as string) ?? null,
         finished_at: (csDoc["finished_at"] as string) ?? null,
+        deadline_at: (csDoc["deadline_at"] as string) ?? null,
         stakeholder_type: stakeholderType,
         stakeholder_id: stakeholderId,
         guest_name: guestName,
@@ -406,10 +409,20 @@ export const runSyncClicksignDocuments = createServerOnlyFn(async (data: z.infer
 
       const { data: existing } = await supabase
         .from("clicksign_documents")
-        .select("id, status")
+        .select("id, status, signers, stakeholder_type, stakeholder_id")
         .eq("account_owner_id", userId)
         .eq("document_key", key)
         .maybeSingle();
+
+      if (existing) {
+        payload.signers = cs.mergeSigners(existing.signers, signers) as never;
+        // Contrato enviado daqui já nasce com o cadastro escolhido pela pessoa: sem outro vínculo encontrado, ele fica.
+        const keep = [...(owners ?? []), ...(providers ?? [])].some((r) => r.id === existing.stakeholder_id);
+        if (!stakeholderType && keep) {
+          stakeholderType = payload.stakeholder_type = existing.stakeholder_type;
+          stakeholderId = payload.stakeholder_id = existing.stakeholder_id;
+        }
+      }
 
       if (existing) {
         await (await import("@/integrations/supabase/client.server")).supabaseAdmin
@@ -535,7 +548,7 @@ export const runListMyClicksignDocuments = createServerOnlyFn(async (input: Retu
     const { data } = await supabaseAdmin
       .from("clicksign_documents")
       .select(
-        "id, document_key, name, status, signers, url_signed, url_original, finished_at, stakeholder_type, stakeholder_id, guest_name, synced_at",
+        "id, document_key, name, status, signers, url_signed, url_original, finished_at, deadline_at, canceled_at, cancellation_reason, stakeholder_type, stakeholder_id, guest_name, synced_at",
       )
       .eq("account_owner_id", ownerId)
       .order("finished_at", { ascending: false, nullsFirst: false })

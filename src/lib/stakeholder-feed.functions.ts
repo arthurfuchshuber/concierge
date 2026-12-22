@@ -76,17 +76,18 @@ export const runGetStakeholderIntegrationFeed = createServerOnlyFn(async (data: 
     try {
       const { getConnectionKeyForUser } = await import("@/lib/app-user-connections.server");
       const { CONNECTOR_ID, fetchAllEvents } = await import("@/lib/google-calendar.server");
+      const { rawKeeper } = await import("@/lib/integration-raw.server");
       const key = await getConnectionKeyForUser(userId, CONNECTOR_ID);
       if (key) {
         try {
           const { fetchCalendars } = await import("@/lib/google-calendar.server");
-          const cals = await fetchCalendars(userId);
+          const cals = await fetchCalendars(userId, rawKeeper("gcal"));
           const primary = cals.find((c) => c.primary);
           accountEmail = primary?.id?.includes("@") ? primary.id : null;
         } catch {
           accountEmail = null;
         }
-        const all = await fetchAllEvents(supabase, userId);
+        const all = await fetchAllEvents(supabase, userId, rawKeeper("gcal"));
         events = all
           .filter((e) => e.link && e.link.type === data.type && e.link.id === data.id)
           .map((e) => ({

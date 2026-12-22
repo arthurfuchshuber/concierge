@@ -4,6 +4,7 @@ import type { StatusTone } from "@/components/admin-pages/integration-window";
 export const CLICKSIGN_STATUS: Record<string, { label: string; tone: StatusTone; rank: number }> = {
   closed: { label: "Assinado", tone: "ok", rank: 0 },
   running: { label: "Em Andamento", tone: "warn", rank: 1 },
+  sending: { label: "Enviando", tone: "warn", rank: 1.5 },
   draft: { label: "Rascunho", tone: "warn", rank: 2 },
   canceled: { label: "Cancelado", tone: "bad", rank: 3 },
 };

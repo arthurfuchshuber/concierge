@@ -154,6 +154,8 @@ export class FocusClient {
       clearTimeout(timer);
     }
   }
+  /** Cancelamento da NFS-e (Fase 59). `reference` é a ref com que a NOTA foi emitida, nunca a da operação de cancelar. */
+  cancelNfse(reference: string, justification: string) { return this.cancel("nfse", reference, justification); }
   cancel(kind: FocusDocumentPath, ref: string, justificativa: string) {
     if (justificativa.length < 15 || justificativa.length > 255) throw new Error("focus_cancel_reason_length");
     return this.call("DELETE", `/v2/${kind}/${encodeURIComponent(ref)}`, { justificativa });

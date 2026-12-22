@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-20T23:54:29.927Z";
+export const GENERATED_AT = "2026-12-22T16:21:55.306Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -753,6 +753,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5c9caea033e9713ebd59f75a28c2f17b"
   },
   {
+    "doc_key": "rule:applyAsaasMovement",
+    "kind": "rule",
+    "title": "Regra — applyAsaasMovement",
+    "content": "Leva a cobrança ou transferência para a situação informada pelo Asaas. Acha a linha pelo id do Asaas ou pela nossa\nreferência (o aviso pode chegar antes de a criação terminar de gravar). O que nasceu direto no Asaas também entra.\n`trusted`: resposta de consulta feita agora, que vale mais do que a ordem dos avisos.",
+    "source_path": "src/lib/asaas.server.ts",
+    "audience": [],
+    "content_hash": "7b5dafcb33513e0133dd2e502ccc4d99"
+  },
+  {
     "doc_key": "rule:applyCalendarChanges",
     "kind": "rule",
     "title": "Regra — applyCalendarChanges",
@@ -760,6 +769,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-ari.server.ts",
     "audience": [],
     "content_hash": "2efb402a766977fe0ef71cb9e8ad4921"
+  },
+  {
+    "doc_key": "rule:applyClicksignEvent",
+    "kind": "rule",
+    "title": "Regra — applyClicksignEvent",
+    "content": "Um aviso do ClickSign (Fase 59): guarda o conteúdo inteiro no cofre bruto, atualiza o contrato e registra a mudança\nna ficha de quem está vinculado. Repetir o mesmo aviso não cria nada de novo.",
+    "source_path": "src/lib/integrations/clicksign-events.server.ts",
+    "audience": [],
+    "content_hash": "e2553d4f9ec6659192d76b6d9535a10a"
   },
   {
     "doc_key": "rule:applyCredentialDecision",
@@ -1143,10 +1161,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:BASE",
     "kind": "rule",
     "title": "Regra — BASE",
-    "content": "Conta PJ do Asaas (somente leitura, API própria do Asaas — não está no Open Finance).\nO extrato (`/v3/financialTransactions`) é gravado nas mesmas tabelas dos bancos\n(item `asaas`, conta `asaas-pj`) para o Gerencial somar sem caminho especial.\nRe-sincronizar é idempotente (upsert pelo id `ftn_...`).",
-    "source_path": "src/lib/asaas.server.ts",
+    "content": "Sincronização contínua de TUDO que a Channex expõe (fora reservas/mensagens,\nque já têm fluxo próprio): propriedades, quartos, tarifas, canais e o\ncatálogo completo de anúncios de cada canal (que reflete edições feitas no\nAirbnb). Cada entidade é gravada integralmente em `channex_raw_records`;\nmudanças detectadas por comparação com a última versão gravada disparam:\n - título do anúncio alterado → renomeia o quarto vinculado na Channex\n (PriceLabs lê o nome a partir daí);\n - anúncio piloto alterado → atualiza `property_listing_raw_data` e reindexa a IA.\nNunca envia ARI (preço/disponibilidade) nem cria mapping. Única escrita de preço (Fase 39): na rodada\nperiódica (`force`, cron 4x/dia), o Preço Básico dos anúncios mapeados em Modo Full é conferido contra a\nmenor diária da ferramenta de preços e corrigido nos dois sentidos (`alignAllFullModeListings`).",
+    "source_path": "src/lib/channex-entity-sync.server.ts",
     "audience": [],
-    "content_hash": "c40aa0ae31a514c8022399212c8e45be"
+    "content_hash": "170ebc30d616fd2a59298ecf8b993500"
   },
   {
     "doc_key": "rule:baseId",
@@ -2119,6 +2137,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/slot.server.ts",
     "audience": [],
     "content_hash": "bcd7f9bd9647b3f7602935f3385b66fc"
+  },
+  {
+    "doc_key": "rule:ContractActions",
+    "kind": "rule",
+    "title": "Regra — ContractActions",
+    "content": "Ações de um contrato do ClickSign dentro do leitor (Fase 59): prazo, quem falta assinar, reenviar o link e cancelar.\nQuem não pode consultar o contrato vê só o arquivo, como antes.",
+    "source_path": "src/components/stakeholders/ContractActions.tsx",
+    "audience": [],
+    "content_hash": "720c5a6ff7cb52fbe55c51f833319c71"
   },
   {
     "doc_key": "rule:contratanteBlock",
@@ -4245,6 +4272,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bcab0d7aff1f81d307c53ffffacaacdc"
   },
   {
+    "doc_key": "rule:IntegrationFormDialog",
+    "kind": "rule",
+    "title": "Regra — IntegrationFormDialog",
+    "content": "Janela de ação externa (Fase 59, 22/12/2026): contrato, cobrança, pagamento e cancelamentos usam a mesma casca.\nEnquanto o pedido está em andamento a janela não fecha, para ninguém repetir a ação sem ver a resposta.",
+    "source_path": "src/components/admin-pages/IntegrationFormDialog.tsx",
+    "audience": [],
+    "content_hash": "b2f92bbab9098f3051c74242012f8827"
+  },
+  {
+    "doc_key": "rule:IntegrationId",
+    "kind": "rule",
+    "title": "Regra — IntegrationId",
+    "content": "CONTRATO UNIVERSAL DAS INTEGRAÇÕES (Fase 59, 22/12/2026, regra do titular).\n\nToda integração externa, de hoje ou futura, é um `IntegrationAdapter` registrado em `registry.server.ts`:\n 1. credencial cifrada em `host_integration_credentials` (exceções existentes em `credentials`, com o motivo);\n 2. toda resposta e todo aviso vai inteiro para o cofre bruto (`saveIntegrationRawRecord`);\n 3. avisos por conta entram em `/api/public/webhooks/<id>?o=<conta>` (`webhook-router.server.ts`);\n 4. as ações são as MESMAS rotinas da tela e da API: o adaptador só as nomeia, nunca repete regra.\nUm teste quebra quando um fornecedor usado no código não tem adaptador.",
+    "source_path": "src/lib/integrations/adapter.ts",
+    "audience": [],
+    "content_hash": "163c1db0e628b101e39bb9120fb8fbb5"
+  },
+  {
     "doc_key": "rule:INTERNAL_CODE_PREFIX",
     "kind": "rule",
     "title": "Regra — INTERNAL_CODE_PREFIX",
@@ -4522,6 +4567,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-guest-identity.server.ts",
     "audience": [],
     "content_hash": "5c41c120b0dc791df0353df32e8f4c3a"
+  },
+  {
+    "doc_key": "rule:KeepRaw",
+    "kind": "rule",
+    "title": "Regra — KeepRaw",
+    "content": "Guarda a resposta inteira no cofre bruto. Quem chama entrega (`rawKeeper(\"gcal\")`), porque esta leitura também serve\nao Assistente do Painel, que não pode alcançar gravação com acesso administrativo: ele lê sem gravar.",
+    "source_path": "src/lib/google-calendar.server.ts",
+    "audience": [],
+    "content_hash": "cedb03a6461cd7a663862e6e2e34f903"
   },
   {
     "doc_key": "rule:Key",
@@ -4974,6 +5028,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1f4bf129f776b56a7ce3f5f27faa95e8"
   },
   {
+    "doc_key": "rule:MAX_PDF_BASE64",
+    "kind": "rule",
+    "title": "Regra — MAX_PDF_BASE64",
+    "content": "CONTRATOS PELO CLICKSIGN, DAQUI PARA LÁ (Fase 59, 22/12/2026): enviar, cancelar, reenviar o link e mudar o prazo.\n\n- A conta é sempre a de quem age (`userId`), como nas outras rotinas de escrita do ClickSign, e toda consulta\n filtra por ela em código (a API roda com o cliente de serviço).\n- Envio sem duplicar: `requestId` (gerado na tela) é o id da linha, gravada ANTES da chamada externa. O mesmo pedido\n de novo devolve o contrato já criado.\n- Envio que falha no meio é desfeito no ClickSign: ninguém recebe um contrato pela metade.",
+    "source_path": "src/lib/clicksign-contracts.functions.ts",
+    "audience": [],
+    "content_hash": "31bff61375976c7cd153345a0f3a8713"
+  },
+  {
     "doc_key": "rule:MAX_TURN_STEPS",
     "kind": "rule",
     "title": "Regra — MAX_TURN_STEPS",
@@ -5026,6 +5089,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant/merge-messages.ts",
     "audience": [],
     "content_hash": "70847dfe24ed4c97906e791cac07901b"
+  },
+  {
+    "doc_key": "rule:mergeSigners",
+    "kind": "rule",
+    "title": "Regra — mergeSigners",
+    "content": "Junta os signatários recebidos com os já guardados (mesma chave). O ClickSign nem sempre devolve a chave do pedido\nde assinatura, e sem ela não dá para reenviar o link.",
+    "source_path": "src/lib/clicksign.server.ts",
+    "audience": [],
+    "content_hash": "c6eee51d3d4ca720ec3fe483a3b5b7ad"
   },
   {
     "doc_key": "rule:mergeUnmaskedChannexPayload",
@@ -5260,6 +5332,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/semantic-validator.ts",
     "audience": [],
     "content_hash": "46706f5f290a0657c878fa9296d07803"
+  },
+  {
+    "doc_key": "rule:nextChargeStatus",
+    "kind": "rule",
+    "title": "Regra — nextChargeStatus",
+    "content": "Próxima situação de uma cobrança. Aviso repetido ou fora de ordem nunca faz a cobrança andar para trás: paga não volta\na pendente, excluída só volta com o aviso de restauração e estornada não muda.",
+    "source_path": "src/lib/asaas.server.ts",
+    "audience": [],
+    "content_hash": "0792ac73c6117bc40a8d993e15d1b531"
   },
   {
     "doc_key": "rule:nextCheckin",
@@ -5856,6 +5937,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "231f9f19374a35ced82c5c955b6c7c9c"
   },
   {
+    "doc_key": "rule:parseListReservationAlterations",
+    "kind": "rule",
+    "title": "Regra — parseListReservationAlterations",
+    "content": "PEDIDO DE ALTERAÇÃO DA RESERVA (Fase 59, 22/12/2026): a equipe aceita ou recusa daqui o pedido feito no Airbnb.\n\nA diretriz citava `PUT /booking_revisions`; esse endereço não existe no fornecedor (as revisões são só leitura e\nconfirmação). O caminho oficial é responder ao pedido em `POST /live_feed/{id}/resolve`. Não há caminho oficial para o\nANFITRIÃO propor uma alteração.\n\nA decisão é sempre de uma pessoa: a IA não chama esta rotina. A reserva só muda no sistema quando o Airbnb confirmar,\npela revisão que já chega sozinha.",
+    "source_path": "src/lib/reservation-alteration.functions.ts",
+    "audience": [],
+    "content_hash": "ec30e2d78a8827bff107276252a744b1"
+  },
+  {
     "doc_key": "rule:parseListSyncDismissedProperties",
     "kind": "rule",
     "title": "Regra — parseListSyncDismissedProperties",
@@ -6106,6 +6196,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/RecordsWorkspace.tsx",
     "audience": [],
     "content_hash": "33aa7217cb5eaa3504ffd4d72fa77b8f"
+  },
+  {
+    "doc_key": "rule:pendingFor",
+    "kind": "rule",
+    "title": "Regra — pendingFor",
+    "content": "Pedidos em aberto desta reserva. Só consulta o fornecedor se um pedido já chegou por aviso; o evento só vale quando o\npróprio conteúdo dele aponta para esta reserva.",
+    "source_path": "src/lib/reservation-alteration.functions.ts",
+    "audience": [],
+    "content_hash": "61f71ba54b4a3b9b98ee6f2e074ad603"
   },
   {
     "doc_key": "rule:pendingInteraction",
@@ -6637,6 +6736,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/ProviderConcludeDialog.tsx",
     "audience": [],
     "content_hash": "81fcee7628af5cf127bd0221a4ed3110"
+  },
+  {
+    "doc_key": "rule:ProviderErrorKind",
+    "kind": "rule",
+    "title": "Regra — ProviderErrorKind",
+    "content": "CHAMADA DE ESCRITA A FORNECEDOR EXTERNO (Fase 59, 22/12/2026).\n\nToda ação que cria, cancela, cobra ou paga fora do sistema precisa saber UMA coisa quando algo dá errado: o\nfornecedor recusou (nada aconteceu) ou ficou sem resposta (pode ter acontecido)? Repetir às cegas no segundo caso\nduplica cobrança, transferência ou contrato. Por isso o erro carrega `kind`, e o texto do fornecedor nunca vai para\na tela nem para o log: só o código.",
+    "source_path": "src/lib/provider-http.server.ts",
+    "audience": [],
+    "content_hash": "07119d03aa514134f412a3d16f6b0e80"
   },
   {
     "doc_key": "rule:ProviderReportBlock",
@@ -7674,6 +7782,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a0bed2e4d568ed10bf4f9437284cf8b4"
   },
   {
+    "doc_key": "rule:runCancelNfse",
+    "kind": "rule",
+    "title": "Regra — runCancelNfse",
+    "content": "CANCELAR NFS-e de ponta a ponta (Fase 59): prepara, autoriza (o titular acabou de confirmar), envia e confirma por\nconsulta. Passa pelo mesmo portão de sempre (autorização humana de uso único) e só o titular chega aqui.\n - confirmado: a nota fica `cancelled` (valor aceito pelo banco; a tela mostra \"Cancelada\");\n - recusado: a nota VOLTA a `authorized`, porque nada mudou no provedor;\n - sem resposta: nada é presumido nem reenviado; o aviso ou a próxima consulta resolve.",
+    "source_path": "src/lib/fiscal/service.server.ts",
+    "audience": [],
+    "content_hash": "8f8b944cb2d0d56e945e80b1e513b238"
+  },
+  {
     "doc_key": "rule:runConcludeManualCleaning",
     "kind": "rule",
     "title": "Regra — runConcludeManualCleaning",
@@ -8043,6 +8160,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "828334975c81a505403a9bfdafac5cf0"
   },
   {
+    "doc_key": "rule:SearchSelect",
+    "kind": "rule",
+    "title": "Regra — SearchSelect",
+    "content": "Lista suspensa de UMA escolha com busca no topo: título só no campo, 5 linhas visíveis e rolagem do sistema.\n`modal` porque ela abre dentro de janelas: sem isso a roda do mouse não rola a lista.",
+    "source_path": "src/components/onboarding/fields.tsx",
+    "audience": [],
+    "content_hash": "5c905297149e565fc5c472c31e431caa"
+  },
+  {
     "doc_key": "rule:SECRET_SCRUB_ID",
     "kind": "rule",
     "title": "Regra — SECRET_SCRUB_ID",
@@ -8131,6 +8257,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/team-invite-email.server.ts",
     "audience": [],
     "content_hash": "c359bacdda8b28734325434cf24f7d95"
+  },
+  {
+    "doc_key": "rule:sendChannexAttachment",
+    "kind": "rule",
+    "title": "Regra — sendChannexAttachment",
+    "content": "FOTO OU ARQUIVO DO ATENDENTE no chat do Airbnb (Fase 59, 22/12/2026). Dois passos da API oficial: guarda o arquivo\n(`POST /attachments`) e manda a mensagem só com ele (`POST /bookings/:id/messages`; texto junto faria o arquivo ser\nignorado). Sai sempre pela conta do anúncio: o fornecedor não documenta anexo pela conta escolhida em \"Assinar\ncomo\". Sem repetição automática: o segundo passo sem resposta pode ter chegado ao hóspede (`ProviderError.kind`).",
+    "source_path": "src/lib/channex-messages.server.ts",
+    "audience": [],
+    "content_hash": "931e976533ed9fc39589d2fc2525fab0"
   },
   {
     "doc_key": "rule:sendConversationMessage",
@@ -9717,6 +9852,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2dcb37c689a7218a793075d39cb6736f"
   },
   {
+    "doc_key": "rule:src/lib/asaas.server.ts:56",
+    "kind": "rule",
+    "title": "Regra em asaas.server.ts",
+    "content": "ASAAS (server-only). Duas partes:\n 1. extrato (`/v3/financialTransactions`) nas mesmas tabelas dos bancos, para o Gerencial somar sem caminho especial.\n Re-sincronizar é idempotente (upsert pelo id `ftn_...`);\n 2. ações e avisos (Fase 59, 22/12/2026): cobranças, transferências e a situação delas.\n\nCada conta usa a PRÓPRIA chave, cifrada em `host_integration_credentials` (provider `asaas`). A chave de ambiente\n`ASAAS_API_KEY` é a da empresa que opera a plataforma e só vale para a conta dela: nunca é emprestada a outra conta.",
+    "source_path": "src/lib/asaas.server.ts",
+    "audience": [],
+    "content_hash": "1cbe86d2023c5dec0bfb627fd5056df8"
+  },
+  {
     "doc_key": "rule:src/lib/assistant-run.server.ts:0",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
@@ -10257,7 +10401,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a87168c9bfb7e2830fcdd367537e0ee9"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:18162",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:20115",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "IA: remetente estrito (sem fallback silencioso de conta). Ausente = fluxo humano inalterado.\n `{ unresolved }`: a política não resolveu a conta ⇒ nada é enviado, falha registrada e equipe avisada.",
@@ -10266,7 +10410,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "015ac335c5a65d46974274f74f998d2e"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:31756",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:33709",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "TURNO EM REQUISIÇÃO PRÓPRIA (17/11/2026, decisão do titular: mais tempo, raciocínio sem limite). O webhook é\nencerrado pela plataforma em ~30 s; o turno passa a rodar em `/api/public/ia/turno`, disparado pelo banco\n(`dispatch_guest_ai_turn`, pg_net com espera de 150 s), com os prazos de `LONG_TURN`. Se o disparo falhar, roda\naqui mesmo com os prazos curtos de antes (nunca perder a resposta). `GUEST_AI_TURN_DISPATCH=off` desliga.",
@@ -10489,6 +10633,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/global-overlay-store.ts",
     "audience": [],
     "content_hash": "237d7311e13956a62f37a4149469c519"
+  },
+  {
+    "doc_key": "rule:src/lib/google-calendar-mirror.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em google-calendar-mirror.server.ts",
+    "content": "OPERAÇÃO NO GOOGLE AGENDA (Fase 59, 22/12/2026): check-ins, check-outs e limpezas dos próximos 7 dias, montados pela\nMESMA esteira do painel (`buildArrivalRows`), para a agenda nunca dizer algo diferente da tela.\n\nControle em `google_calendar_synced_events`: uma linha por evento, com o resumo do conteúdo (só regrava o que mudou),\nmais uma linha `settings` por conta com a agenda escolhida e a situação do último envio.",
+    "source_path": "src/lib/google-calendar-mirror.server.ts",
+    "audience": [],
+    "content_hash": "9088003dfc26c202e03c99bd2d183d8f"
   },
   {
     "doc_key": "rule:src/lib/guest-access.server.ts:0",
@@ -12480,6 +12633,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bcd40d037f14a5f508034b6effe77ecf"
   },
   {
+    "doc_key": "rule:src/lib/integration-raw.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em integration-raw.server.ts",
+    "content": "COFRE BRUTO DAS INTEGRAÇÕES (Fase 59, 22/12/2026, regra do titular: \"100% dos dados de ação e de informação devem ser\nmapeados em cada integração\").\n\nToda resposta e todo aviso de fornecedor é guardado inteiro em `integration_raw_records`, por conta. Campo novo do\nfornecedor entra sozinho: nada aqui conhece a lista de campos. O catálogo de campos (`_schema`) é mantido junto, com a\ndata em que cada campo apareceu e a última em que foi visto, para saber o que entrou e o que saiu.\n\nO que NÃO entra: segredo (chave, token, senha, certificado). O titular lê esta tabela pela sessão dele.\nMelhor esforço: falha aqui nunca derruba a ação; vira aviso no log, sem conteúdo.",
+    "source_path": "src/lib/integration-raw.server.ts",
+    "audience": [],
+    "content_hash": "32fc246694bdd28e97ca2dc8ca49ed4a"
+  },
+  {
     "doc_key": "rule:src/lib/listing-writeback.ts:2183",
     "kind": "rule",
     "title": "Regra em listing-writeback.ts",
@@ -13839,6 +14001,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "557e3ea1f016610a89936f3d64d4ea4b"
   },
   {
+    "doc_key": "rule:today",
+    "kind": "rule",
+    "title": "Regra — today",
+    "content": "COBRAR E PAGAR PELO ASAAS (Fase 59, 22/12/2026).\n\nRegras que valem para todo dinheiro daqui:\n - a conta é sempre a de quem age (`userId`) e a chave é a dela;\n - `requestId` (gerado na tela) é o id da linha, gravada ANTES da chamada externa: repetir o mesmo pedido devolve o que\n já existe e nunca chama o Asaas de novo;\n - sem resposta do Asaas, a linha fica \"em conferência\" (`UNKNOWN`). Nada é repetido sozinho: `checkAsaasMovement` ou o\n aviso do Asaas resolve pela nossa referência (`cia:<id>`).",
+    "source_path": "src/lib/asaas.functions.ts",
+    "audience": [],
+    "content_hash": "49fc41845f366b84fde5764855a726fc"
+  },
+  {
     "doc_key": "rule:toggleRow",
     "kind": "rule",
     "title": "Regra — toggleRow",
@@ -14197,6 +14368,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/cleaning-chart-shared.tsx",
     "audience": [],
     "content_hash": "cfa366818e645ed8e7ff95a3b0943be5"
+  },
+  {
+    "doc_key": "rule:useMoneyRequest",
+    "kind": "rule",
+    "title": "Regra — useMoneyRequest",
+    "content": "Pedido de dinheiro sem repetição: o número do pedido só muda quando o servidor diz que aquele NÃO aconteceu\n(`FAILED`). Se ficou em dúvida, a janela fecha e o registro aparece na lista como \"Em conferência\".",
+    "source_path": "src/components/admin-pages/AsaasActions.tsx",
+    "audience": [],
+    "content_hash": "24db2884abab7fc8236e492511b9ae37"
   },
   {
     "doc_key": "rule:useOverlayLayer",
