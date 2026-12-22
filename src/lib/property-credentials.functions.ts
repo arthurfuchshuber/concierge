@@ -173,6 +173,7 @@ export const savePropertyAccess = createServerFn({ method: "POST" })
     const fields = Object.keys(patch);
     if (fields.length === 0) return { ok: true, saved: [] as string[] };
 
+    (await import("@/lib/credential-write-guard")).assertCredentialsWritable(patch); // M7.1-CREDS-02
     const { error } = await sb.from("properties").update(patch).eq("id", data.propertyId);
     if (error) throw new Error("Não conseguimos salvar as credenciais agora. Tente de novo.");
 

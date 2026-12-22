@@ -217,6 +217,7 @@ export function publicAmenityCategories(raw: unknown): PublicAmenityCategory[] {
 const RowInput = z.object({ propertyId: z.string().uuid(), rowId: z.string().min(3).max(80) });
 
 async function upsertEntry(sb: AnySb, userId: string, propertyId: string, fieldKey: string, patch: Record<string, unknown>) {
+  (await import("@/lib/credential-write-guard")).assertCredentialEntryWritable(fieldKey.startsWith(CREDENTIAL_ENTRY_KEY_PREFIX), patch["value"]); // M7.1-CREDS-02
   const { error } = await sb
     .from("property_playbook_entries")
     .upsert({ property_id: propertyId, field_key: fieldKey, created_by: userId, ...patch }, { onConflict: "property_id,field_key" });
@@ -308,9 +309,11 @@ export async function runSavePlaybookRow(
   }
   if (kind === "f" && COLUMN_FIELDS[key]) {
     const { column, kind: type } = COLUMN_FIELDS[key];
+    const columnPatch = { [column]: coerce(type, data.value) };
+    (await import("@/lib/credential-write-guard")).assertCredentialsWritable(columnPatch); // M7.1-CREDS-02
     const { error } = await sb
       .from("properties")
-      .update({ [column]: coerce(type, data.value) })
+      .update(columnPatch)
       .eq("id", data.propertyId);
     if (error) throw new Error(error.message);
   } else if (kind === "f" && key === "checklist_de_saida") {
@@ -400,6 +403,7 @@ export async function runSavePlaybookParts(
     const { data: b } = await sb.from("properties").select(BIDI_COLUMNS.join(", ")).eq("id", data.propertyId).maybeSingle();
     before = (b as Record<string, unknown> | null) ?? null;
   }
+  (await import("@/lib/credential-write-guard")).assertCredentialsWritable(columns); // M7.1-CREDS-02
   const { error } = await sb.from("properties").update(columns).eq("id", data.propertyId);
   if (error) throw new Error(error.message);
   // BIDIRECIONAL (03/12/2026): horário de check-in/out editado no Dossiê segue para o anúncio, como no editor do
@@ -614,7 +618,9 @@ async function applyBulkToProperty(
   const wantsAudience = action !== "content";
 
   if (src.kind === "column") {
-    const { error } = await sb.from("properties").update({ [BULK_COLUMN_FIELDS[src.key]!]: src.value.trim() || null }).eq("id", propertyId);
+    const bulkPatch = { [BULK_COLUMN_FIELDS[src.key]!]: src.value.trim() || null };
+    (await import("@/lib/credential-write-guard")).assertCredentialsWritable(bulkPatch); // M7.1-CREDS-02
+    const { error } = await sb.from("properties").update(bulkPatch).eq("id", propertyId);
     if (error) throw new Error(error.message);
     return { propertyId, result: "updated" };
   }
