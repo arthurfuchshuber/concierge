@@ -71,6 +71,10 @@ describe("assertCredentialEntryWritable (entradas de credencial do Dossiê)", ()
     expect(() => assertCredentialEntryWritable(true, "5566")).not.toThrow();
     expect(() => assertCredentialEntryWritable(false, "[confira o mapa]")).not.toThrow();
     expect(() => assertCredentialEntryWritable(true, null)).not.toThrow();
+    expect(() => assertCredentialEntryWritable(true, undefined)).not.toThrow();
+    expect(() => assertCredentialEntryWritable(true, "")).not.toThrow(); // vazio: contrato de limpeza
+    for (const bad of [1234, true, { a: 1 }, ["1"]]) expect(() => assertCredentialEntryWritable(true, bad)).toThrow(CredentialWriteError);
+    expect(() => assertCredentialEntryWritable(false, 1234)).not.toThrow(); // texto livre não é tocado
   });
 });
 

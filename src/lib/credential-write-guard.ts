@@ -69,7 +69,9 @@ export function assertCredentialsWritable(values: Record<string, unknown> | null
  * mesma regra. Outras entradas (texto livre) NÃO são tocadas: mensagem livre pode conter colchetes legitimamente.
  */
 export function assertCredentialEntryWritable(isCredentialEntry: boolean, value: unknown): void {
-  if (!isCredentialEntry || typeof value !== "string") return;
+  if (!isCredentialEntry) return;
+  if (value === undefined || value === null) return; // omitido/null: contrato de limpeza do escritor, não é máscara
+  if (typeof value !== "string") throw new CredentialWriteError(["lock_code"], "type");
   if (isPlaceholderCredentialValue(value)) throw new CredentialWriteError(["lock_code"], "mask");
 }
 
