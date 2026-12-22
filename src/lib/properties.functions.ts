@@ -583,6 +583,7 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
     }
 
     if (patchKeys.length > 0) {
+      (await import("@/lib/credential-write-guard")).assertCredentialsWritable(patch as Record<string, unknown>); // M7.1-CREDS-02
       if (data.mode === "overwrite") {
         const { data: rows, error } = await sb
           .from("properties")
@@ -939,6 +940,9 @@ export const runUpsertProperty = createServerOnlyFn(async (data: ReturnType<type
       } catch {
         beforeBidi = null;
       }
+      (await import("@/lib/credential-write-guard")).assertCredentialsWritable(
+        (curation ? curationPropertyPatch({ marketplace_links: marketplaceLinks }) : propertyData) as Record<string, unknown>,
+      ); // M7.1-CREDS-02
       for (let tentativa = 0; tentativa < 3; tentativa += 1) {
         if (tentativa > 0) await new Promise((r) => setTimeout(r, 400 * tentativa));
         const res = await writeClient

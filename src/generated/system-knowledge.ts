@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-22T21:08:17.530Z";
+export const GENERATED_AT = "2026-12-22T23:16:02.980Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -877,6 +877,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/dossier/contracts.ts",
     "audience": [],
     "content_hash": "9e30e151d2b47aa815e8a857eb7e83c3"
+  },
+  {
+    "doc_key": "rule:assertCredentialEntryWritable",
+    "kind": "rule",
+    "title": "Regra — assertCredentialEntryWritable",
+    "content": "Entradas de credencial \"extras\" do Dossiê (chave `custom:cred:*`): o texto da entrada é uma credencial e segue a\nmesma regra. Outras entradas (texto livre) NÃO são tocadas: mensagem livre pode conter colchetes legitimamente.",
+    "source_path": "src/lib/credential-write-guard.ts",
+    "audience": [],
+    "content_hash": "3fcc50f84e18f2fa233b76c21c0cff36"
+  },
+  {
+    "doc_key": "rule:assertCredentialsWritable",
+    "kind": "rule",
+    "title": "Regra — assertCredentialsWritable",
+    "content": "Confere os campos de credencial presentes num patch/linha de `properties`. Lança `CredentialWriteError` se algum\nfor máscara estrutural ou tiver tipo incompatível (número, objeto etc.). `undefined`, `null` e \"\" são aceitos.\nValidação atômica: se UM campo é inválido, o chamador não deve gravar NENHUM.",
+    "source_path": "src/lib/credential-write-guard.ts",
+    "audience": [],
+    "content_hash": "a57939c47f7ced74cd0bb04e41ce0278"
   },
   {
     "doc_key": "rule:assertOwnItem",
@@ -10536,6 +10554,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "db675edae7182cc8ba1cc1f24371966c"
   },
   {
+    "doc_key": "rule:src/lib/credential-write-guard.ts:0",
+    "kind": "rule",
+    "title": "Regra em credential-write-guard.ts",
+    "content": "M7.1-CREDS-02 (22/12/2026): fronteira ÚNICA de ESCRITA de credenciais do imóvel.\n\nIncidente: o campo do código da fechadura ficou com o texto \"[redacted]\" (gravado pela API v1 em 18/12) e a IA do\nhóspede perdeu a resposta inteira, porque a LEITURA já tratava máscara como \"não cadastrado\" mas nenhum ESCRITOR\nrecusava a máscara. Regra: uma máscara estrutural nunca é aceita como novo valor de credencial; o valor anterior\nfica como está e o chamador recebe um erro explícito, em português simples, sem repetir o valor recebido.\n\nReusa a detecção estrutural de `guest-ai/credential-value.ts` (sem lista nova de palavras). Vazio e null NÃO são\nmáscara: seguem o contrato de limpeza de cada escritor. Códigos curtos legítimos (0000, 1234, A1) passam.",
+    "source_path": "src/lib/credential-write-guard.ts",
+    "audience": [],
+    "content_hash": "e1ea534399e6b129c074859c695d26a3"
+  },
+  {
     "doc_key": "rule:src/lib/dashboard-arrival-types.ts:1158",
     "kind": "rule",
     "title": "Regra em dashboard-arrival-types.ts",
@@ -14638,6 +14665,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/listing-writeback.ts",
     "audience": [],
     "content_hash": "749c2961a271c7abc5158671ab15a07d"
+  },
+  {
+    "doc_key": "rule:withoutInvalidCredentials",
+    "kind": "rule",
+    "title": "Regra — withoutInvalidCredentials",
+    "content": "Para ESCRITORES AUTOMÁTICOS (importação/sincronização do anúncio): em vez de derrubar a sincronização inteira, o\ncampo de credencial que vier como máscara/tipo inválido simplesmente NÃO é gravado (o valor anterior fica) e os\ndemais campos seguem. Escritores manuais e a API usam `assertCredentialsWritable` (erro explícito ao chamador).",
+    "source_path": "src/lib/credential-write-guard.ts",
+    "audience": [],
+    "content_hash": "71669daa8ec8e216181ea13dc860f35a"
   },
   {
     "doc_key": "rule:withoutPlaceholderValues",

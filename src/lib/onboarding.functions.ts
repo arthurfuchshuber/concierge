@@ -244,6 +244,7 @@ export const runSaveAccessSetup = createServerOnlyFn(async (data: ReturnType<typ
       if (t(data.lockCode)) patch.lock_code = t(data.lockCode);
       if (t(data.gateCode)) patch.gate_code = t(data.gateCode);
     }
+    (await import("@/lib/credential-write-guard")).assertCredentialsWritable(patch); // M7.1-CREDS-02
     const { error } = await db.from("properties").update(patch).eq("id", p.id);
     if (error) throw new Error("Não conseguimos salvar agora. Tente de novo.");
     const { writeAuditLog } = await import("@/lib/audit-log.server");
