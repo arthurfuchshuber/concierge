@@ -10,7 +10,7 @@ import type { ScreenContext } from "@/lib/screen-routine";
  *  4. as ações são as MESMAS rotinas da tela e da API: o adaptador só as nomeia, nunca repete regra.
  * Um teste quebra quando um fornecedor usado no código não tem adaptador.
  */
-export type IntegrationId = "clicksign" | "asaas" | "focus_nfe" | "gcal" | "channex";
+export type IntegrationId = "clicksign" | "asaas" | "focus_nfe" | "gcal" | "channex" | "btg";
 
 export type IntegrationAction = { parse: (input: unknown) => unknown; run: (data: never, context: ScreenContext) => Promise<unknown> };
 

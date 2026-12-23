@@ -7,7 +7,7 @@ const { bankData, state } = vi.hoisted(() => ({
   state: { empty: false, impersonating: false },
   bankData: {
     items: [
-      { malvo_item_id: "btg", connector_name: "BTG Pactual Empresas", status: "UPDATED", environment: "PRODUCTION" },
+      { malvo_item_id: "btg", connector_name: "BTG Empresas", status: "UPDATED", environment: "PRODUCTION" },
       { malvo_item_id: "nu", connector_name: "Nubank Empresas", status: "UPDATED", environment: "PRODUCTION" },
       { malvo_item_id: "asaas", connector_name: "Asaas PJ", status: "UPDATED", environment: "asaas_api" },
     ],
@@ -22,6 +22,8 @@ const { bankData, state } = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/stakeholders.functions", () => ({ listStakeholders: vi.fn(async () => ({ rows: [] })) }));
+vi.mock("@/lib/btg.functions", () => ({ getMyBtgConfig: async () => ({ available: { sandbox: true, production: true }, connected: false, needsReconnect: false, environment: "production", cnpj: null, accounts: [], webhookActive: false, lastSyncAt: null }), startBtgConnection: vi.fn(), activateBtgWebhook: vi.fn(), syncBtgBankData: vi.fn(), disconnectBtg: vi.fn(), listBtgMovements: vi.fn(), listBtgReservations: vi.fn(), createBtgCharge: vi.fn(), extendBtgChargeDueDate: vi.fn(), cancelBtgCharge: vi.fn(), refundBtgPix: vi.fn(), createBtgTransfer: vi.fn(), lookupBtgBill: vi.fn(), checkBtgMovement: vi.fn() }));
+vi.mock("@/lib/properties.functions", () => ({ listMyPropertiesBrief: vi.fn(async () => []) }));
 vi.mock("@/lib/asaas.functions", () => ({ getMyAsaasConfig: async () => ({ connected: false, hasOwnKey: false, webhookActive: false, lastEventAt: null }), listAsaasMovements: vi.fn(), createAsaasCharge: vi.fn(), createAsaasTransfer: vi.fn(), cancelAsaasCharge: vi.fn(), checkAsaasMovement: vi.fn(), saveMyAsaasConfig: vi.fn() }));
 vi.mock("@/components/admin-pages/FiscalPanel", () => ({ FiscalPanel: () => null, FISCAL_STATUS_KEY: ["fiscal-status"] }));
 vi.mock("@/lib/fiscal/fiscal.functions", () => ({ fiscalStatus: "fiscalStatus" }));
@@ -68,9 +70,9 @@ describe("IntegracoesPage (celular) — Bancos e Asaas PJ", () => {
     expect(screen.getByText("Agendas do Gmail")).toBeTruthy();
     expect(screen.getByText("Extrato e transações")).toBeTruthy();
     // abre recolhido: as contas só aparecem depois de expandir
-    expect(screen.queryByText("BTG Pactual Empresas")).toBeNull();
+    expect(screen.queryByText("BTG Empresas")).toBeNull();
     fireEvent.click(await screen.findByLabelText("Expandir bancos"));
-    expect(screen.getByText("BTG Pactual Empresas")).toBeTruthy();
+    expect(screen.getByText("BTG Empresas")).toBeTruthy();
     expect(screen.getByText("Ag. 0050 · 00877408-7")).toBeTruthy();
     expect(screen.getByText("Nubank Empresas")).toBeTruthy();
     expect(screen.getByText("Ag. 0001 · 409849764-4")).toBeTruthy();
@@ -87,11 +89,11 @@ describe("IntegracoesPage (celular) — Bancos e Asaas PJ", () => {
   it("a seta expande e recolhe a lista de bancos (abre recolhida)", async () => {
     renderPage();
     await waitFor(() => expect(screen.getByLabelText("Expandir bancos")).toBeTruthy());
-    expect(screen.queryByText("BTG Pactual Empresas")).toBeNull();
+    expect(screen.queryByText("BTG Empresas")).toBeNull();
     fireEvent.click(screen.getByLabelText("Expandir bancos"));
-    expect(screen.getByText("BTG Pactual Empresas")).toBeTruthy();
+    expect(screen.getByText("BTG Empresas")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Recolher bancos"));
-    expect(screen.queryByText("BTG Pactual Empresas")).toBeNull();
+    expect(screen.queryByText("BTG Empresas")).toBeNull();
   });
 
   it("sem nenhum dado, Bancos e Asaas PJ aparecem mesmo assim (inativos, com 'Conectar')", async () => {
@@ -110,6 +112,6 @@ describe("IntegracoesPage (celular) — Bancos e Asaas PJ", () => {
     await waitFor(() => expect(screen.queryAllByTestId("integration-skeleton")).toHaveLength(0));
     expect(screen.getByText("Bancos")).toBeTruthy();
     expect(screen.getByText("Asaas PJ")).toBeTruthy();
-    expect(screen.queryByText("BTG Pactual Empresas")).toBeNull();
+    expect(screen.queryByText("BTG Empresas")).toBeNull();
   });
 });

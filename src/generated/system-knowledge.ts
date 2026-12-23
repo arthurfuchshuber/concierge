@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-23T00:13:41.721Z";
+export const GENERATED_AT = "2026-12-23T10:56:44.435Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1291,6 +1291,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/admin-pages/assinatura-data.ts",
     "audience": [],
     "content_hash": "60e24d55f9b5848c307b6e76d00a8510"
+  },
+  {
+    "doc_key": "rule:BTG_LIMITS",
+    "kind": "rule",
+    "title": "Regra — BTG_LIMITS",
+    "content": "COBRAR, PAGAR E DEVOLVER PELO BTG PACTUAL EMPRESAS (Fase 60, 23/12/2026).\n\nAs mesmas regras de dinheiro do Asaas: a conta é a de quem age; `requestId` é o id da linha, gravada ANTES da chamada ao\nbanco; repetir o pedido devolve o que já existe; sem resposta, fica \"em conferência\" (`UNKNOWN`) e nada é reenviado\nsozinho. A devolução de Pix é uma saída como as outras (`btg_transfers`, tipo `PIX_REVERSAL`) e só marca a cobrança\ndepois que o banco confirma.",
+    "source_path": "src/lib/btg.functions.ts",
+    "audience": [],
+    "content_hash": "fd0c5d9d204fb628fd2946c721ce446c"
   },
   {
     "doc_key": "rule:BUCKET",
@@ -5559,6 +5568,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2c0ded8a03376e0dbf70769602085464"
   },
   {
+    "doc_key": "rule:NumberStepper",
+    "kind": "rule",
+    "title": "Regra — NumberStepper",
+    "content": "Número com − e + (dinheiro, porcentagem, dias), no padrão dos campos do sistema: o nome fica dentro do campo vazio e\nvai para o \"i\" quando há valor. O meio continua digitável; o texto só é arrumado ao sair do campo, para o cursor não pular.",
+    "source_path": "src/components/ui/number-stepper.tsx",
+    "audience": [],
+    "content_hash": "419f879cb3aa4609680d3dbd642e59dc"
+  },
+  {
     "doc_key": "rule:observeSchema",
     "kind": "rule",
     "title": "Regra — observeSchema",
@@ -7260,6 +7278,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8e617f26d8de9dfb0262402f1fddd4eb"
   },
   {
+    "doc_key": "rule:registerBtgWebhook",
+    "kind": "rule",
+    "title": "Regra — registerBtgWebhook",
+    "content": "Cadastra os avisos automáticos no BTG para esta conta. `false`: o banco não aceitou o cadastro pela API e a pessoa pode\nfazê-lo no portal com o endereço e o código. No ambiente de testes o banco não envia avisos.",
+    "source_path": "src/lib/btg.server.ts",
+    "audience": [],
+    "content_hash": "7ddc075dbe01ed7e8e21a84ca59281e7"
+  },
+  {
     "doc_key": "rule:registries",
     "kind": "rule",
     "title": "Regra — registries",
@@ -8374,6 +8401,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/chunked-concurrency.ts",
     "audience": [],
     "content_hash": "84122ad633d51306928d13d5d47ffaae"
+  },
+  {
+    "doc_key": "rule:settleLedger",
+    "kind": "rule",
+    "title": "Regra — settleLedger",
+    "content": "Livro-caixa do proprietário (regra do titular, 23/12/2026):\n1. há lançamento a receber em aberto do mesmo imóvel e valor: dá baixa nele (havendo mais de um, no de vencimento mais próximo);\n2. não há, e a cobrança tem imóvel: cria o lançamento já pago, com a descrição da cobrança;\n3. cobrança sem imóvel (avulsa da empresa): nada muda aqui, para não afetar repasse.\nO lançamento criado usa o id da cobrança, então nunca nasce duas vezes. A escolha é guardada na cobrança antes de mexer no\nlivro-caixa: se algo cair no meio, o próximo aviso ou a próxima sincronização termina o mesmo lançamento, sem escolher outro.",
+    "source_path": "src/lib/btg.server.ts",
+    "audience": [],
+    "content_hash": "77a3dc2499c14994959a5cf40b71d679"
   },
   {
     "doc_key": "rule:SETUP_PROVIDER_RADIUS_KM",
@@ -10381,6 +10417,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/booking-notifications.ts",
     "audience": [],
     "content_hash": "6bc61c962f9bf1e1f5d2d4c786b3715e"
+  },
+  {
+    "doc_key": "rule:src/lib/btg.server.ts:56",
+    "kind": "rule",
+    "title": "Regra em btg.server.ts",
+    "content": "BTG PACTUAL EMPRESAS (server-only, Fase 60, 23/12/2026): autorização BTG Id, contas, saldos, extrato, situação de\ncobranças e pagamentos, e avisos.\n\nEndereços, escopos e campos seguem a documentação oficial do banco (developers.empresas.btgpactual.com). Três fatos dela\nque moldam este arquivo:\n - o token vale 24 h e a renovação vale 10 dias: sem uso por 10 dias a conexão cai, por isso `renewIdleBtgTokens`;\n - o aviso é autenticado por `Authorization: Bearer <segredo do aviso>`, não por assinatura do conteúdo;\n - no ambiente de testes as respostas são fixas e de uma empresa fictícia: nada dali entra no financeiro real.",
+    "source_path": "src/lib/btg.server.ts",
+    "audience": [],
+    "content_hash": "6a26d7311d6ca6288f5471532553a35b"
   },
   {
     "doc_key": "rule:src/lib/change-pulse.functions.ts:0",

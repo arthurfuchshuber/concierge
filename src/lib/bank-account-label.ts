@@ -14,6 +14,9 @@ export const ASAAS_ITEM_ID = "asaas";
 /** Cada conta tem o seu item: `asaas` é o da empresa e `asaas:<conta>` o das demais (Fase 59). */
 export const isAsaasItem = (itemId: string) => itemId === ASAAS_ITEM_ID || itemId.startsWith(`${ASAAS_ITEM_ID}:`);
 
+/** Conta do BTG pela conexão oficial (`btg.server.ts`): também não passa pelo Open Finance (Fase 60). */
+export const isBtgItem = (itemId: string) => itemId.startsWith("btg:");
+
 function transferNumberOf(a: BankAccountLike): string | null {
   const bd = a.bank_data;
   if (bd && typeof bd === "object" && !Array.isArray(bd)) {
@@ -43,9 +46,9 @@ export function pickMainAccount<T extends BankAccountLike>(accounts: T[], itemId
 
 export type BankItemLike = { malvo_item_id: string; connector_name?: string | null };
 
-/** Só bancos do Open Finance (exclui o item do Asaas). */
+/** Só bancos do Open Finance (exclui o Asaas e a conexão oficial do BTG, que têm card próprio). */
 export const onlyBanks = <T extends BankItemLike>(items: T[]): T[] =>
-  items.filter((i) => !isAsaasItem(i.malvo_item_id));
+  items.filter((i) => !isAsaasItem(i.malvo_item_id) && !isBtgItem(i.malvo_item_id));
 
 export const asaasItem = <T extends BankItemLike>(items: T[]): T | null =>
   items.find((i) => isAsaasItem(i.malvo_item_id)) ?? null;

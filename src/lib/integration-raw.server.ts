@@ -11,11 +11,11 @@
  */
 import { createHash } from "node:crypto";
 
-export type IntegrationProvider = "clicksign" | "asaas" | "focus_nfe" | "gcal" | "channex" | (string & {});
+export type IntegrationProvider = "clicksign" | "asaas" | "focus_nfe" | "gcal" | "channex" | "btg" | (string & {});
 export type RawRecordInput = { entityType: string; remoteId: string; payload: unknown };
 
 const SCHEMA = "_schema";
-const SECRET_KEY = /^(access_?token|refresh_?token|auth_?token|api_?key|apikey|secret|secret_hmac|senha|password|authorization|client_secret|certificado|arquivo_certificado_base64|token_(producao|homologacao))$/i;
+const SECRET_KEY = /^(access_?token|refresh_?token|id_?token|auth_?token|api_?key|apikey|secret|secret_hmac|senha|password|authorization|client_secret|certificado|arquivo_certificado_base64|token_(producao|homologacao))$/i;
 const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
 const DAY = 86_400_000;
 
