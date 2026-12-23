@@ -17,6 +17,14 @@ export type EditorImageField = (typeof EDITOR_IMAGE_FIELDS)[number];
 const FRAGMENT_RE = /#h5=([A-Za-z0-9_-]+)$/;
 const UNAVAILABLE_RE = /^h5img:([A-Za-z0-9_-]+)$/;
 
+// Campos do registro que NÃO são capas: seguem na assinatura legada (links de bucket assinados, só pastas do dono e dos
+// membros ativos). Inclui mídias de acesso, logo e qualquer coluna futura, para nada escapar como referência crua.
+export function legacyEditorFields(row: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) if (!(EDITOR_IMAGE_FIELDS as readonly string[]).includes(k)) out[k] = v;
+  return out;
+}
+
 export function handleOf(value: string): string | null {
   const a = UNAVAILABLE_RE.exec(value);
   if (a) return a[1];
@@ -86,12 +94,17 @@ export async function presentEditorImages<T extends Record<string, unknown>>(
   const repl = new Map<string, string | null>();
   // Ocorrência = n-ésima vez que a mesma foto aparece no mesmo campo (sobrevive à reordenação, distingue duplicadas).
   const seen = new Map<string, number>();
+  const totals = new Map<string, number>();
+  for (const l of bucket) {
+    const k = `${leafField(l.path)}|${identity(l.value, deps.ports.supabaseOrigin) ?? l.value}`;
+    totals.set(k, (totals.get(k) ?? 0) + 1);
+  }
   bucket.forEach((l, i) => {
     const idn = identity(l.value, deps.ports.supabaseOrigin) ?? l.value;
     const key = `${leafField(l.path)}|${idn}`;
     const n = seen.get(key) ?? 0;
     seen.set(key, n + 1);
-    const token = sealHandle({ userId: deps.userId, propertyId: id }, leafField(l.path), l.value, now, n);
+    const token = sealHandle({ userId: deps.userId, propertyId: id }, leafField(l.path), l.value, now, n, totals.get(key) ?? 1);
     const url = results[i]?.url;
     repl.set(JSON.stringify(l.path), url ? `${url}#h5=${token}` : `h5img:${token}`);
   });
@@ -135,7 +148,8 @@ export function reconcileEditorImages(
         const idn = identity(opened.ref, deps.origin);
         const hit = idn ? byIdentity.get(`${field}|${idn}`) : undefined;
         // A ocorrência n precisa ainda existir (outra pessoa pode ter removido uma das cópias).
-        if (!hit || opened.n >= hit.count) throw fail("conflict");
+        // A quantidade de cópias precisa ser exatamente a da leitura: qualquer inclusão/remoção concorrente conflita.
+        if (!hit || hit.count !== opened.c) throw fail("conflict");
         const useKey = `${field}|${idn}|${opened.n}`;
         if (usedHandles.has(useKey)) throw fail("invalid");
         usedHandles.add(useKey);

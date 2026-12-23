@@ -754,7 +754,7 @@ export const runGetMyProperty = createServerOnlyFn(async (data: ReturnType<typeo
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { createImageResolverPorts } = await import("@/lib/images/property-image-ports.server");
     const { presentEditorImages } = await import("@/lib/images/editor-images.server");
-    const { GUIDE_LEGACY_SIGNED_FIELDS } = await import("@/lib/images/guide-images.server");
+    const { legacyEditorFields } = await import("@/lib/images/editor-images.server");
     const { signPropertyImages, TEAM_TTL_SECONDS } = await import("@/lib/storage.server");
     const ports = createImageResolverPorts(supabaseAdmin as never, { supabaseOrigin: new URL(process.env.SUPABASE_URL ?? "").origin });
     const row = p.data as Record<string, unknown>;
@@ -764,8 +764,9 @@ export const runGetMyProperty = createServerOnlyFn(async (data: ReturnType<typeo
     } catch {
       /* silent — sem a lista de membros, só a pasta do dono */
     }
-    const legacy: Record<string, unknown> = {};
-    for (const f of GUIDE_LEGACY_SIGNED_FIELDS) legacy[f] = row[f];
+    // Todo campo que não é capa passa pela assinatura legada com prefixos do dono e membros (como antes, só que mais
+    // restrita): nenhuma coluna do registro devolve referência crua de bucket, inclusive as que forem criadas depois.
+    const legacy = legacyEditorFields(row);
     const legacySigned = await signPropertyImages(context.supabase, legacy, { ttlSeconds: TEAM_TTL_SECONDS, allowedOwnerPrefixes: prefixes });
     const presented = await presentEditorImages({ ...row, ...legacySigned }, { userId: context.userId, ports });
     const property = presented as typeof p.data;

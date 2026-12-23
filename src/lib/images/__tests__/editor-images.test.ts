@@ -3,7 +3,7 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { presentEditorImages, reconcileEditorImages, handleOf, imageWriteGuards, EditorImageError } from "../editor-images.server";
+import { presentEditorImages, reconcileEditorImages, handleOf, imageWriteGuards, legacyEditorFields, EditorImageError } from "../editor-images.server";
 import { openHandle, sealHandle } from "../editor-image-handles.server";
 import type { ImageResolverPorts } from "../property-image-resolver.server";
 
@@ -191,18 +191,22 @@ describe("O-L3 ocorrências duplicadas, concorrência e ausência", () => {
     const one = reconcileEditorImages({ gallery_images: [g[1], g[2]] }, deps(r)) as { gallery_images: string[] };
     expect(one.gallery_images).toEqual([canon(OWNER, "g1.jpg"), EXT]);
   });
-  it("outra pessoa removeu uma das cópias: a alça da cópia removida conflita (não ressuscita)", async () => {
+  it("outra pessoa removeu QUALQUER cópia (inclusive a primeira): todas as alças daquela foto conflitam", async () => {
     const f = await form(dup());
     const g = f.gallery_images as string[];
     const after = rec({ gallery_images: [canon(OWNER, "g1.jpg"), EXT] });
-    let err: unknown;
-    try {
-      reconcileEditorImages({ gallery_images: g }, deps(after));
-    } catch (e) {
-      err = e;
+    for (const only of [[g[0], g[2]], [g[1], g[2]], g]) {
+      let err: unknown;
+      try {
+        reconcileEditorImages({ gallery_images: only }, deps(after));
+      } catch (e) {
+        err = e;
+      }
+      expect((err as EditorImageError).code).toBe("conflict");
     }
-    expect((err as EditorImageError).code).toBe("conflict");
-    expect(() => reconcileEditorImages({ gallery_images: [g[0], g[2]] }, deps(after))).not.toThrow();
+    // inclusão concorrente de uma terceira cópia também conflita
+    const more = rec({ gallery_images: [canon(OWNER, "g1.jpg"), canon(OWNER, "g1.jpg"), canon(OWNER, "g1.jpg")] });
+    expect(() => reconcileEditorImages({ gallery_images: g }, deps(more))).toThrow(EditorImageError);
   });
   it("a mesma alça enviada duas vezes é recusada", async () => {
     const f = await form(dup());
@@ -224,5 +228,27 @@ describe("O-L3 ocorrências duplicadas, concorrência e ausência", () => {
     const schema = src.slice(src.indexOf("hero_image_url: EditorImageUrl,"), src.indexOf("marketplace_links: z.array"));
     expect(schema).not.toContain(".default(");
     expect(schema.match(/\.optional\(\)/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("O-L3 select(*): nenhuma coluna devolve referência crua de bucket", () => {
+  it("campos fora das capas vão todos para a assinatura legada; capas ficam só com o módulo novo", () => {
+    const row = { id: "p1", hero_image_url: "x", gallery_images: [], theme_images: {}, checkin_media: [1], brand_logo_url: "l", coluna_futura: "c", gate_video_url: "v" };
+    expect(Object.keys(legacyEditorFields(row)).sort()).toEqual(["brand_logo_url", "checkin_media", "coluna_futura", "gate_video_url", "id"]);
+  });
+  it("inventário: toda coluna de imagem/mídia de properties é capa ou passa pela assinatura legada", () => {
+    const types = readFileSync("src/integrations/supabase/types.ts", "utf8");
+    const body = types.slice(types.indexOf("      properties: {"));
+    const row = body.slice(body.indexOf("Row: {"), body.indexOf("Insert: {"));
+    const cols = [...row.matchAll(/^\s{10}(\w+):/gm)].map((m) => m[1]).filter((c) => /image|photo|media|logo|cover|avatar|picture|thumb/.test(c));
+    expect(cols.sort()).toEqual(["brand_logo_url", "checkin_media", "gallery_images", "gate_media", "hero_image_url", "lock_media", "theme_images"]);
+    const fake = Object.fromEntries(cols.map((c) => [c, "x"]));
+    const legacy = Object.keys(legacyEditorFields(fake));
+    for (const c of cols) expect(["hero_image_url", "gallery_images", "theme_images"].includes(c) || legacy.includes(c)).toBe(true);
+  });
+  it("o leitor usa legacyEditorFields no registro inteiro (sem lista parcial)", () => {
+    const src = readFileSync("src/lib/properties.functions.ts", "utf8");
+    expect(src).toContain("const legacy = legacyEditorFields(row);");
+    expect(src).not.toContain("GUIDE_LEGACY_SIGNED_FIELDS");
   });
 });
