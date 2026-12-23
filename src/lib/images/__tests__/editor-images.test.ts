@@ -159,10 +159,8 @@ describe("O-L3 gravação", () => {
     const r = rec();
     const sign = (p: string) => `${ORIGIN}/storage/v1/object/sign/property-images/${p}?token=SEGREDO`;
     const out = reconcileEditorImages({ gallery_images: [sign(`${OWNER}/novo.jpg`), sign(`${MEMBER}/n2.jpg`)] }, deps(r)) as { gallery_images: string[] };
-    expect(out.gallery_images).toEqual([
-      `${ORIGIN}/storage/v1/object/sign/property-images/${OWNER}/novo.jpg`,
-      `${ORIGIN}/storage/v1/object/sign/property-images/${MEMBER}/n2.jpg`,
-    ]);
+    // H5.1-a: capas gravam a referência canônica, sem URL de acesso e sem token.
+    expect(out.gallery_images).toEqual([canon(OWNER, "novo.jpg"), canon(MEMBER, "n2.jpg")]);
     expect(JSON.stringify(out)).not.toContain("SEGREDO");
     expect(() => reconcileEditorImages({ gallery_images: [sign("estranho/x.jpg")] }, deps(r))).toThrow(EditorImageError);
   });
