@@ -1418,6 +1418,472 @@ export type Database = {
         }
         Relationships: []
       }
+      btg_accounts: {
+        Row: {
+          account_digit: string
+          account_number: string
+          account_owner_id: string
+          account_type: string
+          balance_available: number
+          balance_blocked: number
+          balance_total: number
+          balance_updated_at: string
+          bank_code: string
+          branch_code: string
+          btg_account_id: string
+          company_id: string | null
+          created_at: string
+          currency: string
+          environment: string
+          holder_document: string
+          holder_name: string
+          id: string
+          overdraft_limit: number
+          pix_keys: string[] | null
+          raw_payload: Json
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          account_digit: string
+          account_number: string
+          account_owner_id: string
+          account_type?: string
+          balance_available?: number
+          balance_blocked?: number
+          balance_total?: number
+          balance_updated_at?: string
+          bank_code?: string
+          branch_code: string
+          btg_account_id: string
+          company_id?: string | null
+          created_at?: string
+          currency?: string
+          environment?: string
+          holder_document: string
+          holder_name: string
+          id?: string
+          overdraft_limit?: number
+          pix_keys?: string[] | null
+          raw_payload?: Json
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          account_digit?: string
+          account_number?: string
+          account_owner_id?: string
+          account_type?: string
+          balance_available?: number
+          balance_blocked?: number
+          balance_total?: number
+          balance_updated_at?: string
+          bank_code?: string
+          branch_code?: string
+          btg_account_id?: string
+          company_id?: string | null
+          created_at?: string
+          currency?: string
+          environment?: string
+          holder_document?: string
+          holder_name?: string
+          id?: string
+          overdraft_limit?: number
+          pix_keys?: string[] | null
+          raw_payload?: Json
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      btg_charges: {
+        Row: {
+          account_owner_id: string
+          bank_slip_url: string | null
+          barcode: string | null
+          billing_type: string
+          btg_charge_id: string
+          canceled_at: string | null
+          canceled_reason: string | null
+          created_at: string
+          days_after_due_date: number | null
+          description: string | null
+          digitable_line: string | null
+          discount_date: string | null
+          discount_value: number | null
+          due_date: string
+          due_date_extended_at: string | null
+          end_to_end_id: string | null
+          expiration_date: string | null
+          fee_amount: number | null
+          fine_percent: number | null
+          id: string
+          instructions: string[] | null
+          interest_percent_monthly: number | null
+          net_amount: number | null
+          paid_amount: number | null
+          paid_at: string | null
+          payer_city: string | null
+          payer_complement: string | null
+          payer_document: string | null
+          payer_document_type: string | null
+          payer_email: string | null
+          payer_name: string | null
+          payer_neighborhood: string | null
+          payer_number: string | null
+          payer_phone: string | null
+          payer_postal_code: string | null
+          payer_state: string | null
+          payer_street: string | null
+          pix_copy_paste: string | null
+          pix_qr_code: string | null
+          previous_due_date: string | null
+          property_id: string | null
+          raw_payload: Json
+          rebate_value: number | null
+          refund_end_to_end_id: string | null
+          refund_reason: string | null
+          refunded_amount: number | null
+          refunded_at: string | null
+          reservation_id: string | null
+          stakeholder_id: string | null
+          status: string
+          txid: string | null
+          updated_at: string
+          value: number
+        }
+        Insert: {
+          account_owner_id: string
+          bank_slip_url?: string | null
+          barcode?: string | null
+          billing_type?: string
+          btg_charge_id: string
+          canceled_at?: string | null
+          canceled_reason?: string | null
+          created_at?: string
+          days_after_due_date?: number | null
+          description?: string | null
+          digitable_line?: string | null
+          discount_date?: string | null
+          discount_value?: number | null
+          due_date: string
+          due_date_extended_at?: string | null
+          end_to_end_id?: string | null
+          expiration_date?: string | null
+          fee_amount?: number | null
+          fine_percent?: number | null
+          id?: string
+          instructions?: string[] | null
+          interest_percent_monthly?: number | null
+          net_amount?: number | null
+          paid_amount?: number | null
+          paid_at?: string | null
+          payer_city?: string | null
+          payer_complement?: string | null
+          payer_document?: string | null
+          payer_document_type?: string | null
+          payer_email?: string | null
+          payer_name?: string | null
+          payer_neighborhood?: string | null
+          payer_number?: string | null
+          payer_phone?: string | null
+          payer_postal_code?: string | null
+          payer_state?: string | null
+          payer_street?: string | null
+          pix_copy_paste?: string | null
+          pix_qr_code?: string | null
+          previous_due_date?: string | null
+          property_id?: string | null
+          raw_payload?: Json
+          rebate_value?: number | null
+          refund_end_to_end_id?: string | null
+          refund_reason?: string | null
+          refunded_amount?: number | null
+          refunded_at?: string | null
+          reservation_id?: string | null
+          stakeholder_id?: string | null
+          status?: string
+          txid?: string | null
+          updated_at?: string
+          value: number
+        }
+        Update: {
+          account_owner_id?: string
+          bank_slip_url?: string | null
+          barcode?: string | null
+          billing_type?: string
+          btg_charge_id?: string
+          canceled_at?: string | null
+          canceled_reason?: string | null
+          created_at?: string
+          days_after_due_date?: number | null
+          description?: string | null
+          digitable_line?: string | null
+          discount_date?: string | null
+          discount_value?: number | null
+          due_date?: string
+          due_date_extended_at?: string | null
+          end_to_end_id?: string | null
+          expiration_date?: string | null
+          fee_amount?: number | null
+          fine_percent?: number | null
+          id?: string
+          instructions?: string[] | null
+          interest_percent_monthly?: number | null
+          net_amount?: number | null
+          paid_amount?: number | null
+          paid_at?: string | null
+          payer_city?: string | null
+          payer_complement?: string | null
+          payer_document?: string | null
+          payer_document_type?: string | null
+          payer_email?: string | null
+          payer_name?: string | null
+          payer_neighborhood?: string | null
+          payer_number?: string | null
+          payer_phone?: string | null
+          payer_postal_code?: string | null
+          payer_state?: string | null
+          payer_street?: string | null
+          pix_copy_paste?: string | null
+          pix_qr_code?: string | null
+          previous_due_date?: string | null
+          property_id?: string | null
+          raw_payload?: Json
+          rebate_value?: number | null
+          refund_end_to_end_id?: string | null
+          refund_reason?: string | null
+          refunded_amount?: number | null
+          refunded_at?: string | null
+          reservation_id?: string | null
+          stakeholder_id?: string | null
+          status?: string
+          txid?: string | null
+          updated_at?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "btg_charges_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "btg_charges_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "property_reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "btg_charges_stakeholder_id_fkey"
+            columns: ["stakeholder_id"]
+            isOneToOne: false
+            referencedRelation: "service_providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      btg_transactions: {
+        Row: {
+          account_owner_id: string
+          amount: number
+          balance_after: number | null
+          btg_account_id: string
+          btg_transaction_id: string
+          category: string | null
+          counterpart_account: string | null
+          counterpart_bank: string | null
+          counterpart_branch: string | null
+          counterpart_document: string | null
+          counterpart_name: string | null
+          created_at: string
+          date: string
+          description: string
+          end_to_end_id: string | null
+          fitid: string | null
+          id: string
+          raw_payload: Json
+          reconciled: boolean
+          type: string
+        }
+        Insert: {
+          account_owner_id: string
+          amount: number
+          balance_after?: number | null
+          btg_account_id: string
+          btg_transaction_id: string
+          category?: string | null
+          counterpart_account?: string | null
+          counterpart_bank?: string | null
+          counterpart_branch?: string | null
+          counterpart_document?: string | null
+          counterpart_name?: string | null
+          created_at?: string
+          date: string
+          description: string
+          end_to_end_id?: string | null
+          fitid?: string | null
+          id?: string
+          raw_payload?: Json
+          reconciled?: boolean
+          type: string
+        }
+        Update: {
+          account_owner_id?: string
+          amount?: number
+          balance_after?: number | null
+          btg_account_id?: string
+          btg_transaction_id?: string
+          category?: string | null
+          counterpart_account?: string | null
+          counterpart_bank?: string | null
+          counterpart_branch?: string | null
+          counterpart_document?: string | null
+          counterpart_name?: string | null
+          created_at?: string
+          date?: string
+          description?: string
+          end_to_end_id?: string | null
+          fitid?: string | null
+          id?: string
+          raw_payload?: Json
+          reconciled?: boolean
+          type?: string
+        }
+        Relationships: []
+      }
+      btg_transfers: {
+        Row: {
+          account_number: string | null
+          account_owner_id: string
+          account_type: string | null
+          authentication_code: string | null
+          authorized_by: string | null
+          bank_code: string | null
+          barcode: string | null
+          bill_due_date: string | null
+          branch_code: string | null
+          btg_transfer_id: string
+          canceled_at: string | null
+          confirmed_at: string | null
+          created_at: string
+          description: string | null
+          digitable_line: string | null
+          end_to_end_id: string | null
+          error_reason: string | null
+          fee_value: number | null
+          id: string
+          net_value: number | null
+          operation_type: string
+          pix_key: string | null
+          pix_key_type: string | null
+          property_id: string | null
+          raw_payload: Json
+          receipt_url: string | null
+          recipient_document: string | null
+          recipient_name: string | null
+          reservation_id: string | null
+          schedule_date: string | null
+          stakeholder_id: string | null
+          stakeholder_type: string | null
+          status: string
+          updated_at: string
+          value: number
+        }
+        Insert: {
+          account_number?: string | null
+          account_owner_id: string
+          account_type?: string | null
+          authentication_code?: string | null
+          authorized_by?: string | null
+          bank_code?: string | null
+          barcode?: string | null
+          bill_due_date?: string | null
+          branch_code?: string | null
+          btg_transfer_id: string
+          canceled_at?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          description?: string | null
+          digitable_line?: string | null
+          end_to_end_id?: string | null
+          error_reason?: string | null
+          fee_value?: number | null
+          id?: string
+          net_value?: number | null
+          operation_type?: string
+          pix_key?: string | null
+          pix_key_type?: string | null
+          property_id?: string | null
+          raw_payload?: Json
+          receipt_url?: string | null
+          recipient_document?: string | null
+          recipient_name?: string | null
+          reservation_id?: string | null
+          schedule_date?: string | null
+          stakeholder_id?: string | null
+          stakeholder_type?: string | null
+          status?: string
+          updated_at?: string
+          value: number
+        }
+        Update: {
+          account_number?: string | null
+          account_owner_id?: string
+          account_type?: string | null
+          authentication_code?: string | null
+          authorized_by?: string | null
+          bank_code?: string | null
+          barcode?: string | null
+          bill_due_date?: string | null
+          branch_code?: string | null
+          btg_transfer_id?: string
+          canceled_at?: string | null
+          confirmed_at?: string | null
+          created_at?: string
+          description?: string | null
+          digitable_line?: string | null
+          end_to_end_id?: string | null
+          error_reason?: string | null
+          fee_value?: number | null
+          id?: string
+          net_value?: number | null
+          operation_type?: string
+          pix_key?: string | null
+          pix_key_type?: string | null
+          property_id?: string | null
+          raw_payload?: Json
+          receipt_url?: string | null
+          recipient_document?: string | null
+          recipient_name?: string | null
+          reservation_id?: string | null
+          schedule_date?: string | null
+          stakeholder_id?: string | null
+          stakeholder_type?: string | null
+          status?: string
+          updated_at?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "btg_transfers_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "btg_transfers_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "property_reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       channex_account_settings: {
         Row: {
           changed_by: string | null

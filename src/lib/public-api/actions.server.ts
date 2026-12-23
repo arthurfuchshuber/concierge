@@ -24,6 +24,7 @@ export const ACTION_MODULES: Record<string, () => Promise<ScreenModule>> = {
   clicksign: () => import("@/lib/clicksign.functions"),
   "clicksign-contracts": () => import("@/lib/clicksign-contracts.functions"),
   asaas: () => import("@/lib/asaas.functions"),
+  btg: () => import("@/lib/btg.functions"),
   "google-calendar": () => import("@/lib/google-calendar.functions"),
   "reservation-alteration": () => import("@/lib/reservation-alteration.functions"),
   "integrations/integrations": () => import("@/lib/integrations/integrations.functions"),

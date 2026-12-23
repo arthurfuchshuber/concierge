@@ -113,7 +113,14 @@ export const runDisconnectBank = createServerOnlyFn(async (data: ReturnType<type
     const owner = await resolveManagedAccountOwnerId(context.supabase, context.userId, data.ownerId);
     await assertOwnItem(owner, data.itemId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { isAsaasItem } = await import("@/lib/bank-account-label");
+    const { isAsaasItem, isBtgItem } = await import("@/lib/bank-account-label");
+    if (isBtgItem(data.itemId)) {
+      const { disconnectBtgAccount } = await import("@/lib/btg.server");
+      await disconnectBtgAccount(owner);
+      const { auditIntegration } = await import("@/lib/audit/platform.server");
+      await auditIntegration("integration_disconnected", { userId: context.userId, integration: "btg", description: "BTG Pactual desconectado da conta.", severity: "notice" });
+      return { ok: true };
+    }
     const asaas = isAsaasItem(data.itemId);
     // O Asaas não está no Open Finance: não há conexão para encerrar lá, só a chave guardada aqui (Fase 59).
     if (asaas) {

@@ -11,6 +11,10 @@ import {
   BANK_ACCOUNT_COLUMNS,
   BANK_ITEM_COLUMNS,
   BANK_TRANSACTION_COLUMNS,
+  BTG_ACCOUNT_COLUMNS,
+  BTG_CHARGE_COLUMNS,
+  BTG_TRANSACTION_COLUMNS,
+  BTG_TRANSFER_COLUMNS,
   LEDGER_COLUMNS,
   projectLedgerEntry,
   projectOwner,
@@ -19,6 +23,10 @@ import {
   TASK_FINANCE_COLUMNS,
   projectBank,
   projectBankTransaction,
+  projectBtgAccount,
+  projectBtgCharge,
+  projectBtgTransaction,
+  projectBtgTransfer,
   projectProvider,
   projectTask,
   CLEANING_COLUMNS,
@@ -566,6 +574,56 @@ export async function readBankTransactions(db: ApiDb, caller: ApiCaller, q: Bank
   if (error) throw new Error("public-api read failed");
   const rows = (data ?? []) as Row[];
   return { data: rows.slice(0, q.limit).map(projectBankTransaction), hasMore: rows.length > q.limit };
+}
+
+/** Contas do BTG Pactual Empresas pela conexão oficial. São da conta inteira, como `/banks`. */
+export async function readBtgAccounts(db: ApiDb, caller: ApiCaller) {
+  const accounts = await readAll(() => db.from("btg_accounts").select(BTG_ACCOUNT_COLUMNS).eq("account_owner_id", caller.ownerId).order("btg_account_id"));
+  return accounts.map(projectBtgAccount);
+}
+
+export async function readBtgTransactions(db: ApiDb, caller: ApiCaller, q: BankTransactionQuery) {
+  const accounts = await readAll(() => db.from("btg_accounts").select("id, btg_account_id").eq("account_owner_id", caller.ownerId).order("btg_account_id"));
+  const ids = new Map(accounts.map((a) => [String(a["btg_account_id"]), String(a["id"])]));
+  let query = db
+    .from("btg_transactions")
+    .select(BTG_TRANSACTION_COLUMNS)
+    .eq("account_owner_id", caller.ownerId)
+    .gte("date", `${q.from}T00:00:00-03:00`)
+    .lte("date", `${q.to}T23:59:59.999-03:00`);
+  if (q.accountId) {
+    const account = accounts.find((a) => a["id"] === q.accountId);
+    if (!account) return { data: [], hasMore: false };
+    query = query.eq("btg_account_id", String(account["btg_account_id"]));
+  }
+  const { data, error } = await query.order("date", { ascending: false }).order("btg_transaction_id", { ascending: true }).range(q.offset, q.offset + q.limit);
+  if (error) throw new Error("public-api read failed");
+  const rows = (data ?? []) as Row[];
+  return { data: rows.slice(0, q.limit).map((r) => projectBtgTransaction(r, ids)), hasMore: rows.length > q.limit };
+}
+
+/** `restricted`: chave de alguns imóveis (ou filtro por imóvel) só vê o que está ligado a eles. */
+export type BtgMovementQuery = { propertyIds: string[]; restricted: boolean; status: string | null; limit: number; offset: number };
+
+async function btgPage(db: ApiDb, caller: ApiCaller, table: "btg_charges" | "btg_transfers", columns: string, q: BtgMovementQuery) {
+  if (q.restricted && q.propertyIds.length === 0) return { rows: [] as Row[], hasMore: false };
+  let query = db.from(table).select(columns).eq("account_owner_id", caller.ownerId);
+  if (q.restricted) query = query.in("property_id", q.propertyIds);
+  if (q.status) query = query.eq("status", q.status.toUpperCase());
+  const { data, error } = await query.order("created_at", { ascending: false }).order("id", { ascending: true }).range(q.offset, q.offset + q.limit);
+  if (error) throw new Error("public-api read failed");
+  const rows = (data ?? []) as unknown as Row[];
+  return { rows: rows.slice(0, q.limit), hasMore: rows.length > q.limit };
+}
+
+export async function readBtgCharges(db: ApiDb, caller: ApiCaller, q: BtgMovementQuery) {
+  const page = await btgPage(db, caller, "btg_charges", BTG_CHARGE_COLUMNS, q);
+  return { data: page.rows.map(projectBtgCharge), hasMore: page.hasMore };
+}
+
+export async function readBtgTransfers(db: ApiDb, caller: ApiCaller, q: BtgMovementQuery) {
+  const page = await btgPage(db, caller, "btg_transfers", BTG_TRANSFER_COLUMNS, q);
+  return { data: page.rows.map(projectBtgTransfer), hasMore: page.hasMore };
 }
 
 function fieldValue(def: ApiFieldDef, property: Row, entries: Map<string, string | null>, lists: Record<string, string>, finance: boolean) {

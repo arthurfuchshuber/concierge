@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useMyPermissions } from "@/hooks/useMyPermissions";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -27,7 +28,8 @@ import { ClicksignPanel } from "@/components/admin-pages/ClicksignPanel";
 import { GoogleCalendarPanel } from "@/components/admin-pages/GoogleCalendarPanel";
 import { INTEGRATION_WINDOW_CLASS } from "@/components/admin-pages/integration-window";
 import { AsaasPanel, BancosPanel, bankSummaryRows, useBankConnections } from "@/components/admin-pages/BancosPanel";
-import { asaasItem, onlyBanks } from "@/lib/bank-account-label";
+import { BtgPanel, useBtgConfig } from "@/components/admin-pages/BtgPanel";
+import { asaasItem, isBtgItem, onlyBanks } from "@/lib/bank-account-label";
 import { getMyGoogleCalendarStatus } from "@/lib/google-calendar.functions";
 import { getMyClicksignConfig } from "@/lib/clicksign.functions";
 import { getChannexStatus } from "@/lib/channex.functions";
@@ -108,6 +110,16 @@ const INTEGRATIONS: IntegrationConfig[] = [
     icon: Wallet,
     detalhe:
       "Conta digital PJ do Asaas sincronizada automaticamente pela API: saldo, extrato e transações.",
+  },
+  {
+    key: "btg",
+    nome: "BTG Pactual Empresas",
+    descricao: "Saldo, extrato, cobranças BolePix e pagamentos direto na conta da empresa.",
+    subtitulo: "Cobranças e pagamentos",
+    categoria: "Financeiro",
+    icon: Landmark,
+    detalhe:
+      "Conexão oficial com o banco: saldo e extrato, cobranças por boleto e Pix, devolução de Pix, transferências e contas de consumo.",
   },
   {
     key: "fiscal",
@@ -205,6 +217,9 @@ export function IntegracoesPage() {
   const bancosActive = bankItems.length > 0;
   const asaasRow = asaasItem(banks.data?.items ?? []);
   const asaasActive = !!asaasRow;
+  // A conexão do BTG é da própria conta; em outra conta, o que se vê é o banco já espelhado no painel.
+  const btg = useBtgConfig(canManage && !accountOwnerId);
+  const btgActive = (!!btg.data?.connected && !btg.data.needsReconnect) || (banks.data?.items ?? []).some((i) => isBtgItem(i.malvo_item_id));
   const fiscalActive = !!fiscal.data?.companies.some((c) => c.status !== "Pendente");
   const [fiscalView, setFiscalView] = useRestorableState<FiscalView>("IntegracoesPage:IntegracoesPage:fiscalView", "main", { perInstance: true });
   // Titular da própria conta (inclui o admin que está na sua conta). Os demais VEEM o card, em modo informativo.
@@ -240,6 +255,7 @@ export function IntegracoesPage() {
         else if (cfg.key === "bancos") statusKey = bancosActive ? "ativa" : "inativa";
         else if (cfg.key === "airbnb_ai") statusKey = (channex.data?.imported ?? 0) > 0 ? "ativa" : "inativa";
         else if (cfg.key === "asaas") statusKey = asaasActive ? "ativa" : "inativa";
+        else if (cfg.key === "btg") statusKey = btgActive ? "ativa" : "inativa";
         else if (cfg.key === "fiscal") statusKey = fiscalActive ? "ativa" : "inativa";
         else if (cfg.key === "api_leitura") statusKey = apiActive ? "ativa" : "inativa";
         return { cfg, statusKey };
@@ -248,7 +264,7 @@ export function IntegracoesPage() {
           (a, b) =>
             STATUS_ORDER[a.statusKey] - STATUS_ORDER[b.statusKey] || a.cfg.nome.localeCompare(b.cfg.nome, "pt-BR"),
         ),
-    [csActive, gcalActive, bancosActive, asaasActive, fiscalActive, apiActive],
+    [csActive, gcalActive, bancosActive, asaasActive, btgActive, fiscalActive, apiActive],
   );
 
   // CELULAR — mockup "Proposta · Integrações" (05/11/2026): quadradinhos compactos, sem rótulos de seção;
@@ -261,6 +277,18 @@ export function IntegracoesPage() {
     const term = q.trim().toLowerCase();
     return !term || `${cfg.nome} ${cfg.descricao} ${cfg.categoria}`.toLowerCase().includes(term);
   });
+  // Volta do login no BTG: mostra o resultado uma vez e limpa o endereço, para um recarregar não repetir o aviso.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get("btg");
+    if (!result) return;
+    url.searchParams.delete("btg");
+    window.history.replaceState(window.history.state, "", url);
+    if (result === "connected") toast.success("BTG Pactual conectado.");
+    else if (result === "denied") toast.error("A autorização não foi concluída no BTG Pactual.");
+    else toast.error("Não foi possível conectar o BTG Pactual. Tente novamente.");
+    setPanel("btg");
+  }, [setPanel]);
   const panelCfg = INTEGRATIONS.find((i) => i.key === panel) ?? null;
 
   return (
@@ -370,6 +398,8 @@ export function IntegracoesPage() {
             <ApiKeysPanel view={apiView} setView={setApiView} readOnly={!fiscalTitular} />
           ) : panelCfg?.key === "asaas" ? (
             <AsaasPanel inWindow readOnly={!canManage} ownerId={accountOwnerId} />
+          ) : panelCfg?.key === "btg" ? (
+            <BtgPanel inWindow readOnly={!canManage} ownerId={accountOwnerId} />
           ) : null}
         </DialogContent>
       </Dialog>

@@ -57,7 +57,7 @@ export function IntegrationFormDialog({
 }
 
 export type PartyKind = "owner" | "provider";
-export type Party = { id: string; name: string; doc: string | null; email: string | null; phone: string | null };
+export type Party = { id: string; name: string; doc: string | null; email: string | null; phone: string | null; cep: string | null };
 
 /** Proprietários e prestadores da conta de quem age. */
 export function useParties(kind: PartyKind | null, enabled: boolean) {
@@ -67,7 +67,7 @@ export function useParties(kind: PartyKind | null, enabled: boolean) {
     queryFn: async () =>
       ((await listFn({ data: { kind: kind! } })).rows as unknown as Array<Record<string, unknown>>).map((p): Party => {
         const text = (k: string) => (typeof p[k] === "string" && p[k] ? (p[k] as string) : null);
-        return { id: String(p["id"]), name: text("name") ?? "Sem nome", doc: text("doc"), email: text("email"), phone: text("phone") };
+        return { id: String(p["id"]), name: text("name") ?? "Sem nome", doc: text("doc"), email: text("email"), phone: text("phone"), cep: text("cep") };
       }),
     enabled: enabled && !!kind,
     retry: false,
