@@ -14,6 +14,7 @@ const EXT = "https://a0.muscache.com/im/pictures/abc.jpg";
 const state = vi.hoisted(() => ({
   mode: "ok" as "ok" | "throws" | "error" | "null" | "partial",
   enforce: [] as Array<[string, string, unknown]>,
+  reads: 0,
   denyEnforce: false,
 }));
 
@@ -57,7 +58,10 @@ function chain(data: unknown, single?: unknown) {
 }
 function userClient() {
   return {
-    from: (t: string) => (t === "properties" ? chain(null, row()) : chain([])),
+    from: (t: string) => {
+      state.reads += 1;
+      return t === "properties" ? chain(null, row()) : chain([]);
+    },
     storage: {
       from: () => ({
         createSignedUrls: async (paths: string[]) => {
@@ -111,16 +115,43 @@ const leaks = (o: unknown) =>
   strings(o).filter((v) => /^storage:\/\//.test(v) || /\/object\/(public|authenticated)\//.test(v) || (/\/object\/sign\//.test(v) && !/[?&]token=/.test(v)));
 
 describe("getMyProperty integral: nenhuma referência crua de bucket chega ao cliente", () => {
+  // Compara folha a folha o registro original com a resposta: mesma forma, mesmas quantidades, e cada folha de bucket
+  // virou link assinado (com token) ou h5img; externas e textos idênticos; nada nulo, vazio ou sumido.
+  const isBucket = (v: string) => /^storage:\/\/|\/storage\/v1\/object\//.test(v);
+  const sameShape = (orig: unknown, got: unknown, path: string, mode: string): void => {
+    if (typeof orig === "string") {
+      expect(typeof got, `${mode} ${path}`).toBe("string");
+      if (!isBucket(orig)) expect(got, `${mode} ${path}`).toBe(orig);
+      else expect(String(got), `${mode} ${path}`).toMatch(/^h5img:|[?&]token=T/);
+      return;
+    }
+    if (Array.isArray(orig)) {
+      expect(Array.isArray(got), `${mode} ${path}`).toBe(true);
+      expect((got as unknown[]).length, `${mode} ${path}`).toBe(orig.length);
+      orig.forEach((o, i) => sameShape(o, (got as unknown[])[i], `${path}[${i}]`, mode));
+      return;
+    }
+    if (orig && typeof orig === "object") {
+      expect(got && typeof got === "object", `${mode} ${path}`).toBeTruthy();
+      expect(Object.keys(got as object).sort(), `${mode} ${path}`).toEqual(Object.keys(orig).sort());
+      for (const k of Object.keys(orig)) sameShape((orig as Record<string, unknown>)[k], (got as Record<string, unknown>)[k], `${path}.${k}`, mode);
+      return;
+    }
+    expect(got, `${mode} ${path}`).toBe(orig);
+  };
   for (const mode of ["ok", "throws", "error", "null", "partial"] as const) {
-    it(`Storage ${mode}`, async () => {
+    it(`Storage ${mode}: sem referência crua e preservação por campo e por ocorrência`, async () => {
       state.mode = mode;
       const { property } = await call();
       expect(leaks(property)).toEqual([]);
-      expect(property.gate_video_url).toBe(EXT);
-      expect((property.gallery_images as string[])[1]).toBe(EXT);
-      expect(property.name).toBe("Casa");
-      const mid = JSON.stringify([property.checkin_media, property.gate_media, property.brand_logo_url, property.foto_extra_futura, property.hero_image_url]);
-      expect(mid).not.toMatch(/"url":null|^\[null|,null[,\]]/);
+      sameShape(row(), property, "property", mode);
+      const all = strings(property).filter((v) => /^h5img:/.test(v)).length;
+      if (mode === "throws" || mode === "error" || mode === "null") {
+        // tudo que é de bucket está indisponível (alça preservável); nenhum link assinado
+        expect(strings(property).filter((v) => /token=T/.test(v))).toEqual([]);
+        expect(all).toBe(strings(row()).filter(isBucket).length);
+      }
+      if (mode === "ok") expect(all).toBe(1); // só a mídia de portão de pasta de ex-membro
     });
   }
   it("exige imoveis.editor.read do usuário e do imóvel; sem permissão nada é lido", async () => {
@@ -128,7 +159,9 @@ describe("getMyProperty integral: nenhuma referência crua de bucket chega ao cl
     await call();
     expect(state.enforce[0]).toEqual([USER, "imoveis.editor.read", { propertyId: "p1" }]);
     state.denyEnforce = true;
+    state.reads = 0;
     await expect(call()).rejects.toThrow();
+    expect(state.reads).toBe(0);
     state.denyEnforce = false;
   });
   it("em falha global: hero, galeria, temas, mídias, logo e coluna futura viram h5img por item, sem sumir nem esvaziar", async () => {
@@ -157,13 +190,5 @@ describe("getMyProperty integral: nenhuma referência crua de bucket chega ao cl
     expect(String(property.hero_image_url)).toMatch(/token=T#h5=/);
     expect((property.checkin_media as { url: string }[])[0].url).toMatch(/token=T/);
     expect((property.gate_media as { url: string }[])[0].url).toMatch(/^h5img:/);
-  });
-  it("em falha global tudo de bucket vira h5img (preservável), sem cair para vazio", async () => {
-    state.mode = "throws";
-    const { property } = await call();
-    expect(String(property.hero_image_url)).toMatch(/^h5img:/);
-    expect((property.checkin_media as { url: string }[]).every((m) => /^h5img:/.test(m.url))).toBe(true);
-    expect(String(property.brand_logo_url)).toMatch(/^h5img:/);
-    expect(String(property.foto_extra_futura)).toMatch(/^h5img:/);
   });
 });
