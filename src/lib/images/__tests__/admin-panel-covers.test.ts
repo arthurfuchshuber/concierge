@@ -210,7 +210,8 @@ describe("O-LEI fonte: selects sem foto crua e endpoint só admin_panel", () => 
   });
   it("O-LEI-7 telas: só o admin impersonando usa o hook admin; L25 usa o hook admin", () => {
     const g = read("src/routes/_authenticated/admin.guias.tsx");
-    expect(g).toContain("isSaasAdmin && impersonation ? (data ?? [])");
+    expect(g).toContain("const adminMode = isSaasAdmin && !!impersonation;");
+    expect(g).toContain("adminMode ? (data ?? [])");
     expect(g).toContain("useAdminPropertyCoverSets(adminCoverIds)");
     const s = read("src/routes/_authenticated/admin.recomendacoes-sigma.$cityKey.tsx");
     expect(s).toContain("useAdminPropertyCoverSets(guideIds)");

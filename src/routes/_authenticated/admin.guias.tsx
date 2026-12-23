@@ -84,6 +84,7 @@ import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { adminListUserPropertiesFull } from "@/lib/admin-subs.functions";
 import { guideCompleteness } from "@/components/guias/guide-completeness";
 import { useAdminPropertyCoverSets } from "@/hooks/useAdminPropertyCovers";
+import { usePropertyCoverSets } from "@/hooks/usePropertyCovers";
 import { useImpersonation } from "@/hooks/useImpersonation";
 import { listMyAccounts } from "@/lib/active-account.functions";
 
@@ -312,19 +313,28 @@ function Dashboard() {
   // Todo imóvel nasce da conexão com o Airbnb já com o guia digital.
   // H5.2 Onda 3A (L22): só o admin do SaaS impersonando um cliente pede as fotos ao servidor do painel (admin_panel);
   // a equipe (L1) e o membro (L2) seguem como estão. As URLs resolvidas entram nas linhas ANTES do GuideCard.
+  const adminMode = isSaasAdmin && !!impersonation;
   const adminCoverIds = useMemo(
-    () => (isSaasAdmin && impersonation ? (data ?? []).map((r: { id: string }) => r.id) : []),
-    [isSaasAdmin, impersonation, data],
+    () => (adminMode ? (data ?? []).map((r: { id: string }) => r.id) : []),
+    [adminMode, data],
   );
   const adminCovers = useAdminPropertyCoverSets(adminCoverIds);
+  // H5.1-b: L1/L2 não devolvem mais o endereço da foto. A equipe e o membro pedem as capas ao sistema central
+  // (um único conjunto, 15 min, renovação), com os ids da coleção JÁ autorizada pelo servidor e ANTES de busca,
+  // filtros, ordem ou seleção (nenhum deles dispara nova consulta). Falha das capas = card sem foto; lista e ações intactas.
+  const teamCoverIds = useMemo(
+    () => (adminMode ? [] : (data ?? []).map((r: { id: string }) => r.id)),
+    [adminMode, data],
+  );
+  const teamCovers = usePropertyCoverSets(teamCoverIds);
   const guideRows = useMemo(() => {
     const rows = data ?? [];
-    if (!(isSaasAdmin && impersonation)) return rows;
+    const covers = adminMode ? adminCovers : teamCovers;
     return rows.map((r) => {
-      const set = adminCovers.get(r.id) ?? [];
+      const set = covers.get(r.id) ?? [];
       return { ...r, hero_image_url: set[0]?.url ?? null, gallery_images: set.slice(1).map((c) => c.url) };
     }) as typeof rows;
-  }, [data, isSaasAdmin, impersonation, adminCovers]);
+  }, [data, adminMode, adminCovers, teamCovers]);
 
   const filtered = useMemo(() => {
     const q = search.trim();

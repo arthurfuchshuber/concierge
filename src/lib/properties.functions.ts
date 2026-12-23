@@ -263,13 +263,13 @@ export const listMyProperties = createServerFn({ method: "GET" })
     // contas quando nenhum "cliente" está selecionado no switcher.
     const { data, error } = await context.supabase
       .from("properties")
-      .select("id, slug, name, tagline, hero_image_url, gallery_images, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id")
+      .select("id, slug, name, tagline, hero_image_url, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id")
       .eq("owner_id", userId)
       .is("archived_at", null)
       .order("updated_at", { ascending: false });
     if (error) throw (await import("@/lib/db-errors.server")).safeDbError("properties", error);
-    const { signPropertyImages, TEAM_TTL_SECONDS } = await import("@/lib/storage.server");
-    const signed = await signPropertyImages(context.supabase, data ?? [], { ttlSeconds: TEAM_TTL_SECONDS });
+    const { stripPhotosAddHasHero } = await import("@/lib/images/has-hero.server");
+    const signed = stripPhotosAddHasHero(data ?? [], new URL(process.env.SUPABASE_URL ?? "").origin);
     const { attachOwnerNames } = await import("@/lib/property-owner-names.server");
     return await attachOwnerNames(context.supabase as never, signed);
   });
@@ -296,7 +296,7 @@ export const runListPropertiesForAccount = createServerOnlyFn(async (data: Retur
     );
     const { data: rows, error } = await context.supabase
       .from("properties")
-      .select("id, slug, name, tagline, hero_image_url, gallery_images, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id")
+      .select("id, slug, name, tagline, hero_image_url, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id")
       .eq("owner_id", accountId)
       .is("archived_at", null)
       .order("updated_at", { ascending: false });
@@ -306,8 +306,8 @@ export const runListPropertiesForAccount = createServerOnlyFn(async (data: Retur
     const allowed = await visiblePropertyIds(context.userId);
     const visible =
       allowed === null ? (rows ?? []) : (rows ?? []).filter((r) => allowed.includes(r.id));
-    const { signPropertyImages, TEAM_TTL_SECONDS } = await import("@/lib/storage.server");
-    const signed = await signPropertyImages(context.supabase, visible, { ttlSeconds: TEAM_TTL_SECONDS });
+    const { stripPhotosAddHasHero } = await import("@/lib/images/has-hero.server");
+    const signed = stripPhotosAddHasHero(visible, new URL(process.env.SUPABASE_URL ?? "").origin);
     const { attachOwnerNames } = await import("@/lib/property-owner-names.server");
     return await attachOwnerNames(context.supabase as never, signed);
   });
