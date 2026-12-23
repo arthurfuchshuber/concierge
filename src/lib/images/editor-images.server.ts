@@ -221,7 +221,8 @@ export function imageWriteGuards(stored: Stored, fields: readonly ReconciledFiel
   });
 }
 
-// LEITURA das mídias de acesso e do logo (e de qualquer outra coluna fora das capas) pela assinatura legada, FECHADA: referência
+// LEITURA de um conjunto FECHADO de campos: com o assinador legado (as quatro mídias de acesso e logo) ou com `sign` identidade
+// (as demais colunas fora das capas, que nunca são assinadas). Referência
 // de bucket que não virou link assinado (falha do Storage, resposta parcial, pasta fora de dono/membros) nunca sai crua nem
 // vira vazio; sai como `h5img:<alça>`, que o salvamento troca de volta pela referência guardada.
 export async function presentLegacyEditorFields(

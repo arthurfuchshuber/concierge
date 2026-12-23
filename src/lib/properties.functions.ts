@@ -764,8 +764,9 @@ export const runGetMyProperty = createServerOnlyFn(async (data: ReturnType<typeo
     } catch {
       /* silent — sem a lista de membros, só a pasta do dono */
     }
-    // Todo campo que não é capa passa pela assinatura legada com prefixos do dono e membros; o que não virar link assinado
-    // sai como foto indisponível (nunca crua, nunca vazia).
+    // Só as quatro mídias de acesso e logo passam pela assinatura legada (prefixos do dono e membros); o que não virar link
+    // assinado sai como foto indisponível (nunca crua, nunca vazia). As demais colunas fora das capas NÃO são assinadas:
+    // referência de bucket nelas vira foto indisponível (otherEditorFields, mais abaixo).
     const { presentLegacyEditorFields } = await import("@/lib/images/editor-images.server");
     const legacy = legacyEditorFields(row);
     const legacySigned = await presentLegacyEditorFields(legacy, {

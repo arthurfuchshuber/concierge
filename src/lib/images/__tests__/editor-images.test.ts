@@ -229,7 +229,7 @@ describe("O-L3 ocorrências duplicadas, concorrência e ausência", () => {
   });
 });
 
-describe("O-L3 select(*): nenhuma coluna devolve referência crua de bucket", () => {
+describe("O-L3 select(*): nenhuma coluna devolve referência crua de bucket (mídias legadas assinadas; demais colunas fechadas sem assinar)", () => {
   it("H5.1-c: o assinador legado recebe EXATAMENTE as quatro mídias; o resto não-capa só fecha referência de bucket", () => {
     const row = { id: "p1", hero_image_url: "x", gallery_images: [], theme_images: {}, checkin_media: [1], gate_media: [2], lock_media: [3], brand_logo_url: "l", coluna_futura: "c", gate_video_url: "v" };
     expect(Object.keys(legacyEditorFields(row)).sort()).toEqual(["brand_logo_url", "checkin_media", "gate_media", "lock_media"]);
