@@ -413,7 +413,7 @@ export function projectBank(item: Row, accounts: Row[]) {
   return {
     id: String(item["malvo_item_id"]),
     name: str(item["connector_name"]),
-    source: str(item["environment"]) === "asaas_api" ? ("asaas" as const) : ("open_finance" as const),
+    source: str(item["environment"]) === "asaas_api" ? ("asaas" as const) : str(item["environment"]) === "btg_api" ? ("btg" as const) : ("open_finance" as const),
     status: status === "UPDATED" ? ("connected" as const) : status === "UPDATING" ? ("updating" as const) : ("attention" as const),
     last_synced_at: str(item["last_synced_at"]),
     accounts: accounts.map(projectBankAccount),
@@ -433,6 +433,103 @@ export function projectBankTransaction(row: Row) {
     description: str(row["description"]),
     category: str(row["category"]),
     currency: str(row["currency_code"]) ?? "BRL",
+  };
+}
+
+// ---- BTG Pactual Empresas (Fase 60). Mesma regra dos bancos: documento, titular, chave Pix, contraparte e número inteiro
+// da conta nunca saem. O ambiente de testes sai marcado (`test`), para ninguém somar valor fictício.
+export const BTG_ACCOUNT_COLUMNS = "id, btg_account_id, bank_code, branch_code, account_number, account_digit, currency, balance_available, balance_blocked, balance_total, balance_updated_at, status, environment";
+export const BTG_TRANSACTION_COLUMNS = "btg_transaction_id, btg_account_id, date, amount, type, category, description, end_to_end_id";
+export const BTG_CHARGE_COLUMNS =
+  "id, btg_charge_id, property_id, reservation_id, value, paid_amount, fee_amount, net_amount, refunded_amount, refunded_at, status, billing_type, description, due_date, previous_due_date, expiration_date, paid_at, canceled_at, digitable_line, barcode, pix_copy_paste, end_to_end_id, created_at, environment:raw_payload->conciergeia->>environment";
+export const BTG_TRANSFER_COLUMNS =
+  "id, btg_transfer_id, property_id, reservation_id, value, fee_value, status, operation_type, description, schedule_date, bill_due_date, confirmed_at, canceled_at, end_to_end_id, created_at, environment:raw_payload->conciergeia->>environment, charge_id:raw_payload->conciergeia->>charge_id";
+
+/** Id do banco; enquanto ele não responde, a linha ainda não tem um. */
+const btgRemoteId = (v: unknown) => (str(v)?.startsWith("pend_") ? null : str(v));
+const lower = (v: unknown) => (str(v) ?? "").toLowerCase() || null;
+
+export function projectBtgAccount(row: Row) {
+  return {
+    id: String(row["id"]),
+    bank_code: str(row["bank_code"]),
+    branch: str(row["branch_code"]),
+    number_last4: `${str(row["account_number"]) ?? ""}${str(row["account_digit"]) ?? ""}`.slice(-4) || null,
+    currency: str(row["currency"]) ?? "BRL",
+    balance_available: num(row["balance_available"]),
+    balance_blocked: num(row["balance_blocked"]),
+    balance_total: num(row["balance_total"]),
+    balance_updated_at: str(row["balance_updated_at"]),
+    active: row["status"] === "ACTIVE",
+    test: row["environment"] === "sandbox",
+  };
+}
+
+/** `accounts`: id da conta no BTG (que traz CNPJ e número inteiro) → o nosso id, o único que sai. */
+export function projectBtgTransaction(row: Row, accounts: ReadonlyMap<string, string>) {
+  return {
+    id: String(row["btg_transaction_id"]),
+    account_id: accounts.get(String(row["btg_account_id"])) ?? null,
+    date: str(row["date"]),
+    amount: num(row["amount"]),
+    direction: row["type"] === "CREDIT" ? ("credit" as const) : ("debit" as const),
+    description: str(row["description"]),
+    category: str(row["category"]),
+    end_to_end_id: str(row["end_to_end_id"]),
+    test: String(row["btg_transaction_id"]).startsWith("teste_"),
+  };
+}
+
+export function projectBtgCharge(row: Row) {
+  return {
+    id: String(row["id"]),
+    btg_id: btgRemoteId(row["btg_charge_id"]),
+    property_id: str(row["property_id"]),
+    reservation_id: str(row["reservation_id"]),
+    type: lower(row["billing_type"]),
+    status: lower(row["status"]),
+    amount: num(row["value"]),
+    paid_amount: num(row["paid_amount"]),
+    fee_amount: num(row["fee_amount"]),
+    net_amount: num(row["net_amount"]),
+    refunded_amount: num(row["refunded_amount"]) ?? 0,
+    currency: "BRL",
+    description: str(row["description"]),
+    due_date: str(row["due_date"]),
+    previous_due_date: str(row["previous_due_date"]),
+    expiration_date: str(row["expiration_date"]),
+    paid_at: str(row["paid_at"]),
+    canceled_at: str(row["canceled_at"]),
+    refunded_at: str(row["refunded_at"]),
+    digitable_line: str(row["digitable_line"]),
+    barcode: str(row["barcode"]),
+    pix_copy_paste: str(row["pix_copy_paste"]),
+    end_to_end_id: str(row["end_to_end_id"]),
+    created_at: str(row["created_at"]),
+    test: row["environment"] === "sandbox",
+  };
+}
+
+export function projectBtgTransfer(row: Row) {
+  return {
+    id: String(row["id"]),
+    btg_id: btgRemoteId(row["btg_transfer_id"]),
+    property_id: str(row["property_id"]),
+    reservation_id: str(row["reservation_id"]),
+    charge_id: str(row["charge_id"]),
+    type: lower(row["operation_type"]),
+    status: lower(row["status"]),
+    amount: num(row["value"]),
+    fee_amount: num(row["fee_value"]),
+    currency: "BRL",
+    description: str(row["description"]),
+    schedule_date: str(row["schedule_date"]),
+    bill_due_date: str(row["bill_due_date"]),
+    confirmed_at: str(row["confirmed_at"]),
+    canceled_at: str(row["canceled_at"]),
+    end_to_end_id: str(row["end_to_end_id"]),
+    created_at: str(row["created_at"]),
+    test: row["environment"] === "sandbox",
   };
 }
 

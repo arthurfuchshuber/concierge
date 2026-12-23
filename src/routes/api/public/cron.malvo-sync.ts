@@ -10,7 +10,11 @@ export const Route = createFileRoute("/api/public/cron/malvo-sync")({
         try {
           const { processMalvoQueue } = await import("@/lib/malvo.server");
           // Asaas chega por webhook (/api/public/webhooks/asaas); sem busca periódica.
-          return Response.json({ ok: true, ...(await processMalvoQueue()) });
+          const queue = await processMalvoQueue();
+          // A autorização do BTG cai em 10 dias sem uso: aqui só se renova a de contas paradas, sem ler dado nenhum.
+          const { renewIdleBtgTokens } = await import("@/lib/btg.server");
+          const btg = await renewIdleBtgTokens();
+          return Response.json({ ok: true, ...queue, btg_renewed: btg.renewed });
         } catch (err) {
           console.error("[cron:malvo-sync]", err);
           return Response.json({ ok: false }, { status: 500 });

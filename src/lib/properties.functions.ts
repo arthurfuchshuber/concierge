@@ -28,6 +28,12 @@ function normalizeHttpsInput(value: unknown): unknown {
   return `https://${s.replace(/^\/+/, "")}`;
 }
 
+// H5.2 Onda 4: o editor devolve fotos de armazenamento como alça opaca (`...#h5=<alça>` ou `h5img:<alça>`); o servidor a troca
+// pela referência original antes de gravar (ver editor-images.server.ts). Aqui só deixamos passar o formato.
+const EDITOR_UNAVAILABLE = /^h5img:[A-Za-z0-9_-]{20,2000}$/;
+const keepEditorHandle = (v: unknown) =>
+  typeof v === "string" && EDITOR_UNAVAILABLE.test(v.trim()) ? v.trim() : normalizeHttpsInput(v);
+
 const HttpsUrlRequired = z.preprocess(
   normalizeHttpsInput,
   z.string().trim().url().max(2048).refine(isHttpsUrl, "Use um link HTTPS válido"),
@@ -36,6 +42,16 @@ const HttpsUrlRequired = z.preprocess(
 const HttpsUrl = z.preprocess(
   normalizeHttpsInput,
   z.string().trim().url().max(2048).refine(isHttpsUrl, "Use um link HTTPS válido").optional().nullable(),
+);
+
+// Mesma regra de HttpsUrl, mais a alça de foto indisponível do editor.
+const EditorImageUrl = z.preprocess(
+  keepEditorHandle,
+  z.string().trim().max(2048).refine((v) => EDITOR_UNAVAILABLE.test(v) || (z.string().url().safeParse(v).success && isHttpsUrl(v)), "Use um link HTTPS válido").optional().nullable(),
+);
+const EditorImageUrlRequired = z.preprocess(
+  keepEditorHandle,
+  z.string().trim().max(2048).refine((v) => EDITOR_UNAVAILABLE.test(v) || (z.string().url().safeParse(v).success && isHttpsUrl(v)), "Use um link HTTPS válido"),
 );
 
 // Aceita URL HTTPS absoluta OU caminho relativo interno (ex.: /api/public/place-photo?...)
@@ -65,14 +81,15 @@ const PropertyInput = z.object({
   // bug encontrado e corrigido em 03/09/2026.
   short_description: z.string().trim().max(600).optional().nullable(),
   slug: z.string().regex(slugRe, "Slug inválido (use letras minúsculas, números e hífens)"),
-  hero_image_url: HttpsUrl,
-  gallery_images: z.array(HttpsUrlRequired).max(4).default([]),
+  hero_image_url: EditorImageUrl,
+  // Sem default: campo ausente = não tocar (H5.2 Onda 4); lista vazia enviada = remoção explícita.
+  gallery_images: z.array(EditorImageUrlRequired).max(4).optional(),
   theme_images: z.object({
-    checkin: HttpsUrl,
-    residencia: HttpsUrl,
-    faq: HttpsUrl,
-    explore: HttpsUrl,
-  }).partial().default({}),
+    checkin: EditorImageUrl,
+    residencia: EditorImageUrl,
+    faq: EditorImageUrl,
+    explore: EditorImageUrl,
+  }).partial().optional(),
   marketplace_links: z.array(z.object({
     label: z.string().trim().min(1).max(120),
     url: HttpsUrlRequired,
@@ -110,27 +127,27 @@ const PropertyInput = z.object({
   checkout_instructions: z.string().max(3000).optional().nullable(),
   house_rules: z.string().max(3000).optional().nullable(),
   checkin_media: z.array(z.object({
-    url: HttpsUrlRequired,
+    url: EditorImageUrlRequired,
     type: z.enum(["image", "video"]),
-  })).max(8).default([]),
+  })).max(8).optional(),
   gate_instructions: z.string().max(3000).optional().nullable(),
   gate_media: z.array(z.object({
-    url: HttpsUrlRequired,
+    url: EditorImageUrlRequired,
     type: z.enum(["image", "video"]),
-  })).max(8).default([]),
+  })).max(8).optional(),
   gate_video_url: HttpsUrl,
   lock_instructions: z.string().max(3000).optional().nullable(),
   lock_media: z.array(z.object({
-    url: HttpsUrlRequired,
+    url: EditorImageUrlRequired,
     type: z.enum(["image", "video"]),
-  })).max(8).default([]),
+  })).max(8).optional(),
   lock_video_url: HttpsUrl,
   wifi_ssid: z.string().max(64).optional().nullable(),
   wifi_password: z.string().max(64).optional().nullable(),
   host_name: z.string().max(120).optional().nullable(),
   host_phone: z.string().max(40).optional().nullable(),
   brand_name: z.string().max(120).optional().nullable(),
-  brand_logo_url: HttpsUrl,
+  brand_logo_url: EditorImageUrl,
   access_mode: z.enum(["public", "pin"]).default("public"),
   pin_code: z.string().max(20).optional().nullable(),
   pin_expires_at: z.string().datetime().optional().nullable(),
@@ -732,8 +749,34 @@ export const runGetMyProperty = createServerOnlyFn(async (data: ReturnType<typeo
     if (faqs.error) throw safeDbError("property_faqs", faqs.error);
     const checkout = await retryDbResult(() => context.supabase.from("property_checkout_items").select("*").eq("property_id", data.id).order("position"));
     if (checkout.error) throw safeDbError("property_checkout_items", checkout.error);
+    // H5.2 Onda 4: hero, galeria e temas pelo resolvedor central (15 min) com alça opaca; mídias de acesso e logo seguem
+    // na assinatura legada (lista fechada, pastas do dono e dos membros ativos) até o contrato rev 2.5.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { createImageResolverPorts } = await import("@/lib/images/property-image-ports.server");
+    const { presentEditorImages } = await import("@/lib/images/editor-images.server");
+    const { legacyEditorFields } = await import("@/lib/images/editor-images.server");
     const { signPropertyImages, TEAM_TTL_SECONDS } = await import("@/lib/storage.server");
-    const property = await signPropertyImages(context.supabase, p.data, { ttlSeconds: TEAM_TTL_SECONDS });
+    const ports = createImageResolverPorts(supabaseAdmin as never, { supabaseOrigin: new URL(process.env.SUPABASE_URL ?? "").origin });
+    const row = p.data as Record<string, unknown>;
+    let prefixes: string[] = [String(row.owner_id ?? "")];
+    try {
+      prefixes = [String(row.owner_id ?? ""), ...(await ports.allowedImageOwners(data.id))];
+    } catch {
+      /* silent — sem a lista de membros, só a pasta do dono */
+    }
+    // Todo campo que não é capa passa pela assinatura legada com prefixos do dono e membros; o que não virar link assinado
+    // sai como foto indisponível (nunca crua, nunca vazia).
+    const { presentLegacyEditorFields } = await import("@/lib/images/editor-images.server");
+    const legacy = legacyEditorFields(row);
+    const legacySigned = await presentLegacyEditorFields(legacy, {
+      userId: context.userId,
+      propertyId: data.id,
+      origin: ports.supabaseOrigin,
+      now: Date.now(),
+      sign: (v) => signPropertyImages(context.supabase, v, { ttlSeconds: TEAM_TTL_SECONDS, allowedOwnerPrefixes: prefixes }),
+    });
+    const presented = await presentEditorImages({ ...row, ...legacySigned }, { userId: context.userId, ports });
+    const property = presented as typeof p.data;
     return {
       property,
       manual: manual.data ?? [],
@@ -841,7 +884,44 @@ export const runUpsertProperty = createServerOnlyFn(async (data: ReturnType<type
       propertyData.brand_logo_url = null;
     }
 
+    let imageGuards: Array<{ col: string; op: "is" | "eq"; value: string | null }> = [];
     if (!curation) {
+      // H5.2 Onda 4: fotos do editor. A alça devolve a referência original (nunca URL temporária) e uma foto
+      // alterada por outra pessoa depois da leitura recusa a gravação inteira, sem apagar nem sobrescrever.
+      const imageKeys = ["hero_image_url", "gallery_images", "theme_images", "checkin_media", "gate_media", "lock_media", "brand_logo_url"] as const;
+      if (imageKeys.some((k) => propertyData[k] !== undefined)) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { createImageResolverPorts } = await import("@/lib/images/property-image-ports.server");
+        const { reconcileEditorImages, EditorImageError } = await import("@/lib/images/editor-images.server");
+        const ports = createImageResolverPorts(supabaseAdmin as never, { supabaseOrigin: new URL(process.env.SUPABASE_URL ?? "").origin });
+        const cur = await supabaseAdmin.from("properties").select("owner_id, hero_image_url, gallery_images, theme_images, checkin_media, gate_media, lock_media, brand_logo_url").eq("id", propertyId).maybeSingle();
+        if (cur.error || !cur.data) throw new Error("Não foi possível salvar as fotos. Recarregue a página e tente de novo.");
+        let members: readonly string[] = [];
+        try {
+          members = await ports.allowedImageOwners(propertyId);
+        } catch {
+          /* silent — sem a lista de membros, só a pasta do dono */
+        }
+        try {
+          const fixed = reconcileEditorImages(
+            Object.fromEntries(imageKeys.map((k) => [k, propertyData[k]])),
+            {
+              userId,
+              propertyId,
+              stored: cur.data as never,
+              allowedOwners: [String(cur.data.owner_id), ...members],
+              origin: ports.supabaseOrigin,
+              now: Date.now(),
+            },
+          );
+          Object.assign(propertyData, fixed);
+          const { imageWriteGuards } = await import("@/lib/images/editor-images.server");
+          imageGuards = imageWriteGuards(cur.data as never, imageKeys.filter((k) => propertyData[k] !== undefined));
+        } catch (e) {
+          if (e instanceof EditorImageError) throw new Error(e.message);
+          throw e;
+        }
+      }
       // Local dentro do prédio (01/10/2026): texto limpo e vagas sem vazias nem
       // repetidas, igual para todo caminho de gravação.
       if (propertyData.apartment_number !== undefined)
@@ -945,17 +1025,20 @@ export const runUpsertProperty = createServerOnlyFn(async (data: ReturnType<type
       ); // M7.1-CREDS-02
       for (let tentativa = 0; tentativa < 3; tentativa += 1) {
         if (tentativa > 0) await new Promise((r) => setTimeout(r, 400 * tentativa));
-        const res = await writeClient
+        let q = writeClient
           .from("properties")
           .update(curation ? curationPropertyPatch({ marketplace_links: marketplaceLinks }) : propertyData)
-          .eq("id", propertyId)
-          .select("id")
-          .maybeSingle();
+          .eq("id", propertyId);
+        // H5.2 Onda 4: gravação condicionada ao estado das fotos conferido (sem janela entre conferir e gravar).
+        for (const g of imageGuards) q = g.op === "is" ? q.is(g.col as never, null) : q.filter(g.col, "eq", g.value as string);
+        const res = await q.select("id").maybeSingle();
         updated = (res.data as { id: string } | null) ?? null;
         error = res.error as { code?: string } | null;
         if (!error || error.code !== "57014") break;
       }
       if (error) throw (await import("@/lib/db-errors.server")).safeDbError("properties", error);
+      if (!updated && imageGuards.length > 0)
+        throw new Error("As fotos deste imóvel foram alteradas por outra pessoa. Recarregue a página e tente de novo.");
       if (!updated) throw new Error("O guia não foi atualizado. Verifique sua permissão e tente novamente.");
       // BIDIRECIONAL (17/10/2026): o que mudou aqui e o Airbnb também guarda (horários,
       // política, reserva instantânea) segue para o anúncio. Melhor esforço: nunca derruba o salvamento.

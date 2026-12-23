@@ -110,6 +110,7 @@ import { Route as ApiPublicV1StakeholdersRouteImport } from './routes/api/public
 import { Route as ApiPublicV1TasksRouteImport } from './routes/api/public/v1.tasks'
 import { Route as ApiPublicWebhooksProviderRouteImport } from './routes/api/public/webhooks.$provider'
 import { Route as ApiPublicWebhooksAsaasRouteImport } from './routes/api/public/webhooks.asaas'
+import { Route as ApiPublicWebhooksBtgRouteImport } from './routes/api/public/webhooks.btg'
 import { Route as ApiPublicWebhooksMalvoRouteImport } from './routes/api/public/webhooks.malvo'
 import { Route as ApiPublicWebhooksStripeRouteImport } from './routes/api/public/webhooks.stripe'
 import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
@@ -131,8 +132,13 @@ import { Route as ApiPublicV1FinanceOwnersRouteImport } from './routes/api/publi
 import { Route as ApiPublicV1PayoutsSummaryRouteImport } from './routes/api/public/v1.payouts.summary'
 import { Route as ApiPublicV1StakeholdersIdRouteImport } from './routes/api/public/v1.stakeholders.$id'
 import { Route as ApiPublicV1TasksIdRouteImport } from './routes/api/public/v1.tasks.$id'
+import { Route as ApiPublicWebhooksBtgCallbackRouteImport } from './routes/api/public/webhooks.btg.callback'
 import { Route as ApiPublicV1ConversationsIdMessagesRouteImport } from './routes/api/public/v1.conversations.$id.messages'
 import { Route as ApiPublicV1FinanceEntriesIdRouteImport } from './routes/api/public/v1.finance.entries.$id'
+import { Route as ApiPublicV1IntegrationsBtgAccountsRouteImport } from './routes/api/public/v1.integrations.btg.accounts'
+import { Route as ApiPublicV1IntegrationsBtgChargesRouteImport } from './routes/api/public/v1.integrations.btg.charges'
+import { Route as ApiPublicV1IntegrationsBtgTransactionsRouteImport } from './routes/api/public/v1.integrations.btg.transactions'
+import { Route as ApiPublicV1IntegrationsBtgTransfersRouteImport } from './routes/api/public/v1.integrations.btg.transfers'
 import { Route as ApiPublicV1PropertiesIdAccessRouteImport } from './routes/api/public/v1.properties.$id.access'
 import { Route as ApiPublicV1PropertiesIdFieldsRouteImport } from './routes/api/public/v1.properties.$id.fields'
 import { Route as ApiPublicV1ReservationsIdCheckinRouteImport } from './routes/api/public/v1.reservations.$id.checkin'
@@ -690,6 +696,11 @@ const ApiPublicWebhooksAsaasRoute = ApiPublicWebhooksAsaasRouteImport.update({
   path: '/api/public/webhooks/asaas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWebhooksBtgRoute = ApiPublicWebhooksBtgRouteImport.update({
+  id: '/api/public/webhooks/btg',
+  path: '/api/public/webhooks/btg',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWebhooksMalvoRoute = ApiPublicWebhooksMalvoRouteImport.update({
   id: '/api/public/webhooks/malvo',
   path: '/api/public/webhooks/malvo',
@@ -807,6 +818,12 @@ const ApiPublicV1TasksIdRoute = ApiPublicV1TasksIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => ApiPublicV1TasksRoute,
 } as any)
+const ApiPublicWebhooksBtgCallbackRoute =
+  ApiPublicWebhooksBtgCallbackRouteImport.update({
+    id: '/callback',
+    path: '/callback',
+    getParentRoute: () => ApiPublicWebhooksBtgRoute,
+  } as any)
 const ApiPublicV1ConversationsIdMessagesRoute =
   ApiPublicV1ConversationsIdMessagesRouteImport.update({
     id: '/$id/messages',
@@ -818,6 +835,30 @@ const ApiPublicV1FinanceEntriesIdRoute =
     id: '/$id',
     path: '/$id',
     getParentRoute: () => ApiPublicV1FinanceEntriesRoute,
+  } as any)
+const ApiPublicV1IntegrationsBtgAccountsRoute =
+  ApiPublicV1IntegrationsBtgAccountsRouteImport.update({
+    id: '/btg/accounts',
+    path: '/btg/accounts',
+    getParentRoute: () => ApiPublicV1IntegrationsRoute,
+  } as any)
+const ApiPublicV1IntegrationsBtgChargesRoute =
+  ApiPublicV1IntegrationsBtgChargesRouteImport.update({
+    id: '/btg/charges',
+    path: '/btg/charges',
+    getParentRoute: () => ApiPublicV1IntegrationsRoute,
+  } as any)
+const ApiPublicV1IntegrationsBtgTransactionsRoute =
+  ApiPublicV1IntegrationsBtgTransactionsRouteImport.update({
+    id: '/btg/transactions',
+    path: '/btg/transactions',
+    getParentRoute: () => ApiPublicV1IntegrationsRoute,
+  } as any)
+const ApiPublicV1IntegrationsBtgTransfersRoute =
+  ApiPublicV1IntegrationsBtgTransfersRouteImport.update({
+    id: '/btg/transfers',
+    path: '/btg/transfers',
+    getParentRoute: () => ApiPublicV1IntegrationsRoute,
   } as any)
 const ApiPublicV1PropertiesIdAccessRoute =
   ApiPublicV1PropertiesIdAccessRouteImport.update({
@@ -940,7 +981,7 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/conversations': typeof ApiPublicV1ConversationsRouteWithChildren
   '/api/public/v1/documents': typeof ApiPublicV1DocumentsRouteWithChildren
   '/api/public/v1/files': typeof ApiPublicV1FilesRoute
-  '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRoute
+  '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRouteWithChildren
   '/api/public/v1/owners': typeof ApiPublicV1OwnersRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRouteWithChildren
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
@@ -949,6 +990,7 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/webhooks/$provider': typeof ApiPublicWebhooksProviderRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
+  '/api/public/webhooks/btg': typeof ApiPublicWebhooksBtgRouteWithChildren
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
   '/api/public/webhooks/stripe': typeof ApiPublicWebhooksStripeRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
@@ -972,8 +1014,13 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/payouts/summary': typeof ApiPublicV1PayoutsSummaryRoute
   '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
   '/api/public/v1/tasks/$id': typeof ApiPublicV1TasksIdRoute
+  '/api/public/webhooks/btg/callback': typeof ApiPublicWebhooksBtgCallbackRoute
   '/api/public/v1/conversations/$id/messages': typeof ApiPublicV1ConversationsIdMessagesRoute
   '/api/public/v1/finance/entries/$id': typeof ApiPublicV1FinanceEntriesIdRoute
+  '/api/public/v1/integrations/btg/accounts': typeof ApiPublicV1IntegrationsBtgAccountsRoute
+  '/api/public/v1/integrations/btg/charges': typeof ApiPublicV1IntegrationsBtgChargesRoute
+  '/api/public/v1/integrations/btg/transactions': typeof ApiPublicV1IntegrationsBtgTransactionsRoute
+  '/api/public/v1/integrations/btg/transfers': typeof ApiPublicV1IntegrationsBtgTransfersRoute
   '/api/public/v1/properties/$id/access': typeof ApiPublicV1PropertiesIdAccessRoute
   '/api/public/v1/properties/$id/fields': typeof ApiPublicV1PropertiesIdFieldsRoute
   '/api/public/v1/reservations/$id/checkin': typeof ApiPublicV1ReservationsIdCheckinRoute
@@ -1067,7 +1114,7 @@ export interface FileRoutesByTo {
   '/api/public/v1/conversations': typeof ApiPublicV1ConversationsRouteWithChildren
   '/api/public/v1/documents': typeof ApiPublicV1DocumentsRouteWithChildren
   '/api/public/v1/files': typeof ApiPublicV1FilesRoute
-  '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRoute
+  '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRouteWithChildren
   '/api/public/v1/owners': typeof ApiPublicV1OwnersRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRouteWithChildren
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
@@ -1076,6 +1123,7 @@ export interface FileRoutesByTo {
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/webhooks/$provider': typeof ApiPublicWebhooksProviderRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
+  '/api/public/webhooks/btg': typeof ApiPublicWebhooksBtgRouteWithChildren
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
   '/api/public/webhooks/stripe': typeof ApiPublicWebhooksStripeRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
@@ -1099,8 +1147,13 @@ export interface FileRoutesByTo {
   '/api/public/v1/payouts/summary': typeof ApiPublicV1PayoutsSummaryRoute
   '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
   '/api/public/v1/tasks/$id': typeof ApiPublicV1TasksIdRoute
+  '/api/public/webhooks/btg/callback': typeof ApiPublicWebhooksBtgCallbackRoute
   '/api/public/v1/conversations/$id/messages': typeof ApiPublicV1ConversationsIdMessagesRoute
   '/api/public/v1/finance/entries/$id': typeof ApiPublicV1FinanceEntriesIdRoute
+  '/api/public/v1/integrations/btg/accounts': typeof ApiPublicV1IntegrationsBtgAccountsRoute
+  '/api/public/v1/integrations/btg/charges': typeof ApiPublicV1IntegrationsBtgChargesRoute
+  '/api/public/v1/integrations/btg/transactions': typeof ApiPublicV1IntegrationsBtgTransactionsRoute
+  '/api/public/v1/integrations/btg/transfers': typeof ApiPublicV1IntegrationsBtgTransfersRoute
   '/api/public/v1/properties/$id/access': typeof ApiPublicV1PropertiesIdAccessRoute
   '/api/public/v1/properties/$id/fields': typeof ApiPublicV1PropertiesIdFieldsRoute
   '/api/public/v1/reservations/$id/checkin': typeof ApiPublicV1ReservationsIdCheckinRoute
@@ -1199,7 +1252,7 @@ export interface FileRoutesById {
   '/api/public/v1/conversations': typeof ApiPublicV1ConversationsRouteWithChildren
   '/api/public/v1/documents': typeof ApiPublicV1DocumentsRouteWithChildren
   '/api/public/v1/files': typeof ApiPublicV1FilesRoute
-  '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRoute
+  '/api/public/v1/integrations': typeof ApiPublicV1IntegrationsRouteWithChildren
   '/api/public/v1/owners': typeof ApiPublicV1OwnersRoute
   '/api/public/v1/properties': typeof ApiPublicV1PropertiesRouteWithChildren
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
@@ -1208,6 +1261,7 @@ export interface FileRoutesById {
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/webhooks/$provider': typeof ApiPublicWebhooksProviderRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
+  '/api/public/webhooks/btg': typeof ApiPublicWebhooksBtgRouteWithChildren
   '/api/public/webhooks/malvo': typeof ApiPublicWebhooksMalvoRoute
   '/api/public/webhooks/stripe': typeof ApiPublicWebhooksStripeRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
@@ -1231,8 +1285,13 @@ export interface FileRoutesById {
   '/api/public/v1/payouts/summary': typeof ApiPublicV1PayoutsSummaryRoute
   '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
   '/api/public/v1/tasks/$id': typeof ApiPublicV1TasksIdRoute
+  '/api/public/webhooks/btg/callback': typeof ApiPublicWebhooksBtgCallbackRoute
   '/api/public/v1/conversations/$id/messages': typeof ApiPublicV1ConversationsIdMessagesRoute
   '/api/public/v1/finance/entries/$id': typeof ApiPublicV1FinanceEntriesIdRoute
+  '/api/public/v1/integrations/btg/accounts': typeof ApiPublicV1IntegrationsBtgAccountsRoute
+  '/api/public/v1/integrations/btg/charges': typeof ApiPublicV1IntegrationsBtgChargesRoute
+  '/api/public/v1/integrations/btg/transactions': typeof ApiPublicV1IntegrationsBtgTransactionsRoute
+  '/api/public/v1/integrations/btg/transfers': typeof ApiPublicV1IntegrationsBtgTransfersRoute
   '/api/public/v1/properties/$id/access': typeof ApiPublicV1PropertiesIdAccessRoute
   '/api/public/v1/properties/$id/fields': typeof ApiPublicV1PropertiesIdFieldsRoute
   '/api/public/v1/reservations/$id/checkin': typeof ApiPublicV1ReservationsIdCheckinRoute
@@ -1340,6 +1399,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/tasks'
     | '/api/public/webhooks/$provider'
     | '/api/public/webhooks/asaas'
+    | '/api/public/webhooks/btg'
     | '/api/public/webhooks/malvo'
     | '/api/public/webhooks/stripe'
     | '/api/public/whatsapp/webhook'
@@ -1363,8 +1423,13 @@ export interface FileRouteTypes {
     | '/api/public/v1/payouts/summary'
     | '/api/public/v1/stakeholders/$id'
     | '/api/public/v1/tasks/$id'
+    | '/api/public/webhooks/btg/callback'
     | '/api/public/v1/conversations/$id/messages'
     | '/api/public/v1/finance/entries/$id'
+    | '/api/public/v1/integrations/btg/accounts'
+    | '/api/public/v1/integrations/btg/charges'
+    | '/api/public/v1/integrations/btg/transactions'
+    | '/api/public/v1/integrations/btg/transfers'
     | '/api/public/v1/properties/$id/access'
     | '/api/public/v1/properties/$id/fields'
     | '/api/public/v1/reservations/$id/checkin'
@@ -1467,6 +1532,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/tasks'
     | '/api/public/webhooks/$provider'
     | '/api/public/webhooks/asaas'
+    | '/api/public/webhooks/btg'
     | '/api/public/webhooks/malvo'
     | '/api/public/webhooks/stripe'
     | '/api/public/whatsapp/webhook'
@@ -1490,8 +1556,13 @@ export interface FileRouteTypes {
     | '/api/public/v1/payouts/summary'
     | '/api/public/v1/stakeholders/$id'
     | '/api/public/v1/tasks/$id'
+    | '/api/public/webhooks/btg/callback'
     | '/api/public/v1/conversations/$id/messages'
     | '/api/public/v1/finance/entries/$id'
+    | '/api/public/v1/integrations/btg/accounts'
+    | '/api/public/v1/integrations/btg/charges'
+    | '/api/public/v1/integrations/btg/transactions'
+    | '/api/public/v1/integrations/btg/transfers'
     | '/api/public/v1/properties/$id/access'
     | '/api/public/v1/properties/$id/fields'
     | '/api/public/v1/reservations/$id/checkin'
@@ -1598,6 +1669,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/tasks'
     | '/api/public/webhooks/$provider'
     | '/api/public/webhooks/asaas'
+    | '/api/public/webhooks/btg'
     | '/api/public/webhooks/malvo'
     | '/api/public/webhooks/stripe'
     | '/api/public/whatsapp/webhook'
@@ -1621,8 +1693,13 @@ export interface FileRouteTypes {
     | '/api/public/v1/payouts/summary'
     | '/api/public/v1/stakeholders/$id'
     | '/api/public/v1/tasks/$id'
+    | '/api/public/webhooks/btg/callback'
     | '/api/public/v1/conversations/$id/messages'
     | '/api/public/v1/finance/entries/$id'
+    | '/api/public/v1/integrations/btg/accounts'
+    | '/api/public/v1/integrations/btg/charges'
+    | '/api/public/v1/integrations/btg/transactions'
+    | '/api/public/v1/integrations/btg/transfers'
     | '/api/public/v1/properties/$id/access'
     | '/api/public/v1/properties/$id/fields'
     | '/api/public/v1/reservations/$id/checkin'
@@ -1694,7 +1771,7 @@ export interface RootRouteChildren {
   ApiPublicV1ConversationsRoute: typeof ApiPublicV1ConversationsRouteWithChildren
   ApiPublicV1DocumentsRoute: typeof ApiPublicV1DocumentsRouteWithChildren
   ApiPublicV1FilesRoute: typeof ApiPublicV1FilesRoute
-  ApiPublicV1IntegrationsRoute: typeof ApiPublicV1IntegrationsRoute
+  ApiPublicV1IntegrationsRoute: typeof ApiPublicV1IntegrationsRouteWithChildren
   ApiPublicV1OwnersRoute: typeof ApiPublicV1OwnersRoute
   ApiPublicV1PropertiesRoute: typeof ApiPublicV1PropertiesRouteWithChildren
   ApiPublicV1ProvidersRoute: typeof ApiPublicV1ProvidersRoute
@@ -1703,6 +1780,7 @@ export interface RootRouteChildren {
   ApiPublicV1TasksRoute: typeof ApiPublicV1TasksRouteWithChildren
   ApiPublicWebhooksProviderRoute: typeof ApiPublicWebhooksProviderRoute
   ApiPublicWebhooksAsaasRoute: typeof ApiPublicWebhooksAsaasRoute
+  ApiPublicWebhooksBtgRoute: typeof ApiPublicWebhooksBtgRouteWithChildren
   ApiPublicWebhooksMalvoRoute: typeof ApiPublicWebhooksMalvoRoute
   ApiPublicWebhooksStripeRoute: typeof ApiPublicWebhooksStripeRoute
   ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
@@ -2424,6 +2502,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksAsaasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/webhooks/btg': {
+      id: '/api/public/webhooks/btg'
+      path: '/api/public/webhooks/btg'
+      fullPath: '/api/public/webhooks/btg'
+      preLoaderRoute: typeof ApiPublicWebhooksBtgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/malvo': {
       id: '/api/public/webhooks/malvo'
       path: '/api/public/webhooks/malvo'
@@ -2571,6 +2656,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1TasksIdRouteImport
       parentRoute: typeof ApiPublicV1TasksRoute
     }
+    '/api/public/webhooks/btg/callback': {
+      id: '/api/public/webhooks/btg/callback'
+      path: '/callback'
+      fullPath: '/api/public/webhooks/btg/callback'
+      preLoaderRoute: typeof ApiPublicWebhooksBtgCallbackRouteImport
+      parentRoute: typeof ApiPublicWebhooksBtgRoute
+    }
     '/api/public/v1/conversations/$id/messages': {
       id: '/api/public/v1/conversations/$id/messages'
       path: '/$id/messages'
@@ -2584,6 +2676,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/v1/finance/entries/$id'
       preLoaderRoute: typeof ApiPublicV1FinanceEntriesIdRouteImport
       parentRoute: typeof ApiPublicV1FinanceEntriesRoute
+    }
+    '/api/public/v1/integrations/btg/accounts': {
+      id: '/api/public/v1/integrations/btg/accounts'
+      path: '/btg/accounts'
+      fullPath: '/api/public/v1/integrations/btg/accounts'
+      preLoaderRoute: typeof ApiPublicV1IntegrationsBtgAccountsRouteImport
+      parentRoute: typeof ApiPublicV1IntegrationsRoute
+    }
+    '/api/public/v1/integrations/btg/charges': {
+      id: '/api/public/v1/integrations/btg/charges'
+      path: '/btg/charges'
+      fullPath: '/api/public/v1/integrations/btg/charges'
+      preLoaderRoute: typeof ApiPublicV1IntegrationsBtgChargesRouteImport
+      parentRoute: typeof ApiPublicV1IntegrationsRoute
+    }
+    '/api/public/v1/integrations/btg/transactions': {
+      id: '/api/public/v1/integrations/btg/transactions'
+      path: '/btg/transactions'
+      fullPath: '/api/public/v1/integrations/btg/transactions'
+      preLoaderRoute: typeof ApiPublicV1IntegrationsBtgTransactionsRouteImport
+      parentRoute: typeof ApiPublicV1IntegrationsRoute
+    }
+    '/api/public/v1/integrations/btg/transfers': {
+      id: '/api/public/v1/integrations/btg/transfers'
+      path: '/btg/transfers'
+      fullPath: '/api/public/v1/integrations/btg/transfers'
+      preLoaderRoute: typeof ApiPublicV1IntegrationsBtgTransfersRouteImport
+      parentRoute: typeof ApiPublicV1IntegrationsRoute
     }
     '/api/public/v1/properties/$id/access': {
       id: '/api/public/v1/properties/$id/access'
@@ -2827,6 +2947,30 @@ const ApiPublicV1DocumentsRouteChildren: ApiPublicV1DocumentsRouteChildren = {
 const ApiPublicV1DocumentsRouteWithChildren =
   ApiPublicV1DocumentsRoute._addFileChildren(ApiPublicV1DocumentsRouteChildren)
 
+interface ApiPublicV1IntegrationsRouteChildren {
+  ApiPublicV1IntegrationsBtgAccountsRoute: typeof ApiPublicV1IntegrationsBtgAccountsRoute
+  ApiPublicV1IntegrationsBtgChargesRoute: typeof ApiPublicV1IntegrationsBtgChargesRoute
+  ApiPublicV1IntegrationsBtgTransactionsRoute: typeof ApiPublicV1IntegrationsBtgTransactionsRoute
+  ApiPublicV1IntegrationsBtgTransfersRoute: typeof ApiPublicV1IntegrationsBtgTransfersRoute
+}
+
+const ApiPublicV1IntegrationsRouteChildren: ApiPublicV1IntegrationsRouteChildren =
+  {
+    ApiPublicV1IntegrationsBtgAccountsRoute:
+      ApiPublicV1IntegrationsBtgAccountsRoute,
+    ApiPublicV1IntegrationsBtgChargesRoute:
+      ApiPublicV1IntegrationsBtgChargesRoute,
+    ApiPublicV1IntegrationsBtgTransactionsRoute:
+      ApiPublicV1IntegrationsBtgTransactionsRoute,
+    ApiPublicV1IntegrationsBtgTransfersRoute:
+      ApiPublicV1IntegrationsBtgTransfersRoute,
+  }
+
+const ApiPublicV1IntegrationsRouteWithChildren =
+  ApiPublicV1IntegrationsRoute._addFileChildren(
+    ApiPublicV1IntegrationsRouteChildren,
+  )
+
 interface ApiPublicV1PropertiesRouteChildren {
   ApiPublicV1PropertiesIdAccessRoute: typeof ApiPublicV1PropertiesIdAccessRoute
   ApiPublicV1PropertiesIdFieldsRoute: typeof ApiPublicV1PropertiesIdFieldsRoute
@@ -2884,6 +3028,17 @@ const ApiPublicV1TasksRouteChildren: ApiPublicV1TasksRouteChildren = {
 
 const ApiPublicV1TasksRouteWithChildren =
   ApiPublicV1TasksRoute._addFileChildren(ApiPublicV1TasksRouteChildren)
+
+interface ApiPublicWebhooksBtgRouteChildren {
+  ApiPublicWebhooksBtgCallbackRoute: typeof ApiPublicWebhooksBtgCallbackRoute
+}
+
+const ApiPublicWebhooksBtgRouteChildren: ApiPublicWebhooksBtgRouteChildren = {
+  ApiPublicWebhooksBtgCallbackRoute: ApiPublicWebhooksBtgCallbackRoute,
+}
+
+const ApiPublicWebhooksBtgRouteWithChildren =
+  ApiPublicWebhooksBtgRoute._addFileChildren(ApiPublicWebhooksBtgRouteChildren)
 
 interface ApiPublicV1FinanceEntriesRouteChildren {
   ApiPublicV1FinanceEntriesIdRoute: typeof ApiPublicV1FinanceEntriesIdRoute
@@ -2968,7 +3123,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicV1ConversationsRoute: ApiPublicV1ConversationsRouteWithChildren,
   ApiPublicV1DocumentsRoute: ApiPublicV1DocumentsRouteWithChildren,
   ApiPublicV1FilesRoute: ApiPublicV1FilesRoute,
-  ApiPublicV1IntegrationsRoute: ApiPublicV1IntegrationsRoute,
+  ApiPublicV1IntegrationsRoute: ApiPublicV1IntegrationsRouteWithChildren,
   ApiPublicV1OwnersRoute: ApiPublicV1OwnersRoute,
   ApiPublicV1PropertiesRoute: ApiPublicV1PropertiesRouteWithChildren,
   ApiPublicV1ProvidersRoute: ApiPublicV1ProvidersRoute,
@@ -2977,6 +3132,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicV1TasksRoute: ApiPublicV1TasksRouteWithChildren,
   ApiPublicWebhooksProviderRoute: ApiPublicWebhooksProviderRoute,
   ApiPublicWebhooksAsaasRoute: ApiPublicWebhooksAsaasRoute,
+  ApiPublicWebhooksBtgRoute: ApiPublicWebhooksBtgRouteWithChildren,
   ApiPublicWebhooksMalvoRoute: ApiPublicWebhooksMalvoRoute,
   ApiPublicWebhooksStripeRoute: ApiPublicWebhooksStripeRoute,
   ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,

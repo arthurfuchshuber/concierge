@@ -89,6 +89,45 @@ const asaas = adapter({
   },
 });
 
+const btg = adapter({
+  id: "btg",
+  name: "BTG Pactual Empresas",
+  credentials: "host_integration_credentials",
+  // O BTG autentica o aviso com `Authorization: Bearer <código>`; não assina o conteúdo.
+  webhook: { kind: "account", verify: (request, _raw, secret) => safeEqual((request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim(), secret) },
+  actions: {
+    sync: async () => { const m = await import("@/lib/btg.functions"); return { parse: m.parseSyncBtgBankData, run: m.runSyncBtgBankData }; },
+    charge: async () => { const m = await import("@/lib/btg.functions"); return { parse: m.parseCreateBtgCharge, run: m.runCreateBtgCharge }; },
+    extend_charge: async () => { const m = await import("@/lib/btg.functions"); return { parse: m.parseExtendBtgChargeDueDate, run: m.runExtendBtgChargeDueDate }; },
+    cancel_charge: async () => { const m = await import("@/lib/btg.functions"); return { parse: m.parseCancelBtgCharge, run: m.runCancelBtgCharge }; },
+    refund_pix: async () => { const m = await import("@/lib/btg.functions"); return { parse: m.parseRefundBtgPix, run: m.runRefundBtgPix }; },
+    transfer: async () => { const m = await import("@/lib/btg.functions"); return { parse: m.parseCreateBtgTransfer, run: m.runCreateBtgTransfer }; },
+    lookup_bill: async () => { const m = await import("@/lib/btg.functions"); return { parse: m.parseLookupBtgBill, run: m.runLookupBtgBill }; },
+    check: async () => { const m = await import("@/lib/btg.functions"); return { parse: m.parseCheckBtgMovement, run: m.runCheckBtgMovement }; },
+  },
+  async testConnection({ userId }) {
+    const { btgCall, btgMessage, requireBtg } = await import("@/lib/btg.server");
+    try {
+      await btgCall(await requireBtg(userId), "GET", "/banking/accounts");
+      return { ok: true, message: "Conexão funcionando." };
+    } catch (e) {
+      return { ok: false, message: btgMessage(e, "conferir a conexão") };
+    }
+  },
+  async sync({ userId }) {
+    const { btgMessage, syncBtg } = await import("@/lib/btg.server");
+    try {
+      return { updated: (await syncBtg(userId)).saved, message: "Extrato atualizado." };
+    } catch (e) {
+      throw new Error(btgMessage(e, "atualizar as contas"));
+    }
+  },
+  async handleWebhook(ownerId, payload) {
+    const { applyBtgEvent } = await import("@/lib/btg.server");
+    await applyBtgEvent(ownerId, payload);
+  },
+});
+
 const focusNfe = adapter({
   id: "focus_nfe",
   name: "Notas fiscais",
@@ -173,7 +212,7 @@ async function connectedListings(ownerId: string): Promise<number> {
   return (await loadConnectedListings((await db()) as never, ownerId)).length;
 }
 
-export const INTEGRATIONS: Readonly<Record<IntegrationId, IntegrationAdapter>> = { clicksign, asaas, focus_nfe: focusNfe, gcal, channex };
+export const INTEGRATIONS: Readonly<Record<IntegrationId, IntegrationAdapter>> = { clicksign, asaas, focus_nfe: focusNfe, gcal, channex, btg };
 
 export function integrationById(id: string): IntegrationAdapter | null {
   return Object.hasOwn(INTEGRATIONS, id) ? INTEGRATIONS[id as IntegrationId] : null;

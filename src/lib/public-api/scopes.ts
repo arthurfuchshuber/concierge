@@ -74,7 +74,7 @@ export const API_SCOPE_LABELS: Record<ApiScope, { title: string; hint: string }>
   "cleanings:write": { title: "Limpezas", hint: "Cria, conclui a limpeza e define o prestador" },
   "tasks:write": { title: "Pendências", hint: "Cria, conclui, reabre e cancela pendências" },
   "properties:write": { title: "Dados do Imóvel", hint: "Edita o Dossiê e as regras do anúncio, sem senhas nem códigos" },
-  "finance:write": { title: "Alterar Valores", hint: "Valor de limpezas, pendências, taxas e lançamentos, e cobranças e pagamentos por Pix no Asaas" },
+  "finance:write": { title: "Alterar Valores", hint: "Valor de limpezas, pendências, taxas e lançamentos, e cobranças, pagamentos e devoluções no Asaas e no BTG Pactual" },
   "documents:write": { title: "Documentos", hint: "Envia e exclui PDFs da ficha dos proprietários" },
   "contracts:write": { title: "Contratos", hint: "Envia, cancela, reenvia e atualiza contratos no ClickSign" },
   "stakeholders:write": { title: "Proprietários e Prestadores", hint: "Cria e altera cadastros" },
