@@ -1,0 +1,121 @@
+{
+  "comAvaliacoes": {
+    "__typename": "StaysPdpPresentationQuality",
+    "listingRatingStats": {
+      "__typename": "DemandEntityRatingStats",
+      "overallRatingStats": {
+        "__typename": "DemandReviewRatingStats",
+        "ratingAverage": 4.96,
+        "ratingCount": "97"
+      }
+    },
+    "isNewListing": false,
+    "isGuestFavorite": true,
+    "hasFewReviews": false,
+    "hostRatingCount": "282",
+    "ratingDistribution": [
+      {
+        "__typename": "CategoryRating",
+        "label": "5",
+        "localizedRating": "96%",
+        "percentage": 0.9587628865979382,
+        "accessibilityLabel": "5 estrelas, 96% de avaliações"
+      },
+      {
+        "__typename": "CategoryRating",
+        "label": "4",
+        "localizedRating": "4%",
+        "percentage": 0.041237113402061855,
+        "accessibilityLabel": "4 estrelas, 4% de avaliações"
+      },
+      {
+        "__typename": "CategoryRating",
+        "label": "3",
+        "localizedRating": "0%",
+        "percentage": 0,
+        "accessibilityLabel": "3 estrelas, 0% de avaliações"
+      },
+      {
+        "__typename": "CategoryRating",
+        "label": "2",
+        "localizedRating": "0%",
+        "percentage": 0,
+        "accessibilityLabel": "2 estrelas, 0% de avaliações"
+      },
+      {
+        "__typename": "CategoryRating",
+        "label": "1",
+        "localizedRating": "0%",
+        "percentage": 0,
+        "accessibilityLabel": "1 estrelas, 0% de avaliações"
+      }
+    ],
+    "categoryRatings": [
+      {
+        "__typename": "CategoryRating",
+        "categoryType": "CLEANLINESS",
+        "localizedRating": "5,0",
+        "label": "Limpeza",
+        "accessibilityLabel": "Pontuação: 5,0 de 5 estrelas para limpeza",
+        "percentage": 0.9960000000000001
+      },
+      {
+        "__typename": "CategoryRating",
+        "categoryType": "ACCURACY",
+        "localizedRating": "5,0",
+        "label": "Exatidão do anúncio",
+        "accessibilityLabel": "Pontuação: 5,0 de 5 estrelas para exatidão do anúncio",
+        "percentage": 1
+      },
+      {
+        "__typename": "CategoryRating",
+        "categoryType": "CHECKIN",
+        "localizedRating": "4,9",
+        "label": "Check-in",
+        "accessibilityLabel": "Pontuação: 4,9 de 5 estrelas para check-in",
+        "percentage": 0.984
+      },
+      {
+        "__typename": "CategoryRating",
+        "categoryType": "COMMUNICATION",
+        "localizedRating": "5,0",
+        "label": "Comunicação",
+        "accessibilityLabel": "Pontuação: 5,0 de 5 estrelas para comunicação",
+        "percentage": 0.9960000000000001
+      },
+      {
+        "__typename": "CategoryRating",
+        "categoryType": "LOCATION",
+        "localizedRating": "4,9",
+        "label": "Localização",
+        "accessibilityLabel": "Pontuação: 4,9 de 5 estrelas para localização",
+        "percentage": 0.9800000000000001
+      },
+      {
+        "__typename": "CategoryRating",
+        "categoryType": "VALUE",
+        "localizedRating": "4,9",
+        "label": "Custo-benefício",
+        "accessibilityLabel": "Pontuação: 4,9 de 5 estrelas para custo-benefício",
+        "percentage": 0.982
+      }
+    ]
+  },
+  "semAvaliacoes": {
+    "__typename": "StaysPdpPresentationQuality",
+    "listingRatingStats": {
+      "__typename": "DemandEntityRatingStats",
+      "overallRatingStats": {
+        "__typename": "DemandReviewRatingStats",
+        "ratingAverage": 0,
+        "ratingCount": "0"
+      }
+    },
+    "isNewListing": false,
+    "isGuestFavorite": false,
+    "hasFewReviews": true,
+    "hostRatingCount": "282",
+    "ratingDistribution": null,
+    "categoryRatings": null
+  }
+}
