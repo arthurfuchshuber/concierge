@@ -112,27 +112,55 @@ describe("H5.1-a adaptador do assinador legado", () => {
   });
 });
 
-describe("H5.1-a leitores que só verificam presença e fluxos do anúncio", () => {
-  it("regex do anúncio (muscache) não reconhece a referência canônica como foto do Airbnb", () => {
-    const re = /muscache\.com\//;
-    expect(re.test(canon(`${OWNER}/a.jpg`))).toBe(false);
-    expect(re.test(sign(`${OWNER}/a.jpg`, ""))).toBe(false);
-    expect(re.test(EXT)).toBe(true);
-    // As três situações do L30: preservar foto própria, preencher galeria vazia, substituir galeria só muscache.
-    const onlyAirbnb = (g: string[]) => g.every((u) => re.test(u));
-    expect(onlyAirbnb([canon(`${OWNER}/a.jpg`)])).toBe(false);
-    expect(onlyAirbnb([EXT, EXT])).toBe(true);
-    expect(onlyAirbnb([])).toBe(true);
-    expect(onlyAirbnb([EXT, canon(`${OWNER}/a.jpg`)])).toBe(false);
+import { coverRefreshPatch } from "@/lib/airbnb-cover.server";
+import { publicPropertyPatch } from "@/lib/channex-listing.server";
+import { galleryRefreshDecision } from "@/lib/airbnb.functions";
+
+// Formas da referência própria que um escritor pode encontrar guardada.
+const OWN_FORMS: Array<[string, string]> = [
+  ["storage://", canon(`${OWNER}/a.jpg`)],
+  ["sign sem token", sign(`${OWNER}/a.jpg`, "")],
+  ["public", `${ORIGIN}/storage/v1/object/public/property-images/${OWNER}/a.jpg`],
+];
+const PUB = { latitude: null, longitude: null, photos: [{ url: EXT }], detectedWifi: null } as never;
+const galleryOf = (cur: string[], hostHasPhotos = false) =>
+  (publicPropertyPatch(PUB, { gallery_images: cur }, {}, hostHasPhotos) as Record<string, unknown>)["gallery_images"];
+
+describe("H5.1-a caracterização dos escritores do anúncio (funções reais), por forma da referência", () => {
+  for (const [nome, own] of OWN_FORMS) {
+    it(`revisão diária de capa (${nome}): capa própria é preservada; galeria cheia não encolhe; vazia é preenchida`, () => {
+      expect(coverRefreshPatch({ hero_image_url: own, gallery_images: [own, EXT] }, "https://a0.muscache.com/im/new.jpg")).toEqual({});
+      expect(coverRefreshPatch({ hero_image_url: own, gallery_images: [] }, "https://a0.muscache.com/im/new.jpg")).toEqual({ gallery_images: ["https://a0.muscache.com/im/new.jpg"] });
+      // capa externa + galeria própria: capa do Airbnb pode atualizar (galeria com mais de uma foto não é tocada)
+      expect(coverRefreshPatch({ hero_image_url: EXT, gallery_images: [own, own] }, "https://a0.muscache.com/im/new.jpg")).toEqual({});
+      expect(coverRefreshPatch({ hero_image_url: EXT, gallery_images: [own] }, "https://a0.muscache.com/im/new.jpg")).toEqual({ hero_image_url: "https://a0.muscache.com/im/new.jpg" });
+    });
+    it(`complemento do anúncio público (${nome}): galeria própria ou mista nunca é trocada`, () => {
+      expect(galleryOf([own])).toBeUndefined();
+      expect(galleryOf([EXT, own])).toBeUndefined();
+      expect(galleryOf([own, EXT])).toBeUndefined();
+    });
+  }
+  it("galeria vazia ou só do Airbnb continua sendo preenchida/substituída pelo anúncio público", () => {
+    expect(galleryOf([])).toEqual([EXT]);
+    expect(galleryOf(["https://a0.muscache.com/im/old.jpg"])).toEqual([EXT]);
+    expect(galleryOf(["https://a0.muscache.com/im/old.jpg"], true)).toBeUndefined();
   });
-  it("presença: referência canônica conta como foto, igual às outras formas", () => {
-    for (const v of [canon(`${OWNER}/a.jpg`), sign(`${OWNER}/a.jpg`, ""), EXT]) expect(!!v).toBe(true);
+  it("PENDENTE DE DECISÃO DO TITULAR: a atualização periódica do anúncio hoje troca capa e galeria sempre que diferem, em qualquer forma", () => {
+    // Caracteriza o comportamento ATUAL (inalterado nesta fatia). Não é uma aprovação da regra.
+    for (const [, own] of OWN_FORMS) {
+      expect(galleryRefreshDecision([EXT], [own])).toBe("replace");
+      expect(galleryRefreshDecision([EXT], [EXT])).toBe("same");
+    }
+    expect(galleryRefreshDecision([], [EXT])).toBe("missing");
   });
-  it("fontes: W2 segue devolvendo URL de apresentação e nenhum escritor de capas cria URL de acesso nova", () => {
+});
+
+describe("H5.1-a fontes", () => {
+  it("W2 segue devolvendo URL de apresentação e o escritor só cria URL de acesso nova no ramo das mídias de acesso/logo", () => {
     const w2 = readFileSync("src/lib/airbnb-photos.server.ts", "utf8");
     expect(w2).toContain("createSignedUrl(path, 60)");
     const ed = readFileSync("src/lib/images/editor-images.server.ts", "utf8");
-    // A única construção de URL /object/sign/ no escritor é a das mídias de acesso e logo (ramo else).
     expect(ed.match(/object\/sign\/property-images\//g)?.length).toBe(1);
     expect(ed).toContain("storage://property-images/${parsed.path}");
   });

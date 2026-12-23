@@ -603,6 +603,14 @@ export const runImportFromAirbnb = createServerOnlyFn(async (data: ReturnType<ty
   });
 
 
+// Decisão pura da atualização periódica do anúncio (extraída sem mudar o comportamento, para teste de caracterização).
+// ATENÇÃO: hoje troca capa e galeria pelas do Airbnb sempre que diferem, sem olhar a forma da referência guardada.
+// Mudar isso é decisão do titular (regra de negócio), não ajuste técnico.
+export function galleryRefreshDecision(newGallery: string[], currentGallery: string[]): "missing" | "replace" | "same" {
+  if (newGallery.length === 0) return "missing";
+  return JSON.stringify(newGallery) !== JSON.stringify(currentGallery) ? "replace" : "same";
+}
+
 const FIELD_LABELS_AIRBNB: Record<string, string> = {
   name: "Nome",
   short_description: "Descrição curta",
@@ -738,9 +746,10 @@ export async function refreshStaleAirbnbListings(limit: number) {
 
       const newGallery = scraped.gallery_images.filter((u) => u.trim()).slice(0, 4);
       const currentGallery = (rowRec.gallery_images ?? []) as string[];
-      if (newGallery.length === 0) {
+      const galleryDecision = galleryRefreshDecision(newGallery, currentGallery);
+      if (galleryDecision === "missing") {
         if (!isEmptyValue(currentGallery)) noteMissing(FIELD_LABELS_AIRBNB.gallery_images);
-      } else if (JSON.stringify(newGallery) !== JSON.stringify(currentGallery)) {
+      } else if (galleryDecision === "replace") {
         patch.gallery_images = newGallery;
         patch.hero_image_url = newGallery[0];
         noteChanged(FIELD_LABELS_AIRBNB.gallery_images);
