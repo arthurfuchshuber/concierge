@@ -1,4 +1,4 @@
-import { callerFromPublicOg, parseImageReference, resolvePropertyImage, type ImageResolverPorts } from "./property-image-resolver.server";
+import { IMAGE_BUCKET, callerFromPublicOg, parseImageReference, resolvePropertyImage, type ImageResolverPorts } from "./property-image-resolver.server";
 
 // Rota de prévia social /og/g/<slug>. Toda decisão é refeita a cada pedido (nada vem do loader, de prova de
 // prévia nem de cache). Resposta de indisponibilidade é SEMPRE a mesma, sem motivo. O único lugar onde o link
@@ -69,6 +69,16 @@ export async function handleOgImageRequest(request: Request, rawSlug: string, de
     }
     if (target.protocol !== "https:" || target.origin !== deps.ports.supabaseOrigin) return notFound();
     if (!target.pathname.startsWith("/storage/v1/object/sign/") || !target.searchParams.get("token")) return notFound();
+    // O destino precisa ser exatamente o objeto autorizado no bucket de imagens (nao so "algum" caminho de assinatura).
+    const expectedPrefix = `/storage/v1/object/sign/${IMAGE_BUCKET}/`;
+    if (!target.pathname.startsWith(expectedPrefix)) return notFound();
+    let targetObject: string;
+    try {
+      targetObject = decodeURIComponent(target.pathname.slice(expectedPrefix.length));
+    } catch {
+      return notFound();
+    }
+    if (targetObject !== parsed.path) return notFound();
     return new Response(null, { status: 302, headers: { ...NO_STORE, Location: target.toString() } });
   } catch {
     return notFound();

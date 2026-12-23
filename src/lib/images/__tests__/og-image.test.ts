@@ -21,7 +21,7 @@ type S = {
   members: string[];
   idBySlug: string | null;
   signCalls: Array<{ paths: string[]; ttl: number }>;
-  signMode: "ok" | "throws" | "null" | "foreign" | "notoken";
+  signMode: "ok" | "throws" | "null" | "foreign" | "notoken" | "otherbucket" | "otherobject" | "traversal" | "badescape";
   loadThrows: boolean;
   slugThrows: boolean;
   rate: boolean;
@@ -69,7 +69,15 @@ const ports = (): ImageResolverPorts => ({
           ? `https://evil.example/storage/v1/object/sign/property-images/${path}?token=T`
           : s.signMode === "notoken"
             ? `${ORIGIN}/storage/v1/object/sign/property-images/${path}`
-            : `${ORIGIN}/storage/v1/object/sign/property-images/${path}?token=T`,
+            : s.signMode === "otherbucket"
+              ? `${ORIGIN}/storage/v1/object/sign/outro-bucket/${path}?token=T`
+              : s.signMode === "otherobject"
+                ? `${ORIGIN}/storage/v1/object/sign/property-images/${OWNER}/outra.jpg?token=T`
+                : s.signMode === "traversal"
+                  ? `${ORIGIN}/storage/v1/object/sign/property-images/${path}/../../outra.jpg?token=T`
+                  : s.signMode === "badescape"
+                    ? `${ORIGIN}/storage/v1/object/sign/property-images/%E0%A4%A?token=T`
+                    : `${ORIGIN}/storage/v1/object/sign/property-images/${path}?token=T`,
     }));
   },
   now: () => 1_000_000,
@@ -146,6 +154,10 @@ describe("rota /og/g/<slug>", () => {
       ["storage devolve nulo", () => { s.signMode = "null"; }],
       ["host assinado inesperado", () => { s.signMode = "foreign"; }],
       ["assinatura ausente", () => { s.signMode = "notoken"; }],
+      ["link de outro bucket", () => { s.signMode = "otherbucket"; }],
+      ["link de outro objeto do mesmo bucket", () => { s.signMode = "otherobject"; }],
+      ["link com caminho relativo escapando", () => { s.signMode = "traversal"; }],
+      ["link com codificacao invalida", () => { s.signMode = "badescape"; }],
     ];
     const outs: unknown[][] = [];
     for (const [, mut] of cases) {
