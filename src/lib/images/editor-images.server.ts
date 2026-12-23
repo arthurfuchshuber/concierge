@@ -13,6 +13,10 @@ import { openHandle, sealHandle } from "./editor-image-handles.server";
 
 export const EDITOR_IMAGE_FIELDS = ["hero_image_url", "gallery_images", "theme_images"] as const;
 export type EditorImageField = (typeof EDITOR_IMAGE_FIELDS)[number];
+// Mídias de acesso e logo: seguem na assinatura legada (lista fechada de gravação), mas com o mesmo cuidado de preservação.
+export const LEGACY_EDITOR_FIELDS = ["checkin_media", "gate_media", "lock_media", "brand_logo_url"] as const;
+export const RECONCILED_FIELDS = [...EDITOR_IMAGE_FIELDS, ...LEGACY_EDITOR_FIELDS] as const;
+export type ReconciledField = (typeof RECONCILED_FIELDS)[number];
 
 const FRAGMENT_RE = /#h5=([A-Za-z0-9_-]+)$/;
 const UNAVAILABLE_RE = /^h5img:([A-Za-z0-9_-]+)$/;
@@ -113,16 +117,16 @@ export async function presentEditorImages<T extends Record<string, unknown>>(
   return out as T;
 }
 
-type Stored = { hero_image_url: unknown; gallery_images: unknown; theme_images: unknown };
+type Stored = Record<string, unknown>;
 
 // Resolve os valores que o formulário enviou para as referências que vão ao banco. Tudo é decidido ANTES de qualquer
 // gravação: um item inválido ou em conflito derruba a operação inteira. Campo ausente (undefined) não é tocado.
 export function reconcileEditorImages(
-  incoming: Partial<Record<EditorImageField, unknown>>,
+  incoming: Partial<Record<ReconciledField, unknown>>,
   deps: { userId: string; propertyId: string; stored: Stored; allowedOwners: readonly string[]; origin: string; now: number },
-): Partial<Record<EditorImageField, unknown>> {
-  const out: Partial<Record<EditorImageField, unknown>> = {};
-  for (const f of EDITOR_IMAGE_FIELDS) {
+): Partial<Record<ReconciledField, unknown>> {
+  const out: Partial<Record<ReconciledField, unknown>> = {};
+  for (const f of RECONCILED_FIELDS) {
     if (incoming[f] === undefined) continue;
     const storedLeaves: Leaf[] = [];
     collectLeaves(deps.stored[f], [f], storedLeaves);
@@ -183,11 +187,53 @@ function pgTextArray(a: readonly string[]): string {
   return `{${a.map((x) => `"${x.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`).join(",")}}`;
 }
 
-export function imageWriteGuards(stored: Stored, fields: readonly EditorImageField[]): ImageWriteGuard[] {
+export function imageWriteGuards(stored: Stored, fields: readonly ReconciledField[]): ImageWriteGuard[] {
   return fields.map((f): ImageWriteGuard => {
     const v = stored[f];
-    if (f === "hero_image_url") return v == null ? { col: f, op: "is", value: null } : { col: f, op: "eq", value: String(v) };
+    if (f === "hero_image_url" || f === "brand_logo_url") return v == null ? { col: f, op: "is", value: null } : { col: f, op: "eq", value: String(v) };
     if (f === "gallery_images") return { col: f, op: "eq", value: pgTextArray(Array.isArray(v) ? (v as string[]) : []) };
     return { col: f, op: "eq", value: JSON.stringify(v ?? {}) };
   });
+}
+
+// LEITURA das mídias de acesso e do logo (e de qualquer outra coluna fora das capas) pela assinatura legada, FECHADA: referência
+// de bucket que não virou link assinado (falha do Storage, resposta parcial, pasta fora de dono/membros) nunca sai crua nem
+// vira vazio; sai como `h5img:<alça>`, que o salvamento troca de volta pela referência guardada.
+export async function presentLegacyEditorFields(
+  legacy: Record<string, unknown>,
+  deps: { userId: string; propertyId: string; origin: string; now: number; sign: (v: Record<string, unknown>) => Promise<Record<string, unknown>> },
+): Promise<Record<string, unknown>> {
+  let signed: Record<string, unknown>;
+  try {
+    signed = await deps.sign(legacy);
+  } catch {
+    // silent — falha do Storage: tudo que for de bucket vira indisponível
+    signed = legacy;
+  }
+  const out: Record<string, unknown> = { ...signed };
+  for (const key of Object.keys(legacy)) {
+    const leaves: Leaf[] = [];
+    collectLeaves(legacy[key], [key], leaves);
+    const repl = new Map<string, string | null>();
+    const seen = new Map<string, number>();
+    const totals = new Map<string, number>();
+    const bucket = leaves.filter((l) => parseImageReference(l.value, deps.origin)?.kind === "storage");
+    for (const l of bucket) totals.set(`${identity(l.value, deps.origin)}`, (totals.get(`${identity(l.value, deps.origin)}`) ?? 0) + 1);
+    const after: Leaf[] = [];
+    collectLeaves(signed[key], [key], after);
+    const at = new Map(after.map((a) => [JSON.stringify(a.path), a.value]));
+    for (const l of bucket) {
+      const idn = `${identity(l.value, deps.origin)}`;
+      const n = seen.get(idn) ?? 0;
+      seen.set(idn, n + 1);
+      const got = at.get(JSON.stringify(l.path));
+      if (typeof got === "string" && got !== l.value && /[?&]token=/.test(got)) {
+        repl.set(JSON.stringify(l.path), got);
+        continue;
+      }
+      repl.set(JSON.stringify(l.path), `h5img:${sealHandle({ userId: deps.userId, propertyId: deps.propertyId }, key, l.value, deps.now, n, totals.get(idn) ?? 1)}`);
+    }
+    if (bucket.length > 0) out[key] = rebuild(legacy[key], [key], repl);
+  }
+  return out;
 }

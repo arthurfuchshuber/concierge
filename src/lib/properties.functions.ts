@@ -127,27 +127,27 @@ const PropertyInput = z.object({
   checkout_instructions: z.string().max(3000).optional().nullable(),
   house_rules: z.string().max(3000).optional().nullable(),
   checkin_media: z.array(z.object({
-    url: HttpsUrlRequired,
+    url: EditorImageUrlRequired,
     type: z.enum(["image", "video"]),
-  })).max(8).default([]),
+  })).max(8).optional(),
   gate_instructions: z.string().max(3000).optional().nullable(),
   gate_media: z.array(z.object({
-    url: HttpsUrlRequired,
+    url: EditorImageUrlRequired,
     type: z.enum(["image", "video"]),
-  })).max(8).default([]),
+  })).max(8).optional(),
   gate_video_url: HttpsUrl,
   lock_instructions: z.string().max(3000).optional().nullable(),
   lock_media: z.array(z.object({
-    url: HttpsUrlRequired,
+    url: EditorImageUrlRequired,
     type: z.enum(["image", "video"]),
-  })).max(8).default([]),
+  })).max(8).optional(),
   lock_video_url: HttpsUrl,
   wifi_ssid: z.string().max(64).optional().nullable(),
   wifi_password: z.string().max(64).optional().nullable(),
   host_name: z.string().max(120).optional().nullable(),
   host_phone: z.string().max(40).optional().nullable(),
   brand_name: z.string().max(120).optional().nullable(),
-  brand_logo_url: HttpsUrl,
+  brand_logo_url: EditorImageUrl,
   access_mode: z.enum(["public", "pin"]).default("public"),
   pin_code: z.string().max(20).optional().nullable(),
   pin_expires_at: z.string().datetime().optional().nullable(),
@@ -764,10 +764,17 @@ export const runGetMyProperty = createServerOnlyFn(async (data: ReturnType<typeo
     } catch {
       /* silent — sem a lista de membros, só a pasta do dono */
     }
-    // Todo campo que não é capa passa pela assinatura legada com prefixos do dono e membros (como antes, só que mais
-    // restrita): nenhuma coluna do registro devolve referência crua de bucket, inclusive as que forem criadas depois.
+    // Todo campo que não é capa passa pela assinatura legada com prefixos do dono e membros; o que não virar link assinado
+    // sai como foto indisponível (nunca crua, nunca vazia).
+    const { presentLegacyEditorFields } = await import("@/lib/images/editor-images.server");
     const legacy = legacyEditorFields(row);
-    const legacySigned = await signPropertyImages(context.supabase, legacy, { ttlSeconds: TEAM_TTL_SECONDS, allowedOwnerPrefixes: prefixes });
+    const legacySigned = await presentLegacyEditorFields(legacy, {
+      userId: context.userId,
+      propertyId: data.id,
+      origin: ports.supabaseOrigin,
+      now: Date.now(),
+      sign: (v) => signPropertyImages(context.supabase, v, { ttlSeconds: TEAM_TTL_SECONDS, allowedOwnerPrefixes: prefixes }),
+    });
     const presented = await presentEditorImages({ ...row, ...legacySigned }, { userId: context.userId, ports });
     const property = presented as typeof p.data;
     return {
@@ -881,13 +888,13 @@ export const runUpsertProperty = createServerOnlyFn(async (data: ReturnType<type
     if (!curation) {
       // H5.2 Onda 4: fotos do editor. A alça devolve a referência original (nunca URL temporária) e uma foto
       // alterada por outra pessoa depois da leitura recusa a gravação inteira, sem apagar nem sobrescrever.
-      const imageKeys = ["hero_image_url", "gallery_images", "theme_images"] as const;
+      const imageKeys = ["hero_image_url", "gallery_images", "theme_images", "checkin_media", "gate_media", "lock_media", "brand_logo_url"] as const;
       if (imageKeys.some((k) => propertyData[k] !== undefined)) {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { createImageResolverPorts } = await import("@/lib/images/property-image-ports.server");
         const { reconcileEditorImages, EditorImageError } = await import("@/lib/images/editor-images.server");
         const ports = createImageResolverPorts(supabaseAdmin as never, { supabaseOrigin: new URL(process.env.SUPABASE_URL ?? "").origin });
-        const cur = await supabaseAdmin.from("properties").select("owner_id, hero_image_url, gallery_images, theme_images").eq("id", propertyId).maybeSingle();
+        const cur = await supabaseAdmin.from("properties").select("owner_id, hero_image_url, gallery_images, theme_images, checkin_media, gate_media, lock_media, brand_logo_url").eq("id", propertyId).maybeSingle();
         if (cur.error || !cur.data) throw new Error("Não foi possível salvar as fotos. Recarregue a página e tente de novo.");
         let members: readonly string[] = [];
         try {
@@ -897,7 +904,7 @@ export const runUpsertProperty = createServerOnlyFn(async (data: ReturnType<type
         }
         try {
           const fixed = reconcileEditorImages(
-            { hero_image_url: propertyData.hero_image_url, gallery_images: propertyData.gallery_images, theme_images: propertyData.theme_images },
+            Object.fromEntries(imageKeys.map((k) => [k, propertyData[k]])),
             {
               userId,
               propertyId,

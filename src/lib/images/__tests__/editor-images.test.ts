@@ -3,7 +3,7 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { presentEditorImages, reconcileEditorImages, handleOf, imageWriteGuards, legacyEditorFields, EditorImageError } from "../editor-images.server";
+import { presentEditorImages, reconcileEditorImages, handleOf, imageWriteGuards, legacyEditorFields, presentLegacyEditorFields, EditorImageError } from "../editor-images.server";
 import { openHandle, sealHandle } from "../editor-image-handles.server";
 import type { ImageResolverPorts } from "../property-image-resolver.server";
 
@@ -246,9 +246,80 @@ describe("O-L3 select(*): nenhuma coluna devolve referência crua de bucket", ()
     const legacy = Object.keys(legacyEditorFields(fake));
     for (const c of cols) expect(["hero_image_url", "gallery_images", "theme_images"].includes(c) || legacy.includes(c)).toBe(true);
   });
+  it("o leitor devolve o legado SÓ por presentLegacyEditorFields (nunca o resultado cru do assinador)", () => {
+    const src = readFileSync("src/lib/properties.functions.ts", "utf8");
+    const body = src.slice(src.indexOf("export const runGetMyProperty"), src.indexOf("const SavePropertyInput"));
+    expect(body).toContain("presentLegacyEditorFields(legacy");
+    expect(body).not.toMatch(/\.\.\.legacySigned\b[^}]*signPropertyImages/);
+    expect(body).not.toContain("const legacySigned = await signPropertyImages");
+  });
   it("o leitor usa legacyEditorFields no registro inteiro (sem lista parcial)", () => {
     const src = readFileSync("src/lib/properties.functions.ts", "utf8");
     expect(src).toContain("const legacy = legacyEditorFields(row);");
     expect(src).not.toContain("GUIDE_LEGACY_SIGNED_FIELDS");
+  });
+});
+
+describe("O-L3 mídias legadas fail-closed", () => {
+  const media = (...f: string[]) => f.map((x) => ({ url: canon(OWNER, x), type: "image" }));
+  const base = () => ({ checkin_media: media("a.jpg", "b.jpg"), gate_media: media("c.jpg"), lock_media: [], brand_logo_url: EXT, nota: "texto" });
+  const run = (sign: (v: Record<string, unknown>) => Promise<Record<string, unknown>>) =>
+    presentLegacyEditorFields(base(), { userId: U, propertyId: "p1", origin: ORIGIN, now: NOW, sign });
+  const signed = (p: string) => `${ORIGIN}/storage/v1/object/sign/property-images/${p}?token=T`;
+  const walk = (o: unknown, out: string[] = []): string[] => {
+    if (typeof o === "string") out.push(o);
+    else if (Array.isArray(o)) o.forEach((x) => walk(x, out));
+    else if (o && typeof o === "object") Object.values(o).forEach((x) => walk(x, out));
+    return out;
+  };
+  const raw = (o: unknown) => walk(o).filter((v) => /storage:\/\/|\/object\/(public|authenticated)\//.test(v) || (/\/object\/sign\//.test(v) && !/token=/.test(v)));
+  it("falha global do Storage (lança), data nula (devolve o original) e resposta parcial: nada cru, nada vazio", async () => {
+    const cases: Array<(v: Record<string, unknown>) => Promise<Record<string, unknown>>> = [
+      async () => {
+        throw new Error("storage fora");
+      },
+      async (v) => v,
+      async (v) => JSON.parse(JSON.stringify(v).replace(canon(OWNER, "a.jpg"), signed(`${OWNER}/a.jpg`))),
+      async (v) => JSON.parse(JSON.stringify(v).replace(canon(OWNER, "c.jpg"), "null").replace('"null"', "null")),
+      async (v) => JSON.parse(JSON.stringify(v).replace(canon(OWNER, "a.jpg"), `${ORIGIN}/storage/v1/object/public/property-images/${OWNER}/a.jpg`)),
+    ];
+    for (const sign of cases) {
+      const out = await run(sign);
+      expect(raw(out)).toEqual([]);
+      const all = walk(out);
+      expect(all).toContain(EXT);
+      expect(all).toContain("texto");
+      const urls = [...(out.checkin_media as { url: unknown }[]), ...(out.gate_media as { url: unknown }[])].map((m) => m.url);
+      expect(urls.every((u) => typeof u === "string" && (/^h5img:/.test(u as string) || /token=/.test(u as string)))).toBe(true);
+    }
+  });
+  it("o link assinado de verdade passa; o indisponível volta ao original ao salvar", async () => {
+    const out = await run(async (v) => JSON.parse(JSON.stringify(v).replace(canon(OWNER, "a.jpg"), signed(`${OWNER}/a.jpg`))));
+    const m = out.checkin_media as { url: string }[];
+    expect(m[0].url).toMatch(/token=T/);
+    expect(m[1].url).toMatch(/^h5img:/);
+    const stored = { checkin_media: media("a.jpg", "b.jpg"), gate_media: media("c.jpg"), lock_media: [], brand_logo_url: EXT };
+    const fixed = reconcileEditorImages({ checkin_media: m, gate_media: out.gate_media, brand_logo_url: out.brand_logo_url }, deps(rec(), { stored })) as Record<string, unknown>;
+    expect(fixed.checkin_media).toEqual(media("a.jpg", "b.jpg"));
+    expect(fixed.gate_media).toEqual(media("c.jpg"));
+    expect(fixed.brand_logo_url).toBe(EXT);
+  });
+  it("pasta fora de dono/membros (assinador devolve null) também vira indisponível e é preservada ao salvar", async () => {
+    const legacy = { checkin_media: [{ url: canon("ex-membro", "z.jpg"), type: "image" }] };
+    const out = await presentLegacyEditorFields(legacy, { userId: U, propertyId: "p1", origin: ORIGIN, now: NOW, sign: async () => ({ checkin_media: [{ url: null, type: "image" }] }) });
+    expect((out.checkin_media as { url: string }[])[0].url).toMatch(/^h5img:/);
+    const fixed = reconcileEditorImages({ checkin_media: out.checkin_media }, deps(rec(), { stored: legacy })) as Record<string, unknown>;
+    expect(fixed.checkin_media).toEqual(legacy.checkin_media);
+  });
+  it("mídia de acesso ausente no envio não é tocada; marcador adulterado é recusado", () => {
+    expect(reconcileEditorImages({}, deps(rec()))).toEqual({});
+    expect(() => reconcileEditorImages({ gate_media: [{ url: "h5img:AAAAAAAAAAAAAAAAAAAAAAAA", type: "image" }] }, deps(rec(), { stored: { gate_media: media("c.jpg") } }))).toThrow(EditorImageError);
+  });
+  it("o schema aceita o marcador nas mídias e no logo e não tem default nas mídias", () => {
+    const src = readFileSync("src/lib/properties.functions.ts", "utf8");
+    const sch = src.slice(src.indexOf("checkin_media: z.array"), src.indexOf("access_mode: z.enum"));
+    expect(sch.match(/url: EditorImageUrlRequired/g)?.length).toBe(3);
+    expect(sch).toContain("brand_logo_url: EditorImageUrl,");
+    expect(sch).not.toMatch(/_media: z\.array[\s\S]*?\.default\(\[\]\)/);
   });
 });
