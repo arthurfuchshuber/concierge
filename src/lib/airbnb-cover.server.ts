@@ -32,6 +32,19 @@ export async function fetchListingCover(listingId: string): Promise<string | nul
   return extractCoverFromHtml(await res.text());
 }
 
+// Decisão pura da revisão diária (extraída sem mudar o comportamento, para teste): capa enviada à mão (armazenamento do
+// sistema) é preservada; galeria cheia nunca encolhe.
+export function coverRefreshPatch(
+  p: { hero_image_url: string | null; gallery_images: string[] | null },
+  cover: string,
+): Record<string, unknown> {
+  const patch: Record<string, unknown> = {};
+  const heroFromAirbnb = !p.hero_image_url || /muscache\.com\//.test(p.hero_image_url);
+  if (heroFromAirbnb && p.hero_image_url !== cover && (p.gallery_images ?? []).length <= 1) patch["hero_image_url"] = cover;
+  if (!(p.gallery_images ?? []).filter(Boolean).length) patch["gallery_images"] = [cover];
+  return patch;
+}
+
 /** Revisão diária: atualiza a capa (vinda do Airbnb) dos imóveis com anúncio; galeria só se estiver vazia. */
 export async function refreshAllListingCovers(): Promise<{ checked: number; updated: number; failed: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -53,11 +66,7 @@ export async function refreshAllListingCovers(): Promise<{ checked: number; upda
     }
     cover ??= p.hero_image_url ?? p.gallery_images?.[0] ?? null;
     if (!cover) continue;
-    const patch: Record<string, unknown> = {};
-    // Capa enviada à mão (armazenamento do sistema) é preservada; galeria cheia nunca encolhe.
-    const heroFromAirbnb = !p.hero_image_url || /muscache\.com\//.test(p.hero_image_url);
-    if (heroFromAirbnb && p.hero_image_url !== cover && (p.gallery_images ?? []).length <= 1) patch["hero_image_url"] = cover;
-    if (!(p.gallery_images ?? []).filter(Boolean).length) patch["gallery_images"] = [cover];
+    const patch = coverRefreshPatch(p, cover);
     if (!Object.keys(patch).length) continue;
     const { error } = await supabaseAdmin.from("properties").update(patch as never).eq("id", p.id);
     if (!error) updated++;

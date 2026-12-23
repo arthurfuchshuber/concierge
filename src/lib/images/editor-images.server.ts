@@ -170,8 +170,21 @@ export function reconcileEditorImages(
           continue;
         }
         if (!deps.allowedOwners.includes(parsed.path.split("/")[0])) throw fail("forbidden");
-        const safePath = parsed.path.split("/").map(encodeURIComponent).join("/");
-        repl.set(JSON.stringify(l.path), `${deps.origin}/storage/v1/object/sign/property-images/${safePath}`);
+        // H5.1-a: capas (hero, galeria, temas) gravam a referência canônica, nunca URL de acesso. As mídias de acesso e o logo
+        // ficam como antes (URL sem token) até o contrato rev 2.5, porque têm leitores próprios.
+        if ((EDITOR_IMAGE_FIELDS as readonly string[]).includes(f)) {
+          repl.set(JSON.stringify(l.path), `storage://property-images/${parsed.path}`);
+        } else {
+          const safePath = parsed.path.split("/").map(encodeURIComponent).join("/");
+          repl.set(JSON.stringify(l.path), `${deps.origin}/storage/v1/object/sign/property-images/${safePath}`);
+        }
+        continue;
+      }
+      // Valor que não é nossa foto nem referência reconhecida: se parece URL de Storage ou carrega token, só passa se for
+      // idêntico ao que já está guardado (preservação); valor novo assim é recusado, nunca gravado.
+      if (parsed === null && /^https?:\/\//i.test(l.value) && (/\/storage\/v1\/object\//i.test(l.value) || /[?&]token=/i.test(l.value))) {
+        const keptAsIs = storedLeaves.some((s) => s.value === l.value && leafField(s.path) === field);
+        if (!keptAsIs) throw fail("invalid");
       }
     }
     out[f] = rebuild(incoming[f], [f], repl);
