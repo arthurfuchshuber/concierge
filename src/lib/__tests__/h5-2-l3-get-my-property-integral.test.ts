@@ -7,11 +7,14 @@ const OWNER = "owner-a";
 const MEMBER = "member-1";
 const USER = "user-1";
 const pub = (o: string, f: string) => `${ORIGIN}/storage/v1/object/public/property-images/${o}/${f}`;
+const auth = (o: string, f: string) => `${ORIGIN}/storage/v1/object/authenticated/property-images/${o}/${f}`;
+const bare = (o: string, f: string) => `${ORIGIN}/storage/v1/object/sign/property-images/${o}/${f}?download=1&t=2`;
 const EXT = "https://a0.muscache.com/im/pictures/abc.jpg";
 
 const state = vi.hoisted(() => ({
   mode: "ok" as "ok" | "throws" | "error" | "null" | "partial",
-  adminMode: "ok" as "ok" | "throws",
+  enforce: [] as Array<[string, string, unknown]>,
+  denyEnforce: false,
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -23,18 +26,23 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/permissions/permission.enforce.server", () => ({ enforce: async () => undefined }));
+vi.mock("@/lib/permissions/permission.enforce.server", () => ({
+  enforce: async (user: string, perm: string, ctx: unknown) => {
+    state.enforce.push([user, perm, ctx]);
+    if (state.denyEnforce) throw new Error("sem permissão");
+  },
+}));
 
 const row = () => ({
   id: "p1",
   owner_id: OWNER,
   name: "Casa",
   hero_image_url: `storage://property-images/${OWNER}/h.jpg`,
-  gallery_images: [pub(OWNER, "g1.jpg"), EXT],
-  theme_images: { faq: pub(OWNER, "f.jpg") },
+  gallery_images: [pub(OWNER, "g1.jpg"), EXT, auth(OWNER, "g2.jpg")],
+  theme_images: { faq: pub(OWNER, "f.jpg"), explore: `storage://property-images/${OWNER}/e.jpg` },
   checkin_media: [{ url: pub(OWNER, "a.jpg"), type: "image" }, { url: pub(MEMBER, "b.jpg"), type: "image" }],
-  gate_media: [{ url: pub("ex-membro", "c.jpg"), type: "image" }],
-  lock_media: [],
+  gate_media: [{ url: pub("ex-membro", "c.jpg"), type: "image" }, { url: bare(OWNER, "c2.jpg"), type: "image" }],
+  lock_media: [{ url: pub(OWNER, "l.jpg"), type: "image" }],
   brand_logo_url: pub(OWNER, "logo.png"),
   gate_video_url: EXT,
   foto_extra_futura: pub(OWNER, "x.jpg"),
@@ -80,6 +88,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 
 beforeEach(() => {
   state.mode = "ok";
+  state.denyEnforce = false;
   process.env["SUPABASE_URL"] = ORIGIN;
   process.env["SUPABASE_SERVICE_ROLE_KEY"] = "teste-chave-local";
 });
@@ -91,7 +100,15 @@ async function call() {
     { userId: USER, supabase: userClient() },
   );
 }
-const leaks = (o: unknown) => JSON.stringify(o).match(/storage:\/\/|\/object\/public\/|\/object\/authenticated\/|\/object\/sign\/[^"?]*"/g) ?? [];
+// Toda string da resposta: nenhuma referência de bucket crua (storage://, public, authenticated, sign sem token em qualquer query).
+const strings = (o: unknown, out: string[] = []): string[] => {
+  if (typeof o === "string") out.push(o);
+  else if (Array.isArray(o)) o.forEach((x) => strings(x, out));
+  else if (o && typeof o === "object") Object.values(o).forEach((x) => strings(x, out));
+  return out;
+};
+const leaks = (o: unknown) =>
+  strings(o).filter((v) => /^storage:\/\//.test(v) || /\/object\/(public|authenticated)\//.test(v) || (/\/object\/sign\//.test(v) && !/[?&]token=/.test(v)));
 
 describe("getMyProperty integral: nenhuma referência crua de bucket chega ao cliente", () => {
   for (const mode of ["ok", "throws", "error", "null", "partial"] as const) {
@@ -106,6 +123,35 @@ describe("getMyProperty integral: nenhuma referência crua de bucket chega ao cl
       expect(mid).not.toMatch(/"url":null|^\[null|,null[,\]]/);
     });
   }
+  it("exige imoveis.editor.read do usuário e do imóvel; sem permissão nada é lido", async () => {
+    state.enforce.length = 0;
+    await call();
+    expect(state.enforce[0]).toEqual([USER, "imoveis.editor.read", { propertyId: "p1" }]);
+    state.denyEnforce = true;
+    await expect(call()).rejects.toThrow();
+    state.denyEnforce = false;
+  });
+  it("em falha global: hero, galeria, temas, mídias, logo e coluna futura viram h5img por item, sem sumir nem esvaziar", async () => {
+    state.mode = "throws";
+    const { property } = await call();
+    const hdl = (v: unknown) => expect(String(v)).toMatch(/^h5img:/);
+    hdl(property.hero_image_url);
+    const g = property.gallery_images as string[];
+    expect(g).toHaveLength(3);
+    hdl(g[0]);
+    expect(g[1]).toBe(EXT);
+    hdl(g[2]);
+    const th = property.theme_images as Record<string, string>;
+    hdl(th.faq);
+    hdl(th.explore);
+    for (const k of ["checkin_media", "gate_media", "lock_media"]) {
+      const m = property[k] as { url: string }[];
+      expect(m.length).toBe(k === "lock_media" ? 1 : 2);
+      m.forEach((x) => hdl(x.url));
+    }
+    hdl(property.brand_logo_url);
+    hdl(property.foto_extra_futura);
+  });
   it("em sucesso, links assinados com token e pasta de ex-membro só como indisponível", async () => {
     const { property } = await call();
     expect(String(property.hero_image_url)).toMatch(/token=T#h5=/);
