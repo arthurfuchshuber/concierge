@@ -3,6 +3,7 @@
 import { compareArrivalRowsServer } from "@/lib/arrival-order";
 import type { ArrivalRow } from "@/lib/dashboard-arrival-types";
 import { liveDateOverride } from "@/lib/arrival-date-base";
+import { complementItems, type LocationComplementInput } from "@/lib/property-location";
 import {
   addSeen,
   hasSeen,
@@ -403,7 +404,7 @@ export async function buildArrivalRows(
       memo<any>("props", () => context.supabase
         .from("properties")
         .select(
-          "id, name, address, owner_contact_id, maps_url, garage_maps_url, lat, lng, wifi_ssid, wifi_password, lock_code, gate_code, checkin_time, checkin_time_max, checkout_time, checkout_time_min, cleaning_price_normal_cents, cleaning_price_full_cents",
+          "id, name, address, owner_contact_id, maps_url, garage_maps_url, lat, lng, wifi_ssid, wifi_password, lock_code, gate_code, checkin_time, checkin_time_max, checkout_time, checkout_time_min, cleaning_price_normal_cents, cleaning_price_full_cents, address_note, checkin_instructions, checkin_media, in_condominium, apartment_number, apartment_floor, parking_spots, has_elevator",
         )
         .in("id", propIds)),
       memo<any>("statuses", () => context.supabase
@@ -522,6 +523,8 @@ export async function buildArrivalRows(
         lng: number | null;
         hasPasswords: boolean;
         hasAccessInfo: boolean;
+        /** O guia digital tem dado na aba Chegada? Sem dado, "Leu as instruções" não se aplica. */
+        hasInstructions: boolean;
         accessCodes: Array<"lock" | "gate">;
         /** Valores dos códigos (fechadura/portão) — só para reconhecer entrega no chat. */
         codeValues: string[];
@@ -552,7 +555,10 @@ export async function buildArrivalRows(
       checkout_time_min: string | null;
       cleaning_price_normal_cents: number | null;
       cleaning_price_full_cents: number | null;
-    }>) {
+      address_note: string | null;
+      checkin_instructions: string | null;
+      checkin_media: unknown;
+    } & LocationComplementInput>) {
       propMap.set(p.id, {
         name: p.name,
         ownerName: p.owner_contact_id ? (ownerNameById.get(p.owner_contact_id) ?? null) : null,
@@ -565,6 +571,14 @@ export async function buildArrivalRows(
         lng: p.lng,
         // Senha de ACESSO ao imóvel = fechadura/portão (Wi-Fi não conta aqui).
         hasPasswords: !!(p.lock_code?.trim() || p.gate_code?.trim()),
+        hasInstructions: !!(
+          p.address?.trim() ||
+          p.maps_url?.trim() ||
+          p.address_note?.trim() ||
+          p.checkin_instructions?.trim() ||
+          (Array.isArray(p.checkin_media) && p.checkin_media.length > 0) ||
+          complementItems(p).length > 0
+        ),
         // Chave do card "Em Limpeza" (30/09/2026): aqui o Wi-Fi CONTA — é
         // informação de chegada da equipe, não só senha de acesso.
         hasAccessInfo: !!(p.lock_code?.trim() || p.gate_code?.trim() || p.wifi_ssid?.trim() || p.wifi_password?.trim()),
@@ -1105,6 +1119,7 @@ export async function buildArrivalRows(
         lng: p?.lng ?? null,
         hasPasswords: !!p?.hasPasswords,
         hasAccessInfo: !!p?.hasAccessInfo,
+        hasInstructions: !!p?.hasInstructions,
         openedCheckin: hasSeen(openedCheckin, l.property_id, l.guest_name, l.guest_phone),
         openedGuide: hasSeen(openedGuide, l.property_id, l.guest_name, l.guest_phone),
         readInstructions: resolveReadInstructions({
@@ -1239,6 +1254,7 @@ export async function buildArrivalRows(
         lng: p?.lng ?? null,
         hasPasswords: !!p?.hasPasswords,
         hasAccessInfo: !!p?.hasAccessInfo,
+        hasInstructions: !!p?.hasInstructions,
         openedCheckin: matchedLog ? hasSeen(openedCheckin, matchedLog.property_id, matchedLog.guest_name, matchedLog.guest_phone) : false,
         openedGuide: matchedLog ? hasSeen(openedGuide, matchedLog.property_id, matchedLog.guest_name, matchedLog.guest_phone) : false,
         readInstructions: resolveReadInstructions({

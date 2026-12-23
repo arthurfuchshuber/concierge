@@ -35,6 +35,8 @@ export type ArrivalRow = {
    * porque só a esteira do Kanban (`arrival-board.server.ts`) preenche.
    */
   hasAccessInfo?: boolean;
+  /** Guia digital com dado na aba Chegada; sem isso a etiqueta "Não leu as instruções" não aparece. Opcional: só a esteira do Kanban preenche. */
+  hasInstructions?: boolean;
   openedCheckin: boolean;
   openedGuide: boolean;
   readInstructions: boolean;
