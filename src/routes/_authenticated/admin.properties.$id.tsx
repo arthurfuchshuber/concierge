@@ -118,6 +118,16 @@ import { SectionTopLineBar, type SectionTopLine } from "@/components/editor/Sect
 import { Smartphone, Monitor } from "lucide-react";
 import { useRestorableState } from "@/lib/window-restore";
 
+// H5.2 Onda 4: foto que o servidor não conseguiu liberar chega como `h5img:<alça>`; é só aviso, nunca some do cadastro.
+function hasUnavailableImage(p: {
+  hero_image_url?: string | null;
+  gallery_images?: string[];
+  theme_images?: Record<string, string | null | undefined>;
+}): boolean {
+  const all = [p.hero_image_url, ...(p.gallery_images ?? []), ...Object.values(p.theme_images ?? {})];
+  return all.some((u) => typeof u === "string" && u.startsWith("h5img:"));
+}
+
 export const Route = createFileRoute("/_authenticated/admin/properties/$id")({
   // Imóveis só nascem pela importação da conta conectada (19/10/2026):
   // a criação manual ("new") foi desativada e volta para Proprietários.
@@ -1451,7 +1461,9 @@ function PropertyEditor() {
         {/* CABEÇALHO DE CAPA DO IMÓVEL (regra de 02/12/2026; mockup "Editar Guia", 03/12/2026). */}
         <PropertyCover
           asPage
-          urls={[form.property.hero_image_url, ...form.property.gallery_images]}
+          urls={[form.property.hero_image_url, ...form.property.gallery_images].filter(
+            (u) => !(typeof u === "string" && u.startsWith("h5img:")),
+          )}
           eyebrow="Editar Guia"
           title={form.property.name || "Sem título"}
           sub={currentOwner?.name}
@@ -1460,6 +1472,11 @@ function PropertyEditor() {
         />
 
         <div className="flex flex-col gap-[var(--ds-grid-gap)] px-[14px] pt-2.5 lg:px-0 lg:pt-[var(--ds-grid-gap)]">
+          {hasUnavailableImage(form.property) ? (
+            <EditorNotice tone="amber" icon={Lock}>
+              Uma ou mais fotos estão temporariamente indisponíveis. Elas continuam salvas e não serão apagadas ao salvar.
+            </EditorNotice>
+          ) : null}
           {readOnly ? (
             <EditorNotice tone="amber" icon={Lock}>
               Você tem acesso apenas para visualizar este guia. A edição está bloqueada.
