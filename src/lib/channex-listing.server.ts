@@ -506,6 +506,9 @@ export function publicFacts(p: PublicListing): Fact[] {
   if (p.checkoutTasks?.length) out.push({ key: "tarefas_checkout", title: "Antes do checkout (anúncio Airbnb)", content: p.checkoutTasks.map((t) => `• ${t}`).join("\n") });
   const selos = [
     p.isGuestFavorite ? "Anúncio é Preferido dos hóspedes" : null,
+    p.rating != null ? `Nota média geral: ${p.rating.toFixed(2).replace(".", ",")} de 5` : null,
+    p.reviewCount != null ? `Total de avaliações: ${p.reviewCount}` : null,
+    ...(p.ratingDistribution ?? []).map((d) => `Avaliações com ${d.stars} ${d.stars === 1 ? "estrela" : "estrelas"}: ${Math.round(d.percentage)}%`),
     ...(p.categoryRatings ?? []).map((r) => `Nota de ${r.category}: ${r.rating}`),
   ].filter(Boolean);
   if (selos.length) out.push({ key: "selos_anuncio", title: "Selos e notas do anúncio (Airbnb)", content: selos.join("\n") });
@@ -633,6 +636,8 @@ export async function applyListingToProperty(args: {
     if (pb.roomsBeds?.length) patch["airbnb_rooms_beds"] = pb.roomsBeds.slice(0, 30);
     if (pb.houseRules) patch["airbnb_house_rules"] = pb.houseRules.slice(0, 10_000);
     if (pb.safety) patch["airbnb_safety_info"] = pb.safety.slice(0, 5_000);
+    // Nota média geral: o anúncio é soberano; anúncio sem nota visível não apaga a já salva.
+    if (pb.rating != null) patch["airbnb_rating"] = Math.round(pb.rating * 100) / 100;
     if (pb.spaceType) patch["short_description"] = pb.spaceType.slice(0, 200);
     patch["airbnb_listing_last_synced_at"] = new Date().toISOString();
   }

@@ -11,6 +11,8 @@ export type PublicPhoto = { url: string; room: string | null; caption: string | 
 /** Comodidades na categoria oficial do anúncio, com as ausências declaradas (`available: false`). */
 export type PublicAmenityCategory = { category: string; items: Array<{ name: string; available: boolean }> };
 export type PublicCategoryRating = { category: string; rating: string };
+/** Distribuição das avaliações por estrela (`percentage` de 0 a 100; `label` como o anúncio mostra). */
+export type PublicRatingBucket = { stars: number; percentage: number; label: string };
 
 export type PublicListing = {
   descriptions: string[];
@@ -37,6 +39,11 @@ export type PublicListing = {
   longitude?: number | null;
   isGuestFavorite?: boolean | null;
   categoryRatings?: PublicCategoryRating[];
+  /** Nota média geral (1,00 a 5,00). `null` = o anúncio ainda não mostra nota. */
+  rating?: number | null;
+  /** Total de avaliações do anúncio. */
+  reviewCount?: number | null;
+  ratingDistribution?: PublicRatingBucket[];
   /** Destaques do anúncio (ex.: "Self check-in"). */
   highlights?: string[];
   /** Horário de silêncio declarado nas regras (ex.: "22:00 - 08:00"). */
@@ -180,6 +187,34 @@ function parseRatings(q: any): PublicCategoryRating[] {
   return out;
 }
 
+const decimal = (v: unknown): number => {
+  const m = txt(v).replace(",", ".").match(/^\d+(?:\.\d+)?/);
+  return m ? Number(m[0]) : NaN;
+};
+
+/** Nota média entre 1,00 e 5,00, com 2 casas; qualquer outra coisa (0, vazio, "Novo") = sem nota. */
+function ratingAverage(...sources: unknown[]): number | null {
+  for (const v of sources) {
+    const n = decimal(v);
+    if (Number.isFinite(n) && n >= 1 && n <= 5) return Math.round(n * 100) / 100;
+  }
+  return null;
+}
+
+/** Distribuição por estrela, da maior para a menor. O Airbnb manda `percentage` como fração (0,96) e `label` como a estrela ("5"). */
+function parseRatingDistribution(node: unknown): PublicRatingBucket[] {
+  const out: PublicRatingBucket[] = [];
+  for (const r of arr(node)) {
+    const label = txt(r?.label).slice(0, 40);
+    const stars = decimal(label);
+    const fraction = r?.percentage;
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5 || out.some((b) => b.stars === stars)) continue;
+    if (typeof fraction !== "number" || !(fraction >= 0 && fraction <= 1)) continue;
+    out.push({ stars, percentage: Math.round(fraction * 10_000) / 100, label });
+  }
+  return out.sort((a, b) => b.stars - a.stars);
+}
+
 const QUIET = /sil[eê]ncio|quiet hours|silencio/i;
 const BEFORE_CHECKOUT = /antes (do|de fazer o) (check-?out|sair)|before (you leave|check-?out)|antes de salir|antes del check-?out/i;
 
@@ -285,6 +320,8 @@ export function parsePublicListingHtml(html: string): PublicListing | null {
   const latitude = coord(loc.latitude ?? loc.lat, 90);
   const longitude = coord(loc.longitude ?? loc.lng, 180);
   const quality = pdp.quality ?? {};
+  const overall = quality.listingRatingStats?.overallRatingStats ?? {};
+  const count = Number(overall.ratingCount);
   const highlights = [...new Set(arr(pdp.highlights).map((h: any) => txt(h?.title ?? h).slice(0, 120)).filter(Boolean))].slice(0, 20);
   const { quietHours, checkoutTasks } = parseRuleExtras(pdp.rules);
   const houseRules = detailGroups(pdp.rules) || null;
@@ -305,6 +342,9 @@ export function parsePublicListingHtml(html: string): PublicListing | null {
     longitude: latitude != null && longitude != null ? longitude : null,
     isGuestFavorite: typeof quality.isGuestFavorite === "boolean" ? quality.isGuestFavorite : null,
     categoryRatings: parseRatings(quality),
+    rating: ratingAverage(overall.ratingAverage, pdp.reviews?.overallRating),
+    reviewCount: Number.isInteger(count) && count > 0 ? count : null,
+    ratingDistribution: parseRatingDistribution(quality.ratingDistribution),
     highlights,
     quietHours,
     checkoutTasks,

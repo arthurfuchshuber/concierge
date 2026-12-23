@@ -117,16 +117,15 @@ import { normalizeParkingSpots } from "@/lib/property-location";
 import { SectionTopLineBar, type SectionTopLine } from "@/components/editor/Section";
 import { Smartphone, Monitor } from "lucide-react";
 import { useRestorableState } from "@/lib/window-restore";
-
-// H5.2 Onda 4: foto que o servidor não conseguiu liberar chega como `h5img:<alça>`; é só aviso, nunca some do cadastro.
-function hasUnavailableImage(p: {
-  hero_image_url?: string | null;
-  gallery_images?: string[];
-  theme_images?: Record<string, string | null | undefined>;
-}): boolean {
-  const all = [p.hero_image_url, ...(p.gallery_images ?? []), ...Object.values(p.theme_images ?? {})];
-  return all.some((u) => typeof u === "string" && u.startsWith("h5img:"));
-}
+import { PhotoStatusStrip } from "@/components/editor/PhotoStatusStrip";
+import {
+  createPhotoReloader,
+  hasUnsavedNonImageEdits,
+  imageFieldsFromRecord,
+  isPhotoConflict,
+  mergeImageFields,
+  rebaseSavedProperty,
+} from "@/lib/images/editor-photo-status";
 
 export const Route = createFileRoute("/_authenticated/admin/properties/$id")({
   // Imóveis só nascem pela importação da conta conectada (19/10/2026):
@@ -611,14 +610,7 @@ function PropertyEditor() {
       slug: (p.slug as string) ?? "",
       tagline: (p.tagline as string) ?? "",
       short_description: ((p as Record<string, unknown>).short_description as string | null) ?? null,
-      hero_image_url: (p.hero_image_url as string) ?? "",
-      gallery_images: ((p.gallery_images as string[] | null) ?? []).slice(0, 4),
-      theme_images: {
-        checkin: (p.theme_images as Record<string, string> | null)?.checkin ?? "",
-        residencia: (p.theme_images as Record<string, string> | null)?.residencia ?? "",
-        faq: (p.theme_images as Record<string, string> | null)?.faq ?? "",
-        explore: (p.theme_images as Record<string, string> | null)?.explore ?? "",
-      },
+      ...imageFieldsFromRecord<MediaItem>(p),
       marketplace_links: Array.isArray((p as Record<string, unknown>).marketplace_links)
         ? ((p as Record<string, unknown>).marketplace_links as Array<Record<string, unknown>>)
             .filter((m) => m && typeof m.label === "string" && typeof m.url === "string")
@@ -659,25 +651,15 @@ function PropertyEditor() {
       checkin_instructions: (p.checkin_instructions as string) ?? "",
       checkout_instructions: (p.checkout_instructions as string) ?? "",
       house_rules: ((p as Record<string, unknown>).house_rules as string) ?? "",
-      checkin_media: Array.isArray(p.checkin_media)
-        ? (p.checkin_media as MediaItem[]).filter((m) => m && typeof m.url === "string").slice(0, 8)
-        : [],
       gate_instructions: (p.gate_instructions as string) ?? "",
-      gate_media: Array.isArray(p.gate_media)
-        ? (p.gate_media as MediaItem[]).filter((m) => m && typeof m.url === "string").slice(0, 8)
-        : [],
       gate_video_url: (p.gate_video_url as string) ?? "",
       lock_instructions: (p.lock_instructions as string) ?? "",
-      lock_media: Array.isArray(p.lock_media)
-        ? (p.lock_media as MediaItem[]).filter((m) => m && typeof m.url === "string").slice(0, 8)
-        : [],
       lock_video_url: (p.lock_video_url as string) ?? "",
       wifi_ssid: (p.wifi_ssid as string) ?? "",
       wifi_password: (p.wifi_password as string) ?? "",
       host_name: (p.host_name as string) ?? "",
       host_phone: (p.host_phone as string) ?? "",
       brand_name: (p.brand_name as string) ?? "",
-      brand_logo_url: (p.brand_logo_url as string) ?? "",
       access_mode: (p.access_mode as "public" | "pin") ?? "public",
 
       pin_code: (p.pin_code as string) ?? "",
@@ -775,6 +757,39 @@ function PropertyEditor() {
   // atualização em tempo real vinda de outra pessoa pode recarregar a tela
   // com segurança, ou se isso apagaria o que você está digitando agora.
   const dirtyRef = useRef(false);
+
+  // H5.2 4b: aviso de conflito de fotos e recarga só dos campos de foto (nunca grava, nunca zera o formulário).
+  const [photoConflict, setPhotoConflict] = useState(false);
+  const [photoReloading, setPhotoReloading] = useState(false);
+  const [photoReloadFailed, setPhotoReloadFailed] = useState(false);
+  const currentIdRef = useRef(id);
+  currentIdRef.current = id;
+  const photoReloaderRef = useRef<ReturnType<typeof createPhotoReloader> | null>(null);
+  if (!photoReloaderRef.current) {
+    photoReloaderRef.current = createPhotoReloader({
+      fetchFresh: (pid) => fetchProp({ data: { id: pid } }) as Promise<{ property?: Record<string, unknown> | null }>,
+      currentId: () => currentIdRef.current,
+      apply: (fresh) => {
+        setForm((f) => ({ ...f, property: mergeImageFields<typeof f.property, MediaItem>(f.property, fresh) }));
+        const saved = savedSectionsRef.current;
+        if (saved?.p) savedSectionsRef.current = { ...saved, p: rebaseSavedProperty(saved.p, imageFieldsFromRecord<MediaItem>(fresh)) };
+      },
+    });
+  }
+  useEffect(() => {
+    // outro imóvel: nada do anterior vale
+    setPhotoConflict(false);
+    setPhotoReloadFailed(false);
+    setPhotoReloading(false);
+  }, [id]);
+  async function reloadPhotos() {
+    setPhotoReloading(true);
+    setPhotoReloadFailed(false);
+    const r = await photoReloaderRef.current!(id);
+    if (r.status === "applied") setPhotoConflict(false);
+    else if (r.status === "failed") setPhotoReloadFailed(true);
+    if (r.status !== "other_property") setPhotoReloading(false);
+  }
 
   const normalizeRecName = (s: string) =>
     s
@@ -1094,6 +1109,7 @@ function PropertyEditor() {
       // campos direto da tabela "properties" — mas fica em cache próprio.
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "stakeholder-detail", ...mode });
     } catch (e) {
+      if (isPhotoConflict(e)) setPhotoConflict(true);
       const msg = friendlyErrorMessage(e, "Erro ao salvar");
       if (!silent) toast.error(msg);
       else {
@@ -1472,11 +1488,14 @@ function PropertyEditor() {
         />
 
         <div className="flex flex-col gap-[var(--ds-grid-gap)] px-[14px] pt-2.5 lg:px-0 lg:pt-[var(--ds-grid-gap)]">
-          {hasUnavailableImage(form.property) ? (
-            <EditorNotice tone="amber" icon={Lock}>
-              Uma ou mais fotos estão temporariamente indisponíveis. Elas continuam salvas e não serão apagadas ao salvar.
-            </EditorNotice>
-          ) : null}
+          <PhotoStatusStrip
+            property={form.property}
+            isDirty={() => dirtyRef.current || hasUnsavedNonImageEdits(savedSectionsRef.current, sectionSnapshots(formRef.current))}
+            conflict={photoConflict}
+            reloading={photoReloading}
+            reloadFailed={photoReloadFailed}
+            onReload={reloadPhotos}
+          />
           {readOnly ? (
             <EditorNotice tone="amber" icon={Lock}>
               Você tem acesso apenas para visualizar este guia. A edição está bloqueada.

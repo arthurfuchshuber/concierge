@@ -15,8 +15,10 @@ import { guidePreviewProofSlug } from "@/lib/guide-preview.server";
  *   (porta `allowedImageOwners`, por imóvel, erro = null) E a referência tem de estar nas
  *   colunas do próprio imóvel (hero_image_url, gallery_images, theme_images);
  * - qualquer falha (validação, RPC, storage) devolve `null`; nunca a URL crua nem token antigo;
- * - `og_image` é rejeitada neste PR (a rota OG terá PR próprio).
+ * - `og_image` (rota /og/g/<slug>) só serve a capa (hero) de guia publicado e aberto, com TTL de 300 s.
  */
+
+import { isGuidePubliclyOpen } from "@/lib/guide-open";
 
 export type ImageAudience =
   "team" | "admin_panel" | "admin_audit" | "public_guide" | "og_image" | "integration";
@@ -25,12 +27,13 @@ export const IMAGE_BUCKET = "property-images";
 export const MAX_PATH_BYTES = 1024;
 
 /** TTL (s) da URL assinada por audiência. D-F2-A (equipe), L22 (admin), guia inalterado. */
-export const IMAGE_TTL_SECONDS: Readonly<Record<Exclude<ImageAudience, "og_image">, number>> =
+export const IMAGE_TTL_SECONDS: Readonly<Record<ImageAudience, number>> =
   Object.freeze({
     team: 900,
     admin_panel: 900,
     admin_audit: 900,
     public_guide: 3600,
+    og_image: 300,
     integration: 900,
   });
 
@@ -40,6 +43,7 @@ export const CACHE_SAFETY_MS = 60_000;
 type CallerData =
   | { readonly kind: "user"; readonly userId: string }
   | { readonly kind: "guest_guide"; readonly slug: string; readonly preview: boolean }
+  | { readonly kind: "public_og"; readonly slug: string }
   | { readonly kind: "admin_audit"; readonly userId: string; readonly accountOwnerId: string }
   | {
       readonly kind: "mcp";
@@ -63,6 +67,8 @@ function snapshot(data: CallerData): CallerData {
       return Object.freeze({ kind: "user", userId: data.userId });
     case "guest_guide":
       return Object.freeze({ kind: "guest_guide", slug: data.slug, preview: data.preview === true });
+    case "public_og":
+      return Object.freeze({ kind: "public_og", slug: data.slug });
     case "admin_audit":
       return Object.freeze({
         kind: "admin_audit",
@@ -106,6 +112,14 @@ export function callerFromGuestGuide(slug: string): CallerContext | null {
   return trust({ kind: "guest_guide", slug, preview: false });
 }
 
+// Rota de prévia social (og:image): só servidor, presa ao slug do pedido. Não aceita usuário, imóvel, caminho,
+// prova de pré-visualização nem `onBehalfOf`. NÃO prova elegibilidade: publicação, guia aberto e pertencimento da
+// referência são reconferidos pelo resolvedor a cada pedido.
+export function callerFromPublicOg(slug: string): CallerContext | null {
+  if (typeof slug !== "string" || slug.length === 0) return null;
+  return trust({ kind: "public_og", slug });
+}
+
 // Pré-visualização do anfitrião (guia em rascunho). Exige uma PROVA opaca emitida por `issueGuidePreviewProof`
 // (token assinado, preso ao slug, válido e com acesso atual): sem a prova do mesmo slug, devolve `null`.
 // O estado de pré-visualização não vem de parâmetro livre nem de `callerFromGuestGuide`.
@@ -135,6 +149,9 @@ export type PropertyImageRecord = {
   hero_image_url: string | null;
   gallery_images: unknown;
   theme_images: unknown;
+  // Só a prévia social usa estes dois (guia aberto = publicado, sem PIN e sem portão).
+  access_mode?: string | null;
+  require_access_gate?: boolean | null;
 };
 
 export type SignedUrlResult = { path: string; signedUrl: string | null };
@@ -265,6 +282,13 @@ function referenceBelongsToProperty(
   return false;
 }
 
+function referenceIsHero(parsed: ParsedReference, property: PropertyImageRecord, origin: string): boolean {
+  const p = parseImageReference(property.hero_image_url, origin);
+  if (!p || p.kind !== parsed.kind) return false;
+  if (p.kind === "storage" && parsed.kind === "storage") return p.path === parsed.path;
+  return p.kind !== "storage" && parsed.kind !== "storage" && p.url === parsed.url;
+}
+
 /** Identidade registrada pelo servidor para o contexto, ou null se o objeto não foi criado aqui. */
 function trustedIdentity(caller: unknown): CallerData | null {
   if (typeof caller !== "object" || caller === null) return null;
@@ -276,6 +300,7 @@ const SUPPORTED: ReadonlySet<ImageAudience> = new Set([
   "admin_panel",
   "admin_audit",
   "public_guide",
+  "og_image",
   "integration",
 ]);
 
@@ -324,6 +349,15 @@ async function authorize(
         property.slug === caller.slug
       );
     }
+    case "og_image": {
+      if (caller.kind !== "public_og") return false;
+      return (
+        property.published === true &&
+        typeof property.slug === "string" &&
+        property.slug === caller.slug &&
+        isGuidePubliclyOpen(property)
+      );
+    }
     case "integration": {
       if (caller.kind !== "mcp") return false;
       const userId = caller.onBehalfOf.userId;
@@ -352,7 +386,7 @@ export async function resolvePropertyImages(
   const results: (ResolvedImage | null)[] = requests.map(() => null);
   const identity = trustedIdentity(caller);
   if (!SUPPORTED.has(audience) || identity === null) return results;
-  const ttl = IMAGE_TTL_SECONDS[audience as Exclude<ImageAudience, "og_image">];
+  const ttl = IMAGE_TTL_SECONDS[audience];
 
   const properties = new Map<string, Promise<PropertyImageRecord | null>>();
   const authorizations = new Map<string, Promise<boolean>>();
@@ -372,6 +406,8 @@ export async function resolvePropertyImages(
         authorizations.set(req.propertyId, authorize(audience, identity, property, ports));
       if (!(await authorizations.get(req.propertyId)!)) continue;
       if (!referenceBelongsToProperty(parsed, property, ports.supabaseOrigin)) continue;
+      // Prévia social: SÓ a capa (hero); galeria e temas nunca saem por esta audiência.
+      if (audience === "og_image" && !referenceIsHero(parsed, property, ports.supabaseOrigin)) continue;
       if (parsed.kind === "storage") {
         if (!ownersByProperty.has(property.id))
           ownersByProperty.set(property.id, allowedOwners(property, ports));
