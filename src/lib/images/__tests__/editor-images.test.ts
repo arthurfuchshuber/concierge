@@ -1,0 +1,179 @@
+/**
+ * H5.2 Onda 4a (L3): fotos do editor do imóvel. Oráculo O-L3. Sem rede nem banco: portas falsas, dados sintéticos.
+ */
+import { beforeAll, describe, expect, it } from "vitest";
+import { presentEditorImages, reconcileEditorImages, handleOf, EditorImageError } from "../editor-images.server";
+import { openHandle, sealHandle } from "../editor-image-handles.server";
+import type { ImageResolverPorts } from "../property-image-resolver.server";
+
+const ORIGIN = "https://proj.supabase.co";
+const OWNER = "owner-a";
+const MEMBER = "member-1";
+const U = "user-1";
+const NOW = Date.UTC(2026, 11, 23, 12, 0, 0);
+const canon = (o: string, f: string) => `storage://property-images/${o}/${f}`;
+const EXT = "https://a0.muscache.com/im/pictures/abc.jpg";
+beforeAll(() => {
+  process.env["SUPABASE_SERVICE_ROLE_KEY"] = "teste-chave-local";
+});
+
+function ports(o: { access?: boolean; fail?: boolean; ttl?: number[] } = {}): ImageResolverPorts {
+  return {
+    supabaseOrigin: ORIGIN,
+    now: () => NOW,
+    async loadProperty() {
+      throw new Error("não deve reler");
+    },
+    async userCanAccessProperty() {
+      return o.access ?? true;
+    },
+    async hasAdminRole() {
+      return false;
+    },
+    async allowedImageOwners() {
+      return [MEMBER];
+    },
+    async createSignedUrls(paths, ttl) {
+      o.ttl?.push(ttl);
+      if (o.fail) throw new Error("storage fora");
+      return paths.map((p) => ({ path: p, signedUrl: `${ORIGIN}/storage/v1/object/sign/property-images/${p}?token=T` }));
+    },
+  };
+}
+const rec = (over: Record<string, unknown> = {}) => ({
+  id: "p1",
+  owner_id: OWNER,
+  slug: "a",
+  published: true,
+  hero_image_url: canon(OWNER, "h.jpg"),
+  gallery_images: [canon(OWNER, "g1.jpg"), EXT, canon(MEMBER, "g3.jpg")],
+  theme_images: { faq: canon(OWNER, "f.jpg") },
+  ...over,
+});
+const stored = (r: ReturnType<typeof rec>) => ({ hero_image_url: r.hero_image_url, gallery_images: r.gallery_images, theme_images: r.theme_images });
+const deps = (r: ReturnType<typeof rec>, over: Record<string, unknown> = {}) => ({
+  userId: U,
+  propertyId: "p1",
+  stored: stored(r),
+  allowedOwners: [OWNER, MEMBER],
+  origin: ORIGIN,
+  now: NOW,
+  ...over,
+});
+const form = async (r: ReturnType<typeof rec>, p = ports()) => presentEditorImages(r, { userId: U, ports: p });
+
+describe("O-L3 leitura", () => {
+  it("fotos do bucket voltam com link de 15 min e alça; externa passa igual", async () => {
+    const ttl: number[] = [];
+    const out = await form(rec(), ports({ ttl }));
+    expect(ttl).toEqual([900]);
+    expect(out.hero_image_url as string).toMatch(/^https:\/\/proj\.supabase\.co\/.*#h5=[A-Za-z0-9_-]+$/);
+    expect((out.gallery_images as string[])[1]).toBe(EXT);
+    expect(JSON.stringify(out)).not.toContain("storage://");
+  });
+  it("sem acesso ou storage fora: vira h5img:<alça> (nunca vazio, nunca null)", async () => {
+    for (const p of [ports({ access: false }), ports({ fail: true })]) {
+      const out = await form(rec(), p);
+      expect(out.hero_image_url as string).toMatch(/^h5img:[A-Za-z0-9_-]+$/);
+      expect((out.gallery_images as string[])[0]).toMatch(/^h5img:/);
+      expect((out.gallery_images as string[])[1]).toBe(EXT);
+    }
+  });
+  it("alça: outro usuário, outro imóvel, expirada e adulterada são recusadas; a certa abre", () => {
+    const t = sealHandle({ userId: U, propertyId: "p1" }, "hero_image_url", canon(OWNER, "h.jpg"), NOW);
+    expect(openHandle(t, { userId: U, propertyId: "p1" }, NOW)?.ref).toBe(canon(OWNER, "h.jpg"));
+    expect(openHandle(t, { userId: "x", propertyId: "p1" }, NOW)).toBeNull();
+    expect(openHandle(t, { userId: U, propertyId: "p2" }, NOW)).toBeNull();
+    expect(openHandle(t, { userId: U, propertyId: "p1" }, NOW + 61 * 60_000)).toBeNull();
+    expect(openHandle(t.slice(0, -2) + (t.endsWith("AA") ? "BB" : "AA"), { userId: U, propertyId: "p1" }, NOW)).toBeNull();
+    expect(t).not.toContain(OWNER);
+  });
+});
+
+describe("O-L3 gravação", () => {
+  it("abrir e salvar sem mexer (resolvidas, indisponíveis e externas) devolve exatamente o que está no banco", async () => {
+    const r = rec();
+    for (const p of [ports(), ports({ fail: true })]) {
+      const f = await form(r, p);
+      const out = reconcileEditorImages({ hero_image_url: f.hero_image_url, gallery_images: f.gallery_images, theme_images: f.theme_images }, deps(r));
+      expect(out).toEqual(stored(r));
+    }
+  });
+  it("foto indisponível + salvar preserva; trocar uma só preserva as outras", async () => {
+    const r = rec();
+    const f = await form(r, ports({ fail: true }));
+    const g = f.gallery_images as string[];
+    const out = reconcileEditorImages(
+      { hero_image_url: f.hero_image_url, gallery_images: [g[0], "https://a0.muscache.com/im/pictures/novo.jpg", g[2]], theme_images: f.theme_images },
+      deps(r),
+    ) as { gallery_images: string[]; hero_image_url: string };
+    expect(out.hero_image_url).toBe(canon(OWNER, "h.jpg"));
+    expect(out.gallery_images).toEqual([canon(OWNER, "g1.jpg"), "https://a0.muscache.com/im/pictures/novo.jpg", canon(MEMBER, "g3.jpg")]);
+  });
+  it("remoção explícita (null ou fora da lista) remove só aquele item", async () => {
+    const r = rec();
+    const f = await form(r);
+    const g = f.gallery_images as string[];
+    const out = reconcileEditorImages({ hero_image_url: null, gallery_images: [g[1], g[2]], theme_images: f.theme_images }, deps(r)) as Record<string, unknown>;
+    expect(out.hero_image_url).toBeNull();
+    expect(out.gallery_images).toEqual([EXT, canon(MEMBER, "g3.jpg")]);
+    expect(out.theme_images).toEqual(r.theme_images);
+  });
+  it("reordenar a galeria com item indisponível preserva todos", async () => {
+    const r = rec();
+    const f = await form(r, ports({ fail: true }));
+    const g = f.gallery_images as string[];
+    const out = reconcileEditorImages({ gallery_images: [g[2], g[1], g[0]] }, deps(r)) as { gallery_images: string[] };
+    expect(out.gallery_images).toEqual([canon(MEMBER, "g3.jpg"), EXT, canon(OWNER, "g1.jpg")]);
+  });
+  it("campo ausente não é tocado", () => {
+    expect(reconcileEditorImages({}, deps(rec()))).toEqual({});
+  });
+  it("alça de outro usuário/imóvel/campo, expirada ou h5img inválido: recusa tudo", async () => {
+    const r = rec();
+    const f = await form(r);
+    const hero = f.hero_image_url as string;
+    const run = (v: unknown, d = deps(r)) => () => reconcileEditorImages({ hero_image_url: v }, d);
+    expect(run(hero, deps(r, { userId: "outro" }))).toThrow(EditorImageError);
+    expect(run(hero, deps(r, { propertyId: "p2" }))).toThrow(EditorImageError);
+    expect(run(hero, deps(r, { now: NOW + 2 * 3600_000 }))).toThrow(EditorImageError);
+    expect(() => reconcileEditorImages({ gallery_images: [hero] }, deps(r))).toThrow(EditorImageError);
+    expect(run("h5img:AAAAAAAAAAAAAAAAAAAAAAAA")).toThrow(EditorImageError);
+    expect(run("h5img:!!malformada")).toThrow(EditorImageError);
+  });
+  it("foto alterada por outra pessoa depois da leitura: recusa (não restaura nem sobrescreve)", async () => {
+    const r = rec();
+    const f = await form(r);
+    const changed = rec({ hero_image_url: canon(OWNER, "trocada.jpg") });
+    let err: unknown;
+    try {
+      reconcileEditorImages({ hero_image_url: f.hero_image_url }, deps(changed));
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(EditorImageError);
+    expect((err as EditorImageError).code).toBe("conflict");
+  });
+  it("link temporário sem alça nunca é gravado com token; só pasta do dono ou de membro ativo", () => {
+    const r = rec();
+    const sign = (p: string) => `${ORIGIN}/storage/v1/object/sign/property-images/${p}?token=SEGREDO`;
+    const out = reconcileEditorImages({ gallery_images: [sign(`${OWNER}/novo.jpg`), sign(`${MEMBER}/n2.jpg`)] }, deps(r)) as { gallery_images: string[] };
+    expect(out.gallery_images).toEqual([
+      `${ORIGIN}/storage/v1/object/sign/property-images/${OWNER}/novo.jpg`,
+      `${ORIGIN}/storage/v1/object/sign/property-images/${MEMBER}/n2.jpg`,
+    ]);
+    expect(JSON.stringify(out)).not.toContain("SEGREDO");
+    expect(() => reconcileEditorImages({ gallery_images: [sign("estranho/x.jpg")] }, deps(r))).toThrow(EditorImageError);
+  });
+  it("link temporário da MESMA foto já guardada grava o original (sem token)", () => {
+    const orig = `${ORIGIN}/storage/v1/object/sign/property-images/${OWNER}/h.jpg`;
+    const r = rec({ hero_image_url: orig });
+    const out = reconcileEditorImages({ hero_image_url: `${orig}?token=T` }, deps(r));
+    expect(out.hero_image_url).toBe(orig);
+  });
+  it("handleOf reconhece os dois formatos", () => {
+    expect(handleOf("https://x/y#h5=abc_-1")).toBe("abc_-1");
+    expect(handleOf("h5img:abc_-1")).toBe("abc_-1");
+    expect(handleOf(EXT)).toBeNull();
+  });
+});
