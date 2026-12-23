@@ -43,6 +43,7 @@ describe("faixa de fotos (tela)", () => {
     render(<PhotoStatusStrip property={prop()} {...base} />);
     expect(screen.getByRole("status").textContent).toContain("3 de 6 fotos estão temporariamente indisponíveis");
     const items = screen.getAllByRole("listitem");
+    // a capa indisponível aparece (Foto 1); galeria e temas sempre; numeração do conjunto completo
     expect(items.map((i) => i.getAttribute("aria-label"))).toEqual([
       "Foto 1 de 6, temporariamente indisponível",
       "Foto 2 de 6, temporariamente indisponível",
@@ -51,7 +52,15 @@ describe("faixa de fotos (tela)", () => {
       "Foto 5 de 6",
       "Foto 6 de 6",
     ]);
-    expect(within(items[0]).getByText("Indisponível")).toBeTruthy();
+    expect(within(items[0]).getByText("Capa indisponível")).toBeTruthy();
+    expect(within(items[1]).getByText("Indisponível")).toBeTruthy();
+  });
+  it("capa disponível não é repetida na faixa (só galeria e temas), com numeração completa", () => {
+    render(<PhotoStatusStrip property={prop({ hero_image_url: EXT })} {...base} />);
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(5);
+    expect(items[0].getAttribute("aria-label")).toBe("Foto 2 de 6, temporariamente indisponível");
+    expect(screen.getByRole("status").textContent).toContain("2 de 6 fotos");
   });
   it("sem indisponíveis: nenhum aviso, nenhum botão de recarregar", () => {
     render(<PhotoStatusStrip property={prop({ hero_image_url: EXT, gallery_images: [EXT], theme_images: {} })} {...base} />);
@@ -127,7 +136,7 @@ describe("recarga só das fotos", () => {
   it("reloader: falha não aplica; outro imóvel não aplica; resposta antiga é descartada", async () => {
     const apply = vi.fn();
     let cur = "p1";
-    const resolvers: Array<(v: unknown) => void> = [];
+    const resolvers: Array<(v: { property?: Record<string, unknown> | null }) => void> = [];
     const r = createPhotoReloader({
       fetchFresh: () => new Promise((res) => resolvers.push(res)),
       currentId: () => cur,
@@ -208,7 +217,7 @@ describe("fluxo completo da faixa (casca)", () => {
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(screen.getByTestId("name").textContent).toBe("Digitado");
     expect(save).not.toHaveBeenCalled();
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
   it("com alteração: cancelar deixa tudo como estava; confirmar troca só as fotos", async () => {
     const fetchFresh = vi.fn(async () => fresh);

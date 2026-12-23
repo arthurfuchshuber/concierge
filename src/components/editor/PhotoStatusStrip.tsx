@@ -29,6 +29,9 @@ export function PhotoStatusStrip({ property, isDirty, conflict, reloading, reloa
   const [confirmOpen, setConfirmOpen] = useState(false);
   const slots = photoSlots(property);
   const { total, unavailable } = photoCounts(property);
+  // A capa já mostra a foto principal disponível; a faixa mostra galeria e temas, e a capa só quando indisponível.
+  // A numeração ("Foto N de M") segue o conjunto completo.
+  const visible = slots.map((s, i) => ({ s, n: i + 1 })).filter(({ s }) => s.group !== "hero" || s.unavailable);
   if (total === 0 && !conflict) return null;
   const click = () => (isDirty() ? setConfirmOpen(true) : onReload());
   const showReload = unavailable > 0 || conflict;
@@ -51,19 +54,19 @@ export function PhotoStatusStrip({ property, isDirty, conflict, reloading, reloa
           Não conseguimos recarregar as fotos agora. O que você está editando continua como estava. Tente de novo.
         </p>
       ) : null}
-      {slots.length > 0 ? (
+      {visible.length > 0 ? (
         <ul className="flex flex-wrap gap-1.5" aria-label="Fotos do imóvel">
-          {slots.map((s, i) => (
+          {visible.map(({ s, n }) => (
             <li
               key={s.key}
-              aria-label={photoAriaLabel(i + 1, total, s.unavailable)}
+              aria-label={photoAriaLabel(n, total, s.unavailable)}
               data-photo-slot={s.unavailable ? "unavailable" : "ok"}
               className="relative size-14 overflow-hidden rounded-lg bg-secondary/60"
             >
               {s.unavailable ? (
                 <span className="flex size-full flex-col items-center justify-center gap-0.5 text-[9px] leading-tight text-muted-foreground">
                   <ImageOff className="size-3.5" aria-hidden />
-                  Indisponível
+                  {s.group === "hero" ? "Capa indisponível" : "Indisponível"}
                 </span>
               ) : (
                 <img src={s.url.split("#")[0]} alt="" className="size-full object-cover" loading="lazy" />
