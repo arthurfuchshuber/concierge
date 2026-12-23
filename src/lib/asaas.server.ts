@@ -225,13 +225,13 @@ const TRANSFER_LABEL: Record<string, string> = { PENDING: "agendada", BANK_PROCE
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /** Linha do tempo do cadastro ligado à cobrança ou à transferência. */
-export async function stakeholderNote(owner: string, who: { type?: unknown; id?: unknown } | null, message: string, metadata: Record<string, unknown>, by: string | null) {
+export async function stakeholderNote(owner: string, who: { type?: unknown; id?: unknown } | null, message: string, metadata: Record<string, unknown>, by: string | null, source: "asaas" | "btg" = "asaas") {
   if (!who?.id || (who.type !== "owner" && who.type !== "provider")) return;
   const { error } = await (await admin()).from("stakeholder_events").insert({
-    account_owner_id: owner, stakeholder_type: who.type, stakeholder_id: who.id, kind: "asaas", message,
-    metadata: { source: "asaas", ...metadata, at: new Date().toISOString() }, created_by: by,
+    account_owner_id: owner, stakeholder_type: who.type, stakeholder_id: who.id, kind: source, message,
+    metadata: { source, ...metadata, at: new Date().toISOString() }, created_by: by,
   });
-  if (error) console.error("[asaas] linha do tempo não registrada", error.code);
+  if (error) console.error(`[${source}] linha do tempo não registrada`, error.code);
 }
 
 type Applied = { kind: "charge" | "transfer"; id: string; status: string; changed: boolean } | null;

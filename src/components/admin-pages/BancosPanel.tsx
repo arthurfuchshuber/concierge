@@ -211,7 +211,7 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
 }
 
 /** Quadro de destaque do topo das janelas (rótulo dourado, valor e chips). */
-function SummaryCard({ label, value, chips, negative }: { label: string; value: string; chips: string[]; negative?: boolean }) {
+export function SummaryCard({ label, value, chips, negative }: { label: string; value: string; chips: string[]; negative?: boolean }) {
   return (
     <div data-clip-row className="rounded-[14px] border border-border/70 bg-background px-4 py-3.5">
       <p className="text-[9.5px] font-extrabold uppercase leading-[13px] tracking-[0.14em] text-warning">{label}</p>

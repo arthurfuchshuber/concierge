@@ -49,7 +49,7 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | `cleanings:write` | `POST /cleanings`, `POST /cleanings/complete`, `POST /cleanings/assign` |
 | `tasks:write` | `POST /tasks`, `PATCH /tasks/{id}` |
 | `properties:write` | `PATCH`, `POST` e `DELETE /properties/{id}/fields` |
-| `finance:write` | Alterar valores: gasto de uma pendência, valor da limpeza do imóvel, taxas e preços do anúncio, valor informado numa limpeza manual; `POST /cleanings/price`; `POST /finance/entries`, `PATCH` e `DELETE /finance/entries/{id}` (sem ela, valores nunca mudam); ações do Asaas (cobrar, cancelar cobrança, pagar por Pix) |
+| `finance:write` | Alterar valores: gasto de uma pendência, valor da limpeza do imóvel, taxas e preços do anúncio, valor informado numa limpeza manual; `POST /cleanings/price`; `POST /finance/entries`, `PATCH` e `DELETE /finance/entries/{id}` (sem ela, valores nunca mudam); ações do Asaas (cobrar, cancelar cobrança, pagar por Pix) e do BTG Pactual (cobrar, prorrogar, cancelar, devolver Pix, pagar) |
 | `documents:write` | `POST /documents`, `DELETE /documents/{id}` |
 | `contracts:write` | `POST /contracts/sync` e ações de Contratos (enviar, cancelar, reenviar o link, mudar o prazo) |
 | `stakeholders:write` | `POST /stakeholders`, `PATCH /stakeholders/{id}` |
@@ -309,7 +309,7 @@ Corpo: `status` (`done`, `pending` ou `canceled`), e opcionais `resolution_note`
 ### Bancos
 
 #### GET /banks
-Bancos conectados em Integrações (Open Finance e Asaas), com contas e saldos. São da conta inteira, não de um imóvel.
+Bancos conectados em Integrações (Open Finance, Asaas e BTG Pactual pela conexão oficial), com contas e saldos. São da conta inteira, não de um imóvel.
 
 ```json
 { "data": [ { "id": "…", "name": "BTG Empresas", "source": "open_finance", "status": "connected", "last_synced_at": "…",
@@ -330,6 +330,28 @@ Do mais novo para o mais antigo.
     "status": "posted", "description": "PIX ENVIADO", "category": "Transfer", "currency": "BRL" } ],
   "pagination": { "limit": 100, "offset": 0, "has_more": false } }
 ```
+
+### BTG Pactual Empresas (Fase 60, 23/12/2026)
+
+Dados da conexão oficial com o banco. Documento, titular, chave Pix, quem pagou e o número inteiro da conta nunca saem.
+`test: true` marca o ambiente de testes do banco, com valores fictícios: não some com os reais.
+
+#### GET /integrations/btg/accounts
+Exige `banks:read`. Contas com `branch`, `number_last4`, `balance_available`, `balance_blocked`, `balance_total` e `active`.
+
+#### GET /integrations/btg/transactions
+Exige `banks:read`. Filtros: `from`, `to` (padrão últimos 30 dias; máximo 366), `account_id` (o `id` de
+`/integrations/btg/accounts`), `limit` (1 a 200, padrão 100), `offset`.
+
+#### GET /integrations/btg/charges
+Exige `finance:read`. Filtros: `status` (`pending`, `overdue`, `paid`, `partially_refunded`, `refunded`, `canceled`,
+`rejected`, `failed`, `creating`, `unknown`), `property_id`, `limit` (1 a 200, padrão 50), `offset`. `fee_amount` e
+`net_amount` ficam `null` quando o banco não informa a tarifa daquela cobrança.
+
+#### GET /integrations/btg/transfers
+Exige `finance:read`. Pix, TED, boletos, contas de consumo e devoluções (`type: "pix_reversal"`, com `charge_id`).
+Filtros: `status` (`pending`, `scheduled`, `processing`, `confirmed`, `rejected`, `canceled`, `reverted`, `failed`,
+`creating`, `unknown`), `property_id`, `limit`, `offset`. Só `confirmed` significa pago.
 
 ## A API se descreve sozinha
 
@@ -523,9 +545,10 @@ rotina da tela; campo novo na tela aparece aqui sozinho. Valores pedem `finance:
 
 ### Integrações externas nos dois sentidos (Fase 59, 22/12/2026)
 
-ClickSign, Asaas, notas fiscais, Google Agenda e Airbnb. O que envolve dinheiro, contrato ou agenda leva um `requestId`
+ClickSign, Asaas, BTG Pactual, notas fiscais, Google Agenda e Airbnb. O que envolve dinheiro, contrato ou agenda leva um `requestId`
 (UUID criado por quem chama): repetir o pedido com o mesmo `requestId` devolve o que já foi feito e nunca cobra, paga ou
-envia duas vezes. Se a resposta disser que o registro ficou "Em conferência" (`UNKNOWN`), use `checkAsaasMovement`; não
+envia duas vezes. Se a resposta disser que o registro ficou "Em conferência" (`UNKNOWN`), use `checkAsaasMovement` ou
+`checkBtgMovement`; não
 crie outro pedido.
 
 | Ação | Tipo | Permissões | O que faz |
@@ -540,6 +563,17 @@ crie outro pedido.
 | `cancelAsaasCharge` | escrita | `finance:write` | Cancela uma cobrança que ainda não foi paga, com o motivo (conta inteira) |
 | `createAsaasTransfer` | escrita | `finance:write` | Paga por Pix um proprietário ou prestador cadastrado. O mesmo requestId nunca paga duas vezes (conta inteira) |
 | `checkAsaasMovement` | escrita | `finance:write` | Confere no Asaas a situação de uma cobrança ou pagamento (conta inteira) |
+| `listBtgMovements` | leitura | `banks:read` + `finance:read` + `stakeholders:read` | Cobranças, pagamentos e devoluções feitos pelo BTG Pactual, com a situação (conta inteira) |
+| `listBtgReservations` | leitura | `reservations:read` + `guests:read` | Reservas recentes e próximas de um imóvel, para ligar a uma cobrança |
+| `syncBtgBankData` | escrita | `banks:write` | Atualiza agora as contas, os saldos e o extrato dos últimos 30 dias no BTG Pactual (conta inteira) |
+| `createBtgCharge` | escrita | `finance:write` | Cria uma cobrança BolePix, boleto ou Pix com vencimento. O mesmo requestId nunca cobra duas vezes (conta inteira) |
+| `extendBtgChargeDueDate` | escrita | `finance:write` | Prorroga o vencimento de uma cobrança em aberto (conta inteira) |
+| `cancelBtgCharge` | escrita | `finance:write` | Cancela uma cobrança que ainda não foi paga (conta inteira) |
+| `refundBtgPix` | escrita | `finance:write` | Devolve um Pix recebido, inteiro ou em parte (até 90 dias). O mesmo requestId nunca devolve duas vezes (conta inteira) |
+| `createBtgTransfer` | escrita | `finance:write` | Paga por Pix ou TED um proprietário ou prestador, ou um boleto ou conta de consumo. O mesmo requestId nunca paga duas vezes (conta inteira) |
+| `lookupBtgBill` | escrita | `finance:write` | Consulta valor, vencimento e quem recebe de um boleto, sem pagar (conta inteira) |
+| `checkBtgMovement` | escrita | `finance:write` | Confere no BTG Pactual a situação de uma cobrança ou pagamento (conta inteira) |
+| `disconnectBtg` | escrita | `banks:write` | Desconecta o BTG Pactual da conta. O histórico fica (conta inteira) |
 | `cancelNfse` | escrita | `fiscal:write` | Cancela uma NFS-e autorizada, com justificativa de 15 a 255 caracteres (conta inteira) |
 | `getCalendarMirror` | leitura | `calendar:read` | Situação do envio da operação para o Google Agenda e as agendas disponíveis (conta inteira) |
 | `startCalendarMirror` | escrita | `calendar:write` + `guests:read` | Liga ou atualiza o envio de check-ins, check-outs e limpezas para uma agenda (conta inteira) |
