@@ -61,6 +61,7 @@ import { Route as GSlugAppDotwebmanifestRouteImport } from './routes/g.$slug.app
 import { Route as GSlugExplorarRouteImport } from './routes/g.$slug.explorar'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as OauthGoogleCalendarReturnRouteImport } from './routes/oauth.google-calendar.return'
+import { Route as OgGSlugRouteImport } from './routes/og.g.$slug'
 import { Route as AuthenticatedAdminDashboardIndexRouteImport } from './routes/_authenticated/admin.dashboard.index'
 import { Route as AuthenticatedAdminDashboardBancosRouteImport } from './routes/_authenticated/admin.dashboard.bancos'
 import { Route as AuthenticatedAdminDashboardCalendarioRouteImport } from './routes/_authenticated/admin.dashboard.calendario'
@@ -425,6 +426,11 @@ const OauthGoogleCalendarReturnRoute =
     path: '/oauth/google-calendar/return',
     getParentRoute: () => rootRouteImport,
   } as any)
+const OgGSlugRoute = OgGSlugRouteImport.update({
+  id: '/og/g/$slug',
+  path: '/og/g/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminDashboardIndexRoute =
   AuthenticatedAdminDashboardIndexRouteImport.update({
     id: '/',
@@ -941,6 +947,7 @@ export interface FileRoutesByFullPath {
   '/g/$slug/explorar': typeof GSlugExplorarRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/oauth/google-calendar/return': typeof OauthGoogleCalendarReturnRoute
+  '/og/g/$slug': typeof OgGSlugRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/g/$slug/': typeof GSlugIndexRoute
   '/admin/dashboard/bancos': typeof AuthenticatedAdminDashboardBancosRoute
@@ -1074,6 +1081,7 @@ export interface FileRoutesByTo {
   '/g/$slug/explorar': typeof GSlugExplorarRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/oauth/google-calendar/return': typeof OauthGoogleCalendarReturnRoute
+  '/og/g/$slug': typeof OgGSlugRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/g/$slug': typeof GSlugIndexRoute
   '/admin/dashboard/bancos': typeof AuthenticatedAdminDashboardBancosRoute
@@ -1212,6 +1220,7 @@ export interface FileRoutesById {
   '/g/$slug/explorar': typeof GSlugExplorarRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/oauth/google-calendar/return': typeof OauthGoogleCalendarReturnRoute
+  '/og/g/$slug': typeof OgGSlugRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/g/$slug/': typeof GSlugIndexRoute
   '/_authenticated/admin/dashboard/bancos': typeof AuthenticatedAdminDashboardBancosRoute
@@ -1350,6 +1359,7 @@ export interface FileRouteTypes {
     | '/g/$slug/explorar'
     | '/lovable/email/events'
     | '/oauth/google-calendar/return'
+    | '/og/g/$slug'
     | '/admin/'
     | '/g/$slug/'
     | '/admin/dashboard/bancos'
@@ -1483,6 +1493,7 @@ export interface FileRouteTypes {
     | '/g/$slug/explorar'
     | '/lovable/email/events'
     | '/oauth/google-calendar/return'
+    | '/og/g/$slug'
     | '/admin'
     | '/g/$slug'
     | '/admin/dashboard/bancos'
@@ -1620,6 +1631,7 @@ export interface FileRouteTypes {
     | '/g/$slug/explorar'
     | '/lovable/email/events'
     | '/oauth/google-calendar/return'
+    | '/og/g/$slug'
     | '/_authenticated/admin/'
     | '/g/$slug/'
     | '/_authenticated/admin/dashboard/bancos'
@@ -1742,6 +1754,7 @@ export interface RootRouteChildren {
   ApiPublicWebhookChannexReservasRoute: typeof ApiPublicWebhookChannexReservasRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   OauthGoogleCalendarReturnRoute: typeof OauthGoogleCalendarReturnRoute
+  OgGSlugRoute: typeof OgGSlugRoute
   ApiPublicCronAutoCheckoutRoute: typeof ApiPublicCronAutoCheckoutRoute
   ApiPublicCronBillingSnapshotRoute: typeof ApiPublicCronBillingSnapshotRoute
   ApiPublicCronBillingSyncRoute: typeof ApiPublicCronBillingSyncRoute
@@ -2157,6 +2170,13 @@ declare module '@tanstack/react-router' {
       path: '/oauth/google-calendar/return'
       fullPath: '/oauth/google-calendar/return'
       preLoaderRoute: typeof OauthGoogleCalendarReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/og/g/$slug': {
+      id: '/og/g/$slug'
+      path: '/og/g/$slug'
+      fullPath: '/og/g/$slug'
+      preLoaderRoute: typeof OgGSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/dashboard/': {
@@ -3090,6 +3110,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWebhookChannexReservasRoute: ApiPublicWebhookChannexReservasRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,
   OauthGoogleCalendarReturnRoute: OauthGoogleCalendarReturnRoute,
+  OgGSlugRoute: OgGSlugRoute,
   ApiPublicCronAutoCheckoutRoute: ApiPublicCronAutoCheckoutRoute,
   ApiPublicCronBillingSnapshotRoute: ApiPublicCronBillingSnapshotRoute,
   ApiPublicCronBillingSyncRoute: ApiPublicCronBillingSyncRoute,
