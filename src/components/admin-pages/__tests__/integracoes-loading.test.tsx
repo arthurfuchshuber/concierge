@@ -11,6 +11,8 @@ const { resolvers, deferred } = vi.hoisted(() => {
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/stakeholders.functions", () => ({ listStakeholders: vi.fn(async () => ({ rows: [] })) }));
+vi.mock("@/lib/btg.functions", () => ({ getMyBtgConfig: async () => ({ available: { sandbox: true, production: true }, connected: false, needsReconnect: false, environment: "production", cnpj: null, accounts: [], webhookActive: false, lastSyncAt: null }), startBtgConnection: vi.fn(), activateBtgWebhook: vi.fn(), syncBtgBankData: vi.fn(), disconnectBtg: vi.fn(), listBtgMovements: vi.fn(), listBtgReservations: vi.fn(), createBtgCharge: vi.fn(), extendBtgChargeDueDate: vi.fn(), cancelBtgCharge: vi.fn(), refundBtgPix: vi.fn(), createBtgTransfer: vi.fn(), lookupBtgBill: vi.fn(), checkBtgMovement: vi.fn() }));
+vi.mock("@/lib/properties.functions", () => ({ listMyPropertiesBrief: vi.fn(async () => []) }));
 vi.mock("@/lib/asaas.functions", () => ({ getMyAsaasConfig: async () => ({ connected: false, hasOwnKey: false, webhookActive: false, lastEventAt: null }), listAsaasMovements: vi.fn(), createAsaasCharge: vi.fn(), createAsaasTransfer: vi.fn(), cancelAsaasCharge: vi.fn(), checkAsaasMovement: vi.fn(), saveMyAsaasConfig: vi.fn() }));
 vi.mock("@/components/admin-pages/FiscalPanel", () => ({ FiscalPanel: () => null, FISCAL_STATUS_KEY: ["fiscal-status"] }));
 vi.mock("@/lib/fiscal/fiscal.functions", () => ({ fiscalStatus: "fiscalStatus" }));

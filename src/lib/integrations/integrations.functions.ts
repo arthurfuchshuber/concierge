@@ -4,7 +4,7 @@ import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /** Leitura e atualização de QUALQUER integração registrada (contrato universal). A conta é sempre a de quem age. */
-const provider = z.enum(["clicksign", "asaas", "focus_nfe", "gcal", "channex"]);
+const provider = z.enum(["clicksign", "asaas", "focus_nfe", "gcal", "channex", "btg"]);
 
 export const parseTestIntegration = (raw: unknown) => z.object({ provider }).parse(raw);
 export const testIntegration = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(parseTestIntegration).handler(async ({ data, context }) => runTestIntegration(data, context));
