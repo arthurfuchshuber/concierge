@@ -775,7 +775,16 @@ export const runGetMyProperty = createServerOnlyFn(async (data: ReturnType<typeo
       now: Date.now(),
       sign: (v) => signPropertyImages(context.supabase, v, { ttlSeconds: TEAM_TTL_SECONDS, allowedOwnerPrefixes: prefixes }),
     });
-    const presented = await presentEditorImages({ ...row, ...legacySigned }, { userId: context.userId, ports });
+    // Colunas fora das capas e das quatro mídias: nunca vão ao assinador; referência de bucket vira foto indisponível.
+    const { otherEditorFields } = await import("@/lib/images/editor-images.server");
+    const otherClosed = await presentLegacyEditorFields(otherEditorFields(row), {
+      userId: context.userId,
+      propertyId: data.id,
+      origin: ports.supabaseOrigin,
+      now: Date.now(),
+      sign: async (v) => v,
+    });
+    const presented = await presentEditorImages({ ...row, ...otherClosed, ...legacySigned }, { userId: context.userId, ports });
     const property = presented as typeof p.data;
     return {
       property,

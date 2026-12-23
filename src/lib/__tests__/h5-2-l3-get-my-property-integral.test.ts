@@ -151,7 +151,7 @@ describe("getMyProperty integral: nenhuma referência crua de bucket chega ao cl
         expect(strings(property).filter((v) => /token=T/.test(v))).toEqual([]);
         expect(all).toBe(strings(row()).filter(isBucket).length);
       }
-      if (mode === "ok") expect(all).toBe(1); // só a mídia de portão de pasta de ex-membro
+      if (mode === "ok") expect(all).toBe(2); // H5.1-c: a mídia de portão de ex-membro E a coluna futura (que nunca vai ao assinador, só fecha a referência) de pasta de ex-membro
     });
   }
   it("exige imoveis.editor.read do usuário e do imóvel; sem permissão nada é lido", async () => {

@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 
 // H5.1-c (decisão arquitetural B, 23/12/2026, parecer do GPT): as mídias de acesso (checkin_media, gate_media, lock_media) e o logo da
 // marca (brand_logo_url) continuam na assinatura legada `signPropertyImages` (storage.server.ts), como EXCEÇÃO contida e documentada.
+// LIMITAÇÃO REGISTRADA: o detector é lexical (texto sem comentários), não uma análise sintática (AST); formas montadas por concatenação de strings
+// não seriam vistas. Evoluir para AST fica para etapa posterior.
 // Este teste trava a exceção: nenhum leitor novo pode usar o assinador legado sem alterar, de propósito, a lista abaixo e o contrato.
 
 /** Leitores autorizados do assinador legado: arquivo, finalidade e quantas vezes cada forma aparece. */
@@ -102,6 +104,17 @@ describe("H5.1-c: o assinador legado fica numa lista fechada", () => {
     expect(guia).toContain("allowedOwnerPrefixes: [(prop as any).owner_id as string, ...memberOwners].filter(Boolean)");
     const ed = semComentarios(readFileSync("src/lib/properties.functions.ts", "utf8"));
     expect(ed).toMatch(/presentLegacyEditorFields\(legacy, \{[\s\S]*?sign: \(v\) => signPropertyImages\(context\.supabase, v, \{ ttlSeconds: TEAM_TTL_SECONDS, allowedOwnerPrefixes: prefixes \}\)/);
+  });
+
+  it("o editor entrega ao assinador só as quatro mídias (lista do código = lista documentada) e fecha o resto sem assinar", () => {
+    const ed = readFileSync("src/lib/images/editor-images.server.ts", "utf8");
+    const m = /export const LEGACY_EDITOR_FIELDS = \[([\s\S]*?)\] as const/.exec(ed);
+    expect(m && [...m[1].matchAll(/"([a-z_]+)"/g)].map((x) => x[1])).toEqual(["checkin_media", "gate_media", "lock_media", "brand_logo_url"]);
+    const fn = /export function legacyEditorFields[\s\S]*?\n}\n/.exec(semComentarios(ed))![0];
+    expect(fn).toContain("for (const k of LEGACY_EDITOR_FIELDS)");
+    expect(fn).not.toContain("Object.entries");
+    const props = semComentarios(readFileSync("src/lib/properties.functions.ts", "utf8"));
+    expect(props).toMatch(/presentLegacyEditorFields\(otherEditorFields\(row\), \{[\s\S]*?sign: async \(v\) => v,/);
   });
 
   it("a lista fechada de campos legados do guia continua exatamente a documentada", () => {

@@ -3,7 +3,7 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { presentEditorImages, reconcileEditorImages, handleOf, imageWriteGuards, legacyEditorFields, presentLegacyEditorFields, EditorImageError } from "../editor-images.server";
+import { LEGACY_EDITOR_FIELDS, otherEditorFields, presentEditorImages, reconcileEditorImages, handleOf, imageWriteGuards, legacyEditorFields, presentLegacyEditorFields, EditorImageError } from "../editor-images.server";
 import { openHandle, sealHandle } from "../editor-image-handles.server";
 import type { ImageResolverPorts } from "../property-image-resolver.server";
 
@@ -230,9 +230,16 @@ describe("O-L3 ocorrências duplicadas, concorrência e ausência", () => {
 });
 
 describe("O-L3 select(*): nenhuma coluna devolve referência crua de bucket", () => {
-  it("campos fora das capas vão todos para a assinatura legada; capas ficam só com o módulo novo", () => {
-    const row = { id: "p1", hero_image_url: "x", gallery_images: [], theme_images: {}, checkin_media: [1], brand_logo_url: "l", coluna_futura: "c", gate_video_url: "v" };
-    expect(Object.keys(legacyEditorFields(row)).sort()).toEqual(["brand_logo_url", "checkin_media", "coluna_futura", "gate_video_url", "id"]);
+  it("H5.1-c: o assinador legado recebe EXATAMENTE as quatro mídias; o resto não-capa só fecha referência de bucket", () => {
+    const row = { id: "p1", hero_image_url: "x", gallery_images: [], theme_images: {}, checkin_media: [1], gate_media: [2], lock_media: [3], brand_logo_url: "l", coluna_futura: "c", gate_video_url: "v" };
+    expect(Object.keys(legacyEditorFields(row)).sort()).toEqual(["brand_logo_url", "checkin_media", "gate_media", "lock_media"]);
+    expect(Object.keys(otherEditorFields(row)).sort()).toEqual(["coluna_futura", "gate_video_url", "id"]);
+    expect(LEGACY_EDITOR_FIELDS).toEqual(["checkin_media", "gate_media", "lock_media", "brand_logo_url"]);
+  });
+  it("H5.1-c: coluna futura com referência de Storage nunca chega ao assinador (só as quatro mídias chegam)", () => {
+    const row = { id: "p1", hero_image_url: null, foto_extra_futura: `storage://property-images/${OWNER}/x.jpg`, checkin_media: [{ url: canon(OWNER, "a.jpg"), type: "image" }] };
+    expect(Object.keys(legacyEditorFields(row))).toEqual(["checkin_media"]);
+    expect(JSON.stringify(legacyEditorFields(row))).not.toContain("x.jpg");
   });
   it("inventário: toda coluna de imagem/mídia de properties é capa ou passa pela assinatura legada", () => {
     const types = readFileSync("src/integrations/supabase/types.ts", "utf8");
@@ -242,7 +249,9 @@ describe("O-L3 select(*): nenhuma coluna devolve referência crua de bucket", ()
     expect(cols.sort()).toEqual(["brand_logo_url", "checkin_media", "gallery_images", "gate_media", "hero_image_url", "lock_media", "theme_images"]);
     const fake = Object.fromEntries(cols.map((c) => [c, "x"]));
     const legacy = Object.keys(legacyEditorFields(fake));
-    for (const c of cols) expect(["hero_image_url", "gallery_images", "theme_images"].includes(c) || legacy.includes(c)).toBe(true);
+    const other = Object.keys(otherEditorFields(fake));
+    for (const c of cols) expect(["hero_image_url", "gallery_images", "theme_images"].includes(c) || legacy.includes(c) || other.includes(c)).toBe(true);
+    for (const c of ["hero_image_url", "gallery_images", "theme_images"]) expect(legacy.includes(c) || other.includes(c)).toBe(false);
   });
   it("o leitor devolve o legado SÓ por presentLegacyEditorFields (nunca o resultado cru do assinador)", () => {
     const src = readFileSync("src/lib/properties.functions.ts", "utf8");
