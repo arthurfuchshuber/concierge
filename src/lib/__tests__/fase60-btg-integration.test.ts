@@ -101,6 +101,7 @@ const REQ = "44444444-4444-4444-8444-444444444444";
 const REFUND = "55555555-5555-4555-8555-555555555555";
 const REFUND2 = "66666666-6666-4666-8666-666666666666";
 const PROPERTY = "77777777-7777-4777-8777-777777777777";
+const PROPRIETOR = "88888888-8888-4888-8888-888888888888";
 const CNPJ = "11222333000181";
 const ACCOUNT = `${CNPJ}-208-50-8774087`;
 const E2E = "E1234567820261223120000000000001";
@@ -134,7 +135,7 @@ beforeEach(() => {
   live = {};
   h.tables = {
     service_providers: [{ id: PARTY, account_owner_id: OWNER, name: "Maria Limpezas", doc: "52998224725" }],
-    properties: [{ id: PROPERTY, owner_id: OWNER }],
+    properties: [{ id: PROPERTY, owner_id: OWNER, owner_contact_id: PROPRIETOR }],
   };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: { method: string; body?: string; headers: Record<string, string> }) => {
     const token = url.includes("/oauth2/");
@@ -395,6 +396,100 @@ describe("avisos do banco", () => {
   it("falha no meio responde 500 para o banco reenviar", async () => {
     h.reply = (_m, u) => (u.includes("/banking/") ? { status: 503, body: {} } : null);
     expect((await event(credit())).status).toBe(500);
+  });
+});
+
+describe("livro-caixa da cobrança paga", () => {
+  beforeEach(() => connect());
+  const entry = (id: string, over: Row = {}) => t("owner_ledger_entries").push({ id, account_owner_id: OWNER, stakeholder_id: PROPRIETOR, property_id: PROPERTY, direction: "receivable", amount: 150.5, due_date: day(5), paid_at: null, ...over });
+  const pay = async (over: Row = {}) => {
+    await btg.runCreateBtgCharge(charge({ propertyId: PROPERTY, description: "Dano na cortina", ...over }), ctx);
+    statement = [movement()];
+    expect((await event(credit())).status).toBe(200);
+  };
+  const actions = () => h.audit.map((a) => a["action"]).filter((a) => String(a).startsWith("btg.ledger"));
+  it("há lançamento em aberto igual: dá baixa com a data e o comprovante do banco, sem criar outro", async () => {
+    entry(REFUND, { due_date: day(40) });
+    entry(REFUND2);
+    entry(PARTY, { direction: "payable" });
+    await pay();
+    const paid = t("owner_ledger_entries").filter((e) => e.paid_at);
+    expect(paid.map((e) => e.id)).toEqual([REFUND2]);
+    expect(paid[0]!.paid_at).toBe(t("btg_charges")[0]!.paid_at);
+    expect(t("owner_ledger_entries")).toHaveLength(3);
+    expect(t("btg_charges")[0]!.raw_payload.conciergeia).toMatchObject({ ledger_entry_id: REFUND2, ledger_transaction_id: E2E, ledger_done: true });
+    expect(h.audit.find((a) => a["action"] === "btg.ledger_settled")).toMatchObject({ record_id: REFUND2, metadata: { transaction_id: E2E } });
+  });
+  it("não há lançamento: cria um só, já pago, no proprietário do imóvel, mesmo com aviso repetido", async () => {
+    entry(REFUND, { amount: 99 });
+    entry(REFUND2, { paid_at: "2026-12-01T00:00:00Z" });
+    await pay();
+    await event(credit());
+    await btg.runSyncBtgBankData({}, ctx);
+    const made = t("owner_ledger_entries").filter((e) => e.id === REQ);
+    expect(made).toHaveLength(1);
+    expect(made[0]).toMatchObject({ account_owner_id: OWNER, stakeholder_id: PROPRIETOR, property_id: PROPERTY, direction: "receivable", description: "Dano na cortina", amount: 150.5, due_date: day(5), paid_at: t("btg_charges")[0]!.paid_at });
+    expect(t("owner_ledger_entries")).toHaveLength(3);
+    expect(actions()).toEqual(["btg.ledger_created"]);
+  });
+  it("lançamento apagado depois pela pessoa não volta sozinho", async () => {
+    await pay();
+    t("owner_ledger_entries").length = 0;
+    await event(credit());
+    await btg.runSyncBtgBankData({}, ctx);
+    expect(t("owner_ledger_entries")).toHaveLength(0);
+  });
+  it("cobrança sem imóvel ou no ambiente de testes: livro-caixa intacto", async () => {
+    entry(REFUND);
+    await pay({ propertyId: undefined });
+    expect(t("btg_charges")[0]!.status).toBe("PAID");
+    expect(t("btg_transactions")).toHaveLength(1);
+    expect(t("owner_ledger_entries")).toMatchObject([{ id: REFUND, paid_at: null }]);
+    h.tables["btg_charges"] = [];
+    h.tables["host_integration_credentials"] = [];
+    connect({}, "sandbox");
+    await btg.runCreateBtgCharge(charge({ propertyId: PROPERTY }), ctx);
+    await btg.runSyncBtgBankData({}, ctx);
+    expect(t("btg_charges")[0]!.status).toBe("PAID");
+    expect(t("owner_ledger_entries")).toMatchObject([{ id: REFUND, paid_at: null }]);
+  });
+  it("queda no meio: a próxima sincronização termina, sem duplicar", async () => {
+    entry(REFUND2);
+    await pay();
+    const row = t("btg_charges")[0]!;
+    row.raw_payload.conciergeia.ledger_done = false; // a baixa saiu, a marca não
+    await btg.runSyncBtgBankData({}, ctx);
+    expect(t("owner_ledger_entries")).toHaveLength(1);
+    expect(t("btg_charges")[0]!.raw_payload.conciergeia.ledger_done).toBe(true);
+  });
+  it("duas cobranças iguais e um lançamento: uma dá baixa, a outra cria o seu", async () => {
+    entry(REFUND2);
+    await pay();
+    // A outra cobrança tinha escolhido o mesmo lançamento antes de ele ser baixado.
+    const first = t("btg_charges")[0]!;
+    t("btg_charges").push({ ...structuredClone(first), id: REFUND, btg_charge_id: "col_2", txid: REFUND.replace(/-/g, ""), status: "PENDING", paid_at: null, end_to_end_id: null, paid_amount: null, raw_payload: { ...first.raw_payload, conciergeia: { environment: "production", ledger_entry_id: REFUND2 } } });
+    await server.applyBtgCharge(OWNER, "production", { collectionId: "col_2", status: "PAID" }, { amount: 150.5 });
+    expect(t("owner_ledger_entries").map((e) => [e.id, !!e.paid_at])).toEqual([[REFUND2, true], [REFUND, true]]);
+  });
+  const giveBack = async (status = "CONFIRMED") => event({ event: `payments.${status.toLowerCase()}`, data: { paymentId: "pay_1", type: "PIX_REVERSAL", amount: 150.5, status, tags: { externalId: REFUND } } });
+  it("devolvida por inteiro: o lançamento criado sai, o que já existia volta a ficar em aberto; devolução desfeita refaz", async () => {
+    await pay();
+    await btg.runRefundBtgPix(btg.parseRefundBtgPix({ requestId: REFUND, chargeId: REQ }), ctx);
+    expect(t("owner_ledger_entries")).toHaveLength(1);
+    await giveBack();
+    expect(t("btg_charges")[0]!.status).toBe("REFUNDED");
+    expect(t("owner_ledger_entries")).toHaveLength(0);
+    await giveBack("REVERTED");
+    expect(t("btg_charges")[0]!.status).toBe("PAID");
+    expect(t("owner_ledger_entries")).toMatchObject([{ id: REQ, stakeholder_id: PROPRIETOR }]);
+    expect(actions()).toEqual(["btg.ledger_created", "btg.ledger_removed", "btg.ledger_created"]);
+  });
+  it("devolvida por inteiro com lançamento que já existia: ele volta a ficar em aberto", async () => {
+    entry(REFUND2);
+    await pay();
+    await btg.runRefundBtgPix(btg.parseRefundBtgPix({ requestId: REFUND, chargeId: REQ }), ctx);
+    await giveBack();
+    expect(t("owner_ledger_entries")).toMatchObject([{ id: REFUND2, paid_at: null }]);
   });
 });
 

@@ -530,10 +530,11 @@ export async function applyBtgCharge(owner: string, environment: BtgEnvironment,
       return data;
     }
     const { data, error } = await db.from("btg_charges").update({ ...known, ...payment, raw_payload: merge(row["raw_payload"], remote) })
-      .eq("id", row["id"]).eq("account_owner_id", owner).eq("status", row["status"]).select("*");
+      .eq("id", row["id"]).eq("account_owner_id", owner).eq("status", row["status"]).eq("updated_at", row["updated_at"]).select("*");
     if (error) throw new Error("btg_write_failed");
     if (!data?.length) continue; // mudou no meio: relê
     if (status !== row["status"] && status !== "PENDING") await chargeChanged(owner, environment, { ...row, ...data[0] });
+    if (environment === "production" && ledgerPending(data[0])) await settleLedger(owner, String(row["id"]));
     return data[0];
   }
   throw new Error("btg_conflict");
@@ -547,7 +548,6 @@ async function chargeChanged(owner: string, environment: BtgEnvironment, row: Ro
   const ours = obj(obj(row["raw_payload"])["conciergeia"]);
   const label = CHARGE_LABEL[row["status"]];
   if (label) await btgNote(owner, { type: ours["stakeholder_type"], id: ours["stakeholder_id"] }, `Cobrança de ${brl(row["value"])} ${label}.`, { record_id: row["id"], status: row["status"] }, null);
-  if (row["status"] === "PAID") await settleLedger(owner, row);
 }
 
 /** Linha do tempo do cadastro. */
@@ -556,25 +556,86 @@ export async function btgNote(owner: string, who: { type?: unknown; id?: unknown
   await stakeholderNote(owner, who, message, metadata, by, "btg");
 }
 
-/**
- * Livro-caixa do proprietário: cobrança paga e ligada a um imóvel dá baixa no lançamento a receber em aberto do MESMO imóvel
- * e do MESMO valor, só quando há exatamente um. Nada é criado: lançamento novo entraria na conta do repasse do proprietário
- * sem ninguém ter decidido isso.
- */
-async function settleLedger(owner: string, charge: Row) {
-  const db = await admin();
-  let property = charge["property_id"] as string | null;
-  if (!property && charge["reservation_id"]) property = (await db.from("property_reservations").select("property_id").eq("id", charge["reservation_id"]).maybeSingle()).data?.property_id ?? null;
-  if (!property) return;
-  const { data } = await db.from("owner_ledger_entries").select("id, amount").eq("account_owner_id", owner).eq("property_id", property).eq("direction", "receivable").is("paid_at", null).limit(200);
-  const same = ((data ?? []) as Row[]).filter((e) => cents(Number(e["amount"])) === cents(Number(charge["value"])));
-  if (same.length !== 1) return;
-  const entry = same[0]!["id"] as string;
-  const { data: done, error } = await db.from("owner_ledger_entries").update({ paid_at: charge["paid_at"] ?? nowIso() }).eq("id", entry).eq("account_owner_id", owner).is("paid_at", null).select("id");
-  if (error || !done?.length) return;
-  await db.from("btg_charges").update({ raw_payload: merge(charge["raw_payload"], {}, { ledger_entry_id: entry }) }).eq("id", charge["id"]).eq("account_owner_id", owner);
+/** Cobrança paga, de um imóvel, que ainda não chegou ao livro-caixa. */
+const ledgerPending = (charge: Row) => charge["status"] === "PAID" && !!charge["property_id"] && sameEnvironment(charge, "production") && obj(obj(charge["raw_payload"])["conciergeia"])["ledger_done"] !== true;
+
+async function auditLedger(owner: string, action: string, entry: string, charge: Row) {
   const { writeAuditLog } = await import("@/lib/audit-log.server");
-  await writeAuditLog("btg", { action: "btg.ledger_settled", user_id: owner, table_name: "owner_ledger_entries", record_id: entry, metadata: { provider: "btg", charge_id: charge["id"], amount: charge["value"], automatic: true } });
+  await writeAuditLog("btg", {
+    action, user_id: owner, table_name: "owner_ledger_entries", record_id: entry,
+    metadata: { provider: "btg", charge_id: charge["id"], property_id: charge["property_id"], amount: charge["value"], transaction_id: charge["end_to_end_id"] ?? charge["btg_charge_id"], automatic: true },
+  });
+}
+
+/**
+ * Livro-caixa do proprietário (regra do titular, 23/12/2026):
+ * 1. há lançamento a receber em aberto do mesmo imóvel e valor: dá baixa nele (havendo mais de um, no de vencimento mais próximo);
+ * 2. não há, e a cobrança tem imóvel: cria o lançamento já pago, com a descrição da cobrança;
+ * 3. cobrança sem imóvel (avulsa da empresa): nada muda aqui, para não afetar repasse.
+ * O lançamento criado usa o id da cobrança, então nunca nasce duas vezes. A escolha é guardada na cobrança antes de mexer no
+ * livro-caixa: se algo cair no meio, o próximo aviso ou a próxima sincronização termina o mesmo lançamento, sem escolher outro.
+ */
+async function settleLedger(owner: string, chargeId: string): Promise<void> {
+  const db = await admin();
+  let taken: string | null = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const charge = await findRow("btg_charges", owner, [["id", chargeId]]);
+    if (!charge || !ledgerPending(charge)) return;
+    const mark = async (ours: Row) => {
+      const { data, error } = await db.from("btg_charges").update({ raw_payload: merge(charge["raw_payload"], {}, ours), updated_at: nowIso() })
+        .eq("id", chargeId).eq("account_owner_id", owner).eq("updated_at", charge["updated_at"]).select("id");
+      if (error) throw new Error("btg_write_failed");
+      return !!data?.length;
+    };
+    const chosen = ourId(obj(obj(charge["raw_payload"])["conciergeia"])["ledger_entry_id"]);
+    if (!chosen || chosen === taken) {
+      const { data, error } = await db.from("owner_ledger_entries").select("id, due_date").eq("account_owner_id", owner).eq("property_id", charge["property_id"]).eq("direction", "receivable").eq("amount", charge["value"]).is("paid_at", null).order("due_date").limit(200);
+      if (error) throw new Error("btg_read_failed");
+      const distance = (e: Row) => Math.abs(Date.parse(String(e["due_date"])) - Date.parse(String(charge["due_date"])));
+      const open = ((data ?? []) as Row[]).filter((e) => e["id"] !== taken).sort((a, b) => distance(a) - distance(b))[0];
+      await mark({ ledger_entry_id: open ? open["id"] : chargeId });
+      continue; // relê e executa o que ficou guardado
+    }
+    const paidAt = String(charge["paid_at"] ?? nowIso());
+    if (chosen === chargeId) {
+      const { data: home } = await db.from("properties").select("owner_contact_id").eq("id", charge["property_id"]).eq("owner_id", owner).maybeSingle();
+      if (!home?.owner_contact_id) {
+        console.error("[btg] cobrança paga de imóvel sem proprietário: fora do livro-caixa");
+        return;
+      }
+      const { error } = await db.from("owner_ledger_entries").insert({
+        id: chargeId, account_owner_id: owner, stakeholder_id: home.owner_contact_id, property_id: charge["property_id"], direction: "receivable",
+        description: (text(charge["description"]) ?? `Cobrança BTG Pactual${text(charge["payer_name"]) ? ` de ${charge["payer_name"]}` : ""}`).slice(0, 160), amount: charge["value"], due_date: charge["due_date"], paid_at: paidAt,
+      });
+      if (error && error.code !== "23505") throw new Error("btg_write_failed");
+      if (!error) await auditLedger(owner, "btg.ledger_created", chargeId, charge);
+    } else {
+      const { data: done, error } = await db.from("owner_ledger_entries").update({ paid_at: paidAt }).eq("id", chosen).eq("account_owner_id", owner).is("paid_at", null).select("id");
+      if (error) throw new Error("btg_write_failed");
+      if (done?.length) await auditLedger(owner, "btg.ledger_settled", chosen, charge);
+      else {
+        // Duas cobranças iguais pagas juntas: o lançamento já ficou com a outra, esta escolhe de novo.
+        const { data: same, error: failed } = await db.from("btg_charges").select("id").eq("account_owner_id", owner).eq("raw_payload->conciergeia->>ledger_entry_id", chosen).neq("id", chargeId).limit(1);
+        if (failed) throw new Error("btg_read_failed");
+        if (same?.length) {
+          taken = chosen;
+          continue;
+        }
+      }
+    }
+    if (await mark({ ledger_done: true, ledger_transaction_id: charge["end_to_end_id"] ?? charge["btg_charge_id"] })) return;
+  }
+  throw new Error("btg_conflict");
+}
+
+/** Devolvida por inteiro: o lançamento criado por esta cobrança sai (aberto, ainda somaria no repasse); o que já existia volta a ficar em aberto. */
+async function undoLedger(owner: string, charge: Row, entry: string) {
+  const db = await admin();
+  const { data, error } = entry === charge["id"]
+    ? await db.from("owner_ledger_entries").delete().eq("id", entry).eq("account_owner_id", owner).select("id")
+    : await db.from("owner_ledger_entries").update({ paid_at: null }).eq("id", entry).eq("account_owner_id", owner).select("id");
+  if (error) throw new Error("btg_write_failed");
+  if (data?.length) await auditLedger(owner, entry === charge["id"] ? "btg.ledger_removed" : "btg.ledger_reopened", entry, charge);
 }
 
 /** A cobrança como o banco a mostrou por último, agora paga: serve quando o pagamento chega pelo extrato ou pelo aviso. */
@@ -590,7 +651,7 @@ async function settleFromStatement(conn: BtgConnection, movements: BtgMovement[]
   const { data } = await (await admin()).from("btg_charges").select("*").eq("account_owner_id", conn.owner).in("txid", [...credits.keys()]).limit(1_000);
   for (const c of (data ?? []) as Row[]) {
     const m = credits.get(String(c["txid"]).toLowerCase());
-    if (!m || (c["end_to_end_id"] && c["paid_amount"] !== null) || sameEnvironment(c, conn.environment) === false) continue;
+    if (!m || (c["end_to_end_id"] && c["paid_amount"] !== null && !ledgerPending(c)) || sameEnvironment(c, conn.environment) === false) continue;
     await applyBtgCharge(conn.owner, conn.environment, paidCopy(c), { amount: m.amount, endToEndId: m.endToEndId, at: m.at });
   }
 }
@@ -696,7 +757,7 @@ export async function btgReversals(owner: string, chargeId: string): Promise<Row
 }
 
 /** A cobrança só aparece como devolvida depois que o banco confirma. O total é sempre refeito, então aviso repetido não soma. */
-async function recomputeRefund(owner: string, reversal: Row) {
+async function recomputeRefund(owner: string, reversal: Row, attempt = 0): Promise<void> {
   const chargeId = ourId(obj(obj(reversal["raw_payload"])["conciergeia"])["charge_id"]);
   if (!chargeId) return;
   const db = await admin();
@@ -707,15 +768,20 @@ async function recomputeRefund(owner: string, reversal: Row) {
   const received = cents(Number(charge["paid_amount"] ?? charge["value"]));
   const status = total === 0 ? "PAID" : total >= received ? "REFUNDED" : "PARTIALLY_REFUNDED";
   const last = done.at(-1);
-  const { error } = await db.from("btg_charges").update({
+  const entry = status === "REFUNDED" ? ourId(obj(obj(charge["raw_payload"])["conciergeia"])["ledger_entry_id"]) : null;
+  if (entry) await undoLedger(owner, charge, entry);
+  const { data: saved, error } = await db.from("btg_charges").update({
     refunded_amount: total / 100, status, refunded_at: last?.["confirmed_at"] ?? null, refund_end_to_end_id: last?.["end_to_end_id"] ?? null,
     refund_reason: last ? (obj(obj(last["raw_payload"])["conciergeia"])["reason"] ?? null) : null, updated_at: nowIso(),
-  }).eq("id", chargeId).eq("account_owner_id", owner);
+    ...(entry ? { raw_payload: merge(charge["raw_payload"], {}, { ledger_entry_id: null, ledger_done: false }) } : {}),
+  }).eq("id", chargeId).eq("account_owner_id", owner).eq("updated_at", charge["updated_at"]).select("*");
   if (error) throw new Error("btg_write_failed");
-  // Devolvida por inteiro: o lançamento que esta cobrança tinha quitado volta a ficar em aberto.
-  const entry = ourId(obj(obj(charge["raw_payload"])["conciergeia"])["ledger_entry_id"]);
-  if (entry && status !== charge["status"] && status !== "PARTIALLY_REFUNDED")
-    await db.from("owner_ledger_entries").update({ paid_at: status === "REFUNDED" ? null : (charge["paid_at"] ?? nowIso()) }).eq("id", entry).eq("account_owner_id", owner);
+  if (!saved?.length) {
+    if (attempt >= 4) throw new Error("btg_conflict");
+    return recomputeRefund(owner, reversal, attempt + 1);
+  }
+  // O banco desfez a devolução: o dinheiro voltou a ser nosso.
+  if (ledgerPending(saved[0])) await settleLedger(owner, chargeId);
 }
 
 // ── Avisos do banco ──────────────────────────────────────────────────────────

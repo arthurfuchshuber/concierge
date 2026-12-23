@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-23T00:40:17.621Z";
+export const GENERATED_AT = "2026-12-23T00:53:50.283Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8406,10 +8406,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:settleLedger",
     "kind": "rule",
     "title": "Regra — settleLedger",
-    "content": "Livro-caixa do proprietário: cobrança paga e ligada a um imóvel dá baixa no lançamento a receber em aberto do MESMO imóvel\ne do MESMO valor, só quando há exatamente um. Nada é criado: lançamento novo entraria na conta do repasse do proprietário\nsem ninguém ter decidido isso.",
+    "content": "Livro-caixa do proprietário (regra do titular, 23/12/2026):\n1. há lançamento a receber em aberto do mesmo imóvel e valor: dá baixa nele (havendo mais de um, no de vencimento mais próximo);\n2. não há, e a cobrança tem imóvel: cria o lançamento já pago, com a descrição da cobrança;\n3. cobrança sem imóvel (avulsa da empresa): nada muda aqui, para não afetar repasse.\nO lançamento criado usa o id da cobrança, então nunca nasce duas vezes. A escolha é guardada na cobrança antes de mexer no\nlivro-caixa: se algo cair no meio, o próximo aviso ou a próxima sincronização termina o mesmo lançamento, sem escolher outro.",
     "source_path": "src/lib/btg.server.ts",
     "audience": [],
-    "content_hash": "d84e5f7e179d178639be1770fd0eab9c"
+    "content_hash": "77a3dc2499c14994959a5cf40b71d679"
   },
   {
     "doc_key": "rule:SETUP_PROVIDER_RADIUS_KM",
