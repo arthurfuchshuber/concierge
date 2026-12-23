@@ -7,7 +7,7 @@ export const HANDLE_TTL_MS = 60 * 60 * 1000;
 const FORMAT = 1;
 const PURPOSE = "editor-image";
 
-type Payload = { v: number; k: string; uid: string; pid: string; field: string; ref: string; h: string; exp: number };
+type Payload = { v: number; k: string; uid: string; pid: string; field: string; ref: string; n: number; h: string; exp: number };
 
 function key(): Buffer {
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -16,8 +16,8 @@ function key(): Buffer {
   return Buffer.from(hkdfSync("sha256", secret, "h5-editor-image-handle", `v${FORMAT}`, 32));
 }
 
-export function refDigest(propertyId: string, field: string, ref: string): string {
-  return createHash("sha256").update(`${propertyId}\0${field}\0${ref}`).digest("hex");
+export function refDigest(propertyId: string, field: string, ref: string, n: number): string {
+  return createHash("sha256").update(`${propertyId}\0${field}\0${n}\0${ref}`).digest("hex");
 }
 
 export function sealHandle(
@@ -25,6 +25,7 @@ export function sealHandle(
   field: string,
   ref: string,
   now: number,
+  n = 0,
 ): string {
   const payload: Payload = {
     v: FORMAT,
@@ -33,7 +34,8 @@ export function sealHandle(
     pid: ctx.propertyId,
     field,
     ref,
-    h: refDigest(ctx.propertyId, field, ref),
+    n,
+    h: refDigest(ctx.propertyId, field, ref, n),
     exp: now + HANDLE_TTL_MS,
   };
   const iv = randomBytes(12);
@@ -47,7 +49,7 @@ export function openHandle(
   token: string,
   ctx: { userId: string; propertyId: string },
   now: number,
-): { field: string; ref: string } | null {
+): { field: string; ref: string; n: number } | null {
   try {
     const raw = Buffer.from(token, "base64url");
     if (raw.length < 12 + 16 + 2) return null;
@@ -58,8 +60,8 @@ export function openHandle(
     if (p.uid !== ctx.userId || p.pid !== ctx.propertyId) return null;
     if (typeof p.exp !== "number" || p.exp < now) return null;
     if (typeof p.field !== "string" || typeof p.ref !== "string") return null;
-    if (p.h !== refDigest(p.pid, p.field, p.ref)) return null;
-    return { field: p.field, ref: p.ref };
+    if (!Number.isInteger(p.n) || p.n < 0 || p.h !== refDigest(p.pid, p.field, p.ref, p.n)) return null;
+    return { field: p.field, ref: p.ref, n: p.n };
   } catch {
     // silent — qualquer falha de abertura é alça inválida
     return null;

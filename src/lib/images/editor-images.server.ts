@@ -84,8 +84,14 @@ export async function presentEditorImages<T extends Record<string, unknown>>(
     }
   }
   const repl = new Map<string, string | null>();
+  // Ocorrência = n-ésima vez que a mesma foto aparece no mesmo campo (sobrevive à reordenação, distingue duplicadas).
+  const seen = new Map<string, number>();
   bucket.forEach((l, i) => {
-    const token = sealHandle({ userId: deps.userId, propertyId: id }, leafField(l.path), l.value, now);
+    const idn = identity(l.value, deps.ports.supabaseOrigin) ?? l.value;
+    const key = `${leafField(l.path)}|${idn}`;
+    const n = seen.get(key) ?? 0;
+    seen.set(key, n + 1);
+    const token = sealHandle({ userId: deps.userId, propertyId: id }, leafField(l.path), l.value, now, n);
     const url = results[i]?.url;
     repl.set(JSON.stringify(l.path), url ? `${url}#h5=${token}` : `h5img:${token}`);
   });
@@ -107,11 +113,15 @@ export function reconcileEditorImages(
     if (incoming[f] === undefined) continue;
     const storedLeaves: Leaf[] = [];
     collectLeaves(deps.stored[f], [f], storedLeaves);
-    const byIdentity = new Map<string, string>();
+    const byIdentity = new Map<string, { value: string; count: number }>();
     for (const s of storedLeaves) {
       const idn = identity(s.value, deps.origin);
-      if (idn) byIdentity.set(`${leafField(s.path)}|${idn}`, s.value);
+      if (!idn) continue;
+      const k = `${leafField(s.path)}|${idn}`;
+      const prev = byIdentity.get(k);
+      byIdentity.set(k, { value: prev?.value ?? s.value, count: (prev?.count ?? 0) + 1 });
     }
+    const usedHandles = new Set<string>();
     const fieldOf = (path: (string | number)[]) => leafField(path);
     const repl = new Map<string, string | null>();
     const leaves: Leaf[] = [];
@@ -123,9 +133,13 @@ export function reconcileEditorImages(
         const opened = openHandle(handle, { userId: deps.userId, propertyId: deps.propertyId }, deps.now);
         if (!opened || opened.field !== field) throw fail("invalid");
         const idn = identity(opened.ref, deps.origin);
-        const current = idn ? byIdentity.get(`${field}|${idn}`) : undefined;
-        if (current === undefined) throw fail("conflict");
-        repl.set(JSON.stringify(l.path), current);
+        const hit = idn ? byIdentity.get(`${field}|${idn}`) : undefined;
+        // A ocorrência n precisa ainda existir (outra pessoa pode ter removido uma das cópias).
+        if (!hit || opened.n >= hit.count) throw fail("conflict");
+        const useKey = `${field}|${idn}|${opened.n}`;
+        if (usedHandles.has(useKey)) throw fail("invalid");
+        usedHandles.add(useKey);
+        repl.set(JSON.stringify(l.path), hit.value);
         continue;
       }
       if (l.value.startsWith("h5img:")) throw fail("invalid");
@@ -134,7 +148,7 @@ export function reconcileEditorImages(
         // Sem alça: a mesma foto já guardada = inalterada (grava o original); foto nova só em pasta do dono/membro ativo.
         const same = byIdentity.get(`${field}|s:${parsed.path}`);
         if (same !== undefined) {
-          repl.set(JSON.stringify(l.path), same);
+          repl.set(JSON.stringify(l.path), same.value);
           continue;
         }
         if (!deps.allowedOwners.includes(parsed.path.split("/")[0])) throw fail("forbidden");
@@ -145,4 +159,21 @@ export function reconcileEditorImages(
     out[f] = rebuild(incoming[f], [f], repl);
   }
   return out;
+}
+
+// Condições de gravação: o update só vale se as colunas de foto ainda estiverem como foram lidas na conferência
+// (fecha a janela entre conferir e gravar; zero linhas = alguém alterou no meio).
+export type ImageWriteGuard = { col: string; op: "is" | "eq"; value: string | null };
+
+function pgTextArray(a: readonly string[]): string {
+  return `{${a.map((x) => `"${x.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`).join(",")}}`;
+}
+
+export function imageWriteGuards(stored: Stored, fields: readonly EditorImageField[]): ImageWriteGuard[] {
+  return fields.map((f): ImageWriteGuard => {
+    const v = stored[f];
+    if (f === "hero_image_url") return v == null ? { col: f, op: "is", value: null } : { col: f, op: "eq", value: String(v) };
+    if (f === "gallery_images") return { col: f, op: "eq", value: pgTextArray(Array.isArray(v) ? (v as string[]) : []) };
+    return { col: f, op: "eq", value: JSON.stringify(v ?? {}) };
+  });
 }

@@ -2,7 +2,8 @@
  * H5.2 Onda 4a (L3): fotos do editor do imóvel. Oráculo O-L3. Sem rede nem banco: portas falsas, dados sintéticos.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { presentEditorImages, reconcileEditorImages, handleOf, EditorImageError } from "../editor-images.server";
+import { readFileSync } from "node:fs";
+import { presentEditorImages, reconcileEditorImages, handleOf, imageWriteGuards, EditorImageError } from "../editor-images.server";
 import { openHandle, sealHandle } from "../editor-image-handles.server";
 import type { ImageResolverPorts } from "../property-image-resolver.server";
 
@@ -175,5 +176,53 @@ describe("O-L3 gravação", () => {
     expect(handleOf("https://x/y#h5=abc_-1")).toBe("abc_-1");
     expect(handleOf("h5img:abc_-1")).toBe("abc_-1");
     expect(handleOf(EXT)).toBeNull();
+  });
+});
+
+describe("O-L3 ocorrências duplicadas, concorrência e ausência", () => {
+  const dup = () => rec({ gallery_images: [canon(OWNER, "g1.jpg"), canon(OWNER, "g1.jpg"), EXT] });
+  it("duas cópias da mesma foto: cada alça é uma ocorrência; reordenar e remover uma funcionam", async () => {
+    const r = dup();
+    const f = await form(r, ports({ fail: true }));
+    const g = f.gallery_images as string[];
+    expect(g[0]).not.toBe(g[1]);
+    const swapped = reconcileEditorImages({ gallery_images: [g[2], g[1], g[0]] }, deps(r)) as { gallery_images: string[] };
+    expect(swapped.gallery_images).toEqual([EXT, canon(OWNER, "g1.jpg"), canon(OWNER, "g1.jpg")]);
+    const one = reconcileEditorImages({ gallery_images: [g[1], g[2]] }, deps(r)) as { gallery_images: string[] };
+    expect(one.gallery_images).toEqual([canon(OWNER, "g1.jpg"), EXT]);
+  });
+  it("outra pessoa removeu uma das cópias: a alça da cópia removida conflita (não ressuscita)", async () => {
+    const f = await form(dup());
+    const g = f.gallery_images as string[];
+    const after = rec({ gallery_images: [canon(OWNER, "g1.jpg"), EXT] });
+    let err: unknown;
+    try {
+      reconcileEditorImages({ gallery_images: g }, deps(after));
+    } catch (e) {
+      err = e;
+    }
+    expect((err as EditorImageError).code).toBe("conflict");
+    expect(() => reconcileEditorImages({ gallery_images: [g[0], g[2]] }, deps(after))).not.toThrow();
+  });
+  it("a mesma alça enviada duas vezes é recusada", async () => {
+    const f = await form(dup());
+    const g = f.gallery_images as string[];
+    expect(() => reconcileEditorImages({ gallery_images: [g[0], g[0]] }, deps(dup()))).toThrow(EditorImageError);
+  });
+  it("gravação condicionada: guardas refletem o estado conferido (hero nulo usa IS NULL)", () => {
+    const r = rec({ hero_image_url: null, gallery_images: ['a"b', "c\\d"] });
+    const gs = imageWriteGuards(stored(r), ["hero_image_url", "gallery_images", "theme_images"]);
+    expect(gs[0]).toEqual({ col: "hero_image_url", op: "is", value: null });
+    expect(gs[1].value).toBe('{"a\\"b","c\\\\d"}');
+    expect(gs[2]).toEqual({ col: "theme_images", op: "eq", value: JSON.stringify(r.theme_images) });
+    expect(imageWriteGuards(stored(rec()), ["gallery_images"])).toHaveLength(1);
+  });
+  it("o salvamento usa as guardas e trata zero linhas como conflito; galeria/temas ausentes não ganham default", () => {
+    const src = readFileSync("src/lib/properties.functions.ts", "utf8");
+    expect(src).toContain("for (const g of imageGuards)");
+    expect(src).toMatch(/if \(!updated && imageGuards\.length > 0\)/);
+    const schema = src.slice(src.indexOf("hero_image_url: EditorImageUrl,"), src.indexOf("marketplace_links: z.array"));
+    expect(schema).not.toContain(".default(");
+    expect(schema.match(/\.optional\(\)/g)?.length).toBeGreaterThanOrEqual(2);
   });
 });
