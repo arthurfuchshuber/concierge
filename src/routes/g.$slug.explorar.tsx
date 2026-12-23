@@ -1,3 +1,4 @@
+import { guideSocialImage } from "@/lib/guide-og";
 import { createFileRoute, notFound, redirect, Link, useRouter } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useRef } from "react";
 import { getPublicGuide } from "@/lib/guide.functions";
@@ -102,11 +103,21 @@ export const Route = createFileRoute("/g/$slug/explorar")({
     }
     return r;
   },
-  head: ({ loaderData, params }) => {
+  head: ({ loaderData, params, match }) => {
     if (!loaderData || loaderData.status !== "ok") {
       return { meta: [{ title: "Explorar — ConciergeIA" }, { name: "robots", content: "noindex" }] };
     }
     const p = loaderData.property as Record<string, unknown>;
+    // Prévia social: tabela única em guide-og.ts (previa e guia fechado sem imagem; bucket pela rota estável).
+    const search = ((match as { search?: Record<string, unknown> } | undefined)?.search ?? {}) as Record<string, unknown>;
+    const socialImage = guideSocialImage({
+      slug: params.slug,
+      hero: p.hero_image_url,
+      published: p.published as boolean | null,
+      access_mode: p.access_mode as string | null,
+      require_access_gate: p.require_access_gate as boolean | null,
+      preview: Boolean(search["t"] || search["preview"]),
+    });
     const name = p.name as string;
     const city = (p.city as string | null) ?? null;
     const title = `Explore a região de ${name} — Guia do Hóspede`;
@@ -120,9 +131,9 @@ export const Route = createFileRoute("/g/$slug/explorar")({
         { property: "og:description", content: desc },
         { property: "og:type", content: "website" },
         { property: "og:url", content: url },
-        ...(p.hero_image_url ? [{ property: "og:image", content: p.hero_image_url as string }] : []),
+        ...(socialImage ? [{ property: "og:image", content: socialImage }] : []),
         { name: "twitter:card", content: "summary_large_image" },
-        ...(p.hero_image_url ? [{ name: "twitter:image", content: p.hero_image_url as string }] : []),
+        ...(socialImage ? [{ name: "twitter:image", content: socialImage }] : []),
       ],
       links: [{ rel: "canonical", href: url }],
     };

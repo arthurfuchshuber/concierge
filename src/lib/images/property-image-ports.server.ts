@@ -100,7 +100,7 @@ export function createImageResolverPorts(
     async loadProperty(propertyId): Promise<PropertyImageRecord | null> {
       const r = await client
         .from("properties")
-        .select("id, owner_id, slug, published, hero_image_url, gallery_images, theme_images")
+        .select("id, owner_id, slug, published, hero_image_url, gallery_images, theme_images, access_mode, require_access_gate")
         .eq("id", propertyId)
         .maybeSingle();
       if (r.error) fail("loadProperty", r.error);

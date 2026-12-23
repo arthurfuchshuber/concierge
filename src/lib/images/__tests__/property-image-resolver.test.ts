@@ -448,8 +448,8 @@ describe("O-AUT — autorização por audiência", () => {
   });
 });
 
-describe("O-OG — og_image rejeitada no 1º PR", () => {
-  it("O-OG-01 guia publicado e capa válida → null, sem assinatura", async () => {
+describe("O-OG — og_image só para o contexto da prévia social", () => {
+  it("O-OG-01 contexto de guia comum (não o da prévia social) → null, sem assinatura", async () => {
     const log: Log = [];
     expect(
       await resolvePropertyImage(
@@ -459,7 +459,7 @@ describe("O-OG — og_image rejeitada no 1º PR", () => {
         ports(world(), log),
       ),
     ).toBeNull();
-    expect(log).toEqual([]);
+    expect(log.some((l) => l.startsWith("sign"))).toBe(false);
   });
   it("O-OG-02 guia não publicado → null", async () => {
     expect(
