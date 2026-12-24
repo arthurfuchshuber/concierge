@@ -365,7 +365,7 @@ const BASE_FIELDS: FieldMeta[] = [
     "au": "G",
     "copy": false,
     "secret": false,
-    "obs": "Como e onde o hóspede pega a chave ou entra no imóvel, sem nenhuma senha ou código (ex.: onde a chave está guardada, quem entrega, por onde entrar). Informação operacional cadastrada pela equipe. A IA usa só o que o hóspede perguntar, no momento da pergunta, com reserva confirmada; não lista o restante nem promete envio futuro. Senhas e códigos continuam só nos campos próprios e na janela de liberação."
+    "obs": "Como o hóspede chega e entra, na ordem em que acontece, sem nenhuma senha ou código: onde pega a chave ou quem entrega (portaria, caixinha, anfitrião) e as etapas seguintes até a porta (garagem, bloco, andar, apartamento). Informação operacional cadastrada pela equipe. É contexto para a IA entender em que etapa o hóspede está e o que falta até ele entrar; ela julga pela conversa, usa só o que for preciso para o que foi perguntado, com reserva confirmada, e não promete envio futuro. Senhas e códigos continuam só nos campos próprios e na janela de liberação."
   },
   {
     "key": "aviso_de_check_in",

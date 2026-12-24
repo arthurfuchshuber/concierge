@@ -1,8 +1,9 @@
 /**
  * M7.1-CREDS-01 (passo 1): PROCEDIMENTO DE CHEGADA (Dossiê, `procedimento_de_chegada`).
  *
- * Fato operacional próprio, separado das credenciais: onde e como o hóspede pega a chave ou entra (ex.: "a chave fica
- * guardada no local combinado"), SEM senha nem código. Só a equipe cadastra (curadoria humana); a IA não publica nada
+ * Fato operacional próprio, separado das credenciais: como o hóspede chega e entra, nas etapas em que acontece (onde pega a
+ * chave, depois garagem, bloco, andar...), SEM senha nem código. É CONTEXTO para a IA julgar em que etapa o hóspede está; não
+ * é regra por palavra nem frase pronta. Só a equipe cadastra (curadoria humana); a IA não publica nada
  * aqui. A política de senhas (D9, janela de 24 h) e `SENSITIVE_INFO_KEYS` não mudam: este campo NÃO é credencial.
  *
  * A guarda abaixo é a única proteção de entrada: o texto que parece conter senha ou código de acesso é recusado, para
