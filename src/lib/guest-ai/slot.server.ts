@@ -52,6 +52,11 @@ export type GuestAiReply = {
    * Presente só em encaminhamento com tipos formais. Não muda texto, motivo, urgência nem decisão.
    */
   formalChange?: { kinds: string[]; origins: string[]; turnId: string | null };
+  /**
+   * M7.5.22: resposta simples a uma nota sem pergunta nem pedido, escrita sem reserva vinculada. O canal reconfere a
+   * reserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.
+   */
+  bookingNote?: true;
 };
 
 /** Origem do 4a por código de `openHumanDecision` (mapeamento explícito; o resto não contribui). */
@@ -350,6 +355,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       formalChangeRequests?: string[];
       factCheck?: { question: string; options: string[] } | null;
       bareAckWithoutQuestion?: boolean;
+      bookingNote?: boolean;
       credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
       credentialDecisionFlagOn?: boolean;
       credentialCatalogOk?: boolean;
@@ -482,7 +488,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       // afirmações sem lastro. A IA não fala: a equipe recebe o aviso prioritário e responde com o dado real.
       return mustHandoff
         ? formalOf(toHandoff(text, reason, urgency))
-        : { reply: sanitizeResidualTags(text), handoff: false };
+        : { reply: sanitizeResidualTags(text), handoff: false, ...(res.bookingNote === true ? { bookingNote: true as const } : {}) };
     }
     if (decisionReason !== null) return formalOf(toHandoff("", reason, decisionUrgency));
     if (r.state === "no_suggestion" && !mustHandoff) return SILENT; // silêncio legítimo
