@@ -48,6 +48,7 @@ const world = (texts: string[], opts: { reservation?: string | null; checkout?: 
       { id: "p1", name: "Studio Exemplo", owner_id: "t1", checkout_time: opts.checkout === undefined ? "11:00" : opts.checkout, checkin_time: opts.checkin === undefined ? "15:00" : opts.checkin, checkin_time_max: opts.checkinMax ?? null },
       { id: "p2", name: "Outro", owner_id: "t1", checkout_time: "09:00", checkin_time: "12:00" },
     ],
+    property_reservations: [{ id: "r1", property_id: "p2" }], // reserva de OUTRO imóvel: o horário oficial é sempre o da conversa
     property_chat_messages: texts
       .map((content, i) => ({ id: `m${i + 1}`, conversation_id: "c1", content, sender_type: "guest", created_at: `2026-12-24T15:30:${String(10 + i * 5).padStart(2, "0")}Z` }))
       .reverse()
@@ -108,6 +109,17 @@ describe("P0a · guarda temporal (com reserva)", () => {
   });
   it("G20 os horários oficiais são os do imóvel da conversa, nunca de outro", async () => {
     noCard(await open(["Consigo sair às 10h?"], ["late_checkout"])); // p1 = 11h (p2 seria 09h e abriria)
+  });
+  it("G21 horário na 1ª mensagem e agradecimento na última (saída) ⇒ not_an_exception", async () => noCard(await open(["Consigo sair às 10h?", "Obrigado"], ["late_checkout"])));
+  it("G22 horário na 1ª mensagem e agradecimento na última (entrada) ⇒ not_an_exception", async () => noCard(await open(["Chegamos às 18h", "Obrigado"], ["early_checkin"])));
+  it("G23 flexibilidade em OUTRA mensagem não neutraliza a guarda do pedido", async () => noCard(await open(["Talvez eu chegue mais cedo.", "O checkout às 10h está correto?"], ["late_checkout"])));
+  it("G21b pedido real na 1ª mensagem e agradecimento na última ⇒ abre (preservado)", async () => {
+    const { r } = await open(["Consigo sair às 14h?", "Obrigado"], ["late_checkout"]);
+    expect(r).toMatchObject({ opened: true, kind: "late_checkout" });
+  });
+  it("caso Ary: consulta (reserva nula) + chegada tardia reclassificada como concessão ⇒ segue abrindo (guarda não amplia)", async () => {
+    const { r } = await open(["Iremos chegar após as 23"], ["early_checkin"], { reservation: null, checkinMax: "22:00" });
+    expect(r).toMatchObject({ opened: true, kind: "operational_concession" });
   });
   it("função pura: horário ausente/inválido nunca conclui", () => {
     expect(requestWithinOfficialHours("late_checkout", null, { officialCheckout: "11:00" }, ["x"])).toBe(false);

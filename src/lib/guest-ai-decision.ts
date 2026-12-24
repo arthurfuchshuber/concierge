@@ -484,9 +484,32 @@ export function requestWithinOfficialHours(
   official: OfficialTimes,
   texts: ReadonlyArray<string | null | undefined>,
 ): boolean {
-  const t = minutes(time);
-  if (t === null) return false;
-  if (texts.some((x) => FLEX_CUE.test(fold(x ?? "").replace(/\d/g, "")))) return false;
+  // O pedido é lido em TODA a rajada (a hora pode estar numa mensagem anterior à última): vale a oração mais recente
+  // do tipo (saída/entrada) que traga horário, e a flexibilidade só conta se estiver NESSA oração.
+  const cue = kind === "late_checkout" ? LATE_CUE : EARLY_CUE;
+  let reqTime: string | null = null;
+  let flex = false;
+  let found = false;
+  for (let k = texts.length - 1; k >= 0 && !found; k--) {
+    const cs = clauses(texts[k] ?? "");
+    for (let c = cs.length - 1; c >= 0; c--) {
+      const clause = cs[c]!;
+      if (!cue.test(clause)) continue;
+      const ct = clauseTime(clause);
+      if (ct === null) continue;
+      reqTime = ct;
+      flex = FLEX_CUE.test(clause.replace(/\d/g, ""));
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    // nenhuma oração do tipo com horário: usa o horário recebido e a flexibilidade da própria rajada (como antes)
+    reqTime = time ?? null;
+    flex = texts.some((x) => FLEX_CUE.test(fold(x ?? "").replace(/\d/g, "")));
+  }
+  const t = minutes(reqTime);
+  if (t === null || flex) return false;
   if (kind === "late_checkout") {
     const out = minutes(official.officialCheckout);
     return out !== null && t <= out;
