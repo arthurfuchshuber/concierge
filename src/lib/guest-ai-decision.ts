@@ -472,6 +472,29 @@ export function parseExceptionRequests(text: string | null | undefined, opts: { 
   return out;
 }
 
+/**
+ * M7.5.19 (P0a, 24/12/2026): guarda temporal no ponto de execução. Horário pedido DENTRO do oficial não é exceção:
+ * saída até o checkout oficial (inclusive) ou entrada a partir do check-in oficial (inclusive). Pedido explícito de
+ * flexibilidade ("mais tarde", "mais cedo", "antecipar"...) preserva o comportamento atual; horário ausente,
+ * inválido ou oficial ausente NUNCA conclui nada (nenhum horário é inventado): devolve false.
+ */
+export function requestWithinOfficialHours(
+  kind: "late_checkout" | "early_checkin",
+  time: string | null | undefined,
+  official: OfficialTimes,
+  texts: ReadonlyArray<string | null | undefined>,
+): boolean {
+  const t = minutes(time);
+  if (t === null) return false;
+  if (texts.some((x) => FLEX_CUE.test(fold(x ?? "").replace(/\d/g, "")))) return false;
+  if (kind === "late_checkout") {
+    const out = minutes(official.officialCheckout);
+    return out !== null && t <= out;
+  }
+  const inn = minutes(official.officialCheckin);
+  return inn !== null && t >= inn;
+}
+
 /** Junta as mensagens da rajada (da mais antiga à mais nova): o dado mais recente de cada tipo prevalece. */
 export function parseBurstRequests(messages: ReadonlyArray<string | null | undefined>, opts: { strict?: boolean } & OfficialTimes = {}): BurstRequests {
   const acc: BurstRequests = { late: null, early: null };
