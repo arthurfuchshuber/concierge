@@ -114,6 +114,7 @@ export function validateDecision(input: ValidationInput): ValidationReport {
   // 4) Posse humana por assunto
   if (ownership.relationMissing) add("case_relation_missing");
   if (input.teamTopic?.state === "blocked") add("team_topic_reply");
+  if (input.teamTopic?.state === "confirm") add("team_topic_confirm");
   // a frase curta "a equipe dá o retorno" (M7.5.24) é o único compromisso aceito sobre assunto da equipe
   if (ownership.gate.humanOwnsTopic && d.commitments.length > 0 && input.teamTopic?.state !== "ack") add("human_owned_topic_commitment");
   if (ownership.gate.needsClarification && d.strategy !== "clarify") add("ambiguous_case_requires_clarify");

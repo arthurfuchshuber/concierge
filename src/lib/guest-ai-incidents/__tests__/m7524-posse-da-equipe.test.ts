@@ -221,6 +221,30 @@ describe("há uma pessoa NESTE assunto?", () => {
       [],
     );
   });
+  it("dois canais da mesma reserva: fala da equipe no outro canal não prova posse desta ocorrência", async () => {
+    const inTwo = async (speechIn: string) => [
+      ...(
+        await loadTeamPresence(
+          db({
+            property_chat_messages: [
+              guest("m1", at(19, 58)),
+              ai(at(20, 1)),
+              msg({ conversation_id: speechIn }),
+            ],
+            guest_ai_turns: [],
+            property_chat_conversations: [
+              { id: "c1", status: "needs_human", handoff_reason: "Ocorrência: ar sem gelar" },
+              { id: "c2", status: "ai", handoff_reason: null },
+            ],
+          }),
+          ["c1", "c2"],
+          [inc()],
+        )
+      ).ownedIncidentIds,
+    ];
+    expect(await inTwo("c2")).toEqual([]);
+    expect(await inTwo("c1")).toEqual(["i1"]);
+  });
   it("a IA transferiu o problema no turno da mensagem de origem ⇒ é da equipe; em outra mensagem ou por outra coisa, não", async () => {
     expect(await owned([ai(at(20, 1))], [turnOf()])).toEqual(["i1"]);
     for (const t of [

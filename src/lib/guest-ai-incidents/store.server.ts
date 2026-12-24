@@ -305,18 +305,18 @@ export async function loadTeamPresence(
   };
   const ms = (v: unknown) => Date.parse(String(v ?? ""));
 
-  const lastTeam = await read("mensagens", () =>
+  const teamSpeech = await read("mensagens", () =>
     db
       .from("property_chat_messages")
-      .select("created_at")
+      .select("created_at, conversation_id")
       .in("conversation_id", ids)
       .eq("role", "assistant")
       .eq("sender_type", "human")
       .eq("is_internal_note", false)
       .order("created_at", { ascending: false })
-      .limit(1),
+      .limit(200),
   );
-  const lastTeamMs = lastTeam.length ? ms(lastTeam[0]!["created_at"]) : -Infinity;
+  const lastTeamMs = teamSpeech.length ? ms(teamSpeech[0]!["created_at"]) : -Infinity;
   const turns = await read("turnos", () =>
     db
       .from("guest_ai_turns")
@@ -354,9 +354,12 @@ export async function loadTeamPresence(
               .slice(opening + 1)
               .find((m) => m["conversation_id"] === messages[opening]!["conversation_id"] && m["role"] === "assistant" && (m["sender_type"] === "human" || m["sender_type"] === "ai"));
       const attending = conversations.some(
-        (c) => (c["status"] === "needs_human" || c["status"] === "assigned") && String(c["handoff_reason"] ?? "").includes(incidentHandoffReason(x.summary)),
+        (c) =>
+          (c["status"] === "needs_human" || c["status"] === "assigned") && String(c["handoff_reason"] ?? "").includes(incidentHandoffReason(x.summary)) &&
+          // motivo e fala na MESMA conversa: falar em outro canal da reserva não prova que assumiu esta ocorrência
+          teamSpeech.some((m) => m["conversation_id"] === c["id"] && ms(m["created_at"]) > ms(x.openedAt)),
       );
-      if (transferred || firstReply?.["sender_type"] === "human" || (attending && lastTeamMs > ms(x.openedAt))) owned.add(x.id);
+      if (transferred || firstReply?.["sender_type"] === "human" || attending) owned.add(x.id);
     }
   }
   const acks = turns.filter((t) => ms(t["created_at"]) > lastTeamMs).map((t) => t["outcome_code"]);

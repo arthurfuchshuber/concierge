@@ -12,12 +12,7 @@ const TESTS = [
   "src/lib/guest-ai-incidents/__tests__/m7524-posse-da-equipe.test.ts",
 ];
 const MUTANTS = [
-  [
-    "M-A mesmo tipo de pedido deixa de contar",
-    P,
-    "const signal = sameKind ?",
-    "const signal = false ?",
-  ],
+  ["M-A mesmo tipo de pedido deixa de contar", P, "if (!related && !rigid)", "if (!related)"],
   [
     "M-B relação deixa de contar",
     P,
@@ -70,7 +65,7 @@ const MUTANTS = [
     '        .eq("is_internal_note", false)\n        .gte(',
     "        .gte(",
   ],
-  ["M-S fala antiga prova posse da ocorrência", S, "lastTeamMs > ms(x.openedAt)", "lastTeamMs > 0"],
+  ["M-S fala antiga prova posse da ocorrência", S, ' && ms(m["created_at"]) > ms(x.openedAt)', ""],
   [
     "M-T transferência de outra coisa prova posse",
     S,
@@ -119,6 +114,33 @@ const MUTANTS = [
     S,
     "teamTopicAckCode([caseId])",
     "acks.find((a) => String(a).startsWith(TEAM_TOPIC_ACK_CODE))",
+  ],
+  ["M-AC fala em outro canal prova posse", S, 'm["conversation_id"] === c["id"] && ', ""],
+  [
+    "M-AD troca de hóspede volta a ser rígida",
+    P,
+    '  "commercial_exception",\n]);',
+    '  "commercial_exception",\n  "guest_substitution",\n]);',
+  ],
+  ["M-AE valor deixa de ser rígido", P, '  "commercial_exception",\n]);', "]);"],
+  [
+    "M-AF contradição nunca volta para a IA",
+    P,
+    'sameKind && !reviewed ? "confirm" : "free"',
+    '"free"',
+  ],
+  ["M-AG conclusão da IA não prevalece", P, "sameKind && !reviewed ?", "sameKind ?"],
+  [
+    "M-AH pedido confirmado como outro não abre decisão",
+    P,
+    "otherTopic && reviewed ? rigidKinds : allKinds",
+    "allKinds",
+  ],
+  [
+    "M-AI contradição tardia não chega à próxima tentativa",
+    G,
+    'nextReason?.includes("team_topic_")',
+    "false",
   ],
 ];
 let survived = 0;

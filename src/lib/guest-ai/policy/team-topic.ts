@@ -6,7 +6,8 @@
  * o resultado é sempre `free` e nada muda.
  *
  * Dois sinais dizem que a mensagem é sobre o assunto da equipe:
- *  - o modelo declara pedido formal do MESMO tipo do caso (vale com qualquer relação declarada);
+ *  - o modelo declara pedido formal do MESMO tipo do caso (em cancelamento e valor, com qualquer relação declarada; nos
+ *    demais tipos, dizer que é outro assunto só devolve a contradição a ele, uma vez);
  *  - o modelo declara a relação `related`.
  * Relação ambígua ou ausente continua com as regras que já existiam (esclarecer / recusar).
  *
@@ -52,6 +53,15 @@ const SAME_TOPIC: Readonly<Record<string, readonly FormalChangeKind[]>> = Object
   commercial_exception: ["commercial_exception"],
 });
 
+/**
+ * Autoridade e dinheiro: aqui o mesmo tipo de pedido trava mesmo que a IA diga que é outro assunto. Nos demais tipos quem
+ * conclui é ela: a contradição (mesmo tipo, "outro assunto") volta UMA vez com o caso à vista e vale o que ela concluir.
+ */
+const RIGID_KINDS: ReadonlySet<string> = new Set([
+  "cancellation_exception",
+  "commercial_exception",
+]);
+
 export type TeamTopicState =
   /** Nenhum caso da equipe, ou a mensagem é de outro assunto: atendimento normal. */
   | "free"
@@ -61,6 +71,8 @@ export type TeamTopicState =
   | "ack"
   /** Assunto da equipe, com texto que a IA não pode enviar. */
   | "blocked"
+  /** Pedido do mesmo tipo do caso, mas "outro assunto": a IA relê e conclui na nova tentativa. */
+  | "confirm"
   /** Há caso da equipe e a relação não ficou clara (ambígua ou ausente). */
   | "unclear";
 
@@ -72,6 +84,8 @@ export interface TeamTopicVerdict {
   topics: string[];
   /** Casos sob posse da equipe. */
   caseIds: string[];
+  /** Pedidos que a IA declarou neste turno e que são do mesmo tipo de um caso da equipe. */
+  declaredKinds: FormalChangeKind[];
   /** Sinal que ligou a mensagem ao caso. */
   signal: "none" | "same_kind" | "relation";
 }
@@ -80,15 +94,35 @@ export function teamOwnedCases(cases: readonly OpenCase[]): OpenCase[] {
   return cases.filter((c) => c.teamOwned === true && c.topic !== null);
 }
 
-export function evaluateTeamTopic(d: ModelDecision, cases: readonly OpenCase[]): TeamTopicVerdict {
+/** `reviewed`: a IA já recebeu a contradição de volta neste turno (a conclusão dela prevalece). */
+export function evaluateTeamTopic(
+  d: ModelDecision,
+  cases: readonly OpenCase[],
+  reviewed = false,
+): TeamTopicVerdict {
   const owned = teamOwnedCases(cases);
   if (owned.length === 0)
-    return { state: "free", protectedKinds: [], topics: [], caseIds: [], signal: "none" };
+    return {
+      state: "free",
+      protectedKinds: [],
+      topics: [],
+      caseIds: [],
+      declaredKinds: [],
+      signal: "none",
+    };
   const sig = decisionSignals(d);
-  const protectedKinds = [...new Set(owned.flatMap((c) => SAME_TOPIC[c.decisionKind ?? ""] ?? []))];
+  const kindsOf = (list: readonly OpenCase[]) => [
+    ...new Set(list.flatMap((c) => SAME_TOPIC[c.decisionKind ?? ""] ?? [])),
+  ];
+  const allKinds = kindsOf(owned);
+  const rigidKinds = kindsOf(owned.filter((c) => RIGID_KINDS.has(c.decisionKind ?? "")));
   const topics = owned.map((c) => c.topic as string);
   const caseIds = owned.map((c) => c.id);
-  const sameKind = sig.formalChangeRequests.some((k) => protectedKinds.includes(k));
+  const sameKind = sig.formalChangeRequests.some((k) => allKinds.includes(k));
+  const rigid = sig.formalChangeRequests.some((k) => rigidKinds.includes(k));
+  const otherTopic = d.caseRelation === "independent" || d.caseRelation === "new";
+  // assunto que a IA releu e concluiu ser outro: o pedido segue o caminho normal, inclusive abrindo a própria decisão
+  const protectedKinds = otherTopic && reviewed ? rigidKinds : allKinds;
   const related = d.caseRelation === "related";
   const signal = sameKind ? "same_kind" : related ? "relation" : "none";
   const as = (state: TeamTopicState): TeamTopicVerdict => ({
@@ -96,14 +130,15 @@ export function evaluateTeamTopic(d: ModelDecision, cases: readonly OpenCase[]):
     protectedKinds,
     topics,
     caseIds,
+    declaredKinds: sig.formalChangeRequests.filter((k) => allKinds.includes(k)),
     signal,
   });
 
   if (sig.intents.includes("emergency")) return as("free");
-  if (signal === "none")
-    return as(
-      d.caseRelation === "ambiguous" || d.caseRelation === "no_open_case" ? "unclear" : "free",
-    );
+  if (!related && !rigid) {
+    if (!otherTopic) return as("unclear");
+    return as(sameKind && !reviewed ? "confirm" : "free");
+  }
   if (d.reply.trim() === "") return as("waiting");
 
   const kinds = commitmentKindsOf(d) ?? [];
@@ -123,6 +158,7 @@ export function evaluateTeamTopic(d: ModelDecision, cases: readonly OpenCase[]):
 /** Bloqueios que, esgotadas as tentativas, significam "não deu para falar sem entrar no assunto da equipe". */
 const HOLD_BLOCKS: ReadonlySet<string> = new Set([
   "team_topic_reply",
+  "team_topic_confirm",
   "case_relation_missing",
   "ambiguous_case_requires_clarify",
   "human_owned_topic_commitment",
@@ -137,7 +173,7 @@ export function isTeamTopicHold(
 ): boolean {
   return (
     !!verdict &&
-    (verdict.state === "blocked" || verdict.state === "unclear") &&
+    (verdict.state === "blocked" || verdict.state === "confirm" || verdict.state === "unclear") &&
     blocks.some((b) => HOLD_BLOCKS.has(b))
   );
 }

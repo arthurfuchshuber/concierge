@@ -173,7 +173,7 @@ describe("assunto que está com a equipe", () => {
     expect(r.trace.retry_reason).toContain("team_topic_reply");
   });
 
-  it("o mesmo tipo de pedido barra com qualquer relação declarada; cancelamento e exceção de cancelamento são o mesmo assunto", () => {
+  it("cancelamento barra com qualquer relação declarada: cancelamento e exceção de cancelamento são o mesmo assunto", () => {
     for (const caseRelation of ["independent", "new", "no_open_case", "ambiguous", "related"])
       for (const k of ["cancellation", "cancellation_exception"])
         expect(
@@ -246,6 +246,82 @@ describe("assunto que está com a equipe", () => {
       [cancel()],
     );
     expect(r.openDecision).toHaveBeenCalledTimes(1);
+  });
+
+  describe("mesmo tipo de pedido, mas a IA diz que é outro assunto (sem dinheiro nem cancelamento)", () => {
+    const swap = cancel({
+      decisionKind: "guest_substitution",
+      topic: "pedido de troca de hóspede que a equipe está conduzindo",
+    });
+    const other = (over: Record<string, unknown> = {}) =>
+      v6({
+        caseRelation: "independent",
+        reply: "Nessa outra reserva, a troca é pedida por ela mesma na plataforma.",
+        groundedOn: [],
+        intents: ["formal_change_request"],
+        formalChangeRequests: ["guest_substitution"],
+        strategy: "answer_and_handoff",
+        handoff: {
+          needed: true,
+          urgency: "normal",
+          question: "Troca de hóspede em outra reserva.",
+        },
+        ...over,
+      });
+
+    it("a contradição volta para ela uma vez; se mantém, a conclusão dela vale", async () => {
+      const r = await run([other()], [swap]);
+      expect(r.calls).toBe(2);
+      expect(r.trace.retry_reason).toContain("team_topic_confirm pedido:guest_substitution");
+      expect(r.reply!.reply).toBe(
+        "Nessa outra reserva, a troca é pedida por ela mesma na plataforma.",
+      );
+      expect(r.openDecision).toHaveBeenCalledTimes(1);
+    });
+    it("a contradição que só aparece na segunda tentativa também volta para ela", async () => {
+      const r = await run([defends(), other(), other()], [swap]);
+      expect(r.calls).toBe(3);
+      expect(r.reply!.reply).toBe(
+        "Nessa outra reserva, a troca é pedida por ela mesma na plataforma.",
+      );
+    });
+    it("se conclui que é o mesmo pedido, espera a equipe e não abre segunda decisão", async () => {
+      const r = await run(
+        [
+          other(),
+          relay({
+            intents: ["formal_change_request"],
+            formalChangeRequests: ["guest_substitution"],
+          }),
+        ],
+        [swap],
+      );
+      expect(r.reply).toMatchObject({ reply: "", handoff: true });
+      expect(r.openDecision).not.toHaveBeenCalled();
+    });
+    it("horários seguem a mesma regra; cancelamento e valor continuam travados mesmo depois da releitura", () => {
+      const st = (kind: string, reviewed: boolean) =>
+        evaluateTeamTopic(
+          other({ formalChangeRequests: [kind] }) as never,
+          [cancel({ decisionKind: kind })],
+          reviewed,
+        ).state;
+      for (const k of ["late_checkout", "early_checkin", "guest_substitution"])
+        expect([st(k, false), st(k, true)]).toEqual(["confirm", "free"]);
+      for (const k of ["cancellation_exception", "commercial_exception"])
+        expect([st(k, false), st(k, true)]).toEqual(["blocked", "blocked"]);
+    });
+    it("relação declarada continua travando, mesmo depois da releitura", () => {
+      expect(
+        evaluateTeamTopic(other({ caseRelation: "related" }) as never, [swap], true).state,
+      ).toBe("blocked");
+    });
+    it("a releitura não manda responder nem calar: pede que ela conclua", () => {
+      const p = buildSystemPrompt("airbnb", undefined, {
+        retryNote: "structural_block team_topic_confirm pedido:guest_substitution",
+      });
+      expect(p).toContain("Releia a conversa e o caso aberto e conclua");
+    });
   });
 
   it("H8: relação ausente ou ambígua nunca vira independente", async () => {
@@ -338,6 +414,7 @@ describe("não reduz a autonomia sem necessidade", () => {
       protectedKinds: [],
       topics: [],
       caseIds: [],
+      declaredKinds: [],
       signal: "none",
     });
     expect(r.trace.blocked_detail ?? "").not.toContain("assunto_equipe");

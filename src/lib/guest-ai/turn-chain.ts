@@ -1153,7 +1153,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 
     const ownership = resolveCaseOwnership(ctx.guest.openCases, decision.caseRelation);
     // M7.5.24: assunto que está com uma pessoa da equipe (sem caso assim, `free` e nada muda)
-    const teamTopic = evaluateTeamTopic(decision, ctx.guest.openCases);
+    const teamTopic = evaluateTeamTopic(decision, ctx.guest.openCases, /\bteam_topic_confirm\b/.test(input.retryNote ?? ""));
     const situation: ChainSituation = { ...situationOf(decision, ownership), ...(teamTopic.topics.length ? { teamTopic } : {}) };
 
     // B2.5 — IA pausada pela equipe: só `paused` ou `urgent_internal_alert`; NUNCA resposta ao hóspede.

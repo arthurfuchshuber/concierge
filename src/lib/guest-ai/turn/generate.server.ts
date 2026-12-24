@@ -460,7 +460,10 @@ export function correctiveRetryNote(reasons: readonly string[], last: boolean): 
 export function retryReason(o: ChainOutcome): string | null {
   if (o.kind === "refused") {
     const c = o.code as string;
-    if (c === "structural_block") return `structural_block ${o.audit.structuralBlocks.join(" ")}`.slice(0, 190).toLowerCase();
+    if (c === "structural_block") {
+      const same = o.audit.structuralBlocks.includes("team_topic_confirm") ? o.situation?.teamTopic?.declaredKinds ?? [] : [];
+      return `structural_block ${[...o.audit.structuralBlocks, ...same.map((k) => `pedido:${k}`)].join(" ")}`.slice(0, 190).toLowerCase();
+    }
     if (c === "semantic_block") return `semantic_block ${o.audit.semanticBlocks.join(" ")}`.slice(0, 190).toLowerCase();
     if (c.startsWith("parse_")) return c;
   }
@@ -483,7 +486,7 @@ export const GUEST_NEVER_ESCALATE_BLOCKS: ReadonlySet<string> = new Set([
 /** O desfecho autoriza a nova tentativa no Astra? Só bloqueio corrigível (`retryReason`) sem bloqueio de autoridade. */
 export function escalatableRefusal(o: ChainOutcome): boolean {
   if (retryReason(o) === null || o.kind !== "refused") return false;
-  if (o.audit.structuralBlocks.includes("team_topic_reply")) return false; // assunto da equipe: idem
+  if (o.audit.structuralBlocks.some((b) => b === "team_topic_reply" || b === "team_topic_confirm")) return false; // assunto da equipe: idem
   return !o.audit.semanticBlocks.some((b) => GUEST_NEVER_ESCALATE_BLOCKS.has(b as string));
 }
 
@@ -1167,6 +1170,9 @@ export async function generateGuestAiTurn(
         outcome = next;
         if (retryReason(next) === null) break;
       }
+      // M7.5.24: a releitura pedida nesta tentativa precisa chegar à próxima, senão a IA nunca vê a contradição
+      const nextReason = retryReason(next);
+      if (nextReason?.includes("team_topic_") && !seen.includes(nextReason)) seen.push(nextReason);
     }
     const g = generator.telemetry();
     const projected = projectOutcome(outcome, {
