@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T15:58:25.753Z";
+export const GENERATED_AT = "2026-12-24T18:06:10.350Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4351,6 +4351,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/ack-silence.ts",
     "audience": [],
     "content_hash": "72e225a259fa5495e91b21f7cde6e963"
+  },
+  {
+    "doc_key": "rule:isBookingNoteTurn",
+    "kind": "rule",
+    "title": "Regra — isBookingNoteTurn",
+    "content": "O turno é só nota? O texto concede (sem `?`, mídia nem marcador) e o modelo só pode impedir. Não olha fase nem\njanela: quem chama decide se a nota pode ser silenciada (`bookingNoteSilence` aqui; `booking-note-hold.ts` no canal).",
+    "source_path": "src/lib/guest-ai/validation/booking-note.ts",
+    "audience": [],
+    "content_hash": "1b68739dec122dd309589921168099d6"
   },
   {
     "doc_key": "rule:isCheckoutDoneNotice",
@@ -10365,6 +10374,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "de0ccb98bea7c05a2e1f2cd1218bdb7a"
   },
   {
+    "doc_key": "rule:src/lib/booking-note-hold.ts:0",
+    "kind": "rule",
+    "title": "Regra em booking-note-hold.ts",
+    "content": "NOTA ESCRITA JUNTO DO PEDIDO DE RESERVA (M7.5.22, 24/12/2026). No pedido de reserva (não instantânea) a nota do\nhóspede chega antes do evento do pedido, e a reserva aceita só aparece 38 a 119 s depois: a espera inicial\n(`BOOKING_LINK_WAIT_MS`) vence, o turno nasce como consulta e a trava da nota (`bookingNoteSilence`, só `pre_stay`)\nnão vale. Aqui o canal reconfere o estado ANTES de entregar, e só para resposta a uma nota sem pergunta nem pedido:\n - reserva vinculada durante o turno, ou pedido com aceite registrado ⇒ `silence` (a mesma regra da nota);\n - pedido ainda pendente ⇒ relê a cada `stepMs` até o prazo; vencido o prazo ⇒ `send`;\n - consulta, pedido recusado, nenhum evento ou falha de leitura ⇒ `send`, na hora.\nNão decide nada sobre humano ou mensagem nova: a barreira pré-envio continua sendo a autoridade e roda depois.",
+    "source_path": "src/lib/booking-note-hold.ts",
+    "audience": [],
+    "content_hash": "ae09368009becb86b722f4a10251a3f2"
+  },
+  {
     "doc_key": "rule:src/lib/booking-notifications.server.ts:0",
     "kind": "rule",
     "title": "Regra em booking-notifications.server.ts",
@@ -11832,7 +11850,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "13ab8bc44c7c075a8e33ce4d64154650"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:27665",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2472",
+    "kind": "rule",
+    "title": "Regra em slot.server.ts",
+    "content": "M7.5.22: resposta simples a uma nota sem pergunta nem pedido, escrita sem reserva vinculada. O canal reconfere a\nreserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.",
+    "source_path": "src/lib/guest-ai/slot.server.ts",
+    "audience": [],
+    "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:28007",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -11841,7 +11868,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2601af9e7d226e4e790ac066a8a53374"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:8448",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:8692",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é\nconsultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.",
@@ -12102,7 +12129,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10251",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10021",
+    "kind": "rule",
+    "title": "Regra em generate.server.ts",
+    "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
+    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
+    "audience": [],
+    "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10327",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -12111,7 +12147,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10540",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10616",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -12120,7 +12156,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "33408e9223f99259481919fac21fbdc8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8811",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:8887",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -12129,22 +12165,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9305",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9381",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
     "source_path": "src/lib/guest-ai/turn/generate.server.ts",
     "audience": [],
     "content_hash": "f2125800eea3a703820456980343d9bb"
-  },
-  {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9945",
-    "kind": "rule",
-    "title": "Regra em generate.server.ts",
-    "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
-    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
-    "audience": [],
-    "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:0",

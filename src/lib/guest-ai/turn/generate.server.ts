@@ -37,6 +37,7 @@ import { loadConversationContext } from "@/lib/guest-ai/context/conversation-con
 import { fetchConversationHistory, fetchLinkedStayHistory } from "@/lib/guest-ai/data/history.server";
 import { linkedStayReservationId } from "@/lib/guest-ai/reservation-relation";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
+import { isBookingNoteTurn } from "@/lib/guest-ai/validation/booking-note";
 import { greetingDuringPending } from "@/lib/guest-ai/pending-interaction";
 import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-images.server";
 import { fetchGuestProfile } from "@/lib/guest-ai/data/guest-profile.server";
@@ -240,6 +241,8 @@ export type TurnGenerateResult =
         credentialCatalogOk?: boolean;
         /** Turno do hóspede é só confirmação/cortesia e não há pergunta nossa pendente (10/11/2026). */
         bareAckWithoutQuestion?: boolean;
+        /** Resposta a uma nota sem pergunta nem pedido, escrita sem reserva vinculada (M7.5.22). */
+        bookingNote?: boolean;
       };
     }
   | { status: "exists"; suggestionId: string; state: string }
@@ -1355,6 +1358,8 @@ export async function generateGuestAiTurn(
             "decision" in outcome ? [...(outcome.decision.formalChangeRequests ?? [])] : [],
           factCheck: outcome.kind === "reply" && outcome.decision.factCheck ? { ...outcome.decision.factCheck, options: [...outcome.decision.factCheck.options] } : null,
           bareAckWithoutQuestion: bareAck,
+          bookingNote:
+            outcome.kind === "reply" && reservationLinked === false && history !== null && isBookingNoteTurn(outcome.decision, history as HistoryResult),
           credentialDecisionFlagOn: credentialDecision,
           credentialCatalogOk,
           credentialDecision: "decision" in outcome ? (outcome.decision.credentialDecision ?? null) : null,

@@ -934,6 +934,7 @@ async function auditFormalChange(
 }
 
 export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean } = {}): Promise<void> {
+  const startedAt = Date.now();
   const guestRow = { id: p.guestMessageId, created_at: p.guestCreatedAt };
   // ─── MENSAGEM QUE CHEGA ANTES DA RESERVA (17/11/2026, caso Simone; antes, Karen): na reserva instantânea a
   // mensagem do hóspede chega 20–35 s antes do booking. Sem consulta (inquiry) e sem reserva ligada, a conversa só
@@ -1014,6 +1015,24 @@ export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longT
     // Airbnb só vira linha aqui quando o webhook chega. A IA saiu 0,6 s depois da linha da equipe. Espera curta antes
     // da última conferência para a fala humana que já foi enviada ter tempo de aparecer.
     if (HUMAN_WEBHOOK_GRACE_MS > 0) await new Promise((r) => setTimeout(r, HUMAN_WEBHOOK_GRACE_MS));
+    // M7.5.22: nota escrita junto do pedido de reserva. A reserva pode ter chegado enquanto a IA escrevia; se chegou
+    // (ou o pedido foi aceito), a nota não pede resposta. Só para esse sinal; a barreira abaixo segue sendo a última palavra.
+    if (ai?.bookingNote === true && !handoffTriggered) {
+      const { BOOKING_NOTE_HOLD_DEADLINE_MS, holdBookingNoteReply } = await import("@/lib/booking-note-hold");
+      const { loadInquiryDetails } = await import("@/lib/guest-ai-inquiry/store.server");
+      const verdict = await holdBookingNoteReply(opts.longTurn ? startedAt + BOOKING_NOTE_HOLD_DEADLINE_MS : 0, {
+        readLinked: async () => {
+          const { data, error } = await admin.from("property_chat_conversations").select("reservation_id").eq("id", p.convId).maybeSingle();
+          if (error) throw error;
+          return !!(data as { reservation_id?: string | null } | null)?.reservation_id;
+        },
+        readRequest: () => loadInquiryDetails(admin, `airbnb:${p.threadId}`),
+      });
+      if (verdict === "silence") {
+        console.log("[channex-messages] nota do pedido de reserva: reserva confirmada durante o turno, sem resposta", p.convId);
+        return;
+      }
+    }
     // última conferência colada na entrega (o push acima leva tempo): humano ou hóspede novo ⇒ não envia
     const last = await checkBarrier();
     if (last.abort) {
