@@ -26,6 +26,7 @@ import type {
   OpsAction,
   OpsCardState,
   OpsConversationState,
+  OpsEntryPath,
   OpsEvaluation,
   OpsPropertyTimes,
   OpsRefusalCode,
@@ -46,7 +47,8 @@ import {
 import { addDaysIso } from "../policy/wall-clock";
 import { detectStaffLateCheckout } from "./late-checkout";
 import { detectStaffEarlyCheckin } from "./early-checkin";
-import { detectGuestArrivalEntry, detectStaffAssistedEntry } from "./assisted-entry";
+import { detectStaffAssistedEntry } from "./assisted-entry";
+import { arrivalWithoutEntry } from "./entry-evidence";
 import { detectInsideUseEntry } from "./inside-use-entry";
 
 /** Entrada do histórico do turno (mesma origem do prompt; `ref` = id citável, `messageId` = id real). */
@@ -284,6 +286,8 @@ function evaluateDone(input: OpsPolicyInput, kind: "checkin" | "checkout"): OpsE
   if (res) return fail(res);
   if (!input.cards) return fail("state_unavailable");
   if (kind === "checkin") {
+    // chegou não é entrou (titular, 24/12/2026): a frase citada precisa dizer mais do que chegada ou caminho
+    if (ev.sentence && arrivalWithoutEntry(ev.sentence)) return fail("arrival_not_entry");
     // "deu certo"/"consegui" sozinho precisa do suporte de acesso antes; com entrada explícita no mesmo trecho
     // ("Deu certo, já entrei aqui") o fato já está dito
     if (ev.sentence && accessResolvedMarker(ev.sentence) && !explicitEntryMarker(ev.sentence)) {
@@ -477,23 +481,12 @@ function evaluateAssistedEntry(input: OpsPolicyInput): OpsEvaluation | null {
 function evaluateAccessResolvedEntry(input: OpsPolicyInput): OpsEvaluation | null {
   const cand = accessResolvedCandidate(input.history);
   if (!cand) return null;
-  return evaluateGuestStatedEntry(input, cand.messageId, true);
-}
-
-/**
- * CHEGADA AO IMÓVEL = ENTRADA (decisão do titular, 03/12/2026, substitui "chegou não é entrou" para o CARD): aviso de
- * chegada como fato no imóvel ("Chegamos", "Cheguei") segue as mesmas regras da confirmação de entrada. A conversa
- * continua como antes (a IA acolhe e pergunta pelo acesso); só a baixa do card mudou.
- */
-function evaluateGuestArrivalEntry(input: OpsPolicyInput): OpsEvaluation | null {
-  const cand = detectGuestArrivalEntry(input.history);
-  if (!cand) return null;
-  return evaluateGuestStatedEntry(input, cand.messageId, false);
+  return evaluateGuestStatedEntry(input, cand.messageId, true, cand.sentence);
 }
 
 /**
  * USO INTERNO = ENTRADA (M7.5.3, GUEST-OPS-ARRIVAL-02, caso Studio 102): quem relata, como fato presente, o estado
- * de um item que só existe dentro do imóvel está dentro dele. Mesmas travas da chegada dita pelo hóspede.
+ * de um item que só existe dentro do imóvel está dentro dele. Mesmas travas do acesso destravado.
  */
 function evaluateInsideUseEntry(input: OpsPolicyInput): OpsEvaluation | null {
   const cand = detectInsideUseEntry(input.history);
@@ -501,11 +494,12 @@ function evaluateInsideUseEntry(input: OpsPolicyInput): OpsEvaluation | null {
   return evaluateGuestStatedEntry(input, cand.messageId, false);
 }
 
-/** Travas comuns da entrada dita pelo hóspede (acesso destravado ou chegada): `null` = nada a avaliar. */
+/** Travas comuns da entrada dita pelo hóspede (acesso destravado ou uso interno): `null` = nada a avaliar. */
 function evaluateGuestStatedEntry(
   input: OpsPolicyInput,
   messageId: string,
   needsAccessSupport: boolean,
+  sentence: string | null = null,
 ): OpsEvaluation | null {
   const card = input.cards ? input.cards.checkin : null;
   if (card && (card.status === "done" || card.status === "no_show" || card.doneAt)) return null;
@@ -517,6 +511,8 @@ function evaluateGuestStatedEntry(
   if (res) return fail(res);
   if (!input.cards) return fail("state_unavailable");
   if (needsAccessSupport && window) return fail(window);
+  // "consegui abrir o portão": destravou o caminho, não a acomodação
+  if (sentence && arrivalWithoutEntry(sentence)) return fail("arrival_not_entry");
   if (input.phase !== "in_stay") {
     const r = input.reservation;
     const today = input.timezone ? localDate(input.now, input.timezone) : null;
@@ -541,21 +537,34 @@ function evaluateGuestStatedEntry(
 export function evaluateOpsSignals(input: OpsPolicyInput): OpsEvaluation[] {
   const out: OpsEvaluation[] = [];
   const m = input.decision.hospitalityMilestone;
-  if (m) out.push(evaluateDone(input, m.kind === "checkin_confirmed" ? "checkin" : "checkout"));
-  if (m?.kind !== "checkin_confirmed") {
-    // entrada pelo que aconteceu na conversa (sem o marco do modelo): equipe liberou, acesso destravado, chegada ou
-    // uso interno do imóvel.
-    // Uma ação de entrada por turno: vale a primeira que dá a baixa; sem nenhuma, a primeira recusa vai à auditoria.
-    let refusal: OpsEvaluation | null = null;
+  const declared = m
+    ? evaluateDone(input, m.kind === "checkin_confirmed" ? "checkin" : "checkout")
+    : null;
+  if (declared && m?.kind !== "checkin_confirmed") out.push(declared);
+  // Uma ação de entrada por turno. A entrada declarada pela IA vale primeiro; sem ela, ou quando a frase que ela citou
+  // era só chegada, vale a entrada pelo que aconteceu na conversa: equipe liberou, acesso destravado ou uso interno.
+  // Aviso de chegada NÃO baixa o card (titular, 24/12/2026, substitui a decisão de 03/12): fica como contexto.
+  const milestone = m?.kind === "checkin_confirmed" ? declared : null;
+  if (milestone && milestone.code !== "arrival_not_entry")
+    out.push({ ...milestone, entryPath: "ai_milestone" });
+  else {
+    let refusal: OpsEvaluation | null = milestone
+      ? { ...milestone, entryPath: "ai_milestone" }
+      : null;
     let applied: OpsEvaluation | null = null;
-    for (const evaluate of [evaluateAssistedEntry, evaluateAccessResolvedEntry, evaluateGuestArrivalEntry, evaluateInsideUseEntry]) {
+    const paths: ReadonlyArray<[OpsEntryPath, (i: OpsPolicyInput) => OpsEvaluation | null]> = [
+      ["staff_assisted", evaluateAssistedEntry],
+      ["access_resolved", evaluateAccessResolvedEntry],
+      ["inside_use", evaluateInsideUseEntry],
+    ];
+    for (const [entryPath, evaluate] of paths) {
       const e = evaluate(input);
       if (!e) continue;
       if (e.outcome === "would_apply") {
-        applied = e;
+        applied = { ...e, entryPath };
         break;
       }
-      refusal ??= e;
+      refusal ??= { ...e, entryPath };
     }
     const entry = applied ?? refusal;
     if (entry) out.push(entry);

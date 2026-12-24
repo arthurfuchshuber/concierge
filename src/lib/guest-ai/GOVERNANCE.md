@@ -260,7 +260,7 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
 - 02/12/2026 — Diretiva crítica (caso Carolina): fim da censura pré-LLM (Pilar 1.7), autonomia total em dúvida de
   informação com handoff só físico ou risco (Pilar 3.8) e 1 push por aparelho físico (`push-devices.server.ts`).
 - 03/12/2026 — Caso Murilo: visão de complexo, confirmação de fato com botões (emenda do 3.8) e venda consultiva por
-  comodidade (Pilar 3.9). Aviso de chegada ao imóvel confirma o check-in com as travas da entrada (decisão do titular).
+  comodidade (Pilar 3.9). Aviso de chegada ao imóvel confirma o check-in com as travas da entrada (decisão do titular). [Substituída em 24/12/2026: aviso de chegada não confirma o check-in.]
 - 03/12/2026 — Tempo de deslocamento (decisão do titular): revogada a regra "tempo não se oferece". A IA calcula o
   trajeto (`calculate_property_distance`) e informa o tempo estimado do Google a pé e de carro como estimativa em
   trânsito normal; o validador de texto não trata essa estimativa como compromisso de horário

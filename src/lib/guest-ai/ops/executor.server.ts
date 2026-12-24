@@ -30,7 +30,6 @@ import {
   type OpsRefusalCode,
 } from "./contracts";
 import { accessResolvedCandidate } from "@/lib/guest-ai/ops/lexical";
-import { detectGuestArrivalEntry } from "./assisted-entry";
 import { detectInsideUseEntry } from "./inside-use-entry";
 import {
   evaluateAccessSetupPending,
@@ -176,7 +175,6 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
       !(d.guestEtas ?? []).length &&
       !history.some((e) => e.speaker === "team") &&
       accessResolvedCandidate(history) === null &&
-      detectGuestArrivalEntry(history) === null &&
       detectInsideUseEntry(history) === null
     )
       return { status: "no_signal" };
@@ -223,7 +221,11 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
         p_proposed_date: ev.proposedDate,
         p_proposed_time: ev.proposedTime,
         p_madrugada: ev.madrugada,
-        p_card_before: ev.cardBefore ? { exists: true, ...ev.cardBefore } : { exists: false },
+        // `entryPath` (M7.5.25): qual caminho pediu a baixa de entrada, para a auditoria saber quem decidiu
+        p_card_before: {
+          ...(ev.cardBefore ? { exists: true, ...ev.cardBefore } : { exists: false }),
+          ...(ev.entryPath ? { entryPath: ev.entryPath } : {}),
+        },
       };
       // observação, ou recusa da política em qualquer modo: só registro
       if (mode === "shadow" || ev.outcome === "refused") {

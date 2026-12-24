@@ -227,7 +227,7 @@ describe("G2 · executor: shadow (registro, sem escrita)", () => {
           p_proposed_date: null,
           p_proposed_time: null,
           p_madrugada: false,
-          p_card_before: { exists: true, ...STATE.cards!.checkin },
+          p_card_before: { exists: true, ...STATE.cards!.checkin, entryPath: "ai_milestone" },
         },
       },
     ]);

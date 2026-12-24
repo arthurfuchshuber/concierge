@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T22:32:17.600Z";
+export const GENERATED_AT = "2026-12-24T22:48:01.340Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2661,15 +2661,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "91fbced06d88fb0d07245c67c9d9726b"
   },
   {
-    "doc_key": "rule:detectGuestArrivalEntry",
-    "kind": "rule",
-    "title": "Regra — detectGuestArrivalEntry",
-    "content": "CHEGADA AO IMÓVEL = ENTRADA (decisão do titular, 03/12/2026): \"Chegamos\", \"Cheguei\", \"Acabamos de chegar\" — dito\ncomo fato, no imóvel (nunca aeroporto, cidade, a caminho, plano ou negação) — confirma o check-in pelas MESMAS\ntravas da confirmação de entrada (dia da entrada, depois do horário oficial ou entrada antecipada combinada pela\nequipe, reserva ativa, card pendente; `ops/policy.ts`). Aqui só a detecção: no turno corrente do hóspede (as\nmensagens dele depois da última fala de outro falante), a mensagem de chegada mais recente sem dificuldade, dúvida\nou negação nela nem depois dela. `null` = nenhuma.",
-    "source_path": "src/lib/guest-ai/ops/assisted-entry.ts",
-    "audience": [],
-    "content_hash": "a8683c8f9ec51c5037d156f5393d8730"
-  },
-  {
     "doc_key": "rule:detectStaffLateCheckout",
     "kind": "rule",
     "title": "Regra — detectStaffLateCheckout",
@@ -3127,15 +3118,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/policy/engine.ts",
     "audience": [],
     "content_hash": "bf4397a2b338aa38422482862226d9de"
-  },
-  {
-    "doc_key": "rule:evaluateGuestArrivalEntry",
-    "kind": "rule",
-    "title": "Regra — evaluateGuestArrivalEntry",
-    "content": "CHEGADA AO IMÓVEL = ENTRADA (decisão do titular, 03/12/2026, substitui \"chegou não é entrou\" para o CARD): aviso de\nchegada como fato no imóvel (\"Chegamos\", \"Cheguei\") segue as mesmas regras da confirmação de entrada. A conversa\ncontinua como antes (a IA acolhe e pergunta pelo acesso); só a baixa do card mudou.",
-    "source_path": "src/lib/guest-ai/ops/policy.ts",
-    "audience": [],
-    "content_hash": "d16f8c76dcc7433085473bbc75a5708f"
   },
   {
     "doc_key": "rule:evaluatePausedDecision",
@@ -11668,6 +11650,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/ops/early-checkin.ts",
     "audience": [],
     "content_hash": "0ebad2f04d559dfa297ce60ffb78b9df"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/ops/entry-evidence.ts:0",
+    "kind": "rule",
+    "title": "Regra em entry-evidence.ts",
+    "content": "CHEGOU NÃO É ENTROU, também no card (M7.5.25; decisão do titular de 24/12/2026, substitui a de 03/12; puro).\n\nAviso de chegada (\"chegamos\", \"em 8 min chegamos\", \"estou na frente\") e etapa do caminho (portão, garagem, prédio,\ncondomínio, controle do portão) não provam que o hóspede está DENTRO da acomodação. Quem julga a entrada é a IA,\nlendo a conversa; aqui fica só o VETO sobre a frase que ela citou. O veto nunca autoriza: impede a baixa quando a\nprópria frase só fala de chegada ou de caminho. Frase que não é nem uma coisa nem outra (inclusive em idioma que\no código não conhece) segue com o julgamento da IA e com as demais travas de `policy.ts`.",
+    "source_path": "src/lib/guest-ai/ops/entry-evidence.ts",
+    "audience": [],
+    "content_hash": "4de1bff679f5c1d70f2eebdbee76e877"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/executor.server.ts:0",

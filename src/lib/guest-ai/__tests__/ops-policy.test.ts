@@ -346,6 +346,7 @@ describe("G2 · política determinística", () => {
       proposedTime: null,
       madrugada: false,
       cardBefore: card,
+      entryPath: "ai_milestone",
     });
   });
 
