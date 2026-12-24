@@ -70,6 +70,20 @@ describe("IntegracoesPage — sem flash de cards desconectados", () => {
     expect(screen.getAllByText("Conectar").length).toBeGreaterThan(0);
   });
 
+  it("BTG fica por último como 'Em breve': botão apagado, sem 'Conectar' e sem abrir janela", async () => {
+    renderPage();
+    resolvers.cs({ hasToken: false });
+    resolvers.gcal({ connected: false });
+    const soon = (await screen.findByText("Em breve")).closest("button")!;
+    const card = soon.closest(".bg-card")!;
+    expect(card.textContent).toContain("BTG Pactual Empresas");
+    expect(card.textContent).not.toContain("Conectar");
+    expect(card.parentElement!.lastElementChild).toBe(card);
+    expect(soon.disabled).toBe(true);
+    soon.click();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("pré-carregada pelo Administrativo: ao abrir a aba já mostra os cards, sem skeleton", async () => {
     const qc = new QueryClient();
     function Prefetch() {
