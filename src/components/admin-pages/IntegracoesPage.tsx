@@ -142,7 +142,8 @@ const INTEGRATIONS: IntegrationConfig[] = [
   },
 ];
 
-const COMING_SOON = new Set<string>([]);
+// BTG: em espera por decisão do titular (24/12/2026). O conector continua pronto; para retomar, basta tirar daqui.
+const COMING_SOON = new Set<string>(["btg"]);
 
 // Cache quente: navegar entre as abas do Administrativo reaproveita o resultado sem piscar nem refetch.
 const QUERY_STALE_MS = 5 * 60 * 1000;
@@ -218,7 +219,7 @@ export function IntegracoesPage() {
   const asaasRow = asaasItem(banks.data?.items ?? []);
   const asaasActive = !!asaasRow;
   // A conexão do BTG é da própria conta; em outra conta, o que se vê é o banco já espelhado no painel.
-  const btg = useBtgConfig(canManage && !accountOwnerId);
+  const btg = useBtgConfig(!COMING_SOON.has("btg") && canManage && !accountOwnerId);
   const btgActive = (!!btg.data?.connected && !btg.data.needsReconnect) || (banks.data?.items ?? []).some((i) => isBtgItem(i.malvo_item_id));
   const fiscalActive = !!fiscal.data?.companies.some((c) => c.status !== "Pendente");
   const [fiscalView, setFiscalView] = useRestorableState<FiscalView>("IntegracoesPage:IntegracoesPage:fiscalView", "main", { perInstance: true });
@@ -289,7 +290,7 @@ export function IntegracoesPage() {
     else toast.error("Não foi possível conectar o BTG Pactual. Tente novamente.");
     setPanel("btg");
   }, [setPanel]);
-  const panelCfg = INTEGRATIONS.find((i) => i.key === panel) ?? null;
+  const panelCfg = INTEGRATIONS.find((i) => i.key === panel && !COMING_SOON.has(i.key)) ?? null;
 
   return (
     <>
@@ -359,6 +360,10 @@ export function IntegracoesPage() {
                         Gerenciar
                       </ActionButton>
                     </>
+                  ) : statusKey === "em_breve" ? (
+                    <ActionButton full disabled>
+                      Em breve
+                    </ActionButton>
                   ) : (
                     <ActionButton kind="primary" full className="bg-primary text-primary-foreground hover:bg-primary/90" icon={<Plug className="size-3" strokeWidth={2.2} />} onClick={() => setPanel(cfg.key)}>
                       Conectar
