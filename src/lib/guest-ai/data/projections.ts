@@ -285,12 +285,6 @@ export const CREDENTIAL_ROW_KEYS: ReadonlySet<string> = new Set([
 
 // ─────────────── B3.2 — loaders reais (somente leitura) ───────────────
 
-/**
- * Metadados de um webhook bruto de mensagem do Airbnb (`channex_raw_records`, `webhook:message`).
- * Só caminhos JSON escalares: NUNCA o `payload` inteiro (que contém o texto da mensagem).
- */
-export const RAW_MESSAGE_META_SELECT =
-  "id, first_seen_at, channex_property_id, sender:payload->payload->>sender, inserted_at:payload->payload->>inserted_at, message_id:payload->payload->>id, ota_message_id:payload->payload->>ota_message_id";
 /** Cartão de estadia para o R6 com `id` (liga o histórico) e imóvel; sem credenciais. */
 export const STAY_AUTH_CARD_COLUMNS = ["id", "property_id", ...ARRIVAL_STATUS_COLUMNS] as const;
 /** Histórico do R6 em `audit_logs`: só ação, entidade e instante (sem metadata, ip, e-mail). */
