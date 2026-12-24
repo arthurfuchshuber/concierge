@@ -328,11 +328,8 @@ export async function runSavePlaybookRow(
     if (!r.ok) throw new Error(r.errors[0] ?? "Não conseguimos enviar as tarefas de check-out ao Airbnb agora.");
   } else if (kind === "f" && ENTRY_FIELDS.has(key)) {
     // M7.1-CREDS-01: o procedimento de chegada nunca guarda senha ou código (esses têm campo próprio)
-    if (key === "procedimento_de_chegada") {
-      const { data: cur } = await sb.from("property_playbook_entries").select("note").eq("property_id", data.propertyId).eq("field_key", data.rowId).maybeSingle();
-      (await import("@/lib/arrival-procedure")).assertArrivalProcedurePairSafe(data.value, (cur as { note?: string | null } | null)?.note);
-    }
-    await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: data.value.trim() || null });
+    if (key === "procedimento_de_chegada") await (await import("@/lib/arrival-procedure")).savePairChecked(sb, data.propertyId, data.rowId, "value", data.value, (patch) => upsertEntry(sb, context.userId, data.propertyId, data.rowId, patch));
+    else await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: data.value.trim() || null });
   } else if (kind === "faq") {
     const { error } = await sb
       .from("property_faqs")
@@ -496,11 +493,8 @@ export const runSavePlaybookNote = createServerOnlyFn(async (data: ReturnType<ty
     const sb = context.supabase as AnySb;
     await assertAccess(sb, context.userId, data.propertyId);
     // M7.1-CREDS-01: a nota herda a audiência da linha; no procedimento de chegada também não entra senha ou código
-    if (data.rowId === "f:procedimento_de_chegada") {
-      const { data: cur } = await sb.from("property_playbook_entries").select("value").eq("property_id", data.propertyId).eq("field_key", data.rowId).maybeSingle();
-      (await import("@/lib/arrival-procedure")).assertArrivalProcedurePairSafe((cur as { value?: string | null } | null)?.value, data.note);
-    }
-    await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { note: data.note.trim() || null });
+    if (data.rowId === "f:procedimento_de_chegada") await (await import("@/lib/arrival-procedure")).savePairChecked(sb, data.propertyId, data.rowId, "note", data.note, (patch) => upsertEntry(sb, context.userId, data.propertyId, data.rowId, patch));
+    else await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { note: data.note.trim() || null });
     return { ok: true };
   });
 

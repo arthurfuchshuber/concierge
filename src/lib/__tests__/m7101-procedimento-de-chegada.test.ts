@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PLAYBOOK_FIELDS, PLAYBOOK_LAYOUT } from "@/lib/playbook-catalog";
 import { ENTRY_FIELDS } from "@/lib/playbook-build";
-import { arrivalProcedureProblem, arrivalProcedurePairProblem, assertArrivalProcedureSafe, ARRIVAL_PROCEDURE_ROW } from "@/lib/arrival-procedure";
+import { arrivalProcedureProblem, arrivalProcedurePairProblem, assertArrivalProcedureSafe, ARRIVAL_PROCEDURE_ROW, savePairChecked } from "@/lib/arrival-procedure";
 import { projectDossier, type DossierRowLike } from "@/lib/guest-ai/data/dossier-projection";
 import { CREDENTIAL_ROW_KEYS } from "@/lib/guest-ai/data/projections";
 import { classifyBulkRow } from "@/lib/playbook-bulk";
@@ -71,10 +71,86 @@ describe("M7.1-CREDS-01 passo 1: procedimento de chegada", () => {
     expect(arrivalProcedureProblem("A senha é quatro cinco seis sete")).toBeNull();
   });
 
-  it("os dois caminhos de gravação (valor e nota) aplicam a guarda", () => {
+  it("os dois caminhos de gravação (valor e nota) usam a rotina que confere o par", () => {
     const src = readFileSync("src/lib/playbook.functions.ts", "utf8");
-    expect(src).toMatch(/assertArrivalProcedurePairSafe\(data\.value, /);
-    expect(src).toMatch(/assertArrivalProcedurePairSafe\(\(cur as \{ value\?: string \| null \} \| null\)\?\.value, data\.note\)/);
+    expect((src.match(/\.savePairChecked\(sb, data\.propertyId, data\.rowId, "value"/g) ?? []).length).toBe(1);
+    expect((src.match(/\.savePairChecked\(sb, data\.propertyId, data\.rowId, "note"/g) ?? []).length).toBe(1);
+  });
+
+  describe("gravação do par (leitura com erro e gravações simultâneas)", () => {
+    type Row = { value: string | null; note: string | null };
+    // tabela de uma linha; `hook` roda no meio de cada leitura, para simular a outra gravação
+    function fake(init: Row | null, opts: { failRead?: number; afterWrite?: () => void } = {}) {
+      const st = { row: init, reads: 0, writes: 0 };
+      const client = {
+        from: () => ({
+          select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => {
+            st.reads += 1;
+            if (opts.failRead === st.reads) return { data: null, error: { message: "falha" } };
+            return { data: st.row ? { ...st.row } : null, error: null };
+          } }) }) }),
+          update: (v: Partial<Row>) => ({ eq: () => ({ eq: async () => { st.row = { ...(st.row ?? { value: null, note: null }), ...v }; return { error: null }; } }) }),
+        }),
+      };
+      const write = async (patch: Partial<Row>) => { st.writes += 1; st.row = { ...(st.row ?? { value: null, note: null }), ...patch }; opts.afterWrite?.(); };
+      return { st, client, write };
+    }
+
+    it("falha ao ler o campo complementar ao gravar o valor: não grava", async () => {
+      const f = fake({ value: "x", note: "y" }, { failRead: 1 });
+      await expect(savePairChecked(f.client, "p", "f:procedimento_de_chegada", "value", "Pegue a chave na portaria.", f.write)).rejects.toThrow(/Nada foi salvo/);
+      expect(f.st.writes).toBe(0);
+    });
+
+    it("falha ao ler o valor ao gravar a nota: não grava", async () => {
+      const f = fake({ value: "x", note: "y" }, { failRead: 1 });
+      await expect(savePairChecked(f.client, "p", "f:procedimento_de_chegada", "note", "Bloco 25.", f.write)).rejects.toThrow(/Nada foi salvo/);
+      expect(f.st.writes).toBe(0);
+    });
+
+    it("falha ao reler depois de gravar: recusa (não presume que ficou bem)", async () => {
+      const f = fake({ value: "x", note: "y" }, { failRead: 2 });
+      await expect(savePairChecked(f.client, "p", "f:procedimento_de_chegada", "value", "Pegue a chave na portaria.", f.write)).rejects.toThrow();
+    });
+
+    it("duas gravações simultâneas que juntas formariam segredo: o par não fica gravado", async () => {
+      // a gravação do valor já leu a nota antiga ("Apto 22") e valida; antes de reler, a outra grava a nota "1234"
+      const f = fake({ value: null, note: "Apto 22" });
+      f.write = async (patch: Partial<Row>) => { f.st.row = { ...f.st.row!, ...patch }; f.st.row = { ...f.st.row, note: "1234" }; };
+      await expect(savePairChecked(f.client, "p", "f:procedimento_de_chegada", "value", "Senha", f.write)).rejects.toThrow();
+      expect(f.st.row!.value).toBeNull(); // devolveu o campo ao valor anterior
+    });
+
+    it("atualização normal preserva o campo complementar e grava", async () => {
+      const f = fake({ value: "Pegue a chave na portaria.", note: "Bloco 25, apartamento 22." });
+      await savePairChecked(f.client, "p", "f:procedimento_de_chegada", "value", "Pegue a chave na portaria e suba ao andar 7.", f.write);
+      expect(f.st.row).toEqual({ value: "Pegue a chave na portaria e suba ao andar 7.", note: "Bloco 25, apartamento 22." });
+    });
+
+    it("linha ainda inexistente: grava o primeiro campo", async () => {
+      const f = fake(null);
+      await savePairChecked(f.client, "p", "f:procedimento_de_chegada", "note", "Bloco 25.", f.write);
+      expect(f.st.row).toEqual({ value: null, note: "Bloco 25." });
+    });
+
+    it("segredo dividido ao gravar o valor também é recusado antes de gravar", async () => {
+      const f = fake({ value: null, note: "1234" });
+      await expect(savePairChecked(f.client, "p", "f:procedimento_de_chegada", "value", "Senha", f.write)).rejects.toThrow();
+      expect(f.st.writes).toBe(0);
+    });
+
+    it("se não for possível devolver o trecho recusado, avisa em vez de calar", async () => {
+      const f = fake({ value: null, note: "Apto 22" });
+      f.write = async (patch: Partial<Row>) => { f.st.row = { ...f.st.row!, ...patch, note: "1234" }; };
+      const bad = { from: () => ({ ...f.client.from(), update: () => ({ eq: () => ({ eq: async () => ({ error: { message: "x" } }) }) }) }) };
+      await expect(savePairChecked(bad, "p", "f:procedimento_de_chegada", "value", "Senha", f.write)).rejects.toThrow(/desfazer/);
+    });
+
+    it("segredo dividido entre o salvo e o novo é recusado antes de gravar", async () => {
+      const f = fake({ value: "Senha", note: null });
+      await expect(savePairChecked(f.client, "p", "f:procedimento_de_chegada", "note", "1234", f.write)).rejects.toThrow();
+      expect(f.st.writes).toBe(0);
+    });
   });
 
   it("não é replicável em massa (cada imóvel tem o seu)", () => {
