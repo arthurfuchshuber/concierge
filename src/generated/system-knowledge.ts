@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T23:41:20.328Z";
+export const GENERATED_AT = "2026-12-24T23:56:37.790Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8149,6 +8149,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/reservation-dynamic-facts.ts",
     "audience": [],
     "content_hash": "d56770ac267035469ed150fb02ed7216"
+  },
+  {
+    "doc_key": "rule:savePairChecked",
+    "kind": "rule",
+    "title": "Regra — savePairChecked",
+    "content": "Grava valor OU nota do procedimento de chegada conferindo o PAR.\n(1) lê o campo complementar e FALHA FECHADO se a leitura errar (nunca presume vazio);\n(2) confere o par antes de gravar; (3) depois de gravar, lê a linha de novo e confere o par que de fato ficou\n(duas gravações simultâneas podem ter lido o mesmo \"antigo\"); se o par final não passa, devolve o campo ao valor\nanterior e recusa. Sem migration: o curto intervalo entre gravar e devolver é coberto pela retenção do composer.",
+    "source_path": "src/lib/arrival-procedure.ts",
+    "audience": [],
+    "content_hash": "6e3d402e214d0c5f9dacd39542510488"
   },
   {
     "doc_key": "rule:saveStakeholderViaKey",
