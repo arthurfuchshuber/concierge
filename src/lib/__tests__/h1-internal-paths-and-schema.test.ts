@@ -153,6 +153,17 @@ describe("H1 · desvio repositório × produção nas regras de banco", () => {
     .filter((f) => f.endsWith(".sql"))
     .map((f) => read(`supabase/migrations/${f}`))
     .join("\n");
+  // GOV-MIGRATIONS-01.2 (decisão do titular, 23/12/2026): supabase/migrations é a ÚNICA fonte canônica;
+  // drizzle/migrations está CONGELADO (legado só de leitura). Esta leitura dupla é TRANSITÓRIA e serve apenas
+  // para reconhecer o histórico já versionado no Drizzle (0022 e 0027). Não é autorização para criar migrations
+  // por esse caminho (o alerta de CI próprio cuida disso). Os arquivos do Drizzle são posteriores aos do Supabase
+  // com essas funções (últimos do Supabase: 07/2026), então entram DEPOIS na ordem.
+  const legacyDrizzle = readdirSync(join(process.cwd(), "drizzle/migrations"))
+    .filter((f) => f.endsWith(".sql"))
+    .sort()
+    .map((f) => read(`drizzle/migrations/${f}`))
+    .join("\n");
+  const migrationsDual = `${migrations}\n${legacyDrizzle}`;
 
   // Q2/Q3 (07/12/2026): o gatilho existe em produção e protege cleaning_price_cents (src/lib/AGENTS.md, 05/12).
   it("DRIFT-02 · guard_cleaning_price_change está versionado numa migration (H4.1)", () => {
@@ -161,21 +172,21 @@ describe("H1 · desvio repositório × produção nas regras de banco", () => {
     );
   });
   // Produção (memória C0, 07/12/2026): has_member_permission só inspeciona outro usuário via _may_inspect_user.
-  it.fails(
-    "DRIFT-01 · _may_inspect_user (restrição de sondagem de terceiros) está versionado numa migration",
+  it(
+    "DRIFT-01 · _may_inspect_user (restrição de sondagem de terceiros) está versionado (leitura dupla transitória; hoje só no Drizzle 0022)",
     () => {
-      expect(migrations).toMatch(
+      expect(migrationsDual).toMatch(
         /create\s+(or\s+replace\s+)?function\s+public\._may_inspect_user/i,
       );
     },
   );
   // src/lib/AGENTS.md (05/12/2026): "has_role answers only for the caller (admins/server for anyone)".
-  it.fails(
-    "DRIFT-03 · a versão de has_role que responde só pelo próprio usuário está versionada",
+  it(
+    "DRIFT-03 · a versão de has_role que responde só pelo próprio usuário está versionada (leitura dupla transitória; hoje só no Drizzle 0027)",
     () => {
       const defs = [
-        ...migrations.matchAll(
-          /create\s+(?:or\s+replace\s+)?function\s+public\.has_role\([\s\S]*?\n\$\$/gi,
+        ...migrationsDual.matchAll(
+          /create\s+(?:or\s+replace\s+)?function\s+public\.has_role\([\s\S]*?\n\$\w*\$/gi,
         ),
       ];
       expect(defs.at(-1)?.[0] ?? "").toMatch(/auth\.uid\(\)/);
