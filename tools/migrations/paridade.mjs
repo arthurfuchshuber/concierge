@@ -10,6 +10,8 @@
 //   drift              com registro, mas o estado efetivo diverge (inclui parcial)
 //   inconclusivo       evidência insuficiente, ambígua ou seção da fotografia incompleta
 //   consistente        arquivo, registro e estado efetivo coerentes
+// ATENÇÃO: definitionContains verifica TRECHOS obrigatórios da definição, não equivalência semântica completa. Objetos de
+// origem Drizzle congelada (manifest.objects) são classificados à parte e NÃO provam a aplicação de nenhuma migration Supabase.
 // Uma migration registrada sem arquivo canônico aparece como "ausente" (nunca some do relatório).
 //
 // Uso: node tools/migrations/paridade.mjs <manifesto.json> <fotografia.json> [diretorio-migrations]
@@ -28,7 +30,9 @@ export function checkPostcondition(pc, snap) {
   const secao = SECOES[pc.kind];
   if (!secao) return { ok: null, motivo: `tipo de pós-condição desconhecido: ${pc.kind}` };
   if (!snap.complete || snap.complete[secao] !== true) return { ok: null, motivo: `seção "${secao}" da fotografia ausente ou incompleta` };
-  const rows = Array.isArray(snap[secao]) ? snap[secao] : [];
+  // seção declarada completa mas ausente ou malformada NÃO prova inexistência de objeto
+  if (!Array.isArray(snap[secao])) return { ok: null, motivo: `seção "${secao}" marcada como completa, mas ausente ou malformada` };
+  const rows = snap[secao];
   if (pc.kind === "function") {
     const f = rows.find((r) => r.schema === (pc.schema ?? "public") && r.name === pc.name && (pc.args === undefined || norm(r.args) === norm(pc.args)));
     if (!f) return { ok: false, motivo: `função ${pc.name} não encontrada` };
@@ -40,6 +44,11 @@ export function checkPostcondition(pc, snap) {
     for (const role of pc.executeDeniedTo ?? []) {
       if (!f.acl_effective || typeof f.acl_effective !== "object") return { ok: null, motivo: `ACL efetiva de ${pc.name} ausente` };
       if ((f.acl_effective.execute ?? []).includes(role)) return { ok: false, motivo: `${role} ainda executa ${pc.name}` };
+    }
+    // ACL EXPLÍCITA (proacl): comparada separadamente da efetiva; o default (proacl nulo) é reportado, nunca presumido
+    for (const role of pc.executeExplicitDeniedTo ?? []) {
+      if (!Array.isArray(f.acl_explicit)) return { ok: null, motivo: `ACL explícita de ${pc.name} ausente` };
+      if (f.acl_explicit.some((a) => a && a.grantee === role && a.privilege === "EXECUTE")) return { ok: false, motivo: `${role} tem EXECUTE explícito em ${pc.name}` };
     }
     return { ok: true };
   }
@@ -70,10 +79,15 @@ export function checkPostcondition(pc, snap) {
 /** Classifica cada migration do manifesto. files: nomes de arquivo canônicos; registered: versões do histórico. */
 export function classify({ manifest, files, registered, snapshot }) {
   const regSet = new Set(registered ?? []);
+  const regDup = new Set();
+  { const vistosReg = new Set(); for (const v of registered ?? []) { if (vistosReg.has(v)) regDup.add(v); vistosReg.add(v); } }
   const fileByVersion = new Map();
+  const fileDup = new Set();
   for (const f of files ?? []) {
     const m = /^(\d+)_/.exec(f);
-    if (m) fileByVersion.set(m[1], f);
+    if (!m) continue;
+    if (fileByVersion.has(m[1])) fileDup.add(m[1]);
+    else fileByVersion.set(m[1], f);
   }
   const out = [];
   const vistos = new Set();
@@ -83,6 +97,8 @@ export function classify({ manifest, files, registered, snapshot }) {
     const registrada = regSet.has(e.version);
     const base = { version: e.version, arquivo: arquivo ?? null, registrada };
     if (!arquivo) { out.push({ ...base, estado: "ausente", detalhe: registrada ? "registrada sem arquivo canônico" : "arquivo canônico ausente" }); continue; }
+    if (fileDup.has(e.version)) { out.push({ ...base, estado: "inconclusivo", detalhe: "dois arquivos canônicos com a mesma versão" }); continue; }
+    if (regDup.has(e.version)) { out.push({ ...base, estado: "inconclusivo", detalhe: "versão duplicada no histórico registrado" }); continue; }
     const pcs = e.postconditions ?? [];
     if (pcs.length === 0) { out.push({ ...base, estado: "inconclusivo", detalhe: "manifesto sem pós-condições verificáveis" }); continue; }
     const res = pcs.map((pc) => checkPostcondition(pc, snapshot ?? {}));

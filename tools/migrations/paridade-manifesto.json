@@ -6,14 +6,14 @@
       "id": "public._may_inspect_user(uuid)",
       "origin": "drizzle/migrations/0022_bind_helper_functions_to_caller.sql (congelado)",
       "postconditions": [
-        { "kind": "function", "name": "_may_inspect_user", "args": "_user_id uuid", "definitionContains": ["auth.uid()", "has_role(auth.uid()", "'anon', 'authenticated'"], "searchPath": "public", "executeDeniedTo": ["PUBLIC", "anon"] }
+        { "kind": "function", "name": "_may_inspect_user", "args": "uuid", "definitionContains": ["auth.uid()", "has_role(auth.uid()", "'anon', 'authenticated'"], "searchPath": "public", "executeDeniedTo": ["PUBLIC", "anon"], "executeExplicitDeniedTo": ["PUBLIC", "anon"] }
       ]
     },
     {
       "id": "public.has_role(uuid, app_role)",
       "origin": "drizzle/migrations/0027_harden_has_role_and_cleaning_price.sql (congelado)",
       "postconditions": [
-        { "kind": "function", "name": "has_role", "args": "_user_id uuid, _role app_role", "definitionContains": ["auth.uid()", "user_roles"], "searchPath": "public, pg_temp" }
+        { "kind": "function", "name": "has_role", "args": "uuid, app_role", "definitionContains": ["auth.uid()", "user_roles"], "searchPath": "public, pg_temp" }
       ]
     }
   ],
@@ -44,7 +44,7 @@
     {
       "version": "20261217200000",
       "postconditions": [
-        { "kind": "function", "name": "guard_account_membership_plan", "definitionContains": ["Convidar atendentes requer uma assinatura ativa."], "searchPath": "public, pg_temp", "executeDeniedTo": ["PUBLIC", "anon", "authenticated"] },
+        { "kind": "function", "name": "guard_account_membership_plan", "definitionContains": ["Convidar atendentes requer uma assinatura ativa."], "searchPath": "public, pg_temp", "executeDeniedTo": ["PUBLIC", "anon", "authenticated"], "executeExplicitDeniedTo": ["PUBLIC", "anon", "authenticated"] },
         { "kind": "trigger", "table": "public.account_members", "name": "trg_guard_account_members_plan", "function": "guard_account_membership_plan", "enabled": "O" },
         { "kind": "trigger", "table": "public.account_member_invites", "name": "trg_guard_account_invites_plan", "function": "guard_account_membership_plan", "enabled": "O" }
       ]

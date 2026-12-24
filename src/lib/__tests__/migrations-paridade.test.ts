@@ -56,6 +56,55 @@ describe("paridade de migrations (01.4)", () => {
     expect(checkPostcondition(pc, snap({ privileges: [{ relation: "public.t", grants: { authenticated: [] } }] })).ok).toBe(true);
     expect(checkPostcondition(pc, snap({ privileges: [] })).ok).toBeNull();
   });
+  it("seção marcada completa mas ausente ou malformada é inconclusivo, nunca 'objeto ausente'", () => {
+    const semFuncoes = { complete, triggers: [trg], constraints: [], indexes: [], privileges: [] };
+    expect(run({ registered: [V], snapshot: semFuncoes }).estado).toBe("inconclusivo");
+    expect(run({ registered: [V], snapshot: snap({ functions: { x: 1 } }) }).estado).toBe("inconclusivo");
+    expect(run({ snapshot: snap({ triggers: "nada" }) }).estado).toBe("inconclusivo");
+  });
+  it("versão duplicada no histórico e dois arquivos com a mesma versão são inconclusivos", () => {
+    expect(run({ registered: [V, V] }).estado).toBe("inconclusivo");
+    expect(run({ registered: [V, V] }).detalhe).toContain("duplicada");
+    const r = run({ files: [FILE, `${V}_outro.sql`], registered: [V] });
+    expect(r.estado).toBe("inconclusivo");
+    expect(r.detalhe).toContain("dois arquivos");
+  });
+  it("ACL explícita (proacl) é comparada separadamente da efetiva, inclusive PUBLIC", () => {
+    const m2 = { migrations: [{ version: V, postconditions: [{ kind: "function", name: "f", args: "uuid", executeExplicitDeniedTo: ["PUBLIC", "anon"] }] }] };
+    const com = (acl: unknown) => run({ manifest: m2, registered: [V], snapshot: snap({ functions: [fn({ acl_explicit: acl })] }) }).estado;
+    expect(com([{ grantee: "postgres", privilege: "EXECUTE" }])).toBe("consistente");
+    expect(com([{ grantee: "PUBLIC", privilege: "EXECUTE" }])).toBe("drift");
+    expect(com([{ grantee: "anon", privilege: "EXECUTE" }])).toBe("drift");
+    expect(com(undefined)).toBe("inconclusivo");
+    // efetiva limpa, explícita suja: a diferença não pode ser diluída
+    const suja = fn({ acl_effective: { execute: [] }, acl_explicit: [{ grantee: "PUBLIC", privilege: "EXECUTE" }] });
+    expect(run({ manifest: m2, registered: [V], snapshot: snap({ functions: [suja] }) }).estado).toBe("drift");
+  });
+  it("PUBLIC na ACL efetiva reprova a negação quando o manifesto exige PUBLIC negado", () => {
+    const m2 = { migrations: [{ version: V, postconditions: [{ kind: "function", name: "f", args: "uuid", executeDeniedTo: ["PUBLIC", "anon"] }] }] };
+    const com = (execute: string[]) => run({ manifest: m2, registered: [V], snapshot: snap({ functions: [fn({ acl_effective: { execute } })] }) }).estado;
+    expect(com(["postgres"])).toBe("consistente");
+    expect(com(["postgres", "PUBLIC"])).toBe("drift");
+  });
+  it("assinatura é comparada por tipos (formato de pg_get_function_identity_arguments)", () => {
+    expect(run({ registered: [V], snapshot: snap({ functions: [fn({ args: "uuid" })] }) }).estado).toBe("consistente");
+    expect(run({ registered: [V], snapshot: snap({ functions: [fn({ args: "_user_id uuid" })] }) }).estado).toBe("drift");
+  });
+  it("objetos de origem Drizzle congelada ficam separados e não provam migration Supabase", () => {
+    const m3 = { objects: [{ id: "public.f(uuid)", origin: "drizzle", postconditions: [pcFn] }], migrations: [{ version: V, postconditions: [{ kind: "index", table: "t", name: "idx" }] }] };
+    const r = classify({ manifest: m3, files: [FILE], registered: [], snapshot: snap() });
+    expect(r.find((x: { objeto?: string }) => x.objeto)?.estado).toBe("consistente");
+    expect(r.find((x: { version?: string }) => x.version === V)?.estado).toBe("nao_aplicada");
+  });
+  it("objeto de origem Drizzle: ausente, drift (parcial) e inconclusivo (sem seção) não viram consistente", () => {
+    const obj = { id: "o", postconditions: [pcFn] };
+    const st = (snapshot: unknown) => classify({ manifest: { objects: [obj], migrations: [] }, files: [], registered: [], snapshot })[0].estado;
+    expect(st(snap({ functions: [] }))).toBe("ausente");
+    expect(st(snap({ functions: [fn({ owner: "outro" })] }))).toBe("ausente");
+    expect(st({ complete: { ...complete, functions: false } })).toBe("inconclusivo");
+    const duas = { objects: [{ id: "o", postconditions: [pcFn, { kind: "trigger", table: "t", name: "nao-existe" }] }], migrations: [] };
+    expect(classify({ manifest: duas, files: [], registered: [], snapshot: snap() })[0].estado).toBe("drift");
+  });
   it("não mexe nas entradas e não tem efeito colateral", () => {
     const s = snap();
     const copia = JSON.stringify(s);
@@ -87,6 +136,9 @@ describe("paridade: consulta de catálogo e manifesto (01.4)", () => {
     const files = readdirSync(join(root, "supabase/migrations"));
     for (const m of man.migrations) expect(files.some((f: string) => f.startsWith(m.version + "_"))).toBe(true);
     for (const sec of ["functions", "triggers", "constraints", "indexes", "privileges"]) expect(sql).toContain(`'${sec}'`);
+    for (const campo of ["acl_explicit", "acl_effective", "proacl_is_default", "search_path"]) expect(sql).toContain(`'${campo}'`);
+    expect(sql).toContain("pg_get_function_identity_arguments");
+    expect(sql).toContain("AS cfg(setting)");
     expect(existsSync(join(root, "tools/migrations/paridade.mjs"))).toBe(true);
   });
   it("o manifesto não antecipa a classificação (nenhum campo de estado)", () => {
