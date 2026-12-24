@@ -16,6 +16,10 @@
  * A sugestão que o IA gerou DURANTE a pausa (não enviada, para a equipe) é descartada antes: o banco só aceita
  * uma geração por mensagem, e a nova precisa ler o contexto atual. Nunca lança; nunca fala sem passar pela barreira.
  * Desligável com GUEST_AI_POST_PAUSE_SWEEP=off.
+ *
+ * DEVOLUÇÃO PELO BOTÃO (M7.5.23, 24/12/2026, titular: ao devolver, a IA continua o que estiver pendente).
+ * `resumeAfterRelease` usa a MESMA retomada na hora do clique, sem esperar os 10 minutos. A varredura segue como rede
+ * de segurança e não repete o turno que a devolução já deu (`decidedNotToWrite`).
  */
 import { HUMAN_PAUSE_WINDOW_MS } from "@/lib/guest-ai/policy/human-pause";
 
@@ -67,6 +71,52 @@ const ms = (v: string | null | undefined): number | null => {
 const isGuest = (m: SweepMessage) => m.role === "user" && m.sender_type === "guest";
 const isHuman = (m: SweepMessage) => m.sender_type === "human" && m.role === "assistant";
 
+/** Mensagens visíveis em ordem (nota interna fora); empate de horário resolvido pelo id. */
+function visibleInOrder(messages: readonly SweepMessage[]): Array<{ m: SweepMessage; t: number }> {
+  return messages
+    .filter((m) => m.is_internal_note !== true && m.sender_type !== "internal_note")
+    .map((m) => ({ m, t: ms(m.created_at) }))
+    .filter((r): r is { m: SweepMessage; t: number } => r.t !== null)
+    .sort((a, b) => a.t - b.t || (a.m.id < b.m.id ? -1 : 1));
+}
+
+/** Geração já gravada para a mensagem-gatilho. */
+export interface SweepGeneration {
+  created_at: string | null;
+  state?: string | null;
+  outcome_code?: string | null;
+  context_human_in_command?: boolean | null;
+}
+
+/**
+ * A IA já avaliou esta mensagem SEM a equipe no comando e decidiu não escrever (silêncio ou só encaminhar)? Então a vez
+ * dela já foi: nem a devolução nem a varredura repetem. Não conta a geração que falhou, a feita com a equipe no comando,
+ * nem a resposta pronta que a barreira não deixou sair (se tivesse saído, a última mensagem seria da IA).
+ */
+export function decidedNotToWrite(g: SweepGeneration): boolean {
+  if (g.context_human_in_command !== false) return false;
+  return g.state === "no_suggestion" || (g.state === "available" && g.outcome_code === "no_question_ack");
+}
+
+/** Idade máxima da mensagem retomada pelo botão: a devolução é ordem expressa da equipe (a varredura segue em 3 h). */
+export const RELEASE_RESUME_MAX_AGE_MS = 24 * 60 * 60_000;
+
+/**
+ * Decisão PURA da devolução: a última mensagem visível é do hóspede, tem até 24 h, a IA não decidiu calar sobre ela e
+ * não há geração em curso (essa mesma cuida da entrega).
+ */
+export function planReleaseResume(
+  messages: readonly SweepMessage[],
+  generations: (triggerId: string) => readonly SweepGeneration[],
+  nowMs: number,
+): { triggerId: string; triggerCreatedAt: string } | null {
+  const last = visibleInOrder(messages).at(-1);
+  if (!last || !isGuest(last.m)) return null;
+  if (nowMs - last.t > RELEASE_RESUME_MAX_AGE_MS) return null;
+  if (generations(last.m.id).some((g) => g.state === "generating" || decidedNotToWrite(g))) return null;
+  return { triggerId: last.m.id, triggerCreatedAt: last.m.created_at as string };
+}
+
 /**
  * Decisão PURA. `messages` = mensagens da conversa (qualquer ordem). `generationsCreatedAt` = instantes de criação das
  * gerações (sugestões) da mensagem-gatilho, para saber se a IA já teve a vez depois da pausa.
@@ -78,11 +128,7 @@ export function planPostPauseSweep(
   cfg: SweepConfig,
 ): SweepPlan | null {
   if (!cfg.enabled) return null;
-  const rows = messages
-    .filter((m) => m.is_internal_note !== true && m.sender_type !== "internal_note")
-    .map((m) => ({ m, t: ms(m.created_at) }))
-    .filter((r): r is { m: SweepMessage; t: number } => r.t !== null)
-    .sort((a, b) => a.t - b.t || (a.m.id < b.m.id ? -1 : 1));
+  const rows = visibleInOrder(messages);
   if (!rows.length) return null;
   const last = rows[rows.length - 1]!;
   if (!isGuest(last.m)) return null; // alguém (humano, IA ou sistema) já falou depois do hóspede
@@ -119,6 +165,80 @@ export interface SweepDeps {
   ) => Promise<void>;
 }
 
+interface ResumableConversation {
+  id: string;
+  property_id: string;
+  status: string | null;
+  assigned_to: string | null;
+  guest_name: string | null;
+  guest_session_id: string | null;
+  ai_paused: boolean | null;
+  paused_until: string | null;
+}
+
+/**
+ * Retoma UMA conversa do Airbnb pela mensagem indicada (varredura e devolução pelo botão). Relê a pausa e a chave da IA
+ * no anúncio, descarta a geração não enviada e dispara o mesmo turno do webhook. Devolve `false` quando não é hora ou a
+ * IA está desligada; lança quando o descarte falha (sem descarte não há disparo).
+ */
+async function resumeConversation(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  db: any,
+  c: ResumableConversation,
+  plan: { triggerId: string; triggerCreatedAt: string; discardBefore: string },
+  deps: SweepDeps,
+): Promise<boolean> {
+  // pausa ainda vigente por outra via (coluna) ⇒ não é hora
+  const { resolvePause, shouldReleaseHostTakeover } = await import("@/lib/chat/pause");
+  const paused = await resolvePause(db, c.id, c as never);
+  if (paused) return false;
+  const { data: prop } = await db.from("properties").select("name, owner_id").eq("id", c.property_id).maybeSingle();
+  const { data: listing } = await db.from("property_listing_raw_data").select("airbnb_ai_enabled").eq("property_id", c.property_id);
+  const aiOn = ((listing ?? []) as Array<{ airbnb_ai_enabled: boolean | null }>).some((l) => l.airbnb_ai_enabled === true);
+  if (!prop || !aiOn) return false;
+  if (shouldReleaseHostTakeover(c as never, paused)) {
+    await db.from("property_chat_conversations").update({ status: "ai" }).eq("id", c.id).eq("status", "assigned").is("assigned_to", null);
+  }
+  // descarta a sugestão da pausa (não enviada); a geração nova lê o contexto de agora. O papel de serviço só LÊ
+  // a tabela, então o descarte é uma função do banco. Sem descartar não há turno: o banco só aceita uma geração
+  // por mensagem e a IA cairia na contingência (encaminhamento à equipe).
+  const rel = await db.rpc("guest_ai_release_unsent_turn", {
+    p_conversation_id: c.id,
+    p_trigger_message_id: plan.triggerId,
+    p_before: plan.discardBefore,
+  });
+  if (rel?.error) throw new Error("release_failed");
+  const { data: left } = await db
+    .from("guest_ai_turns")
+    .select("created_at")
+    .eq("conversation_id", c.id)
+    .eq("trigger_message_id", plan.triggerId);
+  if (Array.isArray(left) && left.length > 0) throw new Error("suggestion_still_there");
+
+  const { data: trig } = await db.from("property_chat_messages").select("content").eq("id", plan.triggerId).maybeSingle();
+  const threadId = (c.guest_session_id ?? "").replace(/^airbnb:/, "");
+  if (!threadId) return false;
+  const turn = {
+    convId: c.id,
+    threadId,
+    guestName: c.guest_name,
+    guestContent: ((trig as { content?: string | null } | null)?.content ?? "") as string,
+    propertyId: c.property_id,
+    ownerId: ((prop as { owner_id?: string | null }).owner_id ?? null) as string | null,
+    propertyName: ((prop as { name?: string | null }).name ?? "") as string,
+    guestMessageId: plan.triggerId,
+    guestCreatedAt: plan.triggerCreatedAt,
+  };
+  // mesmo disparo do webhook (17/11/2026): turno em requisição própria, com o prazo longo; falhou ⇒ roda aqui
+  const run =
+    deps.runTurn ??
+    (async (d, t) => {
+      await (await import("@/lib/channex-messages.server")).dispatchAirbnbAiTurn(d, t);
+    });
+  await run(db, turn);
+  return true;
+}
+
 export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResult> {
   const res: SweepResult = { checked: 0, eligible: 0, answered: 0, skipped: 0 };
   try {
@@ -136,16 +256,7 @@ export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResu
       .gte("last_message_at", since)
       .order("last_message_at", { ascending: false })
       .limit(100);
-    const rows = (convs ?? []) as Array<{
-      id: string;
-      property_id: string;
-      status: string | null;
-      assigned_to: string | null;
-      guest_name: string | null;
-      guest_session_id: string | null;
-      ai_paused: boolean | null;
-      paused_until: string | null;
-    }>;
+    const rows = (convs ?? []) as ResumableConversation[];
     res.checked = rows.length;
 
     for (const c of rows) {
@@ -165,62 +276,18 @@ export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResu
         if (!cheap) continue;
         const { data: gens } = await db
           .from("guest_ai_turns")
-          .select("created_at")
+          .select("created_at, state, outcome_code, context_human_in_command")
           .eq("conversation_id", c.id)
           .eq("trigger_message_id", cheap.triggerId);
-        const created = ((gens ?? []) as Array<{ created_at: string | null }>).map((g) => g.created_at ?? "");
+        const generations = (gens ?? []) as SweepGeneration[];
+        // a devolução pelo botão já deu a vez à IA nesta mensagem (mesmo que ela tenha decidido calar)
+        if (generations.some(decidedNotToWrite)) continue;
+        const created = generations.map((g) => g.created_at ?? "");
         const plan = planPostPauseSweep(list, () => created, nowMs, cfg);
         if (!plan) continue;
         res.eligible++;
 
-        // pausa ainda vigente por outra via (coluna) ⇒ não é hora
-        const { resolvePause, shouldReleaseHostTakeover } = await import("@/lib/chat/pause");
-        const paused = await resolvePause(db, c.id, c as never);
-        if (paused) continue;
-        const { data: prop } = await db.from("properties").select("name, owner_id").eq("id", c.property_id).maybeSingle();
-        const { data: listing } = await db.from("property_listing_raw_data").select("airbnb_ai_enabled").eq("property_id", c.property_id);
-        const aiOn = ((listing ?? []) as Array<{ airbnb_ai_enabled: boolean | null }>).some((l) => l.airbnb_ai_enabled === true);
-        if (!prop || !aiOn) continue;
-        if (shouldReleaseHostTakeover(c as never, paused)) {
-          await db.from("property_chat_conversations").update({ status: "ai" }).eq("id", c.id).eq("status", "assigned").is("assigned_to", null);
-        }
-        // descarta a sugestão da pausa (não enviada); a geração nova lê o contexto de agora. O papel de serviço só LÊ
-        // a tabela, então o descarte é uma função do banco. Sem descartar não há turno: o banco só aceita uma geração
-        // por mensagem e a IA cairia na contingência (encaminhamento à equipe).
-        const rel = await db.rpc("guest_ai_release_unsent_turn", {
-          p_conversation_id: c.id,
-          p_trigger_message_id: plan.triggerId,
-          p_before: plan.pauseEndsAt,
-        });
-        if (rel?.error) throw new Error("release_failed");
-        const { data: left } = await db
-          .from("guest_ai_turns")
-          .select("created_at")
-          .eq("conversation_id", c.id)
-          .eq("trigger_message_id", plan.triggerId);
-        if (Array.isArray(left) && left.length > 0) throw new Error("suggestion_still_there");
-
-        const { data: trig } = await db.from("property_chat_messages").select("content").eq("id", plan.triggerId).maybeSingle();
-        const threadId = (c.guest_session_id ?? "").replace(/^airbnb:/, "");
-        if (!threadId) continue;
-        const turn = {
-          convId: c.id,
-          threadId,
-          guestName: c.guest_name,
-          guestContent: ((trig as { content?: string | null } | null)?.content ?? "") as string,
-          propertyId: c.property_id,
-          ownerId: ((prop as { owner_id?: string | null }).owner_id ?? null) as string | null,
-          propertyName: ((prop as { name?: string | null }).name ?? "") as string,
-          guestMessageId: plan.triggerId,
-          guestCreatedAt: plan.triggerCreatedAt,
-        };
-        // mesmo disparo do webhook (17/11/2026): turno em requisição própria, com o prazo longo; falhou ⇒ roda aqui
-        const run =
-          deps.runTurn ??
-          (async (d, t) => {
-            await (await import("@/lib/channex-messages.server")).dispatchAirbnbAiTurn(d, t);
-          });
-        await run(db, turn);
+        if (!(await resumeConversation(db, c, { ...plan, discardBefore: plan.pauseEndsAt }, deps))) continue;
         res.answered++;
       } catch (e) {
         res.skipped++;
@@ -231,4 +298,51 @@ export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResu
     console.error("[post-pause-sweep] falhou", e instanceof Error ? e.name : "erro");
   }
   return res;
+}
+
+export type ReleaseResume = "resumed" | "not_eligible" | "failed";
+
+/**
+ * A equipe devolveu a conversa à IA: se a última fala é do hóspede e ficou sem resposta, a IA assume agora, lendo a
+ * conversa inteira. Chamar SÓ depois de a devolução estar gravada e só por quem fez a transição. Relê tudo do banco.
+ * Nunca lança: uma falha aqui não desfaz a devolução. Hoje só o Airbnb (o chat do guia não tem turno próprio).
+ */
+export async function resumeAfterRelease(conversationId: string, deps: SweepDeps = {}): Promise<ReleaseResume> {
+  try {
+    if (!sweepConfig(deps.env ?? process.env).enabled) return "not_eligible";
+    const db = deps.db ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const nowMs = (deps.now ?? Date.now)();
+    const { data: conv, error: convErr } = await db
+      .from("property_chat_conversations")
+      .select("id, property_id, status, assigned_to, guest_name, guest_session_id, ai_paused, paused_until")
+      .eq("id", conversationId)
+      .maybeSingle();
+    if (convErr) throw new Error("conversation_read_failed");
+    const c = conv as ResumableConversation | null;
+    // alguém voltou a falar, assumiu ou encerrou depois do clique ⇒ não é mais da IA
+    if (!c || c.status !== "ai" || !(c.guest_session_id ?? "").startsWith("airbnb:")) return "not_eligible";
+    const { data: msgs, error: msgsErr } = await db
+      .from("property_chat_messages")
+      .select("id, role, sender_type, created_at, is_internal_note")
+      .eq("conversation_id", c.id)
+      .order("created_at", { ascending: false })
+      .limit(60);
+    if (msgsErr) throw new Error("messages_read_failed");
+    const list = (msgs ?? []) as SweepMessage[];
+    const candidate = planReleaseResume(list, () => [], nowMs);
+    if (!candidate) return "not_eligible";
+    const { data: gens, error: gensErr } = await db
+      .from("guest_ai_turns")
+      .select("created_at, state, outcome_code, context_human_in_command")
+      .eq("conversation_id", c.id)
+      .eq("trigger_message_id", candidate.triggerId);
+    if (gensErr) throw new Error("generations_read_failed");
+    const plan = planReleaseResume(list, () => (gens ?? []) as SweepGeneration[], nowMs);
+    if (!plan) return "not_eligible";
+    const ok = await resumeConversation(db, c, { ...plan, discardBefore: new Date(nowMs).toISOString() }, deps);
+    return ok ? "resumed" : "not_eligible";
+  } catch (e) {
+    console.error("[retomada-devolucao] falhou", e instanceof Error ? e.message : "erro");
+    return "failed";
+  }
 }

@@ -1370,20 +1370,37 @@ export const releaseHandoffConversation = createServerFn({ method: "POST" })
 export const runReleaseHandoffConversation = createServerOnlyFn(async (data: ReturnType<typeof parseReleaseHandoffConversation>, context: ScreenContext) => {
     const { supabase, userId } = context;
     await requireChatRespondForConversation(supabase, userId, data.conversationId);
-    const { error } = await supabase
+    const patch = {
+      status: "ai" as const,
+      assigned_to: null,
+      ...resumePatch(),
+      handoff_reason: null,
+      handoff_at: null,
+      handoff_urgency: null,
+      claim_requested_by: null,
+      claim_requested_at: null,
+    };
+    // Transição atômica (M7.5.23): de dois cliques simultâneos, só um encontra a conversa ainda com a equipe ou pausada
+    // e ganha o direito de chamar a IA. Quem não ganha (segundo clique, conversa já encerrada) só devolve, como antes.
+    const { data: released, error } = await supabase
       .from("property_chat_conversations")
-      .update({
-        status: "ai",
-        assigned_to: null,
-        ...resumePatch(),
-        handoff_reason: null,
-        handoff_at: null,
-        handoff_urgency: null,
-        claim_requested_by: null,
-        claim_requested_at: null,
-      })
-      .eq("id", data.conversationId);
+      .update(patch)
+      .eq("id", data.conversationId)
+      .or("status.in.(needs_human,assigned),ai_paused.eq.true")
+      .select("id");
     if (error) throw new Error(error.message);
+    if (!released?.length) {
+      const { error: again } = await supabase.from("property_chat_conversations").update(patch).eq("id", data.conversationId);
+      if (again) throw new Error(again.message);
+      return { ok: true };
+    }
+    // A IA continua o que ficou pendente (última fala do hóspede sem resposta). Nunca atrasa nem derruba a devolução.
+    const { runInBackground } = await import("@/lib/background.server");
+    const conversationId = data.conversationId;
+    await runInBackground(async () => {
+      const { resumeAfterRelease } = await import("@/lib/post-pause-sweep.server");
+      await resumeAfterRelease(conversationId);
+    });
     return { ok: true };
   });
 
