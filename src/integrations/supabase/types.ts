@@ -7199,6 +7199,8 @@ export type Database = {
           person_type: string
           phone: string | null
           phone_country: string | null
+          pix_key: string | null
+          pix_key_type: string | null
           state: string | null
           status: string
           status_changed_at: string | null
@@ -7231,6 +7233,8 @@ export type Database = {
           person_type?: string
           phone?: string | null
           phone_country?: string | null
+          pix_key?: string | null
+          pix_key_type?: string | null
           state?: string | null
           status?: string
           status_changed_at?: string | null
@@ -7262,6 +7266,8 @@ export type Database = {
           person_type?: string
           phone?: string | null
           phone_country?: string | null
+          pix_key?: string | null
+          pix_key_type?: string | null
           state?: string | null
           status?: string
           status_changed_at?: string | null
@@ -8094,6 +8100,8 @@ export type Database = {
           person_type: string
           phone: string | null
           phone_country: string | null
+          pix_key: string | null
+          pix_key_type: string | null
           state: string | null
           status: string
           status_changed_at: string | null
@@ -8130,6 +8138,8 @@ export type Database = {
           person_type?: string
           phone?: string | null
           phone_country?: string | null
+          pix_key?: string | null
+          pix_key_type?: string | null
           state?: string | null
           status?: string
           status_changed_at?: string | null
@@ -8165,6 +8175,8 @@ export type Database = {
           person_type?: string
           phone?: string | null
           phone_country?: string | null
+          pix_key?: string | null
+          pix_key_type?: string | null
           state?: string | null
           status?: string
           status_changed_at?: string | null

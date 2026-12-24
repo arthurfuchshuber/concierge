@@ -2,6 +2,7 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { PIX_KEY_TYPES, normalizePixKey } from "@/lib/asaas.functions";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // ---------------------------------------------------------------------------
@@ -139,6 +140,9 @@ const SaveInput = z.object({
   city: z.string().trim().max(120).optional().nullable(),
   state: z.string().trim().max(60).optional().nullable(),
   notes: z.string().trim().max(4000).optional().nullable(),
+  /** Chave Pix de quem recebe (24/12/2026). Ausente = mantém a gravada; vazia = apaga. */
+  pix_key: z.string().trim().max(140).optional().nullable(),
+  pix_key_type: z.enum(PIX_KEY_TYPES).optional().nullable(),
   status: z.enum(["active", "inactive", "paused", "canceled"]).default("active"),
   contract_start: z.string().trim().max(20).optional().nullable(),
   contract_end: z.string().trim().max(20).optional().nullable(),
@@ -216,6 +220,7 @@ const FIELD_LABELS: Record<string, string> = {
   notes: "Observações",
   bank: "Banco",
   pix_key: "Chave Pix",
+  pix_key_type: "Tipo da chave Pix",
   commission: "Comissão",
   rate: "Valor / diária",
   contract_start: "Início do contrato",
@@ -346,7 +351,7 @@ export async function runSaveStakeholder(data: z.infer<typeof SaveInput>, contex
     await enforce(userId, "stakeholders.write", { resource: data.id ?? null });
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId, data.accountOwnerId);
-    const { kind, id, category, categories, accountOwnerId: _accountOwnerId, ...rest } = data;
+    const { kind, id, category, categories, accountOwnerId: _accountOwnerId, pix_key: pixKeyInput, pix_key_type: pixKeyType, ...rest } = data;
 
     // Fase 48: quem recebeu o CPF/CNPJ mascarado e salva o cadastro devolve a máscara; ela NUNCA substitui o
     // documento gravado (o campo fica fora da gravação).
@@ -397,6 +402,14 @@ export async function runSaveStakeholder(data: z.infer<typeof SaveInput>, contex
       account_owner_id: accountId,
     };
     if (keepStoredDoc) delete payload.doc;
+    // Chave Pix: só entra quando veio na gravação, e a máscara devolvida pela tela nunca substitui a chave salva.
+    if (pixKeyInput !== undefined && !isMaskedValue(pixKeyInput)) {
+      const pixKey = pixKeyInput && pixKeyType ? normalizePixKey(pixKeyType, pixKeyInput) : null;
+      if (pixKeyInput && !pixKeyType) throw new Error("Informe o tipo da chave Pix.");
+      if (pixKeyInput && !pixKey) throw new Error("A chave Pix não combina com o tipo escolhido.");
+      payload.pix_key = pixKey;
+      payload.pix_key_type = pixKey ? pixKeyType : null;
+    }
 
     // Cidade/UF são conferíveis online (CEP na BrasilAPI, endereço no
     // OpenStreetMap). Se vierem vazias, completamos automaticamente em vez de

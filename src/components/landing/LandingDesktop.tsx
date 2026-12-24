@@ -187,7 +187,8 @@ export function LandingDesktop() {
             <div
               style={{
                 position: "relative",
-                width: "1120px",
+                width: "100%",
+                maxWidth: "1120px",
                 margin: "0 auto",
                 textAlign: "left",
               }}

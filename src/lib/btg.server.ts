@@ -26,7 +26,7 @@ export type BtgTokens = {
   number?: string;
   webhookId?: string;
 };
-export type BtgConnection = { owner: string; environment: BtgEnvironment; tokens: BtgTokens; sealed: string };
+export type BtgConnection = { owner: string; environment: BtgEnvironment; tokens: BtgTokens; sealed: string; verified: boolean };
 type Row = Record<string, any>;
 
 const NAME = "BTG Pactual";
@@ -185,15 +185,18 @@ export const btgTokenExpiring = (expiresAt: number) => Date.now() >= expiresAt -
 // ── Conexão guardada ─────────────────────────────────────────────────────────
 
 export async function loadBtgConnection(owner: string): Promise<BtgConnection | null> {
-  const { data, error } = await (await admin()).from("host_integration_credentials").select("api_token_encrypted, environment").eq("owner_id", owner).eq("provider", "btg").maybeSingle();
+  const { data, error } = await (await admin()).from("host_integration_credentials").select("api_token_encrypted, environment, status, last_verified_at").eq("owner_id", owner).eq("provider", "btg").maybeSingle();
   if (error) throw new Error("Não foi possível ler a conexão do BTG Pactual.");
   if (!data?.api_token_encrypted) return null;
+  // Ambiente desconhecido nunca vira produção por omissão.
+  if (data.environment !== "sandbox" && data.environment !== "production") throw new Error(RECONNECT);
   const { decryptToken } = await import("@/lib/whatsapp.server");
   return {
     owner,
-    environment: data.environment === "sandbox" ? "sandbox" : "production",
+    environment: data.environment,
     tokens: JSON.parse(decryptToken(data.api_token_encrypted)) as BtgTokens,
     sealed: data.api_token_encrypted,
+    verified: !!data.last_verified_at,
   };
 }
 
@@ -241,10 +244,21 @@ function renew(conn: BtgConnection): Promise<BtgConnection> {
   return task;
 }
 
+/**
+ * Homologação e produção nunca se misturam: o ambiente escolhe o endereço (`HOSTS`), a conexão de testes só vale com a empresa
+ * fictícia do banco, e a de produção exige o aplicativo de produção cadastrado e uma autorização real já confirmada.
+ */
+function assertEnvironment(conn: BtgConnection): void {
+  const testCompany = conn.tokens.cnpj === SANDBOX_CNPJ;
+  if (conn.environment === "sandbox" ? !testCompany : testCompany || !conn.verified) throw new Error(RECONNECT);
+  requireClient(conn.environment);
+}
+
 /** Conexão pronta para uso, com o token renovado quando faltam menos de 5 minutos. */
 export async function requireBtg(owner: string): Promise<BtgConnection> {
   const conn = await loadBtgConnection(owner);
   if (!conn) throw new Error("Conecte o BTG Pactual em Integrações antes de usar esta ação.");
+  assertEnvironment(conn);
   return btgTokenExpiring(conn.tokens.expiresAt) ? renew(conn) : conn;
 }
 
@@ -929,7 +943,7 @@ export async function finishBtgAuthorization(request: Request): Promise<Response
   try {
     const got = await exchangeBtgCode(code, environment);
     if (!got.cnpj) throw new Error("btg_company_missing");
-    const probe: BtgConnection = { owner, environment, sealed: "", tokens: { accessToken: got.accessToken, refreshToken: got.refreshToken, expiresAt: got.expiresAt, accountId: "", cnpj: got.cnpj } };
+    const probe: BtgConnection = { owner, environment, sealed: "", verified: false, tokens: { accessToken: got.accessToken, refreshToken: got.refreshToken, expiresAt: got.expiresAt, accountId: "", cnpj: got.cnpj } };
     const account = list(await btgCall(probe, "GET", "/banking/accounts")).find((a) => text(a["accountId"]));
     if (!account) throw new Error("btg_account_missing");
     const { encryptToken } = await import("@/lib/whatsapp.server");
