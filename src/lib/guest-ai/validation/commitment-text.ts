@@ -298,7 +298,7 @@ const OBJECTS: ReadonlyArray<[CommitmentKind, RegExp]> = [
 // chuveiro" é repasse (team_relay, autorizado só com encaminhamento), não promessa de conserto (resolution).
 const TEAM = /\b(equipe|anfitri\w+|atendente|responsavel|host|team|staff|equipo|anfitrion\w*|manutencao|tecnicos?|eletricista|encanador|bombeiro hidraulico|zelador|maintenance|technician|repair (person|team)|mantenimiento|tecnico)\b/;
 /** Alteração de reserva exige verbo de MUDANÇA (status "confirmada" é informação, não alteração). */
-const CHANGE = /\b(alter\w*|mud\w*|troc\w*|estend\w*|prorrog\w*|cancel\w*|antecip\w*|adi\w*|chang\w*|extend\w*|modif\w*|cambi\w*|reschedul\w*)\b/;
+const CHANGE = /\b(alter(?!nativ)\w*|mud\w*|troc\w*|estend\w*|prorrog\w*|cancel\w*|antecip\w*|adi\w*|chang\w*|extend\w*|modif\w*|cambi\w*|reschedul\w*)\b/;
 /** Disponibilidade só é afirmação sobre o IMÓVEL/DATAS (não "as senhas ficam disponíveis no guia"). */
 const LODGING = /\b(datas?|noites?|imovel|apartamento|flat|casa|quarto|unidade|studio|dates?|nights?|apartment|room|unit|property|fechas?|noches?|departamento|habitacion)\b/;
 /**
