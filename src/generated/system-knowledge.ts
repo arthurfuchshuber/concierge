@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T21:11:17.147Z";
+export const GENERATED_AT = "2026-12-24T22:22:45.459Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -897,6 +897,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a57939c47f7ced74cd0bb04e41ce0278"
   },
   {
+    "doc_key": "rule:assertEnvironment",
+    "kind": "rule",
+    "title": "Regra — assertEnvironment",
+    "content": "Homologação e produção nunca se misturam: o ambiente escolhe o endereço (`HOSTS`), a conexão de testes só vale com a empresa\nfictícia do banco, e a de produção exige o aplicativo de produção cadastrado e uma autorização real já confirmada.",
+    "source_path": "src/lib/btg.server.ts",
+    "audience": [],
+    "content_hash": "9fce95b9d55d2f3205fff00587d5c421"
+  },
+  {
     "doc_key": "rule:assertOwnItem",
     "kind": "rule",
     "title": "Regra — assertOwnItem",
@@ -904,6 +913,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/malvo.functions.ts",
     "audience": [],
     "content_hash": "a6d17449acc0eea6482ee0a8e6f1dbee"
+  },
+  {
+    "doc_key": "rule:assertPixKeyOfParty",
+    "kind": "rule",
+    "title": "Regra — assertPixKeyOfParty",
+    "content": "A chave Pix de um pagamento precisa ser a do cadastro de quem recebe (24/12/2026): CPF/CNPJ igual ao documento da ficha,\nos outros tipos iguais à chave salva nela. `key` já chega normalizada. Vale para o Asaas e para o BTG Pactual.",
+    "source_path": "src/lib/asaas.functions.ts",
+    "audience": [],
+    "content_hash": "043135ac5b2601d5efab99e73446696a"
   },
   {
     "doc_key": "rule:assertStayMatchesTask",

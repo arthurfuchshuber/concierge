@@ -116,7 +116,7 @@ const TXID = REQ.replace(/-/g, "");
 const connect = (over: Row = {}, environment = "production", owner = OWNER) => {
   t("host_integration_credentials").push({
     owner_id: owner, provider: "btg", environment, status: "active", webhook_secret: "codigo-do-aviso", last_verified_at: new Date().toISOString(),
-    api_token_encrypted: encryptToken(JSON.stringify({ accessToken: "acesso-1", refreshToken: "renova-1", expiresAt: Date.now() + 3_600_000, accountId: ACCOUNT, cnpj: CNPJ, branch: "50", number: "8774087", ...over })),
+    api_token_encrypted: encryptToken(JSON.stringify({ accessToken: "acesso-1", refreshToken: "renova-1", expiresAt: Date.now() + 3_600_000, accountId: ACCOUNT, cnpj: environment === "sandbox" ? "30306294000145" : CNPJ, branch: "50", number: "8774087", ...over })),
   });
 };
 const movement = (over: Row = {}) => ({ id: "mov_1", type: "credit", category: { name: "PIX", description: "Pix" }, description: "Pix recebido", dateHour: `${day(0)}T10:00:00-03:00`, amount: 150.5, txId: TXID, endToEndId: E2E, ...over });
