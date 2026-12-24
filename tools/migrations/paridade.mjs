@@ -25,6 +25,33 @@ function norm(s) {
   return String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
+// pg_get_function_identity_arguments devolve os argumentos COM os nomes dos parâmetros (ex.: "_user_id uuid"). O manifesto pode
+// declarar a assinatura completa ("_user_id uuid") ou só os tipos ("uuid"); ambas as formas conferem com a mesma função.
+export function argsMatch(snapshotArgs, expected) {
+  const a = splitTop(snapshotArgs);
+  const e = splitTop(expected);
+  if (a.length !== e.length) return false;
+  // LIMITAÇÃO CONHECIDA: um tipo de várias palavras declarado só pela última palavra ("precision") coincide com "double precision"; o
+  // manifesto deve declarar o tipo completo ou a assinatura completa.
+  // por argumento: igual como está (tipo sozinho ou assinatura completa) OU igual depois de tirar o NOME do parâmetro (1º token).
+  // Tipos de várias palavras ("double precision") e com modificadores e vírgula interna ("numeric(10, 2)") ficam intactos.
+  return a.every((seg, i) => norm(seg) === norm(e[i]) || norm(seg.trim().split(/\s+/).slice(1).join(" ")) === norm(e[i]));
+}
+
+/** Separa por vírgula só no nível de topo (fora de parênteses). */
+function splitTop(str) {
+  const out = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of String(str ?? "")) {
+    if (ch === "(") depth++;
+    if (ch === ")") depth--;
+    if (ch === "," && depth === 0) { out.push(cur.trim()); cur = ""; } else cur += ch;
+  }
+  if (cur.trim() !== "" || out.length > 0) out.push(cur.trim());
+  return out;
+}
+
 /** Confere UMA pós-condição contra a fotografia: { ok: true|false|null, motivo }. null = não dá para saber. */
 export function checkPostcondition(pc, snap) {
   const secao = SECOES[pc.kind];
@@ -34,7 +61,7 @@ export function checkPostcondition(pc, snap) {
   if (!Array.isArray(snap[secao])) return { ok: null, motivo: `seção "${secao}" marcada como completa, mas ausente ou malformada` };
   const rows = snap[secao];
   if (pc.kind === "function") {
-    const f = rows.find((r) => r.schema === (pc.schema ?? "public") && r.name === pc.name && (pc.args === undefined || norm(r.args) === norm(pc.args)));
+    const f = rows.find((r) => r.schema === (pc.schema ?? "public") && r.name === pc.name && (pc.args === undefined || argsMatch(r.args, pc.args)));
     if (!f) return { ok: false, ausente: true, motivo: `função ${pc.name} não encontrada` };
     const def = norm(f.definition);
     for (const frag of pc.definitionContains ?? []) if (!def.includes(norm(frag))) return { ok: false, motivo: `definição de ${pc.name} sem o trecho esperado` };
