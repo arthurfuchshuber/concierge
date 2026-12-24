@@ -1001,7 +1001,11 @@ export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longT
         throw e;
       }
     }
-    return void (await runAirbnbAiTurnCore(admin, { ...p, lotId: null }, opts));
+    // Lote FECHADO (entregue, abortado antes do envio ou falho): fechar NÃO prova que esta mensagem ficou sem resposta nem
+    // que o encerramento permite refazer (GOV-1 do GPT). Entregue ⇒ 2ª resposta; abortado ⇒ contraria a barreira.
+    // Sem prova, sai sem gerar e sem enviar; a próxima mensagem da conversa abre lote novo.
+    console.warn("[adaptive-wait] contingência: lote já fechado; não gera nem envia", p.convId);
+    return;
   }
   const w = await lotMod.awaitLotClaim(store, { lotId: p.lotId, messageId: p.guestMessageId ?? "", lateWebhook: p.lateWebhook === true, owner: "turno" });
   console.log("[adaptive-wait]", w.kind === "claimed" ? { claimed: true, waitedMs: w.waitedMs, reason: w.reason, version: w.version } : { claimed: false, reason: w.reason });
@@ -1193,8 +1197,12 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       senderType: "ai",
     });
     if (lot && lotMod && outboxId) {
-      const resolved = await lotMod.lotCalls.resolveConfirmed(admin, outboxId, lotMod.outboxResultFor(delivered), delivered.externalId ?? null);
-      if (resolved === "resolved" || resolved === "already") await dispatchNextLotTurn(admin, p);
+      const outcome = lotMod.outboxResultFor(delivered);
+      const resolved = await lotMod.lotCalls.resolveConfirmed(admin, outboxId, outcome, delivered.externalId ?? null);
+      // `ambiguous` NÃO é desfecho terminal: o lote segue aberto e o próximo só abre quando sent/failed for confirmado
+      // (reconciliação posterior por resolveStaleAmbiguous). Só desfecho terminal confirmado despacha o lote seguinte.
+      if (outcome !== "ambiguous" && (resolved === "resolved" || resolved === "already")) await dispatchNextLotTurn(admin, p);
+      else if (outcome === "ambiguous") console.warn("[adaptive-wait] envio ambíguo: lote segue aberto até a reconciliação", p.convId);
       else console.error("[adaptive-wait] resolução da outbox NÃO confirmada; recuperação na próxima mensagem da conversa (sem reenvio)", resolved, p.convId);
     }
   }

@@ -154,6 +154,14 @@ describe("M7.5.18 PR 2 · GOV-1 do GPT (rodada 1 do PR 613)", () => {
     expect(await lotCalls.resolveConfirmed(b, "o", "sent", null, noSleep)).toBe("unconfirmed");
     expect(b.calls.rpc).toBe(3);
   });
+  it("B2 ambiguous: RPC confirmado, resposta perdida e reconciliação terminal posterior", async () => {
+    expect(await lotCalls.resolveConfirmed(adminWith([{ data: true, error: null }], "ambiguous"), "o", "ambiguous", null, noSleep)).toBe("resolved");
+    expect(await lotCalls.resolveConfirmed(adminWith([{ data: null, error: { message: "rede" } }], "ambiguous"), "o", "ambiguous", null, noSleep)).toBe("already");
+    // depois, a reconciliação encerra como falha (terminal) e é um desfecho distinto
+    expect(await lotCalls.resolveConfirmed(adminWith([{ data: true, error: null }], "ambiguous"), "o", "failed", null, noSleep)).toBe("resolved");
+    // reconciliação não sobrescreve terminal diferente
+    expect(await lotCalls.resolveConfirmed(adminWith([{ data: false, error: null }], "sent"), "o", "failed", null, noSleep)).toBe("conflict");
+  });
   it("B2 outbox `pending` esquecida é recuperada após o lease com folga, sem reenviar; a recente fica", async () => {
     const resolved: Array<[string, string]> = [];
     const admin = {
@@ -186,12 +194,16 @@ describe("M7.5.18 PR 2 · GOV-1 do GPT (rodada 1 do PR 613)", () => {
     expect(body).toMatch(/if \(!c\) \{[\s\S]*?return;\s*\}/); // claim perdido ⇒ sai
     // com o claim, roda COM a tentativa (fencing + outbox), nunca o fluxo antigo sem lote
     expect(body).toMatch(/runAirbnbAiTurnCore\(admin, p, \{ \.\.\.opts, lot: \{ attemptId: c\.attemptId, epoch: c\.epoch \} \}\)/);
-    // o único caminho sem lote é com o lote FECHADO
-    expect(body.match(/lotId: null/g)).toHaveLength(1);
-    expect(body.indexOf("lotId: null")).toBeGreaterThan(body.indexOf('snap.lotState !== "closed"'));
+    // lote FECHADO (entregue, abortado, falho) não autoriza o fluxo antigo: nenhum caminho sem lote na contingência
+    expect(body).not.toMatch(/lotId: null/);
+    const closed = body.slice(body.indexOf("Lote FECHADO"));
+    expect(closed).toMatch(/não gera nem envia[\s\S]*?return;/);
+    expect(closed).not.toMatch(/runAirbnbAiTurnCore/);
   });
   it("B2 só abre o lote seguinte com a resolução confirmada", () => {
-    expect(src).toMatch(/resolveConfirmed\(admin, outboxId[\s\S]*?resolved === "resolved" \|\| resolved === "already"[\s\S]*?dispatchNextLotTurn/);
+    expect(src).toMatch(/resolveConfirmed\(admin, outboxId[\s\S]*?outcome !== "ambiguous" && \(resolved === "resolved" \|\| resolved === "already"\)[\s\S]*?dispatchNextLotTurn/);
+    // ambiguous não é terminal: nunca despacha o lote seguinte
+    expect(src).not.toMatch(/if \(resolved === "resolved" \|\| resolved === "already"\) await dispatchNextLotTurn/);
   });
   it("B3 S2 guardado com a mensagem e usado no lote seguinte (não reinferido)", () => {
     expect(src).toMatch(/registerLotMessage\(admin, \{[\s\S]*?lateWebhook: late,/);
