@@ -1,6 +1,6 @@
 /**
  * Auto-aprendizado silencioso (10/11/2026): mensagem da equipe ⇒ fato aprovado na hora (em nome do atendente
- * com permissão), estadia não vira regra, escopo por réplica do mesmo dono, desfazer e mensagem apagada.
+ * com permissão) só no imóvel da conversa, estadia não vira regra, ampliação só por pessoa autorizada, desfazer e mensagem apagada.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -8,6 +8,7 @@ import {
   SOURCE_DELETED_NOTE,
   closeLearningForDeletedMessage,
   learnFromTeamMessage,
+  decideLearning,
   setLearningScope,
   undoLearning,
 } from "../silent.server";
@@ -18,6 +19,8 @@ import { fakeAdmin, provider } from "./fake-admin";
 const ON = { GUEST_AI_LEARNING_EXTRACTOR: "on" };
 
 const FERRO = { categoria: "equipamentos", fato: "O ferro de passar fica na prateleira de cima do armário do corredor.", temporalidade: "permanente", escopo: "imovel" };
+const DOCS = { categoria: "duvidas_frequentes", fato: "É necessário enviar documento e placa do veículo de todos os hóspedes antes da estadia.", temporalidade: "permanente" };
+const COLETA = { ...FERRO, fato: "A coleta de lixo reciclável na cidade passa às terças-feiras pela manhã.", categoria: "vizinhanca", escopo: "cidade" };
 const INPUT = { conversationId: "c1", userId: "staff", content: "O ferro de passar fica na prateleira de cima do armário do corredor." };
 const run = (admin: ReturnType<typeof fakeAdmin>, body: unknown, env: Record<string, string> = ON) =>
   learnFromTeamMessage(INPUT, { env, admin, provider: provider(body), propose: (c) => proposeLearningCandidate(c, { db: admin as never }), log: () => {} });
@@ -52,12 +55,29 @@ describe("auto-aprendizado: mensagem da equipe", () => {
     expect(r).toMatchObject({ dossier: 1, approved: 0 });
     expect(a.t.guest_ai_learning_entries).toHaveLength(0);
   });
-  it("escopo cidade ⇒ réplica aprovada só nos imóveis do MESMO dono na mesma cidade", async () => {
+  it.each(["conta", "cidade"])("M7.5.21: escopo '%s' sugerido pelo modelo ⇒ aprovado SÓ no imóvel da conversa, nenhuma cópia; só o contador", async (escopo) => {
     const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
-    const r = await run(a, { fatos: [{ ...FERRO, fato: "A coleta de lixo reciclável na cidade passa às terças-feiras pela manhã.", categoria: "vizinhanca", escopo: "cidade" }] });
-    expect(r).toMatchObject({ approved: 1, replicated: 1 });
-    const props = a.t.guest_ai_learning_entries!.filter((e) => e["status"] === "approved").map((e) => e["property_id"]).sort();
-    expect(props).toEqual(["p1", "p2"]);
+    const logs: Array<Record<string, unknown>> = [];
+    const exec = () =>
+      learnFromTeamMessage(INPUT, { env: ON, admin: a, provider: provider({ fatos: [{ ...DOCS, escopo }] }), propose: (c) => proposeLearningCandidate(c, { db: a as never }), log: (e) => logs.push(e) });
+    expect(await exec()).toMatchObject({ approved: 1, widerScope: 1 });
+    expect(a.t.guest_ai_learning_entries!.map((e) => [e["property_id"], e["status"]])).toEqual([["p1", "approved"]]);
+    expect(logs[0]).toMatchObject({ widerScope: 1 });
+    expect(JSON.stringify(logs)).not.toContain("placa");
+    // reprocessar a mesma mensagem não duplica nem amplia
+    expect(await exec()).toMatchObject({ approved: 0, widerScope: 0 });
+    expect(a.t.guest_ai_learning_entries).toHaveLength(1);
+  });
+  it("M7.5.21: anfitrião escrevendo pelo canal (sem autor no painel) também só ensina o imóvel da conversa", async () => {
+    const a = fakeAdmin({ owner: "dono" });
+    const r = await learnFromTeamMessage({ ...INPUT, userId: null }, { env: ON, admin: a, provider: provider({ fatos: [{ ...DOCS, escopo: "conta" }] }), propose: (c) => proposeLearningCandidate(c, { db: a as never }), log: () => {} });
+    expect(r).toMatchObject({ approved: 1, widerScope: 1 });
+    expect(a.t.guest_ai_learning_entries!.map((e) => e["property_id"])).toEqual(["p1"]);
+  });
+  it("M7.5.21: atendente sem permissão com escopo de conta ⇒ um pendente no imóvel de origem, nenhuma cópia", async () => {
+    const a = fakeAdmin({ owner: "dono" });
+    expect(await run(a, { fatos: [{ ...DOCS, escopo: "conta" }] })).toMatchObject({ approved: 0, pending: 1 });
+    expect(a.t.guest_ai_learning_entries!.map((e) => [e["property_id"], e["status"]])).toEqual([["p1", "pending"]]);
   });
   it("desligado: nada é lido nem chamado", async () => {
     const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
@@ -71,26 +91,54 @@ describe("auto-aprendizado: mensagem da equipe", () => {
 describe("governança por exceção: desfazer, escopo e mensagem apagada", () => {
   it("mensagem da equipe apagada ⇒ aprendizado e réplicas saem do Documento Vivo na hora", async () => {
     const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
-    await run(a, { fatos: [{ ...FERRO, fato: "A coleta de lixo reciclável na cidade passa às terças-feiras pela manhã.", categoria: "vizinhanca", escopo: "cidade" }] });
+    await run(a, { fatos: [COLETA] });
+    // a ampliação é ato humano: a equipe escolhe "Cidade"
+    expect(await setLearningScope({ entryId: "e1", userId: "staff", scope: "city" }, { admin: a })).toEqual({ removed: 0, replicated: 1 });
     const n = await closeLearningForDeletedMessage({ messageId: "h1", userId: "staff" }, { admin: a });
     expect(n).toBe(2);
     expect(a.t.guest_ai_learning_entries!.every((e) => e["status"] === "revoked" && e["decision_note"] === SOURCE_DELETED_NOTE)).toBe(true);
   });
   it("desfazer (1 clique) exige permissão e revoga entrada e réplicas", async () => {
     const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
-    await run(a, { fatos: [{ ...FERRO, fato: "A coleta de lixo reciclável na cidade passa às terças-feiras pela manhã.", categoria: "vizinhanca", escopo: "cidade" }] });
+    await run(a, { fatos: [COLETA] });
+    // a ampliação é ato humano: a equipe escolhe "Cidade"
+    expect(await setLearningScope({ entryId: "e1", userId: "staff", scope: "city" }, { admin: a })).toEqual({ removed: 0, replicated: 1 });
     await expect(undoLearning({ entryId: "e1", userId: "intruso" }, { admin: a })).rejects.toThrow("not_authorized");
     expect(await undoLearning({ entryId: "e1", userId: "staff" }, { admin: a })).toBe(2);
   });
   it("ajustar escopo: cidade ⇒ imóvel remove a réplica; imóvel ⇒ conta replica em todos os imóveis do dono", async () => {
     const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
-    await run(a, { fatos: [{ ...FERRO, fato: "A coleta de lixo reciclável na cidade passa às terças-feiras pela manhã.", categoria: "vizinhanca", escopo: "cidade" }] });
+    await run(a, { fatos: [COLETA] });
+    // a ampliação é ato humano: a equipe escolhe "Cidade"
+    expect(await setLearningScope({ entryId: "e1", userId: "staff", scope: "city" }, { admin: a })).toEqual({ removed: 0, replicated: 1 });
     expect(await setLearningScope({ entryId: "e1", userId: "staff", scope: "property" }, { admin: a })).toEqual({ removed: 1, replicated: 0 });
     const r = await setLearningScope({ entryId: "e1", userId: "staff", scope: "account" }, { admin: a });
     expect(r.replicated).toBe(2);
     const active = a.t.guest_ai_learning_entries!.filter((e) => e["status"] === "approved").map((e) => e["property_id"]).sort();
     expect(active).toEqual(["p1", "p2", "p3"]);
     expect(active).not.toContain("p9");
+  });
+  it("Desfazer na tela de Aprendizados ⇒ origem E cópias saem; aprovar e recusar seguem na RPC", async () => {
+    const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
+    await run(a, { fatos: [COLETA] });
+    await setLearningScope({ entryId: "e1", userId: "staff", scope: "account" }, { admin: a });
+    const calls: string[] = [];
+    const rpc = async (x: string) => (calls.push(x), x === "approve" ? "approved" : "rejected");
+    await expect(decideLearning({ entryId: "e1", userId: "intruso", action: "revoke" }, rpc, { admin: a })).rejects.toThrow("not_authorized");
+    expect(a.t.guest_ai_learning_entries!.every((e) => e["status"] === "approved")).toBe(true);
+    expect(await decideLearning({ entryId: "e1", userId: "staff", action: "revoke" }, rpc, { admin: a })).toBe("revoked");
+    expect(a.t.guest_ai_learning_entries!.map((e) => e["status"])).toEqual(["revoked", "revoked", "revoked"]);
+    await expect(decideLearning({ entryId: "e1", userId: "staff", action: "revoke" }, rpc, { admin: a })).rejects.toThrow("invalid_transition");
+    expect(calls).toEqual([]);
+    expect(await decideLearning({ entryId: "e1", userId: "staff", action: "approve" }, rpc, { admin: a })).toBe("approved");
+    expect(await decideLearning({ entryId: "e1", userId: "staff", action: "reject" }, rpc, { admin: a })).toBe("rejected");
+  });
+  it.each(["city", "account"] as const)("ampliar para '%s' sem permissão é recusado e não cria cópia", async (scope) => {
+    const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
+    await run(a, { fatos: [COLETA] });
+    await expect(setLearningScope({ entryId: "e1", userId: "intruso", scope }, { admin: a })).rejects.toThrow("not_authorized");
+    await expect(setLearningScope({ entryId: "e1", userId: "outro", scope }, { admin: a })).rejects.toThrow("not_authorized");
+    expect(a.t.guest_ai_learning_entries).toHaveLength(1);
   });
 });
 

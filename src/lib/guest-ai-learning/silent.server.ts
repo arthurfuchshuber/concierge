@@ -5,7 +5,9 @@
  *   (reparo retroativo), grava no Dossiê o que tem campo próprio (02/12/2026, `dossier.server.ts`) e extrai fatos duradouros
  *   (Gemini Flash, ≤ US$ 0,005), propõe pela RPC de sempre e APROVA NA HORA em nome do atendente (governança por
  *   exceção, 10/11/2026: 100% automático, sem fila nem aprovação manual; quem discorda clica em Desfazer).
- *   Escopo cidade/conta ⇒ réplica aprovada nos imóveis do MESMO dono. Fato de estadia ⇒ não vira regra.
+ *   O aprendizado automático vale SÓ no imóvel da conversa (M7.5.21, 24/12/2026): o escopo sugerido pelo modelo não
+ *   tem autoridade para publicar em outros imóveis e só é contado no log. Quem amplia é uma pessoa autorizada
+ *   (`setLearningScope`). Fato de estadia ⇒ não vira regra.
  * - `closeLearningForDeletedMessage`: mensagem da equipe apagada ⇒ os aprendizados que ela gerou (e as réplicas)
  *   saem do Documento Vivo na hora (aprovado ⇒ revogado; pendente ⇒ recusado).
  * - `setLearningScope` / `undoLearning`: ajustar escopo e desfazer (1 clique), com a mesma checagem de permissão.
@@ -98,13 +100,12 @@ const propRef = (p: Record<string, unknown>): PropertyRef => ({
   archived: !!p["archived_at"],
 });
 
-/** Réplicas de uma entrada nos imóveis do escopo (mesmo dono). Devolve quantas ficaram aprovadas. */
+/** Réplicas de uma entrada nos imóveis do escopo (mesmo dono), só por ato humano (`setLearningScope`). Devolve quantas ficaram aprovadas. */
 async function replicate(
   admin: Admin,
   entry: { id: string; property_id: string; category: string; statement: string; source: string },
   scope: LearningScope,
   userId: string,
-  approve: boolean,
   deps: SilentDeps,
 ): Promise<number> {
   if (scope === "property") return 0;
@@ -121,7 +122,7 @@ async function replicate(
       statement: entry.statement,
       evidence: { source: entry.source as LearningCandidateInput["evidence"]["source"], propertyId: pid, refs: [`replica:${entry.id}`], closed: true },
     });
-    if (r.ok && r.id && approve && (await decideAs(admin, r.id, "pending", "approved", userId, `Replicado de ${entry.id}`, (deps.now ?? (() => new Date()))()))) n += 1;
+    if (r.ok && r.id && (await decideAs(admin, r.id, "pending", "approved", userId, `Replicado de ${entry.id}`, (deps.now ?? (() => new Date()))()))) n += 1;
   }
   return n;
 }
@@ -135,7 +136,8 @@ export interface TeamLearningResult {
   repaired: number;
   approved: number;
   pending: number;
-  replicated: number;
+  /** Fatos que o modelo sugeriu ampliar para a cidade ou a conta: só medida, nada é replicado (M7.5.21). */
+  widerScope: number;
   ephemeral: number;
   refused: number;
   costUsd: number;
@@ -157,12 +159,12 @@ export interface TeamMessageInput {
  * escrevendo direto no app do Airbnb (via Channex) e, quando o envio voltar, WhatsApp. Nunca lança.
  */
 export async function learnFromTeamMessage(input: TeamMessageInput, deps: SilentDeps = {}): Promise<TeamLearningResult> {
-  const res: TeamLearningResult = { status: "done", reason: null, dossier: 0, repaired: 0, approved: 0, pending: 0, replicated: 0, ephemeral: 0, refused: 0, costUsd: 0 };
+  const res: TeamLearningResult = { status: "done", reason: null, dossier: 0, repaired: 0, approved: 0, pending: 0, widerScope: 0, ephemeral: 0, refused: 0, costUsd: 0 };
   const log = deps.log ?? ((e) => console.info("[guest-ai-learning:team]", JSON.stringify(e)));
   const end = (status: TeamLearningResult["status"], reason: string | null) => {
     res.status = status;
     res.reason = reason;
-    log({ conv: input.conversationId, channel: input.channel ?? null, status, reason, dossier: res.dossier, repaired: res.repaired, approved: res.approved, pending: res.pending, replicated: res.replicated, ephemeral: res.ephemeral, refused: res.refused, costUsd: res.costUsd });
+    log({ conv: input.conversationId, channel: input.channel ?? null, status, reason, dossier: res.dossier, repaired: res.repaired, approved: res.approved, pending: res.pending, widerScope: res.widerScope, ephemeral: res.ephemeral, refused: res.refused, costUsd: res.costUsd });
     return res;
   };
   try {
@@ -275,16 +277,9 @@ export async function learnFromTeamMessage(input: TeamMessageInput, deps: Silent
         continue;
       }
       if (!r.id) continue; // duplicata (já existe pendente/aprovado igual)
+      if (f.scope !== "property") res.widerScope += 1;
       if (canTrain && (await decideAs(admin, r.id, "pending", "approved", actor, AUTO_APPROVED_NOTE, now))) {
         res.approved += 1;
-        res.replicated += await replicate(
-          admin,
-          { id: r.id, property_id: propertyId, category: f.category, statement: f.statement, source: "incident_resolved" },
-          f.scope,
-          actor,
-          true,
-          deps,
-        );
       } else res.pending += 1;
     }
     return end("done", res.reason);
@@ -346,6 +341,20 @@ export async function undoLearning(input: { entryId: string; userId: string }, d
   return n;
 }
 
+/**
+ * Decisão da tela de Aprendizados. Aprovar e recusar usam a RPC de revisão. Desfazer passa por `undoLearning`
+ * (M7.5.21): a RPC revoga só a linha pedida e deixava ativas, e fora da lista, as cópias nos outros imóveis.
+ */
+export async function decideLearning(
+  input: { entryId: string; userId: string; action: "approve" | "reject" | "revoke" },
+  review: (action: "approve" | "reject") => Promise<string>,
+  deps: SilentDeps = {},
+): Promise<string> {
+  if (input.action !== "revoke") return review(input.action);
+  if ((await undoLearning({ entryId: input.entryId, userId: input.userId }, deps)) === 0) throw new Error("invalid_transition");
+  return "revoked";
+}
+
 /** Ajustar escopo: imóvel ⇒ remove as réplicas; cidade/conta ⇒ réplica aprovada nos imóveis do escopo. */
 export async function setLearningScope(
   input: { entryId: string; userId: string; scope: LearningScope },
@@ -368,7 +377,7 @@ export async function setLearningScope(
     .in("status", ["pending", "approved"]);
   let removed = 0;
   for (const r of (reps ?? []) as Array<{ id: string; status: string }>) if (await closeEntry(admin, r, input.userId, `Escopo ajustado: ${input.scope}`, now)) removed += 1;
-  const replicated = await replicate(admin, e, input.scope, input.userId, true, deps);
+  const replicated = await replicate(admin, e, input.scope, input.userId, deps);
   return { removed, replicated };
 }
 
