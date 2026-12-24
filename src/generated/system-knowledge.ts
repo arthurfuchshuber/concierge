@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T17:57:27.927Z";
+export const GENERATED_AT = "2026-12-24T18:06:50.389Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2025,10 +2025,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:closeWithReplicas",
     "kind": "rule",
     "title": "Regra — closeWithReplicas",
-    "content": "Fecha uma entrada e as cópias dela (M7.5.21). As cópias saem ANTES: se alguma falhar, a original continua ativa e\nvisível em Aprendizados, com erro, e basta repetir. Depois da original vem uma 2ª varredura: pega a cópia criada por\numa ampliação simultânea. A cópia criada depois dela é fechada pela própria ampliação, que relê a original no fim\n(`setLearningScope`). Assim, em qualquer ordem, não sobra cópia ativa sem a original.",
+    "content": "Fecha uma entrada e as cópias dela (M7.5.21). As cópias saem ANTES: se alguma falhar, a original continua ativa e\nvisível em Aprendizados, com erro, e basta repetir. Depois da original vem uma 2ª varredura: pega a cópia criada por\numa ampliação simultânea. A cópia criada depois dela é fechada pela própria ampliação, que relê a original no fim\n(`dropOrphanReplicas`). Assim, em qualquer ordem, não sobra cópia ativa sem a original.",
     "source_path": "src/lib/guest-ai-learning/silent.server.ts",
     "audience": [],
-    "content_hash": "5dd84663383b5791587c5cf0c9052596"
+    "content_hash": "6d480b5b9cb3186ab16e91deaded4c0d"
   },
   {
     "doc_key": "rule:clusterByProximity",
@@ -2767,6 +2767,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/ui/dropdown-menu.tsx",
     "audience": [],
     "content_hash": "4d1c13be94bccb971d44d33fad678b6d"
+  },
+  {
+    "doc_key": "rule:dropOrphanReplicas",
+    "kind": "rule",
+    "title": "Regra — dropOrphanReplicas",
+    "content": "A original pode ter sido desfeita enquanto as cópias eram criadas: sem original aprovada, nenhuma cópia fica. Falha de leitura é erro, nunca \"desfeita\".",
+    "source_path": "src/lib/guest-ai-learning/silent.server.ts",
+    "audience": [],
+    "content_hash": "95f805d330ea0b68a62a56e8bd0b2672"
   },
   {
     "doc_key": "rule:dropStaleAppShell",
@@ -10854,10 +10863,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-learning/silent.server.ts:0",
     "kind": "rule",
     "title": "Regra em silent.server.ts",
-    "content": "AUTO-APRENDIZADO SILENCIOSO · governança por exceção (10/11/2026) — servidor.\n\n- `learnFromTeamMessage`: depois que um atendente envia uma mensagem ao hóspede, varre o Documento Vivo do imóvel\n (reparo retroativo), grava no Dossiê o que tem campo próprio (02/12/2026, `dossier.server.ts`) e extrai fatos duradouros\n (Gemini Flash, ≤ US$ 0,005), propõe pela RPC de sempre e APROVA NA HORA em nome do atendente (governança por\n exceção, 10/11/2026: 100% automático, sem fila nem aprovação manual; quem discorda clica em Desfazer).\n O aprendizado automático vale SÓ no imóvel da conversa (M7.5.21, 24/12/2026): o escopo sugerido pelo modelo não\n tem autoridade para publicar em outros imóveis e só é contado no log. Quem amplia é uma pessoa autorizada\n (`setLearningScope`). Fato de estadia ⇒ não vira regra.\n- `closeLearningForDeletedMessage`: mensagem da equipe apagada ⇒ os aprendizados que ela gerou (e as réplicas)\n saem do Documento Vivo na hora (aprovado ⇒ revogado; pendente ⇒ recusado).\n- `setLearningScope` / `undoLearning`: ajustar escopo e desfazer (1 clique), com a mesma checagem de permissão.\n\nA gravação da decisão espelha a RPC `guest_ai_learning_review` (status, autor, instante, nota e evento no\nhistórico), feita pelo cliente de serviço porque a RPC exige a sessão do revisor e este caminho roda em\nsegundo plano. FAIL-CLOSED: só roda com `GUEST_AI_LEARNING_EXTRACTOR=on`. Nunca lança. Logs só com códigos.",
+    "content": "AUTO-APRENDIZADO SILENCIOSO · governança por exceção (10/11/2026) — servidor.\n\n- `learnFromTeamMessage`: depois que um atendente envia uma mensagem ao hóspede, varre o Documento Vivo do imóvel\n (reparo retroativo), grava no Dossiê o que tem campo próprio (02/12/2026, `dossier.server.ts`) e extrai fatos duradouros\n (Gemini Flash, ≤ US$ 0,005), propõe pela RPC de sempre e APROVA NA HORA em nome do atendente (governança por\n exceção, 10/11/2026: 100% automático, sem fila nem aprovação manual; quem discorda clica em Desfazer).\n Escopo cidade/conta ⇒ réplica aprovada nos imóveis do MESMO dono. Fato de estadia ⇒ não vira regra.\n- `closeLearningForDeletedMessage`: mensagem da equipe apagada ⇒ os aprendizados que ela gerou (e as réplicas)\n saem do Documento Vivo na hora (aprovado ⇒ revogado; pendente ⇒ recusado).\n- `setLearningScope` / `undoLearning`: ajustar escopo e desfazer (1 clique), com a mesma checagem de permissão.\n\nA gravação da decisão espelha a RPC `guest_ai_learning_review` (status, autor, instante, nota e evento no\nhistórico), feita pelo cliente de serviço porque a RPC exige a sessão do revisor e este caminho roda em\nsegundo plano. FAIL-CLOSED: só roda com `GUEST_AI_LEARNING_EXTRACTOR=on`. Nunca lança. Logs só com códigos.",
     "source_path": "src/lib/guest-ai-learning/silent.server.ts",
     "audience": [],
-    "content_hash": "a601079160727d5d103fee446442de61"
+    "content_hash": "ea67a528c9f3ecbb3db22ccbca86bc03"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-learning/team-learning.ts:0",
