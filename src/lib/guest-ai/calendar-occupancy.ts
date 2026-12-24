@@ -733,10 +733,26 @@ function isGuestDateExplanation(clause: string, today: string, guestDates: Reado
   }
   if (COMMITMENT_IN_CLAUSE.test(clause)) return false;
   let any = false;
+  const spans: Array<[number, number]> = [];
   for (const m of clause.matchAll(DATE_MENTION)) {
     const day = Number(m[1] ?? m[3] ?? m[5]);
     const monthRaw = m[2] ?? m[4] ?? (m[6] ? String(MONTHS.indexOf(m[6]) + 1) : null);
     const date = resolveDate(day, monthRaw ? Number(monthRaw) : null, today);
+    if (!date || !guestDates.has(date)) return false;
+    spans.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
+    any = true;
+  }
+  // Dias soltos em enumerações e intervalos ("noites de 27 e 28 de dezembro", "de 27 a 29"): cada um precisa estar
+  // entre as datas da hóspede. Número que não dá para interpretar com segurança ⇒ a isenção não vale.
+  for (const m of clause.matchAll(/\b(\d{1,2})\b/g)) {
+    const at = m.index ?? 0;
+    if (spans.some(([a, b]) => at >= a && at < b)) continue;
+    const after = clause.slice(at + m[0].length, at + m[0].length + 14);
+    const beforeTxt = clause.slice(Math.max(0, at - 14), at);
+    if (/^\s*(h\b|hs\b|horas?\b|:|noites?\b|diarias?\b|pessoas?\b|hospedes?\b|adultos?\b|criancas?\b|dias?\b)/.test(after)) continue; // hora, quantidade
+    if (/(\bas|\bdas|\bate as|a partir das|apos as|r\$)\s*$/.test(beforeTxt)) continue; // "às 11", "R$ 20"
+    const day = Number(m[1]);
+    const date = resolveDate(day, null, today);
     if (!date || !guestDates.has(date)) return false;
     any = true;
   }

@@ -49,6 +49,19 @@ describe("M7.5.20 · (b) calendário: explicação x oferta", () => {
     expect(hits("Ao reservar as noites de 27 e 28 de dezembro, a saída acontece no dia 29.", OCC_NO_MENTION)).toEqual(["2026-12-28", "2026-12-29"]);
     expect(hits("Ao reservar a noite de 30 de dezembro, a saída acontece no dia 31.", buildOccupancy([row("c", "2026-12-30", "2026-12-31")], { propertyId: P, today: TODAY, windowStart: TODAY, windowEnd: "2027-01-05", mentionedDates: ["2026-12-27"] }))).toEqual(["2026-12-30"]);
   });
+  it("datas parcialmente mencionadas: dia solto de enumeração/intervalo que a hóspede NÃO escreveu ⇒ colisão", () => {
+    // noites 27 e 28 ocupadas; a hóspede escreveu só 28 e 29
+    const occ = buildOccupancy([row("a", "2026-12-27", "2027-01-02")], { propertyId: P, today: TODAY, windowStart: TODAY, windowEnd: "2027-01-05", mentionedDates: ["2026-12-28", "2026-12-29"] });
+    expect(hits("Ao reservar as noites de 27 e 28 de dezembro, a saída acontece no dia 29.", occ)).not.toEqual([]);
+    expect(hits("Reservando de 27 a 29, a saída acontece no dia 29.", occ)).not.toEqual([]);
+    // com 27 também escrito pela hóspede, a explicação passa
+    const occAll = buildOccupancy([row("a", "2026-12-27", "2027-01-02")], { propertyId: P, today: TODAY, windowStart: TODAY, windowEnd: "2027-01-05", mentionedDates: ["2026-12-27", "2026-12-28", "2026-12-29"] });
+    expect(hits("Ao reservar as noites de 27 e 28 de dezembro, a saída acontece no dia 29.", occAll)).toEqual([]);
+    expect(hits("Reservando de 27 a 29, o checkout é no dia 29 até as 11h.", occAll)).toEqual([]);
+  });
+  it("horas e quantidades na oração não contam como data", () => {
+    expect(hits("Ao reservar as noites de 27 e 28 de dezembro para 4 pessoas, a saída acontece no dia 29 até as 11h.")).toEqual([]);
+  });
   it("C14 EXIT_BEFORE continua: sugerir saída que cai em noite ocupada ⇒ colisão", () => {
     expect(hits("Reserve incluindo a diária com saída no dia 29 de dezembro.")).toEqual(["2026-12-28"]);
   });

@@ -16,6 +16,7 @@ const MUTANTS = [
   ["M33 remove EXIT_BEFORE", CAL, "const night = EXIT_BEFORE.test(before) ? addDays(date, -1) : date;", "const night = date;"],
   ["M34 remove a isenção (volta ao léxico antigo)", CAL, "if (isGuestDateExplanation(clause, occ.today, new Set((occ.mentionedDates ?? []).map((d) => d.date)))) continue;", ""],
   ["M35 gerúndio deixa de contar como subordinado", CAL, "const SUBORDINATE_GERUND = /^(reservando|selecionando|marcando|escolhendo)$/;", "const SUBORDINATE_GERUND = /^$/;"],
+  ["M32 dias soltos de enumeração/intervalo não são conferidos", CAL, "    if (!date || !guestDates.has(date)) return false;\n    any = true;\n  }\n  return any;", "    any = true;\n  }\n  return any;"],
   ["M36 isenção ignora que a oração tem DENIES/ocupação (colisão some sem calendário)", CAL, "  if (!occ || !reply) return [];", "  if (!occ || !reply) return [];\n  if (occ.occupiedRanges.length > 0) return [];"],
 ];
 let survived = 0;
