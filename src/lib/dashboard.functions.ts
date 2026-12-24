@@ -1,7 +1,9 @@
 import { resolveReservationIdentity, RESERVATION_IDENTITY_COLUMNS } from "@/lib/reservation-identity";
 import type { ScreenContext } from "@/lib/screen-routine";
 import {
+  checkinAlreadyConfirmed,
   isDeadReservationStatus,
+  MSG_NO_SHOW_AFTER_CHECKIN,
   MSG_NO_SHOW_NOT_LIVE,
   NO_SHOW_PAIR_PROBE,
   NO_SHOW_PAIR_STATUSES,
@@ -2390,6 +2392,26 @@ export const runMarkNoShow = createServerOnlyFn(async (data: ReturnType<typeof p
           .limit(1);
         const found = (logs?.[0] as { id: string } | undefined)?.id;
         if (found) data = { ...data, logId: found };
+      }
+    }
+
+    // Achado de segurança (24/12/2026): check-in já confirmado não é sobrescrito por "Não compareceu" (a tela já
+    // só oferece a opção antes do check-in; a chamada direta e a API passam pela mesma trava). Para corrigir um
+    // check-in marcado por engano, desfaz-se o check-in primeiro (ação de gestão, com a autoridade dela).
+    {
+      const keys = [
+        data.logId ? `log_id.eq.${data.logId}` : null,
+        data.reservationId ? `reservation_id.eq.${data.reservationId}` : null,
+      ].filter((k): k is string => !!k);
+      if (keys.length > 0) {
+        const { data: current, error: currentErr } = await context.supabase
+          .from("guest_arrival_status")
+          .select("status, done_at")
+          .eq("kind", "checkin")
+          .or(keys.join(","))
+          .limit(5);
+        if (currentErr) throw new Error(currentErr.message);
+        if (checkinAlreadyConfirmed(current as never)) throw new Error(MSG_NO_SHOW_AFTER_CHECKIN);
       }
     }
 

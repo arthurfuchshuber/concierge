@@ -455,6 +455,11 @@ export const runRemoveTeamMember = createServerOnlyFn(async (data: ReturnType<ty
       .select("member_user_id")
       .maybeSingle();
     if (error) throw new Error(error.message);
+    // Achado de segurança (24/12/2026): quem sai da conta não deixa convite pendente para trás.
+    if (removed?.member_user_id) {
+      const { revokePendingInvitesIssuedBy } = await import("@/lib/permissions/permission.center.mutations.server");
+      await revokePendingInvitesIssuedBy(ownerId, removed.member_user_id as string);
+    }
     // REGRA: toda alteração de acesso é avisada por e-mail ao destinatário.
     try {
       const memberId = removed?.member_user_id as string | undefined;
