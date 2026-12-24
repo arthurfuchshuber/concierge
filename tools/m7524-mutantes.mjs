@@ -142,6 +142,8 @@ const MUTANTS = [
     'nextReason?.includes("team_topic_")',
     "false",
   ],
+  ["M-AJ mesmo motivo em outro canal prova posse", S, 'c["id"] === x.conversationId &&', ""],
+  ["M-AK conversa de origem não é lida", S, '{ conversationId: r["conversation_id"] }', "{}"],
 ];
 let survived = 0;
 for (const [name, file, from, to] of MUTANTS) {

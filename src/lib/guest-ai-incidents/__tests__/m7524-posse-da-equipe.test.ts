@@ -133,6 +133,7 @@ describe("há uma pessoa NESTE assunto?", () => {
     status: "open" as const,
     openedAt: at(20),
     openedMessageId: "m1",
+    conversationId: "c1",
     ...over,
   });
   const guest = (id: string, created_at: string): Row => ({
@@ -222,7 +223,7 @@ describe("há uma pessoa NESTE assunto?", () => {
     );
   });
   it("dois canais da mesma reserva: fala da equipe no outro canal não prova posse desta ocorrência", async () => {
-    const inTwo = async (speechIn: string) => [
+    const inTwo = async (speechIn: string, otherReason: string | null = null) => [
       ...(
         await loadTeamPresence(
           db({
@@ -234,7 +235,7 @@ describe("há uma pessoa NESTE assunto?", () => {
             guest_ai_turns: [],
             property_chat_conversations: [
               { id: "c1", status: "needs_human", handoff_reason: "Ocorrência: ar sem gelar" },
-              { id: "c2", status: "ai", handoff_reason: null },
+              { id: "c2", status: "needs_human", handoff_reason: otherReason },
             ],
           }),
           ["c1", "c2"],
@@ -243,6 +244,7 @@ describe("há uma pessoa NESTE assunto?", () => {
       ).ownedIncidentIds,
     ];
     expect(await inTwo("c2")).toEqual([]);
+    expect(await inTwo("c2", "Ocorrência: ar sem gelar")).toEqual([]); // mesmo motivo nos dois canais
     expect(await inTwo("c1")).toEqual(["i1"]);
   });
   it("a IA transferiu o problema no turno da mensagem de origem ⇒ é da equipe; em outra mensagem ou por outra coisa, não", async () => {
@@ -286,6 +288,11 @@ describe("há uma pessoa NESTE assunto?", () => {
       }),
       { id: "c1", propertyId: "p1", reservationId: null, guestName: null },
     );
-    expect(r[0]).toMatchObject({ id: "i1", openedAt: at(20), openedMessageId: "m1" });
+    expect(r[0]).toMatchObject({
+      id: "i1",
+      openedAt: at(20),
+      openedMessageId: "m1",
+      conversationId: "c1",
+    });
   });
 });

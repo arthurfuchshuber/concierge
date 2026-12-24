@@ -19,7 +19,7 @@ export interface ConversationScope {
   guestName: string | null;
 }
 
-const COLS = "id, summary, severity, category, status, opened_at, opened_message_id";
+const COLS = "id, summary, severity, category, status, opened_at, opened_message_id, conversation_id";
 const view = (r: Record<string, unknown>): IncidentView => ({
   id: String(r["id"]),
   summary: String(r["summary"] ?? ""),
@@ -28,6 +28,7 @@ const view = (r: Record<string, unknown>): IncidentView => ({
   status: r["status"] === "resolved" ? "resolved" : "open",
   ...(typeof r["opened_at"] === "string" ? { openedAt: r["opened_at"] } : {}),
   ...(typeof r["opened_message_id"] === "string" ? { openedMessageId: r["opened_message_id"] } : {}),
+  ...(typeof r["conversation_id"] === "string" ? { conversationId: r["conversation_id"] } : {}),
 });
 
 export async function loadScope(db: GuestAiDb, conversationId: string): Promise<(ConversationScope & { tenantId: string | null }) | null> {
@@ -282,7 +283,7 @@ const OPENING_LOOKBACK_MS = 60 * 60_000;
  * não basta (a fala pode ser sobre outra coisa); vale apenas prova ligada à própria ocorrência:
  *  1. a IA transferiu o problema no turno da mensagem que originou o chamado;
  *  2. a primeira resposta a essa mensagem foi de uma pessoa;
- *  3. a conversa está em atendimento humano com o motivo desta ocorrência e uma pessoa falou depois dela.
+ *  3. a conversa em que ela nasceu está em atendimento humano com o motivo desta ocorrência e uma pessoa falou depois dela.
  * O chamado aberto apenas pelo detector não prova nada: a IA segue conduzindo.
  */
 export async function loadTeamPresence(
@@ -355,8 +356,9 @@ export async function loadTeamPresence(
               .find((m) => m["conversation_id"] === messages[opening]!["conversation_id"] && m["role"] === "assistant" && (m["sender_type"] === "human" || m["sender_type"] === "ai"));
       const attending = conversations.some(
         (c) =>
+          c["id"] === x.conversationId &&
           (c["status"] === "needs_human" || c["status"] === "assigned") && String(c["handoff_reason"] ?? "").includes(incidentHandoffReason(x.summary)) &&
-          // motivo e fala na MESMA conversa: falar em outro canal da reserva não prova que assumiu esta ocorrência
+          // motivo e fala na conversa em que ESTA ocorrência nasceu: falar em outro canal da reserva não prova que assumiu esta ocorrência
           teamSpeech.some((m) => m["conversation_id"] === c["id"] && ms(m["created_at"]) > ms(x.openedAt)),
       );
       if (transferred || firstReply?.["sender_type"] === "human" || attending) owned.add(x.id);

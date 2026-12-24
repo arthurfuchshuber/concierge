@@ -22,6 +22,8 @@ export interface IncidentView {
   openedAt?: string;
   /** Mensagem do hóspede que originou o chamado. */
   openedMessageId?: string;
+  /** Conversa em que o chamado nasceu (a reserva pode ter outros canais). */
+  conversationId?: string;
 }
 
 /** Motivo gravado na conversa quando a ocorrência avisa a equipe; é por ele que se sabe de QUAL ocorrência é o atendimento. */

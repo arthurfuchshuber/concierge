@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T23:31:10.214Z";
+export const GENERATED_AT = "2026-12-24T23:40:49.790Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4977,10 +4977,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:loadTeamPresence",
     "kind": "rule",
     "title": "Regra — loadTeamPresence",
-    "content": "M7.5.24 — provas de que há uma pessoa NESTE assunto. Só é chamada quando existe caso aberto. Falar depois da abertura\nnão basta (a fala pode ser sobre outra coisa); vale apenas prova ligada à própria ocorrência:\n 1. a IA transferiu o problema no turno da mensagem que originou o chamado;\n 2. a primeira resposta a essa mensagem foi de uma pessoa;\n 3. a conversa está em atendimento humano com o motivo desta ocorrência e uma pessoa falou depois dela.\nO chamado aberto apenas pelo detector não prova nada: a IA segue conduzindo.",
+    "content": "M7.5.24 — provas de que há uma pessoa NESTE assunto. Só é chamada quando existe caso aberto. Falar depois da abertura\nnão basta (a fala pode ser sobre outra coisa); vale apenas prova ligada à própria ocorrência:\n 1. a IA transferiu o problema no turno da mensagem que originou o chamado;\n 2. a primeira resposta a essa mensagem foi de uma pessoa;\n 3. a conversa em que ela nasceu está em atendimento humano com o motivo desta ocorrência e uma pessoa falou depois dela.\nO chamado aberto apenas pelo detector não prova nada: a IA segue conduzindo.",
     "source_path": "src/lib/guest-ai-incidents/store.server.ts",
     "audience": [],
-    "content_hash": "41fb4d011548cbee1e101a7d4401fbde"
+    "content_hash": "02e59529be4c25065477d5d4b9f7af11"
   },
   {
     "doc_key": "rule:loadTurnoverFlags",
