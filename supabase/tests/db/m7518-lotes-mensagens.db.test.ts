@@ -149,6 +149,7 @@ const CONV3 = "c0000000-0000-4000-8000-000000000003";
 const CONV4 = "c0000000-0000-4000-8000-000000000004";
 const CONV5 = "c0000000-0000-4000-8000-000000000005";
 const CONV6 = "c0000000-0000-4000-8000-000000000006";
+const CONV_S2 = "c0000000-0000-4000-8000-0000000000b7";
 const PROP2 = "d0000000-0000-4000-8000-000000000002";
 const toSending = (conv: string, firstMsg: number) => {
   const [lot] = upsert(conv, firstMsg, 0);
@@ -185,6 +186,28 @@ describe("M7.5.18 parecer GPT: dedupe, adiadas, concorrência, isolamento, privi
     expect(next[3]).toContain("2026-12-23 21:00:31");
     expect(one(`SELECT count(*) FROM public.guest_ai_lot_messages WHERE lot_id='${next[0]}' AND NOT deferred`)).toBe("3");
     expect(one(`SELECT count(*) FROM public.guest_ai_lots WHERE conversation_id='${CONV4}'`)).toBe("2");
+  });
+
+  it("S2 (GOV-1 do PR 613): o sinal de webhook atrasado fica com a mensagem; 3 adiadas, a última atrasada, o lote seguinte lê o da mais nova", () => {
+    const { out } = toSending(CONV_S2, 1301);
+    const up = (msg: number, sec: number, late: boolean) =>
+      one(`SELECT deferred FROM public.guest_ai_lot_upsert('${CONV_S2}','${PROP}','${M(msg)}',${at(sec)}, ${late})`);
+    expect(up(1302, 20, false)).toBe("t");
+    expect(up(1303, 24, false)).toBe("t");
+    expect(up(1304, 33, true)).toBe("t"); // a mais nova chegou com atraso do webhook acima de 8 s
+    expect(one(`SELECT public.guest_ai_outbox_resolve('${out}','sent','ext')`)).toBe("t");
+    const next = one(`SELECT newest_message_id FROM public.guest_ai_lots WHERE conversation_id='${CONV_S2}' AND lot_state<>'closed'`);
+    expect(next).toBe(M(1304));
+    expect(one(`SELECT late_webhook FROM public.guest_ai_lot_messages WHERE conversation_id='${CONV_S2}' AND message_id='${M(1304)}'`)).toBe("t");
+    expect(one(`SELECT late_webhook FROM public.guest_ai_lot_messages WHERE conversation_id='${CONV_S2}' AND message_id='${M(1303)}'`)).toBe("f");
+    // a chamada antiga de 4 argumentos continua válida (padrão falso)
+    expect(upsert(CONV_S2, 1305, 40)[4]).toBeDefined();
+    expect(one(`SELECT late_webhook FROM public.guest_ai_lot_messages WHERE conversation_id='${CONV_S2}' AND message_id='${M(1305)}'`)).toBe("f");
+    // mensagens NÃO adiadas também guardam o sinal (lote novo e lote em espera)
+    const C2 = "c0000000-0000-4000-8000-0000000000b8";
+    one(`SELECT 1 FROM public.guest_ai_lot_upsert('${C2}','${PROP}','${M(1311)}',${at(0)}, true)`);
+    one(`SELECT 1 FROM public.guest_ai_lot_upsert('${C2}','${PROP}','${M(1312)}',${at(4)}, true)`);
+    expect(one(`SELECT string_agg(late_webhook::text, ',' ORDER BY message_id) FROM public.guest_ai_lot_messages WHERE conversation_id='${C2}'`)).toBe("true,true");
   });
 
   it("B4: ambiguous mantém o lote aberto (mensagens novas seguem adiadas); ambiguous→failed fecha UMA vez e abre o próximo sem perda", () => {

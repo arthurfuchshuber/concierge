@@ -464,7 +464,7 @@ export async function processarFilaChannex(limite = 20): Promise<{ processados: 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: pendentes } = await supabaseAdmin
     .from("fila_webhooks_channex")
-    .select("id, payload, tentativas")
+    .select("id, payload, tentativas, created_at")
     .eq("processado", false)
     .order("id", { ascending: true })
     .limit(limite);
@@ -477,7 +477,7 @@ export async function processarFilaChannex(limite = 20): Promise<{ processados: 
       // Reservas e mensagens são tratadas; os demais eventos são apenas marcados como lidos.
       if (evento === "message" || evento === "new_message") {
         const { handleChannexMessage } = await import("@/lib/channex-messages.server");
-        await handleChannexMessage(item.payload);
+        await handleChannexMessage(item.payload, { arrivedAtIso: typeof item.created_at === "string" ? item.created_at : undefined });
       } else if (evento === "ari") {
         // Calendário do Airbnb: importado na hora (somente leitura).
         const { importAriWebhook } = await import("@/lib/calendar-import.server");

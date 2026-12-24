@@ -575,7 +575,7 @@ export async function buildGuestPhotoMessage(
 }
 
 /** Processa um evento `message` da fila Channex. */
-export async function handleChannexMessage(payload: unknown): Promise<void> {
+export async function handleChannexMessage(payload: unknown, opts: { arrivedAtIso?: string } = {}): Promise<void> {
   const m = parseChannexMessage(payload);
   if (!m || !m.threadId) return;
   if (m.sender !== "guest") {
@@ -752,13 +752,40 @@ export async function handleChannexMessage(payload: unknown): Promise<void> {
       return false;
     }
   };
-  {
+  // ─── ESPERA ADAPTATIVA (M7.5.18 PR 2, chave GUEST_AI_ADAPTIVE_WAIT=on): o webhook só REGISTRA a mensagem no lote;
+  // a espera (12 s, teto 20 s) acontece no turno despachado. Qualquer falha do registro ⇒ fluxo anterior abaixo.
+  let lotId: string | null = null;
+  let lateWebhook = false;
+  const adaptive = await import("@/lib/adaptive-lot.server");
+  if (adaptive.adaptiveWaitEnabled() && guestRow?.id && guestRow.created_at) {
+    const arrivedAtIso = opts.arrivedAtIso ?? guestRow.created_at;
+    await adaptive.resolveStaleAmbiguous(admin, convId);
+    // S2 (webhook atrasado) é calculado ANTES do registro e guardado com a mensagem: se ela ficar adiada, o lote seguinte
+    // usa o sinal da mensagem que o dispara (nunca reinferido por aproximação).
+    const { measureWebhookDelayMs, isLateWebhook } = await import("@/lib/guest-ai/adaptive-wait");
+    const root = (payload ?? {}) as Record<string, any>;
+    const inner = (root.payload ?? root.data?.attributes ?? root) as Record<string, any>;
+    const late = isLateWebhook(measureWebhookDelayMs(inner.inserted_at ?? root.inserted_at, Date.parse(arrivedAtIso)));
+    const reg = await adaptive.registerLotMessage(admin, {
+      conversationId: convId,
+      propertyId: listing.property_id,
+      messageId: guestRow.id,
+      receivedAtIso: arrivedAtIso,
+      lateWebhook: late,
+    });
+    if (reg) {
+      lotId = reg.lotId;
+      lateWebhook = late;
+    }
+  }
+  if (!lotId) {
     const { AIRBNB_BURST_QUIET_MS } = await import("@/lib/chat/burst-guard");
     await new Promise((r) => setTimeout(r, AIRBNB_BURST_QUIET_MS));
     if (await newerGuestMessage()) return;
   }
 
   await dispatchAirbnbAiTurn(admin, {
+    ...(lotId ? { lotId, lateWebhook } : {}),
     convId,
     threadId: m.threadId,
     guestName: m.guestName,
@@ -796,6 +823,8 @@ export async function dispatchAirbnbAiTurn(admin: any, p: AirbnbAiTurn, env: Rec
 /** Corpo do disparo: só identificadores e o texto já gravado da mensagem (para o push de encaminhamento). */
 export function airbnbTurnPayload(p: AirbnbAiTurn): Record<string, string | null> {
   return {
+    lotId: p.lotId ?? null,
+    lateWebhook: p.lateWebhook ? "1" : null,
     convId: p.convId,
     threadId: p.threadId,
     guestName: p.guestName,
@@ -834,7 +863,11 @@ export function parseAirbnbTurnPayload(body: unknown): AirbnbAiTurn | null {
   const ownerId = str("ownerId");
   if (ownerId !== null && !UUID_RE.test(ownerId)) return null;
   const notified = parseNotifiedUserIds(b["notifiedUserIds"]);
+  const lotId = str("lotId");
+  if (lotId !== null && !UUID_RE.test(lotId)) return null;
   return {
+    ...(lotId ? { lotId } : {}),
+    ...(str("lateWebhook") === "1" ? { lateWebhook: true } : {}),
     convId,
     threadId,
     guestName: str("guestName"),
@@ -864,6 +897,10 @@ export interface AirbnbAiTurn {
    * turno vai para o resto da equipe, sem repetir a mesma mensagem para as mesmas pessoas.
    */
   notifiedUserIds?: string[];
+  /** M7.5.18 PR 2: lote da espera adaptativa (só com a chave GUEST_AI_ADAPTIVE_WAIT=on e o banco do PR 600). */
+  lotId?: string | null;
+  /** M7.5.18 PR 2: S2 — a mensagem-gatilho demorou mais de 8 s para chegar pelo webhook. */
+  lateWebhook?: boolean;
 }
 
 /**
@@ -934,13 +971,107 @@ async function auditFormalChange(
 }
 
 export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean } = {}): Promise<void> {
+  if (!p.lotId) return void (await runAirbnbAiTurnCore(admin, p, opts));
+  const lotMod = await import("@/lib/adaptive-lot.server");
+  const store = lotMod.supabaseLotStore(admin);
+  if (!opts.longTurn) {
+    // CONTINGÊNCIA DO DESPACHO (REV 7): sem o turno longo não há extensão. Respiro curto de antes, fecha o lote e segue
+    // pelo fluxo anterior (sem lote).
+    console.warn("[adaptive-wait]", lotMod.DISPATCH_FALLBACK_REASON);
+    await new Promise((r) => setTimeout(r, lotMod.DISPATCH_FALLBACK_QUIET_MS));
+    const snap = await store.read(p.lotId);
+    // Sem prova de que não há tentativa concorrente, NÃO envia (GOV-1 do GPT): leitura que falha, lote de outra mensagem
+    // ou claim perdido saem sem gerar. Só segue sem lote quando o lote já está fechado.
+    if (!snap) {
+      console.warn("[adaptive-wait] contingência: lote não lido; sem prova de ausência de tentativa concorrente, não envia", p.convId);
+      return;
+    }
+    if (snap.lotState !== "closed") {
+      if (snap.newestMessageId !== p.guestMessageId) return; // mensagem mais nova: o turno dela responde
+      const c = await store.claim(p.lotId, p.guestMessageId ?? "", snap.version, "inline");
+      if (!c) {
+        console.warn("[adaptive-wait] contingência: claim não obtido (tentativa concorrente); não envia", p.convId);
+        return;
+      }
+      // roda COM a tentativa reivindicada: cerca (fencing) e outbox valem também neste caminho
+      try {
+        return void (await runAirbnbAiTurnCore(admin, p, { ...opts, lot: { attemptId: c.attemptId, epoch: c.epoch } }));
+      } catch (e) {
+        await lotMod.lotCalls.abort(admin, c.attemptId, c.epoch, true);
+        throw e;
+      }
+    }
+    // Lote FECHADO (entregue, abortado antes do envio ou falho): fechar NÃO prova que esta mensagem ficou sem resposta nem
+    // que o encerramento permite refazer (GOV-1 do GPT). Entregue ⇒ 2ª resposta; abortado ⇒ contraria a barreira.
+    // Sem prova, sai sem gerar e sem enviar; a próxima mensagem da conversa abre lote novo.
+    console.warn("[adaptive-wait] contingência: lote já fechado; não gera nem envia", p.convId);
+    return;
+  }
+  const w = await lotMod.awaitLotClaim(store, { lotId: p.lotId, messageId: p.guestMessageId ?? "", lateWebhook: p.lateWebhook === true, owner: "turno" });
+  console.log("[adaptive-wait]", w.kind === "claimed" ? { claimed: true, waitedMs: w.waitedMs, reason: w.reason, version: w.version } : { claimed: false, reason: w.reason });
+  if (w.kind !== "claimed") return;
+  try {
+    await runAirbnbAiTurnCore(admin, p, { ...opts, lot: { attemptId: w.attemptId, epoch: w.epoch } });
+  } catch (e) {
+    await lotMod.lotCalls.abort(admin, w.attemptId, w.epoch, true); // não deixa o lote preso até o lease vencer
+    throw e;
+  }
+}
+
+/** Próximo lote aberto da conversa (mensagens adiadas durante o envio): despacha o turno da mensagem mais nova dele. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function dispatchNextLotTurn(admin: any, p: AirbnbAiTurn): Promise<void> {
+  try {
+    const { data: next } = await admin
+      .from("guest_ai_lots")
+      .select("id, newest_message_id")
+      .eq("conversation_id", p.convId)
+      .neq("lot_state", "closed")
+      .maybeSingle();
+    if (!next?.newest_message_id || next.newest_message_id === p.guestMessageId) return;
+    const { data: msg } = await admin.from("property_chat_messages").select("id, content, created_at").eq("id", next.newest_message_id).maybeSingle();
+    if (!msg) return;
+    // S2 da mensagem que dispara o próximo turno, guardado no registro do lote (não reinferido)
+    const { data: lm } = await admin
+      .from("guest_ai_lot_messages")
+      .select("late_webhook")
+      .eq("conversation_id", p.convId)
+      .eq("message_id", next.newest_message_id)
+      .maybeSingle();
+    await dispatchAirbnbAiTurn(admin, {
+      ...p,
+      guestMessageId: msg.id,
+      guestCreatedAt: msg.created_at,
+      guestContent: msg.content ?? "",
+      lotId: next.id,
+      lateWebhook: (lm as { late_webhook?: boolean } | null)?.late_webhook === true,
+      notifiedUserIds: [],
+    });
+  } catch (e) {
+    console.error("[adaptive-wait] próximo lote não despachado", e instanceof Error ? e.message : "erro");
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean; lot?: { attemptId: string; epoch: number } } = {}): Promise<"done" | "fenced"> {
   const startedAt = Date.now();
+  const lot = opts.lot ?? null;
+  const lotMod = lot ? await import("@/lib/adaptive-lot.server") : null;
+  // Sem entrega (barreira, encaminhamento sem resposta, erro): fecha a tentativa e o lote. Tentativa já fenciada por
+  // mensagem mais nova é no-op no banco (o turno da mensagem nova segue).
+  const abortLot = async () => {
+    if (lot && lotMod) await lotMod.lotCalls.abort(admin, lot.attemptId, lot.epoch, true);
+  };
   const guestRow = { id: p.guestMessageId, created_at: p.guestCreatedAt };
   // ─── MENSAGEM QUE CHEGA ANTES DA RESERVA (17/11/2026, caso Simone; antes, Karen): na reserva instantânea a
   // mensagem do hóspede chega 20–35 s antes do booking. Sem consulta (inquiry) e sem reserva ligada, a conversa só
   // pode ser de uma reserva a caminho: no turno longo, espera o vínculo (até `BOOKING_LINK_WAIT_MS`) antes de gerar,
   // para a IA não tratar um hóspede confirmado como consulta.
   if (opts.longTurn) await waitForBookingLink(admin, p.convId, p.threadId);
+  if (lot && lotMod && !(await lotMod.lotCalls.generating(admin, lot.attemptId, lot.epoch))) {
+    console.log("[adaptive-wait] tentativa cancelada antes de gerar (mensagem nova ou lease)", p.convId);
+    return "fenced";
+  }
   // ─── IA de atendimento: ponto de extensão (sem implementação instalada).
   // Sem IA, a conversa vai para a fila humana e a equipe é avisada por push.
   const { requestGuestAiReply, NO_AI_HANDOFF_REASON } = await import("@/lib/guest-ai/slot.server");
@@ -972,7 +1103,8 @@ export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longT
     console.log("[channex-messages] resposta da IA descartada: humano na conversa", barrier.reason, p.convId);
     // M7.5.7.2 A3: pedido formal barrado por humano também deixa rastro (antes do retorno; nunca lança)
     await auditFormalChange(admin, p, ai, { barred: true, plan: null, push: { kind: "not_attempted" } });
-    return;
+    await abortLot();
+    return "done";
   }
   const unknownState = barrier.abort && barrier.reason === "unknown_state";
   const handoffTriggered = unknownState ? true : ai ? ai.handoff : true;
@@ -1008,8 +1140,12 @@ export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longT
     }
     await auditFormalChange(admin, p, ai, { barred: false, plan, push: pushAttempt });
   }
-  if (barrier.abort) return; // hóspede escreveu de novo, outro turno já respondeu ou estado incerto: não entrega
+  if (barrier.abort) {
+    await abortLot();
+    return "done"; // hóspede escreveu de novo, outro turno já respondeu ou estado incerto: não entrega
+  }
   const finalReply = (ai?.reply ?? "").trim();
+  if (!finalReply) await abortLot();
   if (finalReply) {
     // Carência para fala humana em trânsito (23/11/2026, caso Alana/Residencial): a resposta do anfitrião digitada no
     // Airbnb só vira linha aqui quando o webhook chega. A IA saiu 0,6 s depois da linha da equipe. Espera curta antes
@@ -1030,25 +1166,47 @@ export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longT
       });
       if (verdict === "silence") {
         console.log("[channex-messages] nota do pedido de reserva: reserva confirmada durante o turno, sem resposta", p.convId);
-        return;
+        await abortLot();
+        return "done";
       }
     }
     // última conferência colada na entrega (o push acima leva tempo): humano ou hóspede novo ⇒ não envia
     const last = await checkBarrier();
     if (last.abort) {
       console.log("[channex-messages] resposta da IA descartada na última conferência", last.reason, p.convId);
-      return;
+      await abortLot();
+      return "done";
+    }
+    // M7.5.18 PR 2: PONTO SEM RETORNO. A intenção de envio nasce na outbox na MESMA transação em que a tentativa vira
+    // `sending`; mensagem nova do hóspede até aqui cancela (a tentativa já foi fenciada), depois daqui só adia.
+    let outboxId: string | null = null;
+    if (lot && lotMod) {
+      outboxId = await lotMod.lotCalls.toSending(admin, lot.attemptId, lot.epoch, finalReply);
+      if (!outboxId) {
+        console.log("[adaptive-wait] envio cancelado: mensagem nova no lote ou lease vencido", p.convId);
+        return "fenced";
+      }
     }
     // Conta do "Assina como" primeiro (envio direto); se ela não puder enviar, a resposta sai pela conta do anúncio
     // — o hóspede nunca fica sem resposta (decisão do titular, 26/11/2026).
-    await deliverToAirbnbThread(admin, {
+    const delivered = await deliverToAirbnbThread(admin, {
       conversationId: p.convId,
       threadId: p.threadId,
       propertyId: p.propertyId,
       text: finalReply,
       senderType: "ai",
     });
+    if (lot && lotMod && outboxId) {
+      const outcome = lotMod.outboxResultFor(delivered);
+      const resolved = await lotMod.lotCalls.resolveConfirmed(admin, outboxId, outcome, delivered.externalId ?? null);
+      // `ambiguous` NÃO é desfecho terminal: o lote segue aberto e o próximo só abre quando sent/failed for confirmado
+      // (reconciliação posterior por resolveStaleAmbiguous). Só desfecho terminal confirmado despacha o lote seguinte.
+      if (outcome !== "ambiguous" && (resolved === "resolved" || resolved === "already")) await dispatchNextLotTurn(admin, p);
+      else if (outcome === "ambiguous") console.warn("[adaptive-wait] envio ambíguo: lote segue aberto até a reconciliação", p.convId);
+      else console.error("[adaptive-wait] resolução da outbox NÃO confirmada; recuperação na próxima mensagem da conversa (sem reenvio)", resolved, p.convId);
+    }
   }
+  return "done";
 }
 
 /** Espera antes da última conferência da barreira: tempo para o webhook de uma fala humana já enviada chegar. */
