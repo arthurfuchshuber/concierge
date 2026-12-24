@@ -22,7 +22,7 @@ const MUTANTS = [
   ["M12 sem deduplicação de mensagem", "where m.conversation_id = p_conversation_id and m.message_id = p_message_id;", "where m.conversation_id = p_conversation_id and m.message_id = p_message_id and false;"],
   ["M13 adiadas perdem a 1ª chegada", "deferred_first_at = coalesce(deferred_first_at, p_received_at),", "deferred_first_at = p_received_at,"],
   ["M14 sending trava tentativa antes do lote (ordem invertida)", "  select * into v_lot from public.guest_ai_lots where id = v_lot_id for update;\n  select * into v_att from public.guest_ai_lot_attempts where id = p_attempt_id for update;", "  select * into v_att from public.guest_ai_lot_attempts where id = p_attempt_id for update;\n  select * into v_lot from public.guest_ai_lots where id = v_lot_id for update;"],
-  ["M15 anon executa upsert", "grant execute on function public.guest_ai_lot_upsert(uuid, uuid, uuid, timestamptz) to service_role;", "grant execute on function public.guest_ai_lot_upsert(uuid, uuid, uuid, timestamptz) to service_role, anon;"],
+  ["M15 anon executa upsert", "grant execute on function public.guest_ai_lot_upsert(uuid, uuid, uuid, timestamptz, boolean) to service_role;", "grant execute on function public.guest_ai_lot_upsert(uuid, uuid, uuid, timestamptz, boolean) to service_role, anon;"],
   ["M16 RLS desligada na outbox", "alter table public.guest_ai_outbox enable row level security;", ""],
   ["M17 sem checagem de imóvel", "h.property_id <> p_property_id) then", "false) then"],
   ["M18 service_role com DELETE", "grant select, insert, update on public.guest_ai_lots,", "grant select, insert, update, delete on public.guest_ai_lots,"],
@@ -32,6 +32,9 @@ const MUTANTS = [
   ["M22 imóvel só checado contra lote aberto", "if exists (select 1 from public.guest_ai_lots h where h.conversation_id = p_conversation_id and h.property_id <> p_property_id) then", "if exists (select 1 from public.guest_ai_lots h where h.conversation_id = p_conversation_id and h.lot_state <> 'closed' and h.property_id <> p_property_id) then"],
   ["M23 claim aceita owner nulo", "or p_owner is null or btrim(p_owner) = '' then", "then"],
   ["M24 abort aceita close_lot nulo", "if p_attempt_id is null or p_epoch is null or p_close_lot is null then", "if p_attempt_id is null or p_epoch is null then"],
+  ["M26 S2 da mensagem adiada não é guardado", "values (p_conversation_id, p_message_id, v_lot.id, p_received_at, true, coalesce(p_late_webhook, false));", "values (p_conversation_id, p_message_id, v_lot.id, p_received_at, true, false);"],
+  ["M27 S2 da mensagem nova não é guardado", "values (p_conversation_id, p_message_id, v_lot.id, p_received_at, coalesce(p_late_webhook, false));\n  update", "values (p_conversation_id, p_message_id, v_lot.id, p_received_at, false);\n  update"],
+  ["M28 S2 do lote novo não é guardado", "values (p_conversation_id, p_message_id, v_lot.id, p_received_at, coalesce(p_late_webhook, false));\n    return query", "values (p_conversation_id, p_message_id, v_lot.id, p_received_at, false);\n    return query"],
   ["M25 to_sending aceita texto nulo", "if p_attempt_id is null or p_epoch is null or p_reply_text is null then", "if p_attempt_id is null or p_epoch is null then"],
 ];
 const dir = mkdtempSync(join(tmpdir(), "m7518-mut-"));

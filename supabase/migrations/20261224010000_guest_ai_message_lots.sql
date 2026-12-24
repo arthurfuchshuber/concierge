@@ -56,6 +56,8 @@ create table if not exists public.guest_ai_lot_messages (
   lot_id uuid not null references public.guest_ai_lots (id) on delete cascade,
   received_at timestamptz not null,
   deferred boolean not null default false,
+  -- sinal S2 (webhook atrasado) calculado no webhook e guardado com a mensagem: o lote seguinte usa o da mensagem que o dispara
+  late_webhook boolean not null default false,
   created_at timestamptz not null default now(),
   primary key (conversation_id, message_id)
 );
@@ -112,7 +114,7 @@ grant select, insert, update on public.guest_ai_lots, public.guest_ai_lot_attemp
 --  - a conversa não pode mudar de imóvel: property_id diferente do lote aberto é rejeitado.
 -- Serialização: lock consultivo por conversa e depois o lote (ordem global lote → tentativa → outbox).
 create or replace function public.guest_ai_lot_upsert(
-  p_conversation_id uuid, p_property_id uuid, p_message_id uuid, p_received_at timestamptz
+  p_conversation_id uuid, p_property_id uuid, p_message_id uuid, p_received_at timestamptz, p_late_webhook boolean default false
 ) returns table (lot_id uuid, content_version integer, first_lot_at timestamptz, base_deadline_at timestamptz,
                  lot_deadline_at timestamptz, is_new boolean, deferred boolean)
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -149,8 +151,8 @@ begin
     values (p_conversation_id, p_property_id, p_received_at, p_received_at + interval '12 seconds',
             p_received_at + interval '20 seconds', p_message_id, p_received_at)
     returning * into v_lot;
-    insert into public.guest_ai_lot_messages (conversation_id, message_id, lot_id, received_at)
-    values (p_conversation_id, p_message_id, v_lot.id, p_received_at);
+    insert into public.guest_ai_lot_messages (conversation_id, message_id, lot_id, received_at, late_webhook)
+    values (p_conversation_id, p_message_id, v_lot.id, p_received_at, coalesce(p_late_webhook, false));
     return query select v_lot.id, v_lot.content_version, v_lot.first_lot_at, v_lot.base_deadline_at,
                         v_lot.lot_deadline_at, true, false;
     return;
@@ -159,8 +161,8 @@ begin
     or exists (select 1 from public.guest_ai_outbox o where o.lot_id = v_lot.id and o.outbox_state = 'ambiguous')
     into v_sending;
   if v_sending then
-    insert into public.guest_ai_lot_messages (conversation_id, message_id, lot_id, received_at, deferred)
-    values (p_conversation_id, p_message_id, v_lot.id, p_received_at, true);
+    insert into public.guest_ai_lot_messages (conversation_id, message_id, lot_id, received_at, deferred, late_webhook)
+    values (p_conversation_id, p_message_id, v_lot.id, p_received_at, true, coalesce(p_late_webhook, false));
     update public.guest_ai_lots set
       deferred_message_id = p_message_id,
       deferred_first_at = coalesce(deferred_first_at, p_received_at),
@@ -175,8 +177,8 @@ begin
   end if;
   update public.guest_ai_lot_attempts set attempt_state = 'fenced', updated_at = now()
     where lot_id = v_lot.id and attempt_state in ('claimed', 'generating');
-  insert into public.guest_ai_lot_messages (conversation_id, message_id, lot_id, received_at)
-  values (p_conversation_id, p_message_id, v_lot.id, p_received_at);
+  insert into public.guest_ai_lot_messages (conversation_id, message_id, lot_id, received_at, late_webhook)
+  values (p_conversation_id, p_message_id, v_lot.id, p_received_at, coalesce(p_late_webhook, false));
   update public.guest_ai_lots set
     content_version = content_version + 1, newest_message_id = p_message_id, newest_received_at = p_received_at,
     lot_state = 'waiting', updated_at = now()
@@ -354,14 +356,14 @@ begin
   return v_n;
 end $$;
 
-revoke all on function public.guest_ai_lot_upsert(uuid, uuid, uuid, timestamptz) from public, anon, authenticated;
+revoke all on function public.guest_ai_lot_upsert(uuid, uuid, uuid, timestamptz, boolean) from public, anon, authenticated;
 revoke all on function public.guest_ai_attempt_claim(uuid, uuid, integer, text, integer) from public, anon, authenticated;
 revoke all on function public.guest_ai_attempt_generating(uuid, integer) from public, anon, authenticated;
 revoke all on function public.guest_ai_attempt_to_sending(uuid, integer, text) from public, anon, authenticated;
 revoke all on function public.guest_ai_outbox_resolve(uuid, text, text) from public, anon, authenticated;
 revoke all on function public.guest_ai_attempt_abort(uuid, integer, boolean) from public, anon, authenticated;
 revoke all on function public.guest_ai_lot_sweep_expired() from public, anon, authenticated;
-grant execute on function public.guest_ai_lot_upsert(uuid, uuid, uuid, timestamptz) to service_role;
+grant execute on function public.guest_ai_lot_upsert(uuid, uuid, uuid, timestamptz, boolean) to service_role;
 grant execute on function public.guest_ai_attempt_claim(uuid, uuid, integer, text, integer) to service_role;
 grant execute on function public.guest_ai_attempt_generating(uuid, integer) to service_role;
 grant execute on function public.guest_ai_attempt_to_sending(uuid, integer, text) to service_role;
@@ -373,5 +375,5 @@ grant execute on function public.guest_ai_lot_sweep_expired() to service_role;
 --   drop function if exists public.guest_ai_lot_sweep_expired(), public.guest_ai_attempt_abort(uuid, integer, boolean),
 --     public.guest_ai_outbox_resolve(uuid, text, text), public.guest_ai_attempt_to_sending(uuid, integer, text),
 --     public.guest_ai_attempt_generating(uuid, integer), public.guest_ai_attempt_claim(uuid, uuid, integer, text, integer),
---     public.guest_ai_lot_upsert(uuid, uuid, uuid, timestamptz);
+--     public.guest_ai_lot_upsert(uuid, uuid, uuid, timestamptz, boolean);
 --   drop table if exists public.guest_ai_outbox, public.guest_ai_lot_attempts, public.guest_ai_lot_messages, public.guest_ai_lots;
