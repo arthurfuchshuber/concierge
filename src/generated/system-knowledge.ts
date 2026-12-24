@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T11:02:34.523Z";
+export const GENERATED_AT = "2026-12-24T15:58:25.753Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2493,10 +2493,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:DECISION_KINDS",
     "kind": "rule",
     "title": "Regra — DECISION_KINDS",
-    "content": "DECISÃO HUMANA COM 1 CLIQUE (10/11/2026, mockup e SQL aprovados pelo titular) — parte PURA, compartilhada\nentre servidor e tela. Nada aqui lê banco ou chama modelo.\n\nFluxo: o hóspede pede uma exceção (late check-out, entrada antecipada, concessão operacional) → a IA NÃO\nresponde (sem frase de espera) → abre UMA decisão pendente (`guest_ai_human_decisions`) com pergunta curta e\n2–4 botões → a equipe clica → a ação oficial roda e a IA manda UMA resposta ao hóspede (salvo \"Eu assumo\").\nEnquanto houver decisão pendente na conversa, a IA fica em silêncio absoluto (slot).",
+    "content": "DECISÃO HUMANA COM 1 CLIQUE (10/11/2026, mockup e SQL aprovados pelo titular) — parte PURA, compartilhada\nentre servidor e tela. Nada aqui lê banco ou chama modelo.\n\nFluxo: o hóspede pede uma exceção (late check-out, entrada antecipada, concessão operacional) → a IA NÃO\nresponde (sem frase de espera) → abre UMA decisão pendente (`guest_ai_human_decisions`) com pergunta curta e\n2–4 botões → a equipe clica → a ação oficial roda e a IA manda UMA resposta ao hóspede (salvo \"Eu assumo\").\nDesde 15/11/2026 a decisão pendente cala a IA só naquele assunto: ela entra no contexto como chamado aberto e a\nIA segue com o resto da conversa.",
     "source_path": "src/lib/guest-ai-decision.ts",
     "audience": [],
-    "content_hash": "ce4c7badb581860f0ef62b3b3da310f8"
+    "content_hash": "25b8ef199600eae47fccfabdcbbe5cb8"
   },
   {
     "doc_key": "rule:decisionKindFromRequests",
@@ -2623,15 +2623,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/ops/assisted-entry.ts",
     "audience": [],
     "content_hash": "a8683c8f9ec51c5037d156f5393d8730"
-  },
-  {
-    "doc_key": "rule:detectPausePreemption",
-    "kind": "rule",
-    "title": "Regra — detectPausePreemption",
-    "content": "B2 (preempção): a pausa relida depois da cadeia mostra intervenção nova (ou ficou ilegível) ⇒ o\nresultado obtido antes é obsoleto e não pode ser usado.",
-    "source_path": "src/lib/guest-ai/policy/human-pause.ts",
-    "audience": [],
-    "content_hash": "67f56836b1918560714c1e289df64475"
   },
   {
     "doc_key": "rule:detectStaffLateCheckout",
@@ -3318,15 +3309,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a8394f5ff2b04e3212e65cdaddf6a6e2"
   },
   {
-    "doc_key": "rule:fetchThreadRawMeta",
-    "kind": "rule",
-    "title": "Regra — fetchThreadRawMeta",
-    "content": "Brutos da thread desde `sinceIso` (por recebimento) + o bruto `property` mais recente da thread\n(independente da janela), até `limit`. `complete=false` quando bateu no teto (lista cortada).",
-    "source_path": "src/lib/guest-ai/data/airbnb-thread.server.ts",
-    "audience": [],
-    "content_hash": "dec91edc8675a4c5113d7973d181afa6"
-  },
-  {
     "doc_key": "rule:FichaPrestador",
     "kind": "rule",
     "title": "Regra — FichaPrestador",
@@ -3910,15 +3892,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-memory/worker.server.ts",
     "audience": [],
     "content_hash": "636187a5267f7a6ec6085faca222486e"
-  },
-  {
-    "doc_key": "rule:guestMessageActionability",
-    "kind": "rule",
-    "title": "Regra — guestMessageActionability",
-    "content": "Decisão 7: só mensagem do hóspede ESTRITAMENTE posterior ao fim da pausa, nos dois instantes\n(canal e gravação), é acionável. Igualdade ao limite não é acionável. Instante de canal\ndesconhecido com pausa conhecida ⇒ não acionável (não dá para provar que veio depois).",
-    "source_path": "src/lib/guest-ai/policy/human-pause.ts",
-    "audience": [],
-    "content_hash": "0d8a05ea0a6e87c71a6e40845465afc9"
   },
   {
     "doc_key": "rule:guestMessagePushTarget",
@@ -6936,15 +6909,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1b8852db7209d6962b5c49eac18cfd5c"
   },
   {
-    "doc_key": "rule:RAW_MESSAGE_META_SELECT",
-    "kind": "rule",
-    "title": "Regra — RAW_MESSAGE_META_SELECT",
-    "content": "Metadados de um webhook bruto de mensagem do Airbnb (`channex_raw_records`, `webhook:message`).\nSó caminhos JSON escalares: NUNCA o `payload` inteiro (que contém o texto da mensagem).",
-    "source_path": "src/lib/guest-ai/data/projections.ts",
-    "audience": [],
-    "content_hash": "7f6d7b5c3f8bdb500334401323f5a550"
-  },
-  {
     "doc_key": "rule:READ_NAME",
     "kind": "rule",
     "title": "Regra — READ_NAME",
@@ -7690,15 +7654,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/system-prompt.ts",
     "audience": [],
     "content_hash": "8e45c2f54b512a6c60cede8d36d830e8"
-  },
-  {
-    "doc_key": "rule:revalidateSenderIdentity",
-    "kind": "rule",
-    "title": "Regra — revalidateSenderIdentity",
-    "content": "Revalidação imediatamente antes de um efeito (B3): se a identidade mudou entre a decisão e o\nenvio (ex.: preferência alterada), o resultado é inválido — nunca se envia pela identidade antiga.",
-    "source_path": "src/lib/guest-ai/policy/sender-identity.ts",
-    "audience": [],
-    "content_hash": "0a463f9e5f7aa40d87a46473c703b183"
   },
   {
     "doc_key": "rule:revealGuideAccessCodes",
@@ -9690,7 +9645,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5c482c7a82e36c25e7c0b1c2484d618d"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/contracts.ts:4926",
+    "doc_key": "rule:src/lib/ai-core/contracts.ts:4701",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Máximo de envios ao provedor nesta chamada: 1 ou 2 (padrão 2, comportamento de sempre). Com 1 a chamada\nNUNCA é repetida sozinha: nem nova tentativa após falha transitória, nem troca para o modelo Reserva.\nUsado por rotinas de fundo que preferem esperar o próximo ciclo a repetir uma chamada de resultado incerto.",
@@ -9699,7 +9654,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "796f0561a975799063995a22738bed3e"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/contracts.ts:5387",
+    "doc_key": "rule:src/lib/ai-core/contracts.ts:5162",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Valores que JAMAIS podem sair para o provedor (ex.: senha da porta, se algum dia o\nchamador os tiver em memória). Se qualquer um aparecer em qualquer mensagem, a chamada\né recusada ANTES da rede (`sensitive_content_blocked`). Nunca são registrados em log.",
@@ -9708,7 +9663,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "90b3f85dc1c175304babdc69763c2271"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/contracts.ts:8211",
+    "doc_key": "rule:src/lib/ai-core/contracts.ts:7986",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Custo técnico calculado em USD: soma das tentativas da chamada pelo preço do catálogo (falha sem consumo = 0;\ntentativa de resultado incerto = pior caso reservado). É o mesmo valor que vai ao livro de custos; não é cobrança.",
@@ -9717,7 +9672,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bf49993c1b46e3389cd4950cdbf10cf7"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/contracts.ts:8760",
+    "doc_key": "rule:src/lib/ai-core/contracts.ts:8535",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "`tool_calls` (só quando a requisição ofereceu ferramentas): o modelo pediu consultas em vez de\nresponder; `toolCalls` traz os pedidos e `text`/`json` não são a resposta final.",
@@ -10788,7 +10743,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d31154ffdd07ffee1a60241e4e096038"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.ts:19395",
+    "doc_key": "rule:src/lib/guest-ai-decision.ts:19459",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.ts",
     "content": "Chegada DEPOIS do limite de check-in do imóvel (caso Ary, 11/11/2026: \"iremos chegar após as 23\"). Nunca é\nentrada antecipada; vira concessão operacional (recepção tardia) para a equipe decidir.",
@@ -11142,10 +11097,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/data/airbnb-thread.server.ts:0",
     "kind": "rule",
     "title": "Regra em airbnb-thread.server.ts",
-    "content": "F2-B · B3.1/B3.2 — LEITURA dos webhooks brutos de mensagens do Airbnb de UMA thread (só leitura).\n\nFonte: `channex_raw_records` com `entity_type = 'webhook:message'`, gravado por\n`enfileirarWebhookChannex` ANTES do processamento da fila (`first_seen_at` = recebimento). A thread\nvem SEMPRE do turno validado (`guest_session_id = 'airbnb:<thread>'`), nunca de parâmetro.\nProjeção só por caminhos JSON escalares (`RAW_MESSAGE_META_SELECT`): o texto da mensagem nunca é\nlido. Também resolve as propriedades Channex do imóvel do turno (anúncio principal + gêmeos ativos\ndo MESMO tenant) para conferir que o bruto é deste imóvel.",
+    "content": "F2-B · B3.1/B3.2 — Identificação da thread do Airbnb na conversa e erro de leitura do contexto.\n\nA thread vem SEMPRE do turno validado (`guest_session_id = 'airbnb:<thread>'`), nunca de parâmetro.",
     "source_path": "src/lib/guest-ai/data/airbnb-thread.server.ts",
     "audience": [],
-    "content_hash": "6f3144265dde51f1e6db5600806337b7"
+    "content_hash": "621e3f5400e5f8e30890b3e314598964"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/data/cancellation-terms.server.ts:1846",

@@ -5,7 +5,8 @@
  * Fluxo: o hóspede pede uma exceção (late check-out, entrada antecipada, concessão operacional) → a IA NÃO
  * responde (sem frase de espera) → abre UMA decisão pendente (`guest_ai_human_decisions`) com pergunta curta e
  * 2–4 botões → a equipe clica → a ação oficial roda e a IA manda UMA resposta ao hóspede (salvo "Eu assumo").
- * Enquanto houver decisão pendente na conversa, a IA fica em silêncio absoluto (slot).
+ * Desde 15/11/2026 a decisão pendente cala a IA só naquele assunto: ela entra no contexto como chamado aberto e a
+ * IA segue com o resto da conversa.
  */
 
 export const DECISION_KINDS = [

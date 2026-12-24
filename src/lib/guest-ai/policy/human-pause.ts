@@ -209,36 +209,3 @@ export function deriveHumanPause(i: HumanPauseInput): HumanPauseState {
   }
   return { ...base, state: "active", pausedUntil: until === null ? null : new Date(until).toISOString(), indefinite: false, reason: "none" };
 }
-
-export type ActionabilityResult = "actionable" | "paused_backlog" | "blocked_unknown" | "blocked_indefinite";
-
-/**
- * Decisão 7: só mensagem do hóspede ESTRITAMENTE posterior ao fim da pausa, nos dois instantes
- * (canal e gravação), é acionável. Igualdade ao limite não é acionável. Instante de canal
- * desconhecido com pausa conhecida ⇒ não acionável (não dá para provar que veio depois).
- */
-export function guestMessageActionability(msg: { tChannel: string | null; tPersisted: string | null }, pause: HumanPauseState): ActionabilityResult {
-  if (!pause || pause.state === "unknown") return "blocked_unknown";
-  if (pause.indefinite) return "blocked_indefinite";
-  const persisted = parseInstant(msg?.tPersisted);
-  if (!persisted) return "blocked_unknown";
-  const channelRaw = msg.tChannel;
-  const channel = channelRaw === null ? null : parseInstant(channelRaw);
-  if (channelRaw !== null && !channel) return "blocked_unknown";
-  if (pause.pausedUntil === null) return pause.state === "active" ? "actionable" : "blocked_unknown";
-  const until = Date.parse(pause.pausedUntil);
-  if (!channel) return "paused_backlog";
-  return channel.getTime() > until && persisted.getTime() > until ? "actionable" : "paused_backlog";
-}
-
-/**
- * B2 (preempção): a pausa relida depois da cadeia mostra intervenção nova (ou ficou ilegível) ⇒ o
- * resultado obtido antes é obsoleto e não pode ser usado.
- */
-export function detectPausePreemption(before: HumanPauseState, after: HumanPauseState): "unchanged" | "preempted" {
-  if (!before || !after || after.state === "unknown" || before.state === "unknown") return "preempted";
-  if (after.state !== "active" && before.state === "active") return "preempted";
-  const b = before.latestInterventionAt ? Date.parse(before.latestInterventionAt) : -Infinity;
-  const a = after.latestInterventionAt ? Date.parse(after.latestInterventionAt) : -Infinity;
-  return a > b ? "preempted" : "unchanged";
-}
