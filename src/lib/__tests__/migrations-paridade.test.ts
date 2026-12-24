@@ -91,9 +91,27 @@ describe("paridade de migrations (01.4)", () => {
     expect(com(["postgres"])).toBe("consistente");
     expect(com(["postgres", "PUBLIC"])).toBe("drift");
   });
-  it("assinatura é comparada por tipos (formato de pg_get_function_identity_arguments)", () => {
-    expect(run({ registered: [V], snapshot: snap({ functions: [fn({ args: "uuid" })] }) }).estado).toBe("consistente");
-    expect(run({ registered: [V], snapshot: snap({ functions: [fn({ args: "_user_id uuid" })] }) }).estado).toBe("drift");
+  it("assinatura: o catálogo devolve nomes de parâmetros ('_user_id uuid'); tipos ou assinatura completa conferem, outro tipo não", () => {
+    const com = (args: string, esperado: string) => run({ manifest: { migrations: [{ version: V, postconditions: [{ kind: "function", name: "f", args: esperado }] }] }, registered: [V], snapshot: snap({ functions: [fn({ args })] }) }).estado;
+    expect(com("uuid", "uuid")).toBe("consistente");
+    expect(com("_user_id uuid", "uuid")).toBe("consistente");
+    expect(com("_user_id uuid", "_user_id uuid")).toBe("consistente");
+    expect(com("_user_id uuid, _role app_role", "uuid, app_role")).toBe("consistente");
+    expect(com("_user_id uuid", "text")).toBe("drift");
+    expect(com("_user_id uuid, _role app_role", "uuid")).toBe("drift");
+  });
+  it("assinatura: tipos de várias palavras e com modificadores/vírgula interna, com e sem nome de parâmetro", () => {
+    const com = (args: string, esperado: string) => run({ manifest: { migrations: [{ version: V, postconditions: [{ kind: "function", name: "f", args: esperado }] }] }, registered: [V], snapshot: snap({ functions: [fn({ args })] }) }).estado;
+    expect(com("double precision", "double precision")).toBe("consistente");
+    expect(com("x double precision", "double precision")).toBe("consistente");
+    expect(com("x double precision", "x double precision")).toBe("consistente");
+    expect(com("timestamp with time zone, p_n integer", "timestamp with time zone, integer")).toBe("consistente");
+    expect(com("p numeric(10, 2), q text", "numeric(10, 2), text")).toBe("consistente");
+    expect(com("numeric(10, 2)", "numeric(10, 2)")).toBe("consistente");
+    expect(com("double precision", "integer")).toBe("drift");
+    expect(com("p numeric(10, 2)", "numeric(10, 3)")).toBe("drift");
+    expect(com("p numeric(10, 2), q text", "numeric(10, 2)")).toBe("drift");
+    expect(com("", "")).toBe("consistente");
   });
   it("objetos de origem Drizzle congelada ficam separados e não provam migration Supabase", () => {
     const m3 = { objects: [{ id: "public.f(uuid)", origin: "drizzle", postconditions: [pcFn] }], migrations: [{ version: V, postconditions: [{ kind: "index", table: "t", name: "idx" }] }] };
