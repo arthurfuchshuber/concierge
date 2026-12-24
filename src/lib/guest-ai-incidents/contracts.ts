@@ -20,7 +20,12 @@ export interface IncidentView {
   category: string | null;
   status: "open" | "resolved";
   openedAt?: string;
+  /** Mensagem do hóspede que originou o chamado. */
+  openedMessageId?: string;
 }
+
+/** Motivo gravado na conversa quando a ocorrência avisa a equipe; é por ele que se sabe de QUAL ocorrência é o atendimento. */
+export const incidentHandoffReason = (summary: string): string => `Ocorrência: ${summary}`.slice(0, 300);
 
 export interface CentralMessage {
   speaker: "guest" | "team" | "ai";

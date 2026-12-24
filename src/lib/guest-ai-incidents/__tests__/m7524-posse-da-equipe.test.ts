@@ -15,6 +15,7 @@ function db(tables: Record<string, Row[]>, fail: string[] = []) {
       const q = {
         select: () => q,
         eq: (c: string, v: unknown) => ((rows = rows.filter((r) => r[c] === v)), q),
+        gte: (c: string, v: string) => ((rows = rows.filter((r) => String(r[c]) >= v)), q),
         in: (c: string, v: unknown[]) => ((rows = rows.filter((r) => v.includes(r[c]))), q),
         or: () => q,
         order: (c: string, o: { ascending: boolean }) => (
@@ -45,11 +46,13 @@ const dec = (over: Row = {}): Row => ({
   created_at: at(19),
   ...over,
 });
-const cases = (rows: Row[], conv: Row = { id: "c1", resolved_at: null }, ids = ["c1"]) =>
-  loadDecisionCases(
-    db({ guest_ai_human_decisions: rows, property_chat_conversations: [conv] }),
-    ids,
-  );
+const cases = async (rows: Row[], conv: Row = { id: "c1", resolved_at: null }, ids = ["c1"]) =>
+  (
+    await loadDecisionCases(
+      db({ guest_ai_human_decisions: rows, property_chat_conversations: [conv] }),
+      ids,
+    )
+  ).cases;
 
 describe("decisões com a equipe", () => {
   it("assumida por uma pessoa continua com ela (o caso real: fechou sozinha quando a equipe falou)", async () => {
@@ -94,15 +97,15 @@ describe("decisões com a equipe", () => {
       ]),
     ).toMatchObject([{ id: "d3", status: "pending" }]);
   });
-  it("horário e confirmação de detalhe assumidos não ficam presos à equipe; pendentes, sim", async () => {
+  it("pedido de horário e confirmação de detalhe assumidos também ficam com a pessoa até terminar", async () => {
     for (const kind of ["late_checkout", "early_checkin", "fact_confirmation"]) {
-      expect(await cases([dec({ kind })])).toEqual([]);
+      expect(await cases([dec({ kind })])).toMatchObject([{ kind, status: "assumed" }]);
       expect(await cases([dec({ kind, status: "pending", decided_option_id: null })])).toHaveLength(
         1,
       );
     }
   });
-  it("resolvida pelo botão, expirada ou de outra conversa ⇒ nenhum caso; erro de leitura ⇒ vazio", async () => {
+  it("resolvida pelo botão, expirada ou de outra conversa ⇒ nenhum caso; erro de leitura ≠ ausência", async () => {
     expect(
       await cases([
         dec({ decided_option_id: "approve" }),
@@ -110,23 +113,38 @@ describe("decisões com a equipe", () => {
         dec({ id: "d5", conversation_id: "cX" }),
       ]),
     ).toEqual([]);
-    expect(await loadDecisionCases(db({}, ["guest_ai_human_decisions"]), ["c1"])).toEqual([]);
+    expect(await loadDecisionCases(db({}, ["guest_ai_human_decisions"]), ["c1"])).toEqual({
+      cases: [],
+      available: false,
+    });
+    expect(await loadDecisionCases(db({}), ["c1"])).toEqual({ cases: [], available: true });
   });
   it("o mesmo atendimento em outro canal conta", async () => {
     expect(await cases([dec({ conversation_id: "c2" })], undefined, ["c1", "c2"])).toHaveLength(1);
   });
 });
 
-describe("há uma pessoa no assunto?", () => {
-  const inc = {
+describe("há uma pessoa NESTE assunto?", () => {
+  const inc = (over: Row = {}) => ({
     id: "i1",
-    summary: "ar",
+    summary: "ar sem gelar",
     severity: "normal" as const,
     category: null,
     status: "open" as const,
     openedAt: at(20),
-  };
+    openedMessageId: "m1",
+    ...over,
+  });
+  const guest = (id: string, created_at: string): Row => ({
+    id,
+    conversation_id: "c1",
+    role: "user",
+    sender_type: "guest",
+    is_internal_note: false,
+    created_at,
+  });
   const msg = (over: Row = {}): Row => ({
+    id: "h1",
     conversation_id: "c1",
     role: "assistant",
     sender_type: "human",
@@ -134,49 +152,98 @@ describe("há uma pessoa no assunto?", () => {
     created_at: at(20, 30),
     ...over,
   });
-  const tn = (over: Row = {}): Row => ({
+  const ai = (created_at: string): Row => msg({ id: "a1", sender_type: "ai", created_at });
+  const turnOf = (over: Row = {}): Row => ({
     conversation_id: "c1",
+    trigger_message_id: "m1",
     handoff_needed: true,
     intents: ["problem_report"],
     outcome_code: null,
     created_at: at(19, 59),
     ...over,
   });
-  const presence = (messages: Row[], turns: Row[]) =>
+  const presence = (
+    messages: Row[],
+    turns: Row[],
+    o: { incidents?: ReturnType<typeof inc>[]; conv?: Row; fail?: string[] } = {},
+  ) =>
     loadTeamPresence(
-      db({ property_chat_messages: messages, guest_ai_turns: turns }),
+      db(
+        {
+          property_chat_messages: [guest("m1", at(19, 58)), ...messages],
+          guest_ai_turns: turns,
+          property_chat_conversations: [
+            { id: "c1", status: "ai", handoff_reason: null, ...o.conv },
+          ],
+        },
+        o.fail,
+      ),
       ["c1"],
-      [inc],
+      o.incidents ?? [inc()],
     );
+  const owned = async (...a: Parameters<typeof presence>) => [
+    ...(await presence(...a)).ownedIncidentIds,
+  ];
 
   it("ocorrência só do detector não prova nada", async () => {
-    expect([...(await presence([], [])).ownedIncidentIds]).toEqual([]);
+    expect(await owned([], [])).toEqual([]);
+    expect(
+      await owned([], [], {
+        conv: { status: "needs_human", handoff_reason: "Ocorrência: ar sem gelar" },
+      }),
+    ).toEqual([]);
   });
-  it("fala da equipe depois da abertura prova; antes, nota interna ou fala da IA, não", async () => {
-    expect([...(await presence([msg()], [])).ownedIncidentIds]).toEqual(["i1"]);
-    for (const m of [
-      msg({ created_at: at(19) }),
-      msg({ is_internal_note: true }),
-      msg({ sender_type: "ai" }),
-    ])
-      expect([...(await presence([m], [])).ownedIncidentIds]).toEqual([]);
+  it("a equipe responde à mensagem que originou o chamado ⇒ é dela; nota interna ou resposta da IA antes, não", async () => {
+    expect(await owned([msg()], [])).toEqual(["i1"]);
+    expect(await owned([msg({ is_internal_note: true })], [])).toEqual([]);
+    expect(await owned([ai(at(20, 1)), msg()], [])).toEqual([]);
   });
-  it("transferência do problema pela IA prova, inclusive no turno que abriu o chamado; transferência de outra coisa ou antiga, não", async () => {
-    expect([...(await presence([], [tn()])).ownedIncidentIds]).toEqual(["i1"]);
+  it("duas ocorrências e a equipe fala só de uma ⇒ a outra continua com a IA", async () => {
+    const two = [
+      inc(),
+      inc({ id: "i2", summary: "chuveiro frio", openedAt: at(21), openedMessageId: "m2" }),
+    ];
+    const talk = [ai(at(20, 1)), guest("m2", at(20, 59)), msg({ created_at: at(21, 5) })];
+    expect(await owned(talk, [], { incidents: two })).toEqual(["i2"]);
+  });
+  it("atendimento em curso com o motivo da ocorrência e fala da equipe ⇒ é dela; com outro motivo ou já devolvido, não", async () => {
+    const talk = [ai(at(20, 1)), msg()];
+    const conv = {
+      status: "assigned",
+      handoff_reason: "Decisão pendente | Ocorrência: ar sem gelar",
+    };
+    expect(await owned(talk, [], { conv })).toEqual(["i1"]);
+    expect(
+      await owned(talk, [], { conv: { ...conv, handoff_reason: "Ocorrência: chuveiro frio" } }),
+    ).toEqual([]);
+    expect(await owned(talk, [], { conv: { ...conv, status: "ai" } })).toEqual([]);
+    expect(await owned([ai(at(19, 59)), msg({ created_at: at(19, 59) })], [], { conv })).toEqual(
+      [],
+    );
+  });
+  it("a IA transferiu o problema no turno da mensagem de origem ⇒ é da equipe; em outra mensagem ou por outra coisa, não", async () => {
+    expect(await owned([ai(at(20, 1))], [turnOf()])).toEqual(["i1"]);
     for (const t of [
-      tn({ intents: ["informational_query"] }),
-      tn({ created_at: at(19) }),
-      tn({ handoff_needed: false }),
+      turnOf({ intents: ["informational_query"] }),
+      turnOf({ trigger_message_id: "m9" }),
+      turnOf({ handoff_needed: false }),
     ])
-      expect([...(await presence([], [t])).ownedIncidentIds]).toEqual([]);
+      expect(await owned([ai(at(20, 1))], [t])).toEqual([]);
   });
-  it("a frase curta vale uma vez e volta a valer depois de nova fala da equipe", async () => {
-    const used = tn({ outcome_code: "team_topic_ack", created_at: at(20, 40) });
-    expect((await presence([msg()], [used])).ackUsed).toBe(true);
-    expect((await presence([msg({ created_at: at(20, 50) })], [used])).ackUsed).toBe(false);
-    expect((await presence([], [])).ackUsed).toBe(false);
+  it("a frase curta vale uma vez POR CASO e volta a valer depois de nova fala da equipe", async () => {
+    const used = turnOf({ outcome_code: "team_topic_ack_i1", created_at: at(20, 40) });
+    const p = await presence([msg()], [used]);
+    expect([p.ackUsed("i1"), p.ackUsed("i2")]).toEqual([true, false]);
+    expect((await presence([msg({ created_at: at(20, 50) })], [used])).ackUsed("i1")).toBe(false);
+    const shared = await presence([], [turnOf({ outcome_code: "team_topic_ack" })]);
+    expect([shared.ackUsed("i1"), shared.ackUsed("i2")]).toEqual([true, true]);
   });
-  it("o instante da abertura vem da leitura das ocorrências", async () => {
+  it("falha de leitura fica distinguível de ausência", async () => {
+    expect((await presence([], [])).available).toBe(true);
+    for (const t of ["property_chat_messages", "guest_ai_turns", "property_chat_conversations"])
+      expect((await presence([], [], { fail: [t] })).available).toBe(false);
+  });
+  it("abertura e mensagem de origem vêm da leitura das ocorrências", async () => {
     const r = await loadOpenIncidents(
       db({
         guest_ai_incidents: [
@@ -187,6 +254,7 @@ describe("há uma pessoa no assunto?", () => {
             category: null,
             status: "open",
             opened_at: at(20),
+            opened_message_id: "m1",
             property_id: "p1",
             conversation_id: "c1",
           },
@@ -194,6 +262,6 @@ describe("há uma pessoa no assunto?", () => {
       }),
       { id: "c1", propertyId: "p1", reservationId: null, guestName: null },
     );
-    expect(r[0]).toMatchObject({ id: "i1", openedAt: at(20) });
+    expect(r[0]).toMatchObject({ id: "i1", openedAt: at(20), openedMessageId: "m1" });
   });
 });

@@ -61,7 +61,7 @@ import {
   type OwnershipLoad,
 } from "@/lib/guest-ai/data/conversation-ownership.server";
 import { deriveHumanOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
-import { isTeamTopicHold, TEAM_TOPIC_ACK_CODE, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
+import { isTeamTopicHold, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
@@ -592,7 +592,7 @@ export function projectOutcome(
         // resposta + encaminhamento: o que a equipe precisa fazer vai ao chamado e ao push (caso Nailton, 18/11/2026)
         internalQuestion: handoff.needed ? (outcome.decision.handoff.question ?? "").trim().slice(0, 1000) || null : null,
         outcomeKind: "reply",
-        outcomeCode: teamAck ? TEAM_TOPIC_ACK_CODE : null,
+        outcomeCode: teamAck && teamTopic ? teamTopicAckCode(teamTopic.caseIds) : null,
         warnings: uniq(warnings),
       };
     case "human_action":
@@ -1010,6 +1010,7 @@ export async function generateGuestAiTurn(
             ...(routerOn ? { breaker } : {}),
           });
     let credentialCatalogOk = false;
+    let teamContextUnavailable = false;
     let generator = makeGenerator();
     const chainDeps: ChainDeps = {
       loadContext: async (t, sg) => {
@@ -1018,6 +1019,7 @@ export async function generateGuestAiTurn(
         credentialCatalogOk = ctx.guest.credentialCatalog?.status === "ok";
         stayPhase = ctx.guest.phase;
         opsPhase = ctx.guest.phase;
+        teamContextUnavailable = ctx.guest.teamContextUnavailable === true;
         opsTimezone = ctx.guest.stay?.timezone ?? ctx.guest.property.timezone ?? null;
         opsCheckInAt = ctx.guest.stay?.checkInAt ?? null;
         opsCheckOutAt = ctx.guest.stay?.checkOutAt ?? null;
@@ -1241,11 +1243,14 @@ export async function generateGuestAiTurn(
       failed_stage: outcome.kind === "technical_error" ? String(outcome.stage ?? "") || null : null,
       remaining_ms: Math.max(0, Math.round(remainingMs())),
       tool_rounds: g.toolRounds ?? null,
+      // M7.5.24: a posse da equipe não pôde ser lida ⇒ a trava por assunto pode não ter valido neste turno
+      ...(teamContextUnavailable ? { blocked_detail: "posse_equipe:indisponivel" } : {}),
       ...(outcome.kind === "refused" && outcome.blocked
         ? {
             blocked_reply: outcome.blocked.reply,
               blocked_detail:
                 [
+                  ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
                   ...outcome.blocked.blocks,
                   ...outcome.blocked.kinds.map((k) => `afirmacao:${k}`),
                   ...(outcome.situation?.teamTopic

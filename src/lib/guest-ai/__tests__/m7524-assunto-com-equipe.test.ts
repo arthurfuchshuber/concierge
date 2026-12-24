@@ -297,7 +297,7 @@ describe("frase curta de retorno da equipe", () => {
     });
     expect(r.stored).toMatchObject({
       state: "available",
-      outcomeCode: "team_topic_ack",
+      outcomeCode: "team_topic_ack_d1",
       handoffNeeded: true,
     });
   });
@@ -337,6 +337,7 @@ describe("não reduz a autonomia sem necessidade", () => {
       state: "free",
       protectedKinds: [],
       topics: [],
+      caseIds: [],
       signal: "none",
     });
     expect(r.trace.blocked_detail ?? "").not.toContain("assunto_equipe");
@@ -349,6 +350,24 @@ describe("não reduz a autonomia sem necessidade", () => {
       caseRelation: "independent",
     });
     expect(evaluateTeamTopic(d as never, [c]).state).toBe("free");
+  });
+  it("pergunta de preço independente não é travada pela exceção comercial; se for do assunto, a relação trava", () => {
+    const c = cancel({ decisionKind: "commercial_exception" });
+    const ask = (caseRelation: string) =>
+      defends({
+        intents: ["formal_change_request"],
+        formalChangeRequests: ["price"],
+        caseRelation,
+      });
+    expect(evaluateTeamTopic(ask("independent") as never, [c]).state).toBe("free");
+    expect(evaluateTeamTopic(ask("related") as never, [c]).state).toBe("blocked");
+  });
+  it("dois casos: sem saber de qual foi a frase curta, o uso vale para os dois", async () => {
+    const two = [
+      cancel(),
+      cancel({ id: "d2", decisionKind: "guest_substitution", topic: "troca de hóspede" }),
+    ];
+    expect((await run([ack()], two)).stored.outcomeCode).toBe("team_topic_ack");
   });
   it("a correção específica só aparece na nova tentativa com este bloqueio", () => {
     expect(

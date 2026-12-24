@@ -332,6 +332,8 @@ export interface GuestContext {
   /** `null` quando não há autorização positiva e atualizada. Nunca contém chaves de senha quando nulo. */
   credentials: GuestCredentials | null;
   openCases: OpenCase[];
+  /** M7.5.24: a leitura de "quem está com cada assunto" falhou (≠ não haver caso). Só telemetria. */
+  teamContextUnavailable?: true;
   uncertainties: string[];
   conflicts: string[];
 }

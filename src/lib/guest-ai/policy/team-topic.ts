@@ -23,6 +23,17 @@ import {
 
 /** Código gravado no turno quando a frase curta é usada: é ele que impede a repetição. */
 export const TEAM_TOPIC_ACK_CODE = "team_topic_ack";
+/** Uso ligado ao caso quando há um só; com vários, não se sabe de qual foi e o uso vale para todos. */
+export function teamTopicAckCode(caseIds: readonly string[]): string {
+  const id =
+    caseIds.length === 1
+      ? caseIds[0]!
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "")
+          .slice(0, 32)
+      : "";
+  return id ? `${TEAM_TOPIC_ACK_CODE}_${id}` : TEAM_TOPIC_ACK_CODE;
+}
 /** Código gravado quando as tentativas se esgotam e só a equipe é avisada. */
 export const TEAM_TOPIC_HELD_CODE = "team_topic_held";
 /** Tamanho máximo da frase curta (assinatura estrutural; o conteúdo segue nos validadores de sempre). */
@@ -30,14 +41,15 @@ export const TEAM_TOPIC_ACK_MAX_CHARS = 240;
 
 /**
  * Pedidos formais que são o mesmo assunto de uma decisão. `operational_concession` nasce de `other_conditions`, que
- * reúne pedidos muito diferentes entre si: ali o tipo não prova que é o mesmo assunto e só a relação conta.
+ * reúne pedidos muito diferentes entre si, e `price` também é genérico: ali o tipo não prova que é o mesmo assunto e só
+ * a relação conta.
  */
 const SAME_TOPIC: Readonly<Record<string, readonly FormalChangeKind[]>> = Object.freeze({
   late_checkout: ["late_checkout"],
   early_checkin: ["early_checkin"],
   guest_substitution: ["guest_substitution"],
   cancellation_exception: ["cancellation_exception", "cancellation"],
-  commercial_exception: ["commercial_exception", "price"],
+  commercial_exception: ["commercial_exception"],
 });
 
 export type TeamTopicState =
@@ -58,6 +70,8 @@ export interface TeamTopicVerdict {
   protectedKinds: FormalChangeKind[];
   /** Assuntos sob posse da equipe (para o aviso interno). */
   topics: string[];
+  /** Casos sob posse da equipe. */
+  caseIds: string[];
   /** Sinal que ligou a mensagem ao caso. */
   signal: "none" | "same_kind" | "relation";
 }
@@ -68,10 +82,12 @@ export function teamOwnedCases(cases: readonly OpenCase[]): OpenCase[] {
 
 export function evaluateTeamTopic(d: ModelDecision, cases: readonly OpenCase[]): TeamTopicVerdict {
   const owned = teamOwnedCases(cases);
-  if (owned.length === 0) return { state: "free", protectedKinds: [], topics: [], signal: "none" };
+  if (owned.length === 0)
+    return { state: "free", protectedKinds: [], topics: [], caseIds: [], signal: "none" };
   const sig = decisionSignals(d);
   const protectedKinds = [...new Set(owned.flatMap((c) => SAME_TOPIC[c.decisionKind ?? ""] ?? []))];
   const topics = owned.map((c) => c.topic as string);
+  const caseIds = owned.map((c) => c.id);
   const sameKind = sig.formalChangeRequests.some((k) => protectedKinds.includes(k));
   const related = d.caseRelation === "related";
   const signal = sameKind ? "same_kind" : related ? "relation" : "none";
@@ -79,6 +95,7 @@ export function evaluateTeamTopic(d: ModelDecision, cases: readonly OpenCase[]):
     state,
     protectedKinds,
     topics,
+    caseIds,
     signal,
   });
 

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T22:58:46.245Z";
+export const GENERATED_AT = "2026-12-24T23:14:24.318Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4977,10 +4977,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:loadTeamPresence",
     "kind": "rule",
     "title": "Regra — loadTeamPresence",
-    "content": "M7.5.24 — provas de que há uma pessoa no assunto. Só é chamada quando existe caso aberto. O chamado aberto apenas pelo\ndetector NÃO prova nada: sem fala da equipe nem transferência, a IA segue conduzindo.",
+    "content": "M7.5.24 — provas de que há uma pessoa NESTE assunto. Só é chamada quando existe caso aberto. Falar depois da abertura\nnão basta (a fala pode ser sobre outra coisa); vale apenas prova ligada à própria ocorrência:\n 1. a IA transferiu o problema no turno da mensagem que originou o chamado;\n 2. a primeira resposta a essa mensagem foi de uma pessoa;\n 3. a conversa está em atendimento humano com o motivo desta ocorrência e uma pessoa falou depois dela.\nO chamado aberto apenas pelo detector não prova nada: a IA segue conduzindo.",
     "source_path": "src/lib/guest-ai-incidents/store.server.ts",
     "audience": [],
-    "content_hash": "2e223a970bc31e3a0ff43f23677fe445"
+    "content_hash": "41fb4d011548cbee1e101a7d4401fbde"
   },
   {
     "doc_key": "rule:loadTurnoverFlags",
@@ -8118,10 +8118,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:SAME_TOPIC",
     "kind": "rule",
     "title": "Regra — SAME_TOPIC",
-    "content": "Pedidos formais que são o mesmo assunto de uma decisão. `operational_concession` nasce de `other_conditions`, que\nreúne pedidos muito diferentes entre si: ali o tipo não prova que é o mesmo assunto e só a relação conta.",
+    "content": "Pedidos formais que são o mesmo assunto de uma decisão. `operational_concession` nasce de `other_conditions`, que\nreúne pedidos muito diferentes entre si, e `price` também é genérico: ali o tipo não prova que é o mesmo assunto e só\na relação conta.",
     "source_path": "src/lib/guest-ai/policy/team-topic.ts",
     "audience": [],
-    "content_hash": "412d7150801442f9b6931a6e7f820e65"
+    "content_hash": "7019b2dd8af62591d5700044cd9fe805"
   },
   {
     "doc_key": "rule:sameDaySeedDecision",
@@ -12291,7 +12291,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10149",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10146",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -12300,7 +12300,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10455",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10452",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -12309,7 +12309,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10744",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10741",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -12318,7 +12318,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "33408e9223f99259481919fac21fbdc8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9015",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9012",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -12327,7 +12327,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9509",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9506",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
