@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T18:47:25.185Z";
+export const GENERATED_AT = "2026-12-24T19:07:05.353Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2481,6 +2481,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "36752224feb33beeebda769b12e945ae"
   },
   {
+    "doc_key": "rule:decidedNotToWrite",
+    "kind": "rule",
+    "title": "Regra — decidedNotToWrite",
+    "content": "A IA já avaliou esta mensagem SEM a equipe no comando e decidiu não escrever (silêncio ou só encaminhar)? Então a vez\ndela já foi: nem a devolução nem a varredura repetem. Não conta a geração que falhou, a feita com a equipe no comando,\nnem a resposta pronta que a barreira não deixou sair (se tivesse saído, a última mensagem seria da IA).",
+    "source_path": "src/lib/post-pause-sweep.server.ts",
+    "audience": [],
+    "content_hash": "a63092b448eaafe203ae4bf2bd8d706c"
+  },
+  {
     "doc_key": "rule:decideWait",
     "kind": "rule",
     "title": "Regra — decideWait",
@@ -2587,6 +2596,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/tasks-types.ts",
     "audience": [],
     "content_hash": "79655ce433b542cf5418297d7d066721"
+  },
+  {
+    "doc_key": "rule:DELIVERY_IN_FLIGHT_MS",
+    "kind": "rule",
+    "title": "Regra — DELIVERY_IN_FLIGHT_MS",
+    "content": "Tempo, depois de pronta a resposta, em que ela ainda pode estar saindo (carência de 4 s, última barreira e envio ao\nAirbnb) sem aparecer na conversa. Dentro dele a devolução espera e relê, para não abrir um segundo turno.",
+    "source_path": "src/lib/post-pause-sweep.server.ts",
+    "audience": [],
+    "content_hash": "df9cfa5d0c3284c4dea09f81f2dcfe5d"
   },
   {
     "doc_key": "rule:DenseSections",
@@ -6423,6 +6441,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ac3b24999636d5bba4bcaafa627526f7"
   },
   {
+    "doc_key": "rule:planReleaseResume",
+    "kind": "rule",
+    "title": "Regra — planReleaseResume",
+    "content": "Decisão PURA da devolução: a última mensagem visível é do hóspede, tem até 24 h, a IA não decidiu calar sobre ela e\nnão há geração em curso (essa mesma cuida da entrega).",
+    "source_path": "src/lib/post-pause-sweep.server.ts",
+    "audience": [],
+    "content_hash": "3ffbced6f9ab0100764eec41dbfec1e5"
+  },
+  {
     "doc_key": "rule:PlaybookSource",
     "kind": "rule",
     "title": "Regra — PlaybookSource",
@@ -7663,6 +7690,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/assistant/AssistantPanel.tsx",
     "audience": [],
     "content_hash": "3ce77df2a6c69dc41d29e9f438299e01"
+  },
+  {
+    "doc_key": "rule:resumeAfterRelease",
+    "kind": "rule",
+    "title": "Regra — resumeAfterRelease",
+    "content": "A equipe devolveu a conversa à IA: se a última fala é do hóspede e ficou sem resposta, a IA assume agora, lendo a\nconversa inteira. Chamar SÓ depois de a devolução estar gravada e só por quem fez a transição. Relê tudo do banco.\nNunca lança: uma falha aqui não desfaz a devolução. Hoje só o Airbnb (o chat do guia não tem turno próprio).",
+    "source_path": "src/lib/post-pause-sweep.server.ts",
+    "audience": [],
+    "content_hash": "46eaad18f8b4297489c57ce13389c249"
+  },
+  {
+    "doc_key": "rule:resumeConversation",
+    "kind": "rule",
+    "title": "Regra — resumeConversation",
+    "content": "Retoma UMA conversa do Airbnb pela mensagem indicada (varredura e devolução pelo botão). Relê a pausa e a chave da IA\nno anúncio, descarta a geração não enviada e dispara o mesmo turno do webhook. Devolve `false` quando não é hora ou a\nIA está desligada; lança quando o descarte falha (sem descarte não há disparo).",
+    "source_path": "src/lib/post-pause-sweep.server.ts",
+    "audience": [],
+    "content_hash": "23917867b966e0196fbb0c0e25114978"
   },
   {
     "doc_key": "rule:RESUMPTION_MIN_HOURS",
@@ -13239,10 +13284,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/post-pause-sweep.server.ts:0",
     "kind": "rule",
     "title": "Regra em post-pause-sweep.server.ts",
-    "content": "VARREDURA PÓS-PAUSA (16/11/2026, titular: \"assim que a pausa acabar a IA já assume a conversa\").\n\nProblema: o hóspede escreve enquanto a pausa humana (10 min) está vigente. O webhook só registra e avisa a equipe;\npassada a pausa nada reabria o turno, e a mensagem ficava sem resposta até o hóspede escrever de novo. Aqui, a cada\npoucos minutos, a IA volta nessas mensagens, lendo a conversa inteira (inclusive o que a equipe disse na pausa).\n\nQuando uma conversa é elegível (tudo precisa valer; `planPostPauseSweep` é PURA):\n - a ÚLTIMA mensagem da conversa é do hóspede (ninguém, humano ou IA, falou depois dela);\n - antes dela houve fala HUMANA, e a mensagem chegou DENTRO da janela de pausa dessa fala (humano + 10 min);\n - a janela já venceu há pelo menos `graceMs` e no máximo `maxAgeMs` (não responde conversa velha);\n - ainda não houve turno da IA depois da pausa (nenhuma geração criada depois do fim da janela).\nTudo o mais (posse humana, chamado aberto, decisão pendente, barreira pré-envio, tetos de custo, chave\n`GUEST_AI_AUTONOMOUS`, anúncio com a IA ligada) é decidido pelo MESMO turno do webhook (`runAirbnbAiTurn`).\n\nA sugestão que o IA gerou DURANTE a pausa (não enviada, para a equipe) é descartada antes: o banco só aceita\numa geração por mensagem, e a nova precisa ler o contexto atual. Nunca lança; nunca fala sem passar pela barreira.\nDesligável com GUEST_AI_POST_PAUSE_SWEEP=off.",
+    "content": "VARREDURA PÓS-PAUSA (16/11/2026, titular: \"assim que a pausa acabar a IA já assume a conversa\").\n\nProblema: o hóspede escreve enquanto a pausa humana (10 min) está vigente. O webhook só registra e avisa a equipe;\npassada a pausa nada reabria o turno, e a mensagem ficava sem resposta até o hóspede escrever de novo. Aqui, a cada\npoucos minutos, a IA volta nessas mensagens, lendo a conversa inteira (inclusive o que a equipe disse na pausa).\n\nQuando uma conversa é elegível (tudo precisa valer; `planPostPauseSweep` é PURA):\n - a ÚLTIMA mensagem da conversa é do hóspede (ninguém, humano ou IA, falou depois dela);\n - antes dela houve fala HUMANA, e a mensagem chegou DENTRO da janela de pausa dessa fala (humano + 10 min);\n - a janela já venceu há pelo menos `graceMs` e no máximo `maxAgeMs` (não responde conversa velha);\n - ainda não houve turno da IA depois da pausa (nenhuma geração criada depois do fim da janela).\nTudo o mais (posse humana, chamado aberto, decisão pendente, barreira pré-envio, tetos de custo, chave\n`GUEST_AI_AUTONOMOUS`, anúncio com a IA ligada) é decidido pelo MESMO turno do webhook (`runAirbnbAiTurn`).\n\nA sugestão que o IA gerou DURANTE a pausa (não enviada, para a equipe) é descartada antes: o banco só aceita\numa geração por mensagem, e a nova precisa ler o contexto atual. Nunca lança; nunca fala sem passar pela barreira.\nDesligável com GUEST_AI_POST_PAUSE_SWEEP=off.\n\nDEVOLUÇÃO PELO BOTÃO (M7.5.23, 24/12/2026, titular: ao devolver, a IA continua o que estiver pendente).\n`resumeAfterRelease` usa a MESMA retomada na hora do clique, sem esperar os 10 minutos.…",
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
-    "content_hash": "ef0416a9933f77e873b1a5befa505947"
+    "content_hash": "50d126eaa75e3f87c16e158fdaf9159b"
   },
   {
     "doc_key": "rule:src/lib/property-credentials.functions.ts:424",
