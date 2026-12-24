@@ -1,0 +1,53 @@
+{
+  "versao": 1,
+  "descricao": "Manifesto da primeira rodada de paridade (GOV-MIGRATIONS-01.4). Explicito e revisavel; nao e inferido do SQL.",
+  "objects": [
+    {
+      "id": "public._may_inspect_user(uuid)",
+      "origin": "drizzle/migrations/0022_bind_helper_functions_to_caller.sql (congelado)",
+      "postconditions": [
+        { "kind": "function", "name": "_may_inspect_user", "args": "uuid", "definitionContains": ["auth.uid()", "has_role(auth.uid()", "'anon', 'authenticated'"], "searchPath": "public", "executeDeniedTo": ["PUBLIC", "anon"], "executeExplicitDeniedTo": ["PUBLIC", "anon"] }
+      ]
+    },
+    {
+      "id": "public.has_role(uuid, app_role)",
+      "origin": "drizzle/migrations/0027_harden_has_role_and_cleaning_price.sql (congelado)",
+      "postconditions": [
+        { "kind": "function", "name": "has_role", "args": "uuid, app_role", "definitionContains": ["auth.uid()", "user_roles"], "searchPath": "public, pg_temp" }
+      ]
+    }
+  ],
+  "migrations": [
+    {
+      "version": "20261217030000",
+      "postconditions": [
+        { "kind": "constraint", "table": "public.property_owners", "name": "property_owners_id_account_owner_id_key", "definitionContains": ["UNIQUE (id, account_owner_id)"] },
+        { "kind": "constraint", "table": "public.properties", "name": "properties_id_owner_id_key", "definitionContains": ["UNIQUE (id, owner_id)"] },
+        { "kind": "constraint", "table": "public.owner_ledger_entries", "name": "owner_ledger_entries_ficha_mesma_conta_fkey", "definitionContains": ["FOREIGN KEY (stakeholder_id, account_owner_id)", "ON DELETE CASCADE"] },
+        { "kind": "constraint", "table": "public.owner_ledger_entries", "name": "owner_ledger_entries_imovel_mesma_conta_fkey", "definitionContains": ["FOREIGN KEY (property_id, account_owner_id)", "ON DELETE SET NULL (property_id)"] },
+        { "kind": "constraint", "table": "public.owner_loose_documents", "name": "owner_loose_documents_ficha_mesma_conta_fkey", "definitionContains": ["FOREIGN KEY (stakeholder_id, account_owner_id)", "ON DELETE CASCADE"] }
+      ]
+    },
+    {
+      "version": "20261217180000",
+      "postconditions": [
+        { "kind": "function", "name": "cohost_rule_for_property", "definitionContains": ["set search_path"] },
+        { "kind": "function", "name": "cohost_estimate_apply" },
+        { "kind": "function", "name": "trg_reservation_payout_guard" },
+        { "kind": "function", "name": "trg_reservation_payout_after" },
+        { "kind": "trigger", "table": "public.property_reservations", "name": "reservation_payout_guard", "function": "trg_reservation_payout_guard", "enabled": "O" },
+        { "kind": "trigger", "table": "public.property_reservations", "name": "reservation_payout_after", "function": "trg_reservation_payout_after", "enabled": "O" },
+        { "kind": "index", "table": "public.reservation_payout_events", "name": "reservation_payout_events_res_idx" },
+        { "kind": "no_privilege", "relation": "public.reservation_payout_events", "roles": ["anon", "authenticated"], "privileges": ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"] }
+      ]
+    },
+    {
+      "version": "20261217200000",
+      "postconditions": [
+        { "kind": "function", "name": "guard_account_membership_plan", "definitionContains": ["Convidar atendentes requer uma assinatura ativa."], "searchPath": "public, pg_temp", "executeDeniedTo": ["PUBLIC", "anon", "authenticated"], "executeExplicitDeniedTo": ["PUBLIC", "anon", "authenticated"] },
+        { "kind": "trigger", "table": "public.account_members", "name": "trg_guard_account_members_plan", "function": "guard_account_membership_plan", "enabled": "O" },
+        { "kind": "trigger", "table": "public.account_member_invites", "name": "trg_guard_account_invites_plan", "function": "guard_account_membership_plan", "enabled": "O" }
+      ]
+    }
+  ]
+}
