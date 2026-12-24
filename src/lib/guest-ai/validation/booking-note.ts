@@ -159,6 +159,23 @@ function currentGuestEntries(history: HistoryResult) {
   return out;
 }
 
+/**
+ * O turno é só nota? O texto concede (sem `?`, mídia nem marcador) e o modelo só pode impedir. Não olha fase nem
+ * janela: quem chama decide se a nota pode ser silenciada (`bookingNoteSilence` aqui; `booking-note-hold.ts` no canal).
+ */
+export function isBookingNoteTurn(d: ModelDecision, history: HistoryResult): boolean {
+  // contrato sem `shouldReply` (v1) não admite silêncio
+  if (d.shouldReply === undefined || d.strategy === "silence" || d.reply.trim().length === 0) return false;
+  const sig = decisionSignals(d);
+  // o modelo pode impedir o silêncio; o rótulo de nota não é mais exigido (M7.5.1)
+  if (sig.intents.some((i) => MODEL_BLOCKING_INTENTS.has(i))) return false;
+  if (d.handoff.needed || d.commitments.length > 0 || d.credentialIntent !== "none") return false;
+  if (sig.formalChangeRequests.length > 0 || sig.hospitalityMilestone !== null) return false;
+  const current = currentGuestEntries(history);
+  if (current.length === 0) return false;
+  return !current.some((e) => e.media !== null || !bookingNoteOnlyText(e.text));
+}
+
 export function bookingNoteSilence(
   d: ModelDecision,
   p: { bookedMinutesAgo: number | null | undefined; history: HistoryResult; phase: string | null | undefined },
@@ -168,16 +185,7 @@ export function bookingNoteSilence(
   if (p.phase !== "pre_stay") return d; // fail-closed: fase ausente não concede silêncio
   const m = p.bookedMinutesAgo;
   if (typeof m !== "number" || !Number.isFinite(m) || m < 0 || m > BOOKING_NOTE_WINDOW_MINUTES) return d;
-  // contrato sem `shouldReply` (v1) não admite silêncio
-  if (d.shouldReply === undefined || d.strategy === "silence" || d.reply.trim().length === 0) return d;
-  const sig = decisionSignals(d);
-  // o modelo pode impedir o silêncio; o rótulo de nota não é mais exigido (M7.5.1)
-  if (sig.intents.some((i) => MODEL_BLOCKING_INTENTS.has(i))) return d;
-  if (d.handoff.needed || d.commitments.length > 0 || d.credentialIntent !== "none") return d;
-  if (sig.formalChangeRequests.length > 0 || sig.hospitalityMilestone !== null) return d;
-  const current = currentGuestEntries(p.history);
-  if (current.length === 0) return d;
-  if (current.some((e) => e.media !== null || !bookingNoteOnlyText(e.text))) return d;
+  if (!isBookingNoteTurn(d, p.history)) return d;
   return {
     ...d,
     strategy: "silence",
