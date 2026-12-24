@@ -119,6 +119,7 @@ describe("openHumanDecision · rajada", () => {
   });
   it("só a entrada: o tipo vira early_checkin (não 'late check-out às 10h')", async () => {
     const rows = ROWS();
+    rows["property_chat_conversations"] = [{ id: "c1", property_id: "p1", guest_name: "Clarisse Exemplo", reservation_id: "r1" }]; // M7.5.19: com reserva
     rows["property_chat_messages"] = [rows["property_chat_messages"]![0]!];
     const f = fakeDb(rows, (fn) => (fn === "guest_ai_decision_open" ? { data: { result: "opened", id: "d1" } } : { data: null }));
     const r = await openHumanDecision(
