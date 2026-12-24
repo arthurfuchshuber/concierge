@@ -126,6 +126,10 @@ begin
     raise exception 'guest_ai_lot_upsert: parâmetros obrigatórios ausentes';
   end if;
   perform pg_advisory_xact_lock(hashtextextended(p_conversation_id::text, 0));
+  -- a conversa pertence a UM imóvel para sempre: vale também depois que os lotes fecham (lotes nunca são apagados)
+  if exists (select 1 from public.guest_ai_lots h where h.conversation_id = p_conversation_id and h.property_id <> p_property_id) then
+    raise exception 'guest_ai_lot_upsert: a conversa já está associada a outro imóvel';
+  end if;
   select * into v_lot from public.guest_ai_lots l
     where l.conversation_id = p_conversation_id and l.lot_state <> 'closed' for update;
   -- mensagem repetida (webhook duplicado, em qualquer posição): idempotente
@@ -150,9 +154,6 @@ begin
     return query select v_lot.id, v_lot.content_version, v_lot.first_lot_at, v_lot.base_deadline_at,
                         v_lot.lot_deadline_at, true, false;
     return;
-  end if;
-  if v_lot.property_id <> p_property_id then
-    raise exception 'guest_ai_lot_upsert: a conversa já está associada a outro imóvel';
   end if;
   select exists (select 1 from public.guest_ai_lot_attempts a where a.lot_id = v_lot.id and a.attempt_state = 'sending')
     or exists (select 1 from public.guest_ai_outbox o where o.lot_id = v_lot.id and o.outbox_state = 'ambiguous')
@@ -195,12 +196,16 @@ declare
   v_epoch integer;
   v_id uuid;
 begin
+  if p_lot_id is null or p_message_id is null or p_version is null or p_lease_seconds is null
+     or p_owner is null or btrim(p_owner) = '' then
+    raise exception 'guest_ai_attempt_claim: parâmetros obrigatórios ausentes';
+  end if;
   update public.guest_ai_lots set lot_state = 'in_progress', updated_at = now()
     where id = p_lot_id and newest_message_id = p_message_id and content_version = p_version and lot_state = 'waiting';
   if not found then return; end if;
   select coalesce(max(a.claim_epoch), 0) + 1 into v_epoch from public.guest_ai_lot_attempts a where a.lot_id = p_lot_id;
   insert into public.guest_ai_lot_attempts (lot_id, content_version, claim_epoch, owner, lease_expires_at)
-  values (p_lot_id, p_version, v_epoch, coalesce(nullif(p_owner, ''), 'worker'),
+  values (p_lot_id, p_version, v_epoch, p_owner,
           now() + make_interval(secs => greatest(10, least(p_lease_seconds, 300))))
   returning id into v_id;
   return query select v_id, v_epoch;
@@ -213,6 +218,7 @@ declare
   v_lot_id uuid;
   v_lot public.guest_ai_lots;
 begin
+  if p_attempt_id is null or p_epoch is null then raise exception 'guest_ai_attempt_generating: parâmetros obrigatórios ausentes'; end if;
   select a.lot_id into v_lot_id from public.guest_ai_lot_attempts a where a.id = p_attempt_id;
   if v_lot_id is null then return false; end if;
   select * into v_lot from public.guest_ai_lots where id = v_lot_id for update;
@@ -234,7 +240,10 @@ declare
   v_lot_id uuid;
   v_out uuid;
 begin
-  if p_reply_text is null or length(p_reply_text) not between 1 and 4000 then return null; end if;
+  if p_attempt_id is null or p_epoch is null or p_reply_text is null then
+    raise exception 'guest_ai_attempt_to_sending: parâmetros obrigatórios ausentes';
+  end if;
+  if length(p_reply_text) not between 1 and 4000 then return null; end if;
   select a.lot_id into v_lot_id from public.guest_ai_lot_attempts a where a.id = p_attempt_id;
   if v_lot_id is null then return null; end if;
   select * into v_lot from public.guest_ai_lots where id = v_lot_id for update;
@@ -262,13 +271,14 @@ declare
   v_lot public.guest_ai_lots;
   v_new_id uuid;
 begin
-  if p_result is null or p_result not in ('sent', 'failed', 'ambiguous') then
-    raise exception 'guest_ai_outbox_resolve: resultado inválido';
+  if p_outbox_id is null or p_result is null or p_result not in ('sent', 'failed', 'ambiguous') then
+    raise exception 'guest_ai_outbox_resolve: parâmetros inválidos';
   end if;
   select * into v_out from public.guest_ai_outbox where id = p_outbox_id;
   if not found then return false; end if;
   perform pg_advisory_xact_lock(hashtextextended(v_out.conversation_id::text, 0));
   select * into v_lot from public.guest_ai_lots where id = v_out.lot_id for update;
+  perform 1 from public.guest_ai_lot_attempts where id = v_out.attempt_id for update;   -- tentativa antes da outbox
   select * into v_out from public.guest_ai_outbox where id = p_outbox_id for update;
   -- estado monotônico: o que já foi resolvido como sent/failed não muda
   if v_out.outbox_state in ('sent', 'failed') then return false; end if;
@@ -301,6 +311,9 @@ declare
   v_att public.guest_ai_lot_attempts;
   v_lot_id uuid;
 begin
+  if p_attempt_id is null or p_epoch is null or p_close_lot is null then
+    raise exception 'guest_ai_attempt_abort: parâmetros obrigatórios ausentes';
+  end if;
   select a.lot_id into v_lot_id from public.guest_ai_lot_attempts a where a.id = p_attempt_id;
   if v_lot_id is null then return false; end if;
   perform 1 from public.guest_ai_lots where id = v_lot_id for update;

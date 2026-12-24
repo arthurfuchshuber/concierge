@@ -41,7 +41,7 @@ export function arrivedInLastThird(firstLotMs: number, otherArrivalsMs: readonly
   return otherArrivalsMs.some((a) => Number.isFinite(a) && a >= from && a <= to);
 }
 
-export type WaitReason = "base" | "extension_s1" | "extension_s2" | "extension_s1_s2" | "ceiling" | "already_extended";
+export type WaitReason = "invalid_clock" | "base" | "extension_s1" | "extension_s2" | "extension_s1_s2" | "ceiling" | "already_extended";
 export type WaitDecision =
   | { action: "wait"; untilMs: number; reason: WaitReason }
   | { action: "proceed"; reason: WaitReason };
@@ -62,6 +62,8 @@ export interface WaitInput {
  * nunca estende duas vezes e ignora quantas mensagens novas chegaram (isso é problema da versão do lote, não do relógio).
  */
 export function decideWait(i: WaitInput): WaitDecision {
+  // relógio inválido (NaN, infinito, ausente): nunca devolve prazo não finito nem segura a resposta; gera já
+  if (!Number.isFinite(i.nowMs) || !Number.isFinite(i.firstLotMs)) return { action: "proceed", reason: "invalid_clock" };
   const base = i.firstLotMs + LOT_BASE_MS;
   const ceiling = i.firstLotMs + LOT_CEILING_MS;
   if (i.nowMs < base) return { action: "wait", untilMs: base, reason: "base" };

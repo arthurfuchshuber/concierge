@@ -266,8 +266,29 @@ describe("M7.5.18 parecer GPT: dedupe, adiadas, concorrência, isolamento, privi
     for (const args of [`NULL,'${PROP}','${M(1)}',now()`, `'${conv}',NULL,'${M(1)}',now()`, `'${conv}','${PROP}',NULL,now()`, `'${conv}','${PROP}','${M(1)}',NULL`]) {
       expect(as({ kind: "service_role" }, `SELECT * FROM public.guest_ai_lot_upsert(${args})`).ok).toBe(false);
     }
-    expect(as({ kind: "service_role" }, `SELECT public.guest_ai_attempt_to_sending(NULL, 1, 'x')`).out).toBe("");
-    expect(as({ kind: "service_role" }, `SELECT public.guest_ai_outbox_resolve(NULL, 'bogus', NULL)`).ok).toBe(false);
+    const U = "'00000000-0000-4000-8000-0000000000f1'";
+    const bad = [
+      `public.guest_ai_attempt_claim(NULL,${U},1,'w',120)`, `public.guest_ai_attempt_claim(${U},NULL,1,'w',120)`,
+      `public.guest_ai_attempt_claim(${U},${U},NULL,'w',120)`, `public.guest_ai_attempt_claim(${U},${U},1,NULL,120)`,
+      `public.guest_ai_attempt_claim(${U},${U},1,'  ',120)`, `public.guest_ai_attempt_claim(${U},${U},1,'w',NULL)`,
+      `public.guest_ai_attempt_generating(NULL,1)`, `public.guest_ai_attempt_generating(${U},NULL)`,
+      `public.guest_ai_attempt_to_sending(NULL,1,'x')`, `public.guest_ai_attempt_to_sending(${U},NULL,'x')`, `public.guest_ai_attempt_to_sending(${U},1,NULL)`,
+      `public.guest_ai_outbox_resolve(NULL,'sent',NULL)`, `public.guest_ai_outbox_resolve(${U},NULL,NULL)`, `public.guest_ai_outbox_resolve(${U},'bogus',NULL)`,
+      `public.guest_ai_attempt_abort(NULL,1,false)`, `public.guest_ai_attempt_abort(${U},NULL,false)`, `public.guest_ai_attempt_abort(${U},1,NULL)`,
+    ];
+    for (const call of bad) expect(as({ kind: "service_role" }, `SELECT ${call}`).ok, call).toBe(false);
+    expect(one(`SELECT count(*) FROM public.guest_ai_outbox`)).toBe(one(`SELECT count(*) FROM public.guest_ai_outbox`));
+  });
+
+  it("B6: depois de fechar o lote a conversa continua presa ao mesmo imóvel (rejeita sem alteração parcial)", () => {
+    const conv = "c0000000-0000-4000-8000-0000000000a8";
+    const { out } = toSending(conv, 1501);
+    expect(one(`SELECT public.guest_ai_outbox_resolve('${out}','sent','e')`)).toBe("t");
+    expect(one(`SELECT count(*) FROM public.guest_ai_lots WHERE conversation_id='${conv}' AND lot_state<>'closed'`)).toBe("0");
+    expect(as({ kind: "service_role" }, `SELECT * FROM public.guest_ai_lot_upsert('${conv}','${PROP2}','${M(1502)}', now())`).ok).toBe(false);
+    expect(one(`SELECT count(*) FROM public.guest_ai_lots WHERE conversation_id='${conv}'`)).toBe("1");
+    expect(one(`SELECT count(*) FROM public.guest_ai_lot_messages WHERE conversation_id='${conv}'`)).toBe("1");
+    expect(upsert(conv, 1503, 60)[3]).toBe("true"); // mesmo imóvel segue normal
   });
 
   it("B5: nem service_role apaga lote, tentativa, outbox ou mensagem; RLS ligada nas 4 tabelas; funções sem execução pública", () => {
@@ -325,5 +346,18 @@ describe("M7.5.18 parecer GPT: dedupe, adiadas, concorrência, isolamento, privi
     expect(`${h.err}${s.err}`).not.toMatch(/deadlock/i);
     expect([h.code, s.code]).toEqual([0, 0]);
     expect(s.out.split("\n").pop()).toBe("null"); // a mensagem nova venceu: a tentativa foi fenced
+  });
+
+  it("B1: resolve trava lote → tentativa → outbox (com a tentativa presa, a outbox ainda está livre)", async () => {
+    const conv = "c0000000-0000-4000-8000-0000000000a9";
+    const { att, out } = toSending(conv, 1601);
+    const holder = runSession(`BEGIN; SELECT 1 FROM public.guest_ai_lot_attempts WHERE id='${att}' FOR UPDATE; SELECT pg_sleep(1.6); COMMIT;`);
+    const resolver = runSession(`SELECT pg_sleep(0.3); SELECT public.guest_ai_outbox_resolve('${out}','sent','e')`);
+    const probe = runSession(`SELECT pg_sleep(0.9); SELECT 1 FROM public.guest_ai_outbox WHERE id='${out}' FOR UPDATE NOWAIT`);
+    const [h, r, p] = await Promise.all([holder, resolver, probe]);
+    expect([h.code, r.code]).toEqual([0, 0]);
+    expect(p.err).toBe("");
+    expect(p.code).toBe(0);
+    expect(r.out.split("\n").pop()).toBe("t");
   });
 });

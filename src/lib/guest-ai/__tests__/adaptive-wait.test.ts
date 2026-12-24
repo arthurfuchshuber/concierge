@@ -61,4 +61,9 @@ describe("M7.5.18 espera adaptativa (pura)", () => {
     expect(measureWebhookDelayMs("2026-12-23T21:00:09.000000", Number.NaN)).toBeNull();
     expect(measureWebhookDelayMs("   ", recv)).toBeNull();
   });
+  it("decideWait com relógio inválido gera já, sem prazo não finito", () => {
+    for (const [nowMs, firstLotMs] of [[Number.NaN, T], [T, Number.NaN], [Number.POSITIVE_INFINITY, T], [T, Number.NEGATIVE_INFINITY], [undefined as unknown as number, T]]) {
+      expect(decideWait({ nowMs, firstLotMs, s1: true, s2: true, extended: false })).toEqual({ action: "proceed", reason: "invalid_clock" });
+    }
+  });
 });
