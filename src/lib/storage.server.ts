@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { validateObjectPath } from "@/lib/images/property-image-resolver.server";
 
 const BUCKET = "property-images";
 const TTL_SECONDS = 60 * 60; // 1h — guia público (hóspedes)
@@ -7,6 +8,14 @@ export const TEAM_TTL_SECONDS = 60;
 
 function extractPath(url: string | null | undefined): string | null {
   if (!url || typeof url !== "string") return null;
+  // H5.1-a: referência canônica `storage://property-images/<caminho>`. Só esse bucket e só caminho válido (mesma validação do
+  // resolvedor); qualquer outro bucket ou caminho inválido não é tratado como objeto e segue sem assinatura.
+  if (url.startsWith("storage://")) {
+    const rest = url.slice("storage://".length);
+    const prefix = `${BUCKET}/`;
+    if (!rest.startsWith(prefix) || rest.includes("?") || rest.includes("#")) return null;
+    return validateObjectPath(rest.slice(prefix.length));
+  }
   // Matches public, sign, or authenticated storage URLs for our bucket
   const m = url.match(/\/storage\/v1\/object\/(?:public|sign|authenticated)\/property-images\/([^?#]+)/);
   return m ? decodeURIComponent(m[1]) : null;

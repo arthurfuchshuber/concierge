@@ -263,13 +263,13 @@ export const listMyProperties = createServerFn({ method: "GET" })
     // contas quando nenhum "cliente" está selecionado no switcher.
     const { data, error } = await context.supabase
       .from("properties")
-      .select("id, slug, name, tagline, hero_image_url, gallery_images, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id")
+      .select("id, slug, name, tagline, hero_image_url, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id")
       .eq("owner_id", userId)
       .is("archived_at", null)
       .order("updated_at", { ascending: false });
     if (error) throw (await import("@/lib/db-errors.server")).safeDbError("properties", error);
-    const { signPropertyImages, TEAM_TTL_SECONDS } = await import("@/lib/storage.server");
-    const signed = await signPropertyImages(context.supabase, data ?? [], { ttlSeconds: TEAM_TTL_SECONDS });
+    const { stripPhotosAddHasHero } = await import("@/lib/images/has-hero.server");
+    const signed = stripPhotosAddHasHero(data ?? [], new URL(process.env.SUPABASE_URL ?? "").origin);
     const { attachOwnerNames } = await import("@/lib/property-owner-names.server");
     return await attachOwnerNames(context.supabase as never, signed);
   });
@@ -296,7 +296,7 @@ export const runListPropertiesForAccount = createServerOnlyFn(async (data: Retur
     );
     const { data: rows, error } = await context.supabase
       .from("properties")
-      .select("id, slug, name, tagline, hero_image_url, gallery_images, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id")
+      .select("id, slug, name, tagline, hero_image_url, access_mode, pin_expires_at, published, city, country, address, lat, lng, updated_at, wifi_ssid, checkin_time, checkout_time, owner_contact_id")
       .eq("owner_id", accountId)
       .is("archived_at", null)
       .order("updated_at", { ascending: false });
@@ -306,8 +306,8 @@ export const runListPropertiesForAccount = createServerOnlyFn(async (data: Retur
     const allowed = await visiblePropertyIds(context.userId);
     const visible =
       allowed === null ? (rows ?? []) : (rows ?? []).filter((r) => allowed.includes(r.id));
-    const { signPropertyImages, TEAM_TTL_SECONDS } = await import("@/lib/storage.server");
-    const signed = await signPropertyImages(context.supabase, visible, { ttlSeconds: TEAM_TTL_SECONDS });
+    const { stripPhotosAddHasHero } = await import("@/lib/images/has-hero.server");
+    const signed = stripPhotosAddHasHero(visible, new URL(process.env.SUPABASE_URL ?? "").origin);
     const { attachOwnerNames } = await import("@/lib/property-owner-names.server");
     return await attachOwnerNames(context.supabase as never, signed);
   });
@@ -764,8 +764,9 @@ export const runGetMyProperty = createServerOnlyFn(async (data: ReturnType<typeo
     } catch {
       /* silent — sem a lista de membros, só a pasta do dono */
     }
-    // Todo campo que não é capa passa pela assinatura legada com prefixos do dono e membros; o que não virar link assinado
-    // sai como foto indisponível (nunca crua, nunca vazia).
+    // Só as quatro mídias de acesso e logo passam pela assinatura legada (prefixos do dono e membros); o que não virar link
+    // assinado sai como foto indisponível (nunca crua, nunca vazia). As demais colunas fora das capas NÃO são assinadas:
+    // referência de bucket nelas vira foto indisponível (otherEditorFields, mais abaixo).
     const { presentLegacyEditorFields } = await import("@/lib/images/editor-images.server");
     const legacy = legacyEditorFields(row);
     const legacySigned = await presentLegacyEditorFields(legacy, {
@@ -775,7 +776,16 @@ export const runGetMyProperty = createServerOnlyFn(async (data: ReturnType<typeo
       now: Date.now(),
       sign: (v) => signPropertyImages(context.supabase, v, { ttlSeconds: TEAM_TTL_SECONDS, allowedOwnerPrefixes: prefixes }),
     });
-    const presented = await presentEditorImages({ ...row, ...legacySigned }, { userId: context.userId, ports });
+    // Colunas fora das capas e das quatro mídias: nunca vão ao assinador; referência de bucket vira foto indisponível.
+    const { otherEditorFields } = await import("@/lib/images/editor-images.server");
+    const otherClosed = await presentLegacyEditorFields(otherEditorFields(row), {
+      userId: context.userId,
+      propertyId: data.id,
+      origin: ports.supabaseOrigin,
+      now: Date.now(),
+      sign: async (v) => v,
+    });
+    const presented = await presentEditorImages({ ...row, ...otherClosed, ...legacySigned }, { userId: context.userId, ports });
     const property = presented as typeof p.data;
     return {
       property,

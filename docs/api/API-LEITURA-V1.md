@@ -537,7 +537,7 @@ rotina da tela; campo novo na tela aparece aqui sozinho. Valores pedem `finance:
 | `listTasks` | leitura | `tasks:read` + `finance:read` | Pendências como a tela mostra, com custos, quem paga e relatório do prestador (conta inteira) |
 | `getPlaybook` | leitura | `properties:read` + `access:read` + `finance:read` | Dossiê completo do imóvel, inclusive dados de acesso. Não devolve foto do imóvel (a capa vem de `getPropertyCovers`, com `properties:read`), sem foto no retorno |
 | `bulkFetchProperties` | leitura | `properties:read` + `access:read` + `finance:read` | Todos os campos editáveis de vários imóveis |
-| `listPropertiesForAccount` | leitura | `properties:read` + `access:read` | Imóveis da conta com guia, fotos, endereço e acesso (conta inteira) |
+| `listPropertiesForAccount` | leitura | `properties:read` + `access:read` | Imóveis da conta com guia, endereço e acesso (conta inteira). Desde 23/12/2026 NÃO devolve `hero_image_url` nem `gallery_images`: traz `hasHero` (há capa válida) e a foto vem de `getPropertyCovers`, que exige só `properties:read` |
 | `getPropertyAccessInfo` | leitura | `access:read` + `properties:read` | Acesso do imóvel: portão, porta, Wi-Fi, vídeos e mídias |
 | `getQuickCredentialsData` | leitura | `access:read` + `properties:read` | Dados para o cadastro rápido de acessos de vários imóveis |
 | `createTask` | escrita | `tasks:write` + `finance:write` | Cria a pendência com todos os campos da tela (recorrência, proprietário, estadia, valor) (conta inteira) |

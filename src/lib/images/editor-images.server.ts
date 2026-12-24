@@ -21,11 +21,23 @@ export type ReconciledField = (typeof RECONCILED_FIELDS)[number];
 const FRAGMENT_RE = /#h5=([A-Za-z0-9_-]+)$/;
 const UNAVAILABLE_RE = /^h5img:([A-Za-z0-9_-]+)$/;
 
-// Campos do registro que NÃO são capas: seguem na assinatura legada (links de bucket assinados, só pastas do dono e dos
-// membros ativos). Inclui mídias de acesso, logo e qualquer coluna futura, para nada escapar como referência crua.
+// H5.1-c (parecer do GPT, 23/12/2026): o assinador legado recebe EXATAMENTE as quatro mídias da exceção (LEGACY_EDITOR_FIELDS).
+// Qualquer outra coluna que não seja capa (inclusive uma coluna futura) NUNCA chega ao assinador: se tiver referência de
+// bucket, sai como foto indisponível (alça), nunca crua e nunca assinada (ver otherEditorFields).
 export function legacyEditorFields(row: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(row)) if (!(EDITOR_IMAGE_FIELDS as readonly string[]).includes(k)) out[k] = v;
+  for (const k of LEGACY_EDITOR_FIELDS) if (k in row) out[k] = row[k];
+  return out;
+}
+
+// Colunas fora das capas e fora das quatro mídias legadas: não são assinadas; só fecham referências de bucket (alça).
+export function otherEditorFields(row: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) {
+    if ((EDITOR_IMAGE_FIELDS as readonly string[]).includes(k)) continue;
+    if ((LEGACY_EDITOR_FIELDS as readonly string[]).includes(k)) continue;
+    out[k] = v;
+  }
   return out;
 }
 
@@ -170,8 +182,21 @@ export function reconcileEditorImages(
           continue;
         }
         if (!deps.allowedOwners.includes(parsed.path.split("/")[0])) throw fail("forbidden");
-        const safePath = parsed.path.split("/").map(encodeURIComponent).join("/");
-        repl.set(JSON.stringify(l.path), `${deps.origin}/storage/v1/object/sign/property-images/${safePath}`);
+        // H5.1-a: capas (hero, galeria, temas) gravam a referência canônica, nunca URL de acesso. As mídias de acesso e o logo
+        // ficam como antes (URL sem token) até o contrato rev 2.5, porque têm leitores próprios.
+        if ((EDITOR_IMAGE_FIELDS as readonly string[]).includes(f)) {
+          repl.set(JSON.stringify(l.path), `storage://property-images/${parsed.path}`);
+        } else {
+          const safePath = parsed.path.split("/").map(encodeURIComponent).join("/");
+          repl.set(JSON.stringify(l.path), `${deps.origin}/storage/v1/object/sign/property-images/${safePath}`);
+        }
+        continue;
+      }
+      // Valor que não é nossa foto nem referência reconhecida: se parece URL de Storage ou carrega token, só passa se for
+      // idêntico ao que já está guardado (preservação); valor novo assim é recusado, nunca gravado.
+      if (parsed === null && /^https?:\/\//i.test(l.value) && (/\/storage\/v1\/object\//i.test(l.value) || /[?&]token=/i.test(l.value))) {
+        const keptAsIs = storedLeaves.some((s) => s.value === l.value && leafField(s.path) === field);
+        if (!keptAsIs) throw fail("invalid");
       }
     }
     out[f] = rebuild(incoming[f], [f], repl);
@@ -196,7 +221,8 @@ export function imageWriteGuards(stored: Stored, fields: readonly ReconciledFiel
   });
 }
 
-// LEITURA das mídias de acesso e do logo (e de qualquer outra coluna fora das capas) pela assinatura legada, FECHADA: referência
+// LEITURA de um conjunto FECHADO de campos: com o assinador legado (as quatro mídias de acesso e logo) ou com `sign` identidade
+// (as demais colunas fora das capas, que nunca são assinadas). Referência
 // de bucket que não virou link assinado (falha do Storage, resposta parcial, pasta fora de dono/membros) nunca sai crua nem
 // vira vazio; sai como `h5img:<alça>`, que o salvamento troca de volta pela referência guardada.
 export async function presentLegacyEditorFields(

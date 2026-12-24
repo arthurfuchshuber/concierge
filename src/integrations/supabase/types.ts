@@ -311,7 +311,7 @@ export type Database = {
           api_key_id: string | null
           area: string
           created_at: string
-          diff: Json
+          diff: Json | null
           entity_id: string | null
           entity_type: string | null
           event_type: string
@@ -332,7 +332,7 @@ export type Database = {
           api_key_id?: string | null
           area: string
           created_at?: string
-          diff?: Json
+          diff?: Json | null
           entity_id?: string | null
           entity_type?: string | null
           event_type: string
@@ -352,7 +352,7 @@ export type Database = {
           api_key_id?: string | null
           area?: string
           created_at?: string
-          diff?: Json
+          diff?: Json | null
           entity_id?: string | null
           entity_type?: string | null
           event_type?: string
@@ -997,7 +997,7 @@ export type Database = {
           asaas_payment_id: string
           bank_slip_url: string | null
           billing_type: string
-          created_at: string
+          created_at: string | null
           customer_id: string
           description: string | null
           due_date: string
@@ -1010,15 +1010,16 @@ export type Database = {
           property_id: string | null
           reservation_id: string | null
           status: string
-          updated_at: string
+          updated_at: string | null
           value: number
         }
+        ComputedFields: never
         Insert: {
           account_owner_id: string
           asaas_payment_id: string
           bank_slip_url?: string | null
           billing_type: string
-          created_at?: string
+          created_at?: string | null
           customer_id: string
           description?: string | null
           due_date: string
@@ -1031,7 +1032,7 @@ export type Database = {
           property_id?: string | null
           reservation_id?: string | null
           status: string
-          updated_at?: string
+          updated_at?: string | null
           value: number
         }
         Update: {
@@ -1039,7 +1040,7 @@ export type Database = {
           asaas_payment_id?: string
           bank_slip_url?: string | null
           billing_type?: string
-          created_at?: string
+          created_at?: string | null
           customer_id?: string
           description?: string | null
           due_date?: string
@@ -1052,7 +1053,7 @@ export type Database = {
           property_id?: string | null
           reservation_id?: string | null
           status?: string
-          updated_at?: string
+          updated_at?: string | null
           value?: number
         }
         Relationships: [
@@ -1078,7 +1079,7 @@ export type Database = {
           asaas_transfer_id: string
           authorized_by: string | null
           confirmed_at: string | null
-          created_at: string
+          created_at: string | null
           id: string
           net_value: number | null
           operation_type: string
@@ -1091,12 +1092,13 @@ export type Database = {
           status: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           account_owner_id: string
           asaas_transfer_id: string
           authorized_by?: string | null
           confirmed_at?: string | null
-          created_at?: string
+          created_at?: string | null
           id?: string
           net_value?: number | null
           operation_type: string
@@ -1114,7 +1116,7 @@ export type Database = {
           asaas_transfer_id?: string
           authorized_by?: string | null
           confirmed_at?: string | null
-          created_at?: string
+          created_at?: string | null
           id?: string
           net_value?: number | null
           operation_type?: string
@@ -1440,10 +1442,11 @@ export type Database = {
           id: string
           overdraft_limit: number
           pix_keys: string[] | null
-          raw_payload: Json
+          raw_payload: NonNullable<Json>
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_digit: string
           account_number: string
@@ -1465,7 +1468,7 @@ export type Database = {
           id?: string
           overdraft_limit?: number
           pix_keys?: string[] | null
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           status?: string
           updated_at?: string
         }
@@ -1490,7 +1493,7 @@ export type Database = {
           id?: string
           overdraft_limit?: number
           pix_keys?: string[] | null
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           status?: string
           updated_at?: string
         }
@@ -1539,7 +1542,7 @@ export type Database = {
           pix_qr_code: string | null
           previous_due_date: string | null
           property_id: string | null
-          raw_payload: Json
+          raw_payload: NonNullable<Json>
           rebate_value: number | null
           refund_end_to_end_id: string | null
           refund_reason: string | null
@@ -1552,6 +1555,7 @@ export type Database = {
           updated_at: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           account_owner_id: string
           bank_slip_url?: string | null
@@ -1594,7 +1598,7 @@ export type Database = {
           pix_qr_code?: string | null
           previous_due_date?: string | null
           property_id?: string | null
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           rebate_value?: number | null
           refund_end_to_end_id?: string | null
           refund_reason?: string | null
@@ -1649,7 +1653,7 @@ export type Database = {
           pix_qr_code?: string | null
           previous_due_date?: string | null
           property_id?: string | null
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           rebate_value?: number | null
           refund_end_to_end_id?: string | null
           refund_reason?: string | null
@@ -1705,10 +1709,11 @@ export type Database = {
           end_to_end_id: string | null
           fitid: string | null
           id: string
-          raw_payload: Json
+          raw_payload: NonNullable<Json>
           reconciled: boolean
           type: string
         }
+        ComputedFields: never
         Insert: {
           account_owner_id: string
           amount: number
@@ -1727,7 +1732,7 @@ export type Database = {
           end_to_end_id?: string | null
           fitid?: string | null
           id?: string
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           reconciled?: boolean
           type: string
         }
@@ -1749,7 +1754,7 @@ export type Database = {
           end_to_end_id?: string | null
           fitid?: string | null
           id?: string
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           reconciled?: boolean
           type?: string
         }
@@ -1781,7 +1786,7 @@ export type Database = {
           pix_key: string | null
           pix_key_type: string | null
           property_id: string | null
-          raw_payload: Json
+          raw_payload: NonNullable<Json>
           receipt_url: string | null
           recipient_document: string | null
           recipient_name: string | null
@@ -1793,6 +1798,7 @@ export type Database = {
           updated_at: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           account_number?: string | null
           account_owner_id: string
@@ -1818,7 +1824,7 @@ export type Database = {
           pix_key?: string | null
           pix_key_type?: string | null
           property_id?: string | null
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           receipt_url?: string | null
           recipient_document?: string | null
           recipient_name?: string | null
@@ -1855,7 +1861,7 @@ export type Database = {
           pix_key?: string | null
           pix_key_type?: string | null
           property_id?: string | null
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           receipt_url?: string | null
           recipient_document?: string | null
           recipient_name?: string | null
@@ -3760,8 +3766,9 @@ export type Database = {
           google_event_id: string
           id: string
           last_synced_hash: string | null
-          synced_at: string
+          synced_at: string | null
         }
+        ComputedFields: never
         Insert: {
           account_owner_id: string
           calendar_id: string
@@ -3770,7 +3777,7 @@ export type Database = {
           google_event_id: string
           id?: string
           last_synced_hash?: string | null
-          synced_at?: string
+          synced_at?: string | null
         }
         Update: {
           account_owner_id?: string
@@ -3780,7 +3787,7 @@ export type Database = {
           google_event_id?: string
           id?: string
           last_synced_hash?: string | null
-          synced_at?: string
+          synced_at?: string | null
         }
         Relationships: []
       }
@@ -4230,6 +4237,70 @@ export type Database = {
           property_id?: string
           proposed_date?: string | null
           proposed_time?: string | null
+          reservation_id?: string | null
+          suggestion_id?: string | null
+          tenant_id?: string
+          trigger_message_id?: string
+        }
+        Relationships: []
+      }
+      guest_ai_presence_shadow: {
+        Row: {
+          code: string | null
+          contract_version: string
+          conversation_id: string
+          counted_count: number
+          created_at: string
+          evidence_message_id: string | null
+          id: string
+          item_count: number
+          items: NonNullable<Json>
+          outcome: string
+          policy_version: string
+          prompt_hash: string
+          property_id: string
+          regular_path: string
+          reservation_id: string | null
+          suggestion_id: string | null
+          tenant_id: string
+          trigger_message_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code?: string | null
+          contract_version: string
+          conversation_id: string
+          counted_count: number
+          created_at?: string
+          evidence_message_id?: string | null
+          id?: string
+          item_count: number
+          items?: NonNullable<Json>
+          outcome: string
+          policy_version: string
+          prompt_hash: string
+          property_id: string
+          regular_path: string
+          reservation_id?: string | null
+          suggestion_id?: string | null
+          tenant_id: string
+          trigger_message_id: string
+        }
+        Update: {
+          code?: string | null
+          contract_version?: string
+          conversation_id?: string
+          counted_count?: number
+          created_at?: string
+          evidence_message_id?: string | null
+          id?: string
+          item_count?: number
+          items?: NonNullable<Json>
+          outcome?: string
+          policy_version?: string
+          prompt_hash?: string
+          property_id?: string
+          regular_path?: string
           reservation_id?: string | null
           suggestion_id?: string | null
           tenant_id?: string
@@ -5093,10 +5164,11 @@ export type Database = {
           hash: string | null
           id: string
           last_seen_at: string | null
-          payload: Json
+          payload: NonNullable<Json>
           provider: string
           remote_id: string
         }
+        ComputedFields: never
         Insert: {
           account_owner_id: string
           entity_type: string
@@ -5104,7 +5176,7 @@ export type Database = {
           hash?: string | null
           id?: string
           last_seen_at?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           provider: string
           remote_id: string
         }
@@ -5115,7 +5187,7 @@ export type Database = {
           hash?: string | null
           id?: string
           last_seen_at?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           provider?: string
           remote_id?: string
         }
@@ -5480,6 +5552,48 @@ export type Database = {
           status?: string
         }
         Relationships: []
+      }
+      manager_side_events: {
+        Row: {
+          account_owner_id: string
+          action: string
+          actor_id: string
+          airbnb_account_id: string
+          created_at: string
+          deduced_side: string | null
+          id: string
+          side: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_owner_id: string
+          action: string
+          actor_id: string
+          airbnb_account_id: string
+          created_at?: string
+          deduced_side?: string | null
+          id?: string
+          side: string
+        }
+        Update: {
+          account_owner_id?: string
+          action?: string
+          actor_id?: string
+          airbnb_account_id?: string
+          created_at?: string
+          deduced_side?: string | null
+          id?: string
+          side?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "manager_side_events_airbnb_account_id_fkey"
+            columns: ["airbnb_account_id"]
+            isOneToOne: false
+            referencedRelation: "airbnb_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       ops_push_log: {
         Row: {
@@ -7374,8 +7488,8 @@ export type Database = {
           checkin_date: string
           checkout_date: string
           cleaning_fee: number | null
-          cohost_payout: number | null
           cohost_estimate_basis: Json | null
+          cohost_payout: number | null
           cohost_payout_estimate: number | null
           cohost_payout_first_seen_at: string | null
           created_at: string
@@ -7422,8 +7536,8 @@ export type Database = {
           checkin_date: string
           checkout_date: string
           cleaning_fee?: number | null
-          cohost_payout?: number | null
           cohost_estimate_basis?: Json | null
+          cohost_payout?: number | null
           cohost_payout_estimate?: number | null
           cohost_payout_first_seen_at?: string | null
           created_at?: string
@@ -7469,8 +7583,8 @@ export type Database = {
           checkin_date?: string
           checkout_date?: string
           cleaning_fee?: number | null
-          cohost_payout?: number | null
           cohost_estimate_basis?: Json | null
+          cohost_payout?: number | null
           cohost_payout_estimate?: number | null
           cohost_payout_first_seen_at?: string | null
           created_at?: string
@@ -9352,6 +9466,27 @@ export type Database = {
           tenant_id: string
         }[]
       }
+      guest_ai_presence_record: {
+        Args: {
+          p_code: string
+          p_contract_version: string
+          p_conversation_id: string
+          p_counted_count: number
+          p_evidence_message_id: string
+          p_item_count: number
+          p_items: Json
+          p_outcome: string
+          p_policy_version: string
+          p_prompt_hash: string
+          p_property_id: string
+          p_regular_path: string
+          p_reservation_id: string
+          p_suggestion_id: string
+          p_tenant_id: string
+          p_trigger_message_id: string
+        }
+        Returns: Json
+      }
       guest_ai_property_ai_on: {
         Args: { p_property_id: string }
         Returns: unknown
@@ -9531,6 +9666,7 @@ export type Database = {
         Args: { _owner_id: string; _user_id: string }
         Returns: boolean
       }
+      is_placeholder_credential: { Args: { raw: string }; Returns: boolean }
       kick_billing_snapshot: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -9655,6 +9791,7 @@ export type Database = {
         | "operation_edit"
         | "guests_view"
         | "guests_edit"
+        | "financial_view"
       permission_access_level: "NONE" | "READ" | "WRITE"
       permission_migration_mode:
         | "legacy"
@@ -9841,6 +9978,7 @@ export const Constants = {
         "operation_edit",
         "guests_view",
         "guests_edit",
+        "financial_view",
       ],
       permission_access_level: ["NONE", "READ", "WRITE"],
       permission_migration_mode: [
