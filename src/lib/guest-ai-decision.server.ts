@@ -23,6 +23,7 @@ import {
   EXCEPTION_DECISION_KINDS,
   extractRequestedTime,
   parseBurstRequests,
+  requestWithinOfficialHours,
   DECISION_COLUMNS,
   type DecisionKind,
   type DecisionOption,
@@ -92,6 +93,12 @@ export interface OpenDecisionInput {
   /** `formalChangeRequests` da decisão do modelo. */
   formalChangeRequests: readonly string[];
   internalQuestion: string | null;
+  /**
+   * M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre
+   * cartão se a leitura COM os horários oficiais do imóvel também achar o pedido; a leitura lexical sozinha não tem
+   * autoridade para abrir decisão de estadia.
+   */
+  origin?: "fallback_lexical";
 }
 
 export type OpenDecisionResult =
@@ -221,6 +228,15 @@ export async function openHumanDecision(
     if (modelKind === "early_checkin" && !burst.early && !burst.late && !burst.lateArrival && burst.arrivalInWindow) {
       return { opened: false, code: "not_an_exception" };
     }
+    // M7.5.19 (P0a): o plano B por palavras só abre cartão se a leitura com os horários oficiais confirma o pedido.
+    if (input.origin === "fallback_lexical") {
+      const confirmed =
+        modelKind === "late_checkout" ? !!burst.late
+        : modelKind === "early_checkin" ? !!burst.early
+        : modelKind === "operational_concession" ? !!(burst.lateArrival || burst.late || burst.early)
+        : true;
+      if (!confirmed) return { opened: false, code: "not_an_exception" };
+    }
     // o modelo diz que HÁ exceção; a rajada diz QUAL (e corrige rótulo trocado). Os dois tipos juntos ⇒ um cartão só.
     let kind: DecisionKind = modelKind;
     // exceção real (troca de hóspede, cancelamento, comercial, 02/12/2026): o tipo é o do modelo; horário na rajada
@@ -241,6 +257,19 @@ export async function openHumanDecision(
         : kind === "early_checkin"
           ? (burst.early?.time ?? extractRequestedTime(triggerText))
           : null;
+
+    // M7.5.19 (P0a), guarda de consulta: sem reserva vinculada não existe exceção de estadia (saída tardia / entrada
+    // antecipada). Vale para o tipo FINAL; troca de hóspede, cancelamento, comercial e concessão ficam como estão.
+    if ((kind === "late_checkout" || kind === "early_checkin") && !conv.reservation_id) {
+      return { opened: false, code: "not_an_exception" };
+    }
+    // M7.5.19 (P0a), guarda temporal: horário pedido dentro do oficial não é exceção (sem horário, o modelo vale).
+    if ((kind === "late_checkout" || kind === "early_checkin") && requestWithinOfficialHours(kind, time, {
+      officialCheckin: prop.checkin_time ?? null,
+      officialCheckout: prop.checkout_time ?? null,
+    }, burstTexts.length > 0 ? burstTexts : [triggerText])) {
+      return { opened: false, code: "not_an_exception" };
+    }
 
     // late check-out já concedido no card ⇒ não há o que decidir (a IA responde normalmente)
     if (kind === "late_checkout" && conv.reservation_id) {

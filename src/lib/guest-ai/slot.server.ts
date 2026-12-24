@@ -530,8 +530,9 @@ async function deterministicFallback(req: GuestAiRequest, deps: SlotDeps, opts: 
           return loadGuestBurstFor(req.conversationId, req.messageId);
         })();
     const burst = parseBurstRequests(texts, { strict: true });
-    const requests = requestsFromBurst(burst);
-    if (requests.length === 0) {
+    // M7.5.19 (P0a): consulta (sem reserva) não tem exceção de estadia; a leitura por palavras não abre decisão.
+    const requests = opts.inquiry ? [] : requestsFromBurst(burst);
+    const noRequestHandoff = (): GuestAiReply => {
       // dúvida operacional (Wi-Fi, portaria, chuveiro…) sem resposta do modelo: nunca emudece o chat. Só cortesia
       // ("ok", "obrigado") segue em silêncio, como no fluxo normal.
       const content = texts.filter((t) => (t ?? "").trim());
@@ -539,16 +540,20 @@ async function deterministicFallback(req: GuestAiRequest, deps: SlotDeps, opts: 
       // consulta (sem reserva) ou pergunta comercial/de datas: nada de frase de SAC no chat; a equipe responde
       if (opts.inquiry || isCommercialQuestion(content)) return toHandoff("", COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_URGENCY);
       return toHandoff("", CONTINGENCY_REASON, CONTINGENCY_URGENCY);
-    }
+    };
+    if (requests.length === 0) return noRequestHandoff();
     const input = {
       conversationId: req.conversationId,
       triggerMessageId: req.messageId,
       formalChangeRequests: requests,
       internalQuestion: null,
+      origin: "fallback_lexical" as const,
     };
     const open = deps.openDecision
       ? await deps.openDecision(input)
       : await (await import("@/lib/guest-ai-decision.server")).openHumanDecision(input);
+    // M7.5.19 (P0a): a leitura oficial não confirmou o pedido ⇒ trata como sem pedido (nada de cartão inventado)
+    if (!open.opened && open.code === "not_an_exception") return noRequestHandoff();
     // fallback sem modelo: decisão aberta para a equipe, hóspede sem texto fixo (encaminhamento silencioso)
     // A3: pedido achado pelo fallback (sem modelo); chegada tardia autônoma tira `other_conditions`
     const fbKinds = requests.filter((k: string) => !(!open.opened && "code" in open && open.code === "autonomous_late_arrival" && k === "other_conditions"));
