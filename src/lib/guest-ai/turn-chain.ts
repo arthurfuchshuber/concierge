@@ -84,6 +84,7 @@ import { isIssued } from "@/lib/guest-ai/trust";
 import { deriveHumanOwnership, type ConversationOwnershipRow, type HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { isIssuedBatch, type GuestMessageBatch } from "@/lib/guest-ai/batch/message-batch";
 import { resolveSenderIdentity, type SenderIdentity, type SenderIdentitySource } from "@/lib/guest-ai/policy/sender-identity";
+import { evaluateTeamTopic, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
 import { deriveHumanPause, type HumanPauseSource, type HumanPauseState } from "@/lib/guest-ai/policy/human-pause";
 import {
   checkRequestedLateCheckout,
@@ -222,6 +223,8 @@ export interface ChainSituation {
   existingCase: "none" | "related" | "independent" | "ambiguous" | "new";
   emergency: boolean;
   intents: IntentCategory[];
+  /** M7.5.24: presente só quando algum assunto da conversa está com uma pessoa da equipe. */
+  teamTopic?: TeamTopicVerdict;
 }
 
 /** Auditoria por LISTA BRANCA: códigos, versões, contagens e duração. Nenhum texto. */
@@ -1149,7 +1152,9 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     completed.push("parse");
 
     const ownership = resolveCaseOwnership(ctx.guest.openCases, decision.caseRelation);
-    const situation = situationOf(decision, ownership);
+    // M7.5.24: assunto que está com uma pessoa da equipe (sem caso assim, `free` e nada muda)
+    const teamTopic = evaluateTeamTopic(decision, ctx.guest.openCases);
+    const situation: ChainSituation = { ...situationOf(decision, ownership), ...(teamTopic.topics.length ? { teamTopic } : {}) };
 
     // B2.5 — IA pausada pela equipe: só `paused` ou `urgent_internal_alert`; NUNCA resposta ao hóspede.
     if (paused) {
@@ -1184,6 +1189,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           credentialPolicy: ctx.credentialPolicy.decision,
           ...(v8On ? { credentialCatalogUnavailable: ctx.guest.credentialCatalog?.status !== "ok" } : {}),
           ownership,
+          teamTopic,
           sourceIds: prompt.sourceIds,
           // M7.6.4-F1: com a chave ligada a propriedade `monetary` SEMPRE existe (lista vazia = nenhum valor autorizado)
           ...(ctx.guest.monetary
@@ -1212,6 +1218,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           decision,
           context: ctx,
           ownership,
+          teamTopic,
           dossiers: views,
           priorMilestones: deps.priorMilestones ?? { status: "unknown" },
           guard: timedGuard,

@@ -17,6 +17,7 @@
  * camada independente: `validation/semantic-validator.ts`.
  * Falhas do provedor (truncada, filtrada, vazia) já chegam como falha do Gateway.
  */
+import type { TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
 import {
   CREDENTIAL_MARKER,
   SILENCE_COMPATIBLE_INTENTS,
@@ -37,6 +38,8 @@ export interface ValidationInput {
   /** UX-8 v2: catálogo indisponível neste turno (contrato v8). `deliver` com catálogo indisponível é incoerente. */
   credentialCatalogUnavailable?: boolean;
   ownership: CaseOwnership;
+  /** M7.5.24: leitura do assunto que está com a equipe (ausente = sem caso assim). */
+  teamTopic?: TeamTopicVerdict;
   sourceIds: ReadonlySet<string> | null;
   /**
    * M7.6.4-D: valores autorizados + falas do hóspede + contexto de uso. Propriedade AUSENTE = sem
@@ -110,7 +113,9 @@ export function validateDecision(input: ValidationInput): ValidationReport {
 
   // 4) Posse humana por assunto
   if (ownership.relationMissing) add("case_relation_missing");
-  if (ownership.gate.humanOwnsTopic && d.commitments.length > 0) add("human_owned_topic_commitment");
+  if (input.teamTopic?.state === "blocked") add("team_topic_reply");
+  // a frase curta "a equipe dá o retorno" (M7.5.24) é o único compromisso aceito sobre assunto da equipe
+  if (ownership.gate.humanOwnsTopic && d.commitments.length > 0 && input.teamTopic?.state !== "ack") add("human_owned_topic_commitment");
   if (ownership.gate.needsClarification && d.strategy !== "clarify") add("ambiguous_case_requires_clarify");
 
   // 5) B2.1 — silêncio: legítimo, explícito e só quando nada exige resposta

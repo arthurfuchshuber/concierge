@@ -1,0 +1,112 @@
+// M7.5.24 · etapa 1 — mutantes da trava por assunto (oráculo: os testes precisam FALHAR em cada mutante).
+// Uso: node tools/m7524-mutantes.mjs
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+
+const P = "src/lib/guest-ai/policy/team-topic.ts";
+const S = "src/lib/guest-ai-incidents/store.server.ts";
+const G = "src/lib/guest-ai/turn/generate.server.ts";
+const V = "src/lib/guest-ai/validation/output-validator.ts";
+const TESTS = [
+  "src/lib/guest-ai/__tests__/m7524-assunto-com-equipe.test.ts",
+  "src/lib/guest-ai-incidents/__tests__/m7524-posse-da-equipe.test.ts",
+];
+const MUTANTS = [
+  [
+    "M-A mesmo tipo de pedido deixa de contar",
+    P,
+    "const signal = sameKind ?",
+    "const signal = false ?",
+  ],
+  [
+    "M-B relação deixa de contar",
+    P,
+    'const related = d.caseRelation === "related";',
+    "const related = false;",
+  ],
+  ["M-C todo caso vira posse da equipe", P, "c.teamOwned === true && c.topic", "c.topic"],
+  [
+    "M-D emergência perde a regra própria",
+    P,
+    'if (sig.intents.includes("emergency")) return as("free");\n',
+    "",
+  ],
+  ["M-E frase curta repetida", P, " &&\n    !owned.some((c) => c.ackUsed === true)", ""],
+  ["M-F frase curta sem aviso à equipe", P, "    d.handoff.needed &&\n", ""],
+  [
+    "M-G frase curta aceita outro compromisso",
+    P,
+    'kinds.every((k) => k === "team_relay")',
+    'kinds.some((k) => k === "team_relay")',
+  ],
+  ["M-H frase curta sem limite", P, "d.reply.trim().length <= TEAM_TOPIC_ACK_MAX_CHARS", "true"],
+  [
+    "M-I relação ausente vira livre",
+    G,
+    "if (teamTopic && isTeamTopicHold(",
+    "if (false && isTeamTopicHold(",
+  ],
+  [
+    "M-J segunda decisão do mesmo assunto",
+    G,
+    ".filter((k) => !outcome.situation.teamTopic?.protectedKinds.includes(k))",
+    ".filter(() => true)",
+  ],
+  ["M-K validador ignora a trava", V, 'if (input.teamTopic?.state === "blocked")', "if (false)"],
+  [
+    "M-L uso da frase não fica registrado",
+    G,
+    "outcomeCode: teamAck ? TEAM_TOPIC_ACK_CODE : null",
+    "outcomeCode: null",
+  ],
+  ["M-M decisão assumida é esquecida", S, 'r["decided_option_id"] === "assume" &&', "false &&"],
+  ["M-N encerramento não termina o caso", S, ">= at(r)));", ">= Infinity));"],
+  ["M-O encerramento antigo termina o caso", S, "?? -Infinity) >= at(r)", "?? -Infinity) > 0"],
+  ["M-P decisão anterior termina o caso", S, " && at(o) > at(r)", ""],
+  ["M-Q decisão de outro tipo termina o caso", S, 'o["kind"] === r["kind"] && ', ""],
+  [
+    "M-R nota interna conta como fala",
+    S,
+    '      .eq("is_internal_note", false)\n      .order("created_at", { ascending: false })\n      .limit(1)',
+    '      .order("created_at", { ascending: false })\n      .limit(1)',
+  ],
+  ["M-S fala antiga prova posse da ocorrência", S, "lastTeamMs > opened", "lastTeamMs > 0"],
+  ["M-T transferência de outra coisa prova posse", S, "t.handoffProblem && t.at", "t.at"],
+  ["M-U nova fala da equipe não libera a frase", S, "&& t.at > lastTeamMs", ""],
+  [
+    "M-V horário assumido fica preso à equipe",
+    S,
+    'ASSUMED_TOPIC[String(r["kind"])] !== undefined &&',
+    "true &&",
+  ],
+  [
+    "M-W concessão genérica vira mesmo tipo",
+    P,
+    '  late_checkout: ["late_checkout"],',
+    '  operational_concession: ["other_conditions"],\n  late_checkout: ["late_checkout"],',
+  ],
+];
+let survived = 0;
+for (const [name, file, from, to] of MUTANTS) {
+  const orig = readFileSync(file, "utf8");
+  if (!orig.includes(from)) {
+    console.log(`${name}: TRECHO NÃO ENCONTRADO`);
+    survived++;
+    continue;
+  }
+  writeFileSync(
+    file,
+    orig.replace(from, () => to),
+  );
+  let r;
+  try {
+    r = spawnSync("npx", ["vitest", "run", ...TESTS], { encoding: "utf8" });
+  } finally {
+    writeFileSync(file, orig);
+  }
+  const dead = r.status !== 0 && /Tests\s+\d+ failed/.test(r.stdout);
+  if (!dead) survived++;
+  console.log(`${name}: ${dead ? "morto" : "SOBREVIVEU"}`);
+}
+console.log(survived ? `${survived} sobrevivente(s)` : "todos mortos");
+process.exit(survived ? 1 : 0);

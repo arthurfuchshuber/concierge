@@ -19,6 +19,7 @@ export interface IncidentView {
   severity: IncidentSeverity;
   category: string | null;
   status: "open" | "resolved";
+  openedAt?: string;
 }
 
 export interface CentralMessage {
