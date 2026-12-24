@@ -54,6 +54,23 @@ describe("M7.1-CREDS-01 passo 1: procedimento de chegada", () => {
     expect(() => assertArrivalProcedureSafe("senha da porta = abc")).toThrow(/senha ou código/);
   });
 
+  it("acesso em etapas (portaria, garagem, bloco, andar) é aceito: é contexto, não segredo", () => {
+    expect(arrivalProcedureProblem("Pegue a chave na portaria. Depois siga até a garagem, vaga 14, suba pelo bloco 25 e vá ao segundo andar, apartamento 22.")).toBeNull();
+    expect(arrivalProcedureProblem("A chave fica guardada embaixo do vaso ao lado da porta do bloco B. Entre pelo portão lateral e suba ao 3º andar, apartamento 302.")).toBeNull();
+    expect(arrivalProcedureProblem("Retire a chave com o porteiro (Rua Exemplo, 1500), pegue o elevador social e vá ao andar 7.")).toBeNull();
+  });
+
+  it("2ª camada na gravação: o detector do prompt barra número separado, com hífen ou em grupos (parecer do GPT)", () => {
+    for (const t of ["o código é 12 34 56", "digite 1-2-3-4 no teclado", "use a combinação do cadeado 4821", "Senha: 1234"]) {
+      expect(arrivalProcedureProblem(t), t).not.toBeNull();
+    }
+  });
+
+  it("limitação conhecida e aceita: número por extenso sem estrutura não é detectável por nenhuma heurística de texto", () => {
+    // fica explícito para não parecer garantia absoluta; a curadoria humana segue sendo a primeira barreira
+    expect(arrivalProcedureProblem("A senha é quatro cinco seis sete")).toBeNull();
+  });
+
   it("os dois caminhos de gravação (valor e nota) aplicam a guarda", () => {
     const src = readFileSync("src/lib/playbook.functions.ts", "utf8");
     expect(src).toMatch(/key === "procedimento_de_chegada"\) \(await import\("@\/lib\/arrival-procedure"\)\)\.assertArrivalProcedureSafe\(data\.value\)/);

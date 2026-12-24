@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T23:11:15.822Z";
+export const GENERATED_AT = "2026-12-24T23:22:09.575Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2056,15 +2056,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/arrival-sorting.ts",
     "audience": [],
     "content_hash": "7bb57d8ce7d452ae85a0bb5a3783d3ff"
-  },
-  {
-    "doc_key": "rule:CODE_WORD",
-    "kind": "rule",
-    "title": "Regra — CODE_WORD",
-    "content": "M7.1-CREDS-01 (passo 1): PROCEDIMENTO DE CHEGADA (Dossiê, `procedimento_de_chegada`).\n\nFato operacional próprio, separado das credenciais: como o hóspede chega e entra, nas etapas em que acontece (onde pega a\nchave, depois garagem, bloco, andar...), SEM senha nem código. É CONTEXTO para a IA julgar em que etapa o hóspede está; não\né regra por palavra nem frase pronta. Só a equipe cadastra (curadoria humana); a IA não publica nada\naqui. A política de senhas (D9, janela de 24 h) e `SENSITIVE_INFO_KEYS` não mudam: este campo NÃO é credencial.\n\nA guarda abaixo é a única proteção de entrada: o texto que parece conter senha ou código de acesso é recusado, para\nque um segredo nunca passe a valer como conhecimento comum.",
-    "source_path": "src/lib/arrival-procedure.ts",
-    "audience": [],
-    "content_hash": "ab9437e014bbe9233d3f9bf0640334a0"
   },
   {
     "doc_key": "rule:COMMERCIAL_QUESTION",
@@ -9994,6 +9985,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/api-keys.functions.ts",
     "audience": [],
     "content_hash": "d69b445f596e315acadc25678a57de55"
+  },
+  {
+    "doc_key": "rule:src/lib/arrival-procedure.ts:0",
+    "kind": "rule",
+    "title": "Regra em arrival-procedure.ts",
+    "content": "M7.1-CREDS-01 (passo 1): PROCEDIMENTO DE CHEGADA (Dossiê, `procedimento_de_chegada`).\n\nFato operacional próprio, separado das credenciais: como o hóspede chega e entra, nas etapas em que acontece (onde pega a\nchave, depois garagem, bloco, andar...), SEM senha nem código. É CONTEXTO para a IA julgar em que etapa o hóspede está; não\né regra por palavra nem frase pronta. Só a equipe cadastra (curadoria humana); a IA não publica nada\naqui. A política de senhas (D9, janela de 24 h) e `SENSITIVE_INFO_KEYS` não mudam: este campo NÃO é credencial.\n\nA guarda abaixo é a única proteção de entrada: o texto que parece conter senha ou código de acesso é recusado, para\nque um segredo nunca passe a valer como conhecimento comum.",
+    "source_path": "src/lib/arrival-procedure.ts",
+    "audience": [],
+    "content_hash": "cfcbfbdaaf5f49cbdb21993566d3b6fa"
   },
   {
     "doc_key": "rule:src/lib/arrival-sorting.ts:195",

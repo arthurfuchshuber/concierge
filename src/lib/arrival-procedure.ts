@@ -10,6 +10,8 @@
  * que um segredo nunca passe a valer como conhecimento comum.
  */
 
+import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
+
 const CODE_WORD = /senha|password|\bpin\b|c[oó]digo|cadeado|segredo|combina[cç][aã]o|tecla|digit/i;
 const CODE_VALUE = /(?:^|[^\d])\d{4,8}(?!\d)/;
 const LABELED_SECRET = /(?:senha|password|\bpin\b|c[oó]digo)[^\n:=]{0,30}[:=]\s*\S+/i;
@@ -24,6 +26,11 @@ export function arrivalProcedureProblem(text: string | null | undefined): string
     if (CODE_WORD.test(part) && CODE_VALUE.test(part)) {
       return "O procedimento de chegada não pode conter senha ou código. Use o campo próprio de senha ou código.";
     }
+  }
+  // 2ª camada (parecer do GPT, 24/12): o mesmo detector que protege o prompt (números por extenso, separados, rótulos...)
+  // também barra na gravação; o que ele marcar como não seguro não é cadastrado como conhecimento comum.
+  if (SECRET_SCRUBBER.scan(t).status !== "safe") {
+    return "O procedimento de chegada não pode conter senha ou código. Use o campo próprio de senha ou código.";
   }
   return null;
 }
