@@ -151,6 +151,7 @@ describe("H1 · núcleo do funil: quem chama runAdvanceArrival", () => {
 describe("H1 · desvio repositório × produção nas regras de banco", () => {
   const migrations = readdirSync(join(process.cwd(), "supabase/migrations"))
     .filter((f) => f.endsWith(".sql"))
+    .sort()
     .map((f) => read(`supabase/migrations/${f}`))
     .join("\n");
   // GOV-MIGRATIONS-01.2 (decisão do titular, 23/12/2026): supabase/migrations é a ÚNICA fonte canônica;
