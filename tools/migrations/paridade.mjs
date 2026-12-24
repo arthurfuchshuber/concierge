@@ -25,6 +25,18 @@ function norm(s) {
   return String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
+// pg_get_function_identity_arguments devolve os argumentos COM os nomes dos parâmetros (ex.: "_user_id uuid"). O manifesto pode
+// declarar a assinatura completa ("_user_id uuid") ou só os tipos ("uuid"); ambas as formas conferem com a mesma função.
+export function argsMatch(snapshotArgs, expected) {
+  const full = norm(snapshotArgs);
+  if (full === norm(expected)) return true;
+  const typesOnly = String(snapshotArgs ?? "")
+    .split(",")
+    .map((seg) => seg.trim().split(/\s+/).slice(1).join(" ") || seg.trim())
+    .join(", ");
+  return norm(typesOnly) === norm(expected);
+}
+
 /** Confere UMA pós-condição contra a fotografia: { ok: true|false|null, motivo }. null = não dá para saber. */
 export function checkPostcondition(pc, snap) {
   const secao = SECOES[pc.kind];
@@ -34,7 +46,7 @@ export function checkPostcondition(pc, snap) {
   if (!Array.isArray(snap[secao])) return { ok: null, motivo: `seção "${secao}" marcada como completa, mas ausente ou malformada` };
   const rows = snap[secao];
   if (pc.kind === "function") {
-    const f = rows.find((r) => r.schema === (pc.schema ?? "public") && r.name === pc.name && (pc.args === undefined || norm(r.args) === norm(pc.args)));
+    const f = rows.find((r) => r.schema === (pc.schema ?? "public") && r.name === pc.name && (pc.args === undefined || argsMatch(r.args, pc.args)));
     if (!f) return { ok: false, ausente: true, motivo: `função ${pc.name} não encontrada` };
     const def = norm(f.definition);
     for (const frag of pc.definitionContains ?? []) if (!def.includes(norm(frag))) return { ok: false, motivo: `definição de ${pc.name} sem o trecho esperado` };
