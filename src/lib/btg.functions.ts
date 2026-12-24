@@ -2,7 +2,7 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { PIX_KEY_TYPES, normalizePixKey } from "@/lib/asaas.functions";
+import { PIX_KEY_TYPES, assertPixKeyOfParty, normalizePixKey } from "@/lib/asaas.functions";
 import { isValidCNPJ, isValidCPF } from "@/lib/masks";
 
 /**
@@ -173,7 +173,7 @@ const priorRow = createServerOnlyFn(async (userId: string, table: "btg_charges" 
 });
 
 const loadParty = createServerOnlyFn(async (userId: string, type: "owner" | "provider", id: string) => {
-  const { data } = await (await adminDb()).from(type === "owner" ? "property_owners" : "service_providers").select("id, name, doc").eq("id", id).eq("account_owner_id", userId).maybeSingle();
+  const { data } = await (await adminDb()).from(type === "owner" ? "property_owners" : "service_providers").select("id, name, doc, pix_key, pix_key_type").eq("id", id).eq("account_owner_id", userId).maybeSingle();
   if (!data) throw new Error("Cadastro não encontrado.");
   return data;
 });
@@ -455,6 +455,7 @@ export const runCreateBtgTransfer = createServerOnlyFn(async (data: ReturnType<t
   const who = data.type === "BOLETO" ? null : await loadParty(userId, data.stakeholderType, data.stakeholderId);
   const doc = digits(who?.doc ?? "");
   if (who && !isValidCPF(doc) && !isValidCNPJ(doc)) throw new Error("Complete o CPF ou CNPJ no cadastro antes de pagar.");
+  if (who && data.type === "PIX") assertPixKeyOfParty(data.pixKeyType, data.pixKey, who);
   const btg = await import("@/lib/btg.server");
   const { ProviderError } = await import("@/lib/provider-http.server");
   const date = data.scheduleDate ?? today();
