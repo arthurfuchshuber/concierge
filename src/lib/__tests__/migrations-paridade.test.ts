@@ -63,3 +63,33 @@ describe("paridade de migrations (01.4)", () => {
     expect(JSON.stringify(s)).toBe(copia);
   });
 });
+
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+describe("paridade: consulta de catálogo e manifesto (01.4)", () => {
+  const root = join(__dirname, "../../..");
+  const sql = readFileSync(join(root, "tools/migrations/paridade-consulta-catalogo.sql"), "utf8").replace(/--[^\n]*/g, "");
+  const man = JSON.parse(readFileSync(join(root, "tools/migrations/paridade-manifesto.json"), "utf8"));
+  it("a consulta é um único SELECT, só leitura, sem comandos de escrita ou de sessão", () => {
+    expect(sql.trim().toUpperCase().startsWith("SELECT")).toBe(true);
+    expect(sql.trim().endsWith(";")).toBe(true);
+    expect(sql.trim().slice(0, -1).includes(";")).toBe(false);
+    const stripped = sql.replace(/'(?:[^']|'')*'/g, "''");
+    expect(stripped).not.toMatch(/\b(INSERT|UPDATE|DELETE|TRUNCATE|DROP|ALTER|CREATE|GRANT|REVOKE|COPY|DO|CALL|SET|EXECUTE|PERFORM)\b/i);
+  });
+  it("lê só catálogo e a lista de versões registradas (nenhuma tabela de negócio)", () => {
+    const stripped = sql.replace(/'(?:[^']|'')*'/g, "''");
+    const tabelas = [...stripped.matchAll(/\b(?:FROM|JOIN)\s+([a-z_.]+)/gi)].map((m) => m[1].toLowerCase());
+    for (const t of tabelas) expect(["pg_proc", "pg_namespace", "pg_trigger", "pg_class", "pg_constraint", "pg_indexes", "unnest", "aclexplode", "supabase_migrations.schema_migrations"]).toContain(t);
+  });
+  it("cada migration do manifesto tem arquivo canônico e cada seção consultada existe no contrato", () => {
+    const files = readdirSync(join(root, "supabase/migrations"));
+    for (const m of man.migrations) expect(files.some((f: string) => f.startsWith(m.version + "_"))).toBe(true);
+    for (const sec of ["functions", "triggers", "constraints", "indexes", "privileges"]) expect(sql).toContain(`'${sec}'`);
+    expect(existsSync(join(root, "tools/migrations/paridade.mjs"))).toBe(true);
+  });
+  it("o manifesto não antecipa a classificação (nenhum campo de estado)", () => {
+    expect(JSON.stringify(man)).not.toMatch(/"estado"|consistente|aplicada_sem_registro/);
+  });
+});

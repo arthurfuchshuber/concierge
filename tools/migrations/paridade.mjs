@@ -54,6 +54,7 @@ export function checkPostcondition(pc, snap) {
     const c = rows.find((r) => r.table === pc.table && r.name === pc.name);
     if (!c) return { ok: false, motivo: `constraint ${pc.name} não encontrada` };
     if (pc.definition !== undefined && norm(c.definition) !== norm(pc.definition)) return { ok: false, motivo: `definição da constraint ${pc.name} diverge` };
+    for (const frag of pc.definitionContains ?? []) if (!norm(c.definition).includes(norm(frag))) return { ok: false, motivo: `definição da constraint ${pc.name} sem o trecho esperado` };
     return { ok: true };
   }
   if (pc.kind === "index") {
@@ -94,6 +95,18 @@ export function classify({ manifest, files, registered, snapshot }) {
     if (registrada) { out.push({ ...base, estado: "drift", detalhe: ok > 0 ? "estado parcial" : "estado efetivo diverge", ...ev }); continue; }
     if (ok === 0) out.push({ ...base, estado: "nao_aplicada", detalhe: "nenhuma pós-condição confere", ...ev });
     else out.push({ ...base, estado: "inconclusivo", detalhe: "estado parcial sem registro", ...ev });
+  }
+  // objetos sem migration canônica correspondente (funções versionadas só no caminho Drizzle congelado): sem registro a conferir
+  for (const o of manifest.objects ?? []) {
+    const res = (o.postconditions ?? []).map((pc) => checkPostcondition(pc, snapshot ?? {}));
+    const ok = res.filter((r) => r.ok === true).length;
+    const bad = res.filter((r) => r.ok === false);
+    const unknown = res.filter((r) => r.ok === null);
+    const ev = { pos_condicoes: res.length, conferem: ok, divergem: bad.map((b) => b.motivo), desconhecidas: unknown.map((u) => u.motivo) };
+    let estado = "consistente";
+    if (res.length === 0 || unknown.length > 0) estado = "inconclusivo";
+    else if (bad.length > 0) estado = ok === 0 ? "ausente" : "drift";
+    out.push({ objeto: o.id, origem: o.origin ?? null, estado, ...ev });
   }
   // registrada, mas fora do manifesto: não some do relatório
   for (const v of regSet) if (!vistos.has(v) && manifest.reportRegisteredOutsideManifest === true) out.push({ version: v, arquivo: fileByVersion.get(v) ?? null, registrada: true, estado: "inconclusivo", detalhe: "registrada e fora do manifesto" });
