@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T17:36:25.677Z";
+export const GENERATED_AT = "2026-12-24T18:15:15.653Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2022,6 +2022,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2d68bada06b7e6fb69bc0bec0222c257"
   },
   {
+    "doc_key": "rule:closeWithReplicas",
+    "kind": "rule",
+    "title": "Regra — closeWithReplicas",
+    "content": "Fecha uma entrada e as cópias dela (M7.5.21). As cópias saem ANTES: se alguma falhar, a original continua ativa e\nvisível em Aprendizados, com erro, e basta repetir. Depois da original vem uma 2ª varredura: pega a cópia criada por\numa ampliação simultânea. A cópia criada depois dela é fechada pela própria ampliação, que relê a original no fim\n(`dropOrphanReplicas`). Assim, em qualquer ordem, não sobra cópia ativa sem a original.",
+    "source_path": "src/lib/guest-ai-learning/silent.server.ts",
+    "audience": [],
+    "content_hash": "6d480b5b9cb3186ab16e91deaded4c0d"
+  },
+  {
     "doc_key": "rule:clusterByProximity",
     "kind": "rule",
     "title": "Regra — clusterByProximity",
@@ -2758,6 +2767,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/ui/dropdown-menu.tsx",
     "audience": [],
     "content_hash": "4d1c13be94bccb971d44d33fad678b6d"
+  },
+  {
+    "doc_key": "rule:dropOrphanReplicas",
+    "kind": "rule",
+    "title": "Regra — dropOrphanReplicas",
+    "content": "A original pode ter sido desfeita enquanto as cópias eram criadas: sem original aprovada, nenhuma cópia fica. Falha de leitura é erro, nunca \"desfeita\".",
+    "source_path": "src/lib/guest-ai-learning/silent.server.ts",
+    "audience": [],
+    "content_hash": "95f805d330ea0b68a62a56e8bd0b2672"
   },
   {
     "doc_key": "rule:dropStaleAppShell",
