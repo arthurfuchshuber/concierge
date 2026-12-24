@@ -19,7 +19,7 @@
  *    = liberação não comprovada). Revogar = limpar as colunas. A liberação
  *    nunca supera os vetos da D9 (no-show, checkout, prazo), que são avaliados antes dela.
  */
-import { isCheckoutConfirmedStatus, isNoShowStatus, normalizeReservationStatus } from "@/lib/guest-ai/policy/status";
+import { isCheckoutConfirmedStatus, isNoShowStatus } from "@/lib/guest-ai/policy/status";
 import { parseHm, parseIsoDate } from "@/lib/guest-ai/policy/wall-clock";
 
 export interface ReservationRow {
@@ -134,9 +134,4 @@ export function deriveReservationFacts(res: ReservationRow | null, statusRows: A
     checkinCard: checkinRows.length > 0 ? { released, noShow } : null,
     manualReleaseSource: "guest_arrival_status.credentials_released_at",
   };
-}
-
-/** A reserva é elegível para fase/liberação? (status confirmado). */
-export function reservationIsValid(state: ReservationState): boolean {
-  return state.exists && normalizeReservationStatus(state.status) === "valid";
 }

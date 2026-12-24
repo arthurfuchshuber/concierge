@@ -179,12 +179,3 @@ export function resolveSenderIdentity(i: SenderIdentityInput): SenderIdentity {
 
   return { ...base, status: "resolved", validation: "validated", senderChannelId: candidate, source, listingId, primaryListingId, resolvedAt: i.now, reason: null };
 }
-
-/**
- * Revalidação imediatamente antes de um efeito (B3): se a identidade mudou entre a decisão e o
- * envio (ex.: preferência alterada), o resultado é inválido — nunca se envia pela identidade antiga.
- */
-export function revalidateSenderIdentity(decided: SenderIdentity, current: SenderIdentity): "unchanged" | "changed" | "not_resolved" {
-  if (decided.status !== "resolved" || current.status !== "resolved") return "not_resolved";
-  return decided.senderChannelId === current.senderChannelId && decided.primaryListingId === current.primaryListingId ? "unchanged" : "changed";
-}
