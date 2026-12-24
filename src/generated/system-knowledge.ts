@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T10:51:18.607Z";
+export const GENERATED_AT = "2026-12-24T11:02:34.523Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2470,6 +2470,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/policy/engine.ts",
     "audience": [],
     "content_hash": "36752224feb33beeebda769b12e945ae"
+  },
+  {
+    "doc_key": "rule:decideWait",
+    "kind": "rule",
+    "title": "Regra — decideWait",
+    "content": "Chamada em loop pelo worker: devolve até quando dormir ou que já pode gerar. Nunca passa de `first_lot_at + 20 s`,\nnunca estende duas vezes e ignora quantas mensagens novas chegaram (isso é problema da versão do lote, não do relógio).",
+    "source_path": "src/lib/guest-ai/adaptive-wait.ts",
+    "audience": [],
+    "content_hash": "7d1d185f3b84a8bb4573f5c519a5bc6f"
   },
   {
     "doc_key": "rule:DECISION_FORMAT_SPEC_V8",
@@ -4972,6 +4981,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-access.server.ts",
     "audience": [],
     "content_hash": "5001979538445ecb40a0362be0ecdae4"
+  },
+  {
+    "doc_key": "rule:LOT_BASE_MS",
+    "kind": "rule",
+    "title": "Regra — LOT_BASE_MS",
+    "content": "M7.5.18 — ESPERA ADAPTATIVA DO AIRBNB (decisão do titular de 24/12/2026: adaptativa, teto 20 s, só Airbnb). Puro.\n\nO LOTE junta as mensagens seguidas do hóspede que serão respondidas juntas. Origem imutável dos prazos:\n`first_lot_at` (chegada durável da 1ª mensagem do lote). Base = 12 s, teto absoluto = 20 s; o relógio nunca é\nreiniciado por mensagem nova. No fim da base há UMA extensão, até o teto, e só por sinal ESTRUTURAL (nunca lê\no texto do hóspede):\n - S1: outra mensagem do hóspede chegou no último terço da base (indício de digitação em curso);\n - S2: a própria mensagem-gatilho demorou mais de 8 s para chegar (T_recebimento − `inserted_at` do Airbnb):\n outras podem estar em trânsito. Ausente, ilegível, negativo, futuro, acima de 600 s ou exatamente 8 s ⇒ falso.\nO código só decide QUANDO gerar; o modelo continua decidindo O QUE dizer. O guia do hóspede não usa isto.",
+    "source_path": "src/lib/guest-ai/adaptive-wait.ts",
+    "audience": [],
+    "content_hash": "cfa632960b9de1c3cc4d485f41fd95de"
   },
   {
     "doc_key": "rule:MADRUGADA_END_MINUTES",
