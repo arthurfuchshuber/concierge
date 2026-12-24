@@ -28,13 +28,28 @@ function norm(s) {
 // pg_get_function_identity_arguments devolve os argumentos COM os nomes dos parâmetros (ex.: "_user_id uuid"). O manifesto pode
 // declarar a assinatura completa ("_user_id uuid") ou só os tipos ("uuid"); ambas as formas conferem com a mesma função.
 export function argsMatch(snapshotArgs, expected) {
-  const full = norm(snapshotArgs);
-  if (full === norm(expected)) return true;
-  const typesOnly = String(snapshotArgs ?? "")
-    .split(",")
-    .map((seg) => seg.trim().split(/\s+/).slice(1).join(" ") || seg.trim())
-    .join(", ");
-  return norm(typesOnly) === norm(expected);
+  const a = splitTop(snapshotArgs);
+  const e = splitTop(expected);
+  if (a.length !== e.length) return false;
+  // LIMITAÇÃO CONHECIDA: um tipo de várias palavras declarado só pela última palavra ("precision") coincide com "double precision"; o
+  // manifesto deve declarar o tipo completo ou a assinatura completa.
+  // por argumento: igual como está (tipo sozinho ou assinatura completa) OU igual depois de tirar o NOME do parâmetro (1º token).
+  // Tipos de várias palavras ("double precision") e com modificadores e vírgula interna ("numeric(10, 2)") ficam intactos.
+  return a.every((seg, i) => norm(seg) === norm(e[i]) || norm(seg.trim().split(/\s+/).slice(1).join(" ")) === norm(e[i]));
+}
+
+/** Separa por vírgula só no nível de topo (fora de parênteses). */
+function splitTop(str) {
+  const out = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of String(str ?? "")) {
+    if (ch === "(") depth++;
+    if (ch === ")") depth--;
+    if (ch === "," && depth === 0) { out.push(cur.trim()); cur = ""; } else cur += ch;
+  }
+  if (cur.trim() !== "" || out.length > 0) out.push(cur.trim());
+  return out;
 }
 
 /** Confere UMA pós-condição contra a fotografia: { ok: true|false|null, motivo }. null = não dá para saber. */
