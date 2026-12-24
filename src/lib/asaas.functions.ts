@@ -37,6 +37,22 @@ export function normalizePixKey(type: PixKeyType, raw: string): string | null {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v.toLowerCase() : null;
 }
 
+/**
+ * A chave Pix de um pagamento precisa ser a do cadastro de quem recebe (24/12/2026): CPF/CNPJ igual ao documento da ficha,
+ * os outros tipos iguais à chave salva nela. `key` já chega normalizada. Vale para o Asaas e para o BTG Pactual.
+ */
+export function assertPixKeyOfParty(type: PixKeyType, key: string, party: { doc: string | null; pix_key: string | null; pix_key_type: string | null }): void {
+  if (type === "CPF" || type === "CNPJ") {
+    if (digits(key) !== digits(party.doc ?? "")) throw new Error("A chave Pix informada não coincide com o CPF/CNPJ cadastrado na ficha.");
+    return;
+  }
+  const plain = (v: string) => (normalizePixKey(type, v) ?? v).toLowerCase().trim();
+  const saved = String(party.pix_key ?? "").trim();
+  // O tipo também confere: um CPF salvo na ficha tem 11 números e poderia passar por telefone de outra pessoa.
+  const sameType = !party.pix_key_type || party.pix_key_type === type;
+  if (!saved || !sameType || plain(key) !== plain(saved)) throw new Error("A chave Pix não confere com o cadastro deste proprietário/prestador. Atualize a chave na ficha antes de realizar o pagamento.");
+}
+
 export const parseCreateAsaasCharge = (raw: unknown) =>
   z
     .object({
@@ -100,7 +116,7 @@ const UNSURE = "O Asaas demorou a responder. Não repita o pedido: ele aparece n
 const loadParty = createServerOnlyFn(async (userId: string, type: "owner" | "provider", id: string) => {
   const { data } = await (await adminDb())
     .from(type === "owner" ? "property_owners" : "service_providers")
-    .select("id, name, doc, email, phone")
+    .select("id, name, doc, email, phone, pix_key, pix_key_type")
     .eq("id", id)
     .eq("account_owner_id", userId)
     .maybeSingle();
@@ -260,6 +276,7 @@ export const runCreateAsaasTransfer = createServerOnlyFn(async (data: ReturnType
   const { data: prior } = await db.from("asaas_transfers").select("id").eq("id", data.requestId).eq("account_owner_id", userId).maybeSingle();
   if (prior) return { transfer: transferView(await loadMovement(userId, "transfer", data.requestId)), replayed: true };
   const party = await loadParty(userId, data.stakeholderType, data.stakeholderId);
+  assertPixKeyOfParty(data.pixKeyType, data.pixKey, party);
   const asaas = await import("@/lib/asaas.server");
   const { ProviderError, providerMessage } = await import("@/lib/provider-http.server");
   const key = await asaas.requireAsaasKey(userId);
