@@ -1,0 +1,50 @@
+# GOV-MIGRATIONS-01.2 (decisão do titular, 23/12/2026): `supabase/migrations` é a única fonte canônica de migrations
+# e `drizzle/migrations` está CONGELADO. Este workflow é só ALERTA: nunca falha (exit 0) e não é check obrigatório.
+# Só passa a bloquear depois do ensaio P6 (fluxo do Lovable) validado e de decisão própria.
+# Não executa código do PR: apenas `git diff --name-status` entre a base e o HEAD.
+name: Congelamento do Drizzle (alerta)
+
+on:
+  pull_request:
+    paths:
+      - "drizzle/migrations/**"
+
+permissions:
+  contents: read
+
+jobs:
+  alerta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Listar mudanças em drizzle/migrations
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          saida=$(git diff --name-status --no-renames "$BASE_SHA" "$HEAD_SHA" -- drizzle/migrations)
+          if [ -z "$saida" ]; then echo "Sem mudanças em drizzle/migrations."; exit 0; fi
+          {
+            echo "## Alerta: drizzle/migrations está CONGELADO (GOV-MIGRATIONS-01.2)"
+            echo
+            echo "Novas migrations devem nascer em \`supabase/migrations\`. Isto é só um alerta; não bloqueia o PR."
+            echo
+            echo "| Tipo | Arquivo | Observação |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          while IFS=$'\t' read -r tipo arq; do
+            case "$tipo" in A) nome="ADIÇÃO";; M) nome="MODIFICAÇÃO";; D) nome="EXCLUSÃO";; *) nome="$tipo";; esac
+            obs="legado congelado: não deveria mudar"
+            case "$arq" in
+              drizzle/migrations/*.sql) [ "$tipo" = "A" ] && obs="NOVA migration no caminho congelado: mover para supabase/migrations";;
+              drizzle/migrations/meta/*) obs="diário do Drizzle (o Lovable grava aqui); tratar antes de qualquer bloqueio";;
+            esac
+            echo "| $nome | \`$arq\` | $obs |" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning file=$arq::drizzle/migrations está congelado (GOV-MIGRATIONS-01.2): $nome. $obs"
+          done <<< "$saida"
+          exit 0
