@@ -3,7 +3,7 @@
  * turno; consulta, pergunta, encaminhamento e pedido ainda pendente seguem como antes. Textos sintéticos.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BOOKING_NOTE_HOLD_DEADLINE_MS, bookingNoteStep, holdBookingNoteReply, type NoteRequestState } from "@/lib/booking-note-hold";
+import { BOOKING_NOTE_HOLD_DEADLINE_MS, BOOKING_NOTE_READ_MAX_MS, bookingNoteStep, holdBookingNoteReply, type NoteRequestState } from "@/lib/booking-note-hold";
 import { isBookingNoteTurn } from "@/lib/guest-ai/validation/booking-note";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import type { HistoryResult } from "@/lib/guest-ai/history";
@@ -54,6 +54,11 @@ describe("conferência antes da entrega", () => {
     expect(await holdBookingNoteReply(9e15, { readLinked: boom, readRequest: async () => ACCEPTED })).toBe("send");
     expect(await holdBookingNoteReply(9e15, { readLinked: async () => false, readRequest: boom })).toBe("send");
   });
+  it("N7b leitura que nunca volta ⇒ envia, não prende a resposta", async () => {
+    const never = () => new Promise<never>(() => {});
+    expect(await holdBookingNoteReply(9e15, { readLinked: never, readRequest: async () => ACCEPTED, readMaxMs: 20 })).toBe("send");
+    expect(await holdBookingNoteReply(9e15, { readLinked: async () => false, readRequest: never, readMaxMs: 20 })).toBe("send");
+  }, 2_000);
   it("N11 sem turno longo (prazo 0) ⇒ uma conferência só", async () => {
     expect(await hold(() => ({ request: PENDING }), 5_000, 0)).toEqual({ verdict: "send", reads: 1, t: 5_000 });
     expect((await hold(() => ({ request: ACCEPTED }), 5_000, 0)).verdict).toBe("silence");
@@ -62,7 +67,8 @@ describe("conferência antes da entrega", () => {
     expect(bookingNoteStep({ linked: true, request: INQUIRY })).toBe("silence");
   });
   it("o prazo cabe na requisição de 150 s com folga para a entrega", () => {
-    expect(BOOKING_NOTE_HOLD_DEADLINE_MS).toBeLessThanOrEqual(130_000);
+    // prazo + última leitura + 10 s de barreira e entrega
+    expect(BOOKING_NOTE_HOLD_DEADLINE_MS + BOOKING_NOTE_READ_MAX_MS + 10_000).toBeLessThan(150_000);
   });
 });
 

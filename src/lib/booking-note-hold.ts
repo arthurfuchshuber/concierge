@@ -13,6 +13,8 @@ import type { InquiryDetails } from "@/lib/guest-ai/types";
 /** Prazo contado do INÍCIO do turno; a requisição do turno tem 150 s (`dispatch_guest_ai_turn`). */
 export const BOOKING_NOTE_HOLD_DEADLINE_MS = 125_000;
 export const BOOKING_NOTE_HOLD_STEP_MS = 3_000;
+/** Uma conferência que não volta nesse tempo conta como falha de leitura (envia): o banco lento nunca prende a resposta. */
+export const BOOKING_NOTE_READ_MAX_MS = 5_000;
 
 export type NoteRequestState = Pick<InquiryDetails, "kind" | "isPendingApproval" | "requestOutcome"> | null;
 
@@ -30,6 +32,21 @@ export interface BookingNoteHoldDeps {
   readRequest: () => Promise<NoteRequestState>;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  readMaxMs?: number;
+}
+
+async function within<T>(ms: number, read: () => Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      read(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("read_timeout")), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Cada volta relê o estado. `deadlineAt` já vencido (ou fora do turno longo) ⇒ uma conferência só, sem espera. */
@@ -38,8 +55,10 @@ export async function holdBookingNoteReply(deadlineAt: number, d: BookingNoteHol
   const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   try {
     for (;;) {
-      const linked = await d.readLinked();
-      const step = bookingNoteStep({ linked, request: linked ? null : await d.readRequest() });
+      const step = await within(d.readMaxMs ?? BOOKING_NOTE_READ_MAX_MS, async () => {
+        const linked = await d.readLinked();
+        return bookingNoteStep({ linked, request: linked ? null : await d.readRequest() });
+      });
       if (step !== "wait") return step;
       if (now() + stepMs > deadlineAt) return "send";
       await sleep(stepMs);
