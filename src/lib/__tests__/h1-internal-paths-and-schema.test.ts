@@ -149,22 +149,30 @@ describe("H1 · núcleo do funil: quem chama runAdvanceArrival", () => {
 });
 
 describe("H1 · desvio repositório × produção nas regras de banco", () => {
-  const migrations = readdirSync(join(process.cwd(), "supabase/migrations"))
+  const supabaseFiles = readdirSync(join(process.cwd(), "supabase/migrations"))
     .filter((f) => f.endsWith(".sql"))
-    .sort()
-    .map((f) => read(`supabase/migrations/${f}`))
-    .join("\n");
+    .sort();
+  const readSupabase = (files: string[]) =>
+    files.map((f) => read(`supabase/migrations/${f}`)).join("\n");
+  const migrations = readSupabase(supabaseFiles);
   // GOV-MIGRATIONS-01.2 (decisão do titular, 23/12/2026): supabase/migrations é a ÚNICA fonte canônica;
   // drizzle/migrations está CONGELADO (legado só de leitura). Esta leitura dupla é TRANSITÓRIA e serve apenas
   // para reconhecer o histórico já versionado no Drizzle (0022 e 0027). Não é autorização para criar migrations
-  // por esse caminho (o alerta de CI próprio cuida disso). Os arquivos do Drizzle são posteriores aos do Supabase
-  // com essas funções (últimos do Supabase: 07/2026), então entram DEPOIS na ordem.
+  // por esse caminho (o alerta de CI próprio cuida disso).
+  // Ordem lógica da "última definição": migrations do Supabase anteriores ao congelamento, depois o legado do
+  // Drizzle (todo ele anterior ao congelamento), depois as do Supabase a partir do congelamento. Assim uma
+  // definição canônica futura SEMPRE prevalece sobre o legado, e o Drizzle nunca vira autoridade superior.
+  const FREEZE_VERSION = "20261223000000";
   const legacyDrizzle = readdirSync(join(process.cwd(), "drizzle/migrations"))
     .filter((f) => f.endsWith(".sql"))
     .sort()
     .map((f) => read(`drizzle/migrations/${f}`))
     .join("\n");
-  const migrationsDual = `${migrations}\n${legacyDrizzle}`;
+  const migrationsDual = [
+    readSupabase(supabaseFiles.filter((f) => f < FREEZE_VERSION)),
+    legacyDrizzle,
+    readSupabase(supabaseFiles.filter((f) => f >= FREEZE_VERSION)),
+  ].join("\n");
 
   // Q2/Q3 (07/12/2026): o gatilho existe em produção e protege cleaning_price_cents (src/lib/AGENTS.md, 05/12).
   it("DRIFT-02 · guard_cleaning_price_change está versionado numa migration (H4.1)", () => {
