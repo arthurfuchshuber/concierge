@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T23:20:42.625Z";
+export const GENERATED_AT = "2026-12-24T23:29:15.213Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5620,6 +5620,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/ops-extractor.server.ts",
     "audience": [],
     "content_hash": "92925546e06a5c10e3e408a3ef5108c8"
+  },
+  {
+    "doc_key": "rule:OPS_EXTRACTOR_MAX_MESSAGES",
+    "kind": "rule",
+    "title": "Regra — OPS_EXTRACTOR_MAX_MESSAGES",
+    "content": "Mensagens recentes que SEMPRE vão ao extrator. As anteriores entram também, enquanto couberem no teto de tamanho\n(M7.5.25): quem julga a entrada precisa das etapas de acesso ditas antes, que podem estar fora das últimas 14.",
+    "source_path": "src/lib/guest-ai/turn/ops-extractor.server.ts",
+    "audience": [],
+    "content_hash": "273719dceae4b9963eb15c5c8dc4e6e1"
   },
   {
     "doc_key": "rule:OPS_MODES",

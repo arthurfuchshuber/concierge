@@ -34,7 +34,10 @@ import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
 import type { StayPhase } from "@/lib/guest-ai/types";
 
-/** Mensagens recentes enviadas ao extrator (o turno corrente do hóspede + contexto curto). */
+/**
+ * Mensagens recentes que SEMPRE vão ao extrator. As anteriores entram também, enquanto couberem no teto de tamanho
+ * (M7.5.25): quem julga a entrada precisa das etapas de acesso ditas antes, que podem estar fora das últimas 14.
+ */
 export const OPS_EXTRACTOR_MAX_MESSAGES = 14;
 /** Teto de caracteres por mensagem no extrator (mensagens operacionais são curtas). */
 export const OPS_EXTRACTOR_MAX_CHARS = 700;
@@ -95,8 +98,13 @@ export const OPS_EXTRACTOR_SYSTEM = [
   "guestEtas: previsões de horário que o próprio hóspede informou nas mensagens atuais — chegada ao imóvel (card checkin) ou saída do imóvel (card checkout), no máximo uma por card. Cada item: {\"card\": \"checkin\"|\"checkout\", \"date\": \"AAAA-MM-DD\" (data no fuso do imóvel a que o horário se refere; normalmente a data de entrada ou de saída da reserva), \"time\": \"HH:MM\" (24 h), \"evidence\": [ids], \"quote\": \"trecho literal com o horário\"}.",
   "Use o horário de chegada/saída do imóvel, nunca o do voo. 'Por volta das 9', 'umas 9h' = 09:00. Chegada entre 00:00 e 04:59 pertence à noite da data de entrada. Sem horário explícito (só 'de manhã', 'cedo'), não declare previsão.",
   "milestoneAbstain: quando hospitalityMilestone for null, diga por quê com UM código: 'not_entry' (o hóspede falou de outra coisa que não entrada/saída), 'question_or_plan' (pergunta, plano ou intenção), 'access_unresolved' (acesso com problema ou com etapa pela frente), 'context_unclear' (não dá para ter certeza do que a frase significa) ou 'no_fact' (nada operacional). Com marco, null.",
+  "mensagens_anteriores_omitidas maior que zero: a conversa começou antes do que você vê. Se a conclusão depender do que falta, use 'context_unclear'.",
   "Na dúvida, não declare nada: hospitalityMilestone null, milestoneQuote null, guestEtas [] e milestoneAbstain com o motivo. Nunca invente ids, datas ou trechos.",
 ].join("\n");
+
+const utf8Length = (s: string): number => new TextEncoder().encode(s).length;
+/** Tamanho da leitura na mesma conta do teto: bytes UTF-8 do prompt + 200. */
+const opsExtractorInputSize = (user: string): number => utf8Length(OPS_EXTRACTOR_SYSTEM) + utf8Length(user) + 200;
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -143,13 +151,13 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string
   }
   if (currentRefs.length === 0) return null;
   const current = new Set(currentRefs);
-  const recent = h.entries.slice(-Math.max(OPS_EXTRACTOR_MAX_MESSAGES, currentRefs.length));
-  const messages = recent.map((e, i) => {
+  const render = (i: number) => {
+    const e = h.entries[i]!;
     // O leitor NUNCA perde uma mensagem inteira por causa de um número ou código: o varredor já devolve o texto
     // com só o segredo trocado por "[segredo removido]" (também no `ambiguous`, removido por precaução), e o
     // diálogo ao redor ("digitei … no cadeado", "agora consegui") fica intacto. Só `blocked` (chave privada ou
     // excesso de segredos) retém a mensagem inteira. A mensagem anterior entra como dica para o valor dividido.
-    const previous = i > 0 ? (recent[i - 1]!.text ?? "") : undefined;
+    const previous = i > 0 ? (h.entries[i - 1]!.text ?? "") : undefined;
     const scan = SECRET_SCRUBBER.scan(e.text ?? "", previous === undefined ? {} : { previous });
     const text =
       scan.status === "blocked" ? "[mensagem omitida]" : scan.text.slice(0, OPS_EXTRACTOR_MAX_CHARS);
@@ -164,17 +172,38 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string
       atual: current.has(e.ref),
       texto: text,
     };
-  });
-  const now = localParts(input.now, tz);
-  const payload = {
-    fuso_do_imovel: tz,
-    agora_no_imovel: now ? `${now.date} ${now.time}` : null,
-    fase_da_estadia: input.phase,
-    data_de_entrada: localDateOf(input.checkInAt, tz),
-    data_de_saida: localDateOf(input.checkOutAt, tz),
-    mensagens: messages,
   };
-  return { user: `Extraia os fatos operacionais em JSON.\n${JSON.stringify(payload)}`, currentRefs };
+  const now = localParts(input.now, tz);
+  const build = (messages: ReturnType<typeof render>[], omitted: number) => {
+    const payload = {
+      fuso_do_imovel: tz,
+      agora_no_imovel: now ? `${now.date} ${now.time}` : null,
+      fase_da_estadia: input.phase,
+      data_de_entrada: localDateOf(input.checkInAt, tz),
+      data_de_saida: localDateOf(input.checkOutAt, tz),
+      mensagens_anteriores_omitidas: omitted,
+      mensagens: messages,
+    };
+    return `Extraia os fatos operacionais em JSON.\n${JSON.stringify(payload)}`;
+  };
+  // As recentes entram sempre. Das anteriores, primeiro as da equipe (é nelas que estão as etapas de acesso) e depois
+  // as do hóspede, da mais nova para a mais antiga, enquanto couberem no teto. O que ficar de fora é DITO ao leitor.
+  const firstRecent = Math.max(0, h.entries.length - Math.max(OPS_EXTRACTOR_MAX_MESSAGES, currentRefs.length));
+  const picked = new Map<number, ReturnType<typeof render>>();
+  for (let i = firstRecent; i < h.entries.length; i += 1) picked.set(i, render(i));
+  let room = OPS_EXTRACTOR_MAX_INPUT_TOKENS - opsExtractorInputSize(build([...picked.values()], h.entries.length));
+  const older = Array.from({ length: firstRecent }, (_, i) => firstRecent - 1 - i);
+  const isGuest = (i: number) => h.entries[i]!.speaker === "guest";
+  for (const i of [...older.filter((i) => !isGuest(i)), ...older.filter(isGuest)]) {
+    if (room < 130) break; // nem uma mensagem de uma palavra cabe mais
+    const m = render(i);
+    const size = utf8Length(JSON.stringify(m)) + 1;
+    if (size > room) continue;
+    room -= size;
+    picked.set(i, m);
+  }
+  const messages = [...picked.entries()].sort(([a], [b]) => a - b).map(([, m]) => m);
+  return { user: build(messages, h.entries.length - messages.length), currentRefs };
 }
 
 /** Valida a saída do modelo e devolve só sinais bem formados que citam mensagens atuais do hóspede. */
@@ -247,7 +276,7 @@ export async function readOpsSignals(
     const modelId = deps.modelId ?? GUEST_AI_RESERVE_MODEL;
     const spec = modelSpec(modelId);
     if (!spec) return none("reader_budget");
-    const inputTokens = new TextEncoder().encode(OPS_EXTRACTOR_SYSTEM + built.user).length + 200;
+    const inputTokens = opsExtractorInputSize(built.user);
     if (inputTokens > OPS_EXTRACTOR_MAX_INPUT_TOKENS) return none("reader_budget");
     if (!Number.isFinite(estimateCostUsd(spec, inputTokens, OPS_EXTRACTOR_MAX_OUTPUT_TOKENS))) return none("reader_budget");
     const timeoutMs = opsExtractorTimeoutMs(input.remainingMs());
