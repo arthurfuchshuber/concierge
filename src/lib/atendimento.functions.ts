@@ -828,18 +828,24 @@ async function learningOrigins(rows: Array<Row>): Promise<Map<string, { text: st
   return out;
 }
 
-/** Aprovar · Só Desta Vez (recusa pontual) · Desfazer (revogar). Permissão conferida pela própria RPC. */
+/** Aprovar · Só Desta Vez (recusa pontual) · Desfazer (revoga também as cópias nos outros imóveis). Permissão conferida no servidor. */
 export const reviewLearning = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: uuid, action: z.enum(["approve", "reject", "revoke"]) }).parse(d))
   .handler(async ({ data, context }): Promise<{ status: string }> => {
-    const note = data.action === "reject" ? "Só desta vez" : data.action === "revoke" ? "Desfeito pela equipe" : "Aprovado em Aprendizados";
-    const { data: st, error } = await context.supabase.rpc("guest_ai_learning_review", { p_id: data.id, p_action: data.action, p_note: note });
-    if (error) {
-      const m = String(error.message ?? "");
+    const { decideLearning } = await import("@/lib/guest-ai-learning/silent.server");
+    try {
+      const status = await decideLearning({ entryId: data.id, userId: context.userId, action: data.action }, async (action) => {
+        const note = action === "reject" ? "Só desta vez" : "Aprovado em Aprendizados";
+        const { data: st, error } = await context.supabase.rpc("guest_ai_learning_review", { p_id: data.id, p_action: action, p_note: note });
+        if (error) throw new Error(String(error.message ?? ""));
+        return String(st);
+      });
+      return { status };
+    } catch (e) {
+      const m = e instanceof Error ? e.message : "";
       throw new Error(m.includes("not_authorized") ? "Só o titular ou quem treina a IA pode decidir aprendizados." : "Não foi possível concluir.");
     }
-    return { status: String(st) };
   });
 
 /** Editar o texto de um aprendizado ainda pendente (mesma permissão de aprovar). */
