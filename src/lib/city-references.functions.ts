@@ -245,6 +245,11 @@ export const runGenerateCityReferences = createServerOnlyFn(async (data: ReturnT
         _property_id: data.propertyId,
       });
       if (!canAccess) throw new Error("Você não tem acesso a esta residência.");
+      // Ver o imóvel não basta para GRAVAR no guia: a tela só esconde o botão de quem
+      // não tem escrita no editor; aqui o servidor aplica a mesma permissão do editor
+      // de guias antes de gravar recomendações que o hóspede lê (24/12/2026, segurança).
+      const { enforce } = await import("@/lib/permissions/permission.enforce.server");
+      await enforce(context.userId, "imoveis.editor.write", { propertyId: data.propertyId, operation: "city_references.generate" });
     }
     const { assertFeature } = await import("@/lib/plan-guard.server");
     await assertFeature(context.supabase, context.userId, "autoImport", { propertyId: data.propertyId ?? null });
