@@ -312,7 +312,7 @@ Fechamento da H3-b (17/12, parecer do GPT: sem defeito material, com ressalvas):
 | GOV-1 | Merge automático de fase concluída e aprovada | homologado | PR #352, `14a0eb1`. Confirmada pelo GPT em 16/12 |
 | GOV-2 | Limpeza completa ao concluir cada fase | homologado | PR #353. Auditoria das IAs (24/12): remoção só com zero consumidor comprovado (código, testes, scripts, geração e contratos externos), em PR próprio, com a suíte completa verde e sem mudar comportamento. |
 | GOV-3..5 | Regras de operação estabelecidas | homologado | [45.90] |
-| GOV-6 | Auditoria e não repúdio | não iniciado | → M5 |
+| GOV-6 | Auditoria e não repúdio | não iniciado | → M5. **Perguntas abertas (24/12, da M7.5.21):** (a) distinguir, no aprendizado, a fala do anfitrião escrita no Airbnb da mensagem enviada por chave de API; hoje as duas podem ensinar o imóvel da conversa, e mudar isso exige decisão do titular; (b) recuperação do evento de histórico de aprendizado quando a gravação falha |
 | GOV-7 | Este documento como fonte única do planejamento | executado | PR #432 |
 | GOV-8 | Protocolo de atualização do escopo pelo GPT (bloco padronizado, seção 0 item 9) | homologado | Pedido do titular de 16/12 19:51 UTC; GPT aceitou o protocolo em (31) (12) (7). O GPT propôs o id G-ESCOPO-01; foi registrado como GOV-8 para seguir a numeração existente |
 | CSI | Ciclo semanal de inteligência de incidentes | não iniciado | Criado em [30.12]; nenhuma consolidação produzida. A M7.5 é a primeira |

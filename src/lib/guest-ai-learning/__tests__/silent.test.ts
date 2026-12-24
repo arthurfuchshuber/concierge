@@ -162,6 +162,49 @@ describe("governança por exceção: desfazer, escopo e mensagem apagada", () =>
     const revoked = a.t.guest_ai_learning_events!.filter((e) => e["status"] === "revoked").map((e) => String(e["entry_id"])).sort();
     expect(revoked).toEqual(a.t.guest_ai_learning_entries!.map((e) => String(e["id"])).sort());
   });
+  it("Desfazer no meio de uma ampliação ⇒ em qualquer ponto, nenhuma cópia sobra ativa", async () => {
+    // a ampliação para a conta cria 2 cópias; o Desfazer entra antes da 1ª, entre as duas ou depois da 2ª
+    for (const at of [0, 1, 2]) {
+      const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
+      await run(a, { fatos: [COLETA] });
+      let made = 0;
+      const undo = () => undoLearning({ entryId: "e1", userId: "staff" }, { admin: a });
+      const propose = async (c: Parameters<typeof proposeLearningCandidate>[0]) => {
+        if (made === at) await undo();
+        const r = await proposeLearningCandidate(c, { db: a as never });
+        made += 1;
+        if (made === 2 && at === 2) await undo();
+        return r;
+      };
+      await expect(setLearningScope({ entryId: "e1", userId: "staff", scope: "account" }, { admin: a, propose })).rejects.toThrow("invalid_transition");
+      expect(made).toBe(2);
+      expect(a.t.guest_ai_learning_entries!.filter((e) => ["approved", "pending"].includes(String(e["status"])))).toEqual([]);
+    }
+  });
+  it("ampliação que entra durante o Desfazer ⇒ a 2ª varredura fecha a cópia nova", async () => {
+    const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
+    await run(a, { fatos: [COLETA] });
+    const from = a.from;
+    let injected = false;
+    // a cópia nasce logo antes de a original ser revogada, já depois da 1ª varredura
+    const racing = {
+      ...a,
+      from: (table: string) => {
+        const q = from(table) as { update: (p: unknown) => unknown };
+        const { update } = q;
+        q.update = (p) => {
+          if (!injected) {
+            injected = true;
+            a.t.guest_ai_learning_entries!.push({ id: "corrida", owner_id: "dono", property_id: "p2", status: "approved", evidence_refs: ["replica:e1"] });
+          }
+          return update(p);
+        };
+        return q;
+      },
+    };
+    expect(await undoLearning({ entryId: "e1", userId: "staff" }, { admin: racing as never })).toBe(2);
+    expect(a.t.guest_ai_learning_entries!.every((e) => e["status"] === "revoked")).toBe(true);
+  });
   it.each(["city", "account"] as const)("ampliar para '%s' sem permissão é recusado e não cria cópia", async (scope) => {
     const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
     await run(a, { fatos: [COLETA] });

@@ -117,11 +117,14 @@ async function closeReplicas(admin: Admin, entryId: string, userId: string, note
 
 /**
  * Fecha uma entrada e as cópias dela (M7.5.21). As cópias saem ANTES: se alguma falhar, a original continua ativa e
- * visível em Aprendizados, com erro, e basta repetir. Nunca sobra cópia ativa sem a original à vista.
+ * visível em Aprendizados, com erro, e basta repetir. Depois da original vem uma 2ª varredura: pega a cópia criada por
+ * uma ampliação simultânea. A cópia criada depois dela é fechada pela própria ampliação, que relê a original no fim
+ * (`setLearningScope`). Assim, em qualquer ordem, não sobra cópia ativa sem a original.
  */
 async function closeWithReplicas(admin: Admin, e: LiveEntry, userId: string, note: string, now: Date): Promise<number> {
-  const n = await closeReplicas(admin, e.id, userId, note, now);
-  return n + ((await closeEntry(admin, e, userId, note, now)) ? 1 : 0);
+  let n = await closeReplicas(admin, e.id, userId, note, now);
+  if (await closeEntry(admin, e, userId, note, now)) n += 1;
+  return n + (await closeReplicas(admin, e.id, userId, note, now));
 }
 
 const propRef = (p: Record<string, unknown>): PropertyRef => ({
@@ -391,6 +394,14 @@ export async function setLearningScope(
   const now = (deps.now ?? (() => new Date()))();
   const removed = await closeReplicas(admin, String(e.id), input.userId, `Escopo ajustado: ${input.scope}`, now);
   const replicated = await replicate(admin, e, input.scope, input.userId, deps);
+  if (input.scope !== "property") {
+    // a original pode ter sido desfeita enquanto as cópias eram criadas: sem original aprovada, nenhuma cópia fica
+    const { data: still } = await admin.from("guest_ai_learning_entries").select("id, status").eq("id", input.entryId).maybeSingle();
+    if (still?.status !== "approved") {
+      await closeReplicas(admin, String(e.id), input.userId, UNDO_NOTE, now);
+      throw new Error("invalid_transition");
+    }
+  }
   return { removed, replicated };
 }
 
