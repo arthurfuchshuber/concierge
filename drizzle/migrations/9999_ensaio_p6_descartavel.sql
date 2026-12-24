@@ -1,0 +1,1 @@
+-- ENSAIO P6 DESCARTAVEL: nao e migration real, nunca sera mergeado nem aplicado.

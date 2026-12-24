@@ -218,6 +218,13 @@
       "when": 1796689163246,
       "tag": "0030_guard_cleaning_price_on_insert",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796775563246,
+      "tag": "9999_ensaio_p6_descartavel",
+      "breakpoints": true
     }
   ]
 }
