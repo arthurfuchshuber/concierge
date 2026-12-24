@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T18:06:50.389Z";
+export const GENERATED_AT = "2026-12-24T18:14:14.835Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7368,6 +7368,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fc3455ea066db08db7959810ba0a6ecd"
   },
   {
+    "doc_key": "rule:requestWithinOfficialHours",
+    "kind": "rule",
+    "title": "Regra — requestWithinOfficialHours",
+    "content": "M7.5.19 (P0a, 24/12/2026): guarda temporal no ponto de execução. Horário pedido DENTRO do oficial não é exceção:\nsaída até o checkout oficial (inclusive) ou entrada a partir do check-in oficial (inclusive). Pedido explícito de\nflexibilidade (\"mais tarde\", \"mais cedo\", \"antecipar\"...) preserva o comportamento atual; horário ausente,\ninválido ou oficial ausente NUNCA conclui nada (nenhum horário é inventado): devolve false.",
+    "source_path": "src/lib/guest-ai-decision.ts",
+    "audience": [],
+    "content_hash": "3fc5c9add25ca3399023255fa276a3bc"
+  },
+  {
     "doc_key": "rule:requireAccess",
     "kind": "rule",
     "title": "Regra — requireAccess",
@@ -10752,7 +10761,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0cf2f061232dd443df05df1055a308ab"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4659",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4263",
+    "kind": "rule",
+    "title": "Regra em guest-ai-decision.server.ts",
+    "content": "M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre\ncartão se a leitura COM os horários oficiais do imóvel também achar o pedido; a leitura lexical sozinha não tem\nautoridade para abrir decisão de estadia.",
+    "source_path": "src/lib/guest-ai-decision.server.ts",
+    "audience": [],
+    "content_hash": "f5dcff2081935467c1414bb4c1e2a1d2"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5012",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md\nPilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.",
