@@ -76,8 +76,6 @@ export const OPS_REFUSAL_CODES = [
   // acesso destravado no dia da entrada (14/11 · bastidores): exige o dia do check-in e o suporte de acesso antes
   "not_checkin_day",
   "access_context_missing",
-  // a frase citada só fala de chegada ou de caminho (portão, garagem…), não de entrada (M7.5.25, 24/12/2026)
-  "arrival_not_entry",
   "not_checkout_day",
   "early_departure_not_certain",
   // late checkout concedido pela equipe (G2c)
@@ -177,9 +175,6 @@ export interface OpsReservationState {
   checkoutDate: string | null;
 }
 
-/** Caminho que pediu a baixa de entrada: a IA (marco declarado) ou um fato reconhecido na conversa. */
-export type OpsEntryPath = "ai_milestone" | "staff_assisted" | "access_resolved" | "inside_use";
-
 /** Resultado da política para UM sinal (registrado em auditoria). */
 export interface OpsEvaluation {
   action: OpsAction;
@@ -194,6 +189,4 @@ export interface OpsEvaluation {
   madrugada: boolean;
   /** Estado do card antes (foto para auditoria e para o futuro "Desfazer"). */
   cardBefore: OpsCardState | null;
-  /** Só em `checkin_done`. */
-  entryPath?: OpsEntryPath;
 }

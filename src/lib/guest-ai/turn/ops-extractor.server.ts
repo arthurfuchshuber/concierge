@@ -13,7 +13,7 @@
  *  - roda em paralelo com a resposta e NÃO depende dela dar certo;
  *  - devolve só o formato que a política determinística já conhece (`hospitalityMilestone`, `milestoneQuote`,
  *    `guestEtas`). Quem decide se algo acontece continua sendo `ops/policy.ts` (evidência do hóspede no turno
- *    corrente, trecho literal, barreira léxica, datas e limites oficiais) — na dúvida, recusa.
+ *    corrente, trecho literal, datas e limites oficiais) — na dúvida, recusa. Se houve ENTRADA, quem julga é a IA.
  *
  * Nunca lança: qualquer falha (prazo, rede, JSON inválido, orçamento) vira `null` (sem sinal).
  */
@@ -89,12 +89,12 @@ export const OPS_EXTRACTOR_SYSTEM = [
   "Você lê a conversa entre o hóspede e a equipe de uma hospedagem e extrai SOMENTE fatos operacionais ditos pelo HÓSPEDE nas mensagens marcadas como atuais (atual=true).",
   "Não escreva resposta ao hóspede. Devolva estritamente um objeto JSON com as chaves hospitalityMilestone, milestoneQuote, milestoneAbstain e guestEtas.",
   "Trechos '[segredo removido]' são códigos ocultados por segurança: leia o diálogo normalmente (quem digitou, quem explicou, se funcionou).",
-  "ACESSO DESTRAVADO = ENTRADA: quando as mensagens anteriores mostram suporte de acesso (senha, código, cadeado, cofre, chave, porta) e o hóspede relata, como fato já consumado, que destravou ('agora consegui', 'abriu', 'deu certo', 'já peguei a chave'), isso é checkin_confirmed (copie o trecho literal do hóspede). Relato de que ainda NÃO funciona, pergunta ou plano não é marco.",
-  "hospitalityMilestone: só quando o hóspede afirma, como fato já consumado, que ENTROU no imóvel (kind checkin_confirmed: 'já entramos', 'chegamos e estamos no apartamento') ou que SAIU (kind checkout_confirmed: 'já saímos', 'deixamos as chaves', 'check-out feito'). Pergunta, plano, previsão ou intenção ('vamos sair às 9', 'onde deixo a chave?') NÃO é marco. Formato: {\"kind\": \"checkin_confirmed\"|\"checkout_confirmed\", \"evidence\": [ids das mensagens atuais do hóspede]} ou null.",
-  "milestoneQuote: com marco, copie o trecho LITERAL (exatamente como escrito) da mensagem do hóspede que confirma; sem marco, null.",
+  "ENTRADA é o hóspede já estar dentro da acomodação. Julgue pela conversa inteira, em qualquer idioma, e pelo caminho daquele imóvel que as mensagens mostram: pode haver portaria, chave, garagem, bloco, andar e porta. Nenhuma frase vale sozinha: a mesma fala confirma a entrada quando era a última etapa ou quando mostra o hóspede já usando a acomodação, e não confirma quando ele está a caminho, chegou ao local ou ainda tem etapa pela frente. Uma pergunta ou reclamação de quem já está dentro também mostra a entrada.",
+  "hospitalityMilestone: checkin_confirmed quando você concluir que ele ENTROU; checkout_confirmed quando ele disser, como fato já consumado, que SAIU (deixou as chaves, fez o check-out). Pergunta, plano, previsão ou intenção de entrar ou sair NÃO é marco. Formato: {\"kind\": \"checkin_confirmed\"|\"checkout_confirmed\", \"evidence\": [ids das mensagens atuais do hóspede]} ou null.",
+  "milestoneQuote: com marco, copie o trecho LITERAL (exatamente como escrito) da mensagem atual do hóspede em que você se apoiou; sem marco, null.",
   "guestEtas: previsões de horário que o próprio hóspede informou nas mensagens atuais — chegada ao imóvel (card checkin) ou saída do imóvel (card checkout), no máximo uma por card. Cada item: {\"card\": \"checkin\"|\"checkout\", \"date\": \"AAAA-MM-DD\" (data no fuso do imóvel a que o horário se refere; normalmente a data de entrada ou de saída da reserva), \"time\": \"HH:MM\" (24 h), \"evidence\": [ids], \"quote\": \"trecho literal com o horário\"}.",
   "Use o horário de chegada/saída do imóvel, nunca o do voo. 'Por volta das 9', 'umas 9h' = 09:00. Chegada entre 00:00 e 04:59 pertence à noite da data de entrada. Sem horário explícito (só 'de manhã', 'cedo'), não declare previsão.",
-  "milestoneAbstain: quando hospitalityMilestone for null, diga por quê com UM código: 'not_entry' (o hóspede falou de outra coisa que não entrada/saída), 'question_or_plan' (pergunta, plano ou intenção), 'access_unresolved' (acesso ainda com problema), 'context_unclear' (não dá para ter certeza do que a frase significa) ou 'no_fact' (nada operacional). Com marco, null.",
+  "milestoneAbstain: quando hospitalityMilestone for null, diga por quê com UM código: 'not_entry' (o hóspede falou de outra coisa que não entrada/saída), 'question_or_plan' (pergunta, plano ou intenção), 'access_unresolved' (acesso com problema ou com etapa pela frente), 'context_unclear' (não dá para ter certeza do que a frase significa) ou 'no_fact' (nada operacional). Com marco, null.",
   "Na dúvida, não declare nada: hospitalityMilestone null, milestoneQuote null, guestEtas [] e milestoneAbstain com o motivo. Nunca invente ids, datas ou trechos.",
 ].join("\n");
 

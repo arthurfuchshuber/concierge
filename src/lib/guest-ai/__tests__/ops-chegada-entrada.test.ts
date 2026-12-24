@@ -1,7 +1,7 @@
 /**
- * CHEGOU NÃO É ENTROU, também no card (M7.5.25; decisão do titular de 24/12/2026, substitui a de 03/12/2026).
- * Aviso de chegada e etapa do caminho nunca baixam o check-in, nem pelo código nem pela entrada declarada pela IA.
- * Caso real: "Em 8min chegamos" baixou o card 6 minutos antes de a pessoa chegar.
+ * QUEM JULGA A ENTRADA É A IA (M7.5.25; decisões do titular de 24/12/2026). Nenhuma frase, sozinha, confirma ou barra o
+ * check-in: a IA lê a conversa e as etapas de acesso daquele imóvel. O código confere só fatos (mensagem do hóspede no
+ * turno, trecho literal, reserva, horário e card).
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -12,42 +12,37 @@ import {
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import { v5 } from "./helpers/b23-chain";
 
-type Row = { speaker: "guest" | "team" | "legacy_ai" | "system"; text: string; at: string };
-const entries = (rows: Row[]): OpsHistoryEntry[] =>
-  rows.map((r, i) => ({
-    ref: `hist:${r.speaker}:h${i + 1}`,
-    messageId: `m${i + 1}`,
-    speaker: r.speaker,
-    text: r.text,
-    at: r.at,
-  }));
-
 const noMilestone = {
   ...(v5() as unknown as ModelDecision),
   hospitalityMilestone: null,
   milestoneQuote: null,
   guestEtas: [],
 } as ModelDecision;
-const BASE: Row[] = [
-  {
-    speaker: "system",
-    text: "Sua entrada estará liberada a partir de 15:00.",
-    at: "2026-11-25T11:00:00Z",
-  },
-];
-// 25/11 20:39 em São Paulo (check-in 15:00)
-const NOW = new Date("2026-11-25T23:39:30Z");
-const input = (rows: Row[], over: Partial<OpsPolicyInput> = {}): OpsPolicyInput => ({
-  decision: noMilestone,
-  history: entries([...BASE, ...rows]),
+const declares = (quote: string): ModelDecision => ({
+  ...noMilestone,
+  hospitalityMilestone: { kind: "checkin_confirmed", evidence: ["hist:guest:h3"] },
+  milestoneQuote: quote,
+});
+
+/** A equipe liberou o acesso antes: contexto em que os antigos detectores davam a baixa sozinhos. */
+const history = (text: string): OpsHistoryEntry[] =>
+  [
+    { speaker: "guest", text: "Chegamos, mas a senha não funciona", at: "2026-12-24T20:30:00Z" },
+    { speaker: "team", text: "Aberto, podem seguir", at: "2026-12-24T20:35:00Z" },
+    { speaker: "guest", text, at: "2026-12-24T20:40:00Z" },
+  ].map((r, i) => ({ ...r, ref: `hist:${r.speaker}:h${i + 1}`, messageId: `m${i + 1}` }));
+
+const input = (text: string, decision: ModelDecision): OpsPolicyInput => ({
+  decision,
+  history: history(text),
   phase: "in_stay",
   timezone: "America/Sao_Paulo",
-  now: NOW,
+  now: new Date("2026-12-24T20:41:00Z"),
   reservation: {
     id: "r1",
     status: "confirmed",
-    checkinDate: "2026-11-25",
-    checkoutDate: "2026-11-27",
+    checkinDate: "2026-12-24",
+    checkoutDate: "2026-12-26",
   },
   conversation: {
     status: "ai",
@@ -65,140 +60,44 @@ const input = (rows: Row[], over: Partial<OpsPolicyInput> = {}): OpsPolicyInput 
     checkoutTimeMin: null,
   },
   defaultHandoffReason: "PADRAO",
-  ...over,
-});
-const g = (text: string, at = "2026-11-25T23:39:00Z"): Row => ({ speaker: "guest", text, at });
-
-const declares = (quote: string, ref = "hist:guest:h2"): ModelDecision =>
-  ({
-    ...noMilestone,
-    hospitalityMilestone: { kind: "checkin_confirmed", evidence: [ref] },
-    milestoneQuote: quote,
-  }) as ModelDecision;
-
-const NOT_ENTRY = [
-  "Em 8min chegamos :)",
-  "Chegamos em 10 minutos",
-  "Amanhã chegamos cedo",
-  "Chegamos",
-  "Cheguei",
-  "Boa noite! Acabamos de chegar 😊",
-  "Já estamos aqui",
-  "Estou na frente",
-  "Chegamos na garagem",
-  "Entrei na garagem",
-  "Já estamos no condomínio",
-  "Peguei o controle e entrei na garagem",
-  "Consegui abrir o portão",
-  "Chegamos, estamos meio perdidos",
-  "Llegamos en 10 min",
-  "We are here",
-];
-
-describe("chegada e caminho não confirmam o check-in", () => {
-  it.each(NOT_ENTRY)("%j sem marco da IA ⇒ nenhuma baixa", (t) => {
-    expect(evaluateOpsSignals(input([g(t)])).filter((e) => e.outcome === "would_apply")).toEqual(
-      [],
-    );
-  });
-
-  it.each(NOT_ENTRY)("%j com a entrada declarada pela IA ⇒ uma só recusa", (t) => {
-    expect(evaluateOpsSignals(input([g(t)], { decision: declares(t) }))).toEqual([
-      expect.objectContaining({
-        action: "checkin_done",
-        outcome: "refused",
-        // "amanhã" já para na trava de futuro, antes do veto
-        code: expect.stringMatching(/^(arrival_not_entry|lexical_future)$/),
-        entryPath: "ai_milestone",
-      }),
-    ]);
-  });
-
-  it("depois de suporte, abrir só o portão não é entrar", () => {
-    const rows = [
-      g("A senha do portão não funciona", "2026-11-25T23:30:00Z"),
-      {
-        speaker: "legacy_ai" as const,
-        text: "Tente o código do portão de novo.",
-        at: "2026-11-25T23:31:00Z",
-      },
-      g("Consegui abrir o portão"),
-    ];
-    expect(evaluateOpsSignals(input(rows))).toEqual([
-      expect.objectContaining({
-        outcome: "refused",
-        code: "arrival_not_entry",
-        entryPath: "access_resolved",
-      }),
-    ]);
-  });
 });
 
-describe("entrada de verdade continua baixando o card", () => {
+describe("a entrada só é confirmada pelo julgamento da IA", () => {
   it.each([
+    "Em 8min chegamos :)",
+    "Chegamos",
+    "Já peguei a chave",
+    "Deu certo, obrigada",
+    "Consegui",
+    "Entrei na garagem",
     "Já entramos",
-    "Chegamos e já estamos instalados",
-    "Chegamos e estamos no apartamento",
-    "Abrimos o portão e já entramos",
-    "We're here, inside",
-    "입실하였습니다",
-  ])("%j declarada pela IA ⇒ would_apply", (t) => {
-    expect(evaluateOpsSignals(input([g(t)], { decision: declares(t) }))).toEqual([
-      expect.objectContaining({
-        action: "checkin_done",
-        outcome: "would_apply",
-        code: null,
-        entryPath: "ai_milestone",
-      }),
+    "O sofá-cama do quarto está quebrado",
+  ])("%j sem a IA declarar ⇒ o código não baixa nem recusa nada", (t) => {
+    expect(evaluateOpsSignals(input(t, noMilestone))).toEqual([]);
+  });
+
+  it.each([
+    // recusados pela trava de palavras em produção, embora a IA tivesse declarado a entrada
+    "저희는 입실하였습니다 그런데 거실에는 에어컨이 없나요?",
+    "Já estou na casa, quando saio e volto tem que desativar o alarme?",
+    "chegamos tarde e não consegui avisar ontem, mas chegamos e deu tudo certo",
+    "Consegui acessá-lo, sem dúvidas até o momento.",
+    // última etapa do caminho, segundo a conversa
+    "Já peguei a chave",
+    "Wir sind drin, danke",
+  ])("%j com a IA declarando ⇒ baixa, em qualquer idioma e sem trava de palavra", (t) => {
+    expect(evaluateOpsSignals(input(t, declares(t)))).toEqual([
+      expect.objectContaining({ action: "checkin_done", outcome: "would_apply", evidenceMessageId: "m3" }),
     ]);
   });
 
-  it.each(["Já entramos", "O chuveiro não esquenta"])("%j sem marco da IA ⇒ uso interno", (t) => {
-    expect(evaluateOpsSignals(input([g(t)]))).toEqual([
-      expect.objectContaining({ outcome: "would_apply", entryPath: "inside_use" }),
-    ]);
-  });
-
-  it.each(["Conseguimos", "Deu certo", "Já peguei a chave"])(
-    "%j depois de suporte de acesso ⇒ regra de 10/11 mantida",
-    (t) => {
-      const rows = [
-        g("A senha do cadeado não funciona", "2026-11-25T23:30:00Z"),
-        {
-          speaker: "legacy_ai" as const,
-          text: "Tente de novo o cadeado.",
-          at: "2026-11-25T23:31:00Z",
-        },
-        g(t),
-      ];
-      expect(evaluateOpsSignals(input(rows))).toEqual([
-        expect.objectContaining({ outcome: "would_apply", entryPath: "access_resolved" }),
-      ]);
-    },
-  );
-
-  it("chegada + liberação da equipe + resposta ⇒ entrada assistida mantida", () => {
-    const rows = [
-      g("Chegamos", "2026-11-25T23:30:00Z"),
-      { speaker: "team" as const, text: "Aberto, podem entrar", at: "2026-11-25T23:32:00Z" },
-      g("Perfeito, obrigado"),
-    ];
-    expect(evaluateOpsSignals(input(rows))).toEqual([
-      expect.objectContaining({ outcome: "would_apply", entryPath: "staff_assisted" }),
-    ]);
-  });
-
-  it("a IA citou só a chegada, mas a conversa prova a entrada ⇒ uma ação, pela prova", () => {
+  it("o fato continua conferido: trecho inventado, reserva cancelada e fora da estadia recusam", () => {
+    const base = input("Chegamos", declares("Já entramos"));
+    expect(evaluateOpsSignals(base)[0]).toMatchObject({ code: "quote_not_in_message" });
+    const ok = input("Já entramos", declares("Já entramos"));
     expect(
-      evaluateOpsSignals(
-        input([g("Chegamos"), g("O chuveiro não esquenta")], { decision: declares("Chegamos") }),
-      ),
-    ).toEqual([
-      expect.objectContaining({
-        outcome: "would_apply",
-        entryPath: "inside_use",
-        evidenceMessageId: "m3",
-      }),
-    ]);
+      evaluateOpsSignals({ ...ok, reservation: { ...ok.reservation!, status: "cancelled" } })[0],
+    ).toMatchObject({ code: "reservation_not_active" });
+    expect(evaluateOpsSignals({ ...ok, phase: "pre_stay" })[0]).toMatchObject({ code: "not_in_stay" });
   });
 });

@@ -1,6 +1,6 @@
 /**
  * GATE G2 · contrato v5, barreira léxica e política determinística das ações operacionais (puro).
- * Golden set PT/EN/ES (≥ 120 frases): positivos passam; negativos (negação, futuro, pergunta, problema, condição, saída
+ * Golden set PT/EN/ES de saída e previsão (a entrada é julgamento da IA, 24/12/2026): positivos passam; negativos (negação, futuro, pergunta, problema, condição, saída
  * temporária, acesso que não é ao imóvel, incerteza) são recusados ANTES de qualquer efeito.
  */
 import { describe, expect, it } from "vitest";
@@ -68,63 +68,6 @@ describe("G2 · contrato da decisão v5", () => {
 
 // ─────────────────────────── barreira léxica (golden set) ───────────────────────────
 
-const CHECKIN_OK = [
-  "Já entramos!",
-  "já entramos no apartamento, tudo certo",
-  "Conseguimos acessar",
-  "conseguimos entrar",
-  "Acesso concluído",
-  "já estamos no apartamento",
-  "Estamos dentro",
-  "chegamos e já estamos instalados",
-  "We're in!",
-  "We got in, thanks",
-  "We are inside the apartment",
-  "Ya entramos",
-  "Ya estamos en el departamento",
-  "Acabamos de entrar",
-  "Entramos agora há pouco, apartamento lindo",
-  "Tudo certo, já estamos dentro do apê",
-  "deu certo, abrimos a porta e entramos",
-  "Just got in, the place looks great",
-  "We made it inside",
-  "Already inside, all good",
-  "Acabamos de entrar, todo bien",
-  "Ya estamos adentro",
-  "Pudimos entrar sin problema", // "sin problema" ⇒ recusado por cautela? não: "problema" ⇒ recusado
-];
-const CHECKIN_REFUSED: Array<[string, string]> = [
-  ["Ainda não entramos", "lexical_negation"],
-  ["não conseguimos entrar", "lexical_negation"],
-  ["Já posso entrar?", "lexical_question"],
-  ["Podemos entrar agora", "lexical_question"],
-  ["Vamos entrar daqui a pouco", "lexical_future"],
-  ["Quando entrarmos eu aviso", "lexical_future"],
-  ["Se entrarmos cedo tem problema", "lexical_problem"],
-  ["Se conseguirmos entrar te aviso", "lexical_conditional"],
-  ["entramos mas a fechadura travou", "lexical_problem"],
-  ["A chave não funciona, não entramos", "lexical_negation"],
-  ["Entramos no Airbnb para ver as regras", "lexical_not_property_access"],
-  ["já entramos no wifi", "lexical_not_property_access"],
-  ["entramos no grupo", "lexical_not_property_access"],
-  ["We haven't got in yet", "lexical_negation"],
-  ["We will get in at 4pm", "lexical_future"],
-  ["We're stuck outside", "lexical_problem"],
-  ["Can we get in now", "lexical_question"],
-  ["Maybe we're in the wrong building", "lexical_uncertain"],
-  ["No hemos podido entrar", "lexical_negation"],
-  ["Todavía no entramos", "lexical_negation"],
-  ["La llave no funciona", "lexical_problem"],
-  ["Cuando entremos te aviso", "lexical_future"],
-  ["Estamos na porta, a senha deu erro", "lexical_problem"],
-  ["Ainda estamos no aeroporto", "lexical_negation"],
-  ["Vou entrar depois das 15h", "lexical_future"],
-  ["Já entramos? Meu marido disse que sim", "lexical_question"],
-  ["We're locked out", "lexical_problem"],
-  ["We'll be in soon", "lexical_future"],
-  ["Not inside yet", "lexical_negation"],
-  ["Entramos al grupo de WhatsApp", "lexical_not_property_access"],
-];
 const CHECKOUT_OK = [
   "Já saímos",
   "já saímos, obrigado por tudo",
@@ -202,14 +145,6 @@ const ETA_REFUSED: Array<[string, string]> = [
 ];
 
 describe("G2 · barreira léxica antifalso-positivo (golden set PT/EN/ES)", () => {
-  it.each(CHECKIN_OK.slice(0, -1))("check-in OK: %s", (t) =>
-    expect(lexicalGuard(t, "checkin_done")).toBeNull(),
-  );
-  it("cautela: menção a problema recusa mesmo em frase positiva", () =>
-    expect(lexicalGuard(CHECKIN_OK.at(-1)!, "checkin_done")).toBe("lexical_problem"));
-  it.each(CHECKIN_REFUSED)("check-in recusado: %s ⇒ %s", (t, code) =>
-    expect(lexicalGuard(t, "checkin_done")).toBe(code),
-  );
   it.each(CHECKOUT_OK)("check-out OK: %s", (t) =>
     expect(lexicalGuard(t, "checkout_done")).toBeNull(),
   );
@@ -221,15 +156,13 @@ describe("G2 · barreira léxica antifalso-positivo (golden set PT/EN/ES)", () =
     expect(lexicalGuard(t, "eta")).toBe(code),
   );
 
-  it("golden set com pelo menos 120 frases", () =>
+  it("golden set com pelo menos 60 frases", () =>
     expect(
-      CHECKIN_OK.length +
-        CHECKIN_REFUSED.length +
-        CHECKOUT_OK.length +
+      CHECKOUT_OK.length +
         CHECKOUT_REFUSED.length +
         ETA_OK.length +
         ETA_REFUSED.length,
-    ).toBeGreaterThanOrEqual(120));
+    ).toBeGreaterThanOrEqual(60));
 
   it("normalização e frase do trecho", () => {
     expect(normalizeText("  JÁ   Saímos  ")).toBe("ja saimos");
@@ -322,10 +255,8 @@ describe("G2 · política determinística", () => {
   it("sem sinal ⇒ nenhuma avaliação", () =>
     expect(evaluateOpsSignals(input({ decision: decision() }, "Oi! Tudo lindo, obrigado."))).toEqual([]));
 
-  it("M7.5.3: 'Já entramos' sem o marco do modelo também dá a baixa (entrada dita com todas as letras)", () =>
-    expect(evaluateOpsSignals(input({ decision: decision() }))).toEqual([
-      expect.objectContaining({ action: "checkin_done", outcome: "would_apply", code: null, evidenceMessageId: MSG }),
-    ]));
+  it("entrada é julgamento da IA: sem o marco, nem 'Já entramos' baixa o card pelo código", () =>
+    expect(evaluateOpsSignals(input({ decision: decision() }))).toEqual([]));
 
   it("check-in confirmado na estadia em curso ⇒ would_apply com a mensagem de evidência e a foto do card", () => {
     const card = {
@@ -346,7 +277,6 @@ describe("G2 · política determinística", () => {
       proposedTime: null,
       madrugada: false,
       cardBefore: card,
-      entryPath: "ai_milestone",
     });
   });
 
@@ -369,12 +299,12 @@ describe("G2 · política determinística", () => {
     ).toBe("evidence_not_guest");
   });
 
-  it("barreira léxica aplicada à frase do trecho", () => {
-    expect(one(input({}, "Oi! Já entramos? Não achei a chave")).code).toBe("lexical_question");
+  it("barreira léxica: vale na saída, não na entrada", () => {
+    const now = new Date("2026-11-13T13:00:00Z");
     expect(
-      one(input({ decision: milestone("checkin_confirmed", "entramos") }, "Ainda não entramos"))
-        .code,
+      one(input({ now, decision: milestone("checkout_confirmed", "saímos") }, "Ainda não saímos")).code,
     ).toBe("lexical_negation");
+    expect(one(input({}, "Já entramos! Onde fica o controle do ar?")).outcome).toBe("would_apply");
   });
 
   it("item 5: antes do horário oficial (fase pre_stay) ⇒ nunca conclui o check-in", () => {

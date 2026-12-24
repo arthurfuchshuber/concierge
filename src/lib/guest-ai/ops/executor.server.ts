@@ -29,8 +29,6 @@ import {
   type OpsMode,
   type OpsRefusalCode,
 } from "./contracts";
-import { accessResolvedCandidate } from "@/lib/guest-ai/ops/lexical";
-import { detectInsideUseEntry } from "./inside-use-entry";
 import {
   evaluateAccessSetupPending,
   type AccessSetupInput,
@@ -167,15 +165,11 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
     if (mode === "off") return { status: "off" };
     const d = input.decision;
     const history = historyEntries(input.history);
-    // sinal do modelo, mensagem da equipe no histórico (possível late checkout concedido) ou acesso destravado
-    // relatado pelo hóspede depois de suporte da equipe ou da IA (caso Carolina, 03/12/2026: o modelo não declarou o
-    // marco e o turno morria aqui como `no_signal`)
+    // sinal da IA, ou mensagem da equipe no histórico (possível late checkout concedido)
     if (
       !d.hospitalityMilestone &&
       !(d.guestEtas ?? []).length &&
-      !history.some((e) => e.speaker === "team") &&
-      accessResolvedCandidate(history) === null &&
-      detectInsideUseEntry(history) === null
+      !history.some((e) => e.speaker === "team")
     )
       return { status: "no_signal" };
     if (!opsPropertyAllowed(input.turn.propertyId, env)) return { status: "property_not_in_pilot" };
@@ -221,11 +215,7 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
         p_proposed_date: ev.proposedDate,
         p_proposed_time: ev.proposedTime,
         p_madrugada: ev.madrugada,
-        // `entryPath` (M7.5.25): qual caminho pediu a baixa de entrada, para a auditoria saber quem decidiu
-        p_card_before: {
-          ...(ev.cardBefore ? { exists: true, ...ev.cardBefore } : { exists: false }),
-          ...(ev.entryPath ? { entryPath: ev.entryPath } : {}),
-        },
+        p_card_before: ev.cardBefore ? { exists: true, ...ev.cardBefore } : { exists: false },
       };
       // observação, ou recusa da política em qualquer modo: só registro
       if (mode === "shadow" || ev.outcome === "refused") {
