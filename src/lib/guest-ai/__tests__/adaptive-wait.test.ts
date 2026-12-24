@@ -45,4 +45,20 @@ describe("M7.5.18 espera adaptativa (pura)", () => {
     expect(arrivedInLastThird(T, [T + 12_001, T + 3_000])).toBe(false);
     expect(arrivedInLastThird(T, [])).toBe(false);
   });
+  it("limites do relógio: sinais antes da base não antecipam nada; 1 ms antes do teto ainda espera; no teto gera", () => {
+    expect(decideWait({ nowMs: T + 5_000, firstLotMs: T, s1: true, s2: true, extended: false })).toEqual({ action: "wait", untilMs: T + LOT_BASE_MS, reason: "base" });
+    expect(decideWait({ nowMs: T + LOT_BASE_MS - 1, firstLotMs: T, s1: true, s2: false, extended: false })).toEqual({ action: "wait", untilMs: T + LOT_BASE_MS, reason: "base" });
+    expect(decideWait({ nowMs: T + LOT_CEILING_MS - 1, firstLotMs: T, s1: false, s2: false, extended: true })).toEqual({ action: "wait", untilMs: T + LOT_CEILING_MS, reason: "already_extended" });
+    expect(decideWait({ nowMs: T + LOT_CEILING_MS, firstLotMs: T, s1: false, s2: false, extended: true })).toEqual({ action: "proceed", reason: "ceiling" });
+    // sem sinal no fim da base: gera na hora, sem 'extensão grátis'
+    expect(decideWait({ nowMs: T + LOT_BASE_MS + 3_000, firstLotMs: T, s1: false, s2: false, extended: false })).toEqual({ action: "proceed", reason: "base" });
+  });
+  it("dados inválidos: chegadas não finitas não contam como S1; fuso explícito é respeitado; recebimento inválido dá null", () => {
+    expect(arrivedInLastThird(T, [Number.NaN, Number.POSITIVE_INFINITY])).toBe(false);
+    const recv = T + 20_000;
+    expect(measureWebhookDelayMs("2026-12-23T21:00:09.000000-03:00", recv)).toBeNull(); // 21:00 BRT = 00:00 UTC do dia seguinte: futuro
+    expect(measureWebhookDelayMs("2026-12-23T21:00:09.000000+00:00", recv)).toBe(11_000);
+    expect(measureWebhookDelayMs("2026-12-23T21:00:09.000000", Number.NaN)).toBeNull();
+    expect(measureWebhookDelayMs("   ", recv)).toBeNull();
+  });
 });
