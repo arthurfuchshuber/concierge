@@ -35,7 +35,7 @@ export function checkPostcondition(pc, snap) {
   const rows = snap[secao];
   if (pc.kind === "function") {
     const f = rows.find((r) => r.schema === (pc.schema ?? "public") && r.name === pc.name && (pc.args === undefined || norm(r.args) === norm(pc.args)));
-    if (!f) return { ok: false, motivo: `função ${pc.name} não encontrada` };
+    if (!f) return { ok: false, ausente: true, motivo: `função ${pc.name} não encontrada` };
     const def = norm(f.definition);
     for (const frag of pc.definitionContains ?? []) if (!def.includes(norm(frag))) return { ok: false, motivo: `definição de ${pc.name} sem o trecho esperado` };
     for (const frag of pc.definitionNotContains ?? []) if (def.includes(norm(frag))) return { ok: false, motivo: `definição de ${pc.name} contém trecho proibido` };
@@ -47,6 +47,9 @@ export function checkPostcondition(pc, snap) {
     }
     // ACL EXPLÍCITA (proacl): comparada separadamente da efetiva; o default (proacl nulo) é reportado, nunca presumido
     for (const role of pc.executeExplicitDeniedTo ?? []) {
+      if (typeof f.proacl_is_default !== "boolean") return { ok: null, motivo: `indicação de ACL padrão (proacl_is_default) de ${pc.name} ausente` };
+      // ACL padrão (proacl nulo) NÃO é concessão explícita: o que ela concede aparece só na ACL efetiva
+      if (f.proacl_is_default) continue;
       if (!Array.isArray(f.acl_explicit)) return { ok: null, motivo: `ACL explícita de ${pc.name} ausente` };
       if (f.acl_explicit.some((a) => a && a.grantee === role && a.privilege === "EXECUTE")) return { ok: false, motivo: `${role} tem EXECUTE explícito em ${pc.name}` };
     }
@@ -54,20 +57,20 @@ export function checkPostcondition(pc, snap) {
   }
   if (pc.kind === "trigger") {
     const t = rows.find((r) => r.table === pc.table && r.name === pc.name);
-    if (!t) return { ok: false, motivo: `gatilho ${pc.name} não encontrado` };
+    if (!t) return { ok: false, ausente: true, motivo: `gatilho ${pc.name} não encontrado` };
     if (pc.function !== undefined && t.function !== pc.function) return { ok: false, motivo: `função do gatilho ${pc.name} diverge` };
     if (pc.enabled !== undefined && t.enabled !== pc.enabled) return { ok: false, motivo: `estado de habilitação do gatilho ${pc.name} diverge` };
     return { ok: true };
   }
   if (pc.kind === "constraint") {
     const c = rows.find((r) => r.table === pc.table && r.name === pc.name);
-    if (!c) return { ok: false, motivo: `constraint ${pc.name} não encontrada` };
+    if (!c) return { ok: false, ausente: true, motivo: `constraint ${pc.name} não encontrada` };
     if (pc.definition !== undefined && norm(c.definition) !== norm(pc.definition)) return { ok: false, motivo: `definição da constraint ${pc.name} diverge` };
     for (const frag of pc.definitionContains ?? []) if (!norm(c.definition).includes(norm(frag))) return { ok: false, motivo: `definição da constraint ${pc.name} sem o trecho esperado` };
     return { ok: true };
   }
   if (pc.kind === "index") {
-    return rows.some((r) => r.table === pc.table && r.name === pc.name) ? { ok: true } : { ok: false, motivo: `índice ${pc.name} não encontrado` };
+    return rows.some((r) => r.table === pc.table && r.name === pc.name) ? { ok: true } : { ok: false, ausente: true, motivo: `índice ${pc.name} não encontrado` };
   }
   // no_privilege: nenhum dos papéis tem nenhum dos privilégios na relação
   const rel = rows.find((r) => r.relation === pc.relation);
@@ -109,7 +112,10 @@ export function classify({ manifest, files, registered, snapshot }) {
     if (unknown.length > 0) { out.push({ ...base, estado: "inconclusivo", detalhe: "evidência incompleta", ...ev }); continue; }
     if (bad.length === 0) { out.push({ ...base, estado: registrada ? "consistente" : "aplicada_sem_registro", detalhe: registrada ? "arquivo, registro e estado coerentes" : "estado confere sem registro (inferência, não prova histórica)", ...ev }); continue; }
     if (registrada) { out.push({ ...base, estado: "drift", detalhe: ok > 0 ? "estado parcial" : "estado efetivo diverge", ...ev }); continue; }
-    if (ok === 0) out.push({ ...base, estado: "nao_aplicada", detalhe: "nenhuma pós-condição confere", ...ev });
+    // sem registro: "não aplicada" só se NADA existe; objeto existente mas incompatível, ou estado parcial, é inconclusivo
+    const incompativeis = bad.filter((b) => !b.ausente).length;
+    if (ok === 0 && incompativeis === 0) out.push({ ...base, estado: "nao_aplicada", detalhe: "nenhuma pós-condição confere e nenhum objeto esperado existe", ...ev });
+    else if (ok === 0) out.push({ ...base, estado: "inconclusivo", detalhe: "objeto existente porém incompatível, sem registro", ...ev });
     else out.push({ ...base, estado: "inconclusivo", detalhe: "estado parcial sem registro", ...ev });
   }
   // objetos sem migration canônica correspondente (funções versionadas só no caminho Drizzle congelado): sem registro a conferir
@@ -121,7 +127,7 @@ export function classify({ manifest, files, registered, snapshot }) {
     const ev = { pos_condicoes: res.length, conferem: ok, divergem: bad.map((b) => b.motivo), desconhecidas: unknown.map((u) => u.motivo) };
     let estado = "consistente";
     if (res.length === 0 || unknown.length > 0) estado = "inconclusivo";
-    else if (bad.length > 0) estado = ok === 0 ? "ausente" : "drift";
+    else if (bad.length > 0) estado = ok === 0 && bad.every((b) => b.ausente) ? "ausente" : "drift";
     out.push({ objeto: o.id, origem: o.origin ?? null, estado, ...ev });
   }
   // registrada, mas fora do manifesto: não some do relatório

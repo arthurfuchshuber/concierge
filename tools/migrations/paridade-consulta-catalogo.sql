@@ -24,12 +24,13 @@ SELECT jsonb_build_object(
       'owner', pg_get_userbyid(p.proowner),
       'search_path', coalesce((SELECT substring(cfg.setting FROM '^search_path=(.*)$') FROM unnest(p.proconfig) AS cfg(setting) WHERE cfg.setting LIKE 'search_path=%'), ''),
       'proacl_is_default', p.proacl IS NULL,
+      -- acl_explicit = SÓ o que está gravado em proacl (vazio quando proacl é nulo = ACL padrão; ver proacl_is_default)
       'acl_explicit', (
         SELECT coalesce(jsonb_agg(jsonb_build_object(
           'grantee', CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,
           'privilege', a.privilege_type,
           'grantable', a.is_grantable) ORDER BY a.grantee, a.privilege_type), '[]'::jsonb)
-          FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+          FROM aclexplode(p.proacl) a
       ),
       'acl_effective', jsonb_build_object('execute',
         (SELECT coalesce(jsonb_agg(r ORDER BY r), '[]'::jsonb) FROM (

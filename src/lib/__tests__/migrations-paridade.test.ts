@@ -5,7 +5,7 @@ import { classify, checkPostcondition } from "../../../tools/migrations/paridade
 
 const V = "20990101000000";
 const FILE = `${V}_exemplo.sql`;
-const fn = (over: Record<string, unknown> = {}) => ({ schema: "public", name: "f", args: "uuid", definition: "select auth.uid()", owner: "postgres", search_path: "public, pg_temp", acl_effective: { execute: ["postgres"] }, ...over });
+const fn = (over: Record<string, unknown> = {}) => ({ schema: "public", name: "f", args: "uuid", definition: "select auth.uid()", owner: "postgres", search_path: "public, pg_temp", acl_effective: { execute: ["postgres"] }, acl_explicit: [], proacl_is_default: false, ...over });
 const pcFn = { kind: "function", name: "f", args: "uuid", definitionContains: ["auth.uid()"], owner: "postgres", searchPath: "public, pg_temp", executeDeniedTo: ["anon", "authenticated"] };
 const manifest = { migrations: [{ version: V, postconditions: [pcFn, { kind: "trigger", table: "t", name: "trg", function: "f", enabled: "O" }] }] };
 const trg = { table: "t", name: "trg", function: "f", enabled: "O" };
@@ -76,6 +76,11 @@ describe("paridade de migrations (01.4)", () => {
     expect(com([{ grantee: "PUBLIC", privilege: "EXECUTE" }])).toBe("drift");
     expect(com([{ grantee: "anon", privilege: "EXECUTE" }])).toBe("drift");
     expect(com(undefined)).toBe("inconclusivo");
+    // ACL padrão (proacl nulo) não é concessão explícita; sem a indicação, nada se conclui
+    const padrao = (extra: Record<string, unknown>) => run({ manifest: m2, registered: [V], snapshot: snap({ functions: [fn({ acl_explicit: [{ grantee: "PUBLIC", privilege: "EXECUTE" }], ...extra })] }) }).estado;
+    expect(padrao({ proacl_is_default: true })).toBe("consistente");
+    expect(padrao({ proacl_is_default: false })).toBe("drift");
+    expect(padrao({ proacl_is_default: undefined })).toBe("inconclusivo");
     // efetiva limpa, explícita suja: a diferença não pode ser diluída
     const suja = fn({ acl_effective: { execute: [] }, acl_explicit: [{ grantee: "PUBLIC", privilege: "EXECUTE" }] });
     expect(run({ manifest: m2, registered: [V], snapshot: snap({ functions: [suja] }) }).estado).toBe("drift");
@@ -100,10 +105,21 @@ describe("paridade de migrations (01.4)", () => {
     const obj = { id: "o", postconditions: [pcFn] };
     const st = (snapshot: unknown) => classify({ manifest: { objects: [obj], migrations: [] }, files: [], registered: [], snapshot })[0].estado;
     expect(st(snap({ functions: [] }))).toBe("ausente");
-    expect(st(snap({ functions: [fn({ owner: "outro" })] }))).toBe("ausente");
+    expect(st(snap({ functions: [fn({ owner: "outro" })] }))).toBe("drift"); // existe porém incompatível: nunca "ausente"
     expect(st({ complete: { ...complete, functions: false } })).toBe("inconclusivo");
     const duas = { objects: [{ id: "o", postconditions: [pcFn, { kind: "trigger", table: "t", name: "nao-existe" }] }], migrations: [] };
     expect(classify({ manifest: duas, files: [], registered: [], snapshot: snap() })[0].estado).toBe("drift");
+  });
+  it("sem registro: objeto existente porém incompatível é inconclusivo, não 'não aplicada'", () => {
+    const m4 = { migrations: [{ version: V, postconditions: [pcFn, { kind: "trigger", table: "t", name: "trg" }] }] };
+    const r = (snapshot: unknown) => run({ manifest: m4, snapshot });
+    // função existe com definição incompatível, gatilho ausente
+    expect(r(snap({ functions: [fn({ definition: "select true" })], triggers: [] })).estado).toBe("inconclusivo");
+    expect(r(snap({ functions: [fn({ definition: "select true" })], triggers: [] })).detalhe).toContain("incompatível");
+    // nada existe: continua não aplicada
+    expect(r(snap({ functions: [], triggers: [] })).estado).toBe("nao_aplicada");
+    // com registro e divergente: drift
+    expect(run({ manifest: m4, registered: [V], snapshot: snap({ functions: [fn({ definition: "select true" })], triggers: [] }) }).estado).toBe("drift");
   });
   it("não mexe nas entradas e não tem efeito colateral", () => {
     const s = snap();
