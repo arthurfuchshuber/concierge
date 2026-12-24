@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T18:15:21.543Z";
+export const GENERATED_AT = "2026-12-24T18:22:25.590Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2596,6 +2596,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/tasks-types.ts",
     "audience": [],
     "content_hash": "79655ce433b542cf5418297d7d066721"
+  },
+  {
+    "doc_key": "rule:DELIVERY_IN_FLIGHT_MS",
+    "kind": "rule",
+    "title": "Regra — DELIVERY_IN_FLIGHT_MS",
+    "content": "Tempo, depois de pronta a resposta, em que ela ainda pode estar saindo (carência de 4 s, última barreira e envio ao\nAirbnb) sem aparecer na conversa. Dentro dele a devolução espera e relê, para não abrir um segundo turno.",
+    "source_path": "src/lib/post-pause-sweep.server.ts",
+    "audience": [],
+    "content_hash": "df9cfa5d0c3284c4dea09f81f2dcfe5d"
   },
   {
     "doc_key": "rule:DenseSections",

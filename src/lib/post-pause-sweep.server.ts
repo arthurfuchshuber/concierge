@@ -85,6 +85,7 @@ export interface SweepGeneration {
   created_at: string | null;
   state?: string | null;
   outcome_code?: string | null;
+  generation_finished_at?: string | null;
   context_human_in_command?: boolean | null;
 }
 
@@ -100,6 +101,20 @@ export function decidedNotToWrite(g: SweepGeneration): boolean {
 
 /** Idade máxima da mensagem retomada pelo botão: a devolução é ordem expressa da equipe (a varredura segue em 3 h). */
 export const RELEASE_RESUME_MAX_AGE_MS = 24 * 60 * 60_000;
+
+/**
+ * Tempo, depois de pronta a resposta, em que ela ainda pode estar saindo (carência de 4 s, última barreira e envio ao
+ * Airbnb) sem aparecer na conversa. Dentro dele a devolução espera e relê, para não abrir um segundo turno.
+ */
+export const DELIVERY_IN_FLIGHT_MS = 20_000;
+
+/** Quanto falta esperar até nenhuma resposta pronta poder estar em trânsito (0 = nada em trânsito). */
+export function deliveryWaitMs(generations: readonly SweepGeneration[], nowMs: number): number {
+  return generations.reduce((wait, g) => {
+    const end = g.state === "available" ? ms(g.generation_finished_at) : null;
+    return end === null ? wait : Math.max(wait, Math.min(DELIVERY_IN_FLIGHT_MS, end + DELIVERY_IN_FLIGHT_MS - nowMs));
+  }, 0);
+}
 
 /**
  * Decisão PURA da devolução: a última mensagem visível é do hóspede, tem até 24 h, a IA não decidiu calar sobre ela e
@@ -163,6 +178,8 @@ export interface SweepDeps {
     db: any,
     turn: import("@/lib/channex-messages.server").AirbnbAiTurn,
   ) => Promise<void>;
+  /** Espera de uma resposta em trânsito (testes). */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 interface ResumableConversation {
@@ -199,6 +216,11 @@ async function resumeConversation(
   if (shouldReleaseHostTakeover(c as never, paused)) {
     await db.from("property_chat_conversations").update({ status: "ai" }).eq("id", c.id).eq("status", "assigned").is("assigned_to", null);
   }
+  const threadId = (c.guest_session_id ?? "").replace(/^airbnb:/, "");
+  if (!threadId) return false;
+  // sem o texto da mensagem não há turno (e nada é descartado)
+  const { data: trig, error: trigErr } = await db.from("property_chat_messages").select("content").eq("id", plan.triggerId).maybeSingle();
+  if (trigErr || !trig) throw new Error("trigger_read_failed");
   // descarta a sugestão da pausa (não enviada); a geração nova lê o contexto de agora. O papel de serviço só LÊ
   // a tabela, então o descarte é uma função do banco. Sem descartar não há turno: o banco só aceita uma geração
   // por mensagem e a IA cairia na contingência (encaminhamento à equipe).
@@ -215,14 +237,11 @@ async function resumeConversation(
     .eq("trigger_message_id", plan.triggerId);
   if (Array.isArray(left) && left.length > 0) throw new Error("suggestion_still_there");
 
-  const { data: trig } = await db.from("property_chat_messages").select("content").eq("id", plan.triggerId).maybeSingle();
-  const threadId = (c.guest_session_id ?? "").replace(/^airbnb:/, "");
-  if (!threadId) return false;
   const turn = {
     convId: c.id,
     threadId,
     guestName: c.guest_name,
-    guestContent: ((trig as { content?: string | null } | null)?.content ?? "") as string,
+    guestContent: (trig as { content?: string | null }).content ?? "",
     propertyId: c.property_id,
     ownerId: ((prop as { owner_id?: string | null }).owner_id ?? null) as string | null,
     propertyName: ((prop as { name?: string | null }).name ?? "") as string,
@@ -309,40 +328,52 @@ export type ReleaseResume = "resumed" | "not_eligible" | "failed";
  */
 export async function resumeAfterRelease(conversationId: string, deps: SweepDeps = {}): Promise<ReleaseResume> {
   try {
-    if (!sweepConfig(deps.env ?? process.env).enabled) return "not_eligible";
-    const db = deps.db ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
-    const nowMs = (deps.now ?? Date.now)();
-    const { data: conv, error: convErr } = await db
-      .from("property_chat_conversations")
-      .select("id, property_id, status, assigned_to, guest_name, guest_session_id, ai_paused, paused_until")
-      .eq("id", conversationId)
-      .maybeSingle();
-    if (convErr) throw new Error("conversation_read_failed");
-    const c = conv as ResumableConversation | null;
-    // alguém voltou a falar, assumiu ou encerrou depois do clique ⇒ não é mais da IA
-    if (!c || c.status !== "ai" || !(c.guest_session_id ?? "").startsWith("airbnb:")) return "not_eligible";
-    const { data: msgs, error: msgsErr } = await db
-      .from("property_chat_messages")
-      .select("id, role, sender_type, created_at, is_internal_note")
-      .eq("conversation_id", c.id)
-      .order("created_at", { ascending: false })
-      .limit(60);
-    if (msgsErr) throw new Error("messages_read_failed");
-    const list = (msgs ?? []) as SweepMessage[];
-    const candidate = planReleaseResume(list, () => [], nowMs);
-    if (!candidate) return "not_eligible";
-    const { data: gens, error: gensErr } = await db
-      .from("guest_ai_turns")
-      .select("created_at, state, outcome_code, context_human_in_command")
-      .eq("conversation_id", c.id)
-      .eq("trigger_message_id", candidate.triggerId);
-    if (gensErr) throw new Error("generations_read_failed");
-    const plan = planReleaseResume(list, () => (gens ?? []) as SweepGeneration[], nowMs);
-    if (!plan) return "not_eligible";
-    const ok = await resumeConversation(db, c, { ...plan, discardBefore: new Date(nowMs).toISOString() }, deps);
-    return ok ? "resumed" : "not_eligible";
+    const first = await tryResume(conversationId, deps, true);
+    if (typeof first === "string") return first;
+    await (deps.sleep ?? ((t: number) => new Promise<void>((r) => setTimeout(r, t))))(first.waitMs);
+    const second = await tryResume(conversationId, deps, false);
+    return typeof second === "string" ? second : "not_eligible";
   } catch (e) {
     console.error("[retomada-devolucao] falhou", e instanceof Error ? e.message : "erro");
     return "failed";
   }
+}
+
+/** Uma leitura completa e, se for o caso, o turno. `{ waitMs }` = há resposta pronta que ainda pode estar saindo. */
+async function tryResume(conversationId: string, deps: SweepDeps, mayWait: boolean): Promise<ReleaseResume | { waitMs: number }> {
+  if (!sweepConfig(deps.env ?? process.env).enabled) return "not_eligible";
+  const db = deps.db ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  const nowMs = (deps.now ?? Date.now)();
+  const { data: conv, error: convErr } = await db
+    .from("property_chat_conversations")
+    .select("id, property_id, status, assigned_to, guest_name, guest_session_id, ai_paused, paused_until")
+    .eq("id", conversationId)
+    .maybeSingle();
+  if (convErr) throw new Error("conversation_read_failed");
+  const c = conv as ResumableConversation | null;
+  // alguém voltou a falar, assumiu ou encerrou depois do clique ⇒ não é mais da IA
+  if (!c || c.status !== "ai" || !(c.guest_session_id ?? "").startsWith("airbnb:")) return "not_eligible";
+  const { data: msgs, error: msgsErr } = await db
+    .from("property_chat_messages")
+    .select("id, role, sender_type, created_at, is_internal_note")
+    .eq("conversation_id", c.id)
+    .order("created_at", { ascending: false })
+    .limit(60);
+  if (msgsErr) throw new Error("messages_read_failed");
+  const list = (msgs ?? []) as SweepMessage[];
+  const candidate = planReleaseResume(list, () => [], nowMs);
+  if (!candidate) return "not_eligible";
+  const { data: gens, error: gensErr } = await db
+    .from("guest_ai_turns")
+    .select("created_at, state, outcome_code, generation_finished_at, context_human_in_command")
+    .eq("conversation_id", c.id)
+    .eq("trigger_message_id", candidate.triggerId);
+  if (gensErr) throw new Error("generations_read_failed");
+  const generations = (gens ?? []) as SweepGeneration[];
+  const plan = planReleaseResume(list, () => generations, nowMs);
+  if (!plan) return "not_eligible";
+  const waitMs = mayWait ? deliveryWaitMs(generations, nowMs) : 0;
+  if (waitMs > 0) return { waitMs };
+  const ok = await resumeConversation(db, c, { ...plan, discardBefore: new Date(nowMs).toISOString() }, deps);
+  return ok ? "resumed" : "not_eligible";
 }

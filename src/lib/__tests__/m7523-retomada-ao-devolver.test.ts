@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   decidedNotToWrite,
+  DELIVERY_IN_FLIGHT_MS,
+  deliveryWaitMs,
   planReleaseResume,
   RELEASE_RESUME_MAX_AGE_MS,
   resumeAfterRelease,
@@ -25,6 +27,7 @@ const h = vi.hoisted(() => ({
   dispatched: [] as Array<Record<string, unknown>>,
   dispatchFails: false,
   rpcFails: false,
+  triggerReadFails: false,
   allowed: true,
   gate: null as null | (() => Promise<void>),
   onRead: null as null | ((table: string) => void),
@@ -59,10 +62,15 @@ function makeDb() {
       order: () => ((desc = true), q),
       update: (p: Row) => ((patch = p), q),
       eq: (c: string, v: unknown) => add((r) => r[c] === v),
+      neq: (c: string, v: unknown) => add((r) => r[c] !== v),
       is: (c: string, v: unknown) => add((r) => (r[c] ?? null) === v),
       in: (c: string, v: unknown[]) => add((r) => v.includes(r[c])),
       or: (e: string) => add((r) => matchOr(e, r)),
-      maybeSingle: () => Promise.resolve({ data: run().data[0] ?? null, error: null }),
+      maybeSingle: async () => {
+        const row = run().data[0] ?? null;
+        const failed = table === "property_chat_messages" && h.triggerReadFails;
+        return failed ? { data: null, error: { message: "x" } } : { data: row, error: null };
+      },
       then: (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) =>
         Promise.resolve().then(run).then(ok, ko),
     });
@@ -168,6 +176,7 @@ beforeEach(() => {
     dispatched: [],
     dispatchFails: false,
     rpcFails: false,
+    triggerReadFails: false,
     allowed: true,
     gate: null,
     onRead: null,
@@ -298,7 +307,7 @@ describe("devolver à IA retoma a pendência", () => {
     expect(h.dispatched).toHaveLength(0);
     seed(ASKED, { status: "resolved", ai_paused: false, paused_until: null });
     await release();
-    expect(conv()["status"]).toBe("ai"); // devolver continua fazendo o que já fazia
+    expect(conv()["status"]).toBe("resolved"); // tela desatualizada não reabre conversa encerrada
     expect(h.dispatched).toHaveLength(0);
   });
 
@@ -321,6 +330,77 @@ describe("devolver à IA retoma a pendência", () => {
     expect(await resumeAfterRelease(CONV, { db: makeDb(), now: () => NOW, env: {} })).toBe(
       "resumed",
     );
+  });
+
+  it("conversa encerrada com pausa residual também não reabre", async () => {
+    seed(ASKED, { status: "resolved" });
+    await release();
+    expect(conv()).toMatchObject({ status: "resolved", ai_paused: true });
+    expect(h.dispatched).toHaveLength(0);
+  });
+});
+
+describe("resposta em trânsito e leitura da mensagem", () => {
+  const ready = () => gen("g1", { generation_finished_at: new Date(NOW - 5_000).toISOString() });
+  const seedInFlight = () =>
+    seed([msg("g1", "guest", 0.5)], { status: "ai", ai_paused: false, paused_until: null }, [
+      ready(),
+    ]);
+  const resume = (during: () => void) => {
+    let now = NOW;
+    const waits: number[] = [];
+    const sleep = async (t: number) => {
+      expect(h.dispatched).toHaveLength(0);
+      expect(h.tables["guest_ai_turns"]).toHaveLength(1); // nada descartado enquanto pode estar saindo
+      waits.push(t);
+      now += t;
+      during();
+    };
+    return resumeAfterRelease(CONV, { db: makeDb(), now: () => now, env: {}, sleep }).then((r) => ({
+      r,
+      waits,
+    }));
+  };
+
+  it("a 1ª resposta passou pela barreira e só aparece na conversa durante a espera: nenhum 2º turno", async () => {
+    seedInFlight();
+    const out = await resume(() => h.tables["property_chat_messages"]!.push(msg("a1", "ai", 2.2)));
+    expect(out).toEqual({ r: "not_eligible", waits: [DELIVERY_IN_FLIGHT_MS - 5_000] });
+    expect(h.dispatched).toHaveLength(0);
+  });
+
+  it("a 1ª resposta foi barrada: passada a espera, a IA assume uma vez", async () => {
+    seedInFlight();
+    expect((await resume(() => {})).r).toBe("resumed");
+    expect(h.dispatched).toHaveLength(1);
+  });
+
+  it("a equipe assume durante a espera: sem turno", async () => {
+    seedInFlight();
+    expect(
+      (await resume(() => Object.assign(conv(), { status: "assigned", assigned_to: USER }))).r,
+    ).toBe("not_eligible");
+    expect(h.dispatched).toHaveLength(0);
+  });
+
+  it("só espera por resposta pronta e recente", () => {
+    const g = (state: string, ago: number): SweepGeneration => ({
+      created_at: at(0),
+      state,
+      generation_finished_at: new Date(NOW - ago).toISOString(),
+    });
+    expect(deliveryWaitMs([g("available", 0)], NOW)).toBe(DELIVERY_IN_FLIGHT_MS);
+    expect(deliveryWaitMs([g("available", DELIVERY_IN_FLIGHT_MS)], NOW)).toBe(0);
+    expect(deliveryWaitMs([g("generation_failed", 0)], NOW)).toBe(0);
+    expect(deliveryWaitMs([], NOW)).toBe(0);
+  });
+
+  it("não conseguiu ler a mensagem do hóspede: nem descarta, nem chama a IA com texto vazio", async () => {
+    seed(ASKED, {}, [gen("g1", { context_human_in_command: true })]);
+    h.triggerReadFails = true;
+    await expect(release()).resolves.toEqual({ ok: true });
+    expect(h.dispatched).toHaveLength(0);
+    expect(h.tables["guest_ai_turns"]).toHaveLength(1);
   });
 });
 

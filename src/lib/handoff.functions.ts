@@ -1381,19 +1381,17 @@ export const runReleaseHandoffConversation = createServerOnlyFn(async (data: Ret
       claim_requested_at: null,
     };
     // Transição atômica (M7.5.23): de dois cliques simultâneos, só um encontra a conversa ainda com a equipe ou pausada
-    // e ganha o direito de chamar a IA. Quem não ganha (segundo clique, conversa já encerrada) só devolve, como antes.
+    // e ganha o direito de chamar a IA. Sem linha (já devolvida, ou encerrada por outra pessoa com a tela aberta), não
+    // há o que devolver: nada é gravado e conversa encerrada não reabre.
     const { data: released, error } = await supabase
       .from("property_chat_conversations")
       .update(patch)
       .eq("id", data.conversationId)
+      .neq("status", "resolved")
       .or("status.in.(needs_human,assigned),ai_paused.eq.true")
       .select("id");
     if (error) throw new Error(error.message);
-    if (!released?.length) {
-      const { error: again } = await supabase.from("property_chat_conversations").update(patch).eq("id", data.conversationId);
-      if (again) throw new Error(again.message);
-      return { ok: true };
-    }
+    if (!released?.length) return { ok: true };
     // A IA continua o que ficou pendente (última fala do hóspede sem resposta). Nunca atrasa nem derruba a devolução.
     const { runInBackground } = await import("@/lib/background.server");
     const conversationId = data.conversationId;
