@@ -657,3 +657,11 @@ Continuidade = preservar e reconstruir o contexto relevante quando há relação
 
 ## M7.1-N · uso do primeiro nome do hóspede (18/12/2026 — `system.2026-12-18.2`)
 Requisito do titular (06/12) e decisão dele em 18/12 (cartão "Autorizar a regra proposta"): regra de ESTILO, só prompt e indicador, sem validador nem regeneração (parecer do GPT). Fora do cumprimento de abertura/retomada, o nome entra no máximo UMA vez em qualquer janela de três respostas da IA na mesma conversa, nunca em duas seguidas, nunca para amaciar recusa ou negativa; exceções: desambiguar pessoas e acolher falha grave real. Linha de base (produção, 7 dias até 18/12): 62% das respostas seguintes com o nome (44% nas sem saudação). Meta < 15%; > 25% reabre; 15–25% acompanha tendência. Oráculo: `m71n-nome.test.ts` (N01–N20 de texto da fonte, N35–N42 de regressão). O indicador (N21–N34) vive no item 9 da ROTINA.md semanal, fora do repo. A regra NÃO vale para a Operational AI.
+
+## Ocorrência só para problema do imóvel, da operação ou do nosso serviço (M7.5.26, 24/12/2026)
+
+- O leitor de ocorrências (`src/lib/guest-ai-incidents/`) abriu chamado de internet quando a conexão ruim era a do próprio hóspede. Ele não via as mensagens automáticas (link do guia) nem sabia se o hóspede já tinha entrado.
+- Mensagem `system` entra no contexto como SISTEMA, mascarada como as demais, e nunca conta como última fala.
+- A entrada vai em três valores (`EntryState`): `confirmed`, `not_confirmed` (falta de confirmação não prova que está fora) e `unknown` (falha, ausência ou card inconsistente). É contexto, NUNCA trava: o card pode estar errado.
+- A instrução separa imóvel/operação, falha do nosso serviço (categoria guia) e dificuldade só do hóspede (não abre). Hóspede sem conseguir entrar é sempre grave. Sem lista de palavras no código.
+- Abrir ocorrência não é transferência nem pessoa assumindo. O efeito da abertura (`defaultNotify`) não mudou aqui.
