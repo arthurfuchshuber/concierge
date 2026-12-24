@@ -324,6 +324,19 @@ describe("Observabilidade dos bastidores · o 'não avançou' sempre deixa o mot
 });
 
 describe("IA · geração com a cadeia real e o Gateway real (transporte falso)", () => {
+  it("M7.5.22: a nota escrita sem reserva vinculada sai sinalizada; pergunta ou reserva vinculada, não", async () => {
+    const note = "Boa tarde, somos uma família. Agradecemos a disponibilidade.";
+    const noted = async (text: string, context: ReturnType<typeof ctx>) => {
+      const p = fakeProvider(okJson(v6({ reply: "Olá! Recebemos a sua mensagem.", intents: ["other"], groundedOn: [] })));
+      const r = await generateGuestAiTurn(REQ, deps(p, { ports: ports({ loadContext: async () => context, loadHistory: async () => history(text) }) }));
+      expect(r).toMatchObject({ status: "stored", state: "available" });
+      return r.status === "stored" ? r.result?.bookingNote : undefined;
+    };
+    const inquiry = () => ctx({ phase: "inquiry", stay: null });
+    expect(await noted(note, inquiry())).toBe(true);
+    expect(await noted("Boa tarde, tem garagem?", inquiry())).toBe(false);
+    expect(await noted(note, ctx())).toBe(false);
+  });
   it("disjuntor (10/11/2026): 3ª reivindicação da mesma mensagem ⇒ falha encerrada, NENHUMA chamada ao modelo", async () => {
     const p = fakeProvider(okJson(v6()));
     const d = deps(p);
