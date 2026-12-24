@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PLAYBOOK_FIELDS, PLAYBOOK_LAYOUT } from "@/lib/playbook-catalog";
 import { ENTRY_FIELDS } from "@/lib/playbook-build";
-import { arrivalProcedureProblem, assertArrivalProcedureSafe } from "@/lib/arrival-procedure";
+import { arrivalProcedureProblem, arrivalProcedurePairProblem, assertArrivalProcedureSafe, ARRIVAL_PROCEDURE_ROW } from "@/lib/arrival-procedure";
 import { projectDossier, type DossierRowLike } from "@/lib/guest-ai/data/dossier-projection";
 import { CREDENTIAL_ROW_KEYS } from "@/lib/guest-ai/data/projections";
 import { classifyBulkRow } from "@/lib/playbook-bulk";
@@ -73,11 +73,32 @@ describe("M7.1-CREDS-01 passo 1: procedimento de chegada", () => {
 
   it("os dois caminhos de gravação (valor e nota) aplicam a guarda", () => {
     const src = readFileSync("src/lib/playbook.functions.ts", "utf8");
-    expect(src).toMatch(/key === "procedimento_de_chegada"\) \(await import\("@\/lib\/arrival-procedure"\)\)\.assertArrivalProcedureSafe\(data\.value\)/);
-    expect(src).toMatch(/rowId === "f:procedimento_de_chegada"\) \(await import\("@\/lib\/arrival-procedure"\)\)\.assertArrivalProcedureSafe\(data\.note\)/);
+    expect(src).toMatch(/assertArrivalProcedurePairSafe\(data\.value, /);
+    expect(src).toMatch(/assertArrivalProcedurePairSafe\(\(cur as \{ value\?: string \| null \} \| null\)\?\.value, data\.note\)/);
   });
 
   it("não é replicável em massa (cada imóvel tem o seu)", () => {
     expect(classifyBulkRow(`f:${KEY}`).ok).toBe(false);
+  });
+
+  it("segredo dividido entre valor e nota é recusado nas duas ordens (parecer do GPT)", () => {
+    expect(arrivalProcedurePairProblem("Senha", "1234")).not.toBeNull();
+    expect(arrivalProcedurePairProblem("1234", "Senha")).not.toBeNull();
+    expect(arrivalProcedurePairProblem("Pegue a chave na portaria e suba ao andar 7.", "Apartamento 22, bloco 25.")).toBeNull();
+    expect(arrivalProcedurePairProblem("só valor", "")).toBeNull();
+    expect(arrivalProcedurePairProblem(null, null)).toBeNull();
+  });
+
+  it("a linha do Dossiê é reconhecida com ou sem prefixo", () => {
+    expect(ARRIVAL_PROCEDURE_ROW.test("f:procedimento_de_chegada")).toBe(true);
+    expect(ARRIVAL_PROCEDURE_ROW.test("procedimento_de_chegada")).toBe(true);
+    expect(ARRIVAL_PROCEDURE_ROW.test("f:instrucoes_da_porta")).toBe(false);
+  });
+
+  it("o composer retém o procedimento cujo par valor+nota tem segredo (dado antigo ou gravação alternativa)", () => {
+    const c = readFileSync("src/lib/guest-ai/composer.ts", "utf8");
+    expect(c).toMatch(/ARRIVAL_PROCEDURE_ROW\.test\(e\.id\) && arrivalProcedurePairProblem\(e\.value, e\.note\) !== null/);
+    expect(c).toMatch(/valor: held \? null : g\(e\.value\)/);
+    expect(c).toMatch(/if \(e\.note && !held\)/);
   });
 });

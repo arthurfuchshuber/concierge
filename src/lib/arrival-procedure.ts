@@ -40,3 +40,21 @@ export function assertArrivalProcedureSafe(text: string | null | undefined): voi
   const why = arrivalProcedureProblem(text);
   if (why) throw new Error(why);
 }
+
+/**
+ * Valor e nota da MESMA linha valem como um texto só (parecer do GPT, 24/12): um segredo dividido entre os dois
+ * ("Senha" num, "1234" no outro) não pode passar por checagens isoladas. Vale nas duas ordens.
+ */
+export function arrivalProcedurePairProblem(value: string | null | undefined, note: string | null | undefined): string | null {
+  const v = (value ?? "").trim();
+  const n = (note ?? "").trim();
+  return arrivalProcedureProblem(v) ?? arrivalProcedureProblem(n) ?? (v && n ? arrivalProcedureProblem(`${v}\n${n}`) ?? arrivalProcedureProblem(`${n}\n${v}`) : null);
+}
+
+export function assertArrivalProcedurePairSafe(value: string | null | undefined, note: string | null | undefined): void {
+  const why = arrivalProcedurePairProblem(value, note);
+  if (why) throw new Error(why);
+}
+
+/** Chave da linha no Dossiê (com ou sem o prefixo `f:`). */
+export const ARRIVAL_PROCEDURE_ROW = /(^|:)procedimento_de_chegada$/;
