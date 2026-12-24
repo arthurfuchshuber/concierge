@@ -121,6 +121,12 @@ export interface BuildUnitRegistryInput {
    * Só IDENTIDADE (N1): nunca cria período, disponibilidade nem oferta. Ausente/`null` ⇒ o principal fica sem link.
    */
   primaryListing?: { url: string; ref: string } | null;
+  /**
+   * M7.5.28 (GUEST-OWN-UNIT-IDENTITY): número do cadastro (`apartment_number`) do PRÓPRIO imóvel do turno (mesmo imóvel e
+   * mesma conta; o chamador lê da entrada primária do Dossiê). Só IDENTIDADE: nunca cria período, disponibilidade nem
+   * oferta; o endereço não é fonte. Ausente/`null`/inválido ⇒ nada é somado.
+   */
+  primaryApartmentNumber?: string | null;
   /** Textos do histórico do turno (todos os falantes), só para N4. */
   historyTexts: readonly string[];
   /**
@@ -207,6 +213,18 @@ function period(
  * Monta o registro do turno/tentativa. Pura. Itens de outra conta ou de outro imóvel são descartados e contados
  * (defesa em profundidade: as fontes já vêm filtradas por conta).
  */
+/** Número do cadastro como identidade: 1 a 6 caracteres alfanuméricos com ao menos um dígito; senão `null`. */
+export function ownApartmentToken(raw: string | null | undefined): string | null {
+  const t = (raw ?? "").trim();
+  return /^(?=.*\d)[0-9A-Za-z-]{1,6}$/.test(t) ? t : null;
+}
+
+/** Parte do apartamento da linha `apartamento_e_vaga` do Dossiê ("Apto 202 · vaga 3" ⇒ "202"); sem "Apto N" ⇒ `null`. */
+export function apartmentFromDossierRow(value: string | null | undefined): string | null {
+  const m = /^\s*Apto\s+([0-9A-Za-z-]{1,6})(?:\s|·|$)/.exec(value ?? "");
+  return m ? ownApartmentToken(m[1]) : null;
+}
+
 export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRegistry {
   const { tenantId, propertyId, context } = input;
   const discarded = { tenantMismatch: 0, propertyMismatch: 0, invalidLink: 0, linkConflict: 0 };
@@ -294,6 +312,11 @@ export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRe
     for (const d of input.dossiers)
       if (d.role === "primary" && d.aliasTexts) aliasTexts.push(...d.aliasTexts);
     for (const a of buildingAliases(aliasTexts)) addName(primary, a);
+    // M7.5.28: o número do cadastro é identidade do PRÓPRIO imóvel ("apartamento 202"; "apto" e "unidade" caem na mesma forma).
+    // Bloco, andar e garagem não entram; só um token curto com dígito. Nunca período nem oferta.
+    const apt = ownApartmentToken(input.primaryApartmentNumber);
+    // (a normalização de nomes já trata "apto" e "unidade" como "apartamento")
+    if (apt) addName(primary, `Apartamento ${apt}`);
     // Link oficial do próprio anúncio (só identidade): nunca montado a partir de id, nome ou outro dado.
     const pl = input.primaryListing;
     if (pl && airbnbRoomsId(pl.url, { officialOnly: true })) {

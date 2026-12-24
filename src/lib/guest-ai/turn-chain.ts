@@ -45,6 +45,7 @@ import { resolveCaseOwnership, type CaseOwnership } from "@/lib/guest-ai/orchest
 import { validateDecision } from "@/lib/guest-ai/validation/output-validator";
 import { reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
 import {
+  apartmentFromDossierRow,
   buildTurnUnitRegistry,
   unitRegistryCounts,
   type BuildUnitRegistryInput,
@@ -1324,6 +1325,8 @@ const UNIT_BLOCK_SET: ReadonlySet<string> = new Set([
  */
 /** Linha do Dossiê com o link público do anúncio (`playbook-catalog.ts`, chave `link_do_anuncio`, público "P"). */
 export const PRIMARY_LISTING_ENTRY = "f:link_do_anuncio";
+/** M7.5.28: linha do Dossiê com o número do apartamento do próprio imóvel (`Apto N · vagas`). */
+export const PRIMARY_APARTMENT_ENTRY = "f:apartamento_e_vaga";
 
 function chainUnitRegistryInput(
   turn: Pick<ValidatedTurn, "tenantId" | "propertyId">,
@@ -1398,8 +1401,16 @@ function chainUnitRegistryInput(
     if (row && row.audience === "P" && sourceIds?.has(cited))
       primaryListing = { url: row.value.trim(), ref: cited };
   }
+  // M7.5.28: número do apartamento do PRÓPRIO imóvel (mesmo imóvel e conta do turno), da linha `apartamento_e_vaga` do
+  // Dossiê principal ("Apto 202 · vaga ..."); só a parte do apartamento, só identidade.
+  let primaryApartmentNumber: string | null = null;
+  if (pDos && pDos.propertyId === turn.propertyId && pDos.tenantId === turn.tenantId) {
+    const aptRow = pDos.entries.find((e) => e.id === PRIMARY_APARTMENT_ENTRY);
+    primaryApartmentNumber = aptRow ? apartmentFromDossierRow(aptRow.value) : null;
+  }
   const input: BuildUnitRegistryInput = {
     primaryListing,
+    primaryApartmentNumber,
     tenantId: turn.tenantId,
     propertyId: turn.propertyId,
     context: ctx,
