@@ -1,0 +1,111 @@
+#!/usr/bin/env node
+// GOV-MIGRATIONS-01.4: paridade contínua entre o repositório e uma FOTOGRAFIA do catálogo de produção.
+// SOMENTE DIAGNÓSTICO e OFFLINE: não abre conexão, não aplica SQL, não registra migration, não corrige objeto e não
+// escreve arquivo. A fotografia é um JSON produzido pela consulta de catálogo (só leitura) que o titular executa e cola.
+//
+// Estados (um por migration do manifesto):
+//   ausente            arquivo canônico ou objeto/pós-condição necessária não encontrado (o detalhe diz qual)
+//   nao_aplicada       arquivo presente, sem registro e sem NENHUM objeto/pós-condição esperado
+//   aplicada_sem_registro  sem registro, mas todas as pós-condições conferem (inferência de estado, não prova histórica)
+//   drift              com registro, mas o estado efetivo diverge (inclui parcial)
+//   inconclusivo       evidência insuficiente, ambígua ou seção da fotografia incompleta
+//   consistente        arquivo, registro e estado efetivo coerentes
+// Uma migration registrada sem arquivo canônico aparece como "ausente" (nunca some do relatório).
+//
+// Uso: node tools/migrations/paridade.mjs <manifesto.json> <fotografia.json> [diretorio-migrations]
+import { readFileSync, readdirSync } from "node:fs";
+
+export const ESTADOS = ["ausente", "nao_aplicada", "aplicada_sem_registro", "drift", "inconclusivo", "consistente"];
+
+const SECOES = { function: "functions", trigger: "triggers", constraint: "constraints", index: "indexes", no_privilege: "privileges" };
+
+function norm(s) {
+  return String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/** Confere UMA pós-condição contra a fotografia: { ok: true|false|null, motivo }. null = não dá para saber. */
+export function checkPostcondition(pc, snap) {
+  const secao = SECOES[pc.kind];
+  if (!secao) return { ok: null, motivo: `tipo de pós-condição desconhecido: ${pc.kind}` };
+  if (!snap.complete || snap.complete[secao] !== true) return { ok: null, motivo: `seção "${secao}" da fotografia ausente ou incompleta` };
+  const rows = Array.isArray(snap[secao]) ? snap[secao] : [];
+  if (pc.kind === "function") {
+    const f = rows.find((r) => r.schema === (pc.schema ?? "public") && r.name === pc.name && (pc.args === undefined || norm(r.args) === norm(pc.args)));
+    if (!f) return { ok: false, motivo: `função ${pc.name} não encontrada` };
+    const def = norm(f.definition);
+    for (const frag of pc.definitionContains ?? []) if (!def.includes(norm(frag))) return { ok: false, motivo: `definição de ${pc.name} sem o trecho esperado` };
+    for (const frag of pc.definitionNotContains ?? []) if (def.includes(norm(frag))) return { ok: false, motivo: `definição de ${pc.name} contém trecho proibido` };
+    if (pc.owner !== undefined && f.owner !== pc.owner) return { ok: false, motivo: `dono de ${pc.name} diverge` };
+    if (pc.searchPath !== undefined && norm(f.search_path) !== norm(pc.searchPath)) return { ok: false, motivo: `search_path de ${pc.name} diverge` };
+    for (const role of pc.executeDeniedTo ?? []) {
+      if (!f.acl_effective || typeof f.acl_effective !== "object") return { ok: null, motivo: `ACL efetiva de ${pc.name} ausente` };
+      if ((f.acl_effective.execute ?? []).includes(role)) return { ok: false, motivo: `${role} ainda executa ${pc.name}` };
+    }
+    return { ok: true };
+  }
+  if (pc.kind === "trigger") {
+    const t = rows.find((r) => r.table === pc.table && r.name === pc.name);
+    if (!t) return { ok: false, motivo: `gatilho ${pc.name} não encontrado` };
+    if (pc.function !== undefined && t.function !== pc.function) return { ok: false, motivo: `função do gatilho ${pc.name} diverge` };
+    if (pc.enabled !== undefined && t.enabled !== pc.enabled) return { ok: false, motivo: `estado de habilitação do gatilho ${pc.name} diverge` };
+    return { ok: true };
+  }
+  if (pc.kind === "constraint") {
+    const c = rows.find((r) => r.table === pc.table && r.name === pc.name);
+    if (!c) return { ok: false, motivo: `constraint ${pc.name} não encontrada` };
+    if (pc.definition !== undefined && norm(c.definition) !== norm(pc.definition)) return { ok: false, motivo: `definição da constraint ${pc.name} diverge` };
+    return { ok: true };
+  }
+  if (pc.kind === "index") {
+    return rows.some((r) => r.table === pc.table && r.name === pc.name) ? { ok: true } : { ok: false, motivo: `índice ${pc.name} não encontrado` };
+  }
+  // no_privilege: nenhum dos papéis tem nenhum dos privilégios na relação
+  const rel = rows.find((r) => r.relation === pc.relation);
+  if (!rel) return { ok: null, motivo: `relação ${pc.relation} ausente na seção de privilégios` };
+  for (const role of pc.roles) for (const p of pc.privileges) if ((rel.grants?.[role] ?? []).includes(p)) return { ok: false, motivo: `${role} ainda tem ${p} em ${pc.relation}` };
+  return { ok: true };
+}
+
+/** Classifica cada migration do manifesto. files: nomes de arquivo canônicos; registered: versões do histórico. */
+export function classify({ manifest, files, registered, snapshot }) {
+  const regSet = new Set(registered ?? []);
+  const fileByVersion = new Map();
+  for (const f of files ?? []) {
+    const m = /^(\d+)_/.exec(f);
+    if (m) fileByVersion.set(m[1], f);
+  }
+  const out = [];
+  const vistos = new Set();
+  for (const e of manifest.migrations ?? []) {
+    vistos.add(e.version);
+    const arquivo = fileByVersion.get(e.version);
+    const registrada = regSet.has(e.version);
+    const base = { version: e.version, arquivo: arquivo ?? null, registrada };
+    if (!arquivo) { out.push({ ...base, estado: "ausente", detalhe: registrada ? "registrada sem arquivo canônico" : "arquivo canônico ausente" }); continue; }
+    const pcs = e.postconditions ?? [];
+    if (pcs.length === 0) { out.push({ ...base, estado: "inconclusivo", detalhe: "manifesto sem pós-condições verificáveis" }); continue; }
+    const res = pcs.map((pc) => checkPostcondition(pc, snapshot ?? {}));
+    const ok = res.filter((r) => r.ok === true).length;
+    const bad = res.filter((r) => r.ok === false);
+    const unknown = res.filter((r) => r.ok === null);
+    const ev = { pos_condicoes: pcs.length, conferem: ok, divergem: bad.map((b) => b.motivo), desconhecidas: unknown.map((u) => u.motivo) };
+    if (unknown.length > 0) { out.push({ ...base, estado: "inconclusivo", detalhe: "evidência incompleta", ...ev }); continue; }
+    if (bad.length === 0) { out.push({ ...base, estado: registrada ? "consistente" : "aplicada_sem_registro", detalhe: registrada ? "arquivo, registro e estado coerentes" : "estado confere sem registro (inferência, não prova histórica)", ...ev }); continue; }
+    if (registrada) { out.push({ ...base, estado: "drift", detalhe: ok > 0 ? "estado parcial" : "estado efetivo diverge", ...ev }); continue; }
+    if (ok === 0) out.push({ ...base, estado: "nao_aplicada", detalhe: "nenhuma pós-condição confere", ...ev });
+    else out.push({ ...base, estado: "inconclusivo", detalhe: "estado parcial sem registro", ...ev });
+  }
+  // registrada, mas fora do manifesto: não some do relatório
+  for (const v of regSet) if (!vistos.has(v) && manifest.reportRegisteredOutsideManifest === true) out.push({ version: v, arquivo: fileByVersion.get(v) ?? null, registrada: true, estado: "inconclusivo", detalhe: "registrada e fora do manifesto" });
+  return out;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const [, , manifestPath, snapPath, dir = "supabase/migrations"] = process.argv;
+  if (!manifestPath || !snapPath) { console.error("uso: paridade.mjs <manifesto.json> <fotografia.json> [dir]"); process.exit(2); }
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const snapshot = JSON.parse(readFileSync(snapPath, "utf8"));
+  const files = readdirSync(dir).filter((f) => f.endsWith(".sql"));
+  const result = classify({ manifest, files, registered: snapshot.registered_versions ?? [], snapshot });
+  console.log(JSON.stringify({ meta: snapshot.meta ?? null, resultado: result }, null, 2));
+}
