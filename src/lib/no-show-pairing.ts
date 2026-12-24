@@ -30,6 +30,14 @@ export function isDeadReservationStatus(status: string | null | undefined): bool
 export const MSG_NO_SHOW_NOT_LIVE =
   "Essa reserva não está ativa (foi cancelada ou substituída), então o “Não compareceu” não pode ser marcado nela.";
 
+export const MSG_NO_SHOW_AFTER_CHECKIN =
+  "O check-in desta estadia já foi confirmado. Desfaça o check-in antes de marcar “Não compareceu”.";
+
+/** Achado de segurança (24/12/2026): uma chegada já confirmada nunca vira "Não compareceu" por cima. */
+export function checkinAlreadyConfirmed(rows: ReadonlyArray<{ status?: string | null; done_at?: string | null }> | null | undefined): boolean {
+  return (rows ?? []).some((r) => r.status === "done" || !!r.done_at);
+}
+
 /** O id da única reserva viva entre as linhas; nenhuma ou mais de uma ⇒ null. */
 export function uniqueLiveReservationId(
   rows: readonly NoShowPairRow[] | null | undefined,

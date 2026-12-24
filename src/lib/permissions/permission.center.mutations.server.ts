@@ -223,6 +223,26 @@ export async function removeCenterUserRole(
   return { ok: true, message: "Papel removido. O usuário ficou como Visualizador." };
 }
 
+/**
+ * Achado de segurança (24/12/2026): quem perde o acesso não deixa convite vivo para trás. Cancela os convites
+ * ainda pendentes que a pessoa enviou nesta conta. Nunca derruba a ação principal: falha só registra no log.
+ */
+export async function revokePendingInvitesIssuedBy(tenantId: string, issuerUserId: string): Promise<void> {
+  if (!tenantId || !issuerUserId || issuerUserId === tenantId) return;
+  try {
+    const client = await db();
+    const { error } = await client
+      .from("account_member_invites")
+      .update({ status: "revoked" } as never)
+      .eq("owner_id", tenantId)
+      .eq("invited_by", issuerUserId)
+      .eq("status", "pending");
+    if (error) console.warn("[team-invite] falha ao cancelar convites de quem saiu", { tenantId, issuerUserId, message: error.message });
+  } catch (e) {
+    console.warn("[team-invite] falha ao cancelar convites de quem saiu", { tenantId, issuerUserId, message: e instanceof Error ? e.message : "erro" });
+  }
+}
+
 /** Ativa ou inativa o usuário. Usuário inativo não recebe nenhum acesso. */
 export async function setCenterUserStatus(
   actorId: string,
@@ -240,6 +260,7 @@ export async function setCenterUserStatus(
     .eq("owner_id", ctx.tenantId)
     .eq("member_user_id", input.targetUserId);
   if (error) throw new Error(error.message);
+  if (input.status === "revoked") await revokePendingInvitesIssuedBy(ctx.tenantId, input.targetUserId);
 
   await audit(ctx, {
     targetUserId: input.targetUserId,
@@ -279,6 +300,7 @@ export async function removeCenterUser(
     .eq("owner_id", ctx.tenantId)
     .eq("member_user_id", input.targetUserId);
   if (error) throw new Error(error.message);
+  await revokePendingInvitesIssuedBy(ctx.tenantId, input.targetUserId);
 
   await audit(ctx, { targetUserId: input.targetUserId, action: "user.remove" });
   return { ok: true, message: "Acesso removido da conta." };

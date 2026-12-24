@@ -535,13 +535,22 @@ export const adminRevokeSaasAdmin = createServerFn({ method: "POST" })
       .eq("user_id", data.userId)
       .eq("role", "admin");
     if (error) throw new Error("Erro ao revogar admin");
+    // Quem deixa de ser administrador não deixa convites vivos: um convite pendente
+    // enviado por essa pessoa daria acesso de administrador depois da saída dela
+    // (24/12/2026, segurança). O banco também recusa o convite no cadastro.
+    const { data: cancelled, error: inviteError } = await untypedTable(supabaseAdmin, "admin_invites")
+      .update({ status: "revoked", updated_at: new Date().toISOString() })
+      .eq("invited_by", data.userId)
+      .eq("status", "pending")
+      .select("id");
+    if (inviteError) console.warn("[admin-invite] pending invites of a removed admin were not cancelled:", inviteError.message);
     await untypedTable(supabaseAdmin, "audit_logs").insert({
       user_id: context.userId,
       user_email: (context as { claims?: { email?: string } }).claims?.email ?? null,
       action: "admin.revoked",
       entity_type: "admin",
       entity_id: data.userId,
-      metadata: {},
+      metadata: { cancelled_invites: Array.isArray(cancelled) ? cancelled.length : 0 },
     });
     return { ok: true };
   });
