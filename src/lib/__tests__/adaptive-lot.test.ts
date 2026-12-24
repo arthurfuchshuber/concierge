@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AMBIGUOUS_MAX_AGE_MS, adaptiveWaitEnabled, awaitLotClaim, outboxResultFor, resolveStaleAmbiguous, type LotSnapshot, type LotStore } from "../adaptive-lot.server";
+import { AMBIGUOUS_MAX_AGE_MS, PENDING_MAX_AGE_MS, adaptiveWaitEnabled, awaitLotClaim, lotCalls, outboxResultFor, resolveStaleAmbiguous, type LotSnapshot, type LotStore } from "../adaptive-lot.server";
 import { airbnbTurnPayload, parseAirbnbTurnPayload } from "../channex-messages.server";
 
 const T = Date.parse("2026-12-23T21:00:00Z");
@@ -105,7 +105,7 @@ describe("M7.5.18 PR 2: entrega, outbox e payload", () => {
     const resolved: string[] = [];
     const admin = {
       from: () => ({
-        select: () => ({ eq: () => ({ eq: async () => ({ data: [{ id: "old", updated_at: new Date(T - AMBIGUOUS_MAX_AGE_MS - 1).toISOString() }, { id: "new", updated_at: new Date(T - 1_000).toISOString() }] }) }) }),
+        select: () => ({ eq: () => ({ in: async () => ({ data: [{ id: "old", outbox_state: "ambiguous", updated_at: new Date(T - AMBIGUOUS_MAX_AGE_MS - 1).toISOString() }, { id: "new", outbox_state: "ambiguous", updated_at: new Date(T - 1_000).toISOString() }] }) }) }),
       }),
       rpc: async (_n: string, a: { p_outbox_id: string }) => {
         resolved.push(a.p_outbox_id);
@@ -124,5 +124,82 @@ describe("M7.5.18 PR 2: entrega, outbox e payload", () => {
     expect(without?.lotId).toBeUndefined();
     expect(without?.lateWebhook).toBeUndefined();
     expect(parseAirbnbTurnPayload({ ...airbnbTurnPayload(turn), lotId: "não-é-uuid" })).toBeNull();
+  });
+});
+
+describe("M7.5.18 PR 2 · GOV-1 do GPT (rodada 1 do PR 613)", () => {
+  const noSleep = async () => {};
+  const adminWith = (rpcs: Array<{ data: unknown; error: unknown }>, state: string | null) => {
+    let i = 0;
+    const calls = { rpc: 0 };
+    return {
+      calls,
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: state ? { outbox_state: state } : null }) }) }) }),
+      rpc: async () => {
+        calls.rpc++;
+        return rpcs[Math.min(i++, rpcs.length - 1)]!;
+      },
+    };
+  };
+  it("B2 resolução confirmada: aplicada, aplicada com resposta perdida, conflito e não confirmada", async () => {
+    expect(await lotCalls.resolveConfirmed(adminWith([{ data: true, error: null }], "sent"), "o", "sent", null, noSleep)).toBe("resolved");
+    // o RPC falhou mas a leitura mostra o mesmo desfecho terminal: já aplicada, sem tentar de novo
+    const a = adminWith([{ data: null, error: { message: "rede" } }], "sent");
+    expect(await lotCalls.resolveConfirmed(a, "o", "sent", null, noSleep)).toBe("already");
+    expect(a.calls.rpc).toBe(1);
+    // desfecho terminal DIFERENTE nunca é sobrescrito nem aceito como igual
+    expect(await lotCalls.resolveConfirmed(adminWith([{ data: false, error: null }], "failed"), "o", "sent", null, noSleep)).toBe("conflict");
+    // continua pendente: 3 tentativas e devolve não confirmada (o chamador NÃO abre o lote seguinte nem reenvia)
+    const b = adminWith([{ data: null, error: { message: "rede" } }], "pending");
+    expect(await lotCalls.resolveConfirmed(b, "o", "sent", null, noSleep)).toBe("unconfirmed");
+    expect(b.calls.rpc).toBe(3);
+  });
+  it("B2 outbox `pending` esquecida é recuperada após o lease com folga, sem reenviar; a recente fica", async () => {
+    const resolved: Array<[string, string]> = [];
+    const admin = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            in: async () => ({
+              data: [
+                { id: "velha", outbox_state: "pending", updated_at: new Date(T - PENDING_MAX_AGE_MS - 1).toISOString() },
+                { id: "recente", outbox_state: "pending", updated_at: new Date(T - 10_000).toISOString() },
+                { id: "amb", outbox_state: "ambiguous", updated_at: new Date(T - PENDING_MAX_AGE_MS - 1).toISOString() },
+              ],
+            }),
+          }),
+        }),
+      }),
+      rpc: async (_n: string, a: { p_outbox_id: string; p_result: string }) => {
+        resolved.push([a.p_outbox_id, a.p_result]);
+        return { data: true, error: null };
+      },
+    };
+    expect(await resolveStaleAmbiguous(admin, "c", T)).toBe(1);
+    expect(resolved).toEqual([["velha", "failed"]]); // ambígua só com 10 min; nunca "sent"
+  });
+  const src = readFileSync("src/lib/channex-messages.server.ts", "utf8");
+  it("B1 contingência do despacho: sem prova de ausência de tentativa concorrente não gera nem envia", () => {
+    const at = src.indexOf("CONTINGÊNCIA DO DESPACHO");
+    const body = src.slice(at, src.indexOf("const w = await lotMod.awaitLotClaim"));
+    expect(body).toMatch(/if \(!snap\) \{[\s\S]*?return;\s*\}/); // leitura falhou ⇒ sai
+    expect(body).toMatch(/if \(!c\) \{[\s\S]*?return;\s*\}/); // claim perdido ⇒ sai
+    // com o claim, roda COM a tentativa (fencing + outbox), nunca o fluxo antigo sem lote
+    expect(body).toMatch(/runAirbnbAiTurnCore\(admin, p, \{ \.\.\.opts, lot: \{ attemptId: c\.attemptId, epoch: c\.epoch \} \}\)/);
+    // o único caminho sem lote é com o lote FECHADO
+    expect(body.match(/lotId: null/g)).toHaveLength(1);
+    expect(body.indexOf("lotId: null")).toBeGreaterThan(body.indexOf('snap.lotState !== "closed"'));
+  });
+  it("B2 só abre o lote seguinte com a resolução confirmada", () => {
+    expect(src).toMatch(/resolveConfirmed\(admin, outboxId[\s\S]*?resolved === "resolved" \|\| resolved === "already"[\s\S]*?dispatchNextLotTurn/);
+  });
+  it("B3 S2 guardado com a mensagem e usado no lote seguinte (não reinferido)", () => {
+    expect(src).toMatch(/registerLotMessage\(admin, \{[\s\S]*?lateWebhook: late,/);
+    expect(src).toMatch(/from\("guest_ai_lot_messages"\)[\s\S]*?select\("late_webhook"\)/);
+    expect(src).toMatch(/lateWebhook: \(lm as \{ late_webhook\?: boolean \} \| null\)\?\.late_webhook === true/);
+    expect(src).not.toMatch(/lotId: next\.id,\s*lateWebhook: false/);
+    const sql = readFileSync("supabase/migrations/20261224010000_guest_ai_message_lots.sql", "utf8");
+    expect(sql).toMatch(/late_webhook boolean not null default false/);
+    expect(sql.match(/coalesce\(p_late_webhook, false\)/g)).toHaveLength(3);
   });
 });

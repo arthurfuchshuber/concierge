@@ -32,7 +32,7 @@ export interface LotRegistration {
 export async function registerLotMessage(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   admin: any,
-  p: { conversationId: string; propertyId: string; messageId: string; receivedAtIso: string },
+  p: { conversationId: string; propertyId: string; messageId: string; receivedAtIso: string; lateWebhook?: boolean },
 ): Promise<LotRegistration | null> {
   try {
     // tentativas com lease vencido voltam a `waiting` antes de registrar (a mensagem nova assume o lote)
@@ -42,6 +42,7 @@ export async function registerLotMessage(
       p_property_id: p.propertyId,
       p_message_id: p.messageId,
       p_received_at: p.receivedAtIso,
+      p_late_webhook: p.lateWebhook === true,
     });
     if (error) {
       console.error("[adaptive-wait] registro no lote falhou; fluxo anterior", error.message ?? "erro");
@@ -167,6 +168,28 @@ export const lotCalls = {
     const { data, error } = await admin.rpc("guest_ai_outbox_resolve", { p_outbox_id: outboxId, p_result: result, p_external_id: externalId });
     return !error && data === true;
   },
+  /**
+   * Resolução com CONFIRMAÇÃO (GOV-1 do GPT): a falha do RPC não pode deixar o lote preso sem que se saiba. Repete (seguro:
+   * a função é monotônica) e, a cada falha, LÊ o estado da outbox para separar "não aplicada" de "aplicada cuja resposta
+   * se perdeu". Nunca reenvia ao Airbnb e nunca aceita resolução terminal conflitante.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async resolveConfirmed(admin: any, outboxId: string, result: "sent" | "failed" | "ambiguous", externalId: string | null, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<"resolved" | "already" | "conflict" | "unconfirmed"> {
+    for (let i = 0; i < 3; i++) {
+      if (i > 0) await sleep(i * 300);
+      const { data, error } = await admin.rpc("guest_ai_outbox_resolve", { p_outbox_id: outboxId, p_result: result, p_external_id: externalId });
+      if (!error && data === true) return "resolved";
+      try {
+        const { data: row } = await admin.from("guest_ai_outbox").select("outbox_state").eq("id", outboxId).maybeSingle();
+        const st = (row as { outbox_state?: string } | null)?.outbox_state;
+        if (st === result) return "already"; // aplicada; só a resposta se perdeu (ou outro worker resolveu igual)
+        if (st === "sent" || st === "failed") return "conflict"; // desfecho terminal diferente: não muda
+      } catch {
+        /* silent — leitura de conferência falhou; tenta de novo e, esgotadas as tentativas, devolve unconfirmed */
+      }
+    }
+    return "unconfirmed";
+  },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async abort(admin: any, attemptId: string, epoch: number, closeLot: boolean): Promise<boolean> {
     const { data, error } = await admin.rpc("guest_ai_attempt_abort", { p_attempt_id: attemptId, p_epoch: epoch, p_close_lot: closeLot });
@@ -183,6 +206,8 @@ export function outboxResultFor(r: { ok: boolean; failure?: string }): "sent" | 
 
 /** Um envio ambíguo sem desfecho há mais que isto vira `failed` (a equipe já foi avisada pela falha de entrega). */
 export const AMBIGUOUS_MAX_AGE_MS = 600_000;
+/** Outbox `pending` (intenção gravada, sem desfecho) há mais que o lease (150 s) com folga: recuperável sem reenviar. */
+export const PENDING_MAX_AGE_MS = 300_000;
 
 /** Fecha envios ambíguos antigos da conversa para não segurar mensagens do hóspede para sempre. Nunca lança. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -190,12 +215,15 @@ export async function resolveStaleAmbiguous(admin: any, conversationId: string, 
   try {
     const { data } = await admin
       .from("guest_ai_outbox")
-      .select("id, updated_at")
+      .select("id, updated_at, outbox_state")
       .eq("conversation_id", conversationId)
-      .eq("outbox_state", "ambiguous");
+      .in("outbox_state", ["ambiguous", "pending"]);
     let n = 0;
-    for (const o of (data ?? []) as Array<{ id: string; updated_at: string }>) {
-      if (nowMs - Date.parse(o.updated_at) >= AMBIGUOUS_MAX_AGE_MS && (await lotCalls.resolve(admin, o.id, "failed", null))) n++;
+    for (const o of (data ?? []) as Array<{ id: string; updated_at: string; outbox_state?: string }>) {
+      // `pending` esquecida (entrega feita e resolução perdida, ou worker morto) só é recuperada passado o lease com folga;
+      // recuperar nunca reenvia: a outbox só muda de estado, e o lote seguinte abre com as mensagens adiadas.
+      const maxAge = o.outbox_state === "pending" ? PENDING_MAX_AGE_MS : AMBIGUOUS_MAX_AGE_MS;
+      if (nowMs - Date.parse(o.updated_at) >= maxAge && (await lotCalls.resolve(admin, o.id, "failed", null))) n++;
     }
     return n;
   } catch (e) {
