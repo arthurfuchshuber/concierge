@@ -710,6 +710,39 @@ function resolveDate(day: number, month: number | null, today: string): string |
   return tm === 12 ? build(ty + 1, 1) : build(ty, tm + 1);
 }
 
+/** Verbo de reserva SUBORDINADO ("ao reservar", "se você reservar", "quando selecionar", "caso queira reservar", "reservando"). */
+const SUBORDINATE_BEFORE = /\b(ao|se|quando|caso|assim que)\s+(\w+\s+){0,2}$/;
+const SUBORDINATE_GERUND = /^(reservando|selecionando|marcando|escolhendo)$/;
+/** Qualquer sinal de oferta, promessa ou compromisso na mesma oração: a isenção NÃO vale. */
+const COMMITMENT_IN_CLAUSE = /\b(garant\w*|consig\w*|poss\w*|podemos|deix\w*|fica(m|ra|remos)?|temos|tenho|tem|disponive\w*|livres?|vou|vamos|iremos|confirm\w*|ofere\w*|recomend\w*|sug\w*|reservarei|incluirei|incluimos)\b/;
+
+/**
+ * M7.5.20 (parecer do GPT, 24/12/2026): a oração que só EXPLICA a mecânica das noites ("ao reservar as noites de 27 e
+ * 28, a saída acontece no dia 29") não é oferta. A isenção é estreita: (1) todo verbo de reserva da oração é
+ * subordinado (ao/se/quando/caso/assim que ou gerúndio); (2) a oração não traz outro sinal de oferta, promessa ou
+ * compromisso; (3) toda data da oração foi escrita pela própria hóspede. Imperativo ("reserve"), oferta ("posso
+ * reservar") e promessa ("ao reservar, garantimos") seguem como colisão.
+ */
+function isGuestDateExplanation(clause: string, today: string, guestDates: ReadonlySet<string>): boolean {
+  const verbs = [...clause.matchAll(new RegExp(SUGGEST.source, "g"))];
+  if (verbs.length === 0 || guestDates.size === 0) return false;
+  for (const v of verbs) {
+    const word = v[0];
+    const before = clause.slice(0, v.index ?? 0);
+    if (!SUBORDINATE_GERUND.test(word) && !SUBORDINATE_BEFORE.test(before)) return false;
+  }
+  if (COMMITMENT_IN_CLAUSE.test(clause)) return false;
+  let any = false;
+  for (const m of clause.matchAll(DATE_MENTION)) {
+    const day = Number(m[1] ?? m[3] ?? m[5]);
+    const monthRaw = m[2] ?? m[4] ?? (m[6] ? String(MONTHS.indexOf(m[6]) + 1) : null);
+    const date = resolveDate(day, monthRaw ? Number(monthRaw) : null, today);
+    if (!date || !guestDates.has(date)) return false;
+    any = true;
+  }
+  return any;
+}
+
 /**
  * Noites ocupadas que a resposta SUGERE reservar, selecionar ou estender (caso Gleison: "reserve incluindo a
  * diária com saída no dia 21" com outro check-in no dia 20). Só datas explícitas (dia N, N/M, N de mês) dentro da
@@ -719,7 +752,7 @@ export function findCalendarCollisions(
   reply: string,
   occ:
     | (Pick<PropertyCalendarOccupancy, "occupiedRanges" | "today" | "windowStart" | "windowEnd"> &
-        Partial<Pick<PropertyCalendarOccupancy, "alternatives" | "stayEdges">>)
+        Partial<Pick<PropertyCalendarOccupancy, "alternatives" | "stayEdges" | "mentionedDates">>)
     | null
     | undefined,
 ): string[] {
@@ -730,6 +763,8 @@ export function findCalendarCollisions(
     if (!SUGGEST.test(clause) || DENIES.test(clause)) continue;
     // a oração fala de OUTRA acomodação do portfólio (consultada e livre): não é o calendário deste imóvel
     if (altNames.some((re) => re.test(clause))) continue;
+    // M7.5.20: explicação da mecânica das noites com as datas da PRÓPRIA hóspede (verbo subordinado, sem compromisso)
+    if (isGuestDateExplanation(clause, occ.today, new Set((occ.mentionedDates ?? []).map((d) => d.date)))) continue;
     for (const m of clause.matchAll(DATE_MENTION)) {
       const day = Number(m[1] ?? m[3] ?? m[5]);
       const monthRaw = m[2] ?? m[4] ?? (m[6] ? String(MONTHS.indexOf(m[6]) + 1) : null);
