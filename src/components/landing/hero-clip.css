@@ -247,3 +247,6 @@
 
 /* A regra .chip da landing não pode vazar para o clipe: restaura o visual do board. */
 .kscr .chip{align-self:auto;border-radius:7px;padding:0 8px;font:800 10.5px Manrope;line-height:normal}
+
+/* Parado no quadro inicial até a pessoa rolar a página (data-clip-play="1"). */
+[data-clip-play="0"] .kvid,[data-clip-play="0"] .kvid *{animation-play-state:paused!important}

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 
 import LOGO from "@/assets/concierge-logo.png";
@@ -14,6 +15,22 @@ const HERO_CLIP_HTML = heroClipRaw.split("__LOGO__").join(LOGO);
  * (Landing-computador); o estilo vem de `landing.css`.
  */
 export function LandingDesktop() {
+  // O clipe do hero só começa depois que a pessoa rola a página, ainda que pouco.
+  const [clipPlay, setClipPlay] = useState(false);
+  useEffect(() => {
+    if (window.scrollY > 0) {
+      setClipPlay(true);
+      return;
+    }
+    const onScroll = () => {
+      if (window.scrollY > 0) {
+        setClipPlay(true);
+        window.removeEventListener("scroll", onScroll);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   return (
     <div className="lpx-d">
       <header className="hd">
@@ -183,7 +200,10 @@ export function LandingDesktop() {
                 className="glow g2"
                 style={{ bottom: "-80px", right: "-100px", width: "520px", height: "420px" }}
               ></div>
-              <div dangerouslySetInnerHTML={{ __html: HERO_CLIP_HTML }} />
+              <div
+                data-clip-play={clipPlay ? "1" : "0"}
+                dangerouslySetInnerHTML={{ __html: HERO_CLIP_HTML }}
+              />
             </div>
           </div>
         </div>
