@@ -359,6 +359,15 @@ const BASE_FIELDS: FieldMeta[] = [
     "obs": "Roteiro oficial de chegada, um passo por linha. A IA deve usar na véspera, no dia da chegada e sempre que o hóspede estiver na porta. Enviar na ordem, sem pular passos, trocando a tag de senhas pela senha do dia somente no dia da chegada. Encerrar pedindo confirmação pelo chat assim que o hóspede entrar."
   },
   {
+    "key": "procedimento_de_chegada",
+    "section": 2,
+    "label": "Procedimento de chegada",
+    "au": "G",
+    "copy": false,
+    "secret": false,
+    "obs": "Como e onde o hóspede pega a chave ou entra no imóvel, sem nenhuma senha ou código (ex.: onde a chave está guardada, quem entrega, por onde entrar). Informação operacional cadastrada pela equipe. A IA usa só o que o hóspede perguntar, no momento da pergunta, com reserva confirmada; não lista o restante nem promete envio futuro. Senhas e códigos continuam só nos campos próprios e na janela de liberação."
+  },
+  {
     "key": "aviso_de_check_in",
     "section": 2,
     "label": "Aviso de check-in",
@@ -806,7 +815,7 @@ export const PLAYBOOK_LAYOUT: Array<Array<[string, string[]]>> = [
   [
     ["Portão e acesso externo", ["modo_de_acesso", "ponto_de_acesso", "codigo_do_portao", "instrucoes_do_portao"]],
     ["Porta e fechadura", ["ponto_da_porta", "codigo_da_porta", "instrucoes_da_porta", "senhas_temporarias_por_reserva", "fechadura_eletronica"]],
-    ["Check-in", ["horario_de_check_in", "instrucoes_de_check_in", "aviso_de_check_in"]],
+    ["Check-in", ["horario_de_check_in", "instrucoes_de_check_in", "procedimento_de_chegada", "aviso_de_check_in"]],
     ["Check-out", ["horario_de_check_out", "instrucoes_de_check_out", "checklist_de_saida", "checklist_de_saida_anuncio", "aviso_de_check_out"]],
   ],
   [

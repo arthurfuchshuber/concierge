@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { PLAYBOOK_FIELDS, PLAYBOOK_LAYOUT } from "@/lib/playbook-catalog";
+import { ENTRY_FIELDS } from "@/lib/playbook-build";
+import { arrivalProcedureProblem, assertArrivalProcedureSafe } from "@/lib/arrival-procedure";
+import { projectDossier, type DossierRowLike } from "@/lib/guest-ai/data/dossier-projection";
+import { CREDENTIAL_ROW_KEYS } from "@/lib/guest-ai/data/projections";
+import { classifyBulkRow } from "@/lib/playbook-bulk";
+import { readFileSync } from "node:fs";
+
+const KEY = "procedimento_de_chegada";
+const row = (over: Partial<DossierRowLike> = {}): DossierRowLike => ({
+  id: `f:${KEY}`, label: "Procedimento de chegada", value: "x", raw: "A chave fica guardada no local combinado, ao lado da entrada.",
+  empty: false, secret: false, au: "G", note: "", ...over,
+});
+
+describe("M7.1-CREDS-01 passo 1: procedimento de chegada", () => {
+  it("é campo do catálogo: reserva ativa, não secreto, sem coluna própria e dentro do grupo Check-in", () => {
+    const f = PLAYBOOK_FIELDS.find((x) => x.key === KEY);
+    expect(f).toBeTruthy();
+    expect(f?.au).toBe("G");
+    expect(f?.secret).toBe(false);
+    expect(ENTRY_FIELDS.has(KEY)).toBe(true);
+    const checkin = PLAYBOOK_LAYOUT.flat().find(([g]) => g === "Check-in");
+    expect(checkin?.[1]).toContain(KEY);
+  });
+
+  it("NÃO é credencial: a política de senhas e a lista de chaves de credencial não mudam", () => {
+    expect(CREDENTIAL_ROW_KEYS.has(KEY)).toBe(false);
+    const out = readFileSync("src/lib/guest-ai/outbound-text.ts", "utf8");
+    expect(out).toContain('"checkin-instructions"');
+    expect(out).not.toContain(KEY);
+  });
+
+  it("chega à IA só com audiência G concedida (reserva confirmada) e nunca na pública", () => {
+    const com = projectDossier([row()], new Set(["P", "G"] as const));
+    expect(com.items.map((i) => i.id)).toContain(`f:${KEY}`);
+    const sem = projectDossier([row()], new Set(["P"] as const));
+    expect(sem.items).toHaveLength(0);
+    expect(sem.withheldByPolicy).toBe(1);
+  });
+
+  it("linha vazia não chega à IA e a linha de credencial segue retida", () => {
+    expect(projectDossier([row({ empty: true, raw: "" })], new Set(["P", "G"] as const)).items).toHaveLength(0);
+    expect(projectDossier([row({ id: "f:codigo_da_porta", raw: "x" })], new Set(["P", "G"] as const)).items).toHaveLength(0);
+  });
+
+  it("curadoria: localização da chave escondida é aceita; senha ou código é recusado", () => {
+    expect(arrivalProcedureProblem("A chave fica guardada embaixo do vaso, ao lado da entrada do bloco 2, apartamento 302.")).toBeNull();
+    expect(arrivalProcedureProblem("Rua Exemplo, 1500: toque o interfone e peça a chave.")).toBeNull();
+    expect(arrivalProcedureProblem("")).toBeNull();
+    expect(arrivalProcedureProblem("Senha: 1234")).not.toBeNull();
+    expect(arrivalProcedureProblem("O código do cadeado é 4821, na caixinha do portão.")).not.toBeNull();
+    expect(arrivalProcedureProblem("Digite 123456 no teclado")).not.toBeNull();
+    expect(() => assertArrivalProcedureSafe("senha da porta = abc")).toThrow(/senha ou código/);
+  });
+
+  it("os dois caminhos de gravação (valor e nota) aplicam a guarda", () => {
+    const src = readFileSync("src/lib/playbook.functions.ts", "utf8");
+    expect(src).toMatch(/key === "procedimento_de_chegada"\) \(await import\("@\/lib\/arrival-procedure"\)\)\.assertArrivalProcedureSafe\(data\.value\)/);
+    expect(src).toMatch(/rowId === "f:procedimento_de_chegada"\) \(await import\("@\/lib\/arrival-procedure"\)\)\.assertArrivalProcedureSafe\(data\.note\)/);
+  });
+
+  it("não é replicável em massa (cada imóvel tem o seu)", () => {
+    expect(classifyBulkRow(`f:${KEY}`).ok).toBe(false);
+  });
+});
