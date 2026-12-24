@@ -123,17 +123,6 @@ export function LandingDesktop() {
             <br />
             <span className="shim">rodando sozinha.</span>
           </h1>
-          <p
-            style={{
-              marginTop: "24px",
-              maxWidth: "760px",
-              fontSize: "19px",
-              lineHeight: "1.6",
-              color: "#b7b1a9",
-            }}
-          >
-            Veja uma semana de operação acontecer sem ninguém digitar.
-          </p>
           <div style={{ marginTop: "36px", display: "flex", gap: "16px" }}>
             <Link
               to="/auth"
