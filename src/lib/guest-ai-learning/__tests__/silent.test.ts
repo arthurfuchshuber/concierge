@@ -133,6 +133,35 @@ describe("governança por exceção: desfazer, escopo e mensagem apagada", () =>
     expect(await decideLearning({ entryId: "e1", userId: "staff", action: "approve" }, rpc, { admin: a })).toBe("approved");
     expect(await decideLearning({ entryId: "e1", userId: "staff", action: "reject" }, rpc, { admin: a })).toBe("rejected");
   });
+  it("cópia que não fecha ⇒ erro, a original segue ativa e à vista; repetir conclui sem sobra", async () => {
+    const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
+    await run(a, { fatos: [COLETA] });
+    await setLearningScope({ entryId: "e1", userId: "staff", scope: "account" }, { admin: a });
+    const stuck = a.t.guest_ai_learning_entries![2]!;
+    const from = a.from;
+    // o banco recusa só a gravação da 2ª cópia
+    const failing = {
+      ...a,
+      from: (table: string) => {
+        const q = from(table) as { update: (p: unknown) => unknown; eq: (c: string, v: unknown) => unknown };
+        const { update, eq } = q;
+        let writing = false;
+        q.update = (p) => ((writing = true), update(p));
+        q.eq = (c, v) => eq(c, writing && c === "id" && v === stuck["id"] ? "recusada" : v);
+        return q;
+      },
+    };
+    const revoke = (admin: unknown) => decideLearning({ entryId: "e1", userId: "staff", action: "revoke" }, async () => "x", { admin: admin as never });
+    await expect(revoke(failing)).rejects.toThrow("replica_close_failed");
+    expect(a.t.guest_ai_learning_entries!.map((e) => e["status"])).toEqual(["approved", "revoked", "approved"]);
+    expect(await closeLearningForDeletedMessage({ messageId: "h1", userId: "staff" }, { admin: failing as never })).toBe(0);
+    expect(a.t.guest_ai_learning_entries![0]!["status"]).toBe("approved");
+    expect(await revoke(a)).toBe("revoked");
+    expect(a.t.guest_ai_learning_entries!.every((e) => e["status"] === "revoked")).toBe(true);
+    // cada linha tem o seu evento de revogação, uma vez só
+    const revoked = a.t.guest_ai_learning_events!.filter((e) => e["status"] === "revoked").map((e) => String(e["entry_id"])).sort();
+    expect(revoked).toEqual(a.t.guest_ai_learning_entries!.map((e) => String(e["id"])).sort());
+  });
   it.each(["city", "account"] as const)("ampliar para '%s' sem permissão é recusado e não cria cópia", async (scope) => {
     const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
     await run(a, { fatos: [COLETA] });

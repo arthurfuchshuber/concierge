@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T17:50:36.233Z";
+export const GENERATED_AT = "2026-12-24T17:54:20.566Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2020,6 +2020,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/client-origin-middleware.ts",
     "audience": [],
     "content_hash": "2d68bada06b7e6fb69bc0bec0222c257"
+  },
+  {
+    "doc_key": "rule:closeWithReplicas",
+    "kind": "rule",
+    "title": "Regra — closeWithReplicas",
+    "content": "Fecha uma entrada e as cópias dela (M7.5.21). As cópias saem ANTES: se alguma falhar, a original continua ativa e\nvisível em Aprendizados, com erro, e basta repetir. Nunca sobra cópia ativa sem a original à vista.",
+    "source_path": "src/lib/guest-ai-learning/silent.server.ts",
+    "audience": [],
+    "content_hash": "6840d966f82b3e85e011f7444307bb68"
   },
   {
     "doc_key": "rule:clusterByProximity",
