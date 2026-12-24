@@ -8,6 +8,7 @@ import {
   SOURCE_DELETED_NOTE,
   closeLearningForDeletedMessage,
   learnFromTeamMessage,
+  decideLearning,
   setLearningScope,
   undoLearning,
 } from "../silent.server";
@@ -18,6 +19,7 @@ import { fakeAdmin, provider } from "./fake-admin";
 const ON = { GUEST_AI_LEARNING_EXTRACTOR: "on" };
 
 const FERRO = { categoria: "equipamentos", fato: "O ferro de passar fica na prateleira de cima do armário do corredor.", temporalidade: "permanente", escopo: "imovel" };
+const COLETA = { ...FERRO, fato: "A coleta de lixo reciclável na cidade passa às terças-feiras pela manhã.", categoria: "vizinhanca" };
 const INPUT = { conversationId: "c1", userId: "staff", content: "O ferro de passar fica na prateleira de cima do armário do corredor." };
 const run = (admin: ReturnType<typeof fakeAdmin>, body: unknown, env: Record<string, string> = ON) =>
   learnFromTeamMessage(INPUT, { env, admin, provider: provider(body), propose: (c) => proposeLearningCandidate(c, { db: admin as never }), log: () => {} });
@@ -91,6 +93,124 @@ describe("governança por exceção: desfazer, escopo e mensagem apagada", () =>
     const active = a.t.guest_ai_learning_entries!.filter((e) => e["status"] === "approved").map((e) => e["property_id"]).sort();
     expect(active).toEqual(["p1", "p2", "p3"]);
     expect(active).not.toContain("p9");
+  });
+  it("Desfazer na tela de Aprendizados ⇒ origem E cópias saem; aprovar e recusar seguem na RPC", async () => {
+    const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
+    await run(a, { fatos: [COLETA] });
+    await setLearningScope({ entryId: "e1", userId: "staff", scope: "account" }, { admin: a });
+    const calls: string[] = [];
+    const rpc = async (x: string) => (calls.push(x), x === "approve" ? "approved" : "rejected");
+    await expect(decideLearning({ entryId: "e1", userId: "intruso", action: "revoke" }, rpc, { admin: a })).rejects.toThrow("not_authorized");
+    expect(a.t.guest_ai_learning_entries!.every((e) => e["status"] === "approved")).toBe(true);
+    expect(await decideLearning({ entryId: "e1", userId: "staff", action: "revoke" }, rpc, { admin: a })).toBe("revoked");
+    expect(a.t.guest_ai_learning_entries!.map((e) => e["status"])).toEqual(["revoked", "revoked", "revoked"]);
+    await expect(decideLearning({ entryId: "e1", userId: "staff", action: "revoke" }, rpc, { admin: a })).rejects.toThrow("invalid_transition");
+    expect(calls).toEqual([]);
+    expect(await decideLearning({ entryId: "e1", userId: "staff", action: "approve" }, rpc, { admin: a })).toBe("approved");
+    expect(await decideLearning({ entryId: "e1", userId: "staff", action: "reject" }, rpc, { admin: a })).toBe("rejected");
+  });
+  it("cópia que não fecha ⇒ erro, a original segue ativa e à vista; repetir conclui sem sobra", async () => {
+    const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
+    await run(a, { fatos: [COLETA] });
+    await setLearningScope({ entryId: "e1", userId: "staff", scope: "account" }, { admin: a });
+    const stuck = a.t.guest_ai_learning_entries![2]!;
+    const from = a.from;
+    // o banco recusa só a gravação da 2ª cópia
+    const failing = {
+      ...a,
+      from: (table: string) => {
+        const q = from(table) as { update: (p: unknown) => unknown; eq: (c: string, v: unknown) => unknown };
+        const { update, eq } = q;
+        let writing = false;
+        q.update = (p) => ((writing = true), update(p));
+        q.eq = (c, v) => eq(c, writing && c === "id" && v === stuck["id"] ? "recusada" : v);
+        return q;
+      },
+    };
+    const revoke = (admin: unknown) => decideLearning({ entryId: "e1", userId: "staff", action: "revoke" }, async () => "x", { admin: admin as never });
+    await expect(revoke(failing)).rejects.toThrow("replica_close_failed");
+    expect(a.t.guest_ai_learning_entries!.map((e) => e["status"])).toEqual(["approved", "revoked", "approved"]);
+    expect(await closeLearningForDeletedMessage({ messageId: "h1", userId: "staff" }, { admin: failing as never })).toBe(0);
+    expect(a.t.guest_ai_learning_entries![0]!["status"]).toBe("approved");
+    expect(await revoke(a)).toBe("revoked");
+    expect(a.t.guest_ai_learning_entries!.every((e) => e["status"] === "revoked")).toBe(true);
+    // cada linha tem o seu evento de revogação, uma vez só
+    const revoked = a.t.guest_ai_learning_events!.filter((e) => e["status"] === "revoked").map((e) => String(e["entry_id"])).sort();
+    expect(revoked).toEqual(a.t.guest_ai_learning_entries!.map((e) => String(e["id"])).sort());
+  });
+  it("Desfazer no meio de uma ampliação ⇒ em qualquer ponto, nenhuma cópia sobra ativa", async () => {
+    // a ampliação para a conta cria 2 cópias; o Desfazer entra antes da 1ª, entre as duas ou depois da 2ª
+    for (const at of [0, 1, 2]) {
+      const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
+      await run(a, { fatos: [COLETA] });
+      let made = 0;
+      const undo = () => undoLearning({ entryId: "e1", userId: "staff" }, { admin: a });
+      const propose = async (c: Parameters<typeof proposeLearningCandidate>[0]) => {
+        if (made === at) await undo();
+        const r = await proposeLearningCandidate(c, { db: a as never });
+        made += 1;
+        if (made === 2 && at === 2) await undo();
+        return r;
+      };
+      await expect(setLearningScope({ entryId: "e1", userId: "staff", scope: "account" }, { admin: a, propose })).rejects.toThrow("invalid_transition");
+      expect(made).toBe(2);
+      expect(a.t.guest_ai_learning_entries!.filter((e) => ["approved", "pending"].includes(String(e["status"])))).toEqual([]);
+    }
+  });
+  it("mensagem apagada enquanto o aprendizado automático ainda copia ⇒ nenhuma cópia sobra ativa", async () => {
+    // cidade: origem + 1 cópia; a mensagem é apagada antes ou depois de a cópia ser proposta
+    for (const when of ["antes", "depois"]) {
+      const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
+      let n = 0;
+      const del = () => closeLearningForDeletedMessage({ messageId: "h1", userId: "staff" }, { admin: a });
+      const r = await learnFromTeamMessage(INPUT, {
+        env: ON,
+        admin: a,
+        provider: provider({ fatos: [{ ...COLETA, escopo: "cidade" }] }),
+        log: () => {},
+        propose: async (c) => {
+          n += 1;
+          if (n === 2 && when === "antes") await del();
+          const x = await proposeLearningCandidate(c, { db: a as never });
+          if (n === 2 && when === "depois") await del();
+          return x;
+        },
+      });
+      expect(n).toBe(2);
+      expect(r).toMatchObject({ status: "done", replicated: 0 });
+      expect(a.t.guest_ai_learning_entries!.filter((e) => ["approved", "pending"].includes(String(e["status"])))).toEqual([]);
+    }
+  });
+  it("ampliação que entra durante o Desfazer ⇒ a 2ª varredura fecha a cópia nova", async () => {
+    const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
+    await run(a, { fatos: [COLETA] });
+    const from = a.from;
+    let injected = false;
+    // a cópia nasce logo antes de a original ser revogada, já depois da 1ª varredura
+    const racing = {
+      ...a,
+      from: (table: string) => {
+        const q = from(table) as { update: (p: unknown) => unknown };
+        const { update } = q;
+        q.update = (p) => {
+          if (!injected) {
+            injected = true;
+            a.t.guest_ai_learning_entries!.push({ id: "corrida", owner_id: "dono", property_id: "p2", status: "approved", evidence_refs: ["replica:e1"] });
+          }
+          return update(p);
+        };
+        return q;
+      },
+    };
+    expect(await undoLearning({ entryId: "e1", userId: "staff" }, { admin: racing as never })).toBe(2);
+    expect(a.t.guest_ai_learning_entries!.every((e) => e["status"] === "revoked")).toBe(true);
+  });
+  it.each(["city", "account"] as const)("ampliar para '%s' sem permissão é recusado e não cria cópia", async (scope) => {
+    const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
+    await run(a, { fatos: [COLETA] });
+    await expect(setLearningScope({ entryId: "e1", userId: "intruso", scope }, { admin: a })).rejects.toThrow("not_authorized");
+    await expect(setLearningScope({ entryId: "e1", userId: "outro", scope }, { admin: a })).rejects.toThrow("not_authorized");
+    expect(a.t.guest_ai_learning_entries).toHaveLength(1);
   });
 });
 

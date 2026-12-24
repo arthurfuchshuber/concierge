@@ -80,7 +80,9 @@ export async function decideAs(
     .eq("status", from)
     .select("id");
   if (error || !Array.isArray(data) || data.length === 0) return false;
-  await admin.from("guest_ai_learning_events").insert({ entry_id: entryId, status: to, actor: userId, note: note.slice(0, 300) });
+  const ev = await admin.from("guest_ai_learning_events").insert({ entry_id: entryId, status: to, actor: userId, note: note.slice(0, 300) });
+  // a decisão (autor, instante e nota) já está na própria linha; a falha do histórico não pode sumir em silêncio
+  if (ev?.error) console.error("[guest-ai-learning] evento de decisão não gravado", JSON.stringify({ entryId, status: to }));
   return true;
 }
 
@@ -89,6 +91,47 @@ async function closeEntry(admin: Admin, e: { id: string; status: string }, userI
   if (e.status === "approved") return decideAs(admin, e.id, "approved", "revoked", userId, note, now);
   if (e.status === "pending") return decideAs(admin, e.id, "pending", "rejected", userId, note, now);
   return false;
+}
+
+type LiveEntry = { id: string; status: string };
+/** Cópias ainda vivas (aprovadas ou pendentes) de uma entrada. Falha de leitura é erro, nunca "sem cópias". */
+async function liveReplicas(admin: Admin, entryId: string): Promise<LiveEntry[]> {
+  const { data, error } = await admin
+    .from("guest_ai_learning_entries")
+    .select("id, status")
+    .contains("evidence_refs", [`replica:${entryId}`])
+    .in("status", ["pending", "approved"]);
+  if (error || !Array.isArray(data)) throw new Error("replica_read_failed");
+  return data as LiveEntry[];
+}
+
+/** Fecha as cópias vivas e confere no banco que nenhuma sobrou; sobrou ⇒ erro. */
+async function closeReplicas(admin: Admin, entryId: string, userId: string, note: string, now: Date): Promise<number> {
+  let n = 0;
+  for (const x of await liveReplicas(admin, entryId)) if (await closeEntry(admin, x, userId, note, now)) n += 1;
+  if ((await liveReplicas(admin, entryId)).length) throw new Error("replica_close_failed");
+  return n;
+}
+
+/**
+ * Fecha uma entrada e as cópias dela (M7.5.21). As cópias saem ANTES: se alguma falhar, a original continua ativa e
+ * visível em Aprendizados, com erro, e basta repetir. Depois da original vem uma 2ª varredura: pega a cópia criada por
+ * uma ampliação simultânea. A cópia criada depois dela é fechada pela própria ampliação, que relê a original no fim
+ * (`dropOrphanReplicas`). Assim, em qualquer ordem, não sobra cópia ativa sem a original.
+ */
+async function closeWithReplicas(admin: Admin, e: LiveEntry, userId: string, note: string, now: Date): Promise<number> {
+  let n = await closeReplicas(admin, e.id, userId, note, now);
+  if (await closeEntry(admin, e, userId, note, now)) n += 1;
+  return n + (await closeReplicas(admin, e.id, userId, note, now));
+}
+
+/** A original pode ter sido desfeita enquanto as cópias eram criadas: sem original aprovada, nenhuma cópia fica. Falha de leitura é erro, nunca "desfeita". */
+async function dropOrphanReplicas(admin: Admin, entryId: string, userId: string, now: Date): Promise<boolean> {
+  const { data, error } = await admin.from("guest_ai_learning_entries").select("id, status").eq("id", entryId).maybeSingle();
+  if (error) throw new Error("replica_read_failed");
+  if (data?.status === "approved") return false;
+  await closeReplicas(admin, entryId, userId, UNDO_NOTE, now);
+  return true;
 }
 
 const propRef = (p: Record<string, unknown>): PropertyRef => ({
@@ -277,7 +320,7 @@ export async function learnFromTeamMessage(input: TeamMessageInput, deps: Silent
       if (!r.id) continue; // duplicata (já existe pendente/aprovado igual)
       if (canTrain && (await decideAs(admin, r.id, "pending", "approved", actor, AUTO_APPROVED_NOTE, now))) {
         res.approved += 1;
-        res.replicated += await replicate(
+        let replicated = await replicate(
           admin,
           { id: r.id, property_id: propertyId, category: f.category, statement: f.statement, source: "incident_resolved" },
           f.scope,
@@ -285,6 +328,15 @@ export async function learnFromTeamMessage(input: TeamMessageInput, deps: Silent
           true,
           deps,
         );
+        // mensagem apagada ou Desfazer enquanto as cópias eram criadas ⇒ nenhuma cópia fica
+        if (f.scope !== "property") {
+          try {
+            if (await dropOrphanReplicas(admin, r.id, actor, now)) replicated = 0;
+          } catch {
+            console.error("[guest-ai-learning] conferência das cópias não concluída", JSON.stringify({ entryId: r.id }));
+          }
+        }
+        res.replicated += replicated;
       } else res.pending += 1;
     }
     return end("done", res.reason);
@@ -293,24 +345,14 @@ export async function learnFromTeamMessage(input: TeamMessageInput, deps: Silent
   }
 }
 
-/** Entradas geradas por uma mensagem e as réplicas delas. */
-async function entriesFromMessage(admin: Admin, messageId: string): Promise<Array<{ id: string; status: string }>> {
+/** Entradas vivas geradas por uma mensagem (as cópias saem junto, em `closeWithReplicas`). */
+async function entriesFromMessage(admin: Admin, messageId: string): Promise<LiveEntry[]> {
   const { data: own } = await admin
     .from("guest_ai_learning_entries")
     .select("id, status")
     .contains("evidence_refs", [messageId])
     .in("status", ["pending", "approved"]);
-  const direct = ((own ?? []) as Array<{ id: string; status: string }>).filter((e) => e && e.id);
-  const out = [...direct];
-  for (const e of direct) {
-    const { data: reps } = await admin
-      .from("guest_ai_learning_entries")
-      .select("id, status")
-      .contains("evidence_refs", [`replica:${e.id}`])
-      .in("status", ["pending", "approved"]);
-    out.push(...((reps ?? []) as Array<{ id: string; status: string }>));
-  }
-  return out;
+  return ((own ?? []) as LiveEntry[]).filter((e) => e && e.id);
 }
 
 /** Mensagem da EQUIPE apagada ⇒ o que ela ensinou sai do Documento Vivo na hora. Nunca lança. */
@@ -322,7 +364,13 @@ export async function closeLearningForDeletedMessage(
     const admin = await getAdmin(deps);
     const now = (deps.now ?? (() => new Date()))();
     let n = 0;
-    for (const e of await entriesFromMessage(admin, input.messageId)) if (await closeEntry(admin, e, input.userId, SOURCE_DELETED_NOTE, now)) n += 1;
+    for (const e of await entriesFromMessage(admin, input.messageId)) {
+      try {
+        n += await closeWithReplicas(admin, e, input.userId, SOURCE_DELETED_NOTE, now);
+      } catch {
+        console.error("[guest-ai-learning] aprendizado de mensagem apagada não foi fechado por completo", JSON.stringify({ entryId: e.id }));
+      }
+    }
     return n;
   } catch {
     return 0;
@@ -335,15 +383,21 @@ export async function undoLearning(input: { entryId: string; userId: string }, d
   const { data: e } = await admin.from("guest_ai_learning_entries").select("id, status, owner_id").eq("id", input.entryId).maybeSingle();
   if (!e) throw new Error("not_found");
   if (!(await canApprove(admin, input.userId, e.owner_id ?? null))) throw new Error("not_authorized");
-  const now = (deps.now ?? (() => new Date()))();
-  const { data: reps } = await admin
-    .from("guest_ai_learning_entries")
-    .select("id, status")
-    .contains("evidence_refs", [`replica:${e.id}`])
-    .in("status", ["pending", "approved"]);
-  let n = 0;
-  for (const x of [e, ...((reps ?? []) as Array<{ id: string; status: string }>)]) if (await closeEntry(admin, x, input.userId, UNDO_NOTE, now)) n += 1;
-  return n;
+  return closeWithReplicas(admin, e as LiveEntry, input.userId, UNDO_NOTE, (deps.now ?? (() => new Date()))());
+}
+
+/**
+ * Decisão da tela de Aprendizados. Aprovar e recusar usam a RPC de revisão. Desfazer passa por `undoLearning`
+ * (M7.5.21): a RPC revoga só a linha pedida e deixava ativas, e fora da lista, as cópias nos outros imóveis.
+ */
+export async function decideLearning(
+  input: { entryId: string; userId: string; action: "approve" | "reject" | "revoke" },
+  review: (action: "approve" | "reject") => Promise<string>,
+  deps: SilentDeps = {},
+): Promise<string> {
+  if (input.action !== "revoke") return review(input.action);
+  if ((await undoLearning({ entryId: input.entryId, userId: input.userId }, deps)) === 0) throw new Error("invalid_transition");
+  return "revoked";
 }
 
 /** Ajustar escopo: imóvel ⇒ remove as réplicas; cidade/conta ⇒ réplica aprovada nos imóveis do escopo. */
@@ -361,14 +415,9 @@ export async function setLearningScope(
   if (e.status !== "approved") throw new Error("invalid_transition");
   if (!(await canApprove(admin, input.userId, e.owner_id ?? null))) throw new Error("not_authorized");
   const now = (deps.now ?? (() => new Date()))();
-  const { data: reps } = await admin
-    .from("guest_ai_learning_entries")
-    .select("id, status")
-    .contains("evidence_refs", [`replica:${e.id}`])
-    .in("status", ["pending", "approved"]);
-  let removed = 0;
-  for (const r of (reps ?? []) as Array<{ id: string; status: string }>) if (await closeEntry(admin, r, input.userId, `Escopo ajustado: ${input.scope}`, now)) removed += 1;
+  const removed = await closeReplicas(admin, String(e.id), input.userId, `Escopo ajustado: ${input.scope}`, now);
   const replicated = await replicate(admin, e, input.scope, input.userId, true, deps);
+  if (input.scope !== "property" && (await dropOrphanReplicas(admin, String(e.id), input.userId, now))) throw new Error("invalid_transition");
   return { removed, replicated };
 }
 
