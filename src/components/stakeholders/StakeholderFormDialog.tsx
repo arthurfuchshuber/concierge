@@ -15,12 +15,15 @@ import { Switch } from "@/components/ui/switch";
 import { DateField } from "@/components/dashboard/CalendarWindow";
 import { UField, UINPUT_BARE, UROW } from "@/components/admin-pages/profile-fields";
 import { CompanyFieldRow, EMPTY_COMPANY, fmtCep, type CompanyPhase } from "@/components/admin-pages/CompanySection";
+import { HintField, LockedField, SearchSelect } from "@/components/onboarding/fields";
 import { FOOT_BTN_PRIMARY, FOOT_BTN_SECONDARY, WINDOW_FOOT_ROW } from "@/components/ds/PropertyCover";
 import { usePresence, useLiveState } from "@/hooks/usePresence";
 import { PresenceAvatars } from "@/components/presence/PresenceAvatars";
 import { FieldTypingBadge } from "@/components/presence/FieldTypingBadge";
 import { StatusTrail } from "./owner-ui";
 import { saveStakeholder } from "@/lib/stakeholders.functions";
+import { normalizePixKey, type PixKeyType } from "@/lib/asaas.functions";
+import { PIX_KEY_OPTIONS } from "@/lib/pix-key-options";
 import { lookupStakeholderCompany } from "@/lib/company-profile.functions";
 import {
   RECEITA_FIELDS,
@@ -63,6 +66,9 @@ export type StakeholderFormValues = {
   /** "É Empresa (CNPJ)": dados da empresa à parte dos dados pessoais (mockups de 01/12/2026). */
   is_company: boolean;
   company: CompanyData | null;
+  /** Chave Pix de quem recebe: os pagamentos só saem para ela (24/12/2026). */
+  pix_key?: string;
+  pix_key_type?: PixKeyType | "";
 };
 
 export const emptyStakeholderForm: StakeholderFormValues = {
@@ -119,6 +125,8 @@ export function rowToStakeholderForm(row: Record<string, any>): StakeholderFormV
     contract_end: row.contract_end ?? "",
     is_company: row.is_company === true && !!company,
     company,
+    pix_key: row.pix_key ?? "",
+    pix_key_type: row.pix_key_type ?? "",
   };
 }
 
@@ -195,6 +203,8 @@ export function StakeholderFormDialog({
   const lookupFn = useServerFn(lookupStakeholderCompany);
 
   const [form, setForm] = useState<StakeholderFormValues>(emptyStakeholderForm);
+  // Fora do `form` de propósito: a presença espelha o `form` entre as pessoas da sala, e a chave não pode chegar a quem só a vê mascarada.
+  const [pix, setPix] = useState<{ type: PixKeyType | ""; key: string }>({ type: "", key: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [openSection, setOpenSection] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -217,7 +227,9 @@ export function StakeholderFormDialog({
   useEffect(() => {
     if (!open) return;
     const start = initial ?? emptyStakeholderForm;
-    setForm(start);
+    const { pix_key: startKey = "", pix_key_type: startType = "", ...shared } = start;
+    setForm(shared);
+    setPix({ type: startType, key: startKey });
     setErrors({});
     setOpenSection(null);
     lastCep.current = "";
@@ -331,6 +343,7 @@ export function StakeholderFormDialog({
   const docMasked = isMaskedValue(form.doc);
   const doc = docMasked ? "" : digitsOf(form.doc);
   const docOk = docMasked || isValidCPF(doc);
+  const pixMasked = isMaskedValue(pix.key);
   const phoneOk = digitsOf(form.phone).length >= 10;
   const emailOk = EMAIL_RE.test(form.email.trim());
   const companyMissing = useMemo(
@@ -376,6 +389,13 @@ export function StakeholderFormDialog({
         phase === "ok" ? "Preencha todos os dados da empresa." : "Informe um CNPJ ativo na Receita Federal.";
     }
 
+    const pixKey = pix.key.trim();
+    if (pixKey && !pixMasked) {
+      if (!pix.type) errs.pix = "Escolha o tipo da chave Pix.";
+      else if (!normalizePixKey(pix.type, pixKey)) errs.pix = "A chave Pix não combina com o tipo escolhido.";
+      else if (pix.type === "CPF" && !docMasked && digitsOf(pixKey) !== doc) errs.pix = "A chave Pix do tipo CPF precisa ser o CPF desta ficha.";
+    }
+
     setErrors(errs);
     const keys = Object.keys(errs);
     if (keys.length) {
@@ -388,6 +408,7 @@ export function StakeholderFormDialog({
         phone: isProvider ? "contato" : "dados",
         email: isProvider ? "contato" : "dados",
         company: "empresa",
+        pix: "pagamento",
         cep: "endereco",
         address: "endereco",
         district: "endereco",
@@ -433,6 +454,7 @@ export function StakeholderFormDialog({
           contract_end: form.contract_end || null,
           is_company: form.is_company,
           company: form.is_company ? company : null,
+          ...(pixMasked ? {} : { pix_key: pixKey, pix_key_type: pixKey ? pix.type || null : null }),
         },
       });
       toast.success(form.id ? "Cadastro atualizado." : `Cadastro de ${singular.toLowerCase()} criado.`);
@@ -583,6 +605,41 @@ export function StakeholderFormDialog({
         </>
       )}
     </>
+  );
+
+  const pixLabel = PIX_KEY_OPTIONS.find((o) => o.value === pix.type)?.label;
+  const pagamentoFields = (
+    <div data-field="pix" className="flex min-w-0 flex-col gap-3">
+      {pixMasked ? (
+        <LockedField value={[pixLabel, pix.key].filter(Boolean).join(" · ")} title="Você não tem permissão para ver ou alterar a chave Pix." />
+      ) : (
+        <>
+          <SearchSelect
+            name="Tipo da chave Pix"
+            value={pix.type}
+            onChange={(v) => {
+              setPix({ type: v as PixKeyType, key: "" });
+              clearError("pix");
+            }}
+            // O CNPJ não entra: o pagamento por CNPJ é conferido com o documento da ficha, que aqui é sempre o CPF.
+            options={PIX_KEY_OPTIONS.filter((o) => o.value !== "CNPJ" || pix.type === "CNPJ")}
+          />
+          <HintField
+            name="Chave Pix"
+            hint="Chave Pix"
+            value={pix.key}
+            error={!!errors.pix}
+            maxLength={140}
+            autoComplete="off"
+            onChange={(key) => {
+              setPix((p) => ({ ...p, key }));
+              clearError("pix");
+            }}
+          />
+        </>
+      )}
+      <FieldError>{errors.pix}</FieldError>
+    </div>
   );
 
   const contratoFields = (
@@ -907,6 +964,16 @@ export function StakeholderFormDialog({
                 {emailField}
               </FormRow>
             )}
+
+            <FormRow
+              id="pagamento"
+              title="Chave Pix"
+              trail={pix.key.trim() ? ok("Cadastrada") : undefined}
+              open={openSection === "pagamento"}
+              onToggle={() => toggle("pagamento")}
+            >
+              {pagamentoFields}
+            </FormRow>
 
             <FormRow
               id="endereco"

@@ -10,6 +10,8 @@ import { ActionSquare, StatusTag, type StatusTone } from "@/components/admin-pag
 import { IntegrationFormDialog, PARTY_LABEL, PartySelect, useParties, type PartyKind } from "@/components/admin-pages/IntegrationFormDialog";
 import { cancelBtgCharge, checkBtgMovement, createBtgCharge, createBtgTransfer, extendBtgChargeDueDate, listBtgMovements, listBtgReservations, lookupBtgBill, refundBtgPix } from "@/lib/btg.functions";
 import { listMyPropertiesBrief } from "@/lib/properties.functions";
+import type { PixKeyType } from "@/lib/asaas.functions";
+import { PIX_KEY_OPTIONS } from "@/lib/pix-key-options";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
 import { formatBRPhone, formatTaxId, isValidCNPJ, isValidCPF, isValidEmail, onlyDigits } from "@/lib/masks";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
@@ -250,14 +252,6 @@ export function BtgChargeDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-const PIX_TYPES = [
-  { value: "CPF", label: "CPF" },
-  { value: "CNPJ", label: "CNPJ" },
-  { value: "EMAIL", label: "E-mail" },
-  { value: "PHONE", label: "Telefone" },
-  { value: "EVP", label: "Chave aleatória" },
-] as const;
-
 export function BtgTransferDialog({ onClose }: { onClose: () => void }) {
   const createFn = useServerFn(createBtgTransfer);
   const lookupFn = useServerFn(lookupBtgBill);
@@ -266,7 +260,7 @@ export function BtgTransferDialog({ onClose }: { onClose: () => void }) {
   const [type, setType] = useState<"PIX" | "TED" | "BOLETO">("PIX");
   const [kind, setKind] = useState<PartyKind>("provider");
   const [party, setParty] = useState<{ id: string; name: string } | null>(null);
-  const [pixType, setPixType] = useState<(typeof PIX_TYPES)[number]["value"]>("CPF");
+  const [pixType, setPixType] = useState<PixKeyType>("CPF");
   const [pixKey, setPixKey] = useState("");
   const [bank, setBank] = useState({ bankCode: "", branch: "", account: "", accountType: "CC" as "CC" | "PP" | "PG" });
   const [code, setCode] = useState("");
@@ -388,7 +382,7 @@ export function BtgTransferDialog({ onClose }: { onClose: () => void }) {
                 setPixType(v as typeof pixType);
                 setPixKey("");
               }}
-              options={PIX_TYPES}
+              options={PIX_KEY_OPTIONS}
             />
             <HintField icon={KeyRound} name="Chave Pix" hint="Chave Pix" value={pixKey} onChange={setPixKey} maxLength={120} autoComplete="off" />
           </>
