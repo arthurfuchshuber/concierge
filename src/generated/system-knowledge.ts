@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T18:36:05.999Z";
+export const GENERATED_AT = "2026-12-24T19:07:05.353Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4459,6 +4459,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/manual-blocks.functions.ts",
     "audience": [],
     "content_hash": "e41ddd99d7e8ab6acda4b892631af190"
+  },
+  {
+    "doc_key": "rule:isGuestDateExplanation",
+    "kind": "rule",
+    "title": "Regra — isGuestDateExplanation",
+    "content": "M7.5.20 (parecer do GPT, 24/12/2026): a oração que só EXPLICA a mecânica das noites (\"ao reservar as noites de 27 e\n28, a saída acontece no dia 29\") não é oferta. A isenção é estreita: (1) todo verbo de reserva da oração é\nsubordinado (ao/se/quando/caso/assim que ou gerúndio); (2) a oração não traz outro sinal de oferta, promessa ou\ncompromisso; (3) toda data da oração foi escrita pela própria hóspede. Imperativo (\"reserve\"), oferta (\"posso\nreservar\") e promessa (\"ao reservar, garantimos\") seguem como colisão.",
+    "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
+    "audience": [],
+    "content_hash": "81bf672138588759cbb7ff2db8872b5b"
   },
   {
     "doc_key": "rule:isInformationOnlyHandoff",
