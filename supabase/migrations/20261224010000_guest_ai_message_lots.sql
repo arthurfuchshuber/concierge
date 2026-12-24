@@ -10,7 +10,7 @@
 --  3. `guest_ai_outbox`: a INTENÇÃO de envio ao Airbnb, uma por (lote, versão do conteúdo), gravada na mesma transação
 --     que leva a tentativa a `sending` (ponto sem retorno). Resultado ambíguo fica registrado até reconciliar.
 --  4. Funções SECURITY DEFINER (somente service_role): upsert do lote, reivindicação, avanço, envio, resolução, varredura.
--- ORDEM GLOBAL DE LOCKS (evita deadlock): advisory da conversa (só no upsert) → LOTE → TENTATIVA → OUTBOX. Toda função
+-- ORDEM GLOBAL DE LOCKS (evita deadlock): advisory da conversa (no upsert e no resolve) → LOTE → TENTATIVA → OUTBOX. Toda função
 -- que toca mais de uma dessas linhas trava o lote primeiro.
 -- NADA É APAGADO NEM ALTERADO nas tabelas existentes (`guest_ai_turns` e a barreira atual seguem valendo).
 -- Sem texto de hóspede: a outbox guarda só a resposta da IA que será enviada (RLS sem política: só o servidor lê/escreve).

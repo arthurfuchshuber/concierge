@@ -276,8 +276,10 @@ describe("M7.5.18 parecer GPT: dedupe, adiadas, concorrência, isolamento, privi
       `public.guest_ai_outbox_resolve(NULL,'sent',NULL)`, `public.guest_ai_outbox_resolve(${U},NULL,NULL)`, `public.guest_ai_outbox_resolve(${U},'bogus',NULL)`,
       `public.guest_ai_attempt_abort(NULL,1,false)`, `public.guest_ai_attempt_abort(${U},NULL,false)`, `public.guest_ai_attempt_abort(${U},1,NULL)`,
     ];
+    const snap = () => one(`SELECT (SELECT count(*) FROM public.guest_ai_lots)||'|'||(SELECT count(*) FROM public.guest_ai_lot_attempts)||'|'||(SELECT count(*) FROM public.guest_ai_outbox)||'|'||(SELECT count(*) FROM public.guest_ai_lot_messages)||'|'||(SELECT coalesce(sum(content_version),0) FROM public.guest_ai_lots)`);
+    const before = snap();
     for (const call of bad) expect(as({ kind: "service_role" }, `SELECT ${call}`).ok, call).toBe(false);
-    expect(one(`SELECT count(*) FROM public.guest_ai_outbox`)).toBe(one(`SELECT count(*) FROM public.guest_ai_outbox`));
+    expect(snap()).toBe(before); // nenhuma chamada inválida alterou estado
   });
 
   it("B6: depois de fechar o lote a conversa continua presa ao mesmo imóvel (rejeita sem alteração parcial)", () => {
@@ -351,10 +353,18 @@ describe("M7.5.18 parecer GPT: dedupe, adiadas, concorrência, isolamento, privi
   it("B1: resolve trava lote → tentativa → outbox (com a tentativa presa, a outbox ainda está livre)", async () => {
     const conv = "c0000000-0000-4000-8000-0000000000a9";
     const { att, out } = toSending(conv, 1601);
-    const holder = runSession(`BEGIN; SELECT 1 FROM public.guest_ai_lot_attempts WHERE id='${att}' FOR UPDATE; SELECT pg_sleep(1.6); COMMIT;`);
-    const resolver = runSession(`SELECT pg_sleep(0.3); SELECT public.guest_ai_outbox_resolve('${out}','sent','e')`);
-    const probe = runSession(`SELECT pg_sleep(0.9); SELECT 1 FROM public.guest_ai_outbox WHERE id='${out}' FOR UPDATE NOWAIT`);
-    const [h, r, p] = await Promise.all([holder, resolver, probe]);
+    const holder = runSession(`BEGIN; SELECT 1 FROM public.guest_ai_lot_attempts WHERE id='${att}' FOR UPDATE; SELECT pg_sleep(6); COMMIT;`);
+    await new Promise((r) => setTimeout(r, 300));
+    const resolver = runSession(`SELECT public.guest_ai_outbox_resolve('${out}','sent','e')`);
+    // sincroniza pelo estado real: só testa a outbox quando o resolve está de fato bloqueado esperando um lock
+    let waiting = "0";
+    for (let i = 0; i < 40 && waiting !== "1"; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      waiting = one(`SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%guest_ai_outbox_resolve%' AND query NOT LIKE '%pg_stat_activity%'`);
+    }
+    expect(waiting).toBe("1");
+    const p = await runSession(`SELECT 1 FROM public.guest_ai_outbox WHERE id='${out}' FOR UPDATE NOWAIT`);
+    const [h, r] = await Promise.all([holder, resolver]);
     expect([h.code, r.code]).toEqual([0, 0]);
     expect(p.err).toBe("");
     expect(p.code).toBe(0);
