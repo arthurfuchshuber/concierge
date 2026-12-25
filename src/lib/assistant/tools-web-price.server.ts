@@ -1,6 +1,6 @@
-// PREÇO NA INTERNET (M7.2 · 7.2.6, etapa 2, 25/12/2026): duas ferramentas de leitura, atrás de `ASSISTANT_WEB_PRICES`.
+// PREÇO NA INTERNET (M7.2 · 7.2.6, etapa 2, 25/12/2026): duas ferramentas de leitura.
 // `pesquisar_preco_internet` faz UMA busca paga e devolve trechos; `conferir_precos_internet` não gasta nada: prova os
-// valores que a IA escolheu e faz a conta (regras em web-prices.ts). Com a chave desligada, nenhuma das duas existe.
+// valores que a IA escolheu e faz a conta (regras em web-prices.ts). Com `ASSISTANT_WEB_PRICES` = `off`, nenhuma das duas existe.
 //
 // Privacidade: a consulta é montada só com produto, marca/modelo e medida, e passa pela mesma recusa da IA de
 // atendimento, com os nomes de hóspedes e imóveis e os endereços da conta como termos proibidos. Se esses nomes não

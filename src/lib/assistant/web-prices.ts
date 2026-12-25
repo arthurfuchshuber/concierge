@@ -9,9 +9,9 @@
 import { cleanText } from "@/lib/guest-ai/tools/web-search";
 import { RANGE_MAX_SPREAD, RANGE_MIN_PRICES, rangeOf } from "./paid-costs";
 
-/** Desligada por padrão: SÓ o valor exato `on` liga. Criar o segredo é decisão do titular. */
+/** Ligada por decisão do titular (25/12/2026). O segredo `ASSISTANT_WEB_PRICES` igual a `off` desliga sem publicar código. */
 export const webPricesEnabled = (env: Record<string, string | undefined>): boolean =>
-  env["ASSISTANT_WEB_PRICES"] === "on";
+  env["ASSISTANT_WEB_PRICES"]?.trim().toLowerCase() !== "off";
 
 export const WEB_PRICE_MAX_RESULTS = 8;
 const TITLE_MAX = 160;

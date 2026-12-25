@@ -78,7 +78,7 @@ function setup(
     prepared: { current: null },
   };
   const tools = buildWebPriceTools(ctx as unknown as AssistantToolContext, {
-    env: o.env ?? { ASSISTANT_WEB_PRICES: "on" },
+    env: o.env ?? {},
     external: external as never,
     now: () => new Date("2026-12-26T01:00:00Z"),
   });
@@ -101,17 +101,25 @@ function setup(
 }
 
 describe("chave", () => {
-  it("Q13 só o valor exato liga; desligada, as ferramentas não existem para o modelo", () => {
-    for (const v of [undefined, "", "ON", "true", "1", " on "])
-      expect(webPricesEnabled({ ASSISTANT_WEB_PRICES: v })).toBe(false);
-    expect(setup({ env: {} }).tools).toEqual([]);
-    const all = buildAssistantTools({
-      supabase: {},
-      userId: "u",
-      propertyIds: [],
-      prepared: { current: null },
-    } as unknown as AssistantToolContext);
-    expect(all.filter((t) => t.name.includes("internet"))).toEqual([]);
+  it("Q13 ligada por decisão do titular; `off` tira as duas ferramentas do modelo", () => {
+    for (const v of [undefined, "", "on"])
+      expect(webPricesEnabled({ ASSISTANT_WEB_PRICES: v })).toBe(true);
+    const names = () =>
+      buildAssistantTools({
+        supabase: {},
+        userId: "u",
+        propertyIds: [],
+        prepared: { current: null },
+      } as unknown as AssistantToolContext)
+        .map((t) => t.name)
+        .filter((n) => n.includes("internet"));
+    expect(names()).toEqual(["pesquisar_preco_internet", "conferir_precos_internet"]);
+    for (const v of ["off", "OFF", " off "]) {
+      expect(setup({ env: { ASSISTANT_WEB_PRICES: v } }).tools).toEqual([]);
+      vi.stubEnv("ASSISTANT_WEB_PRICES", v);
+      expect(names()).toEqual([]);
+    }
+    vi.unstubAllEnvs();
   });
 });
 
