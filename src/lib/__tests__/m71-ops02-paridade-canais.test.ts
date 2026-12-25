@@ -357,6 +357,9 @@ const CREDENTIAL = {
 const DELIVERED = { credentialsDelivered: ["access"] };
 const UNKNOWN = "Não foi possível confirmar quem está atendendo — responder ao hóspede.";
 
+const UNSAVED =
+  "A resposta da IA não pôde ser gravada e a última mensagem do hóspede segue sem resposta.";
+
 const QUEUE = ["fila: Chuveiro frio (high)", "push: ana+beto (high)"];
 const QUEUE_UNKNOWN = [`fila: ${UNKNOWN} (normal)`, "push: ana+beto (normal)"];
 const SENT = ["resposta: Oi!", "hora da conversa"];
@@ -376,7 +379,7 @@ interface Scenario {
   differs?: string;
   given: () => void;
   airbnb: Expected;
-  guia: Expected & { screen: Outcome["screen"] };
+  guia: Expected & { screen?: Outcome["screen"] };
 }
 /** Os dois canais fazem o mesmo. */
 const both = (log: string[], status: string, screen: Outcome["screen"]) => ({
@@ -532,9 +535,8 @@ const matrix: Scenario[] = [
     ...both([], "ai", { reply: "", handoff: false }),
   },
   {
-    name: "15. a resposta não é entregue",
-    differs:
-      "T5 no Airbnb (envio falhou, equipe avisada); D2 no guia: a tela mostra um texto que não ficou na conversa, e a baixa acontece",
+    name: "15. a resposta não é entregue: a equipe fica sabendo e nada conta como respondido",
+    differs: "T5: o Airbnb registra a mensagem como não enviada; o guia mostra o erro na tela",
     given: withAi({ ...REPLY, ...PENDING, ...DELIVERED }, () => (h.failSend = h.failInsert = true)),
     airbnb: {
       log: ["equipe avisada da falha de envio", "gravação da resposta falhou", "hora da conversa"],
@@ -543,12 +545,29 @@ const matrix: Scenario[] = [
     guia: {
       log: [
         "gravação da resposta falhou",
-        "credencial entregue",
-        "hora da conversa",
-        "baixa da pendência",
+        `fila: ${UNSAVED} (normal)`,
+        "push: ana+beto (normal)",
+        "turno interrompido",
       ],
-      status: "ai",
-      screen: { reply: "Oi!", handoff: false },
+      status: "needs_human",
+    },
+  },
+  {
+    name: "15b. idem, com a equipe já avisada neste turno: nenhum segundo aviso",
+    differs: "T5",
+    given: withAi(HANDOFF, () => (h.failSend = h.failInsert = true)),
+    airbnb: {
+      log: [
+        ...QUEUE,
+        "equipe avisada da falha de envio",
+        "gravação da resposta falhou",
+        "hora da conversa",
+      ],
+      status: "needs_human",
+    },
+    guia: {
+      log: [...QUEUE, "gravação da resposta falhou", "turno interrompido"],
+      status: "needs_human",
     },
   },
   {

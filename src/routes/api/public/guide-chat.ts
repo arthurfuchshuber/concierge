@@ -285,24 +285,29 @@ async function runGuideChat(
     });
 
     // Barreira pré-envio, encaminhamento e gravação: a mesma sequência da retomada ao devolver (`guide-turn.server`).
-    const { completeGuideTurn } = await import("@/lib/guide-turn.server");
-    const done = await completeGuideTurn(supabaseAdmin, {
+    const { completeGuideTurn, GUIDE_UNSAVED_REPLY_REASON, notifyGuideHandoff } = await import("@/lib/guide-turn.server");
+    const turn = {
       ai,
       prop: { id: String(prop.id), name: prop.name, owner_id: prop.owner_id ? String(prop.owner_id) : null },
       conversationId,
       trigger: guestMsg,
-      assigneeAtStart: convState?.status === "assigned" ? ((convState.assigned_to as string | null) ?? null) : null,
       guestName: body.guestName ?? null,
       guestMessage: body.message,
       notifiedUserIds,
+    };
+    const done = await completeGuideTurn(supabaseAdmin, {
+      ...turn,
+      assigneeAtStart: convState?.status === "assigned" ? ((convState.assigned_to as string | null) ?? null) : null,
       deliver: async (text) => {
-        await supabaseAdmin.from("property_chat_messages").insert({
+        const { error } = await supabaseAdmin.from("property_chat_messages").insert({
           conversation_id: conversationId,
           role: "assistant",
           content: text,
           sender_type: "ai",
         });
-        return true;
+        // Sem gravar, a equipe e a própria IA não saberiam o que foi dito: a tela mostra o erro e a equipe é chamada.
+        if (error && !ai?.handoff) await notifyGuideHandoff(supabaseAdmin, turn, GUIDE_UNSAVED_REPLY_REASON, "normal");
+        return !error;
       },
     });
 
