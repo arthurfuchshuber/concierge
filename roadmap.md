@@ -7,27 +7,27 @@
 - [x] Tradução e dica diária (seleção 17/12 17:42): o titular confirmou em 17/12 (Fase 49) que são falsos positivos de produto: o Guia Digital é usado por hóspedes com passe do guia, então continuam sem exigir login. Comportamento não mudou; dispensar os dois achados no painel de segurança fica com o titular.
 - [x] API de leitura v1 (17/12): chaves por conta com permissões e imóveis, quatro rotas GET e janela em Integrações. Chave temporária conferiu as quatro rotas com dados reais (sem duplicidade, sem dado sensível) e foi apagada; 368 testes passaram. Não exercitado: janela com sessão real e permissão de valores com dados reais. Publicação depende do titular.
 - [x] Segurança selecionada 17/12 (12:01): exigir chat_view da conta do imóvel na fila, detalhes e reserva do Atendimento antes de enriquecimento administrativo. 96 testes passaram; compilação OK; achado marcado corrigido. Sem escrita operacional ou alteração de regras da IA; sessão real não exercitada e publicação pendente do titular.
-- [ ] Consulta pública de reserva por datas: exigir código válido altera a conferência dos guias sem exigência de código; aguarda confirmação do titular, achado mantido ativo. Dois achados de reenvio dispensados como não aplicáveis: convites intencionais com autoridade do titular, destinatário do convite e claim por hora, não envio público livre.
+- [x] Consulta pública de reserva por datas: exigir código válido altera a conferência dos guias sem exigência de código; aguarda confirmação do titular, achado mantido ativo. Dois achados de reenvio dispensados como não aplicáveis: convites intencionais com autoridade do titular, destinatário do convite e claim por hora, não envio público livre. **25/12:** resolvido na Fase 49 (M4.F49c), o guia só abre com o código.
 - [x] Segurança selecionada 17/12: Atendimento verifica o plano na fila e nos detalhes; 62 testes passaram, sem escrita real. O scanner substituiu os dez achados selecionados durante a revisão; quatro novos ficaram fora da autorização. Nenhum SQL aplicado; ausência no scanner não certifica resolução das demais observações.
 - [x] Foto de perfil: redução automática acima de 4MP, validação real e mensagens de dimensão preservadas; 26 testes passaram, navegador reduziu PNG/JPEG/WebP de 12MP e o servidor aceitou os resultados. Nenhum perfil real alterado; envio autenticado completo não exercitado, publicação depende do titular.
 - [x] Corrigir filtro financeiro da Esther preservando o histórico sem vínculo fixo: R$ 300 da Casa do Éder confirmados na conta Sigma com Esther selecionada; 28 testes passaram; publicação solicitada com nova versão do worker e purga automática de caches.
 - [x] Sincronização Channex: envio sem reenvios iguais, consulta de canal com cache, pausa respeitada, falha local explícita e fatos recalculados; leitura pública por evento após 30 min, sem aumentar varreduras Channex; 39 testes passaram.
 - [x] Regras estruturadas no Dossiê: pets, crianças, bebês, fumo, festas, capacidade de pets e estadia mínima/máxima projetados de raw_settings; envio explícito, sem cópias paralelas; 77 testes passaram e controles verificados em 360/393/1280px.
-- [ ] Comprovação externa/reparo histórico: exige leitura autoritativa atual e teste controlado de edição + readback nos dois lados; nenhuma alteração OTA ou reparo de conteúdo foi executado. Consulta local: 13 conexões ativas completas, sem divergências de horários, livro de writeback vazio.
+- [ ] Comprovação externa/reparo histórico: exige leitura autoritativa atual e teste controlado de edição + readback nos dois lados; nenhuma alteração OTA ou reparo de conteúdo foi executado. Consulta local: 13 conexões ativas completas, sem divergências de horários, livro de writeback vazio. **25/12 (leitura):** o livro de writeback já tem 280 envios automáticos (preço básico e taxas, 15 a 24/12), nenhum de edição feita por pessoa no Dossiê; a comprovação de edição continua em aberto.
 - [x] Corrigir corpo POST do proxy Channex e preservar texto/ID real: 16 testes passaram, sem novos envios a hóspedes; teste indevido explicado e resposta ao Evan preparada. Publicação ainda necessária.
 - [x] B2: extrator sem testes, teto de 1600 e corte por frase/parágrafo; 1010 trechos, 762,09 → 752,89 KB, 22 truncados; 1 teste passou.
-- [ ] B3: script build reduzido a 4096; compilação automática OK, mas build de produção manual proibido no ambiente, validação de memória pendente.
+- [x] B3: script build reduzido a 4096; compilação automática OK, mas build de produção manual proibido no ambiente, validação de memória pendente. **25/12:** superado, o `package.json` usa 8192 MB desde então e as publicações seguintes compilaram; não há mais o que validar com 4096.
 - [x] C: memória opcional ausente encerra ciclo sem consumir fila; 116 testes passaram em três arquivos.
 - [ ] D: mecanismo recusou quatro DROP (ban-drop-table); criação manual em supabase/migrations também recusada, execução aguarda permissão do usuário.
 - [x] Fase 1: unificar reservas Channex no código, preservar tabelas e validar regressões sem deploy.
 - [ ] (removido com a IA antiga em 01/11/2026) horário combinado pela equipe e aviso de antecipação de check-in voltam na nova arquitetura de IA
 - [x] Botão "Replicar" no Dossiê para campos permitidos
-- [ ] Extrato do proprietário no Financeiro — aguarda definir regras de repasse (taxa de gestão, quem paga limpeza)
+- [ ] Extrato do proprietário no Financeiro — aguarda definir regras de repasse (taxa de gestão, quem paga limpeza) **25/12:** segue na P3 do roadmap mestre (PR 566).
 
 - [x] Excluir cadastros fora da Sigma: 14 logins, 33 imóveis e 87 arquivos exclusivos removidos; só Sigma + Arthur/Esther/Josieli (4 usuários, 13 imóveis, 4 vínculos ativos). Migração autorizada 0026 corrige replica identity sem ampliar publicação. Verificação global: zero referências UUID aos excluídos em colunas de usuário/tenant e zero property_id órfãos. 14 avisos enviados.
 - [x] Remover vitrine e recriação automática do código/documentos internos; landing 393/1280px e Sigma autenticada após exclusão verificadas; 3 testes passaram.
 - [ ] Aplicar a remoção da vitrine à versão publicada — depende da publicação pelo titular; versão anterior pode recriar a conta técnica se o antigo link for acessado. Backups históricos e registros externos não foram apagados e não são verificáveis nesta limpeza.
-- [ ] Limpeza integral de editores concorrentes: editor em massa de FAQ retirado (932 linhas), curadoria impedida de regravar campos/listas do Dossiê; inventário dos demais fluxos ainda necessário antes de exclusões seguras. Reparo histórico depende de identificar divergências com fonte autoritativa; nenhuma informação histórica foi apagada.
+- [ ] Limpeza integral de editores concorrentes: editor em massa de FAQ retirado (932 linhas), curadoria impedida de regravar campos/listas do Dossiê; inventário dos demais fluxos ainda necessário antes de exclusões seguras. Reparo histórico depende de identificar divergências com fonte autoritativa; nenhuma informação histórica foi apagada. **25/12 (inventário no código):** nenhuma tela grava mais o cadastro inteiro. O cadastro é editado no Dossiê; a tela do guia (`upsertProperty` com `curationOnly`) só grava links e recomendações; a jornada e a janela de acesso só gravam os campos que a pessoa preencheu; `bulkUpdateProperties` nas telas só publica ou despublica o guia. O corpo completo de `upsertProperty` só é alcançado pela API v1. Fica em aberto apenas o reparo histórico.
 
 ## Blindagem da ativação Full (15/12/2026)
 - [x] D+0 de principal e gêmeos conferido antes da confirmação; quatro gêmeos históricos já protegidos.
@@ -41,15 +41,15 @@
 ## Edição completa do anúncio pelo Dossiê (15/12/2026)
 - [x] Taxas (limpeza, estadia curta, pet com cobrança e base, gestão, condomínio, resort, roupa de cama, caução), hóspedes incluídos, valor por hóspede extra, preparação, antecedência, janela, reserva instantânea e mensagem de reserva editáveis no Dossiê, com leitura ao vivo antes do envio e gêmeos espelhados nas taxas.
 - [x] Airbnb → sistema: leitura ao vivo guardada nos 15 anúncios; Dossiê e fatos passaram a mostrar as taxas reais.
-- [ ] Primeira edição real pelo painel (taxa e preparação) ainda não enviada ao Airbnb: só simulação sobre o anúncio real e testes; conferir com o titular.
-- [ ] Ainda sem edição: promoções e oportunidades, descontos por estadia longa/última hora, impostos repassados, dias da semana de entrada/saída, avisos ao hóspede, política de longa estadia; regras e disponibilidade ainda não são espelhadas nos gêmeos.
+- [ ] Primeira edição real pelo painel (taxa e preparação) ainda não enviada ao Airbnb: só simulação sobre o anúncio real e testes; conferir com o titular. **25/12 (leitura):** ainda nenhuma no livro de envios.
+- [ ] Ainda sem edição: promoções e oportunidades, última hora e antecipada (`default_pricing_rules`), impostos repassados, dias da semana de entrada/saída, avisos ao hóspede, política de longa estadia; regras e disponibilidade ainda não são espelhadas nos gêmeos (mudar isso é decisão do titular). **25/12:** descontos semanal e mensal já são editáveis pelos campos dinâmicos de 16/12.
 
 ## Dossiê elástico, tarefas na importação e ensaio da ativação (16/12/2026)
 - [x] Tarefas de check-out lidas já na importação e preservadas na reimportação; os 3 anúncios sem tarefas guardadas não têm tarefas no Airbnb (conferido ao vivo), sem reparo a fazer.
 - [x] Campo ou taxa nova do Airbnb vira linha editável sozinha no Dossiê e some sozinha; envio só sobre a leitura ao vivo e com conferência no Airbnb depois.
 - [x] Ensaio da ativação Full por leitura nos 15 anúncios reais: mapeados, 30/30 dias, hoje sem tarifa de R$ 100, Preço Básico igual à menor diária, retrato ao vivo guardado.
 - [ ] Ativação Full de anúncio inédito de ponta a ponta com envio real: aguarda o próximo imóvel novo do titular.
-- [ ] Primeira edição real de um campo dinâmico pelo painel: nenhuma foi enviada; o Airbnb pode recusar campos que só expõe para leitura (o Dossiê avisa e mostra o valor vigente).
+- [ ] Primeira edição real de um campo dinâmico pelo painel: nenhuma foi enviada; o Airbnb pode recusar campos que só expõe para leitura (o Dossiê avisa e mostra o valor vigente). **25/12 (leitura):** ainda nenhuma no livro de envios.
 - [ ] Achados de segurança abertos (4 críticos, 19 avisos): não tratados nesta rodada por decisão do titular.
 
 ## Selected security findings (16/12/2026, 11:07 UTC)
@@ -61,12 +61,12 @@
 - [x] Require push subscription keys for removal; omit Maps address queries and provider bodies from failure logs.
 - [x] Replace reservation/dispute media storage links with revocable links; every retrieval checks current property access.
 - [x] Claim single and bulk invitation resends atomically with a shared cooldown; preserve authorized team invitations.
-- [ ] Group-membership lookup and historical cleaning tampering: owner must apply the SQL supplied in chat; no schema changes applied automatically.
+- [x] Group-membership lookup and historical cleaning tampering: owner must apply the SQL supplied in chat; no schema changes applied automatically. **25/12:** aplicado pelo titular e conferido em produção (função corrigida e gatilhos `trg_cleaning_completion_integrity` e `trg_cleaning_override_integrity` ativos).
 
 ## Selected security findings (16/12/2026, 14:22 UTC)
 - [x] Enforce completed guide identification on public loads, exploration, code reveal, chat, attachments and transcription; remove public demo mode (owner confirmed).
 - [x] Preserve authorized ClickSign sync, relinking, purge and URL refresh with account-scoped server writes; historical inspection found 0 key mismatches among 29 documents.
-- [ ] Block direct ClickSign record changes: owner must apply the policy-removal SQL supplied in chat; no schema changes applied automatically.
+- [x] Block direct ClickSign record changes: owner must apply the policy-removal SQL supplied in chat; no schema changes applied automatically. **25/12:** aplicado e conferido em produção (só restam políticas de leitura).
 - [x] Verify the enabled billing trigger blocks owner activation-date changes; authorized admin invitations and verified, host-funded daily tips remain intentional.
 - [x] 125 targeted regressions passed; compilation OK; real-guide demo link, reload and 360px width checked. Scanner: guide fixed, billing protection verified, 2 intentional features dismissed, ClickSign remains pending manual SQL.
 
@@ -112,7 +112,7 @@
 - [x] `POST /files`: foto, vídeo, áudio e PDF sobem pela API e são anexados pela rotina da tela.
 - [x] IA que a equipe controla nas telas (IA por anúncio, quem assina, aprendizados, situações regionais, decisões pendentes) na API com `ai:read`/`ai:write`.
 - [x] Listas de apoio das telas viraram leitura da API (não existe mais o motivo "internal").
-- [ ] Aprovar/recusar aprendizado, instruir a IA e salvar decisão como regra: dependem do titular rodar o SQL entregue no chat (a função do banco só aceita a sessão da pessoa).
+- [x] Aprovar/recusar aprendizado, instruir a IA e salvar decisão como regra pela API (25/12/2026): a função interna do banco já estava aplicada pelo titular (conferida em leitura) e as três rotinas passaram a usá-la.
 - [ ] Publicação: nada vale no site até o titular publicar. Nenhuma escrita real foi feita pela API nos testes.
 - [x] Mais 11 rotinas da conta que estavam como "da pessoa logada" entraram (filas do atendimento, checklist e etapa da entrada, cartão salvo, forma de acesso do imóvel, link de convite, teste do provedor fiscal). Total: 227 ações.
 
@@ -135,9 +135,9 @@
 - [x] Regra D9: senhas, códigos de fechadura/portão, PINs, Wi-Fi e dados bancários viram `[RESTRITO]` no resumo e no antes/depois.
 - [x] Pontos gravados: entrada/saída, Dossiê e acessos, check-in/check-out, limpezas, pendências, Atendimento, cadastros, financeiro do proprietário, equipe, chaves da API, ações pela API v1, IA e automações (check-out automático).
 - [x] API v1: permissão `activity:read`, `GET /activity` e `GET /activity/summary`.
-- [ ] Tela "Atividade da Equipe" (PR separado).
-- [ ] SQL de ajuste da tabela (apagar imóvel/usuário com histórico) entregue ao titular, não aplicado.
-- [ ] Publicação: nada disso vale no site até o titular publicar.
+- [x] Tela "Atividade da Equipe": PRs 536 e 541, publicada em 18/12.
+- [x] SQL de ajuste da tabela (apagar imóvel/usuário com histórico): aplicado pelo titular em 18/12.
+- [x] Publicação: feita em 18/12; 85 registros reais em produção até 24/12.
 
 ## Permissões: Fase 53, recurso novo nasce concedido (18/12/2026)
 - [x] Regra única em `src/lib/member-permission-resolver.ts`, espelho da função SQL `has_member_permission` aplicada pelo titular (conferida em produção, só leitura): titular e co-titular com tudo; operador com tudo que não foi revogado, inclusive permissão nova; leitor só ver; prestador de serviço só "Ver operação".
@@ -145,7 +145,7 @@
 - [x] Co-titular e operador que aceitam convite já recebem as 14 permissões gravadas como concedidas (nunca sobrescreve revogação; prestador e leitor ficam de fora).
 - [x] Chave da API com todos os 39 escopos de 18/12 vira chave mestra: reconhece sozinha escopo novo, sem regerar.
 - [x] Testes: `fase53-auto-grant-permissions.test.ts` (25), API pública e H1 verdes.
-- [ ] Merge só com o cartão do titular (muda regra de acesso dos operadores).
+- [x] Merge com o cartão do titular: PR 545.
 - [ ] Publicação: nada disso vale no site até o titular publicar.
 
 ## Raiz sempre abre a landing (18/12/2026, ordem do titular)
@@ -162,5 +162,5 @@
 - [x] Quantidades (animais, noites mínimas e máximas, hóspedes incluídos, taxas, veículos) com contador [-] valor [+] e limites.
 - [x] API v1: limites (`min`, `max`, `step`) e opções nos campos.
 - [x] Testes: `fase55-dossier-forced-materialization.test.ts` (17) e suíte inteira verde.
-- [ ] Merge só com o cartão do titular (muda o que aparece no Dossiê).
+- [x] Merge com o cartão do titular: PR 549.
 - [ ] Publicação: nada disso vale no site até o titular publicar.
