@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T16:02:56.751Z";
+export const GENERATED_AT = "2026-12-25T16:02:57.308Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3172,6 +3172,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/OperationWorkspace.tsx",
     "audience": [],
     "content_hash": "b0df05701de57f23fbea5e98a0795031"
+  },
+  {
+    "doc_key": "rule:FactState",
+    "kind": "rule",
+    "title": "Regra — FactState",
+    "content": "- `confirmed`: a fonte traz o valor, válido e atual;\n- `absent`: leitura COMPLETA e válida, e o item não existe no anúncio;\n- `unknown`: não deu para saber (leitura falhou, campo faltando, nulo ou inválido);\n- `conflict`: a própria fonte se contradiz;\n- `stale`: sincronização vencida, pausada, ou anúncio removido;\n- `not_visible`: quem pergunta não tem acesso à fonte.\nSó `confirmed` carrega `value`. Ausente e desconhecido nunca viram zero nem \"não\".",
+    "source_path": "src/lib/property-facts/contract.ts",
+    "audience": [],
+    "content_hash": "bf178538c91dd88cf8c06f5fd6095cda"
   },
   {
     "doc_key": "rule:falhas",
@@ -11643,7 +11652,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "71195572ee89c0af87a725999752686f"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/dossier/contracts.ts:5163",
+    "doc_key": "rule:src/lib/guest-ai/dossier/contracts.ts:4628",
+    "kind": "rule",
+    "title": "Regra em contracts.ts",
+    "content": "Quando o anúncio lido foi sincronizado (`property_listing_raw_data.synced_at`). SÓ procedência: não vai ao\nprompt nem muda o estado de nenhum fato. `null` = sem anúncio ou sem marca.",
+    "source_path": "src/lib/guest-ai/dossier/contracts.ts",
+    "audience": [],
+    "content_hash": "c3dc1f4d351d2ef1a9dd243729812c6d"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/dossier/contracts.ts:5402",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "B2.4: fatos resolvidos por AUTORIDADE DE DOMÍNIO (`dossier/authority.ts`): horários padrão,\ncapacidade e regras da casa, com proveniência, divergências preservadas e estado\n(`confirmed | unknown | conflict | stale | not_applicable`). Nunca promove fonte sem autoridade.",

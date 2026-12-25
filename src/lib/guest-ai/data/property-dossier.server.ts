@@ -102,6 +102,7 @@ export async function fetchPropertyDossier(target: DossierTarget, deps: Property
       manuals: (manuals.data ?? []) as DossierManualRow[],
       entries: (entries.data ?? []) as Row[],
       listingNormalized: listingRows[0]?.["normalized"] ?? null,
+      listingSyncedAt: (listingRows[0]?.["synced_at"] as string | null | undefined) ?? null,
       recommendations: recs.error ? [] : ((recs.data ?? []) as Row[]),
       cityReferences: cityRefRows,
       cityReferenceGroupId: groupId,

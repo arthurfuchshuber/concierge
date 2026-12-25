@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildPlaybook } from "@/lib/playbook-build";
 import { ALTERNATIVE_PURPOSE, authorizeCandidateProperty, primaryDossierTarget } from "@/lib/guest-ai/data/property-access.server";
@@ -284,6 +285,16 @@ describe("B2.2 · normalização — determinismo, imutabilidade, fidelidade", (
     const b = normalizePropertyDossier({ target, sources: src, retrievedAt: "x", buildPlaybook: realBuild });
     expect(a).toEqual(b);
     expect(JSON.stringify(src)).toBe(before);
+  });
+
+  it("M3.1: a data de sincronização do anúncio é só procedência (nenhuma entrada, fato ou prompt muda)", () => {
+    const at = (listingSyncedAt: string | null) =>
+      normalizePropertyDossier({ target, sources: { ...sources(), listingSyncedAt }, retrievedAt: "x", buildPlaybook: realBuild });
+    const { listingSyncedAt: none, ...without } = at(null);
+    const { listingSyncedAt: old, ...dated } = at("2020-01-01T00:00:00Z");
+    expect([none, old]).toEqual([null, "2020-01-01T00:00:00Z"]);
+    expect(dated).toEqual(without);
+    expect(readFileSync("src/lib/guest-ai/composer.ts", "utf8")).not.toContain("listingSyncedAt");
   });
 
   it("nada é truncado: valor longo chega inteiro; unidades e quantidades preservadas", () => {
