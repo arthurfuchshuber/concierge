@@ -62,7 +62,7 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | `fiscal:read` / `fiscal:write` | Ações de Notas Fiscais |
 | `banks:write` | Ações de Bancos (atualizar e desconectar) |
 | `integrations:write` | Ações de Integrações (importar e vincular anúncios do Airbnb, modo de operação, anúncios gêmeos, ClickSign) |
-| `ai:read` / `ai:write` | Ações de Inteligência Artificial (IA por anúncio, quem assina, aprendizados, situações regionais, decisões pendentes) |
+| `ai:read` / `ai:write` | Ações de Inteligência Artificial (IA por anúncio, quem assina, aprendizados, situações regionais, decisões pendentes, instruir a IA) |
 | `records:write` ou `chat:write` | `POST /files` (a permissão é a do destino do arquivo) |
 
 Toda alteração segue as mesmas regras das telas do ConciergeIA e fica registrada com a chave que a fez.
@@ -501,6 +501,7 @@ Regras que valem para toda ação:
 - `upsertProperty` grava o que for enviado: use `sections` para gravar só as partes do guia que você mandou.
 - A tela antiga de permissões (`getPermissionWorkspace`, `setSubjectPermissionLevel`…) roda sempre com `context: "account"`.
 - Ações que mudam o modo de operação do Airbnb, unem anúncios gêmeos ou ligam a IA por anúncio seguem a regra da tela: só o administrador pode; para os demais respondem `422` com a frase da tela.
+- `reviewLearning` (aprovar, recusar ou desfazer um aprendizado), `consolidateDecisionFn` (guardar uma decisão como regra) e `instructAi` (instruir a IA numa conversa) seguem a mesma autorização da tela, com o titular da chave como autor. As duas últimas pedem também `chat:write`; `instructAi` pode enviar resposta ao hóspede.
 - `activateProperties` ativa imóveis prontos e passa a cobrar a unidade no cartão da conta: pede `account:write` + `finance:write`.
 
 ### Leitura completa de cada tela (18/12/2026)

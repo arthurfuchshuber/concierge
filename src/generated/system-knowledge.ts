@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T01:55:38.213Z";
+export const GENERATED_AT = "2026-12-25T14:38:30.969Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4227,15 +4227,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "69059313473c24d0edecac1de08ff6ff"
   },
   {
-    "doc_key": "rule:instructAi",
-    "kind": "rule",
-    "title": "Regra — instructAi",
-    "content": "\"Enviar à IA\" (janela Instruir a IA): a IA avalia, em cada conversa, se ainda precisa responder ao hóspede e\nentrega só o que ficou em aberto. Com \"Ensinar a IA para as Próximas\", a instrução vira aprendizado nos imóveis\nescolhidos: quem pode aprovar (dono, admin, `ai_train`) ativa na hora; os demais mandam para Aprendizados.\nInstrução sobre algo físico dada aqui não passa por outro filtro além dessa aprovação (25/11/2026).",
-    "source_path": "src/lib/atendimento.functions.ts",
-    "audience": [],
-    "content_hash": "2ce6cf7b306d383b70f995c26b5bb607"
-  },
-  {
     "doc_key": "rule:InstructionsKind",
     "kind": "rule",
     "title": "Regra — InstructionsKind",
@@ -5971,6 +5962,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb.functions.ts",
     "audience": [],
     "content_hash": "7af0fc321dd9f88de0f5b7f2156247e0"
+  },
+  {
+    "doc_key": "rule:parseInstructAi",
+    "kind": "rule",
+    "title": "Regra — parseInstructAi",
+    "content": "\"Enviar à IA\" (janela Instruir a IA): a IA avalia, em cada conversa, se ainda precisa responder ao hóspede e\nentrega só o que ficou em aberto. Com \"Ensinar a IA para as Próximas\", a instrução vira aprendizado nos imóveis\nescolhidos: quem pode aprovar (dono, admin, `ai_train`) ativa na hora; os demais mandam para Aprendizados.\nInstrução sobre algo físico dada aqui não passa por outro filtro além dessa aprovação (25/11/2026).",
+    "source_path": "src/lib/atendimento.functions.ts",
+    "audience": [],
+    "content_hash": "379a989d9bd67c7d7ac62a4c28491d57"
   },
   {
     "doc_key": "rule:parseISODateLocal",
@@ -8208,10 +8208,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:SCREEN_COVERAGE",
     "kind": "rule",
     "title": "Regra — SCREEN_COVERAGE",
-    "content": "COBERTURA DA API (17/12/2026, regra do titular: a API é dinâmica e elástica; o que a tela faz, a API faz).\n\nTODA rotina de tela do sistema (cada `createServerFn` fora dos módulos de IA de atendimento) tem de estar em um\ndestes lugares: no catálogo de ações (`actions.ts`), aqui com a rota própria que a cobre, ou aqui fora da API\ncom o motivo. Um teste lê o código e quebra com rotina nova sem classificação, ou com linha que sobrou de\nrotina que saiu. Então nada entra no sistema sem a decisão de como chega à API, e nada sai sem sair daqui.\n\nMotivos para ficar fora (lista fechada):\n - session: é da pessoa logada ou do aparelho dela (perfil, notificações, convites para si, chaves de API,\n jornada de entrada), não da conta;\n - guest: é do hóspede ou do visitante (guia público, cadastro no site);\n - platform: só o administrador da plataforma ConciergeIA usa;\n - interactive: precisa de uma tela do navegador (login de terceiro, cartão, certificado, segredo digitado);\n - ai: o Assistente do painel (conversa da própria pessoa, isolada pela sessão dela), a tradução pública e as\n três rotinas de ensino que o banco só aceita com a sessão da pessoa (`guest_ai_learning_review`);\n - utility: busca de apoio sem dado da conta (CEP, mapas, Receita);\n - internal: lista de apoio de uma tela, cujo dado já sai por outro recurso da API;\n - pending:<assunto>: a conta edita pela tela e a API AINDA NÃO faz. É dívida, não decisão. Hoje: nenhuma.\nPuro e seguro para o navegador.",
+    "content": "COBERTURA DA API (17/12/2026, regra do titular: a API é dinâmica e elástica; o que a tela faz, a API faz).\n\nTODA rotina de tela do sistema (cada `createServerFn` fora dos módulos de IA de atendimento) tem de estar em um\ndestes lugares: no catálogo de ações (`actions.ts`), aqui com a rota própria que a cobre, ou aqui fora da API\ncom o motivo. Um teste lê o código e quebra com rotina nova sem classificação, ou com linha que sobrou de\nrotina que saiu. Então nada entra no sistema sem a decisão de como chega à API, e nada sai sem sair daqui.\n\nMotivos para ficar fora (lista fechada):\n - session: é da pessoa logada ou do aparelho dela (perfil, notificações, convites para si, chaves de API,\n jornada de entrada), não da conta;\n - guest: é do hóspede ou do visitante (guia público, cadastro no site);\n - platform: só o administrador da plataforma ConciergeIA usa;\n - interactive: precisa de uma tela do navegador (login de terceiro, cartão, certificado, segredo digitado);\n - ai: o Assistente do painel (conversa da própria pessoa, isolada pela sessão dela) e a tradução pública;\n - utility: busca de apoio sem dado da conta (CEP, mapas, Receita);\n - internal: lista de apoio de uma tela, cujo dado já sai por outro recurso da API;\n - pending:<assunto>: a conta edita pela tela e a API AINDA NÃO faz. É dívida, não decisão. Hoje: nenhuma.\nPuro e seguro para o navegador.",
     "source_path": "src/lib/public-api/coverage.ts",
     "audience": [],
-    "content_hash": "2efb784007648d527b209f7d65dc7344"
+    "content_hash": "f25031f8ca9f9eb2343c17077e983cf4"
   },
   {
     "doc_key": "rule:ScreenshotTarget",

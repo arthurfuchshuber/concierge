@@ -322,6 +322,9 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
   A("closeRegionalSituation", "atendimento", "write", "ai:write", "Inteligência Artificial", "Encerra ou descarta uma situação regional", { ids: { id: "regional" }, wide: true }),
   A("listConversationDecisions", "guest-ai-decision", "read", "ai:read", "Inteligência Artificial", "Decisões que a IA pediu à equipe numa conversa", { also: ["chat:read"], ids: { conversationId: "conversation" } }),
   A("decideHumanDecisionFn", "guest-ai-decision", "write", "ai:write", "Inteligência Artificial", "Responde uma decisão pendente (a resposta segue ao hóspede)", { also: ["chat:write"], ids: { decisionId: "decision" } }),
+  A("consolidateDecisionFn", "guest-ai-decision-rule", "write", "ai:write", "Inteligência Artificial", "Guarda uma decisão só para a reserva ou como regra da IA (imóvel, vários, cidade ou conta)", { also: ["chat:write"], ids: { decisionId: "decision", propertyIds: "property" }, wide: true }),
+  A("reviewLearning", "atendimento", "write", "ai:write", "Inteligência Artificial", "Aprova, recusa ou desfaz um aprendizado", { ids: { id: "learning" }, wide: true }),
+  A("instructAi", "atendimento", "write", "ai:write", "Inteligência Artificial", "Instrui a IA numa conversa (a resposta segue ao hóspede) e, se pedido, ensina para as próximas", { also: ["chat:write"], ids: { conversationId: "conversation", alsoConversationIds: "conversation", propertyIds: "property" } }),
 
   // Listas de apoio das telas
   A("getHandoffConversationStay", "handoff", "read", "chat:read", "Atendimento", "Estadia ligada à conversa", { also: ["reservations:read"], ids: { conversationId: "conversation" } }),
