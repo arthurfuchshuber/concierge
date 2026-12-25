@@ -120,6 +120,8 @@ function memoryDb(tables: Record<string, Row[]>, fail: Record<string, { code: st
   const ctl = {
     /** Roda logo antes de cada INSERT: outra execução agindo no mesmo instante. */
     beforeInsert: null as null | ((rows: Row[]) => void),
+    /** Só a leitura depois das `ok` primeiras falha, uma vez. */
+    failAfter: null as null | { table: string; ok: number },
     /** Sessão sem permissão de UPDATE. */
     denyUpdate: false,
   };
@@ -138,6 +140,10 @@ function memoryDb(tables: Record<string, Row[]>, fail: Record<string, { code: st
       if (inserted) return { data: inserted, error: null };
       reads.push(table);
       if (fail[table]) return { data: null, error: fail[table] };
+      if (ctl.failAfter?.table === table && ctl.failAfter.ok-- === 0) {
+        ctl.failAfter = null;
+        return { data: null, error: { code: "57014" } };
+      }
       let rows = get(table).filter((r) => filters.every((f) => f(r)));
       if (patch && ctl.denyUpdate) return { data: null, error: { code: "42501" } };
       if (patch) rows.forEach((r) => Object.assign(r, structuredClone(patch)));
@@ -462,6 +468,7 @@ describe.each([
       const db = world();
       const [g1, g2] = [gate(), gate()];
       h.sent.length = 0;
+      h.costs.length = 0;
       script(
         "PERG-4B",
         { ...late, wait: g1.wait },
@@ -478,6 +485,7 @@ describe.each([
       g2.open();
       expect((await second).message.content).toBe("Resposta boa.");
       expect(messages(db, "assistant")).toHaveLength(1);
+      expect(h.costs).toHaveLength(2); // cada execução medida uma vez
     }
   });
 
@@ -505,12 +513,15 @@ describe.each([
     script("PERG-4E", { kind: "text", text: "Minha.", wait: g.wait });
     const p = ask(db, "PERG-4E");
     await until(() => h.sent.length === 1);
+    const { derivedMessageId } = await import("@/lib/assistant/turn-lease.server");
+    const id = await derivedMessageId(questionId(db), "resposta");
     // a outra execução grava entre a releitura e o INSERT desta
     db.beforeInsert = (rows) => {
       if (rows[0]!["role"] !== "assistant") return;
       db.beforeInsert = null;
       db.tables["assistant_messages"]!.push({
         ...structuredClone(rows[0]!),
+        id,
         created_at: new Date().toISOString(),
         content: "Da outra.",
       });
@@ -534,6 +545,10 @@ describe.each([
     db.fail["assistant_messages"] = { code: "57014" };
     await expect(ask(db, "x", { resume: Q })).rejects.toThrow("Tente de novo em alguns segundos");
     delete db.fail["assistant_messages"];
+    // a pergunta é lida, mas as respostas não: "sem resposta" não está provado, e a pergunta fica como estava
+    db.failAfter = { table: "assistant_messages", ok: 1 };
+    await expect(ask(db, "x", { resume: Q })).rejects.toThrow("Tente de novo em alguns segundos");
+    expect(turnOf(db)["runId"]).toBe("antigo");
     db.denyUpdate = true;
     await expect(ask(db, "x", { resume: Q })).rejects.toThrow("Tente de novo em alguns segundos");
     expect(h.sent).toHaveLength(0);
