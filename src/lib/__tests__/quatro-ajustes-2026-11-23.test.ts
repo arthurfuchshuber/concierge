@@ -24,7 +24,7 @@ describe("vigia cobre conversa assumida (caso Roberto, 20/11)", () => {
 
 describe("orçamento: histórico longo é enxugado sem perder a atual", () => {
   it("mantém as últimas mensagens", () => {
-    const entries = Array.from({ length: 70 }, (_, i) => ({ i, current: i === 69 }));
+    const entries = Array.from({ length: 70 }, (_, i) => ({ messageId: `m${i}`, current: i === 69 }));
     const h = omitOldest({ status: "available", entries } as unknown as HistoryResult, 999);
     if (h.status !== "available") throw new Error(h.status);
     expect(h.entries).toHaveLength(BUDGET_HISTORY_KEEP);

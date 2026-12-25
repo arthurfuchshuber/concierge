@@ -5,8 +5,8 @@
  * últimas 40 mensagens, de uma vez. Numa conversa de 94 mensagens a IA respondeu sem ver a queixa nem o pedido.
  *
  * Agora sai uma coisa por vez, remedindo o prompt real a cada passo: eventos da cidade, dossiês candidatos, conversa da
- * reserva emendada e, só então, as mensagens mais antigas, no MENOR número que faz caber e nunca abaixo de
- * `BUDGET_HISTORY_KEEP`. Nada é resumido. O que saiu vai declarado no prompt (só o fato) e no rastro (só números).
+ * reserva emendada e, só então, as mensagens mais antigas, no MENOR número que faz caber. Nunca saem as
+ * `BUDGET_HISTORY_KEEP` mais recentes nem a mensagem que originou um chamado ou uma decisão aberta. Nada é resumido. O que saiu vai declarado no prompt (só o fato) e no rastro (só números).
  */
 import type { ComposeResult } from "./composer";
 import type { HistoryResult } from "./history";
@@ -39,18 +39,36 @@ export function withoutLinkedStay(h: HistoryResult): HistoryResult {
   return rest;
 }
 
-/** Tira as `n` mensagens mais antigas (a atual é sempre a última) e declara quantas saíram. */
-export function omitOldest(h: HistoryResult, n: number): HistoryResult {
-  if (h.status !== "available") return h;
-  const count = Math.min(n, h.entries.length - BUDGET_HISTORY_KEEP);
-  if (count <= 0) return h;
-  return { ...h, entries: h.entries.slice(count), omittedOlder: count };
+/** Mensagens que podem sair: fora das `BUDGET_HISTORY_KEEP` mais recentes e sem ser a origem de um caso aberto. */
+function removable(h: HistoryResult, pinned: ReadonlySet<string>): string[] {
+  if (h.status !== "available") return [];
+  return h.entries
+    .slice(0, -BUDGET_HISTORY_KEEP)
+    .map((e) => e.messageId)
+    .filter((id) => !pinned.has(id));
+}
+
+/** Tira as `n` mensagens mais antigas entre as que podem sair e declara quantas saíram. */
+export function omitOldest(
+  h: HistoryResult,
+  n: number,
+  pinned: ReadonlySet<string> = new Set(),
+): HistoryResult {
+  const out = new Set(removable(h, pinned).slice(0, n));
+  if (h.status !== "available" || out.size === 0) return h;
+  return {
+    ...h,
+    entries: h.entries.filter((e) => !out.has(e.messageId)),
+    omittedOlder: out.size,
+  };
 }
 
 /** Compõe; estourou ⇒ enxuga em etapas. `fit` é `null` quando o contexto inteiro coube. */
 export function composeWithinBudget<D extends { candidates?: readonly unknown[] | null } | null, E>(
   full: FitParts<D, E>,
   compose: (p: FitParts<D, E>) => ComposeResult,
+  /** Mensagens que originaram casos abertos: nunca saem. */
+  pinned: ReadonlySet<string> = new Set(),
 ): { composed: ComposeResult; fit: ContextFit | null } {
   const first = compose(full);
   if (first.kind !== "over_budget") return { composed: first, fit: null };
@@ -86,10 +104,10 @@ export function composeWithinBudget<D extends { candidates?: readonly unknown[] 
   }
 
   // Menor número de mensagens antigas a retirar. Busca binária: o mesmo resultado de tirar uma a uma, em poucas medidas.
-  const max = loaded - BUDGET_HISTORY_KEEP;
+  const max = removable(parts.history, pinned).length;
   if (max <= 0) return done(composed);
   const composeWithout = (n: number) =>
-    compose({ ...parts, history: omitOldest(parts.history, n) });
+    compose({ ...parts, history: omitOldest(parts.history, n, pinned) });
   let best = composeWithout(max);
   if (best.kind !== "prompt") return done(best, max);
   let low = 1;

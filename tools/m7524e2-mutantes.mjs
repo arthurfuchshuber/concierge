@@ -15,14 +15,14 @@ const MUTANTS = [
     "return done(best, high);",
     "return done(composeWithout(high + 1), high + 1);",
   ],
+  ["C-03 passa do piso de 40", F, ".slice(0, -BUDGET_HISTORY_KEEP)", ".slice(0, -1)"],
   [
-    "C-03 passa do piso de 40",
+    "C-04 tira as mais novas",
     F,
-    "h.entries.length - BUDGET_HISTORY_KEEP);",
-    "h.entries.length - 1);",
+    "removable(h, pinned).slice(0, n)",
+    "removable(h, pinned).slice(-n)",
   ],
-  ["C-04 tira as mais novas", F, "h.entries.slice(count)", "h.entries.slice(0, -count)"],
-  ["C-05 não declara o corte", F, ", omittedOlder: count }", " }"],
+  ["C-05 não declara o corte", F, "    omittedOlder: out.size,\n", ""],
   [
     "C-06 pula a remedição dos acessórios",
     F,
@@ -40,6 +40,8 @@ const MUTANTS = [
     "() => ({ ...parts, cityEvents: null })",
     "() => ({ ...parts, cityEvents: null, history: withoutLinkedStay(parts.history) })",
   ],
+  ["C-13 origem do caso pode sair", F, ".filter((id) => !pinned.has(id))", ""],
+  ["C-14 cadeia não protege a origem", T, "composeWith, caseOrigins)", "composeWith)"],
 ];
 let survived = 0;
 for (const [name, file, from, to] of MUTANTS) {

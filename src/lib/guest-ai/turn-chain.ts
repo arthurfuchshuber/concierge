@@ -1018,7 +1018,9 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       );
     // Orçamento estourado (23/11/2026, casa Completa: 5 respostas perdidas em 3 dias): antes de recusar, enxuga uma
     // coisa por vez, remedindo (M7.5.24 · etapa 2). Nada do imóvel do turno nem da mensagem atual sai.
-    const { composed, fit } = composeWithinBudget({ history, dossiers, cityEvents }, composeWith);
+    // A mensagem que originou um chamado ou uma decisão aberta nunca sai, por mais antiga que seja.
+    const caseOrigins = new Set(ctx.guest.openCases.flatMap((c) => c.originMessageIds ?? []));
+    const { composed, fit } = composeWithinBudget({ history, dossiers, cityEvents }, composeWith, caseOrigins);
     checks.contextFit = fit;
     if (fit) console.warn("[guest-ai] compose_over_budget", composed.kind, contextFitCode(fit), turn.conversationId);
     timings.compose = Math.max(0, Math.round(now() - composeStart) - ((timings.guard ?? 0) - guardBefore));

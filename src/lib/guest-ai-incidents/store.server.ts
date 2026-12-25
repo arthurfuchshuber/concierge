@@ -217,6 +217,8 @@ export interface DecisionCase {
   topic: string;
   kind: string;
   status: "pending" | "assumed";
+  /** Mensagens que abriram as decisões reunidas neste caso. */
+  originMessageIds?: string[];
 }
 
 /**
@@ -231,7 +233,7 @@ export async function loadDecisionCases(
   try {
     const { data, error } = await db
       .from("guest_ai_human_decisions")
-      .select("id, kind, status, decided_option_id, decided_at, conversation_id")
+      .select("id, kind, status, decided_option_id, decided_at, conversation_id, trigger_message_id")
       .in("conversation_id", [...conversationIds])
       .in("status", ["pending", "decided"])
       .order("created_at", { ascending: false })
@@ -251,16 +253,24 @@ export async function loadDecisionCases(
       const closed = await closedSince(db, [...new Set(assumed.map((r) => String(r["conversation_id"])))]);
       assumed = assumed.filter((r) => !((closed.get(String(r["conversation_id"])) ?? -Infinity) >= at(r)));
     }
+    const origin = (from: ReadonlyArray<Record<string, unknown>>) => {
+      const ids = [...new Set(from.map((r) => r["trigger_message_id"]).filter((id): id is string => typeof id === "string"))];
+      return ids.length ? { originMessageIds: ids } : {};
+    };
     const out: DecisionCase[] = pending.map((r) => ({
       id: String(r["id"]),
       kind: String(r["kind"]),
       topic: DECISION_TOPIC[String(r["kind"])] ?? DECISION_TOPIC["general_decision"]!,
       status: "pending" as const,
+      ...origin([r, ...assumed.filter((o) => o["kind"] === r["kind"])]),
     }));
     // um caso por tipo: o mesmo assunto assumido duas vezes (ou de novo pendente) não conta como dois chamados
     for (const r of assumed) {
       const kind = String(r["kind"]);
-      if (!out.some((c) => c.kind === kind)) out.push({ id: String(r["id"]), kind, topic: ASSUMED_TOPIC[kind]!, status: "assumed" });
+      if (!out.some((c) => c.kind === kind)) {
+        const same = assumed.filter((o) => o["kind"] === kind);
+        out.push({ id: String(r["id"]), kind, topic: ASSUMED_TOPIC[kind]!, status: "assumed", ...origin(same) });
+      }
     }
     return { cases: out.slice(0, 10), available: true };
   } catch {

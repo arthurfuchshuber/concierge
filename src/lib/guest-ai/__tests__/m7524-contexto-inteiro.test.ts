@@ -123,7 +123,7 @@ describe("prompt real", () => {
   };
   it("o que saiu é declarado no bloco do histórico; as que ficam mantêm a referência", () => {
     const user = compose(omitOldest(talk(50), 3));
-    expect(user).toContain('total="47" recorte="ultimas_mensagens" anteriores_omitidas="3">');
+    expect(user).toContain('total="47" anteriores_omitidas="3">');
     expect(user).not.toContain("mensagem-3 ");
     expect(user).toContain("mensagem-4 ");
     expect(user).toContain("hist:team:h4");
@@ -133,10 +133,20 @@ describe("prompt real", () => {
     const h = omitOldest(talk(50), 999);
     expect(h.status === "available" && [h.entries.length, h.omittedOlder]).toEqual([40, 10]);
   });
+  it("a mensagem que originou um caso aberto fica, mesmo sendo a mais antiga", () => {
+    const h = talk(50);
+    const first = h.entries[0]!.messageId;
+    const cut = omitOldest(h, 999, new Set([first]));
+    expect(cut.status === "available" && [cut.entries.length, cut.omittedOlder]).toEqual([41, 9]);
+    const user = compose(cut);
+    expect(user).toContain("mensagem-1 ");
+    expect(user).not.toContain("mensagem-2 ");
+    expect(user).toContain("mensagem-11 ");
+  });
   it("sem corte, o bloco é idêntico ao de antes", () => {
     const user = compose(talk(50));
     expect(user).toContain('total="50">');
-    expect(user).not.toContain("recorte=");
+    expect(user).not.toContain("anteriores_omitidas");
   });
 });
 
@@ -168,6 +178,42 @@ describe("cadeia e rastro", () => {
     expect(user).toContain("mensagem-7 ");
     expect(user).not.toContain("mensagem-6 ");
     expect(r.audit.checks.contextFit).toMatchObject({ loaded: 94, sent: 88, omitted: 6 });
+  });
+
+  it("cadeia: a origem do chamado e da decisão abertos não sai do prompt", async () => {
+    const h = talk(94, 300);
+    const openCases = [
+      {
+        id: "i1",
+        source: "incident",
+        topic: "Ar parado",
+        status: "open",
+        originMessageIds: [h.entries[1]!.messageId],
+      },
+      {
+        id: "d1",
+        source: "decision",
+        topic: "Reembolso",
+        status: "assumed",
+        originMessageIds: [h.entries[3]!.messageId],
+      },
+      { id: "c1", source: "conversation_status", topic: null, status: "needs_human" },
+    ];
+    const k = harness(v6(), {
+      loadContext: async () => ctx({ openCases } as never),
+      loadHistory: async () => h,
+      budget: await budgetFor(h),
+    } as Partial<ChainDeps>);
+    await runTurnChain({ turn: turn(), traceId: "t" }, k.deps);
+    const user = k.calls.prompts[0]!.messages[0]!.content;
+    for (const [n, stays] of [
+      [1, false],
+      [2, true],
+      [3, false],
+      [4, true],
+      [5, false],
+    ] as const)
+      expect(user.includes(`mensagem-${n} `), String(n)).toBe(stays);
   });
 
   it("o rastro guarda só números, com resposta ou recusa; sem corte, nada é gravado", async () => {
