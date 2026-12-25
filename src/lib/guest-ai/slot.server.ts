@@ -366,6 +366,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
       credentialDecisionFlagOn?: boolean;
       credentialCatalogOk?: boolean;
+      textWithoutCredentials?: string | null;
     };
 
     // 4a) PEDIDO DE EXCEÇÃO (late check-out, entrada antecipada, concessão): abre UMA decisão com botões para a
@@ -477,6 +478,13 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       );
       text = o.text;
       tagHandoff = o.needsHandoff;
+      // M7.1-CREDS-01: a credencial faltou. O que a IA declarou independente dela (já validado sem a entrega) segue ao
+      // hóspede, e a equipe recebe só essa pendência, com a urgência de sempre. Sem trecho provado ⇒ linha de baixo.
+      if (tagHandoff && res.textWithoutCredentials) {
+        const rest = resolveOutboundText(res.textWithoutCredentials, { ...(ctx ?? { surface: req.surface, property: null, guideSlug: null }), credentials: null }, { decision: null });
+        if (!rest.needsHandoff && rest.text)
+          return formalOf(toHandoff(rest.text, reason ? `${reason} ${CREDENTIAL_UNAVAILABLE_REASON}` : CREDENTIAL_UNAVAILABLE_REASON, "high"));
+      }
     } else if (r.state === "available" && text && hasAnyTag(text)) {
       const need = needsCredentialLookup(text);
       const ctx = await (deps.outboundContext

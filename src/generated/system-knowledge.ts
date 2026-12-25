@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T17:29:33.652Z";
+export const GENERATED_AT = "2026-12-25T17:48:52.298Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2569,6 +2569,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/handoff/DecisionCard.tsx",
     "audience": [],
     "content_hash": "4f938f6681adc2af01bab15e2a7377fa"
+  },
+  {
+    "doc_key": "rule:decisionWithoutDelivery",
+    "kind": "rule",
+    "title": "Regra — decisionWithoutDelivery",
+    "content": "A mesma decisão, como ela ficaria sem a entrega, para passar de novo pelos validadores de sempre. `null` quando não\nhá parte provada ou quando a resposta assume outro compromisso: o código não sabe em qual trecho ele está.",
+    "source_path": "src/lib/guest-ai/partial-reply.ts",
+    "audience": [],
+    "content_hash": "ddbac264e480faf3a6f71f7908e38914"
   },
   {
     "doc_key": "rule:dedupeFormLogs",
@@ -11976,7 +11985,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea58bee5de7b6a796dacc14849396ee"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:17304",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:17538",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TODOS os chamados abertos da conversa (não só o primeiro). Hoje a fonte é o status da conversa,\nentão há no máximo 1; o contrato já suporta N. Motivo/horário do encaminhamento chegam na B2.",
@@ -12030,7 +12039,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e05ed70b0144703b37b47f8f5c161c58"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:32512",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:32937",
     "kind": "rule",
     "title": "Regra em decision.ts",
     "content": "Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas\nconstantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.",
@@ -12046,6 +12055,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/orchestrator/handoff-scope.ts",
     "audience": [],
     "content_hash": "8bcd23d6435a77dc235062f914f13b50"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/partial-reply.ts:0",
+    "kind": "rule",
+    "title": "Regra em partial-reply.ts",
+    "content": "M7.1-CREDS-01: CONDUÇÃO PARCIAL. Puro, sem banco nem rede. Só no contrato v8.\n\nA credencial que a resposta entregaria pode faltar na hora do envio. O que não depende dela não pode se perder\njunto. Quem julga o que se sustenta sozinho é a IA: ela copia da própria resposta os trechos que continuam\nverdadeiros e úteis sem a entrega (`independentParts`). O código só prova a estrutura: cada trecho está na resposta\numa única vez, em frases inteiras, na ordem, sem espaço de valor nem dado sensível.\n\nTrecho não declarado é tratado como dependente. Qualquer dúvida ⇒ `null`: vale o comportamento de sempre (nada sai e\na equipe é avisada). Nenhuma frase é escrita aqui.",
+    "source_path": "src/lib/guest-ai/partial-reply.ts",
+    "audience": [],
+    "content_hash": "95ff20240e46fedc5ded10c4ecd005b2"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/pending-interaction.ts:0",
@@ -12228,7 +12246,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:29044",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:29763",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -12390,7 +12408,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1ffdb550cccd9d75cb95475089e1c0c4"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:16157",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:16229",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,\nlinks, ids de imóvel nem texto). `null` = não chegou à etapa.",
@@ -12399,7 +12417,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fa015ca507821f1d2125d1322825c93"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19652",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19883",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Resposta barrada pelos validadores (17/11/2026, auditoria): texto que o modelo escreveu e os bloqueios, para\na auditoria ver POR QUE foi barrada. Só existe quando o guard de saída diz que o texto é seguro (sem\ncredencial); caso contrário fica `null`.",
@@ -12408,7 +12426,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c60fcb7d9af5cbe0e121a64ddf078d60"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:20027",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:20258",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash\ntruncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.",
@@ -12417,7 +12435,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "001afc4d22531e50c676fbd8fb893904"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21620",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21851",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade\n(imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha\n⇒ nada autorizado (não recusa o turno: só impede promessas).",
@@ -12426,7 +12444,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9bef0357039b4d1a134e33ef6ce4acc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22243",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22474",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Memória do hóspede recorrente — perfil canônico (só leitura). Enriquecimento: falha ou ausência ⇒\n`indisponivel` no prompt, nunca recusa o turno. Cancelamento externo continua encerrando o turno.",
@@ -12435,7 +12453,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "642fd8eac8b7c3de7c0c007c88868a35"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22765",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22996",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Pilar 1 (06/11/2026) — eventos da Home do guia para a cidade do imóvel (só leitura). Enriquecimento:\nfalha ⇒ bloco `indisponivel` (a IA admite não saber), nunca recusa o turno.",
@@ -12444,7 +12462,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:68954",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:70096",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
