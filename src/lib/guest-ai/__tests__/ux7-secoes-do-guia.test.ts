@@ -4,7 +4,6 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildGuestContext, type BuilderDeps } from "@/lib/guest-ai/context/builder.server";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
-import { fetchDossierKnowledge } from "@/lib/guest-ai/data/dossier.server";
 import { normalizeHistory } from "@/lib/guest-ai/history";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
 import { CONV, MSG, conversationContext, row } from "./helpers/b21-fixtures";
@@ -160,8 +159,6 @@ describe("contexto do turno", () => {
       db: makeDb(),
       now: () => new Date(now),
       credentials: "skip",
-      fetchDossierKnowledge: (t, aud, d) =>
-        fetchDossierKnowledge(t, aud, { ...d, buildPlaybook: () => [] }),
       guideSectionsEnabled: () => on,
       fetchGuideSections: fetch as never,
     };
