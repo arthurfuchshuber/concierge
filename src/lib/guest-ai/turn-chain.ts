@@ -21,6 +21,7 @@
  * transforma uma recusa em autorização para outra ação.
  */
 import type { TextContext } from "@/lib/guest-ai/validation/commitment-text";
+import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
 import type { CityEventsLoad } from "./data/city-events.server";
 import type { LivingDocumentLoad } from "./learning/learning";
 import {
@@ -389,6 +390,8 @@ export type ChainOutcome =
        * truncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.
        */
       unitRejected?: string[];
+      /** M7.5.20: noites (AAAA-MM-DD) que `text_calendar_collision` acusou NESTA tentativa; só datas, para o rastro. */
+      collisionNights?: string[];
     } & NotSent)
   | ({ kind: "technical_error"; stage: ChainStageId; code: ChainTechnicalCode; audit: ChainAudit } & NotSent);
 
@@ -1262,10 +1265,14 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       const rejected = Array.isArray(semantic.unitRejected)
         ? semantic.unitRejected.filter((x) => typeof x === "string")
         : [];
+      const cal = ctx.guest.calendar;
+      const collisionNights =
+        semantic.blocks.includes("text_calendar_collision") && cal?.status === "available" ? findCalendarCollisions(decision.reply, cal) : [];
       return {
         ...refuse("semantic_validation", "semantic_block", situation),
         blocked: unitBlocked ? { ...draft, reply: null } : draft,
         ...(rejected.length ? { unitRejected: rejected.slice(0, 12) } : {}),
+        ...(collisionNights.length ? { collisionNights: collisionNights.slice(0, 6) } : {}),
       };
     }
     completed.push("semantic_validation");

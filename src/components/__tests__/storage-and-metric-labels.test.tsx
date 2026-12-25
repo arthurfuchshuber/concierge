@@ -65,6 +65,6 @@ describe("fase 23: chips e seletores com nome acessível", () => {
         ]}
       />,
     );
-    expect(screen.getByRole("button", { name: "Filtrar por período: 7 dias" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Filtrar por período: 7 dias" })).toBeTruthy();
   });
 });
