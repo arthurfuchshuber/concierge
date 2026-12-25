@@ -31,7 +31,9 @@ function describeIssues(issues: Array<Record<string, unknown>>): string {
 /** Texto da falha para a trilha, sem valor vindo de fora. */
 export function safeErrorText(error: unknown): string | null {
   if (!error) return null;
-  const e = (typeof error === "object" ? error : { message: error }) as ErrorLike;
+  // Texto solto lançado como erro: a origem não é conhecida, fica só o aviso fixo.
+  if (typeof error !== "object") return "erro sem descrição";
+  const e = error as ErrorLike;
   const message = typeof e.message === "string" ? e.message.trim() : "";
   const issues = issuesOf(e, message);
   if (issues) return describeIssues(issues).slice(0, MAX);

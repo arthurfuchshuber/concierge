@@ -42,7 +42,7 @@ describe("M5.3 · a falha na trilha não cita o valor recusado", () => {
     expect(safeErrorText(null)).toBeNull();
     expect(safeErrorText({})).toBe("erro");
     expect(safeErrorText(new TypeError(""))).toBe("TypeError");
-    expect(safeErrorText("texto solto")).toBe("texto solto");
+    for (const loose of [FAKE, `Channex 422: ${FAKE}`, 42]) expect(safeErrorText(loose)).toBe("erro sem descrição");
     expect(safeErrorText(new Error("a".repeat(500)))).toHaveLength(200);
   });
 });
