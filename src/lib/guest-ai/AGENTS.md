@@ -739,7 +739,9 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7517-propor.test.ts`; mutantes em
 - A falha marca `replyFailed`; o canal grava `guest_ai.reply_pending` (só ids) se foi ela que pôs a conversa na fila, ou se a fila já era só disso. O motivo do chamado não basta como prova: um motivo novo apaga o anterior.
 - Com item, e só com item, o prompt lista os ids das mensagens sem resposta e pede `answeredPending`. Sem item, prompt e contrato são os mesmos byte a byte.
 - Quem julga é a IA; o código não interpreta texto. Só baixa com TODAS declaradas, sem encaminhamento, depois da resposta entregue e com a fila exatamente como a IA a leu (`closePendingReply`). Mensagem nova do hóspede, fala da equipe, equipe assumindo ou leitura com falha deixam a conversa na fila.
-- O aviso à equipe quando a IA falha não mudou (decisão do titular, 25/12/2026).
+- O aviso à equipe quando a IA falha não mudou (decisão do titular, 25/12/2026): sai do mesmo jeito, com a mensagem do hóspede.
+- MOTIVO REAL (`contingencyReason`, substitui `CONTINGENCY_REASON` e `COMMERCIAL_CONTINGENCY_REASON`): o chamado diz se a IA não terminou a tempo, se a resposta não passou na conferência, se o limite de custo foi atingido ou se houve falha técnica (também quando a causa não é conhecida). São frases fechadas; frase nova entra em `CONTINGENCY_REASONS`, senão a pergunta respondida não sai da fila.
+- URGÊNCIA: normal. Alta só quando a própria IA pediu a equipe com urgência alta neste turno e a resposta dela caiu. O código não infere risco pelas palavras do hóspede.
 - Mutantes: `node tools/m7517c-mutantes.mjs`.
 
 ## Problema transferido: devolver a conversa não devolve o problema (M7.5.24, etapa 4, 25/12/2026)
