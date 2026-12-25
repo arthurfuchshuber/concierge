@@ -37,6 +37,19 @@ describe("M5.3 · a trilha não guarda o valor protegido", () => {
     expect(phrase).not.toContain("00000001234");
   });
 
+  it.each(["message", "text", "content", "instruction", "caption", "answer"])("texto da conversa (%s) vira só o tamanho", (key) => {
+    const args = { conversationId: PID, messageId: PID, [key]: FAKE };
+    expect(sanitizeArgs(args)).toEqual({ conversationId: PID, messageId: PID, [key]: `[texto: ${FAKE.length} caracteres]` });
+    const phrase = describeServerCall("sendHandoffMessage", args, false);
+    expect(phrase).toContain(PID);
+    expect(phrase).not.toContain(FAKE);
+  });
+
+  it("legenda vazia continua vazia e conteúdo aninhado do cadastro continua legível", () => {
+    const args = { caption: "", property_faqs: [{ question: "Tem garagem?", answer: "Sim" }], details: { content: "Churrasqueira" } };
+    expect(sanitizeArgs(args)).toEqual(args);
+  });
+
   it("campo parcial ausente continua ausente", () => {
     expect(sanitizeArgs({ phone: null, reservationCode: "" })).toEqual({ phone: null, reservationCode: "" });
   });
