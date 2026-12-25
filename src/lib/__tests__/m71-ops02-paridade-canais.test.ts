@@ -20,6 +20,8 @@ const h = vi.hoisted(() => ({
   onAlert: () => {},
   /** Depois da primeira conferência da barreira, quando o aviso vai ler a fila. */
   beforeAlert: () => {},
+  /** Logo depois da primeira conferência, sem aviso no meio. */
+  afterFirstCheck: () => {},
   barrierReads: 0,
   failBarrierRead: 0,
   failQueueWrite: false,
@@ -144,6 +146,7 @@ function table(name: string) {
           ? messages
           : (other[name] ?? []);
     out = rows.filter((r) => tests.every((t) => t(r)));
+    if (barrierRead && h.barrierReads === 1) h.afterFirstCheck();
     if (!patch) return;
     if ("handoff_reason" in patch && h.failQueueWrite) {
       h.log.push("fila: falhou");
@@ -319,6 +322,7 @@ beforeEach(() => {
     during: () => {},
     onAlert: () => {},
     beforeAlert: () => {},
+    afterFirstCheck: () => {},
     barrierReads: 0,
     failBarrierRead: 0,
     failQueueWrite: false,
@@ -516,6 +520,16 @@ const matrix: Scenario[] = [
     name: "14b. o hóspede escreve entre o aviso e o envio",
     given: withAi(HANDOFF, () => (h.onAlert = guestWrites)),
     ...both(QUEUE, "needs_human", { reply: "", handoff: true }),
+  },
+  {
+    name: "14c. a equipe fala entre as duas conferências, sem encaminhamento: silêncio, sem aviso",
+    given: withAi(REPLY, () => (h.afterFirstCheck = teamWrites)),
+    ...both([], "ai", HUMAN_SCREEN),
+  },
+  {
+    name: "14d. idem, com o hóspede: o turno novo responde",
+    given: withAi(REPLY, () => (h.afterFirstCheck = guestWrites)),
+    ...both([], "ai", { reply: "", handoff: false }),
   },
   {
     name: "15. a resposta não é entregue",
