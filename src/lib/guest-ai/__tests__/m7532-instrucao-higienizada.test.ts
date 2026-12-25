@@ -180,3 +180,22 @@ describe("a saída é validada pela mesma regra de retenção", () => {
     expect(sanitizeArrivalInstruction("Entre pela porta lateral.", [], { scan: leaky as never })).toEqual({ status: "withheld", reason: "unknown_code" });
   });
 });
+
+describe("rodada 2 do GPT: contagem no texto inteiro e rótulo exige marcador", () => {
+  const retido = (t: string, codes: string[] = []) => sanitizeArrivalInstruction(t, codes).status === "withheld";
+  it("espalhado em frases, pares, dezenas por extenso, alfanumérico curto, senha em palavra", () => {
+    for (const t of ["Aperte 7. Depois 3. Depois 9. Por fim 1.", "Tecle 88 e depois 42.", "Digite setenta e três noventa e um", "Digite oitenta e oito quarenta e dois", "Senha: mil duzentos e trinta e quatro", "Digite A1B2", "Use A-1-B", "Senha girassol", "PIN: favor usar girassol", "Digite A-B-C-D", "Digite A 1 B 2", "Digite sete 3 nove 1"]) expect(retido(t, ["7391"]), t).toBe(true);
+  });
+  it("contexto inofensivo não mascara código vizinho", () => {
+    expect(retido("Chegue às 15h 8842")).toBe(true);
+    expect(retido("Suba ao apartamento 1204 8842")).toBe(true);
+  });
+  it("marcador só vale logo depois do rótulo", () => {
+    expect(retido("Senha [segredo removido]. Entre pela porta lateral.")).toBe(false);
+    expect(retido("A senha do portão é [segredo removido].")).toBe(false);
+    expect(retido("Entre pela lateral [segredo removido]. A senha chega depois.")).toBe(true);
+  });
+  it("frases inofensivas continuam passando", () => {
+    for (const t of ["Suba ao apartamento 1204, 12º andar, chegada a partir das 15h", "Gire a chave duas vezes para a esquerda"]) expect(retido(t), t).toBe(false);
+  });
+});
