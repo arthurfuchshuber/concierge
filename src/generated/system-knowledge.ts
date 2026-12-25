@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T15:25:10.984Z";
+export const GENERATED_AT = "2026-12-25T15:36:45.754Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3766,6 +3766,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/push-devices.server.ts",
     "audience": [],
     "content_hash": "d8213ce34b4c6a963bc88253c421431d"
+  },
+  {
+    "doc_key": "rule:guard",
+    "kind": "rule",
+    "title": "Regra — guard",
+    "content": "Texto livre pode ter senha digitada fora do campo próprio: passa pelo mesmo detector que protege o prompt da IA de\nhóspedes, com o rótulo como contexto (\"Senha do Wi-Fi?\" → \"Praia2024\"). Sai mascarado e sinalizado, nunca em silêncio.",
+    "source_path": "src/lib/assistant/dossier-reader.server.ts",
+    "audience": [],
+    "content_hash": "3c51f700af1218d165eafbb86b015174"
   },
   {
     "doc_key": "rule:GUARD_CANARY",
@@ -8680,6 +8689,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/arrival-sorting.ts",
     "audience": [],
     "content_hash": "634d19588f1d88b31ac7c87c7451a71f"
+  },
+  {
+    "doc_key": "rule:SourceState",
+    "kind": "rule",
+    "title": "Regra — SourceState",
+    "content": "- `lido`: há conteúdo;\n- `vazio`: a pessoa enxerga a fonte e não há nada cadastrado;\n- `nao_visivel`: a fonte só é legível pelo titular da conta e voltou vazia para esta pessoa;\n- `nao_lido`: a leitura falhou.",
+    "source_path": "src/lib/assistant/dossier-reader.server.ts",
+    "audience": [],
+    "content_hash": "c8b92aa83ce5f97b4571be3454caf7a3"
   },
   {
     "doc_key": "rule:sparklinePoints",

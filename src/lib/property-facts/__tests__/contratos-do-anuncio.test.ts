@@ -2,6 +2,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseStayRules } from "@/lib/guest-ai/calendar-occupancy";
+import { normalizeListing } from "@/lib/channex-listing.server";
+import { effectiveListingSettings } from "@/lib/listing-writeback";
 import { listingBookingRules } from "../booking-rules";
 import { listingPricing } from "../pricing";
 import type { ContractFact, ListingReading } from "../contract";
@@ -294,6 +296,29 @@ describe("leitura que não permite afirmar", () => {
     factsOf(r);
     expect(JSON.stringify(r)).toBe(before);
   });
+});
+
+it("M7.6.5: a IA de hóspedes (texto do Dossiê e regras do calendário) e o contrato dizem o mesmo", () => {
+  const seasonal_min_nights = [
+    { start_date: "2027-02-05", end_date: "2027-02-28", min_nights: 4 },
+    { start_date: "2027-01-04", end_date: "2027-02-04", min_nights: 3 },
+  ];
+  const r = reading({
+    live: { availability_rules: availability({ default_min_nights: 5, seasonal_min_nights }) },
+  });
+  const c = listingBookingRules(r);
+  const stay = parseStayRules(
+    (effectiveListingSettings(r.rawSettings) as Row)["availability_rule"],
+  )!;
+  expect(c.minNights).toMatchObject({ value: stay.defaultMinNights });
+  expect(c.bookingWindow).toMatchObject({ value: { days: stay.maxDaysNotice } });
+  expect(c.seasonalMinNights).toMatchObject({
+    value: [...stay.seasonal].sort((a, b) => a.start.localeCompare(b.start)),
+  });
+  const text = JSON.stringify(normalizeListing({}, r.rawSettings as never));
+  expect(text).toContain("Mínimo padrão: 5 noite(s)");
+  expect(text).toContain("Antecedência mínima: 2 dia(s)"); // 48 h no contrato
+  expect(c.leadTimeHours).toMatchObject({ value: 48 });
 });
 
 it("núcleo puro: sem banco, rede, relógio próprio, prompt ou módulo das IAs", () => {
