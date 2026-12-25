@@ -80,6 +80,8 @@ export async function recordProblemTransfer(
   }
 }
 
+type Row = Record<string, unknown>;
+
 export interface ProblemCase {
   id: string;
   topic: string;
@@ -102,6 +104,7 @@ const OTHER_TOPIC_DECISIONS: ReadonlySet<string> = new Set([
   "guest_substitution",
 ]);
 const TOPIC_MAX = 200;
+const EVENTS_MAX = 200;
 const FALLBACK_TOPIC = "problema relatado pelo hóspede que está com a equipe";
 
 /**
@@ -118,7 +121,7 @@ export async function loadProblemCases(
     try {
       const { data, error } = await run();
       if (error || !Array.isArray(data)) throw new Error("read_failed");
-      return data as Array<Record<string, unknown>>;
+      return data as Row[];
     } catch {
       failed.add(step);
       console.error("[ia-turno] posse_equipe_indisponivel", `etapa=${step}`);
@@ -136,8 +139,10 @@ export async function loadProblemCases(
       .eq("event_type", PROBLEM_TRANSFERRED_EVENT)
       .in("conversation_id", [...conversationIds]);
     if (opts.id) q = q.eq("id", opts.id);
-    return q.order("created_at", { ascending: false }).limit(100);
+    return q.order("created_at", { ascending: false }).limit(EVENTS_MAX);
   });
+  // no limite pode haver mais: a lista não se diz completa
+  if (events.length >= EVENTS_MAX) failed.add("problemas");
   let open = events.flatMap((e) => {
     const meta = (e["metadata"] ?? {}) as Record<string, unknown>;
     const origin = str(meta["origin_message_id"]);
@@ -156,23 +161,18 @@ export async function loadProblemCases(
   });
   if (!open.length) return { cases: [], provenIncidentIds: proven, available: failed.size === 0 };
 
+  const relatedIds = [...new Set(open.flatMap((p) => (p.related ? [p.related] : [])))];
   const [concluded, closed] = await Promise.all([
     read("conclusao", () =>
       db
         .from("ai_system_events")
-        .select("entity_id")
+        .select("entity_id, created_at")
         .eq("event_type", CASE_CONCLUDED_EVENT)
-        .eq("entity_type", CASE_ENTITY.problem)
-        .in(
-          "entity_id",
-          open.map((p) => p.id),
-        ),
+        .in("entity_id", [...open.map((p) => p.id), ...relatedIds]),
     ),
-    closedSince(db, [...new Set(open.map((p) => p.conversationId))], () =>
-      failed.add("encerramento"),
-    ),
+    closedSince(db, conversationIds, () => failed.add("encerramento")),
   ]);
-  const done = new Set(concluded.map((r) => String(r["entity_id"])));
+  const done = new Map(concluded.map((r) => [String(r["entity_id"]), ms(r["created_at"])]));
   open = open.filter(
     (p) => !done.has(p.id) && !((closed.get(p.conversationId) ?? -Infinity) >= ms(p.openedAt)),
   );
@@ -215,11 +215,11 @@ export async function loadProblemCases(
     }),
   );
   const originIds = open.map((p) => p.origin);
-  const relatedIds = [...new Set(open.flatMap((p) => (p.related ? [p.related] : [])))];
   const turnIds = [...new Set(open.flatMap((p) => (p.turnId ? [p.turnId] : [])))];
-  const none = Promise.resolve([] as Array<Record<string, unknown>>);
-  const incidentCols = "id, status, opened_message_id";
-  const decisionCols = "id, trigger_message_id, kind";
+  const none = Promise.resolve([] as Row[]);
+  const incidentCols = "id, status, opened_message_id, resolved_at";
+  const decisionCols =
+    "id, trigger_message_id, kind, status, decided_option_id, decided_at, conversation_id";
   const active = ["pending", "decided"];
   const [incidents, linkedIncidents, decisions, linkedDecisions, linkedProblems, turns] =
     await Promise.all([
@@ -251,7 +251,7 @@ export async function loadProblemCases(
         ? read("problemas", () =>
             db
               .from("ai_system_events")
-              .select("id")
+              .select("id, conversation_id, created_at")
               .eq("event_type", PROBLEM_TRANSFERRED_EVENT)
               .in("id", relatedIds),
           )
@@ -265,21 +265,42 @@ export async function loadProblemCases(
     ]);
   const summary = new Map(turns.map((t) => [String(t["id"]), str(t["internal_question"])]));
 
+  // o item ligado terminou ANTES do relato novo ⇒ o relato é outro problema. Terminou depois ⇒ os dois terminam juntos: a
+  // equipe concluiu o assunto já com o relato novo
+  const closing = (o: Row, since: unknown) => {
+    const at = closed.get(String(o["conversation_id"])) ?? NaN;
+    return Math.min(done.get(String(o["id"])) ?? Infinity, at >= ms(since) ? at : Infinity);
+  };
+  const decisionEnd = (d: Row) =>
+    d["status"] !== "decided"
+      ? Infinity
+      : d["decided_option_id"] === "assume"
+        ? closing(d, d["decided_at"])
+        : ms(d["decided_at"]);
+  const linkedEnd = new Map<unknown, number>([
+    ...linkedIncidents.map(
+      (i) => [i["id"], i["status"] === "open" ? Infinity : ms(i["resolved_at"])] as const,
+    ),
+    ...linkedDecisions.map((d) => [d["id"], decisionEnd(d)] as const),
+    ...linkedProblems.map((e) => [e["id"], closing(e, e["created_at"])] as const),
+  ]);
+
   const cases: ProblemCase[] = [];
   for (const p of open) {
+    const linked = (linkedEnd.get(p.related) ?? -Infinity) >= ms(p.openedAt);
     // só a MESMA mensagem ou o item que a própria IA ligou provam que é o mesmo assunto. Outra mensagem da rajada pode
     // ter contado outro problema: um item a mais para a equipe concluir é melhor do que um problema perdido
     const same = [
       ...incidents.filter((i) => i["opened_message_id"] === p.origin),
-      ...linkedIncidents.filter((i) => i["id"] === p.related),
+      ...linkedIncidents.filter((i) => linked && i["id"] === p.related),
     ];
     // a ocorrência representa o problema: aberta, fica provada como da equipe; concluída, ele termina com ela
     if (same.length) {
       for (const i of same) if (i["status"] === "open") proven.add(String(i["id"]));
       continue;
     }
-    // ligado a uma decisão ou a um problema anterior que EXISTE: é ele que diz se o assunto continua
-    if ([...linkedDecisions, ...linkedProblems].some((o) => o["id"] === p.related)) continue;
+    // ligado a uma decisão ou a um problema anterior que ainda não tinha terminado: é ele que diz se o assunto continua
+    if (linked) continue;
     if (
       decisions.some(
         (d) =>
