@@ -15,6 +15,7 @@ import {
   incidentGate,
   incidentHandoffReason,
   parseDetectorOutput,
+  type CentralMessage,
   type DetectorAction,
   type DetectorTrigger,
   type IncidentView,
@@ -101,7 +102,9 @@ export async function runIncidentDetector(
     const last = raw.filter((m) => m.speaker !== "system").at(-1);
     if (!last) return { status: "skipped", reason: "no_messages" };
     if (last.speaker === "ai") return { status: "skipped", reason: "last_is_ai" };
-    if (input.replyFailed && last.speaker !== "guest") return { status: "skipped", reason: "already_answered" };
+    // só vale enquanto a última fala é a que ficou sem resposta: a mais nova tem a própria leitura e a própria resposta
+    const superseded = (xs: readonly CentralMessage[]) => xs.filter((m) => m.speaker !== "system").at(-1)?.id !== input.messageId;
+    if (input.replyFailed && superseded(raw)) return { status: "skipped", reason: "superseded" };
     const messages = raw.map((m) => ({ ...m, text: SECRET_SCRUBBER.apply(m.text) }));
 
     // propostas (M7.5.17, etapa B): `null` = recusas ilegíveis; a trava abaixo não deixa propor nem fechar sem elas
@@ -149,8 +152,12 @@ export async function runIncidentDetector(
 
     const nowIso = new Date(nowMs).toISOString();
     if (action.action === "open") {
-      // a primeira leitura pode ter aberto enquanto esta corria
-      if (input.replyFailed && alreadyOpened(await loadOpenIncidents(db, scope))) return { status: "skipped", reason: "already_open" };
+      if (input.replyFailed) {
+        // enquanto esta leitura corria, a primeira pode ter aberto ou alguém pode ter falado
+        const [openNow, rawNow] = await Promise.all([loadOpenIncidents(db, scope), loadCentralMessages(db, ids, 30)]);
+        if (alreadyOpened(openNow)) return { status: "skipped", reason: "already_open" };
+        if (superseded(rawNow)) return { status: "skipped", reason: "superseded" };
+      }
       const id = await insertIncident(db, { tenantId: scope.tenantId, scope, summary: action.summary, severity: action.severity, category: action.category, messageId: input.messageId ?? null });
       if (!id) return { status: "error" };
       try {

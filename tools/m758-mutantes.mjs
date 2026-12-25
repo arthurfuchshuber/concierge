@@ -10,8 +10,9 @@ const G = "src/lib/guide-turn.server.ts";
 const MUTANTS = [
   ["R-01 relê mesmo sem a vez", D, "const outcome: DetectorOutcome = claimed", "const outcome: DetectorOutcome = claimed || true"],
   ["R-02 relê com ocorrência já aberta pela mesma fala", D, "if (input.replyFailed && alreadyOpened(open))", "if (false)"],
-  ["R-03 duplica a que abriu enquanto corria", D, "if (input.replyFailed && alreadyOpened(await loadOpenIncidents(db, scope)))", "if (false)"],
-  ["R-04 relê fala já respondida pela equipe", D, 'if (input.replyFailed && last.speaker !== "guest")', "if (false)"],
+  ["R-03 duplica a que abriu enquanto corria", D, "if (alreadyOpened(openNow))", "if (false)"],
+  ["R-04 abre com fala mais nova que chegou enquanto corria", D, "if (superseded(rawNow))", "if (false)"],
+  ["R-11 relê quando já há fala mais nova", D, "if (input.replyFailed && superseded(raw))", "if (false)"],
   ["R-05 releitura faz mais que abrir grave", D, 'if (input.replyFailed && !(action.action === "open" && action.severity === "grave"))', "if (false)"],
   ["R-06 o leitor não sabe que a IA falhou", D, "...(input.replyFailed ? { replyFailed: true } : {}),\n    });", "});"],
   ["R-07 instrução da releitura igual à primeira", C, "i.replyFailed ? system.replace(BEFORE_REPLY, REPLY_FAILED) : system", "system"],

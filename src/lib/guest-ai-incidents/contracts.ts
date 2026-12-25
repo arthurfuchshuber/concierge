@@ -116,10 +116,10 @@ export function parseDetectorOutput(
 
 /** O leitor roda em paralelo à resposta (M7.5.8). */
 const BEFORE_REPLY =
-  "Você lê a última fala do hóspede antes de ela ser respondida: a resposta do atendimento sai em paralelo e ainda não aparece na conversa. Por isso, o hóspede que só pede ou diz não ter uma informação de acesso (senha, onde está a chave, por onde entrar) fez um pedido de informação, mesmo já na porta, e não é ocorrência ainda. Não conseguir entrar é quando a conversa mostra um impedimento: o que ele recebeu não funcionou, a chave ou o equipamento não está como deveria, ou ele já tinha pedido e continua do lado de fora sem a informação.";
+  "Você lê a última fala do hóspede antes de ela ser respondida: a resposta do atendimento sai em paralelo e ainda não aparece na conversa. O atendimento tem as instruções do imóvel e conduz o hóspede até ele entrar. Por isso, pedir uma informação de acesso, ou contar que a senha, a chave ou o caminho não deu certo, ainda não é não conseguir entrar, mesmo já na porta: pode ser senha digitada errada, outra porta ou uma etapa que faltou, e o atendimento orienta a nova tentativa. É não conseguir entrar quando a conversa deixa claro que a condução não resolve: ele fez o que foi orientado e continua de fora, pediu e continua sem a informação, ou o que falta não depende dele, como uma chave que não está onde deveria ou um equipamento quebrado. Risco à segurança ou à saúde de alguém não espera nada disso: é grave na hora.";
 /** Releitura: a IA falhou e ninguém respondeu àquela fala. Entra no lugar da linha acima. */
 const REPLY_FAILED =
-  "Esta é uma releitura: o atendimento automático falhou, a última fala do hóspede ficou sem resposta e nenhuma vai sair agora. Se a conversa mostra que ele já está no local e depende do que pediu para entrar, ele não está conseguindo entrar. Quem pergunta antes de chegar, ou sobre outro assunto, não está nessa situação.";
+  "Esta é uma releitura: o atendimento automático falhou, a última fala do hóspede ficou sem resposta e nenhuma vai sair agora. Se a conversa mostra que ele já está no local e depende dessa resposta para entrar, ele não está conseguindo entrar. Quem pergunta antes de chegar, ou sobre outro assunto, não está nessa situação.";
 
 const SYSTEM = [
   "Você acompanha a conversa central de um hóspede com a equipe de uma hospedagem (WhatsApp, plataforma e guia digital juntos, em ordem cronológica) e decide, com bom senso, se há um chamado de ocorrência a abrir, reabrir ou fechar.",
