@@ -67,10 +67,10 @@ describe("validador: a rajada inteira prova o marco", () => {
     expect(r.audit.checks.milestoneDropped).toEqual({ kind: "checkin_confirmed", blocks: ["milestone_without_current_guest_evidence"], code });
   });
 
-  it("intenção incompatível ⇒ só o marco sai", async () => {
-    const r = await chain(decided(["hist:guest:h3"], { intents: ["informational_query"] }));
+  it("saída com intenção incompatível ⇒ só o marco sai (na entrada, a intenção não conta: M7.5.39)", async () => {
+    const r = await chain(decided(["hist:guest:h3"], { intents: ["informational_query"], hospitalityMilestone: { kind: "checkout_confirmed", evidence: ["hist:guest:h3"] } }));
     expect(r.kind).toBe("reply");
-    expect(r.audit.checks.milestoneDropped).toEqual({ kind: "checkin_confirmed", blocks: ["milestone_inconsistent"], code: null });
+    expect(r.audit.checks.milestoneDropped).toEqual({ kind: "checkout_confirmed", blocks: ["milestone_inconsistent"], code: null });
   });
 
   it("marco sem prova E outro bloqueio ⇒ continua barrada", async () => {
