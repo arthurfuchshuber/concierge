@@ -24,12 +24,14 @@ import {
   parseBurstRequests,
   requestsFromBurst,
   stayTimeFact,
+  writtenTimes,
   DECISION_COLUMNS,
   type DecisionKind,
   type DecisionOption,
   type HumanDecisionRow,
 } from "@/lib/guest-ai-decision";
 import type { DecisionReplyInput } from "@/lib/guest-ai-decision-reply.server";
+import type { AccessMethod } from "@/lib/guest-ai/data/credentials.server";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface DecisionDb {
@@ -243,7 +245,7 @@ export async function openHumanDecision(
   input: OpenDecisionInput,
   deps: {
     db?: DecisionDb;
-    accessMethod?: (propertyId: string) => Promise<"autonomous" | "in_person" | "unknown">;
+    accessMethod?: (propertyId: string) => Promise<AccessMethod>;
     /** Registro do julgamento; com banco de teste injetado e sem este, nada é gravado. */
     record?: (j: DecisionJudgment) => Promise<void>;
   } = {},
@@ -297,8 +299,10 @@ export async function openHumanDecision(
     const stay = kind === "late_checkout" || kind === "early_checkin";
 
     // Pilar 4.4 (01/12/2026): acesso autônomo ⇒ a chegada tardia é orientada pela IA, sem cartão. Com a IA
-    // respondendo, é o ÚNICO uso da leitura por palavras aqui, e só para NÃO abrir. Só a EXISTÊNCIA de credencial cadastrada é lida (nunca o valor);
-    // leitura incerta ⇒ `unknown` ⇒ segue o cartão (padrão seguro).
+    // respondendo, é o ÚNICO uso da leitura por palavras aqui: só diz QUAL cartão atende o pedido já declarado (ou
+    // nenhum), nunca o tipo. Só a EXISTÊNCIA de credencial cadastrada é lida (nunca o valor). `in_person`, `unknown` e
+    // `autonomous_unconfigured` (autônomo sem código cadastrado: a IA não tem como orientar) ⇒ segue o cartão.
+    let lateArrivalCard = false;
     if (!both && (kind === "operational_concession" || kind === "early_checkin")) {
       const said = parseBurstRequests(guestTexts, official);
       if (said.lateArrival && !said.late && !said.early) {
@@ -313,6 +317,8 @@ export async function openHumanDecision(
           await note(null, "acesso_autonomo");
           return { opened: false, code: "autonomous_late_arrival" };
         }
+        // rotulada como entrada antecipada, segue adiante: o horário escrito contradiz o tipo e não há cartão
+        lateArrivalCard = kind === "operational_concession";
       }
     }
     // Sem reserva vinculada não existe exceção de estadia (M7.5.19). Os demais tipos ficam como estão.
@@ -326,7 +332,8 @@ export async function openHumanDecision(
       await note(null, "dentro_do_horario_oficial");
       return { opened: false, code: "not_an_exception" };
     }
-    const time = fact.time;
+    const written = lateArrivalCard ? writtenTimes(guestTexts) : null;
+    const time = written ? (!written.doubt && written.times.length === 1 ? written.times[0]! : null) : fact.time;
 
     // late check-out já concedido no card ⇒ não há o que decidir (a IA responde normalmente)
     if (kind === "late_checkout" && !both) {
@@ -362,8 +369,14 @@ export async function openHumanDecision(
       sameDayDeparture,
       internalQuestion: both ? null : input.internalQuestion,
       guestMessage,
+      lateArrival: lateArrivalCard,
+      officialCheckinMax: official.officialCheckinMax,
     });
-    const options = both
+    const options = lateArrivalCard
+      ? buildDecisionOptions("operational_concession", null).map((o) =>
+          o.id === "approve" ? { ...o, label: "Receber Mais Tarde" } : o,
+        )
+      : both
       ? buildDecisionOptions("operational_concession", null).map((o) =>
           o.id === "approve" ? { ...o, label: "Aprovar os Dois como Cortesia" } : o,
         )

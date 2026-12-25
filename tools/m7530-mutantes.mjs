@@ -74,6 +74,24 @@ const MUTANTS = [
     'if (method !== "in_person") {',
   ],
   [
+    "M-34 autônomo sem código conta como autônomo",
+    S,
+    'if (method === "autonomous") {',
+    'if (method.startsWith("autonomous")) {',
+  ],
+  [
+    "M-35 recepção tardia perde o cartão próprio",
+    S,
+    'lateArrivalCard = kind === "operational_concession";',
+    "lateArrivalCard = false;",
+  ],
+  [
+    "M-36 cartão próprio afirma horário duvidoso",
+    S,
+    "!written.doubt && written.times.length === 1",
+    "written.times.length > 0",
+  ],
+  [
     "M-13 registro perde o fato",
     S,
     'await note(null, "dentro_do_horario_oficial");',

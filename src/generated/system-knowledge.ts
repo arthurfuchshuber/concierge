@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T14:53:34.730Z";
+export const GENERATED_AT = "2026-12-25T15:09:31.506Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1386,10 +1386,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:BurstRequests",
     "kind": "rule",
     "title": "Regra — BurstRequests",
-    "content": "Com a IA respondendo, esta leitura não troca nem veta o tipo que ela declarou: serve só para NÃO abrir cartão quando\na chegada é depois do limite e o acesso é autônomo, até a IA declarar a chegada tardia no próprio contrato. Sem a\nIA (plano B), ela ainda reconhece o pedido para a equipe receber os botões.",
+    "content": "Com a IA respondendo, esta leitura não troca nem veta o tipo que ela declarou: serve só para a chegada\ndepois do limite: nenhum cartão com acesso autônomo, o cartão de recepção tardia nos demais, até a IA declarar a chegada tardia no próprio contrato. Sem a\nIA (plano B), ela ainda reconhece o pedido para a equipe receber os botões.",
     "source_path": "src/lib/guest-ai-decision.ts",
     "audience": [],
-    "content_hash": "ba872e8c207aa5060910bec0febfdf50"
+    "content_hash": "ca4af733091c64edca84c1727eaea54d"
   },
   {
     "doc_key": "rule:calculatePropertyActivationCharge",
@@ -10860,7 +10860,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0cf2f061232dd443df05df1055a308ab"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4221",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4313",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre\ncartão se a leitura COM os horários oficiais do imóvel também achar o pedido.",
@@ -10869,7 +10869,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76ddc8450054e4c0aa199f87a5e2e2a7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4889",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4981",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md\nPilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.",

@@ -71,12 +71,13 @@ function fakeDb(guestTexts: string[], rpcOut: unknown = { result: "opened", id: 
 }
 
 describe("cartão da equipe", () => {
-  it("caso Ary (acesso presencial): a IA declarou outras condições ⇒ cartão de concessão com a fala, sem afirmar horário", async () => {
+  it("caso Ary (acesso presencial): a IA declarou outras condições ⇒ cartão próprio de recepção tardia, com o limite do imóvel", async () => {
     const { db, calls } = fakeDb([ARY]);
     const r = await openHumanDecision({ conversationId: "c1", triggerMessageId: "m1", formalChangeRequests: ["other_conditions"], internalQuestion: null }, { db, accessMethod: async () => "in_person" });
     expect(r).toMatchObject({ opened: true, kind: "operational_concession" });
     const open = calls.find((c) => c.fn === "guest_ai_decision_open")!;
-    expect(open.args["p_question_text"]).toMatch(/^Ary pede uma exceção: "Devido a um atraso no voo/);
+    expect(open.args["p_question_text"]).toBe("Ary avisa que vai chegar por volta das **23h00**, sendo o limite de check-in às **23h00**.");
+    expect((open.args["p_options"] as Array<{ label: string }>)[0]!.label).toBe("Receber Mais Tarde");
   });
   it("caso Ary rotulado como early_checkin: palavras não trocam o tipo; o horário escrito contradiz a entrada antecipada ⇒ sem cartão (M7.5.30)", async () => {
     const { db, calls } = fakeDb([ARY]);

@@ -9,6 +9,7 @@ import {
   type DecisionDb,
   type DecisionJudgment,
 } from "@/lib/guest-ai-decision.server";
+import type { AccessMethod } from "@/lib/guest-ai/data/credentials.server";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 
 type Opts = {
@@ -16,7 +17,7 @@ type Opts = {
   granted?: string | null;
   otherArrival?: boolean;
   rpc?: string;
-  access?: "autonomous" | "in_person" | "unknown";
+  access?: AccessMethod;
 };
 async function open(texts: string[], declared: string[], o: Opts = {}) {
   const reservation = o.reservation === undefined ? "r1" : o.reservation;
@@ -260,6 +261,10 @@ describe("horário no cartão: só com UM valor escrito", () => {
 
 describe("Pilar 4.4 · chegada tardia com acesso autônomo não abre cartão", () => {
   const LATE = "Vamos chegar depois das 23h";
+  const approve = (x: Awaited<ReturnType<typeof open>>) =>
+    (x.cards[0]?.["p_options"] as Array<{ id: string; label: string }>).find(
+      (o) => o.id === "approve",
+    )?.label;
   it("autônomo ⇒ sem cartão, qualquer que seja o rótulo da IA", async () => {
     for (const [t, d] of [
       [LATE, "other_conditions"],
@@ -272,12 +277,37 @@ describe("Pilar 4.4 · chegada tardia com acesso autônomo não abre cartão", (
       expect(x.note?.blockedBy).toBe("acesso_autonomo");
     }
   });
-  it("presencial ou incerto ⇒ o cartão segue, com o tipo da IA", async () => {
-    for (const access of ["in_person", "unknown"] as const)
-      expect((await open([LATE], ["other_conditions"], { access })).r).toMatchObject({
-        opened: true,
-        kind: "operational_concession",
-      });
+  it("presencial, incerto ou autônomo sem código cadastrado ⇒ cartão próprio de recepção tardia", async () => {
+    for (const access of ["in_person", "unknown", "autonomous_unconfigured"] as const) {
+      const x = await open([LATE], ["other_conditions"], { access });
+      expect(x.r, access).toMatchObject({ opened: true, kind: "operational_concession" });
+      expect(approve(x)).toBe("Receber Mais Tarde");
+      expect(x.text).toBe(
+        "Hóspede avisa que vai chegar por volta das **23h00**, sendo o limite de check-in às **22h00**.",
+      );
+    }
+  });
+  it("sem UM horário escrito, o cartão próprio não afirma horário", async () => {
+    for (const t of ["Vamos chegar de madrugada", "Vamos chegar depois das 23h, talvez às 23h30"]) {
+      const x = await open([t], ["other_conditions"]);
+      expect(approve(x), t).toBe("Receber Mais Tarde");
+      expect(x.text).toContain("vai chegar depois do horário, sendo o limite");
+    }
+  });
+  it("chegada dentro da janela, outro pedido junto ou os dois pedidos ⇒ não é o cartão de recepção tardia", async () => {
+    for (const [t, d] of [
+      ["Vamos chegar às 18h, posso receber uma visita?", ["other_conditions"]],
+      [`${LATE}. E queria sair às 14h`, ["other_conditions"]],
+      [LATE, ["late_checkout", "early_checkin"]],
+    ] as const) {
+      const x = await open([t], [...d]);
+      expect(x.r, t).toMatchObject({ opened: true });
+      expect(approve(x), t).not.toBe("Receber Mais Tarde");
+    }
+  });
+  it("rotulada como entrada antecipada ⇒ o horário contradiz, sem cartão", async () => {
+    for (const access of ["in_person", "autonomous_unconfigured"] as const)
+      expect((await open([LATE], ["early_checkin"], { access })).cards).toEqual([]);
   });
   it("com outro pedido junto, a chegada tardia não derruba o cartão", async () => {
     const x = await open([`${LATE}. E queria sair às 14h`], ["other_conditions"], {

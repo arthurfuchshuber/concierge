@@ -209,6 +209,9 @@ export interface QuestionInput {
   guestMessage: string | null;
   /** A IA declarou os dois pedidos de estadia (saída tardia e entrada antecipada). */
   both?: boolean;
+  /** Chegada depois do limite de check-in (recepção tardia); `time` só quando há UM horário escrito. */
+  lateArrival?: boolean;
+  officialCheckinMax?: string | null;
 }
 
 /**
@@ -235,6 +238,10 @@ export function buildDecisionQuestion(q: QuestionInput): string {
       q.sameDayArrival === true ? b("Há entrada de outro hóspede no dia da saída.") : "",
     ].filter(Boolean).join(" ");
     s = `${who} pede para entrar mais cedo e sair mais tarde${official ? ` (oficial: ${official})` : ""}${said}.${notes ? ` ${notes}` : ""}`;
+  } else if (q.kind === "operational_concession" && q.lateArrival) {
+    const when = q.time ? `por volta das ${b(formatHourFull(q.time))}` : "depois do horário";
+    const limit = q.officialCheckinMax ? `, sendo o limite de check-in às ${b(formatHourFull(q.officialCheckinMax))}` : "";
+    s = `${who} avisa que vai chegar ${when}${limit}.`;
   } else if (q.kind === "late_checkout") {
     const official = q.officialCheckout ? `oficial às ${b(formatHourFull(q.officialCheckout))}` : "";
     const turnover =
@@ -436,8 +443,8 @@ export function stayTimeFact(
 // ─────────────────────── Leitura por palavras: chegada tardia (Pilar 4.4) e plano B ───────────────────────
 
 /**
- * Com a IA respondendo, esta leitura não troca nem veta o tipo que ela declarou: serve só para NÃO abrir cartão quando
- * a chegada é depois do limite e o acesso é autônomo, até a IA declarar a chegada tardia no próprio contrato. Sem a
+ * Com a IA respondendo, esta leitura não troca nem veta o tipo que ela declarou: serve só para a chegada
+ * depois do limite: nenhum cartão com acesso autônomo, o cartão de recepção tardia nos demais, até a IA declarar a chegada tardia no próprio contrato. Sem a
  * IA (plano B), ela ainda reconhece o pedido para a equipe receber os botões.
  */
 export interface BurstRequests {
