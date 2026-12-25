@@ -32,6 +32,9 @@ export interface GuideTurnResult {
   humanMode?: true;
 }
 
+export const GUIDE_UNSAVED_REPLY_REASON =
+  "A resposta da IA não pôde ser gravada e a última mensagem do hóspede segue sem resposta.";
+
 /** Leva a conversa à fila da equipe e avisa por push, com um alerta por problema aberto. */
 export async function notifyGuideHandoff(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
