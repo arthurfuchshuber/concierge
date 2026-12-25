@@ -599,6 +599,8 @@ describe("Etapa 2.1B · D18–D19 — nova tentativa pelo laço existente (MAX_C
     expect(t.blocked_detail).toMatch(/text_unit_unverified/);
     expect(t.blocked_detail).toMatch(/unit_hash:[0-9a-f]{12}\b/);
     expect(t.blocked_detail).toMatch(/unit_repeat:2\b/); // a mesma forma voltou nas duas novas tentativas
+    // M7.5.35 C: duração por etapa de cada tentativa (só números), depois das marcas que já existiam
+    expect(t.blocked_detail).toMatch(/ms_t1=[A-Za-z0-9|]*T\d+, ms_t2=[A-Za-z0-9|]*T\d+, ms_t3=[A-Za-z0-9|]*T\d+$/);
     expect(t.blocked_detail).not.toMatch(/studio|Studio|205/);
     expect(d.store.only().result?.text ?? null).toBeNull();
     for (const req of seen.slice(1)) expect(systemOf(req)).not.toMatch(/Studio 205/);
