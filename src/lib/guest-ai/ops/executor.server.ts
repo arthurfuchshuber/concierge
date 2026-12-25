@@ -116,6 +116,8 @@ export interface OpsRunInput {
   phase: StayPhase;
   timezone: string | null;
   suggestionId: string | null;
+  /** Só estas ações podem ser avaliadas e executadas (M7.5.38: a leitura em silêncio só dá baixa). Ausente ⇒ todas. */
+  only?: readonly OpsAction[];
 }
 
 export interface OpsRunDeps {
@@ -139,7 +141,7 @@ export type OpsRunResult =
   | ({ status: "done"; mode: "shadow" | "live" } & OpsRunSummary)
   | { status: "error" };
 
-function historyEntries(h: HistoryResult | null): OpsHistoryEntry[] {
+export function opsHistoryEntries(h: HistoryResult | null): OpsHistoryEntry[] {
   if (!h || h.status !== "available") return [];
   return h.entries.map((e) => ({
     ref: e.ref,
@@ -166,7 +168,7 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
     const mode = opsMode(env);
     if (mode === "off") return { status: "off" };
     const d = input.decision;
-    const history = historyEntries(input.history);
+    const history = opsHistoryEntries(input.history);
     // sinal da IA, ou mensagem da equipe no histórico (possível late checkout concedido)
     if (
       !d.hospitalityMilestone &&
@@ -190,7 +192,7 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
       cards: state.cards,
       property: state.property,
       defaultHandoffReason: NO_AI_HANDOFF_REASON,
-    });
+    }).filter((ev) => !input.only || input.only.includes(ev.action));
     if (evaluations.length === 0) return { status: "no_signal" };
     const rpc = deps.rpc ?? (await getGuestAiOpsRpc());
     const apply = deps.apply ?? defaultApply;
@@ -372,7 +374,7 @@ export async function runDeferredMaintenance(
       handoffUrgency: input.decision.handoff?.urgency ?? null,
       phase: input.phase,
       reservation: state.reservation,
-      history: historyEntries(input.history),
+      history: opsHistoryEntries(input.history),
     });
     if (!ev.ok) return { status: "refused", code: ev.code };
     if (mode === "shadow") return { status: "shadow" };

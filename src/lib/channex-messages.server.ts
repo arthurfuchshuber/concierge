@@ -728,7 +728,19 @@ export async function handleChannexMessage(payload: unknown, opts: { arrivedAtIs
   });
 
   // Chave desligada ou humano no controle → só registra (a equipe já foi avisada acima).
-  if (humanInControl) return;
+  if (humanInControl) {
+    // M7.5.38: quem calou a IA foi a fala da equipe (não a chave do anúncio) ⇒ ela ainda lê entrada e saída, em silêncio.
+    if (listing.airbnb_ai_enabled && aiPaused) {
+      const { readGuestFactsInSilence } = await import("@/lib/guest-silent-facts.server");
+      await readGuestFactsInSilence(admin, {
+        surface: "airbnb",
+        conversationId: convId,
+        messageId: (guestMsg as { id?: string } | null)?.id,
+        expectedOwnerId: listing.owner_id,
+      });
+    }
+    return;
+  }
 
   if (!prop) return;
 

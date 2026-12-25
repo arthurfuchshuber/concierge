@@ -30,6 +30,8 @@ import {
 import { replaceValueSlots, slotProblems } from "@/lib/guest-ai/credential-slots";
 import type { CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { DECISION_LIMITS } from "@/lib/guest-ai/orchestrator/decision";
+import type { HistoryEntry } from "@/lib/guest-ai/history";
+import { currentGuestEvidence } from "@/lib/guest-ai/ops/policy";
 import { validateMonetaryOutput } from "@/lib/guest-ai/validation/monetary-output";
 
 export interface ValidationInput {
@@ -42,6 +44,11 @@ export interface ValidationInput {
   /** M7.5.24: leitura do assunto que está com a equipe (ausente = sem caso assim). */
   teamTopic?: TeamTopicVerdict;
   sourceIds: ReadonlySet<string> | null;
+  /**
+   * M7.5.35: a conversa do turno, para provar um marco pelo MESMO critério da política dos cards
+   * (`currentGuestEvidence`). Ausente ⇒ só a mensagem atual prova um marco.
+   */
+  history?: ReadonlyArray<Pick<HistoryEntry, "ref" | "speaker" | "messageId">>;
   /**
    * M7.6.4-D: valores autorizados + falas do hóspede + contexto de uso. Propriedade AUSENTE = sem
    * verificação monetária (comportamento de hoje). Presente (mesmo null/vazia/malformada) = verifica,
@@ -72,6 +79,14 @@ function escapeRegExp(s: string): string {
 export function looksLikeFabricatedCredential(reply: string): boolean {
   if (DIGITS_AT_MARKER.test(reply)) return true;
   return FABRICATED_NEAR_WORD.test(reply.replaceAll(CREDENTIAL_MARKER, " "));
+}
+
+/** Falhas que são só do REGISTRO do marco: o texto ao hóspede não depende delas (M7.5.35). */
+const MILESTONE_RECORD_BLOCKS: ReadonlySet<string> = new Set<ValidationBlock>(["milestone_inconsistent", "milestone_without_current_guest_evidence"]);
+
+/** M7.5.35: o marco mal comprovado é o ÚNICO problema da decisão? Então sai o marco e a resposta fica. */
+export function onlyMilestoneRecordBlocked(blocks: readonly string[]): boolean {
+  return blocks.length > 0 && blocks.every((b) => MILESTONE_RECORD_BLOCKS.has(b));
 }
 
 export function validateDecision(input: ValidationInput): ValidationReport {
@@ -148,14 +163,16 @@ export function validateDecision(input: ValidationInput): ValidationReport {
     d.handoff.needed && changeKinds !== null && changeKinds.length > 0 && changeKinds.every((k) => k === "team_relay");
   if (sig.formalChangeRequests.length > 0 && d.commitments.length > 0 && !onlyTeamRelay) add("formal_change_commitment");
 
-  // 7) B2.1 — marco de hospitalidade: coerente com a intenção e provado pela mensagem ATUAL do hóspede
+  // 7) B2.1 — marco de hospitalidade: provado por fala do hóspede ainda sem resposta. A SAÍDA também exige a intenção
+  //    correspondente. A entrada não (M7.5.39): quem já entrou pergunta do wifi ou relata a falta de água, e o assunto
+  //    da mensagem não desfaz o fato. Trecho literal, reserva, fase e card seguem na política.
   const m = sig.hospitalityMilestone;
   if (m) {
-    const needed = m.kind === "checkin_confirmed" ? "arrival_confirmation" : "departure_confirmation";
-    if (!sig.intents.includes(needed)) add("milestone_inconsistent");
-    const current = currentGuestRef(sourceIds);
+    if (m.kind === "checkout_confirmed" && !sig.intents.includes("departure_confirmation")) add("milestone_inconsistent");
     const allGuest = m.evidence.every((id) => GUEST_REF.test(id) && !!sourceIds && sourceIds.has(id));
-    if (!current || !allGuest || !m.evidence.includes(current)) add("milestone_without_current_guest_evidence");
+    const latest = currentGuestRef(sourceIds);
+    const proven = input.history ? currentGuestEvidence(input.history, m.evidence).code === null : !!latest && m.evidence.includes(latest);
+    if (!allGuest || !proven) add("milestone_without_current_guest_evidence");
   }
 
   // 8) B2.3 (v3) — tipos de compromisso coerentes com a lista de compromissos (estrutural).

@@ -140,6 +140,23 @@ export function currentGuestBatch<T extends Pick<OpsHistoryEntry, "speaker" | "m
   return out;
 }
 
+/**
+ * Critério ÚNICO de quem pode provar um fato (M7.5.35): só falas do hóspede citadas, e ao menos uma do turno corrente.
+ * O validador da resposta e a política dos cards usam esta mesma função. O trecho literal é conferido só pela política.
+ */
+export function currentGuestEvidence<T extends Pick<OpsHistoryEntry, "ref" | "speaker" | "messageId">>(
+  history: readonly T[],
+  evidence: readonly string[],
+  sinceMessageId?: string | null,
+): { code: "evidence_not_guest" | "evidence_not_current" | null; current: T[] } {
+  const byRef = new Map(history.map((e) => [e.ref, e]));
+  const cited = evidence.map((r) => byRef.get(r));
+  if (cited.length === 0 || cited.some((e) => !e || e.speaker !== "guest")) return { code: "evidence_not_guest", current: [] };
+  const batch = new Set(currentGuestBatch(history, sinceMessageId).map((e) => e.ref));
+  const current = (cited as T[]).filter((e) => batch.has(e.ref));
+  return { code: current.length === 0 ? "evidence_not_current" : null, current };
+}
+
 /** Evidência: ids citados são do hóspede, do turno corrente, e o trecho está literalmente numa delas. */
 function checkEvidence(
   input: OpsPolicyInput,
@@ -149,14 +166,8 @@ function checkEvidence(
   kind: LexicalKind | null,
 ): { code: OpsRefusalCode | null; messageId: string | null; sentence: string | null } {
   if (!quote || !quote.trim()) return { code: "quote_missing", messageId: null, sentence: null };
-  const byRef = new Map(input.history.map((e) => [e.ref, e]));
-  const cited = evidence.map((r) => byRef.get(r));
-  if (cited.length === 0 || cited.some((e) => !e || e.speaker !== "guest"))
-    return { code: "evidence_not_guest", messageId: null, sentence: null };
-  const batch = new Set(currentGuestBatch(input.history, input.sinceMessageId).map((e) => e.ref));
-  const current = (cited as OpsHistoryEntry[]).filter((e) => batch.has(e.ref));
-  if (current.length === 0)
-    return { code: "evidence_not_current", messageId: null, sentence: null };
+  const { code, current } = currentGuestEvidence(input.history, evidence, input.sinceMessageId);
+  if (code) return { code, messageId: null, sentence: null };
   for (const e of current) {
     const sentence = sentenceContaining(e.text, quote);
     if (sentence !== null) {
@@ -175,7 +186,7 @@ function teamOrNegotiationBlock(input: OpsPolicyInput): OpsRefusalCode | null {
   return null;
 }
 
-export function reservationBlock(input: OpsPolicyInput): OpsRefusalCode | null {
+export function reservationBlock(input: Pick<OpsPolicyInput, "reservation" | "phase" | "timezone">): OpsRefusalCode | null {
   const r = input.reservation;
   if (!r) return "no_reservation";
   const st = (r.status ?? "").toLowerCase();
@@ -193,7 +204,7 @@ export function reservationBlock(input: OpsPolicyInput): OpsRefusalCode | null {
 }
 
 /** Hora local (HH:MM) de um instante no fuso dado; `null` se o fuso for inválido. */
-function localHm(instant: Date, timezone: string): string | null {
+export function localHm(instant: Date, timezone: string): string | null {
   try {
     const f = new Intl.DateTimeFormat("en-GB", {
       timeZone: timezone,
