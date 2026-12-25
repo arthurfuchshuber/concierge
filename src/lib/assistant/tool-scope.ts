@@ -41,6 +41,8 @@ const SOURCES: Readonly<Record<string, string>> = {
   consultar_clima_operacional: "servico_externo",
   consultar_voo_hospede: "servico_externo",
   buscar_locais_rotas: "servico_externo",
+  pesquisar_preco_internet: "servico_externo",
+  conferir_precos_internet: "servico_externo",
   consultar_agenda_pessoal_google: "agenda_pessoal",
 };
 

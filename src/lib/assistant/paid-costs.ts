@@ -1,4 +1,4 @@
-// O QUE A OPERAÇÃO JÁ PAGOU (M7.2 · 7.2.6, etapa 1, 25/12/2026). Única fonte de preço do Assistente: o valor gravado em
+// O QUE A OPERAÇÃO JÁ PAGOU (M7.2 · 7.2.6, etapa 1, 25/12/2026). Valor gravado em
 // pendência concluída. Não é preço de mercado, orçamento nem cobrança, e o total pode juntar mais de um item ou
 // mão de obra. Quem julga se um registro é comparável ao item perguntado é a IA, lendo título, detalhe e resolução; o
 // código só entrega os fatos e faz a conta da faixa sobre os registros que ela escolher.
@@ -73,6 +73,25 @@ export function paidItems(rows: readonly PaidRow[], names: ReadonlyMap<string, s
     }));
 }
 
+/** Menor e maior dos valores (em centavos), ou por que não há faixa. Vale para o já pago e para a internet. */
+export function rangeOf(values: readonly number[]): {
+  faixa: { menor: number; maior: number } | null;
+  motivo: string | null;
+} {
+  if (values.length < RANGE_MIN_PRICES)
+    return {
+      faixa: null,
+      motivo: `menos de ${RANGE_MIN_PRICES} valores: mostre cada um, sem faixa`,
+    };
+  const [min, max] = [Math.min(...values), Math.max(...values)];
+  if (max > min * RANGE_MAX_SPREAD)
+    return {
+      faixa: null,
+      motivo: "valores muito diferentes entre si: não descrevem uma faixa",
+    };
+  return { faixa: { menor: reais(min), maior: reais(max) }, motivo: null };
+}
+
 /** Faixa dos registros escolhidos. Nunca arredonda, estima nem completa: ou os números bastam, ou diz por que não. */
 export function paidRange(rows: readonly PaidRow[], chosen: readonly string[]) {
   const ids = new Set(chosen);
@@ -85,20 +104,5 @@ export function paidRange(rows: readonly PaidRow[], chosen: readonly string[]) {
   const base = { quantidade: cents.length, valores: cents.map(reais) };
   const naoEncontrados = ids.size - cents.length;
   const extra = naoEncontrados > 0 ? { naoEncontrados } : {};
-  if (cents.length < RANGE_MIN_PRICES)
-    return {
-      ...base,
-      ...extra,
-      faixa: null,
-      motivo: `menos de ${RANGE_MIN_PRICES} valores: mostre cada um, sem faixa`,
-    };
-  const [min, max] = [cents[0]!, cents[cents.length - 1]!];
-  if (max > min * RANGE_MAX_SPREAD)
-    return {
-      ...base,
-      ...extra,
-      faixa: null,
-      motivo: "valores muito diferentes entre si: não descrevem uma faixa",
-    };
-  return { ...base, ...extra, faixa: { menor: reais(min), maior: reais(max) }, motivo: null };
+  return { ...base, ...extra, ...rangeOf(cents) };
 }
