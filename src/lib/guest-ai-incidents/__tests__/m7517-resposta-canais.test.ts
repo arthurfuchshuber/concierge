@@ -6,6 +6,9 @@ vi.mock("@/lib/guest-ai-incidents/pending-reply.server", () => ({
   recordReplyPending: async (_db: unknown, p: Record<string, unknown>) => calls.push(["falha", p]),
   closePendingReply: async (_db: unknown, p: Record<string, unknown>) => calls.push(["baixa", p]),
 }));
+vi.mock("@/lib/guest-ai-incidents/detector.server", () => ({
+  rereadAfterReplyFailure: async (_db: unknown, p: Record<string, unknown>) => calls.push(["releitura", p]),
+}));
 let ai: Record<string, unknown> = {};
 vi.mock("@/lib/guest-ai/slot.server", () => ({
   NO_AI_HANDOFF_REASON: "sem IA",
@@ -126,7 +129,9 @@ describe.each([
       replyFailed: true,
     };
     await run();
-    expect(steps()).toEqual(["falha"]);
+    // M7.5.8: a releitura vem depois do aviso e do registro da falha
+    expect(steps()).toEqual(["falha", "releitura"]);
+    expect(calls[1]![1]).toEqual({ tenantId: "t1", propertyId: "p1", conversationId: "c1", messageId: "m2" });
     expect(calls[0]![1]).toMatchObject({
       channel,
       messageId: "m2",
@@ -137,5 +142,12 @@ describe.each([
     ai = { reply: "", handoff: true, handoffReason: "x", handoffUrgency: "normal" };
     await run();
     expect(steps()).toEqual([]);
+  });  it("falha da IA com mensagem mais nova, equipe na conversa ou estado incerto: não relê", async () => {
+    ai = { reply: "", handoff: true, handoffReason: "x", handoffUrgency: "normal", replyFailed: true };
+    for (const reason of ["newer_guest_message", "human_message", "unknown_state"]) {
+      barriers = [{ abort: true, reason }];
+      await run();
+    }
+    expect(steps()).not.toContain("releitura");
   });
 });

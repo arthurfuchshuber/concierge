@@ -1158,6 +1158,11 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       await recordReplyPending(admin, {
         channel: "airbnb", tenantId: p.ownerId, propertyId: p.propertyId, conversationId: p.convId, messageId: p.guestMessageId, plan,
       });
+      // M7.5.8: ninguém respondeu. Turno superado não relê: o mais novo responde
+      if (!barrier.abort) {
+        const { rereadAfterReplyFailure } = await import("@/lib/guest-ai-incidents/detector.server");
+        await rereadAfterReplyFailure(admin, { tenantId: p.ownerId, propertyId: p.propertyId, conversationId: p.convId, messageId: p.guestMessageId });
+      }
     }
     // M7.5.24 (etapa 4): o problema sobrevive à devolução. Turno superado ou de estado incerto não registra: outro responde
     if (ai?.problemTransfer && !barrier.abort) {
