@@ -695,5 +695,5 @@ Testes: `__tests__/m75-previsao-chegada.test.ts`.
 ## Etapas de chegada no leitor de reserva (complemento da M7.5.25, 25/12/2026)
 Testes: `__tests__/m75-registro-de-entrada.test.ts`, `__tests__/turn-generate.test.ts`.
 - O leitor de reserva só via a conversa: se as etapas do imóvel não tinham sido ditas nela, "já peguei a chave" ficava sem contexto. Agora recebe `etapas_de_chegada` = o `procedimento_de_chegada` do imóvel da reserva (nunca o de outro imóvel), do dossiê já lido, sem consulta a mais.
-- É contexto para a IA julgar, NUNCA prova nem trava. `null` = não se sabe o caminho.
+- É contexto para a IA julgar, NUNCA prova nem trava. Sem procedimento cadastrado, o pedido ao modelo é idêntico ao de antes do campo.
 - Mesma retenção do composer: par valor + nota com senha ou código não sai. Entra inteiro ou não entra (cortado, esconderia uma etapa), antes das mensagens antigas e dentro do teto de tamanho.

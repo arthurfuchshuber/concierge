@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { normalizeHistory } from "@/lib/guest-ai/history";
-import { arrivalStepsFrom, buildOpsExtractorInput, OPS_EXTRACTOR_MAX_INPUT_TOKENS, OPS_EXTRACTOR_SYSTEM } from "@/lib/guest-ai/turn/ops-extractor.server";
+import { arrivalStepsFrom, buildOpsExtractorInput, OPS_EXTRACTOR_MAX_INPUT_TOKENS, OPS_EXTRACTOR_STEPS_NOTE, OPS_EXTRACTOR_SYSTEM } from "@/lib/guest-ai/turn/ops-extractor.server";
 import type { HistoryResult } from "@/lib/guest-ai/history";
 import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { conversationContext, CONV, MSG, row, TEST_GUARD } from "./helpers/b21-fixtures";
@@ -70,11 +70,11 @@ const read = (lines: Line[], arrivalSteps?: string | null) => {
     signal: new AbortController().signal,
   })!;
   const payload = JSON.parse(built.user.slice(built.user.indexOf("\n") + 1)) as {
-    etapas_de_chegada: string | null;
+    etapas_de_chegada?: string;
     mensagens_anteriores_omitidas: number;
     mensagens: Array<{ id: string; texto: string; atual: boolean }>;
   };
-  return { ...payload, size: new TextEncoder().encode(OPS_EXTRACTOR_SYSTEM + built.user).length + 200 };
+  return { ...payload, system: built.system, keys: Object.keys(payload), size: new TextEncoder().encode(built.system + built.user).length + 200 };
 };
 const chat = (n: number, guestText: string): Line[] =>
   Array.from({ length: n }, (_, i): Line => (i % 2 === 0 ? ["guest", guestText] : ["team", "Certo, obrigado por avisar."]));
@@ -120,12 +120,19 @@ describe("leitor reserva: etapas de chegada cadastradas pela equipe", () => {
   it("conversa curta sem as etapas ⇒ o leitor recebe o caminho do imóvel", () => {
     const r = read([["guest", "Já peguei a chave"]], STEP);
     expect(r.etapas_de_chegada).toBe(STEP);
+    expect(r.system).toBe(`${OPS_EXTRACTOR_SYSTEM}\n${OPS_EXTRACTOR_STEPS_NOTE}`);
+    expect(OPS_EXTRACTOR_STEPS_NOTE).toContain("não prova entrada");
     expect(r.mensagens).toHaveLength(1);
   });
-  it("não cadastrado ⇒ null, e a instrução diz que isso não significa ausência de etapas", () => {
-    expect(read([["guest", "Já peguei a chave"]]).etapas_de_chegada).toBeNull();
-    expect(OPS_EXTRACTOR_SYSTEM).toContain("não prova entrada");
-    expect(OPS_EXTRACTOR_SYSTEM).toContain("null = não se sabe o caminho");
+  it("não cadastrado ⇒ pedido idêntico ao de antes do campo: mesma instrução, mesmas chaves, mesmas mensagens", () => {
+    const lines: Line[] = [...chat(60, "Conversa longa sobre o passeio de hoje. ".repeat(6)), ["guest", "Já peguei a chave"]];
+    const r = read(lines, null);
+    expect(r).toEqual(read(lines));
+    expect(r.system).toBe(OPS_EXTRACTOR_SYSTEM);
+    expect(OPS_EXTRACTOR_SYSTEM).not.toContain("etapas_de_chegada");
+    expect(r.keys).toEqual([
+      "fuso_do_imovel", "agora_no_imovel", "fase_da_estadia", "data_de_entrada", "data_de_saida", "mensagens_anteriores_omitidas", "mensagens",
+    ]);
   });
   it("conversa longa ⇒ o caminho entra inteiro antes das mensagens antigas e o teto é respeitado", () => {
     const lines: Line[] = [...chat(60, "Conversa longa sobre o passeio de hoje. ".repeat(6)), ["guest", "Já peguei a chave"]];
@@ -138,7 +145,8 @@ describe("leitor reserva: etapas de chegada cadastradas pela equipe", () => {
   });
   it("caminho que não cabe ⇒ fica fora inteiro, sem corte, e a leitura não se perde", () => {
     const r = read([["guest", "Já peguei a chave"]], STEP.repeat(200));
-    expect(r.etapas_de_chegada).toBeNull();
+    expect(r.etapas_de_chegada).toBeUndefined();
+    expect(r.system).toBe(OPS_EXTRACTOR_SYSTEM);
     expect(r.mensagens).toHaveLength(1);
     expect(r.size).toBeLessThanOrEqual(OPS_EXTRACTOR_MAX_INPUT_TOKENS);
   });

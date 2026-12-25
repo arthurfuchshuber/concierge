@@ -97,7 +97,6 @@ export const OPS_EXTRACTOR_SYSTEM = [
   "Não escreva resposta ao hóspede. Devolva estritamente um objeto JSON com as chaves hospitalityMilestone, milestoneQuote, milestoneAbstain e guestEtas.",
   "Trechos '[segredo removido]' são códigos ocultados por segurança: leia o diálogo normalmente (quem digitou, quem explicou, se funcionou).",
   "ENTRADA é o hóspede já estar dentro da acomodação. Julgue pela conversa inteira, em qualquer idioma, e pelo caminho daquele imóvel que as mensagens mostram: pode haver portaria, chave, garagem, bloco, andar e porta. Nenhuma frase vale sozinha: a mesma fala confirma a entrada quando era a última etapa ou quando mostra o hóspede já usando a acomodação, e não confirma quando ele está a caminho, chegou ao local ou ainda tem etapa pela frente. Uma pergunta ou reclamação de quem já está dentro também mostra a entrada.",
-  "etapas_de_chegada: o caminho até a porta que a equipe cadastrou para aquele imóvel. Serve para você entender em que etapa o hóspede está e o que ainda falta; não prova entrada, e o que a conversa mostrar de diferente vale mais. null = não se sabe o caminho, e não que ele não tenha etapas.",
   "hospitalityMilestone: checkin_confirmed quando você concluir que ele ENTROU; checkout_confirmed quando ele disser, como fato já consumado, que SAIU (deixou as chaves, fez o check-out). Pergunta, plano, previsão ou intenção de entrar ou sair NÃO é marco. Formato: {\"kind\": \"checkin_confirmed\"|\"checkout_confirmed\", \"evidence\": [ids das mensagens atuais do hóspede]} ou null.",
   "milestoneQuote: com marco, copie o trecho LITERAL (exatamente como escrito) da mensagem atual do hóspede em que você se apoiou; sem marco, null.",
   "guestEtas: previsões de horário que o próprio hóspede informou nas mensagens atuais — chegada ao imóvel (card checkin) ou saída do imóvel (card checkout), no máximo uma por card. Cada item: {\"card\": \"checkin\"|\"checkout\", \"date\": \"AAAA-MM-DD\" (data no fuso do imóvel a que o horário se refere; normalmente a data de entrada ou de saída da reserva), \"time\": \"HH:MM\" (24 h), \"evidence\": [ids], \"quote\": \"trecho literal com o horário\"}.",
@@ -107,9 +106,14 @@ export const OPS_EXTRACTOR_SYSTEM = [
   "Na dúvida, não declare nada: hospitalityMilestone null, milestoneQuote null, guestEtas [] e milestoneAbstain com o motivo. Nunca invente ids, datas ou trechos.",
 ].join("\n");
 
+/** Só acompanha a leitura que TEM o caminho cadastrado: sem ele, o pedido ao modelo é idêntico ao de antes do campo. */
+export const OPS_EXTRACTOR_STEPS_NOTE =
+  "etapas_de_chegada: o caminho até a porta que a equipe cadastrou para aquele imóvel. Serve para você entender em que etapa o hóspede está e o que ainda falta; não prova entrada, e o que a conversa mostrar de diferente vale mais.";
+const systemFor = (steps: string | null): string => (steps === null ? OPS_EXTRACTOR_SYSTEM : `${OPS_EXTRACTOR_SYSTEM}\n${OPS_EXTRACTOR_STEPS_NOTE}`);
+
 const utf8Length = (s: string): number => new TextEncoder().encode(s).length;
 /** Tamanho da leitura na mesma conta do teto: bytes UTF-8 do prompt + 200. */
-const opsExtractorInputSize = (user: string): number => utf8Length(OPS_EXTRACTOR_SYSTEM) + utf8Length(user) + 200;
+const opsExtractorInputSize = (system: string, user: string): number => utf8Length(system) + utf8Length(user) + 200;
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -152,7 +156,7 @@ export function arrivalStepsFrom(entries: readonly { id: string; value: string |
 }
 
 /** Monta a entrada mínima do extrator; `null` quando não há turno do hóspede para ler. */
-export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string; currentRefs: string[] } | null {
+export function buildOpsExtractorInput(input: OpsExtractorInput): { system: string; user: string; currentRefs: string[] } | null {
   const h = input.history;
   if (!h || h.status !== "available" || h.entries.length === 0) return null;
   const tz = input.timezone;
@@ -196,7 +200,7 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string
       fase_da_estadia: input.phase,
       data_de_entrada: localDateOf(input.checkInAt, tz),
       data_de_saida: localDateOf(input.checkOutAt, tz),
-      etapas_de_chegada: steps,
+      ...(steps === null ? {} : { etapas_de_chegada: steps }),
       mensagens_anteriores_omitidas: omitted,
       mensagens: messages,
     };
@@ -208,7 +212,7 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string
   const picked = new Map<number, ReturnType<typeof render>>();
   for (let i = firstRecent; i < h.entries.length; i += 1) picked.set(i, render(i));
   const roomWith = (s: string | null) =>
-    OPS_EXTRACTOR_MAX_INPUT_TOKENS - opsExtractorInputSize(build([...picked.values()], h.entries.length, s));
+    OPS_EXTRACTOR_MAX_INPUT_TOKENS - opsExtractorInputSize(systemFor(s), build([...picked.values()], h.entries.length, s));
   // O caminho cadastrado entra INTEIRO, antes das mensagens antigas, ou não entra: pela metade, esconderia uma etapa.
   let steps = input.arrivalSteps ?? null;
   if (steps !== null && roomWith(steps) < 0) steps = null;
@@ -224,7 +228,7 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string
     picked.set(i, m);
   }
   const messages = [...picked.entries()].sort(([a], [b]) => a - b).map(([, m]) => m);
-  return { user: build(messages, h.entries.length - messages.length, steps), currentRefs };
+  return { system: systemFor(steps), user: build(messages, h.entries.length - messages.length, steps), currentRefs };
 }
 
 /** Valida a saída do modelo e devolve só sinais bem formados que citam mensagens atuais do hóspede. */
@@ -297,7 +301,7 @@ export async function readOpsSignals(
     const modelId = deps.modelId ?? GUEST_AI_RESERVE_MODEL;
     const spec = modelSpec(modelId);
     if (!spec) return none("reader_budget");
-    const inputTokens = opsExtractorInputSize(built.user);
+    const inputTokens = opsExtractorInputSize(built.system, built.user);
     if (inputTokens > OPS_EXTRACTOR_MAX_INPUT_TOKENS) return none("reader_budget");
     if (!Number.isFinite(estimateCostUsd(spec, inputTokens, OPS_EXTRACTOR_MAX_OUTPUT_TOKENS))) return none("reader_budget");
     const timeoutMs = opsExtractorTimeoutMs(input.remainingMs());
@@ -307,7 +311,7 @@ export async function readOpsSignals(
         purpose: "guest_classification",
         model: modelId,
         messages: [
-          { role: "system", content: OPS_EXTRACTOR_SYSTEM },
+          { role: "system", content: built.system },
           { role: "user", content: built.user },
         ],
         maxOutputTokens: OPS_EXTRACTOR_MAX_OUTPUT_TOKENS,
