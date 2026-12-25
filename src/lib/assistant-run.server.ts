@@ -50,12 +50,15 @@ import { normalizeToolResult } from "@/lib/assistant/tool-errors";
 
 /** Retomada pedida para uma pergunta que não existe, não é desta pessoa ou não é desta conversa. */
 const RESUME_UNREAD = "Não consegui conferir esta pergunta agora. Tente de novo em alguns segundos.";
+const RESUME_OTHER_ACCOUNT = "Não consigo continuar essa pergunta com o acesso que você tem agora. Pode mandar de novo?";
 const RESUME_NOT_FOUND = "Não encontrei essa pergunta para continuar. Pode mandar de novo?";
 
 type AnyClient = { from: (t: string) => any };
 
 /** Quantas mensagens anteriores voltam ao modelo — contexto sem inchar o custo. */
 const HISTORY_TURNS = 10;
+/** Lidas a mais para continuar entregando as 10 depois de tirar as de outra conta (F6). */
+const HISTORY_FETCH = 60;
 
 /** Nome da ferramenta → o que dizer para quem está esperando. */
 function stageLabel(tool: string): string {
@@ -66,6 +69,7 @@ function stageLabel(tool: string): string {
     agenda_do_dia: "Consultando a agenda",
     listar_reservas: "Olhando as reservas",
     listar_registros: "Olhando os registros",
+    relembrar_conversa: "Relendo a conversa",
   };
   return map[tool] ?? `Consultando ${tool.replace(/_/g, " ")}`;
 }
@@ -127,11 +131,17 @@ export async function runAssistantTurn(params: {
   const { userId } = params;
   let data = params.data;
   // Rastro do turno (M7.2 7.2.1): começa antes de qualquer gravação ou chamada a modelo.
-  const { TurnTrace, turnFailureReason, sortAssistantMessages } = await import(
+  const { toolScope } = await import("@/lib/assistant/tool-scope");
+  const { TurnTrace, turnFailureReason } = await import(
     "@/lib/assistant/turn-trace"
   );
   const trace = new TurnTrace();
   const db = params.supabase as unknown as AnyClient;
+  // F6: conta do turno, para marcar as mensagens novas e delimitar o que pode ser relembrado.
+  const { memoryAccount, accountStamp, recallable, countStored, visibleHistory, memoryBlock, buildMemoryTool, withRecalledReach } = await import(
+    "@/lib/assistant/conversation-memory"
+  );
+  const account = memoryAccount(db, userId);
   const emit = (e: AssistantEvent) => {
     try {
       params.onEvent?.(e);
@@ -192,6 +202,10 @@ export async function runAssistantTurn(params: {
     if (stored.answer) return stored.answer;
     // Sem saber se a resposta existe, ou sem posse confirmada, não roda de novo: seria pagar a mesma pergunta duas vezes.
     if (stored.unread) throw new Error(RESUME_UNREAD);
+    // F6: a pergunta só continua na conta em que foi feita (sem marca, só no vínculo único), antes da posse e do modelo.
+    const current = await account;
+    if (!current) throw new Error(RESUME_UNREAD);
+    if (!recallable(stored.meta, current)) throw new Error(RESUME_OTHER_ACCOUNT);
     const taken = await TurnLease.take(db, { id: resumeId, userId, meta: stored.meta });
     if (taken === "alive") throw new TurnTakenError();
     if (taken === "unknown") throw new Error(RESUME_UNREAD);
@@ -200,14 +214,15 @@ export async function runAssistantTurn(params: {
     userMessageId = resumeId;
   } else {
     const turn = TurnLease.newTurn(trace.startedAt);
+    const stamp = await accountStamp(account);
     userMessageId = await persistUserMessage({
       db,
       threadId,
       userId,
       message: data.message,
-      meta: { turn },
+      meta: { turn, ...stamp },
     });
-    if (userMessageId) lease = TurnLease.held(db, { id: userMessageId, userId, meta: {} }, turn);
+    if (userMessageId) lease = TurnLease.held(db, { id: userMessageId, userId, meta: { ...stamp } }, turn);
   }
   const turnThreadId: string = threadId;
   trace.questionId = userMessageId;
@@ -234,7 +249,7 @@ export async function runAssistantTurn(params: {
           user_id: userId,
           role: "assistant",
           content: "Não consegui terminar a resposta desta pergunta. Pode mandar de novo?",
-          meta: { failed: true, turn: trace.toMeta("failed", { reason }) },
+          meta: { failed: true, turn: trace.toMeta("failed", { reason }), ...(await accountStamp(account)) },
         });
       } catch {
         /* silent — the original error is rethrown below and the route reports it */
@@ -277,7 +292,7 @@ export async function runAssistantTurn(params: {
     // conta de quem pergunta (sem presunção): origem do custo do assistente e da busca na base de conhecimento
     const { userCostContext } = await import("@/lib/ai-cost/tenant.server");
     const assistantCost = await userCostContext("panel.assistant", userId);
-    const [propertyIds, knowledge, history] = await Promise.all([
+    const [propertyIds, knowledge, history, stored] = await Promise.all([
       accessiblePropertyIds(params.supabase as never, null, userId),
       (async () => {
         const t0 = Date.now();
@@ -296,7 +311,7 @@ export async function runAssistantTurn(params: {
         // A pergunta desta rodada já está gravada: fica fora do histórico, porque ela vai ao modelo logo abaixo.
         let q = db
           .from("assistant_messages")
-          .select("id, role, content, created_at")
+          .select("id, role, content, meta, created_at")
           .eq("thread_id", threadId);
         if (userMessageId) q = q.neq("id", userMessageId);
         // 7.2.7: no mesmo horário, a resposta conta como mais recente que a pergunta (desempate só na leitura)
@@ -304,13 +319,27 @@ export async function runAssistantTurn(params: {
           .order("created_at", { ascending: false })
           .order("role", { ascending: true })
           .order("id", { ascending: false })
-          .limit(HISTORY_TURNS);
+          .limit(HISTORY_FETCH);
       })(),
+      account.then((a) => countStored(db, userId, a)),
     ]);
 
-    const past = sortAssistantMessages(
-      (history as { data?: Array<{ id: string; role: string; content: string; created_at: string }> }).data ??
-        [],
+    // F6: só o que foi dito na conta deste turno, a mesma regra da releitura.
+    const past = visibleHistory(
+      (
+        history as {
+          data?: Array<{
+            id: string;
+            role: string;
+            content: string;
+            meta: Record<string, unknown> | null;
+            created_at: string;
+          }>;
+        }
+      ).data ?? [],
+      await account,
+      propertyIds,
+      HISTORY_TURNS,
     );
 
     const startedAt = Date.now();
@@ -341,7 +370,7 @@ export async function runAssistantTurn(params: {
         answer: blockedText,
         sources: [],
         pendingAction: null,
-        meta: { budget: "blocked", turn: trace.toMeta("blocked") },
+        meta: { budget: "blocked", turn: trace.toMeta("blocked"), ...(await accountStamp(account)) },
         supabase: params.supabase,
         lease,
       }).finally(() =>
@@ -367,13 +396,23 @@ export async function runAssistantTurn(params: {
     // A ação preparada que vale é a deixada por uma ferramenta que respondeu NO PRAZO: uma que estourou o prazo e
     // terminou depois não pode pôr um cartão de confirmação na tela sem o modelo saber dele.
     let acceptedPrepared: PendingAction | null = null;
-    const baseTools = buildAssistantTools({
+    const panelTools = buildAssistantTools({
       supabase: params.supabase as never,
       userId,
       propertyIds,
       prepared,
       attachment: data.attachment ?? null,
     });
+    const baseTools = [
+      ...panelTools,
+      buildMemoryTool({
+        db,
+        userId,
+        account,
+        propertyIds,
+        visibleIds: [...past.map((m) => m.id), ...(userMessageId ? [userMessageId] : [])],
+      }),
+    ];
     // Cada ferramenta avisa antes de rodar: é isso que troca o "pensando…" mudo
     // por "consultando pendências" na tela de quem espera.
     const tools = baseTools.map((t) => ({
@@ -397,7 +436,9 @@ export async function runAssistantTurn(params: {
         const value = normalizeToolResult(out.value);
         // Só ferramenta longa que TERMINOU empurra o prazo; a que estourou não ganha extensão.
         if (!out.timedOut) turnBudget.noteTool(t.name, t0, Date.now());
+        const scope = out.timedOut ? null : withRecalledReach(toolScope(t.name, args, value, propertyIds), value);
         trace.tool({
+          ...(scope ? { scope } : {}),
           name: t.name,
           ms: Date.now() - t0,
           timedOut: Boolean(out.timedOut),
@@ -411,6 +452,16 @@ export async function runAssistantTurn(params: {
             tool: t.name,
             codigo: (value as { codigo?: string }).codigo,
           });
+        // M5.7: consulta de senha deixa registro próprio (quem, quando e qual imóvel), nunca o valor.
+        if (t.name === "consultar_credenciais_imovel" && (value as { ok?: unknown } | null)?.ok === true && scope) {
+          const { writeAssistantAudit } = await import("@/lib/audit-log.server");
+          await writeAssistantAudit(params, "assistente", {
+            action: "assistant_credentials_viewed",
+            table_name: "properties",
+            record_id: scope.propertyIds[0] ?? null,
+            metadata: { thread_id: threadId },
+          });
+        }
         return value;
       },
     }));
@@ -434,11 +485,12 @@ export async function runAssistantTurn(params: {
     if (engine !== "legacy") trace.engine = engine;
     const agentInstructions = instructions({
         knowledge: renderSystemDocs(knowledge.docs),
-        contextBlock: renderAssistantContext({
-          today,
-          currentPath: data.currentPath ?? null,
-          scope,
-        }),
+        contextBlock: [
+          renderAssistantContext({ today, currentPath: data.currentPath ?? null, scope }),
+          memoryBlock(stored, past.length, userMessageId ? 1 : 0),
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
         attachment: data.attachment ?? null,
       });
     const agentInput = [
@@ -570,6 +622,7 @@ export async function runAssistantTurn(params: {
       sources,
       pendingAction: acceptedPrepared,
       meta: {
+        ...(await accountStamp(account)),
         tools: run.toolCalls.map((c) => c.name),
         usage: run.usage,
         turn: trace.toMeta(
@@ -790,7 +843,7 @@ async function finishTurn(p: {
     const { data: rows } = await db
       .from("assistant_messages")
       .insert([
-        { thread_id: threadId, user_id: userId, role: "user", content: p.message, meta: {} },
+        { thread_id: threadId, user_id: userId, role: "user", content: p.message, meta: p.meta["account"] ? { account: p.meta["account"] } : {} },
         assistantRow,
       ])
       .select("id, role");

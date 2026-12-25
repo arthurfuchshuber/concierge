@@ -132,6 +132,7 @@ export const ASSISTANT_AUDIT_ACTIONS = [
   "assistant_action_prepared",
   "assistant_action_executed",
   "assistant_image_generated",
+  "assistant_credentials_viewed",
   "data.export",
 ] as const;
 export type AssistantAuditAction = (typeof ASSISTANT_AUDIT_ACTIONS)[number];

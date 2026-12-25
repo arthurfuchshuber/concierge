@@ -29,6 +29,13 @@ import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
 import { buildDisputeDossier } from "./dispute-dossier";
 import {
+  DOSSIER_SECTIONS,
+  readAssistantDossier,
+  parseContinuation,
+  renderAssistantDossier,
+  type DossierSection,
+} from "./dossier-reader.server";
+import {
   consolidateFinance,
   filterProperties,
   groupComplexes,
@@ -137,20 +144,51 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_dossie",
       description:
-        "Lê o Dossiê (cadastro) de UM imóvel: endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso (só rótulos). NÃO devolve senhas nem códigos (para isso, `consultar_credenciais_imovel`). Use `listar_imoveis` antes para achar o id.",
-      parameters: schema({ propertyId: { type: "string", description: "Id do imóvel." } }, [
-        "propertyId",
-      ]),
+        "Lê o Dossiê de UM imóvel. Sempre devolve o cadastro (endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso só por rótulo), a capacidade, as divergências entre fontes e a lista de seções. Em `secoes`, peça já as que a pergunta exige: campos_do_dossie (o que a equipe preencheu, inclusive campos internos, checklist de saída e emergência), anuncio (tudo o que o anúncio informa), avaliacoes, perguntas_frequentes, manuais, regras_de_reserva (mínimo de noites, antecedência em HORAS, janela, animais, reserva instantânea), precos_do_anuncio (taxas declaradas; nunca o total nem a diária de uma data), divergencias, cadastro (só para texto longo que não coube no cadastro). Seção com `secao_incompleta`: leia o resto passando `continuar_em` como veio, ou pule a um item por `itens`; se não ler, diga que está incompleta. Item com `parte` continua na parte seguinte. `lido_em_parte` = uma fonte da seção não pôde ser comprovada. `ambiguo` = há mais de um anúncio ligado ao imóvel. Estado `nao_visivel` = esta pessoa não enxerga; `nao_lido` e `desconhecido` = não deu para saber: nunca responda que não existe. `trecho_protegido` = havia uma senha ou código no texto. Data livre é do calendário, não daqui. NÃO devolve senhas nem códigos (para isso, `consultar_credenciais_imovel`). Use `listar_imoveis` antes para achar o id.",
+      parameters: schema(
+        {
+          propertyId: { type: "string", description: "Id do imóvel." },
+          secoes: {
+            type: ["array", "null"],
+            items: { type: "string", enum: [...DOSSIER_SECTIONS] },
+            description: "Seções a ler por inteiro (null = só o cadastro e o resumo).",
+          },
+          itens: {
+            type: ["array", "null"],
+            items: { type: "string" },
+            description:
+              "Ids de `itens_nao_mostrados` a ler dentro das seções pedidas (null = todos os que couberem).",
+          },
+          continuar_em: {
+            type: ["string", "null"],
+            description:
+              "O `continuar_em` devolvido por uma seção incompleta, com os mesmos `itens` de antes (null = começo).",
+          },
+        },
+        ["propertyId", "secoes", "itens", "continuar_em"],
+      ),
       execute: async (args) => {
         const id = String(args.propertyId ?? "");
         if (!visible.has(id)) return notVisible;
-        const { data, error } = await db
-          .from("properties")
-          .select(DOSSIER_SAFE_COLUMNS)
-          .eq("id", id)
-          .maybeSingle();
-        if (error) return { erro: "Não consegui ler o cadastro agora." };
-        return data ? { dossie: data } : notVisible;
+        const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+        const asked = new Set(list(args.secoes));
+        const cursor = typeof args.continuar_em === "string" ? args.continuar_em.trim() : "";
+        const from = cursor ? parseContinuation(cursor) : null;
+        if (cursor && !from)
+          return { erro: "`continuar_em` inválido: use o valor devolvido pela seção, sem alterar." };
+        const read = await readAssistantDossier({
+          db,
+          userId: ctx.userId,
+          propertyId: id,
+          cadastroColumns: DOSSIER_SAFE_COLUMNS.split(", "),
+          now: new Date(),
+        });
+        if (!read.ok)
+          return read.reason === "falha"
+            ? { erro: "Não consegui ler o cadastro agora." }
+            : notVisible;
+        const sections = DOSSIER_SECTIONS.filter((x): x is DossierSection => asked.has(x));
+        return renderAssistantDossier(read.data, sections, list(args.itens), from);
       },
     },
     {

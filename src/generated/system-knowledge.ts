@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T18:08:33.668Z";
+export const GENERATED_AT = "2026-12-25T18:14:58.342Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3831,6 +3831,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d8213ce34b4c6a963bc88253c421431d"
   },
   {
+    "doc_key": "rule:guard",
+    "kind": "rule",
+    "title": "Regra — guard",
+    "content": "Texto livre pode ter senha digitada fora do campo próprio: passa pelo mesmo detector que protege o prompt da IA de\nhóspedes, com o rótulo como contexto (\"Senha do Wi-Fi?\" → \"Praia2024\"). Sai mascarado e sinalizado, nunca em silêncio.",
+    "source_path": "src/lib/assistant/dossier-reader.server.ts",
+    "audience": [],
+    "content_hash": "3c51f700af1218d165eafbb86b015174"
+  },
+  {
     "doc_key": "rule:GUARD_CANARY",
     "kind": "rule",
     "title": "Regra — GUARD_CANARY",
@@ -5188,6 +5197,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/VideoFrame.tsx",
     "audience": [],
     "content_hash": "92e1b5189b815cd3859ebd066a73b186"
+  },
+  {
+    "doc_key": "rule:memoryAccount",
+    "kind": "rule",
+    "title": "Regra — memoryAccount",
+    "content": "Conta do turno e se ela é o único vínculo da pessoa. `null` = a conta não deu para saber (nunca presume).\nConta conhecida com vínculos não lidos segue valendo: só a mensagem sem marca fica de fora.",
+    "source_path": "src/lib/assistant/conversation-memory.ts",
+    "audience": [],
+    "content_hash": "6a6ebcb6848feece87ff367829e8d0e0"
   },
   {
     "doc_key": "rule:mentionsNonPrimaryUnit",
@@ -8826,6 +8844,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "634d19588f1d88b31ac7c87c7451a71f"
   },
   {
+    "doc_key": "rule:SourceState",
+    "kind": "rule",
+    "title": "Regra — SourceState",
+    "content": "- `lido`: há conteúdo;\n- `vazio`: a pessoa enxerga a fonte e não há nada cadastrado;\n- `nao_visivel`: a fonte só é legível pelo titular da conta e voltou vazia para esta pessoa;\n- `nao_lido`: a leitura falhou;\n- `ambiguo`: há mais de um anúncio ligado ao imóvel, e não se sabe de qual é o dado.",
+    "source_path": "src/lib/assistant/dossier-reader.server.ts",
+    "audience": [],
+    "content_hash": "b513c0336872bc64850e1a975e34c879"
+  },
+  {
     "doc_key": "rule:sparklinePoints",
     "kind": "rule",
     "title": "Regra — sparklinePoints",
@@ -10203,7 +10230,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28ba8945e3d5e51d0ebac3fe3ff8b0f2"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:17914",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:20314",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "ESFORÇO NA MEDIDA DA PERGUNTA (20/09/2026).\n\nAqui estava fixo `isAction: true`, o que forçava o topo do raciocínio em\nTODA mensagem do painel — inclusive \"como faço para anexar um vídeo?\",\nque levou 90 segundos. Agora quem decide é o que a mensagem escreve: pedido\nde ação, dinheiro, hóspede ou julgamento continuam no máximo; pergunta\ninformativa roda em \"alto\", que responde igual e chega bem antes.",
@@ -10212,7 +10239,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4c14a0e1909f95f0f2737cbd08d9a670"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:22114",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:24616",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "M7.2 · 7.2.2 + 7.2.4 (parecer do GPT, 15/12/2026): a 1ª chamada no esforço da pergunta, as leituras em\nmedium, síntese final no esforço original só na pergunta de categoria máxima que usou ferramentas; ação\nfica no esforço original. Prazo de 90 s por chamada dentro do orçamento de 150 s do turno; sem tempo, a\nresposta é parcial e honesta (nunca encaminhamento humano).",
@@ -10221,7 +10248,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2a506ac18ca72e0d466b10e2cb2d25f3"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:6725",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:7389",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "PERGUNTA GRAVADA NA CHEGADA (14/12/2026, caso \"minimizei o app e ela esqueceu a pergunta\").\n\nAntes a pergunta só era gravada no fim (`finishTurn`), junto com a resposta: se a conexão caísse no meio,\na pergunta sumia. Agora ela entra no histórico ANTES de qualquer chamada a modelo ou busca vetorial; o fim do\nturno grava só a resposta. Se a gravação falhar, o turno segue e o fim grava o par como antes (nunca duplica).",
@@ -10509,7 +10536,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f611803f429ef42a5169956aece3a084"
   },
   {
-    "doc_key": "rule:src/lib/assistant/turn-trace.ts:3527",
+    "doc_key": "rule:src/lib/assistant/turn-trace.ts:3718",
     "kind": "rule",
     "title": "Regra em turn-trace.ts",
     "content": "Tokens que o provedor informou, nunca estimados. `complete: false` = alguma chamada não informou (falhou no\nmeio, por exemplo): a soma é um piso, e o rastro guarda quantas chamadas ficaram sem dado.",
@@ -11364,7 +11391,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fa9395eb0b16678cf73b59ae3b120b13"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6342",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6409",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.4: estado operacional VERIFICADO pelo sistema (nunca pelo modelo): autorizações formais de\nhorário (`policy/stay-authorizations.ts`) e atendimento humano por assunto (`case-ownership.ts`).\nAusente ⇒ o prompt declara `nao_informado`, como antes.",
@@ -11373,7 +11400,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6863",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6930",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -11382,7 +11409,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7206",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7273",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -11391,7 +11418,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7460",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7527",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -11400,7 +11427,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7703",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7770",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",
@@ -11427,7 +11454,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "972f348f0f0257f73fb0bf4e8b6fcdc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:5970",
+    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:6312",
     "kind": "rule",
     "title": "Regra em builder.server.ts",
     "content": "F2-B: `\"skip\"` = avalia a D9 (decisão e motivo) mas NUNCA busca credenciais — nem revalida\npara entrega, nem emite grant. Usado pelo Orchestrator (o modelo nunca recebe credenciais).\nPadrão `\"fetch\"` preserva o comportamento F1.",
@@ -11598,6 +11625,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3b283854ecbf609d4f0c0c5405ae42eb"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/data/guide-sections.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guide-sections.server.ts",
+    "content": "UX-7: quais seções o guia publicado do imóvel mostra (só existência, nenhum valor). Mesmos critérios da página do\nguia. Guia não publicado ou leitura com falha ⇒ nenhuma seção: a IA responde como sempre, sem atalho. Nunca lança.",
+    "source_path": "src/lib/guest-ai/data/guide-sections.server.ts",
+    "audience": [],
+    "content_hash": "04896b2f6c51aaf20e6d57b6113cf245"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/data/history.server.ts:0",
     "kind": "rule",
     "title": "Regra em history.server.ts",
@@ -11661,7 +11697,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e3743ba1a60f8b20bc41f53cf00e6585"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/data/projections.ts:4826",
+    "doc_key": "rule:src/lib/guest-ai/data/projections.ts:5122",
     "kind": "rule",
     "title": "Regra em projections.ts",
     "content": "IA · VISÃO — mensagens do hóspede com IMAGEM. Única projeção do módulo com o caminho do anexo no\nstorage: usada só por `data/guest-images.server.ts`, que baixa a foto pelo acesso de leitura restrito ao\nbucket `chat-attachments` (`client.server.ts`). O caminho nunca vai ao prompt, a log nem ao resultado.",
@@ -12660,7 +12696,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b5135f5f067a4e633ca25fdf27771276"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:14620",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:14805",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
@@ -14539,6 +14575,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/tools/registry.ts",
     "audience": [],
     "content_hash": "6446a03dc018032605d813af79798f02"
+  },
+  {
+    "doc_key": "rule:TOTAL_MAX_CHARS",
+    "kind": "rule",
+    "title": "Regra — TOTAL_MAX_CHARS",
+    "content": "Tamanho da resposta. Nada é cortado em silêncio: item grande sai em partes numeradas, o que não coube é dito, e\n`continuar_em` leva a TUDO o que falta. O índice de ids é só um atalho para pular direto a um item.",
+    "source_path": "src/lib/assistant/dossier-reader.server.ts",
+    "audience": [],
+    "content_hash": "f209d15f28865cf82f2ae6c8105700f3"
   },
   {
     "doc_key": "rule:TrailDialog",

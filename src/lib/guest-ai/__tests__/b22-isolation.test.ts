@@ -100,7 +100,12 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     // Confirmação de fato (03/12/2026): pergunta e respostas do cartão passam pelo guard REAL antes de abrir. Lista nominal.
     path.join(SRC, "lib/guest-ai-decision.server.ts"),
     // M7.1-CREDS-01 (24/12/2026): o procedimento de chegada do Dossiê passa pelo guard REAL ao ser cadastrado (nunca guarda senha). Lista nominal.
-    path.join(SRC, "lib/arrival-procedure.ts")]));
+    path.join(SRC, "lib/arrival-procedure.ts"),
+    // M7.6.1 (25/12/2026): o Assistente do Painel monta o Dossiê pelo MESMO núcleo puro (`dossier/normalize`) e passa o texto pelo
+    // guard REAL. Lê só com o cliente da própria pessoa: nunca o carregador nem a autorização da IA de hóspedes (teste abaixo). Lista nominal.
+    path.join(SRC, "lib/assistant/dossier-reader.server.ts"),
+    // F6 (25/12/2026): a releitura da conversa do Assistente passa o texto antigo pelo guard REAL. Lista nominal.
+    path.join(SRC, "lib/assistant/conversation-memory.ts")]));
   // B2.4: `shadow/telemetry.ts` só lê a VERSÃO da resolução de autoridade; proibido em produção (b24-isolation).
   it("nenhum arquivo fora dos módulos B2.2/composer importa dossiê, autorização de candidato ou secret-scrub", () => {
     const importers = prod
@@ -108,6 +113,11 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
       .filter((f) => /guest-ai\/(secret-scrub|dossier\/|data\/property-dossier|data\/property-access)/.test(readFileSync(f, "utf8")))
       .map((f) => path.relative(ROOT, f));
     expect(importers).toEqual([]);
+  });
+  it("M7.6.1: o leitor do Assistente usa só o núcleo puro, nunca o carregador, a autorização ou o banco da IA de hóspedes", () => {
+    const src = readFileSync(path.join(SRC, "lib/assistant/dossier-reader.server.ts"), "utf8");
+    expect(src).toContain("dossier/normalize");
+    expect(src).not.toMatch(/data\/property-dossier|data\/property-access|dossier\/registry|client\.server|getGuestAiDb|supabaseAdmin/);
   });
   it("slot e loader de contexto seguem sem compositor e sem dossiê", () => {
     // `orchestrator/orchestrator.server.ts` não faz parte da entrega isolada da IA

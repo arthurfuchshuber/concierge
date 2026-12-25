@@ -16,9 +16,8 @@
  */
 import { cityExclusive } from "@/lib/poi-exclusivity";
 import { projectDossier, type BuildPlaybookFn, type DossierRowLike } from "@/lib/guest-ai/data/dossier-projection";
-import { listingFactAudience, pickNormalized } from "@/lib/guest-ai/data/listing-normalized";
+import { detectListingConflicts, listingFactAudience, pickNormalized } from "@/lib/guest-ai/data/listing-normalized";
 import { plainGuideTags } from "@/lib/guide-tags";
-import { detectListingConflicts } from "@/lib/guest-ai/data/listing.server";
 import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
 import { resolveDomain, type FactClaim, type FactDomain, type ResolvedFact } from "./authority";
 import {

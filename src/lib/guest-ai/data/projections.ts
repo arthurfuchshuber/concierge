@@ -47,6 +47,18 @@ export const PROPERTY_OUTBOUND_TAG_COLUMNS = [
   "checkin_instructions",
 ] as const;
 
+/** Seções do guia (UX-7): só para saber se a seção existe; nenhum valor sai da leitura. */
+export const GUIDE_SECTION_PROPERTY_COLUMNS = [
+  "slug",
+  "published",
+  "checkin_time",
+  "address",
+  "checkin_instructions",
+  "wifi_ssid",
+  "checkout_time",
+  "checkout_instructions",
+] as const;
+
 /** 3) Operacionais (audiência G): só com reserva ativa. */
 export const PROPERTY_OPERATIONAL_COLUMNS = ["address", "lat", "lng"] as const;
 
