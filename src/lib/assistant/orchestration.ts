@@ -149,6 +149,8 @@ const TOPIC: Record<string, string> = {
   pesquisar_preco_internet: "preço na internet",
   conferir_precos_internet: "preço na internet",
   consultar_dossie: "dossiê do imóvel",
+  comparar_cadastro_imoveis: "cadastro dos imóveis",
+  listar_conversas_aguardando: "conversas com a equipe",
   panorama_geral_operacao: "panorama da operação",
   data_de_hoje: "data de hoje",
   relembrar_conversa: "conversas anteriores",

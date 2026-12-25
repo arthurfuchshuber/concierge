@@ -27,6 +27,7 @@ import {
 import { financialAccess, paidItems, paidRange, PAID_LIST_MAX, PAID_READ_LIMIT, type PaidRow } from "./paid-costs";
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
+import { buildMultiPropertyTools } from "./tools-multi-property.server";
 import { buildDisputeDossier } from "./dispute-dossier";
 import {
   DOSSIER_SECTIONS,
@@ -134,7 +135,7 @@ export function weatherAlerts(day: {
 
 export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentTool[] {
   // Fase 48: nenhuma consulta devolve CPF/CNPJ, Pix, senhas ou telefone completo ao modelo.
-  return buildReadOnlyAssistantToolsRaw(ctx).map(withPiiRedaction);
+  return [...buildReadOnlyAssistantToolsRaw(ctx), ...buildMultiPropertyTools(ctx)].map(withPiiRedaction);
 }
 
 function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] {

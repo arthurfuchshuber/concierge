@@ -191,3 +191,9 @@ continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
 - `panorama_geral_operacao` com `detalhar` devolve os itens que formam os números. Eles saem da MESMA classificação dos números; não criar uma segunda regra de atraso ou de limpeza. `detalhes: null` = não deu para ler.
 - `consultar_portfolico_comparativo` aceita `de` e `ate` (última noite). Livre = sem reserva E sem bloqueio. Bloqueio não é ocupação e não entra na taxa.
 - Tudo com o cliente da própria pessoa e só os imóveis do turno. Falha de leitura nunca vira zero nem "livre": o número sai `null`, com a lacuna, e o resumo do turno diz que não foi lido.
+
+## F9 com M1.5, bloco 2 (25/12/2026): quem espera a equipe e comparação de cadastro
+
+- `listar_conversas_aguardando` exige as duas condições da tela de Atendimento, `chat_view` e o recurso do plano, PROVADAS na conta do imóvel. Dúvida não mostra nada. Nunca devolve o texto das mensagens, telefone ou e-mail; o motivo é texto livre e sai mascarado.
+- Só leitura: assumir, responder e encerrar continuam na tela.
+- `comparar_cadastro_imoveis` só aceita campos de `COMPARABLE_FIELDS`. Senha, código, PIN e Wi-Fi ficam fora, inclusive como "preenchido ou não". Texto longo só diz se está preenchido.
