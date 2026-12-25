@@ -283,11 +283,43 @@ async function runGuideChat(
       longTurn: true,
     });
 
+    // BARREIRA PRÉ-ENVIO (M7.5.23 etapa 2, 25/12/2026): a geração leva até 95 s e a equipe pode ter falado ou assumido
+    // nesse intervalo. É a mesma barreira do Airbnb: antes de mexer na conversa e de novo colada na gravação.
+    const { guideSendBarrier, UNKNOWN_STATE_REASON } = await import("@/lib/guide-send-barrier.server");
+    const checkBarrier = guideSendBarrier(supabaseAdmin, {
+      conversationId,
+      trigger: guestMsg,
+      assigneeAtStart: convState?.status === "assigned" ? ((convState.assigned_to as string | null) ?? null) : null,
+    });
+    const discarded = (humanMode: boolean, handoff: boolean) =>
+      new Response(
+        JSON.stringify({ conversationId, reply: "", handoff, ...(humanMode ? { humanMode } : {}), guestMessageAt }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    const barrier = await checkBarrier();
+    if (barrier === "human") {
+      console.log("[guide-chat] resposta da IA descartada: humano na conversa", conversationId);
+      // M7.5.7.2 A3: pedido formal barrado por humano também deixa rastro (nunca lança)
+      const { auditFormalChangeTurn } = await import("@/lib/audit/formal-change-handoff.server");
+      await auditFormalChangeTurn(supabaseAdmin, {
+        channel: "guide_chat",
+        tenantId: prop.owner_id ? String(prop.owner_id) : null,
+        propertyId: prop.id,
+        conversationId,
+        messageId: guestMsg?.id ?? null,
+        reply: ai,
+        barred: true,
+        plan: null,
+        push: { kind: "not_attempted" },
+      });
+      return discarded(true, true);
+    }
+    // O hóspede escreveu de novo: o turno da mensagem mais nova lê a conversa inteira, responde e encaminha.
+    if (barrier === "newer_guest") return discarded(false, false);
+
     // FALLBACK: sem IA, a conversa vai para a fila humana e a equipe é avisada.
-    const handoffTriggered = ai ? ai.handoff : true;
-    const reason = ai?.handoffReason ?? NO_AI_HANDOFF_REASON;
-    const urgency = ai?.handoffUrgency ?? null;
-    if (handoffTriggered) {
+    const handoffTriggered = barrier === "unknown" ? true : ai ? ai.handoff : true;
+    const notifyTeam = async (reason: string, urgency: string | null) => {
       // Um alerta por problema aberto (M7.1 Guest F3): ver `applyHandoffAlert`.
       const { applyHandoffAlert } = await import("@/lib/handoff-alert");
       const plan = await applyHandoffAlert(supabaseAdmin, {
@@ -347,10 +379,21 @@ async function runGuideChat(
           console.warn("[a3-audit] falhou chamada", e instanceof Error ? e.name : "erro");
         }
       }
-    }
+    };
+    if (barrier === "unknown") await notifyTeam(UNKNOWN_STATE_REASON, "normal");
+    else if (handoffTriggered) await notifyTeam(ai?.handoffReason ?? NO_AI_HANDOFF_REASON, ai?.handoffUrgency ?? null);
+    // Estado incerto ou outro turno já respondeu: não entrega.
+    if (barrier !== "clear") return discarded(false, handoffTriggered);
 
     const finalReply = (ai?.reply ?? "").trim();
     if (finalReply) {
+      // Última conferência colada na gravação (o aviso acima leva tempo). Resta a janela entre esta leitura e o insert.
+      const last = await checkBarrier();
+      if (last !== "clear") {
+        console.log("[guide-chat] resposta da IA descartada na última conferência", last, conversationId);
+        if (last === "unknown" && !handoffTriggered) await notifyTeam(UNKNOWN_STATE_REASON, "normal");
+        return discarded(last === "human", handoffTriggered || last === "human" || last === "unknown");
+      }
       await supabaseAdmin.from("property_chat_messages").insert({
         conversation_id: conversationId,
         role: "assistant",

@@ -173,6 +173,24 @@ describe("tela do guia", () => {
     expect(count("Da equipe")).toBe(1);
   });
 
+  it("B8: resposta descartada pelo servidor (vazia) não cria balão", async () => {
+    vi.stubGlobal("fetch", async (_: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return Response.json({ humanMode: false, messages: [] });
+      const done = { type: "done", conversationId: "c1", reply: "", guestMessageAt: at(1) };
+      return new Response(`data: ${JSON.stringify(done)}\n\n`, {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    });
+    await openGuide();
+    const field = screen.getByLabelText("Mensagem para o concierge");
+    fireEvent.change(field, { target: { value: "Oi" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() => expect(saved().messages?.[0]?.content).toBe("Oi"), { timeout: 4000 });
+    await settle();
+    expect(document.querySelectorAll(".prose")).toHaveLength(0);
+    expect(count("Oi")).toBe(1);
+  }, 10_000);
+
   it("T5: segunda mensagem gravada no mesmo instante da última recebida não se perde", async () => {
     cache([OLD], { cursor: at(0) });
     rows = [row("h0", "human", "Antiga", 0), row("h0b", "human", "Mesmo instante", 0)];
@@ -182,7 +200,7 @@ describe("tela do guia", () => {
 });
 
 describe("rota do guia", () => {
-  it("devolve o horário oficial da mensagem do hóspede nas duas respostas e no evento final", () => {
+  it("devolve o horário oficial da mensagem do hóspede em todas as respostas e no evento final", () => {
     const src = readFileSync(
       path.resolve(__dirname, "../../routes/api/public/guide-chat.ts"),
       "utf8",
@@ -190,7 +208,7 @@ describe("rota do guia", () => {
     expect(src).toContain("const guestMessageAt = guestMsg?.created_at ?? null;");
     expect(
       src.match(/JSON\.stringify\(\{ conversationId, reply: .*guestMessageAt \}\)/g),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
     expect(src).toContain("guestMessageAt: payload.guestMessageAt ?? null,");
   });
 });

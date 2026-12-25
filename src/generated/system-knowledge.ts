@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T00:48:01.711Z";
+export const GENERATED_AT = "2026-12-25T00:54:34.197Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -12667,6 +12667,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guide-context.server.ts",
     "audience": [],
     "content_hash": "c9be3b69c03d0e0c22eac82894d94057"
+  },
+  {
+    "doc_key": "rule:src/lib/guide-send-barrier.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guide-send-barrier.server.ts",
+    "content": "Barreira pré-envio no chat do guia (M7.5.23, etapa 2b). Leitura e decisão são as do Airbnb (`guest-ai/send-barrier`).\n\nDiferença do guia: a conversa que JÁ estava assumida por alguém quando o hóspede escreveu não conta como humano\nnovo. Assumir não cala a IA (regra do titular, 11/09/2026) e, vencida a pausa, ela volta a responder; só conta quem\nassumiu, pausou ou falou durante a geração.",
+    "source_path": "src/lib/guide-send-barrier.server.ts",
+    "audience": [],
+    "content_hash": "dea12d9f8a3dc28b9884fb434978c9aa"
   },
   {
     "doc_key": "rule:src/lib/handoff-alert.ts:0",
