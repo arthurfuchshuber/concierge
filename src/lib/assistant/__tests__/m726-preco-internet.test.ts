@@ -41,7 +41,9 @@ function setup(
   o: {
     results?: unknown;
     status?: number;
-    namesError?: boolean;
+    failAtRead?: number;
+    guests?: string[];
+    cap?: number;
     env?: Record<string, string>;
   } = {},
 ) {
@@ -55,19 +57,34 @@ function setup(
       json: async () => ("results" in o ? o.results : { success: true, data: { web: FECHADURA } }),
     };
   });
+  // Banco falso com corte: cada leitura devolve no máximo `cap` linhas, como o banco real.
+  const reads: string[] = [];
   const from = (table: string) => {
-    const rows =
+    reads.push(table);
+    const id = (i: number) => String(i).padStart(6, "0");
+    let rows: Row[] =
       table === "properties"
         ? [
             { name: "Casa Charmosa", address: "Rua das Flores 10" },
             { name: "Refúgio", address: null },
           ]
-        : [{ guest_hint: "Rosa Lima" }, { guest_hint: "Rosa" }, { guest_hint: null }];
+        : [
+            { guest_hint: "Rosa" },
+            { guest_hint: null },
+            ...(o.guests ?? []).map((g) => ({ guest_hint: g })),
+            { guest_hint: "Rosa Lima" },
+          ];
+    rows = rows.map((r, i) => ({ id: id(i), ...r }));
+    let max = o.cap ?? 1_000;
     const c: Row = {};
-    for (const k of ["select", "in", "order", "limit"]) c[k] = () => c;
+    for (const k of ["select", "in", "order"]) c[k] = () => c;
+    c.gt = (_k: string, v: string) => ((rows = rows.filter((r) => String(r.id) > v)), c);
+    c.limit = (n: number) => ((max = Math.min(max, n)), c);
     c.then = (ok: (v: unknown) => unknown) =>
       Promise.resolve(
-        o.namesError ? { data: null, error: { code: "57014" } } : { data: rows, error: null },
+        o.failAtRead && reads.length >= o.failAtRead
+          ? { data: null, error: { code: "57014" } }
+          : { data: rows.slice(0, max), error: null },
       ).then(ok);
     return c;
   };
@@ -150,9 +167,29 @@ describe("busca", () => {
     expect(await s.buscar("secador de cabelo", "Taiff", "2000W 220V")).toHaveProperty("resultados");
   });
   it("sem conseguir ler os nomes, a busca não sai", async () => {
-    const s = setup({ namesError: true });
+    const s = setup({ failAtRead: 1 });
     expect(await s.buscar("jarra de vidro")).toMatchObject({ codigo: "falha_leitura" });
     expect(s.sent).toEqual([]);
+  });
+  it("conta grande: o nome depois do corte do banco também é protegido, e a ferramenta segue funcionando", async () => {
+    const guests = Array.from({ length: 2_500 }, (_, i) => `Pessoa Teste ${i}`);
+    for (const cap of [1_000, 300]) {
+      const s = setup({ guests, cap });
+      expect(await s.buscar("toalha da rosa lima")).toMatchObject({ codigo: "dados_invalidos" });
+      expect(s.sent).toEqual([]);
+      expect(await s.buscar("toalha de banho")).toHaveProperty("resultados");
+    }
+  });
+  it("página do meio que falha ou teto de leitura atingido: a busca não sai", async () => {
+    const guests = Array.from({ length: 2_500 }, (_, i) => `Pessoa Teste ${i}`);
+    for (const o of [
+      { guests, failAtRead: 4 },
+      { guests, cap: 10 },
+    ]) {
+      const s = setup(o);
+      expect(await s.buscar("jarra de vidro")).toMatchObject({ codigo: "falha_leitura" });
+      expect(s.sent).toEqual([]);
+    }
   });
   it("Q11 o teto vale antes da sexta busca, mesmo em paralelo; repetir não gasta", async () => {
     const s = setup();

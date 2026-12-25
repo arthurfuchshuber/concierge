@@ -28,7 +28,11 @@ export const MAX_SEARCHES = 5;
 export const SEARCH_TIMEOUT_MS = 10_000;
 const FIELD_MAX = 60;
 const MAX_CHOICES = 20;
-const NAMES_LIMIT = 1_000;
+const PAGE = 1_000;
+/** Imóveis por leitura: a lista de ids vai no endereço da consulta. */
+const IDS_BATCH = 100;
+/** Teto de segurança por turno (páginas). Passar dele = os nomes não foram lidos inteiros, e a busca não sai. */
+export const MAX_NAME_PAGES = 60;
 
 export type WebPriceDeps = {
   env?: Record<string, string | undefined>;
@@ -58,33 +62,41 @@ export function buildWebPriceTools(
   let searches = 0;
   let names: Promise<string[] | null> | null = null;
 
-  /** Nomes que nunca podem ir ao buscador; `null` = não deu para ler. */
+  /** Nomes que nunca podem ir ao buscador, lidos até o fim; `null` = não deu para ler todos. */
   async function readPrivateTerms(): Promise<string[] | null> {
-    if (!ctx.propertyIds.length) return [];
+    let pages = 0;
+    // Segue pelo id até vir uma página vazia: um corte do banco nunca passa por fim de lista.
+    async function* rows(table: string, columns: string, key: string, ids: string[]) {
+      let after: string | null = null;
+      for (;;) {
+        if (++pages > MAX_NAME_PAGES) throw new Error("teto de leitura");
+        let q = db.from(table).select(columns).in(key, ids);
+        if (after !== null) q = q.gt("id", after);
+        const { data, error } = await q.order("id", { ascending: true }).limit(PAGE);
+        if (error || !Array.isArray(data)) throw new Error("leitura");
+        if (!data.length) return;
+        yield* data as Array<Record<string, unknown>>;
+        after = String((data[data.length - 1] as { id: unknown }).id);
+      }
+    }
+    const terms = new Set<string>();
     try {
-      const [props, stays] = await Promise.all([
-        db.from("properties").select("name, address").in("id", ctx.propertyIds).limit(500),
-        db
-          .from("property_reservations")
-          .select("guest_hint")
-          .in("property_id", ctx.propertyIds)
-          .order("checkin_date", { ascending: false })
-          .limit(NAMES_LIMIT),
-      ]);
-      if (props.error || stays.error || !Array.isArray(props.data) || !Array.isArray(stays.data))
-        return null;
-      return [
-        ...(props.data as Array<{ name: unknown; address: unknown }>).flatMap((p) => [
-          text(p.name),
-          text(p.address),
-        ]),
-        ...(stays.data as Array<{ guest_hint: unknown }>)
-          .map((r) => text(r.guest_hint))
-          .filter(fullName),
-      ].filter(Boolean);
+      for (let i = 0; i < ctx.propertyIds.length; i += IDS_BATCH) {
+        const ids = ctx.propertyIds.slice(i, i + IDS_BATCH);
+        for await (const p of rows("properties", "id, name, address", "id", ids)) {
+          terms.add(text(p["name"]));
+          terms.add(text(p["address"]));
+        }
+        for await (const r of rows("property_reservations", "id, guest_hint", "property_id", ids)) {
+          const guest = text(r["guest_hint"]);
+          if (fullName(guest)) terms.add(guest);
+        }
+      }
     } catch {
       return null;
     }
+    terms.delete("");
+    return [...terms];
   }
 
   async function search(query: string, n: number) {
