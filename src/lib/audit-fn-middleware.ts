@@ -152,6 +152,7 @@ async function record(
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { logSystemEvent } = await import("@/lib/audit/events.server");
     const { describeServerCall, sanitizeArgs } = await import("@/lib/audit-fn-labels.server");
+    const { safeErrorText } = await import("@/lib/audit/safe-error");
     let actorLabel: string | null = actor.email;
     if (actor.id) {
       // Nome em cache por instância (10 min): agora a gravação é aguardada, então
@@ -192,7 +193,7 @@ async function record(
         duration_ms: Date.now() - startedAt,
         actor_email: actor.email,
         args: sanitizeArgs(payload),
-        error: error instanceof Error ? error.message.slice(0, 300) : error ? String(error).slice(0, 300) : null,
+        error: safeErrorText(error),
       },
       result: error ? "failure" : "success",
     });

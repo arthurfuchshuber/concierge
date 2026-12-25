@@ -22,7 +22,7 @@ export class FakeDb {
       if (db.failTables.has(table)) return { data: null, error: { message: "boom" } };
       let rows = (db.tables[table] ?? []).filter((r) =>
         call.filters.every(([op, col, val]) =>
-          op === "eq" ? r[col] === val : Array.isArray(val) ? (val as unknown[]).includes(r[col]) : false,
+          op === "eq" ? r[col] === val : op === "lte" ? String(r[col]) <= String(val) : Array.isArray(val) ? (val as unknown[]).includes(r[col]) : false,
         ),
       );
       if (order) rows = [...rows].sort((a, b) => (String(a[order!.col]) < String(b[order!.col]) ? -1 : 1) * (order!.asc ? 1 : -1));
@@ -35,6 +35,7 @@ export class FakeDb {
       select(columns: string) { call.columns = columns; return q; },
       eq(col: string, val: unknown) { call.filters.push(["eq", col, val]); return q; },
       in(col: string, val: unknown[]) { call.filters.push(["in", col, val]); return q; },
+      lte(col: string, val: unknown) { call.filters.push(["lte", col, val]); return q; },
       order(col: string, o?: { ascending?: boolean }) { order = { col, asc: o?.ascending !== false }; return q; },
       limit(n: number) { limitN = n; return q; },
       maybeSingle() { const r = run(); return Promise.resolve(r.error ? r : { data: (r.data as Row[])[0] ?? null, error: null }); },

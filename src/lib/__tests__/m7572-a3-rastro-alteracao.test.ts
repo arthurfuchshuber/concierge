@@ -444,9 +444,9 @@ describe("A3 · imutabilidade operacional e fiação dos canais", () => {
     expect(aud).toBeLessThan(ret);
     const push = air.indexOf("await sendHandoffPush(admin, {", bar);
     expect(air.indexOf("auditFormalChange(admin, p, ai, { barred: false, plan, push: pushAttempt })", push)).toBeGreaterThan(push);
-    const guide = readFileSync("src/routes/api/public/guide-chat.ts", "utf8");
+    const guide = readFileSync("src/lib/guide-turn.server.ts", "utf8");
     const gp = guide.indexOf("await sendHandoffPush(supabaseAdmin, {");
-    expect(guide.indexOf('channel: "guide_chat"', gp)).toBeGreaterThan(gp);
+    expect(guide.indexOf("auditFormal(supabaseAdmin, turn, { barred: false", gp)).toBeGreaterThan(gp);
     expect(readFileSync("src/lib/post-pause-sweep.server.ts", "utf8")).toMatch(/dispatchAirbnbAiTurn\(d, t\)/);
   });
   it("o módulo guest-ai continua sem escrever em ai_system_events", () => {

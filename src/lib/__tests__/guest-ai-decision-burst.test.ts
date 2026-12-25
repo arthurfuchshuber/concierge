@@ -8,10 +8,8 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildDecisionQuestion,
-  extractRequestedDay,
   parseBurstRequests,
   parseExceptionRequests,
-  requestsFromBurst,
 } from "@/lib/guest-ai-decision";
 import { openHumanDecision, resolvePendingDecisionsOnHumanMessage, type DecisionDb } from "@/lib/guest-ai-decision.server";
 import { GENERATION_FALLBACK_MS, requestGuestAiReply } from "@/lib/guest-ai/slot.server";
@@ -21,44 +19,26 @@ const REQ = { surface: "airbnb" as const, conversationId: "c1", messageId: "m2",
 const M1 = "Gostaria de saber se consigo sair do ap as 16 hs do dia 23";
 const M2 = "E entrar as 10 hs do dia 19";
 
-describe("extração da rajada (determinística)", () => {
-  it("cada mensagem vira o pedido certo, com horário e dia", () => {
-    expect(parseExceptionRequests(M1)).toEqual({ late: { time: "16:00", day: 23 }, early: null });
-    expect(parseExceptionRequests(M2)).toEqual({ late: null, early: { time: "10:00", day: 19 } });
-    expect(extractRequestedDay("sair no dia 23")).toBe(23);
+describe("leitura por palavras: só para a chegada tardia (M7.5.30)", () => {
+  it("saída e entrada na rajada deixam de ser 'só chegada tardia'", () => {
+    expect(parseExceptionRequests(M1)).toEqual({ late: true, early: false, lateArrival: false });
+    expect(parseExceptionRequests(M2)).toEqual({ late: false, early: true, lateArrival: false });
+    expect(parseBurstRequests([M1, M2])).toEqual({ late: true, early: true, lateArrival: false });
   });
-  it("a rajada junta os dois sem mesclar nem sobrepor (o caso Clarisse)", () => {
-    const b = parseBurstRequests([M1, M2]);
-    expect(b).toEqual({ late: { time: "16:00", day: 23 }, early: { time: "10:00", day: 19 } });
-    expect(requestsFromBurst(b)).toEqual(["late_checkout", "early_checkin"]);
-  });
-  it("uma mensagem com os dois pedidos também separa", () => {
-    expect(parseExceptionRequests("Queria entrar às 10h do dia 19 e sair às 16h do dia 23")).toEqual({
-      late: { time: "16:00", day: 23 },
-      early: { time: "10:00", day: 19 },
-    });
-  });
-  it("estrito (sem modelo): dúvida simples não abre decisão; pedido com horário ou flexibilidade abre", () => {
-    expect(parseExceptionRequests("Qual o horário do check-in?", { strict: true })).toEqual({ late: null, early: null });
-    expect(parseExceptionRequests("Onde fica o check-out?", { strict: true })).toEqual({ late: null, early: null });
-    expect(parseExceptionRequests("Dá para fazer late check-out?", { strict: true }).late).not.toBeNull();
-    expect(parseExceptionRequests("Posso chegar mais cedo?", { strict: true }).early).not.toBeNull();
-    expect(parseExceptionRequests("Consigo sair às 14h?", { strict: true }).late).toEqual({ time: "14:00", day: null });
-  });
-  it("o cartão lista os dois pedidos com precisão", () => {
+  it("o cartão dos dois pedidos mostra a fala e não afirma horário", () => {
     const q = buildDecisionQuestion({
       kind: "operational_concession",
+      both: true,
       guestName: "Clarisse Exemplo",
       time: null,
       officialCheckout: "11:00",
       officialCheckin: "15:00",
       sameDayArrival: null,
       internalQuestion: null,
-      guestMessage: null,
-      late: { time: "16:00", day: 23 },
-      early: { time: "10:00", day: 19 },
+      guestMessage: `${M1}\n${M2}`,
     });
-    expect(q).toBe("Clarisse pede entrada às **10h00** no dia 19 (oficial **15h00**) e saída às **16h00** no dia 23 (oficial **11h00**).");
+    expect(q).toMatch(/^Clarisse pede para entrar mais cedo e sair mais tarde \(oficial: entrada \*\*15h00\*\* e saída \*\*11h00\*\*\): "Gostaria de saber/);
+    expect(q).not.toMatch(/\*\*1[06]h00\*\*/);
   });
 });
 
@@ -104,30 +84,32 @@ const ROWS = (): Rows => ({
 });
 
 describe("openHumanDecision · rajada", () => {
-  it("modelo rotulou só a última mensagem como late_checkout ⇒ um cartão com os DOIS pedidos corretos", async () => {
-    const f = fakeDb(ROWS(), (fn) => (fn === "guest_ai_decision_open" ? { data: { result: "opened", id: "d1" } } : { data: null }));
+  const withReservation = (msgs?: Array<Record<string, unknown>>) => {
+    const rows = ROWS();
+    rows["property_chat_conversations"] = [{ id: "c1", property_id: "p1", guest_name: "Clarisse Exemplo", reservation_id: "r1" }];
+    if (msgs) rows["property_chat_messages"] = msgs;
+    return fakeDb(rows, (fn) => (fn === "guest_ai_decision_open" ? { data: { result: "opened", id: "d1" } } : { data: null }));
+  };
+  it("a IA declarou os DOIS pedidos ⇒ um cartão só, com a fala", async () => {
+    const f = withReservation();
     const r = await openHumanDecision(
-      { conversationId: "c1", triggerMessageId: "m2", formalChangeRequests: ["late_checkout"], internalQuestion: null },
+      { conversationId: "c1", triggerMessageId: "m2", formalChangeRequests: ["late_checkout", "early_checkin"], internalQuestion: null },
       { db: f.db },
     );
     expect(r).toMatchObject({ opened: true, kind: "operational_concession" });
-    const call = f.calls.find((c) => c.fn === "guest_ai_decision_open")!;
-    expect(String(call.args["p_question_text"])).toBe(
-      "Clarisse pede entrada às **10h00** no dia 19 (oficial **15h00**) e saída às **16h00** no dia 23 (oficial **11h00**).",
-    );
-    expect((call.args["p_options"] as Array<{ label: string }>)[0]!.label).toBe("Aprovar os Dois como Cortesia");
+    const opens = f.calls.filter((c) => c.fn === "guest_ai_decision_open");
+    expect(opens).toHaveLength(1);
+    expect(String(opens[0]!.args["p_question_text"])).toMatch(/entrar mais cedo e sair mais tarde/);
+    expect((opens[0]!.args["p_options"] as Array<{ label: string }>)[0]!.label).toBe("Aprovar os Dois como Cortesia");
   });
-  it("só a entrada: o tipo vira early_checkin (não 'late check-out às 10h')", async () => {
-    const rows = ROWS();
-    rows["property_chat_conversations"] = [{ id: "c1", property_id: "p1", guest_name: "Clarisse Exemplo", reservation_id: "r1" }]; // M7.5.19: com reserva
-    rows["property_chat_messages"] = [rows["property_chat_messages"]![0]!];
-    const f = fakeDb(rows, (fn) => (fn === "guest_ai_decision_open" ? { data: { result: "opened", id: "d1" } } : { data: null }));
+  it("a IA declarou só a saída ⇒ o tipo é o dela, mesmo com palavras de entrada na rajada (M7.5.30)", async () => {
+    const f = withReservation();
     const r = await openHumanDecision(
       { conversationId: "c1", triggerMessageId: "m2", formalChangeRequests: ["late_checkout"], internalQuestion: null },
       { db: f.db },
     );
-    expect(r).toMatchObject({ opened: true, kind: "early_checkin" });
-    expect(String(f.calls.find((c) => c.fn === "guest_ai_decision_open")!.args["p_question_text"])).toMatch(/entrada às \*\*10h00\*\* no dia 19, sendo o oficial às \*\*15h00\*\*/);
+    expect(r).toMatchObject({ opened: true, kind: "late_checkout" });
+    expect(String(f.calls.find((c) => c.fn === "guest_ai_decision_open")!.args["p_question_text"])).not.toMatch(/\*\*1[06]h00\*\*/);
   });
 });
 

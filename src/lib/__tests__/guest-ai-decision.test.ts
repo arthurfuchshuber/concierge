@@ -13,7 +13,7 @@ import {
   decidedHeadline,
   decisionHandoffReason,
   decisionKindFromRequests,
-  extractRequestedTime,
+  writtenTimes,
   isDecisionHandoffReason,
 } from "@/lib/guest-ai-decision";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
@@ -112,11 +112,11 @@ describe("Decisão · parte pura", () => {
   });
 
   it("lê o horário pedido em pt/en", () => {
-    expect(extractRequestedTime("Posso sair às 13h amanhã?")).toBe("13:00");
-    expect(extractRequestedTime("dá pra ficar até 13h30?")).toBe("13:30");
-    expect(extractRequestedTime("check out at 1pm please")).toBe("13:00");
-    expect(extractRequestedTime("can we leave at 12:45?")).toBe("12:45");
-    expect(extractRequestedTime("posso sair mais tarde?")).toBeNull();
+    expect(writtenTimes(["Posso sair às 13h amanhã?"])).toEqual({ times: ["13:00"], doubt: false });
+    expect(writtenTimes(["dá pra ficar até 13h30?"])).toEqual({ times: ["13:30"], doubt: false });
+    expect(writtenTimes(["check out at 1pm please"])).toEqual({ times: ["13:00"], doubt: false });
+    expect(writtenTimes(["can we leave at 12:45?"])).toEqual({ times: ["12:45"], doubt: false });
+    expect(writtenTimes(["posso sair mais tarde?"])).toEqual({ times: [], doubt: false });
   });
 
   it("botões: 2–4, rótulos curtos (cabem a 360px), sem rótulos proibidos", () => {

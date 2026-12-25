@@ -191,3 +191,19 @@ export function pickNormalized(raw: unknown, publicName: string | null): Listing
     reviews,
   };
 }
+
+/** Conflitos objetivos entre fontes (sem segredo). Não decide qual está certa: só preserva o conflito. */
+export function detectListingConflicts(
+  listing: ListingFacts["normalized"],
+  property: { checkInTime: string | null; checkOutTime: string | null },
+): string[] {
+  const out: string[] = [];
+  const hm = (v: string | null) => (v ? v.slice(0, 5) : null);
+  if (listing?.checkoutTime && property.checkOutTime && hm(listing.checkoutTime) !== hm(property.checkOutTime)) {
+    out.push(`checkout_time: anúncio ${hm(listing.checkoutTime)} × cadastro ${hm(property.checkOutTime)}`);
+  }
+  if (listing?.checkinWindow?.start && property.checkInTime && hm(listing.checkinWindow.start) !== hm(property.checkInTime)) {
+    out.push(`checkin_time: anúncio ${hm(listing.checkinWindow.start)} × cadastro ${hm(property.checkInTime)}`);
+  }
+  return out;
+}

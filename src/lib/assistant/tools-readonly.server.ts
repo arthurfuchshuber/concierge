@@ -24,9 +24,17 @@ import {
   rankDamageByProperty,
   type DamageRecordRow,
 } from "./damage-portfolio";
+import { financialAccess, paidItems, paidRange, PAID_LIST_MAX, PAID_READ_LIMIT, type PaidRow } from "./paid-costs";
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
 import { buildDisputeDossier } from "./dispute-dossier";
+import {
+  DOSSIER_SECTIONS,
+  readAssistantDossier,
+  parseContinuation,
+  renderAssistantDossier,
+  type DossierSection,
+} from "./dossier-reader.server";
 import {
   consolidateFinance,
   filterProperties,
@@ -136,20 +144,51 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_dossie",
       description:
-        "Lê o Dossiê (cadastro) de UM imóvel: endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso (só rótulos). NÃO devolve senhas nem códigos (para isso, `consultar_credenciais_imovel`). Use `listar_imoveis` antes para achar o id.",
-      parameters: schema({ propertyId: { type: "string", description: "Id do imóvel." } }, [
-        "propertyId",
-      ]),
+        "Lê o Dossiê de UM imóvel. Sempre devolve o cadastro (endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso só por rótulo), a capacidade, as divergências entre fontes e a lista de seções. Em `secoes`, peça já as que a pergunta exige: campos_do_dossie (o que a equipe preencheu, inclusive campos internos, checklist de saída e emergência), anuncio (tudo o que o anúncio informa), avaliacoes, perguntas_frequentes, manuais, regras_de_reserva (mínimo de noites, antecedência em HORAS, janela, animais, reserva instantânea), precos_do_anuncio (taxas declaradas; nunca o total nem a diária de uma data), divergencias, cadastro (só para texto longo que não coube no cadastro). Seção com `secao_incompleta`: leia o resto passando `continuar_em` como veio, ou pule a um item por `itens`; se não ler, diga que está incompleta. Item com `parte` continua na parte seguinte. `lido_em_parte` = uma fonte da seção não pôde ser comprovada. `ambiguo` = há mais de um anúncio ligado ao imóvel. Estado `nao_visivel` = esta pessoa não enxerga; `nao_lido` e `desconhecido` = não deu para saber: nunca responda que não existe. `trecho_protegido` = havia uma senha ou código no texto. Data livre é do calendário, não daqui. NÃO devolve senhas nem códigos (para isso, `consultar_credenciais_imovel`). Use `listar_imoveis` antes para achar o id.",
+      parameters: schema(
+        {
+          propertyId: { type: "string", description: "Id do imóvel." },
+          secoes: {
+            type: ["array", "null"],
+            items: { type: "string", enum: [...DOSSIER_SECTIONS] },
+            description: "Seções a ler por inteiro (null = só o cadastro e o resumo).",
+          },
+          itens: {
+            type: ["array", "null"],
+            items: { type: "string" },
+            description:
+              "Ids de `itens_nao_mostrados` a ler dentro das seções pedidas (null = todos os que couberem).",
+          },
+          continuar_em: {
+            type: ["string", "null"],
+            description:
+              "O `continuar_em` devolvido por uma seção incompleta, com os mesmos `itens` de antes (null = começo).",
+          },
+        },
+        ["propertyId", "secoes", "itens", "continuar_em"],
+      ),
       execute: async (args) => {
         const id = String(args.propertyId ?? "");
         if (!visible.has(id)) return notVisible;
-        const { data, error } = await db
-          .from("properties")
-          .select(DOSSIER_SAFE_COLUMNS)
-          .eq("id", id)
-          .maybeSingle();
-        if (error) return { erro: "Não consegui ler o cadastro agora." };
-        return data ? { dossie: data } : notVisible;
+        const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+        const asked = new Set(list(args.secoes));
+        const cursor = typeof args.continuar_em === "string" ? args.continuar_em.trim() : "";
+        const from = cursor ? parseContinuation(cursor) : null;
+        if (cursor && !from)
+          return { erro: "`continuar_em` inválido: use o valor devolvido pela seção, sem alterar." };
+        const read = await readAssistantDossier({
+          db,
+          userId: ctx.userId,
+          propertyId: id,
+          cadastroColumns: DOSSIER_SAFE_COLUMNS.split(", "),
+          now: new Date(),
+        });
+        if (!read.ok)
+          return read.reason === "falha"
+            ? { erro: "Não consegui ler o cadastro agora." }
+            : notVisible;
+        const sections = DOSSIER_SECTIONS.filter((x): x is DossierSection => asked.has(x));
+        return renderAssistantDossier(read.data, sections, list(args.itens), from);
       },
     },
     {
@@ -468,7 +507,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_danos_portfolio",
       description:
-        "Danos registrados em VÁRIOS imóveis de uma vez, já com tudo numa consulta só: imóvel, hóspede, entrada e saída da reserva, dia em que a saída foi confirmada, item e detalhe da pendência ligada, relato da equipe, quantidade de fotos/vídeos, situação (aberta, concluída, arquivada ou não confirmada) e resolução, mais contagens e o ranking de imóveis. `de` e `ate` filtram pela data do registro; os dois nulos = todos os registros (use quando a pessoa não falar em período). `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Não precisa consultar reserva por reserva depois. Não traz preço de reposição. Só leitura; `compilar_dossie_disputa` serve apenas para preparar a disputa de UMA estadia.",
+        "Danos registrados em VÁRIOS imóveis de uma vez, já com tudo numa consulta só: imóvel, hóspede, entrada e saída da reserva, dia em que a saída foi confirmada, item e detalhe da pendência ligada, relato da equipe, quantidade de fotos/vídeos, situação (aberta, concluída, arquivada ou não confirmada) e resolução, mais contagens e o ranking de imóveis. `de` e `ate` filtram pela data do registro; os dois nulos = todos os registros (use quando a pessoa não falar em período). `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Não precisa consultar reserva por reserva depois. Não traz preço de reposição (o que já foi pago está em `consultar_valores_pagos`). Só leitura; `compilar_dossie_disputa` serve apenas para preparar a disputa de UMA estadia.",
       parameters: schema(
         {
           de: { type: ["string", "null"], description: "YYYY-MM-DD (null = sem período)." },
@@ -585,6 +624,83 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           orientacao: ocorrencias.length
             ? "Hóspede, saída e item já estão aqui. As fotos e os vídeos ficam em compilar_dossie_disputa: use só se a pessoa pedir as mídias ou uma disputa."
             : NO_ACCESS_HINT,
+        };
+      },
+    },
+    {
+      name: "consultar_valores_pagos",
+      description:
+        "Quanto a operação JÁ PAGOU em pendências concluídas (reposição, conserto, limpeza extra…): título, detalhe, resolução, imóvel, data e valor. É a única fonte de preço disponível; não é preço de mercado, orçamento nem cobrança. Para o custo de repor um item, leia a lista e escolha você os registros comparáveis (mesmo tipo de item, material, tamanho, estado e quantidade); se nenhum for, diga que não há referência. Para uma faixa, chame de novo com `faixa_de` = ids escolhidos: a conta é feita aqui, nunca por você. `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Só leitura.",
+      parameters: schema(
+        {
+          imovel_ids: { type: ["array", "null"], items: { type: "string" } },
+          faixa_de: {
+            type: ["array", "null"],
+            items: { type: "string" },
+            description: "Ids da lista que são comparáveis entre si (null = só listar).",
+          },
+          a_partir_de: {
+            type: ["integer", "null"],
+            description: "Continuação da lista: o `proximoInicio` da consulta anterior (null = começo).",
+          },
+        },
+        ["imovel_ids", "faixa_de", "a_partir_de"],
+      ),
+      execute: async (args) => {
+        const pedidos = Array.isArray(args.imovel_ids) ? args.imovel_ids.map(String).filter(Boolean) : [];
+        const ids = pedidos.length ? pedidos.filter((i) => visible.has(i)) : [...ctx.propertyIds];
+        if (!ids.length) return notVisible;
+        const props = await db.from("properties").select("id, name, owner_id").in("id", ids).limit(500);
+        if (props.error) return fromDbError(props.error, "leitura", "os imóveis");
+        const imoveis = (props.data ?? []) as Array<{ id: string; name: string | null; owner_id: string }>;
+        // Valor pago é informação financeira: só com `financial_view` PROVADA na conta do imóvel (falha fechada).
+        const contas = [...new Set(imoveis.map((p) => p.owner_id))];
+        const acesso = new Map(
+          await Promise.all(contas.map(async (c) => [c, await financialAccess(ctx, c)] as const)),
+        );
+        const liberados = imoveis.filter((p) => acesso.get(p.owner_id) === "sim");
+        const lacunas: string[] = [];
+        if (!liberados.length)
+          return [...acesso.values()].includes("nao_confirmado")
+            ? toolError("falha_leitura", "Não consegui confirmar agora o acesso desta pessoa aos valores pagos.")
+            : toolError("sem_permissao", "Esta pessoa não tem permissão para ver valores financeiros.");
+        if (liberados.length < imoveis.length)
+          lacunas.push(`${imoveis.length - liberados.length} imóvel(is) sem acesso financeiro confirmado: fora da lista`);
+        const res = await db
+          .from("tasks")
+          .select("id, title, description, resolution_note, category, property_id, completed_at, amount_spent_cents")
+          .in(
+            "property_id",
+            liberados.map((p) => p.id),
+          )
+          .eq("status", "done")
+          .gt("amount_spent_cents", 0)
+          .order("completed_at", { ascending: false })
+          .order("id", { ascending: true })
+          .limit(PAID_READ_LIMIT + 1);
+        if (res.error) return fromDbError(res.error, "leitura", "os valores pagos");
+        const lidos = limitedRows(res.data as PaidRow[], PAID_READ_LIMIT);
+        if (lidos.invalida) return toolError("falha_leitura", "Não consegui ler os valores pagos agora.");
+        if (lidos.cortado) lacunas.push(TRUNCATION_NOTE);
+        const itens = paidItems(lidos.rows, new Map(liberados.map((p) => [p.id, p.name ?? "(sem nome)"])));
+        const aviso =
+          "Valor TOTAL gravado na pendência: pode juntar mais de um item ou mão de obra. É o que já foi pago, na data indicada; não é preço atual nem valor a cobrar.";
+        const escolhidos = Array.isArray(args.faixa_de) ? args.faixa_de.map(String).filter(Boolean) : [];
+        if (escolhidos.length)
+          return {
+            ...paidRange(lidos.rows, escolhidos),
+            registros: itens.filter((i) => escolhidos.includes(i.id)).slice(0, PAID_LIST_MAX),
+            lacunas,
+            aviso,
+          };
+        const inicio = typeof args.a_partir_de === "number" && args.a_partir_de > 0 ? Math.floor(args.a_partir_de) : 0;
+        const fim = inicio + PAID_LIST_MAX;
+        return {
+          total: lidos.cortado ? null : itens.length,
+          itens: itens.slice(inicio, fim),
+          ...(itens.length > fim ? { proximoInicio: fim } : {}),
+          lacunas,
+          aviso,
         };
       },
     },

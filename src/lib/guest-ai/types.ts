@@ -128,7 +128,7 @@ export type CaseRelation = "related" | "independent" | "ambiguous" | "new";
 export interface OpenCase {
   id: string;
   /** De onde veio o chamado: status da conversa, ou chamado de ocorrência aberto pela IA (`guest_ai_incidents`). */
-  source: "conversation_status" | "incident" | "decision";
+  source: "conversation_status" | "incident" | "decision" | "problem";
   /** Assunto do chamado, quando conhecido. `null` = desconhecido. */
   topic: string | null;
   status: string;
@@ -140,6 +140,8 @@ export interface OpenCase {
   decisionKind?: string;
   /** A frase curta "a equipe dá o retorno" já foi usada depois da última fala da equipe. */
   ackUsed?: boolean;
+  /** Mensagens do hóspede que originaram o caso: nunca saem do prompt para caber no teto (M7.5.24 · etapa 2). */
+  originMessageIds?: readonly string[];
 }
 
 // ─────────────────────────── Contexto do hóspede ───────────────────────────
@@ -255,7 +257,6 @@ export interface GuestContext {
     name: string | null;
     timezone: string | null;
     listingFacts: ListingFacts | null;
-    dossierKnowledge: DossierKnowledge | null;
     /** Outras unidades da conta no mesmo endereço (03/12/2026, caso Murilo); `null` = nenhuma ou leitura falhou. */
     complex?: import("@/lib/guest-ai/property-complex").PropertyComplex | null;
   };

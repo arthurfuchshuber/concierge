@@ -27,6 +27,27 @@ function isCredentialRow(id: string): boolean {
   return id.startsWith("f:") && CREDENTIAL_ROW_KEYS.has(id.slice(2));
 }
 
+/** Forma mínima que usamos de `buildPlaybook` (permite injetar um construtor falso nos testes). */
+export type BuildPlaybookFn = (src: {
+  property: Record<string, unknown>;
+  faqs: Array<{ id: string; question: string; answer: string }>;
+  checkout: Array<{ id: string; label: string }>;
+  emergency: Array<{ id: string; label: string; number: string }>;
+  manuals: Array<{ id: string; title: string }>;
+  providers: [];
+  entries: Array<{
+    id: string;
+    field_key: string;
+    value: string | null;
+    note: string | null;
+    custom_label: string | null;
+    custom_audience: GuestAudience | null;
+    section_num: number | null;
+  }>;
+  listingTitle?: string | null;
+  listingFacts?: Array<{ key: string; title: string; content: string }>;
+}) => Array<{ rows: DossierRowLike[] }>;
+
 /** O que o modelo lê no lugar do valor de uma credencial personalizada. */
 export const CUSTOM_CREDENTIAL_PLACEHOLDER =
   "credencial cadastrada; o valor nunca aparece aqui: é entregue ao hóspede pelo marcador de credenciais, só quando a liberação (D9) permitir";

@@ -108,18 +108,10 @@ export function decisionKindFromRequests(requests: readonly string[] | null | un
   return null;
 }
 
-/** "13h", "13h30", "13:00", "às 1pm", "1:30 pm" ⇒ "HH:MM"; nada reconhecível ⇒ null. */
-export function extractRequestedTime(text: string | null | undefined): string | null {
-  const t = (text ?? "").toLowerCase();
-  const ampm = /\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/.exec(t);
-  if (ampm) {
-    let h = Number(ampm[1]) % 12;
-    if (ampm[3] === "pm") h += 12;
-    return `${String(h).padStart(2, "0")}:${ampm[2] ?? "00"}`;
-  }
-  const m = /\b([01]?\d|2[0-3])\s*(?:h|:|hs\b|horas?\b)\s*([0-5]\d)?/.exec(t);
-  if (!m) return null;
-  return `${String(Number(m[1])).padStart(2, "0")}:${m[2] ?? "00"}`;
+/** A IA declarou saída tardia e entrada antecipada juntas ⇒ um cartão só, com os dois pedidos. */
+export function declaresBothStayRequests(requests: readonly string[] | null | undefined): boolean {
+  const r = new Set(requests ?? []);
+  return r.has("late_checkout") && r.has("early_checkin");
 }
 
 /** "13:00" ⇒ "13h00"; "9:30" ⇒ "9h30" (texto da faixa de decisão e linha de registro). */
@@ -215,11 +207,10 @@ export interface QuestionInput {
   /** Pergunta interna do modelo (quando houver) e a mensagem do hóspede, só para concessões. */
   internalQuestion: string | null;
   guestMessage: string | null;
-  /** Rajada (pedidos distintos do hóspede): quando os dois existem, o cartão lista ambos sem mesclar. */
-  late?: ExceptionRequest | null;
-  early?: ExceptionRequest | null;
-  /** Chegada depois do limite de check-in (recepção tardia) e o limite oficial do imóvel. */
-  lateArrival?: ExceptionRequest | null;
+  /** A IA declarou os dois pedidos de estadia (saída tardia e entrada antecipada). */
+  both?: boolean;
+  /** Chegada depois do limite de check-in (recepção tardia); `time` só quando há UM horário escrito. */
+  lateArrival?: boolean;
   officialCheckinMax?: string | null;
 }
 
@@ -233,36 +224,42 @@ export function buildDecisionQuestion(q: QuestionInput): string {
   const who = (q.guestName ?? "").trim().split(/\s+/)[0] || "O hóspede";
   const b = (t: string) => `**${t}**`;
   const at = (hhmm: string | null | undefined) => (hhmm ? `às ${b(formatHourFull(hhmm))}` : "");
-  const day = (r: ExceptionRequest | null | undefined) => (r?.day ? ` no dia ${r.day}` : "");
+  // sem UM horário comprovado, o cartão mostra a fala do hóspede e não afirma horário (M7.5.30)
+  // (dois pedidos: fala mais curta, para os avisos de outro hóspede no dia caberem no limite do cartão)
+  const said = q.guestMessage?.trim() ? `: "${clipWords(q.guestMessage, q.both ? 10 : 20)}"` : "";
   let s: string;
-  if (q.late && q.early) {
-    const inn = `entrada${q.early.time ? ` ${at(q.early.time)}` : " mais cedo"}${day(q.early)}${q.officialCheckin ? ` (oficial ${b(formatHourFull(q.officialCheckin))})` : ""}`;
-    const out = `saída${q.late.time ? ` ${at(q.late.time)}` : " mais tarde"}${day(q.late)}${q.officialCheckout ? ` (oficial ${b(formatHourFull(q.officialCheckout))})` : ""}`;
+  if (q.both) {
+    const official = [
+      q.officialCheckin ? `entrada ${b(formatHourFull(q.officialCheckin))}` : "",
+      q.officialCheckout ? `saída ${b(formatHourFull(q.officialCheckout))}` : "",
+    ].filter(Boolean).join(" e ");
     const notes = [
       q.sameDayDeparture === true ? b("Há saída de outro hóspede no dia da entrada.") : "",
       q.sameDayArrival === true ? b("Há entrada de outro hóspede no dia da saída.") : "",
     ].filter(Boolean).join(" ");
-    s = `${who} pede ${inn} e ${out}.${notes ? ` ${notes}` : ""}`;
+    s = `${who} pede para entrar mais cedo e sair mais tarde${official ? ` (oficial: ${official})` : ""}${said}.${notes ? ` ${notes}` : ""}`;
   } else if (q.kind === "operational_concession" && q.lateArrival) {
-    const when = q.lateArrival.time ? `por volta das ${b(formatHourFull(q.lateArrival.time))}` : "depois do horário";
+    const when = q.time ? `por volta das ${b(formatHourFull(q.time))}` : "depois do horário";
     const limit = q.officialCheckinMax ? `, sendo o limite de check-in às ${b(formatHourFull(q.officialCheckinMax))}` : "";
     s = `${who} avisa que vai chegar ${when}${limit}.`;
   } else if (q.kind === "late_checkout") {
-    const official = q.officialCheckout ? `, sendo o oficial às ${b(formatHourFull(q.officialCheckout))}` : "";
-    const when = q.time ? `saída ${at(q.time)}${day(q.late)}` : "para sair mais tarde, sem horário definido";
+    const official = q.officialCheckout ? `oficial às ${b(formatHourFull(q.officialCheckout))}` : "";
     const turnover =
       q.sameDayArrival === false ? ` ${b("Não há entrada no mesmo dia.")}` : q.sameDayArrival === true ? ` ${b("Há entrada no mesmo dia.")}` : "";
-    s = `${who} pede ${when}${official}.${turnover}`;
+    s = q.time
+      ? `${who} pede saída ${at(q.time)}${official ? `, sendo o ${official}` : ""}.${turnover}`
+      : `${who} pede para sair mais tarde${official ? ` (${official})` : ""}${said}.${turnover}`;
   } else if (q.kind === "early_checkin") {
-    const official = q.officialCheckin ? `, sendo o oficial às ${b(formatHourFull(q.officialCheckin))}` : "";
-    const when = q.time ? `entrada ${at(q.time)}${day(q.early)}` : "para entrar mais cedo, sem horário definido";
+    const official = q.officialCheckin ? `oficial às ${b(formatHourFull(q.officialCheckin))}` : "";
     const turnover =
       q.sameDayDeparture === true
         ? ` ${b("Há saída de outro hóspede no mesmo dia.")}`
         : q.sameDayDeparture === false
           ? ` ${b("Não há saída no mesmo dia.")}`
           : "";
-    s = `${who} pede ${when}${official}.${turnover}`;
+    s = q.time
+      ? `${who} pede entrada ${at(q.time)}${official ? `, sendo o ${official}` : ""}.${turnover}`
+      : `${who} pede para entrar mais cedo${official ? ` (${official})` : ""}${said}.${turnover}`;
   } else if ((EXCEPTION_DECISION_KINDS as readonly string[]).includes(q.kind)) {
     // exceção real: o resumo da IA (pergunta interna) ou o trecho do hóspede, com o assunto em negrito
     const subject = b(DECISION_KIND_LABEL[q.kind].toLowerCase());
@@ -344,28 +341,9 @@ export function decidedHeadline(row: Pick<HumanDecisionRow, "kind" | "options" |
 }
 
 
-// ─────────────────────── Rajada de mensagens (extração determinística) ───────────────────────
+// ─────────────────────── Horário escrito pelo hóspede (fato, sem interpretação) ───────────────────────
 
-export interface ExceptionRequest {
-  /** "HH:MM" pedido pelo hóspede; `null` = sem horário definido. */
-  time: string | null;
-  /** Dia do mês citado ("dia 23" ⇒ 23); `null` = não citado. */
-  day: number | null;
-}
-
-export interface BurstRequests {
-  late: ExceptionRequest | null;
-  early: ExceptionRequest | null;
-  /**
-   * Chegada DEPOIS do limite de check-in do imóvel (caso Ary, 11/11/2026: "iremos chegar após as 23"). Nunca é
-   * entrada antecipada; vira concessão operacional (recepção tardia) para a equipe decidir.
-   */
-  lateArrival?: ExceptionRequest | null;
-  /** Alguma chegada com horário DENTRO da janela oficial (previsão normal, não exceção). */
-  arrivalInWindow?: boolean;
-}
-
-/** Horários oficiais do imóvel usados para classificar o pedido (todos opcionais, "HH:MM"). */
+/** Horários oficiais do imóvel (todos opcionais, "HH:MM"). */
 export interface OfficialTimes {
   officialCheckin?: string | null;
   officialCheckinMax?: string | null;
@@ -385,20 +363,100 @@ function clauses(text: string): string[] {
     .filter(Boolean);
 }
 
-/** "dia 23" ⇒ 23. */
-export function extractRequestedDay(text: string | null | undefined): number | null {
-  const m = /\bdia\s+(0?[1-9]|[12]\d|3[01])\b/.exec(fold(text ?? ""));
-  return m ? Number(m[1]) : null;
+const CLOCK = new RegExp(
+  [
+    String.raw`\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b`, // 1pm, 1:30 pm
+    String.raw`\b([01]?\d|2[0-3])\s*h(?:rs?|s|oras?)?(?![a-z])(?:\s*([0-5]\d)(?![\d/]))?`, // 13h, 13h30, 13 horas
+    String.raw`\b([01]?\d|2[0-3]):([0-5]\d)\b`, // 13:00
+    String.raw`\b(meia[\s-]?noite|meio[\s-]?dia)\b`,
+    String.raw`\b(?:as|das|depois das|apos(?: as)?|por volta das|ate as|umas|at|around|until)\s+([01]?\d|2[0-3])\b(?!\s*(?:dias?|noites?|pessoas?|hospedes?|[/:,.]\d))`, // às 16
+  ].join("|"),
+  "g",
+);
+/** Número solto ligado ao horário seguinte ("15-16h", "entre 15 e 16h"): há mais de um valor. */
+const RANGE_BEFORE = /(?<![\d/:])(?<!\bdias? )\b(?:[01]?\d|2[0-3])\s*(?:-|–|a|as|e|ou|ate|to|or|and)\s*(?:as\s+)?$/;
+/** Duração, não relógio ("em 2h", "mais 3 horas"). */
+const DURATION_BEFORE = /\b(?:em|daqui|daqui a|por|durante|ha|faz|faltam|mais|in|for)\s*$/;
+/** O que vem depois muda o valor lido ("2h da tarde", "13h e meia"). */
+const CHANGES_AFTER = /^\s*(?:e\s+(?:meia|\d)|(?:da|de la)\s+(?:tarde|noite|noche))/;
+
+/**
+ * Horários distintos ESCRITOS na rajada, sem dizer o que significam (isso é da IA). `doubt` = o texto traz faixa,
+ * duração ou complemento que muda o valor: nenhum horário pode ser afirmado.
+ */
+export function writtenTimes(messages: ReadonlyArray<string | null | undefined>): { times: string[]; doubt: boolean } {
+  const times = new Set<string>();
+  let doubt = false;
+  for (const m of messages) {
+    const t = fold(m ?? "");
+    for (const x of t.matchAll(CLOCK)) {
+      const before = t.slice(0, x.index);
+      const after = t.slice(x.index + x[0].length);
+      let h: number;
+      let min = "00";
+      if (x[1]) {
+        h = (Number(x[1]) % 12) + (x[3] === "pm" ? 12 : 0);
+        min = x[2] ?? "00";
+      } else if (x[4]) {
+        h = Number(x[4]);
+        min = x[5] ?? "00";
+      } else if (x[6]) {
+        h = Number(x[6]);
+        min = x[7]!;
+      } else if (x[8]) h = x[8].startsWith("meia") ? 0 : 12;
+      else h = Number(x[9]);
+      if (RANGE_BEFORE.test(before) || DURATION_BEFORE.test(before) || (CHANGES_AFTER.test(after) && (h <= 12 || /^\s*e\s/.test(after)))) doubt = true;
+      times.add(`${String(h).padStart(2, "0")}:${min}`);
+    }
+  }
+  return { times: [...times], doubt };
 }
 
-/** Hora citada numa oração de chegada/saída, mesmo sem "h" ("após as 23", "por volta da meia-noite"). */
-function clauseTime(c: string): string | null {
-  const t = extractRequestedTime(c);
-  if (t) return t;
-  if (/\bmeia[\s-]?noite\b/.test(c)) return "00:00";
-  const m = /\b(?:as|das|a partir das|depois das|apos as|apos|por volta das|ate as|umas)\s+([01]?\d|2[0-3])\b(?!\s*(?:dias?|noites?|pessoas?|hospedes?|\/))/.exec(c);
-  return m ? `${String(Number(m[1])).padStart(2, "0")}:00` : null;
+/** Antes das 7h o número é ambíguo ("às 2" pode ser 14h; de madrugada é outra regra): não se afirma. */
+const EARLIEST_CLEAR_MINUTES = 7 * 60;
+
+/**
+ * M7.5.30: o que o código pode afirmar sobre o horário de um pedido de estadia. Só com UM valor distinto escrito na
+ * rajada. `withinOfficial` = o único horário escrito contradiz a exceção (saída até o oficial, entrada a partir
+ * dele). Quem pede flexibilidade na mesma oração, ou só cita o horário oficial ao pedir ("o check-in é às 15h, posso
+ * entrar mais cedo?"), deixa dúvida: o código não veta o que a IA concluiu nem afirma horário.
+ */
+export function stayTimeFact(
+  kind: "late_checkout" | "early_checkin",
+  messages: ReadonlyArray<string | null | undefined>,
+  official: OfficialTimes,
+): { time: string | null; withinOfficial: boolean } {
+  const none = { time: null, withinOfficial: false };
+  const w = writtenTimes(messages);
+  if (w.doubt || w.times.length !== 1) return none;
+  const time = w.times[0]!;
+  const t = minutes(time)!;
+  if (t < EARLIEST_CLEAR_MINUTES) return none;
+  const off = minutes(kind === "late_checkout" ? official.officialCheckout : official.officialCheckin);
+  if (off === null || (kind === "late_checkout" ? t > off : t < off)) return { time, withinOfficial: false };
+  const flexible = (c: string) => FLEX_CUE.test(c.replace(/\d/g, ""));
+  const all = messages.flatMap((m) => clauses(m ?? ""));
+  const doubt = t === off ? all.some(flexible) : all.some((c) => writtenTimes([c]).times.length > 0 && flexible(c));
+  return doubt ? none : { time: null, withinOfficial: true };
 }
+
+// ─────────────────────── Leitura por palavras: chegada tardia (Pilar 4.4) e plano B ───────────────────────
+
+/**
+ * Com a IA respondendo, esta leitura não troca nem veta o tipo que ela declarou: serve só para a chegada
+ * depois do limite: nenhum cartão com acesso autônomo, o cartão de recepção tardia nos demais, até a IA declarar a chegada tardia no próprio contrato. Sem a
+ * IA (plano B), ela ainda reconhece o pedido para a equipe receber os botões.
+ */
+export interface BurstRequests {
+  /** Há pedido de saída tardia / entrada antecipada na leitura? Então não é "só chegada tardia". */
+  late: boolean;
+  early: boolean;
+  /** Chegada DEPOIS do limite de check-in do imóvel (caso Ary, 11/11/2026: "iremos chegar após as 23"). */
+  lateArrival: boolean;
+}
+
+/** Hora citada numa oração de chegada/saída ("após as 23", "por volta da meia-noite"). */
+const clauseTime = (c: string): string | null => writtenTimes([c]).times[0] ?? null;
 const minutes = (hhmm: string | null | undefined): number | null => {
   const m = /^(\d{1,2}):(\d{2})/.exec(hhmm ?? "");
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
@@ -414,15 +472,13 @@ const LATE_ARRIVAL_CUE = /\b(apos|depois d[ae]s?|mais tarde|atras\w*|madrugada|m
 const EARLY_WORDS = /(mais cedo|antecipad|adiantar|antes d[ao]s?|early check)/;
 
 /**
- * Pedidos de saída tardia / entrada antecipada / chegada tardia em UMA mensagem. `strict` (fallback sem modelo)
- * só aceita oração com horário ou pedido explícito de flexibilidade ("check-in às 15h?" de dúvida simples não abre
- * decisão). Com os horários oficiais (diretiva de 11/11/2026, caso Ary): chegada no horário de check-in ou depois
- * dele NUNCA é entrada antecipada; depois do limite (`officialCheckinMax`) ou na madrugada é chegada tardia; saída
- * até o horário oficial de check-out não é saída tardia. Sem horários oficiais, entrada antecipada só com pedido
- * explícito de chegar antes (mais cedo, antecipar).
+ * Leitura de UMA mensagem. Com os horários oficiais (diretiva de 11/11/2026, caso Ary): chegada no horário de check-in
+ * ou depois dele NUNCA é entrada antecipada; depois do limite (`officialCheckinMax`) ou na madrugada é chegada tardia;
+ * saída até o horário oficial de check-out não é saída tardia. `strict` (plano B, sem modelo) só aceita oração com
+ * horário ou pedido explícito de flexibilidade.
  */
 export function parseExceptionRequests(text: string | null | undefined, opts: { strict?: boolean } & OfficialTimes = {}): BurstRequests {
-  const out: BurstRequests = { late: null, early: null }; // lateArrival/arrivalInWindow só quando existem
+  const out: BurstRequests = { late: false, early: false, lateArrival: false };
   const cin = minutes(opts.officialCheckin);
   const cinMax = nightMinutes(opts.officialCheckinMax);
   const cout = minutes(opts.officialCheckout);
@@ -433,14 +489,13 @@ export function parseExceptionRequests(text: string | null | undefined, opts: { 
     const time = clauseTime(c);
     const lateArrivalCue = LATE_ARRIVAL_CUE.test(c);
     if (opts.strict && !time && !FLEX_CUE.test(c) && !lateArrivalCue) continue;
-    const req: ExceptionRequest = { time, day: extractRequestedDay(c) };
     // oração com os dois sinais: o verbo mais próximo do início manda (ex.: "para sair às 16h" ⇒ saída)
     const lateAt = isLate ? c.search(LATE_CUE) : Infinity;
     const earlyAt = isEarly ? c.search(EARLY_CUE) : Infinity;
     if (lateAt <= earlyAt) {
       const t = minutes(time);
       if (t !== null && cout !== null && t <= cout && !FLEX_CUE.test(c.replace(/\d/g, ""))) continue; // dentro do horário
-      out.late = { time: req.time ?? out.late?.time ?? null, day: req.day ?? out.late?.day ?? null };
+      out.late = true;
       continue;
     }
     // CHEGADA: antes do check-in = antecipada; depois do limite (ou madrugada/atraso) = chegada tardia
@@ -448,91 +503,27 @@ export function parseExceptionRequests(text: string | null | undefined, opts: { 
     const explicitEarly = EARLY_WORDS.test(c) && !lateArrivalCue;
     const afterWord = /\b(apos|depois d[ae]s?)\b/.test(c); // "após as 23" = depois das 23
     const afterLimit = t !== null && cinMax !== null && (t > cinMax || (afterWord && t >= cinMax));
-    const markLate = () => (out.lateArrival = { time: req.time ?? out.lateArrival?.time ?? null, day: req.day ?? out.lateArrival?.day ?? null });
     if (afterLimit) {
-      markLate();
+      out.lateArrival = true;
       continue;
     }
     if (lateArrivalCue && !explicitEarly) {
-      if (cinMax === null) markLate(); // sem o limite do imóvel (fallback): quem confirma é openHumanDecision
-      else if (t === null) {
-        if (/\b(madrugada|meia[\s-]?noite)\b/.test(c)) markLate();
-      } else out.arrivalInWindow = true; // atraso, mas ainda dentro da janela
+      // sem o limite do imóvel, o sinal de atraso basta; com ele, sem hora só a madrugada passa do limite
+      if (cinMax === null || (t === null && /\b(madrugada|meia[\s-]?noite)\b/.test(c))) out.lateArrival = true;
       continue;
     }
-    // sem horário oficial conhecido (fallback sem banco), chegada com horário e sem sinal de atraso ainda é
-    // candidata; quem confirma com os horários do imóvel é `openHumanDecision`
-    const early = explicitEarly || (t !== null && t >= 5 * 60 && (cin === null ? true : t < cin));
-    if (!early) {
-      if (t !== null) out.arrivalInWindow = true; // chegada dentro da janela: previsão normal, não é exceção
-      continue;
-    }
-    out.early = { time: req.time ?? out.early?.time ?? null, day: req.day ?? out.early?.day ?? null };
+    if (explicitEarly || (t !== null && t >= 5 * 60 && (cin === null || t < cin))) out.early = true;
   }
   return out;
 }
 
-/**
- * M7.5.19 (P0a, 24/12/2026): guarda temporal no ponto de execução. Horário pedido DENTRO do oficial não é exceção:
- * saída até o checkout oficial (inclusive) ou entrada a partir do check-in oficial (inclusive). Pedido explícito de
- * flexibilidade ("mais tarde", "mais cedo", "antecipar"...) preserva o comportamento atual; horário ausente,
- * inválido ou oficial ausente NUNCA conclui nada (nenhum horário é inventado): devolve false.
- */
-export function requestWithinOfficialHours(
-  kind: "late_checkout" | "early_checkin",
-  time: string | null | undefined,
-  official: OfficialTimes,
-  texts: ReadonlyArray<string | null | undefined>,
-): boolean {
-  // O pedido é lido em TODA a rajada (a hora pode estar numa mensagem anterior à última): vale a oração mais recente
-  // do tipo (saída/entrada) que traga horário, e a flexibilidade só conta se estiver NESSA oração.
-  const cue = kind === "late_checkout" ? LATE_CUE : EARLY_CUE;
-  let reqTime: string | null = null;
-  let flex = false;
-  let found = false;
-  for (let k = texts.length - 1; k >= 0 && !found; k--) {
-    const cs = clauses(texts[k] ?? "");
-    for (let c = cs.length - 1; c >= 0; c--) {
-      const clause = cs[c]!;
-      if (!cue.test(clause)) continue;
-      const ct = clauseTime(clause);
-      if (ct === null) continue;
-      reqTime = ct;
-      flex = FLEX_CUE.test(clause.replace(/\d/g, ""));
-      found = true;
-      break;
-    }
-  }
-  if (!found) {
-    // nenhuma oração do tipo com horário: usa o horário recebido e a flexibilidade da própria rajada (como antes)
-    reqTime = time ?? null;
-    flex = texts.some((x) => FLEX_CUE.test(fold(x ?? "").replace(/\d/g, "")));
-  }
-  const t = minutes(reqTime);
-  if (t === null || flex) return false;
-  if (kind === "late_checkout") {
-    const out = minutes(official.officialCheckout);
-    return out !== null && t <= out;
-  }
-  const inn = minutes(official.officialCheckin);
-  return inn !== null && t >= inn;
-}
-
-/** Junta as mensagens da rajada (da mais antiga à mais nova): o dado mais recente de cada tipo prevalece. */
+/** Junta a leitura das mensagens da rajada. */
 export function parseBurstRequests(messages: ReadonlyArray<string | null | undefined>, opts: { strict?: boolean } & OfficialTimes = {}): BurstRequests {
-  const acc: BurstRequests = { late: null, early: null };
-  const merge = (prev: ExceptionRequest | null | undefined, next: ExceptionRequest) => ({ time: next.time ?? prev?.time ?? null, day: next.day ?? prev?.day ?? null });
-  for (const m of messages) {
-    const r = parseExceptionRequests(m, opts);
-    if (r.late) acc.late = merge(acc.late, r.late);
-    if (r.early) acc.early = merge(acc.early, r.early);
-    if (r.lateArrival) acc.lateArrival = merge(acc.lateArrival, r.lateArrival);
-    if (r.arrivalInWindow) acc.arrivalInWindow = true;
-  }
-  return acc;
+  const all = messages.map((m) => parseExceptionRequests(m, opts));
+  return { late: all.some((r) => r.late), early: all.some((r) => r.early), lateArrival: all.some((r) => r.lateArrival) };
 }
 
-/** Códigos `formalChangeRequests` equivalentes à rajada (alimenta `openHumanDecision` no fallback). */
+/** Pedidos achados por palavras, nos códigos de `formalChangeRequests`. SÓ para o plano B (sem modelo). */
 export function requestsFromBurst(b: BurstRequests): string[] {
   const r: string[] = [];
   if (b.late) r.push("late_checkout");
@@ -540,4 +531,3 @@ export function requestsFromBurst(b: BurstRequests): string[] {
   if (b.lateArrival && !b.early) r.push("other_conditions"); // recepção tardia = concessão operacional
   return r;
 }
-
