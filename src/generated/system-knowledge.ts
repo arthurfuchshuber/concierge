@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T18:09:54.806Z";
+export const GENERATED_AT = "2026-12-25T18:14:50.199Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3676,6 +3676,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/stakeholders/FullConnectGate.tsx",
     "audience": [],
     "content_hash": "2e940475ef9b4093c87b438203f3b013"
+  },
+  {
+    "doc_key": "rule:fullName",
+    "kind": "rule",
+    "title": "Regra — fullName",
+    "content": "Hóspede com nome de uma palavra só (\"Rosa\") não trava a busca: também é palavra de produto e, sozinha, não identifica\nninguém. Nome e endereço de imóvel ficam sempre protegidos, mesmo com uma palavra.",
+    "source_path": "src/lib/assistant/tools-web-price.server.ts",
+    "audience": [],
+    "content_hash": "b2d6f34bc8dab5468d06ced5c67207ca"
   },
   {
     "doc_key": "rule:FUNIL",

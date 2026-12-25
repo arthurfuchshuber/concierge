@@ -39,8 +39,11 @@ export type WebPriceDeps = {
 type Found = PriceResult & { consultadoEm: string };
 
 const text = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
-/** Uma palavra só ("Rosa", "Refúgio") também é palavra de produto: só o nome composto identifica alguém. */
-const identifies = (t: string) => t.split(/\s+/).filter(Boolean).length >= 2;
+/**
+ * Hóspede com nome de uma palavra só ("Rosa") não trava a busca: também é palavra de produto e, sozinha, não identifica
+ * ninguém. Nome e endereço de imóvel ficam sempre protegidos, mesmo com uma palavra.
+ */
+const fullName = (t: string) => t.split(/\s+/).filter(Boolean).length >= 2;
 
 export function buildWebPriceTools(
   ctx: AssistantToolContext,
@@ -75,8 +78,10 @@ export function buildWebPriceTools(
           text(p.name),
           text(p.address),
         ]),
-        ...(stays.data as Array<{ guest_hint: unknown }>).map((r) => text(r.guest_hint)),
-      ].filter(identifies);
+        ...(stays.data as Array<{ guest_hint: unknown }>)
+          .map((r) => text(r.guest_hint))
+          .filter(fullName),
+      ].filter(Boolean);
     } catch {
       return null;
     }

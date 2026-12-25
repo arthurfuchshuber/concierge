@@ -62,7 +62,7 @@ function setup(
             { name: "Casa Charmosa", address: "Rua das Flores 10" },
             { name: "Refúgio", address: null },
           ]
-        : [{ guest_hint: "Rosa Lima" }, { guest_hint: null }];
+        : [{ guest_hint: "Rosa Lima" }, { guest_hint: "Rosa" }, { guest_hint: null }];
     const c: Row = {};
     for (const k of ["select", "in", "order", "limit"]) c[k] = () => c;
     c.then = (ok: (v: unknown) => unknown) =>
@@ -127,6 +127,8 @@ describe("busca", () => {
     for (const p of [
       "toalha da Rosa Lima",
       "jarra casa charmosa",
+      "jarra Refúgio",
+      "jarra do refugio",
       "vaso rua das flores 10",
       "jarra 41 99999-1234",
       "jarra loja.com",
@@ -134,9 +136,9 @@ describe("busca", () => {
       expect(await s.buscar(p)).toMatchObject({ codigo: "dados_invalidos" });
     expect(s.sent).toEqual([]);
   });
-  it("palavra comum que também é nome não trava produto legítimo", async () => {
+  it("palavra comum que também é nome de hóspede não trava produto legítimo", async () => {
     const s = setup();
-    expect(await s.buscar("toalha rosa refúgio", null, "70x140 cm")).toHaveProperty("resultados");
+    expect(await s.buscar("toalha rosa", null, "70x140 cm")).toHaveProperty("resultados");
     expect(await s.buscar("secador de cabelo", "Taiff", "2000W 220V")).toHaveProperty("resultados");
   });
   it("sem conseguir ler os nomes, a busca não sai", async () => {
