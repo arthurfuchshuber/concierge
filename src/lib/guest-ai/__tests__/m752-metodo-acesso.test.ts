@@ -129,4 +129,13 @@ describe("roteiro", () => {
       expect(p).toMatch(/autonomo_nao_configurado ⇒ a entrada é autônoma, nunca diga que é presencial/);
       expect(p).toMatch(/nada de marcador nem código inventado/);
     });
+  // 25/12: a IA prometeu "instruções de acesso serão enviadas antes da chegada" sem ninguém ter dito isso na conversa.
+  for (const surface of ["airbnb", "whatsapp", "guide_chat"] as const)
+    it(`${surface}: envio futuro só com quem envia e quando no contexto; sem ordem de prometer instruções`, () => {
+      const p = buildSystemPrompt(surface);
+      expect(p).not.toMatch(/instruções de acesso chegam antes da chegada/);
+      expect(p).toMatch(/Só afirme envio ou entrega futura quando o contexto mostrar quem envia e quando, ou quando você acionar a equipe neste mesmo turno \(e então sem prazo\)/);
+      expect(p).toMatch(/encaminhe NO MESMO turno com urgência alta/); // chegada em andamento: aviso à equipe real, no turno
+      expect(p).toMatch(/com o hóspede já no local sem código, urgência alta/);
+    });
 });
