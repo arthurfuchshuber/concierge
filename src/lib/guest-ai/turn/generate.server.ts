@@ -212,6 +212,11 @@ export interface TurnGenerateDeps {
    */
   opsNoAdvance?: (input: OpsNoAdvanceInput) => Promise<unknown>;
   /**
+   * M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela
+   * mesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).
+   */
+  entryReread?: (input: { turn: ValidatedTurn; code: OpsRefusalCode | null; suggestionId: string | null }) => Promise<unknown>;
+  /**
    * M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;
    * nunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.
    */
@@ -1486,8 +1491,21 @@ export async function generateGuestAiTurn(
           console.error("[ia-turno] manutenção adiável falhou");
         }
       }
-      // M7.5.35: marco retirado ⇒ a auditoria diz por quê; o leitor de reserva NÃO roda (não contorna a decisão).
+      // M7.5.35: marco retirado ⇒ a auditoria diz por quê; o leitor de reserva NÃO roda.
       if (!opsEvaluated && opsReadPhase) noAdvanceReason = dropped?.code ?? "response_no_signal";
+      // M7.5.39: a resposta não registrou a entrada ⇒ no dia dela, uma segunda leitura, sem segurar a resposta. Marco
+      // repetido, fora de fase ou sem estadia é fato conferido: não relê.
+      const reread = deps.entryReread ?? (deps.ops ? null : async (i: Parameters<NonNullable<typeof deps.entryReread>>[0]) => (await import("@/lib/guest-silent-facts.server")).rereadEntryAfterReply(i));
+      if (
+        reread &&
+        opsPhase === "in_stay" &&
+        !decided.hospitalityMilestone &&
+        (!dropped || onlyMilestoneRecordBlocked(dropped.blocks)) &&
+        isEntryDay(new Date(now()), opsTimezone, opsTimezone && opsCheckInAt ? localDate(new Date(opsCheckInAt), opsTimezone) : null)
+      ) {
+        void Promise.resolve(reread({ turn, code: noAdvanceReason, suggestionId: claimed.suggestionId })).catch(() => {});
+        noAdvanceReason = null; // o motivo final é gravado pela segunda leitura
+      }
     } else {
       await runReaderFallback();
     }
