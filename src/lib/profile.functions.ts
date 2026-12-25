@@ -173,9 +173,10 @@ export const uploadMyAvatar = createServerFn({ method: "POST" })
       .createSignedUrl(path, 15 * 60); // curto: leitura sempre reassina (avatar-url.server.ts)
     if (signErr) throw new Error(signErr.message);
     const url = signed.signedUrl;
+    const { storedAvatarUrl } = await import("@/lib/avatar-url.server");
     const { error: profErr } = await supabaseAdmin
       .from("profiles")
-      .update({ avatar_url: url })
+      .update({ avatar_url: storedAvatarUrl(url) })
       .eq("id", ownerId);
     if (profErr) throw new Error(profErr.message);
     await purgeAvatars(supabaseAdmin, ownerId, path).catch(() => null);

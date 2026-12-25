@@ -168,6 +168,14 @@ export async function completeGuideTurn(
         messageId: turn.trigger?.id,
         plan,
       });
+      // M7.5.8: ninguém respondeu; quem está do lado de fora não fica só com o aviso normal
+      const { rereadAfterReplyFailure } = await import("@/lib/guest-ai-incidents/detector.server");
+      await rereadAfterReplyFailure(supabaseAdmin, {
+        tenantId: turn.prop.owner_id,
+        propertyId: turn.prop.id,
+        conversationId,
+        messageId: turn.trigger?.id,
+      });
     }
     // M7.5.24 (etapa 4): o problema sobrevive à devolução. Só com a barreira livre, como no Airbnb
     if (ai?.problemTransfer) {

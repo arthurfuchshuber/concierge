@@ -3,6 +3,7 @@ import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { cityKey, normalizeState } from "@/lib/city-key";
+import { isSignedPlacePhotoUrl, placePhotoParams } from "@/lib/place-photo-sign";
 import { generateCityReferencesFromMaps, fetchPlaceDetails, type CityReferenceRow } from "@/lib/maps.functions";
 
 const CityIdent = z.object({
@@ -32,6 +33,19 @@ const httpsUrl = z
     { message: "URL deve usar HTTPS." },
   );
 
+// Foto do lugar: link HTTPS externo OU a rota própria das fotos do Google, que é o que a busca de lugares devolve e a
+// tela reenvia. Só a rota exata, com nome de foto no formato do Google; nenhum outro caminho interno é aceito.
+const placeImageUrl = z
+  .string()
+  .max(2048)
+  .refine((v) => placePhotoParams(v) !== null || httpsUrl.safeParse(v).success, { message: "Foto do lugar inválida." });
+
+/**
+ * A rota de fotos libera qualquer foto já salva num guia (`place_photo_known`), gastando a cota paga do Google. Por isso
+ * só se grava rota com a assinatura emitida pelo servidor. Link externo passa como está.
+ */
+const isStorablePlaceImage = (v: string) => placePhotoParams(v) === null || isSignedPlacePhotoUrl(v);
+
 const UpdateInput = z.object({
   id: z.string().uuid(),
   patch: z.object({
@@ -40,7 +54,7 @@ const UpdateInput = z.object({
     category: z.string().min(1).max(60).optional(),
     note: z.string().max(1000).nullable().optional(),
     maps_url: httpsUrl.nullable().optional(),
-    image_url: httpsUrl.nullable().optional(),
+    image_url: placeImageUrl.nullable().optional(),
   }),
 });
 
@@ -58,7 +72,7 @@ const ManualAddInput = CityIdent.extend({
   primary_type: z.string().max(80).nullable().optional(),
   lat: z.number().nullable().optional(),
   lng: z.number().nullable().optional(),
-  image_url: httpsUrl.nullable().optional(),
+  image_url: placeImageUrl.nullable().optional(),
   maps_url: httpsUrl.nullable().optional(),
   opening_hours: z.array(z.string().max(200)).max(14).nullable().optional(),
 });
@@ -476,6 +490,8 @@ export const runUpdateCityReference = createServerOnlyFn(async (data: ReturnType
     for (const [k, v] of Object.entries(data.patch)) {
       if (v !== undefined) (patch as Record<string, unknown>)[k] = v;
     }
+    // Rota de foto sem assinatura válida não entra: a foto guardada fica como está e o resto da edição é salvo.
+    if (patch.image_url && !isStorablePlaceImage(patch.image_url)) delete patch.image_url;
     if (Object.keys(patch).length === 0) return { ok: true };
     const { error } = await supabaseAdmin
       .from("city_references")
@@ -593,7 +609,8 @@ export const runAddManualCityReference = createServerOnlyFn(async (data: ReturnT
       primary_type: data.primary_type ?? null,
       lat: data.lat ?? null,
       lng: data.lng ?? null,
-      image_url: data.image_url ?? null,
+      // Sem assinatura válida o lugar entra sem foto, em vez de ser recusado.
+      image_url: data.image_url && isStorablePlaceImage(data.image_url) ? data.image_url : null,
       maps_url: data.maps_url ?? null,
       opening_hours: data.opening_hours ?? null,
       source: "manual",
