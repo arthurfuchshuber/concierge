@@ -143,6 +143,7 @@ import type { DateRange } from "react-day-picker";
 import { toBlob } from "html-to-image";
 
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   Dialog,
   DialogContent,
@@ -8682,28 +8683,13 @@ export function RangeDropdown<T extends string>({
 }) {
   const current = options.find((o) => o[0] === value)?.[1] ?? "";
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={`Filtrar por período: ${current}`}
-          className="h-9 box-border shrink-0 inline-flex items-center gap-1.5 rounded-none border-0 bg-secondary/50 px-3.5 text-xs font-medium leading-none text-foreground/80 hover:bg-secondary transition-colors"
-        >
-          {current} <ChevronDown className="size-3.5 opacity-60" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" className="min-w-[8rem]">
-        {options.map(([v, label]) => (
-          <DropdownMenuItem
-            key={v}
-            onClick={() => onChange(v)}
-            className={value === v ? "bg-accent/10 text-accent font-medium" : ""}
-          >
-            {label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <SearchableSelect
+      value={value}
+      onChange={onChange}
+      options={options.map(([v, label]) => ({ value: v, label }))}
+      aria-label={`Filtrar por período: ${current}`}
+      className="h-9 w-auto shrink-0 gap-1.5 bg-secondary/50 px-3.5 text-xs font-medium leading-none text-foreground/80 transition-colors hover:bg-secondary"
+    />
   );
 }
 
