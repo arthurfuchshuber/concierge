@@ -8,6 +8,8 @@
  */
 import { buildGuestContext } from "@/lib/guest-ai/context/builder.server";
 import { getGuestAiDb } from "@/lib/guest-ai/data/client.server";
+import { readGuideSections } from "@/lib/guest-ai/data/guide-sections.server";
+import { guideSectionsEnabled } from "@/lib/guest-ai/turn/guide-sections-flag";
 import { PROPERTY_OUTBOUND_TAG_COLUMNS, cols } from "@/lib/guest-ai/data/projections";
 import type { OutboundContext, PublicPropertySnapshot } from "@/lib/guest-ai/outbound-text";
 import type { GuestCredentials, GuestSurface } from "@/lib/guest-ai/types";
@@ -62,10 +64,12 @@ export async function loadOutboundContext(
   propertyId: string,
   needsCredentials: boolean,
 ): Promise<OutboundContext> {
-  const [credentials, pub, guestText] = await Promise.all([
+  const checkSections = req.surface === "guide_chat" && guideSectionsEnabled();
+  const [credentials, pub, guestText, guideSections] = await Promise.all([
     needsCredentials ? loadAuthorizedCredentials(req) : Promise.resolve(null),
     loadPublicSnapshot(propertyId),
     needsCredentials ? loadRecentGuestText(req.conversationId) : Promise.resolve(""),
+    checkSections ? getGuestAiDb().then((db) => readGuideSections(db, propertyId)).catch(() => []) : Promise.resolve(null),
   ]);
   return {
     surface: req.surface,
@@ -73,6 +77,7 @@ export async function loadOutboundContext(
     guestText,
     property: pub.property,
     guideSlug: pub.slug,
+    ...(guideSections ? { guideSections } : {}),
     origin: process.env["GUIDE_PUBLIC_ORIGIN"] || undefined,
   };
 }
