@@ -104,6 +104,8 @@ export interface ComposeInput {
   retryNote?: string | null;
   /** M7.5.17 (etapa C): mensagens sem resposta por falha da IA (ids do histórico). Ausente ⇒ prompt idêntico. */
   pendingReplyRefs?: readonly string[];
+  /** M7.5.20 (parte 2): esta tentativa pede `stayClaims`. Ausente ⇒ prompt idêntico. */
+  stayClaims?: boolean;
   /**
    * B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote
    * são marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é
@@ -881,7 +883,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let system: string;
   try {
     // prompt por fase (16/11/2026): a fase vem do contexto validado pelo backend, nunca do modelo nem do hóspede
-    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}) });
+    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}), ...(input.stayClaims ? { stayClaims: true } : {}) });
   } catch {
     return { kind: "unavailable", reason: "surface_invalid" };
   }

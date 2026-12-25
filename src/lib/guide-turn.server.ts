@@ -6,6 +6,8 @@
  * do Airbnb. O corpo só leva identificadores: conversa, imóvel, publicação, plano e mensagem são relidos aqui.
  */
 import type { GuestAiReply } from "@/lib/guest-ai/slot.server";
+import { alertTeam } from "@/lib/guest-turn-handoff.server";
+import * as records from "@/lib/guest-turn-records.server";
 import { guideSendBarrier, UNKNOWN_STATE_REASON } from "@/lib/guide-send-barrier.server";
 
 export interface GuideTurn {
@@ -32,6 +34,9 @@ export interface GuideTurnResult {
   humanMode?: true;
 }
 
+export const GUIDE_UNSAVED_REPLY_REASON =
+  "A resposta da IA não pôde ser gravada e a última mensagem do hóspede segue sem resposta.";
+
 /** Leva a conversa à fila da equipe e avisa por push, com um alerta por problema aberto. */
 export async function notifyGuideHandoff(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -41,26 +46,13 @@ export async function notifyGuideHandoff(
   urgency: string | null,
 ): Promise<import("@/lib/handoff-alert").HandoffAlertPlan> {
   const { ai, prop, conversationId, notifiedUserIds } = turn;
-  // Um alerta por problema aberto (M7.1 Guest F3): ver `applyHandoffAlert`.
-  const { applyHandoffAlert } = await import("@/lib/handoff-alert");
-  const plan = await applyHandoffAlert(supabaseAdmin, {
+  const { plan, pushAttempt } = await alertTeam(supabaseAdmin, {
     conversationId,
+    property: prop,
     reason,
     urgency,
-    extra: { ai_paused: false },
-  });
-  let pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt = {
-    kind: "not_attempted",
-  };
-  if (plan.push)
-    try {
-      const { getPropertyNotifiableUsers, sendHandoffPush } = await import("@/lib/handoff.server");
-      const { handoffPushRecipients } = await import("@/lib/push-lifecycle");
-      // Fase 57: transferência ⇒ TODA a equipe, menos quem já recebeu o push desta mesma mensagem na chegada.
-      const userIds = handoffPushRecipients(
-        await getPropertyNotifiableUsers(supabaseAdmin, prop.id),
-        notifiedUserIds,
-      );
+    guestMessage: turn.guestMessage,
+    guest: async () => {
       const guestNameForLookup = (turn.guestName ?? "").trim();
       const { data: accessLog } = guestNameForLookup
         ? await supabaseAdmin
@@ -72,51 +64,31 @@ export async function notifyGuideHandoff(
             .limit(1)
             .maybeSingle()
         : { data: null as { guest_name: string; checkin_date: string } | null };
-      const sent = await sendHandoffPush(supabaseAdmin, {
-        userIds,
-        conversationId,
-        propertyName: prop.name,
-        guestName: turn.guestName ?? accessLog?.guest_name ?? null,
-        guestMessage: turn.guestMessage,
+      return {
+        name: turn.guestName ?? accessLog?.guest_name ?? null,
         checkinDate: accessLog?.checkin_date ?? null,
-        reason,
-        urgency: plan.urgency,
-      });
-      pushAttempt = { kind: "sent", sent: sent?.sent ?? 0, failed: sent?.failed ?? 0 };
-    } catch (e) {
-      pushAttempt = { kind: "threw" };
-      console.error("Handoff push failed", e);
-    }
+      };
+    },
+    notifiedUserIds,
+    extra: { ai_paused: false },
+    pushFailureLog: "Handoff push failed",
+  });
   // M7.5.7.2 A3: rastro do pedido formal (só INSERT; nunca lança nem muda a decisão)
-  if (ai?.formalChange)
-    await auditFormal(supabaseAdmin, turn, { barred: false, plan, push: pushAttempt });
+  await records.recordFormalChange(supabaseAdmin, originOf(turn), ai, {
+    barred: false,
+    plan,
+    push: pushAttempt,
+  });
   return plan;
 }
 
-async function auditFormal(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  supabaseAdmin: any,
-  turn: Omit<GuideTurn, "deliver" | "assigneeAtStart">,
-  o: Pick<
-    import("@/lib/audit/formal-change-handoff.server").AuditFormalChangeTurnInput,
-    "barred" | "plan" | "push"
-  >,
-): Promise<void> {
-  try {
-    const { auditFormalChangeTurn } = await import("@/lib/audit/formal-change-handoff.server");
-    await auditFormalChangeTurn(supabaseAdmin, {
-      channel: "guide_chat",
-      tenantId: turn.prop.owner_id,
-      propertyId: turn.prop.id,
-      conversationId: turn.conversationId,
-      messageId: turn.trigger?.id ?? null,
-      reply: turn.ai,
-      ...o,
-    });
-  } catch (e) {
-    console.warn("[a3-audit] falhou chamada", e instanceof Error ? e.name : "erro");
-  }
-}
+const originOf = (turn: Omit<GuideTurn, "deliver" | "assigneeAtStart">): records.TurnOrigin => ({
+  channel: "guide_chat",
+  tenantId: turn.prop.owner_id,
+  propertyId: turn.prop.id,
+  conversationId: turn.conversationId,
+  messageId: turn.trigger?.id ?? null,
+});
 
 /**
  * Fecha o turno. BARREIRA PRÉ-ENVIO: a geração leva até 95 s e a equipe pode ter falado ou assumido nesse intervalo. É
@@ -134,7 +106,7 @@ export async function completeGuideTurn(
   if (barrier === "human") {
     console.log("[guide-chat] resposta da IA descartada: humano na conversa", conversationId);
     // M7.5.7.2 A3: pedido formal barrado por humano também deixa rastro (nunca lança)
-    await auditFormal(supabaseAdmin, turn, {
+    await records.recordFormalChange(supabaseAdmin, originOf(turn), ai, {
       barred: true,
       plan: null,
       push: { kind: "not_attempted" },
@@ -157,53 +129,7 @@ export async function completeGuideTurn(
       ai?.handoffReason ?? NO_AI_HANDOFF_REASON,
       ai?.handoffUrgency ?? null,
     );
-    // M7.5.17 (etapa C): a IA falhou; o que falta é uma resposta
-    if (ai?.replyFailed) {
-      const { recordReplyPending } = await import("@/lib/guest-ai-incidents/pending-reply.server");
-      await recordReplyPending(supabaseAdmin, {
-        channel: "guide_chat",
-        tenantId: turn.prop.owner_id,
-        propertyId: turn.prop.id,
-        conversationId,
-        messageId: turn.trigger?.id,
-        plan,
-      });
-      // M7.5.8: ninguém respondeu; quem está do lado de fora não fica só com o aviso normal
-      const { rereadAfterReplyFailure } = await import("@/lib/guest-ai-incidents/detector.server");
-      await rereadAfterReplyFailure(supabaseAdmin, {
-        tenantId: turn.prop.owner_id,
-        propertyId: turn.prop.id,
-        conversationId,
-        messageId: turn.trigger?.id,
-      });
-    }
-    // M7.5.24 (etapa 4): o problema sobrevive à devolução. Só com a barreira livre, como no Airbnb
-    if (ai?.problemTransfer) {
-      const { recordProblemTransfer } =
-        await import("@/lib/guest-ai-incidents/problem-transfer.server");
-      await recordProblemTransfer(supabaseAdmin, {
-        transfer: ai.problemTransfer,
-        channel: "guide_chat",
-        tenantId: turn.prop.owner_id,
-        propertyId: turn.prop.id,
-        conversationId,
-        messageId: turn.trigger?.id,
-        persistence: plan.persistence,
-      });
-    }
-    // M7.1-CREDS-04: o que faltava no cadastro, para a conversa ser retomada quando voltar
-    if (ai?.credentialPending) {
-      const { recordCredentialPending } = await import("@/lib/credential-resume.server");
-      await recordCredentialPending(supabaseAdmin, {
-        pending: ai.credentialPending,
-        channel: "guide_chat",
-        tenantId: turn.prop.owner_id,
-        propertyId: turn.prop.id,
-        conversationId,
-        messageId: turn.trigger?.id,
-        persistence: plan.persistence,
-      });
-    }
+    await records.recordTransfer(supabaseAdmin, originOf(turn), ai, plan);
   }
   // Estado incerto: não entrega.
   if (barrier !== "clear") return { reply: "", handoff };
@@ -224,33 +150,13 @@ export async function completeGuideTurn(
     return { reply: "", handoff: handoff || last === "unknown" };
   }
   if (!(await turn.deliver(reply))) throw new Error("guide_delivery_failed");
-  if (ai?.credentialsDelivered) {
-    const { recordCredentialDelivered } = await import("@/lib/credential-resume.server");
-    await recordCredentialDelivered(supabaseAdmin, {
-      types: ai.credentialsDelivered,
-      channel: "guide_chat",
-      tenantId: turn.prop.owner_id,
-      propertyId: turn.prop.id,
-      conversationId,
-      messageId: turn.trigger?.id,
-    });
-  }
+  await records.recordDeliveredCredentials(supabaseAdmin, originOf(turn), ai);
   await supabaseAdmin
     .from("property_chat_conversations")
     .update({ last_message_at: new Date().toISOString() })
     .eq("id", conversationId);
-  // M7.5.17 (etapa C): a pergunta que estava sem resposta foi atendida e gravada ⇒ a conversa sai da fila
-  if (ai?.pendingReply && !handoff && turn.trigger) {
-    const { closePendingReply } = await import("@/lib/guest-ai-incidents/pending-reply.server");
-    await closePendingReply(supabaseAdmin, {
-      ...ai.pendingReply,
-      channel: "guide_chat",
-      tenantId: turn.prop.owner_id,
-      propertyId: turn.prop.id,
-      conversationId,
-      trigger: turn.trigger,
-    });
-  }
+  if (!handoff && turn.trigger)
+    await records.closeAnsweredReply(supabaseAdmin, originOf(turn), ai, turn.trigger);
   return { reply, handoff };
 }
 

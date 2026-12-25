@@ -299,7 +299,7 @@ describe("resultado cortado pelo limite de leitura", () => {
     expect(hitLimit(null, 3)).toBe(false);
   });
 
-  it("listar_pendencias com 40 itens avisa que pode haver mais", async () => {
+  it("listar_pendencias com mais de uma página dá o total real e onde continuar (F9)", async () => {
     const tasks = Array.from({ length: 45 }, (_, i) => ({
       id: `t${i}`,
       title: `T${i}`,
@@ -311,7 +311,9 @@ describe("resultado cortado pelo limite de leitura", () => {
       situacao: "todas",
       busca: null,
     });
-    expect(r).toMatchObject({ total: 40, truncado: true, aviso: TRUNCATION_NOTE });
+    expect(r).toMatchObject({ total: 45, proximoInicio: 40 });
+    expect(r.itens).toHaveLength(40);
+    expect(r.truncado).toBeUndefined();
   });
 
   it("listar_pendencias abaixo do limite não marca truncado", async () => {

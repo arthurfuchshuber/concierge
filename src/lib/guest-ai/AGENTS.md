@@ -201,6 +201,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 - Agora a FONTE ÚNICA dos sinais operacionais (marco de entrada/saída, previsões) é a decisão VALIDADA da resposta (`hospitalityMilestone`, `milestoneQuote`, `guestEtas`), em toda geração (também nos bastidores com a equipe no comando). A política determinística (`ops/policy.ts`) continua sendo a trava.
 - O leitor separado (`turn/ops-extractor.server.ts`) virou ESTEPE: só roda quando a resposta não produziu decisão validada (prazo, erro, saída inválida, bloqueio), nas fases `pre_stay`/`in_stay`/`post_checkout`, e só se restarem ≥ 3 s (senão `reader_deadline`). Não corre mais em paralelo (uma chamada a menos por mensagem).
 - Auditoria: resposta válida sem sinal ⇒ `response_no_signal`; leitor de reserva ⇒ os códigos `reader_*` de sempre.
+- [25/12/2026, M7.1-OPS-01 etapa 2a: substitui o "só se restarem ≥ 3 s"] O leitor de reserva tem prazo e cancelamento PRÓPRIOS (`opsReaderBudgetMs`): até 8 s, piso de 1,5 s, sem descontar o que a geração gastou; o limite externo é a contingência do canal menos 4 s de folga. No turno curto (26 s de 30 s) não há folga além do prazo da geração. Mensagem mais nova do hóspede ANTES da leitura ⇒ a conversa é recarregada uma vez e o leitor vê o conjunto (`sinceMessageId`: da fala que disparou o turno até a mais nova, mesmo com alguém falando no meio); se chegar outra DURANTE a leitura ⇒ `reader_newer_message`, nada é gravado. Fato lido com gravação que falhou ⇒ `reader_write_failed`.
 
 ## Checagem sem tréplica (11/11/2026, caso Jenifer)
 - "Vocês encontraram tudo certinho no apartamento?" → "Encontramos sim. Um apartamento muito bonito." recebia uma tréplica comemorativa, porque `shouldSilenceBareAck` deixava passar qualquer resposta a mensagem nossa com "?" e o roteiro manda responder elogios.
@@ -778,6 +779,13 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 - Uma tentativa por pendência, reservada (`claimSystemEvent`) ANTES de descartar a geração anterior e de disparar, e nunca com outra geração da conversa em andamento. D9 negada não gasta a vez. Não trocar a ordem: `guest_ai_release_unsent_turn` apaga geração pronta sem conferir se foi enviada.
 - A reserva é o marco da barreira: falas da IA até o instante dela não barram (`ownRepliesUntil`). O turno relê a reserva no banco (`readCredentialResume`); disparo sem reserva não ganha a exceção.
 - Não encerra o chamado (M7.5.17). Funciona com a chave da UX-8 ligada ou desligada.
+
+## Declaração das noites na nova tentativa (M7.5.20 parte 2, 25/12/2026 — `GUEST_AI_STAY_CLAIMS`, desligada)
+- `validation/stay-claims.ts`. A leitura por palavras (`text_calendar_collision`) continua acusando na 1ª tentativa, como sempre. Com a chave ligada (só `on` exato), a nova tentativa que segue a acusação pede `stayClaims` (`free` ou `occupied`, entrada, saída, trecho literal) e o código confere cada noite no calendário. Sem acusação, prompt e contrato são os mesmos byte a byte.
+- `free` com uma noite de terceiro no período barra. `occupied` só desfaz a noite que o calendário confirma, com o aviso escrito FORA da oração acusada. Ausente, malformada ou falsa não isenta: a recusa final segue para a equipe, nunca para o silêncio.
+- Declaração válida NÃO é prova de disponibilidade. Limite conhecido, com teste: se a IA oferece numa frase, avisa noutra e declara só o aviso, a resposta contraditória passa. Por isso o rastro traz `noite_explicada:tN=data`.
+- `wholePeriod` (acusar também as noites do meio do período) fica desligado: na medição em sombra (654 respostas) só acusou respostas corretas. Religar exige caso real.
+- Não ampliar para outros imóveis nem acrescentar palavras à lista: outra acomodação é do registro de unidades.
 
 ## O que a IA declara não saber (F4, primeira etapa, 25/12/2026: só medição)
 Testes: `__tests__/f4-lacunas-declaradas.test.ts`.
