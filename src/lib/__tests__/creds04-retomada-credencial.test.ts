@@ -1,6 +1,6 @@
 /** M7.1-CREDS-04, etapa A: a credencial volta ao cadastro e a IA retoma a conversa. Sem IA, dados sintéticos. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { eventIdFor } from "@/lib/audit/event-id";
+import { eventIdOf } from "@/lib/audit/events.server";
 import {
   CREDENTIAL_PENDING_EVENT,
   CREDENTIAL_RESUME_ATTEMPT_EVENT,
@@ -285,7 +285,7 @@ describe("registro do fato", () => {
     expect(await record(t, {}, { requested: ["wifi"] })).toBe(true);
     expect(t[EVENTS]).toHaveLength(1);
     const e = t[EVENTS]![0]!;
-    expect(e["id"]).toBe(eventIdFor(CREDENTIAL_PENDING_EVENT, "g1"));
+    expect(e["id"]).toBe(eventIdOf(CREDENTIAL_PENDING_EVENT, "g1"));
     expect(e["metadata"]).toEqual({
       origin_message_id: "g1",
       requested: ["access"],
@@ -374,7 +374,7 @@ describe("retomada", () => {
     await record(t);
     const windowOpen = async () => {
       // outro ciclo reservou entre a leitura das tentativas e a reserva deste
-      t[EVENTS]!.push({ id: eventIdFor(CREDENTIAL_RESUME_ATTEMPT_EVENT, "g1") });
+      t[EVENTS]!.push({ id: eventIdOf(CREDENTIAL_RESUME_ATTEMPT_EVENT, "g1") });
       return true;
     };
     expect(await sweep(t, { windowOpen })).toMatchObject({ resumed: 0 });
@@ -502,7 +502,7 @@ describe("retomada", () => {
     };
     for (let i = 0; i < 450; i++) {
       await fact(i, 2000 - i);
-      if (i % 2) t[EVENTS]!.push({ id: eventIdFor(CREDENTIAL_RESUME_ATTEMPT_EVENT, `m${i}`) });
+      if (i % 2) t[EVENTS]!.push({ id: eventIdOf(CREDENTIAL_RESUME_ATTEMPT_EVENT, `m${i}`) });
     }
     for (let i = 450; i < 455; i++) {
       await fact(i, 900 - i);

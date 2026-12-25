@@ -591,6 +591,9 @@ describe.each([
       goSilent(db);
       (intervals.mock.calls[k]![0] as () => void)();
       await until(() => turnOf(db)["beatAt"] !== SILENT);
+      // F6: renovar o sinal não apaga a conta gravada na pergunta
+      const question = db.tables["assistant_messages"]!.find((r) => r["content"] === "PERG-4J");
+      expect((question!["meta"] as Record<string, unknown>)["account"]).toBeTruthy();
       g.open();
       await p;
       expect(cleared.mock.calls.map((c) => c[0])).toContain(intervals.mock.results[k]!.value);

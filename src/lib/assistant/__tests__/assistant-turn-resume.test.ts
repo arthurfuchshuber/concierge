@@ -162,6 +162,59 @@ describe("retomada de turno interrompido (14/12/2026)", () => {
     }
   });
 
+  // F6 (parecer de 25/12): a pergunta só continua na conta em que foi feita, antes da posse e do modelo.
+  it("retoma só na conta da pergunta; sem marca, só com vínculo único; conta ilegível é erro temporário", async () => {
+    runAgent.mockResolvedValue(answerOf());
+    const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+    const resume = async (meta: Row | undefined, links: string[] | "erro") => {
+      runAgent.mockClear();
+      const { db, inserts } = fakeDb([{ ...QUESTION, ...(meta ? { meta } : {}) }]);
+      let writes = 0;
+      const members = {
+        eq: () => members,
+        then: (res: (v: unknown) => void) =>
+          res(
+            links === "erro"
+              ? { data: null, error: { message: "fora" } }
+              : { data: links.map((owner_id) => ({ owner_id })), error: null },
+          ),
+      };
+      const watched = {
+        from: (t: string) => {
+          if (t === "account_members") return { select: () => members };
+          const c = db.from(t);
+          return t === "assistant_messages"
+            ? { ...c, update: (v: unknown) => ((writes += 1), c.update(v)) }
+            : c;
+        },
+      };
+      const out = await runAssistantTurn({
+        supabase: watched,
+        userId: "user-A",
+        data: { message: "x", threadId: "th-1", existingUserMessageId: Q_ID } as never,
+      }).then(
+        (r) => r.message.content,
+        (e: Error) => e.message,
+      );
+      return { out, ran: runAgent.mock.calls.length, touched: writes + inserts.length > 0 };
+    };
+    const resumed = { out: "Três avarias.", ran: 1, touched: true };
+    const refused = {
+      out: expect.stringContaining("Pode mandar de novo?"),
+      ran: 0,
+      touched: false,
+    };
+    expect(await resume({ account: "conta-A" }, ["conta-A"])).toEqual(resumed);
+    expect(await resume({ account: "conta-A" }, ["conta-B"])).toEqual(refused);
+    expect(await resume(undefined, ["conta-A"])).toEqual(resumed);
+    expect(await resume(undefined, ["conta-A", "conta-B"])).toEqual(refused);
+    expect(await resume({ account: "conta-A" }, "erro")).toEqual({
+      out: expect.stringContaining("Tente de novo em alguns segundos"),
+      ran: 0,
+      touched: false,
+    });
+  });
+
   it("retomada sem conversa informada é recusada", async () => {
     const { runAssistantTurn } = await import("@/lib/assistant-run.server");
     const { db } = fakeDb([QUESTION]);

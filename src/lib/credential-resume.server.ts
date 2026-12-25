@@ -14,8 +14,7 @@
  * Resposta parcial (chave da UX-8) é a etapa B: até ela existir, com as duas chaves ligadas a retomada não roda.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { eventIdFor } from "@/lib/audit/event-id";
-import { claimSystemEvent, recordSystemEvent } from "@/lib/audit/events.server";
+import { claimSystemEvent, eventIdOf, recordSystemEvent } from "@/lib/audit/events.server";
 import {
   missingTypes,
   presentTypes,
@@ -58,7 +57,7 @@ export async function recordCredentialPending(
   if (!p.tenantId || !p.messageId) return false;
   if (p.persistence !== "gravado" && p.persistence !== "assumido_sem_gravar") return false;
   return recordSystemEvent(db as SupabaseClient, {
-    id: eventIdFor(CREDENTIAL_PENDING_EVENT, p.messageId),
+    id: eventIdOf(CREDENTIAL_PENDING_EVENT, p.messageId),
     tenantId: p.tenantId,
     actorType: "AI_AGENT",
     eventType: CREDENTIAL_PENDING_EVENT,
@@ -157,8 +156,7 @@ async function readOpenFacts(db: any, since: string): Promise<PendingFact[]> {
     const rows = (data ?? []) as Array<Record<string, unknown>>;
     const facts = rows.flatMap((r) => factOf(r) ?? []);
     if (facts.length) {
-      const attemptId = (f: PendingFact) =>
-        eventIdFor(CREDENTIAL_RESUME_ATTEMPT_EVENT, f.messageId);
+      const attemptId = (f: PendingFact) => eventIdOf(CREDENTIAL_RESUME_ATTEMPT_EVENT, f.messageId);
       const { data: tried, error: triedErr } = await db
         .from("ai_system_events")
         .select("id")
@@ -292,7 +290,7 @@ async function resumeOne(
     deps,
     () =>
       claimSystemEvent(db as SupabaseClient, {
-        id: eventIdFor(CREDENTIAL_RESUME_ATTEMPT_EVENT, f.messageId),
+        id: eventIdOf(CREDENTIAL_RESUME_ATTEMPT_EVENT, f.messageId),
         tenantId: f.tenantId,
         actorType: "CRON_JOB",
         eventType: CREDENTIAL_RESUME_ATTEMPT_EVENT,

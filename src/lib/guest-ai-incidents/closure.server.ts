@@ -19,6 +19,11 @@ import {
   readOpenIncidents,
   siblingConversationIds,
 } from "./store.server";
+import {
+  CLOSURE_PROPOSALS_ON,
+  readProposals,
+  type ClosureProposal,
+} from "./closure-proposal.server";
 import { PROBLEM_CASES_READ, loadProblemCases } from "./problem-transfer.server";
 
 export type CaseKind = keyof typeof CASE_ENTITY;
@@ -29,6 +34,8 @@ export interface OpenCaseItem {
   topic: string;
   grave: boolean;
   openedAt: string | null;
+  /** A IA propôs encerrar e espera a equipe (M7.5.17, etapa B). */
+  proposal?: ClosureProposal;
 }
 
 export type ConcludeResult = "concluded" | "already" | "failed";
@@ -38,6 +45,7 @@ export async function listOpenCases(
   db: GuestAiDb,
   conversationId: string,
   readProblems: boolean = PROBLEM_CASES_READ,
+  withProposals: boolean = CLOSURE_PROPOSALS_ON,
 ): Promise<OpenCaseItem[] | null> {
   const scope = await loadScope(db, conversationId);
   if (!scope?.tenantId) return null;
@@ -49,6 +57,14 @@ export async function listOpenCases(
   ]);
   if (!incidents || !decisions.available || decisions.closuresUnread) return null;
   if (problems && !problems.available) return null;
+  // sem conseguir ler as propostas, o chamado aparece sem elas: continua podendo ser concluído
+  const proposals = withProposals
+    ? await readProposals(
+        db,
+        ids,
+        incidents.map((x) => x.id),
+      )
+    : null;
   return [
     ...incidents.map((x) => ({
       kind: "incident" as const,
@@ -56,6 +72,7 @@ export async function listOpenCases(
       topic: x.summary,
       grave: x.severity === "grave",
       openedAt: x.openedAt ?? null,
+      ...(proposals?.pending.has(x.id) ? { proposal: proposals.pending.get(x.id)! } : {}),
     })),
     // a decisão pendente tem os próprios botões; aqui só a que uma pessoa assumiu
     ...decisions.cases

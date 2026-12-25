@@ -9,8 +9,7 @@
  * Nunca por prazo, saída do hóspede ou devolução. Transferências anteriores não são reconstruídas.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { eventIdFor } from "@/lib/audit/event-id";
-import { recordSystemEvent, type SystemEventInput } from "@/lib/audit/events.server";
+import { eventIdOf, recordSystemEvent, type SystemEventInput } from "@/lib/audit/events.server";
 import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import { CASE_CONCLUDED_EVENT, CASE_ENTITY, closedSince } from "./store.server";
 
@@ -30,9 +29,8 @@ export interface ProblemTransfer {
 }
 
 /** Identidade do problema: a mesma mensagem de origem dá sempre o mesmo id, e a chave da tabela recusa a repetição. */
-export function problemIdOf(messageId: string): string {
-  return eventIdFor(PROBLEM_TRANSFERRED_EVENT, messageId);
-}
+export const problemIdOf = (messageId: string): string =>
+  eventIdOf(PROBLEM_TRANSFERRED_EVENT, messageId);
 
 /** Grava o problema. `false` = não ficou registrado e tudo segue como antes desta etapa. Nunca lança. */
 export async function recordProblemTransfer(

@@ -4,7 +4,7 @@
 export interface ToolScope {
   // Quantos imóveis a consulta citou. `null` = a leitura não lista imóveis (ex.: totais da carteira), nunca "nenhum".
   properties: number | null;
-  // Amostra: até 20 dos ids contados acima.
+  // Amostra: até 20 dos ids contados acima. Na releitura da conversa, todos os das respostas relidas.
   propertyIds: string[];
   from: string | null;
   to: string | null;
@@ -42,6 +42,7 @@ const SOURCES: Readonly<Record<string, string>> = {
   consultar_voo_hospede: "servico_externo",
   buscar_locais_rotas: "servico_externo",
   consultar_agenda_pessoal_google: "agenda_pessoal",
+  relembrar_conversa: "conversa",
 };
 
 const record = (v: unknown): Record<string, unknown> =>
