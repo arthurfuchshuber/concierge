@@ -90,7 +90,7 @@ export async function runIncidentDetector(
     if (last.speaker === "ai") return { status: "skipped", reason: "last_is_ai" };
     const messages = raw.map((m) => ({ ...m, text: SECRET_SCRUBBER.apply(m.text) }));
 
-    // propostas (M7.5.17, etapa B): sem conseguir ler as recusas, o modelo só não fica sabendo delas
+    // propostas (M7.5.17, etapa B): `null` = recusas ilegíveis; a trava abaixo não deixa propor nem fechar sem elas
     const proposalsOn = deps.proposals ?? CLOSURE_PROPOSALS_ON;
     const known = proposalsOn ? await readProposals(db, ids, open.map((x) => x.id)) : null;
     const prompt = buildDetectorMessages({
@@ -119,7 +119,7 @@ export async function runIncidentDetector(
     const gate = incidentGate(action, {
       trigger: input.trigger,
       open,
-      ...(proposalsOn ? { proposals: { assumed: action.action === "resolve" && (await assumedByPerson(db, ids)) } } : {}),
+      ...(proposalsOn ? { proposals: { assumed: known ? await assumedByPerson(db, ids) : null } } : {}),
     });
     if (!gate.allowed) return { status: "blocked", reason: gate.reason ?? "gate" };
 

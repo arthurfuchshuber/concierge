@@ -125,34 +125,54 @@ describe("quando a IA propõe em vez de fechar", () => {
       action: "resolve",
     });
   });
-  it("sem saber se alguém assumiu, sem gravar ou com fala nova durante a leitura, não fecha nem diz que propôs", async () => {
-    const unread = base();
-    const db = memoryDb(unread) as unknown as { from: (t: string) => Record<string, unknown> };
-    // só a leitura do status falha (a do escopo e a dos canais funcionam)
-    const flaky = {
-      from: (t: string) => {
-        const q = db.from(t);
-        const select = q["select"] as (c: string) => unknown;
-        q["select"] = (c: string) => {
-          if (t === CONVS && c === "id, status") throw new Error("x");
-          return select(c);
-        };
-        return q;
-      },
+  it("status ou recusas ilegíveis ⇒ a fala do hóspede não propõe nem fecha; a palavra da equipe fecha como antes", async () => {
+    /** só a leitura do status falha (a do escopo e a dos canais funcionam) */
+    const statusUnread = (t: Tables) => {
+      const db = memoryDb(t) as unknown as { from: (t: string) => Record<string, unknown> };
+      const failing = memoryDb(t, { read: [CONVS] }) as unknown as typeof db;
+      return {
+        from: (name: string) => {
+          const q = db.from(name);
+          const select = q["select"] as (c: string) => unknown;
+          q["select"] = (c: string) =>
+            name === CONVS && c === "id, status"
+              ? (failing.from(name)["select"] as (c: string) => unknown)(c)
+              : select(c);
+          return q;
+        },
+      };
     };
-    const r = await runIncidentDetector({ conversationId: "c1", trigger: "guest" }, {
-      db: flaky,
-      enabled: true,
-      proposals: true,
-      llm: async () => ({
-        ok: true,
-        finishReason: "stop",
-        text: '{"action":"resolve","incidentId":"i1"}',
-      }),
-    } as never);
-    expect(r).toMatchObject({ action: "propose" });
-    expect(status(unread)).toBe("open");
-
+    const blocked = { status: "blocked", reason: "context_unread" };
+    for (const severity of ["normal", "grave"])
+      for (const action of ["resolve", "propose"]) {
+        const t = base({ severity });
+        const r = await runIncidentDetector({ conversationId: "c1", trigger: "guest" }, {
+          db: statusUnread(t),
+          enabled: true,
+          proposals: true,
+          llm: async () => ({
+            ok: true,
+            finishReason: "stop",
+            text: JSON.stringify({ action, incidentId: "i1" }),
+          }),
+        } as never);
+        expect(r).toEqual(blocked);
+        const noEvents = base({ severity });
+        expect((await read(noEvents, action, { fail: { read: [EVENTS] } })).outcome).toEqual(
+          blocked,
+        );
+        expect([status(t), status(noEvents)]).toEqual(["open", "open"]);
+        expect([t[EVENTS], noEvents[EVENTS]]).toEqual([[], []]);
+      }
+    const team = base(
+      { severity: "grave" },
+      { [MSGS]: [msg("h1", "20:00", { role: "assistant", sender_type: "human" })] },
+    );
+    expect(
+      (await read(team, "resolve", { trigger: "team", fail: { read: [EVENTS] } })).outcome,
+    ).toMatchObject({ action: "resolve" });
+  });
+  it("sem gravar ou com fala nova durante a leitura, não diz que propôs", async () => {
     const unsaved = base();
     expect((await read(unsaved, "propose", { fail: { insert: [EVENTS] } })).outcome).toEqual({
       status: "blocked",

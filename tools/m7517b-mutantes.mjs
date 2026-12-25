@@ -49,10 +49,10 @@ const MUTANTS = [
   ],
   ["B-10 recusa não gravada conta", Q, 'saved ? "declined" : "failed"', '"declined"'],
   [
-    "B-11 status ilegível libera o fechamento",
+    "B-11 status ilegível conta como livre",
     Q,
-    "  } catch {\n    return true;",
-    "  } catch {\n    return false;",
+    "return null;\n    return data.some",
+    "return false;\n    return data.some",
   ],
   ["B-12 assumida não vira proposta", Q, 'c.status === "assigned"', "false"],
   [
@@ -83,6 +83,24 @@ const MUTANTS = [
     "if (withProposals && !(await readProposals(db, ids, incidents.map((x) => x.id)))) return null;\n  const proposals = withProposals",
   ],
   ["B-20 última proposta ignorada", Q, " || seen.has(incidentId)", ""],
+  [
+    "B-21 status ilegível conta como assumida",
+    Q,
+    "return null;\n    return data.some",
+    "return true;\n    return data.some",
+  ],
+  [
+    "B-22 recusas ilegíveis ignoradas",
+    D,
+    "known ? await assumedByPerson(db, ids) : null",
+    "await assumedByPerson(db, ids)",
+  ],
+  [
+    "B-23 falha de leitura cala a palavra da equipe",
+    T,
+    '(a.action === "propose" || ctx.trigger === "guest")',
+    "true",
+  ],
 ];
 let survived = 0;
 for (const [name, file, from, to] of MUTANTS.filter(

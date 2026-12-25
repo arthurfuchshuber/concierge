@@ -179,8 +179,9 @@ export function incidentGate(
   ctx: {
     trigger: DetectorTrigger;
     open: readonly IncidentView[];
-    /** Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa assumiu a conversa. */
-    proposals?: { assumed: boolean };
+    /** Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa
+     * assumiu a conversa; `null` = não deu para ler isso ou as recusas da equipe. */
+    proposals?: { assumed: boolean | null };
   },
 ): { allowed: boolean; propose?: true; resolvedBy?: "ai" | "human"; reason?: string } {
   if (a.action === "none") return { allowed: false, reason: "none" };
@@ -191,6 +192,8 @@ export function incidentGate(
   if (a.action === "reopen") return ctx.trigger === "guest" ? { allowed: true } : { allowed: false, reason: "reopen_needs_guest" };
   const inc = ctx.open.find((x) => x.id === a.incidentId);
   if (!inc) return { allowed: false, reason: "unknown_incident" };
+  // sem saber quem conduz ou o que a equipe já recusou, a IA não propõe nem fecha; a palavra da equipe segue valendo
+  if (ctx.proposals?.assumed === null && (a.action === "propose" || ctx.trigger === "guest")) return { allowed: false, reason: "context_unread" };
   if (a.action === "propose") return ctx.proposals ? { allowed: true, propose: true } : { allowed: false, reason: "proposals_off" };
   if (ctx.proposals && ctx.trigger === "guest" && (inc.severity === "grave" || ctx.proposals.assumed)) return { allowed: true, propose: true };
   // grave: só se encerra por palavra da EQUIPE (uma pessoa); a IA sozinha, pela fala do hóspede, não fecha.

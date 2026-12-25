@@ -727,9 +727,9 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7517-concluir.test.ts`; mutantes 
 ## Proposta de encerramento: na dúvida, uma pessoa confirma (M7.5.17, etapa B, 25/12/2026)
 Testes: `src/lib/guest-ai-incidents/__tests__/m7517-propor.test.ts`; mutantes em `tools/m7517b-mutantes.mjs`.
 - DESLIGADA (`CLOSURE_PROPOSALS_ON = false`) até existir a tela: o leitor de ocorrências age e é instruído como antes, com o mesmo texto. Ligar só junto da tela.
-- Ligada, vira proposta (`closure-proposal.server.ts`): a dúvida (ação `propose`, na mesma chamada do modelo), a ocorrência grave que o hóspede diz resolvida e a ocorrência em conversa assumida por uma pessoa (status ilegível conta como assumida). A normal e clara segue fechando sozinha; a fala da equipe fecha como antes.
+- Ligada, vira proposta (`closure-proposal.server.ts`): a dúvida (ação `propose`, na mesma chamada do modelo), a ocorrência grave que o hóspede diz resolvida e a ocorrência em conversa assumida por uma pessoa. A normal e clara segue fechando sozinha; a fala da equipe fecha como antes.
 - Só eventos em `ai_system_events` (`guest_ai.closure_proposed` e `guest_ai.closure_declined`), com ids e sem a fala do hóspede. A proposta vale para a última fala lida: fala nova do hóspede a invalida. "Ainda não" vale para aquela proposta; a mesma leitura não a traz de volta, e a IA fica sabendo da recusa. Nada expira fechando.
-- Falha de leitura: não propõe nem aceita recusa; o chamado aparece sem proposta e continua podendo ser concluído.
+- Falha de leitura (status da conversa ou recusas): a fala do hóspede não propõe nem fecha, e a recusa não é aceita; a palavra da equipe fecha como antes; o chamado aparece sem proposta e continua podendo ser concluído.
 
 ## Problema transferido: devolver a conversa não devolve o problema (M7.5.24, etapa 4, 25/12/2026)
 Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts`; mutantes em `tools/m7524e4-mutantes.mjs`.

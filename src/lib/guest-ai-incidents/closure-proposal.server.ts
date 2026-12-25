@@ -130,20 +130,20 @@ export async function readProposals(
   }
 }
 
-/** Alguma conversa desta estadia está assumida por uma pessoa? Sem conseguir ler ⇒ sim: a IA não fecha no escuro. */
+/** Alguma conversa desta estadia está assumida por uma pessoa? `null` = não foi possível ler. */
 export async function assumedByPerson(
   db: GuestAiDb,
   conversationIds: readonly string[],
-): Promise<boolean> {
+): Promise<boolean | null> {
   try {
     const { data, error } = await db
       .from("property_chat_conversations")
       .select("id, status")
       .in("id", [...conversationIds]);
-    if (error || !Array.isArray(data)) return true;
+    if (error || !Array.isArray(data)) return null;
     return data.some((c: { status?: unknown }) => c.status === "assigned");
   } catch {
-    return true;
+    return null;
   }
 }
 

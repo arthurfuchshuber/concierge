@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T16:54:22.501Z";
+export const GENERATED_AT = "2026-12-25T18:08:33.668Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11110,6 +11110,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-incidents/contracts.ts",
     "audience": [],
     "content_hash": "b77bbd35121c777222354ae357307200"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:10073",
+    "kind": "rule",
+    "title": "Regra em contracts.ts",
+    "content": "Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa\nassumiu a conversa; `null` = não deu para ler isso ou as recusas da equipe.",
+    "source_path": "src/lib/guest-ai-incidents/contracts.ts",
+    "audience": [],
+    "content_hash": "2db61d3c364749aed8c4030c1447951d"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-incidents/detector.server.ts:0",
