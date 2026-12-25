@@ -699,3 +699,8 @@ Testes: `__tests__/m75-registro-de-entrada.test.ts`, `__tests__/turn-generate.te
 - O leitor de reserva só via a conversa: se as etapas do imóvel não tinham sido ditas nela, "já peguei a chave" ficava sem contexto. Agora recebe `etapas_de_chegada` = o `procedimento_de_chegada` do imóvel da reserva (nunca o de outro imóvel), do dossiê já lido, sem consulta a mais.
 - É contexto para a IA julgar, NUNCA prova nem trava. Sem procedimento cadastrado, o pedido ao modelo é idêntico ao de antes do campo.
 - Mesma retenção do composer: par valor + nota com senha ou código não sai. Entra inteiro ou não entra (cortado, esconderia uma etapa), antes das mensagens antigas e dentro do teto de tamanho.
+
+## Atalhos do guia na resposta (UX-7, 25/12/2026 — só no chat do guia e com `GUEST_AI_GUIDE_SECTIONS` ligada)
+- `ctx:secoes_do_guia` lista as seções que o guia publicado mostra naquele imóvel e naquela fase. A IA decide se apontar uma ajuda; o atalho nunca substitui a resposta. Não criar regra de quando usar por palavra ou assunto.
+- O código confere só se a seção existe: fora da lista, ou apontando item específico, sai o nome sem link.
+- Chave desligada: nenhuma leitura e nenhum texto a mais no roteiro. ANTES de ligar: dentro do chat do guia, o toque num link de seção troca o endereço, mas não abre a seção (a página só escuta `hashchange`, e o roteador não o dispara). Verificado em 25/12/2026.

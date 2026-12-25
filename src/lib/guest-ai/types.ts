@@ -318,6 +318,8 @@ export interface GuestContext {
   monetary?: import("@/lib/guest-ai/data/fee-facts.server").FeeAuthorization;
   /** UX-8 v2: catálogo de credenciais (só tipos e rótulos, sem valores), só com GUEST_AI_CREDENTIAL_DECISION ligada. */
   credentialCatalog?: import("@/lib/guest-ai/credential-catalog").CredentialCatalog;
+  /** UX-7: seções que o guia do imóvel mostra. Só no chat do guia e com GUEST_AI_GUIDE_SECTIONS ligada. */
+  guideSections?: import("@/lib/guest-ai/guide-sections").GuideSectionKey[];
   audiences: GuestAudience[];
   access: {
     credentialsAllowed: boolean;
