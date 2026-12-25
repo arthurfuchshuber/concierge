@@ -46,7 +46,7 @@ describe("M7.5.20 · (b) calendário: explicação x oferta", () => {
     expect(hits("Você mencionou o dia 28 de dezembro e posso incluir essa noite para vocês.")).toEqual(["2026-12-28"]);
   });
   it("data que a hóspede NÃO escreveu ⇒ a isenção não vale (colisão)", () => {
-    expect(hits("Ao reservar as noites de 27 e 28 de dezembro, a saída acontece no dia 29.", OCC_NO_MENTION)).toEqual(["2026-12-28", "2026-12-29"]);
+    expect(hits("Ao reservar as noites de 27 e 28 de dezembro, a saída acontece no dia 29.", OCC_NO_MENTION)).toEqual(["2026-12-28"]); // 29 é a saída, não uma noite (25/12)
     expect(hits("Ao reservar a noite de 30 de dezembro, a saída acontece no dia 31.", buildOccupancy([row("c", "2026-12-30", "2026-12-31")], { propertyId: P, today: TODAY, windowStart: TODAY, windowEnd: "2027-01-05", mentionedDates: ["2026-12-27"] }))).toEqual(["2026-12-30"]);
   });
   it("datas parcialmente mencionadas: dia solto de enumeração/intervalo que a hóspede NÃO escreveu ⇒ colisão", () => {

@@ -154,6 +154,7 @@ export const ENTRY_FIELDS = new Set([
   "chave_do_gas",
   "procedimento_se_faltar_energia",
   "bateria_da_fechadura",
+  "procedimento_de_chegada",
 ]);
 
 /** Campos que gravam em listas ligadas ao imóvel (uma linha de texto por item). */

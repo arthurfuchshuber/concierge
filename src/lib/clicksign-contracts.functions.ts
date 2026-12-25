@@ -11,17 +11,33 @@ import { isValidCPF } from "@/lib/masks";
  *   filtra por ela em código (a API roda com o cliente de serviço).
  * - Envio sem duplicar: `requestId` (gerado na tela) é o id da linha, gravada ANTES da chamada externa. O mesmo pedido
  *   de novo devolve o contrato já criado.
+ * - Destinatário preso ao cadastro (25/12/2026): pelo menos um signatário tem o e-mail ou o telefone da ficha vinculada,
+ *   e o link só é reenviado a quem está no contrato guardado aqui.
  * - Envio que falha no meio é desfeito no ClickSign: ninguém recebe um contrato pela metade.
  */
 const MAX_PDF_BASE64 = 14_000_000; // ≈ 10 MB de arquivo
 const DAY = 86_400_000;
+const MAX_MESSAGE = 300;
+const NOT_ON_FILE = "O contrato só pode ser enviado para o e-mail ou telefone cadastrado na ficha deste proprietário/prestador.";
 const CLOSED = new Set(["closed", "canceled"]);
+
+/** Só os dígitos, sem o código do Brasil: o mesmo telefone é igual com ou sem "+55" e com qualquer pontuação. */
+const localPhone = (v: string) => v.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+
+/** Algum signatário tem o e-mail ou o telefone da ficha? Contato vazio nunca vale como igual. */
+function reachesParty(party: { email: string | null; phone: string | null }, signers: Array<{ email: string; phone_number: string }>): boolean {
+  const email = (party.email ?? "").trim().toLowerCase();
+  const phone = localPhone(party.phone ?? "");
+  return signers.some((s) => (!!email && s.email === email) || (!!phone && s.phone_number === phone));
+}
 
 const deadline = z
   .string()
   .datetime({ offset: true, message: "Informe um prazo válido" })
   .refine((v) => Date.parse(v) > Date.now(), "O prazo precisa ser uma data futura")
   .refine((v) => Date.parse(v) <= Date.now() + 90 * DAY, "O prazo máximo é de 90 dias");
+
+const signerMessage = z.string().trim().max(MAX_MESSAGE, `A mensagem pode ter até ${MAX_MESSAGE} caracteres`).default("");
 
 const signer = z
   .object({
@@ -34,7 +50,7 @@ const signer = z
       .default(""),
     phone_number: z
       .string()
-      .transform((v) => v.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""))
+      .transform(localPhone)
       .refine((v) => v === "" || /^\d{10,11}$/.test(v), "Informe o telefone com DDD")
       .default(""),
     auth: z.enum(["email", "whatsapp"]).default("email"),
@@ -56,7 +72,7 @@ export const parseUploadAndSendClicksignDocument = (raw: unknown) =>
       stakeholderType: z.enum(["owner", "provider"]),
       stakeholderId: z.string().uuid(),
       deadlineAt: deadline,
-      message: z.string().trim().max(500).default(""),
+      message: signerMessage,
       signers: z
         .array(signer)
         .min(1, "Inclua pelo menos um signatário")
@@ -68,7 +84,7 @@ export const parseUploadAndSendClicksignDocument = (raw: unknown) =>
 export const parseCancelClicksignDocument = (raw: unknown) =>
   z.object({ id: z.string().uuid(), reason: z.string().trim().min(5, "Conte o motivo do cancelamento").max(500) }).parse(raw);
 export const parseResendClicksignNotification = (raw: unknown) =>
-  z.object({ id: z.string().uuid(), signerKey: z.string().uuid(), message: z.string().trim().max(500).default("") }).parse(raw);
+  z.object({ id: z.string().uuid(), signerKey: z.string().uuid(), message: signerMessage }).parse(raw);
 export const parseUpdateClicksignDeadline = (raw: unknown) => z.object({ id: z.string().uuid(), deadlineAt: deadline }).parse(raw);
 export const parseGetClicksignContract = (raw: unknown) => z.object({ id: z.string().uuid() }).parse(raw);
 
@@ -171,11 +187,12 @@ export const runUploadAndSendClicksignDocument = createServerOnlyFn(async (data:
     const db = await adminDb();
     const { data: party } = await db
       .from(data.stakeholderType === "owner" ? "property_owners" : "service_providers")
-      .select("id")
+      .select("id, email, phone")
       .eq("id", data.stakeholderId)
       .eq("account_owner_id", userId)
       .maybeSingle();
     if (!party) throw new Error("Cadastro não encontrado.");
+    if (!reachesParty(party, data.signers)) throw new Error(NOT_ON_FILE);
     const token = await loadToken(userId);
     const { csWrite } = await import("@/lib/clicksign.server");
     const { ProviderError, providerMessage } = await import("@/lib/provider-http.server");
@@ -354,7 +371,9 @@ const liveContract = createServerOnlyFn(async (userId: string, id: string) => {
   const { saveIntegrationRawRecord } = await import("@/lib/integration-raw.server");
   await saveIntegrationRawRecord(userId, "clicksign", "document", doc.document_key, detail);
   const signers = cs.mergeSigners(doc.signers, Array.isArray(detail["signers"]) ? (detail["signers"] as Row[]) : (doc.signers as Row[]) ?? []);
-  return { doc, token, status: text(detail["status"]) ?? doc.status, deadlineAt: text(detail["deadline_at"]) ?? doc.deadline_at, signers: cs.signerStates(detail, signers) };
+  // Só quem está no contrato guardado aqui pode receber o link de novo; quem aparece apenas na resposta do ClickSign, não.
+  const saved = new Set((Array.isArray(doc.signers) ? (doc.signers as Row[]) : []).map((s) => text(s?.["key"])));
+  return { doc, token, saved, status: text(detail["status"]) ?? doc.status, deadlineAt: text(detail["deadline_at"]) ?? doc.deadline_at, signers: cs.signerStates(detail, signers) };
 });
 
 export const getClicksignContract = createServerFn({ method: "GET" })
@@ -371,7 +390,7 @@ export const runGetClicksignContract = createServerOnlyFn(async (data: ReturnTyp
       open: !CLOSED.has(live.status ?? ""),
       deadlineAt: live.deadlineAt,
       cancellationReason: live.doc.cancellation_reason,
-      signers: live.signers.map(({ requestKey, ...s }) => ({ ...s, canResend: !s.signed && !!requestKey })),
+      signers: live.signers.map(({ requestKey, ...s }) => ({ ...s, canResend: !s.signed && !!requestKey && live.saved.has(s.key) })),
     };
   } catch (e) {
     if (e instanceof ProviderError) throw new Error(providerMessage(e, "ClickSign", "consultar o contrato"));
@@ -385,10 +404,10 @@ export const runResendClicksignNotification = createServerOnlyFn(async (data: Re
     await authorize(userId);
     const { providerMessage, ProviderError } = await import("@/lib/provider-http.server");
     try {
-      const { doc, token, status, signers } = await liveContract(userId, data.id);
+      const { doc, token, saved, status, signers } = await liveContract(userId, data.id);
       if (status !== "running") throw new Error("Este contrato não está aguardando assinaturas.");
       const who = signers.find((s) => s.key === data.signerKey);
-      if (!who) throw new Error("Signatário não encontrado neste contrato.");
+      if (!who || !saved.has(who.key)) throw new Error("Signatário não encontrado neste contrato.");
       if (who.signed) throw new Error("Esta pessoa já assinou o contrato.");
       if (!who.requestKey) throw new Error("O ClickSign não liberou o reenvio para este contrato. Reenvie direto no ClickSign.");
       await notify(token, who.requestKey, who.whatsapp, data.message);

@@ -18,8 +18,6 @@
 import { withoutPlaceholderValues } from "@/lib/guest-ai/credential-value";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import type { GuestCredentials, GuestSurface } from "@/lib/guest-ai/types";
-import type { CredentialDecision } from "@/lib/guest-ai/orchestrator/contracts";
-import { authorizeCredentialDecision } from "@/lib/guest-ai/credential-authority";
 
 /**
  * Frase neutra por TIPO de credencial (fixa, nunca derivada da conversa): o valor entra numa frase, não numa linha
@@ -112,7 +110,7 @@ function blockFromEntries(
   surface: GuestSurface | undefined,
 ): string | null {
   const b = (v: string) => emphasize(v, surface);
-  // Sem frase por tipo (caminho v8 e extras do Dossiê): forma de sempre, "Rótulo: valor" (Airbnb sem marcador de lista).
+  // Sem frase por tipo (extras do Dossiê): forma de sempre, "Rótulo: valor" (Airbnb sem marcador de lista).
   const dot = surface === "airbnb" ? "" : "• ";
   if (!entries.items.some((x) => x.phrase)) {
     const lines = entries.items.map((x) => `${dot}${x.label}: ${b(x.value)}`);
@@ -200,23 +198,6 @@ export function applyCredentials(
   if (!hasCredentialMarker(text)) return { text, delivered: false, fallback: false };
   const canonical = text.replace(MARKER_ANY, CREDENTIAL_MARKER);
   return applyEntries(canonical, credentialEntries(creds, { reply: canonical, guestText: ctx.guestText }), ctx.surface);
-}
-
-/**
- * UX-8 v2: o mesmo trabalho de entrega, mas o QUE entra vem do julgamento da IA (`credentialDecision`) conferido pela
- * autoridade (`authorizeCredentialDecision`), nunca de palavras. Sem decisão, `ask`, `none`, decisão incoerente ou item
- * que a autoridade rejeita ⇒ nada é entregue (a frase do marcador some e a conversa vai para a equipe).
- */
-export function applyCredentialDecision(
-  text: string,
-  creds: GuestCredentials | null | undefined,
-  decision: CredentialDecision | null | undefined,
-  ctx: { surface?: GuestSurface } = {},
-): CredentialDelivery {
-  if (!hasCredentialMarker(text)) return { text, delivered: false, fallback: false };
-  const canonical = text.replace(MARKER_ANY, CREDENTIAL_MARKER);
-  const auth = authorizeCredentialDecision(decision, creds);
-  return applyEntries(canonical, { items: auth.items, instructions: auth.instructions }, ctx.surface);
 }
 
 /** Núcleo comum: troca o marcador pelas entradas (ou pelo aviso seguro quando não há nenhuma). */

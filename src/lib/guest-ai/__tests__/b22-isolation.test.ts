@@ -87,6 +87,8 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     path.join(ROOT, "turn/ops-extractor.server.ts"),
     // M7.5.13 (19/12/2026): o leitor de evidência de presença (modo sombra) varre o histórico com o guard REAL. Lista nominal.
     path.join(ROOT, "turn/presence-reader.server.ts"),
+    // M7.5.29 (25/12/2026): a releitura do silêncio varre o histórico com o guard REAL antes do modelo. Lista nominal.
+    path.join(ROOT, "turn/silence-reread.server.ts"),
     // Extrator do aprendizado (10/11/2026): saneia a conversa com o guard REAL ANTES do modelo. Lista nominal.
     path.join(SRC, "lib/guest-ai-learning/extractor.ts"),
     // Aprendizado da equipe e divergências (10/11/2026): saneiam texto com o guard REAL. Lista nominal.
@@ -96,7 +98,9 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     // Busca web (Frente 2, 01/12/2026): a consulta do modelo passa pelo guard REAL antes de sair para o buscador. Lista nominal.
     path.join(ROOT, "tools/web-search.ts"),
     // Confirmação de fato (03/12/2026): pergunta e respostas do cartão passam pelo guard REAL antes de abrir. Lista nominal.
-    path.join(SRC, "lib/guest-ai-decision.server.ts")]));
+    path.join(SRC, "lib/guest-ai-decision.server.ts"),
+    // M7.1-CREDS-01 (24/12/2026): o procedimento de chegada do Dossiê passa pelo guard REAL ao ser cadastrado (nunca guarda senha). Lista nominal.
+    path.join(SRC, "lib/arrival-procedure.ts")]));
   // B2.4: `shadow/telemetry.ts` só lê a VERSÃO da resolução de autoridade; proibido em produção (b24-isolation).
   it("nenhum arquivo fora dos módulos B2.2/composer importa dossiê, autorização de candidato ou secret-scrub", () => {
     const importers = prod

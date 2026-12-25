@@ -9,6 +9,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { PropertyCover } from "@/components/ds/PropertyCover";
 import { WindowTabs } from "@/components/ds/WindowTabs";
 import { Switch } from "@/components/ui/switch";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { OwnerLine } from "@/components/dashboard/OwnerLine";
 import {
   listRecurrences,
@@ -546,12 +547,18 @@ function EditView({ s, onDone }: { s: RecurrenceSummary; onDone: () => void }) {
               onChange={(e) => setInterval_(Math.max(1, Math.min(365, Number(e.target.value) || 1)))}
               className={cn(field, "w-16 text-center")}
             />
-            <select aria-label="Unidade de frequência" value={unit} onChange={(e) => setUnit(e.target.value as RecurrenceUnit)} className={field}>
-              <option value="day">dias</option>
-              <option value="week">semanas</option>
-              <option value="month">meses</option>
-              <option value="year">anos</option>
-            </select>
+            <SearchableSelect<RecurrenceUnit>
+              aria-label="Unidade de frequência"
+              value={unit}
+              onChange={setUnit}
+              className={cn(field, "w-auto gap-1.5")}
+              options={[
+                { value: "day", label: "dias" },
+                { value: "week", label: "semanas" },
+                { value: "month", label: "meses" },
+                { value: "year", label: "anos" },
+              ]}
+            />
           </div>
         </div>
         <div className="grid gap-1.5">

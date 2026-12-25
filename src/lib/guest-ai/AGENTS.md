@@ -490,11 +490,13 @@ Testes: `__tests__/robustez-ativacao.test.ts` e o bloco "multi-hop elástico" de
 - DÚVIDA ≠ PEDIDO EM CÓDIGO (`validation/reconcile.ts`, revisto após auditoria do mesmo dia): sem a intenção `formal_change_request` no turno (inclusive em intenções compostas, como cortesia + dúvida), `formalChangeRequests` é esvaziado (exceto `other_conditions`, chegada tardia presencial), antes do slot. Decisão sem lista de intenções segue como veio. Nada de cartão nem encaminhamento por "tem como entrar antes?". O roteiro trata sondagem de flexibilidade de horário como `informational_query`.
 - ITENS FORA DO CADASTRO: ausência de utensílio comum no dossiê não prova falta; negar só com negativa expressa. A IA cita o confirmado da categoria e registra o item em `missingInformation`. [02/12/2026: a oferta de a equipe conferir saiu; dúvida de comodidade nunca encaminha — ver "Fim da censura pré-LLM".] Persona: `no_false_absence`.
 
-## Roteamento por criticidade (02/12/2026, diretiva do titular)
-- Complementa o "TITULAR OPERACIONAL DO IA" de 10/11/2026: o Flash continua sendo o modelo da rotina; o GPT-6 Astra (`GUEST_AI_DEFAULT_MODEL`) atende o turno quando a mensagem do HÓSPEDE traz sinal de incidente, segurança, saúde, dano ou atrito sério (litígio, Procon, fraude, reclamação grave, ameaça de cancelamento ou de reembolso). `selectTurnModel` / `isCriticalGuestText` em `turn/contracts.ts` (léxico sem acento e sem caixa, com sinais específicos: "processo de check-in" ou "vazamento na pia" não acionam).
-- O texto lido é só a rajada do hóspede no fim do histórico (`currentGuestText`), nunca o prompt composto (o dossiê traria "hospital", "incêndio" etc.). Como o gerador nasce antes do histórico, a escolha acontece na 1ª chamada: se o modelo escolhido for outro e nada foi chamado, o gerador é recriado; as novas tentativas do turno usam o mesmo modelo.
-- Com o Astra, a corrida protegida já existente põe o Flash em paralelo se ele demorar. Teto do turno (US$ 1), teto diário por anúncio e limites de tokens valem iguais: o Astra custa mais (US$ 10/M entrada, US$ 50/M saída no catálogo), então consome mais do teto diário e cabe menos rodada de ferramentas.
-- Alavancas: `GUEST_AI_MODEL` válido fixa um modelo para tudo (manda sobre a classificação); `GUEST_AI_MODEL_TIERING=off` desliga o roteamento (fica o Flash). Testes: `__tests__/smart-model-tiering.test.ts` e o bloco "roteamento por criticidade no turno" de `turn-generate.test.ts`.
+## Escolha do modelo do turno (25/12/2026; substitui o roteamento por criticidade de 02/12/2026)
+- NENHUMA palavra do hóspede escolhe o modelo. A lista de 02/12 (polícia, incêndio, gás, reembolso) levava o turno ao GPT-6 Astra, e o teto de US$ 1 por turno, conferido no pior caso (1 byte = 1 token), barrava a chamada antes da rede: hóspede sem resposta. `selectTurnModel`, `isCriticalGuestText`, `criticalKindOf`, `currentGuestText` e `guestStrong` saíram; não recriar.
+- O principal (`turnModelId`) atende todos os turnos. O Astra continua disponível por sinal ESTRUTURAL do router (`GUEST_AI_ROUTER`: nova tentativa de bloqueio corrigível ou circuito do Gemini aberto) ou fixado em `GUEST_AI_MODEL`.
+- O teto de custo nunca cala a IA: outro modelo barrado por `budget_turn_exceeded` ⇒ o mesmo turno segue no principal (`generateWithinBudget`, em `generate.server.ts`), com o gasto já feito descontado. O teto não mudou; no principal ele é a parada final.
+- PRECEDÊNCIA: `GUEST_AI_MODEL` fixa o modelo contra o router, mas não contra o teto: se o fixado não couber no orçamento, o turno segue no principal.
+- ANTES DE LIGAR `GUEST_AI_ROUTER` (parecer do GPT de 25/12/2026): (1) continuidade validada quando o Gemini está fora e o Astra não cabe no teto (hoje o turno falha e só a equipe é avisada); (2) orçamento comprovado para o Astra concluir uma consulta inteira (com US$ 1, duas chamadas não cabem nem no roteiro mínimo dos testes, e as ferramentas nem são oferecidas a ele).
+- `GUEST_AI_MODEL_TIERING=off` só desliga o router. Testes: bloco "o teto nunca cala a IA" de `turn-generate.test.ts`.
 
 ## Dossiê dinâmico × Documento Vivo (02/12/2026, diretivas do titular — GOVERNANCE.md Pilar 8)
 - SUBSTITUI, para mensagens da EQUIPE, a varredura de segredos antes do modelo de 10/11/2026 e a 1ª versão do mesmo dia (7 campos fixos e regex). Sem campo fixo no código: `guest-ai-learning/dossier-catalog.ts` deriva, a cada mensagem, o catálogo gravável do MESMO Playbook que a equipe edita (`PLAYBOOK_FIELDS` + `COLUMN_FIELDS`/`ENTRY_FIELDS`/`PLAYBOOK_PARTS`, partes como `f:<campo>#<parte>`) e das linhas personalizadas do imóvel (`custom:*`). Campo novo no Playbook entra sozinho. Fora: o que vem do anúncio (soberano), listas inteiras e o modo de acesso.
@@ -691,3 +693,16 @@ Testes: `__tests__/m75-previsao-chegada.test.ts`.
 - O código confere só fato: trecho literal do hóspede no turno, horário presente no trecho, data do card, limites oficiais, madrugada, véspera, card e reserva.
 - Previsão de chegada só informa (painel, ordem, aviso à equipe, agenda): não libera acesso, não dá baixa e não autoriza entrada antecipada.
 - A previsão de SAÍDA continua com a barreira: a baixa automática acontece no horário previsto (`auto-checkout.server.ts`) e libera a limpeza, então um "se der, saímos às 7h" lido errado tem efeito real.
+
+## Etapas de chegada no leitor de reserva (complemento da M7.5.25, 25/12/2026)
+Testes: `__tests__/m75-registro-de-entrada.test.ts`, `__tests__/turn-generate.test.ts`.
+- O leitor de reserva só via a conversa: se as etapas do imóvel não tinham sido ditas nela, "já peguei a chave" ficava sem contexto. Agora recebe `etapas_de_chegada` = o `procedimento_de_chegada` do imóvel da reserva (nunca o de outro imóvel), do dossiê já lido, sem consulta a mais.
+- É contexto para a IA julgar, NUNCA prova nem trava. Sem procedimento cadastrado, o pedido ao modelo é idêntico ao de antes do campo.
+- Mesma retenção do composer: par valor + nota com senha ou código não sai. Entra inteiro ou não entra (cortado, esconderia uma etapa), antes das mensagens antigas e dentro do teto de tamanho.
+
+## Credencial dentro da frase: espaços tipados (UX-5, 25/12/2026 — só com `GUEST_AI_CREDENTIAL_DECISION` ligada)
+- No contrato v8 a IA escreve a frase inteira e põe um espaço por item no ponto exato: `[[valor:wifi|lock|gate|pin]]`, `[[valor:extra:<id do catálogo>]]` e `[[valor:acesso]]` (procedimento). `[[CREDENCIAIS]]` não vale na v8. O código coloca só o valor, com o destaque do canal: nunca rótulo, lista ou frase.
+- `credential-slots.ts` confere só ESTRUTURA: espaço e item um a um, nenhum valor oculto no texto, valor existente e autorizado. Não julga relevância, tom, tamanho nem estilo, e não exige item que a IA não escolheu. Não acrescentar aqui regra por palavra.
+- Não fechou: o validador devolve à IA para corrigir (`credential_decision_inconsistent`); se ainda assim chegar à saída, nada é enviado e a equipe é avisada (caminho de sempre). Nunca se entrega parte.
+- Os valores entram por ÚLTIMO, depois de todo o tratamento do texto: nada relê nem altera uma senha.
+- Chave desligada: caminho atual sem mudança. Ligar é decisão do titular.
