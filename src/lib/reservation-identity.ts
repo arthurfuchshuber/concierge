@@ -207,7 +207,9 @@ export function resolveReservationIdentity(r: ReservationIdentitySource): Reserv
     return acc;
   }, null);
   const pos = (n: number | null): n is number => n != null && n > 0;
-  const cohost = col(r.cohost_payout) ?? fromNotes(COHOST_KEY);
+  // Com estimativa gravada pelo banco, não há divisão real: a cota das notas pode ser a de ANTES de uma alteração (25/12/2026).
+  const cohost =
+    col(r.cohost_payout) ?? (col(r.cohost_payout_estimate) == null ? fromNotes(COHOST_KEY) : null);
   // Repasse Total = SOMA de todos os repasses (anfitrião + coanfitrião), regra do titular (16/12/2026).
   // Linha gravada antes da correção de `richReservationFields` pode ter só a parte do anfitrião em `net_total`
   // (o Airbnb já notificou o repasse e a Channex trocou `amount` pela parte dele): as notas ou o
