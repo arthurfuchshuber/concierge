@@ -494,6 +494,8 @@ Testes: `__tests__/robustez-ativacao.test.ts` e o bloco "multi-hop elástico" de
 - NENHUMA palavra do hóspede escolhe o modelo. A lista de 02/12 (polícia, incêndio, gás, reembolso) levava o turno ao GPT-6 Astra, e o teto de US$ 1 por turno, conferido no pior caso (1 byte = 1 token), barrava a chamada antes da rede: hóspede sem resposta. `selectTurnModel`, `isCriticalGuestText`, `criticalKindOf`, `currentGuestText` e `guestStrong` saíram; não recriar.
 - O principal (`turnModelId`) atende todos os turnos. O Astra continua disponível por sinal ESTRUTURAL do router (`GUEST_AI_ROUTER`: nova tentativa de bloqueio corrigível ou circuito do Gemini aberto) ou fixado em `GUEST_AI_MODEL`.
 - O teto de custo nunca cala a IA: outro modelo barrado por `budget_turn_exceeded` ⇒ o mesmo turno segue no principal (`generateWithinBudget`, em `generate.server.ts`), com o gasto já feito descontado. O teto não mudou; no principal ele é a parada final.
+- PRECEDÊNCIA: `GUEST_AI_MODEL` fixa o modelo contra o router, mas não contra o teto: se o fixado não couber no orçamento, o turno segue no principal.
+- ANTES DE LIGAR `GUEST_AI_ROUTER` (parecer do GPT de 25/12/2026): (1) continuidade validada quando o Gemini está fora e o Astra não cabe no teto (hoje o turno falha e só a equipe é avisada); (2) orçamento comprovado para o Astra concluir uma consulta inteira (com US$ 1, duas chamadas não cabem nem no roteiro mínimo dos testes, e as ferramentas nem são oferecidas a ele).
 - `GUEST_AI_MODEL_TIERING=off` só desliga o router. Testes: bloco "o teto nunca cala a IA" de `turn-generate.test.ts`.
 
 ## Dossiê dinâmico × Documento Vivo (02/12/2026, diretivas do titular — GOVERNANCE.md Pilar 8)
