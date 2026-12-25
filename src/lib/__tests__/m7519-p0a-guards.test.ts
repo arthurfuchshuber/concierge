@@ -7,7 +7,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { openHumanDecision, type DecisionDb } from "@/lib/guest-ai-decision.server";
-import { requestWithinOfficialHours } from "@/lib/guest-ai-decision";
+import { stayTimeFact } from "@/lib/guest-ai-decision";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 
 type Rows = Record<string, Array<Record<string, unknown>>>;
@@ -117,16 +117,16 @@ describe("P0a · guarda temporal (com reserva)", () => {
     const { r } = await open(["Consigo sair às 14h?", "Obrigado"], ["late_checkout"]);
     expect(r).toMatchObject({ opened: true, kind: "late_checkout" });
   });
-  it("caso Ary: consulta (reserva nula) + chegada tardia reclassificada como concessão ⇒ segue abrindo (guarda não amplia)", async () => {
-    const { r } = await open(["Iremos chegar após as 23"], ["early_checkin"], { reservation: null, checkinMax: "22:00" });
+  it("consulta (reserva nula) + chegada tardia que a IA declarou como outras condições ⇒ segue abrindo (guarda não amplia)", async () => {
+    const { r } = await open(["Iremos chegar após as 23"], ["other_conditions"], { reservation: null, checkinMax: "22:00" });
     expect(r).toMatchObject({ opened: true, kind: "operational_concession" });
   });
   it("função pura: horário ausente/inválido nunca conclui", () => {
-    expect(requestWithinOfficialHours("late_checkout", null, { officialCheckout: "11:00" }, ["x"])).toBe(false);
-    expect(requestWithinOfficialHours("late_checkout", "10:00", { officialCheckout: null }, ["x"])).toBe(false);
-    expect(requestWithinOfficialHours("late_checkout", "xx", { officialCheckout: "11:00" }, ["x"])).toBe(false);
-    expect(requestWithinOfficialHours("late_checkout", "11:00", { officialCheckout: "11:00" }, ["sair às 11h"])).toBe(true);
-    expect(requestWithinOfficialHours("late_checkout", "11:01", { officialCheckout: "11:00" }, ["sair às 11h01"])).toBe(false);
+    const f = (t: string, out: string | null) => stayTimeFact("late_checkout", [t], { officialCheckout: out });
+    expect(f("x", "11:00")).toEqual({ time: null, withinOfficial: false });
+    expect(f("sair às 10h", null)).toEqual({ time: "10:00", withinOfficial: false });
+    expect(f("sair às 11h", "11:00")).toEqual({ time: null, withinOfficial: true });
+    expect(f("sair às 11h01", "11:00")).toEqual({ time: "11:01", withinOfficial: false });
   });
 });
 

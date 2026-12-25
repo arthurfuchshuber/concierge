@@ -18,19 +18,20 @@ import {
   FACT_QUESTION_PREFIX,
   factQuestionOf,
   buildDecisionQuestion,
+  declaresBothStayRequests,
   decisionHandoffReason,
   decisionKindFromRequests,
-  EXCEPTION_DECISION_KINDS,
-  extractRequestedTime,
   parseBurstRequests,
-  requestWithinOfficialHours,
+  requestsFromBurst,
+  stayTimeFact,
+  writtenTimes,
   DECISION_COLUMNS,
   type DecisionKind,
   type DecisionOption,
-  type ExceptionRequest,
   type HumanDecisionRow,
 } from "@/lib/guest-ai-decision";
 import type { DecisionReplyInput } from "@/lib/guest-ai-decision-reply.server";
+import type { AccessMethod } from "@/lib/guest-ai/data/credentials.server";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface DecisionDb {
@@ -95,8 +96,7 @@ export interface OpenDecisionInput {
   internalQuestion: string | null;
   /**
    * M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre
-   * cartão se a leitura COM os horários oficiais do imóvel também achar o pedido; a leitura lexical sozinha não tem
-   * autoridade para abrir decisão de estadia.
+   * cartão se a leitura COM os horários oficiais do imóvel também achar o pedido.
    */
   origin?: "fallback_lexical";
 }
@@ -190,13 +190,69 @@ export async function loadGuestBurst(
   return out.reverse();
 }
 
-/** Abre a decisão pendente para um pedido de exceção do hóspede. Nunca lança. */
+/** Fato que impediu o cartão (M7.5.30). O código confere fatos; não muda o tipo que a IA declarou. */
+export type DecisionBlockFact =
+  | "sem_reserva"
+  | "dentro_do_horario_oficial"
+  | "ja_concedido"
+  | "virada_mesmo_dia"
+  | "acesso_autonomo"
+  | "decisao_ja_aberta";
+
+/** Registro do julgamento do pedido: só enumerações e ids, nunca a fala do hóspede. */
+export interface DecisionJudgment {
+  tenantId: string;
+  propertyId: string;
+  conversationId: string;
+  messageId: string;
+  declared: readonly string[];
+  /** Tipo do cartão encaminhado (`null` = nenhum cartão novo). */
+  forwarded: DecisionKind | null;
+  blockedBy: DecisionBlockFact | null;
+  planB: boolean;
+}
+
+export const DECISION_JUDGMENT_EVENT = "guest_ai.exception_judgment";
+
+/** Grava o julgamento em `ai_system_events`. Nunca lança (a auditoria não derruba o atendimento). */
+export async function recordDecisionJudgment(j: DecisionJudgment): Promise<void> {
+  try {
+    const { logSystemEvent } = await import("@/lib/audit/events.server");
+    await logSystemEvent((await adminDb()) as never, {
+      tenantId: j.tenantId,
+      actorType: "AI_AGENT",
+      eventType: DECISION_JUDGMENT_EVENT,
+      eventCategory: "AI_DECISION",
+      entityType: "property_chat_message",
+      entityId: j.messageId,
+      source: "guest_ai",
+      severity: "notice",
+      conversationId: j.conversationId,
+      propertyId: j.propertyId,
+      metadata: { declared: [...j.declared], forwarded: j.forwarded, blocked_by: j.blockedBy, plan_b: j.planB, contract_version: 1 },
+    });
+  } catch {
+    // sem registro: o atendimento segue
+  }
+}
+
+/**
+ * Abre a decisão pendente para um pedido de exceção do hóspede. Nunca lança.
+ * M7.5.30 (25/12/2026): o TIPO é o que a IA declarou; palavras da rajada não trocam nem vetam. O código só confere
+ * fatos (reserva, horário oficial, exceção já concedida, virada no mesmo dia, acesso autônomo, decisão já aberta).
+ */
 export async function openHumanDecision(
   input: OpenDecisionInput,
-  deps: { db?: DecisionDb; accessMethod?: (propertyId: string) => Promise<"autonomous" | "in_person" | "unknown"> } = {},
+  deps: {
+    db?: DecisionDb;
+    accessMethod?: (propertyId: string) => Promise<AccessMethod>;
+    /** Registro do julgamento; com banco de teste injetado e sem este, nada é gravado. */
+    record?: (j: DecisionJudgment) => Promise<void>;
+  } = {},
 ): Promise<OpenDecisionResult> {
-  const modelKind = decisionKindFromRequests(input.formalChangeRequests);
-  if (!modelKind) return { opened: false, code: "not_an_exception" };
+  const declaredKind = decisionKindFromRequests(input.formalChangeRequests);
+  if (!declaredKind) return { opened: false, code: "not_an_exception" };
+  const planB = input.origin === "fallback_lexical";
   try {
     const db = deps.db ?? (await adminDb());
     const { data: conv } = await db
@@ -216,107 +272,106 @@ export async function openHumanDecision(
     const triggerText = typeof msg?.content === "string" ? msg.content : "";
     // RAJADA: o pedido é lido em todas as mensagens do hóspede desde a última resposta, não só na última.
     const burstTexts = await loadGuestBurst(db, input.conversationId, input.triggerMessageId).catch(() => [triggerText]);
-    // horários oficiais do imóvel: chegada DEPOIS do início do check-in nunca é entrada antecipada (caso Ary)
-    const burst = parseBurstRequests(burstTexts, {
+    const guestTexts = burstTexts.length > 0 ? burstTexts : [triggerText];
+    const guestMessage = guestTexts.join("\n");
+    const official = {
       officialCheckin: prop.checkin_time ?? null,
       officialCheckinMax: prop.checkin_time_max ?? null,
       officialCheckout: prop.checkout_time ?? null,
-    });
-    const guestMessage = burstTexts.length > 0 ? burstTexts.join("\n") : triggerText;
-    // Chegada DENTRO da janela oficial rotulada como "entrada antecipada" (pelo modelo ou pelo fallback): não é
-    // exceção; não se abre cartão (diretiva de 11/11/2026, caso Ary).
-    if (modelKind === "early_checkin" && !burst.early && !burst.late && !burst.lateArrival && burst.arrivalInWindow) {
-      return { opened: false, code: "not_an_exception" };
-    }
-    // M7.5.19 (P0a): o plano B por palavras só abre cartão se a leitura com os horários oficiais confirma o pedido.
-    if (input.origin === "fallback_lexical") {
-      const confirmed =
-        modelKind === "late_checkout" ? !!burst.late
-        : modelKind === "early_checkin" ? !!burst.early
-        : modelKind === "operational_concession" ? !!(burst.lateArrival || burst.late || burst.early)
-        : true;
+    };
+    const record = deps.record ?? (deps.db ? async () => {} : recordDecisionJudgment);
+    const note = (forwarded: DecisionKind | null, blockedBy: DecisionBlockFact | null) =>
+      record({
+        tenantId: prop.owner_id, propertyId: conv.property_id, conversationId: input.conversationId, messageId: input.triggerMessageId,
+        declared: planB ? [] : input.formalChangeRequests, forwarded, blockedBy, planB,
+      }).catch(() => {});
+
+    // Com a IA respondendo, vale o que ela declarou. No plano B não há declaração: vale a leitura com os horários
+    // oficiais, e só se ela confirmar o pedido.
+    let requests = input.formalChangeRequests;
+    if (planB) {
+      requests = requestsFromBurst(parseBurstRequests(guestTexts, official));
+      const confirmed = declaredKind === "operational_concession" ? requests.length > 0 : requests.includes(declaredKind);
       if (!confirmed) return { opened: false, code: "not_an_exception" };
     }
-    // o modelo diz que HÁ exceção; a rajada diz QUAL (e corrige rótulo trocado). Os dois tipos juntos ⇒ um cartão só.
-    let kind: DecisionKind = modelKind;
-    // exceção real (troca de hóspede, cancelamento, comercial, 02/12/2026): o tipo é o do modelo; horário na rajada
-    // não o transforma em saída tardia/entrada antecipada
-    const exception = (EXCEPTION_DECISION_KINDS as readonly string[]).includes(modelKind);
-    const both = !exception && !!(burst.late && burst.early);
-    if (exception) kind = modelKind;
-    else if (both) kind = "operational_concession";
-    // chegada tardia (depois do limite de check-in): recepção fora do horário é concessão, nunca "entrada antecipada"
-    else if (burst.lateArrival && !burst.early && !burst.late) kind = "operational_concession";
-    else if (modelKind !== "operational_concession" || burst.late || burst.early) {
-      if (burst.late && !burst.early) kind = "late_checkout";
-      else if (burst.early && !burst.late) kind = "early_checkin";
-    }
-    const time =
-      kind === "late_checkout"
-        ? (burst.late?.time ?? extractRequestedTime(triggerText))
-        : kind === "early_checkin"
-          ? (burst.early?.time ?? extractRequestedTime(triggerText))
-          : null;
+    const kind = decisionKindFromRequests(requests) ?? declaredKind;
+    const both = declaresBothStayRequests(requests);
+    const stay = kind === "late_checkout" || kind === "early_checkin";
 
-    // M7.5.19 (P0a), guarda de consulta: sem reserva vinculada não existe exceção de estadia (saída tardia / entrada
-    // antecipada). Vale para o tipo FINAL; troca de hóspede, cancelamento, comercial e concessão ficam como estão.
-    if ((kind === "late_checkout" || kind === "early_checkin") && !conv.reservation_id) {
+    // Pilar 4.4 (01/12/2026): acesso autônomo ⇒ a chegada tardia é orientada pela IA, sem cartão. Com a IA
+    // respondendo, é o ÚNICO uso da leitura por palavras aqui: só diz QUAL cartão atende o pedido já declarado (ou
+    // nenhum), nunca o tipo. Só a EXISTÊNCIA de credencial cadastrada é lida (nunca o valor). `in_person`, `unknown` e
+    // `autonomous_unconfigured` (autônomo sem código cadastrado: a IA não tem como orientar) ⇒ segue o cartão.
+    let lateArrivalCard = false;
+    if (!both && (kind === "operational_concession" || kind === "early_checkin")) {
+      const said = parseBurstRequests(guestTexts, official);
+      if (said.lateArrival && !said.late && !said.early) {
+        const method = await (deps.accessMethod
+          ? deps.accessMethod(conv.property_id)
+          : (async () => {
+              const { fetchAccessMethod } = await import("@/lib/guest-ai/data/credentials.server");
+              return fetchAccessMethod({ propertyId: conv.property_id }, { db: db as never });
+            })()
+        ).catch(() => "unknown" as const);
+        if (method === "autonomous") {
+          await note(null, "acesso_autonomo");
+          return { opened: false, code: "autonomous_late_arrival" };
+        }
+        // rotulada como entrada antecipada, segue adiante: o horário escrito contradiz o tipo e não há cartão
+        lateArrivalCard = kind === "operational_concession";
+      }
+    }
+    // Sem reserva vinculada não existe exceção de estadia (M7.5.19). Os demais tipos ficam como estão.
+    if (stay && !conv.reservation_id) {
+      await note(null, "sem_reserva");
       return { opened: false, code: "not_an_exception" };
     }
-    // M7.5.19 (P0a), guarda temporal: horário pedido dentro do oficial não é exceção (sem horário, o modelo vale).
-    if ((kind === "late_checkout" || kind === "early_checkin") && requestWithinOfficialHours(kind, time, {
-      officialCheckin: prop.checkin_time ?? null,
-      officialCheckout: prop.checkout_time ?? null,
-    }, burstTexts.length > 0 ? burstTexts : [triggerText])) {
+    // Único horário escrito dentro do oficial contradiz a exceção. Dois pedidos juntos: não se sabe de qual é a hora.
+    const fact = stay && !both ? stayTimeFact(kind, guestTexts, official) : { time: null, withinOfficial: false };
+    if (fact.withinOfficial) {
+      await note(null, "dentro_do_horario_oficial");
       return { opened: false, code: "not_an_exception" };
     }
+    const written = lateArrivalCard ? writtenTimes(guestTexts) : null;
+    const time = written ? (!written.doubt && written.times.length === 1 ? written.times[0]! : null) : fact.time;
 
     // late check-out já concedido no card ⇒ não há o que decidir (a IA responde normalmente)
-    if (kind === "late_checkout" && conv.reservation_id) {
+    if (kind === "late_checkout" && !both) {
       const { data: card } = await db
         .from("guest_arrival_status")
         .select("late_checkout_time")
         .eq("reservation_id", conv.reservation_id)
         .eq("kind", "checkout")
         .limit(1);
-      if ((card as Array<{ late_checkout_time?: string | null }> | null)?.[0]?.late_checkout_time)
+      if ((card as Array<{ late_checkout_time?: string | null }> | null)?.[0]?.late_checkout_time) {
+        await note(null, "ja_concedido");
         return { opened: false, code: "already_authorized" };
+      }
     }
     // Viradas no mesmo dia (saída: outra entrada; entrada: outra saída), consideradas as listagens gêmeas.
     const { sameDayArrival, sameDayDeparture } = await loadTurnoverFlags(db, conv.property_id, conv.reservation_id ?? null);
     // Só saída tardia, com outro check-in no dia da saída: a saída é pontual; não se abre cartão de aprovação.
     if (kind === "late_checkout" && !both && sameDayArrival === true) {
+      await note(null, "virada_mesmo_dia");
       return { opened: false, code: "same_day_turnover", reason: "Pediu saída tardia, mas há outro check-in no mesmo dia: a saída é pontual no horário oficial." };
     }
 
+    // os dois pedidos juntos seguem num cartão só, como concessão
+    const cardKind: DecisionKind = both ? "operational_concession" : kind;
     const question = buildDecisionQuestion({
-      kind,
+      kind: cardKind,
+      both,
       guestName: conv.guest_name ?? null,
       time,
-      officialCheckout: prop.checkout_time ?? null,
-      officialCheckin: prop.checkin_time ?? null,
+      officialCheckout: official.officialCheckout,
+      officialCheckin: official.officialCheckin,
       sameDayArrival,
       sameDayDeparture,
       internalQuestion: both ? null : input.internalQuestion,
       guestMessage,
-      late: burst.late,
-      early: burst.early,
-      lateArrival: kind === "operational_concession" && !both ? burst.lateArrival : null,
-      officialCheckinMax: prop.checkin_time_max ?? null,
+      lateArrival: lateArrivalCard,
+      officialCheckinMax: official.officialCheckinMax,
     });
-    const lateArrivalCard = kind === "operational_concession" && !both && !!burst.lateArrival;
-    // Pilar 4.4 (01/12/2026): acesso autônomo ⇒ a chegada tardia é orientada pela IA, sem cartão. Só a EXISTÊNCIA de
-    // credencial cadastrada é lida (nunca o valor); leitura incerta ⇒ `unknown` ⇒ segue o cartão (padrão seguro).
-    if (lateArrivalCard) {
-      const method = await (deps.accessMethod
-        ? deps.accessMethod(conv.property_id)
-        : (async () => {
-            const { fetchAccessMethod } = await import("@/lib/guest-ai/data/credentials.server");
-            return fetchAccessMethod({ propertyId: conv.property_id }, { db: db as never });
-          })()
-      ).catch(() => "unknown" as const);
-      if (method === "autonomous") return { opened: false, code: "autonomous_late_arrival" };
-    }
     const options = lateArrivalCard
       ? buildDecisionOptions("operational_concession", null).map((o) =>
           o.id === "approve" ? { ...o, label: "Receber Mais Tarde" } : o,
@@ -333,15 +388,21 @@ export async function openHumanDecision(
       p_property_id: conv.property_id,
       p_conversation_id: input.conversationId,
       p_trigger_message_id: input.triggerMessageId,
-      p_kind: kind,
+      p_kind: cardKind,
       p_question_text: question,
       p_options: options,
     });
     if (error) return { opened: false, code: "error" };
-    const reason = decisionHandoffReason(kind, time);
+    const reason = decisionHandoffReason(cardKind, time);
     const r = (data ?? {}) as { result?: string; id?: string };
-    if (r.result === "opened" && r.id) return { opened: true, id: r.id, kind, reason };
-    if (r.result === "pending_exists" || r.result === "exists") return { opened: false, code: r.result, reason };
+    if (r.result === "opened" && r.id) {
+      await note(cardKind, null);
+      return { opened: true, id: r.id, kind: cardKind, reason };
+    }
+    if (r.result === "pending_exists" || r.result === "exists") {
+      await note(null, "decisao_ja_aberta");
+      return { opened: false, code: r.result, reason };
+    }
     return { opened: false, code: "invalid" };
   } catch {
     return { opened: false, code: "error" };
@@ -466,7 +527,8 @@ export async function deliverAiMessage(p: { conversationId: string; session: str
     .select("id")
     .single();
   if (error || !data?.id) return null;
-  void (async () => {
+  const { runInBackground } = await import("@/lib/background.server");
+  await runInBackground(async () => {
     try {
       const { data: c } = await db
         .from("property_chat_conversations")
@@ -485,7 +547,7 @@ export async function deliverAiMessage(p: { conversationId: string; session: str
     } catch {
       /* push é melhor esforço */
     }
-  })();
+  });
   return String(data.id);
 }
 

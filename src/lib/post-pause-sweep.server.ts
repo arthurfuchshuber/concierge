@@ -194,9 +194,10 @@ interface ResumableConversation {
 }
 
 /**
- * Retoma UMA conversa do Airbnb pela mensagem indicada (varredura e devolução pelo botão). Relê a pausa e a chave da IA
- * no anúncio, descarta a geração não enviada e dispara o mesmo turno do webhook. Devolve `false` quando não é hora ou a
- * IA está desligada; lança quando o descarte falha (sem descarte não há disparo).
+ * Retoma UMA conversa pela mensagem indicada (varredura, só Airbnb; devolução pelo botão, Airbnb e chat do guia). Relê
+ * a pausa e se a IA atende naquele canal (chave do anúncio; ou guia publicado e plano com chat), descarta a geração não
+ * enviada e dispara o turno do canal. Devolve `false` quando não é hora ou a IA está desligada; lança quando o descarte
+ * falha (sem descarte não há disparo) ou o disparo do guia falha.
  */
 async function resumeConversation(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -209,10 +210,14 @@ async function resumeConversation(
   const { resolvePause, shouldReleaseHostTakeover } = await import("@/lib/chat/pause");
   const paused = await resolvePause(db, c.id, c as never);
   if (paused) return false;
+  const guide = await import("@/lib/guide-turn.server");
+  const onGuide = guide.isGuideSession(c.guest_session_id);
+  const guideProp = onGuide ? await guide.openGuideProperty(db, c.property_id) : null;
+  if (onGuide && !guideProp) return false;
   const { data: prop } = await db.from("properties").select("name, owner_id").eq("id", c.property_id).maybeSingle();
-  const { data: listing } = await db.from("property_listing_raw_data").select("airbnb_ai_enabled").eq("property_id", c.property_id);
+  const { data: listing } = onGuide ? { data: null } : await db.from("property_listing_raw_data").select("airbnb_ai_enabled").eq("property_id", c.property_id);
   const aiOn = ((listing ?? []) as Array<{ airbnb_ai_enabled: boolean | null }>).some((l) => l.airbnb_ai_enabled === true);
-  if (!prop || !aiOn) return false;
+  if (!prop || (!aiOn && !onGuide)) return false;
   if (shouldReleaseHostTakeover(c as never, paused)) {
     await db.from("property_chat_conversations").update({ status: "ai" }).eq("id", c.id).eq("status", "assigned").is("assigned_to", null);
   }
@@ -237,6 +242,21 @@ async function resumeConversation(
     .eq("trigger_message_id", plan.triggerId);
   if (Array.isArray(left) && left.length > 0) throw new Error("suggestion_still_there");
 
+  if (guideProp) {
+    const sent = await guide.dispatchGuideResume(
+      db,
+      {
+        conversationId: c.id,
+        messageId: plan.triggerId,
+        prop: guideProp,
+        guestName: c.guest_name,
+        guestMessage: (trig as { content?: string | null }).content ?? "",
+      },
+      deps.env,
+    );
+    if (!sent) throw new Error("dispatch_failed");
+    return true;
+  }
   const turn = {
     convId: c.id,
     threadId,
@@ -324,7 +344,7 @@ export type ReleaseResume = "resumed" | "not_eligible" | "failed";
 /**
  * A equipe devolveu a conversa à IA: se a última fala é do hóspede e ficou sem resposta, a IA assume agora, lendo a
  * conversa inteira. Chamar SÓ depois de a devolução estar gravada e só por quem fez a transição. Relê tudo do banco.
- * Nunca lança: uma falha aqui não desfaz a devolução. Hoje só o Airbnb (o chat do guia não tem turno próprio).
+ * Nunca lança: uma falha aqui não desfaz a devolução. Vale para o Airbnb e o chat do guia; WhatsApp está em espera.
  */
 export async function resumeAfterRelease(conversationId: string, deps: SweepDeps = {}): Promise<ReleaseResume> {
   try {
@@ -352,7 +372,9 @@ async function tryResume(conversationId: string, deps: SweepDeps, mayWait: boole
   if (convErr) throw new Error("conversation_read_failed");
   const c = conv as ResumableConversation | null;
   // alguém voltou a falar, assumiu ou encerrou depois do clique ⇒ não é mais da IA
-  if (!c || c.status !== "ai" || !(c.guest_session_id ?? "").startsWith("airbnb:")) return "not_eligible";
+  if (!c || c.status !== "ai") return "not_eligible";
+  const { isGuideSession } = await import("@/lib/guide-turn.server");
+  if (!(c.guest_session_id ?? "").startsWith("airbnb:") && !isGuideSession(c.guest_session_id)) return "not_eligible";
   const { data: msgs, error: msgsErr } = await db
     .from("property_chat_messages")
     .select("id, role, sender_type, created_at, is_internal_note")

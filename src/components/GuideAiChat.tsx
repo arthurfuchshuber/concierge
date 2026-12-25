@@ -13,6 +13,7 @@ import { metaPixelTrackCustom } from "@/lib/meta-pixel";
 import { translateMessage } from "@/lib/translate.functions";
 import { detectLanguage, userLanguage } from "@/lib/lang-detect";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
+import { closeTurn, laterCursor, mergeServerMessages, nextPageSince, restoreCursor, sinceParam, type ServerMsg } from "@/lib/guide-chat-sync";
 import { COMPOSER_FIELD, COMPOSER_INPUT } from "@/components/chat/composer-styles";
 
 type Msg = {
@@ -120,23 +121,24 @@ function getSessionId(slug: string): string {
   }
 }
 
-function loadCachedMessages(slug: string): { conversationId?: string; messages: Msg[] } {
+function loadCachedMessages(slug: string): { conversationId?: string; messages: Msg[]; cursor?: string } {
   if (typeof window === "undefined") return { messages: [] };
   try {
     const raw = window.localStorage.getItem(scopeKey("guide-chat-thread", slug));
     if (!raw) return { messages: [] };
-    const parsed = JSON.parse(raw) as { conversationId?: string; messages: Msg[] };
-    return { conversationId: parsed.conversationId, messages: parsed.messages ?? [] };
+    const parsed = JSON.parse(raw) as { conversationId?: string; messages: Msg[]; cursor?: string };
+    const messages = parsed.messages ?? [];
+    return { conversationId: parsed.conversationId, messages, cursor: restoreCursor(parsed.cursor, messages) };
   } catch {
     return { messages: [] };
   }
 }
 
-function saveCachedMessages(slug: string, conversationId: string | undefined, messages: Msg[]) {
+function saveCachedMessages(slug: string, conversationId: string | undefined, messages: Msg[], cursor: string | undefined) {
   try {
     window.localStorage.setItem(
       scopeKey("guide-chat-thread", slug),
-      JSON.stringify({ conversationId, messages: messages.slice(-30) }),
+      JSON.stringify({ conversationId, messages: messages.slice(-30), cursor }),
     );
   } catch {
     // ignore
@@ -402,6 +404,7 @@ export function GuideAiChat({
     const cached = loadCachedMessages(slug);
     setConversationId(cached.conversationId);
     setMessages(cached.messages);
+    cursorRef.current = cached.cursor;
     // Manifestação persiste até o hóspede fechar (X) OU abrir o chat pela primeira vez.
     // Uma vez dispensada, não volta a aparecer (persistente entre sessões).
     let dismissed = false;
@@ -483,7 +486,12 @@ export function GuideAiChat({
   const viewport = useVisualViewport();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
-  const lastFetchedAtRef = useRef<string | undefined>(undefined);
+  /** Até onde as mensagens já foram recebidas, no horário do servidor (ver `guide-chat-sync`). */
+  const cursorRef = useRef<string | undefined>(undefined);
+  /** Ponto de partida quando não há cursor (cache antigo sem horário): só o que chegar a partir de agora. */
+  const sinceOpenRef = useRef<string | undefined>(undefined);
+  /** Ids já recebidos do servidor (inclui as falas do próprio hóspede, que a tela guarda sem id). */
+  const receivedIdsRef = useRef(new Set<string>());
 
   async function uploadGuestAttachment(blob: Blob, opts: { filename: string; mime: string; durationMs?: number }) {
     if (!conversationId) {
@@ -547,7 +555,7 @@ export function GuideAiChat({
       };
       const merged = [...messages, msg];
       setMessages(merged);
-      saveCachedMessages(slug, conversationId, merged);
+      saveCachedMessages(slug, conversationId, merged, cursorRef.current);
     } catch (e) {
       setUploadErr((e as Error).message);
     } finally {
@@ -671,10 +679,10 @@ export function GuideAiChat({
 
     const finishWith = (base: Msg[], convId?: string) => {
       // Mantém as mensagens que o hóspede mandou enquanto a IA respondia.
-      const updated = [...base, ...messagesRef.current.slice(next.length)];
+      const updated = closeTurn(base, messagesRef.current.slice(next.length));
       messagesRef.current = updated;
       setMessages(updated);
-      saveCachedMessages(slug, convId ?? conversationId, updated);
+      saveCachedMessages(slug, convId ?? conversationId, updated, cursorRef.current);
     };
 
     try {
@@ -710,7 +718,6 @@ export function GuideAiChat({
         if (data.conversationId) setConversationId(data.conversationId);
         const content = data.error || data.reply || "Não consegui responder agora.";
         finishWith([...next, { role: "assistant" as const, content }], data.conversationId);
-        lastFetchedAtRef.current = new Date().toISOString();
         return;
       }
 
@@ -759,6 +766,8 @@ export function GuideAiChat({
             if (evt.conversationId) convId = String(evt.conversationId);
             humanModeEvent = !!evt.humanMode;
             acc = String(evt.reply ?? acc);
+            // Conversa sem cursor: a busca começa na mensagem do hóspede, no horário do servidor.
+            cursorRef.current ??= laterCursor(undefined, evt.guestMessageAt as string | null | undefined);
             done = true;
           }
         }
@@ -790,10 +799,6 @@ export function GuideAiChat({
         finishWith([...next, { role: "assistant" as const, content: acc }], convId);
         if (!openRef.current && acc.trim()) setPendingPreview(acc);
       }
-
-      // Advance the polling cursor past the just-persisted user+AI rows so the
-      // next poll doesn't re-append the AI reply we already rendered optimistically.
-      lastFetchedAtRef.current = new Date().toISOString();
     } catch {
       finishWith([...next, { role: "assistant" as const, content: "Sem conexão. Tente novamente." }]);
     } finally {
@@ -814,69 +819,36 @@ export function GuideAiChat({
     let cancelled = false;
     async function poll() {
       try {
-        const params = new URLSearchParams({ conversationId: conversationId!, sessionId });
-        if (lastFetchedAtRef.current) params.set("since", lastFetchedAtRef.current);
-        const res = await fetch(`/api/public/guide-chat?${params.toString()}`);
-        if (!res.ok) return;
-        const data = (await res.json()) as {
-          humanMode?: boolean;
-          messages?: {
-            id: string;
-            role: string;
-            content: string;
-            senderType?: string;
-            createdAt: string;
-            attachment?: AttachmentInfo | null;
-          }[];
-        };
-        if (cancelled) return;
-        if (typeof data.humanMode === "boolean") setHumanMode(data.humanMode);
-        const incoming = (data.messages ?? []).filter(
-          (m) => m.senderType === "human" || (m.senderType === "ai" && lastFetchedAtRef.current), // skip AI backfill on first load
-        );
-        if (incoming.length) {
-          setMessages((prev) => {
-            const seen = new Set(prev.map((p) => p.id).filter(Boolean));
-            // Fallback dedupe for optimistic assistant messages that were appended
-            // without an id (send() pushes `{ role, content }`). Match by content
-            // against the tail so the polled copy of the same reply doesn't duplicate.
-            const recentContents = new Set(
-              prev.slice(-6).filter((p) => !p.id && p.role === "assistant").map((p) => (p.content || "").trim()),
-            );
-            const additions = incoming
-              .filter(
-                (m) =>
-                  !seen.has(m.id) &&
-                  (m.content?.trim() || m.attachment) &&
-                  !(m.senderType === "ai" && recentContents.has((m.content || "").trim())),
-              )
-              .map((m) => ({
-                role: "assistant" as const,
-                content: m.content,
-                id: m.id,
-                createdAt: m.createdAt,
-                senderType: m.senderType,
-                attachment: m.attachment ?? null,
-              }));
-            if (!additions.length) return prev;
-            const merged = [...prev, ...additions];
-            saveCachedMessages(slug, conversationId, merged);
-            if (!openRef.current) {
-              const lastText = additions[additions.length - 1]?.content?.trim();
-              if (lastText) setPendingPreview(lastText);
-            }
-            return merged;
-          });
+        const cursor = cursorRef.current;
+        let since: string | null = cursor ? sinceParam(cursor) : (sinceOpenRef.current ??= new Date().toISOString());
+        // Uma volta por página: só repete quando a página vem cheia.
+        while (since) {
+          const params = new URLSearchParams({ conversationId: conversationId!, sessionId, since });
+          const res = await fetch(`/api/public/guide-chat?${params.toString()}`);
+          if (!res.ok) return;
+          const data = (await res.json()) as {
+            humanMode?: boolean;
+            messages?: ServerMsg<AttachmentInfo>[];
+          };
+          if (cancelled) return;
+          if (typeof data.humanMode === "boolean") setHumanMode(data.humanMode);
+          const incoming = data.messages ?? [];
+          since = nextPageSince(incoming, receivedIdsRef.current);
+          const merge = mergeServerMessages<AttachmentInfo, Msg>(messagesRef.current, incoming);
+          const received = laterCursor(cursorRef.current, incoming.at(-1)?.createdAt);
+          if (!merge.changed && received === cursorRef.current) continue;
+          // Cursor e mensagens andam juntos: o cursor guardado nunca passa do que está na tela.
+          cursorRef.current = received;
+          messagesRef.current = merge.messages;
+          setMessages(merge.messages);
+          saveCachedMessages(slug, conversationId, merge.messages, received);
+          const lastText = merge.added.at(-1)?.content?.trim();
+          if (lastText && !openRef.current) setPendingPreview(lastText);
         }
-        const latest = (data.messages ?? []).at(-1)?.createdAt;
-        if (latest) lastFetchedAtRef.current = latest;
       } catch {
         // ignore transient poll errors
       }
     }
-    // First poll: initialize the cursor to "now" so we don't re-append stale AI
-    // messages already cached in localStorage, but still catch anything newer.
-    if (!lastFetchedAtRef.current) lastFetchedAtRef.current = new Date().toISOString();
     const interval = open || humanMode ? 3000 : 8000;
     poll();
     const t = window.setInterval(poll, interval);

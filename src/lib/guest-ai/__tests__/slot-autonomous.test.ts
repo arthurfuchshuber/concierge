@@ -8,7 +8,7 @@ import { AUTONOMOUS_HANDOFF_REASON, CONTINGENCY_REASON, autonomousPropertyAllowe
 const ON = { GUEST_AI_AUTONOMOUS: "on" };
 const REQ = { surface: "guide_chat" as const, conversationId: "c1", messageId: "m1", expectedOwnerId: "o1" };
 const turn = { propertyId: "p1" };
-const stored = (state: string, result: Record<string, unknown>) => ({ status: "stored", suggestionId: "s1", state, code: null, result: { text: null, handoffNeeded: false, handoffUrgency: null, internalQuestion: null, outcomeKind: "reply", ...result } });
+const stored = (state: string, result: Record<string, unknown>) => ({ status: "stored", suggestionId: "s1", state, code: null, result: { formalChangeRequests: [], text: null, handoffNeeded: false, handoffUrgency: null, internalQuestion: null, outcomeKind: "reply", ...result } });
 
 function deps(over: Record<string, unknown> = {}) {
   return {

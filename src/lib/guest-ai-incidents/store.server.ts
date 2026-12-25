@@ -68,15 +68,34 @@ export async function siblingConversationIds(db: GuestAiDb, scope: ConversationS
 }
 
 export async function loadOpenIncidents(db: GuestAiDb, scope: ConversationScope): Promise<IncidentView[]> {
+  return (await readOpenIncidents(db, scope)) ?? [];
+}
+
+/** O mesmo, mas `null` quando a leitura falhou (quem vai concluir precisa saber a diferença). */
+export async function readOpenIncidents(db: GuestAiDb, scope: ConversationScope): Promise<IncidentView[] | null> {
   try {
     const q = db.from("guest_ai_incidents").select(COLS).eq("status", "open").eq("property_id", scope.propertyId);
     const { data, error } = await (scope.reservationId
       ? q.or(`conversation_id.eq.${scope.id},reservation_id.eq.${scope.reservationId}`)
       : q.eq("conversation_id", scope.id)
     ).order("opened_at", { ascending: true }).limit(20);
-    return error || !Array.isArray(data) ? [] : data.map(view);
+    return error || !Array.isArray(data) ? null : data.map(view);
   } catch {
-    return [];
+    return null;
+  }
+}
+
+/** UMA ocorrência aberta, pelo id e no escopo da conversa ou reserva. `undefined` = não está aberta aqui; `null` = falha. */
+export async function readOpenIncident(db: GuestAiDb, scope: ConversationScope, id: string): Promise<IncidentView | null | undefined> {
+  try {
+    const q = db.from("guest_ai_incidents").select(COLS).eq("id", id).eq("status", "open").eq("property_id", scope.propertyId);
+    const { data, error } = await (scope.reservationId
+      ? q.or(`conversation_id.eq.${scope.id},reservation_id.eq.${scope.reservationId}`)
+      : q.eq("conversation_id", scope.id)
+    ).maybeSingle();
+    return error ? null : data ? view(data) : undefined;
+  } catch {
+    return null;
   }
 }
 
@@ -208,7 +227,7 @@ const ASSUMED_TOPIC: Record<string, string> = {
 };
 
 /** Falha de leitura ≠ ausência de caso: sem isto, a trava deixaria de valer sem ninguém saber. Só código, sem dados. */
-function ownershipUnavailable(step: "decisoes" | "encerramento" | "mensagens" | "turnos" | "conversas"): void {
+function ownershipUnavailable(step: "decisoes" | "encerramento" | "conclusao" | "mensagens" | "turnos" | "conversas"): void {
   console.error("[ia-turno] posse_equipe_indisponivel", `etapa=${step}`);
 }
 
@@ -217,21 +236,23 @@ export interface DecisionCase {
   topic: string;
   kind: string;
   status: "pending" | "assumed";
+  /** Mensagens que abriram as decisões reunidas neste caso. */
+  originMessageIds?: string[];
 }
 
 /**
  * M7.5.24 — decisões cujo assunto está com a equipe: as pendentes e as que uma pessoa ASSUMIU e ainda não terminou.
- * A assumida termina quando a equipe decide outra do mesmo tipo depois dela, ou encerra a conversa depois dela. Nunca
- * por prazo, saída do hóspede ou devolução da conversa à IA.
+ * A assumida termina quando a equipe decide outra do mesmo tipo depois dela, encerra a conversa depois dela ou toca em
+ * "Concluir Chamado" (M7.5.17). Nunca por prazo, saída do hóspede ou devolução da conversa à IA.
  */
 export async function loadDecisionCases(
   db: GuestAiDb,
   conversationIds: readonly string[],
-): Promise<{ cases: DecisionCase[]; available: boolean }> {
+): Promise<{ cases: DecisionCase[]; available: boolean; closuresUnread?: true }> {
   try {
     const { data, error } = await db
       .from("guest_ai_human_decisions")
-      .select("id, kind, status, decided_option_id, decided_at, conversation_id")
+      .select("id, kind, status, decided_option_id, decided_at, conversation_id, trigger_message_id")
       .in("conversation_id", [...conversationIds])
       .in("status", ["pending", "decided"])
       .order("created_at", { ascending: false })
@@ -251,26 +272,68 @@ export async function loadDecisionCases(
       const closed = await closedSince(db, [...new Set(assumed.map((r) => String(r["conversation_id"])))]);
       assumed = assumed.filter((r) => !((closed.get(String(r["conversation_id"])) ?? -Infinity) >= at(r)));
     }
+    let closuresUnread: true | null = null;
+    if (assumed.length) {
+      // concluir vale para o assunto: leva junto as assumidas do mesmo tipo até aquela
+      const done = await concludedDecisionIds(db, assumed.map((r) => String(r["id"])));
+      if (done === null) closuresUnread = true;
+      const until = new Map<string, number>();
+      for (const r of assumed)
+        if (done?.has(String(r["id"]))) until.set(String(r["kind"]), Math.max(until.get(String(r["kind"])) ?? -Infinity, at(r)));
+      assumed = assumed.filter((r) => !((until.get(String(r["kind"])) ?? -Infinity) >= at(r)));
+    }
+    const origin = (from: ReadonlyArray<Record<string, unknown>>) => {
+      const ids = [...new Set(from.map((r) => r["trigger_message_id"]).filter((id): id is string => typeof id === "string"))];
+      return ids.length ? { originMessageIds: ids } : {};
+    };
     const out: DecisionCase[] = pending.map((r) => ({
       id: String(r["id"]),
       kind: String(r["kind"]),
       topic: DECISION_TOPIC[String(r["kind"])] ?? DECISION_TOPIC["general_decision"]!,
       status: "pending" as const,
+      ...origin([r, ...assumed.filter((o) => o["kind"] === r["kind"])]),
     }));
     // um caso por tipo: o mesmo assunto assumido duas vezes (ou de novo pendente) não conta como dois chamados
     for (const r of assumed) {
       const kind = String(r["kind"]);
-      if (!out.some((c) => c.kind === kind)) out.push({ id: String(r["id"]), kind, topic: ASSUMED_TOPIC[kind]!, status: "assumed" });
+      if (!out.some((c) => c.kind === kind)) {
+        const same = assumed.filter((o) => o["kind"] === kind);
+        out.push({ id: String(r["id"]), kind, topic: ASSUMED_TOPIC[kind]!, status: "assumed", ...origin(same) });
+      }
     }
-    return { cases: out.slice(0, 10), available: true };
+    return { cases: out.slice(0, 10), available: true, ...(closuresUnread ? { closuresUnread } : {}) };
   } catch {
     ownershipUnavailable("decisoes");
     return { cases: [], available: false };
   }
 }
 
+/** Tipo e categoria do evento de conclusão. A limpeza diária da trilha só apaga leituras `SERVER_CALL`. */
+export const CASE_CONCLUDED_EVENT = "guest_ai.case_concluded";
+export const CASE_ENTITY = { incident: "guest_ai_incident", decision: "guest_ai_human_decision", problem: "guest_ai_problem" } as const;
+
+/**
+ * Decisões assumidas que a equipe concluiu (M7.5.17). `null` = não foi possível ler: no turno, o assunto segue com a
+ * equipe; na lista e em "Concluir Chamado" (`closuresUnread`), nada é mostrado nem gravado.
+ */
+async function concludedDecisionIds(db: GuestAiDb, ids: readonly string[]): Promise<Set<string> | null> {
+  try {
+    const { data, error } = await db
+      .from("ai_system_events")
+      .select("entity_id")
+      .eq("event_type", CASE_CONCLUDED_EVENT)
+      .eq("entity_type", CASE_ENTITY.decision)
+      .in("entity_id", [...ids]);
+    if (error || !Array.isArray(data)) throw new Error("read_failed");
+    return new Set(data.map((r: { entity_id?: unknown }) => String(r.entity_id)));
+  } catch {
+    ownershipUnavailable("conclusao");
+    return null;
+  }
+}
+
 /** Instante do encerramento pela equipe, por conversa. Falha de leitura ⇒ vazio (o assunto segue com a equipe). */
-async function closedSince(db: GuestAiDb, conversationIds: readonly string[]): Promise<Map<string, number>> {
+export async function closedSince(db: GuestAiDb, conversationIds: readonly string[], onFail?: () => void): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   try {
     const { data, error } = await db.from("property_chat_conversations").select("id, resolved_at").in("id", [...conversationIds]);
@@ -281,6 +344,7 @@ async function closedSince(db: GuestAiDb, conversationIds: readonly string[]): P
     }
   } catch {
     ownershipUnavailable("encerramento");
+    onFail?.();
   }
   return out;
 }
