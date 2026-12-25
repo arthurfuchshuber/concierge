@@ -1,5 +1,5 @@
 # M4.P2 (17/12/2026): CI de testes na `main` e em todo pull request.
-# - testes: a suíte inteira (`vitest run`, ~2 min) numa instalação limpa.
+# - testes: a suíte inteira (`vitest run`, ~2 min) numa instalação limpa e a compilação do app (`vite build`, ~2 min).
 # - testes-banco: a suíte com Postgres real (`vitest.db.config.ts`), com o PostgreSQL 16 do ubuntu-24.04.
 # - conhecimento-pr / conhecimento-main: mantêm `src/generated/system-knowledge.ts` em dia com as fontes (guarda da M4.P6):
 #     * em pull request do próprio repositório, regenera e, se o conteúdo mudou, faz commit no próprio ramo do PR
@@ -224,6 +224,12 @@ jobs:
         run: npm install --no-package-lock --no-save --ignore-scripts --legacy-peer-deps
       - name: Suíte inteira
         run: npx vitest run
+      # 25/12/2026: a suíte passava e o Vite não compilava (módulo só de servidor no pacote do navegador), o que travou a
+      # prévia e a publicação no Lovable. Fica neste job porque `testes` já é check obrigatório da `main`.
+      - name: Compilação no mesmo modo da prévia do Lovable
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: npx vite build --mode development
       - name: O SHA testado ainda é o HEAD do ramo
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref != 'refs/heads/main')
         run: |
