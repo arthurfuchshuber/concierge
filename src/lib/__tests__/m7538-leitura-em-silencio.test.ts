@@ -389,6 +389,8 @@ describe("fronteiras", () => {
   it("a leitura não tem caminho para responder, abrir turno ou chamado, mudar a conversa ou avisar", () => {
     const code = src("src/lib/guest-silent-facts.server.ts").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
     expect(code).not.toMatch(/\.(insert|update|upsert|delete|rpc)\(/);
-    expect(code).not.toMatch(/handoff-alert|handoff\.server|push|requestGuestAiReply|AiTurn|incidents|recordOpsNoAdvance|deliverTo/);
+    expect(code).not.toMatch(/handoff-alert|handoff\.server|push|requestGuestAiReply|AiTurn|incidents|deliverTo/);
+    // M7.5.39: a única gravação própria é a linha de auditoria do card, e só na segunda leitura.
+    expect(code.split("export async function rereadEntry(")[0]).not.toContain("recordOpsNoAdvance");
   });
 });
