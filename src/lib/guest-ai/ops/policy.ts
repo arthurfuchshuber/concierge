@@ -2,7 +2,9 @@
  * GATE G2 · POLÍTICA DETERMINÍSTICA das ações operacionais (pura: sem banco, rede nem relógio; o
  * instante chega por parâmetro). Diretrizes oficiais do titular (06/11/2026), itens 1 a 6:
  *
- *  - conclusão de check-in: o hóspede confirma que ENTROU; só com a estadia em curso (fase `in_stay`,
+ *  - conclusão de check-in: quem julga que o hóspede ENTROU é a IA, pela conversa e pelas etapas de acesso daquele
+ *    imóvel (titular, 24/12/2026: nenhuma frase, sozinha, confirma ou barra). Aqui só se conferem fatos: mensagem do
+ *    hóspede no turno, trecho literal, reserva, card e horário. Só com a estadia em curso (fase `in_stay`,
  *    ou seja, depois do horário oficial de entrada no fuso do imóvel — item 5: nunca antes do dia ou do
  *    horário oficial sem autorização; entrada antecipada não tem fonte de autorização);
  *  - conclusão de check-out: o hóspede confirma que SAIU, no dia da saída (no fuso do imóvel); SAÍDA
@@ -33,10 +35,6 @@ import type {
 } from "./contracts";
 import { MADRUGADA_END_MINUTES } from "./contracts";
 import {
-  accessResolvedCandidate,
-  accessResolvedMarker,
-  accessSupportContext,
-  explicitEntryMarker,
   lexicalGuard,
   pastDepartureMarker,
   sentenceContaining,
@@ -46,8 +44,6 @@ import {
 import { addDaysIso } from "../policy/wall-clock";
 import { detectStaffLateCheckout } from "./late-checkout";
 import { detectStaffEarlyCheckin } from "./early-checkin";
-import { detectGuestArrivalEntry, detectStaffAssistedEntry } from "./assisted-entry";
-import { detectInsideUseEntry } from "./inside-use-entry";
 
 /** Entrada do histórico do turno (mesma origem do prompt; `ref` = id citável, `messageId` = id real). */
 export interface OpsHistoryEntry {
@@ -139,7 +135,8 @@ function checkEvidence(
   input: OpsPolicyInput,
   evidence: readonly string[],
   quote: string | null | undefined,
-  kind: LexicalKind,
+  /** Barreira de palavras da saída e da previsão; `null` na entrada, que é julgamento da IA. */
+  kind: LexicalKind | null,
 ): { code: OpsRefusalCode | null; messageId: string | null; sentence: string | null } {
   if (!quote || !quote.trim()) return { code: "quote_missing", messageId: null, sentence: null };
   const byRef = new Map(input.history.map((e) => [e.ref, e]));
@@ -153,8 +150,7 @@ function checkEvidence(
   for (const e of current) {
     const sentence = sentenceContaining(e.text, quote);
     if (sentence !== null) {
-      const lex = lexicalGuard(sentence, kind);
-      return { code: lex, messageId: e.messageId, sentence };
+      return { code: kind ? lexicalGuard(sentence, kind) : null, messageId: e.messageId, sentence };
     }
   }
   return { code: "quote_not_in_message", messageId: null, sentence: null };
@@ -202,31 +198,6 @@ function localHm(instant: Date, timezone: string): string | null {
   }
 }
 
-/**
- * Acesso destravado ("agora consegui", "abriu"…): só vale como entrada (a) no DIA do check-in no fuso do imóvel
- * (ou na madrugada seguinte, que ainda é a noite da data de entrada) e (b) quando houve suporte de acesso antes
- * (o hóspede relatou dificuldade com senha/cadeado/chave/porta, ou a equipe falou do assunto). Sem isso, é uma
- * frase solta e a política recusa.
- */
-function accessResolvedBlock(
-  input: OpsPolicyInput,
-  evidenceMessageId: string | null,
-): OpsRefusalCode | null {
-  const r = input.reservation;
-  const today = input.timezone ? localDate(input.now, input.timezone) : null;
-  const hm = input.timezone ? localHm(input.now, input.timezone) : null;
-  const inWindow =
-    !!today &&
-    !!r?.checkinDate &&
-    (today === r.checkinDate ||
-      (today === addDaysIso(r.checkinDate, 1) && !!hm && isMadrugada(hm)));
-  if (!inWindow) return "not_checkin_day";
-  const at = input.history.findIndex((e) => e.messageId === evidenceMessageId);
-  const before = at >= 0 ? input.history.slice(0, at) : input.history;
-  const evidenceAt = at >= 0 ? (input.history[at]!.at ?? null) : null;
-  return accessSupportContext(before, evidenceAt) ? null : "access_context_missing";
-}
-
 export function cardBlock(card: OpsCardState | null, now: Date): OpsRefusalCode | null {
   if (!card) return null; // sem linha ⇒ pendente
   if (card.status === "done" || card.status === "no_show" || card.doneAt) return "card_done";
@@ -266,7 +237,7 @@ function evaluateDone(input: OpsPolicyInput, kind: "checkin" | "checkout"): OpsE
     input,
     m.evidence,
     input.decision.milestoneQuote,
-    kind === "checkin" ? "checkin_done" : "checkout_done",
+    kind === "checkin" ? null : "checkout_done",
   );
   let action = (kind === "checkin" ? "checkin_done" : "checkout_done") as OpsAction;
   let proposedDate: string | null = null;
@@ -284,12 +255,6 @@ function evaluateDone(input: OpsPolicyInput, kind: "checkin" | "checkout"): OpsE
   if (res) return fail(res);
   if (!input.cards) return fail("state_unavailable");
   if (kind === "checkin") {
-    // "deu certo"/"consegui" sozinho precisa do suporte de acesso antes; com entrada explícita no mesmo trecho
-    // ("Deu certo, já entrei aqui") o fato já está dito
-    if (ev.sentence && accessResolvedMarker(ev.sentence) && !explicitEntryMarker(ev.sentence)) {
-      const ar = accessResolvedBlock(input, ev.messageId);
-      if (ar) return fail(ar);
-    }
     // item 5: só com a estadia em curso (depois do horário oficial de entrada, no fuso do imóvel), salvo
     // entrada antecipada combinada expressamente pela equipe no chat, no próprio dia da entrada.
     if (input.phase !== "in_stay") {
@@ -428,138 +393,11 @@ function evaluateLateCheckout(input: OpsPolicyInput): OpsEvaluation | null {
   return evaluation("late_checkout", null, cand.messageId, card, proposed);
 }
 
-/**
- * ENTRADA ASSISTIDA PELA EQUIPE (caso Ary, 12/11/2026): chegada declarada pelo hóspede + liberação do acesso por
- * um atendente humano + resposta do hóspede sem dificuldade ⇒ `checkin_done`, sem depender do modelo. `null` =
- * nada a avaliar (sem o ciclo completo, fora do dia da entrada ou card já concluído), para não poluir a
- * auditoria a cada turno.
- */
-function evaluateAssistedEntry(input: OpsPolicyInput): OpsEvaluation | null {
-  const entries = input.history.map((e) => ({
-    messageId: e.messageId,
-    speaker: e.speaker,
-    text: e.text,
-    at: e.at ?? "",
-  }));
-  const cand = detectStaffAssistedEntry(entries, { now: input.now });
-  if (!cand) return null;
-  const card = input.cards ? input.cards.checkin : null;
-  if (card && (card.status === "done" || card.status === "no_show" || card.doneAt)) return null;
-  const r = input.reservation;
-  const today = input.timezone ? localDate(input.now, input.timezone) : null;
-  const hm = input.timezone ? localHm(input.now, input.timezone) : null;
-  const inWindow =
-    !!today &&
-    !!r?.checkinDate &&
-    (today === r.checkinDate || (today === addDaysIso(r.checkinDate, 1) && !!hm && isMadrugada(hm)));
-  if (!inWindow) return null;
-  const fail = (code: OpsRefusalCode) =>
-    evaluation("checkin_done", code, cand.messageId, card, { date: null, time: null });
-  const res = reservationBlock(input);
-  if (res) return fail(res);
-  if (!input.cards) return fail("state_unavailable");
-  if (input.phase !== "in_stay") return fail("not_in_stay");
-  const cb = cardBlock(card, input.now);
-  if (cb) return fail(cb);
-  const team = teamOrNegotiationBlock(input);
-  if (team) return fail(team);
-  return evaluation("checkin_done", null, cand.messageId, card, { date: null, time: null });
-}
-
-/**
- * ACESSO DESTRAVADO DETERMINÍSTICO (caso Carolina, Studio 105, 03/12/2026): a hóspede relatou que não abria o
- * portãozinho, a IA mandou o código e a tag, ela disse "Deu certo" — e o card de entrada ficou pendente porque o
- * modelo respondeu sem declarar o marco. Fato consumado de acesso não depende do modelo: o turno corrente do hóspede
- * com frase de acesso destravado, depois de suporte de acesso (equipe OU IA), no dia da entrada, dá `checkin_done`
- * pelas mesmas travas de sempre (reserva ativa, fase `in_stay` ou entrada antecipada combinada, card pendente).
- * `null` = nada a avaliar (sem candidata, fora do dia ou card já concluído), para não poluir a auditoria.
- */
-function evaluateAccessResolvedEntry(input: OpsPolicyInput): OpsEvaluation | null {
-  const cand = accessResolvedCandidate(input.history);
-  if (!cand) return null;
-  return evaluateGuestStatedEntry(input, cand.messageId, true);
-}
-
-/**
- * CHEGADA AO IMÓVEL = ENTRADA (decisão do titular, 03/12/2026, substitui "chegou não é entrou" para o CARD): aviso de
- * chegada como fato no imóvel ("Chegamos", "Cheguei") segue as mesmas regras da confirmação de entrada. A conversa
- * continua como antes (a IA acolhe e pergunta pelo acesso); só a baixa do card mudou.
- */
-function evaluateGuestArrivalEntry(input: OpsPolicyInput): OpsEvaluation | null {
-  const cand = detectGuestArrivalEntry(input.history);
-  if (!cand) return null;
-  return evaluateGuestStatedEntry(input, cand.messageId, false);
-}
-
-/**
- * USO INTERNO = ENTRADA (M7.5.3, GUEST-OPS-ARRIVAL-02, caso Studio 102): quem relata, como fato presente, o estado
- * de um item que só existe dentro do imóvel está dentro dele. Mesmas travas da chegada dita pelo hóspede.
- */
-function evaluateInsideUseEntry(input: OpsPolicyInput): OpsEvaluation | null {
-  const cand = detectInsideUseEntry(input.history);
-  if (!cand) return null;
-  return evaluateGuestStatedEntry(input, cand.messageId, false);
-}
-
-/** Travas comuns da entrada dita pelo hóspede (acesso destravado ou chegada): `null` = nada a avaliar. */
-function evaluateGuestStatedEntry(
-  input: OpsPolicyInput,
-  messageId: string,
-  needsAccessSupport: boolean,
-): OpsEvaluation | null {
-  const card = input.cards ? input.cards.checkin : null;
-  if (card && (card.status === "done" || card.status === "no_show" || card.doneAt)) return null;
-  const window = accessResolvedBlock(input, messageId);
-  if (window === "not_checkin_day") return null;
-  const fail = (code: OpsRefusalCode) =>
-    evaluation("checkin_done", code, messageId, card, { date: null, time: null });
-  const res = reservationBlock(input);
-  if (res) return fail(res);
-  if (!input.cards) return fail("state_unavailable");
-  if (needsAccessSupport && window) return fail(window);
-  if (input.phase !== "in_stay") {
-    const r = input.reservation;
-    const today = input.timezone ? localDate(input.now, input.timezone) : null;
-    const early =
-      input.phase === "pre_stay" &&
-      !!today &&
-      today === r?.checkinDate &&
-      detectStaffEarlyCheckin(
-        input.history.map((e) => ({ messageId: e.messageId, speaker: e.speaker, text: e.text, at: e.at ?? "" })),
-        { now: input.now },
-      ) !== null;
-    if (!early) return fail("not_in_stay");
-  }
-  const cb = cardBlock(card, input.now);
-  if (cb) return fail(cb);
-  const team = teamOrNegotiationBlock(input);
-  if (team) return fail(team);
-  return evaluation("checkin_done", null, messageId, card, { date: null, time: null });
-}
-
 /** Avalia os sinais operacionais da decisão (v5) e a concessão de late checkout da equipe. */
 export function evaluateOpsSignals(input: OpsPolicyInput): OpsEvaluation[] {
   const out: OpsEvaluation[] = [];
   const m = input.decision.hospitalityMilestone;
   if (m) out.push(evaluateDone(input, m.kind === "checkin_confirmed" ? "checkin" : "checkout"));
-  if (m?.kind !== "checkin_confirmed") {
-    // entrada pelo que aconteceu na conversa (sem o marco do modelo): equipe liberou, acesso destravado, chegada ou
-    // uso interno do imóvel.
-    // Uma ação de entrada por turno: vale a primeira que dá a baixa; sem nenhuma, a primeira recusa vai à auditoria.
-    let refusal: OpsEvaluation | null = null;
-    let applied: OpsEvaluation | null = null;
-    for (const evaluate of [evaluateAssistedEntry, evaluateAccessResolvedEntry, evaluateGuestArrivalEntry, evaluateInsideUseEntry]) {
-      const e = evaluate(input);
-      if (!e) continue;
-      if (e.outcome === "would_apply") {
-        applied = e;
-        break;
-      }
-      refusal ??= e;
-    }
-    const entry = applied ?? refusal;
-    if (entry) out.push(entry);
-  }
   for (const eta of input.decision.guestEtas ?? []) out.push(evaluateEta(input, eta));
   const late = evaluateLateCheckout(input);
   if (late) out.push(late);

@@ -474,6 +474,20 @@ function buildContextData(
         origem: "operacao",
       });
     }
+    // M7.5.25: sem linha no banco não havia `ctx:card_entrada`, e a IA não sabia que a entrada seguia sem registro
+    if (typeof g.stay.entryRecorded === "boolean") {
+      facts.push({
+        id: "ctx:registro_de_entrada",
+        valor: g.stay.entryRecorded
+          ? { entrada_registrada: true }
+          : {
+              entrada_registrada: false,
+              significado: "ninguem_registrou_ainda_que_o_hospede_entrou_na_acomodacao_isso_nao_prova_que_ele_esta_fora",
+              registro_feito_por: "hospitalityMilestone_checkin_confirmed_quando_a_conversa_mostrar_que_ele_entrou_ou_pela_equipe",
+            },
+        origem: "operacao",
+      });
+    }
     const ops = g.stay.internalOps ?? null;
     if (ops) {
       facts.push({
