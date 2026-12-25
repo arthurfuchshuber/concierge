@@ -677,6 +677,14 @@ Testes: `__tests__/ops-chegada-entrada.test.ts`, `__tests__/m75-registro-de-entr
 - Risco aceito e medido: quando a IA não declara, o card fica pendente até outra confirmação. Acompanhar cards de entrada pendentes depois do dia da chegada e baixas antes da entrada real.
 - Saída, previsão de horário e concessões da equipe não mudaram nesta etapa.
 
+## Ocorrência só para problema do imóvel, da operação ou do nosso serviço (M7.5.26, 24/12/2026)
+
+- O leitor de ocorrências (`src/lib/guest-ai-incidents/`) abriu chamado de internet quando a conexão ruim era a do próprio hóspede. Ele não via as mensagens automáticas (link do guia) nem sabia se o hóspede já tinha entrado.
+- Mensagem `system` entra no contexto como SISTEMA, mascarada como as demais, e nunca conta como última fala.
+- A entrada vai em três valores (`EntryState`): `confirmed`, `not_confirmed` (falta de confirmação não prova que está fora) e `unknown` (falha, ausência ou card inconsistente). É contexto, NUNCA trava: o card pode estar errado.
+- A instrução separa imóvel/operação, falha do nosso serviço (categoria guia) e dificuldade só do hóspede (não abre). Hóspede sem conseguir entrar é sempre grave. Sem lista de palavras no código.
+- Abrir ocorrência não é transferência nem pessoa assumindo. O efeito da abertura (`defaultNotify`) não mudou aqui.
+
 ## Previsão de chegada sem veto por palavra (M7.5.31, 25/12/2026)
 Testes: `__tests__/m75-previsao-chegada.test.ts`.
 - Em 45 dias, 8 de 11 previsões de chegada foram vetadas pela lista de palavras, 6 delas claras ("vou chegar perto das 19:00", na mesma frase de uma pergunta). A lista saiu da CHEGADA: quem julga que a fala é uma previsão é a IA. NÃO recriar.
