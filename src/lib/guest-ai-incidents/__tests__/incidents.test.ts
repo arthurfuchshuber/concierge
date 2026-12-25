@@ -186,4 +186,15 @@ describe("incidentes · contexto do leitor (M7.5.26)", () => {
     expect(system).toContain("Só do lado do hóspede");
     expect(system).toContain("não conseguir entrar é sempre ocorrência grave");
   });
+  it("M7.5.8: o leitor sabe que lê antes da resposta; pedir a informação de acesso não é impedimento, e o impedimento segue grave", () => {
+    // com e sem propostas é a mesma instrução
+    for (const proposals of [undefined, { declined: new Set<string>() }]) {
+      const system = String(buildDetectorMessages({ trigger: "guest", entry: "not_confirmed", open: [], recentlyResolved: [], messages: [], ...(proposals ? { proposals } : {}) })[0]!.content);
+      expect(system).toContain("antes de ela ser respondida");
+      expect(system).toContain("fez um pedido de informação, mesmo já na porta");
+      expect(system).toContain("o que ele recebeu não funcionou");
+      expect(system).toContain("já tinha pedido e continua do lado de fora sem a informação");
+      expect(system.indexOf("é sempre ocorrência grave")).toBeLessThan(system.indexOf("antes de ela ser respondida"));
+    }
+  });
 });
