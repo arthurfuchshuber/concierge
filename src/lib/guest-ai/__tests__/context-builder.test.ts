@@ -86,6 +86,13 @@ afterEach(() => {
 });
 
 describe("F1 · GuestContextBuilder — cenários", () => {
+  it("M7.5.25: na estadia, diz se a entrada já foi registrada; antes do horário de entrada, não se aplica", async () => {
+    const recorded = async (rows: unknown[], now: string) =>
+      (await buildGuestContext(guide, deps(makeDb({ guest_arrival_status: rows } as never), now))).stay?.entryRecorded;
+    expect(await recorded([], T.inStay)).toBe(false);
+    expect(await recorded([statusRow({ status: "done", done_at: "2026-11-10T19:00:00Z" })], T.inStay)).toBe(true);
+    expect(await recorded([], T.beforeWindow)).toBeNull();
+  });
   it("conversa vinculada a reserva, estadia em andamento: contexto tipado completo e credenciais autorizadas", async () => {
     const db = makeDb({ property_faqs: [{ id: "f1", property_id: IDS.prop1, question: "Tem piscina?", answer: "Não.", position: 1 }] });
     const ctx = await buildGuestContext(guide, deps(db, T.inStay));
