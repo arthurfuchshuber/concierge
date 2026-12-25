@@ -18,6 +18,22 @@ export type DailyTip = {
   weather?: { tempC: number; label: string; icon: string } | null;
 };
 
+/**
+ * Dica pronta, sem IA (25/12/2026): responde sempre que a geração não acontece (titular sem assinatura ativa, teto do dia
+ * ou falha do modelo). Os motivos dão a MESMA resposta, para o visitante não descobrir a situação do plano do anfitrião.
+ * Não vai para o cache do dia.
+ */
+function curatedTip(lang: z.infer<typeof Input>["lang"], city: string | null): DailyTip {
+  const place = city?.trim();
+  const tips = {
+    pt: { greeting: "Olá!", title: "Um bom dia para explorar", body: `Aproveite o dia para explorar os pontos turísticos e a gastronomia local${place ? ` de ${place}` : ""}!` },
+    en: { greeting: "Hello!", title: "A good day to explore", body: `Take the day to explore the sights and local food${place ? ` in ${place}` : ""}!` },
+    es: { greeting: "¡Hola!", title: "Un buen día para explorar", body: `¡Aprovecha el día para explorar los puntos turísticos y la gastronomía local${place ? ` de ${place}` : ""}!` },
+    fr: { greeting: "Bonjour !", title: "Une belle journée pour explorer", body: `Profitez de la journée pour découvrir les sites et la gastronomie locale${place ? ` à ${place}` : ""} !` },
+  };
+  return { ...tips[lang], weather: null };
+}
+
 async function fetchWeather(lat: number, lng: number): Promise<DailyTip["weather"]> {
   /* Google Weather pelo conector do Maps; Open-Meteo só de reserva (`weather-provider.server.ts`). */
   let now: Awaited<ReturnType<typeof import("@/lib/weather-provider.server").getWeatherNow>>;
@@ -160,14 +176,15 @@ export const getDailyTip = createServerFn({ method: "POST" })
       .eq("billing_paused", false)
       .limit(1)
       .maybeSingle();
-    if (!sub) return null;
+    const fallback = curatedTip(data.lang, prop.city);
+    if (!sub) return fallback;
     // Teto diário: UMA geração paga por imóvel/dia (o resultado vai ao cache),
     // por titular e global baixo — nenhum visitante consegue repetir o gasto.
     if (!allowPaidGuestUse({ scope: "daily-tip", propertyId: prop.id, perProperty: 1, global: 200 })) {
-      return null;
+      return fallback;
     }
     const { allowDailyBudget } = await import("@/lib/public-rate-limit.server");
-    if (!allowDailyBudget(`daily-tip:o:${prop.owner_id}`, 20)) return null;
+    if (!allowDailyBudget(`daily-tip:o:${prop.owner_id}`, 20)) return fallback;
 
     const weather = prop.lat != null && prop.lng != null ? await fetchWeather(Number(prop.lat), Number(prop.lng)) : null;
 
@@ -185,8 +202,8 @@ export const getDailyTip = createServerFn({ method: "POST" })
       });
       content = { ...ai, weather };
     } catch {
-      /* silent — tip generation failure returns null */
-      return null;
+      /* silent — tip generation failure returns the curated tip */
+      return fallback;
     }
 
     await supabaseAdmin
