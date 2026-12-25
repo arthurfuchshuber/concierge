@@ -14,12 +14,21 @@
 --
 -- Reversível: DROP TRIGGER trg_guard_funnel_transitions ON public.guest_arrival_status;
 --             DROP FUNCTION public.guard_funnel_transitions();
--- Rodar inteiro, de uma vez, pelo editor SQL com o papel postgres (dono das demais funções de guarda).
+-- Um único comando (bloco DO), no formato do pacote de aplicação (aplica = confere + registra): ou entra tudo, ou nada.
+-- Papel postgres (dono das demais funções de guarda). Confere antes que as tabelas e a função de autoridade existem.
 
-BEGIN;
-SET LOCAL lock_timeout = '5s';
+DO $h42$
+BEGIN
+  IF to_regclass('public.guest_arrival_status') IS NULL
+     OR to_regclass('public.property_reservations') IS NULL
+     OR to_regclass('public.guide_access_logs') IS NULL
+     OR to_regprocedure('public.can_manage_stay_authorizations(uuid, uuid)') IS NULL THEN
+    RAISE EXCEPTION 'H4.2: tabela ou função de autoridade ausente; nada alterado';
+  END IF;
 
-CREATE OR REPLACE FUNCTION public.guard_funnel_transitions()
+  EXECUTE 'SET LOCAL lock_timeout = ''5s''';
+
+  EXECUTE $f$CREATE OR REPLACE FUNCTION public.guard_funnel_transitions()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public, pg_temp
@@ -84,18 +93,17 @@ BEGIN
 
   RETURN NEW;
 END;
-$fn$;
+$fn$$f$;
 
--- Função de gatilho: ninguém precisa chamá-la; o gatilho dispara sem EXECUTE do usuário.
-REVOKE ALL ON FUNCTION public.guard_funnel_transitions() FROM PUBLIC, anon, authenticated;
+  -- Função de gatilho: ninguém precisa chamá-la; o gatilho dispara sem EXECUTE do usuário.
+  EXECUTE 'REVOKE ALL ON FUNCTION public.guard_funnel_transitions() FROM PUBLIC, anon, authenticated';
 
-DROP TRIGGER IF EXISTS trg_guard_funnel_transitions ON public.guest_arrival_status;
-CREATE TRIGGER trg_guard_funnel_transitions
-  BEFORE INSERT OR UPDATE OR DELETE ON public.guest_arrival_status
-  FOR EACH ROW EXECUTE FUNCTION public.guard_funnel_transitions();
+  EXECUTE 'DROP TRIGGER IF EXISTS trg_guard_funnel_transitions ON public.guest_arrival_status';
+  EXECUTE 'CREATE TRIGGER trg_guard_funnel_transitions BEFORE INSERT OR UPDATE OR DELETE ON public.guest_arrival_status FOR EACH ROW EXECUTE FUNCTION public.guard_funnel_transitions()';
 
-COMMIT;
-
--- Conferência (deve mostrar 1 gatilho habilitado e a função sem SECURITY DEFINER):
-SELECT (SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_guard_funnel_transitions' AND tgenabled = 'O' AND NOT tgisinternal) AS gatilho,
-       (SELECT NOT prosecdef FROM pg_proc WHERE oid = 'public.guard_funnel_transitions()'::regprocedure) AS sem_security_definer;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_guard_funnel_transitions' AND tgenabled = 'O' AND NOT tgisinternal)
+     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.guard_funnel_transitions()'::regprocedure) THEN
+    RAISE EXCEPTION 'H4.2: conferência final falhou; nada alterado';
+  END IF;
+END
+$h42$;

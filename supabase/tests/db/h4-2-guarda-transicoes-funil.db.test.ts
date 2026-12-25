@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ID, P } from "@/lib/__tests__/support/h1-profiles";
-import { affected, as, psql, startDb, stopDb, type Actor } from "./harness";
+import {
+  buildPackage,
+  topLevelStatementCount,
+} from "../../../tools/migrations/pacote-aplicacao.mjs";
+import { affected, as, psql, psqlNotices, startDb, stopDb, type Actor } from "./harness";
 
 /**
  * H4.2: guarda `guard_funnel_transitions` em `guest_arrival_status` (migration 20261225120000, NÃO aplicada em
@@ -463,4 +467,54 @@ describe("H4.2 · mutantes (cada regra tem um teste que a mata)", () => {
       }
     });
   }
+});
+
+describe("H4.2 · pacote de aplicação (aplica = confere + registra, um único comando)", () => {
+  const REG = `SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version = '20261225120000'`;
+  const TRG = `SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_guard_funnel_transitions' AND NOT tgisinternal`;
+  const pacote = () => buildPackage(FILE).sql;
+  const falha = (sql: string) => {
+    try {
+      psql(sql);
+      return "";
+    } catch (e) {
+      return (e as Error).message;
+    }
+  };
+  it("a migration é um comando só e o pacote é montado sem recusa", () => {
+    expect(topLevelStatementCount(MIGRATION)).toBe(1);
+    expect(() => buildPackage(FILE)).not.toThrow();
+  });
+  it("aplica, registra e dispara o guarda; de novo: já registrada, nada executa", () => {
+    uninstall();
+    psql(`CREATE SCHEMA IF NOT EXISTS supabase_migrations;
+      CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (version text PRIMARY KEY, statements text[], name text, created_by text, idempotency_key text UNIQUE, rollback text[]);`);
+    try {
+      expect(psql(TRG)).toBe("0");
+      expect(psqlNotices(pacote())).toMatch(/20261225120000 aplicada e registrada/);
+      expect(psql(REG)).toBe("1");
+      expect(psql(TRG)).toBe("1");
+      expect(run(viewer, upd(R.DONE, "status = 'pending'"))).toBe(
+        "Sem permissão para desfazer esta etapa.",
+      );
+      expect(psqlNotices(pacote())).toMatch(/já registrada e compatível/);
+      expect(psql(REG)).toBe("1");
+    } finally {
+      psql(`DELETE FROM supabase_migrations.schema_migrations WHERE version = '20261225120000'`);
+      uninstall();
+      install();
+    }
+  });
+  it("tabela de vínculo ausente: aborta tudo, sem gatilho e sem registro", () => {
+    uninstall();
+    psql(`ALTER TABLE public.guide_access_logs RENAME TO guide_access_logs_x`);
+    try {
+      expect(falha(pacote())).toMatch(/H4\.2: tabela ou função de autoridade ausente/);
+      expect(psql(TRG)).toBe("0");
+      expect(psql(REG)).toBe("0");
+    } finally {
+      psql(`ALTER TABLE public.guide_access_logs_x RENAME TO guide_access_logs`);
+      install();
+    }
+  });
 });

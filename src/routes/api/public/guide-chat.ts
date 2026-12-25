@@ -265,6 +265,14 @@ async function runGuideChat(
     });
 
     if (humanoNoComando) {
+      // M7.5.38: a IA segue calada, mas lê entrada e saída no que o hóspede escreve.
+      const { readGuestFactsInSilence } = await import("@/lib/guest-silent-facts.server");
+      await readGuestFactsInSilence(supabaseAdmin, {
+        surface: "guide_chat",
+        conversationId,
+        messageId: guestMsg?.id,
+        expectedOwnerId: prop.owner_id ? String(prop.owner_id) : null,
+      });
       return new Response(
         JSON.stringify({ conversationId, reply: "", handoff: true, humanMode: true, guestMessageAt }),
         { status: 200, headers: { "Content-Type": "application/json" } },
