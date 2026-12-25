@@ -44,6 +44,18 @@ import type { OwnershipLoad } from "@/lib/guest-ai/data/conversation-ownership.s
 import { CONV, ctx, currentRef, history, turn, v6, silence } from "./helpers/b23-chain";
 import { fakeProvider, okJson } from "./helpers/turn-provider";
 
+// teto do turno: o real em todos os testes; só o da barra no meio das consultas o aumenta (e devolve no fim)
+const ceilingMock = vi.hoisted(() => ({ usd: null as number | null }));
+vi.mock("@/lib/guest-ai/turn/contracts", async (load) => {
+  const real = await load<typeof import("@/lib/guest-ai/turn/contracts")>();
+  return {
+    ...real,
+    get TURN_MAX_COST_USD() {
+      return ceilingMock.usd ?? real.TURN_MAX_COST_USD;
+    },
+  };
+});
+
 const ON = {};
 const REQ = {
   surface: "guide_chat" as const,
@@ -1335,6 +1347,49 @@ describe("o teto nunca cala a IA (25/12/2026)", () => {
     expect(seen.map((s) => s.spec.id)).toEqual([GUEST_AI_RESERVE_MODEL, GUEST_AI_RESERVE_MODEL]);
     // o gasto da 1ª tentativa continua na conta do turno
     expect(d.store.only().result!.gateway.costUsd).toBeGreaterThan(0);
+  });
+
+  // Com o teto real (US$ 1) o Astra nem recebe consultas: duas chamadas com o roteiro mínimo já não cabem. O caminho
+  // existe para quando o teto, o preço ou o tamanho do roteiro mudarem.
+  it("Astra barrado DEPOIS de uma consulta ⇒ o principal refaz a consulta, responde com ela e o gasto fica na conta", async () => {
+    ceilingMock.usd = 2;
+    try {
+      const ask = (inputTokens: number): ProviderOutcome => ({
+        kind: "ok",
+        text: "",
+        finishReason: "tool_calls",
+        toolCalls: [
+          { id: "c_dist", name: "calculate_property_distance", arguments: JSON.stringify({ destination_address_or_coords: "Rodoviária de Foz do Iguaçu" }) },
+        ],
+        usage: { inputTokens, outputTokens: 100, totalTokens: inputTokens + 100 },
+        requestId: "r-tool",
+      });
+      // a 1ª chamada (Astra, US$ 10 por milhão) gasta US$ 1,70 de US$ 2: a resposta final dele já não cabe
+      const { p, seen } = capture((n) => (n === 1 ? ask(170_000) : n === 2 ? ask(900) : okJson(v6())));
+      const d = deps(p, {
+        env: { ...ON, GUEST_AI_MODEL: GUEST_AI_DEFAULT_MODEL },
+        loadPropertyOrigin: async () => ({ origin: { lat: -25.5, lng: -54.5 }, city: "Foz do Iguaçu", region: "PR", country: "BR" }) as never,
+        toolHttp: async () => ({
+          ok: true,
+          status: 200,
+          json: async () => [{ originIndex: 0, destinationIndex: 0, condition: "ROUTE_EXISTS", distanceMeters: 4_200, duration: "600s" }],
+        }),
+      });
+      const r = await generateGuestAiTurn(REQ, d);
+      expect(r).toMatchObject({ status: "stored", state: "available" });
+      expect(seen.map((s) => s.spec.id)).toEqual([GUEST_AI_DEFAULT_MODEL, GUEST_AI_RESERVE_MODEL, GUEST_AI_RESERVE_MODEL]);
+      // o principal recomeça do pedido original, sem sobra da rodada do Astra, e recebe UM resultado: o da consulta dele
+      const results = (i: number) => seen[i]!.messages.filter((m) => m.role === "tool").map((m) => llmMessageText(m.content));
+      expect(results(1)).toEqual([]);
+      expect(results(2)).toHaveLength(1);
+      expect(results(2)[0]).toContain("4200");
+      const g = d.store.only().result!.gateway;
+      expect(g.modelId).toBe(GUEST_AI_RESERVE_MODEL);
+      expect(g.costUsd).toBeGreaterThan(1.7); // o gasto do Astra não some
+      expect(g.costUsd).toBeLessThan(2); // e o teto continua valendo para o turno inteiro
+    } finally {
+      ceilingMock.usd = null;
+    }
   });
 });
 
