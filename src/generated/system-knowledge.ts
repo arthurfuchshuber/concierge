@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T22:34:42.045Z";
+export const GENERATED_AT = "2026-12-25T22:46:53.864Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -787,6 +787,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/permissions/AreaGate.tsx",
     "audience": [],
     "content_hash": "f5a072be47e2e09fbb90667c37bb02ca"
+  },
+  {
+    "doc_key": "rule:ArrivalInstructionsRead",
+    "kind": "rule",
+    "title": "Regra — ArrivalInstructionsRead",
+    "content": "M7.5.32 (parte 2) · INSTRUÇÃO DE ENTRADA SEM SENHA (exceção nominal e confinada à B1, parecer do GPT de 25/12/2026).\n\nLê `lock_instructions`, `gate_instructions` e os códigos reais do imóvel SÓ DENTRO desta função, remove os códigos por\nigualdade e pelo filtro de estrutura (`sanitizeArrivalInstruction`) e devolve APENAS o texto higienizado ou o motivo da\nretenção. O texto original nunca sai daqui: nem retorno, nem log, nem erro. Falha de leitura ou dúvida ⇒ retido.\nEntra DESLIGADA: só com `GUEST_AI_ARRIVAL_INSTRUCTIONS=on` (chave que só o titular cria). Não emite nem usa\n`CredentialGrant` e não libera credencial: a senha segue só pelo marcador e na janela de 24 h (D9).",
+    "source_path": "src/lib/guest-ai/data/credentials.server.ts",
+    "audience": [],
+    "content_hash": "8d46805d132826659bbd2d00aa9f49df"
   },
   {
     "doc_key": "rule:arrivalProcedurePairProblem",
@@ -8907,6 +8916,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "acc3989aa06415f564063a0b30042fee"
   },
   {
+    "doc_key": "rule:silentBurstStart",
+    "kind": "rule",
+    "title": "Regra — silentBurstStart",
+    "content": "Primeira fala do conjunto, contado para trás a partir da mensagem que disparou a leitura. `null` ⇒ ela não está no\nhistórico carregado como fala do hóspede (atrasado ou incompleto): sem essa prova, uma fala antiga passaria por atual.",
+    "source_path": "src/lib/guest-silent-facts.ts",
+    "audience": [],
+    "content_hash": "56ee8a1c046d21ead416cd7478d41aad"
+  },
+  {
     "doc_key": "rule:SimplesOption",
     "kind": "rule",
     "title": "Regra — SimplesOption",
@@ -11598,7 +11616,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "972f348f0f0257f73fb0bf4e8b6fcdc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:6312",
+    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:6505",
     "kind": "rule",
     "title": "Regra em builder.server.ts",
     "content": "F2-B: `\"skip\"` = avalia a D9 (decisão e motivo) mas NUNCA busca credenciais — nem revalida\npara entrega, nem emite grant. Usado pelo Orchestrator (o modelo nunca recebe credenciais).\nPadrão `\"fetch\"` preserva o comportamento F1.",
@@ -11677,6 +11695,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/airbnb-thread.server.ts",
     "audience": [],
     "content_hash": "621e3f5400e5f8e30890b3e314598964"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/data/arrival-instruction-sanitize.ts:0",
+    "kind": "rule",
+    "title": "Regra em arrival-instruction-sanitize.ts",
+    "content": "M7.5.32 (parte 2) · INSTRUÇÃO DE ENTRADA SEM SENHA (PURO).\n\nTitular (25/12/2026): a IA lê a instrução cadastrada da porta e do portão e conduz o hóspede com ela, mesmo sem\ncódigo; a senha continua só pelo marcador e na janela de 24 h (D9). Parecer do GPT (25/12): exceção NOMINAL à B1,\nconfinada a `credentials.server.ts`; falha fechada; remoção por IGUALDADE de todos os códigos reais do imóvel além do\nfiltro por estrutura; sem prova de que nada sobrou, o texto inteiro é retido (e a equipe é consultada pelo roteiro).\n\nEste módulo é puro: recebe o texto e os códigos reais, devolve só o texto higienizado ou o motivo da retenção. Nunca\ndevolve, registra nem lança com o texto original, e nunca guarda nenhum código fora da chamada.",
+    "source_path": "src/lib/guest-ai/data/arrival-instruction-sanitize.ts",
+    "audience": [],
+    "content_hash": "b620be8579f4e75e485ed3e4ad8c27b6"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/data/cancellation-terms.server.ts:1846",
@@ -12831,7 +12858,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "22a338b1d24a2e66105ca72a74f5acd0"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:11169",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:11341",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Prazo de cancelamento SEM CUSTO desta reserva, calculado pelo sistema (playbook de cancelamento,\n10/11/2026). `unknown` = modalidade não comprovada (nunca presumir).",
@@ -12840,7 +12867,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4958c454fc15429ed287bba46f4c3b7e"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:12682",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:12854",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Ocupação do calendário do imóvel (reservas confirmadas de outros hóspedes e bloqueios manuais), só datas,\nsem PII (11/11/2026, caso Gleison). Ausente/`unavailable` ⇒ a IA não presume disponibilidade.",
@@ -12849,7 +12876,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e8fd6ebde44fe10ec893d5f4b3edeb2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:12975",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13147",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.5.7.1 (17/12/2026): outras reservas confirmadas do MESMO hóspede (mesma conta, origem e id no canal): só a\nanterior imediata, a próxima e as sobreposições. Ausente/`null` = não se aplica; `unavailable` = leitura falhou\n(nunca \"não há outra reserva\"). Contexto, não autoridade: a IA atende só a reserva da conversa e a D9 não muda.",
@@ -12858,7 +12885,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c2684820509242c9163b7594b457b3df"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:13434",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13606",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.5.7.2 A4 (17/12/2026): estado do pedido de alteração feito na plataforma para ESTA reserva (só pelo id da\nreserva na plataforma). Ausente = não se aplica; `unavailable` = leitura falhou (nunca \"nenhum pedido\").\nContexto: não autoriza nem diz que alterar é possível (Pilar 4.5).",
@@ -12867,7 +12894,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76b379f774605114d737683c5f436a53"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:13846",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:14018",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.6.4-F1: valores comerciais AUTORIZADOS pelo código (taxas), só com a chave GUEST_AI_MONETARY ligada. Ausente = chave\ndesligada (nada muda). Presente com `authorized: []` = a leitura rodou e não há valor autorizado (ou falhou): o\nvalidador recebe lista vazia e bloqueia qualquer valor. Os objetos NÃO podem ser clonados (a prova é a identidade).",
@@ -12876,7 +12903,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b5135f5f067a4e633ca25fdf27771276"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:14957",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:15129",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",

@@ -2420,6 +2420,31 @@ export const runMarkNoShow = createServerOnlyFn(async (data: ReturnType<typeof p
       }
     }
 
+    // Já marcado como "Não compareceu": repetir a ação dá certo, mas nunca troca quem marcou nem quando.
+    // Só completa o identificador que faltava, para o card não reaparecer pelo outro lado.
+    const keys = [data.logId && `log_id.eq.${data.logId}`, data.reservationId && `reservation_id.eq.${data.reservationId}`].filter(Boolean);
+    const { data: marked, error: markedErr } = await context.supabase
+      .from("guest_arrival_status")
+      .select("id, log_id, reservation_id")
+      .eq("kind", "checkin")
+      .eq("status", "no_show")
+      .or(keys.join(","))
+      .limit(1);
+    if (markedErr) throw new Error(markedErr.message);
+    const already = marked?.[0];
+    if (already) {
+      const missing = {
+        ...(!already.log_id && data.logId ? { log_id: data.logId } : {}),
+        ...(!already.reservation_id && data.reservationId ? { reservation_id: data.reservationId } : {}),
+      };
+      if (Object.keys(missing).length) {
+        const { error } = await context.supabase.from("guest_arrival_status").update(missing).eq("id", already.id);
+        // 23505: o outro lado da estadia já tem a própria linha; a marca original continua valendo.
+        if (error && error.code !== "23505") throw new Error(error.message);
+      }
+      return { ok: true };
+    }
+
     const nowIso = new Date().toISOString();
     // IMPORTANTE: NÃO gravar done_at aqui. Vários lugares do sistema tratam
     // "done_at preenchido" como sinônimo de "check-in de verdade aconteceu"

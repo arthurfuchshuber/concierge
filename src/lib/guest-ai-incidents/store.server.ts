@@ -99,6 +99,20 @@ export async function readOpenIncident(db: GuestAiDb, scope: ConversationScope, 
   }
 }
 
+/** M7.5.34: quantas ocorrências a conversa/reserva já teve, em qualquer estado. `null` = leitura falhou (dúvida = não pede avaliação). */
+export async function countStayIncidents(db: GuestAiDb, scope: ConversationScope): Promise<number | null> {
+  try {
+    const q = db.from("guest_ai_incidents").select("id").eq("property_id", scope.propertyId);
+    const { data, error } = await (scope.reservationId
+      ? q.or(`conversation_id.eq.${scope.id},reservation_id.eq.${scope.reservationId}`)
+      : q.eq("conversation_id", scope.id)
+    ).limit(20);
+    return error || !Array.isArray(data) ? null : data.length;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadRecentlyResolved(db: GuestAiDb, scope: ConversationScope, nowMs: number): Promise<IncidentView[]> {
   try {
     const since = new Date(nowMs - INCIDENT_RECENT_RESOLVED_HOURS * 3_600_000).toISOString();
