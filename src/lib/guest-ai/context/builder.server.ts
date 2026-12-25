@@ -101,6 +101,8 @@ export interface BuilderDeps {
   /** Dados da consulta do Airbnb (evento `inquiry`); ausente ⇒ leitura real. */
   fetchInquiryDetails?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<InquiryDetails | null>;
   fetchOpenIncidents?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<IncidentView[]>;
+  /** M7.5.34: ocorrências já registradas na estadia, em qualquer estado; `null` = leitura falhou. */
+  fetchStayIncidentCount?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<number | null>;
   /** Teste: liga a leitura dos problemas transferidos (padrão: `PROBLEM_CASES_READ`). */
   readProblemCases?: boolean;
   fetchAccessMethod?: (turn: ValidatedTurn, deps: { db: GuestAiDb }) => Promise<AccessMethod>;
@@ -350,6 +352,20 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
   } catch {
     incidents = [];
   }
+  // M7.5.34: só o FATO de ter havido ocorrência na estadia (mesmo resolvida); a IA lê no histórico a queixa sem registro.
+  let stayIncidents: { registered: number } | null = null;
+  if (turn.reservationId && (phase === "in_stay" || phase === "post_checkout")) {
+    try {
+      const n = deps.fetchStayIncidentCount
+        ? await deps.fetchStayIncidentCount(turn, db)
+        : await (await import("@/lib/guest-ai-incidents/store.server")).countStayIncidents(db, {
+            id: turn.conversationId, propertyId: turn.propertyId, reservationId: turn.reservationId, guestName: turn.guestName,
+          });
+      stayIncidents = n === null ? null : { registered: n };
+    } catch {
+      stayIncidents = null;
+    }
+  }
   // Decisões com a equipe (pendentes ou assumidas): assunto aberto, nunca silêncio da conversa (15/11/2026; M7.5.24).
   let decisionCases: DecisionCase[] = [];
   let problemCases: ProblemCase[] = [];
@@ -448,6 +464,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     phase,
     now: timeAnchor(nowIso, timezone),
     inquiry: state.exists ? null : inquiry,
+    stayIncidents,
     stay: state.exists
       ? {
           reservationId: String(state.reservationId),
