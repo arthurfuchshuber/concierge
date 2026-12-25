@@ -16,6 +16,7 @@ import {
   TOOL_MAX_CALLS_PER_TURN,
   TOOL_RESULT_MAX_CHARS,
   TOOL_TIMEOUT_MS,
+  webSearchFitsTime,
   type ExternalHttp,
   type GuestToolContext,
   type MapsHttp,
@@ -167,6 +168,8 @@ async function runOne(
   const args = tool.parse(raw);
   if (args === null) return done(errorResult("argumentos_invalidos"));
 
+  // M7.5.36: a busca web guarda tempo para uma geração completa; sem tempo, volta como indisponível (nada sai à rede).
+  if (call.name === "search_web" && !webSearchFitsTime(deps.remainingMs())) return done(errorResult("tempo_esgotado"));
   const budget = Math.min(TOOL_TIMEOUT_MS, Math.floor(deps.remainingMs()));
   if (budget <= 0 || deps.signal.aborted) return done(errorResult("tempo_esgotado"));
 

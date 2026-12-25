@@ -268,6 +268,8 @@ export interface GuestContext {
   inquiry?: InquiryDetails | null;
   /** Ocorrências registradas na estadia (qualquer estado, mesmo resolvidas); `null`/ausente = não lido ou sem reserva. */
   stayIncidents?: { registered: number } | null;
+  /** M7.5.36: fatos internos do imóvel (última limpeza com baixa, outra estadia depois); `null`/ausente = sem fato (nunca "não houve"). */
+  careFacts?: { lastCleaningDay: string; otherConfirmedReservationAfter: boolean } | null;
   stay: {
     reservationId: string;
     phase: StayPhase;

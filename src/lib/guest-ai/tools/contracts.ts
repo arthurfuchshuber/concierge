@@ -182,6 +182,18 @@ export interface GuestTool<A> {
 
 /** Prazo máximo de cada ferramenta (10/11/2026: 4 s; antes 6 s). Vale para todas as ferramentas de consulta. */
 export const TOOL_TIMEOUT_MS = 4_000;
+
+/**
+ * M7.5.36 (25/12/2026): a busca web só RODA se, depois da reserva da resposta final que já existe
+ * (`TURN_FINAL_CALL_RESERVE_MS`, 6 s), ainda sobrarem esta reserva extra (completando ~30 s para uma geração
+ * completa) e a janela da própria busca. Sem tempo, conduz com o que tem e não diz que pesquisou.
+ */
+export const WEB_SEARCH_EXTRA_RESERVE_MS = 24_000;
+export const WEB_SEARCH_MIN_WINDOW_MS = 6_000;
+/** Pura: o prazo restante (já sem a reserva da final) comporta a busca mais uma geração completa? */
+export function webSearchFitsTime(remainingAfterFinalReserveMs: number): boolean {
+  return Number.isFinite(remainingAfterFinalReserveMs) && remainingAfterFinalReserveMs - WEB_SEARCH_EXTRA_RESERVE_MS >= WEB_SEARCH_MIN_WINDOW_MS;
+}
 /** Teto de chamadas da MESMA ferramenta num turno (custo de provedor previsível; excedente = `limite_atingido`). */
 export const TOOL_MAX_CALLS_PER_TURN = 3;
 /** Teto do JSON de cada resultado levado de volta ao modelo (protege o orçamento do turno). */
