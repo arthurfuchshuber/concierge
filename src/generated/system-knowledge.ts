@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T23:48:06.409Z";
+export const GENERATED_AT = "2026-12-25T00:34:25.121Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -276,15 +276,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "01d444953dcf5e7fce254d2e3265a71b"
   },
   {
-    "doc_key": "rule:ACCESS_CHECK_ENTRY",
-    "kind": "rule",
-    "title": "Regra — ACCESS_CHECK_ENTRY",
-    "content": "Pergunta NOSSA sobre o acesso (\"Conseguiram abrir tranquilamente?\", \"Deu certo com a senha?\", \"Conseguiu\nentrar?\"): frase com \"?\" que pergunta se entraram/abriram (ou \"deu certo\"/\"funcionou\" com o assunto de acesso\nna mesma frase; \"conseguiu ver a senha?\" NÃO é pergunta de entrada). M7.5.3 (GUEST-OPS-ARRIVAL-01, caso D., 11/12/2026): a\nIA perguntou se tinham conseguido abrir e a hóspede respondeu \"Conseguimos, obrigada\"; sem dificuldade relatada\nantes, a política recusava (`access_context_missing`).",
-    "source_path": "src/lib/guest-ai/ops/lexical.ts",
-    "audience": [],
-    "content_hash": "a333ee4f05209ecc5dd0cca337dea6be"
-  },
-  {
     "doc_key": "rule:ACCESS_EXISTENCE_COLUMNS",
     "kind": "rule",
     "title": "Regra — ACCESS_EXISTENCE_COLUMNS",
@@ -301,15 +292,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/property-credentials.ts",
     "audience": [],
     "content_hash": "03ebc393292bf3ea367f90114500bf07"
-  },
-  {
-    "doc_key": "rule:ACCESS_RESOLVED",
-    "kind": "rule",
-    "title": "Regra — ACCESS_RESOLVED",
-    "content": "Relato, como fato consumado, de que o acesso ao imóvel destravou (\"agora consegui\", \"abriu\", \"deu certo\",\n\"já peguei a chave\"). Só vale como entrada com suporte de acesso antes (`accessSupportContext`) e no dia do\ncheck-in (`policy.ts`).",
-    "source_path": "src/lib/guest-ai/ops/lexical.ts",
-    "audience": [],
-    "content_hash": "ed4061957b2bf5fb03281b7b46f5b2a2"
   },
   {
     "doc_key": "rule:ACCESS_WORDS",
@@ -346,33 +328,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/credentials.server.ts",
     "audience": [],
     "content_hash": "d623a947a44a9288483454f77d8483bc"
-  },
-  {
-    "doc_key": "rule:accessResolvedBlock",
-    "kind": "rule",
-    "title": "Regra — accessResolvedBlock",
-    "content": "Acesso destravado (\"agora consegui\", \"abriu\"…): só vale como entrada (a) no DIA do check-in no fuso do imóvel\n(ou na madrugada seguinte, que ainda é a noite da data de entrada) e (b) quando houve suporte de acesso antes\n(o hóspede relatou dificuldade com senha/cadeado/chave/porta, ou a equipe falou do assunto). Sem isso, é uma\nfrase solta e a política recusa.",
-    "source_path": "src/lib/guest-ai/ops/policy.ts",
-    "audience": [],
-    "content_hash": "87849a87be139dd96b23623003b5c286"
-  },
-  {
-    "doc_key": "rule:accessResolvedCandidate",
-    "kind": "rule",
-    "title": "Regra — accessResolvedCandidate",
-    "content": "ACESSO DESTRAVADO SEM O MODELO (caso Carolina, Studio 105, 03/12/2026): no turno corrente do hóspede (as\nmensagens dele depois da última fala de outro falante), a mensagem mais recente com uma frase de acesso\ndestravado (\"deu certo\", \"consegui\", \"abriu\") que passa na barreira léxica de entrada, sem relato de dificuldade\nDEPOIS dela no mesmo turno, e com suporte de acesso antes (`accessSupportContext`). Só detecta: dia, fase,\nreserva e card são da política (`ops/policy.ts`). `null` = não há candidata.",
-    "source_path": "src/lib/guest-ai/ops/lexical.ts",
-    "audience": [],
-    "content_hash": "362c0acd731eced42e869c921722baf0"
-  },
-  {
-    "doc_key": "rule:accessSupportContext",
-    "kind": "rule",
-    "title": "Regra — accessSupportContext",
-    "content": "Houve suporte de acesso antes da mensagem de evidência? (a) A evidência responde à nossa pergunta de acesso\n(`answersAccessCheck`, M7.5.3); ou (b) nas 12 mensagens anteriores (até 6 h antes, quando há\nhorário): o HÓSPEDE relatou dificuldade (senha errada, não funcionou, não abre…) E o assunto é acesso (senha,\ncadeado, cofre, chave, porta…) no que ele, a equipe ou a IA disseram. Saudação da equipe ou da IA com o código, sem\ndificuldade relatada, não é suporte.",
-    "source_path": "src/lib/guest-ai/ops/lexical.ts",
-    "audience": [],
-    "content_hash": "91229a48bd7597199d0a828c709fa45a"
   },
   {
     "doc_key": "rule:ACCOMMODATION_CHECK",
@@ -670,15 +625,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/poi-engagement.functions.ts",
     "audience": [],
     "content_hash": "6e78be7b621d9875b05a143c7548bf43"
-  },
-  {
-    "doc_key": "rule:answersAccessCheck",
-    "kind": "rule",
-    "title": "Regra — answersAccessCheck",
-    "content": "A mensagem de evidência é a RESPOSTA do hóspede à nossa pergunta de acesso? A última fala de outro falante antes\ndela (equipe ou IA) é uma pergunta de acesso, feita até 6 h antes, e entre as duas só há mensagens do hóspede,\nnenhuma com dificuldade de acesso. Vínculo direto: afirmativa solta, sem a pergunta logo antes, não conta.",
-    "source_path": "src/lib/guest-ai/ops/lexical.ts",
-    "audience": [],
-    "content_hash": "5c5613959b7afc7b81fd126adf308fab"
   },
   {
     "doc_key": "rule:anyWindowOpenNow",
@@ -2661,15 +2607,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "91fbced06d88fb0d07245c67c9d9726b"
   },
   {
-    "doc_key": "rule:detectGuestArrivalEntry",
-    "kind": "rule",
-    "title": "Regra — detectGuestArrivalEntry",
-    "content": "CHEGADA AO IMÓVEL = ENTRADA (decisão do titular, 03/12/2026): \"Chegamos\", \"Cheguei\", \"Acabamos de chegar\" — dito\ncomo fato, no imóvel (nunca aeroporto, cidade, a caminho, plano ou negação) — confirma o check-in pelas MESMAS\ntravas da confirmação de entrada (dia da entrada, depois do horário oficial ou entrada antecipada combinada pela\nequipe, reserva ativa, card pendente; `ops/policy.ts`). Aqui só a detecção: no turno corrente do hóspede (as\nmensagens dele depois da última fala de outro falante), a mensagem de chegada mais recente sem dificuldade, dúvida\nou negação nela nem depois dela. `null` = nenhuma.",
-    "source_path": "src/lib/guest-ai/ops/assisted-entry.ts",
-    "audience": [],
-    "content_hash": "a8683c8f9ec51c5037d156f5393d8730"
-  },
-  {
     "doc_key": "rule:detectStaffLateCheckout",
     "kind": "rule",
     "title": "Regra — detectStaffLateCheckout",
@@ -3102,24 +3039,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "40d1f8ff9c3906240f7df78ead374be0"
   },
   {
-    "doc_key": "rule:evaluateAccessResolvedEntry",
-    "kind": "rule",
-    "title": "Regra — evaluateAccessResolvedEntry",
-    "content": "ACESSO DESTRAVADO DETERMINÍSTICO (caso Carolina, Studio 105, 03/12/2026): a hóspede relatou que não abria o\nportãozinho, a IA mandou o código e a tag, ela disse \"Deu certo\" — e o card de entrada ficou pendente porque o\nmodelo respondeu sem declarar o marco. Fato consumado de acesso não depende do modelo: o turno corrente do hóspede\ncom frase de acesso destravado, depois de suporte de acesso (equipe OU IA), no dia da entrada, dá `checkin_done`\npelas mesmas travas de sempre (reserva ativa, fase `in_stay` ou entrada antecipada combinada, card pendente).\n`null` = nada a avaliar (sem candidata, fora do dia ou card já concluído), para não poluir a auditoria.",
-    "source_path": "src/lib/guest-ai/ops/policy.ts",
-    "audience": [],
-    "content_hash": "72038d4104b840887fddf4780db2cb07"
-  },
-  {
-    "doc_key": "rule:evaluateAssistedEntry",
-    "kind": "rule",
-    "title": "Regra — evaluateAssistedEntry",
-    "content": "ENTRADA ASSISTIDA PELA EQUIPE (caso Ary, 12/11/2026): chegada declarada pelo hóspede + liberação do acesso por\num atendente humano + resposta do hóspede sem dificuldade ⇒ `checkin_done`, sem depender do modelo. `null` =\nnada a avaliar (sem o ciclo completo, fora do dia da entrada ou card já concluído), para não poluir a\nauditoria a cada turno.",
-    "source_path": "src/lib/guest-ai/ops/policy.ts",
-    "audience": [],
-    "content_hash": "2e19cbb5127393189318712e84c53c76"
-  },
-  {
     "doc_key": "rule:evaluateCaseGate",
     "kind": "rule",
     "title": "Regra — evaluateCaseGate",
@@ -3127,15 +3046,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/policy/engine.ts",
     "audience": [],
     "content_hash": "bf4397a2b338aa38422482862226d9de"
-  },
-  {
-    "doc_key": "rule:evaluateGuestArrivalEntry",
-    "kind": "rule",
-    "title": "Regra — evaluateGuestArrivalEntry",
-    "content": "CHEGADA AO IMÓVEL = ENTRADA (decisão do titular, 03/12/2026, substitui \"chegou não é entrou\" para o CARD): aviso de\nchegada como fato no imóvel (\"Chegamos\", \"Cheguei\") segue as mesmas regras da confirmação de entrada. A conversa\ncontinua como antes (a IA acolhe e pergunta pelo acesso); só a baixa do card mudou.",
-    "source_path": "src/lib/guest-ai/ops/policy.ts",
-    "audience": [],
-    "content_hash": "d16f8c76dcc7433085473bbc75a5708f"
   },
   {
     "doc_key": "rule:evaluatePausedDecision",
@@ -3181,15 +3091,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/certificate.ts",
     "audience": [],
     "content_hash": "21c73be43d9412a4f1e5117be05655a2"
-  },
-  {
-    "doc_key": "rule:EXPLICIT_ENTRY",
-    "kind": "rule",
-    "title": "Regra — EXPLICIT_ENTRY",
-    "content": "ENTRADA EXPLÍCITA (\"já entrei\", \"entramos\", \"estou instalado\"): o próprio trecho já diz que a pessoa está\ndentro do imóvel, então não precisa provar suporte de acesso anterior. Caso de 19/11/2026: \"Deu certo, já entrei\naqui\" foi recusado (`access_context_missing`) só porque \"deu certo\" pedia a prova do suporte.",
-    "source_path": "src/lib/guest-ai/ops/lexical.ts",
-    "audience": [],
-    "content_hash": "2d9bac4c3302c995b37ed31b8c7925b9"
   },
   {
     "doc_key": "rule:explicitHostConfirmation",
@@ -5719,6 +5620,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/ops-extractor.server.ts",
     "audience": [],
     "content_hash": "92925546e06a5c10e3e408a3ef5108c8"
+  },
+  {
+    "doc_key": "rule:OPS_EXTRACTOR_MAX_MESSAGES",
+    "kind": "rule",
+    "title": "Regra — OPS_EXTRACTOR_MAX_MESSAGES",
+    "content": "Mensagens recentes que SEMPRE vão ao extrator. As anteriores entram também, enquanto couberem no teto de tamanho\n(M7.5.25): quem julga a entrada precisa das etapas de acesso ditas antes, que podem estar fora das últimas 14.",
+    "source_path": "src/lib/guest-ai/turn/ops-extractor.server.ts",
+    "audience": [],
+    "content_hash": "273719dceae4b9963eb15c5c8dc4e6e1"
   },
   {
     "doc_key": "rule:OPS_MODES",
@@ -11643,15 +11553,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ea914672649a5413b17bdc35d252ea77"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/ops/assisted-entry.ts:0",
-    "kind": "rule",
-    "title": "Regra em assisted-entry.ts",
-    "content": "ENTRADA ASSISTIDA PELA EQUIPE (puro: sem banco, rede nem relógio). Caso Ary (12/11/2026).\n\nO hóspede avisou que chegou ao imóvel (\"acabamos de chegar\"), um atendente HUMANO liberou o acesso no chat\n(\"Aberto\", \"podem seguir com as demais orientações\") e o hóspede respondeu sem relatar problema (\"Perfeito\",\n\"muito obrigado por tudo\"). Ninguém escreveu \"entramos\", mas a entrada está consumada: é o mesmo fato que o\nmarco checkin_confirmed, só que distribuído em três mensagens. Este detector não depende do modelo: roda na\npolítica em todo turno, como a concessão de late checkout da equipe.\n\nTravas (na dúvida, null): chegada declarada como fato e no imóvel (nada de aeroporto, bairro, a caminho);\nliberação vinda da equipe (`speaker = team`) DEPOIS da chegada e em até 90 min; toda mensagem do hóspede depois\nda última liberação sem pergunta, negação, dificuldade ou problema; ao menos uma resposta dele depois dela.\nDia do check-in, card pendente e reserva ativa ficam com `policy.ts`.",
-    "source_path": "src/lib/guest-ai/ops/assisted-entry.ts",
-    "audience": [],
-    "content_hash": "1833f7e4dcc6d19e2e3472ac7876fb47"
-  },
-  {
     "doc_key": "rule:src/lib/guest-ai/ops/deferred-maintenance.ts:0",
     "kind": "rule",
     "title": "Regra em deferred-maintenance.ts",
@@ -11679,15 +11580,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "27bb64c598a29e62c9d9bcc0f3fbb211"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/ops/inside-use-entry.ts:0",
-    "kind": "rule",
-    "title": "Regra em inside-use-entry.ts",
-    "content": "USO INTERNO DO IMÓVEL = ENTRADA (M7.5.3, GUEST-OPS-ARRIVAL-02; puro: sem banco, rede nem relógio).\n\nCaso Studio 102 (registrado pelo titular): às 02:57 da madrugada da entrada, a hóspede, já dentro do imóvel,\nreclamou do sofá-cama com foto. A IA respondeu, mas o leitor se absteve (`reader_abstain_not_entry`) e o card de\ncheck-in ficou pendente. Quem relata, como fato presente, o estado de um item que só existe DENTRO do imóvel (o\nsofá-cama está afundado, o chuveiro não esquenta, faltou toalha) está dentro dele.\n\nMatriz de evidência (parecer do GPT de 16/12; na dúvida, `null`):\n - FORTE: entrada dita com todas as letras (\"já entramos\", \"estou dentro\", \"estamos instalados\"), sem negação,\n pergunta, futuro ou dúvida (mesma barreira léxica da entrada).\n - FORTE: frase afirmativa (sem \"?\") com item interno + estado observado (\"não liga\", \"quebrado\", \"afundado\",\n \"faltando\", \"está sem água\"…), no turno corrente do hóspede. \"Está\"/\"tem\" sozinhos não bastam (descrevem\n o anúncio tanto quanto o que se vê).\n - INSUFICIENTE: pergunta sobre item (\"o sofá é de casal?\"), plano/futuro/condição (\"quando chegar vou ver o\n chuveiro\"), referência ao anúncio ou às fotos (\"vi nas fotos que o sofá…\"), passado de outra estadia (\"da outra\n vez\", \"ontem\"), frase que fala de acesso (senha, porta, chave: é assunto da entrada, não do uso interno) e\n dificuldade de acesso no turno, salvo a do ponto A abaixo.\n - Ponto A (parecer do GPT, 1ª rodada): \"Entramos, mas o portão da garagem não abre\" reconhece a entrada e mantém\n o problema como fato à parte.…",
-    "source_path": "src/lib/guest-ai/ops/inside-use-entry.ts",
-    "audience": [],
-    "content_hash": "cbb5b51873e64bb2b50d2d426538ec1b"
-  },
-  {
     "doc_key": "rule:src/lib/guest-ai/ops/late-checkout.ts:0",
     "kind": "rule",
     "title": "Regra em late-checkout.ts",
@@ -11709,10 +11601,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/ops/policy.ts:0",
     "kind": "rule",
     "title": "Regra em policy.ts",
-    "content": "GATE G2 · POLÍTICA DETERMINÍSTICA das ações operacionais (pura: sem banco, rede nem relógio; o\ninstante chega por parâmetro). Diretrizes oficiais do titular (06/11/2026), itens 1 a 6:\n\n - conclusão de check-in: o hóspede confirma que ENTROU; só com a estadia em curso (fase `in_stay`,\n ou seja, depois do horário oficial de entrada no fuso do imóvel — item 5: nunca antes do dia ou do\n horário oficial sem autorização; entrada antecipada não tem fonte de autorização);\n - conclusão de check-out: o hóspede confirma que SAIU, no dia da saída (no fuso do imóvel); SAÍDA\n ANTECIPADA (item 3): antes da data final, com a estadia em curso, só com fato consumado explícito\n (\"já saí\", \"deixei as chaves\") ⇒ `early_departure`, card de saída puxado para HOJE;\n - previsão de horário: só para a data do próprio card, dentro dos limites oficiais do imóvel (D-G2-5),\n nunca sobre previsão da equipe; MADRUGADA (item 1): chegada entre 00:00 e 05:00 pertence à noite da\n data de entrada (nunca \"amanhã\"); janela que atravessa a meia-noite (ex.: 15:00–02:00) é respeitada;\n - item 6: chamado aberto, atendente atribuído, equipe no comando, problema ou negociação ⇒ nada;\n - LATE CHECKOUT (G2c, item 3 da diretriz definitiva): concessão expressa de um atendente HUMANO no chat\n (`ops/late-checkout.ts`) ⇒ registro no card de saída com autoria do atendente; pedido do hóspede nunca\n é autorização. As travas do item 6 não se aplicam: a decisão é da própria equipe.\n\nCada sinal do modelo vira UMA avaliação (`would_apply` ou `refused` com motivo fechado). Sem sinal,\nnenhuma avaliação.…",
+    "content": "GATE G2 · POLÍTICA DETERMINÍSTICA das ações operacionais (pura: sem banco, rede nem relógio; o\ninstante chega por parâmetro). Diretrizes oficiais do titular (06/11/2026), itens 1 a 6:\n\n - conclusão de check-in: quem julga que o hóspede ENTROU é a IA, pela conversa e pelas etapas de acesso daquele\n imóvel (titular, 24/12/2026: nenhuma frase, sozinha, confirma ou barra). Aqui só se conferem fatos: mensagem do\n hóspede no turno, trecho literal, reserva, card e horário.…",
     "source_path": "src/lib/guest-ai/ops/policy.ts",
     "audience": [],
-    "content_hash": "220ad0b90bcd73516b221a6add1960c6"
+    "content_hash": "0435447528bb91e2b72825b86439a54d"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/presence-evidence.ts:0",
@@ -12348,10 +12240,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/turn/ops-extractor.server.ts:0",
     "kind": "rule",
     "title": "Regra em ops-extractor.server.ts",
-    "content": "BASTIDORES · extrator dos sinais operacionais (08/11/2026).\n\nPor que existe: até aqui os sinais das ações nos cards (marco de entrada/saída e previsão de horário) só\nnasciam da MESMA chamada que escreve a resposta ao hóspede. Quando essa chamada estourava o prazo (Titular\nlento com o contexto inteiro da estadia), a leitura de \"vamos sair por volta das 9:00\" se perdia junto e nada\nacontecia no card. Em produção: zero ações desde a criação da tabela de auditoria.\n\nAgora os bastidores são um trabalho PRÓPRIO, ligado à mesma geração mas independente dela:\n - modelo Reserva (`google/gemini-3.8-flash`), rápido e barato, com raciocínio `low`;\n - contexto mínimo: só as últimas mensagens da conversa (texto varrido pelo `SECRET_SCRUBBER`), datas da\n reserva, fase e \"agora\" no fuso do imóvel — nada de dossiê, anúncio, reviews ou credenciais;\n - roda em paralelo com a resposta e NÃO depende dela dar certo;\n - devolve só o formato que a política determinística já conhece (`hospitalityMilestone`, `milestoneQuote`,\n `guestEtas`). Quem decide se algo acontece continua sendo `ops/policy.ts` (evidência do hóspede no turno\n corrente, trecho literal, barreira léxica, datas e limites oficiais) — na dúvida, recusa.\n\nNunca lança: qualquer falha (prazo, rede, JSON inválido, orçamento) vira `null` (sem sinal).",
+    "content": "BASTIDORES · extrator dos sinais operacionais (08/11/2026).\n\nPor que existe: até aqui os sinais das ações nos cards (marco de entrada/saída e previsão de horário) só\nnasciam da MESMA chamada que escreve a resposta ao hóspede. Quando essa chamada estourava o prazo (Titular\nlento com o contexto inteiro da estadia), a leitura de \"vamos sair por volta das 9:00\" se perdia junto e nada\nacontecia no card. Em produção: zero ações desde a criação da tabela de auditoria.\n\nAgora os bastidores são um trabalho PRÓPRIO, ligado à mesma geração mas independente dela:\n - modelo Reserva (`google/gemini-3.8-flash`), rápido e barato, com raciocínio `low`;\n - contexto mínimo: só as últimas mensagens da conversa (texto varrido pelo `SECRET_SCRUBBER`), datas da\n reserva, fase e \"agora\" no fuso do imóvel — nada de dossiê, anúncio, reviews ou credenciais;\n - roda em paralelo com a resposta e NÃO depende dela dar certo;\n - devolve só o formato que a política determinística já conhece (`hospitalityMilestone`, `milestoneQuote`,\n `guestEtas`). Quem decide se algo acontece continua sendo `ops/policy.ts` (evidência do hóspede no turno\n corrente, trecho literal, datas e limites oficiais) — na dúvida, recusa. Se houve ENTRADA, quem julga é a IA.\n\nNunca lança: qualquer falha (prazo, rede, JSON inválido, orçamento) vira `null` (sem sinal).",
     "source_path": "src/lib/guest-ai/turn/ops-extractor.server.ts",
     "audience": [],
-    "content_hash": "8f4ad04aa1b4556c1e605931fe140646"
+    "content_hash": "429e8400963fb19c6e397a63148c58ec"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn/presence-reader.server.ts:0",
@@ -12372,7 +12264,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4958c454fc15429ed287bba46f4c3b7e"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:12100",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:12253",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Ocupação do calendário do imóvel (reservas confirmadas de outros hóspedes e bloqueios manuais), só datas,\nsem PII (11/11/2026, caso Gleison). Ausente/`unavailable` ⇒ a IA não presume disponibilidade.",
@@ -12381,7 +12273,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e8fd6ebde44fe10ec893d5f4b3edeb2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:12393",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:12546",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.5.7.1 (17/12/2026): outras reservas confirmadas do MESMO hóspede (mesma conta, origem e id no canal): só a\nanterior imediata, a próxima e as sobreposições. Ausente/`null` = não se aplica; `unavailable` = leitura falhou\n(nunca \"não há outra reserva\"). Contexto, não autoridade: a IA atende só a reserva da conversa e a D9 não muda.",
@@ -12390,7 +12282,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c2684820509242c9163b7594b457b3df"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:12852",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13005",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.5.7.2 A4 (17/12/2026): estado do pedido de alteração feito na plataforma para ESTA reserva (só pelo id da\nreserva na plataforma). Ausente = não se aplica; `unavailable` = leitura falhou (nunca \"nenhum pedido\").\nContexto: não autoriza nem diz que alterar é possível (Pilar 4.5).",
@@ -12399,7 +12291,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76b379f774605114d737683c5f436a53"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:13264",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13417",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.6.4-F1: valores comerciais AUTORIZADOS pelo código (taxas), só com a chave GUEST_AI_MONETARY ligada. Ausente = chave\ndesligada (nada muda). Presente com `authorized: []` = a leitura rodou e não há valor autorizado (ou falhou): o\nvalidador recebe lista vazia e bloqueia qualquer valor. Os objetos NÃO podem ser clonados (a prova é a identidade).",
@@ -12408,7 +12300,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b5135f5f067a4e633ca25fdf27771276"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:14038",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:14191",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
