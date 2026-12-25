@@ -3,8 +3,8 @@
  * calendário. A leitura por palavras (`accusedClauses`) deixa de julgar sentido: ela só acusa, e a declaração, pedida na
  * nova tentativa que já existe, é o que pode desfazer a acusação.
  *
- * SEM CONSUMIDOR: nada no turno chama este módulo. Ligar depende de parecer e da autorização do titular, porque a
- * resposta estruturada da IA ganha uma chave. Desenho: M7.5.20 no ROADMAP-MESTRE.
+ * Só com a chave `GUEST_AI_STAY_CLAIMS` ligada (autorizada pelo titular em 25/12/2026, desligada por padrão) e só na nova
+ * tentativa que segue uma acusação; a primeira tentativa e todos os outros turnos ficam idênticos.
  *
  * Regras:
  *  - só duas afirmações: `free` (disse que está livre, ofereceu ou sugeriu) e `occupied` (disse que não dá);
@@ -96,14 +96,19 @@ function takenNights(claim: StayClaim, occ: CollisionCalendar): string[] {
   return nights;
 }
 
-/** Confere a resposta com a declaração. `claims: null` = ausente ou inválida. Sem calendário não há o que conferir. */
+/**
+ * `wholePeriod`: acusar também as noites do meio do período escrito. DESLIGADO no turno: na medição em sombra de
+ * 25/12/2026 (654 respostas) só acusou respostas corretas. O período declarado `free` é conferido noite a noite sempre.
+ *
+ * Confere a resposta com a declaração. `claims: null` = ausente ou inválida. Sem calendário não há o que conferir. */
 export function checkStayClaims(
   reply: string,
   claims: readonly StayClaim[] | null,
   occ: CollisionCalendar | null | undefined,
+  { wholePeriod = false }: { wholePeriod?: boolean } = {},
 ): StayClaimsCheck {
   if (!occ) return { ok: true, unexplained: [], offeredOccupied: [], cleared: [] };
-  const accused = accusedClauses(reply, occ, true);
+  const accused = accusedClauses(reply, occ, wholePeriod);
   const text = flat(reply);
   const accusedText = accused.map((a) => flat(a.clause));
   const list = claims ?? [];

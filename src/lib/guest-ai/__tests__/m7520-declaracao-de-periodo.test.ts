@@ -109,14 +109,15 @@ describe("a declaração não serve de salvo-conduto", () => {
 });
 
 describe("período oferecido: todas as noites", () => {
-  it("noite ocupada no meio, com o dia da saída livre, era invisível e agora é acusada", () => {
+  it("noite ocupada no meio, com o dia da saída livre, só é acusada com wholePeriod, desligado no turno", () => {
     for (const reply of [
       "Pode reservar de 27/12 a 30/12.",
       "Pode reservar com entrada em 27/12 e saída em 30/12.",
       "Pode reservar com entrada em 27/12, e o check-out é no dia 30.",
     ]) {
+      expect(checkStayClaims(reply, null, MIDDLE).ok).toBe(true);
       expect(findCalendarCollisions(reply, MIDDLE)).toEqual([]);
-      expect(checkStayClaims(reply, null, MIDDLE)).toMatchObject({
+      expect(checkStayClaims(reply, null, MIDDLE, { wholePeriod: true })).toMatchObject({
         ok: false,
         unexplained: [D(28)],
       });
@@ -164,13 +165,8 @@ describe("limites", () => {
   });
   it("aviso na mesma oração acusada não vale: a nova tentativa precisa separá-lo", () => {
     const reply = "De 27/12 a 30/12 o estúdio está com noites reservadas.";
-    expect(
-      checkStayClaims(
-        reply,
-        [claim("occupied", D(28), D(29), "está com noites reservadas")],
-        MIDDLE,
-      ).ok,
-    ).toBe(false);
+    const inside = [claim("occupied", D(28), D(29), "está com noites reservadas")];
+    expect(checkStayClaims(reply, inside, MIDDLE, { wholePeriod: true }).ok).toBe(false);
   });
   it("reserva consecutiva do mesmo hóspede e linha repetida da própria reserva não são de terceiro", () => {
     const base = build([row("a", D(28), D(30))]);
@@ -194,7 +190,9 @@ describe("limites", () => {
   it("sem calendário não há o que conferir; fora do que foi consultado, nada se afirma", () => {
     expect(checkStayClaims(REAL, null, null).ok).toBe(true);
     const far = claim("free", "2027-06-01", "2027-06-03", "de 1 a 3 de junho");
-    expect(checkStayClaims("Temos de 1 a 3 de junho.", [far], MIDDLE).ok).toBe(true);
+    expect(
+      checkStayClaims("Temos de 1 a 3 de junho.", [far], MIDDLE, { wholePeriod: true }).ok,
+    ).toBe(true);
   });
   it("declaração falsa sem nenhuma acusação não derruba uma resposta boa", () => {
     expect(

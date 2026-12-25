@@ -774,3 +774,10 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 - Uma tentativa por pendência, reservada (`claimSystemEvent`) ANTES de descartar a geração anterior e de disparar, e nunca com outra geração da conversa em andamento. D9 negada não gasta a vez. Não trocar a ordem: `guest_ai_release_unsent_turn` apaga geração pronta sem conferir se foi enviada.
 - A reserva é o marco da barreira: falas da IA até o instante dela não barram (`ownRepliesUntil`). O turno relê a reserva no banco (`readCredentialResume`); disparo sem reserva não ganha a exceção.
 - Não encerra o chamado (M7.5.17). Funciona com a chave da UX-8 ligada ou desligada.
+
+## Declaração das noites na nova tentativa (M7.5.20 parte 2, 25/12/2026 — `GUEST_AI_STAY_CLAIMS`, desligada)
+- `validation/stay-claims.ts`. A leitura por palavras (`text_calendar_collision`) continua acusando na 1ª tentativa, como sempre. Com a chave ligada (só `on` exato), a nova tentativa que segue a acusação pede `stayClaims` (`free` ou `occupied`, entrada, saída, trecho literal) e o código confere cada noite no calendário. Sem acusação, prompt e contrato são os mesmos byte a byte.
+- `free` com uma noite de terceiro no período barra. `occupied` só desfaz a noite que o calendário confirma, com o aviso escrito FORA da oração acusada. Ausente, malformada ou falsa não isenta: a recusa final segue para a equipe, nunca para o silêncio.
+- Declaração válida NÃO é prova de disponibilidade. Limite conhecido, com teste: se a IA oferece numa frase, avisa noutra e declara só o aviso, a resposta contraditória passa. Por isso o rastro traz `noite_explicada:tN=data`.
+- `wholePeriod` (acusar também as noites do meio do período) fica desligado: na medição em sombra (654 respostas) só acusou respostas corretas. Religar exige caso real.
+- Não ampliar para outros imóveis nem acrescentar palavras à lista: outra acomodação é do registro de unidades.
