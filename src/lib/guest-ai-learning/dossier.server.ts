@@ -13,6 +13,7 @@
  *
  * Nunca lança: falha vira código no resultado.
  */
+import { writeAuditLog } from "@/lib/audit-log.server";
 import { logSystemEvent } from "@/lib/audit/events.server";
 import { ACCESS_EXISTENCE_COLUMNS } from "@/lib/guest-ai/data/projections";
 import type { PlaybookEntry } from "@/lib/playbook-build";
@@ -191,11 +192,12 @@ export async function applyDossierUpdates(admin: Admin, input: DossierApplyInput
         canal: input.channel ?? null,
         origem: origin,
       };
-      try {
-        await admin.from("audit_logs").insert({ action: DOSSIER_EVENT, entity_type: "property", entity_id: input.propertyId, user_id: input.userId, metadata });
-      } catch {
-        /* auditoria nunca derruba a gravação */
-      }
+      // Gravador central (M5.2): confere a recusa do banco e nunca derruba a gravação.
+      await writeAuditLog(
+        "dossie",
+        { action: DOSSIER_EVENT, table_name: "property", record_id: input.propertyId, user_id: input.userId, metadata },
+        admin as never,
+      );
       await logSystemEvent(admin as never, {
         tenantId: (row["owner_id"] as string | null) ?? null,
         userId: input.userId,
