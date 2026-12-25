@@ -886,7 +886,7 @@ export function findCalendarCollisions(
     if (altNames.some((re) => re.test(clause))) continue;
     // M7.5.20: explicação da mecânica das noites com as datas da PRÓPRIA hóspede (verbo subordinado, sem compromisso)
     if (isGuestDateExplanation(clause, occ.today, new Set((occ.mentionedDates ?? []).map((d) => d.date)))) continue;
-    const hits = new Set<string>();
+    let hits: string[] = [];
     for (const m of clause.matchAll(DATE_MENTION)) {
       const day = Number(m[1] ?? m[3] ?? m[5]);
       const monthRaw = m[2] ?? m[4] ?? (m[6] ? String(MONTHS.indexOf(m[6]) + 1) : null);
@@ -895,16 +895,16 @@ export function findCalendarCollisions(
       const before = clause.slice(0, m.index ?? 0);
       const start = periodStartBefore(before, date, occ.today);
       if (start && isOwnReservation(start, date)) {
-        hits.delete(start); // "26/12 a 29/12": a entrada já lida faz parte da mesma citação
+        hits = hits.filter((h) => h !== start); // "26/12 a 29/12": a entrada já lida faz parte da mesma citação
         continue;
       }
       if (EXIT_BEFORE.test(before)) {
         const last = addDays(date, -1);
-        if (taken(last)) hits.add(last);
+        if (taken(last)) hits.push(last);
       } else if (taken(date)) {
         const isExit = start !== null || EXIT_LINKED.test(before);
-        if (!isExit) hits.add(date);
-        else for (let d = start ?? entryBeforeExit(before, date) ?? addDays(date, -1); d < date; d = addDays(d, 1)) if (taken(d)) hits.add(d);
+        if (!isExit) hits.push(date);
+        else for (let d = start ?? entryBeforeExit(before, date) ?? addDays(date, -1); d < date; d = addDays(d, 1)) if (taken(d)) hits.push(d);
       }
     }
     const describes = declared.size > 0 && onlyDescribes(clause);
