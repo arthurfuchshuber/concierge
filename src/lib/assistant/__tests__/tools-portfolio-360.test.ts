@@ -240,7 +240,7 @@ describe("panorama_geral_operacao", () => {
     expect(out.limpezas).toEqual({ aguardando: 0, emAndamento: 1, concluidas: 1 });
     expect(out.ocupacaoGlobalPct).toBe(33.33); // 1 noite ocupada (p1) de 3 imóveis
     expect(out.pendenciasAbertas).toEqual({ total: 4, manutencao: 3, altaPrioridade: 2 });
-    expect(out.topManutencao.map((t) => [t.imovel, t.abertas])).toEqual([
+    expect(out.topManutencao!.map((t) => [t.imovel, t.abertas])).toEqual([
       ["Studio 101", 2],
       ["Studio 102", 1],
     ]);

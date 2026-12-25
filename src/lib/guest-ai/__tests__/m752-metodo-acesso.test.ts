@@ -129,4 +129,36 @@ describe("roteiro", () => {
       expect(p).toMatch(/autonomo_nao_configurado ⇒ a entrada é autônoma, nunca diga que é presencial/);
       expect(p).toMatch(/nada de marcador nem código inventado/);
     });
+  // 25/12 (M7.5.32): condução de ponta a ponta, princípio e contexto, sem lista de palavras.
+  for (const surface of ["airbnb", "whatsapp", "guide_chat"] as const)
+    it(`${surface}: cruza o que o hóspede disse com os fatos do imóvel e, faltando dado de acesso, conduz e encaminha em silêncio`, () => {
+      const p = buildSystemPrompt(surface);
+      expect(p).toMatch(/Cruze o que a pessoa disse .* com os fatos do imóvel que tocam o assunto e tire a conclusão óbvia/);
+      expect(p).toMatch(/máximo de 1 veículo é uma vaga/);
+      expect(p).toMatch(/encaminhe em silêncio no mesmo turno com a pergunta objetiva à equipe/);
+      expect(p).toMatch(/não conte ao hóspede que acionou a equipe e, se ele perguntar, não negue/);
+      expect(p).toMatch(/senha só retida pela janela de 24 h não é falta e não chama a equipe/);
+      expect(p).toMatch(/urgência normal se a chegada está longe e alta só quando é iminente ou o hóspede está no local/);
+      expect(p).toMatch(/pergunta já aberta com a equipe não se repete/);
+    });
+  // 25/12 (regra do titular): com as informações em mãos a IA conduz a primeira queixa de acesso, sem alerta.
+  for (const surface of ["airbnb", "whatsapp", "guide_chat"] as const)
+    it(`${surface}: a primeira queixa de acesso se conduz; a equipe só quando a condução não resolve ou há risco`, () => {
+      const p = buildSystemPrompt(surface);
+      expect(p).toMatch(/conduza de ponta a ponta, sem avisar a equipe/);
+      expect(p).toMatch(/Uma queixa só não prova falha, porque muita gente digita errado/);
+      expect(p).toMatch(/acione a equipe então, sem insistir/);
+      expect(p).toMatch(/quando o que falta não depende da pessoa/);
+      expect(p).toMatch(/exposto a risco, como não conseguir sair, acione a equipe na hora, sem sequência de diagnóstico/);
+      expect(p).not.toMatch(/falta de água ou energia, fechadura travada/);
+    });
+  // 25/12: a IA prometeu "instruções de acesso serão enviadas antes da chegada" sem ninguém ter dito isso na conversa.
+  for (const surface of ["airbnb", "whatsapp", "guide_chat"] as const)
+    it(`${surface}: envio futuro só com quem envia e quando no contexto; sem ordem de prometer instruções`, () => {
+      const p = buildSystemPrompt(surface);
+      expect(p).not.toMatch(/instruções de acesso chegam antes da chegada/);
+      expect(p).toMatch(/Só afirme envio ou entrega futura quando o contexto mostrar quem envia e quando, ou quando você acionar a equipe neste mesmo turno \(e então sem prazo\)/);
+      expect(p).toMatch(/encaminhe NO MESMO turno com urgência alta/); // chegada em andamento: aviso à equipe real, no turno
+      expect(p).toMatch(/com o hóspede já no local sem código, urgência alta/);
+    });
 });

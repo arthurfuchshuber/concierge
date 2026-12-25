@@ -201,6 +201,9 @@ describe("H1 · regras extraídas das migrations (o que o teste realmente roda)"
           /drop\s+trigger\s+if\s+exists\s+(\w+)\s+on\s+public\.guest_arrival_status\b/i.exec(st);
         if (d && !c) live.delete(d[1]!);
       }
+    // H4.2: o guarda do funil existe só no repositório até o titular aplicar a migration; este teste compara com
+    // PRODUÇÃO, então ele fica de fora até lá (o teste dele está em h4-2-guarda-transicoes-funil.db.test.ts).
+    live.delete("trg_guard_funnel_transitions");
     return [...live].sort();
   };
 
