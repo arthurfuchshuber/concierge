@@ -6,6 +6,22 @@
 // Abaixo do teto de 1.000 linhas que o servidor do banco pode impor sozinho: assim a linha a mais sempre prova o corte.
 export const PENDING_READ_LIMIT = 900;
 export const PENDING_PAGE = 40;
+export const PENDING_PROPERTIES_MAX = 30;
+// Com as contagens, cabe no teto do resultado de ferramenta: se o corte ficasse para depois, `proximoInicio` pularia itens.
+const PAGE_MAX_CHARS = 13_000;
+
+// Página a partir de `start`, sem passar do número de itens nem do teto de caracteres; `next` é onde ela de fato parou.
+export function listPage<T>(all: readonly T[], start: number, max = PENDING_PAGE) {
+  const items: T[] = [];
+  let chars = 0;
+  for (const o of all.slice(start, start + max)) {
+    chars += JSON.stringify(o).length + 1;
+    if (items.length && chars > PAGE_MAX_CHARS) break;
+    items.push(o);
+  }
+  const next = start + items.length;
+  return { items, next: items.length && next < all.length ? next : null };
+}
 
 export type PendingRow = {
   id: string;

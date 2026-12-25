@@ -32,7 +32,8 @@ import {
 /** Fase 48: ferramentas de leitura deste arquivo cujo resultado passa pela sanitização de dados pessoais. */
 export const PII_REDACTED_TOOLS = new Set(["listar_imoveis", "reservas_do_imovel", "agenda", "listar_pendencias"]);
 import {
-  PENDING_PAGE,
+  listPage,
+  PENDING_PROPERTIES_MAX,
   PENDING_READ_LIMIT,
   pendingByProperty,
   pendingItem,
@@ -385,7 +386,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     {
       name: "listar_pendencias",
       description:
-        "Pendências (o botão PENDÊNCIAS do Kanban) de um imóvel ou da CONTA INTEIRA numa consulta só: cada item traz o nome do imóvel e se está vencida, e `porImovel` traz a contagem de cada um. Filtra por imóvel, situação, título, categoria, prioridade e prazo. Vem em páginas: se houver `proximoInicio`, passe-o em `a_partir_de` para ver o resto. `total: null` = a leitura foi parcial. Use antes de concluir uma pendência, para achar o id certo.",
+        "Pendências (o botão PENDÊNCIAS do Kanban) de um imóvel ou da CONTA INTEIRA numa consulta só: cada item traz o nome do imóvel e se está vencida, e `porImovel` traz a contagem dos 30 com mais pendências. Filtra por imóvel, situação, título, categoria, prioridade e prazo. Vem em páginas: se houver `proximoInicio`, passe-o em `a_partir_de` para ver o resto. `total: null` = a leitura foi parcial. Use antes de concluir uma pendência, para achar o id certo.",
       parameters: schema(
         {
           propertyId: {
@@ -470,13 +471,20 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           typeof args.a_partir_de === "number" && args.a_partir_de > 0
             ? Math.floor(args.a_partir_de)
             : 0;
-        const fim = inicio + PENDING_PAGE;
+        const pagina = listPage(
+          rows.map((r) => pendingItem(r, names, today)),
+          inicio,
+        );
+        const contagem = pendingByProperty(rows, names, today);
         return {
           hoje: today,
           total: lidos.cortado ? null : rows.length,
-          porImovel: pendingByProperty(rows, names, today),
-          itens: rows.slice(inicio, fim).map((r) => pendingItem(r, names, today)),
-          ...(rows.length > fim ? { proximoInicio: fim } : {}),
+          porImovel: contagem.slice(0, PENDING_PROPERTIES_MAX),
+          ...(contagem.length > PENDING_PROPERTIES_MAX
+            ? { imoveisForaDaContagem: contagem.length - PENDING_PROPERTIES_MAX }
+            : {}),
+          itens: pagina.items,
+          ...(pagina.next !== null ? { proximoInicio: pagina.next } : {}),
           ...(lidos.cortado ? { truncado: true, aviso: PARTIAL_READ_NOTE } : {}),
           ...(props.error ? { lacunas: ["não consegui ler os nomes dos imóveis"] } : {}),
         };

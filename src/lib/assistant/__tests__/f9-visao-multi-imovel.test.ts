@@ -1,6 +1,7 @@
 // F9 (L1 a L3): pendências da conta inteira, itens por trás do panorama e imóveis livres entre datas.
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildAssistantTools, type AssistantToolContext } from "../tools.server";
+import { serializeAgentToolResult } from "@/lib/ai-core/tool-result";
 import { loadPanorama, PERIODOS } from "../portfolio-360";
 import { PENDING_READ_LIMIT } from "../pending-portfolio";
 
@@ -153,6 +154,20 @@ describe("L1 listar_pendencias da conta inteira", () => {
     expect(
       (await run("listar_pendencias", { ...ALL, prazo_ate: "amanhã" }, { tasks })).codigo,
     ).toBe("dados_invalidos");
+  });
+
+  it("texto longo: a página encolhe, cabe no teto do modelo e a continuação não pula nada", async () => {
+    const tasks = Array.from({ length: 60 }, (_, i) => task(i, { title: "x".repeat(900) }));
+    const seen: string[] = [];
+    for (let from: number | null = 0; from !== null; ) {
+      const r: any = await run("listar_pendencias", { ...ALL, a_partir_de: from }, { tasks });
+      const entregue = JSON.parse(serializeAgentToolResult(r));
+      expect(entregue.itensEntregues).toBeUndefined();
+      seen.push(...entregue.itens.map((i: any) => i.id));
+      from = r.proximoInicio ?? null;
+    }
+    expect(seen).toHaveLength(60);
+    expect(new Set(seen).size).toBe(60);
   });
 
   it("sem os nomes, a lista vem e a falta é dita", async () => {
