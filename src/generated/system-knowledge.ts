@@ -1062,10 +1062,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:AVATAR_LINK_TTL_S",
     "kind": "rule",
     "title": "Regra — AVATAR_LINK_TTL_S",
-    "content": "Fotos de perfil vivem no bucket privado `avatars`. O banco guarda a URL\nassinada da gravação, mas quem lê o perfil recebe SEMPRE uma assinatura nova\ne curta: um link repassado deixa de funcionar em pouco tempo, inclusive\ndepois que o acesso da pessoa é revogado.",
+    "content": "Fotos de perfil vivem no bucket privado `avatars`. O banco guarda a URL\nda gravação SEM o token (linhas antigas ainda têm um, já vencido), e quem lê o perfil recebe SEMPRE uma assinatura nova\ne curta: um link repassado deixa de funcionar em pouco tempo, inclusive\ndepois que o acesso da pessoa é revogado.",
     "source_path": "src/lib/avatar-url.server.ts",
     "audience": [],
-    "content_hash": "bbe7bbaab77748a4e572e52dc23bcff8"
+    "content_hash": "64d62e8c286bfd7a66bcebe5c6b4c63e"
   },
   {
     "doc_key": "rule:BackButton",
