@@ -12,6 +12,8 @@ import {
 const runAgent = vi.fn();
 const recordAssistantTurnCost = vi.fn(async (_i: unknown) => true);
 const buildAssistantTools = vi.fn((_p: unknown): unknown[] => []);
+const writeAssistantAudit = vi.fn(async (..._a: unknown[]) => true);
+vi.mock("@/lib/audit-log.server", () => ({ writeAssistantAudit: (...a: unknown[]) => writeAssistantAudit(...a) }));
 
 vi.mock("@/lib/dashboard.functions", () => ({ accessiblePropertyIds: async () => ["p1"] }));
 vi.mock("@/lib/assistant/system-knowledge.server", () => ({
@@ -144,6 +146,38 @@ describe("7.2.1-A/B: turno medido do começo ao fim", () => {
     expect(typeof turn["knowledgeMs"]).toBe("number");
     // sem conteúdo da conversa no rastro
     expect(JSON.stringify(turn)).not.toContain("pendências");
+  });
+
+  it("M5.7: consulta de senha deixa registro com o imóvel, sem o valor; recusa não registra", async () => {
+    writeAssistantAudit.mockClear();
+    let ok = true;
+    buildAssistantTools.mockImplementation(() => [
+      {
+        name: "consultar_credenciais_imovel",
+        description: "",
+        parameters: {},
+        execute: async () => (ok ? { ok: true, imovel: "Casa", dados: { lock_code: "valor-ficticio" } } : { ok: false, erro: "Sem acesso." }),
+      },
+    ]);
+    runAgent.mockImplementation(async (p: { tools: Array<{ execute: (a: object) => Promise<unknown> }> }) => {
+      await p.tools[0]!.execute({ imovel_id: "p1" });
+      return { text: "Pronto.", toolCalls: [], usage: { inputTokens: 1, outputTokens: 1, costUsd: 0 }, model: "m", steps: 1 };
+    });
+    const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+    const ask = async () => {
+      const { db, inserts } = fakeDb();
+      await runAssistantTurn({ supabase: db, userId: "u", data: { message: "qual a senha?", threadId: "th-1" } as never });
+      return JSON.stringify(msgRows(inserts).map((r) => (r["meta"] as Row)["turn"]));
+    };
+    const turn = await ask();
+    expect(turn).toContain('"source":"credenciais"');
+    expect(turn).not.toContain("valor-ficticio");
+    expect(writeAssistantAudit).toHaveBeenCalledTimes(1);
+    expect(writeAssistantAudit.mock.calls[0]![2]).toMatchObject({ action: "assistant_credentials_viewed", table_name: "properties", record_id: "p1", metadata: { thread_id: "th-1" } });
+    expect(JSON.stringify(writeAssistantAudit.mock.calls)).not.toContain("valor-ficticio");
+    ok = false;
+    await ask();
+    expect(writeAssistantAudit).toHaveBeenCalledTimes(1);
   });
 
   it("resposta vazia do modelo vira estado empty (não é parcial)", async () => {

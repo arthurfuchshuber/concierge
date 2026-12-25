@@ -125,6 +125,7 @@ export async function runAssistantTurn(params: {
   const { userId } = params;
   let data = params.data;
   // Rastro do turno (M7.2 7.2.1): começa antes de qualquer gravação ou chamada a modelo.
+  const { toolScope } = await import("@/lib/assistant/tool-scope");
   const { TurnTrace, startedTurnMeta, turnFailureReason, sortAssistantMessages } = await import(
     "@/lib/assistant/turn-trace"
   );
@@ -376,7 +377,9 @@ export async function runAssistantTurn(params: {
         const value = normalizeToolResult(out.value);
         // Só ferramenta longa que TERMINOU empurra o prazo; a que estourou não ganha extensão.
         if (!out.timedOut) turnBudget.noteTool(t.name, t0, Date.now());
+        const scope = out.timedOut ? null : toolScope(t.name, args, value, propertyIds);
         trace.tool({
+          ...(scope ? { scope } : {}),
           name: t.name,
           ms: Date.now() - t0,
           timedOut: Boolean(out.timedOut),
@@ -390,6 +393,16 @@ export async function runAssistantTurn(params: {
             tool: t.name,
             codigo: (value as { codigo?: string }).codigo,
           });
+        // M5.7: consulta de senha deixa registro próprio (quem, quando e qual imóvel), nunca o valor.
+        if (t.name === "consultar_credenciais_imovel" && (value as { ok?: unknown } | null)?.ok === true && scope) {
+          const { writeAssistantAudit } = await import("@/lib/audit-log.server");
+          await writeAssistantAudit(params, "assistente", {
+            action: "assistant_credentials_viewed",
+            table_name: "properties",
+            record_id: scope.propertyIds[0] ?? null,
+            metadata: { thread_id: threadId },
+          });
+        }
         return value;
       },
     }));
