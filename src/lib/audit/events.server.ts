@@ -67,6 +67,9 @@ function warnRefused(eventType: string, rows: number, error: { code?: string }):
   console.error("[audit] evento recusado pelo banco", { eventType, rows, code: error.code ?? "sem_codigo" });
 }
 
+/** Exceção inesperada: só o tipo do erro, pelo mesmo motivo. */
+const errorName = (err: unknown): string => (err instanceof Error ? err.name : "erro");
+
 /** Grava um evento. Auditoria nunca pode derrubar a operação principal. */
 export async function logSystemEvent(
   supabase: SupabaseClient,
@@ -101,7 +104,7 @@ export async function logSystemEvent(
     });
     if (error) warnRefused(event.eventType, 1, error);
   } catch (err) {
-    console.error("[audit] falha ao registrar evento", event.eventType, err);
+    console.error("[audit] falha ao registrar evento", event.eventType, errorName(err));
   }
 }
 
@@ -142,7 +145,7 @@ export async function logSystemEvents(
     );
     if (error) warnRefused(events[0]!.eventType, events.length, error);
   } catch (err) {
-    console.error("[audit] falha ao registrar lote de eventos", err);
+    console.error("[audit] falha ao registrar lote de eventos", errorName(err));
   }
 }
 

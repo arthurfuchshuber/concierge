@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { describeServerCall, sanitizeArgs } from "@/lib/audit-fn-labels.server";
+import { writeAuditLog } from "@/lib/audit-log.server";
 import { logSystemEvent, logSystemEvents } from "@/lib/audit/events.server";
 import { ENTRY_FIELDS } from "@/lib/playbook-build";
 import { PLAYBOOK_FIELDS } from "@/lib/playbook-catalog";
@@ -10,8 +11,8 @@ const PID = "11111111-1111-4111-8111-111111111111";
 
 describe("M5.3 · a trilha não guarda o valor protegido", () => {
   it.each([
-    "lockCode", "lock_code", "gate_code", "gateCode", "gate_instructions", "lockInstructions", "checkin_instructions",
-    "wifi_password", "pin_code", "doc", "doc_number", "pixKey",
+    "access_codes_pin", "lockCode", "lock_code", "gate_code", "gateCode", "gate_instructions", "lockInstructions", "checkin_instructions",
+    "wifi_password", "pin_code", "code", "doc", "doc_number", "pixKey",
   ])("%s vira ***, em qualquer nível", (key) => {
     expect(sanitizeArgs({ property: { [key]: FAKE, name: "Casa" } })).toEqual({ property: { [key]: "***", name: "Casa" } });
   });
@@ -19,6 +20,12 @@ describe("M5.3 · a trilha não guarda o valor protegido", () => {
   it("inscrição de notificação não guarda endereço nem chaves", () => {
     const out = sanitizeArgs({ endpoint: FAKE, keys: { auth: FAKE, p256dh: FAKE }, userAgent: "Navegador" });
     expect(out).toEqual({ endpoint: "***", keys: { auth: "***", p256dh: "***" }, userAgent: "Navegador" });
+  });
+
+  it("`auth` e `endpoint` fora de uma inscrição de notificação continuam legíveis", () => {
+    const args = { auth: "email", endpoint: "/properties", whatsapp: true };
+    expect(sanitizeArgs(args)).toEqual(args);
+    expect(sanitizeArgs({ endpoint: "https://exemplo.invalid/abc" })).toEqual({ endpoint: "***" });
   });
 
   it("localizador e telefone ficam só com o final, também na frase", () => {
@@ -38,13 +45,15 @@ describe("M5.3 · a trilha não guarda o valor protegido", () => {
     const secret = PLAYBOOK_FIELDS.filter((f) => f.secret).map((f) => `f:${f.key}`);
     expect(secret.length).toBeGreaterThan(0);
     const access = [...ENTRY_FIELDS].filter((k) => /senha|fechadura_/.test(k)).map((k) => `f:${k}`);
-    for (const rowId of [...secret, ...access, "custom:cred:cofre", "f:instrucoes_da_porta", "f:instrucoes_do_portao"])
+    for (const rowId of [...secret, ...access, "custom:cred:cofre", "f:instrucoes_da_porta", "f:instrucoes_do_portao", "f:instrucoes_de_check_in", "f:instrucoes_da_porta#parte"])
       expect(sanitizeArgs({ propertyId: PID, rowId, value: FAKE }), rowId).toEqual({ propertyId: PID, rowId, value: "***" });
   });
 
   it("o que não é protegido continua legível: a trilha segue útil", () => {
     const args = { propertyId: PID, rowId: "f:voltagem_das_tomadas", value: "220V" };
     expect(sanitizeArgs(args)).toEqual(args);
+    const route = { rowId: "f:como_chegar", value: "Siga pela avenida", address_note: "Siga", checkin_note: "Bem-vindo" };
+    expect(sanitizeArgs(route)).toEqual(route);
     const other = { cityCode: 41, postalCode: "80000", authorName: "Equipe", checkout_instructions: "Feche as janelas", status: "done" };
     expect(sanitizeArgs(other)).toEqual(other);
   });
@@ -64,6 +73,19 @@ describe("M5.3 · recusa do banco deixa aviso e não derruba a ação", () => {
       { eventType: "teste", rows: 2, code: "42501" },
     ]);
     expect(JSON.stringify(log.mock.calls)).not.toContain(FAKE);
+  });
+
+  it("exceção inesperada e gravador central também não citam o valor", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const broken = { from: () => ({ insert: async () => Promise.reject(new Error(FAKE)) }) };
+    await logSystemEvent(broken as never, ev);
+    await logSystemEvents(broken as never, [ev]);
+    const row = { action: "teste", user_id: null };
+    expect(await writeAuditLog("teste", row, broken)).toBe(false);
+    expect(await writeAuditLog("teste", row, client({ code: "23502", message: FAKE }))).toBe(false);
+    expect(warn.mock.calls.map((c) => (c[1] as { error: string }).error)).toEqual(["Error", "23502"]);
+    expect(JSON.stringify([log.mock.calls, warn.mock.calls])).not.toContain(FAKE);
   });
 
   it("gravação aceita não avisa nada", async () => {
