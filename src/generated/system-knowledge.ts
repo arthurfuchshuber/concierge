@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T02:03:42.208Z";
+export const GENERATED_AT = "2026-12-25T14:51:12.806Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7089,6 +7089,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "652134dec458e8f09478293f62bfe2a3"
   },
   {
+    "doc_key": "rule:reconcileHistoricalReservationsFromCsv",
+    "kind": "rule",
+    "title": "Regra — reconcileHistoricalReservationsFromCsv",
+    "content": "Preenche as reservas antigas. Idempotente: quem já tem `amount` não é tocado. `overwrite` refaz só as reservas do\niCal (`source = 'airbnb'`); as da Channex com valor nunca são sobrescritas.",
+    "source_path": "src/lib/airbnb-csv-payout-backfill.server.ts",
+    "audience": [],
+    "content_hash": "1fdd255adc81b736a0b41a885ca1d8de"
+  },
+  {
     "doc_key": "rule:ReconcileOptions",
     "kind": "rule",
     "title": "Regra — ReconcileOptions",
@@ -9886,6 +9895,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb-accounts.server.ts",
     "audience": [],
     "content_hash": "91f53b5ebefe7bf29aa5d6a21dc3596d"
+  },
+  {
+    "doc_key": "rule:src/lib/airbnb-csv-payout-backfill.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em airbnb-csv-payout-backfill.server.ts",
+    "content": "FINANCEIRO RETROATIVO PELO CSV DO AIRBNB (25/12/2026, pedido do titular).\n\nAs reservas que entraram só pelo iCal (`source = 'airbnb'`) não têm valores. Este módulo lê o CSV oficial de\ntransações pagas (Ganhos > Pago > Exportar CSV) e preenche essas reservas, cruzando pelo código de confirmação.\n\nComo o CSV real funciona (conferido em 25/12/2026 contra reservas que já tinham os valores da Channex):\n- linha \"Reserva\": `Valor` é o total LÍQUIDO da reserva (anfitrião + coanfitrião), já sem a comissão;\n `Ganhos brutos` = Valor + Taxa de serviço. Só aparece no CSV do ANFITRIÃO do anúncio;\n- linha \"Cota do coanfitrião\": NEGATIVA no CSV do anfitrião (o que saiu para o coanfitrião) e POSITIVA no CSV do\n coanfitrião (o que ele recebeu). No CSV do coanfitrião não existe o total da reserva;\n- `Pago` só vem na linha \"Payout\", que é a transferência bancária (pode somar várias reservas): não é por reserva;\n- resolução e ajuste não são valor da estadia: ficam fora do total e são só contados.\n\nPor isso uma reserva só é gravada quando a linha \"Reserva\" está no arquivo. Com apenas a cota do coanfitrião, o\ntotal é desconhecido e a reserva vai para `cohostShareOnlyCodes` (falta o CSV do anfitrião), sem gravar nada.",
+    "source_path": "src/lib/airbnb-csv-payout-backfill.server.ts",
+    "audience": [],
+    "content_hash": "0314a47bf13d5d16fe3a873098f9c788"
   },
   {
     "doc_key": "rule:src/lib/airbnb-direct-sender.server.ts:0",
