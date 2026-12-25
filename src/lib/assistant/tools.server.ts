@@ -34,6 +34,7 @@ export const PII_REDACTED_TOOLS = new Set(["listar_imoveis", "reservas_do_imovel
 import { buildWriteAssistantTools } from "./tools-write.server";
 import { buildImageAssistantTools } from "./tools-image.server";
 import { buildLookupAssistantTools } from "./tools-lookup.server";
+import { buildWebPriceTools } from "./tools-web-price.server";
 import { defaultShowInCleaning, type TaskCategory, type TaskPriority } from "@/lib/tasks-types";
 import { propertyInScope } from "./scope";
 import { canMarkNoShow, noShowDenied } from "./capabilities.server";
@@ -1626,6 +1627,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     ...buildWriteAssistantTools(ctx),
     ...buildImageAssistantTools(ctx),
     ...buildLookupAssistantTools(ctx),
+    ...buildWebPriceTools(ctx),
   ];
   // Fase 48: consultas que listam imóveis/proprietários e reservas devolvem dados pessoais mascarados ao modelo.
   return tools.map((t) => (PII_REDACTED_TOOLS.has(t.name) ? withPiiRedaction(t) : t));
