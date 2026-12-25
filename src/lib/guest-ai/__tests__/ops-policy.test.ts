@@ -151,9 +151,9 @@ describe("G2 · barreira léxica antifalso-positivo (golden set PT/EN/ES)", () =
   it.each(CHECKOUT_REFUSED)("check-out recusado: %s ⇒ %s", (t, code) =>
     expect(lexicalGuard(t, "checkout_done")).toBe(code),
   );
-  it.each(ETA_OK)("previsão OK: %s", (t) => expect(lexicalGuard(t, "eta")).toBeNull());
-  it.each(ETA_REFUSED)("previsão recusada: %s ⇒ %s", (t, code) =>
-    expect(lexicalGuard(t, "eta")).toBe(code),
+  it.each(ETA_OK)("previsão de saída OK: %s", (t) => expect(lexicalGuard(t, "eta_checkout")).toBeNull());
+  it.each(ETA_REFUSED)("previsão de saída recusada: %s ⇒ %s", (t, code) =>
+    expect(lexicalGuard(t, "eta_checkout")).toBe(code),
   );
 
   it("golden set com pelo menos 60 frases", () =>
