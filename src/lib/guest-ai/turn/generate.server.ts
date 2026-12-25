@@ -24,6 +24,7 @@ import { loadPendingReply, type PendingReply } from "@/lib/guest-ai-incidents/pe
 import { declaredGapsCode } from "@/lib/guest-ai/turn/declared-gaps";
 import { credentialDecisionEnabled } from "@/lib/guest-ai/turn/credential-decision-flag";
 import { runTurnChain, type ChainDeps, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
+import { keepStageNotes, stageTimingNote } from "@/lib/guest-ai/turn/stage-timing-note";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
 import {
   GuestAiScopeError,
@@ -1233,6 +1234,13 @@ export async function generateGuestAiTurn(
       }
     };
     await noteUnits(outcome);
+    // M7.5.35 C: duração por etapa de cada tentativa (só números), para o rastro dizer onde o tempo foi.
+    const stageNotes: string[] = [];
+    const noteStages = (o: ChainOutcome, attempt: number) => {
+      const n = stageTimingNote(attempt, o);
+      if (n && stageNotes.length < 4) stageNotes.push(n);
+    };
+    noteStages(outcome, 1);
     // M7.5.20: noite acusada em CADA tentativa (o rastro só guarda o texto da última). Só a data, sem texto.
     const collisions: string[] = [];
     const noteCollisions = (o: ChainOutcome) => {
@@ -1263,6 +1271,7 @@ export async function generateGuestAiTurn(
       );
       await noteUnits(outcome);
       noteCollisions(outcome);
+      noteStages(outcome, chainRuns);
     }
     // A IA CONDUZ ATÉ O FIM (27/11/2026, diretiva do titular: "a IA nunca chama um humano, exceto quando precisa
     // da atuação de um humano"): um bloqueio corrigível não vira encaminhamento silencioso na primeira recusa. Até
@@ -1289,6 +1298,7 @@ export async function generateGuestAiTurn(
       );
       await noteUnits(next);
       noteCollisions(next);
+      noteStages(next, chainRuns);
       // o silêncio decidido na nova tentativa vale (caso Felipe, 17/11/2026)
       if (next.kind === "reply" || next.kind === "silence" || retryReason(next) === null) {
         outcome = next;
@@ -1400,7 +1410,9 @@ export async function generateGuestAiTurn(
     ];
     // F4 (só medição): por último, para nunca cortar as marcas que já existiam (o banco guarda 500 caracteres).
     const gaps = declaredGapsCode("decision" in outcome ? outcome.decision : null);
-    const answeredNotes = [...contextNotes, silenceNote, gaps].filter(Boolean);
+    const keepStages = keepStageNotes({ attempts: chainRuns, technicalError: outcome.kind === "technical_error", totalMs: Math.max(0, Math.round(now() - started)) });
+    const stageNotesKept = keepStages ? stageNotes : [];
+    const answeredNotes = [...contextNotes, silenceNote, gaps, ...stageNotesKept].filter(Boolean);
     if (traceWriter) await recordGenerationTrace(traceWriter, {
       suggestion_id: claimed.suggestionId,
       autonomous: true,
@@ -1434,6 +1446,7 @@ export async function generateGuestAiTurn(
                   ...(unitHashes.length ? [`unit_hash:${unitHashes.join("|")}`] : []),
                   ...(unitRepeats ? [`unit_repeat:${unitRepeats}`] : []),
                   ...collisions,
+                  ...stageNotesKept,
                 ].join(", ") || null,
           }
         : {}),
