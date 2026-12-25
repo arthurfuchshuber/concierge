@@ -47,6 +47,8 @@ export interface DossierSources {
   entries: Row[];
   /** `property_listing_raw_data.normalized` da linha mais recente DO MESMO imóvel (ou null). */
   listingNormalized: unknown;
+  /** `synced_at` da mesma linha de `listingNormalized`. */
+  listingSyncedAt?: string | null;
   recommendations: Row[];
   /** Referências da cidade do Explorar (mesma resolução do guia público: grupo vinculado ou o próprio imóvel). */
   cityReferences?: Row[];
@@ -328,6 +330,7 @@ export function normalizePropertyDossier(input: NormalizeInput): PropertyDossier
     publicName,
     audiences: [...target.audiences],
     retrievedAt,
+    listingSyncedAt: listing ? (src.listingSyncedAt ?? null) : null,
     capacity,
     entries,
     manuals,
