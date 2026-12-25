@@ -266,6 +266,8 @@ export interface GuestContext {
   now?: { localDate: string; localTime: string; weekday: string } | null;
   /** Dados da consulta do Airbnb (período, hóspedes, valor); `null` quando não há ou não foi possível ler. */
   inquiry?: InquiryDetails | null;
+  /** Ocorrências registradas na estadia (qualquer estado, mesmo resolvidas); `null`/ausente = não lido ou sem reserva. */
+  stayIncidents?: { registered: number } | null;
   stay: {
     reservationId: string;
     phase: StayPhase;
