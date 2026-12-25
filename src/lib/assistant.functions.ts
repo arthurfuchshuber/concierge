@@ -217,7 +217,7 @@ export const recordAssistantAction = createServerFn({ method: "POST" })
       user_id: context.userId,
       role: "assistant",
       content: data.detail ? `${data.label}\n${data.detail}` : data.label,
-      meta: { executedAction: data.label, ...(await accountStamp(memoryAccount(db, context.userId))) },
+      meta: { executedAction: data.label, ...(data.outcome ? { actionResult: data.outcome.result } : {}), ...(await accountStamp(memoryAccount(db, context.userId))) },
     });
     if (historyError)
       console.warn("[assistente] ação feita não entrou no histórico", { threadId: data.threadId, code: historyError.code ?? null });

@@ -98,6 +98,7 @@ const recall = (
     db: fakeDb({ assistant_messages: rows }, errors).db,
     userId: "u1",
     account: ONE,
+    propertyIds: ["p1"],
     visibleIds: [],
     cursor: null,
     ...over,
@@ -170,6 +171,7 @@ describe("F6 · releitura da conversa", () => {
       db: fake.db,
       userId: "u1",
       account: ONE,
+      propertyIds: ["p1"],
       visibleIds: [],
       cursor: null,
     });
@@ -225,6 +227,7 @@ describe("F6 · releitura da conversa", () => {
       db: fakeDb({ assistant_messages: [msg(1)] }).db,
       userId: "u1",
       account: Promise.resolve(ONE),
+      propertyIds: [],
       visibleIds: [],
     });
     expect((await tool.execute({ cursor: null })) as Page).toMatchObject({
@@ -314,7 +317,7 @@ describe("F6 · o que o modelo já recebe no começo do turno", () => {
     }),
   );
   const seen = (rows: Row[], account: MemoryAccount | null) =>
-    visibleHistory(rows as unknown as MemoryRow[], account, 10).map((r) => r.content);
+    visibleHistory(rows as unknown as MemoryRow[], account, [], 10).map((r) => r.content);
 
   it("só a conta do turno, e ainda assim as 10 mais recentes dela, em ordem", () => {
     expect(seen(mixed, { account: "a1", single: false })).toEqual(
@@ -335,5 +338,86 @@ describe("F6 · o que o modelo já recebe no começo do turno", () => {
     });
     expect(await countStored(db, "u1", ONE)).toEqual({ count: 21, since: at(0) });
     expect(await countStored(db, "u1", null)).toBeNull();
+  });
+});
+
+describe("F6 · validade do que foi lembrado", () => {
+  const answer = (tools: unknown, over: Row = {}) =>
+    msg(2, {
+      content: "O repasse foi de mil reais.",
+      meta: { account: "a1", turn: { tools }, ...over },
+    });
+  const scoped = (ids: string[], over: Row = {}) => ({
+    name: "conciliar_financeiro_imovel",
+    timedOut: false,
+    codigo: null,
+    scope: { properties: ids.length, propertyIds: ids, partial: false },
+    ...over,
+  });
+  const read = async (row: Row, propertyIds = ["p1"]) =>
+    (await recall([msg(1), row], { propertyIds })).mensagens as unknown as Row[];
+
+  it("todos os imóveis no alcance: volta tudo, com as consultas da época", async () => {
+    const [, a] = await read(answer([scoped(["p1"])]));
+    expect(a!["texto"]).toContain("mil reais");
+    expect(a!["consultas_da_epoca"]).toEqual([
+      { ferramenta: "conciliar_financeiro_imovel", resultado: "certo" },
+    ]);
+    expect(a).not.toHaveProperty("registro_de_consultas");
+  });
+
+  it("perdeu o acesso a um deles: volta a pergunta e a data, nunca o conteúdo", async () => {
+    const row = answer([scoped(["p1", "p2"])]);
+    const [q, a] = await read(row);
+    expect(q!["texto"]).toBe("mensagem 1");
+    expect(a).toMatchObject({ resposta_retida: true, quando: at(2) });
+    expect(JSON.stringify(a)).not.toContain("mil reais");
+    expect((await read(row, ["p1", "p2"]))[1]!["texto"]).toContain("mil reais");
+    const start = visibleHistory([msg(1), row] as unknown as MemoryRow[], ONE, ["p1"], 10);
+    expect(start.map((r) => r.content).join()).toContain("mensagem 1");
+    expect(start.map((r) => r.content).join()).not.toContain("mil reais");
+  });
+
+  it("consulta que falhou ou veio em parte guarda a incerteza", async () => {
+    const [, a] = await read(
+      answer([
+        scoped([], { timedOut: true, scope: undefined }),
+        scoped([], { codigo: "falha_leitura", scope: undefined }),
+        scoped(["p1"], { scope: { properties: 1, propertyIds: ["p1"], partial: true } }),
+      ]),
+    );
+    expect((a!["consultas_da_epoca"] as Row[]).map((c) => c["resultado"])).toEqual([
+      "falhou",
+      "falhou",
+      "parcial",
+    ]);
+  });
+
+  it("registro que falta é dito: amostra menor que o total, consulta sem alcance, mensagem antiga", async () => {
+    const more = { scope: { properties: 30, propertyIds: ["p1"], partial: false } };
+    expect((await read(answer([scoped(["p1"], more)])))[1]).toMatchObject({
+      registro_de_consultas: "incompleto",
+    });
+    expect((await read(answer([{ name: "relembrar_conversa" }])))[1]).toMatchObject({
+      registro_de_consultas: "incompleto",
+    });
+    expect((await read(msg(2)))[1]).toMatchObject({
+      texto: "mensagem 2",
+      registro_de_consultas: "ausente",
+    });
+    expect((await read(answer([{ name: "preparar_criar_pendencia" }])))[1]).not.toHaveProperty(
+      "registro_de_consultas",
+    );
+  });
+
+  it("ação: preparada não prova; com resultado, diz o resultado", async () => {
+    const done = msg(2, {
+      meta: { account: "a1", executedAction: "Criar pendência", actionResult: "partial" },
+    });
+    expect((await read(done))[1]).toMatchObject({ situacao: "ação feita só em parte" });
+    const label = msg(2, { meta: { account: "a1", executedAction: "Criar pendência" } });
+    expect((await read(label))[1]).toMatchObject({
+      situacao: "registro de ação feita pela pessoa",
+    });
   });
 });

@@ -332,6 +332,7 @@ export async function runAssistantTurn(params: {
         }
       ).data ?? [],
       await account,
+      propertyIds,
       HISTORY_TURNS,
     );
 
@@ -402,6 +403,7 @@ export async function runAssistantTurn(params: {
         db,
         userId,
         account,
+        propertyIds,
         visibleIds: [...past.map((m) => m.id), ...(userMessageId ? [userMessageId] : [])],
       }),
     ];
