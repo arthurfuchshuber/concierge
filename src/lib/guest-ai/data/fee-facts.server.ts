@@ -1,8 +1,10 @@
 /**
  * M7.6.4-F1 (17/12/2026) — leitor ESTREITO das taxas do anúncio (limpeza e animal) para os valores autorizados.
  * Fonte única: `property_listing_raw_data` do imóvel do turno validado. Colunas lidas: SÓ os caminhos
- * `standard_fees` e `listing_currency` de `raw_settings->pricing_setting`, mais `synced_at`, `sync_paused_at` e
- * `not_found_at`. Nunca `raw_settings` inteiro; nunca outro imóvel; nenhum fallback.
+ * `standard_fees` e `listing_currency` de `raw_settings->pricing_setting` e da leitura ao vivo do Airbnb
+ * (`raw_settings->live_listing->pricing_settings`), mais `synced_at`, `sync_paused_at` e `not_found_at`. O valor
+ * vigente é o de `effectiveListingSettings` (ao vivo por cima da cópia), o mesmo do Dossiê. Nunca `raw_settings`
+ * inteiro; nunca outro imóvel.
  *
  * Fail-closed: erro de leitura, mais de uma linha, anúncio removido, pausa, dado vencido ou documento inválido ⇒
  * `authorized: []` (nunca exceção para o turno). Quem decide o que é valor é o contrato `authorized-values.ts`
@@ -11,6 +13,7 @@
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { assertIssued } from "@/lib/guest-ai/trust";
 import { feeFacts } from "@/lib/listing-commercial-facts";
+import { effectiveListingSettings } from "@/lib/listing-writeback";
 import { emitFeeValue, type AuthorizedValue } from "@/lib/authorized-values";
 import { getGuestAiDb, type GuestAiDb } from "./client.server";
 
@@ -20,6 +23,7 @@ export type FeeAuthorization = {
 };
 
 const PS = "raw_settings->pricing_setting";
+const LIVE_PS = "raw_settings->live_listing->pricing_settings";
 export const FEE_SELECT = [
   "property_id",
   "synced_at",
@@ -27,6 +31,8 @@ export const FEE_SELECT = [
   "not_found_at",
   `standard_fees:${PS}->standard_fees`,
   `listing_currency:${PS}->>listing_currency`,
+  `live_standard_fees:${LIVE_PS}->standard_fees`,
+  `live_listing_currency:${LIVE_PS}->>listing_currency`,
 ].join(", ");
 
 export const AUTHORIZED_FEE_TYPES = ["PASS_THROUGH_CLEANING_FEE", "PASS_THROUGH_PET_FEE"] as const;
@@ -58,9 +64,17 @@ export async function fetchFeeAuthorization(
     const removed = r["not_found_at"] != null;
     if (removed) return NONE;
     const currency = str(r["listing_currency"]);
-    const rawSettings = {
+    const liveFees = r["live_standard_fees"];
+    const liveCurrency = str(r["live_listing_currency"]);
+    const rawSettings = effectiveListingSettings({
       pricing_setting: { standard_fees: r["standard_fees"], ...(currency ? { listing_currency: currency } : {}) },
-    };
+      live_listing: {
+        pricing_settings: {
+          ...(liveFees != null ? { standard_fees: liveFees } : {}),
+          ...(liveCurrency ? { listing_currency: liveCurrency } : {}),
+        },
+      },
+    });
     const facts = feeFacts({ rawSettings, syncedAt, now: opts.now, syncPaused });
     const authorized: AuthorizedValue[] = [];
     for (const feeType of AUTHORIZED_FEE_TYPES) {

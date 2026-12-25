@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T02:03:42.208Z";
+export const GENERATED_AT = "2026-12-25T14:39:42.433Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11286,10 +11286,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/data/fee-facts.server.ts:0",
     "kind": "rule",
     "title": "Regra em fee-facts.server.ts",
-    "content": "M7.6.4-F1 (17/12/2026) — leitor ESTREITO das taxas do anúncio (limpeza e animal) para os valores autorizados.\nFonte única: `property_listing_raw_data` do imóvel do turno validado. Colunas lidas: SÓ os caminhos\n`standard_fees` e `listing_currency` de `raw_settings->pricing_setting`, mais `synced_at`, `sync_paused_at` e\n`not_found_at`. Nunca `raw_settings` inteiro; nunca outro imóvel; nenhum fallback.\n\nFail-closed: erro de leitura, mais de uma linha, anúncio removido, pausa, dado vencido ou documento inválido ⇒\n`authorized: []` (nunca exceção para o turno). Quem decide o que é valor é o contrato `authorized-values.ts`\n(allowlist de duas taxas, base exata `charge_type|charge_period`, moeda ISO 4217, frescor de 72 h).",
+    "content": "M7.6.4-F1 (17/12/2026) — leitor ESTREITO das taxas do anúncio (limpeza e animal) para os valores autorizados.\nFonte única: `property_listing_raw_data` do imóvel do turno validado. Colunas lidas: SÓ os caminhos\n`standard_fees` e `listing_currency` de `raw_settings->pricing_setting` e da leitura ao vivo do Airbnb\n(`raw_settings->live_listing->pricing_settings`), mais `synced_at`, `sync_paused_at` e `not_found_at`. O valor\nvigente é o de `effectiveListingSettings` (ao vivo por cima da cópia), o mesmo do Dossiê. Nunca `raw_settings`\ninteiro; nunca outro imóvel.\n\nFail-closed: erro de leitura, mais de uma linha, anúncio removido, pausa, dado vencido ou documento inválido ⇒\n`authorized: []` (nunca exceção para o turno). Quem decide o que é valor é o contrato `authorized-values.ts`\n(allowlist de duas taxas, base exata `charge_type|charge_period`, moeda ISO 4217, frescor de 72 h).",
     "source_path": "src/lib/guest-ai/data/fee-facts.server.ts",
     "audience": [],
-    "content_hash": "80204956a4593c7e53ca69e0da88e542"
+    "content_hash": "304bafcd638cab419d60ebe7d173193f"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/data/guest-images.server.ts:0",
@@ -11409,7 +11409,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ffb252cd3957a4517b164107ea4fe92"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:9842",
+    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:10224",
     "kind": "rule",
     "title": "Regra em property-calendar.server.ts",
     "content": "M7.5.6: o que a pessoa pediu além de datas e grupo (quartos, comodidade), filtrado ANTES da disponibilidade,\npara o funil ser cumulativo e o teto por camada não esconder a unidade que tem o pedido.",
