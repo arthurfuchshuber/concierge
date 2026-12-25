@@ -3,8 +3,10 @@
  * Leituras falham em silêncio (lista vazia): a ausência da tabela nunca derruba a IA.
  */
 import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
+import { TEAM_TOPIC_ACK_CODE, teamTopicAckCode } from "@/lib/guest-ai/policy/team-topic";
 import {
   INCIDENT_RECENT_RESOLVED_HOURS,
+  incidentHandoffReason,
   type CentralMessage,
   type IncidentSeverity,
   type IncidentView,
@@ -17,13 +19,16 @@ export interface ConversationScope {
   guestName: string | null;
 }
 
-const COLS = "id, summary, severity, category, status";
+const COLS = "id, summary, severity, category, status, opened_at, opened_message_id, conversation_id";
 const view = (r: Record<string, unknown>): IncidentView => ({
   id: String(r["id"]),
   summary: String(r["summary"] ?? ""),
   severity: r["severity"] === "grave" ? "grave" : "normal",
   category: typeof r["category"] === "string" ? (r["category"] as string) : null,
   status: r["status"] === "resolved" ? "resolved" : "open",
+  ...(typeof r["opened_at"] === "string" ? { openedAt: r["opened_at"] } : {}),
+  ...(typeof r["opened_message_id"] === "string" ? { openedMessageId: r["opened_message_id"] } : {}),
+  ...(typeof r["conversation_id"] === "string" ? { conversationId: r["conversation_id"] } : {}),
 });
 
 export async function loadScope(db: GuestAiDb, conversationId: string): Promise<(ConversationScope & { tenantId: string | null }) | null> {
@@ -160,24 +165,209 @@ export async function markReopened(db: GuestAiDb, id: string, nowIso: string): P
   }
 }
 
-/** Decisões humanas PENDENTES da conversa, como assunto aberto (a IA segue com os demais assuntos; 15/11/2026). */
+/** Decisões humanas como assunto aberto (a IA segue com os demais assuntos; 15/11/2026). */
 const DECISION_TOPIC: Record<string, string> = {
   late_checkout: "pedido de saída tardia aguardando decisão da equipe",
   early_checkin: "pedido de entrada antecipada aguardando decisão da equipe",
   operational_concession: "pedido de exceção aguardando decisão da equipe",
   general_decision: "pedido aguardando decisão da equipe",
+  // M7.5.24: sem o nome do assunto a IA não tem como reconhecer que o hóspede voltou a ele
+  guest_substitution: "pedido de troca de hóspede aguardando decisão da equipe",
+  cancellation_exception: "pedido de exceção no cancelamento aguardando decisão da equipe",
+  commercial_exception: "pedido de exceção de valor aguardando decisão da equipe",
 };
-export async function loadPendingDecisionCases(db: GuestAiDb, conversationId: string): Promise<Array<{ id: string; topic: string }>> {
+/** Decisões que continuam com a pessoa depois de ela assumir: o pedido específico é dela até terminar. */
+const ASSUMED_TOPIC: Record<string, string> = {
+  late_checkout: "pedido de saída tardia que a equipe está conduzindo com o hóspede",
+  early_checkin: "pedido de entrada antecipada que a equipe está conduzindo com o hóspede",
+  operational_concession: "pedido de exceção que a equipe está conduzindo com o hóspede",
+  general_decision: "pedido que a equipe está conduzindo com o hóspede",
+  guest_substitution: "pedido de troca de hóspede que a equipe está conduzindo",
+  cancellation_exception: "pedido de exceção no cancelamento que a equipe está conduzindo",
+  commercial_exception: "pedido de exceção de valor que a equipe está conduzindo",
+  fact_confirmation: "detalhe do imóvel que a equipe está confirmando",
+};
+
+/** Falha de leitura ≠ ausência de caso: sem isto, a trava deixaria de valer sem ninguém saber. Só código, sem dados. */
+function ownershipUnavailable(step: "decisoes" | "encerramento" | "mensagens" | "turnos" | "conversas"): void {
+  console.error("[ia-turno] posse_equipe_indisponivel", `etapa=${step}`);
+}
+
+export interface DecisionCase {
+  id: string;
+  topic: string;
+  kind: string;
+  status: "pending" | "assumed";
+}
+
+/**
+ * M7.5.24 — decisões cujo assunto está com a equipe: as pendentes e as que uma pessoa ASSUMIU e ainda não terminou.
+ * A assumida termina quando a equipe decide outra do mesmo tipo depois dela, ou encerra a conversa depois dela. Nunca
+ * por prazo, saída do hóspede ou devolução da conversa à IA.
+ */
+export async function loadDecisionCases(
+  db: GuestAiDb,
+  conversationIds: readonly string[],
+): Promise<{ cases: DecisionCase[]; available: boolean }> {
   try {
     const { data, error } = await db
       .from("guest_ai_human_decisions")
-      .select("id, kind")
-      .eq("conversation_id", conversationId)
-      .eq("status", "pending")
-      .limit(10);
-    if (error || !Array.isArray(data)) return [];
-    return data.map((r: Record<string, unknown>) => ({ id: String(r["id"]), topic: DECISION_TOPIC[String(r["kind"])] ?? DECISION_TOPIC["general_decision"]! }));
+      .select("id, kind, status, decided_option_id, decided_at, conversation_id")
+      .in("conversation_id", [...conversationIds])
+      .in("status", ["pending", "decided"])
+      .order("created_at", { ascending: false })
+      .limit(40);
+    if (error || !Array.isArray(data)) throw new Error("read_failed");
+    const rows = data as Array<Record<string, unknown>>;
+    const pending = rows.filter((r) => r["status"] === "pending");
+    const at = (r: Record<string, unknown>) => Date.parse(String(r["decided_at"] ?? ""));
+    const decided = rows.filter((r) => r["status"] === "decided" && Number.isFinite(at(r)));
+    let assumed = decided.filter(
+      (r) =>
+        r["decided_option_id"] === "assume" &&
+        ASSUMED_TOPIC[String(r["kind"])] !== undefined &&
+        !decided.some((o) => o["kind"] === r["kind"] && o["decided_option_id"] !== "assume" && at(o) > at(r)),
+    );
+    if (assumed.length) {
+      const closed = await closedSince(db, [...new Set(assumed.map((r) => String(r["conversation_id"])))]);
+      assumed = assumed.filter((r) => !((closed.get(String(r["conversation_id"])) ?? -Infinity) >= at(r)));
+    }
+    const out: DecisionCase[] = pending.map((r) => ({
+      id: String(r["id"]),
+      kind: String(r["kind"]),
+      topic: DECISION_TOPIC[String(r["kind"])] ?? DECISION_TOPIC["general_decision"]!,
+      status: "pending" as const,
+    }));
+    // um caso por tipo: o mesmo assunto assumido duas vezes (ou de novo pendente) não conta como dois chamados
+    for (const r of assumed) {
+      const kind = String(r["kind"]);
+      if (!out.some((c) => c.kind === kind)) out.push({ id: String(r["id"]), kind, topic: ASSUMED_TOPIC[kind]!, status: "assumed" });
+    }
+    return { cases: out.slice(0, 10), available: true };
   } catch {
-    return [];
+    ownershipUnavailable("decisoes");
+    return { cases: [], available: false };
   }
+}
+
+/** Instante do encerramento pela equipe, por conversa. Falha de leitura ⇒ vazio (o assunto segue com a equipe). */
+async function closedSince(db: GuestAiDb, conversationIds: readonly string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  try {
+    const { data, error } = await db.from("property_chat_conversations").select("id, resolved_at").in("id", [...conversationIds]);
+    if (error || !Array.isArray(data)) throw new Error("read_failed");
+    for (const r of data) {
+      const t = Date.parse(String(r?.resolved_at ?? ""));
+      if (Number.isFinite(t)) out.set(String(r.id), t);
+    }
+  } catch {
+    ownershipUnavailable("encerramento");
+  }
+  return out;
+}
+
+export interface TeamPresence {
+  /** Ocorrências que uma pessoa está cuidando, com prova ligada a ESTA ocorrência. */
+  ownedIncidentIds: ReadonlySet<string>;
+  /** A frase curta já foi usada neste caso depois da última fala da equipe? */
+  ackUsed: (caseId: string) => boolean;
+  /** Alguma leitura falhou: a ausência de prova não é confiável. */
+  available: boolean;
+}
+
+/** Folga para achar a mensagem que originou o chamado (o detector grava segundos depois dela). */
+const OPENING_LOOKBACK_MS = 60 * 60_000;
+
+/**
+ * M7.5.24 — provas de que há uma pessoa NESTE assunto. Só é chamada quando existe caso aberto. Falar depois da abertura
+ * não basta (a fala pode ser sobre outra coisa); vale apenas prova ligada à própria ocorrência:
+ *  1. a IA transferiu o problema no turno da mensagem que originou o chamado;
+ *  2. a primeira resposta a essa mensagem foi de uma pessoa;
+ *  3. a conversa em que ela nasceu está em atendimento humano com o motivo desta ocorrência e uma pessoa falou depois dela.
+ * O chamado aberto apenas pelo detector não prova nada: a IA segue conduzindo.
+ */
+export async function loadTeamPresence(
+  db: GuestAiDb,
+  conversationIds: readonly string[],
+  incidents: readonly IncidentView[],
+): Promise<TeamPresence> {
+  const ids = [...conversationIds];
+  let available = true;
+  const read = async (step: "mensagens" | "turnos" | "conversas", run: () => PromiseLike<{ data: unknown; error?: unknown }>) => {
+    try {
+      const { data, error } = await run();
+      if (error || !Array.isArray(data)) throw new Error("read_failed");
+      return data as Array<Record<string, unknown>>;
+    } catch {
+      available = false;
+      ownershipUnavailable(step);
+      return [];
+    }
+  };
+  const ms = (v: unknown) => Date.parse(String(v ?? ""));
+
+  const teamSpeech = await read("mensagens", () =>
+    db
+      .from("property_chat_messages")
+      .select("created_at, conversation_id")
+      .in("conversation_id", ids)
+      .eq("role", "assistant")
+      .eq("sender_type", "human")
+      .eq("is_internal_note", false)
+      .order("created_at", { ascending: false })
+      .limit(200),
+  );
+  const lastTeamMs = teamSpeech.length ? ms(teamSpeech[0]!["created_at"]) : -Infinity;
+  const turns = await read("turnos", () =>
+    db
+      .from("guest_ai_turns")
+      .select("created_at, outcome_code, intents, trigger_message_id")
+      .in("conversation_id", ids)
+      .eq("handoff_needed", true)
+      .order("created_at", { ascending: false })
+      .limit(200),
+  );
+
+  const owned = new Set<string>();
+  const dated = incidents.filter((x) => Number.isFinite(ms(x.openedAt)));
+  if (dated.length) {
+    const since = new Date(Math.min(...dated.map((x) => ms(x.openedAt))) - OPENING_LOOKBACK_MS).toISOString();
+    const messages = await read("mensagens", () =>
+      db
+        .from("property_chat_messages")
+        .select("id, conversation_id, role, sender_type, created_at")
+        .in("conversation_id", ids)
+        .eq("is_internal_note", false)
+        .gte("created_at", since)
+        .order("created_at", { ascending: true })
+        .limit(500),
+    );
+    const conversations = await read("conversas", () => db.from("property_chat_conversations").select("id, status, handoff_reason").in("id", ids));
+    for (const x of dated) {
+      const transferred = turns.some(
+        (t) => !!x.openedMessageId && t["trigger_message_id"] === x.openedMessageId && Array.isArray(t["intents"]) && t["intents"].includes("problem_report"),
+      );
+      const opening = messages.findIndex((m) => m["id"] === x.openedMessageId);
+      const firstReply =
+        opening < 0
+          ? undefined
+          : messages
+              .slice(opening + 1)
+              .find((m) => m["conversation_id"] === messages[opening]!["conversation_id"] && m["role"] === "assistant" && (m["sender_type"] === "human" || m["sender_type"] === "ai"));
+      const attending = conversations.some(
+        (c) =>
+          c["id"] === x.conversationId &&
+          (c["status"] === "needs_human" || c["status"] === "assigned") && String(c["handoff_reason"] ?? "").includes(incidentHandoffReason(x.summary)) &&
+          // motivo e fala na conversa em que ESTA ocorrência nasceu: falar em outro canal da reserva não prova que assumiu esta ocorrência
+          teamSpeech.some((m) => m["conversation_id"] === c["id"] && ms(m["created_at"]) > ms(x.openedAt)),
+      );
+      if (transferred || firstReply?.["sender_type"] === "human" || attending) owned.add(x.id);
+    }
+  }
+  const acks = turns.filter((t) => ms(t["created_at"]) > lastTeamMs).map((t) => t["outcome_code"]);
+  return {
+    ownedIncidentIds: owned,
+    ackUsed: (caseId) => acks.includes(TEAM_TOPIC_ACK_CODE) || acks.includes(teamTopicAckCode([caseId])),
+    available,
+  };
 }

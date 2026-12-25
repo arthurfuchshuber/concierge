@@ -134,6 +134,12 @@ export interface OpenCase {
   status: string;
   /** Só em chamados de ocorrência. */
   severity?: "normal" | "grave";
+  /** M7.5.24: uma pessoa da equipe está cuidando deste assunto (ausente = não comprovado). */
+  teamOwned?: boolean;
+  /** Tipo da decisão humana que originou o caso. */
+  decisionKind?: string;
+  /** A frase curta "a equipe dá o retorno" já foi usada depois da última fala da equipe. */
+  ackUsed?: boolean;
 }
 
 // ─────────────────────────── Contexto do hóspede ───────────────────────────
@@ -328,6 +334,8 @@ export interface GuestContext {
   /** `null` quando não há autorização positiva e atualizada. Nunca contém chaves de senha quando nulo. */
   credentials: GuestCredentials | null;
   openCases: OpenCase[];
+  /** M7.5.24: a leitura de "quem está com cada assunto" falhou (≠ não haver caso). Só telemetria. */
+  teamContextUnavailable?: true;
   uncertainties: string[];
   conflicts: string[];
 }
