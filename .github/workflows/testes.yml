@@ -1,6 +1,9 @@
 # M4.P2 (17/12/2026): CI de testes na `main` e em todo pull request.
 # - testes: a suíte inteira (`vitest run`, ~2 min) numa instalação limpa.
 # - testes-banco: a suíte com Postgres real (`vitest.db.config.ts`), com o PostgreSQL 16 do ubuntu-24.04.
+# - compilacao: o `vite build` completo, que é o que a publicação faz. A suíte não compila o projeto: em 25/12/2026 a `main`
+#   passou nos testes com código de servidor puxado para o navegador, e a publicação ficou bloqueada. Falha se a
+#   compilação falhar ou se um módulo do Node for parar no pacote do navegador (guarda em vite.verificacao.config.ts).
 # - conhecimento-pr / conhecimento-main: mantêm `src/generated/system-knowledge.ts` em dia com as fontes (guarda da M4.P6):
 #     * em pull request do próprio repositório, regenera e, se o conteúdo mudou, faz commit no próprio ramo do PR
 #       (só `contents: write`);
@@ -224,6 +227,45 @@ jobs:
         run: npm install --no-package-lock --no-save --ignore-scripts --legacy-peer-deps
       - name: Suíte inteira
         run: npx vitest run
+      - name: O SHA testado ainda é o HEAD do ramo
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref != 'refs/heads/main')
+        run: |
+          set -euo pipefail
+          testado=$(git rev-parse HEAD)
+          atual=$(git ls-remote "https://github.com/${{ github.repository }}.git" "refs/heads/$RAMO_TESTADO" | cut -f1)
+          echo "SHA testado: $testado; HEAD atual de $RAMO_TESTADO: $atual"
+          if [ "$atual" != "$testado" ]; then
+            echo "::error::O ramo andou durante a execução; este resultado não vale para o HEAD atual (ele tem a própria execução)."
+            exit 1
+          fi
+
+  compilacao:
+    needs: [conhecimento-pr, conhecimento-pr-publicar, conhecimento-main]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RAMO_TESTADO: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.conhecimento-pr-publicar.outputs.sha || needs.conhecimento-pr.outputs.sha || github.sha }}
+          repository: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: SHA testado
+        run: echo "Compilando $(git rev-parse HEAD) (ramo $RAMO_TESTADO, evento ${{ github.event_name }})."
+      - name: Base de conhecimento regenerada só no espaço de trabalho (ramo do Lovable)
+        if: startsWith(env.RAMO_TESTADO, 'lovable-sync')
+        run: node scripts/extract-system-knowledge.mjs
+      - name: Instalar dependências
+        run: npm install --no-package-lock --no-save --ignore-scripts --legacy-peer-deps
+      - name: Compilação completa, sem módulo do Node no pacote do navegador
+        run: npx vite build --config vite.verificacao.config.ts
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
       - name: O SHA testado ainda é o HEAD do ramo
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref != 'refs/heads/main')
         run: |
