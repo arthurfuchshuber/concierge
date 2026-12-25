@@ -137,12 +137,12 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
   spec: {
     name: "search_web",
     description:
-      "Busca na web em tempo real, para o que o dossiê e as outras ferramentas não cobrem: trânsito em rodovias perto do imóvel, notícia urgente da cidade, maré, condição de praia ou trilha, funcionamento de serviço público. Escreva a consulta com o lugar (cidade, rodovia, bairro), nunca com nome, telefone, e-mail, código ou qualquer dado do hóspede ou da reserva. Cada resultado traz a data quando a fonte informa: só trate como atual o que tem data recente; sem data ou antigo, não apresente como fato de agora. Sem resultado útil, diga que não encontrou informação confiável.",
+      "Busca na web em tempo real, para informação externa ou atual que o dossiê e as outras ferramentas não cobrem. Escreva a consulta com o lugar e o assunto, nunca com nome, telefone, e-mail, código, endereço completo ou qualquer dado do hóspede ou da reserva. Cada resultado traz a data quando a fonte informa: só trate como atual o que tem data recente; sem data ou antigo, não apresente como fato de agora. Relato de uma região é indício, não confirmação da causa no imóvel. Sem resultado útil, diga que não encontrou informação confiável.",
     parameters: {
       type: "object",
       properties: {
-        query: { type: "string", minLength: 3, maxLength: WEB_SEARCH_QUERY_MAX_CHARS, description: "Consulta curta com o lugar (ex.: trânsito BR-277 Foz do Iguaçu hoje)." },
-        recency: { type: "string", enum: [...WEB_RECENCY], description: "Janela de tempo dos resultados: dia (trânsito, alerta), semana (notícia), mes ou qualquer (informação estável)." },
+        query: { type: "string", minLength: 3, maxLength: WEB_SEARCH_QUERY_MAX_CHARS, description: "Consulta curta com o assunto e o lugar (cidade, bairro ou rodovia)." },
+        recency: { type: "string", enum: [...WEB_RECENCY], description: "Janela de tempo dos resultados: dia (o que muda de hora em hora), semana, mes ou qualquer (informação estável)." },
       },
       required: ["query", "recency"],
       additionalProperties: false,

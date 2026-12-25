@@ -103,6 +103,8 @@ export interface BuilderDeps {
   fetchOpenIncidents?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<IncidentView[]>;
   /** M7.5.34: ocorrências já registradas na estadia, em qualquer estado; `null` = leitura falhou. */
   fetchStayIncidentCount?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<number | null>;
+  /** M7.5.36: última limpeza com baixa e se houve outra estadia depois; `null` = sem fato. */
+  fetchPropertyCareFacts?: (turn: ValidatedTurn, db: GuestAiDb, when: { nowIso: string; timezone: string | null }) => Promise<import("@/lib/guest-ai/data/property-care-facts.server").PropertyCareFacts | null>;
   /** Teste: liga a leitura dos problemas transferidos (padrão: `PROBLEM_CASES_READ`). */
   readProblemCases?: boolean;
   fetchAccessMethod?: (turn: ValidatedTurn, deps: { db: GuestAiDb }) => Promise<AccessMethod>;
@@ -366,6 +368,21 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       stayIncidents = null;
     }
   }
+  // M7.5.36: fatos internos do imóvel, só na estadia; leitura que falha ou sem limpeza registrada = sem fato.
+  let careFacts: { lastCleaningDay: string; otherStayAfterCleaning: boolean } | null = null;
+  if (turn.reservationId && phase === "in_stay") {
+    try {
+      const f = deps.fetchPropertyCareFacts
+        ? await deps.fetchPropertyCareFacts(turn, db, { nowIso, timezone })
+        : await (await import("@/lib/guest-ai/data/property-care-facts.server")).fetchPropertyCareFacts(turn, { db, nowIso, timezone });
+      if (f && f.status === "ok" && f.lastCleaningDay && f.otherStayAfterCleaning !== null) {
+        careFacts = { lastCleaningDay: f.lastCleaningDay, otherStayAfterCleaning: f.otherStayAfterCleaning };
+      }
+    } catch {
+      /* silent — fato de apoio: sem leitura, sem fato */
+      careFacts = null;
+    }
+  }
   // Decisões com a equipe (pendentes ou assumidas): assunto aberto, nunca silêncio da conversa (15/11/2026; M7.5.24).
   let decisionCases: DecisionCase[] = [];
   let problemCases: ProblemCase[] = [];
@@ -465,6 +482,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     now: timeAnchor(nowIso, timezone),
     inquiry: state.exists ? null : inquiry,
     stayIncidents,
+    careFacts,
     stay: state.exists
       ? {
           reservationId: String(state.reservationId),
