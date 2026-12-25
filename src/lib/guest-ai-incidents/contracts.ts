@@ -114,12 +114,20 @@ export function parseDetectorOutput(
   }
 }
 
+/** O leitor roda em paralelo à resposta (M7.5.8). */
+const BEFORE_REPLY =
+  "Você lê a última fala do hóspede antes de ela ser respondida: a resposta do atendimento sai em paralelo e ainda não aparece na conversa. O atendimento cuida do acesso e conduz o hóspede até ele entrar. Por isso, pedir uma informação de acesso, ou contar que a senha, a chave ou o caminho não deu certo, ainda não é não conseguir entrar, mesmo já na porta: pode ser senha digitada errada, outra porta ou uma etapa que faltou, e o atendimento orienta a nova tentativa. É não conseguir entrar quando a conversa deixa claro que a condução não resolve: ele fez o que foi orientado e continua de fora, pediu e continua sem a informação, ou o que falta não depende dele, como uma chave que não está onde deveria ou um equipamento quebrado. Risco à segurança ou à saúde de alguém não espera nada disso: é grave na hora.";
+/** Releitura: a IA falhou e ninguém respondeu àquela fala. Entra no lugar da linha acima. */
+const REPLY_FAILED =
+  "Esta é uma releitura: o atendimento automático falhou, a última fala do hóspede ficou sem resposta e nenhuma vai sair agora. Se a conversa mostra que ele já está no local e depende dessa resposta para entrar, ele não está conseguindo entrar. Quem pergunta antes de chegar, ou sobre outro assunto, não está nessa situação.";
+
 const SYSTEM = [
   "Você acompanha a conversa central de um hóspede com a equipe de uma hospedagem (WhatsApp, plataforma e guia digital juntos, em ordem cronológica) e decide, com bom senso, se há um chamado de ocorrência a abrir, reabrir ou fechar.",
   "",
   "Ocorrência é uma situação NEGATIVA apontada pelo hóspede que exige acompanhamento de uma pessoa: defeito ou falta de algo, sujeira, barulho, problema de acesso, cobrança, atendimento ruim, insatisfação com a estadia. Não são ocorrência: dúvida, pedido de informação, elogio, agradecimento, conversa social, e pedido de exceção como saída tardia ou entrada antecipada (esses têm fluxo próprio).",
   "Antes de abrir, entenda pela conversa inteira de quem é o problema. (1) Do imóvel, da operação ou do atendimento: é ocorrência. (2) Do nosso serviço digital, quando o próprio guia ou site mostra erro, como dizer que a reserva não existe: é ocorrência de categoria guia. (3) Só do lado do hóspede, com o próprio aparelho, a própria internet ou o uso do guia ou do aplicativo: não é ocorrência, a IA orienta na conversa. A mesma palavra (internet, acesso, aplicativo) pode ser de qualquer um dos três: considere do que ele está falando, onde ele está e o que ele está tentando fazer.",
   "O hóspede não conseguir entrar é sempre ocorrência grave, venha de onde vier a causa e diga o que disser o registro de entrada.",
+  BEFORE_REPLY,
   "Mensagens marcadas SISTEMA são automáticas: servem para entender do que o hóspede está falando, nunca são fala dele nem prova de que algo foi resolvido.",
   "Gravidade grave: risco à segurança ou à saúde (vazamento, gás, choque, incêndio, fumaça), hóspede sem conseguir entrar na chegada, cobrança indevida, discriminação, ameaça de avaliação negativa, de cancelamento ou de acionar a plataforma. As demais são normal.",
   "",
@@ -151,6 +159,8 @@ export function buildDetectorMessages(i: {
   entry: EntryState;
   /** Presente = propostas ligadas; traz os chamados que a equipe disse que ainda não estão resolvidos. */
   proposals?: { declined: ReadonlySet<string> };
+  /** A IA falhou e ninguém respondeu à última fala (M7.5.8). */
+  replyFailed?: boolean;
 }): LlmMessage[] {
   const list = (xs: readonly IncidentView[]) =>
     xs.length ? xs.map((x) => `- id ${x.id} · ${x.severity} · ${x.summary}${i.proposals?.declined.has(x.id) ? " · a equipe respondeu que ainda não está resolvido" : ""}`).join("\n") : "(nenhum)";
@@ -167,8 +177,9 @@ export function buildDetectorMessages(i: {
     "Conversa (mais antiga primeiro):",
     ...i.messages.map(fmt),
   ].join("\n");
+  const system = i.proposals ? SYSTEM_WITH_PROPOSALS : SYSTEM;
   return [
-    { role: "system", content: i.proposals ? SYSTEM_WITH_PROPOSALS : SYSTEM },
+    { role: "system", content: i.replyFailed ? system.replace(BEFORE_REPLY, REPLY_FAILED) : system },
     { role: "user", content: user },
   ];
 }
