@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T15:13:22.626Z";
+export const GENERATED_AT = "2026-12-25T15:24:56.104Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7134,6 +7134,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "652134dec458e8f09478293f62bfe2a3"
   },
   {
+    "doc_key": "rule:reconcileHistoricalReservationsFromCsv",
+    "kind": "rule",
+    "title": "Regra — reconcileHistoricalReservationsFromCsv",
+    "content": "Preenche as reservas antigas. Idempotente: quem já tem `amount` não é tocado. `overwrite` refaz só as reservas do\niCal (`source = 'airbnb'`); as da Channex com valor nunca são sobrescritas.",
+    "source_path": "src/lib/airbnb-csv-payout-backfill.server.ts",
+    "audience": [],
+    "content_hash": "1fdd255adc81b736a0b41a885ca1d8de"
+  },
+  {
     "doc_key": "rule:ReconcileOptions",
     "kind": "rule",
     "title": "Regra — ReconcileOptions",
@@ -9951,6 +9960,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "91f53b5ebefe7bf29aa5d6a21dc3596d"
   },
   {
+    "doc_key": "rule:src/lib/airbnb-csv-payout-backfill.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em airbnb-csv-payout-backfill.server.ts",
+    "content": "FINANCEIRO RETROATIVO PELO CSV DO AIRBNB (25/12/2026, pedido do titular).\n\nAs reservas que entraram só pelo iCal (`source = 'airbnb'`) não têm valores. Este módulo lê o CSV oficial de\ntransações pagas (Ganhos > Pago > Exportar CSV) e preenche essas reservas, cruzando pelo código de confirmação.\n\nComo o CSV real funciona (conferido em 25/12/2026 contra reservas que já tinham os valores da Channex):\n- linha \"Reserva\": `Valor` é o total LÍQUIDO da reserva (anfitrião + coanfitrião), já sem a comissão;\n `Ganhos brutos` = Valor + Taxa de serviço. Só aparece no CSV do ANFITRIÃO do anúncio;\n- linha \"Cota do coanfitrião\": NEGATIVA no CSV do anfitrião (o que saiu para o coanfitrião) e POSITIVA no CSV do\n coanfitrião (o que ele recebeu). No CSV do coanfitrião não existe o total da reserva;\n- `Pago` só vem na linha \"Payout\", que é a transferência bancária (pode somar várias reservas): não é por reserva;\n- resolução e ajuste não são valor da estadia: ficam fora do total e são só contados.\n\nPor isso uma reserva só é gravada quando a linha \"Reserva\" está no arquivo. Com apenas a cota do coanfitrião, o\ntotal é desconhecido e a reserva vai para `cohostShareOnlyCodes` (falta o CSV do anfitrião), sem gravar nada.",
+    "source_path": "src/lib/airbnb-csv-payout-backfill.server.ts",
+    "audience": [],
+    "content_hash": "0314a47bf13d5d16fe3a873098f9c788"
+  },
+  {
     "doc_key": "rule:src/lib/airbnb-direct-sender.server.ts:0",
     "kind": "rule",
     "title": "Regra em airbnb-direct-sender.server.ts",
@@ -12291,7 +12309,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10144",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10164",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -12300,7 +12318,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10450",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10470",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -12309,7 +12327,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10739",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10759",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -12318,7 +12336,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "33408e9223f99259481919fac21fbdc8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9010",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9030",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -12327,7 +12345,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9504",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9524",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -12384,10 +12402,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/turn/ops-extractor.server.ts:0",
     "kind": "rule",
     "title": "Regra em ops-extractor.server.ts",
-    "content": "BASTIDORES · extrator dos sinais operacionais (08/11/2026).\n\nPor que existe: até aqui os sinais das ações nos cards (marco de entrada/saída e previsão de horário) só\nnasciam da MESMA chamada que escreve a resposta ao hóspede. Quando essa chamada estourava o prazo (Titular\nlento com o contexto inteiro da estadia), a leitura de \"vamos sair por volta das 9:00\" se perdia junto e nada\nacontecia no card. Em produção: zero ações desde a criação da tabela de auditoria.\n\nAgora os bastidores são um trabalho PRÓPRIO, ligado à mesma geração mas independente dela:\n - modelo Reserva (`google/gemini-3.8-flash`), rápido e barato, com raciocínio `low`;\n - contexto mínimo: só as últimas mensagens da conversa (texto varrido pelo `SECRET_SCRUBBER`), datas da\n reserva, fase e \"agora\" no fuso do imóvel — nada de dossiê, anúncio, reviews ou credenciais;\n - roda em paralelo com a resposta e NÃO depende dela dar certo;\n - devolve só o formato que a política determinística já conhece (`hospitalityMilestone`, `milestoneQuote`,\n `guestEtas`). Quem decide se algo acontece continua sendo `ops/policy.ts` (evidência do hóspede no turno\n corrente, trecho literal, datas e limites oficiais) — na dúvida, recusa. Se houve ENTRADA, quem julga é a IA.\n\nNunca lança: qualquer falha (prazo, rede, JSON inválido, orçamento) vira `null` (sem sinal).",
+    "content": "BASTIDORES · extrator dos sinais operacionais (08/11/2026).\n\nPor que existe: até aqui os sinais das ações nos cards (marco de entrada/saída e previsão de horário) só\nnasciam da MESMA chamada que escreve a resposta ao hóspede. Quando essa chamada estourava o prazo (Titular\nlento com o contexto inteiro da estadia), a leitura de \"vamos sair por volta das 9:00\" se perdia junto e nada\nacontecia no card. Em produção: zero ações desde a criação da tabela de auditoria.\n\nAgora os bastidores são um trabalho PRÓPRIO, ligado à mesma geração mas independente dela:\n - modelo Reserva (`google/gemini-3.8-flash`), rápido e barato, com raciocínio `low`;\n - contexto mínimo: só as últimas mensagens da conversa (texto varrido pelo `SECRET_SCRUBBER`), datas da\n reserva, fase, \"agora\" no fuso do imóvel e, do dossiê, SÓ o procedimento de chegada cadastrado pela equipe\n (sem senha nem código, M7.5.25) — nada de anúncio, reviews ou credenciais;\n - roda em paralelo com a resposta e NÃO depende dela dar certo;\n - devolve só o formato que a política determinística já conhece (`hospitalityMilestone`, `milestoneQuote`,\n `guestEtas`). Quem decide se algo acontece continua sendo `ops/policy.ts` (evidência do hóspede no turno\n corrente, trecho literal, datas e limites oficiais) — na dúvida, recusa. Se houve ENTRADA, quem julga é a IA.\n\nNunca lança: qualquer falha (prazo, rede, JSON inválido, orçamento) vira `null` (sem sinal).",
     "source_path": "src/lib/guest-ai/turn/ops-extractor.server.ts",
     "audience": [],
-    "content_hash": "429e8400963fb19c6e397a63148c58ec"
+    "content_hash": "ffbfb1ca66eb3a89483a4746021dde82"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn/presence-reader.server.ts:0",
