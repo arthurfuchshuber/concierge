@@ -4,7 +4,7 @@
  * canais. Só a forma muda; quem pode receber o quê (D9/seleção) é exatamente o mesmo. Sem palavra-chave nova.
  */
 import { describe, expect, it } from "vitest";
-import { applyCredentials, applyCredentialDecision } from "@/lib/guest-ai/credential-delivery";
+import { applyCredentials } from "@/lib/guest-ai/credential-delivery";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 
@@ -43,14 +43,6 @@ describe("forma natural da credencial (seleção atual)", () => {
   it("credencial personalizada do Dossiê (sem tipo fixo) mantém o rótulo do cadastro", () => {
     const r = applyCredentials(`Para o alarme: ${CREDENTIAL_MARKER}`, { extras: [{ label: "Código do alarme", value: "9090" }], accessInstructions: null }, { surface: "airbnb", guestText: "como desligo o alarme" });
     expect(r.text).toContain("9090");
-  });
-});
-
-describe("forma natural no caminho v8", () => {
-  // Escopo do PR (parecer GPT): o v8 NÃO muda aqui; a forma dele entra no PR dos espaços tipados.
-  it("decisão deliver (v8) mantém a forma atual, sem frases por tipo", () => {
-    const r = applyCredentialDecision(`Segue: ${CREDENTIAL_MARKER}`, { lockCode: "4821", wifiPassword: "casa-praia" }, { status: "deliver", items: [{ type: "lock" }, { type: "wifi" }], includeAccessInstructions: false }, { surface: "airbnb" });
-    expect(r.text).toBe("Segue:\nCódigo da Porta: 4821\nSenha do Wi-Fi: casa-praia");
   });
 });
 

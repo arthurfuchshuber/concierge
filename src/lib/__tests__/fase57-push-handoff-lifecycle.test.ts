@@ -279,7 +279,7 @@ describe("ligação nos canais", () => {
     const decide = guide.indexOf("guestMessagePushTarget(");
     expect(decide).toBeGreaterThan(0);
     expect(decide).toBeLessThan(guide.indexOf("requestGuestAiReply({"));
-    expect(guide).toMatch(/handoffPushRecipients\(await getPropertyNotifiableUsers\(supabaseAdmin, prop\.id\), notifiedUserIds\)/);
+    expect(fs.readFileSync("src/lib/guide-turn.server.ts", "utf8")).toMatch(/handoffPushRecipients\(\s*await getPropertyNotifiableUsers\(supabaseAdmin, prop\.id\),\s*notifiedUserIds,?\s*\)/);
     expect(fs.readFileSync("src/lib/ops-push.server.ts", "utf8")).not.toMatch(/sendConversationStartedPush/);
   });
 });

@@ -23,6 +23,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { AssistantAsk, AssistantMessage, AssistantSource } from "@/lib/assistant-types";
+import { ACTION_RESULTS } from "@/lib/assistant/action-result";
 import { AssistantAskInput } from "@/lib/assistant-run.shared";
 
 type AnyClient = { from: (t: string) => any };
@@ -194,18 +195,31 @@ export const recordAssistantAction = createServerFn({ method: "POST" })
         threadId: z.string().uuid(),
         label: z.string().trim().min(1).max(300),
         detail: z.string().trim().max(2000).nullable().optional(),
+        // M5.5: o que aconteceu de fato. Opcional: a tela de hoje envia só o rótulo.
+        outcome: z
+          .object({
+            actionId: z.string().uuid().nullable(),
+            kind: z.string().regex(/^[a-z_]{1,40}$/),
+            result: z.enum(ACTION_RESULTS),
+            recordIds: z.array(z.string().uuid()).max(50),
+            done: z.number().int().min(0).max(1000).optional(),
+            total: z.number().int().min(0).max(1000).optional(),
+          })
+          .optional(),
       })
       .parse(i),
   )
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     const db = context.supabase as unknown as AnyClient;
-    await db.from("assistant_messages").insert({
+    const { error: historyError } = await db.from("assistant_messages").insert({
       thread_id: data.threadId,
       user_id: context.userId,
       role: "assistant",
       content: data.detail ? `${data.label}\n${data.detail}` : data.label,
       meta: { executedAction: data.label },
     });
+    if (historyError)
+      console.warn("[assistente] ação feita não entrou no histórico", { threadId: data.threadId, code: historyError.code ?? null });
     await db
       .from("assistant_threads")
       .update({ updated_at: new Date().toISOString() })
@@ -218,7 +232,20 @@ export const recordAssistantAction = createServerFn({ method: "POST" })
       action: "assistant_action_executed",
       table_name: "assistant_thread",
       record_id: data.threadId,
-      metadata: { label: data.label },
+      // `declared_by`: quem informa o resultado é a tela. A prova da gravação é o evento da própria função no servidor.
+      metadata: {
+        label: data.label,
+        declared_by: "screen",
+        ...(data.outcome
+          ? {
+              action_id: data.outcome.actionId,
+              kind: data.outcome.kind,
+              result: data.outcome.result,
+              record_ids: data.outcome.recordIds,
+              ...(data.outcome.total !== undefined ? { done: data.outcome.done ?? null, total: data.outcome.total } : {}),
+            }
+          : {}),
+      },
     });
     return { ok: true };
   });

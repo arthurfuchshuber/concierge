@@ -32,7 +32,6 @@ import { validateTurnScope, GuestAiScopeError, type TurnInput } from "@/lib/gues
 import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import { abortableDb, getGuestAiDb, throwIfAborted } from "@/lib/guest-ai/data/client.server";
 import { fetchListingFacts, detectListingConflicts } from "@/lib/guest-ai/data/listing.server";
-import { fetchDossierKnowledge } from "@/lib/guest-ai/data/dossier.server";
 import { fetchReservationState, type ReservationLookup } from "@/lib/guest-ai/data/reservation.server";
 import { fetchCancellationTerms } from "@/lib/guest-ai/data/cancellation-terms.server";
 import { fetchPropertyOccupancy } from "@/lib/guest-ai/data/property-calendar.server";
@@ -91,7 +90,6 @@ export interface BuilderDeps {
   credentialDecisionEnabled?: () => boolean;
   fetchCredentialCatalog?: typeof fetchCredentialCatalog;
   fetchListingFacts?: typeof fetchListingFacts;
-  fetchDossierKnowledge?: typeof fetchDossierKnowledge;
   fetchSensitiveCredentials?: (grant: CredentialGrant) => Promise<GuestCredentials | null>;
   /** Existência (nunca valor) de credencial de acesso autônomo cadastrada; ausente em testes antigos ⇒ `unknown`. */
   /** Chamados de ocorrência abertos da conversa/reserva; ausente ou com erro ⇒ nenhum. */
@@ -172,7 +170,6 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
   const scope = deps.validateTurnScope ?? validateTurnScope;
   const getReservation = deps.fetchReservationState ?? fetchReservationState;
   const getListing = deps.fetchListingFacts ?? fetchListingFacts;
-  const getDossier = deps.fetchDossierKnowledge ?? fetchDossierKnowledge;
   // O grant é emitido com o relógio do builder (`clock`); a validade (TTL de 30 s) tem de ser conferida pelo
   // MESMO relógio, nunca por `Date.now()` solto. Em produção os dois são o relógio real; em teste, o relógio
   // injetado — sem isso a fixture com instante fixo "vence" quando a data real passa dela (achado T-1).
@@ -400,9 +397,8 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
 
   // Conhecimento e fatos (audiência já decidida)
   const includeAddress = audienceSet.has("G");
-  const [listing, dossier, accessMethod, complex] = await Promise.all([
+  const [listing, accessMethod, complex] = await Promise.all([
     getListing(turn, { includeAddress }, { db }),
-    getDossier(turn, audienceSet, { db }),
     // M7.5.2: modalidade pela categoria OFICIAL do anúncio + configuração pela existência de credencial (nunca valor);
     // leituras independentes; falha ⇒ `unknown`, nunca presume. Um `fetchAccessMethod` injetado (testes) dá só o método.
     (deps.fetchAccessMethod
@@ -436,7 +432,6 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       name: publicPropertyTitle(prop?.name) ?? listing.facts.name,
       timezone,
       listingFacts: listing.facts,
-      dossierKnowledge: dossier,
       complex,
     },
     phase,

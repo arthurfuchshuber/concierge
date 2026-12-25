@@ -39,7 +39,7 @@ export async function buildHistoryPage(p: {
     const tie = await p.loadTie(oldest);
     pageRows = [...pageRows, ...tie.filter((r) => !seen.has(r.id))];
   }
-  const rows = sortAssistantMessages(pageRows);
+  const rows = withoutOvertakenFailures(sortAssistantMessages(pageRows));
   const turnStatusById = new Map<string, "running" | "interrupted">();
   rows.forEach((r, i) => {
     if (r.role !== "user" || !r.meta?.["turn"]) return;
@@ -51,4 +51,15 @@ export async function buildHistoryPage(p: {
     if (st === "running" || st === "interrupted") turnStatusById.set(r.id, st);
   });
   return { rows, hasMore, turnStatusById };
+}
+
+/** Falha de uma execução não aparece como desfecho quando outra respondeu à mesma pergunta (7.2.3). */
+function withoutOvertakenFailures(rows: HistoryRow[]): HistoryRow[] {
+  const questionOf = (r: HistoryRow) => {
+    const id = (r.meta?.["turn"] as { questionId?: unknown } | undefined)?.questionId;
+    return r.role === "assistant" && typeof id === "string" ? id : null;
+  };
+  const answered = new Set(rows.filter((r) => r.meta?.["failed"] !== true).map(questionOf));
+  answered.delete(null);
+  return rows.filter((r) => r.meta?.["failed"] !== true || !answered.has(questionOf(r)));
 }

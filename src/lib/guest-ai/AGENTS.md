@@ -184,7 +184,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 ## Decisão humana resiliente (11/11/2026, caso Clarisse)
 - Pedido de saída tardia/entrada antecipada NUNCA deixa o hóspede mudo nem a equipe sem botões: o slot abre a decisão e responde na hora com texto determinístico (`buildDecisionAckText`: horários oficiais, motivo da limpeza, registro do pedido; sem promessa, recusa ou prazo). O texto do modelo não é usado nesse caso (podia recusar antes da equipe).
 - Fallback sem modelo: a cadeia tem teto de `GENERATION_FALLBACK_MS` (20 s; o normal leva 5–10 s, 4 s cortaria todo turno). Estourou, falhou ou veio inválido ⇒ `deterministicFallback` lê a rajada por regex (modo estrito) e abre a decisão via `openHumanDecision`.
-- Rajada: `openHumanDecision` lê as mensagens do hóspede desde a última resposta (máx. 3 min). Os dois tipos juntos ⇒ UM cartão (`operational_concession`, sem migração) com os dois pedidos; só um tipo ⇒ o tipo da rajada vale sobre o rótulo do modelo.
+- Rajada: `openHumanDecision` lê as mensagens do hóspede desde a última resposta (máx. 3 min). Os dois tipos declarados pela IA ⇒ UM cartão (`operational_concession`). O tipo é o que a IA declarou (M7.5.30; antes, a rajada valia sobre o rótulo do modelo).
 - A equipe respondeu (painel, IA ou direto no Airbnb) ⇒ `resolvePendingDecisionsOnHumanMessage` assume a decisão pendente pelas RPCs (a tabela é só leitura).
 - Painel: `DecisionDock` fixo acima do campo de digitação; no fluxo do chat a decisão pendente é só um aviso (`variant="ref"`).
 - O slot não importa cliente de banco (data-boundary): leituras vão por `guest-ai-decision.server`.
@@ -227,7 +227,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 ## Chegada fora da janela e fim dos textos fixos (12/11/2026, caso Ary — diretiva da Engenharia)
 - Caso: "Devido a um atraso no voo, iremos chegar após as 23!" (check-in das 15h às 23h). A geração travou; o fallback leu "chegar … 23" como ENTRADA ANTECIPADA e mandou o texto fixo do horário "para limpeza".
 - SEM TEXTO FIXO: `buildDecisionAckText` foi removido. Ao hóspede vai só o texto VALIDADO do modelo; sem ele (falha, prazo, texto vazio, fallback sem modelo, virada no mesmo dia) ⇒ encaminhamento SILENCIOSO, com o cartão da equipe aberto quando cabe (substitui o texto determinístico de "Decisão humana resiliente" e da diretiva de calendário).
-- EXTRATOR COM HORÁRIOS OFICIAIS (`parseExceptionRequests`/`parseBurstRequests` + `OfficialTimes`; `openHumanDecision` lê `checkin_time`, `checkin_time_max`, `checkout_time`): chegada a partir do início do check-in nunca é antecipada; depois do limite ("após as 23", madrugada, meia-noite) é `lateArrival` ⇒ cartão de concessão "Viabilizar a recepção tardia?" (botão "Receber mais tarde"); chegada dentro da janela (`arrivalInWindow`) rotulada como `early_checkin` ⇒ não abre cartão; saída até o check-out oficial não é tardia. Sem horários (fallback no slot), atraso/"após"/madrugada nunca é antecipada, e o `openHumanDecision` confirma com os horários do imóvel.
+- EXTRATOR COM HORÁRIOS OFICIAIS (`parseExceptionRequests`/`parseBurstRequests` + `OfficialTimes`): chegada a partir do início do check-in nunca é antecipada; depois do limite ("após as 23", madrugada, meia-noite) é `lateArrival`; saída até o check-out oficial não é tardia. Desde a M7.5.30 não classifica o pedido quando a IA respondeu (ver o fim deste arquivo).
 - ROTEIRO `system.2026-11-12.1` / persona `persona.2026-11-12.1`: chegada fora da janela ⇒ acolher o imprevisto com sobriedade, citar o horário do dossiê, nunca "não há problema"/"pode vir com calma", dizer que vai verificar internamente com a equipe, `handoff.needed` (alta) + `team_relay` + `other_conditions`; sem falar de limpeza. Exceção calibrada à proibição de muletas: em pedido de exceção ou imprevisto fora das regras, "vou verificar internamente com a equipe a possibilidade" é permitido, sóbrio e sem prometer.
 - VALIDADOR: com `handoff.needed`, o repasse à equipe (`team_relay`) detectado no texto conta como declarado (continua sujeito à autorização, que exige o encaminhamento). Sem encaminhamento, segue bloqueado.
 
@@ -685,6 +685,16 @@ Testes: `__tests__/ops-chegada-entrada.test.ts`, `__tests__/m75-registro-de-entr
 - Risco aceito e medido: quando a IA não declara, o card fica pendente até outra confirmação. Acompanhar cards de entrada pendentes depois do dia da chegada e baixas antes da entrada real.
 - Saída, previsão de horário e concessões da equipe não mudaram nesta etapa.
 
+## M7.5.30 — o tipo do pedido de exceção é o que a IA declarou (25/12/2026)
+Testes: `src/lib/__tests__/m7530-pedido-da-ia.test.ts`; mutantes em `tools/m7530-mutantes.mjs`.
+- `openHumanDecision` usa o tipo de `formalChangeRequests`. Palavras da rajada não trocam nem vetam. Saída tardia e entrada antecipada declaradas juntas ⇒ um cartão só.
+- O CÓDIGO CONFERE FATOS: reserva vinculada, horário oficial, exceção já concedida, outra entrada no dia da saída, decisão já aberta. Fato que contradiz impede o cartão e fica registrado; o significado não é reescrito. Sem cartão, o pedido declarado continua avisando a equipe pelo encaminhamento (4b).
+- HORÁRIO (`writtenTimes`, `stayTimeFact`): só com UM valor distinto escrito. Dois valores, faixa, duração, "2 da tarde" ou hora antes das 7h ⇒ o cartão mostra a fala e não afirma horário. Citar o horário oficial ao pedir flexibilidade não derruba o pedido.
+- PILAR 4.4: com o pedido já declarado pela IA, a leitura da chegada depois do limite escolhe só o CARTÃO: acesso `autonomous` ⇒ nenhum; `in_person`, `unknown` e `autonomous_unconfigured` ⇒ o cartão próprio de recepção tardia ("Receber Mais Tarde"), com horário só se houver um único escrito. Sai quando a IA declarar a chegada tardia (versão única do roteiro).
+- Declaração ausente, malformada ou com tipo desconhecido não é "sem exceção": cai no plano B.
+- REGISTRO: `guest_ai.exception_judgment` em `ai_system_events` (declarado, encaminhado, fato que impediu, plano B), sem a fala. Sem migration.
+- PLANO B (modelo não respondeu): continua como antes, com botões para a equipe quando a leitura com os horários oficiais confirma o pedido. Decisão do titular em 25/12/2026: manter assim.
+
 ## Ocorrência só para problema do imóvel, da operação ou do nosso serviço (M7.5.26, 24/12/2026)
 
 - O leitor de ocorrências (`src/lib/guest-ai-incidents/`) abriu chamado de internet quando a conexão ruim era a do próprio hóspede. Ele não via as mensagens automáticas (link do guia) nem sabia se o hóspede já tinha entrado.
@@ -725,5 +735,12 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7517-propor.test.ts`; mutantes em
 Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts`; mutantes em `tools/m7524e4-mutantes.mjs`.
 - No ATO da transferência com `problem_report` declarado pela IA, o canal grava UM evento `guest_ai.problem_transferred` em `ai_system_events` (`problem-transfer.server.ts`), só com ids. O id vem da mensagem de origem: reprocessar não cria segundo item. O motivo da conversa e as duas devoluções não mudam. Sem migration.
 - Não registra: contingência, dúvida, transferência que não ficou gravada, turno superado por mensagem mais nova. Falha de gravação ⇒ tudo como antes. Transferência antiga não se reconstrói.
-- Leitura (`loadProblemCases`): o texto vem da origem (resumo do turno por 14 dias; depois, a mensagem). Termina com "Concluir Chamado", com o encerramento da conversa depois dele, ou com a ocorrência do mesmo relato; nunca por prazo, saída ou devolução. Ocorrência aberta do mesmo relato fica provada como da equipe, sem segundo caso. Decisão da mesma mensagem vale no lugar dele, menos a de horário ou de troca de hóspede. Falha de leitura ⇒ o assunto segue com a equipe e `available` avisa.
+- Leitura (`loadProblemCases`): o texto vem da origem (resumo do turno por 14 dias; depois, a mensagem). Termina com "Concluir Chamado", com o encerramento da conversa depois dele, ou com a ocorrência do mesmo relato; nunca por prazo, saída ou devolução. Só a MESMA mensagem de origem, ou o item que a própria IA ligou, provam que é o mesmo assunto: a ocorrência aberta fica provada como da equipe, sem segundo caso, e a de outra mensagem da rajada não apaga o problema (na dúvida, um item a mais). Decisão da mesma mensagem vale no lugar dele, menos a de horário ou de troca de hóspede. Falha de leitura ⇒ o assunto segue com a equipe e `available` avisa.
 - LEITURA DESLIGADA (`PROBLEM_CASES_READ = false`) até existir a tela "Concluir Chamado": sem ela ninguém veria nem encerraria o que a IA deixou de conduzir. Ligar só junto da tela.
+
+## Credencial dentro da frase: espaços tipados (UX-5, 25/12/2026 — só com `GUEST_AI_CREDENTIAL_DECISION` ligada)
+- No contrato v8 a IA escreve a frase inteira e põe um espaço por item no ponto exato: `[[valor:wifi|lock|gate|pin]]`, `[[valor:extra:<id do catálogo>]]` e `[[valor:acesso]]` (procedimento). `[[CREDENCIAIS]]` não vale na v8. O código coloca só o valor, com o destaque do canal: nunca rótulo, lista ou frase.
+- `credential-slots.ts` confere só ESTRUTURA: espaço e item um a um, nenhum valor oculto no texto, valor existente e autorizado. Não julga relevância, tom, tamanho nem estilo, e não exige item que a IA não escolheu. Não acrescentar aqui regra por palavra.
+- Não fechou: o validador devolve à IA para corrigir (`credential_decision_inconsistent`); se ainda assim chegar à saída, nada é enviado e a equipe é avisada (caminho de sempre). Nunca se entrega parte.
+- Os valores entram por ÚLTIMO, depois de todo o tratamento do texto: nada relê nem altera uma senha.
+- Chave desligada: caminho atual sem mudança. Ligar é decisão do titular.

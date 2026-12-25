@@ -15,12 +15,11 @@
  * Linha de outro imóvel ⇒ erro (fail-closed). Os dados originais nunca são alterados.
  */
 import { cityExclusive } from "@/lib/poi-exclusivity";
-import { projectDossier, type DossierRowLike } from "@/lib/guest-ai/data/dossier-projection";
+import { projectDossier, type BuildPlaybookFn, type DossierRowLike } from "@/lib/guest-ai/data/dossier-projection";
 import { listingFactAudience, pickNormalized } from "@/lib/guest-ai/data/listing-normalized";
 import { plainGuideTags } from "@/lib/guide-tags";
 import { detectListingConflicts } from "@/lib/guest-ai/data/listing.server";
 import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
-import type { BuildPlaybookFn } from "@/lib/guest-ai/data/dossier.server";
 import { resolveDomain, type FactClaim, type FactDomain, type ResolvedFact } from "./authority";
 import {
   DOSSIER_SOURCES,
@@ -48,6 +47,8 @@ export interface DossierSources {
   entries: Row[];
   /** `property_listing_raw_data.normalized` da linha mais recente DO MESMO imóvel (ou null). */
   listingNormalized: unknown;
+  /** `synced_at` da mesma linha de `listingNormalized`. */
+  listingSyncedAt?: string | null;
   recommendations: Row[];
   /** Referências da cidade do Explorar (mesma resolução do guia público: grupo vinculado ou o próprio imóvel). */
   cityReferences?: Row[];
@@ -329,6 +330,7 @@ export function normalizePropertyDossier(input: NormalizeInput): PropertyDossier
     publicName,
     audiences: [...target.audiences],
     retrievedAt,
+    listingSyncedAt: listing ? (src.listingSyncedAt ?? null) : null,
     capacity,
     entries,
     manuals,

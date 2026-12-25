@@ -172,30 +172,100 @@ describe("leitura: o problema segue com a equipe depois da devolução", () => {
     expect(await load(t)).toMatchObject({ cases: [], available: true });
   });
   it("ocorrência do mesmo relato representa o problema: aberta fica provada; concluída, ele termina junto", async () => {
-    for (const opened_message_id of ["m2", "m1"]) {
-      const t = base({ guest_ai_incidents: [incident({ opened_message_id })] });
-      await record(t);
-      const open = await load(t);
-      expect([open.cases, [...open.provenIncidentIds]], opened_message_id).toEqual([[], ["i1"]]);
-      t["guest_ai_incidents"]![0]!["status"] = "resolved";
-      const gone = await load(t);
-      expect([gone.cases, [...gone.provenIncidentIds]]).toEqual([[], []]);
-    }
-  });
-  it("ocorrência de relato anterior, já respondido, não representa este problema", async () => {
-    const t = base({ guest_ai_incidents: [incident({ opened_message_id: "m0" })] });
+    const t = base({ guest_ai_incidents: [incident()] });
     await record(t);
-    const r = await load(t);
-    expect([r.cases.length, r.provenIncidentIds.size]).toEqual([1, 0]);
+    const open = await load(t);
+    expect([open.cases, [...open.provenIncidentIds]]).toEqual([[], ["i1"]]);
+    t["guest_ai_incidents"]![0]!["status"] = "resolved";
+    const gone = await load(t);
+    expect([gone.cases, [...gone.provenIncidentIds]]).toEqual([[], []]);
   });
-  it("relato que a IA ligou a um chamado aberto: prova a ocorrência; ligado a outro item, é ele que vale", async () => {
-    const t = base({ guest_ai_incidents: [incident({ opened_message_id: "m0" })] });
-    await record(t, { transfer: { turnId: "s1", relatedCaseId: "i1" } });
-    const r = await load(t);
-    expect([r.cases, [...r.provenIncidentIds]]).toEqual([[], ["i1"]]);
-    const other = base();
-    await record(other, { transfer: { turnId: "s1", relatedCaseId: "d1" } });
-    expect(await load(other)).toMatchObject({ cases: [], available: true });
+  it("dois problemas na rajada: a ocorrência da primeira mensagem não apaga o que veio na segunda", async () => {
+    for (const status of ["open", "resolved"]) {
+      const t = base({ guest_ai_incidents: [incident({ opened_message_id: "m1", status })] });
+      await record(t);
+      const r = await load(t);
+      expect([r.cases.length, r.provenIncidentIds.size], status).toEqual([1, 0]);
+    }
+    // os dois transferidos em turnos diferentes: a ocorrência representa só o dela
+    const both = base({ guest_ai_incidents: [incident({ opened_message_id: "m1" })] });
+    await record(both, { messageId: "m1" });
+    await record(both);
+    expect((await load(both)).cases.map((c) => c.id)).toEqual([P]);
+  });
+  it("relato ligado pela IA a um item: o estado desse item decide; se ele não existe, o problema segue listado", async () => {
+    // m1 = relato anterior (20:00:05), m2 = o novo (20:00:06), ligado pela IA a `relatedCaseId`
+    const linked = async (over: Tables, relatedCaseId: string, extra: Row[] = []) => {
+      const t = base(over);
+      await record(t, { messageId: "m1", transfer: { turnId: null, relatedCaseId: null } });
+      await record(t, { transfer: { turnId: "s1", relatedCaseId } });
+      t[EVENTS]!.push(...extra);
+      const r = await load(t);
+      return [r.cases.some((c) => c.id === P), [...r.provenIncidentIds]];
+    };
+    const BEFORE = "2026-12-24T20:00:05.500Z";
+    const AFTER = "2026-12-24T20:30:00Z";
+    const inc = (status: string, resolved_at: string | null = null) => ({
+      guest_ai_incidents: [incident({ opened_message_id: "m0", status, resolved_at })],
+    });
+    const dec = (status: string, over: Row = {}) => ({
+      guest_ai_human_decisions: [
+        {
+          id: "d1",
+          trigger_message_id: "m0",
+          kind: "general_decision",
+          status,
+          conversation_id: "c2",
+          ...over,
+        },
+      ],
+    });
+    const concluded = (entity_id: string, created_at: string): Row => ({
+      id: "x1",
+      event_type: "guest_ai.case_concluded",
+      entity_id,
+      created_at,
+    });
+    const gone = [false, []];
+    const listed = [true, []];
+    expect(await linked(inc("open"), "i1")).toEqual([false, ["i1"]]);
+    expect(await linked(inc("resolved", AFTER), "i1")).toEqual(gone);
+    expect(await linked(inc("resolved", BEFORE), "i1")).toEqual(listed);
+
+    expect(await linked(dec("pending"), "d1")).toEqual(gone);
+    expect(await linked(dec("decided", { decided_at: AFTER }), "d1")).toEqual(gone);
+    expect(await linked(dec("decided", { decided_at: BEFORE }), "d1")).toEqual(listed);
+    // ninguém decidiu: a decisão caiu e não encerra o problema
+    expect(await linked(dec("cancelled"), "d1")).toEqual(listed);
+    // assumida por uma pessoa: termina com "Concluir Chamado" ou com o encerramento da conversa dela
+    const assumed = dec("decided", {
+      decided_option_id: "assume",
+      decided_at: "2026-12-24T19:00:00Z",
+    });
+    expect(await linked(assumed, "d1")).toEqual(gone);
+    expect(await linked(assumed, "d1", [concluded("d1", AFTER)])).toEqual(gone);
+    expect(await linked(assumed, "d1", [concluded("d1", BEFORE)])).toEqual(listed);
+    const closedAt = (resolved_at: string) =>
+      base()[CONVS]!.map((c) => (c["id"] === "c2" ? { ...c, resolved_at } : c));
+    expect(await linked({ ...assumed, [CONVS]: closedAt(BEFORE) }, "d1")).toEqual(listed);
+    expect(await linked({ ...assumed, [CONVS]: closedAt("2026-12-24T18:00:00Z") }, "d1")).toEqual(
+      gone,
+    );
+
+    const previous = problemIdOf("m1");
+    expect(await linked({}, previous)).toEqual(gone);
+    expect(await linked({}, previous, [concluded(previous, AFTER)])).toEqual(gone);
+    expect(await linked({}, previous, [concluded(previous, BEFORE)])).toEqual(listed);
+    expect(await linked({}, "nao-existe")).toEqual(listed);
+  });
+  it("no limite da leitura, não diz que a lista está completa", async () => {
+    const t = base();
+    await record(t);
+    const one = t[EVENTS]![0]!;
+    for (let i = 1; i < 199; i++) t[EVENTS]!.push({ ...one, id: `e${i}` });
+    expect((await load(t)).available).toBe(true);
+    t[EVENTS]!.push({ ...one, id: "e199" });
+    expect((await load(t)).available).toBe(false);
   });
   it("decisão da mesma mensagem vale no lugar dele, menos a de horário ou de hóspede, que é outro assunto", async () => {
     for (const [kind, status, n] of [
@@ -203,6 +273,8 @@ describe("leitura: o problema segue com a equipe depois da devolução", () => {
       ["fact_confirmation", "decided", 0],
       ["operational_concession", "cancelled", 1],
       ["late_checkout", "pending", 1],
+      ["early_checkin", "pending", 1],
+      ["guest_substitution", "decided", 1],
     ] as const) {
       const t = base({
         guest_ai_human_decisions: [{ id: "d1", trigger_message_id: "m2", kind, status }],
@@ -226,6 +298,7 @@ describe("leitura: o problema segue com a equipe depois da devolução", () => {
     const linked = base();
     await record(linked, { transfer: { turnId: "s1", relatedCaseId: "i1" } });
     expect((await load(linked, { read: ["guest_ai_incidents"] })).cases).toHaveLength(1);
+    expect((await load(linked, { read: ["guest_ai_human_decisions"] })).cases).toHaveLength(1);
   });
 });
 
@@ -310,6 +383,7 @@ describe("o turno entrega o problema ao canal só quando transfere", () => {
             handoffNeeded: true,
             handoffUrgency: "normal",
             internalQuestion: "Chuveiro",
+            formalChangeRequests: [],
             problemTransfer: { relatedCaseId: null },
             ...result,
           },

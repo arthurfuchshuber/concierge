@@ -9,6 +9,7 @@ const B = "src/lib/guest-ai/context/builder.server.ts";
 const G = "src/lib/guest-ai/turn/generate.server.ts";
 const C = "src/lib/channex-messages.server.ts";
 const E = "src/lib/audit/events.server.ts";
+const U = "src/lib/guide-turn.server.ts";
 const MUTANTS = [
   [
     "D-01 leitura ligada por padrão",
@@ -40,7 +41,12 @@ const MUTANTS = [
     'eventCategory: "CONVERSATION"',
     'eventCategory: "SERVER_CALL"',
   ],
-  ["D-06 encerramento anterior ao problema conta", P, ">= ms(p.openedAt)", "> 0"],
+  [
+    "D-06 encerramento anterior ao problema conta",
+    P,
+    "(closed.get(p.conversationId) ?? -Infinity) >= ms(p.openedAt)",
+    "(closed.get(p.conversationId) ?? -Infinity) > 0",
+  ],
   ["D-07 conclusão ignorada", P, "!done.has(p.id) && ", ""],
   [
     "D-08 ocorrência concluída não leva o problema",
@@ -62,16 +68,40 @@ const MUTANTS = [
   ],
   ["D-11 rajada ignorada", P, 'ids.add(String(m["id"]));', ""],
   [
-    "D-12 relato ligado a outro item vira caso",
+    "D-12 item ligado que não existe some com o relato",
     P,
-    'if (p.related && !failed.has("ocorrencias_ligadas")) continue;',
+    "?? -Infinity) >= ms(p.openedAt);",
+    "?? Infinity) >= ms(p.openedAt);",
+  ],
+  [
+    "D-13 tempo do item ligado ignorado",
+    P,
+    "(linkedEnd.get(p.related) ?? -Infinity) >= ms(p.openedAt)",
+    "linkedEnd.has(p.related)",
+  ],
+  [
+    "D-24 conclusão do item ligado ignorada",
+    P,
+    'done.get(String(o["id"])) ?? Infinity',
+    "Infinity",
+  ],
+  [
+    "D-30 encerramento antigo termina o item ligado",
+    P,
+    "at >= ms(since) ? at : Infinity",
+    "at || Infinity",
+  ],
+  [
+    "D-31 limite passa por completo",
+    P,
+    'if (events.length >= EVENTS_MAX) failed.add("problemas");',
     "",
   ],
   [
-    "D-13 falha de leitura some com o relato ligado",
+    "D-27 ocorrência de outra mensagem da rajada apaga o problema",
     P,
-    'p.related && !failed.has("ocorrencias_ligadas")',
-    "p.related",
+    'incidents.filter((i) => i["opened_message_id"] === p.origin)',
+    "incidents",
   ],
   [
     "D-14 decisão de horário esconde o problema",
@@ -79,7 +109,12 @@ const MUTANTS = [
     ' && !OTHER_TOPIC_DECISIONS.has(String(d["kind"]))',
     "",
   ],
-  ["D-15 decisão cancelada esconde o problema", P, '.in("status", ["pending", "decided"])', ""],
+  [
+    "D-15 decisão cancelada esconde o problema",
+    P,
+    'const active = ["pending", "decided"]',
+    'const active = ["pending", "decided", "cancelled"]',
+  ],
   [
     "D-16 falha de leitura passa por completa",
     P,
@@ -125,8 +160,20 @@ const MUTANTS = [
     "origin_message_id: p.messageId,",
     "origin_message_id: p.messageId,\n        resumo: p.conversationId,",
   ],
+  [
+    "D-28 guia registra com estado incerto",
+    U,
+    'if (barrier === "unknown")\n    await notifyGuideHandoff(supabaseAdmin, turn, UNKNOWN_STATE_REASON, "normal");\n  else if (handoff) {',
+    "if (handoff) {",
+  ],
+  ["D-29 guia não registra", U, "if (ai?.problemTransfer) {", "if (false) {"],
 ];
-const TESTS = ["m7524-problema-transferido", "m7524-assunto-com-equipe", "m7524-equipe-escreve"];
+const TESTS = [
+  "m7524-problema-transferido",
+  "m7524-assunto-com-equipe",
+  "m7524-equipe-escreve",
+  "m7523-guia-equipe",
+];
 let survived = 0;
 for (const [name, file, from, to] of MUTANTS.filter(
   (m) => !process.argv[2] || m[0].startsWith(process.argv[2]),

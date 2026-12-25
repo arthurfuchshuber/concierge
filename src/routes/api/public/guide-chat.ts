@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 // Cabeçalhos defensivos (no-store + nosniff) e recusa padronizada de acesso ao guia (Fase 47, 13/12/2026).
 import { securePublicHandler, guideAccessDeniedResponse } from "@/lib/public-response-security.server";
 import { sanitizeGuestMessage } from "@/lib/guest-input-sanitizer";
+import { SYNC_PAGE_SIZE } from "@/lib/guide-chat-sync";
 import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
@@ -230,8 +231,10 @@ async function runGuideChat(
         sender_type: "guest",
         ...(guideContext ? { guide_context: guideContext } : {}),
       })
-      .select("id")
+      .select("id, created_at")
       .single();
+    // Horário oficial da mensagem: é de onde a tela começa a buscar numa conversa nova.
+    const guestMessageAt = guestMsg?.created_at ?? null;
     await supabaseAdmin
       .from("property_chat_conversations")
       .update({
@@ -246,7 +249,7 @@ async function runGuideChat(
     // recebe; sem isso, cai pra todo o time notificável da propriedade.
     // FASE 57 (19/12/2026): push na chegada só com humano no comando ou chamado ativo (`needs_human`/`assigned`);
     // conversa reaberta agora (`resolved` → `ai`) ou em condução autônoma ⇒ nenhum push antes da IA.
-    const { guestMessagePushTarget, handoffPushRecipients } = await import("@/lib/push-lifecycle");
+    const { guestMessagePushTarget } = await import("@/lib/push-lifecycle");
     const { pushGuestMessage } = await import("@/lib/handoff.server");
     const statusNow = convState?.status === "resolved" ? "ai" : (convState?.status ?? "ai");
     const notifiedUserIds = await pushGuestMessage(supabaseAdmin, {
@@ -263,14 +266,14 @@ async function runGuideChat(
 
     if (humanoNoComando) {
       return new Response(
-        JSON.stringify({ conversationId, reply: "", handoff: true, humanMode: true }),
+        JSON.stringify({ conversationId, reply: "", handoff: true, humanMode: true, guestMessageAt }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
     }
 
     // ─── IA de atendimento: ponto de extensão (sem implementação instalada) ───
     emitStage({ step: "route", label: "Encaminhando ao anfitrião" });
-    const { requestGuestAiReply, NO_AI_HANDOFF_REASON } = await import("@/lib/guest-ai/slot.server");
+    const { requestGuestAiReply } = await import("@/lib/guest-ai/slot.server");
     const ai = await requestGuestAiReply({
       surface: "guide_chat",
       conversationId,
@@ -281,101 +284,30 @@ async function runGuideChat(
       longTurn: true,
     });
 
-    // FALLBACK: sem IA, a conversa vai para a fila humana e a equipe é avisada.
-    const handoffTriggered = ai ? ai.handoff : true;
-    const reason = ai?.handoffReason ?? NO_AI_HANDOFF_REASON;
-    const urgency = ai?.handoffUrgency ?? null;
-    if (handoffTriggered) {
-      // Um alerta por problema aberto (M7.1 Guest F3): ver `applyHandoffAlert`.
-      const { applyHandoffAlert } = await import("@/lib/handoff-alert");
-      const plan = await applyHandoffAlert(supabaseAdmin, {
-        conversationId,
-        reason,
-        urgency,
-        extra: { ai_paused: false },
-      });
-      let pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt = { kind: "not_attempted" };
-      if (plan.push) try {
-        const { getPropertyNotifiableUsers, sendHandoffPush } =
-          await import("@/lib/handoff.server");
-        // Fase 57: transferência ⇒ TODA a equipe, menos quem já recebeu o push desta mesma mensagem na chegada.
-        const userIds = handoffPushRecipients(await getPropertyNotifiableUsers(supabaseAdmin, prop.id), notifiedUserIds);
-        const guestNameForLookup = (body.guestName ?? "").trim();
-        const { data: accessLog } = guestNameForLookup
-          ? await supabaseAdmin
-              .from("guide_access_logs")
-              .select("guest_name, checkin_date")
-              .eq("property_id", prop.id)
-              .eq("guest_name", guestNameForLookup)
-              .order("created_at", { ascending: false })
-              .limit(1)
-              .maybeSingle()
-          : { data: null as { guest_name: string; checkin_date: string } | null };
-        const sent = await sendHandoffPush(supabaseAdmin, {
-          userIds,
-          conversationId,
-          propertyName: prop.name,
-          guestName: body.guestName ?? accessLog?.guest_name ?? null,
-          guestMessage: body.message,
-          checkinDate: accessLog?.checkin_date ?? null,
-          reason,
-          urgency: plan.urgency,
+    // Barreira pré-envio, encaminhamento e gravação: a mesma sequência da retomada ao devolver (`guide-turn.server`).
+    const { completeGuideTurn } = await import("@/lib/guide-turn.server");
+    const done = await completeGuideTurn(supabaseAdmin, {
+      ai,
+      prop: { id: String(prop.id), name: prop.name, owner_id: prop.owner_id ? String(prop.owner_id) : null },
+      conversationId,
+      trigger: guestMsg,
+      assigneeAtStart: convState?.status === "assigned" ? ((convState.assigned_to as string | null) ?? null) : null,
+      guestName: body.guestName ?? null,
+      guestMessage: body.message,
+      notifiedUserIds,
+      deliver: async (text) => {
+        await supabaseAdmin.from("property_chat_messages").insert({
+          conversation_id: conversationId,
+          role: "assistant",
+          content: text,
+          sender_type: "ai",
         });
-        pushAttempt = { kind: "sent", sent: sent?.sent ?? 0, failed: sent?.failed ?? 0 };
-      } catch (e) {
-        pushAttempt = { kind: "threw" };
-        console.error("Handoff push failed", e);
-      }
-      // M7.5.7.2 A3: rastro do pedido formal (só INSERT; nunca lança nem muda a decisão)
-      if (ai?.formalChange) {
-        try {
-          const { auditFormalChangeTurn } = await import("@/lib/audit/formal-change-handoff.server");
-          await auditFormalChangeTurn(supabaseAdmin, {
-            channel: "guide_chat",
-            tenantId: prop.owner_id ? String(prop.owner_id) : null,
-            propertyId: prop.id,
-            conversationId,
-            messageId: guestMsg?.id ?? null,
-            reply: ai,
-            barred: false,
-            plan,
-            push: pushAttempt,
-          });
-        } catch (e) {
-          console.warn("[a3-audit] falhou chamada", e instanceof Error ? e.name : "erro");
-        }
-      }
-      // M7.5.24 (etapa 4): o problema sobrevive à devolução da conversa
-      if (ai?.problemTransfer) {
-        const { recordProblemTransfer } = await import("@/lib/guest-ai-incidents/problem-transfer.server");
-        await recordProblemTransfer(supabaseAdmin, {
-          transfer: ai.problemTransfer,
-          channel: "guide_chat",
-          tenantId: prop.owner_id ? String(prop.owner_id) : null,
-          propertyId: String(prop.id),
-          conversationId,
-          messageId: guestMsg?.id ?? null,
-          persistence: plan.persistence,
-        });
-      }
-    }
-
-    const finalReply = (ai?.reply ?? "").trim();
-    if (finalReply) {
-      await supabaseAdmin.from("property_chat_messages").insert({
-        conversation_id: conversationId,
-        role: "assistant",
-        content: finalReply,
-        sender_type: "ai",
-      });
-      await supabaseAdmin
-        .from("property_chat_conversations")
-        .update({ last_message_at: new Date().toISOString() })
-        .eq("id", conversationId);
-    }
+        return true;
+      },
+    });
 
     return new Response(
-      JSON.stringify({ conversationId, reply: finalReply, handoff: handoffTriggered }),
+      JSON.stringify({ conversationId, ...done, guestMessageAt }),
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
   }
@@ -499,6 +431,7 @@ export const Route = createFileRoute("/api/public/guide-chat")({
                 conversationId?: string;
                 handoff?: boolean;
                 humanMode?: boolean;
+                guestMessageAt?: string | null;
                 error?: string;
               };
               if (!res.ok || payload.error) {
@@ -553,6 +486,7 @@ export const Route = createFileRoute("/api/public/guide-chat")({
                   reply,
                   handoff: !!payload.handoff,
                   humanMode: !!payload.humanMode,
+                  guestMessageAt: payload.guestMessageAt ?? null,
                 });
               }
             } catch (err) {
@@ -652,7 +586,7 @@ export const Route = createFileRoute("/api/public/guide-chat")({
           .eq("conversation_id", conversationId)
           .eq("is_internal_note", false)
           .order("created_at", { ascending: true })
-          .limit(50);
+          .limit(SYNC_PAGE_SIZE);
         if (since) q = q.gt("created_at", since);
         const { data: msgs } = await q;
 

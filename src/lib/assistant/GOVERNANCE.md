@@ -136,6 +136,12 @@ imóvel. Cortado pelo limite ⇒ sem total nem ranking. Imóvel fora do alcance 
 segue o contrato único de erro; texto passa pela redação de PII das consultas. Sem migration nem índice novo: medir
 antes (`explain analyze` no relatório do PR).
 
+7.2.5 (25/12/2026): a mesma consulta já traz hóspede, entrada, saída da reserva, dia em que o check-out foi confirmado,
+item e detalhe da pendência, resolução e contagens por situação, lidos em lotes (`loadDamageLinks`), nunca uma ida por
+ocorrência. A reserva só é ligada se for do mesmo imóvel do registro; leitura ligada que falha vira lacuna. Pendência
+arquivada não conta como aberta, e situação ilegível conta à parte. `de`/`ate` nulos = todos os registros. A lista
+continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
+
 ## Fase 2 (02/12/2026): escrita, aprendizado e arquivos
 - Ferramentas `preparar_*` novas (`tools-write.server.ts`): `preparar_bloqueio_manual` (`createManualBlockFn` + `syncBlockAvailabilityFn`, fila `channex_ari_outbox`), `preparar_lancar_despesa` (`owner_ledger_entries`: o nome `financial_ledger_entries` do pedido não existe; categoria e fornecedor vão na descrição, sem coluna própria) e `preparar_atualizacao_dossie` (`savePlaybookRow`; campos secretos fora). Todas só montam o cartão; a tela grava pelas mesmas funções dos botões.
 - Conciliação: fórmula aprovada em `finance-reconcile.ts#repasseLiquido`; a taxa de gestão (%) não tem coluna cadastrada e entra como parâmetro.
@@ -145,6 +151,22 @@ antes (`explain analyze` no relatório do PR).
 - `preparar_remover_bloqueio_manual` (`removeManualBlockFn` + `syncBlockAvailabilityFn`; só bloqueios manuais, nunca reserva de hóspede).
 - Consolidação compartilhada: colunas `consolidated_*` em `guest_ai_human_decisions` e RPC `guest_ai_decision_consolidate` (migration `20261202200000`): o primeiro a tratar fecha o cartão para todos; falha ao gravar a regra libera a reivindicação.
 - Adiados: `gerar_imagem`, gráficos em imagem, `consultar_voo_hospede`, `buscar_locais_rotas`.
+
+## M7.2 7.2.6, etapa 1 (25/12/2026): o que a operação já pagou
+
+- `consultar_valores_pagos` lê só o valor gravado em pendência concluída. Não há preço de mercado, busca na web nem estimativa.
+- Valor pago é informação financeira: exige `financial_view` PROVADA na conta do imóvel. Erro na conferência não mostra valor.
+- A IA escolhe os registros comparáveis; o código faz a conta. Faixa só com 3 valores ou mais e sem dispersão alta.
+- O valor nunca entra sozinho em despesa, disputa ou cobrança.
+
+## H6 F3-01 (25/12/2026): a IA sabe o que a pessoa pode fazer
+
+- `capabilities.server.ts` pergunta à PRÓPRIA trava da gravação (`requireOperationEditForProperty`,
+  `requireOwnerFinanceWrite`), com o cliente da pessoa. Não há segunda regra de permissão, e o servidor continua sendo a
+  autoridade na confirmação.
+- Só recusam antes do cartão: não comparecimento e lançamento no financeiro do proprietário. Avançar etapa NÃO recusa (check-in,
+  checkout e limpeza são abertos a quem vê o imóvel), nem anúncio e calendário (conferência progressiva).
+- Falha de leitura nunca vira recusa: o cartão sai e a gravação decide.
 
 ## Divergências registradas
 
