@@ -65,3 +65,31 @@ export const runConcludeCaseFn = createServerOnlyFn(async (data: ReturnType<type
     if (r === "failed") throw new Error("Não foi possível concluir o chamado. Tente novamente.");
     return { already: r === "already" };
 });
+
+export const parseDeclineClosureFn = (d: unknown) =>
+  z
+    .object({
+      conversationId: z.string().uuid(),
+      caseId: z.string().uuid(),
+      proposalId: z.string().uuid(),
+    })
+    .parse(d);
+export const declineClosureFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseDeclineClosureFn)
+  .handler(async ({ data, context }) => runDeclineClosureFn(data, context));
+
+/** "Ainda não" à proposta da IA: o chamado segue aberto. `stale` = a proposta já não vale (fala nova, chamado concluído). */
+// prettier-ignore
+export const runDeclineClosureFn = createServerOnlyFn(async (data: ReturnType<typeof parseDeclineClosureFn>, context: ScreenContext): Promise<{ stale: boolean }> => {
+    const { requireChatRespondForConversation } = await import("@/lib/handoff.functions");
+    await requireChatRespondForConversation(context.supabase, context.userId, data.conversationId);
+    const { getGuestAiDb } = await import("@/lib/guest-ai/data/client.server");
+    const { declineProposal } = await import("@/lib/guest-ai-incidents/closure-proposal.server");
+    const r = await declineProposal(
+      { conversationId: data.conversationId, incidentId: data.caseId, proposalId: data.proposalId, userId: context.userId },
+      { db: await getGuestAiDb() },
+    );
+    if (r === "failed") throw new Error("Não foi possível registrar a resposta. Tente novamente.");
+    return { stale: r === "stale" };
+});
