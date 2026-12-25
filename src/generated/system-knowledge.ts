@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T15:13:16.492Z";
+export const GENERATED_AT = "2026-12-25T15:27:10.105Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -49,15 +49,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/routes/_authenticated/admin.atendimento.tsx",
     "audience": [],
     "content_hash": "c0279cdcf86cbb4539eaf2173e7e6ea5"
-  },
-  {
-    "doc_key": "route:/admin/clientes",
-    "kind": "route",
-    "title": "Clientes — tela /admin/clientes",
-    "content": "Caminho no sistema: /admin/clientes\n\nNo menu do painel esta tela se chama \"Clientes\".\n\nAtivação, uso e sinais de cada conta do ConciergeIA.",
-    "source_path": "src/routes/_authenticated/admin.clientes.tsx",
-    "audience": [],
-    "content_hash": "9206d1e57e511306c2282d6c1a09b2b5"
   },
   {
     "doc_key": "route:/admin/dashboard",
@@ -8734,15 +8725,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/admin-pages/AtividadeEquipePage.tsx",
     "audience": [],
     "content_hash": "086d173b2de5fa759d7bfb6b1ccf0c6e"
-  },
-  {
-    "doc_key": "rule:src/components/admin-pages/ClientesPage.tsx:0",
-    "kind": "rule",
-    "title": "Regra em ClientesPage.tsx",
-    "content": "CLIENTES (Admin SaaS, P2; pranchas 8.2 e 8.2a aprovadas pelo titular em 25/12/2026).\n\nCinco números no topo (clicar filtra a lista) e uma linha por conta, com uma informação por coluna. Clicar na\nlinha abre a ficha. O mês do calendário vale para cancelamento e retenção; os sinais são sempre os de agora.\nAs regras ficam em `src/lib/saas-clients.ts`.",
-    "source_path": "src/components/admin-pages/ClientesPage.tsx",
-    "audience": [],
-    "content_hash": "870c941ec2caa491e101ae90cfdbd2e7"
   },
   {
     "doc_key": "rule:src/components/admin-pages/integration-window.tsx:445",
