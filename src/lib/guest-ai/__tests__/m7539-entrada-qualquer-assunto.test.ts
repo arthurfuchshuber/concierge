@@ -104,6 +104,7 @@ describe("roteiro", () => {
     expect(prompt).toContain("independentemente do assunto ou da intenção da mensagem atual");
     expect(prompt).toContain("sem condicionar a declaração do marco a esse gesto");
     expect(prompt).toContain("se existe alguma etapa de acesso pendente");
+    expect(prompt).toContain("credencial liberada, chegada à porta, plano ou fala de terceiro não são, sozinhos, evidência; na dúvida, não declare.");
     expect(prompt).not.toContain("na primeira confirmação de que entraram, acolha");
   });
 });
