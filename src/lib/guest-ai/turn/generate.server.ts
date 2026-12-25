@@ -82,6 +82,7 @@ import { runPresenceShadow, type PresenceShadowInput } from "@/lib/guest-ai/ops/
 import {
   hasOpsSignal,
   readerReasonFor,
+  arrivalStepsFrom,
   readOpsSignals,
   type OpsExtractorInput,
   type OpsReaderReason,
@@ -821,6 +822,8 @@ export async function generateGuestAiTurn(
     };
     // visão: só consulta fotos se o histórico do turno tiver imagem do hóspede; ids citáveis vêm do histórico
     let history: HistoryResult | null = null;
+    // etapas de chegada do imóvel da reserva (dossiê já lido para a resposta; nenhuma consulta a mais)
+    let arrivalSteps: string | null = null;
     // UMA CABEÇA SÓ (11/11/2026, decisão do titular; caso Vânia): quem lê o que aconteceu (entrada, saída,
     // previsão) é a MESMA decisão validada que responde ao hóspede, com o contexto completo. A política
     // determinística (ops/policy.ts) continua sendo a trava. O leitor separado só entra se a resposta falhar.
@@ -877,6 +880,7 @@ export async function generateGuestAiTurn(
           checkInAt: opsCheckInAt,
           checkOutAt: opsCheckOutAt,
           now: new Date(now()),
+          arrivalSteps,
           traceId: claimed?.suggestionId ?? turn.messageId,
           cost: claimed
             ? { origin: "guest_reply.ops_signals", turnId: claimed.suggestionId }
@@ -1056,7 +1060,11 @@ export async function generateGuestAiTurn(
         history = h;
         return h;
       },
-      loadDossiers: ports.loadDossiers,
+      loadDossiers: async (t, sg) => {
+        const d = await ports.loadDossiers(t, sg);
+        arrivalSteps = d ? arrivalStepsFrom(d.primary.entries) : null;
+        return d;
+      },
       loadStayAuthorizationSource: ports.loadStayAuthorizationSource,
       loadSenderIdentitySource: ports.loadSenderIdentitySource,
       loadGuestProfile: ports.loadGuestProfile,
