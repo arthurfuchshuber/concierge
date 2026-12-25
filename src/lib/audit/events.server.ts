@@ -34,6 +34,8 @@ export type EventCategory =
 export type Severity = "info" | "notice" | "warning" | "error" | "critical";
 
 export type SystemEventInput = {
+  /** Identidade definida por quem chama: a chave da tabela recusa a repetição e o evento conta como já gravado. */
+  id?: string;
   tenantId?: string | null;
   organizationId?: string | null;
   userId?: string | null;
@@ -80,6 +82,7 @@ export async function recordSystemEvent(
 ): Promise<boolean> {
   try {
     const { error } = await supabase.from("ai_system_events").insert({
+      ...(event.id ? { id: event.id } : {}),
       tenant_id: event.tenantId ?? null,
       organization_id: event.organizationId ?? event.tenantId ?? null,
       user_id: event.userId ?? null,
@@ -105,6 +108,7 @@ export async function recordSystemEvent(
       correlation_id: event.correlationId ?? null,
       result: event.result ?? "success",
     });
+    if (event.id && error?.code === "23505") return true;
     if (error) warnRefused(event.eventType, 1, error);
     return !error;
   } catch (err) {

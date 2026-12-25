@@ -228,6 +228,8 @@ export interface ChainSituation {
   intents: IntentCategory[];
   /** M7.5.24: presente só quando algum assunto da conversa está com uma pessoa da equipe. */
   teamTopic?: TeamTopicVerdict;
+  /** O único chamado aberto a que a IA ligou a mensagem (`related`); com mais de um não se sabe qual. */
+  relatedCaseId?: string;
 }
 
 /** Auditoria por LISTA BRANCA: códigos, versões, contagens e duração. Nenhum texto. */
@@ -575,6 +577,7 @@ function situationOf(d: ModelDecision, ownership: CaseOwnership): ChainSituation
     existingCase: existing,
     emergency: sig.intents.includes("emergency"),
     intents: [...sig.intents],
+    ...(ownership.attribution === "single" && ownership.gate.caseId ? { relatedCaseId: ownership.gate.caseId } : {}),
   };
 }
 

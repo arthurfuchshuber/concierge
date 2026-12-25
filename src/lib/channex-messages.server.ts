@@ -1139,6 +1139,14 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       console.error("[channex-messages] push de handoff falhou", e);
     }
     await auditFormalChange(admin, p, ai, { barred: false, plan, push: pushAttempt });
+    // M7.5.24 (etapa 4): o problema sobrevive à devolução. Turno superado ou de estado incerto não registra: outro responde
+    if (ai?.problemTransfer && !barrier.abort) {
+      const { recordProblemTransfer } = await import("@/lib/guest-ai-incidents/problem-transfer.server");
+      await recordProblemTransfer(admin, {
+        transfer: ai.problemTransfer, channel: "airbnb", tenantId: p.ownerId, propertyId: p.propertyId,
+        conversationId: p.convId, messageId: p.guestMessageId, persistence: plan.persistence,
+      });
+    }
   }
   if (barrier.abort) {
     await abortLot();

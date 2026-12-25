@@ -37,7 +37,7 @@ export const parseConcludeCaseFn = (d: unknown) =>
   z
     .object({
       conversationId: z.string().uuid(),
-      kind: z.enum(["incident", "decision"]),
+      kind: z.enum(["incident", "decision", "problem"]),
       caseId: z.string().uuid(),
     })
     .parse(d);

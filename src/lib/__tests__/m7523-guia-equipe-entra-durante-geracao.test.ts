@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   alerts: [] as string[],
   pushes: 0,
   barred: [] as boolean[],
+  problems: [] as unknown[],
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -37,7 +38,7 @@ vi.mock("@/lib/handoff-alert", () => ({
   applyHandoffAlert: async (_: unknown, i: { reason: string }) => (
     h.alerts.push(i.reason),
     h.onAlert(),
-    { push: true, urgency: "normal" }
+    { push: true, urgency: "normal", persistence: "gravado" }
   ),
 }));
 vi.mock("@/lib/handoff.server", () => ({
@@ -61,6 +62,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         return q;
       };
       q.insert = (r: Row) => {
+        if (table === "ai_system_events") return (h.problems.push(r.metadata), q);
         inserted = { id: `m${h.messages.length}`, created_at: stamp(h.messages.length), ...r };
         h.messages.push(inserted);
         return q;
@@ -143,6 +145,7 @@ beforeEach(() => {
     alerts: [],
     pushes: 0,
     barred: [],
+    problems: [],
   });
 });
 
@@ -242,5 +245,36 @@ describe("chat do guia: conferência antes de responder", () => {
     h.onAlert = teamWrites;
     expect(await ask()).toMatchObject({ reply: "", humanMode: true });
     expect([aiTexts(), h.alerts]).toEqual([[], ["x"]]);
+  });
+
+  it("M7.5.24 (etapa 4): o problema transferido é registrado uma vez; com a corrida, nada é registrado", async () => {
+    const ai = {
+      reply: "Vou verificar.",
+      handoff: true,
+      handoffReason: "x",
+      problemTransfer: { turnId: null, relatedCaseId: null },
+    };
+    h.ai = ai;
+    await ask();
+    expect(h.problems).toEqual([
+      { origin_message_id: "m0", related_case_id: null, contract_version: 1 },
+    ]);
+    const race = async (over: Row) => {
+      Object.assign(h, {
+        messages: [],
+        problems: [],
+        reads: 0,
+        failReads: [],
+        during: () => {},
+        ai,
+      });
+      Object.assign(h, over);
+      await ask();
+      return h.problems;
+    };
+    expect(await race({ during: teamWrites })).toEqual([]);
+    expect(await race({ during: () => add("guest", "Deixa, achei.") })).toEqual([]);
+    expect(await race({ during: () => add("ai", "Outra resposta") })).toEqual([]);
+    expect(await race({ failReads: [1] })).toEqual([]);
   });
 });

@@ -246,6 +246,8 @@ export type TurnGenerateResult =
         bareAckWithoutQuestion?: boolean;
         /** Resposta a uma nota sem pergunta nem pedido, escrita sem reserva vinculada (M7.5.22). */
         bookingNote?: boolean;
+        /** M7.5.24 (etapa 4): a IA transferiu um problema que ela mesma declarou. */
+        problemTransfer?: { relatedCaseId: string | null } | null;
       };
     }
   | { status: "exists"; suggestionId: string; state: string }
@@ -672,6 +674,17 @@ export function projectOutcome(
         warnings: uniq(warnings),
       };
   }
+}
+
+/**
+ * M7.5.24 (etapa 4) — a IA declarou o problema (`problem_report`) e a transferência. Assunto já aberto que ela não ligou a
+ * UM chamado não vira problema novo: ele já existe na conversa, só não se sabe em qual item.
+ */
+export function problemTransferOf(outcome: ChainOutcome, handoffNeeded: boolean): { relatedCaseId: string | null } | null {
+  const s = "situation" in outcome ? outcome.situation : null;
+  if (!s || !handoffNeeded || !s.intents.includes("problem_report")) return null;
+  if (s.existingCase === "related" && !s.relatedCaseId) return null;
+  return { relatedCaseId: s.relatedCaseId ?? null };
 }
 
 /** Gera (ou reaproveita) a sugestão da IA para a mensagem do hóspede. Nunca lança. */
@@ -1456,6 +1469,7 @@ export async function generateGuestAiTurn(
           bareAckWithoutQuestion: bareAck,
           bookingNote:
             outcome.kind === "reply" && reservationLinked === false && history !== null && isBookingNoteTurn(outcome.decision, history as HistoryResult),
+          problemTransfer: problemTransferOf(outcome, projected.handoffNeeded),
           credentialDecisionFlagOn: credentialDecision,
           credentialCatalogOk,
           credentialDecision: "decision" in outcome ? (outcome.decision.credentialDecision ?? null) : null,

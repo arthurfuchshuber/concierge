@@ -722,7 +722,14 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7517-concluir.test.ts`; mutantes 
 - Ocorrência termina na tabela dela (`resolved_by = human`); decisão assumida termina pelo evento `guest_ai.case_concluded` em `ai_system_events`, lido por `loadDecisionCases`, e leva junto as assumidas do mesmo tipo até aquela. Falha ao ler as conclusões ⇒ no turno, o assunto segue com a equipe (`available` não cai); na lista e em concluir, sinal próprio (`closuresUnread`): nada é mostrado nem gravado. A ocorrência é conferida pelo id, não pela lista limitada. Evento de decisão não gravado ⇒ erro.
 - SÓ O SERVIDOR (ordem do titular, 25/12/2026): `listOpenCasesFn` e `concludeCaseFn` existem e estão na API; nenhuma tela as chama. O botão está no board de mockups até ele liberar.
 - Não muda o que a IA fecha sozinha, a fila, o estado da conversa nem "Resolver"; nada vai ao hóspede. Sem migration.
-- O motivo de transferência sem ocorrência nem decisão entra na lista junto da etapa 4 da M7.5.24, que classifica o motivo no ato.
+- O problema transferido sem ocorrência nem decisão é o terceiro tipo (`problem`), da etapa 4 da M7.5.24, abaixo.
+
+## Problema transferido: devolver a conversa não devolve o problema (M7.5.24, etapa 4, 25/12/2026)
+Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts`; mutantes em `tools/m7524e4-mutantes.mjs`.
+- No ATO da transferência com `problem_report` declarado pela IA, o canal grava UM evento `guest_ai.problem_transferred` em `ai_system_events` (`problem-transfer.server.ts`), só com ids. O id vem da mensagem de origem: reprocessar não cria segundo item. O motivo da conversa e as duas devoluções não mudam. Sem migration.
+- Não registra: contingência, dúvida, transferência que não ficou gravada, turno superado por mensagem mais nova. Falha de gravação ⇒ tudo como antes. Transferência antiga não se reconstrói.
+- Leitura (`loadProblemCases`): o texto vem da origem (resumo do turno por 14 dias; depois, a mensagem). Termina com "Concluir Chamado", com o encerramento da conversa depois dele, ou com a ocorrência do mesmo relato; nunca por prazo, saída ou devolução. Só a MESMA mensagem de origem, ou o item que a própria IA ligou, provam que é o mesmo assunto: a ocorrência aberta fica provada como da equipe, sem segundo caso, e a de outra mensagem da rajada não apaga o problema (na dúvida, um item a mais). Decisão da mesma mensagem vale no lugar dele, menos a de horário ou de troca de hóspede. Falha de leitura ⇒ o assunto segue com a equipe e `available` avisa.
+- LEITURA DESLIGADA (`PROBLEM_CASES_READ = false`) até existir a tela "Concluir Chamado": sem ela ninguém veria nem encerraria o que a IA deixou de conduzir. Ligar só junto da tela.
 
 ## Credencial dentro da frase: espaços tipados (UX-5, 25/12/2026 — só com `GUEST_AI_CREDENTIAL_DECISION` ligada)
 - No contrato v8 a IA escreve a frase inteira e põe um espaço por item no ponto exato: `[[valor:wifi|lock|gate|pin]]`, `[[valor:extra:<id do catálogo>]]` e `[[valor:acesso]]` (procedimento). `[[CREDENCIAIS]]` não vale na v8. O código coloca só o valor, com o destaque do canal: nunca rótulo, lista ou frase.

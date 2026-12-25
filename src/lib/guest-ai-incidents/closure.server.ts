@@ -1,10 +1,10 @@
 /**
  * "CONCLUIR CHAMADO" (M7.5.17, etapa A, 25/12/2026) — o ato explícito da equipe que encerra UM assunto da conversa:
- * uma ocorrência aberta ou uma decisão que uma pessoa assumiu. Antes, só dava para concluir uma ocorrência escrevendo ao
+ * uma ocorrência aberta, uma decisão que uma pessoa assumiu ou um problema que a IA transferiu. Antes, só dava para concluir uma ocorrência escrevendo ao
  * hóspede e esperando o leitor entender; "Resolver" encerra a conversa e não toca nela.
  *
  * Não mexe no que a IA fecha sozinha, na fila nem no estado da conversa, e nada chega ao hóspede. Sem migration: a
- * ocorrência termina na própria tabela; a decisão assumida termina pelo evento, porque a tabela dela só muda por RPC.
+ * ocorrência termina na própria tabela; a decisão assumida e o problema transferido terminam pelo evento.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recordSystemEvent, type SystemEventInput } from "@/lib/audit/events.server";
@@ -19,6 +19,7 @@ import {
   readOpenIncidents,
   siblingConversationIds,
 } from "./store.server";
+import { PROBLEM_CASES_READ, loadProblemCases } from "./problem-transfer.server";
 
 export type CaseKind = keyof typeof CASE_ENTITY;
 
@@ -36,14 +37,18 @@ export type ConcludeResult = "concluded" | "already" | "failed";
 export async function listOpenCases(
   db: GuestAiDb,
   conversationId: string,
+  readProblems: boolean = PROBLEM_CASES_READ,
 ): Promise<OpenCaseItem[] | null> {
   const scope = await loadScope(db, conversationId);
   if (!scope?.tenantId) return null;
-  const [incidents, decisions] = await Promise.all([
+  const ids = await siblingConversationIds(db, scope);
+  const [incidents, decisions, problems] = await Promise.all([
     readOpenIncidents(db, scope),
-    siblingConversationIds(db, scope).then((ids) => loadDecisionCases(db, ids)),
+    loadDecisionCases(db, ids),
+    readProblems ? loadProblemCases(db, ids) : null,
   ]);
   if (!incidents || !decisions.available || decisions.closuresUnread) return null;
+  if (problems && !problems.available) return null;
   return [
     ...incidents.map((x) => ({
       kind: "incident" as const,
@@ -62,6 +67,13 @@ export async function listOpenCases(
         grave: false,
         openedAt: null,
       })),
+    ...(problems?.cases ?? []).map((p) => ({
+      kind: "problem" as const,
+      id: p.id,
+      topic: p.topic,
+      grave: false,
+      openedAt: p.openedAt,
+    })),
   ];
 }
 
@@ -93,6 +105,12 @@ export async function concludeCase(
     const nowIso = (deps.now ?? (() => new Date()))().toISOString();
     if (!(await markResolved(db, input.id, "human", "Concluído pela equipe.", nowIso)))
       return (await readOpenIncident(db, scope, input.id)) === undefined ? "already" : "failed";
+  } else if (input.kind === "problem") {
+    const problems = await loadProblemCases(db, await siblingConversationIds(db, scope), {
+      id: input.id,
+    });
+    if (!problems.available) return "failed";
+    if (!problems.cases.some((p) => p.id === input.id)) return "already";
   } else {
     const ids = await siblingConversationIds(db, scope);
     const decisions = await loadDecisionCases(db, ids);
@@ -114,6 +132,6 @@ export async function concludeCase(
     propertyId: scope.propertyId,
     metadata: { grave, contract_version: 1 },
   });
-  // ocorrência: o estado já está na tabela dela e o evento é só a autoria; decisão: sem evento, não foi concluída
+  // ocorrência: o estado já está na tabela dela e o evento é só a autoria; decisão e problema: sem evento, não foi concluído
   return saved || input.kind === "incident" ? "concluded" : "failed";
 }

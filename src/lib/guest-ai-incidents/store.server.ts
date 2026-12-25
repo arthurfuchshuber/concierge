@@ -310,7 +310,7 @@ export async function loadDecisionCases(
 
 /** Tipo e categoria do evento de conclusão. A limpeza diária da trilha só apaga leituras `SERVER_CALL`. */
 export const CASE_CONCLUDED_EVENT = "guest_ai.case_concluded";
-export const CASE_ENTITY = { incident: "guest_ai_incident", decision: "guest_ai_human_decision" } as const;
+export const CASE_ENTITY = { incident: "guest_ai_incident", decision: "guest_ai_human_decision", problem: "guest_ai_problem" } as const;
 
 /**
  * Decisões assumidas que a equipe concluiu (M7.5.17). `null` = não foi possível ler: no turno, o assunto segue com a
@@ -333,7 +333,7 @@ async function concludedDecisionIds(db: GuestAiDb, ids: readonly string[]): Prom
 }
 
 /** Instante do encerramento pela equipe, por conversa. Falha de leitura ⇒ vazio (o assunto segue com a equipe). */
-async function closedSince(db: GuestAiDb, conversationIds: readonly string[]): Promise<Map<string, number>> {
+export async function closedSince(db: GuestAiDb, conversationIds: readonly string[], onFail?: () => void): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   try {
     const { data, error } = await db.from("property_chat_conversations").select("id, resolved_at").in("id", [...conversationIds]);
@@ -344,6 +344,7 @@ async function closedSince(db: GuestAiDb, conversationIds: readonly string[]): P
     }
   } catch {
     ownershipUnavailable("encerramento");
+    onFail?.();
   }
   return out;
 }

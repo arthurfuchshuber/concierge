@@ -37,7 +37,7 @@ export async function notifyGuideHandoff(
   turn: Omit<GuideTurn, "deliver" | "assigneeAtStart">,
   reason: string,
   urgency: string | null,
-): Promise<void> {
+): Promise<import("@/lib/handoff-alert").HandoffAlertPlan> {
   const { ai, prop, conversationId, notifiedUserIds } = turn;
   // Um alerta por problema aberto (M7.1 Guest F3): ver `applyHandoffAlert`.
   const { applyHandoffAlert } = await import("@/lib/handoff-alert");
@@ -88,6 +88,7 @@ export async function notifyGuideHandoff(
   // M7.5.7.2 A3: rastro do pedido formal (só INSERT; nunca lança nem muda a decisão)
   if (ai?.formalChange)
     await auditFormal(supabaseAdmin, turn, { barred: false, plan, push: pushAttempt });
+  return plan;
 }
 
 async function auditFormal(
@@ -147,13 +148,28 @@ export async function completeGuideTurn(
   const handoff = barrier === "unknown" ? true : ai ? ai.handoff : true;
   if (barrier === "unknown")
     await notifyGuideHandoff(supabaseAdmin, turn, UNKNOWN_STATE_REASON, "normal");
-  else if (handoff)
-    await notifyGuideHandoff(
+  else if (handoff) {
+    const plan = await notifyGuideHandoff(
       supabaseAdmin,
       turn,
       ai?.handoffReason ?? NO_AI_HANDOFF_REASON,
       ai?.handoffUrgency ?? null,
     );
+    // M7.5.24 (etapa 4): o problema sobrevive à devolução. Só com a barreira livre, como no Airbnb
+    if (ai?.problemTransfer) {
+      const { recordProblemTransfer } =
+        await import("@/lib/guest-ai-incidents/problem-transfer.server");
+      await recordProblemTransfer(supabaseAdmin, {
+        transfer: ai.problemTransfer,
+        channel: "guide_chat",
+        tenantId: turn.prop.owner_id,
+        propertyId: turn.prop.id,
+        conversationId,
+        messageId: turn.trigger?.id,
+        persistence: plan.persistence,
+      });
+    }
+  }
   // Estado incerto: não entrega.
   if (barrier !== "clear") return { reply: "", handoff };
 
