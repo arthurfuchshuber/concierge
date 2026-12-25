@@ -96,15 +96,14 @@ import {
   TURN_MIN_OUTPUT_TOKENS,
   TURN_REASONING_EFFORT,
   turnListingDailyCostUsd,
-  selectTurnModel,
-  criticalKindOf,
+  turnModelId,
   type TurnGenerationRequest,
   type TurnWarning,
 } from "./contracts";
 import { sharedBreaker, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
 import { ESCALATE_MIN_MS, initialRoute, ROUTER_ESCALATION_MODEL, ROUTER_POLICY_VERSION, ROUTER_PRIMARY_MODEL } from "@/lib/ai-core/router/policy";
-import { guestStrong } from "@/lib/ai-core/router/signals";
 import { catalogSpec } from "@/lib/ai-core/catalog";
+import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import { guestRouterEnabled } from "./router-flag";
 import {
   createTurnGenerator,
@@ -961,20 +960,34 @@ export async function generateGuestAiTurn(
     };
     // custo das rodadas já encerradas deste turno: entra no teto da rodada seguinte e no total gravado no turno
     let spentInTurnUsd = 0;
-    // Roteamento por criticidade (02/12/2026): o modelo sai do texto do HÓSPEDE no turno atual (rajada no fim do
-    // histórico), conhecido só depois que a cadeia lê o histórico; até lá vale o modelo de rotina. Escolhido o
-    // modelo, as novas tentativas do turno usam o mesmo.
-    let turnModel = selectTurnModel(null, env);
+    // Modelo do turno: o principal (ou o fixado na variável). Nenhuma palavra do hóspede escolhe o modelo.
+    let turnModel = turnModelId(env);
     /**
-     * C.2 (Router Elástico, chave `GUEST_AI_ROUTER`): Gemini primário; Astra na rota inicial só com incidente/conflito
-     * (mesmo léxico de hoje, `criticalKindOf`), orçamento e circuito; e na 1ª nova tentativa de bloqueio CORRIGÍVEL
-     * (`retryReason`, AJ-04). Desligada (padrão), `GUEST_AI_MODEL` fixado ou `GUEST_AI_MODEL_TIERING=off`: nada aqui
-     * roda e o turno é idêntico ao de antes.
+     * C.2 (Router Elástico, chave `GUEST_AI_ROUTER`): Gemini primário; Astra na rota inicial só com o circuito do
+     * Gemini aberto; e na 1ª nova tentativa de bloqueio CORRIGÍVEL (`retryReason`, AJ-04). Desligada (padrão),
+     * `GUEST_AI_MODEL` fixado ou `GUEST_AI_MODEL_TIERING=off`: nada aqui roda.
      */
     const routerOn = guestRouterEnabled(env) && !deps.generator;
     const breaker = deps.breaker ?? sharedBreaker;
     const astraMinMs = () => Math.max(timings.retryMinMs, ESCALATE_MIN_MS);
     let routedInitial = false;
+    /**
+     * O teto de custo nunca cala a IA (25/12/2026): outro modelo barrado pelo orçamento do turno ⇒ o MESMO turno segue
+     * no principal, com o que já foi gasto descontado do teto. No principal, o teto continua sendo a parada final.
+     */
+    const generateWithinBudget: ChainDeps["generate"] = async (prompt, sg) => {
+      try {
+        return await generator.generate(prompt, sg);
+      } catch (e) {
+        const overBudget = e instanceof TurnGeneratorStop && e.code === "budget_turn_exceeded";
+        if (!overBudget || deps.generator || turnModel === GUEST_AI_RESERVE_MODEL) throw e;
+        console.warn("[ia-turno] teto do turno barrou o modelo; segue no principal", turnModel);
+        spentInTurnUsd += generator.telemetry().costUsd;
+        turnModel = GUEST_AI_RESERVE_MODEL;
+        generator = makeGenerator();
+        return generator.generate(prompt, sg);
+      }
+    };
     const routeLog = (attempt: number, kind: "inicial" | "nova_tentativa", model: string, reasonCodes: string[], score = 0) => {
       try {
         console.info(
@@ -1053,10 +1066,9 @@ export async function generateGuestAiTurn(
         // C.2: rota inicial pelo router (tabela do AJ-01 + orçamento do AJ-03); só uma vez, antes da 1ª chamada
         if (routerOn && !routedInitial && generator.telemetry().calls === 0) {
           routedInitial = true;
-          const category = criticalKindOf(currentGuestText(history)) ?? "rotina";
           const left = remainingMs();
           const route = initialRoute({
-            strong: guestStrong(category),
+            strong: false, // nada no texto do hóspede é sinal de complexidade
             primary: catalogSpec(ROUTER_PRIMARY_MODEL)!,
             escalation: catalogSpec(ROUTER_ESCALATION_MODEL)!,
             canUse: (v) => breaker.canUse(v),
@@ -1065,20 +1077,13 @@ export async function generateGuestAiTurn(
           });
           // sem modelo disponível: segue no primário e o circuito recusa no gateway = falha técnica explícita
           const wantedModel = route.model?.id ?? ROUTER_PRIMARY_MODEL;
-          routeLog(chainRuns, "inicial", wantedModel, [route.reason, `categoria:${category}`]);
+          routeLog(chainRuns, "inicial", wantedModel, [route.reason]);
           if (wantedModel !== turnModel) {
             turnModel = wantedModel;
             generator = makeGenerator();
           }
-          return generator.generate(prompt, sg);
         }
-        // 1ª chamada do turno: com o histórico lido, escolhe o modelo pela criticidade da mensagem do hóspede
-        const wanted = selectTurnModel(currentGuestText(history), env);
-        if (!routerOn && wanted !== turnModel && generator.telemetry().calls === 0 && !deps.generator) {
-          turnModel = wanted;
-          generator = makeGenerator();
-        }
-        return generator.generate(prompt, sg); // `generator` é trocado na nova tentativa (cada um serve a 1 chamada)
+        return generateWithinBudget(prompt, sg); // `generator` é trocado na nova tentativa (cada um serve a 1 chamada)
       },
       // Etapa 2.1B: evidência do `query_portfolio` do gerador DESTA tentativa (o mesmo que acabou de gerar)
       unitEvidence: () => generator.unitEvidence?.() ?? [],
@@ -1493,21 +1498,6 @@ export function guestPrivateTerms(name: string | null | undefined): string[] {
   if (!full) return [];
   const parts = full.split(" ").filter((p) => p.replace(/[^\p{L}]/gu, "").length >= 3);
   return [...new Set([full, ...parts])];
-}
-
-/**
- * Texto do turno atual do hóspede (as mensagens dele no fim do histórico, a rajada), para o roteamento por
- * criticidade. Sem histórico ⇒ `null` (fica o modelo de rotina). Pura.
- */
-export function currentGuestText(history: { status: string; entries?: ReadonlyArray<{ speaker: string; text: string }> } | null | undefined): string | null {
-  if (!history || history.status !== "available" || !history.entries) return null;
-  const parts: string[] = [];
-  for (let i = history.entries.length - 1; i >= 0; i--) {
-    const e = history.entries[i]!;
-    if (e.speaker !== "guest") break;
-    parts.unshift(e.text);
-  }
-  return parts.length ? parts.join("\n") : null;
 }
 
 /**
