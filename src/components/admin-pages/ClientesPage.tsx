@@ -278,7 +278,7 @@ function Situation({ row }: { row: ClientRow }) {
           </PopoverTrigger>
           <PopoverContent
             align="end"
-            className="w-auto max-w-[calc(100vw-32px)] space-y-2.5 p-3.5"
+            className="w-auto max-w-[calc(100vw-32px)] space-y-2.5 p-3.5 ![scrollbar-gutter:auto]"
             onClick={(e) => e.stopPropagation()}
           >
             {more.map((s) => (
@@ -709,7 +709,7 @@ export function ClientesPage() {
               <PopoverContent
                 align="end"
                 aria-label="Filtros"
-                className="grid w-[260px] gap-2 p-3.5"
+                className="grid w-[260px] gap-2 p-3.5 ![scrollbar-gutter:auto]"
               >
                 <FilterField
                   label="Cidade"
