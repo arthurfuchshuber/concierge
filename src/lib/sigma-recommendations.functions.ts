@@ -265,9 +265,11 @@ export const listAllSigmaPacks = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context);
+    // `notes` é anotação interna: só o servidor a lê, depois de conferir o papel de administrador.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // counts per city via aggregates
     const [packs, recs, mkt, faqs] = await Promise.all([
-      context.supabase.from("sigma_city_packs").select("*").order("city_label"),
+      supabaseAdmin.from("sigma_city_packs").select("*").order("city_label"),
       context.supabase
         .from("sigma_city_recommendations")
         .select("city_key, image_url, rating, user_ratings_total"),
@@ -316,7 +318,6 @@ export const listAllSigmaPacks = createServerFn({ method: "GET" })
     const mc = count(mkt.data as { city_key: string }[]);
     const fc = count(faqs.data as { city_key: string }[]);
     // adoption: properties using each city_key
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: adoption } = await supabaseAdmin
       .from("properties")
       .select("sigma_pack_city_key")
@@ -367,7 +368,7 @@ export const createSigmaPack = createServerFn({ method: "POST" })
         cover_url: data.cover_url ?? null,
         is_published: false,
       })
-      .select("*")
+      .select(PUBLIC_PACK_COLUMNS)
       .single();
     if (error) {
       if (error.code === "23505") {
@@ -375,7 +376,7 @@ export const createSigmaPack = createServerFn({ method: "POST" })
       }
       throw new Error(error.message);
     }
-    return row as SigmaPack;
+    return { ...row, notes: null } as SigmaPack;
   });
 
 
@@ -425,8 +426,9 @@ export const adminGetSigmaPack = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ city_key: z.string() }).parse(i))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [pack, recs, mkt, faqs] = await Promise.all([
-      context.supabase.from("sigma_city_packs").select("*").eq("city_key", data.city_key).maybeSingle(),
+      supabaseAdmin.from("sigma_city_packs").select("*").eq("city_key", data.city_key).maybeSingle(),
       context.supabase.from("sigma_city_recommendations").select("*").eq("city_key", data.city_key).order("position"),
       context.supabase.from("sigma_city_marketplace").select("*").eq("city_key", data.city_key).order("position"),
       context.supabase.from("sigma_city_faqs").select("*").eq("city_key", data.city_key).order("position"),
