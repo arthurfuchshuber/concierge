@@ -25,6 +25,7 @@ export function guideSendBarrier(
     trigger: { id: string; created_at: string } | null;
     /** Quem já era o responsável quando a mensagem chegou. */
     assigneeAtStart: string | null;
+    ownRepliesUntil?: string | null;
   },
 ): () => Promise<GuideBarrier> {
   return async () => {
@@ -37,6 +38,7 @@ export function guideSendBarrier(
       triggerId: turn.trigger?.id ?? "",
       triggerCreatedAt: turn.trigger?.created_at ?? null,
       ...state,
+      ownRepliesUntil: turn.ownRepliesUntil ?? null,
       conversation: c && sameAssignee ? { ...c, assigned_to: null } : c,
     });
     if (!verdict.abort) return "clear";

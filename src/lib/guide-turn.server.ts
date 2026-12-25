@@ -20,6 +20,8 @@ export interface GuideTurn {
   guestMessage: string;
   /** Quem já recebeu o push desta mensagem na chegada (Fase 57). */
   notifiedUserIds: readonly string[];
+  /** M7.1-CREDS-04 (etapa B): instante da reserva da retomada; falas da IA até ele não barram. */
+  ownRepliesUntil?: string | null;
   /** Grava a resposta na conversa; `false` = não gravou. */
   deliver: (text: string) => Promise<boolean>;
 }
@@ -214,6 +216,17 @@ export async function completeGuideTurn(
     return { reply: "", handoff: handoff || last === "unknown" };
   }
   if (!(await turn.deliver(reply))) throw new Error("guide_delivery_failed");
+  if (ai?.credentialsDelivered) {
+    const { recordCredentialDelivered } = await import("@/lib/credential-resume.server");
+    await recordCredentialDelivered(supabaseAdmin, {
+      types: ai.credentialsDelivered,
+      channel: "guide_chat",
+      tenantId: turn.prop.owner_id,
+      propertyId: turn.prop.id,
+      conversationId,
+      messageId: turn.trigger?.id,
+    });
+  }
   await supabaseAdmin
     .from("property_chat_conversations")
     .update({ last_message_at: new Date().toISOString() })
@@ -242,6 +255,8 @@ export interface GuideResume {
   messageId: string;
   /** M7.1-CREDS-04: a conversa segue na fila da equipe, sem ninguém nela (na devolução ela já voltou para a IA). */
   awaitingTeam?: true;
+  /** M7.1-CREDS-04 (etapa B): mensagem de origem da pendência; a reserva é conferida no banco antes de valer. */
+  credentialResumeOf?: string;
 }
 
 /** O guia usa a sessão do aparelho; os outros canais têm prefixo (`airbnb:`, `wa:`). */
@@ -258,8 +273,15 @@ export function parseGuideResume(body: unknown): GuideResume | null {
     typeof messageId !== "string"
   )
     return null;
+  const origin = b.credentialResumeOf;
+  if (origin !== undefined && (typeof origin !== "string" || !UUID_RE.test(origin))) return null;
   return UUID_RE.test(conversationId) && UUID_RE.test(messageId)
-    ? { conversationId, messageId, ...(b.awaitingTeam === true ? { awaitingTeam: true } : {}) }
+    ? {
+        conversationId,
+        messageId,
+        ...(b.awaitingTeam === true ? { awaitingTeam: true } : {}),
+        ...(origin ? { credentialResumeOf: origin } : {}),
+      }
     : null;
 }
 
@@ -322,6 +344,7 @@ export async function dispatchGuideResume(
         conversationId: r.conversationId,
         messageId: r.messageId,
         ...(r.awaitingTeam ? { awaitingTeam: true } : {}),
+        ...(r.credentialResumeOf ? { credentialResumeOf: r.credentialResumeOf } : {}),
       };
       const { data, error } = await db.rpc("dispatch_guest_ai_turn", { p_turn });
       if (!error && data !== null && data !== undefined) return true;
@@ -407,10 +430,17 @@ async function resumeTurn(db: any, r: GuideResume): Promise<"done" | "not_eligib
   const prop = await openGuideProperty(db, conv.property_id);
   if (!prop) return "not_eligible";
   const trigger = { id: msg.id as string, created_at: msg.created_at as string };
+  const { readCredentialResume } = await import("@/lib/credential-resume.server");
+  const resume = await readCredentialResume(db, {
+    originMessageId: r.credentialResumeOf,
+    conversationId: r.conversationId,
+    anchorMessageId: r.messageId,
+  });
   const before = await guideSendBarrier(db, {
     conversationId: r.conversationId,
     trigger,
     assigneeAtStart: null,
+    ownRepliesUntil: resume?.since ?? null,
   })();
   if (before === "human" || before === "newer_guest" || before === "answered")
     return "not_eligible";
@@ -422,6 +452,7 @@ async function resumeTurn(db: any, r: GuideResume): Promise<"done" | "not_eligib
     messageId: r.messageId,
     expectedOwnerId: prop.owner_id,
     longTurn: true,
+    ...(resume ? { credentialsReturned: resume.types } : {}),
   });
   await completeGuideTurn(db, {
     ai,
@@ -429,6 +460,7 @@ async function resumeTurn(db: any, r: GuideResume): Promise<"done" | "not_eligib
     conversationId: r.conversationId,
     trigger,
     assigneeAtStart: null,
+    ownRepliesUntil: resume?.since ?? null,
     guestName: conv.guest_name ?? null,
     guestMessage: msg.content ?? "",
     notifiedUserIds: [],

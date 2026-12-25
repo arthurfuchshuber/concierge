@@ -621,6 +621,13 @@ function buildContextData(
     if (Array.isArray(f.extras)) f.extras = f.extras.map((e) => ({ id: e.id, rotulo: guarded(e.rotulo, "credential_catalog") }));
     facts.push({ id: "ctx:catalogo_de_credenciais", valor: f, origem: "cadastro_do_imovel_sem_valores" });
   }
+  // M7.1-CREDS-04 (etapa B): por que a IA volta a falar. Fato, sem valor nem frase; ela decide o que fazer com ele.
+  if (g.credentialsReturned?.length)
+    facts.push({
+      id: "ctx:credenciais_de_volta_ao_cadastro",
+      valor: { tipos: g.credentialsReturned, situacao: "faltavam quando o hóspede pediu e não foram entregues; agora existem" },
+      origem: "cadastro_do_imovel_sem_valores",
+    });
   // UX-7: seções que existem no guia deste imóvel (só no chat do guia, com a chave ligada).
   if (g.guideSections?.length)
     facts.push({ id: "ctx:secoes_do_guia", valor: guideSectionsFact(g.guideSections), origem: "guia_publicado_do_imovel" });

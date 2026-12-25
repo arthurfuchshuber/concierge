@@ -3,6 +3,7 @@
  * barreira e entrega REAIS sobre um banco em memória; só a geração, os pushes e o plano são falsos.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CREDENTIAL_UNAVAILABLE_REASON } from "@/lib/guest-ai/credential-delivery";
 
 type Row = Record<string, unknown>;
 const CONV = "a0000000-0000-4000-8000-00000000c0a1";
@@ -529,13 +530,29 @@ describe("rota do turno", () => {
 });
 
 describe("a credencial volta ao cadastro no chat do guia (M7.1-CREDS-04)", () => {
+  const finished = () => ({
+    id: "t1",
+    conversation_id: CONV,
+    trigger_message_id: G1,
+    created_at: ago(50),
+    generation_finished_at: ago(45),
+    state: "available",
+    handoff_needed: false,
+    internal_question: null,
+  });
   const sweep = async () => {
     const { runCredentialResume, recordCredentialPending } =
       await import("@/lib/credential-resume.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     h.t.ai_system_events ??= [];
     await recordCredentialPending(supabaseAdmin, {
-      pending: { requested: ["access"], present: [], turnId: null, partial: false },
+      pending: {
+        requested: ["access"],
+        present: [],
+        turnId: null,
+        partial: false,
+        exclusive: true,
+      },
       channel: "guide_chat",
       tenantId: "o1",
       propertyId: PROP,
@@ -559,18 +576,26 @@ describe("a credencial volta ao cadastro no chat do guia (M7.1-CREDS-04)", () =>
       }),
     }));
     h.t.property_playbook_entries = [];
+    h.t.guest_ai_turns = [finished()];
     Object.assign(conv(), {
       status: "needs_human",
       assigned_to: null,
       ai_paused: false,
       paused_until: null,
+      handoff_reason: CREDENTIAL_UNAVAILABLE_REASON,
     });
   });
 
   it("conversa na fila da equipe, sem ninguém nela ⇒ a resposta chega ao hóspede", async () => {
     expect(await sweep()).toMatchObject({ resumed: 1, failed: 0 });
     expect(h.payloads).toEqual([
-      { surface: "guide_chat", conversationId: CONV, messageId: G1, awaitingTeam: true },
+      {
+        surface: "guide_chat",
+        conversationId: CONV,
+        messageId: G1,
+        awaitingTeam: true,
+        credentialResumeOf: G1,
+      },
     ]);
     expect([h.turns.length, aiTexts(), h.alerts]).toEqual([1, ["Está no guia."], []]);
     expect(conv().status).toBe("needs_human");
@@ -580,6 +605,7 @@ describe("a credencial volta ao cadastro no chat do guia (M7.1-CREDS-04)", () =>
     for (const p of [{ assigned_to: "u" }, { status: "assigned" }, { status: "resolved" }]) {
       Object.assign(conv(), { status: "needs_human", assigned_to: null });
       h.t.ai_system_events = [];
+      h.t.guest_ai_turns = [finished()];
       h.beforeTurn = () => void Object.assign(conv(), p);
       await sweep();
     }
