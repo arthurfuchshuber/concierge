@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T00:28:33.396Z";
+export const GENERATED_AT = "2026-12-25T00:48:01.711Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1984,6 +1984,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/client-origin-middleware.ts",
     "audience": [],
     "content_hash": "2d68bada06b7e6fb69bc0bec0222c257"
+  },
+  {
+    "doc_key": "rule:closeTurn",
+    "kind": "rule",
+    "title": "Regra — closeTurn",
+    "content": "Fecha o envio: a conversa até a pergunta, a resposta e o que chegou durante a geração. Se a busca periódica trouxe\na mesma resposta antes de o envio terminar, vale a cópia do servidor.",
+    "source_path": "src/lib/guide-chat-sync.ts",
+    "audience": [],
+    "content_hash": "4553dbd313bf17ba40b448b6fcc1182a"
   },
   {
     "doc_key": "rule:closeWithReplicas",
@@ -5089,6 +5098,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant/merge-messages.ts",
     "audience": [],
     "content_hash": "70847dfe24ed4c97906e791cac07901b"
+  },
+  {
+    "doc_key": "rule:mergeServerMessages",
+    "kind": "rule",
+    "title": "Regra — mergeServerMessages",
+    "content": "Junta o que veio do servidor ao que está na tela. A resposta que a tela mostrou ao terminar o envio ainda não tem\nid: a cópia do servidor com o mesmo texto só lhe dá o id, sem criar outro balão.",
+    "source_path": "src/lib/guide-chat-sync.ts",
+    "audience": [],
+    "content_hash": "c446f6912997913d4f7191570e7b2c77"
   },
   {
     "doc_key": "rule:mergeSigners",
@@ -9447,7 +9465,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a316426ba5b0c0ef8c0a2216d094e32c"
   },
   {
-    "doc_key": "rule:src/components/GuideAiChat.tsx:8570",
+    "doc_key": "rule:src/components/GuideAiChat.tsx:8837",
     "kind": "rule",
     "title": "Regra em GuideAiChat.tsx",
     "content": "true quando qualquer outro popup/onboarding já está na tela (tour de\nprimeiro acesso, diálogo de PIN, etc.) — nesse caso o popup sugestivo\nnunca aparece por cima; só quando a tela estiver limpa.",
@@ -9456,7 +9474,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "872221f36316c88d42026deaec7339ff"
   },
   {
-    "doc_key": "rule:src/components/GuideAiChat.tsx:8811",
+    "doc_key": "rule:src/components/GuideAiChat.tsx:9078",
     "kind": "rule",
     "title": "Regra em GuideAiChat.tsx",
     "content": "Px a mais acima da posição salva — quando a barra \"Já acessei\"/\"Já saí\"\nestá na tela, o botão do assistente sobe junto para não ficar por cima.",

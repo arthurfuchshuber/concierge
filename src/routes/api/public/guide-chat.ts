@@ -230,8 +230,10 @@ async function runGuideChat(
         sender_type: "guest",
         ...(guideContext ? { guide_context: guideContext } : {}),
       })
-      .select("id")
+      .select("id, created_at")
       .single();
+    // Horário oficial da mensagem: é de onde a tela começa a buscar numa conversa nova.
+    const guestMessageAt = guestMsg?.created_at ?? null;
     await supabaseAdmin
       .from("property_chat_conversations")
       .update({
@@ -263,7 +265,7 @@ async function runGuideChat(
 
     if (humanoNoComando) {
       return new Response(
-        JSON.stringify({ conversationId, reply: "", handoff: true, humanMode: true }),
+        JSON.stringify({ conversationId, reply: "", handoff: true, humanMode: true, guestMessageAt }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
     }
@@ -362,7 +364,7 @@ async function runGuideChat(
     }
 
     return new Response(
-      JSON.stringify({ conversationId, reply: finalReply, handoff: handoffTriggered }),
+      JSON.stringify({ conversationId, reply: finalReply, handoff: handoffTriggered, guestMessageAt }),
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
   }
@@ -486,6 +488,7 @@ export const Route = createFileRoute("/api/public/guide-chat")({
                 conversationId?: string;
                 handoff?: boolean;
                 humanMode?: boolean;
+                guestMessageAt?: string | null;
                 error?: string;
               };
               if (!res.ok || payload.error) {
@@ -540,6 +543,7 @@ export const Route = createFileRoute("/api/public/guide-chat")({
                   reply,
                   handoff: !!payload.handoff,
                   humanMode: !!payload.humanMode,
+                  guestMessageAt: payload.guestMessageAt ?? null,
                 });
               }
             } catch (err) {
