@@ -2,8 +2,8 @@
  * BASTIDORES · caso real de 10/11/2026 (Renan Exemplo, Studio 103): problema de senha/cadeado resolvido pela
  * equipe, o hóspede disse "Agora consegui" e o card de check-in ficou pendente. Cobre, sem tocar a produção:
  *  1. o leitor NUNCA perde a mensagem inteira por causa de número/código (só o segredo é trocado);
- *  2. acesso destravado ("agora consegui", "abriu", "deu certo", "já peguei a chave") com suporte de acesso antes,
- *     no dia do check-in, vira check-in concluído; sem o contexto, fora do dia, com negação/pergunta ⇒ recusa;
+ *  2. acesso destravado ("agora consegui", "deu certo") só conclui o check-in quando a IA julga que houve entrada
+ *     (titular, 24/12/2026); o código confere mensagem, trecho, reserva, horário e card;
  *  3. toda leitura que NÃO avança o card deixa o motivo exato na auditoria (`guest_ai_ops_actions`);
  *  4. os prazos do leitor respeitam o teto do Gateway (PR #86).
  */
@@ -24,7 +24,6 @@ import type { ProviderOutcome } from "@/lib/guest-ai/llm/providers/types";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
 import { recordOpsNoAdvance, runOps, type OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
 import { OPS_REFUSAL_CODES } from "@/lib/guest-ai/ops/contracts";
-import { accessResolvedCandidate, accessResolvedMarker, accessSupportContext, lexicalGuard } from "@/lib/guest-ai/ops/lexical";
 import { evaluateOpsSignals, type OpsHistoryEntry, type OpsPolicyInput } from "@/lib/guest-ai/ops/policy";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
@@ -106,59 +105,15 @@ const one = (i: OpsPolicyInput) => {
   return r[0]!;
 };
 
-describe("Acesso destravado ⇒ check-in (regra factual de hospitalidade)", () => {
-  it("CASO REAL: 'Agora consegui' depois do suporte de senha/cadeado, no dia da entrada, com a equipe no comando ⇒ avança o card", () => {
-    expect(one(policyInput())).toMatchObject({
-      action: "checkin_done",
-      outcome: "would_apply",
-      code: null,
-      evidenceMessageId: "m8",
-    });
+describe("Acesso destravado: quem julga é a IA; o código confere os fatos", () => {
+  it("CASO REAL: a IA declara a entrada em 'Agora consegui', com a equipe no comando ⇒ avança o card", () => {
+    expect(one(policyInput())).toMatchObject({ action: "checkin_done", outcome: "would_apply", code: null, evidenceMessageId: "m8" });
   });
-  it.each([
-    ["Abriu", "Abriu!"],
-    ["Deu certo", "Deu certo, obrigado"],
-    ["Já peguei a chave", "Já peguei a chave"],
-    ["Funcionou", "Funcionou agora"],
-    ["Conseguimos", "Conseguimos abrir, valeu"],
-  ])("'%s' no contexto de suporte à entrada ⇒ would_apply", (quote, text) => {
-    const rows = [...RENAN.slice(0, 7), { speaker: "guest" as const, text, at: "2026-11-11T00:40:28Z" }];
-    expect(one(policyInput({ decision: milestone(quote, ["hist:guest:h8"]) }, rows))).toMatchObject({
-      outcome: "would_apply",
-    });
-  });
-  it("a palavra de problema do próprio contexto na mesma frase não bloqueia ('senha errada, agora consegui')", () => {
-    const rows = [...RENAN.slice(0, 7), { speaker: "guest" as const, text: "A senha estava errada, agora consegui", at: "2026-11-11T00:40:28Z" }];
-    expect(one(policyInput({ decision: milestone("agora consegui", ["hist:guest:h8"]) }, rows)).outcome).toBe("would_apply");
-  });
-  it("madrugada da noite da entrada (00:40 do dia seguinte) ainda é o dia do check-in", () => {
-    expect(one(policyInput({ now: new Date("2026-11-11T03:40:00Z") })).outcome).toBe("would_apply");
-  });
-
-  it("frase solta, sem suporte de acesso antes ⇒ recusa (access_context_missing)", () => {
-    const rows = [RENAN[0]!, { speaker: "guest" as const, text: "Agora consegui", at: "2026-11-11T00:40:28Z" }];
-    expect(one(policyInput({ decision: milestone("Agora consegui", ["hist:guest:h2"]) }, rows))).toMatchObject({
-      outcome: "refused",
-      code: "access_context_missing",
-    });
-  });
-  it("fora do dia do check-in ⇒ recusa (not_checkin_day)", () => {
-    expect(one(policyInput({ now: new Date("2026-11-12T20:00:00Z") })).code).toBe("not_checkin_day");
-    // 05:00 do dia seguinte já não é madrugada da noite da entrada
-    expect(one(policyInput({ now: new Date("2026-11-11T08:30:00Z") })).code).toBe("not_checkin_day");
+  it("sem a IA declarar, a mesma frase não baixa nada", () => {
+    expect(evaluateOpsSignals(policyInput({ decision: { ...milestone("x", []), hospitalityMilestone: null, milestoneQuote: null } }))).toEqual([]);
   });
   it("antes do horário oficial de entrada continua valendo o item 5 (not_in_stay)", () => {
     expect(one(policyInput({ phase: "pre_stay" })).code).toBe("not_in_stay");
-  });
-  it("negação, pergunta e futuro continuam recusando", () => {
-    for (const [quote, text, code] of [
-      ["Ainda não consegui", "Ainda não consegui", "lexical_negation"],
-      ["Será que agora consegui?", "Será que agora consegui?", "lexical_question"],
-      ["Vou tentar de novo quando consegui", "Vou tentar de novo quando consegui", "lexical_future"],
-    ] as const) {
-      const rows = [...RENAN.slice(0, 7), { speaker: "guest" as const, text, at: "2026-11-11T00:40:28Z" }];
-      expect(one(policyInput({ decision: milestone(quote, ["hist:guest:h8"]) }, rows)).code, text).toBe(code);
-    }
   });
   it("card já concluído ⇒ recusa (card_done), mesmo com a frase certa", () => {
     const done = { status: "done", doneAt: "2026-11-11T00:30:00Z", arrivalTimeOverride: null, arrivalTimeSource: null, mutedUntil: null, lateCheckoutTime: null, lateCheckoutApprovedAt: null };
@@ -166,36 +121,6 @@ describe("Acesso destravado ⇒ check-in (regra factual de hospitalidade)", () =
   });
   it("trecho que não é do turno corrente do hóspede continua recusado (evidência)", () => {
     expect(one(policyInput({ decision: milestone("Agora consegui", ["hist:team:h7"]) })).code).toBe("evidence_not_guest");
-  });
-});
-
-describe("léxico do acesso destravado", () => {
-  it("marcadores positivos e negativos", () => {
-    for (const s of ["agora consegui", "abriu", "deu certo", "ja peguei a chave", "funcionou", "got it open", "ya abri"])
-      expect(accessResolvedMarker(s), s).toBe(true);
-    for (const s of ["onde fica a chave?", "vou abrir depois", "obrigado", "abrir"]) expect(accessResolvedMarker(s), s).toBe(false);
-  });
-  it("no acesso destravado, 'problema' do contexto não bloqueia; fora dele continua bloqueando", () => {
-    expect(lexicalGuard("o problema era o cadeado, agora consegui", "checkin_done")).toBeNull();
-    expect(lexicalGuard("estou com problema na porta", "checkin_done")).toBe("lexical_problem");
-    expect(lexicalGuard("consegui entrar no app", "checkin_done")).toBe("lexical_not_property_access");
-  });
-  it("suporte de acesso: o hóspede relatou dificuldade com o assunto de acesso; só saudação da equipe/IA não conta; 6 h de janela", () => {
-    const at = "2026-11-11T00:40:28Z";
-    expect(accessSupportContext([{ speaker: "guest", text: "Senha errada", at: "2026-11-11T00:34:00Z" }], at)).toBe(true);
-    expect(
-      accessSupportContext(
-        [
-          { speaker: "guest", text: "Não funcionou", at: "2026-11-11T00:35:00Z" },
-          { speaker: "team", text: "Use o cadeado da direita", at: "2026-11-11T00:36:00Z" },
-        ],
-        at,
-      ),
-    ).toBe(true);
-    expect(accessSupportContext([{ speaker: "team", text: "Seu código de acesso será liberado hoje", at: "2026-11-11T00:36:00Z" }], at)).toBe(false);
-    expect(accessSupportContext([{ speaker: "legacy_ai", text: "Seu código de acesso é enviado hoje", at: "2026-11-11T00:30:00Z" }], at)).toBe(false);
-    expect(accessSupportContext([{ speaker: "guest", text: "Bom dia, que horas é o check-in?" }], at)).toBe(false);
-    expect(accessSupportContext([{ speaker: "guest", text: "Senha errada", at: "2026-11-10T10:00:00Z" }], at)).toBe(false);
   });
 });
 
@@ -242,9 +167,10 @@ describe("leitor: nunca perde a mensagem inteira por causa de número ou código
     expect(m[0]!.texto).toBe("[mensagem omitida]");
     expect(m[1]!.texto).toBe("Agora consegui");
   });
-  it("o prompt manda tratar '[segredo removido]' como diálogo e ACESSO DESTRAVADO como entrada, e pede o motivo da abstenção", () => {
+  it("o prompt trata '[segredo removido]' como diálogo, julga a entrada pelas etapas do imóvel e pede o motivo da abstenção", () => {
     expect(OPS_EXTRACTOR_SYSTEM).toContain("[segredo removido]");
-    expect(OPS_EXTRACTOR_SYSTEM).toMatch(/ACESSO DESTRAVADO = ENTRADA/);
+    expect(OPS_EXTRACTOR_SYSTEM).toContain("Nenhuma frase vale sozinha");
+    expect(OPS_EXTRACTOR_SYSTEM).not.toMatch(/ACESSO DESTRAVADO = ENTRADA|já peguei a chave/);
     expect(OPS_EXTRACTOR_SYSTEM).toContain("milestoneAbstain");
   });
 });
@@ -383,127 +309,5 @@ describe("auditoria: o 'não avançou' fica registrado com o motivo exato", () =
     const boom = { call: async () => { throw new Error("x"); } } as never;
     const out = await recordOpsNoAdvance({ turn: TURN, phase: "in_stay", code: "reader_no_signal", suggestionId: null }, { env: { GUEST_AI_OPS_MODE: "live" }, loadState: async () => state({ checkin: card(), checkout: null }), rpc: boom });
     expect(out).toEqual({ status: "error" });
-  });
-});
-
-// ─────────── CASO CAROLINA (Studio 105, 03/12/2026): suporte dado pela IA e marco omitido pelo modelo ───────────
-
-/** Conversa real (UTC; em São Paulo = 15:58 a 16:01 de 03/12; check-in 15:00). Código trocado por um fictício. */
-const CAROLINA: Array<{ speaker: "guest" | "team" | "legacy_ai" | "system"; text: string; at: string }> = [
-  { speaker: "system", text: "Código da Reserva: HMTESTE011", at: "2026-11-30T15:13:38Z" },
-  { speaker: "system", text: "Olá, Carolina! Sua entrada estará liberada a partir de 15:00 horas.", at: "2026-12-03T11:02:31Z" },
-  { speaker: "guest", text: "Não estou conseguindo abrir o portãozinho ", at: "2026-12-03T18:58:31Z" },
-  {
-    speaker: "legacy_ai",
-    text: "Carolina, o portãozinho de pedestres abre com a tag que fica guardada dentro do cadeado-cofre de número 02. A senha para abrir o cadeado é:\nCódigo do portão: 0000\n\nDentro dele você encontrará a tag para encostar no leitor do portão.",
-    at: "2026-12-03T18:59:08Z",
-  },
-  { speaker: "guest", text: "Não consegui ", at: "2026-12-03T18:59:59Z" },
-  { speaker: "guest", text: "[Foto enviada pelo hóspede]", at: "2026-12-03T19:00:23Z" },
-  { speaker: "guest", text: "Deu certo ", at: "2026-12-03T19:01:17Z" },
-];
-const C_NOW = new Date("2026-12-03T19:01:30Z");
-const C_RES = { id: "r105", status: "confirmed", checkinDate: "2026-12-03", checkoutDate: "2026-12-05" };
-const noMilestone = { ...(v5() as unknown as ModelDecision), hospitalityMilestone: null, milestoneQuote: null, guestEtas: [] } as ModelDecision;
-const carolinaInput = (over: Partial<OpsPolicyInput> = {}, rows = CAROLINA): OpsPolicyInput =>
-  policyInput(
-    {
-      decision: noMilestone,
-      now: C_NOW,
-      reservation: C_RES,
-      conversation: { status: "ai", assignedTo: null, handoffReason: null, handoffUrgency: null, aiPaused: false, pausedUntil: null },
-      ...over,
-    },
-    rows as never,
-  );
-
-describe("Acesso destravado determinístico (caso Carolina, sem o marco do modelo)", () => {
-  it("léxico: 'não estou conseguindo abrir o portãozinho' é dificuldade de acesso; a fala da IA conta como suporte", () => {
-    const before = CAROLINA.slice(0, 6);
-    expect(accessSupportContext(before, "2026-12-03T19:01:17Z")).toBe(true);
-    // a IA sozinha falando de senha, sem dificuldade do hóspede, não é suporte
-    expect(accessSupportContext([CAROLINA[3]!], "2026-12-03T19:01:17Z")).toBe(false);
-    expect(accessResolvedCandidate(entries(CAROLINA as never))).toMatchObject({ messageId: "m7" });
-  });
-
-  it("CASO REAL: evaluateOpsSignals dá checkin_done (would_apply) com hospitalityMilestone nulo", () => {
-    expect(evaluateOpsSignals(carolinaInput())).toEqual([
-      expect.objectContaining({ action: "checkin_done", outcome: "would_apply", code: null, evidenceMessageId: "m7" }),
-    ]);
-  });
-
-  it("CASO REAL: runOps (live) conclui o card sem leitor e sem response_no_signal", async () => {
-    const calls: string[] = [];
-    const run: OpsRunInput = {
-      turn: { propertyId: "p105", tenantId: "t1", conversationId: "c1", messageId: "m7" } as unknown as ValidatedTurn,
-      decision: noMilestone,
-      history: hist(CAROLINA as never),
-      phase: "in_stay",
-      timezone: TZ,
-      suggestionId: null,
-    } as OpsRunInput;
-    const out = await runOps(run, {
-      env: { GUEST_AI_OPS_MODE: "live" },
-      now: () => C_NOW,
-      loadState: async () =>
-        ({
-          conversation: { status: "ai", assignedTo: null, handoffReason: null, handoffUrgency: null, aiPaused: false, pausedUntil: null },
-          reservation: C_RES,
-          cards: { checkin: { status: "pending", doneAt: null, arrivalTimeOverride: null, arrivalTimeSource: null, mutedUntil: null, lateCheckoutTime: null, lateCheckoutApprovedAt: null }, checkout: null },
-          property: { checkinTime: "15:00", checkinTimeMax: null, checkoutTime: "11:00", checkoutTimeMin: null },
-        }) as OpsState,
-      rpc: {
-        call: async (fn: string) => {
-          calls.push(fn);
-          if (fn === "guest_ai_ops_claim") return { data: { result: "claimed", id: "a1" }, error: null };
-          return { data: { result: fn === "guest_ai_ops_finish" ? "finished" : "recorded" }, error: null };
-        },
-      } as never,
-      apply: async (req) => {
-        expect(req.action).toBe("checkin_done");
-        return { ok: true as const, cardAfter: { exists: true, status: "done", done_at: "2026-12-03T19:01:31Z" } };
-      },
-    });
-    expect(out).toMatchObject({ status: "done", mode: "live", applied: 1, refused: 0 });
-    expect(calls).toEqual(["guest_ai_ops_claim", "guest_ai_ops_finish"]);
-  });
-
-  it.each<[string, Partial<OpsPolicyInput>, typeof CAROLINA | undefined, string | null]>([
-    ["card já concluído ⇒ nada a avaliar", { cards: { checkin: { status: "done", doneAt: "x" } as never, checkout: null } }, undefined, null],
-    ["outro dia (dia seguinte, tarde) ⇒ nada a avaliar", { now: new Date("2026-12-04T19:00:00Z") }, undefined, null],
-    ["antes do check-in (pre_stay) sem entrada antecipada combinada ⇒ recusa not_in_stay", { phase: "pre_stay" }, undefined, "not_in_stay"],
-    ["reserva cancelada ⇒ recusa", { reservation: { ...C_RES, status: "cancelled" } }, undefined, "reservation_not_active"],
-  ])("%s", (_n, over, rows, code) => {
-    const r = evaluateOpsSignals(carolinaInput(over, rows));
-    if (code === null) expect(r).toEqual([]);
-    else expect(r).toEqual([expect.objectContaining({ action: "checkin_done", outcome: "refused", code })]);
-  });
-
-  it.each<[string, typeof CAROLINA]>([
-    ["sem dificuldade relatada antes (só a IA mandou o código)", [CAROLINA[3]!, { ...CAROLINA[6]! }]],
-    ["'deu certo' seguido de nova dificuldade no mesmo turno", [...CAROLINA, { speaker: "guest", text: "Ah não, travou de novo", at: "2026-12-03T19:01:25Z" }]],
-    ["'deu certo?' (pergunta)", [...CAROLINA.slice(0, 6), { speaker: "guest", text: "Deu certo?", at: "2026-12-03T19:01:17Z" }]],
-    ["'ainda não deu certo' (negação)", [...CAROLINA.slice(0, 6), { speaker: "guest", text: "Ainda não deu certo", at: "2026-12-03T19:01:17Z" }]],
-    ["a fala de sucesso é de turno anterior (IA já respondeu depois)", [...CAROLINA, { speaker: "legacy_ai", text: "Que ótimo!", at: "2026-12-03T19:01:59Z" }]],
-  ])("sem baixa: %s", (_n, rows) => {
-    expect(evaluateOpsSignals(carolinaInput({}, rows))).toEqual([]);
-  });
-});
-
-describe("Entrada explícita no trecho dispensa a prova de suporte (19/11/2026, 'Deu certo, já entrei aqui')", () => {
-  const rows = [
-    { speaker: "guest" as const, text: "Cheguei por aqui agora", at: "2026-11-11T00:30:00Z" },
-    { speaker: "guest" as const, text: "Deu certo, ja entrei aqui", at: "2026-11-11T00:40:00Z" },
-  ];
-  it("'Deu certo, já entrei aqui' com o marco do modelo ⇒ would_apply, sem exigir dificuldade antes", () => {
-    const r = evaluateOpsSignals(
-      policyInput({ decision: milestone("Deu certo, ja entrei aqui", ["hist:guest:h2"]) }, rows as never),
-    );
-    expect(r[0]).toMatchObject({ action: "checkin_done", outcome: "would_apply", code: null, evidenceMessageId: "m2" });
-  });
-  it("'Deu certo' sozinho, sem suporte de acesso antes, continua recusado (access_context_missing)", () => {
-    const solo = [rows[0]!, { ...rows[1]!, text: "Deu certo" }];
-    const r = evaluateOpsSignals(policyInput({ decision: milestone("Deu certo", ["hist:guest:h2"]) }, solo as never));
-    expect(r[0]).toMatchObject({ outcome: "refused", code: "access_context_missing" });
   });
 });

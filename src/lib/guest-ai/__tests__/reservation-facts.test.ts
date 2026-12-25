@@ -33,6 +33,15 @@ describe("fatos da reserva (estados reais do banco)", () => {
     expect(f).toMatchObject({ checkoutConfirmed: true, confirmedCheckoutAt: "2026-11-12T13:00:00Z" });
     expect(deriveReservationFacts(res, [row({ kind: "checkout", done_at: "2026-11-12T12:00:00Z" })]).confirmedCheckoutAt).toBe("2026-11-12T12:00:00Z");
   });
+  it("entrada registrada (M7.5.25): só o cartão de ENTRADA concluído conta; sem linha, pendente ou só escondido ⇒ não", () => {
+    const rec = (rows: ArrivalStatusRow[]) => deriveReservationFacts(res, rows).entryRecorded;
+    expect(rec([])).toBe(false);
+    expect(rec([row({})])).toBe(false);
+    expect(rec([row({ concluded_at: "2026-11-10T00:00:00Z" })])).toBe(false);
+    expect(rec([row({ kind: "checkout", status: "done" })])).toBe(false);
+    expect(rec([row({ status: "done" })])).toBe(true);
+    expect(rec([row({ done_at: "2026-11-10T19:00:00Z" })])).toBe(true);
+  });
   it("concluded_at em cartão de CHECK-IN não é checkout (lá só esconde o cartão)", () => {
     const f = deriveReservationFacts(res, [row({ kind: "checkin", status: "pending", concluded_at: "2026-11-09T00:00:00Z" })]);
     expect(f.checkoutConfirmed).toBe(false);
