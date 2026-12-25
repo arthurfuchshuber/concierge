@@ -1130,6 +1130,12 @@ export async function generateGuestAiTurn(
       }
     };
     await noteUnits(outcome);
+    // M7.5.20: noite acusada em CADA tentativa (o rastro só guarda o texto da última). Só a data, sem texto.
+    const collisions: string[] = [];
+    const noteCollisions = (o: ChainOutcome) => {
+      if (o.kind === "refused" && o.collisionNights?.length) collisions.push(`noite_colidida:t${chainRuns}=${o.collisionNights.join("|")}`);
+    };
+    noteCollisions(outcome);
     // telemetria de prazo (10/11/2026): em corte por tempo, registra EM QUE ETAPA estourou (código fixo, sem dados)
     if (outcome.kind === "technical_error")
       console.warn("[ia-turno] turno interrompido", outcome.code, `etapa=${outcome.stage}`, `restante_ms=${Math.round(remainingMs())}`);
@@ -1153,6 +1159,7 @@ export async function generateGuestAiTurn(
         fresh(),
       );
       await noteUnits(outcome);
+      noteCollisions(outcome);
     }
     // A IA CONDUZ ATÉ O FIM (27/11/2026, diretiva do titular: "a IA nunca chama um humano, exceto quando precisa
     // da atuação de um humano"): um bloqueio corrigível não vira encaminhamento silencioso na primeira recusa. Até
@@ -1178,6 +1185,7 @@ export async function generateGuestAiTurn(
         fresh(),
       );
       await noteUnits(next);
+      noteCollisions(next);
       // o silêncio decidido na nova tentativa vale (caso Felipe, 17/11/2026)
       if (next.kind === "reply" || next.kind === "silence" || retryReason(next) === null) {
         outcome = next;
@@ -1282,6 +1290,7 @@ export async function generateGuestAiTurn(
                     : []),
                   ...(unitHashes.length ? [`unit_hash:${unitHashes.join("|")}`] : []),
                   ...(unitRepeats ? [`unit_repeat:${unitRepeats}`] : []),
+                  ...collisions,
                 ].join(", ") || null,
           }
         : {}),
