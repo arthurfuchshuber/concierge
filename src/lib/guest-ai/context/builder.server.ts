@@ -52,6 +52,9 @@ import { fetchReservationAlteration } from "@/lib/guest-ai/data/reservation-alte
 import { fetchFeeAuthorization, type FeeAuthorization } from "@/lib/guest-ai/data/fee-facts.server";
 import { guestMonetaryEnabled } from "@/lib/guest-ai/turn/monetary-flag";
 import { credentialDecisionEnabled } from "@/lib/guest-ai/turn/credential-decision-flag";
+import { guideSectionsEnabled } from "@/lib/guest-ai/turn/guide-sections-flag";
+import { visibleGuideSections, type GuideSectionKey } from "@/lib/guest-ai/guide-sections";
+import { fetchGuideSections } from "@/lib/guest-ai/data/guide-sections.server";
 import { fetchCredentialCatalog } from "@/lib/guest-ai/data/credential-catalog.server";
 import { unavailableCatalog, type CredentialCatalog } from "@/lib/guest-ai/credential-catalog";
 import type { ReservationAlteration } from "@/lib/guest-ai/reservation-alteration";
@@ -89,6 +92,8 @@ export interface BuilderDeps {
   monetaryEnabled?: () => boolean;
   credentialDecisionEnabled?: () => boolean;
   fetchCredentialCatalog?: typeof fetchCredentialCatalog;
+  guideSectionsEnabled?: () => boolean;
+  fetchGuideSections?: typeof fetchGuideSections;
   fetchListingFacts?: typeof fetchListingFacts;
   fetchSensitiveCredentials?: (grant: CredentialGrant) => Promise<GuestCredentials | null>;
   /** Existência (nunca valor) de credencial de acesso autônomo cadastrada; ausente em testes antigos ⇒ `unknown`. */
@@ -328,6 +333,12 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     }
     throwIfAborted(signal);
   }
+  // UX-7: seções do guia, só no chat do guia. Chave desligada = nenhuma leitura, nenhum campo.
+  let guideSections: GuideSectionKey[] = [];
+  if (turn.surface === "guide_chat" && (deps.guideSectionsEnabled ?? guideSectionsEnabled)()) {
+    guideSections = visibleGuideSections(await (deps.fetchGuideSections ?? fetchGuideSections)(turn, { db }).catch(() => []), phase);
+    throwIfAborted(signal);
+  }
   // Chamados de ocorrência abertos (15/11/2026): leitura de melhor esforço, nunca derruba o contexto.
   let incidents: IncidentView[] = [];
   try {
@@ -460,6 +471,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     ...(reservationAlteration ? { reservationAlteration } : {}),
     ...(monetary ? { monetary } : {}),
     ...(credentialCatalog ? { credentialCatalog } : {}),
+    ...(guideSections.length ? { guideSections } : {}),
     audiences,
     access: {
       credentialsAllowed: policy.allowed && credentials !== null,

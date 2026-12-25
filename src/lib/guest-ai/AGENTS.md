@@ -737,3 +737,8 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 - Não fechou: o validador devolve à IA para corrigir (`credential_decision_inconsistent`); se ainda assim chegar à saída, nada é enviado e a equipe é avisada (caminho de sempre). Nunca se entrega parte.
 - Os valores entram por ÚLTIMO, depois de todo o tratamento do texto: nada relê nem altera uma senha.
 - Chave desligada: caminho atual sem mudança. Ligar é decisão do titular.
+
+## Atalhos do guia na resposta (UX-7, 25/12/2026 — só no chat do guia e com `GUEST_AI_GUIDE_SECTIONS` ligada)
+- `ctx:secoes_do_guia` lista as seções que o guia publicado mostra naquele imóvel e naquela fase. A IA decide se apontar uma ajuda; o atalho nunca substitui a resposta. Não criar regra de quando usar por palavra ou assunto.
+- O código confere só se a seção existe: fora da lista, ou apontando item específico, sai o nome sem link.
+- Chave desligada: nenhuma leitura e nenhum texto a mais no roteiro. ANTES de ligar: dentro do chat do guia, o toque num link de seção troca o endereço, mas não abre a seção (a página só escuta `hashchange`, e o roteador não o dispara). Verificado em 25/12/2026.
