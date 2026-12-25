@@ -160,7 +160,11 @@ export interface TurnGenerateDeps {
   checkNewerGuestMessage?: (
     turn: ValidatedTurn,
     db: GuestAiDb,
+    /** Última mensagem já lida (releitura do leitor de reserva); ausente ⇒ a que disparou o turno. */
+    after?: { messageId: string; at: string } | null,
   ) => Promise<"newer" | "none" | "unknown">;
+  /** Releitura do leitor de reserva até a mensagem mais nova do hóspede (produção: `fetchConversationHistory`). */
+  reloadHistory?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<HistoryResult>;
   /** Fotos do hóspede (produção: `fetchGuestImages`; testes: falso em memória). */
   loadImages?: (turn: ValidatedTurn, db: GuestAiDb, signal: AbortSignal) => Promise<GuestImage[]>;
   /** Origem do imóvel para as ferramentas (produção: `fetchPropertyOrigin`; testes: falso em memória). */
@@ -920,25 +924,44 @@ export async function generateGuestAiTurn(
       }
       const readerController = new AbortController();
       const cancelReaderTimer = schedule(() => readerController.abort(), budgetMs);
-      // Mensagem posterior prevalece: o turno da mais nova lê as duas falas juntas. Uma leitura antiga, que não viu a
-      // correção, nunca grava por cima, qualquer que seja a ordem em que as leituras terminem. Dúvida ⇒ segue.
-      const supersededByGuest = async (): Promise<boolean> => {
+      // Mensagem posterior prevalece. Se o hóspede já escreveu de novo, a conversa é recarregada UMA vez e o leitor vê
+      // o conjunto (a fala deste turno e as seguintes), com uma eventual correção à vista: o turno da mais nova pode
+      // nem gerar (um "obrigado" é calado) e o fato se perderia. Se chegar outra DURANTE a leitura, não grava.
+      const guestWroteAfter = async (after: { messageId: string; at: string } | null): Promise<boolean> => {
         const newerMessage = deps.checkNewerGuestMessage
-          ? await deps.checkNewerGuestMessage(turn, db).catch(() => "unknown" as const)
+          ? await deps.checkNewerGuestMessage(turn, db, after).catch(() => "unknown" as const)
           : await hasNewerGuestMessage(turn, {
               db: abortableDb(db, readerController.signal),
               signal: readerController.signal,
+              after,
             }).catch(() => "unknown" as const);
         return newerMessage === "newer";
       };
       try {
-        if (await supersededByGuest()) {
-          noAdvanceReason = "reader_newer_message";
-          await deterministicOnly();
-          return;
+        let readHistory: HistoryResult = history;
+        let lastRead: { messageId: string; at: string } | null = null;
+        if (await guestWroteAfter(null)) {
+          const fresh = deps.reloadHistory
+            ? await deps.reloadHistory(turn, readerController.signal).catch(() => null)
+            : await fetchConversationHistory(turn, {
+                db,
+                signal: readerController.signal,
+                throughLatestGuest: true,
+              }).catch(() => null);
+          const last = fresh?.status === "available" ? fresh.entries.at(-1) : undefined;
+          // sem o conjunto não há como saber se a fala nova corrige a antiga ⇒ não grava
+          if (!fresh || !last || last.messageId === turn.messageId) {
+            noAdvanceReason = "reader_newer_message";
+            await deterministicOnly();
+            return;
+          }
+          readHistory = fresh;
+          lastRead = { messageId: last.messageId, at: last.at };
         }
+        const sinceMessageId = lastRead ? turn.messageId : null;
         const reading = await readOps({
-          history,
+          history: readHistory,
+          sinceMessageId,
           phase: opsPhase,
           timezone: opsTimezone,
           checkInAt: opsCheckInAt,
@@ -959,7 +982,7 @@ export async function generateGuestAiTurn(
           return;
         }
         if (!hasOpsSignal(signals)) noAdvanceReason = reading.reason ?? "reader_no_signal";
-        else if (await supersededByGuest()) {
+        else if (await guestWroteAfter(lastRead)) {
           noAdvanceReason = "reader_newer_message";
           await deterministicOnly();
           return;
@@ -967,7 +990,8 @@ export async function generateGuestAiTurn(
         const status = await trackOps({
           turn,
           decision: signals,
-          history,
+          history: readHistory,
+          sinceMessageId,
           phase: opsPhase,
           timezone: opsTimezone,
           suggestionId: claimed?.suggestionId ?? null,

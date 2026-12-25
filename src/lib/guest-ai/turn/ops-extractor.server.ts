@@ -28,6 +28,7 @@ import {
   type OpsReaderAbstain,
   type OpsRefusalCode,
 } from "@/lib/guest-ai/ops/contracts";
+import { currentGuestBatch } from "@/lib/guest-ai/ops/policy";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import { LIMITS } from "@/lib/guest-ai/llm/contracts";
@@ -76,6 +77,8 @@ export interface OpsReading {
 
 export interface OpsExtractorInput {
   history: HistoryResult | null;
+  /** Releitura do conjunto: o turno corrente vai desta mensagem até o fim do histórico. */
+  sinceMessageId?: string | null;
   phase: StayPhase;
   timezone: string | null;
   checkInAt: string | null;
@@ -166,14 +169,10 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { system: stri
   const tz = input.timezone;
   if (!tz) return null;
   // turno corrente do hóspede = mensagens do hóspede no fim do histórico (mesma regra de `ops/policy.ts`)
-  const currentRefs: string[] = [];
-  for (let i = h.entries.length - 1; i >= 0; i -= 1) {
-    const e = h.entries[i]!;
-    if (e.speaker !== "guest") break;
-    currentRefs.unshift(e.ref);
-  }
+  const currentRefs = currentGuestBatch(h.entries, input.sinceMessageId).map((e) => e.ref);
   if (currentRefs.length === 0) return null;
   const current = new Set(currentRefs);
+  const currentSpan = h.entries.length - h.entries.findIndex((e) => current.has(e.ref));
   const render = (i: number) => {
     const e = h.entries[i]!;
     // O leitor NUNCA perde uma mensagem inteira por causa de um número ou código: o varredor já devolve o texto
@@ -212,7 +211,7 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { system: stri
   };
   // As recentes entram sempre. Das anteriores, primeiro as da equipe (é nelas que estão as etapas de acesso) e depois
   // as do hóspede, da mais nova para a mais antiga, enquanto couberem no teto. O que ficar de fora é DITO ao leitor.
-  const firstRecent = Math.max(0, h.entries.length - Math.max(OPS_EXTRACTOR_MAX_MESSAGES, currentRefs.length));
+  const firstRecent = Math.max(0, h.entries.length - Math.max(OPS_EXTRACTOR_MAX_MESSAGES, currentSpan));
   const picked = new Map<number, ReturnType<typeof render>>();
   for (let i = firstRecent; i < h.entries.length; i += 1) picked.set(i, render(i));
   const roomWith = (s: string | null) =>

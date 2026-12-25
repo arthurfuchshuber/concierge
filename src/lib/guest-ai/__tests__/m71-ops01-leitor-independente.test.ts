@@ -20,7 +20,12 @@ import { runOps, type OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
 import type { ProviderOutcome, ProviderRequest } from "@/lib/guest-ai/llm/providers/types";
 import { llmMessageText } from "@/lib/guest-ai/llm/contracts";
-import { ctx, currentRef, history, turn } from "./helpers/b23-chain";
+import { normalizeHistory, type HistoryResult, type HistoryRow } from "@/lib/guest-ai/history";
+import { currentGuestBatch } from "@/lib/guest-ai/ops/policy";
+import { fetchConversationHistory } from "@/lib/guest-ai/data/history.server";
+import { hasNewerGuestMessage } from "@/lib/guest-ai/data/newer-guest-message.server";
+import { CONV, ctx, currentRef, history, MSG, turn } from "./helpers/b23-chain";
+import { row } from "./helpers/b21-fixtures";
 import { fakeProvider, okJson } from "./helpers/turn-provider";
 
 const REQ = {
@@ -69,7 +74,7 @@ const STATE = {
 } as unknown as OpsState;
 
 /** Banco dos bastidores: uma reivindicação por mensagem + ação, como a função restrita de produção. */
-function opsDb(broken = false) {
+function opsDb(broken = false, state: OpsState = STATE) {
   const claimed = new Set<string>();
   const apply = vi.fn(async (_r: unknown) => ({
     ok: true as const,
@@ -94,7 +99,7 @@ function opsDb(broken = false) {
     runOps(i, {
       env: { GUEST_AI_OPS_MODE: "live" },
       now: () => new Date("2026-11-03T20:00:00Z"),
-      loadState: async () => STATE,
+      loadState: async () => state,
       rpc,
       apply: apply as never,
     });
@@ -111,6 +116,8 @@ interface Scenario {
   ) => ProviderOutcome | Promise<ProviderOutcome>;
   text?: string;
   newer?: Array<"newer" | "none" | "unknown">;
+  /** O que a releitura devolve (a conversa até a mensagem mais nova do hóspede). */
+  reload?: () => Promise<HistoryResult>;
   db?: ReturnType<typeof opsDb>;
   long?: boolean;
 }
@@ -150,6 +157,11 @@ async function runTurn(s: Scenario) {
   const rows = new Map<string, { attempt: number; state: string }>();
   const newer = [...(s.newer ?? [])];
   let armed = false;
+  const checkedAfter: unknown[] = [];
+  const reload = vi.fn(
+    s.reload ??
+      (async (): Promise<HistoryResult> => ({ status: "unavailable", reason: "lookup_failed" })),
+  );
   const deps = {
     db: {
       from: () => {
@@ -180,7 +192,12 @@ async function runTurn(s: Scenario) {
     },
     validateTurnScope: async () => turn(),
     loadOwnership: async () => ({ status: "unavailable" }) as never,
-    checkNewerGuestMessage: async () => (armed ? (newer.shift() ?? "none") : "none"),
+    checkNewerGuestMessage: async (_t: unknown, _db: unknown, after?: unknown) => {
+      if (!armed) return "none";
+      checkedAfter.push(after ?? null);
+      return newer.shift() ?? "none";
+    },
+    reloadHistory: reload,
     ports: () => ({
       loadContext: async () =>
         ctx({ phase: "in_stay", stay: { ...ctx().guest.stay!, phase: "in_stay" } }),
@@ -200,7 +217,7 @@ async function runTurn(s: Scenario) {
   } as unknown as TurnGenerateDeps;
   const result = await generateGuestAiTurn(REQ, deps);
   const codes = noAdvance.mock.calls.map((c) => c[0].code);
-  return { result, codes, readerCalls, apply: db.apply };
+  return { result, codes, readerCalls, apply: db.apply, reload, checkedAfter };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -327,21 +344,205 @@ describe("política, repetição e gravação", () => {
   });
 });
 
-describe("mensagem posterior prevalece (E3, E11, E12)", () => {
-  it("o hóspede já escreveu de novo ⇒ nem gasta a leitura; o turno da mais nova lê o conjunto", async () => {
-    const r = await runTurn({ spent: LONG_TURN.deadlineMs + 100, newer: ["newer"] });
+describe("mensagem posterior: o leitor vê o conjunto (E3, E11, E12)", () => {
+  const LEFT = "Já saímos, deixei a chave na mesa.";
+  const late = LONG_TURN.deadlineMs + 100;
+  /** Conversa recarregada: a fala que disparou o turno e o que veio depois. */
+  const reloaded = (...after: Array<Partial<HistoryRow>>) => {
+    const rows = [
+      row({ id: MSG, created_at: "2026-11-03T19:58:00Z", content: LEFT }),
+      ...after.map((r, i) => row({ id: `n${i + 1}`, created_at: `2026-11-03T19:59:0${i}Z`, ...r })),
+    ];
+    return async () =>
+      normalizeHistory(rows, { conversationId: CONV, currentMessageId: rows.at(-1)!.id });
+  };
+  const leaving = (): OpsState =>
+    ({
+      ...STATE,
+      reservation: { ...STATE.reservation!, checkinDate: "2026-10-31", checkoutDate: "2026-11-03" },
+      cards: { checkin: { ...CARD, status: "done" }, checkout: { ...CARD } },
+    }) as OpsState;
+  const LEFT_READ = {
+    hospitalityMilestone: { kind: "checkout_confirmed", evidence: ["hist:guest:h1"] },
+    milestoneQuote: "Já saímos",
+    guestEtas: [],
+  };
+  const payload = (q: ProviderRequest) => {
+    const user = llmMessageText(q.messages[1]!.content);
+    return JSON.parse(user.slice(user.indexOf("{"))) as {
+      mensagens: Array<{ atual: boolean; texto: string }>;
+    };
+  };
+
+  it("'já saímos' + 'obrigado' ⇒ recarrega uma vez, lê as duas falas e grava a saída", async () => {
+    const r = await runTurn({
+      spent: late,
+      text: LEFT,
+      newer: ["newer"],
+      reload: reloaded({ content: "Obrigado!" }),
+      db: opsDb(false, leaving()),
+      reader: () => okJson(LEFT_READ),
+    });
+    expect(r.reload).toHaveBeenCalledTimes(1);
+    expect(payload(r.readerCalls[0]!).mensagens).toMatchObject([
+      { atual: true, texto: LEFT },
+      { atual: true, texto: "Obrigado!" },
+    ]);
+    // a conferência final compara com a última mensagem JÁ LIDA, não com a que disparou o turno
+    expect(r.checkedAfter).toEqual([null, { messageId: "n1", at: "2026-11-03T19:59:00Z" }]);
+    expect(r.apply).toHaveBeenCalledTimes(1);
+    expect(r.apply.mock.calls[0]![0]).toMatchObject({ action: "checkout_done" });
+    expect(r.codes).toEqual([]);
+  });
+  it("alguém da equipe falou entre as duas ⇒ a primeira fala continua no turno", async () => {
+    const r = await runTurn({
+      spent: late,
+      text: LEFT,
+      newer: ["newer"],
+      reload: reloaded(
+        { role: "assistant", sender_type: "human", content: "Boa viagem!" },
+        { content: "Obrigado!" },
+      ),
+      db: opsDb(false, leaving()),
+      reader: () => okJson(LEFT_READ),
+    });
+    expect(payload(r.readerCalls[0]!).mensagens.map((m) => m.atual)).toEqual([true, false, true]);
+    expect(r.apply).toHaveBeenCalledTimes(1);
+  });
+  it("'já saímos' + 'ainda não, em 10 min' ⇒ o leitor vê a correção e a saída não é gravada", async () => {
+    const r = await runTurn({
+      spent: late,
+      text: LEFT,
+      newer: ["newer"],
+      reload: reloaded({ content: "Ops, ainda não, em 10 min" }),
+      db: opsDb(false, leaving()),
+      // leitor que julga pelo que recebeu: sem a correção à vista, declararia a saída
+      reader: (q) =>
+        okJson(
+          payload(q).mensagens.some((m) => m.texto.includes("ainda não"))
+            ? {
+                hospitalityMilestone: null,
+                milestoneQuote: null,
+                guestEtas: [],
+                milestoneAbstain: "question_or_plan",
+              }
+            : LEFT_READ,
+        ),
+    });
+    expect(r.readerCalls).toHaveLength(1);
+    expect(r.apply).not.toHaveBeenCalled();
+    expect(r.codes).toEqual(["reader_abstain_question_or_plan"]);
+  });
+  it("duas ordens (leitor antes ou depois do turno novo) ⇒ uma gravação só, sem perder o fato", async () => {
+    for (const readerFirst of [true, false]) {
+      const state = leaving();
+      const db = opsDb(false, state);
+      db.apply.mockImplementation(async () => {
+        state.cards!.checkout!.status = "done";
+        return { ok: true as const, cardAfter: { exists: true, status: "done" } };
+      });
+      const load = reloaded({ content: "Obrigado!" });
+      const reader = () =>
+        runTurn({
+          spent: late,
+          text: LEFT,
+          newer: ["newer"],
+          reload: load,
+          db,
+          reader: () => okJson(LEFT_READ),
+        });
+      const newTurn = async () =>
+        db.ops({
+          turn: turn({ messageId: "n1" }),
+          decision: LEFT_READ as never,
+          history: await load(),
+          phase: "in_stay",
+          timezone: "America/Sao_Paulo",
+          suggestionId: "s2",
+        });
+      for (const step of readerFirst ? [reader, newTurn] : [newTurn, reader]) await step();
+      expect(db.apply, `leitor primeiro: ${readerFirst}`).toHaveBeenCalledTimes(1);
+    }
+  });
+  it("chega OUTRA durante a leitura ⇒ não grava e registra reader_newer_message", async () => {
+    for (const newer of [
+      ["none", "newer"],
+      ["newer", "newer"],
+    ] as Array<Array<"none" | "newer">>) {
+      const r = await runTurn({
+        spent: late,
+        text: LEFT,
+        newer,
+        reload: reloaded({ content: "Obrigado!" }),
+        db: opsDb(false, leaving()),
+        reader: () => okJson(LEFT_READ),
+      });
+      expect(r.readerCalls).toHaveLength(1);
+      expect(r.apply).not.toHaveBeenCalled();
+      expect(r.codes).toEqual(["reader_newer_message"]);
+    }
+  });
+  it("a releitura falha ⇒ não lê às cegas nem grava", async () => {
+    const r = await runTurn({ spent: late, newer: ["newer"] });
     expect(r.readerCalls).toHaveLength(0);
     expect(r.apply).not.toHaveBeenCalled();
     expect(r.codes).toEqual(["reader_newer_message"]);
   });
-  it("a correção chega DURANTE a leitura ⇒ a leitura antiga não grava por cima", async () => {
-    const r = await runTurn({ spent: LONG_TURN.deadlineMs + 100, newer: ["none", "newer"] });
-    expect(r.readerCalls).toHaveLength(1);
-    expect(r.apply).not.toHaveBeenCalled();
-    expect(r.codes).toEqual(["reader_newer_message"]);
-  });
   it("conferência incerta ⇒ segue (um erro de leitura não perde o fato)", async () => {
-    const r = await runTurn({ spent: LONG_TURN.deadlineMs + 100, newer: ["unknown", "unknown"] });
+    const r = await runTurn({ spent: late, newer: ["unknown", "unknown"] });
     expect(r.apply).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("leitura do banco para a releitura", () => {
+  it("vai até a mensagem mais nova do hóspede; sem o pedido, para na que disparou o turno", async () => {
+    const rows = [
+      row({ id: MSG, created_at: "2026-11-03T10:00:00Z", content: "Já saímos" }),
+      row({ id: "n1", created_at: "2026-11-03T10:01:00Z", content: "Obrigado" }),
+      row({
+        id: "t1",
+        created_at: "2026-11-03T10:02:00Z",
+        role: "assistant",
+        sender_type: "human",
+        content: "Boa viagem",
+      }),
+    ];
+    const q: Record<string, unknown> = {};
+    for (const m of ["select", "eq", "in", "order", "gt", "neq", "abortSignal"]) q[m] = () => q;
+    q.limit = async () => ({ data: rows, error: null });
+    const db = { from: () => q } as never;
+    const t = turn({ reservationId: null });
+    const ids = (h: HistoryResult) =>
+      h.status === "available" ? h.entries.map((e) => e.messageId) : h;
+    expect(ids(await fetchConversationHistory(t, { db }))).toEqual([MSG]);
+    expect(ids(await fetchConversationHistory(t, { db, throughLatestGuest: true }))).toEqual([
+      MSG,
+      "n1",
+    ]);
+  });
+  it("a conferência usa a última mensagem já lida", async () => {
+    const seen: unknown[] = [];
+    const q: Record<string, unknown> = {};
+    for (const m of ["select", "eq", "abortSignal"]) q[m] = () => q;
+    for (const m of ["gt", "neq"]) q[m] = (_k: string, v: unknown) => (seen.push(v), q);
+    q.limit = async () => ({ data: [], error: null });
+    const after = { messageId: "n1", at: "2026-11-03T10:01:00Z" };
+    expect(await hasNewerGuestMessage(turn(), { db: { from: () => q } as never, after })).toBe(
+      "none",
+    );
+    expect(seen).toEqual([after.at, after.messageId]);
+  });
+  it("turno corrente: sem a releitura, a fala de outra pessoa separa; com ela, só o que veio antes fica fora", () => {
+    const e = (messageId: string, speaker: "guest" | "team") => ({ messageId, speaker });
+    const h = [
+      e("g0", "guest"),
+      e("t0", "team"),
+      e("g1", "guest"),
+      e("t1", "team"),
+      e("g2", "guest"),
+    ];
+    expect(currentGuestBatch(h).map((x) => x.messageId)).toEqual(["g2"]);
+    expect(currentGuestBatch(h, "g1").map((x) => x.messageId)).toEqual(["g1", "g2"]);
+    expect(currentGuestBatch(h, "sumiu").map((x) => x.messageId)).toEqual(["g2"]);
   });
 });

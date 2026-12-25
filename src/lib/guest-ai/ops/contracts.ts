@@ -116,7 +116,7 @@ export const OPS_REFUSAL_CODES = [
   "reader_model_failed",
   "reader_truncated",
   "reader_invalid_output",
-  // M7.1-OPS-01: o hóspede escreveu de novo (o turno da mais nova lê o conjunto) ou a gravação do fato lido falhou
+  // M7.1-OPS-01: o hóspede escreveu de novo durante a leitura (a antiga não grava) ou a gravação do fato lido falhou
   "reader_newer_message",
   "reader_write_failed",
   "reader_abstain_not_entry",

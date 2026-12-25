@@ -5,6 +5,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const G = "src/lib/guest-ai/turn/generate.server.ts";
 const R = "src/lib/guest-ai/turn/ops-extractor.server.ts";
+const H = "src/lib/guest-ai/data/history.server.ts";
+const N = "src/lib/guest-ai/data/newer-guest-message.server.ts";
 const P = "src/lib/guest-ai/ops/policy.ts";
 const X = "src/lib/guest-ai/ops/executor.server.ts";
 const MUTANTS = [
@@ -47,13 +49,13 @@ const MUTANTS = [
   [
     "O-07 não confere mensagem nova antes de ler",
     G,
-    "try {\n        if (await supersededByGuest()) {\n          noAdvanceReason",
-    "try {\n        if (false) {\n          noAdvanceReason",
+    "if (await guestWroteAfter(null)) {",
+    "if (false) {",
   ],
   [
     "O-08 leitura antiga grava por cima da correção",
     G,
-    "else if (await supersededByGuest()) {",
+    "else if (await guestWroteAfter(lastRead)) {",
     "else if (false) {",
   ],
   [
@@ -75,6 +77,38 @@ const MUTANTS = [
     "    if (true) {\n      return { code: kind && sentence ?",
   ],
   ["O-12 reprocesso grava de novo", X, 'if (claimed === "exists") {', "if (false) {"],
+  [
+    "O-13 conferência final compara com a mensagem do turno",
+    G,
+    "else if (await guestWroteAfter(lastRead))",
+    "else if (await guestWroteAfter(null))",
+  ],
+  [
+    "O-14 fala de outra pessoa tira a primeira do turno",
+    G,
+    "const sinceMessageId = lastRead ? turn.messageId : null;",
+    "const sinceMessageId = null;",
+  ],
+  ["O-15 lê o histórico antigo sem a correção", G, "readHistory = fresh;", ""],
+  [
+    "O-16 releitura falha e lê às cegas",
+    G,
+    "if (!fresh || !last || last.messageId === turn.messageId) {",
+    "if (false) {",
+  ],
+  [
+    "O-17 releitura para na mensagem do turno",
+    H,
+    "latestGuest?.id ?? turn.messageId",
+    "turn.messageId",
+  ],
+  ["O-18 conferência ignora a última lida", N, "deps.after ?? {", "{"],
+  [
+    "O-19 política ignora o conjunto",
+    P,
+    "currentGuestBatch(input.history, input.sinceMessageId)",
+    "currentGuestBatch(input.history)",
+  ],
 ];
 const TESTS = ["src/lib/guest-ai/__tests__/m71-ops01-leitor-independente.test.ts"];
 
