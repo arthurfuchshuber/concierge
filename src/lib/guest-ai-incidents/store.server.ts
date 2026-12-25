@@ -6,8 +6,10 @@ import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import { TEAM_TOPIC_ACK_CODE, teamTopicAckCode } from "@/lib/guest-ai/policy/team-topic";
 import {
   INCIDENT_RECENT_RESOLVED_HOURS,
+  entryStateFromCard,
   incidentHandoffReason,
   type CentralMessage,
+  type EntryState,
   type IncidentSeverity,
   type IncidentView,
 } from "./contracts";
@@ -92,6 +94,23 @@ export async function loadRecentlyResolved(db: GuestAiDb, scope: ConversationSco
   }
 }
 
+/** Entrada no imóvel pelo card de check-in da reserva. Qualquer dúvida ou falha ⇒ `unknown` (nunca derruba o leitor). */
+export async function loadEntryState(db: GuestAiDb, scope: ConversationScope): Promise<EntryState> {
+  if (!scope.reservationId) return "unknown";
+  try {
+    const { data, error } = await db
+      .from("guest_arrival_status")
+      .select("status, done_at")
+      .eq("reservation_id", scope.reservationId)
+      .eq("property_id", scope.propertyId)
+      .eq("kind", "checkin")
+      .maybeSingle();
+    return error || !data ? "unknown" : entryStateFromCard({ status: data.status, doneAt: data.done_at });
+  } catch {
+    return "unknown";
+  }
+}
+
 /** Últimas mensagens do chat central (sem notas internas), da mais antiga para a mais nova. */
 export async function loadCentralMessages(db: GuestAiDb, conversationIds: readonly string[], limit = 30): Promise<CentralMessage[]> {
   try {
@@ -105,7 +124,7 @@ export async function loadCentralMessages(db: GuestAiDb, conversationIds: readon
     if (error || !Array.isArray(data)) return [];
     const out: CentralMessage[] = [];
     for (const r of [...data].reverse()) {
-      const speaker = r.role === "user" && r.sender_type === "guest" ? "guest" : r.role === "assistant" && r.sender_type === "human" ? "team" : r.role === "assistant" && r.sender_type === "ai" ? "ai" : null;
+      const speaker = r.role === "user" && r.sender_type === "guest" ? "guest" : r.role === "assistant" && r.sender_type === "human" ? "team" : r.role === "assistant" && r.sender_type === "ai" ? "ai" : r.role === "assistant" && r.sender_type === "system" ? "system" : null;
       const text = String(r.content ?? "").trim() || String(r.attachment_transcript ?? "").trim();
       if (!speaker || !text || !r.created_at) continue;
       out.push({ speaker, channel: String(r.channel ?? "guide_chat"), at: String(r.created_at), text });
