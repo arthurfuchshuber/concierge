@@ -109,6 +109,11 @@ const PROTECTED_KEYS = new Set([
 const PARTIAL_KEYS = new Set([
   "reservationcode", "confirmationcode", "phone", "guestphone", "hostphone", "contactphone", "whatsapp",
 ]);
+// Texto que a pessoa escreveu numa conversa: a mensagem já fica no atendimento, com o próprio acesso. A trilha guarda
+// só o tamanho; `conversationId` e `messageId` seguem legíveis. Só no primeiro nível da chamada: conteúdo do cadastro
+// (perguntas frequentes, detalhes do imóvel) vem aninhado e continua como estava.
+const CONVERSATION_TEXT_KEYS = new Set(["message", "text", "content", "instruction", "caption", "answer"]);
+const textSize = (v: string): string => `[texto: ${v.length} caracteres]`;
 // Linha do Dossiê: o nome do campo vem em `rowId` e o conteúdo em `value`. O sufixo `#parte` é a mesma linha.
 // Classificados como legíveis de propósito: `como_chegar` (`address_note`) e `aviso_de_check_in` (`checkin_note`).
 const PROTECTED_ROW =
@@ -141,7 +146,7 @@ const KEY_FIELDS = [
   "id", "name", "title", "email", "slug", "stage", "status", "level", "role",
   "guestName", "guest_name", "propertyId", "property_id", "conversationId",
   "reservationCode", "reservation_code", "phone", "date", "checkin", "checkout",
-  "time", "message", "reason", "category", "action", "tenantId", "ownerId",
+  "time", "reason", "category", "action", "tenantId", "ownerId",
 ];
 
 function short(v: unknown): string | null {
@@ -176,6 +181,10 @@ export function sanitizeArgs(data: unknown, depth = 0): unknown {
       }
       if (PARTIAL_KEYS.has(normalizeKey(k))) {
         out[k] = keepTail(v);
+        continue;
+      }
+      if (depth === 0 && typeof v === "string" && v && CONVERSATION_TEXT_KEYS.has(k)) {
+        out[k] = textSize(v);
         continue;
       }
       if (typeof v === "function") continue;
