@@ -791,3 +791,10 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 Testes: `__tests__/f4-lacunas-declaradas.test.ts`.
 - `missingInformation` e `capabilityNeeds` da decisão final viram, em `blocked_detail` do rastro, `lacunas:<n>;assuntos=<rótulos>;capacidades=<ids>` (`turn/declared-gaps.ts`). O texto do modelo nunca é gravado. Sem a marca numa linha `reply`, `silence` ou `human_action`, a IA não declarou nada; nos outros desfechos não há decisão para medir.
 - O rótulo é estatística por palavra sobre o texto do próprio modelo. NÃO usar para decidir resposta, chamado ou bloqueio.
+
+## Marco em rajada: um critério só, e nunca custa a resposta (M7.5.35, 25/12/2026)
+Testes: `__tests__/m7535-marco-em-rajada.test.ts`; mutantes em `tools/m7535-mutantes.mjs`.
+- Caso: "Acabei de chegar" e, em seguida, uma pergunta. O validador exigia que a prova do marco fosse a ÚLTIMA mensagem; a política dos cards aceitava a rajada inteira. A resposta foi recusada três vezes, o prazo acabou e a conversa foi transferida.
+- Critério ÚNICO: `currentGuestEvidence` (`ops/policy.ts`), usado pelo validador e pela política: só falas do hóspede, ao menos uma ainda sem resposta (`currentGuestBatch`). Fala já respondida, da equipe, id inexistente ou fato do contexto não provam. Trecho literal, reserva, fase e card seguem na política.
+- Marco mal comprovado (`milestone_inconsistent`, `milestone_without_current_guest_evidence`) como ÚNICO bloqueio ⇒ sai o marco e a resposta segue, sem nova tentativa. Com outro bloqueio junto, a resposta continua barrada. Nada é baixado e o leitor de reserva não roda.
+- O motivo fica em `checks.milestoneDropped`, no rastro da geração (`marco_retirado:<marco>:<bloqueios>`) e na auditoria do card (`evidence_not_current`/`evidence_not_guest`).

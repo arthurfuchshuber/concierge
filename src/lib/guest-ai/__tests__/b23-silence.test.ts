@@ -119,11 +119,13 @@ describe("B2.3 · marcos da estadia (evidência confiável, sem repetição)", (
     const { r } = await run(departure, { loadContext: async () => inStay(), loadHistory: async () => history("Saímos e deixamos a chave no cofre.") });
     expect(r.kind).toBe("reply");
   });
-  it("marco sem evidência da mensagem atual (só horário/credencial/histórico) ⇒ recusado", async () => {
+  it("marco sem evidência da mensagem atual (só horário/credencial/histórico) ⇒ o marco sai e a resposta segue (M7.5.35)", async () => {
     const noEvidence = v6({ intents: ["arrival_confirmation"], hospitalityMilestone: { kind: "checkin_confirmed", evidence: ["ctx:checkin_oficial"] } });
     const { r } = await run(noEvidence);
-    expect(r.kind).toBe("refused");
-    if (r.kind === "refused") expect(r.audit.structuralBlocks).toContain("milestone_without_current_guest_evidence");
+    expect(r.kind).toBe("reply");
+    if (r.kind !== "reply") return;
+    expect(r.decision.hospitalityMilestone).toBeNull();
+    expect(r.audit.checks.milestoneDropped).toEqual({ kind: "checkin_confirmed", blocks: ["milestone_without_current_guest_evidence"], code: "evidence_not_guest" });
   });
   it("tentativa de repetir o ritual já reconhecido ⇒ recusada", async () => {
     const { r } = await run(arrival, { priorMilestones: { status: "known", acknowledged: ["checkin_confirmed"] } });

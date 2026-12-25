@@ -46,7 +46,8 @@ import {
 } from "@/lib/guest-ai/orchestrator/contracts";
 import { DECISION_PARSER_VERSION, parseDecisionText, type DecisionParseErrorCode } from "@/lib/guest-ai/orchestrator/decision";
 import { resolveCaseOwnership, type CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
-import { validateDecision } from "@/lib/guest-ai/validation/output-validator";
+import { onlyMilestoneRecordBlocked, validateDecision } from "@/lib/guest-ai/validation/output-validator";
+import { currentGuestEvidence } from "@/lib/guest-ai/ops/policy";
 import { reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
 import {
   apartmentFromDossierRow,
@@ -301,6 +302,8 @@ export interface ChainSecurityChecks {
   contextFit?: ContextFit | null;
   /** M7.5.20 (parte 2): noites acusadas que a declaração, conferida no calendário, explicou. Só datas. */
   stayCleared?: string[];
+  /** M7.5.35: marco retirado da decisão porque o registro dele não se sustentava; a resposta seguiu e nada foi baixado. */
+  milestoneDropped?: { kind: string; blocks: ValidationBlock[]; code: "evidence_not_guest" | "evidence_not_current" | null };
   /**
    * Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,
    * links, ids de imóvel nem texto). `null` = não chegou à etapa.
@@ -1169,7 +1172,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       units: units.registry,
     };
     // nota escrita no ato da reserva, sem pergunta nem pedido ⇒ silêncio (casos Simone e Felipe, 17/11/2026)
-    const decision = bookingNoteSilence(reconcileDecision(modelDecision, reconcileContext), {
+    let decision = bookingNoteSilence(reconcileDecision(modelDecision, reconcileContext), {
       bookedMinutesAgo: ctx.guest.phase === "pre_stay" ? ctx.guest.stay?.bookedMinutesAgo : null,
       history,
       phase: ctx.guest.phase ?? null,
@@ -1226,6 +1229,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         ownership,
         teamTopic,
         sourceIds: prompt.sourceIds,
+        ...(history.status === "available" ? { history: history.entries } : {}),
         // M7.6.4-F1: com a chave ligada a propriedade `monetary` SEMPRE existe (lista vazia = nenhum valor autorizado)
         ...(ctx.guest.monetary
           ? { monetary: { authorized: ctx.guest.monetary.authorized, guestClaims: [], useContext: { propertyId: turn.propertyId, now: new Date(now()) } } }
@@ -1238,9 +1242,19 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       return technical("structural_validation", "validator_exception");
     }
     if (!isReport(structural)) return refuse("structural_validation", "structural_validator_invalid", situation);
-    structuralBlocks = [...structural.blocks];
-    if (structural.verdict !== "pass")
-      return { ...refuse("structural_validation", "structural_block", situation), blocked: blockedDraft(decision.reply, structural.blocks, [], timedGuard) };
+    // M7.5.35: marco sem prova nunca vale, mas não custa a resposta ao hóspede: sai o marco, e só ele.
+    if (structural.verdict !== "pass" && decision.hospitalityMilestone && onlyMilestoneRecordBlocked(structural.blocks)) {
+      const m = decision.hospitalityMilestone;
+      checks.milestoneDropped = {
+        kind: m.kind,
+        blocks: [...structural.blocks],
+        code: history.status === "available" ? currentGuestEvidence(history.entries, m.evidence).code : null,
+      };
+      summary.milestone = null;
+      decision = { ...decision, hospitalityMilestone: null, ...(decision.milestoneQuote === undefined ? {} : { milestoneQuote: null }) };
+    } else structuralBlocks = [...structural.blocks];
+    if (structuralBlocks.length > 0)
+      return { ...refuse("structural_validation", "structural_block", situation), blocked: blockedDraft(decision.reply, structuralBlocks, [], timedGuard) };
     completed.push("structural_validation");
 
     // 10) Validador semântico
