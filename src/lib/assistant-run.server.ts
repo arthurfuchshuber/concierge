@@ -207,7 +207,9 @@ export async function runAssistantTurn(params: {
     // A pergunta já está no histórico: se o turno falhar, a conversa registra isso, para quem reabrir o app não
     // ficar olhando uma pergunta sem resposta. O erro segue para a tela que ainda estiver ouvindo.
     const reason = turnFailureReason(err);
-    if (userMessageId) {
+    // 7.2.8: outra execução da MESMA pergunta (retomada) pode já ter terminado; a falha desta não entra por cima.
+    const other = await answerAlreadyStored({ db, threadId: turnThreadId, userId, messageId: userMessageId });
+    if (userMessageId && !other) {
       try {
         await db.from("assistant_messages").insert({
           thread_id: turnThreadId,
@@ -242,6 +244,7 @@ export async function runAssistantTurn(params: {
       /* medição nunca troca o erro original */
     }
     console.error("[assistant-run] turno falhou", { reason, ms: trace.elapsedMs(), calls: trace.modelCalls.length });
+    if (other && !other.failed) return other.answer;
     throw err;
   }
 
@@ -572,7 +575,7 @@ async function loadResumableQuestion(p: {
   threadId: string;
   userId: string;
   messageId: string;
-}): Promise<{ content: string; answer: AssistantAsk | null } | null> {
+}): Promise<{ content: string; answer: AssistantAsk | null; failed: boolean } | null> {
   const { data: row } = await p.db
     .from("assistant_messages")
     .select("id, role, content, created_at")
@@ -602,10 +605,14 @@ async function loadResumableQuestion(p: {
   };
   // 7.2.7 (parecer GPT, PR #430): a resposta precisa ser DESTA pergunta, não só a primeira depois dela.
   const { sortAssistantMessages, findAnswerFor } = await import("@/lib/assistant/turn-trace");
-  const next = findAnswerFor(q.id, sortAssistantMessages((after ?? []) as Row[]));
-  if (!next) return { content: q.content, answer: null };
+  // 7.2.8: com duas execuções, o registro de falha de uma pode vir antes da resposta da outra: vale a resposta.
+  const rows = sortAssistantMessages((after ?? []) as Row[]);
+  const next =
+    findAnswerFor(q.id, rows.filter((r) => r.meta?.["failed"] !== true)) ?? findAnswerFor(q.id, rows);
+  if (!next) return { content: q.content, answer: null, failed: false };
   return {
     content: q.content,
+    failed: next.meta?.["failed"] === true,
     answer: {
       threadId: p.threadId,
       autoConfirm: false,
@@ -621,6 +628,27 @@ async function loadResumableQuestion(p: {
       },
     },
   };
+}
+
+/**
+ * Resposta (ou registro de falha) que OUTRA execução desta mesma pergunta já gravou, lida logo antes de este turno
+ * gravar a dele (M7.2 · 7.2.8). A tela oferece "Continuar resposta" antes do prazo do turno acabar, então os dois
+ * podem rodar juntos. Se a leitura falhar, vale `null`: a resposta pronta é gravada, nunca perdida.
+ */
+async function answerAlreadyStored(p: {
+  db: AnyClient;
+  threadId: string;
+  userId: string;
+  messageId: string | null;
+}): Promise<{ answer: AssistantAsk; failed: boolean } | null> {
+  if (!p.messageId) return null;
+  try {
+    const stored = await loadResumableQuestion({ ...p, messageId: p.messageId });
+    return stored?.answer ? { answer: stored.answer, failed: stored.failed } : null;
+  } catch {
+    console.warn("[assistant-run] não deu para conferir se a pergunta já tinha resposta", { threadId: p.threadId });
+    return null;
+  }
 }
 
 /** Grava a pergunta assim que o turno começa. Devolve o id gravado, ou `null` se a gravação falhou. */
@@ -671,6 +699,10 @@ async function finishTurn(p: {
   supabase: unknown;
 }): Promise<AssistantAsk> {
   const { db, threadId, userId } = p;
+  // 7.2.8: uma pergunta, uma resposta. Quem termina depois devolve a que já está na conversa, sem gravar outra e sem
+  // cartão de ação (ação preparada não sobrevive ao turno que a propôs). Registro de falha não conta como resposta.
+  const other = await answerAlreadyStored({ db, threadId, userId, messageId: p.userMessageId });
+  if (other && !other.failed) return other.answer;
   const nowIso = new Date().toISOString();
   const assistantRow = {
     thread_id: threadId,
