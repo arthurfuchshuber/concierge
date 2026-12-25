@@ -316,7 +316,8 @@ async function runGuideChat(
       return discarded(true, true);
     }
     // O hóspede escreveu de novo: o turno da mensagem mais nova lê a conversa inteira, responde e encaminha.
-    if (barrier === "newer_guest") return discarded(false, false);
+    // Outro turno já respondeu esta mensagem: descarte final, sem aviso nem encaminhamento.
+    if (barrier === "newer_guest" || barrier === "answered") return discarded(false, false);
 
     // FALLBACK: sem IA, a conversa vai para a fila humana e a equipe é avisada.
     const handoffTriggered = barrier === "unknown" ? true : ai ? ai.handoff : true;
@@ -383,7 +384,7 @@ async function runGuideChat(
     };
     if (barrier === "unknown") await notifyTeam(UNKNOWN_STATE_REASON, "normal");
     else if (handoffTriggered) await notifyTeam(ai?.handoffReason ?? NO_AI_HANDOFF_REASON, ai?.handoffUrgency ?? null);
-    // Estado incerto ou outro turno já respondeu: não entrega.
+    // Estado incerto: não entrega.
     if (barrier !== "clear") return discarded(false, handoffTriggered);
 
     const finalReply = (ai?.reply ?? "").trim();
