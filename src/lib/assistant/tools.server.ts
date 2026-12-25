@@ -36,6 +36,7 @@ import { buildImageAssistantTools } from "./tools-image.server";
 import { buildLookupAssistantTools } from "./tools-lookup.server";
 import { defaultShowInCleaning, type TaskCategory, type TaskPriority } from "@/lib/tasks-types";
 import { propertyInScope } from "./scope";
+import { canMarkNoShow, noShowDenied } from "./capabilities.server";
 
 type AnyClient = { from: (t: string) => any };
 
@@ -194,6 +195,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     row: {
       logId: string | null;
       reservationId: string | null;
+      propertyId: string;
       guestName: string;
       propertyName: string | null;
       date: string;
@@ -225,6 +227,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       row: {
         logId: hit.logId,
         reservationId: hit.reservationId,
+        propertyId: hit.propertyId,
         guestName: hit.guestName,
         propertyName: hit.propertyName,
         date: hit.date,
@@ -1156,6 +1159,8 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           reservationId: args.reservationId,
         });
         if ("erro" in hit) return hit;
+        // H6 F3-01: a mesma trava da gravação, perguntada antes. Leitura que falha não recusa.
+        if ((await canMarkNoShow(ctx, hit.row.propertyId)) === "nao_pode") return noShowDenied();
 
         const action: AssistantAction = {
           kind: "no_show",

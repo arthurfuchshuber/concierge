@@ -159,6 +159,15 @@ continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
 - A IA escolhe os registros comparáveis; o código faz a conta. Faixa só com 3 valores ou mais e sem dispersão alta.
 - O valor nunca entra sozinho em despesa, disputa ou cobrança.
 
+## H6 F3-01 (25/12/2026): a IA sabe o que a pessoa pode fazer
+
+- `capabilities.server.ts` pergunta à PRÓPRIA trava da gravação (`requireOperationEditForProperty`,
+  `requireOwnerFinanceWrite`), com o cliente da pessoa. Não há segunda regra de permissão, e o servidor continua sendo a
+  autoridade na confirmação.
+- Só recusam antes do cartão: não comparecimento e lançamento no financeiro do proprietário. Avançar etapa NÃO recusa (check-in,
+  checkout e limpeza são abertos a quem vê o imóvel), nem anúncio e calendário (conferência progressiva).
+- Falha de leitura nunca vira recusa: o cartão sai e a gravação decide.
+
 ## Divergências registradas
 
 - **Livro de custos sem coluna `user_id` (02/12/2026).** `ai_cost_ledger` identifica conta/imóvel mas não a pessoa; o
