@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T15:13:16.492Z";
+export const GENERATED_AT = "2026-12-25T15:24:12.827Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2470,6 +2470,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
     "content_hash": "a63092b448eaafe203ae4bf2bd8d706c"
+  },
+  {
+    "doc_key": "rule:decideSilence",
+    "kind": "rule",
+    "title": "Regra — decideSilence",
+    "content": "Decisão final do silêncio do turno. Só há releitura com SINAL (a lista antiga) e resposta pronta que não leva\nencaminhamento à equipe (encaminhamento nunca passa pela releitura e nunca é calado). Retorna se a resposta deve\nser calada e o que registrar na telemetria.",
+    "source_path": "src/lib/guest-ai/turn/silence-reread.server.ts",
+    "audience": [],
+    "content_hash": "24355a5229b8c209408563893aef389e"
   },
   {
     "doc_key": "rule:decideWait",
@@ -8619,6 +8628,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "494136e8043ed2e0a3b23b6c95e98b48"
   },
   {
+    "doc_key": "rule:silenceRereadTimeoutMs",
+    "kind": "rule",
+    "title": "Regra — silenceRereadTimeoutMs",
+    "content": "Prazo da releitura: nunca acima do próprio teto nem do teto do Gateway, e sempre deixando a reserva para o\nturno concluir (gravar e enviar a primeira resposta). Sem folga, não relê (o chamador usa o mínimo).",
+    "source_path": "src/lib/guest-ai/turn/silence-reread.server.ts",
+    "audience": [],
+    "content_hash": "3d6213e1e7a8ccc1f747ac064c1f2c32"
+  },
+  {
     "doc_key": "rule:SimplesOption",
     "kind": "rule",
     "title": "Regra — SimplesOption",
@@ -11175,7 +11193,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fa9395eb0b16678cf73b59ae3b120b13"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6187",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6342",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.4: estado operacional VERIFICADO pelo sistema (nunca pelo modelo): autorizações formais de\nhorário (`policy/stay-authorizations.ts`) e atendimento humano por assunto (`case-ownership.ts`).\nAusente ⇒ o prompt declara `nao_informado`, como antes.",
@@ -11184,7 +11202,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6708",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6863",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -11193,7 +11211,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7051",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7206",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -11202,7 +11220,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7305",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7460",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -11211,7 +11229,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7548",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7703",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",
@@ -12291,7 +12309,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10164",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10254",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -12300,7 +12318,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10470",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10560",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -12309,7 +12327,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10759",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10849",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -12318,7 +12336,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "33408e9223f99259481919fac21fbdc8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9030",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9120",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -12327,7 +12345,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9524",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9614",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -12397,6 +12415,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/presence-reader.server.ts",
     "audience": [],
     "content_hash": "a0f568ee06b12de2f0484496400e42ad"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/silence-reread.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em silence-reread.server.ts",
+    "content": "M7.5.29 · GUEST-SILENCE-JUDGMENT: o silêncio volta ao julgamento da IA.\n\nLimite documentado: a lista de frases (ack-silence.ts) ainda é a porta de ENTRADA da releitura (só dá o sinal); quem decide é a IA.\nAntes, `shouldSilenceBareAck` (ack-silence.ts) lia listas de frases e DESCARTAVA a resposta que a IA já tinha escrito\n(11 respostas descartadas contra 98 silêncios escolhidos pela própria IA em 14 dias). Agora a lista é só um SINAL\n(\"esta mensagem pode não pedir resposta\"). Com o sinal e uma resposta pronta, a IA relê UMA vez a conversa e a\nresposta que escreveu e decide enviar ou calar. Sem ciclos: erro, prazo, saída inválida ou orçamento ⇒ vale a\nprimeira resposta (sem tréplica indevida só quando a releitura realmente calou).\n\nContexto da releitura: fatos (fase, reserva ou consulta, quem falou por último do nosso lado e há quanto tempo) e as\nmensagens recentes, com o texto varrido pelo `SECRET_SCRUBBER`. Nenhum rótulo por palavra, nenhuma frase pronta.\nNunca lança.",
+    "source_path": "src/lib/guest-ai/turn/silence-reread.server.ts",
+    "audience": [],
+    "content_hash": "22a338b1d24a2e66105ca72a74f5acd0"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/types.ts:11050",
