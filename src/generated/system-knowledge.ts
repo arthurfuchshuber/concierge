@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T19:57:46.419Z";
+export const GENERATED_AT = "2026-12-25T20:04:24.921Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -13110,6 +13110,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "818be8a9a49897740c22ab2a7f7809ab"
   },
   {
+    "doc_key": "rule:src/lib/guest-turn-records.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guest-turn-records.server.ts",
+    "content": "REGISTROS DO FECHAMENTO DO TURNO (M7.1-OPS-02, etapa 1): um lugar só para o que o Airbnb e o chat do guia gravam\ndepois que a IA termina. QUANDO gravar é de cada canal (`runAirbnbAiTurnCore` e `completeGuideTurn`): é ali que as\nregras diferem, e a matriz `m71-ops02-paridade-canais` fixa as duas.",
+    "source_path": "src/lib/guest-turn-records.server.ts",
+    "audience": [],
+    "content_hash": "46f173a6e3c9ec65dc0581b381c4c440"
+  },
+  {
     "doc_key": "rule:src/lib/guide-context.server.ts:0",
     "kind": "rule",
     "title": "Regra em guide-context.server.ts",
@@ -13137,7 +13146,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c473755d248920dcec9888aba2b529fd"
   },
   {
-    "doc_key": "rule:src/lib/guide-turn.server.ts:15713",
+    "doc_key": "rule:src/lib/guide-turn.server.ts:13169",
     "kind": "rule",
     "title": "Regra em guide-turn.server.ts",
     "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",

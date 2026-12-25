@@ -167,7 +167,8 @@ describe("chat do guia: conferência antes de responder", () => {
   });
 
   it("B1: a equipe escreve durante a geração ⇒ nada gravado, nenhum aviso; fica o rastro do pedido formal", async () => {
-    h.ai = { reply: "Vou verificar.", handoff: true, handoffReason: "x" };
+    const formalChange = { kinds: ["x"], origins: ["y"] };
+    h.ai = { reply: "Vou verificar.", handoff: true, handoffReason: "x", formalChange };
     h.during = teamWrites;
     expect(await ask()).toMatchObject({ reply: "", humanMode: true });
     expect([aiTexts(), h.alerts, h.pushes, h.barred]).toEqual([[], [], 0, [true]]);
