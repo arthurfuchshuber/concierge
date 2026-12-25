@@ -438,6 +438,7 @@ describe("o turno entrega o problema ao canal só quando transfere", () => {
             handoffNeeded: true,
             handoffUrgency: "normal",
             internalQuestion: "Chuveiro",
+            formalChangeRequests: [],
             problemTransfer: { relatedCaseId: null },
             ...result,
           },
