@@ -12,8 +12,7 @@
  *  - guest: é do hóspede ou do visitante (guia público, cadastro no site);
  *  - platform: só o administrador da plataforma ConciergeIA usa;
  *  - interactive: precisa de uma tela do navegador (login de terceiro, cartão, certificado, segredo digitado);
- *  - ai: o Assistente do painel (conversa da própria pessoa, isolada pela sessão dela), a tradução pública e as
- *    três rotinas de ensino que o banco só aceita com a sessão da pessoa (`guest_ai_learning_review`);
+ *  - ai: o Assistente do painel (conversa da própria pessoa, isolada pela sessão dela) e a tradução pública;
  *  - utility: busca de apoio sem dado da conta (CEP, mapas, Receita);
  *  - internal: lista de apoio de uma tela, cujo dado já sai por outro recurso da API;
  *  - pending:<assunto>: a conta edita pela tela e a API AINDA NÃO faz. É dívida, não decisão. Hoje: nenhuma.
@@ -82,11 +81,8 @@ export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   // route:/tasks/{id}
   // ai
   askAssistant: "ai",
-  consolidateDecisionFn: "ai",
-  instructAi: "ai",
   listAssistantThread: "ai",
   recordAssistantAction: "ai",
-  reviewLearning: "ai",
   transcribeAssistantAudio: "ai",
   translateMessage: "ai",
   // guest

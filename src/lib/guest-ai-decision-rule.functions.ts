@@ -1,4 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -16,10 +17,14 @@ const Input = z.object({
 export type { ConsolidateResponse } from "@/lib/guest-ai-decision-rule.server";
 import type { ConsolidateResponse } from "@/lib/guest-ai-decision-rule.server";
 
+export const parseConsolidateDecisionFn = (d: unknown) => Input.parse(d);
 export const consolidateDecisionFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => Input.parse(d))
-  .handler(async ({ data, context }): Promise<ConsolidateResponse> => {
+  .inputValidator(parseConsolidateDecisionFn)
+  .handler(async ({ data, context }) => runConsolidateDecisionFn(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (25/12/2026) chamar a MESMA rotina da tela. */
+export const runConsolidateDecisionFn = createServerOnlyFn(async (data: ReturnType<typeof parseConsolidateDecisionFn>, context: ScreenContext): Promise<ConsolidateResponse> => {
     const { supabase, userId } = context;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = supabase as any;
@@ -38,8 +43,8 @@ export const consolidateDecisionFn = createServerFn({ method: "POST" })
         canApprove: silent.canApprove,
         propose: (c) => proposeLearningCandidate(c),
         review: async (id) => {
-          const { error } = await supabase.rpc("guest_ai_learning_review", { p_id: id, p_action: "approve", p_note: "Decisão da equipe salva como regra" });
-          return !error;
+          const { reviewLearningEntry } = await import("@/lib/guest-ai-learning/review-rpc.server");
+          return reviewLearningEntry(context, { id, action: "approve", note: "Decisão da equipe salva como regra" }).then(() => true, () => false);
         },
         setScope: (i) => silent.setLearningScope(i),
         // reivindicação compartilhada (migration 20261202200000): o primeiro a tratar fecha o cartão para a equipe
