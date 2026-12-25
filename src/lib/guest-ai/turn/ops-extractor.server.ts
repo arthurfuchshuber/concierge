@@ -9,7 +9,8 @@
  * Agora os bastidores são um trabalho PRÓPRIO, ligado à mesma geração mas independente dela:
  *  - modelo Reserva (`google/gemini-3.8-flash`), rápido e barato, com raciocínio `low`;
  *  - contexto mínimo: só as últimas mensagens da conversa (texto varrido pelo `SECRET_SCRUBBER`), datas da
- *    reserva, fase e "agora" no fuso do imóvel — nada de dossiê, anúncio, reviews ou credenciais;
+ *    reserva, fase, "agora" no fuso do imóvel e, do dossiê, SÓ o procedimento de chegada cadastrado pela equipe
+ *    (sem senha nem código, M7.5.25) — nada de anúncio, reviews ou credenciais;
  *  - roda em paralelo com a resposta e NÃO depende dela dar certo;
  *  - devolve só o formato que a política determinística já conhece (`hospitalityMilestone`, `milestoneQuote`,
  *    `guestEtas`). Quem decide se algo acontece continua sendo `ops/policy.ts` (evidência do hóspede no turno
@@ -17,6 +18,7 @@
  *
  * Nunca lança: qualquer falha (prazo, rede, JSON inválido, orçamento) vira `null` (sem sinal).
  */
+import { ARRIVAL_PROCEDURE_ROW, arrivalProcedurePairProblem } from "@/lib/arrival-procedure";
 import type { HistoryResult } from "@/lib/guest-ai/history";
 import type { GuestEta, HospitalityMilestoneKind, ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import {
@@ -75,6 +77,8 @@ export interface OpsExtractorInput {
   checkInAt: string | null;
   checkOutAt: string | null;
   now: Date;
+  /** Etapas de chegada cadastradas pela equipe no imóvel da reserva (`arrivalStepsFrom`); `null` = não se sabe. */
+  arrivalSteps?: string | null;
   traceId: string;
   /** Origem do custo da leitura (o turno em curso; sem turno reivindicado, a conversa e a mensagem). */
   cost: AiCostContext;
@@ -102,9 +106,14 @@ export const OPS_EXTRACTOR_SYSTEM = [
   "Na dúvida, não declare nada: hospitalityMilestone null, milestoneQuote null, guestEtas [] e milestoneAbstain com o motivo. Nunca invente ids, datas ou trechos.",
 ].join("\n");
 
+/** Só acompanha a leitura que TEM o caminho cadastrado: sem ele, o pedido ao modelo é idêntico ao de antes do campo. */
+export const OPS_EXTRACTOR_STEPS_NOTE =
+  "etapas_de_chegada: o caminho até a porta que a equipe cadastrou para aquele imóvel. Serve para você entender em que etapa o hóspede está e o que ainda falta; não prova entrada, e o que a conversa mostrar de diferente vale mais.";
+const systemFor = (steps: string | null): string => (steps === null ? OPS_EXTRACTOR_SYSTEM : `${OPS_EXTRACTOR_SYSTEM}\n${OPS_EXTRACTOR_STEPS_NOTE}`);
+
 const utf8Length = (s: string): number => new TextEncoder().encode(s).length;
 /** Tamanho da leitura na mesma conta do teto: bytes UTF-8 do prompt + 200. */
-const opsExtractorInputSize = (user: string): number => utf8Length(OPS_EXTRACTOR_SYSTEM) + utf8Length(user) + 200;
+const opsExtractorInputSize = (system: string, user: string): number => utf8Length(system) + utf8Length(user) + 200;
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -136,8 +145,18 @@ function localDateOf(iso: string | null, timeZone: string | null): string | null
 
 const SPEAKER_LABEL: Record<string, string> = { guest: "hospede", team: "equipe", legacy_ai: "equipe", system: "sistema" };
 
+/**
+ * Procedimento de chegada do imóvel da reserva, para o leitor. Mesma retenção do composer: se o par valor + nota parece
+ * conter senha ou código, nada dele sai daqui.
+ */
+export function arrivalStepsFrom(entries: readonly { id: string; value: string | null; note: string | null }[]): string | null {
+  const e = entries.find((x) => ARRIVAL_PROCEDURE_ROW.test(x.id));
+  if (!e || arrivalProcedurePairProblem(e.value, e.note) !== null) return null;
+  return [e.value, e.note].map((t) => (t ?? "").trim()).filter(Boolean).join("\n") || null;
+}
+
 /** Monta a entrada mínima do extrator; `null` quando não há turno do hóspede para ler. */
-export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string; currentRefs: string[] } | null {
+export function buildOpsExtractorInput(input: OpsExtractorInput): { system: string; user: string; currentRefs: string[] } | null {
   const h = input.history;
   if (!h || h.status !== "available" || h.entries.length === 0) return null;
   const tz = input.timezone;
@@ -174,13 +193,14 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string
     };
   };
   const now = localParts(input.now, tz);
-  const build = (messages: ReturnType<typeof render>[], omitted: number) => {
+  const build = (messages: ReturnType<typeof render>[], omitted: number, steps: string | null) => {
     const payload = {
       fuso_do_imovel: tz,
       agora_no_imovel: now ? `${now.date} ${now.time}` : null,
       fase_da_estadia: input.phase,
       data_de_entrada: localDateOf(input.checkInAt, tz),
       data_de_saida: localDateOf(input.checkOutAt, tz),
+      ...(steps === null ? {} : { etapas_de_chegada: steps }),
       mensagens_anteriores_omitidas: omitted,
       mensagens: messages,
     };
@@ -191,7 +211,12 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string
   const firstRecent = Math.max(0, h.entries.length - Math.max(OPS_EXTRACTOR_MAX_MESSAGES, currentRefs.length));
   const picked = new Map<number, ReturnType<typeof render>>();
   for (let i = firstRecent; i < h.entries.length; i += 1) picked.set(i, render(i));
-  let room = OPS_EXTRACTOR_MAX_INPUT_TOKENS - opsExtractorInputSize(build([...picked.values()], h.entries.length));
+  const roomWith = (s: string | null) =>
+    OPS_EXTRACTOR_MAX_INPUT_TOKENS - opsExtractorInputSize(systemFor(s), build([...picked.values()], h.entries.length, s));
+  // O caminho cadastrado entra INTEIRO, antes das mensagens antigas, ou não entra: pela metade, esconderia uma etapa.
+  let steps = input.arrivalSteps ?? null;
+  if (steps !== null && roomWith(steps) < 0) steps = null;
+  let room = roomWith(steps);
   const older = Array.from({ length: firstRecent }, (_, i) => firstRecent - 1 - i);
   const isGuest = (i: number) => h.entries[i]!.speaker === "guest";
   for (const i of [...older.filter((i) => !isGuest(i)), ...older.filter(isGuest)]) {
@@ -203,7 +228,7 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string
     picked.set(i, m);
   }
   const messages = [...picked.entries()].sort(([a], [b]) => a - b).map(([, m]) => m);
-  return { user: build(messages, h.entries.length - messages.length), currentRefs };
+  return { system: systemFor(steps), user: build(messages, h.entries.length - messages.length, steps), currentRefs };
 }
 
 /** Valida a saída do modelo e devolve só sinais bem formados que citam mensagens atuais do hóspede. */
@@ -276,7 +301,7 @@ export async function readOpsSignals(
     const modelId = deps.modelId ?? GUEST_AI_RESERVE_MODEL;
     const spec = modelSpec(modelId);
     if (!spec) return none("reader_budget");
-    const inputTokens = opsExtractorInputSize(built.user);
+    const inputTokens = opsExtractorInputSize(built.system, built.user);
     if (inputTokens > OPS_EXTRACTOR_MAX_INPUT_TOKENS) return none("reader_budget");
     if (!Number.isFinite(estimateCostUsd(spec, inputTokens, OPS_EXTRACTOR_MAX_OUTPUT_TOKENS))) return none("reader_budget");
     const timeoutMs = opsExtractorTimeoutMs(input.remainingMs());
@@ -286,7 +311,7 @@ export async function readOpsSignals(
         purpose: "guest_classification",
         model: modelId,
         messages: [
-          { role: "system", content: OPS_EXTRACTOR_SYSTEM },
+          { role: "system", content: built.system },
           { role: "user", content: built.user },
         ],
         maxOutputTokens: OPS_EXTRACTOR_MAX_OUTPUT_TOKENS,
