@@ -4,6 +4,7 @@
  * Roda em segundo plano: nunca atrasa nem derruba a resposta. Texto passa pela varredura de segredos antes do modelo.
  * Abrir um chamado também encaminha a conversa à equipe (status `needs_human`, urgência alta) e envia o push.
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmMessage, LlmResult } from "@/lib/guest-ai/llm/contracts";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
@@ -16,6 +17,7 @@ import {
   parseDetectorOutput,
   type DetectorAction,
   type DetectorTrigger,
+  type IncidentView,
 } from "./contracts";
 import { CLOSURE_PROPOSALS_ON, assumedByPerson, proposeClosure, readProposals } from "./closure-proposal.server";
 import {
@@ -48,6 +50,14 @@ export type DetectorOutcome =
   | { status: "blocked"; reason: string }
   | { status: "error" };
 
+export interface DetectorInput {
+  conversationId: string;
+  trigger: DetectorTrigger;
+  messageId?: string | null;
+  /** Releitura (M7.5.8): a IA falhou e a fala ficou sem resposta. Só serve para abrir ocorrência grave. */
+  replyFailed?: boolean;
+}
+
 export function incidentsEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env["GUEST_AI_INCIDENTS"] !== "off";
 }
@@ -68,7 +78,7 @@ async function defaultNotify(db: GuestAiDb, p: { conversationId: string; propert
 }
 
 export async function runIncidentDetector(
-  input: { conversationId: string; trigger: DetectorTrigger; messageId?: string | null },
+  input: DetectorInput,
   deps: DetectorDeps = {},
 ): Promise<DetectorOutcome> {
   try {
@@ -82,12 +92,16 @@ export async function runIncidentDetector(
     // a equipe só pode FECHAR: sem chamado aberto não há o que avaliar (poupa custo)
     if (input.trigger === "team" && open.length === 0) return { status: "skipped", reason: "no_open_incident" };
 
+    const alreadyOpened = (xs: readonly IncidentView[]) => !!input.messageId && xs.some((x) => x.openedMessageId === input.messageId);
+    if (input.replyFailed && alreadyOpened(open)) return { status: "skipped", reason: "already_open" };
+
     const ids = await siblingConversationIds(db, scope);
     const [raw, entry] = await Promise.all([loadCentralMessages(db, ids, 30), loadEntryState(db, scope)]);
     // mensagem automática é contexto: quem "falou por último" é sempre hóspede, equipe ou IA
     const last = raw.filter((m) => m.speaker !== "system").at(-1);
     if (!last) return { status: "skipped", reason: "no_messages" };
     if (last.speaker === "ai") return { status: "skipped", reason: "last_is_ai" };
+    if (input.replyFailed && last.speaker !== "guest") return { status: "skipped", reason: "already_answered" };
     const messages = raw.map((m) => ({ ...m, text: SECRET_SCRUBBER.apply(m.text) }));
 
     // propostas (M7.5.17, etapa B): `null` = recusas ilegíveis; a trava abaixo não deixa propor nem fechar sem elas
@@ -96,6 +110,7 @@ export async function runIncidentDetector(
     const prompt = buildDetectorMessages({
       trigger: input.trigger, messages, open, recentlyResolved: resolved, entry,
       ...(proposalsOn ? { proposals: { declined: known?.declined ?? new Set<string>() } } : {}),
+      ...(input.replyFailed ? { replyFailed: true } : {}),
     });
     const r = deps.llm
       ? await deps.llm(prompt)
@@ -114,8 +129,10 @@ export async function runIncidentDetector(
 
     const action = parseDetectorOutput(r.text, { open: open.map((x) => x.id), resolved: resolved.map((x) => x.id), proposals: proposalsOn });
     // rastro sem texto de hóspede: separa erro do modelo de contexto que faltou
-    console.info("[guest-ai:incidents]", { trigger: input.trigger, action: action.action, entry, systemMessages: raw.filter((m) => m.speaker === "system").length });
+    console.info("[guest-ai:incidents]", { trigger: input.trigger, ...(input.replyFailed ? { replyFailed: true } : {}), action: action.action, entry, systemMessages: raw.filter((m) => m.speaker === "system").length });
     if (action.action === "none") return { status: "none" };
+    // o resto já foi julgado na primeira leitura desta mesma fala
+    if (input.replyFailed && !(action.action === "open" && action.severity === "grave")) return { status: "none" };
     const gate = incidentGate(action, {
       trigger: input.trigger,
       open,
@@ -132,6 +149,8 @@ export async function runIncidentDetector(
 
     const nowIso = new Date(nowMs).toISOString();
     if (action.action === "open") {
+      // a primeira leitura pode ter aberto enquanto esta corria
+      if (input.replyFailed && alreadyOpened(await loadOpenIncidents(db, scope))) return { status: "skipped", reason: "already_open" };
       const id = await insertIncident(db, { tenantId: scope.tenantId, scope, summary: action.summary, severity: action.severity, category: action.category, messageId: input.messageId ?? null });
       if (!id) return { status: "error" };
       try {
@@ -165,11 +184,56 @@ export async function runIncidentDetector(
 }
 
 /** Dispara em segundo plano (nunca lança, nunca atrasa quem chama). */
-export async function triggerIncidentDetector(input: { conversationId: string; trigger: DetectorTrigger; messageId?: string | null }): Promise<void> {
+export async function triggerIncidentDetector(input: DetectorInput): Promise<void> {
   try {
     const { runInBackground } = await import("@/lib/background.server");
     await runInBackground(async () => {
       await runIncidentDetector(input);
+    });
+  } catch {
+    /* melhor esforço */
+  }
+}
+
+export const INCIDENT_REREAD_EVENT = "guest_ai.incident_reread";
+
+/**
+ * A IA falhou e a fala do hóspede ficou sem resposta (M7.5.8): UMA releitura por mensagem, em segundo plano, para que
+ * quem está do lado de fora não fique só com o aviso normal. O canal chama DEPOIS do aviso à equipe, para a urgência
+ * alta não ser sobrescrita. Vez não gravada ou leitura com falha ⇒ nada muda, só o registro técnico. Nunca lança.
+ */
+export async function rereadAfterReplyFailure(
+  db: unknown,
+  p: { tenantId: string | null | undefined; propertyId: string; conversationId: string; messageId: string | null | undefined },
+  deps: DetectorDeps = {},
+): Promise<void> {
+  const { messageId, tenantId } = p;
+  if (!messageId || !tenantId || !(deps.enabled ?? incidentsEnabled())) return;
+  try {
+    const { runInBackground } = await import("@/lib/background.server");
+    await runInBackground(async () => {
+      try {
+        const { claimSystemEvent, eventIdOf } = await import("@/lib/audit/events.server");
+        const claimed = await claimSystemEvent(db as SupabaseClient, {
+          id: eventIdOf(INCIDENT_REREAD_EVENT, messageId),
+          tenantId,
+          actorType: "AI_AGENT",
+          eventType: INCIDENT_REREAD_EVENT,
+          eventCategory: "CONVERSATION",
+          entityType: "property_chat_message",
+          entityId: messageId,
+          source: "guest_ai",
+          severity: "info",
+          conversationId: p.conversationId,
+          propertyId: p.propertyId,
+        });
+        const outcome: DetectorOutcome = claimed
+          ? await runIncidentDetector({ conversationId: p.conversationId, trigger: "guest", messageId, replyFailed: true }, deps)
+          : { status: "skipped", reason: "not_claimed" };
+        console.info("[guest-ai:incidents] releitura", { status: outcome.status, ...("reason" in outcome ? { reason: outcome.reason } : {}) });
+      } catch {
+        console.warn("[guest-ai:incidents] releitura falhou");
+      }
     });
   } catch {
     /* melhor esforço */
