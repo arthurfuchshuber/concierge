@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T16:24:48.706Z";
+export const GENERATED_AT = "2026-12-25T16:24:49.287Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2614,6 +2614,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/editor/Section.tsx",
     "audience": [],
     "content_hash": "aeab3fadad64e567126021b9f10598d3"
+  },
+  {
+    "doc_key": "rule:derivedMessageId",
+    "kind": "rule",
+    "title": "Regra — derivedMessageId",
+    "content": "Id da resposta (ou do registro de falha) de uma pergunta: sempre o mesmo para a mesma pergunta, então a chave primária\nrecusa a segunda gravação mesmo no mesmo instante. Falha usa outro id e nunca ocupa o lugar da resposta.",
+    "source_path": "src/lib/assistant/turn-lease.server.ts",
+    "audience": [],
+    "content_hash": "e7c92a20b44cd3888ee55dece01b01b5"
   },
   {
     "doc_key": "rule:describeAreaGrant",
@@ -10086,7 +10095,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28ba8945e3d5e51d0ebac3fe3ff8b0f2"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:16546",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:17914",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "ESFORÇO NA MEDIDA DA PERGUNTA (20/09/2026).\n\nAqui estava fixo `isAction: true`, o que forçava o topo do raciocínio em\nTODA mensagem do painel — inclusive \"como faço para anexar um vídeo?\",\nque levou 90 segundos. Agora quem decide é o que a mensagem escreve: pedido\nde ação, dinheiro, hóspede ou julgamento continuam no máximo; pergunta\ninformativa roda em \"alto\", que responde igual e chega bem antes.",
@@ -10095,7 +10104,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4c14a0e1909f95f0f2737cbd08d9a670"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:20746",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:22114",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "M7.2 · 7.2.2 + 7.2.4 (parecer do GPT, 15/12/2026): a 1ª chamada no esforço da pergunta, as leituras em\nmedium, síntese final no esforço original só na pergunta de categoria máxima que usou ferramentas; ação\nfica no esforço original. Prazo de 90 s por chamada dentro do orçamento de 150 s do turno; sem tempo, a\nresposta é parcial e honesta (nunca encaminhamento humano).",
@@ -10104,7 +10113,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2a506ac18ca72e0d466b10e2cb2d25f3"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:6538",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:6725",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "PERGUNTA GRAVADA NA CHEGADA (14/12/2026, caso \"minimizei o app e ela esqueceu a pergunta\").\n\nAntes a pergunta só era gravada no fim (`finishTurn`), junto com a resposta: se a conexão caísse no meio,\na pergunta sumia. Agora ela entra no histórico ANTES de qualquer chamada a modelo ou busca vetorial; o fim do\nturno grava só a resposta. Se a gravação falhar, o turno segue e o fim grava o par como antes (nunca duplica).",
@@ -10372,6 +10381,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant/tools.server.ts",
     "audience": [],
     "content_hash": "3ceb6ee5f6100c7dae07f4396d3b4ab3"
+  },
+  {
+    "doc_key": "rule:src/lib/assistant/turn-lease.server.ts:2467",
+    "kind": "rule",
+    "title": "Regra em turn-lease.server.ts",
+    "content": "Assume uma pergunta parada. `alive` = outro turno ainda dá sinal (ou ganhou a disputa); `unknown` = o banco não\nconfirmou a troca, e sem posse confirmada ninguém retoma.",
+    "source_path": "src/lib/assistant/turn-lease.server.ts",
+    "audience": [],
+    "content_hash": "e84f6ae87580d20d7da9bc762dc519de"
   },
   {
     "doc_key": "rule:src/lib/assistant/turn-trace.ts:0",
@@ -13954,6 +13972,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant-run.server.ts",
     "audience": [],
     "content_hash": "11a04ceb5cf4077d6119484355bab144"
+  },
+  {
+    "doc_key": "rule:StoredTurn",
+    "kind": "rule",
+    "title": "Regra — StoredTurn",
+    "content": "O que fica gravado na PERGUNTA (`meta.turn`), antes de qualquer processamento. Quem grava é `TurnLease` (7.2.3);\npergunta anterior a ela não tem `runId` nem sinal de vida.",
+    "source_path": "src/lib/assistant/turn-trace.ts",
+    "audience": [],
+    "content_hash": "4562d7151a0d67b602a75f6fa2f6142e"
   },
   {
     "doc_key": "rule:StrictSenderOptions",
