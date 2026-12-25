@@ -154,6 +154,24 @@ describe("período oferecido: todas as noites", () => {
 });
 
 describe("limites", () => {
+  it("LIMITE CONHECIDO: oferece numa frase, avisa noutra e declara só o aviso; o código não lê sentido", () => {
+    const reply = `Pode reservar o dia 28/12. ${WARNS}.`;
+    expect(checkStayClaims(reply, null, MIDDLE).ok).toBe(false);
+    expect(checkStayClaims(reply, [claim("occupied", D(28), D(29), WARNS)], MIDDLE)).toMatchObject({
+      ok: true,
+      cleared: [D(28)],
+    });
+  });
+  it("aviso na mesma oração acusada não vale: a nova tentativa precisa separá-lo", () => {
+    const reply = "De 27/12 a 30/12 o estúdio está com noites reservadas.";
+    expect(
+      checkStayClaims(
+        reply,
+        [claim("occupied", D(28), D(29), "está com noites reservadas")],
+        MIDDLE,
+      ).ok,
+    ).toBe(false);
+  });
   it("reserva consecutiva do mesmo hóspede e linha repetida da própria reserva não são de terceiro", () => {
     const base = build([row("a", D(28), D(30))]);
     const free = [claim("free", D(28), D(30), "de 28 a 30")];
