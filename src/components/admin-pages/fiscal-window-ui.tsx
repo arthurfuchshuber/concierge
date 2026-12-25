@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import { useRestorableState } from "@/lib/window-restore";
 
@@ -88,31 +89,11 @@ export function TextAreaField({ label, value, onChange, optional, maxLength }: {
   );
 }
 
-/** Lista suspensa no padrão das janelas: caixa com seta e lista flutuante (✓ no atual). */
+/** Lista suspensa no padrão das janelas: caixa com seta e lista flutuante com busca (✓ no atual). */
 export function SelectField<V extends string | number>({ label, value, options, onChange, className }: { label: string; value: V; options: ReadonlyArray<{ value: V; label: string }>; onChange: (v: V) => void; className?: string }) {
-  const [open, setOpen] = useRestorableState("fiscal-window-ui:SelectField:open", false, { perInstance: true });
-  const cur = options.find((o) => o.value === value);
   return (
     <Field label={label} className={className}>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button type="button" className={cn(BOX, "w-full text-left")}>
-            <span className="min-w-0 truncate pl-3 text-[13px]">{cur?.label ?? ""}</span>
-            <span className={cn(ADORN, "w-auto pl-2")}><ChevronDown /></span>
-          </button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-1">
-          {options.map((o) => (
-            <button
-              key={String(o.value)} type="button" onClick={() => { onChange(o.value); setOpen(false); }}
-              className="flex w-full min-w-0 items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-[12.5px] hover:bg-foreground/[0.06]"
-            >
-              <span className="min-w-0 flex-1 truncate">{o.label}</span>
-              {o.value === value ? <Check className="size-3.5 shrink-0" /> : null}
-            </button>
-          ))}
-        </PopoverContent>
-      </Popover>
+      <SearchableSelect value={value} onChange={onChange} options={options} aria-label={label} className={cn(BOX, "w-full px-3 text-[13px]")} />
     </Field>
   );
 }
