@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T14:46:51.950Z";
+export const GENERATED_AT = "2026-12-25T14:55:20.498Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2400,6 +2400,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e4ff7ec881a19de50f71ccc58e042dab"
   },
   {
+    "doc_key": "rule:curatedTip",
+    "kind": "rule",
+    "title": "Regra — curatedTip",
+    "content": "Dica pronta, sem IA (25/12/2026): responde sempre que a geração não acontece (titular sem assinatura ativa, teto do dia\nou falha do modelo). Os motivos dão a MESMA resposta, para o visitante não descobrir a situação do plano do anfitrião.\nNão vai para o cache do dia.",
+    "source_path": "src/lib/daily-tip.functions.ts",
+    "audience": [],
+    "content_hash": "4ae396dc0e98b25b910964dd33679d9f"
+  },
+  {
     "doc_key": "rule:currentAuthUserIdSync",
     "kind": "rule",
     "title": "Regra — currentAuthUserIdSync",
@@ -3622,6 +3631,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/media-upload.ts",
     "audience": [],
     "content_hash": "4ea953e55f62d83e772f4b7278a00fa2"
+  },
+  {
+    "doc_key": "rule:generateWithinBudget",
+    "kind": "rule",
+    "title": "Regra — generateWithinBudget",
+    "content": "O teto de custo nunca cala a IA (25/12/2026): outro modelo barrado pelo orçamento do turno ⇒ o MESMO turno segue\nno principal, com o que já foi gasto descontado do teto. No principal, o teto continua sendo a parada final.",
+    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
+    "audience": [],
+    "content_hash": "2df455ef5a1f0f12cbbab85b820d86d1"
   },
   {
     "doc_key": "rule:GENERATION_FALLBACK_MS",
@@ -5049,10 +5067,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:MAX_PDF_BASE64",
     "kind": "rule",
     "title": "Regra — MAX_PDF_BASE64",
-    "content": "CONTRATOS PELO CLICKSIGN, DAQUI PARA LÁ (Fase 59, 22/12/2026): enviar, cancelar, reenviar o link e mudar o prazo.\n\n- A conta é sempre a de quem age (`userId`), como nas outras rotinas de escrita do ClickSign, e toda consulta\n filtra por ela em código (a API roda com o cliente de serviço).\n- Envio sem duplicar: `requestId` (gerado na tela) é o id da linha, gravada ANTES da chamada externa. O mesmo pedido\n de novo devolve o contrato já criado.\n- Envio que falha no meio é desfeito no ClickSign: ninguém recebe um contrato pela metade.",
+    "content": "CONTRATOS PELO CLICKSIGN, DAQUI PARA LÁ (Fase 59, 22/12/2026): enviar, cancelar, reenviar o link e mudar o prazo.\n\n- A conta é sempre a de quem age (`userId`), como nas outras rotinas de escrita do ClickSign, e toda consulta\n filtra por ela em código (a API roda com o cliente de serviço).\n- Envio sem duplicar: `requestId` (gerado na tela) é o id da linha, gravada ANTES da chamada externa. O mesmo pedido\n de novo devolve o contrato já criado.\n- Destinatário preso ao cadastro (25/12/2026): pelo menos um signatário tem o e-mail ou o telefone da ficha vinculada,\n e o link só é reenviado a quem está no contrato guardado aqui.\n- Envio que falha no meio é desfeito no ClickSign: ninguém recebe um contrato pela metade.",
     "source_path": "src/lib/clicksign-contracts.functions.ts",
     "audience": [],
-    "content_hash": "31bff61375976c7cd153345a0f3a8713"
+    "content_hash": "5ff3a729432fec9ef235e0ab4ef71f74"
   },
   {
     "doc_key": "rule:MAX_TURN_STEPS",
@@ -8340,15 +8358,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6389d7caf2425319977d2c24a42fa7d6"
   },
   {
-    "doc_key": "rule:selectTurnModel",
-    "kind": "rule",
-    "title": "Regra — selectTurnModel",
-    "content": "Modelo do turno: `GUEST_AI_MODEL` válido no catálogo sempre manda (inclusive para fixar um modelo só);\n`GUEST_AI_MODEL_TIERING=off` desliga o roteamento (fica o Flash); senão, crítico ⇒ Astra, resto ⇒ Flash.",
-    "source_path": "src/lib/guest-ai/turn/contracts.ts",
-    "audience": [],
-    "content_hash": "ea1344b5b44adf105ecb00c023825b14"
-  },
-  {
     "doc_key": "rule:sendAppEmail",
     "kind": "rule",
     "title": "Regra — sendAppEmail",
@@ -9873,10 +9882,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/ai-core/router/signals.ts:0",
     "kind": "rule",
     "title": "Regra em signals.ts",
-    "content": "C.2 · B2 — detecção ESTRUTURAL de complexidade (desenho revisão 3; AJ-02).\n\nSó números e categorias fechadas. O texto da conversa nunca vai ao rastro, e o modelo nunca pede o próprio\nescalonamento (texto de baixa confiança não é sinal).\n\nEntrada (B2.1): a categoria vem do classificador de ORIGEM de cada IA (`categoryOf` em `assistant/reasoning.ts`;\n`criticalKindOf` em `guest-ai/turn/contracts.ts`): o router não reimplementa regra.\n\nExecução (B2.2, só Operational, avaliados na fronteira segura depois de uma rodada de ferramentas):\n - resposta vazia com ferramentas já usadas (+3); passos ≥ metade de `maxSteps` sem resposta (+2);\n - `repeticao_efetiva` (+2): a MESMA chamada (nome + argumentos) pedida em 3 rodadas diferentes do turno (cada vez\n depois de a anterior ter sido respondida); pedir de novo uma vez (acerto do cache) vale 0, e chamadas idênticas\n na MESMA rodada contam uma vez só;\n - dependência COMPROVADA (+2): um argumento de rodada posterior traz um valor que veio no RESULTADO de rodada\n anterior e não estava na mensagem do usuário nem no contexto inicial; sem prova = `sequencia`, 0 ponto;\n - peso das ferramentas (0–2 cada, soma com teto 4); ambiguidade (+1); contexto > 60k tokens (+2);\n falhas recuperáveis do provedor já vistas (+1 cada, teto 2).\n - Resultado com código que nunca escala (`sem_permissao`, `fora_do_alcance`, `dados_invalidos`,\n `regra_de_negocio`, `estado_atual_impede`) ZERA o peso e a ambiguidade daquela chamada.",
+    "content": "C.2 · B2 — detecção ESTRUTURAL de complexidade (desenho revisão 3; AJ-02).\n\nSó números e categorias fechadas. O texto da conversa nunca vai ao rastro, e o modelo nunca pede o próprio\nescalonamento (texto de baixa confiança não é sinal).\n\nEntrada (B2.1): a categoria vem do classificador de ORIGEM da Operational (`categoryOf` em `assistant/reasoning.ts`): o\nrouter não reimplementa regra. A Guest não tem sinal de entrada: nenhuma palavra do hóspede escolhe o modelo.\n\nExecução (B2.2, só Operational, avaliados na fronteira segura depois de uma rodada de ferramentas):\n - resposta vazia com ferramentas já usadas (+3); passos ≥ metade de `maxSteps` sem resposta (+2);\n - `repeticao_efetiva` (+2): a MESMA chamada (nome + argumentos) pedida em 3 rodadas diferentes do turno (cada vez\n depois de a anterior ter sido respondida); pedir de novo uma vez (acerto do cache) vale 0, e chamadas idênticas\n na MESMA rodada contam uma vez só;\n - dependência COMPROVADA (+2): um argumento de rodada posterior traz um valor que veio no RESULTADO de rodada\n anterior e não estava na mensagem do usuário nem no contexto inicial; sem prova = `sequencia`, 0 ponto;\n - peso das ferramentas (0–2 cada, soma com teto 4); ambiguidade (+1); contexto > 60k tokens (+2);\n falhas recuperáveis do provedor já vistas (+1 cada, teto 2).\n - Resultado com código que nunca escala (`sem_permissao`, `fora_do_alcance`, `dados_invalidos`,\n `regra_de_negocio`, `estado_atual_impede`) ZERA o peso e a ambiguidade daquela chamada.",
     "source_path": "src/lib/ai-core/router/signals.ts",
     "audience": [],
-    "content_hash": "392bd2446eeca3217d30dbc71e87c328"
+    "content_hash": "e45e6abf83758e6333e81813b8ba555d"
   },
   {
     "doc_key": "rule:src/lib/ai-core/tool-agent.ts:0",
@@ -12219,7 +12228,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d2a9877697bdba3313691e04c9f8b926"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:8449",
+    "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:5720",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Teto diário POR ANÚNCIO (15/11/2026; substitui o teto global único). O teto da CONTA é a soma dos tetos dos anúncios\ndela com a IA ligada (calculada no banco, `guest_ai_claim_turn`); um anúncio pode passar do próprio teto\nenquanto a conta tiver folga, até `TURN_LISTING_BURST_FACTOR`× o teto dele. Contas nunca dividem orçamento.\nExceção por anúncio: `property_listing_raw_data.ai_daily_cost_limit_usd`.",
@@ -12246,7 +12255,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10146",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10144",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -12255,7 +12264,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10452",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10450",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -12264,7 +12273,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10741",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10739",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -12273,7 +12282,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "33408e9223f99259481919fac21fbdc8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9012",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9010",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -12282,7 +12291,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9506",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9504",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
