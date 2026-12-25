@@ -584,12 +584,11 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
       const before = await sb.from("properties").select(["id", ...patchKeys].join(",")).in("id", data.ids);
       if (!before.error && before.data) {
         // audit_logs é escrito apenas via service role (RLS sem policy de INSERT).
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        await untypedTable(supabaseAdmin, "audit_logs").insert({
+        await (await import("@/lib/audit-log.server")).writeAuditLog("properties", {
           user_id: context.userId,
           action: "properties.bulk_edit.snapshot",
-          entity_type: "properties",
-          entity_id: data.ids[0]!,
+          table_name: "properties",
+          record_id: data.ids[0]!,
           metadata: { before: before.data, fields: patchKeys, ids: data.ids },
         });
       }
@@ -1264,12 +1263,12 @@ export const runTransferPropertyOwner = createServerOnlyFn(async (data: ReturnTy
     // Auditoria nunca bloqueia a transferência. O construtor do banco não tem
     // `.catch`, então encadear `.catch` quebrava a 1ª tentativa (após salvar).
     try {
-    await untypedTable(supabaseAdmin, "audit_logs").insert({
+    await (await import("@/lib/audit-log.server")).writeAuditLog("properties", {
       user_id: context.userId,
       user_email: (context as { claims?: { email?: string } }).claims?.email ?? null,
       action: "property.owner_transferred",
-      entity_type: "properties",
-      entity_id: data.propertyId,
+      table_name: "properties",
+      record_id: data.propertyId,
       metadata: {
         propertyName: (prop as { name: string }).name,
         previousOwnerContactId,
