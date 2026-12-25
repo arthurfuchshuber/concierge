@@ -184,3 +184,10 @@ continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
 - **Fatia de entrega.** Fase 1: pilares 1, 2, 3 (sem credenciais), 6 e 7, mais as ferramentas de consulta. Ferramentas de
   escrita novas (bloqueio manual, despesa, dossiê, minuta de disputa) e os artefatos multimodais do chat (gráfico,
   arquivo, imagem) seguem em fases próprias; os de interface só depois de mockup aprovado pelo titular.
+
+## F9 com M1.5, bloco 1 (25/12/2026): a conta inteira numa consulta
+
+- `listar_pendencias` lê a conta inteira em páginas (`proximoInicio`), com nome do imóvel, contagem por imóvel e filtros de categoria, prioridade e prazo. `total: null` = leitura parcial. Vencida = aberta com prazo anterior a hoje em Brasília; sem prazo nunca é vencida.
+- `panorama_geral_operacao` com `detalhar` devolve os itens que formam os números. Eles saem da MESMA classificação dos números; não criar uma segunda regra de atraso ou de limpeza. `detalhes: null` = não deu para ler.
+- `consultar_portfolico_comparativo` aceita `de` e `ate` (última noite). Livre = sem reserva E sem bloqueio. Bloqueio não é ocupação e não entra na taxa.
+- Tudo com o cliente da própria pessoa e só os imóveis do turno. Falha de leitura nunca vira zero nem "livre".
