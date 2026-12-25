@@ -43,6 +43,10 @@ export const TABLE_KEYS: Readonly<Record<string, readonly string[]>> = {
   // Chat: atendimento + lista de chegadas (senha entregue no chat).
   property_chat_conversations: [...ATENDIMENTO, "dash-list"],
   property_chat_messages: [...ATENDIMENTO, "dash-list"],
+  // Conversa com o Assistente (25/12/2026, 7.2.3): nenhuma consulta classificada a lê. O turno renova um sinal de vida
+  // a cada 10 s nesta tabela; sem isto, cada sinal releria a tela inteira. A própria conversa segue sendo relida.
+  assistant_threads: [],
+  assistant_messages: [],
 };
 
 /** Conjunto de consultas a reler para os eventos acumulados; `null` = reler todas (tabela desconhecida). */

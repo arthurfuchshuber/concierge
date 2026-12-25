@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sharedBreaker } from "@/lib/ai-core/router/breaker";
+import { TURN_STILL_RUNNING } from "@/lib/assistant-run.shared";
 
 type Row = Record<string, unknown>;
 type Step =
@@ -116,18 +117,30 @@ function memoryDb(tables: Record<string, Row[]>, fail: Record<string, { code: st
   let seq = 0;
   const reads: string[] = [];
   const get = (t: string) => (tables[t] ??= []);
+  const ctl = {
+    /** Roda logo antes de cada INSERT: outra execução agindo no mesmo instante. */
+    beforeInsert: null as null | ((rows: Row[]) => void),
+    /** Sessão sem permissão de UPDATE. */
+    denyUpdate: false,
+  };
+  /** Coluna ou caminho JSON do PostgREST (`meta->turn->>runId`). */
+  const at = (r: Row, k: string): unknown =>
+    k.split(/->>?/).reduce<unknown>((v, part) => (v as Row | null | undefined)?.[part], r);
   function query(table: string) {
     const filters: Array<(r: Row) => boolean> = [];
     const orders: Array<[string, boolean]> = [];
     let max = Infinity;
     let inserted: Row[] | null = null;
     let patch: Row | null = null;
+    let conflict = false;
     const result = () => {
+      if (conflict) return { data: null, error: { code: "23505" } };
       if (inserted) return { data: inserted, error: null };
       reads.push(table);
       if (fail[table]) return { data: null, error: fail[table] };
       let rows = get(table).filter((r) => filters.every((f) => f(r)));
-      if (patch) rows.forEach((r) => Object.assign(r, patch));
+      if (patch && ctl.denyUpdate) return { data: null, error: { code: "42501" } };
+      if (patch) rows.forEach((r) => Object.assign(r, structuredClone(patch)));
       rows = [...rows].sort((a, b) => {
         for (const [k, asc] of orders) {
           const x = String(a[k] ?? "");
@@ -142,10 +155,10 @@ function memoryDb(tables: Record<string, Row[]>, fail: Record<string, { code: st
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const base: any = {
       select: () => q,
-      eq: (k: string, v: unknown) => add((r) => r[k] === v),
+      eq: (k: string, v: unknown) => add((r) => at(r, k) === v),
       neq: (k: string, v: unknown) => add((r) => r[k] !== v),
       in: (k: string, v: unknown[]) => add((r) => v.includes(r[k])),
-      is: (k: string, v: unknown) => add((r) => (r[k] ?? null) === v),
+      is: (k: string, v: unknown) => add((r) => (at(r, k) ?? null) === v),
       gt: (k: string, v: string) => add((r) => String(r[k]) > v),
       gte: (k: string, v: string) => add((r) => String(r[k]) >= v),
       lt: (k: string, v: string) => add((r) => String(r[k]) < v),
@@ -161,7 +174,9 @@ function memoryDb(tables: Record<string, Row[]>, fail: Record<string, { code: st
           created_at: new Date(Date.now() + seq).toISOString(),
           ...structuredClone(r),
         }));
-        get(table).push(...inserted);
+        ctl.beforeInsert?.(inserted);
+        conflict = inserted.some((n) => get(table).some((r) => r["id"] === n["id"]));
+        if (!conflict) get(table).push(...inserted);
         return q;
       },
       update: (v: Row) => ((patch = v), q),
@@ -185,7 +200,7 @@ function memoryDb(tables: Record<string, Row[]>, fail: Record<string, { code: st
     });
     return q;
   }
-  return { client: { from: query }, tables, reads, fail };
+  return Object.assign(ctl, { client: { from: query }, tables, reads, fail });
 }
 
 const P = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -264,6 +279,24 @@ async function ask(
 }
 const messages = (db: ReturnType<typeof memoryDb>, role: string) =>
   db.tables["assistant_messages"]!.filter((m) => m["role"] === role);
+const Q = "11111111-1111-4111-8111-111111111111";
+const SILENT = "2026-01-01T00:00:00.000Z";
+const questionId = (db: ReturnType<typeof memoryDb>) => String(messages(db, "user")[0]!["id"]);
+const turnOf = (db: ReturnType<typeof memoryDb>) =>
+  (messages(db, "user")[0]!["meta"] as { turn: Row }).turn;
+/** O processo que respondia parou de dar sinal (Worker congelado ou encerrado). */
+const goSilent = (db: ReturnType<typeof memoryDb>) => {
+  turnOf(db)["beatAt"] = SILENT;
+};
+const stoppedQuestion = (content: string): Row => ({
+  id: Q,
+  thread_id: "th-ana",
+  user_id: "ana",
+  role: "user",
+  content,
+  meta: { turn: { v: 1, state: "running", startedAt: SILENT, runId: "antigo", beatAt: SILENT } },
+  created_at: SILENT,
+});
 /** Resultado de ferramenta como o modelo recebeu, nos dois formatos de transporte. */
 function toolOutputs(body: string): string[] {
   const b = JSON.parse(body) as { input?: Row[]; messages?: Row[] };
@@ -388,67 +421,176 @@ describe.each([
     expect(h.sent[0]!.body).not.toContain("outro texto");
   });
 
-  it("I04 retomada com o primeiro turno ainda rodando: uma pergunta, uma resposta, a mesma nas duas telas", async () => {
+  // 7.2.3: antes, a retomada com o turno vivo rodava a pergunta de novo (duas execuções, dois custos).
+  it("I04 retomada com o primeiro turno vivo: não chama o modelo, e a resposta é uma só", async () => {
+    const db = world();
+    const g = gate();
+    script("PERG-4", { kind: "text", text: "Resposta do primeiro.", wait: g.wait });
+    const first = ask(db, "PERG-4 lenta");
+    await until(() => h.sent.length === 1);
+    await expect(ask(db, "x", { resume: questionId(db) })).rejects.toThrow(TURN_STILL_RUNNING);
+    expect(h.sent).toHaveLength(1);
+    g.open();
+    expect((await first).message.content).toBe("Resposta do primeiro.");
+    expect(messages(db, "assistant")).toHaveLength(1);
+    expect(h.costs).toHaveLength(1);
+  });
+
+  it("I04a sinal vencido: a retomada assume e responde; o antigo, se voltar, devolve a mesma", async () => {
     const db = world();
     const g = gate();
     script(
-      "PERG-4",
+      "PERG-4A",
       { kind: "text", text: "Resposta do primeiro.", wait: g.wait },
       { kind: "text", text: "Resposta da retomada." },
     );
-    const first = ask(db, "PERG-4 lenta");
+    const first = ask(db, "PERG-4A lenta");
     await until(() => h.sent.length === 1);
-    const second = await ask(db, "x", { resume: String(messages(db, "user")[0]!["id"]) });
+    goSilent(db);
+    const second = await ask(db, "x", { resume: questionId(db) });
     g.open();
     const done = await first;
     expect(messages(db, "assistant").map((m) => m["content"])).toEqual(["Resposta da retomada."]);
     expect(done.message.id).toBe(second.message.id);
-    expect(done.message.content).toBe("Resposta da retomada.");
-    // as duas execuções aconteceram e as duas são medidas: evitar a segunda é a 7.2.3
-    expect(h.costs).toHaveLength(2);
   });
 
-  it("I04b o primeiro FALHA depois que a retomada respondeu: a falha não entra por cima", async () => {
+  it("I04b o antigo volta ANTES de a retomada responder: não grava resposta nem falha", async () => {
+    for (const late of [
+      { kind: "text", text: "Resposta velha." },
+      { kind: "status", status: 400 },
+    ] as Step[]) {
+      const db = world();
+      const [g1, g2] = [gate(), gate()];
+      h.sent.length = 0;
+      script(
+        "PERG-4B",
+        { ...late, wait: g1.wait },
+        { kind: "text", text: "Resposta boa.", wait: g2.wait },
+      );
+      const first = ask(db, "PERG-4B lenta").catch((e: unknown) => e as Error);
+      await until(() => h.sent.length === 1);
+      goSilent(db);
+      const second = ask(db, "x", { resume: questionId(db) });
+      await until(() => h.sent.length === 2);
+      g1.open();
+      expect(await first).toBeInstanceOf(Error);
+      expect(messages(db, "assistant")).toHaveLength(0);
+      g2.open();
+      expect((await second).message.content).toBe("Resposta boa.");
+      expect(messages(db, "assistant")).toHaveLength(1);
+    }
+  });
+
+  it("I04c duas retomadas juntas de um turno parado: só uma roda", async () => {
     const db = world();
     const g = gate();
-    script(
-      "PERG-4B",
-      { kind: "status", status: 400, wait: g.wait },
-      { kind: "text", text: "Resposta boa." },
+    db.tables["assistant_messages"]!.push(stoppedQuestion("PERG-4C"));
+    script("PERG-4C", { kind: "text", text: "Uma só.", wait: g.wait });
+    const both = [ask(db, "x", { resume: Q }), ask(db, "x", { resume: Q })];
+    const settled = Promise.allSettled(both);
+    // quem ganhou está preso no modelo: a primeira a terminar é a que perdeu a disputa
+    expect(await Promise.race(both.map((p) => p.catch((e: Error) => e.message)))).toBe(
+      TURN_STILL_RUNNING,
     );
-    const first = ask(db, "PERG-4B lenta");
-    await until(() => h.sent.length === 1);
-    await ask(db, "x", { resume: String(messages(db, "user")[0]!["id"]) });
     g.open();
-    expect((await first).message.content).toBe("Resposta boa.");
+    const out = await settled;
+    expect(out.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(h.sent).toHaveLength(1);
     expect(messages(db, "assistant")).toHaveLength(1);
   });
 
-  it("I04c o primeiro falha ANTES: a resposta da retomada é gravada, e uma terceira execução não grava outra", async () => {
+  it("I04e as duas gravam no MESMO instante, sem posse que as separe: a chave primária deixa uma", async () => {
     const db = world();
-    const [g1, g2, g3] = [gate(), gate(), gate()];
-    script(
-      "PERG-4C",
-      { kind: "status", status: 400, wait: g1.wait },
-      { kind: "text", text: "Resposta boa.", wait: g2.wait },
-      { kind: "text", text: "Resposta repetida.", wait: g3.wait },
-    );
-    const first = ask(db, "PERG-4C lenta").catch((e: unknown) => e);
+    const g = gate();
+    script("PERG-4E", { kind: "text", text: "Minha.", wait: g.wait });
+    const p = ask(db, "PERG-4E");
     await until(() => h.sent.length === 1);
-    const id = String(messages(db, "user")[0]!["id"]);
-    const second = ask(db, "x", { resume: id });
-    await until(() => h.sent.length === 2);
-    const third = ask(db, "x", { resume: id });
-    await until(() => h.sent.length === 3);
-    g1.open();
-    expect(await first).toBeInstanceOf(Error);
-    g2.open();
-    expect((await second).message.content).toBe("Resposta boa.");
-    g3.open();
-    expect((await third).message.content).toBe("Resposta boa.");
-    const rows = messages(db, "assistant");
-    expect(rows).toHaveLength(2);
-    expect(rows.filter((r) => (r["meta"] as Row)["failed"] !== true)).toHaveLength(1);
+    // a outra execução grava entre a releitura e o INSERT desta
+    db.beforeInsert = (rows) => {
+      if (rows[0]!["role"] !== "assistant") return;
+      db.beforeInsert = null;
+      db.tables["assistant_messages"]!.push({
+        ...structuredClone(rows[0]!),
+        created_at: new Date().toISOString(),
+        content: "Da outra.",
+      });
+    };
+    g.open();
+    expect((await p).message.content).toBe("Da outra.");
+    expect(messages(db, "assistant")).toHaveLength(1);
+  });
+
+  it("I04f falha gravada antes não ocupa o lugar da resposta", async () => {
+    const { derivedMessageId } = await import("@/lib/assistant/turn-lease.server");
+    const [a, b] = [await derivedMessageId(Q, "resposta"), await derivedMessageId(Q, "falha")];
+    expect(a).not.toBe(b);
+    expect(a).toBe(await derivedMessageId(Q, "resposta"));
+    expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
+  it("I04g sem conseguir ler ou sem confirmar a posse, a retomada não roda", async () => {
+    const db = world();
+    db.tables["assistant_messages"]!.push(stoppedQuestion("PERG-4G"));
+    db.fail["assistant_messages"] = { code: "57014" };
+    await expect(ask(db, "x", { resume: Q })).rejects.toThrow("Tente de novo em alguns segundos");
+    delete db.fail["assistant_messages"];
+    db.denyUpdate = true;
+    await expect(ask(db, "x", { resume: Q })).rejects.toThrow("Tente de novo em alguns segundos");
+    expect(h.sent).toHaveLength(0);
+  });
+
+  it("I04h sem permissão para o sinal, a pergunta nova roda normal e tem uma resposta", async () => {
+    const db = world();
+    db.denyUpdate = true;
+    script("PERG-4H", { kind: "text", text: "Pronto." });
+    expect((await ask(db, "PERG-4H")).message.content).toBe("Pronto.");
+    expect(messages(db, "assistant")).toHaveLength(1);
+  });
+
+  it("I04i pergunta anterior à 7.2.3 (sem sinal) é retomada como antes", async () => {
+    const db = world();
+    const old = stoppedQuestion("PERG-4I");
+    old["meta"] = {};
+    db.tables["assistant_messages"]!.push(old);
+    script("PERG-4I", { kind: "text", text: "Retomada." });
+    expect((await ask(db, "x", { resume: Q })).message.content).toBe("Retomada.");
+  });
+
+  it("I04j o sinal é renovado enquanto roda e para quando o turno termina ou falha", async () => {
+    const intervals = vi.spyOn(globalThis, "setInterval");
+    const cleared = vi.spyOn(globalThis, "clearInterval");
+    for (const end of [
+      { kind: "text", text: "ok" },
+      { kind: "status", status: 400 },
+    ] as Step[]) {
+      intervals.mockClear();
+      cleared.mockClear();
+      const db = world();
+      const g = gate();
+      h.sent.length = 0;
+      script("PERG-4J", { ...end, wait: g.wait });
+      const p = ask(db, "PERG-4J").catch(() => null);
+      await until(() => h.sent.length === 1);
+      const k = intervals.mock.calls.findIndex((c) => c[1] === 10_000);
+      expect(k).toBeGreaterThanOrEqual(0);
+      goSilent(db);
+      (intervals.mock.calls[k]![0] as () => void)();
+      await until(() => turnOf(db)["beatAt"] !== SILENT);
+      g.open();
+      await p;
+      expect(cleared.mock.calls.map((c) => c[0])).toContain(intervals.mock.results[k]!.value);
+    }
+  });
+
+  it("I04k a posse não dá acesso: pergunta de outra pessoa não é assumida", async () => {
+    const db = world();
+    db.tables["assistant_messages"]!.push({
+      ...stoppedQuestion("PERG-4K"),
+      user_id: "bia",
+      thread_id: "th-bia",
+    });
+    await expect(ask(db, "x", { resume: Q })).rejects.toThrow("Não encontrei essa pergunta");
+    expect(turnOf(db)["runId"]).toBe("antigo");
   });
 
   it("I04d releitura que falha (erro devolvido, não lançado): a resposta é gravada e o aviso fica no log", async () => {
@@ -616,7 +758,8 @@ describe.each([
     });
     const first = ask(db, "PERG-11B cria uma pendência");
     await until(() => h.sent.length === 2);
-    const second = await ask(db, "x", { resume: String(messages(db, "user")[0]!["id"]) });
+    goSilent(db);
+    const second = await ask(db, "x", { resume: questionId(db) });
     g.open();
     expect(second.message.pendingAction).not.toBeNull();
     const done = await first;

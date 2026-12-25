@@ -35,6 +35,11 @@ describe("invalidação seletiva do tempo real", () => {
     expect(shouldRefetch("dash-list", k)).toBe(true);
     expect(shouldRefetch("cleaning-pendencies", k)).toBe(false);
   });
+  it("conversa com o Assistente (sinal de vida a cada 10 s) não relê o funil, só a própria conversa", () => {
+    const k = keysForTables(["assistant_messages"]);
+    expect(shouldRefetch("dash-list", k)).toBe(false);
+    expect(shouldRefetch("assistant-thread", k)).toBe(true);
+  });
   it("status de chegada e reservas releem tudo o que está classificado", () => {
     const k = keysForTables(["guest_arrival_status"])!;
     for (const c of CLASSIFIED) expect(k.has(c), c).toBe(true);

@@ -129,15 +129,33 @@ export class TurnTrace {
   }
 }
 
-/** Meta gravado na pergunta, ANTES de qualquer processamento. */
-export function startedTurnMeta(startedAtMs: number): Record<string, unknown> {
-  return {
-    turn: {
-      v: TURN_TRACE_VERSION,
-      state: "running",
-      startedAt: new Date(startedAtMs).toISOString(),
-    },
-  };
+/**
+ * O que fica gravado na PERGUNTA (`meta.turn`), antes de qualquer processamento. Quem grava é `TurnLease` (7.2.3);
+ * pergunta anterior a ela não tem `runId` nem sinal de vida.
+ */
+export interface StoredTurn {
+  v?: number;
+  state?: string;
+  startedAt?: string;
+  /** Execução que responde a esta pergunta agora. */
+  runId?: string;
+  /** Último sinal de vida dessa execução. */
+  beatAt?: string;
+}
+
+/** Sem sinal por mais que isso, a execução é dada como parada. */
+export const TURN_ALIVE_MS = 30_000;
+
+export function turnMetaOf(meta: unknown): StoredTurn | null {
+  const t = ((meta ?? {}) as Record<string, unknown>)["turn"];
+  return t && typeof t === "object" ? (t as StoredTurn) : null;
+}
+
+/** Sinal de vida da pergunta; `none` = pergunta sem sinal gravado (anterior à 7.2.3). */
+export function turnSignal(meta: unknown, nowMs: number): "alive" | "stopped" | "none" {
+  const beat = Date.parse(turnMetaOf(meta)?.beatAt ?? "");
+  if (!Number.isFinite(beat)) return "none";
+  return nowMs - beat <= TURN_ALIVE_MS ? "alive" : "stopped";
 }
 
 /**
@@ -176,8 +194,9 @@ export function turnStatus(
     if (t && typeof t.state === "string") return t.state as TurnState;
     return m["failed"] === true ? "failed" : "completed";
   }
-  const t = ((question.meta ?? {}) as Record<string, unknown>)["turn"] as
-    { startedAt?: unknown } | undefined;
+  const signal = turnSignal(question.meta, nowMs);
+  if (signal !== "none") return signal === "alive" ? "running" : "interrupted";
+  const t = turnMetaOf(question.meta);
   const started = typeof t?.startedAt === "string" ? Date.parse(t.startedAt) : NaN;
   if (!Number.isFinite(started)) return "unknown";
   return nowMs - started > staleMs ? "interrupted" : "running";
