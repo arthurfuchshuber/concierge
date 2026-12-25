@@ -243,7 +243,7 @@ export type AuditInput = {
 export async function recordAudit(input: AuditInput): Promise<void> {
   try {
     const db = await admin();
-    await db.from("permission_audit").insert({
+    const { error } = await db.from("permission_audit").insert({
       tenant_id: input.tenantId,
       actor_id: input.actorId ?? null,
       actor_name: input.actorName ?? null,
@@ -256,6 +256,12 @@ export async function recordAudit(input: AuditInput): Promise<void> {
       action: input.action ?? "update",
       metadata: (input.metadata ?? null) as never,
     } as never);
+    // M5.6: o supabase-js devolve a recusa em `{ error }`, não lança. Só o código vai para o log.
+    if (error)
+      console.error("[permissions] auditoria recusada pelo banco", {
+        action: input.action ?? "update",
+        code: (error as { code?: string }).code ?? "sem_codigo",
+      });
   } catch (err) {
     console.error("[permissions] falha ao registrar auditoria", err);
   }

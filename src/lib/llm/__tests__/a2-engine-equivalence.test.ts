@@ -197,12 +197,15 @@ describe("7.2.10-A2: equivalência dos dois motores com o mesmo modelo", () => {
     expect(r["ai-core"].bodies.map(shape)).toEqual(r.legacy.bodies.map(shape));
   });
 
-  it("o resultado de cada ferramenta volta ao modelo igual (mesmo texto, mesmo corte de 20 mil caracteres)", async () => {
+  it("o resultado de cada ferramenta volta ao modelo igual (mesmo texto, mesmo teto de 20 mil caracteres com aviso)", async () => {
     const r = await runBoth([{ kind: "tools", calls: [{ name: "ler", args: { id: "x".repeat(30_000) } }] }, { kind: "text", text: "ok" }]);
     const outputsOf = (b: Record<string, unknown>) =>
       (b["input"] as Array<Record<string, unknown>>).filter((i) => i["type"] === "function_call_output").map((i) => i["output"]);
     expect(outputsOf(r["ai-core"].bodies[1]!)).toEqual(outputsOf(r.legacy.bodies[1]!));
-    expect(String(outputsOf(r.legacy.bodies[1]!)[0])).toHaveLength(20_000);
+    // 7.2.8: o corte cego no meio do JSON deu lugar a um resultado válido, dentro do teto e com o aviso do corte
+    const output = String(outputsOf(r.legacy.bodies[1]!)[0]);
+    expect(output.length).toBeLessThanOrEqual(20_000);
+    expect(JSON.parse(output)).toMatchObject({ truncado: true });
   });
 
   it("passos esgotados sem texto: a mesma rodada final de resumo, sem ferramentas e em esforço baixo", async () => {
