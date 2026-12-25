@@ -31,7 +31,7 @@ describe("dúvida operacional com o modelo fora do ar", () => {
     const r = await requestGuestAiReply(REQ, deps({ generate: hang, loadBurst: async () => ["Porém não consigo acesso a senha wifi"], openDecision }) as never);
     expect(openDecision).not.toHaveBeenCalled();
     expect(r?.reply).toBe("");
-    expect(r).toEqual({ reply: "", handoff: true, handoffReason: CONTINGENCY_REASON, handoffUrgency: "normal" });
+    expect(r).toEqual({ reply: "", handoff: true, handoffReason: CONTINGENCY_REASON, handoffUrgency: "normal", replyFailed: true });
   });
   it("geração que falha (erro ou resultado inválido) ⇒ mesmo encaminhamento silencioso", async () => {
     for (const generate of [async () => { throw new Error("gateway"); }, async () => ({ status: "failed" })]) {

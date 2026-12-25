@@ -1139,6 +1139,13 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       console.error("[channex-messages] push de handoff falhou", e);
     }
     await auditFormalChange(admin, p, ai, { barred: false, plan, push: pushAttempt });
+    // M7.5.17 (etapa C): a IA falhou; o que falta é uma resposta. Vale também no turno superado: o mais novo a dá
+    if (ai?.replyFailed && !unknownState) {
+      const { recordReplyPending } = await import("@/lib/guest-ai-incidents/pending-reply.server");
+      await recordReplyPending(admin, {
+        channel: "airbnb", tenantId: p.ownerId, propertyId: p.propertyId, conversationId: p.convId, messageId: p.guestMessageId, plan,
+      });
+    }
     // M7.5.24 (etapa 4): o problema sobrevive à devolução. Turno superado ou de estado incerto não registra: outro responde
     if (ai?.problemTransfer && !barrier.abort) {
       const { recordProblemTransfer } = await import("@/lib/guest-ai-incidents/problem-transfer.server");
@@ -1212,6 +1219,13 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       text: finalReply,
       senderType: "ai",
     });
+    // M7.5.17 (etapa C): a pergunta que estava sem resposta foi atendida e ENTREGUE ⇒ a conversa sai da fila
+    if (delivered.ok && ai?.pendingReply && !handoffTriggered) {
+      const { closePendingReply } = await import("@/lib/guest-ai-incidents/pending-reply.server");
+      await closePendingReply(admin, {
+        ...ai.pendingReply, channel: "airbnb", tenantId: p.ownerId, propertyId: p.propertyId, conversationId: p.convId, trigger: guestRow,
+      });
+    }
     if (lot && lotMod && outboxId) {
       const outcome = lotMod.outboxResultFor(delivered);
       const resolved = await lotMod.lotCalls.resolveConfirmed(admin, outboxId, outcome, delivered.externalId ?? null);

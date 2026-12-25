@@ -128,6 +128,11 @@ export interface ModelDecision {
    */
   factCheck?: FactCheckSignal | null;
   /**
+   * M7.5.17 (etapa C): mensagens que estavam sem resposta por falha da IA e que esta resposta atende (`hist:guest:hN`).
+   * Só existe no turno cujo prompt a pediu.
+   */
+  answeredPending?: string[];
+  /**
    * Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026), SÓ com a chave `GUEST_AI_UNIT_REFS_V7` ligada: referências às
    * unidades citadas na resposta (marcadores `[[unidade:rN]]` e `[[link:rN]]`). O sistema renderiza nome e link
    * oficiais; o modelo nunca escreve nome de outra unidade nem link de anúncio fora de marcador. Ausente na v6.

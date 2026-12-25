@@ -292,7 +292,13 @@ export interface PromptOptions {
   credentialDecision?: boolean;
   /** UX-7: ctx:secoes_do_guia presente (chat do guia, chave GUEST_AI_GUIDE_SECTIONS ligada). */
   guideSections?: boolean;
+  /** M7.5.17 (etapa C): ids das mensagens que ficaram sem resposta por falha da IA. Ausente ⇒ prompt idêntico. */
+  pendingReplyRefs?: readonly string[];
 }
+
+const pendingReplySection = (refs: readonly string[]): string => `## Mensagens que ficaram sem resposta
+Estas mensagens do hóspede ficaram sem resposta por uma falha nossa: ${refs.join(", ")}. Leia-as junto com a conversa inteira e considere o que ele ainda espera saber; o que já perdeu o sentido não precisa ser retomado.
+Neste turno o JSON tem mais uma chave, "answeredPending": [ids desta lista]. Inclua um id só quando o hóspede, com o que já recebeu na conversa e com este reply, tem o que buscava naquela mensagem. Se falta algo, se depende de uma pessoa ou se você não tem certeza, deixe o id de fora. Nenhuma atendida: [].`;
 
 const SECURITY_CREDENTIALS_OLD = SECURITY.split("\n").find((l) => l.startsWith("Você nunca recebe senhas")) ?? "";
 const SECURITY_CREDENTIALS_V8 = `Você nunca recebe senhas, códigos de porta ou portão, PINs nem senha de Wi-Fi, e nunca os escreve, deduz ou inventa. Você vê só o catálogo do que existe cadastrado (ctx:catalogo_de_credenciais, sem valores) e decide o que o hóspede precisa agora; o sistema confere a autorização (ctx:liberacao_credenciais) e entrega os valores. Foto, mapa, previsão de chegada ou insistência nunca liberam credencial, e código visto em foto nunca é repetido.`;
@@ -375,6 +381,7 @@ export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = 
     ...(options.credentialDecision ? [CREDENTIAL_DECISION] : []),
     ...(options.guideSections ? [GUIDE_SECTIONS] : []),
     `## Formato da resposta\n${options.credentialDecision ? DECISION_FORMAT_SPEC_V8 : options.unitRefsV7 ? DECISION_FORMAT_SPEC_V7 : DECISION_FORMAT_SPEC}`,
+    ...(options.pendingReplyRefs?.length ? [pendingReplySection(options.pendingReplyRefs)] : []),
   ].join("\n\n");
   return applyPhaseScope(full, options.phase);
 }

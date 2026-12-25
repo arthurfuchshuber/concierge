@@ -20,6 +20,7 @@
  * situação da conversa (chamado já existente, emergência, necessidade humana) vem à parte e nunca
  * transforma uma recusa em autorização para outra ação.
  */
+import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
 import type { TextContext } from "@/lib/guest-ai/validation/commitment-text";
 import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
 import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
@@ -79,7 +80,7 @@ import {
   type SemanticReport,
 } from "@/lib/guest-ai/validation/semantic-validator";
 import { COMPOSER_VERSION, composeTurnPrompt, type ComposeResult, type ComposeUnavailableReason, type FreeTextGuard } from "@/lib/guest-ai/composer";
-import type { HistoryResult } from "@/lib/guest-ai/history";
+import type { HistoryEntry, HistoryResult } from "@/lib/guest-ai/history";
 import { composeWithinBudget, contextFitCode, type ContextFit } from "@/lib/guest-ai/context-fit";
 import { buildGuestProfileContext, type GuestProfileContext } from "@/lib/guest-ai/context/guest-profile";
 import type { GuestProfileLoad } from "@/lib/guest-ai/data/guest-profile.server";
@@ -372,6 +373,8 @@ export type ChainOutcome =
       situation: ChainSituation;
       dispatch: DispatchPreparation;
       audit: ChainAudit;
+      /** M7.5.17 (etapa C): a IA declarou atendidas TODAS as mensagens que estavam sem resposta. */
+      pendingReplyAnswered?: PendingReply;
       /** Itens do Documento Vivo em que a resposta se apoiou (ex.: `regional:<uuid>`). */
       livingUsed?: string[];
       /** M7.1-CREDS-01: o que segue ao hóspede se a credencial faltar no envio. Já passou pelos mesmos validadores. */
@@ -414,6 +417,8 @@ export interface ChainDeps {
   loadContext: (turn: ValidatedTurn, signal: AbortSignal) => Promise<ConversationContext>;
   loadHistory: (turn: ValidatedTurn, signal: AbortSignal) => Promise<HistoryResult>;
   loadDossiers?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<ChainDossiers | null>;
+  /** M7.5.17 (etapa C): mensagens que ficaram sem resposta por falha da IA. Enriquecimento; nunca recusa o turno. */
+  loadPendingReply?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<PendingReply | null>;
   /** Gerador da saída do modelo. Nesta fase: SEMPRE um falso de teste (o módulo não importa o Gateway). */
   generate: (prompt: ComposedPrompt, signal: AbortSignal) => Promise<unknown>;
   /**
@@ -997,6 +1002,17 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     if (batch && !batchMatchesHistory(batch, history)) return refuse("history", "batch_history_mismatch");
     completed.push("history");
 
+    // M7.5.17 (etapa C): só com a conversa na fila da equipe e sem pausa; sem item, prompt e contrato são os de sempre
+    let pendingReply: PendingReply | null = null;
+    if (deps.loadPendingReply && humanOwnership?.active && !humanOwnership.assigned && !paused) {
+      try {
+        pendingReply = await timeAsync("context", () => step((s) => deps.loadPendingReply!(turn, s)));
+      } catch (e) {
+        if (deps.signal?.aborted) return failure("context", e);
+      }
+    }
+    const pendingEntries = pendingReply ? pendingReplyEntries(history, pendingReply.messageIds) : null;
+
     // UX-8 v2: a chave do turno e o catálogo do contexto precisam concordar; v7 e v8 juntas não existem (sem fallback).
     if ((v8On && v7On) || v8On !== (ctx.guest.credentialCatalog !== undefined)) return refuse("compose", "credential_decision_config_conflict");
 
@@ -1019,6 +1035,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           livingDocument,
           operational: { stayAuthorizations, humanOwnership, aiPausedByTeam: paused },
           retryNote: input.retryNote ?? null,
+          ...(pendingEntries ? { pendingReplyRefs: pendingEntries.map((x) => x.ref) } : {}),
           ...(unitHandles
             ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }
             : {}),
@@ -1028,7 +1045,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     // Orçamento estourado (23/11/2026, casa Completa: 5 respostas perdidas em 3 dias): antes de recusar, enxuga uma
     // coisa por vez, remedindo (M7.5.24 · etapa 2). Nada do imóvel do turno nem da mensagem atual sai.
     // A mensagem que originou um chamado ou uma decisão aberta nunca sai, por mais antiga que seja.
-    const caseOrigins = new Set(ctx.guest.openCases.flatMap((c) => c.originMessageIds ?? []));
+    const caseOrigins = new Set([...ctx.guest.openCases.flatMap((c) => c.originMessageIds ?? []), ...(pendingEntries ?? []).map((x) => x.messageId)]);
     const { composed, fit } = composeWithinBudget({ history, dossiers, cityEvents }, composeWith, caseOrigins);
     checks.contextFit = fit;
     if (fit) console.warn("[guest-ai] compose_over_budget", composed.kind, contextFitCode(fit), turn.conversationId);
@@ -1062,7 +1079,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 
     // 8) Parser (contrato exigido = o que o prompt pediu)
     const parsed = timeIt("parse", () =>
-      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION }),
+      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION, ...(pendingEntries ? { pendingReply: true } : {}) }),
     );
     if (!parsed.ok) return refuse("parse", `parse_${parsed.error.code}`);
     decisionVersion = parsed.version;
@@ -1321,6 +1338,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       dispatch,
       audit: audit("reply", "final_decision", null),
       livingUsed: livingUsed.length ? livingUsed : undefined,
+      ...(pendingReply && pendingEntries?.every((x) => parsed.decision.answeredPending?.includes(x.ref)) ? { pendingReplyAnswered: pendingReply } : {}),
       ...(textWithoutCredentials ? { textWithoutCredentials } : {}),
       ...NOT_SENT,
     });
@@ -1328,6 +1346,23 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     const stage = CHAIN_STAGE_IDS[Math.min(completed.length, CHAIN_STAGE_IDS.length - 1)]!;
     return technical(stage, "stage_failed");
   }
+}
+
+/**
+ * M7.5.17 (etapa C) — o que o hóspede escreveu e ficou sem resposta: a mensagem de cada turno que falhou e as vizinhas
+ * dela, na mesma sequência de falas dele (menos a atual, que esta resposta já trata). Mensagem fora do histórico lido ⇒ `null` (não dá para julgar).
+ */
+export function pendingReplyEntries(history: HistoryResult, messageIds: readonly string[]): HistoryEntry[] | null {
+  if (history.status !== "available" || !messageIds.length) return null;
+  const out = new Set<HistoryEntry>();
+  for (const id of messageIds) {
+    const at = history.entries.findIndex((x) => x.messageId === id && x.speaker === "guest" && !x.current);
+    if (at < 0) return null;
+    const waiting = (i: number) => history.entries[i]?.speaker === "guest" && !history.entries[i]!.current;
+    for (let i = at; waiting(i); i--) out.add(history.entries[i]!);
+    for (let i = at + 1; waiting(i); i++) out.add(history.entries[i]!);
+  }
+  return history.entries.filter((x) => out.has(x));
 }
 
 /**
