@@ -25,12 +25,16 @@ function makeDb(t: Tables, fail: Record<string, boolean> = {}) {
   const from = (table: string) => {
     const preds: Array<(r: Row) => boolean> = [];
     let patch: Row | null = null;
-    let desc = false;
+    let sort = 0;
+    let page: [number, number] | null = null;
     const run = () => {
       if (fail[table]) return { data: null, error: { message: "x" } };
       const hit = (t[table] ?? []).filter((r) => preds.every((p) => p(r)));
       if (patch) for (const r of hit) Object.assign(r, patch);
-      if (desc) hit.sort((a, b) => String(b["created_at"]).localeCompare(String(a["created_at"])));
+      if (sort)
+        hit.sort((a, b) => sort * String(a["created_at"]).localeCompare(String(b["created_at"])));
+      if (page)
+        return { data: hit.slice(page[0], page[1] + 1).map((r) => ({ ...r })), error: null };
       return { data: hit.map((r) => ({ ...r })), error: null };
     };
     const q: Record<string, unknown> = {};
@@ -38,7 +42,8 @@ function makeDb(t: Tables, fail: Record<string, boolean> = {}) {
     Object.assign(q, {
       select: () => q,
       limit: () => q,
-      order: () => ((desc = true), q),
+      order: (_c: string, o: { ascending: boolean }) => ((sort ||= o.ascending ? 1 : -1), q),
+      range: (a: number, b: number) => ((page = [a, b]), q),
       update: (p: Row) => ((patch = p), q),
       eq: (c: string, v: unknown) => add((r) => r[c] === v),
       neq: (c: string, v: unknown) => add((r) => r[c] !== v),
@@ -483,6 +488,32 @@ describe("retomada", () => {
       await sweep(t);
       untouched(t);
     }
+  });
+  it("muitos fatos na janela: nenhum fica sem ser visto, e os mais antigos vão primeiro", async () => {
+    // 450 fatos mais antigos já tentados ou inelegíveis e, depois deles, cinco à espera
+    const t = seed();
+    const base = t["property_chat_conversations"]![0]!;
+    t["property_chat_conversations"] = [];
+    t["property_chat_messages"] = [];
+    t["guest_ai_turns"] = [];
+    const fact = async (i: number, min: number) => {
+      await record(t, { messageId: `m${i}`, conversationId: `k${i}` });
+      t[EVENTS]!.at(-1)!["created_at"] = ago(min);
+    };
+    for (let i = 0; i < 450; i++) {
+      await fact(i, 2000 - i);
+      if (i % 2) t[EVENTS]!.push({ id: eventIdFor(CREDENTIAL_RESUME_ATTEMPT_EVENT, `m${i}`) });
+    }
+    for (let i = 450; i < 455; i++) {
+      await fact(i, 900 - i);
+      t["property_chat_conversations"]!.push({ ...base, id: `k${i}` });
+      t["property_chat_messages"]!.push(
+        msg(`m${i}`, "guest", 900 - i, { conversation_id: `k${i}` }),
+      );
+    }
+    expect(await sweep(t)).toEqual({ pending: 230, resumed: 3, failed: 0 });
+    expect(turns.map((x) => x["guestMessageId"])).toEqual(["m450", "m451", "m452"]);
+    expect((await sweep(t)).resumed).toBe(2);
   });
   it("tipos que faltam", () => {
     expect(missingTypes(["access", "wifi"], ["wifi", "lock"])).toEqual(["access"]);

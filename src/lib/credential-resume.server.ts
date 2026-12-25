@@ -36,7 +36,8 @@ export const CREDENTIAL_PENDING_EVENT = "guest_ai.credential_pending";
 export const CREDENTIAL_RESUME_ATTEMPT_EVENT = "guest_ai.credential_resume_attempt";
 /** Idade máxima da mensagem do hóspede (parecer de 25/12/2026). */
 export const CREDENTIAL_RESUME_MAX_AGE_MS = 48 * 60 * 60_000;
-const FACTS_MAX = 200;
+/** Tamanho da página de leitura; lê-se até o fim da janela. */
+const PAGE = 200;
 /** Turnos por ciclo (cada um leva segundos). */
 const PER_RUN = 3;
 
@@ -139,6 +140,37 @@ async function readPresentTypes(db: any, propertyId: string): Promise<string[] |
   });
 }
 
+/** Todos os fatos da janela ainda sem tentativa, dos mais antigos (que vencem antes) aos mais novos. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function readOpenFacts(db: any, since: string): Promise<PendingFact[]> {
+  const open: PendingFact[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db
+      .from("ai_system_events")
+      .select("tenant_id, property_id, conversation_id, metadata")
+      .eq("event_type", CREDENTIAL_PENDING_EVENT)
+      .gte("created_at", since)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error("facts_read_failed");
+    const rows = (data ?? []) as Array<Record<string, unknown>>;
+    const facts = rows.flatMap((r) => factOf(r) ?? []);
+    if (facts.length) {
+      const attemptId = (f: PendingFact) =>
+        eventIdFor(CREDENTIAL_RESUME_ATTEMPT_EVENT, f.messageId);
+      const { data: tried, error: triedErr } = await db
+        .from("ai_system_events")
+        .select("id")
+        .in("id", facts.map(attemptId));
+      if (triedErr) throw new Error("attempts_read_failed");
+      const done = new Set(((tried ?? []) as Array<{ id: string }>).map((r) => r.id));
+      open.push(...facts.filter((f) => !done.has(attemptId(f))));
+    }
+    if (rows.length < PAGE) return open;
+  }
+}
+
 export interface CredentialResumeResult {
   pending: number;
   resumed: number;
@@ -165,27 +197,9 @@ export async function runCredentialResume(
   try {
     const db = deps.db ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const nowMs = (deps.now ?? Date.now)();
-    const { data, error } = await db
-      .from("ai_system_events")
-      .select("tenant_id, property_id, conversation_id, metadata")
-      .eq("event_type", CREDENTIAL_PENDING_EVENT)
-      .gte("created_at", new Date(nowMs - CREDENTIAL_RESUME_MAX_AGE_MS).toISOString())
-      .order("created_at", { ascending: false })
-      .limit(FACTS_MAX);
-    if (error) throw new Error("facts_read_failed");
-    const facts = ((data ?? []) as Array<Record<string, unknown>>).flatMap((r) => factOf(r) ?? []);
-    if (!facts.length) return res;
-    const { data: tried, error: triedErr } = await db
-      .from("ai_system_events")
-      .select("id")
-      .in(
-        "id",
-        facts.map((f) => eventIdFor(CREDENTIAL_RESUME_ATTEMPT_EVENT, f.messageId)),
-      );
-    if (triedErr) throw new Error("attempts_read_failed");
-    const done = new Set(((tried ?? []) as Array<{ id: string }>).map((r) => r.id));
-    const open = facts.filter(
-      (f) => !done.has(eventIdFor(CREDENTIAL_RESUME_ATTEMPT_EVENT, f.messageId)),
+    const open = await readOpenFacts(
+      db,
+      new Date(nowMs - CREDENTIAL_RESUME_MAX_AGE_MS).toISOString(),
     );
     res.pending = open.length;
 
