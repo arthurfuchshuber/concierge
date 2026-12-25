@@ -770,18 +770,14 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 
 ## Retomada quando a credencial volta ao cadastro (M7.1-CREDS-04, 25/12/2026 — `GUEST_AI_CREDENTIAL_RESUME`, desligada)
 - `src/lib/credential-resume.server.ts`. Quando a entrega não sai porque falta credencial no cadastro, o canal grava um fato por mensagem (`guest_ai.credential_pending`): ids e TIPOS pedidos e existentes, nunca valor, rótulo ou texto. O fato é gravado mesmo com a chave desligada. Leitura negada ou falha não vira fato.
-- A cada ciclo da varredura pós-pausa: só quando TODOS os tipos que faltavam existem, com o hóspede ainda à espera daquela mensagem (até 48 h), sem pessoa atribuída nem pausa e com a D9 autorizando agora, a IA recebe um turno normal. Ela lê a conversa inteira e pode calar; o texto barrado nunca é reenviado.
-- Uma tentativa por mensagem, reservada (`claimSystemEvent`) ANTES de descartar a geração anterior e de disparar. D9 negada não gasta a vez. Não trocar a ordem: `guest_ai_release_unsent_turn` apaga geração pronta sem conferir se foi enviada.
-- Não encerra o chamado (M7.5.17). Resposta parcial é a etapa B: com a chave da UX-8 também ligada, a retomada não roda.
-
-## O que a IA declara não saber (F4, primeira etapa, 25/12/2026: só medição)
-Testes: `__tests__/f4-lacunas-declaradas.test.ts`.
-- `missingInformation` e `capabilityNeeds` da decisão final viram, em `blocked_detail` do rastro, `lacunas:<n>;assuntos=<rótulos>;capacidades=<ids>` (`turn/declared-gaps.ts`). O texto do modelo nunca é gravado. Sem a marca numa linha `reply`, `silence` ou `human_action`, a IA não declarou nada; nos outros desfechos não há decisão para medir.
-- O rótulo é estatística por palavra sobre o texto do próprio modelo. NÃO usar para decidir resposta, chamado ou bloqueio.
-
 - A cada ciclo da varredura pós-pausa: só quando TODOS os tipos que faltavam existem, até 48 h da mensagem de origem, sem pessoa atribuída nem pausa e com a D9 autorizando agora, a IA recebe um turno na ÚLTIMA mensagem do hóspede ("ok, aguardo" inclusive). Ela lê a conversa inteira, recebe em `ctx:credenciais_de_volta_ao_cadastro` os tipos que voltaram (sem valor) e pode calar; o texto barrado nunca é reenviado.
 - `exclusive` no fato: a credencial foi o ÚNICO motivo de a conversa ir à equipe. `guest_ai_turns` também guarda os assuntos que estão com a equipe, e o descarte apaga a linha: sem a prova de exclusividade, com encaminhamento próprio na última mensagem ou com outro motivo no chamado, a conversa fica com a equipe.
 - A pendência se encerra com fala da equipe depois da origem ou com todos os tipos entregues (`guest_ai.credential_delivered`, gravado pelo canal só depois do envio confirmado).
 - Uma tentativa por pendência, reservada (`claimSystemEvent`) ANTES de descartar a geração anterior e de disparar, e nunca com outra geração da conversa em andamento. D9 negada não gasta a vez. Não trocar a ordem: `guest_ai_release_unsent_turn` apaga geração pronta sem conferir se foi enviada.
 - A reserva é o marco da barreira: falas da IA até o instante dela não barram (`ownRepliesUntil`). O turno relê a reserva no banco (`readCredentialResume`); disparo sem reserva não ganha a exceção.
 - Não encerra o chamado (M7.5.17). Funciona com a chave da UX-8 ligada ou desligada.
+
+## O que a IA declara não saber (F4, primeira etapa, 25/12/2026: só medição)
+Testes: `__tests__/f4-lacunas-declaradas.test.ts`.
+- `missingInformation` e `capabilityNeeds` da decisão final viram, em `blocked_detail` do rastro, `lacunas:<n>;assuntos=<rótulos>;capacidades=<ids>` (`turn/declared-gaps.ts`). O texto do modelo nunca é gravado. Sem a marca numa linha `reply`, `silence` ou `human_action`, a IA não declarou nada; nos outros desfechos não há decisão para medir.
+- O rótulo é estatística por palavra sobre o texto do próprio modelo. NÃO usar para decidir resposta, chamado ou bloqueio.
