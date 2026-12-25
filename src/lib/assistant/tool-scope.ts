@@ -34,6 +34,7 @@ const SOURCES: Readonly<Record<string, string>> = {
   conciliar_financeiro_imovel: "financeiro",
   conciliar_financeiro_consolidado: "financeiro",
   consultar_danos_portfolio: "ocorrencias",
+  consultar_valores_pagos: "pendencias",
   compilar_dossie_disputa: "ocorrencias",
   consultar_fiscal_nfe: "fiscal",
   consultar_status_channex: "conexao_anuncios",
@@ -67,6 +68,8 @@ function accountIds(values: unknown[], account: ReadonlySet<string>): Set<string
 
 function rowsOf(value: Record<string, unknown>): number | null {
   if (typeof value["total"] === "number") return value["total"];
+  // `total: null` = a leitura bateu no limite e não sabe o total: o tamanho da página não serve no lugar.
+  if (value["total"] === null) return null;
   const sizes = Object.values(value).flatMap((v) => (Array.isArray(v) ? [v.length] : []));
   return sizes.length ? Math.max(...sizes) : null;
 }
@@ -88,6 +91,6 @@ export function toolScope(name: string, args: unknown, value: unknown, accountPr
     ...(preset ? { preset } : {}),
     rows: rowsOf(out),
     source,
-    partial: out["truncado"] === true || out["parcial"] === true,
+    partial: out["truncado"] === true || out["parcial"] === true || out["total"] === null,
   };
 }

@@ -28,6 +28,10 @@ describe("M5.7/M5.8 · alcance da consulta no rastro do turno", () => {
     expect(toolScope("agenda", { periodo: "texto ficticio", de: "ontem" }, null, ACCOUNT)).toEqual({ properties: null, propertyIds: [], from: null, to: null, rows: null, source: "operacao", partial: false });
   });
 
+  it("total desconhecido por limite de leitura não vira o tamanho da página", () => {
+    expect(toolScope("consultar_valores_pagos", { a_partir_de: 40 }, { total: null, itens: [{}, {}] }, ACCOUNT)).toMatchObject({ rows: null, partial: true, from: null, source: "pendencias" });
+  });
+
   it("preparar, exportar e nomes estranhos não têm alcance", () => {
     for (const n of ["preparar_criar_pendencia", "exportar_relatorio_pdf", "data_de_hoje", "toString", "__proto__"]) expect(toolScope(n, {}, {}, ACCOUNT)).toBeNull();
   });
