@@ -240,6 +240,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export interface GuideResume {
   conversationId: string;
   messageId: string;
+  /** M7.1-CREDS-04: a conversa segue na fila da equipe, sem ninguém nela (na devolução ela já voltou para a IA). */
+  awaitingTeam?: true;
 }
 
 /** O guia usa a sessão do aparelho; os outros canais têm prefixo (`airbnb:`, `wa:`). */
@@ -257,7 +259,7 @@ export function parseGuideResume(body: unknown): GuideResume | null {
   )
     return null;
   return UUID_RE.test(conversationId) && UUID_RE.test(messageId)
-    ? { conversationId, messageId }
+    ? { conversationId, messageId, ...(b.awaitingTeam === true ? { awaitingTeam: true } : {}) }
     : null;
 }
 
@@ -319,6 +321,7 @@ export async function dispatchGuideResume(
         surface: "guide_chat",
         conversationId: r.conversationId,
         messageId: r.messageId,
+        ...(r.awaitingTeam ? { awaitingTeam: true } : {}),
       };
       const { data, error } = await db.rpc("dispatch_guest_ai_turn", { p_turn });
       if (!error && data !== null && data !== undefined) return true;
@@ -327,7 +330,8 @@ export async function dispatchGuideResume(
       console.error("[retomada-guia] disparo falhou", e instanceof Error ? e.name : "erro");
     }
   }
-  await notifyResumeHandoff(db, r);
+  // na fila da equipe o chamado já está aberto, com o motivo certo
+  if (!r.awaitingTeam) await notifyResumeHandoff(db, r);
   return false;
 }
 
@@ -378,11 +382,12 @@ async function notifyResumeFailure(db: any, r: GuideResume): Promise<void> {
 async function resumeTurn(db: any, r: GuideResume): Promise<"done" | "not_eligible"> {
   const { data: conv, error: convErr } = await db
     .from("property_chat_conversations")
-    .select("id, property_id, guest_session_id, guest_name, status")
+    .select("id, property_id, guest_session_id, guest_name, status, assigned_to")
     .eq("id", r.conversationId)
     .maybeSingle();
   if (convErr) throw new Error("conversation_read_failed");
-  if (!conv || conv.status !== "ai" || !isGuideSession(conv.guest_session_id))
+  const waiting = r.awaitingTeam && conv?.status === "needs_human" && !conv.assigned_to;
+  if (!conv || (conv.status !== "ai" && !waiting) || !isGuideSession(conv.guest_session_id))
     return "not_eligible";
   const { data: msg, error: msgErr } = await db
     .from("property_chat_messages")

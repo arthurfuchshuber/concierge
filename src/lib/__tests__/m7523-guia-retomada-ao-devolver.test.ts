@@ -57,6 +57,9 @@ vi.mock("@/integrations/supabase/client.server", () => {
       select: () => q,
       limit: () => q,
       order: () => ((desc = true), q),
+      range: () => q,
+      like: () => q,
+      not: () => q,
       gte: (c: string, v: string) => add((r) => String(r[c]) >= v),
       eq: (c: string, v: unknown) => add((r) => r[c] === v),
       neq: (c: string, v: unknown) => add((r) => r[c] !== v),
@@ -104,6 +107,8 @@ vi.mock("@/lib/member-permissions.server", async (orig) => ({
   requireMemberPermission: async () => void (await h.gate?.()),
 }));
 vi.mock("@/lib/guest-ai/slot.server", () => ({
+  autonomousEnabled: () => true,
+  autonomousPropertyAllowed: () => true,
   NO_AI_HANDOFF_REASON: "sem IA",
   requestGuestAiReply: async (r: Row) => {
     h.turns.push(r);
@@ -518,6 +523,77 @@ describe("rota do turno", () => {
     await postTurn({ surface: "guide_chat", conversationId: CONV, messageId: G1 });
     h.t.property_chat_messages[1]!.conversation_id = CONV;
     conv().guest_session_id = "airbnb:1";
+    await postTurn({ surface: "guide_chat", conversationId: CONV, messageId: G1 });
+    nothing();
+  });
+});
+
+describe("a credencial volta ao cadastro no chat do guia (M7.1-CREDS-04)", () => {
+  const sweep = async () => {
+    const { runCredentialResume, recordCredentialPending } =
+      await import("@/lib/credential-resume.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    h.t.ai_system_events ??= [];
+    await recordCredentialPending(supabaseAdmin, {
+      pending: { requested: ["access"], present: [], turnId: null, partial: false },
+      channel: "guide_chat",
+      tenantId: "o1",
+      propertyId: PROP,
+      conversationId: CONV,
+      messageId: G1,
+      persistence: "gravado",
+    });
+    return runCredentialResume({
+      env: { GUEST_AI_CREDENTIAL_RESUME: "on" },
+      windowOpen: async () => true,
+    });
+  };
+  beforeEach(() => {
+    vi.doMock("@/lib/guest-ai/data/credentials.server", () => ({
+      readCredentialKindsPresence: async () => ({
+        wifi: false,
+        lock: true,
+        gate: false,
+        pin: false,
+        accessInstructions: false,
+      }),
+    }));
+    h.t.property_playbook_entries = [];
+    Object.assign(conv(), {
+      status: "needs_human",
+      assigned_to: null,
+      ai_paused: false,
+      paused_until: null,
+    });
+  });
+
+  it("conversa na fila da equipe, sem ninguém nela ⇒ a resposta chega ao hóspede", async () => {
+    expect(await sweep()).toMatchObject({ resumed: 1, failed: 0 });
+    expect(h.payloads).toEqual([
+      { surface: "guide_chat", conversationId: CONV, messageId: G1, awaitingTeam: true },
+    ]);
+    expect([h.turns.length, aiTexts(), h.alerts]).toEqual([1, ["Está no guia."], []]);
+    expect(conv().status).toBe("needs_human");
+  });
+
+  it("alguém assume ou encerra entre o disparo e o turno ⇒ nada", async () => {
+    for (const p of [{ assigned_to: "u" }, { status: "assigned" }, { status: "resolved" }]) {
+      Object.assign(conv(), { status: "needs_human", assigned_to: null });
+      h.t.ai_system_events = [];
+      h.beforeTurn = () => void Object.assign(conv(), p);
+      await sweep();
+    }
+    expect(h.payloads).toHaveLength(3);
+    nothing();
+  });
+
+  it("o disparo falha ⇒ sem aviso repetido: o chamado já está com a equipe", async () => {
+    h.dispatch = "fail";
+    expect(await sweep()).toMatchObject({ resumed: 0, failed: 1 });
+    nothing();
+  });
+
+  it("sem a marca, conversa na fila da equipe não é retomada", async () => {
     await postTurn({ surface: "guide_chat", conversationId: CONV, messageId: G1 });
     nothing();
   });
