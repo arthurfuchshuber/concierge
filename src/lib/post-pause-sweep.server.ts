@@ -255,6 +255,7 @@ export async function resumeConversation(
         prop: guideProp,
         guestName: c.guest_name,
         guestMessage: (trig as { content?: string | null }).content ?? "",
+        ...(c.status === "needs_human" ? { awaitingTeam: true as const } : {}),
       },
       deps.env,
     );
