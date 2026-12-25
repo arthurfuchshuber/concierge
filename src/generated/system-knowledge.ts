@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T19:08:26.439Z";
+export const GENERATED_AT = "2026-12-25T19:19:16.302Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -337,6 +337,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/ack-silence.ts",
     "audience": [],
     "content_hash": "f1d783c90813ee4f5d5d36b73c8e26f6"
+  },
+  {
+    "doc_key": "rule:accusedClauses",
+    "kind": "rule",
+    "title": "Regra — accusedClauses",
+    "content": "M7.5.20, parte 2: as orações acusadas, uma a uma. `wholePeriod` confere também as noites do MEIO de um período escrito\n(\"de 27 a 30\" com a noite de 28 ocupada), que `findCalendarCollisions` não acusa quando o dia da saída está livre.",
+    "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
+    "audience": [],
+    "content_hash": "eec0ea05aad8856eda29ad2f851cf15e"
   },
   {
     "doc_key": "rule:ACK_SENTENCE",
@@ -12928,6 +12937,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/semantic-validator.ts",
     "audience": [],
     "content_hash": "1372f8585e36c0427788d9faca88d50d"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/stay-claims.ts:0",
+    "kind": "rule",
+    "title": "Regra em stay-claims.ts",
+    "content": "M7.5.20, parte 2 (25/12/2026): a IA DECLARA o que a resposta diz sobre as noites deste imóvel e o código CONFERE no\ncalendário. A leitura por palavras (`accusedClauses`) deixa de julgar sentido: ela só acusa, e a declaração, pedida na\nnova tentativa que já existe, é o que pode desfazer a acusação.\n\nSEM CONSUMIDOR: nada no turno chama este módulo. Ligar depende de parecer e da autorização do titular, porque a\nresposta estruturada da IA ganha uma chave. Desenho: M7.5.20 no ROADMAP-MESTRE.\n\nRegras:\n - só duas afirmações: `free` (disse que está livre, ofereceu ou sugeriu) e `occupied` (disse que não dá);\n - `free` exige TODAS as noites do período livres; uma ocupada barra, mesmo sem nenhuma acusação por palavras;\n - `occupied` só desfaz a acusação da noite que o calendário confirma, e com o trecho literal em que a resposta avisa,\n que precisa estar FORA das orações acusadas (a frase que oferece não serve de prova de que avisou);\n - declaração ausente, malformada ou falsa não isenta nada.\nSó este imóvel: outra acomodação segue conferida pelo registro de unidades. Puro.",
+    "source_path": "src/lib/guest-ai/validation/stay-claims.ts",
+    "audience": [],
+    "content_hash": "67cc8ca6967ee2ca3e7ff3b7061c10b1"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/validation/unit-mentions.ts:0",
