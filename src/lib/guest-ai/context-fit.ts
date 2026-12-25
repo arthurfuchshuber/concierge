@@ -1,0 +1,111 @@
+/**
+ * M7.5.24 · etapa 2 — CABER NO TETO SEM PERDER CONTEXTO À TOA (puro).
+ *
+ * Origem (24/12/2026): com o prompt acima do teto, a cadeia tirava tudo o que é acessório E cortava o histórico para as
+ * últimas 40 mensagens, de uma vez. Numa conversa de 94 mensagens a IA respondeu sem ver a queixa nem o pedido.
+ *
+ * Agora sai uma coisa por vez, remedindo o prompt real a cada passo: eventos da cidade, dossiês candidatos, conversa da
+ * reserva emendada e, só então, as mensagens mais antigas, no MENOR número que faz caber e nunca abaixo de
+ * `BUDGET_HISTORY_KEEP`. Nada é resumido. O que saiu vai declarado no prompt (só o fato) e no rastro (só números).
+ */
+import type { ComposeResult } from "./composer";
+import type { HistoryResult } from "./history";
+
+/** Mensagens mais recentes que nunca saem do prompt. */
+export const BUDGET_HISTORY_KEEP = 40;
+
+export type DroppedPart = "eventos" | "alternativos" | "emendada";
+
+/** Só números e códigos fechados, para o rastro da geração. */
+export interface ContextFit {
+  /** Mensagens da conversa carregadas, enviadas ao modelo e retiradas (as mais antigas). */
+  loaded: number;
+  sent: number;
+  omitted: number;
+  dropped: DroppedPart[];
+  /** Caracteres do prompt antes de enxugar. */
+  fullChars: number;
+}
+
+export interface FitParts<D, E> {
+  history: HistoryResult;
+  dossiers: D;
+  cityEvents: E | null;
+}
+
+export function withoutLinkedStay(h: HistoryResult): HistoryResult {
+  if (h.status !== "available" || h.linkedStay === undefined) return h;
+  const { linkedStay: _drop, ...rest } = h;
+  return rest;
+}
+
+/** Tira as `n` mensagens mais antigas (a atual é sempre a última) e declara quantas saíram. */
+export function omitOldest(h: HistoryResult, n: number): HistoryResult {
+  if (h.status !== "available") return h;
+  const count = Math.min(n, h.entries.length - BUDGET_HISTORY_KEEP);
+  if (count <= 0) return h;
+  return { ...h, entries: h.entries.slice(count), omittedOlder: count };
+}
+
+/** Compõe; estourou ⇒ enxuga em etapas. `fit` é `null` quando o contexto inteiro coube. */
+export function composeWithinBudget<D extends { candidates?: readonly unknown[] | null } | null, E>(
+  full: FitParts<D, E>,
+  compose: (p: FitParts<D, E>) => ComposeResult,
+): { composed: ComposeResult; fit: ContextFit | null } {
+  const first = compose(full);
+  if (first.kind !== "over_budget") return { composed: first, fit: null };
+
+  const loaded = full.history.status === "available" ? full.history.entries.length : 0;
+  const dropped: DroppedPart[] = [];
+  const done = (composed: ComposeResult, omitted = 0) => ({
+    composed,
+    fit: { loaded, sent: loaded - omitted, omitted, dropped, fullChars: first.metrics.totalChars },
+  });
+
+  let parts = full;
+  let composed: ComposeResult = first;
+  const accessories: Array<[DroppedPart, boolean, () => FitParts<D, E>]> = [
+    ["eventos", full.cityEvents !== null, () => ({ ...parts, cityEvents: null })],
+    [
+      "alternativos",
+      !!full.dossiers?.candidates?.length,
+      () => ({ ...parts, dossiers: { ...parts.dossiers, candidates: [] } }),
+    ],
+    [
+      "emendada",
+      full.history.status === "available" && full.history.linkedStay !== undefined,
+      () => ({ ...parts, history: withoutLinkedStay(parts.history) }),
+    ],
+  ];
+  for (const [name, present, drop] of accessories) {
+    if (!present) continue;
+    parts = drop();
+    dropped.push(name);
+    composed = compose(parts);
+    if (composed.kind !== "over_budget") return done(composed);
+  }
+
+  // Menor número de mensagens antigas a retirar. Busca binária: o mesmo resultado de tirar uma a uma, em poucas medidas.
+  const max = loaded - BUDGET_HISTORY_KEEP;
+  if (max <= 0) return done(composed);
+  const composeWithout = (n: number) =>
+    compose({ ...parts, history: omitOldest(parts.history, n) });
+  let best = composeWithout(max);
+  if (best.kind !== "prompt") return done(best, max);
+  let low = 1;
+  let high = max;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    const attempt = composeWithout(mid);
+    if (attempt.kind === "prompt") {
+      best = attempt;
+      high = mid;
+    } else low = mid + 1;
+  }
+  return done(best, high);
+}
+
+/** Código fechado para o rastro (`blocked_detail`): nenhum texto da conversa. */
+export function contextFitCode(f: ContextFit): string {
+  return `contexto_enxuto:carregadas=${f.loaded};enviadas=${f.sent};retiradas=${f.omitted};sem=${f.dropped.join("+") || "nada"};caracteres=${f.fullChars}`;
+}

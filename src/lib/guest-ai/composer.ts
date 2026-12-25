@@ -1002,7 +1002,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
     linkedJson === null
       ? null
       : `<${LINKED_STAY_TAG} relacao="consecutiva_antes" mesmo_imovel="sim" total="${history.linkedStay!.entries.length}"${history.linkedStay!.clipped ? ' recorte="ultimas_mensagens"' : ""}>\n${linkedJson}\n</${LINKED_STAY_TAG}>`;
-  const historyBlock = `<${HISTORY_TAG} mensagem_atual="${last.ref}" total="${history.entries.length}">\n${historyJson}\n</${HISTORY_TAG}>`;
+  const historyBlock = `<${HISTORY_TAG} mensagem_atual="${last.ref}" total="${history.entries.length}"${history.omittedOlder ? ` recorte="ultimas_mensagens" anteriores_omitidas="${history.omittedOlder}"` : ""}>\n${historyJson}\n</${HISTORY_TAG}>`;
   const lotIds = new Set(input.batch ? input.batch.messages.map((m) => m.id) : (() => {
     const t: string[] = [];
     for (let i = history.entries.length - 1; i >= 0 && history.entries[i]!.speaker === "guest"; i -= 1) t.unshift(history.entries[i]!.messageId);
