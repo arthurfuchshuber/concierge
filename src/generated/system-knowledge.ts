@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T00:51:01.982Z";
+export const GENERATED_AT = "2026-12-25T01:44:54.779Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4711,6 +4711,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ai-core/levels.ts",
     "audience": [],
     "content_hash": "bc8a57ba234b30192f8916a2add365e4"
+  },
+  {
+    "doc_key": "rule:LexicalKind",
+    "kind": "rule",
+    "title": "Regra — LexicalKind",
+    "content": "Só a SAÍDA passa por aqui. Entrada (M7.5.25) e previsão de CHEGADA (M7.5.31) ficam de fora de propósito: quem julga\no sentido da fala é a IA. A previsão de saída continua, porque a baixa automática acontece no horário previsto dela\n(`auto-checkout.server.ts`) e libera a limpeza.",
+    "source_path": "src/lib/guest-ai/ops/lexical.ts",
+    "audience": [],
+    "content_hash": "c67abd2394f0fbe772f9c0de99ff9c3d"
   },
   {
     "doc_key": "rule:linkAirbnbConversationsForBooking",
@@ -11637,10 +11646,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/ops/lexical.ts:0",
     "kind": "rule",
     "title": "Regra em lexical.ts",
-    "content": "GATE G2 · segunda barreira ANTIFALSO-POSITIVO, independente do modelo (pura).\n\nO modelo declara o sinal e cita o trecho literal. Aqui o sistema confere, sem interpretar intenção:\n 1. o trecho existe na mensagem do hóspede (comparação normalizada: caixa, acentos e espaços);\n 2. a FRASE que contém o trecho não traz negação, futuro/plano, pergunta, problema, condição, saída\n temporária ou contexto que não seja o imóvel (PT, EN e ES).\nNa dúvida, recusa: um falso negativo custa um clique da equipe; um falso positivo libera limpeza\ncom hóspede dentro do imóvel. Não gera frases nem altera texto.",
+    "content": "GATE G2 · segunda barreira ANTIFALSO-POSITIVO, independente do modelo (pura).\n\nO modelo declara o sinal e cita o trecho literal. Aqui o sistema confere, sem interpretar intenção:\n 1. o trecho existe na mensagem do hóspede (comparação normalizada: caixa, acentos e espaços);\n 2. só na SAÍDA (concluída ou prevista): a FRASE que contém o trecho não traz negação, futuro/plano, pergunta,\n problema, condição, saída temporária ou contexto que não seja o imóvel (PT, EN e ES).\nNa dúvida, recusa: um falso negativo custa um clique da equipe; um falso positivo libera limpeza\ncom hóspede dentro do imóvel. Não gera frases nem altera texto.",
     "source_path": "src/lib/guest-ai/ops/lexical.ts",
     "audience": [],
-    "content_hash": "46e971170898395d0ddeb16503634cb6"
+    "content_hash": "a0017e8db6d836040058d316717ac178"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/policy.ts:0",
