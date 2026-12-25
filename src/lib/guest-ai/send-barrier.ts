@@ -62,7 +62,7 @@ export const barrierGate = (v: BarrierVerdict): BarrierGate => (v.abort ? { allo
 /** Motivos em que um HUMANO está (ou esteve) falando: o canal não toca na conversa nem avisa a equipe de novo. */
 /** Humano = `human`/`staff`/`host`, ou qualquer `assistant` que não seja IA nem sistema/programada (fail-closed). */
 const NON_HUMAN_SENDERS = new Set(["guest", "ai", "system", "programmed", "internal_note"]);
-function isHumanSender(r: { role?: string | null; sender_type?: string | null }): boolean {
+export function isHumanSender(r: { role?: string | null; sender_type?: string | null }): boolean {
   const st = r.sender_type ?? "";
   if (st === "human" || st === "staff" || st === "host") return true;
   return r.role === "assistant" && !NON_HUMAN_SENDERS.has(st) && st !== "";

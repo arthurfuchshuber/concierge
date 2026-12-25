@@ -736,7 +736,7 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7517-propor.test.ts`; mutantes em
 - Vale só para a pergunta que ficou sem resposta porque a PRÓPRIA IA falhou (`contingency.ts`). Pedido da IA, problema, ocorrência, decisão, conversa com responsável e urgência alta seguem com a equipe até uma pessoa agir.
 - A falha marca `replyFailed`; o canal grava `guest_ai.reply_pending` (só ids) se foi ela que pôs a conversa na fila, ou se a fila já era só disso. O motivo do chamado não basta como prova: um motivo novo apaga o anterior.
 - Com item, e só com item, o prompt lista os ids das mensagens sem resposta e pede `answeredPending`. Sem item, prompt e contrato são os mesmos byte a byte.
-- Quem julga é a IA; o código não interpreta texto. Só baixa com TODAS declaradas, sem encaminhamento, depois da resposta entregue e com a fila exatamente como a IA a leu (`closePendingReply`). Mensagem nova, equipe assumindo ou leitura com falha deixam a conversa na fila.
+- Quem julga é a IA; o código não interpreta texto. Só baixa com TODAS declaradas, sem encaminhamento, depois da resposta entregue e com a fila exatamente como a IA a leu (`closePendingReply`). Mensagem nova do hóspede, fala da equipe, equipe assumindo ou leitura com falha deixam a conversa na fila.
 - O aviso à equipe quando a IA falha não mudou (decisão do titular, 25/12/2026).
 - Mutantes: `node tools/m7517c-mutantes.mjs`.
 

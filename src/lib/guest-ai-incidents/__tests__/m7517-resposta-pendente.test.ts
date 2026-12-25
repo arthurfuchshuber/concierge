@@ -320,6 +320,21 @@ describe("a baixa depois da entrega", () => {
     t[MSGS]!.push(msg("a1", 61, { role: "assistant", sender_type: "ai" }));
     expect(await close(t, pending)).toBe(true);
   });
+  it("a equipe escreve depois da barreira: fica na fila; automática, da IA ou nota interna não impedem", async () => {
+    for (const [sender_type, note, leaves] of [
+      ["human", false, false],
+      ["host", false, false],
+      ["human", true, true],
+      ["system", false, true],
+      ["programmed", false, true],
+      ["ai", false, true],
+    ] as const) {
+      const { t, pending } = await queued();
+      t[MSGS]!.push(msg("x1", 61, { role: "assistant", sender_type, is_internal_note: note }));
+      expect(await close(t, pending), `${sender_type} ${note}`).toBe(leaves);
+      expect(c1(t)["status"]).toBe(leaves ? "ai" : "needs_human");
+    }
+  });
   it("a fila mudou desde a leitura: não é a que a IA julgou", async () => {
     const more = await queued();
     await fail(more.t, "m2", 10);

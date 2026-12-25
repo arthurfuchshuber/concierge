@@ -15,6 +15,7 @@ import { eventIdOf, recordSystemEvent, type SystemEventInput } from "@/lib/audit
 import type { HandoffAlertPlan } from "@/lib/handoff-alert";
 import { splitOpenProblems } from "@/lib/handoff-alert";
 import { CONTINGENCY_REASONS } from "@/lib/guest-ai/contingency";
+import { isHumanSender, type BarrierMessageRow } from "@/lib/guest-ai/send-barrier";
 import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import { loadProblemCases } from "./problem-transfer.server";
 import {
@@ -175,13 +176,16 @@ export async function closePendingReply(
       return false;
     const { data: newer, error: newerErr } = await db
       .from("property_chat_messages")
-      .select("id")
+      .select("id, role, sender_type, is_internal_note")
       .eq("conversation_id", p.conversationId)
-      .eq("role", "user")
       .neq("id", p.trigger.id)
       .gte("created_at", p.trigger.created_at)
-      .limit(1);
-    if (newerErr || !Array.isArray(newer) || newer.length) return false;
+      .limit(50);
+    if (newerErr || !Array.isArray(newer)) return false;
+    // o hóspede ou a equipe falou depois da barreira; mensagem da IA e automática não contam
+    const spoke = (m: BarrierMessageRow) =>
+      !m.is_internal_note && (m.role === "user" || isHumanSender(m));
+    if (newer.some(spoke)) return false;
     const { data, error } = await db
       .from("property_chat_conversations")
       .update({ status: "ai", handoff_reason: null, handoff_urgency: null })
