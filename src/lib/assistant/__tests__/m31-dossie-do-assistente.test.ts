@@ -387,7 +387,8 @@ describe("consultar_dossie", () => {
     expect(out.dossie.house_rules).toContain('secoes=["cadastro"]');
     const rules = await walk({ t, itens: ["house_rules"] }, "cadastro");
     expect(rules.map((p) => p["valor"]).join("")).toBe(prop["house_rules"]);
-  });
+    // Volume de propósito enorme: leva ~4 s numa máquina livre, colado no limite padrão de 5 s.
+  }, 30_000);
 
   it("divergências que não cabem no resumo são lidas na seção própria; continuação inválida é recusada", async () => {
     const read = await readAssistantDossier({
