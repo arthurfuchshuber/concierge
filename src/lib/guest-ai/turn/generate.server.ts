@@ -1393,8 +1393,10 @@ export async function generateGuestAiTurn(
     // a resposta além de 1,5 s nem a derruba.
     // em teste (armazenamento injetado, sem gravador próprio) não toca o banco real
     const traceWriter = deps.recordTrace ?? (deps.store ? null : defaultRecordTrace);
+    const dropped = outcome.audit.checks.milestoneDropped ?? null;
     const contextNotes = [
       ...(outcome.audit.checks.stayCleared?.length ? [`noite_explicada:t${chainRuns}=${outcome.audit.checks.stayCleared.join("|")}`] : []),
+      ...(dropped ? [`marco_retirado:${dropped.kind}:${dropped.blocks.join("|")}`] : []),
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
     ];
@@ -1484,7 +1486,8 @@ export async function generateGuestAiTurn(
           console.error("[ia-turno] manutenção adiável falhou");
         }
       }
-      if (!opsEvaluated && opsReadPhase) noAdvanceReason = "response_no_signal";
+      // M7.5.35: marco retirado ⇒ a auditoria diz por quê; o leitor de reserva NÃO roda (não contorna a decisão).
+      if (!opsEvaluated && opsReadPhase) noAdvanceReason = dropped?.code ?? "response_no_signal";
     } else {
       await runReaderFallback();
     }
