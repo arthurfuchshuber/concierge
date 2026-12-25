@@ -6,6 +6,7 @@ import { Building2, Loader2, RotateCw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { PANEL_SHELL } from "@/components/dashboard/panel-chrome";
 import { Switch } from "@/components/ui/switch";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { UField, UINPUT_BARE, UROW } from "@/components/admin-pages/profile-fields";
 import { formatBRPhone, formatCNPJ } from "@/lib/masks";
 import {
@@ -592,21 +593,19 @@ export function CompanySection({ ownerId, readOnly = false }: { ownerId: string 
               onChange={() => {}}
               format={(v) => TAX_REGIME_LABEL[v as TaxRegime] ?? v}
             >
-              <select
-                value={form.taxRegime}
-                onChange={(e) => set("taxRegime", e.target.value as TaxRegime | "")}
-                className={UINPUT_BARE}
-                aria-label="Regime tributário"
-              >
-                <option value="">Selecione…</option>
-                {(Object.keys(TAX_REGIME_LABEL) as TaxRegime[])
-                  .filter((r) => r !== "simples_nacional" && r !== "mei")
-                  .map((r) => (
-                    <option key={r} value={r}>
-                      {TAX_REGIME_LABEL[r]}
-                    </option>
-                  ))}
-              </select>
+              <SearchableSelect<TaxRegime | "">
+            value={form.taxRegime}
+            onChange={(v) => set("taxRegime", v)}
+            className={UINPUT_BARE}
+            aria-label="Regime tributário"
+            placeholder="Selecione…"
+            options={[
+              { value: "", label: "Não informado" },
+              ...(Object.keys(TAX_REGIME_LABEL) as TaxRegime[])
+                .filter((r) => r !== "simples_nacional" && r !== "mei")
+                .map((r) => ({ value: r, label: TAX_REGIME_LABEL[r] })),
+            ]}
+          />
             </CompanyFieldRow>
           </div>
         </section>

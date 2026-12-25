@@ -5,6 +5,7 @@ import { AlertTriangle, BookOpen, CalendarDays, Check, ChevronDown, Copy, Home, 
 import { toast } from "sonner";
 import { InfoTitle } from "@/components/ds/InfoTitle";
 import { CopyValue } from "@/components/ds/CopyValue";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { StakeholderFormDialog, emptyStakeholderForm } from "@/components/stakeholders/StakeholderFormDialog";
 import {
@@ -54,18 +55,12 @@ function accountsLabel(state: OnboardingState) {
   return state.airbnbAccounts.map((a) => a.title).join(" · ") || "Airbnb";
 }
 
-/** Lista suspensa disfarçada de etiqueta (o toque abre a lista nativa do aparelho). */
+/** Lista suspensa disfarçada de etiqueta (o toque abre a lista com busca). */
 function OwnerSelect({ value, owners, onChange, label, children, className }: { value: string; owners: Owner[]; onChange: (v: string) => void; label: string; children: React.ReactNode; className?: string }) {
   return (
     <span className={cn("relative inline-flex min-w-0", className)}>
       {children}
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0">
-        {owners.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </select>
+      <SearchableSelect overlay aria-label={label} value={value} onChange={onChange} options={owners.map((o) => ({ value: o.id, label: o.name }))} />
     </span>
   );
 }
@@ -402,24 +397,17 @@ export function StepImportar({ state, onDone, onBack }: { state: OnboardingState
         <label className="relative flex h-[50px] min-w-0 items-center gap-2.5 rounded-[14px] border border-foreground/[0.12] bg-card px-3.5 text-[14px]">
           <User className="size-[17px] shrink-0 text-[var(--faint)]" aria-hidden />
           <span className="sr-only">Proprietário geral</span>
-          <select
+          <SearchableSelect
+            aria-label="Proprietário geral"
             value={general}
-            onChange={(e) => {
-              setGeneral(e.target.value);
+            onChange={(v) => {
+              setGeneral(v);
               setExceptions({});
             }}
-            className={cn("h-full min-w-0 flex-1 cursor-pointer appearance-none bg-transparent pr-6 outline-none", general ? "font-medium" : "font-medium text-muted-foreground")}
-          >
-            <option value="" disabled>
-              Selecione um Proprietário Geral
-            </option>
-            {options.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3.5 size-4 text-[var(--faint)]" aria-hidden />
+            placeholder="Selecione um Proprietário Geral"
+            options={options.map((o) => ({ value: o.id, label: o.name }))}
+            className={cn("h-full flex-1 text-[14px] font-medium", !general && "text-muted-foreground")}
+          />
         </label>
         <SearchField value={q} onChange={setQ} placeholder="Buscar anúncio…" />
         {/* Celular: lista única com divisórias; proprietário numa linha própria (roxo quando é exceção). */}
@@ -875,10 +863,10 @@ function TwinPicker({ id, rows, twinOf, setTwinOf }: { id: string; rows: Listing
   return (
     <label className="flex min-w-0 items-center gap-2 text-[11.5px] text-muted-foreground">
       <span className="shrink-0">Gêmeo de:</span>
-      <select
+      <SearchableSelect
+        aria-label="Gêmeo de"
         value={twinOf[id] ?? ""}
-        onChange={(e) => {
-          const v = e.target.value;
+        onChange={(v) => {
           setTwinOf((c) => {
             const next = { ...c };
             if (v) next[id] = v;
@@ -887,17 +875,12 @@ function TwinPicker({ id, rows, twinOf, setTwinOf }: { id: string; rows: Listing
             return next;
           });
         }}
-        className="min-w-0 flex-1 truncate rounded-[9px] bg-foreground/[0.04] px-2 py-1.5 text-[12px] text-foreground"
-      >
-        <option value="">Nenhum (imóvel próprio)</option>
-        {rows
-          .filter((o) => o.listingId !== id && !twinOf[o.listingId])
-          .map((o) => (
-            <option key={o.listingId} value={o.listingId}>
-              {o.title}
-            </option>
-          ))}
-      </select>
+        className="h-auto flex-1 rounded-[9px] bg-foreground/[0.04] px-2 py-1.5 text-[12px] text-foreground"
+        options={[
+          { value: "", label: "Nenhum (imóvel próprio)" },
+          ...rows.filter((o) => o.listingId !== id && !twinOf[o.listingId]).map((o) => ({ value: o.listingId, label: o.title })),
+        ]}
+      />
     </label>
   );
 }

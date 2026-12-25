@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { DateField } from "@/components/dashboard/CalendarWindow";
 import { UField, UINPUT_BARE, UROW } from "@/components/admin-pages/profile-fields";
 import { CompanyFieldRow, EMPTY_COMPANY, fmtCep, type CompanyPhase } from "@/components/admin-pages/CompanySection";
@@ -874,21 +875,19 @@ export function StakeholderFormDialog({
       {row("taxRegime", "Regime tributário", {
         format: (v) => TAX_REGIME_LABEL[v as TaxRegime] ?? v,
         children: (
-          <select
+          <SearchableSelect<TaxRegime | "">
             value={company.taxRegime}
-            onChange={(e) => setCompany("taxRegime", e.target.value as TaxRegime | "")}
+            onChange={(v) => setCompany("taxRegime", v)}
             className={UINPUT_BARE}
             aria-label="Regime tributário"
-          >
-            <option value="">Selecione…</option>
-            {(Object.keys(TAX_REGIME_LABEL) as TaxRegime[])
-              .filter((r) => r !== "simples_nacional" && r !== "mei")
-              .map((r) => (
-                <option key={r} value={r}>
-                  {TAX_REGIME_LABEL[r]}
-                </option>
-              ))}
-          </select>
+            placeholder="Selecione…"
+            options={[
+              { value: "", label: "Não informado" },
+              ...(Object.keys(TAX_REGIME_LABEL) as TaxRegime[])
+                .filter((r) => r !== "simples_nacional" && r !== "mei")
+                .map((r) => ({ value: r, label: TAX_REGIME_LABEL[r] })),
+            ]}
+          />
         ),
       })}
     </>
