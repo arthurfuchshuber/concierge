@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T15:34:56.165Z";
+export const GENERATED_AT = "2026-12-25T15:50:02.146Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -627,6 +627,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6e78be7b621d9875b05a143c7548bf43"
   },
   {
+    "doc_key": "rule:answerAlreadyStored",
+    "kind": "rule",
+    "title": "Regra — answerAlreadyStored",
+    "content": "Resposta (ou registro de falha) que OUTRA execução desta mesma pergunta já gravou, lida logo antes de este turno\ngravar a dele (M7.2 · 7.2.8). A tela oferece \"Continuar resposta\" antes do prazo do turno acabar, então os dois\npodem rodar juntos. Se a leitura falhar, vale `null`: a resposta pronta é gravada, nunca perdida.",
+    "source_path": "src/lib/assistant-run.server.ts",
+    "audience": [],
+    "content_hash": "1b2a0ac13b61cf4e1c533c4b5221b248"
+  },
+  {
     "doc_key": "rule:anyWindowOpenNow",
     "kind": "rule",
     "title": "Regra — anyWindowOpenNow",
@@ -981,10 +990,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:AuditRow",
     "kind": "rule",
     "title": "Regra — AuditRow",
-    "content": "GRAVADOR ÚNICO DA TRILHA DE AUDITORIA (Fase 5, 08/12/2026).\n\nPor que existe: as gravações espalhadas em `audit_logs` falhavam SEMPRE, sem ninguém saber.\n\n 1. Usavam colunas que a tabela não tem (`table_name`, `record_id`, `old_data`, `new_data`). As colunas reais\n são `entity_type`, `entity_id` e `metadata` (migration 20260628152257).\n 2. Gravavam com a sessão da pessoa, mas `authenticated` só tem SELECT em `audit_logs` (escrita só pelo\n service role; ver o comentário em `properties.functions.ts`).\n 3. O supabase-js não lança erro de banco: devolve `{ error }`. Um `try/catch` sozinho nunca via a falha.\n\nAqui o formato de chamada continua o de sempre (`table_name`, `record_id`, `old_data`, `new_data`) e é\ntraduzido para as colunas reais; a gravação usa o service role DEPOIS que a ação já foi autorizada e gravada\npela sessão da pessoa. `user_id` vem sempre do servidor (`context.userId`), nunca do navegador.\n\nMelhor esforço: nunca lança nem aborta a ação do usuário. Falha vira `console.warn` estruturado (etiqueta,\nação, tabela e id do registro; nunca o conteúdo).",
+    "content": "GRAVADOR ÚNICO DA TRILHA DE AUDITORIA (Fase 5, 08/12/2026).\n\nPor que existe: as gravações espalhadas em `audit_logs` falhavam SEMPRE, sem ninguém saber.\n\n 1. Usavam colunas que a tabela não tem (`table_name`, `record_id`, `old_data`, `new_data`). As colunas reais\n são `entity_type`, `entity_id` e `metadata` (migration 20260628152257).\n 2. Gravavam com a sessão da pessoa, mas `authenticated` só tem SELECT em `audit_logs` (escrita só pelo\n service role; ver o comentário em `properties.functions.ts`).\n 3. O supabase-js não lança erro de banco: devolve `{ error }`. Um `try/catch` sozinho nunca via a falha.\n\nAqui o formato de chamada continua o de sempre (`table_name`, `record_id`, `old_data`, `new_data`) e é\ntraduzido para as colunas reais; a gravação usa o service role DEPOIS que a ação já foi autorizada e gravada\npela sessão da pessoa. `user_id` vem sempre do servidor (`context.userId`), nunca do navegador.\n\nMelhor esforço: nunca lança nem aborta a ação do usuário. Falha vira `console.warn` estruturado (etiqueta,\nação, tabela, id do registro e código do erro; nunca o conteúdo nem a mensagem do banco, que pode citá-lo).",
     "source_path": "src/lib/audit-log.server.ts",
     "audience": [],
-    "content_hash": "3bb0d08ee5dad26101c30bacd0751752"
+    "content_hash": "d56dc8015597499ae48bef2d4d865cc0"
   },
   {
     "doc_key": "rule:AUTHORITY_PRESSURE_REASON",
@@ -2461,6 +2470,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
     "content_hash": "a63092b448eaafe203ae4bf2bd8d706c"
+  },
+  {
+    "doc_key": "rule:decideSilence",
+    "kind": "rule",
+    "title": "Regra — decideSilence",
+    "content": "Decisão final do silêncio do turno. Só há releitura com SINAL (a lista antiga) e resposta pronta que não leva\nencaminhamento à equipe (encaminhamento nunca passa pela releitura e nunca é calado). Retorna se a resposta deve\nser calada e o que registrar na telemetria.",
+    "source_path": "src/lib/guest-ai/turn/silence-reread.server.ts",
+    "audience": [],
+    "content_hash": "24355a5229b8c209408563893aef389e"
   },
   {
     "doc_key": "rule:decideWait",
@@ -6945,6 +6963,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e477018b9262df3945ffb89129d7fae"
   },
   {
+    "doc_key": "rule:QUIET_DAYS",
+    "kind": "rule",
+    "title": "Regra — QUIET_DAYS",
+    "content": "CLIENTES DO CONCIERGEIA (P2, desenho 8.2/8.2a aprovado pelo titular em 25/12/2026): regras PURAS da página\n\"Clientes\" do Admin SaaS. Nada aqui lê banco; o servidor (`saas-clients.server.ts`) só entrega os fatos.\n\nNão existe nota de saúde: cada conta mostra os SINAIS presentes. Limites: 7 dias sem atividade, 7 dias de\ncadastro sem anúncio ativo e 30 dias para anúncio desativado.",
+    "source_path": "src/lib/saas-clients.ts",
+    "audience": [],
+    "content_hash": "c6e9b1df6bbd2bdf96c1f7ba997b34b1"
+  },
+  {
     "doc_key": "rule:RATE_WINDOW_MS",
     "kind": "rule",
     "title": "Regra — RATE_WINDOW_MS",
@@ -8610,6 +8637,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "494136e8043ed2e0a3b23b6c95e98b48"
   },
   {
+    "doc_key": "rule:silenceRereadTimeoutMs",
+    "kind": "rule",
+    "title": "Regra — silenceRereadTimeoutMs",
+    "content": "Prazo da releitura: nunca acima do próprio teto nem do teto do Gateway, e sempre deixando a reserva para o\nturno concluir (gravar e enviar a primeira resposta). Sem folga, não relê (o chamador usa o mínimo).",
+    "source_path": "src/lib/guest-ai/turn/silence-reread.server.ts",
+    "audience": [],
+    "content_hash": "3d6213e1e7a8ccc1f747ac064c1f2c32"
+  },
+  {
     "doc_key": "rule:SimplesOption",
     "kind": "rule",
     "title": "Regra — SimplesOption",
@@ -9906,7 +9942,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "22ad62a4ccd116a0f7b4fd970b1fe0c8"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:4274",
+    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:4332",
     "kind": "rule",
     "title": "Regra em tool-agent.ts",
     "content": "7.2.10-A3: modelo reserva (Astra <-> Flash). Só entra em falha recuperável do provedor (`reserve.ts`) ou prazo\nda chamada estourado com orçamento restante; a troca vale para o resto do turno e reaproveita o MESMO estado\nneutro (ferramenta já executada nunca roda de novo). Ausente = sem reserva (comportamento da A2).",
@@ -9915,13 +9951,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae238b2a9076ea8137e0b30a6d52a33a"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:4738",
+    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:4796",
     "kind": "rule",
     "title": "Regra em tool-agent.ts",
     "content": "Falha que NÃO é do provedor mas chega ao transporte como erro de rede (ex.: o livro de custos recusou abrir a\ntentativa, orçamento diário esgotado). `true` = nunca trocar de modelo por ela.",
     "source_path": "src/lib/ai-core/tool-agent.ts",
     "audience": [],
     "content_hash": "4e35af51b840ed6be00049f013726b66"
+  },
+  {
+    "doc_key": "rule:src/lib/ai-core/tool-result.ts:0",
+    "kind": "rule",
+    "title": "Regra em tool-result.ts",
+    "content": "Resultado de ferramenta entregue ao modelo do Assistente do Painel (M7.2 · 7.2.8, 25/12/2026).\n\nAntes, os dois laços do agente cortavam o texto em 20.000 caracteres, no meio do JSON e sem aviso: numa conta com\n100 imóveis o modelo lia `total: 100`, recebia pouco mais da metade e podia concluir que os outros não existem.\nAqui o corte é por itens inteiros, o JSON continua válido e o modelo é avisado do que ficou de fora (mesmas\nmarcas da M7.5.9, `truncado` e `aviso`, mais `itensEntregues`). Resultado que cabe no teto sai idêntico ao de antes.",
+    "source_path": "src/lib/ai-core/tool-result.ts",
+    "audience": [],
+    "content_hash": "ff8ec45a298926ce5bac8e94bca1629b"
   },
   {
     "doc_key": "rule:src/lib/airbnb-accounts.server.ts:0",
@@ -10041,7 +10086,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28ba8945e3d5e51d0ebac3fe3ff8b0f2"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:16257",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:16546",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "ESFORÇO NA MEDIDA DA PERGUNTA (20/09/2026).\n\nAqui estava fixo `isAction: true`, o que forçava o topo do raciocínio em\nTODA mensagem do painel — inclusive \"como faço para anexar um vídeo?\",\nque levou 90 segundos. Agora quem decide é o que a mensagem escreve: pedido\nde ação, dinheiro, hóspede ou julgamento continuam no máximo; pergunta\ninformativa roda em \"alto\", que responde igual e chega bem antes.",
@@ -10050,7 +10095,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4c14a0e1909f95f0f2737cbd08d9a670"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:20457",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:20746",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "M7.2 · 7.2.2 + 7.2.4 (parecer do GPT, 15/12/2026): a 1ª chamada no esforço da pergunta, as leituras em\nmedium, síntese final no esforço original só na pergunta de categoria máxima que usou ferramentas; ação\nfica no esforço original. Prazo de 90 s por chamada dentro do orçamento de 150 s do turno; sem tempo, a\nresposta é parcial e honesta (nunca encaminhamento humano).",
@@ -10113,7 +10158,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0aae97a954ade1f5f04b93a380f9881c"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:10936",
+    "doc_key": "rule:src/lib/assistant-types.ts:11054",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "Conversa a que a mensagem pertence — a interface usa para desenhar a\ndivisória de \"nova conversa\" no histórico contínuo. Só vem do histórico\ngravado; mensagens recém-criadas na tela não precisam dele.",
@@ -10122,7 +10167,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "322fda48734505a60f8aa0baac338d0f"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:11254",
+    "doc_key": "rule:src/lib/assistant-types.ts:11372",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "Só em pergunta sem resposta gravada (M7.2 7.2.1): `running` = o turno ainda pode estar rodando;\n`interrupted` = passou do prazo sem gravar o fim (processo encerrado). Lido, nunca gravado.",
@@ -10131,7 +10176,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e11f342e2bc853dc90d8b0ca8d42420"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:11536",
+    "doc_key": "rule:src/lib/assistant-types.ts:11654",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "O que foi EXECUTADO neste turno, em uma linha (\"Criar em 9 imóveis\").\n\nPedido explícito (09/09/2026): o histórico guarda \"todas as decisões\".\nO cartão de confirmação é objeto de tela — some ao confirmar e não deixa\nrastro. Isto é o rastro: fica gravado como mensagem e sobrevive a\nrecarregar, inclusive quando a confirmação automática está ligada e\ncartão nenhum chega a aparecer.",
@@ -10140,7 +10185,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0609b0237b4cc6e11e79f334a5777c85"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:11997",
+    "doc_key": "rule:src/lib/assistant-types.ts:12115",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "A tela apontada pela resposta vira link dentro do próprio texto\n(07/09/2026) — não há mais um campo separado nem um chip embaixo da\nmensagem repetindo o mesmo caminho.",
@@ -10149,7 +10194,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea6e0dd752ab44bafbf64ca31f3132f"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:12305",
+    "doc_key": "rule:src/lib/assistant-types.ts:12423",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "Id gravado da PERGUNTA (14/12/2026). A pergunta entra em `assistant_messages` assim que o turno começa;\na tela troca o id provisório da bolha por este, e o histórico relido nunca mostra a mesma pergunta duas vezes.",
@@ -10158,7 +10203,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d7b1d42d576c3ed19a4a94f469a0aa4b"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:12575",
+    "doc_key": "rule:src/lib/assistant-types.ts:12693",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "A pessoa dispensou o cartão de confirmação (`profiles.assistant_auto_\nconfirm`). Com `true`, a interface executa a `pendingAction` na hora, em\nvez de esperar o clique.\n\nPedido explícito (09/09/2026): \"se o usuário pedir 'dispense a\nconfirmação', então ela tem que acatar e manter isso memorizado para\naquele usuário específico\".\n\nVem no envelope da resposta, e não de uma query separada, porque a\npreferência pode ter mudado NESTA mensagem — a IA tem uma ferramenta para\nligá-la, e o valor que interessa é o de depois da conversa.\n\nA autonomia é sobre o CLIQUE, não sobre permissão: a gravação continua\npassando pela mesma server function e pelo mesmo RLS da tela.",
@@ -11166,7 +11211,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fa9395eb0b16678cf73b59ae3b120b13"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6187",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6342",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.4: estado operacional VERIFICADO pelo sistema (nunca pelo modelo): autorizações formais de\nhorário (`policy/stay-authorizations.ts`) e atendimento humano por assunto (`case-ownership.ts`).\nAusente ⇒ o prompt declara `nao_informado`, como antes.",
@@ -11175,7 +11220,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6708",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6863",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -11184,7 +11229,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7051",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7206",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -11193,7 +11238,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7305",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7460",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -11202,7 +11247,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7548",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7703",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",
@@ -12291,7 +12336,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10164",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10254",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -12300,7 +12345,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10470",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10560",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -12309,7 +12354,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10759",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10849",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -12318,7 +12363,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "33408e9223f99259481919fac21fbdc8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9030",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9120",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -12327,7 +12372,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9524",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9614",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -12397,6 +12442,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/presence-reader.server.ts",
     "audience": [],
     "content_hash": "a0f568ee06b12de2f0484496400e42ad"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/silence-reread.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em silence-reread.server.ts",
+    "content": "M7.5.29 · GUEST-SILENCE-JUDGMENT: o silêncio volta ao julgamento da IA.\n\nLimite documentado: a lista de frases (ack-silence.ts) ainda é a porta de ENTRADA da releitura (só dá o sinal); quem decide é a IA.\nAntes, `shouldSilenceBareAck` (ack-silence.ts) lia listas de frases e DESCARTAVA a resposta que a IA já tinha escrito\n(11 respostas descartadas contra 98 silêncios escolhidos pela própria IA em 14 dias). Agora a lista é só um SINAL\n(\"esta mensagem pode não pedir resposta\"). Com o sinal e uma resposta pronta, a IA relê UMA vez a conversa e a\nresposta que escreveu e decide enviar ou calar. Sem ciclos: erro, prazo, saída inválida ou orçamento ⇒ vale a\nprimeira resposta (sem tréplica indevida só quando a releitura realmente calou).\n\nContexto da releitura: fatos (fase, reserva ou consulta, quem falou por último do nosso lado e há quanto tempo) e as\nmensagens recentes, com o texto varrido pelo `SECRET_SCRUBBER`. Nenhum rótulo por palavra, nenhuma frase pronta.\nNunca lança.",
+    "source_path": "src/lib/guest-ai/turn/silence-reread.server.ts",
+    "audience": [],
+    "content_hash": "22a338b1d24a2e66105ca72a74f5acd0"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/types.ts:11050",
@@ -12912,7 +12966,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a2079cd92917e1f8da3984e5d9109c09"
   },
   {
-    "doc_key": "rule:src/lib/llm/gateway.server.ts:17226",
+    "doc_key": "rule:src/lib/llm/gateway.server.ts:17296",
     "kind": "rule",
     "title": "Regra em gateway.server.ts",
     "content": "Recebe o texto da resposta conforme ele é escrito, para a interface poder\nmostrar em vez de esperar. Ver `postResponses`.\n\nO agente pode dar VÁRIAS voltas (uma por rodada de ferramentas), e cada\nvolta pode escrever texto. Por isso vem junto o número do passo: quem\nescuta descarta o que veio de um passo anterior quando um novo começa a\nescrever — senão o preâmbulo de uma rodada intermediária ficaria colado na\nresposta final.",
@@ -12921,7 +12975,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0500caf69496790cae2bb38de2112e6c"
   },
   {
-    "doc_key": "rule:src/lib/llm/gateway.server.ts:17760",
+    "doc_key": "rule:src/lib/llm/gateway.server.ts:17830",
     "kind": "rule",
     "title": "Regra em gateway.server.ts",
     "content": "Medição de cada chamada ao modelo (M7.2 7.2.1-B): passo, duração e se terminou. Só observa; nunca muda o\nfluxo, e um erro dentro dela é engolido.",
@@ -12930,7 +12984,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0b208409583b0e0fdd29a883770c0c3b"
   },
   {
-    "doc_key": "rule:src/lib/llm/gateway.server.ts:17977",
+    "doc_key": "rule:src/lib/llm/gateway.server.ts:18047",
     "kind": "rule",
     "title": "Regra em gateway.server.ts",
     "content": "Orquestração do turno (M7.2 · 7.2.2 + 7.2.4). Ausente = comportamento anterior, idêntico. Presente: esforço\npor etapa, prazo por chamada dentro do orçamento do turno, repetição só da GERAÇÃO que estourou o prazo\n(ferramenta já executada nunca roda de novo), síntese final opcional e fechamento parcial quando o tempo acaba.",
