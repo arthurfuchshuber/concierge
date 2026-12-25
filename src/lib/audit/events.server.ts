@@ -7,6 +7,7 @@
  * Política de privacidade do raciocínio: nunca gravamos chain-of-thought.
  * Somente motivo estruturado, classificação e evidências utilizadas.
  */
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type ActorType =
@@ -63,6 +64,12 @@ export type SystemEventInput = {
   result?: "success" | "failure" | "pending" | null;
 };
 
+/** Id estável de um evento que é ESTADO: o mesmo fato dá sempre o mesmo id, e a chave da tabela recusa a repetição. */
+export function eventIdOf(eventType: string, key: string): string {
+  const h = createHash("sha256").update(`${eventType}:${key}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
 // M5.3 (25/12/2026): o supabase-js não lança erro de banco, devolve `{ error }`. Sem olhar para ele, a recusa sumia
 // sem aviso. Só o código do erro vai para o log: a mensagem do banco pode citar o valor recusado.
 function warnRefused(eventType: string, rows: number, error: { code?: string }): void {
@@ -72,14 +79,10 @@ function warnRefused(eventType: string, rows: number, error: { code?: string }):
 /** Exceção inesperada: só o tipo do erro, pelo mesmo motivo. */
 const errorName = (err: unknown): string => (err instanceof Error ? err.name : "erro");
 
-/**
- * Grava um evento e diz se ficou gravado. Para quando o evento É o estado (conclusão de um chamado): `false` ⇒ o ato
- * não aconteceu e quem chamou precisa dizer isso.
- */
-export async function recordSystemEvent(
+async function insertSystemEvent(
   supabase: SupabaseClient,
   event: SystemEventInput,
-): Promise<boolean> {
+): Promise<"inserted" | "exists" | "failed"> {
   try {
     const { error } = await supabase.from("ai_system_events").insert({
       ...(event.id ? { id: event.id } : {}),
@@ -108,13 +111,32 @@ export async function recordSystemEvent(
       correlation_id: event.correlationId ?? null,
       result: event.result ?? "success",
     });
-    if (event.id && error?.code === "23505") return true;
+    if (event.id && error?.code === "23505") return "exists";
     if (error) warnRefused(event.eventType, 1, error);
-    return !error;
+    return error ? "failed" : "inserted";
   } catch (err) {
     console.error("[audit] falha ao registrar evento", event.eventType, errorName(err));
-    return false;
+    return "failed";
   }
+}
+
+/**
+ * Grava um evento e diz se ficou gravado. Para quando o evento É o estado (conclusão de um chamado): `false` ⇒ o ato
+ * não aconteceu e quem chamou precisa dizer isso.
+ */
+export async function recordSystemEvent(
+  supabase: SupabaseClient,
+  event: SystemEventInput,
+): Promise<boolean> {
+  return (await insertSystemEvent(supabase, event)) !== "failed";
+}
+
+/** Reserva a vez de um ato único: `true` só para quem gravou agora. Já existir ou falhar ⇒ `false`, e o ato não ocorre. */
+export async function claimSystemEvent(
+  supabase: SupabaseClient,
+  event: SystemEventInput & { id: string },
+): Promise<boolean> {
+  return (await insertSystemEvent(supabase, event)) === "inserted";
 }
 
 /** Grava um evento. Auditoria nunca pode derrubar a operação principal. */

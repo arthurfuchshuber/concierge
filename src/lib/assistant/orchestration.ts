@@ -151,6 +151,7 @@ const TOPIC: Record<string, string> = {
   consultar_dossie: "dossiê do imóvel",
   panorama_geral_operacao: "panorama da operação",
   data_de_hoje: "data de hoje",
+  relembrar_conversa: "conversas anteriores",
 };
 
 export function toolTopic(name: string): string {

@@ -60,9 +60,19 @@ function wantsWifi(reply: string, guestText: string): { wifi: boolean; access: b
   return { wifi, access: access || !wifi };
 }
 
+/** Tipos que o marcador único pede, pela mesma escolha da entrega (`credentialEntries`). Sem marcador ⇒ nenhum. */
+export function markerRequest(reply: string, guestText: string): Array<"access" | "wifi"> {
+  if (!hasCredentialMarker(reply)) return [];
+  MARKER_ANY.lastIndex = 0;
+  const want = wantsWifi(reply.replace(MARKER_ANY, " "), guestText);
+  return [...(want.access ? (["access"] as const) : []), ...(want.wifi ? (["wifi"] as const) : [])];
+}
+
 const foldText = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** Rótulo que nomeia um ponto de entrada (sem "código"/"senha", que qualquer credencial tem). */
 const ACCESS_PLACE = /porta|portao|cofre|cadeado|fechadura|chave|entrada|lockbox|portaria/;
+/** O rótulo é de um ponto de entrada (entra no bloco de acesso)? */
+export const isAccessPlaceLabel = (label: string): boolean => ACCESS_PLACE.test(foldText(label));
 const LABEL_STOP = new Set(["senha", "codigo", "code", "pin", "do", "da", "de", "dos", "das", "the", "of", "para", "acesso"]);
 /** O rótulo da credencial personalizada aparece na conversa? (termos próprios do rótulo, sem "senha", "código"…) */
 function labelInTalk(label: string, talk: string): boolean {
@@ -97,7 +107,7 @@ export function credentialEntries(
   // credenciais personalizadas do Dossiê (02/12/2026): entram quando o assunto cita o rótulo (alarme, portão dos
   // fundos) ou, se o rótulo é de acesso, no bloco de acesso
   for (const x of creds.extras ?? []) {
-    if (labelInTalk(x.label, talk) || (want.access && ACCESS_PLACE.test(foldText(x.label)))) items.push({ label: x.label, value: x.value });
+    if (labelInTalk(x.label, talk) || (want.access && isAccessPlaceLabel(x.label))) items.push({ label: x.label, value: x.value });
   }
   const instructions =
     want.access && creds.accessInstructions && HOW_OR_TROUBLE.test(ctx.guestText ?? "") ? creds.accessInstructions.trim() : null;

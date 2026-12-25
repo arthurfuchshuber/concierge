@@ -17,6 +17,7 @@ import {
   type DetectorAction,
   type DetectorTrigger,
 } from "./contracts";
+import { CLOSURE_PROPOSALS_ON, assumedByPerson, proposeClosure, readProposals } from "./closure-proposal.server";
 import {
   insertIncident,
   loadCentralMessages,
@@ -36,6 +37,8 @@ export interface DetectorDeps {
   /** Encaminha a conversa à equipe e envia o push ao abrir (padrão: handoff real). */
   notifyOpened?: (p: { conversationId: string; propertyId: string; guestName: string | null; summary: string; severity: string }) => Promise<void>;
   enabled?: boolean;
+  /** Teste: liga as propostas de encerramento (padrão: `CLOSURE_PROPOSALS_ON`). */
+  proposals?: boolean;
 }
 
 export type DetectorOutcome =
@@ -87,7 +90,13 @@ export async function runIncidentDetector(
     if (last.speaker === "ai") return { status: "skipped", reason: "last_is_ai" };
     const messages = raw.map((m) => ({ ...m, text: SECRET_SCRUBBER.apply(m.text) }));
 
-    const prompt = buildDetectorMessages({ trigger: input.trigger, messages, open, recentlyResolved: resolved, entry });
+    // propostas (M7.5.17, etapa B): `null` = recusas ilegíveis; a trava abaixo não deixa propor nem fechar sem elas
+    const proposalsOn = deps.proposals ?? CLOSURE_PROPOSALS_ON;
+    const known = proposalsOn ? await readProposals(db, ids, open.map((x) => x.id)) : null;
+    const prompt = buildDetectorMessages({
+      trigger: input.trigger, messages, open, recentlyResolved: resolved, entry,
+      ...(proposalsOn ? { proposals: { declined: known?.declined ?? new Set<string>() } } : {}),
+    });
     const r = deps.llm
       ? await deps.llm(prompt)
       : await generateGuestLlm({
@@ -103,12 +112,23 @@ export async function runIncidentDetector(
         });
     if (!r.ok || r.finishReason !== "stop") return { status: "error" };
 
-    const action = parseDetectorOutput(r.text, { open: open.map((x) => x.id), resolved: resolved.map((x) => x.id) });
+    const action = parseDetectorOutput(r.text, { open: open.map((x) => x.id), resolved: resolved.map((x) => x.id), proposals: proposalsOn });
     // rastro sem texto de hóspede: separa erro do modelo de contexto que faltou
     console.info("[guest-ai:incidents]", { trigger: input.trigger, action: action.action, entry, systemMessages: raw.filter((m) => m.speaker === "system").length });
     if (action.action === "none") return { status: "none" };
-    const gate = incidentGate(action, { trigger: input.trigger, open });
+    const gate = incidentGate(action, {
+      trigger: input.trigger,
+      open,
+      ...(proposalsOn ? { proposals: { assumed: known ? await assumedByPerson(db, ids) : null } } : {}),
+    });
     if (!gate.allowed) return { status: "blocked", reason: gate.reason ?? "gate" };
+
+    if (gate.propose && (action.action === "resolve" || action.action === "propose")) {
+      if (!last.id) return { status: "error" };
+      const saved = await proposeClosure(db, { scope, conversationIds: ids, incidentId: action.incidentId, basis: { messageId: last.id, at: last.at } });
+      return saved ? { status: "applied", action: "propose", incidentId: action.incidentId } : { status: "blocked", reason: "proposal_not_recorded" };
+    }
+    if (action.action === "propose") return { status: "none" };
 
     const nowIso = new Date(nowMs).toISOString();
     if (action.action === "open") {

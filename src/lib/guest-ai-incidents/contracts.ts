@@ -30,6 +30,7 @@ export interface IncidentView {
 export const incidentHandoffReason = (summary: string): string => `Ocorrência: ${summary}`.slice(0, 300);
 
 export interface CentralMessage {
+  id?: string;
   /** `system` = mensagem automática (link do guia, aviso da plataforma): só contexto, nunca "quem acabou de falar". */
   speaker: "guest" | "team" | "ai" | "system";
   channel: string;
@@ -65,14 +66,16 @@ export type DetectorAction =
   | { action: "none" }
   | { action: "open"; summary: string; severity: IncidentSeverity; category: string | null }
   | { action: "resolve"; incidentId: string; reason: string }
-  | { action: "reopen"; incidentId: string; reason: string };
+  | { action: "reopen"; incidentId: string; reason: string }
+  /** M7.5.17 (etapa B): parece resolvido, mas não está claro ⇒ uma pessoa confirma. */
+  | { action: "propose"; incidentId: string };
 
 const clip = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /** Lê a saída do modelo com forma fechada; qualquer desvio ⇒ `none` (nunca abre nem fecha por engano). */
 export function parseDetectorOutput(
   text: string,
-  known: { open: readonly string[]; resolved: readonly string[] },
+  known: { open: readonly string[]; resolved: readonly string[]; proposals?: boolean },
 ): DetectorAction {
   const NONE: DetectorAction = { action: "none" };
   let o: unknown;
@@ -97,6 +100,10 @@ export function parseDetectorOutput(
     case "resolve": {
       const incidentId = clip(r["incidentId"], 80);
       return known.open.includes(incidentId) ? { action: "resolve", incidentId, reason: clip(r["reason"], 300) } : NONE;
+    }
+    case "propose": {
+      const incidentId = clip(r["incidentId"], 80);
+      return known.proposals && known.open.includes(incidentId) ? { action: "propose", incidentId } : NONE;
     }
     case "reopen": {
       const incidentId = clip(r["incidentId"], 80);
@@ -125,6 +132,14 @@ const SYSTEM = [
   'Responda SOMENTE com JSON: {"action":"none|open|resolve|reopen","incidentId":"id do chamado (resolve e reopen)","summary":"o assunto em uma frase objetiva e sem dados pessoais (open)","severity":"normal|grave (open)","category":"uma ou duas palavras, ex.: limpeza, ar-condicionado, acesso (open)","reason":"a fala da conversa que justifica (resolve e reopen)"}',
 ].join("\n");
 
+/** M7.5.17 (etapa B): o mesmo texto, com a ação de propor. Usado só com as propostas ligadas. */
+const SYSTEM_WITH_PROPOSALS = SYSTEM.replace(
+  "\nreopen: o hóspede",
+  "\npropose: a conversa indica que o assunto de um chamado aberto pode estar resolvido, mas não deixa isso claro. Uma pessoa da equipe confirma. Se a equipe já respondeu que ainda não está resolvido, só proponha de novo se surgiu um fato novo sobre o próprio assunto.\nreopen: o hóspede",
+)
+  .replace("none|open|resolve|reopen", "none|open|resolve|propose|reopen")
+  .replace("id do chamado (resolve e reopen)", "id do chamado (resolve, propose e reopen)");
+
 const fmt = (m: CentralMessage) =>
   `[${m.at.slice(0, 16).replace("T", " ")} · ${m.channel} · ${m.speaker === "guest" ? "HÓSPEDE" : m.speaker === "team" ? "EQUIPE" : m.speaker === "system" ? "SISTEMA" : "IA"}] ${m.text.replace(/\s+/g, " ").slice(0, 600)}`;
 
@@ -134,9 +149,11 @@ export function buildDetectorMessages(i: {
   open: readonly IncidentView[];
   recentlyResolved: readonly IncidentView[];
   entry: EntryState;
+  /** Presente = propostas ligadas; traz os chamados que a equipe disse que ainda não estão resolvidos. */
+  proposals?: { declined: ReadonlySet<string> };
 }): LlmMessage[] {
   const list = (xs: readonly IncidentView[]) =>
-    xs.length ? xs.map((x) => `- id ${x.id} · ${x.severity} · ${x.summary}`).join("\n") : "(nenhum)";
+    xs.length ? xs.map((x) => `- id ${x.id} · ${x.severity} · ${x.summary}${i.proposals?.declined.has(x.id) ? " · a equipe respondeu que ainda não está resolvido" : ""}`).join("\n") : "(nenhum)";
   const user = [
     `Quem acabou de falar: ${i.trigger === "guest" ? "o HÓSPEDE" : "a EQUIPE"}.`,
     `Entrada do hóspede no imóvel confirmada: ${ENTRY_TEXT[i.entry]}.`,
@@ -151,7 +168,7 @@ export function buildDetectorMessages(i: {
     ...i.messages.map(fmt),
   ].join("\n");
   return [
-    { role: "system", content: SYSTEM },
+    { role: "system", content: i.proposals ? SYSTEM_WITH_PROPOSALS : SYSTEM },
     { role: "user", content: user },
   ];
 }
@@ -159,8 +176,14 @@ export function buildDetectorMessages(i: {
 /** Regras do código sobre a decisão do modelo (o modelo não as pode contornar). */
 export function incidentGate(
   a: DetectorAction,
-  ctx: { trigger: DetectorTrigger; open: readonly IncidentView[] },
-): { allowed: boolean; resolvedBy?: "ai" | "human"; reason?: string } {
+  ctx: {
+    trigger: DetectorTrigger;
+    open: readonly IncidentView[];
+    /** Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa
+     * assumiu a conversa; `null` = não deu para ler isso ou as recusas da equipe. */
+    proposals?: { assumed: boolean | null };
+  },
+): { allowed: boolean; propose?: true; resolvedBy?: "ai" | "human"; reason?: string } {
   if (a.action === "none") return { allowed: false, reason: "none" };
   if (a.action === "open") {
     if (ctx.open.length >= INCIDENT_MAX_OPEN_PER_CONVERSATION) return { allowed: false, reason: "limit" };
@@ -169,6 +192,10 @@ export function incidentGate(
   if (a.action === "reopen") return ctx.trigger === "guest" ? { allowed: true } : { allowed: false, reason: "reopen_needs_guest" };
   const inc = ctx.open.find((x) => x.id === a.incidentId);
   if (!inc) return { allowed: false, reason: "unknown_incident" };
+  // sem saber quem conduz ou o que a equipe já recusou, a IA não propõe nem fecha; a palavra da equipe segue valendo
+  if (ctx.proposals?.assumed === null && (a.action === "propose" || ctx.trigger === "guest")) return { allowed: false, reason: "context_unread" };
+  if (a.action === "propose") return ctx.proposals ? { allowed: true, propose: true } : { allowed: false, reason: "proposals_off" };
+  if (ctx.proposals && ctx.trigger === "guest" && (inc.severity === "grave" || ctx.proposals.assumed)) return { allowed: true, propose: true };
   // grave: só se encerra por palavra da EQUIPE (uma pessoa); a IA sozinha, pela fala do hóspede, não fecha.
   if (inc.severity === "grave") return ctx.trigger === "team" ? { allowed: true, resolvedBy: "human" } : { allowed: false, reason: "grave_needs_human" };
   return { allowed: true, resolvedBy: ctx.trigger === "team" ? "human" : "ai" };

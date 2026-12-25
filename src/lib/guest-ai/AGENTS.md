@@ -724,6 +724,13 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7517-concluir.test.ts`; mutantes 
 - Não muda o que a IA fecha sozinha, a fila, o estado da conversa nem "Resolver"; nada vai ao hóspede. Sem migration.
 - O problema transferido sem ocorrência nem decisão é o terceiro tipo (`problem`), da etapa 4 da M7.5.24, abaixo.
 
+## Proposta de encerramento: na dúvida, uma pessoa confirma (M7.5.17, etapa B, 25/12/2026)
+Testes: `src/lib/guest-ai-incidents/__tests__/m7517-propor.test.ts`; mutantes em `tools/m7517b-mutantes.mjs`.
+- DESLIGADA (`CLOSURE_PROPOSALS_ON = false`) até existir a tela: o leitor de ocorrências age e é instruído como antes, com o mesmo texto. Ligar só junto da tela.
+- Ligada, vira proposta (`closure-proposal.server.ts`): a dúvida (ação `propose`, na mesma chamada do modelo), a ocorrência grave que o hóspede diz resolvida e a ocorrência em conversa assumida por uma pessoa. A normal e clara segue fechando sozinha; a fala da equipe fecha como antes.
+- Só eventos em `ai_system_events` (`guest_ai.closure_proposed` e `guest_ai.closure_declined`), com ids e sem a fala do hóspede. A proposta vale para a última fala lida: fala nova do hóspede a invalida. "Ainda não" vale para aquela proposta; a mesma leitura não a traz de volta, e a IA fica sabendo da recusa. Nada expira fechando.
+- Falha de leitura (status da conversa ou recusas): a fala do hóspede não propõe nem fecha, e a recusa não é aceita; a palavra da equipe fecha como antes; o chamado aparece sem proposta e continua podendo ser concluído.
+
 ## Problema transferido: devolver a conversa não devolve o problema (M7.5.24, etapa 4, 25/12/2026)
 Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts`; mutantes em `tools/m7524e4-mutantes.mjs`.
 - No ATO da transferência com `problem_report` declarado pela IA, o canal grava UM evento `guest_ai.problem_transferred` em `ai_system_events` (`problem-transfer.server.ts`), só com ids. O id vem da mensagem de origem: reprocessar não cria segundo item. O motivo da conversa e as duas devoluções não mudam. Sem migration.
@@ -742,3 +749,16 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 - `ctx:secoes_do_guia` lista as seções que o guia publicado mostra naquele imóvel e naquela fase. A IA decide se apontar uma ajuda; o atalho nunca substitui a resposta. Não criar regra de quando usar por palavra ou assunto.
 - O código confere só se a seção existe: fora da lista, ou apontando item específico, sai o nome sem link.
 - Chave desligada: nenhuma leitura e nenhum texto a mais no roteiro. ANTES de ligar: dentro do chat do guia, o toque num link de seção troca o endereço, mas não abre a seção (a página só escuta `hashchange`, e o roteador não o dispara). Verificado em 25/12/2026.
+
+## Condução parcial quando a credencial falta (M7.1-CREDS-01, 25/12/2026 — só no contrato v8, com `GUEST_AI_CREDENTIAL_DECISION` ligada)
+- Decisão do titular (22/12): a IA conduz com o que tem; silêncio e equipe são o último recurso. A IA declara em `credentialDecision.independentParts` os trechos literais da própria resposta que se sustentam sem a entrega.
+- `partial-reply.ts` só prova a estrutura (trecho literal, único, em frase inteira, na ordem, sem espaço de valor nem dado sensível); a versão parcial passa de novo pelos dois validadores com a credencial negada. Trecho não declarado é dependente. Não acrescentar aqui regra por palavra nem frase pronta.
+- Outro compromisso declarado na resposta, ou qualquer dúvida ⇒ comportamento de sempre (nada sai, equipe avisada). Credencial disponível ⇒ resposta inteira, sem mudança.
+- A equipe recebe a pendência da credencial com urgência alta, somada à pergunta que a IA já tivesse. A D9 não muda. Só a classe credencial; ampliar exige caso real, contrato e oráculo próprios.
+- Chave desligada (contrato atual): não há declaração, logo vale o comportamento de sempre.
+
+## Retomada quando a credencial volta ao cadastro (M7.1-CREDS-04, etapa A, 25/12/2026 — `GUEST_AI_CREDENTIAL_RESUME`, desligada)
+- `src/lib/credential-resume.server.ts`. Quando a entrega não sai porque falta credencial no cadastro, o canal grava um fato por mensagem (`guest_ai.credential_pending`): ids e TIPOS pedidos e existentes, nunca valor, rótulo ou texto. O fato é gravado mesmo com a chave desligada. Leitura negada ou falha não vira fato.
+- A cada ciclo da varredura pós-pausa: só quando TODOS os tipos que faltavam existem, com o hóspede ainda à espera daquela mensagem (até 48 h), sem pessoa atribuída nem pausa e com a D9 autorizando agora, a IA recebe um turno normal. Ela lê a conversa inteira e pode calar; o texto barrado nunca é reenviado.
+- Uma tentativa por mensagem, reservada (`claimSystemEvent`) ANTES de descartar a geração anterior e de disparar. D9 negada não gasta a vez. Não trocar a ordem: `guest_ai_release_unsent_turn` apaga geração pronta sem conferir se foi enviada.
+- Não encerra o chamado (M7.5.17). Resposta parcial é a etapa B: com a chave da UX-8 também ligada, a retomada não roda.

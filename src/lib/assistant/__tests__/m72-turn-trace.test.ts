@@ -152,6 +152,19 @@ describe("7.2.1-A/B: turno medido do começo ao fim", () => {
     expect(JSON.stringify(turn)).not.toContain("pendências");
   });
 
+  it("F6: o turno entrega ao modelo a releitura da conversa e o aviso do que ele não está vendo", async () => {
+    runAgent.mockResolvedValue({ text: "Pronto.", toolCalls: [], usage: { inputTokens: 1, outputTokens: 1, costUsd: 0 }, model: "m", steps: 1 });
+    const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+    const past = (id: string, account: string) => ({ id, thread_id: "th-1", role: "user", content: `dito em ${account}`, meta: { account }, created_at: "2026-12-01T10:00:00+00:00" });
+    const { db } = fakeDb([past("a", "u"), past("b", "outra-conta")]);
+    await runAssistantTurn({ supabase: db, userId: "u", data: { message: "e aquilo que combinamos?", threadId: "th-1" } as never });
+    const call = runAgent.mock.calls[0]![0] as { instructions: string; input: unknown; tools: Array<{ name: string }> };
+    expect(JSON.stringify(call.input)).toContain("dito em u");
+    expect(JSON.stringify(call.input)).not.toContain("outra-conta");
+    expect(call.tools.map((t) => t.name)).toContain("relembrar_conversa");
+    expect(call.instructions).toContain("MEMÓRIA DA CONVERSA");
+  });
+
   it("M5.7: consulta de senha deixa registro com o imóvel, sem o valor; recusa não registra", async () => {
     writeAssistantAudit.mockClear();
     let ok = true;
