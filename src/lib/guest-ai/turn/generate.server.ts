@@ -21,6 +21,7 @@
  * Nunca lança: todo desfecho vira um resultado fechado; nenhum texto de exceção ou do provedor sai em log.
  */
 import { loadPendingReply, type PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
+import { declaredGapsCode } from "@/lib/guest-ai/turn/declared-gaps";
 import { credentialDecisionEnabled } from "@/lib/guest-ai/turn/credential-decision-flag";
 import { runTurnChain, type ChainDeps, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
@@ -1032,6 +1033,8 @@ export async function generateGuestAiTurn(
     const unitRefsV7 = unitRefsV7Enabled(env);
     // UX-8 v2: chave do contrato v8 das credenciais, lida UMA vez por turno (mesma regra da v7; desligada = tudo como antes).
     const credentialDecision = credentialDecisionEnabled(env);
+    // M7.5.20 (parte 2): lida UMA vez por turno; só a nova tentativa depois de uma acusação de noite ocupada a usa.
+    const stayClaims = stayClaimsEnabled(env);
     const makeGenerator = (effort?: "low") =>
       deps.generator
         ? deps.generator({ ...(effort ? { reasoningEffort: effort } : {}), remainingMs, beforeNetwork, traceId: claimed!.suggestionId, loadVision, loadToolContext })
@@ -1209,7 +1212,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       const next = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision },
+        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims },
         fresh(),
       );
       await noteUnits(next);
@@ -1222,6 +1225,9 @@ export async function generateGuestAiTurn(
       // M7.5.24: a releitura pedida nesta tentativa precisa chegar à próxima, senão a IA nunca vê a contradição
       const nextReason = retryReason(next);
       if (nextReason?.includes("team_topic_") && !seen.includes(nextReason)) seen.push(nextReason);
+      // M7.5.20 (parte 2): a acusação nascida nesta tentativa precisa chegar à próxima, que é quem pede a declaração
+      if (stayClaims && nextReason?.includes("text_calendar_collision") && !seen.some((r) => r.includes("text_calendar_collision")))
+        seen.unshift(nextReason);
     }
     const g = generator.telemetry();
     const projected = projectOutcome(outcome, {
@@ -1316,9 +1322,13 @@ export async function generateGuestAiTurn(
     // em teste (armazenamento injetado, sem gravador próprio) não toca o banco real
     const traceWriter = deps.recordTrace ?? (deps.store ? null : defaultRecordTrace);
     const contextNotes = [
+      ...(outcome.audit.checks.stayCleared?.length ? [`noite_explicada:t${chainRuns}=${outcome.audit.checks.stayCleared.join("|")}`] : []),
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
     ];
+    // F4 (só medição): por último, para nunca cortar as marcas que já existiam (o banco guarda 500 caracteres).
+    const gaps = declaredGapsCode("decision" in outcome ? outcome.decision : null);
+    const answeredNotes = [...contextNotes, silenceNote, gaps].filter(Boolean);
     if (traceWriter) await recordGenerationTrace(traceWriter, {
       suggestion_id: claimed.suggestionId,
       autonomous: true,
@@ -1332,7 +1342,7 @@ export async function generateGuestAiTurn(
       tool_rounds: g.toolRounds ?? null,
       // M7.5.24: a posse da equipe não pôde ser lida ⇒ a trava por assunto pode não ter valido neste turno
       // M7.5.24 (etapa 2): o que saiu do prompt para caber no teto; vale também quando houve resposta
-      ...(contextNotes.length || silenceNote ? { blocked_detail: [...contextNotes, silenceNote].filter(Boolean).join(", ") } : {}),
+      ...(answeredNotes.length ? { blocked_detail: answeredNotes.join(", ") } : {}),
       ...(outcome.kind === "refused" && outcome.blocked
         ? {
             blocked_reply: outcome.blocked.reply,
@@ -1596,4 +1606,9 @@ export async function unitFormHash(form: string): Promise<string | null> {
 /** Etapa 2.1B · Fase 2 — chave `GUEST_AI_UNIT_REFS_V7`: só o valor exato `on` liga o contrato v7. */
 export function unitRefsV7Enabled(env: Record<string, string | undefined>): boolean {
   return env["GUEST_AI_UNIT_REFS_V7"] === "on";
+}
+
+/** M7.5.20 (parte 2) — chave `GUEST_AI_STAY_CLAIMS`: só o valor exato `on` liga. Criar o segredo é decisão do titular. */
+export function stayClaimsEnabled(env: Record<string, string | undefined>): boolean {
+  return env["GUEST_AI_STAY_CLAIMS"] === "on";
 }

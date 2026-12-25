@@ -15,6 +15,7 @@ export type AnyClient = { from: (t: string) => any };
 
 const DAY_MS = 86_400_000;
 const REAL_STATUSES = ["confirmed", "completed"];
+export const BLOCKED_STATUS = "blocked";
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
 // ─────────────────────────────── datas ───────────────────────────────
@@ -101,6 +102,43 @@ export function occupancyByProperty(
   return out;
 }
 
+// F9 (L3): noites fechadas por bloqueio e noites de fato livres (sem reserva NEM bloqueio). Contagem por noite, então
+// reserva e bloqueio na mesma data não se somam. A taxa de ocupação NÃO muda: bloqueio não é ocupação.
+export function freeNightsByProperty(
+  rows: StayRow[],
+  propertyIds: string[],
+  de: string,
+  ate: string,
+) {
+  const days = daysBetween(de, ate);
+  const nights = new Map(
+    propertyIds.map((id) => [id, { reservada: new Set<string>(), bloqueada: new Set<string>() }]),
+  );
+  for (const r of rows) {
+    const n = nights.get(r.property_id);
+    if (!n) continue;
+    const alvo =
+      r.status === BLOCKED_STATUS
+        ? n.bloqueada
+        : REAL_STATUSES.includes(r.status)
+          ? n.reservada
+          : null;
+    if (!alvo) continue;
+    const first = r.checkin_date > de ? r.checkin_date : de;
+    for (let i = 0, d = first; i < occupiedNights(r, de, ate); i += 1, d = addDays(d, 1))
+      alvo.add(d);
+  }
+  return new Map(
+    [...nights].map(([id, n]) => {
+      const soBloqueio = [...n.bloqueada].filter((d) => !n.reservada.has(d)).length;
+      return [
+        id,
+        { noitesBloqueadas: soBloqueio, noitesLivres: days - n.reservada.size - soBloqueio },
+      ] as const;
+    }),
+  );
+}
+
 export function globalOccupancyPct(
   stays: StayRow[],
   propertyIds: string[],
@@ -125,19 +163,44 @@ type CheckoutStatusRow = {
 };
 type TaskRow = { property_id: string | null; category: string; priority: string; status: string };
 
+type LimpezasContagem = { aguardando: number; emAndamento: number; concluidas: number };
+type PendenciasContagem = { total: number; manutencao: number; altaPrioridade: number };
+
 export type Panorama = {
   periodo: { de: string; ate: string; hoje: string };
   imoveisAtivos: number;
-  checkins: number;
-  checkouts: number;
-  limpezas: { aguardando: number; emAndamento: number; concluidas: number };
-  ocupacaoGlobalPct: number;
-  pendenciasAbertas: { total: number; manutencao: number; altaPrioridade: number };
-  alertas: { checkoutsAtrasados: number; limpezasNaoIniciadas: number };
-  topManutencao: Array<{ imovelId: string; imovel: string; abertas: number }>;
+  // `null` = a leitura falhou (o motivo está em `lacunas`); zero só quando foi lido e não havia.
+  checkins: number | null;
+  checkouts: number | null;
+  limpezas: LimpezasContagem | null;
+  ocupacaoGlobalPct: number | null;
+  pendenciasAbertas: PendenciasContagem | null;
+  alertas: { checkoutsAtrasados: number; limpezasNaoIniciadas: number } | null;
+  topManutencao: Array<{ imovelId: string; imovel: string; abertas: number }> | null;
   premissas: string[];
   lacunas: string[];
+  detalhes?: PanoramaDetalhes | null;
 };
+
+type SituacaoLimpeza = "aguardando" | "em_andamento" | "concluida";
+type SaidaItem = { reservationId: string; imovelId: string; imovel: string; saida: string };
+export type PanoramaDetalhes = {
+  porImovel: Array<{
+    imovelId: string;
+    imovel: string;
+    checkins: number;
+    checkouts: number;
+    limpezas: LimpezasContagem;
+    checkoutsAtrasados: number;
+    limpezasNaoIniciadas: number;
+    pendenciasAbertas: PendenciasContagem | null;
+  }>;
+  checkoutsAtrasados: SaidaItem[];
+  limpezasNaoIniciadas: SaidaItem[];
+  limpezas: Array<SaidaItem & { situacao: SituacaoLimpeza }>;
+  listasCortadas?: string[];
+};
+const DETAIL_LIST_MAX = 60;
 
 const chunk = <T>(arr: T[], size: number) => {
   const out: T[][] = [];
@@ -151,15 +214,76 @@ function checkoutDone(s: CheckoutStatusRow | undefined) {
 
 // Estado de cada limpeza (uma por check-out real): concluída = a baixa do check-out foi dada; em andamento = já há
 // prestador designado e ainda não concluída; aguardando = sem prestador e não concluída.
+function cleaningState(s: CheckoutStatusRow | undefined): SituacaoLimpeza {
+  if (checkoutDone(s)) return "concluida";
+  return s?.assigned_provider_id ? "em_andamento" : "aguardando";
+}
+
 export function classifyCleanings(checkouts: ResRow[], statuses: Map<string, CheckoutStatusRow>) {
   const out = { aguardando: 0, emAndamento: 0, concluidas: 0 };
   for (const r of checkouts) {
-    const s = statuses.get(r.id);
-    if (checkoutDone(s)) out.concluidas += 1;
-    else if (s?.assigned_provider_id) out.emAndamento += 1;
+    const s = cleaningState(statuses.get(r.id));
+    if (s === "concluida") out.concluidas += 1;
+    else if (s === "em_andamento") out.emAndamento += 1;
     else out.aguardando += 1;
   }
   return out;
+}
+
+const countPending = (tasks: TaskRow[]) => ({
+  total: tasks.length,
+  manutencao: tasks.filter((t) => t.category === "maintenance").length,
+  altaPrioridade: tasks.filter((t) => t.priority === "high").length,
+});
+
+// F9 (L2): os itens que formam os números do panorama. Recebe as MESMAS listas já classificadas em `loadPanorama`;
+// nada é recalculado por outra regra, então a soma dos itens sempre bate com o número.
+function buildDetalhes(a: {
+  names: Map<string, string>;
+  checkins: ResRow[];
+  checkouts: ResRow[];
+  atrasados: ResRow[];
+  naoIniciadas: ResRow[];
+  statuses: Map<string, CheckoutStatusRow>;
+  tasks: TaskRow[] | null;
+}): PanoramaDetalhes {
+  const item = (r: ResRow): SaidaItem => ({
+    reservationId: r.id,
+    imovelId: r.property_id,
+    imovel: a.names.get(r.property_id) ?? "(sem nome)",
+    saida: r.checkout_date,
+  });
+  const porData = (x: ResRow, y: ResRow) =>
+    x.checkout_date.localeCompare(y.checkout_date) || x.id.localeCompare(y.id);
+  const cortadas: string[] = [];
+  const lista = (nome: string, rows: ResRow[]) => {
+    if (rows.length > DETAIL_LIST_MAX) cortadas.push(nome);
+    return [...rows].sort(porData).slice(0, DETAIL_LIST_MAX);
+  };
+  const detalhes: PanoramaDetalhes = {
+    porImovel: [...a.names].map(([imovelId, imovel]) => {
+      const de = (rows: ResRow[]) => rows.filter((r) => r.property_id === imovelId);
+      return {
+        imovelId,
+        imovel,
+        checkins: de(a.checkins).length,
+        checkouts: de(a.checkouts).length,
+        limpezas: classifyCleanings(de(a.checkouts), a.statuses),
+        checkoutsAtrasados: de(a.atrasados).length,
+        limpezasNaoIniciadas: de(a.naoIniciadas).length,
+        pendenciasAbertas: a.tasks
+          ? countPending(a.tasks.filter((t) => t.property_id === imovelId))
+          : null,
+      };
+    }),
+    checkoutsAtrasados: lista("checkoutsAtrasados", a.atrasados).map(item),
+    limpezasNaoIniciadas: lista("limpezasNaoIniciadas", a.naoIniciadas).map(item),
+    limpezas: lista("limpezas", a.checkouts).map((r) => ({
+      ...item(r),
+      situacao: cleaningState(a.statuses.get(r.id)),
+    })),
+  };
+  return cortadas.length ? { ...detalhes, listasCortadas: cortadas } : detalhes;
 }
 
 export async function loadPanorama(args: {
@@ -167,6 +291,7 @@ export async function loadPanorama(args: {
   properties: Array<{ id: string; name: string }>;
   periodo: Periodo;
   today?: string;
+  detalhar?: boolean;
 }): Promise<Panorama> {
   const today = args.today ?? todayInSaoPaulo();
   const { de, ate } = periodWindow(args.periodo, today);
@@ -218,13 +343,15 @@ export async function loadPanorama(args: {
 
   const inWin = (d: string) => d >= de && d <= ate;
   const checkoutsJanela = reservas.filter((r) => inWin(r.checkout_date));
-  base.checkins = reservas.filter((r) => inWin(r.checkin_date)).length;
+  const checkinsJanela = reservas.filter((r) => inWin(r.checkin_date));
+  base.checkins = checkinsJanela.length;
   base.checkouts = checkoutsJanela.length;
 
   // baixa/prestador dos check-outs (janela + últimos 2 dias, para os alertas)
   const recentes = reservas.filter((r) => r.checkout_date >= lookback && r.checkout_date <= today);
   const alvo = [...new Map([...checkoutsJanela, ...recentes].map((r) => [r.id, r])).values()];
   const statuses = new Map<string, CheckoutStatusRow>();
+  let baixaLida = true;
   for (const part of chunk(
     alvo.map((r) => r.id),
     300,
@@ -235,6 +362,7 @@ export async function loadPanorama(args: {
       .eq("kind", "checkout")
       .in("reservation_id", part);
     if (error) {
+      baixaLida = false;
       lacunas.push("não consegui ler a baixa dos check-outs");
       break;
     }
@@ -243,19 +371,15 @@ export async function loadPanorama(args: {
   }
   base.limpezas = classifyCleanings(checkoutsJanela, statuses);
   base.ocupacaoGlobalPct = globalOccupancyPct(reservas, ids, de, ate);
-  base.alertas.checkoutsAtrasados = recentes.filter(
+  const atrasados = recentes.filter(
     (r) => r.checkout_date < today && !checkoutDone(statuses.get(r.id)),
-  ).length;
-  base.alertas.limpezasNaoIniciadas = recentes.filter((r) => {
-    const s = statuses.get(r.id);
-    return !checkoutDone(s) && !s?.assigned_provider_id;
-  }).length;
-
-  base.pendenciasAbertas = {
-    total: tasks.length,
-    manutencao: tasks.filter((t) => t.category === "maintenance").length,
-    altaPrioridade: tasks.filter((t) => t.priority === "high").length,
+  );
+  const naoIniciadas = recentes.filter((r) => cleaningState(statuses.get(r.id)) === "aguardando");
+  base.alertas = {
+    checkoutsAtrasados: atrasados.length,
+    limpezasNaoIniciadas: naoIniciadas.length,
   };
+  base.pendenciasAbertas = countPending(tasks);
   const porImovel = new Map<string, number>();
   for (const t of tasks)
     if (t.category === "maintenance" && t.property_id)
@@ -269,16 +393,57 @@ export async function loadPanorama(args: {
       abertas,
     }));
   if (reservas.length >= 3000) lacunas.push("muitas reservas: contagens podem estar truncadas");
+  // Falha de leitura nunca vira zero: o número que dependia dela sai como não confirmado.
+  if (resQ.error) {
+    base.checkins = null;
+    base.checkouts = null;
+    base.ocupacaoGlobalPct = null;
+  }
+  if (resQ.error || !baixaLida) {
+    base.limpezas = null;
+    base.alertas = null;
+  }
+  if (taskQ.error) {
+    base.pendenciasAbertas = null;
+    base.topManutencao = null;
+  }
+  if (args.detalhar) {
+    // Sem reservas ou sem a baixa, qualquer item seria palpite: `null` + a lacuna já registrada, nunca lista vazia.
+    base.detalhes =
+      resQ.error || !baixaLida
+        ? null
+        : buildDetalhes({
+            names,
+            checkins: checkinsJanela,
+            checkouts: checkoutsJanela,
+            atrasados,
+            naoIniciadas,
+            statuses,
+            tasks: taskQ.error ? null : tasks,
+          });
+  }
   return base;
 }
 
 // Linhas curtas para o contexto de cada turno (dados, não instruções).
 export function renderPanoramaLines(p: Panorama): string[] {
+  const NAO_LIDO = "não foi possível ler agora (não é zero)";
   const l = p.limpezas;
+  const pend = p.pendenciasAbertas;
+  const movimento =
+    p.checkins === null || p.checkouts === null
+      ? `check-ins e check-outs: ${NAO_LIDO}`
+      : `${p.checkins} check-in(s), ${p.checkouts} check-out(s)`;
+  const limpezas = l
+    ? `${l.aguardando} aguardando, ${l.emAndamento} em andamento, ${l.concluidas} concluída(s)`
+    : NAO_LIDO;
   const lines = [
-    `PANORAMA OPERACIONAL DE HOJE (${p.periodo.hoje}): ${p.imoveisAtivos} imóvel(is) ativo(s); ${p.checkins} check-in(s), ${p.checkouts} check-out(s); limpezas: ${l.aguardando} aguardando, ${l.emAndamento} em andamento, ${l.concluidas} concluída(s).`,
-    `Pendências abertas: ${p.pendenciasAbertas.total} (${p.pendenciasAbertas.manutencao} de manutenção, ${p.pendenciasAbertas.altaPrioridade} de alta prioridade).`,
+    `PANORAMA OPERACIONAL DE HOJE (${p.periodo.hoje}): ${p.imoveisAtivos} imóvel(is) ativo(s); ${movimento}; limpezas: ${limpezas}.`,
+    pend
+      ? `Pendências abertas: ${pend.total} (${pend.manutencao} de manutenção, ${pend.altaPrioridade} de alta prioridade).`
+      : `Pendências abertas: ${NAO_LIDO}.`,
   ];
+  if (!p.alertas) return [...lines, `Alertas imediatos: ${NAO_LIDO}.`];
   const alertas: string[] = [];
   if (p.alertas.checkoutsAtrasados)
     alertas.push(`${p.alertas.checkoutsAtrasados} check-out(s) atrasado(s) sem baixa`);
@@ -384,14 +549,22 @@ export function describeProperty(
   p: PropertyRow,
   occ: { noitesOcupadas: number; noitesNoPeriodo: number; taxaPct: number } | undefined,
   siblings: number,
+  livre?: { noitesBloqueadas: number; noitesLivres: number },
 ) {
+  const bloqueadas = livre?.noitesBloqueadas ?? 0;
   const status = !occ
     ? "sem dado de ocupação"
-    : occ.noitesOcupadas === 0
-      ? "livre no período"
-      : occ.noitesOcupadas >= occ.noitesNoPeriodo
-        ? "ocupado o período todo"
-        : "parcialmente ocupado";
+    : occ.noitesOcupadas >= occ.noitesNoPeriodo
+      ? "ocupado o período todo"
+      : bloqueadas >= occ.noitesNoPeriodo
+        ? "bloqueado o período todo"
+        : bloqueadas && livre?.noitesLivres === 0
+          ? "sem noite livre (reservas e bloqueio)"
+          : occ.noitesOcupadas > 0
+            ? "parcialmente ocupado"
+            : bloqueadas
+              ? "parcialmente bloqueado"
+              : "livre no período";
   return {
     id: p.id,
     nome: p.name ?? "(sem nome)",
@@ -406,6 +579,7 @@ export function describeProperty(
           noitesOcupadas: occ.noitesOcupadas,
           noitesNoPeriodo: occ.noitesNoPeriodo,
           taxaPct: occ.taxaPct,
+          ...(livre ?? {}),
         }
       : { situacao: status },
     emCondominio: Boolean(p.in_condominium),

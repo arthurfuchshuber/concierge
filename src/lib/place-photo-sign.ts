@@ -42,3 +42,18 @@ export function isValidPlacePhotoSig(name: string, sig: string | null): boolean 
   for (let i = 0; i < sig.length; i++) diff |= sig.charCodeAt(i) ^ expected.charCodeAt(i);
   return diff === 0;
 }
+
+const PLACE_PHOTO_ROUTE = "/api/public/place-photo?";
+
+/** Parâmetros da rota própria de fotos do Google, ou `null` se não for a rota exata com nome de foto no formato do Google. */
+export function placePhotoParams(v: string): URLSearchParams | null {
+  if (!v.startsWith(PLACE_PHOTO_ROUTE) || v.includes("#")) return null;
+  const q = new URLSearchParams(v.slice(PLACE_PHOTO_ROUTE.length));
+  return /^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(q.get("name") ?? "") ? q : null;
+}
+
+/** Rota de foto emitida por este servidor. Foto gravada passa a ser liberada pela rota pública e gasta a cota do Google. */
+export function isSignedPlacePhotoUrl(v: string): boolean {
+  const q = placePhotoParams(v);
+  return q !== null && isValidPlacePhotoSig(q.get("name") ?? "", q.get("sig"));
+}

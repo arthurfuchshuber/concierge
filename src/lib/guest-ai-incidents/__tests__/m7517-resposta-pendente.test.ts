@@ -9,7 +9,7 @@ import {
   recordReplyPending,
   type PendingReply,
 } from "@/lib/guest-ai-incidents/pending-reply.server";
-import { COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_REASON } from "@/lib/guest-ai/contingency";
+import { contingencyReason } from "@/lib/guest-ai/contingency";
 import { applyHandoffAlert } from "@/lib/handoff-alert";
 import { recordProblemTransfer } from "@/lib/guest-ai-incidents/problem-transfer.server";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
@@ -26,6 +26,9 @@ import {
   v6,
 } from "@/lib/guest-ai/__tests__/helpers/b23-chain";
 import { memoryDb as db, type Fail, type Row, type Tables } from "./helpers/memory-db";
+
+const CONTINGENCY_REASON = contingencyReason("review", false);
+const COMMERCIAL_CONTINGENCY_REASON = contingencyReason("time", true);
 
 const EVENTS = "ai_system_events";
 const CONVS = "property_chat_conversations";
@@ -534,7 +537,7 @@ describe("o que o turno entrega ao canal", () => {
   it("falha com pergunta de verdade é marcada; só cortesia, não", async () => {
     expect(await ask("generation_failed", { text: null })).toMatchObject({
       handoff: true,
-      handoffReason: CONTINGENCY_REASON,
+      handoffReason: contingencyReason("technical", false),
       handoffUrgency: "normal",
       replyFailed: true,
     });
