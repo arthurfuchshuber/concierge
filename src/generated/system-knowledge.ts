@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T15:59:16.974Z";
+export const GENERATED_AT = "2026-12-25T16:12:40.069Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2002,6 +2002,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-learning/silent.server.ts",
     "audience": [],
     "content_hash": "6d480b5b9cb3186ab16e91deaded4c0d"
+  },
+  {
+    "doc_key": "rule:CLOSURE_PROPOSALS_ON",
+    "kind": "rule",
+    "title": "Regra — CLOSURE_PROPOSALS_ON",
+    "content": "Propor em vez de fechar só vale junto com a tela que mostra a proposta: sem ela, o que a IA fecha hoje ficaria aberto\nsem ninguém ver. Até lá o leitor age como antes, com o mesmo texto de instrução.",
+    "source_path": "src/lib/guest-ai-incidents/closure-proposal.server.ts",
+    "audience": [],
+    "content_hash": "b4b602d0a511617677b2467aa60d9de5"
   },
   {
     "doc_key": "rule:clusterByProximity",
@@ -11002,6 +11011,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-decision.ts",
     "audience": [],
     "content_hash": "ac979de6a33beadb3736b020d2692335"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai-incidents/closure-proposal.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em closure-proposal.server.ts",
+    "content": "PROPOSTA DE ENCERRAMENTO (M7.5.17, etapa B, 25/12/2026) — na dúvida, a IA propõe e uma pessoa confirma.\n\nO leitor de ocorrências fecha sozinho o que está claro. Quando não cabe a ele fechar (dúvida, ocorrência grave que o\nhóspede diz resolvida, conversa assumida por uma pessoa), registra uma proposta. Ela não encerra nada: a equipe conclui\nou responde \"Ainda não\". Só eventos em `ai_system_events`, com ids e sem a fala do hóspede.\n\nA proposta vale para o que foi lido: fala nova do hóspede a invalida, e a recusa vale para aquela proposta. Nada expira\nfechando. Falha de leitura = desconhecido: não propõe, não mostra proposta e não conclui.",
+    "source_path": "src/lib/guest-ai-incidents/closure-proposal.server.ts",
+    "audience": [],
+    "content_hash": "0df9e532ca698ac8652c01b10f1f4137"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-incidents/closure.server.ts:0",

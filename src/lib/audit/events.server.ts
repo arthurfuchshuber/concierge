@@ -7,6 +7,7 @@
  * Política de privacidade do raciocínio: nunca gravamos chain-of-thought.
  * Somente motivo estruturado, classificação e evidências utilizadas.
  */
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type ActorType =
@@ -62,6 +63,12 @@ export type SystemEventInput = {
   correlationId?: string | null;
   result?: "success" | "failure" | "pending" | null;
 };
+
+/** Id estável de um evento que é ESTADO: o mesmo fato dá sempre o mesmo id, e a chave da tabela recusa a repetição. */
+export function eventIdOf(eventType: string, key: string): string {
+  const h = createHash("sha256").update(`${eventType}:${key}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
 
 /**
  * Grava um evento e diz se ficou gravado. Para quando o evento É o estado (conclusão de um chamado): `false` ⇒ o ato

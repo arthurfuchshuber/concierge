@@ -135,7 +135,7 @@ export async function loadCentralMessages(db: GuestAiDb, conversationIds: readon
   try {
     const { data, error } = await db
       .from("property_chat_messages")
-      .select("role, sender_type, channel, content, created_at, attachment_transcript")
+      .select("id, role, sender_type, channel, content, created_at, attachment_transcript")
       .in("conversation_id", [...conversationIds])
       .eq("is_internal_note", false)
       .order("created_at", { ascending: false })
@@ -146,7 +146,7 @@ export async function loadCentralMessages(db: GuestAiDb, conversationIds: readon
       const speaker = r.role === "user" && r.sender_type === "guest" ? "guest" : r.role === "assistant" && r.sender_type === "human" ? "team" : r.role === "assistant" && r.sender_type === "ai" ? "ai" : r.role === "assistant" && r.sender_type === "system" ? "system" : null;
       const text = String(r.content ?? "").trim() || String(r.attachment_transcript ?? "").trim();
       if (!speaker || !text || !r.created_at) continue;
-      out.push({ speaker, channel: String(r.channel ?? "guide_chat"), at: String(r.created_at), text });
+      out.push({ ...(typeof r.id === "string" ? { id: r.id } : {}), speaker, channel: String(r.channel ?? "guide_chat"), at: String(r.created_at), text });
     }
     return out;
   } catch {

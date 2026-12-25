@@ -8,9 +8,8 @@
  * Termina quando a equipe conclui o chamado, encerra a conversa depois dele, ou conclui a ocorrência do mesmo relato.
  * Nunca por prazo, saída do hóspede ou devolução. Transferências anteriores não são reconstruídas.
  */
-import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { recordSystemEvent, type SystemEventInput } from "@/lib/audit/events.server";
+import { eventIdOf, recordSystemEvent, type SystemEventInput } from "@/lib/audit/events.server";
 import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import { CASE_CONCLUDED_EVENT, CASE_ENTITY, closedSince } from "./store.server";
 
@@ -30,10 +29,8 @@ export interface ProblemTransfer {
 }
 
 /** Identidade do problema: a mesma mensagem de origem dá sempre o mesmo id, e a chave da tabela recusa a repetição. */
-export function problemIdOf(messageId: string): string {
-  const h = createHash("sha256").update(`${PROBLEM_TRANSFERRED_EVENT}:${messageId}`).digest("hex");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}
+export const problemIdOf = (messageId: string): string =>
+  eventIdOf(PROBLEM_TRANSFERRED_EVENT, messageId);
 
 /** Grava o problema. `false` = não ficou registrado e tudo segue como antes desta etapa. Nunca lança. */
 export async function recordProblemTransfer(

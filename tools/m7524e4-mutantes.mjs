@@ -18,9 +18,9 @@ const MUTANTS = [
   ],
   [
     "D-02 id aleatório a cada gravação",
-    P,
-    "`${PROBLEM_TRANSFERRED_EVENT}:${messageId}`",
-    "`${Math.random()}:${messageId}`",
+    E,
+    "`${eventType}:${key}`",
+    "`${Math.random()}:${key}`",
   ],
   [
     "D-03 repetição conta como falha",
