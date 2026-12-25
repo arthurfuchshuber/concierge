@@ -710,12 +710,13 @@ async function finishTurn(p: {
   const other = await answerAlreadyStored({ db, threadId, userId, messageId: p.userMessageId });
   if (other && !other.failed) return other.answer;
   const nowIso = new Date().toISOString();
+  const pendingAction = p.pendingAction ? { ...p.pendingAction, actionId: crypto.randomUUID() } : null;
   const assistantRow = {
     thread_id: threadId,
     user_id: userId,
     role: "assistant",
     content: p.answer,
-    meta: { sources: p.sources, pendingAction: p.pendingAction, ...p.meta },
+    meta: { sources: p.sources, pendingAction, ...p.meta },
   };
   let userMessageId = p.userMessageId;
   let answerId: string | null = null;
@@ -739,7 +740,7 @@ async function finishTurn(p: {
     answerId = list.find((r) => r.role === "assistant")?.id ?? null;
   }
   await db.from("assistant_threads").update({ updated_at: nowIso }).eq("id", threadId);
-  if (p.pendingAction) {
+  if (pendingAction) {
     // M7.5.10: gravador central (service role; a sessão da pessoa não tem INSERT em `audit_logs`).
     // Interface estreita (Pilar 3.2 (d)): `p.userId` = `params.userId` do turno, que vem do servidor
     // (`context.userId` da server function ou `sub` do token validado na rota de streaming).
@@ -748,7 +749,7 @@ async function finishTurn(p: {
       action: "assistant_action_prepared",
       table_name: "assistant_thread",
       record_id: threadId,
-      metadata: { kind: p.pendingAction.action.kind },
+      metadata: { kind: pendingAction.action.kind, action_id: pendingAction.actionId },
     });
   }
 
@@ -775,7 +776,7 @@ async function finishTurn(p: {
       content: p.answer,
       createdAt: nowIso,
       sources: p.sources,
-      pendingAction: p.pendingAction,
+      pendingAction,
     },
   };
 }
