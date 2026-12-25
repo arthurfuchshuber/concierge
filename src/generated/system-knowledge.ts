@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T19:08:26.439Z";
+export const GENERATED_AT = "2026-12-25T19:30:54.576Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5847,6 +5847,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "94d31cc64b37acb6779837f723f04b42"
   },
   {
+    "doc_key": "rule:OPS_READER_TAIL_MS",
+    "kind": "rule",
+    "title": "Regra — OPS_READER_TAIL_MS",
+    "content": "M7.1-OPS-01 (2a): folga depois da leitura de reserva, para a política gravar e o registro de \"não avançou\"\n(`OPS_NO_ADVANCE_MAX_MS`) terminar antes de a contingência do canal assumir.",
+    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
+    "audience": [],
+    "content_hash": "98194e575f46f8087e23705c87d4d73e"
+  },
+  {
     "doc_key": "rule:OPS_RPC_FUNCTIONS",
     "kind": "rule",
     "title": "Regra — OPS_RPC_FUNCTIONS",
@@ -5854,6 +5863,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/client.server.ts",
     "audience": [],
     "content_hash": "82b21e214fe0d7dccc5f4840f024cd90"
+  },
+  {
+    "doc_key": "rule:opsReaderBudgetMs",
+    "kind": "rule",
+    "title": "Regra — opsReaderBudgetMs",
+    "content": "M7.1-OPS-01 (2a): prazo do leitor de reserva (pura). É PRÓPRIO: não desconta o que a geração gastou nem herda o\ncancelamento dela. O único limite externo é a vida da requisição (o mesmo teto que aciona a contingência). No turno\nlongo a reserva cabe inteira depois do prazo da geração; no curto (26 s de 30 s) não há folga além dele.",
+    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
+    "audience": [],
+    "content_hash": "63ddf6d17ebe640eb30659ed21acdd38"
   },
   {
     "doc_key": "rule:optimisticRef",
@@ -7200,10 +7218,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:readOpsSignals",
     "kind": "rule",
     "title": "Regra — readOpsSignals",
-    "content": "Extrai os sinais operacionais do turno corrente e diz POR QUE não houve sinal (auditoria). Nunca lança.\nO prazo da chamada é o menor entre o do extrator (8 s), o que resta da geração e o teto do Gateway.",
+    "content": "Extrai os sinais operacionais do turno corrente e diz POR QUE não houve sinal (auditoria). Nunca lança.\nO prazo da chamada é o menor entre o do extrator (8 s), o que resta do prazo do leitor e o teto do Gateway.",
     "source_path": "src/lib/guest-ai/turn/ops-extractor.server.ts",
     "audience": [],
-    "content_hash": "b3b40bd696b38156b2c14fc149c35787"
+    "content_hash": "ad7b772316dde89761d922a833c8c633"
   },
   {
     "doc_key": "rule:readPayoutSummary",
@@ -12633,7 +12651,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10437",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10489",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -12642,7 +12660,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10743",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10795",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -12651,7 +12669,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11032",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11084",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -12660,7 +12678,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "33408e9223f99259481919fac21fbdc8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9303",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9355",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -12669,7 +12687,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9797",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9849",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -12726,10 +12744,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/turn/ops-extractor.server.ts:0",
     "kind": "rule",
     "title": "Regra em ops-extractor.server.ts",
-    "content": "BASTIDORES · extrator dos sinais operacionais (08/11/2026).\n\nPor que existe: até aqui os sinais das ações nos cards (marco de entrada/saída e previsão de horário) só\nnasciam da MESMA chamada que escreve a resposta ao hóspede. Quando essa chamada estourava o prazo (Titular\nlento com o contexto inteiro da estadia), a leitura de \"vamos sair por volta das 9:00\" se perdia junto e nada\nacontecia no card. Em produção: zero ações desde a criação da tabela de auditoria.\n\nAgora os bastidores são um trabalho PRÓPRIO, ligado à mesma geração mas independente dela:\n - modelo Reserva (`google/gemini-3.8-flash`), rápido e barato, com raciocínio `low`;\n - contexto mínimo: só as últimas mensagens da conversa (texto varrido pelo `SECRET_SCRUBBER`), datas da\n reserva, fase, \"agora\" no fuso do imóvel e, do dossiê, SÓ o procedimento de chegada cadastrado pela equipe\n (sem senha nem código, M7.5.25) — nada de anúncio, reviews ou credenciais;\n - roda em paralelo com a resposta e NÃO depende dela dar certo;\n - devolve só o formato que a política determinística já conhece (`hospitalityMilestone`, `milestoneQuote`,\n `guestEtas`). Quem decide se algo acontece continua sendo `ops/policy.ts` (evidência do hóspede no turno\n corrente, trecho literal, datas e limites oficiais) — na dúvida, recusa. Se houve ENTRADA, quem julga é a IA.\n\nNunca lança: qualquer falha (prazo, rede, JSON inválido, orçamento) vira `null` (sem sinal).",
+    "content": "BASTIDORES · extrator dos sinais operacionais (08/11/2026).\n\nPor que existe: até aqui os sinais das ações nos cards (marco de entrada/saída e previsão de horário) só\nnasciam da MESMA chamada que escreve a resposta ao hóspede. Quando essa chamada estourava o prazo (Titular\nlento com o contexto inteiro da estadia), a leitura de \"vamos sair por volta das 9:00\" se perdia junto e nada\nacontecia no card. Em produção: zero ações desde a criação da tabela de auditoria.\n\nDesde 11/11/2026 (\"uma cabeça só\") a fonte é a decisão validada da resposta; este leitor é a RESERVA, chamada quando\na resposta não produziu decisão. É um trabalho PRÓPRIO, ligado à mesma geração mas independente dela:\n - modelo Reserva (`google/gemini-3.8-flash`), rápido e barato, com raciocínio `low`;\n - contexto mínimo: só as últimas mensagens da conversa (texto varrido pelo `SECRET_SCRUBBER`), datas da\n reserva, fase, \"agora\" no fuso do imóvel e, do dossiê, SÓ o procedimento de chegada cadastrado pela equipe\n (sem senha nem código, M7.5.25) — nada de anúncio, reviews ou credenciais;\n - roda depois da resposta falhar, com prazo e cancelamento próprios (M7.1-OPS-01, 2a): o tempo que a geração gastou\n não é descontado dele, só o que resta da requisição;\n - devolve só o formato que a política determinística já conhece (`hospitalityMilestone`, `milestoneQuote`,\n `guestEtas`). Quem decide se algo acontece continua sendo `ops/policy.ts` (evidência do hóspede no turno\n corrente, trecho literal, datas e limites oficiais) — na dúvida, recusa. Se houve ENTRADA, quem julga é a IA.…",
     "source_path": "src/lib/guest-ai/turn/ops-extractor.server.ts",
     "audience": [],
-    "content_hash": "ffbfb1ca66eb3a89483a4746021dde82"
+    "content_hash": "b9645327fdbf707415224d4f547b36d4"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn/presence-reader.server.ts:0",

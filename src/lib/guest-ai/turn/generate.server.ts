@@ -86,6 +86,8 @@ import {
   readerReasonFor,
   arrivalStepsFrom,
   readOpsSignals,
+  OPS_EXTRACTOR_MIN_MS,
+  OPS_EXTRACTOR_TIMEOUT_MS,
   type OpsExtractorInput,
   type OpsReaderReason,
   type OpsReading,
@@ -446,6 +448,22 @@ export function turnTimings(p: { longTurn: boolean }): {
     retryMinMs: AUTONOMOUS_RETRY_MIN_MS,
     timeoutRetryEffort: "low",
   };
+}
+
+/**
+ * M7.1-OPS-01 (2a): folga depois da leitura de reserva, para a política gravar e o registro de "não avançou"
+ * (`OPS_NO_ADVANCE_MAX_MS`) terminar antes de a contingência do canal assumir.
+ */
+export const OPS_READER_TAIL_MS = 4_000;
+
+/**
+ * M7.1-OPS-01 (2a): prazo do leitor de reserva (pura). É PRÓPRIO: não desconta o que a geração gastou nem herda o
+ * cancelamento dela. O único limite externo é a vida da requisição (o mesmo teto que aciona a contingência). No turno
+ * longo a reserva cabe inteira depois do prazo da geração; no curto (26 s de 30 s) não há folga além dele.
+ */
+export function opsReaderBudgetMs(p: { longTurn: boolean; elapsedMs: number }): number {
+  const ceiling = p.longTurn ? LONG_TURN.fallbackMs - OPS_READER_TAIL_MS : AUTONOMOUS_DEADLINE_MS;
+  return Math.max(0, Math.min(OPS_EXTRACTOR_TIMEOUT_MS, ceiling - p.elapsedMs));
 }
 
 /** Novas tentativas corretivas depois de uma recusa (a 1ª tentativa não conta). */
@@ -865,13 +883,14 @@ export async function generateGuestAiTurn(
     let noAdvanceReason: OpsRefusalCode | null = null;
     let readerRan = false;
     let opsEvaluated = false;
-    const trackOps = async (i: OpsRunInput): Promise<void> => {
+    const trackOps = async (i: OpsRunInput): Promise<string | undefined> => {
       const r = (await opsRun(i)) as { status?: string } | undefined;
       if (r?.status === "done") opsEvaluated = true;
+      return r?.status;
     };
     // LEITOR DE RESERVA (11/11/2026, "uma cabeça só"): só roda quando a resposta NÃO produziu decisão validada
-    // (prazo, erro, saída inválida, bloqueio). Devolve se algum sinal chegou à política.
-    const READER_MIN_MS = 3_000;
+    // (prazo, erro, saída inválida, bloqueio). M7.1-OPS-01 (2a): prazo e cancelamento PRÓPRIOS, para que uma geração
+    // que gastou o tempo inteiro não leve junto o "já saímos" do hóspede. Continua dentro da mesma requisição.
     const runReaderFallback = async (): Promise<void> => {
       if (!opsPhase || !history || history.status !== "available") return;
       if (opsPhase !== "pre_stay" && opsPhase !== "in_stay" && opsPhase !== "post_checkout") return;
@@ -892,12 +911,32 @@ export async function generateGuestAiTurn(
           console.error("[ia-turno] travas determinísticas falharam");
         }
       };
-      if (controller.signal.aborted || remainingMs() < READER_MIN_MS) {
+      const readerStarted = now();
+      const budgetMs = opsReaderBudgetMs({ longTurn: deps.longTurn === true, elapsedMs: readerStarted - started });
+      if (budgetMs < OPS_EXTRACTOR_MIN_MS) {
         noAdvanceReason = "reader_deadline";
         await deterministicOnly();
         return;
       }
+      const readerController = new AbortController();
+      const cancelReaderTimer = schedule(() => readerController.abort(), budgetMs);
+      // Mensagem posterior prevalece: o turno da mais nova lê as duas falas juntas. Uma leitura antiga, que não viu a
+      // correção, nunca grava por cima, qualquer que seja a ordem em que as leituras terminem. Dúvida ⇒ segue.
+      const supersededByGuest = async (): Promise<boolean> => {
+        const newerMessage = deps.checkNewerGuestMessage
+          ? await deps.checkNewerGuestMessage(turn, db).catch(() => "unknown" as const)
+          : await hasNewerGuestMessage(turn, {
+              db: abortableDb(db, readerController.signal),
+              signal: readerController.signal,
+            }).catch(() => "unknown" as const);
+        return newerMessage === "newer";
+      };
       try {
+        if (await supersededByGuest()) {
+          noAdvanceReason = "reader_newer_message";
+          await deterministicOnly();
+          return;
+        }
         const reading = await readOps({
           history,
           phase: opsPhase,
@@ -910,8 +949,8 @@ export async function generateGuestAiTurn(
           cost: claimed
             ? { origin: "guest_reply.ops_signals", turnId: claimed.suggestionId }
             : { origin: "guest_reply.ops_signals", conversationId: turn.conversationId, messageId: turn.messageId },
-          remainingMs,
-          signal: controller.signal,
+          remainingMs: () => Math.max(0, budgetMs - (now() - readerStarted)),
+          signal: readerController.signal,
         });
         const signals = reading.signals;
         if (!signals) {
@@ -920,7 +959,12 @@ export async function generateGuestAiTurn(
           return;
         }
         if (!hasOpsSignal(signals)) noAdvanceReason = reading.reason ?? "reader_no_signal";
-        await trackOps({
+        else if (await supersededByGuest()) {
+          noAdvanceReason = "reader_newer_message";
+          await deterministicOnly();
+          return;
+        }
+        const status = await trackOps({
           turn,
           decision: signals,
           history,
@@ -928,8 +972,12 @@ export async function generateGuestAiTurn(
           timezone: opsTimezone,
           suggestionId: claimed?.suggestionId ?? null,
         });
+        // havia fato lido e a gravação falhou: a auditoria diz isso, nunca "sem sinal"
+        if (status === "error" && hasOpsSignal(signals)) noAdvanceReason = "reader_write_failed";
       } catch {
         console.error("[ia-turno] leitor de reserva falhou");
+      } finally {
+        cancelReaderTimer();
       }
     };
     const loadVision = async (): Promise<TurnVisionInput> => {
