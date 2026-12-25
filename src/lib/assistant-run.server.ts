@@ -138,7 +138,7 @@ export async function runAssistantTurn(params: {
   const trace = new TurnTrace();
   const db = params.supabase as unknown as AnyClient;
   // F6: conta do turno, para marcar as mensagens novas e delimitar o que pode ser relembrado.
-  const { memoryAccount, accountStamp, recallable, countStored, visibleHistory, memoryBlock, buildMemoryTool } = await import(
+  const { memoryAccount, accountStamp, recallable, countStored, visibleHistory, memoryBlock, buildMemoryTool, withRecalledReach } = await import(
     "@/lib/assistant/conversation-memory"
   );
   const account = memoryAccount(db, userId);
@@ -436,7 +436,7 @@ export async function runAssistantTurn(params: {
         const value = normalizeToolResult(out.value);
         // Só ferramenta longa que TERMINOU empurra o prazo; a que estourou não ganha extensão.
         if (!out.timedOut) turnBudget.noteTool(t.name, t0, Date.now());
-        const scope = out.timedOut ? null : toolScope(t.name, args, value, propertyIds);
+        const scope = out.timedOut ? null : withRecalledReach(toolScope(t.name, args, value, propertyIds), value);
         trace.tool({
           ...(scope ? { scope } : {}),
           name: t.name,

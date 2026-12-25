@@ -4,7 +4,7 @@
 export interface ToolScope {
   // Quantos imóveis a consulta citou. `null` = a leitura não lista imóveis (ex.: totais da carteira), nunca "nenhum".
   properties: number | null;
-  // Amostra: até 20 dos ids contados acima.
+  // Amostra: até 20 dos ids contados acima. Na releitura da conversa, todos os das respostas relidas.
   propertyIds: string[];
   from: string | null;
   to: string | null;

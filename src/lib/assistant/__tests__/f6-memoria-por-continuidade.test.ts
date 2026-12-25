@@ -9,6 +9,7 @@ import {
   recallable,
   recallConversation,
   visibleHistory,
+  withRecalledReach,
   type MemoryAccount,
   type MemoryRow,
 } from "@/lib/assistant/conversation-memory";
@@ -436,7 +437,7 @@ describe("F6 · validade lê o alcance real do rastro", () => {
     expect(answerWithinReach("assistant", m, ["p2"])).toBe(false);
     expect(answerWithinReach("assistant", m, ["p1"])).toBe(true);
   });
-  it("leitura cortada volta como parcial, e releitura da conversa fica incompleta", () => {
+  it("leitura cortada volta como parcial, e releitura sem alcance herdado fica incompleta", () => {
     expect(provenanceOf(meta("reservas_do_imovel", { truncado: true })).consultas).toEqual([
       { ferramenta: "reservas_do_imovel", resultado: "parcial" },
     ]);
@@ -448,5 +449,38 @@ describe("F6 · validade lê o alcance real do rastro", () => {
       },
     };
     expect(provenanceOf(memory).registro).toBe("incompleto");
+  });
+
+  // Parecer de 25/12: a resposta apoiada na lembrança herda os imóveis e a completude do que foi relido.
+  const relied = async (...tools: unknown[]) => {
+    const rows = tools.map((t, i) =>
+      msg(2 * i + 2, { meta: { account: "a1", ...(t ? { turn: { tools: t } } : {}) } }),
+    );
+    const page = await recall([msg(1), ...rows], { propertyIds: ids });
+    expect(JSON.stringify(page)).not.toMatch(/"p[12]"/);
+    const name = "relembrar_conversa";
+    const scope = withRecalledReach(toolScope(name, { cursor: null }, page, ids), page);
+    return { turn: { tools: [{ name, scope }] } };
+  };
+  const dossie = (id: string) => [
+    { name: "consultar_dossie", scope: toolScope("consultar_dossie", { imovel_id: id }, {}, ids) },
+  ];
+  it("releitura toda completa: a resposta nova fica completa, com a união dos imóveis", async () => {
+    const m = await relied(dossie("p1"), dossie("p2"), []);
+    expect(provenanceOf(m)).toMatchObject({ registro: "completo", propertyIds: ["p2", "p1"] });
+  });
+  it("uma antiga sem registro deixa o conjunto incompleto, sem perder os imóveis conhecidos", async () => {
+    const m = await relied(dossie("p1"), null);
+    expect(provenanceOf(m)).toMatchObject({ registro: "incompleto", propertyIds: ["p1"] });
+  });
+  it("imóvel lembrado que sai do alcance depois retém também a resposta nova", async () => {
+    const m = await relied(dossie("p1"), dossie("p2"));
+    expect(answerWithinReach("assistant", m, ids)).toBe(true);
+    expect(answerWithinReach("assistant", m, ["p1"])).toBe(false);
+    // a resposta retida não voltou: não empresta imóvel nem completude
+    const page = await recall([msg(2, { meta: { account: "a1", ...m } })], { propertyIds: ["p1"] });
+    expect(page.mensagens[0]).toMatchObject({ resposta_retida: true });
+    const next = withRecalledReach(toolScope("relembrar_conversa", {}, page, ids), page);
+    expect(next).toMatchObject({ propertyIds: [], properties: 0 });
   });
 });
