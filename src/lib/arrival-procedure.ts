@@ -60,7 +60,7 @@ export function assertArrivalProcedurePairSafe(value: string | null | undefined,
 export const ARRIVAL_PROCEDURE_ROW = /(^|:)procedimento_de_chegada$/;
 
 type PairRow = { value?: string | null; note?: string | null } | null;
-type UpdateQuery = PromiseLike<{ error: unknown }> & { eq: (a: string, b: string) => UpdateQuery; is: (a: string, b: null) => UpdateQuery };
+type UpdateQuery = PromiseLike<{ error: unknown; data?: unknown }> & { eq: (a: string, b: string) => UpdateQuery; is: (a: string, b: null) => UpdateQuery; select: (c: string) => UpdateQuery };
 // Cliente mínimo (só o que a rotina usa), para poder testar sem banco.
 type PairClient = {
   from: (t: string) => {
@@ -97,23 +97,26 @@ export async function savePairChecked(
   else assertArrivalProcedurePairSafe(before?.value ?? null, next);
   const written = next.trim() || null;
   await write({ [field]: written });
-  const rollback = async (): Promise<void> => {
+  // Devolve true só se alguma linha foi de fato restaurada; false = outra edição mudou o campo e foi preservada.
+  const rollback = async (): Promise<boolean> => {
     let q = c.from("property_playbook_entries").update({ [field]: before?.[field] ?? null }).eq("property_id", propertyId).eq("field_key", rowId);
     q = written === null ? q.is(field, null) : q.eq(field, written);
-    const { error } = await q;
-    if (error) throw new Error("Não conseguimos desfazer o trecho recusado do procedimento de chegada. Peça apoio antes de continuar.");
+    const { error, data } = await q.select("field_key");
+    if (error || !Array.isArray(data)) throw new Error("Não conseguimos desfazer o trecho recusado do procedimento de chegada. Peça apoio antes de continuar.");
+    return data.length > 0;
   };
+  const preserved = new Error("O trecho recusado não foi desfeito porque outra edição já o alterou (a edição mais nova foi mantida). Confira o procedimento de chegada.");
   let after: PairRow;
   try {
     after = await readRow();
   } catch {
-    await rollback();
+    if (!(await rollback())) throw preserved;
     throw new Error("Não conseguimos conferir o procedimento de chegada depois de salvar. O trecho foi desfeito; tente de novo.");
   }
   try {
     assertArrivalProcedurePairSafe(after?.value ?? null, after?.note ?? null);
   } catch (e) {
-    await rollback();
+    if (!(await rollback())) throw preserved;
     throw e;
   }
 }

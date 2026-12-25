@@ -94,10 +94,12 @@ describe("M7.1-CREDS-01 passo 1: procedimento de chegada", () => {
             const q: any = {
               eq: (a: string, b: string) => { if (a === "value" || a === "note") conds.push([a, b]); return q; },
               is: (a: string, b: null) => { conds.push([a, b]); return q; },
-              then: (res: (x: { error: null }) => unknown) => {
+              select: () => q,
+              then: (res: (x: { error: null; data: unknown[] }) => unknown) => {
                 const row = st.row ?? { value: null, note: null };
-                if (conds.every(([k, val]) => (row as Record<string, string | null>)[k] === val)) st.row = { ...row, ...v };
-                return Promise.resolve({ error: null }).then(res);
+                const hit = conds.every(([k, val]) => (row as Record<string, string | null>)[k] === val);
+                if (hit) st.row = { ...row, ...v };
+                return Promise.resolve({ error: null, data: hit ? [{ field_key: "x" }] : [] }).then(res);
               },
             };
             return q;
@@ -157,7 +159,8 @@ describe("M7.1-CREDS-01 passo 1: procedimento de chegada", () => {
             const q: any = {
               eq: (a: string, b: string) => { if (a === "value" || a === "note") conds.push([a, b]); return q; },
               is: (a: string, b: null) => { conds.push([a, b]); return q; },
-              then: (res: (x: { error: null }) => unknown) => { if (conds.every(([k, val]) => (st.row as Record<string, string | null>)[k] === val)) st.row = { ...st.row, ...v }; return Promise.resolve({ error: null }).then(res); },
+              select: () => q,
+              then: (res: (x: { error: null; data: unknown[] }) => unknown) => { const hit = conds.every(([k, val]) => (st.row as Record<string, string | null>)[k] === val); if (hit) st.row = { ...st.row, ...v }; return Promise.resolve({ error: null, data: hit ? [{}] : [] }).then(res); },
             };
             return q;
           },
@@ -178,7 +181,7 @@ describe("M7.1-CREDS-01 passo 1: procedimento de chegada", () => {
         f.st.row = { ...f.st.row!, ...patch, note: "1234" }; // a outra gravação deixa o par inválido…
         f.st.row = { ...f.st.row, value: "Senha:" }; // …e alguém edita o valor antes da devolução
       };
-      await expect(savePairChecked(f.client, "p", "f:procedimento_de_chegada", "value", "Senha", f.write)).rejects.toThrow();
+      await expect(savePairChecked(f.client, "p", "f:procedimento_de_chegada", "value", "Senha", f.write)).rejects.toThrow(/não foi desfeito porque outra edição/);
       expect(f.st.row!.value).toBe("Senha:");
     });
 
@@ -203,7 +206,7 @@ describe("M7.1-CREDS-01 passo 1: procedimento de chegada", () => {
     it("se não for possível devolver o trecho recusado, avisa em vez de calar", async () => {
       const f = fake({ value: null, note: "Apto 22" });
       f.write = async (patch: Partial<Row>) => { f.st.row = { ...f.st.row!, ...patch, note: "1234" }; };
-      const qBad: any = { eq: () => qBad, is: () => qBad, then: (r: (x: { error: unknown }) => unknown) => Promise.resolve({ error: { message: "x" } }).then(r) };
+      const qBad: any = { eq: () => qBad, is: () => qBad, select: () => qBad, then: (r: (x: { error: unknown }) => unknown) => Promise.resolve({ error: { message: "x" } }).then(r) };
       const bad = { from: () => ({ ...f.client.from(), update: () => qBad }) };
       await expect(savePairChecked(bad, "p", "f:procedimento_de_chegada", "value", "Senha", f.write)).rejects.toThrow(/desfazer/);
     });
@@ -233,6 +236,16 @@ describe("M7.1-CREDS-01 passo 1: procedimento de chegada", () => {
     expect(ARRIVAL_PROCEDURE_ROW.test("f:instrucoes_da_porta")).toBe(false);
   });
 
+  it("o caminho de produção do turno passa pelo composer que retém (não é só o padrão NO_COMPOSER do orquestrador)", () => {
+    const gen = readFileSync("src/lib/guest-ai/turn/generate.server.ts", "utf8");
+    const chain = readFileSync("src/lib/guest-ai/turn-chain.ts", "utf8");
+    expect(gen).toMatch(/import \{[^}]*runTurnChain[^}]*\} from "@\/lib\/guest-ai\/turn-chain"/);
+    expect(gen).toMatch(/await runTurnChain\(/);
+    expect(chain).toMatch(/composeTurnPrompt\(/);
+    // o Dossiê chega ao modelo só pelo bloco <dossies> do composer (nenhuma outra montagem de prompt lê as entradas do Dossiê)
+    const other = ["turn/generate.server.ts", "turn/generator.server.ts", "turn-chain.ts"].map((f) => readFileSync(`src/lib/guest-ai/${f}`, "utf8")).join("\n");
+    expect(other).not.toMatch(/nota_do_anfitriao/);
+  });
   it("o composer retém o procedimento cujo par valor+nota tem segredo (dado antigo ou gravação alternativa)", () => {
     const c = readFileSync("src/lib/guest-ai/composer.ts", "utf8");
     expect(c).toMatch(/ARRIVAL_PROCEDURE_ROW\.test\(e\.id\) && arrivalProcedurePairProblem\(e\.value, e\.note\) !== null/);
