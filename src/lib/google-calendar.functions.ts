@@ -14,6 +14,11 @@ export const getMyGoogleCalendarStatus = createServerFn({ method: "GET" })
   .handler(async ({ data, context }): Promise<GcalStatus> => {
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const ownerId = await resolveAuthorizedAccountOwnerId(context.supabase, context.userId, data.ownerId);
+    // A agenda é a conexão pessoal de quem conectou: ver a de outra pessoa exige acesso de leitura a Integrações.
+    if (ownerId !== context.userId) {
+      const { enforce } = await import("@/lib/permissions/permission.enforce.server");
+      await enforce(context.userId, "integracoes.read", {});
+    }
     const { getConnectionKeyForUser } = await import("@/lib/app-user-connections.server");
     const { CONNECTOR_ID, fetchCalendars } = await import("@/lib/google-calendar.server");
     const { rawKeeper } = await import("@/lib/integration-raw.server");
