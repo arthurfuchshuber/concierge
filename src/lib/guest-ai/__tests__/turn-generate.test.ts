@@ -1663,3 +1663,42 @@ describe("M7.6.4-F1 · monetary_unauthorized no orquestrador real (generate.serv
     expect(p.calls).toBe(1);
   });
 });
+
+describe("M7.1-CREDS-04 (etapa B) · retomada depois da resposta parcial", () => {
+  // nossa resposta parcial, "Ok" do hóspede; a releitura do silêncio, quando consultada, manda calar
+  const run = async (over: Record<string, unknown> = {}) => {
+    const prompts: string[] = [];
+    const p = {
+      ...fakeProvider(okJson({})),
+      async complete(r: ProviderRequest) {
+        prompts.push(r.messages.map((m) => llmMessageText(m.content)).join("\n"));
+        return prompts.length === 1 ? okJson(v6()) : okJson({ decisao: "calar", motivo: "x" });
+      },
+    };
+    const loadHistory = async () => history("Ok", [{ sender_type: "ai", content: "A vaga é a 14." }]);
+    const r = await generateGuestAiTurn({ ...REQ, ...over }, deps(p as never, { ports: ports({ loadHistory }) }));
+    const silenced = (r as { result?: { bareAckWithoutQuestion?: boolean } }).result?.bareAckWithoutQuestion;
+    return { prompts, silenced };
+  };
+  it("a IA recebe os tipos que voltaram, sem valor, e o 'Ok' antigo não a cala", async () => {
+    const r = await run({ credentialsReturned: ["lock"] });
+    expect(r.prompts).toHaveLength(1);
+    expect(r.prompts[0]).toContain("ctx:credenciais_de_volta_ao_cadastro");
+    expect(r.prompts[0]).toMatch(/"tipos":\s*\["lock"\]/);
+    expect(r.silenced).toBe(false);
+  });
+  it("turno normal: nenhum fato novo e a releitura do silêncio como sempre", async () => {
+    const r = await run();
+    expect(r.prompts).toHaveLength(2);
+    expect(r.prompts.join()).not.toContain("credenciais_de_volta");
+    expect(r.silenced).toBe(true);
+  });
+  it("um problema relatado aparece no resultado, com ou sem encaminhamento", async () => {
+    const reported = async (intents: string[]) => {
+      const r = await generateGuestAiTurn(REQ, deps(fakeProvider(okJson(v6({ intents })))));
+      return (r as { result?: { problemReported?: boolean } }).result?.problemReported;
+    };
+    expect(await reported(["informational_query"])).toBe(false);
+    expect(await reported(["informational_query", "problem_report"])).toBe(true);
+  });
+});

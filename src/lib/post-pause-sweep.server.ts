@@ -68,11 +68,11 @@ const ms = (v: string | null | undefined): number | null => {
   return Number.isFinite(t) ? t : null;
 };
 
-const isGuest = (m: SweepMessage) => m.role === "user" && m.sender_type === "guest";
+export const isGuest = (m: SweepMessage) => m.role === "user" && m.sender_type === "guest";
 const isHuman = (m: SweepMessage) => m.sender_type === "human" && m.role === "assistant";
 
 /** Mensagens visíveis em ordem (nota interna fora); empate de horário resolvido pelo id. */
-function visibleInOrder(messages: readonly SweepMessage[]): Array<{ m: SweepMessage; t: number }> {
+export function visibleInOrder(messages: readonly SweepMessage[]): Array<{ m: SweepMessage; t: number }> {
   return messages
     .filter((m) => m.is_internal_note !== true && m.sender_type !== "internal_note")
     .map((m) => ({ m, t: ms(m.created_at) }))
@@ -205,7 +205,7 @@ export async function resumeConversation(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: any,
   c: ResumableConversation,
-  plan: { triggerId: string; triggerCreatedAt: string; discardBefore: string },
+  plan: { triggerId: string; triggerCreatedAt: string; discardBefore: string; credentialResumeOf?: string },
   deps: SweepDeps,
   claim?: () => Promise<boolean>,
 ): Promise<boolean> {
@@ -256,6 +256,7 @@ export async function resumeConversation(
         guestName: c.guest_name,
         guestMessage: (trig as { content?: string | null }).content ?? "",
         ...(c.status === "needs_human" ? { awaitingTeam: true as const } : {}),
+        ...(plan.credentialResumeOf ? { credentialResumeOf: plan.credentialResumeOf } : {}),
       },
       deps.env,
     );
@@ -272,6 +273,7 @@ export async function resumeConversation(
     propertyName: ((prop as { name?: string | null }).name ?? "") as string,
     guestMessageId: plan.triggerId,
     guestCreatedAt: plan.triggerCreatedAt,
+    ...(plan.credentialResumeOf ? { credentialResumeOf: plan.credentialResumeOf } : {}),
   };
   // mesmo disparo do webhook (17/11/2026): turno em requisição própria, com o prazo longo; falhou ⇒ roda aqui
   const run =
