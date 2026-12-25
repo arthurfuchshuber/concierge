@@ -26,6 +26,7 @@ const h = vi.hoisted(() => ({
   guestPush: [] as string[],
   airbnb: [] as unknown[],
   gate: null as null | (() => Promise<void>),
+  pushGate: null as null | (() => Promise<void>),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -126,7 +127,10 @@ vi.mock("@/lib/handoff.server", async (orig) => ({
   sendHandoffPush: async () => (h.teamPush++, { sent: 1, failed: 0 }),
 }));
 vi.mock("@/lib/guest-push.server", () => ({
-  sendPushToGuest: async (_: string, p: { body: string }) => void h.guestPush.push(p.body),
+  sendPushToGuest: async (_: string, p: { body: string }) => {
+    await h.pushGate?.();
+    h.guestPush.push(p.body);
+  },
 }));
 vi.mock("@/lib/channex-messages.server", async (orig) => ({
   ...(await orig<Row>()),
@@ -228,6 +232,7 @@ beforeEach(() => {
     guestPush: [],
     airbnb: [],
     gate: null,
+    pushGate: null,
   });
 });
 
@@ -406,6 +411,39 @@ describe("devolver à IA no chat do guia", () => {
     await release();
     expect(h.turns.map((t) => t.messageId)).toEqual([photo.id]);
     expect(aiTexts()).toEqual(["Está no guia."]);
+  });
+});
+
+describe("entrega da IA no guia (decisões da equipe, resposta orientada e retomada)", () => {
+  const deliver = async () =>
+    (await import("@/lib/guest-ai-decision.server")).deliverAiMessage({
+      conversationId: CONV,
+      session: "0b9d1c52-0000-4000-8000-000000000001",
+      propertyId: PROP,
+      text: "Tudo certo.",
+    });
+
+  it("o aviso ao celular fica preso à requisição e não atrasa a entrega", async () => {
+    const { createLifecycle, withRequestLifecycle } = await import("@/lib/background.server");
+    const kept: Promise<unknown>[] = [];
+    let open = () => {};
+    h.pushGate = () => new Promise<void>((r) => (open = r));
+    const id = await withRequestLifecycle(
+      createLifecycle((p) => void kept.push(p)),
+      deliver,
+    );
+    expect(id).toBeTruthy();
+    expect([aiTexts(), h.guestPush, kept.length]).toEqual([["Tudo certo."], [], 1]);
+    await vi.waitFor(() => (open(), expect(h.guestPush).toHaveLength(1)));
+    await kept[0];
+  });
+
+  it("aviso que falha não derruba a entrega; mensagem não gravada não avisa", async () => {
+    h.pushGate = () => Promise.reject(new Error("x"));
+    expect(await deliver()).toBeTruthy();
+    Object.assign(h, { pushGate: null, failInsert: true });
+    expect(await deliver()).toBeNull();
+    expect(h.guestPush).toEqual([]);
   });
 });
 
