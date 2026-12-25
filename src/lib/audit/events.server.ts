@@ -8,6 +8,7 @@
  * Somente motivo estruturado, classificação e evidências utilizadas.
  */
 import { createHash } from "node:crypto";
+import { createServerOnlyFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type ActorType =
@@ -65,10 +66,10 @@ export type SystemEventInput = {
 };
 
 /** Id estável de um evento que é ESTADO: o mesmo fato dá sempre o mesmo id, e a chave da tabela recusa a repetição. */
-export function eventIdOf(eventType: string, key: string): string {
+export const eventIdOf = createServerOnlyFn((eventType: string, key: string): string => {
   const h = createHash("sha256").update(`${eventType}:${key}`).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}
+});
 
 // M5.3 (25/12/2026): o supabase-js não lança erro de banco, devolve `{ error }`. Sem olhar para ele, a recusa sumia
 // sem aviso. Só o código do erro vai para o log: a mensagem do banco pode citar o valor recusado.
@@ -124,34 +125,34 @@ async function insertSystemEvent(
  * Grava um evento e diz se ficou gravado. Para quando o evento É o estado (conclusão de um chamado): `false` ⇒ o ato
  * não aconteceu e quem chamou precisa dizer isso.
  */
-export async function recordSystemEvent(
+export const recordSystemEvent = createServerOnlyFn(async (
   supabase: SupabaseClient,
   event: SystemEventInput,
-): Promise<boolean> {
+): Promise<boolean> => {
   return (await insertSystemEvent(supabase, event)) !== "failed";
-}
+});
 
 /** Reserva a vez de um ato único: `true` só para quem gravou agora. Já existir ou falhar ⇒ `false`, e o ato não ocorre. */
-export async function claimSystemEvent(
+export const claimSystemEvent = createServerOnlyFn(async (
   supabase: SupabaseClient,
   event: SystemEventInput & { id: string },
-): Promise<boolean> {
+): Promise<boolean> => {
   return (await insertSystemEvent(supabase, event)) === "inserted";
-}
+});
 
 /** Grava um evento. Auditoria nunca pode derrubar a operação principal. */
-export async function logSystemEvent(
+export const logSystemEvent = createServerOnlyFn(async (
   supabase: SupabaseClient,
   event: SystemEventInput,
-): Promise<void> {
+): Promise<void> => {
   await recordSystemEvent(supabase, event);
-}
+});
 
 /** Grava vários eventos de uma vez (ex.: rastro de decisão da IA). */
-export async function logSystemEvents(
+export const logSystemEvents = createServerOnlyFn(async (
   supabase: SupabaseClient,
   events: SystemEventInput[],
-): Promise<void> {
+): Promise<void> => {
   if (!events.length) return;
   try {
     const { error } = await supabase.from("ai_system_events").insert(
@@ -186,7 +187,7 @@ export async function logSystemEvents(
   } catch (err) {
     console.error("[audit] falha ao registrar lote de eventos", errorName(err));
   }
-}
+});
 
 export type EventFilters = {
   tenantId?: string | null;
@@ -209,10 +210,10 @@ type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 export type SystemEventRow = { [key: string]: Json };
 
 /** Consulta paginada com todos os filtros do Log Viewer. */
-export async function queryEvents(
+export const queryEvents = createServerOnlyFn(async (
   supabase: SupabaseClient,
   filters: EventFilters,
-): Promise<{ rows: SystemEventRow[]; total: number }> {
+): Promise<{ rows: SystemEventRow[]; total: number }> => {
   const limit = Math.min(filters.limit ?? 50, 200);
   const offset = filters.offset ?? 0;
   let q = supabase.from("ai_system_events").select("*", { count: "exact" });
@@ -236,13 +237,13 @@ export async function queryEvents(
   const { data, error, count } = await q.order("created_at", { ascending: false }).range(offset, offset + limit - 1);
   if (error) throw error;
   return { rows: (data ?? []) as SystemEventRow[], total: count ?? 0 };
-}
+});
 
 /** Timeline de investigação: o evento + tudo que aconteceu ao redor dele. */
-export async function eventTimeline(
+export const eventTimeline = createServerOnlyFn(async (
   supabase: SupabaseClient,
   params: { eventId: string; tenantId?: string | null },
-): Promise<{ event: SystemEventRow; related: SystemEventRow[] } | null> {
+): Promise<{ event: SystemEventRow; related: SystemEventRow[] } | null> => {
   let base = supabase.from("ai_system_events").select("*").eq("id", params.eventId);
   if (params.tenantId) base = base.eq("tenant_id", params.tenantId);
   const { data } = await base.maybeSingle();
@@ -268,7 +269,7 @@ export async function eventTimeline(
 
   const { data: related } = await rel.order("created_at", { ascending: true }).limit(100);
   return { event, related: (related ?? []) as SystemEventRow[] };
-}
+});
 
 export type AuditAnalytics = {
   periodDays: number;
@@ -286,10 +287,10 @@ export type AuditAnalytics = {
 };
 
 /** Indicadores da aba Analytics dentro de Logs. */
-export async function auditAnalytics(
+export const auditAnalytics = createServerOnlyFn(async (
   supabase: SupabaseClient,
   params: { tenantId?: string | null; days?: number },
-): Promise<AuditAnalytics> {
+): Promise<AuditAnalytics> => {
   const days = params.days ?? 30;
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
 
@@ -368,4 +369,4 @@ export async function auditAnalytics(
     learningGenerated,
     knowledgeApplied,
   };
-}
+});
