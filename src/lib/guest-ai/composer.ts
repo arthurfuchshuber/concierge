@@ -398,6 +398,10 @@ function buildContextData(
   if (op?.aiPausedByTeam) {
     facts.push({ id: "ctx:ia_pausada", valor: { status: "pausada_pela_equipe", resposta_ao_hospede: "proibida", permitido: "apenas_classificar_emergencia_para_alerta_interno" }, origem: "equipe" });
   }
+  // M7.5.34: fato registrado de ocorrência na estadia (mesmo resolvida). Sem leitura, o fato não existe e a IA, na dúvida, não pede avaliação.
+  if (g.stayIncidents) {
+    facts.push({ id: "ctx:ocorrencias_da_estadia", valor: { registradas: g.stayIncidents.registered }, origem: "backend" });
+  }
   // CONSULTA do Airbnb (15/11/2026): o hóspede já escolheu período e número de pessoas antes de escrever.
   if (g.inquiry) {
     const q = g.inquiry;
