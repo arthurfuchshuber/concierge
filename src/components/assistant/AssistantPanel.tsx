@@ -45,7 +45,6 @@ import { extFor, inferKind } from "@/components/dashboard/record-draft";
 import { enviarMidia } from "@/lib/media-upload";
 import type { AssistantAsk, AssistantMessage, PendingAction } from "@/lib/assistant-types";
 import { requiresExplicitConfirmation } from "@/lib/assistant-types";
-import { batchOutcome, outcomeOf, outcomeRecord, outcomeText, type ActionOutcome } from "@/lib/assistant/action-result";
 import { mergeAssistantMessages } from "@/lib/assistant/merge-messages";
 import { orphanState } from "@/lib/assistant/orphan-question";
 import { supabase } from "@/integrations/supabase/client";
@@ -553,7 +552,7 @@ export function AssistantPanel({
 
   /** Executa a ação confirmada pela mesma porta que a interface normal usa. */
   const confirm = useMutation({
-    mutationFn: async (p: PendingAction): Promise<ActionOutcome> => {
+    mutationFn: async (p: PendingAction) => {
       const a = p.action;
       if (a.kind === "attach_record_media") {
         /**
@@ -591,10 +590,10 @@ export function AssistantPanel({
           },
         } as never);
         sentFileRef.current = null;
-        return outcomeOf(null);
+        return;
       }
       if (a.kind === "create_task") {
-        return outcomeOf(await createTaskFn({
+        await createTaskFn({
           data: {
             title: a.payload.title,
             description: a.payload.description ?? undefined,
@@ -606,7 +605,8 @@ export function AssistantPanel({
             showInCleaning: a.payload.showInCleaning ?? undefined,
             recurrenceDays: a.payload.recurrenceDays ?? undefined,
           },
-        } as never));
+        } as never);
+        return;
       }
       if (a.kind === "complete_task") {
         await setStatusFn({
@@ -616,7 +616,7 @@ export function AssistantPanel({
             resolutionNote: a.payload.resolutionNote,
           },
         } as never);
-        return outcomeOf(null);
+        return;
       }
       if (a.kind === "create_task_bulk") {
         /**
@@ -630,10 +630,9 @@ export function AssistantPanel({
          * derruba o que já entrou — o que já foi criado, fica.
          */
         const falhas: string[] = [];
-        const criadas: string[] = [];
         for (const prop of a.payload.properties) {
           try {
-            const r = await createTaskFn({
+            await createTaskFn({
               data: {
                 title: a.payload.base.title,
                 description: a.payload.base.description ?? undefined,
@@ -645,21 +644,22 @@ export function AssistantPanel({
                 recurrenceDays: a.payload.base.recurrenceDays ?? undefined,
               },
             } as never);
-            criadas.push(...outcomeOf(r).recordIds);
           } catch {
             falhas.push(prop.name);
           }
         }
-        // Entrou parte: não é erro para repetir (repetir criaria tudo de novo), é resultado parcial, dito e registrado.
-        const lote = batchOutcome(criadas, a.payload.properties.length, falhas);
-        if (!lote) throw new Error(`Não consegui criar em nenhum imóvel: ${falhas.join(", ")}.`);
-        return lote;
+        if (falhas.length) {
+          throw new Error(
+            `Criei em ${a.payload.properties.length - falhas.length} de ${a.payload.properties.length}. Não consegui em: ${falhas.join(", ")}.`,
+          );
+        }
+        return;
       }
       if (a.kind === "set_task_status") {
         await setStatusFn({
           data: { taskId: a.payload.taskId, status: a.payload.status },
         } as never);
-        return outcomeOf(null);
+        return;
       }
       if (a.kind === "listing_settings" || a.kind === "calendar_change") {
         const r =
@@ -670,24 +670,24 @@ export function AssistantPanel({
               } as never);
         const res = r as { ok: boolean; errors: string[] };
         if (!res.ok) throw new Error(res.errors?.[0] ?? "Não foi possível enviar ao Airbnb.");
-        return outcomeOf(null);
+        return;
       }
       if (a.kind === "manual_block") {
         // Mesmo caminho do botão da tela: grava o bloqueio e depois empurra a disponibilidade (fila ARI).
-        const bloco = await createBlockFn({
+        await createBlockFn({
           data: { propertyId: a.payload.propertyId, from: a.payload.from, to: a.payload.to, note: a.payload.note },
         } as never);
         await syncBlockFn({ data: { propertyId: a.payload.propertyId } } as never);
-        return outcomeOf(bloco);
+        return;
       }
       if (a.kind === "manual_block_remove") {
         // Mesmo caminho do botão da tela: cancela o bloqueio e depois libera as datas na fila ARI.
         await removeBlockFn({ data: { propertyId: a.payload.propertyId, id: a.payload.blockId } } as never);
         await syncBlockFn({ data: { propertyId: a.payload.propertyId } } as never);
-        return outcomeOf(null);
+        return;
       }
       if (a.kind === "ledger_expense") {
-        return outcomeOf(await ledgerFn({
+        await ledgerFn({
           data: {
             ownerId: a.payload.ownerId,
             propertyId: a.payload.propertyId,
@@ -697,13 +697,14 @@ export function AssistantPanel({
             dueDate: a.payload.dueDate,
             paid: false,
           },
-        } as never));
+        } as never);
+        return;
       }
       if (a.kind === "dossier_update") {
         await dossierFn({
           data: { propertyId: a.payload.propertyId, rowId: a.payload.rowId, value: a.payload.value },
         } as never);
-        return outcomeOf(null);
+        return;
       }
       if (a.kind === "set_prediction") {
         await predictionFn({
@@ -718,7 +719,7 @@ export function AssistantPanel({
             arrivalTimeOverride: a.payload.arrivalTimeOverride,
           },
         } as never);
-        return outcomeOf(null);
+        return;
       }
       if (a.kind === "task_bulk") {
         /**
@@ -735,17 +736,18 @@ export function AssistantPanel({
             data: { taskIds: a.payload.taskIds, status: a.payload.operation },
           } as never);
         }
-        return outcomeOf(null);
+        return;
       }
       if (a.kind === "advance") {
-        return outcomeOf(await advanceFn({
+        await advanceFn({
           data: {
             logId: a.payload.logId ?? undefined,
             reservationId: a.payload.reservationId ?? undefined,
             from: a.payload.from,
             cleaningType: a.payload.cleaningType ?? undefined,
           },
-        } as never));
+        } as never);
+        return;
       }
       await noShowFn({
         data: {
@@ -753,9 +755,8 @@ export function AssistantPanel({
           reservationId: a.payload.reservationId ?? undefined,
         },
       } as never);
-      return outcomeOf(null);
     },
-    onSuccess: (outcome, p) => {
+    onSuccess: (_r, p) => {
       setDoneActions((prev) => new Set(prev).add(JSON.stringify(p.action)));
       setPending(null);
       /* A decisão vira mensagem e fica no histórico para sempre — inclusive
@@ -766,8 +767,7 @@ export function AssistantPanel({
         void recordActionFn({
           data: {
             threadId,
-            label: outcome.result === "done" ? p.confirmLabel : outcomeText(p.confirmLabel, outcome).slice(0, 300),
-            outcome: outcomeRecord(p, outcome),
+            label: p.confirmLabel,
             detail: p.preview
               .map((r) => `${r.label}: ${r.value}`)
               .join(" · ")
@@ -779,10 +779,7 @@ export function AssistantPanel({
       }
       // Com a confirmação dispensada, este aviso é o ÚNICO sinal de que algo
       // foi gravado — então ele diz o quê, não só "feito".
-      const text = outcomeText(p.confirmLabel, outcome);
-      if (outcome.result === "done") toast.success(text);
-      else if (outcome.result === "partial") toast.warning(text);
-      else toast.info(text);
+      toast.success(p.confirmLabel ? `${p.confirmLabel} — feito.` : "Feito.");
       // O quadro atrás precisa refletir a gravação — mesma lógica de
       // invalidação que as telas usam depois de qualquer mutação.
       qc.invalidateQueries();

@@ -195,7 +195,7 @@ export const recordAssistantAction = createServerFn({ method: "POST" })
         threadId: z.string().uuid(),
         label: z.string().trim().min(1).max(300),
         detail: z.string().trim().max(2000).nullable().optional(),
-        // M5.5: o que aconteceu de fato. Opcional: uma tela aberta antes da publicação ainda envia só o rótulo.
+        // M5.5: o que aconteceu de fato. Opcional: a tela de hoje envia só o rótulo.
         outcome: z
           .object({
             actionId: z.string().uuid().nullable(),
