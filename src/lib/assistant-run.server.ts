@@ -54,6 +54,8 @@ type AnyClient = { from: (t: string) => any };
 
 /** Quantas mensagens anteriores voltam ao modelo — contexto sem inchar o custo. */
 const HISTORY_TURNS = 10;
+/** Lidas a mais para continuar entregando as 10 depois de tirar as de outra conta (F6). */
+const HISTORY_FETCH = 60;
 
 /** Nome da ferramenta → o que dizer para quem está esperando. */
 function stageLabel(tool: string): string {
@@ -126,13 +128,13 @@ export async function runAssistantTurn(params: {
   const { userId } = params;
   let data = params.data;
   // Rastro do turno (M7.2 7.2.1): começa antes de qualquer gravação ou chamada a modelo.
-  const { TurnTrace, startedTurnMeta, turnFailureReason, sortAssistantMessages } = await import(
+  const { TurnTrace, startedTurnMeta, turnFailureReason } = await import(
     "@/lib/assistant/turn-trace"
   );
   const trace = new TurnTrace();
   const db = params.supabase as unknown as AnyClient;
   // F6: conta do turno, para marcar as mensagens novas e delimitar o que pode ser relembrado.
-  const { memoryAccount, accountStamp, countStored, memoryBlock, buildMemoryTool } = await import(
+  const { memoryAccount, accountStamp, countStored, visibleHistory, memoryBlock, buildMemoryTool } = await import(
     "@/lib/assistant/conversation-memory"
   );
   const account = memoryAccount(db, userId);
@@ -282,7 +284,7 @@ export async function runAssistantTurn(params: {
         // A pergunta desta rodada já está gravada: fica fora do histórico, porque ela vai ao modelo logo abaixo.
         let q = db
           .from("assistant_messages")
-          .select("id, role, content, created_at")
+          .select("id, role, content, meta, created_at")
           .eq("thread_id", threadId);
         if (userMessageId) q = q.neq("id", userMessageId);
         // 7.2.7: no mesmo horário, a resposta conta como mais recente que a pergunta (desempate só na leitura)
@@ -290,14 +292,26 @@ export async function runAssistantTurn(params: {
           .order("created_at", { ascending: false })
           .order("role", { ascending: true })
           .order("id", { ascending: false })
-          .limit(HISTORY_TURNS);
+          .limit(HISTORY_FETCH);
       })(),
-      countStored(db, userId),
+      account.then((a) => countStored(db, userId, a)),
     ]);
 
-    const past = sortAssistantMessages(
-      (history as { data?: Array<{ id: string; role: string; content: string; created_at: string }> }).data ??
-        [],
+    // F6: só o que foi dito na conta deste turno, a mesma regra da releitura.
+    const past = visibleHistory(
+      (
+        history as {
+          data?: Array<{
+            id: string;
+            role: string;
+            content: string;
+            meta: Record<string, unknown> | null;
+            created_at: string;
+          }>;
+        }
+      ).data ?? [],
+      await account,
+      HISTORY_TURNS,
     );
 
     const startedAt = Date.now();

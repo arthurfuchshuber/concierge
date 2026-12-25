@@ -8,7 +8,9 @@ import {
   memoryBlock,
   recallable,
   recallConversation,
+  visibleHistory,
   type MemoryAccount,
+  type MemoryRow,
 } from "@/lib/assistant/conversation-memory";
 import { compareAssistantMessages } from "@/lib/assistant/turn-trace";
 
@@ -38,7 +40,15 @@ function fakeDb(tables: Record<string, Row[]>, errors: Record<string, Err> = {})
       select: () => q,
       eq: (k: string, v: unknown) => {
         filters.push(`${table}.${k}=${String(v)}`);
-        rows = rows.filter((r) => r[k] === v);
+        const path = k.split("->>");
+        rows = rows.filter((r) => (path[1] ? (r[path[0]!] as Row)?.[path[1]] : r[k]) === v);
+        return q;
+      },
+      or: (f: string) => {
+        const want = /^meta->>account\.eq\.(\w+),meta->>account\.is\.null$/.exec(f)![1];
+        rows = rows.filter((r) =>
+          [want, undefined].includes((r["meta"] as Row)["account"] as string),
+        );
         return q;
       },
       lte: (k: string, v: string) => {
@@ -249,6 +259,16 @@ describe("F6 · conta do turno", () => {
     });
     expect(await accountOf([], [link("a1")])).toEqual({ account: "a1", single: true });
   });
+  it("conta conhecida com vínculos não lidos segue valendo; sem saber a conta, desconhecida", async () => {
+    const fail = { account_members: { message: "x" } };
+    expect(await accountOf([{ id: "p", owner_id: "u1" }], [], fail)).toEqual({
+      account: "u1",
+      single: false,
+    });
+    expect(await accountOf([], [link("a1")], fail)).toBeNull();
+    expect(await accountOf([], [link("a1")], { properties: { message: "x" } })).toBeNull();
+    expect(await accountOf([], [])).toEqual({ account: "u1", single: true });
+  });
   it("falha de leitura = desconhecido, e a mensagem nova é gravada sem a marca", async () => {
     const unknown = accountOf([], [], { account_members: { message: "x" } });
     expect(await unknown).toBeNull();
@@ -263,6 +283,7 @@ describe("F6 · o modelo sabe o que não está vendo", () => {
     const stored = await countStored(
       fakeDb({ assistant_messages: [msg(1), msg(2), msg(3)] }).db,
       "u1",
+      ONE,
     );
     expect(stored).toEqual({ count: 3, since: at(1) });
     const text = memoryBlock({ count: 73, since: at(1) }, 10, 1);
@@ -274,12 +295,45 @@ describe("F6 · o modelo sabe o que não está vendo", () => {
     expect(memoryBlock({ count: 3, since: at(1) }, 2, 1)).toBe("");
     expect(memoryBlock(null, 10, 1)).toContain("Pode haver mensagens anteriores");
     expect(
-      await countStored(fakeDb({}, { assistant_messages: { message: "x" } }).db, "u1"),
+      await countStored(fakeDb({}, { assistant_messages: { message: "x" } }).db, "u1", ONE),
     ).toBeNull();
   });
   it("a ordem usada no cursor é a mesma do histórico", () => {
     const q = { id: "b", role: "user", created_at: at(1) };
     const a = { id: "a", role: "assistant", created_at: at(1) };
     expect(compareAssistantMessages(q, a)).toBeLessThan(0);
+  });
+});
+
+describe("F6 · o que o modelo já recebe no começo do turno", () => {
+  // duas contas, conversas intercaladas na mesma tela
+  const mixed = Array.from({ length: 40 }, (_, i) =>
+    msg(i + 1, {
+      meta: { account: i % 2 ? "a2" : "a1" },
+      content: `${i % 2 ? "a2" : "a1"}:${i + 1}`,
+    }),
+  );
+  const seen = (rows: Row[], account: MemoryAccount | null) =>
+    visibleHistory(rows as unknown as MemoryRow[], account, 10).map((r) => r.content);
+
+  it("só a conta do turno, e ainda assim as 10 mais recentes dela, em ordem", () => {
+    expect(seen(mixed, { account: "a1", single: false })).toEqual(
+      Array.from({ length: 10 }, (_, i) => `a1:${21 + i * 2}`),
+    );
+  });
+  it("conta desconhecida não libera histórico; vínculos não lidos liberam só as marcadas", () => {
+    expect(seen(mixed, null)).toEqual([]);
+    const rows = [msg(1), msg(2, { meta: {} })];
+    expect(seen(rows, { account: "a1", single: false })).toEqual(["mensagem 1"]);
+    expect(seen(rows, ONE)).toHaveLength(2);
+  });
+  it("a contagem e o 'desde quando' são os da mesma conta", async () => {
+    const db = fakeDb({ assistant_messages: [...mixed, msg(0, { meta: {} })] }).db;
+    expect(await countStored(db, "u1", { account: "a2", single: false })).toEqual({
+      count: 20,
+      since: at(2),
+    });
+    expect(await countStored(db, "u1", ONE)).toEqual({ count: 21, since: at(0) });
+    expect(await countStored(db, "u1", null)).toBeNull();
   });
 });

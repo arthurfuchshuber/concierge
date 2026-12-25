@@ -29,7 +29,7 @@ export interface MemoryAccount {
   single: boolean;
 }
 
-interface Row {
+export interface MemoryRow {
   id: string;
   thread_id: string;
   role: string;
@@ -38,7 +38,10 @@ interface Row {
   created_at: string;
 }
 
-/** Conta do turno e se ela é o único vínculo da pessoa. `null` = não deu para saber (nunca presume). */
+/**
+ * Conta do turno e se ela é o único vínculo da pessoa. `null` = a conta não deu para saber (nunca presume).
+ * Conta conhecida com vínculos não lidos segue valendo: só a mensagem sem marca fica de fora.
+ */
 export async function memoryAccount(db: Db, userId: string): Promise<MemoryAccount | null> {
   try {
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
@@ -47,10 +50,14 @@ export async function memoryAccount(db: Db, userId: string): Promise<MemoryAccou
       db.from("properties").select("id").eq("owner_id", userId).limit(1),
       db.from("account_members").select("owner_id").eq("member_user_id", userId),
     ]);
-    if (own.error || links.error) return null;
-    const ever = new Set<string>((links.data ?? []).map((r: { owner_id: string }) => r.owner_id));
-    if ((own.data ?? []).length > 0) ever.add(userId);
-    return { account, single: ever.size === 1 && ever.has(account) };
+    const owns = !own.error && (own.data ?? []).length > 0;
+    // `resolveAuthorizedAccountOwnerId` responde com a própria pessoa também quando a leitura falha: aqui isso não basta.
+    if (own.error || (links.error && !owns)) return null;
+    if (links.error) return { account, single: false };
+    const others = ((links.data ?? []) as Array<{ owner_id: string }>).filter(
+      (l) => l.owner_id !== account,
+    );
+    return { account, single: others.length === 0 && (!owns || account === userId) };
   } catch {
     return null;
   }
@@ -81,7 +88,7 @@ function decode(cursor: string): Position | null {
   return Number.isFinite(Date.parse(created_at)) ? { created_at, role, id } : null;
 }
 
-function shape(r: Row) {
+function shape(r: MemoryRow) {
   const text = SECRET_SCRUBBER.scan(redactPiiForModel(r.content));
   const meta = r.meta ?? {};
   const situacao =
@@ -116,7 +123,7 @@ export async function recallConversation(p: {
     return { erro: "Cursor inválido: use o `proximo_cursor` devolvido, sem alterar." };
   if (!p.account) return FAILED;
   const visible = new Set(p.visibleIds);
-  const page: Row[] = [];
+  const page: MemoryRow[] = [];
   let chars = 0;
   let outside = false;
   let more = true;
@@ -130,7 +137,7 @@ export async function recallConversation(p: {
         .order("id", { ascending: false })
         .limit(FETCH_ROWS);
       if (error) return FAILED;
-      const raw = (data ?? []) as Row[];
+      const raw = (data ?? []) as MemoryRow[];
       const start: Position | null = from;
       const older = sortAssistantMessages(raw)
         .reverse()
@@ -169,20 +176,38 @@ export async function recallConversation(p: {
   };
 }
 
-/** Quantas mensagens desta pessoa existem ao todo, e desde quando. `null` = não deu para contar. */
+/** As mais recentes que o modelo pode ver, em ordem de leitura. Conta desconhecida não libera nenhuma. */
+export function visibleHistory<T extends Pick<MemoryRow, "id" | "role" | "meta" | "created_at">>(
+  rows: readonly T[],
+  account: MemoryAccount | null,
+  max: number,
+): T[] {
+  if (!account) return [];
+  return sortAssistantMessages(rows.filter((r) => recallable(r.meta, account))).slice(-max);
+}
+
+/** Quantas mensagens desta pessoa existem na conta do turno, e desde quando. `null` = não deu para contar. */
 export async function countStored(
   db: Db,
   userId: string,
+  account: MemoryAccount | null,
 ): Promise<{ count: number; since: string | null } | null> {
+  if (!account) return null;
   try {
-    const { data, count, error } = await db
+    const mine = db
       .from("assistant_messages")
       .select("created_at", { count: "exact" })
-      .eq("user_id", userId)
-      .order("created_at", { ascending: true })
-      .limit(1);
+      .eq("user_id", userId);
+    // mesma regra de `recallable`, no banco
+    const scoped = account.single
+      ? mine.or(`meta->>account.eq.${account.account},meta->>account.is.null`)
+      : mine.eq("meta->>account", account.account);
+    const { data, count, error } = await scoped.order("created_at", { ascending: true }).limit(1);
     if (error || typeof count !== "number") return null;
-    return { count, since: (data?.[0] as { created_at?: string } | undefined)?.created_at ?? null };
+    return {
+      count,
+      since: (data?.[0] as { created_at?: string } | undefined)?.created_at ?? null,
+    };
   } catch {
     return null;
   }
