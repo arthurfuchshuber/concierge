@@ -89,6 +89,8 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     path.join(ROOT, "turn/presence-reader.server.ts"),
     // M7.5.29 (25/12/2026): a releitura do silêncio varre o histórico com o guard REAL antes do modelo. Lista nominal.
     path.join(ROOT, "turn/silence-reread.server.ts"),
+    // M7.5.32 parte 2 (25/12/2026): o sanitizador da instrução de entrada usa o guard REAL (exceção nominal à B1). Lista nominal.
+    path.join(ROOT, "data/arrival-instruction-sanitize.ts"),
     // Extrator do aprendizado (10/11/2026): saneia a conversa com o guard REAL ANTES do modelo. Lista nominal.
     path.join(SRC, "lib/guest-ai-learning/extractor.ts"),
     // Aprendizado da equipe e divergências (10/11/2026): saneiam texto com o guard REAL. Lista nominal.

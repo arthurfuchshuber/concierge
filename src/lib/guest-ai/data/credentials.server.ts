@@ -12,6 +12,7 @@
 import { isPlaceholderCredentialValue } from "@/lib/guest-ai/credential-value";
 import type { GuestCredentials } from "@/lib/guest-ai/types";
 import { assertGrantUsable, type CredentialGrant } from "@/lib/guest-ai/policy/grants";
+import { sanitizeArrivalInstruction, type ArrivalInstructionWithheldReason } from "./arrival-instruction-sanitize";
 import { getGuestAiDb, type GuestAiDb } from "./client.server";
 import { ACCESS_EXISTENCE_COLUMNS, CREDENTIAL_ENTRY_COLUMNS, CREDENTIAL_ENTRY_PREFIX, PROPERTY_CREDENTIAL_COLUMNS, cols } from "./projections";
 
@@ -222,4 +223,50 @@ export async function readCredentialKindsPresence(
   ]);
   if ([wifi, lock, gate, pin, instr].some((v) => v === null)) return null;
   return { wifi: !!wifi, lock: !!lock, gate: !!gate, pin: !!pin, accessInstructions: !!instr };
+}
+
+
+/**
+ * M7.5.32 (parte 2) · INSTRUÇÃO DE ENTRADA SEM SENHA (exceção nominal e confinada à B1, parecer do GPT de 25/12/2026).
+ *
+ * Lê `lock_instructions`, `gate_instructions` e os códigos reais do imóvel SÓ DENTRO desta função, remove os códigos por
+ * igualdade e pelo filtro de estrutura (`sanitizeArrivalInstruction`) e devolve APENAS o texto higienizado ou o motivo da
+ * retenção. O texto original nunca sai daqui: nem retorno, nem log, nem erro. Falha de leitura ou dúvida ⇒ retido.
+ * Entra DESLIGADA: só com `GUEST_AI_ARRIVAL_INSTRUCTIONS=on` (chave que só o titular cria). Não emite nem usa
+ * `CredentialGrant` e não libera credencial: a senha segue só pelo marcador e na janela de 24 h (D9).
+ */
+export type ArrivalInstructionsRead =
+  | { status: "off" }
+  | { status: "empty" }
+  | { status: "ok"; lock: string | null; gate: string | null }
+  | { status: "withheld"; reason: ArrivalInstructionWithheldReason | "read_failed" };
+
+export async function readArrivalInstructionsSanitized(
+  propertyId: string,
+  deps?: { db?: GuestAiDb; env?: Record<string, string | undefined> },
+): Promise<ArrivalInstructionsRead> {
+  const env = deps?.env ?? (typeof process !== "undefined" ? process.env : {});
+  if (env["GUEST_AI_ARRIVAL_INSTRUCTIONS"] !== "on") return { status: "off" };
+  if (!propertyId) return { status: "withheld", reason: "read_failed" };
+  try {
+    const db = deps?.db ?? (await getGuestAiDb());
+    const { data, error } = await db.from("properties").select(cols(PROPERTY_CREDENTIAL_COLUMNS)).eq("id", propertyId).maybeSingle();
+    if (error || !data) return { status: "withheld", reason: "read_failed" };
+    const row = data as Record<string, unknown>;
+    const codes: Array<string | null> = [s(row["lock_code"]), s(row["gate_code"]), s(row["pin_code"]), s(row["wifi_password"])];
+    // credenciais personalizadas do Dossiê também contam como códigos reais do imóvel
+    const ex = await db.from("property_playbook_entries").select(cols(CREDENTIAL_ENTRY_COLUMNS)).eq("property_id", propertyId).like("field_key", `${CREDENTIAL_ENTRY_PREFIX}%`);
+    if (ex.error) return { status: "withheld", reason: "read_failed" };
+    for (const r of (Array.isArray(ex.data) ? ex.data : []) as Array<Record<string, unknown>>) codes.push(s(r["value"]));
+    const lockText = s(row["lock_instructions"]);
+    const gateText = s(row["gate_instructions"]);
+    if (!lockText && !gateText) return { status: "empty" };
+    const lock = lockText ? sanitizeArrivalInstruction(lockText, codes) : null;
+    const gate = gateText ? sanitizeArrivalInstruction(gateText, codes) : null;
+    for (const r of [lock, gate]) if (r && r.status === "withheld") return { status: "withheld", reason: r.reason };
+    return { status: "ok", lock: lock && lock.status === "ok" ? lock.text : null, gate: gate && gate.status === "ok" ? gate.text : null };
+  } catch {
+    /* silent — falha fechada: nada do texto original sai desta função */
+    return { status: "withheld", reason: "read_failed" };
+  }
 }
