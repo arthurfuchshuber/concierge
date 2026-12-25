@@ -147,7 +147,9 @@ describe("roteiro", () => {
       const p = buildSystemPrompt(surface);
       expect(p).toMatch(/conduza de ponta a ponta, sem avisar a equipe/);
       expect(p).toMatch(/Uma queixa só não prova falha, porque muita gente digita errado/);
-      expect(p).toMatch(/acione a equipe então, ou na hora se alguém estiver exposto a risco/);
+      expect(p).toMatch(/acione a equipe então, sem insistir/);
+      expect(p).toMatch(/quando o que falta não depende da pessoa/);
+      expect(p).toMatch(/exposto a risco, como não conseguir sair, acione a equipe na hora, sem sequência de diagnóstico/);
       expect(p).not.toMatch(/falta de água ou energia, fechadura travada/);
     });
   // 25/12: a IA prometeu "instruções de acesso serão enviadas antes da chegada" sem ninguém ter dito isso na conversa.
