@@ -82,7 +82,7 @@ describe("slot autônomo · projeção da cadeia para o canal", () => {
   it("falha da geração, teto diário, erro: o hóspede recebe o aviso de contingência e a equipe, urgência normal (M7.1, D-M71-3) (caso Gilmar)", async () => {
     for (const r of [stored("generation_failed", {}), { status: "daily_budget_exceeded", suggestionId: "s" }, { status: "skipped", code: "internal_error", detail: null }]) {
       const out = await requestGuestAiReply(REQ, deps({ generate: vi.fn(async () => r), loadBurst: async () => ["Qual a senha do Wi-Fi?"] }));
-      expect(out).toEqual({ reply: "", handoff: true, handoffReason: CONTINGENCY_REASON, handoffUrgency: "normal" });
+      expect(out).toEqual({ reply: "", handoff: true, handoffReason: CONTINGENCY_REASON, handoffUrgency: "normal", replyFailed: true });
     }
   });
   it("falha da geração com mensagem só de cortesia: silêncio e equipe avisada com o motivo padrão", async () => {

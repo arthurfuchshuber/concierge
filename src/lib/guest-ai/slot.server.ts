@@ -23,6 +23,7 @@ import {
   sanitizeResidualTags,
   type OutboundContext,
 } from "@/lib/guest-ai/outbound-text";
+import { COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_REASON } from "@/lib/guest-ai/contingency";
 import type { GuestSurface } from "@/lib/guest-ai/types";
 import { parseBurstRequests, requestsFromBurst } from "@/lib/guest-ai-decision";
 import { FORMAL_CHANGE_KINDS } from "@/lib/guest-ai/orchestrator/contracts";
@@ -60,6 +61,10 @@ export type GuestAiReply = {
   bookingNote?: true;
   /** M7.5.24 (etapa 4): problema declarado pela IA e transferido neste turno. Não muda texto, motivo nem urgência. */
   problemTransfer?: { turnId: string | null; relatedCaseId: string | null };
+  /** M7.5.17 (etapa C): a própria IA falhou e a pergunta do hóspede ficou sem resposta. */
+  replyFailed?: true;
+  /** M7.5.17 (etapa C): a IA declarou que esta resposta atende tudo o que estava sem resposta. Só sem encaminhamento. */
+  pendingReply?: { turnId: string | null; pending: import("@/lib/guest-ai-incidents/pending-reply.server").PendingReply };
 };
 
 /** Origem do 4a por código de `openHumanDecision` (mapeamento explícito; o resto não contribui). */
@@ -147,6 +152,9 @@ function toHandoff(text: string | null | undefined, reason?: string | null, urge
   };
 }
 
+/** A IA falhou: a equipe é avisada como sempre, e o canal registra que o que falta é uma resposta. */
+const replyFailed = (reason: string): GuestAiReply => ({ ...toHandoff("", reason, CONTINGENCY_URGENCY), replyFailed: true });
+
 export interface SlotDeps {
   env?: Record<string, string | undefined>;
   now?: () => number;
@@ -205,8 +213,7 @@ export const GENERATION_FALLBACK_MS = 30_000;
  * nossa equipe") foi REMOVIDO — soa a SAC, é voz passiva de protocolo e contraria o roteiro ("encaminhamento 100%
  * silencioso"). O hóspede não recebe texto pré-fabricado; a equipe é avisada nos bastidores.
  */
-export const CONTINGENCY_REASON = "Dúvida do hóspede sem resposta da IA (contingência de tempo): responder pela equipe.";
-/** Falha técnica numa consulta/pergunta comercial: a equipe responde; o chat do hóspede não recebe frase padrão. */
+export { COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_REASON };
 /**
  * M7.1 F1 (15/12/2026, decisão D-M71-3, invariante de autonomia): falha técnica da IA (prazo, recusa da validação
  * depois das novas tentativas, provedor) NÃO é risco. A equipe continua avisada (o push sai do mesmo jeito), mas o
@@ -214,8 +221,6 @@ export const CONTINGENCY_REASON = "Dúvida do hóspede sem resposta da IA (conti
  * simulada, emergência, incidente grave), que segue pelos seus próprios caminhos.
  */
 export const CONTINGENCY_URGENCY = "normal";
-export const COMMERCIAL_CONTINGENCY_REASON =
-  "Consulta comercial ou de datas sem resposta da IA (contingência de tempo): responder pela equipe.";
 
 
 /** Urgência do chamado de decisão (push prioritário). */
@@ -363,6 +368,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       bareAckWithoutQuestion?: boolean;
       bookingNote?: boolean;
       problemTransfer?: { relatedCaseId: string | null } | null;
+      pendingReplyAnswered?: import("@/lib/guest-ai-incidents/pending-reply.server").PendingReply | null;
       credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
       credentialDecisionFlagOn?: boolean;
       credentialCatalogOk?: boolean;
@@ -499,7 +505,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       // afirmações sem lastro. A IA não fala: a equipe recebe o aviso prioritário e responde com o dado real.
       return mustHandoff
         ? formalOf(toHandoff(text, reason, urgency))
-        : { reply: sanitizeResidualTags(text), handoff: false, ...(res.bookingNote === true ? { bookingNote: true as const } : {}) };
+        : { reply: sanitizeResidualTags(text), handoff: false, ...(res.bookingNote === true ? { bookingNote: true as const } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) };
     }
     if (decisionReason !== null) return formalOf(toHandoff("", reason, decisionUrgency));
     if (r.state === "no_suggestion" && !mustHandoff) return SILENT; // silêncio legítimo
@@ -554,8 +560,8 @@ async function deterministicFallback(req: GuestAiRequest, deps: SlotDeps, opts: 
       const content = texts.filter((t) => (t ?? "").trim());
       if (!content.length || content.every((t) => isBareAcknowledgment(t) || isAffirmativeStatement(t))) return toHandoff("", undefined, "normal");
       // consulta (sem reserva) ou pergunta comercial/de datas: nada de frase de SAC no chat; a equipe responde
-      if (opts.inquiry || isCommercialQuestion(content)) return toHandoff("", COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_URGENCY);
-      return toHandoff("", CONTINGENCY_REASON, CONTINGENCY_URGENCY);
+      if (opts.inquiry || isCommercialQuestion(content)) return replyFailed(COMMERCIAL_CONTINGENCY_REASON);
+      return replyFailed(CONTINGENCY_REASON);
     };
     if (requests.length === 0) return noRequestHandoff();
     const input = {
@@ -580,7 +586,7 @@ async function deterministicFallback(req: GuestAiRequest, deps: SlotDeps, opts: 
     return fb(toHandoff("", undefined, "normal"));
   } catch {
     // nem a leitura da rajada deu certo: ainda assim o hóspede não fica sem resposta (consulta ⇒ só a equipe)
-    if (opts.inquiry) return toHandoff("", COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_URGENCY);
-    return toHandoff("", CONTINGENCY_REASON, CONTINGENCY_URGENCY);
+    if (opts.inquiry) return replyFailed(COMMERCIAL_CONTINGENCY_REASON);
+    return replyFailed(CONTINGENCY_REASON);
   }
 }

@@ -731,6 +731,15 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7517-propor.test.ts`; mutantes em
 - Só eventos em `ai_system_events` (`guest_ai.closure_proposed` e `guest_ai.closure_declined`), com ids e sem a fala do hóspede. A proposta vale para a última fala lida: fala nova do hóspede a invalida. "Ainda não" vale para aquela proposta; a mesma leitura não a traz de volta, e a IA fica sabendo da recusa. Nada expira fechando.
 - Falha de leitura (status da conversa ou recusas): a fala do hóspede não propõe nem fecha, e a recusa não é aceita; a palavra da equipe fecha como antes; o chamado aparece sem proposta e continua podendo ser concluído.
 
+## Resposta pendente atendida sai da fila (M7.5.17, etapa C, 25/12/2026)
+
+- Vale só para a pergunta que ficou sem resposta porque a PRÓPRIA IA falhou (`contingency.ts`). Pedido da IA, problema, ocorrência, decisão, conversa com responsável e urgência alta seguem com a equipe até uma pessoa agir.
+- A falha marca `replyFailed`; o canal grava `guest_ai.reply_pending` (só ids) se foi ela que pôs a conversa na fila, ou se a fila já era só disso. O motivo do chamado não basta como prova: um motivo novo apaga o anterior.
+- Com item, e só com item, o prompt lista os ids das mensagens sem resposta e pede `answeredPending`. Sem item, prompt e contrato são os mesmos byte a byte.
+- Quem julga é a IA; o código não interpreta texto. Só baixa com TODAS declaradas, sem encaminhamento, depois da resposta entregue e com a fila exatamente como a IA a leu (`closePendingReply`). Mensagem nova, equipe assumindo ou leitura com falha deixam a conversa na fila.
+- O aviso à equipe quando a IA falha não mudou (decisão do titular, 25/12/2026).
+- Mutantes: `node tools/m7517c-mutantes.mjs`.
+
 ## Problema transferido: devolver a conversa não devolve o problema (M7.5.24, etapa 4, 25/12/2026)
 Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts`; mutantes em `tools/m7524e4-mutantes.mjs`.
 - No ATO da transferência com `problem_report` declarado pela IA, o canal grava UM evento `guest_ai.problem_transferred` em `ai_system_events` (`problem-transfer.server.ts`), só com ids. O id vem da mensagem de origem: reprocessar não cria segundo item. O motivo da conversa e as duas devoluções não mudam. Sem migration.

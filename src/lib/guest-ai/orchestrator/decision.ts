@@ -185,6 +185,8 @@ export type DecisionParseResult =
 export interface DecisionParseOptions {
   /** Exige uma versão específica do contrato (a cadeia B2.3 exige a que o prompt pediu). */
   expectVersion?: DecisionContractVersion;
+  /** M7.5.17 (etapa C): o prompt deste turno pediu `answeredPending`. Sem isto a chave é desconhecida, como sempre foi. */
+  pendingReply?: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -402,7 +404,7 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
   if (!isObj(raw)) return fail("not_object");
   if (findScopeKey(raw)) return fail("scope_field_forbidden");
   const keys = Object.keys(raw);
-  const unknown = keys.filter((k) => !KNOWN_KEYS.includes(k));
+  const unknown = keys.filter((k) => !KNOWN_KEYS.includes(k) && !(options.pendingReply && k === "answeredPending"));
   if (unknown.length) return fail("unexpected_field", null, { unexpectedCount: unknown.length });
   const missingTop = TOP_KEYS.find((k) => !has(raw, k));
   if (missingTop) return fail("missing_field", missingTop);
@@ -528,6 +530,8 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
     ...(version >= 6 ? { visualDiagnosis, deferredMaintenance, factCheck } : {}),
     ...(version === 7 ? { unitRefs, answers } : {}),
     ...(credentialDecision ? { credentialDecision } : {}),
+    // malformada ⇒ nada foi atendido (a resposta em texto segue normalmente)
+    ...(options.pendingReply ? { answeredPending: stringList(raw["answeredPending"], 100, 40, UNIT_REFS_LIMITS.answerPattern) ?? [] } : {}),
   };
   return { ok: true, decision, version };
 }

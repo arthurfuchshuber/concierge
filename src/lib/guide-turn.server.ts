@@ -155,6 +155,18 @@ export async function completeGuideTurn(
       ai?.handoffReason ?? NO_AI_HANDOFF_REASON,
       ai?.handoffUrgency ?? null,
     );
+    // M7.5.17 (etapa C): a IA falhou; o que falta é uma resposta
+    if (ai?.replyFailed) {
+      const { recordReplyPending } = await import("@/lib/guest-ai-incidents/pending-reply.server");
+      await recordReplyPending(supabaseAdmin, {
+        channel: "guide_chat",
+        tenantId: turn.prop.owner_id,
+        propertyId: turn.prop.id,
+        conversationId,
+        messageId: turn.trigger?.id,
+        plan,
+      });
+    }
     // M7.5.24 (etapa 4): o problema sobrevive à devolução. Só com a barreira livre, como no Airbnb
     if (ai?.problemTransfer) {
       const { recordProblemTransfer } =
@@ -193,6 +205,18 @@ export async function completeGuideTurn(
     .from("property_chat_conversations")
     .update({ last_message_at: new Date().toISOString() })
     .eq("id", conversationId);
+  // M7.5.17 (etapa C): a pergunta que estava sem resposta foi atendida e gravada ⇒ a conversa sai da fila
+  if (ai?.pendingReply && !handoff && turn.trigger) {
+    const { closePendingReply } = await import("@/lib/guest-ai-incidents/pending-reply.server");
+    await closePendingReply(supabaseAdmin, {
+      ...ai.pendingReply,
+      channel: "guide_chat",
+      tenantId: turn.prop.owner_id,
+      propertyId: turn.prop.id,
+      conversationId,
+      trigger: turn.trigger,
+    });
+  }
   return { reply, handoff };
 }
 
