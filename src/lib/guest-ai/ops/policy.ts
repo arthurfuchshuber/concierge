@@ -186,7 +186,7 @@ function teamOrNegotiationBlock(input: OpsPolicyInput): OpsRefusalCode | null {
   return null;
 }
 
-export function reservationBlock(input: OpsPolicyInput): OpsRefusalCode | null {
+export function reservationBlock(input: Pick<OpsPolicyInput, "reservation" | "phase" | "timezone">): OpsRefusalCode | null {
   const r = input.reservation;
   if (!r) return "no_reservation";
   const st = (r.status ?? "").toLowerCase();
@@ -204,7 +204,7 @@ export function reservationBlock(input: OpsPolicyInput): OpsRefusalCode | null {
 }
 
 /** Hora local (HH:MM) de um instante no fuso dado; `null` se o fuso for inválido. */
-function localHm(instant: Date, timezone: string): string | null {
+export function localHm(instant: Date, timezone: string): string | null {
   try {
     const f = new Intl.DateTimeFormat("en-GB", {
       timeZone: timezone,

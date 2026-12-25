@@ -114,7 +114,7 @@ describe("H1 · núcleo do funil: quem chama runAdvanceArrival", () => {
     expect(code("src/lib/auto-checkout.server.ts")).toMatch(
       /runAdvanceArrival\(admin, [^)]*\{ origin: "system" \}\)/,
     );
-    expect(code("src/lib/guest-ai-ops-apply.server.ts")).toMatch(/\{ origin: "ai" \}/);
+    expect(code("src/lib/guest-ai-ops-apply.server.ts")).toMatch(/\{ origin: "ai", onlyIfPending: true \}/);
     expect(code("src/lib/host-milestone/standby.server.ts")).toMatch(
       /runAdvanceArrival\(admin as never,[^;]*origin: "ai"/,
     );
