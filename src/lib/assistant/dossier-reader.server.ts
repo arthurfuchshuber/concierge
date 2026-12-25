@@ -38,6 +38,8 @@ export const DOSSIER_SECTIONS = [
   "manuais",
   "regras_de_reserva",
   "precos_do_anuncio",
+  "divergencias",
+  "cadastro",
 ] as const;
 export type DossierSection = (typeof DOSSIER_SECTIONS)[number];
 
@@ -45,12 +47,16 @@ export type DossierSection = (typeof DOSSIER_SECTIONS)[number];
  * - `lido`: há conteúdo;
  * - `vazio`: a pessoa enxerga a fonte e não há nada cadastrado;
  * - `nao_visivel`: a fonte só é legível pelo titular da conta e voltou vazia para esta pessoa;
- * - `nao_lido`: a leitura falhou.
+ * - `nao_lido`: a leitura falhou;
+ * - `ambiguo`: há mais de um anúncio ligado ao imóvel, e não se sabe de qual é o dado.
  */
-type SourceState = "lido" | "vazio" | "nao_visivel" | "nao_lido";
+type SourceState = "lido" | "vazio" | "nao_visivel" | "nao_lido" | "ambiguo";
+/** `lido_em_parte`: há conteúdo, mas uma das fontes da seção não pôde ser comprovada. */
+type SectionState = SourceState | "lido_em_parte";
 
 type Restricted = "faqs" | "checkout" | "emergency" | "manuals";
 export type AssistantDossier = {
+  cadastro: Row;
   dossier: PropertyDossier;
   /** Linhas internas (audiência I), que a IA de hóspedes nunca recebe. */
   internal: DossierRowLike[];
@@ -60,8 +66,7 @@ export type AssistantDossier = {
 };
 
 export type DossierRead =
-  | { ok: true; cadastro: Row; data: AssistantDossier }
-  | { ok: false; reason: "falha" | "nao_encontrado" };
+  { ok: true; data: AssistantDossier } | { ok: false; reason: "falha" | "nao_encontrado" };
 
 /** `cadastroColumns` = os campos que `consultar_dossie` já devolvia, mantidos como estavam. */
 export async function readAssistantDossier(args: {
@@ -104,6 +109,9 @@ export async function readAssistantDossier(args: {
   };
 
   const listingRows = rowsOf(listing).filter((r) => r["property_id"] === id);
+  // Mais de um anúncio para o imóvel: não se sabe de qual é o texto, a regra, a taxa ou a capacidade. Nenhum é escolhido.
+  const ambiguous = listingRows.length > 1;
+  const onlyListing = ambiguous ? undefined : listingRows[0];
   const internal: DossierRowLike[] = [];
   // O mesmo construtor da tela; de passagem, guarda as linhas internas, que o núcleo compartilhado retém.
   const build: BuildPlaybookFn = (src) => {
@@ -131,28 +139,26 @@ export async function readAssistantDossier(args: {
       emergency: rowsOf(emergency) as DossierSources["emergency"],
       manuals: rowsOf(manuals) as DossierSources["manuals"],
       entries: rowsOf(entries),
-      listingNormalized: listingRows[0]?.["normalized"] ?? null,
-      listingSyncedAt: (listingRows[0]?.["synced_at"] as string | null | undefined) ?? null,
+      listingNormalized: onlyListing?.["normalized"] ?? null,
+      listingSyncedAt: (onlyListing?.["synced_at"] as string | null | undefined) ?? null,
       recommendations: [],
     },
     retrievedAt: now.toISOString(),
     buildPlaybook: build,
   });
 
-  // Mais de um anúncio para o imóvel: não se sabe de qual é a regra ou a taxa.
-  const reading: ListingReading =
-    listingRows.length === 1
-      ? listingReadingFromRow(listingRows[0]!, now)
-      : {
-          rawSettings: null,
-          syncedAt: null,
-          now,
-          readFailed: Boolean(listing.error) || listingRows.length > 1,
-        };
+  const reading: ListingReading = onlyListing
+    ? listingReadingFromRow(onlyListing, now)
+    : {
+        rawSettings: null,
+        syncedAt: null,
+        now,
+        readFailed: Boolean(listing.error) || ambiguous,
+      };
   return {
     ok: true,
-    cadastro: Object.fromEntries(args.cadastroColumns.map((c) => [c, property[c] ?? null])),
     data: {
+      cadastro: Object.fromEntries(args.cadastroColumns.map((c) => [c, property[c] ?? null])),
       dossier,
       internal,
       sources: {
@@ -161,7 +167,7 @@ export async function readAssistantDossier(args: {
         emergency: state(emergency, true),
         manuals: state(manuals, true),
         entries: state(entries, false),
-        listing: state(listing, false),
+        listing: ambiguous ? "ambiguo" : state(listing, false),
       },
       bookingRules: listingBookingRules(reading),
       pricing: listingPricing(reading),
@@ -239,48 +245,125 @@ const internalItem = (r: DossierRowLike): Item =>
     r.note.trim() || null,
   );
 
-/** Texto máximo de uma seção numa resposta. Itens sempre inteiros; o que não couber sai no índice, para pedir por id. */
+/**
+ * Tamanho da resposta. Nada é cortado em silêncio: item grande sai em partes numeradas, o que não coube é dito, e
+ * `continuar_em` leva a TUDO o que falta. O índice de ids é só um atalho para pular direto a um item.
+ */
+export const TOTAL_MAX_CHARS = 40_000;
 export const SECTION_MAX_CHARS = 12_000;
+const PART_MAX_CHARS = 5_000;
+const INDEX_MAX_CHARS = 1_500;
+const CADASTRO_MAX_CHARS = 10_000;
+const CONFLICTS_MAX_CHARS = 2_000;
+/** Folga para os nomes de campo e avisos em volta dos itens de uma seção. */
+const SECTION_OVERHEAD = 500;
 
-function fit(items: Item[], wanted: ReadonlySet<string> | null) {
-  const chosen = wanted ? items.filter((i) => wanted.has(i.id)) : items;
-  const out: Item[] = [];
+const sizeOf = (v: unknown) => JSON.stringify(v)?.length ?? 0;
+
+/** Pedaços cujo tamanho JÁ escapado (quebra de linha, aspas) cabe no limite. */
+function pieces(text: string, max: number): string[] {
+  const out: string[] = [];
+  let piece = "";
   let size = 0;
-  for (const it of chosen) {
-    const n = JSON.stringify(it).length;
-    // o primeiro item entra sempre, mesmo que sozinho passe do teto
-    if (out.length && size + n > SECTION_MAX_CHARS) continue;
-    out.push(it);
+  for (const ch of text) {
+    const n = JSON.stringify(ch).length - 2;
+    if (piece && size + n > max) {
+      out.push(piece);
+      piece = "";
+      size = 0;
+    }
+    piece += ch;
     size += n;
   }
-  const shown = new Set(out.map((i) => i.id));
-  const left = items.filter((i) => !shown.has(i.id));
+  if (piece) out.push(piece);
+  return out;
+}
+
+function inParts(item: Item): Item[] {
+  if (sizeOf(item) <= PART_MAX_CHARS) return [item];
+  const { nota, valor, rotulo, ...rest } = item;
+  const title = pieces(rotulo, 200)[0] ?? "";
+  const whole = [title === rotulo ? "" : rotulo, valor ?? "", nota ? `Nota: ${String(nota)}` : ""];
+  const parts = pieces(whole.filter(Boolean).join("\n"), PART_MAX_CHARS - 1_000);
+  return parts.map((valorParte, i) => ({
+    ...rest,
+    rotulo: title,
+    parte: `${i + 1} de ${parts.length}`,
+    valor: valorParte,
+  })) as Item[];
+}
+
+/** Itens a partir de `start`, sem pular nenhum, até o teto; o resto continua em `continuar_em`. */
+function fit(
+  section: DossierSection,
+  items: Item[],
+  wanted: ReadonlySet<string> | null,
+  start: number,
+  room: number,
+) {
+  const parts = (wanted ? items.filter((i) => wanted.has(i.id)) : items).flatMap(inParts);
+  const itens: Item[] = [];
+  let size = 0;
+  let next = Math.min(start, parts.length);
+  // o índice só ocupa lugar quando a seção não cabe inteira
+  const whole = parts.slice(next).reduce((n, i) => n + sizeOf(i) + 1, 0) + SECTION_OVERHEAD;
+  const limit = whole <= room ? room - SECTION_OVERHEAD : room - INDEX_MAX_CHARS - SECTION_OVERHEAD;
+  for (; next < parts.length; next += 1) {
+    const n = sizeOf(parts[next]) + 1;
+    if (size + n > limit) break;
+    itens.push(parts[next]!);
+    size += n;
+  }
+  if (next >= parts.length) return { itens };
+  const left = [...new Map(parts.slice(next).map((i) => [i.id, i.rotulo]))];
+  const index: Array<{ id: string; rotulo: string }> = [];
+  for (const [id, rotulo] of left) {
+    const line = { id, rotulo: pieces(rotulo, 80)[0] ?? "" };
+    if (sizeOf(index) + sizeOf(line) + 1 > INDEX_MAX_CHARS) break;
+    index.push(line);
+  }
   return {
-    itens: out,
-    ...(left.length
-      ? {
-          secao_incompleta: true,
-          itens_nao_mostrados: left.map((i) => ({ id: i.id, rotulo: i.rotulo })),
-        }
+    itens,
+    secao_incompleta: true,
+    continuar_em: `${section}#${next}`,
+    itens_nao_mostrados: index,
+    ...(index.length < left.length
+      ? { outros_itens_nao_mostrados: left.length - index.length }
       : {}),
   };
 }
 
-const SOURCE_NOTE: Partial<Record<SourceState, string>> = {
+/** Os 27 campos de sempre; só um texto longo demais sai daqui, com o caminho para lê-lo inteiro. */
+function cadastroWithin(cadastro: Row): Row {
+  const out = { ...cadastro };
+  const longest = Object.entries(cadastro).sort((a, b) => sizeOf(b[1]) - sizeOf(a[1]));
+  for (const [k] of longest) {
+    if (sizeOf(out) <= CADASTRO_MAX_CHARS) break;
+    out[k] = `[texto longo: leia em secoes=["cadastro"], itens=["${k}"]]`;
+  }
+  return out;
+}
+
+export function parseContinuation(v: string): { section: DossierSection; start: number } | null {
+  const m = /^([a-z_]+)#(\d{1,6})$/.exec(v);
+  const section = DOSSIER_SECTIONS.find((s) => s === m?.[1]);
+  return m && section ? { section, start: Number(m[2]) } : null;
+}
+
+const SOURCE_NOTE: Partial<Record<SectionState, string>> = {
   nao_visivel: "Não visível para esta pessoa. Diga isso; não diga que não existe.",
   nao_lido: "Não consegui ler agora. Não diga que não existe.",
+  ambiguo:
+    "Há mais de um anúncio ligado a este imóvel e não dá para saber de qual é o dado. Diga isso; não escolha um.",
 };
-const withState = (s: SourceState, body: Row) => ({
-  estado: s,
-  ...(SOURCE_NOTE[s] ? { aviso: SOURCE_NOTE[s] } : {}),
-  ...(s === "lido" ? body : {}),
-});
 
 export function renderAssistantDossier(
   a: AssistantDossier,
-  sections: readonly DossierSection[],
+  asked: readonly DossierSection[],
   itemIds: readonly string[] | null,
+  from: { section: DossierSection; start: number } | null = null,
 ): Row {
+  const sections = from ? [from.section] : asked;
   const { dossier: d, sources } = a;
   const wanted = itemIds?.length ? new Set(itemIds) : null;
   const of = (f: (e: DossierEntry) => boolean) => d.entries.filter(f).map(entryItem);
@@ -303,19 +386,19 @@ export function renderAssistantDossier(
         null,
       ),
     ),
+    divergencias: d.conflicts.map((c, i) => ({
+      id: `divergencia:${i + 1}`,
+      rotulo: `Divergência ${i + 1}`,
+      valor: c,
+    })),
+    cadastro: Object.entries(a.cadastro)
+      .filter(([, v]) => v !== null)
+      .map(([k, v]) =>
+        guard({ id: k, rotulo: k, valor: typeof v === "string" ? v : JSON.stringify(v) }, null),
+      ),
   };
   const listOf = (s: DossierSection) => items[s] ?? [];
-  const stateOf: Record<DossierSection, SourceState> = {
-    campos_do_dossie: listOf("campos_do_dossie").length ? "lido" : "vazio",
-    anuncio: sources.listing,
-    avaliacoes:
-      sources.listing === "lido" && !listOf("avaliacoes").length ? "vazio" : sources.listing,
-    perguntas_frequentes: sources.faqs,
-    manuais: sources.manuals,
-    regras_de_reserva: sources.listing,
-    precos_do_anuncio: sources.listing,
-  };
-  /** Fontes que alimentam os campos do Dossiê e não puderam ser provadas nesta leitura. */
+  /** Fontes que alimentam os campos do Dossiê e não puderam ser comprovadas nesta leitura. */
   const gaps = (
     [
       ["checklist de saída", sources.checkout],
@@ -323,8 +406,26 @@ export function renderAssistantDossier(
       ["campos preenchidos no Dossiê", sources.entries],
     ] as const
   ).flatMap(([campo, s]) => (SOURCE_NOTE[s] ? [{ campo, estado: s, aviso: SOURCE_NOTE[s] }] : []));
+  const fieldsState = (): SectionState => {
+    if (listOf("campos_do_dossie").length) return gaps.length ? "lido_em_parte" : "lido";
+    if (!gaps.length) return "vazio";
+    return gaps.some((g) => g.estado === "nao_lido") ? "nao_lido" : "nao_visivel";
+  };
+  const stateOf: Record<DossierSection, SectionState> = {
+    campos_do_dossie: fieldsState(),
+    anuncio: sources.listing,
+    avaliacoes:
+      sources.listing === "lido" && !listOf("avaliacoes").length ? "vazio" : sources.listing,
+    perguntas_frequentes: sources.faqs,
+    manuais: sources.manuals,
+    regras_de_reserva: sources.listing,
+    precos_do_anuncio: sources.listing,
+    divergencias: listOf("divergencias").length ? "lido" : "vazio",
+    cadastro: "lido",
+  };
+  const hasContent = (s: DossierSection) => stateOf[s] === "lido" || stateOf[s] === "lido_em_parte";
 
-  const body = (s: DossierSection): Row => {
+  const contractBody = (s: DossierSection): Row | null => {
     if (s === "regras_de_reserva") {
       const { contract: _c, ...rules } = a.bookingRules;
       return Object.fromEntries(Object.entries(rules).map(([k, f]) => [k, fact(f)]));
@@ -340,14 +441,32 @@ export function renderAssistantDossier(
         diaria_base_so_referencia: fact(p.baseNightlyReference),
       };
     }
-    return fit(listOf(s), wanted);
+    return null;
+  };
+  const body = (s: DossierSection, room: number): Row => {
+    const start = from?.start ?? 0;
+    const contract = contractBody(s);
+    if (!contract) return fit(s, listOf(s), wanted, start, room);
+    if (!from && sizeOf(contract) + SECTION_OVERHEAD <= room) return contract;
+    const lines = Object.entries(contract).map(([k, v]) => ({
+      id: k,
+      rotulo: k,
+      valor: JSON.stringify(v),
+    }));
+    return fit(s, lines, wanted, start, room);
   };
 
-  return {
+  const conflicts: string[] = [];
+  for (const c of d.conflicts) {
+    if (sizeOf(conflicts) + sizeOf(c) + 1 > CONFLICTS_MAX_CHARS) break;
+    conflicts.push(c);
+  }
+  const base: Row = {
+    dossie: cadastroWithin(a.cadastro),
     secoes_disponiveis: DOSSIER_SECTIONS.map((s) => ({
       secao: s,
       estado: stateOf[s],
-      ...(items[s] && stateOf[s] === "lido" ? { itens: listOf(s).length } : {}),
+      ...(items[s] && hasContent(s) ? { itens: listOf(s).length } : {}),
     })),
     capacidade: {
       hospedes: known(d.capacity.guests),
@@ -355,11 +474,36 @@ export function renderAssistantDossier(
       camas: known(d.capacity.beds),
       banheiros: known(d.capacity.bathrooms),
     },
-    divergencias_entre_fontes: d.conflicts,
-    anuncio_sincronizado_em: d.listingSyncedAt,
-    ...(gaps.length ? { campos_nao_comprovados: gaps } : {}),
-    ...(sections.length
-      ? { secoes: Object.fromEntries(sections.map((s) => [s, withState(stateOf[s], body(s))])) }
+    divergencias_entre_fontes: conflicts,
+    ...(conflicts.length < d.conflicts.length
+      ? {
+          outras_divergencias: `Mais ${d.conflicts.length - conflicts.length}: leia a seção \`divergencias\`.`,
+        }
       : {}),
+    anuncio_sincronizado_em: d.listingSyncedAt,
+    ...(sources.listing === "ambiguo" ? { anuncio_ambiguo: SOURCE_NOTE.ambiguo } : {}),
+    ...(gaps.length ? { campos_nao_comprovados: gaps } : {}),
   };
+  if (!sections.length) return base;
+
+  let left = TOTAL_MAX_CHARS - sizeOf(base) - SECTION_OVERHEAD;
+  const secoes: Row = {};
+  // As seções que cabem inteiras vão primeiro; o que elas não usam fica para as maiores.
+  const need = (s: DossierSection) => (hasContent(s) ? sizeOf(contractBody(s) ?? listOf(s)) : 0);
+  const order = [...sections].sort((x, y) => need(x) - need(y));
+  order.forEach((s, i) => {
+    const room = Math.min(SECTION_MAX_CHARS, Math.floor(left / (order.length - i)));
+    const missing = gaps.map((g) => g.campo).join(", ");
+    const note =
+      stateOf[s] === "lido_em_parte"
+        ? `Leitura parcial: não foi possível comprovar ${missing}. Não diga que não existe.`
+        : SOURCE_NOTE[stateOf[s]];
+    secoes[s] = {
+      estado: stateOf[s],
+      ...(note ? { aviso: note } : {}),
+      ...(hasContent(s) ? body(s, room) : {}),
+    };
+    left -= sizeOf(secoes[s]) + s.length + 4;
+  });
+  return { ...base, secoes };
 }

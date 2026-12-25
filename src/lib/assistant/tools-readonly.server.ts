@@ -30,6 +30,7 @@ import { buildDisputeDossier } from "./dispute-dossier";
 import {
   DOSSIER_SECTIONS,
   readAssistantDossier,
+  parseContinuation,
   renderAssistantDossier,
   type DossierSection,
 } from "./dossier-reader.server";
@@ -142,7 +143,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_dossie",
       description:
-        "Lê o Dossiê de UM imóvel. Sempre devolve o cadastro (endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso só por rótulo), a capacidade, as divergências entre fontes e a lista de seções. Em `secoes`, peça já as que a pergunta exige: campos_do_dossie (o que a equipe preencheu, inclusive campos internos, checklist de saída e emergência), anuncio (tudo o que o anúncio informa), avaliacoes, perguntas_frequentes, manuais, regras_de_reserva (mínimo de noites, antecedência em HORAS, janela, animais, reserva instantânea), precos_do_anuncio (taxas declaradas; nunca o total nem a diária de uma data). Seção com `secao_incompleta` lista o que ficou de fora: diga que está incompleta ou leia o que falta por `itens`. Estado `nao_visivel` = esta pessoa não enxerga; `nao_lido` e `desconhecido` = não deu para saber: nunca responda que não existe. `trecho_protegido` = havia uma senha ou código no texto. Data livre é do calendário, não daqui. NÃO devolve senhas nem códigos (para isso, `consultar_credenciais_imovel`). Use `listar_imoveis` antes para achar o id.",
+        "Lê o Dossiê de UM imóvel. Sempre devolve o cadastro (endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso só por rótulo), a capacidade, as divergências entre fontes e a lista de seções. Em `secoes`, peça já as que a pergunta exige: campos_do_dossie (o que a equipe preencheu, inclusive campos internos, checklist de saída e emergência), anuncio (tudo o que o anúncio informa), avaliacoes, perguntas_frequentes, manuais, regras_de_reserva (mínimo de noites, antecedência em HORAS, janela, animais, reserva instantânea), precos_do_anuncio (taxas declaradas; nunca o total nem a diária de uma data), divergencias, cadastro (só para texto longo que não coube no cadastro). Seção com `secao_incompleta`: leia o resto passando `continuar_em` como veio, ou pule a um item por `itens`; se não ler, diga que está incompleta. Item com `parte` continua na parte seguinte. `lido_em_parte` = uma fonte da seção não pôde ser comprovada. `ambiguo` = há mais de um anúncio ligado ao imóvel. Estado `nao_visivel` = esta pessoa não enxerga; `nao_lido` e `desconhecido` = não deu para saber: nunca responda que não existe. `trecho_protegido` = havia uma senha ou código no texto. Data livre é do calendário, não daqui. NÃO devolve senhas nem códigos (para isso, `consultar_credenciais_imovel`). Use `listar_imoveis` antes para achar o id.",
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
@@ -157,14 +158,23 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             description:
               "Ids de `itens_nao_mostrados` a ler dentro das seções pedidas (null = todos os que couberem).",
           },
+          continuar_em: {
+            type: ["string", "null"],
+            description:
+              "O `continuar_em` devolvido por uma seção incompleta, com os mesmos `itens` de antes (null = começo).",
+          },
         },
-        ["propertyId", "secoes", "itens"],
+        ["propertyId", "secoes", "itens", "continuar_em"],
       ),
       execute: async (args) => {
         const id = String(args.propertyId ?? "");
         if (!visible.has(id)) return notVisible;
         const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
         const asked = new Set(list(args.secoes));
+        const cursor = typeof args.continuar_em === "string" ? args.continuar_em.trim() : "";
+        const from = cursor ? parseContinuation(cursor) : null;
+        if (cursor && !from)
+          return { erro: "`continuar_em` inválido: use o valor devolvido pela seção, sem alterar." };
         const read = await readAssistantDossier({
           db,
           userId: ctx.userId,
@@ -177,10 +187,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             ? { erro: "Não consegui ler o cadastro agora." }
             : notVisible;
         const sections = DOSSIER_SECTIONS.filter((x): x is DossierSection => asked.has(x));
-        return {
-          dossie: read.cadastro,
-          ...renderAssistantDossier(read.data, sections, list(args.itens)),
-        };
+        return renderAssistantDossier(read.data, sections, list(args.itens), from);
       },
     },
     {
