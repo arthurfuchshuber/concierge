@@ -2,7 +2,7 @@
 // mensagem continua ou retoma algo já conversado, em qualquer momento, a IA relê a conversa inteira antes de responder.
 // Quem distingue é o próprio modelo, pelo sentido: ele sabe quantas mensagens anteriores existem e tem a ferramenta
 // `relembrar_conversa`. Nenhuma lista de palavras, nenhuma chamada extra a modelo, nenhuma tabela nova.
-// Alcance: a pessoa (RLS mais `user_id` explícito) e as contas em que ela está hoje. Só leitura, com o cliente dela.
+// Alcance: a pessoa (RLS mais `user_id` explícito) e a MESMA conta do turno. Só leitura, com o cliente dela.
 // (Comentários de linha de propósito: bloco longo em `src/lib` entra na base do Assistente do Painel.)
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
@@ -16,16 +16,16 @@ export const MEMORY_TOOL = "relembrar_conversa";
 export const MEMORY_MAX_CHARS = 24_000;
 const FETCH_ROWS = 200;
 const MAX_FETCHES = 5;
-const ACCOUNTS_WAIT_MS = 1_500;
+const ACCOUNT_WAIT_MS = 1_500;
 const COLUMNS = "id, thread_id, role, content, meta, created_at";
 const FAILED = {
   erro: "Não consegui reler a conversa agora. Diga isso à pessoa; não afirme que o assunto nunca foi conversado.",
 };
 
-export interface MemoryAccounts {
-  // Contas em que a pessoa está hoje.
-  current: string[];
-  // Só uma conta, hoje e em qualquer vínculo que ainda conste: só então a mensagem antiga, gravada sem conta, pode entrar.
+export interface MemoryAccount {
+  // A conta que o turno fixa, pela mesma regra dos imóveis (`resolveAuthorizedAccountOwnerId`).
+  account: string;
+  // Só esta conta, hoje e em qualquer vínculo que ainda conste: só então a mensagem antiga, gravada sem conta, pode entrar.
   single: boolean;
 }
 
@@ -38,44 +38,38 @@ interface Row {
   created_at: string;
 }
 
-/** Contas da pessoa, lidas com o cliente dela. `null` = não deu para saber (nunca presume). */
-export async function memoryAccounts(db: Db, userId: string): Promise<MemoryAccounts | null> {
+/** Conta do turno e se ela é o único vínculo da pessoa. `null` = não deu para saber (nunca presume). */
+export async function memoryAccount(db: Db, userId: string): Promise<MemoryAccount | null> {
   try {
-    const [own, links] = await Promise.all([
+    const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
+    const [account, own, links] = await Promise.all([
+      resolveAuthorizedAccountOwnerId(db as never, userId),
       db.from("properties").select("id").eq("owner_id", userId).limit(1),
-      db.from("account_members").select("owner_id, status").eq("member_user_id", userId),
+      db.from("account_members").select("owner_id").eq("member_user_id", userId),
     ]);
     if (own.error || links.error) return null;
-    const rows = (links.data ?? []) as Array<{ owner_id: string; status: string }>;
-    const mine = (own.data ?? []).length > 0 ? [userId] : [];
-    const current = [
-      ...new Set([...mine, ...rows.filter((r) => r.status === "active").map((r) => r.owner_id)]),
-    ].sort();
-    const ever = new Set([...mine, ...rows.map((r) => r.owner_id)]);
-    return { current, single: current.length === 1 && ever.size === 1 };
+    const ever = new Set<string>((links.data ?? []).map((r: { owner_id: string }) => r.owner_id));
+    if ((own.data ?? []).length > 0) ever.add(userId);
+    return { account, single: ever.size === 1 && ever.has(account) };
   } catch {
     return null;
   }
 }
 
 /** Marca de conta da mensagem nova. Espera pouco: a pergunta tem de ser gravada logo, com ou sem a marca. */
-export async function accountsStamp(
-  accounts: Promise<MemoryAccounts | null>,
-): Promise<{ accounts?: string[] }> {
+export async function accountStamp(
+  account: Promise<MemoryAccount | null>,
+): Promise<{ account?: string }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((r) => (timer = setTimeout(() => r(null), ACCOUNTS_WAIT_MS)));
-  const a = await Promise.race([accounts, late]).finally(() => clearTimeout(timer));
-  return a?.current.length ? { accounts: a.current } : {};
+  const late = new Promise<null>((r) => (timer = setTimeout(() => r(null), ACCOUNT_WAIT_MS)));
+  const a = await Promise.race([account, late]).finally(() => clearTimeout(timer));
+  return a ? { account: a.account } : {};
 }
 
-/** A mensagem entra quando TODAS as contas em que ela foi escrita ainda são da pessoa; sem marca, só no vínculo único. */
-export function recallable(
-  meta: Record<string, unknown> | null,
-  accounts: MemoryAccounts,
-): boolean {
-  const marked = meta?.["accounts"];
-  if (!Array.isArray(marked) || marked.length === 0) return accounts.single;
-  return marked.every((a) => typeof a === "string" && accounts.current.includes(a));
+/** Só volta a mensagem escrita na conta do turno; sem marca, só no vínculo único. */
+export function recallable(meta: Record<string, unknown> | null, current: MemoryAccount): boolean {
+  const marked = meta?.["account"];
+  return marked === undefined ? current.single : marked === current.account;
 }
 
 type Position = { created_at: string; role: string; id: string };
@@ -112,7 +106,7 @@ function shape(r: Row) {
 export async function recallConversation(p: {
   db: Db;
   userId: string;
-  accounts: MemoryAccounts | null;
+  account: MemoryAccount | null;
   // Já estão à vista do modelo (as mais recentes e a pergunta de agora).
   visibleIds: readonly string[];
   cursor: string | null;
@@ -120,7 +114,7 @@ export async function recallConversation(p: {
   let from = p.cursor ? decode(p.cursor) : null;
   if (p.cursor && !from)
     return { erro: "Cursor inválido: use o `proximo_cursor` devolvido, sem alterar." };
-  if (!p.accounts) return FAILED;
+  if (!p.account) return FAILED;
   const visible = new Set(p.visibleIds);
   const page: Row[] = [];
   let chars = 0;
@@ -144,7 +138,7 @@ export async function recallConversation(p: {
       let full = false;
       for (const r of older) {
         if (!visible.has(r.id)) {
-          if (!recallable(r.meta, p.accounts)) outside = true;
+          if (!recallable(r.meta, p.account)) outside = true;
           else if (page.length > 0 && chars + r.content.length > MEMORY_MAX_CHARS) {
             full = true;
             break;
@@ -167,7 +161,7 @@ export async function recallConversation(p: {
     ...(outside
       ? {
           parte_nao_disponivel:
-            "Há mensagens que não dá para ligar às contas atuais desta pessoa. Se o assunto não apareceu, diga que não achou; não diga que nunca foi conversado.",
+            "Há mensagens que não dá para ligar à conta em uso. Se o assunto não apareceu, diga que não achou; não diga que nunca foi conversado.",
         }
       : {}),
     aviso:
@@ -222,7 +216,7 @@ export function memoryBlock(
 export function buildMemoryTool(p: {
   db: Db;
   userId: string;
-  accounts: Promise<MemoryAccounts | null>;
+  account: Promise<MemoryAccount | null>;
   visibleIds: readonly string[];
 }): AgentTool {
   return {
@@ -244,7 +238,7 @@ export function buildMemoryTool(p: {
       recallConversation({
         db: p.db,
         userId: p.userId,
-        accounts: await p.accounts,
+        account: await p.account,
         visibleIds: p.visibleIds,
         cursor: typeof args.cursor === "string" && args.cursor.trim() ? args.cursor.trim() : null,
       }),

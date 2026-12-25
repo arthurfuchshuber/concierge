@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  accountsStamp,
+  accountStamp,
   buildMemoryTool,
   countStored,
   MEMORY_MAX_CHARS,
-  memoryAccounts,
+  memoryAccount,
   memoryBlock,
   recallable,
   recallConversation,
-  type MemoryAccounts,
+  type MemoryAccount,
 } from "@/lib/assistant/conversation-memory";
 import { compareAssistantMessages } from "@/lib/assistant/turn-trace";
 
@@ -68,11 +68,11 @@ const msg = (n: number, over: Row = {}): Row => ({
   user_id: "u1",
   role: n % 2 ? "user" : "assistant",
   content: `mensagem ${n}`,
-  meta: { accounts: ["a1"] },
+  meta: { account: "a1" },
   created_at: at(n),
   ...over,
 });
-const ONE: MemoryAccounts = { current: ["a1"], single: true };
+const ONE: MemoryAccount = { account: "a1", single: true };
 type Page = {
   mensagens: Array<{ texto: string; situacao?: string; trecho_protegido?: boolean }>;
   proximo_cursor: string | null;
@@ -87,7 +87,7 @@ const recall = (
   recallConversation({
     db: fakeDb({ assistant_messages: rows }, errors).db,
     userId: "u1",
-    accounts: ONE,
+    account: ONE,
     visibleIds: [],
     cursor: null,
     ...over,
@@ -159,7 +159,7 @@ describe("F6 · releitura da conversa", () => {
     const out = await recallConversation({
       db: fake.db,
       userId: "u1",
-      accounts: ONE,
+      account: ONE,
       visibleIds: [],
       cursor: null,
     });
@@ -167,11 +167,11 @@ describe("F6 · releitura da conversa", () => {
     expect(fake.filters).toContain("assistant_messages.user_id=u1");
   });
 
-  it("só as contas atuais: a de outra conta fica de fora e a IA sabe que há parte não disponível", async () => {
+  it("só a conta do turno: a de outra conta fica de fora e a IA sabe que há parte não disponível", async () => {
     const rows = [
-      msg(1, { meta: { accounts: ["a2"] }, content: "da conta antiga" }),
+      msg(1, { meta: { account: "a2" }, content: "da conta antiga" }),
       msg(2),
-      msg(3, { meta: { accounts: ["a1", "a2"] }, content: "das duas contas" }),
+      msg(3, { meta: { account: null }, content: "sem conta legível" }),
     ];
     const out = await recall(rows);
     expect(out.mensagens.map((m) => m.texto)).toEqual(["mensagem 2"]);
@@ -179,11 +179,12 @@ describe("F6 · releitura da conversa", () => {
     expect(JSON.stringify(out)).not.toContain("conta antiga");
   });
 
-  it("mensagem antiga sem conta só entra no vínculo único", () => {
+  it("mensagem antiga sem conta só entra no vínculo único; estar nas duas contas não mistura conversa", () => {
+    const both = { account: "a1", single: false };
     expect(recallable({}, ONE)).toBe(true);
-    expect(recallable(null, { current: ["a1"], single: false })).toBe(false);
-    expect(recallable({ accounts: ["a1"] }, { current: ["a1", "a2"], single: false })).toBe(true);
-    expect(recallable({ accounts: ["a1", 7] }, ONE)).toBe(false);
+    expect(recallable(null, both)).toBe(false);
+    expect(recallable({ account: "a1" }, both)).toBe(true);
+    expect(recallable({ account: "a2" }, both)).toBe(false);
   });
 
   it("histórico vazio não é falha; leitura que falha nunca vira 'não há'", async () => {
@@ -191,14 +192,14 @@ describe("F6 · releitura da conversa", () => {
     const failed = await recall([msg(1)], {}, { assistant_messages: { message: "x" } });
     expect(failed.erro).toBeTruthy();
     expect(failed.mensagens).toBeUndefined();
-    expect((await recall([msg(1)], { accounts: null })).erro).toBeTruthy();
+    expect((await recall([msg(1)], { account: null })).erro).toBeTruthy();
     expect((await recall([msg(1)], { cursor: "ontem" })).erro).toContain("Cursor inválido");
   });
 
   it("lembrança não é fato nem autorização: aviso, ação só preparada e senha antiga protegida", async () => {
     const out = await recall([
       msg(1, {
-        meta: { accounts: ["a1"], pendingAction: { kind: "x" } },
+        meta: { account: "a1", pendingAction: { kind: "x" } },
         content: "Vou criar a pendência.",
       }),
       msg(2, { content: "A senha da fechadura é 482913." }),
@@ -213,7 +214,7 @@ describe("F6 · releitura da conversa", () => {
     const tool = buildMemoryTool({
       db: fakeDb({ assistant_messages: [msg(1)] }).db,
       userId: "u1",
-      accounts: Promise.resolve(ONE),
+      account: Promise.resolve(ONE),
       visibleIds: [],
     });
     expect((await tool.execute({ cursor: null })) as Page).toMatchObject({
@@ -222,9 +223,9 @@ describe("F6 · releitura da conversa", () => {
   });
 });
 
-describe("F6 · contas da pessoa", () => {
-  const accounts = (properties: Row[], account_members: Row[], errors = {}) =>
-    memoryAccounts(fakeDb({ properties, account_members }, errors).db, "u1");
+describe("F6 · conta do turno", () => {
+  const accountOf = (properties: Row[], account_members: Row[], errors = {}) =>
+    memoryAccount(fakeDb({ properties, account_members }, errors).db, "u1");
   const link = (owner_id: string, status = "active") => ({
     owner_id,
     status,
@@ -232,27 +233,28 @@ describe("F6 · contas da pessoa", () => {
   });
 
   it("titular com vínculo na própria conta = uma conta só", async () => {
-    expect(await accounts([{ id: "p", owner_id: "u1" }], [link("u1")])).toEqual({
-      current: ["u1"],
+    expect(await accountOf([{ id: "p", owner_id: "u1" }], [link("u1")])).toEqual({
+      account: "u1",
       single: true,
     });
   });
-  it("duas contas, ou vínculo antigo com outra: não é única", async () => {
-    expect(await accounts([], [link("a1"), link("a2")])).toEqual({
-      current: ["a1", "a2"],
+  it("a conta é a mesma que fixa os imóveis do turno; vínculo com outra conta, mesmo antigo, tira o 'único'", async () => {
+    expect(await accountOf([{ id: "p", owner_id: "u1" }], [link("u1"), link("a2")])).toEqual({
+      account: "u1",
       single: false,
     });
-    expect(await accounts([], [link("a1"), link("a2", "revoked")])).toEqual({
-      current: ["a1"],
+    expect(await accountOf([], [link("a1"), link("a2", "revoked")])).toEqual({
+      account: "a1",
       single: false,
     });
+    expect(await accountOf([], [link("a1")])).toEqual({ account: "a1", single: true });
   });
   it("falha de leitura = desconhecido, e a mensagem nova é gravada sem a marca", async () => {
-    const unknown = accounts([], [], { account_members: { message: "x" } });
+    const unknown = accountOf([], [], { account_members: { message: "x" } });
     expect(await unknown).toBeNull();
-    expect(await accountsStamp(unknown)).toEqual({});
-    expect(await accountsStamp(new Promise(() => {}))).toEqual({});
-    expect(await accountsStamp(Promise.resolve(ONE))).toEqual({ accounts: ["a1"] });
+    expect(await accountStamp(unknown)).toEqual({});
+    expect(await accountStamp(new Promise(() => {}))).toEqual({});
+    expect(await accountStamp(Promise.resolve(ONE))).toEqual({ account: "a1" });
   });
 });
 
