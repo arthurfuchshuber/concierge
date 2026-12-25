@@ -806,3 +806,9 @@ Testes: `src/lib/__tests__/m7538-leitura-em-silencio.test.ts`; mutantes em `tool
 - Só a fala mais nova lê, com as falas seguidas do hóspede no conjunto. Antes de gravar, confere de novo mensagem mais nova, pausa, reserva e card. O UPDATE do card leva a condição "ainda pendente" (`onlyIfPending`): se a equipe baixar antes, a IA não reescreve.
 - Teto de 10 leituras por conversa e dia local, em `ai_system_events` (`guest_ai.silent_read`; resultado em `guest_ai.silent_read_result`; teto em `guest_ai.silent_read_limit`). Sem contagem, não lê.
 - Recusa e leitura sem marco NUNCA vão para `guest_ai_ops_actions`: a chave lá é mensagem + ação e impediria a baixa quando a IA retomar a mesma mensagem depois da pausa.
+
+## A entrada é um fato da conversa, não do assunto da mensagem (M7.5.39, partes A e B, 25/12/2026)
+Testes: `__tests__/m7539-entrada-qualquer-assunto.test.ts`.
+- Caso: "Chegamos"; vinte minutos depois, "qual a senha do wifi". A IA respondeu ao pedido e não registrou a entrada. Havia dois motivos: o roteiro prendia o marco ao gesto de acolher, e o validador só aceitava `checkin_confirmed` com a intenção `arrival_confirmation`.
+- Validador: `checkin_confirmed` vale com qualquer intenção. `checkout_confirmed` segue exigindo `departure_confirmation`, porque a baixa da saída libera a limpeza. Continuam a prova por fala do hóspede sem resposta, o trecho literal, a reserva, a fase e o card.
+- Roteiro: registrar a entrada e acolher são coisas separadas. NÃO escrever que um assunto (wifi, toalha, eletrodoméstico) obriga o marco: o mesmo pedido antes da chegada não é entrada (regra do titular, 24/12: nenhuma frase sozinha confirma).
