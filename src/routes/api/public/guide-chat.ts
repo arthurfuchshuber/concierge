@@ -248,7 +248,7 @@ async function runGuideChat(
     // recebe; sem isso, cai pra todo o time notificável da propriedade.
     // FASE 57 (19/12/2026): push na chegada só com humano no comando ou chamado ativo (`needs_human`/`assigned`);
     // conversa reaberta agora (`resolved` → `ai`) ou em condução autônoma ⇒ nenhum push antes da IA.
-    const { guestMessagePushTarget, handoffPushRecipients } = await import("@/lib/push-lifecycle");
+    const { guestMessagePushTarget } = await import("@/lib/push-lifecycle");
     const { pushGuestMessage } = await import("@/lib/handoff.server");
     const statusNow = convState?.status === "resolved" ? "ai" : (convState?.status ?? "ai");
     const notifiedUserIds = await pushGuestMessage(supabaseAdmin, {
@@ -272,7 +272,7 @@ async function runGuideChat(
 
     // ─── IA de atendimento: ponto de extensão (sem implementação instalada) ───
     emitStage({ step: "route", label: "Encaminhando ao anfitrião" });
-    const { requestGuestAiReply, NO_AI_HANDOFF_REASON } = await import("@/lib/guest-ai/slot.server");
+    const { requestGuestAiReply } = await import("@/lib/guest-ai/slot.server");
     const ai = await requestGuestAiReply({
       surface: "guide_chat",
       conversationId,
@@ -283,131 +283,30 @@ async function runGuideChat(
       longTurn: true,
     });
 
-    // BARREIRA PRÉ-ENVIO (M7.5.23 etapa 2, 25/12/2026): a geração leva até 95 s e a equipe pode ter falado ou assumido
-    // nesse intervalo. É a mesma barreira do Airbnb: antes de mexer na conversa e de novo colada na gravação.
-    const { guideSendBarrier, UNKNOWN_STATE_REASON } = await import("@/lib/guide-send-barrier.server");
-    const checkBarrier = guideSendBarrier(supabaseAdmin, {
+    // Barreira pré-envio, encaminhamento e gravação: a mesma sequência da retomada ao devolver (`guide-turn.server`).
+    const { completeGuideTurn } = await import("@/lib/guide-turn.server");
+    const done = await completeGuideTurn(supabaseAdmin, {
+      ai,
+      prop: { id: String(prop.id), name: prop.name, owner_id: prop.owner_id ? String(prop.owner_id) : null },
       conversationId,
       trigger: guestMsg,
       assigneeAtStart: convState?.status === "assigned" ? ((convState.assigned_to as string | null) ?? null) : null,
-    });
-    const discarded = (humanMode: boolean, handoff: boolean) =>
-      new Response(
-        JSON.stringify({ conversationId, reply: "", handoff, ...(humanMode ? { humanMode } : {}), guestMessageAt }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      );
-    const barrier = await checkBarrier();
-    if (barrier === "human") {
-      console.log("[guide-chat] resposta da IA descartada: humano na conversa", conversationId);
-      // M7.5.7.2 A3: pedido formal barrado por humano também deixa rastro (nunca lança)
-      const { auditFormalChangeTurn } = await import("@/lib/audit/formal-change-handoff.server");
-      await auditFormalChangeTurn(supabaseAdmin, {
-        channel: "guide_chat",
-        tenantId: prop.owner_id ? String(prop.owner_id) : null,
-        propertyId: prop.id,
-        conversationId,
-        messageId: guestMsg?.id ?? null,
-        reply: ai,
-        barred: true,
-        plan: null,
-        push: { kind: "not_attempted" },
-      });
-      return discarded(true, true);
-    }
-    // O hóspede escreveu de novo: o turno da mensagem mais nova lê a conversa inteira, responde e encaminha.
-    if (barrier === "newer_guest") return discarded(false, false);
-
-    // FALLBACK: sem IA, a conversa vai para a fila humana e a equipe é avisada.
-    const handoffTriggered = barrier === "unknown" ? true : ai ? ai.handoff : true;
-    const notifyTeam = async (reason: string, urgency: string | null) => {
-      // Um alerta por problema aberto (M7.1 Guest F3): ver `applyHandoffAlert`.
-      const { applyHandoffAlert } = await import("@/lib/handoff-alert");
-      const plan = await applyHandoffAlert(supabaseAdmin, {
-        conversationId,
-        reason,
-        urgency,
-        extra: { ai_paused: false },
-      });
-      let pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt = { kind: "not_attempted" };
-      if (plan.push) try {
-        const { getPropertyNotifiableUsers, sendHandoffPush } =
-          await import("@/lib/handoff.server");
-        // Fase 57: transferência ⇒ TODA a equipe, menos quem já recebeu o push desta mesma mensagem na chegada.
-        const userIds = handoffPushRecipients(await getPropertyNotifiableUsers(supabaseAdmin, prop.id), notifiedUserIds);
-        const guestNameForLookup = (body.guestName ?? "").trim();
-        const { data: accessLog } = guestNameForLookup
-          ? await supabaseAdmin
-              .from("guide_access_logs")
-              .select("guest_name, checkin_date")
-              .eq("property_id", prop.id)
-              .eq("guest_name", guestNameForLookup)
-              .order("created_at", { ascending: false })
-              .limit(1)
-              .maybeSingle()
-          : { data: null as { guest_name: string; checkin_date: string } | null };
-        const sent = await sendHandoffPush(supabaseAdmin, {
-          userIds,
-          conversationId,
-          propertyName: prop.name,
-          guestName: body.guestName ?? accessLog?.guest_name ?? null,
-          guestMessage: body.message,
-          checkinDate: accessLog?.checkin_date ?? null,
-          reason,
-          urgency: plan.urgency,
+      guestName: body.guestName ?? null,
+      guestMessage: body.message,
+      notifiedUserIds,
+      deliver: async (text) => {
+        await supabaseAdmin.from("property_chat_messages").insert({
+          conversation_id: conversationId,
+          role: "assistant",
+          content: text,
+          sender_type: "ai",
         });
-        pushAttempt = { kind: "sent", sent: sent?.sent ?? 0, failed: sent?.failed ?? 0 };
-      } catch (e) {
-        pushAttempt = { kind: "threw" };
-        console.error("Handoff push failed", e);
-      }
-      // M7.5.7.2 A3: rastro do pedido formal (só INSERT; nunca lança nem muda a decisão)
-      if (ai?.formalChange) {
-        try {
-          const { auditFormalChangeTurn } = await import("@/lib/audit/formal-change-handoff.server");
-          await auditFormalChangeTurn(supabaseAdmin, {
-            channel: "guide_chat",
-            tenantId: prop.owner_id ? String(prop.owner_id) : null,
-            propertyId: prop.id,
-            conversationId,
-            messageId: guestMsg?.id ?? null,
-            reply: ai,
-            barred: false,
-            plan,
-            push: pushAttempt,
-          });
-        } catch (e) {
-          console.warn("[a3-audit] falhou chamada", e instanceof Error ? e.name : "erro");
-        }
-      }
-    };
-    if (barrier === "unknown") await notifyTeam(UNKNOWN_STATE_REASON, "normal");
-    else if (handoffTriggered) await notifyTeam(ai?.handoffReason ?? NO_AI_HANDOFF_REASON, ai?.handoffUrgency ?? null);
-    // Estado incerto ou outro turno já respondeu: não entrega.
-    if (barrier !== "clear") return discarded(false, handoffTriggered);
-
-    const finalReply = (ai?.reply ?? "").trim();
-    if (finalReply) {
-      // Última conferência colada na gravação (o aviso acima leva tempo). Resta a janela entre esta leitura e o insert.
-      const last = await checkBarrier();
-      if (last !== "clear") {
-        console.log("[guide-chat] resposta da IA descartada na última conferência", last, conversationId);
-        if (last === "unknown" && !handoffTriggered) await notifyTeam(UNKNOWN_STATE_REASON, "normal");
-        return discarded(last === "human", handoffTriggered || last === "human" || last === "unknown");
-      }
-      await supabaseAdmin.from("property_chat_messages").insert({
-        conversation_id: conversationId,
-        role: "assistant",
-        content: finalReply,
-        sender_type: "ai",
-      });
-      await supabaseAdmin
-        .from("property_chat_conversations")
-        .update({ last_message_at: new Date().toISOString() })
-        .eq("id", conversationId);
-    }
+        return true;
+      },
+    });
 
     return new Response(
-      JSON.stringify({ conversationId, reply: finalReply, handoff: handoffTriggered, guestMessageAt }),
+      JSON.stringify({ conversationId, ...done, guestMessageAt }),
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
   }

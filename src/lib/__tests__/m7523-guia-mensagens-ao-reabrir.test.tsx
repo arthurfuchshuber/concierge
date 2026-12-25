@@ -200,15 +200,12 @@ describe("tela do guia", () => {
 });
 
 describe("rota do guia", () => {
-  it("devolve o horário oficial da mensagem do hóspede em todas as respostas e no evento final", () => {
+  it("devolve o horário oficial da mensagem do hóspede no evento final", () => {
     const src = readFileSync(
       path.resolve(__dirname, "../../routes/api/public/guide-chat.ts"),
       "utf8",
     );
     expect(src).toContain("const guestMessageAt = guestMsg?.created_at ?? null;");
-    expect(
-      src.match(/JSON\.stringify\(\{ conversationId, reply: .*guestMessageAt \}\)/g),
-    ).toHaveLength(3);
     expect(src).toContain("guestMessageAt: payload.guestMessageAt ?? null,");
   });
 });

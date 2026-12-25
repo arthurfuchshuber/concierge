@@ -120,7 +120,14 @@ async function ask() {
       }),
     }),
   });
-  return (await res.json()) as { reply: string; humanMode?: boolean; handoff: boolean };
+  const out = (await res.json()) as {
+    reply: string;
+    humanMode?: boolean;
+    handoff: boolean;
+    guestMessageAt?: string;
+  };
+  expect(typeof out.guestMessageAt).toBe("string");
+  return out;
 }
 
 beforeEach(() => {

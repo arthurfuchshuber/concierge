@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T00:57:47.152Z";
+export const GENERATED_AT = "2026-12-25T01:55:36.304Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7668,19 +7668,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:resumeAfterRelease",
     "kind": "rule",
     "title": "Regra — resumeAfterRelease",
-    "content": "A equipe devolveu a conversa à IA: se a última fala é do hóspede e ficou sem resposta, a IA assume agora, lendo a\nconversa inteira. Chamar SÓ depois de a devolução estar gravada e só por quem fez a transição. Relê tudo do banco.\nNunca lança: uma falha aqui não desfaz a devolução. Hoje só o Airbnb (o chat do guia não tem turno próprio).",
+    "content": "A equipe devolveu a conversa à IA: se a última fala é do hóspede e ficou sem resposta, a IA assume agora, lendo a\nconversa inteira. Chamar SÓ depois de a devolução estar gravada e só por quem fez a transição. Relê tudo do banco.\nNunca lança: uma falha aqui não desfaz a devolução. Vale para o Airbnb e o chat do guia; WhatsApp está em espera.",
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
-    "content_hash": "46eaad18f8b4297489c57ce13389c249"
+    "content_hash": "51690d3740da1ba0eefca1a789fec37e"
   },
   {
     "doc_key": "rule:resumeConversation",
     "kind": "rule",
     "title": "Regra — resumeConversation",
-    "content": "Retoma UMA conversa do Airbnb pela mensagem indicada (varredura e devolução pelo botão). Relê a pausa e a chave da IA\nno anúncio, descarta a geração não enviada e dispara o mesmo turno do webhook. Devolve `false` quando não é hora ou a\nIA está desligada; lança quando o descarte falha (sem descarte não há disparo).",
+    "content": "Retoma UMA conversa pela mensagem indicada (varredura, só Airbnb; devolução pelo botão, Airbnb e chat do guia). Relê\na pausa e se a IA atende naquele canal (chave do anúncio; ou guia publicado e plano com chat), descarta a geração não\nenviada e dispara o turno do canal. Devolve `false` quando não é hora ou a IA está desligada; lança quando o descarte\nfalha (sem descarte não há disparo) ou o disparo do guia falha.",
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
-    "content_hash": "23917867b966e0196fbb0c0e25114978"
+    "content_hash": "ad559dae09680b2329248f4d1672cc0e"
   },
   {
     "doc_key": "rule:RESUMPTION_MIN_HOURS",
@@ -12685,6 +12685,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guide-send-barrier.server.ts",
     "audience": [],
     "content_hash": "dea12d9f8a3dc28b9884fb434978c9aa"
+  },
+  {
+    "doc_key": "rule:src/lib/guide-turn.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guide-turn.server.ts",
+    "content": "TURNO DO CHAT DO GUIA depois da geração (M7.5.23, etapa 2). Uma sequência só para quem gera: a requisição do hóspede\n(`/api/public/guide-chat`) e a retomada quando a equipe devolve a conversa (`runGuideResumeTurn`).\n\nA retomada roda em requisição própria (`/api/public/ia/turno`, `surface: \"guide_chat\"`), disparada pelo banco como a\ndo Airbnb. O corpo só leva identificadores: conversa, imóvel, publicação, plano e mensagem são relidos aqui.",
+    "source_path": "src/lib/guide-turn.server.ts",
+    "audience": [],
+    "content_hash": "c473755d248920dcec9888aba2b529fd"
+  },
+  {
+    "doc_key": "rule:src/lib/guide-turn.server.ts:12086",
+    "kind": "rule",
+    "title": "Regra em guide-turn.server.ts",
+    "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",
+    "source_path": "src/lib/guide-turn.server.ts",
+    "audience": [],
+    "content_hash": "b27e98bd4e831a80c043114b4bfd33e6"
   },
   {
     "doc_key": "rule:src/lib/handoff-alert.ts:0",
