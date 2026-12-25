@@ -89,6 +89,8 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     path.join(ROOT, "turn/presence-reader.server.ts"),
     // M7.5.29 (25/12/2026): a releitura do silêncio varre o histórico com o guard REAL antes do modelo. Lista nominal.
     path.join(ROOT, "turn/silence-reread.server.ts"),
+    // M7.5.32 parte 2 (25/12/2026): o sanitizador da instrução de entrada usa o guard REAL (exceção nominal à B1). Lista nominal.
+    path.join(ROOT, "data/arrival-instruction-sanitize.ts"),
     // Extrator do aprendizado (10/11/2026): saneia a conversa com o guard REAL ANTES do modelo. Lista nominal.
     path.join(SRC, "lib/guest-ai-learning/extractor.ts"),
     // Aprendizado da equipe e divergências (10/11/2026): saneiam texto com o guard REAL. Lista nominal.
@@ -105,7 +107,11 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     // guard REAL. Lê só com o cliente da própria pessoa: nunca o carregador nem a autorização da IA de hóspedes (teste abaixo). Lista nominal.
     path.join(SRC, "lib/assistant/dossier-reader.server.ts"),
     // F6 (25/12/2026): a releitura da conversa do Assistente passa o texto antigo pelo guard REAL. Lista nominal.
-    path.join(SRC, "lib/assistant/conversation-memory.ts")]));
+    path.join(SRC, "lib/assistant/conversation-memory.ts"),
+    // F9 (25/12/2026): o motivo do chamado e o cadastro comparado passam pelo guard REAL. Lista nominal.
+    path.join(SRC, "lib/assistant/tools-multi-property.server.ts"),
+    // M7.5.38 (25/12/2026): a leitura em silêncio lê as etapas de chegada do imóvel do turno VALIDADO, pelo mesmo carregador. Lista nominal.
+    path.join(SRC, "lib/guest-silent-facts.server.ts")]));
   // B2.4: `shadow/telemetry.ts` só lê a VERSÃO da resolução de autoridade; proibido em produção (b24-isolation).
   it("nenhum arquivo fora dos módulos B2.2/composer importa dossiê, autorização de candidato ou secret-scrub", () => {
     const importers = prod

@@ -104,6 +104,8 @@ export interface ComposeInput {
   retryNote?: string | null;
   /** M7.5.17 (etapa C): mensagens sem resposta por falha da IA (ids do histórico). Ausente ⇒ prompt idêntico. */
   pendingReplyRefs?: readonly string[];
+  /** M7.5.20 (parte 2): esta tentativa pede `stayClaims`. Ausente ⇒ prompt idêntico. */
+  stayClaims?: boolean;
   /**
    * B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote
    * são marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é
@@ -395,6 +397,14 @@ function buildContextData(
   }
   if (op?.aiPausedByTeam) {
     facts.push({ id: "ctx:ia_pausada", valor: { status: "pausada_pela_equipe", resposta_ao_hospede: "proibida", permitido: "apenas_classificar_emergencia_para_alerta_interno" }, origem: "equipe" });
+  }
+  // M7.5.34: fato registrado de ocorrência na estadia (mesmo resolvida). Sem leitura, o fato não existe e a IA, na dúvida, não pede avaliação.
+  if (g.stayIncidents) {
+    facts.push({ id: "ctx:ocorrencias_da_estadia", valor: { registradas: g.stayIncidents.registered }, origem: "backend" });
+  }
+  // M7.5.36: fato interno que orienta a investigação (não vai ao hóspede). Sem leitura ou sem limpeza registrada, o fato não existe.
+  if (g.careFacts) {
+    facts.push({ id: "ctx:cuidado_da_casa", valor: { ultima_limpeza_dia: g.careFacts.lastCleaningDay, outra_reserva_confirmada_depois: g.careFacts.otherConfirmedReservationAfter }, origem: "backend" });
   }
   // CONSULTA do Airbnb (15/11/2026): o hóspede já escolheu período e número de pessoas antes de escrever.
   if (g.inquiry) {
@@ -881,7 +891,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let system: string;
   try {
     // prompt por fase (16/11/2026): a fase vem do contexto validado pelo backend, nunca do modelo nem do hóspede
-    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}) });
+    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}), ...(input.stayClaims ? { stayClaims: true } : {}) });
   } catch {
     return { kind: "unavailable", reason: "surface_invalid" };
   }

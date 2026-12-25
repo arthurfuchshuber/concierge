@@ -1590,6 +1590,11 @@ export async function runAdvanceArrival(
     /** Quem fez o avanço: grava a origem em `note` do carimbo "feito" (histórico da reserva). */
     /** "api" = feito por uma chave da API do ConciergeIA (17/12/2026), em nome da conta. */
     origin?: "guest" | "staff" | "system" | "ai" | "api";
+    /**
+     * M7.5.38: a baixa só é gravada se o card AINDA estiver pendente no momento da escrita (condição no próprio UPDATE).
+     * Duas baixas ao mesmo tempo ⇒ uma grava e a outra devolve `alreadyDone`, sem reescrever nem avisar de novo.
+     */
+    onlyIfPending?: boolean;
   },
 ) {
   // Resolve property + stay dates from the source record.
@@ -1682,7 +1687,8 @@ export async function runAdvanceArrival(
       cleaning_done_by?: string | null;
       cleaning_price_original_cents?: number | null;
     },
-  ) {
+    pendingOnly = false,
+  ): Promise<boolean> {
     const body: {
       property_id: string;
       kind: "checkin" | "checkout";
@@ -1720,6 +1726,25 @@ export async function runAdvanceArrival(
     if (data.logId) body.log_id = data.logId;
     if (data.reservationId) body.reservation_id = data.reservationId;
 
+    // Baixa condicional: o UPDATE leva a condição; sem linha pendente, o INSERT só passa se não houver linha nenhuma
+    // (a chave única reserva + etapa recusa a corrida).
+    if (pendingOnly && data.reservationId) {
+      const upd = await supabase
+        .from("guest_arrival_status")
+        .update(body)
+        .eq("reservation_id", data.reservationId)
+        .eq("kind", kind)
+        .eq("status", "pending")
+        .is("done_at", null)
+        .select("id");
+      if (upd.error) throw new Error(upd.error.message);
+      if ((upd.data ?? []).length > 0) return true;
+      const ins = await supabase.from("guest_arrival_status").insert(body);
+      if (!ins.error) return true;
+      if (ins.error.code === "23505") return false;
+      throw new Error(ins.error.message);
+    }
+
     // Ver upsertArrivalStatus (mais acima neste arquivo) para a explicação
     // completa: upsert atômico quando só 1 identificador existe (evita a
     // janela de corrida de "buscar depois decidir" entre 2 cliques quase
@@ -1741,7 +1766,7 @@ export async function runAdvanceArrival(
         ? await supabase.from("guest_arrival_status").update(body).eq("id", existingId)
         : await supabase.from("guest_arrival_status").insert(body);
       if (error) throw new Error(error.message);
-      return;
+      return true;
     }
 
     const { error } = data.reservationId
@@ -1750,7 +1775,9 @@ export async function runAdvanceArrival(
           .upsert(body, { onConflict: "reservation_id,kind" })
       : await supabase.from("guest_arrival_status").upsert(body, { onConflict: "log_id,kind" });
     if (error) throw new Error(error.message);
+    return true;
   }
+  const lostRace = { ok: true, alreadyDone: true as const, doneAt: null, doneNote: null };
 
   // INVARIANTE DA FILA DE LIMPEZA (titular, 04/12/2026): todo check-out confirmado passa pela Fila de Limpeza,
   // mesmo confirmado dias depois da data (antes ia direto para Concluído). Só sai por "Finalizar Limpeza" ou
@@ -1961,7 +1988,7 @@ export async function runAdvanceArrival(
       }
     }
 
-    await upsertStatus("checkin", { status: "done", done_at: nowIso });
+    if (!(await upsertStatus("checkin", { status: "done", done_at: nowIso }, opts?.onlyIfPending))) return lostRace;
     // Só pula estadia/limpeza quando o checkout já ficou no PASSADO
     // (today > checkoutDate). Quando checkout é hoje, o hóspede ainda
     // está no imóvel — precisa aparecer em Checkouts como pendente.
@@ -1971,7 +1998,7 @@ export async function runAdvanceArrival(
       await upsertStatus("checkin", { concluded_at: nowIso });
     }
   } else if (data.from === "stay" || data.from === "checkout") {
-    await upsertStatus("checkout", { status: "done", done_at: nowIso });
+    if (!(await upsertStatus("checkout", { status: "done", done_at: nowIso }, opts?.onlyIfPending))) return lostRace;
     await upsertStatus("checkin", { concluded_at: nowIso });
   } else if (data.from === "cleaning") {
     // Em Limpeza → conclude the stay (hidden from all kanbans).
@@ -2391,6 +2418,31 @@ export const runMarkNoShow = createServerOnlyFn(async (data: ReturnType<typeof p
         const found = (logs?.[0] as { id: string } | undefined)?.id;
         if (found) data = { ...data, logId: found };
       }
+    }
+
+    // Já marcado como "Não compareceu": repetir a ação dá certo, mas nunca troca quem marcou nem quando.
+    // Só completa o identificador que faltava, para o card não reaparecer pelo outro lado.
+    const keys = [data.logId && `log_id.eq.${data.logId}`, data.reservationId && `reservation_id.eq.${data.reservationId}`].filter(Boolean);
+    const { data: marked, error: markedErr } = await context.supabase
+      .from("guest_arrival_status")
+      .select("id, log_id, reservation_id")
+      .eq("kind", "checkin")
+      .eq("status", "no_show")
+      .or(keys.join(","))
+      .limit(1);
+    if (markedErr) throw new Error(markedErr.message);
+    const already = marked?.[0];
+    if (already) {
+      const missing = {
+        ...(!already.log_id && data.logId ? { log_id: data.logId } : {}),
+        ...(!already.reservation_id && data.reservationId ? { reservation_id: data.reservationId } : {}),
+      };
+      if (Object.keys(missing).length) {
+        const { error } = await context.supabase.from("guest_arrival_status").update(missing).eq("id", already.id);
+        // 23505: o outro lado da estadia já tem a própria linha; a marca original continua valendo.
+        if (error && error.code !== "23505") throw new Error(error.message);
+      }
+      return { ok: true };
     }
 
     const nowIso = new Date().toISOString();

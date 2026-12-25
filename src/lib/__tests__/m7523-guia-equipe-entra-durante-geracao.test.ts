@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   pushes: 0,
   barred: [] as boolean[],
   problems: [] as unknown[],
+  silent: [] as unknown[],
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -33,6 +34,9 @@ vi.mock("@/lib/plan-guard.server", () => ({
 vi.mock("@/lib/guest-ai/slot.server", () => ({
   NO_AI_HANDOFF_REASON: "sem IA",
   requestGuestAiReply: async () => (h.during(), h.ai),
+}));
+vi.mock("@/lib/guest-silent-facts.server", () => ({
+  readGuestFactsInSilence: async (_: unknown, r: unknown) => void h.silent.push(r),
 }));
 vi.mock("@/lib/handoff-alert", () => ({
   applyHandoffAlert: async (_: unknown, i: { reason: string }) => (
@@ -146,6 +150,7 @@ beforeEach(() => {
     pushes: 0,
     barred: [],
     problems: [],
+    silent: [],
   });
 });
 
@@ -166,8 +171,19 @@ describe("chat do guia: conferência antes de responder", () => {
     expect([h.alerts, h.pushes, h.barred]).toEqual([["Falta a senha."], 1, [false]]);
   });
 
+  it("M7.5.38: com a conversa pausada pela equipe, a IA não responde e só lê em silêncio; com a IA no comando, não lê", async () => {
+    await ask();
+    expect(h.silent).toEqual([]);
+    h.messages = [];
+    Object.assign(h.conv, { ai_paused: true, paused_until: "2099-01-01T00:00:00Z" });
+    expect(await ask()).toMatchObject({ reply: "", humanMode: true });
+    expect([aiTexts(), h.alerts, h.pushes]).toEqual([[], [], 0]);
+    expect(h.silent).toEqual([{ surface: "guide_chat", conversationId: "c1", messageId: "m0", expectedOwnerId: "o1" }]);
+  });
+
   it("B1: a equipe escreve durante a geração ⇒ nada gravado, nenhum aviso; fica o rastro do pedido formal", async () => {
-    h.ai = { reply: "Vou verificar.", handoff: true, handoffReason: "x" };
+    const formalChange = { kinds: ["x"], origins: ["y"] };
+    h.ai = { reply: "Vou verificar.", handoff: true, handoffReason: "x", formalChange };
     h.during = teamWrites;
     expect(await ask()).toMatchObject({ reply: "", humanMode: true });
     expect([aiTexts(), h.alerts, h.pushes, h.barred]).toEqual([[], [], 0, [true]]);

@@ -100,7 +100,7 @@ describe("G2c · conclusão pelo avanço oficial do painel", () => {
     expect(advance).toHaveBeenCalledWith(
       f.db,
       { reservationId: "r1", from: "checkin" },
-      { origin: "ai" },
+      { origin: "ai", onlyIfPending: true },
     );
     expect(r).toEqual({
       ok: true,
@@ -120,7 +120,7 @@ describe("G2c · conclusão pelo avanço oficial do painel", () => {
     expect(adv2).toHaveBeenCalledWith(
       g.db,
       { reservationId: "r1", from: "checkout" },
-      { origin: "ai" },
+      { origin: "ai", onlyIfPending: true },
     );
   });
 
@@ -165,7 +165,7 @@ describe("G2c · conclusão pelo avanço oficial do painel", () => {
     expect(advance).toHaveBeenCalledWith(
       f.db,
       { reservationId: "r1", from: "checkout" },
-      { origin: "ai" },
+      { origin: "ai", onlyIfPending: true },
     );
     expect(order).toEqual(["advance"]);
     expect(f.log).toEqual([
