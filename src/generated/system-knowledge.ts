@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T15:05:53.736Z";
+export const GENERATED_AT = "2026-12-25T15:06:12.083Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3429,10 +3429,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:findCalendarCollisions",
     "kind": "rule",
     "title": "Regra — findCalendarCollisions",
-    "content": "Noites ocupadas que a resposta SUGERE reservar, selecionar ou estender (caso Gleison: \"reserve incluindo a\ndiária com saída no dia 21\" com outro check-in no dia 20). Só datas explícitas (dia N, N/M, N de mês) dentro da\njanela consultada; orações que negam ou informam ocupação não contam. Sem calendário ⇒ nada a conferir.",
+    "content": "Noites ocupadas que a resposta SUGERE reservar, selecionar ou estender (caso Gleison: \"reserve incluindo a\ndiária com saída no dia 21\" com outro check-in no dia 20). Só datas explícitas (dia N, N/M, N de mês) dentro da\njanela consultada; orações que negam ou informam ocupação não contam. Sem calendário ⇒ nada a conferir.\n\nM7.5.20 (fatos de data, 25/12/2026): o dia que FECHA um período (\"de 26 a 29\") é a saída, nunca uma noite. Se houver\noutra entrada nesse dia, o que se confere são as noites do período. Noite da própria reserva confirmada nunca é de\nterceiro, e repetir as datas exatas de uma reserva do hóspede não é sugestão. Só relaxa: nenhuma resposta que passava\npassa a ser barrada por esta leitura.",
     "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
     "audience": [],
-    "content_hash": "a0936cc7e109abde4e75a56ff38c2d4a"
+    "content_hash": "8c29627c982ab703c132242fb3190d87"
   },
   {
     "doc_key": "rule:findLogsForReservation",
@@ -6304,6 +6304,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/period-short.ts",
     "audience": [],
     "content_hash": "8945f95bcc44be3a94046ad59bff983f"
+  },
+  {
+    "doc_key": "rule:periodStartBefore",
+    "kind": "rule",
+    "title": "Regra — periodStartBefore",
+    "content": "M7.5.20: a data `end`, escrita logo depois de `before`, fecha um período \"de X a Y\"? Devolve a entrada (X). Sem mês\nem X, vale o dia mais próximo antes de Y. Enumeração de noites, datas fora de ordem ou longe demais ⇒ `null` (a data\nsegue lida como noite).",
+    "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
+    "audience": [],
+    "content_hash": "7017a34e7e6382364b5ba31b77c04c02"
   },
   {
     "doc_key": "rule:PERMISSION_FEATURE",
@@ -11085,7 +11094,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fbe39ddf134209dd4e0b08bf593f1361"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22402",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22047",
+    "kind": "rule",
+    "title": "Regra em calendar-occupancy.ts",
+    "content": "M7.5.20: datas da reserva CONFIRMADA vinculada ao turno (a própria linha excluída da ocupação). Só existe com a\nlinha confirmada lida neste imóvel e nas mesmas datas; reserva cancelada ou não lida ⇒ ausente.",
+    "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
+    "audience": [],
+    "content_hash": "a44c383430ad7d3e41a6161a61b134d8"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:22692",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Período pedido que não cabe aqui: as janelas do MESMO tamanho mais próximas, reserváveis NESTE imóvel pelas regras\ndo anúncio (mínimo de noites, horizonte de reserva). Vazio = nenhuma em ±21 dias; ausente = não calculado.",
@@ -11094,7 +11112,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5669bde5f1593afc0812ba5149b38542"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:23453",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:23743",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "M7.5.7.2 (A2): com reserva ATIVA, o período novo que o hóspede citou (entrada e saída), avaliado pelas mesmas regras\nda consulta (noites livres sem contar a própria reserva, mínimo de noites, horizonte, calendário dinâmico).\nSimulação: não aprova nem confirma a alteração; quem decide é o anfitrião na plataforma.",
@@ -11103,7 +11121,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6e3c774e5e044c2666849afd6251bf1a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24166",
+    "doc_key": "rule:src/lib/guest-ai/calendar-occupancy.ts:24456",
     "kind": "rule",
     "title": "Regra em calendar-occupancy.ts",
     "content": "Elegibilidade pela regra da casa (Pilar 4.5, mantido pelo titular em 17/12/2026: prazo de cancelamento sem custo\nencerrado = não dá para alterar). Separada da disponibilidade do calendário e posta pelo builder a partir do\n`ctx:cancelamento_sem_custo`; ausente = não conferida (tratada como desconhecida).",
@@ -12147,7 +12165,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1ffdb550cccd9d75cb95475089e1c0c4"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:15696",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:15772",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,\nlinks, ids de imóvel nem texto). `null` = não chegou à etapa.",
@@ -12156,7 +12174,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fa015ca507821f1d2125d1322825c93"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19191",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19267",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Resposta barrada pelos validadores (17/11/2026, auditoria): texto que o modelo escreveu e os bloqueios, para\na auditoria ver POR QUE foi barrada. Só existe quando o guard de saída diz que o texto é seguro (sem\ncredencial); caso contrário fica `null`.",
@@ -12165,7 +12183,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c60fcb7d9af5cbe0e121a64ddf078d60"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19566",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19642",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash\ntruncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.",
@@ -12174,7 +12192,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "001afc4d22531e50c676fbd8fb893904"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21004",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21235",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade\n(imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha\n⇒ nada autorizado (não recusa o turno: só impede promessas).",
@@ -12183,7 +12201,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9bef0357039b4d1a134e33ef6ce4acc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21627",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21858",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Memória do hóspede recorrente — perfil canônico (só leitura). Enriquecimento: falha ou ausência ⇒\n`indisponivel` no prompt, nunca recusa o turno. Cancelamento externo continua encerrando o turno.",
@@ -12192,7 +12210,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "642fd8eac8b7c3de7c0c007c88868a35"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22149",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22380",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Pilar 1 (06/11/2026) — eventos da Home do guia para a cidade do imóvel (só leitura). Enriquecimento:\nfalha ⇒ bloco `indisponivel` (a IA admite não saber), nunca recusa o turno.",
@@ -12201,7 +12219,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:68127",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:68662",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
