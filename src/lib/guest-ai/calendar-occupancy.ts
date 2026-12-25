@@ -822,30 +822,6 @@ function isGuestDateExplanation(clause: string, today: string, guestDates: Reado
   return any;
 }
 
-/** A oração afirma que a noite está ocupada ("está ocupada", "não está livre"); "não está ocupada" não vale. */
-const SAYS_OCCUPIED = /\b(ocupad|reservad|bloquead|indisponive)\w*|\bnao (esta|estao|fica|temos|tem|ha)\b[^,]*\b(livres?|disponive\w*|vagas?)\b/;
-const SAYS_NOT_OCCUPIED = /\bnao (esta|estao|fica|ficou)\s+(mais )?(ocupad|reservad|bloquead|indisponive)/;
-/** Verbo que descreve a seleção ("você seleciona a entrada em 27") ou substantivo; imperativo e infinitivo ficam fora. */
-const DESCRIBES_ONLY = /^(seleciona|inclui|marca|escolhe|reservas?|diarias?|noites? extras?)$/;
-
-/**
- * M7.5.20, coerência: noites que a PRÓPRIA resposta declara ocupadas neste imóvel. Só isenta oração que descreve a
- * seleção, sem oferta: imperativo ("reserve"), infinitivo ("pode reservar") ou compromisso continuam sendo colisão.
- */
-function nightsDeclaredOccupied(clauses: readonly string[], today: string, isOtherUnit: (clause: string) => boolean): Set<string> {
-  const out = new Set<string>();
-  for (const clause of clauses) {
-    if (!SAYS_OCCUPIED.test(clause) || SAYS_NOT_OCCUPIED.test(clause) || isOtherUnit(clause)) continue;
-    for (const d of extractMentionedDates(clause, today)) out.add(d);
-  }
-  return out;
-}
-
-function onlyDescribes(clause: string): boolean {
-  const verbs = [...clause.matchAll(new RegExp(SUGGEST.source, "g"))];
-  return verbs.every((v) => DESCRIBES_ONLY.test(v[0])) && !COMMITMENT_IN_CLAUSE.test(clause);
-}
-
 /**
  * Noites ocupadas que a resposta SUGERE reservar, selecionar ou estender (caso Gleison: "reserve incluindo a
  * diária com saída no dia 21" com outro check-in no dia 20). Só datas explícitas (dia N, N/M, N de mês) dentro da
@@ -878,9 +854,7 @@ export function findCalendarCollisions(
   const isOwnReservation = (checkin: string, checkout: string) =>
     (own?.checkin === checkin && own.checkout === checkout) ||
     occ.occupiedRanges.some((r) => r.ownGuest && r.checkin === checkin && r.checkout === checkout);
-  const clauses = norm(reply).split(/[.!?;\n]+/);
-  const declared = nightsDeclaredOccupied(clauses, occ.today, (c) => altNames.some((re) => re.test(c)));
-  for (const clause of clauses) {
+  for (const clause of norm(reply).split(/[.!?;\n]+/)) {
     if (!SUGGEST.test(clause) || DENIES.test(clause)) continue;
     // a oração fala de OUTRA acomodação do portfólio (consultada e livre): não é o calendário deste imóvel
     if (altNames.some((re) => re.test(clause))) continue;
@@ -907,8 +881,7 @@ export function findCalendarCollisions(
         else for (let d = start ?? entryBeforeExit(before, date) ?? addDays(date, -1); d < date; d = addDays(d, 1)) if (taken(d)) hits.push(d);
       }
     }
-    const describes = declared.size > 0 && onlyDescribes(clause);
-    for (const h of hits) if (!(describes && declared.has(h))) out.add(h);
+    for (const h of hits) out.add(h);
   }
   return [...out].sort();
 }
