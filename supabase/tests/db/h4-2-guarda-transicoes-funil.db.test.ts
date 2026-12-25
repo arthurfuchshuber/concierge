@@ -275,17 +275,65 @@ describe("H4.2 · convivência e remoção", () => {
       ),
     ).toBe("false");
   });
-  it("coexiste com os gatilhos de autorização e aprovação já presentes (nas duas ordens de criação)", () => {
-    const set = "status = 'pending', done_at = NULL";
-    const a = run(viewer, upd(R.DONE, set));
-    uninstall();
-    psql(
-      `DROP TRIGGER IF EXISTS guest_arrival_status_guard_cleaning_approval ON public.guest_arrival_status;`,
+  it("coexiste com o guarda de aprovação de limpeza nas duas ordens (criação e disparo), e restaura o estado", () => {
+    const OLD_TRG = "guest_arrival_status_guard_cleaning_approval";
+    const NEW_TRG = "trg_guard_funnel_transitions";
+    const oldDef = psql(
+      `SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE tgname = '${OLD_TRG}' AND NOT tgisinternal`,
     );
-    install();
-    const b = run(viewer, upd(R.DONE, set));
-    expect(a).toBe("Sem permissão para desfazer esta etapa.");
-    expect(b).toBe(a);
+    expect(oldDef).toContain("guard_cleaning_approval");
+    const names = () =>
+      psql(
+        `SELECT string_agg(tgname, ',' ORDER BY tgname) FROM pg_trigger WHERE tgrelid = 'public.guest_arrival_status'::regclass AND tgname IN ('${OLD_TRG}','${NEW_TRG}','aa_guard_funnel_transitions')`,
+      );
+    // negativa do guarda NOVO: quem só vê não desfaz a etapa; do guarda ANTIGO: quem só vê não grava uma decisão de aprovação (o valor volta a nulo)
+    const negNew = () => run(viewer, upd(R.DONE, "status = 'pending'"));
+    const negOld = () => {
+      const r = as(
+        viewer,
+        `UPDATE public.guest_arrival_status SET cleaning_approval_status = 'approved' WHERE id = '${R.PEND}' RETURNING coalesce(cleaning_approval_status, 'nulo')`,
+      );
+      return r.ok ? r.out.split("\n")[0] : r.error;
+    };
+    // as duas negativas na mesma instrução: o resultado é o do guarda novo (a instrução inteira é recusada)
+    const juntas = () =>
+      run(viewer, upd(R.DONE, "status = 'pending', cleaning_approval_status = 'approved'"));
+    const provar = (rotulo: string) => {
+      expect(negNew(), `${rotulo}: guarda novo`).toBe("Sem permissão para desfazer esta etapa.");
+      expect(negOld(), `${rotulo}: guarda antigo`).toBe("nulo");
+      expect(juntas(), `${rotulo}: juntas`).toBe("Sem permissão para desfazer esta etapa.");
+    };
+    try {
+      expect(names()).toBe(`${OLD_TRG},${NEW_TRG}`);
+      provar("antigo dispara primeiro (nome)");
+      // dispara o novo primeiro: renomeia para antes do antigo na ordem alfabética
+      psql(
+        `ALTER TRIGGER ${NEW_TRG} ON public.guest_arrival_status RENAME TO aa_guard_funnel_transitions`,
+      );
+      provar("novo dispara primeiro (nome)");
+      psql(
+        `ALTER TRIGGER aa_guard_funnel_transitions ON public.guest_arrival_status RENAME TO ${NEW_TRG}`,
+      );
+      // ordem de criação invertida: antigo recriado DEPOIS do novo (mesma definição)
+      psql(`DROP TRIGGER ${OLD_TRG} ON public.guest_arrival_status; ${oldDef};`);
+      provar("antigo recriado depois do novo");
+    } finally {
+      psql(
+        `DO $x$ BEGIN IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'aa_guard_funnel_transitions') THEN ALTER TRIGGER aa_guard_funnel_transitions ON public.guest_arrival_status RENAME TO ${NEW_TRG}; END IF; END $x$;`,
+      );
+      if (
+        !/guard_cleaning_approval/.test(
+          psql(`SELECT string_agg(tgname, ',') FROM pg_trigger WHERE tgname = '${OLD_TRG}'`),
+        )
+      ) {
+        // não deve acontecer: se o guarda antigo sumiu, recria para os testes seguintes
+        psql(`${oldDef};`);
+      }
+    }
+    expect(names()).toBe(`${OLD_TRG},${NEW_TRG}`);
+    expect(
+      psql(`SELECT count(*) FROM pg_trigger WHERE tgname = '${OLD_TRG}' AND NOT tgisinternal`),
+    ).toBe("1");
   });
   it("idempotente: aplicar de novo não muda nada", () => {
     install();
