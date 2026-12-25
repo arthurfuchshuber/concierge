@@ -263,6 +263,33 @@ export const adminListCustomers = createServerFn({ method: "GET" })
     return { customers };
   });
 
+/** Admin SaaS › Clientes (P2, 25/12/2026): uma linha por conta, com jornada, uso, IA e sinais. */
+export const adminListClients = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { loadSaasClients } = await import("@/lib/saas-clients.server");
+    return { clients: await loadSaasClients(supabaseAdmin), at: new Date().toISOString() };
+  });
+
+/** Número do WhatsApp do titular da conta, lido só quando a ficha dele é aberta. */
+export const adminGetClientWhatsapp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ userId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: profile, error } = await supabaseAdmin
+      .from("profiles")
+      .select("phone, phone_country")
+      .eq("id", data.userId)
+      .maybeSingle();
+    if (error) throw new Error("Não foi possível carregar o contato agora.");
+    const { toWhatsappNumber } = await import("@/lib/masks");
+    return { number: toWhatsappNumber(profile?.phone, profile?.phone_country) || null };
+  });
+
 /**
  * Admin › Editar Assinatura (Stripe). Status, período e valores vêm da Stripe e não são editados
  * aqui; a condição comercial fica em `billing_terms`. Aqui: notas internas, limite de
