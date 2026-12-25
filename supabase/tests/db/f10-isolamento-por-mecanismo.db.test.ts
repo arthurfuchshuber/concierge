@@ -34,6 +34,38 @@ const PROD_MD5: Record<string, string> = {
   user_is_group_member: "1b69c69397ac9a3c59864b2da92a0c32",
 };
 
+// Impressão de cada política em produção (pg_policies), lida em 25/12/2026 com POLICY_PRINT: comando, tipo, papéis,
+// USING e WITH CHECK, na forma canônica que o próprio Postgres escreve.
+const PROD_POLICY_MD5: Record<string, string> = {
+  "public.account_api_keys · Titular gerencia suas chaves de API":
+    "5c43aff56349122e6ef7d6b7665a605f",
+  "public.account_member_invites · Invitee can view own invite": "f151ae454fa5d9245e106842e4798152",
+  "public.account_member_invites · Owners manage invites": "5c43aff56349122e6ef7d6b7665a605f",
+  "public.account_user_activities · account_user_activities_select":
+    "3221c0b6e3decec0d3e2c43846dd1903",
+  "public.channex_calendar_import · calendar_import_select": "e01995b31670c9f7b708ba23f59fbf2c",
+  "public.city_reference_groups · groups: members read": "c9d77fc91908f54ab811b918a5e53383",
+  "public.city_reference_groups · groups: members update": "567828884840d6fa7c9cd896216441dd",
+  "public.guest_ai_learning_entries · learning entries readable by property team":
+    "b0b754034a39e97e3c79e35426f8d869",
+  "public.guest_push_subscriptions · No direct API access": "18ce770623bdc0207f6dc47946097c0f",
+  "public.permission_assignments · Members read their own permission assignments":
+    "8f340f6794f8a5ae38f6c519b8a32525",
+  "public.permission_assignments · Owners manage permission assignments":
+    "e0dce807cfb8bbf3591c8701ae0ea9c1",
+  "public.property_owners · Account can manage owners": "b460a06f4516f16eae3d072d57d29df2",
+  "public.property_owners · Scoped members see related owners": "36897bd1c27145202187cc9e390d6116",
+  "public.tasks · Account can manage tasks": "3fc9cd3bda0666282da59c2062e02e33",
+  "realtime.messages · presence: authorized users can read topic":
+    "1b77bbb79a562076e8a516818c2bb169",
+  "storage.objects · Staff can read chat attachments": "16d293d18355953e7d316e977f16ff40",
+  "storage.objects · Staff can upload chat attachments": "0cade3f9a4bf67aa76bc27a5581ded93",
+  "storage.objects · assistant-exports owner select": "e736629d5b979188757863aa05802ac6",
+};
+const POLICY_PRINT = `SELECT schemaname || '.' || tablename || ' · ' || policyname || '=' ||
+  md5(concat_ws('|', cmd, permissive, array_to_string(roles, ','), coalesce(qual, '-'), coalesce(with_check, '-')))
+  FROM pg_policies`;
+
 const X = {
   OWNER_CONTACT_A: "a0000000-0000-4000-8000-00000000f101",
   GROUP_A: "a0000000-0000-4000-8000-00000000f102",
@@ -339,6 +371,21 @@ describe("F10 · isolamento entre contas, uma vez por forma de proteção", () =
       }),
     );
     expect(md5).toEqual(PROD_MD5);
+  });
+
+  it("as políticas testadas são as de produção (impressão canônica)", () => {
+    const local = Object.fromEntries(
+      psql(POLICY_PRINT)
+        .split("\n")
+        .map((r) => [r.slice(0, r.lastIndexOf("=")), r.slice(r.lastIndexOf("=") + 1)]),
+    );
+    // Políticas de fotos que o harness já traz das migrations ficam de fora: são provadas em h1-authorization.
+    const fromFixture = Object.fromEntries(
+      Object.entries(local).filter(([k]) => k in PROD_POLICY_MD5),
+    );
+    expect(fromFixture).toEqual(PROD_POLICY_MD5);
+    const sql = readFileSync(join(process.cwd(), "supabase/tests/db/fixtures", FIXTURE), "utf8");
+    expect(sql.match(/^CREATE POLICY/gm)).toHaveLength(Object.keys(PROD_POLICY_MD5).length);
   });
 
   for (const c of CASES) {
