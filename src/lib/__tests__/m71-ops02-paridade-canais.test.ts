@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
   failInsert: false,
   failSend: false,
   failPush: false,
+  failAlert: false,
   failRecord: "",
   notified: [] as string[],
   pushes: [] as Array<Record<string, unknown>>,
@@ -66,6 +67,16 @@ vi.mock("@/lib/guest-ai/slot.server", () => ({
     return h.ai;
   },
 }));
+vi.mock("@/lib/handoff-alert", async (original) => {
+  const real = await original<typeof import("@/lib/handoff-alert")>();
+  return {
+    ...real,
+    applyHandoffAlert: (...a: Parameters<typeof real.applyHandoffAlert>) => {
+      if (h.failAlert) throw new Error("banco fora");
+      return real.applyHandoffAlert(...a);
+    },
+  };
+});
 vi.mock("@/lib/handoff.server", () => ({
   pushGuestMessage: async () => h.notified,
   getPropertyNotifiableUsers: async () => ["ana", "beto"],
@@ -329,6 +340,7 @@ beforeEach(() => {
     failInsert: false,
     failSend: false,
     failPush: false,
+    failAlert: false,
     failRecord: "",
     notified: [],
     pushes: [],
@@ -753,5 +765,30 @@ describe.each([
       ...PENDING.pendingReply,
       trigger: { id: "m0", created_at: at(0) },
     });
+  });
+});
+
+describe("o próprio aviso à equipe falha (banco fora)", () => {
+  it("guia, resposta não gravada: a tela mostra o erro previsto, nada é baixado e o motivo fica no log", async () => {
+    Object.assign(h, {
+      ai: { ...REPLY, ...PENDING, ...DELIVERED },
+      failInsert: true,
+      failAlert: true,
+    });
+    expect(await guide()).toEqual({
+      log: ["gravação da resposta falhou", "turno interrompido"],
+      status: "ai",
+    });
+    expect(console.error).toHaveBeenCalledWith(
+      expect.any(String),
+      "c1",
+      UNSAVED,
+      expect.any(Error),
+    );
+    // é o erro da gravação que sobe, não o do aviso
+    expect(console.error).toHaveBeenCalledWith(
+      "[guide-chat:POST] falha inesperada",
+      "guide_delivery_failed",
+    );
   });
 });

@@ -306,7 +306,10 @@ async function runGuideChat(
           sender_type: "ai",
         });
         // Sem gravar, a equipe e a própria IA não saberiam o que foi dito: a tela mostra o erro e a equipe é chamada.
-        if (error && !ai?.handoff) await notifyGuideHandoff(supabaseAdmin, turn, GUIDE_UNSAVED_REPLY_REASON, "normal");
+        if (error && !ai?.handoff)
+          await notifyGuideHandoff(supabaseAdmin, turn, GUIDE_UNSAVED_REPLY_REASON, "normal").catch((e: unknown) =>
+            console.error("[guide-chat] aviso à equipe falhou", conversationId, GUIDE_UNSAVED_REPLY_REASON, e),
+          );
         return !error;
       },
     });
