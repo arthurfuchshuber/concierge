@@ -94,6 +94,14 @@ describe("logo na edição em massa", () => {
     await bulk(FOREIGN);
     expect(h.writes).toEqual([{ brand_logo_url: FOREIGN }]);
   });
+  const pub = `${ORIGIN}/storage/v1/object/public/property-images/dono/l.png`;
+  const forms = [signed("dono/l.png"), signed("dono/l.png", "?token=VELHO"), pub, signed("dono/l.png", ""), "storage://property-images/dono/l.png", null];
+  it.each(forms.flatMap((a) => forms.map((b) => [a, b] as const)))("formas antigas guardadas (%s e %s): o lote grava sempre sem token", async (a, b) => {
+    h.rows[0].brand_logo_url = a;
+    h.rows[1].brand_logo_url = b;
+    for (const sent of forms) if (sent) await bulk(sent, [A, B]);
+    expect(new Set(h.writes.map((w) => w["brand_logo_url"]))).toEqual(new Set([signed("dono/l.png", "")]));
+  });
   it("sem logo no pedido, nada muda no caminho", async () => {
     await runBulkUpdateProperties(parseBulkUpdateProperties({ ids: [A], patch: { checkin_note: "x" } }), { userId: "u1", supabase: sb } as never);
     expect(h.writes).toEqual([{ checkin_note: "x" }]);

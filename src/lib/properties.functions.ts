@@ -515,7 +515,7 @@ export const bulkUpdateProperties = createServerFn({ method: "POST" })
 async function bulkLogoForWrite(ids: string[], value: string, userId: string): Promise<string> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { createImageResolverPorts } = await import("@/lib/images/property-image-ports.server");
-  const { reconcileEditorImages, EditorImageError } = await import("@/lib/images/editor-images.server");
+  const { reconcileEditorImages, tokenlessImageUrl, EditorImageError } = await import("@/lib/images/editor-images.server");
   const ports = createImageResolverPorts(supabaseAdmin as never, { supabaseOrigin: new URL(process.env.SUPABASE_URL ?? "").origin });
   const { data: rows, error } = await supabaseAdmin.from("properties").select("id, owner_id, brand_logo_url").in("id", ids);
   if (error || (rows ?? []).length !== new Set(ids).size)
@@ -537,14 +537,15 @@ async function bulkLogoForWrite(ids: string[], value: string, userId: string): P
           now: Date.now(),
         },
       );
-      results.add(String(fixed.brand_logo_url));
+      results.add(tokenlessImageUrl(String(fixed.brand_logo_url), ports.supabaseOrigin));
     }
   } catch (e) {
     if (e instanceof EditorImageError) throw new Error(e.message);
     throw e;
   }
-  // Imóveis que já guardavam a mesma foto em outra forma: vale uma só para o lote (é o mesmo arquivo).
-  return [...results].sort()[0]!;
+  // Um valor só para o lote: a forma antiga guardada em algum imóvel (com token, `public/`) nunca se espalha para os outros.
+  if (results.size !== 1) throw new Error("Não foi possível salvar as fotos. Recarregue a página e tente de novo.");
+  return [...results][0]!;
 }
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */

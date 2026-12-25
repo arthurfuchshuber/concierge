@@ -132,6 +132,13 @@ export async function presentEditorImages<T extends Record<string, unknown>>(
 
 type Stored = Record<string, unknown>;
 
+/** Foto do nosso armazenamento na forma única sem token, venha com token, `public/`, `sign/` ou `storage://`. O resto não muda. */
+export function tokenlessImageUrl(value: string, origin: string): string {
+  const parsed = parseImageReference(value, origin);
+  if (parsed?.kind !== "storage") return value;
+  return `${origin}/storage/v1/object/sign/property-images/${parsed.path.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 /**
  * Regra única de gravação de uma referência de foto SEM alça (H5.1). `stored` = valores já guardados no mesmo campo:
  * igual ao guardado volta como está. Endereço externo passa sem mudança; armazenamento nunca é gravado com token.
@@ -148,8 +155,7 @@ export function normalizeImageRefForWrite(
     if (same !== undefined) return same;
     if (!deps.allowedOwners.includes(parsed.path.split("/")[0])) throw fail("forbidden");
     if (deps.form === "canonical") return `storage://property-images/${parsed.path}`;
-    const safePath = parsed.path.split("/").map(encodeURIComponent).join("/");
-    return `${deps.origin}/storage/v1/object/sign/property-images/${safePath}`;
+    return tokenlessImageUrl(value, deps.origin);
   }
   if (deps.stored.includes(value)) return value;
   // Rota própria de foto do Google: só a emitida por este servidor.
