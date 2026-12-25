@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-24T23:56:37.790Z";
+export const GENERATED_AT = "2026-12-25T00:09:06.412Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8154,10 +8154,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:savePairChecked",
     "kind": "rule",
     "title": "Regra — savePairChecked",
-    "content": "Grava valor OU nota do procedimento de chegada conferindo o PAR.\n(1) lê o campo complementar e FALHA FECHADO se a leitura errar (nunca presume vazio);\n(2) confere o par antes de gravar; (3) depois de gravar, lê a linha de novo e confere o par que de fato ficou\n(duas gravações simultâneas podem ter lido o mesmo \"antigo\"); se o par final não passa, devolve o campo ao valor\nanterior e recusa. Sem migration: o curto intervalo entre gravar e devolver é coberto pela retenção do composer.",
+    "content": "Grava valor OU nota do procedimento de chegada conferindo o PAR.\n(1) lê o campo complementar e FALHA FECHADO se a leitura errar (nunca presume vazio);\n(2) confere o par antes de gravar; (3) depois de gravar, lê a linha de novo e confere o par que de fato ficou\n(duas gravações simultâneas podem ter lido o mesmo \"antigo\"); se o par final não passa, OU se a releitura falha,\ndevolve o campo ao valor anterior e recusa. A devolução é CONDICIONAL ao que esta operação gravou: se outra edição\nmudou o campo no meio, ela é preservada. Sem migration: o curto intervalo entre gravar e devolver é coberto pela\nretenção do composer (valor nulo, sem nota).",
     "source_path": "src/lib/arrival-procedure.ts",
     "audience": [],
-    "content_hash": "6e3d402e214d0c5f9dacd39542510488"
+    "content_hash": "a7a2038f4354869c4c000644e3f9143a"
   },
   {
     "doc_key": "rule:saveStakeholderViaKey",
