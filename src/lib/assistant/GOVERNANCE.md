@@ -136,6 +136,12 @@ imóvel. Cortado pelo limite ⇒ sem total nem ranking. Imóvel fora do alcance 
 segue o contrato único de erro; texto passa pela redação de PII das consultas. Sem migration nem índice novo: medir
 antes (`explain analyze` no relatório do PR).
 
+7.2.5 (25/12/2026): a mesma consulta já traz hóspede, entrada, saída da reserva, dia em que o check-out foi confirmado,
+item e detalhe da pendência, resolução e contagens por situação, lidos em lotes (`loadDamageLinks`), nunca uma ida por
+ocorrência. A reserva só é ligada se for do mesmo imóvel do registro; leitura ligada que falha vira lacuna. Pendência
+arquivada não conta como aberta, e situação ilegível conta à parte. `de`/`ate` nulos = todos os registros. A lista
+continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
+
 ## Fase 2 (02/12/2026): escrita, aprendizado e arquivos
 - Ferramentas `preparar_*` novas (`tools-write.server.ts`): `preparar_bloqueio_manual` (`createManualBlockFn` + `syncBlockAvailabilityFn`, fila `channex_ari_outbox`), `preparar_lancar_despesa` (`owner_ledger_entries`: o nome `financial_ledger_entries` do pedido não existe; categoria e fornecedor vão na descrição, sem coluna própria) e `preparar_atualizacao_dossie` (`savePlaybookRow`; campos secretos fora). Todas só montam o cartão; a tela grava pelas mesmas funções dos botões.
 - Conciliação: fórmula aprovada em `finance-reconcile.ts#repasseLiquido`; a taxa de gestão (%) não tem coluna cadastrada e entra como parâmetro.
