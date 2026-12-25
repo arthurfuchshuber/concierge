@@ -184,7 +184,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 ## Decisão humana resiliente (11/11/2026, caso Clarisse)
 - Pedido de saída tardia/entrada antecipada NUNCA deixa o hóspede mudo nem a equipe sem botões: o slot abre a decisão e responde na hora com texto determinístico (`buildDecisionAckText`: horários oficiais, motivo da limpeza, registro do pedido; sem promessa, recusa ou prazo). O texto do modelo não é usado nesse caso (podia recusar antes da equipe).
 - Fallback sem modelo: a cadeia tem teto de `GENERATION_FALLBACK_MS` (20 s; o normal leva 5–10 s, 4 s cortaria todo turno). Estourou, falhou ou veio inválido ⇒ `deterministicFallback` lê a rajada por regex (modo estrito) e abre a decisão via `openHumanDecision`.
-- Rajada: `openHumanDecision` lê as mensagens do hóspede desde a última resposta (máx. 3 min). Os dois tipos juntos ⇒ UM cartão (`operational_concession`, sem migração) com os dois pedidos; só um tipo ⇒ o tipo da rajada vale sobre o rótulo do modelo.
+- Rajada: `openHumanDecision` lê as mensagens do hóspede desde a última resposta (máx. 3 min). Os dois tipos declarados pela IA ⇒ UM cartão (`operational_concession`). O tipo é o que a IA declarou (M7.5.30; antes, a rajada valia sobre o rótulo do modelo).
 - A equipe respondeu (painel, IA ou direto no Airbnb) ⇒ `resolvePendingDecisionsOnHumanMessage` assume a decisão pendente pelas RPCs (a tabela é só leitura).
 - Painel: `DecisionDock` fixo acima do campo de digitação; no fluxo do chat a decisão pendente é só um aviso (`variant="ref"`).
 - O slot não importa cliente de banco (data-boundary): leituras vão por `guest-ai-decision.server`.
@@ -227,7 +227,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 ## Chegada fora da janela e fim dos textos fixos (12/11/2026, caso Ary — diretiva da Engenharia)
 - Caso: "Devido a um atraso no voo, iremos chegar após as 23!" (check-in das 15h às 23h). A geração travou; o fallback leu "chegar … 23" como ENTRADA ANTECIPADA e mandou o texto fixo do horário "para limpeza".
 - SEM TEXTO FIXO: `buildDecisionAckText` foi removido. Ao hóspede vai só o texto VALIDADO do modelo; sem ele (falha, prazo, texto vazio, fallback sem modelo, virada no mesmo dia) ⇒ encaminhamento SILENCIOSO, com o cartão da equipe aberto quando cabe (substitui o texto determinístico de "Decisão humana resiliente" e da diretiva de calendário).
-- EXTRATOR COM HORÁRIOS OFICIAIS (`parseExceptionRequests`/`parseBurstRequests` + `OfficialTimes`; `openHumanDecision` lê `checkin_time`, `checkin_time_max`, `checkout_time`): chegada a partir do início do check-in nunca é antecipada; depois do limite ("após as 23", madrugada, meia-noite) é `lateArrival` ⇒ cartão de concessão "Viabilizar a recepção tardia?" (botão "Receber mais tarde"); chegada dentro da janela (`arrivalInWindow`) rotulada como `early_checkin` ⇒ não abre cartão; saída até o check-out oficial não é tardia. Sem horários (fallback no slot), atraso/"após"/madrugada nunca é antecipada, e o `openHumanDecision` confirma com os horários do imóvel.
+- EXTRATOR COM HORÁRIOS OFICIAIS (`parseExceptionRequests`/`parseBurstRequests` + `OfficialTimes`): chegada a partir do início do check-in nunca é antecipada; depois do limite ("após as 23", madrugada, meia-noite) é `lateArrival`; saída até o check-out oficial não é tardia. Desde a M7.5.30 não classifica o pedido quando a IA respondeu (ver o fim deste arquivo).
 - ROTEIRO `system.2026-11-12.1` / persona `persona.2026-11-12.1`: chegada fora da janela ⇒ acolher o imprevisto com sobriedade, citar o horário do dossiê, nunca "não há problema"/"pode vir com calma", dizer que vai verificar internamente com a equipe, `handoff.needed` (alta) + `team_relay` + `other_conditions`; sem falar de limpeza. Exceção calibrada à proibição de muletas: em pedido de exceção ou imprevisto fora das regras, "vou verificar internamente com a equipe a possibilidade" é permitido, sóbrio e sem prometer.
 - VALIDADOR: com `handoff.needed`, o repasse à equipe (`team_relay`) detectado no texto conta como declarado (continua sujeito à autorização, que exige o encaminhamento). Sem encaminhamento, segue bloqueado.
 
@@ -676,3 +676,13 @@ Testes: `__tests__/ops-chegada-entrada.test.ts`, `__tests__/m75-registro-de-entr
 - FATO `ctx:registro_de_entrada` (`stay.entryRecorded`, só em `in_stay`): a IA sabe se a entrada já está registrada, inclusive quando ainda não existe linha do card. É contexto, nunca trava, e não prova que o hóspede está fora.
 - Risco aceito e medido: quando a IA não declara, o card fica pendente até outra confirmação. Acompanhar cards de entrada pendentes depois do dia da chegada e baixas antes da entrada real.
 - Saída, previsão de horário e concessões da equipe não mudaram nesta etapa.
+
+## M7.5.30 — o tipo do pedido de exceção é o que a IA declarou (25/12/2026)
+Testes: `src/lib/__tests__/m7530-pedido-da-ia.test.ts`; mutantes em `tools/m7530-mutantes.mjs`.
+- `openHumanDecision` usa o tipo de `formalChangeRequests`. Palavras da rajada não trocam nem vetam. Saída tardia e entrada antecipada declaradas juntas ⇒ um cartão só.
+- O CÓDIGO CONFERE FATOS: reserva vinculada, horário oficial, exceção já concedida, outra entrada no dia da saída, decisão já aberta. Fato que contradiz impede o cartão e fica registrado; o significado não é reescrito. Sem cartão, o pedido declarado continua avisando a equipe pelo encaminhamento (4b).
+- HORÁRIO (`writtenTimes`, `stayTimeFact`): só com UM valor distinto escrito. Dois valores, faixa, duração, "2 da tarde" ou hora antes das 7h ⇒ o cartão mostra a fala e não afirma horário. Citar o horário oficial ao pedir flexibilidade não derruba o pedido.
+- PILAR 4.4: a leitura por palavras da chegada tardia ficou só para NÃO abrir cartão com acesso autônomo. Sai quando a IA declarar a chegada tardia (versão única do roteiro).
+- Declaração ausente, malformada ou com tipo desconhecido não é "sem exceção": cai no plano B.
+- REGISTRO: `guest_ai.exception_judgment` em `ai_system_events` (declarado, encaminhado, fato que impediu, plano B), sem a fala. Sem migration.
+- PLANO B (modelo não respondeu): continua como antes, com botões para a equipe quando a leitura com os horários oficiais confirma o pedido. Mudar isso depende de decisão do titular.

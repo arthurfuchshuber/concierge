@@ -10,7 +10,7 @@
  * O comportamento do modelo é guiado pelo roteiro; aqui se conferem o roteiro, as travas e o fluxo do slot.
  */
 import { describe, expect, it, vi } from "vitest";
-import { buildDecisionQuestion, parseBurstRequests, parseExceptionRequests, requestsFromBurst } from "@/lib/guest-ai-decision";
+import { buildDecisionQuestion, parseBurstRequests, parseExceptionRequests } from "@/lib/guest-ai-decision";
 import { openHumanDecision, type DecisionDb } from "@/lib/guest-ai-decision.server";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { checkReplyAgainstDecision } from "@/lib/guest-ai/validation/commitment-text";
@@ -24,24 +24,20 @@ const ARY_REPLY =
 describe("extrator com os horários oficiais", () => {
   it("caso Ary: chegada depois do limite é chegada tardia, nunca entrada antecipada", () => {
     const r = parseExceptionRequests(ARY, TIMES);
-    expect(r.early).toBeNull();
-    expect(r.lateArrival).toEqual({ time: "23:00", day: null });
-    expect(requestsFromBurst(r)).toEqual(["other_conditions"]);
+    expect(r).toEqual({ early: false, late: false, lateArrival: true });
   });
   it("mesmo sem horários (fallback sem banco), atraso/'após' nunca vira antecipada", () => {
-    const r = parseBurstRequests([ARY, "Chegaremos por volta de meia noite!"], { strict: true });
-    expect(r.early).toBeNull();
-    expect(r.lateArrival).toMatchObject({ time: "00:00" });
+    const r = parseBurstRequests([ARY, "Chegaremos por volta de meia noite!"]);
+    expect(r).toEqual({ early: false, late: false, lateArrival: true });
   });
   it("chegada dentro da janela (18h) é previsão normal: nenhuma exceção", () => {
     const r = parseExceptionRequests("Vamos chegar por volta das 18h", TIMES);
-    expect(r).toEqual({ early: null, late: null, arrivalInWindow: true });
-    expect(requestsFromBurst(r)).toEqual([]);
+    expect(r).toEqual({ early: false, late: false, lateArrival: false });
   });
   it("entrada antes do check-in continua antecipada; saída até o horário oficial não é tardia", () => {
-    expect(parseExceptionRequests("Dá para fazer check-in às 10h?", TIMES).early).toEqual({ time: "10:00", day: null });
-    expect(parseExceptionRequests("Vamos sair às 10h", TIMES).late).toBeNull();
-    expect(parseExceptionRequests("Posso sair às 14h?", TIMES).late).toEqual({ time: "14:00", day: null });
+    expect(parseExceptionRequests("Dá para fazer check-in às 10h?", TIMES).early).toBe(true);
+    expect(parseExceptionRequests("Vamos sair às 10h", TIMES).late).toBe(false);
+    expect(parseExceptionRequests("Posso sair às 14h?", TIMES).late).toBe(true);
   });
 });
 
@@ -75,23 +71,24 @@ function fakeDb(guestTexts: string[], rpcOut: unknown = { result: "opened", id: 
 }
 
 describe("cartão da equipe", () => {
-  it("caso Ary: mesmo rotulado como early_checkin, vira recepção tardia (concessão) com o limite do imóvel", async () => {
+  it("caso Ary (acesso presencial): a IA declarou outras condições ⇒ cartão de concessão com a fala, sem afirmar horário", async () => {
     const { db, calls } = fakeDb([ARY]);
-    const r = await openHumanDecision({ conversationId: "c1", triggerMessageId: "m1", formalChangeRequests: ["early_checkin"], internalQuestion: null }, { db });
+    const r = await openHumanDecision({ conversationId: "c1", triggerMessageId: "m1", formalChangeRequests: ["other_conditions"], internalQuestion: null }, { db, accessMethod: async () => "in_person" });
     expect(r).toMatchObject({ opened: true, kind: "operational_concession" });
     const open = calls.find((c) => c.fn === "guest_ai_decision_open")!;
-    expect(open.args["p_question_text"]).toBe("Ary avisa que vai chegar por volta das **23h00**, sendo o limite de check-in às **23h00**.");
-    expect((open.args["p_options"] as Array<{ label: string }>)[0]!.label).toBe("Receber Mais Tarde");
+    expect(open.args["p_question_text"]).toMatch(/^Ary pede uma exceção: "Devido a um atraso no voo/);
+  });
+  it("caso Ary rotulado como early_checkin: palavras não trocam o tipo; o horário escrito contradiz a entrada antecipada ⇒ sem cartão (M7.5.30)", async () => {
+    const { db, calls } = fakeDb([ARY]);
+    const r = await openHumanDecision({ conversationId: "c1", triggerMessageId: "m1", formalChangeRequests: ["early_checkin"], internalQuestion: null }, { db, accessMethod: async () => "in_person" });
+    expect(r).toEqual({ opened: false, code: "not_an_exception" });
+    expect(calls).toEqual([]);
   });
   it("chegada dentro da janela rotulada como early_checkin ⇒ não abre cartão", async () => {
     const { db, calls } = fakeDb(["Vamos chegar por volta das 18h"]);
     const r = await openHumanDecision({ conversationId: "c1", triggerMessageId: "m1", formalChangeRequests: ["early_checkin"], internalQuestion: null }, { db });
     expect(r).toEqual({ opened: false, code: "not_an_exception" });
     expect(calls.some((c) => c.fn === "guest_ai_decision_open")).toBe(false);
-  });
-  it("pergunta do cartão de recepção tardia", () => {
-    const q = buildDecisionQuestion({ kind: "operational_concession", guestName: "Ary", time: null, officialCheckout: "11:00", officialCheckin: "15:00", sameDayArrival: null, internalQuestion: null, guestMessage: ARY, lateArrival: { time: "00:00", day: null }, officialCheckinMax: "23:00" });
-    expect(q).toBe("Ary avisa que vai chegar por volta das **0h00**, sendo o limite de check-in às **23h00**.");
   });
 });
 

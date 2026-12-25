@@ -25,6 +25,7 @@ import {
 } from "@/lib/guest-ai/outbound-text";
 import type { GuestSurface } from "@/lib/guest-ai/types";
 import { parseBurstRequests, requestsFromBurst } from "@/lib/guest-ai-decision";
+import { FORMAL_CHANGE_KINDS } from "@/lib/guest-ai/orchestrator/contracts";
 import { isAffirmativeStatement, isBareAcknowledgment } from "@/lib/guest-ai/ack-silence";
 import { detectAuthorityCredentialPressure } from "@/lib/guest-ai/policy/authority-impersonation";
 export type GuestAiSurface = GuestSurface;
@@ -347,12 +348,15 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     if (r?.status !== "stored" || !r.result) return await deterministicFallback(req, deps, { inquiry: turn.reservationId === null });
     // a geração foi gravada como falha (prazo, erro do modelo): mesma contingência, o hóspede não fica mudo
     if (r.state === "generation_failed") return await deterministicFallback(req, deps, { inquiry: turn.reservationId === null });
+    // M7.5.30: declaração ilegível não conta como "sem exceção"
+    if (!validDeclaration((r.result as { formalChangeRequests?: unknown }).formalChangeRequests))
+      return await deterministicFallback(req, deps, { inquiry: turn.reservationId === null });
     const res = r.result as {
       text: string | null;
       handoffNeeded: boolean;
       handoffUrgency: string | null;
       internalQuestion: string | null;
-      formalChangeRequests?: string[];
+      formalChangeRequests: string[];
       factCheck?: { question: string; options: string[] } | null;
       bareAckWithoutQuestion?: boolean;
       bookingNote?: boolean;
@@ -371,23 +375,23 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     // Pilar 4.4 (01/12/2026): chegada tardia com acesso autônomo não é pedido à equipe; `other_conditions` sai.
     let autonomousLateArrival = false;
     const turnId = typeof r.suggestionId === "string" ? r.suggestionId : null;
-    const modelKinds = Array.isArray(res.formalChangeRequests) ? res.formalChangeRequests : [];
+    const modelKinds = res.formalChangeRequests;
     let decisionOrigin: string | null = null;
     // 4a: retorno antecipado (o 4b não roda) ⇒ origens do modelo e da decisão
     const early = (rep: GuestAiReply) =>
       withFormal(rep, modelKinds, ["modelo", res.handoffNeeded && "modelo_handoff", decisionOrigin], turnId);
-    if ((res.formalChangeRequests ?? []).length > 0) {
+    if (res.formalChangeRequests.length > 0) {
       const open = deps.openDecision
         ? await deps.openDecision({
             conversationId: req.conversationId,
             triggerMessageId: req.messageId,
-            formalChangeRequests: res.formalChangeRequests ?? [],
+            formalChangeRequests: res.formalChangeRequests,
             internalQuestion: res.internalQuestion,
           })
         : await (await import("@/lib/guest-ai-decision.server")).openHumanDecision({
             conversationId: req.conversationId,
             triggerMessageId: req.messageId,
-            formalChangeRequests: res.formalChangeRequests ?? [],
+            formalChangeRequests: res.formalChangeRequests,
             internalQuestion: res.internalQuestion,
           });
       decisionOrigin = decisionOriginOf(open);
@@ -427,7 +431,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     // 4b) ALTERAÇÃO FORMAL (titular, 10/11/2026, reafirmado em 01/12/2026, Pilar 4.5): pedido real de mudar datas,
     //     hóspedes, valor ou condições, ou de cancelar, NUNCA fica só com a IA: a resposta segue e a equipe é SEMPRE
     //     avisada em paralelo (push), para assumir se quiser. Chegada tardia com acesso autônomo não conta (4.4).
-    const formal = (res.formalChangeRequests ?? []).filter((k) => !(autonomousLateArrival && k === "other_conditions"));
+    const formal = res.formalChangeRequests.filter((k) => !(autonomousLateArrival && k === "other_conditions"));
     const mustHandoff = res.handoffNeeded || formal.length > 0 || decisionReason !== null;
     const reason = decisionReason ?? (res.internalQuestion?.trim() || (formal.length > 0 ? formalChangeReason(formal) : null));
     const urgency = decisionReason !== null ? decisionUrgency : res.handoffUrgency;
@@ -498,6 +502,11 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
   }
 }
 
+
+/** A declaração de pedidos do modelo é legível? Ausente, malformada ou com tipo desconhecido NÃO é "sem exceção". */
+function validDeclaration(v: unknown): v is string[] {
+  return Array.isArray(v) && v.every((k) => (FORMAL_CHANGE_KINDS as readonly unknown[]).includes(k));
+}
 
 /**
  * Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido
