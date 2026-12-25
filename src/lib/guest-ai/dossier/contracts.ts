@@ -132,6 +132,11 @@ export interface PropertyDossier {
   publicName: string | null;
   audiences: readonly DossierAudience[];
   retrievedAt: string;
+  /**
+   * Quando o anúncio lido foi sincronizado (`property_listing_raw_data.synced_at`). SÓ procedência: não vai ao
+   * prompt nem muda o estado de nenhum fato. `null` = sem anúncio ou sem marca.
+   */
+  listingSyncedAt: string | null;
   capacity: CapacityFacts;
   entries: DossierEntry[];
   manuals: DossierManual[];

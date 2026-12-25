@@ -134,6 +134,20 @@ describe("gravação no Dossiê", () => {
     expect(note).not.toMatch(/minha casa 2026|4821#/);
   });
 
+  it("M5.3: instrução de acesso é gravada no imóvel e não aparece na trilha", async () => {
+    const { a, run } = setup("Para entrar, gire a chave ficticia duas vezes.", { lock_instructions: "texto ficticio antigo" });
+    const { r } = await run({
+      cadastro: [{ campo: "f:instrucoes_da_porta", valor: "gire a chave ficticia duas vezes", operacao: "substituir", temporalidade: "permanente" }],
+    });
+    expect(r.dossier).toBe(1);
+    expect(a.t.properties![0]!["lock_instructions"]).toBe("gire a chave ficticia duas vezes");
+    for (const rows of [a.t.audit_logs!, a.t.ai_system_events!]) {
+      expect(rows[0]!["metadata"]).toMatchObject({ campo: "f:instrucoes_da_porta", old_value: "[protegido]", new_value: "[protegido]" });
+      expect(JSON.stringify(rows)).not.toContain("ficticia duas vezes");
+      expect(JSON.stringify(rows)).not.toContain("ficticio antigo");
+    }
+  });
+
   it("substitui o valor antigo; texto longo pode ser complementado sem perder o que havia", async () => {
     const { a, run } = setup("Novo código da porta: 7310. O disjuntor do ar do quarto fica na varanda.", { lock_code: "1111" });
     a.t.property_playbook_entries!.push({ id: "pe0", property_id: "p1", field_key: "f:localizacao_dos_disjuntores", value: "Quadro geral atrás da porta da cozinha." });

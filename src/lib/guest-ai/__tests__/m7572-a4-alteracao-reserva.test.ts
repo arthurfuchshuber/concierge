@@ -230,7 +230,6 @@ import { fetchReservationAlteration, ALTERATION_READ_LIMIT } from "@/lib/guest-a
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { normalizeHistory } from "@/lib/guest-ai/history";
 import { buildGuestContext } from "@/lib/guest-ai/context/builder.server";
-import { fetchDossierKnowledge } from "@/lib/guest-ai/data/dossier.server";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { CONV, MSG, TEST_GUARD, conversationContext, row } from "./helpers/b21-fixtures";
@@ -329,7 +328,6 @@ describe("M7.5.7.2 A4 · builder e composição", () => {
     buildGuestContext(guide, {
       db: makeDb(),
       now: () => new Date(now),
-      fetchDossierKnowledge: (turn, aud, d) => fetchDossierKnowledge(turn, aud, { ...d, buildPlaybook: () => [] }),
       fetchReservationAlteration: impl as never,
     });
 

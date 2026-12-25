@@ -44,6 +44,7 @@ import {
   type StayEdgeNight,
   type StayRules,
 } from "@/lib/guest-ai/calendar-occupancy";
+import { effectiveListingSettings } from "@/lib/listing-writeback";
 import { abortableDb, getGuestAiDb, type GuestAiDb } from "./client.server";
 import type { PortfolioListing, PortfolioQuery, PortfolioSearchResult } from "@/lib/guest-ai/tools/contracts";
 import {
@@ -84,12 +85,17 @@ type ListingRuleRow = {
   sync_paused_at: string | null;
   not_found_at: string | null;
   availability_rule: unknown;
+  live_availability_rules?: unknown;
 };
 
 /** Regras do anúncio ATIVO do imóvel (primeiro sem pausa nem "não encontrado"). Falha ⇒ `null` (desconhecida). */
 function rulesFrom(rows: readonly ListingRuleRow[], propertyId: string): { rules: StayRules | null; listingId: string | null; channelId: string | null } {
   const row = rows.find((r) => r.property_id === propertyId && !r.sync_paused_at && !r.not_found_at);
-  return { rules: row ? parseStayRules(row.availability_rule) : null, listingId: row?.airbnb_listing_id ?? null, channelId: row?.channex_channel_id ?? null };
+  // a mesma leitura do Dossiê: cópia do canal com a leitura ao vivo do Airbnb por cima
+  const current = row
+    ? effectiveListingSettings({ availability_rule: row.availability_rule, live_listing: { availability_rules: row.live_availability_rules } })
+    : null;
+  return { rules: current ? parseStayRules(current["availability_rule"]) : null, listingId: row?.airbnb_listing_id ?? null, channelId: row?.channex_channel_id ?? null };
 }
 
 /** Página da leitura do calendário dinâmico e teto de páginas (acima dele a leitura não se prova completa). */

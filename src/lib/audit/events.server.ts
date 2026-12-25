@@ -63,6 +63,15 @@ export type SystemEventInput = {
   result?: "success" | "failure" | "pending" | null;
 };
 
+// M5.3 (25/12/2026): o supabase-js não lança erro de banco, devolve `{ error }`. Sem olhar para ele, a recusa sumia
+// sem aviso. Só o código do erro vai para o log: a mensagem do banco pode citar o valor recusado.
+function warnRefused(eventType: string, rows: number, error: { code?: string }): void {
+  console.error("[audit] evento recusado pelo banco", { eventType, rows, code: error.code ?? "sem_codigo" });
+}
+
+/** Exceção inesperada: só o tipo do erro, pelo mesmo motivo. */
+const errorName = (err: unknown): string => (err instanceof Error ? err.name : "erro");
+
 /**
  * Grava um evento e diz se ficou gravado. Para quando o evento É o estado (conclusão de um chamado): `false` ⇒ o ato
  * não aconteceu e quem chamou precisa dizer isso.
@@ -100,10 +109,10 @@ export async function recordSystemEvent(
       result: event.result ?? "success",
     });
     if (event.id && error?.code === "23505") return true;
-    if (error) console.error("[audit] falha ao registrar evento", event.eventType, error);
+    if (error) warnRefused(event.eventType, 1, error);
     return !error;
   } catch (err) {
-    console.error("[audit] falha ao registrar evento", event.eventType, err);
+    console.error("[audit] falha ao registrar evento", event.eventType, errorName(err));
     return false;
   }
 }
@@ -123,7 +132,7 @@ export async function logSystemEvents(
 ): Promise<void> {
   if (!events.length) return;
   try {
-    await supabase.from("ai_system_events").insert(
+    const { error } = await supabase.from("ai_system_events").insert(
       events.map((event) => ({
         tenant_id: event.tenantId ?? null,
         organization_id: event.organizationId ?? event.tenantId ?? null,
@@ -151,8 +160,9 @@ export async function logSystemEvents(
         result: event.result ?? "success",
       })) as never,
     );
+    if (error) warnRefused(events[0]!.eventType, events.length, error);
   } catch (err) {
-    console.error("[audit] falha ao registrar lote de eventos", err);
+    console.error("[audit] falha ao registrar lote de eventos", errorName(err));
   }
 }
 

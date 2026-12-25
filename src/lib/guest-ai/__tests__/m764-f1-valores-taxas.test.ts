@@ -138,9 +138,12 @@ describe("F11–F20 leitor e fronteira", () => {
     expect(sel).toContain("raw_settings->pricing_setting->>listing_currency");
     for (const bad of ["*", "listing_meta", "channex_", "owner_id", "normalized"])
       expect(sel).not.toContain(bad);
-    expect(sel.split(",").map((x) => x.trim())).toHaveLength(6);
+    expect(sel.split(",").map((x) => x.trim())).toHaveLength(7); // M3.1 A2: + bloco de preços da leitura ao vivo
     expect(
-      sel.replace(/raw_settings->pricing_setting->(>)?(standard_fees|listing_currency)/g, ""),
+      sel.replace(
+        /raw_settings->(pricing_setting->(>)?(standard_fees|listing_currency)|live_listing->pricing_settings)/g,
+        "",
+      ),
     ).not.toContain("raw_settings");
     expect(d.calls[0].limit).toBe(2);
   });

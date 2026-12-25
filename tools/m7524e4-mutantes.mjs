@@ -9,6 +9,7 @@ const B = "src/lib/guest-ai/context/builder.server.ts";
 const G = "src/lib/guest-ai/turn/generate.server.ts";
 const C = "src/lib/channex-messages.server.ts";
 const E = "src/lib/audit/events.server.ts";
+const U = "src/lib/guide-turn.server.ts";
 const MUTANTS = [
   [
     "D-01 leitura ligada por padrão",
@@ -142,8 +143,20 @@ const MUTANTS = [
     "origin_message_id: p.messageId,",
     "origin_message_id: p.messageId,\n        resumo: p.conversationId,",
   ],
+  [
+    "D-28 guia registra com estado incerto",
+    U,
+    'if (barrier === "unknown")\n    await notifyGuideHandoff(supabaseAdmin, turn, UNKNOWN_STATE_REASON, "normal");\n  else if (handoff) {',
+    "if (handoff) {",
+  ],
+  ["D-29 guia não registra", U, "if (ai?.problemTransfer) {", "if (false) {"],
 ];
-const TESTS = ["m7524-problema-transferido", "m7524-assunto-com-equipe", "m7524-equipe-escreve"];
+const TESTS = [
+  "m7524-problema-transferido",
+  "m7524-assunto-com-equipe",
+  "m7524-equipe-escreve",
+  "m7523-guia-equipe",
+];
 let survived = 0;
 for (const [name, file, from, to] of MUTANTS.filter(
   (m) => !process.argv[2] || m[0].startsWith(process.argv[2]),
