@@ -199,6 +199,25 @@ describe("tela do guia", () => {
   });
 });
 
+describe("mais mensagens do que cabem em uma página", () => {
+  it.each([
+    ["120 dentro do recuo de 2 s", 0.01],
+    ["120 espalhadas, com repetição entre as páginas", 0.5],
+  ])("%s ⇒ todas aparecem em uma busca, uma vez e em ordem", async (_, step) => {
+    cache([OLD], { cursor: at(0) });
+    // Metade é do próprio hóspede: não vira balão, mas ocupa a página.
+    rows = Array.from({ length: 120 }, (_, i) =>
+      row(`m${i}`, i % 2 ? "human" : "guest", `Nº ${i}.`, 10 + i * step),
+    );
+    await openGuide();
+    await settle(150); // bem antes da próxima busca periódica (3 s)
+    expect(screen.getAllByText(/^Nº \d+\.$/).map((e) => e.textContent)).toEqual(
+      rows.filter((r) => r.senderType === "human").map((r) => r.content),
+    );
+    expect(saved().cursor).toBe(rows.at(-1)!.createdAt);
+  });
+});
+
 describe("rota do guia", () => {
   it("devolve o horário oficial da mensagem do hóspede em todas as respostas e no evento final", () => {
     const src = readFileSync(

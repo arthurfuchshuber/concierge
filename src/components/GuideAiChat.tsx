@@ -13,7 +13,7 @@ import { metaPixelTrackCustom } from "@/lib/meta-pixel";
 import { translateMessage } from "@/lib/translate.functions";
 import { detectLanguage, userLanguage } from "@/lib/lang-detect";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
-import { closeTurn, laterCursor, mergeServerMessages, restoreCursor, sinceParam, type ServerMsg } from "@/lib/guide-chat-sync";
+import { closeTurn, laterCursor, mergeServerMessages, nextPageSince, restoreCursor, sinceParam, type ServerMsg } from "@/lib/guide-chat-sync";
 import { COMPOSER_FIELD, COMPOSER_INPUT } from "@/components/chat/composer-styles";
 
 type Msg = {
@@ -490,6 +490,8 @@ export function GuideAiChat({
   const cursorRef = useRef<string | undefined>(undefined);
   /** Ponto de partida quando não há cursor (cache antigo sem horário): só o que chegar a partir de agora. */
   const sinceOpenRef = useRef<string | undefined>(undefined);
+  /** Ids já recebidos do servidor (inclui as falas do próprio hóspede, que a tela guarda sem id). */
+  const receivedIdsRef = useRef(new Set<string>());
 
   async function uploadGuestAttachment(blob: Blob, opts: { filename: string; mime: string; durationMs?: number }) {
     if (!conversationId) {
@@ -817,28 +819,32 @@ export function GuideAiChat({
     let cancelled = false;
     async function poll() {
       try {
-        const params = new URLSearchParams({ conversationId: conversationId!, sessionId });
         const cursor = cursorRef.current;
-        params.set("since", cursor ? sinceParam(cursor) : (sinceOpenRef.current ??= new Date().toISOString()));
-        const res = await fetch(`/api/public/guide-chat?${params.toString()}`);
-        if (!res.ok) return;
-        const data = (await res.json()) as {
-          humanMode?: boolean;
-          messages?: ServerMsg<AttachmentInfo>[];
-        };
-        if (cancelled) return;
-        if (typeof data.humanMode === "boolean") setHumanMode(data.humanMode);
-        const incoming = data.messages ?? [];
-        const merge = mergeServerMessages<AttachmentInfo, Msg>(messagesRef.current, incoming);
-        const received = laterCursor(cursorRef.current, incoming.at(-1)?.createdAt);
-        if (!merge.changed && received === cursorRef.current) return;
-        // Cursor e mensagens andam juntos: o cursor guardado nunca passa do que está na tela.
-        cursorRef.current = received;
-        messagesRef.current = merge.messages;
-        setMessages(merge.messages);
-        saveCachedMessages(slug, conversationId, merge.messages, received);
-        const lastText = merge.added.at(-1)?.content?.trim();
-        if (lastText && !openRef.current) setPendingPreview(lastText);
+        let since: string | null = cursor ? sinceParam(cursor) : (sinceOpenRef.current ??= new Date().toISOString());
+        // Uma volta por página: só repete quando a página vem cheia.
+        while (since) {
+          const params = new URLSearchParams({ conversationId: conversationId!, sessionId, since });
+          const res = await fetch(`/api/public/guide-chat?${params.toString()}`);
+          if (!res.ok) return;
+          const data = (await res.json()) as {
+            humanMode?: boolean;
+            messages?: ServerMsg<AttachmentInfo>[];
+          };
+          if (cancelled) return;
+          if (typeof data.humanMode === "boolean") setHumanMode(data.humanMode);
+          const incoming = data.messages ?? [];
+          since = nextPageSince(incoming, receivedIdsRef.current);
+          const merge = mergeServerMessages<AttachmentInfo, Msg>(messagesRef.current, incoming);
+          const received = laterCursor(cursorRef.current, incoming.at(-1)?.createdAt);
+          if (!merge.changed && received === cursorRef.current) continue;
+          // Cursor e mensagens andam juntos: o cursor guardado nunca passa do que está na tela.
+          cursorRef.current = received;
+          messagesRef.current = merge.messages;
+          setMessages(merge.messages);
+          saveCachedMessages(slug, conversationId, merge.messages, received);
+          const lastText = merge.added.at(-1)?.content?.trim();
+          if (lastText && !openRef.current) setPendingPreview(lastText);
+        }
       } catch {
         // ignore transient poll errors
       }

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 // Cabeçalhos defensivos (no-store + nosniff) e recusa padronizada de acesso ao guia (Fase 47, 13/12/2026).
 import { securePublicHandler, guideAccessDeniedResponse } from "@/lib/public-response-security.server";
 import { sanitizeGuestMessage } from "@/lib/guest-input-sanitizer";
+import { SYNC_PAGE_SIZE } from "@/lib/guide-chat-sync";
 import { getCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
@@ -686,7 +687,7 @@ export const Route = createFileRoute("/api/public/guide-chat")({
           .eq("conversation_id", conversationId)
           .eq("is_internal_note", false)
           .order("created_at", { ascending: true })
-          .limit(50);
+          .limit(SYNC_PAGE_SIZE);
         if (since) q = q.gt("created_at", since);
         const { data: msgs } = await q;
 
