@@ -3,6 +3,7 @@ import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { cityKey, normalizeState } from "@/lib/city-key";
+import { isSignedPlacePhotoUrl, placePhotoParams } from "@/lib/place-photo-sign";
 import { generateCityReferencesFromMaps, fetchPlaceDetails, type CityReferenceRow } from "@/lib/maps.functions";
 
 const CityIdent = z.object({
@@ -34,12 +35,6 @@ const httpsUrl = z
 
 // Foto do lugar: link HTTPS externo OU a rota própria das fotos do Google, que é o que a busca de lugares devolve e a
 // tela reenvia. Só a rota exata, com nome de foto no formato do Google; nenhum outro caminho interno é aceito.
-const PLACE_PHOTO_ROUTE = "/api/public/place-photo?";
-function placePhotoParams(v: string): URLSearchParams | null {
-  if (!v.startsWith(PLACE_PHOTO_ROUTE) || v.includes("#")) return null;
-  const q = new URLSearchParams(v.slice(PLACE_PHOTO_ROUTE.length));
-  return /^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(q.get("name") ?? "") ? q : null;
-}
 const placeImageUrl = z
   .string()
   .max(2048)
@@ -49,12 +44,7 @@ const placeImageUrl = z
  * A rota de fotos libera qualquer foto já salva num guia (`place_photo_known`), gastando a cota paga do Google. Por isso
  * só se grava rota com a assinatura emitida pelo servidor. Link externo passa como está.
  */
-async function isStorablePlaceImage(v: string): Promise<boolean> {
-  const q = placePhotoParams(v);
-  if (!q) return true;
-  const { isValidPlacePhotoSig } = await import("@/lib/place-photo-sign");
-  return isValidPlacePhotoSig(q.get("name") ?? "", q.get("sig"));
-}
+const isStorablePlaceImage = (v: string) => placePhotoParams(v) === null || isSignedPlacePhotoUrl(v);
 
 const UpdateInput = z.object({
   id: z.string().uuid(),
@@ -501,7 +491,7 @@ export const runUpdateCityReference = createServerOnlyFn(async (data: ReturnType
       if (v !== undefined) (patch as Record<string, unknown>)[k] = v;
     }
     // Rota de foto sem assinatura válida não entra: a foto guardada fica como está e o resto da edição é salvo.
-    if (patch.image_url && !(await isStorablePlaceImage(patch.image_url))) delete patch.image_url;
+    if (patch.image_url && !isStorablePlaceImage(patch.image_url)) delete patch.image_url;
     if (Object.keys(patch).length === 0) return { ok: true };
     const { error } = await supabaseAdmin
       .from("city_references")
@@ -620,7 +610,7 @@ export const runAddManualCityReference = createServerOnlyFn(async (data: ReturnT
       lat: data.lat ?? null,
       lng: data.lng ?? null,
       // Sem assinatura válida o lugar entra sem foto, em vez de ser recusado.
-      image_url: data.image_url && (await isStorablePlaceImage(data.image_url)) ? data.image_url : null,
+      image_url: data.image_url && isStorablePlaceImage(data.image_url) ? data.image_url : null,
       maps_url: data.maps_url ?? null,
       opening_hours: data.opening_hours ?? null,
       source: "manual",

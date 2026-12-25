@@ -6,6 +6,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { cleanLocationText, normalizeParkingSpots } from "@/lib/property-location";
 import { untypedTable } from "@/lib/untyped-table";
+import { placePhotoParams } from "@/lib/place-photo-sign";
 import { curationPropertyPatch, curationSectionAllowed } from "@/lib/property-curation";
 
 const slugRe = /^[a-z0-9](?:[a-z0-9-]{1,60}[a-z0-9])?$/;
@@ -31,8 +32,11 @@ function normalizeHttpsInput(value: unknown): unknown {
 // H5.2 Onda 4: o editor devolve fotos de armazenamento como alça opaca (`...#h5=<alça>` ou `h5img:<alça>`); o servidor a troca
 // pela referência original antes de gravar (ver editor-images.server.ts). Aqui só deixamos passar o formato.
 const EDITOR_UNAVAILABLE = /^h5img:[A-Za-z0-9_-]{20,2000}$/;
+// Também passam sem reescrita a referência canônica (`storage://`) e a rota própria das fotos do Google; quem decide se podem
+// ser gravadas é `normalizeImageRefForWrite`.
+const isInternalImageRef = (v: string) => EDITOR_UNAVAILABLE.test(v) || v.startsWith("storage://") || placePhotoParams(v) !== null;
 const keepEditorHandle = (v: unknown) =>
-  typeof v === "string" && EDITOR_UNAVAILABLE.test(v.trim()) ? v.trim() : normalizeHttpsInput(v);
+  typeof v === "string" && isInternalImageRef(v.trim()) ? v.trim() : normalizeHttpsInput(v);
 
 const HttpsUrlRequired = z.preprocess(
   normalizeHttpsInput,
@@ -47,11 +51,11 @@ const HttpsUrl = z.preprocess(
 // Mesma regra de HttpsUrl, mais a alça de foto indisponível do editor.
 const EditorImageUrl = z.preprocess(
   keepEditorHandle,
-  z.string().trim().max(2048).refine((v) => EDITOR_UNAVAILABLE.test(v) || (z.string().url().safeParse(v).success && isHttpsUrl(v)), "Use um link HTTPS válido").optional().nullable(),
+  z.string().trim().max(2048).refine((v) => isInternalImageRef(v) || (z.string().url().safeParse(v).success && isHttpsUrl(v)), "Use um link HTTPS válido").optional().nullable(),
 );
 const EditorImageUrlRequired = z.preprocess(
   keepEditorHandle,
-  z.string().trim().max(2048).refine((v) => EDITOR_UNAVAILABLE.test(v) || (z.string().url().safeParse(v).success && isHttpsUrl(v)), "Use um link HTTPS válido"),
+  z.string().trim().max(2048).refine((v) => isInternalImageRef(v) || (z.string().url().safeParse(v).success && isHttpsUrl(v)), "Use um link HTTPS válido"),
 );
 
 // Aceita URL HTTPS absoluta OU caminho relativo interno (ex.: /api/public/place-photo?...)
@@ -353,7 +357,7 @@ const BulkPatch = z.object({
   host_name: z.string().max(120).optional(),
   host_phone: z.string().max(40).optional(),
   brand_name: z.string().max(120).optional(),
-  brand_logo_url: HttpsUrl.optional(),
+  brand_logo_url: EditorImageUrl,
   guide_theme: z.enum(["dark", "light"]).optional(),
   // Regras do espaço
   house_rules: z.string().max(3000).optional(),
@@ -508,6 +512,41 @@ export const bulkUpdateProperties = createServerFn({ method: "POST" })
   .inputValidator(parseBulkUpdateProperties)
   .handler(async ({ data, context }) => runBulkUpdateProperties(data, context));
 
+async function bulkLogoForWrite(ids: string[], value: string, userId: string): Promise<string> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { createImageResolverPorts } = await import("@/lib/images/property-image-ports.server");
+  const { reconcileEditorImages, EditorImageError } = await import("@/lib/images/editor-images.server");
+  const ports = createImageResolverPorts(supabaseAdmin as never, { supabaseOrigin: new URL(process.env.SUPABASE_URL ?? "").origin });
+  const { data: rows, error } = await supabaseAdmin.from("properties").select("id, owner_id, brand_logo_url").in("id", ids);
+  if (error || (rows ?? []).length !== new Set(ids).size)
+    throw new Error("Não foi possível salvar as fotos. Recarregue a página e tente de novo.");
+  const ownersOf = new Map<string, Promise<readonly string[]>>();
+  const results = new Set<string>();
+  try {
+    for (const r of rows as Array<{ id: string; owner_id: string; brand_logo_url: string | null }>) {
+      // Sem a lista de membros, só a pasta do dono.
+      if (!ownersOf.has(r.owner_id)) ownersOf.set(r.owner_id, ports.allowedImageOwners(r.id).catch(() => []));
+      const fixed = reconcileEditorImages(
+        { brand_logo_url: value },
+        {
+          userId,
+          propertyId: r.id,
+          stored: { brand_logo_url: r.brand_logo_url },
+          allowedOwners: [r.owner_id, ...(await ownersOf.get(r.owner_id)!)],
+          origin: ports.supabaseOrigin,
+          now: Date.now(),
+        },
+      );
+      results.add(String(fixed.brand_logo_url));
+    }
+  } catch (e) {
+    if (e instanceof EditorImageError) throw new Error(e.message);
+    throw e;
+  }
+  // Imóveis que já guardavam a mesma foto em outra forma: vale uma só para o lote (é o mesmo arquivo).
+  return [...results].sort()[0]!;
+}
+
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnType<typeof parseBulkUpdateProperties>, context: ScreenContext) => {
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
@@ -554,6 +593,10 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
         );
       }
     }
+
+    // Logo (H5.1): mesma regra do editor. Foto do armazenamento entra sem token e só da pasta do dono/membro de CADA imóvel.
+    if (typeof patch.brand_logo_url === "string")
+      patch.brand_logo_url = await bulkLogoForWrite(data.ids, patch.brand_logo_url, context.userId);
 
     // Publicar só é permitido com todos os campos obrigatórios preenchidos.
     if (patch.published === true) {
