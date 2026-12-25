@@ -54,7 +54,6 @@ const ctx = (surface: "guide_chat" | "airbnb" | "whatsapp" = "guide_chat") =>
       name: "Flat",
       timezone: "America/Sao_Paulo",
       listingFacts: null,
-      dossierKnowledge: null,
     },
   });
 const block = (user: string, tag: string) => {

@@ -723,3 +723,10 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7517-concluir.test.ts`; mutantes 
 - SÓ O SERVIDOR (ordem do titular, 25/12/2026): `listOpenCasesFn` e `concludeCaseFn` existem e estão na API; nenhuma tela as chama. O botão está no board de mockups até ele liberar.
 - Não muda o que a IA fecha sozinha, a fila, o estado da conversa nem "Resolver"; nada vai ao hóspede. Sem migration.
 - O motivo de transferência sem ocorrência nem decisão entra na lista junto da etapa 4 da M7.5.24, que classifica o motivo no ato.
+
+## Credencial dentro da frase: espaços tipados (UX-5, 25/12/2026 — só com `GUEST_AI_CREDENTIAL_DECISION` ligada)
+- No contrato v8 a IA escreve a frase inteira e põe um espaço por item no ponto exato: `[[valor:wifi|lock|gate|pin]]`, `[[valor:extra:<id do catálogo>]]` e `[[valor:acesso]]` (procedimento). `[[CREDENCIAIS]]` não vale na v8. O código coloca só o valor, com o destaque do canal: nunca rótulo, lista ou frase.
+- `credential-slots.ts` confere só ESTRUTURA: espaço e item um a um, nenhum valor oculto no texto, valor existente e autorizado. Não julga relevância, tom, tamanho nem estilo, e não exige item que a IA não escolheu. Não acrescentar aqui regra por palavra.
+- Não fechou: o validador devolve à IA para corrigir (`credential_decision_inconsistent`); se ainda assim chegar à saída, nada é enviado e a equipe é avisada (caminho de sempre). Nunca se entrega parte.
+- Os valores entram por ÚLTIMO, depois de todo o tratamento do texto: nada relê nem altera uma senha.
+- Chave desligada: caminho atual sem mudança. Ligar é decisão do titular.

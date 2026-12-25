@@ -102,12 +102,12 @@ describe("4) gravador central", () => {
   it("falha de gravação deixa sinal técnico (log estruturado com etiqueta, ação, tabela e id; sem conteúdo)", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      const rls = { from: () => ({ insert: async () => ({ error: { message: "row-level security" } }) }) };
+      const rls = { from: () => ({ insert: async () => ({ error: { code: "42501", message: "row-level security" } }) }) };
       await writeAuditLog("decisao-humana", { action: "guest_ai_rule_promoted", user_id: "u1", table_name: "guest_ai_human_decision", record_id: "d1", metadata: { segredo: "não loga" } }, rls);
       expect(warn).toHaveBeenCalledTimes(1);
       const [msg, info] = warn.mock.calls[0]!;
       expect(msg).toBe("[decisao-humana] falha ao registrar auditoria");
-      expect(info).toEqual({ action: "guest_ai_rule_promoted", table: "guest_ai_human_decision", recordId: "d1", error: "row-level security" });
+      expect(info).toEqual({ action: "guest_ai_rule_promoted", table: "guest_ai_human_decision", recordId: "d1", error: "42501" });
     } finally {
       warn.mockRestore();
     }

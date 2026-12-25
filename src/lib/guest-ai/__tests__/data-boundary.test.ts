@@ -242,7 +242,7 @@ describe("F0 · projeções explícitas", () => {
       ["property_faqs", P.FAQ_COLUMNS],
       ["property_checkout_items", P.CHECKOUT_ITEM_COLUMNS],
       ["property_emergency_contacts", P.EMERGENCY_COLUMNS],
-      ["property_manual_items", P.MANUAL_COLUMNS],
+      ["property_manual_items", P.MANUAL_DOSSIER_COLUMNS],
       ["property_playbook_entries", P.ENTRY_COLUMNS],
       ["guest_ai_learning_entries", P.LIVING_DOCUMENT_COLUMNS],
     ];

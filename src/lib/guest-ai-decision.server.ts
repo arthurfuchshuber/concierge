@@ -527,7 +527,8 @@ export async function deliverAiMessage(p: { conversationId: string; session: str
     .select("id")
     .single();
   if (error || !data?.id) return null;
-  void (async () => {
+  const { runInBackground } = await import("@/lib/background.server");
+  await runInBackground(async () => {
     try {
       const { data: c } = await db
         .from("property_chat_conversations")
@@ -546,7 +547,7 @@ export async function deliverAiMessage(p: { conversationId: string; session: str
     } catch {
       /* push é melhor esforço */
     }
-  })();
+  });
   return String(data.id);
 }
 
