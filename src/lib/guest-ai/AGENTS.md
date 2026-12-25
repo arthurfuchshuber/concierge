@@ -672,8 +672,8 @@ Regra do titular: problema ou pedido com uma pessoa cuidando fica com ela; a IA 
 ## M7.5.24 · etapa 2 — o contexto que cabe, sem corte fixo (25/12/2026)
 Testes: `__tests__/m7524-contexto-inteiro.test.ts`; mutantes em `tools/m7524e2-mutantes.mjs`. Substitui o corte para 40 mensagens de 23/11/2026.
 - Prompt acima do teto (`context-fit.ts`, puro): sai uma coisa por vez, remedindo o prompt real: eventos da cidade, dossiês candidatos, conversa da reserva emendada e, só então, as mensagens mais antigas, no menor número que faz caber. Nunca saem as 40 mais recentes nem a mensagem que originou um chamado ou uma decisão aberta (`OpenCase.originMessageIds`). Sem resumo. Nem assim coube ⇒ recusa, como antes.
-- O bloco do histórico declara o corte como fato (`anteriores_omitidas="N"`), sem instrução nova no roteiro.
-- Rastro: `contexto_enxuto:carregadas=…;enviadas=…;retiradas=…;sem=…;caracteres=…` em `blocked_detail`, também quando houve resposta. Sem essa marca, o contexto inteiro coube. O teto de 200 mil caracteres só se revê com esse dado.
+- O bloco do histórico declara o corte como fato (`anteriores_omitidas="N"` e, se for o caso, `antigas_preservadas_por_caso="N"`), sem instrução nova no roteiro.
+- Rastro: `contexto_enxuto:carregadas=…;enviadas=…;retiradas=…;sem=…;caracteres=…` em `blocked_detail`, também quando houve resposta. Sem prompt montado, `enviadas=0`. Sem essa marca, o contexto inteiro coube. O teto de 200 mil caracteres só se revê com esse dado.
 
 ## Quem julga a entrada é a IA (M7.5.25, 24/12/2026 — decisões do titular; substitui as de 10/11, 03/12 e a M7.5.3)
 Testes: `__tests__/ops-chegada-entrada.test.ts`, `__tests__/m75-registro-de-entrada.test.ts`.

@@ -102,7 +102,11 @@ describe("ordem: acessórios primeiro, um por vez; mensagem só quando não há 
     const r = composeWithinBudget(full(94), f.compose);
     expect(r.composed.kind).toBe("over_budget");
     expect(Math.min(...f.calls.map((c) => c.n))).toBe(BUDGET_HISTORY_KEEP);
-    expect(composeWithinBudget(full(30), fake(299).compose).composed.kind).toBe("over_budget");
+    // sem prompt, nada foi enviado
+    expect(r.fit).toMatchObject({ loaded: 94, sent: 0, omitted: 54 });
+    const short = composeWithinBudget(full(30), fake(299).compose);
+    expect(short.composed.kind).toBe("over_budget");
+    expect(short.fit).toMatchObject({ loaded: 30, sent: 0, omitted: 0 });
   });
   it("acessório ausente não gera composição repetida nem entra no registro", () => {
     const f = fake(10);
@@ -142,6 +146,11 @@ describe("prompt real", () => {
     expect(user).toContain("mensagem-1 ");
     expect(user).not.toContain("mensagem-2 ");
     expect(user).toContain("mensagem-11 ");
+    expect(user).toContain('anteriores_omitidas="9" antigas_preservadas_por_caso="1">');
+    expect(compose(omitOldest(talk(50), 3))).not.toContain("antigas_preservadas");
+    // protegida que ficou depois do corte não tem lacuna: nada a declarar
+    const later = omitOldest(h, 2, new Set([h.entries[5]!.messageId]));
+    expect(later.status === "available" && later.keptForCase).toBeUndefined();
   });
   it("sem corte, o bloco é idêntico ao de antes", () => {
     const user = compose(talk(50));

@@ -130,6 +130,8 @@ export type HistoryResult =
       linkedStay?: LinkedStayHistory;
       /** M7.5.24 · etapa 2: mensagens mais antigas que não couberam no prompt (declaradas no bloco do histórico). */
       omittedOlder?: number;
+      /** Antigas que ficaram, apesar do corte, por terem originado um caso aberto (há lacuna depois delas). */
+      keptForCase?: number;
       counts: HistoryCounts;
     }
   | { status: "unavailable"; reason: HistoryUnavailableReason };

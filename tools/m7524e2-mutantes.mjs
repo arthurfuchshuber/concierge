@@ -22,7 +22,7 @@ const MUTANTS = [
     "removable(h, pinned).slice(0, n)",
     "removable(h, pinned).slice(-n)",
   ],
-  ["C-05 não declara o corte", F, "    omittedOlder: out.size,\n", ""],
+  ["C-05 não declara o corte", F, " omittedOlder: out.size,", ""],
   [
     "C-06 pula a remedição dos acessórios",
     F,
@@ -42,6 +42,13 @@ const MUTANTS = [
   ],
   ["C-13 origem do caso pode sair", F, ".filter((id) => !pinned.has(id))", ""],
   ["C-14 cadeia não protege a origem", T, "composeWith, caseOrigins)", "composeWith)"],
+  [
+    "C-15 rastro diz que enviou sem prompt",
+    F,
+    'composed.kind === "prompt" ? loaded - omitted : 0',
+    "loaded - omitted",
+  ],
+  ["C-16 lacuna não é declarada", F, "...(kept ? { keptForCase: kept } : {})", ""],
 ];
 let survived = 0;
 for (const [name, file, from, to] of MUTANTS) {

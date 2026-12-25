@@ -56,11 +56,11 @@ export function omitOldest(
 ): HistoryResult {
   const out = new Set(removable(h, pinned).slice(0, n));
   if (h.status !== "available" || out.size === 0) return h;
-  return {
-    ...h,
-    entries: h.entries.filter((e) => !out.has(e.messageId)),
-    omittedOlder: out.size,
-  };
+  const entries = h.entries.filter((e) => !out.has(e.messageId));
+  // antiga que ficou antes da última retirada: há uma lacuna depois dela
+  const lastOut = Math.max(...h.entries.map((e, i) => (out.has(e.messageId) ? i : -1)));
+  const kept = h.entries.slice(0, lastOut).filter((e) => !out.has(e.messageId)).length;
+  return { ...h, entries, omittedOlder: out.size, ...(kept ? { keptForCase: kept } : {}) };
 }
 
 /** Compõe; estourou ⇒ enxuga em etapas. `fit` é `null` quando o contexto inteiro coube. */
@@ -77,7 +77,14 @@ export function composeWithinBudget<D extends { candidates?: readonly unknown[] 
   const dropped: DroppedPart[] = [];
   const done = (composed: ComposeResult, omitted = 0) => ({
     composed,
-    fit: { loaded, sent: loaded - omitted, omitted, dropped, fullChars: first.metrics.totalChars },
+    // sem prompt montado, nada foi ao modelo
+    fit: {
+      loaded,
+      sent: composed.kind === "prompt" ? loaded - omitted : 0,
+      omitted,
+      dropped,
+      fullChars: first.metrics.totalChars,
+    },
   });
 
   let parts = full;
