@@ -140,6 +140,8 @@ export interface OpenCase {
   decisionKind?: string;
   /** A frase curta "a equipe dá o retorno" já foi usada depois da última fala da equipe. */
   ackUsed?: boolean;
+  /** Mensagens do hóspede que originaram o caso: nunca saem do prompt para caber no teto (M7.5.24 · etapa 2). */
+  originMessageIds?: readonly string[];
 }
 
 // ─────────────────────────── Contexto do hóspede ───────────────────────────

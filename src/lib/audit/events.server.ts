@@ -70,11 +70,14 @@ function warnRefused(eventType: string, rows: number, error: { code?: string }):
 /** Exceção inesperada: só o tipo do erro, pelo mesmo motivo. */
 const errorName = (err: unknown): string => (err instanceof Error ? err.name : "erro");
 
-/** Grava um evento. Auditoria nunca pode derrubar a operação principal. */
-export async function logSystemEvent(
+/**
+ * Grava um evento e diz se ficou gravado. Para quando o evento É o estado (conclusão de um chamado): `false` ⇒ o ato
+ * não aconteceu e quem chamou precisa dizer isso.
+ */
+export async function recordSystemEvent(
   supabase: SupabaseClient,
   event: SystemEventInput,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const { error } = await supabase.from("ai_system_events").insert({
       tenant_id: event.tenantId ?? null,
@@ -103,9 +106,19 @@ export async function logSystemEvent(
       result: event.result ?? "success",
     });
     if (error) warnRefused(event.eventType, 1, error);
+    return !error;
   } catch (err) {
     console.error("[audit] falha ao registrar evento", event.eventType, errorName(err));
+    return false;
   }
+}
+
+/** Grava um evento. Auditoria nunca pode derrubar a operação principal. */
+export async function logSystemEvent(
+  supabase: SupabaseClient,
+  event: SystemEventInput,
+): Promise<void> {
+  await recordSystemEvent(supabase, event);
 }
 
 /** Grava vários eventos de uma vez (ex.: rastro de decisão da IA). */
