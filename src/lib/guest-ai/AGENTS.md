@@ -771,3 +771,8 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 - A cada ciclo da varredura pós-pausa: só quando TODOS os tipos que faltavam existem, com o hóspede ainda à espera daquela mensagem (até 48 h), sem pessoa atribuída nem pausa e com a D9 autorizando agora, a IA recebe um turno normal. Ela lê a conversa inteira e pode calar; o texto barrado nunca é reenviado.
 - Uma tentativa por mensagem, reservada (`claimSystemEvent`) ANTES de descartar a geração anterior e de disparar. D9 negada não gasta a vez. Não trocar a ordem: `guest_ai_release_unsent_turn` apaga geração pronta sem conferir se foi enviada.
 - Não encerra o chamado (M7.5.17). Resposta parcial é a etapa B: com a chave da UX-8 também ligada, a retomada não roda.
+
+## O que a IA declara não saber (F4, primeira etapa, 25/12/2026: só medição)
+Testes: `__tests__/f4-lacunas-declaradas.test.ts`.
+- `missingInformation` e `capabilityNeeds` da decisão final viram, em `blocked_detail` do rastro, `lacunas:<n>;assuntos=<rótulos>;capacidades=<ids>` (`turn/declared-gaps.ts`). O texto do modelo nunca é gravado. Sem a marca numa linha `reply`, `silence` ou `human_action`, a IA não declarou nada; nos outros desfechos não há decisão para medir.
+- O rótulo é estatística por palavra sobre o texto do próprio modelo. NÃO usar para decidir resposta, chamado ou bloqueio.

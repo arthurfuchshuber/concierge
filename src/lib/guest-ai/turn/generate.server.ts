@@ -21,6 +21,7 @@
  * Nunca lança: todo desfecho vira um resultado fechado; nenhum texto de exceção ou do provedor sai em log.
  */
 import { loadPendingReply, type PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
+import { declaredGapsCode } from "@/lib/guest-ai/turn/declared-gaps";
 import { credentialDecisionEnabled } from "@/lib/guest-ai/turn/credential-decision-flag";
 import { runTurnChain, type ChainDeps, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
@@ -1314,6 +1315,9 @@ export async function generateGuestAiTurn(
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
     ];
+    // F4 (só medição): por último, para nunca cortar as marcas que já existiam (o banco guarda 500 caracteres).
+    const gaps = declaredGapsCode("decision" in outcome ? outcome.decision : null);
+    const answeredNotes = [...contextNotes, silenceNote, gaps].filter(Boolean);
     if (traceWriter) await recordGenerationTrace(traceWriter, {
       suggestion_id: claimed.suggestionId,
       autonomous: true,
@@ -1327,7 +1331,7 @@ export async function generateGuestAiTurn(
       tool_rounds: g.toolRounds ?? null,
       // M7.5.24: a posse da equipe não pôde ser lida ⇒ a trava por assunto pode não ter valido neste turno
       // M7.5.24 (etapa 2): o que saiu do prompt para caber no teto; vale também quando houve resposta
-      ...(contextNotes.length || silenceNote ? { blocked_detail: [...contextNotes, silenceNote].filter(Boolean).join(", ") } : {}),
+      ...(answeredNotes.length ? { blocked_detail: answeredNotes.join(", ") } : {}),
       ...(outcome.kind === "refused" && outcome.blocked
         ? {
             blocked_reply: outcome.blocked.reply,
