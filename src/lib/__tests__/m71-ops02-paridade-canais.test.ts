@@ -500,11 +500,9 @@ const matrix: Scenario[] = [
     ...both(QUEUE_UNKNOWN, "needs_human", { reply: "", handoff: true }),
   },
   {
-    name: "13a. estado ilegível só na última conferência",
-    differs: "D1: o Airbnb descarta a resposta sem avisar a equipe",
+    name: "13a. estado ilegível só na última conferência: a resposta não sai e a equipe é chamada",
     given: withAi(REPLY, () => (h.failBarrierRead = 2)),
-    airbnb: { log: [], status: "ai" },
-    guia: { log: QUEUE_UNKNOWN, status: "needs_human", screen: { reply: "", handoff: true } },
+    ...both(QUEUE_UNKNOWN, "needs_human", { reply: "", handoff: true }),
   },
   {
     name: "13b. idem, com a equipe já avisada neste turno: nenhum segundo aviso",

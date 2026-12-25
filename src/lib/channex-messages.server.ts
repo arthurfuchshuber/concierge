@@ -1058,6 +1058,42 @@ async function dispatchNextLotTurn(admin: any, p: AirbnbAiTurn): Promise<void> {
   }
 }
 
+/** Leva a conversa à fila da equipe e avisa por push, com um alerta por problema aberto. */
+async function alertAirbnbHandoff(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  admin: any,
+  p: AirbnbAiTurn,
+  reason: string,
+  urgency: string | null,
+): Promise<{ plan: import("@/lib/handoff-alert").HandoffAlertPlan; pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt }> {
+  // Um alerta por problema aberto (M7.1 Guest F3): mesmo problema ainda aguardando a equipe ⇒ só atualiza;
+  // problema diferente ou urgência maior ⇒ avisa. Nunca rebaixa uma conversa que um atendente acabou de assumir.
+  const { applyHandoffAlert } = await import("@/lib/handoff-alert");
+  const plan = await applyHandoffAlert(admin, { conversationId: p.convId, reason, urgency, excludeAssigned: true });
+  let pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt = { kind: "not_attempted" };
+  if (plan.push) try {
+    const { getPropertyNotifiableUsers, sendHandoffPush } = await import("@/lib/handoff.server");
+    // Fase 57: transferência ⇒ TODA a equipe, menos quem já recebeu o push desta mesma mensagem na chegada.
+    const { handoffPushRecipients } = await import("@/lib/push-lifecycle");
+    const userIds = handoffPushRecipients(await getPropertyNotifiableUsers(admin, p.propertyId), p.notifiedUserIds);
+    const sent = await sendHandoffPush(admin, {
+      userIds,
+      conversationId: p.convId,
+      propertyName: p.propertyName,
+      guestName: p.guestName,
+      guestMessage: p.guestContent,
+      checkinDate: null,
+      reason,
+      urgency: plan.urgency,
+    });
+    pushAttempt = { kind: "sent", sent: sent?.sent ?? 0, failed: sent?.failed ?? 0 };
+  } catch (e) {
+    pushAttempt = { kind: "threw" };
+    console.error("[channex-messages] push de handoff falhou", e);
+  }
+  return { plan, pushAttempt };
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean; lot?: { attemptId: string; epoch: number } } = {}): Promise<"done" | "fenced"> {
   const startedAt = Date.now();
@@ -1098,6 +1134,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
   // ─── BARREIRA PRÉ-ENVIO (14/11/2026, caso Jayr): a geração demora segundos; humano, equipe ou hóspede podem ter
   // falado nesse intervalo. Vale ANTES de mexer na conversa e de novo imediatamente antes de entregar.
   const { evaluateSendBarrier, readSendBarrierState, HUMAN_BARRIER_REASONS } = await import("@/lib/guest-ai/send-barrier");
+  const { UNKNOWN_STATE_REASON } = await import("@/lib/guide-send-barrier.server");
   const checkBarrier = async () => {
     const state = await readSendBarrierState(admin, p.convId, guestRow.id && guestRow.created_at ? { id: guestRow.id, created_at: guestRow.created_at } : null, async (row) => {
       const { resolvePause } = await import("@/lib/chat/pause");
@@ -1123,34 +1160,10 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
   const handoffTriggered = unknownState ? true : ai ? ai.handoff : true;
   if (handoffTriggered) {
     const reason = unknownState
-      ? "Não foi possível confirmar quem está atendendo — responder ao hóspede."
+      ? UNKNOWN_STATE_REASON
       : ai?.handoffReason ?? NO_AI_HANDOFF_REASON;
     const urgency = unknownState ? "normal" : ai?.handoffUrgency ?? null;
-    // Um alerta por problema aberto (M7.1 Guest F3): mesmo problema ainda aguardando a equipe ⇒ só atualiza;
-    // problema diferente ou urgência maior ⇒ avisa. Nunca rebaixa uma conversa que um atendente acabou de assumir.
-    const { applyHandoffAlert } = await import("@/lib/handoff-alert");
-    const plan = await applyHandoffAlert(admin, { conversationId: p.convId, reason, urgency, excludeAssigned: true });
-    let pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt = { kind: "not_attempted" };
-    if (plan.push) try {
-      const { getPropertyNotifiableUsers, sendHandoffPush } = await import("@/lib/handoff.server");
-      // Fase 57: transferência ⇒ TODA a equipe, menos quem já recebeu o push desta mesma mensagem na chegada.
-      const { handoffPushRecipients } = await import("@/lib/push-lifecycle");
-      const userIds = handoffPushRecipients(await getPropertyNotifiableUsers(admin, p.propertyId), p.notifiedUserIds);
-      const sent = await sendHandoffPush(admin, {
-        userIds,
-        conversationId: p.convId,
-        propertyName: p.propertyName,
-        guestName: p.guestName,
-        guestMessage: p.guestContent,
-        checkinDate: null,
-        reason,
-        urgency: plan.urgency,
-      });
-      pushAttempt = { kind: "sent", sent: sent?.sent ?? 0, failed: sent?.failed ?? 0 };
-    } catch (e) {
-      pushAttempt = { kind: "threw" };
-      console.error("[channex-messages] push de handoff falhou", e);
-    }
+    const { plan, pushAttempt } = await alertAirbnbHandoff(admin, p, reason, urgency);
     await auditFormalChange(admin, p, ai, { barred: false, plan, push: pushAttempt });
     // M7.5.17 (etapa C): a IA falhou; o que falta é uma resposta. Vale também no turno superado: o mais novo a dá
     if (ai?.replyFailed && !unknownState) {
@@ -1211,6 +1224,8 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     if (last.abort) {
       console.log("[channex-messages] resposta da IA descartada na última conferência", last.reason, p.convId);
       await abortLot();
+      // Sem saber quem atende, a IA não fala; a equipe assume a pergunta (uma vez só por turno).
+      if (last.reason === "unknown_state" && !handoffTriggered) await alertAirbnbHandoff(admin, p, UNKNOWN_STATE_REASON, "normal");
       return "done";
     }
     // M7.5.18 PR 2: PONTO SEM RETORNO. A intenção de envio nasce na outbox na MESMA transação em que a tentativa vira
