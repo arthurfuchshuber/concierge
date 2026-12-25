@@ -9,7 +9,8 @@
  * Agora os bastidores são um trabalho PRÓPRIO, ligado à mesma geração mas independente dela:
  *  - modelo Reserva (`google/gemini-3.8-flash`), rápido e barato, com raciocínio `low`;
  *  - contexto mínimo: só as últimas mensagens da conversa (texto varrido pelo `SECRET_SCRUBBER`), datas da
- *    reserva, fase e "agora" no fuso do imóvel — nada de dossiê, anúncio, reviews ou credenciais;
+ *    reserva, fase, "agora" no fuso do imóvel e, do dossiê, SÓ o procedimento de chegada cadastrado pela equipe
+ *    (sem senha nem código, M7.5.25) — nada de anúncio, reviews ou credenciais;
  *  - roda em paralelo com a resposta e NÃO depende dela dar certo;
  *  - devolve só o formato que a política determinística já conhece (`hospitalityMilestone`, `milestoneQuote`,
  *    `guestEtas`). Quem decide se algo acontece continua sendo `ops/policy.ts` (evidência do hóspede no turno
@@ -17,6 +18,7 @@
  *
  * Nunca lança: qualquer falha (prazo, rede, JSON inválido, orçamento) vira `null` (sem sinal).
  */
+import { ARRIVAL_PROCEDURE_ROW, arrivalProcedurePairProblem } from "@/lib/arrival-procedure";
 import type { HistoryResult } from "@/lib/guest-ai/history";
 import type { GuestEta, HospitalityMilestoneKind, ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import {
@@ -75,6 +77,8 @@ export interface OpsExtractorInput {
   checkInAt: string | null;
   checkOutAt: string | null;
   now: Date;
+  /** Etapas de chegada cadastradas pela equipe no imóvel da reserva (`arrivalStepsFrom`); `null` = não se sabe. */
+  arrivalSteps?: string | null;
   traceId: string;
   /** Origem do custo da leitura (o turno em curso; sem turno reivindicado, a conversa e a mensagem). */
   cost: AiCostContext;
@@ -93,6 +97,7 @@ export const OPS_EXTRACTOR_SYSTEM = [
   "Não escreva resposta ao hóspede. Devolva estritamente um objeto JSON com as chaves hospitalityMilestone, milestoneQuote, milestoneAbstain e guestEtas.",
   "Trechos '[segredo removido]' são códigos ocultados por segurança: leia o diálogo normalmente (quem digitou, quem explicou, se funcionou).",
   "ENTRADA é o hóspede já estar dentro da acomodação. Julgue pela conversa inteira, em qualquer idioma, e pelo caminho daquele imóvel que as mensagens mostram: pode haver portaria, chave, garagem, bloco, andar e porta. Nenhuma frase vale sozinha: a mesma fala confirma a entrada quando era a última etapa ou quando mostra o hóspede já usando a acomodação, e não confirma quando ele está a caminho, chegou ao local ou ainda tem etapa pela frente. Uma pergunta ou reclamação de quem já está dentro também mostra a entrada.",
+  "etapas_de_chegada: o caminho até a porta que a equipe cadastrou para aquele imóvel. Serve para você entender em que etapa o hóspede está e o que ainda falta; não prova entrada, e o que a conversa mostrar de diferente vale mais. null = não se sabe o caminho, e não que ele não tenha etapas.",
   "hospitalityMilestone: checkin_confirmed quando você concluir que ele ENTROU; checkout_confirmed quando ele disser, como fato já consumado, que SAIU (deixou as chaves, fez o check-out). Pergunta, plano, previsão ou intenção de entrar ou sair NÃO é marco. Formato: {\"kind\": \"checkin_confirmed\"|\"checkout_confirmed\", \"evidence\": [ids das mensagens atuais do hóspede]} ou null.",
   "milestoneQuote: com marco, copie o trecho LITERAL (exatamente como escrito) da mensagem atual do hóspede em que você se apoiou; sem marco, null.",
   "guestEtas: previsões de horário que o próprio hóspede informou nas mensagens atuais — chegada ao imóvel (card checkin) ou saída do imóvel (card checkout), no máximo uma por card. Cada item: {\"card\": \"checkin\"|\"checkout\", \"date\": \"AAAA-MM-DD\" (data no fuso do imóvel a que o horário se refere; normalmente a data de entrada ou de saída da reserva), \"time\": \"HH:MM\" (24 h), \"evidence\": [ids], \"quote\": \"trecho literal com o horário\"}.",
@@ -136,6 +141,16 @@ function localDateOf(iso: string | null, timeZone: string | null): string | null
 
 const SPEAKER_LABEL: Record<string, string> = { guest: "hospede", team: "equipe", legacy_ai: "equipe", system: "sistema" };
 
+/**
+ * Procedimento de chegada do imóvel da reserva, para o leitor. Mesma retenção do composer: se o par valor + nota parece
+ * conter senha ou código, nada dele sai daqui.
+ */
+export function arrivalStepsFrom(entries: readonly { id: string; value: string | null; note: string | null }[]): string | null {
+  const e = entries.find((x) => ARRIVAL_PROCEDURE_ROW.test(x.id));
+  if (!e || arrivalProcedurePairProblem(e.value, e.note) !== null) return null;
+  return [e.value, e.note].map((t) => (t ?? "").trim()).filter(Boolean).join("\n") || null;
+}
+
 /** Monta a entrada mínima do extrator; `null` quando não há turno do hóspede para ler. */
 export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string; currentRefs: string[] } | null {
   const h = input.history;
@@ -174,13 +189,14 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string
     };
   };
   const now = localParts(input.now, tz);
-  const build = (messages: ReturnType<typeof render>[], omitted: number) => {
+  const build = (messages: ReturnType<typeof render>[], omitted: number, steps: string | null) => {
     const payload = {
       fuso_do_imovel: tz,
       agora_no_imovel: now ? `${now.date} ${now.time}` : null,
       fase_da_estadia: input.phase,
       data_de_entrada: localDateOf(input.checkInAt, tz),
       data_de_saida: localDateOf(input.checkOutAt, tz),
+      etapas_de_chegada: steps,
       mensagens_anteriores_omitidas: omitted,
       mensagens: messages,
     };
@@ -191,7 +207,12 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string
   const firstRecent = Math.max(0, h.entries.length - Math.max(OPS_EXTRACTOR_MAX_MESSAGES, currentRefs.length));
   const picked = new Map<number, ReturnType<typeof render>>();
   for (let i = firstRecent; i < h.entries.length; i += 1) picked.set(i, render(i));
-  let room = OPS_EXTRACTOR_MAX_INPUT_TOKENS - opsExtractorInputSize(build([...picked.values()], h.entries.length));
+  const roomWith = (s: string | null) =>
+    OPS_EXTRACTOR_MAX_INPUT_TOKENS - opsExtractorInputSize(build([...picked.values()], h.entries.length, s));
+  // O caminho cadastrado entra INTEIRO, antes das mensagens antigas, ou não entra: pela metade, esconderia uma etapa.
+  let steps = input.arrivalSteps ?? null;
+  if (steps !== null && roomWith(steps) < 0) steps = null;
+  let room = roomWith(steps);
   const older = Array.from({ length: firstRecent }, (_, i) => firstRecent - 1 - i);
   const isGuest = (i: number) => h.entries[i]!.speaker === "guest";
   for (const i of [...older.filter((i) => !isGuest(i)), ...older.filter(isGuest)]) {
@@ -203,7 +224,7 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { user: string
     picked.set(i, m);
   }
   const messages = [...picked.entries()].sort(([a], [b]) => a - b).map(([, m]) => m);
-  return { user: build(messages, h.entries.length - messages.length), currentRefs };
+  return { user: build(messages, h.entries.length - messages.length, steps), currentRefs };
 }
 
 /** Valida a saída do modelo e devolve só sinais bem formados que citam mensagens atuais do hóspede. */
