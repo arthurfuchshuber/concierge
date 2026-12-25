@@ -442,7 +442,8 @@ describe("A3 · imutabilidade operacional e fiação dos canais", () => {
     expect(bar).toBeGreaterThan(0);
     expect(aud).toBeGreaterThan(bar);
     expect(aud).toBeLessThan(ret);
-    const push = air.indexOf("await sendHandoffPush(admin, {", bar);
+    const push = air.indexOf("await alertAirbnbHandoff(admin, p, reason, urgency)", bar); // fila e push
+    expect(push).toBeGreaterThan(bar);
     expect(air.indexOf("auditFormalChange(admin, p, ai, { barred: false, plan, push: pushAttempt })", push)).toBeGreaterThan(push);
     const guide = readFileSync("src/lib/guide-turn.server.ts", "utf8");
     const gp = guide.indexOf("await sendHandoffPush(supabaseAdmin, {");
