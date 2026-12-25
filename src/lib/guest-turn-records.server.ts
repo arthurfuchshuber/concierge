@@ -36,8 +36,9 @@ export async function recordFormalChange(
 }
 
 /**
- * O que a transferência deixa registrado, nesta ordem: a pergunta que ficou sem resposta (a IA falhou), o problema que
- * sobrevive à devolução e a credencial que faltava no cadastro.
+ * O que a transferência deixa registrado, nesta ordem: a pergunta que ficou sem resposta (a IA falhou, e a
+ * mensagem é relida em busca de urgência), o problema que sobrevive à devolução e a credencial que faltava no cadastro.
+ * `applies.subject` falso = turno superado: outro responde e cuida do assunto.
  */
 export async function recordTransfer(
   db: unknown,
@@ -50,6 +51,12 @@ export async function recordTransfer(
   if (ai?.replyFailed && applies.replyPending) {
     const { recordReplyPending } = await import("@/lib/guest-ai-incidents/pending-reply.server");
     await recordReplyPending(db, { ...origin, plan });
+    // M7.5.8: ninguém respondeu; quem está do lado de fora não fica só com o aviso normal
+    if (applies.subject) {
+      const { rereadAfterReplyFailure } = await import("@/lib/guest-ai-incidents/detector.server");
+      const { channel: _, ...message } = origin;
+      await rereadAfterReplyFailure(db, message);
+    }
   }
   if (!applies.subject) return;
   const { persistence } = plan;

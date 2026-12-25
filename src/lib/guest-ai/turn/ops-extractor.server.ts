@@ -6,12 +6,14 @@
  * lento com o contexto inteiro da estadia), a leitura de "vamos sair por volta das 9:00" se perdia junto e nada
  * acontecia no card. Em produção: zero ações desde a criação da tabela de auditoria.
  *
- * Agora os bastidores são um trabalho PRÓPRIO, ligado à mesma geração mas independente dela:
+ * Desde 11/11/2026 ("uma cabeça só") a fonte é a decisão validada da resposta; este leitor é a RESERVA, chamada quando
+ * a resposta não produziu decisão. É um trabalho PRÓPRIO, ligado à mesma geração mas independente dela:
  *  - modelo Reserva (`google/gemini-3.8-flash`), rápido e barato, com raciocínio `low`;
  *  - contexto mínimo: só as últimas mensagens da conversa (texto varrido pelo `SECRET_SCRUBBER`), datas da
  *    reserva, fase, "agora" no fuso do imóvel e, do dossiê, SÓ o procedimento de chegada cadastrado pela equipe
  *    (sem senha nem código, M7.5.25) — nada de anúncio, reviews ou credenciais;
- *  - roda em paralelo com a resposta e NÃO depende dela dar certo;
+ *  - roda depois da resposta falhar, com prazo e cancelamento próprios (M7.1-OPS-01, 2a): o tempo que a geração gastou
+ *    não é descontado dele, só o que resta da requisição;
  *  - devolve só o formato que a política determinística já conhece (`hospitalityMilestone`, `milestoneQuote`,
  *    `guestEtas`). Quem decide se algo acontece continua sendo `ops/policy.ts` (evidência do hóspede no turno
  *    corrente, trecho literal, datas e limites oficiais) — na dúvida, recusa. Se houve ENTRADA, quem julga é a IA.
@@ -26,6 +28,7 @@ import {
   type OpsReaderAbstain,
   type OpsRefusalCode,
 } from "@/lib/guest-ai/ops/contracts";
+import { currentGuestBatch } from "@/lib/guest-ai/ops/policy";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import { LIMITS } from "@/lib/guest-ai/llm/contracts";
@@ -44,8 +47,10 @@ export const OPS_EXTRACTOR_MAX_MESSAGES = 14;
 /** Teto de caracteres por mensagem no extrator (mensagens operacionais são curtas). */
 export const OPS_EXTRACTOR_MAX_CHARS = 700;
 export const OPS_EXTRACTOR_MAX_OUTPUT_TOKENS = 700;
-/** Prazo próprio do extrator (limitado ao que resta da geração). */
+/** Prazo próprio do extrator (quem chama só o reduz pelo que resta da requisição, nunca pelo da geração). */
 export const OPS_EXTRACTOR_TIMEOUT_MS = 8_000;
+/** Piso: com menos que isto a leitura nem começa (`reader_deadline`). */
+export const OPS_EXTRACTOR_MIN_MS = 1_500;
 /**
  * Teto POR LEITURA em tamanho (tokens de entrada estimados como bytes UTF-8 do prompt + 200), não em dólar.
  * M4.P4 (17/12/2026): o teto era US$ 0,01 fixo; quando o Flash dobrou de preço no catálogo (01/01/2027) a janela
@@ -72,6 +77,8 @@ export interface OpsReading {
 
 export interface OpsExtractorInput {
   history: HistoryResult | null;
+  /** Releitura do conjunto: o turno corrente vai desta mensagem até o fim do histórico. */
+  sinceMessageId?: string | null;
   phase: StayPhase;
   timezone: string | null;
   checkInAt: string | null;
@@ -162,14 +169,10 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { system: stri
   const tz = input.timezone;
   if (!tz) return null;
   // turno corrente do hóspede = mensagens do hóspede no fim do histórico (mesma regra de `ops/policy.ts`)
-  const currentRefs: string[] = [];
-  for (let i = h.entries.length - 1; i >= 0; i -= 1) {
-    const e = h.entries[i]!;
-    if (e.speaker !== "guest") break;
-    currentRefs.unshift(e.ref);
-  }
+  const currentRefs = currentGuestBatch(h.entries, input.sinceMessageId).map((e) => e.ref);
   if (currentRefs.length === 0) return null;
   const current = new Set(currentRefs);
+  const currentSpan = h.entries.length - h.entries.findIndex((e) => current.has(e.ref));
   const render = (i: number) => {
     const e = h.entries[i]!;
     // O leitor NUNCA perde uma mensagem inteira por causa de um número ou código: o varredor já devolve o texto
@@ -208,7 +211,7 @@ export function buildOpsExtractorInput(input: OpsExtractorInput): { system: stri
   };
   // As recentes entram sempre. Das anteriores, primeiro as da equipe (é nelas que estão as etapas de acesso) e depois
   // as do hóspede, da mais nova para a mais antiga, enquanto couberem no teto. O que ficar de fora é DITO ao leitor.
-  const firstRecent = Math.max(0, h.entries.length - Math.max(OPS_EXTRACTOR_MAX_MESSAGES, currentRefs.length));
+  const firstRecent = Math.max(0, h.entries.length - Math.max(OPS_EXTRACTOR_MAX_MESSAGES, currentSpan));
   const picked = new Map<number, ReturnType<typeof render>>();
   for (let i = firstRecent; i < h.entries.length; i += 1) picked.set(i, render(i));
   const roomWith = (s: string | null) =>
@@ -285,7 +288,7 @@ export const hasOpsSignal = (s: OpsSignals | null): boolean =>
 
 /**
  * Extrai os sinais operacionais do turno corrente e diz POR QUE não houve sinal (auditoria). Nunca lança.
- * O prazo da chamada é o menor entre o do extrator (8 s), o que resta da geração e o teto do Gateway.
+ * O prazo da chamada é o menor entre o do extrator (8 s), o que resta do prazo do leitor e o teto do Gateway.
  */
 export async function readOpsSignals(
   input: OpsExtractorInput,
@@ -305,7 +308,7 @@ export async function readOpsSignals(
     if (inputTokens > OPS_EXTRACTOR_MAX_INPUT_TOKENS) return none("reader_budget");
     if (!Number.isFinite(estimateCostUsd(spec, inputTokens, OPS_EXTRACTOR_MAX_OUTPUT_TOKENS))) return none("reader_budget");
     const timeoutMs = opsExtractorTimeoutMs(input.remainingMs());
-    if (timeoutMs < 1_500 || input.signal.aborted) return none("reader_deadline");
+    if (timeoutMs < OPS_EXTRACTOR_MIN_MS || input.signal.aborted) return none("reader_deadline");
     const r = await generateGuestLlm(
       {
         purpose: "guest_classification",
@@ -355,7 +358,7 @@ export async function extractOpsSignals(
   return (await readOpsSignals(input, deps)).signals;
 }
 
-/** Prazo da leitura: nunca acima do próprio teto do extrator, do que resta da geração nem do teto do Gateway. */
+/** Prazo da leitura: nunca acima do próprio teto do extrator, do que resta do prazo do leitor nem do teto do Gateway. */
 export function opsExtractorTimeoutMs(remainingMs: number): number {
   return Math.min(OPS_EXTRACTOR_TIMEOUT_MS, Math.floor(remainingMs), LIMITS.maxTimeoutMs);
 }

@@ -111,6 +111,10 @@ vi.mock("@/lib/guest-ai-incidents/pending-reply.server", () => ({
   recordReplyPending: record("resposta pendente"),
   closePendingReply: record("baixa da pendência"),
 }));
+vi.mock("@/lib/guest-ai-incidents/detector.server", async (original) => ({
+  ...(await original<object>()),
+  rereadAfterReplyFailure: record("releitura"),
+}));
 vi.mock("@/lib/guest-ai-incidents/problem-transfer.server", () => ({
   recordProblemTransfer: record("problema transferido"),
 }));
@@ -434,7 +438,10 @@ const matrix: Scenario[] = [
   {
     name: "5. a IA falhou: a pergunta fica registrada como sem resposta",
     given: withAi({ ...SILENT_HANDOFF, replyFailed: true }),
-    ...both([...QUEUE, "resposta pendente"], "needs_human", { reply: "", handoff: true }),
+    ...both([...QUEUE, "resposta pendente", "releitura"], "needs_human", {
+      reply: "",
+      handoff: true,
+    }),
   },
   {
     name: "6. a equipe fala durante a geração",
@@ -607,6 +614,7 @@ const matrix: Scenario[] = [
         ...QUEUE,
         "rastro: transferido, push sent",
         "resposta pendente",
+        "releitura",
         "problema transferido",
         "credencial pendente",
       ],

@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sharedBreaker } from "@/lib/ai-core/router/breaker";
+import { PLAN_KEY } from "@/lib/billing/plan";
 import { TURN_STILL_RUNNING } from "@/lib/assistant-run.shared";
 
 type Row = Record<string, unknown>;
@@ -102,6 +103,10 @@ vi.mock("@/lib/assistant/budget.server", () => ({
     h.costs.push(c);
     return true;
   },
+}));
+vi.mock("@/lib/permissions/permission.resolve.server", async (orig) => ({
+  ...(await orig<object>()),
+  resolveSubjectSnapshot: async () => ({ subject: { plan: PLAN_KEY } }),
 }));
 vi.mock("@/lib/audit-log.server", () => ({ writeAssistantAudit: async () => undefined }));
 vi.mock("@supabase/supabase-js", async (orig) => ({
@@ -715,6 +720,67 @@ describe.each([
     expect(c!.vieram).toBeLessThan(100);
     expect(r[c!.lista]).toHaveLength(c!.vieram);
   });
+
+  // F9 com M1.5: cada pergunta sobre a conta inteira se resolve em UMA chamada, e nada da outra conta aparece.
+  it.each([
+    [
+      "listar_pendencias",
+      { propertyId: null, situacao: "pending", busca: null, prazo: "vencidas" },
+      { total: 15 },
+    ],
+    [
+      "panorama_geral_operacao",
+      { periodo: "hoje", detalhar: true },
+      { imoveisAtivos: 15, pendenciasAbertas: { total: 15 } },
+    ],
+    [COMPARAR.name, { ...COMPARAR.args, de: "2027-01-10", ate: "2027-01-14" }, { total: 15 }],
+    [
+      "listar_conversas_aguardando",
+      { imovel_ids: null, situacao: null, a_partir_de: null },
+      { total: 15, esperandoEquipe: 15 },
+    ],
+    [
+      "comparar_cadastro_imoveis",
+      { campos: ["city", "checkout_time"], imovel_ids: null },
+      { total: 15 },
+    ],
+  ] as Array<[string, Row, Row]>)(
+    "I16 %s: 15 imóveis em uma chamada",
+    async (name, args, esperado) => {
+      const ids = [...Array.from({ length: 15 }, (_, i) => P(i + 1)), P(900)];
+      const db = world({
+        ana: 15,
+        extra: {
+          tasks: ids.map((property_id, i) => ({
+            id: `t${i}`,
+            title: property_id === P(900) ? "Segredo da Bia" : `Tarefa ${i}`,
+            category: "maintenance",
+            priority: "high",
+            status: "pending",
+            due_date: "2026-01-01",
+            property_id,
+          })),
+          property_chat_conversations: ids.map((property_id, i) => ({
+            id: `c${i}`,
+            property_id,
+            guest_name: property_id === P(900) ? "Segredo da Bia" : `Hóspede ${i}`,
+            status: "needs_human",
+            handoff_at: "2026-12-25T10:00:00Z",
+          })),
+        },
+      });
+      script("PERG-16", { kind: "tool", name, args }, { kind: "text", text: "Pronto." });
+      const out = await ask(db, "PERG-16 e na conta inteira?");
+      expect(out.message.content).toBe("Pronto.");
+      expect(h.sent).toHaveLength(2);
+      const r = JSON.parse(toolOutputs(h.sent[1]!.body)[0]!);
+      expect(r).toMatchObject(esperado);
+      expect(r.itensEntregues).toBeUndefined();
+      expect(h.sent[1]!.body).not.toContain("Segredo da Bia");
+      const meta = messages(db, "assistant")[0]!["meta"] as { tools: string[] };
+      expect(meta.tools).toEqual([name]);
+    },
+  );
 
   it("I10 imóvel de outra conta pedido pelo modelo: recusado sem ler os registros", async () => {
     const db = world();
