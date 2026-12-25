@@ -96,7 +96,7 @@ const TABLE_GROUPS: readonly (readonly string[])[] = (() => {
  * rodava ~7 mil vezes por dia. Elas continuam recarregando ao voltar para a
  * aba, ao reconectar e quando a própria tela pede.
  */
-const NOT_LIVE = new Set<string>(["is-admin", "my-subscription", "my-profile", "admin-customers"]);
+const NOT_LIVE = new Set<string>(["is-admin", "my-subscription", "my-profile", "admin-customers", "admin-clients"]);
 
 /** Pulso de segurança (08/12/2026): com o canal ao vivo saudável ele é só rede de segurança, a cada 30 s;
  *  com o canal caído/em reconexão, a cada 8 s. Antes eram 8 s fixos, o que mantinha o modem do celular ativo. */

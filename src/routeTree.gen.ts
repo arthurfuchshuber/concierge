@@ -36,6 +36,7 @@ import { Route as AuthenticatedAdminAdministrativoRouteImport } from './routes/_
 import { Route as AuthenticatedAdminAprendizadosRouteImport } from './routes/_authenticated/admin.aprendizados'
 import { Route as AuthenticatedAdminAssinaturaRouteImport } from './routes/_authenticated/admin.assinatura'
 import { Route as AuthenticatedAdminAtendimentoRouteImport } from './routes/_authenticated/admin.atendimento'
+import { Route as AuthenticatedAdminClientesRouteImport } from './routes/_authenticated/admin.clientes'
 import { Route as AuthenticatedAdminDashboardRouteImport } from './routes/_authenticated/admin.dashboard'
 import { Route as AuthenticatedAdminEquipeRouteImport } from './routes/_authenticated/admin.equipe'
 import { Route as AuthenticatedAdminGuiasRouteImport } from './routes/_authenticated/admin.guias'
@@ -285,6 +286,12 @@ const AuthenticatedAdminAtendimentoRoute =
   AuthenticatedAdminAtendimentoRouteImport.update({
     id: '/atendimento',
     path: '/atendimento',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminClientesRoute =
+  AuthenticatedAdminClientesRouteImport.update({
+    id: '/clientes',
+    path: '/clientes',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminDashboardRoute =
@@ -923,6 +930,7 @@ export interface FileRoutesByFullPath {
   '/admin/aprendizados': typeof AuthenticatedAdminAprendizadosRoute
   '/admin/assinatura': typeof AuthenticatedAdminAssinaturaRoute
   '/admin/atendimento': typeof AuthenticatedAdminAtendimentoRoute
+  '/admin/clientes': typeof AuthenticatedAdminClientesRoute
   '/admin/dashboard': typeof AuthenticatedAdminDashboardRouteWithChildren
   '/admin/equipe': typeof AuthenticatedAdminEquipeRoute
   '/admin/guias': typeof AuthenticatedAdminGuiasRoute
@@ -1058,6 +1066,7 @@ export interface FileRoutesByTo {
   '/admin/aprendizados': typeof AuthenticatedAdminAprendizadosRoute
   '/admin/assinatura': typeof AuthenticatedAdminAssinaturaRoute
   '/admin/atendimento': typeof AuthenticatedAdminAtendimentoRoute
+  '/admin/clientes': typeof AuthenticatedAdminClientesRoute
   '/admin/equipe': typeof AuthenticatedAdminEquipeRoute
   '/admin/guias': typeof AuthenticatedAdminGuiasRoute
   '/admin/hospedes': typeof AuthenticatedAdminHospedesRoute
@@ -1196,6 +1205,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/aprendizados': typeof AuthenticatedAdminAprendizadosRoute
   '/_authenticated/admin/assinatura': typeof AuthenticatedAdminAssinaturaRoute
   '/_authenticated/admin/atendimento': typeof AuthenticatedAdminAtendimentoRoute
+  '/_authenticated/admin/clientes': typeof AuthenticatedAdminClientesRoute
   '/_authenticated/admin/dashboard': typeof AuthenticatedAdminDashboardRouteWithChildren
   '/_authenticated/admin/equipe': typeof AuthenticatedAdminEquipeRoute
   '/_authenticated/admin/guias': typeof AuthenticatedAdminGuiasRoute
@@ -1335,6 +1345,7 @@ export interface FileRouteTypes {
     | '/admin/aprendizados'
     | '/admin/assinatura'
     | '/admin/atendimento'
+    | '/admin/clientes'
     | '/admin/dashboard'
     | '/admin/equipe'
     | '/admin/guias'
@@ -1470,6 +1481,7 @@ export interface FileRouteTypes {
     | '/admin/aprendizados'
     | '/admin/assinatura'
     | '/admin/atendimento'
+    | '/admin/clientes'
     | '/admin/equipe'
     | '/admin/guias'
     | '/admin/hospedes'
@@ -1607,6 +1619,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/aprendizados'
     | '/_authenticated/admin/assinatura'
     | '/_authenticated/admin/atendimento'
+    | '/_authenticated/admin/clientes'
     | '/_authenticated/admin/dashboard'
     | '/_authenticated/admin/equipe'
     | '/_authenticated/admin/guias'
@@ -1995,6 +2008,13 @@ declare module '@tanstack/react-router' {
       path: '/atendimento'
       fullPath: '/admin/atendimento'
       preLoaderRoute: typeof AuthenticatedAdminAtendimentoRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/clientes': {
+      id: '/_authenticated/admin/clientes'
+      path: '/clientes'
+      fullPath: '/admin/clientes'
+      preLoaderRoute: typeof AuthenticatedAdminClientesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/dashboard': {
@@ -2799,6 +2819,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminAprendizadosRoute: typeof AuthenticatedAdminAprendizadosRoute
   AuthenticatedAdminAssinaturaRoute: typeof AuthenticatedAdminAssinaturaRoute
   AuthenticatedAdminAtendimentoRoute: typeof AuthenticatedAdminAtendimentoRoute
+  AuthenticatedAdminClientesRoute: typeof AuthenticatedAdminClientesRoute
   AuthenticatedAdminDashboardRoute: typeof AuthenticatedAdminDashboardRouteWithChildren
   AuthenticatedAdminEquipeRoute: typeof AuthenticatedAdminEquipeRoute
   AuthenticatedAdminGuiasRoute: typeof AuthenticatedAdminGuiasRoute
@@ -2821,6 +2842,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminAprendizadosRoute: AuthenticatedAdminAprendizadosRoute,
   AuthenticatedAdminAssinaturaRoute: AuthenticatedAdminAssinaturaRoute,
   AuthenticatedAdminAtendimentoRoute: AuthenticatedAdminAtendimentoRoute,
+  AuthenticatedAdminClientesRoute: AuthenticatedAdminClientesRoute,
   AuthenticatedAdminDashboardRoute:
     AuthenticatedAdminDashboardRouteWithChildren,
   AuthenticatedAdminEquipeRoute: AuthenticatedAdminEquipeRoute,

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T14:44:57.393Z";
+export const GENERATED_AT = "2026-12-25T15:05:53.736Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -49,6 +49,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/routes/_authenticated/admin.atendimento.tsx",
     "audience": [],
     "content_hash": "c0279cdcf86cbb4539eaf2173e7e6ea5"
+  },
+  {
+    "doc_key": "route:/admin/clientes",
+    "kind": "route",
+    "title": "Clientes — tela /admin/clientes",
+    "content": "Caminho no sistema: /admin/clientes\n\nNo menu do painel esta tela se chama \"Clientes\".\n\nAtivação, uso e sinais de cada conta do ConciergeIA.",
+    "source_path": "src/routes/_authenticated/admin.clientes.tsx",
+    "audience": [],
+    "content_hash": "9206d1e57e511306c2282d6c1a09b2b5"
   },
   {
     "doc_key": "route:/admin/dashboard",
@@ -6936,6 +6945,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e477018b9262df3945ffb89129d7fae"
   },
   {
+    "doc_key": "rule:QUIET_DAYS",
+    "kind": "rule",
+    "title": "Regra — QUIET_DAYS",
+    "content": "CLIENTES DO CONCIERGEIA (P2, desenho 8.2/8.2a aprovado pelo titular em 25/12/2026): regras PURAS da página\n\"Clientes\" do Admin SaaS. Nada aqui lê banco; o servidor (`saas-clients.server.ts`) só entrega os fatos.\n\nNão existe nota de saúde: cada conta mostra os SINAIS presentes. Limites: 7 dias sem atividade, 7 dias de\ncadastro sem anúncio ativo e 30 dias para anúncio desativado.",
+    "source_path": "src/lib/saas-clients.ts",
+    "audience": [],
+    "content_hash": "c6e9b1df6bbd2bdf96c1f7ba997b34b1"
+  },
+  {
     "doc_key": "rule:RATE_WINDOW_MS",
     "kind": "rule",
     "title": "Regra — RATE_WINDOW_MS",
@@ -8680,6 +8698,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/admin-pages/AtividadeEquipePage.tsx",
     "audience": [],
     "content_hash": "086d173b2de5fa759d7bfb6b1ccf0c6e"
+  },
+  {
+    "doc_key": "rule:src/components/admin-pages/ClientesPage.tsx:0",
+    "kind": "rule",
+    "title": "Regra em ClientesPage.tsx",
+    "content": "CLIENTES (Admin SaaS, P2; pranchas 8.2 e 8.2a aprovadas pelo titular em 25/12/2026).\n\nCinco números no topo (clicar filtra a lista) e uma linha por conta, com uma informação por coluna. Clicar na\nlinha abre a ficha. O mês do calendário vale para cancelamento e retenção; os sinais são sempre os de agora.\nAs regras ficam em `src/lib/saas-clients.ts`.",
+    "source_path": "src/components/admin-pages/ClientesPage.tsx",
+    "audience": [],
+    "content_hash": "870c941ec2caa491e101ae90cfdbd2e7"
   },
   {
     "doc_key": "rule:src/components/admin-pages/integration-window.tsx:445",

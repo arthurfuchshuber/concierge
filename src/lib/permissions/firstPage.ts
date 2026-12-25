@@ -16,8 +16,9 @@ export const FIRST_PAGE_ORDER: Array<{ to: string; permission: string }> = [
   { to: "/admin/guias", permission: "tenant.guias" },
   { to: "/admin/administrativo", permission: "tenant.administrativo" },
   // Admin do SaaS (sem conta de cliente selecionada o menu do cliente fica oculto). Só páginas que existem
-  // como rota: "Clientes" e "Administradores" estão no catálogo de permissões, mas não têm tela própria.
+  // como rota: "Administradores" está no catálogo de permissões, mas não tem tela própria.
   { to: "/admin/recomendacoes-sigma", permission: "admin.recomendacoes-sigma" },
+  { to: "/admin/clientes", permission: "admin.clientes" },
 ];
 
 export const FIRST_PAGE_FALLBACK = "/admin/dashboard";

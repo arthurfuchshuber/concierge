@@ -132,11 +132,12 @@ const SIDEBAR_ORDER = [
 ] as const;
 
 /**
- * ADMIN SaaS (15/12/2026): Recomendações Globais da Plataforma não são dos Guias do cliente. Ficam na seção própria
+ * ADMIN SaaS (15/12/2026; Clientes em 25/12/2026): Recomendações Globais da Plataforma não são dos Guias do cliente. Ficam na seção própria
  * "Admin SaaS", no fim do menu lateral, só para quem é admin do SaaS (`isAdmin`).
  */
 const adminOnlyNav = [
   { to: "/admin/recomendacoes-sigma", label: "Recomendações", icon: Star, exact: false },
+  { to: "/admin/clientes", label: "Clientes", icon: Building2, exact: false },
 ] as const;
 
 
