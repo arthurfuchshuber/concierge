@@ -460,7 +460,7 @@ Prioridades do contraponto de 16/12. A P0 é exigida antes de F3/F4; o resto cor
 | Id | Frente | Prioridade | Status | Observação |
 |---|---|---|---|---|
 | P1 | Homologação comercial da cobrança (planos, assinatura, `activated_at`) | P0 | parcial | Jornada até a 9.2 (PR #378) |
-| P2 | Métricas de produto e Customer Success (ativação, uso, saúde da conta, retenção, churn) | P1 | desenho pronto, aguardando aprovação do titular | Página Clientes desenhada no quadro (8.2 e 8.2a), 25/12; nenhum código até a aprovação |
+| P2 | Métricas de produto e Customer Success (ativação, uso, saúde da conta, retenção, churn) | P1 | em andamento | Só a parte de servidor no código (cálculo e leitura, só para o Admin), sem tela e sem migration. A página Clientes fica só no quadro (8.2 a 8.2g), por ordem do titular em 25/12; o código da tela está guardado na branch `p2/clientes-tela`. Lacuna: a data exata do cancelamento não é gravada (usa a última mudança da assinatura) |
 | P3 | Repasse e extrato do proprietário | P1 | em andamento | Gestão derivada dos pagamentos do Airbnb (PR #566, em revisão): as regras do titular já foram dadas; o gasto com testes de IA da Trilha C continua não liberado |
 | P4 | Canais além do Airbnb via Channex (Booking etc.) | P2 | não iniciado | |
 | P5 | WhatsApp oficial | P2 | bloqueado | Em espera desde 10/11 |

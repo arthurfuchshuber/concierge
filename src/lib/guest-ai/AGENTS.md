@@ -699,3 +699,10 @@ Testes: `__tests__/m75-registro-de-entrada.test.ts`, `__tests__/turn-generate.te
 - O leitor de reserva só via a conversa: se as etapas do imóvel não tinham sido ditas nela, "já peguei a chave" ficava sem contexto. Agora recebe `etapas_de_chegada` = o `procedimento_de_chegada` do imóvel da reserva (nunca o de outro imóvel), do dossiê já lido, sem consulta a mais.
 - É contexto para a IA julgar, NUNCA prova nem trava. Sem procedimento cadastrado, o pedido ao modelo é idêntico ao de antes do campo.
 - Mesma retenção do composer: par valor + nota com senha ou código não sai. Entra inteiro ou não entra (cortado, esconderia uma etapa), antes das mensagens antigas e dentro do teto de tamanho.
+
+## Credencial dentro da frase: espaços tipados (UX-5, 25/12/2026 — só com `GUEST_AI_CREDENTIAL_DECISION` ligada)
+- No contrato v8 a IA escreve a frase inteira e põe um espaço por item no ponto exato: `[[valor:wifi|lock|gate|pin]]`, `[[valor:extra:<id do catálogo>]]` e `[[valor:acesso]]` (procedimento). `[[CREDENCIAIS]]` não vale na v8. O código coloca só o valor, com o destaque do canal: nunca rótulo, lista ou frase.
+- `credential-slots.ts` confere só ESTRUTURA: espaço e item um a um, nenhum valor oculto no texto, valor existente e autorizado. Não julga relevância, tom, tamanho nem estilo, e não exige item que a IA não escolheu. Não acrescentar aqui regra por palavra.
+- Não fechou: o validador devolve à IA para corrigir (`credential_decision_inconsistent`); se ainda assim chegar à saída, nada é enviado e a equipe é avisada (caminho de sempre). Nunca se entrega parte.
+- Os valores entram por ÚLTIMO, depois de todo o tratamento do texto: nada relê nem altera uma senha.
+- Chave desligada: caminho atual sem mudança. Ligar é decisão do titular.

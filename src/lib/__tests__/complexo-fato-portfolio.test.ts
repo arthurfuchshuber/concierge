@@ -132,7 +132,6 @@ describe("2 · cenário Murilo (o que o modelo recebe)", () => {
             name: "Apartamento em Foz do Iguaçu!",
             timezone: "America/Sao_Paulo",
             listingFacts: null,
-            dossierKnowledge: null,
             complex,
           },
         }),

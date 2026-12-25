@@ -14,7 +14,7 @@ import { GuestAiSecurityError } from "@/lib/guest-ai/trust";
 import { DossierError, type PropertyDossier } from "@/lib/guest-ai/dossier/contracts";
 import { normalizePropertyDossier } from "@/lib/guest-ai/dossier/normalize";
 import { isIssuedDossierTarget, issuePropertyDossier, type DossierTarget } from "@/lib/guest-ai/dossier/registry";
-import type { BuildPlaybookFn } from "./dossier.server";
+import type { BuildPlaybookFn } from "./dossier-projection";
 import { abortableDb, getGuestAiDb, throwIfAborted, type GuestAiDb } from "./client.server";
 import {
   CHECKOUT_ITEM_COLUMNS,
@@ -102,6 +102,7 @@ export async function fetchPropertyDossier(target: DossierTarget, deps: Property
       manuals: (manuals.data ?? []) as DossierManualRow[],
       entries: (entries.data ?? []) as Row[],
       listingNormalized: listingRows[0]?.["normalized"] ?? null,
+      listingSyncedAt: (listingRows[0]?.["synced_at"] as string | null | undefined) ?? null,
       recommendations: recs.error ? [] : ((recs.data ?? []) as Row[]),
       cityReferences: cityRefRows,
       cityReferenceGroupId: groupId,

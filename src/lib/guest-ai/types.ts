@@ -255,7 +255,6 @@ export interface GuestContext {
     name: string | null;
     timezone: string | null;
     listingFacts: ListingFacts | null;
-    dossierKnowledge: DossierKnowledge | null;
     /** Outras unidades da conta no mesmo endereço (03/12/2026, caso Murilo); `null` = nenhuma ou leitura falhou. */
     complex?: import("@/lib/guest-ai/property-complex").PropertyComplex | null;
   };
