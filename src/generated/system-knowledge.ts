@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T16:46:40.417Z";
+export const GENERATED_AT = "2026-12-25T17:02:46.851Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3820,6 +3820,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/push-devices.server.ts",
     "audience": [],
     "content_hash": "d8213ce34b4c6a963bc88253c421431d"
+  },
+  {
+    "doc_key": "rule:guard",
+    "kind": "rule",
+    "title": "Regra — guard",
+    "content": "Texto livre pode ter senha digitada fora do campo próprio: passa pelo mesmo detector que protege o prompt da IA de\nhóspedes, com o rótulo como contexto (\"Senha do Wi-Fi?\" → \"Praia2024\"). Sai mascarado e sinalizado, nunca em silêncio.",
+    "source_path": "src/lib/assistant/dossier-reader.server.ts",
+    "audience": [],
+    "content_hash": "3c51f700af1218d165eafbb86b015174"
   },
   {
     "doc_key": "rule:GUARD_CANARY",
@@ -8815,6 +8824,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/arrival-sorting.ts",
     "audience": [],
     "content_hash": "634d19588f1d88b31ac7c87c7451a71f"
+  },
+  {
+    "doc_key": "rule:SourceState",
+    "kind": "rule",
+    "title": "Regra — SourceState",
+    "content": "- `lido`: há conteúdo;\n- `vazio`: a pessoa enxerga a fonte e não há nada cadastrado;\n- `nao_visivel`: a fonte só é legível pelo titular da conta e voltou vazia para esta pessoa;\n- `nao_lido`: a leitura falhou;\n- `ambiguo`: há mais de um anúncio ligado ao imóvel, e não se sabe de qual é o dado.",
+    "source_path": "src/lib/assistant/dossier-reader.server.ts",
+    "audience": [],
+    "content_hash": "b513c0336872bc64850e1a975e34c879"
   },
   {
     "doc_key": "rule:sparklinePoints",
@@ -14512,6 +14530,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/tools/registry.ts",
     "audience": [],
     "content_hash": "6446a03dc018032605d813af79798f02"
+  },
+  {
+    "doc_key": "rule:TOTAL_MAX_CHARS",
+    "kind": "rule",
+    "title": "Regra — TOTAL_MAX_CHARS",
+    "content": "Tamanho da resposta. Nada é cortado em silêncio: item grande sai em partes numeradas, o que não coube é dito, e\n`continuar_em` leva a TUDO o que falta. O índice de ids é só um atalho para pular direto a um item.",
+    "source_path": "src/lib/assistant/dossier-reader.server.ts",
+    "audience": [],
+    "content_hash": "f209d15f28865cf82f2ae6c8105700f3"
   },
   {
     "doc_key": "rule:TrailDialog",
