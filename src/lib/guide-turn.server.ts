@@ -6,6 +6,7 @@
  * do Airbnb. O corpo só leva identificadores: conversa, imóvel, publicação, plano e mensagem são relidos aqui.
  */
 import type { GuestAiReply } from "@/lib/guest-ai/slot.server";
+import { alertTeam } from "@/lib/guest-turn-handoff.server";
 import * as records from "@/lib/guest-turn-records.server";
 import { guideSendBarrier, UNKNOWN_STATE_REASON } from "@/lib/guide-send-barrier.server";
 
@@ -45,26 +46,13 @@ export async function notifyGuideHandoff(
   urgency: string | null,
 ): Promise<import("@/lib/handoff-alert").HandoffAlertPlan> {
   const { ai, prop, conversationId, notifiedUserIds } = turn;
-  // Um alerta por problema aberto (M7.1 Guest F3): ver `applyHandoffAlert`.
-  const { applyHandoffAlert } = await import("@/lib/handoff-alert");
-  const plan = await applyHandoffAlert(supabaseAdmin, {
+  const { plan, pushAttempt } = await alertTeam(supabaseAdmin, {
     conversationId,
+    property: prop,
     reason,
     urgency,
-    extra: { ai_paused: false },
-  });
-  let pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt = {
-    kind: "not_attempted",
-  };
-  if (plan.push)
-    try {
-      const { getPropertyNotifiableUsers, sendHandoffPush } = await import("@/lib/handoff.server");
-      const { handoffPushRecipients } = await import("@/lib/push-lifecycle");
-      // Fase 57: transferência ⇒ TODA a equipe, menos quem já recebeu o push desta mesma mensagem na chegada.
-      const userIds = handoffPushRecipients(
-        await getPropertyNotifiableUsers(supabaseAdmin, prop.id),
-        notifiedUserIds,
-      );
+    guestMessage: turn.guestMessage,
+    guest: async () => {
       const guestNameForLookup = (turn.guestName ?? "").trim();
       const { data: accessLog } = guestNameForLookup
         ? await supabaseAdmin
@@ -76,21 +64,15 @@ export async function notifyGuideHandoff(
             .limit(1)
             .maybeSingle()
         : { data: null as { guest_name: string; checkin_date: string } | null };
-      const sent = await sendHandoffPush(supabaseAdmin, {
-        userIds,
-        conversationId,
-        propertyName: prop.name,
-        guestName: turn.guestName ?? accessLog?.guest_name ?? null,
-        guestMessage: turn.guestMessage,
+      return {
+        name: turn.guestName ?? accessLog?.guest_name ?? null,
         checkinDate: accessLog?.checkin_date ?? null,
-        reason,
-        urgency: plan.urgency,
-      });
-      pushAttempt = { kind: "sent", sent: sent?.sent ?? 0, failed: sent?.failed ?? 0 };
-    } catch (e) {
-      pushAttempt = { kind: "threw" };
-      console.error("Handoff push failed", e);
-    }
+      };
+    },
+    notifiedUserIds,
+    extra: { ai_paused: false },
+    pushFailureLog: "Handoff push failed",
+  });
   // M7.5.7.2 A3: rastro do pedido formal (só INSERT; nunca lança nem muda a decisão)
   await records.recordFormalChange(supabaseAdmin, originOf(turn), ai, {
     barred: false,

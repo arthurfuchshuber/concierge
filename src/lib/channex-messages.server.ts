@@ -1034,33 +1034,19 @@ async function alertAirbnbHandoff(
   p: AirbnbAiTurn,
   reason: string,
   urgency: string | null,
-): Promise<{ plan: import("@/lib/handoff-alert").HandoffAlertPlan; pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt }> {
-  // Um alerta por problema aberto (M7.1 Guest F3): mesmo problema ainda aguardando a equipe ⇒ só atualiza;
-  // problema diferente ou urgência maior ⇒ avisa. Nunca rebaixa uma conversa que um atendente acabou de assumir.
-  const { applyHandoffAlert } = await import("@/lib/handoff-alert");
-  const plan = await applyHandoffAlert(admin, { conversationId: p.convId, reason, urgency, excludeAssigned: true });
-  let pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt = { kind: "not_attempted" };
-  if (plan.push) try {
-    const { getPropertyNotifiableUsers, sendHandoffPush } = await import("@/lib/handoff.server");
-    // Fase 57: transferência ⇒ TODA a equipe, menos quem já recebeu o push desta mesma mensagem na chegada.
-    const { handoffPushRecipients } = await import("@/lib/push-lifecycle");
-    const userIds = handoffPushRecipients(await getPropertyNotifiableUsers(admin, p.propertyId), p.notifiedUserIds);
-    const sent = await sendHandoffPush(admin, {
-      userIds,
-      conversationId: p.convId,
-      propertyName: p.propertyName,
-      guestName: p.guestName,
-      guestMessage: p.guestContent,
-      checkinDate: null,
-      reason,
-      urgency: plan.urgency,
-    });
-    pushAttempt = { kind: "sent", sent: sent?.sent ?? 0, failed: sent?.failed ?? 0 };
-  } catch (e) {
-    pushAttempt = { kind: "threw" };
-    console.error("[channex-messages] push de handoff falhou", e);
-  }
-  return { plan, pushAttempt };
+) {
+  const { alertTeam } = await import("@/lib/guest-turn-handoff.server");
+  return alertTeam(admin, {
+    conversationId: p.convId,
+    property: { id: p.propertyId, name: p.propertyName },
+    reason,
+    urgency,
+    guestMessage: p.guestContent,
+    guest: async () => ({ name: p.guestName, checkinDate: null }),
+    notifiedUserIds: p.notifiedUserIds,
+    keepAssigned: true,
+    pushFailureLog: "[channex-messages] push de handoff falhou",
+  });
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

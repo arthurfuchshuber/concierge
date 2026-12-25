@@ -446,7 +446,8 @@ describe("A3 · imutabilidade operacional e fiação dos canais", () => {
     expect(push).toBeGreaterThan(bar);
     expect(air.indexOf("recordFormalChange(admin, origin, ai, { barred: false, plan, push: pushAttempt })", push)).toBeGreaterThan(push);
     const guide = readFileSync("src/lib/guide-turn.server.ts", "utf8");
-    const gp = guide.indexOf("await sendHandoffPush(supabaseAdmin, {");
+    const gp = guide.indexOf("await alertTeam(supabaseAdmin, {"); // fila e push
+    expect(gp).toBeGreaterThan(0);
     expect(guide.indexOf("recordFormalChange(supabaseAdmin, originOf(turn), ai, {\n    barred: false", gp)).toBeGreaterThan(gp);
     expect(readFileSync("src/lib/post-pause-sweep.server.ts", "utf8")).toMatch(/dispatchAirbnbAiTurn\(d, t\)/);
   });
