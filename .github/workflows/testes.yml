@@ -229,7 +229,7 @@ jobs:
       - name: Compilação no mesmo modo da prévia do Lovable
         env:
           NODE_OPTIONS: --max-old-space-size=8192
-        run: npx vite build --mode development
+        run: npx vite build --mode development --config vite.verificacao.config.ts
       - name: O SHA testado ainda é o HEAD do ramo
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref != 'refs/heads/main')
         run: |
