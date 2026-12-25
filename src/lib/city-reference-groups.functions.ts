@@ -171,6 +171,7 @@ export const runLinkPropertiesToGroup = createServerOnlyFn(async (data: ReturnTy
       .maybeSingle();
 
     let groupId = (existing?.group_id as string | null) ?? null;
+    const created = !groupId;
     if (!groupId) {
       const { data: gRow, error: gErr } = await supabaseAdmin
         .from("city_reference_groups")
@@ -190,6 +191,18 @@ export const runLinkPropertiesToGroup = createServerOnlyFn(async (data: ReturnTy
       await promotePropertyRefsToGroup(supabaseAdmin, data.propertyId, groupId);
     }
 
+    // M5.2: as gravações deste arquivo usam o cliente de serviço, que a trilha automática do banco ignora; o autor é
+    // registrado aqui.
+    if (created) {
+      await (await import("@/lib/audit-log.server")).writeAuditLog("city-reference-groups", {
+        action: "city_reference_groups.create",
+        user_id: context.userId,
+        table_name: "city_reference_groups",
+        record_id: groupId,
+        metadata: { property_id: data.propertyId },
+      });
+    }
+
     // Adiciona os demais (filhos): RESET das refs individuais antes de
     // entrarem no grupo. Eles passam a ler exclusivamente do grupo (PAI).
     if (data.addPropertyIds.length > 0) {
@@ -206,10 +219,17 @@ export const runLinkPropertiesToGroup = createServerOnlyFn(async (data: ReturnTy
         await wipePropertyOwnRefs(supabaseAdmin, r.id);
       }
       const inserts = allowed.map((r) => ({ group_id: groupId, property_id: r.id }));
-      await supabaseAdmin
+      const { error: linkErr } = await supabaseAdmin
         .from("city_reference_group_members")
         .upsert(inserts as never, { onConflict: "property_id", ignoreDuplicates: true });
 
+      await (await import("@/lib/audit-log.server")).writeAuditLog("city-reference-groups", {
+        action: "city_reference_groups.link",
+        user_id: context.userId,
+        table_name: "city_reference_groups",
+        record_id: groupId,
+        metadata: { property_id: data.propertyId, added_property_ids: allowed.map((r) => r.id), completed: !linkErr },
+      });
       return { ok: true, group_id: groupId, added: allowed.length };
     }
     return { ok: true, group_id: groupId, added: 0 };
@@ -253,7 +273,14 @@ export const runUnlinkPropertyFromGroup = createServerOnlyFn(async (data: Return
     }
 
     if (allowedTargets.length === 0) return { ok: true, removed: 0 };
-    await supabaseAdmin.from("city_reference_group_members").delete().in("property_id", allowedTargets);
+    const { error: unlinkErr } = await supabaseAdmin.from("city_reference_group_members").delete().in("property_id", allowedTargets);
+    await (await import("@/lib/audit-log.server")).writeAuditLog("city-reference-groups", {
+      action: "city_reference_groups.unlink",
+      user_id: context.userId,
+      table_name: "city_reference_groups",
+      record_id: null,
+      metadata: { property_ids: allowedTargets, completed: !unlinkErr },
+    });
     return { ok: true, removed: allowedTargets.length };
   });
 
@@ -276,7 +303,14 @@ export const runRenameCityGroup = createServerOnlyFn(async (data: ReturnType<typ
     });
     const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     if (!ok && !isAdmin) throw new Error("Sem permissão");
-    await supabaseAdmin.from("city_reference_groups").update({ name: data.name.trim() }).eq("id", data.groupId);
+    const { error: renameErr } = await supabaseAdmin.from("city_reference_groups").update({ name: data.name.trim() }).eq("id", data.groupId);
+    await (await import("@/lib/audit-log.server")).writeAuditLog("city-reference-groups", {
+      action: "city_reference_groups.rename",
+      user_id: context.userId,
+      table_name: "city_reference_groups",
+      record_id: data.groupId,
+      metadata: { completed: !renameErr },
+    });
     return { ok: true };
   });
 
