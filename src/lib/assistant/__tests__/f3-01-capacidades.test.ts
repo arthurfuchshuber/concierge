@@ -218,6 +218,20 @@ describe("contexto do turno", () => {
       "Sem permissão desta pessoa: lançar despesa ou valor a receber no financeiro do proprietário. Quem libera é o titular da conta.",
     );
   });
+  it("tem a permissão mas não alcança o primeiro imóvel: a linha não generaliza para a conta", async () => {
+    const who = {
+      supabase: world({ admin: true, grants: { "conta-a": ALL }, sees: ["p-a2"] }),
+      userId: "u1",
+    };
+    expect(await canMarkNoShow(who, "p-a")).toBe("nao_pode");
+    expect(await loadDeniedActions(who, PROPS.slice(0, 2))).toEqual([]);
+  });
+  it("sem a permissão, a linha sai mesmo com vários imóveis", async () => {
+    const who = { supabase: world({ grants: { "conta-a": ["clients_manage"] } }), userId: "u1" };
+    expect(await loadDeniedActions(who, PROPS.slice(0, 2))).toEqual([
+      "Sem permissão desta pessoa: marcar não comparecimento. Quem libera é o titular da conta.",
+    ]);
+  });
   it("duas contas: diz em quais imóveis falta, sem misturar", async () => {
     const lines = await loadDeniedActions(
       { supabase: world({ grants: { "conta-a": ALL, "conta-b": [] } }), userId: "u1" },

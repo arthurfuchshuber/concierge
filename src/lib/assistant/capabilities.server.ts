@@ -48,6 +48,22 @@ export const ownerLedgerDenied = (): ToolError =>
     "Esta pessoa não tem permissão para lançar no financeiro do proprietário deste imóvel. Quem libera é o titular da conta.",
   );
 
+// A trava do não comparecimento é por IMÓVEL; o contexto fala da CONTA inteira. Só dá para generalizar quando falta a
+// permissão em si. Quem tem a permissão e não alcança um imóvel específico (administrador do SaaS que também é membro com
+// imóveis limitados) não ganha a linha: a ferramenta responde imóvel por imóvel.
+async function lacksOperationEdit(who: Who, accountOwnerId: string): Promise<boolean> {
+  try {
+    const { data, error } = await (who.supabase as SupabaseClient).rpc("has_member_permission", {
+      _user_id: who.userId,
+      _owner_id: accountOwnerId,
+      _permission: "operation_edit",
+    });
+    return !error && data === false;
+  } catch {
+    return false;
+  }
+}
+
 type ScopedProperty = { id: string; name: string | null; owner_id: string };
 const MAX_NAMES = 10;
 
@@ -71,7 +87,9 @@ export async function loadDeniedActions(
         canPostOwnerLedger(who, accountId),
       ]);
       const denied = [
-        noShow === "nao_pode" ? "marcar não comparecimento" : null,
+        noShow === "nao_pode" && (await lacksOperationEdit(who, accountId))
+          ? "marcar não comparecimento"
+          : null,
         ledger === "nao_pode"
           ? "lançar despesa ou valor a receber no financeiro do proprietário"
           : null,
