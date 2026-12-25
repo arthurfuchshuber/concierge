@@ -37,6 +37,7 @@ import { loadConversationContext } from "@/lib/guest-ai/context/conversation-con
 import { fetchConversationHistory, fetchLinkedStayHistory } from "@/lib/guest-ai/data/history.server";
 import { linkedStayReservationId } from "@/lib/guest-ai/reservation-relation";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
+import { decideSilence, rereadSilence } from "@/lib/guest-ai/turn/silence-reread.server";
 import { isBookingNoteTurn } from "@/lib/guest-ai/validation/booking-note";
 import { greetingDuringPending } from "@/lib/guest-ai/pending-interaction";
 import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-images.server";
@@ -240,7 +241,7 @@ export type TurnGenerateResult =
         credentialDecisionFlagOn?: boolean;
         /** UX-8 v2: o catálogo do turno estava disponível; sem isso nenhuma entrega é autorizada no servidor. */
         credentialCatalogOk?: boolean;
-        /** Turno do hóspede é só confirmação/cortesia e não há pergunta nossa pendente (10/11/2026). */
+        /** A IA releu a conversa e a resposta e decidiu calar (M7.5.29; antes, a lista de frases descartava a resposta). */
         bareAckWithoutQuestion?: boolean;
         /** Resposta a uma nota sem pergunta nem pedido, escrita sem reserva vinculada (M7.5.22). */
         bookingNote?: boolean;
@@ -1187,11 +1188,38 @@ export async function generateGuestAiTurn(
         history as HistoryResult | null,
       ),
     });
-    // confirmação sem pergunta nem pedido (ex.: "Vamos sair às 11h mesmo" depois de pedirmos o horário): o slot
-    // cala a resposta; a telemetria registra o motivo (`no_question_ack`) em vez de parecer resposta enviada
-    const bareAck = ((h: HistoryResult | null) => !!h && h.status === "available" && shouldSilenceBareAck(h.entries))(
+    // M7.5.29: a lista de frases (`shouldSilenceBareAck`) é só um SINAL ("esta mensagem pode não pedir resposta"); quem
+    // decide é a IA, relendo UMA vez a conversa e a resposta que escreveu. Erro, prazo ou saída inválida ⇒ vale a
+    // primeira resposta. Encaminhamento, alteração formal e confirmação de fato nunca passam pela releitura.
+    const silenceSignal = ((h: HistoryResult | null) => !!h && h.status === "available" && shouldSilenceBareAck(h.entries))(
       history as HistoryResult | null,
     );
+    const silenceReply = (projected.text ?? "").trim();
+    const silenceDecision = await decideSilence({
+      signal: silenceSignal,
+      hasReply: projected.outcomeKind === "reply" && silenceReply.length > 0,
+      handoffOrDecision:
+        projected.handoffNeeded ||
+        ("decision" in outcome &&
+          ((outcome.decision.formalChangeRequests ?? []).length > 0 || (outcome.kind === "reply" && !!outcome.decision.factCheck))),
+      reread: () =>
+        rereadSilence(
+          {
+            entries: (history as HistoryResult & { status: "available" }).entries,
+            draft: silenceReply,
+            phase: (stayPhase ?? "unknown") as import("@/lib/guest-ai/types").StayPhase,
+            reservationLinked: reservationLinked === true,
+            now: new Date(now()),
+            traceId: claimed!.suggestionId,
+            cost: { origin: "guest_reply.ops_signals", turnId: claimed!.suggestionId },
+            remainingMs,
+            signal: controller.signal,
+          },
+          { provider: deps.provider, log: deps.log },
+        ),
+    });
+    const bareAck = silenceDecision.silence;
+    const silenceNote = silenceDecision.telemetry ? `silencio_releitura:${silenceDecision.telemetry.verdict}:${silenceDecision.telemetry.reason}` : null;
     // bloqueio do gerador (orçamento do turno, substituída, prazo) ⇒ código fechado em vez do técnico genérico
     const outcomeCode =
       outcome.kind === "technical_error" && g.status === "blocked" && g.blockCode
@@ -1250,7 +1278,7 @@ export async function generateGuestAiTurn(
       remaining_ms: Math.max(0, Math.round(remainingMs())),
       tool_rounds: g.toolRounds ?? null,
       // M7.5.24: a posse da equipe não pôde ser lida ⇒ a trava por assunto pode não ter valido neste turno
-      ...(teamContextUnavailable ? { blocked_detail: "posse_equipe:indisponivel" } : {}),
+      ...(teamContextUnavailable || silenceNote ? { blocked_detail: [teamContextUnavailable ? "posse_equipe:indisponivel" : null, silenceNote].filter(Boolean).join(", ") } : {}),
       ...(outcome.kind === "refused" && outcome.blocked
         ? {
             blocked_reply: outcome.blocked.reply,
