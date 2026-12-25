@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T00:54:34.197Z";
+export const GENERATED_AT = "2026-12-25T00:57:47.152Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2992,6 +2992,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/CleaningDayDetail.tsx",
     "audience": [],
     "content_hash": "e5a5e6020c273ed36222878db7ee4d6d"
+  },
+  {
+    "doc_key": "rule:EntryState",
+    "kind": "rule",
+    "title": "Regra — EntryState",
+    "content": "Entrada no imóvel segundo o card de check-in (M7.5.26). É CONTEXTO, nunca trava, porque o card pode estar errado ou\natrasado: `confirmed` = card concluído; `not_confirmed` = sem confirmação registrada (não prova que o hóspede está\nfora); `unknown` = falha de leitura, ausência ou inconsistência.",
+    "source_path": "src/lib/guest-ai-incidents/contracts.ts",
+    "audience": [],
+    "content_hash": "5d78c1b8198aebbdfad253605fc4c7a1"
   },
   {
     "doc_key": "rule:enviarMidia",
