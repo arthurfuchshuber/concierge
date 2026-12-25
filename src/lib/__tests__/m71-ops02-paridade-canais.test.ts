@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
   failInsert: false,
   failSend: false,
   failPush: false,
+  failAlert: false,
   failRecord: "",
   notified: [] as string[],
   pushes: [] as Array<Record<string, unknown>>,
@@ -66,6 +67,16 @@ vi.mock("@/lib/guest-ai/slot.server", () => ({
     return h.ai;
   },
 }));
+vi.mock("@/lib/handoff-alert", async (original) => {
+  const real = await original<typeof import("@/lib/handoff-alert")>();
+  return {
+    ...real,
+    applyHandoffAlert: (...a: Parameters<typeof real.applyHandoffAlert>) => {
+      if (h.failAlert) throw new Error("banco fora");
+      return real.applyHandoffAlert(...a);
+    },
+  };
+});
 vi.mock("@/lib/handoff.server", () => ({
   pushGuestMessage: async () => h.notified,
   getPropertyNotifiableUsers: async () => ["ana", "beto"],
@@ -99,6 +110,10 @@ vi.mock("@/lib/audit/formal-change-handoff.server", () => ({
 vi.mock("@/lib/guest-ai-incidents/pending-reply.server", () => ({
   recordReplyPending: record("resposta pendente"),
   closePendingReply: record("baixa da pendência"),
+}));
+vi.mock("@/lib/guest-ai-incidents/detector.server", async (original) => ({
+  ...(await original<object>()),
+  rereadAfterReplyFailure: record("releitura"),
 }));
 vi.mock("@/lib/guest-ai-incidents/problem-transfer.server", () => ({
   recordProblemTransfer: record("problema transferido"),
@@ -329,6 +344,7 @@ beforeEach(() => {
     failInsert: false,
     failSend: false,
     failPush: false,
+    failAlert: false,
     failRecord: "",
     notified: [],
     pushes: [],
@@ -357,6 +373,9 @@ const CREDENTIAL = {
 const DELIVERED = { credentialsDelivered: ["access"] };
 const UNKNOWN = "Não foi possível confirmar quem está atendendo — responder ao hóspede.";
 
+const UNSAVED =
+  "A resposta da IA não pôde ser gravada e a última mensagem do hóspede segue sem resposta.";
+
 const QUEUE = ["fila: Chuveiro frio (high)", "push: ana+beto (high)"];
 const QUEUE_UNKNOWN = [`fila: ${UNKNOWN} (normal)`, "push: ana+beto (normal)"];
 const SENT = ["resposta: Oi!", "hora da conversa"];
@@ -376,7 +395,7 @@ interface Scenario {
   differs?: string;
   given: () => void;
   airbnb: Expected;
-  guia: Expected & { screen: Outcome["screen"] };
+  guia: Expected & { screen?: Outcome["screen"] };
 }
 /** Os dois canais fazem o mesmo. */
 const both = (log: string[], status: string, screen: Outcome["screen"]) => ({
@@ -419,7 +438,10 @@ const matrix: Scenario[] = [
   {
     name: "5. a IA falhou: a pergunta fica registrada como sem resposta",
     given: withAi({ ...SILENT_HANDOFF, replyFailed: true }),
-    ...both([...QUEUE, "resposta pendente"], "needs_human", { reply: "", handoff: true }),
+    ...both([...QUEUE, "resposta pendente", "releitura"], "needs_human", {
+      reply: "",
+      handoff: true,
+    }),
   },
   {
     name: "6. a equipe fala durante a geração",
@@ -500,11 +522,9 @@ const matrix: Scenario[] = [
     ...both(QUEUE_UNKNOWN, "needs_human", { reply: "", handoff: true }),
   },
   {
-    name: "13a. estado ilegível só na última conferência",
-    differs: "D1: o Airbnb descarta a resposta sem avisar a equipe",
+    name: "13a. estado ilegível só na última conferência: a resposta não sai e a equipe é chamada",
     given: withAi(REPLY, () => (h.failBarrierRead = 2)),
-    airbnb: { log: [], status: "ai" },
-    guia: { log: QUEUE_UNKNOWN, status: "needs_human", screen: { reply: "", handoff: true } },
+    ...both(QUEUE_UNKNOWN, "needs_human", { reply: "", handoff: true }),
   },
   {
     name: "13b. idem, com a equipe já avisada neste turno: nenhum segundo aviso",
@@ -532,9 +552,8 @@ const matrix: Scenario[] = [
     ...both([], "ai", { reply: "", handoff: false }),
   },
   {
-    name: "15. a resposta não é entregue",
-    differs:
-      "T5 no Airbnb (envio falhou, equipe avisada); D2 no guia: a tela mostra um texto que não ficou na conversa, e a baixa acontece",
+    name: "15. a resposta não é entregue: a equipe fica sabendo e nada conta como respondido",
+    differs: "T5: o Airbnb registra a mensagem como não enviada; o guia mostra o erro na tela",
     given: withAi({ ...REPLY, ...PENDING, ...DELIVERED }, () => (h.failSend = h.failInsert = true)),
     airbnb: {
       log: ["equipe avisada da falha de envio", "gravação da resposta falhou", "hora da conversa"],
@@ -543,12 +562,29 @@ const matrix: Scenario[] = [
     guia: {
       log: [
         "gravação da resposta falhou",
-        "credencial entregue",
-        "hora da conversa",
-        "baixa da pendência",
+        `fila: ${UNSAVED} (normal)`,
+        "push: ana+beto (normal)",
+        "turno interrompido",
       ],
-      status: "ai",
-      screen: { reply: "Oi!", handoff: false },
+      status: "needs_human",
+    },
+  },
+  {
+    name: "15b. idem, com a equipe já avisada neste turno: nenhum segundo aviso",
+    differs: "T5",
+    given: withAi(HANDOFF, () => (h.failSend = h.failInsert = true)),
+    airbnb: {
+      log: [
+        ...QUEUE,
+        "equipe avisada da falha de envio",
+        "gravação da resposta falhou",
+        "hora da conversa",
+      ],
+      status: "needs_human",
+    },
+    guia: {
+      log: [...QUEUE, "gravação da resposta falhou", "turno interrompido"],
+      status: "needs_human",
     },
   },
   {
@@ -578,6 +614,7 @@ const matrix: Scenario[] = [
         ...QUEUE,
         "rastro: transferido, push sent",
         "resposta pendente",
+        "releitura",
         "problema transferido",
         "credencial pendente",
       ],
@@ -734,5 +771,47 @@ describe.each([
       ...PENDING.pendingReply,
       trigger: { id: "m0", created_at: at(0) },
     });
+  });
+
+  it("a origem do turno vence o que vier no registro da pendência", async () => {
+    const pendingReply = { ...PENDING.pendingReply, conversationId: "outra", channel: "outro" };
+    h.ai = { ...REPLY, pendingReply };
+    await run();
+    expect(Object.fromEntries(h.records)["baixa da pendência"]).toMatchObject(origin);
+  });
+});
+
+describe("o próprio aviso à equipe falha (banco fora)", () => {
+  it("Airbnb, estado ilegível na última conferência: nada sai, o turno termina igual e o motivo fica no log", async () => {
+    Object.assign(h, { ai: REPLY, failBarrierRead: 2, failAlert: true });
+    expect(await airbnb()).toEqual({ log: [], status: "ai" });
+    expect(console.error).toHaveBeenCalledWith(
+      expect.any(String),
+      "c1",
+      UNKNOWN,
+      expect.any(Error),
+    );
+  });
+  it("guia, resposta não gravada: a tela mostra o erro previsto, nada é baixado e o motivo fica no log", async () => {
+    Object.assign(h, {
+      ai: { ...REPLY, ...PENDING, ...DELIVERED },
+      failInsert: true,
+      failAlert: true,
+    });
+    expect(await guide()).toEqual({
+      log: ["gravação da resposta falhou", "turno interrompido"],
+      status: "ai",
+    });
+    expect(console.error).toHaveBeenCalledWith(
+      expect.any(String),
+      "c1",
+      UNSAVED,
+      expect.any(Error),
+    );
+    // é o erro da gravação que sobe, não o do aviso
+    expect(console.error).toHaveBeenCalledWith(
+      "[guide-chat:POST] falha inesperada",
+      "guide_delivery_failed",
+    );
   });
 });
