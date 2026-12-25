@@ -31,6 +31,7 @@
  * só em linguagem natural, sem declaração em `commitments`/`commitmentKinds`, não é detectada por
  * esta camada (ver relatório B2.3, riscos residuais).
  */
+import { replaceValueSlots } from "@/lib/guest-ai/credential-slots";
 import type { TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
 import {
   CREDENTIAL_MARKER,
@@ -235,7 +236,7 @@ const FORMAL_ROUTE_STRATEGIES = ["clarify", "guide"] as const;
 function decisionTexts(d: ModelDecision): string[] {
   const sig = decisionSignals(d);
   return [
-    d.reply.replaceAll(CREDENTIAL_MARKER, " "),
+    replaceValueSlots(d.reply.replaceAll(CREDENTIAL_MARKER, " "), " "),
     d.handoff.question ?? "",
     ...d.commitments,
     ...d.missingInformation,

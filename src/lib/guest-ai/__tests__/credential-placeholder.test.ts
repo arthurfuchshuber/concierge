@@ -5,9 +5,10 @@
  */
 import { describe, expect, it } from "vitest";
 import { isPlaceholderCredentialValue, withoutPlaceholderValues } from "@/lib/guest-ai/credential-value";
-import { applyCredentials, applyCredentialDecision } from "@/lib/guest-ai/credential-delivery";
+import { applyCredentials } from "@/lib/guest-ai/credential-delivery";
 import { authorizeCredentialDecision } from "@/lib/guest-ai/credential-authority";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
+import { resolveOutboundText } from "@/lib/guest-ai/outbound-text";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { fetchSensitiveCredentials } from "@/lib/guest-ai/data/credentials.server";
 import { issue } from "@/lib/guest-ai/trust";
@@ -50,8 +51,12 @@ describe("C · caminho v8 (autoridade)", () => {
     const a = authorizeCredentialDecision({ status: "deliver", items: [{ type: "lock" }, { type: "wifi" }], includeAccessInstructions: false }, { lockCode: "[redacted]", wifiPassword: "W-4488fi" });
     expect(a.delivered).toBe(false);
     expect(JSON.stringify(a)).not.toMatch(/W-4488fi|redacted/);
-    const r = applyCredentialDecision(`Segue ${CREDENTIAL_MARKER}`, { lockCode: "[redacted]", wifiPassword: "W-4488fi" }, { status: "deliver", items: [{ type: "lock" }], includeAccessInstructions: false }, { surface: "airbnb" });
-    expect(r.delivered).toBe(false);
+    const r = resolveOutboundText(
+      "Segue [[valor:lock]]",
+      { surface: "airbnb", credentials: { lockCode: "[redacted]", wifiPassword: "W-4488fi" }, property: null, guideSlug: null },
+      { decision: { status: "deliver", items: [{ type: "lock" }], includeAccessInstructions: false } },
+    );
+    expect(r.credentialsDelivered).toBe(false);
     expect(r.text).not.toMatch(/redacted/i);
   });
 });
