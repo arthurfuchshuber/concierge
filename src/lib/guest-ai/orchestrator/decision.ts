@@ -617,7 +617,7 @@ Listas com no máximo ${DECISION_LIMITS.listMaxItems} itens.`;
  */
 export const DECISION_FORMAT_SPEC_V8 = DECISION_FORMAT_SPEC.replace(
   / \(com "would_deliver", escreva [^)]*\),\n "commitments"/,
-  ` (coerente com credentialDecision: "would_deliver" se e somente se credentialDecision.status for "deliver"; nesse caso escreva ${CREDENTIAL_MARKER} uma única vez no ponto da resposta; nunca escreva códigos ou senhas),
+  ` (coerente com credentialDecision: "would_deliver" se e somente se credentialDecision.status for "deliver"; nesse caso escreva, no ponto exato da frase, um espaço para cada item declarado: [[valor:wifi]], [[valor:lock]], [[valor:gate]], [[valor:pin]] ou [[valor:extra:id do catálogo]], e [[valor:acesso]] se includeAccessInstructions for true; cada espaço uma única vez; nunca escreva códigos ou senhas),
  "commitments"`,
 ).replace(
   /\}\nListas com no máximo/,

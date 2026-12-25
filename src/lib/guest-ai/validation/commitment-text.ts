@@ -22,6 +22,7 @@
  * paráfrases distantes e idiomas fora de PT/EN/ES não são cobertos (os últimos são recusados).
  * A B3 pode acrescentar um classificador independente pela porta `TextCommitmentClassifier`.
  */
+import { replaceValueSlots } from "@/lib/guest-ai/credential-slots";
 import type { CommitmentKind, ModelDecision, PromisedTime } from "@/lib/guest-ai/orchestrator/contracts";
 import { findCalendarCollisions, type PropertyCalendarOccupancy } from "@/lib/guest-ai/calendar-occupancy";
 
@@ -398,7 +399,7 @@ export interface TextClaimDetail extends TextClaim {
 
 /** Analisa o texto final da resposta. Pura e determinística. */
 export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAnalysis & { claims: TextClaimDetail[]; grantsWithoutOfficialTime: number; clauses: string[] } {
-  const text = strip(String(reply ?? "").replaceAll("[[CREDENCIAIS]]", " "));
+  const text = strip(replaceValueSlots(String(reply ?? "").replaceAll("[[CREDENCIAIS]]", " "), " "));
   const lang = language(text);
   const hedgeRe = lang === "pt" || lang === "en" || lang === "es" ? HEDGES[lang] : MIXED_HEDGE;
   const claims: TextClaimDetail[] = [];
