@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 
 const SECRET_KEY = /token|senha|password|secret|certificado|authorization|api[_-]?key/i;
 const TAX_ID_KEY = /cpf|cnpj/i;
+/** Chaves que mexem no protótipo do objeto: nunca são dado fiscal e não entram na cópia. */
+const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 function maskDigits(v: string): string {
   const d = v.replace(/\D/g, "");
@@ -15,6 +17,7 @@ export function redactBody(value: unknown, depth = 0): unknown {
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (PROTOTYPE_KEYS.has(k)) continue;
       out[k] = SECRET_KEY.test(k) ? "[redacted]" : TAX_ID_KEY.test(k) && typeof v === "string" ? maskDigits(v) : redactBody(v, depth + 1);
     }
     return out;

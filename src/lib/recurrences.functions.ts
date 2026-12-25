@@ -473,6 +473,7 @@ export const runUpdateRecurrence = createServerOnlyFn(async (data: ReturnType<ty
   });
 
 
+const MSG_SKIP_NOT_PENDING = "Apenas pendências em aberto podem ser puladas.";
 const SkipInput = z.object({ taskId: z.string().uuid(), reason: z.string().trim().max(200).optional() });
 
 /** "Pular" uma ocorrência: sai da fila, vira "Pulada" no histórico e a próxima nasce na janela. */
@@ -485,14 +486,20 @@ export const skipRecurrenceOccurrence = createServerFn({ method: "POST" })
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runSkipRecurrenceOccurrence = createServerOnlyFn(async (data: ReturnType<typeof parseSkipRecurrenceOccurrence>, context: ScreenContext): Promise<{ ok: true }> => {
     const db = context.supabase as unknown as AnyClient;
-    const { data: t, error: e0 } = await db.from("tasks").select("id, recurrence_id, property_id").eq("id", data.taskId).single();
-    const row = t as { recurrence_id: string | null; property_id: string | null } | null;
+    const { data: t, error: e0 } = await db.from("tasks").select("id, recurrence_id, property_id, status").eq("id", data.taskId).single();
+    const row = t as { recurrence_id: string | null; property_id: string | null; status: string | null } | null;
     if (e0 || !row?.recurrence_id) throw new Error("Esta pendência não pertence a uma recorrência.");
-    const { error } = await db
+    // Só o que está em aberto pode ser pulado: concluída ou já pulada nunca é reescrita.
+    if (row.status !== "pending") throw new Error(MSG_SKIP_NOT_PENDING);
+    const { data: skipped, error } = await db
       .from("tasks")
       .update({ status: "canceled", resolution_note: data.reason ? `Pulada · ${data.reason}` : "Pulada" })
-      .eq("id", data.taskId);
+      .eq("id", data.taskId)
+      .eq("status", "pending")
+      .select("id");
     if (error) throw new Error(error.message);
+    // Alguém concluiu ou pulou entre a leitura e a gravação.
+    if (!(skipped as unknown[] | null)?.length) throw new Error(MSG_SKIP_NOT_PENDING);
     if (row.property_id) await materializeDue(db, context.userId, [row.property_id]);
     return { ok: true };
   });

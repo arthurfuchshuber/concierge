@@ -37,7 +37,12 @@ const deadline = z
   .refine((v) => Date.parse(v) > Date.now(), "O prazo precisa ser uma data futura")
   .refine((v) => Date.parse(v) <= Date.now() + 90 * DAY, "O prazo máximo é de 90 dias");
 
-const signerMessage = z.string().trim().max(MAX_MESSAGE, `A mensagem pode ter até ${MAX_MESSAGE} caracteres`).default("");
+/** Texto livre que vai no e-mail do signatário: uma linha só, sem caracteres de controle nem invisíveis de direção. */
+const signerMessage = z
+  .string()
+  .transform((v) => v.replace(/[\p{Cc}\u2028\u2029\u202A-\u202E\u2066-\u2069]+/gu, " ").replace(/ {2,}/g, " ").trim())
+  .pipe(z.string().max(MAX_MESSAGE, `A mensagem pode ter até ${MAX_MESSAGE} caracteres`))
+  .default("");
 
 const signer = z
   .object({
