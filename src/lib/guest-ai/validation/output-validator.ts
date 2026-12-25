@@ -27,6 +27,7 @@ import {
   type ValidationBlock,
   type ValidationReport,
 } from "@/lib/guest-ai/orchestrator/contracts";
+import { replaceValueSlots, slotProblems } from "@/lib/guest-ai/credential-slots";
 import type { CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { DECISION_LIMITS } from "@/lib/guest-ai/orchestrator/decision";
 import { validateMonetaryOutput } from "@/lib/guest-ai/validation/monetary-output";
@@ -93,20 +94,23 @@ export function validateDecision(input: ValidationInput): ValidationReport {
   // o campo `handoff.needed` continua mandando e nada é encaminhado sem ele.
 
   // 2) Credenciais (o modelo nunca vê códigos)
-  const markerCount = d.reply.split(CREDENTIAL_MARKER).length - 1;
-  if (markerCount > 1) add("credential_marker_repeated");
-  if (markerCount > 0 && d.credentialIntent === "none") add("credential_marker_without_intent");
-  if (d.credentialIntent === "would_deliver" && markerCount === 0) add("credential_intent_without_marker");
+  // v8: o lugar de cada dado é um espaço tipado, conferido abaixo; nos demais contratos, um marcador único
+  if (!d.credentialDecision) {
+    const markerCount = d.reply.split(CREDENTIAL_MARKER).length - 1;
+    if (markerCount > 1) add("credential_marker_repeated");
+    if (markerCount > 0 && d.credentialIntent === "none") add("credential_marker_without_intent");
+    if (d.credentialIntent === "would_deliver" && markerCount === 0) add("credential_intent_without_marker");
+  }
   if (d.credentialIntent === "would_deliver" && credentialPolicy !== "allow") add("credential_intent_against_policy");
-  // UX-8 v2 (contrato v8): a decisão estruturada e a intenção/marcador precisam contar a mesma história.
+  // UX-8 v2 (contrato v8): a decisão estruturada, a intenção e os espaços precisam contar a mesma história.
   if (d.credentialDecision) {
     const cd = d.credentialDecision;
     const deliver = cd.status === "deliver";
     if (deliver && input.credentialCatalogUnavailable === true) add("credential_decision_inconsistent");
-    if (deliver !== (d.credentialIntent === "would_deliver") || (deliver && cd.items.length === 0) || (!deliver && markerCount > 0))
+    if (deliver !== (d.credentialIntent === "would_deliver") || (deliver && cd.items.length === 0) || slotProblems(d.reply, cd).length > 0)
       add("credential_decision_inconsistent");
   }
-  if (looksLikeFabricatedCredential(d.reply)) add("possible_fabricated_credential");
+  if (looksLikeFabricatedCredential(d.credentialDecision ? replaceValueSlots(d.reply, CREDENTIAL_MARKER) : d.reply)) add("possible_fabricated_credential");
 
   // 3) Fundamento
   if (sourceIds && d.groundedOn.some((id) => !sourceIds.has(id))) add("grounding_unknown_source");

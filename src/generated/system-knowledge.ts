@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T15:57:48.493Z";
+export const GENERATED_AT = "2026-12-25T16:02:57.308Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -733,15 +733,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/integrations/clicksign-events.server.ts",
     "audience": [],
     "content_hash": "e2553d4f9ec6659192d76b6d9535a10a"
-  },
-  {
-    "doc_key": "rule:applyCredentialDecision",
-    "kind": "rule",
-    "title": "Regra — applyCredentialDecision",
-    "content": "UX-8 v2: o mesmo trabalho de entrega, mas o QUE entra vem do julgamento da IA (`credentialDecision`) conferido pela\nautoridade (`authorizeCredentialDecision`), nunca de palavras. Sem decisão, `ask`, `none`, decisão incoerente ou item\nque a autoridade rejeita ⇒ nada é entregue (a frase do marcador some e a conversa vai para a equipe).",
-    "source_path": "src/lib/guest-ai/credential-delivery.ts",
-    "audience": [],
-    "content_hash": "01d8ee503c32d319e71582640662c618"
   },
   {
     "doc_key": "rule:applyHandoffAlert",
@@ -5778,10 +5769,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:OutboundDecisionMode",
     "kind": "rule",
     "title": "Regra — OutboundDecisionMode",
-    "content": "Modo de decisão (UX-8 v2, chave ligada): o ÚNICO caminho de entrega de credencial é `credentialDecision` + autoridade.\nMarcador sem decisão `deliver`, ou `[[info:...]]` de credencial, não entrega nada e manda a conversa para a equipe;\nnunca cai na seleção antiga. Sem esta opção, o comportamento é exatamente o de antes.",
+    "content": "Modo de decisão (UX-8 v2, chave ligada): o ÚNICO caminho de entrega de credencial é `credentialDecision` + autoridade.\nA IA põe um espaço `[[valor:...]]` por item, no ponto da frase (UX-5, `credential-slots.ts`). Espaço e decisão que\nnão fecham, marcador antigo ou `[[info:...]]` de credencial não entregam nada e mandam a conversa para a equipe;\nnunca cai na seleção antiga. Sem esta opção, o comportamento é exatamente o de antes.",
     "source_path": "src/lib/guest-ai/outbound-text.ts",
     "audience": [],
-    "content_hash": "8d261f1348e14cd647107190fcb2b3b2"
+    "content_hash": "7a845e1abf4b38adde9c0e0bd41630c9"
   },
   {
     "doc_key": "rule:OutputScanner",
@@ -11337,6 +11328,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8c908ee9d1b30dc72f99c62acbebc762"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/credential-slots.ts:0",
+    "kind": "rule",
+    "title": "Regra em credential-slots.ts",
+    "content": "UX-5 (PR 2): ESPAÇOS TIPADOS do contrato v8. Puro, sem banco nem rede.\n\nA IA escreve a frase inteira e põe um espaço no ponto exato de cada dado (\"a senha é [[valor:wifi]]\"). O código\nconfere a autoridade e coloca só o valor ali: não escreve rótulo, frase nem lista.\n\nA conferência é só ESTRUTURAL: cada item declarado tem o seu espaço, cada espaço tem o seu item, e nenhum valor\noculto ou marcador fica no texto. Relevância, tom, tamanho e estilo não são assunto deste módulo.\nOs motivos são códigos fixos, sem valores.",
+    "source_path": "src/lib/guest-ai/credential-slots.ts",
+    "audience": [],
+    "content_hash": "aee6c55aa36a9a0b1266d495a9be6a12"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/data/airbnb-thread.server.ts:0",
     "kind": "rule",
     "title": "Regra em airbnb-thread.server.ts",
@@ -12615,7 +12615,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d725f0246b17195fd1b3e0e02f24f241"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6017",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6086",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas. SÓ em memória: a cadeia as entrega ao turno para virar HASH\nna auditoria; nunca vão à auditoria da cadeia, ao prompt nem à nota corretiva.",
@@ -12624,7 +12624,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "032da41d9e620af3045acc0011e976e7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7540",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7609",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B (Fase 1): registro determinístico de unidades do turno/tentativa (`buildTurnUnitRegistry`). Presente ⇒\ntoda unidade citada no texto (qualquer estratégia) é conferida: `text_unit_unverified`, `text_unit_not_offerable`,\n`text_unit_link_mismatch`. Ausente ⇒ a checagem não roda (chamadas diretas antigas seguem iguais).",
@@ -12633,7 +12633,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d0b4356f36fab92c44529fc26b09cbc1"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8182",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8251",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "O calendário consultado pelo SISTEMA neste turno mostra noites livres e reserváveis (período pedido, datas\npróximas neste imóvel ou imóveis do portfólio). 16/11/2026, caso Pamela: sem isso, dizer ao hóspede que um\nperíodo está disponível era sempre recusado. Dizer que uma noite ocupada está livre segue barrado por\n`text_calendar_collision`.",
