@@ -451,6 +451,11 @@ export interface PropertyCalendarOccupancy {
   /** Datas (YYYY-MM-DD) em que OUTRA reserva confirmada faz check-in (virada no mesmo dia). */
   sameDayTurnovers: readonly string[];
   stay: StayTurnoverSummary | null;
+  /**
+   * M7.5.20: datas da reserva CONFIRMADA vinculada ao turno (a própria linha excluída da ocupação). Só existe com a
+   * linha confirmada lida neste imóvel e nas mesmas datas; reserva cancelada ou não lida ⇒ ausente.
+   */
+  ownConfirmedStay?: { checkin: string; checkout: string };
   mentionedDates: readonly MentionedDateSummary[];
   /** Período pedido na mensagem mais recente com datas (consulta sem estadia), avaliado neste imóvel. */
   requested?: PeriodAssessment | null;
@@ -671,7 +676,28 @@ export function buildOccupancy(
       const ownChain = covering.length > 0 && covering.every((r) => r.sameGuest);
       return { date: d, nightOccupied: covering.length > 0, otherCheckinOnDay: turnovers.includes(d), ...(ownChain ? { ownChainNight: true as const } : {}) };
     });
-  return { propertyId: opts.propertyId, today: opts.today, windowStart, windowEnd, occupiedRanges: ranges, sameDayTurnovers: turnovers, stay, mentionedDates };
+  const ownConfirmed =
+    !!stay &&
+    !!opts.excludeReservationId &&
+    rows.some(
+      (r) =>
+        r.id === opts.excludeReservationId &&
+        r.property_id === opts.propertyId &&
+        r.status === "confirmed" &&
+        r.checkin_date === stay.checkin &&
+        r.checkout_date === stay.checkout,
+    );
+  return {
+    propertyId: opts.propertyId,
+    today: opts.today,
+    windowStart,
+    windowEnd,
+    occupiedRanges: ranges,
+    sameDayTurnovers: turnovers,
+    stay,
+    ...(ownConfirmed ? { ownConfirmedStay: { checkin: stay.checkin, checkout: stay.checkout } } : {}),
+    mentionedDates,
+  };
 }
 
 /** A NOITE `date` (de `date` para o dia seguinte) está ocupada ou bloqueada? */
@@ -693,6 +719,43 @@ const DATE_MENTION = new RegExp(
 );
 /** "até o dia 21", "saída no dia 21": a última noite é a véspera. */
 const EXIT_BEFORE = /\b(ate|saida|sair|saindo|checkout|check out|check-out)\s+(o |no |na |a |em )?(dia )?$/;
+
+/** "o check-out é no dia 29", "a saída acontece no dia 29", "até a manhã do dia 29": dia de saída dito por extenso. */
+const EXIT_LINKED =
+  /\b(?:(?:saida|check.?out)\s+(?:e|sera|fica|acontece|acontecera|ocorre)\s+(?:(?:realizad|feit)[oa]\s+)?(?:no |na |em )?|ate\s+a\s+manha\s+d[oe]\s+)(?:dia )?$/;
+/** Começo de um período logo antes da data que o fecha: "26 a", "26/12 a", "26 de dezembro até o", "dia 26 ao". */
+const PERIOD_START = new RegExp(
+  String.raw`\b(\d{1,2})(?:\/(\d{1,2})(?:\/\d{2,4})?|\s+de\s+(${MONTHS.join("|")}))?\s*(?:a|ao|ate|-|–)\s*(?:o\s+)?(?:dia\s+)?$`,
+);
+/** "as noites de 26 a 29", "diárias dos dias 26 a 29": a enumeração é de NOITES, então a última também é noite. */
+const NIGHTS_ENUMERATED = /\b(?:noites?|diarias?)\s+(?:extras?\s+)?(?:d[eo]s?\s+)?(?:dias?\s+)?$/;
+
+/** O dia do mês `day` mais recente antes de `end` (até um mês). */
+function lastDayBefore(day: number, end: string): string | null {
+  for (let i = 1; i <= 31; i++) if (Number(addDays(end, -i).slice(8)) === day) return addDays(end, -i);
+  return null;
+}
+
+/** Entrada dita antes da saída na mesma oração ("entrada em 26 e o check-out é no dia 29"); horas não contam. */
+function entryBeforeExit(before: string, end: string): string | null {
+  const days = [...before.matchAll(/(?<![\d/:]|\bas )(\d{1,2})\b(?!\s*(?:h\b|hs\b|horas?\b|:|noites?\b|diarias?\b|pessoas?\b|hospedes?\b))/g)];
+  const last = days.map((m) => Number(m[1])).filter((day) => day !== Number(end.slice(8))).at(-1); // a própria saída repetida não é a entrada
+  return last ? lastDayBefore(last, end) : null;
+}
+
+/**
+ * M7.5.20: a data `end`, escrita logo depois de `before`, fecha um período "de X a Y"? Devolve a entrada (X). Sem mês
+ * em X, vale o dia mais próximo antes de Y. Enumeração de noites, datas fora de ordem ou longe demais ⇒ `null` (a data
+ * segue lida como noite).
+ */
+function periodStartBefore(before: string, end: string, today: string): string | null {
+  const m = PERIOD_START.exec(before);
+  if (!m || NIGHTS_ENUMERATED.test(before.slice(0, m.index))) return null;
+  const day = Number(m[1]);
+  const month = m[2] ? Number(m[2]) : m[3] ? MONTHS.indexOf(m[3]) + 1 : null;
+  const start = month !== null ? resolveDate(day, month, today) : lastDayBefore(day, end);
+  return start && start < end && daysBetween(start, end) <= 90 ? start : null;
+}
 
 function resolveDate(day: number, month: number | null, today: string): string | null {
   if (!Number.isInteger(day) || day < 1 || day > 31) return null;
@@ -763,36 +826,62 @@ function isGuestDateExplanation(clause: string, today: string, guestDates: Reado
  * Noites ocupadas que a resposta SUGERE reservar, selecionar ou estender (caso Gleison: "reserve incluindo a
  * diária com saída no dia 21" com outro check-in no dia 20). Só datas explícitas (dia N, N/M, N de mês) dentro da
  * janela consultada; orações que negam ou informam ocupação não contam. Sem calendário ⇒ nada a conferir.
+ *
+ * M7.5.20 (fatos de data, 25/12/2026): o dia que FECHA um período ("de 26 a 29") é a saída, nunca uma noite. Se houver
+ * outra entrada nesse dia, o que se confere são as noites do período. Noite da própria reserva confirmada nunca é de
+ * terceiro, e repetir as datas exatas de uma reserva do hóspede não é sugestão. Só relaxa: nenhuma resposta que passava
+ * passa a ser barrada por esta leitura.
  */
 export function findCalendarCollisions(
   reply: string,
   occ:
     | (Pick<PropertyCalendarOccupancy, "occupiedRanges" | "today" | "windowStart" | "windowEnd"> &
-        Partial<Pick<PropertyCalendarOccupancy, "alternatives" | "stayEdges" | "mentionedDates">>)
+        Partial<Pick<PropertyCalendarOccupancy, "alternatives" | "stayEdges" | "mentionedDates" | "ownConfirmedStay">>)
     | null
     | undefined,
 ): string[] {
   if (!occ || !reply) return [];
   const out = new Set<string>();
   const altNames = portfolioNamePatterns(occ);
+  const own = occ.ownConfirmedStay;
+  // noite de reserva consecutiva do próprio hóspede: falar dela (continuidade) não é sugerir noite de terceiro
+  const taken = (night: string) =>
+    // só o que foi consultado: fora da janela não se afirma nada (nem colisão)
+    night >= occ.windowStart &&
+    night <= occ.windowEnd &&
+    !(own && own.checkin <= night && night < own.checkout) &&
+    occ.occupiedRanges.some((r) => !r.sameGuest && r.checkin <= night && night < r.checkout);
+  const isOwnReservation = (checkin: string, checkout: string) =>
+    (own?.checkin === checkin && own.checkout === checkout) ||
+    occ.occupiedRanges.some((r) => r.ownGuest && r.checkin === checkin && r.checkout === checkout);
   for (const clause of norm(reply).split(/[.!?;\n]+/)) {
     if (!SUGGEST.test(clause) || DENIES.test(clause)) continue;
     // a oração fala de OUTRA acomodação do portfólio (consultada e livre): não é o calendário deste imóvel
     if (altNames.some((re) => re.test(clause))) continue;
     // M7.5.20: explicação da mecânica das noites com as datas da PRÓPRIA hóspede (verbo subordinado, sem compromisso)
     if (isGuestDateExplanation(clause, occ.today, new Set((occ.mentionedDates ?? []).map((d) => d.date)))) continue;
+    let hits: string[] = [];
     for (const m of clause.matchAll(DATE_MENTION)) {
       const day = Number(m[1] ?? m[3] ?? m[5]);
       const monthRaw = m[2] ?? m[4] ?? (m[6] ? String(MONTHS.indexOf(m[6]) + 1) : null);
       const date = resolveDate(day, monthRaw ? Number(monthRaw) : null, occ.today);
       if (!date) continue;
-      const before = clause.slice(Math.max(0, (m.index ?? 0) - 30), m.index ?? 0);
-      const night = EXIT_BEFORE.test(before) ? addDays(date, -1) : date;
-      // só o que foi consultado: fora da janela não se afirma nada (nem colisão)
-      if (night < occ.windowStart || night > occ.windowEnd) continue;
-      // noite de reserva consecutiva do próprio hóspede: falar dela (continuidade) não é sugerir noite de terceiro
-      if (occ.occupiedRanges.some((r) => !r.sameGuest && r.checkin <= night && night < r.checkout)) out.add(night);
+      const before = clause.slice(0, m.index ?? 0);
+      const start = periodStartBefore(before, date, occ.today);
+      if (start && isOwnReservation(start, date)) {
+        hits = hits.filter((h) => h !== start); // "26/12 a 29/12": a entrada já lida faz parte da mesma citação
+        continue;
+      }
+      if (EXIT_BEFORE.test(before)) {
+        const last = addDays(date, -1);
+        if (taken(last)) hits.push(last);
+      } else if (taken(date)) {
+        const isExit = start !== null || EXIT_LINKED.test(before);
+        if (!isExit) hits.push(date);
+        else for (let d = start ?? entryBeforeExit(before, date) ?? addDays(date, -1); d < date; d = addDays(d, 1)) if (taken(d)) hits.push(d);
+      }
     }
+    for (const h of hits) out.add(h);
   }
   return [...out].sort();
 }

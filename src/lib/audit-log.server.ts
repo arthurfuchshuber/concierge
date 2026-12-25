@@ -20,6 +20,8 @@
 export type AuditRow = {
   action: string;
   user_id: string | null;
+  // E-mail de quem agiu, quando a sessão informa (painel do administrador).
+  user_email?: string | null;
   /** Tabela afetada (vira `entity_type`). */
   table_name?: string | null;
   /** Id do registro afetado (vira `entity_id`). */
@@ -41,6 +43,7 @@ export function toAuditLogInsert(row: AuditRow) {
   return {
     action: row.action,
     user_id: row.user_id,
+    ...(row.user_email != null ? { user_email: row.user_email } : {}),
     entity_type: row.table_name ?? null,
     entity_id: row.record_id ?? null,
     metadata,

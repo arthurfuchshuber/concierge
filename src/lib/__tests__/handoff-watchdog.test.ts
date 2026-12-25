@@ -23,6 +23,16 @@ describe("vigia de encaminhamentos · decisão", () => {
     expect(planWatchdog([row("a", 40, { handoff_reminded_at: ago(25), handoff_escalated_at: ago(1) })], new Set(), NOW, cfg)).toEqual([]);
     expect(planWatchdog([row("a", 40, { handoff_reminded_at: ago(25) })], new Set(), NOW, cfg)).toEqual([{ id: "a", stage: "escalate" }]);
   });
+  it("M7.5.27 etapa 1: marca de encaminhamento ANTERIOR não vale para o atual", () => {
+    // encaminhado há 12 min; a marca de lembrete é de 3 h atrás (outro encaminhamento) ⇒ lembra
+    expect(planWatchdog([row("a", 12, { handoff_reminded_at: ago(180) })], new Set(), NOW, cfg)).toEqual([{ id: "a", stage: "remind" }]);
+    // encaminhado há 40 min; lembrete e escalonamento antigos ⇒ escalona
+    expect(planWatchdog([row("a", 40, { handoff_reminded_at: ago(300), handoff_escalated_at: ago(290) })], new Set(), NOW, cfg)).toEqual([{ id: "a", stage: "escalate" }]);
+    // marca DEPOIS do encaminhamento continua valendo (sem repetir aviso)
+    expect(planWatchdog([row("a", 40, { handoff_reminded_at: ago(25), handoff_escalated_at: ago(5) })], new Set(), NOW, cfg)).toEqual([]);
+    // marca exatamente no instante do encaminhamento vale
+    expect(planWatchdog([row("a", 12, { handoff_reminded_at: ago(12) })], new Set(), NOW, cfg)).toEqual([]);
+  });
   it("conversa respondida, assumida ou fora de needs_human não é cobrada", () => {
     expect(planWatchdog([row("a", 40)], new Set(["a"]), NOW, cfg)).toEqual([]);
     expect(planWatchdog([row("a", 40, { status: "assigned" })], new Set(), NOW, cfg)).toEqual([]);

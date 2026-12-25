@@ -31,8 +31,11 @@
  * Dossiê, orientações do anfitrião e precedentes (sem repositório governado), autorização de entrada
  * antecipada e saída tardia (B2.4: entry-permission; D13 NÃO é usada como autorização de entrada).
  *
- * Não é instalado em lugar nenhum: o padrão de produção do Orchestrator continua `NO_COMPOSER`.
+ * Caminho de produção do turno: `turn/generate.server.ts` → `runTurnChain` (turn-chain.ts) → `composeTurnPrompt`, que
+ * monta o contexto e retém o par de procedimento de chegada inseguro. Só o Orchestrator antigo mantém `NO_COMPOSER`
+ * como padrão.
  */
+import { ARRIVAL_PROCEDURE_ROW, arrivalProcedurePairProblem } from "@/lib/arrival-procedure";
 import { catalogFact } from "@/lib/guest-ai/credential-catalog";
 import { reservationLinksFactValue } from "@/lib/guest-ai/reservation-relation";
 import { reservationAlterationFactValue } from "@/lib/guest-ai/reservation-alteration";
@@ -761,9 +764,12 @@ function dossierItem(d: PropertyDossier, ref: string, guarded: Guarded, ids: Set
     disponibilidade: availability,
     capacidade: { hospedes: cap("guests"), quartos: cap("bedrooms"), camas: cap("beds"), banheiros: cap("bathrooms") },
     entradas: d.entries.map((e) => {
-      const out: Record<string, unknown> = { id: id(e.id), rotulo: g(e.label), valor: g(e.value), tipo: e.kind, fonte: e.source, temporal: e.temporal };
+      // M7.1-CREDS-01: procedimento de chegada com segredo no par valor+nota (dado antigo ou gravação alternativa) não chega ao modelo
+      const held = ARRIVAL_PROCEDURE_ROW.test(e.id) && arrivalProcedurePairProblem(e.value, e.note) !== null;
+      const out: Record<string, unknown> = { id: id(e.id), rotulo: g(e.label), valor: held ? null : g(e.value), tipo: e.kind, fonte: e.source, temporal: e.temporal };
+      if (held) out["retido_por_seguranca"] = true;
       if (e.observedAt) out["data"] = e.observedAt;
-      if (e.note) out["nota_do_anfitriao"] = g(e.note);
+      if (e.note && !held) out["nota_do_anfitriao"] = g(e.note);
       if (e.alsoIn.length) out["tambem_em"] = [...e.alsoIn];
       return out;
     }),
