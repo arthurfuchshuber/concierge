@@ -12,9 +12,45 @@ import { buildGuestContext } from "@/lib/guest-ai/context/builder.server";
 import { searchWeb } from "@/lib/guest-ai/tools/web-search";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
-import { FakeDb } from "./helpers/fake-db";
 import { IDS, makeDb } from "./helpers/fixtures";
 import { CONV, MSG, TEST_GUARD, conversationContext, row } from "./helpers/b21-fixtures";
+
+
+/** Banco falso local (eq, neq, gt, gte, lte, not-is-null, order, limit) que registra cada consulta e só devolve as colunas pedidas. */
+type DbRow = Record<string, unknown>;
+class FakeDb {
+  calls: Array<{ table: string; columns: string }> = [];
+  failTables = new Set<string>();
+  constructor(private tables: Record<string, DbRow[]>) {}
+  from(table: string) {
+    const call = { table, columns: "" };
+    const filters: Array<(r: DbRow) => boolean> = [];
+    let lim = Infinity;
+    let order: { col: string; asc: boolean } | null = null;
+    const str = (v: unknown) => String(v);
+    const run = () => {
+      this.calls.push(call);
+      if (this.failTables.has(table)) return { data: null, error: { message: "x" } };
+      let rows = (this.tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+      if (order) rows = [...rows].sort((a, b) => (str(a[order!.col]) < str(b[order!.col]) ? -1 : 1) * (order!.asc ? 1 : -1));
+      const wanted = call.columns.split(",").map((c) => c.trim()).filter(Boolean);
+      return { data: rows.slice(0, lim).map((r) => Object.fromEntries(wanted.map((c) => [c, r[c] ?? null]))), error: null };
+    };
+    const q: Record<string, unknown> = {
+      select: (c: string) => ((call.columns = c), q),
+      eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), q),
+      neq: (k: string, v: unknown) => (filters.push((r) => r[k] !== v), q),
+      gt: (k: string, v: unknown) => (filters.push((r) => r[k] != null && str(r[k]) > str(v)), q),
+      gte: (k: string, v: unknown) => (filters.push((r) => r[k] != null && str(r[k]) >= str(v)), q),
+      lte: (k: string, v: unknown) => (filters.push((r) => r[k] != null && str(r[k]) <= str(v)), q),
+      not: (k: string, op: string, v: unknown) => (filters.push((r) => (op === "is" && v === null ? r[k] != null : false)), q),
+      order: (k: string, o?: { ascending?: boolean }) => ((order = { col: k, asc: o?.ascending !== false }), q),
+      limit: (n: number) => ((lim = n), q),
+      then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve(run()).then(res, rej),
+    };
+    return q;
+  }
+}
 
 const TZ = "America/Sao_Paulo";
 const NOW = "2026-12-25T21:49:00Z"; // 18:49 em Brasília
