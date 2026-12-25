@@ -18,7 +18,12 @@ import {
   T1,
   portfolioTables,
 } from "@/lib/guest-ai/__tests__/helpers/b22-portfolio";
-import { readAssistantDossier, SECTION_MAX_CHARS } from "../dossier-reader.server";
+import {
+  readAssistantDossier,
+  renderAssistantDossier,
+  SECTION_MAX_CHARS,
+  TOTAL_MAX_CHARS,
+} from "../dossier-reader.server";
 import { buildReadOnlyAssistantTools, DOSSIER_SAFE_COLUMNS } from "../tools-readonly.server";
 import type { AssistantToolContext } from "../tools.server";
 
@@ -31,6 +36,8 @@ const ALL = [
   "manuais",
   "regras_de_reserva",
   "precos_do_anuncio",
+  "divergencias",
+  "cadastro",
 ];
 const OWNER_ONLY = [
   "property_faqs",
@@ -142,6 +149,7 @@ async function consult(
     id?: string;
     secoes?: string[] | null;
     itens?: string[] | null;
+    continuar?: string | null;
     t?: Record<string, Row[]>;
     hidden?: string[];
     fail?: string[];
@@ -158,6 +166,7 @@ async function consult(
     propertyId: o.id ?? P1,
     secoes: o.secoes === undefined ? ALL : o.secoes,
     itens: o.itens ?? null,
+    continuar_em: o.continuar ?? null,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   })) as any;
   return { out, selects, text: JSON.stringify(out) };
@@ -217,6 +226,10 @@ describe("consultar_dossie", () => {
       ["contatos de emergência", "nao_visivel"],
     ]);
     expect(out.secoes.anuncio.estado).toBe("lido");
+    expect(out.secoes.campos_do_dossie.estado).toBe("lido_em_parte");
+    expect(out.secoes.campos_do_dossie.aviso).toContain(
+      "checklist de saída, contatos de emergência",
+    );
   });
 
   it("titular sem nada cadastrado: vazio", async () => {
@@ -254,29 +267,145 @@ describe("consultar_dossie", () => {
     expect(text).not.toContain("PRIVADO-P1");
   });
 
-  it("seção grande: itens inteiros, o que ficou de fora é dito e pode ser lido por id", async () => {
+  it("campos do Dossiê: fonte que falhou nunca vira vazio", async () => {
+    const some = await consult({ fail: ["property_playbook_entries"] });
+    expect(some.out.secoes.campos_do_dossie.estado).toBe("lido_em_parte");
+    expect(some.out.secoes.campos_do_dossie.aviso).toContain("campos preenchidos no Dossiê");
+    const read = await readAssistantDossier({
+      db: fakeDb(tables(), { fail: ["property_playbook_entries"] }).db,
+      userId: T1,
+      propertyId: P1,
+      cadastroColumns: ["id"],
+      now: new Date(),
+    });
+    if (!read.ok) throw new Error(read.reason);
+    const empty = { ...read.data, internal: [], dossier: { ...read.data.dossier, entries: [] } };
+    const state = (sources: object) =>
+      (
+        renderAssistantDossier(
+          { ...empty, sources: { ...empty.sources, ...sources } },
+          ["campos_do_dossie"],
+          null,
+        ) as { secoes: Record<string, { estado: string }> }
+      ).secoes.campos_do_dossie.estado;
+    expect(state({})).toBe("nao_lido");
+    expect(state({ entries: "vazio", checkout: "nao_visivel" })).toBe("nao_visivel");
+    expect(state({ entries: "vazio" })).toBe("vazio");
+  });
+
+  it("mais de um anúncio no imóvel: nenhum é escolhido", async () => {
     const t = tables();
-    const long = (i: number) => `Fato ${i} ` + "texto ".repeat(700);
+    const row = t["property_listing_raw_data"]!.find((r) => r["property_id"] === P1)!;
+    t["property_listing_raw_data"] = [...t["property_listing_raw_data"]!, { ...row, id: "outro" }];
+    const { out, text } = await consult({ t });
+    for (const k of ["anuncio", "avaliacoes", "regras_de_reserva", "precos_do_anuncio"]) {
+      expect(out.secoes[k].estado).toBe("ambiguo");
+      expect(Object.keys(out.secoes[k])).toEqual(["estado", "aviso"]);
+    }
+    expect(out.anuncio_ambiguo).toContain("mais de um anúncio");
+    expect(out.anuncio_sincronizado_em).toBeNull();
+    expect(text).not.toContain("REGRA-LISTING-P1");
+    expect(text).not.toContain("Ótima estadia P1");
+  });
+
+  /** Fatos grandes em todas as seções de texto do anúncio. */
+  function heavy(contents: string[]) {
+    const t = tables();
     const row = t["property_listing_raw_data"]!.find((r) => r["property_id"] === P1)!;
     row["normalized"] = {
       ...(row["normalized"] as Row),
-      facts: Array.from({ length: 6 }, (_, i) => ({
+      facts: contents.map((content, i) => ({
         key: `extra_teste_${i}`,
         title: `Teste ${i}`,
-        content: long(i),
+        content,
       })),
     };
+    return t;
+  }
+  async function walk(
+    o: Parameters<typeof consult>[0] & { t: Record<string, Row[]> },
+    section: string,
+  ) {
+    const read: Row[] = [];
+    let continuar: string | null = null;
+    for (let n = 0; n < 60; n += 1) {
+      const { out, text } = await consult({ ...o, secoes: [section], continuar });
+      expect(text.length).toBeLessThanOrEqual(TOTAL_MAX_CHARS);
+      read.push(...out.secoes[section].itens);
+      continuar = out.secoes[section].continuar_em ?? null;
+      if (!continuar) return read;
+    }
+    throw new Error("a leitura não terminou");
+  }
+
+  it("seção grande: o que ficou de fora é dito, e `continuar_em` lê tudo, uma vez só", async () => {
+    const t = heavy(Array.from({ length: 40 }, (_, i) => `Fato ${i} ` + "texto ".repeat(400)));
     const { out } = await consult({ t, secoes: ["anuncio"] });
     const s = out.secoes.anuncio;
     expect(s.secao_incompleta).toBe(true);
-    expect(JSON.stringify(s.itens).length).toBeLessThan(SECTION_MAX_CHARS + 1000);
+    expect(JSON.stringify(s).length).toBeLessThanOrEqual(SECTION_MAX_CHARS);
+    const read = await walk({ t }, "anuncio");
+    const total = out.secoes_disponiveis.find((x: Row) => x["secao"] === "anuncio").itens;
+    expect(read).toHaveLength(total);
+    expect(new Set(read.map((i) => i["id"])).size).toBe(total);
     const missing = s.itens_nao_mostrados.find((x: Row) => String(x["id"]).includes("extra_teste"));
     const again = await consult({ t, secoes: ["anuncio"], itens: [missing.id] });
     expect(again.out.secoes.anuncio.itens).toHaveLength(1);
     expect(again.out.secoes.anuncio.itens[0]).toMatchObject({ id: missing.id });
-    expect(again.out.secoes.anuncio.itens[0].valor.length).toBeGreaterThan(4000);
-    const total = out.secoes_disponiveis.find((x: Row) => x["secao"] === "anuncio").itens;
-    expect(s.itens.length + s.itens_nao_mostrados.length).toBe(total);
+  });
+
+  it("item maior que o teto sai em partes numeradas, sem perder nada", async () => {
+    const big = Array.from({ length: 4_000 }, (_, i) => `linha ${i}`).join("\n");
+    const t = heavy(["curto", big]);
+    const id = ((await walk({ t }, "anuncio")).find((i) => i["parte"]) as Row)["id"] as string;
+    const parts = await walk({ t, itens: [id] }, "anuncio");
+    expect(parts.length).toBeGreaterThan(5);
+    expect(parts.map((p) => p["parte"])).toEqual(
+      parts.map((_, i) => `${i + 1} de ${parts.length}`),
+    );
+    expect(parts.map((p) => p["valor"]).join("")).toContain(big);
+  });
+
+  it("teto TOTAL, com todas as seções, índice e divergências cheios", async () => {
+    const t = heavy(Array.from({ length: 900 }, (_, i) => `Fato ${i} ` + "texto\n".repeat(200)));
+    const prop = t["properties"]!.find((r) => r["id"] === P1)!;
+    prop["house_rules"] = "Regra longa. ".repeat(5_000);
+    t["property_faqs"] = Array.from({ length: 300 }, (_, i) => ({
+      ...t["property_faqs"]![0],
+      property_id: P1,
+      id: `faq-${i}`,
+      question: `Pergunta ${i} ` + "x".repeat(300),
+      answer: `${i} ` + `resposta ${i} `.repeat(200),
+    }));
+    const { out, text } = await consult({ t });
+    expect(text.length).toBeLessThanOrEqual(TOTAL_MAX_CHARS);
+    for (const k of ALL) expect(out.secoes[k].estado).not.toBe("vazio");
+    for (const k of ["anuncio", "perguntas_frequentes"]) {
+      expect(out.secoes[k].continuar_em).toBeTruthy();
+      expect(out.secoes[k].outros_itens_nao_mostrados).toBeGreaterThan(0);
+    }
+    expect(out.dossie.house_rules).toContain('secoes=["cadastro"]');
+    const rules = await walk({ t, itens: ["house_rules"] }, "cadastro");
+    expect(rules.map((p) => p["valor"]).join("")).toBe(prop["house_rules"]);
+  });
+
+  it("divergências que não cabem no resumo são lidas na seção própria; continuação inválida é recusada", async () => {
+    const read = await readAssistantDossier({
+      db: fakeDb(tables()).db,
+      userId: T1,
+      propertyId: P1,
+      cadastroColumns: ["id"],
+      now: new Date(),
+    });
+    if (!read.ok) throw new Error(read.reason);
+    const conflicts = Array.from({ length: 50 }, (_, i) => `divergência ${i} ` + "y".repeat(100));
+    const data = { ...read.data, dossier: { ...read.data.dossier, conflicts } };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const out = renderAssistantDossier(data, ["divergencias"], null) as any;
+    expect(out.divergencias_entre_fontes.length).toBeLessThan(50);
+    expect(out.outras_divergencias).toContain("divergencias");
+    expect(out.secoes.divergencias.itens).toHaveLength(50);
+    expect((await consult({ continuar: "senhas#0" })).out).toHaveProperty("erro");
   });
 });
 
