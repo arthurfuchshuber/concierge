@@ -50,6 +50,7 @@ import { normalizeToolResult } from "@/lib/assistant/tool-errors";
 
 /** Retomada pedida para uma pergunta que não existe, não é desta pessoa ou não é desta conversa. */
 const RESUME_UNREAD = "Não consegui conferir esta pergunta agora. Tente de novo em alguns segundos.";
+const RESUME_OTHER_ACCOUNT = "Não consigo continuar essa pergunta com o acesso que você tem agora. Pode mandar de novo?";
 const RESUME_NOT_FOUND = "Não encontrei essa pergunta para continuar. Pode mandar de novo?";
 
 type AnyClient = { from: (t: string) => any };
@@ -137,7 +138,7 @@ export async function runAssistantTurn(params: {
   const trace = new TurnTrace();
   const db = params.supabase as unknown as AnyClient;
   // F6: conta do turno, para marcar as mensagens novas e delimitar o que pode ser relembrado.
-  const { memoryAccount, accountStamp, countStored, visibleHistory, memoryBlock, buildMemoryTool } = await import(
+  const { memoryAccount, accountStamp, recallable, countStored, visibleHistory, memoryBlock, buildMemoryTool } = await import(
     "@/lib/assistant/conversation-memory"
   );
   const account = memoryAccount(db, userId);
@@ -201,6 +202,10 @@ export async function runAssistantTurn(params: {
     if (stored.answer) return stored.answer;
     // Sem saber se a resposta existe, ou sem posse confirmada, não roda de novo: seria pagar a mesma pergunta duas vezes.
     if (stored.unread) throw new Error(RESUME_UNREAD);
+    // F6: a pergunta só continua na conta em que foi feita (sem marca, só no vínculo único), antes da posse e do modelo.
+    const current = await account;
+    if (!current) throw new Error(RESUME_UNREAD);
+    if (!recallable(stored.meta, current)) throw new Error(RESUME_OTHER_ACCOUNT);
     const taken = await TurnLease.take(db, { id: resumeId, userId, meta: stored.meta });
     if (taken === "alive") throw new TurnTakenError();
     if (taken === "unknown") throw new Error(RESUME_UNREAD);
