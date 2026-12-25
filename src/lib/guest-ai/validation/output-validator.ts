@@ -163,11 +163,12 @@ export function validateDecision(input: ValidationInput): ValidationReport {
     d.handoff.needed && changeKinds !== null && changeKinds.length > 0 && changeKinds.every((k) => k === "team_relay");
   if (sig.formalChangeRequests.length > 0 && d.commitments.length > 0 && !onlyTeamRelay) add("formal_change_commitment");
 
-  // 7) B2.1 — marco de hospitalidade: coerente com a intenção e provado por fala do hóspede ainda sem resposta
+  // 7) B2.1 — marco de hospitalidade: provado por fala do hóspede ainda sem resposta. A SAÍDA também exige a intenção
+  //    correspondente. A entrada não (M7.5.39): quem já entrou pergunta do wifi ou relata a falta de água, e o assunto
+  //    da mensagem não desfaz o fato. Trecho literal, reserva, fase e card seguem na política.
   const m = sig.hospitalityMilestone;
   if (m) {
-    const needed = m.kind === "checkin_confirmed" ? "arrival_confirmation" : "departure_confirmation";
-    if (!sig.intents.includes(needed)) add("milestone_inconsistent");
+    if (m.kind === "checkout_confirmed" && !sig.intents.includes("departure_confirmation")) add("milestone_inconsistent");
     const allGuest = m.evidence.every((id) => GUEST_REF.test(id) && !!sourceIds && sourceIds.has(id));
     const latest = currentGuestRef(sourceIds);
     const proven = input.history ? currentGuestEvidence(input.history, m.evidence).code === null : !!latest && m.evidence.includes(latest);

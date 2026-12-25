@@ -142,8 +142,10 @@ describe("B2.1 · validador — marcos de hospitalidade (§9)", () => {
     expect(blocks(milestone("checkin_confirmed", ["hist:guest:h3"], ["arrival_confirmation"]))).toEqual([]);
     expect(blocks(milestone("checkout_confirmed", ["hist:guest:h1", "hist:guest:h3"], ["departure_confirmation", "problem_report"]))).toEqual([]);
   });
-  it("marco sem a intenção correspondente ⇒ milestone_inconsistent", () => {
-    expect(blocks(milestone("checkin_confirmed", ["hist:guest:h3"], ["informational_query"]))).toContain("milestone_inconsistent");
+  it("M7.5.39: a entrada vale com qualquer assunto; a saída segue exigindo a intenção correspondente", () => {
+    for (const intent of ["informational_query", "problem_report", "operational_request", "other"])
+      expect(blocks(milestone("checkin_confirmed", ["hist:guest:h3"], [intent])), intent).not.toContain("milestone_inconsistent");
+    expect(blocks(milestone("checkout_confirmed", ["hist:guest:h3"], ["informational_query"]))).toContain("milestone_inconsistent");
     expect(blocks(milestone("checkout_confirmed", ["hist:guest:h3"], ["arrival_confirmation"]))).toContain("milestone_inconsistent");
   });
   it.each([
