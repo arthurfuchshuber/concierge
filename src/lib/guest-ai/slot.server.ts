@@ -361,12 +361,15 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     // outra execução gerou esta mensagem e cuida da entrega; só cai na contingência se ela falhou ou não terminou
     if (r?.status === "exists" && ["available", "no_suggestion", "superseded"].includes(String(r.state))) return SILENT;
     if (r?.status !== "stored" || !r.result) return await failed(replyFailureCause(r));
+    // M7.5.17: a urgência alta que a própria IA declarou neste turno não se perde quando a resposta dela cai
+    const declaredUrgency =
+      r.result.handoffNeeded === true && r.result.handoffUrgency === "high" ? "high" : CONTINGENCY_URGENCY;
     // a geração foi gravada como falha (prazo, erro do modelo): mesma contingência, o hóspede não fica mudo
     if (r.state === "generation_failed")
-      return await failed(replyFailureCause(r), r.result.handoffNeeded === true && r.result.handoffUrgency === "high" ? "high" : CONTINGENCY_URGENCY);
+      return await failed(replyFailureCause(r), declaredUrgency);
     // M7.5.30: declaração ilegível não conta como "sem exceção"
     if (!validDeclaration((r.result as { formalChangeRequests?: unknown }).formalChangeRequests))
-      return await failed("technical");
+      return await failed("technical", declaredUrgency);
     const res = r.result as {
       text: string | null;
       handoffNeeded: boolean;
@@ -560,7 +563,7 @@ function validDeclaration(v: unknown): v is string[] {
 /**
  * Pergunta comercial ou de disponibilidade (datas, vaga, valor, reserva, mínimo de noites): numa falha técnica NÃO
  * recebe o aviso de contingência (soa como SAC e não responde nada a quem quer reservar). Vai só para a equipe,
- * com urgência alta (diretiva de 12/11/2026, caso Tais).
+ * (diretiva de 12/11/2026, caso Tais; urgência: ver `CONTINGENCY_URGENCY`).
  */
 export const COMMERCIAL_QUESTION =
   /\b(disponib\w*|disponive\w*|vagas?|livres?|lotad\w*|ocupad\w*|reserv\w*|valor(es)?|preco|precos|quanto (custa|fica|sai|e)|diarias?|(\d{1,2}|uma|duas|tres|quatro|cinco) noites?|noites? (livres?|disponive\w*|a mais|extras?)|desconto|promoc\w*|minimo|datas?|dias? \d{1,2}|\d{1,2}\/\d{1,2}|\d{1,2} (a|ao|ate) \d{1,2}|de \d{1,2} a \d{1,2})\b/;
@@ -577,7 +580,7 @@ export function isCommercialQuestion(texts: readonly string[]): boolean {
 /**
  * Contingência de tempo (12/11/2026, caso Gilmar: "não consigo acesso a senha wifi" ficou sem resposta porque a
  * geração estourou e o fallback só tratava pedidos de horário). Mensagem com conteúdo nunca fica sem dono: a
- * conversa sobe para a equipe com urgência alta. REVISADO em 14/11/2026 (auditoria): o aviso fixo ("já acionei
+ * conversa sobe para a equipe (urgência: ver `CONTINGENCY_URGENCY`). REVISADO em 14/11/2026 (auditoria): o aviso fixo ("já acionei
  * nossa equipe") foi REMOVIDO — soa a SAC, é voz passiva de protocolo e contraria o roteiro ("encaminhamento 100%
  * silencioso"). O hóspede não recebe texto pré-fabricado; a equipe é avisada nos bastidores.
  */

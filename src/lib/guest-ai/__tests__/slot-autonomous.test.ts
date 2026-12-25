@@ -130,6 +130,13 @@ describe("slot autônomo · projeção da cadeia para o canal", () => {
       // o código não infere risco pelas palavras do hóspede
       expect(await u({}, "Tem cheiro de gás aqui, o que eu faço?")).toBe("normal");
     });
+    it("declaração ilegível também mantém a urgência alta que a IA declarou", async () => {
+      const u = (extra: Record<string, unknown>) => run(stored("available", { text: "Oi", formalChangeRequests: "x", ...extra }));
+      const base = { reply: "", handoff: true, handoffReason: contingencyReason("technical", false), replyFailed: true };
+      expect(await u({ handoffNeeded: true, handoffUrgency: "high" })).toEqual({ ...base, handoffUrgency: "high" });
+      expect(await u({ handoffNeeded: true, handoffUrgency: "normal" })).toEqual({ ...base, handoffUrgency: "normal" });
+      expect(await u({})).toEqual({ ...base, handoffUrgency: "normal" });
+    });
     it("todas as frases seguem reconhecidas: mesma fila de falhas, um aviso só, falha técnica no relatório", () => {
       const all = [...CONTINGENCY_REASONS];
       expect(all).toHaveLength(10);
