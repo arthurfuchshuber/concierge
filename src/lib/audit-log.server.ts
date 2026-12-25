@@ -14,7 +14,7 @@
  * pela sessão da pessoa. `user_id` vem sempre do servidor (`context.userId`), nunca do navegador.
  *
  * Melhor esforço: nunca lança nem aborta a ação do usuário. Falha vira `console.warn` estruturado (etiqueta,
- * ação, tabela e id do registro; nunca o conteúdo).
+ * ação, tabela, id do registro e código do erro; nunca o conteúdo nem a mensagem do banco, que pode citá-lo).
  */
 
 export type AuditRow = {
@@ -32,7 +32,7 @@ export type AuditRow = {
   metadata?: Record<string, unknown> | null;
 };
 
-type InsertResult = { error: { message?: string } | null } | null | undefined;
+type InsertResult = { error: { code?: string; message?: string } | null } | null | undefined;
 type AuditClient = { from: (t: string) => { insert: (row: unknown) => PromiseLike<InsertResult> } };
 
 /** Traduz o formato de chamada para as colunas reais de `audit_logs`. */
@@ -73,7 +73,7 @@ export async function writeAuditLog(
     if (res?.error) {
       console.warn(`[${tag}] falha ao registrar auditoria`, {
         ...where,
-        error: res.error.message ?? "erro",
+        error: res.error.code ?? "sem_codigo",
       });
       return false;
     }
@@ -81,7 +81,7 @@ export async function writeAuditLog(
   } catch (err) {
     console.warn(`[${tag}] falha ao registrar auditoria`, {
       ...where,
-      error: err instanceof Error ? err.message : String(err),
+      error: err instanceof Error ? err.name : "erro",
     });
     return false;
   }
