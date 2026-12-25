@@ -345,9 +345,7 @@ export type InstructResponse = {
  * escolhidos: quem pode aprovar (dono, admin, `ai_train`) ativa na hora; os demais mandam para Aprendizados.
  * Instrução sobre algo físico dada aqui não passa por outro filtro além dessa aprovação (25/11/2026).
  */
-export const instructAi = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
+export const parseInstructAi = (d: unknown) =>
     z
       .object({
         conversationId: uuid,
@@ -357,9 +355,14 @@ export const instructAi = createServerFn({ method: "POST" })
         /** Situação regional: aplicar também às conversas afetadas. */
         alsoConversationIds: z.array(uuid).max(50).default([]),
       })
-      .parse(d),
-  )
-  .handler(async ({ data, context }): Promise<InstructResponse> => {
+      .parse(d);
+export const instructAi = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(parseInstructAi)
+  .handler(async ({ data, context }) => runInstructAi(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (25/12/2026) chamar a MESMA rotina da tela. */
+export const runInstructAi = createServerOnlyFn(async (data: ReturnType<typeof parseInstructAi>, context: ScreenContext): Promise<InstructResponse> => {
     const { supabase, userId } = context;
     const { prop } = await convOf(supabase, data.conversationId);
     await requireRespond(supabase, userId, data.conversationId);
@@ -393,6 +396,7 @@ export const instructAi = createServerFn({ method: "POST" })
       const { canApprove } = await import("@/lib/guest-ai-learning/silent.server");
       const approve = await canApprove(db, userId, prop.owner_id);
       const { proposeLearningCandidate } = await import("@/lib/guest-ai-learning.server");
+      const { reviewLearningEntry } = await import("@/lib/guest-ai-learning/review-rpc.server");
       const ids = data.propertyIds.length ? data.propertyIds : [prop.id];
       const { data: owned } = await db.from("properties").select("id").in("id", ids).eq("owner_id", prop.owner_id);
       for (const row of (owned ?? []) as Array<{ id: string }>) {
@@ -404,9 +408,13 @@ export const instructAi = createServerFn({ method: "POST" })
         });
         if (!res.ok || !res.id) continue;
         if (approve) {
-          const { error } = await supabase.rpc("guest_ai_learning_review", { p_id: res.id, p_action: "approve", p_note: "Instrução da equipe (Instruir a IA)" });
-          if (!error) learned += 1;
-          else learnPending = true;
+          try {
+            await reviewLearningEntry(context, { id: res.id, action: "approve", note: "Instrução da equipe (Instruir a IA)" });
+            learned += 1;
+          } catch {
+            /* silent — the instruction stays in the approval queue */
+            learnPending = true;
+          }
         } else learnPending = true;
       }
     }
@@ -417,7 +425,7 @@ export const instructAi = createServerFn({ method: "POST" })
     if (learned) parts.push(learned === 1 ? "Aprendizado ativo." : `Aprendizado ativo em ${learned} imóveis.`);
     if (learnPending) parts.push("Aprendizado enviado para aprovação em Aprendizados.");
     return { sent, skipped, failed, learned, learnPending, message: parts.join(" ") || "Instrução registrada." };
-  });
+});
 
 // ─────────────────────────── Situação regional ───────────────────────────
 
@@ -829,24 +837,26 @@ async function learningOrigins(rows: Array<Row>): Promise<Map<string, { text: st
 }
 
 /** Aprovar · Só Desta Vez (recusa pontual) · Desfazer (revoga também as cópias nos outros imóveis). Permissão conferida no servidor. */
+export const parseReviewLearning = (d: unknown) => z.object({ id: uuid, action: z.enum(["approve", "reject", "revoke"]) }).parse(d);
 export const reviewLearning = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: uuid, action: z.enum(["approve", "reject", "revoke"]) }).parse(d))
-  .handler(async ({ data, context }): Promise<{ status: string }> => {
+  .inputValidator(parseReviewLearning)
+  .handler(async ({ data, context }) => runReviewLearning(data, context));
+
+/** Corpo da função acima, fora do server function para a API do ConciergeIA (25/12/2026) chamar a MESMA rotina da tela. */
+export const runReviewLearning = createServerOnlyFn(async (data: ReturnType<typeof parseReviewLearning>, context: ScreenContext): Promise<{ status: string }> => {
     const { decideLearning } = await import("@/lib/guest-ai-learning/silent.server");
+    const { reviewLearningEntry } = await import("@/lib/guest-ai-learning/review-rpc.server");
     try {
-      const status = await decideLearning({ entryId: data.id, userId: context.userId, action: data.action }, async (action) => {
-        const note = action === "reject" ? "Só desta vez" : "Aprovado em Aprendizados";
-        const { data: st, error } = await context.supabase.rpc("guest_ai_learning_review", { p_id: data.id, p_action: action, p_note: note });
-        if (error) throw new Error(String(error.message ?? ""));
-        return String(st);
-      });
+      const status = await decideLearning({ entryId: data.id, userId: context.userId, action: data.action }, (action) =>
+        reviewLearningEntry(context, { id: data.id, action, note: action === "reject" ? "Só desta vez" : "Aprovado em Aprendizados" }),
+      );
       return { status };
     } catch (e) {
       const m = e instanceof Error ? e.message : "";
       throw new Error(m.includes("not_authorized") ? "Só o titular ou quem treina a IA pode decidir aprendizados." : "Não foi possível concluir.");
     }
-  });
+});
 
 /** Editar o texto de um aprendizado ainda pendente (mesma permissão de aprovar). */
 export const parseEditLearning = (d: unknown) => z.object({ id: uuid, statement: z.string().trim().min(15).max(400) }).parse(d);
