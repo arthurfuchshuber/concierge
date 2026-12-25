@@ -183,7 +183,7 @@ export function LandingDesktop() {
             </a>
           </div>
 
-          <div style={{ marginTop: "80px", width: "100%" }}>
+          <div style={{ marginTop: "80px", width: "100%", padding: "0 16px", boxSizing: "border-box" }}>
             <div
               style={{
                 position: "relative",

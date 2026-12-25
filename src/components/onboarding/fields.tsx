@@ -2,6 +2,7 @@ import * as React from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { InfoTip } from "@/components/ds/InfoTitle";
 
 /**
@@ -104,27 +105,14 @@ export function SelectField({
   return (
     <div className={cn(BOX, "border-foreground/[0.12]", className)}>
       {Icon ? <Icon className="size-[17px] shrink-0 text-[var(--faint)]" aria-hidden /> : null}
-      <select
+      <SearchableSelect
         value={value}
         aria-label={name}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn(
-          "h-full w-full min-w-0 cursor-pointer appearance-none bg-transparent pr-6 font-medium outline-none",
-          !value && "font-normal text-muted-foreground/80",
-        )}
-      >
-        {placeholder ? (
-          <option value="" disabled>
-            {placeholder}
-          </option>
-        ) : null}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-3.5 size-4 text-foreground/70" aria-hidden />
+        onChange={onChange}
+        placeholder={placeholder}
+        options={options}
+        className={cn("h-full font-medium", !value && "font-normal text-muted-foreground/80")}
+      />
     </div>
   );
 }
