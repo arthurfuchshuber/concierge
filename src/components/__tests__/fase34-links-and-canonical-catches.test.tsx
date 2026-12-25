@@ -45,7 +45,7 @@ const CATCHES: Array<[string, string]> = [
   ["src/lib/channex-unmask.ts", "malformed JSON payload returns null"],
   ["src/lib/contract-extract.server.ts", "malformed contract URL returns false"],
   ["src/lib/daily-tip.functions.ts", "weather API fetch failure returns null"],
-  ["src/lib/daily-tip.functions.ts", "tip generation failure returns null"],
+  ["src/lib/daily-tip.functions.ts", "tip generation failure returns the curated tip"],
   ["src/lib/geo-enrich.server.ts", "geocoding lookup failure returns null"],
   ["src/lib/geo-enrich.server.ts", "reverse geocoding lookup failure returns null"],
   ["src/lib/guest-access.server.ts", "malformed token payload returns null"],

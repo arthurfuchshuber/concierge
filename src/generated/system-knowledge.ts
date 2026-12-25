@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T01:44:54.779Z";
+export const GENERATED_AT = "2026-12-25T01:56:17.318Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2389,6 +2389,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant-types.ts",
     "audience": [],
     "content_hash": "e4ff7ec881a19de50f71ccc58e042dab"
+  },
+  {
+    "doc_key": "rule:curatedTip",
+    "kind": "rule",
+    "title": "Regra — curatedTip",
+    "content": "Dica pronta, sem IA (25/12/2026): responde sempre que a geração não acontece (titular sem assinatura ativa, teto do dia\nou falha do modelo). Os motivos dão a MESMA resposta, para o visitante não descobrir a situação do plano do anfitrião.\nNão vai para o cache do dia.",
+    "source_path": "src/lib/daily-tip.functions.ts",
+    "audience": [],
+    "content_hash": "4ae396dc0e98b25b910964dd33679d9f"
   },
   {
     "doc_key": "rule:currentAuthUserIdSync",
@@ -5049,10 +5058,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:MAX_PDF_BASE64",
     "kind": "rule",
     "title": "Regra — MAX_PDF_BASE64",
-    "content": "CONTRATOS PELO CLICKSIGN, DAQUI PARA LÁ (Fase 59, 22/12/2026): enviar, cancelar, reenviar o link e mudar o prazo.\n\n- A conta é sempre a de quem age (`userId`), como nas outras rotinas de escrita do ClickSign, e toda consulta\n filtra por ela em código (a API roda com o cliente de serviço).\n- Envio sem duplicar: `requestId` (gerado na tela) é o id da linha, gravada ANTES da chamada externa. O mesmo pedido\n de novo devolve o contrato já criado.\n- Envio que falha no meio é desfeito no ClickSign: ninguém recebe um contrato pela metade.",
+    "content": "CONTRATOS PELO CLICKSIGN, DAQUI PARA LÁ (Fase 59, 22/12/2026): enviar, cancelar, reenviar o link e mudar o prazo.\n\n- A conta é sempre a de quem age (`userId`), como nas outras rotinas de escrita do ClickSign, e toda consulta\n filtra por ela em código (a API roda com o cliente de serviço).\n- Envio sem duplicar: `requestId` (gerado na tela) é o id da linha, gravada ANTES da chamada externa. O mesmo pedido\n de novo devolve o contrato já criado.\n- Destinatário preso ao cadastro (25/12/2026): pelo menos um signatário tem o e-mail ou o telefone da ficha vinculada,\n e o link só é reenviado a quem está no contrato guardado aqui.\n- Envio que falha no meio é desfeito no ClickSign: ninguém recebe um contrato pela metade.",
     "source_path": "src/lib/clicksign-contracts.functions.ts",
     "audience": [],
-    "content_hash": "31bff61375976c7cd153345a0f3a8713"
+    "content_hash": "5ff3a729432fec9ef235e0ab4ef71f74"
   },
   {
     "doc_key": "rule:MAX_TURN_STEPS",
