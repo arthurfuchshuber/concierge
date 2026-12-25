@@ -8,7 +8,38 @@ const S = "src/lib/guest-ai-incidents/store.server.ts";
 const E = "src/lib/audit/events.server.ts";
 const MUTANTS = [
   ["A-01 fecha como se fosse a IA", K, 'input.id, "human"', 'input.id, "ai"'],
-  ["A-02 conclui item fora da conversa", K, 'if (!item) return "already";', ""],
+  ["A-02 conclui ocorrência fora da conversa", K, 'if (!open) return "already";', ""],
+  [
+    "A-12 conclui decisão que não está aberta",
+    K,
+    'd.id === input.id)) return "already";',
+    "d.id === input.id)) void 0;",
+  ],
+  [
+    "A-13 procura só na lista limitada",
+    S,
+    '.eq("id", id).eq("status", "open").eq("property_id", scope.propertyId);\n    const { data, error } = await (scope.reservationId\n      ? q.or(`conversation_id.eq.${scope.id},reservation_id.eq.${scope.reservationId}`)\n      : q.eq("conversation_id", scope.id)\n    ).maybeSingle();',
+    '.eq("property_id", scope.propertyId).eq("status", "open").limit(20);\n    const { data: rows, error } = await q;\n    const data = rows?.find((r: { id: string }) => r.id === id);',
+  ],
+  [
+    "A-14 conclui sem ler as conclusões",
+    K,
+    "if (!decisions.available || decisions.closuresUnread) return",
+    "if (!decisions.available) return",
+  ],
+  [
+    "A-15 lista sem ler as conclusões",
+    K,
+    " || decisions.closuresUnread) return null;",
+    ") return null;",
+  ],
+  ["A-16 falha ao conferir vira já concluído", K, 'if (open === null) return "failed";', ""],
+  [
+    "A-17 falha das conclusões derruba a trava do turno",
+    S,
+    "available: true, ...(closuresUnread",
+    "available: !closuresUnread, ...(closuresUnread",
+  ],
   ["A-03 decisão sem evento conta como concluída", K, 'saved || input.kind === "incident"', "true"],
   [
     "A-04 lista incompleta passa por completa",

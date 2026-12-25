@@ -85,6 +85,20 @@ export async function readOpenIncidents(db: GuestAiDb, scope: ConversationScope)
   }
 }
 
+/** UMA ocorrência aberta, pelo id e no escopo da conversa ou reserva. `undefined` = não está aberta aqui; `null` = falha. */
+export async function readOpenIncident(db: GuestAiDb, scope: ConversationScope, id: string): Promise<IncidentView | null | undefined> {
+  try {
+    const q = db.from("guest_ai_incidents").select(COLS).eq("id", id).eq("status", "open").eq("property_id", scope.propertyId);
+    const { data, error } = await (scope.reservationId
+      ? q.or(`conversation_id.eq.${scope.id},reservation_id.eq.${scope.reservationId}`)
+      : q.eq("conversation_id", scope.id)
+    ).maybeSingle();
+    return error ? null : data ? view(data) : undefined;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadRecentlyResolved(db: GuestAiDb, scope: ConversationScope, nowMs: number): Promise<IncidentView[]> {
   try {
     const since = new Date(nowMs - INCIDENT_RECENT_RESOLVED_HOURS * 3_600_000).toISOString();
@@ -232,7 +246,7 @@ export interface DecisionCase {
 export async function loadDecisionCases(
   db: GuestAiDb,
   conversationIds: readonly string[],
-): Promise<{ cases: DecisionCase[]; available: boolean }> {
+): Promise<{ cases: DecisionCase[]; available: boolean; closuresUnread?: true }> {
   try {
     const { data, error } = await db
       .from("guest_ai_human_decisions")
@@ -256,12 +270,14 @@ export async function loadDecisionCases(
       const closed = await closedSince(db, [...new Set(assumed.map((r) => String(r["conversation_id"])))]);
       assumed = assumed.filter((r) => !((closed.get(String(r["conversation_id"])) ?? -Infinity) >= at(r)));
     }
+    let closuresUnread: true | null = null;
     if (assumed.length) {
       // concluir vale para o assunto: leva junto as assumidas do mesmo tipo até aquela
       const done = await concludedDecisionIds(db, assumed.map((r) => String(r["id"])));
+      if (done === null) closuresUnread = true;
       const until = new Map<string, number>();
       for (const r of assumed)
-        if (done.has(String(r["id"]))) until.set(String(r["kind"]), Math.max(until.get(String(r["kind"])) ?? -Infinity, at(r)));
+        if (done?.has(String(r["id"]))) until.set(String(r["kind"]), Math.max(until.get(String(r["kind"])) ?? -Infinity, at(r)));
       assumed = assumed.filter((r) => !((until.get(String(r["kind"])) ?? -Infinity) >= at(r)));
     }
     const out: DecisionCase[] = pending.map((r) => ({
@@ -275,7 +291,7 @@ export async function loadDecisionCases(
       const kind = String(r["kind"]);
       if (!out.some((c) => c.kind === kind)) out.push({ id: String(r["id"]), kind, topic: ASSUMED_TOPIC[kind]!, status: "assumed" });
     }
-    return { cases: out.slice(0, 10), available: true };
+    return { cases: out.slice(0, 10), available: true, ...(closuresUnread ? { closuresUnread } : {}) };
   } catch {
     ownershipUnavailable("decisoes");
     return { cases: [], available: false };
@@ -286,8 +302,11 @@ export async function loadDecisionCases(
 export const CASE_CONCLUDED_EVENT = "guest_ai.case_concluded";
 export const CASE_ENTITY = { incident: "guest_ai_incident", decision: "guest_ai_human_decision" } as const;
 
-/** Decisões assumidas que a equipe concluiu (M7.5.17). Falha de leitura ⇒ nenhuma: o assunto segue com a equipe. */
-async function concludedDecisionIds(db: GuestAiDb, ids: readonly string[]): Promise<Set<string>> {
+/**
+ * Decisões assumidas que a equipe concluiu (M7.5.17). `null` = não foi possível ler: no turno, o assunto segue com a
+ * equipe; na lista e em "Concluir Chamado" (`closuresUnread`), nada é mostrado nem gravado.
+ */
+async function concludedDecisionIds(db: GuestAiDb, ids: readonly string[]): Promise<Set<string> | null> {
   try {
     const { data, error } = await db
       .from("ai_system_events")
@@ -299,7 +318,7 @@ async function concludedDecisionIds(db: GuestAiDb, ids: readonly string[]): Prom
     return new Set(data.map((r: { entity_id?: unknown }) => String(r.entity_id)));
   } catch {
     ownershipUnavailable("conclusao");
-    return new Set();
+    return null;
   }
 }
 

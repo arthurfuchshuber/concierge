@@ -28,7 +28,9 @@ export const runListOpenCasesFn = createServerOnlyFn(async (data: ReturnType<typ
     if (!conv) return [];
     const { getGuestAiDb } = await import("@/lib/guest-ai/data/client.server");
     const { listOpenCases } = await import("@/lib/guest-ai-incidents/closure.server");
-    return (await listOpenCases(await getGuestAiDb(), data.conversationId))?.items ?? [];
+    const items = await listOpenCases(await getGuestAiDb(), data.conversationId);
+    if (!items) throw new Error("Não foi possível carregar os chamados desta conversa. Tente novamente.");
+    return items;
 });
 
 export const parseConcludeCaseFn = (d: unknown) =>

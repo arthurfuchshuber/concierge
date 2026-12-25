@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T15:37:02.921Z";
+export const GENERATED_AT = "2026-12-25T15:42:09.079Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2119,6 +2119,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-incidents/closure.server.ts",
     "audience": [],
     "content_hash": "116a4a35ac8bdb1632aebf4f02f7211c"
+  },
+  {
+    "doc_key": "rule:concludedDecisionIds",
+    "kind": "rule",
+    "title": "Regra — concludedDecisionIds",
+    "content": "Decisões assumidas que a equipe concluiu (M7.5.17). `null` = não foi possível ler: no turno, o assunto segue com a\nequipe; na lista e em \"Concluir Chamado\" (`closuresUnread`), nada é mostrado nem gravado.",
+    "source_path": "src/lib/guest-ai-incidents/store.server.ts",
+    "audience": [],
+    "content_hash": "c13f9c72fc9f9be1dd5b45707667566a"
   },
   {
     "doc_key": "rule:concludeManualCleaning",

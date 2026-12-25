@@ -89,7 +89,7 @@ const act = (
   fail = {},
 ) => concludeCase({ conversationId, kind, id, userId: "u1" }, { db: db(t, fail) });
 const ids = async (t: Tables, c = "c1") =>
-  (await listOpenCases(db(t), c))?.items.map((x) => x.id) ?? null;
+  (await listOpenCases(db(t), c))?.map((x) => x.id) ?? null;
 
 describe("lista de chamados abertos", () => {
   it("ocorrências abertas e decisões assumidas, inclusive das conversas da mesma reserva", async () => {
@@ -111,7 +111,7 @@ describe("lista de chamados abertos", () => {
         }),
       ],
     });
-    const items = (await listOpenCases(db(t), "c1"))!.items;
+    const items = (await listOpenCases(db(t), "c1"))!;
     expect(items.map((x) => [x.kind, x.id, x.grave])).toEqual([
       ["incident", "i1", true],
       ["incident", "i2", false],
@@ -119,8 +119,9 @@ describe("lista de chamados abertos", () => {
     ]);
   });
   it("sem conseguir ler qualquer parte, não afirma que a lista está completa", async () => {
-    for (const read of ["guest_ai_incidents", "guest_ai_human_decisions"])
-      expect(await listOpenCases(db(base(), { read: [read] }), "c1"), read).toBeNull();
+    const t = base({ guest_ai_human_decisions: [assumed()] });
+    for (const read of ["guest_ai_incidents", "guest_ai_human_decisions", EVENTS])
+      expect(await listOpenCases(db(t, { read: [read] }), "c1"), read).toBeNull();
   });
 });
 
@@ -149,6 +150,13 @@ describe("concluir ocorrência", () => {
     await act(t, "incident", "i1");
     expect(await act(t, "incident", "i1")).toBe("already");
     expect(t[EVENTS]).toHaveLength(1);
+  });
+  it("com mais chamados do que a lista mostra, o que ficou de fora também se conclui", async () => {
+    const many = Array.from({ length: 25 }, (_, i) => incident({ id: `i${i}` }));
+    const t = base({ guest_ai_incidents: many });
+    expect(await ids(t)).toHaveLength(20);
+    expect(await act(t, "incident", "i24")).toBe("concluded");
+    expect(many[24]!["status"]).toBe("resolved");
   });
   it("chamado de outra reserva não é alcançado por esta conversa", async () => {
     const t = base({
@@ -206,12 +214,15 @@ describe("concluir decisão assumida", () => {
     expect(await act(t, "decision", "d1", "c1", { insert: [EVENTS] })).toBe("failed");
     await act(t, "decision", "d1");
     const blind = await loadDecisionCases(db(t, { read: [EVENTS] }), ["c1"]);
+    // no turno da IA o assunto segue com a equipe e a trava não cai; a tela recebe o sinal próprio
     expect(blind.cases.map((c) => c.id)).toEqual(["d1"]);
+    expect(blind).toMatchObject({ available: true, closuresUnread: true });
   });
   it("sem ler o estado, nada é concluído", async () => {
     const t = base({ guest_ai_incidents: [incident()], guest_ai_human_decisions: [assumed()] });
-    for (const read of ["guest_ai_incidents", "guest_ai_human_decisions"])
+    for (const read of ["guest_ai_human_decisions", EVENTS])
       expect(await act(t, "decision", "d1", "c1", { read: [read] }), read).toBe("failed");
+    expect(await act(t, "incident", "i1", "c1", { read: ["guest_ai_incidents"] })).toBe("failed");
     expect(t[EVENTS]).toEqual([]);
   });
 });

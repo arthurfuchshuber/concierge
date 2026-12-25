@@ -15,6 +15,7 @@ import {
   loadDecisionCases,
   loadScope,
   markResolved,
+  readOpenIncident,
   readOpenIncidents,
   siblingConversationIds,
 } from "./store.server";
@@ -35,37 +36,33 @@ export type ConcludeResult = "concluded" | "already" | "failed";
 export async function listOpenCases(
   db: GuestAiDb,
   conversationId: string,
-): Promise<{ items: OpenCaseItem[]; tenantId: string; propertyId: string } | null> {
+): Promise<OpenCaseItem[] | null> {
   const scope = await loadScope(db, conversationId);
   if (!scope?.tenantId) return null;
   const [incidents, decisions] = await Promise.all([
     readOpenIncidents(db, scope),
     siblingConversationIds(db, scope).then((ids) => loadDecisionCases(db, ids)),
   ]);
-  if (!incidents || !decisions.available) return null;
-  return {
-    tenantId: scope.tenantId,
-    propertyId: scope.propertyId,
-    items: [
-      ...incidents.map((x) => ({
-        kind: "incident" as const,
-        id: x.id,
-        topic: x.summary,
-        grave: x.severity === "grave",
-        openedAt: x.openedAt ?? null,
+  if (!incidents || !decisions.available || decisions.closuresUnread) return null;
+  return [
+    ...incidents.map((x) => ({
+      kind: "incident" as const,
+      id: x.id,
+      topic: x.summary,
+      grave: x.severity === "grave",
+      openedAt: x.openedAt ?? null,
+    })),
+    // a decisão pendente tem os próprios botões; aqui só a que uma pessoa assumiu
+    ...decisions.cases
+      .filter((d) => d.status === "assumed")
+      .map((d) => ({
+        kind: "decision" as const,
+        id: d.id,
+        topic: d.topic,
+        grave: false,
+        openedAt: null,
       })),
-      // a decisão pendente tem os próprios botões; aqui só a que uma pessoa assumiu
-      ...decisions.cases
-        .filter((d) => d.status === "assumed")
-        .map((d) => ({
-          kind: "decision" as const,
-          id: d.id,
-          topic: d.topic,
-          grave: false,
-          openedAt: null,
-        })),
-    ],
-  };
+  ];
 }
 
 /**
@@ -81,24 +78,29 @@ export async function concludeCase(
   },
 ): Promise<ConcludeResult> {
   const { db } = deps;
-  const open = await listOpenCases(db, input.conversationId);
-  if (!open) return "failed";
-  const item = open.items.find((x) => x.kind === input.kind && x.id === input.id);
-  if (!item) return "already";
+  const scope = await loadScope(db, input.conversationId);
+  if (!scope?.tenantId) return "failed";
   const record =
     deps.record ?? ((e: SystemEventInput) => recordSystemEvent(db as unknown as SupabaseClient, e));
 
+  let grave = false;
   if (input.kind === "incident") {
+    // pelo id, não pela lista: a lista tem limite e um chamado além dele pareceria já concluído
+    const open = await readOpenIncident(db, scope, input.id);
+    if (open === null) return "failed";
+    if (!open) return "already";
+    grave = open.severity === "grave";
     const nowIso = (deps.now ?? (() => new Date()))().toISOString();
-    const closed = await markResolved(db, input.id, "human", "Concluído pela equipe.", nowIso);
-    if (!closed) {
-      const after = await listOpenCases(db, input.conversationId);
-      const gone = !!after && !after.items.some((x) => x.kind === input.kind && x.id === input.id);
-      return gone ? "already" : "failed";
-    }
+    if (!(await markResolved(db, input.id, "human", "Concluído pela equipe.", nowIso)))
+      return (await readOpenIncident(db, scope, input.id)) === undefined ? "already" : "failed";
+  } else {
+    const ids = await siblingConversationIds(db, scope);
+    const decisions = await loadDecisionCases(db, ids);
+    if (!decisions.available || decisions.closuresUnread) return "failed";
+    if (!decisions.cases.some((d) => d.status === "assumed" && d.id === input.id)) return "already";
   }
   const saved = await record({
-    tenantId: open.tenantId,
+    tenantId: scope.tenantId,
     userId: input.userId,
     actorType: "USER",
     actorId: input.userId,
@@ -109,8 +111,8 @@ export async function concludeCase(
     source: "atendimento",
     severity: "notice",
     conversationId: input.conversationId,
-    propertyId: open.propertyId,
-    metadata: { grave: item.grave, contract_version: 1 },
+    propertyId: scope.propertyId,
+    metadata: { grave, contract_version: 1 },
   });
   // ocorrência: o estado já está na tabela dela e o evento é só a autoria; decisão: sem evento, não foi concluída
   return saved || input.kind === "incident" ? "concluded" : "failed";
