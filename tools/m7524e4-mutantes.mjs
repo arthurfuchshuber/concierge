@@ -62,16 +62,28 @@ const MUTANTS = [
   ],
   ["D-11 rajada ignorada", P, 'ids.add(String(m["id"]));', ""],
   [
-    "D-12 relato ligado a outro item vira caso",
+    "D-12 relato ligado a item inexistente some",
     P,
-    'if (p.related && !failed.has("ocorrencias_ligadas")) continue;',
-    "",
+    '[...linkedDecisions, ...linkedProblems].some((o) => o["id"] === p.related)',
+    "p.related",
   ],
   [
-    "D-13 falha de leitura some com o relato ligado",
+    "D-13 decisão ligada ignorada",
     P,
-    'p.related && !failed.has("ocorrencias_ligadas")',
-    "p.related",
+    "[...linkedDecisions, ...linkedProblems]",
+    "[...linkedProblems]",
+  ],
+  [
+    "D-24 problema anterior ligado ignorado",
+    P,
+    "[...linkedDecisions, ...linkedProblems]",
+    "[...linkedDecisions]",
+  ],
+  [
+    "D-27 ocorrência de outra mensagem da rajada apaga o problema",
+    P,
+    'incidents.filter((i) => i["opened_message_id"] === p.origin)',
+    "incidents",
   ],
   [
     "D-14 decisão de horário esconde o problema",
@@ -79,7 +91,12 @@ const MUTANTS = [
     ' && !OTHER_TOPIC_DECISIONS.has(String(d["kind"]))',
     "",
   ],
-  ["D-15 decisão cancelada esconde o problema", P, '.in("status", ["pending", "decided"])', ""],
+  [
+    "D-15 decisão cancelada esconde o problema",
+    P,
+    'const active = ["pending", "decided"]',
+    'const active = ["pending", "decided", "cancelled"]',
+  ],
   [
     "D-16 falha de leitura passa por completa",
     P,

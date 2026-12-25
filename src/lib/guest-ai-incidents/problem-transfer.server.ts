@@ -178,7 +178,8 @@ export async function loadProblemCases(
   );
   if (!open.length) return { cases: [], provenIncidentIds: proven, available: failed.size === 0 };
 
-  // o relato é a rajada inteira: a IA responde à última mensagem e a ocorrência pode ter nascido de outra logo antes
+  // o relato é a rajada inteira: a IA responde à última mensagem e o problema pode ter sido contado antes dela. Serve só
+  // para proteger essas mensagens do corte do contexto (além de 20, vale o limite do próprio histórico)
   const origins = await read("mensagens", () =>
     db
       .from("property_chat_messages")
@@ -213,55 +214,72 @@ export async function loadProblemCases(
       }
     }),
   );
-  const messageIds = [...new Set([...bursts.values()].flatMap((s) => [...s]))];
+  const originIds = open.map((p) => p.origin);
   const relatedIds = [...new Set(open.flatMap((p) => (p.related ? [p.related] : [])))];
   const turnIds = [...new Set(open.flatMap((p) => (p.turnId ? [p.turnId] : [])))];
   const none = Promise.resolve([] as Array<Record<string, unknown>>);
-  const [byMessage, byId, decisions, turns] = await Promise.all([
-    read("ocorrencias", () =>
-      db
-        .from("guest_ai_incidents")
-        .select("id, status, opened_message_id")
-        .in("opened_message_id", messageIds),
-    ),
-    relatedIds.length
-      ? read("ocorrencias_ligadas", () =>
-          db.from("guest_ai_incidents").select("id, status").in("id", relatedIds),
-        )
-      : none,
-    read("decisoes", () =>
-      db
-        .from("guest_ai_human_decisions")
-        .select("trigger_message_id, kind")
-        .in(
-          "trigger_message_id",
-          open.map((p) => p.origin),
-        )
-        .in("status", ["pending", "decided"]),
-    ),
-    // o resumo da equipe some com o turno (14 dias); depois disso vale o que o hóspede escreveu
-    turnIds.length
-      ? read("turnos", () =>
-          db.from("guest_ai_turns").select("id, internal_question").in("id", turnIds),
-        )
-      : none,
-  ]);
+  const incidentCols = "id, status, opened_message_id";
+  const decisionCols = "id, trigger_message_id, kind";
+  const active = ["pending", "decided"];
+  const [incidents, linkedIncidents, decisions, linkedDecisions, linkedProblems, turns] =
+    await Promise.all([
+      read("ocorrencias", () =>
+        db.from("guest_ai_incidents").select(incidentCols).in("opened_message_id", originIds),
+      ),
+      relatedIds.length
+        ? read("ocorrencias", () =>
+            db.from("guest_ai_incidents").select(incidentCols).in("id", relatedIds),
+          )
+        : none,
+      read("decisoes", () =>
+        db
+          .from("guest_ai_human_decisions")
+          .select(decisionCols)
+          .in("trigger_message_id", originIds)
+          .in("status", active),
+      ),
+      relatedIds.length
+        ? read("decisoes", () =>
+            db
+              .from("guest_ai_human_decisions")
+              .select(decisionCols)
+              .in("id", relatedIds)
+              .in("status", active),
+          )
+        : none,
+      relatedIds.length
+        ? read("problemas", () =>
+            db
+              .from("ai_system_events")
+              .select("id")
+              .eq("event_type", PROBLEM_TRANSFERRED_EVENT)
+              .in("id", relatedIds),
+          )
+        : none,
+      // o resumo da equipe some com o turno (14 dias); depois disso vale o que o hóspede escreveu
+      turnIds.length
+        ? read("turnos", () =>
+            db.from("guest_ai_turns").select("id, internal_question").in("id", turnIds),
+          )
+        : none,
+    ]);
   const summary = new Map(turns.map((t) => [String(t["id"]), str(t["internal_question"])]));
 
   const cases: ProblemCase[] = [];
   for (const p of open) {
-    const burst = bursts.get(p.id)!;
+    // só a MESMA mensagem ou o item que a própria IA ligou provam que é o mesmo assunto. Outra mensagem da rajada pode
+    // ter contado outro problema: um item a mais para a equipe concluir é melhor do que um problema perdido
     const same = [
-      ...byMessage.filter((i) => burst.has(String(i["opened_message_id"]))),
-      ...byId.filter((i) => i["id"] === p.related),
+      ...incidents.filter((i) => i["opened_message_id"] === p.origin),
+      ...linkedIncidents.filter((i) => i["id"] === p.related),
     ];
     // a ocorrência representa o problema: aberta, fica provada como da equipe; concluída, ele termina com ela
     if (same.length) {
       for (const i of same) if (i["status"] === "open") proven.add(String(i["id"]));
       continue;
     }
-    // a IA ligou o relato a outro item (decisão ou problema anterior): é ele que diz se o assunto continua
-    if (p.related && !failed.has("ocorrencias_ligadas")) continue;
+    // ligado a uma decisão ou a um problema anterior que EXISTE: é ele que diz se o assunto continua
+    if ([...linkedDecisions, ...linkedProblems].some((o) => o["id"] === p.related)) continue;
     if (
       decisions.some(
         (d) =>
@@ -281,7 +299,7 @@ export async function loadProblemCases(
           ? `${flat.slice(0, TOPIC_MAX - 1).trimEnd()}…`
           : flat || FALLBACK_TOPIC,
       openedAt: p.openedAt,
-      originMessageIds: [...burst],
+      originMessageIds: [...bursts.get(p.id)!],
     });
   }
   return { cases, provenIncidentIds: proven, available: failed.size === 0 };
