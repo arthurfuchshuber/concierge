@@ -1420,6 +1420,14 @@ export const runCopyCityRecsToProperties = createServerOnlyFn(async (data: Retur
       }
     }
 
+    // M5.2: gravação pelo cliente de serviço, que a trilha automática do banco ignora; o autor é registrado aqui.
+    await (await import("@/lib/audit-log.server")).writeAuditLog("properties", {
+      action: "property_recommendations.copy_city",
+      user_id: context.userId,
+      table_name: "property_recommendations",
+      record_id: null,
+      metadata: { source_property_id: data.sourcePropertyId, target_property_ids: (targets as Array<{ id: string }>).map((t) => t.id), copied },
+    });
     return { copied, total: targets.length };
   });
 
