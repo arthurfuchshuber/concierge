@@ -255,6 +255,8 @@ export type PendingAction = {
   confirmLabel: string;
   /** O que exatamente será gravado, em português, linha a linha. */
   preview: ActionPreviewRow[];
+  /** Identificador dado pelo servidor: liga, na trilha, a ação preparada à executada (M5.5). */
+  actionId?: string;
 };
 
 /**

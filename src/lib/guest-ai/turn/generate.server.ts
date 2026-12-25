@@ -37,6 +37,7 @@ import { loadConversationContext } from "@/lib/guest-ai/context/conversation-con
 import { fetchConversationHistory, fetchLinkedStayHistory } from "@/lib/guest-ai/data/history.server";
 import { linkedStayReservationId } from "@/lib/guest-ai/reservation-relation";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
+import { decideSilence, rereadSilence } from "@/lib/guest-ai/turn/silence-reread.server";
 import { isBookingNoteTurn } from "@/lib/guest-ai/validation/booking-note";
 import { greetingDuringPending } from "@/lib/guest-ai/pending-interaction";
 import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-images.server";
@@ -81,6 +82,7 @@ import { runPresenceShadow, type PresenceShadowInput } from "@/lib/guest-ai/ops/
 import {
   hasOpsSignal,
   readerReasonFor,
+  arrivalStepsFrom,
   readOpsSignals,
   type OpsExtractorInput,
   type OpsReaderReason,
@@ -239,7 +241,7 @@ export type TurnGenerateResult =
         credentialDecisionFlagOn?: boolean;
         /** UX-8 v2: o catálogo do turno estava disponível; sem isso nenhuma entrega é autorizada no servidor. */
         credentialCatalogOk?: boolean;
-        /** Turno do hóspede é só confirmação/cortesia e não há pergunta nossa pendente (10/11/2026). */
+        /** A IA releu a conversa e a resposta e decidiu calar (M7.5.29; antes, a lista de frases descartava a resposta). */
         bareAckWithoutQuestion?: boolean;
         /** Resposta a uma nota sem pergunta nem pedido, escrita sem reserva vinculada (M7.5.22). */
         bookingNote?: boolean;
@@ -820,6 +822,8 @@ export async function generateGuestAiTurn(
     };
     // visão: só consulta fotos se o histórico do turno tiver imagem do hóspede; ids citáveis vêm do histórico
     let history: HistoryResult | null = null;
+    // etapas de chegada do imóvel da reserva (dossiê já lido para a resposta; nenhuma consulta a mais)
+    let arrivalSteps: string | null = null;
     // UMA CABEÇA SÓ (11/11/2026, decisão do titular; caso Vânia): quem lê o que aconteceu (entrada, saída,
     // previsão) é a MESMA decisão validada que responde ao hóspede, com o contexto completo. A política
     // determinística (ops/policy.ts) continua sendo a trava. O leitor separado só entra se a resposta falhar.
@@ -876,6 +880,7 @@ export async function generateGuestAiTurn(
           checkInAt: opsCheckInAt,
           checkOutAt: opsCheckOutAt,
           now: new Date(now()),
+          arrivalSteps,
           traceId: claimed?.suggestionId ?? turn.messageId,
           cost: claimed
             ? { origin: "guest_reply.ops_signals", turnId: claimed.suggestionId }
@@ -1055,7 +1060,11 @@ export async function generateGuestAiTurn(
         history = h;
         return h;
       },
-      loadDossiers: ports.loadDossiers,
+      loadDossiers: async (t, sg) => {
+        const d = await ports.loadDossiers(t, sg);
+        arrivalSteps = d ? arrivalStepsFrom(d.primary.entries) : null;
+        return d;
+      },
       loadStayAuthorizationSource: ports.loadStayAuthorizationSource,
       loadSenderIdentitySource: ports.loadSenderIdentitySource,
       loadGuestProfile: ports.loadGuestProfile,
@@ -1122,6 +1131,12 @@ export async function generateGuestAiTurn(
       }
     };
     await noteUnits(outcome);
+    // M7.5.20: noite acusada em CADA tentativa (o rastro só guarda o texto da última). Só a data, sem texto.
+    const collisions: string[] = [];
+    const noteCollisions = (o: ChainOutcome) => {
+      if (o.kind === "refused" && o.collisionNights?.length) collisions.push(`noite_colidida:t${chainRuns}=${o.collisionNights.join("|")}`);
+    };
+    noteCollisions(outcome);
     // telemetria de prazo (10/11/2026): em corte por tempo, registra EM QUE ETAPA estourou (código fixo, sem dados)
     if (outcome.kind === "technical_error")
       console.warn("[ia-turno] turno interrompido", outcome.code, `etapa=${outcome.stage}`, `restante_ms=${Math.round(remainingMs())}`);
@@ -1145,6 +1160,7 @@ export async function generateGuestAiTurn(
         fresh(),
       );
       await noteUnits(outcome);
+      noteCollisions(outcome);
     }
     // A IA CONDUZ ATÉ O FIM (27/11/2026, diretiva do titular: "a IA nunca chama um humano, exceto quando precisa
     // da atuação de um humano"): um bloqueio corrigível não vira encaminhamento silencioso na primeira recusa. Até
@@ -1170,6 +1186,7 @@ export async function generateGuestAiTurn(
         fresh(),
       );
       await noteUnits(next);
+      noteCollisions(next);
       // o silêncio decidido na nova tentativa vale (caso Felipe, 17/11/2026)
       if (next.kind === "reply" || next.kind === "silence" || retryReason(next) === null) {
         outcome = next;
@@ -1192,11 +1209,38 @@ export async function generateGuestAiTurn(
         history as HistoryResult | null,
       ),
     });
-    // confirmação sem pergunta nem pedido (ex.: "Vamos sair às 11h mesmo" depois de pedirmos o horário): o slot
-    // cala a resposta; a telemetria registra o motivo (`no_question_ack`) em vez de parecer resposta enviada
-    const bareAck = ((h: HistoryResult | null) => !!h && h.status === "available" && shouldSilenceBareAck(h.entries))(
+    // M7.5.29: a lista de frases (`shouldSilenceBareAck`) é só um SINAL ("esta mensagem pode não pedir resposta"); quem
+    // decide é a IA, relendo UMA vez a conversa e a resposta que escreveu. Erro, prazo ou saída inválida ⇒ vale a
+    // primeira resposta. Encaminhamento, alteração formal e confirmação de fato nunca passam pela releitura.
+    const silenceSignal = ((h: HistoryResult | null) => !!h && h.status === "available" && shouldSilenceBareAck(h.entries))(
       history as HistoryResult | null,
     );
+    const silenceReply = (projected.text ?? "").trim();
+    const silenceDecision = await decideSilence({
+      signal: silenceSignal,
+      hasReply: projected.outcomeKind === "reply" && silenceReply.length > 0,
+      handoffOrDecision:
+        projected.handoffNeeded ||
+        ("decision" in outcome &&
+          ((outcome.decision.formalChangeRequests ?? []).length > 0 || (outcome.kind === "reply" && !!outcome.decision.factCheck))),
+      reread: () =>
+        rereadSilence(
+          {
+            entries: (history as HistoryResult & { status: "available" }).entries,
+            draft: silenceReply,
+            phase: (stayPhase ?? "unknown") as import("@/lib/guest-ai/types").StayPhase,
+            reservationLinked: reservationLinked === true,
+            now: new Date(now()),
+            traceId: claimed!.suggestionId,
+            cost: { origin: "guest_reply.ops_signals", turnId: claimed!.suggestionId },
+            remainingMs,
+            signal: controller.signal,
+          },
+          { provider: deps.provider, log: deps.log },
+        ),
+    });
+    const bareAck = silenceDecision.silence;
+    const silenceNote = silenceDecision.telemetry ? `silencio_releitura:${silenceDecision.telemetry.verdict}:${silenceDecision.telemetry.reason}` : null;
     // bloqueio do gerador (orçamento do turno, substituída, prazo) ⇒ código fechado em vez do técnico genérico
     const outcomeCode =
       outcome.kind === "technical_error" && g.status === "blocked" && g.blockCode
@@ -1255,7 +1299,7 @@ export async function generateGuestAiTurn(
       remaining_ms: Math.max(0, Math.round(remainingMs())),
       tool_rounds: g.toolRounds ?? null,
       // M7.5.24: a posse da equipe não pôde ser lida ⇒ a trava por assunto pode não ter valido neste turno
-      ...(teamContextUnavailable ? { blocked_detail: "posse_equipe:indisponivel" } : {}),
+      ...(teamContextUnavailable || silenceNote ? { blocked_detail: [teamContextUnavailable ? "posse_equipe:indisponivel" : null, silenceNote].filter(Boolean).join(", ") } : {}),
       ...(outcome.kind === "refused" && outcome.blocked
         ? {
             blocked_reply: outcome.blocked.reply,
@@ -1274,6 +1318,7 @@ export async function generateGuestAiTurn(
                     : []),
                   ...(unitHashes.length ? [`unit_hash:${unitHashes.join("|")}`] : []),
                   ...(unitRepeats ? [`unit_repeat:${unitRepeats}`] : []),
+                  ...collisions,
                 ].join(", ") || null,
           }
         : {}),
