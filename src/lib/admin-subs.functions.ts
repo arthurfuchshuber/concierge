@@ -309,12 +309,12 @@ export const adminUpdateSubscription = createServerFn({ method: "POST" })
     const { invalidateOwnerPlanCache } = await import("@/lib/plan-guard.server");
     invalidateOwnerPlanCache(data.userId);
 
-    await untypedTable(supabaseAdmin, "audit_logs").insert({
+    await (await import("@/lib/audit-log.server")).writeAuditLog("admin-clientes", {
       user_id: context.userId,
       user_email: (context as { claims?: { email?: string } }).claims?.email ?? null,
       action: "subscription.updated",
-      entity_type: "subscriptions",
-      entity_id: data.userId,
+      table_name: "subscriptions",
+      record_id: data.userId,
       metadata: {
         adminNotes: data.adminNotes,
         maxGuidesOverride: data.maxGuidesOverride,
@@ -379,12 +379,12 @@ export const adminUpdateCustomerProfile = createServerFn({ method: "POST" })
       throw new Error("Não foi possível atualizar os dados do cliente.");
     }
 
-    await untypedTable(supabaseAdmin, "audit_logs").insert({
+    await (await import("@/lib/audit-log.server")).writeAuditLog("admin-clientes", {
       user_id: context.userId,
       user_email: (context as { claims?: { email?: string } }).claims?.email ?? null,
       action: "customer.profile_updated",
-      entity_type: "profiles",
-      entity_id: data.userId,
+      table_name: "profiles",
+      record_id: data.userId,
       metadata: {
         fullNameChanged: data.fullName !== undefined,
         cpfChanged: data.cpf !== undefined,
@@ -464,12 +464,12 @@ export const adminGrantSaasAdmin = createServerFn({ method: "POST" })
     }
 
     async function audit(action: string, entity_id: string | null, metadata: Record<string, unknown>) {
-      await untypedTable(supabaseAdmin, "audit_logs").insert({
+      await (await import("@/lib/audit-log.server")).writeAuditLog("admin-clientes", {
         user_id: context.userId,
         user_email: (context as { claims?: { email?: string } }).claims?.email ?? null,
         action,
-        entity_type: "admin",
-        entity_id,
+        table_name: "admin",
+        record_id: entity_id,
         metadata,
       });
     }
@@ -535,12 +535,12 @@ export const adminRevokeSaasAdmin = createServerFn({ method: "POST" })
       .eq("user_id", data.userId)
       .eq("role", "admin");
     if (error) throw new Error("Erro ao revogar admin");
-    await untypedTable(supabaseAdmin, "audit_logs").insert({
+    await (await import("@/lib/audit-log.server")).writeAuditLog("admin-clientes", {
       user_id: context.userId,
       user_email: (context as { claims?: { email?: string } }).claims?.email ?? null,
       action: "admin.revoked",
-      entity_type: "admin",
-      entity_id: data.userId,
+      table_name: "admin",
+      record_id: data.userId,
       metadata: {},
     });
     return { ok: true };
@@ -611,12 +611,12 @@ export const adminRevokeInvite = createServerFn({ method: "POST" })
       .eq("id", data.inviteId);
     if (error) throw new Error("Não foi possível cancelar o convite.");
 
-    await untypedTable(supabaseAdmin, "audit_logs").insert({
+    await (await import("@/lib/audit-log.server")).writeAuditLog("admin-clientes", {
       user_id: context.userId,
       user_email: (context as { claims?: { email?: string } }).claims?.email ?? null,
       action: "admin_invite.revoked",
-      entity_type: "admin_invites",
-      entity_id: data.inviteId,
+      table_name: "admin_invites",
+      record_id: data.inviteId,
       metadata: {},
     });
     return { ok: true };
@@ -829,12 +829,12 @@ export const adminDeleteCustomer = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[adminDeleteCustomer] getUserById falhou:", e);
     }
-    await untypedTable(supabaseAdmin, "audit_logs").insert({
+    await (await import("@/lib/audit-log.server")).writeAuditLog("admin-clientes", {
       user_id: context.userId,
       user_email: (context as { claims?: { email?: string } }).claims?.email ?? null,
       action: "customer.deleted",
-      entity_type: "profiles",
-      entity_id: data.userId,
+      table_name: "profiles",
+      record_id: data.userId,
       metadata: { targetEmail, propertiesDeleted: propertyIds.length },
     });
 
