@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T14:38:32.687Z";
+export const GENERATED_AT = "2026-12-25T15:22:33.964Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5388,6 +5388,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1d7f05f7b8435e8d0a63d4041d66dacc"
   },
   {
+    "doc_key": "rule:nextPageSince",
+    "kind": "rule",
+    "title": "Regra — nextPageSince",
+    "content": "`since` da página seguinte, ou `null` quando não há mais. Página cheia: continua com o recuo enquanto traz algo novo;\nse só repetiu o que já chegou (rajada maior que a página dentro do recuo), parte do horário da última, sem recuo.\n`received` acumula os ids já recebidos. Limite conhecido: mais de uma página com o MESMO horário perde o excedente.",
+    "source_path": "src/lib/guide-chat-sync.ts",
+    "audience": [],
+    "content_hash": "e8f190a33bbda7aa9f9e7756538f0c97"
+  },
+  {
     "doc_key": "rule:nextRecordName",
     "kind": "rule",
     "title": "Regra — nextRecordName",
@@ -9483,7 +9492,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a316426ba5b0c0ef8c0a2216d094e32c"
   },
   {
-    "doc_key": "rule:src/components/GuideAiChat.tsx:8837",
+    "doc_key": "rule:src/components/GuideAiChat.tsx:8852",
     "kind": "rule",
     "title": "Regra em GuideAiChat.tsx",
     "content": "true quando qualquer outro popup/onboarding já está na tela (tour de\nprimeiro acesso, diálogo de PIN, etc.) — nesse caso o popup sugestivo\nnunca aparece por cima; só quando a tela estiver limpa.",
@@ -9492,7 +9501,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "872221f36316c88d42026deaec7339ff"
   },
   {
-    "doc_key": "rule:src/components/GuideAiChat.tsx:9078",
+    "doc_key": "rule:src/components/GuideAiChat.tsx:9093",
     "kind": "rule",
     "title": "Regra em GuideAiChat.tsx",
     "content": "Px a mais acima da posição salva — quando a barra \"Já acessei\"/\"Já saí\"\nestá na tela, o botão do assistente sobe junto para não ficar por cima.",
@@ -12714,7 +12723,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c473755d248920dcec9888aba2b529fd"
   },
   {
-    "doc_key": "rule:src/lib/guide-turn.server.ts:12086",
+    "doc_key": "rule:src/lib/guide-turn.server.ts:12175",
     "kind": "rule",
     "title": "Regra em guide-turn.server.ts",
     "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",

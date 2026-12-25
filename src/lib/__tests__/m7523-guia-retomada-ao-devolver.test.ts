@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
   failInsert: false,
   alerts: [] as string[],
   teamPush: 0,
+  audits: 0,
   guestPush: [] as string[],
   airbnb: [] as unknown[],
   gate: null as null | (() => Promise<void>),
@@ -125,6 +126,10 @@ vi.mock("@/lib/handoff.server", async (orig) => ({
   ...(await orig<Row>()),
   getPropertyNotifiableUsers: async () => ["u"],
   sendHandoffPush: async () => (h.teamPush++, { sent: 1, failed: 0 }),
+}));
+vi.mock("@/lib/audit/formal-change-handoff.server", async (orig) => ({
+  ...(await orig<Row>()),
+  auditFormalChangeTurn: async () => void h.audits++,
 }));
 vi.mock("@/lib/guest-push.server", () => ({
   sendPushToGuest: async (_: string, p: { body: string }) => {
@@ -229,6 +234,7 @@ beforeEach(() => {
     failInsert: false,
     alerts: [],
     teamPush: 0,
+    audits: 0,
     guestPush: [],
     airbnb: [],
     gate: null,
@@ -306,6 +312,25 @@ describe("devolver à IA no chat do guia", () => {
     h.during = () => push(msg("guest", "Achei!", 0));
     await release();
     expect([aiTexts(), h.alerts]).toEqual([[], []]);
+  });
+
+  it("outro turno responde durante a geração ⇒ descarte final, mesmo com encaminhamento ou sem resposta da IA", async () => {
+    const formalChange = { kinds: ["x"], origins: ["y"] };
+    const handoff = { reply: "Vou verificar.", handoff: true, handoffReason: "x", formalChange };
+    const initial = structuredClone(h.t);
+    for (const ai of [handoff, null]) {
+      const during = () => push(msg("ai", "Outra resposta", 0));
+      Object.assign(h, { t: structuredClone(initial), turns: [], ai, during });
+      await release();
+      expect(h.turns).toHaveLength(1);
+      expect([aiTexts(), h.alerts, h.teamPush, h.guestPush, h.audits]).toEqual([
+        ["Outra resposta"],
+        [],
+        0,
+        [],
+        0,
+      ]);
+    }
   });
 
   it("a conversa mudou entre o clique e o turno ⇒ nem gera", async () => {

@@ -205,10 +205,23 @@ describe("chat do guia: conferência antes de responder", () => {
     expect([aiTexts(), h.alerts, h.pushes]).toEqual([[], [], 0]);
   });
 
-  it("outro turno já respondeu ⇒ não repete a resposta", async () => {
-    h.during = () => add("ai", "Outra resposta");
+  it("outro turno já respondeu ⇒ descarte final: sem repetir, avisar a equipe nem registrar encaminhamento", async () => {
+    const formalChange = { kinds: ["x"], origins: ["y"] };
+    const handoff = { reply: "Vou verificar.", handoff: true, handoffReason: "x", formalChange };
+    for (const ai of [{ reply: "Oi.", handoff: false }, handoff, null]) {
+      Object.assign(h, { messages: [], ai, during: () => add("ai", "Outra resposta") });
+      const r = await ask();
+      expect(r).toMatchObject({ reply: "", handoff: false });
+      expect(r.humanMode).toBeUndefined();
+      expect([aiTexts(), h.alerts, h.pushes, h.barred]).toEqual([["Outra resposta"], [], 0, []]);
+    }
+  });
+
+  it("outro turno responde entre o aviso e a gravação ⇒ a última conferência não repete nem avisa de novo", async () => {
+    h.ai = { reply: "Vou verificar.", handoff: true, handoffReason: "x" };
+    h.onAlert = () => add("ai", "Outra resposta");
     expect((await ask()).reply).toBe("");
-    expect(aiTexts()).toEqual(["Outra resposta"]);
+    expect([aiTexts(), h.alerts, h.pushes]).toEqual([["Outra resposta"], ["x"], 1]);
   });
 
   it("B4/B7: a leitura falha na primeira ou na última conferência ⇒ equipe avisada uma vez, sem texto", async () => {

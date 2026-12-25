@@ -139,7 +139,8 @@ export async function completeGuideTurn(
     return { reply: "", handoff: true, humanMode: true };
   }
   // O hóspede escreveu de novo: o turno da mensagem mais nova lê a conversa inteira, responde e encaminha.
-  if (barrier === "newer_guest") return { reply: "", handoff: false };
+  // Outro turno já respondeu esta mensagem: descarte final, sem aviso nem encaminhamento.
+  if (barrier === "newer_guest" || barrier === "answered") return { reply: "", handoff: false };
 
   const { NO_AI_HANDOFF_REASON } = await import("@/lib/guest-ai/slot.server");
   // FALLBACK: sem IA, a conversa vai para a fila humana e a equipe é avisada.
@@ -153,7 +154,7 @@ export async function completeGuideTurn(
       ai?.handoffReason ?? NO_AI_HANDOFF_REASON,
       ai?.handoffUrgency ?? null,
     );
-  // Estado incerto ou outro turno já respondeu: não entrega.
+  // Estado incerto: não entrega.
   if (barrier !== "clear") return { reply: "", handoff };
 
   const reply = (ai?.reply ?? "").trim();
