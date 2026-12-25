@@ -45,6 +45,8 @@ const MEASURE_TOKEN = /^\d{1,3}(?:km|m|kg|w|v|min|cm|mm|%|l)$/iu;
 const ORDINAL_TOKEN = /^\d{1,3}[ºª°]$/u;
 const LABEL_RE = /(?<![\p{L}\p{N}])(?:senha|codigo|código|combinacao|combinação|pin|passcode|password)(?![\p{L}\p{N}])/giu;
 const LABEL_FILLER = new Set(["da", "de", "do", "das", "dos", "porta", "portao", "portão", "cofre", "fechadura", "acesso", "entrada", "e", "é", "eh", "sera", "será", "sao", "são", "fica", "esta", "está", "igual", "a", "o", "numero", "número", "nova", "novo", "geral", "temporaria", "temporária"]);
+/** Verbo de teclado: na mesma frase, "um/uma/meia/meio" contam como algarismo e horário vira número digitado. */
+const KEY_VERBS = new Set(["digite", "digitar", "tecle", "teclar", "aperte", "apertar", "pressione", "pressionar", "insira", "inserir", "informe", "marque", "toque"]);
 const noAccent = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/gu, "").toLowerCase();
 const NW_UNIT: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9 };
 const NW_TEEN: Record<string, number> = { dez: 10, onze: 11, doze: 12, treze: 13, catorze: 14, quatorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19 };
@@ -77,11 +79,18 @@ export function arrivalRetentionReason(text: string): ArrivalRetention | null {
     if (!rest.replace(/^[\s:=\-–—,]+/u, "").startsWith(marker)) return "unknown_code";
   }
   const raw = norm.split(/\s+/u).filter(Boolean);
+  const kb = new Array<boolean>(raw.length).fill(false);
+  let kbActive = false;
+  for (let i = 0; i < raw.length; i++) {
+    kb[i] = kbActive;
+    if (KEY_VERBS.has(noAccent(bareTok(raw[i]!)))) kbActive = true;
+    if (/[.!?]$/u.test(raw[i]!)) kbActive = false;
+  }
   const harmless = new Array<boolean>(raw.length).fill(false);
   for (let i = 0; i < raw.length; i++) {
     const t = bareTok(raw[i]!);
     if (!t) { harmless[i] = true; continue; }
-    if (TIME_TOKEN.test(t) || ORDINAL_TOKEN.test(t) || MEASURE_TOKEN.test(t)) harmless[i] = true;
+    if ((TIME_TOKEN.test(t) && !kb[i]) || ORDINAL_TOKEN.test(t) || MEASURE_TOKEN.test(t)) harmless[i] = true;
     if (UNIT_WORDS.test(t) && i + 1 < raw.length && /^\d{1,4}[a-z]?$/iu.test(bareTok(raw[i + 1]!))) harmless[i + 1] = true;
     if (PHONE_WORDS.test(t)) {
       let j = i + 1; let d = 0; const idx: number[] = [];
@@ -105,11 +114,13 @@ export function arrivalRetentionReason(text: string): ArrivalRetention | null {
   // a) soma de algarismos e palavras numéricas em todo o texto
   const toks = raw.map((t, i) => ({ w: noAccent(bareTok(t)), digitsOnly: !hasLetter(bareTok(t)) && digitsIn(t) > 0, h: harmless[i]!, d: digitsIn(t) }));
   const isNumLike = (k: number) => k >= 0 && k < toks.length && !toks[k]!.h && (toks[k]!.digitsOnly || numWord(toks[k]!.w) !== null);
+  const kbAt = (k: number) => kb[k] === true;
   let total = 0;
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i]!;
     if (t.h) continue;
     if (t.digitsOnly) { total += t.d; continue; }
+    if (kbAt(i) && (t.w === "meia" || t.w === "meio")) { total += 1; continue; }
     const first = numWord(t.w);
     if (!first) continue;
     let val = first.v; let last: Cls = first.cls; let j = i + 1; const start = i;
@@ -124,7 +135,7 @@ export function arrivalRetentionReason(text: string): ArrivalRetention | null {
       last = nw.cls; j = k + 1;
     }
     const solo = j === start + 1 && (t.w === "um" || t.w === "uma");
-    total += solo ? (isNumLike(start - 1) || isNumLike(start + 1) ? 1 : 0) : String(val).length;
+    total += solo ? (kbAt(start) || isNumLike(start - 1) || isNumLike(start + 1) ? 1 : 0) : String(val).length;
     i = j - 1;
   }
   return total >= 3 ? "scattered_digits" : null;

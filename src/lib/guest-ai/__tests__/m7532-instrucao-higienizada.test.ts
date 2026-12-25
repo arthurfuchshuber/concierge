@@ -199,3 +199,14 @@ describe("rodada 2 do GPT: contagem no texto inteiro e rótulo exige marcador", 
     for (const t of ["Suba ao apartamento 1204, 12º andar, chegada a partir das 15h", "Gire a chave duas vezes para a esquerda"]) expect(retido(t), t).toBe(false);
   });
 });
+
+describe("bateria da auditoria: verbo de teclado conta 'um' e horário", () => {
+  const retido = (t: string) => sanitizeArrivalInstruction(t, []).status === "withheld";
+  it("um, uma, meia e 'dobro de' depois de verbo de teclado contam como algarismo", () => {
+    for (const t of ["Tecle sete, três e um", "Tecle dobro de sete, três e um", "Aperte um e depois um, dois e um", "Digite meia dúzia, meia, sete, um"]) expect(retido(t), t).toBe(true);
+  });
+  it("horário depois de verbo de teclado conta como algarismos; horário comum segue livre", () => {
+    for (const t of ["Digite 14:30 no visor", "Digite 12h34 no painel"]) expect(retido(t), t).toBe(true);
+    for (const t of ["Chegada a partir das 15h", "Aperte o botão uma vez e aguarde.", "Há um portão e uma garagem coberta."]) expect(retido(t), t).toBe(false);
+  });
+});
