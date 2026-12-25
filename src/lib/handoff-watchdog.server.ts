@@ -46,8 +46,10 @@ export function planWatchdog(rows: readonly WatchdogRow[], answered: ReadonlySet
     const t = Date.parse(r.handoff_at);
     if (!Number.isFinite(t)) continue;
     const age = nowMs - t;
-    if (age >= cfg.escalateMs && !r.handoff_escalated_at) out.push({ id: r.id, stage: "escalate" });
-    else if (age >= cfg.remindMs && !r.handoff_reminded_at && !r.handoff_escalated_at) out.push({ id: r.id, stage: "remind" });
+    // M7.5.27 etapa 1: a marca de um encaminhamento ANTERIOR não vale para o atual (como já é nas assumidas)
+    const done = (flag: string | null) => !!flag && Date.parse(flag) >= t;
+    if (age >= cfg.escalateMs && !done(r.handoff_escalated_at)) out.push({ id: r.id, stage: "escalate" });
+    else if (age >= cfg.remindMs && !done(r.handoff_reminded_at) && !done(r.handoff_escalated_at)) out.push({ id: r.id, stage: "remind" });
   }
   return out;
 }
