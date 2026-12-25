@@ -13,6 +13,7 @@
  *  - previsão de horário: só para a data do próprio card, dentro dos limites oficiais do imóvel (D-G2-5),
  *    nunca sobre previsão da equipe; MADRUGADA (item 1): chegada entre 00:00 e 05:00 pertence à noite da
  *    data de entrada (nunca "amanhã"); janela que atravessa a meia-noite (ex.: 15:00–02:00) é respeitada;
+ *    na CHEGADA, quem julga que a fala é uma previsão é a IA, sem lista de palavras (M7.5.31);
  *  - item 6: chamado aberto, atendente atribuído, equipe no comando, problema ou negociação ⇒ nada;
  *  - LATE CHECKOUT (G2c, item 3 da diretriz definitiva): concessão expressa de um atendente HUMANO no chat
  *    (`ops/late-checkout.ts`) ⇒ registro no card de saída com autoria do atendente; pedido do hóspede nunca
@@ -135,7 +136,7 @@ function checkEvidence(
   input: OpsPolicyInput,
   evidence: readonly string[],
   quote: string | null | undefined,
-  /** Barreira de palavras da saída e da previsão; `null` na entrada, que é julgamento da IA. */
+  /** Barreira de palavras, só na saída (concluída ou prevista); `null` na chegada, que é julgamento da IA. */
   kind: LexicalKind | null,
 ): { code: OpsRefusalCode | null; messageId: string | null; sentence: string | null } {
   if (!quote || !quote.trim()) return { code: "quote_missing", messageId: null, sentence: null };
@@ -329,7 +330,7 @@ function evaluateEta(input: OpsPolicyInput, eta: GuestEta): OpsEvaluation {
       ? r.checkinDate
       : eta.date;
   const proposed = { date: cardDate, time: eta.time, madrugada };
-  const ev = checkEvidence(input, eta.evidence, eta.quote, "eta");
+  const ev = checkEvidence(input, eta.evidence, eta.quote, eta.card === "checkin" ? null : "eta_checkout");
   const fail = (code: OpsRefusalCode) => evaluation(action, code, ev.messageId, card, proposed);
   if (ev.code) return fail(ev.code);
   if (!timeAppearsInQuote(eta.quote, eta.time)) return fail("time_not_in_quote");
