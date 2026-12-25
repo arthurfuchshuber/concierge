@@ -2,7 +2,9 @@
 // Diz sobre QUAIS imóveis, QUAL período, QUANTOS registros e de QUE fonte saiu a resposta. Nunca guarda nome, valor,
 // texto nem argumento livre: só ids de imóveis da própria conta, datas e contagens. Não muda o que o modelo recebe.
 export interface ToolScope {
-  properties: number;
+  // Quantos imóveis a consulta citou. `null` = a leitura não lista imóveis (ex.: totais da carteira), nunca "nenhum".
+  properties: number | null;
+  // Amostra: até 20 dos ids contados acima.
   propertyIds: string[];
   from: string | null;
   to: string | null;
@@ -79,7 +81,7 @@ export function toolScope(name: string, args: unknown, value: unknown, accountPr
   const ids = accountIds([args, value], new Set(accountPropertyIds));
   const preset = typeof a["periodo"] === "string" && PRESETS.has(a["periodo"]) ? a["periodo"] : null;
   return {
-    properties: ids.size,
+    properties: ids.size || null,
     propertyIds: [...ids].slice(0, MAX_IDS),
     from: day(period["de"], a["de"], a["checkinDe"], a["a_partir_de"], a["data"]),
     to: day(period["ate"], a["ate"], a["checkinAte"], a["data"]),

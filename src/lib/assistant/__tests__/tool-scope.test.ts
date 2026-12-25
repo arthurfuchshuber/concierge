@@ -17,15 +17,15 @@ describe("M5.7/M5.8 · alcance da consulta no rastro do turno", () => {
     expect(JSON.stringify(s)).not.toMatch(/ficticio|Pessoa|123/i);
   });
 
-  it("id que não é da conta não entra; acima de 20, conta todos e guarda 20", () => {
-    expect(toolScope("consultar_dossie", { imovel_id: "99999999-0000-4000-8000-000000000099" }, { erro: "x" }, ACCOUNT)).toMatchObject({ properties: 0, propertyIds: [] });
+  it("id que não é da conta não entra, e sem id a contagem é desconhecida, nunca zero; acima de 20, conta todos e guarda 20", () => {
+    expect(toolScope("consultar_dossie", { imovel_id: "99999999-0000-4000-8000-000000000099" }, { erro: "x" }, ACCOUNT)).toMatchObject({ properties: null, propertyIds: [] });
     const s = toolScope("listar_imoveis", {}, { imoveis: ACCOUNT.map((x) => ({ id: x, nome: "Casa" })), total: 30 }, ACCOUNT)!;
     expect([s.properties, s.propertyIds.length, s.rows, s.partial]).toEqual([30, 20, 30, false]);
   });
 
   it("período por nome só com nome conhecido; data só no formato de dia", () => {
     expect(toolScope("agenda", { periodo: "7d" }, { itens: [] }, ACCOUNT)).toMatchObject({ preset: "7d", from: null, to: null, rows: 0 });
-    expect(toolScope("agenda", { periodo: "texto ficticio", de: "ontem" }, null, ACCOUNT)).toEqual({ properties: 0, propertyIds: [], from: null, to: null, rows: null, source: "operacao", partial: false });
+    expect(toolScope("agenda", { periodo: "texto ficticio", de: "ontem" }, null, ACCOUNT)).toEqual({ properties: null, propertyIds: [], from: null, to: null, rows: null, source: "operacao", partial: false });
   });
 
   it("preparar, exportar e nomes estranhos não têm alcance", () => {
