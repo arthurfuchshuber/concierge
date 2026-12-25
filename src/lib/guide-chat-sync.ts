@@ -9,6 +9,9 @@
 /** Recuo da busca: cobre mensagens gravadas no mesmo instante. As repetidas saem pela deduplicação por id. */
 export const SYNC_OVERLAP_MS = 2_000;
 
+/** Mensagens por página da rota. */
+export const SYNC_PAGE_SIZE = 50;
+
 export type SyncedMsg = {
   role: "user" | "assistant" | "system";
   content: string;
@@ -51,6 +54,22 @@ export function restoreCursor(
 /** `since` da busca: o cursor com o recuo. */
 export function sinceParam(cursor: string): string {
   return new Date(Date.parse(cursor) - SYNC_OVERLAP_MS).toISOString();
+}
+
+/**
+ * `since` da página seguinte, ou `null` quando não há mais. Página cheia: continua com o recuo enquanto traz algo novo;
+ * se só repetiu o que já chegou (rajada maior que a página dentro do recuo), parte do horário da última, sem recuo.
+ * `received` acumula os ids já recebidos. Limite conhecido: mais de uma página com o MESMO horário perde o excedente.
+ */
+export function nextPageSince(
+  page: { id: string; createdAt: string }[],
+  received: Set<string>,
+): string | null {
+  const fresh = page.some((m) => !received.has(m.id));
+  for (const m of page) received.add(m.id);
+  if (page.length < SYNC_PAGE_SIZE) return null;
+  const last = page[page.length - 1].createdAt;
+  return fresh ? sinceParam(last) : last;
 }
 
 /**
