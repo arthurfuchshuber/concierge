@@ -73,8 +73,10 @@ describe("quais seções existem", () => {
         "p",
       ),
     ).toEqual([]);
-    expect(await readGuideSections(db(FULL, ["properties"]), "p")).toEqual([]);
-    expect(await readGuideSections(db(FULL, ["property_faqs"]), "p")).not.toContain("faq");
+  });
+  it("falha em qualquer consulta zera a lista: nunca uma lista parcial como se fosse completa", async () => {
+    for (const table of Object.keys(FULL))
+      expect(await readGuideSections(db(FULL, [table]), "p"), table).toEqual([]);
   });
   it("depois da saída somem as seções da estadia, como na página", () => {
     expect(visibleGuideSections(GUIDE_SECTION_KEYS, "post_checkout")).toEqual([

@@ -30,17 +30,17 @@ export async function readGuideSections(
       rowsOf("property_recommendations", "id").eq("scope", "nearby").limit(1),
     ]);
     const p = prop.data as Record<string, unknown> | null;
-    if (prop.error || !p || p["published"] !== true || !filled(p["slug"])) return [];
-    const any = (r: { data: unknown; error: unknown }) =>
-      !r.error && Array.isArray(r.data) && r.data.length > 0;
+    // Lista parcial pareceria completa para a IA: qualquer falha ⇒ nenhuma seção.
+    if ([prop, manual, faqs, emergency, places].some((r) => r.error)) return [];
+    if (!p || p["published"] !== true || !filled(p["slug"])) return [];
+    const any = (r: { data: unknown }) => Array.isArray(r.data) && r.data.length > 0;
     const found: GuideSectionKey[] = [];
     if (["checkin_time", "address", "checkin_instructions", "wifi_ssid"].some((c) => filled(p[c])))
       found.push("chegada");
     if (["checkout_time", "checkout_instructions"].some((c) => filled(p[c]))) found.push("saida");
-    const items =
-      !manual.error && Array.isArray(manual.data)
-        ? (manual.data as unknown as Array<{ title: string; description: string | null }>)
-        : [];
+    const items = Array.isArray(manual.data)
+      ? (manual.data as unknown as Array<{ title: string; description: string | null }>)
+      : [];
     if (items.some((i) => !isGuideRule(i))) found.push("residencia");
     if (any(places)) found.push("explorar");
     if (any(faqs)) found.push("faq");
