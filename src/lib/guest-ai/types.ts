@@ -321,6 +321,8 @@ export interface GuestContext {
   credentialCatalog?: import("@/lib/guest-ai/credential-catalog").CredentialCatalog;
   /** UX-7: seções que o guia do imóvel mostra. Só no chat do guia e com GUEST_AI_GUIDE_SECTIONS ligada. */
   guideSections?: import("@/lib/guest-ai/guide-sections").GuideSectionKey[];
+  /** M7.1-CREDS-04 (etapa B): só na retomada. Tipos que faltavam quando o hóspede pediu e agora existem. */
+  credentialsReturned?: readonly string[];
   audiences: GuestAudience[];
   access: {
     credentialsAllowed: boolean;
