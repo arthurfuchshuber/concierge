@@ -20,6 +20,7 @@
  *    substitui a sugestão anterior (`superseded`) e o gerador confere isso antes da rede.
  * Nunca lança: todo desfecho vira um resultado fechado; nenhum texto de exceção ou do provedor sai em log.
  */
+import { loadPendingReply, type PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
 import { credentialDecisionEnabled } from "@/lib/guest-ai/turn/credential-decision-flag";
 import { runTurnChain, type ChainDeps, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
@@ -126,7 +127,7 @@ export type TurnPorts = Required<
     | "loadSenderIdentitySource"
   >
 > &
-  Pick<ChainDeps, "loadGuestProfile" | "loadCityEvents" | "loadLivingDocument">;
+  Pick<ChainDeps, "loadGuestProfile" | "loadCityEvents" | "loadLivingDocument" | "loadPendingReply">;
 
 export interface TurnGenerateDeps {
   db?: GuestAiDb;
@@ -250,6 +251,8 @@ export type TurnGenerateResult =
         bookingNote?: boolean;
         /** M7.5.24 (etapa 4): a IA transferiu um problema que ela mesma declarou. */
         problemTransfer?: { relatedCaseId: string | null } | null;
+        /** M7.5.17 (etapa C): a resposta atende tudo o que estava sem resposta por falha da IA. */
+        pendingReplyAnswered?: PendingReply | null;
       };
     }
   | { status: "exists"; suggestionId: string; state: string }
@@ -384,6 +387,7 @@ function productionPorts(
     loadGuestProfile: (t, s) => fetchGuestProfile(t, { db, signal: s }),
     loadCityEvents: (t, s) => fetchCityEvents(t, { db, signal: s }),
     loadLivingDocument: (t, s) => fetchLivingDocument(t, { db, signal: s }),
+    loadPendingReply: (t) => loadPendingReply(db, t.conversationId),
   };
 }
 
@@ -1088,6 +1092,7 @@ export async function generateGuestAiTurn(
       loadGuestProfile: ports.loadGuestProfile,
       loadCityEvents: ports.loadCityEvents,
       loadLivingDocument: ports.loadLivingDocument,
+      loadPendingReply: ports.loadPendingReply,
       generate: (prompt, sg) => {
         // C.2: rota inicial pelo router (tabela do AJ-01 + orçamento do AJ-03); só uma vez, antes da 1ª chamada
         if (routerOn && !routedInitial && generator.telemetry().calls === 0) {
@@ -1474,6 +1479,7 @@ export async function generateGuestAiTurn(
           bookingNote:
             outcome.kind === "reply" && reservationLinked === false && history !== null && isBookingNoteTurn(outcome.decision, history as HistoryResult),
           problemTransfer: problemTransferOf(outcome, projected.handoffNeeded),
+          pendingReplyAnswered: (outcome.kind === "reply" && !projected.handoffNeeded && outcome.pendingReplyAnswered) || null,
           credentialDecisionFlagOn: credentialDecision,
           credentialCatalogOk,
           credentialDecision: "decision" in outcome ? (outcome.decision.credentialDecision ?? null) : null,

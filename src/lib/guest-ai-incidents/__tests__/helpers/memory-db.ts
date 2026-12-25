@@ -39,6 +39,9 @@ export function memoryDb(tables: Tables, fail: Fail = {}) {
           return { error: null };
         },
         eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
+        neq: (c: string, v: unknown) => (filters.push((r) => r[c] !== v), q),
+        is: (c: string, v: null) => (filters.push((r) => (r[c] ?? null) === v), q),
+        gte: (c: string, v: unknown) => (filters.push((r) => String(r[c]) >= String(v)), q),
         in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), q),
         lte: (c: string, v: unknown) => (filters.push((r) => String(r[c]) <= String(v)), q),
         or: (s: string) => {
