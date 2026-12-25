@@ -24,6 +24,8 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
 const SOURCES: Readonly<Record<string, string>> = {
   listar_imoveis: "cadastro",
   consultar_dossie: "cadastro",
+  comparar_cadastro_imoveis: "cadastro",
+  listar_conversas_aguardando: "atendimento",
   consultar_complexo_endereco: "cadastro",
   consultar_credenciais_imovel: "credenciais",
   agenda: "operacao",
