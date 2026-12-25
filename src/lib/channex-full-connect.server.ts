@@ -197,20 +197,19 @@ export async function listingWindowDays(channelId: string | null | undefined, li
 }
 
 /**
- * Regra de datas do anúncio lida ao vivo do canal: antecedência mínima (`booking_lead_time`, em HORAS) e janela
- * máxima de reservas (`max_days_notice`, em dias). Usada pelo calendário de bloqueio para os anúncios GÊMEOS,
- * que não têm linha própria em `property_listing_raw_data`. Qualquer valor ausente vem `null`.
+ * Janela máxima de reservas do anúncio (`max_days_notice`, em dias), lida ao vivo do canal. Usada pelo calendário
+ * de bloqueio para os anúncios GÊMEOS, que não têm linha própria em `property_listing_raw_data`. Ausente = `null`.
  */
 export async function listingAvailabilityRule(
   channelId: string | null | undefined,
   listingId: string | null | undefined,
-): Promise<{ minDays: number | null; maxDays: number | null }> {
-  if (!channelId || !listingId) return { minDays: null, maxDays: null };
+): Promise<{ maxDays: number | null }> {
+  if (!channelId || !listingId) return { maxDays: null };
   const c = await getChannelCached(channelId).catch(() => null);
   const rp = (c?.data?.attributes?.rate_plans ?? []).find((x: any) => String(x.settings?.listing_id) === String(listingId));
   const rule = rp?.settings?.availability_rule ?? {};
   const num = (v: unknown) => (v != null && v !== "" && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
-  return { minDays: num(rule.booking_lead_time), maxDays: num(rule.max_days_notice) };
+  return { maxDays: num(rule.max_days_notice) };
 }
 
 /**

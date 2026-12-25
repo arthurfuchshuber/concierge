@@ -4,8 +4,8 @@
  * Só números e categorias fechadas. O texto da conversa nunca vai ao rastro, e o modelo nunca pede o próprio
  * escalonamento (texto de baixa confiança não é sinal).
  *
- * Entrada (B2.1): a categoria vem do classificador de ORIGEM de cada IA (`categoryOf` em `assistant/reasoning.ts`;
- * `criticalKindOf` em `guest-ai/turn/contracts.ts`): o router não reimplementa regra.
+ * Entrada (B2.1): a categoria vem do classificador de ORIGEM da Operational (`categoryOf` em `assistant/reasoning.ts`): o
+ * router não reimplementa regra. A Guest não tem sinal de entrada: nenhuma palavra do hóspede escolhe o modelo.
  *
  * Execução (B2.2, só Operational, avaliados na fronteira segura depois de uma rodada de ferramentas):
  *  - resposta vazia com ferramentas já usadas (+3); passos ≥ metade de `maxSteps` sem resposta (+2);
@@ -24,8 +24,6 @@ import { CONTEXT_TOKENS_HIGH, ESCALATE_SCORE, ROUTER_WEIGHTS } from "./policy";
 
 /** Categorias de entrada da Operational AI (derivadas de `reasoning.ts`). */
 export type OperationalCategory = "trivial" | "lookup" | "informativa" | "analitica" | "acao";
-/** Categorias de entrada da Guest AI (derivadas de `criticalKindOf`). */
-export type GuestCategory = "rotina" | "incidente" | "conflito";
 
 /** Estimativa de tokens do contexto: caracteres/3,6 mais 1.290 por imagem (mesma regra do gateway). */
 export function estimateContextTokens(chars: number, images = 0): number {
@@ -35,11 +33,6 @@ export function estimateContextTokens(chars: number, images = 0): number {
 /** Sinal FORTE de entrada da Operational: análise com contexto grande. Pedido de ação NÃO é forte sozinho. */
 export function operationalStrong(category: OperationalCategory, contextTokens: number): boolean {
   return category === "analitica" && contextTokens > CONTEXT_TOKENS_HIGH;
-}
-
-/** Sinal FORTE de entrada da Guest: incidente ou conflito (comportamento atual do `selectTurnModel`). */
-export function guestStrong(category: GuestCategory): boolean {
-  return category !== "rotina";
 }
 
 /** Peso de cada ferramenta: agregadas/analíticas 2, preparação de ação 1, leitura simples 0. */
