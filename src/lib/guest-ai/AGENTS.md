@@ -702,6 +702,8 @@ Testes: `src/lib/__tests__/m7530-pedido-da-ia.test.ts`; mutantes em `tools/m7530
 - A entrada vai em três valores (`EntryState`): `confirmed`, `not_confirmed` (falta de confirmação não prova que está fora) e `unknown` (falha, ausência ou card inconsistente). É contexto, NUNCA trava: o card pode estar errado.
 - A instrução separa imóvel/operação, falha do nosso serviço (categoria guia) e dificuldade só do hóspede (não abre). Hóspede sem conseguir entrar é sempre grave. Sem lista de palavras no código.
 - Abrir ocorrência não é transferência nem pessoa assumindo. O efeito da abertura (`defaultNotify`) não mudou aqui.
+- O leitor roda em PARALELO à resposta (M7.5.8, 25/12/2026): pedir uma informação de acesso virava ocorrência grave segundos antes de a IA responder, e o alerta ficava aberto. Decisão do titular (25/12/2026): com as informações em mãos, a IA conduz a entrada de ponta a ponta sem avisar a equipe, e "a senha não funcionou" dito uma vez não basta (muita gente digita errado). Grave só quando a conversa deixa claro que a condução não resolve, ou na hora se houver risco a alguém. Sem número fixo de tentativas. Sem lista de palavras.
+- Se a IA FALHAR nessa fala (`replyFailed`), o canal pede UMA releitura (`rereadAfterReplyFailure`), depois do aviso à equipe: o mesmo leitor sabe que ninguém respondeu e só pode abrir ocorrência grave. A vez é o evento `guest_ai.incident_reread` (id pela mensagem). Turno superado, hóspede que já escreveu de novo, fala já respondida, vez não gravada ou leitura com falha: nada muda, fica o aviso normal. Chamada a mais só nesses turnos. Testes: `src/lib/guest-ai-incidents/__tests__/incidents.test.ts` e `m7517-resposta-canais.test.ts`.
 
 ## Previsão de chegada sem veto por palavra (M7.5.31, 25/12/2026)
 Testes: `__tests__/m75-previsao-chegada.test.ts`.
@@ -737,7 +739,9 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7517-propor.test.ts`; mutantes em
 - A falha marca `replyFailed`; o canal grava `guest_ai.reply_pending` (só ids) se foi ela que pôs a conversa na fila, ou se a fila já era só disso. O motivo do chamado não basta como prova: um motivo novo apaga o anterior.
 - Com item, e só com item, o prompt lista os ids das mensagens sem resposta e pede `answeredPending`. Sem item, prompt e contrato são os mesmos byte a byte.
 - Quem julga é a IA; o código não interpreta texto. Só baixa com TODAS declaradas, sem encaminhamento, depois da resposta entregue e com a fila exatamente como a IA a leu (`closePendingReply`). Mensagem nova do hóspede, fala da equipe, equipe assumindo ou leitura com falha deixam a conversa na fila.
-- O aviso à equipe quando a IA falha não mudou (decisão do titular, 25/12/2026).
+- O aviso à equipe quando a IA falha não mudou (decisão do titular, 25/12/2026): sai do mesmo jeito, com a mensagem do hóspede.
+- MOTIVO REAL (`contingencyReason`, substitui `CONTINGENCY_REASON` e `COMMERCIAL_CONTINGENCY_REASON`): o chamado diz se a IA não terminou a tempo, se a resposta não passou na conferência, se o limite de custo foi atingido ou se houve falha técnica (também quando a causa não é conhecida). São frases fechadas; frase nova entra em `CONTINGENCY_REASONS`, senão a pergunta respondida não sai da fila.
+- URGÊNCIA: normal. Alta só quando a própria IA pediu a equipe com urgência alta neste turno e a resposta dela caiu. O código não infere risco pelas palavras do hóspede.
 - Mutantes: `node tools/m7517c-mutantes.mjs`.
 
 ## Problema transferido: devolver a conversa não devolve o problema (M7.5.24, etapa 4, 25/12/2026)
@@ -774,3 +778,8 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 - Uma tentativa por pendência, reservada (`claimSystemEvent`) ANTES de descartar a geração anterior e de disparar, e nunca com outra geração da conversa em andamento. D9 negada não gasta a vez. Não trocar a ordem: `guest_ai_release_unsent_turn` apaga geração pronta sem conferir se foi enviada.
 - A reserva é o marco da barreira: falas da IA até o instante dela não barram (`ownRepliesUntil`). O turno relê a reserva no banco (`readCredentialResume`); disparo sem reserva não ganha a exceção.
 - Não encerra o chamado (M7.5.17). Funciona com a chave da UX-8 ligada ou desligada.
+
+## O que a IA declara não saber (F4, primeira etapa, 25/12/2026: só medição)
+Testes: `__tests__/f4-lacunas-declaradas.test.ts`.
+- `missingInformation` e `capabilityNeeds` da decisão final viram, em `blocked_detail` do rastro, `lacunas:<n>;assuntos=<rótulos>;capacidades=<ids>` (`turn/declared-gaps.ts`). O texto do modelo nunca é gravado. Sem a marca numa linha `reply`, `silence` ou `human_action`, a IA não declarou nada; nos outros desfechos não há decisão para medir.
+- O rótulo é estatística por palavra sobre o texto do próprio modelo. NÃO usar para decidir resposta, chamado ou bloqueio.
