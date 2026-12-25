@@ -37,7 +37,7 @@ interface Db {
 type Advance = (
   db: never,
   data: { reservationId: string; from: "checkin" | "checkout" },
-  opts: { origin: "ai" },
+  opts: { origin: "ai"; onlyIfPending: true },
 ) => Promise<unknown>;
 
 export interface OpsApplyDeps {
@@ -207,7 +207,7 @@ export async function applyOpsAction(
       const r = (await advance(
         db as never,
         { reservationId: req.reservationId, from: kind },
-        { origin: "ai" },
+        { origin: "ai", onlyIfPending: true },
       )) as { alreadyDone?: boolean } | undefined;
       // Alguém (equipe, hóspede, regra de horário) concluiu a etapa entre a leitura do card e a escrita:
       // a rotina não reescreve nada, e a ação da IA fica registrada como recusada por "card concluído".
