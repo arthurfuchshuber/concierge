@@ -13,6 +13,8 @@ import {
   type MemoryRow,
 } from "@/lib/assistant/conversation-memory";
 import { compareAssistantMessages } from "@/lib/assistant/turn-trace";
+import { answerWithinReach, provenanceOf } from "@/lib/assistant/memory-validity";
+import { toolScope } from "@/lib/assistant/tool-scope";
 
 type Row = Record<string, unknown>;
 type Err = { message: string };
@@ -419,5 +421,32 @@ describe("F6 · validade do que foi lembrado", () => {
     expect((await read(label))[1]).toMatchObject({
       situacao: "registro de ação feita pela pessoa",
     });
+  });
+});
+
+// O alcance é gravado por outra parte (tool-scope.ts, M5.7): aqui se lê exatamente o que ela grava.
+describe("F6 · validade lê o alcance real do rastro", () => {
+  const ids = ["p1", "p2"];
+  const meta = (name: string, value: unknown) => ({
+    turn: { tools: [{ name, scope: toolScope(name, { imovel_id: "p1" }, value, ids) }] },
+  });
+  it("consulta de um imóvel fica completa e some quando o acesso acaba", () => {
+    const m = meta("consultar_dossie", { ok: true });
+    expect(provenanceOf(m)).toMatchObject({ registro: "completo", propertyIds: ["p1"] });
+    expect(answerWithinReach("assistant", m, ["p2"])).toBe(false);
+    expect(answerWithinReach("assistant", m, ["p1"])).toBe(true);
+  });
+  it("leitura cortada volta como parcial, e releitura da conversa fica incompleta", () => {
+    expect(provenanceOf(meta("reservas_do_imovel", { truncado: true })).consultas).toEqual([
+      { ferramenta: "reservas_do_imovel", resultado: "parcial" },
+    ]);
+    const memory = {
+      turn: {
+        tools: [
+          { name: "relembrar_conversa", scope: toolScope("relembrar_conversa", {}, {}, ids) },
+        ],
+      },
+    };
+    expect(provenanceOf(memory).registro).toBe("incompleto");
   });
 });
