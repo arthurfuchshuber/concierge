@@ -127,14 +127,16 @@ describe("B2.3 · marcos da estadia (evidência confiável, sem repetição)", (
     expect(r.decision.hospitalityMilestone).toBeNull();
     expect(r.audit.checks.milestoneDropped).toEqual({ kind: "checkin_confirmed", blocks: ["milestone_without_current_guest_evidence"], code: "evidence_not_guest" });
   });
-  it("tentativa de repetir o ritual já reconhecido ⇒ recusada", async () => {
+  it("tentativa de repetir o ritual já reconhecido ⇒ o marco sai e a resposta segue (M7.5.35)", async () => {
     const { r } = await run(arrival, { priorMilestones: { status: "known", acknowledged: ["checkin_confirmed"] } });
-    expect(r.kind).toBe("refused");
-    if (r.kind === "refused") expect(r.audit.semanticBlocks).toContain("milestone_repeated");
+    expect(r.kind).toBe("reply");
+    if (r.kind === "reply") expect(r.decision.hospitalityMilestone).toBeNull();
+    expect(r.audit.checks.milestoneDropped?.blocks).toEqual(["milestone_repeated"]);
   });
-  it("despedida antes da estadia (contradição com a fase do servidor) ⇒ recusada", async () => {
+  it("despedida antes da estadia (contradição com a fase do servidor) ⇒ o marco sai e a resposta segue (M7.5.35)", async () => {
     const { r } = await run(departure);
-    expect(r.kind).toBe("refused");
-    if (r.kind === "refused") expect(r.audit.semanticBlocks).toContain("milestone_phase_incompatible");
+    expect(r.kind).toBe("reply");
+    if (r.kind === "reply") expect(r.decision.hospitalityMilestone).toBeNull();
+    expect(r.audit.checks.milestoneDropped?.blocks).toEqual(["milestone_phase_incompatible"]);
   });
 });

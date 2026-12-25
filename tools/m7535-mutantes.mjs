@@ -18,11 +18,14 @@ const MUTANTS = [
   ["M-05 tira a conferência da fase", S, "else if (!MILESTONE_PHASES[m.kind].includes(ctx.guest.phase))", "else if (false)"],
   ["M-06 o marco sem prova cala a resposta", C, "&& onlyMilestoneRecordBlocked(structural.blocks)", "&& false"],
   ["M-07 perdoa outro bloqueio junto", V, "blocks.length > 0 && blocks.every(", "blocks.length > 0 && blocks.some("],
-  ["M-08 responde mas mantém o marco sem prova", C, "decision = { ...decision, hospitalityMilestone: null,", "decision = { ...decision,"],
-  ["M-09 esconde o motivo no registro da cadeia", C, "blocks: [...structural.blocks],\n        code:", "blocks: [],\n        code:"],
+  ["M-08 responde mas mantém o marco sem prova", C, "return { ...decision, hospitalityMilestone: null,", "return { ...decision,"],
+  ["M-09 esconde o motivo no registro da cadeia", C, "blocks: [...blocks],\n        code:", "blocks: [],\n        code:"],
   ["M-10 esconde o motivo na auditoria do card", G, 'dropped?.code ?? "response_no_signal"', '"response_no_signal"'],
   ["M-11 esconde o motivo no rastro da geração", G, "...(dropped ? [`marco_retirado", "...(false && dropped ? [`marco_retirado"],
   ["M-12 leitor de reserva contorna o descarte", G, "      if (!opsEvaluated && opsReadPhase) noAdvanceReason = dropped", "      if (dropped) await runReaderFallback();\n      if (!opsEvaluated && opsReadPhase) noAdvanceReason = dropped"],
+  ["M-14 marco fora de fase cala a resposta", C, "&& onlyMilestoneSemanticBlocked(semantic.blocks)", "&& false"],
+  ["M-15 segue sem revalidar", C, "decision = withoutMilestone(semantic.blocks);\n        semantic = timeIt(\"semantic_validation\", () => checkSemantics(decision, ctx));", "decision = withoutMilestone(semantic.blocks);\n        semantic = { ...semantic, verdict: \"pass\", blocks: [] };"],
+  ["M-16 perdoa outro bloqueio semântico junto", S, "blocks.length > 0 && blocks.every(", "blocks.length > 0 && blocks.some("],
   ["M-13 baixa duas vezes a mesma fala", X, 'if (claimed === "exists") {', "if (false) {"],
 ];
 

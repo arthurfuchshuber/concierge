@@ -74,6 +74,7 @@ import type { PortfolioEvidence } from "@/lib/guest-ai/tools/contracts";
 import { bookingNoteSilence } from "@/lib/guest-ai/validation/booking-note";
 import {
   SEMANTIC_VALIDATOR_VERSION,
+  onlyMilestoneSemanticBlocked,
   validateSemantics,
   type AvailabilityStatus,
   type PriorMilestones,
@@ -303,7 +304,7 @@ export interface ChainSecurityChecks {
   /** M7.5.20 (parte 2): noites acusadas que a declaração, conferida no calendário, explicou. Só datas. */
   stayCleared?: string[];
   /** M7.5.35: marco retirado da decisão porque o registro dele não se sustentava; a resposta seguiu e nada foi baixado. */
-  milestoneDropped?: { kind: string; blocks: ValidationBlock[]; code: "evidence_not_guest" | "evidence_not_current" | null };
+  milestoneDropped?: { kind: string; blocks: Array<ValidationBlock | SemanticBlock>; code: "evidence_not_guest" | "evidence_not_current" | null };
   /**
    * Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,
    * links, ids de imóvel nem texto). `null` = não chegou à etapa.
@@ -1235,6 +1236,17 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           ? { monetary: { authorized: ctx.guest.monetary.authorized, guestClaims: [], useContext: { propertyId: turn.propertyId, now: new Date(now()) } } }
           : {}),
       });
+    /** Tira o marco (e só ele), guardando o motivo. */
+    const withoutMilestone = (blocks: readonly (ValidationBlock | SemanticBlock)[]): ModelDecision => {
+      const m = decision.hospitalityMilestone!;
+      checks.milestoneDropped = {
+        kind: m.kind,
+        blocks: [...blocks],
+        code: history.status === "available" ? currentGuestEvidence(history.entries, m.evidence).code : null,
+      };
+      summary!.milestone = null;
+      return { ...decision, hospitalityMilestone: null, ...(decision.milestoneQuote === undefined ? {} : { milestoneQuote: null }) };
+    };
     let structural: unknown;
     try {
       structural = timeIt("structural_validation", () => checkStructure(decision, ctx));
@@ -1244,14 +1256,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     if (!isReport(structural)) return refuse("structural_validation", "structural_validator_invalid", situation);
     // M7.5.35: marco sem prova nunca vale, mas não custa a resposta ao hóspede: sai o marco, e só ele.
     if (structural.verdict !== "pass" && decision.hospitalityMilestone && onlyMilestoneRecordBlocked(structural.blocks)) {
-      const m = decision.hospitalityMilestone;
-      checks.milestoneDropped = {
-        kind: m.kind,
-        blocks: [...structural.blocks],
-        code: history.status === "available" ? currentGuestEvidence(history.entries, m.evidence).code : null,
-      };
-      summary.milestone = null;
-      decision = { ...decision, hospitalityMilestone: null, ...(decision.milestoneQuote === undefined ? {} : { milestoneQuote: null }) };
+      decision = withoutMilestone(structural.blocks);
     } else structuralBlocks = [...structural.blocks];
     if (structuralBlocks.length > 0)
       return { ...refuse("structural_validation", "structural_block", situation), blocked: blockedDraft(decision.reply, structuralBlocks, [], timedGuard) };
@@ -1280,6 +1285,11 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     let semantic: unknown;
     try {
       semantic = timeIt("semantic_validation", () => checkSemantics(decision, ctx));
+      // M7.5.35: marco repetido, fora de fase ou sem estadia também não custa a resposta, que é REVALIDADA sem ele.
+      if (decision.hospitalityMilestone && isSemanticReport(semantic) && onlyMilestoneSemanticBlocked(semantic.blocks)) {
+        decision = withoutMilestone(semantic.blocks);
+        semantic = timeIt("semantic_validation", () => checkSemantics(decision, ctx));
+      }
     } catch {
       return technical("semantic_validation", "validator_exception");
     }

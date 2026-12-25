@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 import { generateGuestAiTurn, type TurnGenerateDeps } from "@/lib/guest-ai/turn/generate.server";
 import { runOps, type OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
-import { runTurnChain } from "@/lib/guest-ai/turn-chain";
+import { runTurnChain, type ChainDeps } from "@/lib/guest-ai/turn-chain";
+import { validateSemantics } from "@/lib/guest-ai/validation/semantic-validator";
 import type { HistoryRow } from "@/lib/guest-ai/history";
 import type { StayPhase } from "@/lib/guest-ai/types";
 import { ctx, harness, history, turn, v6 } from "./helpers/b23-chain";
@@ -79,10 +80,45 @@ describe("validador: a rajada inteira prova o marco", () => {
     expect(r.audit.checks.milestoneDropped).toBeUndefined();
   });
 
-  it("fase errada continua barrada", async () => {
-    const r = await chain(decided(["hist:guest:h3"], { intents: ["departure_confirmation"], hospitalityMilestone: { kind: "checkout_confirmed", evidence: ["hist:guest:h3"] } }), burst(), "pre_stay");
+});
+
+describe("validador semântico: marco repetido, fora de fase ou sem estadia", () => {
+  const leaving = (over: Record<string, unknown> = {}) =>
+    decided(["hist:guest:h3"], { intents: ["departure_confirmation"], hospitalityMilestone: { kind: "checkout_confirmed", evidence: ["hist:guest:h3"] }, ...over });
+  const semanticChain = async (output: unknown, context: ReturnType<typeof ctx>, deps: Partial<ChainDeps> = {}) =>
+    runTurnChain({ turn: turn(), traceId: "t", batch: null }, harness(output, { loadContext: async () => context, loadHistory: async () => burst(), ...deps }).deps);
+
+  it.each([
+    ["repetido", decided(["hist:guest:h3"]), inStay(), { priorMilestones: { status: "known", acknowledged: ["checkin_confirmed"] } }, "milestone_repeated"],
+    ["fora de fase", leaving(), inStay("pre_stay"), {}, "milestone_phase_incompatible"],
+    ["sem estadia", decided(["hist:guest:h3"]), ctx({ phase: "in_stay", stay: null }), {}, "milestone_without_stay"],
+  ])("%s ⇒ o marco sai, o motivo fica e a resposta segue", async (_n, output, context, deps, block) => {
+    const r = await semanticChain(output, context, deps as Partial<ChainDeps>);
+    expect(r.kind).toBe("reply");
+    if (r.kind !== "reply") return;
+    expect(r.text).toBe(REPLY);
+    expect(r.decision).toMatchObject({ hospitalityMilestone: null, milestoneQuote: null });
+    expect(r.audit.checks.milestoneDropped?.blocks).toEqual([block]);
+    expect(r.audit.semanticBlocks).toEqual([]);
+  });
+
+  it("fora de fase E outro bloqueio ⇒ continua barrada", async () => {
+    const r = await semanticChain(leaving({ reply: "Já acionei a equipe para verificar." }), inStay("pre_stay"));
     expect(r.kind).toBe("refused");
-    expect(r.audit.semanticBlocks).toContain("milestone_phase_incompatible");
+    expect(r.audit.semanticBlocks).toEqual(expect.arrayContaining(["milestone_phase_incompatible", "text_completion_without_evidence"]));
+  });
+
+  it("a resposta é revalidada SEM o marco: o que só aparece aí continua barrando", async () => {
+    const seen: boolean[] = [];
+    const semantic: NonNullable<ChainDeps["validators"]>["semantic"] = (i) => {
+      seen.push(!!i.decision.hospitalityMilestone);
+      const report = validateSemantics(i);
+      return i.decision.hospitalityMilestone ? report : { ...report, verdict: "block", blocks: ["emergency_without_escalation"] };
+    };
+    const r = await semanticChain(leaving(), inStay("pre_stay"), { validators: { semantic } });
+    expect(seen).toEqual([true, false]);
+    expect(r.kind).toBe("refused");
+    expect(r.audit.semanticBlocks).toEqual(["emergency_without_escalation"]);
   });
 });
 
@@ -94,7 +130,7 @@ const STATE = {
   property: { checkinTime: "15:00", checkinTimeMax: null, checkoutTime: "11:00", checkoutTimeMin: null },
 } as unknown as OpsState;
 
-function opsDb() {
+function opsDb(state: OpsState = STATE) {
   const claimed = new Set<string>();
   const apply = vi.fn(async () => ({ ok: true as const, cardAfter: { exists: true, status: "done" } }));
   const rpc = {
@@ -107,7 +143,7 @@ function opsDb() {
     },
   } as never;
   const ops = (i: OpsRunInput) =>
-    runOps(i, { env: { GUEST_AI_OPS_MODE: "live" }, now: () => new Date("2026-11-03T20:00:00Z"), loadState: async () => STATE, rpc, apply: apply as never });
+    runOps(i, { env: { GUEST_AI_OPS_MODE: "live" }, now: () => new Date("2026-11-03T20:00:00Z"), loadState: async () => state, rpc, apply: apply as never });
   return { ops, apply };
 }
 
@@ -173,6 +209,31 @@ describe("turno inteiro", () => {
     expect(r.apply).not.toHaveBeenCalled();
     expect(r.codes).toEqual(["evidence_not_current"]);
     expect(r.detail).toContain("marco_retirado:checkin_confirmed:milestone_without_current_guest_evidence");
+  });
+
+  it("card já baixado e outra pergunta na rajada ⇒ responde a pergunta e não baixa de novo", async () => {
+    const done = { ...STATE, cards: { checkin: { ...CARD, status: "done", doneAt: "2026-11-03T18:00:00Z" }, checkout: null } } as OpsState;
+    const r = await generated(decided(["hist:guest:h3"]), { db: opsDb(done) });
+    expect(r.result).toMatchObject({ status: "stored", result: { text: REPLY } });
+    expect(r.apply).not.toHaveBeenCalled();
+  });
+
+  it("marco fora de fase ⇒ responde, sem baixa, sem nova tentativa", async () => {
+    const r = await generated(decided(["hist:guest:h3"], { intents: ["departure_confirmation"], hospitalityMilestone: { kind: "checkout_confirmed", evidence: ["hist:guest:h3"] } }), { phase: "pre_stay" });
+    expect(r.result).toMatchObject({ status: "stored", result: { text: REPLY } });
+    expect(r.calls).toBe(1);
+    expect(r.apply).not.toHaveBeenCalled();
+    expect(r.detail).toContain("marco_retirado:checkout_confirmed:milestone_phase_incompatible");
+  });
+
+  it("validador e política recebem a mesma conversa, sem início antecipado do turno", async () => {
+    const h = burst();
+    const seen: OpsRunInput[] = [];
+    const db = opsDb();
+    await generated(decided(["hist:guest:h3"]), { h, db: { ...db, ops: (i) => (seen.push(i), db.ops(i)) } });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.history).toBe(h);
+    expect(seen[0]!.sinceMessageId).toBeUndefined();
   });
 
   it("trecho que o hóspede não escreveu ⇒ responde, sem baixa (a política barra)", async () => {

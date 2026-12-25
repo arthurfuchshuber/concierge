@@ -287,6 +287,17 @@ export function portfolioOfferEvidence(
   };
 }
 
+/** M7.5.35: bloqueios que são só do marco; sozinhos, tiram o marco e a resposta é revalidada sem ele. */
+const MILESTONE_SEMANTIC_BLOCKS: ReadonlySet<SemanticBlock> = new Set<SemanticBlock>([
+  "milestone_without_stay",
+  "milestone_phase_incompatible",
+  "milestone_repeated",
+]);
+
+export function onlyMilestoneSemanticBlocked(blocks: readonly SemanticBlock[]): boolean {
+  return blocks.length > 0 && blocks.every((b) => MILESTONE_SEMANTIC_BLOCKS.has(b));
+}
+
 export function validateSemantics(input: SemanticInput): SemanticReport {
   const { decision: d, context: ctx, dossiers, priorMilestones } = input;
   const blocks: SemanticBlock[] = [];
