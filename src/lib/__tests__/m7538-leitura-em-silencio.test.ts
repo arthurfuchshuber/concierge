@@ -150,9 +150,13 @@ describe("quando a IA lê em silêncio (só fatos)", () => {
   });
   it("falas seguidas do hóspede viram um conjunto só, mesmo com a equipe no meio", () => {
     const g = (id: string, s: number, speaker = "guest") => ({ messageId: id, speaker, at: new Date(Date.parse(NOW) + s * 1000).toISOString() });
-    expect(silentBurstStart([g("a", 0), g("b", 100), g("t", 105, "team"), g("c", 118)])).toBe("b");
-    expect(silentBurstStart([g("a", 0), g("b", 31)])).toBe("b");
-    expect(silentBurstStart([g("t", 0, "team")])).toBeNull();
+    expect(silentBurstStart([g("a", 0), g("b", 100), g("t", 105, "team"), g("c", 118)], "c")).toBe("b");
+    // a equipe responde logo depois da fala: a contagem parte da fala, não do fim da conversa
+    expect(silentBurstStart([g("a", 0), g("b", 10), g("t", 12, "team")], "b")).toBe("a");
+    // conta para trás a partir da mensagem que disparou, não da última do histórico
+    expect(silentBurstStart([g("a", 0), g("b", 100)], "a")).toBe("a");
+    expect(silentBurstStart([g("a", 0), g("b", 31)], "b")).toBe("b");
+    expect(silentBurstStart([g("a", 0), g("t", 5, "team")], "t")).toBeNull();
   });
 });
 
@@ -194,6 +198,21 @@ describe("leitura e baixa", () => {
       expect(await b.go(), expected).toBe(expected);
       expect([b.log.reads, b.log.rpc, b.log.records], expected).toEqual([0, [], []]);
     }
+  });
+  it("a mensagem que disparou não está no histórico ⇒ unavailable, sem reservar a vaga e sem chamar o modelo", async () => {
+    const team = entry("t0", "team", "Oi!", "2026-11-10T18:00:00Z");
+    const old = entry("g0", "guest", "Já entramos, obrigado!", "2026-11-10T18:59:00Z", true);
+    for (const entries of [[], [team], [team, old], [{ ...HISTORY.entries[1]!, speaker: "team" }]]) {
+      const b = bench({ loadHistory: async () => ({ status: "available", entries }) as never });
+      expect(await b.go()).toBe("unavailable");
+      expect([b.log.claims, b.log.reads, b.log.rpc]).toEqual([[], 0, []]);
+    }
+  });
+  it("a equipe responde logo depois da fala do hóspede ⇒ continua lendo e dá a baixa", async () => {
+    const entries = [...HISTORY.entries, entry("t1", "team", "Que bom!", "2026-11-10T18:59:55Z")];
+    const b = bench({ loadHistory: async () => ({ status: "available", entries }) as never });
+    expect(await b.go()).toBe("applied");
+    expect(b.log.applied).toEqual(["checkin_done"]);
   });
   it("a IA retoma, a equipe baixa ou chega outra fala DURANTE a leitura ⇒ nada é gravado", async () => {
     const teamDone = state({ cards: { checkin: { ...CARD, status: "done", doneAt: NOW }, checkout: null } });

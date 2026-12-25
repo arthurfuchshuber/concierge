@@ -37,10 +37,16 @@ export function silentKinds(state: OpsState, p: { phase: StayPhase; timezone: st
   return out;
 }
 
-/** Primeira fala do conjunto que termina na mensagem lida (`null` ⇒ histórico sem fala do hóspede). */
-export function silentBurstStart(entries: ReadonlyArray<{ messageId: string; speaker: string; at: string }>): string | null {
+/**
+ * Primeira fala do conjunto, contado para trás a partir da mensagem que disparou a leitura. `null` ⇒ ela não está no
+ * histórico carregado como fala do hóspede (atrasado ou incompleto): sem essa prova, uma fala antiga passaria por atual.
+ */
+export function silentBurstStart(
+  entries: ReadonlyArray<{ messageId: string; speaker: string; at: string }>,
+  triggerId: string,
+): string | null {
   const guest = entries.filter((e) => e.speaker === "guest");
-  let i = guest.length - 1;
+  let i = guest.findIndex((e) => e.messageId === triggerId);
   while (i > 0 && Date.parse(guest[i]!.at) - Date.parse(guest[i - 1]!.at) <= SILENT_BURST_GAP_MS) i -= 1;
   return guest[i]?.messageId ?? null;
 }

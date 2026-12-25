@@ -33,6 +33,8 @@ const MUTANTS = [
   ["M-19 marco fora do dia passa", S, 'if (!kind) return await done("refused", "milestone_not_expected_today");', 'if (!kind) return await done("applied", null);'],
   ["M-20 o guia não lê", G, "await readGuestFactsInSilence(", "void ("],
   ["M-21 entrega repetida baixa duas vezes", X, 'if (claimed === "exists") {', "if (false) {"],
+  ["M-23 histórico sem a mensagem passa por atual", S, "if (!sinceMessageId || !currentGuestBatch(", "if (false && !currentGuestBatch("],
+  ["M-24 usa a última fala do histórico", R, "guest.findIndex((e) => e.messageId === triggerId)", "guest.length - 1"],
   ["M-22 perde a fala anterior da rajada", R, "while (i > 0 &&", "while (false && i > 0 &&"],
 ];
 

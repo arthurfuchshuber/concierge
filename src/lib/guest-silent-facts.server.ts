@@ -102,7 +102,10 @@ export async function readGuestFacts(
     const history = await ports.loadHistory(turn, signal);
     if (history.status !== "available") return "unavailable";
 
-    const { localDate } = await import("@/lib/guest-ai/ops/policy");
+    const { currentGuestBatch, localDate } = await import("@/lib/guest-ai/ops/policy");
+    // A fala que disparou a leitura tem de estar no histórico, dentro do conjunto atual. Senão, nem reserva a vaga do dia.
+    const sinceMessageId = silentBurstStart(history.entries, turn.messageId);
+    if (!sinceMessageId || !currentGuestBatch(history.entries, sinceMessageId).some((e) => e.messageId === turn.messageId)) return "unavailable";
     const claim = await ports.claimRead(turn, localDate(at, ctx.timezone!)!);
     if (claim !== "claimed") return claim === "limit" ? "daily_limit" : "unavailable";
     const done = async (outcome: SilentReadOutcome, code: string | null): Promise<SilentReadOutcome> => {
@@ -111,7 +114,6 @@ export async function readGuestFacts(
     };
     try {
       const arrivalSteps = kinds.includes("checkin") ? await ctx.loadArrivalSteps().catch(() => null) : null;
-      const sinceMessageId = silentBurstStart(history.entries);
       const reading = await ports.read({
         history,
         sinceMessageId,
