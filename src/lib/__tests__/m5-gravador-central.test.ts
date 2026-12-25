@@ -14,9 +14,8 @@ const files = (dir: string): string[] =>
 describe("gravador central da trilha", () => {
   it("nenhum outro arquivo grava direto em audit_logs", () => {
     const direct = /["']audit_logs["']\s*\)\s*\.(insert|upsert|update)\(/;
-    const PENDING = "src/lib/guest-ai-learning/dossier.server.ts"; // trocado no PR 647
     const found = files("src").filter((p) => direct.test(readFileSync(p, "utf8")));
-    expect(found.filter((p) => p !== PENDING)).toEqual(["src/lib/audit-log.server.ts"]);
+    expect(found).toEqual(["src/lib/audit-log.server.ts"]);
   });
 
   it("guarda o e-mail do administrador quando informado e omite quando não há", () => {

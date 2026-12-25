@@ -13,6 +13,8 @@
  *
  * Nunca lança: falha vira código no resultado.
  */
+import { isProtectedDossierRow } from "@/lib/audit-fn-labels.server";
+import { writeAuditLog } from "@/lib/audit-log.server";
 import { logSystemEvent } from "@/lib/audit/events.server";
 import { ACCESS_EXISTENCE_COLUMNS } from "@/lib/guest-ai/data/projections";
 import type { PlaybookEntry } from "@/lib/playbook-build";
@@ -176,6 +178,8 @@ export async function applyDossierUpdates(admin: Admin, input: DossierApplyInput
 
     const origin = input.origin ?? "team_message";
     for (const a of audits) {
+      // M5.3: instrução de acesso não é `secret` no catálogo (a equipe e a IA a leem), mas a trilha não a guarda.
+      const hidden = a.secret || isProtectedDossierRow(a.id);
       const metadata = {
         property_id: input.propertyId,
         campo: a.id,
@@ -183,19 +187,20 @@ export async function applyDossierUpdates(admin: Admin, input: DossierApplyInput
         etiqueta: a.audience,
         segredo: a.secret,
         operacao: a.kind,
-        old_value: auditValue(a.secret, a.old),
-        new_value: auditValue(a.secret, a.neu),
+        old_value: auditValue(hidden, a.old),
+        new_value: auditValue(hidden, a.neu),
         user_id: input.userId,
         conversation_id: input.conversationId,
         message_id: input.messageId,
         canal: input.channel ?? null,
         origem: origin,
       };
-      try {
-        await admin.from("audit_logs").insert({ action: DOSSIER_EVENT, entity_type: "property", entity_id: input.propertyId, user_id: input.userId, metadata });
-      } catch {
-        /* auditoria nunca derruba a gravação */
-      }
+      // Gravador central (M5.2): confere a recusa do banco e nunca derruba a gravação.
+      await writeAuditLog(
+        "dossie",
+        { action: DOSSIER_EVENT, table_name: "property", record_id: input.propertyId, user_id: input.userId, metadata },
+        admin as never,
+      );
       await logSystemEvent(admin as never, {
         tenantId: (row["owner_id"] as string | null) ?? null,
         userId: input.userId,
