@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T20:23:16.878Z";
+export const GENERATED_AT = "2026-12-25T20:33:42.845Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1071,10 +1071,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:AVATAR_LINK_TTL_S",
     "kind": "rule",
     "title": "Regra — AVATAR_LINK_TTL_S",
-    "content": "Fotos de perfil vivem no bucket privado `avatars`. O banco guarda a URL\nassinada da gravação, mas quem lê o perfil recebe SEMPRE uma assinatura nova\ne curta: um link repassado deixa de funcionar em pouco tempo, inclusive\ndepois que o acesso da pessoa é revogado.",
+    "content": "Fotos de perfil vivem no bucket privado `avatars`. O banco guarda a URL\nda gravação SEM o token (linhas antigas ainda têm um, já vencido), e quem lê o perfil recebe SEMPRE uma assinatura nova\ne curta: um link repassado deixa de funcionar em pouco tempo, inclusive\ndepois que o acesso da pessoa é revogado.",
     "source_path": "src/lib/avatar-url.server.ts",
     "audience": [],
-    "content_hash": "bbe7bbaab77748a4e572e52dc23bcff8"
+    "content_hash": "64d62e8c286bfd7a66bcebe5c6b4c63e"
   },
   {
     "doc_key": "rule:BackButton",
@@ -5640,6 +5640,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "eccd71bfc6a4f0aeade29e3642caea60"
   },
   {
+    "doc_key": "rule:normalizeImageRefForWrite",
+    "kind": "rule",
+    "title": "Regra — normalizeImageRefForWrite",
+    "content": "Regra única de gravação de uma referência de foto SEM alça (H5.1). `stored` = valores já guardados no mesmo campo:\nigual ao guardado volta como está. Endereço externo passa sem mudança; armazenamento nunca é gravado com token.\n`canonical` = `storage://property-images/<caminho>` (capas); `tokenless` = URL sem token (mídias de acesso e logo, H5.1-c).",
+    "source_path": "src/lib/images/editor-images.server.ts",
+    "audience": [],
+    "content_hash": "fb6ff6eab922e517778bfbb63ca64fe4"
+  },
+  {
     "doc_key": "rule:normalizeLinkedStayHistory",
     "kind": "rule",
     "title": "Regra — normalizeLinkedStayHistory",
@@ -7672,6 +7681,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/owner-finance-authz.server.ts",
     "audience": [],
     "content_hash": "431af8017e185c6fee82a4a2beeba4e4"
+  },
+  {
+    "doc_key": "rule:rereadAfterReplyFailure",
+    "kind": "rule",
+    "title": "Regra — rereadAfterReplyFailure",
+    "content": "A IA falhou e a fala do hóspede ficou sem resposta (M7.5.8): UMA releitura por mensagem, em segundo plano, para que\nquem está do lado de fora não fique só com o aviso normal. O canal chama DEPOIS do aviso à equipe, para a urgência\nalta não ser sobrescrita. Vez não gravada ou leitura com falha ⇒ nada muda, só o registro técnico. Nunca lança.",
+    "source_path": "src/lib/guest-ai-incidents/detector.server.ts",
+    "audience": [],
+    "content_hash": "a3e6d18f7fc23e0f9166491e62b60338"
   },
   {
     "doc_key": "rule:RESERVATION_ONLY_FACTS",
@@ -11211,7 +11229,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b77bbd35121c777222354ae357307200"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:10073",
+    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:11600",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa\nassumiu a conversa; `null` = não deu para ler isso ou as recusas da equipe.",
@@ -13155,7 +13173,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c473755d248920dcec9888aba2b529fd"
   },
   {
-    "doc_key": "rule:src/lib/guide-turn.server.ts:15576",
+    "doc_key": "rule:src/lib/guide-turn.server.ts:15965",
     "kind": "rule",
     "title": "Regra em guide-turn.server.ts",
     "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",

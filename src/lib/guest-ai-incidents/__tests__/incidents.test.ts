@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildDetectorMessages, entryStateFromCard, incidentGate, parseDetectorOutput, type IncidentView } from "../contracts";
-import { runIncidentDetector } from "../detector.server";
+import { rereadAfterReplyFailure, runIncidentDetector } from "../detector.server";
+import { memoryDb, type Row } from "./helpers/memory-db";
 
 const inc = (over: Partial<IncidentView> = {}): IncidentView => ({ id: "i1", summary: "Ar-condicionado do quarto não gela", severity: "normal", category: "ar-condicionado", status: "open", ...over });
 const known = { open: ["i1"], resolved: ["r1"] };
@@ -185,5 +186,107 @@ describe("incidentes · contexto do leitor (M7.5.26)", () => {
     expect(system).toContain("categoria guia");
     expect(system).toContain("Só do lado do hóspede");
     expect(system).toContain("não conseguir entrar é sempre ocorrência grave");
+  });
+  it("M7.5.8: o leitor sabe que lê antes da resposta; pedir ou não acertar o acesso ainda não é impedimento; condução esgotada e risco seguem graves", () => {
+    // com e sem propostas é a mesma instrução
+    for (const proposals of [undefined, { declined: new Set<string>() }]) {
+      const system = String(buildDetectorMessages({ trigger: "guest", entry: "not_confirmed", open: [], recentlyResolved: [], messages: [], ...(proposals ? { proposals } : {}) })[0]!.content);
+      expect(system).toContain("antes de ela ser respondida");
+      expect(system).toContain("ainda não é não conseguir entrar, mesmo já na porta");
+      expect(system).toContain("ele fez o que foi orientado e continua de fora");
+      expect(system).toContain("Risco à segurança ou à saúde de alguém não espera nada disso");
+      expect(system.indexOf("é sempre ocorrência grave")).toBeLessThan(system.indexOf("antes de ela ser respondida"));
+    }
+  });
+});
+
+describe("incidentes · releitura quando a IA falha (M7.5.8)", () => {
+  const ASK = { id: "m1", ...msg("user", "guest", "Cheguei e não sei a senha", "2026-12-24T20:00:00Z", "airbnb") };
+  const GRAVE = { action: "open", summary: "Hóspede sem conseguir entrar", severity: "grave", category: "acesso" };
+  const P = { tenantId: "t1", propertyId: "p1", conversationId: "c1", messageId: "m1" };
+  const run = async (o: { answer?: unknown; messages?: unknown[]; open?: unknown[]; claims?: Row[]; failClaim?: boolean; llm?: ReturnType<typeof llmJson>; times?: number }) => {
+    const { db, writes } = fakeDb({ open: o.open ?? [], resolved: [], messages: o.messages ?? [ASK] });
+    const llm = o.llm ?? llmJson(o.answer ?? GRAVE);
+    const notify = vi.fn(async () => {});
+    const tables = { ai_system_events: o.claims ?? [] };
+    const claims = memoryDb(tables, o.failClaim ? { insert: ["ai_system_events"] } : {});
+    for (let i = 0; i < (o.times ?? 1); i++) await rereadAfterReplyFailure(claims, P, { db, llm, notifyOpened: notify, enabled: true });
+    return { llm, notify, opened: writes.filter((w) => w.op === "insert"), writes, events: tables.ai_system_events };
+  };
+  it("a IA falhou e a releitura confirma o impedimento ⇒ abre a grave e avisa a equipe", async () => {
+    const r = await run({});
+    expect(r.opened).toHaveLength(1);
+    expect(r.opened[0]!.row).toMatchObject({ severity: "grave", opened_message_id: "m1" });
+    expect(r.notify).toHaveBeenCalledOnce();
+    const system = String((r.llm.mock.calls as unknown as Array<[Array<{ content: unknown }>]>)[0]![0][0]!.content);
+    expect(system).toContain("a última fala do hóspede ficou sem resposta");
+    expect(system).not.toContain("antes de ela ser respondida");
+  });
+  it("só uma releitura por mensagem", async () => {
+    const r = await run({ answer: { action: "none" }, times: 2 });
+    expect(r.llm).toHaveBeenCalledOnce();
+    expect(r.events).toHaveLength(1);
+  });
+  it("não confirma, ou decide outra coisa ⇒ nada muda", async () => {
+    const open = [{ id: "i1", summary: "Ar não gela", severity: "normal", status: "open" }];
+    for (const answer of [{ action: "none" }, { ...GRAVE, severity: "normal" }, { action: "resolve", incidentId: "i1", reason: "ok" }]) {
+      const r = await run({ answer, open });
+      expect(r.llm).toHaveBeenCalledOnce();
+      expect(r.writes).toEqual([]);
+    }
+  });
+  it("releitura falha ⇒ nada muda e fica o registro técnico", async () => {
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    const r = await run({ llm: vi.fn(async () => ({ ok: false }) as never) });
+    expect(r.writes).toEqual([]);
+    expect(log).toHaveBeenCalledWith("[guest-ai:incidents] releitura", { status: "error" });
+    log.mockRestore();
+  });
+  it("vez não gravada ⇒ não lê", async () => {
+    const r = await run({ failClaim: true });
+    expect(r.llm).not.toHaveBeenCalled();
+  });
+  it("a fala já foi respondida, ou já abriu ocorrência ⇒ não lê de novo", async () => {
+    const team = msg("assistant", "human", "A senha é a do guia", "2026-12-24T20:01:00Z", "airbnb");
+    const ai = msg("assistant", "ai", "A senha é a do guia", "2026-12-24T20:01:00Z", "airbnb");
+    const opened = { id: "i1", summary: "x", severity: "grave", status: "open", opened_message_id: "m1" };
+    for (const o of [{ messages: [team, ASK] }, { messages: [ai, ASK] }, { open: [opened] }]) {
+      const r = await run(o);
+      expect(r.llm).not.toHaveBeenCalled();
+      expect(r.writes).toEqual([]);
+    }
+  });
+  it("o hóspede escreveu de novo antes da releitura ⇒ não julga a fala mais nova como se tivesse ficado sem resposta", async () => {
+    const newer = { id: "m2", ...msg("user", "guest", "E o Wi-Fi?", "2026-12-24T20:01:00Z", "airbnb") };
+    const r = await run({ messages: [newer, ASK] });
+    expect(r.llm).not.toHaveBeenCalled();
+    expect(r.writes).toEqual([]);
+  });
+  it("alguém falou enquanto a releitura corria ⇒ não abre", async () => {
+    for (const m of [msg("user", "guest", "Alô?", "2026-12-24T20:01:00Z", "airbnb"), msg("assistant", "human", "Já te ajudo", "2026-12-24T20:01:00Z", "airbnb")]) {
+      const messages: unknown[] = [ASK];
+      const llm = vi.fn(async () => {
+        messages.unshift({ id: "m2", ...m });
+        return { ok: true, text: JSON.stringify(GRAVE), finishReason: "stop" } as never;
+      });
+      const r = await run({ messages, llm });
+      expect(llm).toHaveBeenCalledOnce();
+      expect(r.opened).toEqual([]);
+    }
+  });
+  it("a primeira leitura abriu enquanto a releitura corria ⇒ não duplica", async () => {
+    const open: unknown[] = [];
+    const llm = vi.fn(async () => {
+      open.push({ id: "i1", summary: "x", severity: "grave", status: "open", opened_message_id: "m1" });
+      return { ok: true, text: JSON.stringify(GRAVE), finishReason: "stop" } as never;
+    });
+    const r = await run({ open, llm });
+    expect(llm).toHaveBeenCalledOnce();
+    expect(r.opened).toEqual([]);
+  });
+  it("a primeira leitura segue abrindo na hora o impedimento real", async () => {
+    const { db, writes } = fakeDb({ open: [], resolved: [], messages: [msg("user", "guest", "A senha que mandaram não abre", "2026-12-24T20:00:00Z")] });
+    await runIncidentDetector({ conversationId: "c1", trigger: "guest", messageId: "m1" }, { db, llm: llmJson(GRAVE), notifyOpened: async () => {}, enabled: true });
+    expect(writes.filter((w) => w.op === "insert")).toHaveLength(1);
   });
 });
