@@ -381,6 +381,7 @@ const ALLOWED_ADMIN_REACHED: string[] = [
 /** Pontos de chamada da interface estreita: o identificador e a sua origem (sempre PARÂMETRO, nunca local). */
 const IDENTITY_CALL_SITES: Array<[file: string, fn: string, arg0: string, origin: Call["origin"]]> = [
   ["src/lib/assistant-run.server.ts", "writeAssistantAudit", "p", "parametro"], // finishTurn(p): p.userId = params.userId do turno
+  ["src/lib/assistant-run.server.ts", "writeAssistantAudit", "params", "parametro"], // consulta de senha (M5.7): params.userId do turno
   ["src/lib/assistant.functions.ts", "writeAssistantAudit", "context", "parametro"], // handler({ data, context })
   ["src/lib/assistant/tools-image.server.ts", "countOwnGeneratedImagesLast24h", "ctx", "parametro"], // buildImageAssistantTools(ctx)
   ["src/lib/assistant/tools-image.server.ts", "writeAssistantAudit", "ctx", "parametro"],
