@@ -97,6 +97,45 @@ function humanize(name: string): string {
 
 const SENSITIVE = /(password|senha|token|secret|apikey|api_key|authorization|pin|cpf|cnpj|card|cvv)/i;
 
+// M5.3 (25/12/2026): a trilha guarda QUEM mexeu em QUAL campo, nunca o valor que abre porta, recebe notificação ou
+// identifica documento. Comparação pelo nome do campo sem "_" nem maiúsculas (`lock_code` e `lockCode` são o mesmo).
+const PROTECTED_KEYS = new Set([
+  "code", "lockcode", "gatecode", "doorcode", "accesscode", "accesscodes", "safecode",
+  "lockinstructions", "gateinstructions", "accessinstructions", "checkininstructions",
+  "p256dh",
+  "doc", "docnumber", "documentnumber", "pixkey", "accountnumber", "bankaccount",
+]);
+// Localizador e telefone ficam só com o final: dá para reconhecer a reserva na conferência, não para usar o dado.
+const PARTIAL_KEYS = new Set([
+  "reservationcode", "confirmationcode", "phone", "guestphone", "hostphone", "contactphone", "whatsapp",
+]);
+// Linha do Dossiê: o nome do campo vem em `rowId` e o conteúdo em `value`. O sufixo `#parte` é a mesma linha.
+// Classificados como legíveis de propósito: `como_chegar` (`address_note`) e `aviso_de_check_in` (`checkin_note`).
+const PROTECTED_ROW =
+  /^custom:cred:|^f:(codigo_|senhas?_|fechadura_|(instrucoes_da_porta|instrucoes_do_portao|instrucoes_de_check_in)(#|$))/i;
+
+/** A linha do Dossiê guarda credencial ou instrução de acesso? Vale só para a trilha: não muda a tela nem a IA. */
+export const isProtectedDossierRow = (rowId: string): boolean => PROTECTED_ROW.test(rowId);
+
+const normalizeKey = (k: string) => k.replace(/[_-]/g, "").toLowerCase();
+
+const isProtectedKey = (k: string) => SENSITIVE.test(k) || PROTECTED_KEYS.has(normalizeKey(k));
+
+/** `auth` e `endpoint` são nomes genéricos: só são segredo dentro de uma inscrição de notificação. */
+function isPushKey(k: string, v: unknown, owner: Record<string, unknown>): boolean {
+  if (k === "endpoint") return "keys" in owner || (typeof v === "string" && /^https?:/i.test(v));
+  return k === "auth" && "p256dh" in owner;
+}
+
+/** Só o final do valor; valor curto (até 6 caracteres) some inteiro. Ausente continua ausente. */
+function keepTail(v: unknown): unknown {
+  if (v === null || v === undefined || v === "") return v ?? null;
+  if (typeof v === "boolean") return v;
+  if (typeof v !== "string" && typeof v !== "number") return "***";
+  const s = String(v).trim();
+  return s.length <= 6 ? "***" : `***${s.slice(-3)}`;
+}
+
 /** Campos que identificam bem "o quê / de quem" nos logs. */
 const KEY_FIELDS = [
   "id", "name", "title", "email", "slug", "stage", "status", "level", "role",
@@ -126,10 +165,17 @@ export function sanitizeArgs(data: unknown, depth = 0): unknown {
     // Objeto sem protótipo: uma chave "__proto__"/"constructor" vinda de fora
     // passa a ser só um dado no registro, nunca altera o objeto criado aqui.
     const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-    for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
+    const src = data as Record<string, unknown>;
+    const rowId = src["rowId"];
+    const protectedRow = typeof rowId === "string" && isProtectedDossierRow(rowId);
+    for (const [k, v] of Object.entries(src)) {
       if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
-      if (SENSITIVE.test(k)) {
+      if (isProtectedKey(k) || isPushKey(k, v, src) || (protectedRow && k === "value")) {
         out[k] = "***";
+        continue;
+      }
+      if (PARTIAL_KEYS.has(normalizeKey(k))) {
+        out[k] = keepTail(v);
         continue;
       }
       if (typeof v === "function") continue;
@@ -147,8 +193,8 @@ function describeArgs(data: unknown): string {
   const parts: string[] = [];
   for (const key of KEY_FIELDS) {
     if (!(key in src)) continue;
-    if (SENSITIVE.test(key)) continue;
-    const val = short(src[key]);
+    if (isProtectedKey(key)) continue;
+    const val = short(PARTIAL_KEYS.has(normalizeKey(key)) ? keepTail(src[key]) : src[key]);
     if (!val) continue;
     parts.push(`${key}: ${val}`);
     if (parts.length >= 4) break;

@@ -27,7 +27,8 @@ export type CredentialRejectReason =
   | "catalog_unavailable";
 
 export interface CredentialAuthorization {
-  items: Array<{ label: string; value: string }>;
+  /** `key` = o item declarado (`wifi`, `lock`, `gate`, `pin` ou `extra:<id>`). */
+  items: Array<{ key: string; value: string }>;
   instructions: string | null;
   /** Códigos fixos, sem valores. Vazio quando entregou. */
   rejected: Array<{ type: CredentialItem["type"]; reason: CredentialRejectReason }>;
@@ -37,8 +38,6 @@ export interface CredentialAuthorization {
   reason: CredentialRejectReason | null;
 }
 
-const LABELS = { wifi: "Senha do Wi-Fi", lock: "Código da Porta", gate: "Código do Portão", pin: "PIN de acesso" } as const;
-
 const none = (reason: CredentialRejectReason, rejected: CredentialAuthorization["rejected"] = []): CredentialAuthorization => ({
   items: [],
   instructions: null,
@@ -47,17 +46,17 @@ const none = (reason: CredentialRejectReason, rejected: CredentialAuthorization[
   reason,
 });
 
-function valueOf(creds: GuestCredentials, item: CredentialItem): { label: string; value: string } | CredentialRejectReason {
+function valueOf(creds: GuestCredentials, item: CredentialItem): { value: string } | CredentialRejectReason {
   if (item.type === "extra") {
     // identidade = field_key (ou o rótulo, sem chave); mais de um registro com o mesmo id = ambíguo, nunca o primeiro
     const hits = (creds.extras ?? []).filter((x) => extraIdFor(x.key ?? x.label) === item.id);
     if (hits.length === 0) return "unknown_extra";
     if (hits.length > 1) return "ambiguous_extra";
     const hit = hits[0]!;
-    return hit.value ? { label: hit.label, value: hit.value } : "not_registered";
+    return hit.value ? { value: hit.value } : "not_registered";
   }
   const v = item.type === "wifi" ? creds.wifiPassword : item.type === "lock" ? creds.lockCode : item.type === "gate" ? creds.gateCode : creds.pinCode;
-  return v ? { label: LABELS[item.type], value: v } : "not_registered";
+  return v ? { value: v } : "not_registered";
 }
 
 export function authorizeCredentialDecision(
@@ -70,7 +69,7 @@ export function authorizeCredentialDecision(
   if (decision.items.length === 0) return none("deliver_without_items");
   creds = withoutPlaceholderValues(creds);
   if (!creds) return none("no_credentials");
-  const items: Array<{ label: string; value: string }> = [];
+  const items: CredentialAuthorization["items"] = [];
   const rejected: CredentialAuthorization["rejected"] = [];
   const seen = new Set<string>();
   for (const it of decision.items) {
@@ -79,7 +78,7 @@ export function authorizeCredentialDecision(
     seen.add(key);
     const r = valueOf(creds, it);
     if (typeof r === "string") rejected.push({ type: it.type, reason: r });
-    else items.push(r);
+    else items.push({ key, value: r.value });
   }
   // rejeitou algum ⇒ nega TUDO (nunca entrega parte sob uma frase que prometia o conjunto)
   if (rejected.length) return none(rejected[0]!.reason, rejected);

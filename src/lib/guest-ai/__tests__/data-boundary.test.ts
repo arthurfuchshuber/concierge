@@ -90,7 +90,7 @@ describe("F0 · fronteira de dados (varredura estática do módulo guest-ai/)", 
     const runtime = files.filter((f) => /guest-ai\/llm\/gateway\.server|generateGuestLlm/.test(code(f)) && !rel(f).startsWith("llm/"));
     // IA (05/11/2026): o gerador da IA é o ÚNICO chamador do Gateway (uma chamada por sugestão, custo por turno limitado).
     // Bastidores (08/11/2026): o extrator dos sinais operacionais é o 2º chamador (Reserva, contexto mínimo, custo ≤ US$ 0,01).
-    expect(runtime.map(rel).sort()).toEqual(["turn/generator.server.ts", "turn/ops-extractor.server.ts", "turn/presence-reader.server.ts"]);
+    expect(runtime.map(rel).sort()).toEqual(["turn/generator.server.ts", "turn/ops-extractor.server.ts", "turn/presence-reader.server.ts", "turn/silence-reread.server.ts"]);
     // M7.5.13 (19/12/2026): 3º chamador, o leitor de evidência de presença (modo sombra, Reserva, contexto mínimo).
     // fora de llm/, nada de rede direta nem de outro provedor — exceto os transportes das ferramentas
     // (Google Maps; clima/voos desde a Etapa 3, 08/11/2026)
