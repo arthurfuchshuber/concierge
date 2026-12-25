@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T18:55:55.611Z";
+export const GENERATED_AT = "2026-12-25T19:18:59.494Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2178,10 +2178,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:CONTINGENCY_URGENCY",
     "kind": "rule",
     "title": "Regra — CONTINGENCY_URGENCY",
-    "content": "M7.1 F1 (15/12/2026, decisão D-M71-3, invariante de autonomia): falha técnica da IA (prazo, recusa da validação\ndepois das novas tentativas, provedor) NÃO é risco. A equipe continua avisada (o push sai do mesmo jeito), mas o\nchamado entra com urgência normal; urgência alta fica para risco real (credencial fora da janela, autoridade\nsimulada, emergência, incidente grave), que segue pelos seus próprios caminhos.",
+    "content": "M7.1 F1 (15/12/2026, decisão D-M71-3, invariante de autonomia): falha técnica da IA (prazo, recusa da validação\ndepois das novas tentativas, provedor) NÃO é risco. A equipe continua avisada (o push sai do mesmo jeito), mas o\nchamado entra com urgência normal; urgência alta fica para risco real (credencial fora da janela, autoridade\nsimulada, emergência, incidente grave), que segue pelos seus próprios caminhos.\nM7.5.17 (25/12/2026): se a IA já tinha declarado urgência alta neste turno e a resposta dela caiu, a urgência que ela\ndeclarou vale. Sem declaração dela, ninguém infere risco pelas palavras do hóspede: segue normal.",
     "source_path": "src/lib/guest-ai/slot.server.ts",
     "audience": [],
-    "content_hash": "bcd7f9bd9647b3f7602935f3385b66fc"
+    "content_hash": "2172b16dd19b7f3de4c16dfb323a3613"
   },
   {
     "doc_key": "rule:ContractActions",
@@ -2704,6 +2704,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/ops/late-checkout.ts",
     "audience": [],
     "content_hash": "da3ee8855210648143127919495a69c9"
+  },
+  {
+    "doc_key": "rule:deterministicFallback",
+    "kind": "rule",
+    "title": "Regra — deterministicFallback",
+    "content": "Contingência de tempo (12/11/2026, caso Gilmar: \"não consigo acesso a senha wifi\" ficou sem resposta porque a\ngeração estourou e o fallback só tratava pedidos de horário). Mensagem com conteúdo nunca fica sem dono: a\nconversa sobe para a equipe com urgência alta. REVISADO em 14/11/2026 (auditoria): o aviso fixo (\"já acionei\nnossa equipe\") foi REMOVIDO — soa a SAC, é voz passiva de protocolo e contraria o roteiro (\"encaminhamento 100%\nsilencioso\"). O hóspede não recebe texto pré-fabricado; a equipe é avisada nos bastidores.",
+    "source_path": "src/lib/guest-ai/slot.server.ts",
+    "audience": [],
+    "content_hash": "7ee569d71a8f2444130bcf5ef700aac1"
   },
   {
     "doc_key": "rule:deterministicPartial",
@@ -7584,6 +7593,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a7b135d65ce0b37f21504504b92f1b5d"
   },
   {
+    "doc_key": "rule:ReplyFailureCause",
+    "kind": "rule",
+    "title": "Regra — ReplyFailureCause",
+    "content": "Motivos gravados quando a PRÓPRIA IA falhou e a pergunta do hóspede ficou sem resposta. Não é problema do imóvel.\nO motivo diz a causa real (M7.5.17, 25/12/2026); a pergunta em si a equipe lê na mensagem do hóspede, que vai no aviso\ne está na conversa. Frases fechadas: a etapa C reconhece a fila de falhas pela igualdade com este conjunto.",
+    "source_path": "src/lib/guest-ai/contingency.ts",
+    "audience": [],
+    "content_hash": "7bf6e2e6dbd91176d3ed16ee8de2d8c5"
+  },
+  {
     "doc_key": "rule:reportTaskAsProvider",
     "kind": "rule",
     "title": "Regra — reportTaskAsProvider",
@@ -12309,7 +12327,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:10056",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:10072",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é\nconsultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.",
@@ -12318,16 +12336,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "49f4a378f27cfcde06141374aec0bf29"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:10825",
-    "kind": "rule",
-    "title": "Regra em slot.server.ts",
-    "content": "Contingência de tempo (12/11/2026, caso Gilmar: \"não consigo acesso a senha wifi\" ficou sem resposta porque a\ngeração estourou e o fallback só tratava pedidos de horário). Mensagem com conteúdo nunca fica sem dono: a\nconversa sobe para a equipe com urgência alta. REVISADO em 14/11/2026 (auditoria): o aviso fixo (\"já acionei\nnossa equipe\") foi REMOVIDO — soa a SAC, é voz passiva de protocolo e contraria o roteiro (\"encaminhamento 100%\nsilencioso\"). O hóspede não recebe texto pré-fabricado; a equipe é avisada nos bastidores.",
-    "source_path": "src/lib/guest-ai/slot.server.ts",
-    "audience": [],
-    "content_hash": "a0cdbd8d205e92310b4ce200123cd2b0"
-  },
-  {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2443",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2454",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.7.2 A3: só dado estruturado para o rastro do canal (tipos formais finais e origens que contribuíram).\nPresente só em encaminhamento com tipos formais. Não muda texto, motivo, urgência nem decisão.",
@@ -12336,7 +12345,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "13ab8bc44c7c075a8e33ce4d64154650"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2747",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2758",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.22: resposta simples a uma nota sem pergunta nem pedido, escrita sem reserva vinculada. O canal reconfere a\nreserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.",
@@ -12345,7 +12354,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:31229",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:30968",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -12354,7 +12363,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2601af9e7d226e4e790ac066a8a53374"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3546",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3557",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.1-CREDS-04: a entrega não saiu porque faltava credencial no cadastro. Só tipos, nunca valores. `partial` = o que\nnão dependia dela seguiu ao hóspede. Não muda texto, motivo nem urgência.",
