@@ -1,6 +1,6 @@
 /**
  * Fotos de perfil vivem no bucket privado `avatars`. O banco guarda a URL
- * assinada da gravação, mas quem lê o perfil recebe SEMPRE uma assinatura nova
+ * da gravação SEM o token (linhas antigas ainda têm um, já vencido), e quem lê o perfil recebe SEMPRE uma assinatura nova
  * e curta: um link repassado deixa de funcionar em pouco tempo, inclusive
  * depois que o acesso da pessoa é revogado.
  */
@@ -14,6 +14,11 @@ export function avatarPathFromUrl(stored: string | null | undefined): string | n
   if (!stored) return null;
   const m = /\/object\/(?:sign|public)\/avatars\/([^?#]+)/.exec(stored);
   return m?.[1] ? decodeURIComponent(m[1]) : null;
+}
+
+/** O que vai para o banco: o endereço do arquivo sem o token de acesso. `avatarPathFromUrl` lê essa forma. */
+export function storedAvatarUrl(signedUrl: string): string {
+  return signedUrl.split(/[?#]/, 1)[0]!;
 }
 
 /**

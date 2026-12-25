@@ -10,6 +10,7 @@ import {
 } from "./property-image-resolver.server";
 import { collectLeaves, rebuild, type Leaf } from "./guide-images.server";
 import { openHandle, sealHandle } from "./editor-image-handles.server";
+import { isSignedPlacePhotoUrl } from "@/lib/place-photo-sign";
 
 export const EDITOR_IMAGE_FIELDS = ["hero_image_url", "gallery_images", "theme_images"] as const;
 export type EditorImageField = (typeof EDITOR_IMAGE_FIELDS)[number];
@@ -131,6 +132,40 @@ export async function presentEditorImages<T extends Record<string, unknown>>(
 
 type Stored = Record<string, unknown>;
 
+/** Foto do nosso armazenamento na forma única sem token, venha com token, `public/`, `sign/` ou `storage://`. O resto não muda. */
+export function tokenlessImageUrl(value: string, origin: string): string {
+  const parsed = parseImageReference(value, origin);
+  if (parsed?.kind !== "storage") return value;
+  return `${origin}/storage/v1/object/sign/property-images/${parsed.path.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+/**
+ * Regra única de gravação de uma referência de foto SEM alça (H5.1). `stored` = valores já guardados no mesmo campo:
+ * igual ao guardado volta como está. Endereço externo passa sem mudança; armazenamento nunca é gravado com token.
+ * `canonical` = `storage://property-images/<caminho>` (capas); `tokenless` = URL sem token (mídias de acesso e logo, H5.1-c).
+ */
+export function normalizeImageRefForWrite(
+  value: string,
+  deps: { origin: string; stored: readonly string[]; allowedOwners: readonly string[]; form: "canonical" | "tokenless" },
+): string {
+  const parsed = parseImageReference(value, deps.origin);
+  if (parsed?.kind === "storage") {
+    // A mesma foto já guardada = inalterada (grava o original); foto nova só em pasta do dono/membro ativo.
+    const same = deps.stored.find((s) => identity(s, deps.origin) === `s:${parsed.path}`);
+    if (same !== undefined) return same;
+    if (!deps.allowedOwners.includes(parsed.path.split("/")[0])) throw fail("forbidden");
+    if (deps.form === "canonical") return `storage://property-images/${parsed.path}`;
+    return tokenlessImageUrl(value, deps.origin);
+  }
+  if (deps.stored.includes(value)) return value;
+  // Rota própria de foto do Google: só a emitida por este servidor.
+  if (parsed?.kind === "app_route" && !isSignedPlacePhotoUrl(value)) throw fail("invalid");
+  // Não é nossa foto nem referência reconhecida: se parece URL de Storage ou carrega token, nunca é gravado novo.
+  if (parsed === null && (/^storage:/i.test(value) || (/^https?:\/\//i.test(value) && (/\/storage\/v1\/object\//i.test(value) || /[?&]token=/i.test(value)))))
+    throw fail("invalid");
+  return value;
+}
+
 // Resolve os valores que o formulário enviou para as referências que vão ao banco. Tudo é decidido ANTES de qualquer
 // gravação: um item inválido ou em conflito derruba a operação inteira. Campo ausente (undefined) não é tocado.
 export function reconcileEditorImages(
@@ -173,31 +208,15 @@ export function reconcileEditorImages(
         continue;
       }
       if (l.value.startsWith("h5img:")) throw fail("invalid");
-      const parsed = parseImageReference(l.value, deps.origin);
-      if (parsed?.kind === "storage") {
-        // Sem alça: a mesma foto já guardada = inalterada (grava o original); foto nova só em pasta do dono/membro ativo.
-        const same = byIdentity.get(`${field}|s:${parsed.path}`);
-        if (same !== undefined) {
-          repl.set(JSON.stringify(l.path), same.value);
-          continue;
-        }
-        if (!deps.allowedOwners.includes(parsed.path.split("/")[0])) throw fail("forbidden");
-        // H5.1-a: capas (hero, galeria, temas) gravam a referência canônica, nunca URL de acesso. As mídias de acesso e o logo
-        // ficam como antes (URL sem token) até o contrato rev 2.5, porque têm leitores próprios.
-        if ((EDITOR_IMAGE_FIELDS as readonly string[]).includes(f)) {
-          repl.set(JSON.stringify(l.path), `storage://property-images/${parsed.path}`);
-        } else {
-          const safePath = parsed.path.split("/").map(encodeURIComponent).join("/");
-          repl.set(JSON.stringify(l.path), `${deps.origin}/storage/v1/object/sign/property-images/${safePath}`);
-        }
-        continue;
-      }
-      // Valor que não é nossa foto nem referência reconhecida: se parece URL de Storage ou carrega token, só passa se for
-      // idêntico ao que já está guardado (preservação); valor novo assim é recusado, nunca gravado.
-      if (parsed === null && /^https?:\/\//i.test(l.value) && (/\/storage\/v1\/object\//i.test(l.value) || /[?&]token=/i.test(l.value))) {
-        const keptAsIs = storedLeaves.some((s) => s.value === l.value && leafField(s.path) === field);
-        if (!keptAsIs) throw fail("invalid");
-      }
+      // H5.1-a: capas (hero, galeria, temas) gravam a referência canônica, nunca URL de acesso. As mídias de acesso e o logo
+      // ficam como antes (URL sem token) até o contrato rev 2.5, porque têm leitores próprios.
+      const next = normalizeImageRefForWrite(l.value, {
+        origin: deps.origin,
+        stored: storedLeaves.filter((s) => leafField(s.path) === field).map((s) => s.value),
+        allowedOwners: deps.allowedOwners,
+        form: (EDITOR_IMAGE_FIELDS as readonly string[]).includes(f) ? "canonical" : "tokenless",
+      });
+      if (next !== l.value) repl.set(JSON.stringify(l.path), next);
     }
     out[f] = rebuild(incoming[f], [f], repl);
   }

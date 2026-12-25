@@ -707,7 +707,9 @@ export function isNightOccupied(occ: Pick<PropertyCalendarOccupancy, "occupiedRa
 
 // ─────────────── validação do texto: sugerir noite ocupada (fail-closed, `text_calendar_collision`) ───────────────
 
-const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Texto sem acento e em minúsculas, a forma em que as orações são comparadas. */
+export const foldReply = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const norm = foldReply;
 const MONTHS = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 /** Oração que SUGERE reservar/selecionar/estender (a orientação ao hóspede, mesmo condicional). */
 const SUGGEST = /\b(reserv\w*|selecion\w*|inclu\w*|marqu\w*|marca\w*|escolh\w*|adicion\w*|acrescent\w*|estend\w*|prorrog\w*|diarias?|noites? extras?|ficar ate|permanecer ate|book\w*|select\w*|extend\w*)\b/;
@@ -832,16 +834,28 @@ function isGuestDateExplanation(clause: string, today: string, guestDates: Reado
  * terceiro, e repetir as datas exatas de uma reserva do hóspede não é sugestão. Só relaxa: nenhuma resposta que passava
  * passa a ser barrada por esta leitura.
  */
-export function findCalendarCollisions(
-  reply: string,
-  occ:
-    | (Pick<PropertyCalendarOccupancy, "occupiedRanges" | "today" | "windowStart" | "windowEnd"> &
-        Partial<Pick<PropertyCalendarOccupancy, "alternatives" | "stayEdges" | "mentionedDates" | "ownConfirmedStay">>)
-    | null
-    | undefined,
-): string[] {
+export function findCalendarCollisions(reply: string, occ: CollisionCalendar | null | undefined): string[] {
+  return [...new Set(accusedClauses(reply, occ, false).flatMap((a) => a.nights))].sort();
+}
+
+/** O recorte do calendário que a conferência de noites lê. */
+export type CollisionCalendar = Pick<PropertyCalendarOccupancy, "occupiedRanges" | "today" | "windowStart" | "windowEnd"> &
+  Partial<Pick<PropertyCalendarOccupancy, "alternatives" | "stayEdges" | "mentionedDates" | "ownConfirmedStay">>;
+
+/** Oração que a leitura por palavras acusa, com as noites de terceiro que ela alcança. */
+export interface AccusedClause {
+  /** Texto normalizado (sem acento, minúsculas), só para comparar trechos na memória do turno. Nunca vai ao rastro. */
+  clause: string;
+  nights: string[];
+}
+
+/**
+ * M7.5.20, parte 2: as orações acusadas, uma a uma. `wholePeriod` confere também as noites do MEIO de um período escrito
+ * ("de 27 a 30" com a noite de 28 ocupada), que `findCalendarCollisions` não acusa quando o dia da saída está livre.
+ */
+export function accusedClauses(reply: string, occ: CollisionCalendar | null | undefined, wholePeriod: boolean): AccusedClause[] {
   if (!occ || !reply) return [];
-  const out = new Set<string>();
+  const out: AccusedClause[] = [];
   const altNames = portfolioNamePatterns(occ);
   const own = occ.ownConfirmedStay;
   // noite de reserva consecutiva do próprio hóspede: falar dela (continuidade) não é sugerir noite de terceiro
@@ -851,6 +865,11 @@ export function findCalendarCollisions(
     night <= occ.windowEnd &&
     !(own && own.checkin <= night && night < own.checkout) &&
     occ.occupiedRanges.some((r) => !r.sameGuest && r.checkin <= night && night < r.checkout);
+  const nightsBefore = (start: string | null, end: string) => {
+    const nights: string[] = [];
+    if (start) for (let d = start; d < end; d = addDays(d, 1)) if (taken(d)) nights.push(d);
+    return nights;
+  };
   const isOwnReservation = (checkin: string, checkout: string) =>
     (own?.checkin === checkin && own.checkout === checkout) ||
     occ.occupiedRanges.some((r) => r.ownGuest && r.checkin === checkin && r.checkout === checkout);
@@ -875,15 +894,18 @@ export function findCalendarCollisions(
       if (EXIT_BEFORE.test(before)) {
         const last = addDays(date, -1);
         if (taken(last)) hits.push(last);
+        if (wholePeriod) hits.push(...nightsBefore(start ?? entryBeforeExit(before, date), date));
+      } else if (wholePeriod && !taken(date) && (start !== null || EXIT_LINKED.test(before))) {
+        hits.push(...nightsBefore(start ?? entryBeforeExit(before, date), date));
       } else if (taken(date)) {
         const isExit = start !== null || EXIT_LINKED.test(before);
         if (!isExit) hits.push(date);
         else for (let d = start ?? entryBeforeExit(before, date) ?? addDays(date, -1); d < date; d = addDays(d, 1)) if (taken(d)) hits.push(d);
       }
     }
-    for (const h of hits) out.add(h);
+    if (hits.length) out.push({ clause, nights: [...new Set(hits)].sort() });
   }
-  return [...out].sort();
+  return out;
 }
 
 /** Imóveis do portfólio que o calendário achou livres (alternativas do período e das noites vizinhas), sem repetir. */

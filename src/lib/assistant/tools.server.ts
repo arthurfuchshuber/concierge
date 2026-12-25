@@ -31,6 +31,15 @@ import {
 
 /** Fase 48: ferramentas de leitura deste arquivo cujo resultado passa pela sanitização de dados pessoais. */
 export const PII_REDACTED_TOOLS = new Set(["listar_imoveis", "reservas_do_imovel", "agenda", "listar_pendencias"]);
+import {
+  listPage,
+  PENDING_PROPERTIES_MAX,
+  PENDING_READ_LIMIT,
+  pendingByProperty,
+  pendingItem,
+  sortPending,
+  type PendingRow,
+} from "./pending-portfolio";
 import { buildWriteAssistantTools } from "./tools-write.server";
 import { buildImageAssistantTools } from "./tools-image.server";
 import { buildLookupAssistantTools } from "./tools-lookup.server";
@@ -377,7 +386,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     {
       name: "listar_pendencias",
       description:
-        "Pendências (o botão PENDÊNCIAS do Kanban). Filtra por imóvel e por situação. Use antes de concluir uma pendência, para achar o id certo.",
+        "Pendências (o botão PENDÊNCIAS do Kanban) de um imóvel ou da CONTA INTEIRA numa consulta só: cada item traz o nome do imóvel e se está vencida, e `porImovel` traz a contagem dos 30 com mais pendências. Filtra por imóvel, situação, título, categoria, prioridade e prazo. Vem em páginas: se houver `proximoInicio`, passe-o em `a_partir_de` para ver o resto. `total: null` = a leitura foi parcial. Use antes de concluir uma pendência, para achar o id certo.",
       parameters: schema(
         {
           propertyId: {
@@ -386,31 +395,99 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           },
           situacao: { type: "string", enum: ["pending", "done", "todas"] },
           busca: { type: ["string", "null"], description: "Parte do título da pendência." },
+          categoria: { type: ["string", "null"], enum: [...CATEGORIES, null] },
+          prioridade: { type: ["string", "null"], enum: ["low", "medium", "high", null] },
+          prazo: {
+            type: ["string", "null"],
+            enum: ["vencidas", "sem_prazo", "com_prazo", null],
+            description: "vencidas = abertas com prazo anterior a hoje (null = qualquer prazo).",
+          },
+          prazo_ate: {
+            type: ["string", "null"],
+            description: "YYYY-MM-DD: só as que têm prazo até esse dia, inclusive (null = sem limite).",
+          },
+          a_partir_de: {
+            type: ["integer", "null"],
+            description:
+              "Continuação da lista: o `proximoInicio` da consulta anterior (null = começo).",
+          },
         },
-        ["propertyId", "situacao", "busca"],
+        [
+          "propertyId",
+          "situacao",
+          "busca",
+          "categoria",
+          "prioridade",
+          "prazo",
+          "prazo_ate",
+          "a_partir_de",
+        ],
       ),
       execute: async (args) => {
         if (!ctx.propertyIds.length) return { total: 0, itens: [] };
+        const propertyId = typeof args.propertyId === "string" ? args.propertyId : null;
+        if (propertyId && !ctx.propertyIds.includes(propertyId))
+          return toolError("fora_do_alcance", "Esse imóvel está fora do alcance desta pessoa.");
+        const prazoAte = args.prazo_ate == null ? null : String(args.prazo_ate);
+        if (prazoAte !== null && !/^\d{4}-\d{2}-\d{2}$/.test(prazoAte))
+          return toolError("dados_invalidos", "Prazo inválido: use YYYY-MM-DD.");
+        const today = todayISO();
         let q = db
           .from("tasks")
-          .select("id, title, category, priority, status, due_date, property_id, show_in_cleaning")
+          .select(
+            "id, title, category, priority, status, due_date, property_id, show_in_cleaning, created_at",
+          )
           .order("created_at", { ascending: false })
-          .limit(40);
-        const propertyId = typeof args.propertyId === "string" ? args.propertyId : null;
+          .order("id", { ascending: true })
+          .limit(PENDING_READ_LIMIT + 1);
         q = propertyId ? q.eq("property_id", propertyId) : q.in("property_id", ctx.propertyIds);
         if (args.situacao !== "todas") q = q.eq("status", String(args.situacao));
         if (typeof args.busca === "string" && args.busca.trim())
           q = q.ilike("title", `%${args.busca.trim()}%`);
-        const { data, error } = await q;
-        if (error) return fromDbError(error, "leitura", "as pendências");
-        return hitLimit(data, 40)
-          ? {
-              total: (data ?? []).length,
-              itens: data ?? [],
-              truncado: true,
-              aviso: TRUNCATION_NOTE,
-            }
-          : { total: (data ?? []).length, itens: data ?? [] };
+        if (typeof args.categoria === "string") q = q.eq("category", args.categoria);
+        if (typeof args.prioridade === "string") q = q.eq("priority", args.prioridade);
+        if (args.prazo === "vencidas") q = q.eq("status", "pending").lt("due_date", today);
+        else if (args.prazo === "sem_prazo") q = q.is("due_date", null);
+        else if (args.prazo === "com_prazo") q = q.not("due_date", "is", null);
+        if (prazoAte) q = q.lte("due_date", prazoAte);
+        const [res, props] = await Promise.all([
+          q,
+          db
+            .from("properties")
+            .select("id, name")
+            .in("id", propertyId ? [propertyId] : ctx.propertyIds)
+            .limit(500),
+        ]);
+        if (res.error) return fromDbError(res.error, "leitura", "as pendências");
+        const lidos = limitedRows(res.data as PendingRow[], PENDING_READ_LIMIT);
+        if (lidos.invalida)
+          return toolError("falha_leitura", "Não consegui ler as pendências agora.");
+        // Sem os nomes a lista continua útil (os ids estão lá); o que faltou é dito em `lacunas`.
+        const names = new Map<string, string>(
+          ((props.data ?? []) as PropRow[]).map((p) => [p.id, p.name ?? "(sem nome)"]),
+        );
+        const rows = sortPending(lidos.rows, today);
+        const inicio =
+          typeof args.a_partir_de === "number" && args.a_partir_de > 0
+            ? Math.floor(args.a_partir_de)
+            : 0;
+        const pagina = listPage(
+          rows.map((r) => pendingItem(r, names, today)),
+          inicio,
+        );
+        const contagem = pendingByProperty(rows, names, today);
+        return {
+          hoje: today,
+          total: lidos.cortado ? null : rows.length,
+          porImovel: contagem.slice(0, PENDING_PROPERTIES_MAX),
+          ...(contagem.length > PENDING_PROPERTIES_MAX
+            ? { imoveisForaDaContagem: contagem.length - PENDING_PROPERTIES_MAX }
+            : {}),
+          itens: pagina.items,
+          ...(pagina.next !== null ? { proximoInicio: pagina.next } : {}),
+          ...(lidos.cortado ? { truncado: true, aviso: PARTIAL_READ_NOTE } : {}),
+          ...(props.error ? { lacunas: ["não consegui ler os nomes dos imóveis"] } : {}),
+        };
       },
     },
 

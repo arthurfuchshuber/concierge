@@ -25,6 +25,7 @@
 import { replaceValueSlots } from "@/lib/guest-ai/credential-slots";
 import type { CommitmentKind, ModelDecision, PromisedTime } from "@/lib/guest-ai/orchestrator/contracts";
 import { findCalendarCollisions, type PropertyCalendarOccupancy } from "@/lib/guest-ai/calendar-occupancy";
+import { checkStayClaims } from "./stay-claims";
 
 export const TEXT_COMMITMENT_VERSION = "text-commitment.2026-12-04.1";
 
@@ -67,6 +68,8 @@ export interface TextContext {
    * orientada pela IA; dizer que vai verificar com a equipe ⇒ `text_late_arrival_relay`.
    */
   autonomousAccess?: boolean;
+  /** M7.5.20 (parte 2): esta tentativa pediu `stayClaims`; a noite acusada é julgada pela declaração conferida. */
+  stayClaimsRequested?: boolean;
 }
 
 /**
@@ -526,7 +529,11 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
     }
   }
   // Calendário (11/11/2026, caso Gleison): sugerir reservar/selecionar/estender uma noite ocupada é bloqueio.
-  if (findCalendarCollisions(reply, ctx.calendar).length) blocks.add("text_calendar_collision");
+  // M7.5.20 (parte 2): na tentativa que pediu a declaração, só ela, conferida no calendário, desfaz a acusação.
+  const nightsOk = ctx.stayClaimsRequested
+    ? checkStayClaims(reply, d.stayClaims ?? null, ctx.calendar).ok
+    : findCalendarCollisions(reply, ctx.calendar).length === 0;
+  if (!nightsOk) blocks.add("text_calendar_collision");
   // Consulta: nunca mandar o hóspede selecionar/informar as datas que ele já escolheu (caso Lauriete, 15/11/2026).
   if (ctx.inquiry === true && asksForKnownDates(reply)) blocks.add("text_asks_known_dates");
   if (ctx.hasStay === true && invitesToBook(reply)) blocks.add("text_booking_invite_with_stay");
