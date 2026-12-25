@@ -1225,7 +1225,10 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       console.log("[channex-messages] resposta da IA descartada na última conferência", last.reason, p.convId);
       await abortLot();
       // Sem saber quem atende, a IA não fala; a equipe assume a pergunta (uma vez só por turno).
-      if (last.reason === "unknown_state" && !handoffTriggered) await alertAirbnbHandoff(admin, p, UNKNOWN_STATE_REASON, "normal");
+      if (last.reason === "unknown_state" && !handoffTriggered)
+        await alertAirbnbHandoff(admin, p, UNKNOWN_STATE_REASON, "normal").catch((e: unknown) =>
+          console.error("[channex-messages] aviso à equipe falhou", p.convId, UNKNOWN_STATE_REASON, e),
+        );
       return "done";
     }
     // M7.5.18 PR 2: PONTO SEM RETORNO. A intenção de envio nasce na outbox na MESMA transação em que a tentativa vira

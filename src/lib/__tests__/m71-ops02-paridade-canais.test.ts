@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
   failInsert: false,
   failSend: false,
   failPush: false,
+  failAlert: false,
   failRecord: "",
   notified: [] as string[],
   pushes: [] as Array<Record<string, unknown>>,
@@ -66,6 +67,16 @@ vi.mock("@/lib/guest-ai/slot.server", () => ({
     return h.ai;
   },
 }));
+vi.mock("@/lib/handoff-alert", async (original) => {
+  const real = await original<typeof import("@/lib/handoff-alert")>();
+  return {
+    ...real,
+    applyHandoffAlert: (...a: Parameters<typeof real.applyHandoffAlert>) => {
+      if (h.failAlert) throw new Error("banco fora");
+      return real.applyHandoffAlert(...a);
+    },
+  };
+});
 vi.mock("@/lib/handoff.server", () => ({
   pushGuestMessage: async () => h.notified,
   getPropertyNotifiableUsers: async () => ["ana", "beto"],
@@ -329,6 +340,7 @@ beforeEach(() => {
     failInsert: false,
     failSend: false,
     failPush: false,
+    failAlert: false,
     failRecord: "",
     notified: [],
     pushes: [],
@@ -732,5 +744,18 @@ describe.each([
       ...PENDING.pendingReply,
       trigger: { id: "m0", created_at: at(0) },
     });
+  });
+});
+
+describe("o próprio aviso à equipe falha (banco fora)", () => {
+  it("Airbnb, estado ilegível na última conferência: nada sai, o turno termina igual e o motivo fica no log", async () => {
+    Object.assign(h, { ai: REPLY, failBarrierRead: 2, failAlert: true });
+    expect(await airbnb()).toEqual({ log: [], status: "ai" });
+    expect(console.error).toHaveBeenCalledWith(
+      expect.any(String),
+      "c1",
+      UNKNOWN,
+      expect.any(Error),
+    );
   });
 });
