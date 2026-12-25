@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T01:43:32.133Z";
+export const GENERATED_AT = "2026-12-25T12:19:47.460Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4711,6 +4711,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ai-core/levels.ts",
     "audience": [],
     "content_hash": "bc8a57ba234b30192f8916a2add365e4"
+  },
+  {
+    "doc_key": "rule:LexicalKind",
+    "kind": "rule",
+    "title": "Regra — LexicalKind",
+    "content": "Só a SAÍDA passa por aqui. Entrada (M7.5.25) e previsão de CHEGADA (M7.5.31) ficam de fora de propósito: quem julga\no sentido da fala é a IA. A previsão de saída continua, porque a baixa automática acontece no horário previsto dela\n(`auto-checkout.server.ts`) e libera a limpeza.",
+    "source_path": "src/lib/guest-ai/ops/lexical.ts",
+    "audience": [],
+    "content_hash": "c67abd2394f0fbe772f9c0de99ff9c3d"
   },
   {
     "doc_key": "rule:linkAirbnbConversationsForBooking",
@@ -11637,10 +11646,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/ops/lexical.ts:0",
     "kind": "rule",
     "title": "Regra em lexical.ts",
-    "content": "GATE G2 · segunda barreira ANTIFALSO-POSITIVO, independente do modelo (pura).\n\nO modelo declara o sinal e cita o trecho literal. Aqui o sistema confere, sem interpretar intenção:\n 1. o trecho existe na mensagem do hóspede (comparação normalizada: caixa, acentos e espaços);\n 2. a FRASE que contém o trecho não traz negação, futuro/plano, pergunta, problema, condição, saída\n temporária ou contexto que não seja o imóvel (PT, EN e ES).\nNa dúvida, recusa: um falso negativo custa um clique da equipe; um falso positivo libera limpeza\ncom hóspede dentro do imóvel. Não gera frases nem altera texto.",
+    "content": "GATE G2 · segunda barreira ANTIFALSO-POSITIVO, independente do modelo (pura).\n\nO modelo declara o sinal e cita o trecho literal. Aqui o sistema confere, sem interpretar intenção:\n 1. o trecho existe na mensagem do hóspede (comparação normalizada: caixa, acentos e espaços);\n 2. só na SAÍDA (concluída ou prevista): a FRASE que contém o trecho não traz negação, futuro/plano, pergunta,\n problema, condição, saída temporária ou contexto que não seja o imóvel (PT, EN e ES).\nNa dúvida, recusa: um falso negativo custa um clique da equipe; um falso positivo libera limpeza\ncom hóspede dentro do imóvel. Não gera frases nem altera texto.",
     "source_path": "src/lib/guest-ai/ops/lexical.ts",
     "audience": [],
-    "content_hash": "46e971170898395d0ddeb16503634cb6"
+    "content_hash": "a0017e8db6d836040058d316717ac178"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/policy.ts:0",
@@ -12093,7 +12102,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1ffdb550cccd9d75cb95475089e1c0c4"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:15669",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:15696",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,\nlinks, ids de imóvel nem texto). `null` = não chegou à etapa.",
@@ -12102,7 +12111,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fa015ca507821f1d2125d1322825c93"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19164",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19191",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Resposta barrada pelos validadores (17/11/2026, auditoria): texto que o modelo escreveu e os bloqueios, para\na auditoria ver POR QUE foi barrada. Só existe quando o guard de saída diz que o texto é seguro (sem\ncredencial); caso contrário fica `null`.",
@@ -12111,7 +12120,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c60fcb7d9af5cbe0e121a64ddf078d60"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19539",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19566",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash\ntruncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.",
@@ -12120,7 +12129,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "001afc4d22531e50c676fbd8fb893904"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:20977",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21004",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade\n(imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha\n⇒ nada autorizado (não recusa o turno: só impede promessas).",
@@ -12129,7 +12138,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9bef0357039b4d1a134e33ef6ce4acc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21600",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21627",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Memória do hóspede recorrente — perfil canônico (só leitura). Enriquecimento: falha ou ausência ⇒\n`indisponivel` no prompt, nunca recusa o turno. Cancelamento externo continua encerrando o turno.",
@@ -12138,7 +12147,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "642fd8eac8b7c3de7c0c007c88868a35"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22122",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22149",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Pilar 1 (06/11/2026) — eventos da Home do guia para a cidade do imóvel (só leitura). Enriquecimento:\nfalha ⇒ bloco `indisponivel` (a IA admite não saber), nunca recusa o turno.",
@@ -12147,7 +12156,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:68100",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:68127",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -12561,7 +12570,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "203051f1cdb411c3c6c6a56ad3a16592"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6498",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6392",
+    "kind": "rule",
+    "title": "Regra em unit-registry.ts",
+    "content": "M7.5.28 (GUEST-OWN-UNIT-IDENTITY): número do cadastro (`apartment_number`) do PRÓPRIO imóvel do turno (mesmo imóvel e\nmesma conta; o chamador lê da entrada primária do Dossiê). Só IDENTIDADE: nunca cria período, disponibilidade nem\noferta; o endereço não é fonte. Ausente/`null`/inválido ⇒ nada é somado.",
+    "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
+    "audience": [],
+    "content_hash": "1c3c69d74abef99958743c13ed852d73"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6872",
     "kind": "rule",
     "title": "Regra em unit-registry.ts",
     "content": "Endurecimento da exceção do link próprio (06/12/2026): texto do turno ATUAL do hóspede (as mensagens dele no fim\ndo histórico já carregado, inclusive transcrição de mídia). Ausente/`null`/vazio = contexto desconhecido. Só\nRESTRINGE: nunca prova identidade, disponibilidade nem elegibilidade; só lê a pergunta que a resposta responde.",

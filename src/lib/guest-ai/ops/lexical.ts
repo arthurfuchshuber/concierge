@@ -3,8 +3,8 @@
  *
  * O modelo declara o sinal e cita o trecho literal. Aqui o sistema confere, sem interpretar intenção:
  *  1. o trecho existe na mensagem do hóspede (comparação normalizada: caixa, acentos e espaços);
- *  2. a FRASE que contém o trecho não traz negação, futuro/plano, pergunta, problema, condição, saída
- *     temporária ou contexto que não seja o imóvel (PT, EN e ES).
+ *  2. só na SAÍDA (concluída ou prevista): a FRASE que contém o trecho não traz negação, futuro/plano, pergunta,
+ *     problema, condição, saída temporária ou contexto que não seja o imóvel (PT, EN e ES).
  * Na dúvida, recusa: um falso negativo custa um clique da equipe; um falso positivo libera limpeza
  * com hóspede dentro do imóvel. Não gera frases nem altera texto.
  */
@@ -194,14 +194,18 @@ const ETA_NEGATION = W([
   "no voy",
 ]);
 
-/** A entrada fica de fora de propósito: quem julga se o hóspede entrou é a IA (titular, 24/12/2026). */
-export type LexicalKind = "checkout_done" | "eta";
+/**
+ * Só a SAÍDA passa por aqui. Entrada (M7.5.25) e previsão de CHEGADA (M7.5.31) ficam de fora de propósito: quem julga
+ * o sentido da fala é a IA. A previsão de saída continua, porque a baixa automática acontece no horário previsto dela
+ * (`auto-checkout.server.ts`) e libera a limpeza.
+ */
+export type LexicalKind = "checkout_done" | "eta_checkout";
 
 /** Barreira léxica na frase do trecho. `null` = passou. */
 export function lexicalGuard(sentence: string, kind: LexicalKind): OpsRefusalCode | null {
   const s = normalizeText(sentence);
   if (s.includes("?") || QUESTION_WORDS.test(s)) return "lexical_question";
-  if (kind === "eta") {
+  if (kind === "eta_checkout") {
     if (UNCERTAIN.test(s)) return "lexical_uncertain";
     if (ETA_NEGATION.test(s)) return "lexical_negation";
     if (CONDITIONAL.test(s)) return "lexical_conditional";
