@@ -252,6 +252,7 @@ describe("ferramentas do Copiloto não devolvem PII ao modelo", () => {
     const tool = withPiiRedaction({ name: "t", execute: async (_args: Record<string, unknown>) => ({ telefone: "41999997838" }) });
     await expect(tool.execute({})).resolves.toEqual({ telefone: "(41) 9****-7838" });
     expect(src("src/lib/assistant/tools-readonly.server.ts")).toContain("buildReadOnlyAssistantToolsRaw(ctx).map(withPiiRedaction)");
+    expect(src("src/lib/assistant/tools-readonly.server.ts")).toContain("buildMultiPropertyTools(ctx).map(withPiiRedaction)");
     const tools = src("src/lib/assistant/tools.server.ts");
     expect(tools).toMatch(/PII_REDACTED_TOOLS = new Set\(\["listar_imoveis", "reservas_do_imovel"/);
     expect(tools).toContain("PII_REDACTED_TOOLS.has(t.name) ? withPiiRedaction(t) : t");

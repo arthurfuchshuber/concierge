@@ -87,6 +87,8 @@ import {
   readerReasonFor,
   arrivalStepsFrom,
   readOpsSignals,
+  OPS_EXTRACTOR_MIN_MS,
+  OPS_EXTRACTOR_TIMEOUT_MS,
   type OpsExtractorInput,
   type OpsReaderReason,
   type OpsReading,
@@ -159,7 +161,11 @@ export interface TurnGenerateDeps {
   checkNewerGuestMessage?: (
     turn: ValidatedTurn,
     db: GuestAiDb,
+    /** Última mensagem já lida (releitura do leitor de reserva); ausente ⇒ a que disparou o turno. */
+    after?: { messageId: string; at: string } | null,
   ) => Promise<"newer" | "none" | "unknown">;
+  /** Releitura do leitor de reserva até a mensagem mais nova do hóspede (produção: `fetchConversationHistory`). */
+  reloadHistory?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<HistoryResult>;
   /** Fotos do hóspede (produção: `fetchGuestImages`; testes: falso em memória). */
   loadImages?: (turn: ValidatedTurn, db: GuestAiDb, signal: AbortSignal) => Promise<GuestImage[]>;
   /** Origem do imóvel para as ferramentas (produção: `fetchPropertyOrigin`; testes: falso em memória). */
@@ -447,6 +453,22 @@ export function turnTimings(p: { longTurn: boolean }): {
     retryMinMs: AUTONOMOUS_RETRY_MIN_MS,
     timeoutRetryEffort: "low",
   };
+}
+
+/**
+ * M7.1-OPS-01 (2a): folga depois da leitura de reserva, para a política gravar e o registro de "não avançou"
+ * (`OPS_NO_ADVANCE_MAX_MS`) terminar antes de a contingência do canal assumir.
+ */
+export const OPS_READER_TAIL_MS = 4_000;
+
+/**
+ * M7.1-OPS-01 (2a): prazo do leitor de reserva (pura). É PRÓPRIO: não desconta o que a geração gastou nem herda o
+ * cancelamento dela. O único limite externo é a vida da requisição (o mesmo teto que aciona a contingência). No turno
+ * longo a reserva cabe inteira depois do prazo da geração; no curto (26 s de 30 s) não há folga além dele.
+ */
+export function opsReaderBudgetMs(p: { longTurn: boolean; elapsedMs: number }): number {
+  const ceiling = p.longTurn ? LONG_TURN.fallbackMs - OPS_READER_TAIL_MS : AUTONOMOUS_DEADLINE_MS;
+  return Math.max(0, Math.min(OPS_EXTRACTOR_TIMEOUT_MS, ceiling - p.elapsedMs));
 }
 
 /** Novas tentativas corretivas depois de uma recusa (a 1ª tentativa não conta). */
@@ -866,13 +888,14 @@ export async function generateGuestAiTurn(
     let noAdvanceReason: OpsRefusalCode | null = null;
     let readerRan = false;
     let opsEvaluated = false;
-    const trackOps = async (i: OpsRunInput): Promise<void> => {
+    const trackOps = async (i: OpsRunInput): Promise<string | undefined> => {
       const r = (await opsRun(i)) as { status?: string } | undefined;
       if (r?.status === "done") opsEvaluated = true;
+      return r?.status;
     };
     // LEITOR DE RESERVA (11/11/2026, "uma cabeça só"): só roda quando a resposta NÃO produziu decisão validada
-    // (prazo, erro, saída inválida, bloqueio). Devolve se algum sinal chegou à política.
-    const READER_MIN_MS = 3_000;
+    // (prazo, erro, saída inválida, bloqueio). M7.1-OPS-01 (2a): prazo e cancelamento PRÓPRIOS, para que uma geração
+    // que gastou o tempo inteiro não leve junto o "já saímos" do hóspede. Continua dentro da mesma requisição.
     const runReaderFallback = async (): Promise<void> => {
       if (!opsPhase || !history || history.status !== "available") return;
       if (opsPhase !== "pre_stay" && opsPhase !== "in_stay" && opsPhase !== "post_checkout") return;
@@ -893,14 +916,53 @@ export async function generateGuestAiTurn(
           console.error("[ia-turno] travas determinísticas falharam");
         }
       };
-      if (controller.signal.aborted || remainingMs() < READER_MIN_MS) {
+      const readerStarted = now();
+      const budgetMs = opsReaderBudgetMs({ longTurn: deps.longTurn === true, elapsedMs: readerStarted - started });
+      if (budgetMs < OPS_EXTRACTOR_MIN_MS) {
         noAdvanceReason = "reader_deadline";
         await deterministicOnly();
         return;
       }
+      const readerController = new AbortController();
+      const cancelReaderTimer = schedule(() => readerController.abort(), budgetMs);
+      // Mensagem posterior prevalece. Se o hóspede já escreveu de novo, a conversa é recarregada UMA vez e o leitor vê
+      // o conjunto (a fala deste turno e as seguintes), com uma eventual correção à vista: o turno da mais nova pode
+      // nem gerar (um "obrigado" é calado) e o fato se perderia. Se chegar outra DURANTE a leitura, não grava.
+      const guestWroteAfter = async (after: { messageId: string; at: string } | null): Promise<boolean> => {
+        const newerMessage = deps.checkNewerGuestMessage
+          ? await deps.checkNewerGuestMessage(turn, db, after).catch(() => "unknown" as const)
+          : await hasNewerGuestMessage(turn, {
+              db: abortableDb(db, readerController.signal),
+              signal: readerController.signal,
+              after,
+            }).catch(() => "unknown" as const);
+        return newerMessage === "newer";
+      };
       try {
+        let readHistory: HistoryResult = history;
+        let lastRead: { messageId: string; at: string } | null = null;
+        if (await guestWroteAfter(null)) {
+          const fresh = deps.reloadHistory
+            ? await deps.reloadHistory(turn, readerController.signal).catch(() => null)
+            : await fetchConversationHistory(turn, {
+                db,
+                signal: readerController.signal,
+                throughLatestGuest: true,
+              }).catch(() => null);
+          const last = fresh?.status === "available" ? fresh.entries.at(-1) : undefined;
+          // sem o conjunto não há como saber se a fala nova corrige a antiga ⇒ não grava
+          if (!fresh || !last || last.messageId === turn.messageId) {
+            noAdvanceReason = "reader_newer_message";
+            await deterministicOnly();
+            return;
+          }
+          readHistory = fresh;
+          lastRead = { messageId: last.messageId, at: last.at };
+        }
+        const sinceMessageId = lastRead ? turn.messageId : null;
         const reading = await readOps({
-          history,
+          history: readHistory,
+          sinceMessageId,
           phase: opsPhase,
           timezone: opsTimezone,
           checkInAt: opsCheckInAt,
@@ -911,8 +973,8 @@ export async function generateGuestAiTurn(
           cost: claimed
             ? { origin: "guest_reply.ops_signals", turnId: claimed.suggestionId }
             : { origin: "guest_reply.ops_signals", conversationId: turn.conversationId, messageId: turn.messageId },
-          remainingMs,
-          signal: controller.signal,
+          remainingMs: () => Math.max(0, budgetMs - (now() - readerStarted)),
+          signal: readerController.signal,
         });
         const signals = reading.signals;
         if (!signals) {
@@ -921,16 +983,26 @@ export async function generateGuestAiTurn(
           return;
         }
         if (!hasOpsSignal(signals)) noAdvanceReason = reading.reason ?? "reader_no_signal";
-        await trackOps({
+        else if (await guestWroteAfter(lastRead)) {
+          noAdvanceReason = "reader_newer_message";
+          await deterministicOnly();
+          return;
+        }
+        const status = await trackOps({
           turn,
           decision: signals,
-          history,
+          history: readHistory,
+          sinceMessageId,
           phase: opsPhase,
           timezone: opsTimezone,
           suggestionId: claimed?.suggestionId ?? null,
         });
+        // havia fato lido e a gravação falhou: a auditoria diz isso, nunca "sem sinal"
+        if (status === "error" && hasOpsSignal(signals)) noAdvanceReason = "reader_write_failed";
       } catch {
         console.error("[ia-turno] leitor de reserva falhou");
+      } finally {
+        cancelReaderTimer();
       }
     };
     const loadVision = async (): Promise<TurnVisionInput> => {
@@ -1033,6 +1105,8 @@ export async function generateGuestAiTurn(
     const unitRefsV7 = unitRefsV7Enabled(env);
     // UX-8 v2: chave do contrato v8 das credenciais, lida UMA vez por turno (mesma regra da v7; desligada = tudo como antes).
     const credentialDecision = credentialDecisionEnabled(env);
+    // M7.5.20 (parte 2): lida UMA vez por turno; só a nova tentativa depois de uma acusação de noite ocupada a usa.
+    const stayClaims = stayClaimsEnabled(env);
     const makeGenerator = (effort?: "low") =>
       deps.generator
         ? deps.generator({ ...(effort ? { reasoningEffort: effort } : {}), remainingMs, beforeNetwork, traceId: claimed!.suggestionId, loadVision, loadToolContext })
@@ -1210,7 +1284,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       const next = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision },
+        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims },
         fresh(),
       );
       await noteUnits(next);
@@ -1223,6 +1297,9 @@ export async function generateGuestAiTurn(
       // M7.5.24: a releitura pedida nesta tentativa precisa chegar à próxima, senão a IA nunca vê a contradição
       const nextReason = retryReason(next);
       if (nextReason?.includes("team_topic_") && !seen.includes(nextReason)) seen.push(nextReason);
+      // M7.5.20 (parte 2): a acusação nascida nesta tentativa precisa chegar à próxima, que é quem pede a declaração
+      if (stayClaims && nextReason?.includes("text_calendar_collision") && !seen.some((r) => r.includes("text_calendar_collision")))
+        seen.unshift(nextReason);
     }
     const g = generator.telemetry();
     const projected = projectOutcome(outcome, {
@@ -1317,6 +1394,7 @@ export async function generateGuestAiTurn(
     // em teste (armazenamento injetado, sem gravador próprio) não toca o banco real
     const traceWriter = deps.recordTrace ?? (deps.store ? null : defaultRecordTrace);
     const contextNotes = [
+      ...(outcome.audit.checks.stayCleared?.length ? [`noite_explicada:t${chainRuns}=${outcome.audit.checks.stayCleared.join("|")}`] : []),
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
     ];
@@ -1600,4 +1678,9 @@ export async function unitFormHash(form: string): Promise<string | null> {
 /** Etapa 2.1B · Fase 2 — chave `GUEST_AI_UNIT_REFS_V7`: só o valor exato `on` liga o contrato v7. */
 export function unitRefsV7Enabled(env: Record<string, string | undefined>): boolean {
   return env["GUEST_AI_UNIT_REFS_V7"] === "on";
+}
+
+/** M7.5.20 (parte 2) — chave `GUEST_AI_STAY_CLAIMS`: só o valor exato `on` liga. Criar o segredo é decisão do titular. */
+export function stayClaimsEnabled(env: Record<string, string | undefined>): boolean {
+  return env["GUEST_AI_STAY_CLAIMS"] === "on";
 }

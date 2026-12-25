@@ -12,6 +12,7 @@
  * `parseModelDecision` (B1) continua com o mesmo comportamento para seus consumidores.
  */
 import { CAPABILITY_IDS, isCapabilityId } from "./capabilities";
+import { parseStayClaims } from "../validation/stay-claims";
 import { VISUAL_DIAGNOSIS_SPEC, parseVisualDiagnosis, type VisualDiagnosis } from "../vision/analyzer";
 import {
   CASE_RELATIONS,
@@ -187,6 +188,8 @@ export interface DecisionParseOptions {
   expectVersion?: DecisionContractVersion;
   /** M7.5.17 (etapa C): o prompt deste turno pediu `answeredPending`. Sem isto a chave é desconhecida, como sempre foi. */
   pendingReply?: boolean;
+  /** M7.5.20 (parte 2): o prompt desta tentativa pediu `stayClaims`. Sem isto a chave é desconhecida. */
+  stayClaims?: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -416,7 +419,7 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
   if (!isObj(raw)) return fail("not_object");
   if (findScopeKey(raw)) return fail("scope_field_forbidden");
   const keys = Object.keys(raw);
-  const unknown = keys.filter((k) => !KNOWN_KEYS.includes(k) && !(options.pendingReply && k === "answeredPending"));
+  const unknown = keys.filter((k) => !KNOWN_KEYS.includes(k) && !(options.pendingReply && k === "answeredPending") && !(options.stayClaims && k === "stayClaims"));
   if (unknown.length) return fail("unexpected_field", null, { unexpectedCount: unknown.length });
   const missingTop = TOP_KEYS.find((k) => !has(raw, k));
   if (missingTop) return fail("missing_field", missingTop);
@@ -544,6 +547,8 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
     ...(credentialDecision ? { credentialDecision } : {}),
     // malformada ⇒ nada foi atendido (a resposta em texto segue normalmente)
     ...(options.pendingReply ? { answeredPending: stringList(raw["answeredPending"], 100, 40, UNIT_REFS_LIMITS.answerPattern) ?? [] } : {}),
+    // ausente ou malformada ⇒ `null`: a resposta segue, mas nenhuma noite acusada é isentada
+    ...(options.stayClaims ? { stayClaims: parseStayClaims(raw["stayClaims"]) } : {}),
   };
   return { ok: true, decision, version };
 }

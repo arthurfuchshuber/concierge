@@ -18,7 +18,7 @@
  */
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { assertIssued } from "@/lib/guest-ai/trust";
-import { LINKED_STAY_MAX_MESSAGES, normalizeHistory, normalizeLinkedStayHistory, type HistoryResult, type HistoryRow, type LinkedStayHistory } from "@/lib/guest-ai/history";
+import { LINKED_STAY_MAX_MESSAGES, classifySpeaker, normalizeHistory, normalizeLinkedStayHistory, type HistoryResult, type HistoryRow, type LinkedStayHistory } from "@/lib/guest-ai/history";
 import { GuestAiAbortedError, abortableDb, getGuestAiDb, throwIfAborted, type GuestAiDb } from "./client.server";
 import { cols } from "./projections";
 
@@ -45,7 +45,12 @@ export const HISTORY_MAX_ROWS = 500;
 
 export async function fetchConversationHistory(
   turn: ValidatedTurn,
-  deps: { db?: GuestAiDb; signal?: AbortSignal } = {},
+  deps: {
+    db?: GuestAiDb;
+    signal?: AbortSignal;
+    /** Releitura (M7.1-OPS-01): vai até a mensagem MAIS NOVA do hóspede, não até a que disparou o turno. */
+    throughLatestGuest?: boolean;
+  } = {},
 ): Promise<HistoryResult> {
   assertIssued("turn", turn, "data_requires_validated_turn");
   throwIfAborted(deps.signal);
@@ -95,7 +100,15 @@ export async function fetchConversationHistory(
   const rows = Array.isArray(data) ? (data as HistoryRow[]) : null;
   if (!rows) return { status: "unavailable", reason: "lookup_failed" };
   if (rows.length > HISTORY_MAX_ROWS) return { status: "unavailable", reason: "over_limit" };
-  return normalizeHistory(rows, { conversationId: turn.conversationId, currentMessageId: turn.messageId, siblingConversationIds: siblings });
+  // linhas já em ordem de criação; notas internas ficaram fora na consulta
+  const latestGuest = deps.throughLatestGuest
+    ? rows.filter((r) => r.is_internal_note === false && classifySpeaker(r.role, r.sender_type) === "guest").at(-1)
+    : undefined;
+  return normalizeHistory(rows, {
+    conversationId: turn.conversationId,
+    currentMessageId: latestGuest?.id ?? turn.messageId,
+    siblingConversationIds: siblings,
+  });
 }
 
 /**

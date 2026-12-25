@@ -5,6 +5,7 @@
  * Estes tipos são o vocabulário entre Orchestrator, contexto, Gateway (F2-A), validação e
  * (na B3) o shadow. Nenhum deles carrega credenciais nem texto de resposta para persistência.
  */
+import type { StayClaim } from "@/lib/guest-ai/validation/stay-claims";
 import { MODEL_RESERVA, MODEL_TITULAR } from "@/lib/ai-core/catalog";
 import type { VisualDiagnosis } from "../vision/analyzer";
 import type { LlmErrorCode, LlmTelemetry, ReasoningEffort } from "@/lib/guest-ai/llm/contracts";
@@ -132,6 +133,11 @@ export interface ModelDecision {
    * Só existe no turno cujo prompt a pediu.
    */
   answeredPending?: string[];
+  /**
+   * M7.5.20 (parte 2): o que a resposta diz sobre as noites deste imóvel, para o código conferir no calendário. Só existe
+   * na nova tentativa cujo prompt a pediu; `null` = ausente ou inválida, e aí nada é isentado.
+   */
+  stayClaims?: StayClaim[] | null;
   /**
    * Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026), SÓ com a chave `GUEST_AI_UNIT_REFS_V7` ligada: referências às
    * unidades citadas na resposta (marcadores `[[unidade:rN]]` e `[[link:rN]]`). O sistema renderiza nome e link

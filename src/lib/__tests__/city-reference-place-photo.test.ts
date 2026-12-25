@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, afterAll, describe, expect, it, vi } from "vitest";
 
 // Defeito (H5.1, R1): "Pela cidade" recusava o lugar do Google com foto, porque a foto é uma rota própria e não um https.
-const h = vi.hoisted(() => ({ writes: [] as Array<{ op: string; row: Record<string, unknown> }> }));
+const h = vi.hoisted(() => ({ writes: [] as Array<{ op: string; row: Record<string, unknown> }>, trail: [] as Array<{ op: string; row: Record<string, unknown> }> }));
 
 vi.mock("@/integrations/supabase/client.server", () => {
   const from = (table: string) => {
@@ -13,7 +13,11 @@ vi.mock("@/integrations/supabase/client.server", () => {
           : null;
     const q: Record<string, unknown> = {};
     for (const m of ["select", "eq", "is", "in", "order", "limit"]) q[m] = () => q;
-    for (const op of ["insert", "update"]) q[op] = (row: Record<string, unknown>) => (h.writes.push({ op, row }), q);
+    for (const op of ["insert", "update"]) q[op] = (row: Record<string, unknown>) => {
+      // O registro de autoria (M5.2) é conferido à parte da gravação do lugar.
+      (table === "audit_logs" ? h.trail : h.writes).push({ op, row });
+      return q;
+    };
     q["maybeSingle"] = q["single"] = async () => ({ data: single, error: null });
     q["then"] = (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok);
     return q;
@@ -49,7 +53,7 @@ afterAll(() => {
   if (before === undefined) delete process.env["GUEST_PASS_SECRET"];
   else process.env["GUEST_PASS_SECRET"] = before;
 });
-beforeEach(() => void (h.writes.length = 0));
+beforeEach(() => void (h.writes.length = h.trail.length = 0));
 
 describe("Pela cidade: foto do lugar", () => {
   it("lugar com a foto que a busca do Google devolve é adicionado com ela", async () => {
@@ -57,6 +61,15 @@ describe("Pela cidade: foto do lugar", () => {
     expect(await runAddManualCityReference(parseAddManualCityReference(add(url)), ctx)).toEqual({ id: "novo" });
     expect(h.writes).toHaveLength(1);
     expect(h.writes[0]).toMatchObject({ op: "insert", row: { image_url: url, name: "Bar X", property_id: PROP } });
+    expect(h.trail).toEqual([
+      {
+        op: "insert",
+        row: {
+          action: "city_references.create", user_id: "dono", entity_type: "city_references", entity_id: "novo",
+          metadata: { property_id: PROP, source: "manual" },
+        },
+      },
+    ]);
   });
 
   it.each([EXT, null])("foto externa ou ausente continua igual (%s)", async (url) => {

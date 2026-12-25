@@ -24,6 +24,7 @@
  * permissões; quando responder; interlocutor e titular; marcos da estadia; contexto validado; histórico; conteúdo
  * não confiável.
  */
+import { STAY_CLAIM_LIMITS } from "./validation/stay-claims";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import { DECISION_FORMAT_SPEC, DECISION_FORMAT_SPEC_V7, DECISION_FORMAT_SPEC_V8 } from "@/lib/guest-ai/orchestrator/decision";
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
@@ -296,7 +297,15 @@ export interface PromptOptions {
   guideSections?: boolean;
   /** M7.5.17 (etapa C): ids das mensagens que ficaram sem resposta por falha da IA. Ausente ⇒ prompt idêntico. */
   pendingReplyRefs?: readonly string[];
+  /** M7.5.20 (parte 2): a tentativa anterior foi acusada de oferecer noite ocupada e esta declara `stayClaims`. */
+  stayClaims?: boolean;
 }
+
+/** M7.5.20 (parte 2): princípio e forma da declaração; só na nova tentativa e só com a chave ligada. */
+const STAY_CLAIMS = `## O que a resposta diz sobre as noites
+Nesta tentativa o JSON tem mais uma chave, "stayClaims": [{"says": "free"|"occupied", "checkin": "AAAA-MM-DD", "checkout": "AAAA-MM-DD", "quote": trecho literal do reply}] (até ${STAY_CLAIM_LIMITS.maxClaims}; vazio se o reply não fala de noites deste imóvel).
+Use free para o que o reply apresenta como livre ou sugere reservar, e occupied para o que ele avisa que não está livre. O checkout é o dia da saída: essa noite não conta. Vale só para este imóvel. O sistema confere cada noite no calendário, então declare o que o texto de fato diz.
+Se o reply explica um período que tem noite ocupada, ele avisa disso numa frase própria, separada da explicação, e o quote de occupied é o trecho dessa frase (de ${STAY_CLAIM_LIMITS.quoteMinChars} a ${STAY_CLAIM_LIMITS.quoteMaxChars} caracteres).`;
 
 const pendingReplySection = (refs: readonly string[]): string => `## Mensagens que ficaram sem resposta
 Estas mensagens do hóspede ficaram sem resposta por uma falha nossa: ${refs.join(", ")}. Leia-as junto com a conversa inteira e considere o que ele ainda espera saber; o que já perdeu o sentido não precisa ser retomado.
@@ -384,6 +393,7 @@ export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = 
     ...(options.guideSections ? [GUIDE_SECTIONS] : []),
     `## Formato da resposta\n${options.credentialDecision ? DECISION_FORMAT_SPEC_V8 : options.unitRefsV7 ? DECISION_FORMAT_SPEC_V7 : DECISION_FORMAT_SPEC}`,
     ...(options.pendingReplyRefs?.length ? [pendingReplySection(options.pendingReplyRefs)] : []),
+    ...(options.stayClaims ? [STAY_CLAIMS] : []),
   ].join("\n\n");
   return applyPhaseScope(full, options.phase);
 }

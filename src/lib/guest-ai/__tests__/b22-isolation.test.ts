@@ -105,7 +105,9 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     // guard REAL. Lê só com o cliente da própria pessoa: nunca o carregador nem a autorização da IA de hóspedes (teste abaixo). Lista nominal.
     path.join(SRC, "lib/assistant/dossier-reader.server.ts"),
     // F6 (25/12/2026): a releitura da conversa do Assistente passa o texto antigo pelo guard REAL. Lista nominal.
-    path.join(SRC, "lib/assistant/conversation-memory.ts")]));
+    path.join(SRC, "lib/assistant/conversation-memory.ts"),
+    // F9 (25/12/2026): o motivo do chamado e o cadastro comparado passam pelo guard REAL. Lista nominal.
+    path.join(SRC, "lib/assistant/tools-multi-property.server.ts")]));
   // B2.4: `shadow/telemetry.ts` só lê a VERSÃO da resolução de autoridade; proibido em produção (b24-isolation).
   it("nenhum arquivo fora dos módulos B2.2/composer importa dossiê, autorização de candidato ou secret-scrub", () => {
     const importers = prod

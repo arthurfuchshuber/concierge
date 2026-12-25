@@ -469,7 +469,16 @@ export const adminApplySigmaPackToProperty = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return applySigmaPackToPropertyInternal(supabaseAdmin, data.property_id, data.city_key);
+    const result = await applySigmaPackToPropertyInternal(supabaseAdmin, data.property_id, data.city_key);
+    // M5.2: gravação pelo cliente de serviço, que a trilha automática do banco ignora; o autor é registrado aqui.
+    await (await import("@/lib/audit-log.server")).writeAuditLog("sigma-packs", {
+      action: "sigma_city_packs.apply",
+      user_id: context.userId,
+      table_name: "properties",
+      record_id: data.property_id,
+      metadata: { city_key: data.city_key },
+    });
+    return result;
   });
 
 // ============== ADMIN — child CRUD ==============
@@ -916,6 +925,13 @@ export const saveGuideAsSigmaPack = createServerFn({ method: "POST" })
     }
 
     await propagateSigmaPackToSubscribers(supabaseAdmin, key);
+    await (await import("@/lib/audit-log.server")).writeAuditLog("sigma-packs", {
+      action: "sigma_city_packs.save_from_guide",
+      user_id: context.userId,
+      table_name: "sigma_city_packs",
+      record_id: null,
+      metadata: { city_key: key, property_id: data.property_id },
+    });
 
     return {
       ok: true,
@@ -941,6 +957,13 @@ export const adminRefreshAllSigmaSubscribers = createServerFn({ method: "POST" }
       await propagateSigmaPackToSubscribers(supabaseAdmin, k);
       refreshed++;
     }
+    await (await import("@/lib/audit-log.server")).writeAuditLog("sigma-packs", {
+      action: "sigma_city_packs.refresh_all",
+      user_id: context.userId,
+      table_name: "sigma_city_packs",
+      record_id: null,
+      metadata: { packs: refreshed },
+    });
     return { ok: true, packs: refreshed };
   });
 
