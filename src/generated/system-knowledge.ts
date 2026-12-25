@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T18:14:58.342Z";
+export const GENERATED_AT = "2026-12-25T18:24:00.269Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2427,6 +2427,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "15c54beb0e5bc3e80f52d07c928b48da"
   },
   {
+    "doc_key": "rule:credentialPendingOf",
+    "kind": "rule",
+    "title": "Regra — credentialPendingOf",
+    "content": "O que faltou nesta entrega. `null` = nada comprovado como ausente: a leitura foi negada ou falhou (não se sabe o que\nexiste), ou o motivo da recusa foi outro.",
+    "source_path": "src/lib/guest-ai/credential-pending.ts",
+    "audience": [],
+    "content_hash": "2154a9bcd1cd4a81e40efe8e46fe8408"
+  },
+  {
     "doc_key": "rule:CredentialsMissingBanner",
     "kind": "rule",
     "title": "Regra — CredentialsMissingBanner",
@@ -2578,6 +2587,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/handoff/DecisionCard.tsx",
     "audience": [],
     "content_hash": "4f938f6681adc2af01bab15e2a7377fa"
+  },
+  {
+    "doc_key": "rule:decisionWithoutDelivery",
+    "kind": "rule",
+    "title": "Regra — decisionWithoutDelivery",
+    "content": "A mesma decisão, como ela ficaria sem a entrega, para passar de novo pelos validadores de sempre. `null` quando não\nhá parte provada ou quando a resposta assume outro compromisso: o código não sabe em qual trecho ele está.",
+    "source_path": "src/lib/guest-ai/partial-reply.ts",
+    "audience": [],
+    "content_hash": "ddbac264e480faf3a6f71f7908e38914"
   },
   {
     "doc_key": "rule:dedupeFormLogs",
@@ -7866,10 +7884,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:resumeConversation",
     "kind": "rule",
     "title": "Regra — resumeConversation",
-    "content": "Retoma UMA conversa pela mensagem indicada (varredura, só Airbnb; devolução pelo botão, Airbnb e chat do guia). Relê\na pausa e se a IA atende naquele canal (chave do anúncio; ou guia publicado e plano com chat), descarta a geração não\nenviada e dispara o turno do canal. Devolve `false` quando não é hora ou a IA está desligada; lança quando o descarte\nfalha (sem descarte não há disparo) ou o disparo do guia falha.",
+    "content": "Retoma UMA conversa pela mensagem indicada (varredura, só Airbnb; devolução pelo botão, Airbnb e chat do guia). Relê\na pausa e se a IA atende naquele canal (chave do anúncio; ou guia publicado e plano com chat), descarta a geração não\nenviada e dispara o turno do canal. Devolve `false` quando não é hora ou a IA está desligada; lança quando o descarte\nfalha (sem descarte não há disparo) ou o disparo do guia falha. `claim` reserva a vez depois das conferências e antes\nde descartar qualquer geração: sem a reserva, nada é tocado.",
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
-    "content_hash": "ad559dae09680b2329248f4d1672cc0e"
+    "content_hash": "ab5e0749c45e88e49fe873129aa303b0"
   },
   {
     "doc_key": "rule:RESUMPTION_MIN_HOURS",
@@ -10923,6 +10941,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "db675edae7182cc8ba1cc1f24371966c"
   },
   {
+    "doc_key": "rule:src/lib/credential-resume.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em credential-resume.server.ts",
+    "content": "RETOMADA QUANDO A CREDENCIAL VOLTA AO CADASTRO (M7.1-CREDS-04, etapa A, 25/12/2026). Só servidor.\n\nQuando a IA não pôde entregar o acesso porque ele não estava cadastrado, o hóspede fica sem resposta e a conversa vai\npara a equipe. Cadastrado o dado, nada a retomava. Agora:\n 1. no ato da transferência grava-se um fato por mensagem de origem (`guest_ai.credential_pending`): ids e TIPOS\n pedidos e existentes, nunca valor, rótulo ou texto;\n 2. no ciclo da varredura pós-pausa, quando TODOS os tipos que faltavam passam a existir, relê-se o estado atual e a\n D9 e a IA recebe um turno normal: lê a conversa inteira e decide o que ainda vale, inclusive calar. O texto\n barrado é descartado, nunca reenviado.\n\nO fato é gravado sempre; a retomada só roda com `GUEST_AI_CREDENTIAL_RESUME=on` (só o titular liga). Uma tentativa por\nmensagem, reservada ANTES do disparo: prefere-se perder a retomada a repeti-la. O chamado não é encerrado aqui.\nResposta parcial (chave da UX-8) é a etapa B: até ela existir, com as duas chaves ligadas a retomada não roda.",
+    "source_path": "src/lib/credential-resume.server.ts",
+    "audience": [],
+    "content_hash": "65d27cf68cbf8147815057ff702afcda"
+  },
+  {
     "doc_key": "rule:src/lib/credential-write-guard.ts:0",
     "kind": "rule",
     "title": "Regra em credential-write-guard.ts",
@@ -11508,6 +11535,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8c908ee9d1b30dc72f99c62acbebc762"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/credential-pending.ts:0",
+    "kind": "rule",
+    "title": "Regra em credential-pending.ts",
+    "content": "M7.1-CREDS-04 (25/12/2026) — QUAIS TIPOS de credencial a resposta barrada pedia e quais existiam. Puro; só nomes de\ntipo, nunca valores nem rótulos. É o que permite saber, depois, que o que faltava voltou ao cadastro.\n\nTipos: `lock`, `gate`, `pin`, `wifi`, `instructions`, `extra:<id>` e `access`, que é o pedido genérico de acesso do\nmarcador único (`[[CREDENCIAIS]]`): qualquer código de entrada o atende, como na entrega.",
+    "source_path": "src/lib/guest-ai/credential-pending.ts",
+    "audience": [],
+    "content_hash": "7c07c0058d5827cb153998c0414c7b1d"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/credential-slots.ts:0",
     "kind": "rule",
     "title": "Regra em credential-slots.ts",
@@ -12012,7 +12048,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea58bee5de7b6a796dacc14849396ee"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:17304",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:17538",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TODOS os chamados abertos da conversa (não só o primeiro). Hoje a fonte é o status da conversa,\nentão há no máximo 1; o contrato já suporta N. Motivo/horário do encaminhamento chegam na B2.",
@@ -12066,7 +12102,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e05ed70b0144703b37b47f8f5c161c58"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:32512",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:32937",
     "kind": "rule",
     "title": "Regra em decision.ts",
     "content": "Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas\nconstantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.",
@@ -12082,6 +12118,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/orchestrator/handoff-scope.ts",
     "audience": [],
     "content_hash": "8bcd23d6435a77dc235062f914f13b50"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/partial-reply.ts:0",
+    "kind": "rule",
+    "title": "Regra em partial-reply.ts",
+    "content": "M7.1-CREDS-01: CONDUÇÃO PARCIAL. Puro, sem banco nem rede. Só no contrato v8.\n\nA credencial que a resposta entregaria pode faltar na hora do envio. O que não depende dela não pode se perder\njunto. Quem julga o que se sustenta sozinho é a IA: ela copia da própria resposta os trechos que continuam\nverdadeiros e úteis sem a entrega (`independentParts`). O código só prova a estrutura: cada trecho está na resposta\numa única vez, em frases inteiras, na ordem, sem espaço de valor nem dado sensível.\n\nTrecho não declarado é tratado como dependente. Qualquer dúvida ⇒ `null`: vale o comportamento de sempre (nada sai e\na equipe é avisada). Nenhuma frase é escrita aqui.",
+    "source_path": "src/lib/guest-ai/partial-reply.ts",
+    "audience": [],
+    "content_hash": "95ff20240e46fedc5ded10c4ecd005b2"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/pending-interaction.ts:0",
@@ -12246,7 +12291,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2245",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2347",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.7.2 A3: só dado estruturado para o rastro do canal (tipos formais finais e origens que contribuíram).\nPresente só em encaminhamento com tipos formais. Não muda texto, motivo, urgência nem decisão.",
@@ -12255,7 +12300,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "13ab8bc44c7c075a8e33ce4d64154650"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2549",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2651",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.22: resposta simples a uma nota sem pergunta nem pedido, escrita sem reserva vinculada. O canal reconfere a\nreserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.",
@@ -12264,7 +12309,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:29044",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:30661",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -12273,7 +12318,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2601af9e7d226e4e790ac066a8a53374"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:8965",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3091",
+    "kind": "rule",
+    "title": "Regra em slot.server.ts",
+    "content": "M7.1-CREDS-04: a entrega não saiu porque faltava credencial no cadastro. Só tipos, nunca valores. `partial` = o que\nnão dependia dela seguiu ao hóspede. Não muda texto, motivo nem urgência.",
+    "source_path": "src/lib/guest-ai/slot.server.ts",
+    "audience": [],
+    "content_hash": "d0c15fe3c008aca19ff94239caafe41f"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:9371",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é\nconsultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.",
@@ -12426,7 +12480,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1ffdb550cccd9d75cb95475089e1c0c4"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:16157",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:16229",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,\nlinks, ids de imóvel nem texto). `null` = não chegou à etapa.",
@@ -12435,7 +12489,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fa015ca507821f1d2125d1322825c93"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19652",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:19883",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Resposta barrada pelos validadores (17/11/2026, auditoria): texto que o modelo escreveu e os bloqueios, para\na auditoria ver POR QUE foi barrada. Só existe quando o guard de saída diz que o texto é seguro (sem\ncredencial); caso contrário fica `null`.",
@@ -12444,7 +12498,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c60fcb7d9af5cbe0e121a64ddf078d60"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:20027",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:20258",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash\ntruncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.",
@@ -12453,7 +12507,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "001afc4d22531e50c676fbd8fb893904"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21620",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21851",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade\n(imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha\n⇒ nada autorizado (não recusa o turno: só impede promessas).",
@@ -12462,7 +12516,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9bef0357039b4d1a134e33ef6ce4acc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22243",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22474",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Memória do hóspede recorrente — perfil canônico (só leitura). Enriquecimento: falha ou ausência ⇒\n`indisponivel` no prompt, nunca recusa o turno. Cancelamento externo continua encerrando o turno.",
@@ -12471,7 +12525,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "642fd8eac8b7c3de7c0c007c88868a35"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22765",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22996",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Pilar 1 (06/11/2026) — eventos da Home do guia para a cidade do imóvel (só leitura). Enriquecimento:\nfalha ⇒ bloco `indisponivel` (a IA admite não saber), nunca recusa o turno.",
@@ -12480,7 +12534,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:68954",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:70096",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -13029,7 +13083,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c473755d248920dcec9888aba2b529fd"
   },
   {
-    "doc_key": "rule:src/lib/guide-turn.server.ts:12804",
+    "doc_key": "rule:src/lib/guide-turn.server.ts:13330",
     "kind": "rule",
     "title": "Regra em guide-turn.server.ts",
     "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",

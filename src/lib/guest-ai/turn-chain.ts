@@ -21,6 +21,7 @@
  * transforma uma recusa em autorização para outra ação.
  */
 import type { TextContext } from "@/lib/guest-ai/validation/commitment-text";
+import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
 import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
 import type { CityEventsLoad } from "./data/city-events.server";
 import type { LivingDocumentLoad } from "./learning/learning";
@@ -373,6 +374,8 @@ export type ChainOutcome =
       audit: ChainAudit;
       /** Itens do Documento Vivo em que a resposta se apoiou (ex.: `regional:<uuid>`). */
       livingUsed?: string[];
+      /** M7.1-CREDS-01: o que segue ao hóspede se a credencial faltar no envio. Já passou pelos mesmos validadores. */
+      textWithoutCredentials?: string;
     } & NotSent)
   | ({ kind: "paused"; situation: ChainSituation; audit: ChainAudit } & NotSent)
   | ({ kind: "urgent_internal_alert"; alert: UrgentInternalAlert; situation: ChainSituation; audit: ChainAudit } & NotSent)
@@ -1184,22 +1187,22 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     }
 
     // 9) Validador estrutural
+    const checkStructure = (decision: ModelDecision, ctx: ConversationContext) =>
+      (deps.validators?.structural ?? validateDecision)({
+        decision,
+        credentialPolicy: ctx.credentialPolicy.decision,
+        ...(v8On ? { credentialCatalogUnavailable: ctx.guest.credentialCatalog?.status !== "ok" } : {}),
+        ownership,
+        teamTopic,
+        sourceIds: prompt.sourceIds,
+        // M7.6.4-F1: com a chave ligada a propriedade `monetary` SEMPRE existe (lista vazia = nenhum valor autorizado)
+        ...(ctx.guest.monetary
+          ? { monetary: { authorized: ctx.guest.monetary.authorized, guestClaims: [], useContext: { propertyId: turn.propertyId, now: new Date(now()) } } }
+          : {}),
+      });
     let structural: unknown;
     try {
-      structural = timeIt("structural_validation", () =>
-        (deps.validators?.structural ?? validateDecision)({
-          decision,
-          credentialPolicy: ctx.credentialPolicy.decision,
-          ...(v8On ? { credentialCatalogUnavailable: ctx.guest.credentialCatalog?.status !== "ok" } : {}),
-          ownership,
-          teamTopic,
-          sourceIds: prompt.sourceIds,
-          // M7.6.4-F1: com a chave ligada a propriedade `monetary` SEMPRE existe (lista vazia = nenhum valor autorizado)
-          ...(ctx.guest.monetary
-            ? { monetary: { authorized: ctx.guest.monetary.authorized, guestClaims: [], useContext: { propertyId: turn.propertyId, now: new Date(now()) } } }
-            : {}),
-        }),
-      );
+      structural = timeIt("structural_validation", () => checkStructure(decision, ctx));
     } catch {
       return technical("structural_validation", "validator_exception");
     }
@@ -1214,24 +1217,24 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       const d = r.role === "primary" ? dossiers?.primary : (dossiers?.candidates ?? []).find((c) => c.propertyId === r.propertyId);
       return { ref: r.ref, role: r.role, availability: d ? d.availability.status : "not_consulted" };
     });
+    const checkSemantics = (decision: ModelDecision, ctx: ConversationContext) =>
+      (deps.validators?.semantic ?? validateSemantics)({
+        decision,
+        context: ctx,
+        ownership,
+        teamTopic,
+        dossiers: views,
+        priorMilestones: deps.priorMilestones ?? { status: "unknown" },
+        guard: timedGuard,
+        stayAuthorizations,
+        humanOwnership,
+        officialTimes: officialLocalTimes(ctx),
+        // v7: a checagem de unidades já rodou (B3 + renderização); `null` evita a dupla leitura do texto renderizado
+        units: v7On ? null : units.registry,
+      });
     let semantic: unknown;
     try {
-      semantic = timeIt("semantic_validation", () =>
-        (deps.validators?.semantic ?? validateSemantics)({
-          decision,
-          context: ctx,
-          ownership,
-          teamTopic,
-          dossiers: views,
-          priorMilestones: deps.priorMilestones ?? { status: "unknown" },
-          guard: timedGuard,
-          stayAuthorizations,
-          humanOwnership,
-          officialTimes: officialLocalTimes(ctx),
-          // v7: a checagem de unidades já rodou (B3 + renderização); `null` evita a dupla leitura do texto renderizado
-          units: v7On ? null : units.registry,
-        }),
-      );
+      semantic = timeIt("semantic_validation", () => checkSemantics(decision, ctx));
     } catch {
       return technical("semantic_validation", "validator_exception");
     }
@@ -1294,6 +1297,19 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       sendAuthorization: "not_granted",
       state: senderIdentity && senderIdentity.status === "resolved" ? "awaiting_send_authorization" : "blocked_sender_identity",
     };
+    // M7.1-CREDS-01: a versão sem a entrega passa pelos MESMOS validadores, com a credencial negada
+    let textWithoutCredentials: string | null = null;
+    try {
+      const alone = decisionWithoutDelivery(decision);
+      if (alone) {
+        const denied: ConversationContext = { ...ctx, credentialPolicy: { decision: "deny", reason: "outside_release_window" } };
+        const a: unknown = checkStructure(alone, denied);
+        const b: unknown = checkSemantics(alone, denied);
+        if (isReport(a) && a.verdict === "pass" && isSemanticReport(b) && b.verdict === "pass") textWithoutCredentials = alone.reply;
+      }
+    } catch {
+      textWithoutCredentials = null;
+    }
     const grounded = new Set(decision.groundedOn);
     const livingUsed = composed.kind === "prompt" ? composed.livingRefs.filter((r) => grounded.has(r.ref)).map((r) => r.itemId) : [];
     return emit({
@@ -1305,6 +1321,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       dispatch,
       audit: audit("reply", "final_decision", null),
       livingUsed: livingUsed.length ? livingUsed : undefined,
+      ...(textWithoutCredentials ? { textWithoutCredentials } : {}),
       ...NOT_SENT,
     });
   } catch {

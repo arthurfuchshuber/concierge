@@ -1147,6 +1147,14 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
         conversationId: p.convId, messageId: p.guestMessageId, persistence: plan.persistence,
       });
     }
+    // M7.1-CREDS-04: o que faltava no cadastro, para a conversa ser retomada quando voltar
+    if (ai?.credentialPending && !barrier.abort) {
+      const { recordCredentialPending } = await import("@/lib/credential-resume.server");
+      await recordCredentialPending(admin, {
+        pending: ai.credentialPending, channel: "airbnb", tenantId: p.ownerId, propertyId: p.propertyId,
+        conversationId: p.convId, messageId: p.guestMessageId, persistence: plan.persistence,
+      });
+    }
   }
   if (barrier.abort) {
     await abortLot();
