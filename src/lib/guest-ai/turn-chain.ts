@@ -24,6 +24,7 @@ import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server
 import type { TextContext } from "@/lib/guest-ai/validation/commitment-text";
 import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
 import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
+import { checkStayClaims } from "@/lib/guest-ai/validation/stay-claims";
 import type { CityEventsLoad } from "./data/city-events.server";
 import type { LivingDocumentLoad } from "./learning/learning";
 import {
@@ -298,6 +299,8 @@ export interface ChainSecurityChecks {
   alert: "none" | "raised" | "insufficient_evidence";
   /** M7.5.24 · etapa 2 — o que saiu do prompt para caber no teto (só contagens). `null` = o contexto inteiro coube. */
   contextFit?: ContextFit | null;
+  /** M7.5.20 (parte 2): noites acusadas que a declaração, conferida no calendário, explicou. Só datas. */
+  stayCleared?: string[];
   /**
    * Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,
    * links, ids de imóvel nem texto). `null` = não chegou à etapa.
@@ -489,6 +492,11 @@ export interface ChainInput {
    * declara `credentialDecision`; o código só autoriza). Desligada ou ausente ⇒ contrato e seleção antigos, inalterados.
    */
   credentialDecision?: boolean;
+  /**
+   * M7.5.20 (parte 2) — chave `GUEST_AI_STAY_CLAIMS` CAPTURADA UMA VEZ POR TURNO. Ligada, a nova tentativa que segue uma
+   * acusação de noite ocupada pede `stayClaims` e o código confere no calendário. Desligada ou ausente ⇒ nada muda.
+   */
+  stayClaims?: boolean;
 }
 
 const TRACE = /^[\w.:-]{1,80}$/;
@@ -762,6 +770,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       guard: checks.guard ? { ...checks.guard } : null,
       stayAuthorizations: checks.stayAuthorizations ? { ...checks.stayAuthorizations } : null,
       batch: checks.batch ? { ...checks.batch } : null,
+      ...(checks.stayCleared?.length ? { stayCleared: [...checks.stayCleared] } : {}),
       contextFit: checks.contextFit ? { ...checks.contextFit, dropped: [...checks.contextFit.dropped] } : null,
       senderIdentity: checks.senderIdentity ? { ...checks.senderIdentity } : null,
       promisedTimes: checks.promisedTimes.map((p) => ({ ...p })),
@@ -1016,6 +1025,10 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     // UX-8 v2: a chave do turno e o catálogo do contexto precisam concordar; v7 e v8 juntas não existem (sem fallback).
     if ((v8On && v7On) || v8On !== (ctx.guest.credentialCatalog !== undefined)) return refuse("compose", "credential_decision_config_conflict");
 
+    // M7.5.20 (parte 2): só depois de uma acusação de noite ocupada neste turno, e só com calendário para conferir
+    const stayClaimsOn =
+      input.stayClaims === true && ctx.guest.calendar?.status === "available" && /\btext_calendar_collision\b/.test(input.retryNote ?? "");
+
     // 5 + 6) Guard e composição (o composer aplica a política §6.1 a cada texto livre)
     if (!timedGuard) return refuse("guard", "guard_missing");
     const composeStart = now();
@@ -1036,6 +1049,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           operational: { stayAuthorizations, humanOwnership, aiPausedByTeam: paused },
           retryNote: input.retryNote ?? null,
           ...(pendingEntries ? { pendingReplyRefs: pendingEntries.map((x) => x.ref) } : {}),
+          ...(stayClaimsOn ? { stayClaims: true } : {}),
           ...(unitHandles
             ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }
             : {}),
@@ -1079,7 +1093,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 
     // 8) Parser (contrato exigido = o que o prompt pediu)
     const parsed = timeIt("parse", () =>
-      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION, ...(pendingEntries ? { pendingReply: true } : {}) }),
+      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION, ...(pendingEntries ? { pendingReply: true } : {}), ...(stayClaimsOn ? { stayClaims: true } : {}) }),
     );
     if (!parsed.ok) return refuse("parse", `parse_${parsed.error.code}`);
     decisionVersion = parsed.version;
@@ -1245,7 +1259,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         guard: timedGuard,
         stayAuthorizations,
         humanOwnership,
-        officialTimes: officialLocalTimes(ctx),
+        officialTimes: { ...officialLocalTimes(ctx), ...(stayClaimsOn ? { stayClaimsRequested: true } : {}) },
         // v7: a checagem de unidades já rodou (B3 + renderização); `null` evita a dupla leitura do texto renderizado
         units: v7On ? null : units.registry,
       });
@@ -1257,6 +1271,10 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     }
     if (!isSemanticReport(semantic)) return refuse("semantic_validation", "semantic_validator_invalid", situation);
     semanticBlocks = [...semantic.blocks];
+    const stayCal = ctx.guest.calendar;
+    const stayCheck =
+      stayClaimsOn && stayCal?.status === "available" ? checkStayClaims(decision.reply, decision.stayClaims ?? null, stayCal) : null;
+    if (stayCheck?.cleared.length) checks.stayCleared = stayCheck.cleared.slice(0, 6);
     summary.unauthorizedKinds = [...semantic.unauthorizedKinds];
     checks.text = semantic.text ? { language: semantic.text.language, detectedKinds: [...semantic.text.detectedKinds], undeclaredKinds: [...semantic.text.undeclaredKinds] } : null;
     checks.promisedTimes = (decision.promisedTimes ?? []).map((pt) => {
@@ -1286,7 +1304,9 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         : [];
       const cal = ctx.guest.calendar;
       const collisionNights =
-        semantic.blocks.includes("text_calendar_collision") && cal?.status === "available" ? findCalendarCollisions(decision.reply, cal) : [];
+        semantic.blocks.includes("text_calendar_collision") && cal?.status === "available"
+          ? (stayCheck ? [...new Set([...stayCheck.unexplained, ...stayCheck.offeredOccupied])].sort() : findCalendarCollisions(decision.reply, cal))
+          : [];
       return {
         ...refuse("semantic_validation", "semantic_block", situation),
         blocked: unitBlocked ? { ...draft, reply: null } : draft,

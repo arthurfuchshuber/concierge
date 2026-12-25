@@ -779,6 +779,13 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 - A reserva é o marco da barreira: falas da IA até o instante dela não barram (`ownRepliesUntil`). O turno relê a reserva no banco (`readCredentialResume`); disparo sem reserva não ganha a exceção.
 - Não encerra o chamado (M7.5.17). Funciona com a chave da UX-8 ligada ou desligada.
 
+## Declaração das noites na nova tentativa (M7.5.20 parte 2, 25/12/2026 — `GUEST_AI_STAY_CLAIMS`, desligada)
+- `validation/stay-claims.ts`. A leitura por palavras (`text_calendar_collision`) continua acusando na 1ª tentativa, como sempre. Com a chave ligada (só `on` exato), a nova tentativa que segue a acusação pede `stayClaims` (`free` ou `occupied`, entrada, saída, trecho literal) e o código confere cada noite no calendário. Sem acusação, prompt e contrato são os mesmos byte a byte.
+- `free` com uma noite de terceiro no período barra. `occupied` só desfaz a noite que o calendário confirma, com o aviso escrito FORA da oração acusada. Ausente, malformada ou falsa não isenta: a recusa final segue para a equipe, nunca para o silêncio.
+- Declaração válida NÃO é prova de disponibilidade. Limite conhecido, com teste: se a IA oferece numa frase, avisa noutra e declara só o aviso, a resposta contraditória passa. Por isso o rastro traz `noite_explicada:tN=data`.
+- `wholePeriod` (acusar também as noites do meio do período) fica desligado: na medição em sombra (654 respostas) só acusou respostas corretas. Religar exige caso real.
+- Não ampliar para outros imóveis nem acrescentar palavras à lista: outra acomodação é do registro de unidades.
+
 ## O que a IA declara não saber (F4, primeira etapa, 25/12/2026: só medição)
 Testes: `__tests__/f4-lacunas-declaradas.test.ts`.
 - `missingInformation` e `capabilityNeeds` da decisão final viram, em `blocked_detail` do rastro, `lacunas:<n>;assuntos=<rótulos>;capacidades=<ids>` (`turn/declared-gaps.ts`). O texto do modelo nunca é gravado. Sem a marca numa linha `reply`, `silence` ou `human_action`, a IA não declarou nada; nos outros desfechos não há decisão para medir.
