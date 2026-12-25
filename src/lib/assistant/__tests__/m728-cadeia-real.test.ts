@@ -185,7 +185,7 @@ function memoryDb(tables: Record<string, Row[]>, fail: Record<string, { code: st
     });
     return q;
   }
-  return { client: { from: query }, tables, reads };
+  return { client: { from: query }, tables, reads, fail };
 }
 
 const P = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -449,6 +449,21 @@ describe.each([
     const rows = messages(db, "assistant");
     expect(rows).toHaveLength(2);
     expect(rows.filter((r) => (r["meta"] as Row)["failed"] !== true)).toHaveLength(1);
+  });
+
+  it("I04d releitura que falha (erro devolvido, não lançado): a resposta é gravada e o aviso fica no log", async () => {
+    const db = world();
+    const g = gate();
+    script("PERG-4D", { kind: "text", text: "Resposta pronta.", wait: g.wait });
+    const p = ask(db, "PERG-4D");
+    await until(() => h.sent.length === 1);
+    db.fail["assistant_messages"] = { code: "57014" };
+    g.open();
+    expect((await p).message.content).toBe("Resposta pronta.");
+    expect(messages(db, "assistant")).toHaveLength(1);
+    expect(vi.mocked(console.warn).mock.calls.map((c) => String(c[0])).join()).toContain(
+      "já tinha resposta",
+    );
   });
 
   it("I05 duas perguntas diferentes ao mesmo tempo: cada resposta na sua pergunta", async () => {

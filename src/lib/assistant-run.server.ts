@@ -566,6 +566,9 @@ export async function runAssistantTurn(params: {
   }
 }
 
+const warnUnread = (threadId: string) =>
+  console.warn("[assistant-run] não deu para conferir se a pergunta já tinha resposta", { threadId });
+
 /**
  * Pergunta gravada que pode ser retomada: precisa ser `user`, desta pessoa e desta conversa. Devolve o texto
  * gravado e, se já houver resposta do assistente depois dela, essa resposta pronta (a retomada não roda de novo).
@@ -576,16 +579,18 @@ async function loadResumableQuestion(p: {
   userId: string;
   messageId: string;
 }): Promise<{ content: string; answer: AssistantAsk | null; failed: boolean } | null> {
-  const { data: row } = await p.db
+  const { data: row, error: questionError } = await p.db
     .from("assistant_messages")
     .select("id, role, content, created_at")
     .eq("id", p.messageId)
     .eq("thread_id", p.threadId)
     .eq("user_id", p.userId)
     .maybeSingle();
+  // O supabase-js devolve o erro em vez de lançar: sem este aviso, a leitura que falha passaria por "não há".
+  if (questionError) warnUnread(p.threadId);
   const q = row as { id: string; role: string; content: string; created_at: string } | null;
   if (!q || q.role !== "user") return null;
-  const { data: after } = await p.db
+  const { data: after, error: answerError } = await p.db
     .from("assistant_messages")
     .select("id, role, content, meta, created_at")
     .eq("thread_id", p.threadId)
@@ -596,6 +601,7 @@ async function loadResumableQuestion(p: {
     .order("role", { ascending: true })
     .order("id", { ascending: true })
     .limit(20);
+  if (answerError) warnUnread(p.threadId);
   type Row = {
     id: string;
     role: string;
@@ -646,7 +652,7 @@ async function answerAlreadyStored(p: {
     const stored = await loadResumableQuestion({ ...p, messageId: p.messageId });
     return stored?.answer ? { answer: stored.answer, failed: stored.failed } : null;
   } catch {
-    console.warn("[assistant-run] não deu para conferir se a pergunta já tinha resposta", { threadId: p.threadId });
+    warnUnread(p.threadId);
     return null;
   }
 }
