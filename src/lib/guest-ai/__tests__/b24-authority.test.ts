@@ -150,7 +150,7 @@ describe("B2.4 · dossiê real: fatos resolvidos com proveniência e renderizado
     const d2 = await fetchPropertyDossier(a.target, { db, now: () => new Date(NOW), buildPlaybook: buildPlaybook as never });
     expect(d2.resolved.find((r) => r.domain === "max_guests")!.status).toBe("conflict");
 
-    const ctx = conversationContext({ property: { id: P1, tenantId: T1, name: "Flat", timezone: "America/Sao_Paulo", listingFacts: null, dossierKnowledge: null } });
+    const ctx = conversationContext({ property: { id: P1, tenantId: T1, name: "Flat", timezone: "America/Sao_Paulo", listingFacts: null } });
     const r = composeTurnPrompt({ context: ctx, history: history(), dossiers: { primary: d1, candidates: [d2] } }, { guard: SECRET_SCRUBBER });
     if (r.kind !== "prompt") throw new Error(r.kind);
     const user = r.prompt.messages[0]!.content;
