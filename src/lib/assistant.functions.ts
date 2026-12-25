@@ -211,12 +211,13 @@ export const recordAssistantAction = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     const db = context.supabase as unknown as AnyClient;
+    const { memoryAccounts, accountsStamp } = await import("@/lib/assistant/conversation-memory");
     const { error: historyError } = await db.from("assistant_messages").insert({
       thread_id: data.threadId,
       user_id: context.userId,
       role: "assistant",
       content: data.detail ? `${data.label}\n${data.detail}` : data.label,
-      meta: { executedAction: data.label },
+      meta: { executedAction: data.label, ...(await accountsStamp(memoryAccounts(db, context.userId))) },
     });
     if (historyError)
       console.warn("[assistente] ação feita não entrou no histórico", { threadId: data.threadId, code: historyError.code ?? null });

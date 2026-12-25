@@ -64,6 +64,7 @@ function stageLabel(tool: string): string {
     agenda_do_dia: "Consultando a agenda",
     listar_reservas: "Olhando as reservas",
     listar_registros: "Olhando os registros",
+    relembrar_conversa: "Relendo a conversa",
   };
   return map[tool] ?? `Consultando ${tool.replace(/_/g, " ")}`;
 }
@@ -130,6 +131,11 @@ export async function runAssistantTurn(params: {
   );
   const trace = new TurnTrace();
   const db = params.supabase as unknown as AnyClient;
+  // F6: contas da pessoa, para marcar as mensagens novas e delimitar o que pode ser relembrado.
+  const { memoryAccounts, accountsStamp, countStored, memoryBlock, buildMemoryTool } = await import(
+    "@/lib/assistant/conversation-memory"
+  );
+  const accounts = memoryAccounts(db, userId);
   const emit = (e: AssistantEvent) => {
     try {
       params.onEvent?.(e);
@@ -193,7 +199,7 @@ export async function runAssistantTurn(params: {
       threadId,
       userId,
       message: data.message,
-      meta: startedTurnMeta(trace.startedAt),
+      meta: { ...startedTurnMeta(trace.startedAt), ...(await accountsStamp(accounts)) },
     });
   }
   const turnThreadId: string = threadId;
@@ -216,7 +222,7 @@ export async function runAssistantTurn(params: {
           user_id: userId,
           role: "assistant",
           content: "Não consegui terminar a resposta desta pergunta. Pode mandar de novo?",
-          meta: { failed: true, turn: trace.toMeta("failed", { reason }) },
+          meta: { failed: true, turn: trace.toMeta("failed", { reason }), ...(await accountsStamp(accounts)) },
         });
       } catch {
         /* silent — the original error is rethrown below and the route reports it */
@@ -257,7 +263,7 @@ export async function runAssistantTurn(params: {
     // conta de quem pergunta (sem presunção): origem do custo do assistente e da busca na base de conhecimento
     const { userCostContext } = await import("@/lib/ai-cost/tenant.server");
     const assistantCost = await userCostContext("panel.assistant", userId);
-    const [propertyIds, knowledge, history] = await Promise.all([
+    const [propertyIds, knowledge, history, stored] = await Promise.all([
       accessiblePropertyIds(params.supabase as never, null, userId),
       (async () => {
         const t0 = Date.now();
@@ -286,6 +292,7 @@ export async function runAssistantTurn(params: {
           .order("id", { ascending: false })
           .limit(HISTORY_TURNS);
       })(),
+      countStored(db, userId),
     ]);
 
     const past = sortAssistantMessages(
@@ -321,7 +328,7 @@ export async function runAssistantTurn(params: {
         answer: blockedText,
         sources: [],
         pendingAction: null,
-        meta: { budget: "blocked", turn: trace.toMeta("blocked") },
+        meta: { budget: "blocked", turn: trace.toMeta("blocked"), ...(await accountsStamp(accounts)) },
         supabase: params.supabase,
       }).finally(() =>
         recordAssistantTurnCost({
@@ -346,13 +353,22 @@ export async function runAssistantTurn(params: {
     // A ação preparada que vale é a deixada por uma ferramenta que respondeu NO PRAZO: uma que estourou o prazo e
     // terminou depois não pode pôr um cartão de confirmação na tela sem o modelo saber dele.
     let acceptedPrepared: PendingAction | null = null;
-    const baseTools = buildAssistantTools({
+    const panelTools = buildAssistantTools({
       supabase: params.supabase as never,
       userId,
       propertyIds,
       prepared,
       attachment: data.attachment ?? null,
     });
+    const baseTools = [
+      ...panelTools,
+      buildMemoryTool({
+        db,
+        userId,
+        accounts,
+        visibleIds: [...past.map((m) => m.id), ...(userMessageId ? [userMessageId] : [])],
+      }),
+    ];
     // Cada ferramenta avisa antes de rodar: é isso que troca o "pensando…" mudo
     // por "consultando pendências" na tela de quem espera.
     const tools = baseTools.map((t) => ({
@@ -413,11 +429,12 @@ export async function runAssistantTurn(params: {
     if (engine !== "legacy") trace.engine = engine;
     const agentInstructions = instructions({
         knowledge: renderSystemDocs(knowledge.docs),
-        contextBlock: renderAssistantContext({
-          today,
-          currentPath: data.currentPath ?? null,
-          scope,
-        }),
+        contextBlock: [
+          renderAssistantContext({ today, currentPath: data.currentPath ?? null, scope }),
+          memoryBlock(stored, past.length, userMessageId ? 1 : 0),
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
         attachment: data.attachment ?? null,
       });
     const agentInput = [
@@ -549,6 +566,7 @@ export async function runAssistantTurn(params: {
       sources,
       pendingAction: acceptedPrepared,
       meta: {
+        ...(await accountsStamp(accounts)),
         tools: run.toolCalls.map((c) => c.name),
         usage: run.usage,
         turn: trace.toMeta(
@@ -731,7 +749,7 @@ async function finishTurn(p: {
     const { data: rows } = await db
       .from("assistant_messages")
       .insert([
-        { thread_id: threadId, user_id: userId, role: "user", content: p.message, meta: {} },
+        { thread_id: threadId, user_id: userId, role: "user", content: p.message, meta: p.meta["accounts"] ? { accounts: p.meta["accounts"] } : {} },
         assistantRow,
       ])
       .select("id, role");

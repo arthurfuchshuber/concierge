@@ -146,6 +146,16 @@ describe("7.2.1-A/B: turno medido do começo ao fim", () => {
     expect(JSON.stringify(turn)).not.toContain("pendências");
   });
 
+  it("F6: o turno entrega ao modelo a releitura da conversa e o aviso do que ele não está vendo", async () => {
+    runAgent.mockResolvedValue({ text: "Pronto.", toolCalls: [], usage: { inputTokens: 1, outputTokens: 1, costUsd: 0 }, model: "m", steps: 1 });
+    const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+    const { db } = fakeDb();
+    await runAssistantTurn({ supabase: db, userId: "u", data: { message: "e aquilo que combinamos?", threadId: "th-1" } as never });
+    const call = runAgent.mock.calls[0]![0] as { instructions: string; tools: Array<{ name: string }> };
+    expect(call.tools.map((t) => t.name)).toContain("relembrar_conversa");
+    expect(call.instructions).toContain("MEMÓRIA DA CONVERSA");
+  });
+
   it("resposta vazia do modelo vira estado empty (não é parcial)", async () => {
     runAgent.mockResolvedValue({
       text: "",
