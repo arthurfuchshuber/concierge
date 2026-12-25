@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildDetectorMessages, incidentGate, parseDetectorOutput, type IncidentView } from "../contracts";
+import { buildDetectorMessages, entryStateFromCard, incidentGate, parseDetectorOutput, type IncidentView } from "../contracts";
 import { runIncidentDetector } from "../detector.server";
 
 const inc = (over: Partial<IncidentView> = {}): IncidentView => ({ id: "i1", summary: "Ar-condicionado do quarto não gela", severity: "normal", category: "ar-condicionado", status: "open", ...over });
@@ -35,7 +35,7 @@ describe("incidentes · travas do código", () => {
     expect(incidentGate({ action: "open", summary: "x", severity: "normal", category: null }, { trigger: "guest", open: five }).allowed).toBe(false);
   });
   it("o prompt traz os canais, quem falou e os chamados", () => {
-    const m = buildDetectorMessages({ trigger: "guest", open: [inc()], recentlyResolved: [], messages: [{ speaker: "guest", channel: "whatsapp", at: "2026-11-15T10:00:00Z", text: "o ar não gela" }, { speaker: "team", channel: "airbnb", at: "2026-11-15T10:05:00Z", text: "vamos verificar" }] });
+    const m = buildDetectorMessages({ trigger: "guest", entry: "unknown", open: [inc()], recentlyResolved: [], messages: [{ speaker: "guest", channel: "whatsapp", at: "2026-11-15T10:00:00Z", text: "o ar não gela" }, { speaker: "team", channel: "airbnb", at: "2026-11-15T10:05:00Z", text: "vamos verificar" }] });
     const u = String(m[1]!.content);
     expect(u).toContain("HÓSPEDE");
     expect(u).toContain("whatsapp");
@@ -45,7 +45,7 @@ describe("incidentes · travas do código", () => {
 });
 
 // banco falso mínimo: encadeamento que devolve os dados por tabela
-function fakeDb(state: { open: unknown[]; resolved: unknown[]; messages: unknown[]; siblings?: unknown[] }) {
+function fakeDb(state: { open: unknown[]; resolved: unknown[]; messages: unknown[]; siblings?: unknown[]; card?: unknown; cardThrows?: boolean }) {
   const writes: Array<{ table: string; op: string; row?: unknown }> = [];
   const db = {
     from(table: string) {
@@ -59,6 +59,10 @@ function fakeDb(state: { open: unknown[]; resolved: unknown[]; messages: unknown
           if (prop === "maybeSingle") return async () => {
             if (table === "property_chat_conversations") return { data: { id: "c1", property_id: "p1", reservation_id: "res1", guest_name: "Ana", properties: { owner_id: "t1" } }, error: null };
             if (table === "guest_ai_incidents" && writes.some((w) => w.op === "insert")) return { data: { id: "new1" }, error: null };
+            if (table === "guest_arrival_status") {
+              if (state.cardThrows) throw new Error("db");
+              return { data: state.card ?? null, error: null };
+            }
             return { data: null, error: null };
           };
           if (prop === "select" || prop === "or" || prop === "in" || prop === "gte" || prop === "neq" || prop === "order") return () => chain;
@@ -117,5 +121,69 @@ describe("incidentes · detector", () => {
     expect(await runIncidentDetector({ conversationId: "c1", trigger: "guest" }, { db, llm: llmJson({ action: "none" }), enabled: true })).toEqual({ status: "none" });
     expect(await runIncidentDetector({ conversationId: "c1", trigger: "guest" }, { db, enabled: false })).toEqual({ status: "skipped", reason: "off" });
     expect(writes.length).toBe(0);
+  });
+});
+
+describe("incidentes · contexto do leitor (M7.5.26)", () => {
+  const GUIDE = msg("assistant", "system", "Seu guia digital: https://exemplo.com/guia. Senha da porta: 482913", "2026-12-24T11:03:00Z", "airbnb");
+  const ASK = msg("user", "guest", "O aplicativo não abre", "2026-12-24T20:52:00Z", "airbnb");
+  const DONE = { status: "done", done_at: "2026-12-24T21:00:00Z" };
+  const run = async (state: { messages: unknown[]; card?: unknown; cardThrows?: boolean }, trigger: "guest" | "team" = "guest", open: unknown[] = []) => {
+    const { db, writes } = fakeDb({ open, resolved: [], ...state });
+    const llm = llmJson({ action: "none" });
+    const r = await runIncidentDetector({ conversationId: "c1", trigger }, { db, llm, enabled: true });
+    const call = (llm.mock.calls as unknown as Array<[Array<{ content: unknown }>]>)[0];
+    return { r, llm, writes, system: String(call?.[0][0]?.content ?? ""), user: String(call?.[0][1]?.content ?? "") };
+  };
+
+  it("a mensagem automática chega ao leitor como SISTEMA, na ordem e com segredo mascarado", async () => {
+    const { user } = await run({ messages: [ASK, GUIDE] }); // o banco devolve da mais nova para a mais antiga
+    expect(user).toMatch(/SISTEMA\] Seu guia digital[\s\S]*HÓSPEDE\] O aplicativo não abre/);
+    expect(user).not.toContain("482913");
+  });
+  it("mensagem automática por último não muda o disparo", async () => {
+    const later = { ...GUIDE, created_at: "2026-12-24T20:53:00Z" };
+    expect((await run({ messages: [later, ASK] })).llm).toHaveBeenCalledOnce();
+    const ai = msg("assistant", "ai", "Vou te ajudar", "2026-12-24T20:52:30Z", "airbnb");
+    const afterAi = await run({ messages: [later, ai, ASK] });
+    expect(afterAi.r).toEqual({ status: "skipped", reason: "last_is_ai" });
+    expect(afterAi.llm).not.toHaveBeenCalled();
+  });
+  it("só mensagem automática, ou equipe sem chamado aberto ⇒ nem chama o modelo", async () => {
+    const only = await run({ messages: [GUIDE] });
+    expect(only.r).toEqual({ status: "skipped", reason: "no_messages" });
+    expect(only.llm).not.toHaveBeenCalled();
+    expect((await run({ messages: [GUIDE, ASK] }, "team")).llm).not.toHaveBeenCalled();
+  });
+  it("a entrada vai com origem e limite; falha ou ausência vira desconhecida e o leitor segue", async () => {
+    expect((await run({ messages: [ASK], card: DONE })).user).toContain("confirmada: sim, segundo o registro de check-in (o registro pode estar errado)");
+    expect((await run({ messages: [ASK], card: { status: "pending", done_at: null } })).user).toContain("não prova que o hóspede está fora");
+    for (const state of [{ messages: [ASK] }, { messages: [ASK], cardThrows: true }]) {
+      const out = await run(state);
+      expect(out.user).toContain("confirmada: desconhecida");
+      expect(out.r).toEqual({ status: "none" });
+    }
+  });
+  it("card inconsistente é desconhecido", () => {
+    expect(entryStateFromCard({ status: "done", doneAt: null })).toBe("unknown");
+    expect(entryStateFromCard({ status: "pending", doneAt: "2026-12-24T21:00:00Z" })).toBe("unknown");
+    expect(entryStateFromCard({ status: "outro", doneAt: null })).toBe("unknown");
+    expect(entryStateFromCard(null)).toBe("unknown");
+  });
+  it("o registro de entrada não bloqueia: ocorrência decidida pelo modelo abre em qualquer estado", async () => {
+    for (const card of [DONE, { status: "pending", done_at: null }, null]) {
+      const { db } = fakeDb({ open: [], resolved: [], messages: [ASK], card });
+      const llm = llmJson({ action: "open", summary: "Hóspede sem conseguir entrar", severity: "grave", category: "acesso" });
+      expect(await runIncidentDetector({ conversationId: "c1", trigger: "guest" }, { db, llm, notifyOpened: async () => {}, enabled: true })).toMatchObject({ status: "applied", action: "open" });
+    }
+  });
+  it("none não grava nada nem avisa a equipe", async () => {
+    expect((await run({ messages: [ASK, GUIDE], card: DONE })).writes).toEqual([]);
+  });
+  it("a instrução separa imóvel, nosso serviço e lado do hóspede, e mantém grave quem não consegue entrar", async () => {
+    const { system } = await run({ messages: [ASK] });
+    expect(system).toContain("categoria guia");
+    expect(system).toContain("Só do lado do hóspede");
+    expect(system).toContain("não conseguir entrar é sempre ocorrência grave");
   });
 });

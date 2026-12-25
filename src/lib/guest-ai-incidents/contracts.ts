@@ -19,16 +19,47 @@ export interface IncidentView {
   severity: IncidentSeverity;
   category: string | null;
   status: "open" | "resolved";
+  openedAt?: string;
+  /** Mensagem do hóspede que originou o chamado. */
+  openedMessageId?: string;
+  /** Conversa em que o chamado nasceu (a reserva pode ter outros canais). */
+  conversationId?: string;
 }
 
+/** Motivo gravado na conversa quando a ocorrência avisa a equipe; é por ele que se sabe de QUAL ocorrência é o atendimento. */
+export const incidentHandoffReason = (summary: string): string => `Ocorrência: ${summary}`.slice(0, 300);
+
 export interface CentralMessage {
-  speaker: "guest" | "team" | "ai";
+  /** `system` = mensagem automática (link do guia, aviso da plataforma): só contexto, nunca "quem acabou de falar". */
+  speaker: "guest" | "team" | "ai" | "system";
   channel: string;
   at: string;
   text: string;
 }
 
 export type DetectorTrigger = "guest" | "team";
+
+/**
+ * Entrada no imóvel segundo o card de check-in (M7.5.26). É CONTEXTO, nunca trava, porque o card pode estar errado ou
+ * atrasado: `confirmed` = card concluído; `not_confirmed` = sem confirmação registrada (não prova que o hóspede está
+ * fora); `unknown` = falha de leitura, ausência ou inconsistência.
+ */
+export type EntryState = "confirmed" | "not_confirmed" | "unknown";
+
+export function entryStateFromCard(card: { status: unknown; doneAt: unknown } | null): EntryState {
+  if (!card) return "unknown";
+  const done = card.status === "done";
+  const hasInstant = typeof card.doneAt === "string" && card.doneAt.trim() !== "";
+  if (done && hasInstant) return "confirmed";
+  if (card.status === "pending" && !hasInstant) return "not_confirmed";
+  return "unknown";
+}
+
+const ENTRY_TEXT: Record<EntryState, string> = {
+  confirmed: "sim, segundo o registro de check-in (o registro pode estar errado)",
+  not_confirmed: "ainda sem confirmação no registro de check-in (não prova que o hóspede está fora)",
+  unknown: "desconhecida",
+};
 
 export type DetectorAction =
   | { action: "none" }
@@ -80,6 +111,9 @@ const SYSTEM = [
   "Você acompanha a conversa central de um hóspede com a equipe de uma hospedagem (WhatsApp, plataforma e guia digital juntos, em ordem cronológica) e decide, com bom senso, se há um chamado de ocorrência a abrir, reabrir ou fechar.",
   "",
   "Ocorrência é uma situação NEGATIVA apontada pelo hóspede que exige acompanhamento de uma pessoa: defeito ou falta de algo, sujeira, barulho, problema de acesso, cobrança, atendimento ruim, insatisfação com a estadia. Não são ocorrência: dúvida, pedido de informação, elogio, agradecimento, conversa social, e pedido de exceção como saída tardia ou entrada antecipada (esses têm fluxo próprio).",
+  "Antes de abrir, entenda pela conversa inteira de quem é o problema. (1) Do imóvel, da operação ou do atendimento: é ocorrência. (2) Do nosso serviço digital, quando o próprio guia ou site mostra erro, como dizer que a reserva não existe: é ocorrência de categoria guia. (3) Só do lado do hóspede, com o próprio aparelho, a própria internet ou o uso do guia ou do aplicativo: não é ocorrência, a IA orienta na conversa. A mesma palavra (internet, acesso, aplicativo) pode ser de qualquer um dos três: considere do que ele está falando, onde ele está e o que ele está tentando fazer.",
+  "O hóspede não conseguir entrar é sempre ocorrência grave, venha de onde vier a causa e diga o que disser o registro de entrada.",
+  "Mensagens marcadas SISTEMA são automáticas: servem para entender do que o hóspede está falando, nunca são fala dele nem prova de que algo foi resolvido.",
   "Gravidade grave: risco à segurança ou à saúde (vazamento, gás, choque, incêndio, fumaça), hóspede sem conseguir entrar na chegada, cobrança indevida, discriminação, ameaça de avaliação negativa, de cancelamento ou de acionar a plataforma. As demais são normal.",
   "",
   "Ações possíveis, UMA por vez:",
@@ -92,18 +126,20 @@ const SYSTEM = [
 ].join("\n");
 
 const fmt = (m: CentralMessage) =>
-  `[${m.at.slice(0, 16).replace("T", " ")} · ${m.channel} · ${m.speaker === "guest" ? "HÓSPEDE" : m.speaker === "team" ? "EQUIPE" : "IA"}] ${m.text.replace(/\s+/g, " ").slice(0, 600)}`;
+  `[${m.at.slice(0, 16).replace("T", " ")} · ${m.channel} · ${m.speaker === "guest" ? "HÓSPEDE" : m.speaker === "team" ? "EQUIPE" : m.speaker === "system" ? "SISTEMA" : "IA"}] ${m.text.replace(/\s+/g, " ").slice(0, 600)}`;
 
 export function buildDetectorMessages(i: {
   trigger: DetectorTrigger;
   messages: readonly CentralMessage[];
   open: readonly IncidentView[];
   recentlyResolved: readonly IncidentView[];
+  entry: EntryState;
 }): LlmMessage[] {
   const list = (xs: readonly IncidentView[]) =>
     xs.length ? xs.map((x) => `- id ${x.id} · ${x.severity} · ${x.summary}`).join("\n") : "(nenhum)";
   const user = [
     `Quem acabou de falar: ${i.trigger === "guest" ? "o HÓSPEDE" : "a EQUIPE"}.`,
+    `Entrada do hóspede no imóvel confirmada: ${ENTRY_TEXT[i.entry]}.`,
     "",
     "Chamados abertos:",
     list(i.open),

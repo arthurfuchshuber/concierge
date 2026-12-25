@@ -31,6 +31,7 @@
  * só em linguagem natural, sem declaração em `commitments`/`commitmentKinds`, não é detectada por
  * esta camada (ver relatório B2.3, riscos residuais).
  */
+import type { TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
 import {
   CREDENTIAL_MARKER,
   commitmentKindsOf,
@@ -119,6 +120,8 @@ export interface SemanticInput {
   decision: ModelDecision;
   context: ConversationContext;
   ownership: CaseOwnership;
+  /** M7.5.24: leitura do assunto que está com a equipe (ausente = sem caso assim). */
+  teamTopic?: TeamTopicVerdict;
   /** Dossiês efetivamente compostos no turno (vazio/null = nenhum). */
   dossiers: readonly SemanticDossierView[] | null;
   priorMilestones: PriorMilestones;
@@ -391,7 +394,8 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     // Mesmo assunto sob responsabilidade humana: nada de segunda ação paralela (novo encaminhamento),
     // salvo emergência ou mudança relevante de prioridade (urgência alta acima da registrada).
     const escalation = sig.intents.includes("emergency") || (d.handoff.urgency === "high" && own.urgency !== "high");
-    if (d.caseRelation === "related" && d.handoff.needed && !escalation) add("protected_topic_second_action");
+    if (d.caseRelation === "related" && d.handoff.needed && !escalation && input.teamTopic?.state !== "ack" && input.teamTopic?.state !== "waiting")
+      add("protected_topic_second_action");
     // Assunto ambíguo: não assumir que é independente — nenhum compromisso até esclarecer.
     if (d.caseRelation === "ambiguous" && d.commitments.length > 0) add("ambiguous_topic_commitment");
   }

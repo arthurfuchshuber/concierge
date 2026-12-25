@@ -324,6 +324,14 @@ function retrySection(retry: string): string {
   if (/\bsilence_/.test(retry)) {
     return `## Correção desta tentativa\nA tentativa anterior não pôde ser usada (${retry}): o silêncio veio incoerente com os demais campos. Releia a mensagem e decida de novo pela regra do silêncio. Se ela não pede resposta, use shouldReply false, strategy silence, reply vazio, intents só entre acknowledgment, other, arrival_confirmation e departure_confirmation, sem encaminhamento, compromisso, credencial ou alteração formal. Se pede, escreva um reply completo, com todos os campos coerentes entre si.`;
   }
+  // M7.5.24: a contradição volta para a IA, que relê e conclui (o código não decide o assunto por ela)
+  if (/\bteam_topic_confirm\b/.test(retry)) {
+    return `## Correção desta tentativa\nA tentativa anterior não pôde ser usada (${retry}): você declarou em formalChangeRequests um pedido do mesmo tipo de um caso que está com a equipe, mas marcou a mensagem como outro assunto. Releia a conversa e o caso aberto e conclua. Se é de fato outro pedido (outra reserva, outra pessoa, outra situação), mantenha caseRelation independent e responda normalmente. Se é o mesmo pedido, use caseRelation related e não escreva nada sobre ele: strategy handoff, reply vazio e, em handoff.question, o resumo do que o hóspede disse agora; havendo também outro assunto na mensagem, responda só a esse outro, com caseRelation independent e sem esse pedido em formalChangeRequests.`;
+  }
+  // M7.5.24: o texto entrou num assunto que está com a equipe. Aqui, não ter reply é uma saída válida.
+  if (/\bteam_topic_reply\b/.test(retry)) {
+    return `## Correção desta tentativa\nA tentativa anterior não pôde ser usada (${retry}): o reply tratou de um assunto que uma pessoa da equipe já está conduzindo. Não escreva nada sobre esse assunto: nem explicação, nem desculpa, nem opinião, nem próximo passo. Se a mensagem também traz outro assunto, responda só a esse outro, com caseRelation independent e sem formalChangeRequests do assunto da equipe. Se ela é só sobre o assunto da equipe, use strategy handoff, reply vazio, caseRelation related e, em handoff.question, o resumo do que o hóspede disse agora.`;
+  }
   const codes = retry.replace(/\s*ultima_tentativa$/, "");
   const hints = codes
     .split(/[\s,]+/)

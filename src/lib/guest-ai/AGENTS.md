@@ -658,6 +658,15 @@ Continuidade = preservar e reconstruir o contexto relevante quando há relação
 ## M7.1-N · uso do primeiro nome do hóspede (18/12/2026 — `system.2026-12-18.2`)
 Requisito do titular (06/12) e decisão dele em 18/12 (cartão "Autorizar a regra proposta"): regra de ESTILO, só prompt e indicador, sem validador nem regeneração (parecer do GPT). Fora do cumprimento de abertura/retomada, o nome entra no máximo UMA vez em qualquer janela de três respostas da IA na mesma conversa, nunca em duas seguidas, nunca para amaciar recusa ou negativa; exceções: desambiguar pessoas e acolher falha grave real. Linha de base (produção, 7 dias até 18/12): 62% das respostas seguintes com o nome (44% nas sem saudação). Meta < 15%; > 25% reabre; 15–25% acompanha tendência. Oráculo: `m71n-nome.test.ts` (N01–N20 de texto da fonte, N35–N42 de regressão). O indicador (N21–N34) vive no item 9 da ROTINA.md semanal, fora do repo. A regra NÃO vale para a Operational AI.
 
+## M7.5.24 · etapa 1 — assunto que está com a equipe (24/12/2026)
+Regra do titular: problema ou pedido com uma pessoa cuidando fica com ela; a IA espera SÓ nesse assunto e segue nos outros. Devolver a conversa à IA não devolve o problema.
+- `policy/team-topic.ts` (puro) lê a decisão do modelo contra os casos com `teamOwned`. Quem julga o assunto é a IA; o código confere fatos. Relação `related` trava sempre. Pedido do mesmo tipo marcado como outro assunto: em cancelamento e valor trava (autoridade e dinheiro); nos demais volta uma vez para a IA (`team_topic_confirm`), com o caso à vista, e vale o que ela concluir. Texto sobre o assunto ⇒ bloqueio `team_topic_reply` e nova tentativa; esgotadas, `team_topic_held`: equipe avisada, sem texto, sem plano B e sem segunda decisão. Emergência mantém as regras próprias. Sem caso assim, nada muda.
+- Posse (`guest-ai-incidents/store.server.ts`): decisão pendente ou assumida por uma pessoa (todos os tipos). Ocorrência só com prova ligada a ELA: a IA transferiu o problema no turno da mensagem de origem; a primeira resposta a essa mensagem foi da equipe; ou a conversa em que ela nasceu está em atendimento com o motivo dessa ocorrência e a equipe falou depois NELA (não em outro canal da reserva). Falar depois da abertura, sozinho, não prova nada. Termina com decisão posterior do mesmo tipo ou encerramento da conversa; nunca por prazo, saída ou devolução.
+- Tipos genéricos (`price`, `other_conditions`) não provam o mesmo assunto: ali só vale a relação.
+- Frase curta "a equipe dá o retorno": uma vez por caso desde a última fala da equipe, só com assinatura estrutural completa; o uso fica em `outcome_code = team_topic_ack_<caso>` (sem o caso quando há mais de um com a equipe).
+- Falha de leitura da posse não para a IA, mas fica registrada: log `posse_equipe_indisponivel` e `posse_equipe:indisponivel` no rastro do turno.
+- LIMITES: se o modelo não reconhecer o assunto e não declarar o pedido, a trava não vê. Ocorrência que a IA respondeu sem transferir e a equipe assumiu depois perde a prova quando a conversa é devolvida (o motivo é apagado; etapa 4). `resolved_at` é zerado quando a equipe reabre ou assume a conversa: depois disso o caso assumido volta a valer. Oráculo: `__tests__/m7524-assunto-com-equipe.test.ts` e `guest-ai-incidents/__tests__/m7524-posse-da-equipe.test.ts`; mutantes em `tools/m7524-mutantes.mjs`.
+
 ## Quem julga a entrada é a IA (M7.5.25, 24/12/2026 — decisões do titular; substitui as de 10/11, 03/12 e a M7.5.3)
 Testes: `__tests__/ops-chegada-entrada.test.ts`, `__tests__/m75-registro-de-entrada.test.ts`.
 - PRINCÍPIO: nenhuma frase, sozinha, confirma ou barra o check-in. "Já peguei a chave" pode ser a última etapa ou ainda faltar garagem, bloco e andar. A IA julga pela conversa e pelas etapas de acesso daquele imóvel; se falta etapa ou há dúvida, conduz a próxima com naturalidade.
@@ -667,3 +676,11 @@ Testes: `__tests__/ops-chegada-entrada.test.ts`, `__tests__/m75-registro-de-entr
 - FATO `ctx:registro_de_entrada` (`stay.entryRecorded`, só em `in_stay`): a IA sabe se a entrada já está registrada, inclusive quando ainda não existe linha do card. É contexto, nunca trava, e não prova que o hóspede está fora.
 - Risco aceito e medido: quando a IA não declara, o card fica pendente até outra confirmação. Acompanhar cards de entrada pendentes depois do dia da chegada e baixas antes da entrada real.
 - Saída, previsão de horário e concessões da equipe não mudaram nesta etapa.
+
+## Ocorrência só para problema do imóvel, da operação ou do nosso serviço (M7.5.26, 24/12/2026)
+
+- O leitor de ocorrências (`src/lib/guest-ai-incidents/`) abriu chamado de internet quando a conexão ruim era a do próprio hóspede. Ele não via as mensagens automáticas (link do guia) nem sabia se o hóspede já tinha entrado.
+- Mensagem `system` entra no contexto como SISTEMA, mascarada como as demais, e nunca conta como última fala.
+- A entrada vai em três valores (`EntryState`): `confirmed`, `not_confirmed` (falta de confirmação não prova que está fora) e `unknown` (falha, ausência ou card inconsistente). É contexto, NUNCA trava: o card pode estar errado.
+- A instrução separa imóvel/operação, falha do nosso serviço (categoria guia) e dificuldade só do hóspede (não abre). Hóspede sem conseguir entrar é sempre grave. Sem lista de palavras no código.
+- Abrir ocorrência não é transferência nem pessoa assumindo. O efeito da abertura (`defaultNotify`) não mudou aqui.

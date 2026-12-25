@@ -395,6 +395,10 @@ export type ValidationBlock =
   | "case_relation_missing"
   | "human_owned_topic_commitment"
   | "ambiguous_case_requires_clarify"
+  // M7.5.24: texto ao hóspede sobre assunto que está com uma pessoa da equipe
+  | "team_topic_reply"
+  // M7.5.24: pedido do mesmo tipo do caso da equipe declarado como outro assunto (a IA relê e conclui)
+  | "team_topic_confirm"
   // B2.1 (estruturais; nenhum de estilo)
   | "silence_with_reply"
   | "silence_strategy_mismatch"

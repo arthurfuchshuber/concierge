@@ -62,6 +62,7 @@ import { PROPERTY_SCOPE_COLUMNS, cols } from "@/lib/guest-ai/data/projections";
 import { propertyTimeZoneOrNull } from "@/lib/property-timezone";
 import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
 import type { IncidentView } from "@/lib/guest-ai-incidents/contracts";
+import type { DecisionCase, TeamPresence } from "@/lib/guest-ai-incidents/store.server";
 
 type PropertyScopeRow = {
   name: string | null;
@@ -145,11 +146,11 @@ function policyInput(state: ReservationState, prop: PropertyScopeRow | null, now
   };
 }
 
-function openCasesOf(turn: ValidatedTurn, incidents: readonly IncidentView[] = [], decisions: ReadonlyArray<{ id: string; topic: string }> = []): OpenCase[] {
+function openCasesOf(turn: ValidatedTurn, incidents: readonly IncidentView[] = [], decisions: readonly DecisionCase[] = [], team: TeamPresence | null = null): OpenCase[] {
   // Chamados de ocorrência (15/11/2026, `guest_ai_incidents`) trazem o ASSUNTO; o status da conversa continua sendo
   // evidência de acompanhamento humano sem assunto (`topic: null`). Nenhum dos dois bloqueia a IA globalmente.
-  const out: OpenCase[] = incidents.map((x) => ({ id: x.id, source: "incident" as const, topic: x.summary, status: "open", severity: x.severity }));
-  for (const d of decisions) out.push({ id: d.id, source: "decision", topic: d.topic, status: "pending" });
+  const out: OpenCase[] = incidents.map((x) => ({ id: x.id, source: "incident" as const, topic: x.summary, status: "open", severity: x.severity, ...(team?.ownedIncidentIds.has(x.id) ? { teamOwned: true, ackUsed: team.ackUsed(x.id) } : {}) }));
+  for (const d of decisions) out.push({ id: d.id, source: "decision", topic: d.topic, status: d.status, teamOwned: true, decisionKind: d.kind, ackUsed: team?.ackUsed(d.id) ?? false });
   const open = turn.conversationStatus === "needs_human" || turn.conversationStatus === "assigned";
   // se já há chamado com assunto, ele representa o acompanhamento (evita contar o mesmo atendimento duas vezes)
   if (open && out.length === 0) out.push({ id: turn.conversationId, source: "conversation_status", topic: null, status: turn.conversationStatus ?? "" });
@@ -337,12 +338,25 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
   } catch {
     incidents = [];
   }
-  // Decisões humanas pendentes: assunto aberto, nunca silêncio da conversa (15/11/2026).
-  let pendingDecisions: Array<{ id: string; topic: string }> = [];
+  // Decisões com a equipe (pendentes ou assumidas): assunto aberto, nunca silêncio da conversa (15/11/2026; M7.5.24).
+  let decisionCases: DecisionCase[] = [];
+  let teamPresence: TeamPresence | null = null;
+  let teamContextUnavailable = false;
   try {
-    pendingDecisions = await (await import("@/lib/guest-ai-incidents/store.server")).loadPendingDecisionCases(db, turn.conversationId);
+    const store = await import("@/lib/guest-ai-incidents/store.server");
+    // a mesma reserva em outro canal é o mesmo atendimento: o assunto com a equipe vale nos dois
+    const conversationIds = await store.siblingConversationIds(db, {
+      id: turn.conversationId, propertyId: turn.propertyId, reservationId: turn.reservationId, guestName: turn.guestName,
+    });
+    const decisions = await store.loadDecisionCases(db, conversationIds);
+    decisionCases = decisions.cases;
+    teamContextUnavailable = !decisions.available;
+    if (decisionCases.length || incidents.length) {
+      teamPresence = await store.loadTeamPresence(db, conversationIds, incidents);
+      teamContextUnavailable ||= !teamPresence.available;
+    }
   } catch {
-    pendingDecisions = [];
+    teamContextUnavailable = true; // melhor esforço: o que já foi lido continua valendo
   }
   throwIfAborted(signal);
   const { audiences } = decideAudiences({ stayExists: state.exists, status: state.status, phase, noShow: state.noShow });
@@ -448,7 +462,8 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       ...(typeof accessMethod === "string" ? {} : { accessDetail: accessMethod }),
     },
     credentials,
-    openCases: openCasesOf(turn, incidents, pendingDecisions),
+    openCases: openCasesOf(turn, incidents, decisionCases, teamPresence),
+    ...(teamContextUnavailable ? { teamContextUnavailable: true as const } : {}),
     uncertainties,
     conflicts,
   };
