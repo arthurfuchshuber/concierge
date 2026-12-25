@@ -33,8 +33,11 @@ export function stageTimingNote(
     const ms = timings[id];
     if (typeof ms === "number" && Number.isFinite(ms) && ms > 0) parts.push(`${letter}${Math.round(ms)}`);
   }
-  const note = `ms_t${attempt}=${parts.join("|")}${parts.length ? "|" : ""}T${Math.max(0, Math.round(total))}`;
-  return note.slice(0, STAGE_TIMING_NOTE_MAX_CHARS);
+  const tail = `T${Math.max(0, Math.round(total))}`;
+  const build = () => `ms_t${attempt}=${parts.join("|")}${parts.length ? "|" : ""}${tail}`;
+  // Estourou o teto: tira ETAPAS inteiras (as últimas), nunca corta um número nem perde o total no fim.
+  while (parts.length && build().length > STAGE_TIMING_NOTE_MAX_CHARS) parts.pop();
+  return build();
 }
 
 /** Só o turno que merece investigação grava as etapas: nova tentativa, erro técnico ou lento (≥ 20 s). Turno normal não pesa. */

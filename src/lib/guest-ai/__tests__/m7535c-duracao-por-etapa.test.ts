@@ -14,9 +14,16 @@ describe("M7.5.35 C · nota de duração por etapa", () => {
     expect(stageTimingNote(0, { audit: { durationMs: 10, timings: {} } })).toBeNull();
     expect(stageTimingNote(1, { audit: { durationMs: Number.NaN, timings: {} } })).toBeNull();
   });
-  it("respeita o teto de caracteres (o campo do banco guarda 500)", () => {
+  it("respeita o teto sem partir número nem perder o total", () => {
     const all = Object.fromEntries(["context", "dossier", "history", "guard", "compose", "model_output", "parse", "structural_validation", "semantic_validation"].map((k) => [k, 123_456]));
-    expect((stageTimingNote(3, { audit: { durationMs: 999_999, timings: all } }) ?? "").length).toBeLessThanOrEqual(STAGE_TIMING_NOTE_MAX_CHARS);
+    const n = stageTimingNote(3, { audit: { durationMs: 999_999, timings: all } }) ?? "";
+    expect(n.length).toBeLessThanOrEqual(STAGE_TIMING_NOTE_MAX_CHARS);
+    expect(n).toMatch(/^ms_t3=([a-z]\d+\|)+T999999$/);
+    // teto apertado de verdade: o último trecho que caberia é descartado inteiro
+    const huge = Object.fromEntries(["context", "dossier", "history", "guard", "compose", "model_output", "parse", "structural_validation", "semantic_validation"].map((k) => [k, 9_999_999_999_999]));
+    const m = stageTimingNote(1, { audit: { durationMs: 9_999_999_999_999, timings: huge } }) ?? "";
+    expect(m.length).toBeLessThanOrEqual(STAGE_TIMING_NOTE_MAX_CHARS);
+    expect(m).toMatch(/^ms_t1=([a-z]\d{13}\|)*T9999999999999$/);
   });
   it("só turno de nova tentativa, erro técnico ou lento grava", () => {
     expect(keepStageNotes({ attempts: 1, technicalError: false, totalMs: 5_000 })).toBe(false);
