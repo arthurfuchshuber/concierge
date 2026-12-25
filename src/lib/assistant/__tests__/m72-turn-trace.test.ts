@@ -4,10 +4,14 @@ import {
   TurnTrace,
   compareAssistantMessages,
   sortAssistantMessages,
-  startedTurnMeta,
   turnFailureReason,
   turnStatus,
 } from "@/lib/assistant/turn-trace";
+
+/** Pergunta anterior à 7.2.3: só o início, sem sinal de vida. */
+const startedTurnMeta = (ms: number) => ({
+  turn: { v: 1, state: "running", startedAt: new Date(ms).toISOString() },
+});
 
 const runAgent = vi.fn();
 const recordAssistantTurnCost = vi.fn(async (_i: unknown) => true);
@@ -658,5 +662,42 @@ describe("7.2.10-A2: chave ASSISTANT_AI_CORE no turno do Assistente", () => {
     });
     expect(same(on.params)).toEqual(same(off.params));
     expect(on.turn).toMatchObject({ engine: "ai-core", state: "completed" });
+  });
+});
+
+describe("7.2.3 · sinal de vida e falha ultrapassada no histórico", () => {
+  const T0 = Date.parse("2026-12-25T12:00:00Z");
+  const live = (beatMsAgo: number, startedMsAgo = beatMsAgo) => ({
+    turn: {
+      state: "running",
+      startedAt: new Date(T0 - startedMsAgo).toISOString(),
+      runId: "r",
+      beatAt: new Date(T0 - beatMsAgo).toISOString(),
+    },
+  });
+  it("com sinal, vale o sinal, não o tempo desde o início", () => {
+    expect(turnStatus({ meta: live(44_000, 500_000) }, null, T0)).toBe("running");
+    expect(turnStatus({ meta: live(46_000) }, null, T0)).toBe("interrupted");
+  });
+  it("falha de uma execução some quando outra respondeu; sem resposta, continua aparecendo", async () => {
+    const { buildHistoryPage } = await import("@/lib/assistant/history-page");
+    const m = (id: string, role: string, s: number, meta: Record<string, unknown>) => ({
+      id,
+      thread_id: "th",
+      role,
+      content: id,
+      meta,
+      created_at: new Date(T0 + s * 1000).toISOString(),
+    });
+    const q = m("q", "user", 0, live(60_000));
+    const falha = m("f", "assistant", 1, { failed: true, turn: { questionId: "q" } });
+    const outra = m("f2", "assistant", 3, { failed: true, turn: { questionId: "q2" } });
+    const resposta = m("a", "assistant", 2, { turn: { questionId: "q", state: "completed" } });
+    const page = async (raw: ReturnType<typeof m>[]) =>
+      (
+        await buildHistoryPage({ raw, pageSize: 10, before: null, nowMs: T0, loadTie: async () => [] })
+      ).rows.map((r) => r.id);
+    expect(await page([outra, resposta, falha, q])).toEqual(["q", "a", "f2"]);
+    expect(await page([falha, q])).toEqual(["q", "f"]);
   });
 });

@@ -34,6 +34,8 @@ export type EventCategory =
 export type Severity = "info" | "notice" | "warning" | "error" | "critical";
 
 export type SystemEventInput = {
+  /** Identidade definida por quem chama: a chave da tabela recusa a repetição e o evento conta como já gravado. */
+  id?: string;
   tenantId?: string | null;
   organizationId?: string | null;
   userId?: string | null;
@@ -70,13 +72,17 @@ function warnRefused(eventType: string, rows: number, error: { code?: string }):
 /** Exceção inesperada: só o tipo do erro, pelo mesmo motivo. */
 const errorName = (err: unknown): string => (err instanceof Error ? err.name : "erro");
 
-/** Grava um evento. Auditoria nunca pode derrubar a operação principal. */
-export async function logSystemEvent(
+/**
+ * Grava um evento e diz se ficou gravado. Para quando o evento É o estado (conclusão de um chamado): `false` ⇒ o ato
+ * não aconteceu e quem chamou precisa dizer isso.
+ */
+export async function recordSystemEvent(
   supabase: SupabaseClient,
   event: SystemEventInput,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const { error } = await supabase.from("ai_system_events").insert({
+      ...(event.id ? { id: event.id } : {}),
       tenant_id: event.tenantId ?? null,
       organization_id: event.organizationId ?? event.tenantId ?? null,
       user_id: event.userId ?? null,
@@ -102,10 +108,21 @@ export async function logSystemEvent(
       correlation_id: event.correlationId ?? null,
       result: event.result ?? "success",
     });
+    if (event.id && error?.code === "23505") return true;
     if (error) warnRefused(event.eventType, 1, error);
+    return !error;
   } catch (err) {
     console.error("[audit] falha ao registrar evento", event.eventType, errorName(err));
+    return false;
   }
+}
+
+/** Grava um evento. Auditoria nunca pode derrubar a operação principal. */
+export async function logSystemEvent(
+  supabase: SupabaseClient,
+  event: SystemEventInput,
+): Promise<void> {
+  await recordSystemEvent(supabase, event);
 }
 
 /** Grava vários eventos de uma vez (ex.: rastro de decisão da IA). */

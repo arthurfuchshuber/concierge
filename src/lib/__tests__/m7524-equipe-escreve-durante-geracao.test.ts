@@ -8,6 +8,8 @@ const h = vi.hoisted(() => ({
   sent: [] as string[],
   messages: [] as Array<Record<string, unknown>>,
   alerts: 0,
+  problems: [] as unknown[],
+  persistence: "gravado",
   during: () => {},
   onAlert: () => {},
 }));
@@ -19,11 +21,16 @@ vi.mock("@/lib/guest-ai/slot.server", () => ({
       reply: "Nossa equipe volta a falar com você sobre esse ponto.",
       handoff: true,
       handoffReason: "Hóspede cobra retorno.",
+      problemTransfer: { turnId: null, relatedCaseId: null },
     };
   },
 }));
 vi.mock("@/lib/handoff-alert", () => ({
-  applyHandoffAlert: async () => (h.alerts++, h.onAlert(), { push: false, urgency: "normal" }),
+  applyHandoffAlert: async () => (
+    h.alerts++,
+    h.onAlert(),
+    { push: false, urgency: "normal", persistence: h.persistence }
+  ),
 }));
 
 const U = "11111111-1111-4111-8111-111111111111";
@@ -40,7 +47,8 @@ const admin = {
       error: null,
     });
     q["single"] = async () => ({ data: { id: "sent" }, error: null });
-    q["insert"] = (r: { content?: string }) => (
+    q["insert"] = (r: { content?: string; entity_type?: string; metadata?: unknown }) => (
+      r?.entity_type === "guest_ai_problem" && h.problems.push(r.metadata),
       typeof r?.content === "string" && h.sent.push(r.content),
       q
     );
@@ -77,7 +85,15 @@ const teamWrites = () =>
 describe("equipe escreve durante a geração", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", async () => new Response("{}", { status: 200 }));
-    Object.assign(h, { sent: [], messages: [], alerts: 0, during: () => {}, onAlert: () => {} });
+    Object.assign(h, {
+      sent: [],
+      messages: [],
+      alerts: 0,
+      problems: [],
+      persistence: "gravado",
+      during: () => {},
+      onAlert: () => {},
+    });
   });
   it("ninguém escreveu ⇒ o texto sai (controle)", async () => {
     await run();
@@ -94,5 +110,29 @@ describe("equipe escreve durante a geração", () => {
     await run();
     expect(h.alerts).toBe(1);
     expect(h.sent).toEqual([]);
+  });
+  it("etapa 4: o problema transferido é registrado uma vez, com a mensagem de origem", async () => {
+    await run();
+    expect(h.problems).toEqual([
+      { origin_message_id: U, related_case_id: null, contract_version: 1 },
+    ]);
+  });
+  it("etapa 4: sem transferência comprovada, com a equipe na conversa ou com mensagem mais nova, nada é registrado", async () => {
+    h.persistence = "gravacao_falhou";
+    await run();
+    h.persistence = "gravado";
+    h.during = teamWrites;
+    await run();
+    h.messages = [];
+    h.during = () =>
+      void h.messages.push({
+        id: "m2",
+        role: "user",
+        sender_type: "guest",
+        is_internal_note: false,
+        created_at: "2026-12-24T12:00:09Z",
+      });
+    await run();
+    expect(h.problems).toEqual([]);
   });
 });

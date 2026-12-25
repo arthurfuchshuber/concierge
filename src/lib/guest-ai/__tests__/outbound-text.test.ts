@@ -129,7 +129,7 @@ describe("slot autônomo · nenhuma tag crua e credencial real antes do envio", 
   const REQ = { surface: "airbnb" as const, conversationId: "c1", messageId: "m1", expectedOwnerId: "o1" };
   const stored = (text: string, extra: Record<string, unknown> = {}) => ({
     status: "stored", suggestionId: "s1", state: "available", code: null,
-    result: { text, handoffNeeded: false, handoffUrgency: null, internalQuestion: null, outcomeKind: "reply", ...extra },
+    result: { text, handoffNeeded: false, handoffUrgency: null, internalQuestion: null, outcomeKind: "reply", formalChangeRequests: [], ...extra },
   });
   const deps = (text: string, outboundContext: unknown, extra: Record<string, unknown> = {}) => ({
     env: ON,

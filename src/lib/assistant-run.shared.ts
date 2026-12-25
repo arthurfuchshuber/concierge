@@ -50,6 +50,9 @@ export const AssistantAskInput = z.object({
     .optional(),
 });
 
+/** Outra execução já responde a esta pergunta: a pessoa lê esta frase e a resposta chega pelo histórico. */
+export const TURN_STILL_RUNNING = "A resposta desta pergunta ainda está sendo preparada.";
+
 export type AssistantAskData = z.infer<typeof AssistantAskInput>;
 
 /** O que o painel recebe enquanto o turno roda (SSE). */
