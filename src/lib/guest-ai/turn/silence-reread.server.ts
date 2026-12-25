@@ -1,6 +1,7 @@
 /**
  * M7.5.29 · GUEST-SILENCE-JUDGMENT: o silêncio volta ao julgamento da IA.
  *
+ * Limite documentado: a lista de frases (ack-silence.ts) ainda é a porta de ENTRADA da releitura (só dá o sinal); quem decide é a IA.
  * Antes, `shouldSilenceBareAck` (ack-silence.ts) lia listas de frases e DESCARTAVA a resposta que a IA já tinha escrito
  * (11 respostas descartadas contra 98 silêncios escolhidos pela própria IA em 14 dias). Agora a lista é só um SINAL
  * ("esta mensagem pode não pedir resposta"). Com o sinal e uma resposta pronta, a IA relê UMA vez a conversa e a
@@ -28,6 +29,8 @@ export const SILENCE_REREAD_MAX_OUTPUT_TOKENS = 200;
 export const SILENCE_REREAD_TIMEOUT_MS = 6_000;
 /** Abaixo disto não há tempo para uma releitura segura: vale a primeira resposta. */
 export const SILENCE_REREAD_MIN_MS = 2_000;
+/** Tempo que a releitura NUNCA pode tomar: o turno ainda precisa gravar e enviar a primeira resposta. */
+export const SILENCE_REREAD_RESERVE_MS = 8_000;
 export const SILENCE_REREAD_MAX_INPUT_TOKENS = 6_000;
 
 /** Resultado da releitura (vira telemetria: manteve, calou ou falhou). */
@@ -132,9 +135,12 @@ export function parseSilenceVerdict(json: unknown): "keep" | "silence" | null {
   return null;
 }
 
-/** Prazo da releitura: nunca acima do próprio teto, do que resta da geração nem do teto do Gateway. */
+/**
+ * Prazo da releitura: nunca acima do próprio teto nem do teto do Gateway, e sempre deixando a reserva para o
+ * turno concluir (gravar e enviar a primeira resposta). Sem folga, não relê (o chamador usa o mínimo).
+ */
 export function silenceRereadTimeoutMs(remainingMs: number): number {
-  return Math.min(SILENCE_REREAD_TIMEOUT_MS, Math.floor(remainingMs), LIMITS.maxTimeoutMs);
+  return Math.min(SILENCE_REREAD_TIMEOUT_MS, Math.floor(remainingMs) - SILENCE_REREAD_RESERVE_MS, LIMITS.maxTimeoutMs);
 }
 
 const failed = (reason: SilenceRereadReason): SilenceRereading => ({ verdict: "failed", reason });

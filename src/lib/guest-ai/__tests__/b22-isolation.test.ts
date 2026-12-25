@@ -98,7 +98,9 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     // Busca web (Frente 2, 01/12/2026): a consulta do modelo passa pelo guard REAL antes de sair para o buscador. Lista nominal.
     path.join(ROOT, "tools/web-search.ts"),
     // Confirmação de fato (03/12/2026): pergunta e respostas do cartão passam pelo guard REAL antes de abrir. Lista nominal.
-    path.join(SRC, "lib/guest-ai-decision.server.ts")]));
+    path.join(SRC, "lib/guest-ai-decision.server.ts"),
+    // M7.1-CREDS-01 (24/12/2026): o procedimento de chegada do Dossiê passa pelo guard REAL ao ser cadastrado (nunca guarda senha). Lista nominal.
+    path.join(SRC, "lib/arrival-procedure.ts")]));
   // B2.4: `shadow/telemetry.ts` só lê a VERSÃO da resolução de autoridade; proibido em produção (b24-isolation).
   it("nenhum arquivo fora dos módulos B2.2/composer importa dossiê, autorização de candidato ou secret-scrub", () => {
     const importers = prod

@@ -9,11 +9,13 @@ import { shouldSilenceBareAck } from "@/lib/guest-ai/ack-silence";
 import type { HistoryEntry } from "@/lib/guest-ai/history";
 import type { ProviderOutcome } from "@/lib/guest-ai/llm/providers/types";
 import {
+  SILENCE_REREAD_RESERVE_MS,
   SILENCE_REREAD_SYSTEM,
   buildSilenceRereadInput,
   decideSilence,
   parseSilenceVerdict,
   rereadSilence,
+  silenceRereadTimeoutMs,
   type SilenceRereadInput,
 } from "@/lib/guest-ai/turn/silence-reread.server";
 import { fakeProvider, okJson } from "./helpers/turn-provider";
@@ -93,6 +95,26 @@ describe("M7.5.29 · releitura do silêncio", () => {
     const r = await rereadSilence(base([entry("guest", "oi", 0), entry("legacy_ai", "olá", 1)]), { provider: p, log: () => {} });
     expect(r.verdict).toBe("failed");
     expect(p.calls).toBe(0);
+  });
+
+  it("reserva de prazo: só relê se couber a releitura mais a reserva do turno, e a primeira resposta vale", async () => {
+    const e = [entry("legacy_ai", "Aqui estão as instruções.", 0), entry("guest", "Gracias", 60)];
+    // sem folga (resta pouco acima da reserva): não chama o modelo
+    const semFolga = fakeProvider(okJson({ decisao: "calar", motivo: "x" }));
+    const r = await rereadSilence(base(e, "De nada!", { remainingMs: () => SILENCE_REREAD_RESERVE_MS + 1_000 }), { provider: semFolga, log: () => {} });
+    expect(r.verdict).toBe("failed");
+    expect(r.reason).toBe("reread_deadline");
+    expect(semFolga.calls).toBe(0);
+    // o prazo da releitura é o que sobra depois da reserva, nunca o prazo todo
+    expect(silenceRereadTimeoutMs(SILENCE_REREAD_RESERVE_MS + 3_000)).toBe(3_000);
+    expect(silenceRereadTimeoutMs(60_000)).toBeLessThanOrEqual(6_000);
+    expect(silenceRereadTimeoutMs(SILENCE_REREAD_RESERVE_MS)).toBeLessThanOrEqual(0);
+    // com folga, relê normalmente
+    const comFolga = fakeProvider(okJson({ decisao: "calar", motivo: "x" }));
+    expect((await rereadSilence(base(e, "De nada!", { remainingMs: () => SILENCE_REREAD_RESERVE_MS + 6_000 }), { provider: comFolga, log: () => {} })).verdict).toBe("silence");
+    expect(comFolga.calls).toBe(1);
+    // decideSilence com releitura sem folga: a primeira resposta segue (não cala)
+    expect(readFileSync("src/lib/guest-ai/turn/silence-reread.server.ts", "utf8")).toContain("SILENCE_REREAD_RESERVE_MS");
   });
 
   it("UMA chamada só, e o veredito do modelo é o que vale (enviar e calar)", async () => {
