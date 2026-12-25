@@ -169,7 +169,8 @@ describe("OURO 10 · PROMPT 2 (reestruturação cognitiva, 01/12/2026)", () => {
     expect(p).toMatch(/nesse primeiro momento, sem handoff, e declare deferredMaintenance/);
   });
   it("incidente grave continua com contenção e equipe acionada já", () => {
-    expect(p).toMatch(/fechadura travada/);
+    // 25/12 (regra do titular): a primeira queixa de acesso se conduz; `fechadura travada` saiu da lista de equipe já
+    expect(p).toMatch(/acione a equipe então, ou na hora se alguém estiver exposto a risco/);
     expect(p).toMatch(/contenção de segurança primeiro \(registro geral, disjuntor\) e equipe já \(answer_and_handoff, urgência high\)/);
   });
   it("desculpas só com critério (persona)", () => {

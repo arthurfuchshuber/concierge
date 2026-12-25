@@ -141,6 +141,15 @@ describe("roteiro", () => {
       expect(p).toMatch(/urgência normal se a chegada está longe e alta só quando é iminente ou o hóspede está no local/);
       expect(p).toMatch(/pergunta já aberta com a equipe não se repete/);
     });
+  // 25/12 (regra do titular): com as informações em mãos a IA conduz a primeira queixa de acesso, sem alerta.
+  for (const surface of ["airbnb", "whatsapp", "guide_chat"] as const)
+    it(`${surface}: a primeira queixa de acesso se conduz; a equipe só quando a condução não resolve ou há risco`, () => {
+      const p = buildSystemPrompt(surface);
+      expect(p).toMatch(/conduza de ponta a ponta, sem avisar a equipe/);
+      expect(p).toMatch(/Uma queixa só não prova falha, porque muita gente digita errado/);
+      expect(p).toMatch(/acione a equipe então, ou na hora se alguém estiver exposto a risco/);
+      expect(p).not.toMatch(/falta de água ou energia, fechadura travada/);
+    });
   // 25/12: a IA prometeu "instruções de acesso serão enviadas antes da chegada" sem ninguém ter dito isso na conversa.
   for (const surface of ["airbnb", "whatsapp", "guide_chat"] as const)
     it(`${surface}: envio futuro só com quem envia e quando no contexto; sem ordem de prometer instruções`, () => {
