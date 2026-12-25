@@ -4,6 +4,7 @@
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
 import { renderRouteCatalog, routeLabelFor } from "./routes";
 import { loadPanorama, renderPanoramaLines } from "../portfolio-360";
+import { loadDeniedActions } from "../capabilities.server";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyClient = { from: (t: string) => any };
@@ -32,6 +33,8 @@ export type AssistantScope = {
   personal: string[];
   // linhas do panorama macro do dia (opcional: falha de leitura só tira a linha)
   panorama?: string[];
+  // o que a pessoa não pode fazer, por conta (H6 F3-01); vazio = nada a dizer
+  denied?: string[];
 };
 
 async function safe<T>(fn: () => PromiseLike<T> | T, fallback: T): Promise<T> {
@@ -97,17 +100,20 @@ export async function loadAssistantScope(params: {
   if (airbnb.length)
     integrations.push(`Airbnb/Channex (${airbnb.length} conta${airbnb.length > 1 ? "s" : ""})`);
   if (fiscal.length) integrations.push("Fiscal (Focus NFe)");
-  const panorama = await safe(
-    async () =>
-      renderPanoramaLines(
-        await loadPanorama({
-          db,
-          properties: props.map((p) => ({ id: p.id, name: p.name ?? "(sem nome)" })),
-          periodo: "hoje",
-        }),
-      ),
-    [] as string[],
-  );
+  const [panorama, denied] = await Promise.all([
+    safe(
+      async () =>
+        renderPanoramaLines(
+          await loadPanorama({
+            db,
+            properties: props.map((p) => ({ id: p.id, name: p.name ?? "(sem nome)" })),
+            periodo: "hoje",
+          }),
+        ),
+      [] as string[],
+    ),
+    safe(() => loadDeniedActions(params, props), [] as string[]),
+  ]);
   return {
     propertyCount: ids.length,
     properties: props.slice(0, MAX_LISTED).map((p) => ({ id: p.id, name: p.name ?? "(sem nome)" })),
@@ -116,6 +122,7 @@ export async function loadAssistantScope(params: {
     integrations,
     personal: gcal ? ["Google Agenda (conexão pessoal de quem está conversando)"] : [],
     panorama,
+    denied,
   };
 }
 
@@ -136,6 +143,7 @@ export function renderAssistantContext(params: {
   lines.push(
     `Papel na conta: ${scope.role ? (ROLE_LABEL[scope.role] ?? scope.role) : "não identificado"}.`,
   );
+  if (scope.denied?.length) lines.push(...scope.denied);
   lines.push(
     scope.propertyCount
       ? `Imóveis visíveis para esta pessoa: ${scope.propertyCount}${scope.properties.length < scope.propertyCount ? ` (primeiros ${scope.properties.length} abaixo)` : ""}.`

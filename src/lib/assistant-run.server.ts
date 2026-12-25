@@ -18,7 +18,8 @@
  */
 import type { AssistantAsk, AssistantSource, PendingAction } from "@/lib/assistant-types";
 import { requiresExplicitConfirmation } from "@/lib/assistant-types";
-import type { AssistantAskData, AssistantEvent } from "@/lib/assistant-run.shared";
+import { TURN_STILL_RUNNING, type AssistantAskData, type AssistantEvent } from "@/lib/assistant-run.shared";
+import type { TurnLease as Lease } from "@/lib/assistant/turn-lease.server";
 import { PERSONA } from "@/lib/assistant/persona";
 import { PRINCIPLES } from "@/lib/assistant/principles";
 import {
@@ -48,6 +49,7 @@ import { runToolWithTimeout, toolSkippedForTime, toolTimeoutMs } from "@/lib/ass
 import { normalizeToolResult } from "@/lib/assistant/tool-errors";
 
 /** Retomada pedida para uma pergunta que não existe, não é desta pessoa ou não é desta conversa. */
+const RESUME_UNREAD = "Não consegui conferir esta pergunta agora. Tente de novo em alguns segundos.";
 const RESUME_NOT_FOUND = "Não encontrei essa pergunta para continuar. Pode mandar de novo?";
 
 type AnyClient = { from: (t: string) => any };
@@ -125,7 +127,7 @@ export async function runAssistantTurn(params: {
   const { userId } = params;
   let data = params.data;
   // Rastro do turno (M7.2 7.2.1): começa antes de qualquer gravação ou chamada a modelo.
-  const { TurnTrace, startedTurnMeta, turnFailureReason, sortAssistantMessages } = await import(
+  const { TurnTrace, turnFailureReason, sortAssistantMessages } = await import(
     "@/lib/assistant/turn-trace"
   );
   const trace = new TurnTrace();
@@ -174,7 +176,10 @@ export async function runAssistantTurn(params: {
    * a pergunta sumia. Agora ela entra no histórico ANTES de qualquer chamada a modelo ou busca vetorial; o fim do
    * turno grava só a resposta. Se a gravação falhar, o turno segue e o fim grava o par como antes (nunca duplica).
    */
+  const { TurnLease } = await import("@/lib/assistant/turn-lease.server");
   let userMessageId: string | null;
+  // 7.2.3: posse da pergunta. `null` só quando a pergunta não foi gravada na chegada (não há o que retomar).
+  let lease: Lease | null = null;
   if (resumeId) {
     /**
      * RETOMADA DE TURNO INTERROMPIDO (14/12/2026). A pergunta já está gravada: não grava de novo. Confere que ela
@@ -185,16 +190,24 @@ export async function runAssistantTurn(params: {
     const stored = await loadResumableQuestion({ db, threadId, userId, messageId: resumeId });
     if (!stored) throw new Error(RESUME_NOT_FOUND);
     if (stored.answer) return stored.answer;
+    // Sem saber se a resposta existe, ou sem posse confirmada, não roda de novo: seria pagar a mesma pergunta duas vezes.
+    if (stored.unread) throw new Error(RESUME_UNREAD);
+    const taken = await TurnLease.take(db, { id: resumeId, userId, meta: stored.meta });
+    if (taken === "alive") throw new TurnTakenError();
+    if (taken === "unknown") throw new Error(RESUME_UNREAD);
+    lease = taken;
     data = { ...data, message: stored.content };
     userMessageId = resumeId;
   } else {
+    const turn = TurnLease.newTurn(trace.startedAt);
     userMessageId = await persistUserMessage({
       db,
       threadId,
       userId,
       message: data.message,
-      meta: startedTurnMeta(trace.startedAt),
+      meta: { turn },
     });
+    if (userMessageId) lease = TurnLease.held(db, { id: userMessageId, userId, meta: {} }, turn);
   }
   const turnThreadId: string = threadId;
   trace.questionId = userMessageId;
@@ -204,14 +217,19 @@ export async function runAssistantTurn(params: {
   try {
     return await continueTurn(turnThreadId, userMessageId);
   } catch (err) {
+    // Outra execução ficou com a pergunta: não é falha, e o custo desta já foi registrado.
+    if (err instanceof TurnTakenError) throw err;
     // A pergunta já está no histórico: se o turno falhar, a conversa registra isso, para quem reabrir o app não
     // ficar olhando uma pergunta sem resposta. O erro segue para a tela que ainda estiver ouvindo.
     const reason = turnFailureReason(err);
     // 7.2.8: outra execução da MESMA pergunta (retomada) pode já ter terminado; a falha desta não entra por cima.
     const other = await answerAlreadyStored({ db, threadId: turnThreadId, userId, messageId: userMessageId });
-    if (userMessageId && !other) {
+    const owner = userMessageId && !other ? await lease?.renew() : null;
+    if (userMessageId && !other && owner !== "lost") {
       try {
+        const { derivedMessageId } = await import("@/lib/assistant/turn-lease.server");
         await db.from("assistant_messages").insert({
+          id: await derivedMessageId(userMessageId, "falha"),
           thread_id: turnThreadId,
           user_id: userId,
           role: "assistant",
@@ -246,6 +264,8 @@ export async function runAssistantTurn(params: {
     console.error("[assistant-run] turno falhou", { reason, ms: trace.elapsedMs(), calls: trace.modelCalls.length });
     if (other && !other.failed) return other.answer;
     throw err;
+  } finally {
+    lease?.stop();
   }
 
   async function continueTurn(
@@ -323,6 +343,7 @@ export async function runAssistantTurn(params: {
         pendingAction: null,
         meta: { budget: "blocked", turn: trace.toMeta("blocked") },
         supabase: params.supabase,
+        lease,
       }).finally(() =>
         recordAssistantTurnCost({
           userId,
@@ -562,7 +583,15 @@ export async function runAssistantTurn(params: {
         ...(budgetStatus === "elastic" ? { budget: "elastic" } : {}),
       },
       supabase: params.supabase,
+      lease,
     });
+  }
+}
+
+/** Outra execução responde a esta pergunta: esta não grava nada, e a resposta chega à conversa pela outra. */
+class TurnTakenError extends Error {
+  constructor() {
+    super(TURN_STILL_RUNNING);
   }
 }
 
@@ -578,17 +607,33 @@ async function loadResumableQuestion(p: {
   threadId: string;
   userId: string;
   messageId: string;
-}): Promise<{ content: string; answer: AssistantAsk | null; failed: boolean } | null> {
+}): Promise<{
+  content: string;
+  meta: Record<string, unknown>;
+  answer: AssistantAsk | null;
+  failed: boolean;
+  /** As mensagens seguintes não puderam ser lidas: "sem resposta" não está provado. */
+  unread: boolean;
+} | null> {
   const { data: row, error: questionError } = await p.db
     .from("assistant_messages")
-    .select("id, role, content, created_at")
+    .select("id, role, content, meta, created_at")
     .eq("id", p.messageId)
     .eq("thread_id", p.threadId)
     .eq("user_id", p.userId)
     .maybeSingle();
   // O supabase-js devolve o erro em vez de lançar: sem este aviso, a leitura que falha passaria por "não há".
-  if (questionError) warnUnread(p.threadId);
-  const q = row as { id: string; role: string; content: string; created_at: string } | null;
+  if (questionError) {
+    warnUnread(p.threadId);
+    throw new Error(RESUME_UNREAD);
+  }
+  const q = row as {
+    id: string;
+    role: string;
+    content: string;
+    meta: Record<string, unknown> | null;
+    created_at: string;
+  } | null;
   if (!q || q.role !== "user") return null;
   const { data: after, error: answerError } = await p.db
     .from("assistant_messages")
@@ -615,9 +660,10 @@ async function loadResumableQuestion(p: {
   const rows = sortAssistantMessages((after ?? []) as Row[]);
   const next =
     findAnswerFor(q.id, rows.filter((r) => r.meta?.["failed"] !== true)) ?? findAnswerFor(q.id, rows);
-  if (!next) return { content: q.content, answer: null, failed: false };
+  const question = { content: q.content, meta: q.meta ?? {}, unread: Boolean(answerError) };
+  if (!next) return { ...question, answer: null, failed: false };
   return {
-    content: q.content,
+    ...question,
     failed: next.meta?.["failed"] === true,
     answer: {
       threadId: p.threadId,
@@ -703,12 +749,17 @@ async function finishTurn(p: {
   pendingAction: PendingAction | null;
   meta: Record<string, unknown>;
   supabase: unknown;
+  /** Posse da pergunta (7.2.3); `null` quando ela não foi gravada na chegada. */
+  lease: Lease | null;
 }): Promise<AssistantAsk> {
   const { db, threadId, userId } = p;
   // 7.2.8: uma pergunta, uma resposta. Quem termina depois devolve a que já está na conversa, sem gravar outra e sem
   // cartão de ação (ação preparada não sobrevive ao turno que a propôs). Registro de falha não conta como resposta.
   const other = await answerAlreadyStored({ db, threadId, userId, messageId: p.userMessageId });
   if (other && !other.failed) return other.answer;
+  // 7.2.3: quem perdeu a posse não grava; quem está com ela responde. Banco mudo não prova perda: grava, e a chave
+  // primária garante uma resposta só.
+  if ((await p.lease?.renew()) === "lost") throw new TurnTakenError();
   const nowIso = new Date().toISOString();
   const pendingAction = p.pendingAction ? { ...p.pendingAction, actionId: crypto.randomUUID() } : null;
   const assistantRow = {
@@ -721,11 +772,19 @@ async function finishTurn(p: {
   let userMessageId = p.userMessageId;
   let answerId: string | null = null;
   if (userMessageId) {
-    const { data: row } = await db
+    const { derivedMessageId } = await import("@/lib/assistant/turn-lease.server");
+    const id = await derivedMessageId(userMessageId, "resposta");
+    const { data: row, error } = await db
       .from("assistant_messages")
-      .insert(assistantRow)
+      .insert({ ...assistantRow, id })
       .select("id")
       .single();
+    if ((error as { code?: string } | null)?.code === "23505") {
+      // Outra execução gravou no mesmo instante: vale a que ficou. Se não der para lê-la agora, ela chega pelo histórico.
+      const kept = await answerAlreadyStored({ db, threadId, userId, messageId: userMessageId });
+      if (kept && !kept.failed) return kept.answer;
+      throw new TurnTakenError();
+    }
     answerId = (row as { id: string } | null)?.id ?? null;
   } else {
     const { data: rows } = await db
