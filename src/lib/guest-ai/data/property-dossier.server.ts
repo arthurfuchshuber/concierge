@@ -14,7 +14,7 @@ import { GuestAiSecurityError } from "@/lib/guest-ai/trust";
 import { DossierError, type PropertyDossier } from "@/lib/guest-ai/dossier/contracts";
 import { normalizePropertyDossier } from "@/lib/guest-ai/dossier/normalize";
 import { isIssuedDossierTarget, issuePropertyDossier, type DossierTarget } from "@/lib/guest-ai/dossier/registry";
-import type { BuildPlaybookFn } from "./dossier.server";
+import type { BuildPlaybookFn } from "./dossier-projection";
 import { abortableDb, getGuestAiDb, throwIfAborted, type GuestAiDb } from "./client.server";
 import {
   CHECKOUT_ITEM_COLUMNS,

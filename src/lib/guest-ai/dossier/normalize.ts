@@ -15,12 +15,11 @@
  * Linha de outro imóvel ⇒ erro (fail-closed). Os dados originais nunca são alterados.
  */
 import { cityExclusive } from "@/lib/poi-exclusivity";
-import { projectDossier, type DossierRowLike } from "@/lib/guest-ai/data/dossier-projection";
+import { projectDossier, type BuildPlaybookFn, type DossierRowLike } from "@/lib/guest-ai/data/dossier-projection";
 import { listingFactAudience, pickNormalized } from "@/lib/guest-ai/data/listing-normalized";
 import { plainGuideTags } from "@/lib/guide-tags";
 import { detectListingConflicts } from "@/lib/guest-ai/data/listing.server";
 import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
-import type { BuildPlaybookFn } from "@/lib/guest-ai/data/dossier.server";
 import { resolveDomain, type FactClaim, type FactDomain, type ResolvedFact } from "./authority";
 import {
   DOSSIER_SOURCES,

@@ -19,7 +19,6 @@ export function guestContext(over: Partial<GuestContext> = {}): GuestContext {
       name: "Flat ao lado da Santa Casa",
       timezone: "America/Sao_Paulo",
       listingFacts: null,
-      dossierKnowledge: null,
     },
     phase: "pre_stay",
     stay: {

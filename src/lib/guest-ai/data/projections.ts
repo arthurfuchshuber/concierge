@@ -233,14 +233,13 @@ export const LISTING_COLUMNS = ["property_id", "normalized", "synced_at"] as con
 export const FAQ_COLUMNS = ["id", "question", "answer"] as const;
 export const CHECKOUT_ITEM_COLUMNS = ["id", "label"] as const;
 export const EMERGENCY_COLUMNS = ["id", "label", "number"] as const;
-export const MANUAL_COLUMNS = ["id", "title", "body"] as const;
 export const ENTRY_COLUMNS = ["id", "field_key", "value", "note", "custom_label", "custom_audience", "section_num"] as const;
 
 // ─────────────── B2.2 — Dossiê multipropriedade ───────────────
 
 /** Identidade e posse do imóvel (autorização por imóvel: dono = tenant, não arquivado). */
 export const PROPERTY_ACCESS_COLUMNS = ["id", "owner_id", "archived_at"] as const;
-/** Manuais COM descrição e referências de imagem (faltavam na projeção F1, que segue intacta). */
+/** Manuais COM descrição e referências de imagem. */
 export const MANUAL_DOSSIER_COLUMNS = ["id", "title", "description", "body", "images"] as const;
 /**
  * Recomendações "Aqui pertinho" do guia (Google Maps / Google Meu Negócio é a fonte da verdade). FORA de
