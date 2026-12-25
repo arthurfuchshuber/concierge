@@ -23,8 +23,8 @@ import {
   sanitizeResidualTags,
   type OutboundContext,
 } from "@/lib/guest-ai/outbound-text";
-import { COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_REASON } from "@/lib/guest-ai/contingency";
-import { credentialPendingOf, type CredentialPendingTypes } from "@/lib/guest-ai/credential-pending";
+import { contingencyReason, replyFailureCause, type ReplyFailureCause } from "@/lib/guest-ai/contingency";
+import { credentialPendingOf, deliveredTypesOf, type CredentialPendingTypes } from "@/lib/guest-ai/credential-pending";
 import type { GuestSurface } from "@/lib/guest-ai/types";
 import { parseBurstRequests, requestsFromBurst } from "@/lib/guest-ai-decision";
 import { FORMAL_CHANGE_KINDS } from "@/lib/guest-ai/orchestrator/contracts";
@@ -41,6 +41,8 @@ export type GuestAiRequest = {
   expectedOwnerId?: string | null;
   /** Turno em requisição própria (`/api/public/ia/turno`): prazos de `LONG_TURN` (17/11/2026). */
   longTurn?: boolean;
+  /** M7.1-CREDS-04 (etapa B): só na retomada com reserva conferida. Tipos que faltavam e voltaram ao cadastro. */
+  credentialsReturned?: readonly string[];
 };
 
 export type GuestAiReply = {
@@ -68,9 +70,12 @@ export type GuestAiReply = {
   pendingReply?: { turnId: string | null; pending: import("@/lib/guest-ai-incidents/pending-reply.server").PendingReply };
   /**
    * M7.1-CREDS-04: a entrega não saiu porque faltava credencial no cadastro. Só tipos, nunca valores. `partial` = o que
-   * não dependia dela seguiu ao hóspede. Não muda texto, motivo nem urgência.
+   * não dependia dela seguiu ao hóspede. `exclusive` = a credencial é o ÚNICO motivo de a conversa ir à equipe: só
+   * assim a geração deste turno pode ser descartada depois sem apagar outro assunto. Não muda texto, motivo nem urgência.
    */
-  credentialPending?: CredentialPendingTypes & { turnId: string | null; partial: boolean };
+  credentialPending?: CredentialPendingTypes & { turnId: string | null; partial: boolean; exclusive: boolean };
+  /** M7.1-CREDS-04 (etapa B): tipos que esta resposta leva. O canal só os registra depois do envio confirmado. */
+  credentialsDelivered?: string[];
 };
 
 /** Origem do 4a por código de `openHumanDecision` (mapeamento explícito; o resto não contribui). */
@@ -159,7 +164,7 @@ function toHandoff(text: string | null | undefined, reason?: string | null, urge
 }
 
 /** A IA falhou: a equipe é avisada como sempre, e o canal registra que o que falta é uma resposta. */
-const replyFailed = (reason: string): GuestAiReply => ({ ...toHandoff("", reason, CONTINGENCY_URGENCY), replyFailed: true });
+const replyFailed = (reason: string, urgency: string): GuestAiReply => ({ ...toHandoff("", reason, urgency), replyFailed: true });
 
 export interface SlotDeps {
   env?: Record<string, string | undefined>;
@@ -213,18 +218,12 @@ export interface SlotDeps {
 export const GENERATION_FALLBACK_MS = 30_000;
 
 /**
- * Contingência de tempo (12/11/2026, caso Gilmar: "não consigo acesso a senha wifi" ficou sem resposta porque a
- * geração estourou e o fallback só tratava pedidos de horário). Mensagem com conteúdo nunca fica sem dono: a
- * conversa sobe para a equipe com urgência alta. REVISADO em 14/11/2026 (auditoria): o aviso fixo ("já acionei
- * nossa equipe") foi REMOVIDO — soa a SAC, é voz passiva de protocolo e contraria o roteiro ("encaminhamento 100%
- * silencioso"). O hóspede não recebe texto pré-fabricado; a equipe é avisada nos bastidores.
- */
-export { COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_REASON };
-/**
  * M7.1 F1 (15/12/2026, decisão D-M71-3, invariante de autonomia): falha técnica da IA (prazo, recusa da validação
  * depois das novas tentativas, provedor) NÃO é risco. A equipe continua avisada (o push sai do mesmo jeito), mas o
  * chamado entra com urgência normal; urgência alta fica para risco real (credencial fora da janela, autoridade
  * simulada, emergência, incidente grave), que segue pelos seus próprios caminhos.
+ * M7.5.17 (25/12/2026): se a IA já tinha declarado urgência alta neste turno e a resposta dela caiu, a urgência que ela
+ * declarou vale. Sem declaração dela, ninguém infere risco pelas palavras do hóspede: segue normal.
  */
 export const CONTINGENCY_URGENCY = "normal";
 
@@ -334,6 +333,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
             conversationId: req.conversationId,
             messageId: req.messageId,
             expectedOwnerId: req.expectedOwnerId ?? null,
+            ...(req.credentialsReturned?.length ? { credentialsReturned: req.credentialsReturned } : {}),
           },
           { longTurn: req.longTurn === true },
         );
@@ -346,10 +346,12 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       }),
     ]);
     if (timer) clearTimeout(timer);
+    const failed = (cause: ReplyFailureCause, urgency = CONTINGENCY_URGENCY) =>
+      deterministicFallback(req, deps, { inquiry: turn.reservationId === null, cause, urgency });
     // FALLBACK DETERMINÍSTICO (sem modelo): pedido de saída/entrada fora do horário NUNCA fica sem botões para a
     // equipe; ao hóspede não vai texto fixo (encaminhamento silencioso).
     if (raced === TIMED_OUT || raced === null) {
-      return await deterministicFallback(req, deps, { inquiry: turn.reservationId === null });
+      return await failed(raced === TIMED_OUT ? "time" : "technical");
     }
     const r = raced;
 
@@ -358,12 +360,16 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     if (r?.status === "stale") return toHandoff("", undefined, "normal"); // a mensagem mais nova assume o turno
     // outra execução gerou esta mensagem e cuida da entrega; só cai na contingência se ela falhou ou não terminou
     if (r?.status === "exists" && ["available", "no_suggestion", "superseded"].includes(String(r.state))) return SILENT;
-    if (r?.status !== "stored" || !r.result) return await deterministicFallback(req, deps, { inquiry: turn.reservationId === null });
+    if (r?.status !== "stored" || !r.result) return await failed(replyFailureCause(r));
+    // M7.5.17: a urgência alta que a própria IA declarou neste turno não se perde quando a resposta dela cai
+    const declaredUrgency =
+      r.result.handoffNeeded === true && r.result.handoffUrgency === "high" ? "high" : CONTINGENCY_URGENCY;
     // a geração foi gravada como falha (prazo, erro do modelo): mesma contingência, o hóspede não fica mudo
-    if (r.state === "generation_failed") return await deterministicFallback(req, deps, { inquiry: turn.reservationId === null });
+    if (r.state === "generation_failed")
+      return await failed(replyFailureCause(r), declaredUrgency);
     // M7.5.30: declaração ilegível não conta como "sem exceção"
     if (!validDeclaration((r.result as { formalChangeRequests?: unknown }).formalChangeRequests))
-      return await deterministicFallback(req, deps, { inquiry: turn.reservationId === null });
+      return await failed("technical", declaredUrgency);
     const res = r.result as {
       text: string | null;
       handoffNeeded: boolean;
@@ -374,6 +380,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       bareAckWithoutQuestion?: boolean;
       bookingNote?: boolean;
       problemTransfer?: { relatedCaseId: string | null } | null;
+      problemReported?: boolean;
       pendingReplyAnswered?: import("@/lib/guest-ai-incidents/pending-reply.server").PendingReply | null;
       credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
       credentialDecisionFlagOn?: boolean;
@@ -469,8 +476,14 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     let text = (res.text ?? "").trim();
     let tagHandoff = false;
     let pending: CredentialPendingTypes | null = null;
+    // nada mais neste turno foi à equipe, nem pedido, dúvida ou problema declarado; sem a declaração, não é exclusivo
+    const exclusive =
+      !mustHandoff && res.formalChangeRequests.length === 0 && !res.factCheck && res.problemReported === false;
     const withPending = (rep: GuestAiReply, partial: boolean): GuestAiReply =>
-      pending ? { ...rep, credentialPending: { ...pending, turnId, partial } } : rep;
+      pending ? { ...rep, credentialPending: { ...pending, turnId, partial, exclusive } } : rep;
+    let delivered: string[] = [];
+    const withDelivered = (rep: GuestAiReply): GuestAiReply =>
+      delivered.length ? { ...rep, credentialsDelivered: delivered } : rep;
     // 4d) TAGS NA SAÍDA (14/11/2026): o modelo só escreve marcadores; a troca pelos valores reais acontece AQUI.
     //     `[[CREDENCIAIS]]` e `[[info:...]]` sensível só com credenciais de um CredentialGrant novo (D9 agora);
     //     sem elas, aviso seguro + equipe. `[[info:...]]` público e `[[tag:...]]` pelo formato do canal. O que
@@ -492,6 +505,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
         { decision },
       );
       if (o.needsHandoff) pending = credentialPendingOf({ text, credentials: ctx?.credentials, decision });
+      else delivered = deliveredTypesOf({ text, credentials: ctx?.credentials, decision });
       text = o.text;
       tagHandoff = o.needsHandoff;
       // M7.1-CREDS-01: a credencial faltou. O que a IA declarou independente dela (já validado sem a entrega) segue ao
@@ -512,6 +526,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
         ctx ?? { surface: req.surface, credentials: null, property: null, guideSlug: null },
       );
       if (o.needsHandoff) pending = credentialPendingOf({ text, guestText: ctx?.guestText, credentials: ctx?.credentials });
+      else delivered = deliveredTypesOf({ text, guestText: ctx?.guestText, credentials: ctx?.credentials });
       text = o.text;
       tagHandoff = o.needsHandoff;
     }
@@ -523,8 +538,8 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       // ("Seguem as informações de acesso: Os dados eu te passo por aqui") é uma promessa vazia e, pior, pode trazer
       // afirmações sem lastro. A IA não fala: a equipe recebe o aviso prioritário e responde com o dado real.
       return mustHandoff
-        ? formalOf(toHandoff(text, reason, urgency))
-        : { reply: sanitizeResidualTags(text), handoff: false, ...(res.bookingNote === true ? { bookingNote: true as const } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) };
+        ? withDelivered(formalOf(toHandoff(text, reason, urgency)))
+        : withDelivered({ reply: sanitizeResidualTags(text), handoff: false, ...(res.bookingNote === true ? { bookingNote: true as const } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) });
     }
     if (decisionReason !== null) return formalOf(toHandoff("", reason, decisionUrgency));
     if (r.state === "no_suggestion" && !mustHandoff) return SILENT; // silêncio legítimo
@@ -548,7 +563,7 @@ function validDeclaration(v: unknown): v is string[] {
 /**
  * Pergunta comercial ou de disponibilidade (datas, vaga, valor, reserva, mínimo de noites): numa falha técnica NÃO
  * recebe o aviso de contingência (soa como SAC e não responde nada a quem quer reservar). Vai só para a equipe,
- * com urgência alta (diretiva de 12/11/2026, caso Tais).
+ * (diretiva de 12/11/2026, caso Tais; urgência: ver `CONTINGENCY_URGENCY`).
  */
 export const COMMERCIAL_QUESTION =
   /\b(disponib\w*|disponive\w*|vagas?|livres?|lotad\w*|ocupad\w*|reserv\w*|valor(es)?|preco|precos|quanto (custa|fica|sai|e)|diarias?|(\d{1,2}|uma|duas|tres|quatro|cinco) noites?|noites? (livres?|disponive\w*|a mais|extras?)|desconto|promoc\w*|minimo|datas?|dias? \d{1,2}|\d{1,2}\/\d{1,2}|\d{1,2} (a|ao|ate) \d{1,2}|de \d{1,2} a \d{1,2})\b/;
@@ -562,7 +577,18 @@ export function isCommercialQuestion(texts: readonly string[]): boolean {
   return COMMERCIAL_QUESTION.test(n);
 }
 
-async function deterministicFallback(req: GuestAiRequest, deps: SlotDeps, opts: { inquiry?: boolean } = {}): Promise<GuestAiReply> {
+/**
+ * Contingência de tempo (12/11/2026, caso Gilmar: "não consigo acesso a senha wifi" ficou sem resposta porque a
+ * geração estourou e o fallback só tratava pedidos de horário). Mensagem com conteúdo nunca fica sem dono: a
+ * conversa sobe para a equipe (urgência: ver `CONTINGENCY_URGENCY`). REVISADO em 14/11/2026 (auditoria): o aviso fixo ("já acionei
+ * nossa equipe") foi REMOVIDO — soa a SAC, é voz passiva de protocolo e contraria o roteiro ("encaminhamento 100%
+ * silencioso"). O hóspede não recebe texto pré-fabricado; a equipe é avisada nos bastidores.
+ */
+async function deterministicFallback(
+  req: GuestAiRequest,
+  deps: SlotDeps,
+  opts: { inquiry: boolean; cause: ReplyFailureCause; urgency: string },
+): Promise<GuestAiReply> {
   try {
     const texts = deps.loadBurst
       ? await deps.loadBurst(req)
@@ -579,8 +605,7 @@ async function deterministicFallback(req: GuestAiRequest, deps: SlotDeps, opts: 
       const content = texts.filter((t) => (t ?? "").trim());
       if (!content.length || content.every((t) => isBareAcknowledgment(t) || isAffirmativeStatement(t))) return toHandoff("", undefined, "normal");
       // consulta (sem reserva) ou pergunta comercial/de datas: nada de frase de SAC no chat; a equipe responde
-      if (opts.inquiry || isCommercialQuestion(content)) return replyFailed(COMMERCIAL_CONTINGENCY_REASON);
-      return replyFailed(CONTINGENCY_REASON);
+      return replyFailed(contingencyReason(opts.cause, opts.inquiry || isCommercialQuestion(content)), opts.urgency);
     };
     if (requests.length === 0) return noRequestHandoff();
     const input = {
@@ -605,7 +630,6 @@ async function deterministicFallback(req: GuestAiRequest, deps: SlotDeps, opts: 
     return fb(toHandoff("", undefined, "normal"));
   } catch {
     // nem a leitura da rajada deu certo: ainda assim o hóspede não fica sem resposta (consulta ⇒ só a equipe)
-    if (opts.inquiry) return replyFailed(COMMERCIAL_CONTINGENCY_REASON);
-    return replyFailed(CONTINGENCY_REASON);
+    return replyFailed(contingencyReason(opts.cause, opts.inquiry), opts.urgency);
   }
 }

@@ -154,5 +154,7 @@ export interface TurnGenerationRequest {
   messageId: string;
   /** Dono já provado pelo canal (assinatura/anúncio); se vier, tem de conferir com o dono real do imóvel. */
   expectedOwnerId?: string | null;
+  /** M7.1-CREDS-04 (etapa B): retomada com reserva conferida. Tipos de credencial que faltavam e voltaram ao cadastro. */
+  credentialsReturned?: readonly string[];
 }
 
