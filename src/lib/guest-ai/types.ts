@@ -284,6 +284,8 @@ export interface GuestContext {
      * mensagem escrita no ato da reserva). Ausente/`null` = reserva antiga ou momento desconhecido.
      */
     bookedMinutesAgo?: number | null;
+    /** A entrada do hóspede já está registrada no cartão de check-in? `null`/ausente = não se aplica nesta fase. */
+    entryRecorded?: boolean | null;
     /** Canal, titular, idioma, noites e data da reserva (23/11/2026). */
     details?: import("@/lib/guest-ai/data/cancellation-terms.server").CancellationTerms["details"];
     /** Cards de entrada/saída da reserva: status e previsões (23/11/2026). */

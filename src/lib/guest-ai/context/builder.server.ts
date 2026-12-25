@@ -442,6 +442,8 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
           freeCancellation,
           guests,
           bookedMinutesAgo,
+          // só depois do horário de entrada: antes disso não há entrada a registrar
+          entryRecorded: phase === "in_stay" ? state.entryRecorded : null,
           details: stayDetails,
           cards: stayCards,
           internalOps: stayInternalOps,

@@ -62,6 +62,8 @@ export interface ReservationState {
   checkInDate: string | null;
   checkOutDate: string | null;
   noShow: boolean;
+  /** Entrada já registrada no cartão de check-in desta estadia (M7.5.25). Só contexto: nunca libera nem bloqueia nada. */
+  entryRecorded: boolean;
   checkoutConfirmed: boolean;
   confirmedCheckoutAt: string | null;
   authorizedLateCheckout: { date: string; time: string } | null;
@@ -80,6 +82,7 @@ export function emptyReservationState(): ReservationState {
     checkInDate: null,
     checkOutDate: null,
     noShow: false,
+    entryRecorded: false,
     checkoutConfirmed: false,
     confirmedCheckoutAt: null,
     authorizedLateCheckout: null,
@@ -128,6 +131,7 @@ export function deriveReservationFacts(res: ReservationRow | null, statusRows: A
     checkInDate: res.checkin_date,
     checkOutDate: res.checkout_date,
     noShow,
+    entryRecorded: checkinRows.some((r) => r.status === "done" || filled(r.done_at)),
     checkoutConfirmed,
     confirmedCheckoutAt,
     authorizedLateCheckout: late,
