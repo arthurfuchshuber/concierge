@@ -18,11 +18,11 @@ import {
   FACT_QUESTION_PREFIX,
   factQuestionOf,
   buildDecisionQuestion,
+  clipWords,
   declaresBothStayRequests,
   decisionHandoffReason,
   decisionKindFromRequests,
   parseBurstRequests,
-  requestsFromBurst,
   stayTimeFact,
   DECISION_COLUMNS,
   type DecisionKind,
@@ -92,11 +92,6 @@ export interface OpenDecisionInput {
   /** `formalChangeRequests` da decisão do modelo. */
   formalChangeRequests: readonly string[];
   internalQuestion: string | null;
-  /**
-   * M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre
-   * cartão se a leitura COM os horários oficiais do imóvel também achar o pedido.
-   */
-  origin?: "fallback_lexical";
 }
 
 export type OpenDecisionResult =
@@ -235,6 +230,38 @@ export async function recordDecisionJudgment(j: DecisionJudgment): Promise<void>
 }
 
 /**
+ * Fala do hóspede para o motivo do chamado. O motivo aparece em lista e notificação: fala com cara de senha fica só
+ * na conversa (devolve vazio). Nunca lança.
+ */
+export async function speechForReason(texts: readonly string[]): Promise<string> {
+  try {
+    const full = texts.join(" ").replace(/\s+/g, " ").trim();
+    if (!full) return "";
+    const { SECRET_SCRUBBER } = await import("@/lib/guest-ai/secret-scrub");
+    return SECRET_SCRUBBER.scan(full).status === "safe" ? clipWords(full, 30).slice(0, 240) : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Registro do plano B (o modelo não respondeu): descobre a conta da conversa e grava. Nunca lança. */
+export async function recordPlanB(p: { conversationId: string; messageId: string }): Promise<void> {
+  try {
+    const db = await adminDb();
+    const { data: conv } = await db.from("property_chat_conversations").select("id, property_id").eq("id", p.conversationId).maybeSingle();
+    if (!conv?.property_id) return;
+    const { data: prop } = await db.from("properties").select("id, owner_id").eq("id", conv.property_id).maybeSingle();
+    if (!prop?.owner_id) return;
+    await recordDecisionJudgment({
+      tenantId: prop.owner_id, propertyId: conv.property_id, conversationId: p.conversationId, messageId: p.messageId,
+      declared: [], forwarded: null, blockedBy: null, planB: true,
+    });
+  } catch {
+    // idem
+  }
+}
+
+/**
  * Abre a decisão pendente para um pedido de exceção do hóspede. Nunca lança.
  * M7.5.30 (25/12/2026): o TIPO é o que a IA declarou; palavras da rajada não trocam nem vetam. O código só confere
  * fatos (reserva, horário oficial, exceção já concedida, virada no mesmo dia, acesso autônomo, decisão já aberta).
@@ -248,9 +275,10 @@ export async function openHumanDecision(
     record?: (j: DecisionJudgment) => Promise<void>;
   } = {},
 ): Promise<OpenDecisionResult> {
-  const declaredKind = decisionKindFromRequests(input.formalChangeRequests);
-  if (!declaredKind) return { opened: false, code: "not_an_exception" };
-  const planB = input.origin === "fallback_lexical";
+  const kind = decisionKindFromRequests(input.formalChangeRequests);
+  if (!kind) return { opened: false, code: "not_an_exception" };
+  const both = declaresBothStayRequests(input.formalChangeRequests);
+  const stay = kind === "late_checkout" || kind === "early_checkin";
   try {
     const db = deps.db ?? (await adminDb());
     const { data: conv } = await db
@@ -281,23 +309,11 @@ export async function openHumanDecision(
     const note = (forwarded: DecisionKind | null, blockedBy: DecisionBlockFact | null) =>
       record({
         tenantId: prop.owner_id, propertyId: conv.property_id, conversationId: input.conversationId, messageId: input.triggerMessageId,
-        declared: planB ? [] : input.formalChangeRequests, forwarded, blockedBy, planB,
+        declared: input.formalChangeRequests, forwarded, blockedBy, planB: false,
       }).catch(() => {});
 
-    // Com a IA respondendo, vale o que ela declarou. No plano B não há declaração: vale a leitura com os horários
-    // oficiais, e só se ela confirmar o pedido.
-    let requests = input.formalChangeRequests;
-    if (planB) {
-      requests = requestsFromBurst(parseBurstRequests(guestTexts, official));
-      const confirmed = declaredKind === "operational_concession" ? requests.length > 0 : requests.includes(declaredKind);
-      if (!confirmed) return { opened: false, code: "not_an_exception" };
-    }
-    const kind = decisionKindFromRequests(requests) ?? declaredKind;
-    const both = declaresBothStayRequests(requests);
-    const stay = kind === "late_checkout" || kind === "early_checkin";
-
-    // Pilar 4.4 (01/12/2026): acesso autônomo ⇒ a chegada tardia é orientada pela IA, sem cartão. Com a IA
-    // respondendo, é o ÚNICO uso da leitura por palavras aqui, e só para NÃO abrir. Só a EXISTÊNCIA de credencial cadastrada é lida (nunca o valor);
+    // Pilar 4.4 (01/12/2026): acesso autônomo ⇒ a chegada tardia é orientada pela IA, sem cartão. É o ÚNICO uso da
+    // leitura por palavras aqui, e só para NÃO abrir. Só a EXISTÊNCIA de credencial cadastrada é lida (nunca o valor);
     // leitura incerta ⇒ `unknown` ⇒ segue o cartão (padrão seguro).
     if (!both && (kind === "operational_concession" || kind === "early_checkin")) {
       const said = parseBurstRequests(guestTexts, official);

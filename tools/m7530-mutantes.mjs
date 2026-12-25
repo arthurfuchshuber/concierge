@@ -9,24 +9,14 @@ const L = "src/lib/guest-ai/slot.server.ts";
 const TESTS = [
   "src/lib/__tests__/m7530-pedido-da-ia.test.ts",
   "src/lib/__tests__/m7519-p0a-guards.test.ts",
+  "src/lib/guest-ai/__tests__/slot-autonomous.test.ts",
+  "src/lib/guest-ai/__tests__/deterministic-fallback.test.ts",
 ];
 const MUTANTS = [
   [
-    "M-01 palavras voltam a trocar o tipo",
-    S,
-    "    if (planB) {\n      requests =",
-    "    if (true) {\n      requests =",
-  ],
-  [
-    "M-02 plano B abre sem a leitura oficial confirmar",
-    S,
-    "if (!confirmed) return",
-    "if (false) return",
-  ],
-  [
     "M-03 dois pedidos viram só o primeiro",
     S,
-    "const both = declaresBothStayRequests(requests);",
+    "const both = declaresBothStayRequests(input.formalChangeRequests);",
     "const both = false;",
   ],
   [
@@ -129,12 +119,35 @@ const MUTANTS = [
     "Array.isArray(v)",
   ],
   [
-    "M-28 plano B ignora a consulta sem reserva",
+    "M-30 plano B perde a fala do hóspede",
     L,
-    "const requests = opts.inquiry ? [] : requestsFromBurst(burst);",
-    "const requests = requestsFromBurst(burst);",
+    'said ? `${CONTINGENCY_REASON} Hóspede: "${said}"` : CONTINGENCY_REASON',
+    "CONTINGENCY_REASON",
   ],
-  ["M-29 plano B não declara a origem", L, '      origin: "fallback_lexical" as const,\n', ""],
+  [
+    "M-31 plano B leva senha para o motivo",
+    S,
+    '.status === "safe" ? clipWords(full, 30)',
+    '.status !== "" ? clipWords(full, 30)',
+  ],
+  [
+    "M-32 plano B não registra",
+    L,
+    "if (deps.recordPlanB) await deps.recordPlanB(ids);",
+    "if (deps.recordPlanB) void 0;",
+  ],
+  [
+    "M-33 falha do registro impede o encaminhamento",
+    L,
+    "    // o registro nunca impede o encaminhamento\n",
+    "    return SILENT;\n",
+  ],
+  [
+    "M-34 falha gravada da geração fica muda",
+    L,
+    'if (r.state === "generation_failed") return await planB(req, deps);',
+    'if (r.state === "generation_failed") return SILENT;',
+  ],
 ];
 let survived = 0;
 for (const [name, file, from, to] of MUTANTS) {

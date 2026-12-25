@@ -21,7 +21,7 @@ import {
   parseStayRules,
 } from "@/lib/guest-ai/calendar-occupancy";
 import { fetchPropertyOccupancy, listingUrl } from "@/lib/guest-ai/data/property-calendar.server";
-import { COMMERCIAL_CONTINGENCY_REASON, isCommercialQuestion, requestGuestAiReply } from "@/lib/guest-ai/slot.server";
+import { CONTINGENCY_REASON, requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { SYSTEM_PROMPT_VERSION } from "@/lib/guest-ai/system-prompt";
 import { PERSONA_VERSION } from "@/lib/guest-ai/persona";
 import { issue } from "@/lib/guest-ai/trust";
@@ -155,7 +155,7 @@ describe("contingência fora das consultas comerciais", () => {
   });
   it("pergunta de datas com timeout ⇒ nada no chat do hóspede; equipe avisada com urgência normal (M7.1, D-M71-3)", async () => {
     const r = await requestGuestAiReply(REQ, deps({ validate: async () => ({ propertyId: "p1", reservationId: "r1" }), loadBurst: async () => ["Dia 18 vc tem disponibilidade?"] }) as never);
-    expect(r).toEqual({ reply: "", handoff: true, handoffReason: COMMERCIAL_CONTINGENCY_REASON, handoffUrgency: "normal" });
+    expect(r).toEqual({ reply: "", handoff: true, handoffReason: `${CONTINGENCY_REASON} Hóspede: "Dia 18 vc tem disponibilidade?"`, handoffUrgency: "normal" });
   });
   it("consulta sem reserva (inquiry) ⇒ nada no chat, mesmo sem palavra comercial", async () => {
     const r = await requestGuestAiReply(REQ, deps({ validate: async () => ({ propertyId: "p1", reservationId: null }), loadBurst: async () => ["A casa tem garagem coberta pra dois carros"] }) as never);
@@ -164,10 +164,6 @@ describe("contingência fora das consultas comerciais", () => {
   it("dúvida operacional de hóspede com reserva ⇒ contingência sem texto ao hóspede, equipe avisada (caso Gilmar)", async () => {
     const r = await requestGuestAiReply(REQ, deps({ validate: async () => ({ propertyId: "p1", reservationId: "r1" }), loadBurst: async () => ["Boa noite, não consigo acesso à senha do wifi"] }) as never);
     expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "normal" });
-  });
-  it("detector comercial: datas, vaga, valor, noites; 'boa noite' sozinho não conta", () => {
-    for (const t of ["Dia 18 vc tem disponibilidade?", "Quanto fica a diária?", "Tem vaga de 19 a 21?", "Seria apenas uma noite"]) expect(isCommercialQuestion([t])).toBe(true);
-    expect(isCommercialQuestion(["Boa noite, o chuveiro não esquenta"])).toBe(false);
   });
 });
 

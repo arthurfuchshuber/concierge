@@ -24,9 +24,7 @@ import {
   type OutboundContext,
 } from "@/lib/guest-ai/outbound-text";
 import type { GuestSurface } from "@/lib/guest-ai/types";
-import { parseBurstRequests, requestsFromBurst } from "@/lib/guest-ai-decision";
 import { FORMAL_CHANGE_KINDS } from "@/lib/guest-ai/orchestrator/contracts";
-import { isAffirmativeStatement, isBareAcknowledgment } from "@/lib/guest-ai/ack-silence";
 import { detectAuthorityCredentialPressure } from "@/lib/guest-ai/policy/authority-impersonation";
 export type GuestAiSurface = GuestSurface;
 
@@ -177,9 +175,11 @@ export interface SlotDeps {
     question: string;
     options: readonly string[];
   }) => Promise<{ opened: boolean; code?: string; reason?: string }>;
-  /** Textos do hóspede da rajada atual (fallback sem modelo). */
+  /** Teste: substitui o registro do uso do plano B. */
+  recordPlanB?: (p: { conversationId: string; messageId: string }) => Promise<void>;
+  /** Textos do hóspede da rajada atual (plano B). */
   loadBurst?: (req: GuestAiRequest) => Promise<string[]>;
-  /** Tempo máximo da cadeia do modelo antes do fallback determinístico. */
+  /** Tempo máximo da cadeia do modelo antes do plano B. */
   generationTimeoutMs?: number;
   /**
    * D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é
@@ -192,7 +192,7 @@ export interface SlotDeps {
 
 /**
  * Teto da cadeia do modelo no turno autônomo (30 s, decisão do titular de 10/11/2026; antes 25 s por engano, abaixo do que ele havia definido). O normal leva 5–10 s; acima disso o turno não pode ficar mudo: cai
- * no fallback determinístico (decisão com botões + resposta com os horários oficiais). A Gateway também corta em 30 s.
+ * no plano B (a equipe recebe a fala do hóspede). A Gateway também corta em 30 s.
  */
 export const GENERATION_FALLBACK_MS = 30_000;
 
@@ -203,8 +203,7 @@ export const GENERATION_FALLBACK_MS = 30_000;
  * nossa equipe") foi REMOVIDO — soa a SAC, é voz passiva de protocolo e contraria o roteiro ("encaminhamento 100%
  * silencioso"). O hóspede não recebe texto pré-fabricado; a equipe é avisada nos bastidores.
  */
-export const CONTINGENCY_REASON = "Dúvida do hóspede sem resposta da IA (contingência de tempo): responder pela equipe.";
-/** Falha técnica numa consulta/pergunta comercial: a equipe responde; o chat do hóspede não recebe frase padrão. */
+export const CONTINGENCY_REASON = "Sem resposta da IA.";
 /**
  * M7.1 F1 (15/12/2026, decisão D-M71-3, invariante de autonomia): falha técnica da IA (prazo, recusa da validação
  * depois das novas tentativas, provedor) NÃO é risco. A equipe continua avisada (o push sai do mesmo jeito), mas o
@@ -212,10 +211,6 @@ export const CONTINGENCY_REASON = "Dúvida do hóspede sem resposta da IA (conti
  * simulada, emergência, incidente grave), que segue pelos seus próprios caminhos.
  */
 export const CONTINGENCY_URGENCY = "normal";
-export const COMMERCIAL_CONTINGENCY_REASON =
-  "Consulta comercial ou de datas sem resposta da IA (contingência de tempo): responder pela equipe.";
-
-
 /** Urgência do chamado de decisão (push prioritário). */
 export const DECISION_HANDOFF_URGENCY = "high";
 
@@ -333,10 +328,9 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       }),
     ]);
     if (timer) clearTimeout(timer);
-    // FALLBACK DETERMINÍSTICO (sem modelo): pedido de saída/entrada fora do horário NUNCA fica sem botões para a
-    // equipe; ao hóspede não vai texto fixo (encaminhamento silencioso).
+    // PLANO B (sem modelo): a equipe recebe a fala; nada é classificado e ao hóspede não vai texto fixo.
     if (raced === TIMED_OUT || raced === null) {
-      return await deterministicFallback(req, deps, { inquiry: turn.reservationId === null });
+      return await planB(req, deps);
     }
     const r = raced;
 
@@ -345,12 +339,11 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     if (r?.status === "stale") return toHandoff("", undefined, "normal"); // a mensagem mais nova assume o turno
     // outra execução gerou esta mensagem e cuida da entrega; só cai na contingência se ela falhou ou não terminou
     if (r?.status === "exists" && ["available", "no_suggestion", "superseded"].includes(String(r.state))) return SILENT;
-    if (r?.status !== "stored" || !r.result) return await deterministicFallback(req, deps, { inquiry: turn.reservationId === null });
+    if (r?.status !== "stored" || !r.result) return await planB(req, deps);
     // a geração foi gravada como falha (prazo, erro do modelo): mesma contingência, o hóspede não fica mudo
-    if (r.state === "generation_failed") return await deterministicFallback(req, deps, { inquiry: turn.reservationId === null });
+    if (r.state === "generation_failed") return await planB(req, deps);
     // M7.5.30: declaração ilegível não conta como "sem exceção"
-    if (!validDeclaration((r.result as { formalChangeRequests?: unknown }).formalChangeRequests))
-      return await deterministicFallback(req, deps, { inquiry: turn.reservationId === null });
+    if (!validDeclaration((r.result as { formalChangeRequests?: unknown }).formalChangeRequests)) return await planB(req, deps);
     const res = r.result as {
       text: string | null;
       handoffNeeded: boolean;
@@ -509,71 +502,25 @@ function validDeclaration(v: unknown): v is string[] {
 }
 
 /**
- * Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido
- * de saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido
- * reconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.
+ * PLANO B (M7.5.30, 25/12/2026): o modelo não respondeu (prazo, erro, resultado inválido). Sem IA não há julgamento:
+ * nada é classificado por palavras, nenhum cartão é aberto, cortesia não é presumida e o hóspede não recebe texto
+ * automático. A equipe recebe a fala original e um motivo técnico neutro. Nunca lança.
  */
-/**
- * Pergunta comercial ou de disponibilidade (datas, vaga, valor, reserva, mínimo de noites): numa falha técnica NÃO
- * recebe o aviso de contingência (soa como SAC e não responde nada a quem quer reservar). Vai só para a equipe,
- * com urgência alta (diretiva de 12/11/2026, caso Tais).
- */
-export const COMMERCIAL_QUESTION =
-  /\b(disponib\w*|disponive\w*|vagas?|livres?|lotad\w*|ocupad\w*|reserv\w*|valor(es)?|preco|precos|quanto (custa|fica|sai|e)|diarias?|(\d{1,2}|uma|duas|tres|quatro|cinco) noites?|noites? (livres?|disponive\w*|a mais|extras?)|desconto|promoc\w*|minimo|datas?|dias? \d{1,2}|\d{1,2}\/\d{1,2}|\d{1,2} (a|ao|ate) \d{1,2}|de \d{1,2} a \d{1,2})\b/;
-
-export function isCommercialQuestion(texts: readonly string[]): boolean {
-  const n = texts
-    .join(" ")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase();
-  return COMMERCIAL_QUESTION.test(n);
-}
-
-async function deterministicFallback(req: GuestAiRequest, deps: SlotDeps, opts: { inquiry?: boolean } = {}): Promise<GuestAiReply> {
+async function planB(req: GuestAiRequest, deps: SlotDeps): Promise<GuestAiReply> {
+  const server = await import("@/lib/guest-ai-decision.server").catch(() => null);
+  let said = "";
   try {
-    const texts = deps.loadBurst
-      ? await deps.loadBurst(req)
-      : await (async () => {
-          const { loadGuestBurstFor } = await import("@/lib/guest-ai-decision.server");
-          return loadGuestBurstFor(req.conversationId, req.messageId);
-        })();
-    const burst = parseBurstRequests(texts, { strict: true });
-    // M7.5.19 (P0a): consulta (sem reserva) não tem exceção de estadia; a leitura por palavras não abre decisão.
-    const requests = opts.inquiry ? [] : requestsFromBurst(burst);
-    const noRequestHandoff = (): GuestAiReply => {
-      // dúvida operacional (Wi-Fi, portaria, chuveiro…) sem resposta do modelo: nunca emudece o chat. Só cortesia
-      // ("ok", "obrigado") segue em silêncio, como no fluxo normal.
-      const content = texts.filter((t) => (t ?? "").trim());
-      if (!content.length || content.every((t) => isBareAcknowledgment(t) || isAffirmativeStatement(t))) return toHandoff("", undefined, "normal");
-      // consulta (sem reserva) ou pergunta comercial/de datas: nada de frase de SAC no chat; a equipe responde
-      if (opts.inquiry || isCommercialQuestion(content)) return toHandoff("", COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_URGENCY);
-      return toHandoff("", CONTINGENCY_REASON, CONTINGENCY_URGENCY);
-    };
-    if (requests.length === 0) return noRequestHandoff();
-    const input = {
-      conversationId: req.conversationId,
-      triggerMessageId: req.messageId,
-      formalChangeRequests: requests,
-      internalQuestion: null,
-      origin: "fallback_lexical" as const,
-    };
-    const open = deps.openDecision
-      ? await deps.openDecision(input)
-      : await (await import("@/lib/guest-ai-decision.server")).openHumanDecision(input);
-    // M7.5.19 (P0a): a leitura oficial não confirmou o pedido ⇒ trata como sem pedido (nada de cartão inventado)
-    if (!open.opened && open.code === "not_an_exception") return noRequestHandoff();
-    // fallback sem modelo: decisão aberta para a equipe, hóspede sem texto fixo (encaminhamento silencioso)
-    // A3: pedido achado pelo fallback (sem modelo); chegada tardia autônoma tira `other_conditions`
-    const fbKinds = requests.filter((k: string) => !(!open.opened && "code" in open && open.code === "autonomous_late_arrival" && k === "other_conditions"));
-    const fb = (rep: GuestAiReply) => withFormal(rep, fbKinds, ["fallback_sem_modelo", decisionOriginOf(open)], null);
-    if (open.opened) return fb(toHandoff("", open.reason, DECISION_HANDOFF_URGENCY));
-    if (open.code === "same_day_turnover") return fb(toHandoff("", open.reason, "normal"));
-    if (open.code === "pending_exists" || open.code === "exists") return fb(toHandoff("", open.reason, DECISION_HANDOFF_URGENCY));
-    return fb(toHandoff("", undefined, "normal"));
+    const texts = deps.loadBurst ? await deps.loadBurst(req) : ((await server?.loadGuestBurstFor(req.conversationId, req.messageId)) ?? []);
+    said = (await server?.speechForReason(texts)) ?? "";
   } catch {
-    // nem a leitura da rajada deu certo: ainda assim o hóspede não fica sem resposta (consulta ⇒ só a equipe)
-    if (opts.inquiry) return toHandoff("", COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_URGENCY);
-    return toHandoff("", CONTINGENCY_REASON, CONTINGENCY_URGENCY);
+    said = "";
   }
+  const ids = { conversationId: req.conversationId, messageId: req.messageId };
+  try {
+    if (deps.recordPlanB) await deps.recordPlanB(ids);
+    else await server?.recordPlanB(ids);
+  } catch {
+    // o registro nunca impede o encaminhamento
+  }
+  return toHandoff("", said ? `${CONTINGENCY_REASON} Hóspede: "${said}"` : CONTINGENCY_REASON, CONTINGENCY_URGENCY);
 }

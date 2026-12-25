@@ -82,12 +82,12 @@ describe("slot autônomo · projeção da cadeia para o canal", () => {
   it("falha da geração, teto diário, erro: o hóspede recebe o aviso de contingência e a equipe, urgência normal (M7.1, D-M71-3) (caso Gilmar)", async () => {
     for (const r of [stored("generation_failed", {}), { status: "daily_budget_exceeded", suggestionId: "s" }, { status: "skipped", code: "internal_error", detail: null }]) {
       const out = await requestGuestAiReply(REQ, deps({ generate: vi.fn(async () => r), loadBurst: async () => ["Qual a senha do Wi-Fi?"] }));
-      expect(out).toEqual({ reply: "", handoff: true, handoffReason: CONTINGENCY_REASON, handoffUrgency: "normal" });
+      expect(out).toEqual({ reply: "", handoff: true, handoffReason: `${CONTINGENCY_REASON} Hóspede: "Qual a senha do Wi-Fi?"`, handoffUrgency: "normal" });
     }
   });
-  it("falha da geração com mensagem só de cortesia: silêncio e equipe avisada com o motivo padrão", async () => {
+  it("falha da geração com mensagem só de cortesia: a equipe recebe a fala, sem presumir cortesia", async () => {
     const out = await requestGuestAiReply(REQ, deps({ generate: vi.fn(async () => stored("generation_failed", {})), loadBurst: async () => ["Obrigado!"] }));
-    expect(out).toMatchObject({ reply: "", handoff: true, handoffReason: AUTONOMOUS_HANDOFF_REASON, handoffUrgency: "normal" });
+    expect(out).toMatchObject({ reply: "", handoff: true, handoffReason: `${CONTINGENCY_REASON} Hóspede: "Obrigado!"`, handoffUrgency: "normal" });
   });
   it("rajada: mensagem mais nova chegou ⇒ esta fica em silêncio (a mais nova responde)", async () => {
     const d = deps({ generate: vi.fn(async () => ({ status: "skipped", code: "superseded_by_newer_message", detail: null })) });

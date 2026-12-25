@@ -433,12 +433,11 @@ export function stayTimeFact(
   return doubt ? none : { time: null, withinOfficial: true };
 }
 
-// ─────────────────────── Leitura por palavras: chegada tardia (Pilar 4.4) e plano B ───────────────────────
+// ─────────────────────── Leitura por palavras: SÓ para a chegada tardia (Pilar 4.4) ───────────────────────
 
 /**
- * Com a IA respondendo, esta leitura não troca nem veta o tipo que ela declarou: serve só para NÃO abrir cartão quando
- * a chegada é depois do limite e o acesso é autônomo, até a IA declarar a chegada tardia no próprio contrato. Sem a
- * IA (plano B), ela ainda reconhece o pedido para a equipe receber os botões.
+ * Esta leitura não classifica pedido, não troca o tipo da IA e não abre cartão. Serve só para NÃO abrir cartão quando
+ * a chegada é depois do limite e o acesso é autônomo, até a IA declarar a chegada tardia no próprio contrato.
  */
 export interface BurstRequests {
   /** Há pedido de saída tardia / entrada antecipada na leitura? Então não é "só chegada tardia". */
@@ -467,10 +466,9 @@ const EARLY_WORDS = /(mais cedo|antecipad|adiantar|antes d[ao]s?|early check)/;
 /**
  * Leitura de UMA mensagem. Com os horários oficiais (diretiva de 11/11/2026, caso Ary): chegada no horário de check-in
  * ou depois dele NUNCA é entrada antecipada; depois do limite (`officialCheckinMax`) ou na madrugada é chegada tardia;
- * saída até o horário oficial de check-out não é saída tardia. `strict` (plano B, sem modelo) só aceita oração com
- * horário ou pedido explícito de flexibilidade.
+ * saída até o horário oficial de check-out não é saída tardia.
  */
-export function parseExceptionRequests(text: string | null | undefined, opts: { strict?: boolean } & OfficialTimes = {}): BurstRequests {
+export function parseExceptionRequests(text: string | null | undefined, opts: OfficialTimes = {}): BurstRequests {
   const out: BurstRequests = { late: false, early: false, lateArrival: false };
   const cin = minutes(opts.officialCheckin);
   const cinMax = nightMinutes(opts.officialCheckinMax);
@@ -481,7 +479,6 @@ export function parseExceptionRequests(text: string | null | undefined, opts: { 
     if (!isLate && !isEarly) continue;
     const time = clauseTime(c);
     const lateArrivalCue = LATE_ARRIVAL_CUE.test(c);
-    if (opts.strict && !time && !FLEX_CUE.test(c) && !lateArrivalCue) continue;
     // oração com os dois sinais: o verbo mais próximo do início manda (ex.: "para sair às 16h" ⇒ saída)
     const lateAt = isLate ? c.search(LATE_CUE) : Infinity;
     const earlyAt = isEarly ? c.search(EARLY_CUE) : Infinity;
@@ -511,16 +508,7 @@ export function parseExceptionRequests(text: string | null | undefined, opts: { 
 }
 
 /** Junta a leitura das mensagens da rajada. */
-export function parseBurstRequests(messages: ReadonlyArray<string | null | undefined>, opts: { strict?: boolean } & OfficialTimes = {}): BurstRequests {
+export function parseBurstRequests(messages: ReadonlyArray<string | null | undefined>, opts: OfficialTimes = {}): BurstRequests {
   const all = messages.map((m) => parseExceptionRequests(m, opts));
   return { late: all.some((r) => r.late), early: all.some((r) => r.early), lateArrival: all.some((r) => r.lateArrival) };
-}
-
-/** Pedidos achados por palavras, nos códigos de `formalChangeRequests`. SÓ para o plano B (sem modelo). */
-export function requestsFromBurst(b: BurstRequests): string[] {
-  const r: string[] = [];
-  if (b.late) r.push("late_checkout");
-  if (b.early) r.push("early_checkin");
-  if (b.lateArrival && !b.early) r.push("other_conditions"); // recepção tardia = concessão operacional
-  return r;
 }

@@ -9,8 +9,6 @@ const D = "src/lib/guest-ai-decision.ts";
 const L = "src/lib/guest-ai/slot.server.ts";
 const TEST = "src/lib/__tests__/m7519-p0a-guards.test.ts";
 const MUTANTS = [
-  ["M-E plano B ignora opts.inquiry", L, "const requests = opts.inquiry ? [] : requestsFromBurst(burst);", "const requests = requestsFromBurst(burst);"],
-  ["M-G plano B não declara a origem (guarda só no turno principal)", L, "      origin: \"fallback_lexical\" as const,\n", ""],
   ["M-K outro escritor chama a RPC sem passar pelos guardas", { create: "src/lib/zz-m7519-escritor.ts", content: "export const x = 'guest_ai_decision_open';\n" }],
 ];
 let survived = 0;

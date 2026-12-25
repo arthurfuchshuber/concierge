@@ -113,49 +113,27 @@ describe("openHumanDecision · rajada", () => {
   });
 });
 
-describe("slot · fallback determinístico (sem modelo)", () => {
+describe("slot · plano B (sem modelo)", () => {
   const base = (over: Record<string, unknown> = {}) => ({
     env: { GUEST_AI_AUTONOMOUS: "on" },
     validate: async () => ({ propertyId: "p1" }),
     humanActive: async () => false,
     pendingDecision: async () => false,
     loadBurst: async () => [M1, M2],
+    recordPlanB: async () => {},
     ...over,
   });
 
-  it("geração que trava ⇒ em até o teto abre a decisão para a equipe; sem texto fixo ao hóspede (diretiva 11/11/2026)", async () => {
+  it("geração que trava ou falha ⇒ nenhum cartão, nenhum texto ao hóspede, a fala vai à equipe (M7.5.30)", async () => {
     expect(GENERATION_FALLBACK_MS).toBeLessThanOrEqual(30_000);
-    const openDecision = vi.fn(async () => ({ opened: true, reason: "Decisão pendente · pedido de exceção" }));
-    const r = await requestGuestAiReply(
-      REQ,
-      base({ generate: () => new Promise(() => {}), generationTimeoutMs: 20, openDecision }) as never,
-    );
-    expect(openDecision).toHaveBeenCalledWith(expect.objectContaining({ formalChangeRequests: ["late_checkout", "early_checkin"] }));
-    expect({ ...r, formalChange: undefined }).toEqual({ reply: "", handoff: true, handoffReason: "Decisão pendente · pedido de exceção", handoffUrgency: "high" });  // A3: rastro conferido no oráculo m7572-a3
-  });
-  it("geração que falha (erro/resultado inválido) ⇒ mesmo fallback", async () => {
-    for (const generate of [async () => { throw new Error("gateway"); }, async () => ({ status: "failed" })]) {
-      const openDecision = vi.fn(async () => ({ opened: true, reason: "Decisão pendente · x" }));
-      const r = await requestGuestAiReply(REQ, base({ generate, openDecision }) as never);
-      expect(openDecision).toHaveBeenCalledTimes(1);
-      expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "high" });
+    for (const generate of [() => new Promise(() => {}), async () => { throw new Error("gateway"); }, async () => ({ status: "failed" })]) {
+      const openDecision = vi.fn();
+      const r = await requestGuestAiReply(REQ, base({ generate, generationTimeoutMs: 20, openDecision }) as never);
+      expect(openDecision).not.toHaveBeenCalled();
+      expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "normal" });
+      expect(r?.handoffReason).toContain(M1);
+      expect(r?.formalChange).toBeUndefined();
     }
-  });
-  it("sem pedido de exceção na mensagem ⇒ sem decisão; encaminhamento silencioso e equipe com urgência normal (M7.1, D-M71-3) (caso Gilmar)", async () => {
-    const openDecision = vi.fn();
-    const r = await requestGuestAiReply(
-      REQ,
-      base({ generate: async () => ({ status: "failed" }), loadBurst: async () => ["Qual o horário do check-in?"], openDecision }) as never,
-    );
-    expect(openDecision).not.toHaveBeenCalled();
-    expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "normal" });
-  });
-  it("já há decisão aberta: o fallback não duplica nem fala de novo", async () => {
-    const r = await requestGuestAiReply(
-      REQ,
-      base({ generate: async () => ({ status: "failed" }), openDecision: async () => ({ opened: false, code: "pending_exists", reason: "Decisão pendente · x" }) }) as never,
-    );
-    expect(r).toMatchObject({ reply: "", handoff: true });
   });
 });
 

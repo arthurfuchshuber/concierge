@@ -31,7 +31,7 @@ describe("dúvida operacional com o modelo fora do ar", () => {
     const r = await requestGuestAiReply(REQ, deps({ generate: hang, loadBurst: async () => ["Porém não consigo acesso a senha wifi"], openDecision }) as never);
     expect(openDecision).not.toHaveBeenCalled();
     expect(r?.reply).toBe("");
-    expect(r).toEqual({ reply: "", handoff: true, handoffReason: CONTINGENCY_REASON, handoffUrgency: "normal" });
+    expect(r).toEqual({ reply: "", handoff: true, handoffReason: `${CONTINGENCY_REASON} Hóspede: "Porém não consigo acesso a senha wifi"`, handoffUrgency: "normal" });
   });
   it("geração que falha (erro ou resultado inválido) ⇒ mesmo encaminhamento silencioso", async () => {
     for (const generate of [async () => { throw new Error("gateway"); }, async () => ({ status: "failed" })]) {
@@ -43,9 +43,19 @@ describe("dúvida operacional com o modelo fora do ar", () => {
     const r = await requestGuestAiReply(REQ, deps({ generate: hang, loadBurst: async () => { throw new Error("db"); } }) as never);
     expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "normal" });
   });
-  it("só cortesia ('ok, obrigado') ⇒ silêncio como no fluxo normal, só a equipe é avisada", async () => {
+  it("'ok, obrigado' ⇒ nada é presumido: a equipe recebe a fala (M7.5.30)", async () => {
     const r = await requestGuestAiReply(REQ, deps({ generate: hang, loadBurst: async () => ["Ok, obrigado!"] }) as never);
     expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "normal" });
+  });
+  it("fala com senha fica só na conversa: o motivo do chamado sai sem ela (M7.5.30)", async () => {
+    const r = await requestGuestAiReply(REQ, deps({ generate: hang, loadBurst: async () => ["A senha da porta é 4827, mas não abre"] }) as never);
+    expect(r).toEqual({ reply: "", handoff: true, handoffReason: CONTINGENCY_REASON, handoffUrgency: "normal" });
+  });
+  it("registra o plano B, e a falha do registro não impede o aviso à equipe (M7.5.30)", async () => {
+    const recordPlanB = vi.fn(async () => { throw new Error("db"); });
+    const r = await requestGuestAiReply(REQ, deps({ generate: hang, loadBurst: async () => ["O chuveiro não esquenta"], recordPlanB }) as never);
+    expect(recordPlanB).toHaveBeenCalledWith({ conversationId: "c1", messageId: "m1" });
+    expect(r).toMatchObject({ reply: "", handoff: true });
   });
   it("nenhum texto pré-fabricado de atendimento chega ao hóspede em contingência (auditoria 14/11/2026)", async () => {
     for (const burst of [["Porém não consigo acesso a senha wifi"], ["O chuveiro não esquenta"], ["Qual o horário do check-in?"]]) {

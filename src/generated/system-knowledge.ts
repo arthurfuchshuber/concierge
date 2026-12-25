@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T00:46:26.082Z";
+export const GENERATED_AT = "2026-12-25T00:52:17.549Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1386,10 +1386,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:BurstRequests",
     "kind": "rule",
     "title": "Regra — BurstRequests",
-    "content": "Com a IA respondendo, esta leitura não troca nem veta o tipo que ela declarou: serve só para NÃO abrir cartão quando\na chegada é depois do limite e o acesso é autônomo, até a IA declarar a chegada tardia no próprio contrato. Sem a\nIA (plano B), ela ainda reconhece o pedido para a equipe receber os botões.",
+    "content": "Esta leitura não classifica pedido, não troca o tipo da IA e não abre cartão. Serve só para NÃO abrir cartão quando\na chegada é depois do limite e o acesso é autônomo, até a IA declarar a chegada tardia no próprio contrato.",
     "source_path": "src/lib/guest-ai-decision.ts",
     "audience": [],
-    "content_hash": "ba872e8c207aa5060910bec0febfdf50"
+    "content_hash": "e48e7705608812c15a83bd6ae030e1d2"
   },
   {
     "doc_key": "rule:calculatePropertyActivationCharge",
@@ -2011,15 +2011,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/arrival-sorting.ts",
     "audience": [],
     "content_hash": "7bb57d8ce7d452ae85a0bb5a3783d3ff"
-  },
-  {
-    "doc_key": "rule:COMMERCIAL_QUESTION",
-    "kind": "rule",
-    "title": "Regra — COMMERCIAL_QUESTION",
-    "content": "Pergunta comercial ou de disponibilidade (datas, vaga, valor, reserva, mínimo de noites): numa falha técnica NÃO\nrecebe o aviso de contingência (soa como SAC e não responde nada a quem quer reservar). Vai só para a equipe,\ncom urgência alta (diretiva de 12/11/2026, caso Tais).",
-    "source_path": "src/lib/guest-ai/slot.server.ts",
-    "audience": [],
-    "content_hash": "1cbdf7c6b13de04c3fe10196f81dfad6"
   },
   {
     "doc_key": "rule:COMMITMENT_AUTHORIZATION",
@@ -3627,10 +3618,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:GENERATION_FALLBACK_MS",
     "kind": "rule",
     "title": "Regra — GENERATION_FALLBACK_MS",
-    "content": "Teto da cadeia do modelo no turno autônomo (30 s, decisão do titular de 10/11/2026; antes 25 s por engano, abaixo do que ele havia definido). O normal leva 5–10 s; acima disso o turno não pode ficar mudo: cai\nno fallback determinístico (decisão com botões + resposta com os horários oficiais). A Gateway também corta em 30 s.",
+    "content": "Teto da cadeia do modelo no turno autônomo (30 s, decisão do titular de 10/11/2026; antes 25 s por engano, abaixo do que ele havia definido). O normal leva 5–10 s; acima disso o turno não pode ficar mudo: cai\nno plano B (a equipe recebe a fala do hóspede). A Gateway também corta em 30 s.",
     "source_path": "src/lib/guest-ai/slot.server.ts",
     "audience": [],
-    "content_hash": "65287f0aef400fb33995b3e793d6bca4"
+    "content_hash": "60f112a483374382d9900611dc12172e"
   },
   {
     "doc_key": "rule:geoCandidateMatches",
@@ -5913,10 +5904,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:parseExceptionRequests",
     "kind": "rule",
     "title": "Regra — parseExceptionRequests",
-    "content": "Leitura de UMA mensagem. Com os horários oficiais (diretiva de 11/11/2026, caso Ary): chegada no horário de check-in\nou depois dele NUNCA é entrada antecipada; depois do limite (`officialCheckinMax`) ou na madrugada é chegada tardia;\nsaída até o horário oficial de check-out não é saída tardia. `strict` (plano B, sem modelo) só aceita oração com\nhorário ou pedido explícito de flexibilidade.",
+    "content": "Leitura de UMA mensagem. Com os horários oficiais (diretiva de 11/11/2026, caso Ary): chegada no horário de check-in\nou depois dele NUNCA é entrada antecipada; depois do limite (`officialCheckinMax`) ou na madrugada é chegada tardia;\nsaída até o horário oficial de check-out não é saída tardia.",
     "source_path": "src/lib/guest-ai-decision.ts",
     "audience": [],
-    "content_hash": "90ffe8b546af6d803ae58f4406e1655c"
+    "content_hash": "b8aa19c796299205defeab28b5e70984"
   },
   {
     "doc_key": "rule:parseGetEarliestCleaningDate",
@@ -6385,6 +6376,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guide-tags.ts",
     "audience": [],
     "content_hash": "088b00912764b5c4b0d1814f30834749"
+  },
+  {
+    "doc_key": "rule:planB",
+    "kind": "rule",
+    "title": "Regra — planB",
+    "content": "PLANO B (M7.5.30, 25/12/2026): o modelo não respondeu (prazo, erro, resultado inválido). Sem IA não há julgamento:\nnada é classificado por palavras, nenhum cartão é aberto, cortesia não é presumida e o hóspede não recebe texto\nautomático. A equipe recebe a fala original e um motivo técnico neutro. Nunca lança.",
+    "source_path": "src/lib/guest-ai/slot.server.ts",
+    "audience": [],
+    "content_hash": "730702f89718dabcf00faede5a054f94"
   },
   {
     "doc_key": "rule:planBlockMerge",
@@ -8637,6 +8637,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "032781224dd2b24f70ab8abfdcd18970"
   },
   {
+    "doc_key": "rule:speechForReason",
+    "kind": "rule",
+    "title": "Regra — speechForReason",
+    "content": "Fala do hóspede para o motivo do chamado. O motivo aparece em lista e notificação: fala com cara de senha fica só\nna conversa (devolve vazio). Nunca lança.",
+    "source_path": "src/lib/guest-ai-decision.server.ts",
+    "audience": [],
+    "content_hash": "d7637b6b679152db3b1389fbdac4aeab"
+  },
+  {
     "doc_key": "rule:splitListingTitle",
     "kind": "rule",
     "title": "Regra — splitListingTitle",
@@ -10833,16 +10842,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0cf2f061232dd443df05df1055a308ab"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4221",
-    "kind": "rule",
-    "title": "Regra em guest-ai-decision.server.ts",
-    "content": "M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre\ncartão se a leitura COM os horários oficiais do imóvel também achar o pedido.",
-    "source_path": "src/lib/guest-ai-decision.server.ts",
-    "audience": [],
-    "content_hash": "76ddc8450054e4c0aa199f87a5e2e2a7"
-  },
-  {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4889",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4639",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md\nPilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.",
@@ -11913,7 +11913,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2245",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2073",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.7.2 A3: só dado estruturado para o rastro do canal (tipos formais finais e origens que contribuíram).\nPresente só em encaminhamento com tipos formais. Não muda texto, motivo, urgência nem decisão.",
@@ -11922,7 +11922,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "13ab8bc44c7c075a8e33ce4d64154650"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2549",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2377",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.22: resposta simples a uma nota sem pergunta nem pedido, escrita sem reserva vinculada. O canal reconfere a\nreserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.",
@@ -11931,16 +11931,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:28544",
-    "kind": "rule",
-    "title": "Regra em slot.server.ts",
-    "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
-    "source_path": "src/lib/guest-ai/slot.server.ts",
-    "audience": [],
-    "content_hash": "2601af9e7d226e4e790ac066a8a53374"
-  },
-  {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:8769",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:8710",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é\nconsultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.",

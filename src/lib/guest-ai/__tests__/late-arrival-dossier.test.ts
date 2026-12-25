@@ -104,11 +104,12 @@ describe("slot: só o texto validado do modelo; nunca texto fixo", () => {
     expect({ ...r, formalChange: undefined }).toEqual({ reply: ARY_REPLY, handoff: true, handoffReason: "Decisão pendente · concessão", handoffUrgency: "high" });  // A3: rastro conferido no oráculo m7572-a3
     expect(r?.reply).not.toMatch(/não se preocupe|pode vir com calma|sem problema|limpeza/i);
   });
-  it("geração travada (o que aconteceu com o Ary): cartão para a equipe e NENHUM texto ao hóspede", async () => {
-    const openDecision = vi.fn(async () => ({ opened: true, reason: "Decisão pendente · concessão" }));
-    const r = await requestGuestAiReply(REQ, deps({ generate: () => new Promise(() => {}), generationTimeoutMs: 20, loadBurst: async () => [ARY], openDecision }) as never);
-    expect(openDecision).toHaveBeenCalledWith(expect.objectContaining({ formalChangeRequests: ["other_conditions"] }));
-    expect({ ...r, formalChange: undefined }).toEqual({ reply: "", handoff: true, handoffReason: "Decisão pendente · concessão", handoffUrgency: "high" });  // A3: rastro conferido no oráculo m7572-a3
+  it("geração travada (o que aconteceu com o Ary): a fala vai à equipe, sem cartão e sem texto ao hóspede (M7.5.30)", async () => {
+    const openDecision = vi.fn();
+    const r = await requestGuestAiReply(REQ, deps({ generate: () => new Promise(() => {}), generationTimeoutMs: 20, loadBurst: async () => [ARY], openDecision, recordPlanB: async () => {} }) as never);
+    expect(openDecision).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "normal" });
+    expect(r?.handoffReason).toContain("iremos chegar após as 23");
   });
 });
 

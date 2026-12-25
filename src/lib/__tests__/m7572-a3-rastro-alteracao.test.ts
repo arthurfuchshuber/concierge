@@ -85,17 +85,19 @@ describe("A3 · elegibilidade e origens no slot", () => {
     const r = await slot({ text: "Vou verificar com a equipe.", formalChangeRequests: ["late_checkout"] }, { opened: true, reason: "x" });
     expect(r?.formalChange?.origins).toEqual(["modelo", "decisao_1_clique", "slot_4b"]);
   });
-  it("O10 fallback sem modelo acha o pedido ⇒ fallback_sem_modelo, sem modelo", async () => {
+  it("O10 plano B (sem modelo) não classifica ⇒ sem tipos e sem rastro formal (M7.5.30)", async () => {
+    const openDecision = vi.fn();
     const deps = {
       ...slotDeps({}),
       generate: async () => null,
       loadBurst: async () => ["posso sair às 15h no dia do checkout?"],
-      openDecision: async () => ({ opened: true, reason: "Late checkout" }),
+      recordPlanB: async () => {},
+      openDecision,
     };
     const r = await requestGuestAiReply(REQ, deps as never);
-    expect(r?.formalChange?.origins).toEqual(["fallback_sem_modelo", "decisao_1_clique"]);
-    expect(r?.formalChange?.origins).not.toContain("modelo");
-    expect(r?.formalChange?.turnId).toBeNull();
+    expect(r).toMatchObject({ reply: "", handoff: true });
+    expect(r?.formalChange).toBeUndefined();
+    expect(openDecision).not.toHaveBeenCalled();
   });
   it("O28 o rastro não muda texto, motivo nem urgência", async () => {
     const r = await slot({ text: "Recebi.", formalChangeRequests: ["dates"], handoffUrgency: "high", internalQuestion: "Datas" });

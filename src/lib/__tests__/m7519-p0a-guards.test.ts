@@ -141,38 +141,21 @@ describe("P0a · plano B (sem modelo)", () => {
       humanActive: async () => false,
       pendingDecision: async () => false,
       loadBurst: async () => texts,
+      recordPlanB: async () => {},
       generate: async () => ({ status: "failed" }),
       openDecision,
     } as never);
     return { r, openDecision, calls: f.calls };
   };
-  it("G9 consulta: nunca chama a abertura; encaminha sem cartão", async () => {
-    const x = await run(["Eu faço o checkout até às 10h?", "Posso sair às 14h?"], null);
-    expect(x.openDecision).not.toHaveBeenCalled();
-    expect(x.calls.some((c) => c.fn === "guest_ai_decision_open")).toBe(false);
-    expect(x.r).toMatchObject({ reply: "", handoff: true });
-  });
-  it("G10 com reserva e a leitura oficial confirma ⇒ abre", async () => {
-    const x = await run(["Consigo sair às 14h?"], "r1");
-    expect(x.openDecision).toHaveBeenCalledWith(expect.objectContaining({ origin: "fallback_lexical" }));
-    expect(x.calls.some((c) => c.fn === "guest_ai_decision_open")).toBe(true);
-    expect(x.r).toMatchObject({ handoff: true, handoffUrgency: "high" });
-  });
-  it("G11 com reserva e a leitura oficial NÃO confirma ⇒ não abre", async () => {
-    for (const t of ["O check-in é às 15h?", "Qual horário de saída, 10h?", "Vamos chegar às 18h"]) {
-      const x = await run([t], "r1");
-      expect(x.calls.some((c) => c.fn === "guest_ai_decision_open"), t).toBe(false);
-      expect(x.r).toMatchObject({ reply: "", handoff: true });
-      expect((x.r as { handoffUrgency?: string }).handoffUrgency).not.toBe("high");
-    }
-  });
-  it("G11b com reserva: 'chegar mais tarde' sem horário, limite do imóvel conhecido ⇒ a leitura oficial não confirma ⇒ não abre", async () => {
-    const x = await run(["Vamos chegar mais tarde"], "r1", "22:00");
-    expect(x.calls.some((c) => c.fn === "guest_ai_decision_open")).toBe(false);
-  });
-  it("chegada tardia pelo plano B com reserva segue como antes (concessão)", async () => {
-    const x = await run(["Vamos chegar depois das 23h"], "r1");
-    expect(x.calls.some((c) => c.fn === "guest_ai_decision_open")).toBe(true);
+  it("G9/G10/G11 (revistos pela M7.5.30): com ou sem reserva, o plano B nunca abre cartão; a fala vai à equipe", async () => {
+    for (const reservation of [null, "r1"])
+      for (const t of ["Posso sair às 14h?", "O check-in é às 15h?", "Vamos chegar depois das 23h", "Vamos chegar mais tarde"]) {
+        const x = await run([t], reservation, "22:00");
+        expect(x.openDecision, t).not.toHaveBeenCalled();
+        expect(x.calls, t).toEqual([]);
+        expect(x.r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "normal" });
+        expect(x.r?.handoffReason).toContain(t);
+      }
   });
 });
 
