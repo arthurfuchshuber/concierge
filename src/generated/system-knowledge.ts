@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T15:31:02.378Z";
+export const GENERATED_AT = "2026-12-25T15:40:36.734Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -10167,7 +10167,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0aae97a954ade1f5f04b93a380f9881c"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:10936",
+    "doc_key": "rule:src/lib/assistant-types.ts:11054",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "Conversa a que a mensagem pertence — a interface usa para desenhar a\ndivisória de \"nova conversa\" no histórico contínuo. Só vem do histórico\ngravado; mensagens recém-criadas na tela não precisam dele.",
@@ -10176,7 +10176,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "322fda48734505a60f8aa0baac338d0f"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:11254",
+    "doc_key": "rule:src/lib/assistant-types.ts:11372",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "Só em pergunta sem resposta gravada (M7.2 7.2.1): `running` = o turno ainda pode estar rodando;\n`interrupted` = passou do prazo sem gravar o fim (processo encerrado). Lido, nunca gravado.",
@@ -10185,7 +10185,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e11f342e2bc853dc90d8b0ca8d42420"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:11536",
+    "doc_key": "rule:src/lib/assistant-types.ts:11654",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "O que foi EXECUTADO neste turno, em uma linha (\"Criar em 9 imóveis\").\n\nPedido explícito (09/09/2026): o histórico guarda \"todas as decisões\".\nO cartão de confirmação é objeto de tela — some ao confirmar e não deixa\nrastro. Isto é o rastro: fica gravado como mensagem e sobrevive a\nrecarregar, inclusive quando a confirmação automática está ligada e\ncartão nenhum chega a aparecer.",
@@ -10194,7 +10194,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0609b0237b4cc6e11e79f334a5777c85"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:11997",
+    "doc_key": "rule:src/lib/assistant-types.ts:12115",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "A tela apontada pela resposta vira link dentro do próprio texto\n(07/09/2026) — não há mais um campo separado nem um chip embaixo da\nmensagem repetindo o mesmo caminho.",
@@ -10203,7 +10203,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea6e0dd752ab44bafbf64ca31f3132f"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:12305",
+    "doc_key": "rule:src/lib/assistant-types.ts:12423",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "Id gravado da PERGUNTA (14/12/2026). A pergunta entra em `assistant_messages` assim que o turno começa;\na tela troca o id provisório da bolha por este, e o histórico relido nunca mostra a mesma pergunta duas vezes.",
@@ -10212,7 +10212,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d7b1d42d576c3ed19a4a94f469a0aa4b"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:12575",
+    "doc_key": "rule:src/lib/assistant-types.ts:12693",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "A pessoa dispensou o cartão de confirmação (`profiles.assistant_auto_\nconfirm`). Com `true`, a interface executa a `pendingAction` na hora, em\nvez de esperar o clique.\n\nPedido explícito (09/09/2026): \"se o usuário pedir 'dispense a\nconfirmação', então ela tem que acatar e manter isso memorizado para\naquele usuário específico\".\n\nVem no envelope da resposta, e não de uma query separada, porque a\npreferência pode ter mudado NESTA mensagem — a IA tem uma ferramenta para\nligá-la, e o valor que interessa é o de depois da conversa.\n\nA autonomia é sobre o CLIQUE, não sobre permissão: a gravação continua\npassando pela mesma server function e pelo mesmo RLS da tela.",
