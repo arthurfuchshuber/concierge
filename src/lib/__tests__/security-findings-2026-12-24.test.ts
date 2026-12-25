@@ -1,17 +1,21 @@
 /**
  * Achados do scanner de 24/12/2026: Pix só sai para a chave do cadastro de quem recebe (BTG e Asaas), a chave é salva na
- * ficha, a homologação do BTG nunca alcança a produção e a demonstração da landing não corta. Banco em memória, `fetch` simulado.
+ * ficha, a homologação do BTG nunca alcança a produção e a demonstração da landing não corta. Desde 25/12/2026 também:
+ * contrato do ClickSign só para o contato da ficha, dica do dia sem revelar o plano do anfitrião e tradução só para o
+ * hóspede com conversa naquele guia. Banco em memória, `fetch` simulado.
  */
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown>;
-const h = vi.hoisted(() => ({ tables: {} as Record<string, Array<Record<string, unknown>>>, calls: [] as Array<{ method: string; url: string; body: Record<string, unknown> | undefined }> }));
+const h = vi.hoisted(() => ({ tables: {} as Record<string, Array<Record<string, unknown>>>, calls: [] as Array<{ method: string; url: string; body: Record<string, unknown> | undefined }>, model: vi.fn() }));
 
 vi.mock("@tanstack/react-start", () => {
   const chain = { middleware: () => chain, inputValidator: () => chain, handler: (fn: unknown) => fn };
   return { createServerFn: () => chain, createServerOnlyFn: <T,>(fn: T) => fn, createMiddleware: () => ({ server: () => ({}) }) };
 });
+vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("https://app.test/"), getRequestIP: () => "203.0.113.7" }));
+vi.mock("@/lib/ai-cost/metered-fetch.server", () => ({ AI_GATEWAY_BASE_URL: "https://ia.test", meteredFetch: h.model }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/permissions/permission.enforce.server", () => ({ enforce: async () => undefined }));
 vi.mock("@/lib/account-scope.server", () => ({ resolveAuthorizedAccountOwnerId: async (_db: unknown, userId: string) => userId }));
@@ -29,6 +33,9 @@ vi.mock("@/integrations/supabase/client.server", () => {
     const q: Row = {
       select: () => q, order: () => q, limit: () => q,
       eq: (c: string, v: unknown) => { filters.push((r) => r[c] === v); return q; },
+      neq: (c: string, v: unknown) => { filters.push((r) => r[c] !== v); return q; },
+      delete: () => { write = () => { const gone = rows.filter((r) => filters.every((f) => f(r))); h.tables[table] = rows.filter((r) => !gone.includes(r)); return gone; }; return q; },
+      upsert: (v: Row) => { write = () => { rows.push(v); return [v]; }; return q; },
       in: (c: string, v: unknown[]) => { filters.push((r) => v.includes(r[c])); return q; },
       insert: (v: Row) => { write = () => { const row = { id: "novo", created_at: new Date().toISOString(), ...v }; rows.push(row); return [row]; }; return q; },
       update: (v: Row) => { write = () => rows.filter((r) => filters.every((f) => f(r))).map((r) => Object.assign(r, v)); return q; },
@@ -45,6 +52,11 @@ const asaas = await import("@/lib/asaas.functions");
 const btg = await import("@/lib/btg.functions");
 const btgServer = await import("@/lib/btg.server");
 const stakeholders = await import("@/lib/stakeholders.functions");
+const contracts = await import("@/lib/clicksign-contracts.functions");
+const { getDailyTip } = await import("@/lib/daily-tip.functions");
+const { translateMessage } = await import("@/lib/translate.functions");
+const { signGuestPass } = await import("@/lib/guest-pass.server");
+const { __resetPublicRateForTests } = await import("@/lib/public-rate-limit.server");
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
 const PARTY = "33333333-3333-4333-8333-333333333333";
@@ -157,6 +169,149 @@ describe("BTG: homologação separada da produção", () => {
 
 it("landing: a demonstração não tem largura rígida", () => {
   const css = readFileSync("src/components/landing/hero-clip.css", "utf8");
-  expect(css).toMatch(/\.kvid\{[^}]*max-width:100%/);
+  expect(css).toMatch(/\.kvid\{[^}]*width:100%;max-width:1120px;height:auto;aspect-ratio:1120\/700/);
+  expect(css).toMatch(/@media \(max-width:1240px\)\{\s*\[data-clip-play\]\{container-type:inline-size\}/);
   expect(readFileSync("src/components/landing/LandingDesktop.tsx", "utf8")).not.toMatch(/\bwidth: "1120px"/);
+});
+
+describe("ClickSign: contrato só para o contato da ficha", () => {
+  const KEY = "55555555-5555-4555-8555-555555555555";
+  const SIGNER = "66666666-6666-4666-8666-666666666666";
+  const STRANGER = "77777777-7777-4777-8777-777777777777";
+  const REFUSED = "O contrato só pode ser enviado para o e-mail ou telefone cadastrado na ficha deste proprietário/prestador.";
+  const person = (email: string, phone_number = "") => ({ name: "Maria Silva", email, phone_number });
+  const send = (signers: Row[], over: Row = {}) =>
+    contracts.runUploadAndSendClicksignDocument(
+      contracts.parseUploadAndSendClicksignDocument({
+        requestId: REQ, fileName: "Contrato.pdf", pdfBase64: Buffer.from("%PDF-1.4 teste").toString("base64"), stakeholderType: "provider", stakeholderId: PARTY,
+        deadlineAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), signers, ...over,
+      }),
+      ctx,
+    );
+  let live: Row[] = [];
+  beforeEach(() => {
+    h.tables["host_integration_credentials"]!.push({ owner_id: OWNER, provider: "clicksign", api_token_encrypted: "chave-cs" });
+    Object.assign(party(), { email: " Maria@Exemplo.com ", phone: "+55 (45) 98888-7777" });
+    h.tables["property_owners"] = [{ id: PARTY, account_owner_id: OWNER, name: "João", email: "joao@exemplo.com", phone: null }];
+    live = [];
+    vi.stubGlobal("fetch", async (url: string, init: { method: string; body?: string }) => {
+      h.calls.push({ method: init.method, url, body: init.body ? JSON.parse(init.body) : undefined });
+      const body = url.includes("/signers") ? { signer: { key: SIGNER } } : url.includes("/lists") ? { list: { request_signature_key: "rk" } } : { document: { key: KEY, status: "running", signers: live } };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+  });
+
+  it.each([
+    ["contato diferente", { }, [person("golpe@exemplo.com", "11911112222")]],
+    ["ficha sem e-mail e sem telefone", { email: null, phone: null }, [person("golpe@exemplo.com")]],
+    ["ficha com contato em branco", { email: " ", phone: "" }, [person("golpe@exemplo.com")]],
+  ])("recusa %s sem gravar nem chamar o ClickSign", async (_n, saved, signers) => {
+    Object.assign(party(), saved);
+    await expect(send(signers)).rejects.toThrow(REFUSED);
+    expect(h.tables["clicksign_documents"] ?? []).toHaveLength(0);
+    expect(h.calls).toHaveLength(0);
+  });
+  it("não aceita o contato de outra ficha", async () => {
+    await expect(send([person("maria@exemplo.com")], { stakeholderType: "owner" })).rejects.toThrow(REFUSED);
+    await expect(send([person("joao@exemplo.com")])).rejects.toThrow(REFUSED);
+    expect(h.calls).toHaveLength(0);
+  });
+  it.each([
+    ["e-mail igual", "provider", [person("MARIA@exemplo.com")]],
+    ["telefone igual", "provider", [person("outro@exemplo.com", "(45) 98888-7777")]],
+    ["e-mail igual ao do proprietário", "owner", [person("joao@exemplo.com")]],
+    ["a pessoa da ficha junto de uma testemunha", "provider", [{ ...person("testemunha@exemplo.com"), sign_as: "witness" }, person("maria@exemplo.com")]],
+  ])("envia com %s", async (_n, stakeholderType, signers) => {
+    expect(await send(signers, { stakeholderType })).toMatchObject({ status: "running", notNotified: [] });
+    expect(posts().filter((c) => c.url.includes("/notifications"))).toHaveLength(signers.length);
+  });
+  it("limita a mensagem a 300 caracteres, sem contar espaços nas pontas", async () => {
+    expect(() => send([person("maria@exemplo.com")], { message: "a".repeat(301) })).toThrow("300 caracteres");
+    expect(() => contracts.parseResendClicksignNotification({ id: REQ, signerKey: SIGNER, message: "a".repeat(301) })).toThrow("300 caracteres");
+    await send([person("maria@exemplo.com")], { message: `  ${"a".repeat(300)}  ` });
+    expect(posts().find((c) => c.url.includes("/notifications"))!.body!["message"]).toBe("a".repeat(300));
+  });
+  it("reenvia só a quem está no contrato guardado, e só na conta dona", async () => {
+    await send([person("maria@exemplo.com")]);
+    h.calls.length = 0;
+    live = [{ key: SIGNER, name: "Maria Silva", email: "maria@exemplo.com" }, { key: STRANGER, name: "Outra Pessoa", email: "golpe@exemplo.com", request_signature_key: "rk2" }];
+    const resend = (signerKey: string, who = ctx) => contracts.runResendClicksignNotification(contracts.parseResendClicksignNotification({ id: REQ, signerKey }), who);
+    await expect(resend(STRANGER)).rejects.toThrow("Signatário não encontrado neste contrato.");
+    await expect(resend(SIGNER, { userId: PARTY, supabase: supabaseAdmin } as never)).rejects.toThrow("Contrato não encontrado.");
+    expect(posts()).toHaveLength(0);
+    const seen = await contracts.runGetClicksignContract({ id: REQ }, ctx);
+    expect(seen.signers.map((s) => s.canResend)).toEqual([true, false]);
+    expect(await resend(SIGNER)).toEqual({ ok: true, channel: "email" });
+    expect(posts()).toHaveLength(1);
+  });
+});
+
+describe("Guia do hóspede: dica do dia e tradução", () => {
+  const PROP = "88888888-8888-4888-8888-888888888888";
+  const pass = (verified = true) => signGuestPass(`guide:${PROP}`, "Ana", 1, verified);
+  const tip = (over: Row = {}) => (getDailyTip as unknown as (a: unknown) => Promise<Row | null>)({ data: { propertyId: PROP, lang: "pt", pass: pass(), ...over } });
+  const answer = (content: string) => ({ res: new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 }) });
+  beforeEach(() => {
+    vi.stubEnv("GUEST_PASS_SECRET", "segredo-de-teste");
+    vi.stubEnv("LOVABLE_API_KEY", "chave-ia");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Um dia por teste: os tetos diários ficam na memória do módulo.
+    day += 86_400_000;
+    vi.setSystemTime(day);
+    __resetPublicRateForTests();
+    h.model.mockReset();
+    h.tables["properties"] = [{ id: PROP, slug: "casa", published: true, name: "Casa", city: "Curitiba", country: "Brasil", lat: null, lng: null, owner_id: OWNER }];
+    h.tables["subscriptions"] = [{ id: "s", user_id: OWNER, status: "active", billing_paused: false }];
+    return () => void vi.useRealTimers();
+  });
+  let day = Date.parse("2027-02-01T15:00:00Z");
+
+  it.each([["sem assinatura", []], ["cancelada", [{ user_id: OWNER, status: "canceled", billing_paused: false }]], ["pausada", [{ user_id: OWNER, status: "active", billing_paused: true }]]])(
+    "%s: entrega a dica da cidade, sem IA e sem guardar no dia",
+    async (_n, subs) => {
+      h.tables["subscriptions"] = subs;
+      expect(await tip()).toEqual({ greeting: "Olá!", title: "Um bom dia para explorar", body: "Aproveite o dia para explorar os pontos turísticos e a gastronomia local de Curitiba!", weather: null });
+      expect((await tip({ lang: "en" }))!["body"]).toContain("in Curitiba");
+      expect(h.model).not.toHaveBeenCalled();
+      expect(h.tables["property_daily_tips"] ?? []).toHaveLength(0);
+    },
+  );
+  it("com assinatura, falha da IA ou teto do dia dão a mesma resposta de quem não tem assinatura", async () => {
+    h.model.mockRejectedValue(new Error("fora do ar"));
+    const failed = await tip();
+    const capped = await tip();
+    expect(h.model).toHaveBeenCalledTimes(1);
+    h.tables["subscriptions"] = [];
+    const unsubscribed = await tip();
+    expect(failed).toEqual(unsubscribed);
+    expect(capped).toEqual(unsubscribed);
+  });
+  it("com assinatura, gera pela IA e guarda; sem passe do guia não responde nada", async () => {
+    h.model.mockResolvedValue(answer(JSON.stringify({ greeting: "Boa tarde!", title: "Sol", body: "Passeie." })));
+    expect(await tip()).toMatchObject({ body: "Passeie." });
+    expect(h.tables["property_daily_tips"]).toHaveLength(1);
+    expect(await tip({ pass: null })).toBeNull();
+  });
+
+  const translate = (guest: Row | null) => (translateMessage as unknown as (a: unknown) => Promise<Row>)({ data: { text: "Olá", targetLang: "en", guest } });
+  it("traduz só com conversa daquela sessão naquele imóvel publicado, e no máximo 15 por hora", async () => {
+    h.model.mockImplementation(async () => answer("Hello"));
+    const chat = { id: "c", property_id: PROP, guest_session_id: "sessao-ana" };
+    const guest = { slug: "casa", sessionId: "sessao-ana", pass: pass() };
+    const refused = (g: Row | null) => expect(translate(g)).rejects.toThrow("Tradução indisponível para esta sessão.");
+    await refused(guest);
+    h.tables["property_chat_conversations"] = [{ ...chat, property_id: "outro-imovel" }];
+    await refused(guest);
+    h.tables["property_chat_conversations"] = [chat];
+    await refused(null);
+    await refused({ ...guest, sessionId: "sessao-outra" });
+    await refused({ ...guest, pass: pass(false) });
+    h.tables["properties"]![0]!["published"] = false;
+    await refused(guest);
+    expect(h.model).not.toHaveBeenCalled();
+    h.tables["properties"]![0]!["published"] = true;
+    for (let i = 0; i < 15; i++) expect(await translate(guest)).toEqual({ translated: "Hello", targetLang: "en" });
+    await expect(translate(guest)).rejects.toThrow("Muitas traduções");
+    expect(h.model).toHaveBeenCalledTimes(15);
+  });
 });
