@@ -178,6 +178,58 @@ describe("noite da própria reserva", () => {
   });
 });
 
+describe("coerência: a própria resposta declara a noite ocupada", () => {
+  const occ = build([row("m", "2026-12-28", "2026-12-29"), NEXT], {
+    mentionedDates: ["2026-12-27", "2026-12-28", "2026-12-29"],
+  });
+  const EXPLAINS =
+    "Você seleciona a entrada em 27 de dezembro e a saída em 29 de dezembro, e o check-out é no dia 29 até as 11h.";
+  it("explica a seleção e avisa que a noite de 28 está ocupada ⇒ passa", () => {
+    expect(hits(`${EXPLAINS} Só que a noite de 28 de dezembro já está ocupada aqui.`, occ)).toEqual(
+      [],
+    );
+    expect(hits(`A noite do dia 28 não está livre neste imóvel. ${EXPLAINS}`, occ)).toEqual([]);
+  });
+  it.each([
+    ["sem o aviso", EXPLAINS],
+    ["aviso de outra noite", `${EXPLAINS} A noite de 30 de dezembro está ocupada.`],
+    ["nega a ocupação", `${EXPLAINS} A noite de 28 de dezembro não está ocupada.`],
+    [
+      "imperativo",
+      "A noite de 28 de dezembro está ocupada. Selecione a entrada em 27 e a saída em 29 de dezembro.",
+    ],
+    [
+      "oferta",
+      "A noite de 28 de dezembro está ocupada. Você pode reservar de 27 a 29 de dezembro.",
+    ],
+    ["promessa", `A noite de 28 de dezembro está ocupada. Garantimos a reserva de 27/12 a 29/12.`],
+    [
+      "outra oração oferece",
+      `${EXPLAINS} A noite de 28 de dezembro está ocupada. Pode reservar a noite de 28 de dezembro.`,
+    ],
+  ])("%s ⇒ continua barrada", (_n, reply) => {
+    expect(hits(reply, occ)).toEqual(["2026-12-28"]);
+  });
+  it("ocupação dita sobre OUTRA unidade não isenta este imóvel", () => {
+    const alternatives = [
+      {
+        name: "Studio n° 101 Exemplo",
+        url: "u",
+        checkin: "2026-12-27",
+        checkout: "2026-12-29",
+        nights: 2,
+        minNights: 1,
+      },
+    ];
+    expect(
+      hits(`${EXPLAINS} No Studio 101 a noite de 28 de dezembro está ocupada.`, {
+        ...occ,
+        alternatives,
+      } as never),
+    ).toEqual(["2026-12-28"]);
+  });
+});
+
 describe("cadeia real", () => {
   const run = async (reply: string) => {
     const base = ctx();
