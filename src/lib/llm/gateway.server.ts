@@ -20,6 +20,7 @@ import { catalogSpec } from "@/lib/ai-core/catalog";
 import type { LlmContentPart, LlmMessage } from "@/lib/ai-core/contracts";
 import { createLovableGatewayAgentProvider } from "@/lib/ai-core/providers/lovable-gateway.server";
 import type { FetchLike } from "@/lib/ai-core/providers/types";
+import { serializeAgentToolResult } from "@/lib/ai-core/tool-result";
 import { runToolAgent, ToolAgentProviderError } from "@/lib/ai-core/tool-agent";
 import type { ReserveSwitch } from "@/lib/ai-core/reserve";
 import { sharedBreaker, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
@@ -712,7 +713,7 @@ async function runAgentOnce(params: {
       input.push({
         type: "function_call_output",
         call_id: call.callId,
-        output: JSON.stringify(call.result ?? null).slice(0, 20000),
+        output: serializeAgentToolResult(call.result),
       });
     }
     lastEndedWithTools = true;

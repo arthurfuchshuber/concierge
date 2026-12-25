@@ -18,6 +18,7 @@ import type { ClassifiedError } from "./errors";
 import type { AgentLlmProvider, AgentProviderRequest, RawUsage } from "./providers/types";
 import { levelFromLegacyEffort, providerEffort } from "./levels";
 import { reserveReasonFor, type ReserveReason, type ReserveSwitch } from "./reserve";
+import { serializeAgentToolResult } from "./tool-result";
 import { toGeminiToolSchema } from "./tool-schema";
 import { verdictFor, type BreakerPermit, type CircuitBreaker } from "./router/breaker";
 import { ExecutionTracker, scoreEscalates } from "./router/signals";
@@ -150,8 +151,6 @@ class BudgetStop extends Error {
   }
 }
 
-/** Limite de caracteres do resultado de uma ferramenta devolvido ao modelo (igual ao agente antigo). */
-export const TOOL_RESULT_MAX_CHARS = 20_000;
 /** Teto de chamadas de ferramenta lidas por resposta: o agente antigo não tinha teto; este é só uma rede. */
 export const AGENT_MAX_TOOL_CALLS = 64;
 
@@ -525,7 +524,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
       conversation.push({
         role: "tool",
         toolCallId: r.callId,
-        content: JSON.stringify(r.result ?? null).slice(0, TOOL_RESULT_MAX_CHARS),
+        content: serializeAgentToolResult(r.result),
       });
     }
     lastEndedWithTools = true;

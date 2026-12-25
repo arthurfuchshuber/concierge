@@ -41,6 +41,8 @@ import type { ProviderOutcome, ProviderRequest } from "@/lib/guest-ai/llm/provid
 import { llmMessageText } from "@/lib/guest-ai/llm/contracts";
 import { GUEST_AI_DEFAULT_MODEL, GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import type { OwnershipLoad } from "@/lib/guest-ai/data/conversation-ownership.server";
+import { normalizePropertyDossier } from "@/lib/guest-ai/dossier/normalize";
+import { buildPlaybook } from "@/lib/playbook-build";
 import { CONV, ctx, currentRef, history, turn, v6, silence } from "./helpers/b23-chain";
 import { fakeProvider, okJson } from "./helpers/turn-provider";
 
@@ -244,6 +246,33 @@ describe("Bastidores · trabalho próprio, ligado à geração mas independente 
     expect(extract).not.toHaveBeenCalled();
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ guestEtas: [], milestoneQuote: null });
+  });
+  it("o leitor recebe as etapas de chegada do imóvel da RESERVA, nunca as de outro imóvel do anfitrião (M7.5.25)", async () => {
+    const sources = (id: string, value: string | null) => ({
+      property: { id, name: "Casa", owner_id: turn().tenantId },
+      faqs: [], checkout: [], emergency: [], manuals: [], recommendations: [], listingNormalized: null,
+      entries: value ? [{ field_key: "f:procedimento_de_chegada", value, note: null }] : [],
+    });
+    const dossier = (id: string, role: "primary" | "candidate", value: string | null) =>
+      normalizePropertyDossier({
+        target: { propertyId: id, tenantId: turn().tenantId, role, audiences: role === "primary" ? ["P", "G"] : ["P"] } as never,
+        sources: sources(id, value) as never,
+        retrievedAt: "2026-11-03T10:00:00Z",
+        buildPlaybook: buildPlaybook as never,
+      });
+    const failing = () => fakeProvider({ kind: "error", error: { code: "bad_request", retryable: false } as never, usage: null, requestId: null });
+    const seen = async (loaded: unknown) => {
+      const extract = vi.fn(async (_i: { arrivalSteps?: string | null }) => eta);
+      await generateGuestAiTurn(REQ, deps(failing(), { extractOps: extract as never, ports: ports({ loadDossiers: async () => loaded as never }) }));
+      expect(extract).toHaveBeenCalledTimes(1);
+      return extract.mock.calls[0]![0].arrivalSteps;
+    };
+    const mine = turn().propertyId;
+    // mesmo que o procedimento de outro imóvel vazasse para o dossiê público dele, o leitor não o usaria
+    const leaked = { ...dossier("99999999-9999-4999-8999-999999999999", "candidate", null), entries: dossier(mine, "primary", "Chave no bloco 9.").entries };
+    expect(await seen({ primary: dossier(mine, "primary", "Chave na portaria, depois bloco 25."), candidates: [leaked] })).toBe("Chave na portaria, depois bloco 25.");
+    expect(await seen({ primary: dossier(mine, "primary", null), candidates: [leaked] })).toBeNull();
+    expect(await seen(null)).toBeNull();
   });
   it("a resposta é a fonte mesmo com o leitor indisponível", async () => {
     const calls: unknown[] = [];
