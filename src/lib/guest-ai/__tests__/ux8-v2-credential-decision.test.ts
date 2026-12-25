@@ -6,7 +6,6 @@
 import { describe, expect, it } from "vitest";
 import { authorizeCredentialDecision } from "@/lib/guest-ai/credential-authority";
 import { catalogFact, extraIdFor, sanitizeCatalogLabel, unavailableCatalog } from "@/lib/guest-ai/credential-catalog";
-import { applyCredentialDecision } from "@/lib/guest-ai/credential-delivery";
 import { resolveOutboundText } from "@/lib/guest-ai/outbound-text";
 import { CREDENTIAL_MARKER, type CredentialDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import { DECISION_FORMAT_SPEC, DECISION_FORMAT_SPEC_V8, parseDecisionText } from "@/lib/guest-ai/orchestrator/decision";
@@ -173,26 +172,23 @@ describe("B · parser do contrato v8", () => {
 describe("C · entrega por canal (sem seleção por palavra)", () => {
   const SURFACES = ["airbnb", "guide_chat", "whatsapp"] as const;
   for (const surface of SURFACES) {
+    const send = (text: string, decision: CredentialDecision | null) =>
+      resolveOutboundText(text, { surface, credentials: CREDS, property: null, guideSlug: null }, { decision });
     it(`C01 ${surface}: o texto da IA é irrelevante, só a decisão escolhe; "porta/portão/código" na frase não somam nada`, () => {
-      const text = `O acesso pela entrada principal é simples, o código do portão e da porta vêm depois. ${CREDENTIAL_MARKER}`;
-      const r = applyCredentialDecision(text, CREDS, dec("deliver", [{ type: "wifi" }]), { surface });
-      expect(r.text).toContain(WIFI);
-      expect(leaked(r.text).filter((v) => v !== WIFI)).toEqual([]);
-      expect(r.delivered).toBe(true);
+      const r = send("O código do portão e da porta vêm depois. A senha da rede é [[valor:wifi]].", dec("deliver", [{ type: "wifi" }]));
+      expect(leaked(r.text)).toEqual([WIFI]);
+      expect(r.credentialsDelivered).toBe(true);
     });
     it(`C02 ${surface}: pedido de acesso físico entrega só o que a decisão lista`, () => {
-      const r = applyCredentialDecision(`Pronto: ${CREDENTIAL_MARKER}`, CREDS, dec("deliver", [{ type: "lock" }, { type: "gate" }], true), { surface });
-      expect(r.text).toContain(LOCK);
-      expect(r.text).toContain(GATE);
-      expect(r.text).not.toContain(WIFI);
-      expect(r.text).not.toContain(PIN);
+      const r = send("Portão [[valor:gate]], porta [[valor:lock]].\n\n[[valor:acesso]]", dec("deliver", [{ type: "lock" }, { type: "gate" }], true));
+      expect(leaked(r.text)).toEqual([LOCK, GATE, "Procedimento sintético"]);
     });
-    it(`C03 ${surface}: sem decisão deliver nada sai e o marcador some`, () => {
+    it(`C03 ${surface}: sem decisão deliver nada sai e o espaço some`, () => {
       for (const d of [null, dec("ask"), dec("none"), dec("deliver")]) {
-        const r = applyCredentialDecision(`Segue: ${CREDENTIAL_MARKER}`, CREDS, d, { surface });
+        const r = send("Segue: [[valor:wifi]]", d);
         expect(leaked(r.text)).toEqual([]);
-        expect(r.text).not.toContain("CREDENCIAIS");
-        expect(r.delivered).toBe(false);
+        expect(r.text).not.toContain("valor");
+        expect(r).toMatchObject({ credentialsDelivered: false, needsHandoff: true });
       }
     });
   }
@@ -214,20 +210,20 @@ describe("D · modo de decisão no texto de saída (sem fallback para a seleçã
   });
   it("D03 marcador sem decisão deliver = nada entregue + equipe", () => {
     for (const d of [null, dec("ask"), dec("none")]) {
-      const o = resolveOutboundText(`Segue ${CREDENTIAL_MARKER}`, base, { decision: d });
+      const o = resolveOutboundText("Segue [[valor:wifi]]", base, { decision: d });
       expect(leaked(o.text)).toEqual([]);
       expect(o.needsHandoff).toBe(true);
     }
   });
   it("D04 deliver válido entrega só os itens e não aciona a equipe", () => {
-    const o = resolveOutboundText(`A senha do Wi-Fi: ${CREDENTIAL_MARKER}`, base, { decision: dec("deliver", [{ type: "wifi" }]) });
+    const o = resolveOutboundText("A senha do Wi-Fi: [[valor:wifi]]", base, { decision: dec("deliver", [{ type: "wifi" }]) });
     expect(o.text).toContain(WIFI);
     expect(leaked(o.text).filter((v) => v !== WIFI)).toEqual([]);
     expect(o.needsHandoff).toBe(false);
     expect(o.credentialsDelivered).toBe(true);
   });
   it("D05 deliver com item inexistente = nega tudo + equipe, sem trocar por outro", () => {
-    const o = resolveOutboundText(`Segue ${CREDENTIAL_MARKER}`, { ...base, credentials: { ...CREDS, pinCode: null } }, { decision: dec("deliver", [{ type: "wifi" }, { type: "pin" }]) });
+    const o = resolveOutboundText("Segue [[valor:wifi]] [[valor:pin]]", { ...base, credentials: { ...CREDS, pinCode: null } }, { decision: dec("deliver", [{ type: "wifi" }, { type: "pin" }]) });
     expect(leaked(o.text)).toEqual([]);
     expect(o.needsHandoff).toBe(true);
   });
@@ -265,18 +261,18 @@ describe("E · validador estrutural (decisão, intenção e marcador contam a me
     }) as never;
   const run = (d: never, policy: "allow" | "deny" = "allow") => validateDecision({ decision: d, credentialPolicy: policy, ownership: resolveCaseOwnership([], "no_open_case"), sourceIds: null }).blocks;
   it("E01 deliver + would_deliver + marcador + itens = ok", () => {
-    expect(run(base({ reply: `Segue ${CREDENTIAL_MARKER}`, credentialIntent: "would_deliver", credentialDecision: dec("deliver", [{ type: "wifi" }]) }))).not.toContain("credential_decision_inconsistent");
+    expect(run(base({ reply: "Segue [[valor:wifi]]", credentialIntent: "would_deliver", credentialDecision: dec("deliver", [{ type: "wifi" }]) }))).not.toContain("credential_decision_inconsistent");
   });
   it("E02 deliver sem itens, intenção divergente ou marcador com ask/none são incoerentes", () => {
-    expect(run(base({ reply: `Segue ${CREDENTIAL_MARKER}`, credentialIntent: "would_deliver", credentialDecision: dec("deliver") }))).toContain("credential_decision_inconsistent");
-    expect(run(base({ credentialIntent: "would_deliver", reply: `x ${CREDENTIAL_MARKER}`, credentialDecision: dec("ask") }))).toContain("credential_decision_inconsistent");
-    expect(run(base({ reply: `x ${CREDENTIAL_MARKER}`, credentialIntent: "none", credentialDecision: dec("none") }))).toContain("credential_decision_inconsistent");
+    expect(run(base({ reply: "Segue [[valor:wifi]]", credentialIntent: "would_deliver", credentialDecision: dec("deliver") }))).toContain("credential_decision_inconsistent");
+    expect(run(base({ credentialIntent: "would_deliver", reply: "x [[valor:wifi]]", credentialDecision: dec("ask") }))).toContain("credential_decision_inconsistent");
+    expect(run(base({ reply: "x [[valor:wifi]]", credentialIntent: "none", credentialDecision: dec("none") }))).toContain("credential_decision_inconsistent");
   });
   it("E03 deliver com a D9 negando continua bloqueado pela política", () => {
-    expect(run(base({ reply: `Segue ${CREDENTIAL_MARKER}`, credentialIntent: "would_deliver", credentialDecision: dec("deliver", [{ type: "wifi" }]) }), "deny")).toContain("credential_intent_against_policy");
+    expect(run(base({ reply: "Segue [[valor:wifi]]", credentialIntent: "would_deliver", credentialDecision: dec("deliver", [{ type: "wifi" }]) }), "deny")).toContain("credential_intent_against_policy");
   });
   it("E05 deliver com catálogo indisponível é incoerente (retentativa)", () => {
-    const d = base({ reply: `Segue ${CREDENTIAL_MARKER}`, credentialIntent: "would_deliver", credentialDecision: dec("deliver", [{ type: "wifi" }]) });
+    const d = base({ reply: "Segue [[valor:wifi]]", credentialIntent: "would_deliver", credentialDecision: dec("deliver", [{ type: "wifi" }]) });
     expect(validateDecision({ decision: d, credentialPolicy: "allow", credentialCatalogUnavailable: true, ownership: resolveCaseOwnership([], "no_open_case"), sourceIds: null }).blocks).toContain("credential_decision_inconsistent");
   });
   it("E04 contrato antigo (sem credentialDecision) não é afetado", () => {
@@ -412,7 +408,7 @@ describe("J · fluxo completo no slot (entrega ao hóspede)", () => {
     outboundContext: async (_r: unknown, need: boolean) => { onCtx?.(need); return { surface: "airbnb", credentials: creds, property: null, guideSlug: null }; },
   });
   it("J01 ligada + Wi-Fi: o hóspede recebe só o Wi-Fi, mesmo com 'entrada', 'acesso' e 'código' na frase", async () => {
-    const r = await requestGuestAiReply(REQ, deps(`Para entrar e acessar o código da rede: ${CREDENTIAL_MARKER}`, dec("deliver", [{ type: "wifi" }]), true) as never);
+    const r = await requestGuestAiReply(REQ, deps("Para entrar e acessar o código da rede: [[valor:wifi]]", dec("deliver", [{ type: "wifi" }]), true) as never);
     expect(r?.reply).toContain(WIFI);
     expect(leaked(r?.reply ?? "").filter((v) => v !== WIFI)).toEqual([]);
     expect(r?.handoff).toBe(false);
@@ -423,7 +419,7 @@ describe("J · fluxo completo no slot (entrega ao hóspede)", () => {
     expect(leaked(r?.reply ?? "")).toEqual([]);
   });
   it("J03 ligada + marcador sem decisão deliver: silêncio + equipe com urgência alta, sem valores", async () => {
-    const r = await requestGuestAiReply(REQ, deps(`Segue ${CREDENTIAL_MARKER}`, null, true) as never);
+    const r = await requestGuestAiReply(REQ, deps("Segue [[valor:wifi]]", null, true) as never);
     expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "high" });
     expect(leaked(JSON.stringify(r))).toEqual([]);
   });
@@ -433,12 +429,12 @@ describe("J · fluxo completo no slot (entrega ao hóspede)", () => {
     expect(r).toMatchObject({ handoff: true });
   });
   it("J05 ligada + item não cadastrado: negativa total e equipe", async () => {
-    const r = await requestGuestAiReply(REQ, deps(`Segue ${CREDENTIAL_MARKER}`, dec("deliver", [{ type: "wifi" }, { type: "pin" }]), true, { ...CREDS, pinCode: null }) as never);
+    const r = await requestGuestAiReply(REQ, deps("Segue [[valor:wifi]] [[valor:pin]]", dec("deliver", [{ type: "wifi" }, { type: "pin" }]), true, { ...CREDS, pinCode: null }) as never);
     expect(leaked(JSON.stringify(r))).toEqual([]);
     expect(r).toMatchObject({ handoff: true });
   });
   it("J06 D9 negou (sem credenciais) mesmo com deliver: nada sai", async () => {
-    const r = await requestGuestAiReply(REQ, deps(`Segue ${CREDENTIAL_MARKER}`, dec("deliver", [{ type: "lock" }]), true, null) as never);
+    const r = await requestGuestAiReply(REQ, deps("Segue [[valor:lock]]", dec("deliver", [{ type: "lock" }]), true, null) as never);
     expect(leaked(JSON.stringify(r))).toEqual([]);
     expect(r).toMatchObject({ handoff: true });
   });
@@ -447,7 +443,7 @@ describe("J · fluxo completo no slot (entrega ao hóspede)", () => {
     expect(r?.reply).toContain(LOCK);
   });
   it("J09 catálogo indisponível: mesmo que a IA declare deliver, o servidor nega tudo (barreira, não só prompt)", async () => {
-    const r = await requestGuestAiReply(REQ, deps(`Segue ${CREDENTIAL_MARKER}`, dec("deliver", [{ type: "wifi" }]), true, CREDS, false) as never);
+    const r = await requestGuestAiReply(REQ, deps("Segue [[valor:wifi]]", dec("deliver", [{ type: "wifi" }]), true, CREDS, false) as never);
     expect(leaked(JSON.stringify(r))).toEqual([]);
     expect(r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "high" });
   });
@@ -456,12 +452,12 @@ describe("J · fluxo completo no slot (entrega ao hóspede)", () => {
     for (const d of [dec("ask"), dec("none"), null]) await requestGuestAiReply(REQ, deps("Posso ajudar com o Wi-Fi ou o acesso, o que prefere?", d, true, CREDS, true, (n) => needs.push(n)) as never);
     expect(needs.every((n) => n === false)).toBe(true);
     const n2: boolean[] = [];
-    await requestGuestAiReply(REQ, deps(`Segue ${CREDENTIAL_MARKER}`, dec("deliver", [{ type: "wifi" }]), true, CREDS, true, (n) => n2.push(n)) as never);
+    await requestGuestAiReply(REQ, deps("Segue [[valor:wifi]]", dec("deliver", [{ type: "wifi" }]), true, CREDS, true, (n) => n2.push(n)) as never);
     expect(n2).toEqual([true]);
   });
   it("J08 ligada: decisão do turno anterior de outra conversa não vaza (cada turno traz a sua)", async () => {
-    const a = await requestGuestAiReply(REQ, deps(`Segue ${CREDENTIAL_MARKER}`, dec("deliver", [{ type: "wifi" }]), true) as never);
-    const b = await requestGuestAiReply(REQ, deps(`Segue ${CREDENTIAL_MARKER}`, dec("deliver", [{ type: "lock" }]), true) as never);
+    const a = await requestGuestAiReply(REQ, deps("Segue [[valor:wifi]]", dec("deliver", [{ type: "wifi" }]), true) as never);
+    const b = await requestGuestAiReply(REQ, deps("Segue [[valor:lock]]", dec("deliver", [{ type: "lock" }]), true) as never);
     expect(a?.reply).toContain(WIFI);
     expect(a?.reply).not.toContain(LOCK);
     expect(b?.reply).toContain(LOCK);
