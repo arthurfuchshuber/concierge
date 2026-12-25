@@ -137,6 +137,9 @@ describe("roteiro", () => {
       expect(p).toMatch(/máximo de 1 veículo é uma vaga/);
       expect(p).toMatch(/encaminhe em silêncio no mesmo turno com a pergunta objetiva à equipe/);
       expect(p).toMatch(/não conte ao hóspede que acionou a equipe e, se ele perguntar, não negue/);
+      expect(p).toMatch(/senha só retida pela janela de 24 h não é falta e não chama a equipe/);
+      expect(p).toMatch(/urgência normal se a chegada está longe e alta só quando é iminente ou o hóspede está no local/);
+      expect(p).toMatch(/pergunta já aberta com a equipe não se repete/);
     });
   // 25/12: a IA prometeu "instruções de acesso serão enviadas antes da chegada" sem ninguém ter dito isso na conversa.
   for (const surface of ["airbnb", "whatsapp", "guide_chat"] as const)
