@@ -36,6 +36,8 @@ import { buildImageAssistantTools } from "./tools-image.server";
 import { buildLookupAssistantTools } from "./tools-lookup.server";
 import { defaultShowInCleaning, type TaskCategory, type TaskPriority } from "@/lib/tasks-types";
 import { propertyInScope } from "./scope";
+import { LEAD_TIME_HOURS } from "@/lib/listing-writeback";
+import { leadTimeLabel } from "@/lib/playbook-listing-fields";
 
 type AnyClient = { from: (t: string) => any };
 
@@ -1494,7 +1496,10 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           aceitaFumar: { type: ["boolean", "null"] },
           estadiaMinima: { type: ["integer", "null"] },
           estadiaMaxima: { type: ["integer", "null"] },
-          antecedenciaDias: { type: ["integer", "null"] },
+          antecedenciaHoras: {
+            type: ["integer", "null"],
+            description: `Antecedência mínima para reservar, em HORAS (1 dia = 24). Valores aceitos: ${LEAD_TIME_HOURS.join(", ")}.`,
+          },
           janelaReservasDias: { type: ["integer", "null"] },
           publicado: { type: ["boolean", "null"], description: "true publica; false despublica." },
         },
@@ -1512,7 +1517,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           "aceitaFumar",
           "estadiaMinima",
           "estadiaMaxima",
-          "antecedenciaDias",
+          "antecedenciaHoras",
           "janelaReservasDias",
           "publicado",
         ],
@@ -1572,7 +1577,6 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
         const avRows: Array<[string, unknown, string]> = [
           ["default_min_nights", args.estadiaMinima, "Estadia mínima"],
           ["default_max_nights", args.estadiaMaxima, "Estadia máxima"],
-          ["booking_lead_time", args.antecedenciaDias, "Antecedência (dias)"],
           ["max_days_notice", args.janelaReservasDias, "Janela de reservas (dias)"],
         ];
         for (const [k, v, label] of avRows)
@@ -1580,6 +1584,17 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
             av[k] = num(v)!;
             preview.push({ label, value: String(num(v)) });
           }
+        // O Airbnb recebe a antecedência em HORAS; o cartão mostra o mesmo texto da tela do Dossiê.
+        const leadHours = num(args.antecedenciaHoras);
+        if (leadHours !== null) {
+          if (!(LEAD_TIME_HOURS as readonly number[]).includes(leadHours))
+            return toolError(
+              "dados_invalidos",
+              "O Airbnb só aceita antecedência mínima de 0 a 24 horas, ou de 2, 3 ou 7 dias.",
+            );
+          av["booking_lead_time"] = leadHours;
+          preview.push({ label: "Antecedência mínima", value: leadTimeLabel(leadHours) });
+        }
         if (Object.keys(av).length) patch["availability"] = av;
         if (typeof args.publicado === "boolean") {
           patch["published"] = args.publicado;

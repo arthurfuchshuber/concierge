@@ -197,7 +197,7 @@ export async function listingWindowDays(channelId: string | null | undefined, li
 }
 
 /**
- * Regra de datas do anúncio lida ao vivo do canal: antecedência mínima (`booking_lead_time`, em dias) e janela
+ * Regra de datas do anúncio lida ao vivo do canal: antecedência mínima (`booking_lead_time`, em HORAS) e janela
  * máxima de reservas (`max_days_notice`, em dias). Usada pelo calendário de bloqueio para os anúncios GÊMEOS,
  * que não têm linha própria em `property_listing_raw_data`. Qualquer valor ausente vem `null`.
  */
