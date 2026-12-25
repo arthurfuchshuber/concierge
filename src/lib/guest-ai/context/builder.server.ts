@@ -369,14 +369,14 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     }
   }
   // M7.5.36: fatos internos do imóvel, só na estadia; leitura que falha ou sem limpeza registrada = sem fato.
-  let careFacts: { lastCleaningDay: string; otherStayAfterCleaning: boolean } | null = null;
+  let careFacts: { lastCleaningDay: string; otherConfirmedReservationAfter: boolean } | null = null;
   if (turn.reservationId && phase === "in_stay") {
     try {
       const f = deps.fetchPropertyCareFacts
         ? await deps.fetchPropertyCareFacts(turn, db, { nowIso, timezone })
         : await (await import("@/lib/guest-ai/data/property-care-facts.server")).fetchPropertyCareFacts(turn, { db, nowIso, timezone });
-      if (f && f.status === "ok" && f.lastCleaningDay && f.otherStayAfterCleaning !== null) {
-        careFacts = { lastCleaningDay: f.lastCleaningDay, otherStayAfterCleaning: f.otherStayAfterCleaning };
+      if (f && f.status === "ok" && f.lastCleaningDay && f.otherConfirmedReservationAfter !== null) {
+        careFacts = { lastCleaningDay: f.lastCleaningDay, otherConfirmedReservationAfter: f.otherConfirmedReservationAfter };
       }
     } catch {
       /* silent — fato de apoio: sem leitura, sem fato */

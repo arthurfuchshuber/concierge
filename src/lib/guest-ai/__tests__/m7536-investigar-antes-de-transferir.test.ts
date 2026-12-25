@@ -23,49 +23,61 @@ const CUR = "res-current";
 const turn = (reservationId: string | null = CUR): ValidatedTurn =>
   issue("turn", { surface: "airbnb", conversationId: "conv-care", messageId: "msg-care", tenantId: "ten-care", propertyId: PROP, reservationId, guestName: null } as never) as ValidatedTurn;
 
-const checkout = (done_at: string | null, over: Record<string, unknown> = {}) => ({ property_id: PROP, kind: "checkout", status: "done", done_at, ...over });
-const stay = (id: string, checkin_date: string, over: Record<string, unknown> = {}) => ({ id, property_id: PROP, status: "confirmed", checkin_date, checkout_date: "2026-12-30", ...over });
+const checkout = (concluded_at: string | null, over: Record<string, unknown> = {}) => ({ property_id: PROP, kind: "checkout", status: "done", done_at: concluded_at, concluded_at, cleaning_type: "completa", reservation_id: "res-anterior", ...over });
+const stay = (id: string, checkin_date: string, checkout_date = "2026-12-30", over: Record<string, unknown> = {}) => ({ id, property_id: PROP, status: "confirmed", checkin_date, checkout_date, ...over });
 const run = (tables: Record<string, Record<string, unknown>[]>, over: { tz?: string | null; res?: string | null; fail?: string } = {}) => {
   const db = new FakeDb({ guest_arrival_status: [], property_reservations: [], ...tables });
   if (over.fail) db.failTables.add(over.fail);
   return { db, p: fetchPropertyCareFacts(turn(over.res === undefined ? CUR : over.res), { db: db as never, nowIso: NOW, timezone: over.tz === undefined ? TZ : over.tz }) };
 };
+const ok = (day: string | null, other: boolean | null) => ({ status: "ok", lastCleaningDay: day, otherConfirmedReservationAfter: other });
 
-describe("M7.5.36 · fatos internos do imóvel (última limpeza e outra estadia depois)", () => {
-  it("limpeza em 22/12 e nenhuma outra estadia desde então ⇒ dia da limpeza e 'não houve'", async () => {
-    const { p } = run({ guest_arrival_status: [checkout("2026-12-22T17:31:00Z")], property_reservations: [stay(CUR, "2026-12-25")] });
-    expect(await p).toEqual({ status: "ok", lastCleaningDay: "2026-12-22", otherStayAfterCleaning: false });
+describe("M7.5.36 · fatos internos do imóvel (última limpeza e outra reserva confirmada depois)", () => {
+  it("limpeza concluída em 22/12 e nenhuma outra reserva desde então ⇒ dia da limpeza e 'não'", async () => {
+    const { p } = run({ guest_arrival_status: [checkout("2026-12-22T17:31:00Z")], property_reservations: [stay(CUR, "2026-12-25"), stay("res-anterior", "2026-12-18", "2026-12-22")] });
+    expect(await p).toEqual(ok("2026-12-22", false));
   });
   it("usa a limpeza MAIS RECENTE e o dia no fuso do imóvel (madrugada em UTC ainda é o dia anterior em Brasília)", async () => {
     const { p } = run({ guest_arrival_status: [checkout("2026-12-20T18:21:00Z"), checkout("2026-12-23T01:30:00Z")] });
     expect(await p).toMatchObject({ lastCleaningDay: "2026-12-22" });
   });
-  it("outra estadia confirmada depois da limpeza (e até hoje) ⇒ 'houve'", async () => {
-    const { p } = run({ guest_arrival_status: [checkout("2026-12-22T17:31:00Z")], property_reservations: [stay("outra", "2026-12-23"), stay(CUR, "2026-12-25")] });
-    expect(await p).toMatchObject({ otherStayAfterCleaning: true });
+  it("outra reserva confirmada que termina depois da limpeza e já começou ⇒ 'sim'", async () => {
+    const { p } = run({ guest_arrival_status: [checkout("2026-12-22T17:31:00Z")], property_reservations: [stay("outra", "2026-12-23", "2026-12-24"), stay(CUR, "2026-12-25")] });
+    expect(await p).toMatchObject({ otherConfirmedReservationAfter: true });
   });
-  it("não contam: a própria reserva, cancelada/bloqueio, entrada antes da limpeza ou ainda no futuro", async () => {
+  it("estadia que começou ANTES da limpeza e ainda está em curso conta como outra reserva depois", async () => {
+    const { p } = run({ guest_arrival_status: [checkout("2026-12-22T17:31:00Z")], property_reservations: [stay("em-curso", "2026-12-20", "2026-12-27")] });
+    expect(await p).toMatchObject({ otherConfirmedReservationAfter: true });
+  });
+  it("não contam: a atual, a que gerou a limpeza (mesmo com saída antecipada), cancelada/bloqueio, terminou antes, ainda no futuro", async () => {
     const { p } = run({
       guest_arrival_status: [checkout("2026-12-22T17:31:00Z")],
       property_reservations: [
         stay(CUR, "2026-12-25"),
-        stay("c", "2026-12-23", { status: "cancelled" }),
-        stay("b", "2026-12-24", { status: "blocked" }),
-        stay("antes", "2026-12-21"),
-        stay("futura", "2026-12-26"),
+        stay("res-anterior", "2026-12-18", "2026-12-24"), // saiu antes do previsto: a limpeza é dela
+        stay("c", "2026-12-23", "2026-12-24", { status: "cancelled" }),
+        stay("b", "2026-12-24", "2026-12-26", { status: "blocked" }),
+        stay("antes", "2026-12-15", "2026-12-21"),
+        stay("futura", "2026-12-26", "2026-12-28"),
       ],
     });
-    expect(await p).toMatchObject({ otherStayAfterCleaning: false });
+    expect(await p).toEqual(ok("2026-12-22", false));
   });
-  it("limpeza no futuro, sem baixa ou de outro imóvel não conta; sem limpeza registrada ⇒ sem dia e sem 'não houve'", async () => {
-    const { p } = run({ guest_arrival_status: [checkout("2026-12-26T10:00:00Z"), checkout(null), checkout("2026-12-22T17:31:00Z", { status: "pending" }), checkout("2026-12-22T17:31:00Z", { property_id: "outro" })] });
-    expect(await p).toEqual({ status: "ok", lastCleaningDay: null, otherStayAfterCleaning: null });
+  it("limpeza avulsa, sem reserva de origem, segue valendo", async () => {
+    const { p } = run({ guest_arrival_status: [checkout("2026-12-22T17:31:00Z", { reservation_id: null })], property_reservations: [stay("outra", "2026-12-23", "2026-12-24")] });
+    expect(await p).toEqual(ok("2026-12-22", true));
   });
-  it("só existe limpeza com baixa no futuro (relógio adiantado ou dado errado) ⇒ nunca vira a última limpeza", async () => {
-    const { p } = run({ guest_arrival_status: [checkout("2026-12-26T10:00:00Z")] });
-    expect(await p).toEqual({ status: "ok", lastCleaningDay: null, otherStayAfterCleaning: null });
+  it("saída baixada sem limpeza (sem tipo) e 'limpeza não será realizada' não são limpeza ⇒ sem fato", async () => {
+    const baixaSemLimpeza = { property_id: PROP, kind: "checkout", status: "done", done_at: "2026-12-22T15:00:00Z", concluded_at: null, cleaning_type: null, reservation_id: "res-anterior" };
+    const dispensada = checkout("2026-12-22T17:31:00Z", { cleaning_type: null });
+    expect(await run({ guest_arrival_status: [baixaSemLimpeza] }).p).toEqual(ok(null, null));
+    expect(await run({ guest_arrival_status: [dispensada] }).p).toEqual(ok(null, null));
   });
-  it("falha em qualquer leitura ⇒ indisponível (nunca 'não houve')", async () => {
+  it("limpeza de outro imóvel não conta; limpeza no futuro (relógio adiantado ou dado errado) nunca vira a última", async () => {
+    expect(await run({ guest_arrival_status: [checkout("2026-12-22T17:31:00Z", { property_id: "outro" })] }).p).toEqual(ok(null, null));
+    expect(await run({ guest_arrival_status: [checkout("2026-12-26T10:00:00Z")] }).p).toEqual(ok(null, null));
+  });
+  it("falha em qualquer leitura ⇒ indisponível (nunca 'não')", async () => {
     expect(await run({ guest_arrival_status: [checkout("2026-12-22T17:31:00Z")] }, { fail: "guest_arrival_status" }).p).toEqual({ status: "unavailable" });
     expect(await run({ guest_arrival_status: [checkout("2026-12-22T17:31:00Z")] }, { fail: "property_reservations" }).p).toEqual({ status: "unavailable" });
   });
@@ -77,10 +89,10 @@ describe("M7.5.36 · fatos internos do imóvel (última limpeza e outra estadia 
     expect(a.db.calls).toHaveLength(0);
     expect(b.db.calls).toHaveLength(0);
   });
-  it("projeção fechada: só done_at e id; nada de hóspede, nome ou telefone", async () => {
-    const { db, p } = run({ guest_arrival_status: [checkout("2026-12-22T17:31:00Z")], property_reservations: [stay("outra", "2026-12-23", { guest_name: "Fulana", phone: "5545999990000" })] });
+  it("projeção fechada: só concluded_at, reservation_id e id; nada de hóspede, nome ou telefone", async () => {
+    const { db, p } = run({ guest_arrival_status: [checkout("2026-12-22T17:31:00Z")], property_reservations: [stay("outra", "2026-12-23", "2026-12-24", { guest_name: "Fulana", phone: "5545999990000" })] });
     await p;
-    expect(db.calls.map((c) => `${c.table}:${c.columns}`)).toEqual(["guest_arrival_status:done_at", "property_reservations:id"]);
+    expect(db.calls.map((c) => `${c.table}:${c.columns}`)).toEqual(["guest_arrival_status:concluded_at, reservation_id", "property_reservations:id"]);
   });
 });
 
@@ -94,10 +106,10 @@ describe("M7.5.36 · o fato no contexto do modelo", () => {
     return out.prompt.messages[0]!.content as string;
   };
   it("com leitura: entra só o dia e o sim/não, origem backend", () => {
-    const c = compose({ lastCleaningDay: "2026-12-22", otherStayAfterCleaning: false });
+    const c = compose({ lastCleaningDay: "2026-12-22", otherConfirmedReservationAfter: false });
     expect(c).toContain('"id":"ctx:cuidado_da_casa"');
     expect(c).toContain('"ultima_limpeza_dia":"2026-12-22"');
-    expect(c).toContain('"houve_outra_estadia_depois":false');
+    expect(c).toContain('"outra_reserva_confirmada_depois":false');
   });
   it("sem leitura (ou sem limpeza): o fato não existe", () => {
     expect(compose(null)).not.toContain("ctx:cuidado_da_casa");
@@ -111,17 +123,17 @@ describe("M7.5.36 · o construtor lê os fatos só na estadia e nunca deixa a fa
   const build = (now: string, fetch: (...a: never[]) => Promise<unknown>) =>
     buildGuestContext(guide, { db: makeDb() as never, now: () => new Date(now), fetchPropertyCareFacts: fetch as never });
   it("na estadia: usa o fato lido", async () => {
-    const ctx = await build(inStay, async () => ({ status: "ok", lastCleaningDay: "2026-11-09", otherStayAfterCleaning: false }));
-    expect(ctx.careFacts).toEqual({ lastCleaningDay: "2026-11-09", otherStayAfterCleaning: false });
+    const ctx = await build(inStay, async () => ({ status: "ok", lastCleaningDay: "2026-11-09", otherConfirmedReservationAfter: false }));
+    expect(ctx.careFacts).toEqual({ lastCleaningDay: "2026-11-09", otherConfirmedReservationAfter: false });
   });
   it("falha, indisponível ou sem limpeza ⇒ sem fato", async () => {
     expect((await build(inStay, async () => { throw new Error("x"); })).careFacts).toBeNull();
     expect((await build(inStay, async () => ({ status: "unavailable" }))).careFacts).toBeNull();
-    expect((await build(inStay, async () => ({ status: "ok", lastCleaningDay: null, otherStayAfterCleaning: null }))).careFacts).toBeNull();
+    expect((await build(inStay, async () => ({ status: "ok", lastCleaningDay: null, otherConfirmedReservationAfter: null }))).careFacts).toBeNull();
   });
   it("fora da estadia (antes do check-in) a leitura nem acontece", async () => {
     let calls = 0;
-    const ctx = await build("2026-11-05T12:00:00Z", async () => (calls += 1, { status: "ok", lastCleaningDay: "2026-11-01", otherStayAfterCleaning: false }));
+    const ctx = await build("2026-11-05T12:00:00Z", async () => (calls += 1, { status: "ok", lastCleaningDay: "2026-11-01", otherConfirmedReservationAfter: false }));
     expect(ctx.careFacts).toBeNull();
     expect(calls).toBe(0);
   });

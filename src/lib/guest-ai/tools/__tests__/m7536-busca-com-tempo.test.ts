@@ -72,6 +72,34 @@ describe("M7.5.36 · busca web só com tempo para uma geração completa", () =>
     expect(short).toContain("search_city_places");
   });
 
+  it("pelo gerador: oferecida com 36 s, na execução 35.999 ms brutos recusam (nada sai à rede) e 36.000 ms aceitam", async () => {
+    const run = async (atExecution: number) => {
+      let remaining = 36_000; // a busca é OFERECIDA com 36 s; o tempo que sobra na hora de executar é que decide
+      let net = 0;
+      const external = (async () => (net += 1, { ok: true, status: 200, json: async () => ({ success: true, data: { web: [] } }) })) as never;
+      const seen: ProviderRequest[] = [];
+      const call = { id: "cw", name: "search_web", arguments: JSON.stringify({ query: "assunto e lugar", recency: "dia" }) };
+      const outcomes: ProviderOutcome[] = [{ kind: "ok", text: "", finishReason: "tool_calls", toolCalls: [call], usage, requestId: "r1" }, finalTurn];
+      const provider: LlmProvider = { id: "fake", async complete(req) { seen.push(req); const o = outcomes[seen.length - 1] ?? finalTurn; remaining = atExecution; return o; } };
+      const g = createTurnGenerator({
+        cost: TEST_COST, modelId: "openai/gpt-6-astra", maxOutputTokens: 4_096, minOutputTokens: 1_536, reasoningEffort: "auto",
+        remainingMs: () => remaining, beforeNetwork: async () => true, traceId: "s-1", provider, log: () => {},
+        loadToolContext: async () => CTX,
+        toolHttp: fakeMaps({ places: PLACES_RESPONSE, walk: () => ({ meters: 1 }), drive: () => ({ meters: 1 }) }).http,
+        toolAvailability: { weather: false, flights: false, webSearch: true },
+        toolExternal: external,
+      });
+      await g.generate(prompt(), new AbortController().signal);
+      const result = JSON.parse(seen[1]!.messages.at(-1)!.content as string) as { ok?: boolean; erro?: string };
+      return { net, result };
+    };
+    const refused = await run(35_999);
+    expect(refused.net).toBe(0);
+    expect(refused.result).toEqual({ ok: false, erro: "tempo_esgotado" });
+    const accepted = await run(36_000);
+    expect(accepted.net).toBe(1);
+  });
+
   it("canais de turno longo (guia e Airbnb, 80 s) mantêm a busca; só o prazo curto de 26 s nunca teria", () => {
     // leituras antes do modelo levam segundos: com 80 s a janela de 36 s segue aberta bem depois do começo
     for (const elapsed of [0, 5_000, 15_000, 40_000]) expect(webSearchFitsTime(LONG_TURN.deadlineMs - elapsed - TURN_FINAL_CALL_RESERVE_MS)).toBe(true);

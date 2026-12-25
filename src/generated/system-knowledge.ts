@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T22:49:14.081Z";
+export const GENERATED_AT = "2026-12-25T23:00:12.931Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11898,10 +11898,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/data/property-care-facts.server.ts:0",
     "kind": "rule",
     "title": "Regra em property-care-facts.server.ts",
-    "content": "M7.5.36 (25/12/2026) — dois fatos INTERNOS do imóvel que orientam a investigação da IA (ex.: falta de um serviço\nlogo depois de uma limpeza, sem outra estadia no meio): a data da última limpeza com baixa e se houve OUTRA estadia\nconfirmada depois dela. Somente leitura, projeções fechadas, sem dado de outro hóspede (só um sim/não).\nLeitura que falha ou chega ao teto ⇒ `unavailable`: a IA nunca lê isso como \"não houve\". Os fatos orientam o\nraciocínio; não são contados ao hóspede e não provam a causa sozinhos (parecer do GPT, 25/12/2026).",
+    "content": "M7.5.36 (25/12/2026) — dois fatos INTERNOS do imóvel que orientam a investigação da IA (ex.: falta de um serviço\nlogo depois de uma limpeza, sem outra estadia no meio): o dia da última limpeza concluída (com tipo) e se há OUTRA reserva\nconfirmada depois dela. Somente leitura, projeções fechadas, sem dado de outro hóspede (só um sim/não).\nLeitura que falha ou chega ao teto ⇒ `unavailable`: a IA nunca lê isso como \"não houve\". Os fatos orientam o\nraciocínio; não são contados ao hóspede e não provam a causa sozinhos (parecer do GPT, 25/12/2026).",
     "source_path": "src/lib/guest-ai/data/property-care-facts.server.ts",
     "audience": [],
-    "content_hash": "a0275338432da665df16434ca8b40aae"
+    "content_hash": "60dd794f7c790bb9c4dc0e518bad6462"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/data/property-complex.server.ts:0",
@@ -12849,7 +12849,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "22a338b1d24a2e66105ca72a74f5acd0"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:11564",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:11572",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Prazo de cancelamento SEM CUSTO desta reserva, calculado pelo sistema (playbook de cancelamento,\n10/11/2026). `unknown` = modalidade não comprovada (nunca presumir).",
@@ -12858,7 +12858,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4958c454fc15429ed287bba46f4c3b7e"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:13077",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13085",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Ocupação do calendário do imóvel (reservas confirmadas de outros hóspedes e bloqueios manuais), só datas,\nsem PII (11/11/2026, caso Gleison). Ausente/`unavailable` ⇒ a IA não presume disponibilidade.",
@@ -12867,7 +12867,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e8fd6ebde44fe10ec893d5f4b3edeb2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:13370",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13378",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.5.7.1 (17/12/2026): outras reservas confirmadas do MESMO hóspede (mesma conta, origem e id no canal): só a\nanterior imediata, a próxima e as sobreposições. Ausente/`null` = não se aplica; `unavailable` = leitura falhou\n(nunca \"não há outra reserva\"). Contexto, não autoridade: a IA atende só a reserva da conversa e a D9 não muda.",
@@ -12876,7 +12876,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c2684820509242c9163b7594b457b3df"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:13829",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13837",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.5.7.2 A4 (17/12/2026): estado do pedido de alteração feito na plataforma para ESTA reserva (só pelo id da\nreserva na plataforma). Ausente = não se aplica; `unavailable` = leitura falhou (nunca \"nenhum pedido\").\nContexto: não autoriza nem diz que alterar é possível (Pilar 4.5).",
@@ -12885,7 +12885,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76b379f774605114d737683c5f436a53"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:14241",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:14249",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.6.4-F1: valores comerciais AUTORIZADOS pelo código (taxas), só com a chave GUEST_AI_MONETARY ligada. Ausente = chave\ndesligada (nada muda). Presente com `authorized: []` = a leitura rodou e não há valor autorizado (ou falhou): o\nvalidador recebe lista vazia e bloqueia qualquer valor. Os objetos NÃO podem ser clonados (a prova é a identidade).",
@@ -12894,7 +12894,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b5135f5f067a4e633ca25fdf27771276"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:15352",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:15360",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",

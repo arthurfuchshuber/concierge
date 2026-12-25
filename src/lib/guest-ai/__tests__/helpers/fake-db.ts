@@ -22,7 +22,7 @@ export class FakeDb {
       if (db.failTables.has(table)) return { data: null, error: { message: "boom" } };
       let rows = (db.tables[table] ?? []).filter((r) =>
         call.filters.every(([op, col, val]) =>
-          op === "eq" ? r[col] === val : op === "neq" ? r[col] !== val : op === "gte" ? r[col] != null && String(r[col]) >= String(val) : op === "lte" ? r[col] != null && String(r[col]) <= String(val) : Array.isArray(val) ? (val as unknown[]).includes(r[col]) : false,
+          op === "eq" ? r[col] === val : op === "neq" ? r[col] !== val : op === "gt" ? r[col] != null && String(r[col]) > String(val) : op === "notnull" ? r[col] != null : op === "gte" ? r[col] != null && String(r[col]) >= String(val) : op === "lte" ? r[col] != null && String(r[col]) <= String(val) : Array.isArray(val) ? (val as unknown[]).includes(r[col]) : false,
         ),
       );
       if (order) rows = [...rows].sort((a, b) => (String(a[order!.col]) < String(b[order!.col]) ? -1 : 1) * (order!.asc ? 1 : -1));
@@ -37,6 +37,8 @@ export class FakeDb {
       in(col: string, val: unknown[]) { call.filters.push(["in", col, val]); return q; },
       lte(col: string, val: unknown) { call.filters.push(["lte", col, val]); return q; },
       neq(col: string, val: unknown) { call.filters.push(["neq", col, val]); return q; },
+      gt(col: string, val: unknown) { call.filters.push(["gt", col, val]); return q; },
+      not(col: string, op: string, val: unknown) { call.filters.push([op === "is" && val === null ? "notnull" : "unsupported", col, val]); return q; },
       gte(col: string, val: unknown) { call.filters.push(["gte", col, val]); return q; },
       order(col: string, o?: { ascending?: boolean }) { order = { col, asc: o?.ascending !== false }; return q; },
       limit(n: number) { limitN = n; return q; },
