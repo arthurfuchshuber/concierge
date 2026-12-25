@@ -58,7 +58,7 @@ describe("M7.5.28 · número do próprio apartamento", () => {
   });
 
   it("valor inválido não vira identidade (vazio, sem dígito, longo, com símbolos ou texto livre)", () => {
-    for (const bad of [null, undefined, "", "  ", "bloco", "1234567", "20 2", "202; DROP", "Apto 202 · vaga 3"]) {
+    for (const bad of [null, undefined, "", "  ", "bloco", "1234567", "20 2", "202; DROP", "Apto 202 · vaga 3", "12_3", "12/3", "12.3", "12#3", "-", "A-B"]) {
       expect(ownApartmentToken(bad as string | null), String(bad)).toBeNull();
       expect(reg(bad as string | null).entries.find((e) => e.primary)!.names, String(bad)).not.toContain("Apartamento 202");
     }
@@ -76,6 +76,13 @@ describe("M7.5.28 · número do próprio apartamento", () => {
     for (const t of ["Seu apartamento fica no bloco 25.", "É no segundo andar, vaga 14."]) {
       expect(blocks(t, r), t).toEqual([]);
     }
+  });
+
+  it("hífen é permitido no padrão cadastral (101-A, 12-3); outros símbolos não", () => {
+    expect(ownApartmentToken("101-A")).toBe("101-A");
+    expect(ownApartmentToken("12-3")).toBe("12-3");
+    expect(ownApartmentToken("12_3")).toBeNull();
+    expect(ownApartmentToken("12/3")).toBeNull();
   });
 
   it("a linha do Dossiê dá só a parte do apartamento (sem vaga, andar ou texto solto)", () => {

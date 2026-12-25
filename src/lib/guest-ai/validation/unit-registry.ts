@@ -213,7 +213,7 @@ function period(
  * Monta o registro do turno/tentativa. Pura. Itens de outra conta ou de outro imóvel são descartados e contados
  * (defesa em profundidade: as fontes já vêm filtradas por conta).
  */
-/** Número do cadastro como identidade: 1 a 6 caracteres alfanuméricos com ao menos um dígito; senão `null`. */
+/** Número do cadastro como identidade: 1 a 6 caracteres, letras, dígitos e hífen (ex.: "202", "12B", "101-A"), com ao menos um dígito; qualquer outro símbolo ⇒ `null`. */
 export function ownApartmentToken(raw: string | null | undefined): string | null {
   const t = (raw ?? "").trim();
   return /^(?=.*\d)[0-9A-Za-z-]{1,6}$/.test(t) ? t : null;
