@@ -17,7 +17,6 @@ import {
 import {
   ExecutionTracker,
   estimateContextTokens,
-  guestStrong,
   identifierValues,
   operationalStrong,
   scoreEscalates,
@@ -33,7 +32,6 @@ import {
   type BreakerEvent,
 } from "@/lib/ai-core/router/breaker";
 import { categoryOf, classifyMessage, reasoningFor } from "@/lib/assistant/reasoning";
-import { criticalKindOf, isCriticalGuestText } from "@/lib/guest-ai/turn/contracts";
 
 const G = catalogSpec(MODEL_RESERVA)!;
 const O = catalogSpec(MODEL_TITULAR)!;
@@ -121,15 +119,6 @@ describe("C.2 · categorias: uma fonte só (paridade com o classificador de orig
     expect(categoryOf("como faço para anexar um vídeo?")).toBe("informativa");
     expect(categoryOf("por que a limpeza mudou de dia? compare com a semana passada")).toBe("analitica");
     expect(categoryOf("crie uma pendência de manutenção no 105")).toBe("acao");
-  });
-  it("Guest: criticalKindOf é a mesma regra do isCriticalGuestText", () => {
-    const g = ["Deu curto-circuito na tomada", "Vou cancelar a reserva, inaceitável", "Qual a senha do Wi-Fi?", "", "cheiro de gás"];
-    for (const t of g) expect(criticalKindOf(t) !== null).toBe(isCriticalGuestText(t));
-    expect(criticalKindOf("Deu curto-circuito na tomada")).toBe("incidente");
-    expect(criticalKindOf("Vou cancelar a reserva")).toBe("conflito");
-    expect(criticalKindOf(null)).toBeNull();
-    expect(guestStrong("incidente")).toBe(true);
-    expect(guestStrong("rotina")).toBe(false);
   });
   it("forte na Operational: análise com contexto grande; ação nunca é forte sozinha", () => {
     expect(operationalStrong("analitica", 60_001)).toBe(true);

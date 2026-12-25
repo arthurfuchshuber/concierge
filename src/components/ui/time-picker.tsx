@@ -60,7 +60,7 @@ export function TimePicker({
           <SelectValue placeholder={placeholder} />
         </div>
       </SelectTrigger>
-      <SelectContent className="max-h-72">
+      <SelectContent>
         {allowEmpty && <SelectItem value={SENTINEL}>{emptyLabel}</SelectItem>}
         {allOptions.map((t) => (
           <SelectItem key={t} value={t}>

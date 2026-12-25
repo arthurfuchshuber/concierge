@@ -179,7 +179,7 @@ export function ClicksignNewContractDialog({ onClose }: { onClose: () => void })
           <Plus className="size-3.5" /> Adicionar signatário
         </button>
       ) : null}
-      <HintArea name="Mensagem" hint="Mensagem para os signatários (opcional)" value={message} onChange={setMessage} maxLength={500} />
+      <HintArea name="Mensagem" hint="Mensagem para os signatários (opcional)" value={message} onChange={setMessage} maxLength={300} />
     </IntegrationFormDialog>
   );
 }
