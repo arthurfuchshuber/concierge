@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T19:23:54.470Z";
+export const GENERATED_AT = "2026-12-25T19:29:22.236Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2043,10 +2043,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:COMMERCIAL_QUESTION",
     "kind": "rule",
     "title": "Regra — COMMERCIAL_QUESTION",
-    "content": "Pergunta comercial ou de disponibilidade (datas, vaga, valor, reserva, mínimo de noites): numa falha técnica NÃO\nrecebe o aviso de contingência (soa como SAC e não responde nada a quem quer reservar). Vai só para a equipe,\ncom urgência alta (diretiva de 12/11/2026, caso Tais).",
+    "content": "Pergunta comercial ou de disponibilidade (datas, vaga, valor, reserva, mínimo de noites): numa falha técnica NÃO\nrecebe o aviso de contingência (soa como SAC e não responde nada a quem quer reservar). Vai só para a equipe,\n(diretiva de 12/11/2026, caso Tais; urgência: ver `CONTINGENCY_URGENCY`).",
     "source_path": "src/lib/guest-ai/slot.server.ts",
     "audience": [],
-    "content_hash": "1cbdf7c6b13de04c3fe10196f81dfad6"
+    "content_hash": "f918ce756ecc0fb0d708e312a8156050"
   },
   {
     "doc_key": "rule:COMMITMENT_AUTHORIZATION",
@@ -2709,10 +2709,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:deterministicFallback",
     "kind": "rule",
     "title": "Regra — deterministicFallback",
-    "content": "Contingência de tempo (12/11/2026, caso Gilmar: \"não consigo acesso a senha wifi\" ficou sem resposta porque a\ngeração estourou e o fallback só tratava pedidos de horário). Mensagem com conteúdo nunca fica sem dono: a\nconversa sobe para a equipe com urgência alta. REVISADO em 14/11/2026 (auditoria): o aviso fixo (\"já acionei\nnossa equipe\") foi REMOVIDO — soa a SAC, é voz passiva de protocolo e contraria o roteiro (\"encaminhamento 100%\nsilencioso\"). O hóspede não recebe texto pré-fabricado; a equipe é avisada nos bastidores.",
+    "content": "Contingência de tempo (12/11/2026, caso Gilmar: \"não consigo acesso a senha wifi\" ficou sem resposta porque a\ngeração estourou e o fallback só tratava pedidos de horário). Mensagem com conteúdo nunca fica sem dono: a\nconversa sobe para a equipe (urgência: ver `CONTINGENCY_URGENCY`). REVISADO em 14/11/2026 (auditoria): o aviso fixo (\"já acionei\nnossa equipe\") foi REMOVIDO — soa a SAC, é voz passiva de protocolo e contraria o roteiro (\"encaminhamento 100%\nsilencioso\"). O hóspede não recebe texto pré-fabricado; a equipe é avisada nos bastidores.",
     "source_path": "src/lib/guest-ai/slot.server.ts",
     "audience": [],
-    "content_hash": "7ee569d71a8f2444130bcf5ef700aac1"
+    "content_hash": "78eff0f58291f32e4cc4823bd0fdc8e2"
   },
   {
     "doc_key": "rule:deterministicPartial",
@@ -12372,7 +12372,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:32281",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:32459",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
