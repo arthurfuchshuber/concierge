@@ -345,6 +345,19 @@ async function runGuideChat(
           console.warn("[a3-audit] falhou chamada", e instanceof Error ? e.name : "erro");
         }
       }
+      // M7.5.24 (etapa 4): o problema sobrevive à devolução da conversa
+      if (ai?.problemTransfer) {
+        const { recordProblemTransfer } = await import("@/lib/guest-ai-incidents/problem-transfer.server");
+        await recordProblemTransfer(supabaseAdmin, {
+          transfer: ai.problemTransfer,
+          channel: "guide_chat",
+          tenantId: prop.owner_id ? String(prop.owner_id) : null,
+          propertyId: String(prop.id),
+          conversationId,
+          messageId: guestMsg?.id ?? null,
+          persistence: plan.persistence,
+        });
+      }
     }
 
     const finalReply = (ai?.reply ?? "").trim();

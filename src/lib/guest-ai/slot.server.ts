@@ -57,6 +57,8 @@ export type GuestAiReply = {
    * reserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.
    */
   bookingNote?: true;
+  /** M7.5.24 (etapa 4): problema declarado pela IA e transferido neste turno. Não muda texto, motivo nem urgência. */
+  problemTransfer?: { turnId: string | null; relatedCaseId: string | null };
 };
 
 /** Origem do 4a por código de `openHumanDecision` (mapeamento explícito; o resto não contribui). */
@@ -356,6 +358,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       factCheck?: { question: string; options: string[] } | null;
       bareAckWithoutQuestion?: boolean;
       bookingNote?: boolean;
+      problemTransfer?: { relatedCaseId: string | null } | null;
       credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
       credentialDecisionFlagOn?: boolean;
       credentialCatalogOk?: boolean;
@@ -374,8 +377,10 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     const modelKinds = Array.isArray(res.formalChangeRequests) ? res.formalChangeRequests : [];
     let decisionOrigin: string | null = null;
     // 4a: retorno antecipado (o 4b não roda) ⇒ origens do modelo e da decisão
+    const withProblem = (rep: GuestAiReply): GuestAiReply =>
+      res.problemTransfer ? { ...rep, problemTransfer: { turnId, relatedCaseId: res.problemTransfer.relatedCaseId } } : rep;
     const early = (rep: GuestAiReply) =>
-      withFormal(rep, modelKinds, ["modelo", res.handoffNeeded && "modelo_handoff", decisionOrigin], turnId);
+      withProblem(withFormal(rep, modelKinds, ["modelo", res.handoffNeeded && "modelo_handoff", decisionOrigin], turnId));
     if ((res.formalChangeRequests ?? []).length > 0) {
       const open = deps.openDecision
         ? await deps.openDecision({
@@ -433,11 +438,13 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     const urgency = decisionReason !== null ? decisionUrgency : res.handoffUrgency;
     // A3: retorno pelo 4b ⇒ a regra do Pilar 4.5 contribuiu (com tipos finais), mesmo que o modelo também tenha marcado
     const formalOf = (rep: GuestAiReply) =>
-      withFormal(
-        rep,
-        formal,
-        ["modelo", res.handoffNeeded && "modelo_handoff", decisionReason !== null && decisionOrigin, formal.length > 0 && "slot_4b"],
-        turnId,
+      withProblem(
+        withFormal(
+          rep,
+          formal,
+          ["modelo", res.handoffNeeded && "modelo_handoff", decisionReason !== null && decisionOrigin, formal.length > 0 && "slot_4b"],
+          turnId,
+        ),
       );
     // 4c) SILÊNCIO GARANTIDO (titular, 10/11/2026): "Sim"/"Ok"/"Obrigado" sem pergunta nossa pendente não recebe
     //     resposta, mesmo que o modelo tenha escrito uma. Encaminhamento/alteração formal nunca são calados.
