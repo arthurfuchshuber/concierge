@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T16:02:57.308Z";
+export const GENERATED_AT = "2026-12-25T16:13:02.881Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1993,6 +1993,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/client-origin-middleware.ts",
     "audience": [],
     "content_hash": "2d68bada06b7e6fb69bc0bec0222c257"
+  },
+  {
+    "doc_key": "rule:closeTurn",
+    "kind": "rule",
+    "title": "Regra — closeTurn",
+    "content": "Fecha o envio: a conversa até a pergunta, a resposta e o que chegou durante a geração. Se a busca periódica trouxe\na mesma resposta antes de o envio terminar, vale a cópia do servidor.",
+    "source_path": "src/lib/guide-chat-sync.ts",
+    "audience": [],
+    "content_hash": "4553dbd313bf17ba40b448b6fcc1182a"
   },
   {
     "doc_key": "rule:closeWithReplicas",
@@ -5145,6 +5154,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "70847dfe24ed4c97906e791cac07901b"
   },
   {
+    "doc_key": "rule:mergeServerMessages",
+    "kind": "rule",
+    "title": "Regra — mergeServerMessages",
+    "content": "Junta o que veio do servidor ao que está na tela. A resposta que a tela mostrou ao terminar o envio ainda não tem\nid: a cópia do servidor com o mesmo texto só lhe dá o id, sem criar outro balão.",
+    "source_path": "src/lib/guide-chat-sync.ts",
+    "audience": [],
+    "content_hash": "c446f6912997913d4f7191570e7b2c77"
+  },
+  {
     "doc_key": "rule:mergeSigners",
     "kind": "rule",
     "title": "Regra — mergeSigners",
@@ -5413,6 +5431,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/OperationWorkspace.tsx",
     "audience": [],
     "content_hash": "1d7f05f7b8435e8d0a63d4041d66dacc"
+  },
+  {
+    "doc_key": "rule:nextPageSince",
+    "kind": "rule",
+    "title": "Regra — nextPageSince",
+    "content": "`since` da página seguinte, ou `null` quando não há mais. Página cheia: continua com o recuo enquanto traz algo novo;\nse só repetiu o que já chegou (rajada maior que a página dentro do recuo), parte do horário da última, sem recuo.\n`received` acumula os ids já recebidos. Limite conhecido: mais de uma página com o MESMO horário perde o excedente.",
+    "source_path": "src/lib/guide-chat-sync.ts",
+    "audience": [],
+    "content_hash": "e8f190a33bbda7aa9f9e7756538f0c97"
   },
   {
     "doc_key": "rule:nextRecordName",
@@ -7731,19 +7758,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:resumeAfterRelease",
     "kind": "rule",
     "title": "Regra — resumeAfterRelease",
-    "content": "A equipe devolveu a conversa à IA: se a última fala é do hóspede e ficou sem resposta, a IA assume agora, lendo a\nconversa inteira. Chamar SÓ depois de a devolução estar gravada e só por quem fez a transição. Relê tudo do banco.\nNunca lança: uma falha aqui não desfaz a devolução. Hoje só o Airbnb (o chat do guia não tem turno próprio).",
+    "content": "A equipe devolveu a conversa à IA: se a última fala é do hóspede e ficou sem resposta, a IA assume agora, lendo a\nconversa inteira. Chamar SÓ depois de a devolução estar gravada e só por quem fez a transição. Relê tudo do banco.\nNunca lança: uma falha aqui não desfaz a devolução. Vale para o Airbnb e o chat do guia; WhatsApp está em espera.",
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
-    "content_hash": "46eaad18f8b4297489c57ce13389c249"
+    "content_hash": "51690d3740da1ba0eefca1a789fec37e"
   },
   {
     "doc_key": "rule:resumeConversation",
     "kind": "rule",
     "title": "Regra — resumeConversation",
-    "content": "Retoma UMA conversa do Airbnb pela mensagem indicada (varredura e devolução pelo botão). Relê a pausa e a chave da IA\nno anúncio, descarta a geração não enviada e dispara o mesmo turno do webhook. Devolve `false` quando não é hora ou a\nIA está desligada; lança quando o descarte falha (sem descarte não há disparo).",
+    "content": "Retoma UMA conversa pela mensagem indicada (varredura, só Airbnb; devolução pelo botão, Airbnb e chat do guia). Relê\na pausa e se a IA atende naquele canal (chave do anúncio; ou guia publicado e plano com chat), descarta a geração não\nenviada e dispara o turno do canal. Devolve `false` quando não é hora ou a IA está desligada; lança quando o descarte\nfalha (sem descarte não há disparo) ou o disparo do guia falha.",
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
-    "content_hash": "23917867b966e0196fbb0c0e25114978"
+    "content_hash": "ad559dae09680b2329248f4d1672cc0e"
   },
   {
     "doc_key": "rule:RESUMPTION_MIN_HOURS",
@@ -9555,7 +9582,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a316426ba5b0c0ef8c0a2216d094e32c"
   },
   {
-    "doc_key": "rule:src/components/GuideAiChat.tsx:8570",
+    "doc_key": "rule:src/components/GuideAiChat.tsx:8852",
     "kind": "rule",
     "title": "Regra em GuideAiChat.tsx",
     "content": "true quando qualquer outro popup/onboarding já está na tela (tour de\nprimeiro acesso, diálogo de PIN, etc.) — nesse caso o popup sugestivo\nnunca aparece por cima; só quando a tela estiver limpa.",
@@ -9564,7 +9591,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "872221f36316c88d42026deaec7339ff"
   },
   {
-    "doc_key": "rule:src/components/GuideAiChat.tsx:8811",
+    "doc_key": "rule:src/components/GuideAiChat.tsx:9093",
     "kind": "rule",
     "title": "Regra em GuideAiChat.tsx",
     "content": "Px a mais acima da posição salva — quando a barra \"Já acessei\"/\"Já saí\"\nestá na tela, o botão do assistente sobe junto para não ficar por cima.",
@@ -12820,6 +12847,33 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guide-context.server.ts",
     "audience": [],
     "content_hash": "c9be3b69c03d0e0c22eac82894d94057"
+  },
+  {
+    "doc_key": "rule:src/lib/guide-send-barrier.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guide-send-barrier.server.ts",
+    "content": "Barreira pré-envio no chat do guia (M7.5.23, etapa 2b). Leitura e decisão são as do Airbnb (`guest-ai/send-barrier`).\n\nDiferença do guia: a conversa que JÁ estava assumida por alguém quando o hóspede escreveu não conta como humano\nnovo. Assumir não cala a IA (regra do titular, 11/09/2026) e, vencida a pausa, ela volta a responder; só conta quem\nassumiu, pausou ou falou durante a geração.",
+    "source_path": "src/lib/guide-send-barrier.server.ts",
+    "audience": [],
+    "content_hash": "dea12d9f8a3dc28b9884fb434978c9aa"
+  },
+  {
+    "doc_key": "rule:src/lib/guide-turn.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guide-turn.server.ts",
+    "content": "TURNO DO CHAT DO GUIA depois da geração (M7.5.23, etapa 2). Uma sequência só para quem gera: a requisição do hóspede\n(`/api/public/guide-chat`) e a retomada quando a equipe devolve a conversa (`runGuideResumeTurn`).\n\nA retomada roda em requisição própria (`/api/public/ia/turno`, `surface: \"guide_chat\"`), disparada pelo banco como a\ndo Airbnb. O corpo só leva identificadores: conversa, imóvel, publicação, plano e mensagem são relidos aqui.",
+    "source_path": "src/lib/guide-turn.server.ts",
+    "audience": [],
+    "content_hash": "c473755d248920dcec9888aba2b529fd"
+  },
+  {
+    "doc_key": "rule:src/lib/guide-turn.server.ts:12175",
+    "kind": "rule",
+    "title": "Regra em guide-turn.server.ts",
+    "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",
+    "source_path": "src/lib/guide-turn.server.ts",
+    "audience": [],
+    "content_hash": "b27e98bd4e831a80c043114b4bfd33e6"
   },
   {
     "doc_key": "rule:src/lib/handoff-alert.ts:0",
