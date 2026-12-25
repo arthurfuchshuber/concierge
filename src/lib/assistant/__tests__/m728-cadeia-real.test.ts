@@ -461,9 +461,12 @@ describe.each([
     g.open();
     expect((await p).message.content).toBe("Resposta pronta.");
     expect(messages(db, "assistant")).toHaveLength(1);
-    expect(vi.mocked(console.warn).mock.calls.map((c) => String(c[0])).join()).toContain(
-      "já tinha resposta",
-    );
+    expect(
+      vi
+        .mocked(console.warn)
+        .mock.calls.map((c) => String(c[0]))
+        .join(),
+    ).toContain("já tinha resposta");
   });
 
   it("I05 duas perguntas diferentes ao mesmo tempo: cada resposta na sua pergunta", async () => {
