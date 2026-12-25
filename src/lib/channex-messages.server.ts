@@ -835,6 +835,7 @@ export function airbnbTurnPayload(p: AirbnbAiTurn): Record<string, string | null
     guestMessageId: p.guestMessageId,
     guestCreatedAt: p.guestCreatedAt,
     notifiedUserIds: p.notifiedUserIds?.length ? p.notifiedUserIds.join(",") : null,
+    ...(p.credentialResumeOf ? { credentialResumeOf: p.credentialResumeOf } : {}),
   };
 }
 
@@ -865,6 +866,8 @@ export function parseAirbnbTurnPayload(body: unknown): AirbnbAiTurn | null {
   const notified = parseNotifiedUserIds(b["notifiedUserIds"]);
   const lotId = str("lotId");
   if (lotId !== null && !UUID_RE.test(lotId)) return null;
+  const credentialResumeOf = str("credentialResumeOf");
+  if (credentialResumeOf !== null && !UUID_RE.test(credentialResumeOf)) return null;
   return {
     ...(lotId ? { lotId } : {}),
     ...(str("lateWebhook") === "1" ? { lateWebhook: true } : {}),
@@ -878,6 +881,7 @@ export function parseAirbnbTurnPayload(body: unknown): AirbnbAiTurn | null {
     guestMessageId,
     guestCreatedAt: str("guestCreatedAt"),
     ...(notified.length ? { notifiedUserIds: notified } : {}),
+    ...(credentialResumeOf ? { credentialResumeOf } : {}),
   };
 }
 
@@ -901,6 +905,8 @@ export interface AirbnbAiTurn {
   lotId?: string | null;
   /** M7.5.18 PR 2: S2 — a mensagem-gatilho demorou mais de 8 s para chegar pelo webhook. */
   lateWebhook?: boolean;
+  /** M7.1-CREDS-04 (etapa B): mensagem de origem da pendência; a reserva é conferida no banco antes de valer. */
+  credentialResumeOf?: string;
 }
 
 /**
@@ -1075,6 +1081,11 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
   // ─── IA de atendimento: ponto de extensão (sem implementação instalada).
   // Sem IA, a conversa vai para a fila humana e a equipe é avisada por push.
   const { requestGuestAiReply, NO_AI_HANDOFF_REASON } = await import("@/lib/guest-ai/slot.server");
+  const resume = p.credentialResumeOf
+    ? await (await import("@/lib/credential-resume.server")).readCredentialResume(admin, {
+        originMessageId: p.credentialResumeOf, conversationId: p.convId, anchorMessageId: p.guestMessageId,
+      })
+    : null;
   const ai = await requestGuestAiReply({
     surface: "airbnb",
     conversationId: p.convId,
@@ -1082,6 +1093,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     // Dono do anúncio resolvido com certeza por `resolveListing`.
     expectedOwnerId: p.ownerId,
     longTurn: opts.longTurn === true,
+    ...(resume ? { credentialsReturned: resume.types } : {}),
   });
   // ─── BARREIRA PRÉ-ENVIO (14/11/2026, caso Jayr): a geração demora segundos; humano, equipe ou hóspede podem ter
   // falado nesse intervalo. Vale ANTES de mexer na conversa e de novo imediatamente antes de entregar.
@@ -1095,6 +1107,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       triggerId: guestRow.id ?? "",
       triggerCreatedAt: guestRow.created_at,
       ...state,
+      ownRepliesUntil: resume?.since ?? null,
     });
   };
   const barrier = await checkBarrier();
@@ -1219,6 +1232,14 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       text: finalReply,
       senderType: "ai",
     });
+    // M7.1-CREDS-04 (etapa B): só o envio confirmado conta como entrega
+    if (delivered.ok && ai?.credentialsDelivered) {
+      const { recordCredentialDelivered } = await import("@/lib/credential-resume.server");
+      await recordCredentialDelivered(admin, {
+        types: ai.credentialsDelivered, channel: "airbnb", tenantId: p.ownerId, propertyId: p.propertyId,
+        conversationId: p.convId, messageId: p.guestMessageId,
+      });
+    }
     // M7.5.17 (etapa C): a pergunta que estava sem resposta foi atendida e ENTREGUE ⇒ a conversa sai da fila
     if (delivered.ok && ai?.pendingReply && !handoffTriggered) {
       const { closePendingReply } = await import("@/lib/guest-ai-incidents/pending-reply.server");

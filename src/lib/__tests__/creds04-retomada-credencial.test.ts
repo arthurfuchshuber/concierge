@@ -1,84 +1,29 @@
-/** M7.1-CREDS-04, etapa A: a credencial volta ao cadastro e a IA retoma a conversa. Sem IA, dados sintéticos. */
+/** M7.1-CREDS-04: a credencial volta ao cadastro e a IA retoma a conversa. Sem IA, dados sintéticos. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eventIdOf } from "@/lib/audit/events.server";
 import {
+  CREDENTIAL_DELIVERED_EVENT,
   CREDENTIAL_PENDING_EVENT,
   CREDENTIAL_RESUME_ATTEMPT_EVENT,
+  readCredentialResume,
   recordCredentialPending,
   runCredentialResume,
 } from "@/lib/credential-resume.server";
-import { credentialPendingOf, missingTypes } from "@/lib/guest-ai/credential-pending";
+import { EVENTS, makeDb, type Row, type Tables } from "./support/creds04-db";
+import { CREDENTIAL_UNAVAILABLE_REASON } from "@/lib/guest-ai/credential-delivery";
+import {
+  credentialPendingOf,
+  deliveredTypesOf,
+  missingTypes,
+} from "@/lib/guest-ai/credential-pending";
 import { extraIdFor } from "@/lib/guest-ai/credential-catalog";
 import type { CredentialDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import type { GuestCredentials } from "@/lib/guest-ai/types";
 
-type Row = Record<string, unknown>;
-type Tables = Record<string, Row[]>;
 const NOW = Date.parse("2026-12-24T18:00:00.000Z");
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
-const EVENTS = "ai_system_events";
 const ON = { GUEST_AI_AUTONOMOUS: "on", GUEST_AI_CREDENTIAL_RESUME: "on" };
-
-/** Banco em memória: aplica os filtros usados e recusa id repetido, como a chave da tabela. */
-function makeDb(t: Tables, fail: Record<string, boolean> = {}) {
-  const from = (table: string) => {
-    const preds: Array<(r: Row) => boolean> = [];
-    let patch: Row | null = null;
-    let sort = 0;
-    let page: [number, number] | null = null;
-    const run = () => {
-      if (fail[table]) return { data: null, error: { message: "x" } };
-      const hit = (t[table] ?? []).filter((r) => preds.every((p) => p(r)));
-      if (patch) for (const r of hit) Object.assign(r, patch);
-      if (sort)
-        hit.sort((a, b) => sort * String(a["created_at"]).localeCompare(String(b["created_at"])));
-      if (page)
-        return { data: hit.slice(page[0], page[1] + 1).map((r) => ({ ...r })), error: null };
-      return { data: hit.map((r) => ({ ...r })), error: null };
-    };
-    const q: Record<string, unknown> = {};
-    const add = (p: (r: Row) => boolean) => (preds.push(p), q);
-    Object.assign(q, {
-      select: () => q,
-      limit: () => q,
-      order: (_c: string, o: { ascending: boolean }) => ((sort ||= o.ascending ? 1 : -1), q),
-      range: (a: number, b: number) => ((page = [a, b]), q),
-      update: (p: Row) => ((patch = p), q),
-      eq: (c: string, v: unknown) => add((r) => r[c] === v),
-      neq: (c: string, v: unknown) => add((r) => r[c] !== v),
-      is: (c: string, v: unknown) => add((r) => (r[c] ?? null) === v),
-      not: (c: string) => add((r) => r[c] != null),
-      in: (c: string, v: unknown[]) => add((r) => v.includes(r[c])),
-      gte: (c: string, v: string) => add((r) => String(r[c]) >= v),
-      like: (c: string, v: string) => add((r) => String(r[c]).startsWith(v.replace("%", ""))),
-      or: (e: string) => {
-        const cols = [...e.matchAll(/and\((\w+)\.not\.is\.null/g)].map((m) => m[1]!);
-        return add((r) => cols.some((c) => !!r[c]));
-      },
-      insert: async (r: Row) => {
-        if (fail["insert"]) return { error: { code: "XX000" } };
-        if ((t[table] ?? []).some((x) => x["id"] === r["id"])) return { error: { code: "23505" } };
-        (t[table] ??= []).push({ created_at: ago(0), ...r });
-        return { error: null };
-      },
-      maybeSingle: async () => {
-        const { data, error } = run();
-        return { data: data?.[0] ?? null, error };
-      },
-      then: (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) =>
-        Promise.resolve().then(run).then(ok, ko),
-    });
-    return q;
-  };
-  const rpc = async (_fn: string, a: Row) => {
-    t["guest_ai_turns"] = (t["guest_ai_turns"] ?? []).filter(
-      (g) => g["trigger_message_id"] !== a["p_trigger_message_id"] || g["state"] === "generating",
-    );
-    return { data: 1, error: null };
-  };
-  return { from, rpc };
-}
 
 const msg = (id: string, who: "guest" | "human" | "ai", min: number, extra: Row = {}): Row => ({
   id,
@@ -88,6 +33,18 @@ const msg = (id: string, who: "guest" | "human" | "ai", min: number, extra: Row 
   created_at: ago(min),
   is_internal_note: false,
   content: `texto ${id}`,
+  ...extra,
+});
+const gen = (trigger: string, min: number, extra: Row = {}): Row => ({
+  id: `t-${trigger}`,
+  conversation_id: "c1",
+  trigger_message_id: trigger,
+  created_at: ago(min),
+  generation_finished_at: ago(min),
+  state: "available",
+  outcome_code: null,
+  handoff_needed: false,
+  internal_question: null,
   ...extra,
 });
 const seed = (over: Tables = {}): Tables => ({
@@ -101,20 +58,11 @@ const seed = (over: Tables = {}): Tables => ({
       guest_session_id: "airbnb:t1",
       ai_paused: false,
       paused_until: null,
+      handoff_reason: CREDENTIAL_UNAVAILABLE_REASON,
     },
   ],
   property_chat_messages: [msg("g1", "guest", 60)],
-  guest_ai_turns: [
-    {
-      conversation_id: "c1",
-      trigger_message_id: "g1",
-      created_at: ago(59),
-      state: "available",
-      outcome_code: null,
-      context_human_in_command: false,
-      suggested_text: "RASCUNHO BARRADO",
-    },
-  ],
+  guest_ai_turns: [gen("g1", 59, { suggested_text: "RASCUNHO BARRADO" })],
   properties: [{ id: "p1", name: "Casa X", owner_id: "o1", lock_code: "7788" }],
   property_listing_raw_data: [{ property_id: "p1", airbnb_ai_enabled: true }],
   property_playbook_entries: [],
@@ -122,8 +70,15 @@ const seed = (over: Tables = {}): Tables => ({
   ...over,
 });
 const record = (t: Tables, over: Row = {}, pending: Row = {}) =>
-  recordCredentialPending(makeDb(t), {
-    pending: { requested: ["access"], present: [], turnId: "s1", partial: false, ...pending },
+  recordCredentialPending(makeDb(t, {}, { now: () => NOW - 59 * 60_000 }), {
+    pending: {
+      requested: ["access"],
+      present: [],
+      turnId: "s1",
+      partial: false,
+      exclusive: true,
+      ...pending,
+    },
     channel: "airbnb",
     tenantId: "o1",
     propertyId: "p1",
@@ -135,7 +90,7 @@ const record = (t: Tables, over: Row = {}, pending: Row = {}) =>
 let turns: Row[] = [];
 const sweep = (t: Tables, over: Row = {}, fail: Record<string, boolean> = {}) =>
   runCredentialResume({
-    db: makeDb(t, fail),
+    db: makeDb(t, fail, { now: () => NOW }),
     now: () => NOW,
     env: ON,
     windowOpen: async () => true,
@@ -213,7 +168,7 @@ describe("o que faltou na entrega", () => {
 });
 
 describe("o turno entrega o fato ao canal", () => {
-  const ask = (credentials: Partial<GuestCredentials> | null, result: Row = {}) =>
+  const ask = (credentials: Partial<GuestCredentials> | null, result: Row = {}, deps: Row = {}) =>
     requestGuestAiReply({ surface: "airbnb", conversationId: "c1", messageId: "g1" }, {
       env: { GUEST_AI_AUTONOMOUS: "on" },
       validate: async () => ({ propertyId: "p1" }),
@@ -238,9 +193,11 @@ describe("o turno entrega o fato ao canal", () => {
           handoffUrgency: null,
           internalQuestion: null,
           formalChangeRequests: [],
+          problemReported: false,
           ...result,
         },
       }),
+      ...deps,
     } as never);
   it("falta no cadastro: silêncio, equipe e o fato, sem mudar motivo nem urgência", async () => {
     const r = await ask({ wifiPassword: "w" });
@@ -250,13 +207,36 @@ describe("o turno entrega o fato ao canal", () => {
       present: ["wifi"],
       turnId: "s1",
       partial: false,
+      exclusive: true,
     });
   });
+  it("exclusivo só quando nada mais do turno foi à equipe; sem a declaração, não é", async () => {
+    for (const p of [
+      { handoffNeeded: true, internalQuestion: "Pode levar toalhas?" },
+      { factCheck: { question: "Tem berço?", options: ["Sim", "Não"] } },
+      { problemReported: true },
+      { problemReported: undefined },
+      { formalChangeRequests: ["other_conditions"] },
+    ]) {
+      const r = await ask({}, p);
+      expect(r?.credentialPending?.exclusive, JSON.stringify(p)).toBe(false);
+    }
+  });
+  it("pedido declarado que não foi à equipe também não é exclusivo", async () => {
+    const openDecision = async () => ({ opened: false, code: "autonomous_late_arrival" });
+    const r = await ask({}, { formalChangeRequests: ["other_conditions"] }, { openDecision });
+    expect(r?.credentialPending?.exclusive).toBe(false);
+  });
   it("entregue, ou leitura negada: nenhum fato", async () => {
-    expect(await ask({ lockCode: "7788" })).not.toHaveProperty("credentialPending");
+    const sent = await ask({ lockCode: "7788" });
+    expect(sent).not.toHaveProperty("credentialPending");
+    expect(sent?.credentialsDelivered).toEqual(["access"]);
+    const team = await ask({ lockCode: "7788" }, { handoffNeeded: true });
+    expect(team).toMatchObject({ handoff: true, credentialsDelivered: ["access"] });
     const denied = await ask(null);
     expect(denied).toMatchObject({ reply: "", handoff: true });
     expect(denied).not.toHaveProperty("credentialPending");
+    expect(denied).not.toHaveProperty("credentialsDelivered");
   });
   it("resposta parcial (chave da UX-8) fica marcada", async () => {
     const r = await ask(
@@ -291,7 +271,8 @@ describe("registro do fato", () => {
       requested: ["access"],
       present: [],
       partial: false,
-      contract_version: 1,
+      exclusive: true,
+      contract_version: 2,
     });
   });
   it("sem transferência comprovada, conta ou mensagem não há fato", async () => {
@@ -318,12 +299,21 @@ describe("retomada", () => {
         threadId: "t1",
         guestMessageId: "g1",
         ownerId: "o1",
+        credentialResumeOf: "g1",
       }),
     ]);
     expect(t["guest_ai_turns"]).toEqual([]);
     expect(JSON.stringify([turns, t[EVENTS]])).not.toMatch(/RASCUNHO|7788/);
     expect(attempts(t)).toMatchObject([
-      { result: "pending", metadata: { origin_message_id: "g1" } },
+      {
+        result: "pending",
+        metadata: {
+          origin_message_id: "g1",
+          anchor_message_id: "g1",
+          replaced_turn_id: "t-g1",
+          types: ["access"],
+        },
+      },
     ]);
     expect(t["property_chat_conversations"]![0]!["status"]).toBe("needs_human");
   });
@@ -353,13 +343,13 @@ describe("retomada", () => {
     await sweep(t);
     untouched(t);
   });
-  it("R4: a última fala é nossa, ou o hóspede escreveu outra mensagem", async () => {
-    for (const later of [msg("a1", "ai", 30), msg("g2", "guest", 30)]) {
-      const t = seed({ property_chat_messages: [msg("g1", "guest", 60), later] });
-      await record(t);
-      await sweep(t);
-      untouched(t);
-    }
+  it("R4: a mensagem mais nova do hóspede ainda não teve o próprio turno", async () => {
+    const t = seed({
+      property_chat_messages: [msg("g1", "guest", 60), msg("g2", "guest", 30)],
+    });
+    await record(t);
+    await sweep(t);
+    untouched(t);
   });
   it("R5: ciclos simultâneos e repetidos dão um turno só", async () => {
     const t = seed();
@@ -449,11 +439,10 @@ describe("retomada", () => {
     await sweep(t, {}, { insert: true });
     untouched(t);
   });
-  it("R13: desligada, com a chave da UX-8 junto ou com a IA desligada, nada roda", async () => {
+  it("R13: desligada, ou com a IA desligada, nada roda", async () => {
     for (const env of [
       { GUEST_AI_AUTONOMOUS: "on" },
       { ...ON, GUEST_AI_CREDENTIAL_RESUME: "true" },
-      { ...ON, GUEST_AI_CREDENTIAL_DECISION: "on" },
       { GUEST_AI_CREDENTIAL_RESUME: "on" },
       { ...ON, GUEST_AI_AUTONOMOUS_PROPERTIES: "outro" },
     ]) {
@@ -481,8 +470,13 @@ describe("retomada", () => {
       untouched(t);
     }
   });
-  it("resposta parcial e fato ilegível não disparam", async () => {
-    for (const p of [{ partial: true }, { requested: null }, { present: null }]) {
+  it("fato sem a prova de exclusividade, ou ilegível, não dispara", async () => {
+    for (const p of [
+      { exclusive: false },
+      { exclusive: undefined },
+      { requested: null },
+      { present: null },
+    ]) {
       const t = seed();
       await record(t, {}, p);
       await sweep(t);
@@ -510,10 +504,214 @@ describe("retomada", () => {
       t["property_chat_messages"]!.push(
         msg(`m${i}`, "guest", 900 - i, { conversation_id: `k${i}` }),
       );
+      t["guest_ai_turns"]!.push(gen(`m${i}`, 899 - i, { conversation_id: `k${i}` }));
     }
     expect(await sweep(t)).toEqual({ pending: 230, resumed: 3, failed: 0 });
     expect(turns.map((x) => x["guestMessageId"])).toEqual(["m450", "m451", "m452"]);
     expect((await sweep(t)).resumed).toBe(2);
+  });
+  // ─── etapa B: depois de uma resposta parcial ───
+  const partial = async (over: Tables = {}, pending: Row = {}) => {
+    const t = seed({
+      property_chat_messages: [msg("g1", "guest", 60), msg("a1", "ai", 59)],
+      ...over,
+    });
+    await record(t, {}, { partial: true, ...pending });
+    return t;
+  };
+  const waiting = (second: Row = {}): Tables => ({
+    property_chat_messages: [msg("g1", "guest", 60), msg("a1", "ai", 59), msg("g2", "guest", 50)],
+    guest_ai_turns: [gen("g1", 59), gen("g2", 50, { state: "no_suggestion", ...second })],
+  });
+  const delivered = (t: Tables, types: string[], min: number) =>
+    t[EVENTS]!.push({
+      id: `d${min}`,
+      event_type: CREDENTIAL_DELIVERED_EVENT,
+      conversation_id: "c1",
+      created_at: ago(min),
+      metadata: { delivered: types },
+    });
+  it("B1: parcial enviada e credencial de volta ⇒ um turno, também com a chave da UX-8", async () => {
+    const t = await partial();
+    const env = { ...ON, GUEST_AI_CREDENTIAL_DECISION: "on" };
+    expect((await sweep(t, { env })).resumed).toBe(1);
+    expect(turns).toMatchObject([{ guestMessageId: "g1", credentialResumeOf: "g1" }]);
+  });
+  it("B2: 'ok, aguardo' depois da parcial ⇒ um turno nessa mensagem; a geração da origem fica", async () => {
+    const t = await partial(waiting());
+    expect((await sweep(t)).resumed).toBe(1);
+    expect(turns).toMatchObject([
+      { guestMessageId: "g2", guestCreatedAt: ago(50), credentialResumeOf: "g1" },
+    ]);
+    expect(t["guest_ai_turns"]!.map((g) => g["trigger_message_id"])).toEqual(["g1"]);
+    expect(attempts(t)[0]!["metadata"]).toMatchObject({
+      anchor_message_id: "g2",
+      replaced_turn_id: "t-g2",
+    });
+  });
+  it("a D9 é perguntada para a mensagem em que a IA vai responder", async () => {
+    const t = await partial(waiting());
+    const asked: Row[] = [];
+    await sweep(t, { windowOpen: async (r: Row) => (asked.push(r), false) });
+    expect(asked).toMatchObject([{ messageId: "g2", expectedOwnerId: "o1" }]);
+  });
+  it("B3: tudo já foi entregue ⇒ nada; só um dos dois tipos ⇒ segue aberta, com o que falta", async () => {
+    const both = { requested: ["access", "wifi"] };
+    const t = await partial({}, both);
+    t["properties"]![0]!["wifi_password"] = "w";
+    delivered(t, ["wifi"], 100); // antes da pergunta: não encerra nada
+    delivered(t, ["access"], 40);
+    expect((await sweep(t)).resumed).toBe(1);
+    expect(attempts(t)[0]!["metadata"]).toMatchObject({ types: ["wifi"] });
+
+    const done = await partial({}, both);
+    done["properties"]![0]!["wifi_password"] = "w";
+    delivered(done, ["access"], 40);
+    delivered(done, ["wifi"], 30);
+    turns = [];
+    await sweep(done);
+    untouched(done);
+  });
+  it("B4: a equipe falou depois ⇒ encerrada, mesmo com o hóspede respondendo em seguida", async () => {
+    const t = await partial(waiting());
+    t["property_chat_messages"]!.push(msg("h1", "human", 55));
+    await sweep(t);
+    expect([turns, attempts(t)]).toEqual([[], []]);
+    // nota interna não é fala ao hóspede
+    const note = await partial();
+    note["property_chat_messages"]!.push(msg("n1", "human", 55, { is_internal_note: true }));
+    expect((await sweep(note)).resumed).toBe(1);
+  });
+  it("a última mensagem do hóspede tem assunto próprio com a equipe, ou a IA falhou nela ⇒ nada", async () => {
+    for (const p of [
+      { state: "available", handoff_needed: true },
+      { state: "available", internal_question: "Pode levar toalhas?" },
+      { state: "available", handoff_needed: undefined },
+      { state: "generation_failed" },
+      { state: "superseded" },
+    ]) {
+      const t = await partial(waiting(p));
+      await sweep(t);
+      expect([turns, attempts(t), t["guest_ai_turns"]!.length]).toEqual([[], [], 2]);
+    }
+  });
+  it("o chamado aberto é, ou também é, por outro motivo ⇒ fica com a equipe", async () => {
+    for (const handoff_reason of [
+      "Pedido de alteração formal: datas",
+      `Pedido de alteração formal: datas • Também em aberto: ${CREDENTIAL_UNAVAILABLE_REASON}`,
+      null,
+    ]) {
+      const t = await partial();
+      patchConv(t, { handoff_reason });
+      await sweep(t);
+      untouched(t);
+    }
+    // a equipe devolveu a conversa: não há chamado aberto
+    const back = await partial();
+    patchConv(back, { status: "ai", handoff_reason: null });
+    expect((await sweep(back)).resumed).toBe(1);
+  });
+  it("outra geração da conversa em andamento, ou resposta saindo agora ⇒ espera o próximo ciclo", async () => {
+    for (const p of [
+      { state: "generating", generation_finished_at: null },
+      { generation_finished_at: new Date(NOW - 5_000).toISOString() },
+    ]) {
+      const t = await partial(waiting());
+      Object.assign(t["guest_ai_turns"]![0]!, p);
+      await sweep(t);
+      expect([turns, attempts(t)]).toEqual([[], []]);
+      Object.assign(t["guest_ai_turns"]![0]!, gen("g1", 59));
+      expect((await sweep(t)).resumed).toBe(1);
+      turns = [];
+    }
+  });
+  it("B8: duas pendências na mesma conversa ⇒ um turno por vez", async () => {
+    const t = await partial(waiting({ state: "available" }));
+    await record(t, { messageId: "g2" }, { partial: true });
+    await Promise.all([sweep(t), sweep(t)]);
+    await sweep(t);
+    expect(turns).toHaveLength(1);
+    expect(attempts(t)).toHaveLength(1);
+  });
+  it("outra retomada da conversa acabou de ser disparada ⇒ espera; passado o prazo dela, segue", async () => {
+    const t = await partial();
+    const other = {
+      id: "e9",
+      event_type: CREDENTIAL_RESUME_ATTEMPT_EVENT,
+      conversation_id: "c1",
+      created_at: ago(2),
+    };
+    t[EVENTS]!.push(other);
+    await sweep(t);
+    expect(turns).toEqual([]);
+    other.created_at = ago(6);
+    expect((await sweep(t)).resumed).toBe(1);
+  });
+  it("sem conseguir ler o que já foi entregue, não dispara", async () => {
+    const t = await partial();
+    const db = makeDb(t, {}, { now: () => NOW });
+    const broken = makeDb(t, { [EVENTS]: true });
+    let reads = 0;
+    // 1ª e 2ª leituras: fatos e tentativas; a 3ª é a das entregas da conversa
+    const from = (x: string) => (x === EVENTS && ++reads === 3 ? broken : db).from(x);
+    expect(await sweep(t, { db: { ...db, from } })).toMatchObject({ resumed: 0, failed: 1 });
+    expect(reads).toBe(3);
+    untouched(t);
+  });
+  it("o limite de 48 h conta da mensagem de origem, não da última", async () => {
+    const over = waiting();
+    over["property_chat_messages"]![0]!["created_at"] = ago(48 * 60 + 1);
+    const t = await partial(over);
+    await sweep(t);
+    expect([turns, attempts(t)]).toEqual([[], []]);
+  });
+  it("entrega: o que o texto levou, com qualquer código de entrada atendendo ao pedido genérico", () => {
+    const c = (o: Row) => ({ wifiPassword: "w", ...o }) as unknown as GuestCredentials;
+    const types = (text: string, o: Row, decision?: CredentialDecision) =>
+      deliveredTypesOf({ text, credentials: c(o), decision });
+    expect(types("O código é [[CREDENCIAIS]].", { gateCode: "1" })).toEqual(["access"]);
+    const wants = { text: "Porta e Wi-Fi: [[CREDENCIAIS]]", guestText: "" };
+    const noWifi = { lockCode: "1", wifiPassword: null } as unknown as GuestCredentials;
+    expect(deliveredTypesOf({ ...wants, credentials: noWifi })).toEqual(["access"]);
+    expect(types("A rede é [[info:wifi-password]].", {})).toEqual(["wifi"]);
+    expect(types("O portão é [[info:gate-code]].", { gateCode: "1" })).toEqual(["gate", "access"]);
+    expect(types("Bom dia!", { gateCode: "1" })).toEqual([]);
+    const deliver = (items: CredentialDecision["items"]): CredentialDecision => ({
+      status: "deliver",
+      items,
+      includeAccessInstructions: false,
+    });
+    expect(types("", { lockCode: "1" }, deliver([{ type: "lock" }]))).toEqual(["lock", "access"]);
+    expect(types("", {}, deliver([{ type: "wifi" }]))).toEqual(["wifi"]);
+    const extras = [{ key: "custom:cred:cofre", label: "Cofre", value: "1" }];
+    const id = extraIdFor("custom:cred:cofre");
+    expect(types("", { extras }, deliver([{ type: "extra", id }]))).toEqual([
+      `extra:${id}`,
+      "access",
+    ]);
+    expect(deliveredTypesOf({ text: "[[CREDENCIAIS]]", credentials: null })).toEqual([]);
+  });
+  it("a reserva só vale para a conversa e a mensagem dela, e por pouco tempo", async () => {
+    const t = await partial();
+    await sweep(t);
+    const read = (over: Row = {}, fail: Record<string, boolean> = {}) =>
+      readCredentialResume(makeDb(t, fail), {
+        originMessageId: "g1",
+        conversationId: "c1",
+        anchorMessageId: "g1",
+        now: NOW + 60_000,
+        ...over,
+      } as never);
+    expect(await read()).toEqual({ since: ago(0), types: ["access"] });
+    for (const over of [
+      { originMessageId: undefined },
+      { originMessageId: "g9" },
+      { conversationId: "c2" },
+      { anchorMessageId: "g2" },
+      { now: NOW + 6 * 60_000 },
+    ])
+      expect(await read(over), JSON.stringify(over)).toBeNull();
+    expect(await read({}, { [EVENTS]: true })).toBeNull();
   });
   it("tipos que faltam", () => {
     expect(missingTypes(["access", "wifi"], ["wifi", "lock"])).toEqual(["access"]);

@@ -24,7 +24,7 @@ import {
   type OutboundContext,
 } from "@/lib/guest-ai/outbound-text";
 import { COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_REASON } from "@/lib/guest-ai/contingency";
-import { credentialPendingOf, type CredentialPendingTypes } from "@/lib/guest-ai/credential-pending";
+import { credentialPendingOf, deliveredTypesOf, type CredentialPendingTypes } from "@/lib/guest-ai/credential-pending";
 import type { GuestSurface } from "@/lib/guest-ai/types";
 import { parseBurstRequests, requestsFromBurst } from "@/lib/guest-ai-decision";
 import { FORMAL_CHANGE_KINDS } from "@/lib/guest-ai/orchestrator/contracts";
@@ -41,6 +41,8 @@ export type GuestAiRequest = {
   expectedOwnerId?: string | null;
   /** Turno em requisição própria (`/api/public/ia/turno`): prazos de `LONG_TURN` (17/11/2026). */
   longTurn?: boolean;
+  /** M7.1-CREDS-04 (etapa B): só na retomada com reserva conferida. Tipos que faltavam e voltaram ao cadastro. */
+  credentialsReturned?: readonly string[];
 };
 
 export type GuestAiReply = {
@@ -68,9 +70,12 @@ export type GuestAiReply = {
   pendingReply?: { turnId: string | null; pending: import("@/lib/guest-ai-incidents/pending-reply.server").PendingReply };
   /**
    * M7.1-CREDS-04: a entrega não saiu porque faltava credencial no cadastro. Só tipos, nunca valores. `partial` = o que
-   * não dependia dela seguiu ao hóspede. Não muda texto, motivo nem urgência.
+   * não dependia dela seguiu ao hóspede. `exclusive` = a credencial é o ÚNICO motivo de a conversa ir à equipe: só
+   * assim a geração deste turno pode ser descartada depois sem apagar outro assunto. Não muda texto, motivo nem urgência.
    */
-  credentialPending?: CredentialPendingTypes & { turnId: string | null; partial: boolean };
+  credentialPending?: CredentialPendingTypes & { turnId: string | null; partial: boolean; exclusive: boolean };
+  /** M7.1-CREDS-04 (etapa B): tipos que esta resposta leva. O canal só os registra depois do envio confirmado. */
+  credentialsDelivered?: string[];
 };
 
 /** Origem do 4a por código de `openHumanDecision` (mapeamento explícito; o resto não contribui). */
@@ -334,6 +339,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
             conversationId: req.conversationId,
             messageId: req.messageId,
             expectedOwnerId: req.expectedOwnerId ?? null,
+            ...(req.credentialsReturned?.length ? { credentialsReturned: req.credentialsReturned } : {}),
           },
           { longTurn: req.longTurn === true },
         );
@@ -374,6 +380,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       bareAckWithoutQuestion?: boolean;
       bookingNote?: boolean;
       problemTransfer?: { relatedCaseId: string | null } | null;
+      problemReported?: boolean;
       pendingReplyAnswered?: import("@/lib/guest-ai-incidents/pending-reply.server").PendingReply | null;
       credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
       credentialDecisionFlagOn?: boolean;
@@ -469,8 +476,14 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     let text = (res.text ?? "").trim();
     let tagHandoff = false;
     let pending: CredentialPendingTypes | null = null;
+    // nada mais neste turno foi à equipe, nem pedido, dúvida ou problema declarado; sem a declaração, não é exclusivo
+    const exclusive =
+      !mustHandoff && res.formalChangeRequests.length === 0 && !res.factCheck && res.problemReported === false;
     const withPending = (rep: GuestAiReply, partial: boolean): GuestAiReply =>
-      pending ? { ...rep, credentialPending: { ...pending, turnId, partial } } : rep;
+      pending ? { ...rep, credentialPending: { ...pending, turnId, partial, exclusive } } : rep;
+    let delivered: string[] = [];
+    const withDelivered = (rep: GuestAiReply): GuestAiReply =>
+      delivered.length ? { ...rep, credentialsDelivered: delivered } : rep;
     // 4d) TAGS NA SAÍDA (14/11/2026): o modelo só escreve marcadores; a troca pelos valores reais acontece AQUI.
     //     `[[CREDENCIAIS]]` e `[[info:...]]` sensível só com credenciais de um CredentialGrant novo (D9 agora);
     //     sem elas, aviso seguro + equipe. `[[info:...]]` público e `[[tag:...]]` pelo formato do canal. O que
@@ -492,6 +505,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
         { decision },
       );
       if (o.needsHandoff) pending = credentialPendingOf({ text, credentials: ctx?.credentials, decision });
+      else delivered = deliveredTypesOf({ text, credentials: ctx?.credentials, decision });
       text = o.text;
       tagHandoff = o.needsHandoff;
       // M7.1-CREDS-01: a credencial faltou. O que a IA declarou independente dela (já validado sem a entrega) segue ao
@@ -512,6 +526,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
         ctx ?? { surface: req.surface, credentials: null, property: null, guideSlug: null },
       );
       if (o.needsHandoff) pending = credentialPendingOf({ text, guestText: ctx?.guestText, credentials: ctx?.credentials });
+      else delivered = deliveredTypesOf({ text, guestText: ctx?.guestText, credentials: ctx?.credentials });
       text = o.text;
       tagHandoff = o.needsHandoff;
     }
@@ -523,8 +538,8 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       // ("Seguem as informações de acesso: Os dados eu te passo por aqui") é uma promessa vazia e, pior, pode trazer
       // afirmações sem lastro. A IA não fala: a equipe recebe o aviso prioritário e responde com o dado real.
       return mustHandoff
-        ? formalOf(toHandoff(text, reason, urgency))
-        : { reply: sanitizeResidualTags(text), handoff: false, ...(res.bookingNote === true ? { bookingNote: true as const } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) };
+        ? withDelivered(formalOf(toHandoff(text, reason, urgency)))
+        : withDelivered({ reply: sanitizeResidualTags(text), handoff: false, ...(res.bookingNote === true ? { bookingNote: true as const } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) });
     }
     if (decisionReason !== null) return formalOf(toHandoff("", reason, decisionUrgency));
     if (r.state === "no_suggestion" && !mustHandoff) return SILENT; // silêncio legítimo

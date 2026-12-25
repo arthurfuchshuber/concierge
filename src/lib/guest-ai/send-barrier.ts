@@ -51,6 +51,11 @@ export interface BarrierInput {
   rowsAfter: readonly BarrierMessageRow[] | null;
   /** Estado atual da conversa (`null` = leitura falhou). */
   conversation: BarrierConversationRow | null;
+  /**
+   * M7.1-CREDS-04 (etapa B): falas da IA até este instante já eram conhecidas quando a retomada reservou a vez e não
+   * barram. Só a retomada com reserva conferida no banco o preenche; nada mais muda.
+   */
+  ownRepliesUntil?: string | null;
   /** Resultado de `resolvePause` agora (`true` = equipe atendendo; `null` = incerto). */
   pausedNow: boolean | null;
 }
@@ -86,7 +91,8 @@ export function evaluateSendBarrier(i: BarrierInput): BarrierVerdict {
   if (visible.some((r) => r.sender_type === "guest" && (r.role ?? "user") === "user")) {
     return { abort: true, reason: "newer_guest_message" };
   }
-  if (visible.some((r) => r.sender_type === "ai")) return { abort: true, reason: "newer_ai_message" };
+  const until = i.ownRepliesUntil ? Date.parse(i.ownRepliesUntil) : NaN;
+  if (visible.some((r) => r.sender_type === "ai" && !(Date.parse(r.created_at ?? "") <= until))) return { abort: true, reason: "newer_ai_message" };
   return { abort: false };
 }
 

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T18:55:55.611Z";
+export const GENERATED_AT = "2026-12-25T19:08:26.439Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7179,6 +7179,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32a8474c7356d02956353adf8c1de789"
   },
   {
+    "doc_key": "rule:readCredentialResume",
+    "kind": "rule",
+    "title": "Regra — readCredentialResume",
+    "content": "O turno disparado confere a própria reserva: sem ela, com outra âncora ou vencida, não há exceção nenhuma na barreira\nnem fato no contexto. `since` = instante da reserva no banco (o mesmo relógio das mensagens).",
+    "source_path": "src/lib/credential-resume.server.ts",
+    "audience": [],
+    "content_hash": "a320471524bc253602851427f082fc38"
+  },
+  {
     "doc_key": "rule:readIntegrations",
     "kind": "rule",
     "title": "Regra — readIntegrations",
@@ -10953,10 +10962,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/credential-resume.server.ts:0",
     "kind": "rule",
     "title": "Regra em credential-resume.server.ts",
-    "content": "RETOMADA QUANDO A CREDENCIAL VOLTA AO CADASTRO (M7.1-CREDS-04, etapa A, 25/12/2026). Só servidor.\n\nQuando a IA não pôde entregar o acesso porque ele não estava cadastrado, o hóspede fica sem resposta e a conversa vai\npara a equipe. Cadastrado o dado, nada a retomava. Agora:\n 1. no ato da transferência grava-se um fato por mensagem de origem (`guest_ai.credential_pending`): ids e TIPOS\n pedidos e existentes, nunca valor, rótulo ou texto;\n 2. no ciclo da varredura pós-pausa, quando TODOS os tipos que faltavam passam a existir, relê-se o estado atual e a\n D9 e a IA recebe um turno normal: lê a conversa inteira e decide o que ainda vale, inclusive calar. O texto\n barrado é descartado, nunca reenviado.\n\nO fato é gravado sempre; a retomada só roda com `GUEST_AI_CREDENTIAL_RESUME=on` (só o titular liga). Uma tentativa por\nmensagem, reservada ANTES do disparo: prefere-se perder a retomada a repeti-la. O chamado não é encerrado aqui.\nResposta parcial (chave da UX-8) é a etapa B: até ela existir, com as duas chaves ligadas a retomada não roda.",
+    "content": "RETOMADA QUANDO A CREDENCIAL VOLTA AO CADASTRO (M7.1-CREDS-04, 25/12/2026). Só servidor.\n\nQuando a IA não pôde entregar o acesso porque ele não estava cadastrado, a conversa vai para a equipe e o hóspede fica\nsem o dado (com ou sem resposta ao resto da pergunta). Cadastrado o dado, nada a retomava. Agora:\n 1. no ato da transferência grava-se um fato por mensagem de origem (`guest_ai.credential_pending`): ids e TIPOS\n pedidos e existentes, nunca valor, rótulo ou texto; e se a credencial foi o ÚNICO motivo da transferência;\n 2. no ciclo da varredura pós-pausa, quando TODOS os tipos que faltavam passam a existir, relê-se o estado atual e a\n D9 e a IA recebe um turno normal na ÚLTIMA mensagem do hóspede (\"ok, aguardo\" inclusive): lê a conversa inteira,\n sabe o que voltou e decide o que ainda vale, até calar. O texto barrado é descartado, nunca reenviado.\n\nA pendência se encerra quando alguém da equipe fala depois dela ou quando todos os tipos foram entregues com envio\nconfirmado (`guest_ai.credential_delivered`). Na dúvida (transferência por outro assunto junto, campo ausente, leitura\ncom falha, geração em andamento) a conversa fica com a equipe.\n\nOs fatos são gravados sempre; a retomada só roda com `GUEST_AI_CREDENTIAL_RESUME=on` (só o titular liga). Uma tentativa\npor pendência, reservada ANTES do disparo: prefere-se perder a retomada a repeti-la. A mesma reserva é o marco que o\nturno confere para poder falar depois da própria resposta parcial. O chamado não é encerrado aqui.",
     "source_path": "src/lib/credential-resume.server.ts",
     "audience": [],
-    "content_hash": "65d27cf68cbf8147815057ff702afcda"
+    "content_hash": "75d9fc6f8e1141a121fa33346ee6b0fa"
   },
   {
     "doc_key": "rule:src/lib/credential-write-guard.ts:0",
@@ -12300,6 +12309,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "58b282b78dd957a5206f64d7b1630d78"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/send-barrier.ts:2547",
+    "kind": "rule",
+    "title": "Regra em send-barrier.ts",
+    "content": "M7.1-CREDS-04 (etapa B): falas da IA até este instante já eram conhecidas quando a retomada reservou a vez e não\nbarram. Só a retomada com reserva conferida no banco o preenche; nada mais muda.",
+    "source_path": "src/lib/guest-ai/send-barrier.ts",
+    "audience": [],
+    "content_hash": "1e0c324410e7f83f161c1d91a1df3703"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/slot.server.ts:0",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
@@ -12309,7 +12327,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:10056",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:10562",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é\nconsultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.",
@@ -12318,7 +12336,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "49f4a378f27cfcde06141374aec0bf29"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:10825",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:11331",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Contingência de tempo (12/11/2026, caso Gilmar: \"não consigo acesso a senha wifi\" ficou sem resposta porque a\ngeração estourou e o fallback só tratava pedidos de horário). Mensagem com conteúdo nunca fica sem dono: a\nconversa sobe para a equipe com urgência alta. REVISADO em 14/11/2026 (auditoria): o aviso fixo (\"já acionei\nnossa equipe\") foi REMOVIDO — soa a SAC, é voz passiva de protocolo e contraria o roteiro (\"encaminhamento 100%\nsilencioso\"). O hóspede não recebe texto pré-fabricado; a equipe é avisada nos bastidores.",
@@ -12327,7 +12345,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a0cdbd8d205e92310b4ce200123cd2b0"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2443",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2619",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.7.2 A3: só dado estruturado para o rastro do canal (tipos formais finais e origens que contribuíram).\nPresente só em encaminhamento com tipos formais. Não muda texto, motivo, urgência nem decisão.",
@@ -12336,7 +12354,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "13ab8bc44c7c075a8e33ce4d64154650"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2747",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2923",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.22: resposta simples a uma nota sem pergunta nem pedido, escrita sem reserva vinculada. O canal reconfere a\nreserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.",
@@ -12345,7 +12363,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:31229",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:32542",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -12354,13 +12372,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2601af9e7d226e4e790ac066a8a53374"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3546",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3722",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
-    "content": "M7.1-CREDS-04: a entrega não saiu porque faltava credencial no cadastro. Só tipos, nunca valores. `partial` = o que\nnão dependia dela seguiu ao hóspede. Não muda texto, motivo nem urgência.",
+    "content": "M7.1-CREDS-04: a entrega não saiu porque faltava credencial no cadastro. Só tipos, nunca valores. `partial` = o que\nnão dependia dela seguiu ao hóspede. `exclusive` = a credencial é o ÚNICO motivo de a conversa ir à equipe: só\nassim a geração deste turno pode ser descartada depois sem apagar outro assunto. Não muda texto, motivo nem urgência.",
     "source_path": "src/lib/guest-ai/slot.server.ts",
     "audience": [],
-    "content_hash": "d0c15fe3c008aca19ff94239caafe41f"
+    "content_hash": "9f4a6218593159d00f370ee088782ea8"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/system-prompt.ts:0",
@@ -12777,7 +12795,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b5135f5f067a4e633ca25fdf27771276"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:14805",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:14957",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
@@ -13110,7 +13128,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c473755d248920dcec9888aba2b529fd"
   },
   {
-    "doc_key": "rule:src/lib/guide-turn.server.ts:14602",
+    "doc_key": "rule:src/lib/guide-turn.server.ts:15576",
     "kind": "rule",
     "title": "Regra em guide-turn.server.ts",
     "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",

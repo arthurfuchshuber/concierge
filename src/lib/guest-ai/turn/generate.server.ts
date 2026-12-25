@@ -251,6 +251,8 @@ export type TurnGenerateResult =
         bookingNote?: boolean;
         /** M7.5.24 (etapa 4): a IA transferiu um problema que ela mesma declarou. */
         problemTransfer?: { relatedCaseId: string | null } | null;
+        /** M7.1-CREDS-04 (etapa B): o hóspede relata um problema ou emergência, com ou sem transferência. */
+        problemReported?: boolean;
         /** M7.5.17 (etapa C): a resposta atende tudo o que estava sem resposta por falha da IA. */
         pendingReplyAnswered?: PendingReply | null;
       };
@@ -701,6 +703,7 @@ export async function generateGuestAiTurn(
   deps: TurnGenerateDeps = {},
 ): Promise<TurnGenerateResult> {
   const env = deps.env ?? process.env;
+  const returned = req.credentialsReturned ?? [];
   // relógio de PAREDE (ms desde a época): a cadeia o usa para datas (fase da estadia, janela D9, pausa) e o
   // prazo global é medido pelo mesmo relógio. Nunca `performance.now` aqui (origem ≠ época).
   const now = deps.now ?? (() => Date.now());
@@ -1057,7 +1060,8 @@ export async function generateGuestAiTurn(
     let generator = makeGenerator();
     const chainDeps: ChainDeps = {
       loadContext: async (t, sg) => {
-        const ctx = await ports.loadContext(t, sg);
+        const loaded = await ports.loadContext(t, sg);
+        const ctx = returned.length ? { ...loaded, guest: { ...loaded.guest, credentialsReturned: returned } } : loaded;
         reservationLinked = !!ctx.guest.stay;
         credentialCatalogOk = ctx.guest.credentialCatalog?.status === "ok";
         stayPhase = ctx.guest.phase;
@@ -1235,7 +1239,8 @@ export async function generateGuestAiTurn(
     // M7.5.29: a lista de frases (`shouldSilenceBareAck`) é só um SINAL ("esta mensagem pode não pedir resposta"); quem
     // decide é a IA, relendo UMA vez a conversa e a resposta que escreveu. Erro, prazo ou saída inválida ⇒ vale a
     // primeira resposta. Encaminhamento, alteração formal e confirmação de fato nunca passam pela releitura.
-    const silenceSignal = ((h: HistoryResult | null) => !!h && h.status === "available" && shouldSilenceBareAck(h.entries))(
+    // Na retomada (M7.1-CREDS-04, etapa B) a mensagem é antiga: "ok, aguardo" não diz nada sobre o que voltou agora.
+    const silenceSignal = returned.length === 0 && ((h: HistoryResult | null) => !!h && h.status === "available" && shouldSilenceBareAck(h.entries))(
       history as HistoryResult | null,
     );
     const silenceReply = (projected.text ?? "").trim();
@@ -1478,6 +1483,7 @@ export async function generateGuestAiTurn(
           bareAckWithoutQuestion: bareAck,
           bookingNote:
             outcome.kind === "reply" && reservationLinked === false && history !== null && isBookingNoteTurn(outcome.decision, history as HistoryResult),
+          problemReported: projected.intents.some((i) => i === "problem_report" || i === "emergency"),
           problemTransfer: problemTransferOf(outcome, projected.handoffNeeded),
           pendingReplyAnswered: (outcome.kind === "reply" && !projected.handoffNeeded && outcome.pendingReplyAnswered) || null,
           credentialDecisionFlagOn: credentialDecision,
