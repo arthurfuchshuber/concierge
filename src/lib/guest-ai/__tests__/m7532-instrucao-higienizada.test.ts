@@ -131,3 +131,52 @@ describe("fronteira: o leitor só existe em credentials.server.ts e ainda não e
     expect(users).toEqual(["lib/guest-ai/data/credentials.server.ts"]);
   });
 });
+
+describe("presunção de retenção (parecer do GPT, PR 724)", () => {
+  const retido = (t: string, codes: string[] = []) => sanitizeArrivalInstruction(t, codes).status === "withheld";
+  it("A: código ausente do campo próprio é retido", () => {
+    for (const t of ["Digite 8842 e gire a maçaneta", "Ao chegar, tecle 8842#", "Pressione * 8842 # no painel", "O número é 8842, basta confirmar", "Use 1204A e entre", "Data de nascimento 0812 abre a caixa"]) expect(retido(t), t).toBe(true);
+  });
+  it("B: por extenso sem rótulo é retido", () => {
+    expect(retido("Digite sete três nove um e confirme")).toBe(true);
+  });
+  it("C: dígitos espalhados, mesmo com o código conhecido, são retidos", () => {
+    expect(retido("Tecle 7, depois 3, depois 9 e por fim 1", ["7391"])).toBe(true);
+    expect(retido("Tecle 7 depois 3 e depois 9")).toBe(true);
+  });
+  it("D: campo com dois códigos, um deles só no texto, é retido", () => {
+    expect(retido("Aperte 5502 e puxe", ["7391"])).toBe(true);
+    expect(retido("porta 7391 / cofre 5502", ["7391"])).toBe(true);
+  });
+  it("falso contexto: código conhecido sai por igualdade mesmo colado a hora/apartamento", () => {
+    for (const t of ["Chegue às 7391 h", "Suba ao apartamento 7391"]) {
+      const r = sanitizeArrivalInstruction(t, ["7391"]);
+      expect(JSON.stringify(r)).not.toContain("7391");
+    }
+    expect(retido("Chegue às 7391 h")).toBe(true);
+  });
+  it("pedaços de 3+ caracteres com dígito do campo de credencial contam como código", () => {
+    const r = sanitizeArrivalInstruction("Digite 4471 e entre pela porta lateral.", ["4471 B22X"]);
+    expect(r.status).toBe("ok");
+    expect(JSON.stringify(r)).not.toMatch(/4471/);
+    const r2 = sanitizeArrivalInstruction("Gire a chave B22X na porta.", ["4471 B22X"]);
+    expect(JSON.stringify(r2)).not.toMatch(/B22X/i);
+  });
+  it("não retém à toa: apto, bloco, andar, telefone e horário passam; uns e duas palavras comuns não", () => {
+    for (const t of ["Suba ao apartamento 1204, bloco B, 3º andar.", "Em caso de dúvida ligue para telefone 45 99999-1234.", "Check-in às 14:30 ou 8h30.", "Há um portão e uma garagem coberta."]) {
+      expect(retido(t), t).toBe(false);
+    }
+  });
+  it("alfanumérico fragmentado e vários códigos no texto", () => {
+    expect(retido("Digite A 4 7 e depois B 2 9", ["A47B29"])).toBe(true);
+    const r = sanitizeArrivalInstruction("Porta A47 e cofre 5502 e portão 7391", ["A47", "5502", "7391"]);
+    expect(JSON.stringify(r)).not.toMatch(/A47|5502|7391/);
+  });
+});
+
+describe("a saída é validada pela mesma regra de retenção", () => {
+  it("um filtro que devolve texto com código novo não passa (segunda varredura permissiva não basta)", () => {
+    const leaky = (_t: string) => ({ status: "safe" as const, text: "Digite 8842 e entre", findings: [] });
+    expect(sanitizeArrivalInstruction("Entre pela porta lateral.", [], { scan: leaky as never })).toEqual({ status: "withheld", reason: "unknown_code" });
+  });
+});
