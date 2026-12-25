@@ -12,6 +12,7 @@ import { getGuestAiDb, type GuestAiDb } from "@/lib/guest-ai/data/client.server"
 import {
   buildDetectorMessages,
   incidentGate,
+  incidentHandoffReason,
   parseDetectorOutput,
   type DetectorAction,
   type DetectorTrigger,
@@ -49,7 +50,7 @@ export function incidentsEnabled(env: Record<string, string | undefined> = proce
 }
 
 async function defaultNotify(db: GuestAiDb, p: { conversationId: string; propertyId: string; guestName: string | null; summary: string; severity: string }) {
-  const reason = `Ocorrência: ${p.summary}`.slice(0, 300);
+  const reason = incidentHandoffReason(p.summary);
   await db
     .from("property_chat_conversations")
     .update({ status: "needs_human", handoff_reason: reason, handoff_urgency: "high", handoff_at: new Date().toISOString() })

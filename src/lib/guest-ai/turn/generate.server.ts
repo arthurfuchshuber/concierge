@@ -61,6 +61,7 @@ import {
   type OwnershipLoad,
 } from "@/lib/guest-ai/data/conversation-ownership.server";
 import { deriveHumanOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
+import { isTeamTopicHold, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
@@ -459,7 +460,10 @@ export function correctiveRetryNote(reasons: readonly string[], last: boolean): 
 export function retryReason(o: ChainOutcome): string | null {
   if (o.kind === "refused") {
     const c = o.code as string;
-    if (c === "structural_block") return `structural_block ${o.audit.structuralBlocks.join(" ")}`.slice(0, 190).toLowerCase();
+    if (c === "structural_block") {
+      const same = o.audit.structuralBlocks.includes("team_topic_confirm") ? o.situation?.teamTopic?.declaredKinds ?? [] : [];
+      return `structural_block ${[...o.audit.structuralBlocks, ...same.map((k) => `pedido:${k}`)].join(" ")}`.slice(0, 190).toLowerCase();
+    }
     if (c === "semantic_block") return `semantic_block ${o.audit.semanticBlocks.join(" ")}`.slice(0, 190).toLowerCase();
     if (c.startsWith("parse_")) return c;
   }
@@ -482,6 +486,7 @@ export const GUEST_NEVER_ESCALATE_BLOCKS: ReadonlySet<string> = new Set([
 /** O desfecho autoriza a nova tentativa no Astra? Só bloqueio corrigível (`retryReason`) sem bloqueio de autoridade. */
 export function escalatableRefusal(o: ChainOutcome): boolean {
   if (retryReason(o) === null || o.kind !== "refused") return false;
+  if (o.audit.structuralBlocks.some((b) => b === "team_topic_reply" || b === "team_topic_confirm")) return false; // assunto da equipe: idem
   return !o.audit.semanticBlocks.some((b) => GUEST_NEVER_ESCALATE_BLOCKS.has(b as string));
 }
 
@@ -532,7 +537,9 @@ export function projectOutcome(
   const visualHandoff = diagnosisNeedsTeam(visual);
   // Dúvida de informação nunca aciona a equipe (titular, 02/12/2026, caso Carolina): handoff marcado pelo
   // modelo num turno só de informação é descartado; a resposta segue intacta.
-  const infoOnly = outcome.kind === "reply" && !visualHandoff && isInformationOnlyHandoff(outcome.decision, outcome.text);
+  const teamTopic = situation?.teamTopic;
+  const teamAck = outcome.kind === "reply" && teamTopic?.state === "ack"; // o aviso à equipe acompanha a frase curta
+  const infoOnly = outcome.kind === "reply" && !visualHandoff && !teamAck && isInformationOnlyHandoff(outcome.decision, outcome.text);
   if (!infoOnly && (situation?.humanAction.needed || a.decision?.handoff.needed || visualHandoff))
     warnings.push("handoff_recommended");
   if (situation?.emergency || intents.includes("emergency")) warnings.push("emergency");
@@ -588,7 +595,7 @@ export function projectOutcome(
         // resposta + encaminhamento: o que a equipe precisa fazer vai ao chamado e ao push (caso Nailton, 18/11/2026)
         internalQuestion: handoff.needed ? (outcome.decision.handoff.question ?? "").trim().slice(0, 1000) || null : null,
         outcomeKind: "reply",
-        outcomeCode: null,
+        outcomeCode: teamAck && teamTopic ? teamTopicAckCode(teamTopic.caseIds) : null,
         warnings: uniq(warnings),
       };
     case "human_action":
@@ -631,6 +638,20 @@ export function projectOutcome(
         handoffUrgency: "high",
       };
     case "refused":
+      // M7.5.24: não houve resposta possível fora do assunto da equipe ⇒ só a equipe é avisada. Não é falha técnica:
+      // o plano B por palavras não roda e nenhuma segunda decisão é aberta.
+      if (teamTopic && isTeamTopicHold(teamTopic, [...a.structuralBlocks, ...a.semanticBlocks]))
+        return {
+          ...base,
+          state: "no_suggestion",
+          text: null,
+          handoffNeeded: true,
+          handoffUrgency: handoff.urgency ?? "normal",
+          internalQuestion: teamTopicNotice(teamTopic.topics),
+          outcomeKind: "human_action",
+          outcomeCode: TEAM_TOPIC_HELD_CODE,
+          warnings: uniq([...warnings, "handoff_recommended"]),
+        };
       return {
         ...base,
         state: "generation_failed",
@@ -992,6 +1013,7 @@ export async function generateGuestAiTurn(
             ...(routerOn ? { breaker } : {}),
           });
     let credentialCatalogOk = false;
+    let teamContextUnavailable = false;
     let generator = makeGenerator();
     const chainDeps: ChainDeps = {
       loadContext: async (t, sg) => {
@@ -1000,6 +1022,7 @@ export async function generateGuestAiTurn(
         credentialCatalogOk = ctx.guest.credentialCatalog?.status === "ok";
         stayPhase = ctx.guest.phase;
         opsPhase = ctx.guest.phase;
+        teamContextUnavailable = ctx.guest.teamContextUnavailable === true;
         opsTimezone = ctx.guest.stay?.timezone ?? ctx.guest.property.timezone ?? null;
         opsCheckInAt = ctx.guest.stay?.checkInAt ?? null;
         opsCheckOutAt = ctx.guest.stay?.checkOutAt ?? null;
@@ -1147,6 +1170,9 @@ export async function generateGuestAiTurn(
         outcome = next;
         if (retryReason(next) === null) break;
       }
+      // M7.5.24: a releitura pedida nesta tentativa precisa chegar à próxima, senão a IA nunca vê a contradição
+      const nextReason = retryReason(next);
+      if (nextReason?.includes("team_topic_") && !seen.includes(nextReason)) seen.push(nextReason);
     }
     const g = generator.telemetry();
     const projected = projectOutcome(outcome, {
@@ -1223,13 +1249,24 @@ export async function generateGuestAiTurn(
       failed_stage: outcome.kind === "technical_error" ? String(outcome.stage ?? "") || null : null,
       remaining_ms: Math.max(0, Math.round(remainingMs())),
       tool_rounds: g.toolRounds ?? null,
+      // M7.5.24: a posse da equipe não pôde ser lida ⇒ a trava por assunto pode não ter valido neste turno
+      ...(teamContextUnavailable ? { blocked_detail: "posse_equipe:indisponivel" } : {}),
       ...(outcome.kind === "refused" && outcome.blocked
         ? {
             blocked_reply: outcome.blocked.reply,
               blocked_detail:
                 [
+                  ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
                   ...outcome.blocked.blocks,
                   ...outcome.blocked.kinds.map((k) => `afirmacao:${k}`),
+                  ...(outcome.situation?.teamTopic
+                    ? [
+                        `assunto_equipe:${outcome.situation.teamTopic.state}`,
+                        `sinal:${outcome.situation.teamTopic.signal}`,
+                        `relacao:${outcome.situation.existingCase}`,
+                        ...outcome.situation.teamTopic.protectedKinds.map((k) => `tipo:${k}`),
+                      ]
+                    : []),
                   ...(unitHashes.length ? [`unit_hash:${unitHashes.join("|")}`] : []),
                   ...(unitRepeats ? [`unit_repeat:${unitRepeats}`] : []),
                 ].join(", ") || null,
@@ -1355,7 +1392,10 @@ export async function generateGuestAiTurn(
           internalQuestion: projected.internalQuestion,
           outcomeKind: projected.outcomeKind,
           formalChangeRequests:
-            "decision" in outcome ? [...(outcome.decision.formalChangeRequests ?? [])] : [],
+            "decision" in outcome
+              ? // assunto que já está com a equipe não abre segunda decisão (M7.5.24)
+                (outcome.decision.formalChangeRequests ?? []).filter((k) => !outcome.situation.teamTopic?.protectedKinds.includes(k))
+              : [],
           factCheck: outcome.kind === "reply" && outcome.decision.factCheck ? { ...outcome.decision.factCheck, options: [...outcome.decision.factCheck.options] } : null,
           bareAckWithoutQuestion: bareAck,
           bookingNote:

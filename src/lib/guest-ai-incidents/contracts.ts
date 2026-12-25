@@ -19,7 +19,15 @@ export interface IncidentView {
   severity: IncidentSeverity;
   category: string | null;
   status: "open" | "resolved";
+  openedAt?: string;
+  /** Mensagem do hóspede que originou o chamado. */
+  openedMessageId?: string;
+  /** Conversa em que o chamado nasceu (a reserva pode ter outros canais). */
+  conversationId?: string;
 }
+
+/** Motivo gravado na conversa quando a ocorrência avisa a equipe; é por ele que se sabe de QUAL ocorrência é o atendimento. */
+export const incidentHandoffReason = (summary: string): string => `Ocorrência: ${summary}`.slice(0, 300);
 
 export interface CentralMessage {
   /** `system` = mensagem automática (link do guia, aviso da plataforma): só contexto, nunca "quem acabou de falar". */
