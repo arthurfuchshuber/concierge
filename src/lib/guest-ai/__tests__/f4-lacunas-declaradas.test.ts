@@ -1,5 +1,6 @@
 /** F4, primeira etapa (25/12/2026): mede o que a IA declara não saber, sem tocar na resposta ao hóspede. */
 import { describe, expect, it } from "vitest";
+import { contextFitCode } from "@/lib/guest-ai/context-fit";
 import { CAPABILITY_IDS } from "@/lib/guest-ai/orchestrator/capabilities";
 import { declaredGapsCode } from "@/lib/guest-ai/turn/declared-gaps";
 import {
@@ -7,9 +8,27 @@ import {
   type GenerationTrace,
   type TurnGenerateDeps,
 } from "@/lib/guest-ai/turn/generate.server";
+import type {
+  SilenceRereadReason,
+  SilenceRereadVerdict,
+} from "@/lib/guest-ai/turn/silence-reread.server";
 import type { TurnStore } from "@/lib/guest-ai/turn/store.server";
 import { CONV, MSG, ctx, history, turn, v6 } from "./helpers/b23-chain";
 import { fakeProvider, okJson } from "./helpers/turn-provider";
+
+// `Record` completo: resultado novo na releitura obriga a refazer esta conta.
+const VERDICTS: Record<SilenceRereadVerdict, 1> = { keep: 1, silence: 1, failed: 1 };
+const REASONS: Record<SilenceRereadReason, 1> = {
+  reread_keep: 1,
+  reread_silence: 1,
+  reread_no_history: 1,
+  reread_budget: 1,
+  reread_deadline: 1,
+  reread_timeout: 1,
+  reread_invalid_output: 1,
+  reread_model_failed: 1,
+};
+const longest = (r: object) => Object.keys(r).sort((a, b) => b.length - a.length)[0]!;
 
 const need = (capability: (typeof CAPABILITY_IDS)[number]) => ({
   capability,
@@ -125,6 +144,20 @@ describe("F4 · o que a IA declara não saber", () => {
       capabilityNeeds: CAPABILITY_IDS.map(need),
     })!;
     expect(code.split(";")[1]!.split("+")).toHaveLength(15);
-    expect(code.length).toBeLessThan(300);
+    // junto das outras marcas do turno, cada uma no maior tamanho possível, como o turno monta a linha
+    const others = [
+      "posse_equipe:indisponivel",
+      contextFitCode({
+        loaded: 99_999,
+        sent: 99_999,
+        omitted: 99_999,
+        dropped: ["eventos", "alternativos", "emendada"],
+        fullChars: 99_999_999,
+      }),
+      `silencio_releitura:${longest(VERDICTS)}:${longest(REASONS)}`,
+    ];
+    const line = [...others, code].join(", ");
+    expect(line.length).toBeLessThanOrEqual(500);
+    expect(line.slice(0, 500).endsWith(code)).toBe(true);
   });
 });
