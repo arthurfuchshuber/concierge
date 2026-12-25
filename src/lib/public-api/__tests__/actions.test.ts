@@ -59,7 +59,15 @@ vi.mock("@/lib/permissions.functions", () => ({ parseGetPermissionWorkspace: scr
 vi.mock("@/lib/channex.functions", () => ({ parseSetListingSender: screen.parse, runSetListingSender: screen.run }));
 vi.mock("@/lib/tasks.functions", () => ({ parseRestoreTask: screen.parse, runRestoreTask: screen.run }));
 vi.mock("@/lib/guest-ai-decision.functions", () => ({ parseDecideHumanDecisionFn: screen.parse, runDecideHumanDecisionFn: screen.run }));
-vi.mock("@/lib/atendimento.functions", () => ({ parseEditLearning: screen.parse, runEditLearning: screen.run }));
+vi.mock("@/lib/atendimento.functions", () => ({
+  parseEditLearning: screen.parse,
+  runEditLearning: screen.run,
+  parseReviewLearning: screen.parse,
+  runReviewLearning: screen.run,
+  parseInstructAi: screen.parse,
+  runInstructAi: screen.run,
+}));
+vi.mock("@/lib/guest-ai-decision-rule.functions", () => ({ parseConsolidateDecisionFn: screen.parse, runConsolidateDecisionFn: screen.run }));
 vi.mock("@/lib/property-covers.functions", () => ({ parseGetPropertyCovers: screen.parse, runGetPropertyCovers: screen.run }));
 vi.mock("@/lib/reservation-records.functions", () => ({ parseRestoreReservationRecord: screen.parse, runRestoreReservationRecord: screen.run }));
 const channels = vi.hoisted(() => ({ scope: null as Set<string> | null }));
@@ -172,9 +180,9 @@ describe("cobertura: o que a tela faz, a API faz (ou diz por que não)", () => {
   it("não há dívida: nada que a conta edita pela tela fica fora da API (ordem do titular, 17/12/2026)", () => {
     expect(pendingCoverage()).toEqual({});
     // Fora por motivo, as rotinas ligadas à IA são só estas: o Assistente do painel (isolado pela sessão da
-    // própria pessoa), a tradução pública e as três de ensino que o banco só aceita com a sessão da pessoa.
+    // própria pessoa) e a tradução pública. As três de ensino entraram em 25/12/2026.
     const ai = Object.entries(SCREEN_COVERAGE).filter(([, why]) => why === "ai").map(([n]) => n).sort();
-    expect(ai).toEqual(["askAssistant", "consolidateDecisionFn", "instructAi", "listAssistantThread", "recordAssistantAction", "reviewLearning", "transcribeAssistantAudio", "translateMessage"]);
+    expect(ai).toEqual(["askAssistant", "listAssistantThread", "recordAssistantAction", "transcribeAssistantAudio", "translateMessage"]);
     // Lista de apoio de tela não é motivo para ficar fora: todas viraram leitura da API.
     expect(Object.values(SCREEN_COVERAGE)).not.toContain("internal");
   });
@@ -342,6 +350,22 @@ describe("motor das ações: prova antes de rodar", () => {
     await expect(call("editLearning", { id: LEARNING_X, statement: "texto" })).rejects.toBeInstanceOf(ApiNotFoundError);
     await expect(call("decideHumanDecisionFn", { decisionId: DECISION, optionId: "approve" }, { scopes: ["chat:write"] })).rejects.toBeInstanceOf(ApiScopeError);
     expect(screen.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("IA: ensinar pela API só com registros da conta, com as permissões e sem chave restrita quando vale para a conta", async () => {
+    await call("reviewLearning", { id: LEARNING, action: "approve" });
+    await call("consolidateDecisionFn", { decisionId: DECISION, choice: "rule", scope: "multiple", propertyIds: [P2] });
+    await call("instructAi", { conversationId: CONV, instruction: "texto", teach: true, propertyIds: [P1], alsoConversationIds: [] });
+    expect(screen.run).toHaveBeenCalledTimes(3);
+    await expect(call("reviewLearning", { id: LEARNING_X, action: "approve" })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("consolidateDecisionFn", { decisionId: DECISION_X, choice: "once" })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("consolidateDecisionFn", { decisionId: DECISION, choice: "rule", propertyIds: [PX] })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("instructAi", { conversationId: CONV_X, instruction: "texto", teach: false, propertyIds: [] })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("instructAi", { conversationId: CONV, instruction: "texto", teach: false, propertyIds: [], alsoConversationIds: [CONV_X] })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("instructAi", { conversationId: CONV, instruction: "texto", teach: true, propertyIds: [PX] })).rejects.toBeInstanceOf(ApiNotFoundError);
+    await expect(call("instructAi", { conversationId: CONV, instruction: "texto", teach: false, propertyIds: [] }, { scopes: ["ai:write"] })).rejects.toBeInstanceOf(ApiScopeError);
+    await expect(call("reviewLearning", { id: LEARNING, action: "approve" }, { propertyIds: [P1] }, [P1])).rejects.toBeInstanceOf(ApiRuleError);
+    expect(screen.run).toHaveBeenCalledTimes(3);
   });
 
   it("valores de um caminho declarado são lidos atravessando listas", () => {

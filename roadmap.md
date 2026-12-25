@@ -112,7 +112,7 @@
 - [x] `POST /files`: foto, vídeo, áudio e PDF sobem pela API e são anexados pela rotina da tela.
 - [x] IA que a equipe controla nas telas (IA por anúncio, quem assina, aprendizados, situações regionais, decisões pendentes) na API com `ai:read`/`ai:write`.
 - [x] Listas de apoio das telas viraram leitura da API (não existe mais o motivo "internal").
-- [ ] Aprovar/recusar aprendizado, instruir a IA e salvar decisão como regra: dependem do titular rodar o SQL entregue no chat (a função do banco só aceita a sessão da pessoa).
+- [x] Aprovar/recusar aprendizado, instruir a IA e salvar decisão como regra pela API (25/12/2026): a função interna do banco já estava aplicada pelo titular (conferida em leitura) e as três rotinas passaram a usá-la.
 - [ ] Publicação: nada vale no site até o titular publicar. Nenhuma escrita real foi feita pela API nos testes.
 - [x] Mais 11 rotinas da conta que estavam como "da pessoa logada" entraram (filas do atendimento, checklist e etapa da entrada, cartão salvo, forma de acesso do imóvel, link de convite, teste do provedor fiscal). Total: 227 ações.
 

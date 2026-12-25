@@ -72,6 +72,7 @@ export const ACTION_MODULES: Record<string, () => Promise<ScreenModule>> = {
   permissions: () => import("@/lib/permissions.functions"),
   atendimento: () => import("@/lib/atendimento.functions"),
   "guest-ai-decision": () => import("@/lib/guest-ai-decision.functions"),
+  "guest-ai-decision-rule": () => import("@/lib/guest-ai-decision-rule.functions"),
   "guest-ai-learning": () => import("@/lib/guest-ai-learning.functions"),
   "guide-analytics": () => import("@/lib/guide-analytics.functions"),
   "property-covers": () => import("@/lib/property-covers.functions"),
