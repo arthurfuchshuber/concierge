@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T15:13:16.492Z";
+export const GENERATED_AT = "2026-12-25T15:30:41.108Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2110,6 +2110,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/media-upload.ts",
     "audience": [],
     "content_hash": "af6ff78ea3b75aa3ef3deb925ddaeea5"
+  },
+  {
+    "doc_key": "rule:concludeCase",
+    "kind": "rule",
+    "title": "Regra — concludeCase",
+    "content": "Conclui um item. Quem chama já conferiu a permissão de atendimento na conversa. O item precisa estar aberto NESTA\nconversa agora: dois cliques, ou o clique depois de a IA fechar, devolvem `already` e nada é regravado.",
+    "source_path": "src/lib/guest-ai-incidents/closure.server.ts",
+    "audience": [],
+    "content_hash": "116a4a35ac8bdb1632aebf4f02f7211c"
   },
   {
     "doc_key": "rule:concludeManualCleaning",
@@ -4851,10 +4860,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:loadDecisionCases",
     "kind": "rule",
     "title": "Regra — loadDecisionCases",
-    "content": "M7.5.24 — decisões cujo assunto está com a equipe: as pendentes e as que uma pessoa ASSUMIU e ainda não terminou.\nA assumida termina quando a equipe decide outra do mesmo tipo depois dela, ou encerra a conversa depois dela. Nunca\npor prazo, saída do hóspede ou devolução da conversa à IA.",
+    "content": "M7.5.24 — decisões cujo assunto está com a equipe: as pendentes e as que uma pessoa ASSUMIU e ainda não terminou.\nA assumida termina quando a equipe decide outra do mesmo tipo depois dela, encerra a conversa depois dela ou toca em\n\"Concluir Chamado\" (M7.5.17). Nunca por prazo, saída do hóspede ou devolução da conversa à IA.",
     "source_path": "src/lib/guest-ai-incidents/store.server.ts",
     "audience": [],
-    "content_hash": "8bc502a8a9effd6618b27d94ed91a2c7"
+    "content_hash": "a6f25976cbe5127a4d84a8332c92170b"
   },
   {
     "doc_key": "rule:loadDecisionRow",
@@ -7267,6 +7276,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/RecordsWorkspace.tsx",
     "audience": [],
     "content_hash": "640ff124c5e3c649ef223f4f69769c0c"
+  },
+  {
+    "doc_key": "rule:recordSystemEvent",
+    "kind": "rule",
+    "title": "Regra — recordSystemEvent",
+    "content": "Grava um evento e diz se ficou gravado. Para quando o evento É o estado (conclusão de um chamado): `false` ⇒ o ato\nnão aconteceu e quem chamou precisa dizer isso.",
+    "source_path": "src/lib/audit/events.server.ts",
+    "audience": [],
+    "content_hash": "f81f2ad7a1ed07aa698a6b1d9ad931a6"
   },
   {
     "doc_key": "rule:RecordTextEditor",
@@ -10930,6 +10948,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-decision.ts",
     "audience": [],
     "content_hash": "ac979de6a33beadb3736b020d2692335"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai-incidents/closure.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em closure.server.ts",
+    "content": "\"CONCLUIR CHAMADO\" (M7.5.17, etapa A, 25/12/2026) — o ato explícito da equipe que encerra UM assunto da conversa:\numa ocorrência aberta ou uma decisão que uma pessoa assumiu. Antes, só dava para concluir uma ocorrência escrevendo ao\nhóspede e esperando o leitor entender; \"Resolver\" encerra a conversa e não toca nela.\n\nNão mexe no que a IA fecha sozinha, na fila nem no estado da conversa, e nada chega ao hóspede. Sem migration: a\nocorrência termina na própria tabela; a decisão assumida termina pelo evento, porque a tabela dela só muda por RPC.",
+    "source_path": "src/lib/guest-ai-incidents/closure.server.ts",
+    "audience": [],
+    "content_hash": "23c7a9b69bc98a08367bfa53c7eaed8f"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:0",

@@ -699,3 +699,11 @@ Testes: `__tests__/m75-registro-de-entrada.test.ts`, `__tests__/turn-generate.te
 - O leitor de reserva só via a conversa: se as etapas do imóvel não tinham sido ditas nela, "já peguei a chave" ficava sem contexto. Agora recebe `etapas_de_chegada` = o `procedimento_de_chegada` do imóvel da reserva (nunca o de outro imóvel), do dossiê já lido, sem consulta a mais.
 - É contexto para a IA julgar, NUNCA prova nem trava. Sem procedimento cadastrado, o pedido ao modelo é idêntico ao de antes do campo.
 - Mesma retenção do composer: par valor + nota com senha ou código não sai. Entra inteiro ou não entra (cortado, esconderia uma etapa), antes das mensagens antigas e dentro do teto de tamanho.
+
+## "Concluir Chamado": o ato da equipe que encerra um assunto (M7.5.17, etapa A, 25/12/2026)
+Testes: `src/lib/guest-ai-incidents/__tests__/m7517-concluir.test.ts`; mutantes em `tools/m7517-mutantes.mjs`.
+- `closure.server.ts`: lista as ocorrências abertas e as decisões ASSUMIDAS da conversa e das da mesma reserva (a pendente tem os próprios botões) e conclui UMA por vez. Permissão: `chat_respond`. Dois cliques ⇒ `already`.
+- Ocorrência termina na tabela dela (`resolved_by = human`); decisão assumida termina pelo evento `guest_ai.case_concluded` em `ai_system_events`, lido por `loadDecisionCases`, e leva junto as assumidas do mesmo tipo até aquela. Falha de leitura ⇒ o assunto segue com a equipe e nada é concluído. Evento de decisão não gravado ⇒ erro.
+- SÓ O SERVIDOR (ordem do titular, 25/12/2026): `listOpenCasesFn` e `concludeCaseFn` existem e estão na API; nenhuma tela as chama. O botão está no board de mockups até ele liberar.
+- Não muda o que a IA fecha sozinha, a fila, o estado da conversa nem "Resolver"; nada vai ao hóspede. Sem migration.
+- O motivo de transferência sem ocorrência nem decisão entra na lista junto da etapa 4 da M7.5.24, que classifica o motivo no ato.

@@ -61,13 +61,16 @@ export type SystemEventInput = {
   result?: "success" | "failure" | "pending" | null;
 };
 
-/** Grava um evento. Auditoria nunca pode derrubar a operação principal. */
-export async function logSystemEvent(
+/**
+ * Grava um evento e diz se ficou gravado. Para quando o evento É o estado (conclusão de um chamado): `false` ⇒ o ato
+ * não aconteceu e quem chamou precisa dizer isso.
+ */
+export async function recordSystemEvent(
   supabase: SupabaseClient,
   event: SystemEventInput,
-): Promise<void> {
+): Promise<boolean> {
   try {
-    await supabase.from("ai_system_events").insert({
+    const { error } = await supabase.from("ai_system_events").insert({
       tenant_id: event.tenantId ?? null,
       organization_id: event.organizationId ?? event.tenantId ?? null,
       user_id: event.userId ?? null,
@@ -93,9 +96,20 @@ export async function logSystemEvent(
       correlation_id: event.correlationId ?? null,
       result: event.result ?? "success",
     });
+    if (error) console.error("[audit] falha ao registrar evento", event.eventType, error);
+    return !error;
   } catch (err) {
     console.error("[audit] falha ao registrar evento", event.eventType, err);
+    return false;
   }
+}
+
+/** Grava um evento. Auditoria nunca pode derrubar a operação principal. */
+export async function logSystemEvent(
+  supabase: SupabaseClient,
+  event: SystemEventInput,
+): Promise<void> {
+  await recordSystemEvent(supabase, event);
 }
 
 /** Grava vários eventos de uma vez (ex.: rastro de decisão da IA). */
