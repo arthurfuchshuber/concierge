@@ -83,6 +83,7 @@ describe("caminhos de chamada à IA", () => {
       "lib/guest-ai/turn/generator.server.ts",
       "lib/guest-ai/turn/ops-extractor.server.ts",
       "lib/guest-ai/turn/presence-reader.server.ts",
+      "lib/guest-ai/turn/silence-reread.server.ts",
       "lib/guest-memory/worker.server.ts",
     ]);
   });
