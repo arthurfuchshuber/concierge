@@ -5,6 +5,7 @@ import {
   buildDamageOccurrences,
   DAMAGE_READ_LIMIT,
   rankDamageByProperty,
+  type DamageLinks,
   type DamageRecordRow,
 } from "../damage-portfolio";
 import { TRUNCATION_NOTE } from "../tool-errors";
@@ -68,6 +69,11 @@ const PROPS = [
   { id: "p2", name: "Casa Verde" },
   { id: "p3", name: "Alheio" },
 ];
+const links = (tasks: Array<[string, string]> = []): DamageLinks => ({
+  tasks: new Map(tasks.map(([id, status]) => [id, { id, status }])),
+  reservations: new Map(),
+  checkouts: new Map(),
+});
 const ARGS = { de: "2026-12-01", ate: "2026-12-31", imovel_ids: null, somente_em_aberto: null };
 
 describe("agrupamento puro", () => {
@@ -79,7 +85,7 @@ describe("agrupamento puro", () => {
         rec("c", { situation_id: "s1", kind: "video" }),
       ] as DamageRecordRow[],
       new Map([["p1", "Studio 101"]]),
-      new Map([["t1", "pending"]]),
+      links([["t1", "pending"]]),
     );
     expect(occ).toEqual([
       expect.objectContaining({
@@ -97,15 +103,19 @@ describe("agrupamento puro", () => {
       rec("b", { group_id: "g", is_resolution: true }),
       rec("c", { task_id: "t9" }),
     ] as DamageRecordRow[];
-    const occ = buildDamageOccurrences(rows, new Map(), new Map([["t1", "done"]]));
+    const occ = buildDamageOccurrences(rows, new Map(), links([["t1", "done"]]));
     expect(occ.map((o) => [o.pendencia, o.resolvida])).toEqual([
       ["concluida", true],
       ["sem_pendencia", true],
       ["nao_confirmada", false],
     ]);
-    expect(buildDamageOccurrences([rows[0]!], new Map(), null)[0]!.pendencia).toBe(
-      "nao_confirmada",
-    );
+    expect(
+      buildDamageOccurrences([rows[0]!], new Map(), {
+        tasks: null,
+        reservations: null,
+        checkouts: null,
+      })[0]!.pendencia,
+    ).toBe("nao_confirmada");
   });
 
   it("ranking por imóvel ordena por quantidade e conta as em aberto", () => {
@@ -119,7 +129,7 @@ describe("agrupamento puro", () => {
         ["p1", "Studio 101"],
         ["p2", "Casa Verde"],
       ]),
-      new Map(),
+      links(),
     );
     expect(rankDamageByProperty(occ)).toEqual([
       { imovel: "Casa Verde", propertyId: "p2", ocorrencias: 2, emAberto: 2 },
