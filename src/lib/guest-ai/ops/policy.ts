@@ -60,6 +60,8 @@ export interface OpsPolicyInput {
   /** Só os sinais operacionais (decisão da IA ou extrator dos bastidores). */
   decision: Pick<ModelDecision, "hospitalityMilestone" | "milestoneQuote" | "guestEtas"> & Partial<ModelDecision>;
   history: readonly OpsHistoryEntry[];
+  /** Releitura do conjunto (M7.1-OPS-01): o turno corrente começa, no máximo, na mensagem que disparou o turno. */
+  sinceMessageId?: string | null;
   /** Fase calculada pelo servidor para o turno. */
   phase: StayPhase;
   /** Fuso IANA comprovado do imóvel (`null` ⇒ nada acontece). */
@@ -120,13 +122,20 @@ export function isMadrugada(time: string): boolean {
   return t !== null && t < MADRUGADA_END_MINUTES;
 }
 
-/** Mensagens do hóspede do turno corrente: as do hóspede depois da última mensagem de outro falante. */
-function currentGuestBatch(history: readonly OpsHistoryEntry[]): OpsHistoryEntry[] {
-  const out: OpsHistoryEntry[] = [];
+/**
+ * Mensagens do hóspede do turno corrente: as do hóspede depois da última mensagem de outro falante. Com
+ * `sinceMessageId` (releitura do conjunto), uma fala de outra pessoa DEPOIS dessa mensagem não a tira do turno.
+ */
+export function currentGuestBatch<T extends Pick<OpsHistoryEntry, "speaker" | "messageId">>(
+  history: readonly T[],
+  sinceMessageId?: string | null,
+): T[] {
+  const since = sinceMessageId ? history.findIndex((e) => e.messageId === sinceMessageId) : -1;
+  const out: T[] = [];
   for (let i = history.length - 1; i >= 0; i -= 1) {
     const e = history[i]!;
-    if (e.speaker !== "guest") break;
-    out.unshift(e);
+    if (e.speaker === "guest") out.unshift(e);
+    else if (since < 0 || i < since) break;
   }
   return out;
 }
@@ -144,7 +153,7 @@ function checkEvidence(
   const cited = evidence.map((r) => byRef.get(r));
   if (cited.length === 0 || cited.some((e) => !e || e.speaker !== "guest"))
     return { code: "evidence_not_guest", messageId: null, sentence: null };
-  const batch = new Set(currentGuestBatch(input.history).map((e) => e.ref));
+  const batch = new Set(currentGuestBatch(input.history, input.sinceMessageId).map((e) => e.ref));
   const current = (cited as OpsHistoryEntry[]).filter((e) => batch.has(e.ref));
   if (current.length === 0)
     return { code: "evidence_not_current", messageId: null, sentence: null };

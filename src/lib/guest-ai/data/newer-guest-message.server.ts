@@ -14,11 +14,17 @@ export type NewerGuestMessage = "newer" | "none" | "unknown";
 
 export async function hasNewerGuestMessage(
   turn: ValidatedTurn,
-  deps: { db?: GuestAiDb; signal?: AbortSignal } = {},
+  deps: {
+    db?: GuestAiDb;
+    signal?: AbortSignal;
+    /** Compara com esta mensagem em vez da que disparou o turno (última já lida numa releitura). */
+    after?: { messageId: string; at: string } | null;
+  } = {},
 ): Promise<NewerGuestMessage> {
   assertIssued("turn", turn, "data_requires_validated_turn");
   throwIfAborted(deps.signal);
-  if (!turn.messageCreatedAt) return "unknown";
+  const after = deps.after ?? { messageId: turn.messageId, at: turn.messageCreatedAt };
+  if (!after.at) return "unknown";
   const db = abortableDb(deps.db ?? (await getGuestAiDb()), deps.signal);
   try {
     const r = await db
@@ -28,8 +34,8 @@ export async function hasNewerGuestMessage(
       .eq("role", "user")
       .eq("sender_type", "guest")
       .eq("is_internal_note", false)
-      .gt("created_at", turn.messageCreatedAt)
-      .neq("id", turn.messageId)
+      .gt("created_at", after.at)
+      .neq("id", after.messageId)
       .limit(1);
     throwIfAborted(deps.signal);
     if (r.error || !Array.isArray(r.data)) return "unknown";

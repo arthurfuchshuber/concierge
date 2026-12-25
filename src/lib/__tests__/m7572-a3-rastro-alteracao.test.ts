@@ -438,15 +438,17 @@ describe("A3 · imutabilidade operacional e fiação dos canais", () => {
     const air = readFileSync("src/lib/channex-messages.server.ts", "utf8");
     const bar = air.indexOf("resposta da IA descartada: humano na conversa");
     const ret = air.indexOf("return;", bar);
-    const aud = air.indexOf("auditFormalChange(admin, p, ai, { barred: true", bar);
+    const aud = air.indexOf("recordFormalChange(admin, origin, ai, { barred: true", bar);
     expect(bar).toBeGreaterThan(0);
     expect(aud).toBeGreaterThan(bar);
     expect(aud).toBeLessThan(ret);
-    const push = air.indexOf("await sendHandoffPush(admin, {", bar);
-    expect(air.indexOf("auditFormalChange(admin, p, ai, { barred: false, plan, push: pushAttempt })", push)).toBeGreaterThan(push);
+    const push = air.indexOf("await alertAirbnbHandoff(admin, p, reason, urgency)", bar); // fila e push
+    expect(push).toBeGreaterThan(bar);
+    expect(air.indexOf("recordFormalChange(admin, origin, ai, { barred: false, plan, push: pushAttempt })", push)).toBeGreaterThan(push);
     const guide = readFileSync("src/lib/guide-turn.server.ts", "utf8");
-    const gp = guide.indexOf("await sendHandoffPush(supabaseAdmin, {");
-    expect(guide.indexOf("auditFormal(supabaseAdmin, turn, { barred: false", gp)).toBeGreaterThan(gp);
+    const gp = guide.indexOf("await alertTeam(supabaseAdmin, {"); // fila e push
+    expect(gp).toBeGreaterThan(0);
+    expect(guide.indexOf("recordFormalChange(supabaseAdmin, originOf(turn), ai, {\n    barred: false", gp)).toBeGreaterThan(gp);
     expect(readFileSync("src/lib/post-pause-sweep.server.ts", "utf8")).toMatch(/dispatchAirbnbAiTurn\(d, t\)/);
   });
   it("o módulo guest-ai continua sem escrever em ai_system_events", () => {

@@ -266,7 +266,17 @@ export const runGenerateCityReferences = createServerOnlyFn(async (data: ReturnT
       data.propertyId && typeof data.lat === "number" && typeof data.lng === "number"
         ? { lat: data.lat, lng: data.lng }
         : null;
-    return runCityGeneration({ ...data, type: data.type ?? null, propertyId: data.propertyId ?? null, origin });
+    const result = await runCityGeneration({ ...data, type: data.type ?? null, propertyId: data.propertyId ?? null, origin });
+    // M5.2: as gravações deste arquivo usam o cliente de serviço, que a trilha automática do banco ignora. O autor é
+    // registrado aqui, sem copiar o conteúdo do ponto.
+    await (await import("@/lib/audit-log.server")).writeAuditLog("city-references", {
+      action: "city_references.generate",
+      user_id: context.userId,
+      table_name: "city_references",
+      record_id: null,
+      metadata: { property_id: data.propertyId, inserted: result.inserted, updated: result.updated, failed: result.failed },
+    });
+    return result;
   });
 
 
@@ -464,6 +474,13 @@ export const runBulkDeleteCityReferences = createServerOnlyFn(async (data: Retur
           .update({ is_hidden: true, excluded_at: new Date().toISOString() } as never)
           .in("id", data.ids);
     if (error) throw new Error(error.message);
+    await (await import("@/lib/audit-log.server")).writeAuditLog("city-references", {
+      action: "city_references.exclude",
+      user_id: context.userId,
+      table_name: "city_references",
+      record_id: data.ids.length === 1 ? data.ids[0]! : null,
+      metadata: { ids: data.ids, permanent: data.hard === true },
+    });
     return { ok: true, deleted: data.ids.length };
   });
 
@@ -498,6 +515,13 @@ export const runUpdateCityReference = createServerOnlyFn(async (data: ReturnType
       .update(patch)
       .eq("id", data.id);
     if (error) throw new Error(error.message);
+    await (await import("@/lib/audit-log.server")).writeAuditLog("city-references", {
+      action: "city_references.update",
+      user_id: context.userId,
+      table_name: "city_references",
+      record_id: data.id,
+      metadata: { changed_keys: Object.keys(patch) },
+    });
     return { ok: true };
   });
 
@@ -545,6 +569,13 @@ export const runRenameCityReferenceCategory = createServerOnlyFn(async (data: Re
     q = scope.groupId ? q.eq("group_id", scope.groupId) : q.eq("property_id", data.propertyId).is("group_id", null);
     const { error } = await q;
     if (error) throw new Error(error.message);
+    await (await import("@/lib/audit-log.server")).writeAuditLog("city-references", {
+      action: "city_references.category_rename",
+      user_id: context.userId,
+      table_name: "city_references",
+      record_id: null,
+      metadata: { property_id: data.propertyId, ids: data.ids },
+    });
     return { ok: true };
   });
 
@@ -643,6 +674,13 @@ export const runAddManualCityReference = createServerOnlyFn(async (data: ReturnT
         .update(payload as never)
         .eq("id", existing.id);
       if (error) throw new Error(error.message);
+      await (await import("@/lib/audit-log.server")).writeAuditLog("city-references", {
+        action: "city_references.update",
+        user_id: context.userId,
+        table_name: "city_references",
+        record_id: existing.id,
+        metadata: { property_id: data.propertyId, source: "manual" },
+      });
       return { id: existing.id, duplicate: true };
     }
     const { error, data: row } = await supabaseAdmin
@@ -651,6 +689,14 @@ export const runAddManualCityReference = createServerOnlyFn(async (data: ReturnT
       .select("id")
       .maybeSingle();
     if (error) throw new Error(error.message);
-    return { id: (row as { id: string } | null)?.id ?? null };
+    const newId = (row as { id: string } | null)?.id ?? null;
+    await (await import("@/lib/audit-log.server")).writeAuditLog("city-references", {
+      action: "city_references.create",
+      user_id: context.userId,
+      table_name: "city_references",
+      record_id: newId,
+      metadata: { property_id: data.propertyId, source: "manual" },
+    });
+    return { id: newId };
   });
 

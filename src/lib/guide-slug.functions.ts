@@ -46,5 +46,13 @@ export const runChangeGuideSlug = createServerOnlyFn(async (data: ReturnType<typ
     if (error.code === "23505" || /slug/i.test(error.message)) throw new Error(taken);
     throw (await import("@/lib/db-errors.server")).safeDbError("properties", error);
   }
+  // M5.2: a gravação usa o cliente de serviço, que a trilha automática do banco ignora; o autor é registrado aqui.
+  await (await import("@/lib/audit-log.server")).writeAuditLog("guide-slug", {
+    action: "properties.guide_slug_changed",
+    user_id: context.userId,
+    table_name: "properties",
+    record_id: data.propertyId,
+    metadata: { previousSlug: cur.slug, newSlug: data.slug },
+  });
   return { slug: data.slug, changed: true };
 });
