@@ -149,8 +149,8 @@ function policyInput(state: ReservationState, prop: PropertyScopeRow | null, now
 function openCasesOf(turn: ValidatedTurn, incidents: readonly IncidentView[] = [], decisions: readonly DecisionCase[] = [], team: TeamPresence | null = null): OpenCase[] {
   // Chamados de ocorrência (15/11/2026, `guest_ai_incidents`) trazem o ASSUNTO; o status da conversa continua sendo
   // evidência de acompanhamento humano sem assunto (`topic: null`). Nenhum dos dois bloqueia a IA globalmente.
-  const out: OpenCase[] = incidents.map((x) => ({ id: x.id, source: "incident" as const, topic: x.summary, status: "open", severity: x.severity, ...(team?.ownedIncidentIds.has(x.id) ? { teamOwned: true, ackUsed: team.ackUsed(x.id) } : {}) }));
-  for (const d of decisions) out.push({ id: d.id, source: "decision", topic: d.topic, status: d.status, teamOwned: true, decisionKind: d.kind, ackUsed: team?.ackUsed(d.id) ?? false });
+  const out: OpenCase[] = incidents.map((x) => ({ id: x.id, source: "incident" as const, topic: x.summary, status: "open", severity: x.severity, ...(x.openedMessageId ? { originMessageIds: [x.openedMessageId] } : {}), ...(team?.ownedIncidentIds.has(x.id) ? { teamOwned: true, ackUsed: team.ackUsed(x.id) } : {}) }));
+  for (const d of decisions) out.push({ id: d.id, source: "decision", topic: d.topic, status: d.status, teamOwned: true, decisionKind: d.kind, ackUsed: team?.ackUsed(d.id) ?? false, ...(d.originMessageIds ? { originMessageIds: d.originMessageIds } : {}) });
   const open = turn.conversationStatus === "needs_human" || turn.conversationStatus === "assigned";
   // se já há chamado com assunto, ele representa o acompanhamento (evita contar o mesmo atendimento duas vezes)
   if (open && out.length === 0) out.push({ id: turn.conversationId, source: "conversation_status", topic: null, status: turn.conversationStatus ?? "" });

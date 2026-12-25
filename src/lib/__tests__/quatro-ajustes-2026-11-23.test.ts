@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { planAssignedWatchdog, watchdogConfig } from "@/lib/handoff-watchdog.server";
-import { trimHistoryForBudget, BUDGET_HISTORY_KEEP } from "@/lib/guest-ai/turn-chain";
+import { omitOldest, BUDGET_HISTORY_KEEP } from "@/lib/guest-ai/context-fit";
+import type { HistoryResult } from "@/lib/guest-ai/history";
 import { HUMAN_WEBHOOK_GRACE_MS } from "@/lib/channex-messages.server";
 
 const cfg = watchdogConfig({});
@@ -23,10 +24,11 @@ describe("vigia cobre conversa assumida (caso Roberto, 20/11)", () => {
 
 describe("orçamento: histórico longo é enxugado sem perder a atual", () => {
   it("mantém as últimas mensagens", () => {
-    const entries = Array.from({ length: 70 }, (_, i) => ({ i, current: i === 69 }));
-    const h = trimHistoryForBudget({ status: "available", entries });
+    const entries = Array.from({ length: 70 }, (_, i) => ({ messageId: `m${i}`, current: i === 69 }));
+    const h = omitOldest({ status: "available", entries } as unknown as HistoryResult, 999);
+    if (h.status !== "available") throw new Error(h.status);
     expect(h.entries).toHaveLength(BUDGET_HISTORY_KEEP);
-    expect((h.entries!.at(-1) as { current: boolean }).current).toBe(true);
+    expect(h.entries.at(-1)!.current).toBe(true);
   });
 });
 

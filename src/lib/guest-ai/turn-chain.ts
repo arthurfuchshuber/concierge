@@ -79,6 +79,7 @@ import {
 } from "@/lib/guest-ai/validation/semantic-validator";
 import { COMPOSER_VERSION, composeTurnPrompt, type ComposeResult, type ComposeUnavailableReason, type FreeTextGuard } from "@/lib/guest-ai/composer";
 import type { HistoryResult } from "@/lib/guest-ai/history";
+import { composeWithinBudget, contextFitCode, type ContextFit } from "@/lib/guest-ai/context-fit";
 import { buildGuestProfileContext, type GuestProfileContext } from "@/lib/guest-ai/context/guest-profile";
 import type { GuestProfileLoad } from "@/lib/guest-ai/data/guest-profile.server";
 import type { AvailabilityState, PropertyDossier } from "@/lib/guest-ai/dossier/contracts";
@@ -291,6 +292,8 @@ export interface ChainSecurityChecks {
   /** B3.2 — pausa derivada do histórico (persistidas + brutos + coluna). */
   derivedPause: "not_evaluated" | HumanPauseState["state"];
   alert: "none" | "raised" | "insufficient_evidence";
+  /** M7.5.24 · etapa 2 — o que saiu do prompt para caber no teto (só contagens). `null` = o contexto inteiro coube. */
+  contextFit?: ContextFit | null;
   /**
    * Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,
    * links, ids de imóvel nem texto). `null` = não chegou à etapa.
@@ -748,6 +751,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       guard: checks.guard ? { ...checks.guard } : null,
       stayAuthorizations: checks.stayAuthorizations ? { ...checks.stayAuthorizations } : null,
       batch: checks.batch ? { ...checks.batch } : null,
+      contextFit: checks.contextFit ? { ...checks.contextFit, dropped: [...checks.contextFit.dropped] } : null,
       senderIdentity: checks.senderIdentity ? { ...checks.senderIdentity } : null,
       promisedTimes: checks.promisedTimes.map((p) => ({ ...p })),
       text: checks.text ? { ...checks.text, detectedKinds: [...checks.text.detectedKinds], undeclaredKinds: [...checks.text.undeclaredKinds] } : null,
@@ -1015,21 +1019,13 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         },
         { guard: timedGuard, budget: deps.budget },
       );
-    let composed = composeWith({ history, dossiers, cityEvents });
-    // Orçamento estourado (23/11/2026, casa Completa: 5 respostas perdidas em 3 dias): antes de recusar, registra o
-    // tamanho de cada parte e tenta de novo sem o que é acessório — eventos da cidade, dossiês candidatos e a parte
-    // mais antiga de um histórico longo. Nada do imóvel do turno nem da mensagem atual sai.
-    if (composed.kind === "over_budget") {
-      console.warn("[guest-ai] compose_over_budget", composed.reason, JSON.stringify(composed.metrics.sections), turn.conversationId);
-      const lean = {
-        history: trimHistoryForBudget(history),
-        dossiers: dossiers ? { ...dossiers, candidates: [] } : dossiers,
-        cityEvents: null,
-      };
-      const retry = composeWith(lean);
-      if (retry.kind !== "over_budget") composed = retry;
-      else console.warn("[guest-ai] compose_over_budget após enxugar", retry.reason, JSON.stringify(retry.metrics.sections), turn.conversationId);
-    }
+    // Orçamento estourado (23/11/2026, casa Completa: 5 respostas perdidas em 3 dias): antes de recusar, enxuga uma
+    // coisa por vez, remedindo (M7.5.24 · etapa 2). Nada do imóvel do turno nem da mensagem atual sai.
+    // A mensagem que originou um chamado ou uma decisão aberta nunca sai, por mais antiga que seja.
+    const caseOrigins = new Set(ctx.guest.openCases.flatMap((c) => c.originMessageIds ?? []));
+    const { composed, fit } = composeWithinBudget({ history, dossiers, cityEvents }, composeWith, caseOrigins);
+    checks.contextFit = fit;
+    if (fit) console.warn("[guest-ai] compose_over_budget", composed.kind, contextFitCode(fit), turn.conversationId);
     timings.compose = Math.max(0, Math.round(now() - composeStart) - ((timings.guard ?? 0) - guardBefore));
     if (composed.kind === "prompt") {
       const b = composed.guardMetrics.byStatus;
@@ -1494,19 +1490,5 @@ export function unitPromptItems(
       nivel: e.offerPeriods.length ? ("ofertavel" as const) : e.periods.length ? ("disponibilidade" as const) : ("identidade" as const),
       periodos_ofertaveis: e.offerPeriods.map((p) => ({ entrada: p.checkin, saida: p.checkout, com_link: !!p.url })),
     }));
-}
-
-/** Mantém as últimas mensagens de um histórico longo (a atual é sempre a última e continua marcada). */
-export const BUDGET_HISTORY_KEEP = 40;
-export function trimHistoryForBudget<T extends { status: string; entries?: readonly unknown[]; linkedStay?: unknown }>(h: T): T {
-  if (h.status !== "available") return h;
-  // M7.5.7.1: a conversa da reserva emendada é acessória; sai antes de qualquer corte do histórico do turno.
-  let out: T = h;
-  if (out.linkedStay !== undefined) {
-    const { linkedStay: _drop, ...rest } = out;
-    out = rest as T;
-  }
-  if (!out.entries || out.entries.length <= BUDGET_HISTORY_KEEP) return out;
-  return { ...out, entries: out.entries.slice(-BUDGET_HISTORY_KEEP) } as T;
 }
 

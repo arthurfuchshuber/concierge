@@ -119,6 +119,22 @@ describe("decisões com a equipe", () => {
     });
     expect(await loadDecisionCases(db({}), ["c1"])).toEqual({ cases: [], available: true });
   });
+  it("o caso traz as mensagens que o abriram, também quando reúne decisões do mesmo tipo (etapa 2)", async () => {
+    const a = dec({ trigger_message_id: "m1" });
+    const b = dec({ id: "d2", decided_at: at(21), created_at: at(20), trigger_message_id: "m2" });
+    expect((await cases([a, b]))[0]!.originMessageIds?.sort()).toEqual(["m1", "m2"]);
+    const pending = dec({
+      id: "d3",
+      status: "pending",
+      decided_option_id: null,
+      decided_at: null,
+      trigger_message_id: "m3",
+    });
+    expect((await cases([a, pending]))[0]).toMatchObject({
+      id: "d3",
+      originMessageIds: ["m3", "m1"],
+    });
+  });
   it("o mesmo atendimento em outro canal conta", async () => {
     expect(await cases([dec({ conversation_id: "c2" })], undefined, ["c1", "c2"])).toHaveLength(1);
   });

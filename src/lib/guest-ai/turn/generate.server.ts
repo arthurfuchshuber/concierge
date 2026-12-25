@@ -50,6 +50,7 @@ import { hasNewerGuestMessage } from "@/lib/guest-ai/data/newer-guest-message.se
 import { formatForChannel } from "./channel-format";
 import { diagnosisNeedsTeam, diagnosisUrgency, reconcileVisualDiagnosis, stripRoboticAck } from "@/lib/guest-ai/vision/analyzer";
 import type { HistoryResult } from "@/lib/guest-ai/history";
+import { contextFitCode } from "@/lib/guest-ai/context-fit";
 import { fetchPropertyDossier } from "@/lib/guest-ai/data/property-dossier.server";
 import { ALTERNATIVE_PURPOSE, authorizeCandidateProperty, primaryDossierTarget } from "@/lib/guest-ai/data/property-access.server";
 import { localDate, portfolioCandidateIds, type CalendarFact } from "@/lib/guest-ai/calendar-occupancy";
@@ -1287,6 +1288,10 @@ export async function generateGuestAiTurn(
     // a resposta além de 1,5 s nem a derruba.
     // em teste (armazenamento injetado, sem gravador próprio) não toca o banco real
     const traceWriter = deps.recordTrace ?? (deps.store ? null : defaultRecordTrace);
+    const contextNotes = [
+      ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
+      ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
+    ];
     if (traceWriter) await recordGenerationTrace(traceWriter, {
       suggestion_id: claimed.suggestionId,
       autonomous: true,
@@ -1299,13 +1304,14 @@ export async function generateGuestAiTurn(
       remaining_ms: Math.max(0, Math.round(remainingMs())),
       tool_rounds: g.toolRounds ?? null,
       // M7.5.24: a posse da equipe não pôde ser lida ⇒ a trava por assunto pode não ter valido neste turno
-      ...(teamContextUnavailable || silenceNote ? { blocked_detail: [teamContextUnavailable ? "posse_equipe:indisponivel" : null, silenceNote].filter(Boolean).join(", ") } : {}),
+      // M7.5.24 (etapa 2): o que saiu do prompt para caber no teto; vale também quando houve resposta
+      ...(contextNotes.length || silenceNote ? { blocked_detail: [...contextNotes, silenceNote].filter(Boolean).join(", ") } : {}),
       ...(outcome.kind === "refused" && outcome.blocked
         ? {
             blocked_reply: outcome.blocked.reply,
               blocked_detail:
                 [
-                  ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
+                  ...contextNotes,
                   ...outcome.blocked.blocks,
                   ...outcome.blocked.kinds.map((k) => `afirmacao:${k}`),
                   ...(outcome.situation?.teamTopic
