@@ -56,6 +56,7 @@ export type DamageOccurrence = {
   propertyId: string;
   data: string;
   reservationId: string | null;
+  reservaConfirmada: boolean;
   hospede: string | null;
   entrada: string | null;
   saida: string | null;
@@ -79,8 +80,10 @@ function taskState(
   if (!taskId) return "sem_pendencia";
   const task = tasks?.get(taskId);
   if (!task) return "nao_confirmada";
-  const s = task.status;
-  return s === "done" ? "concluida" : s === "canceled" ? "arquivada" : "aberta";
+  if (task.status === "pending") return "aberta";
+  if (task.status === "done") return "concluida";
+  if (task.status === "canceled") return "arquivada";
+  return "nao_confirmada"; // situação vazia ou que este código não conhece: nunca presumir aberta
 }
 
 // Aberta = ninguém registrou a resolução e a pendência não foi concluída nem arquivada (arquivar tira da lista).
@@ -132,6 +135,7 @@ export function buildDamageOccurrences(
       propertyId: first.property_id,
       data: dayInSaoPaulo(first.created_at),
       reservationId,
+      reservaConfirmada: !!stay,
       hospede: stay?.guest_hint?.trim() || null,
       entrada: stay?.checkin_date ?? null,
       saida: stay?.checkout_date ?? null,

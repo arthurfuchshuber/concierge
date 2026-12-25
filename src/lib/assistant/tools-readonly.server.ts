@@ -559,12 +559,15 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             `${semReserva} ocorrência(s) sem reserva ligada: hóspede e saída não informados`,
           );
         const naoAchada = ligacoes.links.reservations
-          ? ocorrencias.filter((o) => o.reservationId && !o.saida).length
+          ? ocorrencias.filter((o) => o.reservationId && !o.reservaConfirmada).length
           : 0;
         if (naoAchada)
           lacunas.push(
             `${naoAchada} ocorrência(s) com reserva que não pude confirmar neste imóvel: hóspede e saída não informados`,
           );
+        const semSaida = ocorrencias.filter((o) => o.reservaConfirmada && !o.saida).length;
+        if (semSaida)
+          lacunas.push(`${semSaida} ocorrência(s) com reserva sem data de saída gravada`);
         if (truncado) lacunas.push(TRUNCATION_NOTE);
         const lista = damageListSlice(ocorrencias, inicio);
         return {

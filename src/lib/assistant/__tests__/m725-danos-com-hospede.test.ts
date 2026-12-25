@@ -118,6 +118,7 @@ describe("7.2.5 · o que cada ocorrência traz", () => {
         propertyId: "p1",
         data: "2026-12-05",
         reservationId: "r1",
+        reservaConfirmada: true,
         hospede: "Hóspede Um",
         entrada: "2026-12-01",
         saida: "2026-12-05",
@@ -253,6 +254,30 @@ describe("7.2.5 · situação", () => {
     expect(abertas.ocorrencias.map((o: Row) => o.situacao)).toEqual(["aberta", "nao_confirmada"]);
     // as contagens continuam sendo do conjunto inteiro
     expect(abertas.contagens).toEqual(r.contagens);
+  });
+});
+
+describe("7.2.5 · ajustes do parecer do GPT (25/12/2026)", () => {
+  it.each([null, "", "blocked"])(
+    "situação %j da pendência é não confirmada, nunca aberta",
+    async (status) => {
+      const { r } = await run(base({ tasks: [task("t1", "pending", { status })] }));
+      expect(r.ocorrencias[0]).toMatchObject({
+        pendencia: "nao_confirmada",
+        situacao: "nao_confirmada",
+      });
+      expect(r.contagens).toEqual({ abertas: 0, concluidas: 0, arquivadas: 0, naoConfirmadas: 1 });
+    },
+  );
+
+  it("reserva confirmada sem data de saída não é chamada de reserva não confirmada", async () => {
+    const { r } = await run(base({ property_reservations: [stay("r1", { checkout_date: null })] }));
+    expect(r.ocorrencias[0]).toMatchObject({
+      reservaConfirmada: true,
+      hospede: "Hóspede Um",
+      saida: null,
+    });
+    expect(r.lacunas).toEqual(["1 ocorrência(s) com reserva sem data de saída gravada"]);
   });
 });
 
