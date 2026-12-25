@@ -111,6 +111,8 @@ export interface OpsRunInput {
   /** Só os sinais operacionais (decisão da IA ou extrator dos bastidores). */
   decision: Pick<ModelDecision, "hospitalityMilestone" | "milestoneQuote" | "guestEtas"> & Partial<ModelDecision>;
   history: HistoryResult | null;
+  /** Releitura do conjunto: o turno corrente vai desta mensagem até o fim do histórico (`currentGuestBatch`). */
+  sinceMessageId?: string | null;
   phase: StayPhase;
   timezone: string | null;
   suggestionId: string | null;
@@ -179,6 +181,7 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
     const evaluations = evaluateOpsSignals({
       decision: d,
       history,
+      sinceMessageId: input.sinceMessageId ?? null,
       phase: input.phase,
       timezone: input.timezone,
       now,
