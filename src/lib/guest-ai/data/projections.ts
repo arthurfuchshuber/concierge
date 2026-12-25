@@ -189,6 +189,8 @@ export const LISTING_STAY_RULE_COLUMNS = [
   "sync_paused_at",
   "not_found_at",
   "availability_rule:raw_settings->availability_rule",
+  // leitura ao vivo do Airbnb: vale por cima da cópia do canal (`effectiveListingSettings`)
+  "live_availability_rules:raw_settings->live_listing->availability_rules",
 ] as const;
 /**
  * Restrições do calendário DINÂMICO por data (M7.5.5, caso T.): espelho do Channex/Airbnb/PriceLabs gravado por
