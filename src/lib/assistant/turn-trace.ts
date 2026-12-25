@@ -9,6 +9,7 @@
  * classifica como `interrompido` depois do prazo de segurança, sem nenhuma atualização em massa.
  */
 
+import type { ToolScope } from "./tool-scope";
 import { capRouteTrace, type RouteTrace } from "@/lib/ai-core/router/policy";
 export const TURN_TRACE_VERSION = 1;
 /** Acima disso um turno sem resposta é tratado como interrompido (prazo da rota + folga). */
@@ -45,6 +46,8 @@ export interface ToolTrace {
   ms: number;
   timedOut: boolean;
   codigo: string | null;
+  /** M5.7/M5.8: imóveis, período, quantidade e fonte; ausente em ferramenta que não consulta dado ou que não terminou. */
+  scope?: ToolScope;
 }
 
 export class TurnTrace {
