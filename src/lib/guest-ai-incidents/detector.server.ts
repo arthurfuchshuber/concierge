@@ -20,6 +20,7 @@ import {
 import {
   insertIncident,
   loadCentralMessages,
+  loadEntryState,
   loadOpenIncidents,
   loadRecentlyResolved,
   loadScope,
@@ -79,13 +80,14 @@ export async function runIncidentDetector(
     if (input.trigger === "team" && open.length === 0) return { status: "skipped", reason: "no_open_incident" };
 
     const ids = await siblingConversationIds(db, scope);
-    const raw = await loadCentralMessages(db, ids, 30);
-    if (raw.length === 0) return { status: "skipped", reason: "no_messages" };
-    const last = raw[raw.length - 1]!;
+    const [raw, entry] = await Promise.all([loadCentralMessages(db, ids, 30), loadEntryState(db, scope)]);
+    // mensagem automática é contexto: quem "falou por último" é sempre hóspede, equipe ou IA
+    const last = raw.filter((m) => m.speaker !== "system").at(-1);
+    if (!last) return { status: "skipped", reason: "no_messages" };
     if (last.speaker === "ai") return { status: "skipped", reason: "last_is_ai" };
     const messages = raw.map((m) => ({ ...m, text: SECRET_SCRUBBER.apply(m.text) }));
 
-    const prompt = buildDetectorMessages({ trigger: input.trigger, messages, open, recentlyResolved: resolved });
+    const prompt = buildDetectorMessages({ trigger: input.trigger, messages, open, recentlyResolved: resolved, entry });
     const r = deps.llm
       ? await deps.llm(prompt)
       : await generateGuestLlm({
@@ -102,6 +104,8 @@ export async function runIncidentDetector(
     if (!r.ok || r.finishReason !== "stop") return { status: "error" };
 
     const action = parseDetectorOutput(r.text, { open: open.map((x) => x.id), resolved: resolved.map((x) => x.id) });
+    // rastro sem texto de hóspede: separa erro do modelo de contexto que faltou
+    console.info("[guest-ai:incidents]", { trigger: input.trigger, action: action.action, entry, systemMessages: raw.filter((m) => m.speaker === "system").length });
     if (action.action === "none") return { status: "none" };
     const gate = incidentGate(action, { trigger: input.trigger, open });
     if (!gate.allowed) return { status: "blocked", reason: gate.reason ?? "gate" };

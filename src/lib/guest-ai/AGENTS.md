@@ -686,3 +686,11 @@ Testes: `src/lib/__tests__/m7530-pedido-da-ia.test.ts`; mutantes em `tools/m7530
 - Declaração ausente, malformada ou com tipo desconhecido não é "sem exceção": cai no plano B.
 - REGISTRO: `guest_ai.exception_judgment` em `ai_system_events` (declarado, encaminhado, fato que impediu, plano B), sem a fala. Sem migration.
 - PLANO B (modelo não respondeu): continua como antes, com botões para a equipe quando a leitura com os horários oficiais confirma o pedido. Mudar isso depende de decisão do titular.
+
+## Ocorrência só para problema do imóvel, da operação ou do nosso serviço (M7.5.26, 24/12/2026)
+
+- O leitor de ocorrências (`src/lib/guest-ai-incidents/`) abriu chamado de internet quando a conexão ruim era a do próprio hóspede. Ele não via as mensagens automáticas (link do guia) nem sabia se o hóspede já tinha entrado.
+- Mensagem `system` entra no contexto como SISTEMA, mascarada como as demais, e nunca conta como última fala.
+- A entrada vai em três valores (`EntryState`): `confirmed`, `not_confirmed` (falta de confirmação não prova que está fora) e `unknown` (falha, ausência ou card inconsistente). É contexto, NUNCA trava: o card pode estar errado.
+- A instrução separa imóvel/operação, falha do nosso serviço (categoria guia) e dificuldade só do hóspede (não abre). Hóspede sem conseguir entrar é sempre grave. Sem lista de palavras no código.
+- Abrir ocorrência não é transferência nem pessoa assumindo. O efeito da abertura (`defaultNotify`) não mudou aqui.
