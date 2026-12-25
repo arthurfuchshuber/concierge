@@ -65,6 +65,22 @@ function safeText(text: string | null): { texto: string | null; protegido: boole
   return { texto: scan.text, protegido: scan.status !== "safe" || pii !== text };
 }
 
+// Lista e objeto são limpos por dentro: um item também pode ter telefone ou código digitado.
+function safeValue(v: unknown): unknown {
+  if (typeof v === "string") return safeText(v).texto;
+  if (Array.isArray(v)) return v.map(safeValue);
+  if (v && typeof v === "object")
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, safeValue(x)]));
+  return v;
+}
+
+// Horário já em Brasília (UTC-3, sem horário de verão), com o fuso escrito.
+function brasilia(iso: string | null): string | null {
+  const ms = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(ms)) return null;
+  return `${new Date(ms - 3 * 3_600_000).toISOString().slice(0, 19)}-03:00`;
+}
+
 type ConversationRow = {
   id: string;
   property_id: string;
@@ -232,8 +248,8 @@ export function buildMultiPropertyTools(ctx: AssistantToolContext): AgentTool[] 
             motivo: motivo.texto,
             ...(motivo.protegido || nome.protegido ? { trecho_protegido: true } : {}),
             urgencia: r.handoff_urgency,
-            desde: r.handoff_at,
-            ultimaMensagemEm: r.last_message_at,
+            desde: brasilia(r.handoff_at),
+            ultimaMensagemEm: brasilia(r.last_message_at),
           };
         });
         const pagina = listPage(itens, inicio, WAITING_PAGE);
@@ -246,7 +262,7 @@ export function buildMultiPropertyTools(ctx: AssistantToolContext): AgentTool[] 
           ...(pagina.next !== null ? { proximoInicio: pagina.next } : {}),
           ...(parcial ? { truncado: true, aviso: PARTIAL_READ_NOTE } : {}),
           lacunas,
-          horarios: "UTC; Brasília é três horas a menos",
+          horarios: "Brasília (-03:00)",
         };
       },
     },
@@ -299,7 +315,7 @@ export function buildMultiPropertyTools(ctx: AssistantToolContext): AgentTool[] 
         const valor = (c: string, v: unknown) => {
           if (COMPARABLE_FIELDS[c] === "preenchido") return !isEmpty(v);
           if (isEmpty(v)) return null;
-          return typeof v === "string" ? safeText(v).texto : v;
+          return safeValue(v);
         };
         return {
           total: lidos.cortado ? null : lidos.rows.length,

@@ -135,7 +135,10 @@ export function weatherAlerts(day: {
 
 export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentTool[] {
   // Fase 48: nenhuma consulta devolve CPF/CNPJ, Pix, senhas ou telefone completo ao modelo.
-  return [...buildReadOnlyAssistantToolsRaw(ctx), ...buildMultiPropertyTools(ctx)].map(withPiiRedaction);
+  return [
+    ...buildReadOnlyAssistantToolsRaw(ctx).map(withPiiRedaction),
+    ...buildMultiPropertyTools(ctx).map(withPiiRedaction),
+  ];
 }
 
 function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] {

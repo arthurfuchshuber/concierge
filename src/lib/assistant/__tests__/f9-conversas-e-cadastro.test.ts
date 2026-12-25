@@ -118,7 +118,12 @@ describe("L4 conversas com a equipe", () => {
     ]);
     expect(r.conversas.map((c: any) => c.conversaId)).toEqual(["c3", "c4", "c2", "c1"]);
     expect(r).toMatchObject({ total: 4, esperandoEquipe: 3, emAtendimento: 1, lacunas: [] });
-    expect(r.conversas[0]).toMatchObject({ imovel: "Studio 102", situacao: "esperando_equipe" });
+    expect(r.conversas[0]).toMatchObject({
+      imovel: "Studio 102",
+      situacao: "esperando_equipe",
+      desde: "2026-12-25T06:00:00-03:00",
+    });
+    expect(r.conversas[2].desde).toBeNull();
     expect(written).toEqual([]);
   });
 
@@ -222,6 +227,22 @@ describe("L5 comparação de cadastro", () => {
       imovel: "Studio 102",
       campos: { checkout_time: null, has_elevator: false, parking_spots: ["12"] },
     });
+  });
+
+  it("lista sai limpa por dentro: telefone, e-mail e senha num item não passam", async () => {
+    const sujo = {
+      ...PROPS[0],
+      parking_spots: ["Vaga 12", "fone (45) 99999-1234", "ana@exemplo.com", "A senha é 482913"],
+    };
+    const r = await run(
+      "comparar_cadastro_imoveis",
+      { campos: ["parking_spots"], imovel_ids: null },
+      { properties: [sujo] },
+    );
+    const vagas = r.imoveis[0].campos.parking_spots;
+    expect(vagas).toHaveLength(4);
+    expect(vagas[0]).toBe("Vaga 12");
+    expect(JSON.stringify(r)).not.toMatch(/99999-1234|ana@exemplo|482913/);
   });
 
   it("texto longo só diz se está preenchido", async () => {
