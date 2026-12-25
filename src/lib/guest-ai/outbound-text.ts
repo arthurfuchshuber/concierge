@@ -79,6 +79,8 @@ export interface OutboundContext {
   /** Slug do guia publicado (links das seções); `null` ⇒ só o nome da seção. */
   guideSlug: string | null;
   origin?: string;
+  /** UX-7: seções que existem no guia (chat do guia, chave ligada). Ausente = sem conferência, como antes. */
+  guideSections?: readonly string[];
   /** Mensagens recentes do hóspede: o procedimento completo de acesso só vai se ele perguntou como entrar ou relatou dificuldade. */
   guestText?: string;
 }
@@ -117,7 +119,7 @@ export function sanitizeResidualTags(text: string): string {
 }
 
 /** Expande `[[tag:...]]` conforme o canal. */
-export function expandGuideTags(text: string, ctx: Pick<OutboundContext, "surface" | "guideSlug" | "origin">): string {
+export function expandGuideTags(text: string, ctx: Pick<OutboundContext, "surface" | "guideSlug" | "origin" | "guideSections">): string {
   const canonical = text.replace(TAG_RE, (_m, k: string, p?: string, l?: string) =>
     `[[tag:${k.toLowerCase()}${p ? `:${p.toLowerCase()}` : ""}${l ? `|${l.trim()}` : ""}]]`,
   );
@@ -127,7 +129,12 @@ export function expandGuideTags(text: string, ctx: Pick<OutboundContext, "surfac
   }
   if (ctx.surface === "whatsapp")
     return expandTagsForWhatsapp(canonical, { origin: ctx.origin ?? DEFAULT_GUIDE_ORIGIN, slug: ctx.guideSlug });
-  return expandTagsAsMarkdown(canonical, { slug: ctx.guideSlug });
+  // seção que não existe neste guia (ou item específico, que não dá para conferir) sai só pelo nome, sem link
+  const known = ctx.guideSections;
+  const checked = known
+    ? canonical.replace(TAG_RE, (m, k: string, p?: string, l?: string) => (known.includes(k) && !p ? m : (l?.trim() || TAG_LABEL[k]) ?? ""))
+    : canonical;
+  return expandTagsAsMarkdown(checked, { slug: ctx.guideSlug });
 }
 
 /** Snapshot completo para `expandInfoTags`: públicos + (só com D9) os valores do grant. */

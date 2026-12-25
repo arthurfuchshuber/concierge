@@ -290,6 +290,8 @@ export interface PromptOptions {
   monetaryAuthorized?: boolean;
   /** UX-8 v2: contrato v8 (credentialDecision). Só com GUEST_AI_CREDENTIAL_DECISION ligada no turno. */
   credentialDecision?: boolean;
+  /** UX-7: ctx:secoes_do_guia presente (chat do guia, chave GUEST_AI_GUIDE_SECTIONS ligada). */
+  guideSections?: boolean;
 }
 
 const SECURITY_CREDENTIALS_OLD = SECURITY.split("\n").find((l) => l.startsWith("Você nunca recebe senhas")) ?? "";
@@ -305,6 +307,10 @@ const CREDENTIAL_DECISION = `## Credenciais: o que o hóspede precisa agora
 - includeAccessInstructions true só quando o procedimento de acesso (ctx:catalogo_de_credenciais.procedimento_de_acesso) ajuda de fato; é independente dos códigos e nunca implica porta, portão ou PIN.
 - Na dúvida, pergunte (ask). Se o catálogo estiver indisponível, não declare entrega.
 - Se o sistema não puder liberar agora (ctx:liberacao_credenciais), não prometa nem insinue: use status none e explique o próximo passo.`;
+
+/** UX-7: a IA conhece as seções do guia e decide se apontar uma ajuda. Princípio, sem frase pronta. */
+const GUIDE_SECTIONS = `## Seções do guia
+O hóspede está dentro do guia, e ctx:secoes_do_guia traz as seções que existem neste imóvel. Quando abrir uma delas ajudar a pessoa no que ela quer resolver, coloque o atalho no ponto natural da frase; o sistema mostra o nome da seção como link. A resposta vem completa na conversa: o atalho acrescenta, nunca substitui a explicação nem adia o que você já sabe. Se não ajudar, não use. Só existem as seções da lista.`;
 
 /** M7.6.4-F1 (decisão do titular de 17/12/2026): valores só quando o código provou. Só com a chave ligada. */
 const MONETARY_AUTHORIZED = `## Valores autorizados pelo código
@@ -367,6 +373,7 @@ export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = 
     ...(options.unitRefsV7 ? [UNIT_REFS_V7] : []),
     ...(options.monetaryAuthorized ? [MONETARY_AUTHORIZED] : []),
     ...(options.credentialDecision ? [CREDENTIAL_DECISION] : []),
+    ...(options.guideSections ? [GUIDE_SECTIONS] : []),
     `## Formato da resposta\n${options.credentialDecision ? DECISION_FORMAT_SPEC_V8 : options.unitRefsV7 ? DECISION_FORMAT_SPEC_V7 : DECISION_FORMAT_SPEC}`,
   ].join("\n\n");
   return applyPhaseScope(full, options.phase);
