@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T14:52:27.803Z";
+export const GENERATED_AT = "2026-12-25T15:00:27.790Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -778,6 +778,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/permissions/AreaGate.tsx",
     "audience": [],
     "content_hash": "f5a072be47e2e09fbb90667c37bb02ca"
+  },
+  {
+    "doc_key": "rule:arrivalProcedurePairProblem",
+    "kind": "rule",
+    "title": "Regra — arrivalProcedurePairProblem",
+    "content": "Valor e nota da MESMA linha valem como um texto só (parecer do GPT, 24/12): um segredo dividido entre os dois\n(\"Senha\" num, \"1234\" no outro) não pode passar por checagens isoladas. Vale nas duas ordens.",
+    "source_path": "src/lib/arrival-procedure.ts",
+    "audience": [],
+    "content_hash": "295453f967cd72d57ea218554f2038c0"
   },
   {
     "doc_key": "rule:arrivalPushDedupeKey",
@@ -8133,6 +8142,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d56770ac267035469ed150fb02ed7216"
   },
   {
+    "doc_key": "rule:savePairChecked",
+    "kind": "rule",
+    "title": "Regra — savePairChecked",
+    "content": "Grava valor OU nota do procedimento de chegada conferindo o PAR.\n(1) lê o campo complementar e FALHA FECHADO se a leitura errar (nunca presume vazio);\n(2) confere o par antes de gravar; (3) depois de gravar, lê a linha de novo e confere o par que de fato ficou\n(duas gravações simultâneas podem ter lido o mesmo \"antigo\"); se o par final não passa, OU se a releitura falha,\ndevolve o campo ao valor anterior e recusa. A devolução é CONDICIONAL ao que esta operação gravou: se outra edição\nmudou o campo no meio, ela é preservada. Sem migration: o curto intervalo entre gravar e devolver é coberto pela\nretenção do composer (valor nulo, sem nota).",
+    "source_path": "src/lib/arrival-procedure.ts",
+    "audience": [],
+    "content_hash": "a7a2038f4354869c4c000644e3f9143a"
+  },
+  {
     "doc_key": "rule:saveStakeholderViaKey",
     "kind": "rule",
     "title": "Regra — saveStakeholderViaKey",
@@ -9978,6 +9996,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d69b445f596e315acadc25678a57de55"
   },
   {
+    "doc_key": "rule:src/lib/arrival-procedure.ts:0",
+    "kind": "rule",
+    "title": "Regra em arrival-procedure.ts",
+    "content": "M7.1-CREDS-01 (passo 1): PROCEDIMENTO DE CHEGADA (Dossiê, `procedimento_de_chegada`).\n\nFato operacional próprio, separado das credenciais: como o hóspede chega e entra, nas etapas em que acontece (onde pega a\nchave, depois garagem, bloco, andar...), SEM senha nem código. É CONTEXTO para a IA julgar em que etapa o hóspede está; não\né regra por palavra nem frase pronta. Só a equipe cadastra (curadoria humana); a IA não publica nada\naqui. A política de senhas (D9, janela de 24 h) e `SENSITIVE_INFO_KEYS` não mudam: este campo NÃO é credencial.\n\nA guarda abaixo é a única proteção de entrada: o texto que parece conter senha ou código de acesso é recusado, para\nque um segredo nunca passe a valer como conhecimento comum.",
+    "source_path": "src/lib/arrival-procedure.ts",
+    "audience": [],
+    "content_hash": "cfcbfbdaaf5f49cbdb21993566d3b6fa"
+  },
+  {
     "doc_key": "rule:src/lib/arrival-sorting.ts:195",
     "kind": "rule",
     "title": "Regra em arrival-sorting.ts",
@@ -11130,7 +11157,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fa9395eb0b16678cf73b59ae3b120b13"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6093",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6187",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.4: estado operacional VERIFICADO pelo sistema (nunca pelo modelo): autorizações formais de\nhorário (`policy/stay-authorizations.ts`) e atendimento humano por assunto (`case-ownership.ts`).\nAusente ⇒ o prompt declara `nao_informado`, como antes.",
@@ -11139,7 +11166,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6614",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6708",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -11148,7 +11175,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6957",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7051",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -11157,7 +11184,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7211",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7305",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -11166,7 +11193,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7454",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7548",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",

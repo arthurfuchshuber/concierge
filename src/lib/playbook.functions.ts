@@ -327,7 +327,9 @@ export async function runSavePlaybookRow(
     const r = await pushOrRestore({ propertyId: data.propertyId, patch: { checkout_tasks: cleanLines(data.value) }, userId: context.userId, source: "dossie" });
     if (!r.ok) throw new Error(r.errors[0] ?? "Não conseguimos enviar as tarefas de check-out ao Airbnb agora.");
   } else if (kind === "f" && ENTRY_FIELDS.has(key)) {
-    await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: data.value.trim() || null });
+    // M7.1-CREDS-01: o procedimento de chegada nunca guarda senha ou código (esses têm campo próprio)
+    if (key === "procedimento_de_chegada") await (await import("@/lib/arrival-procedure")).savePairChecked(sb, data.propertyId, data.rowId, "value", data.value, (patch) => upsertEntry(sb, context.userId, data.propertyId, data.rowId, patch));
+    else await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: data.value.trim() || null });
   } else if (kind === "faq") {
     const { error } = await sb
       .from("property_faqs")
@@ -490,7 +492,9 @@ export const savePlaybookNote = createServerFn({ method: "POST" })
 export const runSavePlaybookNote = createServerOnlyFn(async (data: ReturnType<typeof parseSavePlaybookNote>, context: ScreenContext) => {
     const sb = context.supabase as AnySb;
     await assertAccess(sb, context.userId, data.propertyId);
-    await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { note: data.note.trim() || null });
+    // M7.1-CREDS-01: a nota herda a audiência da linha; no procedimento de chegada também não entra senha ou código
+    if (data.rowId === "f:procedimento_de_chegada") await (await import("@/lib/arrival-procedure")).savePairChecked(sb, data.propertyId, data.rowId, "note", data.note, (patch) => upsertEntry(sb, context.userId, data.propertyId, data.rowId, patch));
+    else await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { note: data.note.trim() || null });
     return { ok: true };
   });
 
