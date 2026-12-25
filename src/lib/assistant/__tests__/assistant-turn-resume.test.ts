@@ -65,7 +65,13 @@ function fakeDb(messages: Row[]) {
         inserts.push({ table, rows: r });
         return chain(table, filters);
       },
-      update: () => chain(table, filters),
+      // posse da pergunta (7.2.3): a troca condicionada devolve a linha atualizada
+      update: () => ({
+        ...chain(table, filters),
+        eq: () => chain(table, filters).update(),
+        is: () => chain(table, filters).update(),
+        select: async () => ({ data: [{ id: "x" }], error: null }),
+      }),
     };
   };
   return { db: { from: (t: string) => chain(t) }, inserts };

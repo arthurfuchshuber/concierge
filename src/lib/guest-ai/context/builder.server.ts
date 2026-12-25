@@ -32,7 +32,6 @@ import { validateTurnScope, GuestAiScopeError, type TurnInput } from "@/lib/gues
 import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import { abortableDb, getGuestAiDb, throwIfAborted } from "@/lib/guest-ai/data/client.server";
 import { fetchListingFacts, detectListingConflicts } from "@/lib/guest-ai/data/listing.server";
-import { fetchDossierKnowledge } from "@/lib/guest-ai/data/dossier.server";
 import { fetchReservationState, type ReservationLookup } from "@/lib/guest-ai/data/reservation.server";
 import { fetchCancellationTerms } from "@/lib/guest-ai/data/cancellation-terms.server";
 import { fetchPropertyOccupancy } from "@/lib/guest-ai/data/property-calendar.server";
@@ -62,6 +61,7 @@ import { PROPERTY_SCOPE_COLUMNS, cols } from "@/lib/guest-ai/data/projections";
 import { propertyTimeZoneOrNull } from "@/lib/property-timezone";
 import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
 import type { IncidentView } from "@/lib/guest-ai-incidents/contracts";
+import type { ProblemCase } from "@/lib/guest-ai-incidents/problem-transfer.server";
 import type { DecisionCase, TeamPresence } from "@/lib/guest-ai-incidents/store.server";
 
 type PropertyScopeRow = {
@@ -90,13 +90,14 @@ export interface BuilderDeps {
   credentialDecisionEnabled?: () => boolean;
   fetchCredentialCatalog?: typeof fetchCredentialCatalog;
   fetchListingFacts?: typeof fetchListingFacts;
-  fetchDossierKnowledge?: typeof fetchDossierKnowledge;
   fetchSensitiveCredentials?: (grant: CredentialGrant) => Promise<GuestCredentials | null>;
   /** Existência (nunca valor) de credencial de acesso autônomo cadastrada; ausente em testes antigos ⇒ `unknown`. */
   /** Chamados de ocorrência abertos da conversa/reserva; ausente ou com erro ⇒ nenhum. */
   /** Dados da consulta do Airbnb (evento `inquiry`); ausente ⇒ leitura real. */
   fetchInquiryDetails?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<InquiryDetails | null>;
   fetchOpenIncidents?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<IncidentView[]>;
+  /** Teste: liga a leitura dos problemas transferidos (padrão: `PROBLEM_CASES_READ`). */
+  readProblemCases?: boolean;
   fetchAccessMethod?: (turn: ValidatedTurn, deps: { db: GuestAiDb }) => Promise<AccessMethod>;
   /** Teste: substitui a leitura das outras unidades no mesmo endereço. */
   fetchPropertyComplex?: (turn: ValidatedTurn, deps: { db: GuestAiDb }) => Promise<PropertyComplex | null>;
@@ -146,11 +147,12 @@ function policyInput(state: ReservationState, prop: PropertyScopeRow | null, now
   };
 }
 
-function openCasesOf(turn: ValidatedTurn, incidents: readonly IncidentView[] = [], decisions: readonly DecisionCase[] = [], team: TeamPresence | null = null): OpenCase[] {
+function openCasesOf(turn: ValidatedTurn, incidents: readonly IncidentView[] = [], decisions: readonly DecisionCase[] = [], team: TeamPresence | null = null, problems: readonly ProblemCase[] = []): OpenCase[] {
   // Chamados de ocorrência (15/11/2026, `guest_ai_incidents`) trazem o ASSUNTO; o status da conversa continua sendo
   // evidência de acompanhamento humano sem assunto (`topic: null`). Nenhum dos dois bloqueia a IA globalmente.
-  const out: OpenCase[] = incidents.map((x) => ({ id: x.id, source: "incident" as const, topic: x.summary, status: "open", severity: x.severity, ...(team?.ownedIncidentIds.has(x.id) ? { teamOwned: true, ackUsed: team.ackUsed(x.id) } : {}) }));
-  for (const d of decisions) out.push({ id: d.id, source: "decision", topic: d.topic, status: d.status, teamOwned: true, decisionKind: d.kind, ackUsed: team?.ackUsed(d.id) ?? false });
+  const out: OpenCase[] = incidents.map((x) => ({ id: x.id, source: "incident" as const, topic: x.summary, status: "open", severity: x.severity, ...(x.openedMessageId ? { originMessageIds: [x.openedMessageId] } : {}), ...(team?.ownedIncidentIds.has(x.id) ? { teamOwned: true, ackUsed: team.ackUsed(x.id) } : {}) }));
+  for (const d of decisions) out.push({ id: d.id, source: "decision", topic: d.topic, status: d.status, teamOwned: true, decisionKind: d.kind, ackUsed: team?.ackUsed(d.id) ?? false, ...(d.originMessageIds ? { originMessageIds: d.originMessageIds } : {}) });
+  for (const p of problems) out.push({ id: p.id, source: "problem", topic: p.topic, status: "open", teamOwned: true, ackUsed: team?.ackUsed(p.id) ?? false, originMessageIds: p.originMessageIds });
   const open = turn.conversationStatus === "needs_human" || turn.conversationStatus === "assigned";
   // se já há chamado com assunto, ele representa o acompanhamento (evita contar o mesmo atendimento duas vezes)
   if (open && out.length === 0) out.push({ id: turn.conversationId, source: "conversation_status", topic: null, status: turn.conversationStatus ?? "" });
@@ -168,7 +170,6 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
   const scope = deps.validateTurnScope ?? validateTurnScope;
   const getReservation = deps.fetchReservationState ?? fetchReservationState;
   const getListing = deps.fetchListingFacts ?? fetchListingFacts;
-  const getDossier = deps.fetchDossierKnowledge ?? fetchDossierKnowledge;
   // O grant é emitido com o relógio do builder (`clock`); a validade (TTL de 30 s) tem de ser conferida pelo
   // MESMO relógio, nunca por `Date.now()` solto. Em produção os dois são o relógio real; em teste, o relógio
   // injetado — sem isso a fixture com instante fixo "vence" quando a data real passa dela (achado T-1).
@@ -340,6 +341,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
   }
   // Decisões com a equipe (pendentes ou assumidas): assunto aberto, nunca silêncio da conversa (15/11/2026; M7.5.24).
   let decisionCases: DecisionCase[] = [];
+  let problemCases: ProblemCase[] = [];
   let teamPresence: TeamPresence | null = null;
   let teamContextUnavailable = false;
   try {
@@ -351,9 +353,15 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     const decisions = await store.loadDecisionCases(db, conversationIds);
     decisionCases = decisions.cases;
     teamContextUnavailable = !decisions.available;
-    if (decisionCases.length || incidents.length) {
-      teamPresence = await store.loadTeamPresence(db, conversationIds, incidents);
-      teamContextUnavailable ||= !teamPresence.available;
+    // problemas que a IA transferiu (M7.5.24, etapa 4): sobrevivem à devolução da conversa
+    const transferred = await import("@/lib/guest-ai-incidents/problem-transfer.server");
+    const problems = (deps.readProblemCases ?? transferred.PROBLEM_CASES_READ) ? await transferred.loadProblemCases(db, conversationIds) : null;
+    problemCases = problems?.cases.slice(0, 10) ?? [];
+    teamContextUnavailable ||= problems?.available === false;
+    if (decisionCases.length || incidents.length || problemCases.length) {
+      const team = await store.loadTeamPresence(db, conversationIds, incidents);
+      teamPresence = problems ? { ...team, ownedIncidentIds: new Set([...team.ownedIncidentIds, ...problems.provenIncidentIds]) } : team;
+      teamContextUnavailable ||= !team.available;
     }
   } catch {
     teamContextUnavailable = true; // melhor esforço: o que já foi lido continua valendo
@@ -389,9 +397,8 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
 
   // Conhecimento e fatos (audiência já decidida)
   const includeAddress = audienceSet.has("G");
-  const [listing, dossier, accessMethod, complex] = await Promise.all([
+  const [listing, accessMethod, complex] = await Promise.all([
     getListing(turn, { includeAddress }, { db }),
-    getDossier(turn, audienceSet, { db }),
     // M7.5.2: modalidade pela categoria OFICIAL do anúncio + configuração pela existência de credencial (nunca valor);
     // leituras independentes; falha ⇒ `unknown`, nunca presume. Um `fetchAccessMethod` injetado (testes) dá só o método.
     (deps.fetchAccessMethod
@@ -425,7 +432,6 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       name: publicPropertyTitle(prop?.name) ?? listing.facts.name,
       timezone,
       listingFacts: listing.facts,
-      dossierKnowledge: dossier,
       complex,
     },
     phase,
@@ -462,7 +468,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       ...(typeof accessMethod === "string" ? {} : { accessDetail: accessMethod }),
     },
     credentials,
-    openCases: openCasesOf(turn, incidents, decisionCases, teamPresence),
+    openCases: openCasesOf(turn, incidents, decisionCases, teamPresence, problemCases),
     ...(teamContextUnavailable ? { teamContextUnavailable: true as const } : {}),
     uncertainties,
     conflicts,

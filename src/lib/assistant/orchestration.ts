@@ -145,6 +145,7 @@ const TOPIC: Record<string, string> = {
   listar_reservas: "reservas",
   listar_registros: "registros",
   consultar_danos_portfolio: "danos registrados",
+  consultar_valores_pagos: "valores já pagos",
   consultar_dossie: "dossiê do imóvel",
   panorama_geral_operacao: "panorama da operação",
   data_de_hoje: "data de hoje",

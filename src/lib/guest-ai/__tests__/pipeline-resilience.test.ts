@@ -10,7 +10,6 @@ import { SECRET_MARKER, SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { normalizeHistory } from "@/lib/guest-ai/history";
 import { buildGuestContext, type BuilderDeps } from "@/lib/guest-ai/context/builder.server";
-import { fetchDossierKnowledge, type BuildPlaybookFn } from "@/lib/guest-ai/data/dossier.server";
 import { validateTurnScope } from "@/lib/guest-ai/data/scope.server";
 import { checkContextIntegrity } from "@/lib/guest-ai/turn-chain";
 import { CITY_EVENTS_TAG, CONTEXT_TAG } from "@/lib/guest-ai/system-prompt";
@@ -90,28 +89,10 @@ describe("A · secret-scrub preserva emojis compostos byte a byte", () => {
 
 // ─────────────────────────── B. corrida webhook × vínculo ───────────────────────────
 
-const fakeBuild: BuildPlaybookFn = (src) => [
-  {
-    rows: [
-      {
-        id: "f:titulo_publico",
-        label: "Título",
-        value: String(src.property["name"] ?? ""),
-        raw: "",
-        empty: false,
-        secret: false,
-        au: "P",
-        note: "",
-      },
-    ],
-  },
-];
 const deps = (db: ReturnType<typeof makeDb>, extra: Partial<BuilderDeps> = {}): BuilderDeps => ({
   db,
   now: () => new Date("2026-11-11T12:00:00Z"),
   credentials: "skip",
-  fetchDossierKnowledge: (turn, aud, d) =>
-    fetchDossierKnowledge(turn, aud, { ...d, buildPlaybook: fakeBuild }),
   ...extra,
 });
 const guide = { surface: "guide_chat", conversationId: IDS.conv1, messageId: IDS.msg1 } as const;

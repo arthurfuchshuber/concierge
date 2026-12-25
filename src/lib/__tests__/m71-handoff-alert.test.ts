@@ -470,9 +470,9 @@ describe("ligação nos dois canais (Airbnb e chat do guia)", () => {
   it.each([
     ["src/lib/channex-messages.server.ts", /if \(plan\.push\) try \{/, /excludeAssigned: true/],
     [
-      "src/routes/api/public/guide-chat.ts",
+      "src/lib/guide-turn.server.ts",
       // 16/12: o modo demo saiu do chat do guia (329654fa1); o aviso continua só quando o plano manda
-      /if \(plan\.push\) try \{/,
+      /if \(plan\.push\)\s*try \{/,
       /extra: \{ ai_paused: false \}/,
     ],
   ])("%s grava pelo plano e só avisa quando o plano manda", (file, gate, opt) => {

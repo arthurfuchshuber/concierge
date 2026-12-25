@@ -21,7 +21,7 @@ import { fetchGuestReservationLinks, GUEST_RESERVATION_READ_LIMITS } from "@/lib
 import { fetchLinkedStayHistory, LINKED_STAY_MAX_CONVERSATIONS } from "@/lib/guest-ai/data/history.server";
 import { normalizeHistory, normalizeLinkedStayHistory, LINKED_STAY_MAX_MESSAGES } from "@/lib/guest-ai/history";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
-import { trimHistoryForBudget } from "@/lib/guest-ai/turn-chain";
+import { withoutLinkedStay } from "@/lib/guest-ai/context-fit";
 import { LINKED_STAY_TAG } from "@/lib/guest-ai/system-prompt";
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
@@ -357,10 +357,10 @@ describe("composição: fato e bloco separados, mesmo guard, autoridade inaltera
     expect(r.kind).toBe("unavailable");
   });
 
-  it("orçamento estourado: a conversa emendada sai primeiro", () => {
-    const trimmed = trimHistoryForBudget(history());
+  it("orçamento estourado: a conversa emendada sai antes das mensagens do turno", () => {
+    const trimmed = withoutLinkedStay(history());
     expect("linkedStay" in trimmed).toBe(false);
-    expect(trimmed.entries).toHaveLength(1);
+    expect(trimmed.status === "available" && trimmed.entries).toHaveLength(1);
   });
 
   it("D9 não lê as outras reservas (builder decide só pela reserva da conversa)", () => {
