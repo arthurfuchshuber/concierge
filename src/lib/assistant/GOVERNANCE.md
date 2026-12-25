@@ -152,6 +152,22 @@ continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
 - Consolidação compartilhada: colunas `consolidated_*` em `guest_ai_human_decisions` e RPC `guest_ai_decision_consolidate` (migration `20261202200000`): o primeiro a tratar fecha o cartão para todos; falha ao gravar a regra libera a reivindicação.
 - Adiados: `gerar_imagem`, gráficos em imagem, `consultar_voo_hospede`, `buscar_locais_rotas`.
 
+## M7.2 7.2.6, etapa 1 (25/12/2026): o que a operação já pagou
+
+- `consultar_valores_pagos` lê só o valor gravado em pendência concluída. Não há preço de mercado, busca na web nem estimativa.
+- Valor pago é informação financeira: exige `financial_view` PROVADA na conta do imóvel. Erro na conferência não mostra valor.
+- A IA escolhe os registros comparáveis; o código faz a conta. Faixa só com 3 valores ou mais e sem dispersão alta.
+- O valor nunca entra sozinho em despesa, disputa ou cobrança.
+
+## H6 F3-01 (25/12/2026): a IA sabe o que a pessoa pode fazer
+
+- `capabilities.server.ts` pergunta à PRÓPRIA trava da gravação (`requireOperationEditForProperty`,
+  `requireOwnerFinanceWrite`), com o cliente da pessoa. Não há segunda regra de permissão, e o servidor continua sendo a
+  autoridade na confirmação.
+- Só recusam antes do cartão: não comparecimento e lançamento no financeiro do proprietário. Avançar etapa NÃO recusa (check-in,
+  checkout e limpeza são abertos a quem vê o imóvel), nem anúncio e calendário (conferência progressiva).
+- Falha de leitura nunca vira recusa: o cartão sai e a gravação decide.
+
 ## Divergências registradas
 
 - **Livro de custos sem coluna `user_id` (02/12/2026).** `ai_cost_ledger` identifica conta/imóvel mas não a pessoa; o
