@@ -181,6 +181,19 @@ export async function completeGuideTurn(
         persistence: plan.persistence,
       });
     }
+    // M7.1-CREDS-04: o que faltava no cadastro, para a conversa ser retomada quando voltar
+    if (ai?.credentialPending) {
+      const { recordCredentialPending } = await import("@/lib/credential-resume.server");
+      await recordCredentialPending(supabaseAdmin, {
+        pending: ai.credentialPending,
+        channel: "guide_chat",
+        tenantId: turn.prop.owner_id,
+        propertyId: turn.prop.id,
+        conversationId,
+        messageId: turn.trigger?.id,
+        persistence: plan.persistence,
+      });
+    }
   }
   // Estado incerto: não entrega.
   if (barrier !== "clear") return { reply: "", handoff };

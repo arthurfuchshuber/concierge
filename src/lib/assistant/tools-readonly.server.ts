@@ -630,7 +630,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_valores_pagos",
       description:
-        "Quanto a operação JÁ PAGOU em pendências concluídas (reposição, conserto, limpeza extra…): título, detalhe, resolução, imóvel, data e valor. É a única fonte de preço disponível; não é preço de mercado, orçamento nem cobrança. Para o custo de repor um item, leia a lista e escolha você os registros comparáveis (mesmo tipo de item, material, tamanho, estado e quantidade); se nenhum for, diga que não há referência. Para uma faixa, chame de novo com `faixa_de` = ids escolhidos: a conta é feita aqui, nunca por você. `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Só leitura.",
+        "Quanto a operação JÁ PAGOU em pendências concluídas (reposição, conserto, limpeza extra…): título, detalhe, resolução, imóvel, data e valor. Não é preço de mercado, orçamento nem cobrança. Para o custo de repor um item, leia a lista e escolha você os registros comparáveis (mesmo tipo de item, material, tamanho, estado e quantidade); se nenhum for, diga que não há referência. Para uma faixa, chame de novo com `faixa_de` = ids escolhidos: a conta é feita aqui, nunca por você. `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Só leitura.",
       parameters: schema(
         {
           imovel_ids: { type: ["array", "null"], items: { type: "string" } },

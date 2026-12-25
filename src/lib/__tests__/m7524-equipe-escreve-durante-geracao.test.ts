@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   messages: [] as Array<Record<string, unknown>>,
   alerts: 0,
   problems: [] as unknown[],
+  pendings: [] as unknown[],
   persistence: "gravado",
   during: () => {},
   onAlert: () => {},
@@ -22,6 +23,7 @@ vi.mock("@/lib/guest-ai/slot.server", () => ({
       handoff: true,
       handoffReason: "Hóspede cobra retorno.",
       problemTransfer: { turnId: null, relatedCaseId: null },
+      credentialPending: { requested: ["access"], present: [], turnId: null, partial: false },
     };
   },
 }));
@@ -47,7 +49,13 @@ const admin = {
       error: null,
     });
     q["single"] = async () => ({ data: { id: "sent" }, error: null });
-    q["insert"] = (r: { content?: string; entity_type?: string; metadata?: unknown }) => (
+    q["insert"] = (r: {
+      content?: string;
+      entity_type?: string;
+      event_type?: string;
+      metadata?: unknown;
+    }) => (
+      r?.event_type === "guest_ai.credential_pending" && h.pendings.push(r.metadata),
       r?.entity_type === "guest_ai_problem" && h.problems.push(r.metadata),
       typeof r?.content === "string" && h.sent.push(r.content),
       q
@@ -90,6 +98,7 @@ describe("equipe escreve durante a geração", () => {
       messages: [],
       alerts: 0,
       problems: [],
+      pendings: [],
       persistence: "gravado",
       during: () => {},
       onAlert: () => {},
@@ -116,6 +125,8 @@ describe("equipe escreve durante a geração", () => {
     expect(h.problems).toEqual([
       { origin_message_id: U, related_case_id: null, contract_version: 1 },
     ]);
+    // M7.1-CREDS-04: a credencial que faltava, pelo mesmo caminho
+    expect(h.pendings).toMatchObject([{ origin_message_id: U, requested: ["access"] }]);
   });
   it("etapa 4: sem transferência comprovada, com a equipe na conversa ou com mensagem mais nova, nada é registrado", async () => {
     h.persistence = "gravacao_falhou";
@@ -134,5 +145,6 @@ describe("equipe escreve durante a geração", () => {
       });
     await run();
     expect(h.problems).toEqual([]);
+    expect(h.pendings).toEqual([]);
   });
 });

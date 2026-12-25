@@ -77,7 +77,7 @@ const V7_KEYS = ["unitRefs", "answers"] as const;
 const V8_KEYS = ["credentialDecision"] as const;
 const KNOWN_KEYS: readonly string[] = [...TOP_KEYS, ...V2_KEYS, ...V3_KEYS, ...V4_KEYS, ...V5_KEYS, ...V6_KEYS, ...V6_OPTIONAL_KEYS, ...V7_KEYS, ...V8_KEYS];
 /** Limites da v8 (fonte única para o parser e a descrição do formato). */
-export const CREDENTIAL_DECISION_LIMITS = { maxItems: 6, extraIdPattern: /^x[0-9a-f]{6}$/ } as const;
+export const CREDENTIAL_DECISION_LIMITS = { maxItems: 6, extraIdPattern: /^x[0-9a-f]{6}$/, maxIndependentParts: 6 } as const;
 const UNIT_REF_KEYS = ["ref", "unit", "use", "period", "echo"] as const;
 const UNIT_PERIOD_KEYS = ["checkin", "checkout"] as const;
 const UNIT_ECHO_KEYS = ["message", "quote"] as const;
@@ -310,7 +310,14 @@ function parseFactCheck(v: unknown): FactCheckSignal | null {
  */
 const CREDENTIAL_DECISION_KEYS = ["status", "items", "includeAccessInstructions"] as const;
 function parseCredentialDecision(v: unknown): CredentialDecision | null {
-  if (!isObj(v) || !exactKeys(v, CREDENTIAL_DECISION_KEYS)) return null;
+  if (!isObj(v)) return null;
+  // opcional e nunca motivo de recusa: ausente ou malformado ⇒ nenhum trecho declarado
+  const { independentParts, ...core } = v;
+  if (!exactKeys(core, CREDENTIAL_DECISION_KEYS)) return null;
+  const parts =
+    v["status"] === "deliver"
+      ? stringList(independentParts, CREDENTIAL_DECISION_LIMITS.maxIndependentParts, DECISION_LIMITS.replyMaxChars)
+      : null;
   const status = v["status"];
   if (!inEnum(status, CREDENTIAL_DECISION_STATUSES)) return null;
   const items = v["items"];
@@ -336,7 +343,12 @@ function parseCredentialDecision(v: unknown): CredentialDecision | null {
     seen.add(key);
     out.push(item);
   }
-  return { status, items: out, includeAccessInstructions: v["includeAccessInstructions"] };
+  return {
+    status,
+    items: out,
+    includeAccessInstructions: v["includeAccessInstructions"],
+    ...(parts?.length ? { independentParts: parts } : {}),
+  };
 }
 
 /**
@@ -626,7 +638,7 @@ export const DECISION_FORMAT_SPEC_V8 = DECISION_FORMAT_SPEC.replace(
 ).replace(
   /\}\nListas com no máximo/,
   `,
- "credentialDecision": {"status": ${q(CREDENTIAL_DECISION_STATUSES)}, "items": [{"type": "wifi"|"lock"|"gate"|"pin"} ou {"type": "extra", "id": id do catalogo_de_credenciais}] (até ${CREDENTIAL_DECISION_LIMITS.maxItems}, só itens que o catálogo lista; vazio quando status não for "deliver"), "includeAccessInstructions": boolean (true só se o hóspede precisa do procedimento de acesso agora)}
+ "credentialDecision": {"status": ${q(CREDENTIAL_DECISION_STATUSES)}, "items": [{"type": "wifi"|"lock"|"gate"|"pin"} ou {"type": "extra", "id": id do catalogo_de_credenciais}] (até ${CREDENTIAL_DECISION_LIMITS.maxItems}, só itens que o catálogo lista; vazio quando status não for "deliver"), "includeAccessInstructions": boolean (true só se o hóspede precisa do procedimento de acesso agora), "independentParts": [trechos copiados literalmente de "reply", em frases inteiras e na ordem, que continuam verdadeiros e úteis se o sistema não conseguir entregar os itens; sem espaço [[valor:...]] e sem anunciar a entrega] (até ${CREDENTIAL_DECISION_LIMITS.maxIndependentParts}; vazio quando nada se sustenta sozinho ou status não for "deliver")}
 Listas com no máximo`,
 );
 

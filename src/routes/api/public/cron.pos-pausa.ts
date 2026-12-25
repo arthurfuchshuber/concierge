@@ -10,7 +10,10 @@ async function handle(request: Request): Promise<Response> {
   const { verifyCronSecret, unauthorizedCronResponse } = await import("@/lib/cron-auth.server");
   if (!verifyCronSecret(request)) return unauthorizedCronResponse();
   const { runPostPauseSweep } = await import("@/lib/post-pause-sweep.server");
-  return Response.json(await runPostPauseSweep());
+  const sweep = await runPostPauseSweep();
+  // M7.1-CREDS-04 (desligada por padrão): conversas à espera de uma credencial que voltou ao cadastro
+  const { runCredentialResume } = await import("@/lib/credential-resume.server");
+  return Response.json({ ...sweep, credentialResume: await runCredentialResume() });
 }
 
 export const Route = createFileRoute("/api/public/cron/pos-pausa")({

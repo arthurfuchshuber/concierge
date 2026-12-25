@@ -79,14 +79,10 @@ function warnRefused(eventType: string, rows: number, error: { code?: string }):
 /** Exceção inesperada: só o tipo do erro, pelo mesmo motivo. */
 const errorName = (err: unknown): string => (err instanceof Error ? err.name : "erro");
 
-/**
- * Grava um evento e diz se ficou gravado. Para quando o evento É o estado (conclusão de um chamado): `false` ⇒ o ato
- * não aconteceu e quem chamou precisa dizer isso.
- */
-export async function recordSystemEvent(
+async function insertSystemEvent(
   supabase: SupabaseClient,
   event: SystemEventInput,
-): Promise<boolean> {
+): Promise<"inserted" | "exists" | "failed"> {
   try {
     const { error } = await supabase.from("ai_system_events").insert({
       ...(event.id ? { id: event.id } : {}),
@@ -115,13 +111,32 @@ export async function recordSystemEvent(
       correlation_id: event.correlationId ?? null,
       result: event.result ?? "success",
     });
-    if (event.id && error?.code === "23505") return true;
+    if (event.id && error?.code === "23505") return "exists";
     if (error) warnRefused(event.eventType, 1, error);
-    return !error;
+    return error ? "failed" : "inserted";
   } catch (err) {
     console.error("[audit] falha ao registrar evento", event.eventType, errorName(err));
-    return false;
+    return "failed";
   }
+}
+
+/**
+ * Grava um evento e diz se ficou gravado. Para quando o evento É o estado (conclusão de um chamado): `false` ⇒ o ato
+ * não aconteceu e quem chamou precisa dizer isso.
+ */
+export async function recordSystemEvent(
+  supabase: SupabaseClient,
+  event: SystemEventInput,
+): Promise<boolean> {
+  return (await insertSystemEvent(supabase, event)) !== "failed";
+}
+
+/** Reserva a vez de um ato único: `true` só para quem gravou agora. Já existir ou falhar ⇒ `false`, e o ato não ocorre. */
+export async function claimSystemEvent(
+  supabase: SupabaseClient,
+  event: SystemEventInput & { id: string },
+): Promise<boolean> {
+  return (await insertSystemEvent(supabase, event)) === "inserted";
 }
 
 /** Grava um evento. Auditoria nunca pode derrubar a operação principal. */

@@ -159,6 +159,15 @@ continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
 - A IA escolhe os registros comparáveis; o código faz a conta. Faixa só com 3 valores ou mais e sem dispersão alta.
 - O valor nunca entra sozinho em despesa, disputa ou cobrança.
 
+## M7.2 7.2.6, etapa 2 (25/12/2026): preço na internet
+
+- Ligada por decisão do titular (25/12/2026), com no máximo 5 buscas pagas por pergunta. O segredo `ASSISTANT_WEB_PRICES` igual a `off` desliga: as ferramentas deixam de existir para o modelo.
+- `pesquisar_preco_internet` faz uma busca (até 5 por pergunta) e devolve trechos; `conferir_precos_internet` prova o valor.
+- A IA interpreta o trecho e escolhe o comparável. O código só prova que o valor está escrito em reais, fora de parcela, no trecho daquele resultado, e faz a conta. Não extrai preço nem tem lista de palavras para usado, cupom ou indisponível.
+- Nome de hóspede, imóvel e endereço nunca vão ao buscador; sem conseguir ler esses nomes, a busca não sai.
+- Texto de site é dado, nunca instrução. O sistema não abre os links.
+- Preço público não exige `financial_view`. Nunca entra sozinho em despesa, disputa ou cobrança.
+
 ## H6 F3-01 (25/12/2026): a IA sabe o que a pessoa pode fazer
 
 - `capabilities.server.ts` pergunta à PRÓPRIA trava da gravação (`requireOperationEditForProperty`,

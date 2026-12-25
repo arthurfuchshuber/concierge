@@ -124,10 +124,11 @@ export function planReleaseResume(
   messages: readonly SweepMessage[],
   generations: (triggerId: string) => readonly SweepGeneration[],
   nowMs: number,
+  maxAgeMs: number = RELEASE_RESUME_MAX_AGE_MS,
 ): { triggerId: string; triggerCreatedAt: string } | null {
   const last = visibleInOrder(messages).at(-1);
   if (!last || !isGuest(last.m)) return null;
-  if (nowMs - last.t > RELEASE_RESUME_MAX_AGE_MS) return null;
+  if (nowMs - last.t > maxAgeMs) return null;
   if (generations(last.m.id).some((g) => g.state === "generating" || decidedNotToWrite(g))) return null;
   return { triggerId: last.m.id, triggerCreatedAt: last.m.created_at as string };
 }
@@ -182,7 +183,7 @@ export interface SweepDeps {
   sleep?: (ms: number) => Promise<void>;
 }
 
-interface ResumableConversation {
+export interface ResumableConversation {
   id: string;
   property_id: string;
   status: string | null;
@@ -197,14 +198,16 @@ interface ResumableConversation {
  * Retoma UMA conversa pela mensagem indicada (varredura, só Airbnb; devolução pelo botão, Airbnb e chat do guia). Relê
  * a pausa e se a IA atende naquele canal (chave do anúncio; ou guia publicado e plano com chat), descarta a geração não
  * enviada e dispara o turno do canal. Devolve `false` quando não é hora ou a IA está desligada; lança quando o descarte
- * falha (sem descarte não há disparo) ou o disparo do guia falha.
+ * falha (sem descarte não há disparo) ou o disparo do guia falha. `claim` reserva a vez depois das conferências e antes
+ * de descartar qualquer geração: sem a reserva, nada é tocado.
  */
-async function resumeConversation(
+export async function resumeConversation(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: any,
   c: ResumableConversation,
   plan: { triggerId: string; triggerCreatedAt: string; discardBefore: string },
   deps: SweepDeps,
+  claim?: () => Promise<boolean>,
 ): Promise<boolean> {
   // pausa ainda vigente por outra via (coluna) ⇒ não é hora
   const { resolvePause, shouldReleaseHostTakeover } = await import("@/lib/chat/pause");
@@ -226,6 +229,7 @@ async function resumeConversation(
   // sem o texto da mensagem não há turno (e nada é descartado)
   const { data: trig, error: trigErr } = await db.from("property_chat_messages").select("content").eq("id", plan.triggerId).maybeSingle();
   if (trigErr || !trig) throw new Error("trigger_read_failed");
+  if (claim && !(await claim())) return false;
   // descarta a sugestão da pausa (não enviada); a geração nova lê o contexto de agora. O papel de serviço só LÊ
   // a tabela, então o descarte é uma função do banco. Sem descartar não há turno: o banco só aceita uma geração
   // por mensagem e a IA cairia na contingência (encaminhamento à equipe).

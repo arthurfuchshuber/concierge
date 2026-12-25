@@ -247,6 +247,20 @@ describe("chat do guia: conferência antes de responder", () => {
     expect([aiTexts(), h.alerts]).toEqual([[], ["x"]]);
   });
 
+  it("M7.1-CREDS-04: a credencial que faltava é registrada uma vez; com a equipe na conversa, nada", async () => {
+    h.ai = {
+      reply: "",
+      handoff: true,
+      handoffReason: "x",
+      credentialPending: { requested: ["access"], present: [], turnId: null, partial: false },
+    };
+    await ask();
+    expect(h.problems).toMatchObject([{ origin_message_id: "m0", requested: ["access"] }]);
+    Object.assign(h, { messages: [], problems: [], reads: 0, during: teamWrites });
+    await ask();
+    expect(h.problems).toEqual([]);
+  });
+
   it("M7.5.24 (etapa 4): o problema transferido é registrado uma vez; com a corrida, nada é registrado", async () => {
     const ai = {
       reply: "Vou verificar.",

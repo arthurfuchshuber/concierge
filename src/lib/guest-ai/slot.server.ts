@@ -24,6 +24,7 @@ import {
   type OutboundContext,
 } from "@/lib/guest-ai/outbound-text";
 import { COMMERCIAL_CONTINGENCY_REASON, CONTINGENCY_REASON } from "@/lib/guest-ai/contingency";
+import { credentialPendingOf, type CredentialPendingTypes } from "@/lib/guest-ai/credential-pending";
 import type { GuestSurface } from "@/lib/guest-ai/types";
 import { parseBurstRequests, requestsFromBurst } from "@/lib/guest-ai-decision";
 import { FORMAL_CHANGE_KINDS } from "@/lib/guest-ai/orchestrator/contracts";
@@ -65,6 +66,11 @@ export type GuestAiReply = {
   replyFailed?: true;
   /** M7.5.17 (etapa C): a IA declarou que esta resposta atende tudo o que estava sem resposta. Só sem encaminhamento. */
   pendingReply?: { turnId: string | null; pending: import("@/lib/guest-ai-incidents/pending-reply.server").PendingReply };
+  /**
+   * M7.1-CREDS-04: a entrega não saiu porque faltava credencial no cadastro. Só tipos, nunca valores. `partial` = o que
+   * não dependia dela seguiu ao hóspede. Não muda texto, motivo nem urgência.
+   */
+  credentialPending?: CredentialPendingTypes & { turnId: string | null; partial: boolean };
 };
 
 /** Origem do 4a por código de `openHumanDecision` (mapeamento explícito; o resto não contribui). */
@@ -372,6 +378,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
       credentialDecisionFlagOn?: boolean;
       credentialCatalogOk?: boolean;
+      textWithoutCredentials?: string | null;
     };
 
     // 4a) PEDIDO DE EXCEÇÃO (late check-out, entrada antecipada, concessão): abre UMA decisão com botões para a
@@ -461,6 +468,9 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     if (res.bareAckWithoutQuestion && !mustHandoff) return SILENT;
     let text = (res.text ?? "").trim();
     let tagHandoff = false;
+    let pending: CredentialPendingTypes | null = null;
+    const withPending = (rep: GuestAiReply, partial: boolean): GuestAiReply =>
+      pending ? { ...rep, credentialPending: { ...pending, turnId, partial } } : rep;
     // 4d) TAGS NA SAÍDA (14/11/2026): o modelo só escreve marcadores; a troca pelos valores reais acontece AQUI.
     //     `[[CREDENCIAIS]]` e `[[info:...]]` sensível só com credenciais de um CredentialGrant novo (D9 agora);
     //     sem elas, aviso seguro + equipe. `[[info:...]]` público e `[[tag:...]]` pelo formato do canal. O que
@@ -481,8 +491,16 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
         ctx ?? { surface: req.surface, credentials: null, property: null, guideSlug: null },
         { decision },
       );
+      if (o.needsHandoff) pending = credentialPendingOf({ text, credentials: ctx?.credentials, decision });
       text = o.text;
       tagHandoff = o.needsHandoff;
+      // M7.1-CREDS-01: a credencial faltou. O que a IA declarou independente dela (já validado sem a entrega) segue ao
+      // hóspede, e a equipe recebe só essa pendência, com a urgência de sempre. Sem trecho provado ⇒ linha de baixo.
+      if (tagHandoff && res.textWithoutCredentials) {
+        const rest = resolveOutboundText(res.textWithoutCredentials, { ...(ctx ?? { surface: req.surface, property: null, guideSlug: null }), credentials: null }, { decision: null });
+        if (!rest.needsHandoff && rest.text)
+          return withPending(formalOf(toHandoff(rest.text, reason ? `${reason} ${CREDENTIAL_UNAVAILABLE_REASON}` : CREDENTIAL_UNAVAILABLE_REASON, "high")), true);
+      }
     } else if (r.state === "available" && text && hasAnyTag(text)) {
       const need = needsCredentialLookup(text);
       const ctx = await (deps.outboundContext
@@ -493,11 +511,12 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
         text,
         ctx ?? { surface: req.surface, credentials: null, property: null, guideSlug: null },
       );
+      if (o.needsHandoff) pending = credentialPendingOf({ text, guestText: ctx?.guestText, credentials: ctx?.credentials });
       text = o.text;
       tagHandoff = o.needsHandoff;
     }
     // credencial indisponível ⇒ silêncio + equipe com urgência alta, MESMO que o texto tenha esvaziado ao tirar o marcador
-    if (r.state === "available" && tagHandoff) return formalOf(toHandoff("", reason ?? CREDENTIAL_UNAVAILABLE_REASON, "high"));
+    if (r.state === "available" && tagHandoff) return withPending(formalOf(toHandoff("", reason ?? CREDENTIAL_UNAVAILABLE_REASON, "high")), false);
     if (r.state === "available" && text) {
       // CREDENCIAL INDISPONÍVEL (14/11/2026, caso Jayr): o texto do modelo foi escrito presumindo uma entrega que o
       // sistema não pode fazer (imóvel sem código cadastrado, D9 negou agora, falha de leitura). Mandar o que sobrou

@@ -243,6 +243,8 @@ export type TurnGenerateResult =
         credentialDecisionFlagOn?: boolean;
         /** UX-8 v2: o catálogo do turno estava disponível; sem isso nenhuma entrega é autorizada no servidor. */
         credentialCatalogOk?: boolean;
+        /** M7.1-CREDS-01: o que segue ao hóspede se a credencial faltar no envio (só contrato v8). */
+        textWithoutCredentials?: string | null;
         /** A IA releu a conversa e a resposta e decidiu calar (M7.5.29; antes, a lista de frases descartava a resposta). */
         bareAckWithoutQuestion?: boolean;
         /** Resposta a uma nota sem pergunta nem pedido, escrita sem reserva vinculada (M7.5.22). */
@@ -525,6 +527,8 @@ export function projectOutcome(
   | "outcomeCode"
   | "warnings"
 > & {
+  /** M7.1-CREDS-01: versão que se sustenta sem a credencial, já no formato do canal. */
+  textWithoutCredentials?: string;
   stayPhase: string | null;
   credentialPolicy: "allow" | "deny" | null;
   senderIdentity: string | null;
@@ -587,6 +591,8 @@ export function projectOutcome(
     senderIdentity: a.checks.senderIdentity?.status ?? "not_evaluated",
     internalQuestion: null as string | null,
   };
+  const shape = (text: string) =>
+    formatForChannel(extra.greetedRecently || extra.pendingGreeting ? stripOpeningGreeting(stripRoboticAck(text)) : stripRoboticAck(text), extra.surface);
   switch (outcome.kind) {
     case "reply":
       // `[[info:…]]`/`[[tag:…]]` seguem até o slot, que os resolve com a D9 (`outbound-text.ts`)
@@ -595,10 +601,8 @@ export function projectOutcome(
         state: "available",
         // Pilar 3: forma do canal (letras estilizadas, Markdown, links no Airbnb); conteúdo intacto.
         // Visão: sem frase de recibo de anexo no início ("recebi sua foto"), rede de segurança do prompt.
-        text: formatForChannel(
-          extra.greetedRecently || extra.pendingGreeting ? stripOpeningGreeting(stripRoboticAck(outcome.text)) : stripRoboticAck(outcome.text),
-          extra.surface,
-        ),
+        text: shape(outcome.text),
+        ...(outcome.textWithoutCredentials ? { textWithoutCredentials: shape(outcome.textWithoutCredentials) } : {}),
         strategy: outcome.strategy,
         // resposta + encaminhamento: o que a equipe precisa fazer vai ao chamado e ao push (caso Nailton, 18/11/2026)
         internalQuestion: handoff.needed ? (outcome.decision.handoff.question ?? "").trim().slice(0, 1000) || null : null,
@@ -1479,6 +1483,7 @@ export async function generateGuestAiTurn(
           credentialDecisionFlagOn: credentialDecision,
           credentialCatalogOk,
           credentialDecision: "decision" in outcome ? (outcome.decision.credentialDecision ?? null) : null,
+          textWithoutCredentials: projected.textWithoutCredentials ?? null,
         },
       };
     if (stored.kind === "stale") return { status: "stale", suggestionId: claimed.suggestionId };
