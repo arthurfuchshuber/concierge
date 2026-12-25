@@ -103,7 +103,9 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     path.join(SRC, "lib/arrival-procedure.ts"),
     // M7.6.1 (25/12/2026): o Assistente do Painel monta o Dossiê pelo MESMO núcleo puro (`dossier/normalize`) e passa o texto pelo
     // guard REAL. Lê só com o cliente da própria pessoa: nunca o carregador nem a autorização da IA de hóspedes (teste abaixo). Lista nominal.
-    path.join(SRC, "lib/assistant/dossier-reader.server.ts")]));
+    path.join(SRC, "lib/assistant/dossier-reader.server.ts"),
+    // F6 (25/12/2026): a releitura da conversa do Assistente passa o texto antigo pelo guard REAL. Lista nominal.
+    path.join(SRC, "lib/assistant/conversation-memory.ts")]));
   // B2.4: `shadow/telemetry.ts` só lê a VERSÃO da resolução de autoridade; proibido em produção (b24-isolation).
   it("nenhum arquivo fora dos módulos B2.2/composer importa dossiê, autorização de candidato ou secret-scrub", () => {
     const importers = prod
