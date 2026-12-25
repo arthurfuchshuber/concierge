@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T17:48:52.298Z";
+export const GENERATED_AT = "2026-12-25T18:16:15.321Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2416,6 +2416,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/credential-decision-flag.ts",
     "audience": [],
     "content_hash": "15c54beb0e5bc3e80f52d07c928b48da"
+  },
+  {
+    "doc_key": "rule:credentialPendingOf",
+    "kind": "rule",
+    "title": "Regra — credentialPendingOf",
+    "content": "O que faltou nesta entrega. `null` = nada comprovado como ausente: a leitura foi negada ou falhou (não se sabe o que\nexiste), ou o motivo da recusa foi outro.",
+    "source_path": "src/lib/guest-ai/credential-pending.ts",
+    "audience": [],
+    "content_hash": "2154a9bcd1cd4a81e40efe8e46fe8408"
   },
   {
     "doc_key": "rule:CredentialsMissingBanner",
@@ -7857,10 +7866,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:resumeConversation",
     "kind": "rule",
     "title": "Regra — resumeConversation",
-    "content": "Retoma UMA conversa pela mensagem indicada (varredura, só Airbnb; devolução pelo botão, Airbnb e chat do guia). Relê\na pausa e se a IA atende naquele canal (chave do anúncio; ou guia publicado e plano com chat), descarta a geração não\nenviada e dispara o turno do canal. Devolve `false` quando não é hora ou a IA está desligada; lança quando o descarte\nfalha (sem descarte não há disparo) ou o disparo do guia falha.",
+    "content": "Retoma UMA conversa pela mensagem indicada (varredura, só Airbnb; devolução pelo botão, Airbnb e chat do guia). Relê\na pausa e se a IA atende naquele canal (chave do anúncio; ou guia publicado e plano com chat), descarta a geração não\nenviada e dispara o turno do canal. Devolve `false` quando não é hora ou a IA está desligada; lança quando o descarte\nfalha (sem descarte não há disparo) ou o disparo do guia falha. `claim` reserva a vez depois das conferências e antes\nde descartar qualquer geração: sem a reserva, nada é tocado.",
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
-    "content_hash": "ad559dae09680b2329248f4d1672cc0e"
+    "content_hash": "ab5e0749c45e88e49fe873129aa303b0"
   },
   {
     "doc_key": "rule:RESUMPTION_MIN_HOURS",
@@ -10914,6 +10923,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "db675edae7182cc8ba1cc1f24371966c"
   },
   {
+    "doc_key": "rule:src/lib/credential-resume.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em credential-resume.server.ts",
+    "content": "RETOMADA QUANDO A CREDENCIAL VOLTA AO CADASTRO (M7.1-CREDS-04, etapa A, 25/12/2026). Só servidor.\n\nQuando a IA não pôde entregar o acesso porque ele não estava cadastrado, o hóspede fica sem resposta e a conversa vai\npara a equipe. Cadastrado o dado, nada a retomava. Agora:\n 1. no ato da transferência grava-se um fato por mensagem de origem (`guest_ai.credential_pending`): ids e TIPOS\n pedidos e existentes, nunca valor, rótulo ou texto;\n 2. no ciclo da varredura pós-pausa, quando TODOS os tipos que faltavam passam a existir, relê-se o estado atual e a\n D9 e a IA recebe um turno normal: lê a conversa inteira e decide o que ainda vale, inclusive calar. O texto\n barrado é descartado, nunca reenviado.\n\nO fato é gravado sempre; a retomada só roda com `GUEST_AI_CREDENTIAL_RESUME=on` (só o titular liga). Uma tentativa por\nmensagem, reservada ANTES do disparo: prefere-se perder a retomada a repeti-la. O chamado não é encerrado aqui.\nResposta parcial (chave da UX-8) é a etapa B: até ela existir, com as duas chaves ligadas a retomada não roda.",
+    "source_path": "src/lib/credential-resume.server.ts",
+    "audience": [],
+    "content_hash": "65d27cf68cbf8147815057ff702afcda"
+  },
+  {
     "doc_key": "rule:src/lib/credential-write-guard.ts:0",
     "kind": "rule",
     "title": "Regra em credential-write-guard.ts",
@@ -11479,6 +11497,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/credential-delivery.ts",
     "audience": [],
     "content_hash": "8c908ee9d1b30dc72f99c62acbebc762"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/credential-pending.ts:0",
+    "kind": "rule",
+    "title": "Regra em credential-pending.ts",
+    "content": "M7.1-CREDS-04 (25/12/2026) — QUAIS TIPOS de credencial a resposta barrada pedia e quais existiam. Puro; só nomes de\ntipo, nunca valores nem rótulos. É o que permite saber, depois, que o que faltava voltou ao cadastro.\n\nTipos: `lock`, `gate`, `pin`, `wifi`, `instructions`, `extra:<id>` e `access`, que é o pedido genérico de acesso do\nmarcador único (`[[CREDENCIAIS]]`): qualquer código de entrada o atende, como na entrega.",
+    "source_path": "src/lib/guest-ai/credential-pending.ts",
+    "audience": [],
+    "content_hash": "7c07c0058d5827cb153998c0414c7b1d"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/credential-slots.ts:0",
@@ -12228,7 +12255,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2245",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2347",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.7.2 A3: só dado estruturado para o rastro do canal (tipos formais finais e origens que contribuíram).\nPresente só em encaminhamento com tipos formais. Não muda texto, motivo, urgência nem decisão.",
@@ -12237,7 +12264,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "13ab8bc44c7c075a8e33ce4d64154650"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2549",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2651",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.22: resposta simples a uma nota sem pergunta nem pedido, escrita sem reserva vinculada. O canal reconfere a\nreserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.",
@@ -12246,7 +12273,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:29763",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:30661",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -12255,7 +12282,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2601af9e7d226e4e790ac066a8a53374"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:8965",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3091",
+    "kind": "rule",
+    "title": "Regra em slot.server.ts",
+    "content": "M7.1-CREDS-04: a entrega não saiu porque faltava credencial no cadastro. Só tipos, nunca valores. `partial` = o que\nnão dependia dela seguiu ao hóspede. Não muda texto, motivo nem urgência.",
+    "source_path": "src/lib/guest-ai/slot.server.ts",
+    "audience": [],
+    "content_hash": "d0c15fe3c008aca19ff94239caafe41f"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:9371",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é\nconsultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.",
@@ -13011,7 +13047,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c473755d248920dcec9888aba2b529fd"
   },
   {
-    "doc_key": "rule:src/lib/guide-turn.server.ts:12804",
+    "doc_key": "rule:src/lib/guide-turn.server.ts:13330",
     "kind": "rule",
     "title": "Regra em guide-turn.server.ts",
     "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",
