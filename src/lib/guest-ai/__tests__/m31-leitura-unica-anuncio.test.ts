@@ -7,6 +7,7 @@ import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { fetchFeeAuthorization } from "@/lib/guest-ai/data/fee-facts.server";
 import { fetchPropertyOccupancy } from "@/lib/guest-ai/data/property-calendar.server";
+import { normalizeListing } from "@/lib/channex-listing.server";
 
 type Row = Record<string, unknown>;
 const P = "p1";
@@ -82,25 +83,37 @@ describe("taxas", () => {
   it("a taxa editada direto no Airbnb vale por cima da cópia do canal", async () => {
     const live = await amounts({
       ...copy,
-      live_standard_fees: [fee(260)],
-      live_listing_currency: "BRL",
+      live_pricing: { standard_fees: [fee(260)], listing_currency: "BRL" },
     });
     expect(live).toBe(await amounts({ standard_fees: [fee(260)], listing_currency: "BRL" }));
     expect(live).not.toBe(await amounts(copy));
   });
   it("taxa removida no Airbnb não volta pela cópia antiga", async () => {
-    expect(await amounts({ ...copy, live_standard_fees: [], live_listing_currency: "BRL" })).toBe(
-      "[]",
-    );
+    expect(
+      await amounts({ ...copy, live_pricing: { standard_fees: [], listing_currency: "BRL" } }),
+    ).toBe("[]");
+  });
+  it("taxa nula na leitura ao vivo é desconhecida: a cópia não autoriza valor", async () => {
+    const live_pricing = { standard_fees: null, listing_currency: "BRL" };
+    expect(await amounts({ ...copy, live_pricing })).toBe("[]");
+    // o Dossiê, que lê o documento inteiro, também não mostra a taxa da cópia
+    const raw = { pricing_setting: copy, live_listing: { pricing_settings: live_pricing } };
+    expect(JSON.stringify(normalizeListing({}, raw))).not.toContain("150");
+  });
+  it("campo ausente na leitura ao vivo continua valendo pela cópia", async () => {
+    const before = await amounts(copy);
+    expect(await amounts({ ...copy, live_pricing: { listing_currency: "BRL" } })).toBe(before);
+    expect(await amounts({ ...copy, live_pricing: { standard_fees: [fee(150)] } })).toBe(before);
   });
   it("sem leitura ao vivo, ou com valores iguais, o resultado é o de antes", async () => {
     const before = await amounts(copy);
     expect(before).toContain("150");
-    expect(await amounts({ ...copy, live_standard_fees: null, live_listing_currency: null })).toBe(
-      before,
-    );
+    expect(await amounts({ ...copy, live_pricing: null })).toBe(before);
     expect(
-      await amounts({ ...copy, live_standard_fees: [fee(150)], live_listing_currency: "BRL" }),
+      await amounts({
+        ...copy,
+        live_pricing: { standard_fees: [fee(150)], listing_currency: "BRL" },
+      }),
     ).toBe(before);
   });
 });
