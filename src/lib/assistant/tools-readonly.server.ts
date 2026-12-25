@@ -290,7 +290,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "panorama_geral_operacao",
       description:
-        "Saúde da operação INTEIRA (todos os imóveis que a pessoa enxerga) num período: check-ins, check-outs, limpezas aguardando/em andamento/concluídas, ocupação global, pendências abertas (manutenção e alta prioridade), alertas e os 3 imóveis com mais manutenção aberta. Só leitura. Use para perguntas de visão geral ('como está o dia', 'o que preciso olhar'). Com `detalhar` = true vem também QUAIS são: os números de cada imóvel, as saídas atrasadas, as limpezas sem prestador e a situação de cada limpeza do período, numa consulta só. `detalhes: null` = não deu para ler os itens, nunca 'não há nenhum'.",
+        "Saúde da operação INTEIRA (todos os imóveis que a pessoa enxerga) num período: check-ins, check-outs, limpezas aguardando/em andamento/concluídas, ocupação global, pendências abertas (manutenção e alta prioridade), alertas e os 3 imóveis com mais manutenção aberta. Só leitura. Use para perguntas de visão geral ('como está o dia', 'o que preciso olhar'). Com `detalhar` = true vem também QUAIS são: os números de cada imóvel, as saídas atrasadas, as limpezas sem prestador e a situação de cada limpeza do período, numa consulta só. `null` em qualquer número ou em `detalhes` = não deu para ler (veja `lacunas`), nunca 'não há nenhum'.",
       parameters: schema(
         {
           periodo: { type: "string", enum: PERIODOS, description: "hoje, amanha, 7dias ou mes." },
@@ -426,7 +426,9 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           else {
             stays = r.data;
             if (hitLimit(stays, STAYS_READ_LIMIT))
-              lacunas.push("muitas reservas: a ocupação pode estar incompleta");
+              lacunas.push(
+                "muitas reservas e bloqueios para uma leitura só: a ocupação não foi confirmada; consulte um período menor ou menos imóveis",
+              );
           }
         }
         // Quando o calendário do anúncio foi lido pela última vez para a primeira noite que ainda interessa. Sem a data

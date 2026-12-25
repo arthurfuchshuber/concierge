@@ -163,16 +163,20 @@ type CheckoutStatusRow = {
 };
 type TaskRow = { property_id: string | null; category: string; priority: string; status: string };
 
+type LimpezasContagem = { aguardando: number; emAndamento: number; concluidas: number };
+type PendenciasContagem = { total: number; manutencao: number; altaPrioridade: number };
+
 export type Panorama = {
   periodo: { de: string; ate: string; hoje: string };
   imoveisAtivos: number;
-  checkins: number;
-  checkouts: number;
-  limpezas: { aguardando: number; emAndamento: number; concluidas: number };
-  ocupacaoGlobalPct: number;
-  pendenciasAbertas: { total: number; manutencao: number; altaPrioridade: number };
-  alertas: { checkoutsAtrasados: number; limpezasNaoIniciadas: number };
-  topManutencao: Array<{ imovelId: string; imovel: string; abertas: number }>;
+  // `null` = a leitura falhou (o motivo está em `lacunas`); zero só quando foi lido e não havia.
+  checkins: number | null;
+  checkouts: number | null;
+  limpezas: LimpezasContagem | null;
+  ocupacaoGlobalPct: number | null;
+  pendenciasAbertas: PendenciasContagem | null;
+  alertas: { checkoutsAtrasados: number; limpezasNaoIniciadas: number } | null;
+  topManutencao: Array<{ imovelId: string; imovel: string; abertas: number }> | null;
   premissas: string[];
   lacunas: string[];
   detalhes?: PanoramaDetalhes | null;
@@ -186,10 +190,10 @@ export type PanoramaDetalhes = {
     imovel: string;
     checkins: number;
     checkouts: number;
-    limpezas: Panorama["limpezas"];
+    limpezas: LimpezasContagem;
     checkoutsAtrasados: number;
     limpezasNaoIniciadas: number;
-    pendenciasAbertas: Panorama["pendenciasAbertas"] | null;
+    pendenciasAbertas: PendenciasContagem | null;
   }>;
   checkoutsAtrasados: SaidaItem[];
   limpezasNaoIniciadas: SaidaItem[];
@@ -371,8 +375,10 @@ export async function loadPanorama(args: {
     (r) => r.checkout_date < today && !checkoutDone(statuses.get(r.id)),
   );
   const naoIniciadas = recentes.filter((r) => cleaningState(statuses.get(r.id)) === "aguardando");
-  base.alertas.checkoutsAtrasados = atrasados.length;
-  base.alertas.limpezasNaoIniciadas = naoIniciadas.length;
+  base.alertas = {
+    checkoutsAtrasados: atrasados.length,
+    limpezasNaoIniciadas: naoIniciadas.length,
+  };
   base.pendenciasAbertas = countPending(tasks);
   const porImovel = new Map<string, number>();
   for (const t of tasks)
@@ -387,6 +393,20 @@ export async function loadPanorama(args: {
       abertas,
     }));
   if (reservas.length >= 3000) lacunas.push("muitas reservas: contagens podem estar truncadas");
+  // Falha de leitura nunca vira zero: o número que dependia dela sai como não confirmado.
+  if (resQ.error) {
+    base.checkins = null;
+    base.checkouts = null;
+    base.ocupacaoGlobalPct = null;
+  }
+  if (resQ.error || !baixaLida) {
+    base.limpezas = null;
+    base.alertas = null;
+  }
+  if (taskQ.error) {
+    base.pendenciasAbertas = null;
+    base.topManutencao = null;
+  }
   if (args.detalhar) {
     // Sem reservas ou sem a baixa, qualquer item seria palpite: `null` + a lacuna já registrada, nunca lista vazia.
     base.detalhes =
@@ -407,11 +427,23 @@ export async function loadPanorama(args: {
 
 // Linhas curtas para o contexto de cada turno (dados, não instruções).
 export function renderPanoramaLines(p: Panorama): string[] {
+  const NAO_LIDO = "não foi possível ler agora (não é zero)";
   const l = p.limpezas;
+  const pend = p.pendenciasAbertas;
+  const movimento =
+    p.checkins === null || p.checkouts === null
+      ? `check-ins e check-outs: ${NAO_LIDO}`
+      : `${p.checkins} check-in(s), ${p.checkouts} check-out(s)`;
+  const limpezas = l
+    ? `${l.aguardando} aguardando, ${l.emAndamento} em andamento, ${l.concluidas} concluída(s)`
+    : NAO_LIDO;
   const lines = [
-    `PANORAMA OPERACIONAL DE HOJE (${p.periodo.hoje}): ${p.imoveisAtivos} imóvel(is) ativo(s); ${p.checkins} check-in(s), ${p.checkouts} check-out(s); limpezas: ${l.aguardando} aguardando, ${l.emAndamento} em andamento, ${l.concluidas} concluída(s).`,
-    `Pendências abertas: ${p.pendenciasAbertas.total} (${p.pendenciasAbertas.manutencao} de manutenção, ${p.pendenciasAbertas.altaPrioridade} de alta prioridade).`,
+    `PANORAMA OPERACIONAL DE HOJE (${p.periodo.hoje}): ${p.imoveisAtivos} imóvel(is) ativo(s); ${movimento}; limpezas: ${limpezas}.`,
+    pend
+      ? `Pendências abertas: ${pend.total} (${pend.manutencao} de manutenção, ${pend.altaPrioridade} de alta prioridade).`
+      : `Pendências abertas: ${NAO_LIDO}.`,
   ];
+  if (!p.alertas) return [...lines, `Alertas imediatos: ${NAO_LIDO}.`];
   const alertas: string[] = [];
   if (p.alertas.checkoutsAtrasados)
     alertas.push(`${p.alertas.checkoutsAtrasados} check-out(s) atrasado(s) sem baixa`);

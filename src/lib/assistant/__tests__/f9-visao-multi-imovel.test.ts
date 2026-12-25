@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildAssistantTools, type AssistantToolContext } from "../tools.server";
 import { serializeAgentToolResult } from "@/lib/ai-core/tool-result";
-import { loadPanorama, PERIODOS } from "../portfolio-360";
+import { loadPanorama, PERIODOS, renderPanoramaLines } from "../portfolio-360";
 import { PENDING_READ_LIMIT } from "../pending-portfolio";
 
 type Row = Record<string, any>;
@@ -159,7 +159,7 @@ describe("L1 listar_pendencias da conta inteira", () => {
   it("texto longo: a página encolhe, cabe no teto do modelo e a continuação não pula nada", async () => {
     const tasks = Array.from({ length: 60 }, (_, i) => task(i, { title: "x".repeat(900) }));
     const seen: string[] = [];
-    for (let from: number | null = 0; from !== null; ) {
+    for (let from: number | null = 0; from !== null;) {
       const r: any = await run("listar_pendencias", { ...ALL, a_partir_de: from }, { tasks });
       const entregue = JSON.parse(serializeAgentToolResult(r));
       expect(entregue.itensEntregues).toBeUndefined();
@@ -231,14 +231,14 @@ describe("L2 itens do panorama", () => {
       d.porImovel.reduce((a, r) => a + f(r), 0);
     expect(soma((r) => r.checkins)).toBe(p.checkins);
     expect(soma((r) => r.checkouts)).toBe(p.checkouts);
-    expect(soma((r) => r.limpezas.aguardando)).toBe(p.limpezas.aguardando);
-    expect(soma((r) => r.limpezas.emAndamento)).toBe(p.limpezas.emAndamento);
-    expect(soma((r) => r.checkoutsAtrasados)).toBe(p.alertas.checkoutsAtrasados);
-    expect(soma((r) => r.limpezasNaoIniciadas)).toBe(p.alertas.limpezasNaoIniciadas);
-    expect(soma((r) => r.pendenciasAbertas!.total)).toBe(p.pendenciasAbertas.total);
-    expect(d.checkoutsAtrasados).toHaveLength(p.alertas.checkoutsAtrasados);
-    expect(d.limpezasNaoIniciadas).toHaveLength(p.alertas.limpezasNaoIniciadas);
-    expect(d.limpezas).toHaveLength(p.checkouts);
+    expect(soma((r) => r.limpezas.aguardando)).toBe(p.limpezas!.aguardando);
+    expect(soma((r) => r.limpezas.emAndamento)).toBe(p.limpezas!.emAndamento);
+    expect(soma((r) => r.checkoutsAtrasados)).toBe(p.alertas!.checkoutsAtrasados);
+    expect(soma((r) => r.limpezasNaoIniciadas)).toBe(p.alertas!.limpezasNaoIniciadas);
+    expect(soma((r) => r.pendenciasAbertas!.total)).toBe(p.pendenciasAbertas!.total);
+    expect(d.checkoutsAtrasados).toHaveLength(p.alertas!.checkoutsAtrasados);
+    expect(d.limpezasNaoIniciadas).toHaveLength(p.alertas!.limpezasNaoIniciadas);
+    expect(d.limpezas).toHaveLength(p.checkouts!);
   });
 
   it("diz QUAL saída atrasou e QUAL limpeza está sem prestador", async () => {
@@ -258,18 +258,48 @@ describe("L2 itens do panorama", () => {
     expect("detalhes" in semItens).toBe(false);
   });
 
-  it.each(["property_reservations", "guest_arrival_status"])(
-    "falha ao ler %s: itens não confirmados",
-    async (t) => {
-      const p = await panorama("hoje", true, { [t]: { message: "x" } });
-      expect(p.detalhes).toBeNull();
-      expect(p.lacunas).toHaveLength(1);
-    },
-  );
-
-  it("falha nas pendências não vira zero por imóvel", async () => {
+  it("falha nas pendências: número e texto dizem que não foi lido; os outros itens continuam", async () => {
     const p = await panorama("hoje", true, { tasks: { message: "x" } });
+    expect(p.pendenciasAbertas).toBeNull();
+    expect(p.topManutencao).toBeNull();
+    expect(p.lacunas).toEqual(["não consegui ler as pendências"]);
     expect(p.detalhes!.porImovel.every((r) => r.pendenciasAbertas === null)).toBe(true);
+    expect(p.detalhes!.checkoutsAtrasados).toHaveLength(1);
+    const texto = renderPanoramaLines(p).join(" ");
+    expect(texto).toContain("Pendências abertas: não foi possível ler agora");
+    expect(texto).toContain("1 check-out(s) atrasado(s)");
+  });
+
+  it("falha nas reservas: nada de zero check-in nem de 'nenhum alerta'", async () => {
+    const p = await panorama("hoje", true, { property_reservations: { message: "x" } });
+    expect(p).toMatchObject({
+      checkins: null,
+      checkouts: null,
+      limpezas: null,
+      ocupacaoGlobalPct: null,
+      alertas: null,
+      detalhes: null,
+      pendenciasAbertas: { total: 2 },
+    });
+    expect(p.lacunas).toHaveLength(1);
+    const texto = renderPanoramaLines(p).join(" ");
+    expect(texto).not.toMatch(/0 check|nenhum identificado/);
+  });
+
+  it("falha na baixa: check-outs contados, limpezas e alertas não confirmados", async () => {
+    const p = await panorama("hoje", true, { guest_arrival_status: { message: "x" } });
+    expect(p).toMatchObject({ checkouts: 1, limpezas: null, alertas: null, detalhes: null });
+    expect(renderPanoramaLines(p).join(" ")).not.toContain("nenhum identificado");
+  });
+
+  it("lido e sem nada continua zero", async () => {
+    const p = await loadPanorama({
+      db: fakeDb({}),
+      properties: PROPS.slice(0, 3),
+      periodo: "hoje",
+    });
+    expect(p).toMatchObject({ checkins: 0, pendenciasAbertas: { total: 0 }, lacunas: [] });
+    expect(renderPanoramaLines(p).join(" ")).toContain("nenhum identificado");
   });
 });
 
@@ -377,6 +407,7 @@ describe("L3 livre entre datas, com bloqueio", () => {
       Array.from({ length: 1000 }, (_, i) => res(`r${i}`, "p2", "2027-01-10", "2027-01-11")),
     );
     expect(occ(cheia, "p1")).toEqual({ situacao: "sem dado de ocupação" });
+    expect(cheia.lacunas[0]).toMatch(/período menor ou menos imóveis/);
   });
 
   it("datas inválidas, pela metade ou longas demais são recusadas; sem datas vale o período", async () => {

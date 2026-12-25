@@ -190,4 +190,4 @@ continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
 - `listar_pendencias` lê a conta inteira em páginas (`proximoInicio`), com nome do imóvel, contagem por imóvel e filtros de categoria, prioridade e prazo. `total: null` = leitura parcial. Vencida = aberta com prazo anterior a hoje em Brasília; sem prazo nunca é vencida.
 - `panorama_geral_operacao` com `detalhar` devolve os itens que formam os números. Eles saem da MESMA classificação dos números; não criar uma segunda regra de atraso ou de limpeza. `detalhes: null` = não deu para ler.
 - `consultar_portfolico_comparativo` aceita `de` e `ate` (última noite). Livre = sem reserva E sem bloqueio. Bloqueio não é ocupação e não entra na taxa.
-- Tudo com o cliente da própria pessoa e só os imóveis do turno. Falha de leitura nunca vira zero nem "livre".
+- Tudo com o cliente da própria pessoa e só os imóveis do turno. Falha de leitura nunca vira zero nem "livre": o número sai `null`, com a lacuna, e o resumo do turno diz que não foi lido.
