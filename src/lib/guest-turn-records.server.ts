@@ -91,5 +91,5 @@ export async function closeAnsweredReply(
 ): Promise<void> {
   if (!ai?.pendingReply) return;
   const { closePendingReply } = await import("@/lib/guest-ai-incidents/pending-reply.server");
-  await closePendingReply(db, { ...origin, ...ai.pendingReply, trigger });
+  await closePendingReply(db, { ...ai.pendingReply, ...origin, trigger });
 }

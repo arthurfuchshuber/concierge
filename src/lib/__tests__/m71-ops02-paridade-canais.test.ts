@@ -764,6 +764,13 @@ describe.each([
       trigger: { id: "m0", created_at: at(0) },
     });
   });
+
+  it("a origem do turno vence o que vier no registro da pendência", async () => {
+    const pendingReply = { ...PENDING.pendingReply, conversationId: "outra", channel: "outro" };
+    h.ai = { ...REPLY, pendingReply };
+    await run();
+    expect(Object.fromEntries(h.records)["baixa da pendência"]).toMatchObject(origin);
+  });
 });
 
 describe("o próprio aviso à equipe falha (banco fora)", () => {
