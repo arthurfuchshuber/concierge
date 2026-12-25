@@ -663,8 +663,8 @@ describe("7.2.3 · sinal de vida e falha ultrapassada no histórico", () => {
     },
   });
   it("com sinal, vale o sinal, não o tempo desde o início", () => {
-    expect(turnStatus({ meta: live(29_000, 500_000) }, null, T0)).toBe("running");
-    expect(turnStatus({ meta: live(31_000) }, null, T0)).toBe("interrupted");
+    expect(turnStatus({ meta: live(44_000, 500_000) }, null, T0)).toBe("running");
+    expect(turnStatus({ meta: live(46_000) }, null, T0)).toBe("interrupted");
   });
   it("falha de uma execução some quando outra respondeu; sem resposta, continua aparecendo", async () => {
     const { buildHistoryPage } = await import("@/lib/assistant/history-page");

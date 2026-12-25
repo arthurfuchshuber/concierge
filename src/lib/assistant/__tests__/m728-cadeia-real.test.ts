@@ -586,7 +586,7 @@ describe.each([
       script("PERG-4J", { ...end, wait: g.wait });
       const p = ask(db, "PERG-4J").catch(() => null);
       await until(() => h.sent.length === 1);
-      const k = intervals.mock.calls.findIndex((c) => c[1] === 10_000);
+      const k = intervals.mock.calls.findIndex((c) => c[1] === 15_000);
       expect(k).toBeGreaterThanOrEqual(0);
       goSilent(db);
       (intervals.mock.calls[k]![0] as () => void)();

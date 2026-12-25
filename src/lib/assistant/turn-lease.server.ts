@@ -1,21 +1,21 @@
 // POSSE DO TURNO (M7.2 · 7.2.3, 25/12/2026): uma execução por vez e uma resposta por pergunta.
 //
 // Retomar uma pergunta enquanto o turno original ainda rodava dava duas execuções (e dois custos). Agora quem roda grava
-// na própria pergunta (`meta.turn`) um `runId` e um sinal de vida renovado a cada 10 s. Quem quer retomar só assume com
+// na própria pergunta (`meta.turn`) um `runId` e um sinal de vida renovado a cada 15 s. Quem quer retomar só assume com
 // o sinal vencido, por uma atualização condicionada ao `runId` que leu: o banco deixa passar uma só.
 //
 // Posse é COORDENAÇÃO, nunca autoridade: a pessoa pode gravar o próprio `meta`, então ele não decide acesso, orçamento,
 // dono da conversa nem confirmação de ação. A garantia de resposta única não depende da posse: vem do id derivado da
 // pergunta (`derivedMessageId`), que a chave primária não aceita duas vezes.
 //
-// Premissa registrada: a diferença de relógio entre servidores fica abaixo de 20 s (vencimento de 30 s, sinal de 10 s).
+// Premissa registrada: a diferença de relógio entre servidores fica abaixo de 30 s (vencimento de 45 s, sinal de 15 s).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
 import { turnMetaOf, turnSignal, type StoredTurn } from "./turn-trace";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyClient = { from: (t: string) => any };
 
-export const TURN_BEAT_MS = 10_000;
+export const TURN_BEAT_MS = 15_000;
 /** Nenhum turno passa disso (prazo de segurança da rota): depois, um processo preso para de dizer que está vivo. */
 const MAX_BEATING_MS = 300_000;
 

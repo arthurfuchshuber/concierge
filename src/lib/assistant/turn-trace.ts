@@ -144,7 +144,7 @@ export interface StoredTurn {
 }
 
 /** Sem sinal por mais que isso, a execução é dada como parada. */
-export const TURN_ALIVE_MS = 30_000;
+export const TURN_ALIVE_MS = 45_000;
 
 export function turnMetaOf(meta: unknown): StoredTurn | null {
   const t = ((meta ?? {}) as Record<string, unknown>)["turn"];
