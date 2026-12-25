@@ -685,7 +685,7 @@ Testes: `src/lib/__tests__/m7530-pedido-da-ia.test.ts`; mutantes em `tools/m7530
 - PILAR 4.4: a leitura por palavras da chegada tardia ficou só para NÃO abrir cartão com acesso autônomo. Sai quando a IA declarar a chegada tardia (versão única do roteiro).
 - Declaração ausente, malformada ou com tipo desconhecido não é "sem exceção": cai no plano B.
 - REGISTRO: `guest_ai.exception_judgment` em `ai_system_events` (declarado, encaminhado, fato que impediu, plano B), sem a fala. Sem migration.
-- PLANO B (modelo não respondeu): continua como antes, com botões para a equipe quando a leitura com os horários oficiais confirma o pedido. Mudar isso depende de decisão do titular.
+- PLANO B (modelo não respondeu): continua como antes, com botões para a equipe quando a leitura com os horários oficiais confirma o pedido. Decisão do titular em 25/12/2026: manter assim.
 
 ## Ocorrência só para problema do imóvel, da operação ou do nosso serviço (M7.5.26, 24/12/2026)
 
