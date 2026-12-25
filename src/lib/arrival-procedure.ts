@@ -60,11 +60,12 @@ export function assertArrivalProcedurePairSafe(value: string | null | undefined,
 export const ARRIVAL_PROCEDURE_ROW = /(^|:)procedimento_de_chegada$/;
 
 type PairRow = { value?: string | null; note?: string | null } | null;
+type UpdateQuery = PromiseLike<{ error: unknown }> & { eq: (a: string, b: string) => UpdateQuery; is: (a: string, b: null) => UpdateQuery };
 // Cliente mínimo (só o que a rotina usa), para poder testar sem banco.
 type PairClient = {
   from: (t: string) => {
     select: (c: string) => { eq: (a: string, b: string) => { eq: (a: string, b: string) => { maybeSingle: () => PromiseLike<{ data: unknown; error: unknown }> } } };
-    update: (v: Record<string, unknown>) => { eq: (a: string, b: string) => { eq: (a: string, b: string) => PromiseLike<{ error: unknown }> } };
+    update: (v: Record<string, unknown>) => UpdateQuery;
   };
 };
 
@@ -72,8 +73,10 @@ type PairClient = {
  * Grava valor OU nota do procedimento de chegada conferindo o PAR.
  * (1) lê o campo complementar e FALHA FECHADO se a leitura errar (nunca presume vazio);
  * (2) confere o par antes de gravar; (3) depois de gravar, lê a linha de novo e confere o par que de fato ficou
- * (duas gravações simultâneas podem ter lido o mesmo "antigo"); se o par final não passa, devolve o campo ao valor
- * anterior e recusa. Sem migration: o curto intervalo entre gravar e devolver é coberto pela retenção do composer.
+ * (duas gravações simultâneas podem ter lido o mesmo "antigo"); se o par final não passa, OU se a releitura falha,
+ * devolve o campo ao valor anterior e recusa. A devolução é CONDICIONAL ao que esta operação gravou: se outra edição
+ * mudou o campo no meio, ela é preservada. Sem migration: o curto intervalo entre gravar e devolver é coberto pela
+ * retenção do composer (valor nulo, sem nota).
  */
 export async function savePairChecked(
   sb: unknown,
@@ -92,17 +95,25 @@ export async function savePairChecked(
   const before = await readRow();
   if (field === "value") assertArrivalProcedurePairSafe(next, before?.note ?? null);
   else assertArrivalProcedurePairSafe(before?.value ?? null, next);
-  await write({ [field]: next.trim() || null });
-  const after = await readRow();
+  const written = next.trim() || null;
+  await write({ [field]: written });
+  const rollback = async (): Promise<void> => {
+    let q = c.from("property_playbook_entries").update({ [field]: before?.[field] ?? null }).eq("property_id", propertyId).eq("field_key", rowId);
+    q = written === null ? q.is(field, null) : q.eq(field, written);
+    const { error } = await q;
+    if (error) throw new Error("Não conseguimos desfazer o trecho recusado do procedimento de chegada. Peça apoio antes de continuar.");
+  };
+  let after: PairRow;
+  try {
+    after = await readRow();
+  } catch {
+    await rollback();
+    throw new Error("Não conseguimos conferir o procedimento de chegada depois de salvar. O trecho foi desfeito; tente de novo.");
+  }
   try {
     assertArrivalProcedurePairSafe(after?.value ?? null, after?.note ?? null);
   } catch (e) {
-    const { error } = await c
-      .from("property_playbook_entries")
-      .update({ [field]: before?.[field] ?? null })
-      .eq("property_id", propertyId)
-      .eq("field_key", rowId);
-    if (error) throw new Error("Não conseguimos desfazer o trecho recusado do procedimento de chegada. Peça apoio antes de continuar.");
+    await rollback();
     throw e;
   }
 }

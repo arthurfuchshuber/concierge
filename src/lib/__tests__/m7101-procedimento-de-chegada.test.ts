@@ -89,7 +89,19 @@ describe("M7.1-CREDS-01 passo 1: procedimento de chegada", () => {
             if (opts.failRead === st.reads) return { data: null, error: { message: "falha" } };
             return { data: st.row ? { ...st.row } : null, error: null };
           } }) }) }),
-          update: (v: Partial<Row>) => ({ eq: () => ({ eq: async () => { st.row = { ...(st.row ?? { value: null, note: null }), ...v }; return { error: null }; } }) }),
+          update: (v: Partial<Row>) => {
+            const conds: Array<[string, string | null]> = [];
+            const q: any = {
+              eq: (a: string, b: string) => { if (a === "value" || a === "note") conds.push([a, b]); return q; },
+              is: (a: string, b: null) => { conds.push([a, b]); return q; },
+              then: (res: (x: { error: null }) => unknown) => {
+                const row = st.row ?? { value: null, note: null };
+                if (conds.every(([k, val]) => (row as Record<string, string | null>)[k] === val)) st.row = { ...row, ...v };
+                return Promise.resolve({ error: null }).then(res);
+              },
+            };
+            return q;
+          },
         }),
       };
       const write = async (patch: Partial<Row>) => { st.writes += 1; st.row = { ...(st.row ?? { value: null, note: null }), ...patch }; opts.afterWrite?.(); };
@@ -121,6 +133,55 @@ describe("M7.1-CREDS-01 passo 1: procedimento de chegada", () => {
       expect(f.st.row!.value).toBeNull(); // devolveu o campo ao valor anterior
     });
 
+    it("falha ao reler depois de gravar: devolve o campo ao valor anterior", async () => {
+      const f = fake({ value: "Antigo", note: "Bloco 25." }, { failRead: 2 });
+      await expect(savePairChecked(f.client, "p", "f:procedimento_de_chegada", "value", "Pegue a chave na portaria.", f.write)).rejects.toThrow(/desfeito/);
+      expect(f.st.row).toEqual({ value: "Antigo", note: "Bloco 25." });
+    });
+
+    it("duas execuções concorrentes reais (barreiras): nenhuma deixa o par segredo gravado", async () => {
+      const st: { row: Row } = { row: { value: null, note: null } };
+      const gate = (n: number) => { let k = 0; let go!: () => void; const p = new Promise<void>((r) => (go = r)); return { arrive: () => { if (++k >= n) go(); }, wait: () => p }; };
+      const afterInitialReads = gate(2);
+      const afterWrites = gate(2);
+      let reads = 0;
+      const client = {
+        from: () => ({
+          select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => {
+            const n = ++reads;
+            if (n <= 2) { afterInitialReads.arrive(); await afterInitialReads.wait(); } else { await afterWrites.wait(); }
+            return { data: { ...st.row }, error: null };
+          } }) }) }),
+          update: (v: Partial<Row>) => {
+            const conds: Array<[string, string | null]> = [];
+            const q: any = {
+              eq: (a: string, b: string) => { if (a === "value" || a === "note") conds.push([a, b]); return q; },
+              is: (a: string, b: null) => { conds.push([a, b]); return q; },
+              then: (res: (x: { error: null }) => unknown) => { if (conds.every(([k, val]) => (st.row as Record<string, string | null>)[k] === val)) st.row = { ...st.row, ...v }; return Promise.resolve({ error: null }).then(res); },
+            };
+            return q;
+          },
+        }),
+      };
+      const w = async (patch: Partial<Row>) => { st.row = { ...st.row, ...patch }; afterWrites.arrive(); };
+      const results = await Promise.allSettled([
+        savePairChecked(client, "p", "f:procedimento_de_chegada", "value", "Senha", w),
+        savePairChecked(client, "p", "f:procedimento_de_chegada", "note", "1234", w),
+      ]);
+      expect(results.every((r) => r.status === "rejected")).toBe(true);
+      expect(st.row).toEqual({ value: null, note: null });
+    });
+
+    it("a devolução não apaga uma edição posterior do mesmo campo", async () => {
+      const f = fake({ value: null, note: "Apto 22" });
+      f.write = async (patch: Partial<Row>) => {
+        f.st.row = { ...f.st.row!, ...patch, note: "1234" }; // a outra gravação deixa o par inválido…
+        f.st.row = { ...f.st.row, value: "Senha:" }; // …e alguém edita o valor antes da devolução
+      };
+      await expect(savePairChecked(f.client, "p", "f:procedimento_de_chegada", "value", "Senha", f.write)).rejects.toThrow();
+      expect(f.st.row!.value).toBe("Senha:");
+    });
+
     it("atualização normal preserva o campo complementar e grava", async () => {
       const f = fake({ value: "Pegue a chave na portaria.", note: "Bloco 25, apartamento 22." });
       await savePairChecked(f.client, "p", "f:procedimento_de_chegada", "value", "Pegue a chave na portaria e suba ao andar 7.", f.write);
@@ -142,7 +203,8 @@ describe("M7.1-CREDS-01 passo 1: procedimento de chegada", () => {
     it("se não for possível devolver o trecho recusado, avisa em vez de calar", async () => {
       const f = fake({ value: null, note: "Apto 22" });
       f.write = async (patch: Partial<Row>) => { f.st.row = { ...f.st.row!, ...patch, note: "1234" }; };
-      const bad = { from: () => ({ ...f.client.from(), update: () => ({ eq: () => ({ eq: async () => ({ error: { message: "x" } }) }) }) }) };
+      const qBad: any = { eq: () => qBad, is: () => qBad, then: (r: (x: { error: unknown }) => unknown) => Promise.resolve({ error: { message: "x" } }).then(r) };
+      const bad = { from: () => ({ ...f.client.from(), update: () => qBad }) };
       await expect(savePairChecked(bad, "p", "f:procedimento_de_chegada", "value", "Senha", f.write)).rejects.toThrow(/desfazer/);
     });
 
