@@ -81,6 +81,8 @@ import {
   type OpsRunInput,
 } from "@/lib/guest-ai/ops/executor.server";
 import type { OpsRefusalCode } from "@/lib/guest-ai/ops/contracts";
+import { isEntryDay } from "@/lib/guest-ai/ops/policy";
+import { onlyMilestoneRecordBlocked } from "@/lib/guest-ai/validation/output-validator";
 import { runPresenceShadow, type PresenceShadowInput } from "@/lib/guest-ai/ops/presence-shadow.server";
 import {
   hasOpsSignal,
@@ -1495,13 +1497,14 @@ export async function generateGuestAiTurn(
       if (!opsEvaluated && opsReadPhase) noAdvanceReason = dropped?.code ?? "response_no_signal";
       // M7.5.39: a resposta não registrou a entrada ⇒ no dia dela, uma segunda leitura, sem segurar a resposta. Marco
       // repetido, fora de fase ou sem estadia é fato conferido: não relê.
-      const reread = deps.entryReread ?? (deps.ops ? null : async (i: Parameters<NonNullable<typeof deps.entryReread>>[0]) => (await import("@/lib/guest-silent-facts.server")).rereadEntryAfterReply(i));
+      const reread: TurnGenerateDeps["entryReread"] | null =
+        deps.entryReread ?? (deps.ops ? null : async (i) => (await import("@/lib/guest-silent-facts.server")).rereadEntryAfterReply(i));
       if (
         reread &&
         opsPhase === "in_stay" &&
         !decided.hospitalityMilestone &&
         (!dropped || onlyMilestoneRecordBlocked(dropped.blocks)) &&
-        isEntryDay(new Date(now()), opsTimezone, opsTimezone && opsCheckInAt ? localDate(new Date(opsCheckInAt), opsTimezone) : null)
+        isEntryDay(new Date(now()), opsTimezone, opsTimezone && opsCheckInAt ? localDate(opsCheckInAt, opsTimezone) : null)
       ) {
         void Promise.resolve(reread({ turn, code: noAdvanceReason, suggestionId: claimed.suggestionId })).catch(() => {});
         noAdvanceReason = null; // o motivo final é gravado pela segunda leitura
