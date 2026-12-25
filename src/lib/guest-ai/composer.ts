@@ -402,6 +402,10 @@ function buildContextData(
   if (g.stayIncidents) {
     facts.push({ id: "ctx:ocorrencias_da_estadia", valor: { registradas: g.stayIncidents.registered }, origem: "backend" });
   }
+  // M7.5.36: fato interno que orienta a investigação (não vai ao hóspede). Sem leitura ou sem limpeza registrada, o fato não existe.
+  if (g.careFacts) {
+    facts.push({ id: "ctx:cuidado_da_casa", valor: { ultima_limpeza_dia: g.careFacts.lastCleaningDay, outra_reserva_confirmada_depois: g.careFacts.otherConfirmedReservationAfter }, origem: "backend" });
+  }
   // CONSULTA do Airbnb (15/11/2026): o hóspede já escolheu período e número de pessoas antes de escrever.
   if (g.inquiry) {
     const q = g.inquiry;

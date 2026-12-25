@@ -37,6 +37,7 @@ import type {
   PortfolioEvidence,
   ToolAvailability,
 } from "@/lib/guest-ai/tools/contracts";
+import { webSearchFitsTime } from "@/lib/guest-ai/tools/contracts";
 import { executeToolCalls, type ToolCallOutcome } from "@/lib/guest-ai/tools/executor";
 import { toolSpecsFor } from "@/lib/guest-ai/tools/registry";
 import { productionMapsHttp } from "@/lib/guest-ai/tools/google-maps.server";
@@ -414,6 +415,8 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
       // Etapa 2.1B · Fase 2 (v7, chave ligada): a tabela de handles DESTA tentativa vai às ferramentas (carimbo)
       if (toolCtx && prompt.unitHandles) toolCtx = { ...toolCtx, unitHandles: prompt.unitHandles };
       let tools: LlmToolSpec[] = toolSpecsFor(toolCtx, deps.toolAvailability ?? externalToolAvailability());
+      // M7.5.36: sem tempo para a busca web mais uma geração completa, ela nem é oferecida (a final já tem reserva própria)
+      if (!webSearchFitsTime(deps.remainingMs() - TURN_FINAL_CALL_RESERVE_MS)) tools = tools.filter((x) => x.name !== "search_web");
       if (tools.length > 0) {
         const twoCalls = (out: number) =>
           estimateCostUsd(spec!, bound, out) + estimateCostUsd(spec!, bound + TURN_TOOL_ROUND_RESERVE_TOKENS, out) <= ceiling;

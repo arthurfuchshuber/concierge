@@ -400,7 +400,7 @@ describe("6 · tool calling integrado", () => {
       maxOutputTokens: 4_096,
       minOutputTokens: 1_536,
       reasoningEffort: "auto",
-      remainingMs: () => 20_000,
+      remainingMs: () => 80_000,
       beforeNetwork: async () => true,
       traceId: "s-1",
       provider,
@@ -428,7 +428,7 @@ describe("6 · tool calling integrado", () => {
     const out = await executeToolCalls(
       [{ id: "c1", name: "search_web", arguments: JSON.stringify({ query: "Izabela Exemplo 45 99999-0003", recency: "dia" }) }],
       ctx(),
-      { http: null as never, external: ext.http, signal: signal(), remainingMs: () => 10_000 },
+      { http: null as never, external: ext.http, signal: signal(), remainingMs: () => 40_000 },
     );
     expect(out[0]).toMatchObject({ ok: false, error: "argumentos_invalidos" });
     expect(ext.calls).toHaveLength(0);
