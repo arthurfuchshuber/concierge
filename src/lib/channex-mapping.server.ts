@@ -74,15 +74,26 @@ export const PILOT_MAPPINGS: SafeMapTarget[] = [
   ),
 ];
 
-/** Pares gêmeos cadastrados pelo sistema (`channex_twin_links`), de qualquer cliente. */
+/**
+ * Pares gêmeos cadastrados pelo sistema (`channex_twin_links`), de qualquer cliente. O canal é o que o anúncio principal
+ * tem AGORA (os dois vivem na mesma conta do Airbnb): o gravado no par pode ser de outra conta, e ali a janela dos dois
+ * anúncios nunca é encontrada, o que os impediria de reabrir datas para sempre (caso real de 26/12/2026).
+ */
 export async function loadTwinMappings(): Promise<SafeMapTarget[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const data = await readOrThrow<any[]>(() => (supabaseAdmin as any).from("channex_twin_links").select("*").eq("status", "active"), "os anúncios gêmeos");
+  if (!data?.length) return [];
+  const primaries = await readOrThrow<any[]>(
+    () => (supabaseAdmin as any).from("property_listing_raw_data").select("airbnb_listing_id, channex_channel_id").in("airbnb_listing_id", data.map((r) => r.primary_listing_id)),
+    "a conta dos anúncios gêmeos",
+  );
+  const channelOf = new Map<string, string>();
+  for (const r of primaries ?? []) if (r.channex_channel_id) channelOf.set(String(r.airbnb_listing_id), String(r.channex_channel_id));
   const out: SafeMapTarget[] = [];
   for (const r of (data ?? []) as any[]) {
     out.push(
       ...twinPair(
-        { channelId: r.channel_id, listingId: r.primary_listing_id, channexPropertyId: r.primary_channex_property_id, roomTypeId: r.primary_room_type_id, ratePlanId: r.primary_rate_plan_id, propertyId: r.property_id ?? undefined, ...(r.last_sync_at ? { knownMapped: true } : {}) },
+        { channelId: channelOf.get(String(r.primary_listing_id)) ?? r.channel_id, listingId: r.primary_listing_id, channexPropertyId: r.primary_channex_property_id, roomTypeId: r.primary_room_type_id, ratePlanId: r.primary_rate_plan_id, propertyId: r.property_id ?? undefined, ...(r.last_sync_at ? { knownMapped: true } : {}) },
         { listingId: r.twin_listing_id, channexPropertyId: r.twin_channex_property_id, roomTypeId: r.twin_room_type_id, ratePlanId: r.twin_rate_plan_id },
       ),
     );
