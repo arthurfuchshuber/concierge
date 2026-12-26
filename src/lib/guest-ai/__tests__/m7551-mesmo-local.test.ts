@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { buildGuestContext } from "@/lib/guest-ai/context/builder.server";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
-import { loadSamePlace } from "@/lib/guest-ai/data/same-place.server";
+import { loadSamePlace, SAME_PLACE_LIMITS } from "@/lib/guest-ai/data/same-place.server";
 import { normalizeHistory } from "@/lib/guest-ai/history";
 import { buildPropertyComplex } from "@/lib/guest-ai/property-complex";
 import { buildSamePlace, samePlaceFactValue, SAME_PLACE_MAX_CHARS, SAME_PLACE_READING, type SamePlaceUnit } from "@/lib/guest-ai/same-place";
@@ -165,6 +165,52 @@ describe("leitura", () => {
     const learned = { id: "l3", property_id: "p101", category: "vizinhanca", statement: "O condomínio tem horta comunitária.", source: "team_instruction", status: "approved", decided_at: "2026-12-26" };
     const r = await loadSamePlace(fakeDb([], { ...TABLES, guest_ai_learning_entries: [...LEARN, learned] }), "p105", complex, { reserved: false });
     expect(JSON.stringify(r)).toContain("horta comunitária");
+  });
+  it("a marca de público não basta: resposta ou campo que fala de acesso, regra, horário ou cobrança da unidade não atravessa", async () => {
+    const field = (key: string, label: string, value: string): Row => ({ property_id: "p101", field_key: `custom:${key}`, custom_label: label, custom_audience: "P", value });
+    const r = await loadSamePlace(fakeDb([], {
+      ...TABLES,
+      property_faqs: [
+        { id: "a1", property_id: "p101", question: "Como funciona a chegada tarde?", answer: "ISCA: a chave fica no cofre ao lado da porta." },
+        { id: "a2", property_id: "p101", question: "Tem alguém no local?", answer: "ISCA marcada: a entrada é pela lateral." },
+        { id: "a3", property_id: "p101", question: "Tem jardim no prédio?", answer: "Sim, nos fundos." },
+      ],
+      property_playbook_entries: [
+        { property_id: "p101", field_key: "faq:a2", custom_label: null, custom_audience: "P", value: null },
+        field("e", "Recepção", "ISCA: entrada pela porta azul."),
+        field("r", "Regras do studio", "ISCA: sem visitas."),
+        field("h", "Horário de check-out", "ISCA: até as 11h."),
+        field("t", "Taxas", "ISCA: por pessoa extra."),
+        field("p", "Lavanderia", "ISCA: custa R$ 20."),
+      ],
+    }), "p105", complex, { reserved: true });
+    expect(JSON.stringify(r)).toContain("Sim, nos fundos.");
+    expect(JSON.stringify(r)).not.toContain("ISCA");
+  });
+  const filler: Record<string, [number, (i: number) => Row]> = {
+    property_listing_raw_data: [SAME_PLACE_LIMITS.listings, () => listing("p101", UPSTAIRS)],
+    guest_ai_learning_entries: [SAME_PLACE_LIMITS.learnings, (i) => ({ ...LEARN[0]!, id: `x${i}` })],
+    property_faqs: [SAME_PLACE_LIMITS.faqs, (i) => ({ ...FAQS[0]!, id: `x${i}` })],
+    property_playbook_entries: [SAME_PLACE_LIMITS.fields, (i) => ({ ...FIELDS[1]!, field_key: `custom:x${i}` })],
+  };
+  it.each(Object.keys(filler))("%s no teto de leitura ⇒ incompleto declarado; um a menos, completo", async (t) => {
+    const [max, make] = filler[t]!;
+    const value = async (n: number) => {
+      const r = await loadSamePlace(fakeDb([], { ...TABLES, [t]: Array.from({ length: n }, (_, i) => make(i)) }), "p105", complex, { reserved: true });
+      return r.status === "available" ? samePlaceFactValue(r.place) : r;
+    };
+    expect(await value(max)).toMatchObject({ leitura_incompleta: true });
+    expect(await value(max - 1)).not.toHaveProperty("leitura_incompleta");
+  });
+  it("teto atingido sem nenhuma frase aproveitável é indisponível, não \"não há\"", async () => {
+    const empty = Array.from({ length: SAME_PLACE_LIMITS.fields }, (_, i) => ({ property_id: "p101", field_key: `f:${i}`, custom_label: null, custom_audience: null, value: "x" }));
+    const only = { properties: PROPS, property_playbook_entries: empty };
+    expect(await loadSamePlace(fakeDb([], only), "p105", complex, { reserved: true })).toEqual({ status: "unavailable" });
+    expect(await loadSamePlace(fakeDb([], { properties: PROPS }), "p105", complex, { reserved: true })).toEqual({ status: "none" });
+  });
+  it("blocos distintos: a frase chega com o bloco de cada unidade, e quem julga é a IA", async () => {
+    const r = await loadSamePlace(fakeDb(), "p105", { ...complex!, selfBlock: "A" }, { reserved: true });
+    expect(r.status === "available" && samePlaceFactValue(r.place)).toMatchObject({ bloco_desta_unidade: "A", bloco_das_outras: [{ unidade: "Studio 101", bloco: "B" }] });
   });
   it("imóvel sozinho no endereço não lê nada", async () => {
     const db = fakeDb();

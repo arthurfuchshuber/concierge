@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T16:53:24.511Z";
+export const GENERATED_AT = "2026-12-26T17:01:52.503Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7222,6 +7222,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-rate-limit.server.ts",
     "audience": [],
     "content_hash": "817a304dd7441a86e73fc3343d9d8151"
+  },
+  {
+    "doc_key": "rule:publicNotes",
+    "kind": "rule",
+    "title": "Regra — publicNotes",
+    "content": "Só o que o Dossiê marca como público: campo próprio sem marca é interno, e credencial nunca é público. A marca olha a\npergunta; aqui a RESPOSTA passa pela mesma classificação, porque pode dizer onde fica a chave ou como entrar, que é da\nunidade. Título de regra, horário ou cobrança segue o recorte da descrição.",
+    "source_path": "src/lib/guest-ai/data/same-place.server.ts",
+    "audience": [],
+    "content_hash": "39604d0c181faf6b17316577d56e1cec"
   },
   {
     "doc_key": "rule:publicPropertyPatch",

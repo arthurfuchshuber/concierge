@@ -147,6 +147,8 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
 }
 
 // M7.5.51: a mesma leitura e a mesma regra da IA de hóspedes, só com imóveis que a pessoa enxerga e da mesma conta.
+// `reserved: true` de propósito: segurar equipamento e manutenção protege o hóspede sem reserva; aqui quem lê é a equipe,
+// que já vê esses dados na unidade vizinha.
 async function samePlaceFor(db: AnyClient, id: string, visibleIds: readonly string[]): Promise<Record<string, unknown>> {
   const failed = { mesmo_local: { estado: "nao_lido" } };
   try {

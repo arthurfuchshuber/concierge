@@ -12,7 +12,7 @@ import type { LearningCategory } from "@/lib/guest-ai/learning/learning";
 
 /** Como ler o fato: o mesmo texto para a IA do hóspede e a do painel. */
 export const SAME_PLACE_READING =
-  "são frases dos anúncios, do cadastro e da equipe sobre as outras unidades do mesmo endereço, que esta não traz. Entenda cada uma: o que descreve o prédio, o terreno ou o entorno vale também aqui; o que descreve a outra unidade (equipamento, cama, vaga, posição, acesso, regra) não. A posição desta unidade é a dela, mesmo que a outra fique em outro andar. Que algo exista no local não garante acesso, disponibilidade nem uso comum. Se as frases se contradizem ou não dá para saber de que falam, não afirme";
+  "são frases dos anúncios, do cadastro e da equipe sobre as outras unidades do mesmo endereço, que esta não traz. Entenda cada uma: o que descreve o prédio, o terreno ou o entorno vale também aqui; o que descreve a outra unidade (equipamento, cama, vaga, posição, acesso, regra) não. A posição desta unidade é a dela, mesmo que a outra fique em outro andar. Que algo exista no local não garante acesso, disponibilidade nem uso comum. Se as frases se contradizem ou não dá para saber de que falam, não afirme. Com `leitura_incompleta` ou `frases_que_nao_couberam`, pode haver mais: a falta de uma frase não prova nada";
 
 export interface SamePlaceUnit {
   id: string;
@@ -38,6 +38,8 @@ export interface SamePlace {
   lines: SamePlaceLine[];
   /** Linhas que não couberam no teto. */
   omitted: number;
+  /** A leitura bateu em um teto: pode haver mais do que isto. */
+  partial?: boolean;
 }
 export type SamePlaceLoad = { status: "available"; place: SamePlace } | { status: "none" } | { status: "unavailable" };
 
@@ -70,6 +72,7 @@ const RULE_KEYS = /^(regras|precos$|cancelamento$|estadia$|boas_vindas$|horario|
 const STRUCTURE_LINE = /^(andar do imovel|pavimentos do edificio|ano de construcao)/;
 /** Seções da descrição que são regra, horário, acesso ou cobrança. */
 const RESERVED_HEADING = /\b(regras?|check-?in|check-?out|instruco\w*|danos|taxas?|cancelamento|valores)\b/;
+export const isReservedHeading = (heading: string) => RESERVED_HEADING.test(plain(heading));
 /** Aprendizado de acesso (cofre, chave) e de regra é de cada unidade. */
 const LEARNING_STAYS: ReadonlySet<LearningCategory> = new Set(["acesso_e_chegada", "regras_da_casa"]);
 
@@ -91,7 +94,7 @@ function publicLines(u: SamePlaceUnit): Array<{ text: string; field: SamePlaceFi
     let reserved = false;
     for (const line of linesOf(f.content)) {
       if (field === "descricao" && line.endsWith(":")) {
-        reserved = RESERVED_HEADING.test(plain(line));
+        reserved = isReservedHeading(line);
         continue;
       }
       if (reserved || rules.has(lineKey(line)) || !lineKey(line)) continue;
@@ -106,7 +109,7 @@ function publicLines(u: SamePlaceUnit): Array<{ text: string; field: SamePlaceFi
  * O que as outras unidades dizem e esta não diz. `null` = nada a acrescentar. `reserved` = o turno enxerga conteúdo de
  * reserva ativa (aprendizado de equipamento e manutenção segue a mesma audiência do Documento Vivo).
  */
-export function buildSamePlace(self: SamePlaceUnit, others: readonly SamePlaceUnit[], o: { reserved: boolean }): SamePlace | null {
+export function buildSamePlace(self: SamePlaceUnit, others: readonly SamePlaceUnit[], o: { reserved: boolean; partial?: boolean }): SamePlace | null {
   const siblings = others.filter((u) => u.id !== self.id).sort((a, b) => a.id.localeCompare(b.id));
   const own = new Set([...self.facts.flatMap((f) => linesOf(f.content)), ...self.learnings.map((l) => l.statement), ...(self.notes ?? [])].map(lineKey));
   const found = new Map<string, SamePlaceLine>();
@@ -137,6 +140,7 @@ export function buildSamePlace(self: SamePlaceUnit, others: readonly SamePlaceUn
     selfBlock: self.block ?? null,
     lines,
     omitted: all.length - lines.length,
+    ...(o.partial ? { partial: true } : {}),
   };
 }
 
@@ -148,5 +152,6 @@ export function samePlaceFactValue(p: SamePlace): Record<string, unknown> {
     ...(p.selfBlock ? { bloco_desta_unidade: p.selfBlock } : {}),
     ...(blocks.length ? { bloco_das_outras: blocks } : {}),
     ...(p.omitted ? { frases_que_nao_couberam: p.omitted } : {}),
+    ...(p.partial ? { leitura_incompleta: true } : {}),
   };
 }

@@ -860,7 +860,9 @@ Testes: `__tests__/m7551-mesmo-local.test.ts`; mutantes em `tools/m7551-mutantes
 - `same-place.ts` (puro) + `data/same-place.server.ts` valem para as DUAS IAs: `ctx:mesmo_local` no turno do hóspede e `mesmo_local` em `consultar_dossie`. Vínculo automático por `buildPropertyComplex` (mesma conta, rua, número e cidade), sem lista manual nem tela. É lido a cada turno: informação nova em uma unidade já vale nas outras. Nada é copiado nem gravado.
 - Entram só frases que a unidade NÃO tem, com quem as diz: avisos, segurança, situação do prédio, comodidades das categorias externas, descrição, perguntas frequentes e campos do Dossiê marcados como públicos, aprendizados APROVADOS. Quem julga se a frase é do prédio ou da unidade é a IA (`SAME_PLACE_READING`, texto único). Não crie lista de assuntos.
 - Nunca atravessam, por código: credencial, acesso, conteúdo de reserva ativa, preço, regra da casa, horário, cancelamento, avaliação, dado pessoal, campo técnico. As classes que passam são declaradas; classe nova fica fora até alguém decidir.
-- Leitura com falha = incerteza (`same_place_unavailable`; no painel, `nao_lido`), nunca "não há".
+- Leitura com falha = incerteza (`same_place_unavailable`; no painel, `nao_lido`), nunca "não há". Leitura que bate em um teto (`SAME_PLACE_LIMITS`) leva `leitura_incompleta`.
+- A marca de público olha a pergunta; a resposta e o valor do campo próprio passam pela mesma `faqAudience`, porque podem dizer como entrar naquela unidade.
+- Medido em 26/12 com os anúncios reais: 0,4 a 5,3 mil caracteres por unidade, nenhuma no teto de 6 mil.
 
 ## A IA dá baixa no que se resolveu sem gasto nem visita (M7.5.50, etapa 2, 26/12/2026, titular)
 Testes: `src/lib/guest-ai-incidents/__tests__/m7550-baixa.test.ts`; mutantes em `tools/m7550b-mutantes.mjs`.
