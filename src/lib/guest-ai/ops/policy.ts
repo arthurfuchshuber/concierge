@@ -203,6 +203,14 @@ export function reservationBlock(input: Pick<OpsPolicyInput, "reservation" | "ph
   return null;
 }
 
+/** Dia da entrada no fuso do imóvel, com a madrugada seguinte (até 05:00). Fuso ou data ausente ⇒ `false`. */
+export function isEntryDay(now: Date, timezone: string | null, checkinDate: string | null): boolean {
+  if (!timezone || !checkinDate) return false;
+  const today = localDate(now, timezone);
+  const hm = localHm(now, timezone);
+  return !!today && !!hm && (today === checkinDate || (isMadrugada(hm) && today === addDaysIso(checkinDate, 1)));
+}
+
 /** Hora local (HH:MM) de um instante no fuso dado; `null` se o fuso for inválido. */
 export function localHm(instant: Date, timezone: string): string | null {
   try {

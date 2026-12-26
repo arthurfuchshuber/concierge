@@ -812,3 +812,13 @@ Testes: `__tests__/m7539-entrada-qualquer-assunto.test.ts`.
 - Caso: "Chegamos"; vinte minutos depois, "qual a senha do wifi". A IA respondeu ao pedido e não registrou a entrada. Havia dois motivos: o roteiro prendia o marco ao gesto de acolher, e o validador só aceitava `checkin_confirmed` com a intenção `arrival_confirmation`.
 - Validador: `checkin_confirmed` vale com qualquer intenção. `checkout_confirmed` segue exigindo `departure_confirmation`, porque a baixa da saída libera a limpeza. Continuam a prova por fala do hóspede sem resposta, o trecho literal, a reserva, a fase e o card.
 - Roteiro: registrar a entrada e acolher são coisas separadas. NÃO escrever que um assunto (wifi, toalha, eletrodoméstico) obriga o marco: o mesmo pedido antes da chegada não é entrada (regra do titular, 24/12: nenhuma frase sozinha confirma).
+
+## Segunda leitura da entrada depois da resposta (M7.5.39, parte C, 25/12/2026)
+
+- Quando a IA responde no dia da entrada (com a madrugada seguinte), com a estadia aberta e o card pendente, e não registra
+  a entrada, o leitor literal confere a conversa de novo, em segundo plano. A resposta ao hóspede não espera nem muda.
+- É a mesma leitura do modo em silêncio (`readGuestFacts`, `mode: "after_reply"`): mesmo teto diário por conversa, mesma
+  política, mesma chave de execução. Só a entrada; a saída fica de fora.
+- O leitor não recebe o marco nem o trecho recusados na resposta: precisa achar a prova sozinho.
+- O motivo do não avanço é gravado no fim, por ela. Gravar antes ocuparia a chave mensagem + ação e impediria a baixa.
+- Se o modelo reconhece melhor a entrada nessa segunda leitura é algo que só se mede em produção.

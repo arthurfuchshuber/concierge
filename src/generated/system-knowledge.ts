@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-25T23:37:38.910Z";
+export const GENERATED_AT = "2026-12-25T23:53:32.751Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7737,6 +7737,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a3e6d18f7fc23e0f9166491e62b60338"
   },
   {
+    "doc_key": "rule:rereadEntry",
+    "kind": "rule",
+    "title": "Regra — rereadEntry",
+    "content": "SEGUNDA LEITURA DA ENTRADA (M7.5.39). Nunca lança. A linha de \"não avançou\" é gravada AQUI, no fim: gravada antes,\nocuparia a chave mensagem + ação e impediria a própria baixa.",
+    "source_path": "src/lib/guest-silent-facts.server.ts",
+    "audience": [],
+    "content_hash": "cc3a6843c0ef989d045418589bb2e5f6"
+  },
+  {
     "doc_key": "rule:RESERVATION_ONLY_FACTS",
     "kind": "rule",
     "title": "Regra — RESERVATION_ONLY_FACTS",
@@ -8923,6 +8932,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-silent-facts.ts",
     "audience": [],
     "content_hash": "56ee8a1c046d21ead416cd7478d41aad"
+  },
+  {
+    "doc_key": "rule:SilentMode",
+    "kind": "rule",
+    "title": "Regra — SilentMode",
+    "content": "`silent`: a equipe atende e a IA está calada (M7.5.38). `after_reply`: a IA respondeu e não registrou a entrada\n(M7.5.39); só a entrada, com a estadia já aberta, e sem exigir pausa.",
+    "source_path": "src/lib/guest-silent-facts.ts",
+    "audience": [],
+    "content_hash": "22a73259c8bf776c3a611a64ba617179"
   },
   {
     "doc_key": "rule:SimplesOption",
@@ -12750,7 +12768,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10369",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10020",
+    "kind": "rule",
+    "title": "Regra em generate.server.ts",
+    "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
+    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
+    "audience": [],
+    "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10514",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -12759,7 +12786,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11009",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11154",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -12768,7 +12795,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11315",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11460",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -12777,22 +12804,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11604",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11749",
+    "kind": "rule",
+    "title": "Regra em generate.server.ts",
+    "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
+    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
+    "audience": [],
+    "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12122",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
     "source_path": "src/lib/guest-ai/turn/generate.server.ts",
     "audience": [],
     "content_hash": "33408e9223f99259481919fac21fbdc8"
-  },
-  {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:9875",
-    "kind": "rule",
-    "title": "Regra em generate.server.ts",
-    "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
-    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
-    "audience": [],
-    "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:0",
@@ -13239,10 +13266,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-silent-facts.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-silent-facts.server.ts",
-    "content": "LEITURA EM SILÊNCIO (M7.5.38): execução. Regras em `guest-silent-facts.ts`.\n\nChamada pelos canais quando a IA está calada porque uma pessoa da equipe falou. Usa o MESMO leitor (`readOpsSignals`),\na MESMA política e o MESMO executor (`runOps`) do turno. Não escreve ao hóspede, não reivindica turno, não abre\nchamado, não muda a conversa e não avisa ninguém além do aviso de baixa que a rotina oficial já manda.\n\nO resultado da leitura fica em `ai_system_events`, NÃO em `guest_ai_ops_actions`: lá a chave é mensagem + ação, e uma\nrecusa daqui impediria a baixa quando a IA retomar a mesma mensagem depois da pausa. Só a baixa aprovada passa por lá.\nNunca lança.",
+    "content": "LEITURA EM SILÊNCIO (M7.5.38): execução. Regras em `guest-silent-facts.ts`.\n\nChamada pelos canais quando a IA está calada porque uma pessoa da equipe falou. Usa o MESMO leitor (`readOpsSignals`),\na MESMA política e o MESMO executor (`runOps`) do turno. Não escreve ao hóspede, não reivindica turno, não abre\nchamado, não muda a conversa e não avisa ninguém além do aviso de baixa que a rotina oficial já manda.\n\nO resultado da leitura fica em `ai_system_events`, NÃO em `guest_ai_ops_actions`: lá a chave é mensagem + ação, e uma\nrecusa daqui impediria a baixa quando a IA retomar a mesma mensagem depois da pausa. Só a baixa aprovada passa por lá.\nNunca lança.\n\nSEGUNDA LEITURA DA ENTRADA (M7.5.39): a mesma execução, depois de uma resposta da IA que saiu sem registrar a entrada\nno dia dela. Aí a mensagem não volta a ser lida por ninguém, e o motivo final vai para a auditoria do card.",
     "source_path": "src/lib/guest-silent-facts.server.ts",
     "audience": [],
-    "content_hash": "c22074afca3637bf515bf9ea9a71b691"
+    "content_hash": "8bca81d0ea966c20c5c1340a65a94abe"
   },
   {
     "doc_key": "rule:src/lib/guest-silent-facts.ts:0",

@@ -82,6 +82,8 @@ import {
   type OpsRunInput,
 } from "@/lib/guest-ai/ops/executor.server";
 import type { OpsRefusalCode } from "@/lib/guest-ai/ops/contracts";
+import { isEntryDay } from "@/lib/guest-ai/ops/policy";
+import { onlyMilestoneRecordBlocked } from "@/lib/guest-ai/validation/output-validator";
 import { runPresenceShadow, type PresenceShadowInput } from "@/lib/guest-ai/ops/presence-shadow.server";
 import {
   hasOpsSignal,
@@ -212,6 +214,11 @@ export interface TurnGenerateDeps {
    * `recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.
    */
   opsNoAdvance?: (input: OpsNoAdvanceInput) => Promise<unknown>;
+  /**
+   * M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela
+   * mesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).
+   */
+  entryReread?: (input: { turn: ValidatedTurn; code: OpsRefusalCode | null; suggestionId: string | null }) => Promise<unknown>;
   /**
    * M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;
    * nunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.
@@ -1499,8 +1506,22 @@ export async function generateGuestAiTurn(
           console.error("[ia-turno] manutenção adiável falhou");
         }
       }
-      // M7.5.35: marco retirado ⇒ a auditoria diz por quê; o leitor de reserva NÃO roda (não contorna a decisão).
+      // M7.5.35: marco retirado ⇒ a auditoria diz por quê; o leitor de reserva NÃO roda.
       if (!opsEvaluated && opsReadPhase) noAdvanceReason = dropped?.code ?? "response_no_signal";
+      // M7.5.39: a resposta não registrou a entrada ⇒ no dia dela, uma segunda leitura, sem segurar a resposta. Marco
+      // repetido, fora de fase ou sem estadia é fato conferido: não relê.
+      const reread: TurnGenerateDeps["entryReread"] | null =
+        deps.entryReread ?? (deps.ops ? null : async (i) => (await import("@/lib/guest-silent-facts.server")).rereadEntryAfterReply(i));
+      if (
+        reread &&
+        opsPhase === "in_stay" &&
+        !decided.hospitalityMilestone &&
+        (!dropped || onlyMilestoneRecordBlocked(dropped.blocks)) &&
+        isEntryDay(new Date(now()), opsTimezone, opsTimezone && opsCheckInAt ? localDate(opsCheckInAt, opsTimezone) : null)
+      ) {
+        void Promise.resolve(reread({ turn, code: noAdvanceReason, suggestionId: claimed.suggestionId })).catch(() => {});
+        noAdvanceReason = null; // o motivo final é gravado pela segunda leitura
+      }
     } else {
       await runReaderFallback();
     }

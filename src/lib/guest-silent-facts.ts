@@ -5,14 +5,19 @@
  * baixa. Aqui fica só QUANDO ler (fatos: pausa, reserva, dia local, card). Se houve entrada ou saída, quem julga é a IA.
  */
 import { isPausedNow } from "@/lib/chat/pause";
-import { addDaysIso } from "@/lib/guest-ai/policy/wall-clock";
-import { cardBlock, isMadrugada, localDate, localHm, reservationBlock } from "@/lib/guest-ai/ops/policy";
+import { cardBlock, isEntryDay, localDate, reservationBlock } from "@/lib/guest-ai/ops/policy";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
 import type { StayPhase } from "@/lib/guest-ai/types";
 
 export type SilentKind = "checkin" | "checkout";
 
-/** Leituras pagas por conversa e por dia local do imóvel. */
+/**
+ * `silent`: a equipe atende e a IA está calada (M7.5.38). `after_reply`: a IA respondeu e não registrou a entrada
+ * (M7.5.39); só a entrada, com a estadia já aberta, e sem exigir pausa.
+ */
+export type SilentMode = "silent" | "after_reply";
+
+/** Leituras pagas por conversa e por dia local do imóvel, somando os dois modos. */
 export const SILENT_READS_PER_DAY = 10;
 
 /**
@@ -22,18 +27,16 @@ export const SILENT_READS_PER_DAY = 10;
 export const SILENT_BURST_GAP_MS = 30_000;
 
 /** Que baixas cabem agora? `[]` ⇒ nenhuma leitura (custo zero). Só fatos, no fuso do imóvel. */
-export function silentKinds(state: OpsState, p: { phase: StayPhase; timezone: string | null; now: Date }): SilentKind[] {
+export function silentKinds(state: OpsState, p: { phase: StayPhase; timezone: string | null; now: Date; mode?: SilentMode }): SilentKind[] {
   const c = state.conversation;
-  if (!c || !isPausedNow({ ai_paused: c.aiPaused, paused_until: c.pausedUntil }, p.now.getTime())) return [];
+  const afterReply = p.mode === "after_reply";
+  if (!c || (afterReply && p.phase !== "in_stay")) return [];
+  if (!afterReply && !isPausedNow({ ai_paused: c.aiPaused, paused_until: c.pausedUntil }, p.now.getTime())) return [];
   if (!state.cards || reservationBlock({ reservation: state.reservation, phase: p.phase, timezone: p.timezone })) return [];
-  const today = localDate(p.now, p.timezone!);
-  const hm = localHm(p.now, p.timezone!);
-  if (!today || !hm) return [];
   const { checkinDate, checkoutDate } = state.reservation!;
-  const arrivalDay = !!checkinDate && (today === checkinDate || (isMadrugada(hm) && today === addDaysIso(checkinDate, 1)));
   const out: SilentKind[] = [];
-  if (arrivalDay && !cardBlock(state.cards.checkin, p.now)) out.push("checkin");
-  if (!!checkoutDate && today === checkoutDate && !cardBlock(state.cards.checkout, p.now)) out.push("checkout");
+  if (isEntryDay(p.now, p.timezone, checkinDate) && !cardBlock(state.cards.checkin, p.now)) out.push("checkin");
+  if (!afterReply && !!checkoutDate && localDate(p.now, p.timezone!) === checkoutDate && !cardBlock(state.cards.checkout, p.now)) out.push("checkout");
   return out;
 }
 
