@@ -735,3 +735,18 @@ describe("7.2.3 · sinal de vida e falha ultrapassada no histórico", () => {
     expect(await page([falha, q])).toEqual(["q", "f"]);
   });
 });
+
+describe("fim da síntese no rastro", () => {
+  it("cada fim tem o seu motivo, e a chamada sem texto guarda como o provedor terminou", async () => {
+    const { SYNTHESIS_REASON, TurnTrace: Trace } = await import("@/lib/assistant/turn-trace");
+    expect(new Set(Object.values(SYNTHESIS_REASON)).size).toBe(4);
+    const t = new Trace(() => 0);
+    const call = { step: 4, final: true, ms: 2_007, ok: true, inputTokens: 8_417, outputTokens: 59 };
+    t.modelCall({ ...call, emptyFinish: "other" });
+    t.modelCall(call);
+    const meta = t.toMeta("completed", { reason: SYNTHESIS_REASON.empty }) as { reason: string; modelCalls: object[] };
+    expect(meta.reason).toBe("sintese_vazia");
+    expect(meta.modelCalls[0]).toMatchObject({ emptyFinish: "other" });
+    expect(meta.modelCalls[1]).not.toHaveProperty("emptyFinish");
+  });
+});
