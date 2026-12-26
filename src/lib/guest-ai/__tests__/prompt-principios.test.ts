@@ -119,7 +119,7 @@ describe("Pilar 3 · comercial, preços e calendário", () => {
 describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
   it("entrada antecipada e saída tardia autônomas; chegada depois do limite: autônomo orienta, presencial verifica", () => {
     has(
-      /você trata sozinha os pedidos de horário/,
+      /Você conduz a conversa sobre horário; exceção a eles é decisão da equipe, então não conceda nem dê como certa/,
       /a equipe entra em contato no próprio dia, sem prometer nem negar/,
       /Saída tardia: não é possível estender, nem com cobrança/,
       /Com ctx:metodo_de_acesso autonomo, sem equipe nem encaminhamento/,
