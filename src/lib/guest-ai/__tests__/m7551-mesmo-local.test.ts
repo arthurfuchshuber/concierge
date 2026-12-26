@@ -187,6 +187,27 @@ describe("leitura", () => {
     expect(JSON.stringify(r)).toContain("Sim, nos fundos.");
     expect(JSON.stringify(r)).not.toContain("ISCA");
   });
+  const answered = async (answers: string[]) => {
+    const property_faqs = answers.map((answer, i) => ({ id: `s${i}`, property_id: "p101", question: `Como é o prédio ${i}?`, answer }));
+    const r = await loadSamePlace(fakeDb([], { properties: PROPS, property_faqs }), "p105", complex, { reserved: true });
+    return r.status === "available" ? r.place : null;
+  };
+  it("a classificação é reforço: acesso dito de outro jeito chega com a origem e a orientação de leitura, e a IA julga", async () => {
+    const place = (await answered(["O acesso é pelo interfone."]))!;
+    expect(samePlaceFactValue(place)).toMatchObject({ frases: [{ texto: "Como é o prédio 0?: O acesso é pelo interfone.", dito_por: ["Studio 101"] }] });
+    expect(SAME_PLACE_READING).toMatch(/o que descreve a outra unidade \([^)]*acesso[^)]*\) não/);
+  });
+  it.each([
+    "A senha é 4821.", "Digite 4821# no teclado.", "Use o código 4821 para abrir.", "O PIN do cofre: 4821", "Wi-Fi: rede Casa, senha casa2026",
+    "O cofre abre com 4821.", "Aperte 4821 e gire a maçaneta.", "A combinação do cadeado é 4-8-2-1.",
+  ])("segredo não atravessa, em nenhuma redação nem fonte: %s", async (secret) => {
+    expect(await answered([secret])).toBeNull();
+    expect(texts(s105, [unit("101", [fact("aviso_0", secret)], { notes: [secret], learnings: [{ category: "duvidas_frequentes", statement: secret }] })])).toEqual([]);
+  });
+  it("número solto fica; ano de construção, distância com decimal e medida pequena passam", () => {
+    const ok = ["Ano de construção: 2026", "Mercado a 1,5 km.", "Portão de 2,80 m de largura.", "Cataratas a 15 km."];
+    expect(texts(s105, [unit("101", [fact("estrutura_imovel", ok[0]!), fact("aviso_0", ok.slice(1).join("\n") + "\nAperte 48213 na entrada.")])])).toEqual([...ok.slice(1), ok[0]]);
+  });
   const filler: Record<string, [number, (i: number) => Row]> = {
     property_listing_raw_data: [SAME_PLACE_LIMITS.listings, () => listing("p101", UPSTAIRS)],
     guest_ai_learning_entries: [SAME_PLACE_LIMITS.learnings, (i) => ({ ...LEARN[0]!, id: `x${i}` })],

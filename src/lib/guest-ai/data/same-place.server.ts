@@ -24,7 +24,9 @@ export const SAME_PLACE_LIMITS = { listings: 60, learnings: 400, faqs: 400, fiel
 /**
  * Só o que o Dossiê marca como público: campo próprio sem marca é interno, e credencial nunca é público. A marca olha a
  * pergunta; aqui a RESPOSTA passa pela mesma classificação, porque pode dizer onde fica a chave ou como entrar, que é da
- * unidade. Título de regra, horário ou cobrança segue o recorte da descrição.
+ * unidade. Isto é REFORÇO, não garantia: frase de acesso escrita de outro jeito passa, e não se resolve com mais palavras
+ * aqui. O que o código garante é que segredo não atravessa (`SECRET_SCRUBBER`, em `buildSamePlace`); quem julga o alcance
+ * da frase é a IA, com a unidade de origem e `SAME_PLACE_READING`. Título de regra, horário ou cobrança segue o recorte da descrição.
  */
 function publicNotes(id: string, faqs: readonly Row[], fields: readonly Row[]): string[] {
   const mine = fields.filter((e) => e["property_id"] === id);

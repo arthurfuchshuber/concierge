@@ -77,13 +77,18 @@ export const isReservedHeading = (heading: string) => RESERVED_HEADING.test(plai
 const LEARNING_STAYS: ReadonlySet<LearningCategory> = new Set(["acesso_e_chegada", "regras_da_casa"]);
 
 const PRICE = /(r\$|us\$|€)\s*\d|\d\s*(reais|d[oó]lares|usd|brl)\b/i;
+/**
+ * Número solto de 4 a 8 algarismos pode ser código de porta dito sem nenhuma palavra que o denuncie ("aperte 4821"): entre
+ * unidades, na dúvida, a frase não atravessa. Fora daqui só o ano de construção, que vem de campo próprio do anúncio.
+ */
+const LOOSE_NUMBER = /(?<!\d|\d[.,])\d{4,8}(?!\d|[.,]\d)/;
 const PERSONAL = /\+?\d[\d\s().-]{7,}\d|\S+@\S+\.\S+|\b(?:[Ss]ra?|[Ss]enhora?|[Dd]ona|[Ss]eu)\.?\s+[A-ZÁÉÍÓÚ][a-zà-ú]+/;
 
 const plain = (s: string) => s.normalize("NFKC").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** Mesma frase escrita com outro marcador, emoji ou acento é a mesma linha. */
 const lineKey = (s: string) => plain(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const linesOf = (content: string) => content.split(/\r?\n/).map((l) => l.replace(/^[\s•\-*]+/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
-const mayCross = (line: string) => !PRICE.test(line) && !PERSONAL.test(line) && SECRET_SCRUBBER.scan(line).status === "safe";
+const mayCross = (line: string, field: SamePlaceField) => (field === "estrutura" || !LOOSE_NUMBER.test(line)) && !PRICE.test(line) && !PERSONAL.test(line) && SECRET_SCRUBBER.scan(line).status === "safe";
 
 function publicLines(u: SamePlaceUnit): Array<{ text: string; field: SamePlaceField }> {
   const rules = new Set(u.facts.filter((f) => RULE_KEYS.test(f.key)).flatMap((f) => linesOf(f.content).map(lineKey)));
@@ -115,7 +120,7 @@ export function buildSamePlace(self: SamePlaceUnit, others: readonly SamePlaceUn
   const found = new Map<string, SamePlaceLine>();
   const add = (u: SamePlaceUnit, text: string, field: SamePlaceField) => {
     const key = lineKey(text);
-    if (own.has(key) || !mayCross(text)) return;
+    if (own.has(key) || !mayCross(text, field)) return;
     const prior = found.get(key);
     if (!prior) found.set(key, { text, field, from: [u.name] });
     else {

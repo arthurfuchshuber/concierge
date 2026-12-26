@@ -11,6 +11,8 @@ const TEST = "src/lib/guest-ai/__tests__/m7551-mesmo-local.test.ts";
 const M = [
   [P, "campo herdado do objeto", "Object.hasOwn(FIELD_OF_KEY, key) ?", "key in FIELD_OF_KEY ?"],
   [P, "preço passa", "!PRICE.test(line) && ", ""],
+  [P, "número solto passa", '(field === "estrutura" || !LOOSE_NUMBER.test(line)) && ', ""],
+  [P, "ano de construção some", 'field === "estrutura" || !LOOSE', "!LOOSE"],
   [P, "dado pessoal passa", "!PERSONAL.test(line) && ", ""],
   [P, "segredo passa", ' && SECRET_SCRUBBER.scan(line).status === "safe"', ""],
   [P, "seção reservada passa", "if (reserved || ", "if ("],

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T17:06:19.184Z";
+export const GENERATED_AT = "2026-12-26T17:12:16.614Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5226,6 +5226,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5001979538445ecb40a0362be0ecdae4"
   },
   {
+    "doc_key": "rule:LOOSE_NUMBER",
+    "kind": "rule",
+    "title": "Regra — LOOSE_NUMBER",
+    "content": "Número solto de 4 a 8 algarismos pode ser código de porta dito sem nenhuma palavra que o denuncie (\"aperte 4821\"): entre\nunidades, na dúvida, a frase não atravessa. Fora daqui só o ano de construção, que vem de campo próprio do anúncio.",
+    "source_path": "src/lib/guest-ai/same-place.ts",
+    "audience": [],
+    "content_hash": "d2c02aa2139e6bcabdead582f068563c"
+  },
+  {
     "doc_key": "rule:LOT_BASE_MS",
     "kind": "rule",
     "title": "Regra — LOT_BASE_MS",
@@ -7227,10 +7236,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:publicNotes",
     "kind": "rule",
     "title": "Regra — publicNotes",
-    "content": "Só o que o Dossiê marca como público: campo próprio sem marca é interno, e credencial nunca é público. A marca olha a\npergunta; aqui a RESPOSTA passa pela mesma classificação, porque pode dizer onde fica a chave ou como entrar, que é da\nunidade. Título de regra, horário ou cobrança segue o recorte da descrição.",
+    "content": "Só o que o Dossiê marca como público: campo próprio sem marca é interno, e credencial nunca é público. A marca olha a\npergunta; aqui a RESPOSTA passa pela mesma classificação, porque pode dizer onde fica a chave ou como entrar, que é da\nunidade. Isto é REFORÇO, não garantia: frase de acesso escrita de outro jeito passa, e não se resolve com mais palavras\naqui. O que o código garante é que segredo não atravessa (`SECRET_SCRUBBER`, em `buildSamePlace`); quem julga o alcance\nda frase é a IA, com a unidade de origem e `SAME_PLACE_READING`. Título de regra, horário ou cobrança segue o recorte da descrição.",
     "source_path": "src/lib/guest-ai/data/same-place.server.ts",
     "audience": [],
-    "content_hash": "39604d0c181faf6b17316577d56e1cec"
+    "content_hash": "1019cab544163bb6f1552a5e07947676"
   },
   {
     "doc_key": "rule:publicPropertyPatch",
