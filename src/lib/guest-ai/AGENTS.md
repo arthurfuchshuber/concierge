@@ -822,3 +822,10 @@ Testes: `__tests__/m7539-entrada-qualquer-assunto.test.ts`.
 - O leitor não recebe o marco nem o trecho recusados na resposta: precisa achar a prova sozinho.
 - O motivo do não avanço é gravado no fim, por ela. Gravar antes ocuparia a chave mensagem + ação e impediria a baixa.
 - Se o modelo reconhece melhor a entrada nessa segunda leitura é algo que só se mede em produção.
+
+## Roteiro em versão única (26/12/2026)
+- `system.2026-12-26.1` e `persona.2026-12-26.1` reúnem num texto só M7.5.11, M7.5.12, M7.5.15 (princípio), M7.5.16, M7.1-N2, o tom da M7.5.24, o princípio da M7.5.25 e o da CREDS-01. Um assunto, uma redação: mudança futura edita o parágrafo do assunto, não acrescenta outro.
+- São princípios de interpretação pelo contexto. Não viram lista de palavras, gatilho nem trava em código. Nenhuma regra de negócio, senha, horário ou valor mudou.
+- Desculpa (titular, 24/12): em problema que está com a equipe, a IA acolhe sem desculpa, culpa nem responsabilidade; a desculpa por falha material que ela mesma conduz continua (01/12).
+- Fora daqui: os textos fixos da resposta após decisão da equipe (M7.5.15, PR próprio), o rótulo do cadeado e do portão na entrega da senha (código, UX-5), e a lista e a releitura do silêncio (`ack-silence.ts`), que só saem depois de medidas.
+- Voltar atrás = reverter o commit (só texto; sem migration e sem chave). `roteiro-versao-unica.test.ts` prova que o texto chega, não que o modelo conduz bem.
