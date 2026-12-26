@@ -346,7 +346,7 @@ export interface GuestContext {
     /** M7.5.62: instrução cadastrada de porta e portão, já sem senha; só com a credencial liberada agora. */
     entryInstruction?: { text: string; partial: boolean } | { unavailable: "withheld" | "read_failed" } | null;
     /** Nomes das credenciais liberadas neste turno (NUNCA valores), para a IA dizer o que cada uma abre. */
-    releasedLabels?: { access: string[]; others: string[] };
+    releasedLabels?: { access: string[]; others: string[]; names?: { lock?: string; gate?: string } };
     accessMethod?: "autonomous" | "autonomous_unconfigured" | "in_person" | "unknown";
     /** M7.5.2: detalhe (configuração do código, origem, conflito oficial × cadastro). Só modalidade, nunca valor. */
     accessDetail?: import("@/lib/guest-ai/data/credentials.server").AccessMethodResolution;

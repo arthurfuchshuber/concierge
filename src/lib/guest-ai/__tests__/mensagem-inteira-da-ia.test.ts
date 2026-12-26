@@ -91,7 +91,7 @@ describe("mais de uma credencial liberada: a IA diz o que cada uma abre", () => 
     const row = { lock_code: "5521", lock_label: "Porta 5521", gate_code: "0000", gate_label: "Cadeado-Cofre 02", pin_code: "77", access_mode: "public", wifi_password: "rede-teste" };
     const extras = [{ field_key: "credencial_a", custom_label: "Portão dos fundos", value: "girassol" }, { field_key: "credencial_b", custom_label: "Alarme girassol", value: "girassol" }, { field_key: "credencial_c", custom_label: "Depósito A47", value: "99" }];
     const db = { from: (t: string) => ({ select: () => ({ eq: () => (t === "properties" ? { maybeSingle: async () => ({ data: row, error: null }) } : { like: async () => ({ data: extras, error: null }) }) }) }) };
-    expect(await readArrivalInstructionsSanitized("p1", { db: db as never, env: {} })).toEqual({ status: "empty", labels: { access: ["porta", "Cadeado-Cofre 02", "Portão dos fundos"], others: ["Wi-Fi"] } });
+    expect(await readArrivalInstructionsSanitized("p1", { db: db as never, env: {} })).toEqual({ status: "empty", labels: { access: ["porta", "Cadeado-Cofre 02", "Portão dos fundos"], others: ["Wi-Fi"], names: { lock: "porta", gate: "Cadeado-Cofre 02" } } });
   });
   it("marcador já em negrito não ganha destaque de novo", () => {
     const wa = (t: string, surface: "whatsapp" | "guide_chat") => applyCredentials(t, ONE, { surface }).text;

@@ -325,8 +325,6 @@ export const CREDENTIAL_DECISION_STATUSES = ["deliver", "ask", "none"] as const;
 export interface CredentialDecision {
   status: (typeof CREDENTIAL_DECISION_STATUSES)[number];
   items: CredentialItem[];
-  /** Procedimento de acesso do cadastro: recurso independente, com autorização própria. */
-  includeAccessInstructions: boolean;
   /**
    * M7.1-CREDS-01: trechos literais da resposta que se sustentam sem a entrega. Se a credencial faltar no envio, só
    * eles seguem (`partial-reply.ts`). Ausente ou vazio = nada declarado.
