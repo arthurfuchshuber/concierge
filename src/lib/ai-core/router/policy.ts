@@ -11,7 +11,7 @@
  *
  * Nada aqui liga sozinho: as IAs só consultam o router com as chaves `ASSISTANT_AI_ROUTER` / `GUEST_AI_ROUTER`.
  */
-import { MODEL_RESERVA, MODEL_TITULAR, type ModelSpec } from "../catalog";
+import { breakerKey, MODEL_RESERVA, MODEL_TITULAR, type ModelSpec } from "../catalog";
 
 export const ROUTER_POLICY_VERSION = "c2.v1";
 export const ROUTER_PRIMARY_MODEL = MODEL_RESERVA;
@@ -58,7 +58,7 @@ export interface InitialRouteInput {
   primary: ModelSpec;
   escalation: ModelSpec;
   /** Fornecedor disponível agora (circuito fechado, ou meio-aberto com a vaga de prova livre). Não reserva a vaga. */
-  canUse: (vendor: Vendor) => boolean;
+  canUse: (key: string) => boolean;
   /** Orçamento para a 1ª chamada; `null` = orçamento desconhecido = INSUFICIENTE (AJ-03: nenhuma chamada sem prazo). */
   budgetMs: number | null;
 }
@@ -75,8 +75,8 @@ const fits = (budgetMs: number | null, min: number) => budgetMs !== null && budg
 /** Rota inicial do turno: tabela do AJ-01 com o orçamento do AJ-03. Pura. */
 export function initialRoute(input: InitialRouteInput): InitialRoute {
   const { primary, escalation, strong, budgetMs } = input;
-  const gOk = input.canUse(primary.vendor);
-  const oOk = input.canUse(escalation.vendor);
+  const gOk = input.canUse(breakerKey(primary));
+  const oOk = input.canUse(breakerKey(escalation));
   const astraFits = fits(budgetMs, ESCALATE_MIN_MS);
   const anyFits = budgetMs !== null && budgetMs > 0;
   if (!gOk && !oOk) return { model: null, reason: "ambos_indisponiveis" };

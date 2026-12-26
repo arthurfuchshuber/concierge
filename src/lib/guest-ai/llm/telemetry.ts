@@ -31,6 +31,7 @@ export interface LlmCallLogEvent {
   costUsd: number;
   providerRequestId: string | null;
   traceId: string | null;
+  fallback?: LlmTelemetry["fallback"];
 }
 
 export type LlmLogger = (event: LlmCallLogEvent) => void;
@@ -78,5 +79,6 @@ export function buildLogEvent(args: {
     costUsd: t.costUsd,
     providerRequestId: t.providerRequestId,
     traceId: t.traceId,
+    ...(t.fallback ? { fallback: t.fallback } : {}),
   };
 }

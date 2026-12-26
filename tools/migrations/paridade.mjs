@@ -19,7 +19,7 @@ import { readFileSync, readdirSync } from "node:fs";
 
 export const ESTADOS = ["ausente", "nao_aplicada", "aplicada_sem_registro", "drift", "inconclusivo", "consistente"];
 
-const SECOES = { function: "functions", trigger: "triggers", constraint: "constraints", index: "indexes", no_privilege: "privileges" };
+const SECOES = { function: "functions", trigger: "triggers", constraint: "constraints", index: "indexes", no_privilege: "privileges", policy: "policies" };
 
 function norm(s) {
   return String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -66,6 +66,19 @@ export function checkPostcondition(pc, snap) {
     const def = norm(f.definition);
     for (const frag of pc.definitionContains ?? []) if (!def.includes(norm(frag))) return { ok: false, motivo: `definição de ${pc.name} sem o trecho esperado` };
     for (const frag of pc.definitionNotContains ?? []) if (def.includes(norm(frag))) return { ok: false, motivo: `definição de ${pc.name} contém trecho proibido` };
+    // v2: corpo por md5 SEM normalizar (bodyMd5In = lista aceita); diferença só de formatação é classe própria, nunca "igual"
+    if (pc.bodyMd5In !== undefined) {
+      if (typeof f.body_md5 !== "string") return { ok: null, motivo: `md5 do corpo de ${pc.name} ausente na fotografia` };
+      if (!pc.bodyMd5In.includes(f.body_md5)) {
+        if ((pc.bodyMd5FormatOnly ?? []).includes(f.body_md5)) return { ok: false, formatacao: true, motivo: `corpo de ${pc.name} difere só de formatação (comentários); classe própria, não é igual` };
+        return { ok: false, motivo: `corpo de ${pc.name} diverge (md5)` };
+      }
+    }
+    for (const [campo, chave] of [["returnType", "return_type"], ["securityDefiner", "security_definer"], ["volatility", "volatility"]]) {
+      if (pc[campo] === undefined) continue;
+      if (f[chave] === undefined) return { ok: null, motivo: `${chave} de ${pc.name} ausente na fotografia` };
+      if (f[chave] !== pc[campo]) return { ok: false, motivo: `${chave} de ${pc.name} diverge` };
+    }
     if (pc.owner !== undefined && f.owner !== pc.owner) return { ok: false, motivo: `dono de ${pc.name} diverge` };
     if (pc.searchPath !== undefined && norm(f.search_path) !== norm(pc.searchPath)) return { ok: false, motivo: `search_path de ${pc.name} diverge` };
     for (const role of pc.executeDeniedTo ?? []) {
@@ -94,6 +107,29 @@ export function checkPostcondition(pc, snap) {
     if (!c) return { ok: false, ausente: true, motivo: `constraint ${pc.name} não encontrada` };
     if (pc.definition !== undefined && norm(c.definition) !== norm(pc.definition)) return { ok: false, motivo: `definição da constraint ${pc.name} diverge` };
     for (const frag of pc.definitionContains ?? []) if (!norm(c.definition).includes(norm(frag))) return { ok: false, motivo: `definição da constraint ${pc.name} sem o trecho esperado` };
+    return { ok: true };
+  }
+  if (pc.kind === "policy") {
+    const r = rows.find((x) => x.table === pc.table && x.name === pc.name);
+    if (!r) return { ok: false, ausente: true, motivo: `regra de acesso ${pc.name} não encontrada` };
+    if (pc.cmd !== undefined && r.cmd !== pc.cmd) return { ok: false, motivo: `comando da regra ${pc.name} diverge` };
+    for (const frag of pc.qualContains ?? []) if (!norm(r.qual).includes(norm(frag))) return { ok: false, motivo: `regra ${pc.name} sem o trecho esperado` };
+    for (const frag of pc.withCheckContains ?? []) {
+      if (typeof r.with_check !== "string") return { ok: null, motivo: `with_check da regra ${pc.name} ausente na fotografia` };
+      if (!norm(r.with_check).includes(norm(frag))) return { ok: false, motivo: `with_check da regra ${pc.name} sem o trecho esperado` };
+    }
+    if (pc.withCheckEquals !== undefined) {
+      if (typeof r.with_check !== "string") return { ok: null, motivo: `with_check da regra ${pc.name} ausente na fotografia` };
+      if (norm(r.with_check) !== norm(pc.withCheckEquals)) return { ok: false, motivo: `with_check da regra ${pc.name} diverge` };
+    }
+    if (pc.roles !== undefined) {
+      if (!Array.isArray(r.roles)) return { ok: null, motivo: `papéis da regra ${pc.name} ausentes na fotografia` };
+      if ([...r.roles].sort().join(",") !== [...pc.roles].sort().join(",")) return { ok: false, motivo: `papéis da regra ${pc.name} divergem` };
+    }
+    if (pc.permissive !== undefined) {
+      if (typeof r.permissive !== "string") return { ok: null, motivo: `tipo (permissiva/restritiva) da regra ${pc.name} ausente na fotografia` };
+      if (r.permissive !== pc.permissive) return { ok: false, motivo: `tipo (permissiva/restritiva) da regra ${pc.name} diverge` };
+    }
     return { ok: true };
   }
   if (pc.kind === "index") {
@@ -135,7 +171,7 @@ export function classify({ manifest, files, registered, snapshot }) {
     const ok = res.filter((r) => r.ok === true).length;
     const bad = res.filter((r) => r.ok === false);
     const unknown = res.filter((r) => r.ok === null);
-    const ev = { pos_condicoes: pcs.length, conferem: ok, divergem: bad.map((b) => b.motivo), desconhecidas: unknown.map((u) => u.motivo) };
+    const ev = { pos_condicoes: pcs.length, conferem: ok, divergem: bad.map((b) => b.motivo), so_formatacao: bad.filter((b) => b.formatacao).map((b) => b.motivo), desconhecidas: unknown.map((u) => u.motivo) };
     if (unknown.length > 0) { out.push({ ...base, estado: "inconclusivo", detalhe: "evidência incompleta", ...ev }); continue; }
     if (bad.length === 0) { out.push({ ...base, estado: registrada ? "consistente" : "aplicada_sem_registro", detalhe: registrada ? "arquivo, registro e estado coerentes" : "estado confere sem registro (inferência, não prova histórica)", ...ev }); continue; }
     if (registrada) { out.push({ ...base, estado: "drift", detalhe: ok > 0 ? "estado parcial" : "estado efetivo diverge", ...ev }); continue; }
@@ -151,7 +187,7 @@ export function classify({ manifest, files, registered, snapshot }) {
     const ok = res.filter((r) => r.ok === true).length;
     const bad = res.filter((r) => r.ok === false);
     const unknown = res.filter((r) => r.ok === null);
-    const ev = { pos_condicoes: res.length, conferem: ok, divergem: bad.map((b) => b.motivo), desconhecidas: unknown.map((u) => u.motivo) };
+    const ev = { pos_condicoes: res.length, conferem: ok, divergem: bad.map((b) => b.motivo), so_formatacao: bad.filter((b) => b.formatacao).map((b) => b.motivo), desconhecidas: unknown.map((u) => u.motivo) };
     let estado = "consistente";
     if (res.length === 0 || unknown.length > 0) estado = "inconclusivo";
     else if (bad.length > 0) estado = ok === 0 && bad.every((b) => b.ausente) ? "ausente" : "drift";
@@ -162,6 +198,40 @@ export function classify({ manifest, files, registered, snapshot }) {
   return out;
 }
 
+/** Alerta (nunca bloqueio): arquivos de migration cuja versão não consta no manifesto (nem como migration). */
+export function migrationsSemEntradaNoManifesto({ manifest, files }) {
+  const noManifesto = new Set((manifest.migrations ?? []).map((e) => e.version));
+  const isentas = new Set(manifest.isentas ?? []);
+  const sem = [];
+  for (const f of files ?? []) {
+    const m = /^(\d+)_/.exec(f);
+    if (m && !noManifesto.has(m[1]) && !isentas.has(m[1])) sem.push(f);
+  }
+  return sem.sort();
+}
+
+/** Nomes de funções e gatilhos criados em QUALQUER arquivo SQL (migrations Supabase e Drizzle congelado). */
+export function nomesCriadosEmArquivos(textos) {
+  const funcoes = new Set();
+  const gatilhos = new Set();
+  for (const t of textos) {
+    for (const m of t.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?"?(\w+)"?\s*\(/gi)) funcoes.add(m[1]);
+    for (const m of t.matchAll(/create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s+"?(\w+)"?/gi)) gatilhos.add(m[1]);
+  }
+  return { funcoes, gatilhos };
+}
+
+/** Inventário (só alerta, nunca autorização para remover): objetos do schema público que existem no banco e em nenhum arquivo. */
+export function inventarioSemArquivo({ snapshot, criados }) {
+  const inv = snapshot?.inventory;
+  if (!inv || snapshot.complete?.inventory !== true) return { ok: null, motivo: "inventário ausente ou incompleto na fotografia" };
+  return {
+    ok: true,
+    funcoes: (inv.functions ?? []).filter((n) => !criados.funcoes.has(n)).sort(),
+    gatilhos: (inv.triggers ?? []).filter((n) => !criados.gatilhos.has(n)).sort(),
+  };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [, , manifestPath, snapPath, dir = "supabase/migrations"] = process.argv;
   if (!manifestPath || !snapPath) { console.error("uso: paridade.mjs <manifesto.json> <fotografia.json> [dir]"); process.exit(2); }
@@ -169,5 +239,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const snapshot = JSON.parse(readFileSync(snapPath, "utf8"));
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql"));
   const result = classify({ manifest, files, registered: snapshot.registered_versions ?? [], snapshot });
-  console.log(JSON.stringify({ meta: snapshot.meta ?? null, resultado: result }, null, 2));
+  const raiz = ["supabase/migrations", "drizzle/migrations"];
+  const textos = raiz.flatMap((d) => { try { return readdirSync(d).filter((f) => f.endsWith(".sql")).map((f) => readFileSync(`${d}/${f}`, "utf8")); } catch { return []; } });
+  const inventario = inventarioSemArquivo({ snapshot, criados: nomesCriadosEmArquivos(textos) });
+  const semEntrada = migrationsSemEntradaNoManifesto({ manifest, files });
+  console.log(JSON.stringify({ meta: snapshot.meta ?? null, resultado: result, inventario_sem_arquivo: inventario, migrations_sem_entrada_no_manifesto: semEntrada }, null, 2));
 }
