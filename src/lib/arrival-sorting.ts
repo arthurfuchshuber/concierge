@@ -50,7 +50,7 @@ function buildSameDayCheckinLookup(checkinRowSources: ArrivalRow[][]): Map<strin
  * próximo deve ser quem está mais perto DELA (ex.: "casa do Arthur"), e o
  * seguinte, mais perto do Arthur (ex.: "studio da Eliete") — não uma
  * propriedade distante só porque pertence a um grupo com mais unidades
- * (ex.: vários "studios do Clayton" longe dali). Isso também garante que
+ * (ex.: vários "studios de um mesmo proprietário" longe dali). Isso também garante que
  * imóveis no mesmo endereço apareçam juntos (distância ~0 = sempre o
  * próximo escolhido). Imóveis sem coordenada cadastrada não competem nesse
  * critério; ficam ao final do grupo, na ordem que já tinham.
