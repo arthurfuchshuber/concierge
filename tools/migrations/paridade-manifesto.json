@@ -693,13 +693,13 @@
           "owner": "postgres",
           "args": "",
           "bodyMd5In": [
-            "6ee0bb43dfaadda3b40f8c7830125505"
+            "e8a8a229a70281c3e07915256842629b"
           ],
           "returnType": "trigger",
           "securityDefiner": false,
           "volatility": "v",
           "bodyMd5FormatOnly": [
-            "9ff85c23de113375fb142041f70c9b7a"
+            "be32244b9bbf93daedd9e9ab6ad612f8"
           ],
           "searchPath": "public, pg_temp"
         },
