@@ -346,7 +346,7 @@ const AVAILABILITY_KEYS = [
   "seasonal_min_nights", "turnover_days",
 ] as const;
 
-export function buildWriteback(args: { channelId: string; mappingId: string; current: Any; patch: ListingPatch }): BuildResult {
+export function buildWriteback(args: { channelId: string; mappingId: string; listingId?: string | null; current: Any; patch: ListingPatch }): BuildResult {
   const { channelId, mappingId, current, patch } = args;
   const requests: WritebackRequest[] = [];
   const errors: string[] = [];
@@ -527,12 +527,19 @@ export function buildWriteback(args: { channelId: string; mappingId: string; cur
   }
 
   // ---- publicar / despublicar
-  if (patch.published !== undefined) {
+  // O canal tem vários anúncios: `listing_id` é obrigatório nos dois pedidos (documentação oficial). Sem ele nada sai.
+  const listingId = String(args.listingId ?? "").trim();
+  if (patch.published !== undefined && !listingId) {
+    errors.push("Não encontramos o código deste anúncio no Airbnb. Nada foi alterado.");
+  } else if (patch.published !== undefined) {
     requests.push({
       operation: patch.published ? "listing_publish" : "listing_unpublish",
       method: "PUT",
       path: `/channels/${channelId}/execute/${patch.published ? "publish" : "unpublish"}`,
-      body: patch.published ? {} : { deactivation_reason: patch.unpublish_reason ?? "other", deactivation_details: "Alterado pelo ConciergeIA" },
+      // Motivo só quando informado: os valores aceitos vêm do Airbnb e, sem motivo, vale o padrão oficial.
+      body: patch.published
+        ? { listing_id: listingId }
+        : { listing_id: listingId, ...(patch.unpublish_reason ? { deactivation_reason: patch.unpublish_reason } : {}), deactivation_details: "Alterado pelo ConciergeIA" },
       merge: { group: null, values: {} },
     });
   }

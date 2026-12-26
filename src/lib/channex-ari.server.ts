@@ -12,6 +12,8 @@ const ARI_LIMIT_PER_MINUTE = 20;
 const MAX_INLINE_ATTEMPTS = 3;
 const MAX_OUTBOX_ATTEMPTS = 6;
 
+import { readOrThrow } from "@/lib/db-read-retry.server";
+
 async function db(): Promise<any> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin as any;
@@ -262,12 +264,14 @@ export async function applyCalendarChanges(changes: CalendarChange[], userId: st
   for (const ch of changes) {
     const outboxItems: OutboxInput[] = [];
     const dates = eachDate(ch.dateFrom, ch.dateTo);
-    const { data: existing } = await sb
+    const { data: existing, error: calError } = await sb
       .from("channex_ari_calendar")
       .select("*")
       .eq("rate_plan_id", ch.ratePlanId)
       .gte("date", ch.dateFrom)
       .lte("date", ch.dateTo);
+    // Sem o calendário atual, o upsert abaixo gravaria nulo por cima de diária e restrições.
+    if (calError) throw new Error(calError.message);
     const byDate = new Map<string, Row>(((existing ?? []) as Row[]).map((r) => [r.date, r]));
 
     // Evidência de entrega: o que a fila realmente levou para esta unidade nestas datas.
@@ -386,86 +390,145 @@ export async function enqueueAri(items: OutboxInput[], source: string, userId: s
 
 export type FlushResult = { batches: Array<{ kind: string; items: number; ok: boolean; status: number | null; taskId: string | null; error: string | null; warnings: string | null }> };
 
-/** Drena a outbox: 1 chamada por tipo (availability / restrictions) com todos os itens pendentes. */
 /** Prazo de uma linha em "sending": passado isso sem desfecho, o envio foi interrompido (Worker encerrado, rede). */
 const SENDING_LEASE_MS = 10 * 60_000;
 
-type OutboxTargetRow = { id: string; kind: string; room_type_id: string | null; rate_plan_id: string | null; date_from: string; date_to: string; created_at: string; status: string };
+type OutboxTargetRow = { id: string; kind: string; room_type_id: string | null; rate_plan_id: string | null; date_from: string; date_to: string; payload: Record<string, unknown> | null; created_at: string; status: string };
+type OutboxPart = { from: string; to: string; values: Record<string, unknown> };
+
+const targetOf = (r: { kind: string; room_type_id: string | null; rate_plan_id: string | null }) => (r.kind === "availability" ? r.room_type_id : r.rate_plan_id);
+
+/** `o` é um evento vivo, mais novo que `r`, do mesmo tipo e alvo, com alguma data em comum. */
+const isNewerOverlap = (o: OutboxTargetRow, r: OutboxTargetRow) =>
+  o.id !== r.id &&
+  o.kind === r.kind &&
+  targetOf(o) === targetOf(r) &&
+  o.created_at > r.created_at &&
+  o.status !== "failed" &&
+  o.status !== "superseded" &&
+  o.date_from <= r.date_to &&
+  r.date_from <= o.date_to;
 
 /**
- * ENVIO INTERROMPIDO (07/12/2026): uma linha que ficou em "sending" (o Worker caiu no meio da chamada) nunca mais
- * era pega pelo cron, que só lê "pending". Ela volta a ser enviada, EXCETO quando um evento MAIS NOVO do mesmo tipo
- * e alvo já cobre alguma das datas dela: reenviar o valor velho por cima do novo reabriria ou fecharia a data
- * errada. Essas saem como "superseded" (a reconciliação `real_availability` refaz o que faltar). Pura, testada.
+ * VALOR VELHO NUNCA PASSA POR CIMA DO NOVO (07/12 e 26/12/2026). O que ainda falta enviar de uma linha da fila,
+ * comparado DATA A DATA e CAMPO A CAMPO: sai tudo o que um evento mais novo já levou, está levando ou vai levar
+ * (`sent`, `sending`, `pending`); o resto continua. Lista vazia = linha inteira coberta. Vale para nova tentativa,
+ * envio interrompido e primeiro envio. Pura, testada.
  */
-export function splitStaleSending(stale: OutboxTargetRow[], others: OutboxTargetRow[]) {
-  const resend: string[] = [];
-  const supersede: string[] = [];
-  for (const r of stale) {
-    const target = r.kind === "availability" ? r.room_type_id : r.rate_plan_id;
-    const newer = others.some(
-      (o) =>
-        o.id !== r.id &&
-        o.kind === r.kind &&
-        (o.kind === "availability" ? o.room_type_id : o.rate_plan_id) === target &&
-        o.created_at > r.created_at &&
-        o.status !== "failed" &&
-        o.status !== "superseded" &&
-        o.date_from <= r.date_to &&
-        r.date_from <= o.date_to,
-    );
-    (newer ? supersede : resend).push(r.id);
+export function uncoveredParts(row: OutboxTargetRow, others: OutboxTargetRow[]): OutboxPart[] {
+  const newer = others.filter((o) => isNewerOverlap(o, row));
+  const entries = Object.entries(row.payload ?? {});
+  const left: Array<{ date: string; values: Record<string, unknown> }> = [];
+  for (const date of eachDate(row.date_from, row.date_to)) {
+    const covering = newer.filter((o) => o.date_from <= date && date <= o.date_to);
+    const values = Object.fromEntries(entries.filter(([field]) => !covering.some((o) => field in (o.payload ?? {}))));
+    if (Object.keys(values).length) left.push({ date, values });
   }
-  return { resend, supersede };
+  return toRanges(left);
 }
 
-export async function flushAriOutbox(): Promise<FlushResult> {
-  const sb = await db();
-  const result: FlushResult = { batches: [] };
-  const nowIso = new Date().toISOString();
-  const { data: pending } = await sb
-    .from("channex_ari_outbox")
-    .select("*")
-    .eq("status", "pending")
-    .lte("next_attempt_at", nowIso)
-    .order("created_at", { ascending: true })
-    .limit(1000);
-  let rows = (pending ?? []) as any[];
+/** Eventos vivos mais novos que podem cobrir estas linhas. Paginado: a API corta em 1.000 linhas sem avisar. */
+async function newerRows(sb: any, rows: OutboxTargetRow[], statuses: string[]): Promise<OutboxTargetRow[]> {
+  const kind = rows[0]!.kind;
+  const targets = [...new Set(rows.map(targetOf).filter(Boolean))];
+  const min = (f: "date_from" | "created_at") => rows.reduce((m, r) => (r[f] < m ? r[f] : m), rows[0]![f]);
+  const maxTo = rows.reduce((m, r) => (r.date_to > m ? r.date_to : m), rows[0]!.date_to);
+  const out: OutboxTargetRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const page =
+      (await readOrThrow<OutboxTargetRow[]>(
+        () =>
+          sb
+            .from("channex_ari_outbox")
+            .select("id, kind, room_type_id, rate_plan_id, date_from, date_to, payload, created_at, status")
+            .eq("kind", kind)
+            .in(kind === "availability" ? "room_type_id" : "rate_plan_id", targets)
+            .in("status", statuses)
+            .gt("created_at", min("created_at"))
+            .lte("date_from", maxTo)
+            .gte("date_to", min("date_from"))
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, from + 999),
+        "os envios mais novos",
+      )) ?? [];
+    out.push(...page);
+    if (page.length < 1000) return out;
+  }
+}
 
+/**
+ * ENVIO CRUZADO: enquanto a linha velha estava em voo (espera do limite, repetição interna), um evento mais novo pode
+ * ter saído por outro envio e chegado ANTES dela. Repõe na fila o valor novo só nas datas e campos em comum, com o
+ * `created_at` do evento original, para a ordem da fila continuar verdadeira.
+ */
+async function reassertNewer(sb: any, sent: Array<{ row: OutboxTargetRow; parts: OutboxPart[] }>): Promise<number> {
+  const newer = await newerRows(sb, sent.map((s) => s.row), ["sending", "sent"]);
+  const copies: Record<string, unknown>[] = [];
+  const seen = new Set<string>();
+  for (const { row, parts } of sent) {
+    for (const o of newer.filter((n) => isNewerOverlap(n, row)) as any[]) {
+      for (const p of parts) {
+        const from = o.date_from > p.from ? o.date_from : p.from;
+        const to = o.date_to < p.to ? o.date_to : p.to;
+        const payload = Object.fromEntries(Object.entries(o.payload ?? {}).filter(([f]) => f in p.values));
+        const fields = Object.keys(payload).sort().join(",");
+        const key = `${o.id}:${from}:${to}:${fields}`;
+        if (from > to || !fields || seen.has(key)) continue;
+        seen.add(key);
+        copies.push({
+          kind: o.kind,
+          channex_property_id: (row as any).channex_property_id,
+          room_type_id: o.room_type_id,
+          rate_plan_id: o.rate_plan_id,
+          date_from: from,
+          date_to: to,
+          payload,
+          dedupe_key: `${o.kind}:${targetOf(o)}:${from}:${to}:${fields}`,
+          source: "reassert_newer",
+          created_at: o.created_at,
+        });
+      }
+    }
+  }
+  if (!copies.length) return 0;
+  const { error } = await sb.from("channex_ari_outbox").insert(copies);
+  if (error) throw new Error(error.message);
+  return copies.length;
+}
+
+/** Drena a outbox: 1 chamada por tipo (availability / restrictions) e propriedade com todos os itens pendentes. */
+export async function flushAriOutbox(): Promise<FlushResult> {
+  const first = await flushOnce();
+  // Valor novo reposto depois de um envio cruzado: sai já, sem esperar o cron.
+  if (!first.reasserted) return { batches: first.batches };
+  const second = await flushOnce();
+  return { batches: [...first.batches, ...second.batches] };
+}
+
+async function flushOnce(): Promise<FlushResult & { reasserted: number }> {
+  const sb = await db();
+  const result: FlushResult & { reasserted: number } = { batches: [], reasserted: 0 };
+  const nowIso = new Date().toISOString();
+  const pending = await readOrThrow<any[]>(
+    () => sb.from("channex_ari_outbox").select("*").eq("status", "pending").lte("next_attempt_at", nowIso).order("created_at", { ascending: true }).limit(1000),
+    "a fila de envios",
+  );
   // Envios interrompidos: "sending" com o prazo vencido (e criado há mais que o prazo, para nunca pegar um envio
   // em andamento de versão anterior, que não marcava prazo).
-  const { data: staleData } = await sb
-    .from("channex_ari_outbox")
-    .select("*")
-    .eq("status", "sending")
-    .lte("next_attempt_at", nowIso)
-    .lte("created_at", new Date(Date.now() - SENDING_LEASE_MS).toISOString())
-    .order("created_at", { ascending: true })
-    .limit(200);
-  const stale = (staleData ?? []) as any[];
-  if (stale.length) {
-    const minFrom = stale.reduce((m, r) => (r.date_from < m ? r.date_from : m), stale[0].date_from);
-    const maxTo = stale.reduce((m, r) => (r.date_to > m ? r.date_to : m), stale[0].date_to);
-    const minCreated = stale[0].created_at;
-    const { data: laterData } = await sb
-      .from("channex_ari_outbox")
-      .select("id, kind, room_type_id, rate_plan_id, date_from, date_to, created_at, status")
-      .in("status", ["pending", "sending", "sent"])
-      .gt("created_at", minCreated)
-      .lte("date_from", maxTo)
-      .gte("date_to", minFrom)
-      .limit(5000);
-    const { resend, supersede } = splitStaleSending(stale as OutboxTargetRow[], (laterData ?? []) as OutboxTargetRow[]);
-    if (supersede.length) {
-      await sb
+  const stale = await readOrThrow<any[]>(
+    () =>
+      sb
         .from("channex_ari_outbox")
-        .update({ status: "superseded", last_error: "envio interrompido; já coberto por evento mais novo" })
-        .in("id", supersede)
-        .eq("status", "sending");
-    }
-    const resendSet = new Set(resend);
-    rows = [...stale.filter((r) => resendSet.has(r.id)), ...rows].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-  }
+        .select("*")
+        .eq("status", "sending")
+        .lte("next_attempt_at", nowIso)
+        .lte("created_at", new Date(Date.now() - SENDING_LEASE_MS).toISOString())
+        .order("created_at", { ascending: true })
+        .limit(200),
+    "os envios interrompidos",
+  );
+  const rows = [...(stale ?? []), ...(pending ?? [])].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
 
   // A Channex recusa (422) lotes com mais de uma propriedade: 1 chamada por tipo E por propriedade.
   const groups: Array<{ kind: "availability" | "restrictions"; items: any[] }> = [];
@@ -480,30 +543,58 @@ export async function flushAriOutbox(): Promise<FlushResult> {
 
   // Um lote por propriedade da Channex: em paralelo (cada um é uma chamada independente).
   await Promise.all(groups.map(async ({ kind, items: groupItems }) => {
-    let items = groupItems;
+    const notSent = (items: number, error: string) => result.batches.push({ kind, items, ok: false, status: null, taskId: null, error, warnings: null });
     const batchId = crypto.randomUUID();
     // Reivindica só as linhas que ainda estão livres (outro envio simultâneo pode ter pego alguma) e marca o prazo
     // do envio: se este Worker cair no meio, o cron reenvia depois de `SENDING_LEASE_MS`.
-    const { data: claimed } = await sb
+    const { data: claimed, error: claimError } = await sb
       .from("channex_ari_outbox")
       .update({ status: "sending", batch_id: batchId, next_attempt_at: new Date(Date.now() + SENDING_LEASE_MS).toISOString() })
-      .in("id", items.map((r) => r.id))
+      .in("id", groupItems.map((r) => r.id))
       .in("status", ["pending", "sending"])
       .lte("next_attempt_at", nowIso)
       .select("id");
+    if (claimError) {
+      console.error("[channex] fila ARI: reserva das linhas falhou", claimError.message);
+      notSent(groupItems.length, claimError.message);
+      return;
+    }
     const claimedIds = new Set(((claimed ?? []) as Array<{ id: string }>).map((r) => r.id));
-    items = items.filter((r) => claimedIds.has(r.id));
-    if (!items.length) return;
-    const ids = items.map((r) => r.id);
+    const mine = groupItems.filter((r) => claimedIds.has(r.id));
+    if (!mine.length) return;
 
-    const values = items.map((r) => ({
-      property_id: r.channex_property_id,
-      ...(kind === "availability" ? { room_type_id: r.room_type_id } : { rate_plan_id: r.rate_plan_id }),
-      date_from: r.date_from,
-      date_to: r.date_to,
-      ...r.payload,
-    }));
-    const sources = [...new Set(items.map((r) => r.source))].join("+");
+    // Só DEPOIS de reivindicar: o que chegou mais novo até aqui já vale. Sem essa leitura nada sai (falha fechada).
+    let newer: OutboxTargetRow[];
+    try {
+      newer = await newerRows(sb, mine, ["pending", "sending", "sent"]);
+    } catch (e) {
+      const error = e instanceof Error ? e.message : String(e);
+      console.error("[channex] fila ARI: envio adiado", error);
+      await sb
+        .from("channex_ari_outbox")
+        .update({ status: "pending", last_error: error.slice(0, 500), next_attempt_at: new Date(Date.now() + 60_000).toISOString() })
+        .in("id", mine.map((r) => r.id));
+      notSent(mine.length, error);
+      return;
+    }
+    const plan = mine.map((row) => ({ row, parts: uncoveredParts(row, newer) }));
+    const covered = plan.filter((p) => !p.parts.length).map((p) => p.row.id);
+    if (covered.length)
+      await sb.from("channex_ari_outbox").update({ status: "superseded", last_error: "já coberto por evento mais novo" }).in("id", covered);
+    const toSend = plan.filter((p) => p.parts.length);
+    if (!toSend.length) return;
+    const ids = toSend.map((p) => p.row.id);
+
+    const values = toSend.flatMap(({ row, parts }) =>
+      parts.map((p) => ({
+        property_id: row.channex_property_id,
+        ...(kind === "availability" ? { room_type_id: row.room_type_id } : { rate_plan_id: row.rate_plan_id }),
+        date_from: p.from,
+        date_to: p.to,
+        ...p.values,
+      })),
+    );
+    const sources = [...new Set(toSend.map((p) => p.row.source))].join("+");
     const res = await channexRequest({
       operation: `ari.${kind}.${sources}`,
       method: "POST",
@@ -513,10 +604,19 @@ export async function flushAriOutbox(): Promise<FlushResult> {
       batchId,
     });
 
+    // Aceito, ou sem resposta clara (rede, 5xx: pode ter sido aplicado): confere se algo mais novo saiu no meio.
+    if (res.ok || res.status === null || res.status >= 500) {
+      try {
+        result.reasserted += await reassertNewer(sb, toSend);
+      } catch (e) {
+        console.error("[channex] fila ARI: conferência de envio cruzado falhou", batchId, e);
+      }
+    }
+
     if (res.ok) {
       await sb.from("channex_ari_outbox").update({ status: "sent", task_id: res.taskId, sent_at: new Date().toISOString(), last_error: null }).in("id", ids);
     } else {
-      for (const r of items) {
+      for (const { row: r, parts } of toSend) {
         const attempts = (r.attempts ?? 0) + 1;
         const giveUp = !res.retriable || attempts >= MAX_OUTBOX_ATTEMPTS;
         await sb
@@ -528,17 +628,19 @@ export async function flushAriOutbox(): Promise<FlushResult> {
             next_attempt_at: new Date(Date.now() + 30_000 * 2 ** attempts).toISOString(),
           })
           .eq("id", r.id);
-        // Desistência: esquece o valor no calendário interno para o próximo diff reenviar (nunca fica "aplicado" sem chegar à Channex).
+        // Desistência: esquece o valor no calendário interno para o próximo diff reenviar (nunca fica "aplicado" sem
+        // chegar à Channex). Só nas datas e campos que esta linha ainda levava.
         if (giveUp) {
           const field = kind === "availability" ? "room_type_id" : "rate_plan_id";
-          const target = kind === "availability" ? r.room_type_id : r.rate_plan_id;
-          const reset = kind === "availability" ? { availability: null } : Object.fromEntries(Object.keys(r.payload ?? {}).map((k) => [k === "min_stay_arrival" ? "min_stay" : k, null]));
-          await sb.from("channex_ari_calendar").update(reset).eq(field, target).gte("date", r.date_from).lte("date", r.date_to);
+          for (const p of parts) {
+            const reset = Object.fromEntries(Object.keys(p.values).map((k) => [k === "min_stay_arrival" ? "min_stay" : k, null]));
+            await sb.from("channex_ari_calendar").update(reset).eq(field, targetOf(r)).gte("date", p.from).lte("date", p.to);
+          }
         }
       }
     }
-    result.batches.push({ kind, items: items.length, ok: res.ok, status: res.status, taskId: res.taskId, error: res.error, warnings: res.json?.meta?.warnings ? JSON.stringify(res.json.meta.warnings).slice(0, 1000) : null });
-    }));
+    result.batches.push({ kind, items: toSend.length, ok: res.ok, status: res.status, taskId: res.taskId, error: res.error, warnings: res.json?.meta?.warnings ? JSON.stringify(res.json.meta.warnings).slice(0, 1000) : null });
+  }));
   return result;
 }
 
