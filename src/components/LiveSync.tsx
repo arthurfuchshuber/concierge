@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureRealtimeAuth } from "@/lib/realtime-auth";
 import { getChangePulse } from "@/lib/change-pulse.functions";
-import { keysForTables, shouldRefetch } from "@/lib/live-invalidation";
+import { REFETCH_ALL_KEYS, keysForTables, shouldRefetch } from "@/lib/live-invalidation";
 
 /**
  * AO VIVO PARA TODOS, EM TODO O PAINEL (pedido explícito, 01/10/2026):
@@ -104,9 +104,13 @@ export const PULSE_HEALTHY_MS = 30_000;
 export const PULSE_UNHEALTHY_MS = 8_000;
 /** A cada quantos pulsos o servidor também conta as linhas (detecta exclusões; ver `change-pulse.functions.ts`). */
 export const PULSE_DEEP_EVERY = 10;
+/** Prazo de uma verificação do pulso (26/12/2026; eram 6 s). As 10 tabelas numa rede 4G lenta passavam de 6 s e a
+ *  verificação era descartada em silêncio. O prazo continua existindo: requisição presa não pode parar o pulso. */
+export const PULSE_TIMEOUT_MS = 15_000;
 
-/** Saúde do canal ao vivo: com ele conectado, o polling vira só rede de
- *  segurança espaçada (5 min); sem ele, volta a 30 s até reconectar. */
+/** Saúde do canal ao vivo: com ele conectado, a releitura periódica é rede de segurança (30 s); sem ele, 8 s até
+ *  reconectar. Eram 5 min com o canal "saudável": um canal mudo (conectado, mas sem entregar eventos, comum no
+ *  celular) deixava o painel parado por esse tempo todo (26/12/2026). */
 let healthy = false;
 const listeners = new Set<() => void>();
 function setHealthy(v: boolean) {
@@ -121,9 +125,9 @@ function useLiveSyncHealthy() {
     () => false,
   );
 }
-/** Intervalo de fallback: espaçado quando o tempo real está saudável. */
-export function useFallbackInterval(unhealthyMs = 30_000) {
-  return useLiveSyncHealthy() ? 5 * 60_000 : unhealthyMs;
+/** Intervalo de fallback: nunca passa de 30 s, mesmo com o tempo real saudável. */
+export function useFallbackInterval(unhealthyMs = PULSE_UNHEALTHY_MS) {
+  return useLiveSyncHealthy() ? PULSE_HEALTHY_MS : unhealthyMs;
 }
 
 export function LiveSync() {
@@ -153,6 +157,17 @@ export function LiveSync() {
             const k = String(q.queryKey[0]);
             if (incluirCasca) return true;
             return !NOT_LIVE.has(k) && shouldRefetch(k, keys);
+          },
+        });
+        // Listas e números da operação: relê também os que estão carregados fora da tela (outro período, Kanban), para
+        // já aparecerem certos ao abrir. É o `refetchType: "all"`, menos as consultas restauradas do cache que nenhuma
+        // tela montou ainda: elas não têm `queryFn` e a releitura só geraria erro. Uma releitura em curso é refeita
+        // (`cancelRefetch` padrão): a que começou antes da mudança traria o dado antigo.
+        void qc.refetchQueries({
+          type: "inactive",
+          predicate: (q) => {
+            const k = String(q.queryKey[0]);
+            return REFETCH_ALL_KEYS.has(k) && !!q.options.queryFn && shouldRefetch(k, keys);
           },
         });
       }, 120);
@@ -259,6 +274,9 @@ export function LiveSync() {
     let lastCounts: string | null = null;
     let pulseCount = 0;
     let pulsing = false;
+    // A última verificação falhou ou estourou o prazo: a próxima vem em 8 s, mesmo com o canal "saudável". Fica
+    // separado de `healthy`, que também decide se o canal precisa ser refeito.
+    let pulsoEmAtencao = false;
     const pulse = async () => {
       if (stopped || pulsing) return;
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
@@ -266,15 +284,19 @@ export function LiveSync() {
       pulsing = true;
       const deep = pulseCount % PULSE_DEEP_EVERY === 0;
       pulseCount += 1;
+      let prazo: ReturnType<typeof setTimeout> | null = null;
       try {
-        // Prazo de 6 s (04/12/2026): uma requisição presa na rede do celular deixava `pulsing` ligado
+        // Prazo (04/12/2026): uma requisição presa na rede do celular deixava `pulsing` ligado
         // para sempre e a rede de segurança parava em silêncio.
         const r = (await Promise.race([
           pulseFn({ data: { deep } }),
-          new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 6_000)),
+          new Promise<undefined>((resolve) => {
+            prazo = setTimeout(() => resolve(undefined), PULSE_TIMEOUT_MS);
+          }),
         ])) as { pulse?: string; counts?: string } | undefined;
         const p = r?.pulse ?? null;
         const c = r?.counts ?? null;
+        pulsoEmAtencao = !p;
         // Sem o canal (ou com ele) a mudança detectada pelo pulso relê tudo o que está ativo: o pulso não sabe a tabela.
         const mudou = (p && lastPulse !== null && p !== lastPulse) || (c && lastCounts !== null && c !== lastCounts);
         if (mudou) refresh();
@@ -282,7 +304,9 @@ export function LiveSync() {
         if (c) lastCounts = c;
       } catch {
         /* silent — transient pulse failure will retry next tick */
+        pulsoEmAtencao = true;
       } finally {
+        if (prazo) clearTimeout(prazo);
         pulsing = false;
       }
     };
@@ -292,7 +316,7 @@ export function LiveSync() {
       if (stopped) return;
       pulseTimer = setTimeout(() => {
         void pulse().finally(agendarPulso);
-      }, healthy ? PULSE_HEALTHY_MS : PULSE_UNHEALTHY_MS);
+      }, healthy && !pulsoEmAtencao ? PULSE_HEALTHY_MS : PULSE_UNHEALTHY_MS);
     };
     void pulse();
     agendarPulso();
