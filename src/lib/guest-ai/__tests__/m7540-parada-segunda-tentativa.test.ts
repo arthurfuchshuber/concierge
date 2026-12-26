@@ -26,6 +26,7 @@ const withType = () => v6({ reply: "Posso ver.", intents: ["formal_change_reques
 
 interface Opts {
   inquiry?: boolean;
+  uncertainties?: string[];
   /** milissegundos que cada chamada do modelo gasta no relógio falso */
   callMs?: number;
   longTurn?: boolean;
@@ -51,7 +52,7 @@ async function run(outputs: Array<unknown | ProviderOutcome>, o: Opts = {}) {
     seen.push(JSON.stringify(req));
     return (inner as (...a: unknown[]) => unknown)(req, ...rest);
   };
-  const phaseOver = o.inquiry === false ? {} : { phase: "inquiry" as const, stay: null };
+  const phaseOver = o.inquiry === false ? {} : { phase: "inquiry" as const, stay: null, ...(o.uncertainties ? { uncertainties: o.uncertainties } : {}) };
   const deps = {
     db: { from: () => { throw new Error("sem banco real"); } },
     store,
@@ -182,5 +183,11 @@ describe("M7.5.40 · turno de ponta a ponta", () => {
     const r = await run([loose(), truncated(), loose(), truncated(), good()], { inquiry: false });
     expect(r.calls).toBe(4);
     expect(r.trace.final_kind).toBe("technical_error");
+  });
+
+  it("leitura da reserva falhou (vira inquiry com incerteza) ⇒ NÃO é ausência comprovada, segue barrando", async () => {
+    const r = await run([loose()], { uncertainties: ["reservation_state_unavailable"] });
+    expect(r.calls).toBeGreaterThan(1);
+    expect(r.trace.blocked_detail ?? "").not.toContain("intencao_formal_retirada");
   });
 });

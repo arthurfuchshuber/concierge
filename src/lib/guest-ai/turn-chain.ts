@@ -1173,7 +1173,12 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       calendar: ctx.guest.calendar ?? null,
       candidateCount: finalPromptCandidateCount(composed),
       units: units.registry,
-      noReservationKnown: ctx.guest.phase === "inquiry" && !ctx.guest.stay,
+      // ausência COMPROVADA: leitura falha também vira `inquiry` no construtor, mas com a incerteza registrada
+      noReservationKnown:
+        ctx.guest.phase === "inquiry" &&
+        !ctx.guest.stay &&
+        !ctx.guest.uncertainties.some((u) => /reservation/.test(String(u))) &&
+        ctx.guest.conflicts.length === 0,
     };
     // M7.5.40: o rastro registra quando a intenção formal solta foi retirada (consulta sem reserva)
     if (dropFormalIntentWithoutReservation(modelDecision, reconcileContext).dropped) checks.formalIntentDropped = true;

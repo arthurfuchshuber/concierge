@@ -20,7 +20,8 @@ const MUTANTS = [
   ["M9 retirada vale com reserva desconhecida", R, "if (ctx?.noReservationKnown !== true) return", "if (false) return"],
   ["M10 retirada ignora a lista de tipos", R, "if ((d.formalChangeRequests?.length ?? 0) > 0) return { decision: d, dropped: false };", ""],
   ["M11 intenção vazia não vira informational_query", R, 'rest.length ? rest : ["informational_query"]', "rest"],
-  ["M12 a cadeia sempre declara ausência de reserva", T, 'noReservationKnown: ctx.guest.phase === "inquiry" && !ctx.guest.stay,', "noReservationKnown: true,"],
+  ["M12 a cadeia sempre declara ausência de reserva", T, 'ctx.guest.phase === "inquiry" &&\n        !ctx.guest.stay &&', "true &&\n        true &&"],
+  ["M14 incerteza da reserva não impede a retirada", T, "!ctx.guest.uncertainties.some((u) => /reservation/.test(String(u))) &&", ""],
   ["M13 retirada não é registrada no rastro", G, '...(outcome.audit.checks.formalIntentDropped ? ["intencao_formal_retirada:sem_reserva"] : []),', ""],
 ];
 let survived = 0;
