@@ -729,7 +729,7 @@
   "destino": "fica",
   "motivo": "segurança: senha ou dado pessoal não sai do sistema"
  },
- "guest-ai/slot.server.ts#requestGuestAiReply": {
+ "guest-ai/slot.server.ts#produceReply": {
   "palavras": 4,
   "destino": "fica",
   "motivo": "formato, endereço de página, data ou texto de contrato; não julga o que foi dito"
