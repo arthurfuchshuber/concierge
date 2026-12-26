@@ -3,7 +3,7 @@
  * Leituras falham em silêncio (lista vazia): a ausência da tabela nunca derruba a IA.
  */
 import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
-import { TEAM_TOPIC_ACK_CODE, teamTopicAckCode } from "@/lib/guest-ai/policy/team-topic";
+import { TEAM_RELAY_SAID_CODE, TEAM_TOPIC_ACK_CODE, teamTopicAckCode } from "@/lib/guest-ai/policy/team-topic";
 import {
   INCIDENT_RECENT_RESOLVED_HOURS,
   entryStateFromCard,
@@ -387,8 +387,11 @@ export async function closedSince(db: GuestAiDb, conversationIds: readonly strin
 export interface TeamPresence {
   /** Ocorrências que uma pessoa está cuidando, com prova ligada a ESTA ocorrência. */
   ownedIncidentIds: ReadonlySet<string>;
-  /** A frase curta já foi usada neste caso depois da última fala da equipe? */
-  ackUsed: (caseId: string) => boolean;
+  /**
+   * O hóspede já ouviu, depois da última fala da equipe, que ela volta a ele neste caso? Vale a frase curta e também a
+   * resposta que levou o assunto à equipe (`originMessageIds`: as mensagens que abriram o caso).
+   */
+  ackUsed: (caseId: string, originMessageIds?: readonly string[]) => boolean;
   /** Alguma leitura falhou: a ausência de prova não é confiável. */
   available: boolean;
 }
@@ -482,10 +485,14 @@ export async function loadTeamPresence(
       if (transferred || firstReply?.["sender_type"] === "human" || attending) owned.add(x.id);
     }
   }
-  const acks = turns.filter((t) => ms(t["created_at"]) > lastTeamMs).map((t) => t["outcome_code"]);
+  const said = turns.filter((t) => ms(t["created_at"]) > lastTeamMs);
+  const acks = said.map((t) => t["outcome_code"]);
   return {
     ownedIncidentIds: owned,
-    ackUsed: (caseId) => acks.includes(TEAM_TOPIC_ACK_CODE) || acks.includes(teamTopicAckCode([caseId])),
+    ackUsed: (caseId, originMessageIds = []) =>
+      acks.includes(TEAM_TOPIC_ACK_CODE) ||
+      acks.includes(teamTopicAckCode([caseId])) ||
+      said.some((t) => t["outcome_code"] === TEAM_RELAY_SAID_CODE && originMessageIds.includes(String(t["trigger_message_id"]))),
     available,
   };
 }

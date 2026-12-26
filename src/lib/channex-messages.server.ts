@@ -1147,7 +1147,12 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     // Carência para fala humana em trânsito (23/11/2026, caso Alana/Residencial): a resposta do anfitrião digitada no
     // Airbnb só vira linha aqui quando o webhook chega. A IA saiu 0,6 s depois da linha da equipe. Espera curta antes
     // da última conferência para a fala humana que já foi enviada ter tempo de aparecer.
-    if (HUMAN_WEBHOOK_GRACE_MS > 0) await new Promise((r) => setTimeout(r, HUMAN_WEBHOOK_GRACE_MS));
+    // M7.5.62: no turno longo ela vai até completar 30 s da mensagem do hóspede. Quem ainda está completando a fala (outra
+    // frase, uma foto) recebe uma resposta só: a mensagem nova chega antes e a barreira abaixo descarta esta.
+    // O relógio é o da primeira mensagem ainda sem resposta e não reinicia; urgência alta ou leitura que falhou envia já.
+    const waits = opts.longTurn === true && !lot && HUMAN_WEBHOOK_GRACE_MS > 0 && !!ai && !ai.replyFailed && ai.handoffUrgency !== "high";
+    const grace = deliveryHoldMs({ graceMs: HUMAN_WEBHOOK_GRACE_MS, guestAtMs: waits ? await firstUnansweredAtMs(admin, p.convId, p.guestCreatedAt) : NaN, nowMs: Date.now(), waits });
+    if (grace > 0) await new Promise((r) => setTimeout(r, grace));
     // M7.5.22: nota escrita junto do pedido de reserva. A reserva pode ter chegado enquanto a IA escrevia; se chegou
     // (ou o pedido foi aceito), a nota não pede resposta. Só para esse sinal; a barreira abaixo segue sendo a última palavra.
     if (ai?.bookingNote === true && !handoffTriggered) {
@@ -1216,6 +1221,41 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
 
 /** Espera antes da última conferência da barreira: tempo para o webhook de uma fala humana já enviada chegar. */
 export const HUMAN_WEBHOOK_GRACE_MS = process.env.VITEST ? 0 : 4_000;
+
+/** Da mensagem do hóspede até a entrega, no mínimo isto (medido: 15 de 323 respostas saíam segundos antes do complemento). */
+export const REPLY_MIN_AGE_MS = 30_000;
+/** Teto da espera adaptativa decidido pelo titular (24/12/2026). */
+export const REPLY_MAX_HOLD_MS = 20_000;
+
+/** Quando chegou a primeira mensagem do hóspede ainda sem resposta nossa. Leitura que falha ⇒ a mensagem do turno. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function firstUnansweredAtMs(admin: any, convId: string, guestCreatedAt: string | null): Promise<number> {
+  const own = Date.parse(guestCreatedAt ?? "");
+  try {
+    const { data } = await admin
+      .from("property_chat_messages")
+      .select("role, created_at")
+      .eq("conversation_id", convId)
+      .eq("is_internal_note", false)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    let first = own;
+    for (const m of (data ?? []) as Array<{ role: string; created_at: string }>) {
+      if (m.role !== "user") break;
+      first = Math.min(first, Date.parse(m.created_at));
+    }
+    return first;
+  } catch {
+    /* silent — sem a leitura, vale a mensagem que abriu o turno */
+    return own;
+  }
+}
+
+/** Quanto segurar a resposta pronta. Quem já demorou 30 s não espera nada além da carência de sempre. Pura. */
+export function deliveryHoldMs(i: { graceMs: number; guestAtMs: number; nowMs: number; waits: boolean }): number {
+  if (!i.waits || i.graceMs <= 0 || !Number.isFinite(i.guestAtMs)) return i.graceMs;
+  return Math.max(i.graceMs, Math.min(REPLY_MAX_HOLD_MS, i.guestAtMs + REPLY_MIN_AGE_MS - i.nowMs));
+}
 
 /**
  * Mensagem do anfitrião vinda da plataforma: detectada como automação por

@@ -69,6 +69,8 @@ export async function fetchSensitiveCredentials(
     pinCode: pin,
     wifiPassword: sv(row["wifi_password"]),
     accessInstructions: instructions || null,
+    lockLabel: s(row["lock_label"]),
+    gateLabel: s(row["gate_label"]),
     ...(extras.length ? { extras } : {}),
   };
 }
@@ -232,13 +234,13 @@ export async function readCredentialKindsPresence(
  * Lê `lock_instructions`, `gate_instructions` e os códigos reais do imóvel SÓ DENTRO desta função, remove os códigos por
  * igualdade e pelo filtro de estrutura (`sanitizeArrivalInstruction`) e devolve APENAS o texto higienizado ou o motivo da
  * retenção. O texto original nunca sai daqui: nem retorno, nem log, nem erro. Falha de leitura ou dúvida ⇒ retido.
- * Entra DESLIGADA: só com `GUEST_AI_ARRIVAL_INSTRUCTIONS=on` (chave que só o titular cria). Não emite nem usa
+ * M7.5.62: ligada (`GUEST_AI_ARRIVAL_INSTRUCTIONS=off` desliga), lida só com a D9 já liberada no turno. Não emite nem usa
  * `CredentialGrant` e não libera credencial: a senha segue só pelo marcador e na janela de 24 h (D9).
  */
 export type ArrivalInstructionsRead =
   | { status: "off" }
   | { status: "empty" }
-  | { status: "ok"; lock: string | null; gate: string | null }
+  | { status: "ok"; lock: string | null; gate: string | null; /** alguma frase ficou de fora por poder conter senha */ partial?: true }
   | { status: "withheld"; reason: ArrivalInstructionWithheldReason | "read_failed" };
 
 export async function readArrivalInstructionsSanitized(
@@ -246,7 +248,7 @@ export async function readArrivalInstructionsSanitized(
   deps?: { db?: GuestAiDb; env?: Record<string, string | undefined> },
 ): Promise<ArrivalInstructionsRead> {
   const env = deps?.env ?? (typeof process !== "undefined" ? process.env : {});
-  if (env["GUEST_AI_ARRIVAL_INSTRUCTIONS"] !== "on") return { status: "off" };
+  if ((env["GUEST_AI_ARRIVAL_INSTRUCTIONS"] ?? "").trim().toLowerCase() === "off") return { status: "off" };
   if (!propertyId) return { status: "withheld", reason: "read_failed" };
   try {
     const db = deps?.db ?? (await getGuestAiDb());
@@ -264,7 +266,10 @@ export async function readArrivalInstructionsSanitized(
     const lock = lockText ? sanitizeArrivalInstruction(lockText, codes) : null;
     const gate = gateText ? sanitizeArrivalInstruction(gateText, codes) : null;
     for (const r of [lock, gate]) if (r && r.status === "withheld") return { status: "withheld", reason: r.reason };
-    return { status: "ok", lock: lock && lock.status === "ok" ? lock.text : null, gate: gate && gate.status === "ok" ? gate.text : null };
+    const partial = [lock, gate].some((r) => r?.status === "ok" && r.partial === true);
+    // aviso interno: só o imóvel e o fato, nunca o conteúdo
+    if (partial) console.warn("[guest-ai] instrução de entrada com frase retida (possível senha no texto)", propertyId);
+    return { status: "ok", lock: lock && lock.status === "ok" ? lock.text : null, gate: gate && gate.status === "ok" ? gate.text : null, ...(partial ? { partial: true as const } : {}) };
   } catch {
     /* silent — falha fechada: nada do texto original sai desta função */
     return { status: "withheld", reason: "read_failed" };

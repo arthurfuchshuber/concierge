@@ -612,7 +612,7 @@ export const DECISION_FORMAT_SPEC = `Responda APENAS com um objeto JSON com exat
  "groundedOn": [ids das fontes do contexto usadas, exatamente como aparecem no contexto],
  "missingInformation": [string],
  "capabilityNeeds": [{"capability": ${q(CAPABILITY_IDS)}, "reason": string}],
- "credentialIntent": "none"|"would_deliver" (com "would_deliver", escreva ${CREDENTIAL_MARKER} uma única vez no ponto da resposta; nunca escreva códigos ou senhas),
+ "credentialIntent": "none"|"would_deliver" (com "would_deliver", escreva ${CREDENTIAL_MARKER} uma única vez, no ponto exato da frase; nunca escreva códigos ou senhas),
  "commitments": [string] (todo compromisso, promessa de ação ou exceção que a resposta assumir; um por item),
  "shouldReply": boolean (false = não responder; só quando não houver pergunta, pedido, problema, emergência, alteração ou ação necessária; com false, use "strategy": "silence" e "reply": ""),
  "intents": [${q(INTENT_CATEGORIES)}] (de 1 a ${DECISION_LIMITS.intentsMaxItems}, sem repetir: o que o hóspede faz na mensagem atual; informational_query = pede uma informação; acknowledgment = agradece, confirma ou concorda sem pedir nada; other = conta algo sobre si ou a viagem sem pedir nada),
