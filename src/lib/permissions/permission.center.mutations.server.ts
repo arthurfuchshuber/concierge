@@ -234,6 +234,16 @@ export async function setCenterUserStatus(
   await assertSameTenant(ctx.tenantId, input.targetUserId);
 
   const client = await db();
+  if (input.status === "active") {
+    // Reativar exige plano vigente (a gravação abaixo usa a chave de serviço, que o gatilho do banco não confere).
+    const { planAllowsTeamAccess, MSG_REACTIVATE_NEEDS_PLAN } = await import("./team-plan");
+    const { data: plans, error: planError } = await client
+      .from("subscriptions")
+      .select("status, current_period_end, trial_ends_at, created_at")
+      .eq("user_id", ctx.tenantId);
+    if (planError) throw new Error(ACCESS_CHANGE_FAILED);
+    if (!((plans ?? []) as never[]).some((p) => planAllowsTeamAccess(p))) throw new Error(MSG_REACTIVATE_NEEDS_PLAN);
+  }
   const { error } = await client
     .from("account_members")
     .update({ status: input.status } as never)
