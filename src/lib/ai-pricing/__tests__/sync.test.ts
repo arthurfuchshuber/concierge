@@ -21,7 +21,8 @@ import { FLASH_DATED, googleMarkdown, openAiMarkdown } from "./fixtures";
 const GOOGLE = PRICE_SOURCES[0]!;
 const OPENAI = PRICE_SOURCES[1]!;
 const FLASH = GOOGLE.targets[0]!;
-const EMBED = GOOGLE.targets[1]!;
+const HELIUM = GOOGLE.targets.find((t) => t.modelId === "google/gemini-helium")!;
+const EMBED = GOOGLE.targets.find((t) => t.modelId === "google/gemini-embedding-2")!;
 const ASTRA = OPENAI.targets[0]!;
 const NOW = Date.parse("2026-11-30T10:00:00Z");
 const NEXT = "2026-11-30.2";
@@ -79,6 +80,18 @@ describe("leitura da página do Google", () => {
     expect(rates(observeGoogleTarget(googleMarkdown(), EMBED))).toEqual([
       { rateCategory: "input", price: "0.2", validFrom: null, validTo: null },
     ]);
+  });
+
+  it("lê o Helium nos dois leiautes: o aviso fixo de cache implícito é ignorado, outra frase é recusada", () => {
+    const esperado = [
+      { rateCategory: "input", price: "1.5", validFrom: null, validTo: null },
+      { rateCategory: "output", price: "7.5", validFrom: null, validTo: null },
+      { rateCategory: "cache_read", price: "0.075", validFrom: null, validTo: null },
+    ];
+    expect(rates(observeGoogleTarget(googleMarkdown(), HELIUM))).toEqual(esperado);
+    expect(rates(observeGoogleTarget(googleMarkdown(FLASH_DATED, { layout: "markdoc" }), HELIUM))).toEqual(esperado);
+    const outra = googleMarkdown().replace("Implicit caching only (explicit caching is not supported).", "Double price on weekends.");
+    expect(failure(observeGoogleTarget(outra, HELIUM))).toBe("unparseable_price");
   });
 
   it("lê os dois leiautes da página (HTML, desde 15/12, e Markdoc, o antigo) com o mesmo resultado", () => {

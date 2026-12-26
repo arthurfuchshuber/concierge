@@ -12,6 +12,7 @@
  *  7. monta o contexto autorizado.
  * Qualquer falha ao comprovar = sem credenciais.
  */
+import { liveStateApplies, NO_LIVE_RECORD, withoutPreparation, type PropertyLiveState } from "@/lib/property-live-state";
 import type {
   AccessPolicyResult,
   CredentialPolicyInput,
@@ -47,6 +48,7 @@ import {
   type AccessMethodResolution,
 } from "@/lib/guest-ai/data/credentials.server";
 import { fetchPropertyComplex } from "@/lib/guest-ai/data/property-complex.server";
+import { loadSamePlace } from "@/lib/guest-ai/data/same-place.server";
 import { fetchGuestReservationLinks } from "@/lib/guest-ai/data/guest-reservations.server";
 import { fetchReservationAlteration } from "@/lib/guest-ai/data/reservation-alteration.server";
 import { fetchFeeAuthorization, type FeeAuthorization } from "@/lib/guest-ai/data/fee-facts.server";
@@ -105,6 +107,8 @@ export interface BuilderDeps {
   fetchStayIncidentCount?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<number | null>;
   /** M7.5.36: última limpeza com baixa e se houve outra estadia depois; `null` = sem fato. */
   fetchPropertyCareFacts?: (turn: ValidatedTurn, db: GuestAiDb, when: { nowIso: string; timezone: string | null }) => Promise<import("@/lib/guest-ai/data/property-care-facts.server").PropertyCareFacts | null>;
+  /** M7.5.54: situação do imóvel na estadia (preparo antes da entrada, reparos pendentes). */
+  fetchPropertyLiveState?: (turn: ValidatedTurn, db: GuestAiDb, when: { nowIso: string; timezone: string | null; entryDay: string }) => Promise<import("@/lib/property-live-state").PropertyLiveState | null>;
   /** Teste: liga a leitura dos problemas transferidos (padrão: `PROBLEM_CASES_READ`). */
   readProblemCases?: boolean;
   fetchAccessMethod?: (turn: ValidatedTurn, deps: { db: GuestAiDb }) => Promise<AccessMethod>;
@@ -383,6 +387,27 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       careFacts = null;
     }
   }
+  // M7.5.54: o que o sistema registra agora sobre o imóvel desta estadia.
+  let propertyLiveState: PropertyLiveState | null = null;
+  if (
+    turn.reservationId && state.checkInDate && (phase === "pre_stay" || phase === "in_stay") &&
+    liveStateApplies({ today, entryDay: state.checkInDate, exitDay: state.checkOutDate })
+  ) {
+    const when = { nowIso, timezone, entryDay: state.checkInDate };
+    let read: PropertyLiveState | null;
+    try {
+      read = deps.fetchPropertyLiveState
+        ? await deps.fetchPropertyLiveState(turn, db, when)
+        : await (await import("@/lib/guest-ai/data/property-live-state.server")).fetchPropertyLiveState(turn, { db, ...when });
+    } catch {
+      /* silent — sem leitura, a IA sabe que não há registro */
+      read = NO_LIVE_RECORD;
+    }
+    throwIfAborted(signal);
+    // quem já entrou, ou emenda outra reserva sua, já está na casa: o preparo não é assunto desta entrada
+    const alreadyInside = state.entryRecorded || (calendar.status === "available" && !!calendar.stay?.consecutiveOwn?.some((r) => r.checkout === state.checkInDate));
+    propertyLiveState = read && alreadyInside ? withoutPreparation(read) : read;
+  }
   // Decisões com a equipe (pendentes ou assumidas): assunto aberto, nunca silêncio da conversa (15/11/2026; M7.5.24).
   let decisionCases: DecisionCase[] = [];
   let problemCases: ProblemCase[] = [];
@@ -452,6 +477,8 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     // outras unidades no mesmo endereço (áreas comuns do local); falha ⇒ `null`, nunca presume
     (deps.fetchPropertyComplex ?? fetchPropertyComplex)(turn, { db }).catch(() => null),
   ]);
+  const samePlace = await loadSamePlace(db, turn.propertyId, complex, { reserved: includeAddress });
+  if (samePlace.status === "unavailable") uncertainties.push("same_place_unavailable");
   throwIfAborted(signal); // S4
   if (listing.multipleListingRows) uncertainties.push("multiple_listing_rows");
   conflicts.push(
@@ -477,12 +504,14 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       timezone,
       listingFacts: listing.facts,
       complex,
+      samePlace: samePlace.status === "available" ? samePlace.place : null,
     },
     phase,
     now: timeAnchor(nowIso, timezone),
     inquiry: state.exists ? null : inquiry,
     stayIncidents,
     careFacts,
+    ...(propertyLiveState ? { propertyLiveState } : {}),
     stay: state.exists
       ? {
           reservationId: String(state.reservationId),

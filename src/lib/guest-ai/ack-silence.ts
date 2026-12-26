@@ -317,16 +317,29 @@ export function contactResumptionHours(entries: readonly HistoryEntry[]): number
   return hours >= RESUMPTION_MIN_HOURS ? Math.floor(hours) : null;
 }
 
-const OPENING_GREETING = /^(ol[aá]|oi|bom dia|boa tarde|boa noite)(?=[\s,.!?]|$)[^.!?\n]*[.!?]*\s*/i;
-const OPENING_WELCOME = /^seja[m]? (muito )?bem[- ]vind[oa]s?(?=[\s,.!?]|$)[^.!?\n]*[.!?]*\s*/i;
+const OPENING_GREETING = /^(?:ol[aá]|oi|bom dia|boa tarde|boa noite)(?=[\s,.!?]|$)/i;
+/** Nome logo depois do cumprimento ("Oi, Lara!", "Olá Ana e Pedro,"): só com inicial maiúscula e fechado por pontuação. */
+const OPENING_NAME = /^\s*,?\s*\p{Lu}[\p{L}'’-]*(?:\s+(?:(?:e|de|da|do|dos|das)\s+)?\p{Lu}[\p{L}'’-]*){0,3}(?=\s*(?:[,.!?\n]|$))/u;
+const OPENING_COURTESY = /^\s*,?\s*tudo (?:bem|bom|certo)(?: (?:com (?:voc[eê]s?)|por a[ií]))?\s*\?/i;
+const OPENING_WELCOME = /^sejam? (?:muito )?bem[- ]vind[oa]s?(?:\s+(?:de volta|novamente))?/i;
+const SINGLE_LOWERCASE = /^\s*,\s*\p{Ll}[\p{L}'’-]*\s*[.!?]/u;
 
-/** Tira o cumprimento de abertura de uma resposta (só a abertura; o resto fica intacto). Sem resto ⇒ texto original. */
+/**
+ * Tira SÓ o cumprimento de abertura (saudação, nome, "tudo bem?", boas-vindas). O que vem na mesma frase é conteúdo e fica:
+ * "Olá, Ana, o check-out é até as 11h" ⇒ "O check-out é até as 11h" (M7.5.53; antes a frase inteira sumia). Na dúvida
+ * sobre onde o cumprimento termina, nada sai. Sem resto ⇒ texto original.
+ */
 export function stripOpeningGreeting(text: string): string {
   let t = text.trimStart();
   for (let k = 0; k < 3; k++) {
     const m = t.match(OPENING_GREETING) ?? t.match(OPENING_WELCOME);
     if (!m) break;
-    t = t.slice(m[0].length).trimStart();
+    let rest = t.slice(m[0].length);
+    rest = rest.slice(rest.match(OPENING_NAME)?.[0].length ?? 0);
+    rest = rest.slice(rest.match(OPENING_COURTESY)?.[0].length ?? 0);
+    if (rest && !/^\s*[,.!?\n]/.test(rest) && !/\?$/.test(t.slice(0, t.length - rest.length))) break;
+    if (SINGLE_LOWERCASE.test(rest)) break;
+    t = rest.replace(/^[\s,.!?]+/, "");
   }
   if (!t) return text;
   return t.charAt(0).toUpperCase() + t.slice(1);

@@ -48,6 +48,8 @@ import { defaultShowInCleaning, type TaskCategory, type TaskPriority } from "@/l
 import { propertyInScope } from "./scope";
 import { canMarkNoShow, noShowDenied } from "./capabilities.server";
 import { LEAD_TIME_HOURS } from "@/lib/listing-writeback";
+import { liveStateApplies, situationFacts } from "@/lib/property-live-state";
+import { loadPropertyLiveStates } from "@/lib/property-live-state.server";
 import { leadTimeLabel } from "@/lib/playbook-listing-fields";
 
 type AnyClient = { from: (t: string) => any };
@@ -153,6 +155,20 @@ function horaPrevista(
   if (informado) return { hora: informado, origem: "informado" };
   if (r.standardTime) return { hora: r.standardTime, origem: "padrao" };
   return { hora: null, origem: "desconhecido" };
+}
+
+/** M7.5.54: o mesmo estado do imóvel que a IA do hóspede lê, só para chegadas próximas e ainda sem entrada. */
+async function liveStatesOf(
+  db: AnyClient,
+  rows: ReadonlyArray<{ reservationId: string | null; propertyId: string; date: string; guestCheckout: string | null; status: string }>,
+) {
+  // o quadro de chegadas trabalha no horário de Brasília; o estado acompanha a mesma referência
+  const timezone = "America/Sao_Paulo";
+  const today = todayISO(timezone);
+  const items = rows
+    .filter((r) => r.status !== "done" && liveStateApplies({ today, entryDay: r.date, exitDay: r.guestCheckout }))
+    .flatMap((r) => (r.reservationId ? [{ reservationId: r.reservationId, propertyId: r.propertyId, entryDay: r.date, timezone }] : []));
+  return loadPropertyLiveStates(db, items, new Date().toISOString());
 }
 
 export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
@@ -347,7 +363,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     {
       name: "agenda",
       description:
-        "Chegadas (check-in) ou saídas/limpezas (check-out) do período. Use para perguntas como 'quantas limpezas tenho amanhã' ou 'quem chega hoje'. Cada item traz `horario` e `horarioOrigem`: 'informado' quando alguém de fato definiu aquele horário, 'padrao' quando é apenas o horário padrão do imóvel e ninguém informou nada.",
+        "Chegadas (check-in) ou saídas/limpezas (check-out) do período. Use para perguntas como 'quantas limpezas tenho amanhã' ou 'quem chega hoje'. Cada item traz `horario` e `horarioOrigem`: 'informado' quando alguém de fato definiu aquele horário, 'padrao' quando é apenas o horário padrão do imóvel e ninguém informou nada. Nas chegadas de hoje e de amanhã ainda sem entrada, `situacao` traz o que o sistema registra agora sobre o imóvel (preparo, reparos pendentes), cada fato com `limiteDoRegistro`: o que ele não prova.",
       parameters: schema(
         {
           tipo: { type: "string", enum: ["chegadas", "saidas"] },
@@ -364,9 +380,12 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           range,
           propIds: ctx.propertyIds,
         });
+        const shown = rows.slice(0, 40);
+        const live = kind === "checkin" ? await liveStatesOf(db, shown) : new Map<string, never>();
         return {
           total: rows.length,
-          itens: rows.slice(0, 40).map((r) => {
+          itens: shown.map((r) => {
+            const state = r.reservationId ? live.get(r.reservationId) : undefined;
             const h = horaPrevista(r, kind as "checkin" | "checkout");
             return {
               imovel: r.propertyName,
@@ -378,6 +397,11 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
               status: r.status,
               logId: realLogId(r.logId),
               reservationId: r.reservationId,
+              ...(state
+                ? {
+                    situacao: situationFacts(state).map((f) => ({ sobre: f.about, registro: f.known, desde: f.since, limiteDoRegistro: f.limits })),
+                  }
+                : {}),
             };
           }),
         };

@@ -301,7 +301,7 @@ export function accessModeText(p: Record<string, unknown>): string {
   return "";
 }
 
-function faqAudience(question: string): Audience {
+export function faqAudience(question: string): Audience {
   return /check|endere[cç]o|senha|c[oó]digo|wi-?fi|port[aã]o|entrada|sa[ií]da|chave/i.test(question) ? "G" : "P";
 }
 

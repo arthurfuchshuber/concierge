@@ -22,6 +22,8 @@ const RAW = "permission denied for table secret_internal_table (SQLSTATE 42P01) 
 // banco falso encadeável com erro injetável por tabela
 function fakeDb(tables: Record<string, Row[]>, fail: Record<string, Fail> = {}) {
   return {
+    rpc: (fn: string) =>
+      Promise.resolve(fail[fn] ? { data: null, error: fail[fn] } : { data: tables[fn] ?? [], error: null }),
     from(t: string) {
       let rows = [...(tables[t] ?? [])];
       const result = () => (fail[t] ? { data: null, error: fail[t] } : { data: rows, error: null });
@@ -366,6 +368,36 @@ describe("conciliação financeira: livro-caixa ilegível não some em silêncio
     );
     expect(r.avisos).toEqual(["não consegui ler o livro-caixa: despesas não incluídas"]);
     expect(r.fechaSemDiscrepancia).toBe(false);
+  });
+
+  it("casa com anúncio gêmeo: cada anúncio com o faturamento dele; sem essa leitura, avisa que está somado", async () => {
+    const duas = [reservas[0]!, { ...reservas[0]!, id: "r2", amount: 200, host_net_payout: 180 }];
+    const args = { propertyId: "p1", de: "2026-12-01", ate: "2026-12-31", taxaGestaoPct: 0 };
+    const l = { property_id: "p1", is_twin: false };
+    const r = await runRo(
+      ctx({
+        property_reservations: duas,
+        reservation_listings: [
+          { ...l, reservation_id: "r1", listing_id: "1", listing_title: "Casa Principal" },
+          { ...l, reservation_id: "r2", listing_id: "9", listing_title: "Casa Gêmea", is_twin: true },
+        ],
+      }),
+      "conciliar_financeiro_imovel",
+      args,
+    );
+    expect(r.porAnuncio).toMatchObject([
+      { anuncio: "Casa Principal", gemeo: false, receitaBruta: 500 },
+      { anuncio: "Casa Gêmea", gemeo: true, receitaBruta: 200 },
+    ]);
+    expect(r.totais).toMatchObject({ faturamentoBruto: 700 });
+    const semLeitura = await runRo(
+      ctx({ property_reservations: duas }, { reservation_listings: { message: RAW } }),
+      "conciliar_financeiro_imovel",
+      args,
+    );
+    expect(semLeitura).not.toHaveProperty("porAnuncio");
+    expect(semLeitura.avisos).toEqual([expect.stringContaining("não consegui separar por anúncio")]);
+    expect(JSON.stringify(semLeitura)).not.toContain("secret_internal_table");
   });
 
   it("falha nas reservas devolve falha_leitura do contrato", async () => {

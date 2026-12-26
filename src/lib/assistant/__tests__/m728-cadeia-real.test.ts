@@ -348,15 +348,17 @@ const COMPARAR = {
 };
 
 describe.each([
-  ["laço antigo", ""],
-  ["fundação comum com roteador", "on"],
-])("7.2.8 · cadeia real · %s", (_nome, chave) => {
+  ["laço antigo", "", ""],
+  ["fundação comum com roteador", "on", ""],
+  ["base elástica (cada modelo decide)", "on", "on"],
+])("7.2.8 · cadeia real · %s", (_nome, chave, elastica) => {
   beforeEach(() => {
     vi.stubEnv("LOVABLE_API_KEY", "teste");
     vi.stubEnv("SUPABASE_URL", "http://banco.teste");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "chave-de-teste");
     vi.stubEnv("ASSISTANT_AI_CORE", chave);
     vi.stubEnv("ASSISTANT_AI_ROUTER", chave);
+    vi.stubEnv("ASSISTANT_AI_ELASTIC", elastica);
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     h.scripts.clear();
