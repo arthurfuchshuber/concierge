@@ -1332,6 +1332,9 @@ export const listPendingCancellations = createServerFn({ method: "GET" })
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runListPendingCancellations = createServerOnlyFn(async (_data: undefined, context: ScreenContext) => {
     const { supabase, userId } = context;
+    // Segurança (26/12/2026): a janela de revisão exige escrita em Cadastros; o servidor confere o mesmo.
+    const { enforce } = await import("@/lib/permissions/permission.enforce.server");
+    await enforce(userId, "stakeholders.write", {});
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
     const accountId = await resolveAuthorizedAccountOwnerId(supabase, userId);
     await promoteDueStages(supabase, accountId);

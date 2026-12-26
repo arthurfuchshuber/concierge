@@ -1123,6 +1123,27 @@ export const runDeleteReservationRecord = createServerOnlyFn(async (data: Return
       .select(RECORD_RESTORE_COLUMNS)
       .in("id", wanted);
     const existing = (found ?? []) as RemovedRecord[];
+    // Segurança (26/12/2026): foto de limpeza de OUTRA pessoa só sai por quem pode editar a operação
+    // (mesma regra de quem anexa, `attachCleaningRecord`). Quem enviou a própria foto continua podendo removê-la.
+    const guarded = Array.from(
+      new Set(
+        existing
+          .filter((r) => r.card_mode === "cleaning" && r.created_by !== context.userId)
+          .map((r) => r.property_id),
+      ),
+    );
+    if (guarded.length > 0) {
+      const { data: owners } = await supabase.from("properties").select("id, owner_id").in("id", guarded);
+      const ownerByProp = new Map(
+        ((owners ?? []) as Array<{ id: string; owner_id: string | null }>).map((p) => [p.id, p.owner_id]),
+      );
+      const { requireMemberPermission } = await import("./member-permissions.server");
+      for (const propertyId of guarded) {
+        const ownerId = ownerByProp.get(propertyId);
+        if (!ownerId) throw new Error("Sem permissão para esta ação.");
+        await requireMemberPermission(context.supabase as never, context.userId, ownerId, "operation_edit");
+      }
+    }
     if (existing.length === 0) {
       return {
         ok: true,
