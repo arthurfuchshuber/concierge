@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T15:50:20.063Z";
+export const GENERATED_AT = "2026-12-26T15:54:17.000Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2076,15 +2076,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "95f472ef363642154125a4ba1a8bc5aa"
   },
   {
-    "doc_key": "rule:COMMERCIAL_QUESTION",
-    "kind": "rule",
-    "title": "Regra — COMMERCIAL_QUESTION",
-    "content": "Pergunta comercial ou de disponibilidade (datas, vaga, valor, reserva, mínimo de noites): numa falha técnica NÃO\nrecebe o aviso de contingência (soa como SAC e não responde nada a quem quer reservar). Vai só para a equipe,\n(diretiva de 12/11/2026, caso Tais; urgência: ver `CONTINGENCY_URGENCY`).",
-    "source_path": "src/lib/guest-ai/slot.server.ts",
-    "audience": [],
-    "content_hash": "f918ce756ecc0fb0d708e312a8156050"
-  },
-  {
     "doc_key": "rule:COMMITMENT_AUTHORIZATION",
     "kind": "rule",
     "title": "Regra — COMMITMENT_AUTHORIZATION",
@@ -2218,6 +2209,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/slot.server.ts",
     "audience": [],
     "content_hash": "2172b16dd19b7f3de4c16dfb323a3613"
+  },
+  {
+    "doc_key": "rule:contingencyReason",
+    "kind": "rule",
+    "title": "Regra — contingencyReason",
+    "content": "M7.5.42b (26/12/2026): motivo neutro e factual. Quem lê só precisa saber que a IA não respondeu e por quê; o assunto\nda pergunta a equipe lê na mensagem. Nenhuma palavra do hóspede classifica o assunto (a IA não declarou nenhum).",
+    "source_path": "src/lib/guest-ai/contingency.ts",
+    "audience": [],
+    "content_hash": "c70a2de2bc80025205b39c9cb29ca625"
   },
   {
     "doc_key": "rule:ContractActions",
@@ -13531,6 +13531,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/handoff-stay.ts",
     "audience": [],
     "content_hash": "e2000eeb6cae1531cc3302f8fc14ddc3"
+  },
+  {
+    "doc_key": "rule:src/lib/handoff-unanswered-count.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em handoff-unanswered-count.server.ts",
+    "content": "PEDIDO À EQUIPE SEM RETORNO (M7.5.27, etapa 2, 26/12/2026): só CONTA, não avisa ninguém.\n\nO vigia considera respondida a conversa cuja última fala é da IA, mesmo quando ela só disse que a equipe retornaria.\nAqui, com os mesmos prazos do vigia (`planWatchdog`), fica um evento por encaminhamento e por prazo vencido, para o\ntitular saber quantos avisos a etapa 3 criaria. Sem push, sem mudar a conversa, sem fala ao hóspede.\n\nA prova é o turno da própria última fala: a última mensagem visível é da IA, o turno da mensagem do hóspede que ela\nrespondeu pediu a equipe e nenhuma decisão humana foi tomada depois dele. Isso prova o pedido, não o que a IA prometeu\nao hóspede. Sem turno, conta à parte (`turn_missing`); vale o primeiro registro, mesmo que o turno apareça depois.\nLeitura com falha não conta: só vai ao log. O evento guarda ids e situações, nunca texto. Nunca lança.",
+    "source_path": "src/lib/handoff-unanswered-count.server.ts",
+    "audience": [],
+    "content_hash": "8986ead3ef691b1e10e92a0f719e45ee"
   },
   {
     "doc_key": "rule:src/lib/host-milestone/host-milestone.server.ts:0",
