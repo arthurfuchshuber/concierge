@@ -1698,9 +1698,10 @@ export const GENERATION_TRACE_MAX_MS = 1_500;
 export async function defaultRecordTrace(row: GenerationTrace): Promise<void> {
   const rpc = await getGuestAiTurnRpc();
   // M8: código da versão (roteiro, contrato, modelo, chaves) no rastro; o significado dele é gravado à parte, uma vez.
-  const version = await guestAiVersion();
-  const dictionary = import("@/lib/guest-ai-version.server").then((m) => m.recordGuestAiVersion(version)).catch(() => undefined);
-  const { error } = await rpc.call("guest_ai_record_trace", { p_trace: withVersionMark(row, version) });
+  // Falhou o cálculo ⇒ o rastro sai como antes, sem a marca: a medição nunca custa o registro do turno.
+  const version = await guestAiVersion().catch(() => null);
+  const dictionary = version && import("@/lib/guest-ai-version.server").then((m) => m.recordGuestAiVersion(version)).catch(() => undefined);
+  const { error } = await rpc.call("guest_ai_record_trace", { p_trace: version ? withVersionMark(row, version) : row });
   if (error) throw new Error("trace_record_failed");
   await dictionary;
 }

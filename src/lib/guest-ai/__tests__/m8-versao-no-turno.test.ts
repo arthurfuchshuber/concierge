@@ -86,4 +86,13 @@ describe("M8 · dicionário das versões", () => {
     expect(st.rpc).toHaveBeenCalledWith("guest_ai_record_trace", { p_trace: { ...row, blocked_detail: `versao:${(await guestAiVersion()).code}, geracao:dev` } });
     expect(st.insert).toHaveBeenCalledTimes(1);
   });
+
+  it("cálculo da versão falhou: o rastro é gravado como antes, sem marca e sem dicionário", async () => {
+    st.rpc.mockReset().mockResolvedValue({ error: null });
+    vi.spyOn(globalThis.crypto.subtle, "digest").mockRejectedValue(new Error("indisponível"));
+    const { defaultRecordTrace } = await import("@/lib/guest-ai/turn/generate.server");
+    await defaultRecordTrace({ ...row, blocked_detail: "marca_antiga" });
+    expect(st.rpc).toHaveBeenCalledWith("guest_ai_record_trace", { p_trace: { ...row, blocked_detail: "marca_antiga" } });
+    expect(st.insert).not.toHaveBeenCalled();
+  });
 });
