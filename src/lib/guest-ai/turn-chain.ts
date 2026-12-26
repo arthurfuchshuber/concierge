@@ -21,9 +21,10 @@
  * transforma uma recusa em autorização para outra ação.
  */
 import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
-import { onlyConductBlocked, type ConductBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
+import { isConductBlock, onlyConductBlocked, reviewedBlocks, type ConductBlock, type Suspicion, type SuspicionBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
 import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
 import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
+import { declaredOther } from "@/lib/guest-ai/validation/name-claims";
 import { checkStayClaims } from "@/lib/guest-ai/validation/stay-claims";
 import type { CityEventsLoad } from "./data/city-events.server";
 import type { LivingDocumentLoad } from "./learning/learning";
@@ -94,6 +95,7 @@ import { resolveSenderIdentity, type SenderIdentity, type SenderIdentitySource }
 import { evaluateTeamTopic, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
 import { deriveHumanPause, type HumanPauseSource, type HumanPauseState } from "@/lib/guest-ai/policy/human-pause";
 import {
+  checkRequestedEarlyCheckin,
   checkRequestedLateCheckout,
   evaluateStayAuthorizations,
   unavailableStayAuthorizations,
@@ -304,6 +306,8 @@ export interface ChainSecurityChecks {
   stayCleared?: string[];
   /** M7.5.48: condução apontada pela leitura por palavra que não segurou a resposta. Só códigos. */
   conductWarnings?: ConductBlock[];
+  /** M7.5.53: suspeita de palavra que a IA releu, avisada, e manteve. Só códigos. */
+  wordWarnings?: SuspicionBlock[];
   /** M7.5.40: intenção `formal_change_request` sem tipo de pedido retirada numa consulta sem reserva. */
   formalIntentDropped?: boolean;
   /** M7.5.35: marco retirado da decisão porque o registro dele não se sustentava; a resposta seguiu e nada foi baixado. */
@@ -421,6 +425,8 @@ export type ChainOutcome =
        * em autoridade e fato, com as ações e marcos DELA. O turno a entrega se a releitura não der outra. Só em memória.
        */
       conductReserve?: DeliverableOutcome;
+      /** M7.5.53: suspeitas de palavra desta tentativa, só em memória, para reconhecer a mesma na próxima. */
+      suspicions?: Suspicion[];
     } & NotSent)
   | ({ kind: "technical_error"; stage: ChainStageId; code: ChainTechnicalCode; audit: ChainAudit } & NotSent);
 
@@ -510,7 +516,7 @@ export interface ChainInput {
    */
   credentialDecision?: boolean;
   /**
-   * M7.5.20 (parte 2) — chave `GUEST_AI_STAY_CLAIMS` CAPTURADA UMA VEZ POR TURNO. Ligada, a nova tentativa que segue uma
+   * M7.5.20 (parte 2) — chave `GUEST_AI_STAY_CLAIMS` CAPTURADA UMA VEZ POR TURNO (ligada por padrão, M7.5.57). Ligada, a nova tentativa que segue uma
    * acusação de noite ocupada pede `stayClaims` e o código confere no calendário. Desligada ou ausente ⇒ nada muda.
    */
   stayClaims?: boolean;
@@ -519,6 +525,8 @@ export interface ChainInput {
    * segue. Ausente ou `false` ⇒ ele ainda pede a releitura.
    */
   conductAsWarning?: boolean;
+  /** M7.5.53: suspeitas de palavra que a IA já recebeu de volta neste turno (tipo e dados, nunca o texto). */
+  reviewedSuspicions?: readonly Suspicion[];
 }
 
 const TRACE = /^[\w.:-]{1,80}$/;
@@ -794,6 +802,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       batch: checks.batch ? { ...checks.batch } : null,
       ...(checks.stayCleared?.length ? { stayCleared: [...checks.stayCleared] } : {}),
       ...(checks.conductWarnings?.length ? { conductWarnings: [...checks.conductWarnings] } : {}),
+      ...(checks.wordWarnings?.length ? { wordWarnings: [...checks.wordWarnings] } : {}),
       contextFit: checks.contextFit ? { ...checks.contextFit, dropped: [...checks.contextFit.dropped] } : null,
       senderIdentity: checks.senderIdentity ? { ...checks.senderIdentity } : null,
       promisedTimes: checks.promisedTimes.map((p) => ({ ...p })),
@@ -952,7 +961,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         stayAuthorizations = unavailableStayAuthorizations();
       }
       checks.stayAuthorizations = {
-        earlyCheckin: stayAuthorizations.earlyCheckin.reason,
+        earlyCheckin: stayAuthorizations.earlyCheckin.status === "authorized" ? "authorized" : stayAuthorizations.earlyCheckin.reason,
         lateCheckout: stayAuthorizations.lateCheckout.status === "authorized" ? "authorized" : stayAuthorizations.lateCheckout.reason,
       };
     }
@@ -1053,6 +1062,8 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     // M7.5.20 (parte 2): só depois de uma acusação de noite ocupada neste turno, e só com calendário para conferir
     const stayClaimsOn =
       input.stayClaims === true && ctx.guest.calendar?.status === "available" && /\btext_calendar_collision\b/.test(input.retryNote ?? "");
+    // M7.5.60 (etapa 2): um nome próprio foi lido como acomodação neste turno ⇒ a IA declara o que cada nome é
+    const nameClaimsOn = (input.reviewedSuspicions ?? []).some((x) => x.object === "acomodacao");
 
     // 5 + 6) Guard e composição (o composer aplica a política §6.1 a cada texto livre)
     if (!timedGuard) return refuse("guard", "guard_missing");
@@ -1075,6 +1086,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           retryNote: input.retryNote ?? null,
           ...(pendingEntries ? { pendingReplyRefs: pendingEntries.map((x) => x.ref) } : {}),
           ...(stayClaimsOn ? { stayClaims: true } : {}),
+          ...(nameClaimsOn ? { nameClaims: true } : {}),
           ...(unitHandles
             ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }
             : {}),
@@ -1118,7 +1130,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 
     // 8) Parser (contrato exigido = o que o prompt pediu)
     const parsed = timeIt("parse", () =>
-      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION, ...(pendingEntries ? { pendingReply: true } : {}), ...(stayClaimsOn ? { stayClaims: true } : {}) }),
+      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION, ...(pendingEntries ? { pendingReply: true } : {}), ...(stayClaimsOn ? { stayClaims: true } : {}), ...(nameClaimsOn ? { nameClaims: true } : {}) }),
     );
     if (!parsed.ok) return refuse("parse", `parse_${parsed.error.code}`);
     decisionVersion = parsed.version;
@@ -1319,6 +1331,21 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       return technical("semantic_validation", "validator_exception");
     }
     if (!isSemanticReport(semantic)) return refuse("semantic_validation", "semantic_validator_invalid", situation);
+    // M7.5.53: suspeita de palavra que voltou para a IA neste turno e ela manteve ⇒ vale o
+    // que ela entendeu, com aviso no rastro. Só quando nada de autoridade ou fato foi acusado junto.
+    // A frase pode vir com outra redação; tipo ou dado (data, noite, horário) que ela ainda não releu é suspeita nova.
+    const suspicions = semantic.text?.suspicions ?? [];
+    const reviewed = input.reviewedSuspicions ?? [];
+    // Nome lido como acomodação só fica se ela declarou que é outra coisa (M7.5.60, etapa 2); acomodação precisa de prova.
+    const { reply, nameClaims } = decision;
+    const namesOk = suspicions.every((s) => s.object !== "acomodacao" || s.facts.every((form) => declaredOther(form, reply, nameClaims)));
+    const suspicion = reviewedBlocks(semantic.text?.wordOnly ?? [], suspicions, reviewed).filter((b) => b !== "text_unit_unverified" || namesOk);
+    if (suspicion.length > 0 && semantic.blocks.every((b) => (suspicion as string[]).includes(b) || isConductBlock(b))) {
+      checks.wordWarnings = suspicion;
+      const rest = semantic.blocks.filter((b) => !(suspicion as string[]).includes(b));
+      semantic = { ...semantic, blocks: rest, verdict: rest.length ? semantic.verdict : "pass" } satisfies SemanticReport;
+    }
+    if (!isSemanticReport(semantic)) return refuse("semantic_validation", "semantic_validator_invalid", situation);
     semanticBlocks = [...semantic.blocks];
     const stayCal = ctx.guest.calendar;
     const stayCheck =
@@ -1328,15 +1355,17 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     checks.text = semantic.text ? { language: semantic.text.language, detectedKinds: [...semantic.text.detectedKinds], undeclaredKinds: [...semantic.text.undeclaredKinds] } : null;
     checks.promisedTimes = (decision.promisedTimes ?? []).map((pt) => {
       const a = pt.kind === "late_checkout" ? stayAuthorizations?.lateCheckout : stayAuthorizations?.earlyCheckin;
-      const ok =
-        pt.kind === "late_checkout" &&
-        checkRequestedLateCheckout({
-          requested: { date: pt.date, time: pt.time, timezone: pt.timezone },
-          authorization: a,
-          turn: { reservationId: ctx.guest.stay?.reservationId ?? null, propertyId: ctx.guest.property.id },
-          propertyTimezone: ctx.guest.property.timezone,
-          officialCheckoutAt: ctx.guest.stay?.checkOutAt ?? null,
-        }).status === "within_authorized";
+      const asked = {
+        requested: { date: pt.date, time: pt.time, timezone: pt.timezone },
+        authorization: a,
+        turn: { reservationId: ctx.guest.stay?.reservationId ?? null, propertyId: ctx.guest.property.id },
+        propertyTimezone: ctx.guest.property.timezone,
+      };
+      const check =
+        pt.kind === "late_checkout"
+          ? checkRequestedLateCheckout({ ...asked, officialCheckoutAt: ctx.guest.stay?.checkOutAt ?? null })
+          : checkRequestedEarlyCheckin({ ...asked, officialCheckinAt: ctx.guest.stay?.checkInAt ?? null });
+      const ok = check.status === "within_authorized";
       return { kind: pt.kind, result: ok ? "valid" : "invalid_commitment_time", authorizationSource: a && a.status === "authorized" ? a.source : null };
     });
     if (checks.units) checks.units.check = semantic.units ? { ...semantic.units } : null;
@@ -1366,6 +1395,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       return {
         ...refuse("semantic_validation", "semantic_block", situation),
         blocked: unitBlocked ? { ...draft, reply: null } : draft,
+        ...(suspicions.length ? { suspicions } : {}),
         ...(rejected.length ? { unitRejected: rejected.slice(0, 12) } : {}),
         ...(collisionNights.length ? { collisionNights: collisionNights.slice(0, 6) } : {}),
       };
@@ -1563,7 +1593,13 @@ function chainUnitRegistryInput(
     const aptRow = pDos.entries.find((e) => e.id === PRIMARY_APARTMENT_ENTRY);
     primaryApartmentNumber = aptRow ? apartmentFromDossierRow(aptRow.value) : null;
   }
+  // M7.5.60: o que o Dossiê do próprio imóvel diz, só das linhas que foram ao prompt final
+  const sourceTexts =
+    pRef && pDos && pDos.propertyId === turn.propertyId && pDos.tenantId === turn.tenantId
+      ? pDos.entries.filter((e) => sourceIds?.has(`dos:${pRef.ref}:${e.id}`)).map((e) => e.value)
+      : [];
   const input: BuildUnitRegistryInput = {
+    sourceTexts,
     primaryListing,
     primaryApartmentNumber,
     tenantId: turn.tenantId,

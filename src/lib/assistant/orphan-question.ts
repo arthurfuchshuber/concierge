@@ -21,6 +21,8 @@ export function orphanState(
   askInFlight: boolean,
 ): OrphanState {
   if (askInFlight || !last || last.role !== "user") return { kind: "none" };
+  // O servidor viu o turno dar sinal há pouco: ainda está respondendo, mesmo que já tenha passado o prazo acima.
+  if (last.turnStatus === "running") return { kind: "waiting", msLeft: 5_000 };
   const sentAt = Date.parse(last.createdAt);
   if (!Number.isFinite(sentAt)) return { kind: "interrupted", message: last };
   const age = now - sentAt;

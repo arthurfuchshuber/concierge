@@ -16,7 +16,7 @@
  * Logs só com códigos fechados — nunca texto do hóspede ou do modelo.
  */
 import type { HistoryResult } from "@/lib/guest-ai/history";
-import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
+import type { GuestEta, ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import { NO_AI_HANDOFF_REASON } from "@/lib/guest-ai/slot.server";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
 import { getGuestAiOpsRpc, type GuestAiOpsRpc } from "@/lib/guest-ai/data/client.server";
@@ -35,7 +35,9 @@ import {
   type AccessSetupRefusal,
   type AccessSetupTask,
 } from "./access-setup";
-import { evaluateOpsSignals, type OpsHistoryEntry } from "./policy";
+import { addDaysIso } from "../policy/wall-clock";
+import { quotesClockTime, timeAppearsInQuote } from "./lexical";
+import { evaluateOpsSignals, isMadrugada, quotedInCurrentTurn, signalInDoubt, type DoubtfulSignal, type OpsHistoryEntry, type OpsPolicyInput } from "./policy";
 import {
   evaluateDeferredMaintenance,
   type DeferredMaintenanceRefusal,
@@ -116,6 +118,8 @@ export interface OpsRunInput {
   phase: StayPhase;
   timezone: string | null;
   suggestionId: string | null;
+  /** Sinais já confirmados por uma segunda leitura (quem chama já leu de novo). */
+  confirmed?: OpsPolicyInput["confirmed"];
   /** Só estas ações podem ser avaliadas e executadas (M7.5.38: a leitura em silêncio só dá baixa). Ausente ⇒ todas. */
   only?: readonly OpsAction[];
 }
@@ -126,6 +130,86 @@ export interface OpsRunDeps {
   loadState?: (turn: ValidatedTurn) => Promise<OpsState>;
   rpc?: GuestAiOpsRpc;
   apply?: OpsApplyPort;
+  /** Segunda leitura da conversa quando a redação deixa dúvida (`signalInDoubt`). `null` ⇒ sem leitura, nada é gravado. */
+  reread?: (input: OpsRunInput, state: OpsState, now: Date) => Promise<ReadSignals | null>;
+}
+
+export type ReadSignals = Pick<ModelDecision, "hospitalityMilestone" | "milestoneQuote" | "guestEtas">;
+
+/** Horário que é uma conta ("em uma hora"): duas leituras independentes podem arredondar diferente. */
+const COMPUTED_TIME_TOLERANCE_MIN = 15;
+
+type Cited = { evidence: readonly string[]; quote?: string | null };
+
+/**
+ * A segunda leitura viu o MESMO que a primeira (mesmo marco, ou mesmo dia e horário previstos), apoiada na mesma fala?
+ * Precisa haver uma mensagem do turno atual citada pelas duas em que os dois trechos existam. O recorte do trecho
+ * pode ser diferente.
+ */
+export function signalConfirmed(
+  kind: DoubtfulSignal,
+  first: ReadSignals,
+  second: ReadSignals | null,
+  turn: { history: readonly OpsHistoryEntry[]; sinceMessageId?: string | null; checkinDate?: string | null },
+): boolean {
+  if (!second) return false;
+  const sameSpeech = (a: Cited, c: Cited) =>
+    a.evidence.some(
+      (id) => c.evidence.includes(id) && [a, c].every((x) => quotedInCurrentTurn(turn.history, turn.sinceMessageId, [id], x.quote)),
+    );
+  if (kind === "checkout_done") {
+    const cited = (d: ReadSignals): Cited => ({ evidence: d.hospitalityMilestone?.evidence ?? [], quote: d.milestoneQuote });
+    return second.hospitalityMilestone?.kind === "checkout_confirmed" && sameSpeech(cited(first), cited(second));
+  }
+  const card = kind === "eta_checkin" ? "checkin" : "checkout";
+  const eta = (d: ReadSignals) => (d.guestEtas ?? []).find((e) => e.card === card);
+  const a = eta(first);
+  const b = eta(second);
+  if (!a || !b || !sameSpeech(a, b)) return false;
+  // chegada de madrugada é da noite da data de entrada, também quando a leitura usou a data civil (como na política)
+  const arrival = card === "checkin";
+  const night = (e: GuestEta) =>
+    arrival && turn.checkinDate && isMadrugada(e.time) && e.date === addDaysIso(turn.checkinDate, 1) ? turn.checkinDate : e.date;
+  if (night(a) !== night(b)) return false;
+  if (a.time === b.time) return true;
+  // horário de relógio no trecho ⇒ exato; só a conta pura tem margem
+  if ([a, b].some((e) => quotesClockTime(e.quote) || timeAppearsInQuote(e.quote, e.time))) return false;
+  const min = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
+  const gap = Math.abs(min(a.time) - min(b.time));
+  // na mesma noite de entrada, 23:55 e 00:05 estão a 10 min
+  return (arrival ? Math.min(gap, 24 * 60 - gap) : gap) <= COMPUTED_TIME_TOLERANCE_MIN;
+}
+
+/** Prazo da segunda leitura: roda depois da resposta entregue, na mesma requisição. */
+const REREAD_DEADLINE_MS = 8_000;
+
+/** O leitor dos bastidores, com a conversa inteira. Se o hóspede escreveu de novo, não vale: a fala nova pode corrigir. */
+async function defaultReread(input: OpsRunInput, state: OpsState, now: Date): Promise<ReadSignals | null> {
+  const last = input.history?.status === "available" ? input.history.entries.at(-1) : undefined;
+  if (!last) return null;
+  const { readOpsSignals } = await import("@/lib/guest-ai/turn/ops-extractor.server");
+  const started = Date.now();
+  const signal = AbortSignal.timeout(REREAD_DEADLINE_MS);
+  const noon = (d: string | null | undefined) => (d ? `${d}T12:00:00Z` : null);
+  const { signals } = await readOpsSignals({
+    history: input.history,
+    sinceMessageId: input.sinceMessageId ?? null,
+    phase: input.phase,
+    timezone: input.timezone,
+    checkInAt: noon(state.reservation?.checkinDate),
+    checkOutAt: noon(state.reservation?.checkoutDate),
+    now,
+    traceId: input.suggestionId ?? input.turn.messageId,
+    cost: input.suggestionId
+      ? { origin: "guest_reply.ops_signals", turnId: input.suggestionId }
+      : { origin: "guest_reply.ops_signals", conversationId: input.turn.conversationId, messageId: input.turn.messageId },
+    remainingMs: () => Math.max(0, REREAD_DEADLINE_MS - (Date.now() - started)),
+    signal,
+  });
+  if (!signals) return null;
+  const { hasNewerGuestMessage } = await import("@/lib/guest-ai/data/newer-guest-message.server");
+  const newer = await hasNewerGuestMessage(input.turn, { signal, after: { messageId: last.messageId, at: last.at } });
+  return newer === "none" ? signals : null;
 }
 
 export type OpsRunSummary = {
@@ -180,7 +264,7 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
 
     const now = (deps.now ?? (() => new Date()))();
     const state = await (deps.loadState ?? ((t) => fetchOpsState(t)))(input.turn);
-    const evaluations = evaluateOpsSignals({
+    const policyInput: OpsPolicyInput = {
       decision: d,
       history,
       sinceMessageId: input.sinceMessageId ?? null,
@@ -192,7 +276,17 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
       cards: state.cards,
       property: state.property,
       defaultHandoffReason: NO_AI_HANDOFF_REASON,
-    }).filter((ev) => !input.only || input.only.includes(ev.action));
+      confirmed: input.confirmed ?? [],
+    };
+    const evaluate = (p: OpsPolicyInput) => evaluateOpsSignals(p).filter((ev) => !input.only || input.only.includes(ev.action));
+    let evaluations = evaluate(policyInput);
+    // M7.5.65: a redação só levanta a dúvida (saída, ou horário que é uma conta); quem resolve é uma segunda leitura da IA
+    const doubts = [...new Set(evaluations.flatMap((ev) => signalInDoubt(ev, d.guestEtas) ?? []))].filter((k) => !input.confirmed?.includes(k));
+    if (doubts.length > 0) {
+      const second = await (deps.reread ?? defaultReread)(input, state, now).catch(() => null);
+      const confirmed = doubts.filter((k) => signalConfirmed(k, d, second, { history, sinceMessageId: input.sinceMessageId ?? null, checkinDate: state.reservation?.checkinDate ?? null }));
+      if (confirmed.length > 0) evaluations = evaluate({ ...policyInput, confirmed: [...policyInput.confirmed!, ...confirmed] });
+    }
     if (evaluations.length === 0) return { status: "no_signal" };
     const rpc = deps.rpc ?? (await getGuestAiOpsRpc());
     const apply = deps.apply ?? defaultApply;

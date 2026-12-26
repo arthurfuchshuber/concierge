@@ -297,6 +297,10 @@ export type AssistantMessage = {
    * `interrupted` = passou do prazo sem gravar o fim (processo encerrado). Lido, nunca gravado.
    */
   turnStatus?: "running" | "interrupted";
+  /** Ações preparadas antes que esta resposta invalidou: não aparecem mais e não executam. */
+  supersededActionIds?: string[];
+  /** Mensagem da rajada que ainda espera a vez (ninguém respondeu). Lido, nunca gravado. */
+  queued?: true;
   sources: AssistantSource[];
   /**
    * O que foi EXECUTADO neste turno, em uma linha ("Criar em 9 imóveis").

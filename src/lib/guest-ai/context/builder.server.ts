@@ -12,6 +12,7 @@
  *  7. monta o contexto autorizado.
  * Qualquer falha ao comprovar = sem credenciais.
  */
+import { liveStateApplies, NO_LIVE_RECORD, withoutPreparation, type PropertyLiveState } from "@/lib/property-live-state";
 import type {
   AccessPolicyResult,
   CredentialPolicyInput,
@@ -42,9 +43,11 @@ import { emptyReservationState, type ReservationState } from "@/lib/guest-ai/dat
 import {
   fetchSensitiveCredentials,
   fetchAccessMethodDetail,
+  readArrivalInstructionsSanitized,
   resolveAccessMethod,
   type AccessMethod,
   type AccessMethodResolution,
+  type ArrivalInstructionsRead,
 } from "@/lib/guest-ai/data/credentials.server";
 import { fetchPropertyComplex } from "@/lib/guest-ai/data/property-complex.server";
 import { loadSamePlace } from "@/lib/guest-ai/data/same-place.server";
@@ -106,9 +109,13 @@ export interface BuilderDeps {
   fetchStayIncidentCount?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<number | null>;
   /** M7.5.36: última limpeza com baixa e se houve outra estadia depois; `null` = sem fato. */
   fetchPropertyCareFacts?: (turn: ValidatedTurn, db: GuestAiDb, when: { nowIso: string; timezone: string | null }) => Promise<import("@/lib/guest-ai/data/property-care-facts.server").PropertyCareFacts | null>;
+  /** M7.5.54: situação do imóvel na estadia (preparo antes da entrada, reparos pendentes). */
+  fetchPropertyLiveState?: (turn: ValidatedTurn, db: GuestAiDb, when: { nowIso: string; timezone: string | null; entryDay: string }) => Promise<import("@/lib/property-live-state").PropertyLiveState | null>;
   /** Teste: liga a leitura dos problemas transferidos (padrão: `PROBLEM_CASES_READ`). */
   readProblemCases?: boolean;
   fetchAccessMethod?: (turn: ValidatedTurn, deps: { db: GuestAiDb }) => Promise<AccessMethod>;
+  /** M7.5.62: instrução de porta e portão sem senha; só é lida com a D9 liberada neste turno. */
+  fetchEntryInstruction?: (propertyId: string, deps: { db: GuestAiDb }) => Promise<ArrivalInstructionsRead>;
   /** Teste: substitui a leitura das outras unidades no mesmo endereço. */
   fetchPropertyComplex?: (turn: ValidatedTurn, deps: { db: GuestAiDb }) => Promise<PropertyComplex | null>;
   loadPropertyScope?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<PropertyScopeRow | null>;
@@ -160,9 +167,9 @@ function policyInput(state: ReservationState, prop: PropertyScopeRow | null, now
 function openCasesOf(turn: ValidatedTurn, incidents: readonly IncidentView[] = [], decisions: readonly DecisionCase[] = [], team: TeamPresence | null = null, problems: readonly ProblemCase[] = []): OpenCase[] {
   // Chamados de ocorrência (15/11/2026, `guest_ai_incidents`) trazem o ASSUNTO; o status da conversa continua sendo
   // evidência de acompanhamento humano sem assunto (`topic: null`). Nenhum dos dois bloqueia a IA globalmente.
-  const out: OpenCase[] = incidents.map((x) => ({ id: x.id, source: "incident" as const, topic: x.summary, status: "open", severity: x.severity, ...(x.openedMessageId ? { originMessageIds: [x.openedMessageId] } : {}), ...(team?.ownedIncidentIds.has(x.id) ? { teamOwned: true, ackUsed: team.ackUsed(x.id) } : {}) }));
-  for (const d of decisions) out.push({ id: d.id, source: "decision", topic: d.topic, status: d.status, teamOwned: true, decisionKind: d.kind, ackUsed: team?.ackUsed(d.id) ?? false, ...(d.originMessageIds ? { originMessageIds: d.originMessageIds } : {}) });
-  for (const p of problems) out.push({ id: p.id, source: "problem", topic: p.topic, status: "open", teamOwned: true, ackUsed: team?.ackUsed(p.id) ?? false, originMessageIds: p.originMessageIds });
+  const out: OpenCase[] = incidents.map((x) => ({ id: x.id, source: "incident" as const, topic: x.summary, status: "open", severity: x.severity, ...(x.openedMessageId ? { originMessageIds: [x.openedMessageId] } : {}), ...(team?.ownedIncidentIds.has(x.id) ? { teamOwned: true, ackUsed: team.ackUsed(x.id, x.openedMessageId ? [x.openedMessageId] : []) } : {}) }));
+  for (const d of decisions) out.push({ id: d.id, source: "decision", topic: d.topic, status: d.status, teamOwned: true, decisionKind: d.kind, ackUsed: team?.ackUsed(d.id, d.originMessageIds) ?? false, ...(d.originMessageIds ? { originMessageIds: d.originMessageIds } : {}) });
+  for (const p of problems) out.push({ id: p.id, source: "problem", topic: p.topic, status: "open", teamOwned: true, ackUsed: team?.ackUsed(p.id, p.originMessageIds) ?? false, originMessageIds: p.originMessageIds });
   const open = turn.conversationStatus === "needs_human" || turn.conversationStatus === "assigned";
   // se já há chamado com assunto, ele representa o acompanhamento (evita contar o mesmo atendimento duas vezes)
   if (open && out.length === 0) out.push({ id: turn.conversationId, source: "conversation_status", topic: null, status: turn.conversationStatus ?? "" });
@@ -384,6 +391,27 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       careFacts = null;
     }
   }
+  // M7.5.54: o que o sistema registra agora sobre o imóvel desta estadia.
+  let propertyLiveState: PropertyLiveState | null = null;
+  if (
+    turn.reservationId && state.checkInDate && (phase === "pre_stay" || phase === "in_stay") &&
+    liveStateApplies({ today, entryDay: state.checkInDate, exitDay: state.checkOutDate })
+  ) {
+    const when = { nowIso, timezone, entryDay: state.checkInDate };
+    let read: PropertyLiveState | null;
+    try {
+      read = deps.fetchPropertyLiveState
+        ? await deps.fetchPropertyLiveState(turn, db, when)
+        : await (await import("@/lib/guest-ai/data/property-live-state.server")).fetchPropertyLiveState(turn, { db, ...when });
+    } catch {
+      /* silent — sem leitura, a IA sabe que não há registro */
+      read = NO_LIVE_RECORD;
+    }
+    throwIfAborted(signal);
+    // quem já entrou, ou emenda outra reserva sua, já está na casa: o preparo não é assunto desta entrada
+    const alreadyInside = state.entryRecorded || (calendar.status === "available" && !!calendar.stay?.consecutiveOwn?.some((r) => r.checkout === state.checkInDate));
+    propertyLiveState = read && alreadyInside ? withoutPreparation(read) : read;
+  }
   // Decisões com a equipe (pendentes ou assumidas): assunto aberto, nunca silêncio da conversa (15/11/2026; M7.5.24).
   let decisionCases: DecisionCase[] = [];
   let problemCases: ProblemCase[] = [];
@@ -442,7 +470,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
 
   // Conhecimento e fatos (audiência já decidida)
   const includeAddress = audienceSet.has("G");
-  const [listing, accessMethod, complex] = await Promise.all([
+  const [listing, accessMethod, complex, entry] = await Promise.all([
     getListing(turn, { includeAddress }, { db }),
     // M7.5.2: modalidade pela categoria OFICIAL do anúncio + configuração pela existência de credencial (nunca valor);
     // leituras independentes; falha ⇒ `unknown`, nunca presume. Um `fetchAccessMethod` injetado (testes) dá só o método.
@@ -452,7 +480,18 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     ).catch((): AccessMethodResolution => resolveAccessMethod({ official: { read: "failed" }, credential: "unknown" })),
     // outras unidades no mesmo endereço (áreas comuns do local); falha ⇒ `null`, nunca presume
     (deps.fetchPropertyComplex ?? fetchPropertyComplex)(turn, { db }).catch(() => null),
+    // M7.5.62: a IA conduz a entrada com a instrução cadastrada (sem senha); antes o código a colava na mensagem pronta
+    policy.allowed
+      ? (deps.fetchEntryInstruction ?? readArrivalInstructionsSanitized)(turn.propertyId, { db }).catch(() => null)
+      : null,
   ]);
+  const entryText = entry?.status === "ok" ? [entry.gate, entry.lock].filter(Boolean).join("\n\n") : "";
+  const entryInstruction = entryText
+    ? { text: entryText, partial: entry?.status === "ok" && entry.partial === true }
+    : entry?.status === "withheld"
+      ? { unavailable: entry.reason === "read_failed" ? ("read_failed" as const) : ("withheld" as const) }
+      : null;
+  const releasedLabels = entry && entry.status !== "off" ? entry.labels : undefined;
   const samePlace = await loadSamePlace(db, turn.propertyId, complex, { reserved: includeAddress });
   if (samePlace.status === "unavailable") uncertainties.push("same_place_unavailable");
   throwIfAborted(signal); // S4
@@ -487,6 +526,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     inquiry: state.exists ? null : inquiry,
     stayIncidents,
     careFacts,
+    ...(propertyLiveState ? { propertyLiveState } : {}),
     stay: state.exists
       ? {
           reservationId: String(state.reservationId),
@@ -515,6 +555,8 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     access: {
       credentialsAllowed: policy.allowed && credentials !== null,
       policyResult: policy,
+      ...(entryInstruction ? { entryInstruction } : {}),
+      ...(releasedLabels ? { releasedLabels } : {}),
       accessMethod: typeof accessMethod === "string" ? accessMethod : accessMethod.method,
       ...(typeof accessMethod === "string" ? {} : { accessDetail: accessMethod }),
     },

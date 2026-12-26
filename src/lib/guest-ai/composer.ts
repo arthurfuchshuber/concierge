@@ -35,6 +35,7 @@
  * monta o contexto e retém o par de procedimento de chegada inseguro. Só o Orchestrator antigo mantém `NO_COMPOSER`
  * como padrão.
  */
+import { guestSituationFacts } from "@/lib/property-live-state";
 import { ARRIVAL_PROCEDURE_ROW, arrivalProcedurePairProblem } from "@/lib/arrival-procedure";
 import { catalogFact } from "@/lib/guest-ai/credential-catalog";
 import { guideSectionsFact } from "@/lib/guest-ai/guide-sections";
@@ -48,7 +49,7 @@ import { contactResumptionHours } from "./ack-silence";
 import { greetingDuringPending, type PendingInteraction } from "./pending-interaction";
 import { PERSONA_VERSION } from "./persona";
 import { CITY_EVENTS_TAG, CONTEXT_TAG, DOSSIER_TAG, GUEST_PROFILE_TAG, HISTORY_TAG, LINKED_STAY_TAG, LIVING_DOCUMENT_TAG, SENT_AFTER_TAG, SYSTEM_PROMPT_VERSION, SYSTEM_PROMPT_V7_VERSION, buildSystemPrompt } from "./system-prompt";
-import { LEARNING_AUDIENCE, type LivingDocumentLoad } from "./learning/learning";
+import { LEARNING_AUDIENCE, LIVING_CONFLICT_RULE, type LivingDocumentLoad } from "./learning/learning";
 import type { GuestProfileContext } from "./context/guest-profile";
 import { defaultBudgetConfig, evaluateBudget, type BudgetConfig, type BudgetMetrics, type BudgetOverReason } from "./budget";
 import { assertAvailabilityFor, type PropertyDossier } from "./dossier/contracts";
@@ -107,6 +108,8 @@ export interface ComposeInput {
   pendingReplyRefs?: readonly string[];
   /** M7.5.20 (parte 2): esta tentativa pede `stayClaims`. Ausente ⇒ prompt idêntico. */
   stayClaims?: boolean;
+  /** M7.5.60 (etapa 2): esta tentativa pede `nameClaims`. Ausente ⇒ prompt idêntico. */
+  nameClaims?: boolean;
   /**
    * B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote
    * são marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é
@@ -305,9 +308,12 @@ function stayFact(kind: "early" | "late", op: Operational | null): Record<string
   const s = op?.stayAuthorizations;
   if (!s) return { status: "nao_informado", tratamento: "sem_autorizacao_para_prometer" };
   if (kind === "early") {
+    const e = s.earlyCheckin;
+    if (e.status === "authorized")
+      return { status: "autorizada_pela_equipe", data: e.date, horario: e.time, fonte: "registro_formal_da_equipe", observacao: "horario_autorizado_nao_libera_credenciais" };
     return {
       status: "nao_autorizada",
-      motivo: s.earlyCheckin.reason,
+      motivo: e.reason,
       tratamento: "sem_autorizacao_para_prometer",
       ...(s.credentialManualRelease === "released" ? { observacao: "credenciais_liberadas_nao_autorizam_horario_de_entrada" } : {}),
     };
@@ -390,6 +396,7 @@ function buildContextData(
         nossa_pergunta: guarded(pending.question, "history.pending_question"),
         perguntada_ha_minutos: Math.floor(pending.ageMs / 60_000),
         hospede_so_cumprimentou: true,
+        se_era_so_cortesia_ou_ja_foi_respondida: "nao_ha_o_que_retomar_e_vale_a_saudacao_normal",
       },
       origem: "backend",
     });
@@ -406,6 +413,20 @@ function buildContextData(
   // M7.5.36: fato interno que orienta a investigação (não vai ao hóspede). Sem leitura ou sem limpeza registrada, o fato não existe.
   if (g.careFacts) {
     facts.push({ id: "ctx:cuidado_da_casa", valor: { ultima_limpeza_dia: g.careFacts.lastCleaningDay, outra_reserva_confirmada_depois: g.careFacts.otherConfirmedReservationAfter }, origem: "backend" });
+  }
+  // M7.5.54: a situação de agora, fato a fato, com o que cada registro não prova.
+  const situation = g.propertyLiveState ? guestSituationFacts(g.propertyLiveState) : [];
+  if (situation.length) {
+    facts.push({
+      id: "ctx:situacao_agora",
+      valor: situation.map((f) => ({
+        sobre: f.about,
+        registro: f.known,
+        ...(f.since ? { desde: f.since } : {}),
+        limite_do_registro: f.limits,
+      })),
+      origem: "operacao",
+    });
   }
   // CONSULTA do Airbnb (15/11/2026): o hóspede já escolheu período e número de pessoas antes de escrever.
   if (g.inquiry) {
@@ -511,9 +532,6 @@ function buildContextData(
         id: "ctx:operacao_interna",
         valor: {
           uso: "somente_conhecimento_interno",
-          saida_anterior_no_dia_da_entrada: ops.previousCheckout
-            ? { hospede_anterior_saiu: ops.previousCheckout.guestLeft, limpeza_concluida_em: ops.previousCheckout.cleaningConcludedAt }
-            : null,
           registros_recentes_do_imovel: ops.recentRecords.map((x) => ({ em: x.at, tipo: x.category, texto: guarded(x.text, "operacao.registro") })),
         },
         origem: "operacao",
@@ -597,6 +615,9 @@ function buildContextData(
     // correspondência explícita (parecer do GPT): sem fonte comprovada nunca vira "cadastro do imóvel"
     origem: detail?.source === "official" ? "anuncio_oficial" : detail?.source === "credential" ? "cadastro_do_imovel" : "nao_comprovada",
   });
+  // M7.5.62: matéria-prima para conduzir a entrada etapa por etapa. Já vem sem senha e ainda passa pelo guard.
+  if (g.access?.entryInstruction)
+    facts.push({ id: "ctx:instrucao_de_entrada", valor: "unavailable" in g.access.entryInstruction ? { indisponivel: true } : { texto: guarded(g.access.entryInstruction.text, "entry_instruction"), ...(g.access.entryInstruction.partial ? { incompleta: true } : {}) }, origem: "cadastro_do_imovel_sem_valores" });
   // M7.5.7.1 (17/12/2026): outras reservas do MESMO hóspede (anterior imediata, próxima, sobreposições). Sem ids;
   // nome do imóvel de outra reserva pelo guard. Indisponível ⇒ a IA não afirma que não há outra reserva.
   const links = g.otherReservations ?? null;
@@ -656,10 +677,13 @@ function buildContextData(
     const lines = place.lines.map((l) => ({ ...l, text: guarded(l.text, "same_place") }));
     facts.push({ id: "ctx:mesmo_local", valor: samePlaceFactValue({ ...place, lines }), origem: "anuncios_e_equipe_de_outras_unidades_do_mesmo_endereco" });
   }
+  // só os nomes do cadastro; na v8 quem os traz é o catálogo
+  const labels = catalog ? undefined : g.access?.releasedLabels;
+  const released = labels && ctx.credentialPolicy.decision === "allow" ? [...labels.access, ...labels.others].map((l) => guarded(l, "credential_label")) : [];
   facts.push(
     {
       id: "ctx:liberacao_credenciais",
-      valor: { decisao: ctx.credentialPolicy.decision, motivo: ctx.credentialPolicy.reason },
+      valor: { decisao: ctx.credentialPolicy.decision, motivo: ctx.credentialPolicy.reason, ...(released.length ? { credenciais_liberadas: released } : {}) },
       origem: "politica_d9",
     },
     { id: "ctx:entrada_antecipada", valor: stayFact("early", op), origem: op?.stayAuthorizations ? "verificacao_formal" : "backend" },
@@ -902,7 +926,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let system: string;
   try {
     // prompt por fase (16/11/2026): a fase vem do contexto validado pelo backend, nunca do modelo nem do hóspede
-    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}), ...(input.stayClaims ? { stayClaims: true } : {}) });
+    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}), ...(input.stayClaims ? { stayClaims: true } : {}), ...(input.nameClaims ? { nameClaims: true } : {}) });
   } catch {
     return { kind: "unavailable", reason: "surface_invalid" };
   }
@@ -1035,7 +1059,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   const dossierBlock = dossierJson === null ? null : `<${DOSSIER_TAG} total="${dossierRefs.length}">\n${dossierJson}\n</${DOSSIER_TAG}>`;
   const profileBlock = profileJson === null ? null : `<${GUEST_PROFILE_TAG}>\n${profileJson}\n</${GUEST_PROFILE_TAG}>`;
   const eventsBlock = eventsJson === null ? null : `<${CITY_EVENTS_TAG}>\n${eventsJson}\n</${CITY_EVENTS_TAG}>`;
-  const livingBlock = livingJson === null ? null : `<${LIVING_DOCUMENT_TAG} total="${livingIds.length}">\n${livingJson}\n</${LIVING_DOCUMENT_TAG}>`;
+  const livingBlock = livingJson === null ? null : `<${LIVING_DOCUMENT_TAG} total="${livingIds.length}" ordem="${LIVING_CONFLICT_RULE}">\n${livingJson}\n</${LIVING_DOCUMENT_TAG}>`;
   const unitsBlock = unitsJson === null ? null : `<${UNITS_V7_TAG}>\n${unitsJson}\n</${UNITS_V7_TAG}>`;
   const sentAfterBlock = sentAfterJson === null ? null : `<${SENT_AFTER_TAG} total="${(history.sentAfter ?? []).length}">\n${sentAfterJson}\n</${SENT_AFTER_TAG}>`;
   const linkedBlock =

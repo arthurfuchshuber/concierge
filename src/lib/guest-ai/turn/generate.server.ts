@@ -40,10 +40,10 @@ import {
 import { loadConversationContext } from "@/lib/guest-ai/context/conversation-context.server";
 import { fetchConversationHistory, fetchLinkedStayHistory } from "@/lib/guest-ai/data/history.server";
 import { linkedStayReservationId } from "@/lib/guest-ai/reservation-relation";
+import type { Suspicion } from "@/lib/guest-ai/validation/commitment-text";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
 import { SILENCE_REREAD_RETRY_TIMEOUT_MS, decideSilence, rereadSilence } from "@/lib/guest-ai/turn/silence-reread.server";
 import { bookingMoment, canRereadBookingNote, type BookingMoment } from "@/lib/guest-ai/validation/booking-note";
-import { greetingDuringPending } from "@/lib/guest-ai/pending-interaction";
 import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-images.server";
 import { fetchGuestProfile } from "@/lib/guest-ai/data/guest-profile.server";
 import { fetchCityEvents } from "@/lib/guest-ai/data/city-events.server";
@@ -67,10 +67,15 @@ import {
   type OwnershipLoad,
 } from "@/lib/guest-ai/data/conversation-ownership.server";
 import { deriveHumanOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
-import { isTeamTopicHold, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
+import { commitmentKindsOf } from "@/lib/guest-ai/orchestrator/contracts";
+import { accessUnnamed, hasCredentialMarker } from "@/lib/guest-ai/credential-delivery";
+import type { GuestContext } from "@/lib/guest-ai/types";
+import { recordEntryAccessEvent, type EntryAccessEventInput, type EntryAccessNotice } from "@/lib/guest-ai/entry-access-events.server";
+import { isTeamTopicHold, TEAM_RELAY_SAID_CODE, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
+import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
 import {
@@ -208,6 +213,8 @@ export interface TurnGenerateDeps {
   deferredMaintenance?: (input: DeferredMaintenanceRunInput) => Promise<unknown>;
   /** M7.5.2: pendência "cadastrar o código de acesso" antes da chegada. Padrão: `runAccessSetupPending`. */
   accessSetup?: (input: AccessSetupRunInput) => Promise<unknown>;
+  /** M7.5.62: aviso interno sobre a instrução de entrada ou a entrega sem nome. Padrão: `recordEntryAccessEvent`. */
+  entryAccessEvent?: (input: EntryAccessEventInput) => Promise<unknown>;
   /**
    * Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).
    * Roda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.
@@ -255,8 +262,12 @@ export type TurnGenerateResult =
         outcomeKind: string | null;
         /** Pedidos formais declarados pelo modelo (decisão humana com 1 clique, 10/11/2026). */
         formalChangeRequests?: string[];
-        /** Confirmação de fato com botões para a equipe (03/12/2026). */
-        factCheck?: { question: string; options: string[] } | null;
+        /** Pergunta à equipe com botões (M7.5.54). */
+        teamDecision?: import("@/lib/team-decision").TeamDecisionSignal | null;
+        /** A mensagem trata do assunto que já está com a equipe. */
+        relatedToPending?: boolean;
+        /** Frase curta sobre uma decisão que só espera o toque: a conversa segue com a IA. */
+        pendingAck?: boolean;
         /** UX-8 v2: decisão de credenciais declarada pelo modelo (só contrato v8); `flagOn` = chave ligada neste turno. */
         credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
         credentialDecisionFlagOn?: boolean;
@@ -503,6 +514,13 @@ export function correctiveRetryNote(reasons: readonly string[], last: boolean): 
   return `${body}${tail}`;
 }
 
+type GuestAccess = GuestContext["access"];
+
+/** A resposta leva a entrega da credencial (marcador no texto)? */
+export function carriesCredential(o: ChainOutcome): boolean {
+  return o.kind === "reply" && hasCredentialMarker(o.text);
+}
+
 /** Motivo de uma nova tentativa (códigos fechados). O silêncio é decisão legítima e não é refeito. */
 export function retryReason(o: ChainOutcome): string | null {
   if (o.kind === "refused") {
@@ -579,8 +597,6 @@ export function projectOutcome(
     imagesSent?: number;
     /** Já falamos com o hóspede há pouco: a resposta não abre com novo cumprimento. */
     greetedRecently?: boolean;
-    /** Cumprimento solto durante pendência válida nossa (M7.5.4): também não abre com novo cumprimento. */
-    pendingGreeting?: boolean;
   },
 ): Pick<
   TurnResultInput,
@@ -660,7 +676,7 @@ export function projectOutcome(
     internalQuestion: null as string | null,
   };
   const shape = (text: string) =>
-    formatForChannel(extra.greetedRecently || extra.pendingGreeting ? stripOpeningGreeting(stripRoboticAck(text)) : stripRoboticAck(text), extra.surface);
+    formatForChannel(extra.greetedRecently ? stripOpeningGreeting(stripRoboticAck(text)) : stripRoboticAck(text), extra.surface);
   switch (outcome.kind) {
     case "reply":
       // `[[info:…]]`/`[[tag:…]]` seguem até o slot, que os resolve com a D9 (`outbound-text.ts`)
@@ -675,7 +691,12 @@ export function projectOutcome(
         // resposta + encaminhamento: o que a equipe precisa fazer vai ao chamado e ao push (caso Nailton, 18/11/2026)
         internalQuestion: handoff.needed ? (outcome.decision.handoff.question ?? "").trim().slice(0, 1000) || null : null,
         outcomeKind: "reply",
-        outcomeCode: teamAck && teamTopic ? teamTopicAckCode(teamTopic.caseIds) : null,
+        outcomeCode:
+          teamAck && teamTopic
+            ? teamTopicAckCode(teamTopic.caseIds)
+            : handoff.needed && (commitmentKindsOf(outcome.decision) ?? []).includes("team_relay")
+              ? TEAM_RELAY_SAID_CODE
+              : null,
         warnings: uniq(warnings),
       };
     case "human_action":
@@ -1207,6 +1228,8 @@ export async function generateGuestAiTurn(
     };
     let credentialCatalogOk = false;
     let teamContextUnavailable = false;
+    let guestAccess: GuestAccess | null = null;
+    let hasCatalog = false;
     let generator = makeGenerator();
     const chainDeps: ChainDeps = {
       loadContext: async (t, sg) => {
@@ -1214,6 +1237,8 @@ export async function generateGuestAiTurn(
         const ctx = returned.length ? { ...loaded, guest: { ...loaded.guest, credentialsReturned: returned } } : loaded;
         reservationLinked = !!ctx.guest.stay;
         credentialCatalogOk = ctx.guest.credentialCatalog?.status === "ok";
+        guestAccess = ctx.guest.access ?? null;
+        hasCatalog = ctx.guest.credentialCatalog !== undefined;
         stayPhase = ctx.guest.phase;
         stayMoment = bookingMoment({
           phase: ctx.guest.phase,
@@ -1377,7 +1402,9 @@ export async function generateGuestAiTurn(
     const conductReserve = outcome.kind === "refused" ? (outcome.conductReserve ?? null) : null;
     const reserveTelemetry = conductReserve ? generator.telemetry() : null;
     let reserveNote: string | null = null;
+    const askedToName = conductReserve !== null && carriesCredential(conductReserve) && (retryReason(outcome) ?? "").includes("text_credential_unnamed");
     const seen: string[] = [];
+    const reviewed: Suspicion[] = outcome.kind === "refused" ? [...(outcome.suspicions ?? [])] : [];
     for (let i = 0; i < MAX_CORRECTIVE_RETRIES; i++) {
       const reason = retryReason(outcome);
       if (!reason || generator.telemetry().status === "blocked" || remainingMs() <= retryMinMs) break;
@@ -1395,12 +1422,19 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       let next = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true },
+        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true, reviewedSuspicions: reviewed },
         fresh(),
       );
       await noteUnits(next);
       noteCollisions(next);
       noteStages(next, chainRuns);
+      // M7.5.62: a releitura era só para nomear a credencial. Voltou sem a entrega ⇒ vale a reserva: a redação nunca
+      // deixa o hóspede sem a senha. Mensagem nova e situação que mudou seguem as regras de baixo.
+      if (conductReserve && askedToName && next.kind !== "refused" && next.kind !== "technical_error" && !carriesCredential(next)) {
+        outcome = conductReserve;
+        reserveNote = "conducao_reserva:sem_credencial";
+        break;
+      }
       if (conductReserve && rereadFailed(next)) {
         // mensagem mais nova do hóspede: quem responde é o turno dela
         const superseded = generator.telemetry().blockCode === "superseded";
@@ -1420,7 +1454,7 @@ export async function generateGuestAiTurn(
           chainRuns += 1;
           retryUsed = `${note.slice(0, 90)}|resgate`;
           next = await runTurnChain(
-            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true },
+            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true, reviewedSuspicions: reviewed },
             fresh(),
           );
           await noteUnits(next);
@@ -1444,6 +1478,12 @@ export async function generateGuestAiTurn(
       // M7.5.20 (parte 2): a acusação nascida nesta tentativa precisa chegar à próxima, que é quem pede a declaração
       if (stayClaims && nextReason?.includes("text_calendar_collision") && !seen.some((r) => r.includes("text_calendar_collision")))
         seen.unshift(nextReason);
+      // M7.5.53: a suspeita de palavra nascida nesta tentativa também: sem o aviso, a IA não teria como confirmar a frase
+      if (next.kind === "refused" && next.suspicions?.length) {
+        reviewed.push(...next.suspicions);
+        const codes = [...new Set(next.suspicions.map((x) => x.block))];
+        if (codes.some((b) => !seen.some((r) => r.includes(b)))) seen.unshift(`semantic_block ${codes.join(" ")}`);
+      }
     }
     // sem tempo para reler: a reserva também vale
     if (outcome.kind === "refused" && conductReserve && outcome.conductReserve === conductReserve) {
@@ -1459,9 +1499,6 @@ export async function generateGuestAiTurn(
       reservationLinked,
       imagesSent: g.imagesSent,
       greetedRecently: ((h: HistoryResult | null) => !!h && h.status === "available" && greetedRecently(h.entries))(
-        history as HistoryResult | null,
-      ),
-      pendingGreeting: ((h: HistoryResult | null) => !!h && h.status === "available" && greetingDuringPending(h.entries) !== null)(
         history as HistoryResult | null,
       ),
     });
@@ -1503,7 +1540,7 @@ export async function generateGuestAiTurn(
       handoffOrDecision:
         projected.handoffNeeded ||
         ("decision" in outcome &&
-          ((outcome.decision.formalChangeRequests ?? []).length > 0 || (outcome.kind === "reply" && !!outcome.decision.factCheck))),
+          ((outcome.decision.formalChangeRequests ?? []).length > 0 || !!outcome.decision.teamDecision)),
       reread: () => reread(),
       ...(noteMoment !== null ? { retry: () => reread(SILENCE_REREAD_RETRY_TIMEOUT_MS) } : {}),
     });
@@ -1570,6 +1607,7 @@ export async function generateGuestAiTurn(
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
       ...(outcome.audit.checks.formalIntentDropped ? ["intencao_formal_retirada:sem_reserva"] : []),
       ...(outcome.audit.checks.conductWarnings?.length ? [`conducao_aviso:${outcome.audit.checks.conductWarnings.join("|")}`] : []),
+      ...(outcome.audit.checks.wordWarnings?.length ? [`suspeita_mantida:${outcome.audit.checks.wordWarnings.join("|")}`] : []),
       ...(reserveNote ? [reserveNote] : []),
       ...cutNotes,
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
@@ -1682,6 +1720,18 @@ export async function generateGuestAiTurn(
     } else {
       await runReaderFallback();
     }
+    // M7.5.62: instrução retida (o cadastro mistura a senha no texto) ou credencial que saiu sem dizer o que abre
+    const entryAccessEvent = deps.entryAccessEvent ?? (deps.ops ? null : (i: EntryAccessEventInput) => recordEntryAccessEvent(i));
+    const released = guestAccess as GuestAccess | null;
+    if (entryAccessEvent && released) {
+      const instruction = released.entryInstruction;
+      const notices: EntryAccessNotice[] = [];
+      if (instruction && "unavailable" in instruction && instruction.unavailable === "withheld") notices.push("instruction_withheld");
+      if (instruction && "partial" in instruction && instruction.partial) notices.push("instruction_partial");
+      if (!hasCatalog && outcome.kind === "reply" && accessUnnamed(outcome.text, released.releasedLabels)) notices.push("credential_unnamed");
+      const day = new Date(now()).toISOString().slice(0, 10);
+      await Promise.all(notices.map((notice) => entryAccessEvent({ turn, notice, day }))).catch(() => {});
+    }
     // M7.5.2: entrada autônoma sem código cadastrado a até 24 h do check-in ⇒ pendência à equipe (sem handoff),
     // com ou sem decisão do modelo (depende só do contexto do turno).
     const accessSetup = deps.accessSetup ?? (deps.ops ? null : (i: AccessSetupRunInput) => runAccessSetupPending(i, { env }));
@@ -1755,7 +1805,13 @@ export async function generateGuestAiTurn(
               ? // assunto que já está com a equipe não abre segunda decisão (M7.5.24)
                 (outcome.decision.formalChangeRequests ?? []).filter((k) => !outcome.situation.teamTopic?.protectedKinds.includes(k))
               : [],
-          factCheck: outcome.kind === "reply" && outcome.decision.factCheck ? { ...outcome.decision.factCheck, options: [...outcome.decision.factCheck.options] } : null,
+          // sobre um assunto que uma pessoa já conduz, a IA não abre outra pergunta; pedido pendente que mudou, sim
+          teamDecision:
+            "decision" in outcome && (!outcome.situation.teamTopic || outcome.situation.teamTopic.state === "free" || outcome.situation.teamTopic.reask)
+              ? (outcome.decision.teamDecision ?? null)
+              : null,
+          relatedToPending: "decision" in outcome && outcome.decision.caseRelation === "related",
+          pendingAck: outcome.kind === "reply" && outcome.situation.teamTopic?.state === "ack" && outcome.situation.teamTopic.onlyPending === true,
           bareAckWithoutQuestion: bareAck,
           bookingNote: requestNote,
           problemReported: projected.intents.some((i) => i === "problem_report" || i === "emergency"),
@@ -1878,7 +1934,3 @@ export function unitRefsV7Enabled(env: Record<string, string | undefined>): bool
   return env["GUEST_AI_UNIT_REFS_V7"] === "on";
 }
 
-/** M7.5.20 (parte 2) — chave `GUEST_AI_STAY_CLAIMS`: só o valor exato `on` liga. Criar o segredo é decisão do titular. */
-export function stayClaimsEnabled(env: Record<string, string | undefined>): boolean {
-  return env["GUEST_AI_STAY_CLAIMS"] === "on";
-}

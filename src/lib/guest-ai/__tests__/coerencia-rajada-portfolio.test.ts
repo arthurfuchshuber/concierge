@@ -322,8 +322,8 @@ describe("sugestão de portfólio", () => {
 // ─────────────── roteiro ───────────────
 describe("roteiro e persona (system.2026-12-02.3 / persona.2026-12-02.3)", () => {
   it("versões", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.1");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-26.1");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.7");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-26.2");
   });
 });
 

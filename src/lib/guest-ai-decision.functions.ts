@@ -64,6 +64,8 @@ const ERRORS: Record<string, string> = {
   not_authorized: "Você não tem permissão para aprovar late check-out neste imóvel. Nada foi enviado ao hóspede.",
   late_checkout_rejected: "O horário não pôde ser registrado (precisa ser depois do check-out oficial). Nada foi enviado ao hóspede.",
   action_failed: "Não foi possível registrar o late check-out. Nada foi enviado ao hóspede; responda manualmente.",
+  no_longer_valid: "Esta decisão não vale mais: a reserva mudou ou o horário oficial já chegou. Nada foi enviado ao hóspede.",
+  time_no_longer_valid: "Esse horário já não muda nada em relação ao oficial. Escolha outra opção; nada foi enviado ao hóspede.",
   error: "Não foi possível concluir a decisão. Tente novamente.",
 };
 

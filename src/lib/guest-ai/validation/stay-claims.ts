@@ -3,8 +3,8 @@
  * calendário. A leitura por palavras (`accusedClauses`) deixa de julgar sentido: ela só acusa, e a declaração, pedida na
  * nova tentativa que já existe, é o que pode desfazer a acusação.
  *
- * Só com a chave `GUEST_AI_STAY_CLAIMS` ligada (autorizada pelo titular em 25/12/2026, desligada por padrão) e só na nova
- * tentativa que segue uma acusação; a primeira tentativa e todos os outros turnos ficam idênticos.
+ * Ligada por padrão desde a M7.5.57 (26/12/2026, titular: corrigir toda trava que decide por palavra);
+ * `GUEST_AI_STAY_CLAIMS=off` desliga. Só na nova tentativa que segue uma acusação; os outros turnos ficam idênticos.
  *
  * Regras:
  *  - só duas afirmações: `free` (disse que está livre, ofereceu ou sugeriu) e `occupied` (disse que não dá);
@@ -23,6 +23,11 @@ import {
 
 export const STAY_CLAIM_STATES = ["free", "occupied"] as const;
 export type StayClaimState = (typeof STAY_CLAIM_STATES)[number];
+
+/** Só `off` desliga: segredo ausente ou com valor estranho não devolve a decisão à leitura por palavras. */
+export function stayClaimsEnabled(env: Record<string, string | undefined>): boolean {
+  return (env["GUEST_AI_STAY_CLAIMS"] ?? "").trim().toLowerCase() !== "off";
+}
 
 export interface StayClaim {
   says: StayClaimState;

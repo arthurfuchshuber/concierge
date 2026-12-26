@@ -35,6 +35,10 @@ export interface DecisionOption {
   ai_intent: DecisionIntent;
   /** Horário concedido (HH:MM), só na aprovação de late check-out / entrada antecipada com horário pedido. */
   time?: string;
+  /** M7.5.54: o que o toque decide, os minutos contados do toque e o registro do servidor (`team-decision.ts`). */
+  effect?: import("@/lib/team-decision").TeamEffect;
+  inMinutes?: number;
+  meta?: import("@/lib/team-decision").DecisionMeta;
 }
 
 export type DecisionStatus = "pending" | "decided" | "expired";
@@ -79,13 +83,6 @@ export const FACT_QUESTION_PREFIX = "**Confirmar detalhe**: ";
 export function factQuestionOf(questionText: string): string {
   return questionText.startsWith(FACT_QUESTION_PREFIX) ? questionText.slice(FACT_QUESTION_PREFIX.length).trim() : questionText.replace(/\*\*/g, "").trim();
 }
-/** Botões da confirmação de fato: as respostas possíveis (sem destaque) + "Eu Assumo a Conversa". */
-export function buildFactOptions(answers: readonly string[]): DecisionOption[] {
-  const out: DecisionOption[] = answers.slice(0, 3).map((label, i) => ({ id: `fact${i + 1}`, label, variant: "secondary", ai_intent: "approve" }));
-  out.push({ id: "assume", label: "Eu Assumo a Conversa", variant: "assume", ai_intent: "assume" });
-  return out;
-}
-
 /** Pedido de exceção declarado pelo modelo (`formalChangeRequests`) ⇒ tipo de decisão próprio. */
 export const EXCEPTION_DECISION_KINDS = ["guest_substitution", "cancellation_exception", "commercial_exception"] as const;
 export type ExceptionDecisionKind = (typeof EXCEPTION_DECISION_KINDS)[number];
