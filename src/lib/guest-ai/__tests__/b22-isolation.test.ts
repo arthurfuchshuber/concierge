@@ -111,7 +111,9 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     // F9 (25/12/2026): o motivo do chamado e o cadastro comparado passam pelo guard REAL. Lista nominal.
     path.join(SRC, "lib/assistant/tools-multi-property.server.ts"),
     // M7.5.38 (25/12/2026): a leitura em silêncio lê as etapas de chegada do imóvel do turno VALIDADO, pelo mesmo carregador. Lista nominal.
-    path.join(SRC, "lib/guest-silent-facts.server.ts")]));
+    path.join(SRC, "lib/guest-silent-facts.server.ts"),
+    // M7.5.51 (26/12/2026): frase de outra unidade do mesmo endereço só atravessa se o guard REAL não achar segredo. Lista nominal.
+    path.join(ROOT, "same-place.ts")]));
   // B2.4: `shadow/telemetry.ts` só lê a VERSÃO da resolução de autoridade; proibido em produção (b24-isolation).
   it("nenhum arquivo fora dos módulos B2.2/composer importa dossiê, autorização de candidato ou secret-scrub", () => {
     const importers = prod

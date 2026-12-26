@@ -30,6 +30,11 @@ import type { AssistantToolContext } from "./tools.server";
 import type { ReservationListingRow } from "@/lib/reservation-listing";
 import { buildMultiPropertyTools } from "./tools-multi-property.server";
 import { buildDisputeDossier } from "./dispute-dossier";
+import { COMPLEX_PROPERTY_COLUMNS } from "@/lib/guest-ai/data/projections";
+import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
+import { loadSamePlace } from "@/lib/guest-ai/data/same-place.server";
+import { buildPropertyComplex } from "@/lib/guest-ai/property-complex";
+import { SAME_PLACE_READING, samePlaceFactValue } from "@/lib/guest-ai/same-place";
 import {
   DOSSIER_SECTIONS,
   readAssistantDossier,
@@ -143,6 +148,26 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
   ];
 }
 
+// M7.5.51: a mesma leitura e a mesma regra da IA de hóspedes, só com imóveis que a pessoa enxerga e da mesma conta.
+// `reserved: true` de propósito: segurar equipamento e manutenção protege o hóspede sem reserva; aqui quem lê é a equipe,
+// que já vê esses dados na unidade vizinha.
+async function samePlaceFor(db: AnyClient, id: string, visibleIds: readonly string[]): Promise<Record<string, unknown>> {
+  const failed = { mesmo_local: { estado: "nao_lido" } };
+  try {
+    const { data, error } = await db.from("properties").select(COMPLEX_PROPERTY_COLUMNS.join(", ")).in("id", [...visibleIds]).is("archived_at", null).limit(501);
+    if (error || !Array.isArray(data)) return failed;
+    const rows = data as Array<{ id: string; owner_id: string; name: string | null; short_description: string | null; address: string | null; city: string | null }>;
+    const self = rows.find((r) => r.id === id);
+    if (!self) return {};
+    const unit = (r: (typeof rows)[number]) => ({ id: r.id, name: publicPropertyTitle(r.name), shortDescription: r.short_description, address: r.address, city: r.city });
+    const read = await loadSamePlace(db, id, buildPropertyComplex(unit(self), rows.filter((r) => r.owner_id === self.owner_id).map(unit)), { reserved: true });
+    if (read.status === "unavailable") return failed;
+    return read.status === "available" ? { mesmo_local: { como_ler: `As frases ${SAME_PLACE_READING}.`, ...samePlaceFactValue(read.place) } } : {};
+  } catch {
+    return failed;
+  }
+}
+
 const LISTING_RULE =
   "Casa com anúncio gêmeo: faturamento e repasse são de cada anúncio; mostre os anúncios separados. O total da casa soma os dois uma vez e só serve para a visão do proprietário. Livro-caixa e taxa de gestão são da casa.";
 const LISTINGS_UNREAD =
@@ -191,7 +216,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_dossie",
       description:
-        "Lê o Dossiê de UM imóvel. Sempre devolve o cadastro (endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso só por rótulo), a capacidade, as divergências entre fontes e a lista de seções. Em `secoes`, peça já as que a pergunta exige: campos_do_dossie (o que a equipe preencheu, inclusive campos internos, checklist de saída e emergência), anuncio (tudo o que o anúncio informa), avaliacoes, perguntas_frequentes, manuais, regras_de_reserva (mínimo de noites, antecedência em HORAS, janela, animais, reserva instantânea), precos_do_anuncio (taxas declaradas; nunca o total nem a diária de uma data), divergencias, cadastro (só para texto longo que não coube no cadastro). Seção com `secao_incompleta`: leia o resto passando `continuar_em` como veio, ou pule a um item por `itens`; se não ler, diga que está incompleta. Item com `parte` continua na parte seguinte. `lido_em_parte` = uma fonte da seção não pôde ser comprovada. `ambiguo` = há mais de um anúncio ligado ao imóvel. Estado `nao_visivel` = esta pessoa não enxerga; `nao_lido` e `desconhecido` = não deu para saber: nunca responda que não existe. `trecho_protegido` = havia uma senha ou código no texto. Data livre é do calendário, não daqui. NÃO devolve senhas nem códigos (para isso, `consultar_credenciais_imovel`). Use `listar_imoveis` antes para achar o id.",
+        "Lê o Dossiê de UM imóvel. Sempre devolve o cadastro (endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso só por rótulo), a capacidade, as divergências entre fontes e a lista de seções. Em `secoes`, peça já as que a pergunta exige: campos_do_dossie (o que a equipe preencheu, inclusive campos internos, checklist de saída e emergência), anuncio (tudo o que o anúncio informa), avaliacoes, perguntas_frequentes, manuais, regras_de_reserva (mínimo de noites, antecedência em HORAS, janela, animais, reserva instantânea), precos_do_anuncio (taxas declaradas; nunca o total nem a diária de uma data), divergencias, cadastro (só para texto longo que não coube no cadastro). Seção com `secao_incompleta`: leia o resto passando `continuar_em` como veio, ou pule a um item por `itens`; se não ler, diga que está incompleta. Item com `parte` continua na parte seguinte. `lido_em_parte` = uma fonte da seção não pôde ser comprovada. `ambiguo` = há mais de um anúncio ligado ao imóvel. Estado `nao_visivel` = esta pessoa não enxerga; `nao_lido` e `desconhecido` = não deu para saber: nunca responda que não existe. `trecho_protegido` = havia uma senha ou código no texto. `mesmo_local` = o que as outras unidades do mesmo endereço declaram. Data livre é do calendário, não daqui. NÃO devolve senhas nem códigos (para isso, `consultar_credenciais_imovel`). Use `listar_imoveis` antes para achar o id.",
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
@@ -236,9 +261,11 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             : notVisible;
         const sections = DOSSIER_SECTIONS.filter((x): x is DossierSection => asked.has(x));
         const out = renderAssistantDossier(read.data, sections, list(args.itens), from);
-        if (!asked.has("avaliacoes")) return out;
+        // a continuação de uma seção já teve o mesmo local na primeira resposta
+        const dossie = from ? out : { ...out, ...(await samePlaceFor(db, id, ctx.propertyIds)) };
+        if (!asked.has("avaliacoes")) return dossie;
         const notas = await listingRatings(db, id);
-        return notas ? { ...out, notas_por_anuncio: notas } : out;
+        return notas ? { ...dossie, notas_por_anuncio: notas } : dossie;
       },
     },
     {
