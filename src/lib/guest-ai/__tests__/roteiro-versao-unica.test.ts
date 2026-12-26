@@ -34,7 +34,7 @@ const PRINCIPLES: Array<[string, RegExp, StayPhase[]?]> = [
   ],
   ["transição de acesso (M7.5.11)", /pode ser de um procedimento que já não existe/, ACTIVE],
   ["uso da casa (M7.5.12)", /não deduza só pela simetria/],
-  ["recusa e limite (M7.5.15)", /diga a regra por inteiro com o motivo real que as fontes mostram/],
+  ["recusa e limite (M7.5.15)", /nunca dado interno nem de outra reserva, e nunca inventado/],
   ["chegada que pode passar do limite (M7.5.15)", /Quando ela passa ou pode passar do limite/],
   ["incidente já ocorrido (M7.5.16)", /primeiro as pessoas, depois o reparo/, ACTIVE],
   [
@@ -76,8 +76,13 @@ describe("regras do titular que a versão única não muda", () => {
     const g = personaPrinciples(GUEST_PERSONA).find((p) => p.id === "no_reflex_apology")!.guidance;
     expect(g).toMatch(/Desculpa sincera fica para falha material real/);
     expect(g).toMatch(
-      /Em problema que está com a equipe, acolhe sem desculpa, sem admitir culpa e sem assumir responsabilidade/,
+      /Em problema que está com a equipe ou que você encaminha nesta mesma resposta, acolhe sem desculpa, sem admitir culpa e sem assumir responsabilidade/,
     );
+  });
+  it("nenhum princípio da persona manda assumir responsabilidade na fala", () => {
+    const g = personaPrinciples(GUEST_PERSONA).find((p) => p.id === "solution_first")!.guidance;
+    expect(g).toMatch(/a casa cuida da solução e o ônus nunca é do hóspede/);
+    expect(g).not.toMatch(/responsabilidade do anfitrião/);
   });
   it("horários, cancelamento, valores, senha e contenção de segurança seguem como estavam", () => {
     const p = prompt();
