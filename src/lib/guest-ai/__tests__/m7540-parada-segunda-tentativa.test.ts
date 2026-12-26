@@ -14,6 +14,20 @@ import { buildOccupancy, type CalendarRow } from "@/lib/guest-ai/calendar-occupa
 import { CONV, ctx, history, turn, v6 } from "./helpers/b23-chain";
 import { fakeProvider, okJson } from "./helpers/turn-provider";
 
+const invalid = (): ProviderOutcome => ({
+  kind: "ok",
+  text: "",
+  finishReason: "other",
+  usage: { inputTokens: 40_000, outputTokens: 233, totalTokens: 40_233 },
+  requestId: "r-inv",
+});
+const filtered = (): ProviderOutcome => ({
+  kind: "ok",
+  text: "",
+  finishReason: "content_filter",
+  usage: { inputTokens: 900, outputTokens: 0, totalTokens: 900 },
+  requestId: "r-flt",
+});
 const truncated = (tokens = 4089): ProviderOutcome => ({
   kind: "ok",
   text: '{"reply":"Sim, ',
@@ -97,7 +111,8 @@ describe("M7.5.40 · regra pura do resgate", () => {
   it("só truncada e timeout são corte", () => {
     expect(cutKindOf("truncated_response")).toBe("truncada");
     expect(cutKindOf("timeout")).toBe("timeout");
-    for (const e of [null, undefined, "rate_limited", "invalid_response", "provider_unavailable"]) expect(cutKindOf(e as never)).toBeNull();
+    expect(cutKindOf("invalid_response")).toBe("invalida");
+    for (const e of [null, undefined, "rate_limited", "provider_unavailable", "content_filtered", "empty_response"]) expect(cutKindOf(e as never)).toBeNull();
   });
   it("uma por turno e só com tempo acima do limiar", () => {
     const base = { alreadyUsed: false, remainingMs: 28_000, minMs: 6_000, retryMinMs: 14_000 };
@@ -237,5 +252,34 @@ describe("M7.5.40 · o resgate não muda a acumulação de notas do laço", () =
     expect(lastNote(semCorte.seen)).toContain("text_calendar_collision");
     expect(lastNote(comCorte.seen)).toBe(lastNote(semCorte.seen));
     expect(comCorte.trace.final_kind).toBe("reply");
+  });
+
+  it("resposta inválida do provedor na 1ª chamada ganha a chance única e responde (caso do ingresso)", async () => {
+    const r = await run([invalid(), good()], { inquiry: false });
+    expect(r.calls).toBe(2);
+    expect(r.stored).toMatchObject({ state: "available" });
+    expect(r.trace.blocked_detail ?? "").not.toContain("corte:");
+  });
+
+  it("resposta inválida DENTRO do laço também é resgatada, com a nota corretiva e o rastro do motivo", async () => {
+    const r = await run([loose(), invalid(), good()], { inquiry: false });
+    expect(r.calls).toBe(3);
+    expect(r.stored).toMatchObject({ state: "available" });
+    expect(r.seen[2]).toContain("formal_change_inconsistent");
+    expect(r.trace.blocked_detail ?? "").toContain("corte:t2=invalida|tok233|resgate=ok");
+  });
+
+  it("inválida depois de inválida encerra: uma chance só por turno", async () => {
+    const r = await run([invalid(), invalid(), good()], { inquiry: false });
+    expect(r.calls).toBe(2);
+    expect(r.trace.final_kind).toBe("technical_error");
+  });
+
+  it("bloqueio de segurança do provedor (content_filter) NUNCA ganha nova chance", async () => {
+    const r = await run([filtered(), good()], { inquiry: false });
+    expect(r.calls).toBe(1);
+    expect(r.trace.final_kind).toBe("technical_error");
+    const d = await run([loose(), filtered(), good()], { inquiry: false });
+    expect(d.calls).toBe(2);
   });
 });
