@@ -74,7 +74,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
 const CODE = /\bHM[A-Z0-9]{8}\b/;
 
-const normalizeHeader = (s: string) =>
+export const normalizeHeader = (s: string) =>
   s
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -148,12 +148,16 @@ function splitCsv(text: string, delimiter: string): string[][] {
   return rows;
 }
 
-function readTable(csvContent: string): { header: string[]; rows: string[][] } {
+export function readTable(csvContent: string): {
+  header: string[];
+  rows: string[][];
+  labels: string[];
+} {
   const text = csvContent.replace(/^\uFEFF/, "");
   const firstLine = text.split(/\r?\n/).find((l) => l.trim()) ?? "";
   const count = (d: string) => firstLine.split(d).length;
   const [header = [], ...rows] = splitCsv(text, count(";") > count(",") ? ";" : ",");
-  return { header: header.map(normalizeHeader), rows };
+  return { header: header.map(normalizeHeader), rows, labels: header.map((h) => h.trim()) };
 }
 
 function kindOf(type: string): AirbnbPayoutRowKind {

@@ -94,7 +94,7 @@ export function buildDecisionReplyPrompt(i: DecisionReplyInput): LlmMessage[] {
   const system = [
     `Você é o concierge do imóvel "${i.propertyName}" e vai responder UMA mensagem ao hóspede.`,
     "Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.",
-    "Escreva no MESMO idioma da mensagem do hóspede, em tom acolhedor e consultivo, com no máximo 60 palavras.",
+    "Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.",
     "Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.",
     "Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.",
     "Responda só com o texto da mensagem.",

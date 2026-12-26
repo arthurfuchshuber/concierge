@@ -300,8 +300,9 @@ export function isConductBlock(code: string): code is ConductBlock {
  * compromisso declarado sem autorização nunca entram.
  */
 export const SUSPICION_BLOCKS = ["text_commitment_unclassifiable", "text_completion_without_evidence"] as const satisfies readonly TextBlock[];
-export type SuspicionBlock = (typeof SUSPICION_BLOCKS)[number];
-export function isSuspicionBlock(code: string): code is SuspicionBlock {
+/** `text_unit_unverified` (M7.5.60) entra só quando o validador de unidades diz que é só leitura de nome. */
+export type SuspicionBlock = (typeof SUSPICION_BLOCKS)[number] | "text_unit_unverified";
+export function isSuspicionBlock(code: string): code is (typeof SUSPICION_BLOCKS)[number] {
   return (SUSPICION_BLOCKS as readonly string[]).includes(code);
 }
 /**
@@ -310,8 +311,8 @@ export function isSuspicionBlock(code: string): code is SuspicionBlock {
  */
 export interface Suspicion {
   block: SuspicionBlock;
-  /** Tipo do compromisso acusado; `idioma` quando a leitura não conhece a língua. */
-  object: CommitmentKind | "idioma";
+  /** Tipo do compromisso acusado; `idioma` quando a leitura não conhece a língua; `acomodacao` para nome citado. */
+  object: CommitmentKind | "idioma" | "acomodacao";
   /** Dados da frase acusada. */
   facts: string[];
   /** Dados da resposta inteira: reescrever pode trazer para a frase um dado que estava ao lado dela. */

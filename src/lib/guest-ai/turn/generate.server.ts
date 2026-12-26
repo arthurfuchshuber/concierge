@@ -72,6 +72,7 @@ import { isTeamTopicHold, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotic
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
+import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
 import {
@@ -103,7 +104,7 @@ import {
 import {
   TURN_STAGE_MAX_MS,
   LONG_TURN,
-  TURN_MAX_OUTPUT_TOKENS,
+  turnMaxOutputTokens,
   TURN_MAX_COST_USD,
   TURN_MIN_OUTPUT_TOKENS,
   TURN_REASONING_EFFORT,
@@ -113,7 +114,8 @@ import {
   type TurnWarning,
 } from "./contracts";
 import { sharedBreaker, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
-import { ESCALATE_MIN_MS, initialRoute, ROUTER_ESCALATION_MODEL, ROUTER_POLICY_VERSION, ROUTER_PRIMARY_MODEL } from "@/lib/ai-core/router/policy";
+import { primaryModelId, usablePrimary } from "@/lib/ai-core/router/primary";
+import { ESCALATE_MIN_MS, initialRoute, ROUTER_ESCALATION_MODEL, ROUTER_POLICY_VERSION } from "@/lib/ai-core/router/policy";
 import { catalogSpec } from "@/lib/ai-core/catalog";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import { guestRouterEnabled } from "./router-flag";
@@ -1107,6 +1109,8 @@ export async function generateGuestAiTurn(
     let spentInTurnUsd = 0;
     // Modelo do turno: o principal (ou o fixado na variável). Nenhuma palavra do hóspede escolhe o modelo.
     let turnModel = turnModelId(env);
+    const modelDrops: string[] = [];
+    const primaryModel = primaryModelId("guest", env);
     /**
      * C.2 (Router Elástico, chave `GUEST_AI_ROUTER`): Gemini primário; Astra na rota inicial só com o circuito do
      * Gemini aberto; e na 1ª nova tentativa de bloqueio CORRIGÍVEL (`retryReason`, AJ-04). Desligada (padrão),
@@ -1128,6 +1132,7 @@ export async function generateGuestAiTurn(
         if (!overBudget || deps.generator || turnModel === GUEST_AI_RESERVE_MODEL) throw e;
         console.warn("[ia-turno] teto do turno barrou o modelo; segue no principal", turnModel);
         spentInTurnUsd += generator.telemetry().costUsd;
+        modelDrops.push(`${turnModel}>${GUEST_AI_RESERVE_MODEL}:teto`);
         turnModel = GUEST_AI_RESERVE_MODEL;
         generator = makeGenerator();
         return generator.generate(prompt, sg);
@@ -1150,14 +1155,14 @@ export async function generateGuestAiTurn(
     const credentialDecision = credentialDecisionEnabled(env);
     // M7.5.20 (parte 2): lida UMA vez por turno; só a nova tentativa depois de uma acusação de noite ocupada a usa.
     const stayClaims = stayClaimsEnabled(env);
-    const makeGenerator = (effort?: "low") =>
+    const buildGenerator = (effort?: "low") =>
       deps.generator
         ? deps.generator({ ...(effort ? { reasoningEffort: effort } : {}), remainingMs, beforeNetwork, traceId: claimed!.suggestionId, loadVision, loadToolContext })
         : createTurnGenerator({
             cost: { origin: "guest_reply.generation", turnId: claimed!.suggestionId },
             spentBeforeUsd: spentInTurnUsd,
             modelId: turnModel,
-            maxOutputTokens: TURN_MAX_OUTPUT_TOKENS,
+            maxOutputTokens: turnMaxOutputTokens(turnModel),
             minOutputTokens: TURN_MIN_OUTPUT_TOKENS,
             // elasticidade nativa: sem tabela por assunto; o modelo dosa o raciocínio, o custo é contido por fora
             reasoningEffort: effort ?? TURN_REASONING_EFFORT,
@@ -1173,6 +1178,13 @@ export async function generateGuestAiTurn(
             toolHttp: deps.toolHttp,
             ...(routerOn ? { breaker } : {}),
           });
+    /** Todos os geradores do turno: as quedas de modelo de cada tentativa vão ao rastro, não só as da última. */
+    const generators: ReturnType<typeof buildGenerator>[] = [];
+    const makeGenerator = (effort?: "low") => {
+      const g = buildGenerator(effort);
+      generators.push(g);
+      return g;
+    };
     let credentialCatalogOk = false;
     let teamContextUnavailable = false;
     let generator = makeGenerator();
@@ -1228,14 +1240,14 @@ export async function generateGuestAiTurn(
           const left = remainingMs();
           const route = initialRoute({
             strong: false, // nada no texto do hóspede é sinal de complexidade
-            primary: catalogSpec(ROUTER_PRIMARY_MODEL)!,
+            primary: usablePrimary(primaryModel, (k) => breaker.canUse(k)),
             escalation: catalogSpec(ROUTER_ESCALATION_MODEL)!,
             canUse: (v) => breaker.canUse(v),
             // na Guest o Astra exige max(retryMinMs, 25 s) (AJ-03)
             budgetMs: left >= astraMinMs() ? left : Math.min(left, ESCALATE_MIN_MS - 1),
           });
           // sem modelo disponível: segue no primário e o circuito recusa no gateway = falha técnica explícita
-          const wantedModel = route.model?.id ?? ROUTER_PRIMARY_MODEL;
+          const wantedModel = route.model?.id ?? primaryModel;
           routeLog(chainRuns, "inicial", wantedModel, [route.reason]);
           if (wantedModel !== turnModel) {
             turnModel = wantedModel;
@@ -1344,7 +1356,7 @@ export async function generateGuestAiTurn(
       const note = correctiveRetryNote(seen, i === MAX_CORRECTIVE_RETRIES - 1);
       spentInTurnUsd += generator.telemetry().costUsd;
       // C.2 · AJ-04: só a 1ª nova tentativa de bloqueio corrigível troca para o Astra (as seguintes ficam nele)
-      if (routerOn && i === 0 && turnModel === ROUTER_PRIMARY_MODEL && escalatableRefusal(outcome) && breaker.canUse("openai") && remainingMs() >= astraMinMs()) {
+      if (routerOn && i === 0 && turnModel !== ROUTER_ESCALATION_MODEL && escalatableRefusal(outcome) && breaker.canUse("openai") && remainingMs() >= astraMinMs()) {
         turnModel = ROUTER_ESCALATION_MODEL;
         routeLog(chainRuns + 1, "nova_tentativa", turnModel, ["bloqueio_corrigivel", reason]);
       }
@@ -1521,7 +1533,12 @@ export async function generateGuestAiTurn(
     // em teste (armazenamento injetado, sem gravador próprio) não toca o banco real
     const traceWriter = deps.recordTrace ?? (deps.store ? null : defaultRecordTrace);
     const dropped = outcome.audit.checks.milestoneDropped ?? null;
+    for (const made of generators)
+      for (const f of made.telemetry().fallbacks ?? []) modelDrops.push(`${f.from}>${f.to}:${f.httpStatus ?? f.code}`);
     const contextNotes = [
+      // quem respondeu de fato, e por quê, quando o principal configurado não é o 3.8 (primeiro: o banco corta em 500)
+      ...(primaryModel !== GUEST_AI_RESERVE_MODEL && g.model ? [`modelo:${g.model}`] : []),
+      ...[...new Set(modelDrops)].map((d) => `queda_modelo:${d}`),
       ...(outcome.audit.checks.stayCleared?.length ? [`noite_explicada:t${chainRuns}=${outcome.audit.checks.stayCleared.join("|")}`] : []),
       ...(dropped ? [`marco_retirado:${dropped.kind}:${dropped.blocks.join("|")}`] : []),
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
@@ -1836,7 +1853,3 @@ export function unitRefsV7Enabled(env: Record<string, string | undefined>): bool
   return env["GUEST_AI_UNIT_REFS_V7"] === "on";
 }
 
-/** M7.5.20 (parte 2) — chave `GUEST_AI_STAY_CLAIMS`: só o valor exato `on` liga. Criar o segredo é decisão do titular. */
-export function stayClaimsEnabled(env: Record<string, string | undefined>): boolean {
-  return env["GUEST_AI_STAY_CLAIMS"] === "on";
-}
