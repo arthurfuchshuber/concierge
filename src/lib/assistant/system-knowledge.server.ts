@@ -45,19 +45,50 @@ const KIND_WEIGHT: Record<string, number> = { guide: 1.0, rule: 0.95, route: 0.8
 /** Quantos textos vão por chamada de embedding — o gateway aceita lotes. */
 const EMBED_BATCH = 32;
 
+/** Linhas por página na leitura do que já está gravado (o banco devolve no máximo 1.000 por resposta). */
+const PAGE_SIZE = 1000;
+
+/** Chaves por exclusão: vão no endereço da chamada, que tem tamanho limitado. */
+const DELETE_BATCH = 50;
+
+/** Com menos que esta fração do que está gravado, a lista do código está suspeita e nada é excluído. */
+const MIN_LIVE_RATIO = 0.5;
+
+/**
+ * `doc_key` → `content_hash` de TUDO que está gravado. Segue da última chave lida até a página vazia: não depende do
+ * tamanho que o banco aceita por resposta. Qualquer página com erro lança: base lida pela metade faria refazer trechos
+ * iguais (custo) e esconderia os que precisam sair.
+ */
+async function readStoredHashes(db: AnyClient): Promise<Map<string, string>> {
+  const known = new Map<string, string>();
+  let last: string | null = null;
+  for (;;) {
+    let q = db.from("ai_system_docs").select("doc_key, content_hash").order("doc_key", { ascending: true }).limit(PAGE_SIZE);
+    if (last !== null) q = q.gt("doc_key", last);
+    const { data, error } = (await q) as { data: Array<{ doc_key: string; content_hash: string }> | null; error: { message: string } | null };
+    if (error || !data) throw new Error(`leitura da base de conhecimento: ${error?.message ?? "resposta vazia"}`);
+    if (!data.length) return known;
+    for (const row of data) known.set(row.doc_key, row.content_hash);
+    last = data[data.length - 1].doc_key;
+  }
+}
+
+/**
+ * `removalBlocked`: a lista do código veio vazia ou muito menor que a gravada, e os trechos sobrando ficaram onde
+ * estavam. Exclusão que falha no meio lança: nunca é apresentada como concluída, e a rodada seguinte termina.
+ */
 export async function reindexSystemKnowledge(
   supabase: SupabaseClient,
-): Promise<{ total: number; updated: number; removed: number; usage: Usage }> {
+): Promise<{ total: number; updated: number; removed: number; removalBlocked: boolean; usage: Usage }> {
   const db = supabase as unknown as AnyClient;
   const { SYSTEM_KNOWLEDGE } = await import("@/generated/system-knowledge");
   const docs = SYSTEM_KNOWLEDGE;
-  if (!docs.length) return { total: 0, updated: 0, removed: 0, usage: EMPTY_USAGE };
-
-  const { data: existing } = await db.from("ai_system_docs").select("doc_key, content_hash");
-  const known = new Map<string, string>();
-  for (const row of (existing ?? []) as Array<{ doc_key: string; content_hash: string }>) {
-    known.set(row.doc_key, row.content_hash);
+  if (!docs.length) {
+    console.error("[system-knowledge] lista do código vazia: nada foi refeito nem excluído");
+    return { total: 0, updated: 0, removed: 0, removalBlocked: true, usage: EMPTY_USAGE };
   }
+
+  const known = await readStoredHashes(db);
 
   const stale = docs.filter((d) => known.get(d.doc_key) !== d.content_hash);
   let usage = EMPTY_USAGE;
@@ -93,11 +124,23 @@ export async function reindexSystemKnowledge(
   // senão o assistente continuaria ensinando a usar algo que não existe mais.
   const liveKeys = new Set(docs.map((d) => d.doc_key));
   const orphans = Array.from(known.keys()).filter((k) => !liveKeys.has(k));
-  if (orphans.length) {
-    await db.from("ai_system_docs").delete().in("doc_key", orphans);
+  const removalBlocked = orphans.length > 0 && docs.length < known.size * MIN_LIVE_RATIO;
+  if (removalBlocked) {
+    console.error("[system-knowledge] lista do código muito menor que a gravada: nada foi excluído", {
+      code: docs.length,
+      stored: known.size,
+    });
+    return { total: docs.length, updated, removed: 0, removalBlocked, usage };
+  }
+  let removed = 0;
+  for (let i = 0; i < orphans.length; i += DELETE_BATCH) {
+    const batch = orphans.slice(i, i + DELETE_BATCH);
+    const { error } = await db.from("ai_system_docs").delete().in("doc_key", batch);
+    if (error) throw new Error(`exclusão parou em ${removed} de ${orphans.length} trechos: ${error.message}`);
+    removed += batch.length;
   }
 
-  return { total: docs.length, updated, removed: orphans.length, usage };
+  return { total: docs.length, updated, removed, removalBlocked, usage };
 }
 
 // ───────────────────────────── recuperação ─────────────────────────────

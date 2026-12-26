@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T15:50:18.808Z";
+export const GENERATED_AT = "2026-12-26T16:01:43.900Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7386,6 +7386,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8239af3e48e5c170ac398b2a916ee438"
   },
   {
+    "doc_key": "rule:readStoredHashes",
+    "kind": "rule",
+    "title": "Regra — readStoredHashes",
+    "content": "`doc_key` → `content_hash` de TUDO que está gravado. Segue da última chave lida até a página vazia: não depende do\ntamanho que o banco aceita por resposta. Qualquer página com erro lança: base lida pela metade faria refazer trechos\niguais (custo) e esconderia os que precisam sair.",
+    "source_path": "src/lib/assistant/system-knowledge.server.ts",
+    "audience": [],
+    "content_hash": "fb0732bfd55032a77bf9f99deccbca4b"
+  },
+  {
     "doc_key": "rule:REARM_MIN_FILLED_STREAK",
     "kind": "rule",
     "title": "Regra — REARM_MIN_FILLED_STREAK",
@@ -7672,6 +7681,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/trust.ts",
     "audience": [],
     "content_hash": "9de0f4e2b725f93d34cfe7797d0257f3"
+  },
+  {
+    "doc_key": "rule:reindexSystemKnowledge",
+    "kind": "rule",
+    "title": "Regra — reindexSystemKnowledge",
+    "content": "`removalBlocked`: a lista do código veio vazia ou muito menor que a gravada, e os trechos sobrando ficaram onde\nestavam. Exclusão que falha no meio lança: nunca é apresentada como concluída, e a rodada seguinte termina.",
+    "source_path": "src/lib/assistant/system-knowledge.server.ts",
+    "audience": [],
+    "content_hash": "7d121623d9ce275fcdb57de3eaf40664"
   },
   {
     "doc_key": "rule:RelDayTime",
