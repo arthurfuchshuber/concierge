@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T18:26:36.436Z";
+export const GENERATED_AT = "2026-12-26T18:26:53.276Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2812,6 +2812,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/editor/Section.tsx",
     "audience": [],
     "content_hash": "aeab3fadad64e567126021b9f10598d3"
+  },
+  {
+    "doc_key": "rule:DEPARTURE_DOUBTS",
+    "kind": "rule",
+    "title": "Regra — DEPARTURE_DOUBTS",
+    "content": "DÚVIDA DE PALAVRA NA SAÍDA (M7.5.62): recusas que vêm só da redação. Nenhuma decide sozinha: quem chama a política pede\numa segunda leitura da IA e avalia de novo com `confirmed`. Fato (trecho, dia, fase, reserva, card) nunca entra aqui.",
+    "source_path": "src/lib/guest-ai/ops/policy.ts",
+    "audience": [],
+    "content_hash": "d753f441580a8badfd1494b9fa7f283c"
   },
   {
     "doc_key": "rule:derivedMessageId",
@@ -12555,19 +12564,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/ops/lexical.ts:0",
     "kind": "rule",
     "title": "Regra em lexical.ts",
-    "content": "GATE G2 · segunda barreira ANTIFALSO-POSITIVO, independente do modelo (pura).\n\nO modelo declara o sinal e cita o trecho literal. Aqui o sistema confere, sem interpretar intenção:\n 1. o trecho existe na mensagem do hóspede (comparação normalizada: caixa, acentos e espaços);\n 2. só na SAÍDA (concluída ou prevista): a FRASE que contém o trecho não traz negação, futuro/plano, pergunta,\n problema, condição, saída temporária ou contexto que não seja o imóvel (PT, EN e ES).\nNa dúvida, recusa: um falso negativo custa um clique da equipe; um falso positivo libera limpeza\ncom hóspede dentro do imóvel. Não gera frases nem altera texto.",
+    "content": "GATE G2 · segunda barreira ANTIFALSO-POSITIVO, independente do modelo (pura).\n\nO modelo declara o sinal e cita o trecho literal. Aqui o sistema confere, sem interpretar intenção:\n 1. o trecho existe na mensagem do hóspede (comparação normalizada: caixa, acentos e espaços);\n 2. só na SAÍDA (concluída ou prevista): a FRASE que contém o trecho não traz negação, futuro/plano, pergunta,\n problema, condição, saída temporária ou contexto que não seja o imóvel (PT, EN e ES).\nIsto é um ALARME, não um veredito (M7.5.62): \"já saímos, não esquecemos nada\" tem negação e é saída. O alarme pede uma\nsegunda leitura da IA (`policy.ts`, `departureInDoubt`); sem ela, ou se ela discorda, a baixa não acontece: um falso\nnegativo custa um clique da equipe, um falso positivo libera a limpeza com hóspede dentro do imóvel.",
     "source_path": "src/lib/guest-ai/ops/lexical.ts",
     "audience": [],
-    "content_hash": "a0017e8db6d836040058d316717ac178"
+    "content_hash": "d1ed92b86c071fa7a62d50d53fdd435e"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/policy.ts:0",
     "kind": "rule",
     "title": "Regra em policy.ts",
-    "content": "GATE G2 · POLÍTICA DETERMINÍSTICA das ações operacionais (pura: sem banco, rede nem relógio; o\ninstante chega por parâmetro). Diretrizes oficiais do titular (06/11/2026), itens 1 a 6:\n\n - conclusão de check-in: quem julga que o hóspede ENTROU é a IA, pela conversa e pelas etapas de acesso daquele\n imóvel (titular, 24/12/2026: nenhuma frase, sozinha, confirma ou barra). Aqui só se conferem fatos: mensagem do\n hóspede no turno, trecho literal, reserva, card e horário.…",
+    "content": "GATE G2 · POLÍTICA DETERMINÍSTICA das ações operacionais (pura: sem banco, rede nem relógio; o\ninstante chega por parâmetro). Diretrizes oficiais do titular (06/11/2026), itens 1 a 6:\n\n - conclusão de check-in: quem julga que o hóspede ENTROU é a IA, pela conversa e pelas etapas de acesso daquele\n imóvel (titular, 24/12/2026: nenhuma frase, sozinha, confirma ou barra). Aqui só se conferem fatos: mensagem do\n hóspede no turno, trecho literal, reserva, card e horário. Só com a estadia em curso (fase `in_stay`,\n ou seja, depois do horário oficial de entrada no fuso do imóvel — item 5: nunca antes do dia ou do\n horário oficial sem autorização; entrada antecipada não tem fonte de autorização);\n - conclusão de check-out: o hóspede confirma que SAIU, no dia da saída (no fuso do imóvel); SAÍDA\n ANTECIPADA (item 3): antes da data final, com a estadia em curso, só com fato consumado\n (\"já saí\", \"deixei as chaves\") ⇒ `early_departure`, card de saída puxado para HOJE.…",
     "source_path": "src/lib/guest-ai/ops/policy.ts",
     "audience": [],
-    "content_hash": "0435447528bb91e2b72825b86439a54d"
+    "content_hash": "3a28b3ddd18a8d53ef0df3db8f25f2ff"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/presence-evidence.ts:0",

@@ -521,38 +521,38 @@
  },
  "guest-ai/ops/lexical.ts#ETA_NEGATION": {
   "palavras": 12,
-  "destino": "muda",
-  "motivo": "segura a baixa de saída (libera a limpeza) depois do julgamento da IA; a chegada já não passa por aqui (M7.5.31)"
+  "destino": "fica",
+  "motivo": "só levanta dúvida sobre a saída; quem resolve é uma segunda leitura da IA (M7.5.62)"
  },
  "guest-ai/ops/lexical.ts#FUTURE": {
   "palavras": 37,
-  "destino": "muda",
-  "motivo": "segura a baixa de saída (libera a limpeza) depois do julgamento da IA; a chegada já não passa por aqui (M7.5.31)"
+  "destino": "fica",
+  "motivo": "só levanta dúvida sobre a saída; quem resolve é uma segunda leitura da IA (M7.5.62)"
  },
  "guest-ai/ops/lexical.ts#PAST_DEPARTURE": {
   "palavras": 38,
-  "destino": "muda",
-  "motivo": "segura a baixa de saída (libera a limpeza) depois do julgamento da IA; a chegada já não passa por aqui (M7.5.31)"
+  "destino": "fica",
+  "motivo": "só levanta dúvida sobre a saída; quem resolve é uma segunda leitura da IA (M7.5.62)"
  },
  "guest-ai/ops/lexical.ts#PROBLEM": {
   "palavras": 32,
-  "destino": "muda",
-  "motivo": "segura a baixa de saída (libera a limpeza) depois do julgamento da IA; a chegada já não passa por aqui (M7.5.31)"
+  "destino": "fica",
+  "motivo": "só levanta dúvida sobre a saída; quem resolve é uma segunda leitura da IA (M7.5.62)"
  },
  "guest-ai/ops/lexical.ts#QUESTION_WORDS": {
   "palavras": 10,
-  "destino": "muda",
-  "motivo": "segura a baixa de saída (libera a limpeza) depois do julgamento da IA; a chegada já não passa por aqui (M7.5.31)"
+  "destino": "fica",
+  "motivo": "só levanta dúvida sobre a saída; quem resolve é uma segunda leitura da IA (M7.5.62)"
  },
  "guest-ai/ops/lexical.ts#TEMPORARY_LEAVE": {
   "palavras": 35,
-  "destino": "muda",
-  "motivo": "segura a baixa de saída (libera a limpeza) depois do julgamento da IA; a chegada já não passa por aqui (M7.5.31)"
+  "destino": "fica",
+  "motivo": "só levanta dúvida sobre a saída; quem resolve é uma segunda leitura da IA (M7.5.62)"
  },
  "guest-ai/ops/lexical.ts#UNCERTAIN": {
   "palavras": 22,
-  "destino": "muda",
-  "motivo": "segura a baixa de saída (libera a limpeza) depois do julgamento da IA; a chegada já não passa por aqui (M7.5.31)"
+  "destino": "fica",
+  "motivo": "só levanta dúvida sobre a saída; quem resolve é uma segunda leitura da IA (M7.5.62)"
  },
  "guest-ai/orchestrator/decision.ts#DECISION_FORMAT_SPEC_V7": {
   "palavras": 3,
