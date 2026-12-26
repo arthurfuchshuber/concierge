@@ -44,6 +44,7 @@ const STATE: OpsState = {
 const REF = "hist:guest:m1";
 const marco = (kind: HospitalityMilestoneKind) => ({ kind, evidence: [REF] });
 const LEFT: DepartureSignals = { hospitalityMilestone: marco("checkout_confirmed"), guestEtas: [] };
+/** A segunda leitura cita o texto inteiro por padrão; `quote` e `evidence` mudam o apoio dela. */
 const NOTHING: DepartureSignals = { hospitalityMilestone: null, guestEtas: [] };
 const eta = (quote: string, time: string): GuestEta => ({ card: "checkout", date: "2026-11-13", time, evidence: [REF], quote });
 
@@ -61,7 +62,7 @@ async function run(
 ) {
   const applied: string[] = [];
   const codes: unknown[] = [];
-  const reread = vi.fn(async () => second as DepartureSignals | null);
+  const reread = vi.fn(async () => (second && second !== "padrao" ? { milestoneQuote: text, ...second } : null));
   await runOps(
     {
       turn: TURN,
@@ -122,6 +123,24 @@ describe("saída no dia", () => {
   });
 });
 
+describe("a segunda leitura se apoia na mesma fala", () => {
+  const text = SAIRAM[0]!;
+  it("recorte diferente da mesma mensagem libera", async () => {
+    expect((await run(text, { ...LEFT, milestoneQuote: "Já saímos" })).applied).toEqual(["checkout_done"]);
+  });
+  it.each([
+    ["outra mensagem", { evidence: ["hist:guest:m0"], milestoneQuote: "Já saímos" }],
+    ["trecho que não está na mensagem", { evidence: [REF], milestoneQuote: "Fizemos o check-out" }],
+    ["sem trecho", { evidence: [REF], milestoneQuote: null }],
+  ])("%s: não libera", async (_n, { evidence, milestoneQuote }) => {
+    const second = { hospitalityMilestone: { kind: "checkout_confirmed" as const, evidence }, milestoneQuote, guestEtas: [] };
+    expect((await run(text, second)).applied).toEqual([]);
+  });
+  it("saí e volto à noite: não é saída", async () => {
+    expect((await run("Saí agora para trabalhar, volto à noite", NOTHING)).applied).toEqual([]);
+  });
+});
+
 describe("fato nunca é resolvido por leitura", () => {
   it("card já baixado, reserva cancelada e dia errado seguem recusados mesmo confirmados", async () => {
     const done = { ...STATE, cards: { ...STATE.cards!, checkout: { ...card, status: "done", doneAt: "x" } } };
@@ -153,12 +172,12 @@ describe("previsão de saída", () => {
 
 describe("leitor padrão", () => {
   it("lê a mesma conversa, com as datas da reserva, e confirma", async () => {
-    h.read.mockResolvedValue({ signals: LEFT, reason: null });
+    h.read.mockResolvedValue({ signals: { ...LEFT, milestoneQuote: "Já saímos" }, reason: null });
     expect((await run(SAIRAM[0]!, "padrao")).applied).toEqual(["checkout_done"]);
     expect(h.read.mock.calls[0]![0]).toMatchObject({ checkOutAt: "2026-11-13T12:00:00Z", phase: "in_stay", cost: { turnId: "s1" } });
   });
   it.each(["newer", "unknown"])("hóspede escreveu de novo, ou não dá para saber (%s): não confirma", async (state) => {
-    h.read.mockResolvedValue({ signals: LEFT, reason: null });
+    h.read.mockResolvedValue({ signals: { ...LEFT, milestoneQuote: "Já saímos" }, reason: null });
     h.newer.mockResolvedValue(state);
     expect((await run(SAIRAM[0]!, "padrao")).applied).toEqual([]);
   });

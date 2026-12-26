@@ -893,7 +893,7 @@ Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/invent
 - Seguem recusando sempre: oferta de hospedagem ou disponibilidade sem prova, alternativa declarada sem candidato, número de unidade que nenhuma fonte traz e link que não é o oficial.
 
 ## Baixa de saída: a palavra só levanta dúvida (M7.5.65, 26/12/2026)
-- A baixa de saída, a saída antes da data e a previsão de saída seguem o julgamento da IA. `ops/lexical.ts` nunca recusa sozinho: levanta a dúvida (`departureInDoubt`), e uma segunda leitura independente da IA (`rereadDeparture`) resolve. Só a confirmação da MESMA saída (na previsão, com o mesmo horário) libera.
+- A baixa de saída, a saída antes da data e a previsão de saída seguem o julgamento da IA. `ops/lexical.ts` nunca recusa sozinho: levanta a dúvida (`departureInDoubt`), e uma segunda leitura independente da IA (`rereadDeparture`) resolve. Só a confirmação da MESMA saída (na previsão, com o mesmo horário), apoiada em ao menos uma mensagem em comum do turno atual e com trecho literal, libera.
 - Não libera: segunda leitura que discorda ou falha, e hóspede que escreveu de novo durante ela. O motivo registrado continua o da dúvida.
 - Fato nunca é resolvido por leitura: dia, fase, reserva ativa, trecho literal do hóspede, card já baixado e previsão da equipe.
 - Sem dúvida não há segunda leitura; nunca há mais de uma por turno, também na leitura em silêncio (que passa `confirmed` ao executor).
