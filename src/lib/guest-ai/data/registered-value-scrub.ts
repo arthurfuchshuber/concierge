@@ -213,9 +213,9 @@ export function createRegisteredValueMatcher(
   const numericSet = new Set(numeric);
   const patterns = [
     ...values.map(valuePattern),
-    ...[...written].map(
-      (w) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(w)}(?![\\p{L}\\p{N}])`, "giu"),
-    ),
+    ...[...written]
+      .map(escapeRe)
+      .map((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`, "giu")),
   ];
   const known = [
     ...facts.names.filter((n) => /\d/.test(n)).map((n) => n.trim()),
