@@ -321,6 +321,14 @@ export function sameSuspicion(now: Suspicion, reviewed: readonly Suspicion[]): b
   return reviewed.some((r) => r.block === now.block && r.object === now.object && now.facts.every((f) => r.replyFacts.includes(f)));
 }
 
+/** Bloqueios que a IA já releu por inteiro. Sem nenhuma suspeita registrada não houve o que reler: segue recusando. */
+export function reviewedBlocks(blocks: readonly SuspicionBlock[], now: readonly Suspicion[], reviewed: readonly Suspicion[]): SuspicionBlock[] {
+  return blocks.filter((b) => {
+    const own = now.filter((x) => x.block === b);
+    return own.length > 0 && own.every((x) => sameSuspicion(x, reviewed));
+  });
+}
+
 export interface TextCheck {
   blocks: TextBlock[];
   /** Dos `blocks`, os que são só suspeita de palavra (`SUSPICION_BLOCKS`), sem autoridade nem fato envolvido. */

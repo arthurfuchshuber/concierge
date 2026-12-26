@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { runTurnChain, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
-import { sameSuspicion, type Suspicion } from "@/lib/guest-ai/validation/commitment-text";
+import { reviewedBlocks, sameSuspicion, type Suspicion } from "@/lib/guest-ai/validation/commitment-text";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
 import { stripRoboticAck } from "@/lib/guest-ai/vision/analyzer";
@@ -122,6 +122,12 @@ describe("suspeita de palavra", () => {
     const seen: Suspicion = { block: UNCLEAR, object: "idioma", facts: ["28"], replyFacts: ["28"] };
     expect(sameSuspicion({ ...seen }, [seen])).toBe(true);
     expect(sameSuspicion({ ...seen, object: "reservation_change" }, [seen])).toBe(false);
+  });
+  it("bloqueio sem nenhuma suspeita registrada não é aceito", () => {
+    const seen: Suspicion = { block: UNCLEAR, object: "idioma", facts: [], replyFacts: [] };
+    expect(reviewedBlocks([UNCLEAR], [seen], [seen])).toEqual([UNCLEAR]);
+    expect(reviewedBlocks([UNCLEAR], [], [seen])).toEqual([]);
+    expect(reviewedBlocks([DONE, UNCLEAR], [seen], [seen])).toEqual([UNCLEAR]);
   });
   it("noite que o calendário contradiz não passa, nem depois da releitura", async () => {
     const wrong = "A noite do dia 28 já está disponível no nosso studio.";
