@@ -80,7 +80,7 @@ describe("A3 · elegibilidade e origens no slot", () => {
     expect(decisionOrigin({ opened: false, code: "invalid" })).toBeNull();
   });
   it("O09 decisão aberta com texto validado (segue pelo 4b) ⇒ modelo, decisao_1_clique, slot_4b", async () => {
-    const r = await slot({ text: "Vou verificar com a equipe.", formalChangeRequests: ["late_checkout"] }, { opened: true, reason: "x" });
+    const r = await slot({ text: "Vou verificar com a equipe.", formalChangeRequests: ["early_checkin"] }, { opened: true, reason: "x" });
     expect(r?.formalChange?.origins).toEqual(["modelo", "decisao_1_clique", "slot_4b"]);
   });
   it("O10 fallback sem modelo acha o pedido ⇒ fallback_sem_modelo, sem modelo", async () => {

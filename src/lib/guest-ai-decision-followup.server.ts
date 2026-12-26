@@ -3,7 +3,7 @@
  * IA; enquanto ninguém toca:
  *  - a equipe é lembrada aos 10 e aos 30 min (`remind_1`, `remind_2`) e, nos dias seguintes, uma vez por manhã
  *    (`remind_daily`, com id de evento por dia); horário a mais de 12 h não a acorda entre 22h e 8h;
- *  - o hóspede recebe UM retorno, no momento de `returnTiming` (`return`), sem que o cartão deixe de valer: o toque depois
+ *  - o hóspede recebe UM retorno, no momento de `returnTiming` (`return`; nunca na entrada antecipada), sem que o cartão deixe de valer: o toque depois
  *    dele ainda responde;
  *  - o cartão expira quando a reserva muda ou o prazo do assunto passa.
  * Cada etapa é reservada no banco por um evento de id fixo antes de acontecer: duas execuções nunca repetem o ato. Etapa
@@ -114,7 +114,9 @@ async function followUp(db: DecisionDb, d: HumanDecisionRow, deps: FollowUpDeps,
 
   // cartão de registro do que já foi combinado (M7.5.67): o hóspede não espera nada, só a equipe é lembrada
   const registers = !!meta.registers;
-  const done = new Set((["remind_1", "remind_2", "return"] as const).filter((s) => did(s) || (registers && s === "return")));
+  // entrada antecipada: o hóspede já ouviu que avisamos se a possibilidade surgir, então não espera retorno (Pilar 4.1)
+  const noReturn = registers || d.kind === "early_checkin";
+  const done = new Set((["remind_1", "remind_2", "return"] as const).filter((s) => did(s) || (noReturn && s === "return")));
   const reminders = (["remind_1", "remind_2", "remind_daily"] as const).filter(did).map((s) => at.get(idOf(s))!);
   const next = nextFollowUp({ openedAtMs: Date.parse(d.created_at), nowMs, timing: v.timing, timezone, done, lastReminderMs: reminders.length ? Math.max(...reminders) : null });
   if (next === null) return;
