@@ -81,6 +81,7 @@ export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   // route:/tasks/{id}
   // ai
   askAssistant: "ai",
+  queueAssistantMessage: "ai",
   listAssistantThread: "ai",
   recordAssistantAction: "ai",
   transcribeAssistantAudio: "ai",

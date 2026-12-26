@@ -3,7 +3,7 @@
  * Leituras falham em silêncio (lista vazia): a ausência da tabela nunca derruba a IA.
  */
 import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
-import { TEAM_TOPIC_ACK_CODE, teamTopicAckCode } from "@/lib/guest-ai/policy/team-topic";
+import { TEAM_RELAY_SAID_CODE, TEAM_TOPIC_ACK_CODE, teamTopicAckCode } from "@/lib/guest-ai/policy/team-topic";
 import {
   INCIDENT_RECENT_RESOLVED_HOURS,
   entryStateFromCard,
@@ -387,8 +387,11 @@ export async function closedSince(db: GuestAiDb, conversationIds: readonly strin
 export interface TeamPresence {
   /** Ocorrências que uma pessoa está cuidando, com prova ligada a ESTA ocorrência. */
   ownedIncidentIds: ReadonlySet<string>;
-  /** A frase curta já foi usada neste caso depois da última fala da equipe? */
-  ackUsed: (caseId: string) => boolean;
+  /**
+   * O hóspede já ouviu, depois da última fala da equipe, que ela volta a ele neste caso? Vale a frase curta e também a
+   * resposta que levou o assunto à equipe (`originMessageIds`: as mensagens que abriram o caso).
+   */
+  ackUsed: (caseId: string, originMessageIds?: readonly string[]) => boolean;
   /** Alguma leitura falhou: a ausência de prova não é confiável. */
   available: boolean;
 }
@@ -482,10 +485,36 @@ export async function loadTeamPresence(
       if (transferred || firstReply?.["sender_type"] === "human" || attending) owned.add(x.id);
     }
   }
-  const acks = turns.filter((t) => ms(t["created_at"]) > lastTeamMs).map((t) => t["outcome_code"]);
+  const said = turns.filter((t) => ms(t["created_at"]) > lastTeamMs);
+  // A geração grava o aviso antes do envio, e a resposta pode ser descartada (mensagem nova na espera). Só conta o que
+  // chegou: fala da IA depois da mensagem que abriu o turno e antes da próxima do hóspede. Sem essa prova, não conta.
+  const ackTurns = said.filter((t) => String(t["outcome_code"] ?? "").startsWith(TEAM_TOPIC_ACK_CODE) || t["outcome_code"] === TEAM_RELAY_SAID_CODE);
+  const talk = ackTurns.length
+    ? await read("mensagens", () =>
+        db
+          .from("property_chat_messages")
+          .select("id, conversation_id, role, sender_type, created_at")
+          .in("conversation_id", ids)
+          .eq("is_internal_note", false)
+          .gte("created_at", new Date(Math.min(...ackTurns.map((t) => ms(t["created_at"]))) - OPENING_LOOKBACK_MS).toISOString())
+          .order("created_at", { ascending: true })
+          .limit(500),
+      )
+    : [];
+  const delivered = ackTurns.filter((t) => {
+    const at = talk.findIndex((m) => m["id"] === t["trigger_message_id"]);
+    if (at < 0) return false;
+    const after = talk.slice(at + 1).filter((m) => m["conversation_id"] === talk[at]!["conversation_id"]);
+    const nextGuest = after.findIndex((m) => m["role"] === "user");
+    return (nextGuest < 0 ? after : after.slice(0, nextGuest)).some((m) => m["role"] === "assistant" && m["sender_type"] === "ai");
+  });
+  const acks = delivered.map((t) => t["outcome_code"]);
   return {
     ownedIncidentIds: owned,
-    ackUsed: (caseId) => acks.includes(TEAM_TOPIC_ACK_CODE) || acks.includes(teamTopicAckCode([caseId])),
+    ackUsed: (caseId, originMessageIds = []) =>
+      acks.includes(TEAM_TOPIC_ACK_CODE) ||
+      acks.includes(teamTopicAckCode([caseId])) ||
+      delivered.some((t) => t["outcome_code"] === TEAM_RELAY_SAID_CODE && originMessageIds.includes(String(t["trigger_message_id"]))),
     available,
   };
 }

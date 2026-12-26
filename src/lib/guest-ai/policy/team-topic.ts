@@ -35,6 +35,8 @@ export function teamTopicAckCode(caseIds: readonly string[]): string {
       : "";
   return id ? `${TEAM_TOPIC_ACK_CODE}_${id}` : TEAM_TOPIC_ACK_CODE;
 }
+/** Turno que levou o problema à equipe E já disse ao hóspede que ela volta (M7.5.62): o aviso daquele assunto está dado. */
+export const TEAM_RELAY_SAID_CODE = "team_relay_said";
 /** Código gravado quando as tentativas se esgotam e só a equipe é avisada. */
 export const TEAM_TOPIC_HELD_CODE = "team_topic_held";
 /** Tamanho máximo da frase curta (assinatura estrutural; o conteúdo segue nos validadores de sempre). */

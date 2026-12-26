@@ -612,6 +612,9 @@ function buildContextData(
     // correspondência explícita (parecer do GPT): sem fonte comprovada nunca vira "cadastro do imóvel"
     origem: detail?.source === "official" ? "anuncio_oficial" : detail?.source === "credential" ? "cadastro_do_imovel" : "nao_comprovada",
   });
+  // M7.5.62: matéria-prima para conduzir a entrada etapa por etapa. Já vem sem senha e ainda passa pelo guard.
+  if (g.access?.entryInstruction)
+    facts.push({ id: "ctx:instrucao_de_entrada", valor: "unavailable" in g.access.entryInstruction ? { indisponivel: true } : { texto: guarded(g.access.entryInstruction.text, "entry_instruction"), ...(g.access.entryInstruction.partial ? { incompleta: true } : {}) }, origem: "cadastro_do_imovel_sem_valores" });
   // M7.5.7.1 (17/12/2026): outras reservas do MESMO hóspede (anterior imediata, próxima, sobreposições). Sem ids;
   // nome do imóvel de outra reserva pelo guard. Indisponível ⇒ a IA não afirma que não há outra reserva.
   const links = g.otherReservations ?? null;
@@ -671,10 +674,13 @@ function buildContextData(
     const lines = place.lines.map((l) => ({ ...l, text: guarded(l.text, "same_place") }));
     facts.push({ id: "ctx:mesmo_local", valor: samePlaceFactValue({ ...place, lines }), origem: "anuncios_e_equipe_de_outras_unidades_do_mesmo_endereco" });
   }
+  // só os nomes do cadastro; na v8 quem os traz é o catálogo
+  const labels = catalog ? undefined : g.access?.releasedLabels;
+  const released = labels && ctx.credentialPolicy.decision === "allow" ? [...labels.access, ...labels.others].map((l) => guarded(l, "credential_label")) : [];
   facts.push(
     {
       id: "ctx:liberacao_credenciais",
-      valor: { decisao: ctx.credentialPolicy.decision, motivo: ctx.credentialPolicy.reason },
+      valor: { decisao: ctx.credentialPolicy.decision, motivo: ctx.credentialPolicy.reason, ...(released.length ? { credenciais_liberadas: released } : {}) },
       origem: "politica_d9",
     },
     { id: "ctx:entrada_antecipada", valor: stayFact("early", op), origem: op?.stayAuthorizations ? "verificacao_formal" : "backend" },

@@ -10,6 +10,7 @@ import {
   parseAirbnbStatementCsv,
   type StoredLine,
 } from "@/lib/channel-statement-file.server";
+import { listingTitle } from "@/lib/channex-entity-sync.server";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- cliente genérico do banco, como o ApiDb da API pública */
 export type StatementDb = {
@@ -109,6 +110,67 @@ export type PayoutNotice = {
 };
 
 /**
+ * Nome do anúncio em que a reserva foi feita, para o aviso aparecer no anúncio certo: o gêmeo nunca vira o principal.
+ * Sem prova ou sem leitura fica nulo, e o aviso continua contando na casa e no proprietário.
+ */
+async function noticeListingTitle(db: Pick<StatementDb, "from">, ownerId: string, code: string) {
+  // O cliente do banco devolve o erro sem lançar: com erro, para aqui, sem tentar a fonte seguinte.
+  const read = async (query: PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    return (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null | undefined;
+  };
+  try {
+    const reservation = await read(
+      db
+        .from("channel_statement_reservations")
+        .select("reservation_id")
+        .eq("account_owner_id", ownerId)
+        .eq("confirmation_code", code)
+        .maybeSingle(),
+    );
+    if (!reservation?.["reservation_id"]) return null;
+    const proof = await read(
+      db
+        .from("channel_reservation_listing")
+        .select("listing_id")
+        .eq("reservation_id", reservation["reservation_id"])
+        .maybeSingle(),
+    );
+    if (!proof?.["listing_id"]) return null;
+    const used = await read(
+      db
+        .from("channel_statement")
+        .select("listing_title")
+        .eq("account_owner_id", ownerId)
+        .eq("channel", "airbnb")
+        .eq("source", "file")
+        .eq("listing_id", proof["listing_id"])
+        .order("entry_date", { ascending: false })
+        .limit(1),
+    );
+    if (used?.["listing_title"]) return String(used["listing_title"]);
+    const raw = await read(
+      db
+        .from("channex_raw_records")
+        .select("payload")
+        .eq("entity_type", "channel_listing")
+        .eq("channex_id", proof["listing_id"])
+        .maybeSingle(),
+    );
+    return (
+      listingTitle((raw?.["payload"] as { title?: unknown } | null | undefined)?.title) || null
+    );
+  } catch (e) {
+    console.warn(
+      "[channel-statement] anúncio do aviso",
+      e instanceof Error ? e.message : String(e),
+    );
+    return null;
+  }
+}
+
+/**
  * Aviso automático de pagamento: entra provisório ("a confirmar") até o arquivo do Airbnb trazer a linha oficial. O
  * perfil é o do último arquivo que pagou esse imóvel; sem arquivo ainda, fica em `aviso`. Aviso repetido com o mesmo
  * valor não cria linha.
@@ -170,6 +232,7 @@ export async function recordPayoutNotice(
         amount: round(share),
       });
   }
+  const listing_title = await noticeListingTitle(db, ownerId, n.code);
   const entry_date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
     new Date(n.nowMs ?? Date.now()),
   );
@@ -182,6 +245,7 @@ export async function recordPayoutNotice(
       line_key: `notice|${n.code}|${r.entry_type}|${r.amount.toFixed(2)}`,
       entry_date,
       confirmation_code: n.code,
+      listing_title,
       stay_start: n.stayStart,
       stay_end: n.stayEnd,
       currency: n.currency ?? "BRL",

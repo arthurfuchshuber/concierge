@@ -374,33 +374,13 @@
   "destino": "fica",
   "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
  },
- "guest-ai/credential-delivery.ts#ACCESS": {
-  "palavras": 15,
-  "destino": "muda",
-  "motivo": "escolhe por palavra quais senhas liberadas entregar; troca pronta: a IA escolhe (GUEST_AI_CREDENTIAL_DECISION)"
- },
  "guest-ai/credential-delivery.ts#ACCESS_PLACE": {
   "palavras": 9,
   "destino": "muda",
   "motivo": "escolhe por palavra quais senhas liberadas entregar; troca pronta: a IA escolhe (GUEST_AI_CREDENTIAL_DECISION)"
  },
- "guest-ai/credential-delivery.ts#HOW_OR_TROUBLE": {
-  "palavras": 32,
-  "destino": "muda",
-  "motivo": "escolhe por palavra quais senhas liberadas entregar; troca pronta: a IA escolhe (GUEST_AI_CREDENTIAL_DECISION)"
- },
- "guest-ai/credential-delivery.ts#INLINE_INTRO": {
-  "palavras": 10,
-  "destino": "muda",
-  "motivo": "escolhe por palavra quais senhas liberadas entregar; troca pronta: a IA escolhe (GUEST_AI_CREDENTIAL_DECISION)"
- },
  "guest-ai/credential-delivery.ts#MARKER_ANY": {
   "palavras": 2,
-  "destino": "fica",
-  "motivo": "segurança: senha ou dado pessoal não sai do sistema"
- },
- "guest-ai/credential-delivery.ts#TRAILING_SINGULAR_INTRO": {
-  "palavras": 3,
   "destino": "fica",
   "motivo": "segurança: senha ou dado pessoal não sai do sistema"
  },
