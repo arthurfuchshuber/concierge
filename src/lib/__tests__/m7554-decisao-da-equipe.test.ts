@@ -706,7 +706,7 @@ describe("o texto do retorno e o roteiro", () => {
     expect(p).toMatch(/quer entrar antes, mesmo que só pergunte se daria, tem o pedido levado à equipe/);
     expect(p).toMatch(/A resposta ao hóspede é sempre a mesma regra.*se surgir a possibilidade, avisamos por aqui.*nada de dizer que vai verificar, consultar ou voltar com resposta/);
     expect(p).toMatch(/Pedido que uma regra desta casa já responde se responde por ela, sem anunciar consulta/);
-    expect(p).toMatch(/não repita pergunta nem informação que a conversa já tem, dita por ela ou por você/);
+    expect(p).toMatch(/não repita pergunta nem informação que a conversa já tem, dita por quem for/);
     expect(p).toMatch(/Quem só pergunta o horário recebe o horário; quem vai entrar depois ou sair antes não precisa de liberação/);
     expect(p).toMatch(/siga cuidando de todo o resto; a resposta dela volta por você/);
     expect(p).toMatch(/Pergunta e respostas não levam valor, senha nem código/);

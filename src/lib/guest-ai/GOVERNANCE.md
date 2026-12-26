@@ -333,7 +333,7 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   mesmo dia sem cartão (11/11/2026). Os 3.7, 4.2, 4.4, 4.5 e 4.6 não mudam.
 - 26/12/2026 — M7.5.71 (titular, 22:36 e 22:38 UTC): na entrada antecipada "a regra é sempre a mesma, se surgir a possibilidade
   avisaremos no chat". Vale para qualquer assunto: pedido que uma regra já responde se responde por ela, sem anunciar
-  consulta à equipe; e nenhuma informação já dita na conversa, pelo hóspede ou pela IA, é repetida ou explicada quando é redundante (22:47 UTC). Na saída tardia
+  consulta à equipe; e nenhuma informação já dita na conversa, pelo hóspede, pela equipe ou pela IA, é repetida ou explicada quando é redundante (22:47 UTC). Na saída tardia
   volta a recusa gentil; a equipe só decide quando houve problema na estadia e ninguém entra no dia (4.1).
 - 26/12/2026 — M7.5.70 (silêncio certo tratado como falha): a intenção declarada é sinal, não prova. O silêncio sobre relato de
   problema ou pedido operacional vale quando a mensagem é do ÚNICO caso aberto e o hóspede já recebeu o aviso de que a equipe dá

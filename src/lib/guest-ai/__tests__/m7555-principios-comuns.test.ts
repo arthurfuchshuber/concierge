@@ -32,7 +32,7 @@ describe("M7.5.71 e M7.5.73: cenários reais cobertos pelo núcleo", () => {
   it("exigência só com fonte, na medida da fonte; informação já dita não se repete", () => {
     for (const p of [full, PANEL]) {
       expect(p).toContain("condição, documento, etapa ou prazo só se comunica se uma fonte traz, e na medida em que traz");
-      expect(p).toMatch(/não repita pergunta nem informação que a conversa já tem, dita por ela ou por você, salvo se é a confirmação que ela pede ou se algo mudou/);
+      expect(p).toMatch(/não repita pergunta nem informação que a conversa já tem, dita por quem for, salvo quando repetir ajuda/);
     }
   });
 });
