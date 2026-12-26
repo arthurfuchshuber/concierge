@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readStatementSummary } from "@/lib/public-api/read.server";
 import {
   compareStatement,
@@ -253,6 +253,97 @@ describe("aviso automático de pagamento", () => {
       ["dono", "cohost_share", -200, "2026-12-20", "notice"],
       ["gestor", "cohost_share", 200, "2026-12-20", "notice"],
     ]);
+  });
+
+  it("sai com o nome do anúncio da reserva: o gêmeo nunca vira o principal, e sem prova fica sem nome", async () => {
+    const titles = async (extra: Record<string, Row[]>) => {
+      const db = seed();
+      Object.assign(db.tables, extra);
+      await recordPayoutNotice(db, notice);
+      return [...new Set(db.tables["channel_statement_entries"]!.map((r) => r["listing_title"]))];
+    };
+    const reservation = {
+      channel_statement_reservations: [
+        { account_owner_id: "o", confirmation_code: "HMAAAAAAA1", reservation_id: "r" },
+      ],
+    };
+    const file = { account_owner_id: "o", channel: "airbnb", source: "file", amount: 0 };
+    const twin = { channel_reservation_listing: [{ reservation_id: "r", listing_id: "9" }] };
+    expect(
+      await titles({
+        ...reservation,
+        ...twin,
+        channel_statement: [
+          { ...file, listing_id: "1", listing_title: "Casa Principal" },
+          { ...file, listing_id: "9", listing_title: "Casa Gêmea" },
+        ],
+      }),
+    ).toEqual(["Casa Gêmea"]);
+    // Anúncio que ainda não apareceu em arquivo: o nome público vem do cadastro do canal, sem o prefixo interno.
+    expect(
+      await titles({
+        ...reservation,
+        ...twin,
+        channex_raw_records: [
+          {
+            entity_type: "channel_listing",
+            channex_id: "9",
+            payload: { title: "45 Fulano · Casa Gêmea" },
+          },
+        ],
+      }),
+    ).toEqual(["Casa Gêmea"]);
+    expect(
+      await titles({
+        ...reservation,
+        channel_reservation_listing: [{ reservation_id: "r", listing_id: null }],
+      }),
+    ).toEqual([null]);
+    expect(await titles({})).toEqual([null]);
+  });
+
+  it("erro de leitura em qualquer consulta do nome: aviso gravado sem nome, sem tentar a fonte seguinte", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const sources = [
+      "channel_statement_reservations",
+      "channel_reservation_listing",
+      "channel_statement",
+      "channex_raw_records",
+    ];
+    for (const [i, broken] of sources.entries()) {
+      warn.mockClear();
+      const db = seed();
+      Object.assign(db.tables, {
+        channel_statement_reservations: [
+          { account_owner_id: "o", confirmation_code: "HMAAAAAAA1", reservation_id: "r" },
+        ],
+        channel_reservation_listing: [{ reservation_id: "r", listing_id: "9" }],
+        channex_raw_records: [
+          { entity_type: "channel_listing", channex_id: "9", payload: { title: "Casa Gêmea" } },
+        ],
+      });
+      const asked: string[] = [];
+      let naming = false;
+      const from = (table: string) => {
+        naming ||= table === sources[0];
+        if (!naming || !sources.includes(table)) return db.from(table);
+        asked.push(table);
+        if (table !== broken) return db.from(table);
+        const failed = { data: null, error: { message: "falhou" } };
+        const q: Record<string, unknown> = {
+          then: (ok: (v: unknown) => unknown) => Promise.resolve(failed).then(ok),
+        };
+        for (const k of ["select", "eq", "order", "limit", "maybeSingle"]) q[k] = () => q;
+        return q;
+      };
+      await recordPayoutNotice({ from }, notice);
+      const saved = db.tables["channel_statement_entries"]!;
+      expect(saved.length).toBeGreaterThan(0);
+      expect(saved.every((r) => r["listing_title"] === null)).toBe(true);
+      expect(asked).toEqual(sources.slice(0, i + 1));
+      expect(warn).toHaveBeenCalledOnce();
+    }
+    warn.mockRestore();
   });
 
   it("divisão que não fecha com o depósito não é inventada; sem valor pago, nada é gravado", async () => {
