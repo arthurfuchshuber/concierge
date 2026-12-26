@@ -479,10 +479,10 @@
   "destino": "fica",
   "motivo": "organiza dado do anúncio e do endereço; não julga conversa (evolução com a M7.5.51)"
  },
- "guest-ai/learning/learning.ts#ONE_OFF": {
-  "palavras": 29,
-  "destino": "muda",
-  "motivo": "recusa aprendizado por palavra; a IA deve julgar se o fato é do imóvel ou de uma estadia"
+ "guest-ai/learning/learning.ts#PROTECTED": {
+  "palavras": 19,
+  "destino": "fica",
+  "motivo": "formato de valor em dinheiro, telefone e código de reserva; não julga o que a frase quer dizer"
  },
  "guest-ai/ops/deferred-maintenance.ts#UNSAFE_ITEM": {
   "palavras": 4,

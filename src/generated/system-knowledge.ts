@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T17:54:56.961Z";
+export const GENERATED_AT = "2026-12-26T17:57:07.742Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3318,6 +3318,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "21c73be43d9412a4f1e5117be05655a2"
   },
   {
+    "doc_key": "rule:explicitHostConfirmation",
+    "kind": "rule",
+    "title": "Regra — explicitHostConfirmation",
+    "content": "Afirmação EXPLÍCITA de confirmação do marco (fato consumado). Autorização/liberação/antecipação NÃO conta:\n\"check-in autorizado\" ≠ \"check-in confirmado\". Frases indiretas ficam com o modelo.",
+    "source_path": "src/lib/host-milestone/decide.ts",
+    "audience": [],
+    "content_hash": "66c1041c6420412fcd44d5bde1e95ad3"
+  },
+  {
     "doc_key": "rule:EXTENSION_SUGGESTION",
     "kind": "rule",
     "title": "Regra — EXTENSION_SUGGESTION",
@@ -4326,15 +4335,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2a32479c98801443db7fb3a89f64556e"
   },
   {
-    "doc_key": "rule:HOST_UNREAD_EVENT",
-    "kind": "rule",
-    "title": "Regra — HOST_UNREAD_EVENT",
-    "content": "Fala da equipe que a IA não conseguiu ler (M7.5.58): provedor fora do ar ou resposta fora do formato duas vezes. A\nafirmação não se perde nem é decidida por palavra: vira evento com o id da mensagem, e a rotina que já roda a cada\npoucos minutos relê a MESMA mensagem. Aqui só a conta de quando reler. Puro.",
-    "source_path": "src/lib/host-milestone/unread.ts",
-    "audience": [],
-    "content_hash": "e6a44ed62249815641494bd24b843b92"
-  },
-  {
     "doc_key": "rule:hostPropertyPatch",
     "kind": "rule",
     "title": "Regra — hostPropertyPatch",
@@ -4891,15 +4891,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-learning/qualify.ts",
     "audience": [],
     "content_hash": "0bec7a3338e307e13d6f289a8f164e29"
-  },
-  {
-    "doc_key": "rule:learningThemeKey",
-    "kind": "rule",
-    "title": "Regra — learningThemeKey",
-    "content": "TEMA de um fato: categoria + os DOIS primeiros termos de conteúdo (sem acento, minúsculas; termos com hífen\nficam inteiros: \"ar-condicionado\", \"wi-fi\"). Ex.: \"O Wi-Fi da varanda depende do repetidor\" e \"O Wi-Fi da\nvaranda agora usa o roteador novo\" ⇒ mesmo tema (equipamentos · wi-fi varanda). Regra simples e previsível;\ndois fatos distintos sobre o mesmo objeto e o mesmo cômodo contam como o mesmo tema.",
-    "source_path": "src/lib/guest-ai/learning/learning.ts",
-    "audience": [],
-    "content_hash": "46625dba10094cf22cce20bfb88b8adf"
   },
   {
     "doc_key": "rule:leftDateRef",
@@ -5769,10 +5760,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:normalizeLivingRows",
     "kind": "rule",
     "title": "Regra — normalizeLivingRows",
-    "content": "Normaliza as linhas lidas do banco (pura). Descarta o que não for do imóvel pedido, categoria/origem\nfora da lista fechada, frase vazia ou que hoje seria recusada como pontual ou com segredo (defesa em\nprofundidade: uma frase aprovada nunca leva segredo ao modelo).",
+    "content": "Normaliza as linhas lidas do banco (pura). Descarta o que não for do imóvel pedido, categoria/origem\nfora da lista fechada, frase vazia ou com segredo (defesa em\nprofundidade: uma frase aprovada nunca leva segredo ao modelo).",
     "source_path": "src/lib/guest-ai/learning/learning.ts",
     "audience": [],
-    "content_hash": "cba492c44e4b5ffbb8336137cc9a5ec0"
+    "content_hash": "35ccd5c5cac79a113ef184f88ea42434"
   },
   {
     "doc_key": "rule:noShowLabel",
@@ -11769,7 +11760,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fa9395eb0b16678cf73b59ae3b120b13"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6409",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6431",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.4: estado operacional VERIFICADO pelo sistema (nunca pelo modelo): autorizações formais de\nhorário (`policy/stay-authorizations.ts`) e atendimento humano por assunto (`case-ownership.ts`).\nAusente ⇒ o prompt declara `nao_informado`, como antes.",
@@ -11778,7 +11769,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7197",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7219",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -11787,7 +11778,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7540",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7562",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -11796,7 +11787,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7794",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7816",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -11805,7 +11796,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:8037",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:8059",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",
@@ -12294,10 +12285,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/learning/learning.ts:0",
     "kind": "rule",
     "title": "Regra em learning.ts",
-    "content": "APRENDIZADO CONTÍNUO da IA Guest (Etapa 4, 08/11/2026) — núcleo PURO, sem banco nem rede.\n\nRegra do titular: a IA pode SUGERIR o que aprender, mas só autorização humana explícita torna um\naprendizado permanente. Fluxo: CANDIDATO → REVISÃO HUMANA → DOCUMENTO VIVO (transparente e auditável).\n\nEste módulo define o contrato e as travas. Persistência (aplicada pelo titular em 08/11/2026):\n`guest_ai_learning_entries`/`_events` + RPCs `guest_ai_learning_propose` (só service_role) e\n`guest_ai_learning_review` (dono, admin ou `ai_train`). A IA lê SÓ as entradas aprovadas do imóvel\ndo turno (`data/living-document.server.ts`) e as leva ao prompt no bloco `<documento_vivo>`; propor e\nrevisar ficam FORA deste módulo (somente leitura): `src/lib/guest-ai-learning.{server,functions}.ts`.\n\nTravas de candidatura (`evaluateCandidate`):\n - ORIGEM: só fato ENCERRADO — checkout feito, incidente resolvido ou confirmação expressa do hóspede de\n que algo funcionou. Conversa em aberto, previsão, pedido ou suposição nunca viram candidato;\n - ISOLAMENTO: um imóvel por candidato; a evidência precisa ser do mesmo imóvel (nunca de outro);\n - DURADOURO, NUNCA PONTUAL: recusa frases com data, horário, valor, nome de pessoa, código de reserva,\n telefone ou referência à estadia específica (\"hoje\", \"ontem\", \"este hóspede\");\n - SEM SEGREDO: qualquer senha/código detectado pelo varredor de segredos ⇒ recusa (D9 nunca aprende);\n - tamanho limitado e categoria fechada.\nRevisão (`reviewCandidate`): só pessoa com permissão `ai_train` aprova; recusa e revogação ficam no\nhistórico.…",
+    "content": "APRENDIZADO CONTÍNUO da IA Guest (Etapa 4, 08/11/2026) — núcleo PURO, sem banco nem rede.\n\nRegra do titular: a IA pode SUGERIR o que aprender, mas só autorização humana explícita torna um\naprendizado permanente. Fluxo: CANDIDATO → REVISÃO HUMANA → DOCUMENTO VIVO (transparente e auditável).\n\nEste módulo define o contrato e as travas. Persistência (aplicada pelo titular em 08/11/2026):\n`guest_ai_learning_entries`/`_events` + RPCs `guest_ai_learning_propose` (só service_role) e\n`guest_ai_learning_review` (dono, admin ou `ai_train`). A IA lê SÓ as entradas aprovadas do imóvel\ndo turno (`data/living-document.server.ts`) e as leva ao prompt no bloco `<documento_vivo>`; propor e\nrevisar ficam FORA deste módulo (somente leitura): `src/lib/guest-ai-learning.{server,functions}.ts`.\n\nTravas de candidatura (`evaluateCandidate`):\n - ORIGEM: só fato ENCERRADO — checkout feito, incidente resolvido ou confirmação expressa do hóspede de\n que algo funcionou. Conversa em aberto, previsão, pedido ou suposição nunca viram candidato;\n - ISOLAMENTO: um imóvel por candidato; a evidência precisa ser do mesmo imóvel (nunca de outro);\n - DURADOURO, NUNCA PONTUAL: quem julga é a IA que leu a conversa (`temporalidade`), ou a pessoa que escreveu a\n regra.…",
     "source_path": "src/lib/guest-ai/learning/learning.ts",
     "audience": [],
-    "content_hash": "e315fbef50b43107379c5aca2820062b"
+    "content_hash": "bd15ca1dba958974cfd0b6472da29fae"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/llm/gateway.server.ts:0",
@@ -13621,24 +13612,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/host-milestone/host-milestone.server.ts",
     "audience": [],
     "content_hash": "a0f8f6e0aae66c41e92901044483c586"
-  },
-  {
-    "doc_key": "rule:src/lib/host-milestone/reading.ts:0",
-    "kind": "rule",
-    "title": "Regra em reading.ts",
-    "content": "Leitura da fala da equipe (M7.5.58, 26/12/2026, titular: nada decide por palavra). Quem entende se o hóspede já entrou\nou já saiu é sempre a IA, com a conversa, a data e a hora na mão; nenhuma redação dá baixa nem impede baixa sozinha.\n`decide.ts` confere os fatos (reserva, dia, card pendente). Puro: a chamada ao modelo é injetada.",
-    "source_path": "src/lib/host-milestone/reading.ts",
-    "audience": [],
-    "content_hash": "fdd5fa8f25873a7d9936aa234b01228c"
-  },
-  {
-    "doc_key": "rule:src/lib/host-milestone/unread.server.ts:0",
-    "kind": "rule",
-    "title": "Regra em unread.server.ts",
-    "content": "Registro e releitura da fala da equipe que a IA não conseguiu ler (M7.5.58). Regras em `unread.ts`. Chamado pelo cron\n`pos-pausa`. A releitura passa pela rotina inteira de novo: reserva, dia e card são lidos na hora, então card já\nbaixado não baixa outra vez. Cada tentativa é reservada no banco ANTES de ler. Eventos sem texto. Nunca lança.",
-    "source_path": "src/lib/host-milestone/unread.server.ts",
-    "audience": [],
-    "content_hash": "b02dca3e56a008d30f8118ee5af58958"
   },
   {
     "doc_key": "rule:src/lib/ical-blocks.server.ts:0",
