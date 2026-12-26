@@ -1,17 +1,16 @@
 /**
  * M7.5.20, parte 2: a declaração ligada ao turno. Cadeia e geração reais, só o provedor do modelo é falso.
- * Chave GUEST_AI_STAY_CLAIMS desligada ⇒ tudo idêntico; ligada ⇒ só a nova tentativa depois da acusação muda.
+ * Ligada por padrão (M7.5.57); `GUEST_AI_STAY_CLAIMS=off` ⇒ tudo como antes. Ligada, só a nova tentativa depois da
+ * acusação muda.
  */
 import { describe, expect, it } from "vitest";
 import { buildOccupancy, type CalendarRow } from "@/lib/guest-ai/calendar-occupancy";
 import { parseDecision } from "@/lib/guest-ai/orchestrator/decision";
 import type { ConversationContext } from "@/lib/guest-ai/orchestrator/contracts";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
-import {
-  generateGuestAiTurn,
-  stayClaimsEnabled,
-  type GenerationTrace,
-} from "@/lib/guest-ai/turn/generate.server";
+import { generateGuestAiTurn, type GenerationTrace } from "@/lib/guest-ai/turn/generate.server";
+import { guestAiVersion } from "@/lib/guest-ai/turn/version-mark";
+import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
 import type { ProviderOutcome, ProviderRequest } from "@/lib/guest-ai/llm/providers/types";
 import { ctx, history, turn, v6 } from "./helpers/b23-chain";
 import { okJson } from "./helpers/turn-provider";
@@ -152,7 +151,7 @@ describe("chave ligada", () => {
   );
   it("sem acusação, o turno é idêntico ao da chave desligada", async () => {
     const on = await run([v6()], "on");
-    const off = await run([v6()], undefined);
+    const off = await run([v6()], "off");
     expect(on.prompts).toEqual(off.prompts);
   });
   it("outra recusa não pede a declaração", async () => {
@@ -162,7 +161,7 @@ describe("chave ligada", () => {
 });
 
 describe("chave desligada", () => {
-  it.each([undefined, "true", "ON", ""])(
+  it.each(["off", " OFF "])(
     "valor %s: a nova tentativa não muda e a chave extra é recusada",
     async (flag) => {
       const r = await run([v6({ reply: REAL }), v6({ reply: REAL, stayClaims: WARNED })], flag);
@@ -181,5 +180,36 @@ describe("chave desligada", () => {
       error: { code: "unexpected_field" },
     });
     expect(parseDecision(v6())).toEqual(parseDecision(v6(), { stayClaims: false }));
+  });
+});
+
+describe("ligada por padrão (M7.5.57)", () => {
+  it.each([undefined, "", "on", "true"])(
+    "valor %s: a IA declara o aviso e a resposta sai",
+    async (flag) => {
+      const r = await run([v6({ reply: REAL }), v6({ reply: REAL, stayClaims: WARNED })], flag);
+      expect(r.trace.final_kind).toBe("reply");
+      expect(stayClaimsEnabled({ GUEST_AI_STAY_CLAIMS: flag })).toBe(true);
+    },
+  );
+  it("oferecer a noite ocupada continua sem sair", async () => {
+    const offer = "Pode reservar a noite de 28/12 direto no anúncio.";
+    const claim = [
+      {
+        says: "free",
+        checkin: "2026-12-28",
+        checkout: "2026-12-29",
+        quote: "Pode reservar a noite de 28/12",
+      },
+    ];
+    const r = await run([v6({ reply: offer }), v6({ reply: offer, stayClaims: claim })], undefined);
+    expect(r.trace.final_kind).toBe("refused");
+    expect(r.stored.state).toBe("generation_failed");
+  });
+  it("a versão registrada no turno distingue ligada de desligada", async () => {
+    const on = await guestAiVersion({});
+    const off = await guestAiVersion({ GUEST_AI_STAY_CLAIMS: "off" });
+    expect(on.keys["GUEST_AI_STAY_CLAIMS"]).toBe("on");
+    expect(off.code).not.toBe(on.code);
   });
 });

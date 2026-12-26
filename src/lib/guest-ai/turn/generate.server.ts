@@ -72,6 +72,7 @@ import { isTeamTopicHold, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotic
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
+import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
 import {
@@ -1852,7 +1853,3 @@ export function unitRefsV7Enabled(env: Record<string, string | undefined>): bool
   return env["GUEST_AI_UNIT_REFS_V7"] === "on";
 }
 
-/** M7.5.20 (parte 2) — chave `GUEST_AI_STAY_CLAIMS`: só o valor exato `on` liga. Criar o segredo é decisão do titular. */
-export function stayClaimsEnabled(env: Record<string, string | undefined>): boolean {
-  return env["GUEST_AI_STAY_CLAIMS"] === "on";
-}

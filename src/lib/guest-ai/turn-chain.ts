@@ -512,7 +512,7 @@ export interface ChainInput {
    */
   credentialDecision?: boolean;
   /**
-   * M7.5.20 (parte 2) — chave `GUEST_AI_STAY_CLAIMS` CAPTURADA UMA VEZ POR TURNO. Ligada, a nova tentativa que segue uma
+   * M7.5.20 (parte 2) — chave `GUEST_AI_STAY_CLAIMS` CAPTURADA UMA VEZ POR TURNO (ligada por padrão, M7.5.57). Ligada, a nova tentativa que segue uma
    * acusação de noite ocupada pede `stayClaims` e o código confere no calendário. Desligada ou ausente ⇒ nada muda.
    */
   stayClaims?: boolean;
