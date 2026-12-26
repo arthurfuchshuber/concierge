@@ -139,9 +139,11 @@ describe("slot autônomo · projeção da cadeia para o canal", () => {
     });
     it("todas as frases seguem reconhecidas: mesma fila de falhas, um aviso só, falha técnica no relatório", () => {
       const all = [...CONTINGENCY_REASONS];
-      expect(all).toHaveLength(14);
+      expect(all).toHaveLength(15);
       for (const a of all) for (const b of all) expect(isSameProblem(a, b), `${a} × ${b}`).toBe(true);
       for (const c of ["time", "review", "cost", "technical"] as const) expect(classifyHandoff(contingencyReason(c)), c).toBe("technical_failure");
+      // M7.5.70: calar por escolha não é falha técnica
+      expect(classifyHandoff(contingencyReason("silence"))).not.toBe("technical_failure");
     });
   });
   it("falha da geração com mensagem só de cortesia: silêncio e equipe avisada com o motivo padrão", async () => {

@@ -22,7 +22,7 @@ export function contingencyReason(cause: ReplyFailureCause): string {
 }
 
 /** M7.5.70: a IA não falhou, ela escolheu calar e a conferência não pôde comprovar que nada ficou devendo. */
-const CHOSE_SILENCE_REASON = "A IA entendeu que não havia o que responder à última mensagem: conferir se ficou algo pendente.";
+const CHOSE_SILENCE_REASON = "A IA entendeu que a última mensagem não pedia resposta: conferir pela equipe se falta responder.";
 
 /** Motivos gravados antes da M7.5.42b, ainda presentes em conversas na fila: seguem reconhecidos pela baixa de pendências. */
 const LEGACY_CONTINGENCY_REASONS: readonly string[] = (Object.keys(CAUSE_TEXT) as Array<keyof typeof CAUSE_TEXT>).flatMap((c) =>

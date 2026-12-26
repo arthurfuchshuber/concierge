@@ -556,7 +556,7 @@ describe("silêncio certo sobre problema já levado à equipe", () => {
   const quiet = (over: Record<string, unknown> = {}) =>
     silence({ intents: ["acknowledgment", "problem_report"], caseRelation: "related", ...over });
   const withTeam = { status: "needs_human", handoff_reason: "Ocorrência: ar", handoff_urgency: "normal", handoff_at: "2026-11-03T12:00:00Z" };
-  const CHOSE = "A IA entendeu que não havia o que responder à última mensagem: conferir se ficou algo pendente.";
+  const CHOSE = "A IA entendeu que a última mensagem não pedia resposta: conferir pela equipe se falta responder.";
 
   it("caso real: relê uma vez, mantém o silêncio, e ninguém recebe aviso falso", async () => {
     const r = await run([quiet()], [told()], { conv: withTeam });
