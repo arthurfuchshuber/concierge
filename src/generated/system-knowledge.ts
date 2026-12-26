@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T19:50:43.496Z";
+export const GENERATED_AT = "2026-12-26T20:02:18.514Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2511,10 +2511,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:CREDENTIAL_DECISION_KEYS",
     "kind": "rule",
     "title": "Regra — CREDENTIAL_DECISION_KEYS",
-    "content": "v8: `credentialDecision`. Só FORMA: chaves exatas, `status` do enum, itens do tipo certo, `extra` com id do padrão do\ncatálogo, `includeAccessInstructions` booleano. Itens repetidos são deduplicados (ordem preservada). A coerência\n(deliver sem itens, ask/none com itens, item que não existe) é da AUTORIDADE, nunca do parser. `null` = inválido.",
+    "content": "v8: `credentialDecision`. Só FORMA: chaves exatas, `status` do enum, itens do tipo certo, `extra` com id do padrão do\ncatálogo. Itens repetidos são deduplicados (ordem preservada). A coerência\n(deliver sem itens, ask/none com itens, item que não existe) é da AUTORIDADE, nunca do parser. `null` = inválido.",
     "source_path": "src/lib/guest-ai/orchestrator/decision.ts",
     "audience": [],
-    "content_hash": "969e1e92e9c7359edda81f28567a640d"
+    "content_hash": "dbe0b8124517bb165d3d371fdd5a1f38"
   },
   {
     "doc_key": "rule:CREDENTIAL_DECISION_VERSION",
@@ -12177,10 +12177,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/credential-authority.ts:0",
     "kind": "rule",
     "title": "Regra em credential-authority.ts",
-    "content": "UX-8 v2 — AUTORIDADE DE EXECUÇÃO das credenciais (pura). A IA JULGA o que o hóspede precisa agora e declara\n`credentialDecision`; este módulo só confere se o que ela declarou EXISTE nas credenciais já autorizadas pela D9\n(o `CredentialGrant` fresco do momento da entrega) e devolve exatamente isso. Nenhuma palavra do texto decide nada.\n\n - decisão ausente ⇒ nada (falha fechada); `ask`/`none` ⇒ nada, mesmo com itens (inconsistência registrada);\n - `deliver` sem itens ⇒ inválida, nada;\n - item inexistente, extra desconhecido ou sem valor ⇒ REJEITADO e a entrega INTEIRA é negada: nunca se substitui um\n item por outro nem se entrega uma parte sob uma frase que prometia mais;\n - o procedimento de acesso é recurso independente: só com a declaração própria E com pelo menos um item entregue.\nSem valores em motivo nenhum: os motivos são códigos fixos.",
+    "content": "UX-8 v2 — AUTORIDADE DE EXECUÇÃO das credenciais (pura). A IA JULGA o que o hóspede precisa agora e declara\n`credentialDecision`; este módulo só confere se o que ela declarou EXISTE nas credenciais já autorizadas pela D9\n(o `CredentialGrant` fresco do momento da entrega) e devolve exatamente isso. Nenhuma palavra do texto decide nada.\n\n - decisão ausente ⇒ nada (falha fechada); `ask`/`none` ⇒ nada, mesmo com itens (inconsistência registrada);\n - `deliver` sem itens ⇒ inválida, nada;\n - item inexistente, extra desconhecido ou sem valor ⇒ REJEITADO e a entrega INTEIRA é negada: nunca se substitui um\n item por outro nem se entrega uma parte sob uma frase que prometia mais.\nO procedimento de entrada não passa por aqui: a IA o recebe sem senha em `ctx:instrucao_de_entrada` (M7.5.62).\nSem valores em motivo nenhum: os motivos são códigos fixos.",
     "source_path": "src/lib/guest-ai/credential-authority.ts",
     "audience": [],
-    "content_hash": "1aa7adba84f025385ef94a1d575ad47d"
+    "content_hash": "c5521abe780d572a97d8fd3c4429dcc3"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/credential-delivery.server.ts:0",
@@ -12750,7 +12750,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea58bee5de7b6a796dacc14849396ee"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:18258",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:18128",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TODOS os chamados abertos da conversa (não só o primeiro). Hoje a fonte é o status da conversa,\nentão há no máximo 1; o contrato já suporta N. Motivo/horário do encaminhamento chegam na B2.",
@@ -12804,7 +12804,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e05ed70b0144703b37b47f8f5c161c58"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:33516",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:33314",
     "kind": "rule",
     "title": "Regra em decision.ts",
     "content": "Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas\nconstantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.",
