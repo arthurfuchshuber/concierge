@@ -186,8 +186,10 @@ describe("a entrada reconhecida com a limpeza anterior aberta", () => {
   it("só a IA do hóspede cria a espera por aqui: sem a opção, e na saída, nada muda", async () => {
     expect(await applyOpsAction({ action: "checkin_done", propertyId: "p1", reservationId: "novo" })).toEqual({ ok: false, code: "panel_refused" });
     expect(card()!.note).toBeNull();
-    await applyOpsAction({ action: "checkout_done", propertyId: "p1", reservationId: "novo" }, { holdEntry: true });
-    expect(card()!.note).toBeNull();
+    await recognize();
+    finishCleaning();
+    expect(await applyOpsAction({ action: "checkout_done", propertyId: "p1", reservationId: "novo" }, { holdEntry: true })).toMatchObject({ ok: true });
+    expect(h.tables.guest_arrival_status!.find((r) => r.reservation_id === "novo" && r.kind === "checkout")).toMatchObject({ status: "done" });
   });
 });
 
@@ -202,7 +204,8 @@ describe("corridas", () => {
     h.before.push({ op: "update", table: "guest_arrival_status", when: (b) => "note" in b, run: () => Object.assign(card()!, byTeam) });
     expect(await recognize()).toEqual({ ok: false, code: "card_done" });
     expect(card()).toMatchObject(byTeam);
-    Object.assign(card()!, { status: "no_show", done_at: null, note: null });
+    Object.assign(card()!, { status: "pending", done_at: null, note: null });
+    h.before.push({ op: "update", table: "guest_arrival_status", when: (b) => "note" in b, run: () => Object.assign(card()!, { status: "no_show" }) });
     expect(await holdAiEntry("p1", "novo")).toBe("not_pending");
     expect(card()).toMatchObject({ status: "no_show", note: null });
   });
