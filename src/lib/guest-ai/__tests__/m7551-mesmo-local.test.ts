@@ -199,7 +199,7 @@ describe("leitura", () => {
       const r = await loadSamePlace(fakeDb([], { ...TABLES, [t]: Array.from({ length: n }, (_, i) => make(i)) }), "p105", complex, { reserved: true });
       return r.status === "available" ? samePlaceFactValue(r.place) : r;
     };
-    expect(await value(max)).toMatchObject({ leitura_incompleta: true });
+    expect(await value(max)).toHaveProperty("leitura_incompleta");
     expect(await value(max - 1)).not.toHaveProperty("leitura_incompleta");
   });
   it("teto atingido sem nenhuma frase aproveitável é indisponível, não \"não há\"", async () => {

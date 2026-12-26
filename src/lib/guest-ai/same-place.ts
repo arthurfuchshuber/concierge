@@ -12,7 +12,7 @@ import type { LearningCategory } from "@/lib/guest-ai/learning/learning";
 
 /** Como ler o fato: o mesmo texto para a IA do hóspede e a do painel. */
 export const SAME_PLACE_READING =
-  "são frases dos anúncios, do cadastro e da equipe sobre as outras unidades do mesmo endereço, que esta não traz. Entenda cada uma: o que descreve o prédio, o terreno ou o entorno vale também aqui; o que descreve a outra unidade (equipamento, cama, vaga, posição, acesso, regra) não. A posição desta unidade é a dela, mesmo que a outra fique em outro andar. Que algo exista no local não garante acesso, disponibilidade nem uso comum. Se as frases se contradizem ou não dá para saber de que falam, não afirme. Com `leitura_incompleta` ou `frases_que_nao_couberam`, pode haver mais: a falta de uma frase não prova nada";
+  "são frases dos anúncios, do cadastro e da equipe sobre as outras unidades do mesmo endereço, que esta não traz. Entenda cada uma: o que descreve o prédio, o terreno ou o entorno vale também aqui; o que descreve a outra unidade (equipamento, cama, vaga, posição, acesso, regra) não. A posição desta unidade é a dela, mesmo que a outra fique em outro andar. Que algo exista no local não garante acesso, disponibilidade nem uso comum. Se as frases se contradizem ou não dá para saber de que falam, não afirme";
 
 export interface SamePlaceUnit {
   id: string;
@@ -152,6 +152,6 @@ export function samePlaceFactValue(p: SamePlace): Record<string, unknown> {
     ...(p.selfBlock ? { bloco_desta_unidade: p.selfBlock } : {}),
     ...(blocks.length ? { bloco_das_outras: blocks } : {}),
     ...(p.omitted ? { frases_que_nao_couberam: p.omitted } : {}),
-    ...(p.partial ? { leitura_incompleta: true } : {}),
+    ...(p.partial ? { leitura_incompleta: "pode haver mais frases; a falta de uma não prova nada" } : {}),
   };
 }
