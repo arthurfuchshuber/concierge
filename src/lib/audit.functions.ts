@@ -5,27 +5,32 @@
  * (role admin) enxerga todos e pode filtrar por tenant.
  */
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-type Ctx = {
-  supabase: { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> };
-  userId: string;
-};
+type Ctx = { supabase: SupabaseClient; userId: string };
 
 async function isPlatformAdmin(context: Ctx): Promise<boolean> {
   const { data } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
   return data === true;
 }
 
-/** Tenant efetivo: admin pode escolher, cliente só o próprio (ou conta de que é membro). */
-async function resolveScope(context: Ctx, tenantId?: string | null): Promise<string | null> {
+/**
+ * Tenant efetivo: admin pode escolher; cliente só o próprio ou a conta em que é co-titular ativo. Operador não lê a
+ * trilha (decisão do titular em 26/12/2026; mesma regra da leitura direta no banco).
+ */
+export async function resolveScope(context: Ctx, tenantId?: string | null): Promise<string | null> {
   if (await isPlatformAdmin(context)) return tenantId ?? null;
   if (!tenantId || tenantId === context.userId) return context.userId;
-  const { data: allowed } = await context.supabase.rpc("is_account_member", {
-    _user_id: context.userId,
-    _owner_id: tenantId,
-  });
-  if (!allowed) throw new Error("Forbidden");
+  const { data: coOwner, error } = await context.supabase
+    .from("account_members")
+    .select("id")
+    .eq("owner_id", tenantId)
+    .eq("member_user_id", context.userId)
+    .eq("role", "owner")
+    .eq("status", "active")
+    .maybeSingle();
+  if (error || !coOwner) throw new Error("Forbidden");
   return tenantId;
 }
 

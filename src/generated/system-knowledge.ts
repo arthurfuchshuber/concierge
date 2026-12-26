@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T01:03:26.555Z";
+export const GENERATED_AT = "2026-12-26T01:04:46.881Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7960,6 +7960,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/ReservationRecords.tsx",
     "audience": [],
     "content_hash": "54ee3dab86d99cb1234bed81fb226c2b"
+  },
+  {
+    "doc_key": "rule:resolveScope",
+    "kind": "rule",
+    "title": "Regra — resolveScope",
+    "content": "Tenant efetivo: admin pode escolher; cliente só o próprio ou a conta em que é co-titular ativo. Operador não lê a\ntrilha (decisão do titular em 26/12/2026; mesma regra da leitura direta no banco).",
+    "source_path": "src/lib/audit.functions.ts",
+    "audience": [],
+    "content_hash": "bfe3b0072d618025a33532d6a5ece117"
   },
   {
     "doc_key": "rule:resolveStayRange",
