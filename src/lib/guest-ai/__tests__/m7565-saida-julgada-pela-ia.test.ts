@@ -1,5 +1,5 @@
 /**
- * M7.5.62: a palavra só levanta dúvida sobre a SAÍDA; quem resolve é uma segunda leitura da IA. Fato (dia, fase, reserva,
+ * M7.5.65: a palavra só levanta dúvida sobre a SAÍDA; quem resolve é uma segunda leitura da IA. Fato (dia, fase, reserva,
  * trecho, card) segue valendo sozinho. Política e executor reais; leitor, banco e escrita falsos.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";

@@ -10,7 +10,7 @@
  *  - conclusão de check-out: o hóspede confirma que SAIU, no dia da saída (no fuso do imóvel); SAÍDA
  *    ANTECIPADA (item 3): antes da data final, com a estadia em curso, só com fato consumado
  *    ("já saí", "deixei as chaves") ⇒ `early_departure`, card de saída puxado para HOJE. Quando a redação deixa dúvida,
- *    quem resolve é uma segunda leitura da IA, nunca a palavra (M7.5.62);
+ *    quem resolve é uma segunda leitura da IA, nunca a palavra (M7.5.65);
  *  - previsão de horário: só para a data do próprio card, dentro dos limites oficiais do imóvel (D-G2-5),
  *    nunca sobre previsão da equipe; MADRUGADA (item 1): chegada entre 00:00 e 05:00 pertence à noite da
  *    data de entrada (nunca "amanhã"); janela que atravessa a meia-noite (ex.: 15:00–02:00) é respeitada;
@@ -75,12 +75,12 @@ export interface OpsPolicyInput {
   property: OpsPropertyTimes | null;
   /** Motivo padrão do encaminhamento "sem IA instalada" (não é chamado da equipe). */
   defaultHandoffReason: string;
-  /** Sinais de saída que uma segunda leitura da IA confirmou: a dúvida de palavra deixa de valer (M7.5.62). */
+  /** Sinais de saída que uma segunda leitura da IA confirmou: a dúvida de palavra deixa de valer (M7.5.65). */
   confirmed?: readonly LexicalKind[];
 }
 
 /**
- * DÚVIDA DE PALAVRA NA SAÍDA (M7.5.62): recusas que vêm só da redação. Nenhuma decide sozinha: quem chama a política pede
+ * DÚVIDA DE PALAVRA NA SAÍDA (M7.5.65): recusas que vêm só da redação. Nenhuma decide sozinha: quem chama a política pede
  * uma segunda leitura da IA e avalia de novo com `confirmed`. Fato (trecho, dia, fase, reserva, card) nunca entra aqui.
  */
 const DEPARTURE_DOUBTS: ReadonlySet<OpsRefusalCode> = new Set<OpsRefusalCode>([
