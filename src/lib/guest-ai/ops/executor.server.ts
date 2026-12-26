@@ -277,6 +277,7 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
       property: state.property,
       defaultHandoffReason: NO_AI_HANDOFF_REASON,
       confirmed: input.confirmed ?? [],
+      ...(state.agreements ? { agreements: state.agreements } : {}),
     };
     const evaluate = (p: OpsPolicyInput) => evaluateOpsSignals(p).filter((ev) => !input.only || input.only.includes(ev.action));
     let evaluations = evaluate(policyInput);
