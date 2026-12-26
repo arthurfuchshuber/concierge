@@ -15,11 +15,16 @@ function db() {
   return {
     from(name: string) {
       const filters: Array<(r: Record<string, unknown>) => boolean> = [];
-      const rows = () => (h.tables[name] ?? []).filter((r) => filters.every((f) => f(r)));
+      let slice: [number, number] | null = null;
+      const rows = () => {
+        const all = (h.tables[name] ?? []).filter((r) => filters.every((f) => f(r)));
+        return slice ? all.slice(slice[0], slice[1] + 1) : all;
+      };
       const q: Record<string, unknown> = {
         select: () => q,
         order: () => q,
         limit: () => q,
+        range: (a: number, b: number) => ((slice = [a, b]), q),
         eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
         in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), q),
         gte: (c: string, v: string) => (filters.push((r) => String(r[c]) >= v), q),
@@ -191,6 +196,67 @@ describe("fala da equipe sem leitura", () => {
       reason: "leitura_esgotada_card_pendente",
     });
     expect(h.tables["guest_arrival_status"]).toHaveLength(0);
+  });
+
+  const closedPair = (n: number) =>
+    ["host_milestone_unread", "host_milestone_read_closed"].map((t) => ({
+      id: `${t}-${n}`,
+      event_type: `guest_ai.${t}`,
+      entity_id: `outra-${n}`,
+      conversation_id: "c1",
+      created_at: new Date(T0 - 60 * MIN).toISOString(),
+    }));
+
+  it("mais de 500 eventos na janela: a pendência depois deles também é lida", async () => {
+    h.tables["ai_system_events"] = Array.from({ length: 600 }, (_, i) => closedPair(i)).flat();
+    await speak();
+    at(5);
+    chatJson.mockResolvedValue(READ);
+    expect(await cron()).toEqual({ due: 1, read: 1, exhausted: 0 });
+    expect(applyOpsAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("três por rodada; as demais ficam para a seguinte", async () => {
+    h.tables["ai_system_events"] = Array.from({ length: 5 }, (_, i) => ({
+      ...closedPair(i)[0]!,
+      entity_id: `m-${i}`,
+    }));
+    h.tables["property_chat_messages"] = Array.from({ length: 5 }, (_, i) => ({
+      ...h.tables["property_chat_messages"]![0]!,
+      id: `m-${i}`,
+    }));
+    chatJson.mockResolvedValue({ data: { milestone: "none", confidence: 0.9 } });
+    expect(await cron()).toMatchObject({ due: 5, read: 3 });
+    expect(await cron()).toMatchObject({ due: 2, read: 2 });
+  });
+
+  it("rotina parada por mais de um dia: não lê fora do prazo e fecha com falha, uma vez só", async () => {
+    await speak();
+    chatJson.mockClear().mockResolvedValue(READ);
+    at(25 * 60);
+    expect(await cron()).toEqual({ due: 0, read: 0, exhausted: 1 });
+    expect(chatJson).not.toHaveBeenCalled();
+    expect(h.tables["ai_system_events"]!.at(-1)).toMatchObject({
+      result: "failure",
+      reason: "prazo_vencido_card_pendente",
+      entity_id: "m9",
+    });
+    expect(await cron()).toEqual({ due: 0, read: 0, exhausted: 0 });
+  });
+
+  it("queda no meio da última tentativa: também fecha com falha", async () => {
+    await speak();
+    for (const [i, min] of [5, 20, 80, 320].entries())
+      h.tables["ai_system_events"]!.push({
+        ...closedPair(i)[0]!,
+        event_type: "guest_ai.host_milestone_reread",
+        entity_id: "m9",
+        created_at: new Date(T0 + min * MIN).toISOString(),
+      });
+    at(23 * 60);
+    expect((await cron()).exhausted).toBe(0);
+    at(24 * 60);
+    expect((await cron()).exhausted).toBe(1);
   });
 
   it("duas execuções ao mesmo tempo: uma só lê", async () => {

@@ -8,11 +8,14 @@ import {
   HOST_REREAD_EVENT,
   HOST_UNREAD_EVENT,
   HOST_UNREAD_LOOKBACK_MS,
+  planExpired,
   planRereads,
   type MilestoneEvent,
 } from "./unread";
 
+/** Leituras por rodada; as demais esperam a rodada seguinte. */
 const PER_RUN = 3;
+const PAGE = 500;
 /** Resultados em que a fala continua sem leitura. */
 export const isUnread = (code: string) => code === "reading_unavailable" || code === "failed";
 
@@ -100,6 +103,25 @@ export async function recordUnread(
   }
 }
 
+/** Todos os eventos da janela, página por página. Da mais antiga para a mais nova: evento novo não desloca a página. */
+async function readEvents(db: Db, sinceIso: string): Promise<MilestoneEvent[]> {
+  const all: MilestoneEvent[] = [];
+  for (;;) {
+    const { data, error } = await db
+      .from("ai_system_events")
+      .select("event_type, entity_id, conversation_id, created_at")
+      .in("event_type", [HOST_UNREAD_EVENT, HOST_REREAD_EVENT, HOST_READ_CLOSED_EVENT])
+      .gte("created_at", sinceIso)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(all.length, all.length + PAGE - 1);
+    if (error) throw new Error("events_read_failed");
+    const page = (data ?? []) as MilestoneEvent[];
+    all.push(...page);
+    if (page.length < PAGE) return all;
+  }
+}
+
 export interface RereadResult {
   due: number;
   read: number;
@@ -124,18 +146,23 @@ export async function runHostMilestoneRereads(
     if (opsMode() === "off") return out;
     const db: Db = deps.db ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
     const now = (deps.now ?? Date.now)();
-    const { data, error } = await db
-      .from("ai_system_events")
-      .select("event_type, entity_id, conversation_id, created_at")
-      .in("event_type", [HOST_UNREAD_EVENT, HOST_REREAD_EVENT, HOST_READ_CLOSED_EVENT])
-      .gte("created_at", new Date(now - HOST_UNREAD_LOOKBACK_MS).toISOString())
-      .order("created_at", { ascending: false })
-      .limit(500);
-    if (error) throw new Error("events_read_failed");
-    const due = planRereads((data ?? []) as MilestoneEvent[], now);
+    const events = await readEvents(db, new Date(now - HOST_UNREAD_LOOKBACK_MS).toISOString());
+    const due = planRereads(events, now);
     out.due = due.length;
     const { claimSystemEvent, recordSystemEvent } = await import("@/lib/audit/events.server");
     const run = deps.process ?? (await import("./host-milestone.server")).processHostMilestone;
+    for (const p of planExpired(events, now)) {
+      const own = await ownerOf(db, p.conversationId);
+      const ids = { conversationId: p.conversationId, messageId: p.messageId, ...own };
+      out.exhausted += 1;
+      await recordSystemEvent(db, {
+        ...(await base(HOST_READ_CLOSED_EVENT, p.messageId, ids)),
+        result: "failure",
+        severity: "error",
+        reason: "prazo_vencido_card_pendente",
+        metadata: { attempts: p.attempts },
+      });
+    }
     for (const p of due.slice(0, PER_RUN)) {
       const own = await ownerOf(db, p.conversationId);
       const ids = { conversationId: p.conversationId, messageId: p.messageId, ...own };
