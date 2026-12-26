@@ -9,6 +9,7 @@ import { GUEST_AI_FALLBACK_MODELS } from "@/lib/ai-core/catalog";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { GUEST_TOOLS } from "@/lib/guest-ai/tools/registry";
 import { GUEST_SURFACES, type StayPhase } from "@/lib/guest-ai/types";
+import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
 import { turnModelId } from "./contracts";
 
 /** Chaves que mudam O QUE a IA responde ou faz: mudou uma delas, a versão é outra. */
@@ -92,7 +93,9 @@ export async function guestAiVersion(env: Env = process.env): Promise<GuestAiVer
   fixed ??= { prompt: await promptHash(), contract: await contractHash() };
   const model = turnModelId(env);
   const fallbackModel = GUEST_AI_FALLBACK_MODELS[model] ?? null;
-  const keys = Object.fromEntries(BEHAVIOR_KEYS.map((k) => [k, keyState(env[k])]));
+  const keys: Record<string, string> = Object.fromEntries(BEHAVIOR_KEYS.map((k) => [k, keyState(env[k])]));
+  // ligada por padrão: vale o estado em vigor, senão a troca do padrão não mudaria a versão
+  keys["GUEST_AI_STAY_CLAIMS"] = stayClaimsEnabled(env) ? "on" : "off";
   const code = await short(JSON.stringify([fixed.prompt, fixed.contract, model, fallbackModel, keys]));
   const build = typeof __APP_BUILD_ID__ === "string" && /^\d{1,20}$/.test(__APP_BUILD_ID__) ? __APP_BUILD_ID__ : "dev";
   return { code, build, ...fixed, model, fallbackModel, keys };

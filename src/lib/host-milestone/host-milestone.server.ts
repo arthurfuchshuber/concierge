@@ -5,7 +5,8 @@
  * (reserva vinculada pelo código, dia certo no fuso do imóvel, card ainda pendente). Nunca lança.
  * Respeita `GUEST_AI_OPS_MODE` (off desliga; shadow só registra em log).
  */
-import { decideHostMilestone, explicitHostConfirmation, parseHostReading, plausibleMilestones } from "./decide";
+import { decideHostMilestone, plausibleMilestones } from "./decide";
+import { readHostMilestone } from "./reading";
 
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
 
@@ -21,7 +22,26 @@ function localParts(now: Date, tz: string): { today: string; hm: string } | null
 
 const SCRUB = /\b\d{4,}\b/g; // códigos/senhas nunca vão ao modelo
 
-export async function processHostMilestone(p: { conversationId: string; hostText: string; automated: boolean }): Promise<string> {
+export interface HostMessage {
+  conversationId: string;
+  hostText: string;
+  automated: boolean;
+  /** Releitura agendada de uma fala que ficou sem leitura: quem chamou cuida do registro. */
+  reread?: boolean;
+}
+
+/** Lê e, se for o caso, dá a baixa. Sem leitura, a fala fica registrada para ser relida (`unread.server.ts`). */
+export async function processHostMilestone(p: HostMessage): Promise<string> {
+  const code = await readAndApply(p);
+  const { isUnread, recordUnread } = await import("./unread.server");
+  if (!p.reread && isUnread(code)) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await recordUnread(supabaseAdmin, { conversationId: p.conversationId, hostText: p.hostText, reason: code });
+  }
+  return code;
+}
+
+async function readAndApply(p: HostMessage): Promise<string> {
   try {
     const { opsMode } = await import("@/lib/guest-ai/ops/executor.server");
     const mode = opsMode();
@@ -74,28 +94,24 @@ export async function processHostMilestone(p: { conversationId: string; hostText
       })
       .join("\n");
 
-    // Afirmação explícita ("Check-in confirmado.") é fato consumado: não depende da leitura do modelo.
-    // Mensagem PROGRAMADA ("seu check-in está confirmado…", boas-vindas) nunca é fato consumado: só a fala de uma
-    // pessoa conta como atestado explícito (auditoria 14/11/2026).
-    const explicit = p.automated ? null : explicitHostConfirmation(p.hostText);
-    let reading: import("./decide").HostReading | null = explicit && allowed.includes(explicit) ? { milestone: explicit, confidence: 1 } : null;
-    if (!reading) {
     const { chatJson } = await import("@/lib/llm/gateway.server");
-    const { data } = await chatJson<unknown>("content", [
+    const reading = await readHostMilestone(
       {
-        role: "system",
-        content:
-          "Você lê conversas de hospedagem (Airbnb) e identifica se a ÚLTIMA mensagem do anfitrião/equipe atesta, pelo contexto, um fato JÁ CONSUMADO: " +
-          "'checkin_done' = o hóspede já entrou/está acomodado no imóvel; 'checkout_done' = o hóspede já saiu/devolveu o imóvel. " +
-          "Quando o anfitrião AFIRMA que o check-in/check-out foi confirmado, concluído ou realizado, isso é fato consumado e vale como o marco, mesmo que antes houvesse algum problema (ex.: chave). " +
-          "AUTORIZAÇÃO não é confirmação: 'check-in autorizado', 'entrada antecipada liberada', 'pode entrar' ⇒ 'none'. " +
-          "Interprete o sentido, não palavras específicas (ex.: despedida pós-saída, agradecimento pela estadia encerrada, confirmação de chaves devolvidas, boas-vindas a quem já chegou). " +
-          "Responda 'none' para instruções, lembretes, previsões, perguntas, horários futuros, mensagens programadas de véspera ou qualquer dúvida. " +
-          `Marcos possíveis agora: ${allowed.join(", ")}. Responda só JSON: {"milestone":"checkin_done|checkout_done|none","confidence":0..1}.`,
+        transcript,
+        hostText: p.hostText.replace(SCRUB, "[código]").slice(0, 800),
+        automated: p.automated,
+        reread: p.reread === true,
+        allowed,
+        today: lp.today,
+        nowHm: lp.hm,
+        checkinDate: base.reservation.checkinDate,
+        checkoutDate: base.reservation.checkoutDate,
       },
-      { role: "user", content: `Conversa (mais antiga → mais recente):\n${transcript}\n\nÚltima mensagem do anfitrião${p.automated ? " (programada)" : ""}:\n${p.hostText.replace(SCRUB, "[código]").slice(0, 800)}\n\nResponda em JSON.` },
-    ] as never, { cost: { origin: "ops.host_milestone", conversationId: p.conversationId } });
-    reading = parseHostReading(data);
+      async (messages) => (await chatJson<unknown>("content", messages, { cost: { origin: "ops.host_milestone", conversationId: p.conversationId } })).data,
+    );
+    if (!reading) {
+      console.error("[host-milestone] a IA não devolveu leitura válida", p.conversationId);
+      return "reading_unavailable";
     }
     const decision = decideHostMilestone({ ...base, reading });
     if (!decision.act) return decision.code;

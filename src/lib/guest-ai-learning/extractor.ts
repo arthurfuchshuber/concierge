@@ -64,7 +64,8 @@ const SYSTEM = `Você revisa conversas ENCERRADAS de um imóvel de temporada e s
 Regras:
 - Só fatos sobre o imóvel que continuam verdadeiros para os PRÓXIMOS hóspedes (como algo funciona, onde fica, como resolver um problema recorrente). Ex.: o Wi-Fi da varanda depende do repetidor da sala.
 - Só o que a conversa COMPROVA: a equipe resolveu, ou o hóspede confirmou que funcionou. Nada de suposição, promessa, pedido em aberto ou pergunta sem resposta.
-- NUNCA: datas, horários de uma estadia, valores, nomes de pessoas, telefones, códigos de reserva, preferências ou pedidos de um hóspede específico, elogios, reclamações pontuais.
+- temporalidade: "permanente" quando continua verdadeiro depois que este hóspede for embora; "estadia" quando pertence a esta hospedagem ou a este hóspede (o que aconteceu num dia, o que ele prefere, pediu ou combinou). Julgue pelo sentido da conversa, não pelas palavras: o horário de funcionamento de uma área é do imóvel; o horário em que alguém chegou é da estadia.
+- Nunca identifique pessoas nem escreva telefone, código de reserva ou valor em dinheiro.
 - NUNCA senhas, códigos de porta, portão, fechadura, cofre ou Wi-Fi. Trechos marcados como removidos ou retidos são segredos: ignore.
 - Escreva cada fato numa frase objetiva, impessoal, em português, entre 15 e 300 caracteres.
 - Categoria (exatamente uma): ${LEARNING_CATEGORIES.join(", ")}.
@@ -72,7 +73,7 @@ Regras:
 - confirmacao_hospede: true SOMENTE se o próprio hóspede confirmou explicitamente que a solução funcionou.
 - No máximo ${LEARNING_EXTRACT_MAX_CANDIDATES} fatos. Se nada servir, devolva a lista vazia (é o caso mais comum).
 
-Responda estritamente em JSON: {"candidatos":[{"categoria":"...","fato":"...","evidencias":["m1"],"confirmacao_hospede":false}]}`;
+Responda estritamente em JSON: {"candidatos":[{"categoria":"...","fato":"...","temporalidade":"permanente","evidencias":["m1"],"confirmacao_hospede":false}]}`;
 
 /** Monta o pedido. `null` = nada a aprender (sem conversa de hóspede e equipe). */
 export function buildLearningPrompt(trigger: LearningTrigger, messages: readonly TranscriptMessage[]): LearningPrompt | null {
@@ -119,7 +120,7 @@ export interface ExtractedCandidate {
   refs: string[];
 }
 
-export type DropReason = "malformed" | "category_invalid" | "no_evidence" | "unknown_evidence" | "guest_confirmation_without_guest";
+export type DropReason = "malformed" | "category_invalid" | "no_evidence" | "unknown_evidence" | "one_stay" | "guest_confirmation_without_guest";
 
 /** Valida a resposta do modelo. Nunca lança: item ruim é descartado com motivo fechado. */
 export function parseLearningOutput(
@@ -146,6 +147,11 @@ export function parseLearningOutput(
     }
     if (typeof category !== "string" || !(LEARNING_CATEGORIES as readonly string[]).includes(category)) {
       dropped.push("category_invalid");
+      continue;
+    }
+    // a IA leu a conversa e diz se o fato fica depois desta estadia; sem essa resposta, nada vira regra do imóvel
+    if (r["temporalidade"] !== "permanente") {
+      dropped.push("one_stay");
       continue;
     }
     const tags = [...new Set(evid.filter((e): e is string => typeof e === "string"))];
