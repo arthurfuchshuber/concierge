@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T23:05:58.950Z";
+export const GENERATED_AT = "2026-12-26T23:14:38.638Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8064,10 +8064,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ReplyVerdict",
     "kind": "rule",
     "title": "Regra — ReplyVerdict",
-    "content": "M7.5.73 (26/12/2026, titular): a IA tenta resolver antes de registrar. `conducting` = ela segue no assunto (ou uma pessoa\njá atende, ou outra mensagem responde): nada é registrado. `transferred` = ela passou o problema à equipe. `failed` = não\nhouve resposta.",
+    "content": "M7.5.74 (26/12/2026, titular): a IA tenta resolver antes de registrar. `conducting` = ela segue no assunto (ou uma pessoa\njá atende, ou outra mensagem responde): nada é registrado. `transferred` = ela passou o problema à equipe. `failed` = não\nhouve resposta.",
     "source_path": "src/lib/guest-ai-incidents/contracts.ts",
     "audience": [],
-    "content_hash": "1a32eb595ecd5f59508127b17841b6a8"
+    "content_hash": "1ff7758ba8cd24d04163cac686f70faa"
   },
   {
     "doc_key": "rule:reportTaskAsProvider",
@@ -11916,10 +11916,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-incidents/detector.server.ts:0",
     "kind": "rule",
     "title": "Regra em detector.server.ts",
-    "content": "DETECTOR DE OCORRÊNCIA (15/11/2026): depois de cada fala do hóspede (ou da equipe, quando há chamado aberto), um\nmodelo barato lê a conversa CENTRAL (WhatsApp + plataforma + guia) e decide abrir, reabrir ou fechar o chamado.\nRoda em segundo plano: nunca atrasa nem derruba a resposta. Texto passa pela varredura de segredos antes do modelo.\nAbrir um chamado também encaminha a conversa à equipe (status `needs_human`; urgência alta só na grave) e envia o push.\nM7.5.50: só abre com o problema constatado; enquanto cabe orientação, quem resolve é a IA na conversa.\nM7.5.73: abrir e reabrir esperam a resposta da IA. O que ela não passou à equipe não vira ocorrência; risco não espera.",
+    "content": "DETECTOR DE OCORRÊNCIA (15/11/2026): depois de cada fala do hóspede (ou da equipe, quando há chamado aberto), um\nmodelo barato lê a conversa CENTRAL (WhatsApp + plataforma + guia) e decide abrir, reabrir ou fechar o chamado.\nRoda em segundo plano: nunca atrasa nem derruba a resposta. Texto passa pela varredura de segredos antes do modelo.\nAbrir um chamado também encaminha a conversa à equipe (status `needs_human`; urgência alta só na grave) e envia o push.\nM7.5.50: só abre com o problema constatado; enquanto cabe orientação, quem resolve é a IA na conversa.\nM7.5.74: abrir e reabrir esperam a resposta da IA. O que ela não passou à equipe não vira ocorrência; risco não espera.",
     "source_path": "src/lib/guest-ai-incidents/detector.server.ts",
     "audience": [],
-    "content_hash": "1f56dee0916f88ae67200add1ed00cc1"
+    "content_hash": "3eb188309f2ccf3622a1e814881251f8"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-incidents/pending-reply.server.ts:0",
@@ -13155,6 +13155,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "49f4a378f27cfcde06141374aec0bf29"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:13780",
+    "kind": "rule",
+    "title": "Regra em slot.server.ts",
+    "content": "Nasce `failed` e só muda quando alguém cuidou da fala: a IA a avaliou (`transferred` se ela declarou o problema e que\nprecisa da equipe) ou outro responde (pessoa atendendo, mensagem mais nova). Caminho novo que esquecer disso conta\ncomo falha, nunca como condução.",
+    "source_path": "src/lib/guest-ai/slot.server.ts",
+    "audience": [],
+    "content_hash": "0ccdf262ab428ab524e43ef59468c696"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2747",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
@@ -13173,7 +13182,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:33574",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:34099",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",

@@ -4,7 +4,7 @@
  * Roda em segundo plano: nunca atrasa nem derruba a resposta. Texto passa pela varredura de segredos antes do modelo.
  * Abrir um chamado também encaminha a conversa à equipe (status `needs_human`; urgência alta só na grave) e envia o push.
  * M7.5.50: só abre com o problema constatado; enquanto cabe orientação, quem resolve é a IA na conversa.
- * M7.5.73: abrir e reabrir esperam a resposta da IA. O que ela não passou à equipe não vira ocorrência; risco não espera.
+ * M7.5.74: abrir e reabrir esperam a resposta da IA. O que ela não passou à equipe não vira ocorrência; risco não espera.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
@@ -65,7 +65,7 @@ export interface DetectorInput {
   messageId?: string | null;
   /** Releitura (M7.5.8): a IA falhou e a fala ficou sem resposta. Só serve para abrir ocorrência grave. */
   replyFailed?: boolean;
-  /** O que a resposta desta mesma fala fez com o problema (M7.5.73). Ausente = não há resposta a esperar. */
+  /** O que a resposta desta mesma fala fez com o problema (M7.5.74). Ausente = não há resposta a esperar. */
   reply?: Promise<ReplyVerdict>;
 }
 

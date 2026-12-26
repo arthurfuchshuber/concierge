@@ -1,5 +1,5 @@
 /**
- * M7.5.73 (26/12/2026, titular): a IA tenta resolver antes de registrar; o que ela resolve não vira ocorrência.
+ * M7.5.74 (26/12/2026, titular): a IA tenta resolver antes de registrar; o que ela resolve não vira ocorrência.
  * MONTAGEM REAL: a resposta e o leitor rodam sem nenhuma dependência injetada. Só o banco e o provedor do modelo são falsos.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,7 +26,8 @@ vi.mock("@/lib/handoff.server", () => ({
   getPropertyNotifiableUsers: async () => ["u1"],
   sendHandoffPush: async (_db: unknown, o: unknown) => (edge.push.push(o), { sent: 1, failed: 0 }),
 }));
-import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
+import { requestGuestAiReply, type SlotDeps } from "@/lib/guest-ai/slot.server";
+import { runDeadTurnResume } from "@/lib/dead-turn-resume.server";
 import { INCIDENT_READING_EVENT, runIncidentDetector } from "../detector.server";
 
 const id = (p: string, n = 1) => `${p}0000000-0000-4000-8000-00000000000${n}`;
@@ -65,11 +66,11 @@ const transfers = (urgency = "normal") =>
 const opens = (over: Row = {}) => ({ action: "open", summary: "Controle da TV não funciona", severity: "normal", category: "tv", needsPerson: "proven", ...over });
 
 /** Uma fala do hóspede atendida de ponta a ponta. */
-async function attend(reply: unknown, reader: unknown) {
+async function attend(reply: unknown, reader: unknown, deps: SlotDeps = {}) {
   Object.assign(edge, { reply, reader });
   const db = assemblyDb(t, turnRpcs());
   edge.client = db.client;
-  const r = await requestGuestAiReply({ surface: "airbnb", conversationId: CONV, messageId: MSG, expectedOwnerId: OWNER, longTurn: true });
+  const r = await requestGuestAiReply({ surface: "airbnb", conversationId: CONV, messageId: MSG, expectedOwnerId: OWNER, longTurn: true }, deps);
   await new Promise((ok) => setTimeout(ok, 60)); // o leitor termina depois da resposta
   const readings = (t["ai_system_events"] ?? []).filter((e) => e["event_type"] === INCIDENT_READING_EVENT).map((e) => e["metadata"]);
   return { r, readings, open: t["guest_ai_incidents"]!.filter((x) => (x["status"] ?? "open") === "open"), conv: t["property_chat_conversations"]![0]! };
@@ -117,10 +118,25 @@ describe("a resposta decide se há o que registrar", () => {
     const a = await attend(conducts, opens());
     expect(a.r).toMatchObject({ reply: "", handoff: false });
     expect(a.open).toEqual([]);
+    expect(a.readings).toMatchObject([{ reply: "conducting" }]);
   });
   it("a resposta falhou ⇒ o leitor não registra; a releitura da falha é que olha a grave", async () => {
     const a = await attend({ qualquer: "coisa" }, opens());
     expect(a.r).toMatchObject({ replyFailed: true });
+    expect(a.open).toEqual([]);
+    expect(a.readings).toMatchObject([{ reply: "failed" }]);
+  });
+  it("não deu para saber quem atende ⇒ é falha, não condução", async () => {
+    Object.assign(t["property_chat_conversations"]![0]!, { status: "assigned", assigned_to: null, ai_paused: true, paused_until: "ilegível" });
+    const a = await attend(conducts, opens());
+    expect(a.r).toMatchObject({ reply: "", handoff: true, replyFailed: true, handoffReason: expect.stringContaining("quem está atendendo") });
+    expect(a.open).toEqual([]);
+    expect(a.readings).toMatchObject([{ reply: "failed" }]);
+  });
+  it("o turno quebra depois de a IA avaliar a fala ⇒ é falha, não condução", async () => {
+    const asks = { ...conducts, formalChangeRequests: ["late_checkout"], intents: ["formal_change_request"] };
+    const a = await attend(asks, opens(), { openDecision: () => Promise.reject(new Error("quebrou")) });
+    expect(a.r).toMatchObject({ reply: "", handoff: true, replyFailed: true });
     expect(a.open).toEqual([]);
     expect(a.readings).toMatchObject([{ reply: "failed" }]);
   });
@@ -155,5 +171,48 @@ describe("a espera pela resposta", () => {
     t["guest_ai_incidents"] = [incident({ severity: "grave" })];
     expect(await read(Promise.resolve({ kind: "failed" }), back)).toMatchObject({ status: "applied", action: "reopen" });
     expect(edge.push).toHaveLength(1);
+  });
+});
+
+describe("o processo morreu antes de a resposta sair (o leitor morre junto)", () => {
+  const dead = (over: Row = {}): Row => ({ id: "g1", conversation_id: CONV, trigger_message_id: MSG, property_id: PROP, surface: "airbnb", state: "generation_failed", outcome_code: "generation_timeout", created_at: "2026-12-27T20:59:05.000Z", ...over });
+  /** A varredura real, no minuto dado; o turno refeito roda aqui mesmo, sem nada injetado. */
+  async function sweep(at: string, reply: unknown, reader: unknown) {
+    vi.setSystemTime(new Date(at));
+    Object.assign(edge, { reply, reader });
+    const db = assemblyDb(t, turnRpcs({ guest_ai_release_unsent_turn: () => (t["guest_ai_turns"]!.splice(0), true) }));
+    edge.client = db.client;
+    const res = await runDeadTurnResume();
+    await new Promise((ok) => setTimeout(ok, 60));
+    return { res, open: t["guest_ai_incidents"]!.filter((x) => (x["status"] ?? "open") === "open"), events: (t["ai_system_events"] ?? []).map((e) => e["event_type"]) };
+  }
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.stubEnv("GUEST_AI_TURN_DISPATCH", "off");
+    Object.assign(t["property_chat_conversations"]![0]!, { ai_paused: false, last_message_at: "2026-12-27T20:59:00.000Z" });
+    t["property_listing_raw_data"] = [{ property_id: PROP, airbnb_ai_enabled: true, airbnb_ai_toggled_at: "2026-12-01T00:00:00.000Z" }];
+    t["guest_ai_turns"] = [dead()];
+  });
+  it("a nova vez refaz a leitura inteira: o problema que a IA passa à equipe é registrado", async () => {
+    const a = await sweep("2026-12-27T21:04:00.000Z", transfers(), opens());
+    expect(a.res).toMatchObject({ resumed: 1, failed: 0 });
+    expect(a.events).toContain(INCIDENT_READING_EVENT);
+    expect(a.open).toMatchObject([{ opened_message_id: MSG }]);
+  });
+  it("a nova vez também falha ⇒ a releitura da falha registra e avisa a grave", async () => {
+    const a = await sweep("2026-12-27T21:04:00.000Z", { qualquer: "coisa" }, opens({ severity: "grave" }));
+    expect(a.res).toMatchObject({ resumed: 1 });
+    expect(a.open).toMatchObject([{ severity: "grave", opened_message_id: MSG }]);
+    expect(t["property_chat_conversations"]![0]).toMatchObject({ status: "needs_human", handoff_urgency: "high" });
+  });
+  it.each([["grave", 1], ["normal", 0]])("morreu de novo ⇒ com o aviso à equipe, a releitura olha a %s (%i registro)", async (severity, records) => {
+    const { eventIdOf } = await import("@/lib/audit/events.server");
+    t["ai_system_events"] = [{ id: eventIdOf("guest_ai.dead_turn_resume", MSG), event_type: "guest_ai.dead_turn_resume", created_at: "2026-12-27T21:04:00.000Z" }];
+    t["guest_ai_turns"] = [dead({ created_at: "2026-12-27T21:04:05.000Z" })];
+    const a = await sweep("2026-12-27T21:10:00.000Z", conducts, opens({ severity }));
+    expect(a.res).toMatchObject({ alerted: 1 });
+    expect(a.open).toHaveLength(records);
+    expect(a.events.filter((e) => e === "guest_ai.incident_reread")).toHaveLength(1);
   });
 });

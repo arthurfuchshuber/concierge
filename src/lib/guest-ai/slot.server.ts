@@ -238,27 +238,27 @@ export const AUTHORITY_PRESSURE_REASON =
 export const AUTHORITY_PRESSURE_URGENCY = "high";
 
 export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = {}): Promise<GuestAiReply | null> {
-  // M7.5.73: o leitor de ocorrências corre em paralelo e espera aqui o que a resposta fez com o problema
+  // M7.5.74: o leitor de ocorrências corre em paralelo e espera aqui o que a resposta fez com o problema
   let settle: (v: ReplyVerdict) => void = () => undefined;
-  const turnView: TurnView = { verdict: new Promise<ReplyVerdict>((ok) => (settle = ok)), problemHandedOff: false };
+  const turnView: TurnView = { verdict: new Promise<ReplyVerdict>((ok) => (settle = ok)), outcome: "failed" };
   let reply: GuestAiReply | null = null;
   try {
     return (reply = await produceReply(req, deps, turnView));
   } finally {
-    settle(
-      reply?.replyFailed
-        ? { kind: "failed" }
-        : reply?.handoff && turnView.problemHandedOff
-          ? { kind: "transferred", urgent: reply.handoffUrgency === "high" }
-          : { kind: "conducting" },
-    );
+    const { outcome } = turnView;
+    if (outcome === "transferred" && reply?.handoff) settle({ kind: "transferred", urgent: reply.handoffUrgency === "high" });
+    else settle({ kind: outcome === "failed" ? "failed" : "conducting" });
   }
 }
 
 interface TurnView {
   verdict: Promise<ReplyVerdict>;
-  /** A própria IA declarou que há um problema e que precisa da equipe. */
-  problemHandedOff: boolean;
+  /**
+   * Nasce `failed` e só muda quando alguém cuidou da fala: a IA a avaliou (`transferred` se ela declarou o problema e que
+   * precisa da equipe) ou outro responde (pessoa atendendo, mensagem mais nova). Caminho novo que esquecer disso conta
+   * como falha, nunca como condução.
+   */
+  outcome: ReplyVerdict["kind"];
 }
 
 async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnView): Promise<GuestAiReply | null> {
@@ -290,7 +290,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
 
     // 1a) CHAMADO DE OCORRÊNCIA (15/11/2026): em segundo plano, um modelo barato lê a conversa central e abre, reabre
     //     ou fecha o chamado. Não atrasa nem altera a resposta; o chamado não silencia a conversa. Abrir ou reabrir espera
-    //     a resposta: só o problema que a IA passou à equipe vira ocorrência (M7.5.73).
+    //     a resposta: só o problema que a IA passou à equipe vira ocorrência (M7.5.74).
     if (deps.detectIncident) void Promise.resolve(deps.detectIncident(req.conversationId, req.messageId, turnView.verdict)).catch(() => {});
     else void (await import("@/lib/guest-ai-incidents/detector.server")).triggerIncidentDetector({ conversationId: req.conversationId, trigger: "guest", messageId: req.messageId, reply: turnView.verdict });
 
@@ -310,9 +310,10 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
           if (own.status === "identified" || own.status === "none") return deriveHumanOwnership(own.row, nowIso).aiPausedByTeam;
           return null;
         })();
-    if (human === true) return SILENT;
+    const followedByOther = <T>(rep: T): T => ((turnView.outcome = "conducting"), rep);
+    if (human === true) return followedByOther(SILENT);
     // leitura incerta da posse: não arrisca falar por cima de alguém
-    if (human === null) return toHandoff("", "Não foi possível confirmar quem está atendendo — responder ao hóspede.", "normal");
+    if (human === null) return replyFailed("Não foi possível confirmar quem está atendendo — responder ao hóspede.", "normal");
 
     // 2b) TRAVA DE URGÊNCIA / EMERGÊNCIA FALSA (Fase 47, 13/12/2026; GOVERNANCE Pilar 1.8, decisão expressa do
     //     titular). Alguém se diz bombeiro, polícia, chaveiro ou técnico e exige código/abertura: se a D9 está fora
@@ -378,10 +379,10 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
     const r = raced;
 
     // 4) projeção para o canal
-    if (r?.status === "skipped" && r.code === "superseded_by_newer_message") return SILENT; // a mensagem mais nova responde
-    if (r?.status === "stale") return toHandoff("", undefined, "normal"); // a mensagem mais nova assume o turno
+    if (r?.status === "skipped" && r.code === "superseded_by_newer_message") return followedByOther(SILENT); // a mensagem mais nova responde
+    if (r?.status === "stale") return followedByOther(toHandoff("", undefined, "normal")); // a mensagem mais nova assume o turno
     // outra execução gerou esta mensagem e cuida da entrega; só cai na contingência se ela falhou ou não terminou
-    if (r?.status === "exists" && ["available", "no_suggestion", "superseded"].includes(String(r.state))) return SILENT;
+    if (r?.status === "exists" && ["available", "no_suggestion", "superseded"].includes(String(r.state))) return followedByOther(SILENT);
     if (r?.status !== "stored" || !r.result) return await failed(replyFailureCause(r));
     // M7.5.17: a urgência alta que a própria IA declarou neste turno não se perde quando a resposta dela cai
     const declaredUrgency =
@@ -412,7 +413,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
       textWithoutCredentials?: string | null;
     };
 
-    turnView.problemHandedOff = res.handoffNeeded === true && res.problemReported === true;
+    turnView.outcome = res.handoffNeeded === true && res.problemReported === true ? "transferred" : "conducting";
 
     // 4a) PEDIDO DE EXCEÇÃO (late check-out, entrada antecipada, concessão): abre UMA decisão com botões para a
     //     equipe (push prioritário). MENSAGEM MISTA (11/11/2026, diretiva do titular): o texto validado do modelo
@@ -557,7 +558,9 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
     if (r.state === "no_suggestion" && !mustHandoff) return SILENT; // silêncio legítimo
     return formalOf(toHandoff(text, reason, urgency));
   } catch {
-    return toHandoff("", undefined, "normal");
+    // interrompido no meio: ninguém respondeu, mesmo que a IA já tivesse avaliado a fala
+    turnView.outcome = "failed";
+    return replyFailed(AUTONOMOUS_HANDOFF_REASON, "normal");
   }
 }
 
