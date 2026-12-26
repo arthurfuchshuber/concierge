@@ -17,7 +17,7 @@ import {
 const PER_RUN = 3;
 const PAGE = 500;
 /** Resultados em que a fala continua sem leitura. */
-export const isUnread = (code: string) => code === "reading_unavailable" || code === "failed";
+export const isUnread = (code: string) => code === "reading_unavailable" || code === "failed" || code === "agreement_unread";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -137,6 +137,7 @@ export async function runHostMilestoneRereads(
       hostText: string;
       automated: boolean;
       reread: true;
+      messageId?: string;
     }) => Promise<string>;
   } = {},
 ): Promise<RereadResult> {
@@ -188,7 +189,9 @@ export async function runHostMilestoneRereads(
               hostText: String(m.content),
               automated: m.sender_type === "system",
               reread: true,
+              messageId: p.messageId,
             });
+      if (!isUnread(code)) await (await import("./host-milestone.server")).settleAgreementsOf(p.conversationId);
       if (isUnread(code) && !p.last) continue;
       const exhausted = isUnread(code);
       if (exhausted) out.exhausted += 1;

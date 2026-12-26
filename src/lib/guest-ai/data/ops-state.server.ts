@@ -14,6 +14,8 @@ import type {
   OpsPropertyTimes,
   OpsReservationState,
 } from "@/lib/guest-ai/ops/contracts";
+import type { StaffAgreements } from "@/lib/staff-agreement";
+import { readAgreements } from "./stay-authorization.server";
 import { abortableDb, getGuestAiDb, throwIfAborted, type GuestAiDb } from "./client.server";
 import {
   CONVERSATION_OWNERSHIP_COLUMNS,
@@ -28,6 +30,8 @@ export interface OpsState {
   reservation: OpsReservationState | null;
   cards: { checkin: OpsCardState | null; checkout: OpsCardState | null } | null;
   property: OpsPropertyTimes | null;
+  /** M7.5.67: ausente ⇒ leitura do combinado desligada. */
+  agreements?: StaffAgreements;
 }
 
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
@@ -107,6 +111,9 @@ export async function fetchOpsState(
     checkinDate: str(r["checkin_date"]),
     checkoutDate: str(r["checkout_date"]),
   };
+
+  const agreements = await readAgreements(db, turn, deps.signal);
+  if (agreements) out.agreements = agreements;
 
   const cards = await db
     .from("guest_arrival_status")

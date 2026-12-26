@@ -21,6 +21,8 @@
  * `resumeAfterRelease` usa a MESMA retomada na hora do clique, sem esperar os 10 minutos. A varredura segue como rede
  * de segurança e não repete o turno que a devolução já deu (`decidedNotToWrite`).
  */
+import type { DecisionOption } from "@/lib/guest-ai-decision";
+import { metaOf } from "@/lib/team-decision";
 import { isPausedNow, resumePatch } from "@/lib/chat/pause";
 import { HUMAN_PAUSE_WINDOW_MS } from "@/lib/guest-ai/policy/human-pause";
 
@@ -420,14 +422,15 @@ export async function releaseExpiredTakeovers(deps: Pick<SweepDeps, "db" | "now"
             .eq("conversation_id", c.id)
             .order("created_at", { ascending: false })
             .limit(60),
-          db.from("guest_ai_human_decisions").select("id").eq("conversation_id", c.id).eq("status", "pending").limit(1),
+          db.from("guest_ai_human_decisions").select("id, options").eq("conversation_id", c.id).eq("status", "pending").limit(1),
           readOpenIncidents(db, { id: c.id, propertyId: c.property_id, reservationId: c.reservation_id, guestName: c.guest_name }),
         ]);
         if (msgs.error || !Array.isArray(msgs.data) || decisions.error || !Array.isArray(decisions.data) || incidents === null) continue;
         const ok = canReleaseTakeover({
           conv: c,
           messages: msgs.data as SweepMessage[],
-          pendingDecisions: decisions.data.length,
+          // registrar o que já foi combinado (M7.5.67) não prende a conversa com a equipe
+          pendingDecisions: (decisions.data as Array<{ options?: DecisionOption[] | null }>).filter((d) => !metaOf(d.options)?.registers).length,
           openIncidentsAt: incidents.map((x) => x.openedAt),
           nowMs: now(),
         });

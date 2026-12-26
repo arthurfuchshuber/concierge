@@ -10,6 +10,8 @@
  *    mensagem NÃO é respondida (evita responder com dados do imóvel errado).
  *  - Pausa humana / handoff respeitados (mesma regra do WhatsApp/Guia).
  */
+import { staffAgreementEnabled } from "@/lib/staff-agreement";
+
 /** Base da API Channex conforme o ambiente (staging só quando CHANNEX_ENV=staging). */
 export function channexBase(): string {
   return process.env["CHANNEX_ENV"] === "staging" ? "https://staging.channex.io/api/v1" : "https://app.channex.io/api/v1";
@@ -1412,6 +1414,8 @@ export async function pauseOnHostMessage(m: Inbound, automated = false): Promise
       } catch (e) {
         console.warn("[channex-messages] auto-resolução da decisão falhou", e);
       }
+      // depois do cartão do pedido sair: o horário que esta fala combinou chega à operação (M7.5.67)
+      if (staffAgreementEnabled()) await (await import("@/lib/host-milestone/host-milestone.server")).settleAgreementsOf(c.id);
       try {
         const { runInBackground } = await import("@/lib/background.server");
         const sug = { conversationId: c.id, messageId: null, text: m.text };
