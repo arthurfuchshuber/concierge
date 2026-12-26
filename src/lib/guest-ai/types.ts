@@ -259,6 +259,8 @@ export interface GuestContext {
     listingFacts: ListingFacts | null;
     /** Outras unidades da conta no mesmo endereço (03/12/2026, caso Murilo); `null` = nenhuma ou leitura falhou. */
     complex?: import("@/lib/guest-ai/property-complex").PropertyComplex | null;
+    /** O que as outras unidades do mesmo endereço declaram e esta não (M7.5.51); `null` = nada, ou leitura falhou. */
+    samePlace?: import("@/lib/guest-ai/same-place").SamePlace | null;
   };
   /** Fase calculada pelo servidor. `inquiry` quando não há reserva vinculada. */
   phase: StayPhase;
