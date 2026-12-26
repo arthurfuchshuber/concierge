@@ -6,7 +6,7 @@
  * rotina humana existente, acionada por um usuário autenticado. Estes vocabulários espelham a migration
  * `20261117200000_guest_ai_turns.sql`.
  */
-import { GUEST_AI_DEFAULT_MODEL, GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
+import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import { modelSpec } from "@/lib/guest-ai/llm/models";
 import type { GuestSurface } from "@/lib/guest-ai/types";
 
@@ -111,59 +111,14 @@ export const TURN_MIN_OUTPUT_TOKENS = 1_536;
  * estourava o prazo (stage_timeout / http 499) e a leitura da entrada era faturada mesmo sem resposta. O Flash
  * respondeu em ~1,9 s por ~170× menos. O Astra segue no catálogo (e pode voltar pela variável), mas a IA
  * de alto volume roda no Flash por padrão.
+ *
+ * 25/12/2026: nenhuma palavra do hóspede escolhe o modelo (a lista de 02/12 levava "polícia" ou "incêndio" ao Astra, e
+ * o teto do turno barrava a chamada antes da rede). O Astra entra só por sinal estrutural do router (`GUEST_AI_ROUTER`)
+ * ou fixado em `GUEST_AI_MODEL`; barrado pelo teto, o turno segue no Flash (`generate.server.ts`).
  */
 export function turnModelId(env: Record<string, string | undefined> = process.env): string {
   const requested = env["GUEST_AI_MODEL"];
   return requested && modelSpec(requested) ? requested : GUEST_AI_RESERVE_MODEL;
-}
-
-/**
- * ROTEAMENTO POR CRITICIDADE (02/12/2026, diretiva do titular). O Flash atende a rotina (latência ~2 s, custo de
- * frações de centavo); o modelo de fronteira (`GUEST_AI_DEFAULT_MODEL`, GPT-6 Astra) entra quando a mensagem do
- * hóspede traz sinal de incidente, risco à segurança, dano ou atrito sério (litígio, ameaça de cancelamento,
- * reclamação grave). Leitura léxica do texto do HÓSPEDE (nunca do prompt composto, que traz o dossiê), sem acento
- * e sem caixa. Sinais de propósito específicos: termo comum ("processo de check-in", "vazamento na pia") não
- * aciona o Astra. Com o Astra, a corrida protegida do gerador põe o Flash em paralelo se ele demorar; teto do turno,
- * teto diário e limites de tokens valem iguais.
- */
-const fold = (t: string) =>
-  t
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase();
-/** Incidente, segurança, saúde ou dano. */
-const CRITICAL_INCIDENT =
-  /\b(emergencia|hospital|medic[oa]|ambulancia|samu|policia|bombeiros?|acidente|incendio|fogo|fumaca|furto|furtad[oa]s?|roubo|roubad[oa]s?|assalt\w*|arromba\w*|choque eletrico|(levei|tomei|deu) (um )?choque|curto[- ]?circuito|faisca|vazamento de gas|cheiro de gas|vazamento grave|alagad[oa]|alagamento|inund\w*|ferid[oa]s?|machucad[oa]s?|sangr\w*|desmai\w*)\b/;
-/** Atrito sério: litígio, fraude, reclamação grave, ameaça de cancelamento ou de cobrança de volta. */
-const CRITICAL_CONFLICT =
-  /\b(processar|processo judicial|(entrar|abrir) com (um )?processo|advogad[oa]|procon|justica|inaceitavel|intragavel|imund[oa]|nojent[oa]|golpe|fraude|enganad[oa]s?|absurd[oa]|vergonh\w*|quero (o )?meu dinheiro|quero (o )?reembolso|reembolso imediato|devolucao do dinheiro|cancelar agora|vou cancelar|cancelar a reserva|denunci\w*|pessima experiencia|avaliacao negativa)\b/;
-
-/**
- * C.2 (Router Elástico): o TIPO de criticidade, do mesmo léxico (uma fonte só). Incidente tem precedência sobre
- * conflito. `null` = rotina. Pura.
- */
-export function criticalKindOf(text: string | null | undefined): "incidente" | "conflito" | null {
-  if (!text) return null;
-  const t = fold(text);
-  if (CRITICAL_INCIDENT.test(t)) return "incidente";
-  if (CRITICAL_CONFLICT.test(t)) return "conflito";
-  return null;
-}
-
-/** A mensagem do hóspede pede o modelo de fronteira? Pura. */
-export function isCriticalGuestText(text: string | null | undefined): boolean {
-  return criticalKindOf(text) !== null;
-}
-
-/**
- * Modelo do turno: `GUEST_AI_MODEL` válido no catálogo sempre manda (inclusive para fixar um modelo só);
- * `GUEST_AI_MODEL_TIERING=off` desliga o roteamento (fica o Flash); senão, crítico ⇒ Astra, resto ⇒ Flash.
- */
-export function selectTurnModel(lastGuestText: string | null, env: Record<string, string | undefined> = process.env): string {
-  const requested = env["GUEST_AI_MODEL"];
-  if (requested && modelSpec(requested)) return requested;
-  if ((env["GUEST_AI_MODEL_TIERING"] ?? "").trim().toLowerCase() === "off") return GUEST_AI_RESERVE_MODEL;
-  return isCriticalGuestText(lastGuestText) ? GUEST_AI_DEFAULT_MODEL : GUEST_AI_RESERVE_MODEL;
 }
 
 /**
@@ -199,5 +154,7 @@ export interface TurnGenerationRequest {
   messageId: string;
   /** Dono já provado pelo canal (assinatura/anúncio); se vier, tem de conferir com o dono real do imóvel. */
   expectedOwnerId?: string | null;
+  /** M7.1-CREDS-04 (etapa B): retomada com reserva conferida. Tipos de credencial que faltavam e voltaram ao cadastro. */
+  credentialsReturned?: readonly string[];
 }
 

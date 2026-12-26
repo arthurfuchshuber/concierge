@@ -128,7 +128,7 @@ export type CaseRelation = "related" | "independent" | "ambiguous" | "new";
 export interface OpenCase {
   id: string;
   /** De onde veio o chamado: status da conversa, ou chamado de ocorrência aberto pela IA (`guest_ai_incidents`). */
-  source: "conversation_status" | "incident" | "decision";
+  source: "conversation_status" | "incident" | "decision" | "problem";
   /** Assunto do chamado, quando conhecido. `null` = desconhecido. */
   topic: string | null;
   status: string;
@@ -140,6 +140,8 @@ export interface OpenCase {
   decisionKind?: string;
   /** A frase curta "a equipe dá o retorno" já foi usada depois da última fala da equipe. */
   ackUsed?: boolean;
+  /** Mensagens do hóspede que originaram o caso: nunca saem do prompt para caber no teto (M7.5.24 · etapa 2). */
+  originMessageIds?: readonly string[];
 }
 
 // ─────────────────────────── Contexto do hóspede ───────────────────────────
@@ -255,7 +257,6 @@ export interface GuestContext {
     name: string | null;
     timezone: string | null;
     listingFacts: ListingFacts | null;
-    dossierKnowledge: DossierKnowledge | null;
     /** Outras unidades da conta no mesmo endereço (03/12/2026, caso Murilo); `null` = nenhuma ou leitura falhou. */
     complex?: import("@/lib/guest-ai/property-complex").PropertyComplex | null;
   };
@@ -265,6 +266,10 @@ export interface GuestContext {
   now?: { localDate: string; localTime: string; weekday: string } | null;
   /** Dados da consulta do Airbnb (período, hóspedes, valor); `null` quando não há ou não foi possível ler. */
   inquiry?: InquiryDetails | null;
+  /** Ocorrências registradas na estadia (qualquer estado, mesmo resolvidas); `null`/ausente = não lido ou sem reserva. */
+  stayIncidents?: { registered: number } | null;
+  /** M7.5.36: fatos internos do imóvel (última limpeza com baixa, outra estadia depois); `null`/ausente = sem fato (nunca "não houve"). */
+  careFacts?: { lastCleaningDay: string; otherConfirmedReservationAfter: boolean } | null;
   stay: {
     reservationId: string;
     phase: StayPhase;
@@ -318,6 +323,10 @@ export interface GuestContext {
   monetary?: import("@/lib/guest-ai/data/fee-facts.server").FeeAuthorization;
   /** UX-8 v2: catálogo de credenciais (só tipos e rótulos, sem valores), só com GUEST_AI_CREDENTIAL_DECISION ligada. */
   credentialCatalog?: import("@/lib/guest-ai/credential-catalog").CredentialCatalog;
+  /** UX-7: seções que o guia do imóvel mostra. Só no chat do guia e com GUEST_AI_GUIDE_SECTIONS ligada. */
+  guideSections?: import("@/lib/guest-ai/guide-sections").GuideSectionKey[];
+  /** M7.1-CREDS-04 (etapa B): só na retomada. Tipos que faltavam quando o hóspede pediu e agora existem. */
+  credentialsReturned?: readonly string[];
   audiences: GuestAudience[];
   access: {
     credentialsAllowed: boolean;

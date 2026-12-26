@@ -30,6 +30,7 @@ export interface IncidentView {
 export const incidentHandoffReason = (summary: string): string => `Ocorrência: ${summary}`.slice(0, 300);
 
 export interface CentralMessage {
+  id?: string;
   /** `system` = mensagem automática (link do guia, aviso da plataforma): só contexto, nunca "quem acabou de falar". */
   speaker: "guest" | "team" | "ai" | "system";
   channel: string;
@@ -65,14 +66,16 @@ export type DetectorAction =
   | { action: "none" }
   | { action: "open"; summary: string; severity: IncidentSeverity; category: string | null }
   | { action: "resolve"; incidentId: string; reason: string }
-  | { action: "reopen"; incidentId: string; reason: string };
+  | { action: "reopen"; incidentId: string; reason: string }
+  /** M7.5.17 (etapa B): parece resolvido, mas não está claro ⇒ uma pessoa confirma. */
+  | { action: "propose"; incidentId: string };
 
 const clip = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /** Lê a saída do modelo com forma fechada; qualquer desvio ⇒ `none` (nunca abre nem fecha por engano). */
 export function parseDetectorOutput(
   text: string,
-  known: { open: readonly string[]; resolved: readonly string[] },
+  known: { open: readonly string[]; resolved: readonly string[]; proposals?: boolean },
 ): DetectorAction {
   const NONE: DetectorAction = { action: "none" };
   let o: unknown;
@@ -98,6 +101,10 @@ export function parseDetectorOutput(
       const incidentId = clip(r["incidentId"], 80);
       return known.open.includes(incidentId) ? { action: "resolve", incidentId, reason: clip(r["reason"], 300) } : NONE;
     }
+    case "propose": {
+      const incidentId = clip(r["incidentId"], 80);
+      return known.proposals && known.open.includes(incidentId) ? { action: "propose", incidentId } : NONE;
+    }
     case "reopen": {
       const incidentId = clip(r["incidentId"], 80);
       return known.resolved.includes(incidentId) ? { action: "reopen", incidentId, reason: clip(r["reason"], 300) } : NONE;
@@ -107,12 +114,20 @@ export function parseDetectorOutput(
   }
 }
 
+/** O leitor roda em paralelo à resposta (M7.5.8). */
+const BEFORE_REPLY =
+  "Você lê a última fala do hóspede antes de ela ser respondida: a resposta do atendimento sai em paralelo e ainda não aparece na conversa. O atendimento cuida do acesso e conduz o hóspede até ele entrar. Por isso, pedir uma informação de acesso, ou contar que a senha, a chave ou o caminho não deu certo, ainda não é não conseguir entrar, mesmo já na porta: pode ser senha digitada errada, outra porta ou uma etapa que faltou, e o atendimento orienta a nova tentativa. É não conseguir entrar quando a conversa deixa claro que a condução não resolve: ele fez o que foi orientado e continua de fora, pediu e continua sem a informação, ou o que falta não depende dele, como uma chave que não está onde deveria ou um equipamento quebrado. Risco à segurança ou à saúde de alguém não espera nada disso: é grave na hora.";
+/** Releitura: a IA falhou e ninguém respondeu àquela fala. Entra no lugar da linha acima. */
+const REPLY_FAILED =
+  "Esta é uma releitura: o atendimento automático falhou, a última fala do hóspede ficou sem resposta e nenhuma vai sair agora. Se a conversa mostra que ele já está no local e depende dessa resposta para entrar, ele não está conseguindo entrar. Quem pergunta antes de chegar, ou sobre outro assunto, não está nessa situação.";
+
 const SYSTEM = [
   "Você acompanha a conversa central de um hóspede com a equipe de uma hospedagem (WhatsApp, plataforma e guia digital juntos, em ordem cronológica) e decide, com bom senso, se há um chamado de ocorrência a abrir, reabrir ou fechar.",
   "",
   "Ocorrência é uma situação NEGATIVA apontada pelo hóspede que exige acompanhamento de uma pessoa: defeito ou falta de algo, sujeira, barulho, problema de acesso, cobrança, atendimento ruim, insatisfação com a estadia. Não são ocorrência: dúvida, pedido de informação, elogio, agradecimento, conversa social, e pedido de exceção como saída tardia ou entrada antecipada (esses têm fluxo próprio).",
   "Antes de abrir, entenda pela conversa inteira de quem é o problema. (1) Do imóvel, da operação ou do atendimento: é ocorrência. (2) Do nosso serviço digital, quando o próprio guia ou site mostra erro, como dizer que a reserva não existe: é ocorrência de categoria guia. (3) Só do lado do hóspede, com o próprio aparelho, a própria internet ou o uso do guia ou do aplicativo: não é ocorrência, a IA orienta na conversa. A mesma palavra (internet, acesso, aplicativo) pode ser de qualquer um dos três: considere do que ele está falando, onde ele está e o que ele está tentando fazer.",
   "O hóspede não conseguir entrar é sempre ocorrência grave, venha de onde vier a causa e diga o que disser o registro de entrada.",
+  BEFORE_REPLY,
   "Mensagens marcadas SISTEMA são automáticas: servem para entender do que o hóspede está falando, nunca são fala dele nem prova de que algo foi resolvido.",
   "Gravidade grave: risco à segurança ou à saúde (vazamento, gás, choque, incêndio, fumaça), hóspede sem conseguir entrar na chegada, cobrança indevida, discriminação, ameaça de avaliação negativa, de cancelamento ou de acionar a plataforma. As demais são normal.",
   "",
@@ -125,6 +140,14 @@ const SYSTEM = [
   'Responda SOMENTE com JSON: {"action":"none|open|resolve|reopen","incidentId":"id do chamado (resolve e reopen)","summary":"o assunto em uma frase objetiva e sem dados pessoais (open)","severity":"normal|grave (open)","category":"uma ou duas palavras, ex.: limpeza, ar-condicionado, acesso (open)","reason":"a fala da conversa que justifica (resolve e reopen)"}',
 ].join("\n");
 
+/** M7.5.17 (etapa B): o mesmo texto, com a ação de propor. Usado só com as propostas ligadas. */
+const SYSTEM_WITH_PROPOSALS = SYSTEM.replace(
+  "\nreopen: o hóspede",
+  "\npropose: a conversa indica que o assunto de um chamado aberto pode estar resolvido, mas não deixa isso claro. Uma pessoa da equipe confirma. Se a equipe já respondeu que ainda não está resolvido, só proponha de novo se surgiu um fato novo sobre o próprio assunto.\nreopen: o hóspede",
+)
+  .replace("none|open|resolve|reopen", "none|open|resolve|propose|reopen")
+  .replace("id do chamado (resolve e reopen)", "id do chamado (resolve, propose e reopen)");
+
 const fmt = (m: CentralMessage) =>
   `[${m.at.slice(0, 16).replace("T", " ")} · ${m.channel} · ${m.speaker === "guest" ? "HÓSPEDE" : m.speaker === "team" ? "EQUIPE" : m.speaker === "system" ? "SISTEMA" : "IA"}] ${m.text.replace(/\s+/g, " ").slice(0, 600)}`;
 
@@ -134,9 +157,13 @@ export function buildDetectorMessages(i: {
   open: readonly IncidentView[];
   recentlyResolved: readonly IncidentView[];
   entry: EntryState;
+  /** Presente = propostas ligadas; traz os chamados que a equipe disse que ainda não estão resolvidos. */
+  proposals?: { declined: ReadonlySet<string> };
+  /** A IA falhou e ninguém respondeu à última fala (M7.5.8). */
+  replyFailed?: boolean;
 }): LlmMessage[] {
   const list = (xs: readonly IncidentView[]) =>
-    xs.length ? xs.map((x) => `- id ${x.id} · ${x.severity} · ${x.summary}`).join("\n") : "(nenhum)";
+    xs.length ? xs.map((x) => `- id ${x.id} · ${x.severity} · ${x.summary}${i.proposals?.declined.has(x.id) ? " · a equipe respondeu que ainda não está resolvido" : ""}`).join("\n") : "(nenhum)";
   const user = [
     `Quem acabou de falar: ${i.trigger === "guest" ? "o HÓSPEDE" : "a EQUIPE"}.`,
     `Entrada do hóspede no imóvel confirmada: ${ENTRY_TEXT[i.entry]}.`,
@@ -150,8 +177,9 @@ export function buildDetectorMessages(i: {
     "Conversa (mais antiga primeiro):",
     ...i.messages.map(fmt),
   ].join("\n");
+  const system = i.proposals ? SYSTEM_WITH_PROPOSALS : SYSTEM;
   return [
-    { role: "system", content: SYSTEM },
+    { role: "system", content: i.replyFailed ? system.replace(BEFORE_REPLY, REPLY_FAILED) : system },
     { role: "user", content: user },
   ];
 }
@@ -159,8 +187,14 @@ export function buildDetectorMessages(i: {
 /** Regras do código sobre a decisão do modelo (o modelo não as pode contornar). */
 export function incidentGate(
   a: DetectorAction,
-  ctx: { trigger: DetectorTrigger; open: readonly IncidentView[] },
-): { allowed: boolean; resolvedBy?: "ai" | "human"; reason?: string } {
+  ctx: {
+    trigger: DetectorTrigger;
+    open: readonly IncidentView[];
+    /** Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa
+     * assumiu a conversa; `null` = não deu para ler isso ou as recusas da equipe. */
+    proposals?: { assumed: boolean | null };
+  },
+): { allowed: boolean; propose?: true; resolvedBy?: "ai" | "human"; reason?: string } {
   if (a.action === "none") return { allowed: false, reason: "none" };
   if (a.action === "open") {
     if (ctx.open.length >= INCIDENT_MAX_OPEN_PER_CONVERSATION) return { allowed: false, reason: "limit" };
@@ -169,6 +203,10 @@ export function incidentGate(
   if (a.action === "reopen") return ctx.trigger === "guest" ? { allowed: true } : { allowed: false, reason: "reopen_needs_guest" };
   const inc = ctx.open.find((x) => x.id === a.incidentId);
   if (!inc) return { allowed: false, reason: "unknown_incident" };
+  // sem saber quem conduz ou o que a equipe já recusou, a IA não propõe nem fecha; a palavra da equipe segue valendo
+  if (ctx.proposals?.assumed === null && (a.action === "propose" || ctx.trigger === "guest")) return { allowed: false, reason: "context_unread" };
+  if (a.action === "propose") return ctx.proposals ? { allowed: true, propose: true } : { allowed: false, reason: "proposals_off" };
+  if (ctx.proposals && ctx.trigger === "guest" && (inc.severity === "grave" || ctx.proposals.assumed)) return { allowed: true, propose: true };
   // grave: só se encerra por palavra da EQUIPE (uma pessoa); a IA sozinha, pela fala do hóspede, não fecha.
   if (inc.severity === "grave") return ctx.trigger === "team" ? { allowed: true, resolvedBy: "human" } : { allowed: false, reason: "grave_needs_human" };
   return { allowed: true, resolvedBy: ctx.trigger === "team" ? "human" : "ai" };

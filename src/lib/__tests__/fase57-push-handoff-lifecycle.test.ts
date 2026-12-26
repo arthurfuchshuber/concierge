@@ -264,7 +264,7 @@ describe("ligação nos canais", () => {
     expect(decide).toBeGreaterThan(0);
     expect(decide).toBeLessThan(air.indexOf("await dispatchAirbnbAiTurn(admin, {"));
     expect(air).not.toMatch(/sendGuestReplyPush/);
-    expect(air).toMatch(/handoffPushRecipients\(await getPropertyNotifiableUsers\(admin, p\.propertyId\), p\.notifiedUserIds\)/);
+    expect(air).toMatch(/notifiedUserIds: p\.notifiedUserIds,\n\s*keepAssigned/);
   });
   it("Airbnb: ids avisados sobrevivem ao disparo pelo banco (ida e volta do corpo)", async () => {
     const { airbnbTurnPayload, parseAirbnbTurnPayload } = await import("@/lib/channex-messages.server");
@@ -279,7 +279,8 @@ describe("ligação nos canais", () => {
     const decide = guide.indexOf("guestMessagePushTarget(");
     expect(decide).toBeGreaterThan(0);
     expect(decide).toBeLessThan(guide.indexOf("requestGuestAiReply({"));
-    expect(guide).toMatch(/handoffPushRecipients\(await getPropertyNotifiableUsers\(supabaseAdmin, prop\.id\), notifiedUserIds\)/);
+    expect(fs.readFileSync("src/lib/guide-turn.server.ts", "utf8")).toMatch(/alertTeam\([\s\S]*?\n\s*notifiedUserIds,/);
+    expect(fs.readFileSync("src/lib/guest-turn-handoff.server.ts", "utf8")).toMatch(/handoffPushRecipients\(\s*await getPropertyNotifiableUsers\(db, a\.property\.id\),\s*a\.notifiedUserIds,?\s*\)/);
     expect(fs.readFileSync("src/lib/ops-push.server.ts", "utf8")).not.toMatch(/sendConversationStartedPush/);
   });
 });

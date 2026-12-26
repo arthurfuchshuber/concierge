@@ -455,3 +455,56 @@ describe("não reduz a autonomia sem necessidade", () => {
     ).not.toContain("uma pessoa da equipe já está conduzindo");
   });
 });
+
+describe("etapa 4: problema transferido e conversa devolvida", () => {
+  const problem = (over: Partial<OpenCase> = {}): OpenCase => ({
+    id: "p1",
+    source: "problem",
+    topic: "Chuveiro queimado, sem água quente.",
+    status: "open",
+    teamOwned: true,
+    ...over,
+  });
+  const report = (over: Record<string, unknown> = {}) =>
+    relay({ intents: ["problem_report"], caseRelation: "no_open_case", ...over });
+
+  it("a IA declara o problema e transfere ⇒ o canal recebe o que registrar; sem declarar, nada", async () => {
+    expect((await run([report()], [])).reply?.problemTransfer).toEqual({
+      turnId: "s1",
+      relatedCaseId: null,
+    });
+    expect(
+      (await run([report({ intents: ["operational_request"] })], [])).reply,
+    ).not.toHaveProperty("problemTransfer");
+  });
+  it("relato ligado ao único chamado aberto leva o id dele; com dois, não se sabe qual e nada novo é registrado", async () => {
+    const related = report({ caseRelation: "related" });
+    expect((await run([related], [incident()])).reply?.problemTransfer?.relatedCaseId).toBe("i1");
+    expect((await run([related], [incident(), incident({ id: "i2" })])).reply).not.toHaveProperty(
+      "problemTransfer",
+    );
+  });
+  it("E2: devolvida, o hóspede cobra ⇒ uma frase curta e a equipe avisada; já dita, só a equipe", async () => {
+    const first = await run([ack()], [problem()]);
+    expect(first.reply).toMatchObject({ handoff: true, reply: expect.stringContaining("equipe") });
+    expect((await run([ack()], [problem({ ackUsed: true })])).reply).toMatchObject({
+      reply: "",
+      handoff: true,
+    });
+  });
+  it("E3: pergunta de outro assunto ⇒ responde normalmente", async () => {
+    const r = await run(
+      [v6({ reply: "Boa viagem de volta!", caseRelation: "independent", groundedOn: [] })],
+      [problem()],
+    );
+    expect(r.reply).toMatchObject({ handoff: false, reply: expect.stringContaining("Boa viagem") });
+  });
+  it("E1 e E4: calar diante do assunto da equipe é aceito; encerrado o assunto, nada trava", async () => {
+    expect((await run([silence({ caseRelation: "related" })], [problem()])).reply).toMatchObject({
+      reply: "",
+      handoff: false,
+    });
+    expect(evaluateTeamTopic(defends() as never, [problem()]).state).toBe("blocked");
+    expect(evaluateTeamTopic(defends() as never, []).state).toBe("free");
+  });
+});

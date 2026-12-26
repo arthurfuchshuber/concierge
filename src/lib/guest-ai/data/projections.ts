@@ -47,6 +47,18 @@ export const PROPERTY_OUTBOUND_TAG_COLUMNS = [
   "checkin_instructions",
 ] as const;
 
+/** Seções do guia (UX-7): só para saber se a seção existe; nenhum valor sai da leitura. */
+export const GUIDE_SECTION_PROPERTY_COLUMNS = [
+  "slug",
+  "published",
+  "checkin_time",
+  "address",
+  "checkin_instructions",
+  "wifi_ssid",
+  "checkout_time",
+  "checkout_instructions",
+] as const;
+
 /** 3) Operacionais (audiência G): só com reserva ativa. */
 export const PROPERTY_OPERATIONAL_COLUMNS = ["address", "lat", "lng"] as const;
 
@@ -189,6 +201,8 @@ export const LISTING_STAY_RULE_COLUMNS = [
   "sync_paused_at",
   "not_found_at",
   "availability_rule:raw_settings->availability_rule",
+  // leitura ao vivo do Airbnb: vale por cima da cópia do canal (`effectiveListingSettings`)
+  "live_availability_rules:raw_settings->live_listing->availability_rules",
 ] as const;
 /**
  * Restrições do calendário DINÂMICO por data (M7.5.5, caso T.): espelho do Channex/Airbnb/PriceLabs gravado por
@@ -231,14 +245,13 @@ export const LISTING_COLUMNS = ["property_id", "normalized", "synced_at"] as con
 export const FAQ_COLUMNS = ["id", "question", "answer"] as const;
 export const CHECKOUT_ITEM_COLUMNS = ["id", "label"] as const;
 export const EMERGENCY_COLUMNS = ["id", "label", "number"] as const;
-export const MANUAL_COLUMNS = ["id", "title", "body"] as const;
 export const ENTRY_COLUMNS = ["id", "field_key", "value", "note", "custom_label", "custom_audience", "section_num"] as const;
 
 // ─────────────── B2.2 — Dossiê multipropriedade ───────────────
 
 /** Identidade e posse do imóvel (autorização por imóvel: dono = tenant, não arquivado). */
 export const PROPERTY_ACCESS_COLUMNS = ["id", "owner_id", "archived_at"] as const;
-/** Manuais COM descrição e referências de imagem (faltavam na projeção F1, que segue intacta). */
+/** Manuais COM descrição e referências de imagem. */
 export const MANUAL_DOSSIER_COLUMNS = ["id", "title", "description", "body", "images"] as const;
 /**
  * Recomendações "Aqui pertinho" do guia (Google Maps / Google Meu Negócio é a fonte da verdade). FORA de

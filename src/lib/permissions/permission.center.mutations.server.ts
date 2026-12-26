@@ -234,6 +234,16 @@ export async function setCenterUserStatus(
   await assertSameTenant(ctx.tenantId, input.targetUserId);
 
   const client = await db();
+  if (input.status === "active") {
+    // Reativar exige plano vigente (a gravação abaixo usa a chave de serviço, que o gatilho do banco não confere).
+    const { planAllowsTeamAccess, MSG_REACTIVATE_NEEDS_PLAN } = await import("./team-plan");
+    const { data: plans, error: planError } = await client
+      .from("subscriptions")
+      .select("status, current_period_end, trial_ends_at, created_at")
+      .eq("user_id", ctx.tenantId);
+    if (planError) throw new Error(ACCESS_CHANGE_FAILED);
+    if (!((plans ?? []) as never[]).some((p) => planAllowsTeamAccess(p))) throw new Error(MSG_REACTIVATE_NEEDS_PLAN);
+  }
   const { error } = await client
     .from("account_members")
     .update({ status: input.status } as never)
@@ -252,6 +262,8 @@ export async function setCenterUserStatus(
   };
 }
 
+const ACCESS_CHANGE_FAILED = "Não conseguimos concluir esta mudança de acesso agora. Tente de novo.";
+
 /** Remove por completo o acesso do usuário à conta (membro + atribuições). */
 export async function removeCenterUser(
   actorId: string,
@@ -263,16 +275,19 @@ export async function removeCenterUser(
   await assertSameTenant(ctx.tenantId, input.targetUserId);
 
   const client = await db();
-  await client
+  // M5.6: cada etapa confere a recusa do banco. Falhou no meio, a pessoa segue na lista e basta repetir a remoção.
+  const { error: permsError } = await client
     .from("permission_assignments")
     .delete()
     .eq("tenant_id", ctx.tenantId)
     .eq("user_id", input.targetUserId);
-  await client
+  if (permsError) throw new Error(ACCESS_CHANGE_FAILED);
+  const { error: propsError } = await client
     .from("property_assignments")
     .delete()
     .eq("tenant_id", ctx.tenantId)
     .eq("user_id", input.targetUserId);
+  if (propsError) throw new Error(ACCESS_CHANGE_FAILED);
   const { error } = await client
     .from("account_members")
     .delete()
@@ -392,10 +407,12 @@ async function materializeAllProperties(
   except: string[] = [],
 ) {
   const client = await db();
-  const { data: props } = await client
+  const { data: props, error: propsError } = await client
     .from("properties")
     .select("id")
     .eq("owner_id", tenantId);
+  // Sem a lista, desligar "todas as residências" deixaria a pessoa sem nenhuma: nada muda.
+  if (propsError) throw new Error(ACCESS_CHANGE_FAILED);
   const ids = ((props ?? []) as Array<{ id: string }>)
     .map((p) => p.id)
     .filter((id) => !except.includes(id));
@@ -407,11 +424,12 @@ async function materializeAllProperties(
       createdBy: actorId,
     });
   }
-  await client
+  const { error: flagError } = await client
     .from("account_members")
     .update({ all_properties: false } as never)
     .eq("owner_id", tenantId)
     .eq("member_user_id", targetUserId);
+  if (flagError) throw new Error(ACCESS_CHANGE_FAILED);
 }
 
 /** Liga/desliga o modo "atende todas as residências" de um usuário da equipe. */
@@ -431,11 +449,12 @@ export async function setCenterAllProperties(
 
   const client = await db();
   if (input.all) {
-    await client
+    const { error } = await client
       .from("account_members")
       .update({ all_properties: true } as never)
       .eq("owner_id", ctx.tenantId)
       .eq("member_user_id", input.targetUserId);
+    if (error) throw new Error(ACCESS_CHANGE_FAILED);
   } else {
     await materializeAllProperties(ctx.tenantId, input.targetUserId, ctx.actorId);
   }

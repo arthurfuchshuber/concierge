@@ -25,7 +25,6 @@ import { calendarShowsAvailability } from "@/lib/guest-ai/validation/semantic-va
 import { issue } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { buildGuestContext } from "@/lib/guest-ai/context/builder.server";
-import { fetchDossierKnowledge } from "@/lib/guest-ai/data/dossier.server";
 import { IDS, makeDb } from "./helpers/fixtures";
 
 const NOW = new Date("2026-12-17T03:00:00Z");
@@ -293,7 +292,6 @@ describe("M7.5.7.2 A2 · builder aplica a regra da casa a partir do prazo de can
     const ctx = await buildGuestContext(guide, {
       db: makeDb(),
       now: () => new Date("2026-11-05T12:00:00Z"),
-      fetchDossierKnowledge: (turn, aud, d) => fetchDossierKnowledge(turn, aud, { ...d, buildPlaybook: () => [] }),
       fetchCancellationTerms: async () => ({ ...terms, nights: 2 }),
       fetchPropertyOccupancy: async () => occ as never,
     });

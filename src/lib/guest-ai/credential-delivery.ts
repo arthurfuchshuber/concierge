@@ -18,8 +18,6 @@
 import { withoutPlaceholderValues } from "@/lib/guest-ai/credential-value";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import type { GuestCredentials, GuestSurface } from "@/lib/guest-ai/types";
-import type { CredentialDecision } from "@/lib/guest-ai/orchestrator/contracts";
-import { authorizeCredentialDecision } from "@/lib/guest-ai/credential-authority";
 
 /**
  * Frase neutra por TIPO de credencial (fixa, nunca derivada da conversa): o valor entra numa frase, não numa linha
@@ -62,9 +60,19 @@ function wantsWifi(reply: string, guestText: string): { wifi: boolean; access: b
   return { wifi, access: access || !wifi };
 }
 
+/** Tipos que o marcador único pede, pela mesma escolha da entrega (`credentialEntries`). Sem marcador ⇒ nenhum. */
+export function markerRequest(reply: string, guestText: string): Array<"access" | "wifi"> {
+  if (!hasCredentialMarker(reply)) return [];
+  MARKER_ANY.lastIndex = 0;
+  const want = wantsWifi(reply.replace(MARKER_ANY, " "), guestText);
+  return [...(want.access ? (["access"] as const) : []), ...(want.wifi ? (["wifi"] as const) : [])];
+}
+
 const foldText = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** Rótulo que nomeia um ponto de entrada (sem "código"/"senha", que qualquer credencial tem). */
 const ACCESS_PLACE = /porta|portao|cofre|cadeado|fechadura|chave|entrada|lockbox|portaria/;
+/** O rótulo é de um ponto de entrada (entra no bloco de acesso)? */
+export const isAccessPlaceLabel = (label: string): boolean => ACCESS_PLACE.test(foldText(label));
 const LABEL_STOP = new Set(["senha", "codigo", "code", "pin", "do", "da", "de", "dos", "das", "the", "of", "para", "acesso"]);
 /** O rótulo da credencial personalizada aparece na conversa? (termos próprios do rótulo, sem "senha", "código"…) */
 function labelInTalk(label: string, talk: string): boolean {
@@ -99,7 +107,7 @@ export function credentialEntries(
   // credenciais personalizadas do Dossiê (02/12/2026): entram quando o assunto cita o rótulo (alarme, portão dos
   // fundos) ou, se o rótulo é de acesso, no bloco de acesso
   for (const x of creds.extras ?? []) {
-    if (labelInTalk(x.label, talk) || (want.access && ACCESS_PLACE.test(foldText(x.label)))) items.push({ label: x.label, value: x.value });
+    if (labelInTalk(x.label, talk) || (want.access && isAccessPlaceLabel(x.label))) items.push({ label: x.label, value: x.value });
   }
   const instructions =
     want.access && creds.accessInstructions && HOW_OR_TROUBLE.test(ctx.guestText ?? "") ? creds.accessInstructions.trim() : null;
@@ -112,7 +120,7 @@ function blockFromEntries(
   surface: GuestSurface | undefined,
 ): string | null {
   const b = (v: string) => emphasize(v, surface);
-  // Sem frase por tipo (caminho v8 e extras do Dossiê): forma de sempre, "Rótulo: valor" (Airbnb sem marcador de lista).
+  // Sem frase por tipo (extras do Dossiê): forma de sempre, "Rótulo: valor" (Airbnb sem marcador de lista).
   const dot = surface === "airbnb" ? "" : "• ";
   if (!entries.items.some((x) => x.phrase)) {
     const lines = entries.items.map((x) => `${dot}${x.label}: ${b(x.value)}`);
@@ -200,23 +208,6 @@ export function applyCredentials(
   if (!hasCredentialMarker(text)) return { text, delivered: false, fallback: false };
   const canonical = text.replace(MARKER_ANY, CREDENTIAL_MARKER);
   return applyEntries(canonical, credentialEntries(creds, { reply: canonical, guestText: ctx.guestText }), ctx.surface);
-}
-
-/**
- * UX-8 v2: o mesmo trabalho de entrega, mas o QUE entra vem do julgamento da IA (`credentialDecision`) conferido pela
- * autoridade (`authorizeCredentialDecision`), nunca de palavras. Sem decisão, `ask`, `none`, decisão incoerente ou item
- * que a autoridade rejeita ⇒ nada é entregue (a frase do marcador some e a conversa vai para a equipe).
- */
-export function applyCredentialDecision(
-  text: string,
-  creds: GuestCredentials | null | undefined,
-  decision: CredentialDecision | null | undefined,
-  ctx: { surface?: GuestSurface } = {},
-): CredentialDelivery {
-  if (!hasCredentialMarker(text)) return { text, delivered: false, fallback: false };
-  const canonical = text.replace(MARKER_ANY, CREDENTIAL_MARKER);
-  const auth = authorizeCredentialDecision(decision, creds);
-  return applyEntries(canonical, { items: auth.items, instructions: auth.instructions }, ctx.surface);
 }
 
 /** Núcleo comum: troca o marcador pelas entradas (ou pelo aviso seguro quando não há nenhuma). */

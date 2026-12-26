@@ -184,7 +184,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 ## Decisão humana resiliente (11/11/2026, caso Clarisse)
 - Pedido de saída tardia/entrada antecipada NUNCA deixa o hóspede mudo nem a equipe sem botões: o slot abre a decisão e responde na hora com texto determinístico (`buildDecisionAckText`: horários oficiais, motivo da limpeza, registro do pedido; sem promessa, recusa ou prazo). O texto do modelo não é usado nesse caso (podia recusar antes da equipe).
 - Fallback sem modelo: a cadeia tem teto de `GENERATION_FALLBACK_MS` (20 s; o normal leva 5–10 s, 4 s cortaria todo turno). Estourou, falhou ou veio inválido ⇒ `deterministicFallback` lê a rajada por regex (modo estrito) e abre a decisão via `openHumanDecision`.
-- Rajada: `openHumanDecision` lê as mensagens do hóspede desde a última resposta (máx. 3 min). Os dois tipos juntos ⇒ UM cartão (`operational_concession`, sem migração) com os dois pedidos; só um tipo ⇒ o tipo da rajada vale sobre o rótulo do modelo.
+- Rajada: `openHumanDecision` lê as mensagens do hóspede desde a última resposta (máx. 3 min). Os dois tipos declarados pela IA ⇒ UM cartão (`operational_concession`). O tipo é o que a IA declarou (M7.5.30; antes, a rajada valia sobre o rótulo do modelo).
 - A equipe respondeu (painel, IA ou direto no Airbnb) ⇒ `resolvePendingDecisionsOnHumanMessage` assume a decisão pendente pelas RPCs (a tabela é só leitura).
 - Painel: `DecisionDock` fixo acima do campo de digitação; no fluxo do chat a decisão pendente é só um aviso (`variant="ref"`).
 - O slot não importa cliente de banco (data-boundary): leituras vão por `guest-ai-decision.server`.
@@ -201,6 +201,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 - Agora a FONTE ÚNICA dos sinais operacionais (marco de entrada/saída, previsões) é a decisão VALIDADA da resposta (`hospitalityMilestone`, `milestoneQuote`, `guestEtas`), em toda geração (também nos bastidores com a equipe no comando). A política determinística (`ops/policy.ts`) continua sendo a trava.
 - O leitor separado (`turn/ops-extractor.server.ts`) virou ESTEPE: só roda quando a resposta não produziu decisão validada (prazo, erro, saída inválida, bloqueio), nas fases `pre_stay`/`in_stay`/`post_checkout`, e só se restarem ≥ 3 s (senão `reader_deadline`). Não corre mais em paralelo (uma chamada a menos por mensagem).
 - Auditoria: resposta válida sem sinal ⇒ `response_no_signal`; leitor de reserva ⇒ os códigos `reader_*` de sempre.
+- [25/12/2026, M7.1-OPS-01 etapa 2a: substitui o "só se restarem ≥ 3 s"] O leitor de reserva tem prazo e cancelamento PRÓPRIOS (`opsReaderBudgetMs`): até 8 s, piso de 1,5 s, sem descontar o que a geração gastou; o limite externo é a contingência do canal menos 4 s de folga. No turno curto (26 s de 30 s) não há folga além do prazo da geração. Mensagem mais nova do hóspede ANTES da leitura ⇒ a conversa é recarregada uma vez e o leitor vê o conjunto (`sinceMessageId`: da fala que disparou o turno até a mais nova, mesmo com alguém falando no meio); se chegar outra DURANTE a leitura ⇒ `reader_newer_message`, nada é gravado. Fato lido com gravação que falhou ⇒ `reader_write_failed`.
 
 ## Checagem sem tréplica (11/11/2026, caso Jenifer)
 - "Vocês encontraram tudo certinho no apartamento?" → "Encontramos sim. Um apartamento muito bonito." recebia uma tréplica comemorativa, porque `shouldSilenceBareAck` deixava passar qualquer resposta a mensagem nossa com "?" e o roteiro manda responder elogios.
@@ -227,7 +228,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 ## Chegada fora da janela e fim dos textos fixos (12/11/2026, caso Ary — diretiva da Engenharia)
 - Caso: "Devido a um atraso no voo, iremos chegar após as 23!" (check-in das 15h às 23h). A geração travou; o fallback leu "chegar … 23" como ENTRADA ANTECIPADA e mandou o texto fixo do horário "para limpeza".
 - SEM TEXTO FIXO: `buildDecisionAckText` foi removido. Ao hóspede vai só o texto VALIDADO do modelo; sem ele (falha, prazo, texto vazio, fallback sem modelo, virada no mesmo dia) ⇒ encaminhamento SILENCIOSO, com o cartão da equipe aberto quando cabe (substitui o texto determinístico de "Decisão humana resiliente" e da diretiva de calendário).
-- EXTRATOR COM HORÁRIOS OFICIAIS (`parseExceptionRequests`/`parseBurstRequests` + `OfficialTimes`; `openHumanDecision` lê `checkin_time`, `checkin_time_max`, `checkout_time`): chegada a partir do início do check-in nunca é antecipada; depois do limite ("após as 23", madrugada, meia-noite) é `lateArrival` ⇒ cartão de concessão "Viabilizar a recepção tardia?" (botão "Receber mais tarde"); chegada dentro da janela (`arrivalInWindow`) rotulada como `early_checkin` ⇒ não abre cartão; saída até o check-out oficial não é tardia. Sem horários (fallback no slot), atraso/"após"/madrugada nunca é antecipada, e o `openHumanDecision` confirma com os horários do imóvel.
+- EXTRATOR COM HORÁRIOS OFICIAIS (`parseExceptionRequests`/`parseBurstRequests` + `OfficialTimes`): chegada a partir do início do check-in nunca é antecipada; depois do limite ("após as 23", madrugada, meia-noite) é `lateArrival`; saída até o check-out oficial não é tardia. Desde a M7.5.30 não classifica o pedido quando a IA respondeu (ver o fim deste arquivo).
 - ROTEIRO `system.2026-11-12.1` / persona `persona.2026-11-12.1`: chegada fora da janela ⇒ acolher o imprevisto com sobriedade, citar o horário do dossiê, nunca "não há problema"/"pode vir com calma", dizer que vai verificar internamente com a equipe, `handoff.needed` (alta) + `team_relay` + `other_conditions`; sem falar de limpeza. Exceção calibrada à proibição de muletas: em pedido de exceção ou imprevisto fora das regras, "vou verificar internamente com a equipe a possibilidade" é permitido, sóbrio e sem prometer.
 - VALIDADOR: com `handoff.needed`, o repasse à equipe (`team_relay`) detectado no texto conta como declarado (continua sujeito à autorização, que exige o encaminhamento). Sem encaminhamento, segue bloqueado.
 
@@ -382,7 +383,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 
 - **Mensagens já enviadas depois da atual + check-in curto (titular, 22/11/2026, caso Juliano/Charmosa):** `normalizeHistory` devolve `sentAfter` (equipe/sistema/IA antiga enviadas depois da mensagem atual e antes da geração, sem falhas); o composer as mostra em `<ja_enviadas_apos_a_atual>` para a IA não repetir a confirmação automática/guia. "Posso entrar agora?": sim/não em uma frase + só o próximo passo do procedimento DAQUELE imóvel (cadeado, portão remoto, pessoa no local…); senha só a senha + referência ao guia; procedimento completo só se pedir ou travar.
 
-- **Ajustes de 23/11/2026 (aval do titular):** (1) carência `HUMAN_WEBHOOK_GRACE_MS` (4 s) antes da última conferência da barreira no Airbnb — fala do anfitrião ainda em trânsito no webhook (caso Alana: IA saiu 0,6 s depois da equipe); (2) `compose_over_budget`: tamanhos de cada parte vão para `blocked_detail` do rastro e há uma segunda tentativa sem eventos da cidade, sem dossiês candidatos e com histórico enxugado (`trimHistoryForBudget`); (3) vigia avisa também em conversa `assigned` quando a última fala é do hóspede e o turno da IA falhou, foi recusado ou pediu a equipe (`planAssignedWatchdog`).
+- **Ajustes de 23/11/2026 (aval do titular):** (1) carência `HUMAN_WEBHOOK_GRACE_MS` (4 s) antes da última conferência da barreira no Airbnb — fala do anfitrião ainda em trânsito no webhook (caso Alana: IA saiu 0,6 s depois da equipe); (2) `compose_over_budget`: tamanhos de cada parte vão para `blocked_detail` do rastro e há uma segunda tentativa sem eventos da cidade, sem dossiês candidatos e com histórico enxugado (hoje em etapas: `context-fit.ts`, M7.5.24 · etapa 2); (3) vigia avisa também em conversa `assigned` quando a última fala é do hóspede e o turno da IA falhou, foi recusado ou pediu a equipe (`planAssignedWatchdog`).
 - **Ajustes de 24/11/2026 (auditoria 8/10, aval do titular):** (1) caso Felipe: a IA disse ao hóspede que não havia contato de motorista e, no mesmo turno, perguntou à equipe se havia — o parágrafo de comodidades ganhou a coerência com o encaminhamento (o que se pergunta à equipe não é respondido antes ao hóspede, nem para o sim nem para o não); (2) caso Claudecir: entrada antecipada de quem já está no local ou chegando no dia segue a mesma regra (horário oficial + equipe avisa se ficar pronto antes), preparo/limpeza só com fonte (`ctx:calendario_ocupacao` ou `ctx:operacao_interna`), e limpeza da saída anterior concluída vira handoff para a equipe decidir a liberação. Parágrafo condensado para caber no orçamento, frases âncora dos testes preservadas.
 
 - **Reserva completa para a IA (titular, 23/11/2026: "absolutamente tudo precisa chegar"):** `ctx:reserva_detalhes` (canal, titular, idioma do hóspede, noites, data da reserva) e `ctx:card_entrada`/`ctx:card_saida` (status, previsão de horário/data e quem informou, saída tardia autorizada). Observações da Channex chegam mascaradas (`***`) e não há pets no payload do Airbnb. Valores de repasse e registros internos da equipe NÃO entram: público "Equipe Interna" fica fora do prompt por segurança, decisão pendente do titular.
@@ -490,11 +491,13 @@ Testes: `__tests__/robustez-ativacao.test.ts` e o bloco "multi-hop elástico" de
 - DÚVIDA ≠ PEDIDO EM CÓDIGO (`validation/reconcile.ts`, revisto após auditoria do mesmo dia): sem a intenção `formal_change_request` no turno (inclusive em intenções compostas, como cortesia + dúvida), `formalChangeRequests` é esvaziado (exceto `other_conditions`, chegada tardia presencial), antes do slot. Decisão sem lista de intenções segue como veio. Nada de cartão nem encaminhamento por "tem como entrar antes?". O roteiro trata sondagem de flexibilidade de horário como `informational_query`.
 - ITENS FORA DO CADASTRO: ausência de utensílio comum no dossiê não prova falta; negar só com negativa expressa. A IA cita o confirmado da categoria e registra o item em `missingInformation`. [02/12/2026: a oferta de a equipe conferir saiu; dúvida de comodidade nunca encaminha — ver "Fim da censura pré-LLM".] Persona: `no_false_absence`.
 
-## Roteamento por criticidade (02/12/2026, diretiva do titular)
-- Complementa o "TITULAR OPERACIONAL DO IA" de 10/11/2026: o Flash continua sendo o modelo da rotina; o GPT-6 Astra (`GUEST_AI_DEFAULT_MODEL`) atende o turno quando a mensagem do HÓSPEDE traz sinal de incidente, segurança, saúde, dano ou atrito sério (litígio, Procon, fraude, reclamação grave, ameaça de cancelamento ou de reembolso). `selectTurnModel` / `isCriticalGuestText` em `turn/contracts.ts` (léxico sem acento e sem caixa, com sinais específicos: "processo de check-in" ou "vazamento na pia" não acionam).
-- O texto lido é só a rajada do hóspede no fim do histórico (`currentGuestText`), nunca o prompt composto (o dossiê traria "hospital", "incêndio" etc.). Como o gerador nasce antes do histórico, a escolha acontece na 1ª chamada: se o modelo escolhido for outro e nada foi chamado, o gerador é recriado; as novas tentativas do turno usam o mesmo modelo.
-- Com o Astra, a corrida protegida já existente põe o Flash em paralelo se ele demorar. Teto do turno (US$ 1), teto diário por anúncio e limites de tokens valem iguais: o Astra custa mais (US$ 10/M entrada, US$ 50/M saída no catálogo), então consome mais do teto diário e cabe menos rodada de ferramentas.
-- Alavancas: `GUEST_AI_MODEL` válido fixa um modelo para tudo (manda sobre a classificação); `GUEST_AI_MODEL_TIERING=off` desliga o roteamento (fica o Flash). Testes: `__tests__/smart-model-tiering.test.ts` e o bloco "roteamento por criticidade no turno" de `turn-generate.test.ts`.
+## Escolha do modelo do turno (25/12/2026; substitui o roteamento por criticidade de 02/12/2026)
+- NENHUMA palavra do hóspede escolhe o modelo. A lista de 02/12 (polícia, incêndio, gás, reembolso) levava o turno ao GPT-6 Astra, e o teto de US$ 1 por turno, conferido no pior caso (1 byte = 1 token), barrava a chamada antes da rede: hóspede sem resposta. `selectTurnModel`, `isCriticalGuestText`, `criticalKindOf`, `currentGuestText` e `guestStrong` saíram; não recriar.
+- O principal (`turnModelId`) atende todos os turnos. O Astra continua disponível por sinal ESTRUTURAL do router (`GUEST_AI_ROUTER`: nova tentativa de bloqueio corrigível ou circuito do Gemini aberto) ou fixado em `GUEST_AI_MODEL`.
+- O teto de custo nunca cala a IA: outro modelo barrado por `budget_turn_exceeded` ⇒ o mesmo turno segue no principal (`generateWithinBudget`, em `generate.server.ts`), com o gasto já feito descontado. O teto não mudou; no principal ele é a parada final.
+- PRECEDÊNCIA: `GUEST_AI_MODEL` fixa o modelo contra o router, mas não contra o teto: se o fixado não couber no orçamento, o turno segue no principal.
+- ANTES DE LIGAR `GUEST_AI_ROUTER` (parecer do GPT de 25/12/2026): (1) continuidade validada quando o Gemini está fora e o Astra não cabe no teto (hoje o turno falha e só a equipe é avisada); (2) orçamento comprovado para o Astra concluir uma consulta inteira (com US$ 1, duas chamadas não cabem nem no roteiro mínimo dos testes, e as ferramentas nem são oferecidas a ele).
+- `GUEST_AI_MODEL_TIERING=off` só desliga o router. Testes: bloco "o teto nunca cala a IA" de `turn-generate.test.ts`.
 
 ## Dossiê dinâmico × Documento Vivo (02/12/2026, diretivas do titular — GOVERNANCE.md Pilar 8)
 - SUBSTITUI, para mensagens da EQUIPE, a varredura de segredos antes do modelo de 10/11/2026 e a 1ª versão do mesmo dia (7 campos fixos e regex). Sem campo fixo no código: `guest-ai-learning/dossier-catalog.ts` deriva, a cada mensagem, o catálogo gravável do MESMO Playbook que a equipe edita (`PLAYBOOK_FIELDS` + `COLUMN_FIELDS`/`ENTRY_FIELDS`/`PLAYBOOK_PARTS`, partes como `f:<campo>#<parte>`) e das linhas personalizadas do imóvel (`custom:*`). Campo novo no Playbook entra sozinho. Fora: o que vem do anúncio (soberano), listas inteiras e o modo de acesso.
@@ -667,6 +670,12 @@ Regra do titular: problema ou pedido com uma pessoa cuidando fica com ela; a IA 
 - Falha de leitura da posse não para a IA, mas fica registrada: log `posse_equipe_indisponivel` e `posse_equipe:indisponivel` no rastro do turno.
 - LIMITES: se o modelo não reconhecer o assunto e não declarar o pedido, a trava não vê. Ocorrência que a IA respondeu sem transferir e a equipe assumiu depois perde a prova quando a conversa é devolvida (o motivo é apagado; etapa 4). `resolved_at` é zerado quando a equipe reabre ou assume a conversa: depois disso o caso assumido volta a valer. Oráculo: `__tests__/m7524-assunto-com-equipe.test.ts` e `guest-ai-incidents/__tests__/m7524-posse-da-equipe.test.ts`; mutantes em `tools/m7524-mutantes.mjs`.
 
+## M7.5.24 · etapa 2 — o contexto que cabe, sem corte fixo (25/12/2026)
+Testes: `__tests__/m7524-contexto-inteiro.test.ts`; mutantes em `tools/m7524e2-mutantes.mjs`. Substitui o corte para 40 mensagens de 23/11/2026.
+- Prompt acima do teto (`context-fit.ts`, puro): sai uma coisa por vez, remedindo o prompt real: eventos da cidade, dossiês candidatos, conversa da reserva emendada e, só então, as mensagens mais antigas, no menor número que faz caber. Nunca saem as 40 mais recentes nem a mensagem que originou um chamado ou uma decisão aberta (`OpenCase.originMessageIds`). Sem resumo. Nem assim coube ⇒ recusa, como antes.
+- O bloco do histórico declara o corte como fato (`anteriores_omitidas="N"` e, se for o caso, `antigas_preservadas_por_caso="N"`), sem instrução nova no roteiro.
+- Rastro: `contexto_enxuto:carregadas=…;enviadas=…;retiradas=…;sem=…;caracteres=…` em `blocked_detail`, também quando houve resposta. Sem prompt montado, `enviadas=0`. Sem essa marca, o contexto inteiro coube. O teto de 200 mil caracteres só se revê com esse dado.
+
 ## Quem julga a entrada é a IA (M7.5.25, 24/12/2026 — decisões do titular; substitui as de 10/11, 03/12 e a M7.5.3)
 Testes: `__tests__/ops-chegada-entrada.test.ts`, `__tests__/m75-registro-de-entrada.test.ts`.
 - PRINCÍPIO: nenhuma frase, sozinha, confirma ou barra o check-in. "Já peguei a chave" pode ser a última etapa ou ainda faltar garagem, bloco e andar. A IA julga pela conversa e pelas etapas de acesso daquele imóvel; se falta etapa ou há dúvida, conduz a próxima com naturalidade.
@@ -677,6 +686,16 @@ Testes: `__tests__/ops-chegada-entrada.test.ts`, `__tests__/m75-registro-de-entr
 - Risco aceito e medido: quando a IA não declara, o card fica pendente até outra confirmação. Acompanhar cards de entrada pendentes depois do dia da chegada e baixas antes da entrada real.
 - Saída, previsão de horário e concessões da equipe não mudaram nesta etapa.
 
+## M7.5.30 — o tipo do pedido de exceção é o que a IA declarou (25/12/2026)
+Testes: `src/lib/__tests__/m7530-pedido-da-ia.test.ts`; mutantes em `tools/m7530-mutantes.mjs`.
+- `openHumanDecision` usa o tipo de `formalChangeRequests`. Palavras da rajada não trocam nem vetam. Saída tardia e entrada antecipada declaradas juntas ⇒ um cartão só.
+- O CÓDIGO CONFERE FATOS: reserva vinculada, horário oficial, exceção já concedida, outra entrada no dia da saída, decisão já aberta. Fato que contradiz impede o cartão e fica registrado; o significado não é reescrito. Sem cartão, o pedido declarado continua avisando a equipe pelo encaminhamento (4b).
+- HORÁRIO (`writtenTimes`, `stayTimeFact`): só com UM valor distinto escrito. Dois valores, faixa, duração, "2 da tarde" ou hora antes das 7h ⇒ o cartão mostra a fala e não afirma horário. Citar o horário oficial ao pedir flexibilidade não derruba o pedido.
+- PILAR 4.4: com o pedido já declarado pela IA, a leitura da chegada depois do limite escolhe só o CARTÃO: acesso `autonomous` ⇒ nenhum; `in_person`, `unknown` e `autonomous_unconfigured` ⇒ o cartão próprio de recepção tardia ("Receber Mais Tarde"), com horário só se houver um único escrito. Sai quando a IA declarar a chegada tardia (versão única do roteiro).
+- Declaração ausente, malformada ou com tipo desconhecido não é "sem exceção": cai no plano B.
+- REGISTRO: `guest_ai.exception_judgment` em `ai_system_events` (declarado, encaminhado, fato que impediu, plano B), sem a fala. Sem migration.
+- PLANO B (modelo não respondeu): continua como antes, com botões para a equipe quando a leitura com os horários oficiais confirma o pedido. Decisão do titular em 25/12/2026: manter assim.
+
 ## Ocorrência só para problema do imóvel, da operação ou do nosso serviço (M7.5.26, 24/12/2026)
 
 - O leitor de ocorrências (`src/lib/guest-ai-incidents/`) abriu chamado de internet quando a conexão ruim era a do próprio hóspede. Ele não via as mensagens automáticas (link do guia) nem sabia se o hóspede já tinha entrado.
@@ -684,6 +703,8 @@ Testes: `__tests__/ops-chegada-entrada.test.ts`, `__tests__/m75-registro-de-entr
 - A entrada vai em três valores (`EntryState`): `confirmed`, `not_confirmed` (falta de confirmação não prova que está fora) e `unknown` (falha, ausência ou card inconsistente). É contexto, NUNCA trava: o card pode estar errado.
 - A instrução separa imóvel/operação, falha do nosso serviço (categoria guia) e dificuldade só do hóspede (não abre). Hóspede sem conseguir entrar é sempre grave. Sem lista de palavras no código.
 - Abrir ocorrência não é transferência nem pessoa assumindo. O efeito da abertura (`defaultNotify`) não mudou aqui.
+- O leitor roda em PARALELO à resposta (M7.5.8, 25/12/2026): pedir uma informação de acesso virava ocorrência grave segundos antes de a IA responder, e o alerta ficava aberto. Decisão do titular (25/12/2026): com as informações em mãos, a IA conduz a entrada de ponta a ponta sem avisar a equipe, e "a senha não funcionou" dito uma vez não basta (muita gente digita errado). Grave só quando a conversa deixa claro que a condução não resolve, ou na hora se houver risco a alguém. Sem número fixo de tentativas. Sem lista de palavras.
+- Se a IA FALHAR nessa fala (`replyFailed`), o canal pede UMA releitura (`rereadAfterReplyFailure`), depois do aviso à equipe: o mesmo leitor sabe que ninguém respondeu e só pode abrir ocorrência grave. A vez é o evento `guest_ai.incident_reread` (id pela mensagem). Turno superado, hóspede que já escreveu de novo, fala já respondida, vez não gravada ou leitura com falha: nada muda, fica o aviso normal. Chamada a mais só nesses turnos. Testes: `src/lib/guest-ai-incidents/__tests__/incidents.test.ts` e `m7517-resposta-canais.test.ts`.
 
 ## Previsão de chegada sem veto por palavra (M7.5.31, 25/12/2026)
 Testes: `__tests__/m75-previsao-chegada.test.ts`.
@@ -691,3 +712,113 @@ Testes: `__tests__/m75-previsao-chegada.test.ts`.
 - O código confere só fato: trecho literal do hóspede no turno, horário presente no trecho, data do card, limites oficiais, madrugada, véspera, card e reserva.
 - Previsão de chegada só informa (painel, ordem, aviso à equipe, agenda): não libera acesso, não dá baixa e não autoriza entrada antecipada.
 - A previsão de SAÍDA continua com a barreira: a baixa automática acontece no horário previsto (`auto-checkout.server.ts`) e libera a limpeza, então um "se der, saímos às 7h" lido errado tem efeito real.
+
+## Etapas de chegada no leitor de reserva (complemento da M7.5.25, 25/12/2026)
+Testes: `__tests__/m75-registro-de-entrada.test.ts`, `__tests__/turn-generate.test.ts`.
+- O leitor de reserva só via a conversa: se as etapas do imóvel não tinham sido ditas nela, "já peguei a chave" ficava sem contexto. Agora recebe `etapas_de_chegada` = o `procedimento_de_chegada` do imóvel da reserva (nunca o de outro imóvel), do dossiê já lido, sem consulta a mais.
+- É contexto para a IA julgar, NUNCA prova nem trava. Sem procedimento cadastrado, o pedido ao modelo é idêntico ao de antes do campo.
+- Mesma retenção do composer: par valor + nota com senha ou código não sai. Entra inteiro ou não entra (cortado, esconderia uma etapa), antes das mensagens antigas e dentro do teto de tamanho.
+
+## "Concluir Chamado": o ato da equipe que encerra um assunto (M7.5.17, etapa A, 25/12/2026)
+Testes: `src/lib/guest-ai-incidents/__tests__/m7517-concluir.test.ts`; mutantes em `tools/m7517-mutantes.mjs`.
+- `closure.server.ts`: lista as ocorrências abertas e as decisões ASSUMIDAS da conversa e das da mesma reserva (a pendente tem os próprios botões) e conclui UMA por vez. Permissão: `chat_respond`. Dois cliques ⇒ `already`.
+- Ocorrência termina na tabela dela (`resolved_by = human`); decisão assumida termina pelo evento `guest_ai.case_concluded` em `ai_system_events`, lido por `loadDecisionCases`, e leva junto as assumidas do mesmo tipo até aquela. Falha ao ler as conclusões ⇒ no turno, o assunto segue com a equipe (`available` não cai); na lista e em concluir, sinal próprio (`closuresUnread`): nada é mostrado nem gravado. A ocorrência é conferida pelo id, não pela lista limitada. Evento de decisão não gravado ⇒ erro.
+- SÓ O SERVIDOR (ordem do titular, 25/12/2026): `listOpenCasesFn` e `concludeCaseFn` existem e estão na API; nenhuma tela as chama. O botão está no board de mockups até ele liberar.
+- Não muda o que a IA fecha sozinha, a fila, o estado da conversa nem "Resolver"; nada vai ao hóspede. Sem migration.
+- O problema transferido sem ocorrência nem decisão é o terceiro tipo (`problem`), da etapa 4 da M7.5.24, abaixo.
+
+## Proposta de encerramento: na dúvida, uma pessoa confirma (M7.5.17, etapa B, 25/12/2026)
+Testes: `src/lib/guest-ai-incidents/__tests__/m7517-propor.test.ts`; mutantes em `tools/m7517b-mutantes.mjs`.
+- DESLIGADA (`CLOSURE_PROPOSALS_ON = false`) até existir a tela: o leitor de ocorrências age e é instruído como antes, com o mesmo texto. Ligar só junto da tela.
+- Ligada, vira proposta (`closure-proposal.server.ts`): a dúvida (ação `propose`, na mesma chamada do modelo), a ocorrência grave que o hóspede diz resolvida e a ocorrência em conversa assumida por uma pessoa. A normal e clara segue fechando sozinha; a fala da equipe fecha como antes.
+- Só eventos em `ai_system_events` (`guest_ai.closure_proposed` e `guest_ai.closure_declined`), com ids e sem a fala do hóspede. A proposta vale para a última fala lida: fala nova do hóspede a invalida. "Ainda não" vale para aquela proposta; a mesma leitura não a traz de volta, e a IA fica sabendo da recusa. Nada expira fechando.
+- Falha de leitura (status da conversa ou recusas): a fala do hóspede não propõe nem fecha, e a recusa não é aceita; a palavra da equipe fecha como antes; o chamado aparece sem proposta e continua podendo ser concluído.
+
+## Resposta pendente atendida sai da fila (M7.5.17, etapa C, 25/12/2026)
+
+- Vale só para a pergunta que ficou sem resposta porque a PRÓPRIA IA falhou (`contingency.ts`). Pedido da IA, problema, ocorrência, decisão, conversa com responsável e urgência alta seguem com a equipe até uma pessoa agir.
+- A falha marca `replyFailed`; o canal grava `guest_ai.reply_pending` (só ids) se foi ela que pôs a conversa na fila, ou se a fila já era só disso. O motivo do chamado não basta como prova: um motivo novo apaga o anterior.
+- Com item, e só com item, o prompt lista os ids das mensagens sem resposta e pede `answeredPending`. Sem item, prompt e contrato são os mesmos byte a byte.
+- Quem julga é a IA; o código não interpreta texto. Só baixa com TODAS declaradas, sem encaminhamento, depois da resposta entregue e com a fila exatamente como a IA a leu (`closePendingReply`). Mensagem nova do hóspede, fala da equipe, equipe assumindo ou leitura com falha deixam a conversa na fila.
+- O aviso à equipe quando a IA falha não mudou (decisão do titular, 25/12/2026): sai do mesmo jeito, com a mensagem do hóspede.
+- MOTIVO REAL (`contingencyReason`, substitui `CONTINGENCY_REASON` e `COMMERCIAL_CONTINGENCY_REASON`): o chamado diz se a IA não terminou a tempo, se a resposta não passou na conferência, se o limite de custo foi atingido ou se houve falha técnica (também quando a causa não é conhecida). São frases fechadas; frase nova entra em `CONTINGENCY_REASONS`, senão a pergunta respondida não sai da fila.
+- URGÊNCIA: normal. Alta só quando a própria IA pediu a equipe com urgência alta neste turno e a resposta dela caiu. O código não infere risco pelas palavras do hóspede.
+- Mutantes: `node tools/m7517c-mutantes.mjs`.
+
+## Problema transferido: devolver a conversa não devolve o problema (M7.5.24, etapa 4, 25/12/2026)
+Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts`; mutantes em `tools/m7524e4-mutantes.mjs`.
+- No ATO da transferência com `problem_report` declarado pela IA, o canal grava UM evento `guest_ai.problem_transferred` em `ai_system_events` (`problem-transfer.server.ts`), só com ids. O id vem da mensagem de origem: reprocessar não cria segundo item. O motivo da conversa e as duas devoluções não mudam. Sem migration.
+- Não registra: contingência, dúvida, transferência que não ficou gravada, turno superado por mensagem mais nova. Falha de gravação ⇒ tudo como antes. Transferência antiga não se reconstrói.
+- Leitura (`loadProblemCases`): o texto vem da origem (resumo do turno por 14 dias; depois, a mensagem). Termina com "Concluir Chamado", com o encerramento da conversa depois dele, ou com a ocorrência do mesmo relato; nunca por prazo, saída ou devolução. Só a MESMA mensagem de origem, ou o item que a própria IA ligou, provam que é o mesmo assunto: a ocorrência aberta fica provada como da equipe, sem segundo caso, e a de outra mensagem da rajada não apaga o problema (na dúvida, um item a mais). Decisão da mesma mensagem vale no lugar dele, menos a de horário ou de troca de hóspede. Falha de leitura ⇒ o assunto segue com a equipe e `available` avisa.
+- LEITURA DESLIGADA (`PROBLEM_CASES_READ = false`) até existir a tela "Concluir Chamado": sem ela ninguém veria nem encerraria o que a IA deixou de conduzir. Ligar só junto da tela.
+
+## Credencial dentro da frase: espaços tipados (UX-5, 25/12/2026 — só com `GUEST_AI_CREDENTIAL_DECISION` ligada)
+- No contrato v8 a IA escreve a frase inteira e põe um espaço por item no ponto exato: `[[valor:wifi|lock|gate|pin]]`, `[[valor:extra:<id do catálogo>]]` e `[[valor:acesso]]` (procedimento). `[[CREDENCIAIS]]` não vale na v8. O código coloca só o valor, com o destaque do canal: nunca rótulo, lista ou frase.
+- `credential-slots.ts` confere só ESTRUTURA: espaço e item um a um, nenhum valor oculto no texto, valor existente e autorizado. Não julga relevância, tom, tamanho nem estilo, e não exige item que a IA não escolheu. Não acrescentar aqui regra por palavra.
+- Não fechou: o validador devolve à IA para corrigir (`credential_decision_inconsistent`); se ainda assim chegar à saída, nada é enviado e a equipe é avisada (caminho de sempre). Nunca se entrega parte.
+- Os valores entram por ÚLTIMO, depois de todo o tratamento do texto: nada relê nem altera uma senha.
+- Chave desligada: caminho atual sem mudança. Ligar é decisão do titular.
+
+## Atalhos do guia na resposta (UX-7, 25/12/2026 — só no chat do guia e com `GUEST_AI_GUIDE_SECTIONS` ligada)
+- `ctx:secoes_do_guia` lista as seções que o guia publicado mostra naquele imóvel e naquela fase. A IA decide se apontar uma ajuda; o atalho nunca substitui a resposta. Não criar regra de quando usar por palavra ou assunto.
+- O código confere só se a seção existe: fora da lista, ou apontando item específico, sai o nome sem link.
+- Chave desligada: nenhuma leitura e nenhum texto a mais no roteiro. ANTES de ligar: dentro do chat do guia, o toque num link de seção troca o endereço, mas não abre a seção (a página só escuta `hashchange`, e o roteador não o dispara). Verificado em 25/12/2026.
+
+## Condução parcial quando a credencial falta (M7.1-CREDS-01, 25/12/2026 — só no contrato v8, com `GUEST_AI_CREDENTIAL_DECISION` ligada)
+- Decisão do titular (22/12): a IA conduz com o que tem; silêncio e equipe são o último recurso. A IA declara em `credentialDecision.independentParts` os trechos literais da própria resposta que se sustentam sem a entrega.
+- `partial-reply.ts` só prova a estrutura (trecho literal, único, em frase inteira, na ordem, sem espaço de valor nem dado sensível); a versão parcial passa de novo pelos dois validadores com a credencial negada. Trecho não declarado é dependente. Não acrescentar aqui regra por palavra nem frase pronta.
+- Outro compromisso declarado na resposta, ou qualquer dúvida ⇒ comportamento de sempre (nada sai, equipe avisada). Credencial disponível ⇒ resposta inteira, sem mudança.
+- A equipe recebe a pendência da credencial com urgência alta, somada à pergunta que a IA já tivesse. A D9 não muda. Só a classe credencial; ampliar exige caso real, contrato e oráculo próprios.
+- Chave desligada (contrato atual): não há declaração, logo vale o comportamento de sempre.
+
+## Retomada quando a credencial volta ao cadastro (M7.1-CREDS-04, 25/12/2026 — `GUEST_AI_CREDENTIAL_RESUME`, desligada)
+- `src/lib/credential-resume.server.ts`. Quando a entrega não sai porque falta credencial no cadastro, o canal grava um fato por mensagem (`guest_ai.credential_pending`): ids e TIPOS pedidos e existentes, nunca valor, rótulo ou texto. O fato é gravado mesmo com a chave desligada. Leitura negada ou falha não vira fato.
+- A cada ciclo da varredura pós-pausa: só quando TODOS os tipos que faltavam existem, até 48 h da mensagem de origem, sem pessoa atribuída nem pausa e com a D9 autorizando agora, a IA recebe um turno na ÚLTIMA mensagem do hóspede ("ok, aguardo" inclusive). Ela lê a conversa inteira, recebe em `ctx:credenciais_de_volta_ao_cadastro` os tipos que voltaram (sem valor) e pode calar; o texto barrado nunca é reenviado.
+- `exclusive` no fato: a credencial foi o ÚNICO motivo de a conversa ir à equipe. `guest_ai_turns` também guarda os assuntos que estão com a equipe, e o descarte apaga a linha: sem a prova de exclusividade, com encaminhamento próprio na última mensagem ou com outro motivo no chamado, a conversa fica com a equipe.
+- A pendência se encerra com fala da equipe depois da origem ou com todos os tipos entregues (`guest_ai.credential_delivered`, gravado pelo canal só depois do envio confirmado).
+- Uma tentativa por pendência, reservada (`claimSystemEvent`) ANTES de descartar a geração anterior e de disparar, e nunca com outra geração da conversa em andamento. D9 negada não gasta a vez. Não trocar a ordem: `guest_ai_release_unsent_turn` apaga geração pronta sem conferir se foi enviada.
+- A reserva é o marco da barreira: falas da IA até o instante dela não barram (`ownRepliesUntil`). O turno relê a reserva no banco (`readCredentialResume`); disparo sem reserva não ganha a exceção.
+- Não encerra o chamado (M7.5.17). Funciona com a chave da UX-8 ligada ou desligada.
+
+## Declaração das noites na nova tentativa (M7.5.20 parte 2, 25/12/2026 — `GUEST_AI_STAY_CLAIMS`, desligada)
+- `validation/stay-claims.ts`. A leitura por palavras (`text_calendar_collision`) continua acusando na 1ª tentativa, como sempre. Com a chave ligada (só `on` exato), a nova tentativa que segue a acusação pede `stayClaims` (`free` ou `occupied`, entrada, saída, trecho literal) e o código confere cada noite no calendário. Sem acusação, prompt e contrato são os mesmos byte a byte.
+- `free` com uma noite de terceiro no período barra. `occupied` só desfaz a noite que o calendário confirma, com o aviso escrito FORA da oração acusada. Ausente, malformada ou falsa não isenta: a recusa final segue para a equipe, nunca para o silêncio.
+- Declaração válida NÃO é prova de disponibilidade. Limite conhecido, com teste: se a IA oferece numa frase, avisa noutra e declara só o aviso, a resposta contraditória passa. Por isso o rastro traz `noite_explicada:tN=data`.
+- `wholePeriod` (acusar também as noites do meio do período) fica desligado: na medição em sombra (654 respostas) só acusou respostas corretas. Religar exige caso real.
+- Não ampliar para outros imóveis nem acrescentar palavras à lista: outra acomodação é do registro de unidades.
+
+## O que a IA declara não saber (F4, primeira etapa, 25/12/2026: só medição)
+Testes: `__tests__/f4-lacunas-declaradas.test.ts`.
+- `missingInformation` e `capabilityNeeds` da decisão final viram, em `blocked_detail` do rastro, `lacunas:<n>;assuntos=<rótulos>;capacidades=<ids>` (`turn/declared-gaps.ts`). O texto do modelo nunca é gravado. Sem a marca numa linha `reply`, `silence` ou `human_action`, a IA não declarou nada; nos outros desfechos não há decisão para medir.
+- O rótulo é estatística por palavra sobre o texto do próprio modelo. NÃO usar para decidir resposta, chamado ou bloqueio.
+
+## Marco em rajada: um critério só, e nunca custa a resposta (M7.5.35, 25/12/2026)
+Testes: `__tests__/m7535-marco-em-rajada.test.ts`; mutantes em `tools/m7535-mutantes.mjs`.
+- Caso: "Acabei de chegar" e, em seguida, uma pergunta. O validador exigia que a prova do marco fosse a ÚLTIMA mensagem; a política dos cards aceitava a rajada inteira. A resposta foi recusada três vezes, o prazo acabou e a conversa foi transferida.
+- Critério ÚNICO: `currentGuestEvidence` (`ops/policy.ts`), usado pelo validador e pela política: só falas do hóspede, ao menos uma ainda sem resposta (`currentGuestBatch`). Fala já respondida, da equipe, id inexistente ou fato do contexto não provam. Trecho literal, reserva, fase e card seguem na política.
+- Marco mal comprovado (`milestone_inconsistent`, `milestone_without_current_guest_evidence`) como ÚNICO bloqueio ⇒ sai o marco e a resposta segue, sem nova tentativa. Vale igual para os três do validador semântico (`milestone_repeated`, `milestone_phase_incompatible`, `milestone_without_stay`): a resposta é REVALIDADA sem o marco. Com outro bloqueio junto, continua barrada. Nada é baixado e o leitor de reserva não roda.
+- O motivo fica em `checks.milestoneDropped`, no rastro da geração (`marco_retirado:<marco>:<bloqueios>`) e na auditoria do card (`evidence_not_current`/`evidence_not_guest`).
+
+## Leitura em silêncio: entrada e saída com a equipe atendendo (M7.5.38, 25/12/2026, decisão do titular)
+Testes: `src/lib/__tests__/m7538-leitura-em-silencio.test.ts`; mutantes em `tools/m7538-mutantes.mjs`.
+- Com a IA calada por fala da equipe, `src/lib/guest-silent-facts.server.ts` lê o hóspede no dia da entrada (e na madrugada seguinte, até 05:00) e no da saída, no fuso do imóvel, e dá a baixa. Nunca responde, abre turno ou chamado, nem muda a conversa. Anúncio com a IA desligada não é lido.
+- Quando ler é fato (pausa vigente, reserva ativa, dia local, card pendente: `silentKinds`). Se houve entrada ou saída, quem julga é a IA, com o MESMO leitor, política e executor do turno, só com as ações `checkin_done` e `checkout_done` (`only`).
+- Só a fala mais nova lê, com as falas seguidas do hóspede no conjunto. Antes de gravar, confere de novo mensagem mais nova, pausa, reserva e card. O UPDATE do card leva a condição "ainda pendente" (`onlyIfPending`): se a equipe baixar antes, a IA não reescreve.
+- Teto de 10 leituras por conversa e dia local, em `ai_system_events` (`guest_ai.silent_read`; resultado em `guest_ai.silent_read_result`; teto em `guest_ai.silent_read_limit`). Sem contagem, não lê.
+- Recusa e leitura sem marco NUNCA vão para `guest_ai_ops_actions`: a chave lá é mensagem + ação e impediria a baixa quando a IA retomar a mesma mensagem depois da pausa.
+
+## A entrada é um fato da conversa, não do assunto da mensagem (M7.5.39, partes A e B, 25/12/2026)
+Testes: `__tests__/m7539-entrada-qualquer-assunto.test.ts`.
+- Caso: "Chegamos"; vinte minutos depois, "qual a senha do wifi". A IA respondeu ao pedido e não registrou a entrada. Havia dois motivos: o roteiro prendia o marco ao gesto de acolher, e o validador só aceitava `checkin_confirmed` com a intenção `arrival_confirmation`.
+- Validador: `checkin_confirmed` vale com qualquer intenção. `checkout_confirmed` segue exigindo `departure_confirmation`, porque a baixa da saída libera a limpeza. Continuam a prova por fala do hóspede sem resposta, o trecho literal, a reserva, a fase e o card.
+- Roteiro: registrar a entrada e acolher são coisas separadas. NÃO escrever que um assunto (wifi, toalha, eletrodoméstico) obriga o marco: o mesmo pedido antes da chegada não é entrada (regra do titular, 24/12: nenhuma frase sozinha confirma).
+
+## Segunda leitura da entrada depois da resposta (M7.5.39, parte C, 25/12/2026)
+
+- Quando a IA responde no dia da entrada (com a madrugada seguinte), com a estadia aberta e o card pendente, e não registra
+  a entrada, o leitor literal confere a conversa de novo, em segundo plano. A resposta ao hóspede não espera nem muda.
+- É a mesma leitura do modo em silêncio (`readGuestFacts`, `mode: "after_reply"`): mesmo teto diário por conversa, mesma
+  política, mesma chave de execução. Só a entrada; a saída fica de fora.
+- O leitor não recebe o marco nem o trecho recusados na resposta: precisa achar a prova sozinho.
+- O motivo do não avanço é gravado no fim, por ela. Gravar antes ocuparia a chave mensagem + ação e impediria a baixa.
+- Se o modelo reconhece melhor a entrada nessa segunda leitura é algo que só se mede em produção.

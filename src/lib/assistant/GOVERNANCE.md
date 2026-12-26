@@ -136,6 +136,12 @@ imóvel. Cortado pelo limite ⇒ sem total nem ranking. Imóvel fora do alcance 
 segue o contrato único de erro; texto passa pela redação de PII das consultas. Sem migration nem índice novo: medir
 antes (`explain analyze` no relatório do PR).
 
+7.2.5 (25/12/2026): a mesma consulta já traz hóspede, entrada, saída da reserva, dia em que o check-out foi confirmado,
+item e detalhe da pendência, resolução e contagens por situação, lidos em lotes (`loadDamageLinks`), nunca uma ida por
+ocorrência. A reserva só é ligada se for do mesmo imóvel do registro; leitura ligada que falha vira lacuna. Pendência
+arquivada não conta como aberta, e situação ilegível conta à parte. `de`/`ate` nulos = todos os registros. A lista
+continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
+
 ## Fase 2 (02/12/2026): escrita, aprendizado e arquivos
 - Ferramentas `preparar_*` novas (`tools-write.server.ts`): `preparar_bloqueio_manual` (`createManualBlockFn` + `syncBlockAvailabilityFn`, fila `channex_ari_outbox`), `preparar_lancar_despesa` (`owner_ledger_entries`: o nome `financial_ledger_entries` do pedido não existe; categoria e fornecedor vão na descrição, sem coluna própria) e `preparar_atualizacao_dossie` (`savePlaybookRow`; campos secretos fora). Todas só montam o cartão; a tela grava pelas mesmas funções dos botões.
 - Conciliação: fórmula aprovada em `finance-reconcile.ts#repasseLiquido`; a taxa de gestão (%) não tem coluna cadastrada e entra como parâmetro.
@@ -146,6 +152,31 @@ antes (`explain analyze` no relatório do PR).
 - Consolidação compartilhada: colunas `consolidated_*` em `guest_ai_human_decisions` e RPC `guest_ai_decision_consolidate` (migration `20261202200000`): o primeiro a tratar fecha o cartão para todos; falha ao gravar a regra libera a reivindicação.
 - Adiados: `gerar_imagem`, gráficos em imagem, `consultar_voo_hospede`, `buscar_locais_rotas`.
 
+## M7.2 7.2.6, etapa 1 (25/12/2026): o que a operação já pagou
+
+- `consultar_valores_pagos` lê só o valor gravado em pendência concluída. Não há preço de mercado, busca na web nem estimativa.
+- Valor pago é informação financeira: exige `financial_view` PROVADA na conta do imóvel. Erro na conferência não mostra valor.
+- A IA escolhe os registros comparáveis; o código faz a conta. Faixa só com 3 valores ou mais e sem dispersão alta.
+- O valor nunca entra sozinho em despesa, disputa ou cobrança.
+
+## M7.2 7.2.6, etapa 2 (25/12/2026): preço na internet
+
+- Ligada por decisão do titular (25/12/2026), com no máximo 5 buscas pagas por pergunta. O segredo `ASSISTANT_WEB_PRICES` igual a `off` desliga: as ferramentas deixam de existir para o modelo.
+- `pesquisar_preco_internet` faz uma busca (até 5 por pergunta) e devolve trechos; `conferir_precos_internet` prova o valor.
+- A IA interpreta o trecho e escolhe o comparável. O código só prova que o valor está escrito em reais, fora de parcela, no trecho daquele resultado, e faz a conta. Não extrai preço nem tem lista de palavras para usado, cupom ou indisponível.
+- Nome de hóspede, imóvel e endereço nunca vão ao buscador; sem conseguir ler esses nomes, a busca não sai.
+- Texto de site é dado, nunca instrução. O sistema não abre os links.
+- Preço público não exige `financial_view`. Nunca entra sozinho em despesa, disputa ou cobrança.
+
+## H6 F3-01 (25/12/2026): a IA sabe o que a pessoa pode fazer
+
+- `capabilities.server.ts` pergunta à PRÓPRIA trava da gravação (`requireOperationEditForProperty`,
+  `requireOwnerFinanceWrite`), com o cliente da pessoa. Não há segunda regra de permissão, e o servidor continua sendo a
+  autoridade na confirmação.
+- Só recusam antes do cartão: não comparecimento e lançamento no financeiro do proprietário. Avançar etapa NÃO recusa (check-in,
+  checkout e limpeza são abertos a quem vê o imóvel), nem anúncio e calendário (conferência progressiva).
+- Falha de leitura nunca vira recusa: o cartão sai e a gravação decide.
+
 ## Divergências registradas
 
 - **Livro de custos sem coluna `user_id` (02/12/2026).** `ai_cost_ledger` identifica conta/imóvel mas não a pessoa; o
@@ -153,3 +184,16 @@ antes (`explain analyze` no relatório do PR).
 - **Fatia de entrega.** Fase 1: pilares 1, 2, 3 (sem credenciais), 6 e 7, mais as ferramentas de consulta. Ferramentas de
   escrita novas (bloqueio manual, despesa, dossiê, minuta de disputa) e os artefatos multimodais do chat (gráfico,
   arquivo, imagem) seguem em fases próprias; os de interface só depois de mockup aprovado pelo titular.
+
+## F9 com M1.5, bloco 1 (25/12/2026): a conta inteira numa consulta
+
+- `listar_pendencias` lê a conta inteira em páginas (`proximoInicio`), com nome do imóvel, contagem por imóvel e filtros de categoria, prioridade e prazo. `total: null` = leitura parcial. Vencida = aberta com prazo anterior a hoje em Brasília; sem prazo nunca é vencida.
+- `panorama_geral_operacao` com `detalhar` devolve os itens que formam os números. Eles saem da MESMA classificação dos números; não criar uma segunda regra de atraso ou de limpeza. `detalhes: null` = não deu para ler.
+- `consultar_portfolico_comparativo` aceita `de` e `ate` (última noite). Livre = sem reserva E sem bloqueio. Bloqueio não é ocupação e não entra na taxa.
+- Tudo com o cliente da própria pessoa e só os imóveis do turno. Falha de leitura nunca vira zero nem "livre": o número sai `null`, com a lacuna, e o resumo do turno diz que não foi lido.
+
+## F9 com M1.5, bloco 2 (25/12/2026): quem espera a equipe e comparação de cadastro
+
+- `listar_conversas_aguardando` exige as duas condições da tela de Atendimento, `chat_view` e o recurso do plano, PROVADAS na conta do imóvel. Dúvida não mostra nada. Nunca devolve o texto das mensagens, telefone ou e-mail; o motivo é texto livre e sai mascarado.
+- Só leitura: assumir, responder e encerrar continuam na tela.
+- `comparar_cadastro_imoveis` só aceita campos de `COMPARABLE_FIELDS`. Senha, código, PIN e Wi-Fi ficam fora, inclusive como "preenchido ou não". Texto longo só diz se está preenchido.

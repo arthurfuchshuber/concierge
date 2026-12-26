@@ -55,6 +55,8 @@ export interface HandoffAlertPlan {
    * `assumido_sem_gravar` = conversa já assumida (`excludeAssigned`); falhas = não comprovado.
    */
   persistence?: "gravado" | "assumido_sem_gravar" | "gravacao_falhou" | "nao_confirmado" | "disputa_esgotada";
+  /** Só com `gravado` depois de leitura: o estado que a gravação substituiu (M7.5.17, etapa C). */
+  previous?: OpenHandoffState;
 }
 
 /* ─────────── identidade do problema pelo motivo ─────────── */
@@ -272,7 +274,7 @@ export async function applyHandoffAlert(
         );
         return { ...plan, push: true, persistence: "gravacao_falhou" };
       }
-      if (Array.isArray(data) && data.length > 0) return { ...plan, persistence: "gravado" };
+      if (Array.isArray(data) && data.length > 0) return { ...plan, persistence: "gravado", previous: prev };
       // 0 linhas: outro turno gravou entre a leitura e a gravação ⇒ relê e replaneja
     } catch (e) {
       log(`[handoff-alert] gravação do chamado falhou (${input.conversationId}): ${String(e)}`);

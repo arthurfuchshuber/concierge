@@ -3,6 +3,7 @@
 // confirmação, pelas MESMAS server functions dos botões (permissão, Modo Full e RLS valem iguais).
 // Nenhuma importa o cliente administrativo (`assistant-governance.test.ts` confere).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
+import { canPostOwnerLedger, ownerLedgerDenied } from "./capabilities.server";
 import { fromDbError } from "./tool-errors";
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
@@ -107,11 +108,16 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
   async function property(id: string) {
     const { data, error } = await db
       .from("properties")
-      .select("id, name, owner_contact_id")
+      .select("id, name, owner_id, owner_contact_id")
       .eq("id", id)
       .maybeSingle();
     if (error) return fromDbError(error, "leitura", "o imóvel");
-    return data as { id: string; name: string | null; owner_contact_id: string | null } | null;
+    return data as {
+      id: string;
+      name: string | null;
+      owner_id: string | null;
+      owner_contact_id: string | null;
+    } | null;
   }
 
   return [
@@ -240,6 +246,8 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
         if ("erro" in p) return p;
         if (!p.owner_contact_id)
           return { erro: "Este imóvel não tem proprietário vinculado; o lançamento é feito no livro do proprietário. Vincule um proprietário primeiro." };
+        // H6 F3-01: a mesma trava da gravação, perguntada antes. Leitura que falha não recusa.
+        if (p.owner_id && (await canPostOwnerLedger(ctx, p.owner_id)) === "nao_pode") return ownerLedgerDenied();
         const categoria = String(args.categoria ?? "").trim();
         const fornecedor = String(args.fornecedor ?? "").trim();
         const detalhe = String(args.descricao ?? "").trim();

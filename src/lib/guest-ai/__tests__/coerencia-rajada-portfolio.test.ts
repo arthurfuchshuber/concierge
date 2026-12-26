@@ -21,7 +21,8 @@ import {
   parseStayRules,
 } from "@/lib/guest-ai/calendar-occupancy";
 import { fetchPropertyOccupancy, listingUrl } from "@/lib/guest-ai/data/property-calendar.server";
-import { COMMERCIAL_CONTINGENCY_REASON, isCommercialQuestion, requestGuestAiReply } from "@/lib/guest-ai/slot.server";
+import { isCommercialQuestion, requestGuestAiReply } from "@/lib/guest-ai/slot.server";
+import { contingencyReason } from "@/lib/guest-ai/contingency";
 import { SYSTEM_PROMPT_VERSION } from "@/lib/guest-ai/system-prompt";
 import { PERSONA_VERSION } from "@/lib/guest-ai/persona";
 import { issue } from "@/lib/guest-ai/trust";
@@ -155,7 +156,7 @@ describe("contingência fora das consultas comerciais", () => {
   });
   it("pergunta de datas com timeout ⇒ nada no chat do hóspede; equipe avisada com urgência normal (M7.1, D-M71-3)", async () => {
     const r = await requestGuestAiReply(REQ, deps({ validate: async () => ({ propertyId: "p1", reservationId: "r1" }), loadBurst: async () => ["Dia 18 vc tem disponibilidade?"] }) as never);
-    expect(r).toEqual({ reply: "", handoff: true, handoffReason: COMMERCIAL_CONTINGENCY_REASON, handoffUrgency: "normal" });
+    expect(r).toEqual({ reply: "", handoff: true, handoffReason: contingencyReason("time", true), handoffUrgency: "normal", replyFailed: true });
   });
   it("consulta sem reserva (inquiry) ⇒ nada no chat, mesmo sem palavra comercial", async () => {
     const r = await requestGuestAiReply(REQ, deps({ validate: async () => ({ propertyId: "p1", reservationId: null }), loadBurst: async () => ["A casa tem garagem coberta pra dois carros"] }) as never);

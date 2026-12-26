@@ -60,6 +60,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ClampName } from "@/components/ui/clamp-name";
 import { PropertyThumb } from "@/components/ui/property-thumb";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PhoneActionButton } from "@/components/PhoneActionButton";
 import { useUnsyncedProperties } from "./useUnsyncedProperties";
 import { listingCoverUrls, useCoverUrlsById } from "./useCoverUrlsById";
@@ -1998,10 +1999,10 @@ function AirbnbAccountFlowInner({
                             {multi ? (
                               <label className="flex min-w-0 items-center gap-2 text-[11.5px] text-muted-foreground">
                                 <span className="shrink-0">Gêmeo de:</span>
-                                <select
+                                <SearchableSelect
+                                  aria-label="Gêmeo de"
                                   value={twinOf[id] ?? ""}
-                                  onChange={(e) => {
-                                    const v = e.target.value;
+                                  onChange={(v) => {
                                     setTwinOf((c) => {
                                       const next = { ...c };
                                       if (v) next[id] = v;
@@ -2012,22 +2013,17 @@ function AirbnbAccountFlowInner({
                                       return next;
                                     });
                                   }}
-                                  className="min-w-0 flex-1 truncate rounded-[9px] bg-foreground/[0.04] px-2 py-1.5 text-[12px] text-foreground"
-                                >
-                                  <option value="">Nenhum (imóvel próprio)</option>
-                                  {picked
-                                    .filter((o) => o !== id && !twinOf[o])
-                                    .map((o) => {
-                                      const ol = (inv.data?.listings ?? []).find(
-                                        (x) => x.listingId === o,
-                                      );
-                                      return (
-                                        <option key={o} value={o}>
-                                          {ol?.title ?? o}
-                                        </option>
-                                      );
-                                    })}
-                                </select>
+                                  className="h-auto flex-1 rounded-[9px] bg-foreground/[0.04] px-2 py-1.5 text-[12px] text-foreground"
+                                  options={[
+                                    { value: "", label: "Nenhum (imóvel próprio)" },
+                                    ...picked
+                                      .filter((o) => o !== id && !twinOf[o])
+                                      .map((o) => ({
+                                        value: o,
+                                        label: (inv.data?.listings ?? []).find((x) => x.listingId === o)?.title ?? o,
+                                      })),
+                                  ]}
+                                />
                               </label>
                             ) : null}
                             {multi && twinOf[id] ? (

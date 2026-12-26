@@ -16,9 +16,9 @@
 import {
   CREDENTIAL_UNAVAILABLE_REASON,
   applyCredentials,
-  applyCredentialDecision,
   stripCredentialMarker,
 } from "@/lib/guest-ai/credential-delivery";
+import { prepareValueSlots, slotsIntact } from "@/lib/guest-ai/credential-slots";
 import { finalizeForChannel } from "@/lib/guest-ai/turn/channel-format";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import type { GuestCredentials, GuestSurface } from "@/lib/guest-ai/types";
@@ -79,6 +79,8 @@ export interface OutboundContext {
   /** Slug do guia publicado (links das seções); `null` ⇒ só o nome da seção. */
   guideSlug: string | null;
   origin?: string;
+  /** UX-7: seções que existem no guia (chat do guia, chave ligada). Ausente = sem conferência, como antes. */
+  guideSections?: readonly string[];
   /** Mensagens recentes do hóspede: o procedimento completo de acesso só vai se ele perguntou como entrar ou relatou dificuldade. */
   guestText?: string;
 }
@@ -117,7 +119,7 @@ export function sanitizeResidualTags(text: string): string {
 }
 
 /** Expande `[[tag:...]]` conforme o canal. */
-export function expandGuideTags(text: string, ctx: Pick<OutboundContext, "surface" | "guideSlug" | "origin">): string {
+export function expandGuideTags(text: string, ctx: Pick<OutboundContext, "surface" | "guideSlug" | "origin" | "guideSections">): string {
   const canonical = text.replace(TAG_RE, (_m, k: string, p?: string, l?: string) =>
     `[[tag:${k.toLowerCase()}${p ? `:${p.toLowerCase()}` : ""}${l ? `|${l.trim()}` : ""}]]`,
   );
@@ -127,7 +129,12 @@ export function expandGuideTags(text: string, ctx: Pick<OutboundContext, "surfac
   }
   if (ctx.surface === "whatsapp")
     return expandTagsForWhatsapp(canonical, { origin: ctx.origin ?? DEFAULT_GUIDE_ORIGIN, slug: ctx.guideSlug });
-  return expandTagsAsMarkdown(canonical, { slug: ctx.guideSlug });
+  // seção que não existe neste guia (ou item específico, que não dá para conferir) sai só pelo nome, sem link
+  const known = ctx.guideSections;
+  const checked = known
+    ? canonical.replace(TAG_RE, (m, k: string, p?: string, l?: string) => (known.includes(k) && !p ? m : (l?.trim() || TAG_LABEL[k]) ?? ""))
+    : canonical;
+  return expandTagsAsMarkdown(checked, { slug: ctx.guideSlug });
 }
 
 /** Snapshot completo para `expandInfoTags`: públicos + (só com D9) os valores do grant. */
@@ -165,7 +172,8 @@ const CREDENTIAL_VALUE_INFO_KEYS = new Set(["wifi", "wifi-password", "gate-code"
 
 /**
  * Modo de decisão (UX-8 v2, chave ligada): o ÚNICO caminho de entrega de credencial é `credentialDecision` + autoridade.
- * Marcador sem decisão `deliver`, ou `[[info:...]]` de credencial, não entrega nada e manda a conversa para a equipe;
+ * A IA põe um espaço `[[valor:...]]` por item, no ponto da frase (UX-5, `credential-slots.ts`). Espaço e decisão que
+ * não fecham, marcador antigo ou `[[info:...]]` de credencial não entregam nada e mandam a conversa para a equipe;
  * nunca cai na seleção antiga. Sem esta opção, o comportamento é exatamente o de antes.
  */
 export interface OutboundDecisionMode {
@@ -187,20 +195,10 @@ function resolveDecisionMode(text: string, ctx: OutboundContext, mode: OutboundD
     }
     return m;
   });
-  let delivered = false;
-  const firstAt = out.indexOf(CREDENTIAL_MARKER);
-  if (firstAt >= 0) {
-    out = out.slice(0, firstAt + CREDENTIAL_MARKER.length) + out.slice(firstAt + CREDENTIAL_MARKER.length).split(CREDENTIAL_MARKER).join("");
-    if (mode.decision?.status === "deliver") {
-      const cred = applyCredentialDecision(out, ctx.credentials, mode.decision, { surface: ctx.surface });
-      out = cred.text;
-      delivered = cred.delivered;
-      if (cred.fallback) violation = true;
-    } else {
-      out = stripCredentialMarker(out);
-      violation = true;
-    }
-  }
+  // os valores só entram no fim (`fill`): nada do que vem abaixo os lê nem os altera
+  const slots = prepareValueSlots(out, ctx.credentials, mode.decision, ctx.surface);
+  if (slots.failed) violation = true;
+  out = stripCredentialMarker(slots.text);
   // o instantâneo do modo de decisão NUNCA carrega valor de credencial (defesa em profundidade)
   const base = infoSnapshot(ctx);
   const snapshot: GuideInfoSnapshot = { ...base, wifi_password: null, gate_code: null, lock_code: null, pin_code: null, gate_instructions: null, lock_instructions: null };
@@ -213,7 +211,10 @@ function resolveDecisionMode(text: string, ctx: OutboundContext, mode: OutboundD
   out = expandGuideTags(out, ctx);
   out = sanitizeResidualTags(tidy(out));
   out = finalizeForChannel(out, ctx.surface);
-  return { text: out, needsHandoff: violation, credentialsDelivered: delivered };
+  if (!slotsIntact(slots.text, out)) return { text: "", needsHandoff: true, credentialsDelivered: false };
+  // com a entrega recusada por outro motivo, nenhum valor entra no texto
+  if (violation) return { text: slots.delivered ? "" : out, needsHandoff: true, credentialsDelivered: false };
+  return { text: slots.fill(out), needsHandoff: false, credentialsDelivered: slots.delivered };
 }
 
 export function resolveOutboundText(text: string, ctx: OutboundContext, mode?: OutboundDecisionMode): OutboundResult {

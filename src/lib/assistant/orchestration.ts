@@ -145,9 +145,15 @@ const TOPIC: Record<string, string> = {
   listar_reservas: "reservas",
   listar_registros: "registros",
   consultar_danos_portfolio: "danos registrados",
+  consultar_valores_pagos: "valores já pagos",
+  pesquisar_preco_internet: "preço na internet",
+  conferir_precos_internet: "preço na internet",
   consultar_dossie: "dossiê do imóvel",
+  comparar_cadastro_imoveis: "cadastro dos imóveis",
+  listar_conversas_aguardando: "conversas com a equipe",
   panorama_geral_operacao: "panorama da operação",
   data_de_hoje: "data de hoje",
+  relembrar_conversa: "conversas anteriores",
 };
 
 export function toolTopic(name: string): string {

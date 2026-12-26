@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildGuestContext, type BuilderDeps } from "@/lib/guest-ai/context/builder.server";
-import { fetchDossierKnowledge, type BuildPlaybookFn } from "@/lib/guest-ai/data/dossier.server";
 import { fetchReservationState } from "@/lib/guest-ai/data/reservation.server";
 import { fetchSensitiveCredentials } from "@/lib/guest-ai/data/credentials.server";
 import { issueCredentialGrant, GRANT_TTL_MS } from "@/lib/guest-ai/policy/grants";
@@ -22,36 +21,10 @@ const guide = { surface: "guide_chat", conversationId: IDS.conv1, messageId: IDS
 const wa = { surface: "whatsapp", conversationId: IDS.convWa, messageId: IDS.msgWa } as const;
 const ab = { surface: "airbnb", conversationId: IDS.convAb, messageId: IDS.msgAb } as const;
 
-/** Construtor do Playbook falso: lê do objeto de imóvel RECEBIDO (prova o que foi carregado). */
-const seenProperties: Array<Record<string, unknown>> = [];
-const fakeBuild: BuildPlaybookFn = (src) => {
-  seenProperties.push(src.property);
-  const p = src.property;
-  const r = (id: string, au: "P" | "G" | "I", raw: unknown, secret = false) => {
-    const v = typeof raw === "string" ? raw : "";
-    return { id, label: id, value: v, raw: v, empty: !v, secret, au, note: "" };
-  };
-  return [
-    {
-      rows: [
-        r("f:titulo_publico", "P", p["name"]),
-        r("f:endereco_rua_e_numero", "G", p["address"]),
-        r("f:nome_da_rede_wi_fi", "G", p["wifi_ssid"]),
-        r("f:senha_do_wi_fi", "G", p["wifi_password"], true),
-        r("f:codigo_da_porta", "G", p["lock_code"], true),
-        r("f:instrucoes_da_porta", "G", p["lock_instructions"]),
-        r("f:nome_interno", "I", "Conta 4599 Patrícia"),
-        ...src.faqs.map((f) => ({ id: `faq:${f.id}`, label: f.question, value: f.answer, raw: f.answer, empty: !f.answer, secret: false, au: "P" as const, note: "" })),
-      ],
-    },
-  ];
-};
-
 function deps(db: FakeDb, now: string, extra: Partial<BuilderDeps> = {}): BuilderDeps {
   return {
     db,
     now: () => new Date(now),
-    fetchDossierKnowledge: (turn, aud, d) => fetchDossierKnowledge(turn, aud, { ...d, buildPlaybook: fakeBuild }),
     ...extra,
   };
 }
@@ -82,7 +55,6 @@ const noSecrets = (v: unknown) => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  seenProperties.length = 0;
 });
 
 describe("F1 · GuestContextBuilder — cenários", () => {
@@ -94,8 +66,11 @@ describe("F1 · GuestContextBuilder — cenários", () => {
     expect(await recorded([], T.beforeWindow)).toBeNull();
   });
   it("conversa vinculada a reserva, estadia em andamento: contexto tipado completo e credenciais autorizadas", async () => {
-    const db = makeDb({ property_faqs: [{ id: "f1", property_id: IDS.prop1, question: "Tem piscina?", answer: "Não.", position: 1 }] });
+    const db = makeDb();
     const ctx = await buildGuestContext(guide, deps(db, T.inStay));
+    // o Dossiê do turno vem só de `fetchPropertyDossier`: o contexto não relê as tabelas dele
+    for (const t of ["property_faqs", "property_manual_items", "property_playbook_entries", "property_checkout_items", "property_emergency_contacts"])
+      expect(db.touched(t)).toBe(0);
     expect(ctx.version).toBe(1);
     expect(ctx.interlocutor).toEqual({ guestId: "sess-guide-aaaaaaaaaaaa", conversationId: IDS.conv1, messageId: IDS.msg1, surface: "guide_chat", guestName: null });
     expect(ctx.property).toMatchObject({ id: IDS.prop1, tenantId: IDS.owner1, timezone: "America/Sao_Paulo" });
@@ -110,12 +85,8 @@ describe("F1 · GuestContextBuilder — cenários", () => {
       wifiPassword: SECRETS.wifi,
       accessInstructions: `${SECRETS.gateInstr}\n\n${SECRETS.lockInstr}`,
     });
-    // Endereço (G) presente; nome interno (I) e linhas de senha fora do Dossiê.
+    // Endereço (G) presente.
     expect(ctx.property.listingFacts?.address).toContain("Rua das Flores");
-    const ids = ctx.property.dossierKnowledge?.items.map((i) => i.id);
-    expect(ids).toEqual(expect.arrayContaining(["f:titulo_publico", "f:endereco_rua_e_numero", "f:nome_da_rede_wi_fi", "faq:f1"]));
-    expect(ids).not.toContain("f:nome_interno");
-    expect(ids).not.toContain("f:senha_do_wi_fi");
     // Os segredos só existem dentro de `credentials`.
     noSecrets({ ...ctx, credentials: null });
   });
@@ -138,7 +109,6 @@ describe("F1 · GuestContextBuilder — cenários", () => {
     const ctx = await buildGuestContext(ab, deps(db, T.beforeWindow));
     expect(ctx.stay).toBeNull();
     expect(ctx.property.name).toBe("Casa Teste");
-    expect(ctx.property.dossierKnowledge?.items.map((i) => i.id)).toEqual(["f:titulo_publico"]);
     expect(ctx.credentials).toBeNull();
   });
 
@@ -155,7 +125,7 @@ describe("F1 · GuestContextBuilder — cenários", () => {
     expect(prop["name"]).toBe("AP014 - Flat ao lado da Santa Casa");
   });
 
-  it("Dossiê: com nome codificado, o prefixo privado do título do anúncio continua isolado (listing e dossiê)", async () => {
+  it("Dossiê: com nome codificado, o prefixo privado do título do anúncio continua isolado", async () => {
     const db = makeDb({
       property_listing_raw_data: [
         {
@@ -166,19 +136,9 @@ describe("F1 · GuestContextBuilder — cenários", () => {
       ],
     });
     db.tables["properties"]!.find((r) => r["id"] === IDS.prop1)!["name"] = "AP014 - Flat ao lado da Santa Casa";
-    const seen: Array<{ name: unknown; facts: unknown }> = [];
-    const spyBuild: BuildPlaybookFn = (src) => {
-      seen.push({ name: (src.property as Record<string, unknown>)["name"], facts: src.listingFacts });
-      return fakeBuild(src);
-    };
-    const ctx = await buildGuestContext(guide, deps(db, T.inStay, { fetchDossierKnowledge: (turn, aud, d) => fetchDossierKnowledge(turn, aud, { ...d, buildPlaybook: spyBuild }) }));
+    const ctx = await buildGuestContext(guide, deps(db, T.inStay));
     const ident = ctx.property.listingFacts?.normalized?.facts.find((f) => f.key === "identificacao");
     expect(ident?.content).toBe("Título do anúncio: Flat ao lado da Santa Casa\nCidade: Londrina");
-    // o construtor do Dossiê recebe o nome público e a identificação já sem o prefixo privado
-    expect(seen).toHaveLength(1);
-    expect(seen[0]!.name).toBe("Flat ao lado da Santa Casa");
-    expect(JSON.stringify(seen[0]!.facts)).toContain("Título do anúncio: Flat ao lado da Santa Casa");
-    for (const leak of ["45999730002", "Patrícia Regina", "AP014"]) expect(JSON.stringify(seen)).not.toContain(leak);
     const json = JSON.stringify(ctx);
     for (const leak of ["45999730002", "Patrícia Regina", "AP014"]) expect(json).not.toContain(leak);
   });
@@ -329,7 +289,7 @@ describe("F1 · GuestContextBuilder — cenários", () => {
     const { loadConversationContext } = await import("@/lib/guest-ai/context/conversation-context.server");
     const cc = await loadConversationContext(
       { surface: guide.surface, conversationId: guide.conversationId, messageId: guide.messageId, expectedOwnerId: null, mode: "shadow", traceId: "t-1" },
-      { db, now: () => new Date(T.beforeWindow), fetchDossierKnowledge: (turn, aud, d) => fetchDossierKnowledge(turn, aud, { ...d, buildPlaybook: fakeBuild }) },
+      { db, now: () => new Date(T.beforeWindow) },
     );
     expect(cc.guest.credentials).toBeNull();
     expect(cc.credentialPolicy).toEqual({ decision: "allow", reason: "manual_release" });
@@ -469,15 +429,6 @@ describe("D9 · expurgo de credenciais (ordem de execução e vazamento)", () =>
       expect(credentialQueries(db)).toBe(0);
       noSecrets(ctx);
       expect(JSON.stringify(ctx)).not.toMatch(/lockCode|gateCode|wifiPassword|pinCode/);
-    }
-  });
-
-  it("o construtor do Dossiê nunca recebe colunas sensíveis (nada é carregado para depois ser apagado)", async () => {
-    const db = makeDb();
-    await buildGuestContext(guide, deps(db, T.inStay));
-    expect(seenProperties.length).toBeGreaterThan(0);
-    for (const p of seenProperties) {
-      for (const c of SENSITIVE_PROPERTY_COLUMNS) expect(Object.keys(p)).not.toContain(c);
     }
   });
 

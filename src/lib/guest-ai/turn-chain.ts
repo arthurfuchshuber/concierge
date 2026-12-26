@@ -20,7 +20,11 @@
  * situação da conversa (chamado já existente, emergência, necessidade humana) vem à parte e nunca
  * transforma uma recusa em autorização para outra ação.
  */
+import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
 import type { TextContext } from "@/lib/guest-ai/validation/commitment-text";
+import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
+import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
+import { checkStayClaims } from "@/lib/guest-ai/validation/stay-claims";
 import type { CityEventsLoad } from "./data/city-events.server";
 import type { LivingDocumentLoad } from "./learning/learning";
 import {
@@ -42,8 +46,9 @@ import {
 } from "@/lib/guest-ai/orchestrator/contracts";
 import { DECISION_PARSER_VERSION, parseDecisionText, type DecisionParseErrorCode } from "@/lib/guest-ai/orchestrator/decision";
 import { resolveCaseOwnership, type CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
-import { validateDecision } from "@/lib/guest-ai/validation/output-validator";
-import { reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
+import { onlyMilestoneRecordBlocked, validateDecision } from "@/lib/guest-ai/validation/output-validator";
+import { currentGuestEvidence } from "@/lib/guest-ai/ops/policy";
+import { dropFormalIntentWithoutReservation, reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
 import {
   apartmentFromDossierRow,
   buildTurnUnitRegistry,
@@ -69,6 +74,7 @@ import type { PortfolioEvidence } from "@/lib/guest-ai/tools/contracts";
 import { bookingNoteSilence } from "@/lib/guest-ai/validation/booking-note";
 import {
   SEMANTIC_VALIDATOR_VERSION,
+  onlyMilestoneSemanticBlocked,
   validateSemantics,
   type AvailabilityStatus,
   type PriorMilestones,
@@ -77,7 +83,8 @@ import {
   type SemanticReport,
 } from "@/lib/guest-ai/validation/semantic-validator";
 import { COMPOSER_VERSION, composeTurnPrompt, type ComposeResult, type ComposeUnavailableReason, type FreeTextGuard } from "@/lib/guest-ai/composer";
-import type { HistoryResult } from "@/lib/guest-ai/history";
+import type { HistoryEntry, HistoryResult } from "@/lib/guest-ai/history";
+import { composeWithinBudget, contextFitCode, type ContextFit } from "@/lib/guest-ai/context-fit";
 import { buildGuestProfileContext, type GuestProfileContext } from "@/lib/guest-ai/context/guest-profile";
 import type { GuestProfileLoad } from "@/lib/guest-ai/data/guest-profile.server";
 import type { AvailabilityState, PropertyDossier } from "@/lib/guest-ai/dossier/contracts";
@@ -226,6 +233,8 @@ export interface ChainSituation {
   intents: IntentCategory[];
   /** M7.5.24: presente só quando algum assunto da conversa está com uma pessoa da equipe. */
   teamTopic?: TeamTopicVerdict;
+  /** O único chamado aberto a que a IA ligou a mensagem (`related`); com mais de um não se sabe qual. */
+  relatedCaseId?: string;
 }
 
 /** Auditoria por LISTA BRANCA: códigos, versões, contagens e duração. Nenhum texto. */
@@ -290,6 +299,14 @@ export interface ChainSecurityChecks {
   /** B3.2 — pausa derivada do histórico (persistidas + brutos + coluna). */
   derivedPause: "not_evaluated" | HumanPauseState["state"];
   alert: "none" | "raised" | "insufficient_evidence";
+  /** M7.5.24 · etapa 2 — o que saiu do prompt para caber no teto (só contagens). `null` = o contexto inteiro coube. */
+  contextFit?: ContextFit | null;
+  /** M7.5.20 (parte 2): noites acusadas que a declaração, conferida no calendário, explicou. Só datas. */
+  stayCleared?: string[];
+  /** M7.5.40: intenção `formal_change_request` sem tipo de pedido retirada numa consulta sem reserva. */
+  formalIntentDropped?: boolean;
+  /** M7.5.35: marco retirado da decisão porque o registro dele não se sustentava; a resposta seguiu e nada foi baixado. */
+  milestoneDropped?: { kind: string; blocks: Array<ValidationBlock | SemanticBlock>; code: "evidence_not_guest" | "evidence_not_current" | null };
   /**
    * Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,
    * links, ids de imóvel nem texto). `null` = não chegou à etapa.
@@ -365,8 +382,12 @@ export type ChainOutcome =
       situation: ChainSituation;
       dispatch: DispatchPreparation;
       audit: ChainAudit;
+      /** M7.5.17 (etapa C): a IA declarou atendidas TODAS as mensagens que estavam sem resposta. */
+      pendingReplyAnswered?: PendingReply;
       /** Itens do Documento Vivo em que a resposta se apoiou (ex.: `regional:<uuid>`). */
       livingUsed?: string[];
+      /** M7.1-CREDS-01: o que segue ao hóspede se a credencial faltar no envio. Já passou pelos mesmos validadores. */
+      textWithoutCredentials?: string;
     } & NotSent)
   | ({ kind: "paused"; situation: ChainSituation; audit: ChainAudit } & NotSent)
   | ({ kind: "urgent_internal_alert"; alert: UrgentInternalAlert; situation: ChainSituation; audit: ChainAudit } & NotSent)
@@ -389,6 +410,8 @@ export type ChainOutcome =
        * truncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.
        */
       unitRejected?: string[];
+      /** M7.5.20: noites (AAAA-MM-DD) que `text_calendar_collision` acusou NESTA tentativa; só datas, para o rastro. */
+      collisionNights?: string[];
     } & NotSent)
   | ({ kind: "technical_error"; stage: ChainStageId; code: ChainTechnicalCode; audit: ChainAudit } & NotSent);
 
@@ -403,6 +426,8 @@ export interface ChainDeps {
   loadContext: (turn: ValidatedTurn, signal: AbortSignal) => Promise<ConversationContext>;
   loadHistory: (turn: ValidatedTurn, signal: AbortSignal) => Promise<HistoryResult>;
   loadDossiers?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<ChainDossiers | null>;
+  /** M7.5.17 (etapa C): mensagens que ficaram sem resposta por falha da IA. Enriquecimento; nunca recusa o turno. */
+  loadPendingReply?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<PendingReply | null>;
   /** Gerador da saída do modelo. Nesta fase: SEMPRE um falso de teste (o módulo não importa o Gateway). */
   generate: (prompt: ComposedPrompt, signal: AbortSignal) => Promise<unknown>;
   /**
@@ -473,6 +498,11 @@ export interface ChainInput {
    * declara `credentialDecision`; o código só autoriza). Desligada ou ausente ⇒ contrato e seleção antigos, inalterados.
    */
   credentialDecision?: boolean;
+  /**
+   * M7.5.20 (parte 2) — chave `GUEST_AI_STAY_CLAIMS` CAPTURADA UMA VEZ POR TURNO. Ligada, a nova tentativa que segue uma
+   * acusação de noite ocupada pede `stayClaims` e o código confere no calendário. Desligada ou ausente ⇒ nada muda.
+   */
+  stayClaims?: boolean;
 }
 
 const TRACE = /^[\w.:-]{1,80}$/;
@@ -569,6 +599,7 @@ function situationOf(d: ModelDecision, ownership: CaseOwnership): ChainSituation
     existingCase: existing,
     emergency: sig.intents.includes("emergency"),
     intents: [...sig.intents],
+    ...(ownership.attribution === "single" && ownership.gate.caseId ? { relatedCaseId: ownership.gate.caseId } : {}),
   };
 }
 
@@ -745,6 +776,8 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       guard: checks.guard ? { ...checks.guard } : null,
       stayAuthorizations: checks.stayAuthorizations ? { ...checks.stayAuthorizations } : null,
       batch: checks.batch ? { ...checks.batch } : null,
+      ...(checks.stayCleared?.length ? { stayCleared: [...checks.stayCleared] } : {}),
+      contextFit: checks.contextFit ? { ...checks.contextFit, dropped: [...checks.contextFit.dropped] } : null,
       senderIdentity: checks.senderIdentity ? { ...checks.senderIdentity } : null,
       promisedTimes: checks.promisedTimes.map((p) => ({ ...p })),
       text: checks.text ? { ...checks.text, detectedKinds: [...checks.text.detectedKinds], undeclaredKinds: [...checks.text.undeclaredKinds] } : null,
@@ -984,8 +1017,23 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     if (batch && !batchMatchesHistory(batch, history)) return refuse("history", "batch_history_mismatch");
     completed.push("history");
 
+    // M7.5.17 (etapa C): só com a conversa na fila da equipe e sem pausa; sem item, prompt e contrato são os de sempre
+    let pendingReply: PendingReply | null = null;
+    if (deps.loadPendingReply && humanOwnership?.active && !humanOwnership.assigned && !paused) {
+      try {
+        pendingReply = await timeAsync("context", () => step((s) => deps.loadPendingReply!(turn, s)));
+      } catch (e) {
+        if (deps.signal?.aborted) return failure("context", e);
+      }
+    }
+    const pendingEntries = pendingReply ? pendingReplyEntries(history, pendingReply.messageIds) : null;
+
     // UX-8 v2: a chave do turno e o catálogo do contexto precisam concordar; v7 e v8 juntas não existem (sem fallback).
     if ((v8On && v7On) || v8On !== (ctx.guest.credentialCatalog !== undefined)) return refuse("compose", "credential_decision_config_conflict");
+
+    // M7.5.20 (parte 2): só depois de uma acusação de noite ocupada neste turno, e só com calendário para conferir
+    const stayClaimsOn =
+      input.stayClaims === true && ctx.guest.calendar?.status === "available" && /\btext_calendar_collision\b/.test(input.retryNote ?? "");
 
     // 5 + 6) Guard e composição (o composer aplica a política §6.1 a cada texto livre)
     if (!timedGuard) return refuse("guard", "guard_missing");
@@ -1006,27 +1054,21 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           livingDocument,
           operational: { stayAuthorizations, humanOwnership, aiPausedByTeam: paused },
           retryNote: input.retryNote ?? null,
+          ...(pendingEntries ? { pendingReplyRefs: pendingEntries.map((x) => x.ref) } : {}),
+          ...(stayClaimsOn ? { stayClaims: true } : {}),
           ...(unitHandles
             ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }
             : {}),
         },
         { guard: timedGuard, budget: deps.budget },
       );
-    let composed = composeWith({ history, dossiers, cityEvents });
-    // Orçamento estourado (23/11/2026, casa Completa: 5 respostas perdidas em 3 dias): antes de recusar, registra o
-    // tamanho de cada parte e tenta de novo sem o que é acessório — eventos da cidade, dossiês candidatos e a parte
-    // mais antiga de um histórico longo. Nada do imóvel do turno nem da mensagem atual sai.
-    if (composed.kind === "over_budget") {
-      console.warn("[guest-ai] compose_over_budget", composed.reason, JSON.stringify(composed.metrics.sections), turn.conversationId);
-      const lean = {
-        history: trimHistoryForBudget(history),
-        dossiers: dossiers ? { ...dossiers, candidates: [] } : dossiers,
-        cityEvents: null,
-      };
-      const retry = composeWith(lean);
-      if (retry.kind !== "over_budget") composed = retry;
-      else console.warn("[guest-ai] compose_over_budget após enxugar", retry.reason, JSON.stringify(retry.metrics.sections), turn.conversationId);
-    }
+    // Orçamento estourado (23/11/2026, casa Completa: 5 respostas perdidas em 3 dias): antes de recusar, enxuga uma
+    // coisa por vez, remedindo (M7.5.24 · etapa 2). Nada do imóvel do turno nem da mensagem atual sai.
+    // A mensagem que originou um chamado ou uma decisão aberta nunca sai, por mais antiga que seja.
+    const caseOrigins = new Set([...ctx.guest.openCases.flatMap((c) => c.originMessageIds ?? []), ...(pendingEntries ?? []).map((x) => x.messageId)]);
+    const { composed, fit } = composeWithinBudget({ history, dossiers, cityEvents }, composeWith, caseOrigins);
+    checks.contextFit = fit;
+    if (fit) console.warn("[guest-ai] compose_over_budget", composed.kind, contextFitCode(fit), turn.conversationId);
     timings.compose = Math.max(0, Math.round(now() - composeStart) - ((timings.guard ?? 0) - guardBefore));
     if (composed.kind === "prompt") {
       const b = composed.guardMetrics.byStatus;
@@ -1057,7 +1099,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 
     // 8) Parser (contrato exigido = o que o prompt pediu)
     const parsed = timeIt("parse", () =>
-      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION }),
+      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION, ...(pendingEntries ? { pendingReply: true } : {}), ...(stayClaimsOn ? { stayClaims: true } : {}) }),
     );
     if (!parsed.ok) return refuse("parse", `parse_${parsed.error.code}`);
     decisionVersion = parsed.version;
@@ -1131,9 +1173,18 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       calendar: ctx.guest.calendar ?? null,
       candidateCount: finalPromptCandidateCount(composed),
       units: units.registry,
+      // ausência COMPROVADA: leitura falha também vira `inquiry` no construtor, mas com a incerteza registrada;
+      // `no_reservation_link` (conversa sem reserva vinculada) é a própria ausência e NÃO impede
+      noReservationKnown:
+        ctx.guest.phase === "inquiry" &&
+        !ctx.guest.stay &&
+        !ctx.guest.uncertainties.includes("reservation_state_unavailable") &&
+        ctx.guest.conflicts.length === 0,
     };
+    // M7.5.40: o rastro registra quando a intenção formal solta foi retirada (consulta sem reserva)
+    if (dropFormalIntentWithoutReservation(modelDecision, reconcileContext).dropped) checks.formalIntentDropped = true;
     // nota escrita no ato da reserva, sem pergunta nem pedido ⇒ silêncio (casos Simone e Felipe, 17/11/2026)
-    const decision = bookingNoteSilence(reconcileDecision(modelDecision, reconcileContext), {
+    let decision = bookingNoteSilence(reconcileDecision(modelDecision, reconcileContext), {
       bookedMinutesAgo: ctx.guest.phase === "pre_stay" ? ctx.guest.stay?.bookedMinutesAgo : null,
       history,
       phase: ctx.guest.phase ?? null,
@@ -1182,29 +1233,44 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     }
 
     // 9) Validador estrutural
+    const checkStructure = (decision: ModelDecision, ctx: ConversationContext) =>
+      (deps.validators?.structural ?? validateDecision)({
+        decision,
+        credentialPolicy: ctx.credentialPolicy.decision,
+        ...(v8On ? { credentialCatalogUnavailable: ctx.guest.credentialCatalog?.status !== "ok" } : {}),
+        ownership,
+        teamTopic,
+        sourceIds: prompt.sourceIds,
+        ...(history.status === "available" ? { history: history.entries } : {}),
+        // M7.6.4-F1: com a chave ligada a propriedade `monetary` SEMPRE existe (lista vazia = nenhum valor autorizado)
+        ...(ctx.guest.monetary
+          ? { monetary: { authorized: ctx.guest.monetary.authorized, guestClaims: [], useContext: { propertyId: turn.propertyId, now: new Date(now()) } } }
+          : {}),
+      });
+    /** Tira o marco (e só ele), guardando o motivo. */
+    const withoutMilestone = (blocks: readonly (ValidationBlock | SemanticBlock)[]): ModelDecision => {
+      const m = decision.hospitalityMilestone!;
+      checks.milestoneDropped = {
+        kind: m.kind,
+        blocks: [...blocks],
+        code: history.status === "available" ? currentGuestEvidence(history.entries, m.evidence).code : null,
+      };
+      summary!.milestone = null;
+      return { ...decision, hospitalityMilestone: null, ...(decision.milestoneQuote === undefined ? {} : { milestoneQuote: null }) };
+    };
     let structural: unknown;
     try {
-      structural = timeIt("structural_validation", () =>
-        (deps.validators?.structural ?? validateDecision)({
-          decision,
-          credentialPolicy: ctx.credentialPolicy.decision,
-          ...(v8On ? { credentialCatalogUnavailable: ctx.guest.credentialCatalog?.status !== "ok" } : {}),
-          ownership,
-          teamTopic,
-          sourceIds: prompt.sourceIds,
-          // M7.6.4-F1: com a chave ligada a propriedade `monetary` SEMPRE existe (lista vazia = nenhum valor autorizado)
-          ...(ctx.guest.monetary
-            ? { monetary: { authorized: ctx.guest.monetary.authorized, guestClaims: [], useContext: { propertyId: turn.propertyId, now: new Date(now()) } } }
-            : {}),
-        }),
-      );
+      structural = timeIt("structural_validation", () => checkStructure(decision, ctx));
     } catch {
       return technical("structural_validation", "validator_exception");
     }
     if (!isReport(structural)) return refuse("structural_validation", "structural_validator_invalid", situation);
-    structuralBlocks = [...structural.blocks];
-    if (structural.verdict !== "pass")
-      return { ...refuse("structural_validation", "structural_block", situation), blocked: blockedDraft(decision.reply, structural.blocks, [], timedGuard) };
+    // M7.5.35: marco sem prova nunca vale, mas não custa a resposta ao hóspede: sai o marco, e só ele.
+    if (structural.verdict !== "pass" && decision.hospitalityMilestone && onlyMilestoneRecordBlocked(structural.blocks)) {
+      decision = withoutMilestone(structural.blocks);
+    } else structuralBlocks = [...structural.blocks];
+    if (structuralBlocks.length > 0)
+      return { ...refuse("structural_validation", "structural_block", situation), blocked: blockedDraft(decision.reply, structuralBlocks, [], timedGuard) };
     completed.push("structural_validation");
 
     // 10) Validador semântico
@@ -1212,29 +1278,38 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       const d = r.role === "primary" ? dossiers?.primary : (dossiers?.candidates ?? []).find((c) => c.propertyId === r.propertyId);
       return { ref: r.ref, role: r.role, availability: d ? d.availability.status : "not_consulted" };
     });
+    const checkSemantics = (decision: ModelDecision, ctx: ConversationContext) =>
+      (deps.validators?.semantic ?? validateSemantics)({
+        decision,
+        context: ctx,
+        ownership,
+        teamTopic,
+        dossiers: views,
+        priorMilestones: deps.priorMilestones ?? { status: "unknown" },
+        guard: timedGuard,
+        stayAuthorizations,
+        humanOwnership,
+        officialTimes: { ...officialLocalTimes(ctx), ...(stayClaimsOn ? { stayClaimsRequested: true } : {}) },
+        // v7: a checagem de unidades já rodou (B3 + renderização); `null` evita a dupla leitura do texto renderizado
+        units: v7On ? null : units.registry,
+      });
     let semantic: unknown;
     try {
-      semantic = timeIt("semantic_validation", () =>
-        (deps.validators?.semantic ?? validateSemantics)({
-          decision,
-          context: ctx,
-          ownership,
-          teamTopic,
-          dossiers: views,
-          priorMilestones: deps.priorMilestones ?? { status: "unknown" },
-          guard: timedGuard,
-          stayAuthorizations,
-          humanOwnership,
-          officialTimes: officialLocalTimes(ctx),
-          // v7: a checagem de unidades já rodou (B3 + renderização); `null` evita a dupla leitura do texto renderizado
-          units: v7On ? null : units.registry,
-        }),
-      );
+      semantic = timeIt("semantic_validation", () => checkSemantics(decision, ctx));
+      // M7.5.35: marco repetido, fora de fase ou sem estadia também não custa a resposta, que é REVALIDADA sem ele.
+      if (decision.hospitalityMilestone && isSemanticReport(semantic) && onlyMilestoneSemanticBlocked(semantic.blocks)) {
+        decision = withoutMilestone(semantic.blocks);
+        semantic = timeIt("semantic_validation", () => checkSemantics(decision, ctx));
+      }
     } catch {
       return technical("semantic_validation", "validator_exception");
     }
     if (!isSemanticReport(semantic)) return refuse("semantic_validation", "semantic_validator_invalid", situation);
     semanticBlocks = [...semantic.blocks];
+    const stayCal = ctx.guest.calendar;
+    const stayCheck =
+      stayClaimsOn && stayCal?.status === "available" ? checkStayClaims(decision.reply, decision.stayClaims ?? null, stayCal) : null;
+    if (stayCheck?.cleared.length) checks.stayCleared = stayCheck.cleared.slice(0, 6);
     summary.unauthorizedKinds = [...semantic.unauthorizedKinds];
     checks.text = semantic.text ? { language: semantic.text.language, detectedKinds: [...semantic.text.detectedKinds], undeclaredKinds: [...semantic.text.undeclaredKinds] } : null;
     checks.promisedTimes = (decision.promisedTimes ?? []).map((pt) => {
@@ -1262,10 +1337,16 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       const rejected = Array.isArray(semantic.unitRejected)
         ? semantic.unitRejected.filter((x) => typeof x === "string")
         : [];
+      const cal = ctx.guest.calendar;
+      const collisionNights =
+        semantic.blocks.includes("text_calendar_collision") && cal?.status === "available"
+          ? (stayCheck ? [...new Set([...stayCheck.unexplained, ...stayCheck.offeredOccupied])].sort() : findCalendarCollisions(decision.reply, cal))
+          : [];
       return {
         ...refuse("semantic_validation", "semantic_block", situation),
         blocked: unitBlocked ? { ...draft, reply: null } : draft,
         ...(rejected.length ? { unitRejected: rejected.slice(0, 12) } : {}),
+        ...(collisionNights.length ? { collisionNights: collisionNights.slice(0, 6) } : {}),
       };
     }
     completed.push("semantic_validation");
@@ -1288,6 +1369,19 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       sendAuthorization: "not_granted",
       state: senderIdentity && senderIdentity.status === "resolved" ? "awaiting_send_authorization" : "blocked_sender_identity",
     };
+    // M7.1-CREDS-01: a versão sem a entrega passa pelos MESMOS validadores, com a credencial negada
+    let textWithoutCredentials: string | null = null;
+    try {
+      const alone = decisionWithoutDelivery(decision);
+      if (alone) {
+        const denied: ConversationContext = { ...ctx, credentialPolicy: { decision: "deny", reason: "outside_release_window" } };
+        const a: unknown = checkStructure(alone, denied);
+        const b: unknown = checkSemantics(alone, denied);
+        if (isReport(a) && a.verdict === "pass" && isSemanticReport(b) && b.verdict === "pass") textWithoutCredentials = alone.reply;
+      }
+    } catch {
+      textWithoutCredentials = null;
+    }
     const grounded = new Set(decision.groundedOn);
     const livingUsed = composed.kind === "prompt" ? composed.livingRefs.filter((r) => grounded.has(r.ref)).map((r) => r.itemId) : [];
     return emit({
@@ -1299,12 +1393,31 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       dispatch,
       audit: audit("reply", "final_decision", null),
       livingUsed: livingUsed.length ? livingUsed : undefined,
+      ...(pendingReply && pendingEntries?.every((x) => parsed.decision.answeredPending?.includes(x.ref)) ? { pendingReplyAnswered: pendingReply } : {}),
+      ...(textWithoutCredentials ? { textWithoutCredentials } : {}),
       ...NOT_SENT,
     });
   } catch {
     const stage = CHAIN_STAGE_IDS[Math.min(completed.length, CHAIN_STAGE_IDS.length - 1)]!;
     return technical(stage, "stage_failed");
   }
+}
+
+/**
+ * M7.5.17 (etapa C) — o que o hóspede escreveu e ficou sem resposta: a mensagem de cada turno que falhou e as vizinhas
+ * dela, na mesma sequência de falas dele (menos a atual, que esta resposta já trata). Mensagem fora do histórico lido ⇒ `null` (não dá para julgar).
+ */
+export function pendingReplyEntries(history: HistoryResult, messageIds: readonly string[]): HistoryEntry[] | null {
+  if (history.status !== "available" || !messageIds.length) return null;
+  const out = new Set<HistoryEntry>();
+  for (const id of messageIds) {
+    const at = history.entries.findIndex((x) => x.messageId === id && x.speaker === "guest" && !x.current);
+    if (at < 0) return null;
+    const waiting = (i: number) => history.entries[i]?.speaker === "guest" && !history.entries[i]!.current;
+    for (let i = at; waiting(i); i--) out.add(history.entries[i]!);
+    for (let i = at + 1; waiting(i); i++) out.add(history.entries[i]!);
+  }
+  return history.entries.filter((x) => out.has(x));
 }
 
 /**
@@ -1487,19 +1600,5 @@ export function unitPromptItems(
       nivel: e.offerPeriods.length ? ("ofertavel" as const) : e.periods.length ? ("disponibilidade" as const) : ("identidade" as const),
       periodos_ofertaveis: e.offerPeriods.map((p) => ({ entrada: p.checkin, saida: p.checkout, com_link: !!p.url })),
     }));
-}
-
-/** Mantém as últimas mensagens de um histórico longo (a atual é sempre a última e continua marcada). */
-export const BUDGET_HISTORY_KEEP = 40;
-export function trimHistoryForBudget<T extends { status: string; entries?: readonly unknown[]; linkedStay?: unknown }>(h: T): T {
-  if (h.status !== "available") return h;
-  // M7.5.7.1: a conversa da reserva emendada é acessória; sai antes de qualquer corte do histórico do turno.
-  let out: T = h;
-  if (out.linkedStay !== undefined) {
-    const { linkedStay: _drop, ...rest } = out;
-    out = rest as T;
-  }
-  if (!out.entries || out.entries.length <= BUDGET_HISTORY_KEEP) return out;
-  return { ...out, entries: out.entries.slice(-BUDGET_HISTORY_KEEP) } as T;
 }
 

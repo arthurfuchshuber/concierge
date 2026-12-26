@@ -18,7 +18,8 @@
  */
 import type { AssistantAsk, AssistantSource, PendingAction } from "@/lib/assistant-types";
 import { requiresExplicitConfirmation } from "@/lib/assistant-types";
-import type { AssistantAskData, AssistantEvent } from "@/lib/assistant-run.shared";
+import { TURN_STILL_RUNNING, type AssistantAskData, type AssistantEvent } from "@/lib/assistant-run.shared";
+import type { TurnLease as Lease } from "@/lib/assistant/turn-lease.server";
 import { PERSONA } from "@/lib/assistant/persona";
 import { PRINCIPLES } from "@/lib/assistant/principles";
 import {
@@ -48,12 +49,16 @@ import { runToolWithTimeout, toolSkippedForTime, toolTimeoutMs } from "@/lib/ass
 import { normalizeToolResult } from "@/lib/assistant/tool-errors";
 
 /** Retomada pedida para uma pergunta que não existe, não é desta pessoa ou não é desta conversa. */
+const RESUME_UNREAD = "Não consegui conferir esta pergunta agora. Tente de novo em alguns segundos.";
+const RESUME_OTHER_ACCOUNT = "Não consigo continuar essa pergunta com o acesso que você tem agora. Pode mandar de novo?";
 const RESUME_NOT_FOUND = "Não encontrei essa pergunta para continuar. Pode mandar de novo?";
 
 type AnyClient = { from: (t: string) => any };
 
 /** Quantas mensagens anteriores voltam ao modelo — contexto sem inchar o custo. */
 const HISTORY_TURNS = 10;
+/** Lidas a mais para continuar entregando as 10 depois de tirar as de outra conta (F6). */
+const HISTORY_FETCH = 60;
 
 /** Nome da ferramenta → o que dizer para quem está esperando. */
 function stageLabel(tool: string): string {
@@ -64,6 +69,7 @@ function stageLabel(tool: string): string {
     agenda_do_dia: "Consultando a agenda",
     listar_reservas: "Olhando as reservas",
     listar_registros: "Olhando os registros",
+    relembrar_conversa: "Relendo a conversa",
   };
   return map[tool] ?? `Consultando ${tool.replace(/_/g, " ")}`;
 }
@@ -125,11 +131,17 @@ export async function runAssistantTurn(params: {
   const { userId } = params;
   let data = params.data;
   // Rastro do turno (M7.2 7.2.1): começa antes de qualquer gravação ou chamada a modelo.
-  const { TurnTrace, startedTurnMeta, turnFailureReason, sortAssistantMessages } = await import(
+  const { toolScope } = await import("@/lib/assistant/tool-scope");
+  const { TurnTrace, turnFailureReason } = await import(
     "@/lib/assistant/turn-trace"
   );
   const trace = new TurnTrace();
   const db = params.supabase as unknown as AnyClient;
+  // F6: conta do turno, para marcar as mensagens novas e delimitar o que pode ser relembrado.
+  const { memoryAccount, accountStamp, recallable, countStored, visibleHistory, memoryBlock, buildMemoryTool, withRecalledReach } = await import(
+    "@/lib/assistant/conversation-memory"
+  );
+  const account = memoryAccount(db, userId);
   const emit = (e: AssistantEvent) => {
     try {
       params.onEvent?.(e);
@@ -174,7 +186,10 @@ export async function runAssistantTurn(params: {
    * a pergunta sumia. Agora ela entra no histórico ANTES de qualquer chamada a modelo ou busca vetorial; o fim do
    * turno grava só a resposta. Se a gravação falhar, o turno segue e o fim grava o par como antes (nunca duplica).
    */
+  const { TurnLease } = await import("@/lib/assistant/turn-lease.server");
   let userMessageId: string | null;
+  // 7.2.3: posse da pergunta. `null` só quando a pergunta não foi gravada na chegada (não há o que retomar).
+  let lease: Lease | null = null;
   if (resumeId) {
     /**
      * RETOMADA DE TURNO INTERROMPIDO (14/12/2026). A pergunta já está gravada: não grava de novo. Confere que ela
@@ -185,16 +200,29 @@ export async function runAssistantTurn(params: {
     const stored = await loadResumableQuestion({ db, threadId, userId, messageId: resumeId });
     if (!stored) throw new Error(RESUME_NOT_FOUND);
     if (stored.answer) return stored.answer;
+    // Sem saber se a resposta existe, ou sem posse confirmada, não roda de novo: seria pagar a mesma pergunta duas vezes.
+    if (stored.unread) throw new Error(RESUME_UNREAD);
+    // F6: a pergunta só continua na conta em que foi feita (sem marca, só no vínculo único), antes da posse e do modelo.
+    const current = await account;
+    if (!current) throw new Error(RESUME_UNREAD);
+    if (!recallable(stored.meta, current)) throw new Error(RESUME_OTHER_ACCOUNT);
+    const taken = await TurnLease.take(db, { id: resumeId, userId, meta: stored.meta });
+    if (taken === "alive") throw new TurnTakenError();
+    if (taken === "unknown") throw new Error(RESUME_UNREAD);
+    lease = taken;
     data = { ...data, message: stored.content };
     userMessageId = resumeId;
   } else {
+    const turn = TurnLease.newTurn(trace.startedAt);
+    const stamp = await accountStamp(account);
     userMessageId = await persistUserMessage({
       db,
       threadId,
       userId,
       message: data.message,
-      meta: startedTurnMeta(trace.startedAt),
+      meta: { turn, ...stamp },
     });
+    if (userMessageId) lease = TurnLease.held(db, { id: userMessageId, userId, meta: { ...stamp } }, turn);
   }
   const turnThreadId: string = threadId;
   trace.questionId = userMessageId;
@@ -204,17 +232,24 @@ export async function runAssistantTurn(params: {
   try {
     return await continueTurn(turnThreadId, userMessageId);
   } catch (err) {
+    // Outra execução ficou com a pergunta: não é falha, e o custo desta já foi registrado.
+    if (err instanceof TurnTakenError) throw err;
     // A pergunta já está no histórico: se o turno falhar, a conversa registra isso, para quem reabrir o app não
     // ficar olhando uma pergunta sem resposta. O erro segue para a tela que ainda estiver ouvindo.
     const reason = turnFailureReason(err);
-    if (userMessageId) {
+    // 7.2.8: outra execução da MESMA pergunta (retomada) pode já ter terminado; a falha desta não entra por cima.
+    const other = await answerAlreadyStored({ db, threadId: turnThreadId, userId, messageId: userMessageId });
+    const owner = userMessageId && !other ? await lease?.renew() : null;
+    if (userMessageId && !other && owner !== "lost") {
       try {
+        const { derivedMessageId } = await import("@/lib/assistant/turn-lease.server");
         await db.from("assistant_messages").insert({
+          id: await derivedMessageId(userMessageId, "falha"),
           thread_id: turnThreadId,
           user_id: userId,
           role: "assistant",
           content: "Não consegui terminar a resposta desta pergunta. Pode mandar de novo?",
-          meta: { failed: true, turn: trace.toMeta("failed", { reason }) },
+          meta: { failed: true, turn: trace.toMeta("failed", { reason }), ...(await accountStamp(account)) },
         });
       } catch {
         /* silent — the original error is rethrown below and the route reports it */
@@ -242,7 +277,10 @@ export async function runAssistantTurn(params: {
       /* medição nunca troca o erro original */
     }
     console.error("[assistant-run] turno falhou", { reason, ms: trace.elapsedMs(), calls: trace.modelCalls.length });
+    if (other && !other.failed) return other.answer;
     throw err;
+  } finally {
+    lease?.stop();
   }
 
   async function continueTurn(
@@ -254,7 +292,7 @@ export async function runAssistantTurn(params: {
     // conta de quem pergunta (sem presunção): origem do custo do assistente e da busca na base de conhecimento
     const { userCostContext } = await import("@/lib/ai-cost/tenant.server");
     const assistantCost = await userCostContext("panel.assistant", userId);
-    const [propertyIds, knowledge, history] = await Promise.all([
+    const [propertyIds, knowledge, history, stored] = await Promise.all([
       accessiblePropertyIds(params.supabase as never, null, userId),
       (async () => {
         const t0 = Date.now();
@@ -273,7 +311,7 @@ export async function runAssistantTurn(params: {
         // A pergunta desta rodada já está gravada: fica fora do histórico, porque ela vai ao modelo logo abaixo.
         let q = db
           .from("assistant_messages")
-          .select("id, role, content, created_at")
+          .select("id, role, content, meta, created_at")
           .eq("thread_id", threadId);
         if (userMessageId) q = q.neq("id", userMessageId);
         // 7.2.7: no mesmo horário, a resposta conta como mais recente que a pergunta (desempate só na leitura)
@@ -281,13 +319,27 @@ export async function runAssistantTurn(params: {
           .order("created_at", { ascending: false })
           .order("role", { ascending: true })
           .order("id", { ascending: false })
-          .limit(HISTORY_TURNS);
+          .limit(HISTORY_FETCH);
       })(),
+      account.then((a) => countStored(db, userId, a)),
     ]);
 
-    const past = sortAssistantMessages(
-      (history as { data?: Array<{ id: string; role: string; content: string; created_at: string }> }).data ??
-        [],
+    // F6: só o que foi dito na conta deste turno, a mesma regra da releitura.
+    const past = visibleHistory(
+      (
+        history as {
+          data?: Array<{
+            id: string;
+            role: string;
+            content: string;
+            meta: Record<string, unknown> | null;
+            created_at: string;
+          }>;
+        }
+      ).data ?? [],
+      await account,
+      propertyIds,
+      HISTORY_TURNS,
     );
 
     const startedAt = Date.now();
@@ -318,8 +370,9 @@ export async function runAssistantTurn(params: {
         answer: blockedText,
         sources: [],
         pendingAction: null,
-        meta: { budget: "blocked", turn: trace.toMeta("blocked") },
+        meta: { budget: "blocked", turn: trace.toMeta("blocked"), ...(await accountStamp(account)) },
         supabase: params.supabase,
+        lease,
       }).finally(() =>
         recordAssistantTurnCost({
           userId,
@@ -343,13 +396,23 @@ export async function runAssistantTurn(params: {
     // A ação preparada que vale é a deixada por uma ferramenta que respondeu NO PRAZO: uma que estourou o prazo e
     // terminou depois não pode pôr um cartão de confirmação na tela sem o modelo saber dele.
     let acceptedPrepared: PendingAction | null = null;
-    const baseTools = buildAssistantTools({
+    const panelTools = buildAssistantTools({
       supabase: params.supabase as never,
       userId,
       propertyIds,
       prepared,
       attachment: data.attachment ?? null,
     });
+    const baseTools = [
+      ...panelTools,
+      buildMemoryTool({
+        db,
+        userId,
+        account,
+        propertyIds,
+        visibleIds: [...past.map((m) => m.id), ...(userMessageId ? [userMessageId] : [])],
+      }),
+    ];
     // Cada ferramenta avisa antes de rodar: é isso que troca o "pensando…" mudo
     // por "consultando pendências" na tela de quem espera.
     const tools = baseTools.map((t) => ({
@@ -373,7 +436,9 @@ export async function runAssistantTurn(params: {
         const value = normalizeToolResult(out.value);
         // Só ferramenta longa que TERMINOU empurra o prazo; a que estourou não ganha extensão.
         if (!out.timedOut) turnBudget.noteTool(t.name, t0, Date.now());
+        const scope = out.timedOut ? null : withRecalledReach(toolScope(t.name, args, value, propertyIds), value);
         trace.tool({
+          ...(scope ? { scope } : {}),
           name: t.name,
           ms: Date.now() - t0,
           timedOut: Boolean(out.timedOut),
@@ -387,6 +452,16 @@ export async function runAssistantTurn(params: {
             tool: t.name,
             codigo: (value as { codigo?: string }).codigo,
           });
+        // M5.7: consulta de senha deixa registro próprio (quem, quando e qual imóvel), nunca o valor.
+        if (t.name === "consultar_credenciais_imovel" && (value as { ok?: unknown } | null)?.ok === true && scope) {
+          const { writeAssistantAudit } = await import("@/lib/audit-log.server");
+          await writeAssistantAudit(params, "assistente", {
+            action: "assistant_credentials_viewed",
+            table_name: "properties",
+            record_id: scope.propertyIds[0] ?? null,
+            metadata: { thread_id: threadId },
+          });
+        }
         return value;
       },
     }));
@@ -410,11 +485,12 @@ export async function runAssistantTurn(params: {
     if (engine !== "legacy") trace.engine = engine;
     const agentInstructions = instructions({
         knowledge: renderSystemDocs(knowledge.docs),
-        contextBlock: renderAssistantContext({
-          today,
-          currentPath: data.currentPath ?? null,
-          scope,
-        }),
+        contextBlock: [
+          renderAssistantContext({ today, currentPath: data.currentPath ?? null, scope }),
+          memoryBlock(stored, past.length, userMessageId ? 1 : 0),
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
         attachment: data.attachment ?? null,
       });
     const agentInput = [
@@ -546,6 +622,7 @@ export async function runAssistantTurn(params: {
       sources,
       pendingAction: acceptedPrepared,
       meta: {
+        ...(await accountStamp(account)),
         tools: run.toolCalls.map((c) => c.name),
         usage: run.usage,
         turn: trace.toMeta(
@@ -559,9 +636,20 @@ export async function runAssistantTurn(params: {
         ...(budgetStatus === "elastic" ? { budget: "elastic" } : {}),
       },
       supabase: params.supabase,
+      lease,
     });
   }
 }
+
+/** Outra execução responde a esta pergunta: esta não grava nada, e a resposta chega à conversa pela outra. */
+class TurnTakenError extends Error {
+  constructor() {
+    super(TURN_STILL_RUNNING);
+  }
+}
+
+const warnUnread = (threadId: string) =>
+  console.warn("[assistant-run] não deu para conferir se a pergunta já tinha resposta", { threadId });
 
 /**
  * Pergunta gravada que pode ser retomada: precisa ser `user`, desta pessoa e desta conversa. Devolve o texto
@@ -572,17 +660,35 @@ async function loadResumableQuestion(p: {
   threadId: string;
   userId: string;
   messageId: string;
-}): Promise<{ content: string; answer: AssistantAsk | null } | null> {
-  const { data: row } = await p.db
+}): Promise<{
+  content: string;
+  meta: Record<string, unknown>;
+  answer: AssistantAsk | null;
+  failed: boolean;
+  /** As mensagens seguintes não puderam ser lidas: "sem resposta" não está provado. */
+  unread: boolean;
+} | null> {
+  const { data: row, error: questionError } = await p.db
     .from("assistant_messages")
-    .select("id, role, content, created_at")
+    .select("id, role, content, meta, created_at")
     .eq("id", p.messageId)
     .eq("thread_id", p.threadId)
     .eq("user_id", p.userId)
     .maybeSingle();
-  const q = row as { id: string; role: string; content: string; created_at: string } | null;
+  // O supabase-js devolve o erro em vez de lançar: sem este aviso, a leitura que falha passaria por "não há".
+  if (questionError) {
+    warnUnread(p.threadId);
+    throw new Error(RESUME_UNREAD);
+  }
+  const q = row as {
+    id: string;
+    role: string;
+    content: string;
+    meta: Record<string, unknown> | null;
+    created_at: string;
+  } | null;
   if (!q || q.role !== "user") return null;
-  const { data: after } = await p.db
+  const { data: after, error: answerError } = await p.db
     .from("assistant_messages")
     .select("id, role, content, meta, created_at")
     .eq("thread_id", p.threadId)
@@ -593,6 +699,7 @@ async function loadResumableQuestion(p: {
     .order("role", { ascending: true })
     .order("id", { ascending: true })
     .limit(20);
+  if (answerError) warnUnread(p.threadId);
   type Row = {
     id: string;
     role: string;
@@ -602,10 +709,15 @@ async function loadResumableQuestion(p: {
   };
   // 7.2.7 (parecer GPT, PR #430): a resposta precisa ser DESTA pergunta, não só a primeira depois dela.
   const { sortAssistantMessages, findAnswerFor } = await import("@/lib/assistant/turn-trace");
-  const next = findAnswerFor(q.id, sortAssistantMessages((after ?? []) as Row[]));
-  if (!next) return { content: q.content, answer: null };
+  // 7.2.8: com duas execuções, o registro de falha de uma pode vir antes da resposta da outra: vale a resposta.
+  const rows = sortAssistantMessages((after ?? []) as Row[]);
+  const next =
+    findAnswerFor(q.id, rows.filter((r) => r.meta?.["failed"] !== true)) ?? findAnswerFor(q.id, rows);
+  const question = { content: q.content, meta: q.meta ?? {}, unread: Boolean(answerError) };
+  if (!next) return { ...question, answer: null, failed: false };
   return {
-    content: q.content,
+    ...question,
+    failed: next.meta?.["failed"] === true,
     answer: {
       threadId: p.threadId,
       autoConfirm: false,
@@ -621,6 +733,27 @@ async function loadResumableQuestion(p: {
       },
     },
   };
+}
+
+/**
+ * Resposta (ou registro de falha) que OUTRA execução desta mesma pergunta já gravou, lida logo antes de este turno
+ * gravar a dele (M7.2 · 7.2.8). A tela oferece "Continuar resposta" antes do prazo do turno acabar, então os dois
+ * podem rodar juntos. Se a leitura falhar, vale `null`: a resposta pronta é gravada, nunca perdida.
+ */
+async function answerAlreadyStored(p: {
+  db: AnyClient;
+  threadId: string;
+  userId: string;
+  messageId: string | null;
+}): Promise<{ answer: AssistantAsk; failed: boolean } | null> {
+  if (!p.messageId) return null;
+  try {
+    const stored = await loadResumableQuestion({ ...p, messageId: p.messageId });
+    return stored?.answer ? { answer: stored.answer, failed: stored.failed } : null;
+  } catch {
+    warnUnread(p.threadId);
+    return null;
+  }
 }
 
 /** Grava a pergunta assim que o turno começa. Devolve o id gravado, ou `null` se a gravação falhou. */
@@ -669,30 +802,48 @@ async function finishTurn(p: {
   pendingAction: PendingAction | null;
   meta: Record<string, unknown>;
   supabase: unknown;
+  /** Posse da pergunta (7.2.3); `null` quando ela não foi gravada na chegada. */
+  lease: Lease | null;
 }): Promise<AssistantAsk> {
   const { db, threadId, userId } = p;
+  // 7.2.8: uma pergunta, uma resposta. Quem termina depois devolve a que já está na conversa, sem gravar outra e sem
+  // cartão de ação (ação preparada não sobrevive ao turno que a propôs). Registro de falha não conta como resposta.
+  const other = await answerAlreadyStored({ db, threadId, userId, messageId: p.userMessageId });
+  if (other && !other.failed) return other.answer;
+  // 7.2.3: quem perdeu a posse não grava; quem está com ela responde. Banco mudo não prova perda: grava, e a chave
+  // primária garante uma resposta só.
+  if ((await p.lease?.renew()) === "lost") throw new TurnTakenError();
   const nowIso = new Date().toISOString();
+  const pendingAction = p.pendingAction ? { ...p.pendingAction, actionId: crypto.randomUUID() } : null;
   const assistantRow = {
     thread_id: threadId,
     user_id: userId,
     role: "assistant",
     content: p.answer,
-    meta: { sources: p.sources, pendingAction: p.pendingAction, ...p.meta },
+    meta: { sources: p.sources, pendingAction, ...p.meta },
   };
   let userMessageId = p.userMessageId;
   let answerId: string | null = null;
   if (userMessageId) {
-    const { data: row } = await db
+    const { derivedMessageId } = await import("@/lib/assistant/turn-lease.server");
+    const id = await derivedMessageId(userMessageId, "resposta");
+    const { data: row, error } = await db
       .from("assistant_messages")
-      .insert(assistantRow)
+      .insert({ ...assistantRow, id })
       .select("id")
       .single();
+    if ((error as { code?: string } | null)?.code === "23505") {
+      // Outra execução gravou no mesmo instante: vale a que ficou. Se não der para lê-la agora, ela chega pelo histórico.
+      const kept = await answerAlreadyStored({ db, threadId, userId, messageId: userMessageId });
+      if (kept && !kept.failed) return kept.answer;
+      throw new TurnTakenError();
+    }
     answerId = (row as { id: string } | null)?.id ?? null;
   } else {
     const { data: rows } = await db
       .from("assistant_messages")
       .insert([
-        { thread_id: threadId, user_id: userId, role: "user", content: p.message, meta: {} },
+        { thread_id: threadId, user_id: userId, role: "user", content: p.message, meta: p.meta["account"] ? { account: p.meta["account"] } : {} },
         assistantRow,
       ])
       .select("id, role");
@@ -701,7 +852,7 @@ async function finishTurn(p: {
     answerId = list.find((r) => r.role === "assistant")?.id ?? null;
   }
   await db.from("assistant_threads").update({ updated_at: nowIso }).eq("id", threadId);
-  if (p.pendingAction) {
+  if (pendingAction) {
     // M7.5.10: gravador central (service role; a sessão da pessoa não tem INSERT em `audit_logs`).
     // Interface estreita (Pilar 3.2 (d)): `p.userId` = `params.userId` do turno, que vem do servidor
     // (`context.userId` da server function ou `sub` do token validado na rota de streaming).
@@ -710,7 +861,7 @@ async function finishTurn(p: {
       action: "assistant_action_prepared",
       table_name: "assistant_thread",
       record_id: threadId,
-      metadata: { kind: p.pendingAction.action.kind },
+      metadata: { kind: pendingAction.action.kind, action_id: pendingAction.actionId },
     });
   }
 
@@ -737,7 +888,7 @@ async function finishTurn(p: {
       content: p.answer,
       createdAt: nowIso,
       sources: p.sources,
-      pendingAction: p.pendingAction,
+      pendingAction,
     },
   };
 }

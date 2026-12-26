@@ -87,6 +87,10 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     path.join(ROOT, "turn/ops-extractor.server.ts"),
     // M7.5.13 (19/12/2026): o leitor de evidência de presença (modo sombra) varre o histórico com o guard REAL. Lista nominal.
     path.join(ROOT, "turn/presence-reader.server.ts"),
+    // M7.5.29 (25/12/2026): a releitura do silêncio varre o histórico com o guard REAL antes do modelo. Lista nominal.
+    path.join(ROOT, "turn/silence-reread.server.ts"),
+    // M7.5.32 parte 2 (25/12/2026): o sanitizador da instrução de entrada usa o guard REAL (exceção nominal à B1). Lista nominal.
+    path.join(ROOT, "data/arrival-instruction-sanitize.ts"),
     // Extrator do aprendizado (10/11/2026): saneia a conversa com o guard REAL ANTES do modelo. Lista nominal.
     path.join(SRC, "lib/guest-ai-learning/extractor.ts"),
     // Aprendizado da equipe e divergências (10/11/2026): saneiam texto com o guard REAL. Lista nominal.
@@ -96,7 +100,18 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     // Busca web (Frente 2, 01/12/2026): a consulta do modelo passa pelo guard REAL antes de sair para o buscador. Lista nominal.
     path.join(ROOT, "tools/web-search.ts"),
     // Confirmação de fato (03/12/2026): pergunta e respostas do cartão passam pelo guard REAL antes de abrir. Lista nominal.
-    path.join(SRC, "lib/guest-ai-decision.server.ts")]));
+    path.join(SRC, "lib/guest-ai-decision.server.ts"),
+    // M7.1-CREDS-01 (24/12/2026): o procedimento de chegada do Dossiê passa pelo guard REAL ao ser cadastrado (nunca guarda senha). Lista nominal.
+    path.join(SRC, "lib/arrival-procedure.ts"),
+    // M7.6.1 (25/12/2026): o Assistente do Painel monta o Dossiê pelo MESMO núcleo puro (`dossier/normalize`) e passa o texto pelo
+    // guard REAL. Lê só com o cliente da própria pessoa: nunca o carregador nem a autorização da IA de hóspedes (teste abaixo). Lista nominal.
+    path.join(SRC, "lib/assistant/dossier-reader.server.ts"),
+    // F6 (25/12/2026): a releitura da conversa do Assistente passa o texto antigo pelo guard REAL. Lista nominal.
+    path.join(SRC, "lib/assistant/conversation-memory.ts"),
+    // F9 (25/12/2026): o motivo do chamado e o cadastro comparado passam pelo guard REAL. Lista nominal.
+    path.join(SRC, "lib/assistant/tools-multi-property.server.ts"),
+    // M7.5.38 (25/12/2026): a leitura em silêncio lê as etapas de chegada do imóvel do turno VALIDADO, pelo mesmo carregador. Lista nominal.
+    path.join(SRC, "lib/guest-silent-facts.server.ts")]));
   // B2.4: `shadow/telemetry.ts` só lê a VERSÃO da resolução de autoridade; proibido em produção (b24-isolation).
   it("nenhum arquivo fora dos módulos B2.2/composer importa dossiê, autorização de candidato ou secret-scrub", () => {
     const importers = prod
@@ -104,6 +119,11 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
       .filter((f) => /guest-ai\/(secret-scrub|dossier\/|data\/property-dossier|data\/property-access)/.test(readFileSync(f, "utf8")))
       .map((f) => path.relative(ROOT, f));
     expect(importers).toEqual([]);
+  });
+  it("M7.6.1: o leitor do Assistente usa só o núcleo puro, nunca o carregador, a autorização ou o banco da IA de hóspedes", () => {
+    const src = readFileSync(path.join(SRC, "lib/assistant/dossier-reader.server.ts"), "utf8");
+    expect(src).toContain("dossier/normalize");
+    expect(src).not.toMatch(/data\/property-dossier|data\/property-access|dossier\/registry|client\.server|getGuestAiDb|supabaseAdmin/);
   });
   it("slot e loader de contexto seguem sem compositor e sem dossiê", () => {
     // `orchestrator/orchestrator.server.ts` não faz parte da entrega isolada da IA

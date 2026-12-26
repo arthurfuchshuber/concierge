@@ -41,8 +41,22 @@ import type { ProviderOutcome, ProviderRequest } from "@/lib/guest-ai/llm/provid
 import { llmMessageText } from "@/lib/guest-ai/llm/contracts";
 import { GUEST_AI_DEFAULT_MODEL, GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import type { OwnershipLoad } from "@/lib/guest-ai/data/conversation-ownership.server";
+import { normalizePropertyDossier } from "@/lib/guest-ai/dossier/normalize";
+import { buildPlaybook } from "@/lib/playbook-build";
 import { CONV, ctx, currentRef, history, turn, v6, silence } from "./helpers/b23-chain";
 import { fakeProvider, okJson } from "./helpers/turn-provider";
+
+// teto do turno: o real em todos os testes; só o da barra no meio das consultas o aumenta (e devolve no fim)
+const ceilingMock = vi.hoisted(() => ({ usd: null as number | null }));
+vi.mock("@/lib/guest-ai/turn/contracts", async (load) => {
+  const real = await load<typeof import("@/lib/guest-ai/turn/contracts")>();
+  return {
+    ...real,
+    get TURN_MAX_COST_USD() {
+      return ceilingMock.usd ?? real.TURN_MAX_COST_USD;
+    },
+  };
+});
 
 const ON = {};
 const REQ = {
@@ -232,6 +246,33 @@ describe("Bastidores · trabalho próprio, ligado à geração mas independente 
     expect(extract).not.toHaveBeenCalled();
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ guestEtas: [], milestoneQuote: null });
+  });
+  it("o leitor recebe as etapas de chegada do imóvel da RESERVA, nunca as de outro imóvel do anfitrião (M7.5.25)", async () => {
+    const sources = (id: string, value: string | null) => ({
+      property: { id, name: "Casa", owner_id: turn().tenantId },
+      faqs: [], checkout: [], emergency: [], manuals: [], recommendations: [], listingNormalized: null,
+      entries: value ? [{ field_key: "f:procedimento_de_chegada", value, note: null }] : [],
+    });
+    const dossier = (id: string, role: "primary" | "candidate", value: string | null) =>
+      normalizePropertyDossier({
+        target: { propertyId: id, tenantId: turn().tenantId, role, audiences: role === "primary" ? ["P", "G"] : ["P"] } as never,
+        sources: sources(id, value) as never,
+        retrievedAt: "2026-11-03T10:00:00Z",
+        buildPlaybook: buildPlaybook as never,
+      });
+    const failing = () => fakeProvider({ kind: "error", error: { code: "bad_request", retryable: false } as never, usage: null, requestId: null });
+    const seen = async (loaded: unknown) => {
+      const extract = vi.fn(async (_i: { arrivalSteps?: string | null }) => eta);
+      await generateGuestAiTurn(REQ, deps(failing(), { extractOps: extract as never, ports: ports({ loadDossiers: async () => loaded as never }) }));
+      expect(extract).toHaveBeenCalledTimes(1);
+      return extract.mock.calls[0]![0].arrivalSteps;
+    };
+    const mine = turn().propertyId;
+    // mesmo que o procedimento de outro imóvel vazasse para o dossiê público dele, o leitor não o usaria
+    const leaked = { ...dossier("99999999-9999-4999-8999-999999999999", "candidate", null), entries: dossier(mine, "primary", "Chave no bloco 9.").entries };
+    expect(await seen({ primary: dossier(mine, "primary", "Chave na portaria, depois bloco 25."), candidates: [leaked] })).toBe("Chave na portaria, depois bloco 25.");
+    expect(await seen({ primary: dossier(mine, "primary", null), candidates: [leaked] })).toBeNull();
+    expect(await seen(null)).toBeNull();
   });
   it("a resposta é a fonte mesmo com o leitor indisponível", async () => {
     const calls: unknown[] = [];
@@ -1281,10 +1322,10 @@ describe("a IA conduz até o fim (27/11/2026)", () => {
   });
 });
 
-describe("roteamento por criticidade no turno (02/12/2026)", () => {
-  const capture = () => {
+describe("o teto nunca cala a IA (25/12/2026)", () => {
+  const capture = (outcome: Parameters<typeof fakeProvider>[0] = okJson(v6())) => {
     const seen: ProviderRequest[] = [];
-    const p = fakeProvider(okJson(v6()));
+    const p = fakeProvider(outcome);
     const orig = p.complete.bind(p);
     p.complete = async (req: ProviderRequest, s?: AbortSignal) => {
       seen.push(req);
@@ -1292,35 +1333,92 @@ describe("roteamento por criticidade no turno (02/12/2026)", () => {
     };
     return { p, seen };
   };
-  const withGuestText = (text: string) => {
-    const h = history();
-    if (h.status !== "available") throw new Error("histórico indisponível");
-    const last = h.entries[h.entries.length - 1]!;
-    return { ...h, entries: [...h.entries.slice(0, -1), { ...last, text }] };
-  };
+  // roteiro do tamanho real de produção: acima de 100 mil bytes o Astra não cabe em US$ 1 no pior caso
+  const bigHistory = (text: string) => history(text, Array.from({ length: 40 }, () => ({ content: "a".repeat(3_000) })));
+  const portsWith = (h: unknown) => ports({ loadHistory: async () => h as never }) as never;
 
-  it("mensagem crítica do hóspede ⇒ a chamada sai no GPT-6 Astra e o turno grava esse modelo", async () => {
+  it.each([
+    "Sou oficial da polícia militar e vou visitar imóveis na região",
+    "Tem cheiro de gás forte na cozinha",
+    "Meu filho se machucou, onde fica o hospital mais próximo?",
+    "O apartamento está imundo, quero reembolso e vou cancelar a reserva",
+    "Qual a senha do Wi-Fi?",
+  ])("nenhuma palavra escolhe o modelo: %s ⇒ principal, com resposta", async (text) => {
     const { p, seen } = capture();
-    const d = deps(p, { ports: ports({ loadHistory: async () => withGuestText("Deu curto-circuito na tomada e saiu fumaça") }) as never });
+    const d = deps(p, { ports: portsWith(bigHistory(text)) });
     const r = await generateGuestAiTurn(REQ, d);
-    expect(r).toMatchObject({ status: "stored" });
-    expect(seen[0]!.spec.id).toBe(GUEST_AI_DEFAULT_MODEL);
-    expect(d.store.only().result!.gateway.modelId).toBe(GUEST_AI_DEFAULT_MODEL);
+    expect(r).toMatchObject({ status: "stored", state: "available" });
+    expect(seen.map((s) => s.spec.id)).toEqual([GUEST_AI_RESERVE_MODEL]);
   });
 
-  it("mensagem de rotina ⇒ Flash (o dossiê e o contexto do prompt não acionam o roteamento)", async () => {
+  it("Astra fixado que não cabe no teto ⇒ o mesmo turno segue no principal e grava o modelo que respondeu", async () => {
     const { p, seen } = capture();
-    const d = deps(p, { ports: ports({ loadHistory: async () => withGuestText("Qual a senha do Wi-Fi?") }) as never });
-    await generateGuestAiTurn(REQ, d);
-    expect(seen[0]!.spec.id).toBe(GUEST_AI_RESERVE_MODEL);
+    const d = deps(p, { env: { ...ON, GUEST_AI_MODEL: GUEST_AI_DEFAULT_MODEL }, ports: portsWith(bigHistory("Olá")) });
+    const r = await generateGuestAiTurn(REQ, d);
+    expect(r).toMatchObject({ status: "stored", state: "available" });
+    expect(seen.map((s) => s.spec.id)).toEqual([GUEST_AI_RESERVE_MODEL]);
     expect(d.store.only().result!.gateway.modelId).toBe(GUEST_AI_RESERVE_MODEL);
   });
 
-  it("GUEST_AI_MODEL explícito manda mesmo em mensagem crítica", async () => {
+  it("Astra fixado que cabe no teto ⇒ segue no Astra (a porta continua aberta)", async () => {
     const { p, seen } = capture();
-    const d = deps(p, { env: { ...ON, GUEST_AI_MODEL: GUEST_AI_RESERVE_MODEL }, ports: ports({ loadHistory: async () => withGuestText("Cheiro de gás na cozinha") }) as never });
-    await generateGuestAiTurn(REQ, d);
-    expect(seen[0]!.spec.id).toBe(GUEST_AI_RESERVE_MODEL);
+    await generateGuestAiTurn(REQ, deps(p, { env: { ...ON, GUEST_AI_MODEL: GUEST_AI_DEFAULT_MODEL } }));
+    expect(seen[0]!.spec.id).toBe(GUEST_AI_DEFAULT_MODEL);
+  });
+
+  it("router: nova tentativa iria ao Astra e não cabe ⇒ sai no principal", async () => {
+    const early = v6({ reply: "Pode entrar às 10h.", commitments: ["entrada às 10h"], commitmentKinds: ["early_checkin"], groundedOn: ["ctx:entrada_antecipada"] });
+    const { p, seen } = capture((n) => (n === 1 ? okJson(early) : okJson(v6())));
+    const { CircuitBreaker } = await import("@/lib/ai-core/router/breaker");
+    const d = deps(p, { env: { ...ON, GUEST_AI_ROUTER: "on" }, breaker: new CircuitBreaker({ onEvent: () => {} }), ports: portsWith(bigHistory("Olá")) });
+    const r = await generateGuestAiTurn(REQ, d);
+    expect(r).toMatchObject({ status: "stored", state: "available" });
+    expect(seen.map((s) => s.spec.id)).toEqual([GUEST_AI_RESERVE_MODEL, GUEST_AI_RESERVE_MODEL]);
+    // o gasto da 1ª tentativa continua na conta do turno
+    expect(d.store.only().result!.gateway.costUsd).toBeGreaterThan(0);
+  });
+
+  // Com o teto real (US$ 1) o Astra nem recebe consultas: duas chamadas com o roteiro mínimo já não cabem. O caminho
+  // existe para quando o teto, o preço ou o tamanho do roteiro mudarem.
+  it("Astra barrado DEPOIS de uma consulta ⇒ o principal refaz a consulta, responde com ela e o gasto fica na conta", async () => {
+    ceilingMock.usd = 2;
+    try {
+      const ask = (inputTokens: number): ProviderOutcome => ({
+        kind: "ok",
+        text: "",
+        finishReason: "tool_calls",
+        toolCalls: [
+          { id: "c_dist", name: "calculate_property_distance", arguments: JSON.stringify({ destination_address_or_coords: "Rodoviária de Foz do Iguaçu" }) },
+        ],
+        usage: { inputTokens, outputTokens: 100, totalTokens: inputTokens + 100 },
+        requestId: "r-tool",
+      });
+      // a 1ª chamada (Astra, US$ 10 por milhão) gasta US$ 1,70 de US$ 2: a resposta final dele já não cabe
+      const { p, seen } = capture((n) => (n === 1 ? ask(170_000) : n === 2 ? ask(900) : okJson(v6())));
+      const d = deps(p, {
+        env: { ...ON, GUEST_AI_MODEL: GUEST_AI_DEFAULT_MODEL },
+        loadPropertyOrigin: async () => ({ origin: { lat: -25.5, lng: -54.5 }, city: "Foz do Iguaçu", region: "PR", country: "BR" }) as never,
+        toolHttp: async () => ({
+          ok: true,
+          status: 200,
+          json: async () => [{ originIndex: 0, destinationIndex: 0, condition: "ROUTE_EXISTS", distanceMeters: 4_200, duration: "600s" }],
+        }),
+      });
+      const r = await generateGuestAiTurn(REQ, d);
+      expect(r).toMatchObject({ status: "stored", state: "available" });
+      expect(seen.map((s) => s.spec.id)).toEqual([GUEST_AI_DEFAULT_MODEL, GUEST_AI_RESERVE_MODEL, GUEST_AI_RESERVE_MODEL]);
+      // o principal recomeça do pedido original, sem sobra da rodada do Astra, e recebe UM resultado: o da consulta dele
+      const results = (i: number) => seen[i]!.messages.filter((m) => m.role === "tool").map((m) => llmMessageText(m.content));
+      expect(results(1)).toEqual([]);
+      expect(results(2)).toHaveLength(1);
+      expect(results(2)[0]).toContain("4200");
+      const g = d.store.only().result!.gateway;
+      expect(g.modelId).toBe(GUEST_AI_RESERVE_MODEL);
+      expect(g.costUsd).toBeGreaterThan(1.7); // o gasto do Astra não some
+      expect(g.costUsd).toBeLessThan(2); // e o teto continua valendo para o turno inteiro
+    } finally {
+      ceilingMock.usd = null;
+    }
   });
 });
 
@@ -1356,36 +1454,29 @@ describe("C.2 · Router Elástico na Guest AI (chave GUEST_AI_ROUTER)", () => {
     return b;
   };
 
-  it("rotina ⇒ Gemini; incidente ⇒ Astra; log sem texto, com turnId e tentativa", async () => {
+  it("rota inicial ⇒ Gemini também com palavra de incidente; log sem texto, com turnId e tentativa", async () => {
     const l = logs();
     try {
-      const a = capture();
+      const { p, seen } = capture();
       const { CircuitBreaker } = await import("@/lib/ai-core/router/breaker");
-      await generateGuestAiTurn(REQ, deps(a.p, { env: ROUTER, breaker: new CircuitBreaker({ onEvent: () => {} }), ports: ports({ loadHistory: async () => withGuestText("Qual a senha do Wi-Fi?") }) as never }));
-      expect(a.seen[0]!.spec.id).toBe(GUEST_AI_RESERVE_MODEL);
-      const b = capture();
-      const d = deps(b.p, { env: ROUTER, breaker: new CircuitBreaker({ onEvent: () => {} }), ports: ports({ loadHistory: async () => withGuestText("Deu curto-circuito na tomada e saiu fumaça") }) as never });
-      await generateGuestAiTurn(REQ, d);
-      expect(b.seen[0]!.spec.id).toBe(GUEST_AI_DEFAULT_MODEL);
-      expect(d.store.only().result!.gateway.modelId).toBe(GUEST_AI_DEFAULT_MODEL);
-      const [first, second] = l.lines();
-      expect(first).toMatchObject({ attempt: 1, policy: "c2.v1", kind: "inicial", model: GUEST_AI_RESERVE_MODEL, reasonCodes: ["padrao", "categoria:rotina"] });
-      expect(second).toMatchObject({ kind: "inicial", model: GUEST_AI_DEFAULT_MODEL, reasonCodes: ["forte", "categoria:incidente"] });
-      expect(typeof second!["turnId"]).toBe("string");
-      expect(JSON.stringify(l.lines())).not.toMatch(/curto|fumaça|Wi-Fi/);
+      await generateGuestAiTurn(REQ, deps(p, { env: ROUTER, breaker: new CircuitBreaker({ onEvent: () => {} }), ports: ports({ loadHistory: async () => withGuestText("Deu curto-circuito na tomada e saiu fumaça") }) as never }));
+      expect(seen[0]!.spec.id).toBe(GUEST_AI_RESERVE_MODEL);
+      const [first] = l.lines();
+      expect(first).toMatchObject({ attempt: 1, policy: "c2.v1", kind: "inicial", model: GUEST_AI_RESERVE_MODEL, reasonCodes: ["padrao"] });
+      expect(typeof first!["turnId"]).toBe("string");
+      expect(JSON.stringify(l.lines())).not.toMatch(/curto|fumaça/);
     } finally {
       l.restore();
     }
   });
 
-  it("incidente com o circuito do Astra aberto ⇒ Gemini (breaker_open:openai)", async () => {
+  it("circuito do Gemini aberto ⇒ Astra (breaker_open:google)", async () => {
     const l = logs();
     try {
       const { p, seen } = capture();
-      const breaker = await openBreaker("openai");
-      await generateGuestAiTurn(REQ, deps(p, { env: ROUTER, breaker, ports: ports({ loadHistory: async () => withGuestText("Cheiro de gás na cozinha") }) as never }));
-      expect(seen[0]!.spec.id).toBe(GUEST_AI_RESERVE_MODEL);
-      expect(l.lines()[0]).toMatchObject({ reasonCodes: ["breaker_open:openai", "categoria:incidente"] });
+      await generateGuestAiTurn(REQ, deps(p, { env: ROUTER, breaker: await openBreaker("google") }));
+      expect(seen[0]!.spec.id).toBe(GUEST_AI_DEFAULT_MODEL);
+      expect(l.lines()[0]).toMatchObject({ reasonCodes: ["breaker_open:google"] });
     } finally {
       l.restore();
     }
@@ -1400,7 +1491,7 @@ describe("C.2 · Router Elástico na Guest AI (chave GUEST_AI_ROUTER)", () => {
       const r = await generateGuestAiTurn(REQ, d);
       expect(r).toMatchObject({ status: "stored", state: "generation_failed" });
       expect(seen).toHaveLength(0);
-      expect(l.lines()[0]).toMatchObject({ reasonCodes: ["ambos_indisponiveis", "categoria:rotina"] });
+      expect(l.lines()[0]).toMatchObject({ reasonCodes: ["ambos_indisponiveis"] });
     } finally {
       l.restore();
     }
@@ -1570,5 +1661,44 @@ describe("M7.6.4-F1 · monetary_unauthorized no orquestrador real (generate.serv
     const p = fakeProvider(() => reply("A taxa de limpeza é R$ 90,00."));
     await generateGuestAiTurn(REQ, deps(p));
     expect(p.calls).toBe(1);
+  });
+});
+
+describe("M7.1-CREDS-04 (etapa B) · retomada depois da resposta parcial", () => {
+  // nossa resposta parcial, "Ok" do hóspede; a releitura do silêncio, quando consultada, manda calar
+  const run = async (over: Record<string, unknown> = {}) => {
+    const prompts: string[] = [];
+    const p = {
+      ...fakeProvider(okJson({})),
+      async complete(r: ProviderRequest) {
+        prompts.push(r.messages.map((m) => llmMessageText(m.content)).join("\n"));
+        return prompts.length === 1 ? okJson(v6()) : okJson({ decisao: "calar", motivo: "x" });
+      },
+    };
+    const loadHistory = async () => history("Ok", [{ sender_type: "ai", content: "A vaga é a 14." }]);
+    const r = await generateGuestAiTurn({ ...REQ, ...over }, deps(p as never, { ports: ports({ loadHistory }) }));
+    const silenced = (r as { result?: { bareAckWithoutQuestion?: boolean } }).result?.bareAckWithoutQuestion;
+    return { prompts, silenced };
+  };
+  it("a IA recebe os tipos que voltaram, sem valor, e o 'Ok' antigo não a cala", async () => {
+    const r = await run({ credentialsReturned: ["lock"] });
+    expect(r.prompts).toHaveLength(1);
+    expect(r.prompts[0]).toContain("ctx:credenciais_de_volta_ao_cadastro");
+    expect(r.prompts[0]).toMatch(/"tipos":\s*\["lock"\]/);
+    expect(r.silenced).toBe(false);
+  });
+  it("turno normal: nenhum fato novo e a releitura do silêncio como sempre", async () => {
+    const r = await run();
+    expect(r.prompts).toHaveLength(2);
+    expect(r.prompts.join()).not.toContain("credenciais_de_volta");
+    expect(r.silenced).toBe(true);
+  });
+  it("um problema relatado aparece no resultado, com ou sem encaminhamento", async () => {
+    const reported = async (intents: string[]) => {
+      const r = await generateGuestAiTurn(REQ, deps(fakeProvider(okJson(v6({ intents })))));
+      return (r as { result?: { problemReported?: boolean } }).result?.problemReported;
+    };
+    expect(await reported(["informational_query"])).toBe(false);
+    expect(await reported(["informational_query", "problem_report"])).toBe(true);
   });
 });

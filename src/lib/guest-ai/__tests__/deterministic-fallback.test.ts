@@ -4,7 +4,8 @@
  * texto vazio: o hóspede ficou sem resposta no Airbnb.
  */
 import { describe, expect, it, vi } from "vitest";
-import { CONTINGENCY_REASON, GENERATION_FALLBACK_MS, requestGuestAiReply } from "@/lib/guest-ai/slot.server";
+import { GENERATION_FALLBACK_MS, requestGuestAiReply } from "@/lib/guest-ai/slot.server";
+import { contingencyReason } from "@/lib/guest-ai/contingency";
 import { TURN_AUTO_CALL_MAX_MS } from "@/lib/guest-ai/turn/generate.server";
 
 const REQ = { surface: "airbnb" as const, conversationId: "c1", messageId: "m1" };
@@ -31,7 +32,7 @@ describe("dúvida operacional com o modelo fora do ar", () => {
     const r = await requestGuestAiReply(REQ, deps({ generate: hang, loadBurst: async () => ["Porém não consigo acesso a senha wifi"], openDecision }) as never);
     expect(openDecision).not.toHaveBeenCalled();
     expect(r?.reply).toBe("");
-    expect(r).toEqual({ reply: "", handoff: true, handoffReason: CONTINGENCY_REASON, handoffUrgency: "normal" });
+    expect(r).toEqual({ reply: "", handoff: true, handoffReason: contingencyReason("time", false), handoffUrgency: "normal", replyFailed: true });
   });
   it("geração que falha (erro ou resultado inválido) ⇒ mesmo encaminhamento silencioso", async () => {
     for (const generate of [async () => { throw new Error("gateway"); }, async () => ({ status: "failed" })]) {

@@ -31,9 +31,13 @@
  * Dossiê, orientações do anfitrião e precedentes (sem repositório governado), autorização de entrada
  * antecipada e saída tardia (B2.4: entry-permission; D13 NÃO é usada como autorização de entrada).
  *
- * Não é instalado em lugar nenhum: o padrão de produção do Orchestrator continua `NO_COMPOSER`.
+ * Caminho de produção do turno: `turn/generate.server.ts` → `runTurnChain` (turn-chain.ts) → `composeTurnPrompt`, que
+ * monta o contexto e retém o par de procedimento de chegada inseguro. Só o Orchestrator antigo mantém `NO_COMPOSER`
+ * como padrão.
  */
+import { ARRIVAL_PROCEDURE_ROW, arrivalProcedurePairProblem } from "@/lib/arrival-procedure";
 import { catalogFact } from "@/lib/guest-ai/credential-catalog";
+import { guideSectionsFact } from "@/lib/guest-ai/guide-sections";
 import { reservationLinksFactValue } from "@/lib/guest-ai/reservation-relation";
 import { reservationAlterationFactValue } from "@/lib/guest-ai/reservation-alteration";
 import { timeAnchorFact } from "@/lib/guest-ai/time-anchor";
@@ -98,6 +102,10 @@ export interface ComposeInput {
   operational?: { stayAuthorizations?: StayAuthorizations | null; humanOwnership?: HumanOwnershipSnapshot | null; aiPausedByTeam?: boolean } | null;
   /** Nova tentativa: códigos fechados do que barrou a anterior. */
   retryNote?: string | null;
+  /** M7.5.17 (etapa C): mensagens sem resposta por falha da IA (ids do histórico). Ausente ⇒ prompt idêntico. */
+  pendingReplyRefs?: readonly string[];
+  /** M7.5.20 (parte 2): esta tentativa pede `stayClaims`. Ausente ⇒ prompt idêntico. */
+  stayClaims?: boolean;
   /**
    * B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote
    * são marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é
@@ -390,6 +398,14 @@ function buildContextData(
   if (op?.aiPausedByTeam) {
     facts.push({ id: "ctx:ia_pausada", valor: { status: "pausada_pela_equipe", resposta_ao_hospede: "proibida", permitido: "apenas_classificar_emergencia_para_alerta_interno" }, origem: "equipe" });
   }
+  // M7.5.34: fato registrado de ocorrência na estadia (mesmo resolvida). Sem leitura, o fato não existe e a IA, na dúvida, não pede avaliação.
+  if (g.stayIncidents) {
+    facts.push({ id: "ctx:ocorrencias_da_estadia", valor: { registradas: g.stayIncidents.registered }, origem: "backend" });
+  }
+  // M7.5.36: fato interno que orienta a investigação (não vai ao hóspede). Sem leitura ou sem limpeza registrada, o fato não existe.
+  if (g.careFacts) {
+    facts.push({ id: "ctx:cuidado_da_casa", valor: { ultima_limpeza_dia: g.careFacts.lastCleaningDay, outra_reserva_confirmada_depois: g.careFacts.otherConfirmedReservationAfter }, origem: "backend" });
+  }
   // CONSULTA do Airbnb (15/11/2026): o hóspede já escolheu período e número de pessoas antes de escrever.
   if (g.inquiry) {
     const q = g.inquiry;
@@ -615,6 +631,16 @@ function buildContextData(
     if (Array.isArray(f.extras)) f.extras = f.extras.map((e) => ({ id: e.id, rotulo: guarded(e.rotulo, "credential_catalog") }));
     facts.push({ id: "ctx:catalogo_de_credenciais", valor: f, origem: "cadastro_do_imovel_sem_valores" });
   }
+  // M7.1-CREDS-04 (etapa B): por que a IA volta a falar. Fato, sem valor nem frase; ela decide o que fazer com ele.
+  if (g.credentialsReturned?.length)
+    facts.push({
+      id: "ctx:credenciais_de_volta_ao_cadastro",
+      valor: { tipos: g.credentialsReturned, situacao: "faltavam quando o hóspede pediu e não foram entregues; agora existem" },
+      origem: "cadastro_do_imovel_sem_valores",
+    });
+  // UX-7: seções que existem no guia deste imóvel (só no chat do guia, com a chave ligada).
+  if (g.guideSections?.length)
+    facts.push({ id: "ctx:secoes_do_guia", valor: guideSectionsFact(g.guideSections), origem: "guia_publicado_do_imovel" });
   // Visão de complexo (03/12/2026, caso Murilo): outras unidades da conta no mesmo endereço e a natureza das áreas
   // externas do local. Só nomes públicos; o endereço nunca entra.
   const complex = g.property?.complex ?? null;
@@ -761,9 +787,12 @@ function dossierItem(d: PropertyDossier, ref: string, guarded: Guarded, ids: Set
     disponibilidade: availability,
     capacidade: { hospedes: cap("guests"), quartos: cap("bedrooms"), camas: cap("beds"), banheiros: cap("bathrooms") },
     entradas: d.entries.map((e) => {
-      const out: Record<string, unknown> = { id: id(e.id), rotulo: g(e.label), valor: g(e.value), tipo: e.kind, fonte: e.source, temporal: e.temporal };
+      // M7.1-CREDS-01: procedimento de chegada com segredo no par valor+nota (dado antigo ou gravação alternativa) não chega ao modelo
+      const held = ARRIVAL_PROCEDURE_ROW.test(e.id) && arrivalProcedurePairProblem(e.value, e.note) !== null;
+      const out: Record<string, unknown> = { id: id(e.id), rotulo: g(e.label), valor: held ? null : g(e.value), tipo: e.kind, fonte: e.source, temporal: e.temporal };
+      if (held) out["retido_por_seguranca"] = true;
       if (e.observedAt) out["data"] = e.observedAt;
-      if (e.note) out["nota_do_anfitriao"] = g(e.note);
+      if (e.note && !held) out["nota_do_anfitriao"] = g(e.note);
       if (e.alsoIn.length) out["tambem_em"] = [...e.alsoIn];
       return out;
     }),
@@ -862,7 +891,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let system: string;
   try {
     // prompt por fase (16/11/2026): a fase vem do contexto validado pelo backend, nunca do modelo nem do hóspede
-    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}) });
+    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}), ...(input.stayClaims ? { stayClaims: true } : {}) });
   } catch {
     return { kind: "unavailable", reason: "surface_invalid" };
   }
@@ -1002,7 +1031,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
     linkedJson === null
       ? null
       : `<${LINKED_STAY_TAG} relacao="consecutiva_antes" mesmo_imovel="sim" total="${history.linkedStay!.entries.length}"${history.linkedStay!.clipped ? ' recorte="ultimas_mensagens"' : ""}>\n${linkedJson}\n</${LINKED_STAY_TAG}>`;
-  const historyBlock = `<${HISTORY_TAG} mensagem_atual="${last.ref}" total="${history.entries.length}">\n${historyJson}\n</${HISTORY_TAG}>`;
+  const historyBlock = `<${HISTORY_TAG} mensagem_atual="${last.ref}" total="${history.entries.length}"${history.omittedOlder ? ` anteriores_omitidas="${history.omittedOlder}"${history.keptForCase ? ` antigas_preservadas_por_caso="${history.keptForCase}"` : ""}` : ""}>\n${historyJson}\n</${HISTORY_TAG}>`;
   const lotIds = new Set(input.batch ? input.batch.messages.map((m) => m.id) : (() => {
     const t: string[] = [];
     for (let i = history.entries.length - 1; i >= 0 && history.entries[i]!.speaker === "guest"; i -= 1) t.unshift(history.entries[i]!.messageId);

@@ -39,7 +39,8 @@ export type ListingExtraField = { key: string; label: string; obs: string } & (
 );
 
 const FEE_OBS = "Valor cobrado pelo anúncio no Airbnb. Editar aqui altera o anúncio; 0 remove a taxa. A IA deve informar só o que está escrito.";
-const leadLabel = (h: number) => (h === 0 ? "Sem antecedência (mesmo dia)" : h < 24 ? `${h} hora${h > 1 ? "s" : ""}` : h === 24 ? "1 dia" : `${h / 24} dias`);
+/** Texto da antecedência mínima, recebida em HORAS. */
+export const leadTimeLabel = (h: number) => (h === 0 ? "Sem antecedência (mesmo dia)" : h < 24 ? `${h} hora${h > 1 ? "s" : ""}` : h === 24 ? "1 dia" : `${h / 24} dias`);
 const windowLabel = (d: number) => (d === -1 ? "Sem limite" : d === 0 ? "Fechado para novas reservas" : d === 365 ? "12 meses" : `${d / 30} ${d === 30 ? "mês" : "meses"}`);
 
 export const PLAYBOOK_LISTING_EXTRA_FIELDS: ListingExtraField[] = [
@@ -70,7 +71,7 @@ export const PLAYBOOK_LISTING_EXTRA_FIELDS: ListingExtraField[] = [
   },
   {
     key: "antecedencia_minima", label: "Antecedência mínima para reservar", kind: "choice", source: "availability", setting: "booking_lead_time",
-    options: LEAD_TIME_HOURS.map((h) => ({ value: String(h), label: leadLabel(h) })),
+    options: LEAD_TIME_HOURS.map((h) => ({ value: String(h), label: leadTimeLabel(h) })),
     obs: "Quanto tempo antes da chegada o hóspede precisa reservar.",
   },
   {

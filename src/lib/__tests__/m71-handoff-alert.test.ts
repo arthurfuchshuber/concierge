@@ -467,20 +467,20 @@ describe("readOpenHandoff", () => {
 });
 
 describe("ligação nos dois canais (Airbnb e chat do guia)", () => {
-  it.each([
-    ["src/lib/channex-messages.server.ts", /if \(plan\.push\) try \{/, /excludeAssigned: true/],
-    [
-      "src/routes/api/public/guide-chat.ts",
-      // 16/12: o modo demo saiu do chat do guia (329654fa1); o aviso continua só quando o plano manda
-      /if \(plan\.push\) try \{/,
-      /extra: \{ ai_paused: false \}/,
-    ],
-  ])("%s grava pelo plano e só avisa quando o plano manda", (file, gate, opt) => {
-    const src = fs.readFileSync(file, "utf8");
+  it("a transferência comum grava pelo plano e só avisa quando o plano manda", () => {
+    const src = fs.readFileSync("src/lib/guest-turn-handoff.server.ts", "utf8");
     expect(src).toMatch(/applyHandoffAlert\(/);
-    expect(src).toMatch(gate);
-    expect(src).toMatch(opt);
+    expect(src).toMatch(/if \(!plan\.push\) return/);
     expect(src).toMatch(/urgency: plan\.urgency/);
+  });
+  it.each([
+    ["src/lib/channex-messages.server.ts", /keepAssigned: true/],
+    ["src/lib/guide-turn.server.ts", /extra: \{ ai_paused: false \}/],
+  ])("%s transfere só pela função comum, com a opção do canal", (file, opt) => {
+    const src = fs.readFileSync(file, "utf8");
+    expect(src).toMatch(/alertTeam\(/);
+    expect(src).toMatch(opt);
+    expect(src).not.toMatch(/applyHandoffAlert\(|sendHandoffPush\(/);
     expect(src).not.toMatch(
       /handoff_at: new Date\(\)\.toISOString\(\),\n\s*\}\)\n\s*\.eq\("id", (p\.convId|conversationId)\)/,
     );

@@ -24,7 +24,7 @@ const build = buildPlaybook as never;
 
 const ctx = () =>
   conversationContext({
-    property: { id: P1, tenantId: T1, name: "Flat Marcador1", timezone: "America/Sao_Paulo", listingFacts: null, dossierKnowledge: null },
+    property: { id: P1, tenantId: T1, name: "Flat Marcador1", timezone: "America/Sao_Paulo", listingFacts: null },
   });
 
 const history = () =>

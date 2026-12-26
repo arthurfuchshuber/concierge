@@ -12,6 +12,7 @@
  * `parseModelDecision` (B1) continua com o mesmo comportamento para seus consumidores.
  */
 import { CAPABILITY_IDS, isCapabilityId } from "./capabilities";
+import { parseStayClaims } from "../validation/stay-claims";
 import { VISUAL_DIAGNOSIS_SPEC, parseVisualDiagnosis, type VisualDiagnosis } from "../vision/analyzer";
 import {
   CASE_RELATIONS,
@@ -77,7 +78,7 @@ const V7_KEYS = ["unitRefs", "answers"] as const;
 const V8_KEYS = ["credentialDecision"] as const;
 const KNOWN_KEYS: readonly string[] = [...TOP_KEYS, ...V2_KEYS, ...V3_KEYS, ...V4_KEYS, ...V5_KEYS, ...V6_KEYS, ...V6_OPTIONAL_KEYS, ...V7_KEYS, ...V8_KEYS];
 /** Limites da v8 (fonte única para o parser e a descrição do formato). */
-export const CREDENTIAL_DECISION_LIMITS = { maxItems: 6, extraIdPattern: /^x[0-9a-f]{6}$/ } as const;
+export const CREDENTIAL_DECISION_LIMITS = { maxItems: 6, extraIdPattern: /^x[0-9a-f]{6}$/, maxIndependentParts: 6 } as const;
 const UNIT_REF_KEYS = ["ref", "unit", "use", "period", "echo"] as const;
 const UNIT_PERIOD_KEYS = ["checkin", "checkout"] as const;
 const UNIT_ECHO_KEYS = ["message", "quote"] as const;
@@ -185,6 +186,10 @@ export type DecisionParseResult =
 export interface DecisionParseOptions {
   /** Exige uma versão específica do contrato (a cadeia B2.3 exige a que o prompt pediu). */
   expectVersion?: DecisionContractVersion;
+  /** M7.5.17 (etapa C): o prompt deste turno pediu `answeredPending`. Sem isto a chave é desconhecida, como sempre foi. */
+  pendingReply?: boolean;
+  /** M7.5.20 (parte 2): o prompt desta tentativa pediu `stayClaims`. Sem isto a chave é desconhecida. */
+  stayClaims?: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -308,7 +313,14 @@ function parseFactCheck(v: unknown): FactCheckSignal | null {
  */
 const CREDENTIAL_DECISION_KEYS = ["status", "items", "includeAccessInstructions"] as const;
 function parseCredentialDecision(v: unknown): CredentialDecision | null {
-  if (!isObj(v) || !exactKeys(v, CREDENTIAL_DECISION_KEYS)) return null;
+  if (!isObj(v)) return null;
+  // opcional e nunca motivo de recusa: ausente ou malformado ⇒ nenhum trecho declarado
+  const { independentParts, ...core } = v;
+  if (!exactKeys(core, CREDENTIAL_DECISION_KEYS)) return null;
+  const parts =
+    v["status"] === "deliver"
+      ? stringList(independentParts, CREDENTIAL_DECISION_LIMITS.maxIndependentParts, DECISION_LIMITS.replyMaxChars)
+      : null;
   const status = v["status"];
   if (!inEnum(status, CREDENTIAL_DECISION_STATUSES)) return null;
   const items = v["items"];
@@ -334,7 +346,12 @@ function parseCredentialDecision(v: unknown): CredentialDecision | null {
     seen.add(key);
     out.push(item);
   }
-  return { status, items: out, includeAccessInstructions: v["includeAccessInstructions"] };
+  return {
+    status,
+    items: out,
+    includeAccessInstructions: v["includeAccessInstructions"],
+    ...(parts?.length ? { independentParts: parts } : {}),
+  };
 }
 
 /**
@@ -402,7 +419,7 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
   if (!isObj(raw)) return fail("not_object");
   if (findScopeKey(raw)) return fail("scope_field_forbidden");
   const keys = Object.keys(raw);
-  const unknown = keys.filter((k) => !KNOWN_KEYS.includes(k));
+  const unknown = keys.filter((k) => !KNOWN_KEYS.includes(k) && !(options.pendingReply && k === "answeredPending") && !(options.stayClaims && k === "stayClaims"));
   if (unknown.length) return fail("unexpected_field", null, { unexpectedCount: unknown.length });
   const missingTop = TOP_KEYS.find((k) => !has(raw, k));
   if (missingTop) return fail("missing_field", missingTop);
@@ -528,6 +545,10 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
     ...(version >= 6 ? { visualDiagnosis, deferredMaintenance, factCheck } : {}),
     ...(version === 7 ? { unitRefs, answers } : {}),
     ...(credentialDecision ? { credentialDecision } : {}),
+    // malformada ⇒ nada foi atendido (a resposta em texto segue normalmente)
+    ...(options.pendingReply ? { answeredPending: stringList(raw["answeredPending"], 100, 40, UNIT_REFS_LIMITS.answerPattern) ?? [] } : {}),
+    // ausente ou malformada ⇒ `null`: a resposta segue, mas nenhuma noite acusada é isentada
+    ...(options.stayClaims ? { stayClaims: parseStayClaims(raw["stayClaims"]) } : {}),
   };
   return { ok: true, decision, version };
 }
@@ -617,12 +638,12 @@ Listas com no máximo ${DECISION_LIMITS.listMaxItems} itens.`;
  */
 export const DECISION_FORMAT_SPEC_V8 = DECISION_FORMAT_SPEC.replace(
   / \(com "would_deliver", escreva [^)]*\),\n "commitments"/,
-  ` (coerente com credentialDecision: "would_deliver" se e somente se credentialDecision.status for "deliver"; nesse caso escreva ${CREDENTIAL_MARKER} uma única vez no ponto da resposta; nunca escreva códigos ou senhas),
+  ` (coerente com credentialDecision: "would_deliver" se e somente se credentialDecision.status for "deliver"; nesse caso escreva, no ponto exato da frase, um espaço para cada item declarado: [[valor:wifi]], [[valor:lock]], [[valor:gate]], [[valor:pin]] ou [[valor:extra:id do catálogo]], e [[valor:acesso]] se includeAccessInstructions for true; cada espaço uma única vez; nunca escreva códigos ou senhas),
  "commitments"`,
 ).replace(
   /\}\nListas com no máximo/,
   `,
- "credentialDecision": {"status": ${q(CREDENTIAL_DECISION_STATUSES)}, "items": [{"type": "wifi"|"lock"|"gate"|"pin"} ou {"type": "extra", "id": id do catalogo_de_credenciais}] (até ${CREDENTIAL_DECISION_LIMITS.maxItems}, só itens que o catálogo lista; vazio quando status não for "deliver"), "includeAccessInstructions": boolean (true só se o hóspede precisa do procedimento de acesso agora)}
+ "credentialDecision": {"status": ${q(CREDENTIAL_DECISION_STATUSES)}, "items": [{"type": "wifi"|"lock"|"gate"|"pin"} ou {"type": "extra", "id": id do catalogo_de_credenciais}] (até ${CREDENTIAL_DECISION_LIMITS.maxItems}, só itens que o catálogo lista; vazio quando status não for "deliver"), "includeAccessInstructions": boolean (true só se o hóspede precisa do procedimento de acesso agora), "independentParts": [trechos copiados literalmente de "reply", em frases inteiras e na ordem, que continuam verdadeiros e úteis se o sistema não conseguir entregar os itens; sem espaço [[valor:...]] e sem anunciar a entrega] (até ${CREDENTIAL_DECISION_LIMITS.maxIndependentParts}; vazio quando nada se sustenta sozinho ou status não for "deliver")}
 Listas com no máximo`,
 );
 

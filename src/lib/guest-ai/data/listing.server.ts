@@ -6,10 +6,10 @@ import type { ListingFacts, ValidatedTurn } from "@/lib/guest-ai/types";
 import { assertIssued } from "@/lib/guest-ai/trust";
 import { getGuestAiDb, type GuestAiDb } from "./client.server";
 import { LISTING_COLUMNS, PROPERTY_OPERATIONAL_COLUMNS, PROPERTY_PUBLIC_COLUMNS, cols } from "./projections";
-import { pickNormalized } from "./listing-normalized";
+import { detectListingConflicts, pickNormalized } from "./listing-normalized";
 import { publicPropertyTitle } from "./public-title";
 
-export { pickNormalized };
+export { detectListingConflicts, pickNormalized };
 
 type Row = Record<string, unknown>;
 const s = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -59,20 +59,4 @@ export async function fetchListingFacts(
       syncedAt: first ? s(first["synced_at"]) : null,
     },
   };
-}
-
-/** Conflitos objetivos entre fontes (sem segredo). Não decide qual está certa: só preserva o conflito. */
-export function detectListingConflicts(
-  listing: ListingFacts["normalized"],
-  property: { checkInTime: string | null; checkOutTime: string | null },
-): string[] {
-  const out: string[] = [];
-  const hm = (v: string | null) => (v ? v.slice(0, 5) : null);
-  if (listing?.checkoutTime && property.checkOutTime && hm(listing.checkoutTime) !== hm(property.checkOutTime)) {
-    out.push(`checkout_time: anúncio ${hm(listing.checkoutTime)} × cadastro ${hm(property.checkOutTime)}`);
-  }
-  if (listing?.checkinWindow?.start && property.checkInTime && hm(listing.checkinWindow.start) !== hm(property.checkInTime)) {
-    out.push(`checkin_time: anúncio ${hm(listing.checkinWindow.start)} × cadastro ${hm(property.checkInTime)}`);
-  }
-  return out;
 }

@@ -31,11 +31,24 @@ import {
 
 /** Fase 48: ferramentas de leitura deste arquivo cujo resultado passa pela sanitização de dados pessoais. */
 export const PII_REDACTED_TOOLS = new Set(["listar_imoveis", "reservas_do_imovel", "agenda", "listar_pendencias"]);
+import {
+  listPage,
+  PENDING_PROPERTIES_MAX,
+  PENDING_READ_LIMIT,
+  pendingByProperty,
+  pendingItem,
+  sortPending,
+  type PendingRow,
+} from "./pending-portfolio";
 import { buildWriteAssistantTools } from "./tools-write.server";
 import { buildImageAssistantTools } from "./tools-image.server";
 import { buildLookupAssistantTools } from "./tools-lookup.server";
+import { buildWebPriceTools } from "./tools-web-price.server";
 import { defaultShowInCleaning, type TaskCategory, type TaskPriority } from "@/lib/tasks-types";
 import { propertyInScope } from "./scope";
+import { canMarkNoShow, noShowDenied } from "./capabilities.server";
+import { LEAD_TIME_HOURS } from "@/lib/listing-writeback";
+import { leadTimeLabel } from "@/lib/playbook-listing-fields";
 
 type AnyClient = { from: (t: string) => any };
 
@@ -194,6 +207,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     row: {
       logId: string | null;
       reservationId: string | null;
+      propertyId: string;
       guestName: string;
       propertyName: string | null;
       date: string;
@@ -225,6 +239,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       row: {
         logId: hit.logId,
         reservationId: hit.reservationId,
+        propertyId: hit.propertyId,
         guestName: hit.guestName,
         propertyName: hit.propertyName,
         date: hit.date,
@@ -371,7 +386,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     {
       name: "listar_pendencias",
       description:
-        "Pendências (o botão PENDÊNCIAS do Kanban). Filtra por imóvel e por situação. Use antes de concluir uma pendência, para achar o id certo.",
+        "Pendências (o botão PENDÊNCIAS do Kanban) de um imóvel ou da CONTA INTEIRA numa consulta só: cada item traz o nome do imóvel e se está vencida, e `porImovel` traz a contagem dos 30 com mais pendências. Filtra por imóvel, situação, título, categoria, prioridade e prazo. Vem em páginas: se houver `proximoInicio`, passe-o em `a_partir_de` para ver o resto. `total: null` = a leitura foi parcial. Use antes de concluir uma pendência, para achar o id certo.",
       parameters: schema(
         {
           propertyId: {
@@ -380,31 +395,99 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           },
           situacao: { type: "string", enum: ["pending", "done", "todas"] },
           busca: { type: ["string", "null"], description: "Parte do título da pendência." },
+          categoria: { type: ["string", "null"], enum: [...CATEGORIES, null] },
+          prioridade: { type: ["string", "null"], enum: ["low", "medium", "high", null] },
+          prazo: {
+            type: ["string", "null"],
+            enum: ["vencidas", "sem_prazo", "com_prazo", null],
+            description: "vencidas = abertas com prazo anterior a hoje (null = qualquer prazo).",
+          },
+          prazo_ate: {
+            type: ["string", "null"],
+            description: "YYYY-MM-DD: só as que têm prazo até esse dia, inclusive (null = sem limite).",
+          },
+          a_partir_de: {
+            type: ["integer", "null"],
+            description:
+              "Continuação da lista: o `proximoInicio` da consulta anterior (null = começo).",
+          },
         },
-        ["propertyId", "situacao", "busca"],
+        [
+          "propertyId",
+          "situacao",
+          "busca",
+          "categoria",
+          "prioridade",
+          "prazo",
+          "prazo_ate",
+          "a_partir_de",
+        ],
       ),
       execute: async (args) => {
         if (!ctx.propertyIds.length) return { total: 0, itens: [] };
+        const propertyId = typeof args.propertyId === "string" ? args.propertyId : null;
+        if (propertyId && !ctx.propertyIds.includes(propertyId))
+          return toolError("fora_do_alcance", "Esse imóvel está fora do alcance desta pessoa.");
+        const prazoAte = args.prazo_ate == null ? null : String(args.prazo_ate);
+        if (prazoAte !== null && !/^\d{4}-\d{2}-\d{2}$/.test(prazoAte))
+          return toolError("dados_invalidos", "Prazo inválido: use YYYY-MM-DD.");
+        const today = todayISO();
         let q = db
           .from("tasks")
-          .select("id, title, category, priority, status, due_date, property_id, show_in_cleaning")
+          .select(
+            "id, title, category, priority, status, due_date, property_id, show_in_cleaning, created_at",
+          )
           .order("created_at", { ascending: false })
-          .limit(40);
-        const propertyId = typeof args.propertyId === "string" ? args.propertyId : null;
+          .order("id", { ascending: true })
+          .limit(PENDING_READ_LIMIT + 1);
         q = propertyId ? q.eq("property_id", propertyId) : q.in("property_id", ctx.propertyIds);
         if (args.situacao !== "todas") q = q.eq("status", String(args.situacao));
         if (typeof args.busca === "string" && args.busca.trim())
           q = q.ilike("title", `%${args.busca.trim()}%`);
-        const { data, error } = await q;
-        if (error) return fromDbError(error, "leitura", "as pendências");
-        return hitLimit(data, 40)
-          ? {
-              total: (data ?? []).length,
-              itens: data ?? [],
-              truncado: true,
-              aviso: TRUNCATION_NOTE,
-            }
-          : { total: (data ?? []).length, itens: data ?? [] };
+        if (typeof args.categoria === "string") q = q.eq("category", args.categoria);
+        if (typeof args.prioridade === "string") q = q.eq("priority", args.prioridade);
+        if (args.prazo === "vencidas") q = q.eq("status", "pending").lt("due_date", today);
+        else if (args.prazo === "sem_prazo") q = q.is("due_date", null);
+        else if (args.prazo === "com_prazo") q = q.not("due_date", "is", null);
+        if (prazoAte) q = q.lte("due_date", prazoAte);
+        const [res, props] = await Promise.all([
+          q,
+          db
+            .from("properties")
+            .select("id, name")
+            .in("id", propertyId ? [propertyId] : ctx.propertyIds)
+            .limit(500),
+        ]);
+        if (res.error) return fromDbError(res.error, "leitura", "as pendências");
+        const lidos = limitedRows(res.data as PendingRow[], PENDING_READ_LIMIT);
+        if (lidos.invalida)
+          return toolError("falha_leitura", "Não consegui ler as pendências agora.");
+        // Sem os nomes a lista continua útil (os ids estão lá); o que faltou é dito em `lacunas`.
+        const names = new Map<string, string>(
+          ((props.data ?? []) as PropRow[]).map((p) => [p.id, p.name ?? "(sem nome)"]),
+        );
+        const rows = sortPending(lidos.rows, today);
+        const inicio =
+          typeof args.a_partir_de === "number" && args.a_partir_de > 0
+            ? Math.floor(args.a_partir_de)
+            : 0;
+        const pagina = listPage(
+          rows.map((r) => pendingItem(r, names, today)),
+          inicio,
+        );
+        const contagem = pendingByProperty(rows, names, today);
+        return {
+          hoje: today,
+          total: lidos.cortado ? null : rows.length,
+          porImovel: contagem.slice(0, PENDING_PROPERTIES_MAX),
+          ...(contagem.length > PENDING_PROPERTIES_MAX
+            ? { imoveisForaDaContagem: contagem.length - PENDING_PROPERTIES_MAX }
+            : {}),
+          itens: pagina.items,
+          ...(pagina.next !== null ? { proximoInicio: pagina.next } : {}),
+          ...(lidos.cortado ? { truncado: true, aviso: PARTIAL_READ_NOTE } : {}),
+          ...(props.error ? { lacunas: ["não consegui ler os nomes dos imóveis"] } : {}),
+        };
       },
     },
 
@@ -1156,6 +1239,8 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           reservationId: args.reservationId,
         });
         if ("erro" in hit) return hit;
+        // H6 F3-01: a mesma trava da gravação, perguntada antes. Leitura que falha não recusa.
+        if ((await canMarkNoShow(ctx, hit.row.propertyId)) === "nao_pode") return noShowDenied();
 
         const action: AssistantAction = {
           kind: "no_show",
@@ -1494,7 +1579,10 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           aceitaFumar: { type: ["boolean", "null"] },
           estadiaMinima: { type: ["integer", "null"] },
           estadiaMaxima: { type: ["integer", "null"] },
-          antecedenciaDias: { type: ["integer", "null"] },
+          antecedenciaHoras: {
+            type: ["integer", "null"],
+            description: `Antecedência mínima para reservar, em HORAS (1 dia = 24). Valores aceitos: ${LEAD_TIME_HOURS.join(", ")}.`,
+          },
           janelaReservasDias: { type: ["integer", "null"] },
           publicado: { type: ["boolean", "null"], description: "true publica; false despublica." },
         },
@@ -1512,7 +1600,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           "aceitaFumar",
           "estadiaMinima",
           "estadiaMaxima",
-          "antecedenciaDias",
+          "antecedenciaHoras",
           "janelaReservasDias",
           "publicado",
         ],
@@ -1572,7 +1660,6 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
         const avRows: Array<[string, unknown, string]> = [
           ["default_min_nights", args.estadiaMinima, "Estadia mínima"],
           ["default_max_nights", args.estadiaMaxima, "Estadia máxima"],
-          ["booking_lead_time", args.antecedenciaDias, "Antecedência (dias)"],
           ["max_days_notice", args.janelaReservasDias, "Janela de reservas (dias)"],
         ];
         for (const [k, v, label] of avRows)
@@ -1580,6 +1667,17 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
             av[k] = num(v)!;
             preview.push({ label, value: String(num(v)) });
           }
+        // O Airbnb recebe a antecedência em HORAS; o cartão mostra o mesmo texto da tela do Dossiê.
+        const leadHours = num(args.antecedenciaHoras);
+        if (leadHours !== null) {
+          if (!(LEAD_TIME_HOURS as readonly number[]).includes(leadHours))
+            return toolError(
+              "dados_invalidos",
+              "O Airbnb só aceita antecedência mínima de 0 a 24 horas, ou de 2, 3 ou 7 dias.",
+            );
+          av["booking_lead_time"] = leadHours;
+          preview.push({ label: "Antecedência mínima", value: leadTimeLabel(leadHours) });
+        }
         if (Object.keys(av).length) patch["availability"] = av;
         if (typeof args.publicado === "boolean") {
           patch["published"] = args.publicado;
@@ -1606,6 +1704,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     ...buildWriteAssistantTools(ctx),
     ...buildImageAssistantTools(ctx),
     ...buildLookupAssistantTools(ctx),
+    ...buildWebPriceTools(ctx),
   ];
   // Fase 48: consultas que listam imóveis/proprietários e reservas devolvem dados pessoais mascarados ao modelo.
   return tools.map((t) => (PII_REDACTED_TOOLS.has(t.name) ? withPiiRedaction(t) : t));

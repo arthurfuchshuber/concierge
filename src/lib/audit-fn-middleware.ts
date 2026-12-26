@@ -12,7 +12,7 @@
  * Registra quem chamou, qual função, o que foi enviado, duração, resultado e
  * erro. Auditoria nunca derruba a operação — falhas de log são engolidas.
  */
-import { createMiddleware } from "@tanstack/react-start";
+import { createMiddleware, createServerOnlyFn } from "@tanstack/react-start";
 
 /** Funções que não podem ser auditadas (evita recursão infinita de logs). */
 const SKIP = new Set(["ingestTrail", "recordClientEvent", "listSystemEvents", "getSystemEventTimeline", "getAuditAnalytics", "listAuditTenants"]);
@@ -32,7 +32,7 @@ export function isReadCall(name: string): boolean {
 const actorCache = new Map<string, { id: string | null; email: string | null; until: number }>();
 
 // Verifies the bearer token signature before trusting its claims as the audit actor.
-async function subFromToken(token: string | null): Promise<{ id: string | null; email: string | null }> {
+const subFromToken = createServerOnlyFn(async function subFromToken(token: string | null): Promise<{ id: string | null; email: string | null }> {
   const raw = token?.replace(/^Bearer\s+/i, "").trim();
   if (!raw || raw.split(".").length !== 3) return { id: null, email: null };
   const hit = actorCache.get(raw);
@@ -48,7 +48,7 @@ async function subFromToken(token: string | null): Promise<{ id: string | null; 
   } catch {
     return { id: null, email: null };
   }
-}
+});
 
 export const auditServerCalls = createMiddleware({ type: "function" }).server(
   async (opts) => {
@@ -76,7 +76,7 @@ export const auditServerCalls = createMiddleware({ type: "function" }).server(
 );
 
 /** Catálogo da Fase 51 tem esta rotina? (import leve, só no servidor) */
-async function inActivityCatalog(name: string): Promise<boolean> {
+const inActivityCatalog = createServerOnlyFn(async function inActivityCatalog(name: string): Promise<boolean> {
   try {
     const { activityEntryFor } = await import("@/lib/activity-catalog");
     return !!activityEntryFor(name);
@@ -84,9 +84,9 @@ async function inActivityCatalog(name: string): Promise<boolean> {
     /* silent — the activity catalog is optional for the audit trail */
     return false;
   }
-}
+});
 
-async function activityBefore(name: string, payload: unknown): Promise<Record<string, unknown> | null> {
+const activityBefore = createServerOnlyFn(async function activityBefore(name: string, payload: unknown): Promise<Record<string, unknown> | null> {
   if (!(await inActivityCatalog(name))) return null;
   try {
     const { captureScreenBefore } = await import("@/lib/activity-log.server");
@@ -95,14 +95,14 @@ async function activityBefore(name: string, payload: unknown): Promise<Record<st
     /* silent — the before-state is optional context for the activity row */
     return null;
   }
-}
+});
 
 /**
  * REGISTRO DE ATIVIDADE DA EQUIPE (Fase 51): depois que a rotina DEU CERTO, agenda a linha de
  * `account_user_activities` em segundo plano (`runInBackground`), fora do caminho da resposta. Best-effort:
  * nenhuma falha aqui chega à tela.
  */
-async function scheduleActivity(name: string, payload: unknown, result: unknown, before: Record<string, unknown> | null): Promise<void> {
+const scheduleActivity = createServerOnlyFn(async function scheduleActivity(name: string, payload: unknown, result: unknown, before: Record<string, unknown> | null): Promise<void> {
   try {
     if (!(await inActivityCatalog(name))) return;
     const { getRequestHeader, getRequestIP } = await import("@tanstack/react-start/server");
@@ -128,11 +128,11 @@ async function scheduleActivity(name: string, payload: unknown, result: unknown,
     /* silent — activity log must not break the main server action */
     console.warn("[activity-log] falha ao agendar o registro", name, e instanceof Error ? e.message : String(e));
   }
-}
+});
 
 const nameCache = new Map<string, { name: string | null; until: number }>();
 
-async function record(
+const record = createServerOnlyFn(async function record(
   name: string,
   method: string,
   startedAt: number,
@@ -152,6 +152,7 @@ async function record(
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { logSystemEvent } = await import("@/lib/audit/events.server");
     const { describeServerCall, sanitizeArgs } = await import("@/lib/audit-fn-labels.server");
+    const { safeErrorText } = await import("@/lib/audit/safe-error");
     let actorLabel: string | null = actor.email;
     if (actor.id) {
       // Nome em cache por instância (10 min): agora a gravação é aguardada, então
@@ -192,7 +193,7 @@ async function record(
         duration_ms: Date.now() - startedAt,
         actor_email: actor.email,
         args: sanitizeArgs(payload),
-        error: error instanceof Error ? error.message.slice(0, 300) : error ? String(error).slice(0, 300) : null,
+        error: safeErrorText(error),
       },
       result: error ? "failure" : "success",
     });
@@ -200,4 +201,4 @@ async function record(
     /* silent — audit failure must not break main server action */
     console.warn("[audit-fn] falha ao gravar auditoria da server function", name, e instanceof Error ? e.message : String(e));
   }
-}
+});

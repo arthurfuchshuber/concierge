@@ -599,9 +599,36 @@ describe("Etapa 2.1B · D18–D19 — nova tentativa pelo laço existente (MAX_C
     expect(t.blocked_detail).toMatch(/text_unit_unverified/);
     expect(t.blocked_detail).toMatch(/unit_hash:[0-9a-f]{12}\b/);
     expect(t.blocked_detail).toMatch(/unit_repeat:2\b/); // a mesma forma voltou nas duas novas tentativas
+    // M7.5.35 C: duração por etapa de cada tentativa (só números), depois das marcas que já existiam
+    expect(t.blocked_detail).toMatch(/ms_t1=[A-Za-z0-9|]*T\d+, ms_t2=[A-Za-z0-9|]*T\d+, ms_t3=[A-Za-z0-9|]*T\d+$/);
     expect(t.blocked_detail).not.toMatch(/studio|Studio|205/);
     expect(d.store.only().result?.text ?? null).toBeNull();
     for (const req of seen.slice(1)) expect(systemOf(req)).not.toMatch(/Studio 205/);
+  });
+
+  it("M7.5.20) noite ocupada oferecida em todas as tentativas ⇒ o rastro guarda a data de CADA uma", async () => {
+    const night = (n: number) => (n === 1 ? "29" : "30");
+    const provider = fakeProvider((n) => okJson(v6({ reply: `Pode reservar a noite de ${night(n)}/12.` })));
+    const traces: GenerationTrace[] = [];
+    const d = turnDeps(provider, traces);
+    const calendar = {
+      status: "available",
+      propertyId: "p1",
+      today: "2026-12-24",
+      windowStart: "2026-12-24",
+      windowEnd: "2027-01-10",
+      occupiedRanges: [{ checkin: "2026-12-29", checkout: "2027-01-03", status: "confirmed" }],
+      sameDayTurnovers: [],
+      stay: null,
+      mentionedDates: [],
+    };
+    const base = baseCtx();
+    const context = { ...base, guest: { ...base.guest, calendar } };
+    const ports = d.ports as unknown as (...a: unknown[]) => Record<string, unknown>;
+    d.ports = ((...a: unknown[]) => ({ ...ports(...a), loadContext: async () => context })) as unknown as TurnGenerateDeps["ports"];
+    await generateGuestAiTurn(REQ, d);
+    expect(traces[0]!.final_kind).toBe("refused");
+    expect(traces[0]!.blocked_detail).toMatch(/noite_colidida:t1=2026-12-29, noite_colidida:t2=2026-12-30, noite_colidida:t3=2026-12-30/);
   });
 });
 

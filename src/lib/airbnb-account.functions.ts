@@ -399,7 +399,17 @@ export const runDisconnectAirbnbAccount = createServerOnlyFn(async (data: Return
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
     assertAccountOwner(context.userId, accountId);
     const { disconnect } = await import("@/lib/airbnb-accounts.server");
-    return disconnect(admin, accountId, data.channelId);
+    const result = await disconnect(admin, accountId, data.channelId);
+    // M5.2: as gravações deste arquivo usam o cliente de serviço, que a trilha automática do banco ignora; o autor é
+    // registrado aqui, sem dado da conta conectada.
+    await (await import("@/lib/audit-log.server")).writeAuditLog("airbnb-account", {
+      action: "airbnb.account_disconnected",
+      user_id: context.userId,
+      table_name: "airbnb_accounts",
+      record_id: null,
+      metadata: { account_owner_id: accountId },
+    });
+    return result;
   });
 
 
@@ -644,6 +654,13 @@ export const runImportAirbnbListings = createServerOnlyFn(async (data: ReturnTyp
       try {
         const r = await createFromListing(admin, accountId, l, ownerOf.get(l.listingId) as string);
         imported += 1;
+        await (await import("@/lib/audit-log.server")).writeAuditLog("airbnb-account", {
+          action: "airbnb.listing_imported",
+          user_id: context.userId,
+          table_name: "properties",
+          record_id: r.propertyId,
+          metadata: { listing_id: l.listingId, account_owner_id: accountId },
+        });
         await (await import("@/lib/channex-full-connect.server")).setFullConnectConductor(r.propertyId, context.userId).catch(() => { /* silent — full connect conductor assignment is best-effort audit marker */ });
         pending.push(...r.pending);
       } catch (e) {
@@ -826,6 +843,13 @@ export const runSetPropertySyncDismissed = createServerOnlyFn(async (data: Retur
       .eq("id", data.propertyId)
       .eq("owner_id", accountId);
     if (error) throw new Error(error.message);
+    await (await import("@/lib/audit-log.server")).writeAuditLog("airbnb-account", {
+      action: "airbnb.sync_notice_changed",
+      user_id: context.userId,
+      table_name: "properties",
+      record_id: data.propertyId,
+      metadata: { dismissed: data.dismissed },
+    });
     return { ok: true as const };
   });
 
@@ -849,6 +873,13 @@ export const runSyncExistingProperty = createServerOnlyFn(async (data: ReturnTyp
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
     const r = await linkExisting(admin, accountId, data.propertyId, data.listingId);
     await (await import("@/lib/channex-full-connect.server")).setFullConnectConductor(data.propertyId, context.userId).catch(() => { /* silent — full connect conductor assignment is best-effort audit marker */ });
+    await (await import("@/lib/audit-log.server")).writeAuditLog("airbnb-account", {
+      action: "airbnb.listing_linked",
+      user_id: context.userId,
+      table_name: "properties",
+      record_id: data.propertyId,
+      metadata: { listing_id: data.listingId, account_owner_id: accountId },
+    });
     return { ok: true as const, title: r.title, pending: r.pending, channexPropertyId: r.channexPropertyId };
   });
 
@@ -888,6 +919,13 @@ export const runSyncAirbnbPair = createServerOnlyFn(async (data: ReturnType<type
       await enforce(context.userId, "stakeholders.vinculo-imovel", { propertyId: data.propertyId });
       const r = await linkExisting(admin, accountId, data.propertyId, data.listingId);
       await (await import("@/lib/channex-full-connect.server")).setFullConnectConductor(data.propertyId, context.userId).catch(() => { /* silent — full connect conductor assignment is best-effort audit marker */ });
+      await (await import("@/lib/audit-log.server")).writeAuditLog("airbnb-account", {
+        action: "airbnb.listing_linked",
+        user_id: context.userId,
+        table_name: "properties",
+        record_id: data.propertyId,
+        metadata: { listing_id: data.listingId, account_owner_id: accountId },
+      });
       return {
         kind: "linked" as const,
         propertyId: data.propertyId,
@@ -910,6 +948,13 @@ export const runSyncAirbnbPair = createServerOnlyFn(async (data: ReturnType<type
     if (listing.imported) throw new Error("Este anúncio já está ligado a outro imóvel.");
     const r = await createFromListing(admin, accountId, listing, data.ownerId as string);
     await (await import("@/lib/channex-full-connect.server")).setFullConnectConductor(r.propertyId, context.userId).catch(() => { /* silent — full connect conductor assignment is best-effort audit marker */ });
+    await (await import("@/lib/audit-log.server")).writeAuditLog("airbnb-account", {
+      action: "airbnb.listing_imported",
+      user_id: context.userId,
+      table_name: "properties",
+      record_id: r.propertyId,
+      metadata: { listing_id: data.listingId, account_owner_id: accountId },
+    });
     return {
       kind: "created" as const,
       propertyId: r.propertyId,
@@ -954,6 +999,13 @@ export const runSetAirbnbListingActive = createServerOnlyFn(async (data: ReturnT
         .update({ sync_paused_at: new Date().toISOString(), paused_reason: "manual" } as never)
         .eq("property_id", data.propertyId);
       if (error) throw new Error(error.message);
+      await (await import("@/lib/audit-log.server")).writeAuditLog("airbnb-account", {
+        action: "airbnb.listing_paused",
+        user_id: context.userId,
+        table_name: "properties",
+        record_id: data.propertyId,
+        metadata: { account_owner_id: accountId },
+      });
       return { ok: true, chatPending: false };
     }
     // Reativa lendo o anúncio de novo; só limpa a pausa se a leitura funcionou.
@@ -965,6 +1017,13 @@ export const runSetAirbnbListingActive = createServerOnlyFn(async (data: ReturnT
       ownerId: accountId,
     });
     const chat = await enableChat(admin, data.propertyId);
+    await (await import("@/lib/audit-log.server")).writeAuditLog("airbnb-account", {
+      action: "airbnb.listing_reactivated",
+      user_id: context.userId,
+      table_name: "properties",
+      record_id: data.propertyId,
+      metadata: { account_owner_id: accountId, chat_pending: !chat.ok },
+    });
     return { ok: true, chatPending: !chat.ok };
   });
 
@@ -1027,6 +1086,13 @@ export const runRefreshListingFromAirbnb = createServerOnlyFn(async (data: Retur
       channelId: String(row.channex_channel_id),
       propertyId: data.propertyId,
       ownerId: accountId,
+    });
+    await (await import("@/lib/audit-log.server")).writeAuditLog("airbnb-account", {
+      action: "airbnb.listing_refreshed",
+      user_id: context.userId,
+      table_name: "properties",
+      record_id: data.propertyId,
+      metadata: { account_owner_id: accountId },
     });
     return { ok: true as const, title: r.title, facts: r.facts };
   });

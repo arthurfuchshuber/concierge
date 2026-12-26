@@ -5,6 +5,7 @@
  * Estes tipos são o vocabulário entre Orchestrator, contexto, Gateway (F2-A), validação e
  * (na B3) o shadow. Nenhum deles carrega credenciais nem texto de resposta para persistência.
  */
+import type { StayClaim } from "@/lib/guest-ai/validation/stay-claims";
 import { MODEL_RESERVA, MODEL_TITULAR } from "@/lib/ai-core/catalog";
 import type { VisualDiagnosis } from "../vision/analyzer";
 import type { LlmErrorCode, LlmTelemetry, ReasoningEffort } from "@/lib/guest-ai/llm/contracts";
@@ -127,6 +128,16 @@ export interface ModelDecision {
    * possíveis como botões; a equipe toca uma e a IA responde ao hóspede. Opcional da v6; malformado ⇒ `null`.
    */
   factCheck?: FactCheckSignal | null;
+  /**
+   * M7.5.17 (etapa C): mensagens que estavam sem resposta por falha da IA e que esta resposta atende (`hist:guest:hN`).
+   * Só existe no turno cujo prompt a pediu.
+   */
+  answeredPending?: string[];
+  /**
+   * M7.5.20 (parte 2): o que a resposta diz sobre as noites deste imóvel, para o código conferir no calendário. Só existe
+   * na nova tentativa cujo prompt a pediu; `null` = ausente ou inválida, e aí nada é isentado.
+   */
+  stayClaims?: StayClaim[] | null;
   /**
    * Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026), SÓ com a chave `GUEST_AI_UNIT_REFS_V7` ligada: referências às
    * unidades citadas na resposta (marcadores `[[unidade:rN]]` e `[[link:rN]]`). O sistema renderiza nome e link
@@ -316,6 +327,11 @@ export interface CredentialDecision {
   items: CredentialItem[];
   /** Procedimento de acesso do cadastro: recurso independente, com autorização própria. */
   includeAccessInstructions: boolean;
+  /**
+   * M7.1-CREDS-01: trechos literais da resposta que se sustentam sem a entrega. Se a credencial faltar no envio, só
+   * eles seguem (`partial-reply.ts`). Ausente ou vazio = nada declarado.
+   */
+  independentParts?: string[];
 }
 
 export function decisionSignals(d: ModelDecision): DecisionSignals {

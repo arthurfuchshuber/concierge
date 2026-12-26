@@ -728,7 +728,19 @@ export async function handleChannexMessage(payload: unknown, opts: { arrivedAtIs
   });
 
   // Chave desligada ou humano no controle → só registra (a equipe já foi avisada acima).
-  if (humanInControl) return;
+  if (humanInControl) {
+    // M7.5.38: quem calou a IA foi a fala da equipe (não a chave do anúncio) ⇒ ela ainda lê entrada e saída, em silêncio.
+    if (listing.airbnb_ai_enabled && aiPaused) {
+      const { readGuestFactsInSilence } = await import("@/lib/guest-silent-facts.server");
+      await readGuestFactsInSilence(admin, {
+        surface: "airbnb",
+        conversationId: convId,
+        messageId: (guestMsg as { id?: string } | null)?.id,
+        expectedOwnerId: listing.owner_id,
+      });
+    }
+    return;
+  }
 
   if (!prop) return;
 
@@ -835,6 +847,7 @@ export function airbnbTurnPayload(p: AirbnbAiTurn): Record<string, string | null
     guestMessageId: p.guestMessageId,
     guestCreatedAt: p.guestCreatedAt,
     notifiedUserIds: p.notifiedUserIds?.length ? p.notifiedUserIds.join(",") : null,
+    ...(p.credentialResumeOf ? { credentialResumeOf: p.credentialResumeOf } : {}),
   };
 }
 
@@ -865,6 +878,8 @@ export function parseAirbnbTurnPayload(body: unknown): AirbnbAiTurn | null {
   const notified = parseNotifiedUserIds(b["notifiedUserIds"]);
   const lotId = str("lotId");
   if (lotId !== null && !UUID_RE.test(lotId)) return null;
+  const credentialResumeOf = str("credentialResumeOf");
+  if (credentialResumeOf !== null && !UUID_RE.test(credentialResumeOf)) return null;
   return {
     ...(lotId ? { lotId } : {}),
     ...(str("lateWebhook") === "1" ? { lateWebhook: true } : {}),
@@ -878,6 +893,7 @@ export function parseAirbnbTurnPayload(body: unknown): AirbnbAiTurn | null {
     guestMessageId,
     guestCreatedAt: str("guestCreatedAt"),
     ...(notified.length ? { notifiedUserIds: notified } : {}),
+    ...(credentialResumeOf ? { credentialResumeOf } : {}),
   };
 }
 
@@ -901,6 +917,8 @@ export interface AirbnbAiTurn {
   lotId?: string | null;
   /** M7.5.18 PR 2: S2 — a mensagem-gatilho demorou mais de 8 s para chegar pelo webhook. */
   lateWebhook?: boolean;
+  /** M7.1-CREDS-04 (etapa B): mensagem de origem da pendência; a reserva é conferida no banco antes de valer. */
+  credentialResumeOf?: string;
 }
 
 /**
@@ -936,37 +954,6 @@ async function waitForBookingLink(admin: any, convId: string, threadId: string, 
   } catch (e) {
     console.error("[channex-messages] espera da reserva falhou; seguindo", e);
     return "timeout";
-  }
-}
-
-/** M7.5.7.2 A3: rastro do pedido formal deste turno (só INSERT; nunca lança nem muda a decisão). */
-async function auditFormalChange(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  admin: any,
-  p: AirbnbAiTurn,
-  ai: import("@/lib/guest-ai/slot.server").GuestAiReply | null,
-  o: {
-    barred: boolean;
-    plan: import("@/lib/handoff-alert").HandoffAlertPlan | null;
-    push: import("@/lib/audit/formal-change-handoff").PushAttempt;
-  },
-): Promise<void> {
-  if (!ai?.formalChange) return;
-  try {
-    const { auditFormalChangeTurn } = await import("@/lib/audit/formal-change-handoff.server");
-    await auditFormalChangeTurn(admin, {
-      channel: "airbnb",
-      tenantId: p.ownerId,
-      propertyId: p.propertyId,
-      conversationId: p.convId,
-      messageId: p.guestMessageId,
-      reply: ai,
-      barred: o.barred,
-      plan: o.plan,
-      push: o.push,
-    });
-  } catch (e) {
-    console.warn("[a3-audit] falhou chamada", e instanceof Error ? e.name : "erro");
   }
 }
 
@@ -1052,6 +1039,28 @@ async function dispatchNextLotTurn(admin: any, p: AirbnbAiTurn): Promise<void> {
   }
 }
 
+/** Leva a conversa à fila da equipe e avisa por push, com um alerta por problema aberto. */
+async function alertAirbnbHandoff(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  admin: any,
+  p: AirbnbAiTurn,
+  reason: string,
+  urgency: string | null,
+) {
+  const { alertTeam } = await import("@/lib/guest-turn-handoff.server");
+  return alertTeam(admin, {
+    conversationId: p.convId,
+    property: { id: p.propertyId, name: p.propertyName },
+    reason,
+    urgency,
+    guestMessage: p.guestContent,
+    guest: async () => ({ name: p.guestName, checkinDate: null }),
+    notifiedUserIds: p.notifiedUserIds,
+    keepAssigned: true,
+    pushFailureLog: "[channex-messages] push de handoff falhou",
+  });
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean; lot?: { attemptId: string; epoch: number } } = {}): Promise<"done" | "fenced"> {
   const startedAt = Date.now();
@@ -1063,6 +1072,8 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     if (lot && lotMod) await lotMod.lotCalls.abort(admin, lot.attemptId, lot.epoch, true);
   };
   const guestRow = { id: p.guestMessageId, created_at: p.guestCreatedAt };
+  const records = await import("@/lib/guest-turn-records.server");
+  const origin = { channel: "airbnb" as const, tenantId: p.ownerId, propertyId: p.propertyId, conversationId: p.convId, messageId: p.guestMessageId };
   // ─── MENSAGEM QUE CHEGA ANTES DA RESERVA (17/11/2026, caso Simone; antes, Karen): na reserva instantânea a
   // mensagem do hóspede chega 20–35 s antes do booking. Sem consulta (inquiry) e sem reserva ligada, a conversa só
   // pode ser de uma reserva a caminho: no turno longo, espera o vínculo (até `BOOKING_LINK_WAIT_MS`) antes de gerar,
@@ -1075,6 +1086,11 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
   // ─── IA de atendimento: ponto de extensão (sem implementação instalada).
   // Sem IA, a conversa vai para a fila humana e a equipe é avisada por push.
   const { requestGuestAiReply, NO_AI_HANDOFF_REASON } = await import("@/lib/guest-ai/slot.server");
+  const resume = p.credentialResumeOf
+    ? await (await import("@/lib/credential-resume.server")).readCredentialResume(admin, {
+        originMessageId: p.credentialResumeOf, conversationId: p.convId, anchorMessageId: p.guestMessageId,
+      })
+    : null;
   const ai = await requestGuestAiReply({
     surface: "airbnb",
     conversationId: p.convId,
@@ -1082,10 +1098,12 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     // Dono do anúncio resolvido com certeza por `resolveListing`.
     expectedOwnerId: p.ownerId,
     longTurn: opts.longTurn === true,
+    ...(resume ? { credentialsReturned: resume.types } : {}),
   });
   // ─── BARREIRA PRÉ-ENVIO (14/11/2026, caso Jayr): a geração demora segundos; humano, equipe ou hóspede podem ter
   // falado nesse intervalo. Vale ANTES de mexer na conversa e de novo imediatamente antes de entregar.
   const { evaluateSendBarrier, readSendBarrierState, HUMAN_BARRIER_REASONS } = await import("@/lib/guest-ai/send-barrier");
+  const { UNKNOWN_STATE_REASON } = await import("@/lib/guide-send-barrier.server");
   const checkBarrier = async () => {
     const state = await readSendBarrierState(admin, p.convId, guestRow.id && guestRow.created_at ? { id: guestRow.id, created_at: guestRow.created_at } : null, async (row) => {
       const { resolvePause } = await import("@/lib/chat/pause");
@@ -1095,6 +1113,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       triggerId: guestRow.id ?? "",
       triggerCreatedAt: guestRow.created_at,
       ...state,
+      ownRepliesUntil: resume?.since ?? null,
     });
   };
   const barrier = await checkBarrier();
@@ -1102,7 +1121,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     // Há (ou houve) um humano na conversa: nada de resposta, nenhuma troca de status/pausa e nenhum push duplicado.
     console.log("[channex-messages] resposta da IA descartada: humano na conversa", barrier.reason, p.convId);
     // M7.5.7.2 A3: pedido formal barrado por humano também deixa rastro (antes do retorno; nunca lança)
-    await auditFormalChange(admin, p, ai, { barred: true, plan: null, push: { kind: "not_attempted" } });
+    await records.recordFormalChange(admin, origin, ai, { barred: true, plan: null, push: { kind: "not_attempted" } });
     await abortLot();
     return "done";
   }
@@ -1110,35 +1129,13 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
   const handoffTriggered = unknownState ? true : ai ? ai.handoff : true;
   if (handoffTriggered) {
     const reason = unknownState
-      ? "Não foi possível confirmar quem está atendendo — responder ao hóspede."
+      ? UNKNOWN_STATE_REASON
       : ai?.handoffReason ?? NO_AI_HANDOFF_REASON;
     const urgency = unknownState ? "normal" : ai?.handoffUrgency ?? null;
-    // Um alerta por problema aberto (M7.1 Guest F3): mesmo problema ainda aguardando a equipe ⇒ só atualiza;
-    // problema diferente ou urgência maior ⇒ avisa. Nunca rebaixa uma conversa que um atendente acabou de assumir.
-    const { applyHandoffAlert } = await import("@/lib/handoff-alert");
-    const plan = await applyHandoffAlert(admin, { conversationId: p.convId, reason, urgency, excludeAssigned: true });
-    let pushAttempt: import("@/lib/audit/formal-change-handoff").PushAttempt = { kind: "not_attempted" };
-    if (plan.push) try {
-      const { getPropertyNotifiableUsers, sendHandoffPush } = await import("@/lib/handoff.server");
-      // Fase 57: transferência ⇒ TODA a equipe, menos quem já recebeu o push desta mesma mensagem na chegada.
-      const { handoffPushRecipients } = await import("@/lib/push-lifecycle");
-      const userIds = handoffPushRecipients(await getPropertyNotifiableUsers(admin, p.propertyId), p.notifiedUserIds);
-      const sent = await sendHandoffPush(admin, {
-        userIds,
-        conversationId: p.convId,
-        propertyName: p.propertyName,
-        guestName: p.guestName,
-        guestMessage: p.guestContent,
-        checkinDate: null,
-        reason,
-        urgency: plan.urgency,
-      });
-      pushAttempt = { kind: "sent", sent: sent?.sent ?? 0, failed: sent?.failed ?? 0 };
-    } catch (e) {
-      pushAttempt = { kind: "threw" };
-      console.error("[channex-messages] push de handoff falhou", e);
-    }
-    await auditFormalChange(admin, p, ai, { barred: false, plan, push: pushAttempt });
+    const { plan, pushAttempt } = await alertAirbnbHandoff(admin, p, reason, urgency);
+    await records.recordFormalChange(admin, origin, ai, { barred: false, plan, push: pushAttempt });
+    // Turno superado: a pergunta sem resposta é registrada (o mais novo a dá); problema e credencial, não: outro responde
+    await records.recordTransfer(admin, origin, ai, plan, { replyPending: !unknownState, subject: !barrier.abort });
   }
   if (barrier.abort) {
     await abortLot();
@@ -1175,6 +1172,11 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     if (last.abort) {
       console.log("[channex-messages] resposta da IA descartada na última conferência", last.reason, p.convId);
       await abortLot();
+      // Sem saber quem atende, a IA não fala; a equipe assume a pergunta (uma vez só por turno).
+      if (last.reason === "unknown_state" && !handoffTriggered)
+        await alertAirbnbHandoff(admin, p, UNKNOWN_STATE_REASON, "normal").catch((e: unknown) =>
+          console.error("[channex-messages] aviso à equipe falhou", p.convId, UNKNOWN_STATE_REASON, e),
+        );
       return "done";
     }
     // M7.5.18 PR 2: PONTO SEM RETORNO. A intenção de envio nasce na outbox na MESMA transação em que a tentativa vira
@@ -1196,6 +1198,9 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       text: finalReply,
       senderType: "ai",
     });
+    // M7.1-CREDS-04 (etapa B): só o envio confirmado conta como entrega
+    if (delivered.ok) await records.recordDeliveredCredentials(admin, origin, ai);
+    if (delivered.ok && !handoffTriggered) await records.closeAnsweredReply(admin, origin, ai, guestRow);
     if (lot && lotMod && outboxId) {
       const outcome = lotMod.outboxResultFor(delivered);
       const resolved = await lotMod.lotCalls.resolveConfirmed(admin, outboxId, outcome, delivered.externalId ?? null);

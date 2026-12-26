@@ -91,7 +91,7 @@ describe("B2.1 · composer — estrutura e hierarquia", () => {
     }
   });
   it("contextos diferentes, mesmo canal ⇒ MESMO system (os dados ficam fora dele)", () => {
-    const other = prompt(compose({ property: { id: "p9", tenantId: "t9", name: "Outro imóvel", timezone: "Europe/Lisbon", listingFacts: null, dossierKnowledge: null }, phase: "in_stay" }));
+    const other = prompt(compose({ property: { id: "p9", tenantId: "t9", name: "Outro imóvel", timezone: "Europe/Lisbon", listingFacts: null }, phase: "in_stay" }));
     expect(other.prompt.system).toBe(r.prompt.system);
     expect(other.prompt.messages[0]!.content).not.toBe(user);
   });
@@ -178,14 +178,13 @@ describe("B2.1 · composer — dados proibidos nunca entram", () => {
       name: "Flat",
       timezone: "America/Sao_Paulo",
       listingFacts: { name: "Flat", city: "SP", state: "SP", country: "BR", shortDescription: "x", address: "Rua Secreta 123", normalized: null, syncedAt: null },
-      dossierKnowledge: { items: [{ id: "f:telefone_do_anfitriao", label: "Telefone", value: "+55 11 97777-6666", audience: "G" as const, note: null }], manuals: [], withheldByPolicy: 0 },
     },
   };
   const r = prompt(compose(ctxFull));
   const all = r.prompt.system + r.prompt.messages.map((m) => m.content).join("");
 
   it("sem sessão/telefone do interlocutor, endereço, Dossiê nem ids internos de imóvel/conta/reserva", () => {
-    for (const forbidden of ["5511988887777", "wa:", "Rua Secreta", "97777-6666", "telefone_do_anfitriao", "tenantId", '"p1"', '"t1"', '"r1"']) {
+    for (const forbidden of ["5511988887777", "wa:", "Rua Secreta", "tenantId", '"p1"', '"t1"', '"r1"']) {
       expect(all, forbidden).not.toContain(forbidden);
     }
   });
@@ -199,7 +198,7 @@ describe("B2.1 · composer — dados proibidos nunca entram", () => {
       { role: "assistant", sender_type: "human", content: "A senha é SEGREDO-4321" },
       { attachment_type: "audio", attachment_transcript: "o código SEGREDO-9999 não funciona", content: "" },
     ]);
-    const out = prompt(compose({ property: { ...ctxFull.property, name: "Flat SEGREDO-1", listingFacts: null, dossierKnowledge: null }, conflicts: ["x SEGREDO-7"] }, h));
+    const out = prompt(compose({ property: { ...ctxFull.property, name: "Flat SEGREDO-1", listingFacts: null }, conflicts: ["x SEGREDO-7"] }, h));
     const text = out.prompt.messages[0]!.content;
     expect(text).not.toMatch(/SEGREDO-\d/);
     expect(text.match(/\[removido\]/g)?.length).toBe(4);

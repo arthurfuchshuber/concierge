@@ -54,7 +54,6 @@ const ctx = (surface: "guide_chat" | "airbnb" | "whatsapp" = "guide_chat") =>
       name: "Flat",
       timezone: "America/Sao_Paulo",
       listingFacts: null,
-      dossierKnowledge: null,
     },
   });
 const block = (user: string, tag: string) => {
@@ -454,7 +453,8 @@ describe("formatação por canal", () => {
       path.resolve(__dirname, "..", "turn", "generate.server.ts"),
       "utf8",
     );
-    expect(src).toMatch(/text: formatForChannel\(\s*extra\.greetedRecently \|\| extra\.pendingGreeting \? stripOpeningGreeting\(stripRoboticAck\(outcome\.text\)\) : stripRoboticAck\(outcome\.text\),\s*extra\.surface,/);
+    expect(src).toMatch(/const shape = \(text: string\) =>\s*formatForChannel\(extra\.greetedRecently \|\| extra\.pendingGreeting \? stripOpeningGreeting\(stripRoboticAck\(text\)\) : stripRoboticAck\(text\), extra\.surface\)/);
+    expect(src).toMatch(/text: shape\(outcome\.text\),/);
   });
 });
 
