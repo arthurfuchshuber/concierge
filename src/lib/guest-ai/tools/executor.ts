@@ -21,10 +21,14 @@ import {
   type GuestToolContext,
   type MapsHttp,
   type PortfolioEvidence,
+  type ToolRecordExtras,
   type ToolErrorCode,
   type ToolResult,
 } from "./contracts";
 import { getGuestTool } from "./registry";
+
+/** Teto dos argumentos guardados no registro da consulta. */
+export const TOOL_ARGS_RECORD_CHARS = 400;
 
 export interface ToolCallOutcome {
   callId: string;
@@ -33,6 +37,10 @@ export interface ToolCallOutcome {
   error: ToolErrorCode | null;
   /** JSON do resultado devolvido ao modelo (mensagem `tool`). */
   content: string;
+  /** Argumentos pedidos pelo modelo (texto cortado), para o registro da consulta. */
+  args: string;
+  /** Endereços das fontes (sem consulta nem fragmento), só para o registro: nunca vão ao modelo. */
+  sources?: string[];
   latencyMs: number;
   /**
    * Etapa 2.1B: evidência de unidades extraída do PRÓPRIO `content` (o que o modelo recebe), só para
@@ -142,7 +150,20 @@ async function runOne(
   const now = deps.now ?? (() => performance.now());
   const schedule = deps.schedule ?? defaultSchedule;
   const started = now();
-  const done = (result: ToolResult): ToolCallOutcome => {
+  const done = (rawResult: ToolResult): ToolCallOutcome => {
+    // M7.5.36 2A: o que é só do registro sai do retorno antes de serializar para o modelo
+    let inResult: ToolResult = rawResult;
+    let sources: string[] | undefined;
+    if (rawResult.ok && "registro" in rawResult) {
+      const { registro, ...rest } = rawResult as { registro?: ToolRecordExtras } & { ok: true; [k: string]: unknown };
+      sources = registro?.enderecos ? [...registro.enderecos] : undefined;
+      inResult = rest as ToolResult;
+    }
+    // M7.5.36 2A: a busca que não rodou diz o próprio estado (recusada ou falhou); nunca vale como "nada encontrado"
+    const result: ToolResult =
+      !inResult.ok && call.name === "search_web" && !inResult.estado
+        ? { ...inResult, estado: inResult.erro === "argumentos_invalidos" ? "recusada" : "falhou" }
+        : inResult;
     const content = serializeToolResult(result);
     const out: ToolCallOutcome = {
       callId: call.id,
@@ -150,6 +171,8 @@ async function runOne(
       ok: result.ok,
       error: result.ok ? null : (result as { erro: ToolErrorCode }).erro,
       content,
+      args: (call.arguments ?? "").slice(0, TOOL_ARGS_RECORD_CHARS),
+      ...(sources && sources.length ? { sources } : {}),
       latencyMs: Math.max(0, Math.round(now() - started)),
     };
     const evidence = portfolioEvidenceFrom(call.id, call.name, content, ctx);
@@ -223,6 +246,7 @@ export async function executeToolCalls(
           ok: false,
           error: "limite_atingido",
           content: JSON.stringify(errorResult("limite_atingido")),
+          args: (c.arguments ?? "").slice(0, TOOL_ARGS_RECORD_CHARS),
           latencyMs: 0,
         });
       return runOne(c, ctx, deps).catch((): ToolCallOutcome => ({
@@ -231,6 +255,7 @@ export async function executeToolCalls(
         ok: false,
         error: "indisponivel",
         content: JSON.stringify(errorResult("indisponivel")),
+        args: (c.arguments ?? "").slice(0, TOOL_ARGS_RECORD_CHARS),
         latencyMs: 0,
       }));
     }),

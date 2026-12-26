@@ -235,6 +235,8 @@ describe("composição: recomendações fora do Dossiê, distância por trajeto,
     if (r.kind !== "prompt") throw new Error(r.kind);
     const ev = block(r.prompt.messages[0]!.content, CITY_EVENTS_TAG);
     expect(ev.status).toBe("disponivel");
+    // M7.5.36 2A: item da rotina semanal entra como indício, com a fonte dita, nunca como fato confirmado
+    expect(ev).toMatchObject({ natureza: "indicio", fonte: "curadoria_semanal_da_cidade" });
     expect(ev.itens[0]).toEqual({
       id: `evt:${cityNewsItemId(ITEMS[0]!)}`,
       titulo: "Festival de Jazz",
