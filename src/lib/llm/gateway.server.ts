@@ -416,6 +416,8 @@ export interface AgentRouterInput {
   contextTokens: number;
   /** O que já era conhecido antes das ferramentas (mensagem + contexto), só para a prova de dependência. */
   initialContext: string;
+  /** Base elástica (`ai-core/elasticity.ts`): o próprio modelo decide quando passar ao outro. */
+  modelDecides?: boolean;
   /** Padrão: o circuito compartilhado da instância. */
   breaker?: CircuitBreaker;
   /** Rota inicial, assim que decidida (antes de qualquer chamada), e cada decisão do turno. */
@@ -1116,6 +1118,7 @@ async function runAgentCore(params: AgentParams): Promise<AgentRun> {
               breaker: r.breaker ?? sharedBreaker,
               initialContext: r.initialContext,
               contextTokens: r.contextTokens,
+              ...(r.modelDecides ? { modelDecides: true } : {}),
               onDecision: (decision: RouteDecision) => r.onRoute?.({ kind: "decision", decision }),
             },
           }
