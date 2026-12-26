@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T18:51:31.090Z";
+export const GENERATED_AT = "2026-12-26T18:51:32.042Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2821,6 +2821,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/ops/policy.ts",
     "audience": [],
     "content_hash": "8dc58d6ed67a9ef8557b2a7ddf46f3a4"
+  },
+  {
+    "doc_key": "rule:departureConfirmed",
+    "kind": "rule",
+    "title": "Regra — departureConfirmed",
+    "content": "A segunda leitura viu a MESMA saída que a primeira (mesmo marco, ou mesmo dia e horário previstos), apoiada na mesma\nfala? Precisa haver uma mensagem do turno atual citada pelas duas em que os dois trechos existam. O recorte do trecho\npode ser diferente.",
+    "source_path": "src/lib/guest-ai/ops/executor.server.ts",
+    "audience": [],
+    "content_hash": "3e19ce3325588ad157ec60e1e83c8863"
   },
   {
     "doc_key": "rule:derivedMessageId",

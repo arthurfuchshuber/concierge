@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
-import { runOps, type DepartureSignals, type OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
+import { departureConfirmed, opsHistoryEntries, runOps, type DepartureSignals, type OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
 import type { GuestEta, HospitalityMilestoneKind } from "@/lib/guest-ai/orchestrator/contracts";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { readGuestFacts, type SilentPorts } from "@/lib/guest-silent-facts.server";
@@ -44,6 +44,7 @@ const STATE: OpsState = {
 const REF = "hist:guest:m1";
 const marco = (kind: HospitalityMilestoneKind) => ({ kind, evidence: [REF] });
 const LEFT: DepartureSignals = { hospitalityMilestone: marco("checkout_confirmed"), guestEtas: [] };
+/** A segunda leitura cita o texto inteiro por padrão; `quote` e `evidence` mudam o apoio dela. */
 const NOTHING: DepartureSignals = { hospitalityMilestone: null, guestEtas: [] };
 const eta = (quote: string, time: string): GuestEta => ({ card: "checkout", date: "2026-11-13", time, evidence: [REF], quote });
 
@@ -61,7 +62,7 @@ async function run(
 ) {
   const applied: string[] = [];
   const codes: unknown[] = [];
-  const reread = vi.fn(async () => second as DepartureSignals | null);
+  const reread = vi.fn(async () => (second && second !== "padrao" ? { milestoneQuote: text, ...second } : null));
   await runOps(
     {
       turn: TURN,
@@ -122,6 +123,40 @@ describe("saída no dia", () => {
   });
 });
 
+describe("a segunda leitura se apoia na mesma fala", () => {
+  const text = SAIRAM[0]!;
+  it("recorte diferente da mesma mensagem libera", async () => {
+    expect((await run(text, { ...LEFT, milestoneQuote: "Já saímos" })).applied).toEqual(["checkout_done"]);
+  });
+  it.each([
+    ["outra mensagem", { evidence: ["hist:guest:m0"], milestoneQuote: "Já saímos" }],
+    ["trecho que não está na mensagem", { evidence: [REF], milestoneQuote: "Fizemos o check-out" }],
+    ["sem trecho", { evidence: [REF], milestoneQuote: null }],
+  ])("%s: não libera", async (_n, { evidence, milestoneQuote }) => {
+    const second = { hospitalityMilestone: { kind: "checkout_confirmed" as const, evidence }, milestoneQuote, guestEtas: [] };
+    expect((await run(text, second)).applied).toEqual([]);
+  });
+  it("duas mensagens citadas pelas duas leituras, cada trecho numa delas: não libera", () => {
+    const entry = (id: string, text: string) => ({ ...historyOf(text).entries[0]!, ref: `hist:guest:${id}`, messageId: id });
+    const h = opsHistoryEntries({ status: "available", entries: [entry("m1", "Já saímos"), entry("m2", "Obrigada por tudo")] } as never);
+    const cite = (milestoneQuote: string, ...ids: string[]) => ({
+      hospitalityMilestone: { kind: "checkout_confirmed" as const, evidence: ids.map((i) => `hist:guest:${i}`) },
+      milestoneQuote,
+      guestEtas: [],
+    });
+    const first = cite("Já saímos", "m1", "m2");
+    const turn = { history: h, sinceMessageId: "m1" };
+    expect(departureConfirmed("checkout_done", first, cite("Obrigada por tudo", "m1", "m2"), turn)).toBe(false);
+    expect(departureConfirmed("checkout_done", first, cite("saímos", "m1", "m2"), turn)).toBe(true);
+    // a equipe respondeu no meio: a fala anterior já não é do turno atual
+    const team = { ...h[0]!, ref: "hist:team:t1", messageId: "t1", speaker: "team" as const };
+    expect(departureConfirmed("checkout_done", first, cite("Já saímos", "m1"), { history: [h[0]!, team, h[1]!] })).toBe(false);
+  });
+  it("saí e volto à noite: não é saída", async () => {
+    expect((await run("Saí agora para trabalhar, volto à noite", NOTHING)).applied).toEqual([]);
+  });
+});
+
 describe("fato nunca é resolvido por leitura", () => {
   it("card já baixado, reserva cancelada e dia errado seguem recusados mesmo confirmados", async () => {
     const done = { ...STATE, cards: { ...STATE.cards!, checkout: { ...card, status: "done", doneAt: "x" } } };
@@ -153,12 +188,12 @@ describe("previsão de saída", () => {
 
 describe("leitor padrão", () => {
   it("lê a mesma conversa, com as datas da reserva, e confirma", async () => {
-    h.read.mockResolvedValue({ signals: LEFT, reason: null });
+    h.read.mockResolvedValue({ signals: { ...LEFT, milestoneQuote: "Já saímos" }, reason: null });
     expect((await run(SAIRAM[0]!, "padrao")).applied).toEqual(["checkout_done"]);
     expect(h.read.mock.calls[0]![0]).toMatchObject({ checkOutAt: "2026-11-13T12:00:00Z", phase: "in_stay", cost: { turnId: "s1" } });
   });
   it.each(["newer", "unknown"])("hóspede escreveu de novo, ou não dá para saber (%s): não confirma", async (state) => {
-    h.read.mockResolvedValue({ signals: LEFT, reason: null });
+    h.read.mockResolvedValue({ signals: { ...LEFT, milestoneQuote: "Já saímos" }, reason: null });
     h.newer.mockResolvedValue(state);
     expect((await run(SAIRAM[0]!, "padrao")).applied).toEqual([]);
   });
