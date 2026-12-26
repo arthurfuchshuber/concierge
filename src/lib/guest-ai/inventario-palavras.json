@@ -201,107 +201,107 @@
  },
  "guest-ai/ack-silence.ts#ACCOMMODATION_CHECK": {
   "palavras": 32,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#ACK_PHRASES": {
   "palavras": 89,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#AFFIRMATIVE_OPENERS": {
   "palavras": 12,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#CHECKOUT_DONE": {
   "palavras": 59,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#CHECKOUT_FILLER": {
   "palavras": 38,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#CHECKOUT_TIME_FILLER": {
   "palavras": 113,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#CHECKOUT_TIME_QUESTION": {
   "palavras": 28,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#FAREWELL_CORE": {
   "palavras": 59,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#FAREWELL_FILLER": {
   "palavras": 98,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#GREETING": {
   "palavras": 64,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#OPENING_COURTESY": {
   "palavras": 7,
   "destino": "fica",
-  "motivo": "corta só saudação, nome e boas-vindas repetidos; o conteúdo da frase fica (M7.5.53)"
+  "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#OPENING_GREETING": {
   "palavras": 6,
   "destino": "fica",
-  "motivo": "corta só saudação, nome e boas-vindas repetidos; o conteúdo da frase fica (M7.5.53)"
+  "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#OPENING_NAME": {
   "palavras": 2,
   "destino": "fica",
-  "motivo": "corta só saudação, nome e boas-vindas repetidos; o conteúdo da frase fica (M7.5.53)"
+  "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#OPENING_WELCOME": {
   "palavras": 6,
   "destino": "fica",
-  "motivo": "corta só saudação, nome e boas-vindas repetidos; o conteúdo da frase fica (M7.5.53)"
+  "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#PROBLEM_OR_RESERVATION": {
   "palavras": 21,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#REQUEST_WORDS": {
   "palavras": 34,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#SATISFACTION": {
   "palavras": 32,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#TIME_MENTION": {
   "palavras": 2,
   "destino": "fica",
-  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+  "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#isCheckoutDoneNotice": {
   "palavras": 26,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#isCheckoutTimeReply": {
   "palavras": 2,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/ack-silence.ts#mentionedTimes": {
   "palavras": 9,
-  "destino": "muda",
+  "destino": "fica",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
  "guest-ai/calendar-occupancy.ts#COMMITMENT_IN_CLAUSE": {
@@ -583,16 +583,6 @@
   "palavras": 4,
   "destino": "fica",
   "motivo": "formato, endereço de página, data ou texto de contrato; não julga o que foi dito"
- },
- "guest-ai/pending-interaction.ts#COURTESY_QUESTION": {
-  "palavras": 55,
-  "destino": "muda",
-  "motivo": "separa pergunta de cortesia para retomar o assunto; não barra resposta"
- },
- "guest-ai/pending-interaction.ts#questionsOf": {
-  "palavras": 7,
-  "destino": "muda",
-  "motivo": "separa pergunta de cortesia para retomar o assunto; não barra resposta"
  },
  "guest-ai/playbooks/airbnb-cancellation.ts#resolveCancellationPolicy": {
   "palavras": 18,

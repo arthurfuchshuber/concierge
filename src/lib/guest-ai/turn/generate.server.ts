@@ -44,7 +44,6 @@ import type { Suspicion } from "@/lib/guest-ai/validation/commitment-text";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
 import { SILENCE_REREAD_RETRY_TIMEOUT_MS, decideSilence, rereadSilence } from "@/lib/guest-ai/turn/silence-reread.server";
 import { bookingMoment, canRereadBookingNote, type BookingMoment } from "@/lib/guest-ai/validation/booking-note";
-import { greetingDuringPending } from "@/lib/guest-ai/pending-interaction";
 import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-images.server";
 import { fetchGuestProfile } from "@/lib/guest-ai/data/guest-profile.server";
 import { fetchCityEvents } from "@/lib/guest-ai/data/city-events.server";
@@ -580,8 +579,6 @@ export function projectOutcome(
     imagesSent?: number;
     /** Já falamos com o hóspede há pouco: a resposta não abre com novo cumprimento. */
     greetedRecently?: boolean;
-    /** Cumprimento solto durante pendência válida nossa (M7.5.4): também não abre com novo cumprimento. */
-    pendingGreeting?: boolean;
   },
 ): Pick<
   TurnResultInput,
@@ -661,7 +658,7 @@ export function projectOutcome(
     internalQuestion: null as string | null,
   };
   const shape = (text: string) =>
-    formatForChannel(extra.greetedRecently || extra.pendingGreeting ? stripOpeningGreeting(stripRoboticAck(text)) : stripRoboticAck(text), extra.surface);
+    formatForChannel(extra.greetedRecently ? stripOpeningGreeting(stripRoboticAck(text)) : stripRoboticAck(text), extra.surface);
   switch (outcome.kind) {
     case "reply":
       // `[[info:…]]`/`[[tag:…]]` seguem até o slot, que os resolve com a D9 (`outbound-text.ts`)
@@ -1434,9 +1431,6 @@ export async function generateGuestAiTurn(
       reservationLinked,
       imagesSent: g.imagesSent,
       greetedRecently: ((h: HistoryResult | null) => !!h && h.status === "available" && greetedRecently(h.entries))(
-        history as HistoryResult | null,
-      ),
-      pendingGreeting: ((h: HistoryResult | null) => !!h && h.status === "available" && greetingDuringPending(h.entries) !== null)(
         history as HistoryResult | null,
       ),
     });

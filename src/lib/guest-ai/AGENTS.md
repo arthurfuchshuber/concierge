@@ -576,11 +576,11 @@ Testes: `__tests__/m75-chegada-reconhecida.test.ts` (oráculo do parecer do GPT 
 ## Pendência com validade (M7.5.4, 17/12/2026 — GUEST-ACK-NONANSWER-01)
 
 Caso L.: pergunta nossa às 19:04, "Oiii" às 20:24; a IA repetiu cumprimento, nome e pergunta. `pending-interaction.ts`
-(puro): pendência = última pergunta de verdade (fora cortesia) no bloco de falas nossas antes do turno; válida de 0 a
+(puro): pendência = as perguntas do bloco de falas nossas antes do turno (se eram só cortesia, quem julga é a IA, M7.5.64); válida de 0 a
 `PENDING_VALIDITY_MS` (12 h), horário inválido ou fora de ordem = nenhuma. `greetingDuringPending`: turno só de
 cumprimento, sem mídia, fora da janela anti-eco de 30 min ⇒ o compositor manda `ctx:pendencia_aberta` (pergunta e
 idade; prevalece sobre `ctx:retomada_de_contato`), o roteiro (system.2026-12-17.1) manda retomar sem cumprimento nem
-nome e sem repetir a pergunta inteira, e `projectOutcome` tira o cumprimento de abertura. Até 30 min continua o
+nome e sem repetir a pergunta inteira; o código não reescreve a resposta (M7.5.64). Até 30 min continua o
 silêncio de `shouldSilenceBareAck`; "ok"/"sim" no turno pode ser a resposta e encerra; nova solicitação segue o fluxo
 normal; expirada = conversa normal. Não é resolver aumentando a janela (pedido do GPT).
 

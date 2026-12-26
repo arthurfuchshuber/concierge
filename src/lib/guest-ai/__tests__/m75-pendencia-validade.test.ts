@@ -60,21 +60,27 @@ describe("M7.5.4 · cumprimento solto durante pendência nossa", () => {
     expect(greetingDuringPending([...base("Podemos fazer a limpeza amanhã às 10h?"), e("guest", "Oi", 79), e("guest", "ok", 80)])).toBeNull();
   });
 
-  it("duas pendências no bloco: vale a última pergunta", () => {
+  it("duas perguntas no bloco: a IA recebe as duas; a idade é a da última", () => {
     const h = [
       e("guest", "Oi", -60),
       e("legacy_ai", "Qual o horário de chegada?", 0),
       e("team", "Vão precisar de berço?", 2),
       e("guest", "Boa tarde", 90),
     ];
-    expect(greetingDuringPending(h)?.question).toBe("Vão precisar de berço?");
+    expect(greetingDuringPending(h)?.question).toBe(
+      "Qual o horário de chegada? Vão precisar de berço?",
+    );
     expect(pendingInteraction(h)?.messageId).toBe(h[2]!.messageId);
   });
 
-  it("pergunta de cortesia não abre pendência", () => {
-    for (const q of ["Oi, Lara! Tudo bem por aí?", "Qualquer coisa estou por aqui. Posso ajudar em algo mais?", "Ficou alguma dúvida?"]) {
-      expect(pendingInteraction([...base(q), e("guest", "Oi", 80)])).toBeNull();
+  it("se a pergunta era só cortesia, quem julga é a IA: ela chega inteira, em qualquer redação (M7.5.64)", () => {
+    for (const q of ["Tudo bem por aí?", "Posso ajudar em algo mais?", "How was the trip?", "Dormiram bem?"]) {
+      expect(pendingInteraction([...base(q), e("guest", "Oi", 80)])?.question).toBe(q);
     }
+  });
+  it("uma cortesia depois da pergunta de verdade não a esconde", () => {
+    const h = [...base("Qual o horário de chegada?"), e("legacy_ai", "Posso ajudar em algo mais?", 1), e("guest", "Oi", 80)];
+    expect(greetingDuringPending(h)?.question).toBe("Qual o horário de chegada? Posso ajudar em algo mais?");
   });
 
   it("sem pergunta nossa: nada a retomar", () => {
@@ -141,6 +147,7 @@ describe("M7.5.4 · compositor e roteiro", async () => {
     expect(c).toContain('"id":"ctx:pendencia_aberta"');
     expect(c).toContain('"perguntada_ha_minutos":80');
     expect(c).toContain("qual o horário previsto de chegada de vocês?");
+    expect(c).toContain('"se_era_so_cortesia"');
   });
 
   it("pendência válida prevalece sobre a retomada de contato (4 h): sem ctx:retomada_de_contato", () => {

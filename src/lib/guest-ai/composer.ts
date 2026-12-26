@@ -392,6 +392,7 @@ function buildContextData(
         nossa_pergunta: guarded(pending.question, "history.pending_question"),
         perguntada_ha_minutos: Math.floor(pending.ageMs / 60_000),
         hospede_so_cumprimentou: true,
+        se_era_so_cortesia: "nao_ha_o_que_retomar_e_vale_a_saudacao_normal",
       },
       origem: "backend",
     });
