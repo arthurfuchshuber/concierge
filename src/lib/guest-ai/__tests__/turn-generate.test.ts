@@ -10,6 +10,7 @@ import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { readdirSync, readFileSync } from "node:fs";
 import pathMod from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { CircuitBreaker } from "@/lib/ai-core/router/breaker";
 import {
   generateGuestAiTurn,
   OPS_NO_ADVANCE_MAX_MS,
@@ -1762,5 +1763,67 @@ describe("M7.1-CREDS-04 (etapa B) · retomada depois da resposta parcial", () =>
     };
     expect(await reported(["informational_query"])).toBe(false);
     expect(await reported(["informational_query", "problem_report"])).toBe(true);
+  });
+});
+
+describe("Base elástica no turno (26/12/2026)", () => {
+  const passou = {
+    kind: "ok" as const,
+    text: "",
+    finishReason: "tool_calls" as const,
+    toolCalls: [{ id: "p1", name: "passar_ao_outro_modelo", arguments: JSON.stringify({ motivo: "difícil", falta_resolver: "conciliar" }) }],
+    usage: { inputTokens: 2_000, outputTokens: 50, totalTokens: 2_050 },
+    requestId: "r",
+  };
+  async function turno(env: Record<string, string>, script: unknown[], over: Pick<TurnGenerateDeps, "breaker" | "loadOwnership"> = {}) {
+    const models: string[] = [];
+    const reservas: unknown[] = [];
+    const traces: Array<{ blocked_detail?: string | null }> = [];
+    const provider = {
+      id: "fake",
+      complete: async (req: { spec: { id: string } }) => {
+        models.push(req.spec.id);
+        return (script.shift() ?? okJson(v6())) as never;
+      },
+    };
+    const store = Object.assign(new MemoryTurnStore(), {
+      reserveHandoff: async (i: { turnCeilingUsd: number }) => (reservas.push(i), i.turnCeilingUsd),
+    });
+    const r = await generateGuestAiTurn(
+      REQ,
+      deps(provider as never, { store, env, longTurn: true, breaker: new CircuitBreaker({ onEvent: () => {} }), recordTrace: async (t) => void traces.push(t), ...over }),
+    );
+    return { r, models, reservas, note: traces[0]?.blocked_detail ?? "" };
+  }
+
+  it("ligada: o Gemini passa, o banco reserva para esta geração e a resposta do GPT é a do turno", async () => {
+    const t = await turno({ GUEST_AI_ELASTIC: "on" }, [passou, okJson(v6())]);
+    expect(t.r).toMatchObject({ status: "stored", state: "available" });
+    expect(t.models).toEqual(["google/gemini-3.8-flash", "openai/gpt-6-astra"]);
+    expect(t.reservas).toEqual([
+      { suggestionId: "s-1", attempt: 1, turnCeilingUsd: 2, conversationDailyUsd: 4, dailyCostLimitUsd: 2.5 },
+    ]);
+    expect(t.note).toContain("passagem:google>openai");
+  });
+  it("desligada: uma chamada, sem reserva", async () => {
+    const t = await turno({}, [okJson(v6())]);
+    expect([t.models.length, t.reservas.length]).toEqual([1, 0]);
+  });
+  it("circuito do Gemini aberto: o GPT assume desde a primeira chamada, com a reserva feita", async () => {
+    const breaker = new CircuitBreaker({ onEvent: () => {} });
+    for (let i = 0; i < 10; i += 1) breaker.acquire("google")?.settle("fail");
+    const t = await turno({ GUEST_AI_ELASTIC: "on" }, [okJson(v6())], { breaker });
+    expect(t.models).toEqual(["openai/gpt-6-astra"]);
+    expect(t.reservas).toHaveLength(1);
+    expect(t.note).toContain("passagem:google>openai:fornecedor_indisponivel");
+  });
+  it("a equipe assume enquanto a IA pensa: nada é gasto com o GPT", async () => {
+    let n = 0;
+    const loadOwnership = async () =>
+      ++n === 1 ? ownershipRow() : ownershipRow({ status: "human", assigned_to: "u1", ai_paused: true, paused_until: new Date(Date.now() + 3_600_000).toISOString() });
+    const t = await turno({ GUEST_AI_ELASTIC: "on" }, [passou, okJson(v6())], { loadOwnership });
+    expect(t.models).toEqual(["google/gemini-3.8-flash", "google/gemini-3.8-flash"]);
+    expect(t.reservas).toHaveLength(0);
+    expect(t.note).toContain("passagem_recusada:google:situacao_mudou");
   });
 });

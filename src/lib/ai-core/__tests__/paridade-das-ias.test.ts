@@ -27,8 +27,6 @@ function sources(dir: string): string[] {
 
 /** O que difere hoje, com motivo. Ao igualar as duas, apague a linha. */
 const EXCECOES: Record<string, string> = {
-  passagem:
-    "A IA do hóspede ainda não recebe a passagem: falta o teto de custo por resposta, que é decisão do titular.",
 };
 
 const painel = {
