@@ -343,6 +343,9 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
   A("listBulkTargets", "playbook", "read", "properties:read", "Imóvel", "Imóveis que podem receber a réplica de uma linha do Dossiê", { ids: { propertyId: "property" }, wide: true }),
   A("listCheckoutDays", "recurrences", "read", "calendar:read", "Calendário", "Dias com check-out nos imóveis", { ids: { propertyIds: "property" }, propertyScope: "propertyIds" }),
   A("listLinkableProperties", "city-reference-groups", "read", "properties:read", "Guia Digital", "Imóveis que podem entrar no mesmo grupo de guias", { ids: { propertyId: "property" }, wide: true }),
+  // 19/12/2026: lado do gestor por perfil do Airbnb (taxa de gestão derivada dos pagamentos)
+  A("listManagerSides", "manager-side", "read", "finance:read", "Financeiro", "Perfis do Airbnb com o lado do gestor deduzido e o confirmado", { ids: own, wide: true }),
+  A("confirmManagerSide", "manager-side", "write", "finance:write", "Financeiro", "Confirma ou troca o lado do gestor (anfitrião ou coanfitrião) num perfil do Airbnb", { ids: { airbnbAccountId: "routine" }, wide: true }),
   A("listPropertiesMissingCredentials", "property-credentials", "read", "properties:read", "Imóvel", "Imóveis ainda sem senhas e códigos de acesso", { ids: own, wide: true }),
   A("listStakeholderOptions", "stakeholder-links", "read", "stakeholders:read", "Cadastros", "Proprietários e prestadores para vincular", { wide: true }),
   A("listStayDateEditablePropertyIds", "dashboard", "read", "reservations:read", "Operação", "Imóveis em que a chave pode corrigir datas de estadia", { ids: own, wide: true }),

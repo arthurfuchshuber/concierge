@@ -71,7 +71,7 @@ Referências de chat seguem o formato `[conversa.mensagem]` da auditoria geral d
 
 | Ordem | Frente | Id | IA | Status | Próximo passo |
 |---|---|---|---|---|---|
-| 0 | Proteção imediata | M4.P1–P6 | — | em andamento | M4.P2, M4.P4, M4.P5 e M4.P6 executados; M4.P1 executado (repositório mantido público); M4.P3 em andamento (fase 1 concluída no PR #460; fases 2 e 3 pendentes). H2/R1 executado e aplicado |
+| 0 | Proteção imediata | M4.P1–P6 | — | em andamento | M4.P2, M4.P4, M4.P5 e M4.P6 executados; M4.P1 executado (repositório mantido público); M4.P3 em andamento (fase 1 concluída no PR #460; fase 2 feita, proteção da `main` ativa e conferida em 19/12/2026; fase 3 pendente). H2/R1 executado e aplicado |
 | 1 | Execução estável do Painel | 7.2.4 (+ parte da 7.2.2) | O | executado (PR #431, `ca9f3968`) | Medir na conferência semanal e na C.3 |
 | 2 | Fundação comum das duas IAs (Trilha C) | C.1 = 7.2.10-A | G+O | executado | Medir na C.3 (chave `ASSISTANT_AI_CORE` desligada) |
 | 3 | Trilha C | C.2 = 7.2.10-B (absorve 7.2.2) | G+O | executado (PR #437, `2c7ade6f`) | Chaves `ASSISTANT_AI_ROUTER` e `GUEST_AI_ROUTER` desligadas até a C.3 |
@@ -475,7 +475,7 @@ Prioridades do contraponto de 16/12. A P0 é exigida antes de F3/F4; o resto cor
 |---|---|---|---|---|
 | P1 | Homologação comercial da cobrança (planos, assinatura, `activated_at`) | P0 | parcial | Jornada até a 9.2 (PR #378). 26/12: cobrança só pela Stripe, com teste automático que impede a volta do provedor antigo (PR #750, merge `5caa0bb2`) |
 | P2 | Métricas de produto e Customer Success (ativação, uso, saúde da conta, retenção, churn) | P1 | em andamento | Só a parte de servidor no código (cálculo e leitura, só para o Admin), sem tela e sem migration. A página Clientes fica só no quadro (8.2 a 8.2g), por ordem do titular em 25/12; o código da tela está guardado na branch `p2/clientes-tela`. Lacuna: a data exata do cancelamento não é gravada (usa a última mudança da assinatura) |
-| P3 | Repasse e extrato do proprietário | P1 | em andamento | Gestão derivada dos pagamentos do Airbnb (PR #566, em revisão): as regras do titular já foram dadas; o gasto com testes de IA da Trilha C continua não liberado |
+| P3 | Repasse e extrato do proprietário | P1 | em andamento | PR #566 em revisão. Regra decidida (19/12/2026): ninguém digita percentual; a taxa de gestão de cada reserva sai da divisão real do Airbnb (anfitrião × coanfitrião), com o lado do gestor deduzido por perfil do Airbnb e contado como estimativa até o gestor confirmar (`management-fee.ts`, migration `20261219150000_manager_side_events.sql`). Sem divisão do Airbnb, a reserva fica sem gestão. Fórmula de 02/12 inalterada. Falta: aviso de confirmação na tela, extrato do proprietário e a pergunta sobre a comissão do canal |
 | P4 | Canais além do Airbnb via Channex (Booking etc.) | P2 | não iniciado | |
 | P5 | WhatsApp oficial | P2 | bloqueado | Em espera desde 10/11 |
 | P6 | Fiscal | P3 | não iniciado | Revisar o que existe |
@@ -517,7 +517,7 @@ O `roadmap.md` na raiz continua sendo o log de execução do Lovable. Ele não c
 | D-ARQ-1 | Identidade operacional delegada da Operational AI (M1.10) | Identidade própria com auditoria "em nome de" | Antes de habilitar operações que dependam dela. Não bloqueia a fundação comum nem o router (C.1/C.2) |
 | D-M72-1 | Quem continua um turno longo do Painel (7.2.3) | Opção (a), com o JWT do usuário | Depois da medição |
 | D-FLAG-V7 | Estado de `GUEST_AI_UNIT_REFS_V7` durante a remedição | RESOLVIDO: a medição de 22/12 valeu para o v6. O v7 foi ligado e revertido pelo titular em 23/12; o v6 segue como linha de base. Uma comparação com a flag no outro estado exige outra execução, sem misturar as duas condições na mesma linha de base | Antes de 22/12 |
-| D-P3 | Regras de repasse do proprietário | — | — |
+| D-P3 | Regras de repasse do proprietário | Decidido 19/12/2026: gestão derivada dos pagamentos do Airbnb, lado do gestor deduzido e confirmado pelo gestor | — |
 | D-P9 | Implementar avisos em cascata e busca nos dropdowns | RESOLVIDO: as duas são regras do titular de 15/12. Avisos já no código; busca em execução (P9) | — |
 | D-LIMP | Apagar branches superadas (`m7.1/diagnostico`, 13 `h3b-r10-e2-*`, 15 `auditoria/h3b-*`) e decidir o PR #358 | Apagar pela página Branches, como em 11/12 | — |
 
