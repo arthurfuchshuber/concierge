@@ -60,6 +60,7 @@ import type { HumanOwnershipSnapshot } from "./orchestrator/case-ownership";
 import type { GuestMessageBatch } from "./batch/message-batch";
 import type { CityEventsLoad } from "./data/city-events.server";
 import { complexFactValue } from "./property-complex";
+import { samePlaceFactValue } from "./same-place";
 
 export const COMPOSER_VERSION = "composer.2026-11-08.1";
 export const PROMPT_VERSION = `b2.5/${COMPOSER_VERSION}/${SYSTEM_PROMPT_VERSION}/${PERSONA_VERSION}`;
@@ -664,6 +665,12 @@ function buildContextData(
   // externas do local. Só nomes públicos; o endereço nunca entra.
   const complex = g.property?.complex ?? null;
   if (complex) facts.push({ id: "ctx:complexo", valor: complexFactValue(complex), origem: "unidades_da_conta_no_mesmo_endereco" });
+  // M7.5.51: o que as outras unidades do endereço declaram e esta não. Cada frase passa pelo guard.
+  const place = g.property?.samePlace ?? null;
+  if (place) {
+    const lines = place.lines.map((l) => ({ ...l, text: guarded(l.text, "same_place") }));
+    facts.push({ id: "ctx:mesmo_local", valor: samePlaceFactValue({ ...place, lines }), origem: "anuncios_e_equipe_de_outras_unidades_do_mesmo_endereco" });
+  }
   facts.push(
     {
       id: "ctx:liberacao_credenciais",

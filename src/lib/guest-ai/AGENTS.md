@@ -861,6 +861,15 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7550-problema-e-da-ia.test.ts`; m
 - `not_yet` não desfaz a transferência pedida pela resposta nem o pedido do hóspede por uma pessoa. Se a resposta falhou, a releitura (M7.5.8) ignora `not_yet`. Faltando informação, quem pergunta à equipe é a própria resposta.
 - Medição: evento `guest_ai.incident_reading` (`needs_person`, `incident_severity`), sem texto. Muitos `not_yet` seguidos de `proven` na mesma conversa = a IA está segurando demais.
 
+## Unidades do mesmo endereço formam um só ambiente (M7.5.51, 26/12/2026, titular)
+Testes: `__tests__/m7551-mesmo-local.test.ts`; mutantes em `tools/m7551-mutantes.mjs`.
+- `same-place.ts` (puro) + `data/same-place.server.ts` valem para as DUAS IAs: `ctx:mesmo_local` no turno do hóspede e `mesmo_local` em `consultar_dossie`. Vínculo automático por `buildPropertyComplex` (mesma conta, rua, número e cidade), sem lista manual nem tela. É lido a cada turno: informação nova em uma unidade já vale nas outras. Nada é copiado nem gravado.
+- Entram só frases que a unidade NÃO tem, com quem as diz: avisos, segurança, situação do prédio, comodidades das categorias externas, descrição, perguntas frequentes e campos do Dossiê marcados como públicos, aprendizados APROVADOS. Quem julga se a frase é do prédio ou da unidade é a IA (`SAME_PLACE_READING`, texto único). Não crie lista de assuntos.
+- Nunca atravessam, por código: credencial, acesso, conteúdo de reserva ativa, preço, regra da casa, horário, cancelamento, avaliação, dado pessoal, campo técnico. As classes que passam são declaradas; classe nova fica fora até alguém decidir.
+- Leitura com falha = incerteza (`same_place_unavailable`; no painel, `nao_lido`), nunca "não há". Leitura que bate em um teto (`SAME_PLACE_LIMITS`) leva `leitura_incompleta`.
+- A marca de público olha a pergunta; a resposta e o valor do campo próprio passam pela mesma `faqAudience`, porque podem dizer como entrar naquela unidade. É reforço, não garantia: não aumente a lista de palavras. O código garante o segredo (inclusive número solto de 4 a 8 algarismos); o alcance da frase é julgamento da IA.
+- Medido em 26/12 com os anúncios reais: 0,4 a 5,3 mil caracteres por unidade, nenhuma no teto de 6 mil.
+
 ## A IA dá baixa no que se resolveu sem gasto nem visita (M7.5.50, etapa 2, 26/12/2026, titular)
 Testes: `src/lib/guest-ai-incidents/__tests__/m7550-baixa.test.ts`; mutantes em `tools/m7550b-mutantes.mjs`.
 - Ao encerrar pela fala do hóspede, o leitor aponta a fala que prova (`proof`, código `m1`, `m2`... do prompt), `teamAction` (`none` só orientação, `done` a equipe já fez, `pending` ainda falta gasto, reparo, cobrança ou visita), `safetyRisk` e `queueReasonSettled`. O código confere: a prova existe, é do hóspede e veio depois do chamado. Campo ausente ou inválido vale pelo lado que NÃO fecha.

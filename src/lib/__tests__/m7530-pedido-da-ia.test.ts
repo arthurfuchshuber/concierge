@@ -160,6 +160,7 @@ describe("o código confere fatos", () => {
     for (const [t, d] of [
       ["Chegamos às 18h", "early_checkin"],
       ["Chegamos 18h, isso, 18:00", "early_checkin"],
+      ["Chegamos às 18h. Na saída, queria ficar até mais tarde", "early_checkin"],
       ["Saímos às 10h", "late_checkout"],
     ] as const) {
       const x = await open([t], [d]);

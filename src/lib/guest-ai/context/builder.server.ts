@@ -48,6 +48,7 @@ import {
   type AccessMethodResolution,
 } from "@/lib/guest-ai/data/credentials.server";
 import { fetchPropertyComplex } from "@/lib/guest-ai/data/property-complex.server";
+import { loadSamePlace } from "@/lib/guest-ai/data/same-place.server";
 import { fetchGuestReservationLinks } from "@/lib/guest-ai/data/guest-reservations.server";
 import { fetchReservationAlteration } from "@/lib/guest-ai/data/reservation-alteration.server";
 import { fetchFeeAuthorization, type FeeAuthorization } from "@/lib/guest-ai/data/fee-facts.server";
@@ -476,6 +477,8 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     // outras unidades no mesmo endereço (áreas comuns do local); falha ⇒ `null`, nunca presume
     (deps.fetchPropertyComplex ?? fetchPropertyComplex)(turn, { db }).catch(() => null),
   ]);
+  const samePlace = await loadSamePlace(db, turn.propertyId, complex, { reserved: includeAddress });
+  if (samePlace.status === "unavailable") uncertainties.push("same_place_unavailable");
   throwIfAborted(signal); // S4
   if (listing.multipleListingRows) uncertainties.push("multiple_listing_rows");
   conflicts.push(
@@ -501,6 +504,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       timezone,
       listingFacts: listing.facts,
       complex,
+      samePlace: samePlace.status === "available" ? samePlace.place : null,
     },
     phase,
     now: timeAnchor(nowIso, timezone),
