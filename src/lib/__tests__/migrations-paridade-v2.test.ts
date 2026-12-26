@@ -119,3 +119,26 @@ describe("dono esperado e classe de formatação visíveis", () => {
     expect(r.so_formatacao.length).toBe(1);
   });
 });
+
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+describe("função redefinida por migration posterior", () => {
+  const fnSql = (corpo: string) =>
+    `create or replace function public.f() returns trigger language plpgsql set search_path = public as $$ begin ${corpo} end $$;`;
+  it("só a última versão responde pelo corpo da função", () => {
+    const dir = mkdtempSync(join(tmpdir(), "man-"));
+    writeFileSync(join(dir, "20990101000000_a.sql"), fnSql("return new;"));
+    writeFileSync(join(dir, "20990102000000_b.sql"), fnSql("return old;"));
+    const [a, b] = gerar(["20990101000000", "20990102000000"], dir);
+    expect(a.postconditions.filter((p: any) => p.kind === "function")).toHaveLength(0);
+    expect(b.postconditions.filter((p: any) => p.kind === "function")).toHaveLength(1);
+  });
+  it("sem redefinição, cada versão mantém a sua função", () => {
+    const dir = mkdtempSync(join(tmpdir(), "man-"));
+    writeFileSync(join(dir, "20990101000000_a.sql"), fnSql("return new;"));
+    const [a] = gerar(["20990101000000"], dir);
+    expect(a.postconditions.filter((p: any) => p.kind === "function")).toHaveLength(1);
+  });
+});

@@ -688,6 +688,18 @@
       "version": "20261226140000",
       "postconditions": [
         {
+          "kind": "trigger",
+          "table": "public.owner_ledger_entries",
+          "name": "trg_guard_owner_ledger_authorship",
+          "function": "guard_owner_ledger_authorship",
+          "enabled": "O"
+        }
+      ]
+    },
+    {
+      "version": "20261226150000",
+      "postconditions": [
+        {
           "kind": "function",
           "name": "guard_owner_ledger_authorship",
           "owner": "postgres",
@@ -704,10 +716,26 @@
           "searchPath": "public, pg_temp"
         },
         {
+          "kind": "function",
+          "name": "guard_owner_loose_document_authorship",
+          "owner": "postgres",
+          "args": "",
+          "bodyMd5In": [
+            "42896d7d4e1bc91f640ccbe237608eb0"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": false,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "6074dbcfacd1f4b85a725c755195dade"
+          ],
+          "searchPath": "public, pg_temp"
+        },
+        {
           "kind": "trigger",
-          "table": "public.owner_ledger_entries",
-          "name": "trg_guard_owner_ledger_authorship",
-          "function": "guard_owner_ledger_authorship",
+          "table": "public.owner_loose_documents",
+          "name": "trg_guard_owner_loose_document_authorship",
+          "function": "guard_owner_loose_document_authorship",
           "enabled": "O"
         }
       ]

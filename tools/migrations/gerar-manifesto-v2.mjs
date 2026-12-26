@@ -72,11 +72,18 @@ export function posCondicoes(sql) {
 
 export function gerar(versoes, dir = "supabase/migrations") {
   const arquivos = readdirSync(dir).filter((f) => f.endsWith(".sql"));
-  return versoes.map((versao) => {
+  const todas = [...versoes].sort().map((versao) => {
     const arq = arquivos.find((f) => f.startsWith(`${versao}_`));
     if (!arq) throw new Error(`arquivo da versão ${versao} não encontrado`);
     return { version: versao, postconditions: posCondicoes(readFileSync(`${dir}/${arq}`, "utf8")) };
   });
+  // Função redefinida por migration POSTERIOR: só a última versão responde pelo corpo (o banco tem o corpo final).
+  const ultima = new Map();
+  for (const e of todas) for (const pc of e.postconditions) if (pc.kind === "function") ultima.set(`${pc.name}(${pc.args})`, e.version);
+  return todas.map((e) => ({
+    ...e,
+    postconditions: e.postconditions.filter((pc) => pc.kind !== "function" || ultima.get(`${pc.name}(${pc.args})`) === e.version),
+  }));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
