@@ -1826,4 +1826,27 @@ describe("Base elástica no turno (26/12/2026)", () => {
     expect(t.reservas).toHaveLength(0);
     expect(t.note).toContain("passagem_recusada:google:situacao_mudou");
   });
+  it("releitura da equipe indisponível: a passagem é recusada e o Gemini conclui", async () => {
+    let n = 0;
+    const loadOwnership = async () => {
+      if (++n === 1) return ownershipRow();
+      throw new Error("banco fora");
+    };
+    const t = await turno({ GUEST_AI_ELASTIC: "on" }, [passou, okJson(v6())], { loadOwnership });
+    expect(t.models).toEqual(["google/gemini-3.8-flash", "google/gemini-3.8-flash"]);
+    expect([t.reservas.length, t.note.includes("passagem_recusada:google:situacao_mudou")]).toEqual([0, true]);
+  });
+  it("circuito do Gemini aberto e reserva recusada: o GPT ainda responde e a recusa fica no rastro", async () => {
+    const breaker = new CircuitBreaker({ onEvent: () => {} });
+    for (let i = 0; i < 10; i += 1) breaker.acquire("google")?.settle("fail");
+    let n = 0;
+    const loadOwnership = async () => {
+      if (++n === 1) return ownershipRow();
+      throw new Error("banco fora");
+    };
+    const t = await turno({ GUEST_AI_ELASTIC: "on" }, [okJson(v6())], { breaker, loadOwnership });
+    expect(t.r).toMatchObject({ status: "stored" });
+    expect(t.models).toEqual(["openai/gpt-6-astra"]);
+    expect(t.note).toContain("passagem_recusada:google:situacao_mudou");
+  });
 });

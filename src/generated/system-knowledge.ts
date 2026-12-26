@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T17:58:38.722Z";
+export const GENERATED_AT = "2026-12-26T18:05:59.608Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5355,10 +5355,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:MeasuredInput",
     "kind": "rule",
     "title": "Regra — MeasuredInput",
-    "content": "Tamanho da entrada a partir da última chamada MEDIDA pelo provedor: o que ele contou, com margem, mais os bytes do que\nentrou depois. Sem medida, vale o limite por bytes de sempre (cerca de 3,5 vezes o real em português).",
+    "content": "Tamanho da entrada a partir da última chamada MEDIDA pelo provedor: o que ele contou, com margem, mais os bytes do que\nentrou depois. Sem medida, vale o limite por bytes de sempre (cerca de 3,5 vezes o real em português).\nFotos não entram na margem do texto: cada modelo as conta de um jeito, então somam sempre o próprio limite superior\n(`imageTokenBound`). O provedor não separa texto de foto no que mediu, e por isso nada é descontado da medida.",
     "source_path": "src/lib/guest-ai/turn/generator.server.ts",
     "audience": [],
-    "content_hash": "af6104de7eb4341307eb96a743eb2b70"
+    "content_hash": "41154636edd3e2d5fd282859563f6830"
   },
   {
     "doc_key": "rule:mediaSummary",

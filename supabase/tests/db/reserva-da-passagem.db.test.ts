@@ -1,29 +1,30 @@
-// RESERVA DE CUSTO DA PASSAGEM ENTRE MODELOS contra PostgreSQL REAL (17.x). Sem binários do PostgreSQL 17 a suíte é pulada.
-// Para rodar: `GUEST_AI_PG_BIN=/caminho/do/postgres17/bin npx vitest run <este arquivo>`.
+// RESERVA DE CUSTO DA PASSAGEM ENTRE MODELOS contra PostgreSQL REAL (job `testes-banco`, PostgreSQL 16; também passa no 17).
+// Cada consulta é uma conexão própria: é o que torna a concorrência real, por isso usa o cluster da IA e não o `harness`.
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PG_AVAILABLE, startCluster, type PgCluster } from "@/lib/guest-ai/__tests__/pg/pg-cluster";
+import { startCluster, type PgCluster } from "@/lib/guest-ai/__tests__/pg/pg-cluster";
 
-const REPO = path.resolve(__dirname, "..", "..", "..", "..");
+const REPO = process.cwd();
+const BIN = process.env.PG_BIN ?? "/usr/lib/postgresql/16/bin";
 const mig = (f: string) => path.join(REPO, "supabase/migrations", f);
 const NEW = mig("20261226174500_guest_ai_reserva_da_passagem.sql");
 const FILES = [
   path.join(REPO, "src/lib/guest-ai/__tests__/pg/budget-listing-stub.sql"),
   mig("20261117200000_guest_ai_turns.sql"),
-  path.join(__dirname, "pg", "production-like.sql"),
+  path.join(REPO, "src/lib/ai-cost/__tests__/pg/production-like.sql"),
   mig("20261129200000_ai_price_catalog.sql"),
   mig("20261130100000_ai_cost_ledger.sql"),
   mig("20261202180000_assistant_budget_governance.sql"),
 ];
 
-describe.skipIf(!PG_AVAILABLE)("reserva da passagem · PostgreSQL real", () => {
+describe("reserva da passagem · PostgreSQL real", () => {
   let pg: PgCluster;
   let before: PgCluster;
   beforeAll(() => {
     // a nova migration duas vezes: reaplicar não pode ter efeito
-    pg = startCluster([...FILES, NEW, NEW], { bin: process.env.GUEST_AI_PG_BIN });
-    before = startCluster(FILES, { bin: process.env.GUEST_AI_PG_BIN });
+    pg = startCluster([...FILES, NEW, NEW], { bin: BIN });
+    before = startCluster(FILES, { bin: BIN });
   }, 120_000);
   afterAll(() => {
     pg?.stop();

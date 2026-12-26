@@ -283,10 +283,10 @@ export function attachVision(
   vision: TurnVisionInput,
   baseBound: number,
   fits: (inputTokens: number) => boolean,
-): { messages: LlmMessage[]; sent: number; notLoaded: number; bound: number } {
+): { messages: LlmMessage[]; sent: number; notLoaded: number; bound: number; imageBound: number } {
   const plain = messages.map((m) => ({ ...m }));
   if (vision.images.length === 0 && vision.failed.length === 0)
-    return { messages: plain, sent: 0, notLoaded: 0, bound: baseBound };
+    return { messages: plain, sent: 0, notLoaded: 0, bound: baseBound, imageBound: 0 };
   const enc = new TextEncoder();
   const textCost = (t: string) => enc.encode(t).length + TURN_FRAME_TOKENS_PER_MESSAGE;
   const notice = (i: { ref: string | null; at: string | null }) =>
@@ -298,6 +298,7 @@ export function attachVision(
   // reserva o aviso de cada foto ainda não decidida: se ela não couber, o aviso cabe
   let reserve = vision.images.reduce((n, i) => n + textCost(notice(i)), 0);
   let sent = 0;
+  let imageBound = 0;
   const skippedLines: string[] = [];
   for (const img of vision.images) {
     reserve -= textCost(notice(img));
@@ -309,6 +310,7 @@ export function attachVision(
         { type: "image_url", image_url: { url: img.dataUrl } },
       );
       bound = next;
+      imageBound += img.tokenBound;
       sent += 1;
     } else {
       skippedLines.push(notice(img));
@@ -330,7 +332,7 @@ export function attachVision(
       typeof original === "string" ? [{ type: "text", text: original }] : [...original];
     plain[idx] = { role: "user", content: [...head, ...parts] };
   }
-  return { messages: plain, sent, notLoaded, bound };
+  return { messages: plain, sent, notLoaded, bound, imageBound };
 }
 
 /** Moldura por mensagem e por requisição (papéis, separadores): margem SUPERIOR, não estimativa. */
@@ -362,10 +364,13 @@ export const MEASURED_TOKENS_MARGIN = 1.3;
 /**
  * Tamanho da entrada a partir da última chamada MEDIDA pelo provedor: o que ele contou, com margem, mais os bytes do que
  * entrou depois. Sem medida, vale o limite por bytes de sempre (cerca de 3,5 vezes o real em português).
+ * Fotos não entram na margem do texto: cada modelo as conta de um jeito, então somam sempre o próprio limite superior
+ * (`imageTokenBound`). O provedor não separa texto de foto no que mediu, e por isso nada é descontado da medida.
  */
-class MeasuredInput {
+export class MeasuredInput {
   private tokens: number | null = null;
   private covered = 0;
+  constructor(private readonly imageBound = 0) {}
 
   record(inputTokens: number, messages: readonly LlmMessage[]): void {
     if (inputTokens <= 0) return;
@@ -373,8 +378,8 @@ class MeasuredInput {
     this.covered = messages.length;
   }
   bound(messages: readonly LlmMessage[]): number {
-    if (this.tokens === null) return messagesTokenBound(messages);
-    return Math.ceil(this.tokens * MEASURED_TOKENS_MARGIN) + messagesTokenBound(messages.slice(this.covered));
+    if (this.tokens === null) return this.imageBound + messagesTokenBound(messages);
+    return this.imageBound + Math.ceil(this.tokens * MEASURED_TOKENS_MARGIN) + messagesTokenBound(messages.slice(this.covered));
   }
 }
 
@@ -529,7 +534,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
         });
       };
       type GatewayResult = Awaited<ReturnType<typeof generateGuestLlm>>;
-      const measured = new MeasuredInput();
+      const measured = new MeasuredInput(attached.imageBound);
       const boundOf = (msgs: readonly LlmMessage[]) => (elastic ? measured.bound(msgs) : messagesTokenBound(msgs));
       /** Modelo com quem o caso está; muda só por passagem. */
       let current: ModelSpec = spec!;
@@ -708,7 +713,8 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           const from = current;
           const to = elastic.other(from);
           const refused = elastic.refusal(to, deps.remainingMs()) ?? (to.vendor === "openai" ? await elastic.authorize() : null);
-          if (!refused) {
+          if (refused) elastic.refused(from, refused);
+          else {
             if (elastic.ceilingUsd !== null) ceiling = elastic.ceilingUsd - spentBefore;
             if (giveTo(to, messages)) {
               elastic.moved(from, to, res.error.code);
@@ -722,6 +728,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
               res = await call(messages, choice, boundOf(messages));
               continue;
             }
+            elastic.refused(from, "sem_orcamento");
           }
         }
         if (res.ok) giver = null;

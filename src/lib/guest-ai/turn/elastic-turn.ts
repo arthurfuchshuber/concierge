@@ -20,7 +20,10 @@ export interface ElasticTurnDeps {
   /** Principal do turno (Gemini). */
   primary: ModelSpec;
   canUse: (target: ModelSpec) => boolean;
-  /** A equipe assumiu a conversa enquanto a IA pensava? Relido antes de gastar com o outro modelo. */
+  /**
+   * A equipe assumiu a conversa enquanto a IA pensava? Relido antes de gastar com o outro modelo. Leitura que falha ou
+   * vem indisponível conta como "sim": a passagem é recusada e a IA conclui no modelo em que está.
+   */
   teamTookOver: () => Promise<boolean>;
   /** Reserva atômica no banco. Devolve o teto autorizado, ou `null` (recusada, ausente ou com erro). */
   reserve: () => Promise<number | null>;
@@ -60,7 +63,7 @@ export class ElasticTurn {
 
   /** Autoriza o teto maior, no banco, uma vez por turno. `null` = autorizado. */
   async authorize(): Promise<HandoffRefusal | null> {
-    if (await this.deps.teamTookOver().catch(() => false)) return "situacao_mudou";
+    if (await this.deps.teamTookOver().catch(() => true)) return "situacao_mudou";
     this.ceilingUsd ??= await this.deps.reserve().catch(() => null);
     return this.ceilingUsd === null ? "sem_orcamento" : null;
   }

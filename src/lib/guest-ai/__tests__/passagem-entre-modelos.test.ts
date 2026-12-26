@@ -16,7 +16,7 @@ import type { ComposedPrompt } from "@/lib/guest-ai/orchestrator/contracts";
 import type { GuestToolContext } from "@/lib/guest-ai/tools/contracts";
 import { fakeMaps, PLACES_RESPONSE } from "@/lib/guest-ai/tools/__tests__/fake-maps";
 import { ElasticTurn, HANDOFF_TURN_CEILING_USD } from "@/lib/guest-ai/turn/elastic-turn";
-import { createTurnGenerator, TurnGeneratorStop } from "@/lib/guest-ai/turn/generator.server";
+import { attachVision, createTurnGenerator, MeasuredInput, messagesTokenBound, TurnGeneratorStop } from "@/lib/guest-ai/turn/generator.server";
 import { guestElasticEnabled } from "@/lib/guest-ai/turn/router-flag";
 import { turnMaxOutputTokens } from "@/lib/guest-ai/turn/contracts";
 
@@ -181,6 +181,7 @@ describe("recusa nunca cala a IA", () => {
     ["banco não autorizou ou SQL não aplicado", { reserve: async () => null }, "sem_orcamento"],
     ["banco com erro", { reserve: async () => Promise.reject(new Error("x")) }, "sem_orcamento"],
     ["equipe assumiu enquanto a IA pensava", { teamTookOver: async () => true }, "situacao_mudou"],
+    ["releitura da equipe falhou", { teamTookOver: async () => Promise.reject(new Error("x")) }, "situacao_mudou"],
     ["teto autorizado não comporta as duas chamadas", { cap: 0.2 }, "sem_orcamento"],
   ];
   it.each(casos)("%s", async (_nome, o, motivo) => {
@@ -224,6 +225,11 @@ describe("continuidade", () => {
     expect(r.offered.at(-1)).toBe(false);
     expect(r.notes).toEqual(["passagem:google>openai:provider_unavailable"]);
   });
+  it("Gemini fora do ar e o socorro recusado: falha como hoje, com o motivo no rastro", async () => {
+    const r = await run([down("provider_unavailable"), down("provider_unavailable")], { reserve: async () => null });
+    expect([r.stop, r.models.includes(MODEL_TITULAR)]).toEqual(["gateway_failed", false]);
+    expect(r.notes).toEqual(["passagem_recusada:google:sem_orcamento"]);
+  });
   it("sem a chave, a falha continua sendo falha", async () => {
     const r = await run([down("provider_unavailable"), down("provider_unavailable")], { elastic: false });
     expect(r.stop).toBe("gateway_failed");
@@ -236,6 +242,16 @@ describe("continuidade", () => {
 });
 
 describe("custo", () => {
+  it("a margem de 30% vale para o texto medido; as fotos somam sempre o próprio limite", () => {
+    const base = [{ role: "user" as const, content: "olha" }];
+    const foto = { ref: "f1", at: null, dataUrl: "data:image/png;base64,AA==", tokenBound: 3_000 };
+    const a = attachVision(base, { images: [foto, foto], failed: [] } as never, 10, () => true);
+    expect([a.sent, a.imageBound]).toEqual([2, 6_000]);
+    const m = new MeasuredInput(a.imageBound);
+    expect(m.bound(a.messages)).toBe(6_000 + messagesTokenBound(a.messages));
+    m.record(10_000, a.messages);
+    expect(m.bound(a.messages)).toBe(6_000 + 13_000 + messagesTokenBound([]));
+  });
   it("a mediana e o p90 reais cabem no teto autorizado; o gasto soma os dois modelos", async () => {
     for (const inputTokens of [36_000, 53_000]) {
       const big = { inputTokens, outputTokens: 300, totalTokens: inputTokens + 300 };

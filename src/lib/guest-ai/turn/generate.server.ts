@@ -1126,7 +1126,7 @@ export async function generateGuestAiTurn(
       ? new ElasticTurn({
           primary: catalogSpec(turnModel)!,
           canUse: (target) => breaker.canUse(breakerKey(target)),
-          teamTookOver: async () => humanInCommand !== true && (await readHumanInCommand()) === true,
+          teamTookOver: async () => humanInCommand !== true && (await readHumanInCommand()) !== false,
           reserve: async () =>
             (await s.reserveHandoff?.({
               suggestionId: c.suggestionId,
@@ -1271,8 +1271,13 @@ export async function generateGuestAiTurn(
           routeLog(chainRuns, "inicial", wantedModel, [route.reason]);
           // Gemini fora do ar com a passagem ligada: o GPT assume e isso é a ida do turno, com a mesma reserva de custo
           const wanted = catalogSpec(wantedModel);
-          if (elastic && wanted?.vendor === "openai" && (await elastic.authorize()) === null)
-            elastic.moved(catalogSpec(turnModel)!, wanted, "fornecedor_indisponivel");
+          if (elastic && wanted?.vendor === "openai") {
+            const from = catalogSpec(turnModel)!;
+            const refused = await elastic.authorize();
+            // recusada: o GPT ainda responde (o Gemini está fora), dentro do teto de sempre e sem volta
+            if (refused) elastic.refused(from, refused);
+            else elastic.moved(from, wanted, "fornecedor_indisponivel");
+          }
           if (wantedModel !== turnModel) {
             turnModel = wantedModel;
             generator = makeGenerator();
