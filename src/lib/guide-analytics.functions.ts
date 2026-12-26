@@ -35,6 +35,9 @@ export const trackGuideEvent = createServerFn({ method: "POST" })
         .eq("published", true)
         .maybeSingle();
       if (!prop) return { ok: false };
+      // Uso do guia só é contado para hóspede com reserva ativa conferida.
+      const { canUseGuide } = await import("@/lib/guide-identification.server");
+      if (!(await canUseGuide(supabaseAdmin, prop.id, data.slug))) return { ok: true };
       // Identidade só vem do passe assinado pelo servidor; sem passe válido o
       // evento entra anônimo (ninguém consegue forjar nome/telefone de hóspede).
       const { verifyGuestPass } = await import("@/lib/guest-pass.server");

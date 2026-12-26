@@ -24,10 +24,20 @@ export function savePass(scope: string, pass: string) {
   }
 }
 
-function passIsVerified(pass: string): boolean {
+/** Token de pré-visualização do painel, presente só no endereço que a equipe abre. */
+export function guidePreviewToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("t");
+}
+
+/** O passe guardado serve: reserva conferida, dentro da validade e do MESMO código informado agora. */
+function passServes(pass: string, code: string | null | undefined): boolean {
   try {
     const body = pass.split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(body)).v === 1;
+    const p = JSON.parse(atob(body)) as { v?: number; e?: number; c?: string };
+    if (p.v !== 1 || !p.c || typeof p.e !== "number" || p.e <= Date.now()) return false;
+    const wanted = code?.trim().toUpperCase();
+    return !wanted || p.c === wanted;
   } catch {
     /* silent — malformed pass token returns false */
     return false;
@@ -40,8 +50,8 @@ export async function ensureGuidePass(
   identity: { name?: string | null; code?: string | null } | null,
 ): Promise<string | null> {
   const existing = readPass(`guide:${slug}`);
-  // Passe antigo sem reserva conferida: se agora há código, emite um novo.
-  if (existing && (passIsVerified(existing) || !identity?.code?.trim())) return existing;
+  // Passe antigo, vencido ou de outra reserva: se agora há código, emite um novo.
+  if (existing && (passServes(existing, identity?.code) || !identity?.code?.trim())) return existing;
   const name = identity?.name?.trim();
   if (!name || name.length < 2) return null;
   try {
