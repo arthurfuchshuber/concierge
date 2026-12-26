@@ -25,6 +25,7 @@ import { declaredGapsCode } from "@/lib/guest-ai/turn/declared-gaps";
 import { credentialDecisionEnabled } from "@/lib/guest-ai/turn/credential-decision-flag";
 import { runTurnChain, type ChainDeps, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
 import { keepStageNotes, stageTimingNote } from "@/lib/guest-ai/turn/stage-timing-note";
+import { cutKindOf, cutNote, rescueAllowed } from "@/lib/guest-ai/turn/cut-rescue";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
 import {
   GuestAiScopeError,
@@ -1261,12 +1262,16 @@ export async function generateGuestAiTurn(
     // gastos pensando, 23 s) ou passou de `TURN_AUTO_CALL_MAX_MS` (caso Fabiano: ~35 s sem resposta).
     // O padrão segue elástico (`auto`), mas essas duas falhas ganham UMA nova tentativa com raciocínio `low`
     // (curto e rápido), se houver tempo. Nunca em bloqueio de custo/prazo.
+    // M7.5.40: a chance é UMA por turno, somando esta posição e a do laço corretivo (`rescueUsed`).
+    let rescueUsed = false;
+    const cutNotes: string[] = [];
     if (
       outcome.kind === "technical_error" &&
       outcome.code === "model_call_failed" &&
-      (generator.telemetry().error === "truncated_response" || generator.telemetry().error === "timeout") &&
-      remainingMs() > Math.max(TRUNCATED_RETRY_MIN_MS, retryMinMs)
+      cutKindOf(generator.telemetry().error) !== null &&
+      rescueAllowed({ alreadyUsed: rescueUsed, remainingMs: remainingMs(), minMs: TRUNCATED_RETRY_MIN_MS, retryMinMs })
     ) {
+      rescueUsed = true;
       // turno longo: a nova tentativa segue em `auto` (o titular não quer raciocínio limitado); no curto, `low`
       spentInTurnUsd += generator.telemetry().costUsd;
       generator = timings.timeoutRetryEffort === "auto" ? makeGenerator() : makeGenerator("low");
@@ -1299,13 +1304,38 @@ export async function generateGuestAiTurn(
       generator = makeGenerator();
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
-      const next = await runTurnChain(
+      let next = await runTurnChain(
         { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims },
         fresh(),
       );
       await noteUnits(next);
       noteCollisions(next);
       noteStages(next, chainRuns);
+      // M7.5.40 (caso de 26/12): corte (truncada/timeout) DENTRO do laço ganha a mesma chance única do turno, com a nota
+      // corretiva acumulada, o mesmo modelo e o raciocínio do turno (auto no longo, `low` no curto). Sem 2º resgate.
+      const cutKind = next.kind === "technical_error" && next.code === "model_call_failed" ? cutKindOf(generator.telemetry().error) : null;
+      if (cutKind) {
+        const cutTokens = generator.telemetry().outputTokens;
+        if (rescueAllowed({ alreadyUsed: rescueUsed, remainingMs: remainingMs(), minMs: TRUNCATED_RETRY_MIN_MS, retryMinMs })) {
+          rescueUsed = true;
+          spentInTurnUsd += generator.telemetry().costUsd;
+          generator = timings.timeoutRetryEffort === "auto" ? makeGenerator() : makeGenerator("low");
+          chainRuns += 1;
+          retryUsed = `${note.slice(0, 90)}|resgate`;
+          next = await runTurnChain(
+            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims },
+            fresh(),
+          );
+          await noteUnits(next);
+          noteCollisions(next);
+          noteStages(next, chainRuns);
+          // `ok` respondeu ou calou; `bloqueada` voltou com recusa corrigível (as regras do laço seguem); `falhou` não entregou
+          const rescued = next.kind === "reply" || next.kind === "silence" ? "ok" : retryReason(next) !== null ? "bloqueada" : "falhou";
+          cutNotes.push(cutNote({ attempt: chainRuns - 1, kind: cutKind, outputTokens: cutTokens, outcome: rescued }));
+        } else {
+          cutNotes.push(cutNote({ attempt: chainRuns, kind: cutKind, outputTokens: cutTokens, outcome: "sem_tempo" }));
+        }
+      }
       // o silêncio decidido na nova tentativa vale (caso Felipe, 17/11/2026)
       if (next.kind === "reply" || next.kind === "silence" || retryReason(next) === null) {
         outcome = next;
@@ -1415,6 +1445,8 @@ export async function generateGuestAiTurn(
       ...(outcome.audit.checks.stayCleared?.length ? [`noite_explicada:t${chainRuns}=${outcome.audit.checks.stayCleared.join("|")}`] : []),
       ...(dropped ? [`marco_retirado:${dropped.kind}:${dropped.blocks.join("|")}`] : []),
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
+      ...(outcome.audit.checks.formalIntentDropped ? ["intencao_formal_retirada:sem_reserva"] : []),
+      ...cutNotes,
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
     ];
     // F4 (só medição): por último, para nunca cortar as marcas que já existiam (o banco guarda 500 caracteres).
