@@ -408,6 +408,8 @@ export interface TeamPresence {
 /** Folga para achar a mensagem que originou o chamado (o detector grava segundos depois dela). */
 const OPENING_LOOKBACK_MS = 60 * 60_000;
 
+const TEAM_SPEECH_LIMIT = 200;
+
 /**
  * M7.5.24 — provas de que há uma pessoa NESTE assunto. Só é chamada quando existe caso aberto. Falar depois da abertura
  * não basta (a fala pode ser sobre outra coisa); vale apenas prova ligada à própria ocorrência:
@@ -445,13 +447,19 @@ export async function loadTeamPresence(
       .eq("sender_type", "human")
       .eq("is_internal_note", false)
       .order("created_at", { ascending: false })
-      .limit(200),
+      .limit(TEAM_SPEECH_LIMIT),
   );
-  const lastTeamMs = teamSpeech.length ? ms(teamSpeech[0]!["created_at"]) : -Infinity;
+  // por conversa: a fala da equipe em outro canal da reserva não apaga o aviso já entregue neste
+  const lastTeamMs = (conversationId: unknown) => {
+    const last = teamSpeech.find((m) => m["conversation_id"] === conversationId);
+    if (last) return ms(last["created_at"]);
+    // leitura cheia: a fala desta conversa pode ter ficado de fora; vale a mais antiga lida
+    return teamSpeech.length >= TEAM_SPEECH_LIMIT ? ms(teamSpeech[teamSpeech.length - 1]!["created_at"]) : -Infinity;
+  };
   const turns = await read("turnos", () =>
     db
       .from("guest_ai_turns")
-      .select("created_at, outcome_code, intents, trigger_message_id")
+      .select("created_at, conversation_id, outcome_code, intents, trigger_message_id")
       .in("conversation_id", ids)
       .eq("handoff_needed", true)
       .order("created_at", { ascending: false })
@@ -494,7 +502,7 @@ export async function loadTeamPresence(
       if (transferred || firstReply?.["sender_type"] === "human" || attending) owned.add(x.id);
     }
   }
-  const said = turns.filter((t) => ms(t["created_at"]) > lastTeamMs);
+  const said = turns.filter((t) => ms(t["created_at"]) > lastTeamMs(t["conversation_id"]));
   // A geração grava o aviso antes do envio, e a resposta pode ser descartada (mensagem nova na espera). Só conta o que
   // chegou: fala da IA depois da mensagem que abriu o turno e antes da próxima do hóspede. Sem essa prova, não conta.
   const ackTurns = said.filter((t) => String(t["outcome_code"] ?? "").startsWith(TEAM_TOPIC_ACK_CODE) || t["outcome_code"] === TEAM_RELAY_SAID_CODE);
