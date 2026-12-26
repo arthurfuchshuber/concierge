@@ -13,6 +13,8 @@ import {
   isHuman,
   lastSpeech,
   ms,
+  rereadConversation,
+  RESUMABLE_COLS,
   resumeConversation,
   sweepConfig,
   visibleInOrder,
@@ -145,12 +147,16 @@ async function alertOnce(
   c: ResumableConversation,
   messageId: string,
   seen: ReadonlyMap<string, number>,
+  nowMs: number,
 ): Promise<boolean> {
   const { claimSystemEvent, eventIdOf, recordSystemEvent } = await import("@/lib/audit/events.server");
   if (seen.has(eventIdOf(DEAD_TURN_ALERTED_EVENT, messageId))) return false;
   const ids = Array.from({ length: DEAD_TURN_ALERT_ATTEMPTS }, (_, n) => eventIdOf(DEAD_TURN_ALERT_EVENT, `${messageId}:${n + 1}`));
   const next = ids.find((id) => !seen.has(id));
   if (!next) return false;
+  // conversa que a equipe devolveu, assumiu ou pausou desde a leitura tem outro dono; aqui só a que segue com a IA
+  const fresh = await rereadConversation(db, c);
+  if (fresh?.status !== "ai" || isPausedNow(fresh, nowMs)) return false;
   const owner = await ownerOf(db, c.property_id);
   const { data: msg, error } = await db.from("property_chat_messages").select("content").eq("id", messageId).maybeSingle();
   if (error) throw new Error("trigger_read_failed");
@@ -194,7 +200,7 @@ export async function runDeadTurnResume(deps: SweepDeps = {}): Promise<DeadTurnR
     const now = deps.now ?? Date.now;
     const { data, error } = await db
       .from("property_chat_conversations")
-      .select("id, property_id, status, assigned_to, guest_name, guest_session_id, ai_paused, paused_until")
+      .select(RESUMABLE_COLS)
       .in("status", ["ai", "assigned"])
       .is("assigned_to", null)
       .gte("last_message_at", new Date(now() - cfg.maxAgeMs - ALERT_EXTRA_MS).toISOString())
@@ -250,8 +256,7 @@ export async function runDeadTurnResume(deps: SweepDeps = {}): Promise<DeadTurnR
         });
         if (!plan) continue;
         if (plan.step === "alert") {
-          // conversa que a equipe já devolveu ou assumiu tem outro dono; aqui só a que segue com a IA
-          if (c.status === "ai" && (await alertOnce(db, c, messageId, seen))) res.alerted++;
+          if (await alertOnce(db, c, messageId, seen, now())) res.alerted++;
           continue;
         }
         if (airbnb && plan.generationAt === null && !(await aiWasOn(db, c.property_id, plan.triggerCreatedAt))) continue;

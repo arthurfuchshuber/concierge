@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   t: {} as Record<string, Array<Record<string, unknown>>>,
   queue: [] as Array<Record<string, unknown>>,
   failRead: "",
+  onRead: null as null | ((table: string, write: boolean) => void),
   failUpdate: false,
   failRelease: false,
   during: () => {},
@@ -39,6 +40,7 @@ function makeDb() {
       const hit = (h.t[table] ?? []).filter((r) => preds.every((p) => p(r)));
       if (patch) for (const r of hit) Object.assign(r, patch);
       const out = hit.map((r) => ({ ...r }));
+      h.onRead?.(table, !!patch); // o que muda aqui já não está no que foi lido
       if (desc) out.sort((a, b) => String(b["created_at"]).localeCompare(String(a["created_at"])));
       return { data: out as Row[] | null, error: null as unknown };
     };
@@ -175,7 +177,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: T0, toFake: ["Date"] });
   vi.stubEnv("CHANNEX_API_KEY", "chave-de-teste");
   vi.stubGlobal("fetch", async () => new Response("{}", { status: 200 }));
-  Object.assign(h, { queue: [], failRead: "", failUpdate: false, failRelease: false, during: () => {}, calls: 0, die: false, push: 0 });
+  Object.assign(h, { queue: [], failRead: "", onRead: null, failUpdate: false, failRelease: false, during: () => {}, calls: 0, die: false, push: 0 });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -238,6 +240,70 @@ describe.each(["airbnb", "guide"] as const)("turno morto · %s", (surface) => {
     Object.assign(conv(), { status: "assigned", assigned_to: "u" });
     await deliver();
     expect([sent(), h.push]).toEqual([0, 0]);
+  });
+
+  describe("a equipe age entre a leitura da varredura e a retomada", () => {
+    /** Aplica a mudança logo depois da n-ésima leitura da conversa. */
+    const afterRead = (n: number, change: Row | null) => {
+      h.onRead = (table, write) => {
+        if (table !== "property_chat_conversations" || write || --n > 0) return;
+        h.onRead = null;
+        if (change) Object.assign(conv(), change);
+        else h.failRead = "property_chat_conversations";
+      };
+    };
+    const VENCIDA = { ai_paused: true, paused_until: at(1) };
+    const RENOVADA = { ai_paused: true, paused_until: at(15) };
+
+    it.each([
+      ["renova a pausa depois da varredura ler", 1],
+      ["renova a pausa depois da releitura", 2],
+    ])("%s: a pausa fica e a IA não fala", async (_n, reads) => {
+      seed(surface, { conv: VENCIDA });
+      afterRead(reads, RENOVADA);
+      expect(await sweep(5)).toMatchObject({ resumed: 0, alerted: 0 });
+      expect(conv()).toMatchObject(RENOVADA);
+      expect([h.queue.length, events("guest_ai.dead_turn_resume").length]).toEqual([0, 0]);
+    });
+
+    it.each([
+      ["assume", { status: "assigned", assigned_to: "u" }],
+      ["encerra", { status: "resolved" }],
+      ["vai para a fila da equipe", { status: "needs_human" }],
+      ["não dá para reler", null],
+    ])("%s: não mexe", async (_n, change) => {
+      seed(surface);
+      afterRead(1, change);
+      await sweep(5);
+      expect([h.queue.length, events("guest_ai.dead_turn_resume").length]).toEqual([0, 0]);
+    });
+
+    it("conversa em Humano sem responsável: só volta à IA se a pausa lida foi a que venceu", async () => {
+      const waiting = { status: "assigned", ...VENCIDA };
+      seed(surface, { conv: waiting });
+      h.onRead = (table, write) => {
+        // a equipe fala logo depois de a pausa vencida ser limpa
+        if (table === "property_chat_conversations" && write && conv()["ai_paused"] === false) {
+          h.onRead = null;
+          Object.assign(conv(), RENOVADA);
+        }
+      };
+      await sweep(5);
+      expect(conv()).toMatchObject({ status: "assigned", ...RENOVADA });
+      expect(h.queue).toHaveLength(0);
+      seed(surface, { conv: waiting });
+      await sweep(5);
+      expect([conv()["status"], h.queue.length]).toEqual(["ai", 1]);
+    });
+
+    it("a equipe volta antes do aviso da segunda morte: nenhum aviso", async () => {
+      seed(surface);
+      h.failRelease = true;
+      await sweep(5);
+      afterRead(1, RENOVADA);
+      expect(await sweep(11)).toMatchObject({ alerted: 0 });
+      expect([h.push, conv()["status"]]).toEqual([0, "ai"]);
+    });
   });
 
   it("segunda morte: um aviso à equipe, com o motivo", async () => {
@@ -308,7 +374,7 @@ describe.each(["airbnb", "guide"] as const)("turno morto · %s", (surface) => {
     ["encerrada", { status: "resolved" }],
   ])("%s: não mexe", async (_n, c) => {
     seed(surface, { conv: c });
-    await sweep(10);
+    expect(await sweep(10)).toMatchObject({ checked: 0 });
     expect(h.queue).toHaveLength(0);
   });
 

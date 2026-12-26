@@ -6,7 +6,9 @@ import { spawnSync } from "node:child_process";
 const D = "src/lib/dead-turn-resume.server.ts";
 const S = "src/lib/post-pause-sweep.server.ts";
 const G = "src/lib/guest-ai/turn/generate.server.ts";
+const P = "src/lib/chat/pause.ts";
 const TESTS = [
+  "src/lib/chat/__tests__/pause.test.ts",
   "src/lib/__tests__/m7568-turno-morto.test.ts",
   "src/lib/__tests__/post-pause-sweep.test.ts",
   "src/lib/__tests__/m7523-retomada-ao-devolver.test.ts",
@@ -34,6 +36,14 @@ const M = [
   [D, "eventos ilegíveis", " || events.error || !Array.isArray(events.data)", ""],
   [D, "gerações ilegíveis", "gens.error || !Array.isArray(gens.data) || ", ""],
   [S, "mensagem automática conta como resposta", '.filter((r) => r.m.sender_type !== "system")', ""],
+  [S, "retoma pela leitura velha", "const c = await rereadConversation(db, listed);\n  if (!c) return false;", "const c = listed;"],
+  [S, "releitura ignora quem assumiu", '(c.status !== listed.status || c.assigned_to)', "false"],
+  [S, "volta à IA com a pausa nova", '      .eq("ai_paused", false)\n', ""],
+  [S, "segue sem ter voltado à IA", "if (error || !Array.isArray(released) || released.length === 0) return false;", ""],
+  [D, "avisa pela leitura velha", 'if (fresh?.status !== "ai" || isPausedNow(fresh, nowMs)) return false;', ""],
+  [P, "limpa a pausa renovada", 'conv.paused_until ? q.eq("paused_until", conv.paused_until) : q.is("paused_until", null)', "q"],
+  [P, "não relê", "if (!error && data) return isPausedNow(data as ConvPause);", ""],
+  [P, "pausa nova ilegível libera a IA", "return nothingCleared;", "return false;"],
   [G, "marca repetida", "stageMarked = true;", ""],
   [G, "marca some", "      markModelStage();\n", ""],
 ];

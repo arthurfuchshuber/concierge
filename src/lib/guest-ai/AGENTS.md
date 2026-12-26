@@ -949,4 +949,5 @@ Testes: `src/lib/__tests__/m7568-turno-morto.test.ts`, `__tests__/m7568-marca-de
 - Mensagem escrita na pausa, no Airbnb, segue com a varredura pós-pausa até o turno dela morrer.
 - Sem geração, só retoma se a IA já estava ligada quando a mensagem chegou. Não dá para saber = não retoma.
 - Mensagem automática (`system`) não responde ninguém: `lastSpeech` a ignora aqui, na varredura e na devolução pelo botão, como a barreira de envio sempre fez.
+- `resolvePause` limpa só a pausa que foi lida (compara `paused_until` como o banco devolveu) e `resumeConversation` relê a conversa antes de decidir. Sem isso, a varredura apagava a pausa que a equipe acabara de renovar.
 - `guest_ai.turn_stage` marca que o turno chegou à chamada do modelo. Geração morta SEM a marca = morreu montando o contexto.
