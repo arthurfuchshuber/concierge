@@ -125,7 +125,7 @@ describe("OURO 9 · decisões do titular de 01/12/2026 (GOVERNANCE.md, Pilares 2
   const p = buildSystemPrompt("airbnb");
   it("4.1: entrada antecipada e saída tardia seguem 100% autônomas (sem 1 clique)", () => {
     expect(p).toMatch(/você trata sozinha os pedidos de horário/);
-    expect(p).toMatch(/Entrada antecipada: vale o horário oficial/);
+    expect(p).toMatch(/Entrada antecipada: o horário da casa continua valendo/);
     expect(p).toMatch(/Saída tardia: não é possível estender, nem com cobrança/);
   });
   it("4.2: madrugada antes do check-in pede diária de véspera, checada no calendário, sem ETA e perguntando na dúvida", () => {

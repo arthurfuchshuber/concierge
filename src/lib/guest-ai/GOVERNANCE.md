@@ -82,7 +82,7 @@ fingir que já vale.
    Diária citada só se vier da diária REAL do anfitrião (`diaria_media_real`); nunca estimada.
 2. **Anti-colisão.** Proibido sugerir, incentivar ou mandar selecionar reserva, extensão ou diária em noite ocupada
    ou bloqueada (`ctx:calendario_ocupacao`, trava em código `text_calendar_collision`). Outra entrada no dia da
-   saída ⇒ saída pontual no horário oficial, dito com franqueza.
+   saída ⇒ saída no horário oficial, dito com franqueza e delicadeza, sem tom de ordem (26/12/2026).
 3. **Condução comercial consultiva.** Em consulta, período reservável ⇒ resposta comercial direta; período que não
    cabe ⇒ primeiro as datas livres mais próximas neste imóvel, depois o portfólio (mesmo proprietário primeiro;
    mesma conta e cidade; capacidade para o grupo), sempre com o link oficial `airbnb.com/rooms/<id>`. Nunca negar
