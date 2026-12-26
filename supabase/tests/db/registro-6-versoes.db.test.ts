@@ -135,6 +135,26 @@ describe("registro das 6 versões de 26/12", () => {
     expect(hist(db)).toBe("");
   });
 
+  it("service_role com privilégio a mais (padrão do ambiente) passa", () => {
+    const db = novoBanco();
+    pg.psql(`grant truncate, references, trigger on public.channel_statement_entries, public.channel_statement_imports to service_role;
+             grant insert, update, delete, truncate on public.channel_statement_monthly to service_role`, db);
+    expect(roda(db).status).toBe(0);
+    expect(hist(db).split("\n")).toHaveLength(6);
+  });
+
+  it("service_role sem um privilégio que o arquivo concede aborta sem registro parcial", () => {
+    for (const sql of [
+      `revoke delete on public.channel_statement_entries from service_role`,
+      `revoke select on public.channel_statement_monthly from service_role`,
+      `revoke execute on function public.import_channel_statement(uuid, text, text, text, jsonb, jsonb, date, date, jsonb) from service_role`,
+    ]) {
+      const db = novoBanco();
+      pg.psql(sql, db);
+      aborta(db, /service_role sem o privilégio do arquivo/);
+    }
+  });
+
   it("objeto a mais no catálogo (segunda assinatura da mesma função) aborta", () => {
     const db = novoBanco();
     pg.psql(`create function public.reservation_listings(p text) returns int language sql as $f$ select 1 $f$`, db);

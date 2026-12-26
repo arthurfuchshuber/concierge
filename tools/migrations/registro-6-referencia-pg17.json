@@ -2,7 +2,10 @@
   "precos": {
     "lovable-gateway|google/gemini-helium|gemini-developer-api:paid:standard|input|2026-12-26T16:10:22Z|r1": [
       "lovable-gateway",
+      "google",
       "google/gemini-helium",
+      "gemini-helium",
+      "gemini-developer-api:paid:standard",
       "input",
       "1.5",
       "2026-12-26T16:10:22Z",
@@ -12,7 +15,10 @@
     ],
     "lovable-gateway|google/gemini-helium|gemini-developer-api:paid:standard|output|2026-12-26T16:10:22Z|r1": [
       "lovable-gateway",
+      "google",
       "google/gemini-helium",
+      "gemini-helium",
+      "gemini-developer-api:paid:standard",
       "output",
       "7.5",
       "2026-12-26T16:10:22Z",
@@ -22,7 +28,10 @@
     ],
     "lovable-gateway|google/gemini-helium|gemini-developer-api:paid:standard|cache_read|2026-12-26T16:10:22Z|r1": [
       "lovable-gateway",
+      "google",
       "google/gemini-helium",
+      "gemini-helium",
+      "gemini-developer-api:paid:standard",
       "cache_read",
       "0.075",
       "2026-12-26T16:10:22Z",
@@ -33,12 +42,7 @@
   },
   "visoes": {
     "channel_statement": {
-      "acl": [
-        [
-          "service_role",
-          "SELECT"
-        ]
-      ],
+      "acl": [],
       "dono": "postgres",
       "opcoes": "{security_invoker=true}",
       "colunas": [
@@ -211,12 +215,7 @@
       "def_md5_ws": "422415a85c5a96edb31838efb9875898"
     },
     "channel_statement_monthly": {
-      "acl": [
-        [
-          "service_role",
-          "SELECT"
-        ]
-      ],
+      "acl": [],
       "dono": "postgres",
       "opcoes": "{security_invoker=true}",
       "colunas": [
@@ -293,12 +292,7 @@
       "def_md5_ws": "ef35eb8015616ba53b36dc25c88dc9dc"
     },
     "channel_reservation_listing": {
-      "acl": [
-        [
-          "service_role",
-          "SELECT"
-        ]
-      ],
+      "acl": [],
       "dono": "postgres",
       "opcoes": "{security_invoker=true}",
       "colunas": [
@@ -327,12 +321,7 @@
       "def_md5_ws": "6de47d3052a71bccf94d885b4d2b3d33"
     },
     "channel_statement_listing_map": {
-      "acl": [
-        [
-          "service_role",
-          "SELECT"
-        ]
-      ],
+      "acl": [],
       "dono": "postgres",
       "opcoes": "{security_invoker=true}",
       "colunas": [
@@ -365,12 +354,7 @@
       "def_md5_ws": "f838de5b6c90171339b7a13c2a2d21e0"
     },
     "channel_statement_reservations": {
-      "acl": [
-        [
-          "service_role",
-          "SELECT"
-        ]
-      ],
+      "acl": [],
       "dono": "postgres",
       "opcoes": "{security_invoker=true}",
       "colunas": [
@@ -402,10 +386,6 @@
           [
             "authenticated",
             "EXECUTE"
-          ],
-          [
-            "service_role",
-            "EXECUTE"
           ]
         ],
         "args": "p_property_ids uuid[], p_from date, p_to date",
@@ -433,12 +413,7 @@
     ],
     "guest_ai_reserve_handoff": [
       {
-        "acl": [
-          [
-            "service_role",
-            "EXECUTE"
-          ]
-        ],
+        "acl": [],
         "args": "p_suggestion_id uuid, p_attempt integer, p_turn_ceiling_usd numeric, p_conversation_daily_usd numeric, p_daily_cost_limit_usd numeric",
         "dono": "postgres",
         "config": "{\"search_path=pg_catalog, pg_temp\"}",
@@ -451,12 +426,7 @@
     ],
     "import_channel_statement": [
       {
-        "acl": [
-          [
-            "service_role",
-            "EXECUTE"
-          ]
-        ],
+        "acl": [],
         "args": "p_owner uuid, p_channel text, p_profile_key text, p_profile_label text, p_lines jsonb, p_report jsonb, p_covers_from date, p_covers_to date, p_totals jsonb",
         "dono": "postgres",
         "config": "{\"search_path=public, pg_temp\"}",
@@ -469,12 +439,7 @@
     ],
     "channel_statement_listing_key": [
       {
-        "acl": [
-          [
-            "service_role",
-            "EXECUTE"
-          ]
-        ],
+        "acl": [],
         "args": "p_title text",
         "dono": "postgres",
         "config": "{search_path=public}",
@@ -514,24 +479,7 @@
   },
   "tabelas": {
     "channel_statement_entries": {
-      "acl": [
-        [
-          "service_role",
-          "DELETE"
-        ],
-        [
-          "service_role",
-          "INSERT"
-        ],
-        [
-          "service_role",
-          "SELECT"
-        ],
-        [
-          "service_role",
-          "UPDATE"
-        ]
-      ],
+      "acl": [],
       "rls": [
         true,
         false
@@ -834,24 +782,7 @@
       ]
     },
     "channel_statement_imports": {
-      "acl": [
-        [
-          "service_role",
-          "DELETE"
-        ],
-        [
-          "service_role",
-          "INSERT"
-        ],
-        [
-          "service_role",
-          "SELECT"
-        ],
-        [
-          "service_role",
-          "UPDATE"
-        ]
-      ],
+      "acl": [],
       "rls": [
         true,
         false
@@ -1007,5 +938,47 @@
         ]
       ]
     }
+  },
+  "privilegios_service": {
+    "relacao:channel_statement": [
+      "SELECT"
+    ],
+    "relacao:channel_statement_entries": [
+      "DELETE",
+      "INSERT",
+      "SELECT",
+      "UPDATE"
+    ],
+    "relacao:channel_statement_imports": [
+      "DELETE",
+      "INSERT",
+      "SELECT",
+      "UPDATE"
+    ],
+    "relacao:channel_statement_monthly": [
+      "SELECT"
+    ],
+    "relacao:channel_reservation_listing": [
+      "SELECT"
+    ],
+    "relacao:channel_statement_listing_map": [
+      "SELECT"
+    ],
+    "relacao:channel_statement_reservations": [
+      "SELECT"
+    ],
+    "funcao:channel_statement_listing_key(p_title text)": [
+      "EXECUTE"
+    ],
+    "funcao:reservation_listings(p_property_ids uuid[], p_from date, p_to date)": [
+      "EXECUTE"
+    ],
+    "funcao:guest_ai_budget_state(p_tenant_id uuid, p_property_id uuid, p_daily_cost_limit_usd numeric, p_reserve numeric)": [],
+    "funcao:guest_ai_reserve_handoff(p_suggestion_id uuid, p_attempt integer, p_turn_ceiling_usd numeric, p_conversation_daily_usd numeric, p_daily_cost_limit_usd numeric)": [
+      "EXECUTE"
+    ],
+    "funcao:import_channel_statement(p_owner uuid, p_channel text, p_profile_key text, p_profile_label text, p_lines jsonb, p_report jsonb, p_covers_from date, p_covers_to date, p_totals jsonb)": [
+      "EXECUTE"
+    ]
   }
 }

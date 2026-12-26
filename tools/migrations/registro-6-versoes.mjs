@@ -52,11 +52,13 @@ const CHAVES_PRECO = [
 
 const lista = (xs) => xs.map((x) => `'${x}'`).join(", ");
 
-// Privilégios dos papéis que importam (PUBLIC, anon, authenticated, service_role); os demais papéis variam por ambiente.
+// Privilégios de PUBLIC, anon e authenticated: IGUALDADE EXATA (é o que o arquivo garante: revoga tudo e não concede a eles).
+// service_role é conferido à parte, como MÍNIMO (seção privilegios_service): em produção ele também tem os privilégios do padrão
+// do ambiente (TRUNCATE, REFERENCES, TRIGGER, MAINTAIN etc.), que não vêm do arquivo; os demais papéis variam por ambiente.
 const aclDe = (alias, kind, ownerCol, aclCol) => `(SELECT coalesce(jsonb_agg(jsonb_build_array(s.g, s.p) ORDER BY s.g, s.p), '[]'::jsonb)
       FROM (SELECT CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END AS g, a.privilege_type AS p
               FROM aclexplode(coalesce(${alias}.${aclCol}, acldefault('${kind}', ${alias}.${ownerCol}))) a) s
-     WHERE s.g IN ('PUBLIC', 'anon', 'authenticated', 'service_role'))`;
+     WHERE s.g IN ('PUBLIC', 'anon', 'authenticated'))`;
 
 /** Expressão SQL (só leitura) que devolve, em jsonb, tudo o que o registro confere. Mesma no Postgres de teste e no bloco. */
 export function inspecaoSql() {
@@ -100,7 +102,17 @@ export function inspecaoSql() {
     FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
    WHERE c.relnamespace = 'public'::regnamespace AND NOT a.attisdropped
      AND ((c.relname = 'guest_ai_turns' AND a.attname = 'handoff_ceiling_usd') OR (c.relname = 'channex_twin_links' AND a.attname = 'airbnb_rating'))),
-  'precos', (SELECT coalesce(jsonb_object_agg(v.version_key, jsonb_build_array(v.route, v.model_id, v.rate_category, v.price::text,
+  'privilegios_service', (SELECT coalesce(jsonb_object_agg(x.chave, x.privs), '{}'::jsonb) FROM (
+      SELECT 'relacao:' || c.relname AS chave, (SELECT coalesce(jsonb_agg(a.privilege_type ORDER BY a.privilege_type), '[]'::jsonb)
+               FROM aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+              WHERE CASE WHEN a.grantee <> 0 THEN pg_get_userbyid(a.grantee) END = 'service_role') AS privs
+        FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relname IN (${lista([...TABELAS, ...VISOES])})
+      UNION ALL
+      SELECT 'funcao:' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', (SELECT coalesce(jsonb_agg(a.privilege_type ORDER BY a.privilege_type), '[]'::jsonb)
+               FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+              WHERE CASE WHEN a.grantee <> 0 THEN pg_get_userbyid(a.grantee) END = 'service_role')
+        FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN (${lista(FUNCOES.filter((f) => !FUNCOES_SEM_REVOGACAO.includes(f)))})) x),
+  'precos', (SELECT coalesce(jsonb_object_agg(v.version_key, jsonb_build_array(v.route, v.upstream_provider, v.model_id, v.upstream_model_id, v.modality, v.rate_category, v.price::text,
       to_char(v.valid_from AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), v.revision, v.catalog_version, v.origin)), '{}'::jsonb)
     FROM public.ai_price_versions v WHERE v.version_key IN (${lista(CHAVES_PRECO)}))
 )`;
@@ -183,7 +195,7 @@ BEGIN
   -- 2) catálogo: tabelas, visões, funções, gatilhos, colunas e linhas de preço, item a item, contra a referência
   SELECT ${inspecaoSql()} INTO v_atual;
   FOR r IN SELECT s.key AS secao, i.key AS item, i.value AS esperado, v_atual -> s.key -> i.key AS atual
-             FROM jsonb_each(v_ref) s CROSS JOIN LATERAL jsonb_each(s.value) i LOOP
+             FROM jsonb_each(v_ref) s CROSS JOIN LATERAL jsonb_each(s.value) i WHERE s.key <> 'privilegios_service' LOOP
     IF r.atual IS DISTINCT FROM r.esperado THEN
       IF r.secao = 'visoes' AND r.atual->>'def_md5_ws' = r.esperado->>'def_md5_ws'
          AND (r.atual - 'def_md5' - 'def_md5_ws') = (r.esperado - 'def_md5' - 'def_md5_ws') THEN
@@ -193,8 +205,15 @@ BEGIN
     END IF;
   END LOOP;
   FOR r IN SELECT s.key AS secao, i.key AS item FROM jsonb_each(v_atual) s CROSS JOIN LATERAL jsonb_each(s.value) i
-            WHERE NOT (v_ref -> s.key) ? i.key LOOP
+            WHERE NOT (v_ref -> s.key) ? i.key AND s.key <> 'privilegios_service' LOOP
     RAISE EXCEPTION 'REGISTRO: objeto a mais no catálogo: % %; nada registrado', r.secao, r.item;
+  END LOOP;
+  -- service_role: ao menos o que o arquivo concede; o excedente é o padrão do ambiente e não é regra do arquivo
+  FOR r IN SELECT i.key AS item, i.value AS esperado, v_atual -> 'privilegios_service' -> i.key AS atual
+             FROM jsonb_each(v_ref -> 'privilegios_service') i LOOP
+    IF (r.atual @> r.esperado) IS NOT TRUE THEN
+      RAISE EXCEPTION 'REGISTRO: não confere: service_role sem o privilégio do arquivo em %; nada registrado', r.item;
+    END IF;
   END LOOP;
 
   -- 3) grava só o que falta (insere apenas se ausente; sem ON CONFLICT silencioso)
