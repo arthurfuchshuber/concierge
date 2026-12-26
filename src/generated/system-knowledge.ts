@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T15:39:03.467Z";
+export const GENERATED_AT = "2026-12-26T15:55:10.017Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -922,6 +922,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
     "audience": [],
     "content_hash": "12e2cc188dfadceb85c475040f14520b"
+  },
+  {
+    "doc_key": "rule:assistantElasticEnabled",
+    "kind": "rule",
+    "title": "Regra — assistantElasticEnabled",
+    "content": "Base elástica (decisão do titular, 26/12/2026): cada modelo decide quanto pensar e quando passar ao outro; nenhuma\nlista de palavras escolhe esforço, passos ou modelo. DESLIGADA por padrão e só vale com o router ligado.",
+    "source_path": "src/lib/assistant/ai-core-flag.ts",
+    "audience": [],
+    "content_hash": "ff3398c459dce98e346385f06d9b7d78"
   },
   {
     "doc_key": "rule:assistantRouterEnabled",
@@ -3021,6 +3030,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2c878f9770a5cd95fd1ea3989307aae1"
   },
   {
+    "doc_key": "rule:ELASTIC_STEP_POLICY",
+    "kind": "rule",
+    "title": "Regra — ELASTIC_STEP_POLICY",
+    "content": "Base elástica: o modelo dosa o raciocínio em toda etapa e encerra quando tem a resposta, sem síntese forçada. Só a\nrepetição de uma chamada que estourou o prazo é curta, por tempo.",
+    "source_path": "src/lib/assistant/orchestration.ts",
+    "audience": [],
+    "content_hash": "f8f439f767eaec0e7a7d6f73bb9aecb9"
+  },
+  {
     "doc_key": "rule:ELLIPTIC_REFUSAL",
     "kind": "rule",
     "title": "Regra — ELLIPTIC_REFUSAL",
@@ -4171,6 +4189,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/webhook.ts",
     "audience": [],
     "content_hash": "fc2f55df9352d6f69a7eb82bc5a037d1"
+  },
+  {
+    "doc_key": "rule:HandoffLedger",
+    "kind": "rule",
+    "title": "Regra — HandoffLedger",
+    "content": "As passagens do turno: no máximo UMA ida e UMA volta. A rede de segurança (modelo fora do ar, resposta vazia) gasta a\nmesma ida: não existe segunda passagem por outro caminho.",
+    "source_path": "src/lib/ai-core/elasticity.ts",
+    "audience": [],
+    "content_hash": "c2cc56fc200a4eac88aa4972f0a80ca3"
   },
   {
     "doc_key": "rule:hasMemberPermission",
@@ -10230,6 +10257,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a7217e20373e1ab754ab1b540c883811"
   },
   {
+    "doc_key": "rule:src/lib/ai-core/elasticity.ts:0",
+    "kind": "rule",
+    "title": "Regra em elasticity.ts",
+    "content": "Base elástica das duas IAs (decisão do titular, 26/12/2026): cada modelo decide QUANTO pensar, e o próprio modelo\ndecide QUANDO passar o caso ao outro (Gemini <-> GPT). Vale igual para o Assistente do Painel e para a IA do\nhóspede: o que muda aqui muda nas duas. Substitui, com a chave ligada, a regra da C.2 \"o modelo nunca pede o próprio\nescalonamento\" e o retorno só no turno seguinte.\n\nO modelo decide se PRECISA; o núcleo decide se PODE (fornecedor, prazo e passagem ainda permitida). Nenhuma palavra\nda conversa entra em decisão deste módulo, e nenhum argumento da ferramenta muda modelo, esforço, orçamento ou ordem.",
+    "source_path": "src/lib/ai-core/elasticity.ts",
+    "audience": [],
+    "content_hash": "07587474090eea2911a3b5fdcf5d3bbd"
+  },
+  {
     "doc_key": "rule:src/lib/ai-core/levels.ts:0",
     "kind": "rule",
     "title": "Regra em levels.ts",
@@ -10287,10 +10323,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/ai-core/router/policy.ts:0",
     "kind": "rule",
     "title": "Regra em policy.ts",
-    "content": "C.2 (7.2.10-B) — política do Router Elástico das duas IAs (desenho aprovado pelo GPT em 16/12/2026, revisão 3,\n`auditoria/c2/DESENHO-C2-ROUTER.md` no commit 3fe03ec6).\n\n - Primário = Gemini (`MODEL_RESERVA`, Flash) nas duas IAs; escalonamento = Astra (`MODEL_TITULAR`).\n - O modelo NUNCA pede o próprio escalonamento: só sinais estruturais (`signals.ts`) decidem.\n - No máximo 1 escalonamento por turno, só em fronteira segura; o retorno ao Gemini é no turno seguinte\n (`MAX_RETURNS` é contador preparado, NÃO funcionalidade da v1).\n - Circuito por fornecedor em memória (`breaker.ts`); rota inicial pela tabela do AJ-01.\n - O Astra só começa com orçamento (`ESCALATE_MIN_MS`, AJ-03), na rota inicial e no escalonamento.\n\nNada aqui liga sozinho: as IAs só consultam o router com as chaves `ASSISTANT_AI_ROUTER` / `GUEST_AI_ROUTER`.",
+    "content": "C.2 (7.2.10-B) — política do Router Elástico das duas IAs (desenho aprovado pelo GPT em 16/12/2026, revisão 3,\n`auditoria/c2/DESENHO-C2-ROUTER.md` no commit 3fe03ec6).\n\n - Primário = Gemini (`MODEL_RESERVA`, Flash) nas duas IAs; escalonamento = Astra (`MODEL_TITULAR`).\n - O modelo NUNCA pede o próprio escalonamento: só sinais estruturais (`signals.ts`) decidem. SUBSTITUÍDO pela\n decisão do titular de 26/12/2026 quando a base elástica está ligada (`elasticity.ts`): o modelo decide.\n - No máximo 1 escalonamento por turno, só em fronteira segura; o retorno ao Gemini é no turno seguinte\n (`MAX_RETURNS` é contador preparado, NÃO funcionalidade da v1).\n - Circuito por fornecedor em memória (`breaker.ts`); rota inicial pela tabela do AJ-01.\n - O Astra só começa com orçamento (`ESCALATE_MIN_MS`, AJ-03), na rota inicial e no escalonamento.\n\nNada aqui liga sozinho: as IAs só consultam o router com as chaves `ASSISTANT_AI_ROUTER` / `GUEST_AI_ROUTER`.",
     "source_path": "src/lib/ai-core/router/policy.ts",
     "audience": [],
-    "content_hash": "c40833d3ac1e60e0189e5747f3a8e17e"
+    "content_hash": "14f214e433cc9cb52a06d64a25c7a604"
   },
   {
     "doc_key": "rule:src/lib/ai-core/router/select.ts:0",
@@ -10320,7 +10356,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "22ad62a4ccd116a0f7b4fd970b1fe0c8"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:4332",
+    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:4186",
+    "kind": "rule",
+    "title": "Regra em tool-agent.ts",
+    "content": "Base elástica (`elasticity.ts`): os dois modelos recebem a ferramenta de passagem e decidem quando usar. Os pesos de\nferramenta e contexto deixam de trocar o modelo; do código fica só a rede de segurança (falha e resposta vazia).",
+    "source_path": "src/lib/ai-core/tool-agent.ts",
+    "audience": [],
+    "content_hash": "c7e0e3b77467b2094349d888ef2d9703"
+  },
+  {
+    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:4790",
     "kind": "rule",
     "title": "Regra em tool-agent.ts",
     "content": "7.2.10-A3: modelo reserva (Astra <-> Flash). Só entra em falha recuperável do provedor (`reserve.ts`) ou prazo\nda chamada estourado com orçamento restante; a troca vale para o resto do turno e reaproveita o MESMO estado\nneutro (ferramenta já executada nunca roda de novo). Ausente = sem reserva (comportamento da A2).",
@@ -10329,7 +10374,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae238b2a9076ea8137e0b30a6d52a33a"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:4796",
+    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:5254",
     "kind": "rule",
     "title": "Regra em tool-agent.ts",
     "content": "Falha que NÃO é do provedor mas chega ao transporte como erro de rede (ex.: o livro de custos recusou abrir a\ntentativa, orçamento diário esgotado). `true` = nunca trocar de modelo por ela.",
@@ -10464,7 +10509,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28ba8945e3d5e51d0ebac3fe3ff8b0f2"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:20314",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:20445",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "ESFORÇO NA MEDIDA DA PERGUNTA (20/09/2026).\n\nAqui estava fixo `isAction: true`, o que forçava o topo do raciocínio em\nTODA mensagem do painel — inclusive \"como faço para anexar um vídeo?\",\nque levou 90 segundos. Agora quem decide é o que a mensagem escreve: pedido\nde ação, dinheiro, hóspede ou julgamento continuam no máximo; pergunta\ninformativa roda em \"alto\", que responde igual e chega bem antes.",
@@ -10473,7 +10518,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4c14a0e1909f95f0f2737cbd08d9a670"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:24616",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:25149",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "M7.2 · 7.2.2 + 7.2.4 (parecer do GPT, 15/12/2026): a 1ª chamada no esforço da pergunta, as leituras em\nmedium, síntese final no esforço original só na pergunta de categoria máxima que usou ferramentas; ação\nfica no esforço original. Prazo de 90 s por chamada dentro do orçamento de 150 s do turno; sem tempo, a\nresposta é parcial e honesta (nunca encaminhamento humano).",
@@ -10482,7 +10527,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2a506ac18ca72e0d466b10e2cb2d25f3"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:7389",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:7520",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "PERGUNTA GRAVADA NA CHEGADA (14/12/2026, caso \"minimizei o app e ela esqueceu a pergunta\").\n\nAntes a pergunta só era gravada no fim (`finishTurn`), junto com a resposta: se a conexão caísse no meio,\na pergunta sumia. Agora ela entra no histórico ANTES de qualquer chamada a modelo ou busca vetorial; o fim do\nturno grava só a resposta. Se a gravação falhar, o turno segue e o fim grava o par como antes (nunca duplica).",
@@ -10644,7 +10689,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9a416b8c538e487280200a6fe9d819d7"
   },
   {
-    "doc_key": "rule:src/lib/assistant/orchestration.ts:3995",
+    "doc_key": "rule:src/lib/assistant/orchestration.ts:4073",
     "kind": "rule",
     "title": "Regra em orchestration.ts",
     "content": "Prazo da próxima chamada ao modelo: o menor entre o teto por chamada e o que resta menos a reserva.\n`null` = não há tempo para uma chamada útil.",
@@ -10653,7 +10698,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ca01f9980d5d2e89ba1693fdc1494d50"
   },
   {
-    "doc_key": "rule:src/lib/assistant/orchestration.ts:4349",
+    "doc_key": "rule:src/lib/assistant/orchestration.ts:4427",
     "kind": "rule",
     "title": "Regra em orchestration.ts",
     "content": "Prazo de uma ferramenta: o menor entre o prazo próprio dela e o que resta do turno menos a reserva. Ferramenta\nlonga (imagem, exportação) conta até o teto absoluto, porque o prazo comum é empurrado quando ela termina.\n`null` = não há tempo útil: a ferramenta não começa.",
@@ -10662,7 +10707,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7efaa0b2d28c86853de6d1d9fa91e6a4"
   },
   {
-    "doc_key": "rule:src/lib/assistant/orchestration.ts:4928",
+    "doc_key": "rule:src/lib/assistant/orchestration.ts:5006",
     "kind": "rule",
     "title": "Regra em orchestration.ts",
     "content": "Ferramenta de prazo longo que TERMINOU empurra o prazo pelo tempo que levou, até o teto absoluto. Quem chama\nnão informa ferramenta que estourou o próprio prazo: ela não ganha extensão.",
@@ -12831,7 +12876,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d2a9877697bdba3313691e04c9f8b926"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:5720",
+    "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:5778",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Teto diário POR ANÚNCIO (15/11/2026; substitui o teto global único). O teto da CONTA é a soma dos tetos dos anúncios\ndela com a IA ligada (calculada no banco, `guest_ai_claim_turn`); um anúncio pode passar do próprio teto\nenquanto a conta tiver folga, até `TURN_LISTING_BURST_FACTOR`× o teto dele. Contas nunca dividem orçamento.\nExceção por anúncio: `property_listing_raw_data.ai_daily_cost_limit_usd`.",
@@ -13605,7 +13650,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a2079cd92917e1f8da3984e5d9109c09"
   },
   {
-    "doc_key": "rule:src/lib/llm/gateway.server.ts:17296",
+    "doc_key": "rule:src/lib/llm/gateway.server.ts:17420",
     "kind": "rule",
     "title": "Regra em gateway.server.ts",
     "content": "Recebe o texto da resposta conforme ele é escrito, para a interface poder\nmostrar em vez de esperar. Ver `postResponses`.\n\nO agente pode dar VÁRIAS voltas (uma por rodada de ferramentas), e cada\nvolta pode escrever texto. Por isso vem junto o número do passo: quem\nescuta descarta o que veio de um passo anterior quando um novo começa a\nescrever — senão o preâmbulo de uma rodada intermediária ficaria colado na\nresposta final.",
@@ -13614,7 +13659,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0500caf69496790cae2bb38de2112e6c"
   },
   {
-    "doc_key": "rule:src/lib/llm/gateway.server.ts:17830",
+    "doc_key": "rule:src/lib/llm/gateway.server.ts:17954",
     "kind": "rule",
     "title": "Regra em gateway.server.ts",
     "content": "Medição de cada chamada ao modelo (M7.2 7.2.1-B): passo, duração e se terminou. Só observa; nunca muda o\nfluxo, e um erro dentro dela é engolido.",
@@ -13623,7 +13668,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0b208409583b0e0fdd29a883770c0c3b"
   },
   {
-    "doc_key": "rule:src/lib/llm/gateway.server.ts:18047",
+    "doc_key": "rule:src/lib/llm/gateway.server.ts:18171",
     "kind": "rule",
     "title": "Regra em gateway.server.ts",
     "content": "Orquestração do turno (M7.2 · 7.2.2 + 7.2.4). Ausente = comportamento anterior, idêntico. Presente: esforço\npor etapa, prazo por chamada dentro do orçamento do turno, repetição só da GERAÇÃO que estourou o prazo\n(ferramenta já executada nunca roda de novo), síntese final opcional e fechamento parcial quando o tempo acaba.",
