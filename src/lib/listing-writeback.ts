@@ -172,6 +172,11 @@ export function liveListingBlocks(details: unknown): LiveListing | null {
   return Object.keys(out).length ? out : null;
 }
 
+/** Leitura ao vivo COMPLETA (pura): os três blocos vieram e nenhum está vazio. Só ela prova que o anúncio foi relido. */
+export function isCompleteLiveListing(live: LiveListing | null): boolean {
+  return [live?.pricing_settings, live?.availability_rules, live?.booking_settings].every((b) => !!b && Object.keys(b).length > 0);
+}
+
 /**
  * Configurações VIGENTES do anúncio (pura): a cópia da Channex (`rate_plans[].settings`) com a leitura ao vivo do
  * Airbnb por cima. A cópia da Channex não enxerga o que foi editado direto no Airbnb (taxas inclusive), então o

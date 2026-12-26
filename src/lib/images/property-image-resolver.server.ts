@@ -161,6 +161,11 @@ export type ImageResolverPorts = {
   supabaseOrigin: string;
   /** Lê o imóvel no servidor. Deve lançar em erro de leitura; `null` = não existe. */
   loadProperty(propertyId: string): Promise<PropertyImageRecord | null>;
+  /**
+   * Leitura em lote (opcional): vários imóveis numa única ida ao banco; id ausente do mapa = não existe.
+   * Deve lançar em erro; quem usa volta então para `loadProperty`, um a um.
+   */
+  loadProperties?(propertyIds: readonly string[]): Promise<ReadonlyMap<string, PropertyImageRecord>>;
   /** RPC user_can_access_property. Deve lançar em erro. */
   userCanAccessProperty(userId: string, propertyId: string): Promise<boolean>;
   /** RPC has_role(admin), consultada a cada chamada. Deve lançar em erro. */
@@ -376,6 +381,10 @@ type Pending = { index: number; path: string };
 /**
  * Resolve um lote. Cada item é autorizado com o SEU propertyId; falha de um item não libera
  * nem derruba outro; não há deduplicação de caminho entre imóveis.
+ *
+ * Os itens são conferidos em PARALELO (26/12/2026): em fila, cada imóvel somava ao menos uma ida ao banco e o
+ * lote de um membro da equipe passava do prazo das capas. A assinatura continua única e só depois de TODAS as
+ * autorizações, e a ordem dos caminhos assinados é a do pedido.
  */
 export async function resolvePropertyImages(
   requests: ImageRequest[],
@@ -391,36 +400,41 @@ export async function resolvePropertyImages(
   const properties = new Map<string, Promise<PropertyImageRecord | null>>();
   const authorizations = new Map<string, Promise<boolean>>();
   const ownersByProperty = new Map<string, Promise<ReadonlySet<string>>>();
-  const pending: Pending[] = [];
+  const storagePaths: (string | null)[] = requests.map(() => null);
 
-  for (let index = 0; index < requests.length; index++) {
-    const req = requests[index];
+  const resolveItem = async (req: ImageRequest, index: number): Promise<void> => {
     try {
       const parsed = parseImageReference(req?.imageReference, ports.supabaseOrigin);
-      if (!parsed || typeof req.propertyId !== "string" || req.propertyId.length === 0) continue;
+      if (!parsed || typeof req.propertyId !== "string" || req.propertyId.length === 0) return;
       if (!properties.has(req.propertyId))
         properties.set(req.propertyId, ports.loadProperty(req.propertyId));
       const property = await properties.get(req.propertyId)!;
-      if (!property || property.id !== req.propertyId) continue;
+      if (!property || property.id !== req.propertyId) return;
       if (!authorizations.has(req.propertyId))
         authorizations.set(req.propertyId, authorize(audience, identity, property, ports));
-      if (!(await authorizations.get(req.propertyId)!)) continue;
-      if (!referenceBelongsToProperty(parsed, property, ports.supabaseOrigin)) continue;
+      if (!(await authorizations.get(req.propertyId)!)) return;
+      if (!referenceBelongsToProperty(parsed, property, ports.supabaseOrigin)) return;
       // Prévia social: SÓ a capa (hero); galeria e temas nunca saem por esta audiência.
-      if (audience === "og_image" && !referenceIsHero(parsed, property, ports.supabaseOrigin)) continue;
+      if (audience === "og_image" && !referenceIsHero(parsed, property, ports.supabaseOrigin)) return;
       if (parsed.kind === "storage") {
         if (!ownersByProperty.has(property.id))
           ownersByProperty.set(property.id, allowedOwners(property, ports));
         const owners = await ownersByProperty.get(property.id)!;
-        if (!owners.has(parsed.path.split("/")[0])) continue;
-        pending.push({ index, path: parsed.path });
+        if (!owners.has(parsed.path.split("/")[0])) return;
+        storagePaths[index] = parsed.path;
       } else {
         results[index] = { url: parsed.url, expiresAt: null, kind: parsed.kind };
       }
     } catch {
       results[index] = null; // falha fechada só para este item
     }
-  }
+  };
+  await Promise.all(requests.map(resolveItem));
+
+  const pending: Pending[] = [];
+  storagePaths.forEach((path, index) => {
+    if (path !== null) pending.push({ index, path });
+  });
 
   if (pending.length === 0) return results;
   let signed: SignedUrlResult[];
