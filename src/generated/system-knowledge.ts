@@ -4515,6 +4515,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0b895f93308ecf69916522d2fc66324f"
   },
   {
+    "doc_key": "rule:ICAL_IMPORT_NOTE",
+    "kind": "rule",
+    "title": "Regra — ICAL_IMPORT_NOTE",
+    "content": "\"FORA DA JANELA\" NÃO É BLOQUEIO (26/12/2026). O calendário exportado pelo Airbnb termina num período fechado que vai\ndo fim da janela de reservas do anúncio (90, 180, 270 ou 365 dias) até o fim do arquivo, cerca de um ano à frente.\nNinguém bloqueou essas noites: elas abrem sozinhas conforme os dias passam. Importadas como bloqueio, fechariam de\numa vez meses inteiros quando a janela alcançasse o fim do período. Módulo puro.",
+    "source_path": "src/lib/ical-window.ts",
+    "audience": [],
+    "content_hash": "fd3f07dd2be844c2d02c832ca0c07981"
+  },
+  {
     "doc_key": "rule:idbLer",
     "kind": "rule",
     "title": "Regra — idbLer",
@@ -7672,6 +7681,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/host-milestone/reading.ts",
     "audience": [],
     "content_hash": "bc7bbd376c7860c0d8916be3a050fe8d"
+  },
+  {
+    "doc_key": "rule:realBlockPeriod",
+    "kind": "rule",
+    "title": "Regra — realBlockPeriod",
+    "content": "O que importar de um período fechado do calendário: `null` = era só o fora da janela. Um bloqueio real colado nele\nvem num período único e é cortado no fim da janela. Período que termina antes do fim do arquivo nunca é tocado,\nmesmo além da janela conhecida: é bloqueio de alguém.",
+    "source_path": "src/lib/ical-window.ts",
+    "audience": [],
+    "content_hash": "1e754f60a53cb42dd0348a8768db50c1"
   },
   {
     "doc_key": "rule:REARM_MIN_FILLED_STREAK",

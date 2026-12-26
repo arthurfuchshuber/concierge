@@ -31,6 +31,15 @@ function isAirbnbIcsLink(url: string) {
   }
 }
 
+/** Janela de reservas já lida do anúncio (ao vivo ou pela cópia do canal). `null` = ainda desconhecida: nada é presumido. */
+async function knownWindowDays(propertyId: string): Promise<number | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await (supabaseAdmin as any).from("property_listing_raw_data").select("raw_settings").eq("property_id", propertyId).maybeSingle();
+  const { effectiveListingSettings } = await import("@/lib/listing-writeback");
+  const n = Number(effectiveListingSettings(data?.raw_settings ?? {})?.["availability_rule"]?.max_days_notice);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 export async function importIcalBlocks(propertyId: string, icalUrl: string, userId: string | null) {
   const url = icalUrl.trim();
   const { isAllowedIcalUrl } = await import("@/lib/airbnb-ical-url");
@@ -49,11 +58,15 @@ export async function importIcalBlocks(propertyId: string, icalUrl: string, user
   const { createManualBlock, pushPropertyAvailability } = await import("@/lib/manual-blocks.server");
   let imported = 0;
   let skipped = 0;
+  const { ICAL_IMPORT_NOTE, realBlockPeriod } = await import("@/lib/ical-window");
+  const windowDays = await knownWindowDays(propertyId);
   for (const ev of parseIcalEvents(body)) {
     if (ev.reserved || ev.to <= today) continue;
-    const from = ev.from < today ? today : ev.from;
+    const period = realBlockPeriod(ev, today, windowDays);
+    if (!period) continue;
+    const from = period.from < today ? today : period.from;
     try {
-      await createManualBlock({ propertyId, from, to: ev.to, note: "Bloqueio importado do Airbnb (iCal)", userId, push: false });
+      await createManualBlock({ propertyId, from, to: period.to, note: ICAL_IMPORT_NOTE, userId, push: false });
       imported++;
     } catch {
       skipped++;
