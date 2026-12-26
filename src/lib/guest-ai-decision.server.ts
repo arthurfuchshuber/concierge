@@ -12,6 +12,8 @@
  * Tabela ausente (migração ainda não aplicada) ou erro de leitura ⇒ comportamento de antes (encaminhamento
  * normal). D9 intocada: nenhuma credencial é lida para o hóspede; as do imóvel só entram como valores proibidos.
  */
+import { staffAgreementEnabled } from "@/lib/staff-agreement";
+import { loadAgreements } from "@/lib/staff-agreement-store.server";
 import {
   buildDecisionOptions,
   FACT_QUESTION_PREFIX,
@@ -159,7 +161,7 @@ async function readStay(db: DecisionDb, reservationId: string): Promise<StayRow 
   if (error) throw new Error("stay_read_failed");
   return (data as StayRow | null) ?? null;
 }
-type PropertyTimes = { checkin_time?: string | null; checkout_time?: string | null; country?: string | null; state?: string | null };
+export type PropertyTimes = { checkin_time?: string | null; checkout_time?: string | null; country?: string | null; state?: string | null };
 export const zoneOf = (p: PropertyTimes): string | null => resolvePropertyTimezone({ country: p.country, state: p.state }).timezone;
 /** O momento da estadia de que o assunto trata (entrada ou saída); `null` nos assuntos sem horário. */
 export function momentOf(subject: TeamSubject, stay: StayRow | null, p: PropertyTimes): StayMoment | null {
@@ -269,6 +271,21 @@ export async function loadGuestBurst(
   if (out.length === 0 && typeof trig.content === "string") out.push(trig.content);
   return out.reverse();
 }
+
+/** Ponto único em que um cartão nasce no banco: um por mensagem, um pendente por conversa. */
+export const openCardRow = (
+  db: DecisionDb,
+  c: { tenantId: string; propertyId: string; conversationId: string; messageId: string; kind: DecisionKind; question: string; options: DecisionOption[] },
+) =>
+  db.rpc("guest_ai_decision_open", {
+    p_tenant_id: c.tenantId,
+    p_property_id: c.propertyId,
+    p_conversation_id: c.conversationId,
+    p_trigger_message_id: c.messageId,
+    p_kind: c.kind,
+    p_question_text: c.question,
+    p_options: c.options,
+  });
 
 /** O preparo do imóvel, para quem decide. Só o que o registro prova. */
 const SITUATION_TEXT: Readonly<Record<string, string>> = {
@@ -442,8 +459,12 @@ export async function openHumanDecision(
         .eq("kind", "checkout")
         .limit(1);
       if ((card as Array<{ late_checkout_time?: string | null }> | null)?.[0]?.late_checkout_time) {
-        await note(null, "ja_concedido");
-        return { opened: false, code: "already_authorized" };
+        // M7.5.67: o card ainda tem o horário, mas a equipe voltou atrás no chat
+        const refused = staffAgreementEnabled() && (await loadAgreements(db, { conversationId: input.conversationId, reservationId: conv.reservation_id }).catch(() => null))?.exit_time?.verdict === "refused";
+        if (!refused) {
+          await note(null, "ja_concedido");
+          return { opened: false, code: "already_authorized" };
+        }
       }
     }
     // Viradas no mesmo dia (saída: outra entrada; entrada: outra saída), consideradas as listagens gêmeas.
@@ -484,7 +505,13 @@ export async function openHumanDecision(
       relateToPending({ kind: row.kind, meta: metaOf(row.options) }, { kind: cardKind, meta, related: input.relatedToPending === true });
     const before = await pendingRow();
     if (before) {
-      const rel = relation(before);
+      // M7.5.67: o horário pedido é o que a equipe já combinou no chat e só falta registrar: não há o que decidir
+      const own = metaOf(before.options);
+      if (own?.registers?.confirmed && own.subject === subject && (meta.asked_time === null || meta.asked_time === own.asked_time)) return await note(null, "ja_concedido"), { opened: false, code: "already_authorized" };
+      // perguntar se um texto programado valia não responde ao hóspede: o pedido dele abre o cartão próprio
+      // o toque que desfaz o registro já é a equipe tratando deste horário
+      const about = own?.registers && own.subject === subject ? own.registers : null;
+      const rel = about?.undo ? "same" : about && !about.confirmed ? "changed" : relation(before);
       if (rel === "other") return await note(null, "decisao_ja_aberta"), { opened: false, code: "pending_other" };
       const expired = rel === "changed" ? ((await db.rpc("guest_ai_decision_expire", { p_decision_id: before.id })).data as { result?: string } | null)?.result === "expired" : false;
       // sem mudança, ou a equipe tocou neste instante: vale o que já está lá
@@ -509,14 +536,14 @@ export async function openHumanDecision(
     const relabel = (label: string) => buildDecisionOptions("operational_concession", null).map((o) => (o.id === "approve" ? { ...o, label } : o));
     const fixed = () => (lateArrivalCard ? relabel("Receber Mais Tarde") : both ? relabel("Aprovar os Dois como Cortesia") : buildDecisionOptions(kind, time, { conflict }));
     const options = own ?? withMeta(fixed(), meta);
-    const { data, error } = await db.rpc("guest_ai_decision_open", {
-      p_tenant_id: prop.owner_id,
-      p_property_id: conv.property_id,
-      p_conversation_id: input.conversationId,
-      p_trigger_message_id: input.triggerMessageId,
-      p_kind: cardKind,
-      p_question_text: question,
-      p_options: options,
+    const { data, error } = await openCardRow(db, {
+      tenantId: prop.owner_id,
+      propertyId: conv.property_id,
+      conversationId: input.conversationId,
+      messageId: input.triggerMessageId,
+      kind: cardKind,
+      question,
+      options,
     });
     if (error) return { opened: false, code: "error" };
     const r = (data ?? {}) as { result?: string; id?: string };
@@ -592,9 +619,9 @@ export interface DecideDeps {
   alert?: DecisionAlert;
 }
 
-async function setLateCheckout(
+export async function setLateCheckout(
   db: DecisionDb,
-  p: { propertyId: string; reservationId: string; actor: string; time: string },
+  p: { propertyId: string; reservationId: string; actor: string; /** `null` desfaz o registro. */ time: string | null },
 ): Promise<"ok" | "late_checkout_rejected" | "not_authorized" | "action_failed"> {
   const found = await db
     .from("guest_arrival_status")
@@ -754,6 +781,9 @@ export async function decideHumanDecision(
 ): Promise<DecideResult> {
   try {
     const db = deps.db ?? (await adminDb());
+    // M7.5.67: registrar um horário que a equipe já combinou no chat não é pedido do hóspede; nada vai a ele
+    const registered = await (await import("@/lib/staff-agreement-card.server")).decideAgreementCard(input, { db, nowMs: (deps.now ?? (() => new Date()))().getTime() });
+    if (registered) return registered;
     // 0) CONFERE ANTES DE ENVIAR (25/11/2026): se a equipe já respondeu ao hóspede sobre este pedido depois que ele
     //    foi feito (painel ou direto no Airbnb), a decisão vira "respondida pela equipe" e NADA vai ao hóspede.
     const answered = await teamAlreadyAnswered(db, input.decisionId, deps.topic);

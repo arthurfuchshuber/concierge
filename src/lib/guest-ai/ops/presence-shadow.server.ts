@@ -119,6 +119,7 @@ export async function runPresenceShadow(
       conversation: state.conversation,
       card: state.cards ? state.cards.checkin : null,
       cardsLoaded: !!state.cards,
+      ...(state.agreements ? { agreements: state.agreements } : {}),
     };
     // travas objetivas ANTES de pagar a leitura do modelo
     const pre = presencePrecheck(base);
