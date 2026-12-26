@@ -18,6 +18,10 @@ INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ('20990
 CREATE TABLE public.dado_sentinela (id int, segredo text);
 INSERT INTO public.dado_sentinela VALUES (1, 'SEGREDO-DO-CLIENTE-123');
 CREATE FUNCTION public.guard_checkin_direct_write() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $f$ BEGIN RETURN NEW; END $f$;
+CREATE TABLE public.ai_system_events (id int, tenant_id uuid);
+ALTER TABLE public.ai_system_events ENABLE ROW LEVEL SECURITY;
+DO $r$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $r$;
+CREATE POLICY "Tenant reads own system events" ON public.ai_system_events FOR SELECT TO authenticated USING (tenant_id IS NOT NULL);
 CREATE FUNCTION public.funcao_sem_arquivo() RETURNS int LANGUAGE sql AS $f$ SELECT 1 $f$;
 `;
 
@@ -49,6 +53,15 @@ describe("consulta v2 do catálogo", () => {
     expect(g.security_definer).toBe(false);
     expect(g.volatility).toBe("v");
     expect(g.search_path).toBe("public, pg_temp");
+  });
+
+  it("regra de acesso traz comando, tipo, papéis, USING e WITH CHECK", () => {
+    const r = fotografia().policies.find((x: any) => x.name === "Tenant reads own system events");
+    expect(r.cmd).toBe("SELECT");
+    expect(r.permissive).toBe("PERMISSIVE");
+    expect(r.roles).toEqual(["authenticated"]);
+    expect(r.qual).toContain("tenant_id");
+    expect(r.with_check).toBe("");
   });
 
   it("inventário lista função pública que nenhum arquivo cria, só pelo nome", () => {

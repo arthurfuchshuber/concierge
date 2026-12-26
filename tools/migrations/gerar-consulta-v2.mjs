@@ -112,7 +112,8 @@ export function gerarConsulta(manifest) {
   ),
   'policies', (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
-      'table', 'public.' || tablename, 'name', policyname, 'cmd', cmd, 'qual', coalesce(qual, '')
+      'table', 'public.' || tablename, 'name', policyname, 'cmd', cmd, 'permissive', permissive, 'roles', to_jsonb(roles),
+      'qual', coalesce(qual, ''), 'with_check', coalesce(with_check, '')
     ) ORDER BY tablename, policyname), '[]'::jsonb)
       FROM pg_policies
      WHERE schemaname = 'public' AND policyname IN (${lista(n.regras)})

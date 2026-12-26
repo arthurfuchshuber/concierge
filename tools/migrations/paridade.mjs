@@ -114,6 +114,22 @@ export function checkPostcondition(pc, snap) {
     if (!r) return { ok: false, ausente: true, motivo: `regra de acesso ${pc.name} não encontrada` };
     if (pc.cmd !== undefined && r.cmd !== pc.cmd) return { ok: false, motivo: `comando da regra ${pc.name} diverge` };
     for (const frag of pc.qualContains ?? []) if (!norm(r.qual).includes(norm(frag))) return { ok: false, motivo: `regra ${pc.name} sem o trecho esperado` };
+    for (const frag of pc.withCheckContains ?? []) {
+      if (typeof r.with_check !== "string") return { ok: null, motivo: `with_check da regra ${pc.name} ausente na fotografia` };
+      if (!norm(r.with_check).includes(norm(frag))) return { ok: false, motivo: `with_check da regra ${pc.name} sem o trecho esperado` };
+    }
+    if (pc.withCheckEquals !== undefined) {
+      if (typeof r.with_check !== "string") return { ok: null, motivo: `with_check da regra ${pc.name} ausente na fotografia` };
+      if (norm(r.with_check) !== norm(pc.withCheckEquals)) return { ok: false, motivo: `with_check da regra ${pc.name} diverge` };
+    }
+    if (pc.roles !== undefined) {
+      if (!Array.isArray(r.roles)) return { ok: null, motivo: `papéis da regra ${pc.name} ausentes na fotografia` };
+      if ([...r.roles].sort().join(",") !== [...pc.roles].sort().join(",")) return { ok: false, motivo: `papéis da regra ${pc.name} divergem` };
+    }
+    if (pc.permissive !== undefined) {
+      if (typeof r.permissive !== "string") return { ok: null, motivo: `tipo (permissiva/restritiva) da regra ${pc.name} ausente na fotografia` };
+      if (r.permissive !== pc.permissive) return { ok: false, motivo: `tipo (permissiva/restritiva) da regra ${pc.name} diverge` };
+    }
     return { ok: true };
   }
   if (pc.kind === "index") {
@@ -155,7 +171,7 @@ export function classify({ manifest, files, registered, snapshot }) {
     const ok = res.filter((r) => r.ok === true).length;
     const bad = res.filter((r) => r.ok === false);
     const unknown = res.filter((r) => r.ok === null);
-    const ev = { pos_condicoes: pcs.length, conferem: ok, divergem: bad.map((b) => b.motivo), desconhecidas: unknown.map((u) => u.motivo) };
+    const ev = { pos_condicoes: pcs.length, conferem: ok, divergem: bad.map((b) => b.motivo), so_formatacao: bad.filter((b) => b.formatacao).map((b) => b.motivo), desconhecidas: unknown.map((u) => u.motivo) };
     if (unknown.length > 0) { out.push({ ...base, estado: "inconclusivo", detalhe: "evidência incompleta", ...ev }); continue; }
     if (bad.length === 0) { out.push({ ...base, estado: registrada ? "consistente" : "aplicada_sem_registro", detalhe: registrada ? "arquivo, registro e estado coerentes" : "estado confere sem registro (inferência, não prova histórica)", ...ev }); continue; }
     if (registrada) { out.push({ ...base, estado: "drift", detalhe: ok > 0 ? "estado parcial" : "estado efetivo diverge", ...ev }); continue; }
@@ -171,7 +187,7 @@ export function classify({ manifest, files, registered, snapshot }) {
     const ok = res.filter((r) => r.ok === true).length;
     const bad = res.filter((r) => r.ok === false);
     const unknown = res.filter((r) => r.ok === null);
-    const ev = { pos_condicoes: res.length, conferem: ok, divergem: bad.map((b) => b.motivo), desconhecidas: unknown.map((u) => u.motivo) };
+    const ev = { pos_condicoes: res.length, conferem: ok, divergem: bad.map((b) => b.motivo), so_formatacao: bad.filter((b) => b.formatacao).map((b) => b.motivo), desconhecidas: unknown.map((u) => u.motivo) };
     let estado = "consistente";
     if (res.length === 0 || unknown.length > 0) estado = "inconclusivo";
     else if (bad.length > 0) estado = ok === 0 && bad.every((b) => b.ausente) ? "ausente" : "drift";

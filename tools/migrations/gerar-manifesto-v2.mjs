@@ -17,6 +17,9 @@ export function semComentariosDeLinha(corpo) {
     .join("\n");
 }
 
+// Dono esperado das funções do schema público (papel do editor SQL e das migrations). Divergência vira "diverge", nunca "igual".
+export const DONO_ESPERADO = "postgres";
+
 const VOLATILIDADE = { volatile: "v", stable: "s", immutable: "i" };
 
 /** Funções public.* criadas no arquivo (inclui as embutidas em EXECUTE $registro$...$registro$). */
@@ -57,7 +60,7 @@ export function gatilhosDoArquivo(sql) {
 export function posCondicoes(sql) {
   const pcs = [];
   for (const f of funcoesDoArquivo(sql)) {
-    const pc = { kind: "function", name: f.nome, args: f.args, bodyMd5In: [f.md5], returnType: f.retorno, securityDefiner: f.securityDefiner, volatility: f.volatilidade };
+    const pc = { kind: "function", name: f.nome, owner: DONO_ESPERADO, args: f.args, bodyMd5In: [f.md5], returnType: f.retorno, securityDefiner: f.securityDefiner, volatility: f.volatilidade };
     if (f.md5SemComentarios !== f.md5) pc.bodyMd5FormatOnly = [f.md5SemComentarios];
     if (f.searchPath) pc.searchPath = f.searchPath;
     if (f.revogaExecute) pc.executeDeniedTo = ["PUBLIC", "anon", "authenticated"];

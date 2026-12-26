@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error módulo .mjs de ferramenta, sem tipos
-import { checkPostcondition, migrationsSemEntradaNoManifesto } from "../../../tools/migrations/paridade.mjs";
+import { checkPostcondition, classify, migrationsSemEntradaNoManifesto } from "../../../tools/migrations/paridade.mjs";
 
 const complete = { functions: true };
 const fn = (over: Record<string, unknown> = {}) => ({
@@ -84,5 +84,38 @@ describe("manifesto v2 acompanha os arquivos", () => {
     const versoes = m.migrations.map((e: any) => e.version).filter((v: string) => v >= "20261225000000" && v !== "20261226003000");
     expect(versoes.length).toBeGreaterThanOrEqual(8);
     for (const g of gerar(versoes)) expect(m.migrations.find((e: any) => e.version === g.version).postconditions).toEqual(g.postconditions);
+  });
+});
+
+describe("regra de acesso: with_check, papéis e tipo", () => {
+  const pol = (over: Record<string, unknown> = {}) => ({ table: "public.t", name: "p", cmd: "SELECT", qual: "true", with_check: "", roles: ["authenticated"], permissive: "PERMISSIVE", ...over });
+  const s = (r: unknown) => ({ complete: { policies: true }, policies: [r] });
+  const pc = { kind: "policy", table: "public.t", name: "p", cmd: "SELECT", roles: ["authenticated"], permissive: "PERMISSIVE", withCheckEquals: "" };
+  it("confere quando tudo bate", () => expect(checkPostcondition(pc, s(pol())).ok).toBe(true));
+  it("papéis, tipo e with_check divergentes são reprovados, um a um", () => {
+    for (const over of [{ roles: ["authenticated", "anon"] }, { roles: ["public"] }, { permissive: "RESTRICTIVE" }, { with_check: "true" }])
+      expect(checkPostcondition(pc, s(pol(over))).ok).toBe(false);
+  });
+  it("campo ausente na fotografia é desconhecido", () => {
+    for (const over of [{ roles: undefined }, { permissive: undefined }, { with_check: undefined }])
+      expect(checkPostcondition(pc, s(pol(over))).ok).toBe(null);
+  });
+});
+
+describe("dono esperado e classe de formatação visíveis", () => {
+  it("toda função do manifesto v2 declara o dono esperado", () => {
+    const m = JSON.parse(readFileSync("tools/migrations/paridade-manifesto.json", "utf8"));
+    const fns = m.migrations.filter((e: any) => e.version >= "20261225000000").flatMap((e: any) => e.postconditions).filter((p: any) => p.kind === "function");
+    expect(fns.length).toBeGreaterThan(10);
+    for (const f of fns) expect(f.owner, f.name).toBe("postgres");
+  });
+  it("dono diferente reprova", () =>
+    expect(checkPostcondition({ kind: "function", name: "f", owner: "postgres" }, snap(fn({ owner: "outro" }))).ok).toBe(false));
+  it("classify mostra a classe de formatação no resultado", () => {
+    const V = "20990101000000";
+    const man = { migrations: [{ version: V, postconditions: [{ kind: "function", name: "f", bodyMd5In: ["aaa"], bodyMd5FormatOnly: ["bbb"] }] }] };
+    const r = classify({ manifest: man, files: [`${V}_x.sql`], registered: [V], snapshot: { complete, functions: [fn({ body_md5: "bbb" })] } })[0];
+    expect(r.estado).toBe("drift");
+    expect(r.so_formatacao.length).toBe(1);
   });
 });

@@ -196,6 +196,7 @@
         {
           "kind": "function",
           "name": "guard_funnel_transitions",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "c71a6364a7bc845a5e0606092191cd42"
@@ -228,6 +229,7 @@
         {
           "kind": "function",
           "name": "cohost_rule_from_values",
+          "owner": "postgres",
           "args": "p_net numeric, p_cleaning numeric, p_cohost numeric",
           "bodyMd5In": [
             "eb512eaeb56a1046be08502c5fad873c"
@@ -243,6 +245,7 @@
         {
           "kind": "function",
           "name": "trg_reservation_payout_guard",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "e449e9d7aa804d57da5444699167c29e"
@@ -263,6 +266,7 @@
         {
           "kind": "function",
           "name": "audit_without_secrets",
+          "owner": "postgres",
           "args": "_row jsonb",
           "bodyMd5In": [
             "da7d962e6626fccfb88f969d6fa445b5"
@@ -280,6 +284,7 @@
         {
           "kind": "function",
           "name": "log_table_change",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "1b620e0c594faf1694191116501521f4"
@@ -300,6 +305,7 @@
         {
           "kind": "function",
           "name": "guard_account_invite_created_at",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "e0ddce4cd483a5926ae52aa081f29990"
@@ -312,6 +318,7 @@
         {
           "kind": "function",
           "name": "guard_ai_alert_identity",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "040e34a9fa18e7b1d2f31fde3896043d"
@@ -343,6 +350,7 @@
         {
           "kind": "function",
           "name": "guard_audit_no_update",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "b2347359c264b880cc6b72ee1ceb015d"
@@ -390,7 +398,12 @@
             "account_members",
             "'owner'",
             "'active'"
-          ]
+          ],
+          "roles": [
+            "authenticated"
+          ],
+          "permissive": "PERMISSIVE",
+          "withCheckEquals": ""
         }
       ]
     },
@@ -400,6 +413,7 @@
         {
           "kind": "function",
           "name": "guard_checkin_direct_write",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "25c1cf67ee58079a0b6b31180f4989e3"
@@ -427,6 +441,7 @@
         {
           "kind": "function",
           "name": "is_placeholder_credential",
+          "owner": "postgres",
           "args": "raw text",
           "bodyMd5In": [
             "2e8016216a9ec3a9f42d8d2a43918d27"
@@ -439,6 +454,7 @@
         {
           "kind": "function",
           "name": "member_can_see_property",
+          "owner": "postgres",
           "args": "_user_id uuid, _owner_id uuid, _property_id uuid",
           "bodyMd5In": [
             "bbf7bcf1338f7e8a30bd064d0d0c8864"
@@ -451,6 +467,7 @@
         {
           "kind": "function",
           "name": "has_member_permission",
+          "owner": "postgres",
           "args": "_user_id uuid, _owner_id uuid, _permission member_permission",
           "bodyMd5In": [
             "8cac5192ea2a30dc84a615a548dc2448"
@@ -466,6 +483,7 @@
         {
           "kind": "function",
           "name": "user_can_access_property",
+          "owner": "postgres",
           "args": "_user_id uuid, _property_id uuid",
           "bodyMd5In": [
             "9a2c56066c0c96a277d0d4c24ce86a2b"
@@ -481,6 +499,7 @@
         {
           "kind": "function",
           "name": "accept_my_account_invite",
+          "owner": "postgres",
           "args": "_invite_id uuid",
           "bodyMd5In": [
             "aa857af6925595c2a374e640bf998bae"
@@ -496,6 +515,7 @@
         {
           "kind": "function",
           "name": "accept_admin_invite_on_signup",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "ec828ef1ad52497def089bd0331a20e6"
@@ -511,6 +531,7 @@
         {
           "kind": "function",
           "name": "guard_account_member_direct_write",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "714af4bc0f1895f5171aa9339fd8a2c2"
@@ -526,6 +547,7 @@
         {
           "kind": "function",
           "name": "guard_account_invite_direct_write",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "b71fe9ae7a9a77bab674e80068f26670"
@@ -541,6 +563,7 @@
         {
           "kind": "function",
           "name": "guard_property_activation",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "3c750eb44839f39776eeda38476f1f72"
@@ -553,6 +576,7 @@
         {
           "kind": "function",
           "name": "guard_property_owner_contact_account",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "7e9a78aef48e8db326a19740f63e5f8d"
@@ -565,6 +589,7 @@
         {
           "kind": "function",
           "name": "guard_reservation_finance",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "343882b4eea0928140765b6341d120b7"
@@ -577,6 +602,7 @@
         {
           "kind": "function",
           "name": "guard_user_activities_immutable",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "6bf5d1540b6f76de7256d7702eee2be4"
@@ -636,6 +662,7 @@
         {
           "kind": "function",
           "name": "guard_btg_credentials_direct_write",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "777efddc2c4339465d7083f0753f4188"
@@ -663,6 +690,7 @@
         {
           "kind": "function",
           "name": "guard_owner_ledger_authorship",
+          "owner": "postgres",
           "args": "",
           "bodyMd5In": [
             "6ee0bb43dfaadda3b40f8c7830125505"
