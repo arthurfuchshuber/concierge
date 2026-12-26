@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
-import { runOps, type DepartureSignals, type OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
+import { departureConfirmed, opsHistoryEntries, runOps, type DepartureSignals, type OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
 import type { GuestEta, HospitalityMilestoneKind } from "@/lib/guest-ai/orchestrator/contracts";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { readGuestFacts, type SilentPorts } from "@/lib/guest-silent-facts.server";
@@ -135,6 +135,22 @@ describe("a segunda leitura se apoia na mesma fala", () => {
   ])("%s: não libera", async (_n, { evidence, milestoneQuote }) => {
     const second = { hospitalityMilestone: { kind: "checkout_confirmed" as const, evidence }, milestoneQuote, guestEtas: [] };
     expect((await run(text, second)).applied).toEqual([]);
+  });
+  it("duas mensagens citadas pelas duas leituras, cada trecho numa delas: não libera", () => {
+    const entry = (id: string, text: string) => ({ ...historyOf(text).entries[0]!, ref: `hist:guest:${id}`, messageId: id });
+    const h = opsHistoryEntries({ status: "available", entries: [entry("m1", "Já saímos"), entry("m2", "Obrigada por tudo")] } as never);
+    const cite = (milestoneQuote: string, ...ids: string[]) => ({
+      hospitalityMilestone: { kind: "checkout_confirmed" as const, evidence: ids.map((i) => `hist:guest:${i}`) },
+      milestoneQuote,
+      guestEtas: [],
+    });
+    const first = cite("Já saímos", "m1", "m2");
+    const turn = { history: h, sinceMessageId: "m1" };
+    expect(departureConfirmed("checkout_done", first, cite("Obrigada por tudo", "m1", "m2"), turn)).toBe(false);
+    expect(departureConfirmed("checkout_done", first, cite("saímos", "m1", "m2"), turn)).toBe(true);
+    // a equipe respondeu no meio: a fala anterior já não é do turno atual
+    const team = { ...h[0]!, ref: "hist:team:t1", messageId: "t1", speaker: "team" as const };
+    expect(departureConfirmed("checkout_done", first, cite("Já saímos", "m1"), { history: [h[0]!, team, h[1]!] })).toBe(false);
   });
   it("saí e volto à noite: não é saída", async () => {
     expect((await run("Saí agora para trabalhar, volto à noite", NOTHING)).applied).toEqual([]);

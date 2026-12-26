@@ -138,8 +138,8 @@ type Cited = { evidence: readonly string[]; quote?: string | null };
 
 /**
  * A segunda leitura viu a MESMA saída que a primeira (mesmo marco, ou mesmo dia e horário previstos), apoiada na mesma
- * fala? As duas citam ao menos uma mensagem em comum do turno atual, e o trecho de cada uma existe na mensagem citada. O
- * recorte do trecho pode ser diferente.
+ * fala? Precisa haver uma mensagem do turno atual citada pelas duas em que os dois trechos existam. O recorte do trecho
+ * pode ser diferente.
  */
 export function departureConfirmed(
   kind: "checkout_done" | "eta_checkout",
@@ -149,8 +149,9 @@ export function departureConfirmed(
 ): boolean {
   if (!second) return false;
   const sameSpeech = (a: Cited, c: Cited) =>
-    a.evidence.some((id) => c.evidence.includes(id)) &&
-    [a, c].every((x) => quotedInCurrentTurn(turn.history, turn.sinceMessageId, x.evidence, x.quote));
+    a.evidence.some(
+      (id) => c.evidence.includes(id) && [a, c].every((x) => quotedInCurrentTurn(turn.history, turn.sinceMessageId, [id], x.quote)),
+    );
   if (kind === "checkout_done") {
     const cited = (d: DepartureSignals): Cited => ({ evidence: d.hospitalityMilestone?.evidence ?? [], quote: d.milestoneQuote });
     return second.hospitalityMilestone?.kind === "checkout_confirmed" && sameSpeech(cited(first), cited(second));

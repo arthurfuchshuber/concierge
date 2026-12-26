@@ -180,7 +180,7 @@ export function currentGuestEvidence<T extends Pick<OpsHistoryEntry, "ref" | "sp
   return { code: current.length === 0 ? "evidence_not_current" : null, current };
 }
 
-/** O trecho está mesmo numa das mensagens citadas, todas do turno atual do hóspede? */
+/** O trecho está mesmo numa das mensagens citadas, que é do turno atual do hóspede? */
 export function quotedInCurrentTurn(
   history: readonly OpsHistoryEntry[],
   sinceMessageId: string | null | undefined,
