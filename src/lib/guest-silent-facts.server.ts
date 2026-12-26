@@ -148,7 +148,7 @@ export async function readGuestFacts(
         suggestionId: o.suggestionId ?? null,
         only: [ACTIONS[kind]],
       };
-      // M7.5.62: a redação da saída deixou dúvida ⇒ segunda leitura da IA, antes das conferências finais
+      // M7.5.65: a redação da saída deixou dúvida ⇒ segunda leitura da IA, antes das conferências finais
       if (kind === "checkout") {
         const { departureInDoubt } = await import("@/lib/guest-ai/ops/policy");
         const { departureConfirmed } = await import("@/lib/guest-ai/ops/executor.server");

@@ -248,7 +248,7 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
     };
     const evaluate = (p: OpsPolicyInput) => evaluateOpsSignals(p).filter((ev) => !input.only || input.only.includes(ev.action));
     let evaluations = evaluate(policyInput);
-    // M7.5.62: a palavra só levanta a dúvida sobre a SAÍDA; quem resolve é uma segunda leitura da IA
+    // M7.5.65: a palavra só levanta a dúvida sobre a SAÍDA; quem resolve é uma segunda leitura da IA
     const doubts = [...new Set(evaluations.flatMap((ev) => departureInDoubt(ev) ?? []))].filter((k) => !input.confirmed?.includes(k));
     if (doubts.length > 0) {
       const second = await (deps.rereadDeparture ?? defaultRereadDeparture)(input, state, now).catch(() => null);

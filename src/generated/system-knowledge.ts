@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T18:26:53.276Z";
+export const GENERATED_AT = "2026-12-26T18:36:36.711Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2817,10 +2817,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:DEPARTURE_DOUBTS",
     "kind": "rule",
     "title": "Regra — DEPARTURE_DOUBTS",
-    "content": "DÚVIDA DE PALAVRA NA SAÍDA (M7.5.62): recusas que vêm só da redação. Nenhuma decide sozinha: quem chama a política pede\numa segunda leitura da IA e avalia de novo com `confirmed`. Fato (trecho, dia, fase, reserva, card) nunca entra aqui.",
+    "content": "DÚVIDA DE PALAVRA NA SAÍDA (M7.5.65): recusas que vêm só da redação. Nenhuma decide sozinha: quem chama a política pede\numa segunda leitura da IA e avalia de novo com `confirmed`. Fato (trecho, dia, fase, reserva, card) nunca entra aqui.",
     "source_path": "src/lib/guest-ai/ops/policy.ts",
     "audience": [],
-    "content_hash": "d753f441580a8badfd1494b9fa7f283c"
+    "content_hash": "8dc58d6ed67a9ef8557b2a7ddf46f3a4"
   },
   {
     "doc_key": "rule:derivedMessageId",
@@ -12564,10 +12564,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/ops/lexical.ts:0",
     "kind": "rule",
     "title": "Regra em lexical.ts",
-    "content": "GATE G2 · segunda barreira ANTIFALSO-POSITIVO, independente do modelo (pura).\n\nO modelo declara o sinal e cita o trecho literal. Aqui o sistema confere, sem interpretar intenção:\n 1. o trecho existe na mensagem do hóspede (comparação normalizada: caixa, acentos e espaços);\n 2. só na SAÍDA (concluída ou prevista): a FRASE que contém o trecho não traz negação, futuro/plano, pergunta,\n problema, condição, saída temporária ou contexto que não seja o imóvel (PT, EN e ES).\nIsto é um ALARME, não um veredito (M7.5.62): \"já saímos, não esquecemos nada\" tem negação e é saída. O alarme pede uma\nsegunda leitura da IA (`policy.ts`, `departureInDoubt`); sem ela, ou se ela discorda, a baixa não acontece: um falso\nnegativo custa um clique da equipe, um falso positivo libera a limpeza com hóspede dentro do imóvel.",
+    "content": "GATE G2 · segunda barreira ANTIFALSO-POSITIVO, independente do modelo (pura).\n\nO modelo declara o sinal e cita o trecho literal. Aqui o sistema confere, sem interpretar intenção:\n 1. o trecho existe na mensagem do hóspede (comparação normalizada: caixa, acentos e espaços);\n 2. só na SAÍDA (concluída ou prevista): a FRASE que contém o trecho não traz negação, futuro/plano, pergunta,\n problema, condição, saída temporária ou contexto que não seja o imóvel (PT, EN e ES).\nIsto é um ALARME, não um veredito (M7.5.65): \"já saímos, não esquecemos nada\" tem negação e é saída. O alarme pede uma\nsegunda leitura da IA (`policy.ts`, `departureInDoubt`); sem ela, ou se ela discorda, a baixa não acontece: um falso\nnegativo custa um clique da equipe, um falso positivo libera a limpeza com hóspede dentro do imóvel.",
     "source_path": "src/lib/guest-ai/ops/lexical.ts",
     "audience": [],
-    "content_hash": "d1ed92b86c071fa7a62d50d53fdd435e"
+    "content_hash": "06529dba6909c0a052021ee32fbc1f0d"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/policy.ts:0",
