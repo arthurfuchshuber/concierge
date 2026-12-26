@@ -232,38 +232,47 @@ function awake(ms: number, tz: string | null): number {
 
 export interface CardTiming {
   returnAtMs: number;
-  /** `null` = o cadastro não diz (sem horário oficial ou sem fuso): o cartão só expira quando a reserva muda. */
-  validUntilMs: number | null;
+  validUntilMs: number;
   /** O horário em jogo estava a mais de 12 h quando o hóspede pediu: os lembretes esperam a manhã. */
   notUrgent: boolean;
+}
+/**
+ * Quando a estadia acaba, para um cartão não durar para sempre: a saída oficial; sem o horário, o fim do dia da saída no
+ * fuso do imóvel; sem fuso, 24 h depois do fim dessa data em UTC, quando ela já acabou em qualquer lugar. `null` = sem data.
+ */
+export function stayEndsAt(exit: Omit<StayMoment, "subject">): number | null {
+  const official = officialInstant({ subject: "exit_time", ...exit });
+  if (official) return official.getTime();
+  const day = exit.day ? Date.parse(`${exit.day}T00:00:00Z`) : NaN;
+  if (!Number.isFinite(day)) return null;
+  const next = new Date(day + 24 * HOUR).toISOString().slice(0, 10);
+  return (exit.timezone ? wallClockToInstant(next, "00:00", exit.timezone, "earlier")?.getTime() : null) ?? day + 48 * HOUR;
 }
 /**
  * Quando voltar ao hóspede sem resposta da equipe e até quando o cartão vale.
  * Todo assunto: em até 2 h, de dia. Com horário, antes disso se o limite (o oficial ou o que ele pediu) chegar primeiro:
  * 30 min antes dele, com 20 min de folga para a equipe, e nunca depois dele. Vale até o horário oficial; nos demais
- * assuntos, até a saída da reserva, ou 48 h sem reserva.
+ * assuntos, ou sem horário oficial no cadastro, até o fim da estadia (`stayEndsAt`), ou 48 h quando não há essa data.
  */
 export function returnTiming(i: {
   openedAtMs: number;
   moment: StayMoment | null;
   askedTime: string | null;
-  /** Saída oficial da reserva (assuntos sem horário): `null` = há reserva e o cadastro não a diz; ausente = sem reserva. */
-  stayEndsAtMs?: number | null;
+  /** `stayEndsAt` da reserva; `null` = sem reserva ou sem data de saída. */
+  stayEndsAtMs: number | null;
   timezone: string | null;
 }): CardTiming {
   const soon = awake(i.openedAtMs + RETURN.withoutTimeMs, i.timezone);
-  if (i.moment) {
-    const official = officialInstant(i.moment)?.getTime() ?? null;
-    if (official === null) return { returnAtMs: soon, validUntilMs: null, notUrgent: false };
+  const official = i.moment ? (officialInstant(i.moment)?.getTime() ?? null) : null;
+  if (i.moment && official !== null) {
     const asked = i.moment.subject === "entry_time" && i.askedTime ? (wallClockToInstant(i.moment.day, i.askedTime, i.moment.timezone, "earlier")?.getTime() ?? null) : null;
     // o que ele pediu "para agora" não dá tempo de nada: o limite passa a ser o oficial
     const limit = asked !== null && asked > i.openedAtMs + RETURN.lastCallMs ? Math.min(official, asked) : official;
     const at = Math.min(Math.max(limit - RETURN.beforeLimitMs, i.openedAtMs + RETURN.minAfterOpenMs), limit - RETURN.lastCallMs);
     return { returnAtMs: Math.max(Math.min(at, soon), i.openedAtMs), validUntilMs: official, notUrgent: limit - i.openedAtMs > RETURN.urgentMs };
   }
-  const validUntilMs = i.stayEndsAtMs === undefined ? i.openedAtMs + VALID_WITHOUT_STAY_MS : i.stayEndsAtMs;
-  const at = validUntilMs === null ? soon : Math.min(soon, validUntilMs - RETURN.lastCallMs);
-  return { returnAtMs: Math.max(at, i.openedAtMs), validUntilMs, notUrgent: false };
+  const validUntilMs = i.stayEndsAtMs ?? i.openedAtMs + VALID_WITHOUT_STAY_MS;
+  return { returnAtMs: Math.max(Math.min(soon, validUntilMs - RETURN.lastCallMs), i.openedAtMs), validUntilMs, notUrgent: false };
 }
 
 /** Manhã do imóvel em que a equipe é lembrada de um cartão de dias anteriores; `null` = fora da manhã ou sem fuso. */
@@ -285,7 +294,7 @@ export function nextFollowUp(i: {
   lastReminderMs: number | null;
 }): FollowUpStage | "expire" | null {
   const { returnAtMs, validUntilMs, notUrgent } = i.timing;
-  const late = validUntilMs === null ? -1 : i.nowMs - validUntilMs;
+  const late = i.nowMs - validUntilMs;
   if (i.nowMs >= returnAtMs && late < RETURN.graceMs && !i.done.has("return")) return "return";
   if (late >= 0) return "expire";
   if (notUrgent && i.timezone && isQuiet(i.nowMs, i.timezone)) return null;

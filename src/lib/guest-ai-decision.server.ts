@@ -36,6 +36,7 @@ import {
   officialInstant,
   relateToPending,
   returnTiming,
+  stayEndsAt,
   SUBJECT_KIND,
   withMeta,
   type CardTiming,
@@ -182,12 +183,11 @@ export async function cardValidity(
   if (meta.reservation_id && normalizeReservationStatus(stay?.status) !== "valid") return { valid: false };
   const moment = momentOf(meta.subject, stay, i.property);
   if (moment && !stay) return { valid: false };
-  const exit = stay ? officialInstant(momentOf("exit_time", stay, i.property)!) : null;
   const timing = returnTiming({
     openedAtMs: Date.parse(i.createdAt),
     moment,
     askedTime: meta.asked_time,
-    ...(stay ? { stayEndsAtMs: exit?.getTime() ?? null } : {}),
+    stayEndsAtMs: stay ? stayEndsAt(momentOf("exit_time", stay, i.property)!) : null,
     timezone: zoneOf(i.property),
   });
   return { valid: true, moment, timing };
@@ -708,7 +708,7 @@ async function checkBeforeClaim(
   const { data: prop, error: e2 } = await db.from("properties").select(PROPERTY_COLUMNS).eq("id", d.property_id).maybeSingle();
   if (e1 || e2 || !conv || !prop) throw new Error("card_read_failed");
   const v = await cardValidity(db, { meta, createdAt: d.created_at, conversationReservationId: conv.reservation_id ?? null, property: prop, nowMs });
-  if (!v.valid || (v.timing.validUntilMs !== null && nowMs >= v.timing.validUntilMs)) {
+  if (!v.valid || nowMs >= v.timing.validUntilMs) {
     await db.rpc("guest_ai_decision_expire", { p_decision_id: d.id });
     return { code: "no_longer_valid" };
   }

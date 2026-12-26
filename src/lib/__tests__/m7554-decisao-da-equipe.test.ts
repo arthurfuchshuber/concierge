@@ -12,7 +12,7 @@ import { resolvePropertyTimezone } from "@/lib/guest-ai/policy/timezone-source";
 import { evaluateTeamTopic } from "@/lib/guest-ai/policy/team-topic";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
-import { grantedTime, nextFollowUp, parseTeamDecision, returnTiming } from "@/lib/team-decision";
+import { grantedTime, nextFollowUp, parseTeamDecision, returnTiming, stayEndsAt } from "@/lib/team-decision";
 import { parseDecision } from "@/lib/guest-ai/orchestrator/decision";
 import { v6 } from "@/lib/guest-ai/__tests__/helpers/b23-chain";
 import type { OpenCase } from "@/lib/guest-ai/types";
@@ -507,6 +507,22 @@ describe("a equipe demora", () => {
     expect(await w.tap("opt1")).toMatchObject({ ok: true });
     expect(await run("09:00", "2026-12-31")).toBe(0);
   });
+  it("reserva já encerrada, com situação ainda ativa e cadastro sem horário ou sem fuso: expira e não gera lembrete", async () => {
+    for (const property of [{ checkin_time: null, checkout_time: null }, { state: "Amazonas" }])
+      for (const [q, kinds] of [[entry(), ["early_checkin"]], [other, []]] as const) {
+        const w = await waiting({ property }, q, [...kinds]);
+        expect(w.cards()).toHaveLength(1);
+        const notify = vi.fn(async () => true);
+        w.clock.ms = at("12:00", "2026-12-29");
+        expect(await w.cron({ notify })).toMatchObject({ expired: 0 });
+        notify.mockClear();
+        w.clock.ms = at("09:00", "2026-12-31");
+        expect(await w.cron({ notify })).toMatchObject({ expired: 1 });
+        w.clock.ms = at("09:00", "2027-01-01");
+        await w.cron({ notify });
+        expect(notify).not.toHaveBeenCalled();
+      }
+  });
   it("às 23h: horário a mais de 12 h não acorda a equipe; para logo, avisa na hora", async () => {
     const remindersAt = async (guest: string, checkinTime: string) => {
       const w = world({ guest, reservation: { checkin_date: "2026-12-27", checkout_date: "2026-12-29" }, property: { checkin_time: checkinTime } });
@@ -532,7 +548,7 @@ describe("a equipe demora", () => {
 describe("contas de horário", () => {
   const moment = { subject: "entry_time" as const, day: "2026-12-26", officialTime: "15:00", timezone: "America/Sao_Paulo" };
   const timing = (opened: string, askedTime: string | null = null, m: typeof moment | null = moment, day?: string) => {
-    const r = returnTiming({ openedAtMs: at(opened, day), moment: m, askedTime, timezone: "America/Sao_Paulo" });
+    const r = returnTiming({ openedAtMs: at(opened, day), moment: m, askedTime, stayEndsAtMs: null, timezone: "America/Sao_Paulo" });
     return [r.returnAtMs, r.validUntilMs];
   };
   it("retorno antes do que chegar primeiro; pedido em cima da hora volta antes dele", () => {
@@ -545,7 +561,7 @@ describe("contas de horário", () => {
   });
   it("sem horário: nada entre 22h e 8h, no fuso do imóvel; sem reserva vale 48 h", () => {
     expect(timing("20:30", null, null)).toEqual([at("08:00", "2026-12-27"), at("20:30", "2026-12-28")]);
-    const cuiaba = returnTiming({ openedAtMs: at("20:30"), moment: null, askedTime: null, timezone: "America/Cuiaba" });
+    const cuiaba = returnTiming({ openedAtMs: at("20:30"), moment: null, askedTime: null, stayEndsAtMs: null, timezone: "America/Cuiaba" });
     expect(cuiaba.returnAtMs).toBe(at("22:30"));
   });
   it("o retorno vem antes de expirar, e depois de uma hora só expira", () => {
@@ -557,14 +573,14 @@ describe("contas de horário", () => {
     expect(timing("12:00", "13:00", moment, "2026-12-16")).toEqual([at("14:00", "2026-12-16"), at("15:00")]);
     expect(timing("23:00", null, moment, "2026-12-16")).toEqual([at("08:00", "2026-12-17"), at("15:00")]);
   });
-  it("cadastro sem horário oficial, fuso ou saída: volta em 2 h e nenhum prazo é inventado", () => {
-    const t = (m: unknown, stayEndsAtMs: number | null, timezone: string | null) => returnTiming({ openedAtMs: at("12:00"), moment: m as never, askedTime: null, stayEndsAtMs, timezone });
-    const none = { returnAtMs: at("14:00"), validUntilMs: null, notUrgent: false };
-    expect(t({ ...moment, timezone: null }, null, null)).toEqual(none);
-    expect(t({ ...moment, officialTime: null }, null, "America/Sao_Paulo")).toEqual(none);
-    expect(t(null, null, "America/Sao_Paulo")).toEqual(none);
-    const next = nextFollowUp({ openedAtMs: at("12:00"), nowMs: at("12:00", "2027-02-01"), timing: none, timezone: null, lastReminderMs: null, done: new Set(["return", "remind_2"] as const) });
-    expect(next).toBeNull();
+  it("cadastro sem horário oficial ou sem fuso: volta em 2 h e vale até a estadia ter acabado", () => {
+    const tz = "America/Sao_Paulo";
+    const end = (officialTime: string | null, timezone: string | null, day: string | null = "2026-12-29") => stayEndsAt({ day, officialTime, timezone });
+    expect([end("11:00", tz), end(null, tz), end("11:00", null), end(null, tz, null)]).toEqual([at("11:00", "2026-12-29"), at("00:00", "2026-12-30"), Date.parse("2026-12-31T00:00:00Z"), null]);
+    const t = (m: unknown, stayEndsAtMs: number | null) => returnTiming({ openedAtMs: at("12:00"), moment: m as never, askedTime: null, stayEndsAtMs, timezone: tz });
+    const e = end(null, tz)!;
+    expect(t({ ...moment, officialTime: null }, e)).toEqual({ returnAtMs: at("14:00"), validUntilMs: e, notUrgent: false });
+    expect(t({ ...moment, officialTime: null }, null).validUntilMs).toBe(at("12:00", "2026-12-28"));
   });
   it("minutos que caem em outro dia ou outro fuso não liberam a entrada", () => {
     expect(grantedTime({ inMinutes: 60 }, moment, iso(at("22:00", "2026-12-25")))).toBeNull();

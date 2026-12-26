@@ -120,7 +120,7 @@ async function followUp(db: DecisionDb, d: HumanDecisionRow, deps: FollowUpDeps,
   const { autonomousEnabled, autonomousPropertyAllowed } = await import("@/lib/guest-ai/slot.server");
   const withAi = (c: typeof conv) => c?.status === "ai" && !isPausedNow(c, nowMs) && autonomousEnabled(deps.env) && autonomousPropertyAllowed(d.property_id, deps.env);
   if (!withAi(conv)) {
-    if (v.timing.validUntilMs !== null && nowMs >= v.timing.validUntilMs) await expire();
+    if (nowMs >= v.timing.validUntilMs) await expire();
     return;
   }
 

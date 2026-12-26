@@ -901,7 +901,7 @@ Testes: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`; mutantes em `tools/
 - Fuso: `resolvePropertyTimezone` passou a aceitar o estado por extenso ("Paraná"). Antes a autorização de saída tardia era sempre negada em produção por isso.
 - Lembretes e retorno: `src/lib/guest-ai-decision-followup.server.ts`, no cron do vigia. Cada etapa é reservada por evento de id fixo (`guest_ai.decision_followup`); retorno reservado sem desfecho em 10 min vai à equipe e não é repetido. O retorno NÃO expira o cartão.
 - Retorno: em até 2 h, de dia, em QUALQUER assunto; horário perto volta 30 min antes do limite. Pedido para dias depois não espera o dia. Lembrete diário só de manhã (8h às 12h), id de evento por dia; precisa de fuso.
-- Validade: horário até o oficial; demais assuntos até a saída da reserva, ou 48 h sem reserva. Cadastro sem oficial, fuso ou saída = sem prazo (`validUntilMs: null`), nunca um prazo inventado.
+- Validade: horário até o oficial; demais assuntos até a saída da reserva, ou 48 h sem reserva. Cadastro sem horário oficial ou sem fuso: até o fim do dia da saída (`stayEndsAt`), porque a reserva encerrada segue ativa no banco.
 - No toque, a reserva é relida DEPOIS da trava e antes de qualquer efeito (`stillSameStay`). Mudou ou não deu para ler: `error`, nada ao hóspede, equipe avisada.
 - Risco aceito: toque entre a última conferência e o envio do retorno faz as duas mensagens saírem, na ordem retorno e resposta.
 

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T18:46:04.734Z";
+export const GENERATED_AT = "2026-12-26T18:58:37.144Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8298,10 +8298,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:returnTiming",
     "kind": "rule",
     "title": "Regra — returnTiming",
-    "content": "Quando voltar ao hóspede sem resposta da equipe e até quando o cartão vale.\nTodo assunto: em até 2 h, de dia. Com horário, antes disso se o limite (o oficial ou o que ele pediu) chegar primeiro:\n30 min antes dele, com 20 min de folga para a equipe, e nunca depois dele. Vale até o horário oficial; nos demais\nassuntos, até a saída da reserva, ou 48 h sem reserva.",
+    "content": "Quando voltar ao hóspede sem resposta da equipe e até quando o cartão vale.\nTodo assunto: em até 2 h, de dia. Com horário, antes disso se o limite (o oficial ou o que ele pediu) chegar primeiro:\n30 min antes dele, com 20 min de folga para a equipe, e nunca depois dele. Vale até o horário oficial; nos demais\nassuntos, ou sem horário oficial no cadastro, até o fim da estadia (`stayEndsAt`), ou 48 h quando não há essa data.",
     "source_path": "src/lib/team-decision.ts",
     "audience": [],
-    "content_hash": "0aa208194c89ae0d1ad3c817d34ff3b7"
+    "content_hash": "f790491ead6edbe3a83fe537ae454fd0"
   },
   {
     "doc_key": "rule:revealGuideAccessCodes",
@@ -11652,7 +11652,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0cf2f061232dd443df05df1055a308ab"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4964",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4978",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre\ncartão se a leitura COM os horários oficiais do imóvel também achar o pedido.",
@@ -11661,7 +11661,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76ddc8450054e4c0aa199f87a5e2e2a7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5775",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5789",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md\nPilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.",
@@ -14962,6 +14962,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/guide/StayActionBar.tsx",
     "audience": [],
     "content_hash": "ac065d752954bcb584fd1bbfa3fcfdd6"
+  },
+  {
+    "doc_key": "rule:stayEndsAt",
+    "kind": "rule",
+    "title": "Regra — stayEndsAt",
+    "content": "Quando a estadia acaba, para um cartão não durar para sempre: a saída oficial; sem o horário, o fim do dia da saída no\nfuso do imóvel; sem fuso, 24 h depois do fim dessa data em UTC, quando ela já acabou em qualquer lugar. `null` = sem data.",
+    "source_path": "src/lib/team-decision.ts",
+    "audience": [],
+    "content_hash": "b69780833c8b36a06746aaf8ac9fb494"
   },
   {
     "doc_key": "rule:StayPhase",
