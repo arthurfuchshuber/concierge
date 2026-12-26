@@ -255,6 +255,53 @@ describe("aviso automático de pagamento", () => {
     ]);
   });
 
+  it("sai com o nome do anúncio da reserva: o gêmeo nunca vira o principal, e sem prova fica sem nome", async () => {
+    const titles = async (extra: Record<string, Row[]>) => {
+      const db = seed();
+      Object.assign(db.tables, extra);
+      await recordPayoutNotice(db, notice);
+      return [...new Set(db.tables["channel_statement_entries"]!.map((r) => r["listing_title"]))];
+    };
+    const reservation = {
+      channel_statement_reservations: [
+        { account_owner_id: "o", confirmation_code: "HMAAAAAAA1", reservation_id: "r" },
+      ],
+    };
+    const file = { account_owner_id: "o", channel: "airbnb", source: "file", amount: 0 };
+    const twin = { channel_reservation_listing: [{ reservation_id: "r", listing_id: "9" }] };
+    expect(
+      await titles({
+        ...reservation,
+        ...twin,
+        channel_statement: [
+          { ...file, listing_id: "1", listing_title: "Casa Principal" },
+          { ...file, listing_id: "9", listing_title: "Casa Gêmea" },
+        ],
+      }),
+    ).toEqual(["Casa Gêmea"]);
+    // Anúncio que ainda não apareceu em arquivo: o nome público vem do cadastro do canal, sem o prefixo interno.
+    expect(
+      await titles({
+        ...reservation,
+        ...twin,
+        channex_raw_records: [
+          {
+            entity_type: "channel_listing",
+            channex_id: "9",
+            payload: { title: "45 Fulano · Casa Gêmea" },
+          },
+        ],
+      }),
+    ).toEqual(["Casa Gêmea"]);
+    expect(
+      await titles({
+        ...reservation,
+        channel_reservation_listing: [{ reservation_id: "r", listing_id: null }],
+      }),
+    ).toEqual([null]);
+    expect(await titles({})).toEqual([null]);
+  });
+
   it("divisão que não fecha com o depósito não é inventada; sem valor pago, nada é gravado", async () => {
     const db = seed();
     await recordPayoutNotice(db, { ...notice, cohostPayout: 50 });

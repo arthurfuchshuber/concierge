@@ -5847,6 +5847,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4dec0e2395a68358e80979c758d939bc"
   },
   {
+    "doc_key": "rule:noticeListingTitle",
+    "kind": "rule",
+    "title": "Regra — noticeListingTitle",
+    "content": "Nome do anúncio em que a reserva foi feita, para o aviso aparecer no anúncio certo: o gêmeo nunca vira o principal.\nSem prova ou sem leitura fica nulo, e o aviso continua contando na casa e no proprietário.",
+    "source_path": "src/lib/channel-statement.server.ts",
+    "audience": [],
+    "content_hash": "098a2f99ce4868ac846075ac49190777"
+  },
+  {
     "doc_key": "rule:notifyAutoCheckoutBatch",
     "kind": "rule",
     "title": "Regra — notifyAutoCheckoutBatch",
