@@ -42,6 +42,42 @@ function toMedia(v: unknown): AccessMedia[] {
   return out;
 }
 
+/** Prazo do link assinado das fotos de acesso na tela da equipe e na API (decisão de 17/12: fotos da equipe, 15 minutos). */
+export const ACCESS_MEDIA_TTL_SECONDS = 15 * 60;
+
+/**
+ * Assina as três mídias de acesso de UM imóvel já autorizado. Qualquer falha (pastas dos membros, Storage) deixa as
+ * referências do bucket como nulo: nunca devolve a referência crua nem um link de outra conta.
+ */
+const signAccessMedia = createServerOnlyFn(
+  async (
+    p: { owner_id: string | null; gate_media: unknown; lock_media: unknown; checkin_media: unknown },
+    propertyId: string,
+  ): Promise<{ gate_media: unknown; lock_media: unknown; checkin_media: unknown }> => {
+    const { signGuideAccessMedia } = await import("@/lib/images/guide-images.server");
+    const { signPropertyImages } = await import("@/lib/storage.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let prefixes: string[] = [String(p.owner_id ?? "")].filter(Boolean);
+    try {
+      const { createImageResolverPorts } = await import("@/lib/images/property-image-ports.server");
+      const ports = createImageResolverPorts(supabaseAdmin as never, { supabaseOrigin: new URL(process.env.SUPABASE_URL ?? "").origin });
+      prefixes = [...prefixes, ...(await ports.allowedImageOwners(propertyId))];
+    } catch {
+      /* silent — sem a lista de membros, só a pasta do dono */
+    }
+    const subset = { gate_media: p.gate_media, lock_media: p.lock_media, checkin_media: p.checkin_media };
+    const signed = await signGuideAccessMedia(subset, {
+      sign: (v, o) =>
+        signPropertyImages(supabaseAdmin as never, v, {
+          ttlSeconds: ACCESS_MEDIA_TTL_SECONDS,
+          allowedOwnerPrefixes: o.allowedOwnerPrefixes,
+        }) as Promise<Record<string, unknown>>,
+      allowedOwnerPrefixes: prefixes,
+    });
+    return signed;
+  },
+);
+
 export type PropertyAccessInfo = {
   gateCode: string | null;
   gateInstructions: string | null;
@@ -139,24 +175,29 @@ export const runGetPropertyAccessInfo = createServerOnlyFn(async (data: ReturnTy
       }
     }
 
+    // H5.2 (mídia de acesso): a autorização acima vem ANTES de qualquer assinatura. Fotos do bucket de imóveis viram link
+    // assinado de prazo curto (só pastas do dono e dos membros ativos); o que não resolver vira nulo, nunca a referência
+    // crua. Links fora do bucket (externos) seguem como estão. O que está gravado não muda.
+    const media = await signAccessMedia(p, data.propertyId);
+
     return {
       whatsappEnabled,
       gateCode: clean(p.gate_code),
       gateInstructions: clean(p.gate_instructions),
       gateLabel: clean(p.gate_label),
       gateVideoUrl: clean(p.gate_video_url),
-      gateMedia: toMedia(p.gate_media),
+      gateMedia: toMedia(media.gate_media),
       lockCode: clean(p.lock_code),
       lockInstructions: clean(p.lock_instructions),
       lockLabel: clean(p.lock_label),
       lockVideoUrl: clean(p.lock_video_url),
-      lockMedia: toMedia(p.lock_media),
+      lockMedia: toMedia(media.lock_media),
       wifiSsid: clean(p.wifi_ssid),
       wifiPassword: clean(p.wifi_password),
       provider,
       checkinInstructions: clean(p.checkin_instructions),
       checkinNote: clean(p.checkin_note),
-      checkinMedia: toMedia(p.checkin_media),
+      checkinMedia: toMedia(media.checkin_media),
       complement: {
         in_condominium: p.in_condominium,
         apartment_number: p.apartment_number,
