@@ -41,7 +41,7 @@ import { loadConversationContext } from "@/lib/guest-ai/context/conversation-con
 import { fetchConversationHistory, fetchLinkedStayHistory } from "@/lib/guest-ai/data/history.server";
 import { linkedStayReservationId } from "@/lib/guest-ai/reservation-relation";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
-import { decideSilence, rereadSilence } from "@/lib/guest-ai/turn/silence-reread.server";
+import { SILENCE_REREAD_RETRY_TIMEOUT_MS, decideSilence, rereadSilence } from "@/lib/guest-ai/turn/silence-reread.server";
 import { bookingMoment, canRereadBookingNote, type BookingMoment } from "@/lib/guest-ai/validation/booking-note";
 import { greetingDuringPending } from "@/lib/guest-ai/pending-interaction";
 import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-images.server";
@@ -1435,7 +1435,7 @@ export async function generateGuestAiTurn(
       moment !== null && !(moment === "pedido" && silenceSignal) && returned.length === 0 && outcome.kind === "reply" && history !== null && canRereadBookingNote(outcome.decision, history as HistoryResult)
         ? moment
         : null;
-    const reread = () =>
+    const reread = (maxTimeoutMs?: number) =>
       rereadSilence(
         {
           entries: (history as HistoryResult & { status: "available" }).entries,
@@ -1443,6 +1443,7 @@ export async function generateGuestAiTurn(
           phase: (stayPhase ?? "unknown") as import("@/lib/guest-ai/types").StayPhase,
           reservationLinked: reservationLinked === true,
           bookingMoment: noteMoment,
+          maxTimeoutMs,
           now: new Date(now()),
           traceId: claimed!.suggestionId,
           cost: { origin: "guest_reply.ops_signals", turnId: claimed!.suggestionId },
@@ -1458,12 +1459,13 @@ export async function generateGuestAiTurn(
         projected.handoffNeeded ||
         ("decision" in outcome &&
           ((outcome.decision.formalChangeRequests ?? []).length > 0 || (outcome.kind === "reply" && !!outcome.decision.factCheck))),
-      reread,
+      reread: () => reread(),
+      ...(noteMoment !== null ? { retry: () => reread(SILENCE_REREAD_RETRY_TIMEOUT_MS) } : {}),
     });
     // pedido ainda sem reserva: a IA julgou que é só nota, mas quem cala é o canal, depois de ver o aceite (M7.5.22)
     const requestNote = silenceDecision.silence && noteMoment === "pedido";
     const bareAck = silenceDecision.silence && !requestNote;
-    const silenceNote = silenceDecision.telemetry ? `silencio_releitura:${silenceDecision.telemetry.verdict}:${silenceDecision.telemetry.reason}` : null;
+    const silenceNote = silenceDecision.telemetry ? `silencio_releitura:${silenceDecision.telemetry.verdict}:${silenceDecision.telemetry.reason}${silenceDecision.telemetry.firstFailure ? `:apos_${silenceDecision.telemetry.firstFailure}` : ""}` : null;
     // bloqueio do gerador (orçamento do turno, substituída, prazo) ⇒ código fechado em vez do técnico genérico
     const outcomeCode =
       outcome.kind === "technical_error" && g.status === "blocked" && g.blockCode

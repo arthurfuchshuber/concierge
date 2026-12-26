@@ -4,12 +4,17 @@
  * `turn-generate.test.ts`). Textos anonimizados.
  */
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
+import type { LlmProvider, ProviderOutcome } from "@/lib/guest-ai/llm/providers/types";
 import type { HistoryResult } from "@/lib/guest-ai/history";
 import {
   BOOKING_MOMENT_RULE,
+  SILENCE_REREAD_RESERVE_MS,
+  SILENCE_REREAD_RETRY_TIMEOUT_MS,
+  decideSilence,
+  type SilenceRereadReason,
   SILENCE_REREAD_SYSTEM,
   buildSilenceRereadInput,
   rereadSilence,
@@ -189,4 +194,107 @@ describe("o que a IA recebe para julgar", () => {
     expect(BOOKING_MOMENT_RULE).toContain("com ou sem ponto de interrogação");
     expect(SILENCE_REREAD_SYSTEM).toContain("Na dúvida real, ENVIAR");
   });
+
+  it("quem já está no local ou chegando agora para entrar recebe resposta (texto da regra)", () => {
+    expect(BOOKING_MOMENT_RULE).toMatch(
+      /Já estar no local, ou estar chegando agora para entrar.*ENVIAR/,
+    );
+  });
+  it("resposta a pergunta nossa pendente chega com a pergunta e quem a fez", () => {
+    const h = hist("Umas 21h");
+    const entries = [
+      { ...h.entries[0]!, speaker: "legacy_ai", text: "A que horas vocês chegam?" },
+      h.entries[1]!,
+    ] as typeof h.entries;
+    expect(canRereadBookingNote(reply(), { ...h, entries })).toBe(true);
+    const p = payload(input({ entries }));
+    expect(p.ultima_mensagem_nossa.quem).toBe("ia");
+    expect(JSON.stringify(p.mensagens)).toContain("A que horas vocês chegam?");
+  });
+});
+
+describe("segunda tentativa da releitura", () => {
+  const args = { signal: true, hasReply: true, handoffOrDecision: false };
+  const out =
+    (verdict: "keep" | "silence" | "failed", reason: SilenceRereadReason) => async () => ({
+      verdict,
+      reason,
+    });
+  it("no máximo uma, só para falha passageira, com os dois motivos registrados", async () => {
+    for (const reason of [
+      "reread_timeout",
+      "reread_invalid_output",
+      "reread_model_failed",
+    ] as const) {
+      expect(
+        await decideSilence({
+          ...args,
+          reread: out("failed", reason),
+          retry: out("silence", "reread_silence"),
+        }),
+      ).toEqual({
+        silence: true,
+        telemetry: { verdict: "silence", reason: "reread_silence", firstFailure: reason },
+      });
+    }
+    const again = vi.fn(out("failed", "reread_timeout"));
+    expect(
+      await decideSilence({ ...args, reread: out("failed", "reread_model_failed"), retry: again }),
+    ).toEqual({
+      silence: false,
+      telemetry: {
+        verdict: "failed",
+        reason: "reread_timeout",
+        firstFailure: "reread_model_failed",
+      },
+    });
+    expect(again).toHaveBeenCalledTimes(1);
+  });
+  it("decidiu, ou falhou por prazo, orçamento ou histórico ⇒ nenhuma segunda tentativa", async () => {
+    const retry = vi.fn(out("silence", "reread_silence"));
+    for (const first of [
+      out("keep", "reread_keep"),
+      out("silence", "reread_silence"),
+      out("failed", "reread_deadline"),
+      out("failed", "reread_budget"),
+      out("failed", "reread_no_history"),
+    ])
+      await decideSilence({ ...args, reread: first, retry });
+    expect(retry).not.toHaveBeenCalled();
+  });
+  it("curta e sem tocar nos 8 s do turno: sem folga, nem chama o modelo", async () => {
+    const go = async (remaining: number) => {
+      let calls = 0;
+      // provedor que não responde: só o prazo encerra a chamada
+      const provider = {
+        id: "fake",
+        complete: () => ((calls += 1), new Promise<ProviderOutcome>(() => {})),
+      } as unknown as LlmProvider;
+      const t0 = Date.now();
+      const r = await rereadSilence(
+        {
+          entries: hist(NOTE).entries,
+          draft: "Olá!",
+          phase: "pre_stay",
+          reservationLinked: true,
+          bookingMoment: "reservada",
+          now: new Date("2026-12-26T12:02:00Z"),
+          traceId: "t",
+          cost: TEST_COST,
+          remainingMs: () => remaining,
+          signal: new AbortController().signal,
+          maxTimeoutMs: SILENCE_REREAD_RETRY_TIMEOUT_MS,
+        },
+        { provider, log: () => {} },
+      );
+      return { reason: r.reason, calls, ms: Date.now() - t0 };
+    };
+    const slow = await go(60_000);
+    expect(slow).toMatchObject({ reason: "reread_timeout", calls: 1 });
+    expect(slow.ms).toBeLessThan(SILENCE_REREAD_RETRY_TIMEOUT_MS + 1_500);
+    expect(await go(SILENCE_REREAD_RESERVE_MS + 1_000)).toMatchObject({
+      reason: "reread_deadline",
+      calls: 0,
+    });
+  }, 10_000);
 });
