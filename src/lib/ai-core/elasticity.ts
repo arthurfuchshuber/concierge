@@ -16,6 +16,15 @@ export const ELASTIC_EFFORT = "auto" as const;
 /** Repetição e fechamento com o prazo no fim: limite de TEMPO, nunca de assunto. */
 export const SHORT_TIME_EFFORT = "low" as const;
 
+/** JSON com as propriedades em ordem fixa, em todos os níveis: o mesmo pedido tem sempre a mesma chave. */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
 export const HANDOFF_TOOL_NAME = "passar_ao_outro_modelo";
 
 /**
@@ -55,6 +64,7 @@ export type HandoffRefusal =
   | "sem_passos"
   | "sem_orcamento"
   | "falha_de_quem_recebeu"
+  | "resposta_vazia"
   | "dados_invalidos";
 
 /** Resultado que o modelo lê quando a passagem não acontece. Nunca encerra o turno. */

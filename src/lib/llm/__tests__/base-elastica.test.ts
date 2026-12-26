@@ -11,6 +11,7 @@ import {
   parseHandoffArgs,
 } from "@/lib/ai-core/elasticity";
 import { catalogSpec } from "@/lib/ai-core/catalog";
+import { streamTextBuffer } from "@/lib/assistant/stream-text";
 import { AiCostLedgerError } from "@/lib/ai-cost/metered-fetch.server";
 
 const ASTRA = "openai/gpt-6-astra";
@@ -109,6 +110,8 @@ async function run(
   script.push(...steps);
   const log: string[] = [];
   const deltas: string[] = [];
+  const live = streamTextBuffer(); // o mesmo acumulador da tela do Painel
+  let shown = "";
   const tool = (name: string, result: unknown) => ({
     name,
     description: name,
@@ -134,7 +137,10 @@ async function run(
     ] as never,
     maxSteps: opts.maxSteps ?? 8,
     reasoningEffort: "auto",
-    onTextDelta: (d) => void deltas.push(d),
+    onTextDelta: (d, step) => {
+      deltas.push(d);
+      shown = live({ text: d, step });
+    },
     orchestration: {
       policy: ELASTIC_STEP_POLICY,
       budget: { callTimeoutMs: opts.budget ?? (() => 90_000) },
@@ -150,7 +156,13 @@ async function run(
       breaker: opts.breaker ?? new CircuitBreaker({ onEvent: () => {} }),
     },
   });
-  return { r, log, deltas, moves: r.route!.decisions.map((d) => [d.kind, d.reasonCodes[0]]) };
+  return {
+    r,
+    log,
+    deltas,
+    shown: () => shown,
+    moves: r.route!.decisions.map((d) => [d.kind, d.reasonCodes[0]]),
+  };
 }
 
 const models = () => sent.map((b) => b["model"]);
@@ -239,6 +251,39 @@ describe("quando passar: o modelo decide", () => {
     expect(log).toEqual(["preparar_bloqueio_manual"]);
   });
 
+  it("a mesma ação com as propriedades em outra ordem não roda de novo, antes nem depois da passagem", async () => {
+    const act = (args: Record<string, unknown>) => ({ name: "preparar_bloqueio_manual", args });
+    const a = act({ imovel: "105", periodo: { de: "10", ate: "12" } });
+    const b = act({ periodo: { ate: "12", de: "10" }, imovel: "105" });
+    expect((await run([use(a), pass(), use(b), say("ok")])).log).toEqual([
+      "preparar_bloqueio_manual",
+    ]);
+    expect((await run([pass(), use(a), pass(), use(b), say("ok")])).log).toEqual([
+      "preparar_bloqueio_manual",
+    ]);
+    // consulta: a leitura já feita é reaproveitada mesmo sem passagem
+    const q = (args: Record<string, unknown>) => ({ name: "agenda", args });
+    const lida = await run([
+      use(q({ imovel: "105", dia: "1" })),
+      use(q({ dia: "1", imovel: "105" })),
+      say("ok"),
+    ]);
+    expect(lida.log).toEqual(["agenda"]);
+    // argumento diferente continua sendo outra ação
+    expect((await run([use(a), pass(), use(act({ imovel: "106" })), say("ok")])).log).toHaveLength(
+      2,
+    );
+  });
+
+  it("a tela descarta o texto escrito antes de uma consulta ou da passagem", async () => {
+    const { shown } = await run([
+      { kind: "tools", calls: [{ name: "agenda" }], text: "vou olhar a agenda" },
+      pass(),
+      say("resposta final"),
+    ]);
+    expect(shown()).toBe("resposta final");
+  });
+
   it("a passagem é bastidor: não vai às ferramentas do turno, à tela nem à resposta", async () => {
     const { r, deltas } = await run([
       { kind: "tools", calls: [PASS], text: "vou passar ao outro modelo" },
@@ -294,6 +339,20 @@ describe("a recusa nunca cala a IA", () => {
       expect(r.text).toBe("conclusão do Gemini");
     },
   );
+
+  it("o GPT recebe e responde vazio: volta uma vez ao Gemini, que responde", async () => {
+    const { r, moves } = await run([pass(), say(" "), say("conclusão do Gemini")]);
+    expect(models()).toEqual([FLASH, ASTRA, FLASH]);
+    expect(moves.at(-1)).toEqual(["handoff_refused", "resposta_vazia"]);
+    expect(offered()[2]).toBe(false);
+    expect(r.text).toBe("conclusão do Gemini");
+  });
+
+  it("os dois vazios: devolve uma vez só, sem laço", async () => {
+    await run([pass(), say(""), say("")]);
+    expect(models().slice(0, 3)).toEqual([FLASH, ASTRA, FLASH]);
+    expect(models().length).toBeLessThanOrEqual(4);
+  });
 
   it("o Gemini cai depois da devolução: o GPT assume", async () => {
     const { r } = await run([

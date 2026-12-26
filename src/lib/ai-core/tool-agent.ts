@@ -22,6 +22,7 @@ import {
   HANDOFF_REFUSED_RESULT,
   HANDOFF_TOOL,
   HANDOFF_TOOL_NAME,
+  canonicalJson,
   HandoffLedger,
   handoffAcceptedResult,
   parseHandoffArgs,
@@ -371,6 +372,15 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         throw new ToolAgentProviderError(outcome.error);
       }
       params.onUsage?.(outcome.usage, target.id);
+      // Quem recebeu respondeu sem texto e sem ferramenta: não é resposta. O caso volta uma vez a quem passou.
+      if (handedFrom && !outcome.text.trim() && !outcome.toolCalls?.length && !callSignal.aborted) {
+        const back = handedFrom;
+        handedFrom = null;
+        handoffs?.close();
+        decide({ step, from: target.id, to: back.id, kind: "handoff_refused", reasonCodes: ["resposta_vazia" satisfies HandoffRefusal], score: 0 });
+        active = back;
+        continue;
+      }
       handedFrom = null;
       const passing = outcome.toolCalls?.some((c) => c.name === HANDOFF_TOOL_NAME) ?? false;
       // formato sem fluxo (chat do Gemini): a tela recebe o texto inteiro de uma vez, no mesmo índice da chamada
@@ -572,7 +582,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         }
         const tool = toolMap.get(c.name);
         const startedAt = Date.now();
-        const cacheKey = `${c.name}:${JSON.stringify(args)}`;
+        const cacheKey = `${c.name}:${canonicalJson(args)}`;
         const cacheable = !c.name.startsWith("preparar_") && !c.name.startsWith("definir_");
         let result: unknown;
         if (cacheable && readCache.has(cacheKey)) {
