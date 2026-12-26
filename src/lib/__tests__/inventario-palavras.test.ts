@@ -15,8 +15,8 @@ import inventory from "@/lib/guest-ai/inventario-palavras.json";
 const ROOT = join(process.cwd(), "src/lib");
 const SCOPE =
   /^(guest-ai|assistant|ai-core|guest-memory|guest-turn|guest-silent|chat|atendimento|credential-resume|host-milestone|handoff)/;
-/** Com menos do que isto é formato (data, horário, marcador), não vocabulário. */
-const MIN_WORDS = 4;
+/** Um termo só não é lista: é formato, marcador ou nome de campo. Crescendo para dois, entra no inventário. */
+const MIN_WORDS = 2;
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -59,7 +59,7 @@ export function wordLists(source: string): Map<string, number> {
       return void add(n, words(strings(n)));
     if (
       ts.isArrayLiteralExpression(n) &&
-      n.elements.length >= 4 &&
+      n.elements.length >= 2 &&
       n.elements.every(ts.isStringLiteralLike)
     ) {
       const el = n.elements as unknown as ts.StringLiteral[];
@@ -85,13 +85,26 @@ function current(): Record<string, number> {
 type Entry = { palavras: number; destino: string; motivo: string };
 const known = inventory as Record<string, Entry>;
 
+/** Listas novas ou maiores do que o registrado. */
+function outside(
+  now: Record<string, number>,
+  registered: Record<string, Pick<Entry, "palavras">>,
+): string[] {
+  return Object.entries(now)
+    .filter(([k, n]) => !registered[k] || n > registered[k]!.palavras)
+    .map(([k, n]) => `${k}: ${registered[k]?.palavras ?? 0} -> ${n}`);
+}
+
 describe("inventário das listas de palavras das IAs", () => {
   const now = current();
   it("nenhuma lista nova, e nenhuma antiga cresceu", () => {
-    const wrong = Object.entries(now)
-      .filter(([k, n]) => !known[k] || n > known[k]!.palavras)
-      .map(([k, n]) => `${k}: ${known[k]?.palavras ?? 0} -> ${n}`);
-    expect(wrong).toEqual([]);
+    expect(outside(now, known)).toEqual([]);
+    expect(
+      outside(
+        { nova: 2, igual: 3, maior: 4, menor: 1 },
+        { igual: { palavras: 3 }, maior: { palavras: 3 }, menor: { palavras: 3 } },
+      ),
+    ).toEqual(["nova: 0 -> 2", "maior: 3 -> 4"]);
   });
   it("o que saiu do código sai do inventário", () => {
     expect(Object.keys(known).filter((k) => !(k in now))).toEqual([]);

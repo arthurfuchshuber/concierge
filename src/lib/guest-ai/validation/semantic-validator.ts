@@ -98,7 +98,7 @@ export interface SemanticReport {
   /** O sistema não sabe se o marco já foi reconhecido (sem estado durável nesta fase). */
   milestoneIdempotency: "not_applicable" | "verified_new" | "unverified";
   /** B2.5 — resultado da leitura do texto (só tipos e idioma, nunca o texto). */
-  text: (Pick<TextCheck, "detectedKinds" | "undeclaredKinds" | "language"> & Partial<Pick<TextCheck, "wordOnly">>) | null;
+  text: (Pick<TextCheck, "detectedKinds" | "undeclaredKinds" | "language"> & Partial<Pick<TextCheck, "wordOnly" | "suspicions">>) | null;
   /** Etapa 2.1B — contagens da checagem de unidades (só números; `null` = registro ausente, checagem não rodou). */
   units?: UnitCheckSummary | null;
   /**
@@ -464,7 +464,7 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     blocks,
     unauthorizedKinds,
     milestoneIdempotency,
-    text: { detectedKinds: text.detectedKinds, undeclaredKinds: text.undeclaredKinds, language: text.language, ...(text.wordOnly.length ? { wordOnly: text.wordOnly } : {}) },
+    text: { detectedKinds: text.detectedKinds, undeclaredKinds: text.undeclaredKinds, language: text.language, ...(text.wordOnly.length ? { wordOnly: text.wordOnly, suspicions: text.suspicions } : {}) },
     // sem registro a forma do relatório é a de antes (compatibilidade com chamadas diretas)
     ...(input.units ? { units, unitRejected } : {}),
   };

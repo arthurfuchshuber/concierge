@@ -9,10 +9,20 @@
   "destino": "fica",
   "motivo": "formato técnico de erro ou de entrada; não lê conversa"
  },
+ "assistant/budget.ts#propertyFromPath": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+ },
  "assistant/memory-validity.ts#NO_DATA": {
   "palavras": 7,
   "destino": "fica",
   "motivo": "formato, endereço de página, data ou texto de contrato; não julga o que foi dito"
+ },
+ "assistant/orchestration.ts#LONG_TOOLS": {
+  "palavras": 3,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
  },
  "assistant/orchestration.ts#toolTopic": {
   "palavras": 5,
@@ -159,6 +169,11 @@
   "destino": "fica",
   "motivo": "só roda quando nenhum modelo respondeu (contingência, desde a M7.5.30)"
  },
+ "guest-ai-decision.ts#RANGE_BEFORE": {
+  "palavras": 3,
+  "destino": "fica",
+  "motivo": "só roda quando nenhum modelo respondeu (contingência, desde a M7.5.30)"
+ },
  "guest-ai-decision.ts#clauses": {
   "palavras": 12,
   "destino": "fica",
@@ -168,6 +183,11 @@
   "palavras": 5,
   "destino": "fica",
   "motivo": "só roda quando nenhum modelo respondeu (contingência, desde a M7.5.30)"
+ },
+ "guest-ai-incidents/detector.server.ts#runIncidentDetector": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
  },
  "guest-ai-learning/dossier-catalog.ts#coerceSlotValue": {
   "palavras": 6,
@@ -239,6 +259,11 @@
   "destino": "fica",
   "motivo": "corta só saudação, nome e boas-vindas repetidos; o conteúdo da frase fica (M7.5.53)"
  },
+ "guest-ai/ack-silence.ts#OPENING_NAME": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "corta só saudação, nome e boas-vindas repetidos; o conteúdo da frase fica (M7.5.53)"
+ },
  "guest-ai/ack-silence.ts#OPENING_WELCOME": {
   "palavras": 6,
   "destino": "fica",
@@ -259,8 +284,18 @@
   "destino": "muda",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
+ "guest-ai/ack-silence.ts#TIME_MENTION": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+ },
  "guest-ai/ack-silence.ts#isCheckoutDoneNotice": {
   "palavras": 26,
+  "destino": "muda",
+  "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
+ },
+ "guest-ai/ack-silence.ts#isCheckoutTimeReply": {
+  "palavras": 2,
   "destino": "muda",
   "motivo": "só avisa que a mensagem talvez não peça resposta; quem decide é a IA na releitura (M7.5.29, M7.5.52)"
  },
@@ -299,6 +334,11 @@
   "destino": "fica",
   "motivo": "extrai datas para consultar o calendário"
  },
+ "guest-ai/calendar-occupancy.ts#PERIOD_START": {
+  "palavras": 3,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+ },
  "guest-ai/calendar-occupancy.ts#SUBORDINATE_BEFORE": {
   "palavras": 4,
   "destino": "muda",
@@ -329,6 +369,11 @@
   "destino": "muda",
   "motivo": "acusa oferta de noite ocupada por palavra; passa a valer a declaração da IA conferida no calendário (GUEST_AI_STAY_CLAIMS)"
  },
+ "guest-ai/contingency.ts#LEGACY_CONTINGENCY_REASONS": {
+  "palavras": 5,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+ },
  "guest-ai/credential-delivery.ts#ACCESS": {
   "palavras": 15,
   "destino": "muda",
@@ -348,6 +393,31 @@
   "palavras": 10,
   "destino": "muda",
   "motivo": "escolhe por palavra quais senhas liberadas entregar; troca pronta: a IA escolhe (GUEST_AI_CREDENTIAL_DECISION)"
+ },
+ "guest-ai/credential-delivery.ts#MARKER_ANY": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "segurança: senha ou dado pessoal não sai do sistema"
+ },
+ "guest-ai/credential-delivery.ts#TRAILING_SINGULAR_INTRO": {
+  "palavras": 3,
+  "destino": "fica",
+  "motivo": "segurança: senha ou dado pessoal não sai do sistema"
+ },
+ "guest-ai/credential-delivery.ts#WIFI": {
+  "palavras": 2,
+  "destino": "muda",
+  "motivo": "escolhe por palavra quais senhas liberadas entregar; troca pronta: a IA escolhe (GUEST_AI_CREDENTIAL_DECISION)"
+ },
+ "guest-ai/credential-pending.ts#deliveredTypesOf": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "confere quais senhas já foram entregues"
+ },
+ "guest-ai/credential-slots.ts#SLOT_ANY": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
  },
  "guest-ai/credential-slots.ts#SLOT_EXACT": {
   "palavras": 7,
@@ -383,6 +453,11 @@
   "palavras": 7,
   "destino": "fica",
   "motivo": "organiza dado do anúncio e do endereço; não julga conversa (evolução com a M7.5.51)"
+ },
+ "guest-ai/data/listing-normalized.ts#TITLE_LINE": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
  },
  "guest-ai/data/listing-normalized.ts#publicReviewText": {
   "palavras": 6,
@@ -479,10 +554,30 @@
   "destino": "muda",
   "motivo": "segura a baixa de saída (libera a limpeza) depois do julgamento da IA; a chegada já não passa por aqui (M7.5.31)"
  },
+ "guest-ai/orchestrator/decision.ts#DECISION_FORMAT_SPEC_V7": {
+  "palavras": 3,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+ },
  "guest-ai/orchestrator/decision.ts#DECISION_FORMAT_SPEC_V8": {
   "palavras": 8,
   "destino": "fica",
   "motivo": "formato, endereço de página, data ou texto de contrato; não julga o que foi dito"
+ },
+ "guest-ai/orchestrator/decision.ts#UNIT_REFS_LIMITS": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+ },
+ "guest-ai/outbound-text.ts#INFO_RE": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+ },
+ "guest-ai/outbound-text.ts#TAG_RE": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
  },
  "guest-ai/partial-reply.ts#TRAILING_DECORATION": {
   "palavras": 4,
@@ -514,6 +609,11 @@
   "destino": "fica",
   "motivo": "segurança: quem se diz autoridade e pede senha"
  },
+ "guest-ai/policy/stay-authorizations.ts#verifyLateCheckout": {
+  "palavras": 3,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+ },
  "guest-ai/property-complex.ts#PRIVATE_POOL": {
   "palavras": 16,
   "destino": "fica",
@@ -534,6 +634,11 @@
   "destino": "fica",
   "motivo": "só relatório; não decide resposta"
  },
+ "guest-ai/secret-scrub.ts#ACCESS_WORDS": {
+  "palavras": 3,
+  "destino": "fica",
+  "motivo": "segurança: senha ou dado pessoal não sai do sistema"
+ },
  "guest-ai/secret-scrub.ts#ACTION_VERBS": {
   "palavras": 21,
   "destino": "fica",
@@ -549,6 +654,16 @@
   "destino": "fica",
   "motivo": "segurança: senha ou dado pessoal não sai do sistema"
  },
+ "guest-ai/secret-scrub.ts#BEARER": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "segurança: senha ou dado pessoal não sai do sistema"
+ },
+ "guest-ai/secret-scrub.ts#INVISIBLE": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "segurança: senha ou dado pessoal não sai do sistema"
+ },
  "guest-ai/secret-scrub.ts#MEASURE": {
   "palavras": 4,
   "destino": "fica",
@@ -561,6 +676,11 @@
  },
  "guest-ai/secret-scrub.ts#NON_SECRET_QUALIFIER": {
   "palavras": 28,
+  "destino": "fica",
+  "motivo": "segurança: senha ou dado pessoal não sai do sistema"
+ },
+ "guest-ai/secret-scrub.ts#PRIVATE_KEY": {
+  "palavras": 3,
   "destino": "fica",
   "motivo": "segurança: senha ou dado pessoal não sai do sistema"
  },
@@ -586,6 +706,11 @@
  },
  "guest-ai/secret-scrub.ts#URL_SECRET_PARAM": {
   "palavras": 36,
+  "destino": "fica",
+  "motivo": "segurança: senha ou dado pessoal não sai do sistema"
+ },
+ "guest-ai/secret-scrub.ts#WIFI_NEAR": {
+  "palavras": 3,
   "destino": "fica",
   "motivo": "segurança: senha ou dado pessoal não sai do sistema"
  },
@@ -624,6 +749,16 @@
   "destino": "fica",
   "motivo": "segurança: senha ou dado pessoal não sai do sistema"
  },
+ "guest-ai/turn-chain.ts#CHAIN_STAGES": {
+  "palavras": 41,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+ },
+ "guest-ai/turn-chain.ts#evaluatePausedDecision": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+ },
  "guest-ai/turn-chain.ts#runTurnChain": {
   "palavras": 6,
   "destino": "fica",
@@ -633,6 +768,11 @@
   "palavras": 5,
   "destino": "fica",
   "motivo": "formato, endereço de página, data ou texto de contrato; não julga o que foi dito"
+ },
+ "guest-ai/turn/channel-format.ts#URL_RE": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
  },
  "guest-ai/turn/declared-gaps.ts#TOPICS": {
   "palavras": 141,
@@ -689,6 +829,11 @@
   "destino": "muda",
   "motivo": "suspeita de promessa: pede releitura e vale a IA, salvo horário, benefício, senha ou ação em 1ª pessoa (M7.5.53)"
  },
+ "guest-ai/validation/commitment-text.ts#DATE_WORDS": {
+  "palavras": 63,
+  "destino": "fica",
+  "motivo": "fato: datas citadas, para conferir no calendário e reconhecer a mesma suspeita"
+ },
  "guest-ai/validation/commitment-text.ts#DENY_OTHER": {
   "palavras": 23,
   "destino": "muda",
@@ -729,6 +874,11 @@
   "destino": "muda",
   "motivo": "suspeita de promessa: pede releitura e vale a IA, salvo horário, benefício, senha ou ação em 1ª pessoa (M7.5.53)"
  },
+ "guest-ai/validation/commitment-text.ts#FUTURE_PASSIVE": {
+  "palavras": 6,
+  "destino": "fica",
+  "motivo": "autoridade: mudança de reserva anunciada como certa exige autorização"
+ },
  "guest-ai/validation/commitment-text.ts#GUEST_EXTENSION_REQUEST": {
   "palavras": 21,
   "destino": "muda",
@@ -753,6 +903,11 @@
   "palavras": 36,
   "destino": "muda",
   "motivo": "suspeita de promessa: pede releitura e vale a IA, salvo horário, benefício, senha ou ação em 1ª pessoa (M7.5.53)"
+ },
+ "guest-ai/validation/commitment-text.ts#NEGATED_BEFORE": {
+  "palavras": 3,
+  "destino": "muda",
+  "motivo": "jeito de falar: pede uma releitura e nunca cala a IA (M7.5.48)"
  },
  "guest-ai/validation/commitment-text.ts#NEGATION": {
   "palavras": 19,
@@ -809,10 +964,25 @@
   "destino": "muda",
   "motivo": "suspeita de promessa: pede releitura e vale a IA, salvo horário, benefício, senha ou ação em 1ª pessoa (M7.5.53)"
  },
+ "guest-ai/validation/commitment-text.ts#affirmsOccupiedNight": {
+  "palavras": 5,
+  "destino": "fica",
+  "motivo": "fato: datas citadas, para conferir no calendário e reconhecer a mesma suspeita"
+ },
  "guest-ai/validation/commitment-text.ts#analyzeReplyCommitments": {
   "palavras": 12,
   "destino": "muda",
   "motivo": "suspeita de promessa: pede releitura e vale a IA, salvo horário, benefício, senha ou ação em 1ª pessoa (M7.5.53)"
+ },
+ "guest-ai/validation/commitment-text.ts#missingPortugueseAccents": {
+  "palavras": 3,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+ },
+ "guest-ai/validation/commitment-text.ts#timesIn": {
+  "palavras": 3,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
  },
  "guest-ai/validation/monetary-output.ts#CLAIM_ATTR": {
   "palavras": 10,
@@ -834,6 +1004,11 @@
   "destino": "fica",
   "motivo": "dinheiro: valor só sai com fonte conferida"
  },
+ "guest-ai/validation/monetary-output.ts#CUR_BEFORE": {
+  "palavras": 3,
+  "destino": "fica",
+  "motivo": "dinheiro: valor só sai com fonte conferida"
+ },
  "guest-ai/validation/monetary-output.ts#DERIVED": {
   "palavras": 67,
   "destino": "fica",
@@ -841,6 +1016,11 @@
  },
  "guest-ai/validation/monetary-output.ts#GRATIS": {
   "palavras": 21,
+  "destino": "fica",
+  "motivo": "dinheiro: valor só sai com fonte conferida"
+ },
+ "guest-ai/validation/monetary-output.ts#MONEY_BEFORE": {
+  "palavras": 3,
   "destino": "fica",
   "motivo": "dinheiro: valor só sai com fonte conferida"
  },
@@ -854,8 +1034,18 @@
   "destino": "fica",
   "motivo": "dinheiro: valor só sai com fonte conferida"
  },
+ "guest-ai/validation/monetary-output.ts#RANGE_CONNECT": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "dinheiro: valor só sai com fonte conferida"
+ },
  "guest-ai/validation/monetary-output.ts#STRONG_DERIVED": {
   "palavras": 15,
+  "destino": "fica",
+  "motivo": "dinheiro: valor só sai com fonte conferida"
+ },
+ "guest-ai/validation/monetary-output.ts#findMentions": {
+  "palavras": 2,
   "destino": "fica",
   "motivo": "dinheiro: valor só sai com fonte conferida"
  },
@@ -873,6 +1063,11 @@
   "palavras": 4,
   "destino": "fica",
   "motivo": "dinheiro: valor só sai com fonte conferida"
+ },
+ "guest-ai/validation/output-validator.ts#GUEST_REF": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
  },
  "guest-ai/validation/reconcile.ts#BOOKING_PROMISE_TEXT": {
   "palavras": 23,
@@ -924,8 +1119,18 @@
   "destino": "muda",
   "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
  },
+ "guest-ai/validation/unit-mentions.ts#GUEST_CLITIC": {
+  "palavras": 2,
+  "destino": "muda",
+  "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
+ },
  "guest-ai/validation/unit-mentions.ts#GUEST_FIRST_PERSON": {
   "palavras": 6,
+  "destino": "muda",
+  "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
+ },
+ "guest-ai/validation/unit-mentions.ts#GUEST_FIRST_PERSON_BACK": {
+  "palavras": 2,
   "destino": "muda",
   "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
  },
@@ -1069,8 +1274,18 @@
   "destino": "muda",
   "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
  },
+ "guest-ai/validation/unit-mentions.ts#RET_SUBJECT": {
+  "palavras": 3,
+  "destino": "muda",
+  "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
+ },
  "guest-ai/validation/unit-mentions.ts#RET_VERB": {
   "palavras": 83,
+  "destino": "muda",
+  "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
+ },
+ "guest-ai/validation/unit-mentions.ts#ROOMS_ID": {
+  "palavras": 2,
   "destino": "muda",
   "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
  },
@@ -1129,6 +1344,11 @@
   "destino": "muda",
   "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
  },
+ "guest-ai/validation/unit-mentions.ts#URL_IN_TEXT": {
+  "palavras": 3,
+  "destino": "muda",
+  "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
+ },
  "guest-ai/validation/unit-mentions.ts#clauseBounds": {
   "palavras": 9,
   "destino": "muda",
@@ -1159,10 +1379,30 @@
   "destino": "muda",
   "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
  },
+ "guest-ai/validation/unit-mentions.ts#normalizeUnitName": {
+  "palavras": 3,
+  "destino": "muda",
+  "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
+ },
+ "guest-ai/validation/unit-mentions.ts#primaryLinkShareOnly": {
+  "palavras": 3,
+  "destino": "muda",
+  "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
+ },
  "guest-ai/validation/unit-mentions.ts#retPronounAgrees": {
   "palavras": 11,
   "destino": "muda",
   "motivo": "adivinha por palavra a acomodação citada; troca pronta: a IA aponta a unidade e o código confere (GUEST_AI_UNIT_REFS_V7)"
+ },
+ "guest-ai/validation/unit-refs-v7.ts#MARKER": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
+ },
+ "guest-ai/validation/unit-refs-v7.ts#MARKER_PREFIX": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
  },
  "guest-ai/validation/unit-registry.ts#BUILDING_ALIAS": {
   "palavras": 13,
@@ -1183,6 +1423,11 @@
   "palavras": 16,
   "destino": "fica",
   "motivo": "formato, endereço de página, data ou texto de contrato; não julga o que foi dito"
+ },
+ "handoff-alert.ts#problemWords": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato, marcador, data ou horário; não julga o que foi dito"
  },
  "handoff.functions.ts#runGetHandoffConversation": {
   "palavras": 10,

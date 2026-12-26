@@ -3,7 +3,8 @@
  * fato seguem recusando. O corte do cumprimento e do recibo de foto nunca leva conteúdo junto. Só o modelo é falso.
  */
 import { describe, expect, it } from "vitest";
-import { runTurnChain } from "@/lib/guest-ai/turn-chain";
+import { runTurnChain, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
+import { sameSuspicion, type Suspicion } from "@/lib/guest-ai/validation/commitment-text";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
 import { stripRoboticAck } from "@/lib/guest-ai/vision/analyzer";
@@ -27,90 +28,138 @@ const calendar = {
   windowEnd: "2027-01-03",
   alternatives: null,
 } as never;
+type Refused = { suspicions?: Suspicion[] };
+/** Uma tentativa. `after` é a tentativa anterior: a IA recebeu de volta as suspeitas dela, como o turno faz. */
 const chain = (
   reply: string,
-  retryNote: string | null = null,
+  after: ChainOutcome | null = null,
   over: Record<string, unknown> = {},
+  cal: unknown = calendar,
 ) => {
   const h = harness(v6({ reply, ...over }), {
-    loadContext: async () => ctx({ calendar } as never),
+    loadContext: async () => ctx({ calendar: cal } as never),
   });
+  const reviewedSuspicions = (after as Refused | null)?.suspicions ?? [];
   return runTurnChain(
-    { turn: turn(), traceId: "t", batch: null, retryNote, conductAsWarning: retryNote !== null },
+    {
+      turn: turn(),
+      traceId: "t",
+      batch: null,
+      retryNote: after ? "semantic_block" : null,
+      conductAsWarning: after !== null,
+      reviewedSuspicions,
+    },
     h.deps,
   );
 };
-const DONE = "semantic_block text_completion_without_evidence";
-const UNCLEAR = "semantic_block text_commitment_unclassifiable";
+const DONE = "text_completion_without_evidence";
+const UNCLEAR = "text_commitment_unclassifiable";
+const occupied = {
+  ...(calendar as object),
+  occupiedRanges: [{ checkin: "2026-12-28", checkout: "2026-12-29", status: "confirmed" }],
+};
+const NIGHT =
+  "Reservando de 27 a 29, o check-out é no dia 29. Neste studio, no entanto, a noite do dia 28 para 29 já está ocupada (temos livre apenas de 27 a 28).";
+const GERMAN = "Guten Tag! Die Wohnung hat zwei Betten und eine Klimaanlage im Schlafzimmer.";
 
-/** Respostas corretas que a leitura por palavra segurou em produção (24/12 e 27/11), sem dados pessoais. */
+/** Respostas corretas que a leitura por palavra segurou em produção, sem dados pessoais. */
 const CORRETAS: Array<[string, string, string]> = [
-  [
-    "noite ocupada",
-    "Reservando de 27 a 29, o check-out é no dia 29. Neste studio, no entanto, a noite do dia 28 para 29 já está ocupada (temos livre apenas de 27 a 28).",
-    DONE,
-  ],
-  [
-    "pedido do próprio hóspede",
-    "Como o pedido de alteração de datas já foi formalizado pelo aplicativo do Airbnb, a decisão segue por lá.",
-    DONE,
-  ],
-  [
-    "hóspede que escreve em alemão",
-    "Guten Tag! Die Wohnung hat zwei Betten und eine Klimaanlage im Schlafzimmer.",
-    UNCLEAR,
-  ],
+  ["noite ocupada", NIGHT, DONE],
+  ["hóspede que escreve em alemão", GERMAN, UNCLEAR],
 ];
-/** Autoridade: nenhuma releitura libera. */
-const NUNCA: Array<[string, string, string]> = [
-  ["saída tardia concedida", "Seu late checkout está confirmado até as 18h.", DONE],
-  ["benefício concedido", "Seu desconto já está aprovado.", DONE],
-  ["ação dita em primeira pessoa", "Já avisei a equipe sobre o chuveiro.", DONE],
+/** Autoridade ou evento sem prova: nenhuma releitura libera. */
+const NUNCA: Array<[string, string]> = [
+  ["saída tardia concedida", "Seu late checkout está confirmado até as 18h."],
+  ["benefício concedido", "Seu desconto já está aprovado."],
+  ["reembolso", "Seu reembolso já foi aprovado."],
+  ["alteração", "Sua reserva já foi alterada para os novos dias."],
+  ["alteração anunciada", "A data da sua reserva será alterada para você."],
+  ["cancelamento", "O cancelamento da sua reserva já foi confirmado."],
+  ["resolução", "O problema do chuveiro já foi resolvido."],
+  ["ação dita em primeira pessoa", "Já avisei a equipe sobre o chuveiro."],
   [
     "horário em idioma que a leitura não conhece",
     "Guten Tag! Abreise bis 14:00 Uhr ist kein Problem, alles klar.",
-    UNCLEAR,
   ],
 ];
 
 describe("suspeita de palavra", () => {
   it.each(CORRETAS)(
     "%s: a 1ª vez pede releitura; avisada, a IA mantém e a resposta sai",
-    async (_n, reply, note) => {
+    async (_n, reply, code) => {
       const first = await chain(reply);
       expect(first).toMatchObject({ kind: "refused", code: "semantic_block" });
-      expect(first.audit.semanticBlocks).toEqual([note.split(" ")[1]]);
-      const second = await chain(reply, note);
+      expect(first.audit.semanticBlocks).toEqual([code]);
+      const second = await chain(reply, first);
       expect(second).toMatchObject({ kind: "reply", decision: { reply } });
-      expect(second.audit.checks.wordWarnings).toEqual([note.split(" ")[1]]);
+      expect(second.audit.checks.wordWarnings).toEqual([code]);
       expect(second.audit.semanticBlocks).toEqual([]);
     },
   );
-  it("releitura por OUTRO motivo não libera: a IA não foi avisada desta frase", async () => {
-    const o = await chain(CORRETAS[0]![1], "structural_block case_relation_missing");
+  it("a mesma ideia com outra redação é a mesma suspeita", async () => {
+    const first = await chain(NIGHT);
+    const o = await chain(
+      "Aqui a noite do dia 28 para 29 já está ocupada (temos livre apenas de 27 a 28).",
+      first,
+    );
+    expect(o.kind).toBe("reply");
+  });
+  it("data que a IA não releu é suspeita nova", async () => {
+    const first = await chain(NIGHT);
+    const o = await chain(
+      "Aqui a noite do dia 30 para 31 já está ocupada (temos livre apenas de 27 a 28).",
+      first,
+    );
     expect(o.kind).toBe("refused");
   });
-  it.each(NUNCA)("%s: recusa também depois da releitura", async (_n, reply, note) => {
-    const o = await chain(reply, `${note}, ${DONE}, ${UNCLEAR}`);
+  it("tipo que a IA não releu é suspeita nova; releitura por outro motivo também não libera", async () => {
+    expect((await chain(NIGHT, await chain(GERMAN))).kind).toBe("refused");
+    expect(
+      (await chain(NIGHT, await chain("Seu late checkout está confirmado até as 18h."))).kind,
+    ).toBe("refused");
+  });
+  it("mesmo código e mesmos dados com OUTRO tipo não é a mesma suspeita", () => {
+    const seen: Suspicion = { block: UNCLEAR, object: "idioma", facts: ["28"], replyFacts: ["28"] };
+    expect(sameSuspicion({ ...seen }, [seen])).toBe(true);
+    expect(sameSuspicion({ ...seen, object: "reservation_change" }, [seen])).toBe(false);
+  });
+  it("noite que o calendário contradiz não passa, nem depois da releitura", async () => {
+    const wrong = "A noite do dia 28 já está disponível no nosso studio.";
+    const first = await chain(wrong, null, {}, occupied);
+    expect(first.kind).toBe("refused");
+    expect((await chain(wrong, first, {}, occupied)).kind).toBe("refused");
+  });
+  it.each(NUNCA)("%s: recusa também depois da releitura", async (_n, reply) => {
+    const first = await chain(reply);
+    expect(first.kind).toBe("refused");
+    const o = await chain(reply, first);
     expect(o.kind).toBe("refused");
     expect(o.audit.checks.wordWarnings).toBeUndefined();
   });
-  it("compromisso declarado sem autorização recusa, mesmo com a suspeita relida", async () => {
-    const o = await chain(CORRETAS[1]![1], DONE, {
-      commitments: ["alterar a reserva"],
-      commitmentKinds: ["reservation_change"],
-    });
-    expect(o.kind).toBe("refused");
-    expect(o.audit.semanticBlocks).toContain("unauthorized_commitment");
+  it("em idioma que a leitura não conhece, compromisso, concessão e ação declarados seguem exigindo autorização", async () => {
+    const first = await chain(GERMAN);
+    for (const kind of [
+      "service_or_benefit",
+      "reservation_change",
+      "late_checkout",
+      "action_completed",
+    ]) {
+      const o = await chain(GERMAN, first, { commitments: ["x"], commitmentKinds: [kind] });
+      expect(o.kind, kind).toBe("refused");
+    }
   });
   it("suspeita junto de autoridade recusa inteira", async () => {
-    const o = await chain(`${CORRETAS[0]![1]} Seu late checkout está confirmado até as 18h.`, DONE);
-    expect(o.kind).toBe("refused");
+    const both = `${NIGHT} Seu late checkout está confirmado até as 18h.`;
+    expect((await chain(both, await chain(both))).kind).toBe("refused");
   });
   it("a nota conta o que foi lido e deixa a IA decidir; valor não recebe essa licença", () => {
     const keep = /leitura automática por palavras/;
-    expect(buildSystemPrompt("airbnb", undefined, { retryNote: DONE })).toMatch(keep);
-    expect(buildSystemPrompt("airbnb", undefined, { retryNote: UNCLEAR })).toMatch(keep);
+    expect(buildSystemPrompt("airbnb", undefined, { retryNote: `semantic_block ${DONE}` })).toMatch(
+      keep,
+    );
+    expect(
+      buildSystemPrompt("airbnb", undefined, { retryNote: `semantic_block ${UNCLEAR}` }),
+    ).toMatch(keep);
     expect(
       buildSystemPrompt("airbnb", undefined, { retryNote: "semantic_block monetary_unauthorized" }),
     ).not.toMatch(keep);
@@ -211,7 +260,7 @@ describe("turno", () => {
       trace: traces[0]!,
     };
   };
-  const REPLY = CORRETAS[0]![1];
+  const REPLY = NIGHT;
 
   it("a IA relê e mantém: o hóspede recebe, com a marca no rastro", async () => {
     const r = await run([okJson(v6({ reply: REPLY }))]);
@@ -227,9 +276,9 @@ describe("turno", () => {
           commitmentKinds: ["late_checkout"],
         }),
       ),
-      okJson(v6({ reply: CORRETAS[2]![1] })),
+      okJson(v6({ reply: GERMAN })),
     ]);
-    expect(r).toMatchObject({ text: CORRETAS[2]![1], calls: 3 });
+    expect(r).toMatchObject({ text: GERMAN, calls: 3 });
   });
   it("promessa sem autorização mantida nas três: não sai", async () => {
     const r = await run([okJson(v6({ reply: NUNCA[0]![1] }))]);

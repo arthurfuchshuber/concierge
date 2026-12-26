@@ -304,13 +304,29 @@ export type SuspicionBlock = (typeof SUSPICION_BLOCKS)[number];
 export function isSuspicionBlock(code: string): code is SuspicionBlock {
   return (SUSPICION_BLOCKS as readonly string[]).includes(code);
 }
-/** Estados do mundo que a IA pode descrever sem ter executado nada ("a noite 28 já está ocupada"). */
-const DESCRIBED_STATES: ReadonlySet<CommitmentKind> = new Set<CommitmentKind>(["availability", "reservation_change", "resolution"]);
+/**
+ * O que foi acusado, para saber se a frase mantida é a MESMA que a IA releu: tipo e dados citados (datas, noites,
+ * horários), nunca a redação. Mesma ideia com outras palavras é a mesma suspeita; tipo ou dado novo é suspeita nova.
+ */
+export interface Suspicion {
+  block: SuspicionBlock;
+  /** Tipo do compromisso acusado; `idioma` quando a leitura não conhece a língua. */
+  object: CommitmentKind | "idioma";
+  /** Dados da frase acusada. */
+  facts: string[];
+  /** Dados da resposta inteira: reescrever pode trazer para a frase um dado que estava ao lado dela. */
+  replyFacts: string[];
+}
+export function sameSuspicion(now: Suspicion, reviewed: readonly Suspicion[]): boolean {
+  return reviewed.some((r) => r.block === now.block && r.object === now.object && now.facts.every((f) => r.replyFacts.includes(f)));
+}
 
 export interface TextCheck {
   blocks: TextBlock[];
   /** Dos `blocks`, os que são só suspeita de palavra (`SUSPICION_BLOCKS`), sem autoridade nem fato envolvido. */
   wordOnly: SuspicionBlock[];
+  /** O conteúdo de cada suspeita de `wordOnly`. */
+  suspicions: Suspicion[];
   detectedKinds: CommitmentKind[];
   undeclaredKinds: CommitmentKind[];
   language: TextAnalysis["language"];
@@ -385,6 +401,7 @@ export function relaysLateArrivalToTeam(text: string): boolean {
 /** Voz de compromisso: 1ª pessoa, destinatário do benefício ou futuro passivo (a oração fala de NÓS fazermos algo). */
 const COMMITMENT_VOICE = /\b(eu|nos|a gente|posso|podemos|consigo|conseguimos|te|lhe|para (voce|voces|vc|vcs)|pra (voce|voces|vc|vcs)|sera|serao|vai ser|vao ser|meu|minha|nosso|nossa|nossos|nossas|i|we|us|our|for you|yo|nosotros|para usted|para ti|le|les)\b/;
 
+const FUTURE_PASSIVE = /\b(sera|serao|vai ser|vao ser)\b/;
 const PROMISE = /\b(vou|vamos|irei|iremos|pode deixar|garanto|garantimos|fica (garantid|confirmad|liberad|reservad|combinad|aprovad)\w*|i will|i'll|we will|we'll|i guarantee|voy a|vamos a|le garantizo|queda (confirmad|garantizad|reservad)\w*)\b/;
 const COMPLETED_STATE = /\b(ja (foi|foram|esta|estao|ficou|ficaram)|foi (liberad|confirmad|aprovad|autorizad|resolvid|consertad|enviad|reservad|alterad|providenciad)\w*|(esta|estao) (liberad|confirmad|aprovad|autorizad|resolvid|consertad|garantid|reservad)\w*|has been|have been|was (released|confirmed|approved|fixed|resolved|sent|arranged)|(is|are) (confirmed|approved|authorized|guaranteed|booked|fixed|resolved|released)|already|ya (esta|fue)|(esta|estan) (confirmad|aprobad|autorizad)\w*)\b/;
 const HEDGES: Record<Lang, RegExp> = {
@@ -441,21 +458,46 @@ function language(text: string): TextAnalysis["language"] {
   return hits[0]![0];
 }
 
+/** Dados citados num trecho: números (dia, noite, horário), horário por extenso e data relativa. */
+const DATE_WORDS = /\b(hoje|amanha|ontem|segunda|terca|quarta|quinta|sexta|sabado|domingo|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|today|tomorrow|yesterday|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|hoy|manana|ayer|lunes|martes|miercoles|jueves|viernes|enero|febrero|marzo|mayo|junio|julio|septiembre|octubre|noviembre|diciembre)\b/g;
+function factsIn(normalized: string): string[] {
+  const numbers = (normalized.match(/\d+/g) ?? []).map((n) => String(Number(n)));
+  return [...new Set([...numbers, ...timesIn(normalized), ...(normalized.match(DATE_WORDS) ?? [])])];
+}
+
+/** A oração chama de livre uma data que o calendário tem como ocupada? Conferência de fato: contradição nunca passa. */
+function affirmsOccupiedNight(clause: string, sentence: string, ctx: TextContext): boolean {
+  if (!/\b(disponive\w*|livres?|available|disponibles?|libres?)\b/.test(clause)) return false;
+  const nights = ctx.calendar?.occupiedRanges ?? [];
+  const days = new Set((sentence.match(/\b\d{1,2}\b/g) ?? []).map(Number));
+  return nights.some((r) => {
+    for (let t = Date.parse(`${r.checkin}T00:00:00Z`), k = 0; t < Date.parse(`${r.checkout}T00:00:00Z`) && k < 400; t += 86_400_000, k++) if (days.has(new Date(t).getUTCDate())) return true;
+    return false;
+  });
+}
+
 export interface TextClaimDetail extends TextClaim {
   firstPerson: boolean;
 }
 
 /** Analisa o texto final da resposta. Pura e determinística. */
-export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAnalysis & { claims: TextClaimDetail[]; grantsWithoutOfficialTime: number; unclassifiableAuthority: number; clauses: string[] } {
+export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAnalysis & { claims: TextClaimDetail[]; grantsWithoutOfficialTime: number; unclassifiableAuthority: number; unclassified: Array<{ kind: CommitmentKind; clause: number }>; clauses: string[]; sentences: string[] } {
   const text = strip(replaceValueSlots(String(reply ?? "").replaceAll("[[CREDENCIAIS]]", " "), " "));
   const lang = language(text);
   const hedgeRe = lang === "pt" || lang === "en" || lang === "es" ? HEDGES[lang] : MIXED_HEDGE;
   const claims: TextClaimDetail[] = [];
   let unclassifiable = 0;
   let unclassifiableAuthority = 0;
+  const unclassified: Array<{ kind: CommitmentKind; clause: number }> = [];
   let grantsWithoutOfficialTime = 0;
   // Oração = trecho entre pontuações (vírgula inclusive): atenuadores valem só onde aparecem.
-  const clauses = text.split(/[.!?;,\n]+|\s(?:mas|porem|but|pero)\s/).map((c) => c.trim()).filter(Boolean);
+  const clauses: string[] = [];
+  const sentences: string[] = []; // a frase inteira de cada oração
+  for (const sentence of text.split(/[.!?\n]+/))
+    for (const c of sentence.split(/[;,]+|\s(?:mas|porem|but|pero)\s/).map((x) => x.trim()).filter(Boolean)) {
+      clauses.push(c);
+      sentences.push(sentence);
+    }
   clauses.forEach((raw, i) => {
     const c = stripTravelDurations(raw);
     const hedged = has(c, hedgeRe);
@@ -516,7 +558,9 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
       // 1ª pessoa, destinatário ("para você") ou futuro passivo ("será alterada") continua não classificável.
       else if (action && (strong || kind === "reservation_change") && has(c, COMMITMENT_VOICE)) {
         unclassifiable += 1;
-        if (strong) unclassifiableAuthority += 1;
+        unclassified.push({ kind, clause: i });
+        // benefício e exceção de horário, ou mudança anunciada como certa ("será alterada"): autoridade, não dúvida
+        if (strong || has(c, FUTURE_PASSIVE)) unclassifiableAuthority += 1;
       }
     }
     // 4) Execução concluída em 1ª pessoa sem objeto reconhecido ("já providenciei", "i've sent it").
@@ -524,7 +568,7 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
 
     for (const kind of found) push(kind, done && !promise ? "completed" : "promise");
   });
-  return { version: TEXT_COMMITMENT_VERSION, language: lang, claims, unclassifiable, unclassifiableAuthority, grantsWithoutOfficialTime, clauses };
+  return { version: TEXT_COMMITMENT_VERSION, language: lang, claims, unclassifiable, unclassifiableAuthority, unclassified, grantsWithoutOfficialTime, clauses, sentences };
 }
 
 /**
@@ -538,13 +582,18 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
 export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev: TextEvidence): TextCheck {
   const blocks = new Set<TextBlock>();
   const reply = d.reply ?? "";
-  if (!reply.trim()) return { blocks: [], wordOnly: [], detectedKinds: [], undeclaredKinds: [], language: "empty" };
+  if (!reply.trim()) return { blocks: [], wordOnly: [], suspicions: [], detectedKinds: [], undeclaredKinds: [], language: "empty" };
   const a = analyzeReplyCommitments(reply, ctx);
   if (a.language === "unsupported" || a.unclassifiable > 0 || a.grantsWithoutOfficialTime > 0) blocks.add("text_commitment_unclassifiable");
   // Só o que a leitura não soube classificar é suspeita; permissão de horário sem fonte e exceção (benefício, entrada
   // antecipada, saída tardia) seguem recusando.
   let unclassifiableIsWord = a.grantsWithoutOfficialTime === 0 && a.unclassifiableAuthority === 0;
   let completionIsWord = true;
+  const suspicions: Suspicion[] = [];
+  const replyFacts = factsIn(strip(reply));
+  const suspect = (block: SuspicionBlock, object: Suspicion["object"], sentence: string) => suspicions.push({ block, object, facts: factsIn(sentence), replyFacts });
+  for (const u of a.unclassified) suspect("text_commitment_unclassifiable", u.kind, a.sentences[u.clause] ?? "");
+  if (a.language === "unsupported") suspect("text_commitment_unclassifiable", "idioma", strip(reply));
   const declared = new Set<CommitmentKind>(d.commitmentKinds ?? []);
   // "Vou verificar internamente com a equipe a possibilidade de…" (caso Ary, 11/11/2026): com encaminhamento
   // declarado, o repasse à equipe é a própria ação estruturada; não exige rótulo à parte (e segue sujeito à regra
@@ -568,7 +617,10 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
         if (c.kind === "late_checkout" && ev.lateCheckoutAuthorizedTime !== null && c.times.length) blocks.add("text_time_mismatch");
         else {
           blocks.add("text_completion_without_evidence");
-          if (c.firstPerson || !DESCRIBED_STATES.has(c.kind)) completionIsWord = false;
+          // só a ocupação do calendário é estado que a IA descreve sem ter executado nada ("a noite 28 já está ocupada");
+          // alteração, cancelamento e resolução afirmam um evento e exigem prova
+          if (c.firstPerson || c.kind !== "availability" || affirmsOccupiedNight(a.clauses[c.clause] ?? "", a.sentences[c.clause] ?? "", ctx)) completionIsWord = false;
+          else suspect("text_completion_without_evidence", c.kind, a.sentences[c.clause] ?? "");
         }
       }
       continue;
@@ -621,7 +673,7 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   const wordOnly: SuspicionBlock[] = [];
   if (blocks.has("text_commitment_unclassifiable") && unclassifiableIsWord) wordOnly.push("text_commitment_unclassifiable");
   if (blocks.has("text_completion_without_evidence") && completionIsWord) wordOnly.push("text_completion_without_evidence");
-  return { blocks: [...blocks], wordOnly, detectedKinds: [...new Set(a.claims.map((c) => c.kind))], undeclaredKinds: [...undeclared], language: a.language };
+  return { blocks: [...blocks], wordOnly, suspicions: suspicions.filter((s) => wordOnly.includes(s.block)), detectedKinds: [...new Set(a.claims.map((c) => c.kind))], undeclaredKinds: [...undeclared], language: a.language };
 }
 
 const DENY_OTHER =

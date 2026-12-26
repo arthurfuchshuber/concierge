@@ -21,7 +21,7 @@
  * transforma uma recusa em autorização para outra ação.
  */
 import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
-import { isConductBlock, onlyConductBlocked, type ConductBlock, type SuspicionBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
+import { isConductBlock, onlyConductBlocked, sameSuspicion, type ConductBlock, type Suspicion, type SuspicionBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
 import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
 import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
 import { checkStayClaims } from "@/lib/guest-ai/validation/stay-claims";
@@ -424,6 +424,8 @@ export type ChainOutcome =
        * em autoridade e fato, com as ações e marcos DELA. O turno a entrega se a releitura não der outra. Só em memória.
        */
       conductReserve?: DeliverableOutcome;
+      /** M7.5.53: suspeitas de palavra desta tentativa, só em memória, para reconhecer a mesma na próxima. */
+      suspicions?: Suspicion[];
     } & NotSent)
   | ({ kind: "technical_error"; stage: ChainStageId; code: ChainTechnicalCode; audit: ChainAudit } & NotSent);
 
@@ -520,6 +522,8 @@ export interface ChainInput {
    * segue. Ausente ou `false` ⇒ ele ainda pede a releitura.
    */
   conductAsWarning?: boolean;
+  /** M7.5.53: suspeitas de palavra que a IA já recebeu de volta neste turno (tipo e dados, nunca o texto). */
+  reviewedSuspicions?: readonly Suspicion[];
 }
 
 const TRACE = /^[\w.:-]{1,80}$/;
@@ -1326,10 +1330,12 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       return technical("semantic_validation", "validator_exception");
     }
     if (!isSemanticReport(semantic)) return refuse("semantic_validation", "semantic_validator_invalid", situation);
-    // M7.5.53: suspeita de palavra que esta tentativa foi avisada de reler (o código está na nota) e a IA manteve ⇒ vale o
+    // M7.5.53: suspeita de palavra que voltou para a IA neste turno e ela manteve ⇒ vale o
     // que ela entendeu, com aviso no rastro. Só quando nada de autoridade ou fato foi acusado junto.
-    const reread = new Set((input.retryNote ?? "").split(/[\s,]+/));
-    const suspicion = (semantic.text?.wordOnly ?? []).filter((b) => reread.has(b));
+    // A frase pode vir com outra redação; tipo ou dado (data, noite, horário) que ela ainda não releu é suspeita nova.
+    const suspicions = semantic.text?.suspicions ?? [];
+    const reviewed = input.reviewedSuspicions ?? [];
+    const suspicion = (semantic.text?.wordOnly ?? []).filter((b) => suspicions.filter((x) => x.block === b).every((x) => sameSuspicion(x, reviewed)));
     if (suspicion.length > 0 && semantic.blocks.every((b) => (suspicion as string[]).includes(b) || isConductBlock(b))) {
       checks.wordWarnings = suspicion;
       const rest = semantic.blocks.filter((b) => !(suspicion as string[]).includes(b));
@@ -1383,6 +1389,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       return {
         ...refuse("semantic_validation", "semantic_block", situation),
         blocked: unitBlocked ? { ...draft, reply: null } : draft,
+        ...(suspicions.length ? { suspicions } : {}),
         ...(rejected.length ? { unitRejected: rejected.slice(0, 12) } : {}),
         ...(collisionNights.length ? { collisionNights: collisionNights.slice(0, 6) } : {}),
       };
