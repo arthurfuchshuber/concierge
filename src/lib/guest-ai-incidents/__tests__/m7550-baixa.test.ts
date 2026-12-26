@@ -170,6 +170,7 @@ describe("saída da fila", () => {
   });
   it.each([
     ["uma pessoa assumiu", { status: "assigned", assigned_to: "u1" }],
+    ["saiu da fila por outro caminho", { status: "assigned" }],
     ["ganhou responsável", { assigned_to: "u1" }],
     ["o motivo mudou", { handoff_reason: `${REASON} | Hóspede pediu uma pessoa` }],
     ["entrou de novo na fila", { handoff_at: "2026-12-26T20:00:30Z" }],

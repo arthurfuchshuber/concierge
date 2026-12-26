@@ -273,7 +273,7 @@ describe("até quando a proposta vale", () => {
 });
 
 describe("desligado até existir a tela", () => {
-  it("o leitor age e é instruído como antes, e nada é lido nem gravado na trilha", async () => {
+  it("o leitor age e é instruído como antes, e nenhuma proposta é lida nem gravada", async () => {
     expect(CLOSURE_PROPOSALS_ON).toBe(false);
     const t = base({ severity: "grave" });
     const off = await read(t, "propose", { on: false });
@@ -287,7 +287,10 @@ describe("desligado até existir a tela", () => {
     expect((await read(assumed, "resolve", { on: false })).outcome).toMatchObject({
       action: "resolve",
     });
-    expect([...t[EVENTS]!, ...assumed[EVENTS]!]).toEqual([]);
+    // só a baixa feita pela IA deixa registro (M7.5.50); proposta nenhuma
+    expect([...t[EVENTS]!, ...assumed[EVENTS]!].map((e) => e["event_type"])).toEqual([
+      "guest_ai.incident_closed_by_ai",
+    ]);
     expect(await listOpenCases(memoryDb(t, { read: [MSGS] }), "c1")).toHaveLength(1);
   });
   it("ligado, a instrução ganha a ação de propor e o formato da resposta", async () => {

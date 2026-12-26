@@ -15,15 +15,15 @@ export interface QueueState {
   urgency: string | null;
 }
 
-/** A conversa está na fila, sem responsável? `null` = não está, ou não deu para ler. */
+/** A conversa está na fila? `null` = não está, ou não deu para ler. */
 export async function readQueue(db: GuestAiDb, conversationId: string): Promise<QueueState | null> {
   try {
     const { data, error } = await db
       .from("property_chat_conversations")
-      .select("status, assigned_to, handoff_reason, handoff_at, handoff_urgency")
+      .select("status, handoff_reason, handoff_at, handoff_urgency")
       .eq("id", conversationId)
       .maybeSingle();
-    if (error || !data || data.status !== "needs_human" || data.assigned_to) return null;
+    if (error || !data || data.status !== "needs_human") return null;
     if (typeof data.handoff_reason !== "string" || !data.handoff_reason.trim() || typeof data.handoff_at !== "string") return null;
     return { reason: data.handoff_reason, at: data.handoff_at, urgency: typeof data.handoff_urgency === "string" ? data.handoff_urgency : null };
   } catch {
