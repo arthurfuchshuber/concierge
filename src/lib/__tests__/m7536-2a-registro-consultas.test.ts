@@ -11,7 +11,7 @@ vi.mock("@/lib/audit/events.server", () => ({
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
 
-import { EXTERNAL_TOOLS, TOOL_RESULT_RECORD_CHARS, TOOL_USE_EVENT, recordToolUse, toolUseMetadata, toolUseSources, toolUseState, type ToolUseInput } from "@/lib/guest-ai-tool-use.server";
+import { sanitizeArgs, sanitizeResult, sanitizeSources, EXTERNAL_TOOLS, TOOL_RESULT_RECORD_CHARS, TOOL_USE_EVENT, recordToolUse, toolUseMetadata, toolUseSources, toolUseState, type ToolUseInput } from "@/lib/guest-ai-tool-use.server";
 import { recordToolUses } from "@/lib/guest-ai/turn/generate.server";
 
 const base: ToolUseInput = {
@@ -24,7 +24,7 @@ const base: ToolUseInput = {
 describe("M7.5.36 2A · registro das consultas externas", () => {
   it("guarda ferramenta, argumentos, hora, estado, quantidade, profundidade, fontes e o retorno com os valores originais", () => {
     const m = toolUseMetadata(base);
-    expect(m).toMatchObject({ tool: "search_web", consulted_at: "2026-12-26T12:00:00.000Z", state: "ok", result_count: 2, depth: "resumo", sources: ["exemplo-oficial.test"], delivered_to_model: true, latency_ms: 1200 });
+    expect(m).toMatchObject({ tool: "search_web", consulted_at: "2026-12-26T12:00:00.000Z", state: "ok", result_count: 2, depth: "resumo", domains: ["exemplo-oficial.test"], sources: [], delivered_to_model: true, latency_ms: 1200 });
     expect(m["args"]).toBe(base.args);
     expect(String(m["result"])).toContain("2026-12-26");
   });
@@ -38,7 +38,7 @@ describe("M7.5.36 2A · registro das consultas externas", () => {
     const long = JSON.stringify({ ok: true, estado: "ok", quantidade: 1, profundidade: "resumo", resultados: [{ fonte: "a.test", trecho: "y".repeat(TOOL_RESULT_RECORD_CHARS + 500) }] });
     const m = toolUseMetadata({ ...base, result: long });
     expect(String(m["result"])).toHaveLength(TOOL_RESULT_RECORD_CHARS);
-    expect(Object.keys(m).sort()).toEqual(["args", "consulted_at", "contract_version", "correlation", "delivered_to_model", "depth", "error", "latency_ms", "result", "result_count", "sources", "state", "tool"].sort());
+    expect(Object.keys(m).sort()).toEqual(["args", "consulted_at", "contract_version", "correlation", "delivered_to_model", "depth", "domains", "error", "latency_ms", "result", "result_count", "sources", "state", "tool"].sort());
     expect(Object.keys(toolUseMetadata({ ...base, result: JSON.stringify({ ok: true, temperatura: 31 }) })).sort()).not.toContain("depth");
   });
   it("cada ferramenta externa vira um evento só de inserção; o portfólio (dado interno) não", async () => {
@@ -57,6 +57,24 @@ describe("M7.5.36 2A · registro das consultas externas", () => {
     const t0 = Date.now();
     await recordToolUses(() => new Promise<void>(() => {}), [base]);
     expect(Date.now() - t0).toBeLessThan(3_000);
+  });
+  it("privacidade: argumento, retorno e endereço passam pelo mesmo crivo da busca", () => {
+    const terms = ["Zuleica Marambaia"];
+    expect(JSON.parse(sanitizeArgs('{"q":"oficina de bicicleta","n":3,"e":"a@b.test","t":"4599999123456","h":"Zuleica Marambaia"}', terms))).toEqual({ q: "oficina de bicicleta", n: 3, e: "omitido", t: "omitido", h: "omitido" });
+    expect(sanitizeArgs("não é json", terms)).toBe("omitido");
+    expect(sanitizeResult('{"x":"fale com a@b.test ou (45) 99999-1234, cpf 123.456.789-09"}', terms)).not.toMatch(/a@b|99999|123\.456/);
+    expect(sanitizeResult('{"data":"2026-12-26","preco":"R$ 1.234,56","hora":"19:30"}', terms)).toContain("2026-12-26");
+    expect(sanitizeResult('{"x":"recado para Zuleica Marambaia"}', terms)).toBe("omitido");
+    expect(sanitizeSources(["https://a.test/p?token=1#x", "https://a.test/p", "https://b.test/zuleica-marambaia", "não é url", "https://u@c.test/x"], terms)).toEqual(["https://a.test/p", "https://c.test/x"]); // credencial de URL sai
+  });
+  it("no registro, o endereço da fonte também passa pelo crivo", () => {
+    const m = toolUseMetadata({ ...base, sources: ["https://a.test/p?token=1#x", "https://b.test/zuleica-marambaia"], privateTerms: ["Zuleica Marambaia"] });
+    expect(m["sources"]).toEqual(["https://a.test/p"]);
+  });
+  it("busca recusada: nenhum texto da consulta no registro, só o motivo", () => {
+    const m = toolUseMetadata({ ...base, args: '{"query":"Zuleica Marambaia documentos","recency":"dia"}', ok: false, error: "argumentos_invalidos", result: JSON.stringify({ ok: false, erro: "argumentos_invalidos", estado: "recusada", motivo: "private_term" }), privateTerms: ["Zuleica Marambaia"] });
+    expect(m).toMatchObject({ state: "recusada", args: "omitido", refusal: "private_term" });
+    expect(JSON.stringify(m)).not.toMatch(/Zuleica|documentos/);
   });
   it("o módulo da IA continua sem escrever no banco: a gravação mora fora de src/lib/guest-ai", async () => {
     const { readFileSync } = await import("node:fs");

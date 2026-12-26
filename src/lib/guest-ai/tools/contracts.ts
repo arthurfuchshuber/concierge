@@ -159,7 +159,18 @@ export interface ToolExecDeps {
 }
 
 /** Resultado de uma ferramenta: JSON serializável. `ok: false` traz só um código fixo. */
-export type ToolResult = { ok: true; [k: string]: unknown } | { ok: false; erro: ToolErrorCode; estado?: "falhou" | "recusada" };
+export type ToolResult =
+  | { ok: true; [k: string]: unknown }
+  | { ok: false; erro: ToolErrorCode; estado?: "falhou" | "recusada"; /** código fixo do motivo da recusa (nunca o texto recusado) */ motivo?: string };
+
+/**
+ * M7.5.36 2A: o que a ferramenta entrega ao REGISTRO por fora do que vai ao modelo. O executor tira este campo do
+ * retorno antes de serializar para o modelo.
+ */
+export interface ToolRecordExtras {
+  /** Endereços das fontes, sem parâmetros de consulta nem fragmento. */
+  enderecos?: readonly string[];
+}
 
 export const TOOL_ERROR_CODES = [
   "argumentos_invalidos",

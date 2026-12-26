@@ -1122,8 +1122,10 @@ export async function generateGuestAiTurn(
     const stayClaims = stayClaimsEnabled(env);
     // M7.5.36 2A: consultas externas do turno (todas as tentativas), gravadas no fim, fora do caminho da resposta
     const toolUses: Array<{ o: ToolCallOutcome; delivered: boolean; at: Date }> = [];
-    const makeGenerator = (effort?: "low") =>
-      deps.generator
+    const makeGenerator = (effort?: "low") => {
+      // as consultas DESTA tentativa (o gerador é de uso único; ids de chamada se repetem entre tentativas)
+      const mine: typeof toolUses = [];
+      return deps.generator
         ? deps.generator({ ...(effort ? { reasoningEffort: effort } : {}), remainingMs, beforeNetwork, traceId: claimed!.suggestionId, loadVision, loadToolContext })
         : createTurnGenerator({
             cost: { origin: "guest_reply.generation", turnId: claimed!.suggestionId },
@@ -1143,11 +1145,17 @@ export async function generateGuestAiTurn(
             loadVision,
             loadToolContext,
             toolHttp: deps.toolHttp,
-            onToolUse: (o, delivered) => {
-              toolUses.push({ o, delivered, at: new Date() });
+            onToolUse: (o) => {
+              const row = { o, delivered: false, at: new Date() };
+              toolUses.push(row);
+              mine.push(row);
+            },
+            onToolDelivered: (list) => {
+              for (const u of mine) if (list.includes(u.o)) u.delivered = true;
             },
             ...(routerOn ? { breaker } : {}),
           });
+    };
     let credentialCatalogOk = false;
     let teamContextUnavailable = false;
     let generator = makeGenerator();
@@ -1465,25 +1473,30 @@ export async function generateGuestAiTurn(
     const answeredNotes = [...contextNotes, silenceNote, gaps, ...stageNotesKept].filter(Boolean);
     // consultas externas: cada uma vira um evento; sem gravador (teste com armazenamento injetado) nada toca o banco
     const toolUseWriter = deps.recordToolUse ?? (deps.store ? null : async (i: ToolUseRecordInput) => (await import("@/lib/guest-ai-tool-use.server")).recordToolUse(i));
-    if (toolUseWriter && toolUses.length > 0) {
-      await recordToolUses(
-        toolUseWriter,
-        toolUses.map(({ o, delivered, at }) => ({
-          tenantId: turn.tenantId,
-          propertyId: turn.propertyId ?? null,
-          conversationId: turn.conversationId,
-          suggestionId: claimed!.suggestionId,
-          tool: o.name,
-          args: o.args,
-          ok: o.ok,
-          error: o.error,
-          latencyMs: o.latencyMs,
-          result: o.content,
-          delivered,
-          at,
-        })),
-      );
-    }
+    // gravado ao mesmo tempo que o rastro da geração: os dois somados nunca passam de 1,5 s
+    const privateTerms = guestPrivateTerms(turn.guestName);
+    const toolUsesDone: Promise<void> =
+      toolUseWriter && toolUses.length > 0
+        ? recordToolUses(
+            toolUseWriter,
+            toolUses.map(({ o, delivered, at }) => ({
+              tenantId: turn.tenantId,
+              propertyId: turn.propertyId ?? null,
+              conversationId: turn.conversationId,
+              suggestionId: claimed!.suggestionId,
+              tool: o.name,
+              args: o.args,
+              ok: o.ok,
+              error: o.error,
+              latencyMs: o.latencyMs,
+              result: o.content,
+              sources: o.sources ?? [],
+              privateTerms,
+              delivered,
+              at,
+            })),
+          )
+        : Promise.resolve();
     if (traceWriter) await recordGenerationTrace(traceWriter, {
       suggestion_id: claimed.suggestionId,
       autonomous: true,
@@ -1522,6 +1535,7 @@ export async function generateGuestAiTurn(
           }
         : {}),
     });
+    await toolUsesDone;
     if (unitHashes.length)
       console.warn(
         "[ia-turno] unidade_recusada",

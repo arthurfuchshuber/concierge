@@ -1453,6 +1453,32 @@ describe("o teto nunca cala a IA (25/12/2026)", () => {
   });
 });
 
+describe("M7.5.36 2A · consulta registrada mesmo quando o turno acaba sem resposta", () => {
+  it("o modelo consulta e a chamada final falha ⇒ o turno não responde, mas a consulta está registrada", async () => {
+    ceilingMock.usd = 2;
+    try {
+      const ask: ProviderOutcome = {
+        kind: "ok", text: "", finishReason: "tool_calls",
+        toolCalls: [{ id: "c_dist", name: "calculate_property_distance", arguments: JSON.stringify({ destination_address_or_coords: "Rodoviária de Foz do Iguaçu" }) }],
+        usage: { inputTokens: 900, outputTokens: 100, totalTokens: 1_000 }, requestId: "r-tool",
+      };
+      const p = fakeProvider((n: number) => (n === 1 ? ask : ({ kind: "error", code: "provider_unavailable", requestId: "r-x" } as never))) as never;
+      const recorded: string[] = [];
+      const d = deps(p, {
+        env: { ...ON, GUEST_AI_MODEL: GUEST_AI_DEFAULT_MODEL },
+        loadPropertyOrigin: async () => ({ origin: { lat: -25.5, lng: -54.5 }, city: "Foz do Iguaçu", region: "PR", country: "BR" }) as never,
+        toolHttp: async () => ({ ok: true, status: 200, json: async () => [{ originIndex: 0, destinationIndex: 0, condition: "ROUTE_EXISTS", distanceMeters: 4_200, duration: "600s" }] }),
+        recordToolUse: async (i) => void recorded.push(`${i.tool}:${i.delivered}`),
+      });
+      const r = await generateGuestAiTurn(REQ, d);
+      expect(r).not.toMatchObject({ status: "stored", state: "available" });
+      expect(recorded).toEqual(["calculate_property_distance:true"]);
+    } finally {
+      ceilingMock.usd = null;
+    }
+  });
+});
+
 describe("C.2 · Router Elástico na Guest AI (chave GUEST_AI_ROUTER)", () => {
   const ROUTER = { ...ON, GUEST_AI_ROUTER: "on" };
   const capture = (outcome: Parameters<typeof fakeProvider>[0] = okJson(v6())) => {

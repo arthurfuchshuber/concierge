@@ -32,7 +32,10 @@ async function run(query: string, external: Ext) {
     toolHttp: fakeMaps({ places: PLACES_RESPONSE, walk: () => ({ meters: 1 }), drive: () => ({ meters: 1 }) }).http,
     toolAvailability: { weather: false, flights: false, webSearch: true },
     toolExternal: external as never,
-    onToolUse: (o, delivered) => used.push({ o, delivered }),
+    onToolUse: (o) => used.push({ o, delivered: false }),
+    onToolDelivered: (list) => {
+      for (const u of used) if (list.includes(u.o)) u.delivered = true;
+    },
   });
   await g.generate(prompt(), new AbortController().signal);
   const toolMsg = seen[1]!.messages.at(-1)!.content as string;
@@ -91,6 +94,10 @@ describe("M7.5.36 2A · o roteiro troca as frases conflitantes pelo princípio d
     expect(p).toContain("não prova nada sobre o assunto: diga com naturalidade o que não conseguiu confirmar");
     expect(p).not.toContain("sem afirmar que pesquisou");
     expect(p).not.toContain("siga com o que sabe, sem inventar");
+    // eventos: o bloco é indício e o que está fora dele se pesquisa; afirmar só com fonte oficial confirmando
+    expect(p).toContain("Evento que não está no bloco também se pesquisa");
+    expect(p).toContain("quando o organizador, o local ou o órgão oficial os confirmar");
+    expect(p).not.toMatch(/fora dele, diga que não tem informação/);
     const para = p.slice(p.indexOf("Busca na web (search_web)")).split("\n")[0]!;
     expect(para.length).toBeLessThanOrEqual(1400);
   });
@@ -105,6 +112,15 @@ describe("M7.5.36 2A · cada consulta chega ao registro, e o registro só observ
     expect(JSON.parse(o.args)).toEqual({ query: "manutenção energia bairro Foz", recency: "dia" });
     expect(o.content).toContain("exemplo-oficial.test");
     expect(delivered).toBe(true);
+    // o endereço da fonte vai ao registro por fora, sem consulta nem fragmento, e nunca ao modelo
+    expect(o.sources).toEqual(["https://exemplo-oficial.test/aviso", "https://noticias.test/x"]);
+    expect(o.content).not.toContain("https://");
+  });
+  it("o endereço da fonte chega sem parâmetros de consulta nem fragmento", async () => {
+    const r = await run("manutenção energia bairro Foz", ok({ success: true, data: { web: [{ title: "Aviso", description: "x", url: "https://exemplo-oficial.test/aviso?utm_source=a&token=segredo#parte", date: "2026-12-26" }] } }));
+    expect(r.used[0]!.o.sources).toEqual(["https://exemplo-oficial.test/aviso"]);
+    expect(r.raw).not.toContain("utm_source");
+    expect(r.raw).not.toContain("segredo");
   });
   it("busca recusada e busca que falhou também são registradas, com o estado", async () => {
     const failed = await run("manutenção energia bairro Foz", down);
@@ -125,6 +141,9 @@ describe("M7.5.36 2A · cada consulta chega ao registro, e o registro só observ
       toolAvailability: { weather: false, flights: false, webSearch: true },
       toolExternal: ok(SUMMARIES) as never,
       onToolUse: () => {
+        throw new Error("registro fora do ar");
+      },
+      onToolDelivered: () => {
         throw new Error("registro fora do ar");
       },
     });

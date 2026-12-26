@@ -17,7 +17,7 @@
  * manda tratar como atual só o que tem data recente; notícia antiga nunca é apresentada como presente.
  */
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
-import type { GuestTool, ToolResult } from "./contracts";
+import type { GuestTool, ToolRecordExtras, ToolResult } from "./contracts";
 
 export const WEB_SEARCH_MAX_RESULTS = 5;
 export const WEB_SEARCH_QUERY_MAX_CHARS = 160;
@@ -62,6 +62,11 @@ export function refuseWebQuery(query: string, privateTerms: readonly string[] = 
   return null;
 }
 
+/** O texto tem cara de segredo (chave, código, senha)? Usado também pelo registro das consultas. */
+export function looksSecret(text: string): boolean {
+  return SECRET_SCRUBBER.scan(text).status !== "safe";
+}
+
 /** Texto limpo: sem HTML, sem markdown de link, espaços normalizados, cortado sem quebrar palavra. */
 export function cleanText(v: unknown, max: number): string | null {
   if (typeof v !== "string") return null;
@@ -97,6 +102,46 @@ function itemDate(item: Record<string, unknown>): string | null {
     if (t) return t;
   }
   return null;
+}
+
+/** Endereço da fonte para o registro: sem parâmetros de consulta, fragmento nem credencial de URL. */
+export function recordableUrl(url: unknown): string | null {
+  if (typeof url !== "string") return null;
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    return `${u.protocol}//${u.host}${u.pathname}`.slice(0, 300);
+  } catch {
+    return null;
+  }
+}
+
+/** Endereços dos itens que `parseWebSearch` mantém, na mesma ordem e com os mesmos descartes (só para o registro). */
+export function webSearchUrls(body: unknown): string[] {
+  const b = body as Record<string, unknown> | null;
+  if (!b || typeof b !== "object") return [];
+  const d = b["data"] as unknown;
+  const pick = (v: unknown) => (Array.isArray(v) ? (v as unknown[]) : []);
+  const lists: unknown[] = Array.isArray(d)
+    ? d
+    : d && typeof d === "object"
+      ? [...pick((d as Record<string, unknown>)["news"]), ...pick((d as Record<string, unknown>)["web"])]
+      : [];
+  const kept = parseWebSearch(body) ?? [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of lists) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    const titulo = cleanText(item["title"], TITLE_MAX_CHARS);
+    if (!titulo || !kept.some((k) => k.titulo === titulo && k.fonte === host(item["url"]))) continue;
+    const u = recordableUrl(item["url"]);
+    if (u && !seen.has(u)) {
+      seen.add(u);
+      out.push(u);
+    }
+  }
+  return out.slice(0, WEB_SEARCH_MAX_RESULTS);
 }
 
 /** Converte a resposta do Firecrawl (`data` lista, ou `data.web`/`data.news`); `null` sem nenhum item útil. */
@@ -160,19 +205,21 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
   },
   async execute(args, ctx, deps): Promise<ToolResult> {
     // M7.5.36 2A: o retorno traz só fatos observáveis; recusa e falha dizem o próprio estado e nunca valem como "nada encontrado"
-    if (refuseWebQuery(args.query, ctx.privateTerms ?? []) !== null) return { ok: false, erro: "argumentos_invalidos", estado: "recusada" };
+    const refusal = refuseWebQuery(args.query, ctx.privateTerms ?? []);
+    if (refusal !== null) return { ok: false, erro: "argumentos_invalidos", estado: "recusada", motivo: refusal };
     if (!deps.external) return { ok: false, erro: "indisponivel", estado: "falhou" };
     const tbs = TBS[args.recency];
-    const body = JSON.stringify({
+    const reqBody = JSON.stringify({
       query: args.query,
       limit: WEB_SEARCH_MAX_RESULTS,
       lang: "pt",
       ...(isBrazil(ctx.country) ? { country: "br" } : {}),
       ...(tbs ? { tbs } : {}),
     });
-    const res = await deps.external("firecrawl", "/v2/search", { signal: deps.signal, body });
+    const res = await deps.external("firecrawl", "/v2/search", { signal: deps.signal, body: reqBody });
     if (!res.ok) return { ok: false, erro: "indisponivel", estado: "falhou" };
-    const resultados = parseWebSearch(await res.json());
+    const body = await res.json();
+    const resultados = parseWebSearch(body);
     if (!resultados) return { ok: false, erro: "indisponivel", estado: "falhou" };
     return {
       ok: true,
@@ -184,6 +231,8 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
       // cada item é o resumo que o buscador devolveu; nenhuma página foi aberta e lida
       profundidade: "resumo",
       resultados,
+      // só para o registro: o executor tira este campo antes de entregar o retorno ao modelo
+      registro: { enderecos: webSearchUrls(body) } satisfies ToolRecordExtras,
     };
   },
 };

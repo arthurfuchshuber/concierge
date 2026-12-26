@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T14:34:45.781Z";
+export const GENERATED_AT = "2026-12-26T14:58:20.817Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11544,6 +11544,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c302d419c1959ec7e349a91559cd8627"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai-tool-use.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guest-ai-tool-use.server.ts",
+    "content": "M7.5.36 2A: registro de TODA consulta externa que a IA do hóspede faz (busca web, clima, voo, lugares, trajeto).\nSó inserção em `ai_system_events`, sem tabela nova. Fica FORA de `src/lib/guest-ai` (o módulo da IA não escreve no\nbanco): a geração injeta esta porta. Nunca lança: falha ao gravar não impede a resposta ao hóspede.\n\nO que fica: ferramenta, argumentos como a IA os pediu (a busca web já recusa dado pessoal antes de sair), hora,\nestado, latência e o retorno resumido com os valores e a incerteza originais (o texto que o modelo recebeu, cortado\nno teto). Nada de raciocínio do modelo nem de texto do hóspede.",
+    "source_path": "src/lib/guest-ai-tool-use.server.ts",
+    "audience": [],
+    "content_hash": "0bb538b27bd72b3639dc7fde8f219379"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/ack-silence.ts:0",
     "kind": "rule",
     "title": "Regra em ack-silence.ts",
@@ -12939,7 +12948,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "10829d0e9a90a18866931aedd05a3482"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:6999",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7160",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "Recuo do teto de saída: se `maxOutputTokens` não couber no teto de custo do turno, a chamada segue com\neste teto menor (ainda conferido); ausente ⇒ sem recuo (`maxOutputTokens`).",
@@ -12948,7 +12957,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6580ad82bfe13d0a216dfa9ae5bfa599"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7764",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7925",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "O que as rodadas ANTERIORES deste mesmo turno já custaram. O teto do turno é cumulativo: cada rodada nova\n(correção, raciocínio curto) parte do que já foi gasto, e não de um teto cheio outra vez.",
@@ -12957,7 +12966,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "15ebe5e5278ebfec142d3e5f62553c1b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:8291",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:8452",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "Fotos do hóspede para o turno (carregadas sob demanda, dentro do prazo). Ausente ⇒ só texto.\nFalha ao carregar nunca derruba a geração: segue só com texto e o aviso `[imagem não carregada]`.",
@@ -14962,15 +14971,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/playbook-build.ts",
     "audience": [],
     "content_hash": "b5a08f4025a8c30197e44a4d2ef4cd29"
-  },
-  {
-    "doc_key": "rule:TOOL_USE_EVENT",
-    "kind": "rule",
-    "title": "Regra — TOOL_USE_EVENT",
-    "content": "M7.5.36 2A: registro de TODA consulta externa que a IA do hóspede faz (busca web, clima, voo, lugares, trajeto).\nSó inserção em `ai_system_events`, sem tabela nova. Fica FORA de `src/lib/guest-ai` (o módulo da IA não escreve no\nbanco): a geração injeta esta porta. Nunca lança: falha ao gravar não impede a resposta ao hóspede.\n\nO que fica: ferramenta, argumentos como a IA os pediu (a busca web já recusa dado pessoal antes de sair), hora,\nestado, latência e o retorno resumido com os valores e a incerteza originais (o texto que o modelo recebeu, cortado\nno teto). Nada de raciocínio do modelo nem de texto do hóspede.",
-    "source_path": "src/lib/guest-ai-tool-use.server.ts",
-    "audience": [],
-    "content_hash": "b6bccaadb53adc608083baf8feca1a45"
   },
   {
     "doc_key": "rule:TOOLS_AND_INVESTIGATION",

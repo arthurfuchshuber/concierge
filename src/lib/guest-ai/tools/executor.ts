@@ -21,6 +21,7 @@ import {
   type GuestToolContext,
   type MapsHttp,
   type PortfolioEvidence,
+  type ToolRecordExtras,
   type ToolErrorCode,
   type ToolResult,
 } from "./contracts";
@@ -38,6 +39,8 @@ export interface ToolCallOutcome {
   content: string;
   /** Argumentos pedidos pelo modelo (texto cortado), para o registro da consulta. */
   args: string;
+  /** Endereços das fontes (sem consulta nem fragmento), só para o registro: nunca vão ao modelo. */
+  sources?: string[];
   latencyMs: number;
   /**
    * Etapa 2.1B: evidência de unidades extraída do PRÓPRIO `content` (o que o modelo recebe), só para
@@ -147,7 +150,15 @@ async function runOne(
   const now = deps.now ?? (() => performance.now());
   const schedule = deps.schedule ?? defaultSchedule;
   const started = now();
-  const done = (inResult: ToolResult): ToolCallOutcome => {
+  const done = (rawResult: ToolResult): ToolCallOutcome => {
+    // M7.5.36 2A: o que é só do registro sai do retorno antes de serializar para o modelo
+    let inResult: ToolResult = rawResult;
+    let sources: string[] | undefined;
+    if (rawResult.ok && "registro" in rawResult) {
+      const { registro, ...rest } = rawResult as { registro?: ToolRecordExtras } & { ok: true; [k: string]: unknown };
+      sources = registro?.enderecos ? [...registro.enderecos] : undefined;
+      inResult = rest as ToolResult;
+    }
     // M7.5.36 2A: a busca que não rodou diz o próprio estado (recusada ou falhou); nunca vale como "nada encontrado"
     const result: ToolResult =
       !inResult.ok && call.name === "search_web" && !inResult.estado
@@ -161,6 +172,7 @@ async function runOne(
       error: result.ok ? null : (result as { erro: ToolErrorCode }).erro,
       content,
       args: (call.arguments ?? "").slice(0, TOOL_ARGS_RECORD_CHARS),
+      ...(sources && sources.length ? { sources } : {}),
       latencyMs: Math.max(0, Math.round(now() - started)),
     };
     const evidence = portfolioEvidenceFrom(call.id, call.name, content, ctx);

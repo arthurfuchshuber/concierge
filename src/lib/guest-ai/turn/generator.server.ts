@@ -145,7 +145,9 @@ export interface TurnGeneratorDeps {
    * M7.5.36 2A: cada consulta externa executada (com o que o modelo recebeu ou não). Só observa: nunca lança nem
    * altera o turno; o registro em si mora fora de `src/lib/guest-ai` (porta injetada).
    */
-  onToolUse?: (outcome: ToolCallOutcome, delivered: boolean) => void;
+  onToolUse?: (outcome: ToolCallOutcome) => void;
+  /** As consultas cujo resultado FOI entregue ao modelo (quando não coube, o modelo recebeu `indisponivel`). */
+  onToolDelivered?: (outcomes: readonly ToolCallOutcome[]) => void;
   modelId: string;
   maxOutputTokens: number;
   /** Esforço de raciocínio enviado ao Gateway (a IA usa `auto`: o modelo dosa sozinho). */
@@ -612,6 +614,17 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           remainingMs: () => deps.remainingMs() - TURN_FINAL_CALL_RESERVE_MS,
           callCounts,
         });
+        // M7.5.36 2A: a consulta é observada logo depois de executada, antes de qualquer saída por prazo, orçamento ou
+        // mensagem nova; `entregue` só vira verdadeiro quando o resultado de fato vai ao modelo
+        if (deps.onToolUse) {
+          for (const o of outcomes) {
+            try {
+              deps.onToolUse(o);
+            } catch {
+              /* silent — o registro da consulta nunca derruba o turno */
+            }
+          }
+        }
         rounds += 1;
         totalCalls += outcomes.length;
         totalFailures += outcomes.filter((o) => !o.ok).length;
@@ -646,13 +659,11 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           block("superseded");
         }
         messages = next;
-        if (deps.onToolUse) {
-          for (const o of outcomes) {
-            try {
-              deps.onToolUse(o, delivered);
-            } catch {
-              /* silent — o registro da consulta nunca derruba o turno */
-            }
+        if (delivered && deps.onToolDelivered) {
+          try {
+            deps.onToolDelivered(outcomes);
+          } catch {
+            /* silent — o registro da consulta nunca derruba o turno */
           }
         }
         if (delivered) for (const o of outcomes) if (o.ok && o.unitEvidence) evidence.push(o.unitEvidence);
