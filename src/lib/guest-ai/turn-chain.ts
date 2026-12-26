@@ -95,6 +95,7 @@ import { resolveSenderIdentity, type SenderIdentity, type SenderIdentitySource }
 import { evaluateTeamTopic, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
 import { deriveHumanPause, type HumanPauseSource, type HumanPauseState } from "@/lib/guest-ai/policy/human-pause";
 import {
+  checkRequestedEarlyCheckin,
   checkRequestedLateCheckout,
   evaluateStayAuthorizations,
   unavailableStayAuthorizations,
@@ -958,7 +959,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         stayAuthorizations = unavailableStayAuthorizations();
       }
       checks.stayAuthorizations = {
-        earlyCheckin: stayAuthorizations.earlyCheckin.reason,
+        earlyCheckin: stayAuthorizations.earlyCheckin.status === "authorized" ? "authorized" : stayAuthorizations.earlyCheckin.reason,
         lateCheckout: stayAuthorizations.lateCheckout.status === "authorized" ? "authorized" : stayAuthorizations.lateCheckout.reason,
       };
     }
@@ -1352,15 +1353,17 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     checks.text = semantic.text ? { language: semantic.text.language, detectedKinds: [...semantic.text.detectedKinds], undeclaredKinds: [...semantic.text.undeclaredKinds] } : null;
     checks.promisedTimes = (decision.promisedTimes ?? []).map((pt) => {
       const a = pt.kind === "late_checkout" ? stayAuthorizations?.lateCheckout : stayAuthorizations?.earlyCheckin;
-      const ok =
-        pt.kind === "late_checkout" &&
-        checkRequestedLateCheckout({
-          requested: { date: pt.date, time: pt.time, timezone: pt.timezone },
-          authorization: a,
-          turn: { reservationId: ctx.guest.stay?.reservationId ?? null, propertyId: ctx.guest.property.id },
-          propertyTimezone: ctx.guest.property.timezone,
-          officialCheckoutAt: ctx.guest.stay?.checkOutAt ?? null,
-        }).status === "within_authorized";
+      const asked = {
+        requested: { date: pt.date, time: pt.time, timezone: pt.timezone },
+        authorization: a,
+        turn: { reservationId: ctx.guest.stay?.reservationId ?? null, propertyId: ctx.guest.property.id },
+        propertyTimezone: ctx.guest.property.timezone,
+      };
+      const check =
+        pt.kind === "late_checkout"
+          ? checkRequestedLateCheckout({ ...asked, officialCheckoutAt: ctx.guest.stay?.checkOutAt ?? null })
+          : checkRequestedEarlyCheckin({ ...asked, officialCheckinAt: ctx.guest.stay?.checkInAt ?? null });
+      const ok = check.status === "within_authorized";
       return { kind: pt.kind, result: ok ? "valid" : "invalid_commitment_time", authorizationSource: a && a.status === "authorized" ? a.source : null };
     });
     if (checks.units) checks.units.check = semantic.units ? { ...semantic.units } : null;
