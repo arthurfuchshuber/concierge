@@ -122,7 +122,7 @@ export async function undoAiEntryHold(propertyId: string, reservationId: string,
 }
 
 /** Conclui os check-ins em espera do imóvel (ou só o de uma reserva), conferindo os fatos no momento da baixa. */
-export async function releaseStandbyCheckins(propertyId: string, only?: { reservationId: string }): Promise<number> {
+export async function releaseStandbyCheckins(propertyId: string, only?: { reservationId: string; origin?: "ai" }): Promise<number> {
   try {
     const admin = await adminDb();
     let q = admin
@@ -136,7 +136,7 @@ export async function releaseStandbyCheckins(propertyId: string, only?: { reserv
     if (only) q = q.eq("reservation_id", only.reservationId);
     const { data } = await q;
     const rows = ((data ?? []) as Array<{ reservation_id: string | null; status: string | null; done_at: string | null; note: string | null }>)
-      .filter((r) => r.reservation_id && r.status === "pending" && !r.done_at && standbyOf(r.note));
+      .filter((r) => r.reservation_id && r.status === "pending" && !r.done_at && standbyOf(r.note) && (!only?.origin || standbyOf(r.note) === only.origin));
     if (!rows.length) return 0;
     const [{ runAdvanceArrival }, { normalizeReservationStatus }, timezone] = await Promise.all([
       import("@/lib/dashboard.functions"),
@@ -198,7 +198,7 @@ export async function sweepAiEntryHolds(): Promise<number> {
     if (error) throw new Error(error.message);
     let n = 0;
     for (const r of data ?? [])
-      if (r.reservation_id) n += await releaseStandbyCheckins(r.property_id, { reservationId: r.reservation_id });
+      if (r.reservation_id) n += await releaseStandbyCheckins(r.property_id, { reservationId: r.reservation_id, origin: "ai" });
     return n;
   } catch (e) {
     console.error("[checkin-standby] falha na varredura", message(e));

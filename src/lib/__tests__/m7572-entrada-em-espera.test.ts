@@ -360,6 +360,14 @@ describe("varredura periódica", () => {
     expect(await sweepAiEntryHolds()).toBe(1);
     expect(h.tables.guest_arrival_status!.find((x) => x.id === "c5")).toMatchObject({ status: "pending", note: HOST_CHECKIN_STANDBY_NOTE });
   });
+  it("o anfitrião confirma entre a seleção e a liberação ⇒ a espera passou a ser dele e a varredura não toca", async () => {
+    await recognize();
+    at(nextDay);
+    // a primeira leitura é a seleção; a troca acontece logo antes da segunda, a da liberação
+    h.before.push({ op: "select", table: "guest_arrival_status", run: () => h.before.push({ op: "select", table: "guest_arrival_status", run: () => Object.assign(card()!, { note: HOST_CHECKIN_STANDBY_NOTE }) }) });
+    expect(await sweepAiEntryHolds()).toBe(0);
+    expect(card()).toMatchObject({ status: "pending", done_at: null, note: HOST_CHECKIN_STANDBY_NOTE });
+  });
   it("falha de leitura não derruba a rotina de saída", async () => {
     h.fail = "guest_arrival_status";
     expect(await sweepAiEntryHolds()).toBe(0);
