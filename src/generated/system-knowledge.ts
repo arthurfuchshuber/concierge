@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T21:25:50.510Z";
+export const GENERATED_AT = "2026-12-26T21:37:13.972Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -14028,7 +14028,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c473755d248920dcec9888aba2b529fd"
   },
   {
-    "doc_key": "rule:src/lib/guide-turn.server.ts:12265",
+    "doc_key": "rule:src/lib/guide-turn.server.ts:12373",
     "kind": "rule",
     "title": "Regra em guide-turn.server.ts",
     "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",
@@ -15097,6 +15097,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/translate.functions.ts",
     "audience": [],
     "content_hash": "7ab43b287abced8beb2b6d033a0cb686"
+  },
+  {
+    "doc_key": "rule:src/lib/turn-queue-metric.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em turn-queue-metric.server.ts",
+    "content": "TEMPO NA FILA DO DISPARO (M7.5.69, medição). O banco entrega os turnos e as rotinas por uma fila só, em lotes: um\nlote espera o mais lento do anterior. Dois registros por turno, só com identificadores e horas: chegou e saiu. A\nespera é chegada menos disparo, os dois pelo relógio do servidor; quem ocupava a fila sai do cruzamento entre turnos.\nNunca atrasa nem derruba o turno.",
+    "source_path": "src/lib/turn-queue-metric.server.ts",
+    "audience": [],
+    "content_hash": "7693c0992fbf55651c83588675b7a055"
   },
   {
     "doc_key": "rule:src/lib/untyped-table.ts:0",

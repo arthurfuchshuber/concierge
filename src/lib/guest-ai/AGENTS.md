@@ -951,3 +951,9 @@ Testes: `src/lib/__tests__/m7568-turno-morto.test.ts`, `__tests__/m7568-marca-de
 - Mensagem automática (`system`) não responde ninguém: `lastSpeech` a ignora aqui, na varredura e na devolução pelo botão, como a barreira de envio sempre fez.
 - `resolvePause` limpa só a pausa que foi lida (compara `paused_until` como o banco devolveu) e `resumeConversation` relê a conversa antes de decidir. Sem isso, a varredura apagava a pausa que a equipe acabara de renovar.
 - `guest_ai.turn_stage` marca que o turno chegou à chamada do modelo. Geração morta SEM a marca = morreu montando o contexto.
+
+## Tempo do turno na fila do disparo (M7.5.69, medição, 26/12/2026)
+Teste: `src/lib/__tests__/m7569-tempo-na-fila.test.ts`.
+- O pg_net entrega em lotes, um depois do outro: o turno de um hóspede pode esperar o de outro ou uma rotina. `guest_ai.turn_arrived` e `guest_ai.turn_left` guardam disparo, chegada e saída, pelo relógio do servidor, sem texto. O corpo do disparo leva `dispatchedAt`.
+- A chegada é a primeira linha de `/api/public/ia/turno`. Não ponha leitura nem espera antes dela.
+- Só mede. A decisão de separar a fila depende do número, não deste código.
