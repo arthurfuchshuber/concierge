@@ -117,11 +117,10 @@ export function parseDetectorOutput(
     case "open": {
       const summary = clip(r["summary"], 300);
       if (!summary) return NONE;
-      const severity = (INCIDENT_SEVERITIES as readonly string[]).includes(String(r["severity"]))
-        ? (r["severity"] as IncidentSeverity)
-        : "normal";
-      const category = clip(r["category"], 40).toLowerCase() || null;
       const needsPerson = NEEDS_PERSON.find((x) => x === r["needsPerson"]);
+      // risco a alguém é sempre grave (urgência alta), diga o que disser a gravidade
+      const severity = needsPerson === "risk" ? "grave" : (INCIDENT_SEVERITIES.find((x) => x === r["severity"]) ?? "normal");
+      const category = clip(r["category"], 40).toLowerCase() || null;
       return { action: "open", summary, severity, category, ...(needsPerson ? { needsPerson } : {}) };
     }
     case "resolve": {
@@ -166,7 +165,7 @@ const SYSTEM = [
   "Gravidade grave: risco à segurança ou à saúde (vazamento, gás, choque, incêndio, fumaça), hóspede sem conseguir entrar na chegada, cobrança indevida, discriminação, ameaça de avaliação negativa, de cancelamento ou de acionar a plataforma. As demais são normal.",
   "",
   "Ações possíveis, UMA por vez:",
-  "open: o hóspede acabou de apontar uma ocorrência que ainda não tem chamado aberto sobre o mesmo assunto. Se já existe chamado aberto sobre o mesmo assunto, responda none. Diga em needsPerson o que a conversa inteira mostra: risk, há risco à segurança ou à saúde de alguém; proven, está constatado que a conversa não resolve e falta uma pessoa; not_yet, ainda cabe orientação do atendimento, então nada é aberto agora e a próxima fala será lida de novo. Julgue pela conversa, não pelo tipo de problema: o mesmo relato pode ser um ou outro.",
+  "open: o hóspede apontou, agora ou antes nesta conversa, uma ocorrência que continua sem solução e sem chamado aberto sobre o mesmo assunto. Se já existe chamado aberto sobre o mesmo assunto, responda none. Assunto de chamado resolvido recentemente só volta por reopen, e só se ele voltou a reclamar: uma fala neutra não reabre nem abre de novo. Diga em needsPerson o que a conversa inteira mostra: risk, há risco à segurança ou à saúde de alguém; proven, está constatado que a conversa não resolve e falta uma pessoa; not_yet, ainda cabe orientação do atendimento, então nada é aberto agora e a próxima fala será lida de novo. Julgue pela conversa, não pelo tipo de problema: o mesmo relato pode ser um ou outro.",
   "resolve: a conversa mostra que o assunto de um chamado aberto acabou: a equipe disse que resolveu ou consertou, o hóspede confirmou que está resolvido ou ok, ou a continuação da conversa prova que a situação passou (quem não conseguia entrar está hospedado). Agradecimento sozinho, promessa de providência futura, silêncio ou mudança de assunto NÃO resolvem. Diga em proof o código (m1, m2...) da fala que prova; em teamAction, none se acabou só com orientação na conversa, done se a equipe já consertou, comprou, cobrou ou foi ao local, pending se ainda falta algo assim; em safetyRisk, true se o chamado é de risco à segurança ou à saúde de alguém; em queueReasonSettled, true só se tudo o que está no motivo da fila também acabou. Na dúvida: pending, true e false.",
   "reopen: o hóspede voltou a reclamar do mesmo assunto de um chamado resolvido recentemente.",
   "none: em qualquer outro caso (é o caso mais comum).",

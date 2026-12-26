@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T16:01:30.254Z";
+export const GENERATED_AT = "2026-12-26T16:09:14.268Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5910,6 +5910,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d19f38c974bfc49a8cba94305612c3b"
   },
   {
+    "doc_key": "rule:openedMeanwhile",
+    "kind": "rule",
+    "title": "Regra — openedMeanwhile",
+    "content": "Surgiu, durante a leitura, um chamado que ela não viu? Duas leituras da mesma conversa em paralelo falam do mesmo problema:\na segunda não abre outro. Se era outro assunto, segue sem chamado e a próxima fala o abre. A grave só para diante de grave.",
+    "source_path": "src/lib/guest-ai-incidents/detector.server.ts",
+    "audience": [],
+    "content_hash": "ade97e65da08f19606bb565de50e1cf6"
+  },
+  {
     "doc_key": "rule:openFactConfirmation",
     "kind": "rule",
     "title": "Regra — openFactConfirmation",
@@ -11454,7 +11463,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b77bbd35121c777222354ae357307200"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:12897",
+    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:13119",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa\nassumiu a conversa; `null` = não deu para ler isso ou as recusas da equipe.",

@@ -12,7 +12,7 @@ describe("incidentes · leitura da decisão do modelo", () => {
     expect(parseDetectorOutput('{"action":"open","summary":"x","severity":"???"}', known)).toMatchObject({ severity: "normal" });
   });
   it("aceita JSON dentro de cerca de código", () => {
-    expect(parseDetectorOutput('```json\n{"action":"resolve","incidentId":"i1","reason":"O técnico já consertou"}\n```', known)).toEqual({ action: "resolve", incidentId: "i1", reason: "O técnico já consertou" });
+    expect(parseDetectorOutput('```json\n{"action":"resolve","incidentId":"i1","reason":"O técnico já consertou"}\n```', known)).toMatchObject({ action: "resolve", incidentId: "i1", reason: "O técnico já consertou" });
   });
   it("resolver ou reabrir um id desconhecido, lixo e abrir sem resumo ⇒ none", () => {
     expect(parseDetectorOutput('{"action":"resolve","incidentId":"zzz"}', known)).toEqual({ action: "none" });
@@ -23,11 +23,11 @@ describe("incidentes · leitura da decisão do modelo", () => {
 });
 
 describe("incidentes · travas do código", () => {
-  it("grave só fecha por fala da EQUIPE; normal fecha pela IA (hóspede) ou pela equipe", () => {
+  it("sem prova declarada, a fala do hóspede não fecha nem a normal; a da equipe fecha qualquer uma", () => {
     const g = inc({ severity: "grave" });
     expect(incidentGate({ action: "resolve", incidentId: "i1", reason: "ok" }, { trigger: "guest", open: [g] }).allowed).toBe(false);
     expect(incidentGate({ action: "resolve", incidentId: "i1", reason: "ok" }, { trigger: "team", open: [g] })).toEqual({ allowed: true, resolvedBy: "human" });
-    expect(incidentGate({ action: "resolve", incidentId: "i1", reason: "ok" }, { trigger: "guest", open: [inc()] })).toEqual({ allowed: true, resolvedBy: "ai" });
+    expect(incidentGate({ action: "resolve", incidentId: "i1", reason: "ok" }, { trigger: "guest", open: [inc()] })).toEqual({ allowed: false, reason: "unproven" });
   });
   it("reabrir só por fala do hóspede; limite de 5 chamados abertos", () => {
     expect(incidentGate({ action: "reopen", incidentId: "r1", reason: "" }, { trigger: "team", open: [] }).allowed).toBe(false);
@@ -112,7 +112,7 @@ describe("incidentes · detector", () => {
     const open = [{ id: "i1", summary: "Cheiro de gás", severity: "grave", category: "gás", status: "open" }];
     const { db, writes } = fakeDb({ open, resolved: [], messages: [msg("user", "guest", "agora está tudo certo", "2026-11-15T12:00:00Z")] });
     const llm = llmJson({ action: "resolve", incidentId: "i1", reason: "hóspede disse que está tudo certo" });
-    expect(await runIncidentDetector({ conversationId: "c1", trigger: "guest" }, { db, llm, enabled: true })).toEqual({ status: "blocked", reason: "grave_needs_human" });
+    expect(await runIncidentDetector({ conversationId: "c1", trigger: "guest" }, { db, llm, enabled: true })).toEqual({ status: "blocked", reason: "unproven" });
     expect(writes.length).toBe(0);
   });
   it("modelo fora do ar, resposta inválida ou desligado ⇒ nunca lança e nada muda", async () => {

@@ -52,7 +52,7 @@ const base = (incident: Row = {}, over: Tables = {}): Tables => ({
 const read = async (
   t: Tables,
   action: string,
-  o: { on?: boolean; trigger?: "guest" | "team"; fail?: Fail } = {},
+  o: { on?: boolean; trigger?: "guest" | "team"; fail?: Fail; evidence?: Row } = {},
 ) => {
   let prompt = "";
   const outcome = await runIncidentDetector(
@@ -67,7 +67,12 @@ const read = async (
         return {
           ok: true,
           finishReason: "stop",
-          text: JSON.stringify({ action, incidentId: "i1", reason: "x" }),
+          text: JSON.stringify({
+            action,
+            incidentId: "i1",
+            reason: "x",
+            ...(o.evidence ?? { proof: "m1", teamAction: "done", safetyRisk: false }),
+          }),
         } as never;
       },
     },
@@ -109,6 +114,11 @@ describe("quando a IA propõe em vez de fechar", () => {
     const assumed = base({}, { [CONVS]: [conv("c1"), conv("c2", "assigned")] });
     expect((await read(assumed, "resolve")).outcome).toMatchObject({ action: "propose" });
     expect([status(grave), status(assumed)]).toEqual(["open", "open"]);
+  });
+  it("sem a prova que a baixa exige, vira proposta (M7.5.50)", async () => {
+    const t = base();
+    expect((await read(t, "resolve", { evidence: {} })).outcome).toMatchObject({ action: "propose" });
+    expect(status(t)).toBe("open");
   });
   it("normal e claro em conversa da IA segue fechando sozinho; a fala da equipe fecha como antes", async () => {
     const t = base();

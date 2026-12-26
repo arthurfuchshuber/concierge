@@ -843,6 +843,9 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7550-problema-e-da-ia.test.ts`; m
 - O leitor declara `needsPerson` ao abrir. `not_yet` (ainda cabe orientação): nada abre, ninguém é avisado, a próxima fala é lida de novo. `proven` (a conversa mostra que falta uma pessoa) e `risk` abrem. Ausente ou inválido abre: defeito técnico não esconde problema.
 - `proven` NÃO é "o hóspede relatou um problema". É o próprio relato mostrando que falta ação humana, a orientação seguida sem efeito, a mesma orientação repetida ou a informação pedida que não veio. NÃO criar lista de temas nem contagem de falas: o mesmo relato pode ser um ou outro.
 - Urgência: grave = alta; normal = normal. A abertura usa `alertTeam`, o mesmo caminho da transferência: um alerta por problema aberto, urgência nunca rebaixada, conversa assumida intocada.
-- Fala nova do hóspede durante a leitura suspende a abertura (a fala nova tem a própria leitura), salvo `risk`.
+- `risk` é sempre grave, já no parser.
+- Fala nova do hóspede durante a leitura: UMA releitura da conversa atualizada, sem recursão. `none`, resolvido ou `not_yet` não abre; se a releitura falha, vale o que estava constatado. `risk` abre já.
+- Antes de inserir, os chamados abertos são conferidos de novo: um que surgiu durante a leitura impede o segundo (a grave só para diante de outra grave). Sem trava no banco, resta a janela entre essa conferência e a gravação.
+- Problema antigo ainda sem chamado pode abrir numa fala neutra; o resolvido recente só volta se o hóspede reclamar de novo.
 - `not_yet` não desfaz a transferência pedida pela resposta nem o pedido do hóspede por uma pessoa. Se a resposta falhou, a releitura (M7.5.8) ignora `not_yet`. Faltando informação, quem pergunta à equipe é a própria resposta.
 - Medição: evento `guest_ai.incident_reading` (`needs_person`, `incident_severity`), sem texto. Muitos `not_yet` seguidos de `proven` na mesma conversa = a IA está segurando demais.
