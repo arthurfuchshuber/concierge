@@ -88,6 +88,13 @@ export interface ClosureEvidence {
   queueReasonSettled: boolean;
 }
 
+/**
+ * M7.5.73 (26/12/2026, titular): a IA tenta resolver antes de registrar. `conducting` = ela segue no assunto (ou uma pessoa
+ * já atende, ou outra mensagem responde): nada é registrado. `transferred` = ela passou o problema à equipe. `failed` = não
+ * houve resposta.
+ */
+export type ReplyVerdict = { kind: "conducting" } | { kind: "failed" } | { kind: "transferred"; urgent: boolean };
+
 export type DetectorAction =
   | { action: "none" }
   | { action: "open"; summary: string; severity: IncidentSeverity; category: string | null; needsPerson?: NeedsPerson }

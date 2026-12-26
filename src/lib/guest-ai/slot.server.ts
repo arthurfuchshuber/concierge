@@ -26,6 +26,7 @@ import {
 import { contingencyReason, replyFailureCause, type ReplyFailureCause } from "@/lib/guest-ai/contingency";
 import { credentialPendingOf, deliveredTypesOf, type CredentialPendingTypes } from "@/lib/guest-ai/credential-pending";
 import type { GuestSurface } from "@/lib/guest-ai/types";
+import type { ReplyVerdict } from "@/lib/guest-ai-incidents/contracts";
 import { decisionKindFromRequests, parseBurstRequests, requestsFromBurst, type DecisionKind } from "@/lib/guest-ai-decision";
 import { FORMAL_CHANGE_KINDS } from "@/lib/guest-ai/orchestrator/contracts";
 import { isAffirmativeStatement, isBareAcknowledgment } from "@/lib/guest-ai/ack-silence";
@@ -180,7 +181,7 @@ export interface SlotDeps {
    */
   outboundContext?: (req: GuestAiRequest, needsCredentials: boolean) => Promise<OutboundContext | null>;
   /** Detector de ocorrência (teste); padrão: `triggerIncidentDetector` em segundo plano. */
-  detectIncident?: (conversationId: string, messageId: string) => void | Promise<void>;
+  detectIncident?: (conversationId: string, messageId: string, reply: Promise<ReplyVerdict>) => void | Promise<void>;
   /** Decisão humana pendente na conversa ⇒ silêncio absoluto (10/11/2026). */
   pendingDecision?: (conversationId: string) => Promise<boolean>;
   /** Abre a decisão humana para um pedido de exceção (late check-out, entrada antecipada, concessão). */
@@ -237,6 +238,30 @@ export const AUTHORITY_PRESSURE_REASON =
 export const AUTHORITY_PRESSURE_URGENCY = "high";
 
 export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = {}): Promise<GuestAiReply | null> {
+  // M7.5.73: o leitor de ocorrências corre em paralelo e espera aqui o que a resposta fez com o problema
+  let settle: (v: ReplyVerdict) => void = () => undefined;
+  const turnView: TurnView = { verdict: new Promise<ReplyVerdict>((ok) => (settle = ok)), problemHandedOff: false };
+  let reply: GuestAiReply | null = null;
+  try {
+    return (reply = await produceReply(req, deps, turnView));
+  } finally {
+    settle(
+      reply?.replyFailed
+        ? { kind: "failed" }
+        : reply?.handoff && turnView.problemHandedOff
+          ? { kind: "transferred", urgent: reply.handoffUrgency === "high" }
+          : { kind: "conducting" },
+    );
+  }
+}
+
+interface TurnView {
+  verdict: Promise<ReplyVerdict>;
+  /** A própria IA declarou que há um problema e que precisa da equipe. */
+  problemHandedOff: boolean;
+}
+
+async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnView): Promise<GuestAiReply | null> {
   const env = deps.env ?? process.env;
   if (!autonomousEnabled(env)) return null;
   try {
@@ -264,9 +289,10 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     if (!autonomousPropertyAllowed(turn.propertyId, env)) return null;
 
     // 1a) CHAMADO DE OCORRÊNCIA (15/11/2026): em segundo plano, um modelo barato lê a conversa central e abre, reabre
-    //     ou fecha o chamado. Não atrasa nem altera a resposta; o chamado não silencia a conversa.
-    if (deps.detectIncident) void Promise.resolve(deps.detectIncident(req.conversationId, req.messageId)).catch(() => {});
-    else void (await import("@/lib/guest-ai-incidents/detector.server")).triggerIncidentDetector({ conversationId: req.conversationId, trigger: "guest", messageId: req.messageId });
+    //     ou fecha o chamado. Não atrasa nem altera a resposta; o chamado não silencia a conversa. Abrir ou reabrir espera
+    //     a resposta: só o problema que a IA passou à equipe vira ocorrência (M7.5.73).
+    if (deps.detectIncident) void Promise.resolve(deps.detectIncident(req.conversationId, req.messageId, turnView.verdict)).catch(() => {});
+    else void (await import("@/lib/guest-ai-incidents/detector.server")).triggerIncidentDetector({ conversationId: req.conversationId, trigger: "guest", messageId: req.messageId, reply: turnView.verdict });
 
     // 1b) DECISÃO HUMANA PENDENTE (15/11/2026, titular: a IA NUNCA silencia a conversa inteira): a decisão pendente
     //     limita só o ASSUNTO dela. Ela entra no contexto como chamado aberto (escopo somente_este_assunto) e a IA segue
@@ -385,6 +411,8 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       credentialCatalogOk?: boolean;
       textWithoutCredentials?: string | null;
     };
+
+    turnView.problemHandedOff = res.handoffNeeded === true && res.problemReported === true;
 
     // 4a) PEDIDO DE EXCEÇÃO (late check-out, entrada antecipada, concessão): abre UMA decisão com botões para a
     //     equipe (push prioritário). MENSAGEM MISTA (11/11/2026, diretiva do titular): o texto validado do modelo
