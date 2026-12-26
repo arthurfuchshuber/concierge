@@ -190,4 +190,10 @@ describe("M7.5.40 · turno de ponta a ponta", () => {
     expect(r.calls).toBeGreaterThan(1);
     expect(r.trace.blocked_detail ?? "").not.toContain("intencao_formal_retirada");
   });
+
+  it("conversa sem reserva vinculada (no_reservation_link) é a própria ausência ⇒ a retirada vale (caso real da Alba)", async () => {
+    const r = await run([loose()], { uncertainties: ["no_reservation_link"] });
+    expect(r.calls).toBe(1);
+    expect(r.trace.blocked_detail ?? "").toContain("intencao_formal_retirada:sem_reserva");
+  });
 });

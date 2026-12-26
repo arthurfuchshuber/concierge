@@ -1173,11 +1173,12 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       calendar: ctx.guest.calendar ?? null,
       candidateCount: finalPromptCandidateCount(composed),
       units: units.registry,
-      // ausência COMPROVADA: leitura falha também vira `inquiry` no construtor, mas com a incerteza registrada
+      // ausência COMPROVADA: leitura falha também vira `inquiry` no construtor, mas com a incerteza registrada;
+      // `no_reservation_link` (conversa sem reserva vinculada) é a própria ausência e NÃO impede
       noReservationKnown:
         ctx.guest.phase === "inquiry" &&
         !ctx.guest.stay &&
-        !ctx.guest.uncertainties.some((u) => /reservation/.test(String(u))) &&
+        !ctx.guest.uncertainties.includes("reservation_state_unavailable") &&
         ctx.guest.conflicts.length === 0,
     };
     // M7.5.40: o rastro registra quando a intenção formal solta foi retirada (consulta sem reserva)
