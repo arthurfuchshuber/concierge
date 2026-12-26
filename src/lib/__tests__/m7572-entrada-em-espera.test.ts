@@ -3,6 +3,7 @@
  * painel recusa. A entrada fica em espera e é baixada quando a limpeza termina. `applyOpsAction`, a espera e o avanço do
  * painel são REAIS, sobre um banco em memória.
  */
+import { readFileSync } from "node:fs";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown>;
@@ -25,7 +26,7 @@ vi.mock("@/lib/audit/events.server", async (orig) => ({
 import { applyOpsAction } from "@/lib/guest-ai-ops-apply.server";
 import { runAdvanceArrival } from "@/lib/dashboard.functions";
 import { HOST_CHECKIN_STANDBY_NOTE, aiStandbyNote, recognizedAtOf, standbyOf } from "@/lib/host-milestone/standby-note";
-import { holdAiEntry, markCheckinStandby, releaseStandbyCheckins, undoAiEntryHold } from "@/lib/host-milestone/standby.server";
+import { holdAiEntry, markCheckinStandby, releaseStandbyCheckins, sweepAiEntryHolds, undoAiEntryHold } from "@/lib/host-milestone/standby.server";
 import { readGuestFacts, type SilentPorts } from "@/lib/guest-silent-facts.server";
 import { runOps } from "@/lib/guest-ai/ops/executor.server";
 import { fetchOpsState, type OpsState } from "@/lib/guest-ai/data/ops-state.server";
@@ -73,6 +74,7 @@ function memoryDb() {
       in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), q),
       not: (c: string, _o: string, v: unknown) => (filters.push((r) => (r[c] ?? null) !== v), q),
       neq: (c: string, v: unknown) => (filters.push((r) => r[c] !== v), q),
+      like: (c: string, v: string) => (filters.push((r) => typeof r[c] === "string" && (r[c] as string).startsWith(v.replace(/%$/, ""))), q),
       maybeSingle: one,
       single: one,
       update: (b: Row) => ((op = "update"), (body = b), q),
@@ -329,6 +331,43 @@ it("'Limpeza não será realizada' também encerra a estadia anterior ⇒ libera
   await recognize();
   await runAdvanceArrival(h.admin as never, { reservationId: "antigo", from: "cleaning", skipCleaning: true } as never, { origin: "staff", skipPropertyLock: true } as never);
   expect(card()).toMatchObject({ status: "done", done_at: RECOGNIZED });
+});
+
+describe("varredura periódica", () => {
+  const nextDay = "2026-11-15T12:00:00.000Z";
+  it("ninguém concluiu a limpeza e a saída anterior ficou para trás ⇒ baixa, com a hora do reconhecimento", async () => {
+    await recognize();
+    expect(await sweepAiEntryHolds()).toBe(0);
+    expect(standbyOf(card()!.note as string)).toBe("ai");
+    at(nextDay);
+    expect(await sweepAiEntryHolds()).toBe(1);
+    expect(card()).toMatchObject({ status: "done", done_at: RECOGNIZED });
+    expect(await sweepAiEntryHolds()).toBe(0);
+  });
+  it("não mexe na espera do anfitrião nem em nota parecida", async () => {
+    at(nextDay);
+    for (const note of [HOST_CHECKIN_STANDBY_NOTE, "Entrada reconhecida pela IA às pressas"]) {
+      Object.assign(card()!, { note });
+      expect(await sweepAiEntryHolds()).toBe(0);
+      expect(card()).toMatchObject({ status: "pending", note });
+    }
+  });
+  it("com a espera do anfitrião em outra reserva do mesmo imóvel, só a da IA é conferida", async () => {
+    await recognize();
+    at(nextDay);
+    h.tables.property_reservations!.push({ id: "outra", property_id: "p1", status: "confirmed", checkin_date: "2026-11-15", checkout_date: "2026-11-17" });
+    h.tables.guest_arrival_status!.unshift({ id: "c5", property_id: "p1", reservation_id: "outra", kind: "checkin", status: "pending", done_at: null, concluded_at: null, note: HOST_CHECKIN_STANDBY_NOTE });
+    expect(await sweepAiEntryHolds()).toBe(1);
+    expect(h.tables.guest_arrival_status!.find((x) => x.id === "c5")).toMatchObject({ status: "pending", note: HOST_CHECKIN_STANDBY_NOTE });
+  });
+  it("falha de leitura não derruba a rotina de saída", async () => {
+    h.fail = "guest_arrival_status";
+    expect(await sweepAiEntryHolds()).toBe(0);
+  });
+  it("roda na rotina de 5 minutos do auto-checkout, depois das saídas", () => {
+    const route = readFileSync("src/routes/api/public/cron.auto-checkout.ts", "utf8");
+    expect(route).toMatch(/await runAutoCheckoutScan[\s\S]*await closePendenciesAtCheckout[\s\S]*await sweepAiEntryHolds\(\)/);
+  });
 });
 
 it("o estado do card diz quem reconheceu a entrada em espera", async () => {

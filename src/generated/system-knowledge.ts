@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T23:24:19.770Z";
+export const GENERATED_AT = "2026-12-26T23:28:02.222Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -15439,6 +15439,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
     "audience": [],
     "content_hash": "dbad1755a7fcde85b3fcfa6c81e0ccc0"
+  },
+  {
+    "doc_key": "rule:sweepAiEntryHolds",
+    "kind": "rule",
+    "title": "Regra — sweepAiEntryHolds",
+    "content": "Varredura das esperas da IA (cron de 5 min do auto-checkout): a trava do painel também cai quando a data de saída\nanterior passa sem ninguém concluir a limpeza, e isso não dispara nenhuma liberação. A do anfitrião fica de fora.",
+    "source_path": "src/lib/host-milestone/standby.server.ts",
+    "audience": [],
+    "content_hash": "7461ee61480fadac6bc0e9286b3d3607"
   },
   {
     "doc_key": "rule:Switch",

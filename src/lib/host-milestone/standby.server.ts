@@ -5,7 +5,7 @@
  * `releaseStandbyCheckins` conclui sozinho pela mesma rotina do painel (`runAdvanceArrival`). Nunca lança.
  */
 import { propertyTimeZone, todayInTZ } from "@/lib/property-timezone";
-import { HOST_CHECKIN_STANDBY_NOTE, aiStandbyNote, recognizedAtOf, standbyOf } from "./standby-note";
+import { AI_STANDBY_LIKE, HOST_CHECKIN_STANDBY_NOTE, aiStandbyNote, recognizedAtOf, standbyOf } from "./standby-note";
 
 export { HOST_CHECKIN_STANDBY_NOTE };
 
@@ -177,6 +177,31 @@ export async function releaseStandbyCheckins(propertyId: string, only?: { reserv
     return n;
   } catch (e) {
     console.error("[checkin-standby] falha ao liberar", message(e));
+    return 0;
+  }
+}
+
+/**
+ * Varredura das esperas da IA (cron de 5 min do auto-checkout): a trava do painel também cai quando a data de saída
+ * anterior passa sem ninguém concluir a limpeza, e isso não dispara nenhuma liberação. A do anfitrião fica de fora.
+ */
+export async function sweepAiEntryHolds(): Promise<number> {
+  try {
+    const admin = await adminDb();
+    const { data, error } = await admin
+      .from("guest_arrival_status")
+      .select("property_id, reservation_id")
+      .eq("kind", "checkin")
+      .eq("status", "pending")
+      .is("done_at", null)
+      .like("note", AI_STANDBY_LIKE);
+    if (error) throw new Error(error.message);
+    let n = 0;
+    for (const r of data ?? [])
+      if (r.reservation_id) n += await releaseStandbyCheckins(r.property_id, { reservationId: r.reservation_id });
+    return n;
+  } catch (e) {
+    console.error("[checkin-standby] falha na varredura", message(e));
     return 0;
   }
 }

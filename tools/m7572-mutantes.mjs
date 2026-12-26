@@ -38,6 +38,8 @@ const MUTANTS = [
   ["M-23 qualquer motivo do leitor desfaz (resposta)", G, 'if (reading.reason === "reader_abstain_access_unresolved") await undoEntryHold(turn);', "await undoEntryHold(turn);"],
   ["M-24 lê a entrada com a espera do anfitrião", F, ' && state.cards.checkin?.standby !== "host"', ""],
   ["M-26 a espera sai com o código genérico da recusa", A, 'if (state === "waiting") return { ok: false, code: "entry_waiting_previous_stay" };', ""],
+  ["M-27 a varredura mexe na espera do anfitrião", W, "releaseStandbyCheckins(r.property_id, { reservationId: r.reservation_id })", "releaseStandbyCheckins(r.property_id)"],
+  ["M-28 a varredura olha todas as notas", W, '.like("note", AI_STANDBY_LIKE)', '.not("note", "is", null)'],
   ["M-25 o estado não diz quem reconheceu", O, 'standby: standbyOf(str(row["note"])),', ""],
 ];
 
