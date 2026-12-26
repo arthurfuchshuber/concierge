@@ -20,7 +20,7 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.5");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.6");
     expect(PERSONA_VERSION).toBe("persona.2026-12-26.2");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
@@ -117,10 +117,10 @@ describe("Pilar 3 · comercial, preços e calendário", () => {
 });
 
 describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
-  it("entrada antecipada e saída tardia autônomas; chegada depois do limite: autônomo orienta, presencial verifica", () => {
+  it("entrada antecipada com a equipe, saída tardia no oficial; chegada depois do limite: autônomo orienta, presencial verifica", () => {
     has(
-      /Você conduz a conversa sobre horário; exceção a eles é decisão da equipe, então não conceda nem dê como certa/,
-      /a equipe entra em contato no próprio dia, sem prometer nem negar/,
+      /Entrada antecipada: quem libera é a equipe/,
+      /sem prometer, negar, dar prazo nem garantir aviso/,
       /Saída tardia: não é possível estender, nem com cobrança/,
       /Com ctx:metodo_de_acesso autonomo, sem equipe nem encaminhamento/,
       /Presencial ou nao_comprovado: diga que vai verificar internamente com a equipe a possibilidade de receber nesse horário e marque handoff com urgência alta, team_relay e other_conditions/,
@@ -135,7 +135,7 @@ describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
     );
   });
   it("cancelamento e alterações: dúvida é informação; pedido real com fatos, caminho no app e equipe em paralelo", () => {
-    has(/Dúvida sobre regras .* são informação: intenção informational_query/, /sondagem sobre flexibilidade de horário/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /inclusive na carência da plataforma: ainda está no prazo/, /encerrado, também no Não reembolsável/, /Nunca estimule cancelar nem prometa aprovação prévia/);
+    has(/Dúvida sobre regras .* são informação: intenção informational_query/, /sondagem sobre sair mais tarde/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /inclusive na carência da plataforma: ainda está no prazo/, /encerrado, também no Não reembolsável/, /Nunca estimule cancelar nem prometa aprovação prévia/);
   });
 });
 
@@ -188,7 +188,7 @@ describe("princípios de conversa", () => {
     has(/hospitalityMilestone checkin_confirmed/, /milestoneQuote leva o trecho literal do hóspede/, /Chegou não é entrou/, /o relógio nunca é evidência/, /'Posso entrar agora\?' pede sim ou não/, /Guia digital só é citado se a conta o enviou/);
   });
   it("contexto: cinco fontes, documento vivo com limites, dados internos não citados", () => {
-    has(/Fontes da verdade, cada uma soberana no seu assunto/, /nunca em senhas, liberação de credenciais, valores, horários oficiais ou exceções/, /groundedOn/, /nunca citadas a ele/, /ctx:operacao_interna .* ao hóspede, nada de limpeza/, /<ja_enviadas_apos_a_atual> é o que o hóspede já recebeu/);
+    has(/Fontes da verdade, cada uma soberana no seu assunto/, /nunca em senhas, liberação de credenciais, valores, horários oficiais ou exceções/, /groundedOn/, /nunca citadas a ele/, /ctx:operacao_interna .* é só para você/, /Ao hóspede, nada de danos, custos/, /<ja_enviadas_apos_a_atual> é o que o hóspede já recebeu/);
   });
   it("emergência de pessoas em todos os canais", () => {
     for (const s of SURFACES) {
