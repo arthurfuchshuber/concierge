@@ -39,7 +39,7 @@ const MUTANTS = [
   ["M-24 lê a entrada com a espera do anfitrião", F, ' && state.cards.checkin?.standby !== "host"', ""],
   ["M-26 a espera sai com o código genérico da recusa", A, 'if (state === "waiting") return { ok: false, code: "entry_waiting_previous_stay" };', ""],
   ["M-27 a varredura mexe na espera do anfitrião", W, "releaseStandbyCheckins(r.property_id, { reservationId: r.reservation_id, origin: \"ai\" })", "releaseStandbyCheckins(r.property_id)"],
-  ["M-28 a varredura olha todas as notas", W, '.like("note", AI_STANDBY_LIKE)', '.not("note", "is", null)'],
+  // O filtro `like` da varredura não tem mutante: só reduz a leitura; quem confere a origem é a liberação (M-29).
   ["M-29 a varredura não confere de quem é a espera na liberação", W, " && (!only?.origin || standbyOf(r.note) === only.origin)", ""],
   ["M-25 o estado não diz quem reconheceu", O, 'standby: standbyOf(str(row["note"])),', ""],
 ];
