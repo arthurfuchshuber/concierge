@@ -23,6 +23,20 @@ describe("núcleo comum", () => {
   });
 });
 
+describe("M7.5.71 e M7.5.73: cenários reais cobertos pelo núcleo", () => {
+  // Cenários para o uso real (este teste só prova que o princípio chega às duas IAs):
+  // 1. a pessoa já deu o dado e pergunta se basta, sem fonte que exija mais: confirma e não pede nada;
+  // 2. o cadastro exige documentos para a portaria: a exigência é comunicada por inteiro;
+  // 3. falta um dado para ajudar (horário de chegada, qual unidade): a IA pergunta, porque pedir para ajudar não é exigir;
+  // 4. a pessoa pede flexibilidade citando a regra: a regra não volta para ela.
+  it("exigência só com fonte, na medida da fonte; informação já dita não se repete", () => {
+    for (const p of [full, PANEL]) {
+      expect(p).toContain("condição, documento, etapa ou prazo só se comunica se uma fonte traz, e na medida em que traz");
+      expect(p).toMatch(/não repita pergunta nem informação que a conversa já tem, dita por ela ou por você, salvo se é a confirmação que ela pede ou se algo mudou/);
+    }
+  });
+});
+
 describe("cada caso que virou lista é coberto por princípio", () => {
   it.each<[string, RegExp, RegExp]>([
     ["item fora do cadastro", /liquidificador|taças/, /não se afirma nem se nega/],
