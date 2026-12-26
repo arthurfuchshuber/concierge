@@ -561,23 +561,6 @@ function validDeclaration(v: unknown): v is string[] {
  * reconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.
  */
 /**
- * Pergunta comercial ou de disponibilidade (datas, vaga, valor, reserva, mínimo de noites): numa falha técnica NÃO
- * recebe o aviso de contingência (soa como SAC e não responde nada a quem quer reservar). Vai só para a equipe,
- * (diretiva de 12/11/2026, caso Tais; urgência: ver `CONTINGENCY_URGENCY`).
- */
-export const COMMERCIAL_QUESTION =
-  /\b(disponib\w*|disponive\w*|vagas?|livres?|lotad\w*|ocupad\w*|reserv\w*|valor(es)?|preco|precos|quanto (custa|fica|sai|e)|diarias?|(\d{1,2}|uma|duas|tres|quatro|cinco) noites?|noites? (livres?|disponive\w*|a mais|extras?)|desconto|promoc\w*|minimo|datas?|dias? \d{1,2}|\d{1,2}\/\d{1,2}|\d{1,2} (a|ao|ate) \d{1,2}|de \d{1,2} a \d{1,2})\b/;
-
-export function isCommercialQuestion(texts: readonly string[]): boolean {
-  const n = texts
-    .join(" ")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase();
-  return COMMERCIAL_QUESTION.test(n);
-}
-
-/**
  * Contingência de tempo (12/11/2026, caso Gilmar: "não consigo acesso a senha wifi" ficou sem resposta porque a
  * geração estourou e o fallback só tratava pedidos de horário). Mensagem com conteúdo nunca fica sem dono: a
  * conversa sobe para a equipe (urgência: ver `CONTINGENCY_URGENCY`). REVISADO em 14/11/2026 (auditoria): o aviso fixo ("já acionei
@@ -604,8 +587,8 @@ async function deterministicFallback(
       // ("ok", "obrigado") segue em silêncio, como no fluxo normal.
       const content = texts.filter((t) => (t ?? "").trim());
       if (!content.length || content.every((t) => isBareAcknowledgment(t) || isAffirmativeStatement(t))) return toHandoff("", undefined, "normal");
-      // consulta (sem reserva) ou pergunta comercial/de datas: nada de frase de SAC no chat; a equipe responde
-      return replyFailed(contingencyReason(opts.cause, opts.inquiry || isCommercialQuestion(content)), opts.urgency);
+      // nada de frase de SAC no chat; a equipe responde. Motivo neutro: nenhuma palavra da mensagem classifica o assunto
+      return replyFailed(contingencyReason(opts.cause), opts.urgency);
     };
     if (requests.length === 0) return noRequestHandoff();
     const input = {
@@ -630,6 +613,6 @@ async function deterministicFallback(
     return fb(toHandoff("", undefined, "normal"));
   } catch {
     // nem a leitura da rajada deu certo: ainda assim o hóspede não fica sem resposta (consulta ⇒ só a equipe)
-    return replyFailed(contingencyReason(opts.cause, opts.inquiry), opts.urgency);
+    return replyFailed(contingencyReason(opts.cause), opts.urgency);
   }
 }

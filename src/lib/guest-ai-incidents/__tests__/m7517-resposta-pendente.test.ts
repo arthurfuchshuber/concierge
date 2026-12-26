@@ -27,8 +27,9 @@ import {
 } from "@/lib/guest-ai/__tests__/helpers/b23-chain";
 import { memoryDb as db, type Fail, type Row, type Tables } from "./helpers/memory-db";
 
-const CONTINGENCY_REASON = contingencyReason("review", false);
-const COMMERCIAL_CONTINGENCY_REASON = contingencyReason("time", true);
+const CONTINGENCY_REASON = contingencyReason("review");
+// motivo gravado antes da M7.5.42b: ainda existe em conversas na fila e a baixa precisa reconhecê-lo
+const COMMERCIAL_CONTINGENCY_REASON = "Consulta comercial ou de datas sem resposta da IA (falha: não terminou a tempo): responder pela equipe.";
 
 const EVENTS = "ai_system_events";
 const CONVS = "property_chat_conversations";
@@ -127,6 +128,24 @@ describe("o que conta como pergunta sem resposta", () => {
       },
     });
     expect(JSON.stringify(t[EVENTS])).not.toContain("texto de");
+  });
+  it("M7.5.42b: o motivo neutro e os gravados antes dele entram na fila e a baixa os encerra; motivo de outro assunto não", async () => {
+    const legacy = ["Dúvida do hóspede sem resposta da IA (falha técnica): responder pela equipe.", COMMERCIAL_CONTINGENCY_REASON];
+    for (const reason of [contingencyReason("technical"), contingencyReason("cost"), ...legacy]) {
+      const t = base({});
+      expect(await fail(t, "m1", 1, reason), reason).toBe(true);
+      const pending = (await load(t))!;
+      expect(pending, reason).not.toBeNull();
+      expect(await close(t, pending), reason).toBe(true);
+      expect(c1(t)["status"]).toBe("ai");
+    }
+    // pendência aberta indevida: motivo de outro assunto não vira "pergunta sem resposta"
+    const t2 = base({});
+    expect(await fail(t2, "m1", 1, "Chuveiro queimado")).toBe(false);
+    expect(await load(t2)).toBeNull();
+    // sem fundamento para encerrar: neutro misturado com outro problema aberto não é só contingência
+    const t3 = base({});
+    expect(await fail(t3, "m1", 1, `${contingencyReason("technical")} | Chuveiro queimado`)).toBe(false);
   });
   it("falhas seguidas somam mensagens, também quando o chamado é renovado", async () => {
     const { t } = await queued();
@@ -537,7 +556,7 @@ describe("o que o turno entrega ao canal", () => {
   it("falha com pergunta de verdade é marcada; só cortesia, não", async () => {
     expect(await ask("generation_failed", { text: null })).toMatchObject({
       handoff: true,
-      handoffReason: contingencyReason("technical", false),
+      handoffReason: contingencyReason("technical"),
       handoffUrgency: "normal",
       replyFailed: true,
     });
