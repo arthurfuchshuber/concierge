@@ -634,6 +634,137 @@ describe.each([
     ).toContain("já tinha resposta");
   });
 
+  // Rajada (26/12/2026): o que chega enquanto a IA responde vira um turno só, respondido pela última mensagem.
+  const enfileira = async (db: ReturnType<typeof memoryDb>, id: string, message: string) => {
+    const { storeBurstMessage } = await import("../burst.server");
+    await storeBurstMessage({ db: db.client, id, message, threadId: "th-ana", userId: "ana", stamp: { account: "ana" } });
+  };
+  const ultimoTexto = (body: string) => {
+    const b = JSON.parse(body) as { input?: Row[]; messages?: Row[] };
+    return JSON.stringify((b.input ?? b.messages ?? []).filter((m) => m["role"] === "user").at(-1)?.["content"]);
+  };
+  const textos = (body: string) => {
+    const b = JSON.parse(body) as { input?: Row[]; messages?: Row[] };
+    return (b.input ?? b.messages ?? [])
+      .filter((m) => m["role"] === "user" || m["role"] === "assistant")
+      .map((m) => JSON.stringify(m["content"]));
+  };
+
+  it("I17 rajada: duas mensagens durante a resposta viram um turno, uma cobrança e uma resposta", async () => {
+    const db = world();
+    const g = gate();
+    script("PERG-17", { kind: "text", text: "Resposta da primeira.", wait: g.wait }, { kind: "text", text: "Resposta das duas." });
+    const first = ask(db, "PERG-17 primeira");
+    await until(() => h.sent.length === 1);
+    await enfileira(db, P(7001), "segunda, do 105");
+    await enfileira(db, P(7002), "terceira, só as vencidas");
+    g.open();
+    await first;
+    expect(messages(db, "user")).toHaveLength(3);
+    const out = await ask(db, "x", { resume: P(7002) });
+    expect(out.message.content).toBe("Resposta das duas.");
+    expect(h.sent).toHaveLength(2);
+    expect(h.costs).toHaveLength(2);
+    const ultima = ultimoTexto(h.sent[1]!.body);
+    expect(ultima.indexOf("segunda, do 105")).toBeGreaterThan(-1);
+    expect(ultima.indexOf("terceira, só as vencidas")).toBeGreaterThan(ultima.indexOf("segunda, do 105"));
+    // cada mensagem aparece uma vez só para o modelo, e a primeira pergunta vem com a resposta dela
+    const todos = textos(h.sent[1]!.body);
+    expect(todos.filter((t) => t.includes("segunda, do 105"))).toHaveLength(1);
+    expect(todos.findIndex((t) => t.includes("Resposta da primeira"))).toBe(
+      todos.findIndex((t) => t.includes("PERG-17 primeira")) + 1,
+    );
+    // no turno seguinte, a rajada é lida junto da resposta dela, não da anterior
+    script("PERG-17C", { kind: "text", text: "ok" });
+    h.scripts.delete("PERG-17");
+    await ask(db, "PERG-17C e agora?");
+    const depois = textos(h.sent[2]!.body);
+    const at = (s: string) => depois.findIndex((t) => t.includes(s));
+    expect(at("Resposta da primeira")).toBeLessThan(at("segunda, do 105"));
+    expect(at("terceira, só as vencidas")).toBeLessThan(at("Resposta das duas"));
+    // repetir o pedido, pela âncora ou por outra da rajada, devolve a mesma resposta sem novo turno
+    for (const id of [P(7001), P(7002)])
+      expect((await ask(db, "x", { resume: id })).message.id).toBe(out.message.id);
+    expect(h.sent).toHaveLength(3);
+  });
+
+  it("I17b a mensagem que espera não entra no turno anterior; a que chega depois da âncora fica para o próximo", async () => {
+    const db = world();
+    await enfileira(db, P(7011), "PERG-17B uma");
+    await enfileira(db, P(7012), "PERG-17B duas");
+    const [a, b] = messages(db, "user");
+    a!["created_at"] = new Date(Date.now() - 5_000).toISOString();
+    b!["created_at"] = new Date(Date.now() - 1_000).toISOString();
+    script("PERG-17B", { kind: "text", text: "só a uma" }, { kind: "text", text: "a duas" });
+    await ask(db, "x", { resume: P(7011) });
+    expect(h.sent[0]!.body).not.toContain("PERG-17B duas");
+    expect((b!["meta"] as Row)["burst"]).toBe("open");
+    const out = await ask(db, "x", { resume: P(7012) });
+    expect(out.message.content).toBe("a duas");
+  });
+
+  it("I17c turno da rajada interrompido: a retomada leva de novo as mesmas mensagens", async () => {
+    const db = world();
+    await enfileira(db, P(7021), "PERG-17D uma");
+    await enfileira(db, P(7022), "PERG-17D duas");
+    const g = gate();
+    script("PERG-17D", { kind: "text", text: "velha", wait: g.wait }, { kind: "text", text: "das duas" });
+    const parado = ask(db, "x", { resume: P(7022) }).catch(() => null);
+    await until(() => h.sent.length === 1);
+    ((messages(db, "user")[1]!["meta"] as Row)["turn"] as Row)["beatAt"] = SILENT;
+    const out = await ask(db, "x", { resume: P(7022) });
+    expect(ultimoTexto(h.sent[1]!.body)).toContain("PERG-17D uma");
+    g.open();
+    await parado;
+    expect(out.message.content).toBe("das duas");
+    expect(messages(db, "assistant")).toHaveLength(1);
+  });
+
+  it("I17d sem ler a rajada, o turno não roda; de outra conversa ou pessoa, nada é gravado", async () => {
+    const db = world();
+    await enfileira(db, P(7031), "PERG-17E uma");
+    await enfileira(db, P(7032), "PERG-17E duas");
+    db.failAfter = { table: "assistant_messages", ok: 2 };
+    await expect(ask(db, "x", { resume: P(7032) })).rejects.toThrow("Não consegui conferir");
+    expect(h.sent).toHaveLength(0);
+    const { storeBurstMessage } = await import("../burst.server");
+    const base = { db: db.client, id: P(7033), message: "oi", userId: "ana", stamp: {} };
+    await expect(storeBurstMessage({ ...base, threadId: "th-bia" })).rejects.toThrow();
+    // o mesmo envio repetido não grava duas
+    await enfileira(db, P(7031), "PERG-17E uma");
+    expect(messages(db, "user")).toHaveLength(2);
+  });
+
+  it("I17e ação confirmada durante o turno não é tomada como a resposta da pergunta", async () => {
+    const db = world();
+    const g = gate();
+    script("PERG-17F", { kind: "text", text: "Resposta de verdade.", wait: g.wait });
+    const run = ask(db, "PERG-17F");
+    await until(() => h.sent.length === 1);
+    db.tables["assistant_messages"]!.push({
+      id: "acao-1",
+      thread_id: "th-ana",
+      user_id: "ana",
+      role: "assistant",
+      content: "Criar pendência",
+      created_at: new Date(Date.now() + 100).toISOString(),
+      meta: { executedAction: "Criar pendência" },
+    });
+    g.open();
+    expect((await run).message.content).toBe("Resposta de verdade.");
+  });
+
+  it("I18 o modelo recebe o proprietário ao lado do imóvel, na consulta e no contexto", async () => {
+    const db = world();
+    db.tables["properties"]![0]!["owner"] = { name: "Dona Marta", trade_name: null };
+    script("PERG-18", { kind: "tool", ...DANOS }, { kind: "text", text: "ok" });
+    await ask(db, "PERG-18 danos?");
+    const out = JSON.parse(toolOutputs(h.sent[1]!.body)[0]!) as { ocorrencias: Row[] };
+    expect(out.ocorrencias[0]).toMatchObject({ imovel: "Imóvel 1", proprietario: "Dona Marta" });
+    expect(h.sent[0]!.body).toContain("Imóvel 1 (proprietário: Dona Marta)");
+    expect(h.sent[0]!.body).toContain("· Imóvel 2 —");
+  });
+
   it("I05 duas perguntas diferentes ao mesmo tempo: cada resposta na sua pergunta", async () => {
     const db = world();
     const g = gate();

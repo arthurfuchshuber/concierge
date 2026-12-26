@@ -47,6 +47,9 @@ import {
 } from "@/lib/assistant/orchestration";
 import { runToolWithTimeout, toolSkippedForTime, toolTimeoutMs } from "@/lib/assistant/tool-timeout";
 import { normalizeToolResult } from "@/lib/assistant/tool-errors";
+import { answeredWith, burstOf, burstText, historyForModel } from "@/lib/assistant/burst";
+import { claimBurst, readBurst } from "@/lib/assistant/burst.server";
+import { cardWithOwner, loadPropertyOwners, withPropertyOwners } from "@/lib/assistant/property-owners";
 
 /** Retomada pedida para uma pergunta que não existe, não é desta pessoa ou não é desta conversa. */
 const RESUME_UNREAD = "Não consegui conferir esta pergunta agora. Tente de novo em alguns segundos.";
@@ -167,7 +170,7 @@ export async function runAssistantTurn(params: {
       .maybeSingle();
     if (!owned) threadId = null;
   }
-  const resumeId = data.existingUserMessageId ?? null;
+  let resumeId = data.existingUserMessageId ?? null;
   if (resumeId && !threadId) throw new Error(RESUME_NOT_FOUND);
   if (!threadId) {
     const { data: created, error } = await db
@@ -190,6 +193,9 @@ export async function runAssistantTurn(params: {
   let userMessageId: string | null;
   // 7.2.3: posse da pergunta. `null` só quando a pergunta não foi gravada na chegada (não há o que retomar).
   let lease: Lease | null = null;
+  let questionAt: string | null = null;
+  // Rajada: mensagens que esta pergunta leva junto (já estão no texto dela, então saem do histórico).
+  let burstIds: string[] = [];
   if (resumeId) {
     /**
      * RETOMADA DE TURNO INTERROMPIDO (14/12/2026). A pergunta já está gravada: não grava de novo. Confere que ela
@@ -197,7 +203,13 @@ export async function runAssistantTurn(params: {
      * se a resposta já existe (o turno anterior terminou depois que a tela desistiu de esperar), devolve a mesma
      * resposta em vez de rodar e cobrar o turno outra vez.
      */
-    const stored = await loadResumableQuestion({ db, threadId, userId, messageId: resumeId });
+    let stored = await loadResumableQuestion({ db, threadId, userId, messageId: resumeId });
+    // Rajada: outra execução já levou esta mensagem junto com a âncora dela; a resposta é a de lá.
+    const anchorId = stored && answeredWith({ id: resumeId, meta: stored.meta });
+    if (anchorId) {
+      resumeId = anchorId;
+      stored = await loadResumableQuestion({ db, threadId, userId, messageId: resumeId });
+    }
     if (!stored) throw new Error(RESUME_NOT_FOUND);
     if (stored.answer) return stored.answer;
     // Sem saber se a resposta existe, ou sem posse confirmada, não roda de novo: seria pagar a mesma pergunta duas vezes.
@@ -206,22 +218,34 @@ export async function runAssistantTurn(params: {
     const current = await account;
     if (!current) throw new Error(RESUME_UNREAD);
     if (!recallable(stored.meta, current)) throw new Error(RESUME_OTHER_ACCOUNT);
-    const taken = await TurnLease.take(db, { id: resumeId, userId, meta: stored.meta });
+    const inBurst = burstOf(stored.meta) !== null;
+    const burst = inBurst
+      ? await readBurst({ db, threadId, userId, account: current, anchor: { id: resumeId, created_at: stored.createdAt } })
+      : [];
+    if (!burst) throw new Error(RESUME_UNREAD);
+    const meta = inBurst ? { ...stored.meta, burst: resumeId } : stored.meta;
+    const taken = await TurnLease.take(db, { id: resumeId, userId, meta });
     if (taken === "alive") throw new TurnTakenError();
     if (taken === "unknown") throw new Error(RESUME_UNREAD);
     lease = taken;
-    data = { ...data, message: stored.content };
+    const joined = await claimBurst({ db, userId, anchorId: resumeId, rows: burst });
+    burstIds = joined.map((r) => r.id);
+    const own = { id: resumeId, role: "user", content: stored.content, created_at: stored.createdAt };
+    data = { ...data, message: burstText([...joined, own]) };
+    questionAt = stored.createdAt;
     userMessageId = resumeId;
   } else {
     const turn = TurnLease.newTurn(trace.startedAt);
     const stamp = await accountStamp(account);
-    userMessageId = await persistUserMessage({
+    const saved = await persistUserMessage({
       db,
       threadId,
       userId,
       message: data.message,
       meta: { turn, ...stamp },
     });
+    userMessageId = saved?.id ?? null;
+    questionAt = saved?.created_at ?? null;
     if (userMessageId) lease = TurnLease.held(db, { id: userMessageId, userId, meta: { ...stamp } }, turn);
   }
   const turnThreadId: string = threadId;
@@ -325,7 +349,9 @@ export async function runAssistantTurn(params: {
     ]);
 
     // F6: só o que foi dito na conta deste turno, a mesma regra da releitura.
-    const past = visibleHistory(
+    const question = userMessageId && questionAt ? { id: userMessageId, created_at: questionAt } : null;
+    const inQuestion = new Set(burstIds);
+    const recent = visibleHistory(
       (
         history as {
           data?: Array<{
@@ -336,14 +362,18 @@ export async function runAssistantTurn(params: {
             created_at: string;
           }>;
         }
-      ).data ?? [],
+      ).data?.filter((r) => !inQuestion.has(r.id)) ?? [],
       await account,
       propertyIds,
       HISTORY_TURNS,
     );
+    const past = historyForModel(recent, question);
 
     const startedAt = Date.now();
-    const scope = await loadAssistantScope({ supabase: params.supabase, userId, propertyIds });
+    const [scope, owners] = await Promise.all([
+      loadAssistantScope({ supabase: params.supabase, userId, propertyIds }),
+      loadPropertyOwners(db, propertyIds),
+    ]);
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(
       new Date(),
     );
@@ -410,7 +440,7 @@ export async function runAssistantTurn(params: {
         userId,
         account,
         propertyIds,
-        visibleIds: [...past.map((m) => m.id), ...(userMessageId ? [userMessageId] : [])],
+        visibleIds: [...past.map((m) => m.id), ...(userMessageId ? [userMessageId] : []), ...burstIds],
       }),
     ];
     // Cada ferramenta avisa antes de rodar: é isso que troca o "pensando…" mudo
@@ -462,7 +492,7 @@ export async function runAssistantTurn(params: {
             metadata: { thread_id: threadId },
           });
         }
-        return value;
+        return withPropertyOwners(value, owners);
       },
     }));
 
@@ -486,8 +516,8 @@ export async function runAssistantTurn(params: {
     const agentInstructions = instructions({
         knowledge: renderSystemDocs(knowledge.docs),
         contextBlock: [
-          renderAssistantContext({ today, currentPath: data.currentPath ?? null, scope }),
-          memoryBlock(stored, past.length, userMessageId ? 1 : 0),
+          renderAssistantContext({ today, currentPath: data.currentPath ?? null, scope, owners: owners.byId }),
+          memoryBlock(stored, past.length, (userMessageId ? 1 : 0) + burstIds.length),
         ]
           .filter(Boolean)
           .join("\n\n"),
@@ -620,7 +650,7 @@ export async function runAssistantTurn(params: {
       userMessageId,
       answer,
       sources,
-      pendingAction: acceptedPrepared,
+      pendingAction: cardWithOwner(acceptedPrepared, owners),
       meta: {
         ...(await accountStamp(account)),
         tools: run.toolCalls.map((c) => c.name),
@@ -662,6 +692,7 @@ async function loadResumableQuestion(p: {
   messageId: string;
 }): Promise<{
   content: string;
+  createdAt: string;
   meta: Record<string, unknown>;
   answer: AssistantAsk | null;
   failed: boolean;
@@ -713,7 +744,7 @@ async function loadResumableQuestion(p: {
   const rows = sortAssistantMessages((after ?? []) as Row[]);
   const next =
     findAnswerFor(q.id, rows.filter((r) => r.meta?.["failed"] !== true)) ?? findAnswerFor(q.id, rows);
-  const question = { content: q.content, meta: q.meta ?? {}, unread: Boolean(answerError) };
+  const question = { content: q.content, createdAt: q.created_at, meta: q.meta ?? {}, unread: Boolean(answerError) };
   if (!next) return { ...question, answer: null, failed: false };
   return {
     ...question,
@@ -763,7 +794,7 @@ async function persistUserMessage(p: {
   userId: string;
   message: string;
   meta?: Record<string, unknown>;
-}): Promise<string | null> {
+}): Promise<{ id: string; created_at?: string } | null> {
   try {
     const { data: row, error } = await p.db
       .from("assistant_messages")
@@ -774,13 +805,13 @@ async function persistUserMessage(p: {
         content: p.message,
         meta: p.meta ?? {},
       })
-      .select("id")
+      .select("id, created_at")
       .single();
     if (error || !row) {
       console.warn("[assistant-run] pergunta não gravada na chegada", { threadId: p.threadId });
       return null;
     }
-    return (row as { id: string }).id;
+    return row as { id: string; created_at?: string };
   } catch {
     console.warn("[assistant-run] pergunta não gravada na chegada", { threadId: p.threadId });
     return null;

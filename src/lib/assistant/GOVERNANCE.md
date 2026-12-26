@@ -197,3 +197,10 @@ continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
 - `listar_conversas_aguardando` exige as duas condições da tela de Atendimento, `chat_view` e o recurso do plano, PROVADAS na conta do imóvel. Dúvida não mostra nada. Nunca devolve o texto das mensagens, telefone ou e-mail; o motivo é texto livre e sai mascarado.
 - Só leitura: assumir, responder e encerrar continuam na tela.
 - `comparar_cadastro_imoveis` só aceita campos de `COMPARABLE_FIELDS`. Senha, código, PIN e Wi-Fi ficam fora, inclusive como "preenchido ou não". Texto longo só diz se está preenchido.
+
+## Rajada, proprietário e valor com fonte (26/12/2026, pedidos do titular)
+
+- **Rajada.** O envio não trava. O que a pessoa manda enquanto a IA responde é gravado na hora (`meta.burst = "open"`, sem chamar modelo) e, terminada a resposta em andamento, vira um turno só: a última mensagem é a âncora (posse, sinal de vida e resposta única da 7.2.3) e as anteriores ficam com `meta.burst = <id da âncora>`. Falha ao ler a rajada impede o turno; nada fica sem resposta em silêncio.
+- **Confirmação dispensada na rajada.** Se há mensagem esperando quando a ação fica pronta, ela aguarda o toque: a próxima mensagem pode ser justamente a correção. Sem fila, vale a preferência da pessoa, como antes. Cartões não se apagam entre si.
+- **Proprietário.** Todo resultado de ferramenta que cita imóvel sai com `proprietario` (`property-owners.ts`, um lugar só), lido com a sessão da pessoa. Não enxerga, não aparece.
+- **Valor só com fonte.** No uso real de 26/12 a IA deu faixa de preço de memória. O princípio 22 proíbe: valor vem de consulta do turno ou da pessoa.

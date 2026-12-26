@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import {
   askAssistant,
+  queueAssistantMessage,
   listAssistantThread,
   transcribeAssistantAudio,
   recordAssistantAction,
@@ -47,6 +48,8 @@ import type { AssistantAsk, AssistantMessage, PendingAction } from "@/lib/assist
 import { requiresExplicitConfirmation } from "@/lib/assistant-types";
 import { mergeAssistantMessages } from "@/lib/assistant/merge-messages";
 import { orphanState } from "@/lib/assistant/orphan-question";
+import { openQuestion } from "@/lib/assistant/ask-queue";
+import { useAskQueue } from "@/components/assistant/use-ask-queue";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatMarkdown } from "@/components/chat/ChatMarkdown";
 import { LazyChatChart, isChartBlock } from "@/components/assistant/chat-chart-lazy";
@@ -72,6 +75,11 @@ type AskAttachment = {
   sizeBytes: number;
   kind: "photo" | "video" | "audio" | "file";
 };
+
+/** Arquivo escolhido para a próxima pergunta. */
+type PickedFile = AskAttachment & { file: File; dataUrl: string | null };
+/** Mensagem a caminho da IA, agora ou quando chegar a vez dela. */
+type OutgoingAsk = { id: string; text: string; hasFile: boolean; attached: PickedFile | null };
 
 /** Blob → base64 puro (sem o cabeçalho data:), que é o que a transcrição espera. */
 function blobToBase64(blob: Blob): Promise<string> {
@@ -129,6 +137,7 @@ export function AssistantPanel({
   const predictionFn = useServerFn(upsertArrivalStatus);
   const advanceFn = useServerFn(advanceArrival);
   const transcribeFn = useServerFn(transcribeAssistantAudio);
+  const queueFn = useServerFn(queueAssistantMessage);
   const createRecordSituationFn = useServerFn(createRecordSituation);
   const createBlockFn = useServerFn(createManualBlockFn);
   const removeBlockFn = useServerFn(removeManualBlockFn);
@@ -143,7 +152,8 @@ export function AssistantPanel({
   // Mensagens desta sessão de tela — o histórico gravado entra por baixo delas
   // na primeira carga e depois não é mais relido, pra não piscar a conversa.
   const [live, setLive] = useState<AssistantMessage[]>([]);
-  const [pending, setPending] = useState<PendingAction | null>(null);
+  /** Ações preparadas esperando o toque. Na rajada pode haver mais de uma, e uma não apaga a outra. */
+  const [pending, setPending] = useState<PendingAction[]>([]);
   const [doneActions, setDoneActions] = useState<Set<string>>(new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -154,8 +164,14 @@ export function AssistantPanel({
    * texto. Assim a mesma pergunta nunca aparece duas vezes.
    */
   const optimisticRef = useRef(new Map<string, string>());
-  /** Trava de duplo toque: o estado do envio só chega no próximo render. */
+  /** Trava de duplo toque: vale só até o próximo render, quando o campo já está limpo. */
   const sendingRef = useRef(false);
+  /** Perguntas que já tiveram resposta nesta tela: o histórico em memória pode ainda dizer que estão abertas. */
+  const settledRef = useRef(new Set<string>());
+  const threadRef = useRef<string | null>(null);
+  threadRef.current = threadId;
+  /** A conexão caiu com o turno rodando: a fila espera a resposta que o servidor termina sozinho. */
+  const [background, setBackground] = useState<number | null>(null);
   /**
    * ARQUIVO ANEXADO À PRÓXIMA PERGUNTA (21/09/2026).
    *
@@ -164,16 +180,11 @@ export function AssistantPanel({
    * conteúdo fica aqui no aparelho e só sobe se a pessoa confirmar o anexo a
    * uma estadia, pelo mesmo caminho da tela de registros.
    */
-  const [image, setImage] = useState<{
-    file: File;
-    dataUrl: string | null;
-    name: string;
-    mime: string;
-    sizeBytes: number;
-    kind: "photo" | "video" | "audio" | "file";
-  } | null>(null);
+  const [image, setImage] = useState<PickedFile | null>(null);
   /** O último arquivo enviado na conversa — é ele que sobe na confirmação. */
   const sentFileRef = useRef<File | null>(null);
+  /** Arquivo de cada ação preparada: outro envio na rajada não troca o que sobe na confirmação. */
+  const actionFileRef = useRef(new WeakMap<PendingAction, File>());
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   /** O que o servidor está fazendo agora e o texto que já foi escrito. */
@@ -277,7 +288,7 @@ export function AssistantPanel({
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({
-        threadId,
+        threadId: threadRef.current,
         message: v.text,
         existingUserMessageId: v.existingUserMessageId,
         currentPath: pathname,
@@ -362,7 +373,7 @@ export function AssistantPanel({
         if (reason && reason !== "sem-streaming" && reason !== "sem-sessao") throw err;
         return askFn({
           data: {
-            threadId,
+            threadId: threadRef.current,
             message: v.text,
             existingUserMessageId: v.existingUserMessageId,
             currentPath: pathname,
@@ -376,15 +387,19 @@ export function AssistantPanel({
       }
     },
     onSuccess: (res, v) => {
+      threadRef.current = res.threadId;
       setThreadId(res.threadId);
       // A bolha provisória passa a ter o id gravado: o histórico relido reconhece a mesma pergunta.
       setLive((prev) => [
         ...prev.map((m) =>
-          m.id === v.localId && res.userMessageId ? { ...m, id: res.userMessageId } : m,
+          m.id === v.localId && res.userMessageId && !v.existingUserMessageId ? { ...m, id: res.userMessageId } : m,
         ),
         res.message,
       ]);
-      if (res.userMessageId) optimisticRef.current.delete(v.localId);
+      if (res.userMessageId) {
+        optimisticRef.current.delete(v.localId);
+        settledRef.current.add(res.userMessageId);
+      }
       /**
        * CONFIRMAÇÃO AUTOMÁTICA (pedido explícito, 09/09/2026: "se o usuário
        * pedir 'dispense a confirmação', então ela tem que acatar e manter isso
@@ -399,27 +414,45 @@ export function AssistantPanel({
        * `res.autoConfirm` é lido no servidor DEPOIS do turno, então "dispense
        * a confirmação" já vale para a ação preparada nesta mesma mensagem.
        */
-      if (
-        res.autoConfirm &&
-        res.message.pendingAction &&
-        !requiresExplicitConfirmation(res.message.pendingAction)
-      ) {
-        setPending(null);
-        confirm.mutate(res.message.pendingAction);
+      const prepared = res.message.pendingAction;
+      if (!prepared) return;
+      if (sentFileRef.current) actionFileRef.current.set(prepared, sentFileRef.current);
+      // Com mensagem esperando a vez, a pessoa pode estar justamente corrigindo este pedido: a ação espera o toque.
+      if (res.autoConfirm && !queue.hasQueued() && !requiresExplicitConfirmation(prepared)) {
+        confirm.mutate(prepared);
         return;
       }
-      setPending(res.message.pendingAction);
+      setPending((prev) => [...prev, prepared]);
     },
     onError: (e: unknown) => {
       // A conexão caiu depois que o servidor recebeu a pergunta: a resposta chega pelo histórico, sem erro na tela.
       if (e instanceof Error && e.message === BACKGROUND_REASON) {
+        setBackground(Date.now());
         void qc.invalidateQueries({ queryKey: ["assistant-thread"] });
         return;
       }
       toast.error(e instanceof Error ? e.message : "Não consegui responder agora.");
     },
-    onSettled: () => {
-      sendingRef.current = false;
+  });
+
+  // Resposta terminada em segundo plano: a fila anda quando o histórico relido não tem mais turno rodando.
+  useEffect(() => {
+    if (background === null || history.dataUpdatedAt <= background) return;
+    if (!history.data?.messages.some((m) => m.turnStatus === "running")) setBackground(null);
+  }, [background, history.data, history.dataUpdatedAt]);
+
+  const queue = useAskQueue<OutgoingAsk>({
+    running: ask.isPending || background !== null,
+    ready: threadId !== null,
+    save: async (m) => {
+      await queueFn({ data: { id: m.id, threadId: threadRef.current!, message: m.text } });
+      optimisticRef.current.delete(m.id);
+    },
+    launch: (batch, saved) => {
+      const last = batch[batch.length - 1]!;
+      return runAsk(last, batch.find((m) => m.hasFile)?.attached ?? null, saved).then((res) => {
+        if (res) batch.forEach((m) => settledRef.current.add(m.id));
+      });
     },
   });
 
@@ -430,10 +463,10 @@ export function AssistantPanel({
    * tela: até 45 s do envio, a resposta ainda pode estar sendo terminada em segundo plano ("Terminando a
    * resposta…", conferindo a cada 5 s); depois disso, o turno foi interrompido e a pessoa retoma com um toque.
    */
-  const lastMessage = messages[messages.length - 1];
+  const lastMessage = openQuestion(messages, settledRef.current);
   const [clock, setClock] = useState(() => Date.now());
-  const orphan = orphanState(lastMessage, clock, ask.isPending);
-  waitingRef.current = orphan.kind === "waiting";
+  const orphan = orphanState(lastMessage, clock, ask.isPending || queue.size > 0);
+  waitingRef.current = orphan.kind === "waiting" || background !== null;
   useEffect(() => {
     if (orphan.kind !== "waiting") return;
     const t = setTimeout(() => setClock(Date.now()), orphan.msLeft + 50);
@@ -446,17 +479,16 @@ export function AssistantPanel({
 
   function send(text: string) {
     const clean = text.trim();
-    if (!clean || busy || sendingRef.current) return;
+    if (!clean || transcribing || sendingRef.current) return;
     sendingRef.current = true;
     const attached = image;
     const localId = crypto.randomUUID();
+    // RAJADA (26/12/2026): com resposta em andamento, a mensagem entra na conversa e espera a vez; o campo não trava.
+    const waits = ask.isPending || background !== null || queue.waiting();
     optimisticRef.current.set(localId, clean);
     setDraft("");
     setImage(null);
-    setPending(null);
-    // O arquivo continua guardado aqui depois do envio: é ele que sobe se a
-    // pessoa confirmar o anexo à estadia.
-    sentFileRef.current = attached?.file ?? sentFileRef.current;
+    if (!waits) setPending([]);
     setLive((prev) => [
       ...prev,
       {
@@ -470,21 +502,38 @@ export function AssistantPanel({
         pendingAction: null,
       },
     ]);
-    ask.mutate({
-      localId,
-      existingUserMessageId: null,
-      text: clean,
-      imageDataUrl: attached?.dataUrl ?? null,
-      attachment: attached
-        ? {
-            name: attached.name,
-            mime: attached.mime,
-            sizeBytes: attached.sizeBytes,
-            kind: attached.kind,
-          }
-        : null,
-    });
+    const item: OutgoingAsk = { id: localId, text: clean, hasFile: Boolean(attached), attached };
+    if (waits) queue.enqueue(item);
+    else void runAsk(item, attached, false);
   }
+
+  /** Um turno, do envio ao fim. Falha já virou aviso na tela (`onError`): aqui nada mais a fazer. */
+  function runAsk(m: OutgoingAsk, attached: PickedFile | null, saved: boolean): Promise<AssistantAsk | null> {
+    // O arquivo continua guardado aqui depois do envio: é ele que sobe se a
+    // pessoa confirmar o anexo à estadia.
+    sentFileRef.current = attached?.file ?? sentFileRef.current;
+    return ask
+      .mutateAsync({
+        localId: m.id,
+        existingUserMessageId: saved ? m.id : null,
+        text: m.text,
+        imageDataUrl: attached?.dataUrl ?? null,
+        attachment: attached
+          ? {
+              name: attached.name,
+              mime: attached.mime,
+              sizeBytes: attached.sizeBytes,
+              kind: attached.kind,
+            }
+          : null,
+      })
+      .catch(() => null);
+  }
+
+  // O campo já foi limpo na tela: o próximo toque é outra mensagem.
+  useEffect(() => {
+    sendingRef.current = false;
+  });
 
   /**
    * CONTINUAR RESPOSTA (14/12/2026). Pergunta já gravada: o servidor responde a ela sem gravá-la de novo (e, se a
@@ -492,9 +541,9 @@ export function AssistantPanel({
    * pergunta nova. Foto ou arquivo da pergunta original não são reenviados: ficam só no aparelho de quem enviou.
    */
   function resume(m: AssistantMessage) {
-    if (busy || sendingRef.current) return;
+    if (busy || sendingRef.current || queue.waiting()) return;
     sendingRef.current = true;
-    setPending(null);
+    setPending([]);
     const stored = !optimisticRef.current.has(m.id);
     ask.mutate({
       localId: m.id,
@@ -561,7 +610,7 @@ export function AssistantPanel({
          * nada é gravado e a mensagem de erro é a mesma que a equipe vê no
          * celular.
          */
-        const file = sentFileRef.current;
+        const file = actionFileRef.current.get(p) ?? sentFileRef.current;
         if (!file) {
           throw new Error("O arquivo não está mais aqui. Anexe de novo e peça outra vez.");
         }
@@ -589,7 +638,7 @@ export function AssistantPanel({
             media: [{ path, kind, mime, sizeBytes: file.size }],
           },
         } as never);
-        sentFileRef.current = null;
+        if (sentFileRef.current === file) sentFileRef.current = null;
         return;
       }
       if (a.kind === "create_task") {
@@ -758,7 +807,7 @@ export function AssistantPanel({
     },
     onSuccess: (_r, p) => {
       setDoneActions((prev) => new Set(prev).add(JSON.stringify(p.action)));
-      setPending(null);
+      setPending((prev) => prev.filter((x) => x !== p));
       /* A decisão vira mensagem e fica no histórico para sempre — inclusive
          quando a confirmação automática está ligada e cartão nenhum chegou a
          aparecer na tela. Falha aqui não desfaz a gravação nem incomoda a
@@ -982,6 +1031,13 @@ export function AssistantPanel({
           </div>
         )}
 
+        {background !== null && orphan.kind !== "waiting" && !ask.isPending && (
+          <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" />
+            <span className="min-w-0 break-words">Terminando a resposta…</span>
+          </div>
+        )}
+
         {ask.isPending && (
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
@@ -996,14 +1052,17 @@ export function AssistantPanel({
           </div>
         )}
 
-        {pending && !doneActions.has(JSON.stringify(pending.action)) && (
-          <ActionCard
-            pending={pending}
-            busy={confirm.isPending}
-            onConfirm={() => confirm.mutate(pending)}
-            onCancel={() => setPending(null)}
-          />
-        )}
+        {pending
+          .filter((p) => !doneActions.has(JSON.stringify(p.action)))
+          .map((p, i) => (
+            <ActionCard
+              key={p.actionId ?? i}
+              pending={p}
+              busy={confirm.isPending}
+              onConfirm={() => confirm.mutate(p)}
+              onCancel={() => setPending((prev) => prev.filter((x) => x !== p))}
+            />
+          ))}
       </div>
 
       <form
@@ -1057,7 +1116,7 @@ export function AssistantPanel({
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            disabled={busy}
+            disabled={transcribing}
             aria-label="Anexar arquivo"
             title="Anexar foto, vídeo, áudio ou documento"
             className={COMPOSER_ICON_BTN}
@@ -1099,15 +1158,11 @@ export function AssistantPanel({
           {draft.trim() || image ? (
             <button
               type="submit"
-              disabled={!draft.trim() || busy}
+              disabled={!draft.trim() || transcribing}
               aria-label="Enviar"
               className={`${COMPOSER_SEND_BTN} bg-accent text-accent-foreground`}
             >
-              {ask.isPending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Send className="size-4" />
-              )}
+              <Send className="size-4" />
             </button>
           ) : transcribing ? (
             <span className="grid size-8 shrink-0 place-items-center text-muted-foreground">
@@ -1125,7 +1180,7 @@ export function AssistantPanel({
             <button
               type="button"
               onClick={() => setRecording(true)}
-              disabled={busy}
+              disabled={transcribing}
               aria-label="Falar"
               title="Ditar sua pergunta ou um pedido"
               className={COMPOSER_ICON_BTN}

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T15:12:38.912Z";
+export const GENERATED_AT = "2026-12-26T15:50:20.063Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5577,6 +5577,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "46706f5f290a0657c878fa9296d07803"
   },
   {
+    "doc_key": "rule:nextBatch",
+    "kind": "rule",
+    "title": "Regra — nextBatch",
+    "content": "O próximo turno: as mensagens já gravadas, juntas, respondidas pela última. Uma segunda foto ou arquivo abre outro\nturno, e mensagem que não foi gravada vai sozinha, pelo envio de sempre (que grava na chegada).",
+    "source_path": "src/lib/assistant/ask-queue.ts",
+    "audience": [],
+    "content_hash": "de0ee6a844816015fa65cd61ffc3136e"
+  },
+  {
     "doc_key": "rule:nextChargeStatus",
     "kind": "rule",
     "title": "Regra — nextChargeStatus",
@@ -5890,6 +5899,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-decision.server.ts",
     "audience": [],
     "content_hash": "8b96e391b40584247b9ece2ce581214b"
+  },
+  {
+    "doc_key": "rule:openQuestion",
+    "kind": "rule",
+    "title": "Regra — openQuestion",
+    "content": "A mensagem que pode estar sem resposta. Quase sempre é a última da conversa; na rajada, a resposta anterior sai\nDEPOIS da mensagem que ainda espera, então vale a pergunta mais recente que o servidor diz estar aberta.",
+    "source_path": "src/lib/assistant/ask-queue.ts",
+    "audience": [],
+    "content_hash": "157c84f2a1ce1e0f9d392fe7c80ef503"
   },
   {
     "doc_key": "rule:OPS_ACTIONS",
@@ -6855,6 +6873,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2de69cb5ba3bbe16ca3dfad964bbd1d8"
   },
   {
+    "doc_key": "rule:prepared",
+    "kind": "rule",
+    "title": "Regra — prepared",
+    "content": "CONFIRMAÇÃO AUTOMÁTICA (pedido explícito, 09/09/2026: \"se o usuário\npedir 'dispense a confirmação', então ela tem que acatar e manter isso\nmemorizado para aquele usuário específico\").\n\nA ação segue exatamente o mesmo caminho de sempre — a mutation\n`confirm`, as mesmas server functions das telas, o mesmo RLS. O que\nmuda é só quem dispara: o clique da pessoa ou esta linha. Por isso a\nautonomia não vira privilégio: se ela não pode gravar aquilo, falha\naqui igual falharia no cartão, com o mesmo erro.\n\n`res.autoConfirm` é lido no servidor DEPOIS do turno, então \"dispense\na confirmação\" já vale para a ação preparada nesta mesma mensagem.",
+    "source_path": "src/components/assistant/AssistantPanel.tsx",
+    "audience": [],
+    "content_hash": "9d20de94fbabcce6d222d6c9fe6e2613"
+  },
+  {
     "doc_key": "rule:presencePrecheck",
     "kind": "rule",
     "title": "Regra — presencePrecheck",
@@ -7294,6 +7321,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-api/read.server.ts",
     "audience": [],
     "content_hash": "32a8474c7356d02956353adf8c1de789"
+  },
+  {
+    "doc_key": "rule:readBurst",
+    "kind": "rule",
+    "title": "Regra — readBurst",
+    "content": "As mensagens que vão junto com a âncora: as que esperavam a vez antes dela e as que uma tentativa interrompida já\ntinha juntado. `null` = não deu para ler; quem chama não segue, para nenhuma mensagem ficar sem resposta em silêncio.",
+    "source_path": "src/lib/assistant/burst.server.ts",
+    "audience": [],
+    "content_hash": "c409877520a8eeaca697007540a40b64"
   },
   {
     "doc_key": "rule:readCredentialResume",
@@ -9132,7 +9168,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1d6019faf67077787112e40ec8da6346"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:10923",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:11964",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "ROLAGEM QUANDO O TECLADO ABRE (14/12/2026). No celular o teclado encolhe a área visível; sem acompanhar a\naltura, as últimas mensagens ficavam escondidas atrás dele. Rola na hora e de novo depois da animação do iOS.",
@@ -9141,16 +9177,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e3648107364f8430929f2787bcce6e34"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:16210",
-    "kind": "rule",
-    "title": "Regra em AssistantPanel.tsx",
-    "content": "CONFIRMAÇÃO AUTOMÁTICA (pedido explícito, 09/09/2026: \"se o usuário\npedir 'dispense a confirmação', então ela tem que acatar e manter isso\nmemorizado para aquele usuário específico\").\n\nA ação segue exatamente o mesmo caminho de sempre — a mutation\n`confirm`, as mesmas server functions das telas, o mesmo RLS. O que\nmuda é só quem dispara: o clique da pessoa ou esta linha. Por isso a\nautonomia não vira privilégio: se ela não pode gravar aquilo, falha\naqui igual falharia no cartão, com o mesmo erro.\n\n`res.autoConfirm` é lido no servidor DEPOIS do turno, então \"dispense\na confirmação\" já vale para a ação preparada nesta mesma mensagem.",
-    "source_path": "src/components/assistant/AssistantPanel.tsx",
-    "audience": [],
-    "content_hash": "5c2c5b13052a34cbf91c67dae6cfa570"
-  },
-  {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:29879",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:33135",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "Uma chamada só para a lista inteira — não um laço de N chamadas como\nna criação em lote. Ali cada imóvel é uma linha nova e um erro no\nmeio não pode derrubar o que já entrou; aqui é um único `IN (...)`\nsobre linhas que já existem, então o banco resolve de uma vez e o\nresultado é tudo-ou-nada, que é o que se espera de \"apague estas\".",
@@ -9159,7 +9186,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fba9ff5bf0bc6d6c1139ad34a9b7f77"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:49403",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:53029",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "Uma DECISÃO não é uma fala — e não pode se parecer com uma.\n\n\"Criar em 9 imóveis\" dito pela IA é uma proposta; gravado no histórico é\num fato. Como bolha de conversa os dois ficariam idênticos, e depois de\nmeses ninguém saberia distinguir o que foi sugerido do que foi feito. Por\nisso o registro de execução sai como uma linha própria, com o ✓ na cor de\nconfirmado e a lista do que foi gravado embaixo.",
@@ -9168,13 +9195,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4ba661e6477dca474d48ff7716a78aaf"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:8683",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:9724",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "HISTÓRICO PERMANENTE (pedido explícito, 09/09/2026).\n\nO servidor devolve a última página e diz se existem mensagens anteriores;\n`older` guarda as páginas já buscadas, na ordem certa. Nada é descartado —\no que existe é uma janela que a pessoa vai abrindo para trás.\n\nCarregar tudo de uma vez seria a única maneira de \"mostrar tudo\" que\ntrava o navegador depois de alguns meses de uso.",
     "source_path": "src/components/assistant/AssistantPanel.tsx",
     "audience": [],
     "content_hash": "94590587e43020d767e9efd1ae3422b1"
+  },
+  {
+    "doc_key": "rule:src/components/assistant/use-ask-queue.ts:0",
+    "kind": "rule",
+    "title": "Regra em use-ask-queue.ts",
+    "content": "RAJADA NO CHAT DO ASSISTENTE (26/12/2026, pedido do titular: \"que o envio de mensagem não bloqueasse após cada envio\").\n\nO campo nunca trava: o que a pessoa manda enquanto a IA responde é gravado na hora e espera aqui. Terminada a resposta\nem andamento, tudo que chegou vira um turno só (`nextBatch`). Quem espera a vez não some ao fechar o aplicativo:\njá está na conversa, e o servidor sabe que ficou sem resposta.",
+    "source_path": "src/components/assistant/use-ask-queue.ts",
+    "audience": [],
+    "content_hash": "bbec14623138caf98129bce619db9424"
   },
   {
     "doc_key": "rule:src/components/chat/ChatMarkdown.tsx:0",
@@ -10464,7 +10500,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28ba8945e3d5e51d0ebac3fe3ff8b0f2"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:20314",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:22121",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "ESFORÇO NA MEDIDA DA PERGUNTA (20/09/2026).\n\nAqui estava fixo `isAction: true`, o que forçava o topo do raciocínio em\nTODA mensagem do painel — inclusive \"como faço para anexar um vídeo?\",\nque levou 90 segundos. Agora quem decide é o que a mensagem escreve: pedido\nde ação, dinheiro, hóspede ou julgamento continuam no máximo; pergunta\ninformativa roda em \"alto\", que responde igual e chega bem antes.",
@@ -10473,7 +10509,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4c14a0e1909f95f0f2737cbd08d9a670"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:24616",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:26464",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "M7.2 · 7.2.2 + 7.2.4 (parecer do GPT, 15/12/2026): a 1ª chamada no esforço da pergunta, as leituras em\nmedium, síntese final no esforço original só na pergunta de categoria máxima que usou ferramentas; ação\nfica no esforço original. Prazo de 90 s por chamada dentro do orçamento de 150 s do turno; sem tempo, a\nresposta é parcial e honesta (nunca encaminhamento humano).",
@@ -10482,13 +10518,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2a506ac18ca72e0d466b10e2cb2d25f3"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:7389",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:7653",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "PERGUNTA GRAVADA NA CHEGADA (14/12/2026, caso \"minimizei o app e ela esqueceu a pergunta\").\n\nAntes a pergunta só era gravada no fim (`finishTurn`), junto com a resposta: se a conexão caísse no meio,\na pergunta sumia. Agora ela entra no histórico ANTES de qualquer chamada a modelo ou busca vetorial; o fim do\nturno grava só a resposta. Se a gravação falhar, o turno segue e o fim grava o par como antes (nunca duplica).",
     "source_path": "src/lib/assistant-run.server.ts",
     "audience": [],
     "content_hash": "77d4cf2c30ea6b524606f4296ffd1194"
+  },
+  {
+    "doc_key": "rule:src/lib/assistant-run.server.ts:8558",
+    "kind": "rule",
+    "title": "Regra em assistant-run.server.ts",
+    "content": "RETOMADA DE TURNO INTERROMPIDO (14/12/2026). A pergunta já está gravada: não grava de novo. Confere que ela\né DESTA pessoa e DESTA conversa (o RLS também filtra), responde ao texto GRAVADO (não ao que a tela mandou) e,\nse a resposta já existe (o turno anterior terminou depois que a tela desistiu de esperar), devolve a mesma\nresposta em vez de rodar e cobrar o turno outra vez.",
+    "source_path": "src/lib/assistant-run.server.ts",
+    "audience": [],
+    "content_hash": "21994aad9ec6f1090993a82d67c57716"
   },
   {
     "doc_key": "rule:src/lib/assistant-run.shared.ts:0",
@@ -10554,7 +10599,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e11f342e2bc853dc90d8b0ca8d42420"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:11654",
+    "doc_key": "rule:src/lib/assistant-types.ts:11764",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "O que foi EXECUTADO neste turno, em uma linha (\"Criar em 9 imóveis\").\n\nPedido explícito (09/09/2026): o histórico guarda \"todas as decisões\".\nO cartão de confirmação é objeto de tela — some ao confirmar e não deixa\nrastro. Isto é o rastro: fica gravado como mensagem e sobrevive a\nrecarregar, inclusive quando a confirmação automática está ligada e\ncartão nenhum chega a aparecer.",
@@ -10563,7 +10608,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0609b0237b4cc6e11e79f334a5777c85"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:12115",
+    "doc_key": "rule:src/lib/assistant-types.ts:12225",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "A tela apontada pela resposta vira link dentro do próprio texto\n(07/09/2026) — não há mais um campo separado nem um chip embaixo da\nmensagem repetindo o mesmo caminho.",
@@ -10572,7 +10617,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea6e0dd752ab44bafbf64ca31f3132f"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:12423",
+    "doc_key": "rule:src/lib/assistant-types.ts:12533",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "Id gravado da PERGUNTA (14/12/2026). A pergunta entra em `assistant_messages` assim que o turno começa;\na tela troca o id provisório da bolha por este, e o histórico relido nunca mostra a mesma pergunta duas vezes.",
@@ -10581,7 +10626,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d7b1d42d576c3ed19a4a94f469a0aa4b"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:12693",
+    "doc_key": "rule:src/lib/assistant-types.ts:12803",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "A pessoa dispensou o cartão de confirmação (`profiles.assistant_auto_\nconfirm`). Com `true`, a interface executa a `pendingAction` na hora, em\nvez de esperar o clique.\n\nPedido explícito (09/09/2026): \"se o usuário pedir 'dispense a\nconfirmação', então ela tem que acatar e manter isso memorizado para\naquele usuário específico\".\n\nVem no envelope da resposta, e não de uma query separada, porque a\npreferência pode ter mudado NESTA mensagem — a IA tem uma ferramenta para\nligá-la, e o valor que interessa é o de depois da conversa.\n\nA autonomia é sobre o CLIQUE, não sobre permissão: a gravação continua\npassando pela mesma server function e pelo mesmo RLS da tela.",
@@ -14595,15 +14640,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "62c0abe03a1ff3c254ddea1cf576f71c"
   },
   {
-    "doc_key": "rule:stored",
-    "kind": "rule",
-    "title": "Regra — stored",
-    "content": "RETOMADA DE TURNO INTERROMPIDO (14/12/2026). A pergunta já está gravada: não grava de novo. Confere que ela\né DESTA pessoa e DESTA conversa (o RLS também filtra), responde ao texto GRAVADO (não ao que a tela mandou) e,\nse a resposta já existe (o turno anterior terminou depois que a tela desistiu de esperar), devolve a mesma\nresposta em vez de rodar e cobrar o turno outra vez.",
-    "source_path": "src/lib/assistant-run.server.ts",
-    "audience": [],
-    "content_hash": "11a04ceb5cf4077d6119484355bab144"
-  },
-  {
     "doc_key": "rule:StoredTurn",
     "kind": "rule",
     "title": "Regra — StoredTurn",
@@ -15628,6 +15664,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/cancellation-terms.server.ts",
     "audience": [],
     "content_hash": "8f6d07ef77f65a1a8f791c64d4537391"
+  },
+  {
+    "doc_key": "rule:withPropertyOwners",
+    "kind": "rule",
+    "title": "Regra — withPropertyOwners",
+    "content": "Resultado de ferramenta com o proprietário ao lado de cada imóvel. Se o acréscimo fizesse o resultado passar do teto\n(e perder itens no corte), ele sai como veio: a lista completa vale mais, e o contexto do turno já traz os nomes.",
+    "source_path": "src/lib/assistant/property-owners.ts",
+    "audience": [],
+    "content_hash": "ab582916a8ea2c0326253a16b6c9087b"
   },
   {
     "doc_key": "rule:writeAuditLog",

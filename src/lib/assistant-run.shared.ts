@@ -50,6 +50,13 @@ export const AssistantAskInput = z.object({
     .optional(),
 });
 
+/** Mensagem que espera a vez enquanto a anterior é respondida. O id vem da tela: repetir o envio não grava duas. */
+export const AssistantQueueInput = z.object({
+  id: z.string().uuid(),
+  threadId: z.string().uuid(),
+  message: AssistantAskInput.shape.message,
+});
+
 /** Outra execução já responde a esta pergunta: a pessoa lê esta frase e a resposta chega pelo histórico. */
 export const TURN_STILL_RUNNING = "A resposta desta pergunta ainda está sendo preparada.";
 

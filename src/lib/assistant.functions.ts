@@ -23,8 +23,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { AssistantAsk, AssistantMessage, AssistantSource } from "@/lib/assistant-types";
+import { BURST_OPEN } from "@/lib/assistant/burst";
 import { ACTION_RESULTS } from "@/lib/assistant/action-result";
-import { AssistantAskInput } from "@/lib/assistant-run.shared";
+import { AssistantAskInput, AssistantQueueInput } from "@/lib/assistant-run.shared";
 
 type AnyClient = { from: (t: string) => any };
 
@@ -47,6 +48,22 @@ export const askAssistant = createServerFn({ method: "POST" })
       userId: context.userId,
       data,
     });
+  });
+
+/**
+ * RAJADA (26/12/2026): mensagem mandada enquanto a IA ainda responde a anterior. Entra na conversa na hora, sem chamar
+ * modelo, e é respondida junto com as outras que chegaram, num turno só (`existingUserMessageId` = a última delas).
+ */
+export const queueAssistantMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => AssistantQueueInput.parse(i))
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    const db = context.supabase as unknown as AnyClient;
+    const { memoryAccount, accountStamp } = await import("@/lib/assistant/conversation-memory");
+    const { storeBurstMessage } = await import("@/lib/assistant/burst.server");
+    const stamp = await accountStamp(memoryAccount(db, context.userId));
+    await storeBurstMessage({ db, userId: context.userId, ...data, stamp });
+    return { ok: true };
   });
 
 // ----- Histórico -----
@@ -169,6 +186,7 @@ export const listAssistantThread = createServerFn({ method: "GET" })
         pendingAction: null,
         // 7.2.1 (M7.2): pergunta sem resposta mostra se o turno ainda roda ou foi interrompido
         ...(built.turnStatusById.has(r.id) ? { turnStatus: built.turnStatusById.get(r.id) } : {}),
+        ...(r.role === "user" && r.meta?.burst === BURST_OPEN ? { queued: true as const } : {}),
       }));
 
       return { threadId, messages, hasMore };
