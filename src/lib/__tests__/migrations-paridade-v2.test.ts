@@ -49,3 +49,40 @@ describe("alerta: migration sem entrada no manifesto (nunca bloqueia)", () => {
     expect(Array.isArray(sem)).toBe(true);
   });
 });
+
+// @ts-expect-error módulo .mjs de ferramenta, sem tipos
+import { inventarioSemArquivo, nomesCriadosEmArquivos } from "../../../tools/migrations/paridade.mjs";
+
+describe("inventário: objeto no banco sem arquivo (só alerta)", () => {
+  const criados = nomesCriadosEmArquivos([
+    "CREATE OR REPLACE FUNCTION public.a() RETURNS int AS $$ select 1 $$;\ncreate trigger t1 before insert on public.x for each row execute function a();",
+    'create function "b"(x int) returns int as $$ select 1 $$;',
+  ]);
+  const snap = (inv: unknown, ok = true) => ({ complete: { inventory: ok }, inventory: inv });
+  it("lista função e gatilho sem arquivo, ordenados", () => {
+    const r = inventarioSemArquivo({ snapshot: snap({ functions: ["z", "a", "b", "y"], triggers: ["t1", "t9"] }), criados });
+    expect(r).toEqual({ ok: true, funcoes: ["y", "z"], gatilhos: ["t9"] });
+  });
+  it("inventário ausente ou incompleto é desconhecido, nunca 'tudo certo'", () => {
+    expect(inventarioSemArquivo({ snapshot: snap(undefined), criados }).ok).toBe(null);
+    expect(inventarioSemArquivo({ snapshot: snap({ functions: [], triggers: [] }, false), criados }).ok).toBe(null);
+  });
+});
+
+// @ts-expect-error módulo .mjs de ferramenta, sem tipos
+import { gerar } from "../../../tools/migrations/gerar-manifesto-v2.mjs";
+
+describe("manifesto v2 acompanha os arquivos", () => {
+  it("diferença só de comentário é classe própria, não igual", () => {
+    const pcF = { kind: "function", name: "f", bodyMd5In: ["aaa"], bodyMd5FormatOnly: ["bbb"] };
+    const r = checkPostcondition(pcF, snap(fn({ body_md5: "bbb" })));
+    expect(r.ok).toBe(false);
+    expect(r.formatacao).toBe(true);
+  });
+  it("as entradas geradas dos arquivos de 25 e 26/12 estão idênticas às do manifesto (função e gatilho)", () => {
+    const m = JSON.parse(readFileSync("tools/migrations/paridade-manifesto.json", "utf8"));
+    const versoes = m.migrations.map((e: any) => e.version).filter((v: string) => v >= "20261225000000" && v !== "20261226003000");
+    expect(versoes.length).toBeGreaterThanOrEqual(8);
+    for (const g of gerar(versoes)) expect(m.migrations.find((e: any) => e.version === g.version).postconditions).toEqual(g.postconditions);
+  });
+});

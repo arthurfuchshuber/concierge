@@ -1,19 +1,46 @@
 {
-  "versao": 1,
+  "versao": 2,
   "descricao": "Manifesto da primeira rodada de paridade (GOV-MIGRATIONS-01.4). Explicito e revisavel; nao e inferido do SQL.",
   "objects": [
     {
       "id": "public._may_inspect_user(uuid)",
       "origin": "drizzle/migrations/0022_bind_helper_functions_to_caller.sql (congelado)",
       "postconditions": [
-        { "kind": "function", "name": "_may_inspect_user", "args": "uuid", "definitionContains": ["auth.uid()", "has_role(auth.uid()", "'anon', 'authenticated'"], "searchPath": "public", "executeDeniedTo": ["PUBLIC", "anon"], "executeExplicitDeniedTo": ["PUBLIC", "anon"] }
+        {
+          "kind": "function",
+          "name": "_may_inspect_user",
+          "args": "uuid",
+          "definitionContains": [
+            "auth.uid()",
+            "has_role(auth.uid()",
+            "'anon', 'authenticated'"
+          ],
+          "searchPath": "public",
+          "executeDeniedTo": [
+            "PUBLIC",
+            "anon"
+          ],
+          "executeExplicitDeniedTo": [
+            "PUBLIC",
+            "anon"
+          ]
+        }
       ]
     },
     {
       "id": "public.has_role(uuid, app_role)",
       "origin": "drizzle/migrations/0027_harden_has_role_and_cleaning_price.sql (congelado)",
       "postconditions": [
-        { "kind": "function", "name": "has_role", "args": "uuid, app_role", "definitionContains": ["auth.uid()", "user_roles"], "searchPath": "public, pg_temp" }
+        {
+          "kind": "function",
+          "name": "has_role",
+          "args": "uuid, app_role",
+          "definitionContains": [
+            "auth.uid()",
+            "user_roles"
+          ],
+          "searchPath": "public, pg_temp"
+        }
       ]
     }
   ],
@@ -21,32 +48,640 @@
     {
       "version": "20261217030000",
       "postconditions": [
-        { "kind": "constraint", "table": "public.property_owners", "name": "property_owners_id_account_owner_id_key", "definitionContains": ["UNIQUE (id, account_owner_id)"] },
-        { "kind": "constraint", "table": "public.properties", "name": "properties_id_owner_id_key", "definitionContains": ["UNIQUE (id, owner_id)"] },
-        { "kind": "constraint", "table": "public.owner_ledger_entries", "name": "owner_ledger_entries_ficha_mesma_conta_fkey", "definitionContains": ["FOREIGN KEY (stakeholder_id, account_owner_id)", "ON DELETE CASCADE"] },
-        { "kind": "constraint", "table": "public.owner_ledger_entries", "name": "owner_ledger_entries_imovel_mesma_conta_fkey", "definitionContains": ["FOREIGN KEY (property_id, account_owner_id)", "ON DELETE SET NULL (property_id)"] },
-        { "kind": "constraint", "table": "public.owner_loose_documents", "name": "owner_loose_documents_ficha_mesma_conta_fkey", "definitionContains": ["FOREIGN KEY (stakeholder_id, account_owner_id)", "ON DELETE CASCADE"] }
+        {
+          "kind": "constraint",
+          "table": "public.property_owners",
+          "name": "property_owners_id_account_owner_id_key",
+          "definitionContains": [
+            "UNIQUE (id, account_owner_id)"
+          ]
+        },
+        {
+          "kind": "constraint",
+          "table": "public.properties",
+          "name": "properties_id_owner_id_key",
+          "definitionContains": [
+            "UNIQUE (id, owner_id)"
+          ]
+        },
+        {
+          "kind": "constraint",
+          "table": "public.owner_ledger_entries",
+          "name": "owner_ledger_entries_ficha_mesma_conta_fkey",
+          "definitionContains": [
+            "FOREIGN KEY (stakeholder_id, account_owner_id)",
+            "ON DELETE CASCADE"
+          ]
+        },
+        {
+          "kind": "constraint",
+          "table": "public.owner_ledger_entries",
+          "name": "owner_ledger_entries_imovel_mesma_conta_fkey",
+          "definitionContains": [
+            "FOREIGN KEY (property_id, account_owner_id)",
+            "ON DELETE SET NULL (property_id)"
+          ]
+        },
+        {
+          "kind": "constraint",
+          "table": "public.owner_loose_documents",
+          "name": "owner_loose_documents_ficha_mesma_conta_fkey",
+          "definitionContains": [
+            "FOREIGN KEY (stakeholder_id, account_owner_id)",
+            "ON DELETE CASCADE"
+          ]
+        }
       ]
     },
     {
       "version": "20261217180000",
       "postconditions": [
-        { "kind": "function", "name": "cohost_rule_for_property", "definitionContains": ["set search_path"] },
-        { "kind": "function", "name": "cohost_estimate_apply" },
-        { "kind": "function", "name": "trg_reservation_payout_guard" },
-        { "kind": "function", "name": "trg_reservation_payout_after" },
-        { "kind": "trigger", "table": "public.property_reservations", "name": "reservation_payout_guard", "function": "trg_reservation_payout_guard", "enabled": "O" },
-        { "kind": "trigger", "table": "public.property_reservations", "name": "reservation_payout_after", "function": "trg_reservation_payout_after", "enabled": "O" },
-        { "kind": "index", "table": "public.reservation_payout_events", "name": "reservation_payout_events_res_idx" },
-        { "kind": "no_privilege", "relation": "public.reservation_payout_events", "roles": ["anon", "authenticated"], "privileges": ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"] }
+        {
+          "kind": "function",
+          "name": "cohost_rule_for_property",
+          "definitionContains": [
+            "set search_path"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "cohost_estimate_apply"
+        },
+        {
+          "kind": "function",
+          "name": "trg_reservation_payout_guard"
+        },
+        {
+          "kind": "function",
+          "name": "trg_reservation_payout_after"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.property_reservations",
+          "name": "reservation_payout_guard",
+          "function": "trg_reservation_payout_guard",
+          "enabled": "O"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.property_reservations",
+          "name": "reservation_payout_after",
+          "function": "trg_reservation_payout_after",
+          "enabled": "O"
+        },
+        {
+          "kind": "index",
+          "table": "public.reservation_payout_events",
+          "name": "reservation_payout_events_res_idx"
+        },
+        {
+          "kind": "no_privilege",
+          "relation": "public.reservation_payout_events",
+          "roles": [
+            "anon",
+            "authenticated"
+          ],
+          "privileges": [
+            "SELECT",
+            "INSERT",
+            "UPDATE",
+            "DELETE",
+            "TRUNCATE",
+            "REFERENCES",
+            "TRIGGER"
+          ]
+        }
       ]
     },
     {
       "version": "20261217200000",
       "postconditions": [
-        { "kind": "function", "name": "guard_account_membership_plan", "definitionContains": ["Convidar atendentes requer uma assinatura ativa."], "searchPath": "public, pg_temp", "executeDeniedTo": ["PUBLIC", "anon", "authenticated"], "executeExplicitDeniedTo": ["PUBLIC", "anon", "authenticated"] },
-        { "kind": "trigger", "table": "public.account_members", "name": "trg_guard_account_members_plan", "function": "guard_account_membership_plan", "enabled": "O" },
-        { "kind": "trigger", "table": "public.account_member_invites", "name": "trg_guard_account_invites_plan", "function": "guard_account_membership_plan", "enabled": "O" }
+        {
+          "kind": "function",
+          "name": "guard_account_membership_plan",
+          "definitionContains": [
+            "Convidar atendentes requer uma assinatura ativa."
+          ],
+          "searchPath": "public, pg_temp",
+          "executeDeniedTo": [
+            "PUBLIC",
+            "anon",
+            "authenticated"
+          ],
+          "executeExplicitDeniedTo": [
+            "PUBLIC",
+            "anon",
+            "authenticated"
+          ]
+        },
+        {
+          "kind": "trigger",
+          "table": "public.account_members",
+          "name": "trg_guard_account_members_plan",
+          "function": "guard_account_membership_plan",
+          "enabled": "O"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.account_member_invites",
+          "name": "trg_guard_account_invites_plan",
+          "function": "guard_account_membership_plan",
+          "enabled": "O"
+        }
+      ]
+    },
+    {
+      "version": "20261225120000",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "guard_funnel_transitions",
+          "args": "",
+          "bodyMd5In": [
+            "c71a6364a7bc845a5e0606092191cd42"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": false,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "e3173a87cb92bf81930e5d0fe1d80974"
+          ],
+          "searchPath": "public, pg_temp",
+          "executeDeniedTo": [
+            "PUBLIC",
+            "anon",
+            "authenticated"
+          ]
+        },
+        {
+          "kind": "trigger",
+          "table": "public.guest_arrival_status",
+          "name": "trg_guard_funnel_transitions",
+          "function": "guard_funnel_transitions",
+          "enabled": "O"
+        }
+      ]
+    },
+    {
+      "version": "20261225190000",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "cohost_rule_from_values",
+          "args": "p_net numeric, p_cleaning numeric, p_cohost numeric",
+          "bodyMd5In": [
+            "eb512eaeb56a1046be08502c5fad873c"
+          ],
+          "returnType": "jsonb",
+          "securityDefiner": false,
+          "volatility": "i",
+          "bodyMd5FormatOnly": [
+            "638be5e5ca3063fa41f69e29765a05ff"
+          ],
+          "searchPath": "public"
+        },
+        {
+          "kind": "function",
+          "name": "trg_reservation_payout_guard",
+          "args": "",
+          "bodyMd5In": [
+            "e449e9d7aa804d57da5444699167c29e"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": false,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "1b2b2817dd1b8456c4f2cc896ae514c5"
+          ],
+          "searchPath": "public"
+        }
+      ]
+    },
+    {
+      "version": "20261225200000",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "audit_without_secrets",
+          "args": "_row jsonb",
+          "bodyMd5In": [
+            "da7d962e6626fccfb88f969d6fa445b5"
+          ],
+          "returnType": "jsonb",
+          "securityDefiner": false,
+          "volatility": "i",
+          "searchPath": "public, pg_temp",
+          "executeDeniedTo": [
+            "PUBLIC",
+            "anon",
+            "authenticated"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "log_table_change",
+          "args": "",
+          "bodyMd5In": [
+            "1b620e0c594faf1694191116501521f4"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": true,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "cef506dd71eb4e094f148094efe0e82d"
+          ],
+          "searchPath": "public"
+        }
+      ]
+    },
+    {
+      "version": "20261225220000",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "guard_account_invite_created_at",
+          "args": "",
+          "bodyMd5In": [
+            "e0ddce4cd483a5926ae52aa081f29990"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": false,
+          "volatility": "v",
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "function",
+          "name": "guard_ai_alert_identity",
+          "args": "",
+          "bodyMd5In": [
+            "040e34a9fa18e7b1d2f31fde3896043d"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": false,
+          "volatility": "v",
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.account_member_invites",
+          "name": "trg_guard_account_invites_created_at",
+          "function": "guard_account_invite_created_at",
+          "enabled": "O"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.ai_alerts",
+          "name": "trg_guard_ai_alerts_update",
+          "function": "guard_ai_alert_identity",
+          "enabled": "O"
+        }
+      ]
+    },
+    {
+      "version": "20261225233000",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "guard_audit_no_update",
+          "args": "",
+          "bodyMd5In": [
+            "b2347359c264b880cc6b72ee1ceb015d"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": false,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "22ec4a641da995c81258d95b1f253c26"
+          ],
+          "searchPath": "public, pg_temp",
+          "executeDeniedTo": [
+            "PUBLIC",
+            "anon",
+            "authenticated"
+          ]
+        },
+        {
+          "kind": "trigger",
+          "table": "public.audit_logs",
+          "name": "audit_logs_no_update",
+          "function": "guard_audit_no_update",
+          "enabled": "O"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.ai_system_events",
+          "name": "ai_system_events_no_update",
+          "function": "guard_audit_no_update",
+          "enabled": "O"
+        }
+      ]
+    },
+    {
+      "version": "20261226003000",
+      "postconditions": [
+        {
+          "kind": "policy",
+          "table": "public.ai_system_events",
+          "name": "Tenant reads own system events",
+          "cmd": "SELECT",
+          "qualContains": [
+            "tenant_id = ( select auth.uid()",
+            "has_role",
+            "account_members",
+            "'owner'",
+            "'active'"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "20261226004500",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "guard_checkin_direct_write",
+          "args": "",
+          "bodyMd5In": [
+            "25c1cf67ee58079a0b6b31180f4989e3"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": false,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "e13852296b25dd379cb06b44e28ff315"
+          ],
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.guest_arrival_status",
+          "name": "trg_guard_checkin_direct_write",
+          "function": "guard_checkin_direct_write",
+          "enabled": "O"
+        }
+      ]
+    },
+    {
+      "version": "20261226010000",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "is_placeholder_credential",
+          "args": "raw text",
+          "bodyMd5In": [
+            "2e8016216a9ec3a9f42d8d2a43918d27"
+          ],
+          "returnType": "boolean",
+          "securityDefiner": false,
+          "volatility": "i",
+          "searchPath": "pg_catalog, public"
+        },
+        {
+          "kind": "function",
+          "name": "member_can_see_property",
+          "args": "_user_id uuid, _owner_id uuid, _property_id uuid",
+          "bodyMd5In": [
+            "bbf7bcf1338f7e8a30bd064d0d0c8864"
+          ],
+          "returnType": "boolean",
+          "securityDefiner": true,
+          "volatility": "s",
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "function",
+          "name": "has_member_permission",
+          "args": "_user_id uuid, _owner_id uuid, _permission member_permission",
+          "bodyMd5In": [
+            "8cac5192ea2a30dc84a615a548dc2448"
+          ],
+          "returnType": "boolean",
+          "securityDefiner": true,
+          "volatility": "s",
+          "bodyMd5FormatOnly": [
+            "0a859188ff9d47b73bc25d795872fe00"
+          ],
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "function",
+          "name": "user_can_access_property",
+          "args": "_user_id uuid, _property_id uuid",
+          "bodyMd5In": [
+            "9a2c56066c0c96a277d0d4c24ce86a2b"
+          ],
+          "returnType": "boolean",
+          "securityDefiner": true,
+          "volatility": "s",
+          "bodyMd5FormatOnly": [
+            "db8f70cf5af56ee52828eceb0f93247c"
+          ],
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "function",
+          "name": "accept_my_account_invite",
+          "args": "_invite_id uuid",
+          "bodyMd5In": [
+            "aa857af6925595c2a374e640bf998bae"
+          ],
+          "returnType": "boolean",
+          "securityDefiner": true,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "640b3808b063c106972dde8e92e0c30d"
+          ],
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "function",
+          "name": "accept_admin_invite_on_signup",
+          "args": "",
+          "bodyMd5In": [
+            "ec828ef1ad52497def089bd0331a20e6"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": true,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "07462d4b1f3572c1dba2847f4f9dbd93"
+          ],
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "function",
+          "name": "guard_account_member_direct_write",
+          "args": "",
+          "bodyMd5In": [
+            "714af4bc0f1895f5171aa9339fd8a2c2"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": false,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "0cb520e615b7bf13d4405455cb2a3181"
+          ],
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "function",
+          "name": "guard_account_invite_direct_write",
+          "args": "",
+          "bodyMd5In": [
+            "b71fe9ae7a9a77bab674e80068f26670"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": false,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "16f89d128b43a5944ea0969ded82b329"
+          ],
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "function",
+          "name": "guard_property_activation",
+          "args": "",
+          "bodyMd5In": [
+            "3c750eb44839f39776eeda38476f1f72"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": true,
+          "volatility": "v",
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "function",
+          "name": "guard_property_owner_contact_account",
+          "args": "",
+          "bodyMd5In": [
+            "7e9a78aef48e8db326a19740f63e5f8d"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": true,
+          "volatility": "v",
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "function",
+          "name": "guard_reservation_finance",
+          "args": "",
+          "bodyMd5In": [
+            "343882b4eea0928140765b6341d120b7"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": true,
+          "volatility": "v",
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "function",
+          "name": "guard_user_activities_immutable",
+          "args": "",
+          "bodyMd5In": [
+            "6bf5d1540b6f76de7256d7702eee2be4"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": true,
+          "volatility": "v",
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.account_members",
+          "name": "trg_guard_account_member_direct_write",
+          "function": "guard_account_member_direct_write",
+          "enabled": "O"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.account_member_invites",
+          "name": "trg_guard_account_invite_direct_write",
+          "function": "guard_account_invite_direct_write",
+          "enabled": "O"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.properties",
+          "name": "trg_guard_property_activation",
+          "function": "guard_property_activation",
+          "enabled": "O"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.properties",
+          "name": "trg_guard_property_owner_contact_account",
+          "function": "guard_property_owner_contact_account",
+          "enabled": "O"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.property_reservations",
+          "name": "trg_guard_reservation_finance",
+          "function": "guard_reservation_finance",
+          "enabled": "O"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.account_user_activities",
+          "name": "trg_guard_user_activities_immutable",
+          "function": "guard_user_activities_immutable",
+          "enabled": "O"
+        }
+      ]
+    },
+    {
+      "version": "20261226020000",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "guard_btg_credentials_direct_write",
+          "args": "",
+          "bodyMd5In": [
+            "777efddc2c4339465d7083f0753f4188"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": false,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "8c0d58fe8c920fbb00ae102e8821e7b7"
+          ],
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.host_integration_credentials",
+          "name": "trg_guard_btg_credentials_direct_write",
+          "function": "guard_btg_credentials_direct_write",
+          "enabled": "O"
+        }
+      ]
+    },
+    {
+      "version": "20261226140000",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "guard_owner_ledger_authorship",
+          "args": "",
+          "bodyMd5In": [
+            "6ee0bb43dfaadda3b40f8c7830125505"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": false,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "9ff85c23de113375fb142041f70c9b7a"
+          ],
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "trigger",
+          "table": "public.owner_ledger_entries",
+          "name": "trg_guard_owner_ledger_authorship",
+          "function": "guard_owner_ledger_authorship",
+          "enabled": "O"
+        }
       ]
     }
   ]

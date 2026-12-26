@@ -19,7 +19,7 @@ import { readFileSync, readdirSync } from "node:fs";
 
 export const ESTADOS = ["ausente", "nao_aplicada", "aplicada_sem_registro", "drift", "inconclusivo", "consistente"];
 
-const SECOES = { function: "functions", trigger: "triggers", constraint: "constraints", index: "indexes", no_privilege: "privileges" };
+const SECOES = { function: "functions", trigger: "triggers", constraint: "constraints", index: "indexes", no_privilege: "privileges", policy: "policies" };
 
 function norm(s) {
   return String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -69,7 +69,10 @@ export function checkPostcondition(pc, snap) {
     // v2: corpo por md5 SEM normalizar (bodyMd5In = lista aceita); diferença só de formatação é classe própria, nunca "igual"
     if (pc.bodyMd5In !== undefined) {
       if (typeof f.body_md5 !== "string") return { ok: null, motivo: `md5 do corpo de ${pc.name} ausente na fotografia` };
-      if (!pc.bodyMd5In.includes(f.body_md5)) return { ok: false, motivo: `corpo de ${pc.name} diverge (md5)` };
+      if (!pc.bodyMd5In.includes(f.body_md5)) {
+        if ((pc.bodyMd5FormatOnly ?? []).includes(f.body_md5)) return { ok: false, formatacao: true, motivo: `corpo de ${pc.name} difere só de formatação (comentários); classe própria, não é igual` };
+        return { ok: false, motivo: `corpo de ${pc.name} diverge (md5)` };
+      }
     }
     for (const [campo, chave] of [["returnType", "return_type"], ["securityDefiner", "security_definer"], ["volatility", "volatility"]]) {
       if (pc[campo] === undefined) continue;
@@ -104,6 +107,13 @@ export function checkPostcondition(pc, snap) {
     if (!c) return { ok: false, ausente: true, motivo: `constraint ${pc.name} não encontrada` };
     if (pc.definition !== undefined && norm(c.definition) !== norm(pc.definition)) return { ok: false, motivo: `definição da constraint ${pc.name} diverge` };
     for (const frag of pc.definitionContains ?? []) if (!norm(c.definition).includes(norm(frag))) return { ok: false, motivo: `definição da constraint ${pc.name} sem o trecho esperado` };
+    return { ok: true };
+  }
+  if (pc.kind === "policy") {
+    const r = rows.find((x) => x.table === pc.table && x.name === pc.name);
+    if (!r) return { ok: false, ausente: true, motivo: `regra de acesso ${pc.name} não encontrada` };
+    if (pc.cmd !== undefined && r.cmd !== pc.cmd) return { ok: false, motivo: `comando da regra ${pc.name} diverge` };
+    for (const frag of pc.qualContains ?? []) if (!norm(r.qual).includes(norm(frag))) return { ok: false, motivo: `regra ${pc.name} sem o trecho esperado` };
     return { ok: true };
   }
   if (pc.kind === "index") {
@@ -184,6 +194,28 @@ export function migrationsSemEntradaNoManifesto({ manifest, files }) {
   return sem.sort();
 }
 
+/** Nomes de funções e gatilhos criados em QUALQUER arquivo SQL (migrations Supabase e Drizzle congelado). */
+export function nomesCriadosEmArquivos(textos) {
+  const funcoes = new Set();
+  const gatilhos = new Set();
+  for (const t of textos) {
+    for (const m of t.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?"?(\w+)"?\s*\(/gi)) funcoes.add(m[1]);
+    for (const m of t.matchAll(/create\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\s+"?(\w+)"?/gi)) gatilhos.add(m[1]);
+  }
+  return { funcoes, gatilhos };
+}
+
+/** Inventário (só alerta, nunca autorização para remover): objetos do schema público que existem no banco e em nenhum arquivo. */
+export function inventarioSemArquivo({ snapshot, criados }) {
+  const inv = snapshot?.inventory;
+  if (!inv || snapshot.complete?.inventory !== true) return { ok: null, motivo: "inventário ausente ou incompleto na fotografia" };
+  return {
+    ok: true,
+    funcoes: (inv.functions ?? []).filter((n) => !criados.funcoes.has(n)).sort(),
+    gatilhos: (inv.triggers ?? []).filter((n) => !criados.gatilhos.has(n)).sort(),
+  };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [, , manifestPath, snapPath, dir = "supabase/migrations"] = process.argv;
   if (!manifestPath || !snapPath) { console.error("uso: paridade.mjs <manifesto.json> <fotografia.json> [dir]"); process.exit(2); }
@@ -191,5 +223,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const snapshot = JSON.parse(readFileSync(snapPath, "utf8"));
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql"));
   const result = classify({ manifest, files, registered: snapshot.registered_versions ?? [], snapshot });
-  console.log(JSON.stringify({ meta: snapshot.meta ?? null, resultado: result }, null, 2));
+  const raiz = ["supabase/migrations", "drizzle/migrations"];
+  const textos = raiz.flatMap((d) => { try { return readdirSync(d).filter((f) => f.endsWith(".sql")).map((f) => readFileSync(`${d}/${f}`, "utf8")); } catch { return []; } });
+  const inventario = inventarioSemArquivo({ snapshot, criados: nomesCriadosEmArquivos(textos) });
+  const semEntrada = migrationsSemEntradaNoManifesto({ manifest, files });
+  console.log(JSON.stringify({ meta: snapshot.meta ?? null, resultado: result, inventario_sem_arquivo: inventario, migrations_sem_entrada_no_manifesto: semEntrada }, null, 2));
 }
