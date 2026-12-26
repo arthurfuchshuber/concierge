@@ -36,7 +36,7 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | `cleanings:read` | `GET /cleanings`, `GET /providers` |
 | `tasks:read` | `GET /tasks` |
 | `banks:read` | `GET /banks`, `GET /banks/transactions` |
-| `finance:read` | Valores em reservas (inclusive o repasse), limpezas, pendências, imóveis, prestadores e campos do imóvel (sem ela, nenhum valor é devolvido); `GET /finance/owners`, `GET /finance/entries`, `GET /payouts/summary` |
+| `finance:read` | Valores em reservas (inclusive o repasse), limpezas, pendências, imóveis, prestadores e campos do imóvel (sem ela, nenhum valor é devolvido); `GET /finance/owners`, `GET /finance/entries`, `GET /payouts/summary`, `GET /statement`, `GET /statement/summary` |
 | `documents:read` | `GET /documents`, `GET /documents/{id}` |
 | `contracts:read` | `GET /contracts`, `GET /contracts/{id}` |
 | `stakeholders:read` | `GET /stakeholders`, `GET /stakeholders/{id}` |
@@ -49,7 +49,7 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | `cleanings:write` | `POST /cleanings`, `POST /cleanings/complete`, `POST /cleanings/assign` |
 | `tasks:write` | `POST /tasks`, `PATCH /tasks/{id}` |
 | `properties:write` | `PATCH`, `POST` e `DELETE /properties/{id}/fields` |
-| `finance:write` | Alterar valores: gasto de uma pendência, valor da limpeza do imóvel, taxas e preços do anúncio, valor informado numa limpeza manual; `POST /cleanings/price`; `POST /finance/entries`, `PATCH` e `DELETE /finance/entries/{id}` (sem ela, valores nunca mudam); ações do Asaas (cobrar, cancelar cobrança, pagar por Pix) e do BTG Pactual (cobrar, prorrogar, cancelar, devolver Pix, pagar) |
+| `finance:write` | Alterar valores: gasto de uma pendência, valor da limpeza do imóvel, taxas e preços do anúncio, valor informado numa limpeza manual; `POST /cleanings/price`; `POST /finance/entries`, `PATCH` e `DELETE /finance/entries/{id}`; `POST /statement/import` (sem ela, valores nunca mudam); ações do Asaas (cobrar, cancelar cobrança, pagar por Pix) e do BTG Pactual (cobrar, prorrogar, cancelar, devolver Pix, pagar) |
 | `documents:write` | `POST /documents`, `DELETE /documents/{id}` |
 | `contracts:write` | `POST /contracts/sync` e ações de Contratos (enviar, cancelar, reenviar o link, mudar o prazo) |
 | `stakeholders:write` | `POST /stakeholders`, `PATCH /stakeholders/{id}` |
@@ -404,6 +404,51 @@ Enquanto a Channex não informar o destino bancário, `data` traz um grupo só, 
 `by_role` soma só as reservas com divisão comprovada (`amounts_reconciled: true`); as demais entram em
 `reservations_without_split`. Divisões estimadas nunca entram em `by_role`: somam à parte em `by_role_estimated`, e a
 quantidade vem em `reservations_with_estimated_split`. Reserva sem valor gravado não entra na soma e é contada em `reservations_without_amount`.
+
+### Extrato dos canais (26/12/2026)
+
+Registro à parte de tudo o que o canal pagou, cobrou, devolveu ou transferiu, **pelo dia do pagamento**. Não muda
+reservas nem `GET /payouts/summary` (que soma por check-in). Começa pelo Airbnb; o canal vem em cada linha.
+
+#### GET /statement
+Permissão `finance:read`. Filtros: `from`, `to` (AAAA-MM-DD, dia do pagamento, `to` inclusivo; padrão últimos 12 meses;
+máximo 10 anos), `channel`, `type`, `property_id`, `limit` (1–200, padrão 100), `offset`, e `listing_id`. Ordem: mais recente primeiro.
+
+- `type`: `reservation`, `cohost_share`, `resolution_payment`, `resolution_adjustment`, `adjustment`, `cancellation_fee`,
+  `cancellation_fee_refund`, `misc_credit`, `bank_transfer` ou `other` (tipo novo do canal; o nome vem em `original_type`).
+- `counted`: entra na soma? Transferência bancária não entra (é o depósito das outras linhas), nem aviso já coberto pelo arquivo.
+- `origin`: `file` (arquivo do canal) ou `notice` (aviso automático). `notice_state`: `pending` (vale até o arquivo
+  chegar), `confirmed`, `divergent` (o arquivo traz a reserva de outro jeito: conferir), `unconfirmed` (o arquivo cobriu a
+  data e não trouxe) ou `superseded` (veio aviso mais novo). Só `pending` entra na soma.
+- `superseded`: linha que um arquivo comprovado mais novo não trouxe. Fica guardada e deixa de somar.
+- `listing`: o anúncio em que o lançamento aconteceu (`id`, `title`, `is_twin`). O gêmeo mantém os números dele.
+- `property_id`: a casa do anúncio; gêmeos têm a mesma. Para um anúncio isolado filtre por `listing_id`; para a casa, com
+  os gêmeos unidos, por `property_id`. O vínculo é refeito a cada consulta: gêmeo conectado hoje vale para o histórico inteiro.
+- `property_basis`, de onde veio a casa: `reservation` (mesmo código de uma reserva, ou nome já ligado por uma), `listing`
+  (anúncio conectado), `twin` (anúncio gêmeo ativo), `conflict` (provas de casas diferentes) ou `none` (sem prova). Nos
+  dois últimos, `property_id` vem `null`.
+- A mesma reserva pode aparecer no perfil do anfitrião e no do coanfitrião, como no canal: some por `profile`.
+
+Dados bancários e contato do hóspede nunca saem. Chave restrita a imóveis só vê linhas ligadas a eles.
+
+#### GET /statement/summary
+Permissão `finance:read`. Filtros `from`, `to` (valem pelo mês inteiro), `channel`, `listing_id`, `property_id`. Três recortes das
+mesmas linhas (não some um com o outro), todos com `total`, `to_confirm` (parte que ainda é só aviso), `lines` e `by_type`:
+
+- `data`: por mês, canal, perfil e moeda; igual ao da página de Ganhos do canal.
+- `by_listing`: cada anúncio isolado. O gêmeo aparece separado do principal.
+- `by_owner`: total do proprietário, com os anúncios gêmeos unidos e cada lançamento contado uma vez.
+
+`unlinked_listings` lista os anúncios sem casa, com `reason` `no_proof` ou `conflict`.
+
+#### POST /statement/import
+Permissão `finance:write`, só com chave de todos os imóveis (restrita: 422). Corpo: `profile_key` (número do perfil no
+Airbnb), `profile_label`, `csv` (conteúdo do arquivo de ganhos pagos, até 8 MB no corpo) `dry_run` e, opcional, `covers`:
+`{ "from": "2026-12-01", "to": "2026-12-31", "totals": { "BRL": 1234.56 } }`, o período e o total que a página de Ganhos
+mostra nele. Se a soma das linhas for esse total, o arquivo prova o período inteiro, e a linha antiga que ele não traz sai da
+soma (o canal a corrigiu). Se não for, responde 400 e nada é gravado. Sem `covers`, só acrescenta linhas. Repetir o arquivo
+não cria nada, e o arquivo entra inteiro ou não entra. Resposta: `lines_total`, `lines_new`, `monthly_totals`, `unknown_types` e `differences`
+(`not_in_file`, `notice_not_in_file`, `notice_amount`). Arquivo fora do formato responde 400 e nada é gravado.
 
 ### Atividade da equipe (Fase 51, 18/12/2026)
 

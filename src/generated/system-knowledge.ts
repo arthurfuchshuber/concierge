@@ -2139,6 +2139,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4538aec640637209f62327651cc3e48e"
   },
   {
+    "doc_key": "rule:compareStatement",
+    "kind": "rule",
+    "title": "Regra — compareStatement",
+    "content": "Conferência do arquivo contra o que já estava no extrato, no período comprovado (ou no do próprio arquivo). Linha nova\nnão é diferença: é o que a importação acrescenta. Aviso com menos de 5 dias do fim do arquivo ainda pode chegar.",
+    "source_path": "src/lib/channel-statement-file.server.ts",
+    "audience": [],
+    "content_hash": "73536fc48230b7f71f1f7278eae9d443"
+  },
+  {
     "doc_key": "rule:completeCleaning",
     "kind": "rule",
     "title": "Regra — completeCleaning",
@@ -7359,6 +7368,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3ecd4241522ae27e503d85b047158873"
   },
   {
+    "doc_key": "rule:readStatementSummary",
+    "kind": "rule",
+    "title": "Regra — readStatementSummary",
+    "content": "Totais por mês inteiro: `from` e `to` valem pelo mês. Três recortes das MESMAS linhas, nunca para somar entre si:\n`data` por perfil, como na página de Ganhos do canal; `by_listing` cada anúncio isolado, o gêmeo com os números dele;\n`by_owner` o proprietário, onde os gêmeos se unem e cada linha entra uma vez.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "e7070c90f12a8b8bb7f7fd15a4c92bd0"
+  },
+  {
     "doc_key": "rule:readStoredGuideTheme",
     "kind": "rule",
     "title": "Regra — readStoredGuideTheme",
@@ -7519,6 +7537,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/ops/executor.server.ts",
     "audience": [],
     "content_hash": "83f1cc2dcd4442139b30c23217db6308"
+  },
+  {
+    "doc_key": "rule:recordPayoutNotice",
+    "kind": "rule",
+    "title": "Regra — recordPayoutNotice",
+    "content": "Aviso automático de pagamento: entra provisório (\"a confirmar\") até o arquivo do Airbnb trazer a linha oficial. O\nperfil é o do último arquivo que pagou esse imóvel; sem arquivo ainda, fica em `aviso`. Aviso repetido com o mesmo\nvalor não cria linha.",
+    "source_path": "src/lib/channel-statement.server.ts",
+    "audience": [],
+    "content_hash": "576da918afecfecc289eaa1f2786c007"
   },
   {
     "doc_key": "rule:recordPropertyActivation",
@@ -10993,6 +11020,42 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/change-pulse.functions.ts",
     "audience": [],
     "content_hash": "b807aa66ed1deb0143061096787a2045"
+  },
+  {
+    "doc_key": "rule:src/lib/channel-statement-file.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em channel-statement-file.server.ts",
+    "content": "EXTRATO DOS CANAIS: leitura do arquivo e conferência (26/12/2026, pedido do titular). Puro, sem banco.\n\nTodas as linhas do arquivo entram, inclusive transferência bancária e tipo desconhecido (`other`), e a linha original\nfica inteira em `raw`. A soma das linhas (sem as transferências) por mês é o gráfico de Ganhos do Airbnb.",
+    "source_path": "src/lib/channel-statement-file.server.ts",
+    "audience": [],
+    "content_hash": "9157539ef8836abd69eda8e4c0d90aa2"
+  },
+  {
+    "doc_key": "rule:src/lib/channel-statement-file.server.ts:7558",
+    "kind": "rule",
+    "title": "Regra em channel-statement-file.server.ts",
+    "content": "`not_in_file`: o extrato tem e o arquivo não. `notice_not_in_file`: aviso que o arquivo não trouxe. `notice_amount`: o arquivo trouxe outro valor.",
+    "source_path": "src/lib/channel-statement-file.server.ts",
+    "audience": [],
+    "content_hash": "bc3f393cfc09ff1f649fab4ba7e2830d"
+  },
+  {
+    "doc_key": "rule:src/lib/channel-statement.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em channel-statement.server.ts",
+    "content": "EXTRATO DOS CANAIS: gravação (26/12/2026, pedido do titular). Nunca lê nem altera valor de reserva; só acrescenta\nlinhas em `channel_statement_entries`. Imóvel e anúncio gêmeo são resolvidos pela visão `channel_statement`\n(migration 20261226180000), nunca gravados nem escolhidos aqui.",
+    "source_path": "src/lib/channel-statement.server.ts",
+    "audience": [],
+    "content_hash": "108a7274bc21d9292a8740de56a81e40"
+  },
+  {
+    "doc_key": "rule:src/lib/channel-statement.server.ts:1325",
+    "kind": "rule",
+    "title": "Regra em channel-statement.server.ts",
+    "content": "Prova de que o arquivo cobre o período inteiro: o total por moeda que o canal mostra nele. Só com ela uma linha que\no arquivo não traz sai da soma; sem ela a importação apenas acrescenta.",
+    "source_path": "src/lib/channel-statement.server.ts",
+    "audience": [],
+    "content_hash": "42d0bbc2504ea737a824656d6b49dac1"
   },
   {
     "doc_key": "rule:src/lib/channex-entity-sync.server.ts:4687",

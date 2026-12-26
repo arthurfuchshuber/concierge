@@ -40,6 +40,8 @@ import {
   projectProperty,
   projectReservation,
   projectPayout,
+  projectStatementLine,
+  STATEMENT_COLUMNS,
   type CalendarPeriod,
   type PropertyHosts,
   type PropertyLinks,
@@ -49,6 +51,7 @@ import {
   type CleaningStatus,
 } from "./projections";
 
+import { readStatementPages } from "@/lib/channel-statement.server";
 import { apiListingFields, apiManualFields, type ApiListingField } from "./listing-fields";
 import { apiEditableFields, apiFieldColumns, type ApiFieldDef } from "./property-fields";
 
@@ -814,4 +817,118 @@ export async function readAccountActivitiesSummary(
     }
   }
   return { ...summarizeActivities(rows as never), truncated };
+}
+
+/** `restricted`: chave de alguns imóveis (ou filtro por imóvel) só vê as linhas ligadas a eles. */
+export type StatementQuery = {
+  from: string;
+  to: string;
+  channel: string | null;
+  type?: string | null;
+  /** Um anúncio só, sem o gêmeo. */
+  listingId: string | null;
+  propertyIds: string[];
+  restricted: boolean;
+};
+
+export async function readStatement(db: ApiDb, caller: ApiCaller, q: StatementQuery & { limit: number; offset: number }) {
+  if (q.restricted && q.propertyIds.length === 0) return { data: [], hasMore: false };
+  let query = db.from("channel_statement").select(STATEMENT_COLUMNS).eq("account_owner_id", caller.ownerId).gte("entry_date", q.from).lte("entry_date", q.to);
+  if (q.channel) query = query.eq("channel", q.channel);
+  if (q.type) query = query.eq("entry_type", q.type);
+  if (q.listingId) query = query.eq("listing_id", q.listingId);
+  if (q.restricted) query = query.in("property_id", q.propertyIds);
+  const { data, error } = await query
+    .order("entry_date", { ascending: false })
+    .order("id", { ascending: true })
+    .range(q.offset, q.offset + q.limit);
+  if (error) throw new Error("public-api read failed");
+  const rows = (data ?? []) as Row[];
+  return { data: rows.slice(0, q.limit).map(projectStatementLine), hasMore: rows.length > q.limit };
+}
+
+/**
+ * Totais por mês inteiro: `from` e `to` valem pelo mês. Três recortes das MESMAS linhas, nunca para somar entre si:
+ * `data` por perfil, como na página de Ganhos do canal; `by_listing` cada anúncio isolado, o gêmeo com os números dele;
+ * `by_owner` o proprietário, onde os gêmeos se unem e cada linha entra uma vez.
+ */
+export async function readStatementSummary(db: ApiDb, caller: ApiCaller, q: StatementQuery) {
+  const cents = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+  const text = (v: unknown) => (typeof v === "string" && v ? v : null);
+  /** Agrupa por chave somando em centavos; os centavos viram reais só na saída. */
+  const totals = <T extends object>() => {
+    const groups = new Map<string, T & { currency: string; lines: number; total: number; to_confirm: number; by_type: Record<string, number> }>();
+    return {
+      add(key: unknown[], r: Row, base: T) {
+        const currency = String(r["currency"]);
+        const id = JSON.stringify([...key, currency]);
+        const g = groups.get(id) ?? { ...base, currency, lines: 0, total: 0, to_confirm: 0, by_type: {} };
+        const type = String(r["entry_type"]);
+        g.lines += Number(r["lines"] ?? 0);
+        g.total += cents(r["amount"]);
+        g.to_confirm += cents(r["amount_to_confirm"]);
+        g.by_type[type] = (g.by_type[type] ?? 0) + cents(r["amount"]);
+        groups.set(id, g);
+      },
+      list: () =>
+        [...groups.values()].map((g) => ({
+          ...g,
+          total: g.total / 100,
+          to_confirm: g.to_confirm / 100,
+          by_type: Object.fromEntries(Object.entries(g.by_type).map(([k, v]) => [k, v / 100])),
+        })),
+    };
+  };
+  const months = totals<{ month: string; channel: string; profile: { id: string; name: string } }>();
+  const listings = totals<{ channel: string; listing: { id: string | null; title: string | null; is_twin: boolean }; property_id: string }>();
+  const owners = totals<{ owner_id: string | null; owner_name: string | null }>();
+  const unlinked = totals<{ channel: string; listing_title: string | null; reason: "conflict" | "no_proof" }>();
+
+  const rows =
+    q.restricted && q.propertyIds.length === 0
+      ? []
+      : await readStatementPages<Row>(() => {
+          let query = db
+            .from("channel_statement_monthly")
+            .select(
+              "channel, profile_key, profile_label, month, currency, entry_type, listing_id, listing_key, listing_title, listing_is_twin, property_id, property_basis, property_owner_id, lines, amount, amount_to_confirm",
+            )
+            .eq("account_owner_id", caller.ownerId)
+            .gte("month", `${q.from.slice(0, 7)}-01`)
+            .lte("month", q.to);
+          if (q.channel) query = query.eq("channel", q.channel);
+          if (q.listingId) query = query.eq("listing_id", q.listingId);
+          if (q.restricted) query = query.in("property_id", q.propertyIds);
+          for (const column of ["month", "channel", "profile_key", "currency", "entry_type", "listing_key", "listing_id", "property_id", "property_basis"])
+            query = query.order(column);
+          return query;
+        });
+  const ownerIds = [...new Set(rows.map((r) => text(r["property_owner_id"])).filter((v): v is string => v !== null))];
+  const names = await ownerNames(db, caller.ownerId, ownerIds);
+  for (const r of rows) {
+    const month = String(r["month"]).slice(0, 7);
+    const channel = String(r["channel"]);
+    const title = text(r["listing_title"]);
+    months.add([month, channel, r["profile_key"]], r, { month, channel, profile: { id: String(r["profile_key"]), name: String(r["profile_label"]) } });
+    const propertyId = text(r["property_id"]);
+    if (propertyId === null) {
+      const reason = r["property_basis"] === "conflict" ? ("conflict" as const) : ("no_proof" as const);
+      unlinked.add([channel, r["listing_key"], reason], r, { channel, listing_title: title, reason });
+      continue;
+    }
+    const listingId = text(r["listing_id"]);
+    listings.add([channel, propertyId, listingId ?? r["listing_key"]], r, {
+      channel,
+      listing: { id: listingId, title, is_twin: r["listing_is_twin"] === true },
+      property_id: propertyId,
+    });
+    const ownerId = text(r["property_owner_id"]);
+    owners.add([ownerId], r, { owner_id: ownerId, owner_name: ownerId ? (names.get(ownerId) ?? null) : null });
+  }
+  return {
+    data: months.list(),
+    by_listing: listings.list(),
+    by_owner: owners.list(),
+    unlinked_listings: unlinked.list().sort((a, b) => b.lines - a.lines),
+  };
 }

@@ -436,6 +436,43 @@ export function projectBankTransaction(row: Row) {
   };
 }
 
+// ---- Extrato dos canais (26/12/2026). `raw`, `description` de transferência (conta bancária) e hóspede nunca saem.
+export const STATEMENT_COLUMNS =
+  "id, channel, profile_key, profile_label, source, entry_date, entry_type, original_type, confirmation_code, reservation_status, stay_start, stay_end, nights, listing_title, description, currency, amount, transferred_amount, service_fee, cleaning_fee, gross_amount, listing_id, listing_is_twin, property_id, property_basis, reservation_id, notice_state, superseded_at, counted";
+
+export function projectStatementLine(row: Row) {
+  const transfer = row["entry_type"] === "bank_transfer";
+  return {
+    id: String(row["id"]),
+    channel: str(row["channel"]),
+    profile: { id: str(row["profile_key"]), name: str(row["profile_label"]) },
+    date: str(row["entry_date"]),
+    type: str(row["entry_type"]),
+    original_type: str(row["original_type"]),
+    amount: num(row["amount"]),
+    transferred_amount: transfer ? num(row["transferred_amount"]) : null,
+    currency: str(row["currency"]) ?? "BRL",
+    /** Entra na soma? Transferência bancária e aviso já confirmado pelo arquivo não entram. */
+    counted: row["counted"] === true,
+    origin: row["source"] === "notice" ? ("notice" as const) : ("file" as const),
+    notice_state: str(row["notice_state"]),
+    superseded: row["superseded_at"] != null,
+    confirmation_code: str(row["confirmation_code"]),
+    reservation_id: str(row["reservation_id"]),
+    reservation_status: str(row["reservation_status"]),
+    stay: { start: str(row["stay_start"]), end: str(row["stay_end"]), nights: num(row["nights"]) },
+    /** Anúncio em que o lançamento aconteceu: o gêmeo nunca é trocado pelo anúncio principal. */
+    listing: { id: str(row["listing_id"]), title: str(row["listing_title"]), is_twin: row["listing_is_twin"] === true },
+    /** Casa do anúncio (gêmeos têm a mesma): só para totais da casa e do proprietário. */
+    property_id: str(row["property_id"]),
+    property_basis: str(row["property_basis"]),
+    description: transfer ? null : str(row["description"]),
+    gross_amount: num(row["gross_amount"]),
+    service_fee: num(row["service_fee"]),
+    cleaning_fee: num(row["cleaning_fee"]),
+  };
+}
+
 // ---- BTG Pactual Empresas (Fase 60). Mesma regra dos bancos: documento, titular, chave Pix, contraparte e número inteiro
 // da conta nunca saem. O ambiente de testes sai marcado (`test`), para ninguém somar valor fictício.
 export const BTG_ACCOUNT_COLUMNS = "id, btg_account_id, bank_code, branch_code, account_number, account_digit, currency, balance_available, balance_blocked, balance_total, balance_updated_at, status, environment";
