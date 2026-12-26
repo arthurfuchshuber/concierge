@@ -70,6 +70,7 @@ import { deriveHumanOwnership } from "@/lib/guest-ai/orchestrator/case-ownership
 import { isTeamTopicHold, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
+import { guestAiVersion, withVersionMark } from "./version-mark";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
 import {
@@ -1749,10 +1750,15 @@ export interface GenerationTrace {
 export const GENERATION_TRACE_MAX_MS = 1_500;
 
 /** Gravação pela função restrita do banco (`guest_ai_record_trace`): o módulo da IA não escreve em tabela. */
-async function defaultRecordTrace(row: GenerationTrace): Promise<void> {
+export async function defaultRecordTrace(row: GenerationTrace): Promise<void> {
   const rpc = await getGuestAiTurnRpc();
-  const { error } = await rpc.call("guest_ai_record_trace", { p_trace: row });
+  // M8: código da versão (roteiro, contrato, modelo, chaves) no rastro; o significado dele é gravado à parte, uma vez.
+  // Falhou o cálculo ⇒ o rastro sai como antes, sem a marca: a medição nunca custa o registro do turno.
+  const version = await guestAiVersion().catch(() => null);
+  const dictionary = version && import("@/lib/guest-ai-version.server").then((m) => m.recordGuestAiVersion(version)).catch(() => undefined);
+  const { error } = await rpc.call("guest_ai_record_trace", { p_trace: version ? withVersionMark(row, version) : row });
   if (error) throw new Error("trace_record_failed");
+  await dictionary;
 }
 
 export async function recordGenerationTrace(write: (row: GenerationTrace) => Promise<void>, row: GenerationTrace): Promise<void> {

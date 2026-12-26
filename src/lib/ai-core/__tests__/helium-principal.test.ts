@@ -28,6 +28,7 @@ import {
   TURN_TOOL_ROUND_RESERVE_TOKENS,
 } from "@/lib/guest-ai/turn/generator.server";
 import { pricingFor } from "@/lib/ai-cost/ledger";
+import { guestAiVersion } from "@/lib/guest-ai/turn/version-mark";
 import { AI_MODELS } from "@/lib/llm/models";
 
 const helium = catalogSpec(MODEL_HELIUM)!;
@@ -75,6 +76,14 @@ describe("1) a chave de cada IA", () => {
     expect(
       guestRouterEnabled({ GUEST_AI_ROUTER: "on", GUEST_AI_PRIMARY_MODEL: MODEL_HELIUM }),
     ).toBe(true);
+  });
+  it("cada turno do hóspede fica marcado com outra versão, para comparar com o 3.8", async () => {
+    const [antes, depois] = await Promise.all([
+      guestAiVersion({}),
+      guestAiVersion({ GUEST_AI_PRIMARY_MODEL: MODEL_HELIUM }),
+    ]);
+    expect([antes.model, depois.model]).toEqual([MODEL_RESERVA, MODEL_HELIUM]);
+    expect(depois.code).not.toBe(antes.code);
   });
   it("nenhuma função convencional passa a usar o Helium", () => {
     expect(Object.values(AI_MODELS)).not.toContain(MODEL_HELIUM);
