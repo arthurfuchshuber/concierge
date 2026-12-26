@@ -71,7 +71,7 @@ import { commitmentKindsOf } from "@/lib/guest-ai/orchestrator/contracts";
 import { accessUnnamed, hasCredentialMarker } from "@/lib/guest-ai/credential-delivery";
 import type { GuestContext } from "@/lib/guest-ai/types";
 import { recordEntryAccessEvent, type EntryAccessEventInput, type EntryAccessNotice } from "@/lib/guest-ai/entry-access-events.server";
-import { isTeamTopicHold, TEAM_RELAY_SAID_CODE, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
+import { isTeamTopicHold, RELAY_ALREADY_SAID_NOTE, TEAM_RELAY_SAID_CODE, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
@@ -531,7 +531,9 @@ export function retryReason(o: ChainOutcome): string | null {
     const c = o.code as string;
     if (c === "structural_block") {
       const same = o.audit.structuralBlocks.includes("team_topic_confirm") ? o.situation?.teamTopic?.declaredKinds ?? [] : [];
-      return `structural_block ${[...o.audit.structuralBlocks, ...same.map((k) => `pedido:${k}`)].join(" ")}`.slice(0, 190).toLowerCase();
+      // M7.5.70: o hóspede já foi avisado de um problema; antes de insistir, a IA diz se é o mesmo
+      const told = o.situation?.teamTopic?.alreadyTold === "confirm" && o.audit.structuralBlocks.some((b) => b === "silence_not_allowed" || b === "human_owned_topic_commitment");
+      return `structural_block ${[...o.audit.structuralBlocks, ...same.map((k) => `pedido:${k}`), ...(told ? [RELAY_ALREADY_SAID_NOTE] : [])].join(" ")}`.slice(0, 190).toLowerCase();
     }
     if (c === "semantic_block") return `semantic_block ${o.audit.semanticBlocks.join(" ")}`.slice(0, 190).toLowerCase();
     if (c.startsWith("parse_")) return c;
@@ -1492,6 +1494,8 @@ export async function generateGuestAiTurn(
       // M7.5.24: a releitura pedida nesta tentativa precisa chegar à próxima, senão a IA nunca vê a contradição
       const nextReason = retryReason(next);
       if (nextReason?.includes("team_topic_") && !seen.includes(nextReason)) seen.push(nextReason);
+      // M7.5.70: idem; na frente, para nunca ficar fora do limite da nota
+      if (nextReason?.includes(RELAY_ALREADY_SAID_NOTE) && !seen.some((r) => r.includes(RELAY_ALREADY_SAID_NOTE))) seen.unshift(nextReason);
       // M7.5.20 (parte 2): a acusação nascida nesta tentativa precisa chegar à próxima, que é quem pede a declaração
       if (stayClaims && nextReason?.includes("text_calendar_collision") && !seen.some((r) => r.includes("text_calendar_collision")))
         seen.unshift(nextReason);

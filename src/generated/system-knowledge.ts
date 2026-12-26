@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T21:25:44.598Z";
+export const GENERATED_AT = "2026-12-26T21:41:58.321Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7953,6 +7953,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "caf54daf061b92a33fecd7662d6cbaf2"
   },
   {
+    "doc_key": "rule:RELAY_ALREADY_SAID_NOTE",
+    "kind": "rule",
+    "title": "Regra — RELAY_ALREADY_SAID_NOTE",
+    "content": "M7.5.70: vai na nota da nova tentativa quando o hóspede já foi avisado de um problema e o caso aberto pode ser o mesmo.\nA IA relê e conclui; mantido o silêncio, ele vale.",
+    "source_path": "src/lib/guest-ai/policy/team-topic.ts",
+    "audience": [],
+    "content_hash": "96bd9717b8aa4a99954d301059d927a9"
+  },
+  {
     "doc_key": "rule:RelDayTime",
     "kind": "rule",
     "title": "Regra — RelDayTime",
@@ -11913,6 +11922,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "64bb174c7862ca7738062aa5890a52c0"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai-incidents/store.server.ts:18807",
+    "kind": "rule",
+    "title": "Regra em store.server.ts",
+    "content": "M7.5.70: ocorrências abertas por mensagem que chegou logo depois de a IA levar um problema à equipe e o hóspede receber\nesse aviso, sem outra fala nossa no meio (\"não resolveu\" enviado enquanto o aviso saía).",
+    "source_path": "src/lib/guest-ai-incidents/store.server.ts",
+    "audience": [],
+    "content_hash": "8a557889e750b2763d4ecb46b80952fd"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai-inquiry/store.server.ts:0",
     "kind": "rule",
     "title": "Regra em store.server.ts",
@@ -12993,6 +13011,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b95e9e03a761e17237bc6d39e3836d15"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/policy/team-topic.ts:5044",
+    "kind": "rule",
+    "title": "Regra em team-topic.ts",
+    "content": "M7.5.70: relato de problema ligado a UM caso aberto, com o aviso de retorno já entregue ao hóspede. `settled` = calar não\ndeixa nada devendo. `confirm` = falta a IA reler e dizer que é o mesmo problema.",
+    "source_path": "src/lib/guest-ai/policy/team-topic.ts",
+    "audience": [],
+    "content_hash": "d3d4e0262dc9e5943f4823585523d6bf"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/policy/timezone-source.ts:0",
     "kind": "rule",
     "title": "Regra em timezone-source.ts",
@@ -13263,7 +13290,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1ffdb550cccd9d75cb95475089e1c0c4"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:17494",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:17519",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,\nlinks, ids de imóvel nem texto). `null` = não chegou à etapa.",
@@ -13272,7 +13299,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fa015ca507821f1d2125d1322825c93"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21448",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21473",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Resposta barrada pelos validadores (17/11/2026, auditoria): texto que o modelo escreveu e os bloqueios, para\na auditoria ver POR QUE foi barrada. Só existe quando o guard de saída diz que o texto é seguro (sem\ncredencial); caso contrário fica `null`.",
@@ -13281,7 +13308,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c60fcb7d9af5cbe0e121a64ddf078d60"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21823",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21848",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash\ntruncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.",
@@ -13290,7 +13317,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "001afc4d22531e50c676fbd8fb893904"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22263",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22288",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "M7.5.48: a recusa é só de condução (jeito de falar) e esta é a resposta que ela segurou, já validada por inteiro\nem autoridade e fato, com as ações e marcos DELA. O turno a entrega se a releitura não der outra. Só em memória.",
@@ -13299,7 +13326,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a4d4892eb9f8bc997dd05199ffa2915e"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24081",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24106",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade\n(imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha\n⇒ nada autorizado (não recusa o turno: só impede promessas).",
@@ -13308,7 +13335,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9bef0357039b4d1a134e33ef6ce4acc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24704",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24729",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Memória do hóspede recorrente — perfil canônico (só leitura). Enriquecimento: falha ou ausência ⇒\n`indisponivel` no prompt, nunca recusa o turno. Cancelamento externo continua encerrando o turno.",
@@ -13317,7 +13344,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "642fd8eac8b7c3de7c0c007c88868a35"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25226",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25251",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Pilar 1 (06/11/2026) — eventos da Home do guia para a cidade do imóvel (só leitura). Enriquecimento:\nfalha ⇒ bloco `indisponivel` (a IA admite não saber), nunca recusa o turno.",
@@ -13326,7 +13353,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:81333",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:81417",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -13380,7 +13407,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11069",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11094",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -13389,7 +13416,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11736",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11761",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -13398,7 +13425,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12567",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12592",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -13407,7 +13434,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12873",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12898",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -13416,7 +13443,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13162",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13187",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
@@ -13425,7 +13452,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13535",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13560",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -13542,7 +13569,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4a31c36f1fe786b8800929de4ac41591"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:12122",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:12367",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Prazo de cancelamento SEM CUSTO desta reserva, calculado pelo sistema (playbook de cancelamento,\n10/11/2026). `unknown` = modalidade não comprovada (nunca presumir).",
@@ -13551,7 +13578,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4958c454fc15429ed287bba46f4c3b7e"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:13631",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13876",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Ocupação do calendário do imóvel (reservas confirmadas de outros hóspedes e bloqueios manuais), só datas,\nsem PII (11/11/2026, caso Gleison). Ausente/`unavailable` ⇒ a IA não presume disponibilidade.",
@@ -13560,7 +13587,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e8fd6ebde44fe10ec893d5f4b3edeb2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:13924",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:14169",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.5.7.1 (17/12/2026): outras reservas confirmadas do MESMO hóspede (mesma conta, origem e id no canal): só a\nanterior imediata, a próxima e as sobreposições. Ausente/`null` = não se aplica; `unavailable` = leitura falhou\n(nunca \"não há outra reserva\"). Contexto, não autoridade: a IA atende só a reserva da conversa e a D9 não muda.",
@@ -13569,7 +13596,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c2684820509242c9163b7594b457b3df"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:14383",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:14628",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.5.7.2 A4 (17/12/2026): estado do pedido de alteração feito na plataforma para ESTA reserva (só pelo id da\nreserva na plataforma). Ausente = não se aplica; `unavailable` = leitura falhou (nunca \"nenhum pedido\").\nContexto: não autoriza nem diz que alterar é possível (Pilar 4.5).",
@@ -13578,7 +13605,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76b379f774605114d737683c5f436a53"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:14795",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:15040",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.6.4-F1: valores comerciais AUTORIZADOS pelo código (taxas), só com a chave GUEST_AI_MONETARY ligada. Ausente = chave\ndesligada (nada muda). Presente com `authorized: []` = a leitura rodou e não há valor autorizado (ou falhou): o\nvalidador recebe lista vazia e bloqueia qualquer valor. Os objetos NÃO podem ser clonados (a prova é a identidade).",
@@ -13587,7 +13614,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b5135f5f067a4e633ca25fdf27771276"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:15906",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:16151",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
@@ -13605,7 +13632,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "42e2c0b8e3aeab1684a6b4d548d7fb1a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:9032",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:5671",
+    "kind": "rule",
+    "title": "Regra em types.ts",
+    "content": "M7.5.70: a IA levou um problema à equipe e o hóspede recebeu esse aviso logo antes da mensagem que abriu este caso. O\nfato prova o aviso, não que o assunto seja o mesmo: isso quem conclui é a IA.",
+    "source_path": "src/lib/guest-ai/types.ts",
+    "audience": [],
+    "content_hash": "1e918fb5276dbbe503bc92bd901c1810"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/types.ts:9277",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Origem (04/12/2026, caso Marcelo): `inquiry` = consulta; `reservation_request` = PEDIDO de reserva já enviado\npelo hóspede (Request to Book), aguardando o anfitrião aceitar. Ausente = consulta (compatível).",
@@ -13614,7 +13650,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2d3dfe014c6e31f3d1a0487affaea142"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:9575",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:9820",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Desfecho do pedido (04/12/2026): a Channex manda `accepted_reservation`/`declined_reservation` (sem a conversa, só\ncom o código) minutos antes de a reserva chegar e se vincular. `accepted` = reserva confirmada (não mandar\nreservar); `declined` = recusado ou expirado (nunca dizer que está confirmada).",
