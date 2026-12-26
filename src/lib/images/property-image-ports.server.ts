@@ -29,6 +29,7 @@ export type ImagePortsClient = {
         maybeSingle(): Result<Record<string, unknown> | null>;
         eq(column: string, value: string): Result<Array<Record<string, unknown>> | null>;
       };
+      in(column: string, values: readonly string[]): Result<Array<Record<string, unknown>> | null>;
     };
   };
   rpc(fn: string, args: Record<string, unknown>): Result<unknown>;
@@ -47,6 +48,8 @@ export type ImagePortsClient = {
 };
 
 const BUCKET = "property-images";
+const PROPERTY_COLUMNS =
+  "id, owner_id, slug, published, hero_image_url, gallery_images, theme_images, access_mode, require_access_gate";
 
 function fail(what: string, error: DbError): never {
   throw new Error(`${what}: ${error?.message ?? "falha"}`);
@@ -100,11 +103,18 @@ export function createImageResolverPorts(
     async loadProperty(propertyId): Promise<PropertyImageRecord | null> {
       const r = await client
         .from("properties")
-        .select("id, owner_id, slug, published, hero_image_url, gallery_images, theme_images, access_mode, require_access_gate")
+        .select(PROPERTY_COLUMNS)
         .eq("id", propertyId)
         .maybeSingle();
       if (r.error) fail("loadProperty", r.error);
       return (r.data as PropertyImageRecord | null) ?? null;
+    },
+    async loadProperties(propertyIds) {
+      if (propertyIds.length === 0) return new Map();
+      const r = await client.from("properties").select(PROPERTY_COLUMNS).in("id", propertyIds);
+      if (r.error) fail("loadProperties", r.error);
+      if (!Array.isArray(r.data)) throw new Error("loadProperties: resposta inválida");
+      return new Map((r.data as PropertyImageRecord[]).map((p) => [p.id, p]));
     },
     async userCanAccessProperty(userId, propertyId) {
       const r = await client.rpc("user_can_access_property", {
