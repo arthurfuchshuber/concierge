@@ -3,7 +3,7 @@
  * seguem recusando. Cadeia e turno REAIS; só o transporte do modelo é falso.
  */
 import { describe, expect, it } from "vitest";
-import { generateGuestAiTurn, rereadFailed, type GenerationTrace, type TurnGenerateDeps } from "@/lib/guest-ai/turn/generate.server";
+import { generateGuestAiTurn, REREAD_CHANGED_SITUATION, rereadFailed, type GenerationTrace, type TurnGenerateDeps } from "@/lib/guest-ai/turn/generate.server";
 import { runTurnChain } from "@/lib/guest-ai/turn-chain";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { CONDUCT_BLOCKS, TEXT_BLOCKS, onlyConductBlocked } from "@/lib/guest-ai/validation/commitment-text";
@@ -186,13 +186,52 @@ describe("turno", () => {
     expect(r.calls).toBe(1);
     expect(text(r) ?? null).toBeNull();
   });
-  it("pausa, posse e escopo recusados na releitura são desfecho dela, não falha", () => {
-    const o = (kind: string, code: string) => ({ kind, code, audit: { structuralBlocks: [], semanticBlocks: [] } }) as never;
-    for (const code of ["human_ownership", "context_unavailable", "compose_unavailable"]) expect(rereadFailed(o("refused", code))).toBe(false);
-    expect(rereadFailed(o("silence", ""))).toBe(false);
-    expect(rereadFailed(o("refused", "semantic_block"))).toBe(true);
-    expect(rereadFailed(o("refused", "parse_invalid_json"))).toBe(true);
+  const o = (kind: string, code?: string) => ({ kind, code }) as never;
+  it.each([...REREAD_CHANGED_SITUATION])("%s na releitura: a situação mudou, a reserva não vale", (code) => {
+    expect(rereadFailed(o("refused", code))).toBe(false);
+  });
+  it("a lista do que derruba a reserva é fechada", () => {
+    expect([...REREAD_CHANGED_SITUATION].sort()).toEqual([
+      "ai_paused_by_team", "batch_contains_paused_messages", "batch_history_mismatch", "batch_scope_mismatch", "batch_turn_mismatch",
+      "context_inconsistent", "conversation_identity_mismatch", "credential_policy_inconsistent", "dossier_out_of_scope",
+      "history_scope_mismatch", "human_ownership_inconsistent", "paused_decision_invalid", "property_identity_mismatch",
+      "property_tenant_mismatch", "reply_during_pause", "reservation_conversation_mismatch", "tenant_unknown",
+    ]);
+  });
+  it.each([
+    "compose_over_budget", "compose_unavailable", "grounding_unverifiable", "final_inconsistent", "structural_validator_invalid",
+    "semantic_validator_invalid", "guard_missing", "guard_failed", "guard_ambiguous", "guard_blocked", "history_unavailable",
+    "context_incomplete", "credential_decision_config_conflict", "structural_block", "semantic_block", "parse_invalid_json", "codigo_que_ainda_nao_existe",
+  ])("%s na releitura: falha do mecanismo, vale a reserva", (code) => {
+    expect(rereadFailed(o("refused", code))).toBe(true);
+  });
+  it("erro técnico é falha; silêncio, pausa, alerta e resposta são desfecho", () => {
     expect(rereadFailed(o("technical_error", "model_call_failed"))).toBe(true);
+    for (const k of ["silence", "paused", "urgent_internal_alert", "reply", "human_action"]) expect(rereadFailed(o(k))).toBe(false);
+  });
+  const second = (change: (c: ReturnType<typeof withCalendar>) => unknown) => {
+    let n = 0;
+    return {
+      ports: (() => ({
+        loadContext: async () => ((n += 1) === 1 ? withCalendar() : change(withCalendar())),
+        loadHistory: async () => history(),
+        loadDossiers: async () => null,
+        loadStayAuthorizationSource: async () => { throw new Error("sem_fonte"); },
+        loadSenderIdentitySource: async () => ({ lookup: "ok", conversationListingId: null, reservationListingId: null, listings: [], twins: [], prefs: [], accounts: [] }),
+      })) as never,
+    };
+  };
+  it("releitura parada antes do modelo por falha do mecanismo ⇒ a reserva sai (turno inteiro)", async () => {
+    const r = await run([reply(ACIMA)], second((c) => ({ ...c, guest: { ...c.guest, phase: "inexistente" } })));
+    expect(r.calls).toBe(1);
+    expect(text(r)).toBe(ACIMA);
+    expect(r.trace.blocked_detail).toContain("conducao_reserva:bloqueada");
+  });
+  it("a conversa passou para outra reserva entre as leituras ⇒ a reserva NÃO sai (turno inteiro)", async () => {
+    const r = await run([reply(ACIMA)], second((c) => ({ ...c, guest: { ...c.guest, stay: { ...c.guest.stay, reservationId: "outra" } } })));
+    expect(r.calls).toBe(1);
+    expect(text(r) ?? null).toBeNull();
+    expect(r.trace.blocked_detail ?? "").not.toContain("conducao_reserva");
   });
   it("sem tempo para reler ⇒ sai a reserva", async () => {
     const r = await run([reply(ACIMA)], {}, 10 * 60_000);

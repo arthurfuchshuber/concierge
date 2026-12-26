@@ -153,6 +153,13 @@ export async function runHandoffWatchdog(deps: WatchdogDeps = {}): Promise<{ che
       }
     }
     await runAssignedPass(db, nowMs, cfg, since, push, res);
+    // M7.5.27 etapa 2: por último e só contagem, dos que o vigia deu por respondidos. Não avisa e não muda o retorno.
+    const settled = rows.filter((r) => answered.has(r.id));
+    if (settled.length > 0) {
+      const { countUnansweredHandoffs } = await import("@/lib/handoff-unanswered-count.server");
+      const due = planWatchdog(settled, new Set(), nowMs, cfg).map((a) => ({ row: settled.find((r) => r.id === a.id)!, stage: a.stage }));
+      await countUnansweredHandoffs(db, due, nowMs);
+    }
   } catch (e) {
     console.error("[handoff-watchdog] falhou", e instanceof Error ? e.name : "erro");
   }

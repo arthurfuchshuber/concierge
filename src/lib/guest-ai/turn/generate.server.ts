@@ -23,7 +23,7 @@
 import { loadPendingReply, type PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
 import { declaredGapsCode } from "@/lib/guest-ai/turn/declared-gaps";
 import { credentialDecisionEnabled } from "@/lib/guest-ai/turn/credential-decision-flag";
-import { runTurnChain, type ChainDeps, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
+import { runTurnChain, type ChainDeps, type ChainOutcome, type ChainRefusalCode } from "@/lib/guest-ai/turn-chain";
 import { keepStageNotes, stageTimingNote } from "@/lib/guest-ai/turn/stage-timing-note";
 import { cutKindOf, cutNote, rescueAllowed } from "@/lib/guest-ai/turn/cut-rescue";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
@@ -514,9 +514,35 @@ export function retryReason(o: ChainOutcome): string | null {
   return null;
 }
 
-/** M7.5.48: a releitura não deu resposta utilizável? Pausa, posse, silêncio e recusa de contexto são desfechos dela, não falha. */
+/**
+ * M7.5.48: recusas que mostram que a SITUAÇÃO mudou entre as duas leituras (equipe no comando, conversa, reserva, imóvel
+ * ou lote que não são mais os mesmos). Só elas derrubam a reserva. Lista FECHADA: código novo nasce como falha da
+ * releitura, porque a resposta reservada já passou em autoridade e fato e a barreira antes do envio confere de novo.
+ */
+export const REREAD_CHANGED_SITUATION: ReadonlySet<ChainRefusalCode> = new Set<ChainRefusalCode>([
+  "ai_paused_by_team",
+  "human_ownership_inconsistent",
+  "reply_during_pause",
+  "paused_decision_invalid",
+  "batch_scope_mismatch",
+  "batch_turn_mismatch",
+  "batch_history_mismatch",
+  "batch_contains_paused_messages",
+  "tenant_unknown",
+  "property_tenant_mismatch",
+  "property_identity_mismatch",
+  "conversation_identity_mismatch",
+  "reservation_conversation_mismatch",
+  "context_inconsistent",
+  "credential_policy_inconsistent",
+  "dossier_out_of_scope",
+  "history_scope_mismatch",
+]);
+
+/** M7.5.48: a releitura não deu desfecho próprio? Resposta, silêncio, pausa e situação que mudou são dela; o resto é falha. */
 export function rereadFailed(o: ChainOutcome): boolean {
-  return o.kind === "technical_error" || retryReason(o) !== null;
+  if (o.kind === "technical_error") return true;
+  return o.kind === "refused" && !REREAD_CHANGED_SITUATION.has(o.code);
 }
 
 /**
