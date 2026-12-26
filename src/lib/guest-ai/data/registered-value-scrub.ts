@@ -105,6 +105,10 @@ function valuePattern(value: string): RegExp {
   );
 }
 
+/** Valor sem algarismo: só escrito igual, sem separadores no meio. */
+const writtenPattern = (value: string): RegExp =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(value)}(?![\\p{L}\\p{N}])`, "giu");
+
 interface Chunk extends Span {
   digits: string;
   spoken: boolean;
@@ -211,12 +215,7 @@ export function createRegisteredValueMatcher(
   const short = new Set([...all].filter((v) => v.length < MIN_LENGTH));
   const numeric = values.filter((v) => /^\d+$/.test(v));
   const numericSet = new Set(numeric);
-  const patterns = [
-    ...values.map(valuePattern),
-    ...[...written]
-      .map(escapeRe)
-      .map((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`, "giu")),
-  ];
+  const patterns = [...values.map(valuePattern), ...[...written].map(writtenPattern)];
   const known = [
     ...facts.names.filter((n) => /\d/.test(n)).map((n) => n.trim()),
     // do nome e do endereço, cada número junto da palavra que o antecede
