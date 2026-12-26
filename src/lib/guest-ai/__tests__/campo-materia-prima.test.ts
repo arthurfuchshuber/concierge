@@ -9,7 +9,7 @@ import { buildSystemPrompt, SYSTEM_PROMPT_VERSION } from "@/lib/guest-ai/system-
 const SURFACES = ["airbnb", "whatsapp", "guide_chat"] as const;
 
 describe("campo como matéria-prima (prompt)", () => {
-  it("versão do roteiro identifica a mudança", () => expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.1"));
+  it("versão do roteiro identifica a mudança", () => expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.4"));
   for (const surface of SURFACES) {
     const p = buildSystemPrompt(surface);
     it(`${surface}: matéria-prima, só o trecho necessário, sem colar o campo`, () => {

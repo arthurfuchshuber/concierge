@@ -24,9 +24,9 @@
 // proporcional obrigatória, sem panfletagem não pedida, sem clichê de SAC e sem cacofonia.
 // 2026-12-04.3 (caso Carolina): cumprimento pelo primeiro nome quando o hóspede cumprimenta ou retoma após horas.
 // 2026-12-05.1 (caso Studio 103 / Izabela): sem qualificador técnico de cadastro entre parênteses na logística.
-// 2026-12-26.1 (regra do titular de 24/12): sem desculpa, culpa nem responsabilidade em problema que está com a equipe.
+// 2026-12-26.2 (regra do titular de 24/12): sem desculpa, culpa nem responsabilidade em problema que está com a equipe.
 // 2026-12-26.1 (titular, 26/12): gentileza em todas as falas; a firmeza está na decisão, nunca no tom.
-export const PERSONA_VERSION = "persona.2026-12-26.1";
+export const PERSONA_VERSION = "persona.2026-12-26.2";
 
 export interface PersonaPrinciple {
   /** Id estável (rastreabilidade e testes). */

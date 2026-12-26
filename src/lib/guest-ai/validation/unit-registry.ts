@@ -65,6 +65,12 @@ export interface TurnUnitRegistry {
   today: string | null;
   /** N4: textos do histórico (dobrados), só para reconhecer menção histórica. Nunca vai à auditoria. */
   historyTexts: readonly string[];
+  /**
+   * M7.5.60: textos do Dossiê do PRÓPRIO imóvel que foram ao prompt desta tentativa (dobrados). Citação neutra que está
+   * escrita aqui é fato lido, não invenção ("a chave fica no apartamento 305"). Nunca prova disponibilidade nem oferta;
+   * nunca vai à auditoria.
+   */
+  sourceTexts?: readonly string[];
   /** Localidades do imóvel (cidade, estado, país), dobradas: nunca são unidades. */
   localities: readonly string[];
   /** Nomes de pessoas conhecidas no turno (interlocutor), dobrados: nunca são unidades. */
@@ -127,6 +133,8 @@ export interface BuildUnitRegistryInput {
    * oferta; o endereço não é fonte. Ausente/`null`/inválido ⇒ nada é somado.
    */
   primaryApartmentNumber?: string | null;
+  /** Textos do Dossiê principal que foram ao prompt final (ver `TurnUnitRegistry.sourceTexts`). */
+  sourceTexts?: readonly string[];
   /** Textos do histórico do turno (todos os falantes), só para N4. */
   historyTexts: readonly string[];
   /**
@@ -219,9 +227,9 @@ export function ownApartmentToken(raw: string | null | undefined): string | null
   return /^(?=.*\d)[0-9A-Za-z-]{1,6}$/.test(t) ? t : null;
 }
 
-/** Parte do apartamento da linha `apartamento_e_vaga` do Dossiê ("Apto 202 · vaga 3" ⇒ "202"); sem "Apto N" ⇒ `null`. */
+/** Parte do apartamento da linha `apartamento_e_vaga` do Dossiê ("Apto 202 · vaga 3" e "Apto 202, Bloco 1" ⇒ "202"); sem "Apto N" ⇒ `null`. */
 export function apartmentFromDossierRow(value: string | null | undefined): string | null {
-  const m = /^\s*Apto\s+([0-9A-Za-z-]{1,6})(?:\s|·|$)/.exec(value ?? "");
+  const m = /^\s*Apto\s+([0-9A-Za-z-]{1,6})(?:[\s,;(·]|$)/.exec(value ?? "");
   return m ? ownApartmentToken(m[1]) : null;
 }
 
@@ -524,6 +532,7 @@ export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRe
     entries: Object.freeze(entries.filter((e) => e.names.length > 0 || e.roomsId !== null)),
     today,
     historyTexts: Object.freeze(input.historyTexts.map((t) => foldText(t))),
+    sourceTexts: Object.freeze(primaryOk ? (input.sourceTexts ?? []).map((t) => foldText(t)) : []),
     localities: Object.freeze(localities),
     personNames: Object.freeze(personNames),
     guestTurn: guestTurnOf(input.guestTurnTexts),

@@ -225,6 +225,26 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
     { onConflict: "property_id,source,external_uid" },
   );
   if (error) throw new Error(error.message);
+  // Extrato dos canais (26/12/2026): o aviso de pagamento entra como linha provisória. Nunca bloqueia a reserva.
+  if (a.status !== "cancelled" && numero(a.meta?.paid_out_amount) != null) {
+    try {
+      const { recordPayoutNotice } = await import("@/lib/channel-statement.server");
+      const rich = richReservationFields(completo);
+      await recordPayoutNotice(admin, {
+        propertyId,
+        code: contacts.code,
+        netTotal: rich.net_total,
+        cohostPayout: rich.cohost_payout,
+        paidOut: numero(a.meta.paid_out_amount),
+        currency: txt(a.currency),
+        stayStart: a.arrival_date,
+        stayEnd: a.departure_date,
+      });
+    } catch (e) {
+      /* silent — the statement notice must never block saving the booking */
+      console.warn("[channel-statement] aviso de pagamento", e instanceof Error ? e.message : String(e));
+    }
+  }
   // Fatos do Dossiê da estadia a partir do PRÓPRIO payload da revisão (100% dos campos, classificados). Nenhuma
   // leitura pelo proxy da Channex (proibida pela diretiva de 01/12/2026: risco de bloqueio da conta). Falha não
   // bloqueia a gravação.

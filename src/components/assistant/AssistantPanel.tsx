@@ -46,6 +46,7 @@ import { enviarMidia } from "@/lib/media-upload";
 import type { AssistantAsk, AssistantMessage, PendingAction } from "@/lib/assistant-types";
 import { requiresExplicitConfirmation } from "@/lib/assistant-types";
 import { mergeAssistantMessages } from "@/lib/assistant/merge-messages";
+import { streamTextBuffer } from "@/lib/assistant/stream-text";
 import { orphanState } from "@/lib/assistant/orphan-question";
 import { supabase } from "@/integrations/supabase/client";
 import { ChatMarkdown } from "@/components/chat/ChatMarkdown";
@@ -293,20 +294,14 @@ export function AssistantPanel({
     let buffer = "";
     let done: AssistantAsk | null = null;
     let failure: string | null = null;
-    let currentStep = 0;
-    let partial = "";
+    const liveText = streamTextBuffer();
 
     const handle = (event: string, payload: any) => {
       if (event === "stage") setStage(String(payload?.label ?? ""));
       else if (event === "delta") {
         // Cada rodada de ferramentas pode escrever texto; o que vale é o
         // da rodada atual — o preâmbulo da anterior não fica colado.
-        if (payload?.step !== currentStep) {
-          currentStep = payload?.step ?? currentStep;
-          partial = "";
-        }
-        partial += String(payload?.text ?? "");
-        setStreamed(partial);
+        setStreamed(liveText(payload));
       } else if (event === "done") done = payload as AssistantAsk;
       else if (event === "error") failure = String(payload?.message ?? "");
     };

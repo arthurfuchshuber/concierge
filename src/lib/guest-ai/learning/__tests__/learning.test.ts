@@ -7,9 +7,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   evaluateCandidate,
-  isOneOff,
-  learningThemeKey,
+  hasProtectedData,
   normalizeLivingRows,
+  LIVING_CONFLICT_RULE,
   renderLivingDocument,
   reviewCandidate,
   type LearningCandidateInput,
@@ -41,16 +41,44 @@ describe("candidatura", () => {
   });
 
   it.each([
-    "O hóspede chegou às 14h e reclamou do barulho.",
-    "Hoje a água acabou por causa da obra da rua.",
     "A reserva HMRDNHH22 pediu berço extra.",
-    "Em 08/11 o ar-condicionado parou.",
     "Cobrar R$ 50 pela limpeza extra.",
-    "A Sra. Patrícia prefere toalhas extras.",
     "Ligar para +55 41 98417 1017 se faltar luz.",
-  ])("pontual ⇒ recusa: %s", (statement) => {
-    expect(isOneOff(statement)).toBe(true);
-    expect(evaluateCandidate({ ...base, statement })).toEqual({ ok: false, code: "one_off_fact" });
+    "A diária extra da vaga sai por 50 reais.",
+    "O transporte até o centro custa 20 dólares.",
+    "O taxista cobra USD 20 até o aeroporto.",
+    "A lavanderia custa 1,50 euro por peça.",
+    "O frete ficou em 2 mil reais.",
+    "A reserva HMRDNHABCD pediu berço extra.",
+  ])("dado protegido ⇒ recusa: %s", (statement) => {
+    expect(evaluateCandidate({ ...base, statement })).toEqual({ ok: false, code: "protected_data" });
+  });
+
+  it.each([
+    "A piscina do condomínio funciona das 8h às 22h todos os dias.",
+    "O gás é trocado pelo zelador quando o hóspede pediu na portaria.",
+    "Fale com o Seu Zé da portaria para liberar a garagem.",
+    "O MICROONDAS só liga com o DISJUNTOR da cozinha armado.",
+    "Quem gosta de silêncio dorme melhor no quarto dos fundos.",
+    "A partir de 01/03 o portão lateral abre só por dentro.",
+    "O chuveiro do 2 realmente demora a esquentar.",
+    "A prateleira suporta peso 20 quilos no máximo.",
+    "O quarto 3 tem vista real para o lago.",
+  ])("nenhuma palavra recusa fato do imóvel (M7.5.59): %s", (statement) => {
+    expect(evaluateCandidate({ ...base, statement }).ok).toBe(true);
+  });
+
+  it("o nome do hóspede da conversa nunca entra; a mesma palavra como coisa, sim", () => {
+    const g = ["Rosa Almeida"];
+    expect(hasProtectedData("Rosa achou o colchão do quarto duro.", g)).toBe(true);
+    expect(hasProtectedData("O colchão foi trocado para ROSA ALMEIDA e Rosa gostou.", g)).toBe(true);
+    expect(hasProtectedData("A toalha rosa fica no armário do banheiro.", g)).toBe(false);
+    expect(hasProtectedData("O colchão do quarto é firme.", ["", "  "])).toBe(false);
+    expect(hasProtectedData("quem pediu o berço foi rosa almeida, no quarto dos fundos.", g)).toBe(true);
+    expect(hasProtectedData("A família Almeida gostou do quarto dos fundos.", g)).toBe(true);
+    expect(hasProtectedData("O interfone toca no nome ALMEIDA.", g)).toBe(true);
+    expect(hasProtectedData("Dos quartos, o maior é o dos fundos.", ["Ana dos Santos"])).toBe(false);
+    expect(evaluateCandidate({ ...base, statement: "Patrícia prefere o quarto dos fundos.", evidence: { ...base.evidence, guestNames: ["patricia souza"] } })).toEqual({ ok: false, code: "protected_data" });
   });
 
   it("segredo nunca vira aprendizado (D9)", () => {
@@ -138,20 +166,14 @@ describe("a mais recente aprovada prevalece (10/11/2026)", () => {
     decided_at,
   });
 
-  it("regra aprovada hoje substitui a anterior conflitante do mesmo tema no prompt", () => {
-    const items = normalizeLivingRows("p1", [
+  it("fatos sobre o mesmo objeto convivem; os dois chegam, o mais novo primeiro, venham em que ordem vierem", () => {
+    const rows = [
       row("old", "O Wi-Fi da varanda depende do repetidor branco da sala.", "2026-10-01T10:00:00Z"),
       row("new", "O Wi-Fi da varanda agora usa o roteador novo do corredor.", "2026-11-10T09:00:00Z"),
-    ]);
-    expect(items.map((i) => i.id)).toEqual(["new"]);
-  });
-
-  it("vence pela data de decisão, não pela ordem de chegada das linhas", () => {
-    const items = normalizeLivingRows("p1", [
-      row("new", "O Wi-Fi da varanda agora usa o roteador novo do corredor.", "2026-11-10T09:00:00Z"),
-      row("old", "O Wi-Fi da varanda depende do repetidor branco da sala.", "2026-10-01T10:00:00Z"),
-    ].reverse());
-    expect(items.map((i) => i.id)).toEqual(["new"]);
+    ];
+    expect(normalizeLivingRows("p1", rows).map((i) => [i.id, i.approvedAt])).toEqual([["new", "2026-11-10"], ["old", "2026-10-01"]]);
+    expect(normalizeLivingRows("p1", [...rows].reverse()).map((i) => i.id)).toEqual(["new", "old"]);
+    expect(LIVING_CONFLICT_RULE).toMatch(/vale a mais recente/);
   });
 
   it("temas diferentes convivem (outro objeto, outro cômodo ou outra categoria)", () => {
@@ -164,18 +186,13 @@ describe("a mais recente aprovada prevalece (10/11/2026)", () => {
     expect(items.map((i) => i.id).sort()).toEqual(["a", "b", "c", "d"]);
   });
 
-  it("chave de tema: sem acento, minúsculas, termos com hífen inteiros", () => {
-    expect(learningThemeKey("equipamentos", "O Wi-Fi da Varanda depende…")).toBe("equipamentos::wi-fi varanda");
-    expect(learningThemeKey("equipamentos", "A cafeteira elétrica fica na cozinha")).toBe("equipamentos::cafeteira eletrica");
-  });
-
-  it("na visualização (renderLivingDocument) só aparece a mais recente do tema", () => {
+  it("na visualização (renderLivingDocument) a mais recente vem primeiro", () => {
     const base = { propertyId: "p1", category: "equipamentos" as const, source: "incident_resolved" as const, evidenceRefs: ["m"], status: "approved" as const, createdAt: "2026-10-01T00:00:00Z", decidedBy: "u", history: [] };
     const txt = renderLivingDocument("p1", [
       { ...base, id: "old", statement: "O Wi-Fi da varanda depende do repetidor branco da sala.", decidedAt: "2026-10-01T10:00:00Z" },
       { ...base, id: "new", statement: "O Wi-Fi da varanda agora usa o roteador novo do corredor.", decidedAt: "2026-11-10T09:00:00Z" },
     ]);
     expect(txt).toContain("roteador novo");
-    expect(txt).not.toContain("repetidor branco");
+    expect(txt.indexOf("roteador novo")).toBeLessThan(txt.indexOf("repetidor branco"));
   });
 });
