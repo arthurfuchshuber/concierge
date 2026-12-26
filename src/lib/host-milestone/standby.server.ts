@@ -13,30 +13,6 @@ const message = (e: unknown) => (e instanceof Error ? e.message : "erro");
 const adminDb = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 type Admin = Awaited<ReturnType<typeof adminDb>>;
 
-export async function markCheckinStandby(propertyId: string, reservationId: string): Promise<boolean> {
-  try {
-    const admin = await adminDb();
-    const { data: card } = await admin
-      .from("guest_arrival_status")
-      .select("status, done_at")
-      .eq("reservation_id", reservationId)
-      .eq("kind", "checkin")
-      .maybeSingle();
-    if (card && (card.status !== "pending" || card.done_at)) return false; // já resolvido: a espera não reabre o card
-    const { error } = await admin
-      .from("guest_arrival_status")
-      .upsert(
-        { property_id: propertyId, reservation_id: reservationId, kind: "checkin", status: "pending", note: HOST_CHECKIN_STANDBY_NOTE },
-        { onConflict: "reservation_id,kind" },
-      );
-    if (error) throw new Error(error.message);
-    return true;
-  } catch (e) {
-    console.error("[checkin-standby] falha ao marcar", message(e));
-    return false;
-  }
-}
-
 async function propertyZone(admin: Admin, propertyId: string): Promise<string> {
   const { data, error } = await admin.from("properties").select("city, country").eq("id", propertyId).maybeSingle();
   if (error || !data) throw new Error("imóvel não lido");
@@ -71,37 +47,53 @@ async function recordStandby(admin: Admin, eventType: string, ref: { propertyId:
   }
 }
 
+type Hold = "written" | "kept" | "not_pending" | "failed";
+
+/** Grava a nota da espera só em card pendente, sem trocar as de `keep`. Nunca reabre card que outra pessoa resolveu. */
+async function writeHold(admin: Admin, propertyId: string, reservationId: string, note: string, keep: ReadonlyArray<"ai" | "host">): Promise<Hold> {
+  // Duas voltas: na primeira, o card pode nascer ou mudar de nota entre a leitura e a escrita.
+  for (let i = 0; i < 2; i++) {
+    const { data: card, error } = await admin
+      .from("guest_arrival_status")
+      .select("id, status, done_at, note")
+      .eq("reservation_id", reservationId)
+      .eq("kind", "checkin")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!card) {
+      const ins = await admin
+        .from("guest_arrival_status")
+        .insert({ property_id: propertyId, reservation_id: reservationId, kind: "checkin", status: "pending", note });
+      if (!ins.error) return "written";
+      if (ins.error.code !== "23505") throw new Error(ins.error.message);
+      continue;
+    }
+    if (card.status !== "pending" || card.done_at) return "not_pending";
+    const current = standbyOf(card.note);
+    if (current && keep.includes(current)) return "kept";
+    if (await swapNote(admin, card, note)) return "written";
+  }
+  return "failed";
+}
+
+/** Espera confirmada pelo anfitrião: vale sobre a da IA. */
+export async function markCheckinStandby(propertyId: string, reservationId: string): Promise<boolean> {
+  try {
+    const out = await writeHold(await adminDb(), propertyId, reservationId, HOST_CHECKIN_STANDBY_NOTE, ["host"]);
+    return out === "written" || out === "kept";
+  } catch (e) {
+    console.error("[checkin-standby] falha ao marcar", message(e));
+    return false;
+  }
+}
+
 /** `waiting` ⇒ a espera existe (criada agora ou antes). `not_pending` ⇒ outra pessoa ou rotina já resolveu o card. */
 export async function holdAiEntry(propertyId: string, reservationId: string, now: Date = new Date()): Promise<"waiting" | "not_pending" | "failed"> {
   try {
     const admin = await adminDb();
-    const note = aiStandbyNote(now, await propertyZone(admin, propertyId));
-    // Duas voltas: na primeira, o card pode nascer ou mudar de nota entre a leitura e a escrita.
-    for (let i = 0; i < 2; i++) {
-      const { data: card, error } = await admin
-        .from("guest_arrival_status")
-        .select("id, status, done_at, note")
-        .eq("reservation_id", reservationId)
-        .eq("kind", "checkin")
-        .maybeSingle();
-      if (error) throw new Error(error.message);
-      if (card && (card.status !== "pending" || card.done_at)) return "not_pending";
-      if (card && standbyOf(card.note)) return "waiting";
-      let written: boolean;
-      if (card) written = await swapNote(admin, card, note);
-      else {
-        const ins = await admin
-          .from("guest_arrival_status")
-          .insert({ property_id: propertyId, reservation_id: reservationId, kind: "checkin", status: "pending", note });
-        if (ins.error && ins.error.code !== "23505") throw new Error(ins.error.message);
-        written = !ins.error;
-      }
-      if (written) {
-        await recordStandby(admin, "guest_ai.entry_hold", { propertyId, reservationId }, { recognized_at: now.toISOString() });
-        return "waiting";
-      }
-    }
-    return "failed";
+    const out = await writeHold(admin, propertyId, reservationId, aiStandbyNote(now, await propertyZone(admin, propertyId)), ["ai", "host"]);
+    if (out === "written") await recordStandby(admin, "guest_ai.entry_hold", { propertyId, reservationId }, { recognized_at: now.toISOString() });
+    return out === "written" || out === "kept" ? "waiting" : out;
   } catch (e) {
     console.error("[checkin-standby] falha ao marcar a espera da IA", message(e));
     return "failed";

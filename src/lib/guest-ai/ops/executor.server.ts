@@ -77,6 +77,7 @@ export type OpsApplyPortResult =
       ok: false;
       code:
         | "panel_refused"
+        | "entry_waiting_previous_stay"
         | "card_done"
         | "apply_failed"
         | "staff_prediction_race"

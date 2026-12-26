@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const upserts: unknown[] = [];
+const inserts: unknown[] = [];
 const applyOpsAction = vi.fn(async () => ({ ok: false, code: "panel_refused" }));
 
 function table(name: string) {
@@ -16,7 +16,7 @@ function table(name: string) {
   const chain = () => q;
   for (const k of ["select", "eq", "is", "in", "order", "limit", "neq"]) q[k] = chain;
   q["maybeSingle"] = async () => ({ data: data[name] ?? null });
-  q["upsert"] = async (row: unknown) => { upserts.push(row); return { error: null }; };
+  q["insert"] = async (row: unknown) => { inserts.push(row); return { error: null }; };
   q["then"] = (res: (v: unknown) => unknown) => res({ data: name === "property_reservations" ? [{ id: "r1", checkin_date: "2026-11-10", checkout_date: "2026-11-14" }] : (rows[name] ?? []) });
   return q;
 }
@@ -29,7 +29,7 @@ const chatJson = vi.fn(async (..._: unknown[]): Promise<{ data: unknown }> => ({
 vi.mock("@/lib/llm/gateway.server", () => ({ chatJson }));
 
 describe("T-STANDBY-03 · 'Check-in confirmado' com limpeza anterior em aberto", () => {
-  beforeEach(() => { upserts.length = 0; applyOpsAction.mockClear(); chatJson.mockClear(); vi.useFakeTimers(); vi.setSystemTime(new Date("2026-11-14T17:00:00Z")); });
+  beforeEach(() => { inserts.length = 0; applyOpsAction.mockClear(); chatJson.mockClear(); vi.useFakeTimers(); vi.setSystemTime(new Date("2026-11-14T17:00:00Z")); });
 
   it("grava a nota de standby e o card de check-in continua PENDENTE (nunca done)", async () => {
     const { processHostMilestone } = await import("../host-milestone.server");
@@ -37,13 +37,13 @@ describe("T-STANDBY-03 · 'Check-in confirmado' com limpeza anterior em aberto",
     chatJson.mockResolvedValueOnce({ data: { milestone: "checkin_done", confidence: 0.95 } });
     const out = await processHostMilestone({ conversationId: "c1", hostText: "Check-in confirmado.", automated: false });
     expect(out).toBe("standby_cleaning");
-    expect(upserts).toEqual([{ property_id: "p1", reservation_id: "r2", kind: "checkin", status: "pending", note: HOST_CHECKIN_STANDBY_NOTE }]);
+    expect(inserts).toEqual([{ property_id: "p1", reservation_id: "r2", kind: "checkin", status: "pending", note: HOST_CHECKIN_STANDBY_NOTE }]);
   });
 
   it("mensagem automática/programada nunca dá baixa nem entra em standby", async () => {
     const { processHostMilestone } = await import("../host-milestone.server");
     await processHostMilestone({ conversationId: "c1", hostText: "Seu check-in está confirmado!", automated: true });
-    expect(upserts).toHaveLength(0);
+    expect(inserts).toHaveLength(0);
     expect(applyOpsAction).not.toHaveBeenCalled();
   });
 

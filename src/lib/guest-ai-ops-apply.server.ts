@@ -248,6 +248,7 @@ export async function applyOpsAction(
         // a limpeza pode ter terminado entre a recusa e a espera: confere de novo, para ela não ficar presa
         const released = state === "waiting" ? await releaseHeld() : null;
         if (released) return released;
+        if (state === "waiting") return { ok: false, code: "entry_waiting_previous_stay" };
       }
       return { ok: false, code: "panel_refused" };
     }

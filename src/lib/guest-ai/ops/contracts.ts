@@ -101,6 +101,8 @@ export const OPS_REFUSAL_CODES = [
   "state_unavailable",
   // execução (live): a rotina oficial do painel recusou ou falhou; a previsão encontrou a da equipe
   "panel_refused",
+  /** M7.5.72: entrada reconhecida; o painel recusou pela estadia anterior e ela ficou em espera. */
+  "entry_waiting_previous_stay",
   "apply_failed",
   "staff_prediction_race",
   "staff_author_unknown",

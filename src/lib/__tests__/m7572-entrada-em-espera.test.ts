@@ -124,7 +124,7 @@ describe("a nota da espera", () => {
 
 describe("a entrada reconhecida com a limpeza anterior aberta", () => {
   it("fica em espera, pendente, e é baixada ao fim da limpeza com a hora em que foi reconhecida", async () => {
-    expect(await recognize()).toEqual({ ok: false, code: "panel_refused" });
+    expect(await recognize()).toEqual({ ok: false, code: "entry_waiting_previous_stay" });
     expect(card()).toMatchObject({ status: "pending", done_at: null });
     expect(standbyOf(card()!.note as string)).toBe("ai");
     at(LATER);
@@ -305,6 +305,23 @@ describe("espera confirmada pelo anfitrião (sem regressão)", () => {
     Object.assign(card()!, { status: "done", done_at: RECOGNIZED, note: "Confirmado pela equipe" });
     expect(await markCheckinStandby("p1", "novo")).toBe(false);
     expect(card()).toMatchObject({ status: "done", note: "Confirmado pela equipe" });
+  });
+  it("card concluído entre a leitura e a gravação também não é reaberto", async () => {
+    const byTeam = { status: "done", done_at: RECOGNIZED };
+    h.before.push({ op: "update", table: "guest_arrival_status", run: () => Object.assign(card()!, byTeam) });
+    expect(await markCheckinStandby("p1", "novo")).toBe(false);
+    expect(card()).toMatchObject({ ...byTeam, note: null });
+  });
+  it("card concluído por outra rotina antes de existir linha ⇒ a gravação perde a corrida e respeita", async () => {
+    h.tables.guest_arrival_status = [cleaning()];
+    h.before.push({ op: "insert", table: "guest_arrival_status", run: () => void h.tables.guest_arrival_status!.push({ id: "c9", property_id: "p1", reservation_id: "novo", kind: "checkin", status: "done", done_at: RECOGNIZED, concluded_at: null, note: null }) });
+    expect(await markCheckinStandby("p1", "novo")).toBe(false);
+    expect(card()).toMatchObject({ status: "done", note: null });
+  });
+  it("o anfitrião confirma o que a IA já tinha reconhecido ⇒ a espera passa a ser dele", async () => {
+    await recognize();
+    expect(await markCheckinStandby("p1", "novo")).toBe(true);
+    expect(card()!.note).toBe(HOST_CHECKIN_STANDBY_NOTE);
   });
 });
 
