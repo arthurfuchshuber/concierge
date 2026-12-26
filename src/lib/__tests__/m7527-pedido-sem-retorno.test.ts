@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   classifyLastReply,
-  countPromisedReturns,
-  PROMISED_RETURN_EVENT,
-  promiseEventId,
-} from "@/lib/handoff-promise-count.server";
+  countUnansweredHandoffs,
+  HANDOFF_UNANSWERED_EVENT,
+  unansweredEventId,
+} from "@/lib/handoff-unanswered-count.server";
 import { runHandoffWatchdog, type WatchdogRow } from "@/lib/handoff-watchdog.server";
 
 const NOW = Date.parse("2026-12-26T20:00:00Z");
@@ -131,10 +131,10 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-describe("M7.5.27 etapa 2 · retorno prometido sem resposta", () => {
-  it("decisão: só o turno que pediu a equipe, sem decisão humana, é promessa em aberto", () => {
+describe("M7.5.27 etapa 2 · pedido à equipe sem retorno", () => {
+  it("decisão: só o turno que pediu a equipe, sem decisão humana, conta", () => {
     const t = { id: "t", created_at: ago(1), handoff_needed: true, suggested_text: null };
-    expect(classifyLastReply(t, false)).toBe("promised");
+    expect(classifyLastReply(t, false)).toBe("handoff_requested");
     expect(classifyLastReply(t, true)).toBeNull();
     expect(classifyLastReply({ ...t, handoff_needed: false }, false)).toBeNull();
     expect(classifyLastReply(null, false)).toBe("turn_missing");
@@ -146,13 +146,18 @@ describe("M7.5.27 etapa 2 · retorno prometido sem resposta", () => {
     expect(r.result).toEqual({ checked: 1, reminded: 0, escalated: 0 });
     expect(r.writes.map((w) => `${w.op}:${w.table}`)).toEqual(["insert:ai_system_events"]);
     expect(r.events()[0]).toMatchObject({
-      event_type: PROMISED_RETURN_EVENT,
+      event_type: HANDOFF_UNANSWERED_EVENT,
       tenant_id: "dono",
       conversation_id: "c1",
       property_id: "p1",
       entity_id: "a1",
       correlation_id: "t1",
-      metadata: { stage: "remind", outcome: "promised", waited_min: 12, own_turn_text: true },
+      metadata: {
+        stage: "remind",
+        outcome: "handoff_requested",
+        waited_min: 12,
+        own_turn_text: true,
+      },
     });
   });
 
@@ -182,15 +187,9 @@ describe("M7.5.27 etapa 2 · retorno prometido sem resposta", () => {
   });
 
   it("outro encaminhamento da mesma conversa conta de novo", () => {
-    expect(promiseEventId(conv(12), "remind", "promised")).not.toBe(
-      promiseEventId(conv(50), "remind", "promised"),
-    );
-    expect(promiseEventId(conv(12), "remind", "promised")).toBe(
-      promiseEventId(
-        conv(12, { handoff_at: ago(12).replace("Z", "+00:00") }),
-        "remind",
-        "promised",
-      ),
+    expect(unansweredEventId(conv(12), "remind")).not.toBe(unansweredEventId(conv(50), "remind"));
+    expect(unansweredEventId(conv(12), "remind")).toBe(
+      unansweredEventId(conv(12, { handoff_at: ago(12).replace("Z", "+00:00") }), "remind"),
     );
   });
 
@@ -210,7 +209,7 @@ describe("M7.5.27 etapa 2 · retorno prometido sem resposta", () => {
     }
   });
 
-  it("nota interna não encobre a promessa", async () => {
+  it("nota interna não encobre o pedido", async () => {
     const tables = base(12);
     tables["property_chat_messages"]!.push({
       id: "n",
@@ -256,7 +255,7 @@ describe("M7.5.27 etapa 2 · retorno prometido sem resposta", () => {
     expect((await run(tables)).events()).toEqual([]);
   });
 
-  it("decisão humana depois do turno encerra a promessa; decisão antiga ou pendente, não", async () => {
+  it("decisão humana depois do turno encerra o pedido; decisão antiga ou pendente, não", async () => {
     const decided = async (decided_at: string | null) => {
       const tables = base(12);
       tables["guest_ai_human_decisions"] = [{ id: "d", conversation_id: "c1", decided_at }];
@@ -278,11 +277,22 @@ describe("M7.5.27 etapa 2 · retorno prometido sem resposta", () => {
     expect((await run(tables)).events()).toEqual([]);
   });
 
-  it("promessa já contada não vira também caso sem turno no mesmo prazo", async () => {
-    const tables = base(12);
-    await run(tables);
-    tables["guest_ai_turns"] = [];
-    expect((await run(tables)).events()).toEqual([]);
+  it("um só registro por prazo quando o turno aparece ou some depois do primeiro", async () => {
+    const late = base(12);
+    const turns = late["guest_ai_turns"]!;
+    late["guest_ai_turns"] = [];
+    await run(late);
+    late["guest_ai_turns"] = turns;
+    expect((await run(late)).events()).toEqual([]);
+    expect(late["ai_system_events"]).toMatchObject([{ metadata: { outcome: "turn_missing" } }]);
+
+    const gone = base(12);
+    await run(gone);
+    gone["guest_ai_turns"] = [];
+    expect((await run(gone)).events()).toEqual([]);
+    expect(gone["ai_system_events"]).toMatchObject([
+      { metadata: { outcome: "handoff_requested" } },
+    ]);
   });
 
   it("falha em qualquer leitura não conta, não avisa e vai ao log", async () => {
@@ -298,7 +308,7 @@ describe("M7.5.27 etapa 2 · retorno prometido sem resposta", () => {
       expect(r.result).toEqual({ checked: 1, reminded: 0, escalated: 0 });
     }
     expect(console.error).toHaveBeenCalledWith(
-      "[handoff-watchdog] contagem de retorno prometido incompleta",
+      "[handoff-watchdog] contagem de pedido à equipe sem retorno incompleta",
       1,
     );
   });
@@ -306,7 +316,7 @@ describe("M7.5.27 etapa 2 · retorno prometido sem resposta", () => {
   it("recusa do banco ao gravar vai ao log e não interrompe as demais", async () => {
     const { db } = memoryDb(base(12));
     const record = vi.fn(async () => false);
-    await countPromisedReturns(
+    await countUnansweredHandoffs(
       db,
       [
         { row: conv(12), stage: "remind" },
@@ -317,7 +327,7 @@ describe("M7.5.27 etapa 2 · retorno prometido sem resposta", () => {
     );
     expect(record).toHaveBeenCalledTimes(2);
     expect(console.error).toHaveBeenCalledWith(
-      "[handoff-watchdog] contagem de retorno prometido incompleta",
+      "[handoff-watchdog] contagem de pedido à equipe sem retorno incompleta",
       2,
     );
   });

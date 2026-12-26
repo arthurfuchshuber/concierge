@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T14:08:01.320Z";
+export const GENERATED_AT = "2026-12-26T14:13:39.205Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -13452,15 +13452,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dd75463b988b1bbfa60b084c00a6cca6"
   },
   {
-    "doc_key": "rule:src/lib/handoff-promise-count.server.ts:0",
-    "kind": "rule",
-    "title": "Regra em handoff-promise-count.server.ts",
-    "content": "RETORNO PROMETIDO SEM RESPOSTA (M7.5.27, etapa 2, 26/12/2026): só CONTA, não avisa ninguém.\n\nO vigia considera respondida a conversa cuja última fala é da IA, mesmo quando ela só disse que a equipe retornaria.\nAqui, com os mesmos prazos do vigia (`planWatchdog`), fica um evento por encaminhamento e por prazo vencido, para o\ntitular saber quantos avisos a etapa 3 criaria. Sem push, sem mudar a conversa, sem fala ao hóspede.\n\nA prova é o turno da própria última fala: a última mensagem visível é da IA, o turno da mensagem do hóspede que ela\nrespondeu pediu a equipe e nenhuma decisão humana foi tomada depois dele. Sem turno, conta à parte (`turn_missing`).\nLeitura com falha não conta: só vai ao log. O evento guarda ids e situações, nunca texto. Nunca lança.",
-    "source_path": "src/lib/handoff-promise-count.server.ts",
-    "audience": [],
-    "content_hash": "5e474bc366756256cea5cace7fc25d7b"
-  },
-  {
     "doc_key": "rule:src/lib/handoff-send.server.ts:0",
     "kind": "rule",
     "title": "Regra em handoff-send.server.ts",
@@ -13477,6 +13468,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/handoff-stay.ts",
     "audience": [],
     "content_hash": "e2000eeb6cae1531cc3302f8fc14ddc3"
+  },
+  {
+    "doc_key": "rule:src/lib/handoff-unanswered-count.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em handoff-unanswered-count.server.ts",
+    "content": "PEDIDO À EQUIPE SEM RETORNO (M7.5.27, etapa 2, 26/12/2026): só CONTA, não avisa ninguém.\n\nO vigia considera respondida a conversa cuja última fala é da IA, mesmo quando ela só disse que a equipe retornaria.\nAqui, com os mesmos prazos do vigia (`planWatchdog`), fica um evento por encaminhamento e por prazo vencido, para o\ntitular saber quantos avisos a etapa 3 criaria. Sem push, sem mudar a conversa, sem fala ao hóspede.\n\nA prova é o turno da própria última fala: a última mensagem visível é da IA, o turno da mensagem do hóspede que ela\nrespondeu pediu a equipe e nenhuma decisão humana foi tomada depois dele. Isso prova o pedido, não o que a IA prometeu\nao hóspede. Sem turno, conta à parte (`turn_missing`); vale o primeiro registro, mesmo que o turno apareça depois.\nLeitura com falha não conta: só vai ao log. O evento guarda ids e situações, nunca texto. Nunca lança.",
+    "source_path": "src/lib/handoff-unanswered-count.server.ts",
+    "audience": [],
+    "content_hash": "8986ead3ef691b1e10e92a0f719e45ee"
   },
   {
     "doc_key": "rule:src/lib/host-milestone/host-milestone.server.ts:0",

@@ -1,23 +1,24 @@
 /**
- * RETORNO PROMETIDO SEM RESPOSTA (M7.5.27, etapa 2, 26/12/2026): só CONTA, não avisa ninguém.
+ * PEDIDO À EQUIPE SEM RETORNO (M7.5.27, etapa 2, 26/12/2026): só CONTA, não avisa ninguém.
  *
  * O vigia considera respondida a conversa cuja última fala é da IA, mesmo quando ela só disse que a equipe retornaria.
  * Aqui, com os mesmos prazos do vigia (`planWatchdog`), fica um evento por encaminhamento e por prazo vencido, para o
  * titular saber quantos avisos a etapa 3 criaria. Sem push, sem mudar a conversa, sem fala ao hóspede.
  *
  * A prova é o turno da própria última fala: a última mensagem visível é da IA, o turno da mensagem do hóspede que ela
- * respondeu pediu a equipe e nenhuma decisão humana foi tomada depois dele. Sem turno, conta à parte (`turn_missing`).
+ * respondeu pediu a equipe e nenhuma decisão humana foi tomada depois dele. Isso prova o pedido, não o que a IA prometeu
+ * ao hóspede. Sem turno, conta à parte (`turn_missing`); vale o primeiro registro, mesmo que o turno apareça depois.
  * Leitura com falha não conta: só vai ao log. O evento guarda ids e situações, nunca texto. Nunca lança.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { eventIdOf, recordSystemEvent, type SystemEventInput } from "@/lib/audit/events.server";
 import type { WatchdogAction, WatchdogRow } from "@/lib/handoff-watchdog.server";
 
-export const PROMISED_RETURN_EVENT = "guest_ai.promised_return_unanswered";
+export const HANDOFF_UNANSWERED_EVENT = "guest_ai.handoff_unanswered";
 
-export type PromiseOutcome = "promised" | "turn_missing";
+export type UnansweredOutcome = "handoff_requested" | "turn_missing";
 
-export interface PromiseTurn {
+export interface ReplyTurn {
   id: string;
   created_at: string;
   handoff_needed: boolean | null;
@@ -26,27 +27,23 @@ export interface PromiseTurn {
 
 /** Decisão PURA sobre a última fala da IA. `null` = foi resposta de verdade, ou uma pessoa já decidiu. */
 export function classifyLastReply(
-  turn: PromiseTurn | null,
+  turn: ReplyTurn | null,
   humanDecided: boolean,
-): PromiseOutcome | null {
+): UnansweredOutcome | null {
   if (!turn) return "turn_missing";
-  return turn.handoff_needed === true && !humanDecided ? "promised" : null;
+  return turn.handoff_needed === true && !humanDecided ? "handoff_requested" : null;
 }
 
-/** O mesmo encaminhamento, no mesmo prazo e com a mesma situação, dá sempre o mesmo evento. */
-export const promiseEventId = (
+/** O mesmo encaminhamento, no mesmo prazo, dá sempre o mesmo evento, qualquer que seja a situação: nunca conta duas vezes. */
+export const unansweredEventId = (
   row: Pick<WatchdogRow, "id" | "handoff_at">,
   stage: WatchdogAction["stage"],
-  outcome: PromiseOutcome,
 ): string =>
-  eventIdOf(
-    PROMISED_RETURN_EVENT,
-    `${row.id}:${Date.parse(String(row.handoff_at))}:${stage}:${outcome}`,
-  );
+  eventIdOf(HANDOFF_UNANSWERED_EVENT, `${row.id}:${Date.parse(String(row.handoff_at))}:${stage}`);
 
 type Row = Record<string, unknown>;
 
-export async function countPromisedReturns(
+export async function countUnansweredHandoffs(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: any,
   due: ReadonlyArray<{ row: WatchdogRow; stage: WatchdogAction["stage"] }>,
@@ -62,16 +59,9 @@ export async function countPromisedReturns(
   };
   for (const { row, stage } of due) {
     try {
-      const ids = {
-        promised: promiseEventId(row, stage, "promised"),
-        turn_missing: promiseEventId(row, stage, "turn_missing"),
-      };
-      const known = new Set(
-        (await read(db.from("ai_system_events").select("id").in("id", Object.values(ids)))).map(
-          (e) => String(e["id"]),
-        ),
-      );
-      if (known.has(ids.promised)) continue;
+      const id = unansweredEventId(row, stage);
+      const known = await read(db.from("ai_system_events").select("id").eq("id", id).limit(1));
+      if (known.length > 0) continue;
 
       const messages = (cols: string) =>
         db
@@ -103,7 +93,7 @@ export async function countPromisedReturns(
               .limit(1),
           )
         : [];
-      const turn = (turns[0] as unknown as PromiseTurn | undefined) ?? null;
+      const turn = (turns[0] as unknown as ReplyTurn | undefined) ?? null;
       const decided = turn?.handoff_needed
         ? await read(
             db
@@ -115,16 +105,16 @@ export async function countPromisedReturns(
           )
         : [];
       const outcome = classifyLastReply(turn, decided.length > 0);
-      if (!outcome || known.has(ids[outcome])) continue;
+      if (!outcome) continue;
 
       const [property] = await read(
         db.from("properties").select("owner_id").eq("id", row.property_id).limit(1),
       );
       const saved = await record({
-        id: ids[outcome],
+        id,
         tenantId: (property?.["owner_id"] as string | undefined) ?? null,
         actorType: "SYSTEM",
-        eventType: PROMISED_RETURN_EVENT,
+        eventType: HANDOFF_UNANSWERED_EVENT,
         eventCategory: "CONVERSATION",
         entityType: "property_chat_message",
         entityId: String(last["id"]),
@@ -149,5 +139,5 @@ export async function countPromisedReturns(
     }
   }
   if (failed > 0)
-    console.error("[handoff-watchdog] contagem de retorno prometido incompleta", failed);
+    console.error("[handoff-watchdog] contagem de pedido à equipe sem retorno incompleta", failed);
 }
