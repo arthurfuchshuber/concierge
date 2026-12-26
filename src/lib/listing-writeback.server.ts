@@ -4,7 +4,7 @@
 // para o sistema e o Airbnb nunca divergirem. Pedido do anfitrião (17/10/2026): toda
 // informação precisa ser bidirecional, inclusive a gestão do calendário.
 import { buildWriteback, changesBooking, coerceDynamic, dynamicBlockOf, effectiveListingSettings, liveListingBlocks, mergeIntoSettings, unconfirmedKeys, type ListingPatch, type LiveListing } from "@/lib/listing-writeback";
-import { LockBusyError, withAirbnbLock } from "@/lib/airbnb-lock.server";
+import { LockNotAcquiredError, withAirbnbLock } from "@/lib/airbnb-lock.server";
 import { structuredListing } from "@/lib/listing-structured";
 
 type Result = { ok: boolean; sent: string[]; errors: string[]; dryRun?: boolean; preview?: Record<string, any> };
@@ -120,7 +120,8 @@ export async function pushListingSettings(args: PushArgs): Promise<Result> {
   try {
     return await withAirbnbLock(`anuncio:${args.propertyId}`, EDIT_WAIT_MS, () => pushUnlocked(args));
   } catch (e) {
-    if (e instanceof LockBusyError) return { ok: false, sent: [], errors: [e.message] };
+    // Só quando a alteração nem começou: erro no meio dela pode já ter enviado algo e segue para quem chamou.
+    if (e instanceof LockNotAcquiredError) return { ok: false, sent: [], errors: [e.message] };
     throw e;
   }
 }

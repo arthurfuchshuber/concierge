@@ -11,7 +11,21 @@ import { createHash } from "node:crypto";
 const LEASE_MS = 5 * 60_000;
 const POLL_MS = 500;
 
-export class LockBusyError extends Error {
+/**
+ * A trava não foi obtida: `fn` nem começou, então nada foi enviado. Só este erro autoriza dizer que nada mudou; o que
+ * `fn` lança passa intacto, porque ela pode já ter enviado algo.
+ */
+export class LockNotAcquiredError extends Error {
+  constructor(
+    message = "Não foi possível começar esta alteração agora. Nada foi alterado. Tente de novo em instantes.",
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = "LockNotAcquiredError";
+  }
+}
+
+export class LockBusyError extends LockNotAcquiredError {
   constructor() {
     super(
       "Outra alteração deste anúncio está em andamento. Nada foi alterado agora. Tente de novo em instantes.",
@@ -53,20 +67,36 @@ async function tryAcquire(sb: any, id: string): Promise<string | null> {
   return won?.length ? stamp : null;
 }
 
-/** Roda `fn` com a trava de `key`. Ocupada além de `waitMs` lança `LockBusyError`; sem banco também lança: nada é enviado. */
+/** Espera a trava até `waitMs`. Ocupada ou com o banco fora, lança `LockNotAcquiredError` (`LockBusyError` se ocupada). */
+async function acquire(
+  key: string,
+  id: string,
+  waitMs: number,
+): Promise<{ sb: any; stamp: string }> {
+  const started = Date.now();
+  try {
+    const sb = await db();
+    let stamp: string | null;
+    while (!(stamp = await tryAcquire(sb, id))) {
+      if (Date.now() - started >= waitMs) throw new LockBusyError();
+      await new Promise((r) => setTimeout(r, POLL_MS));
+    }
+    return { sb, stamp };
+  } catch (e) {
+    if (e instanceof LockNotAcquiredError) throw e;
+    console.error("[trava] não foi obtida", key, e);
+    throw new LockNotAcquiredError(undefined, { cause: e });
+  }
+}
+
+/** Roda `fn` com a trava de `key`. Trava não obtida lança `LockNotAcquiredError` sem rodar `fn`. */
 export async function withAirbnbLock<T>(
   key: string,
   waitMs: number,
   fn: () => Promise<T>,
 ): Promise<T> {
-  const sb = await db();
   const id = lockIdOf(key);
-  const started = Date.now();
-  let stamp: string | null;
-  while (!(stamp = await tryAcquire(sb, id))) {
-    if (Date.now() - started >= waitMs) throw new LockBusyError();
-    await new Promise((r) => setTimeout(r, POLL_MS));
-  }
+  const { sb, stamp } = await acquire(key, id, waitMs);
   try {
     return await fn();
   } finally {

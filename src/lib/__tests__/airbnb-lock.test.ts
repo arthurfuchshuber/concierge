@@ -8,6 +8,8 @@ const h = vi.hoisted(() => ({
   listing: {} as any,
   channelUnits: [] as string[],
   raw: {} as any,
+  restored: vi.fn(async (_a: any) => ({})),
+  request: vi.fn(),
 }));
 /** O segundo pedido começa com o primeiro ainda no meio (o simulador de módulos não aceita imports no mesmo instante). */
 const midway = <T>(fn: () => Promise<T>) => later(10).then(fn);
@@ -58,26 +60,34 @@ vi.mock("@/lib/channex-channel-cache.server", () => ({
   }),
 }));
 vi.mock("@/lib/channex-listing.server", () => ({
-  applyListingToProperty: async () => ({}),
+  applyListingToProperty: (a: any) => h.restored(a),
   fetchChannexListingDetails: async () => (await later(), structuredClone(h.listing)),
   normalizeListing: () => [],
   publicFacts: () => [],
 }));
 vi.mock("@/lib/channex-ari.server", () => ({
   channexRequest: async (c: any) => {
+    h.request(c);
     await later();
     h.listing.pricing_settings = { ...c.body.pricing_settings, listing_currency: "BRL" };
     return { ok: true, status: 200, json: {}, error: null };
   },
 }));
 
-import { LockBusyError, lockIdOf, withAirbnbLock } from "@/lib/airbnb-lock.server";
-import { pushListingSettings } from "@/lib/listing-writeback.server";
+import {
+  LockBusyError,
+  LockNotAcquiredError,
+  lockIdOf,
+  withAirbnbLock,
+} from "@/lib/airbnb-lock.server";
+import { pushListingSettings, pushOrRestore } from "@/lib/listing-writeback.server";
 import { addUnitToChannel } from "@/lib/channex-twins.server";
 
 beforeEach(() => {
   h.locks.clear();
   h.dbDown = false;
+  h.restored.mockClear();
+  h.request.mockReset();
   vi.useFakeTimers();
   vi.stubEnv("CHANNEX_API_KEY", "teste");
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -144,7 +154,7 @@ describe("withAirbnbLock", () => {
     expect(h.locks.size).toBe(0);
     h.dbDown = true;
     const fn = vi.fn();
-    await expect(run(withAirbnbLock("a", 0, fn))).rejects.toThrow("indisponível");
+    await expect(run(withAirbnbLock("a", 0, fn))).rejects.toBeInstanceOf(LockNotAcquiredError);
     expect(fn).not.toHaveBeenCalled();
   });
 });
@@ -158,7 +168,7 @@ describe("alterações simultâneas", () => {
     charge_type: "PER_GROUP",
     charge_period: "PER_BOOKING",
   });
-  it("duas taxas editadas ao mesmo tempo: as duas ficam no Airbnb", async () => {
+  const listed = () => {
     h.raw = {
       owner_id: "O",
       airbnb_listing_id: "123456",
@@ -178,6 +188,9 @@ describe("alterações simultâneas", () => {
       availability_rules: { default_min_nights: 1 },
       booking_settings: { guest_controls: {} },
     };
+  };
+  it("duas taxas editadas ao mesmo tempo: as duas ficam no Airbnb", async () => {
+    listed();
     const edit = (fee_type: string, amount: number) =>
       pushListingSettings({
         propertyId: "P",
@@ -192,6 +205,33 @@ describe("alterações simultâneas", () => {
     );
     expect(r.map((x) => x.errors)).toEqual([[], []]);
     expect(h.listing.pricing_settings.standard_fees.map((f: any) => f.amount)).toEqual([300, 80]);
+  });
+  const cleaning = {
+    propertyId: "P",
+    userId: "U",
+    source: "dossie",
+    patch: { fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 300 }] },
+  };
+  it("trava indisponível por falha do banco: recusa simples, nada enviado e o sistema volta ao valor do Airbnb", async () => {
+    listed();
+    h.dbDown = true;
+    const r = await run(pushOrRestore(cleaning));
+    expect(r).toMatchObject({ ok: false, sent: [] });
+    expect(r.errors).toEqual([
+      "Não foi possível começar esta alteração agora. Nada foi alterado. Tente de novo em instantes.",
+    ]);
+    expect(h.request).not.toHaveBeenCalled();
+    expect(h.restored).toHaveBeenCalledWith(
+      expect.objectContaining({ propertyId: "P", listingId: "123456" }),
+    );
+  });
+  it("erro no meio da alteração não vira 'nada foi alterado'", async () => {
+    listed();
+    h.request.mockImplementation(() => {
+      throw new Error("conexão caiu durante o envio");
+    });
+    await expect(run(pushOrRestore(cleaning))).rejects.toThrow("conexão caiu durante o envio");
+    expect(h.locks.size).toBe(0);
   });
   it("duas unidades incluídas na mesma conta ao mesmo tempo: nenhuma some da lista", async () => {
     h.channelUnits = ["U0"];

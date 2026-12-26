@@ -5334,6 +5334,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5a54de060063a5103e8c305d99e4ec1f"
   },
   {
+    "doc_key": "rule:LockNotAcquiredError",
+    "kind": "rule",
+    "title": "Regra — LockNotAcquiredError",
+    "content": "A trava não foi obtida: `fn` nem começou, então nada foi enviado. Só este erro autoriza dizer que nada mudou; o que\n`fn` lança passa intacto, porque ela pode já ter enviado algo.",
+    "source_path": "src/lib/airbnb-lock.server.ts",
+    "audience": [],
+    "content_hash": "c2f01745093f2ddfc1c7c0fd97ba4002"
+  },
+  {
     "doc_key": "rule:LOGOUT_WAIT_MS",
     "kind": "rule",
     "title": "Regra — LOGOUT_WAIT_MS",
