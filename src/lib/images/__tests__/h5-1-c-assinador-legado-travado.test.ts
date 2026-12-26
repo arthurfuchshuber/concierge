@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 const ALLOWLIST: Record<string, { finalidade: string; importacoes: number; chamadas: number }> = {
   "src/lib/guide.functions.ts": { finalidade: "guia público do hóspede: mídias de acesso e logo, via signGuideAccessMedia", importacoes: 1, chamadas: 1 },
   "src/lib/properties.functions.ts": { finalidade: "editor da equipe: mídias de acesso e logo, via presentLegacyEditorFields", importacoes: 1, chamadas: 1 },
+  "src/lib/property-access.functions.ts": { finalidade: "botão de acesso da equipe e API v1: mídias de acesso, via signGuideAccessMedia (prazo de 15 min)", importacoes: 1, chamadas: 1 },
 };
 const DEFINIDOR = "src/lib/storage.server.ts";
 
