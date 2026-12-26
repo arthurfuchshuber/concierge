@@ -153,7 +153,7 @@ export function especificacao(versao, dir) {
       },
       semAcesso: [
         ["reservation_payout_events", "r"],
-        ["reservation_payout_events_id_seq", "S"],
+        ["reservation_payout_events_id_seq", "s"],
       ],
       execucaoRevogada: [],
     };
