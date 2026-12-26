@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T14:04:39.657Z";
+export const GENERATED_AT = "2026-12-26T14:23:01.489Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1102,6 +1102,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/reservation-dynamic-facts.ts",
     "audience": [],
     "content_hash": "44baafb178cb64b862cbd18acb9ad5e0"
+  },
+  {
+    "doc_key": "rule:backfillHostListings",
+    "kind": "rule",
+    "title": "Regra — backfillHostListings",
+    "content": "Backfill/releitura pela API oficial do anfitrião (19/11/2026): para cada anúncio conectado\n(`airbnb_listing_id` + `channex_channel_id`, sincronização ativa), lê endereço, coordenadas,\ncômodos, fotos e tarefas de saída, grava em `normalized.host_listing` + fatos do dossiê e\naplica nos campos nativos de `properties`. Somente GET no Airbnb; nada é enviado.\n\nMARCA DE LEITURA (M8, 26/12/2026): `synced_at` é renovado aqui mesmo quando nada mudou; antes só mudava com alteração\nno anúncio, e após 72 h taxas e regras corretas eram tratadas como vencidas. Só renova com prova da rodada:\n`listing_details` respondeu com os TRÊS blocos e o anúncio está em `channelListingsRead` (canal lido sem falha por\n`syncChannexEntities`). Leitura reserva, parcial, com falha, anúncio pausado ou chamada sem essa lista não renova.",
+    "source_path": "src/lib/channex-listing.server.ts",
+    "audience": [],
+    "content_hash": "492ecda2b61f52947fbe0f8137d642f1"
   },
   {
     "doc_key": "rule:backfillReservationPlatformFacts",
@@ -10984,6 +10993,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/change-pulse.functions.ts",
     "audience": [],
     "content_hash": "b807aa66ed1deb0143061096787a2045"
+  },
+  {
+    "doc_key": "rule:src/lib/channex-entity-sync.server.ts:4687",
+    "kind": "rule",
+    "title": "Regra em channex-entity-sync.server.ts",
+    "content": "Anúncios lidos nesta rodada sem nenhuma falha: catálogo do canal respondido e, se algo mudou, gravado. Um canal que\nnão respondeu, ou uma gravação recusada, deixa os seus anúncios de fora (a rodada segue sem lançar erro).",
+    "source_path": "src/lib/channex-entity-sync.server.ts",
+    "audience": [],
+    "content_hash": "00c4b587cd14cb15b12a0d1a27050375"
   },
   {
     "doc_key": "rule:src/lib/channex-full-connect.server.ts:0",
