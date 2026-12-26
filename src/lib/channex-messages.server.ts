@@ -1227,27 +1227,27 @@ export const REPLY_MIN_AGE_MS = 30_000;
 /** Teto da espera adaptativa decidido pelo titular (24/12/2026). */
 export const REPLY_MAX_HOLD_MS = 20_000;
 
-/** Quando chegou a primeira mensagem do hóspede ainda sem resposta nossa. Leitura que falha ⇒ a mensagem do turno. */
+/** Quando chegou a primeira mensagem do hóspede ainda sem resposta nossa. Leitura que falha ⇒ `NaN` (só a carência de sempre). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function firstUnansweredAtMs(admin: any, convId: string, guestCreatedAt: string | null): Promise<number> {
-  const own = Date.parse(guestCreatedAt ?? "");
   try {
-    const { data } = await admin
+    const { data, error } = await admin
       .from("property_chat_messages")
       .select("role, created_at")
       .eq("conversation_id", convId)
       .eq("is_internal_note", false)
       .order("created_at", { ascending: false })
       .limit(20);
-    let first = own;
-    for (const m of (data ?? []) as Array<{ role: string; created_at: string }>) {
+    if (error || !Array.isArray(data)) return NaN;
+    let first = Date.parse(guestCreatedAt ?? "");
+    for (const m of data as Array<{ role: string; created_at: string }>) {
       if (m.role !== "user") break;
       first = Math.min(first, Date.parse(m.created_at));
     }
     return first;
   } catch {
-    /* silent — sem a leitura, vale a mensagem que abriu o turno */
-    return own;
+    /* silent — sem a leitura, nenhuma espera a mais */
+    return NaN;
   }
 }
 

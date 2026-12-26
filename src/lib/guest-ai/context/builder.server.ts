@@ -486,7 +486,12 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       : null,
   ]);
   const entryText = entry?.status === "ok" ? [entry.gate, entry.lock].filter(Boolean).join("\n\n") : "";
-  const entryInstruction = entryText ? { text: entryText, partial: entry?.status === "ok" && entry.partial === true } : null;
+  const entryInstruction = entryText
+    ? { text: entryText, partial: entry?.status === "ok" && entry.partial === true }
+    : entry?.status === "withheld"
+      ? { unavailable: entry.reason === "read_failed" ? ("read_failed" as const) : ("withheld" as const) }
+      : null;
+  const releasedLabels = entry && entry.status !== "off" ? entry.labels : undefined;
   const samePlace = await loadSamePlace(db, turn.propertyId, complex, { reserved: includeAddress });
   if (samePlace.status === "unavailable") uncertainties.push("same_place_unavailable");
   throwIfAborted(signal); // S4
@@ -551,6 +556,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
       credentialsAllowed: policy.allowed && credentials !== null,
       policyResult: policy,
       ...(entryInstruction ? { entryInstruction } : {}),
+      ...(releasedLabels ? { releasedLabels } : {}),
       accessMethod: typeof accessMethod === "string" ? accessMethod : accessMethod.method,
       ...(typeof accessMethod === "string" ? {} : { accessDetail: accessMethod }),
     },
