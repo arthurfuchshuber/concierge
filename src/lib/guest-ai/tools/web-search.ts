@@ -31,6 +31,7 @@ const TBS: Record<WebRecency, string | null> = { dia: "qdr:d", semana: "qdr:w", 
 export interface WebSearchArgs {
   query: string;
   recency: WebRecency;
+  atualizar?: boolean;
 }
 
 const fold = (t: string) =>
@@ -189,6 +190,7 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
       properties: {
         query: { type: "string", minLength: 3, maxLength: WEB_SEARCH_QUERY_MAX_CHARS, description: "Consulta curta com o assunto e o lugar (cidade, bairro ou rodovia)." },
         recency: { type: "string", enum: [...WEB_RECENCY], description: "Janela de tempo dos resultados: dia (o que muda de hora em hora), semana, mes ou qualquer (informação estável)." },
+        atualizar: { type: "boolean", description: "true quando a pessoa retoma um assunto já pesquisado: ignora o resultado guardado e busca de novo." },
       },
       required: ["query", "recency"],
       additionalProperties: false,
@@ -201,7 +203,7 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
     const rec = r["recency"];
     if (q.length < 3 || q.length > WEB_SEARCH_QUERY_MAX_CHARS) return null;
     if (typeof rec !== "string" || !(WEB_RECENCY as readonly string[]).includes(rec)) return null;
-    return { query: q, recency: rec as WebRecency };
+    return { query: q, recency: rec as WebRecency, ...(r["atualizar"] === true ? { atualizar: true } : {}) };
   },
   async execute(args, ctx, deps): Promise<ToolResult> {
     // M7.5.36 2A: o retorno traz só fatos observáveis; recusa e falha dizem o próprio estado e nunca valem como "nada encontrado"
@@ -216,7 +218,7 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
       ...(isBrazil(ctx.country) ? { country: "br" } : {}),
       ...(tbs ? { tbs } : {}),
     });
-    const res = await deps.external("firecrawl", "/v2/search", { signal: deps.signal, body: reqBody });
+    const res = await deps.external("firecrawl", "/v2/search", { signal: deps.signal, body: reqBody, ...(args.atualizar ? { fresh: true } : {}) });
     if (!res.ok) return { ok: false, erro: "indisponivel", estado: "falhou" };
     const body = await res.json();
     const resultados = parseWebSearch(body);
@@ -227,6 +229,8 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
       fonte: "busca_web",
       consultado_em: ctx.today ?? null,
       janela: args.recency,
+      // M7.5.36B: quão antigo é o resultado (0 = buscado agora); resultado guardado de antes não é a situação de agora
+      idade_da_consulta_min: Math.round((res.ageMs ?? 0) / 60_000),
       quantidade: resultados.length,
       // cada item é o resumo que o buscador devolveu; nenhuma página foi aberta e lida
       profundidade: "resumo",
