@@ -204,3 +204,8 @@ continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
 - **Confirmação dispensada na rajada.** Se há mensagem esperando quando a ação fica pronta, ela aguarda o toque: a próxima mensagem pode ser justamente a correção. Sem fila, vale a preferência da pessoa, como antes. Cartão já preparado fica sem toque enquanto há mensagem mais nova na fila ou em avaliação, e volta se o turno falhar. Ações independentes mantêm cartões separados; quando o modelo entende que o pedido novo corrige o anterior, declara o id (`definir_acoes_substituidas`) e a ação é invalidada, não só escondida.
 - **Proprietário.** Todo resultado de ferramenta que cita imóvel sai com `proprietario` (`property-owners.ts`, um lugar só), lido com a sessão da pessoa. Não enxerga, não aparece. Só na resposta à equipe: nunca em texto para hóspede ou terceiro, salvo pedido da pessoa.
 - **Valor só com fonte.** No uso real de 26/12 a IA deu faixa de preço de memória. O princípio 22 proíbe: valor vem de consulta do turno ou da pessoa.
+
+## Princípios comuns às duas IAs (M7.5.55, 26/12/2026)
+
+- O núcleo de seis princípios vive só em `src/lib/ai-principles.ts` e é lido pelas duas IAs; nunca copiar.
+- REGRA PERMANENTE: Ensinamento novo entra primeiro como princípio. O que só couber num caso precisa de justificativa escrita no PR, e o caso vira cenário de teste.

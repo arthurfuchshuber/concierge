@@ -45,4 +45,21 @@ describe("M7.5.36B · reconsulta ao retomar o assunto", () => {
     expect(guardado).toMatchObject({ ok: true, idade_da_consulta_min: 12 });
     expect(novo).toMatchObject({ ok: true, idade_da_consulta_min: 0 });
   });
+
+  it("reconsulta que falha ou volta vazia: estado diz isso e nada autoriza tratar a conclusão velha como atual", async () => {
+    const run = (ext: ExternalHttp) => searchWeb.execute({ query: "obras na rodovia Foz", recency: "dia", atualizar: true }, CTX, { http: undefined as never, external: ext, signal: signal() });
+    const falha = await run(async () => ({ ok: false, status: 502, json: async () => null }));
+    expect(falha).toMatchObject({ ok: false, estado: "falhou" });
+    expect(falha).not.toHaveProperty("idade_da_consulta_min");
+    const vazio = await run(async () => ({ ok: true, status: 200, json: async () => ({ data: { web: [] } }), ageMs: 0 }));
+    expect(vazio).toMatchObject({ ok: true, estado: "ok", quantidade: 0, idade_da_consulta_min: 0 });
+  });
+
+  it("roteiro: a retomada manda buscar de novo, sem tratar a fala anterior como evidência nem ausência de resultado como 'nada mudou'", async () => {
+    const { buildSystemPrompt } = await import("@/lib/guest-ai/system-prompt");
+    const p = buildSystemPrompt("guide_chat", undefined, { phase: "in_stay" });
+    expect(p).toContain("busque de novo (atualizar): a fala anterior é histórico, não evidência; diga a situação que a fonte mostra agora, ou que não conseguiu confirmar agora");
+    expect(p).toContain("nem que o fato não existe nem que nada mudou");
+    expect(p).not.toMatch(/diga o que mudou ou que segue igual/);
+  });
 });
