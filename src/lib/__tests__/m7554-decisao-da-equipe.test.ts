@@ -709,7 +709,21 @@ describe("o texto do retorno e o roteiro", () => {
       "If it becomes possible, we'll let you know here.",
     ])
       expect(blocks(ok), ok).toEqual([]);
-    for (const bad of ["Pode entrar às 13h, está liberado.", "Se quiser, já avisei a portaria.", "Se surgir a possibilidade, avisamos o porteiro.", "Se surgir a possibilidade, avisamos nossa equipe.", "Se surgir a possibilidade, avisamos Carlos.", "Se surgir a possibilidade, avisamos na portaria.", "Se surgir a possibilidade, avisamos você e Carlos.", "Se surgir a possibilidade, avisamos por aqui e Carlos também.", "Se surgir a possibilidade, avisamos você e o porteiro.", "Se surgir a possibilidade, avisamos você e providenciamos tudo.", "Se surgir a possibilidade, já avisamos você.", "Se precisar, liberamos sua entrada antecipada às 13h.", "Fique tranquila, avisamos o porteiro.", "Não se preocupe, avisamos o porteiro."]) expect(blocks(bad), bad).not.toEqual([]);
+    for (const bad of ["Pode entrar às 13h, está liberado.", "Se quiser, já avisei a portaria.", "Se precisar, liberamos sua entrada antecipada às 13h.", "Fique tranquila, avisamos o porteiro.", "Não se preocupe, avisamos o porteiro."]) expect(blocks(bad), bad).not.toEqual([]);
+    // aqui a recusa é por contar como ação concluída, e não por outro motivo
+    for (const bad of [
+      "Se surgir a possibilidade de entrar antes, avisamos o porteiro.",
+      "Se surgir a possibilidade de entrar antes, avisamos nossa equipe.",
+      "Se surgir a possibilidade de entrar antes, avisamos Carlos.",
+      "Se surgir a possibilidade de entrar antes, avisamos na portaria.",
+      "Se surgir a possibilidade de entrar antes, avisamos você e Carlos.",
+      "Se surgir a possibilidade de entrar antes, avisamos por aqui e Carlos também.",
+      "Se surgir a possibilidade de entrar antes, avisamos você e o porteiro.",
+      "Se surgir a possibilidade de entrar antes, avisamos você e providenciamos tudo.",
+      "Se surgir a possibilidade de entrar antes, avisamos você na hora e providenciamos tudo.",
+      "Se surgir a possibilidade de entrar antes, já avisamos você.",
+    ])
+      expect(blocks(bad), bad).toContain("text_completion_without_evidence");
   });
   it("pedido exploratório vai à equipe; perguntar só o horário, não", () => {
     const p = buildSystemPrompt("airbnb");

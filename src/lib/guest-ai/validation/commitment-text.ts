@@ -584,9 +584,9 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
     }
     // 4) Execução concluída em 1ª pessoa sem objeto reconhecido ("já providenciei", "i've sent it").
     // "Se surgir a possibilidade, avisamos por aqui": "avisamos" é presente e passado, e depois de uma condição na mesma
-    // frase a ação ainda não aconteceu. Outro destinatário, "já" ou outra ação concluída na oração: segue ação concluída.
+    // frase a ação ainda não aconteceu. Tirado o recado ao hóspede, não pode sobrar ação concluída, "já" nem outro destinatário.
     const before = i > 0 && sentences[i] === sentences[i - 1] ? clauses[i - 1]! : null;
-    const afterCondition = before !== null && has(before, hedgeRe) && !has(before, negRe) && GUEST_NOTICE.test(c) && !/\bja\b/.test(c) && !ALSO_NOTIFIED.test(c) && !has(c.replace(GUEST_NOTICE, " "), FIRST_PERSON_DONE);
+    const afterCondition = before !== null && has(before, hedgeRe) && !has(before, negRe) && !/\bja\b/.test(c) && !ALSO_NOTIFIED.test(c) && !has(c.replace(GUEST_NOTICE, " "), FIRST_PERSON_DONE);
     if (!objectHit && firstDone && action && !afterCondition) found.add("action_completed");
 
     for (const kind of found) push(kind, done && !promise ? "completed" : "promise");
