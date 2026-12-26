@@ -11247,7 +11247,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "108a7274bc21d9292a8740de56a81e40"
   },
   {
-    "doc_key": "rule:src/lib/channel-statement.server.ts:1431",
+    "doc_key": "rule:src/lib/channel-statement.server.ts:1496",
     "kind": "rule",
     "title": "Regra em channel-statement.server.ts",
     "content": "Prova de que o arquivo cobre o período inteiro: o total por moeda que o canal mostra nele. Só com ela uma linha que\no arquivo não traz sai da soma; sem ela a importação apenas acrescenta.",
