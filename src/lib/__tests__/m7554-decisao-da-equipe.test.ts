@@ -694,11 +694,12 @@ describe("o texto do retorno e o roteiro", () => {
     for (const ok of [
       "Se surgir a possibilidade, avisamos você por aqui.",
       "A casa ainda está sendo preparada. Se der para liberar mais cedo, te aviso aqui no chat.",
+      "Caso apareça a chance de entrar antes, avisamos você.",
       "Surgindo a possibilidade de entrar antes, a gente avisa por aqui.",
       "If it becomes possible, we'll let you know here.",
     ])
       expect(blocks(ok), ok).toEqual([]);
-    for (const bad of ["Pode entrar às 13h, está liberado.", "Se quiser, já avisei a portaria.", "Se precisar, liberamos sua entrada antecipada às 13h.", "Fique tranquila, avisamos o porteiro."]) expect(blocks(bad), bad).not.toEqual([]);
+    for (const bad of ["Pode entrar às 13h, está liberado.", "Se quiser, já avisei a portaria.", "Se precisar, liberamos sua entrada antecipada às 13h.", "Fique tranquila, avisamos o porteiro.", "Não se preocupe, avisamos o porteiro."]) expect(blocks(bad), bad).not.toEqual([]);
   });
   it("pedido exploratório vai à equipe; perguntar só o horário, não", () => {
     const p = buildSystemPrompt("airbnb");

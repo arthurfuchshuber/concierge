@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T22:53:13.387Z";
+export const GENERATED_AT = "2026-12-26T22:58:45.643Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -6106,15 +6106,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant/ask-queue.ts",
     "audience": [],
     "content_hash": "157c84f2a1ce1e0f9d392fe7c80ef503"
-  },
-  {
-    "doc_key": "rule:OPENS_CONDITION",
-    "kind": "rule",
-    "title": "Regra — OPENS_CONDITION",
-    "content": "\"Se surgir a possibilidade, avisamos por aqui\": em português, \"avisamos\" é presente e passado. Depois de uma oração que\nabre condição, na mesma frase, a ação ainda não aconteceu. Só vale para ação sem objeto de autoridade (passo 4).",
-    "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
-    "audience": [],
-    "content_hash": "9736b01c3c6f3b864260a6c0f44eda5b"
   },
   {
     "doc_key": "rule:OPS_ACTIONS",

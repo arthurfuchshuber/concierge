@@ -423,13 +423,6 @@ const HEDGES: Record<Lang, RegExp> = {
 };
 /** Idioma misto: união dos atenuadores, sem os ambíguos entre línguas ("se", "si", "no"). */
 const MIXED_HEDGE = /\b(caso|quando|assim que|a partir d\w*|depende\w*|sujeit\w*|posso (verificar|consultar|pedir|ver)|pode ser que|talvez|infelizmente|nao|nunca|if|when|once|unless|depends?|subject to|let me check|can't|cannot|not|unfortunately|never|cuando|puedo (verificar|consultar)|lamentablemente)\b/;
-/**
- * "Se surgir a possibilidade, avisamos por aqui": em português, "avisamos" é presente e passado. Depois de uma oração que
- * abre condição, na mesma frase, a ação ainda não aconteceu. Só vale para ação sem objeto de autoridade (passo 4).
- */
-const OPENS_CONDITION = /^(se|caso|quando|assim que|havendo|surgindo|if|when|once|si|cuando)\b/;
-const PLURAL_DONE = new RegExp(`\\b(${STEMS})\\w*(amos|emos|imos)\\b`);
-const ALREADY = /\b(ja|acab\w*)\b/;
 /** Permissão concedida ao hóspede (entrar/sair/ficar) — interpretada contra os horários oficiais. */
 const ENTRY_GRANT = /\b(pode(m)? (entrar|chegar|fazer (o )?check.?in)|liberad\w* (para|a) entrada|you can (check in|arrive|come in|enter)|puede(n)? (entrar|llegar|hacer (el )?check.?in))\b/;
 const EXIT_GRANT = /\b(pode(m)? (sair|ficar|fazer (o )?check.?out)|you can (check out|stay|leave)|puede(n)? (salir|quedarse|hacer (el )?check.?out))\b/;
@@ -583,8 +576,10 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
       }
     }
     // 4) Execução concluída em 1ª pessoa sem objeto reconhecido ("já providenciei", "i've sent it").
-    const afterCondition =
-      i > 0 && sentences[i] === sentences[i - 1] && OPENS_CONDITION.test(clauses[i - 1]!) && has(c, PLURAL_DONE) && !has(c, ALREADY);
+    // "Se surgir a possibilidade, avisamos por aqui": "avisamos" é presente e passado, e depois de uma condição na mesma
+    // frase a ação ainda não aconteceu. Ação com objeto de autoridade não passa por aqui.
+    const before = i > 0 && sentences[i] === sentences[i - 1] ? clauses[i - 1]! : null;
+    const afterCondition = before !== null && has(before, hedgeRe) && !has(before, negRe) && !!FIRST_PERSON_DONE.exec(c)?.[0].endsWith("mos") && !/\bja\b/.test(c);
     if (!objectHit && firstDone && action && !afterCondition) found.add("action_completed");
 
     for (const kind of found) push(kind, done && !promise ? "completed" : "promise");
