@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T14:04:40.285Z";
+export const GENERATED_AT = "2026-12-26T14:15:18.583Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -14935,6 +14935,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/playbook-build.ts",
     "audience": [],
     "content_hash": "b5a08f4025a8c30197e44a4d2ef4cd29"
+  },
+  {
+    "doc_key": "rule:TOOL_USE_EVENT",
+    "kind": "rule",
+    "title": "Regra — TOOL_USE_EVENT",
+    "content": "M7.5.36 2A: registro de TODA consulta externa que a IA do hóspede faz (busca web, clima, voo, lugares, trajeto).\nSó inserção em `ai_system_events`, sem tabela nova. Fica FORA de `src/lib/guest-ai` (o módulo da IA não escreve no\nbanco): a geração injeta esta porta. Nunca lança: falha ao gravar não impede a resposta ao hóspede.\n\nO que fica: ferramenta, argumentos como a IA os pediu (a busca web já recusa dado pessoal antes de sair), hora,\nestado, latência e o retorno resumido com os valores e a incerteza originais (o texto que o modelo recebeu, cortado\nno teto). Nada de raciocínio do modelo nem de texto do hóspede.",
+    "source_path": "src/lib/guest-ai-tool-use.server.ts",
+    "audience": [],
+    "content_hash": "b6bccaadb53adc608083baf8feca1a45"
   },
   {
     "doc_key": "rule:TOOLS_AND_INVESTIGATION",
