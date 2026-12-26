@@ -514,6 +514,11 @@ export function retryReason(o: ChainOutcome): string | null {
   return null;
 }
 
+/** M7.5.48: a releitura não deu resposta utilizável? Pausa, posse, silêncio e recusa de contexto são desfechos dela, não falha. */
+export function rereadFailed(o: ChainOutcome): boolean {
+  return o.kind === "technical_error" || retryReason(o) !== null;
+}
+
 /**
  * C.2 · AJ-04: bloqueios semânticos que NUNCA escalam ao Astra, mesmo sendo refeitos pela regra anterior: vazamento e
  * guard da saída, assunto sob responsabilidade humana (autoridade da equipe) e emergência sem encaminhamento. A nova
@@ -1289,6 +1294,12 @@ export async function generateGuestAiTurn(
     // da atuação de um humano"): um bloqueio corrigível não vira encaminhamento silencioso na primeira recusa. Até
     // `MAX_CORRECTIVE_RETRIES` novas tentativas, cada uma com os códigos de TODAS as recusas anteriores; a última
     // pede só o que é fato e útil, sem o ponto que não soube cumprir.
+    // CONDUÇÃO NUNCA CALA (M7.5.48): se só o jeito de falar segurou a 1ª resposta, ela já passou em autoridade e fato e
+    // fica de reserva. A IA relê uma vez; se a releitura não der uma resposta válida, vale a reserva, com as ações e
+    // marcos dela. As conferências de mensagem nova, pausa e posse antes do envio são as mesmas de qualquer resposta.
+    const conductReserve = outcome.kind === "refused" ? (outcome.conductReserve ?? null) : null;
+    const reserveTelemetry = conductReserve ? generator.telemetry() : null;
+    let reserveNote: string | null = null;
     const seen: string[] = [];
     for (let i = 0; i < MAX_CORRECTIVE_RETRIES; i++) {
       const reason = retryReason(outcome);
@@ -1305,12 +1316,19 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       let next = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims },
+        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true },
         fresh(),
       );
       await noteUnits(next);
       noteCollisions(next);
       noteStages(next, chainRuns);
+      if (conductReserve && rereadFailed(next)) {
+        // mensagem mais nova do hóspede: quem responde é o turno dela
+        const superseded = generator.telemetry().blockCode === "superseded";
+        outcome = superseded ? next : conductReserve;
+        if (!superseded) reserveNote = `conducao_reserva:${next.kind === "refused" ? "bloqueada" : "falhou"}`;
+        break;
+      }
       // M7.5.40 (caso de 26/12): corte (truncada/timeout) DENTRO do laço ganha a mesma chance única do turno, com a nota
       // corretiva acumulada, o mesmo modelo e o raciocínio do turno (auto no longo, `low` no curto). Sem 2º resgate.
       const cutKind = next.kind === "technical_error" && next.code === "model_call_failed" ? cutKindOf(generator.telemetry().error) : null;
@@ -1323,7 +1341,7 @@ export async function generateGuestAiTurn(
           chainRuns += 1;
           retryUsed = `${note.slice(0, 90)}|resgate`;
           next = await runTurnChain(
-            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims },
+            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true },
             fresh(),
           );
           await noteUnits(next);
@@ -1348,7 +1366,14 @@ export async function generateGuestAiTurn(
       if (stayClaims && nextReason?.includes("text_calendar_collision") && !seen.some((r) => r.includes("text_calendar_collision")))
         seen.unshift(nextReason);
     }
-    const g = generator.telemetry();
+    // sem tempo para reler: a reserva também vale
+    if (outcome.kind === "refused" && conductReserve && outcome.conductReserve === conductReserve) {
+      outcome = conductReserve;
+      reserveNote = "conducao_reserva:sem_releitura";
+    }
+    const lastTelemetry = generator.telemetry();
+    // a linha do turno descreve a chamada que escreveu a resposta entregue
+    const g = reserveNote && reserveTelemetry ? reserveTelemetry : lastTelemetry;
     const projected = projectOutcome(outcome, {
       surface: turn.surface,
       humanInCommand,
@@ -1430,7 +1455,7 @@ export async function generateGuestAiTurn(
         outputTokens: g.calls > 0 ? g.outputTokens : null,
         // custo de TODAS as rodadas do turno (tokens, latência e modelo seguem os da última); o detalhe por
         // tentativa está no livro de custos
-        costUsd: Math.round((spentInTurnUsd + g.costUsd) * 1e8) / 1e8,
+        costUsd: Math.round((spentInTurnUsd + lastTelemetry.costUsd) * 1e8) / 1e8,
         latencyMs: g.calls > 0 ? g.latencyMs : null,
         error: g.error,
       },
@@ -1446,6 +1471,8 @@ export async function generateGuestAiTurn(
       ...(dropped ? [`marco_retirado:${dropped.kind}:${dropped.blocks.join("|")}`] : []),
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
       ...(outcome.audit.checks.formalIntentDropped ? ["intencao_formal_retirada:sem_reserva"] : []),
+      ...(outcome.audit.checks.conductWarnings?.length ? [`conducao_aviso:${outcome.audit.checks.conductWarnings.join("|")}`] : []),
+      ...(reserveNote ? [reserveNote] : []),
       ...cutNotes,
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
     ];
