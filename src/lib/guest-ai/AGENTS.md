@@ -822,3 +822,22 @@ Testes: `__tests__/m7539-entrada-qualquer-assunto.test.ts`.
 - O leitor não recebe o marco nem o trecho recusados na resposta: precisa achar a prova sozinho.
 - O motivo do não avanço é gravado no fim, por ela. Gravar antes ocuparia a chave mensagem + ação e impediria a baixa.
 - Se o modelo reconhece melhor a entrada nessa segunda leitura é algo que só se mede em produção.
+
+## M8 · versão da IA em cada turno (26/12/2026)
+- O rastro da geração (`blocked_detail`) começa por `versao:<código>, geracao:<build>` (`turn/version-mark.ts`). O código resume o texto real do roteiro (todos os canais e fases), o contrato (formato e ferramentas), o modelo e o estado das chaves que mudam comportamento. A geração do sistema fica fora do código: publicação sem mudança na IA mantém a versão.
+- O significado do código fica em `ai_system_events` (`guest_ai.version`), gravado por `src/lib/guest-ai-version.server.ts` uma vez por código e geração, sem leitura extra e em melhor esforço. Só estados de chave ("on", "off", "definida"...), nunca o valor.
+- Chave `GUEST_AI_*` nova precisa entrar em `BEHAVIOR_KEYS` ou `SCOPE_KEYS`; o teste `m8-versao-no-turno.test.ts` recusa chave sem classificação. Limite: texto montado fora do roteiro (blocos do `composer.ts` sem mudança de `COMPOSER_VERSION`) só aparece na troca de geração.
+
+## Jeito de falar nunca cala a IA (M7.5.48, 26/12/2026)
+Testes: `__tests__/m7548-trava-de-conducao.test.ts`; mutantes em `tools/m7548-mutantes.mjs`.
+- Caso (Studio 104): "não há outro apartamento em cima" foi lido, por palavra, como negar outra unidade para reservar. A resposta foi recusada três vezes e a conversa, transferida.
+- `CONDUCT_BLOCKS` (`validation/commitment-text.ts`) é a lista FECHADA de bloqueios que só leem o jeito de falar. Só eles ⇒ UMA releitura; se a IA mantiver a frase, ela sai e o rastro guarda `conducao_aviso:<códigos>`.
+- Um bloqueio novo só entra na lista se não proteger autoridade nem fato. Compromisso, calendário, unidade, credencial, valor, reserva dada como confirmada e as regras do titular (extensão repetida, repasse de chegada tardia) ficam fora. Condução JUNTO de um deles é recusa inteira.
+- A 1ª resposta fica de reserva (`conductReserve`): se a releitura falha, é cortada ou volta barrada, sai a reserva, com as ações e marcos dela, uma vez só, sem 3ª chamada (`conducao_reserva:<motivo>`). Silêncio, pausa, mensagem mais nova e situação que mudou (`REREAD_CHANGED_SITUATION`, lista fechada) valem como desfecho dela; código de recusa novo nasce como falha e a reserva sai. A barreira antes do envio é a mesma.
+- NÃO acrescentar palavra a esses detectores para "acertar" um caso: quem julga o que a frase quis dizer é a IA, na releitura.
+
+## Conversa em "Humano" que ninguém atende volta sozinha (M7.5.49, 26/12/2026)
+Testes: `src/lib/__tests__/m7549-humano-vencido.test.ts`; mutantes no mesmo arquivo da M7.5.48.
+- A fala da equipe no Airbnb grava `assigned` sem responsável por 10 minutos. O estado só mudava se o hóspede escrevesse: sem isso, a conversa ficava em "Humano" para sempre.
+- `releaseExpiredTakeovers` roda no cron da varredura pós-pausa: pausa vencida, sem responsável, última fala visível que não é do hóspede, sem decisão pendente. Com ocorrência aberta, só se a equipe falou depois de ela abrir. Não envia mensagem, não chama modelo e não fecha a ocorrência.
+- `needs_human` (transferência da IA) e conversa assumida no painel não passam por aqui.
