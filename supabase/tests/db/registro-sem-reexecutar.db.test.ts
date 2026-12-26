@@ -320,6 +320,16 @@ describe("registro sem reexecutar · 20261217180000 e 20261217200000", () => {
       expect(reg(V180)).toBe("0");
     });
 
+    it("sequence e tabela com ACL padrão (relacl nulo): a conferência usa o tipo certo de objeto e aprova", () => {
+      psql(`ALTER SEQUENCE public.reservation_payout_events_id_seq OWNER TO CURRENT_USER`);
+      // zera a ACL: volta ao padrão do tipo (só o dono), sem erro de tipo desconhecido na conferência
+      psql(
+        `UPDATE pg_class SET relacl = NULL WHERE oid IN ('public.reservation_payout_events_id_seq'::regclass, 'public.reservation_payout_events'::regclass)`,
+      );
+      expect(run(bloco(V180))).toMatch(/registrada sem reexecutar/);
+      limpa(V180);
+    });
+
     it("histórico com a mesma versão e conteúdo diferente: aborta sem alterar", () => {
       psql(
         `INSERT INTO supabase_migrations.schema_migrations (version, name, statements) VALUES ('${V180}', 'blindagem_divisao_coanfitriao', ARRAY['outro']);`,
