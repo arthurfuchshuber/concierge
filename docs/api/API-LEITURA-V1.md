@@ -420,6 +420,8 @@ máximo 10 anos), `channel`, `type`, `property_id`, `limit` (1–200, padrão 10
 - `origin`: `file` (arquivo do canal) ou `notice` (aviso automático). `notice_state`: `pending` (vale até o arquivo
   chegar), `confirmed`, `divergent` (o arquivo traz a reserva de outro jeito: conferir), `unconfirmed` (o arquivo cobriu a
   data e não trouxe) ou `superseded` (veio aviso mais novo). Só `pending` entra na soma.
+  Aviso da segunda parcela de uma reserva que o arquivo já traz fica `divergent` e só soma quando o próximo arquivo a trouxer.
+  Entre avisos seguidos da mesma reserva vale o último valor diferente: se o primeiro valor for reenviado, ele não volta a valer.
 - `superseded`: linha que um arquivo comprovado mais novo não trouxe. Fica guardada e deixa de somar.
 - `listing`: o anúncio em que o lançamento aconteceu (`id`, `title`, `is_twin`). O gêmeo mantém os números dele.
 - `property_id`: a casa do anúncio; gêmeos têm a mesma. Para um anúncio isolado filtre por `listing_id`; para a casa, com

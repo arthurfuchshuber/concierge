@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ID, P } from "@/lib/__tests__/support/h1-profiles";
+import { parseAirbnbStatementCsv } from "@/lib/channel-statement-file.server";
 import { as, psql, startDb, stopDb, type Actor } from "./harness";
 
 /**
@@ -355,5 +356,46 @@ describe("importação e conferência por período", () => {
     add({ source: "notice", profile: "aviso", code: "HMBBBBBBC1", amount: 80, date: "2022-03-20" });
     run("p6", [{ key: "1", date: "2022-03-21", code: "HMBBBBBBC1", amount: 80 }]);
     expect(notices("HMBBBBBBC1")).toBe("confirmed:false");
+  });
+
+  it("aviso de perfil ainda desconhecido vence com arquivo comprovado de qualquer perfil do mesmo canal e conta", () => {
+    const late = { from: "2022-04-01", to: "2022-04-30" };
+    const line = { key: "l", date: "2022-04-02", code: "HMBBBBBBC3", amount: 10 };
+    add({ source: "notice", profile: "aviso", code: "HMBBBBBBC2", amount: 70, date: "2022-04-20" });
+    add({ source: "notice", profile: "p8", code: "HMBBBBBBC4", amount: 70, date: "2022-04-20" });
+    run("p7", [line]);
+    run("p7", [line], { ...late, to: "2022-04-24", totals: { BRL: 10 } });
+    expect(notices("HMBBBBBBC2")).toBe("pending:true");
+    psql(
+      `INSERT INTO public.channel_statement_imports (account_owner_id, channel, profile_key, profile_label, period_from, period_to, lines_total, lines_new, report, covers_from, covers_to)
+       SELECT o, c, 'p7', 'Perfil', '${late.from}', '${late.to}', 0, 0, '{}', '${late.from}', '${late.to}' FROM (VALUES ('${P.OWNER_B}'::uuid, 'airbnb'), ('${P.OWNER_A}'::uuid, 'booking')) v(o, c)`,
+    );
+    expect(notices("HMBBBBBBC2")).toBe("pending:true"); // outra conta e outro canal não contam
+    run("p7", [line], { ...late, totals: { BRL: 10 } });
+    expect(notices("HMBBBBBBC2")).toBe("unconfirmed:false");
+    expect(notices("HMBBBBBBC4")).toBe("pending:true"); // perfil conhecido só vence com arquivo do próprio perfil
+  });
+
+  it("tipo que o sistema ainda não conhece entra como veio e não se repete ao reimportar", () => {
+    const csv = [
+      "Data,Tipo,Código de confirmação,Anúncio,Moeda,Valor,Pago",
+      "06/01/2022,Tipo Que Não Existia,HMBBBBBBC5,Casa Principal,BRL,-10.10,",
+      "06/01/2022,Tipo Que Não Existia,HMBBBBBBC5,Casa Principal,BRL,-10.10,",
+      "06/02/2022,Reserva,HMBBBBBBC5,Casa Principal,BRL,200.00,",
+    ].join("\n");
+    const send = () =>
+      JSON.parse(
+        psql(
+          `SELECT public.import_channel_statement('${P.OWNER_A}', 'airbnb', 'p9', 'Perfil', '${JSON.stringify(parseAirbnbStatementCsv(csv))}'::jsonb, '{}'::jsonb, '2022-06-01', '2022-06-30', '{"BRL": 179.80}')`,
+        ),
+      );
+    expect(send()).toMatchObject({ lines_new: 3, lines_superseded: 0 });
+    expect(send()).toMatchObject({ lines_new: 0, lines_superseded: 0 });
+    expect(total("p9")).toBe("179.80|3");
+    expect(
+      psql(
+        `SELECT DISTINCT entry_type, original_type FROM public.channel_statement_entries WHERE profile_key='p9' AND entry_type='other'`,
+      ),
+    ).toBe("other|Tipo Que Não Existia");
   });
 });

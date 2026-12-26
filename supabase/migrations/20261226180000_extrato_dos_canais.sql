@@ -189,7 +189,9 @@ with n as (
            when f.near = 1 and f.near_amount = e.amount then 'confirmed'
            when f.lines > 0 then 'divergent'
            when exists (select 1 from public.channel_statement_imports i
-                         where i.account_owner_id = e.account_owner_id and i.channel = e.channel and i.profile_key = e.profile_key
+                         where i.account_owner_id = e.account_owner_id and i.channel = e.channel
+                           -- Aviso de perfil ainda desconhecido vence com o arquivo comprovado de qualquer perfil da mesma conta e canal.
+                           and (i.profile_key = e.profile_key or e.profile_key = 'aviso')
                            and i.covers_from <= e.entry_date and i.covers_to >= e.entry_date + 5) then 'unconfirmed'
            when row_number() over (partition by e.account_owner_id, e.channel, e.profile_key, e.confirmation_code, e.entry_type, e.currency
                                    order by e.created_at desc, e.id) > 1 then 'superseded'
