@@ -703,6 +703,21 @@ export const listUnsyncedProperties = createServerFn({ method: "GET" })
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runListUnsyncedProperties = createServerOnlyFn(async (data: ReturnType<typeof parseListUnsyncedProperties>, context: ScreenContext) => {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
+    // Segurança (26/12/2026): a tela só mostra esta lista a quem pode vincular imóveis; o servidor confere o mesmo.
+    // Sem a permissão a resposta é vazia (não é erro: o aviso simplesmente não se aplica a essa pessoa).
+    const { checkAccess } = await import("@/lib/permissions/permission.enforce.server");
+    const gate = await checkAccess(context.userId, "tenant.stakeholders.proprietarios.imoveis", {
+      required: "WRITE",
+      operation: "stakeholders.vinculo-imovel",
+    });
+    if (!gate.allowed && gate.enforced) {
+      return {
+        properties: [] as UnsyncedProperty[],
+        availableListings: 0,
+        blocking: false,
+        alert: isSyncAlertAccount(accountId),
+      };
+    }
     const baseQ = () =>
       admin
         .from("properties")
