@@ -435,11 +435,13 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
     // M7.5.54: qualquer assunto que só a equipe resolve abre a pergunta com botões (pedido formal ou `teamDecision`)
     let card: { kind: DecisionKind; both: boolean } | null = null;
     let notify: string | null = null;
-    if (res.formalChangeRequests.length > 0 || res.teamDecision) {
+    // Pilar 4.1 (titular, 26/12/2026): saída tardia só declarada, sem pergunta nem encaminhamento, já foi recusada pela IA
+    const asked = !res.teamDecision && !res.handoffNeeded && (res.text ?? "").trim() ? res.formalChangeRequests.filter((k) => k !== "late_checkout") : res.formalChangeRequests;
+    if (asked.length > 0 || res.teamDecision) {
       const input = {
         conversationId: req.conversationId,
         triggerMessageId: req.messageId,
-        formalChangeRequests: res.formalChangeRequests,
+        formalChangeRequests: asked,
         internalQuestion: res.internalQuestion,
         teamDecision: res.teamDecision ?? null,
         relatedToPending: res.relatedToPending === true,
@@ -453,6 +455,10 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
         if (open.opened) notify = decisionReason;
         // sem texto validado do modelo ⇒ encaminhamento SILENCIOSO (nenhum texto fixo inventado; diretiva 11/11/2026)
         if (!(r.state === "available" && (res.text ?? "").trim())) return early(toHandoff("", decisionReason, decisionUrgency));
+      } else if (open.code === "same_day_turnover") {
+        // a IA levou o pedido, mas o calendário não o permite: a equipe responde, sabendo do motivo
+        decisionReason = open.reason ?? null;
+        decisionUrgency = "normal";
       } else if (open.code === "autonomous_late_arrival") {
         autonomousLateArrival = true;
       }
@@ -460,7 +466,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
     // 4b) ALTERAÇÃO FORMAL (titular, 10/11/2026, reafirmado em 01/12/2026, Pilar 4.5): pedido real de mudar datas,
     //     hóspedes, valor ou condições, ou de cancelar, NUNCA fica só com a IA: a resposta segue e a equipe é SEMPRE
     //     avisada em paralelo (push), para assumir se quiser. Chegada tardia com acesso autônomo não conta (4.4).
-    const formal = res.formalChangeRequests.filter((k) => !(autonomousLateArrival && k === "other_conditions"));
+    const formal = asked.filter((k) => !(autonomousLateArrival && k === "other_conditions"));
     // M7.5.54 (titular, 26/12/2026): a equipe decide pelo botão e a IA SEGUE conduzindo. A conversa só vai para a pessoa
     // quando há outro motivo além da pergunta: pedido de outro tipo, problema relatado ou urgência alta declarada.
     const covered = (k: string) => card !== null && (card.both && (k === "early_checkin" || k === "late_checkout") ? true : decisionKindFromRequests([k]) === card.kind);
@@ -624,7 +630,7 @@ async function deterministicFallback(
     const fb = (rep: GuestAiReply) => withFormal(rep, fbKinds, ["fallback_sem_modelo", decisionOriginOf(open)], null);
     if (open.opened) return fb(toHandoff("", open.reason, DECISION_HANDOFF_URGENCY));
     if (open.code === "pending_exists" || open.code === "exists") return fb(toHandoff("", open.reason, DECISION_HANDOFF_URGENCY));
-    return fb(toHandoff("", undefined, "normal"));
+    return fb(toHandoff("", open.code === "same_day_turnover" ? open.reason : undefined, "normal"));
   } catch {
     // nem a leitura da rajada deu certo: ainda assim o hóspede não fica sem resposta (consulta ⇒ só a equipe)
     return replyFailed(contingencyReason(opts.cause), opts.urgency);
