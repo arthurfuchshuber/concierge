@@ -11,8 +11,11 @@
 -- Não é aplicada sozinha: só o titular aplica, pelo editor SQL. Ou entra tudo, ou nada.
 
 DO $trava$
+DECLARE
+  v_tentativa int := 0;
 BEGIN
-  PERFORM set_config('lock_timeout', '5s', true);
+  -- Espera curta por tentativa: a gravação de eventos nunca fica parada por mais de 2 segundos.
+  PERFORM set_config('lock_timeout', '2s', true);
 
   -- 1) Confere que a única regra de leitura é a conhecida. Se houver outra, para sem mudar nada.
   IF (SELECT count(*) FROM pg_policies
@@ -23,18 +26,29 @@ BEGIN
     RAISE EXCEPTION 'As regras de leitura da trilha não são as esperadas; nada foi alterado';
   END IF;
 
-  -- 2) Troca só a condição de leitura.
-  ALTER POLICY "Tenant reads own system events" ON public.ai_system_events
-    USING (
-      tenant_id = (SELECT auth.uid())
-      OR (SELECT public.has_role(auth.uid(), 'admin'::public.app_role))
-      OR EXISTS (
-        SELECT 1 FROM public.account_members m
-         WHERE m.owner_id = ai_system_events.tenant_id
-           AND m.member_user_id = (SELECT auth.uid())
-           AND m.role = 'owner' AND m.status = 'active'
-      )
-    );
+  -- 2) Troca só a condição de leitura. Se a tabela estiver em uso, solta a fila, espera 2 segundos e tenta de novo.
+  LOOP
+    v_tentativa := v_tentativa + 1;
+    BEGIN
+      ALTER POLICY "Tenant reads own system events" ON public.ai_system_events
+        USING (
+          tenant_id = (SELECT auth.uid())
+          OR (SELECT public.has_role(auth.uid(), 'admin'::public.app_role))
+          OR EXISTS (
+            SELECT 1 FROM public.account_members m
+             WHERE m.owner_id = ai_system_events.tenant_id
+               AND m.member_user_id = (SELECT auth.uid())
+               AND m.role = 'owner' AND m.status = 'active'
+          )
+        );
+      EXIT;
+    EXCEPTION WHEN lock_not_available THEN
+      IF v_tentativa >= 10 THEN
+        RAISE EXCEPTION 'A trilha está em uso por outra consulta; nada foi alterado. Rode de novo em alguns minutos';
+      END IF;
+      PERFORM pg_sleep(2);
+    END;
+  END LOOP;
 
   -- 3) Conferência antes de terminar.
   IF NOT EXISTS (SELECT 1 FROM pg_policies

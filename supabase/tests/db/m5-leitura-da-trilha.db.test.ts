@@ -75,8 +75,12 @@ describe("M5 · leitura da trilha de ações", () => {
     psql("DROP POLICY extra ON public.ai_system_events");
   });
 
-  it("o pacote aplica e registra uma vez só, mesmo rodado de novo", () => {
-    expect(attempt(buildPackage(FILE).sql)).toBe("");
+  it("com a tabela em uso por 5 segundos, espera, aplica e registra uma vez só, mesmo rodado de novo", () => {
+    psql(`CREATE EXTENSION IF NOT EXISTS dblink;
+      SELECT dblink_connect('uso', 'host=' || split_part(current_setting('unix_socket_directories'), ',', 1) || ' port=' || current_setting('port') || ' user=postgres dbname=postgres');
+      SELECT dblink_send_query('uso', 'SELECT count(*), pg_sleep(5) FROM public.ai_system_events');
+      SELECT pg_sleep(0.5);
+      ${buildPackage(FILE).sql}`);
     expect(attempt(buildPackage(FILE).sql)).toBe("");
     expect(psql("SELECT string_agg(version, ',') FROM supabase_migrations.schema_migrations")).toBe(
       "20261226003000",
