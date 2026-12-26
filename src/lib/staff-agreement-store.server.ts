@@ -97,10 +97,10 @@ export async function loadAgreements(
         const meta = metaOf(d.options);
         if (!option?.effect || meta?.subject !== subject || meta.reservation_id !== i.reservationId)
           return false;
-        return (
-          !(Date.parse(String(d.decided_at)) < Date.parse(a.messageAt)) &&
-          (option.effect !== "grant" || option.time !== a.time)
-        );
+        if (Date.parse(String(d.decided_at)) < Date.parse(a.messageAt)) return false;
+        // negar pelo botão o que a fala já recusava confirma a recusa, não a desfaz
+        if (a.verdict === "refused") return option.effect !== "deny";
+        return option.effect !== "grant" || option.time !== a.time;
       })
     );
   };

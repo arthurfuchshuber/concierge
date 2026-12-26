@@ -289,6 +289,8 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   chat é lido pela IA, na mesma chamada que lê o marco da equipe, e conferido por fato (trecho, horário escrito, dia, oficial,
   reserva, fala mais recente). A IA confirma o que foi escrito; condição, cobrança, recusa ou dúvida não confirmam. Conversa e
   card são separados: o card muda pela rotina oficial, com autor, ou por um toque da equipe. Não libera senha nem muda valor.
+  Horário por extenso só confirma com uma segunda leitura independente igual. Recusa no chat com a saída já registrada pede
+  um toque para desfazer, nunca se desfaz sozinha. Cartão que encontrou a conversa ocupada tem a vez dele quando o outro fecha.
 - 26/12/2026 — M7.5.62 (titular, prioridade máxima): em QUALQUER processo a IA orienta só a etapa atual, confirma e segue;
   a credencial entra na etapa em que é usada; a mensagem inteira é da IA e o código só põe o valor no ponto marcado
   (substitui a lista rotulada e a cola do procedimento de 05/12); texto e foto seguidos recebem uma resposta só.

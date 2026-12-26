@@ -55,6 +55,8 @@ export async function runDecisionFollowUps(deps: FollowUpDeps = {}): Promise<Fol
         console.error("[decisao] acompanhamento falhou", e instanceof Error ? e.name : "erro");
       }
     }
+    // M7.5.67: com a conversa livre, o combinado que ficou sem cartão tem a vez dele
+    await (await import("@/lib/staff-agreement-card.server")).retryBlockedAgreements({ db, ...(deps.notify ? { notify: deps.notify } : {}) });
   } catch (e) {
     console.error("[decisao] acompanhamento falhou", e instanceof Error ? e.name : "erro");
   }

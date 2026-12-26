@@ -3,7 +3,7 @@
  * ou já saiu é sempre a IA, com a conversa, a data e a hora na mão; nenhuma redação dá baixa nem impede baixa sozinha.
  * `decide.ts` confere os fatos (reserva, dia, card pendente). Puro: a chamada ao modelo é injetada.
  */
-import { parseAgreements, type AgreementReading } from "@/lib/staff-agreement";
+import { parseAgreements, type AgreementReading, type AgreementSubject } from "@/lib/staff-agreement";
 import { parseHostReading, type HostReading } from "./decide";
 
 export interface HostReadingInput {
@@ -69,6 +69,24 @@ export async function readHostMilestone(
 ): Promise<HostReading | null> {
   const messages = hostReadingMessages(i);
   return parseHostReading(await ask(messages)) ?? parseHostReading(await ask(messages));
+}
+
+/**
+ * M7.5.67: segunda leitura, independente, de um horário escrito por extenso. Não mostra o que a primeira entendeu nem os
+ * horários oficiais. `null` = nenhum horário, ou fora do formato.
+ */
+export async function readWordedTime(i: { hostText: string; subject: AgreementSubject }, ask: (m: ReadingMessage[]) => Promise<unknown>): Promise<string | null> {
+  const raw = await ask([
+    {
+      role: "system",
+      content:
+        `A equipe de uma hospedagem escreveu a mensagem abaixo ao hóspede. Que horário ela libera para a ${i.subject === "entry_time" ? "entrada" : "saída"}? ` +
+        'Converta o que está por extenso para HH:MM, em 24 h. Se ela não diz um horário único e claro, null. Responda só JSON: {"time":"HH:MM|null"}.',
+    },
+    { role: "user", content: i.hostText },
+  ]);
+  const time = raw && typeof raw === "object" ? (raw as Record<string, unknown>)["time"] : null;
+  return typeof time === "string" && /^\d{2}:\d{2}$/.test(time) ? time : null;
 }
 
 /** As duas leituras de uma chamada só. `null` = aquela parte ficou sem leitura; uma não derruba a outra. */

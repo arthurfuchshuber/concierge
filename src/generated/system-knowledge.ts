@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T20:43:42.346Z";
+export const GENERATED_AT = "2026-12-26T20:50:56.303Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7620,6 +7620,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fb0732bfd55032a77bf9f99deccbca4b"
   },
   {
+    "doc_key": "rule:readWordedTime",
+    "kind": "rule",
+    "title": "Regra — readWordedTime",
+    "content": "M7.5.67: segunda leitura, independente, de um horário escrito por extenso. Não mostra o que a primeira entendeu nem os\nhorários oficiais. `null` = nenhum horário, ou fora do formato.",
+    "source_path": "src/lib/host-milestone/reading.ts",
+    "audience": [],
+    "content_hash": "bc7bbd376c7860c0d8916be3a050fe8d"
+  },
+  {
     "doc_key": "rule:REARM_MIN_FILLED_STREAK",
     "kind": "rule",
     "title": "Regra — REARM_MIN_FILLED_STREAK",
@@ -8401,6 +8410,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/system-prompt.ts",
     "audience": [],
     "content_hash": "5975bf9c1ca4393855636e4235efa790"
+  },
+  {
+    "doc_key": "rule:retryBlockedAgreements",
+    "kind": "rule",
+    "title": "Regra — retryBlockedAgreements",
+    "content": "O combinado que encontrou a conversa ocupada por outro cartão tenta de novo quando ele fecha, por toque, prazo ou pessoa.\nUma vez por fala, e só o que ainda é a palavra mais recente da equipe. Roda no cron das decisões. Nunca lança.",
+    "source_path": "src/lib/staff-agreement-card.server.ts",
+    "audience": [],
+    "content_hash": "5d68512b7c97e7de90753dae8c3a3c9e"
   },
   {
     "doc_key": "rule:retrySection",
@@ -11787,7 +11805,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0cf2f061232dd443df05df1055a308ab"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4978",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5110",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre\ncartão se a leitura COM os horários oficiais do imóvel também achar o pedido.",
@@ -11796,7 +11814,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76ddc8450054e4c0aa199f87a5e2e2a7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5789",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5921",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md\nPilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.",
@@ -14904,10 +14922,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/staff-agreement-card.server.ts:0",
     "kind": "rule",
     "title": "Regra em staff-agreement-card.server.ts",
-    "content": "M7.5.67: o combinado da equipe chega à operação. A conversa e o card são estados separados: a IA confirma o que a equipe\nescreveu, e o card só muda por aqui.\n - saída, com autor identificado: rotina oficial (`internal_set_late_checkout`), em nome de quem escreveu;\n - sem autor (mensagem vinda do canal) ou texto que pode ser programado: a equipe registra com um toque no cartão de decisão\n que já existe. O autor do registro é quem tocou. O hóspede não recebe nada por esse toque.",
+    "content": "M7.5.67: o combinado da equipe chega à operação. A conversa e o card são estados separados: a IA confirma o que a equipe\nescreveu, e o card só muda por aqui.\n - saída, com autor identificado: rotina oficial (`internal_set_late_checkout`), em nome de quem escreveu;\n - sem autor (mensagem vinda do canal) ou texto que pode ser programado: a equipe registra com um toque no cartão de decisão\n que já existe. O autor do registro é quem tocou. O hóspede não recebe nada por esse toque;\n - recusa no chat com a saída já registrada: o toque desfaz o registro. Nunca se desfaz sozinho;\n - outro cartão ocupando a conversa: quando ele fecha, o combinado que ainda vale tem a vez dele.",
     "source_path": "src/lib/staff-agreement-card.server.ts",
     "audience": [],
-    "content_hash": "1c492205633c05f75e4b9c80b0d3b545"
+    "content_hash": "08701d74394a2b7d6b48b05d5af98352"
   },
   {
     "doc_key": "rule:src/lib/staff-agreement-store.server.ts:0",

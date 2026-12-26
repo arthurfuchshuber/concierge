@@ -78,7 +78,7 @@ function world() {
       if (fn === "internal_set_late_checkout") {
         const refused = official(a);
         if (refused) return { data: null, error: { message: refused } };
-        Object.assign(t["guest_arrival_status"]![0]!, { late_checkout_time: a["_time"], late_checkout_approved_at: iso(Date.now()), late_checkout_by: a["_actor"] });
+        Object.assign(t["guest_arrival_status"]![0]!, { late_checkout_time: a["_time"], late_checkout_approved_at: a["_time"] ? iso(Date.now()) : null, late_checkout_by: a["_time"] ? a["_actor"] : null });
         return ok({});
       }
       if (fn === "guest_ai_decision_open") {
@@ -169,6 +169,12 @@ describe("a leitura da IA, conferida por fato", () => {
     ["cobrança", "exit_time", "até 13h com meia diária", { verdict: "with_charge", time: "13:00" }, "with_charge"],
     ["recusa", "exit_time", "13h não dá", { verdict: "refused", time: "13:00" }, "refused"],
   ] as const)("%s não vira combinado", (_n, subject, text, o, code) => expect(judge(subject, text, o)).toMatchObject({ code, time: null }));
+
+  it("por extenso, o horário existe mas a conversão é da IA; em algarismo, o código confere", () => {
+    expect(judge("exit_time", "ao meio-dia tá ótimo", { time: "12:00" })).toMatchObject({ code: null, worded: true });
+    expect(judge("exit_time", "ao meio-dia tá ótimo", { time: "15:00" })).toMatchObject({ code: null, worded: true });
+    expect(judge("exit_time", "até 12h tá ótimo", { time: "12:00" })).toMatchObject({ code: null, worded: false });
+  });
 
   it("liberado agora vale da hora da mensagem, só no dia da entrada e antes do oficial", () => {
     expect(judge("entry_time", "pode vir, já está liberado", { now: true }, at("12:40"))).toMatchObject({ code: null, time: "12:40" });
@@ -274,7 +280,7 @@ describe("a IA confirma o que a equipe escreveu", () => {
   });
 
   it("mensagens fora de ordem: vale a hora da fala", () => {
-    const item = (time: string) => [{ subject: "exit_time" as const, verdict: "granted" as const, code: null, time, now: false }];
+    const item = (time: string) => [{ subject: "exit_time" as const, verdict: "granted" as const, code: null, time, now: false, worded: false }];
     const m = (id: string, ms: number) => ({ id, created_at: iso(ms), sender_user_id: null, textHash: id });
     const r = (id: string, time: string) => ({ messageId: id, reservationId: "r1", textHash: id, templated: false, items: item(time) });
     expect(latestAgreements([m("a", 1), m("b", 2)], [r("b", "13:00"), r("a", "12:00")], "r1").exit_time!.time).toBe("13:00");
@@ -415,6 +421,204 @@ describe("o card muda só pela rotina oficial ou por um toque", () => {
   });
 });
 
+const NOON = "sem pressa, ao meio-dia tá ótimo";
+const noon = (time: string) => [agree({ time, quote: "ao meio-dia" })];
+/** A primeira leitura e, depois, o que a segunda, independente, responde. */
+async function saysWorded(first: string, second: unknown) {
+  chatJson.mockImplementation(async (_k: any, m: any) => {
+    if (!m[0].content.includes('{"time"')) return { data: { milestone: "none", confidence: 0.9, agreements: noon(first) } };
+    if (second instanceof Error) throw second;
+    return { data: { time: second } };
+  });
+  vi.setSystemTime(Date.now() + 60_000);
+  w.t["property_chat_messages"]!.push({ id: "m1", conversation_id: "c1", role: "assistant", sender_type: "human", content: NOON, is_internal_note: false, sender_user_id: "ana", created_at: iso(Date.now()) });
+  await processHostMilestone({ conversationId: "c1", hostText: NOON, automated: false });
+  await settleStaffAgreements("c1", { db: w.db, notify });
+}
+describe("horário por extenso", () => {
+  it("as duas leituras dizem o mesmo: confirma, e a segunda não vê a primeira nem o oficial", async () => {
+    await saysWorded("12:00", "12:00");
+    expect((await auth()).lateCheckout).toMatchObject({ status: "authorized", time: "12:00" });
+    expect(chatJson).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify((chatJson.mock.calls[1] as unknown[])[1])).not.toMatch(/12:00|11:00/);
+  });
+
+  it.each([["12:00"], [null], [new Error("tempo")], ["25h"]])("'ao meio-dia' lido como 15:00 e a segunda leitura dá %s: não confirma, pergunta à equipe", async (second) => {
+    await saysWorded("15:00", second);
+    expect((await auth()).lateCheckout.status).toBe("not_authorized");
+    expect(w.official).not.toHaveBeenCalled();
+    expect(cards()[0]!["question_text"]).toContain("por extenso");
+    expect(metaRegisters()).toMatchObject({ confirmed: false });
+  });
+
+  it("horário em algarismo não gasta outra leitura", async () => {
+    await says(EXIT13, exit13);
+    expect(chatJson).toHaveBeenCalledTimes(1);
+  });
+});
+const metaRegisters = (n = 0) => cards()[n]!["options"][0]["meta"]["registers"];
+
+const sweep = () => runDecisionFollowUps({ db: w.db, now: () => Date.now(), env: {}, notify, deliver: async () => "x", topic: async () => "not_answered", reply: async () => ({ text: "x" }), alert: async () => undefined });
+const occupy = () => cards().push({ id: "d0", conversation_id: "c1", property_id: "p1", status: "pending", kind: "general_decision", trigger_message_id: "g", options: [], created_at: iso(Date.now()) });
+describe("a conversa estava ocupada por outro cartão", () => {
+  it.each(["decided", "expired"])("quando ele fecha (%s), o registro tem a vez dele, uma vez só", async (status) => {
+    occupy();
+    await says(EXIT13, exit13);
+    await sweep();
+    expect(cards()).toHaveLength(1);
+    cards()[0]!["status"] = status;
+    await sweep();
+    expect(cards()[1]).toMatchObject({ trigger_message_id: "s1", status: "pending", kind: "late_checkout" });
+    cards()[1]!["status"] = "expired";
+    await sweep();
+    await sweep();
+    expect(cards()).toHaveLength(2);
+  });
+
+  it("a equipe mudou de ideia nesse meio-tempo, ou o horário já passou: não abre", async () => {
+    occupy();
+    await says(EXIT13, exit13);
+    await says("esquece as 13h", [agree({ verdict: "refused", quote: "esquece" })]);
+    cards()[0]!["status"] = "decided";
+    await sweep();
+    expect(cards()).toHaveLength(1);
+    w = world();
+    occupy();
+    await says(EXIT13, exit13);
+    cards()[0]!["status"] = "decided";
+    vi.setSystemTime(at("20:00", "2026-12-30"));
+    await sweep();
+    expect(cards()).toHaveLength(1);
+  });
+
+  it("quem ocupava era o registro da saída: a entrada espera ele fechar", async () => {
+    vi.setSystemTime(at("10:00", "2026-12-24"));
+    await says(EXIT13, exit13);
+    await says("e a entrada pode ser às 13h30", [agree({ about: "entry", time: "13:30", quote: "às 13h30" })]);
+    await sweep();
+    cards()[0]!["status"] = "decided";
+    await sweep();
+    expect(cards()[1]).toMatchObject({ trigger_message_id: "s2", kind: "early_checkin", status: "pending" });
+  });
+
+  it("outro cartão entra bem na hora da tentativa: a vez continua guardada", async () => {
+    occupy();
+    await says(EXIT13, exit13);
+    cards()[0]!["status"] = "decided";
+    const rpc = w.db.rpc;
+    w.db.rpc = async (fn: string, a: Row) => (fn === "guest_ai_decision_open" && (w.db.rpc = rpc) && cards().push({ ...cards()[0]!, id: "dx", trigger_message_id: "gx", status: "pending" }), rpc(fn, a));
+    await sweep();
+    expect(cards()).toHaveLength(2);
+    cards()[1]!["status"] = "decided";
+    await sweep();
+    expect(cards()[2]).toMatchObject({ trigger_message_id: "s1", status: "pending" });
+  });
+
+  it("registro oficial recusado não é tentado a cada passada", async () => {
+    occupy();
+    w.official.mockReturnValue("late_checkout_forbidden");
+    await says(EXIT13, exit13, { sender_user_id: "ana" });
+    cards()[0]!["status"] = "decided";
+    await sweep();
+    cards()[1]!["status"] = "expired";
+    const calls = w.official.mock.calls.length;
+    await sweep();
+    expect(w.official).toHaveBeenCalledTimes(calls);
+  });
+
+  it("banco fora do ar na hora: a vez não se perde", async () => {
+    occupy();
+    await says(EXIT13, exit13);
+    cards()[0]!["status"] = "decided";
+    w.fail.add("properties");
+    await sweep();
+    w.fail.clear();
+    await sweep();
+    expect(cards()).toHaveLength(2);
+  });
+
+  it("uma fala combina os dois horários: o cartão é da saída, e a equipe também é avisada da entrada", async () => {
+    vi.setSystemTime(at("10:00", "2026-12-24"));
+    await says("entrada às 13h e saída até 14h, combinado", [agree({ about: "entry", time: "13:00", quote: "entrada às 13h" }), agree({ time: "14:00", quote: "saída até 14h" })]);
+    expect(cards()).toHaveLength(1);
+    expect(notify.mock.calls.map((c) => (c as any[])[1].reason).join()).toMatch(/Saída às 14h.*Entrada às 13h/);
+  });
+});
+
+describe("a equipe voltou atrás no chat com a saída já registrada", () => {
+  const no = [agree({ verdict: "refused", quote: "não vai dar" })];
+  async function registeredThenRefused(o: Row = {}) {
+    await says(EXIT13, exit13, { sender_user_id: "ana" });
+    expect(w.t["guest_arrival_status"]![0]!["late_checkout_time"]).toBe("13:00");
+    w.official.mockClear();
+    await says("poxa, não vai dar", no, o);
+  }
+  const card = () => w.t["guest_arrival_status"]![0]!["late_checkout_time"];
+
+  it.each([[null], ["ana"]])("nunca desfaz sozinho (autor %s): pergunta, e a IA já não confirma", async (sender_user_id) => {
+    await registeredThenRefused({ sender_user_id });
+    expect(w.official).not.toHaveBeenCalled();
+    expect(card()).toBe("13:00");
+    expect(cards()[0]!["question_text"]).toContain("voltou atrás");
+    expect(metaRegisters()).toMatchObject({ undo: true, confirmed: false });
+    expect((await auth()).lateCheckout.status).toBe("not_authorized");
+  });
+
+  it("o toque desfaz em nome de quem tocou, sem escrever ao hóspede; reler não abre outro", async () => {
+    await registeredThenRefused();
+    const deliver = vi.fn(async () => "x");
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(await tap("undo", deliver)).toEqual({ ok: true, outcome: "silent" });
+    expect(w.official).toHaveBeenCalledWith({ _arrival_status_id: "k1", _actor: "u1", _time: null });
+    expect(deliver).not.toHaveBeenCalled();
+    expect(card()).toBeNull();
+    await settleStaffAgreements("c1", { db: w.db, notify });
+    expect(cards()).toHaveLength(1);
+    expect((await auth()).lateCheckout.status).toBe("not_authorized");
+  });
+
+  it("o banco recusou desfazer: a IA continua sem confirmar", async () => {
+    await registeredThenRefused();
+    w.official.mockReturnValue("late_checkout_forbidden");
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(await tap("undo")).toEqual({ ok: false, code: "not_authorized" });
+    expect((await auth()).lateCheckout.status).toBe("not_authorized");
+  });
+
+  it("'manter' preserva o registro e a confirmação", async () => {
+    await registeredThenRefused();
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(await tap("keep")).toEqual({ ok: true, outcome: "silent" });
+    expect(card()).toBe("13:00");
+    expect((await auth()).lateCheckout).toMatchObject({ status: "authorized", time: "13:00" });
+  });
+
+  it("card alterado depois, ou a equipe concedeu de novo: o toque não desfaz", async () => {
+    await registeredThenRefused();
+    Object.assign(w.t["guest_arrival_status"]![0]!, { late_checkout_time: "12:00", late_checkout_approved_at: iso(Date.now()) });
+    expect(await tap("undo")).toEqual({ ok: false, code: "no_longer_valid" });
+    w = world();
+    await registeredThenRefused();
+    await says(EXIT13, exit13);
+    expect(cards()[0]!["status"]).toBe("expired");
+    expect(card()).toBe("13:00");
+  });
+
+  it("o hóspede insiste depois da recusa: não se diz que já está concedido, e o cartão de desfazer fica", async () => {
+    await registeredThenRefused();
+    w.t["property_chat_messages"]!.push({ id: "g1", conversation_id: "c1", role: "user", sender_type: "guest", is_internal_note: false, content: "Posso sair às 13h?", created_at: iso(Date.now()) });
+    const r = await openHumanDecision({ conversationId: "c1", triggerMessageId: "g1", formalChangeRequests: ["late_checkout"], internalQuestion: null }, { db: w.db, record: async () => undefined, now: () => Date.now() });
+    expect(r).toMatchObject({ opened: false, code: "pending_exists" });
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]!["status"]).toBe("pending");
+  });
+
+  it("recusa sem nada registrado não abre cartão", async () => {
+    await says("poxa, não vai dar", no);
+    expect(cards()).toHaveLength(0);
+  });
+});
+
 describe("a chave", () => {
   it("nasce desligada: nem lê a mais, nem grava, nem registra, e vale a detecção de antes", async () => {
     vi.stubEnv("GUEST_AI_STAFF_AGREEMENT", "");
@@ -423,6 +627,13 @@ describe("a chave", () => {
     expect(chatJson).not.toHaveBeenCalled();
     expect([w.t["ai_system_events"]!.length, cards().length]).toEqual([0, 0]);
     expect(staffReleasedEntry({ history: [{ messageId: "x", speaker: "team", text: "entrada liberada", at: iso(Date.now()) }], now: new Date() })).toBe(true);
+  });
+
+  it("desligada, o que ficou sem vez não é tentado", async () => {
+    w.t["ai_system_events"]!.push({ id: "e", event_type: "guest_ai.staff_agreement_unregistered", entity_id: "s1", conversation_id: "c1", created_at: iso(Date.now()) });
+    vi.stubEnv("GUEST_AI_STAFF_AGREEMENT", "");
+    await sweep();
+    expect(w.t["ai_system_events"]).toHaveLength(1);
   });
 
   it("em sombra, lê e não mexe na operação", async () => {

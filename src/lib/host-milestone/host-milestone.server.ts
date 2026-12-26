@@ -6,8 +6,8 @@
  * Respeita `GUEST_AI_OPS_MODE` (off desliga; shadow só registra em log).
  */
 import { decideHostMilestone, plausibleMilestones, type HostReading } from "./decide";
-import { readHostMilestone, readHostSpeech, type ReadingMessage } from "./reading";
-import { judgeAgreement, staffAgreementEnabled, type AgreementReading } from "@/lib/staff-agreement";
+import { readHostMilestone, readHostSpeech, readWordedTime, type ReadingMessage } from "./reading";
+import { judgeAgreement, staffAgreementEnabled, type AgreementReading, type AgreementSubject } from "@/lib/staff-agreement";
 
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
 
@@ -119,7 +119,7 @@ async function readAndApply(p: HostMessage): Promise<string> {
     if (speech) {
       const both = await readHostSpeech(input, ask);
       reading = both.milestone;
-      agreementUnread = !both.agreements || !(await speech.save(both.agreements));
+      agreementUnread = !both.agreements || !(await speech.save(both.agreements, (subject) => readWordedTime({ hostText: input.hostText, subject }, ask)));
     } else reading = await readHostMilestone(input, ask);
     if (!reading) {
       console.error("[host-milestone] a IA não devolveu leitura válida", p.conversationId);
@@ -155,7 +155,7 @@ async function readAndApply(p: HostMessage): Promise<string> {
 interface AgreementContext {
   official: { officialCheckin: string | null; officialCheckout: string | null };
   /** Confere por fato e grava. `false` ⇒ não ficou gravado, e a fala conta como não lida. */
-  save: (readings: AgreementReading[]) => Promise<boolean>;
+  save: (readings: AgreementReading[], again: (subject: AgreementSubject) => Promise<string | null>) => Promise<boolean>;
 }
 
 /** O que falta para ler o combinado: a mensagem de verdade, a estadia ainda aberta e os horários oficiais. `null` ⇒ não se lê. */
@@ -182,8 +182,10 @@ async function agreementContext(admin: any, p: HostMessage, propertyId: string, 
   };
   return {
     official: { officialCheckin: str(prop.checkin_time)?.slice(0, 5) ?? null, officialCheckout: str(prop.checkout_time)?.slice(0, 5) ?? null },
-    save: async (readings) => {
+    save: async (readings, again) => {
       const items = readings.map((a) => judgeAgreement(a, facts));
+      // por extenso, a conversão é da IA: só vale sozinha se outra leitura der o mesmo horário; senão a equipe é perguntada
+      for (const x of items) if (x.code === null && x.worded) x.worded = (await again(x.subject).catch(() => null)) !== x.time;
       const templated = items.some((x) => x.code === null) && (await sentElsewhere(admin, { conversationId: p.conversationId, reservationId, text: message.content }));
       return await recordAgreementRead(admin, { messageId: message.id, conversationId: p.conversationId, propertyId, tenantId: str(prop.owner_id), reservationId, text: message.content, templated, items });
     },

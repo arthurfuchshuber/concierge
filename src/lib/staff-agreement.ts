@@ -70,6 +70,8 @@ export interface AgreementItem {
   code: string | null;
   time: string | null;
   now: boolean;
+  /** Horário por extenso, que o código não consegue conferir, sem uma segunda leitura independente que dê o mesmo. */
+  worded: boolean;
 }
 
 export interface AgreementFacts {
@@ -79,8 +81,8 @@ export interface AgreementFacts {
   moments: Readonly<Record<AgreementSubject, StayMoment>>;
 }
 
-/** O horário está escrito no trecho? Só a origem do dado: o que a frase quer dizer é leitura da IA. */
-function timeWritten(quote: string, time: string): boolean {
+/** O horário está escrito no trecho? `worded` = por extenso ("ao meio-dia"): existe, mas a conversão é da IA. */
+function timeWritten(quote: string, time: string): boolean | "worded" {
   const written = timesIn(normalizeText(quote));
   const [h, m] = parseHm(time)!;
   // "às 2h da tarde" está escrito 2h e quer dizer 14h
@@ -91,8 +93,8 @@ function timeWritten(quote: string, time: string): boolean {
         written.includes(`${String(h - 12).padStart(2, "0")}:${String(m).padStart(2, "0")}`))
     );
   if (!quotesClockTime(quote)) return false;
-  // por extenso ("ao meio-dia"): a conversão é da IA. Com algarismo, ele tem de ser o da hora
-  return /\d/.test(quote) ? m === 0 && timeAppearsInQuote(quote, time) : true;
+  // com algarismo, ele tem de ser o da hora
+  return /\d/.test(quote) ? m === 0 && timeAppearsInQuote(quote, time) : "worded";
 }
 
 const hm = (at: Date, timezone: string) =>
@@ -104,12 +106,17 @@ const hm = (at: Date, timezone: string) =>
   }).format(at);
 
 export function judgeAgreement(a: AgreementReading, f: AgreementFacts): AgreementItem {
-  const item = (code: string | null, time: string | null = null): AgreementItem => ({
+  const item = (
+    code: string | null,
+    time: string | null = null,
+    worded = false,
+  ): AgreementItem => ({
     subject: a.subject,
     verdict: a.verdict,
     code,
     time,
     now: a.now,
+    worded,
   });
   if (a.verdict !== "granted") return item(a.verdict);
   const quote = normalizeText(a.quote);
@@ -127,14 +134,15 @@ export function judgeAgreement(a: AgreementReading, f: AgreementFacts): Agreemen
       return item("now_not_applicable");
     return said < official ? item(null, hm(said, moment.timezone!)) : item("not_beyond_official");
   }
-  if (!timeWritten(a.quote, a.time)) return item("time_not_written");
+  const written = timeWritten(a.quote, a.time);
+  if (!written) return item("time_not_written");
   if (wallClockStatus(moment.day, a.time, moment.timezone) !== "valid")
     return item("time_not_written");
   const at = wallClockToInstant(moment.day, a.time, moment.timezone, "earlier")!;
   if (a.subject === "entry_time" ? at >= official : at <= official)
     return item("not_beyond_official");
   if (a.subject === "exit_time" && at <= said) return item("already_past");
-  return item(null, a.time);
+  return item(null, a.time, written === "worded");
 }
 
 /** A palavra mais recente da equipe sobre um horário desta reserva, já conferida contra o que existe no chat. */
@@ -149,11 +157,14 @@ export interface StaffAgreement extends AgreementItem {
 export type StaffAgreements = Readonly<Record<AgreementSubject, StaffAgreement | null>>;
 export const NO_AGREEMENTS: StaffAgreements = Object.freeze({ entry_time: null, exit_time: null });
 
+/** Falta alguém da equipe dizer se foi isso mesmo: a IA não confirma e a pergunta vai no cartão. */
+export const needsTeam = (a: StaffAgreement): boolean => a.templated || a.worded;
+
 /** Combinado que a IA pode confirmar ao hóspede. */
 export const confirmable = (
   a: StaffAgreement | null | undefined,
 ): a is StaffAgreement & { time: string } =>
-  !!a && a.code === null && a.time !== null && !a.templated;
+  !!a && a.code === null && a.time !== null && !needsTeam(a);
 
 export interface AgreementMessage {
   id: string;
@@ -213,7 +224,14 @@ export function readFromEvent(messageId: string, metadata: unknown): AgreementRe
     const time = typeof v["time"] === "string" && parseHm(v["time"]) ? v["time"] : null;
     const code =
       typeof v["code"] === "string" ? v["code"] : v["code"] === null && time ? null : "malformed";
-    items.push({ subject, verdict, code, time, now: v["now"] === true });
+    items.push({
+      subject,
+      verdict,
+      code,
+      time,
+      now: v["now"] === true,
+      worded: v["worded"] !== false,
+    });
   }
   return {
     messageId,
