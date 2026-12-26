@@ -103,6 +103,7 @@ const PROTECTED_KEYS = new Set([
   "code", "lockcode", "gatecode", "doorcode", "accesscode", "accesscodes", "safecode",
   "lockinstructions", "gateinstructions", "accessinstructions", "checkininstructions",
   "p256dh",
+  "guestpass", "pass", "challenge", // credencial assinada do guia
   "doc", "docnumber", "documentnumber", "pixkey", "accountnumber", "bankaccount",
 ]);
 // Localizador e telefone ficam só com o final: dá para reconhecer a reserva na conferência, não para usar o dado.
