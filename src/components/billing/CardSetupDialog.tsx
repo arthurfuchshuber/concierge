@@ -13,6 +13,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { createCardSetupIntent, finishCardSetup } from "@/lib/billing/billing.functions";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
 
+// Mesma chave de .env.production, pública por natureza (só identifica a conta no navegador). A publicação
+// de 26/12/2026 saiu sem o valor do arquivo e o cadastro do cartão ficou indisponível no passo a passo.
+const CHAVE_PUBLICA_PADRAO =
+  "pk_live_51UVxrsE3pbJyfi8TnLenJSwLGCiHCMsYL1xEWbF5eUvLI7pfjTPuu8EcURx3xPaRKvDRR4K54pdxbUm5sikGw63W00xHZmYJ0C";
+
 /**
  * Janela "Cadastrar/Atualizar cartão" (mockup aprovado, 10/11/2026): o formulário da Stripe (Elements)
  * dentro de uma janela do sistema, nas cores do tema. Os dados do cartão vão direto para a Stripe e
@@ -20,7 +25,7 @@ import { friendlyErrorMessage } from "@/lib/friendly-error";
  * caminho antigo (página da Stripe).
  */
 export const STRIPE_PUBLISHABLE_KEY: string | undefined =
-  import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || undefined;
+  import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || CHAVE_PUBLICA_PADRAO;
 
 let stripePromise: Promise<Stripe | null> | null = null;
 function getStripe(): Promise<Stripe | null> {

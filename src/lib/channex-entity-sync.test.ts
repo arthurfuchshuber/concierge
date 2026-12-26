@@ -3,7 +3,7 @@ import { listingTitle, roomTypeName, stableStringify } from "./channex-entity-sy
 
 describe("channex entity sync", () => {
   it("extrai o nome público do anúncio", () => {
-    expect(listingTitle("45999185227 101.Clayton Chagas · Studio n° 101 Completo Próx. ao Paraguai")).toBe(
+    expect(listingTitle("45900000001 101.Proprietário Exemplo · Studio n° 101 Completo Próx. ao Paraguai")).toBe(
       "Studio n° 101 Completo Próx. ao Paraguai",
     );
     expect(listingTitle("Conforto no centro de Foz - 3 Quartos")).toBe("Conforto no centro de Foz - 3 Quartos");

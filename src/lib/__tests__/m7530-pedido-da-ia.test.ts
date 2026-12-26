@@ -367,7 +367,7 @@ describe("declaração ilegível do modelo não é 'sem exceção'", () => {
       expect(await run(bad), JSON.stringify(bad)).toMatchObject({
         reply: "",
         handoff: true,
-        handoffReason: expect.stringContaining("resposta da IA"),
+        handoffReason: expect.stringContaining("A IA não conseguiu responder"),
       });
     expect(await run([])).toMatchObject({ reply: "Olá!", handoff: false });
   });

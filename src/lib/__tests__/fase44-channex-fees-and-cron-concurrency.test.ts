@@ -6,7 +6,7 @@ import { settleInChunks } from "@/lib/chunked-concurrency";
 const { scrape } = vi.hoisted(() => ({ scrape: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (opts: unknown) => ({ options: opts }) }));
 vi.mock("@/lib/cron-auth.server", () => ({ verifyCronSecret: () => true, unauthorizedCronResponse: () => new Response(null, { status: 401 }) }));
-vi.mock("@/lib/channex-entity-sync.server", () => ({ syncChannexEntities: vi.fn(async () => ({ listingsUpdated: 0, changed: 0 })) }));
+vi.mock("@/lib/channex-entity-sync.server", () => ({ syncChannexEntities: vi.fn(async () => ({ listingsUpdated: 0, changed: 0, listingsRead: [] })) }));
 vi.mock("@/lib/airbnb-cover.server", () => ({ refreshAllListingCovers: vi.fn(async () => ({ covers: 0 })) }));
 vi.mock("@/lib/channex-guest-identity.server", () => ({
   seedSchemaRegistryFromHistory: vi.fn(async () => null),
