@@ -12,9 +12,15 @@ const PID = "11111111-1111-4111-8111-111111111111";
 describe("M5.3 · a trilha não guarda o valor protegido", () => {
   it.each([
     "access_codes_pin", "lockCode", "lock_code", "gate_code", "gateCode", "gate_instructions", "lockInstructions", "checkin_instructions",
-    "wifi_password", "pin_code", "code", "doc", "doc_number", "pixKey",
+    "wifi_password", "pin_code", "code", "doc", "doc_number", "pixKey", "guestPass", "guest_pass", "pass", "challenge",
   ])("%s vira ***, em qualquer nível", (key) => {
     expect(sanitizeArgs({ property: { [key]: FAKE, name: "Casa" } })).toEqual({ property: { [key]: "***", name: "Casa" } });
+  });
+
+  it("a visita ao guia continua registrada sem a credencial assinada", () => {
+    const args = { slug: "casa", section: "wifi", guestPass: FAKE, sessionId: PID };
+    expect(sanitizeArgs(args)).toEqual({ ...args, guestPass: "***" });
+    expect(sanitizeArgs({ passengers: 2, bypass: true })).toEqual({ passengers: 2, bypass: true });
   });
 
   it("inscrição de notificação não guarda endereço nem chaves", () => {
