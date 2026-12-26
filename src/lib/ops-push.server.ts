@@ -875,6 +875,7 @@ export async function notifyStaffArrivalStep(
       .from("guide_access_logs")
       .select("guest_name")
       .eq("id", opts.logId)
+      .eq("property_id", opts.propertyId)
       .maybeSingle();
     guest = ((lg as { guest_name?: string | null } | null)?.guest_name ?? "").trim();
   }
@@ -883,6 +884,7 @@ export async function notifyStaffArrivalStep(
       .from("property_reservations")
       .select("guest_hint")
       .eq("id", opts.reservationId)
+      .eq("property_id", opts.propertyId)
       .maybeSingle();
     guest = ((rs as { guest_hint?: string | null } | null)?.guest_hint ?? "").trim();
   }
