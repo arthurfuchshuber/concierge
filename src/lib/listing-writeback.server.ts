@@ -3,7 +3,8 @@
 // valida, confere o modo da conta, envia, registra (antes/depois) e reflete no banco na hora,
 // para o sistema e o Airbnb nunca divergirem. Pedido do anfitrião (17/10/2026): toda
 // informação precisa ser bidirecional, inclusive a gestão do calendário.
-import { buildWriteback, coerceDynamic, dynamicBlockOf, effectiveListingSettings, liveListingBlocks, mergeIntoSettings, type ListingPatch, type LiveListing } from "@/lib/listing-writeback";
+import { buildWriteback, changesBooking, coerceDynamic, dynamicBlockOf, effectiveListingSettings, liveListingBlocks, mergeIntoSettings, unconfirmedKeys, type ListingPatch, type LiveListing } from "@/lib/listing-writeback";
+import { LockBusyError, withAirbnbLock } from "@/lib/airbnb-lock.server";
 import { structuredListing } from "@/lib/listing-structured";
 
 type Result = { ok: boolean; sent: string[]; errors: string[]; dryRun?: boolean; preview?: Record<string, any> };
@@ -69,9 +70,18 @@ async function pushCheckoutTasks(t: Target, args: { propertyId: string; userId: 
     metadata: { source: args.source ?? "system", tasks: clean.length },
   });
   if (!res.ok) return { ok: false, sent: [], errors: [res.error ?? "O Airbnb não aceitou as tarefas de check-out."] };
-  const settings = { ...(t.raw_settings ?? {}), checkout_tasks: res.payload };
   const { checkoutTaskLines, mergeHostFacts } = await import("@/lib/airbnb-host-api");
-  const shown = checkoutTaskLines(res.payload);
+  // Conferência no próprio Airbnb. Lista vazia e leitura que falhou voltam iguais (`null`): só acusa quando há o que conferir.
+  const wanted = checkoutTaskLines(res.payload);
+  const { fetchChannexCheckoutTasks } = await import("@/lib/channex-listing.server");
+  const read = await fetchChannexCheckoutTasks(t.channex_channel_id, t.airbnb_listing_id).catch(() => null);
+  const same = !!read && [...read.lines].sort().join("\n") === [...wanted].sort().join("\n");
+  const doubt = read
+    ? same ? null : "O Airbnb não confirmou todas as tarefas de check-out. O Dossiê mostra o que está valendo no anúncio."
+    : wanted.length ? "As tarefas foram enviadas, mas não consegui conferir no Airbnb agora. Confira o anúncio." : null;
+  const current = read ? read.raw : res.payload;
+  const settings = { ...(t.raw_settings ?? {}), checkout_tasks: current };
+  const shown = checkoutTaskLines(current);
   const host = t.normalized?.host_listing ? { ...t.normalized.host_listing, checkoutTasks: shown } : null;
   const { normalizeListing, publicFacts } = await import("@/lib/channex-listing.server");
   const pub = t.normalized?.public_listing;
@@ -90,17 +100,32 @@ async function pushCheckoutTasks(t: Target, args: { propertyId: string; userId: 
   } catch (e) {
     console.error("[writeback] reflexo das tarefas no imóvel", e);
   }
-  return { ok: true, sent: ["update_checkout_tasks"], errors: [] };
+  return { ok: !doubt, sent: ["update_checkout_tasks"], errors: doubt ? [doubt] : [] };
 }
 
-export async function pushListingSettings(args: {
+type PushArgs = {
   propertyId: string;
   patch: ListingPatch;
   userId: string | null;
   allowPricing?: boolean;
   dryRun?: boolean;
   source?: string;
-}): Promise<Result> {
+};
+
+/** Quem edita espera a alteração em andamento do mesmo imóvel (inclusive o alinhamento do Preço Básico). */
+const EDIT_WAIT_MS = 20_000;
+
+export async function pushListingSettings(args: PushArgs): Promise<Result> {
+  if (args.dryRun) return pushUnlocked(args);
+  try {
+    return await withAirbnbLock(`anuncio:${args.propertyId}`, EDIT_WAIT_MS, () => pushUnlocked(args));
+  } catch (e) {
+    if (e instanceof LockBusyError) return { ok: false, sent: [], errors: [e.message] };
+    throw e;
+  }
+}
+
+async function pushUnlocked(args: PushArgs): Promise<Result> {
   const t = await loadTarget(args.propertyId);
   if (args.patch.checkout_tasks !== undefined) {
     const { checkout_tasks, ...rest } = args.patch;
@@ -109,7 +134,7 @@ export async function pushListingSettings(args: {
     if (args.dryRun) return { ok: true, sent: [], errors: [], dryRun: true, preview: { checkout_tasks } as Record<string, any> };
     const tasks = await pushCheckoutTasks(t, args, checkout_tasks);
     if (Object.keys(rest).length === 0) return tasks;
-    const others = await pushListingSettings({ ...args, patch: rest });
+    const others = await pushUnlocked({ ...args, patch: rest });
     return { ok: tasks.ok && others.ok, sent: [...tasks.sent, ...others.sent], errors: [...tasks.errors, ...others.errors] };
   }
   if (t?.sync_paused_at) return { ok: false, sent: [], errors: ["A sincronização deste anúncio está pausada."] };
@@ -128,8 +153,9 @@ export async function pushListingSettings(args: {
   const dynamic = args.patch.dynamic ?? [];
   const wantsPricing = Boolean(args.patch.fees?.length || (args.patch.extra_guest && Object.keys(args.patch.extra_guest).length) || dynamic.some((d) => d.block === "pricing"));
   const wantsAvailability = Boolean((args.patch.availability && Object.keys(args.patch.availability).length) || dynamic.some((d) => d.block === "availability"));
-  // Campo descoberto sozinho só é enviado sobre a leitura ao vivo: a chave precisa existir no anúncio AGORA.
-  const wantsBooking = dynamic.some((d) => d.block === "booking" || d.block === "guest");
+  // Horários, política, reserva instantânea e controles de hóspedes também partem da leitura ao vivo (26/12/2026): a
+  // cópia guardada pode ter horas, e a política e os controles vão inteiros.
+  const wantsBooking = changesBooking(args.patch);
   let settings: Record<string, any> = t.raw_settings ?? {};
   if (wantsPricing || wantsAvailability || wantsBooking) {
     const live = t.airbnb_listing_id ? await readLive(t.channex_channel_id, t.airbnb_listing_id) : null;
@@ -150,6 +176,7 @@ export async function pushListingSettings(args: {
   const { channexRequest } = await import("@/lib/channex-ari.server");
   const errors = [...built.errors];
   const sent: string[] = [];
+  const toConfirm: Array<{ req: (typeof built.requests)[number]; before: Record<string, any> | null }> = [];
   for (const req of built.requests) {
     const before = req.merge.group ? effectiveListingSettings(settings)[req.merge.group] ?? null : null;
     const res = await channexRequest({ operation: req.operation, method: req.method, path: req.path, body: req.body });
@@ -161,24 +188,30 @@ export async function pushListingSettings(args: {
     if (!res.ok) { errors.push(refusal(req.operation, res.error)); continue; }
     sent.push(req.operation);
     settings = mergeIntoSettings(settings, req);
+    if (req.operation === "listing_booking_settings" || req.operation === "listing_availability_settings") toConfirm.push({ req, before });
   }
+  // UMA releitura no próprio Airbnb depois do envio, para tudo o que foi enviado: ela passa a ser o retrato guardado.
+  const reread = t.airbnb_listing_id && sent.some((o) => o === "listing_fee_settings" || o === "listing_booking_settings" || o === "listing_availability_settings");
+  const after = reread ? await readLive(t.channex_channel_id, t.airbnb_listing_id!) : null;
+  if (after) settings = { ...settings, live_listing: { ...(settings["live_listing"] ?? {}), ...after } };
   if (sent.includes("listing_fee_settings") && t.airbnb_listing_id) {
-    // Conferência no próprio Airbnb: o que ele mostra depois do envio passa a ser o retrato guardado.
-    const after = await readLive(t.channex_channel_id, t.airbnb_listing_id);
     const wanted = (built.requests.find((r) => r.operation === "listing_fee_settings")?.merge.values["standard_fees"] ?? []) as Array<Record<string, any>>;
     const got = (after?.pricing_settings?.["standard_fees"] ?? null) as Array<Record<string, any>> | null;
-    if (after) settings = { ...settings, live_listing: { ...(settings["live_listing"] ?? {}), ...after } };
     if (!got) errors.push("O envio foi aceito, mas não consegui conferir as taxas no Airbnb agora. Confira o anúncio.");
     else if (!sameFees(wanted, got)) errors.push("O Airbnb não confirmou todas as taxas enviadas. O Dossiê mostra o que está valendo no anúncio.");
     // Anúncios gêmeos são o mesmo imóvel: recebem as mesmas taxas, cada um a partir da própria leitura ao vivo.
     errors.push(...(await mirrorFeesToTwins(args, t)));
   }
+  if (reread && !after && !sent.includes("listing_fee_settings")) {
+    errors.push("O envio foi aceito, mas não consegui conferir o anúncio no Airbnb agora. Confira o anúncio.");
+  } else if (after) {
+    const shown = effectiveListingSettings({ live_listing: after });
+    if (toConfirm.some(({ req, before }) => unconfirmedKeys(before, req.merge.values, shown[req.merge.group!]).length))
+      errors.push("O Airbnb não confirmou todas as regras enviadas. O Dossiê mostra o que está valendo no anúncio.");
+  }
   if (dynamic.length && sent.length && t.airbnb_listing_id) {
     // Campo descoberto sozinho não tem formato documentado: só vale o que o Airbnb mostrar depois do envio.
-    const after = await readLive(t.channex_channel_id, t.airbnb_listing_id);
-    if (!after) errors.push("O envio foi aceito, mas não consegui conferir o anúncio no Airbnb agora. Confira o anúncio.");
-    else {
-      settings = { ...settings, live_listing: { ...(settings["live_listing"] ?? {}), ...after } };
+    if (after) {
       const now = effectiveListingSettings({ live_listing: after });
       const unconfirmed = dynamic.some((d) => {
         const obj = dynamicBlockOf(now, d.block);
@@ -282,7 +315,10 @@ async function mirrorFeesToTwins(args: { propertyId: string; patch: ListingPatch
         operation: req.operation, request: req.body, before: live.pricing_settings ?? null, after: req.merge.values,
         status: res.ok ? "sent" : "failed", http_status: res.status, response: res.json, error: res.error,
       });
-      if (!res.ok) fail();
+      if (!res.ok) { fail(); continue; }
+      const now = (await readLive(channelId, tw.twin_listing_id))?.pricing_settings?.["standard_fees"];
+      const wanted = (req.merge.values["standard_fees"] ?? []) as Array<Record<string, any>>;
+      if (!Array.isArray(now) || !sameFees(wanted, now)) out.push("Não consegui confirmar as taxas no anúncio gêmeo; confira-o no Airbnb.");
     }
   }
   return [...new Set(out)];
@@ -323,7 +359,8 @@ export async function restoreFromAirbnb(propertyId: string): Promise<void> {
     propertyId,
     listingId: String(data.airbnb_listing_id),
     meta: (data.listing_meta ?? {}) as Record<string, unknown>,
-    settings: (data.raw_settings ?? {}) as Record<string, any>,
+    // Com a leitura ao vivo por cima: sem ela, voltaria ao valor da cópia, que pode ser mais antigo que o do Airbnb.
+    settings: effectiveListingSettings(data.raw_settings ?? {}),
     pub: null,
   });
 }

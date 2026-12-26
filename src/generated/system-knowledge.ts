@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T23:14:30.397Z";
+export const GENERATED_AT = "2026-12-26T23:27:36.316Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -472,6 +472,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/address-coords.server.ts",
     "audience": [],
     "content_hash": "8f75d7757a16d6787da4bfad27424c03"
+  },
+  {
+    "doc_key": "rule:addUnitToChannel",
+    "kind": "rule",
+    "title": "Regra — addUnitToChannel",
+    "content": "Inclui a unidade na lista da conta do Airbnb. A lista é lida e regravada inteira: duas unidades criadas juntas se\napagariam uma à outra, então a leitura e a gravação ficam dentro da mesma trava. Devolve se a lista mudou.",
+    "source_path": "src/lib/channex-twins.server.ts",
+    "audience": [],
+    "content_hash": "39f313104695324712c17da935f5420c"
   },
   {
     "doc_key": "rule:adminUpdateSubscription",
@@ -10851,6 +10860,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7d05bb7f07e13802a85a722cafe475e4"
   },
   {
+    "doc_key": "rule:src/lib/airbnb-lock.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em airbnb-lock.server.ts",
+    "content": "UMA ALTERAÇÃO POR VEZ (26/12/2026). O Airbnb recebe blocos inteiros (preços e taxas, regras de estadia, lista de\nunidades da conta): dois caminhos que leem, trocam um campo e gravam ao mesmo tempo perdem a alteração de um deles.\nA trava fica no banco (`channex_unit_locks`), porque os Workers não dividem memória. A chave é um texto\n(`anuncio:<imóvel>`, `canal:<conta>`, `chaves-de-preco`) virado em uuid, que nunca coincide com o id de imóvel que\n`claimUnitLock` usa na mesma tabela. Trava esquecida por um Worker encerrado vence em `LEASE_MS`.",
+    "source_path": "src/lib/airbnb-lock.server.ts",
+    "audience": [],
+    "content_hash": "5ceace1017a4dea7b2ed3bd9aff36255"
+  },
+  {
     "doc_key": "rule:src/lib/airbnb-rules.ts:0",
     "kind": "rule",
     "title": "Regra em airbnb-rules.ts",
@@ -15988,6 +16006,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/images/cover-ids.ts",
     "audience": [],
     "content_hash": "043c5f7972454c22a12f895a87d7c755"
+  },
+  {
+    "doc_key": "rule:unconfirmedKeys",
+    "kind": "rule",
+    "title": "Regra — unconfirmedKeys",
+    "content": "Chaves que o pedido MUDOU e que o Airbnb não mostra depois do envio (pura). O que só foi reenviado igual não conta,\ne dentro de política e controles de hóspedes cada chave é conferida sozinha (a releitura não traz todas as da cópia).",
+    "source_path": "src/lib/listing-writeback.ts",
+    "audience": [],
+    "content_hash": "7d47d2d431fbbc7e98018065a1c38a37"
   },
   {
     "doc_key": "rule:uncoveredParts",
