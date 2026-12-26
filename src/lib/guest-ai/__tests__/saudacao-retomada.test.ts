@@ -61,7 +61,7 @@ describe("retomada de contato", () => {
 describe("regra de cumprimento e política de idioma", () => {
   const s = buildSystemPrompt("airbnb");
   it("prompt: cumprimento pelo primeiro nome ao cumprimentar ou retomar; sem saudação a cada turno nem clichê", () => {
-    expect(s).toMatch(/quando o hóspede abre com saudação \(oi, oie, olá, bom dia, boa tarde, boa noite\) ou há ctx:retomada_de_contato, comece com um cumprimento breve e caloroso pelo primeiro nome/);
+    expect(s).toMatch(/quando o hóspede abre com saudação ou há ctx:retomada_de_contato, comece com um cumprimento breve e caloroso pelo primeiro nome/);
     expect(s).toMatch(/Em conversa ativa, sem saudação nova a cada turno/);
     expect(s).toMatch(/nada de perguntar em que pode ajudar ou como a pessoa vai, nem de se pôr à disposição/);
   });

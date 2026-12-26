@@ -521,7 +521,7 @@ Contrato: `GOVERNANCE.md` Pilares 1.7 e 3.8. Testes: `__tests__/carolina-sem-cen
 - `secret-scrub.ts` (`2026-12-02.1`), detector `split`: mensagem com `?` nunca é valor dividido; rótulo anterior com qualificador não secreto (reserva, confirmação…) não abre nada; número com unidade (`MEASURE`: 110w, 220v, 5km, 1900w…) nunca é código. O valor dividido de verdade (equipe: "a senha do cofre é" + "4471") continua mascarado.
 - `composer.ts`: `ambiguous` e `blocked` NÃO recusam mais a composição; seguem com o texto mascarado/retido após a re-varredura (`GUARD_POLICY`). O lote só mede (`byCategory.batch_split`). Recusa só por defeito do guard (ausente, exceção, canário, re-varredura). Os códigos `guard_ambiguous`/`guard_blocked` ficam no tipo só para o histórico.
 - `orchestrator/handoff-scope.ts` + `turn/generate.server.ts` (`projectOutcome`): encaminhamento marcado pelo modelo num turno só de informação (intenções `informational_query`/`acknowledgment`/`other`/confirmações, sem alteração formal, compromisso, urgência alta, foto de incidente ou resposta vazia) é descartado; a resposta segue.
-- Roteiro `system.2026-12-02.5` / persona `persona.2026-12-02.3`: investigar antes de dizer que não sabe; conhecimento geral, padrões locais e busca web usados ativamente; dúvida de informação nunca encaminha; handoff só para intervenção física ou risco; três exceções do encaminhamento silencioso (saiu "conferir item da casa").
+- Roteiro `system.2026-12-02.5` / persona `persona.2026-12-02.3`: investigar antes de dizer que não sabe; conhecimento geral, padrões locais e busca web usados ativamente; dúvida de informação nunca encaminha; handoff só para intervenção física ou risco; três exceções do encaminhamento silencioso (saiu "conferir item da casa"). [SUBSTITUÍDO pela M7.5.55: vale o princípio, sem lista]
 
 ## Pontuação órfã e saneamento final do canal (03/12/2026, caso Carolina — Studio 105)
 - Saiu no Airbnb: "A senha para abrir o cadeado é\n\n• Código do portão: …\n\n.\n\n…". O ponto que fechava a frase do marcador foi para o começo do trecho seguinte e virou linha própria; o bullet foi injetado depois do `formatForChannel`.
@@ -964,3 +964,8 @@ Teste: `src/lib/__tests__/m7569-tempo-na-fila.test.ts`.
 - O pg_net entrega em lotes, um depois do outro: o turno de um hóspede pode esperar o de outro ou uma rotina. `guest_ai.turn_arrived` e `guest_ai.turn_left` guardam disparo, chegada e saída, pelo relógio do servidor, sem texto. O corpo do disparo leva `dispatchedAt`.
 - A chegada é a primeira linha de `/api/public/ia/turno`. Não ponha leitura nem espera antes dela.
 - Só mede. A decisão de separar a fila depende do número, não deste código.
+
+## Princípios comuns às duas IAs (M7.5.55, 26/12/2026)
+
+- O núcleo de seis princípios vive só em `src/lib/ai-principles.ts` e é lido pelas duas IAs; nunca copiar.
+- REGRA PERMANENTE: Ensinamento novo entra primeiro como princípio. O que só couber num caso precisa de justificativa escrita no PR, e o caso vira cenário de teste.

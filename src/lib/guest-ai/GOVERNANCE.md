@@ -330,3 +330,5 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   problema, se a ocorrência foi aberta por mensagem que chegou logo após o aviso (`relayedBefore`). Pergunta, emergência,
   ocorrência grave, problema novo, dois casos, encaminhamento, compromisso, credencial, pedido formal e marco seguem recusando.
   Fato novo vai à equipe sem texto ao hóspede. Silêncio que não se comprova avisa a equipe com o motivo verdadeiro.
+- 26/12/2026 — M7.5.55 (titular, 16:32 a 16:52 UTC: "regida por princípios, nunca por palavras e frases"): as duas IAs leem o
+  mesmo núcleo de seis princípios, `src/lib/ai-principles.ts`. REGRA PERMANENTE: Ensinamento novo entra primeiro como princípio. O que só couber num caso precisa de justificativa escrita no PR, e o caso vira cenário de teste.
