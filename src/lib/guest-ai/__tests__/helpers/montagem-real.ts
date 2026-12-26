@@ -90,7 +90,7 @@ export function assemblyDb(tables: Tables, rpcs: Record<string, (args: Record<st
       for (const o of [...orders].reverse()) hit = [...hit].sort((a, b) => (o.asc ? 1 : -1) * cmp(at(a, o.c), at(b, o.c)));
       const count = hit.length;
       hit = hit.slice(0, max);
-      if (op === "update") 
+      if (op === "update")
         for (const r of hit) {
           writes.push({ table, op, row: payload[0]! });
           Object.assign(r, payload[0]);
@@ -186,7 +186,7 @@ export function turnRpcs(over: Record<string, (args: Record<string, unknown>) =>
     ai_cost_open_attempt: () => ({ result: "opened", attempt_id: `tentativa-${++n}` }),
     ai_cost_settle_attempt: () => ({ result: "settled" }),
     guest_ai_ops_record: () => ({ result: "recorded" }),
-    guest_ai_ops_claim: () => ({ result: "claimed", action_id: "acao-1" }),
+    guest_ai_ops_claim: () => ({ result: "claimed", id: "acao-1" }),
     guest_ai_ops_finish: () => ({ result: "finished" }),
     guest_ai_presence_record: () => ({ result: "recorded" }),
     guest_ai_regional_record_use: () => null,
