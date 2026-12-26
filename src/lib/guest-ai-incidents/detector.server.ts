@@ -2,7 +2,8 @@
  * DETECTOR DE OCORRÊNCIA (15/11/2026): depois de cada fala do hóspede (ou da equipe, quando há chamado aberto), um
  * modelo barato lê a conversa CENTRAL (WhatsApp + plataforma + guia) e decide abrir, reabrir ou fechar o chamado.
  * Roda em segundo plano: nunca atrasa nem derruba a resposta. Texto passa pela varredura de segredos antes do modelo.
- * Abrir um chamado também encaminha a conversa à equipe (status `needs_human`, urgência alta) e envia o push.
+ * Abrir um chamado também encaminha a conversa à equipe (status `needs_human`; urgência alta só na grave) e envia o push.
+ * M7.5.50: só abre com o problema constatado; enquanto cabe orientação, quem resolve é a IA na conversa.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
@@ -63,19 +64,46 @@ export function incidentsEnabled(env: Record<string, string | undefined> = proce
   return env["GUEST_AI_INCIDENTS"] !== "off";
 }
 
+/**
+ * Põe a conversa na fila da equipe pelo mesmo caminho da transferência do turno: um alerta por problema aberto, urgência
+ * nunca rebaixada, conversa assumida intocada. Só a ocorrência grave é urgente (M7.5.50); antes, toda abertura era.
+ */
 async function defaultNotify(db: GuestAiDb, p: { conversationId: string; propertyId: string; guestName: string | null; summary: string; severity: string }) {
-  const reason = incidentHandoffReason(p.summary);
-  await db
-    .from("property_chat_conversations")
-    .update({ status: "needs_human", handoff_reason: reason, handoff_urgency: "high", handoff_at: new Date().toISOString() })
-    .eq("id", p.conversationId)
-    .neq("status", "assigned");
-  const { getPropertyNotifiableUsers, sendHandoffPush } = await import("@/lib/handoff.server");
-  const userIds = await getPropertyNotifiableUsers(db as never, p.propertyId);
-  await sendHandoffPush(db as never, {
-    userIds, conversationId: p.conversationId, propertyName: null, guestName: p.guestName, guestMessage: null,
-    checkinDate: null, reason, urgency: "high",
-  } as never);
+  const { alertTeam } = await import("@/lib/guest-turn-handoff.server");
+  await alertTeam(db, {
+    conversationId: p.conversationId,
+    property: { id: p.propertyId, name: null },
+    reason: incidentHandoffReason(p.summary),
+    urgency: p.severity === "grave" ? "high" : "normal",
+    guestMessage: null,
+    guest: async () => ({ name: p.guestName, checkinDate: null }),
+    keepAssigned: true,
+    pushFailureLog: "[guest-ai:incidents] push da ocorrência falhou",
+  });
+}
+
+export const INCIDENT_READING_EVENT = "guest_ai.incident_reading";
+
+/** Rastro da condução (M7.5.50): mede se a IA segura demais. Só códigos, sem texto do hóspede. Nunca lança. */
+async function logReading(db: GuestAiDb, i: { tenantId: string; propertyId: string; conversationId: string; messageId: string | null; needsPerson: string; severity: string }) {
+  try {
+    const { logSystemEvent } = await import("@/lib/audit/events.server");
+    await logSystemEvent(db as unknown as SupabaseClient, {
+      tenantId: i.tenantId,
+      actorType: "AI_AGENT",
+      eventType: INCIDENT_READING_EVENT,
+      eventCategory: "CONVERSATION",
+      entityType: "property_chat_message",
+      entityId: i.messageId,
+      source: "guest_ai",
+      severity: "info",
+      conversationId: i.conversationId,
+      propertyId: i.propertyId,
+      metadata: { needs_person: i.needsPerson, incident_severity: i.severity, contract_version: 1 },
+    });
+  } catch {
+    /* melhor esforço */
+  }
 }
 
 export async function runIncidentDetector(
@@ -132,7 +160,7 @@ export async function runIncidentDetector(
 
     const action = parseDetectorOutput(r.text, { open: open.map((x) => x.id), resolved: resolved.map((x) => x.id), proposals: proposalsOn });
     // rastro sem texto de hóspede: separa erro do modelo de contexto que faltou
-    console.info("[guest-ai:incidents]", { trigger: input.trigger, ...(input.replyFailed ? { replyFailed: true } : {}), action: action.action, entry, systemMessages: raw.filter((m) => m.speaker === "system").length });
+    console.info("[guest-ai:incidents]", { trigger: input.trigger, ...(input.replyFailed ? { replyFailed: true } : {}), action: action.action, ...(action.action === "open" ? { needsPerson: action.needsPerson ?? "ausente" } : {}), entry, systemMessages: raw.filter((m) => m.speaker === "system").length });
     if (action.action === "none") return { status: "none" };
     // o resto já foi julgado na primeira leitura desta mesma fala
     if (input.replyFailed && !(action.action === "open" && action.severity === "grave")) return { status: "none" };
@@ -142,6 +170,21 @@ export async function runIncidentDetector(
       ...(proposalsOn ? { proposals: { assumed: known ? await assumedByPerson(db, ids) : null } } : {}),
     });
     if (!gate.allowed) return { status: "blocked", reason: gate.reason ?? "gate" };
+
+    if (action.action === "open") {
+      const reading = { tenantId: scope.tenantId, propertyId: scope.propertyId, conversationId: scope.id, messageId: input.messageId ?? null, needsPerson: action.needsPerson ?? "ausente", severity: action.severity };
+      // sem resposta a caminho não há condução: a releitura da falha ignora o `not_yet`
+      if (action.needsPerson === "not_yet" && !input.replyFailed) {
+        await logReading(db, reading);
+        return { status: "skipped", reason: "not_yet" };
+      }
+      // o hóspede escreveu enquanto esta leitura corria: a fala mais nova tem a própria leitura ("consegui" não abre). Risco abre já.
+      if (action.needsPerson !== "risk" && !input.replyFailed) {
+        const newer = (await loadCentralMessages(db, ids, 30)).some((m) => m.speaker === "guest" && m.at > last.at);
+        if (newer) return { status: "skipped", reason: "superseded" };
+      }
+      await logReading(db, reading);
+    }
 
     if (gate.propose && (action.action === "resolve" || action.action === "propose")) {
       if (!last.id) return { status: "error" };
