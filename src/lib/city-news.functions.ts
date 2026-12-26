@@ -5,6 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { AI_MODELS } from "@/lib/llm/models";
 import { ISO_DATE, NEWS_WINDOW_DAYS, addDaysIso, filterUpcoming } from "@/lib/city-news-window";
+import { OFFICIAL_SOURCE_KINDS, OTHER_SOURCE_KINDS, evaluateEventEvidence, needsEventVerification } from "@/lib/city-news-official";
 
 const Input = z.object({
   cityKey: z.string().min(1).max(80),
@@ -27,6 +28,8 @@ export type NewsItem = {
   endDate?: string | null;
   /** Local confirmado do evento, quando a fonte informa. */
   venue?: string | null;
+  /** Marcado pela curadoria: o item tem data ou programação específica (qualquer categoria). Só serve à verificação. */
+  hasSchedule?: boolean | null;
 };
 
 const addDays = addDaysIso;
@@ -169,7 +172,7 @@ Se o resultado não for claramente local e positivo, descarte-o. NÃO há limite
 HOJE é ${params.today}. A janela válida vai de ${params.today} até ${addDays(params.today, NEWS_WINDOW_DAYS)} (hoje + ${NEWS_WINDOW_DAYS} dias). Nunca selecione algo que já aconteceu nem algo que só ocorre depois dessa janela.
 Selecione TODOS os itens EXCLUSIVAMENTE sobre esta cidade que sejam realmente bons e distintos para animar um hóspede nos próximos ${NEWS_WINDOW_DAYS} dias. Sem teto — pode retornar 5, 15 ou 25 itens, o que importa é a qualidade e diversidade real de opções. Aceite múltiplos itens da mesma categoria quando forem experiências distintas (ex: 4 restaurantes diferentes, 3 eventos distintos).
 
-Retorne JSON estrito: {"items":[{"title":"...","category":"...","summary":"...","emoji":"...","imageQuery":"...","sourceIndex":0,"startDate":null,"endDate":null,"venue":null}]}
+Retorne JSON estrito: {"items":[{"title":"...","category":"...","summary":"...","emoji":"...","imageQuery":"...","sourceIndex":0,"startDate":null,"endDate":null,"venue":null,"hasSchedule":false}]}
 - title: até 9 palavras, tom convidativo e positivo (ex: "Festival de jazz ilumina o centro histórico"). Nunca copie o título original.
 - category: uma palavra entre: natureza, gastronomia, evento, passeio, cultura, noite, mercado.
 - summary: 1 frase (14-22 palavras) explicando por que vale a experiência HOJE, sempre com tom acolhedor.
@@ -178,6 +181,7 @@ Retorne JSON estrito: {"items":[{"title":"...","category":"...","summary":"...",
 - sourceIndex: índice do resultado original.
 - startDate/endDate: "YYYY-MM-DD" APENAS quando a data aparecer explicitamente no texto da fonte. Se o texto não trouxer data, use null — NUNCA deduza, estime ou invente.
 - venue: local exato, se o texto informar; senão null.
+- hasSchedule: true quando o item é sobre algo com data ou programação específica (show, festival, feira, noite temática, degustação em dia marcado), em QUALQUER categoria; false para experiência permanente.
 
 REGRA DE CALENDÁRIO (obrigatória):
 - Use category "evento" apenas para algo com data marcada (festival, show, feira, exposição temporária).
@@ -222,6 +226,7 @@ ${feed}`;
       startDate?: string | null;
       endDate?: string | null;
       venue?: string | null;
+      hasSchedule?: boolean | null;
     }>;
   } = {};
   try {
@@ -246,6 +251,7 @@ ${feed}`;
       startDate: it.startDate && ISO_DATE.test(it.startDate) ? it.startDate : null,
       endDate: it.endDate && ISO_DATE.test(it.endDate) ? it.endDate : null,
       venue: it.venue ? String(it.venue).slice(0, 120) : null,
+      hasSchedule: it.hasSchedule === true,
     };
   });
   return items.filter((i) => i.title.length > 3);
@@ -272,19 +278,21 @@ async function firecrawlScrape(url: string): Promise<string | null> {
 }
 
 /**
- * Confere no conteúdo real da fonte a data de cada item classificado como
- * "evento". Só sobrevive o que tem data explícita e ainda não passou — nada de
- * inferência. Sem confirmação, o item é descartado (nunca vira "talvez").
+ * Confere na página da fonte cada item com data ou programação específica (qualquer categoria). M7.5.42 (decisão do
+ * titular 26/12): só fica o que tem data explícita, local, cidade igual à do cartão, fonte oficial (organizador, local,
+ * bilheteria ou prefeitura) e um trecho que existe literalmente na página lida. Sem isso o item é descartado, nunca
+ * vira "talvez". A mesma chamada de extração devolve tudo: nenhuma chamada a mais por item.
  */
-async function verifyEventDates(items: NewsItem[], today: string): Promise<NewsItem[]> {
+export async function verifyEventDates(items: NewsItem[], today: string, cityLabel: string): Promise<NewsItem[]> {
   const key = process.env.LOVABLE_API_KEY;
   const eventIdx = items
     .map((it, i) => ({ it, i }))
-    .filter(({ it }) => (it.category ?? "").toLowerCase() === "evento")
+    .filter(({ it }) => needsEventVerification(it))
     .slice(0, 16);
-  if (eventIdx.length === 0) return items;
-  // Sem IA disponível não há como confirmar calendário: eventos não são exibidos.
-  if (!key) return items.filter((it) => (it.category ?? "").toLowerCase() !== "evento");
+  const clean = (list: NewsItem[]): NewsItem[] => list.map(({ hasSchedule: _h, ...rest }) => rest);
+  if (eventIdx.length === 0) return clean(items);
+  // Sem IA disponível não há como confirmar calendário: itens com data não são exibidos.
+  if (!key) return clean(items.filter((it) => !needsEventVerification(it)));
 
   const verified = new Set<number>();
 
@@ -303,10 +311,16 @@ async function verifyEventDates(items: NewsItem[], today: string): Promise<NewsI
               {
                 role: "system",
                 content:
-                  `Você extrai datas de eventos de um texto. HOJE é ${today}. Responda SOMENTE com JSON: ` +
-                  `{"startDate":"YYYY-MM-DD"|null,"endDate":"YYYY-MM-DD"|null,"venue":string|null,"recurring":boolean}. ` +
-                  `Use apenas datas explícitas no texto. Se o texto não disser a data (ou disser só "em breve", ` +
-                  `"todo mês", sem dia), retorne null — jamais estime, deduza ou complete com o ano atual sem base. ` +
+                  `Você extrai dados de um evento de um texto. HOJE é ${today}. Responda SOMENTE com JSON: ` +
+                  `{"startDate":"YYYY-MM-DD"|null,"endDate":"YYYY-MM-DD"|null,"venue":string|null,"city":string|null,` +
+                  `"sourceKind":"${[...OFFICIAL_SOURCE_KINDS, ...OTHER_SOURCE_KINDS].join("|")}","snippet":string|null,"recurring":boolean}. ` +
+                  `Use apenas o que está explícito no texto, sobre o evento do título (se a página lista vários, só o dele). ` +
+                  `Se o texto não disser a data (ou disser só "em breve", "todo mês", sem dia), startDate e endDate são null: ` +
+                  `jamais estime, deduza ou complete com o ano atual sem base. venue é o local do evento e city a cidade onde ele ocorre, ` +
+                  `como escritos no texto; sem eles, null. sourceKind diz quem publica a página: organizador do evento, local ` +
+                  `(o estabelecimento onde acontece), bilheteria (venda de ingressos), prefeitura (órgão público), imprensa, ` +
+                  `rede_social, agregador (lista de eventos de terceiros) ou outro. snippet é a cópia EXATA, sem alterar nenhuma ` +
+                  `palavra, do trecho do texto que traz a data e o local desse evento (até 240 caracteres); sem trecho, null. ` +
                   `Se o evento for semanal/recorrente e continuar acontecendo, marque recurring=true e informe a próxima ` +
                   `data apenas se estiver escrita no texto.`,
               },
@@ -321,17 +335,11 @@ async function verifyEventDates(items: NewsItem[], today: string): Promise<NewsI
         // JSON malformado: segue em silêncio para este evento, sem abortar os demais.
         const obj = parseJsonObject(j.choices?.[0]?.message?.content ?? "{}");
         if (!obj) return;
-        const parsed = obj as {
-          startDate?: string | null;
-          endDate?: string | null;
-          venue?: string | null;
-        };
-        const start = parsed.startDate && ISO_DATE.test(parsed.startDate) ? parsed.startDate : null;
-        const end = parsed.endDate && ISO_DATE.test(parsed.endDate) ? parsed.endDate : null;
-        if (!start && !end) return;
-        items[i].startDate = start;
-        items[i].endDate = end;
-        if (parsed.venue) items[i].venue = String(parsed.venue).slice(0, 120);
+        const evidence = evaluateEventEvidence(obj as Record<string, unknown>, page, cityLabel, ISO_DATE);
+        if (!evidence.ok) return;
+        items[i].startDate = evidence.startDate;
+        items[i].endDate = evidence.endDate;
+        items[i].venue = evidence.venue;
         verified.add(i);
       } catch {
         /* silent — unconfirmed item dropped by filter below */
@@ -339,10 +347,8 @@ async function verifyEventDates(items: NewsItem[], today: string): Promise<NewsI
     }),
   );
 
-  // Eventos sem confirmação na fonte são removidos.
-  return items.filter(
-    (it, i) => (it.category ?? "").toLowerCase() !== "evento" || verified.has(i),
-  );
+  // Itens com data sem confirmação na fonte são removidos; a marca de curadoria não segue para o cartão.
+  return clean(items.filter((it, i) => !needsEventVerification(it) || verified.has(i)));
 }
 
 // Busca uma foto real do Google Places para cada item, usando o título + cidade
@@ -503,11 +509,11 @@ export async function generateAndCacheCityNews(input: {
   // Verificação de calendário: lê a página da fonte de cada evento e só mantém
   // o que tem data confirmada de hoje em diante.
   try {
-    items = await verifyEventDates(items, today);
+    items = await verifyEventDates(items, today, input.cityLabel);
   } catch (e) {
     console.error(`[city-news] verifyEventDates falhou para "${input.cityLabel}" — descartando eventos:`, e instanceof Error ? e.message : e);
     // Sem verificação não há garantia de calendário — descartamos os eventos.
-    items = items.filter((it) => (it.category ?? "").toLowerCase() !== "evento");
+    items = items.filter((it) => !needsEventVerification(it));
   }
   items = filterUpcoming(items, today);
   if (items.length === 0) {
