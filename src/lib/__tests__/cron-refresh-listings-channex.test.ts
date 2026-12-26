@@ -32,19 +32,19 @@ describe("cron 4x/dia — releitura da Channex atualiza o dossiê sem depender d
   beforeEach(() => vi.clearAllMocks());
 
   it("relê a Channex (forçado, sem throttle) e segue com capa e página pública", async () => {
-    sync.mockResolvedValueOnce({ entities: 10, changed: 2, renamedRoomTypes: 0, listingsUpdated: 3 });
+    sync.mockResolvedValueOnce({ entities: 10, changed: 2, renamedRoomTypes: 0, listingsUpdated: 3, listingsRead: ["111", "222"] });
     const res = await post({ request: new Request("http://x", { method: "POST" }) });
     const body = await res.json();
     expect(sync).toHaveBeenCalledWith({ force: true, source: "cron:4x-dia" });
     expect(body.channex).toEqual({ listingsUpdated: 3, changed: 2 });
     expect(covers).toHaveBeenCalled();
     expect(scrape).toHaveBeenCalledWith("p1", { onlyIfChanged: false });
-    expect(hostApi).toHaveBeenCalled();
+    expect(hostApi).toHaveBeenCalledWith({ channelListingsRead: ["111", "222"] });
     expect(body.hostApi).toEqual({ checked: 1, updated: 1, failed: 0 });
   });
 
   it("falha na API do anfitrião não derruba o restante", async () => {
-    sync.mockResolvedValueOnce({ entities: 0, changed: 0, renamedRoomTypes: 0, listingsUpdated: 0 });
+    sync.mockResolvedValueOnce({ entities: 0, changed: 0, renamedRoomTypes: 0, listingsUpdated: 0, listingsRead: [] });
     hostApi.mockRejectedValueOnce(new Error("airbnb fora"));
     const res = await post({ request: new Request("http://x", { method: "POST" }) });
     const body = await res.json();
@@ -60,5 +60,7 @@ describe("cron 4x/dia — releitura da Channex atualiza o dossiê sem depender d
     expect(body.channex).toBeNull();
     expect(covers).toHaveBeenCalled();
     expect(scrape).toHaveBeenCalled();
+    // Canal não lido: a leitura do anúncio segue, mas sem autorização para renovar a marca de leitura.
+    expect(hostApi).toHaveBeenCalledWith({ channelListingsRead: [] });
   });
 });
