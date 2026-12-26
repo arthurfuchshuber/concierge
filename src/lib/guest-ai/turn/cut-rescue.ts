@@ -5,12 +5,19 @@
  * escreve nada.
  */
 
-export type CutKind = "truncada" | "timeout";
+export type CutKind = "truncada" | "timeout" | "invalida";
 
-/** Traduz o erro do gerador no motivo do corte; qualquer outro erro não é corte. */
+/**
+ * Traduz o erro do gerador no motivo do corte; qualquer outro erro não é corte.
+ * `invalid_response` (caso do ingresso, 26/12: a chamada final voltou com formato inválido, 62 s de prazo sobrando e o
+ * hóspede ficou 10 min sem resposta) é falha de FORMATO do provedor (JSON ilegível, chamada de ferramenta malformada,
+ * motivo de parada desconhecido) e entra na mesma chance única. Bloqueio de segurança do provedor é OUTRO código
+ * (`content_filtered`) e nunca ganha nova chance; resposta vazia, cota e indisponibilidade também não.
+ */
 export function cutKindOf(error: string | null | undefined): CutKind | null {
   if (error === "truncated_response") return "truncada";
   if (error === "timeout") return "timeout";
+  if (error === "invalid_response") return "invalida";
   return null;
 }
 
