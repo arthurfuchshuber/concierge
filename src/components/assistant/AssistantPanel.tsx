@@ -246,6 +246,13 @@ export function AssistantPanel({
     [older, history.data?.messages, live],
   );
 
+  // Ações que uma resposta posterior invalidou, também quando ela chega pelo histórico (conexão caiu no meio).
+  const supersededRef = useRef(new Set<string>());
+  for (const m of messages) for (const id of m.supersededActionIds ?? []) supersededRef.current.add(id);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  const confirmingRef = useRef(new WeakSet<PendingAction>());
+
   // Enviou (ou limpou o campo): volta para uma linha.
   useEffect(() => {
     if (!draft) fitDraftHeight(draftRef.current);
@@ -279,6 +286,7 @@ export function AssistantPanel({
     existingUserMessageId: string | null;
     imageDataUrl: string | null;
     attachment: AskAttachment | null;
+    openActionIds: string[];
   }): Promise<AssistantAsk> {
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData.session?.access_token;
@@ -294,6 +302,7 @@ export function AssistantPanel({
         currentPath: pathname,
         imageDataUrl: v.imageDataUrl,
         attachment: v.attachment,
+        openActionIds: v.openActionIds,
       }),
     });
     if (!res.ok || !res.body) throw new Error("sem-streaming");
@@ -363,6 +372,7 @@ export function AssistantPanel({
       existingUserMessageId: string | null;
       imageDataUrl: string | null;
       attachment: AskAttachment | null;
+      openActionIds: string[];
     }) => {
       try {
         return await askStreaming(v);
@@ -379,6 +389,7 @@ export function AssistantPanel({
             currentPath: pathname,
             imageDataUrl: v.imageDataUrl,
             attachment: v.attachment,
+            openActionIds: v.openActionIds,
           },
         });
       } finally {
@@ -424,7 +435,9 @@ export function AssistantPanel({
       }
       setPending((prev) => [...prev, prepared]);
     },
-    onError: (e: unknown) => {
+    onError: (e: unknown, v) => {
+      // A mensagem da rajada já está gravada: relê a conversa para oferecer "Continuar resposta".
+      if (v.existingUserMessageId) void qc.invalidateQueries({ queryKey: ["assistant-thread"] });
       // A conexão caiu depois que o servidor recebeu a pergunta: a resposta chega pelo histórico, sem erro na tela.
       if (e instanceof Error && e.message === BACKGROUND_REASON) {
         setBackground(Date.now());
@@ -507,6 +520,14 @@ export function AssistantPanel({
     else void runAsk(item, attached, false);
   }
 
+  /** Cartões ainda à espera do toque: é o que uma mensagem da rajada pode corrigir. */
+  function openActionIds(): string[] {
+    return pendingRef.current
+      .filter((p) => !supersededRef.current.has(p.actionId ?? "") && !confirmingRef.current.has(p))
+      .flatMap((p) => (p.actionId ? [p.actionId] : []))
+      .slice(-20);
+  }
+
   /** Um turno, do envio ao fim. Falha já virou aviso na tela (`onError`): aqui nada mais a fazer. */
   function runAsk(m: OutgoingAsk, attached: PickedFile | null, saved: boolean): Promise<AssistantAsk | null> {
     // O arquivo continua guardado aqui depois do envio: é ele que sobe se a
@@ -526,6 +547,7 @@ export function AssistantPanel({
               kind: attached.kind,
             }
           : null,
+        openActionIds: saved ? openActionIds() : [],
       })
       .catch(() => null);
   }
@@ -551,6 +573,7 @@ export function AssistantPanel({
       text: optimisticRef.current.get(m.id) ?? m.content,
       imageDataUrl: null,
       attachment: null,
+      openActionIds: [],
     });
   }
 
@@ -602,6 +625,9 @@ export function AssistantPanel({
   /** Executa a ação confirmada pela mesma porta que a interface normal usa. */
   const confirm = useMutation({
     mutationFn: async (p: PendingAction) => {
+      // A pessoa corrigiu este pedido depois: ele não executa mais, nem por um toque dado no mesmo instante.
+      if (supersededRef.current.has(p.actionId ?? "")) throw new Error("Este pedido foi substituído pelo mais recente.");
+      confirmingRef.current.add(p);
       const a = p.action;
       if (a.kind === "attach_record_media") {
         /**
@@ -833,7 +859,8 @@ export function AssistantPanel({
       // invalidação que as telas usam depois de qualquer mutação.
       qc.invalidateQueries();
     },
-    onError: (e: unknown) => {
+    onError: (e: unknown, p) => {
+      confirmingRef.current.delete(p);
       toast.error(e instanceof Error ? e.message : "Não consegui concluir a ação.");
     },
   });
@@ -1053,12 +1080,13 @@ export function AssistantPanel({
         )}
 
         {pending
-          .filter((p) => !doneActions.has(JSON.stringify(p.action)))
+          .filter((p) => !doneActions.has(JSON.stringify(p.action)) && !supersededRef.current.has(p.actionId ?? ""))
           .map((p, i) => (
             <ActionCard
               key={p.actionId ?? i}
               pending={p}
-              busy={confirm.isPending}
+              // Mensagem mais nova na fila ou sendo avaliada: ela pode corrigir este pedido, então o toque espera.
+              busy={confirm.isPending || ask.isPending || queue.size > 0 || background !== null}
               onConfirm={() => confirm.mutate(p)}
               onCancel={() => setPending((prev) => prev.filter((x) => x !== p))}
             />

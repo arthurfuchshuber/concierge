@@ -26,6 +26,12 @@ export function burstOf(meta: Meta): string | null {
   return typeof b === "string" && b ? b : null;
 }
 
+/** Ainda ninguém respondeu nem começou a responder: na fila, ou âncora marcada cujo turno não chegou a começar. */
+export function isWaiting(row: { id: string; meta?: Meta }): boolean {
+  const b = burstOf(row.meta);
+  return b === BURST_OPEN || (b === row.id && !row.meta?.["turn"]);
+}
+
 /** Âncora que levou esta mensagem junto, quando não é ela mesma. */
 export function answeredWith(row: { id: string; meta?: Meta }): string | null {
   const b = burstOf(row.meta);
@@ -57,11 +63,7 @@ export function historyForModel<T extends BurstRow>(
 ): T[] {
   const now = question ? { ...question, role: "user" } : null;
   const kept = rows.filter(
-    (r) =>
-      r.role !== "user" ||
-      burstOf(r.meta) !== BURST_OPEN ||
-      !now ||
-      compareAssistantMessages(r, now) < 0,
+    (r) => r.role !== "user" || !isWaiting(r) || !now || compareAssistantMessages(r, now) < 0,
   );
   const answered = new Set(kept.map(questionOf));
   const groups = new Map<string, T[]>();

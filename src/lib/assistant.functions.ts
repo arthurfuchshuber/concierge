@@ -23,7 +23,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { AssistantAsk, AssistantMessage, AssistantSource } from "@/lib/assistant-types";
-import { BURST_OPEN } from "@/lib/assistant/burst";
+import { isWaiting } from "@/lib/assistant/burst";
 import { ACTION_RESULTS } from "@/lib/assistant/action-result";
 import { AssistantAskInput, AssistantQueueInput } from "@/lib/assistant-run.shared";
 
@@ -186,7 +186,8 @@ export const listAssistantThread = createServerFn({ method: "GET" })
         pendingAction: null,
         // 7.2.1 (M7.2): pergunta sem resposta mostra se o turno ainda roda ou foi interrompido
         ...(built.turnStatusById.has(r.id) ? { turnStatus: built.turnStatusById.get(r.id) } : {}),
-        ...(r.role === "user" && r.meta?.burst === BURST_OPEN ? { queued: true as const } : {}),
+        ...(r.meta?.supersededActions ? { supersededActionIds: r.meta.supersededActions as string[] } : {}),
+        ...(r.role === "user" && isWaiting(r) ? { queued: true as const } : {}),
       }));
 
       return { threadId, messages, hasMore };

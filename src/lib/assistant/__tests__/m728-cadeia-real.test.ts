@@ -129,6 +129,8 @@ function memoryDb(tables: Record<string, Row[]>, fail: Record<string, { code: st
     failAfter: null as null | { table: string; ok: number },
     /** Sessão sem permissão de UPDATE. */
     denyUpdate: false,
+    /** Só estas linhas recusam UPDATE: `error` = erro devolvido; `silent` = nenhuma linha trocada (RLS). */
+    denyRows: new Map<string, "error" | "silent">(),
   };
   /** Coluna ou caminho JSON do PostgREST (`meta->turn->>runId`). */
   const at = (r: Row, k: string): unknown =>
@@ -151,6 +153,8 @@ function memoryDb(tables: Record<string, Row[]>, fail: Record<string, { code: st
       }
       let rows = get(table).filter((r) => filters.every((f) => f(r)));
       if (patch && ctl.denyUpdate) return { data: null, error: { code: "42501" } };
+      const denied = patch ? rows.map((r) => ctl.denyRows.get(String(r["id"]))).find(Boolean) : undefined;
+      if (denied) return denied === "error" ? { data: null, error: { code: "57014" } } : { data: [], error: null };
       if (patch) rows.forEach((r) => Object.assign(r, structuredClone(patch)));
       rows = [...rows].sort((a, b) => {
         for (const [k, asc] of orders) {
@@ -277,7 +281,7 @@ const script = (key: string, ...steps: Step[]) => h.scripts.set(key, steps);
 async function ask(
   db: ReturnType<typeof memoryDb>,
   message: string,
-  o: { user?: string; resume?: string; onEvent?: (e: unknown) => void } = {},
+  o: { user?: string; resume?: string; open?: string[]; onEvent?: (e: unknown) => void } = {},
 ) {
   const { runAssistantTurn } = await import("@/lib/assistant-run.server");
   const user = o.user ?? "ana";
@@ -285,7 +289,7 @@ async function ask(
     supabase: db.client,
     userId: user,
     onEvent: o.onEvent,
-    data: { message, threadId: `th-${user}`, existingUserMessageId: o.resume ?? null } as never,
+    data: { message, threadId: `th-${user}`, existingUserMessageId: o.resume ?? null, openActionIds: o.open } as never,
   });
 }
 const messages = (db: ReturnType<typeof memoryDb>, role: string) =>
@@ -752,6 +756,79 @@ describe.each([
     });
     g.open();
     expect((await run).message.content).toBe("Resposta de verdade.");
+  });
+
+  it.each(["error", "silent"] as const)("I17f marcação que falha (%s), toda ou em parte: o modelo não roda, e a nova tentativa leva todas", async (how) => {
+    for (const falham of [[P(7041), P(7042), P(7043)], [P(7042)], [P(7043)]]) {
+      const db = world();
+      h.sent.length = 0;
+      for (const [i, n] of [7041, 7042, 7043].entries()) await enfileira(db, P(n), `PERG-17G ${"abc"[i]}`);
+      falham.forEach((id) => db.denyRows.set(id, how));
+      await expect(ask(db, "x", { resume: P(7043) })).rejects.toThrow("Não consegui conferir");
+      expect(h.sent).toHaveLength(0);
+      expect(messages(db, "assistant")).toHaveLength(0);
+      db.denyRows.clear();
+      script("PERG-17G", { kind: "text", text: "das três" });
+      expect((await ask(db, "x", { resume: P(7043) })).message.content).toBe("das três");
+      const t = ultimoTexto(h.sent[0]!.body);
+      for (const l of "abc") expect(t).toContain(`PERG-17G ${l}`);
+      expect(h.sent).toHaveLength(1);
+    }
+  });
+
+  it("I17g parte marcada e a pessoa manda outra: a mensagem nova leva as que ficaram para trás", async () => {
+    const db = world();
+    for (const n of [7051, 7052]) await enfileira(db, P(n), `PERG-17H ${n}`);
+    db.denyRows.set(P(7052), "error");
+    await expect(ask(db, "x", { resume: P(7052) })).rejects.toThrow();
+    db.denyRows.clear();
+    await enfileira(db, P(7053), "PERG-17H 7053");
+    script("PERG-17H", { kind: "text", text: "todas" });
+    await ask(db, "x", { resume: P(7053) });
+    for (const n of [7051, 7052, 7053]) expect(ultimoTexto(h.sent[0]!.body)).toContain(`PERG-17H ${n}`);
+  });
+
+  it("I17h correção: o modelo invalida a ação anterior pelo id; id de fora é recusado", async () => {
+    const db = world();
+    const acao = P(7061);
+    db.tables["assistant_messages"]!.push({
+      id: "resp-a",
+      thread_id: "th-ana",
+      user_id: "ana",
+      role: "assistant",
+      content: "Preparei no 104.",
+      created_at: new Date(Date.now() - 1_000).toISOString(),
+      meta: {
+        account: "ana",
+        pendingAction: { actionId: acao, confirmLabel: "Criar pendência", preview: [{ label: "Imóvel", value: "104" }], action: {} },
+      },
+    });
+    const SUB = "definir_acoes_substituidas";
+    script(
+      "PERG-17I",
+      { kind: "tool", name: SUB, args: { acao_ids: [P(9999)] } },
+      { kind: "tool", name: SUB, args: { acao_ids: [acao] } },
+      { kind: "text", text: "Troquei." },
+    );
+    const out = await ask(db, "PERG-17I ops, é no 105", { open: [acao, P(9999)] });
+    expect(h.sent[0]!.body).toContain("Imóvel: 104");
+    expect(toolOutputs(h.sent[1]!.body)[0]).toContain("dados_invalidos");
+    expect(out.message.supersededActionIds).toEqual([acao]);
+    expect(messages(db, "assistant").at(-1)!["meta"]).toMatchObject({ supersededActions: [acao] });
+    // sem ação à espera, a ferramenta nem existe
+    script("PERG-17J", { kind: "text", text: "ok" });
+    await ask(db, "PERG-17J");
+    expect(h.sent.at(-1)!.body).not.toContain(`"name":"${SUB}"`);
+  });
+
+  it("I19 caso do sofá (26/12): sem valor pago comparável, o modelo é instruído a pesquisar ou dizer que não há referência", async () => {
+    const db = world();
+    script("PERG-19", { kind: "text", text: "ok" });
+    await ask(db, "PERG-19 quanto custa repor o sofá?");
+    const body = h.sent[0]!.body;
+    for (const t of ["VALOR SÓ COM FONTE", "nem como faixa", "diga que não há referência", '"pesquisar_preco_internet"'])
+      expect(body).toContain(t);
+    expect(body).toContain("o nome do proprietário não entra");
   });
 
   it("I18 o modelo recebe o proprietário ao lado do imóvel, na consulta e no contexto", async () => {

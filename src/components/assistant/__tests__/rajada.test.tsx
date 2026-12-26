@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssistantAsk, AssistantMessage, PendingAction } from "@/lib/assistant-types";
 
-type AskArgs = { message: string; existingUserMessageId: string | null; threadId: string | null };
+type AskArgs = { message: string; existingUserMessageId: string | null; openActionIds?: string[]; threadId: string | null };
 const h = vi.hoisted(() => ({
   asks: [] as Array<{ data: AskArgs; reply: (a: unknown) => void; fail: (e: Error) => void }>,
   queued: [] as Array<{ id: string; message: string; threadId: string }>,
@@ -162,6 +162,39 @@ describe("rajada no chat do Assistente", () => {
     expect(h.created).toHaveLength(1);
     expect(screen.queryByText("Criar B", { selector: "button" })).toBeNull();
     expect(screen.getByText("Criar A")).toBeTruthy();
+  });
+
+  const button = (t: string) => screen.queryByText(t, { selector: "button" }) as HTMLButtonElement | null;
+
+  it("cartão com mensagem mais nova em avaliação não aceita toque; se o turno falhar, volta", async () => {
+    await open();
+    await say("cria A");
+    await say("na verdade...");
+    await reply(0, answer("a1", "preparei A", {}, task("A")));
+    expect(h.asks[1]!.data.openActionIds).toEqual(["A"]);
+    expect(button("Criar A")!.disabled).toBe(true);
+    fireEvent.click(button("Criar A")!);
+    await act(async () => {
+      h.asks[1]!.fail(new Error("Não deu"));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(h.created).toHaveLength(0);
+    expect(button("Criar A")!.disabled).toBe(false);
+  });
+
+  it("correção: a ação substituída sai e não executa; a nova fica", async () => {
+    await open();
+    await say("cria A");
+    await say("ops, é B");
+    await reply(0, answer("a1", "preparei A", {}, task("A")));
+    const old = button("Criar A")!;
+    const fixed = answer("a2", "troquei", {}, task("B"));
+    fixed.message.supersededActionIds = ["A"];
+    await reply(1, fixed);
+    fireEvent.click(old);
+    expect(button("Criar A")).toBeNull();
+    expect(h.created).toHaveLength(0);
+    expect(button("Criar B")!.disabled).toBe(false);
   });
 
   it("a conexão cai no meio: a fila espera a resposta que o servidor termina sozinho", async () => {
