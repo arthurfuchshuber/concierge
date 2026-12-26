@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T12:01:32.605Z";
+export const GENERATED_AT = "2026-12-26T12:05:41.691Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8914,6 +8914,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/sync-alert-accounts.ts",
     "audience": [],
     "content_hash": "05a94c68af25fac09b4522cbd10caea0"
+  },
+  {
+    "doc_key": "rule:signAccessMedia",
+    "kind": "rule",
+    "title": "Regra — signAccessMedia",
+    "content": "Assina as três mídias de acesso de UM imóvel já autorizado. Qualquer falha (pastas dos membros, Storage) deixa as\nreferências do bucket como nulo: nunca devolve a referência crua nem um link de outra conta.",
+    "source_path": "src/lib/property-access.functions.ts",
+    "audience": [],
+    "content_hash": "c82fa3534e3768870c7578d54e4b6e01"
   },
   {
     "doc_key": "rule:signal",
