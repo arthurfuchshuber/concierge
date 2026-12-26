@@ -823,6 +823,11 @@ Testes: `__tests__/m7539-entrada-qualquer-assunto.test.ts`.
 - O motivo do não avanço é gravado no fim, por ela. Gravar antes ocuparia a chave mensagem + ação e impediria a baixa.
 - Se o modelo reconhece melhor a entrada nessa segunda leitura é algo que só se mede em produção.
 
+## M8 · versão da IA em cada turno (26/12/2026)
+- O rastro da geração (`blocked_detail`) começa por `versao:<código>, geracao:<build>` (`turn/version-mark.ts`). O código resume o texto real do roteiro (todos os canais e fases), o contrato (formato e ferramentas), o modelo e o estado das chaves que mudam comportamento. A geração do sistema fica fora do código: publicação sem mudança na IA mantém a versão.
+- O significado do código fica em `ai_system_events` (`guest_ai.version`), gravado por `src/lib/guest-ai-version.server.ts` uma vez por código e geração, sem leitura extra e em melhor esforço. Só estados de chave ("on", "off", "definida"...), nunca o valor.
+- Chave `GUEST_AI_*` nova precisa entrar em `BEHAVIOR_KEYS` ou `SCOPE_KEYS`; o teste `m8-versao-no-turno.test.ts` recusa chave sem classificação. Limite: texto montado fora do roteiro (blocos do `composer.ts` sem mudança de `COMPOSER_VERSION`) só aparece na troca de geração.
+
 ## Jeito de falar nunca cala a IA (M7.5.48, 26/12/2026)
 Testes: `__tests__/m7548-trava-de-conducao.test.ts`; mutantes em `tools/m7548-mutantes.mjs`.
 - Caso (Studio 104): "não há outro apartamento em cima" foi lido, por palavra, como negar outra unidade para reservar. A resposta foi recusada três vezes e a conversa, transferida.
