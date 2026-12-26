@@ -17,10 +17,13 @@ export const Route = createFileRoute("/api/public/cron/refresh-airbnb-listings")
         if (!verifyCronSecret(request)) return unauthorizedCronResponse();
         // Falha na Channex nunca impede capa/página pública (e vice-versa).
         let channex: { listingsUpdated: number; changed: number } | null = null;
+        // Anúncios cujo canal foi lido sem falha nesta rodada; falhou, fica vazio e nenhuma marca de leitura é renovada.
+        let channelListingsRead: string[] = [];
         try {
           const { syncChannexEntities } = await import("@/lib/channex-entity-sync.server");
           const r = await syncChannexEntities({ force: true, source: "cron:4x-dia" });
           channex = { listingsUpdated: r.listingsUpdated, changed: r.changed };
+          channelListingsRead = r.listingsRead;
         } catch (err) {
           console.error("[cron:refresh-airbnb-listings] releitura da Channex", err);
         }
@@ -61,7 +64,7 @@ export const Route = createFileRoute("/api/public/cron/refresh-airbnb-listings")
           let hostApi: { checked: number; updated: number; failed: number } | null = null;
           try {
             const { backfillHostListings } = await import("@/lib/channex-listing.server");
-            hostApi = await backfillHostListings();
+            hostApi = await backfillHostListings({ channelListingsRead });
           } catch (err) {
             console.error("[cron:refresh-airbnb-listings] api do anfitrião", err);
           }

@@ -15,6 +15,10 @@ import { recordProblemTransfer } from "@/lib/guest-ai-incidents/problem-transfer
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { runTurnChain, type ChainDeps } from "@/lib/guest-ai/turn-chain";
+import { generateGuestAiTurn, type TurnGenerateDeps } from "@/lib/guest-ai/turn/generate.server";
+import type { ProviderRequest } from "@/lib/guest-ai/llm/providers/types";
+import { llmMessageText } from "@/lib/guest-ai/llm/contracts";
+import { fakeProvider, okJson } from "@/lib/guest-ai/__tests__/helpers/turn-provider";
 import type { HistoryRow } from "@/lib/guest-ai/history";
 import {
   CONV,
@@ -481,6 +485,123 @@ describe("o turno", () => {
       expect(on.slice(plain.length)).toContain("hist:guest:h2");
       expect(buildSystemPrompt("airbnb", undefined, { phase, pendingReplyRefs: [] })).toBe(plain);
     }
+  });
+});
+
+/**
+ * A geração de PRODUÇÃO não entrega à cadeia a posse da conversa (só a lê para o cartão). Aqui a montagem é a real; só o
+ * transporte do modelo e as leituras são falsos.
+ */
+describe("o turno como a produção monta", () => {
+  const PENDING: PendingReply = {
+    handoffAt: "2026-11-03T09:20:00Z",
+    reason: CONTINGENCY_REASON,
+    messageIds: ["g1"],
+  };
+  const rows: Array<Partial<HistoryRow>> = [
+    { id: "a0", content: "Olá!" },
+    { id: "g1", role: "user", sender_type: "guest", content: "pergunta g1" },
+  ];
+  const produce = async (
+    status: string,
+    decision: Row,
+    load: () => Promise<PendingReply | null> = async () => PENDING,
+  ) => {
+    let reads = 0;
+    const open = status !== "ai";
+    const provider = fakeProvider(
+      okJson(v6({ ...(open ? { caseRelation: "independent" } : {}), ...decision })),
+    );
+    const prompts: string[] = [];
+    const complete = provider.complete.bind(provider);
+    provider.complete = (req: ProviderRequest, signal: AbortSignal) => {
+      prompts.push(req.messages.map((m) => llmMessageText(m.content)).join("\n"));
+      return complete(req, signal);
+    };
+    const r = await generateGuestAiTurn(
+      { surface: "guide_chat", conversationId: CONV, messageId: "m1", expectedOwnerId: "t1" },
+      {
+        db: {
+          from: () => {
+            throw new Error("sem banco");
+          },
+        },
+        store: {
+          claim: async () => ({
+            kind: "claimed",
+            suggestionId: "s1",
+            attempt: 1,
+            reclaimed: false,
+          }),
+          state: async () => ({ state: "generating", attempt: 1 }),
+          store: async () => ({ kind: "stored" }),
+        },
+        env: {},
+        validateTurnScope: async () => turn({ conversationStatus: status }),
+        loadOwnership: async () => ({ status: "unavailable" }),
+        checkNewerGuestMessage: async () => "none",
+        provider,
+        log: () => {},
+        ops: async () => undefined,
+        opsNoAdvance: async () => undefined,
+        ports: () => ({
+          loadContext: async () =>
+            open
+              ? ctx(
+                  {
+                    openCases: [{ id: CONV, source: "conversation_status", topic: null, status }],
+                  } as never,
+                  [{ caseId: CONV, status, handoffReason: null, handoffAt: null }] as never,
+                )
+              : ctx(),
+          loadHistory: async () => history("Qual é o horário do check-in?", rows),
+          loadDossiers: async () => null,
+          loadStayAuthorizationSource: async () => {
+            throw new Error("sem_fonte");
+          },
+          loadSenderIdentitySource: async () => {
+            throw new Error("sem_fonte");
+          },
+          loadPendingReply: async () => (reads++, load()),
+        }),
+      } as unknown as TurnGenerateDeps,
+    );
+    return {
+      reads,
+      asked: prompts.join("\n").includes("answeredPending"),
+      state: (r as { state?: string }).state,
+      answered:
+        (r as { result?: { pendingReplyAnswered?: PendingReply | null } }).result
+          ?.pendingReplyAnswered ?? null,
+    };
+  };
+  it("na fila da equipe: a IA recebe a pergunta pendente e a baixa chega ao resultado", async () => {
+    expect(await produce("needs_human", { answeredPending: [currentRef(1)] })).toEqual({
+      reads: 1,
+      asked: true,
+      state: "available",
+      answered: PENDING,
+    });
+    expect(await produce("needs_human", { answeredPending: [] })).toMatchObject({
+      asked: true,
+      answered: null,
+    });
+  });
+  it("chamado que não é só pergunta sem resposta, ou leitura que falha: o turno segue como sempre", async () => {
+    const nothing = async () => null;
+    const broken = async () => {
+      throw new Error("x");
+    };
+    for (const load of [nothing, broken])
+      expect(await produce("needs_human", {}, load)).toMatchObject({
+        asked: false,
+        state: "available",
+        answered: null,
+      });
+  });
+  it("fora da fila ou com responsável, nem consulta", async () => {
+    for (const status of ["ai", "assigned"])
+      expect(await produce(status, {})).toMatchObject({ reads: 0, asked: false, answered: null });
   });
 });
 

@@ -7,17 +7,23 @@ export function reservationMediaUrl(recordId: string, userId: string, origin: st
   return `${origin}/api/public/reservation-media?id=${encodeURIComponent(recordId)}&token=${encodeURIComponent(token)}`;
 }
 
+/** A stored path belongs to a record only when it sits under that record's property folder. */
+export function isOwnPropertyPath(propertyId: unknown, path: unknown): boolean {
+  return typeof propertyId === "string" && typeof path === "string"
+    && /^[0-9a-f-]{36}$/i.test(propertyId) && path.startsWith(`${propertyId}/`) && !path.includes("..");
+}
+
 type MediaClient = { from: (table: string) => any };
 export async function reservationMediaLinks(db: MediaClient, paths: string[], userId: string) {
   const out = new Map<string, string>();
   if (!paths.length) return out;
   // Mint only from records the caller can currently read through RLS.
   const { data, error } = await db.from("reservation_records")
-    .select("id, storage_path").in("storage_path", paths);
+    .select("id, property_id, storage_path").in("storage_path", paths);
   if (error) throw new Error("Não foi possível consultar os arquivos da reserva.");
   const origin = getRequestUrl().origin;
-  for (const row of (data ?? []) as Array<{ id: string; storage_path: string | null }>) {
-    if (row.storage_path) out.set(row.storage_path, reservationMediaUrl(row.id, userId, origin));
+  for (const row of (data ?? []) as Array<{ id: string; property_id: string; storage_path: string | null }>) {
+    if (row.storage_path && isOwnPropertyPath(row.property_id, row.storage_path)) out.set(row.storage_path, reservationMediaUrl(row.id, userId, origin));
   }
   return out;
 }
@@ -33,6 +39,8 @@ export async function serveReservationMedia(request: Request, db: ServingClient,
   const { data: record, error } = await db.from("reservation_records")
     .select("property_id, storage_path").eq("id", id).maybeSingle();
   if (error || !record?.storage_path) return denied();
+  // The file must live in the folder of the record's own property (every stored path starts with it).
+  if (!isOwnPropertyPath(record.property_id, record.storage_path)) return denied();
   // Re-evaluate access on EVERY request. Never redirect to a signed storage URL.
   const { data: allowed, error: accessError } = await db.rpc("user_can_access_property", {
     _user_id: userId, _property_id: record.property_id,

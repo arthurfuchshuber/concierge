@@ -411,7 +411,7 @@ export async function syncPilotListings(): Promise<Array<{ listingId: string; pr
 
 export type { PublicListing } from "@/lib/airbnb-public-parse";
 import { parsePublicListingHtml, type PublicListing } from "@/lib/airbnb-public-parse";
-import { effectiveListingSettings, liveListingBlocks, withLiveListing, type LiveListing } from "@/lib/listing-writeback";
+import { effectiveListingSettings, isCompleteLiveListing, liveListingBlocks, withLiveListing, type LiveListing } from "@/lib/listing-writeback";
 
 /** Lê a página pública do anúncio (descrição, comodidades, capacidade, cômodos, regras, segurança, capa). Somente leitura. */
 async function fetchPublicListing(listingId: string): Promise<PublicListing | null> {
@@ -912,8 +912,13 @@ export async function scrapePublicListingForProperty(propertyId: string, opts: {
  * (`airbnb_listing_id` + `channex_channel_id`, sincronização ativa), lê endereço, coordenadas,
  * cômodos, fotos e tarefas de saída, grava em `normalized.host_listing` + fatos do dossiê e
  * aplica nos campos nativos de `properties`. Somente GET no Airbnb; nada é enviado.
+ *
+ * MARCA DE LEITURA (M8, 26/12/2026): `synced_at` é renovado aqui mesmo quando nada mudou; antes só mudava com alteração
+ * no anúncio, e após 72 h taxas e regras corretas eram tratadas como vencidas. Só renova com prova da rodada:
+ * `listing_details` respondeu com os TRÊS blocos e o anúncio está em `channelListingsRead` (canal lido sem falha por
+ * `syncChannexEntities`). Leitura reserva, parcial, com falha, anúncio pausado ou chamada sem essa lista não renova.
  */
-export async function backfillHostListings(opts: { propertyIds?: string[]; concurrency?: number } = {}): Promise<{ checked: number; updated: number; failed: number }> {
+export async function backfillHostListings(opts: { propertyIds?: string[]; concurrency?: number; channelListingsRead?: readonly string[] } = {}): Promise<{ checked: number; updated: number; failed: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let q: any = supabaseAdmin
@@ -929,7 +934,9 @@ export async function backfillHostListings(opts: { propertyIds?: string[]; concu
   // Fase 46: fonte primária = ação `listing_details` da Channex, em lotes de 3 (mesmo controle do cron, Fase 44)
   // para proteger o limite de chamadas; cada anúncio é isolado e falha só conta.
   const { settleInChunks } = await import("@/lib/chunked-concurrency");
+  const channelRead = new Set(opts.channelListingsRead ?? []);
   const results = await settleInChunks(rows, opts.concurrency ?? 3, async (r) => {
+    const readAt = new Date().toISOString();
     // AIRBNB → SISTEMA (15/12/2026): a mesma leitura traz preços/taxas, disponibilidade e regras como estão no Airbnb
     // agora. Ficam em `raw_settings.live_listing`; mudou ⇒ os fatos do anúncio são refeitos a partir dela.
     const details = await fetchChannexListingDetails(r.channex_channel_id, String(r.airbnb_listing_id)).catch(() => null);
@@ -944,10 +951,22 @@ export async function backfillHostListings(opts: { propertyIds?: string[]; concu
     const facts = liveChanged
       ? buildListingFacts(r.listing_meta ?? {}, r.raw_settings, (norm.public_listing as PublicListing | null) ?? null, host)
       : mergeHostFacts((norm.facts ?? []) as Fact[], host);
-    await supabaseAdmin
+    // `live` só existe quando `listing_details` respondeu: a leitura reserva (API direta) nunca chega aqui como completa.
+    const confirmed = isCompleteLiveListing(live) && channelRead.has(String(r.airbnb_listing_id));
+    // Pausado durante a leitura: a condição na própria gravação o deixa de fora, e nenhuma linha volta.
+    const { data: saved, error } = await supabaseAdmin
       .from("property_listing_raw_data" as never)
-      .update({ ...(liveChanged ? { raw_settings: r.raw_settings } : {}), normalized: { ...norm, facts, host_listing: host }, updated_at: new Date().toISOString() } as never)
-      .eq("property_id", r.property_id);
+      .update({
+        ...(liveChanged ? { raw_settings: r.raw_settings } : {}),
+        ...(confirmed ? { synced_at: readAt } : {}),
+        normalized: { ...norm, facts, host_listing: host },
+        updated_at: new Date().toISOString(),
+      } as never)
+      .eq("property_id", r.property_id)
+      .is("sync_paused_at", null)
+      .select("property_id");
+    if (error) throw new Error(error.message);
+    if (!saved?.length) return false;
     await applyListingToProperty({
       propertyId: r.property_id,
       listingId: String(r.airbnb_listing_id),

@@ -36,6 +36,13 @@ function fakeClient(opts: {
               filters.push([c, v]);
               return chain;
             },
+            in(c: string, vs: readonly string[]) {
+              log.push(`in:${c}:${vs.join(",")}`);
+              const r = run();
+              return Promise.resolve(
+                r.error ? r : { data: (r.data as Row[]).filter((x) => vs.includes(String(x[c]))), error: null },
+              );
+            },
             async maybeSingle() {
               const r = run();
               return r.error ? r : { data: (r.data as Row[])[0] ?? null, error: null };
@@ -195,6 +202,18 @@ describe("createImageResolverPorts", () => {
     expect(await p.loadProperty("zz")).toBeNull();
     const bad = createImageResolverPorts(fakeClient({ failTable: "properties" }), env);
     await expect(bad.loadProperty("p1")).rejects.toThrow();
+  });
+  it("loadProperties: uma consulta para o lote; ausente fica fora do mapa; lista vazia não consulta; erro lança", async () => {
+    const log: string[] = [];
+    const t = { properties: [{ id: "p1", owner_id: "oA" }, { id: "p2", owner_id: "oB" }] };
+    const p = createImageResolverPorts(fakeClient({ tables: t, log }), env);
+    expect((await p.loadProperties!([])).size).toBe(0);
+    expect(log).toEqual([]);
+    const m = await p.loadProperties!(["p2", "zz"]);
+    expect([...m.keys()]).toEqual(["p2"]);
+    expect(log.filter((l) => l.startsWith("in:"))).toEqual(["in:id:p2,zz"]);
+    const bad = createImageResolverPorts(fakeClient({ failTable: "properties" }), env);
+    await expect(bad.loadProperties!(["p1"])).rejects.toThrow();
   });
   it("createSignedUrls: lista vazia não chama o storage; usa o bucket e o TTL; erro por item vira null", async () => {
     const log: string[] = [];
