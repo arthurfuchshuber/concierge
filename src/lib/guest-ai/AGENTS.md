@@ -391,7 +391,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 - **Chave na saída:** só o local do dossiê; sem fonte, encaminha; combinado da equipe prevalece (caso Ricardo, 19/11).
 - **Áreas externas:** nova linha do dossiê `areas_externas` (P) com os detalhes do grupo da API.
 
-- **Operação interna (titular, 23/11/2026):** `ctx:operacao_interna` traz se a limpeza da saída anterior no dia da entrada foi concluída e até 5 registros de manutenção/ocorrência/dano do imóvel nos últimos 15 dias. Só conhecimento: nunca muda horários permitidos nem autoriza exceção; vai no texto interno do encaminhamento; ao hóspede nada de detalhes de limpeza, manutenção, danos, custos ou nomes da equipe. Valores de repasse continuam fora.
+- **Operação interna (titular, 23/11/2026):** `ctx:operacao_interna` traz até 5 registros de manutenção/ocorrência/dano do imóvel nos últimos 15 dias. Só conhecimento: nunca muda horários permitidos nem autoriza exceção; vai no texto interno do encaminhamento; ao hóspede nada de danos, custos ou nomes da equipe (o andamento geral do imóvel vem de `ctx:situacao_agora`, M7.5.54). Valores de repasse continuam fora.
 
 ## Portfólio em camadas e nova consulta (26/11/2026, caso Izabela — `system.2026-11-26.1` / `persona.2026-11-27.1`)
 - NOVA CONSULTA: estadia da conversa encerrada (saída antes de hoje) ou reserva cancelada + datas novas pedidas ⇒ `newInquiry` (`ctx:calendario_ocupacao.nova_consulta`): a estadia antiga sai do calendário e roda a consulta inteira (período, datas aproximadas e próximas aqui, portfólio). Com reserva ATIVA nada muda (datas diferentes podem ser alteração, regra própria). O validador libera o convite a reservar nesse caso (`hasStay` falso).
@@ -854,3 +854,13 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7550-problema-e-da-ia.test.ts`; m
 - Problema antigo ainda sem chamado pode abrir numa fala neutra; o resolvido recente só volta se o hóspede reclamar de novo.
 - `not_yet` não desfaz a transferência pedida pela resposta nem o pedido do hóspede por uma pessoa. Se a resposta falhou, a releitura (M7.5.8) ignora `not_yet`. Faltando informação, quem pergunta à equipe é a própria resposta.
 - Medição: evento `guest_ai.incident_reading` (`needs_person`, `incident_severity`), sem texto. Muitos `not_yet` seguidos de `proven` na mesma conversa = a IA está segurando demais.
+
+## A situação do imóvel agora (M7.5.54, etapa 1, 26/12/2026, titular — `system.2026-12-26.3`)
+Testes: `src/lib/guest-ai/__tests__/m7554-situacao-do-imovel.test.ts`; mutantes em `tools/m7554-mutantes.mjs`.
+- `ctx:situacao_agora` é uma lista de fatos no mesmo formato: sobre o quê, registro, desde quando e `limite_do_registro` (o que ele NÃO prova). Fonte nova entra como mais um item em `situationFacts`; NÃO criar regra de conversa por tipo de fato.
+- Regra pura em `src/lib/property-live-state.ts`, usada pelas DUAS IAs: aqui e na ferramenta `agenda` do painel. Mudou uma, mudou a outra.
+- Preparo: da véspera da entrada até a entrada registrada, no fuso do imóvel. Reparo pendente: até a saída.
+- `pronto` exige limpeza com tipo, sem ocupação, saída prevista nem limpeza avulsa em aberto depois. Leitura que falha ou vem cortada é `sem_registro`, nunca `pronto`.
+- NÃO usar tarefas de limpeza ou vistoria como sinal do agora: há dezenas em aberto, sem data, de meses atrás.
+- Antes, a IA só procurava uma saída no MESMO dia da entrada. Imóvel limpo e vago há dias não existia para ela.
+- Pedido de entrar antes vai à equipe pela decisão de 1 toque. Autorizar horário não libera credencial (D9).
