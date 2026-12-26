@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T16:28:55.257Z";
+export const GENERATED_AT = "2026-12-26T16:42:24.374Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2083,6 +2083,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-incidents/closure-proposal.server.ts",
     "audience": [],
     "content_hash": "b4b602d0a511617677b2467aa60d9de5"
+  },
+  {
+    "doc_key": "rule:ClosureEvidence",
+    "kind": "rule",
+    "title": "Regra — ClosureEvidence",
+    "content": "M7.5.50 (baixa, 26/12/2026, titular): a IA encerra o que se resolveu sem gasto nem ida ao local. O modelo declara, o\ncódigo confere. Todo campo ausente ou inválido vale pelo lado seguro.",
+    "source_path": "src/lib/guest-ai-incidents/contracts.ts",
+    "audience": [],
+    "content_hash": "62b14dc4a096ed61340dcd48bd67b3ad"
   },
   {
     "doc_key": "rule:clusterByProximity",
@@ -11490,7 +11499,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b77bbd35121c777222354ae357307200"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:13119",
+    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:15380",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa\nassumiu a conversa; `null` = não deu para ler isso ou as recusas da equipe.",
@@ -11524,6 +11533,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-incidents/problem-transfer.server.ts",
     "audience": [],
     "content_hash": "6df89872b4fac5aeb6b55705661bee43"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai-incidents/queue-release.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em queue-release.server.ts",
+    "content": "SAÍDA DA FILA depois da baixa de uma ocorrência (M7.5.50, 26/12/2026). Encerrar a ocorrência e tirar a conversa de\n\"Humano\" são decisões separadas: o leitor diz se TUDO o que está no motivo da fila acabou, e aqui o código confere que\nnada mais espera a equipe. Leitura com falha, estado diferente do que foi lido ou pedido da plataforma ⇒ fica na fila.\nNão envia mensagem nem chama modelo.",
+    "source_path": "src/lib/guest-ai-incidents/queue-release.server.ts",
+    "audience": [],
+    "content_hash": "1db3e95b1af32020ecb45df63054226f"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-incidents/store.server.ts:0",
@@ -15304,6 +15322,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/cleaning-approval.functions.ts",
     "audience": [],
     "content_hash": "4f205ac7e85e15f15c155c1faa6572fa"
+  },
+  {
+    "doc_key": "rule:undoResolved",
+    "kind": "rule",
+    "title": "Regra — undoResolved",
+    "content": "Desfaz só a própria baixa (M7.5.50): `resolved_at` é a marca dela. `kept` = outra mão já mexeu no chamado, e vale o que\nela fez. Não é reabertura: o hóspede não voltou a reclamar, então a contagem não muda.",
+    "source_path": "src/lib/guest-ai-incidents/store.server.ts",
+    "audience": [],
+    "content_hash": "59c6777181bcc854fb2418fb8dc5c0c3"
   },
   {
     "doc_key": "rule:UnifyConversation",
