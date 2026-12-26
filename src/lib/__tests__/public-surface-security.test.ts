@@ -24,7 +24,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opts: unknown) => ({ options: opts }),
 }));
 vi.mock("@/lib/handoff-watchdog.server", () => ({ runHandoffWatchdog: work.watchdog }));
-vi.mock("@/lib/post-pause-sweep.server", () => ({ runPostPauseSweep: work.sweep }));
+vi.mock("@/lib/post-pause-sweep.server", () => ({ runPostPauseSweep: work.sweep, releaseExpiredTakeovers: async () => ({ checked: 0, released: 0 }) }));
 vi.mock("@/lib/channex-webhook.server", () => ({
   enfileirarWebhookChannex: work.enqueue,
   processarFilaChannex: work.drain,

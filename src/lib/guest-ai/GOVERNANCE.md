@@ -58,8 +58,13 @@ fingir que já vale.
 1. **Silêncio em confirmação.** Turno só de cortesia/confirmação ("ok", "obrigado", emoji, afirmação sem pergunta)
    sem pergunta nossa pendente ⇒ silêncio decidido em código (`ack-silence.ts`), mesmo que o modelo escreva.
    Encaminhamento e alteração formal nunca são calados.
-2. **Nota no ato da reserva.** Em `pre_stay`, nas 3 primeiras horas da reserva, mensagem sem nenhum `?` e sem mídia
-   cuja decisão é só reconhecimento ⇒ silêncio (`validation/booking-note.ts`). Qualquer `?` é pergunta.
+2. **Nota no ato da reserva.** Nas 3 primeiras horas da reserva, ou com o pedido enviado, a resposta a mensagem sem
+   `?` e sem mídia é relida pela IA (`validation/booking-note.ts` só confere os fatos; `turn/silence-reread.server.ts`
+   decide): saudação, apresentação, agradecimento ou contexto da viagem ⇒ silêncio; pergunta ou pedido ⇒ responde.
+   Nenhuma palavra decide, qualquer `?` é pergunta e quem já está no local ou chegando para entrar recebe resposta.
+   Se a releitura falhar, há uma segunda tentativa curta; falhou de novo, a resposta é enviada.
+   Pedido ainda sem reserva: a nota só é calada depois do aceite. Exceção: a cortesia pura ("ok", item 1) é calada na
+   hora, sem esperar o aceite, como em qualquer fase.
 3. **Rajadas.** O disparo espera o respiro (`AIRBNB_BURST_QUIET_MS` 4 s no Airbnb; `TURN_BURST_QUIET_MS` 6 s na
    geração). Se o hóspede já mandou outra mensagem, a intermediária não gera resposta; a geração da mais nova
    responde AO CONJUNTO (mensagens seguidas formam um único turno). Mensagem nova antes da chamada ao modelo ⇒
@@ -82,7 +87,7 @@ fingir que já vale.
    Diária citada só se vier da diária REAL do anfitrião (`diaria_media_real`); nunca estimada.
 2. **Anti-colisão.** Proibido sugerir, incentivar ou mandar selecionar reserva, extensão ou diária em noite ocupada
    ou bloqueada (`ctx:calendario_ocupacao`, trava em código `text_calendar_collision`). Outra entrada no dia da
-   saída ⇒ saída pontual no horário oficial, dito com franqueza.
+   saída ⇒ saída no horário oficial, dito com franqueza e delicadeza, sem tom de ordem (26/12/2026).
 3. **Condução comercial consultiva.** Em consulta, período reservável ⇒ resposta comercial direta; período que não
    cabe ⇒ primeiro as datas livres mais próximas neste imóvel, depois o portfólio (mesmo proprietário primeiro;
    mesma conta e cidade; capacidade para o grupo), sempre com o link oficial `airbnb.com/rooms/<id>`. Nunca negar
@@ -295,3 +300,7 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   da outra). A noite segue ocupada para terceiros; viradas, prorrogação e noites vizinhas passam a olhar as pontas da
   sequência; falar da continuidade não gera `text_calendar_collision`. Qualquer condição falhando mantém a ocupação de
   terceiro. Sem migration. Teste: `__tests__/m71-reserva-consecutiva.test.ts`.
+- 26/12/2026 — M7.5.48 (caso Studio 104): as redes em código que só leem o JEITO DE FALAR (`CONDUCT_BLOCKS`, inclusive
+  `text_denies_portfolio` do Pilar 3.3 e `text_sac_jargon` do 3.9) pedem uma releitura e, mantida a frase, viram aviso no
+  rastro: nunca calam a IA nem transferem. Os pilares não mudam: autoridade e fato seguem recusando (compromisso,
+  calendário, unidade, credencial, valor, reserva dada como confirmada, extensão repetida e repasse de chegada tardia).

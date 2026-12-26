@@ -688,26 +688,54 @@
       "version": "20261226140000",
       "postconditions": [
         {
+          "kind": "trigger",
+          "table": "public.owner_ledger_entries",
+          "name": "trg_guard_owner_ledger_authorship",
+          "function": "guard_owner_ledger_authorship",
+          "enabled": "O"
+        }
+      ]
+    },
+    {
+      "version": "20261226150000",
+      "postconditions": [
+        {
           "kind": "function",
           "name": "guard_owner_ledger_authorship",
           "owner": "postgres",
           "args": "",
           "bodyMd5In": [
-            "6ee0bb43dfaadda3b40f8c7830125505"
+            "e8a8a229a70281c3e07915256842629b"
           ],
           "returnType": "trigger",
           "securityDefiner": false,
           "volatility": "v",
           "bodyMd5FormatOnly": [
-            "9ff85c23de113375fb142041f70c9b7a"
+            "be32244b9bbf93daedd9e9ab6ad612f8"
+          ],
+          "searchPath": "public, pg_temp"
+        },
+        {
+          "kind": "function",
+          "name": "guard_owner_loose_document_authorship",
+          "owner": "postgres",
+          "args": "",
+          "bodyMd5In": [
+            "42896d7d4e1bc91f640ccbe237608eb0"
+          ],
+          "returnType": "trigger",
+          "securityDefiner": false,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "6074dbcfacd1f4b85a725c755195dade"
           ],
           "searchPath": "public, pg_temp"
         },
         {
           "kind": "trigger",
-          "table": "public.owner_ledger_entries",
-          "name": "trg_guard_owner_ledger_authorship",
-          "function": "guard_owner_ledger_authorship",
+          "table": "public.owner_loose_documents",
+          "name": "trg_guard_owner_loose_document_authorship",
+          "function": "guard_owner_loose_document_authorship",
           "enabled": "O"
         }
       ]
