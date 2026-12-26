@@ -14,8 +14,10 @@
  *  - ORIGEM: só fato ENCERRADO — checkout feito, incidente resolvido ou confirmação expressa do hóspede de
  *    que algo funcionou. Conversa em aberto, previsão, pedido ou suposição nunca viram candidato;
  *  - ISOLAMENTO: um imóvel por candidato; a evidência precisa ser do mesmo imóvel (nunca de outro);
- *  - DURADOURO, NUNCA PONTUAL: recusa frases com data, horário, valor, nome de pessoa, código de reserva,
- *    telefone ou referência à estadia específica ("hoje", "ontem", "este hóspede");
+ *  - DURADOURO, NUNCA PONTUAL: quem julga é a IA que leu a conversa (`temporalidade`), ou a pessoa que escreveu a
+ *    regra. Nenhuma palavra decide isso (M7.5.59, 26/12/2026): "piscina das 8h às 22h" é do imóvel;
+ *  - DADO PROTEGIDO, por formato ou por fato: telefone, código de reserva, valor em dinheiro e o nome do hóspede da
+ *    própria conversa nunca entram;
  *  - SEM SEGREDO: qualquer senha/código detectado pelo varredor de segredos ⇒ recusa (D9 nunca aprende);
  *  - tamanho limitado e categoria fechada.
  * Revisão (`reviewCandidate`): só pessoa com permissão `ai_train` aprova; recusa e revogação ficam no
@@ -62,6 +64,8 @@ export interface LearningEvidence {
   refs: readonly string[];
   /** O fato está encerrado? (checkout com done, incidente marcado resolvido, confirmação do hóspede). */
   closed: boolean;
+  /** Nome do hóspede da conversa de origem, lido do banco: não pode aparecer no aprendizado. */
+  guestNames?: readonly string[];
 }
 
 export interface LearningCandidateInput {
@@ -79,29 +83,33 @@ export type CandidateRefusal =
   | "cross_property"
   | "category_invalid"
   | "statement_length"
-  | "one_off_fact"
+  | "protected_data"
   | "contains_secret";
 
 export type CandidateEvaluation =
   | { ok: true; candidate: Readonly<LearningCandidateInput & { category: LearningCategory; statement: string }> }
   | { ok: false; code: CandidateRefusal };
 
-/** Marcas de fato PONTUAL (da estadia, não do imóvel). */
-const ONE_OFF: readonly RegExp[] = [
-  /\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/, // datas 08/11, 08/11/2026
-  /\b\d{4}-\d{2}-\d{2}\b/,
-  /\b\d{1,2}\s*(h|:)\s*\d{0,2}\b/i, // horários 14h, 14:30
-  /r\$\s*\d|\b\d+\s*(reais|usd|d[óo]lares)\b/i, // valores
-  /\+?\d[\d\s().-]{7,}\d/, // telefone
-  /\b[A-Z0-9]{8,12}\b/, // código de reserva (HMXXXXXXXX)
-  /\b(hoje|ontem|amanh[ãa]|agora h[áa] pouco|nesta (estadia|reserva|semana)|este h[óo]spede|esse h[óo]spede|a h[óo]spede)\b/i,
-  /\b(?:[Ss]ra?|[Ss]enhora?|[Dd]ona|[Ss]eu)\.?\s+[A-ZÁÉÍÓÚ][a-zà-ú]+/, // tratamento + nome
-  // preferência/pedido de UM hóspede nunca vira regra do imóvel (10/11/2026)
-  /\b(prefere|preferiu|preferem|gostaria|gosta(va)?\s+de|pediu|pediram|solicitou|solicitaram)\b/i,
+/** Formatos que nunca entram: dinheiro, telefone e código de reserva. Não julgam o que a frase quer dizer. */
+const PROTECTED: readonly RegExp[] = [
+  /(?:r\$|us\$|\$|€)\s*\d/i,
+  /\+?\d[\d\s().-]{7,}\d/,
+  /\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{8,12}\b/,
 ];
 
-export function isOneOff(statement: string): boolean {
-  return ONE_OFF.some((r) => r.test(statement));
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/** Telefone, código de reserva, valor em dinheiro ou o nome (primeiro ou completo) do hóspede da conversa. */
+export function hasProtectedData(statement: string, guestNames: readonly string[] = []): boolean {
+  if (PROTECTED.some((r) => r.test(statement))) return true;
+  const words = ` ${plain(statement).replace(/[^A-Za-z0-9]+/g, " ")} `;
+  return guestNames.some((name) => {
+    const full = plain(name).replace(/[^A-Za-z0-9]+/g, " ").trim();
+    const first = full.split(" ")[0] ?? "";
+    // com inicial maiúscula, como nome próprio: "Rosa" é a hóspede, "rosa" é a cor
+    const given = first ? first[0]!.toUpperCase() + first.slice(1).toLowerCase() : "";
+    return given.length >= 3 && words.includes(` ${given} `);
+  });
 }
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -117,7 +125,7 @@ export function evaluateCandidate(input: LearningCandidateInput): CandidateEvalu
   if (statement.length < LEARNING_STATEMENT_MIN || statement.length > LEARNING_STATEMENT_MAX)
     return { ok: false, code: "statement_length" };
   if (SECRET_SCRUBBER.scan(statement).status !== "safe") return { ok: false, code: "contains_secret" };
-  if (isOneOff(statement)) return { ok: false, code: "one_off_fact" };
+  if (hasProtectedData(statement, ev.guestNames)) return { ok: false, code: "protected_data" };
   return {
     ok: true,
     candidate: Object.freeze({ ...input, category: input.category as LearningCategory, statement }),
@@ -196,60 +204,29 @@ const SOURCE_LABEL: Record<LearningSource, string> = {
 
 // ─────────────── a mais recente prevalece (10/11/2026) ───────────────
 
-/** Palavras que não identificam o OBJETO de um fato (artigos, preposições, verbos de ligação, advérbios de tempo). */
-const THEME_STOPWORDS = new Set(
-  ("o a os as um uma uns umas de do da dos das no na nos nas em ao aos à às para pra por pelo pela pelos pelas com " +
-    "sem e ou que se é são esta está estão fica ficam tem têm usa usam agora sempre também já foi ser estar ter " +
-    "deve devem pode podem precisa precisam basta quando onde como mais menos muito pouco este esta esse essa isso " +
-    "seu sua seus suas nosso nossa todo toda todos todas cada").split(" "),
-);
-
 /**
- * TEMA de um fato: categoria + os DOIS primeiros termos de conteúdo (sem acento, minúsculas; termos com hífen
- * ficam inteiros: "ar-condicionado", "wi-fi"). Ex.: "O Wi-Fi da varanda depende do repetidor" e "O Wi-Fi da
- * varanda agora usa o roteador novo" ⇒ mesmo tema (equipamentos · wi-fi varanda). Regra simples e previsível;
- * dois fatos distintos sobre o mesmo objeto e o mesmo cômodo contam como o mesmo tema.
+ * A mais recente aprovada vem primeiro. Duas entradas que se contradizem chegam as duas, com a data, e quem lê segue a
+ * mais nova (`LIVING_CONFLICT_RULE`). Antes o código agrupava pelas duas primeiras palavras da frase e escondia
+ * aprendizado válido: "O ar-condicionado da sala liga pelo controle preto" sumia por causa de outro fato do mesmo
+ * aparelho (M7.5.59, 26/12/2026). Sem data de decisão = mais antiga.
  */
-export function learningThemeKey(category: string, statement: string): string {
-  const words = statement
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .split(/[^a-z0-9-]+/)
-    .map((w) => w.replace(/^-+|-+$/g, ""))
-    .filter((w) => w.length > 1 && !THEME_STOPWORDS.has(w));
-  return `${category}::${words.slice(0, 2).join(" ")}`;
+export function newestFirst<T extends { decidedAt: string | null }>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => (b.decidedAt ?? "").localeCompare(a.decidedAt ?? ""));
 }
 
-/**
- * A MAIS RECENTE APROVADA PREVALECE: por imóvel e tema, fica só a entrada com `decided_at` mais recente; as
- * anteriores do mesmo tema saem do Documento Vivo (prompt e visualização). Sem data de decisão = mais antiga.
- */
-export function latestPerTheme<T extends { category: string; statement: string; decidedAt: string | null }>(
-  items: readonly T[],
-): T[] {
-  const sorted = [...items].sort((a, b) => (b.decidedAt ?? "").localeCompare(a.decidedAt ?? ""));
-  const seen = new Set<string>();
-  const out: T[] = [];
-  for (const it of sorted) {
-    const k = learningThemeKey(it.category, it.statement);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    out.push(it);
-  }
-  return out;
-}
+/** Vai no próprio bloco `<documento_vivo>`, junto do dado. */
+export const LIVING_CONFLICT_RULE = "entradas da mais recente para a mais antiga; se duas se contradizem, vale a mais recente";
 
 /**
  * Documento Vivo de UM imóvel: só entradas aprovadas e não revogadas daquele imóvel, por categoria, cada
  * uma com origem, quem aprovou e quando (transparência). Entradas de outro imóvel são ignoradas.
  */
 export function renderLivingDocument(propertyId: string, entries: readonly LearningEntry[]): string {
-  const mine = latestPerTheme(entries.filter((e) => e.propertyId === propertyId && e.status === "approved"));
+  const mine = newestFirst(entries.filter((e) => e.propertyId === propertyId && e.status === "approved"));
   if (mine.length === 0) return "";
   const out: string[] = [];
   for (const cat of LEARNING_CATEGORIES) {
-    const list = mine.filter((e) => e.category === cat).sort((a, b) => (a.decidedAt ?? "").localeCompare(b.decidedAt ?? ""));
+    const list = mine.filter((e) => e.category === cat);
     if (list.length === 0) continue;
     out.push(`## ${CATEGORY_TITLE[cat]}`);
     for (const e of list)
@@ -277,7 +254,7 @@ export type LivingDocumentLoad =
 
 /**
  * Normaliza as linhas lidas do banco (pura). Descarta o que não for do imóvel pedido, categoria/origem
- * fora da lista fechada, frase vazia ou que hoje seria recusada como pontual ou com segredo (defesa em
+ * fora da lista fechada, frase vazia ou com segredo (defesa em
  * profundidade: uma frase aprovada nunca leva segredo ao modelo).
  */
 export function normalizeLivingRows(propertyId: string, rows: readonly unknown[]): LivingDocumentItem[] {
@@ -301,8 +278,7 @@ export function normalizeLivingRows(propertyId: string, rows: readonly unknown[]
       decidedAt: typeof r["decided_at"] === "string" ? r["decided_at"] : null,
     });
   }
-  // a mais recente aprovada de cada tema prevalece; as antigas do mesmo tema nunca chegam ao modelo
-  return latestPerTheme(valid)
+  return newestFirst(valid)
     .slice(0, LIVING_DOCUMENT_MAX)
     .map(({ decidedAt: _d, ...item }) => item);
 }
