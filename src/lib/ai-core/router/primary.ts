@@ -5,7 +5,14 @@
  *  - ausente, vazia ou fora da lista ⇒ Gemini 3.8 Flash (`MODEL_RESERVA`), exatamente como antes;
  *  - as tarefas de fundo (leitores, extratores, memória, traduções) não leem estas chaves e seguem no 3.8.
  */
-import { MODEL_HELIUM, MODEL_RESERVA } from "../catalog";
+import {
+  breakerKey,
+  catalogSpec,
+  familyFallbackModel,
+  MODEL_HELIUM,
+  MODEL_RESERVA,
+  type ModelSpec,
+} from "../catalog";
 
 export const PRIMARY_MODEL_KEYS = Object.freeze({
   assistant: "ASSISTANT_AI_PRIMARY_MODEL",
@@ -18,10 +25,26 @@ export const PRIMARY_MODEL_CANDIDATES: readonly string[] = Object.freeze([
   MODEL_HELIUM,
 ]);
 
+/** Principal escolhido na chave desta IA; `null` = chave ausente ou inválida. */
+export function configuredPrimary(
+  ia: keyof typeof PRIMARY_MODEL_KEYS,
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  const v = (env[PRIMARY_MODEL_KEYS[ia]] ?? "").trim().toLowerCase();
+  return PRIMARY_MODEL_CANDIDATES.includes(v) ? v : null;
+}
+
 export function primaryModelId(
   ia: keyof typeof PRIMARY_MODEL_KEYS,
   env: Record<string, string | undefined> = process.env,
 ): string {
-  const v = (env[PRIMARY_MODEL_KEYS[ia]] ?? "").trim().toLowerCase();
-  return PRIMARY_MODEL_CANDIDATES.includes(v) ? v : MODEL_RESERVA;
+  return configuredPrimary(ia, env) ?? MODEL_RESERVA;
+}
+
+/** Principal utilizável agora: com o circuito dele aberto e o do irmão fechado, o turno já começa no irmão. */
+export function usablePrimary(id: string, canUse: (key: string) => boolean): ModelSpec {
+  const spec = catalogSpec(id)!;
+  const twinId = familyFallbackModel(id);
+  const twin = twinId ? catalogSpec(twinId) : null;
+  return twin && !canUse(breakerKey(spec)) && canUse(breakerKey(twin)) ? twin : spec;
 }

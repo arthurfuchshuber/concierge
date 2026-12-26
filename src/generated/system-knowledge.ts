@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T16:25:44.849Z";
+export const GENERATED_AT = "2026-12-26T16:36:37.513Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1282,6 +1282,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/onboarding/BrandHeader.tsx",
     "audience": [],
     "content_hash": "db3570540bf0ea620a98269fde51b117"
+  },
+  {
+    "doc_key": "rule:breakerKey",
+    "kind": "rule",
+    "title": "Regra — breakerKey",
+    "content": "Chave do circuito. Modelo com irmão na família tem circuito próprio: a falha do Helium não pode bloquear o 3.8, que é\njustamente quem assume. Os demais seguem pelo fornecedor (há um modelo por fornecedor).",
+    "source_path": "src/lib/ai-core/catalog.ts",
+    "audience": [],
+    "content_hash": "19807e20a77c4e7b257fd2fc5f38b9b9"
   },
   {
     "doc_key": "rule:brl",
@@ -4117,15 +4126,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-push-client.ts",
     "audience": [],
     "content_hash": "b1ec2ec4d34c4458e897384faae3e039"
-  },
-  {
-    "doc_key": "rule:guestRouterEnabled",
-    "kind": "rule",
-    "title": "Regra — guestRouterEnabled",
-    "content": "C.2: chave do Router Elástico da Guest AI. DESLIGADA por padrão: só `GUEST_AI_ROUTER=on` (ou `1`/`true`) liga.\nUm modelo fixado (`GUEST_AI_MODEL`) ou o roteamento desligado (`GUEST_AI_MODEL_TIERING=off`) sempre prevalecem.\nLigar em produção é decisão do titular (C.3).",
-    "source_path": "src/lib/guest-ai/turn/router-flag.ts",
-    "audience": [],
-    "content_hash": "afcdf6d09cd87ad7487e5690218502ac"
   },
   {
     "doc_key": "rule:GuiaHospede",
@@ -10239,7 +10239,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5e10e5ed5e99826022ccfbb29d2e0747"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/catalog.ts:2268",
+    "doc_key": "rule:src/lib/ai-core/catalog.ts:2414",
     "kind": "rule",
     "title": "Regra em catalog.ts",
     "content": "Janela de contexto (entrada + saída) usada no ORÇAMENTO de contexto. Valor CONSERVADOR PROVISÓRIO (piso comum\naos modelos cadastrados), não o máximo anunciado pelo fornecedor.",
@@ -10257,7 +10257,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5c482c7a82e36c25e7c0b1c2484d618d"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/contracts.ts:4701",
+    "doc_key": "rule:src/lib/ai-core/contracts.ts:2493",
+    "kind": "rule",
+    "title": "Regra em contracts.ts",
+    "content": "Metadado opaco do fornecedor (no Gemini, a assinatura do raciocínio). Volta igual, e só para o MESMO modelo que o\nescreveu; nunca é lido, registrado nem mostrado.",
+    "source_path": "src/lib/ai-core/contracts.ts",
+    "audience": [],
+    "content_hash": "d614d61658a97ea9a0669bd31eb0fed7"
+  },
+  {
+    "doc_key": "rule:src/lib/ai-core/contracts.ts:4949",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Máximo de envios ao provedor nesta chamada: 1 ou 2 (padrão 2, comportamento de sempre). Com 1 a chamada\nNUNCA é repetida sozinha: nem nova tentativa após falha transitória, nem troca para o modelo Reserva.\nUsado por rotinas de fundo que preferem esperar o próximo ciclo a repetir uma chamada de resultado incerto.",
@@ -10266,7 +10275,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "796f0561a975799063995a22738bed3e"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/contracts.ts:5162",
+    "doc_key": "rule:src/lib/ai-core/contracts.ts:5410",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Valores que JAMAIS podem sair para o provedor (ex.: senha da porta, se algum dia o\nchamador os tiver em memória). Se qualquer um aparecer em qualquer mensagem, a chamada\né recusada ANTES da rede (`sensitive_content_blocked`). Nunca são registrados em log.",
@@ -10275,7 +10284,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "90b3f85dc1c175304babdc69763c2271"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/contracts.ts:7986",
+    "doc_key": "rule:src/lib/ai-core/contracts.ts:8234",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Custo técnico calculado em USD: soma das tentativas da chamada pelo preço do catálogo (falha sem consumo = 0;\ntentativa de resultado incerto = pior caso reservado). É o mesmo valor que vai ao livro de custos; não é cobrança.",
@@ -10284,7 +10293,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bf49993c1b46e3389cd4950cdbf10cf7"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/contracts.ts:8535",
+    "doc_key": "rule:src/lib/ai-core/contracts.ts:9177",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "`tool_calls` (só quando a requisição ofereceu ferramentas): o modelo pediu consultas em vez de\nresponder; `toolCalls` traz os pedidos e `text`/`json` não são a resposta final.",
@@ -10300,15 +10309,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ai-core/levels.ts",
     "audience": [],
     "content_hash": "ce5a6c5e0fa6f61b3b6e1d3e80cbaab2"
-  },
-  {
-    "doc_key": "rule:src/lib/ai-core/providers/family-fallback.ts:0",
-    "kind": "rule",
-    "title": "Regra em family-fallback.ts",
-    "content": "Volta ao irmão da mesma família quando o PROVEDOR recusa o modelo novo (400, 404 ou 422), antes de gerar qualquer\ncoisa. A recusa é do modelo, não da conversa: o mesmo pedido, com as mesmas ferramentas e resultados, segue no Gemini\n3.8 e a IA não fica sem resposta. Falha de rede, 5xx, 429 e prazo continuam com as reservas de sempre.\nRecusado uma vez, o modelo não é tentado de novo por este transporte (um por turno). Cada tentativa passa pelo mesmo transporte medido, então o livro de custos registra as duas.",
-    "source_path": "src/lib/ai-core/providers/family-fallback.ts",
-    "audience": [],
-    "content_hash": "35e6d7983fec9e5af1ebeb045695f817"
   },
   {
     "doc_key": "rule:src/lib/ai-core/providers/lovable-gateway.server.ts:0",
@@ -10350,10 +10350,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/ai-core/router/breaker.ts:0",
     "kind": "rule",
     "title": "Regra em breaker.ts",
-    "content": "C.2 · B5 — circuito por fornecedor, EM MEMÓRIA do Worker (decisão (d) do GPT; sem migration, sem banco).\n\nAJ-05 (parecer do GPT, 16/12/2026):\n - 1 evento por chamada ao provedor, nunca por turno.\n - Falha elegível: rede, 429, 5xx (os códigos da reserva da A3) e o prazo da chamada estourado. Não contam:\n cancelamento de quem chamou, pedido inválido (400/422), autenticação, crédito, 404, resposta inválida/truncada.\n - Janela móvel de 60 s; taxa avaliada só com 6+ eventos. Abre com 3 falhas seguidas ou taxa ≥ 50%.\n - Aberto 30 s, depois meio-aberto: UMA chamada de prova por vez. A vaga é tomada de forma síncrona em `acquire`\n (o Worker é de uma thread só), vale 20 s e é liberada ao liquidar a permissão (no `finally` de quem chama);\n cancelamento libera sem contar. Sucesso fecha; falha reabre.\n - 10 min sem eventos: volta a fechado, limpo.\n - Não é global, não é autorização, não é por conta: é por FORNECEDOR, nesta instância do Worker.",
+    "content": "C.2 · B5 — circuito por fornecedor, EM MEMÓRIA do Worker (decisão (d) do GPT; sem migration, sem banco).\n\nAJ-05 (parecer do GPT, 16/12/2026):\n - 1 evento por chamada ao provedor, nunca por turno.\n - Falha elegível: rede, 429, 5xx (os códigos da reserva da A3) e o prazo da chamada estourado. Não contam:\n cancelamento de quem chamou, pedido inválido (400/422), autenticação, crédito, 404, resposta inválida/truncada.\n - Janela móvel de 60 s; taxa avaliada só com 6+ eventos. Abre com 3 falhas seguidas ou taxa ≥ 50%.\n - Aberto 30 s, depois meio-aberto: UMA chamada de prova por vez. A vaga é tomada de forma síncrona em `acquire`\n (o Worker é de uma thread só), vale 20 s e é liberada ao liquidar a permissão (no `finally` de quem chama);\n cancelamento libera sem contar. Sucesso fecha; falha reabre.\n - 10 min sem eventos: volta a fechado, limpo.\n - Não é global, não é autorização, não é por conta: é por FORNECEDOR, nesta instância do Worker. Exceção de\n 26/12/2026: modelo com irmão na família tem circuito próprio (`breakerKey` no catálogo).",
     "source_path": "src/lib/ai-core/router/breaker.ts",
     "audience": [],
-    "content_hash": "6e2ef57e89ed1fe77eab0273abefcdde"
+    "content_hash": "ae4e0d9333988b97533399d01a2de1aa"
   },
   {
     "doc_key": "rule:src/lib/ai-core/router/policy.ts:0",
@@ -10401,7 +10401,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "22ad62a4ccd116a0f7b4fd970b1fe0c8"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:4332",
+    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:4393",
     "kind": "rule",
     "title": "Regra em tool-agent.ts",
     "content": "7.2.10-A3: modelo reserva (Astra <-> Flash). Só entra em falha recuperável do provedor (`reserve.ts`) ou prazo\nda chamada estourado com orçamento restante; a troca vale para o resto do turno e reaproveita o MESMO estado\nneutro (ferramenta já executada nunca roda de novo). Ausente = sem reserva (comportamento da A2).",
@@ -10410,7 +10410,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae238b2a9076ea8137e0b30a6d52a33a"
   },
   {
-    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:4796",
+    "doc_key": "rule:src/lib/ai-core/tool-agent.ts:4857",
     "kind": "rule",
     "title": "Regra em tool-agent.ts",
     "content": "Falha que NÃO é do provedor mas chega ao transporte como erro de rede (ex.: o livro de custos recusou abrir a\ntentativa, orçamento diário esgotado). `true` = nunca trocar de modelo por ela.",
@@ -12930,7 +12930,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d2a9877697bdba3313691e04c9f8b926"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:6297",
+    "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:6503",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Teto diário POR ANÚNCIO (15/11/2026; substitui o teto global único). O teto da CONTA é a soma dos tetos dos anúncios\ndela com a IA ligada (calculada no banco, `guest_ai_claim_turn`); um anúncio pode passar do próprio teto\nenquanto a conta tiver folga, até `TURN_LISTING_BURST_FACTOR`× o teto dele. Contas nunca dividem orçamento.\nExceção por anúncio: `property_listing_raw_data.ai_daily_cost_limit_usd`.",
@@ -12957,7 +12957,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10231",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10246",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -12966,7 +12966,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10725",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10740",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -12975,7 +12975,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11365",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11380",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -12984,7 +12984,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11671",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11686",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -12993,7 +12993,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11960",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11975",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
@@ -13002,7 +13002,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12333",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12348",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -13020,7 +13020,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3601d3ff67ecea13adb6d3ddea4abdad"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:6024",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:6222",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "Etapa 2.1B: evidência de unidades dos retornos `ok:true` de `query_portfolio` DESTA tentativa que foram de fato\nentregues ao modelo (resultado trocado por `indisponivel` por orçamento não conta). Gerador é de uso único ⇒\na evidência nunca cruza tentativas. Opcional: geradores de teste sem ferramentas não precisam dela.",
@@ -13029,7 +13029,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f978fa4a26e7e0cc04cbb3b7ccb9e945"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:6635",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:6833",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "Recuo do teto de saída: se `maxOutputTokens` não couber no teto de custo do turno, a chamada segue com\neste teto menor (ainda conferido); ausente ⇒ sem recuo (`maxOutputTokens`).",
@@ -13038,7 +13038,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6580ad82bfe13d0a216dfa9ae5bfa599"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7400",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7598",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "O que as rodadas ANTERIORES deste mesmo turno já custaram. O teto do turno é cumulativo: cada rodada nova\n(correção, raciocínio curto) parte do que já foi gasto, e não de um teto cheio outra vez.",
@@ -13047,7 +13047,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "15ebe5e5278ebfec142d3e5f62553c1b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7927",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:8125",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "Fotos do hóspede para o turno (carregadas sob demanda, dentro do prazo). Ausente ⇒ só texto.\nFalha ao carregar nunca derruba a geração: segue só com texto e o aviso `[imagem não carregada]`.",
@@ -13072,6 +13072,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/presence-reader.server.ts",
     "audience": [],
     "content_hash": "a0f568ee06b12de2f0484496400e42ad"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/router-flag.ts:0",
+    "kind": "rule",
+    "title": "Regra em router-flag.ts",
+    "content": "C.2: chave do Router Elástico da Guest AI. DESLIGADA por padrão: só `GUEST_AI_ROUTER=on` (ou `1`/`true`) liga.\nUm modelo fixado (`GUEST_AI_MODEL`) ou o roteamento desligado (`GUEST_AI_MODEL_TIERING=off`) sempre prevalecem.\nLigar em produção é decisão do titular (C.3).",
+    "source_path": "src/lib/guest-ai/turn/router-flag.ts",
+    "audience": [],
+    "content_hash": "d661055246dfaab130832e0d7d92d61d"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn/silence-reread.server.ts:0",
@@ -13713,7 +13722,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a2079cd92917e1f8da3984e5d9109c09"
   },
   {
-    "doc_key": "rule:src/lib/llm/gateway.server.ts:17485",
+    "doc_key": "rule:src/lib/llm/gateway.server.ts:17469",
     "kind": "rule",
     "title": "Regra em gateway.server.ts",
     "content": "Recebe o texto da resposta conforme ele é escrito, para a interface poder\nmostrar em vez de esperar. Ver `postResponses`.\n\nO agente pode dar VÁRIAS voltas (uma por rodada de ferramentas), e cada\nvolta pode escrever texto. Por isso vem junto o número do passo: quem\nescuta descarta o que veio de um passo anterior quando um novo começa a\nescrever — senão o preâmbulo de uma rodada intermediária ficaria colado na\nresposta final.",
@@ -13722,7 +13731,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0500caf69496790cae2bb38de2112e6c"
   },
   {
-    "doc_key": "rule:src/lib/llm/gateway.server.ts:18019",
+    "doc_key": "rule:src/lib/llm/gateway.server.ts:18003",
     "kind": "rule",
     "title": "Regra em gateway.server.ts",
     "content": "Medição de cada chamada ao modelo (M7.2 7.2.1-B): passo, duração e se terminou. Só observa; nunca muda o\nfluxo, e um erro dentro dela é engolido.",
@@ -13731,7 +13740,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0b208409583b0e0fdd29a883770c0c3b"
   },
   {
-    "doc_key": "rule:src/lib/llm/gateway.server.ts:18236",
+    "doc_key": "rule:src/lib/llm/gateway.server.ts:18220",
     "kind": "rule",
     "title": "Regra em gateway.server.ts",
     "content": "Orquestração do turno (M7.2 · 7.2.2 + 7.2.4). Ausente = comportamento anterior, idêntico. Presente: esforço\npor etapa, prazo por chamada dentro do orçamento do turno, repetição só da GERAÇÃO que estourou o prazo\n(ferramenta já executada nunca roda de novo), síntese final opcional e fechamento parcial quando o tempo acaba.",

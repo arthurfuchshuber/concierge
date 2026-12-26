@@ -33,6 +33,8 @@ export interface ModelSpec {
    * nível é o modelo que dosa quanto pensar em cada mensagem; o nível só define o patamar de consumo.
    */
   autoEffort?: Exclude<NativeEffort, "xhigh" | "max">;
+  /** O fornecedor exige de volta o metadado das chamadas de ferramenta (assinatura do raciocínio) no mesmo turno. */
+  keepsToolMetadata?: true;
   supportsTemperature: boolean;
   supportsJson: boolean;
   /** Aceita partes de imagem (visão multimodal). Modelo sem visão + imagem ⇒ `invalid_request`. */
@@ -96,6 +98,7 @@ export const MODEL_SPECS: readonly ModelSpec[] = Object.freeze([
     reasoningEfforts: ["low", "medium", "high"],
     // O padrão do Helium é `high` e o do 3.8 é `medium`: sem fixar, a troca aumentaria o raciocínio sozinha.
     autoEffort: "medium",
+    keepsToolMetadata: true,
     // O Google manda retirar temperatura, top_p e top_k neste modelo.
     supportsTemperature: false,
     supportsJson: true,
@@ -141,7 +144,18 @@ export const GUEST_AI_FALLBACK_MODELS: Readonly<Record<string, string>> = Object
   [MODEL_HELIUM]: MODEL_RESERVA,
 });
 
+/** O provedor recusou o PRÓPRIO modelo (400, 404 ou 422), não a conversa: nada foi gerado. */
+export const MODEL_REFUSED: ReadonlySet<string> = new Set(["bad_request", "model_unavailable"]);
+
 /** Irmão da mesma família que assume quando o provedor recusa o próprio modelo; `null` = não há. */
 export function familyFallbackModel(id: string): string | null {
   return id === MODEL_HELIUM ? MODEL_RESERVA : null;
+}
+
+/**
+ * Chave do circuito. Modelo com irmão na família tem circuito próprio: a falha do Helium não pode bloquear o 3.8, que é
+ * justamente quem assume. Os demais seguem pelo fornecedor (há um modelo por fornecedor).
+ */
+export function breakerKey(spec: Pick<ModelSpec, "id" | "vendor">): string {
+  return familyFallbackModel(spec.id) ? spec.id : spec.vendor;
 }

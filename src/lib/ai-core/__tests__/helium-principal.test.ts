@@ -8,17 +8,18 @@
  */
 import { describe, expect, it } from "vitest";
 import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
-import { catalogSpec, MODEL_HELIUM, MODEL_RESERVA, MODEL_TITULAR } from "@/lib/ai-core/catalog";
-import type {
-  AgentLlmProvider,
-  AgentProviderRequest,
-  ProviderOutcome,
-  ProviderRequest,
-} from "@/lib/ai-core/providers/types";
-import { withFamilyFallback } from "@/lib/ai-core/providers/family-fallback";
-import { buildChatBody } from "@/lib/ai-core/providers/lovable-gateway.server";
+import {
+  breakerKey,
+  catalogSpec,
+  MODEL_HELIUM,
+  MODEL_RESERVA,
+  MODEL_TITULAR,
+} from "@/lib/ai-core/catalog";
+import type { ProviderOutcome, ProviderRequest } from "@/lib/ai-core/providers/types";
+import { buildChatBody, parseChatPayload } from "@/lib/ai-core/providers/lovable-gateway.server";
 import { failure } from "@/lib/ai-core/errors";
-import { primaryModelId } from "@/lib/ai-core/router/primary";
+import { CircuitBreaker } from "@/lib/ai-core/router/breaker";
+import { primaryModelId, usablePrimary } from "@/lib/ai-core/router/primary";
 import { guestRouterEnabled } from "@/lib/guest-ai/turn/router-flag";
 import { TURN_MAX_COST_USD, turnMaxOutputTokens, turnModelId } from "@/lib/guest-ai/turn/contracts";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
@@ -40,9 +41,9 @@ const ok = (text = '{"ok":true}'): ProviderOutcome => ({
   usage: { inputTokens: 10, outputTokens: 5 },
   requestId: null,
 });
-const recusa = (status: 400 | 404): ProviderOutcome => ({
+const recusa = (status: 400 | 404 | 422): ProviderOutcome => ({
   kind: "error",
-  error: failure(status === 400 ? "bad_request" : "model_unavailable", status),
+  error: failure(status === 404 ? "model_unavailable" : "bad_request", status),
   usage: null,
   requestId: null,
 });
@@ -71,6 +72,13 @@ describe("1) a chave de cada IA", () => {
   it("valor desconhecido ou o GPT como principal ⇒ 3.8", () => {
     for (const v of ["", "helium", "x/y", MODEL_TITULAR])
       expect(primaryModelId("guest", { GUEST_AI_PRIMARY_MODEL: v })).toBe(MODEL_RESERVA);
+  });
+  it("uma configuração só valendo: a chave do principal prevalece sobre `GUEST_AI_MODEL`", () => {
+    const env = { GUEST_AI_MODEL: MODEL_TITULAR, GUEST_AI_ROUTER: "on" };
+    expect([turnModelId(env), guestRouterEnabled(env)]).toEqual([MODEL_TITULAR, false]);
+    const comChave = { ...env, GUEST_AI_PRIMARY_MODEL: MODEL_HELIUM };
+    expect([turnModelId(comChave), guestRouterEnabled(comChave)]).toEqual([MODEL_HELIUM, true]);
+    expect(turnModelId({ ...env, GUEST_AI_PRIMARY_MODEL: MODEL_RESERVA })).toBe(MODEL_RESERVA);
   });
   it("é principal, não modelo fixado: o router do hóspede continua podendo ligar", () => {
     expect(
@@ -113,57 +121,6 @@ describe("2) o pedido enviado", () => {
 });
 
 describe("3) provedor recusa o Helium", () => {
-  const req: AgentProviderRequest = {
-    spec: helium,
-    messages: [{ role: "user", content: "oi" }],
-    maxOutputTokens: null,
-    reasoningEffort: "auto",
-    responseFormat: "text",
-    temperature: null,
-    tools: [TOOL],
-    toolChoice: "auto",
-  } as AgentProviderRequest;
-  const falso = (respostas: ProviderOutcome[]) => {
-    const vistos: AgentProviderRequest[] = [];
-    const p: AgentLlmProvider = {
-      id: "f",
-      complete: async (r) => (vistos.push(r), respostas.shift() ?? ok()),
-    };
-    return { p, vistos };
-  };
-  it.each([400, 404] as const)(
-    "Painel, HTTP %s: segue no 3.8 com as ferramentas e não tenta o Helium de novo no turno",
-    async (status) => {
-      const { p, vistos } = falso([recusa(status)]);
-      const avisos: string[] = [];
-      const w = withFamilyFallback(p, (de, para) => avisos.push(`${de}>${para}`));
-      expect((await w.complete(req, new AbortController().signal)).kind).toBe("ok");
-      await w.complete(req, new AbortController().signal);
-      expect(vistos.map((v) => v.spec.id)).toEqual([MODEL_HELIUM, MODEL_RESERVA, MODEL_RESERVA]);
-      expect(vistos[1]!.tools).toEqual([TOOL]);
-      expect(avisos).toEqual([`${MODEL_HELIUM}>${MODEL_RESERVA}`]);
-    },
-  );
-  it("Painel: falha do provedor (5xx) não é recusa do modelo, e o 3.8 recusado não tem para onde ir", async () => {
-    const a = falso([
-      { kind: "error", error: failure("provider_unavailable", 503), usage: null, requestId: null },
-    ]);
-    expect((await withFamilyFallback(a.p).complete(req, new AbortController().signal)).kind).toBe(
-      "error",
-    );
-    expect(a.vistos).toHaveLength(1);
-    const b = falso([recusa(400)]);
-    expect(
-      (
-        await withFamilyFallback(b.p).complete(
-          { ...req, spec: flash },
-          new AbortController().signal,
-        )
-      ).kind,
-    ).toBe("error");
-    expect(b.vistos).toHaveLength(1);
-  });
-
   const guest = async (model: string, primeira: ProviderOutcome) => {
     const vistos: string[] = [];
     const r = await generateGuestLlm(
@@ -190,10 +147,11 @@ describe("3) provedor recusa o Helium", () => {
     );
     return { r, vistos };
   };
-  it("hóspede: 400, 404 e queda do provedor seguem no 3.8 na mesma chamada, com ferramentas", async () => {
+  it("hóspede: 400, 404, 422 e queda do provedor seguem no 3.8 na mesma chamada, com ferramentas", async () => {
     for (const falha of [
       recusa(400),
       recusa(404),
+      recusa(422),
       {
         kind: "error",
         error: failure("provider_unavailable", 503),
@@ -212,6 +170,175 @@ describe("3) provedor recusa o Helium", () => {
       expect(r.ok).toBe(false);
       expect(vistos).toEqual([m]);
     }
+  });
+});
+
+describe("3b) no meio das consultas, sem queda invisível", () => {
+  const pede: ProviderOutcome = {
+    kind: "ok",
+    text: "",
+    finishReason: "tool_calls",
+    toolCalls: [
+      {
+        id: "c1",
+        name: "query_portfolio",
+        arguments: JSON.stringify({ checkin: "2026-12-27", checkout: "2026-12-28", guests: 2 }),
+      },
+    ],
+    usage: { inputTokens: 100, outputTokens: 10 },
+    requestId: null,
+  };
+  it.each([400, 404, 422] as const)(
+    "hóspede, HTTP %s depois da consulta: conclui no 3.8, sem repetir a consulta, com a queda registrada",
+    async (status) => {
+      const vistos: ProviderRequest[] = [];
+      let consultas = 0;
+      const respostas = [
+        pede,
+        recusa(status),
+        {
+          ...pede,
+          toolCalls: [
+            {
+              ...pede.toolCalls![0]!,
+              id: "c2",
+              arguments: JSON.stringify({
+                checkin: "2026-12-29",
+                checkout: "2026-12-30",
+                guests: 2,
+              }),
+            },
+          ],
+        } as ProviderOutcome,
+        ok(),
+      ];
+      const g = createTurnGenerator({
+        cost: TEST_COST,
+        modelId: MODEL_HELIUM,
+        maxOutputTokens: turnMaxOutputTokens(MODEL_HELIUM),
+        reasoningEffort: "auto",
+        remainingMs: () => 60_000,
+        beforeNetwork: async () => true,
+        traceId: "t",
+        provider: { id: "f", complete: async (q) => (vistos.push(q), respostas.shift() ?? ok()) },
+        log: () => {},
+        loadToolContext: async () =>
+          ({
+            origin: null,
+            city: "Foz do Iguaçu",
+            region: "PR",
+            country: "Brasil",
+            surface: "airbnb",
+            today: "2026-12-26",
+            portfolio: async () => ((consultas += 1), []),
+            evidenceScope: { tenantId: "t1" },
+          }) as never,
+        toolAvailability: { weather: false, flights: false, webSearch: false } as never,
+      });
+      await g.generate(
+        { system: "json", messages: [{ role: "user", content: "oi" }] } as never,
+        new AbortController().signal,
+      );
+      // recusado uma vez, o Helium não é tentado de novo na rodada seguinte
+      expect(vistos.map((v) => v.spec.id)).toEqual([
+        MODEL_HELIUM,
+        MODEL_HELIUM,
+        MODEL_RESERVA,
+        MODEL_RESERVA,
+      ]);
+      expect(vistos[2]!.messages).toEqual(vistos[1]!.messages); // o mesmo pedido, com o resultado já lido
+      expect(consultas).toBeLessThanOrEqual(2); // uma por pedido do modelo, nenhuma pela recusa
+      expect(g.telemetry()).toMatchObject({
+        model: MODEL_RESERVA,
+        fallbacks: [
+          {
+            from: MODEL_HELIUM,
+            to: MODEL_RESERVA,
+            code: status === 404 ? "model_unavailable" : "bad_request",
+            httpStatus: status,
+          },
+        ],
+      });
+    },
+  );
+  it("a assinatura que o Helium manda na chamada de ferramenta volta igual para ele e nunca vai a outro modelo", () => {
+    const extra = { google: { thought_signature: "ASSINATURA" } };
+    const payload = {
+      choices: [
+        {
+          message: {
+            content: null,
+            tool_calls: [
+              {
+                id: "g1",
+                type: "function",
+                extra_content: extra,
+                function: { name: "consultar", arguments: "{}" },
+              },
+            ],
+          },
+          finish_reason: "tool_calls",
+        },
+      ],
+    };
+    const toolCalls = parseChatPayload(payload, 5, MODEL_HELIUM)!.toolCalls!;
+    const pedido = (spec: typeof helium) =>
+      JSON.stringify(
+        buildChatBody({
+          spec,
+          messages: [
+            { role: "user", content: "oi" },
+            { role: "assistant", content: "", toolCalls },
+            { role: "tool", toolCallId: "g1", content: "{}" },
+          ],
+          maxOutputTokens: 100,
+          reasoningEffort: "auto",
+          responseFormat: "text",
+          temperature: null,
+        }),
+      );
+    expect(pedido(helium)).toContain(JSON.stringify({ extra_content: extra }).slice(1, -1));
+    expect(pedido(flash)).not.toContain("ASSINATURA");
+    // 3.8: nada muda, o metadado continua sendo descartado
+    expect(parseChatPayload(payload, 5)!.toolCalls![0]).not.toHaveProperty("extra");
+  });
+});
+
+describe("3c) circuito separado", () => {
+  it("o circuito do Helium aberto não bloqueia o 3.8, que assume; e a do 3.8 não bloqueia o Helium", () => {
+    const b = new CircuitBreaker({ onEvent: () => {} });
+    for (let i = 0; i < 3; i++) b.acquire(breakerKey(helium))!.settle("fail");
+    const pode = (k: string) => b.canUse(k);
+    expect([pode(breakerKey(helium)), pode(breakerKey(flash))]).toEqual([false, true]);
+    expect(usablePrimary(MODEL_HELIUM, pode).id).toBe(MODEL_RESERVA);
+    expect(usablePrimary(MODEL_RESERVA, pode).id).toBe(MODEL_RESERVA);
+    for (let i = 0; i < 3; i++) b.acquire(breakerKey(flash))!.settle("fail");
+    expect(usablePrimary(MODEL_HELIUM, pode).id).toBe(MODEL_HELIUM); // os dois fora: a rota de sempre decide (GPT)
+  });
+  it("hóspede: com o circuito do Helium aberto, a chamada vai ao 3.8 e isso fica registrado", async () => {
+    const breaker = new CircuitBreaker({ onEvent: () => {} });
+    for (let i = 0; i < 3; i++) breaker.acquire(breakerKey(helium))!.settle("fail");
+    const vistos: string[] = [];
+    const r = await generateGuestLlm(
+      {
+        purpose: "guest_reply",
+        model: MODEL_HELIUM,
+        messages: [{ role: "user", content: "oi" }],
+        maxOutputTokens: 100,
+        reasoningEffort: "auto",
+        cost: TEST_COST,
+      },
+      {
+        provider: { id: "f", complete: async (q) => (vistos.push(q.spec.id), ok()) },
+        log: () => {},
+        breaker,
+      },
+    );
+    expect(vistos).toEqual([MODEL_RESERVA]);
+    expect(r.telemetry).toMatchObject({
+      model: MODEL_RESERVA,
+      fallback: { from: MODEL_HELIUM, code: "breaker_open", httpStatus: null },
+    });
   });
 });
 
