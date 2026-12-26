@@ -282,6 +282,30 @@ describe("há uma pessoa NESTE assunto?", () => {
     const shared = await presence(sent, [turnOf({ outcome_code: "team_topic_ack" })]);
     expect([shared.ackUsed("i1"), shared.ackUsed("i2")]).toEqual([true, true]);
   });
+  describe("fala da equipe conta por conversa", () => {
+    const told = async (team: Row[], turn: Row = {}) => {
+      const p = await loadTeamPresence(
+        db({
+          property_chat_messages: [guest("m1", at(19, 58)), ai(at(20, 1)), guest("m2", at(20, 2)), ...team],
+          guest_ai_turns: [turnOf({ outcome_code: "team_relay_said", ...turn })],
+          property_chat_conversations: ["c1", "c2"].map((id) => ({ id, status: "ai", handoff_reason: null })),
+        }),
+        ["c1", "c2"],
+        [inc({ openedAt: at(20, 5), openedMessageId: "m2" })],
+      );
+      return [[...p.relayedBeforeIds], p.ackUsed("i9", ["m1"])];
+    };
+    it("no outro canal da reserva não apaga o aviso já entregue neste", async () => {
+      expect(await told([msg({ conversation_id: "c2" })])).toEqual([["i1"], true]);
+    });
+    it("nesta conversa apaga, mesmo com fala mais nova no outro canal", async () => {
+      expect(await told([msg(), msg({ id: "h2", conversation_id: "c2", created_at: at(20, 40) })])).toEqual([[], false]);
+    });
+    it("leitura cheia sem fala desta conversa: na dúvida, o aviso não conta", async () => {
+      const many = Array.from({ length: 200 }, (_, i) => msg({ id: `h${i}`, conversation_id: "c2", created_at: at(21, i % 60) }));
+      expect(await told(many)).toEqual([[], false]);
+    });
+  });
   describe("aviso entregue logo antes da mensagem que abriu a ocorrência (M7.5.70)", () => {
     const said = (over: Row = {}) => turnOf({ trigger_message_id: "m1", outcome_code: "team_relay_said", ...over });
     const next = inc({ openedAt: at(20, 5), openedMessageId: "m2" });
