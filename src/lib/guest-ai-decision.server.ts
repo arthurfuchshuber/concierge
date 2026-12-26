@@ -270,6 +270,21 @@ export async function loadGuestBurst(
   return out.reverse();
 }
 
+/** Ponto único em que um cartão nasce no banco: um por mensagem, um pendente por conversa. */
+export const openCardRow = (
+  db: DecisionDb,
+  c: { tenantId: string; propertyId: string; conversationId: string; messageId: string; kind: DecisionKind; question: string; options: DecisionOption[] },
+) =>
+  db.rpc("guest_ai_decision_open", {
+    p_tenant_id: c.tenantId,
+    p_property_id: c.propertyId,
+    p_conversation_id: c.conversationId,
+    p_trigger_message_id: c.messageId,
+    p_kind: c.kind,
+    p_question_text: c.question,
+    p_options: c.options,
+  });
+
 /** O preparo do imóvel, para quem decide. Só o que o registro prova. */
 const SITUATION_TEXT: Readonly<Record<string, string>> = {
   pronto: "**Imóvel pronto.**",
@@ -513,14 +528,14 @@ export async function openHumanDecision(
     const relabel = (label: string) => buildDecisionOptions("operational_concession", null).map((o) => (o.id === "approve" ? { ...o, label } : o));
     const fixed = () => (lateArrivalCard ? relabel("Receber Mais Tarde") : both ? relabel("Aprovar os Dois como Cortesia") : buildDecisionOptions(kind, time, { conflict }));
     const options = own ?? withMeta(fixed(), meta);
-    const { data, error } = await db.rpc("guest_ai_decision_open", {
-      p_tenant_id: prop.owner_id,
-      p_property_id: conv.property_id,
-      p_conversation_id: input.conversationId,
-      p_trigger_message_id: input.triggerMessageId,
-      p_kind: cardKind,
-      p_question_text: question,
-      p_options: options,
+    const { data, error } = await openCardRow(db, {
+      tenantId: prop.owner_id,
+      propertyId: conv.property_id,
+      conversationId: input.conversationId,
+      messageId: input.triggerMessageId,
+      kind: cardKind,
+      question,
+      options,
     });
     if (error) return { opened: false, code: "error" };
     const r = (data ?? {}) as { result?: string; id?: string };

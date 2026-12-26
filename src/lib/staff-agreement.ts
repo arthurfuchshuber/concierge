@@ -13,10 +13,18 @@ import { officialInstant, type StayMoment } from "@/lib/team-decision";
 
 export const STAFF_AGREEMENT_ENV = "GUEST_AI_STAFF_AGREEMENT";
 /** Nasce desligada: só o valor `on` liga. */
-export const staffAgreementEnabled = (env: Record<string, string | undefined> = process.env): boolean => env[STAFF_AGREEMENT_ENV] === "on";
+export const staffAgreementEnabled = (
+  env: Record<string, string | undefined> = process.env,
+): boolean => env[STAFF_AGREEMENT_ENV] === "on";
 
 export type AgreementSubject = "entry_time" | "exit_time";
-export const AGREEMENT_VERDICTS = ["granted", "refused", "conditional", "with_charge", "doubt"] as const;
+export const AGREEMENT_VERDICTS = [
+  "granted",
+  "refused",
+  "conditional",
+  "with_charge",
+  "doubt",
+] as const;
 export type AgreementVerdict = (typeof AGREEMENT_VERDICTS)[number];
 
 /** O que a IA leu na fala da equipe sobre um dos dois horários. */
@@ -31,18 +39,25 @@ export interface AgreementReading {
 
 /** `null` = fora do formato: a fala fica sem leitura. Lista vazia = a fala não trata de nenhum dos dois horários. */
 export function parseAgreements(raw: unknown): AgreementReading[] | null {
-  const list = raw && typeof raw === "object" ? (raw as Record<string, unknown>)["agreements"] : null;
+  const list =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>)["agreements"] : null;
   if (!Array.isArray(list) || list.length > 2) return null;
   const out: AgreementReading[] = [];
   for (const v of list) {
     if (!v || typeof v !== "object") return null;
     const o = v as Record<string, unknown>;
-    const subject = o["about"] === "entry" ? "entry_time" : o["about"] === "exit" ? "exit_time" : null;
+    const subject =
+      o["about"] === "entry" ? "entry_time" : o["about"] === "exit" ? "exit_time" : null;
     const verdict = AGREEMENT_VERDICTS.find((x) => x === o["verdict"]);
     const time = o["time"] ?? null;
     const quote = o["quote"];
-    if (!subject || !verdict || typeof quote !== "string" || out.some((x) => x.subject === subject)) return null;
-    if (time !== null && (typeof time !== "string" || !/^\d{2}:\d{2}$/.test(time) || !parseHm(time))) return null;
+    if (!subject || !verdict || typeof quote !== "string" || out.some((x) => x.subject === subject))
+      return null;
+    if (
+      time !== null &&
+      (typeof time !== "string" || !/^\d{2}:\d{2}$/.test(time) || !parseHm(time))
+    )
+      return null;
     out.push({ subject, verdict, time, now: o["now"] === true, quote });
   }
   return out;
@@ -69,20 +84,37 @@ function timeWritten(quote: string, time: string): boolean {
   const written = timesIn(normalizeText(quote));
   const [h, m] = parseHm(time)!;
   // "às 2h da tarde" está escrito 2h e quer dizer 14h
-  if (written.length) return written.includes(time) || (h > 12 && written.includes(`${String(h - 12).padStart(2, "0")}:${String(m).padStart(2, "0")}`));
+  if (written.length)
+    return (
+      written.includes(time) ||
+      (h > 12 &&
+        written.includes(`${String(h - 12).padStart(2, "0")}:${String(m).padStart(2, "0")}`))
+    );
   if (!quotesClockTime(quote)) return false;
   // por extenso ("ao meio-dia"): a conversão é da IA. Com algarismo, ele tem de ser o da hora
   return /\d/.test(quote) ? m === 0 && timeAppearsInQuote(quote, time) : true;
 }
 
 const hm = (at: Date, timezone: string) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(at);
 
 export function judgeAgreement(a: AgreementReading, f: AgreementFacts): AgreementItem {
-  const item = (code: string | null, time: string | null = null): AgreementItem => ({ subject: a.subject, verdict: a.verdict, code, time, now: a.now });
+  const item = (code: string | null, time: string | null = null): AgreementItem => ({
+    subject: a.subject,
+    verdict: a.verdict,
+    code,
+    time,
+    now: a.now,
+  });
   if (a.verdict !== "granted") return item(a.verdict);
   const quote = normalizeText(a.quote);
-  if (quote.length < 3 || !normalizeText(f.text).includes(quote)) return item("quote_not_in_message");
+  if (quote.length < 3 || !normalizeText(f.text).includes(quote))
+    return item("quote_not_in_message");
   if (!f.reservationActive) return item("reservation_not_active");
   const moment = f.moments[a.subject];
   const official = officialInstant(moment);
@@ -91,13 +123,16 @@ export function judgeAgreement(a: AgreementReading, f: AgreementFacts): Agreemen
   if (a.time === null) {
     // "pode vir, está liberado": vale da hora da mensagem em diante, só na entrada e só no dia dela
     if (!a.now) return item("time_missing");
-    if (a.subject !== "entry_time" || localDate(f.messageAt, moment.timezone) !== moment.day) return item("now_not_applicable");
+    if (a.subject !== "entry_time" || localDate(f.messageAt, moment.timezone) !== moment.day)
+      return item("now_not_applicable");
     return said < official ? item(null, hm(said, moment.timezone!)) : item("not_beyond_official");
   }
   if (!timeWritten(a.quote, a.time)) return item("time_not_written");
-  if (wallClockStatus(moment.day, a.time, moment.timezone) !== "valid") return item("time_not_written");
+  if (wallClockStatus(moment.day, a.time, moment.timezone) !== "valid")
+    return item("time_not_written");
   const at = wallClockToInstant(moment.day, a.time, moment.timezone, "earlier")!;
-  if (a.subject === "entry_time" ? at >= official : at <= official) return item("not_beyond_official");
+  if (a.subject === "entry_time" ? at >= official : at <= official)
+    return item("not_beyond_official");
   if (a.subject === "exit_time" && at <= said) return item("already_past");
   return item(null, a.time);
 }
@@ -115,7 +150,10 @@ export type StaffAgreements = Readonly<Record<AgreementSubject, StaffAgreement |
 export const NO_AGREEMENTS: StaffAgreements = Object.freeze({ entry_time: null, exit_time: null });
 
 /** Combinado que a IA pode confirmar ao hóspede. */
-export const confirmable = (a: StaffAgreement | null | undefined): a is StaffAgreement & { time: string } => !!a && a.code === null && a.time !== null && !a.templated;
+export const confirmable = (
+  a: StaffAgreement | null | undefined,
+): a is StaffAgreement & { time: string } =>
+  !!a && a.code === null && a.time !== null && !a.templated;
 
 export interface AgreementMessage {
   id: string;
@@ -136,14 +174,28 @@ export interface AgreementRead {
  * Da fala mais nova para a mais antiga. Fala sem leitura, ou editada depois de lida, encerra a busca: ela pode ter mudado o
  * que vinha antes, e sem saber nada se confirma.
  */
-export function latestAgreements(messages: readonly AgreementMessage[], reads: readonly AgreementRead[], reservationId: string): StaffAgreements {
+export function latestAgreements(
+  messages: readonly AgreementMessage[],
+  reads: readonly AgreementRead[],
+  reservationId: string,
+): StaffAgreements {
   const byMessage = new Map(reads.map((r) => [r.messageId, r]));
-  const out: Record<AgreementSubject, StaffAgreement | null> = { entry_time: null, exit_time: null };
+  const out: Record<AgreementSubject, StaffAgreement | null> = {
+    entry_time: null,
+    exit_time: null,
+  };
   const newest = [...messages].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   for (const m of newest) {
     const r = byMessage.get(m.id);
     if (!r || r.textHash !== m.textHash || r.reservationId !== reservationId) break;
-    for (const i of r.items) out[i.subject] ??= { ...i, messageId: m.id, messageAt: m.created_at, templated: r.templated, authorId: m.sender_user_id };
+    for (const i of r.items)
+      out[i.subject] ??= {
+        ...i,
+        messageId: m.id,
+        messageAt: m.created_at,
+        templated: r.templated,
+        authorId: m.sender_user_id,
+      };
     if (out.entry_time && out.exit_time) break;
   }
   return out;
@@ -159,8 +211,15 @@ export function readFromEvent(messageId: string, metadata: unknown): AgreementRe
     const subject = v?.["subject"];
     if (!verdict || (subject !== "entry_time" && subject !== "exit_time")) return null;
     const time = typeof v["time"] === "string" && parseHm(v["time"]) ? v["time"] : null;
-    const code = typeof v["code"] === "string" ? v["code"] : v["code"] === null && time ? null : "malformed";
+    const code =
+      typeof v["code"] === "string" ? v["code"] : v["code"] === null && time ? null : "malformed";
     items.push({ subject, verdict, code, time, now: v["now"] === true });
   }
-  return { messageId, reservationId: typeof m["reservation_id"] === "string" ? m["reservation_id"] : null, textHash: m["text_hash"], templated: m["templated"] !== false, items };
+  return {
+    messageId,
+    reservationId: typeof m["reservation_id"] === "string" ? m["reservation_id"] : null,
+    textHash: m["text_hash"],
+    templated: m["templated"] !== false,
+    items,
+  };
 }

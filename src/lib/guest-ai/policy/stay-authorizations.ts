@@ -259,7 +259,7 @@ function withAgreement(i: StayAuthorizationInput, formal: StayAuthorization, a: 
   if (a.subject === "exit_time") {
     // o card foi desfeito depois da fala: vale o que a pessoa registrou
     if (i.history && i.history.lookup !== "ok") return formal;
-    if (i.history?.events.some((e) => /\.late_checkout\.revoke$/.test(String(e.action)) && !(parseInstant(e.created_at)! < said))) return formal;
+    if (i.history?.events.some((e) => String(e.action).endsWith(".late_checkout.revoke") && !(parseInstant(e.created_at)! < said))) return formal;
     const at = wallClockToInstant(day, a.time, i.property.timezone, "earlier");
     if (!at || at < now) return deny("expired");
   }

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T20:30:01.359Z";
+export const GENERATED_AT = "2026-12-26T20:43:42.346Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7530,6 +7530,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a320471524bc253602851427f082fc38"
   },
   {
+    "doc_key": "rule:readHostSpeech",
+    "kind": "rule",
+    "title": "Regra — readHostSpeech",
+    "content": "M7.5.67: o marco e o horário combinado na mesma chamada. Uma nova chamada só se algo veio fora do formato, ou se a IA\ndeclarou dúvida sobre o horário; ela resolve a dúvida, e nunca muda um veredito já dado.",
+    "source_path": "src/lib/host-milestone/reading.ts",
+    "audience": [],
+    "content_hash": "861e54d7b2888c87b8caab45a7f7f69e"
+  },
+  {
     "doc_key": "rule:readIntegrations",
     "kind": "rule",
     "title": "Regra — readIntegrations",
@@ -11445,7 +11454,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a87168c9bfb7e2830fcdd367537e0ee9"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:20115",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:20179",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "IA: remetente estrito (sem fallback silencioso de conta). Ausente = fluxo humano inalterado.\n `{ unresolved }`: a política não resolveu a conta ⇒ nada é enviado, falha registrada e equipe avisada.",
@@ -11454,7 +11463,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "015ac335c5a65d46974274f74f998d2e"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:35733",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:35797",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "TURNO EM REQUISIÇÃO PRÓPRIA (17/11/2026, decisão do titular: mais tempo, raciocínio sem limite). O webhook é\nencerrado pela plataforma em ~30 s; o turno passa a rodar em `/api/public/ia/turno`, disparado pelo banco\n(`dispatch_guest_ai_turn`, pg_net com espera de 150 s), com os prazos de `LONG_TURN`. Se o disparo falhar, roda\naqui mesmo com os prazos curtos de antes (nunca perder a resposta). `GUEST_AI_TURN_DISPATCH=off` desliga.",
@@ -11877,7 +11886,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "22804c22ccc68f6484f1f7b8cf56df67"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-incidents/store.server.ts:18212",
+    "doc_key": "rule:src/lib/guest-ai-incidents/store.server.ts:18499",
     "kind": "rule",
     "title": "Regra em store.server.ts",
     "content": "O hóspede já ouviu, depois da última fala da equipe, que ela volta a ele neste caso? Vale a frase curta e também a\nresposta que levou o assunto à equipe (`originMessageIds`: as mensagens que abriram o caso).",
@@ -12939,7 +12948,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b35a0f98f156baf09532b507429913a6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/policy/stay-authorizations.ts:5140",
+    "doc_key": "rule:src/lib/guest-ai/policy/stay-authorizations.ts:5339",
     "kind": "rule",
     "title": "Regra em stay-authorizations.ts",
     "content": "B3.2 — histórico de autorização/revogação (`audit_logs`, ações `guest_arrival_status.late_checkout.*`),\nlido DEPOIS das colunas do cartão. Só pode NEGAR, nunca conceder. `lookup: \"failed\"` ⇒ nada\nautorizado. O loader real sempre fornece; ausente = contrato B2.4 (testes antigos).",
@@ -14892,6 +14901,33 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "105fc8f8178cee434d0bfb44a18236aa"
   },
   {
+    "doc_key": "rule:src/lib/staff-agreement-card.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em staff-agreement-card.server.ts",
+    "content": "M7.5.67: o combinado da equipe chega à operação. A conversa e o card são estados separados: a IA confirma o que a equipe\nescreveu, e o card só muda por aqui.\n - saída, com autor identificado: rotina oficial (`internal_set_late_checkout`), em nome de quem escreveu;\n - sem autor (mensagem vinda do canal) ou texto que pode ser programado: a equipe registra com um toque no cartão de decisão\n que já existe. O autor do registro é quem tocou. O hóspede não recebe nada por esse toque.",
+    "source_path": "src/lib/staff-agreement-card.server.ts",
+    "audience": [],
+    "content_hash": "1c492205633c05f75e4b9c80b0d3b545"
+  },
+  {
+    "doc_key": "rule:src/lib/staff-agreement-store.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em staff-agreement-store.server.ts",
+    "content": "M7.5.67: onde a leitura do combinado da equipe fica (`ai_system_events`, um evento por mensagem, sem texto) e como se sabe o\nque vale agora. Só leitura e registro; quem lê a fala é `host-milestone`, quem atualiza o card é `staff-agreement-card`.",
+    "source_path": "src/lib/staff-agreement-store.server.ts",
+    "audience": [],
+    "content_hash": "fda105fa120ee9183fa8d8d818bdd78c"
+  },
+  {
+    "doc_key": "rule:src/lib/staff-agreement.ts:0",
+    "kind": "rule",
+    "title": "Regra em staff-agreement.ts",
+    "content": "M7.5.67 (26/12/2026, titular): o horário que a equipe combina no chat é ENTENDIDO pela IA e CONFERIDO por fato. Parte pura.\n\nA IA diz o que a fala da equipe fez com o horário da entrada ou da saída. O código confere o que é fato: o trecho existe na\nmensagem, o horário está escrito nela, o dia, o horário oficial e a reserva. A fala mais recente sobre o assunto é a que\nvale. Nada daqui libera senha nem muda valor.",
+    "source_path": "src/lib/staff-agreement.ts",
+    "audience": [],
+    "content_hash": "fb6abf0b4980264d0147277ce91ab92a"
+  },
+  {
     "doc_key": "rule:src/lib/stay-reconciliation.server.ts:3637",
     "kind": "rule",
     "title": "Regra em stay-reconciliation.server.ts",
@@ -14953,6 +14989,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/team-decision.ts",
     "audience": [],
     "content_hash": "b6784f4deadb1a5f1f66c66fca57c299"
+  },
+  {
+    "doc_key": "rule:src/lib/team-decision.ts:2248",
+    "kind": "rule",
+    "title": "Regra em team-decision.ts",
+    "content": "M7.5.67: cartão que só registra um horário já combinado no chat: a fala de origem e o estado do card quando ele abriu. `confirmed`: a IA já confirma o horário; falso quando a fala pode ser programada.",
+    "source_path": "src/lib/team-decision.ts",
+    "audience": [],
+    "content_hash": "bdb5090e2ff3499c97799946394b6265"
   },
   {
     "doc_key": "rule:src/lib/trail.functions.ts:0",
@@ -16195,6 +16240,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ai-core/catalog.ts",
     "audience": [],
     "content_hash": "359b0510a18242e218abf614e196ade6"
+  },
+  {
+    "doc_key": "rule:withAgreement",
+    "kind": "rule",
+    "title": "Regra — withAgreement",
+    "content": "M7.5.67: a fala mais recente da equipe diante do registro formal. A concessão conferida vale para CONFIRMAR o horário (não\ngrava card nem libera credencial); a recusa posterior desfaz; o resto não muda o que já está registrado.",
+    "source_path": "src/lib/guest-ai/policy/stay-authorizations.ts",
+    "audience": [],
+    "content_hash": "18ac9113f28b3d27af6264fcf748e3e9"
   },
   {
     "doc_key": "rule:withAvailability",
