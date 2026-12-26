@@ -15,13 +15,20 @@ import { TURN_REASONING_EFFORT, turnModelId } from "@/lib/guest-ai/turn/contract
 const read = (f: string) => readFileSync(f, "utf8");
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? (e.name === "__tests__" ? [] : sources(join(dir, e.name))) : /\.ts$/.test(e.name) ? [join(dir, e.name)] : [],
+    e.isDirectory()
+      ? e.name === "__tests__"
+        ? []
+        : sources(join(dir, e.name))
+      : /\.ts$/.test(e.name)
+        ? [join(dir, e.name)]
+        : [],
   );
 }
 
 /** O que difere hoje, com motivo. Ao igualar as duas, apague a linha. */
 const EXCECOES: Record<string, string> = {
-  passagem: "A IA do hóspede ainda não recebe a passagem: falta o teto de custo por resposta, que é decisão do titular.",
+  passagem:
+    "A IA do hóspede ainda não recebe a passagem: falta o teto de custo por resposta, que é decisão do titular.",
 };
 
 const painel = {
@@ -40,7 +47,9 @@ const hospede = {
 
 describe("paridade entre a IA do Painel e a IA do hóspede", () => {
   it("diferença só existe se estiver declarada, e exceção sem uso falha", () => {
-    const diferentes = (Object.keys(painel) as Array<keyof typeof painel>).filter((k) => painel[k] !== hospede[k]);
+    const diferentes = (Object.keys(painel) as Array<keyof typeof painel>).filter(
+      (k) => painel[k] !== hospede[k],
+    );
     expect(diferentes.sort()).toEqual(Object.keys(EXCECOES).sort());
   });
 
@@ -62,9 +71,18 @@ describe("paridade entre a IA do Painel e a IA do hóspede", () => {
   });
 
   it("nenhum modelo de texto escrito à mão fora do catálogo (o de imagem não é texto)", () => {
-    const soltos = [...sources("src/lib/guest-ai"), ...sources("src/lib/assistant"), ...sources("src/lib/ai-core"), "src/lib/assistant-run.server.ts"]
+    const soltos = [
+      ...sources("src/lib/guest-ai"),
+      ...sources("src/lib/assistant"),
+      ...sources("src/lib/ai-core"),
+      "src/lib/assistant-run.server.ts",
+    ]
       .filter((f) => !f.endsWith("ai-core/catalog.ts"))
-      .filter((f) => /["'`](openai\/gpt|google\/gemini-\d)(?![\w.-]*image)/.test(read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")));
+      .filter((f) =>
+        /["'`](openai\/gpt|google\/gemini-\d)(?![\w.-]*image)/.test(
+          read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""),
+        ),
+      );
     expect(soltos).toEqual([]);
   });
 

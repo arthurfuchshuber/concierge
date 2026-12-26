@@ -22,12 +22,18 @@ export const HANDOFF_TOOL_NAME = "passar_ao_outro_modelo";
  * Tempo útil mínimo para quem RECEBE o caso. Medido em produção até 26/12/2026 (p90 por chamada: Astra 32 s, Gemini
  * 17 s), com margem para concluir a resposta.
  */
-export const HANDOFF_MIN_MS: Readonly<Record<ModelSpec["vendor"], number>> = Object.freeze({ openai: 45_000, google: 25_000 });
+export const HANDOFF_MIN_MS: Readonly<Record<ModelSpec["vendor"], number>> = Object.freeze({
+  openai: 45_000,
+  google: 25_000,
+});
 
 const PARAMETERS = Object.freeze({
   type: "object",
   properties: {
-    motivo: { type: "string", description: "Por que o outro modelo resolve melhor este caso. Uso interno." },
+    motivo: {
+      type: "string",
+      description: "Por que o outro modelo resolve melhor este caso. Uso interno.",
+    },
     falta_resolver: { type: "string", description: "O que ainda falta resolver. Uso interno." },
   },
   required: ["motivo", "falta_resolver"],
@@ -42,16 +48,27 @@ export const HANDOFF_TOOL = Object.freeze({
   parameters: PARAMETERS as unknown as Record<string, unknown>,
 });
 
-export type HandoffRefusal = "ja_usada" | "fornecedor_indisponivel" | "sem_tempo" | "sem_passos" | "sem_orcamento" | "falha_de_quem_recebeu" | "dados_invalidos";
+export type HandoffRefusal =
+  | "ja_usada"
+  | "fornecedor_indisponivel"
+  | "sem_tempo"
+  | "sem_passos"
+  | "sem_orcamento"
+  | "falha_de_quem_recebeu"
+  | "dados_invalidos";
 
 /** Resultado que o modelo lê quando a passagem não acontece. Nunca encerra o turno. */
 export const HANDOFF_REFUSED_RESULT = Object.freeze({
   passou: false,
-  orientacao: "O outro modelo não está disponível agora. Conclua você, com o que já foi consultado.",
+  orientacao:
+    "O outro modelo não está disponível agora. Conclua você, com o que já foi consultado.",
 });
 
 /** Resultado que quem RECEBE lê. O recado do outro modelo é informação, não ordem. */
-export function handoffAcceptedResult(args: HandoffArgs, mayReturn: boolean): Record<string, unknown> {
+export function handoffAcceptedResult(
+  args: HandoffArgs,
+  mayReturn: boolean,
+): Record<string, unknown> {
   return {
     passou: true,
     orientacao: `Você é o modelo que recebeu este caso. Os resultados acima são evidência já consultada: não repita consulta nem ação já feita. ${mayReturn ? "Responda você ou, se for melhor, devolva o caso uma vez." : "Conclua a resposta."}`,
