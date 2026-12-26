@@ -267,6 +267,8 @@ export interface UnitMention {
   end: number;
   /** Exigência: oferta/disponibilidade (N3) ou citação neutra (N1/N4). */
   offer: boolean;
+  /** Oferta lida em moldura que também serve a outra coisa (ver `FrameHit.loose`). */
+  loose?: true;
   roomsId?: string | null;
   listing?: boolean;
   head?: string;
@@ -370,6 +372,8 @@ function excludedName(span: NameSpan, reg: TurnUnitRegistry | null): boolean {
 
 interface FrameHit {
   offer: boolean;
+  /** A moldura não diz que é hospedagem: "reservar o X" e "recomendo o X" servem a passeio e restaurante também. */
+  loose?: true;
 }
 
 /**
@@ -414,20 +418,20 @@ function frameOf(
       b,
     )
   )
-    return { offer: true };
+    return { offer: true, loose: true };
   // sugestão com contexto de estadia
   if (
     /\b(?:que tal|how about)\s+(?:(?:o|a|the|el|la)\s+)?$/.test(b) &&
     LODGING_CONTEXT.test(sentenceFolded)
   )
-    return { offer: true };
+    return { offer: true, loose: true };
   if (
     /\b(?:sugiro|recomendo|indico|i suggest|i recommend|sugiero|recomiendo)\s+(?:o|a|the|el|la)\s+$/.test(
       b,
     ) &&
     LODGING_CONTEXT.test(sentenceFolded)
   )
-    return { offer: true };
+    return { offer: true, loose: true };
   if (/\b(?:opcao|alternativa|option|opcion)\s*[:\-–—]\s*(?:(?:o|a|the|el|la)\s+)?$/.test(b))
     return { offer: true };
   // disponibilidade com sujeito nomeado: "<Nome> está/fica disponível|livre"
@@ -559,6 +563,7 @@ export function extractUnitMentions(
         at: span.start,
         end: span.end,
         offer: frame.offer,
+        ...(frame.loose ? { loose: true as const } : {}),
       });
     }
   });
@@ -634,15 +639,15 @@ function resolveMention(m: UnitMention, reg: TurnUnitRegistry): Resolution {
   return { status: "none" };
 }
 
-/** A menção aparece no histórico da conversa (N4)? */
-function inHistory(m: UnitMention, reg: TurnUnitRegistry): boolean {
+/** A menção está escrita num destes textos (histórico, N4, ou Dossiê do próprio imóvel)? */
+function writtenIn(m: UnitMention, texts: readonly string[]): boolean {
   if (m.kind === "link")
-    return m.roomsId ? reg.historyTexts.some((t) => t.includes(`/rooms/${m.roomsId}`)) : false;
+    return m.roomsId ? texts.some((t) => t.includes(`/rooms/${m.roomsId}`)) : false;
   if (m.kind === "designation")
-    return reg.historyTexts.some((t) =>
+    return texts.some((t) =>
       signaturesOf(t).some((s) => s.number === m.number && sameHead(s.head, m.head!)),
     );
-  return reg.historyTexts.some((t) => ` ${normalizeUnitName(t)} `.includes(` ${m.form} `));
+  return texts.some((t) => ` ${normalizeUnitName(t)} `.includes(` ${m.form} `));
 }
 
 const DATE_DETECTION_ANCHOR = "2000-01-01";
@@ -1232,6 +1237,11 @@ export interface UnitCheckResult {
   summary: UnitCheckSummary;
   /** Formas canônicas recusadas: SÓ em memória (hash na auditoria), nunca na auditoria nem no prompt. */
   rejected: string[];
+  /**
+   * M7.5.60: nomes acusados só porque a leitura por palavra achou que são acomodação, quando `text_unit_unverified` não
+   * tem nenhum outro motivo. Vazio ⇒ nada a reler. Mesma regra de memória de `rejected`.
+   */
+  suspects: { form: string; offer: boolean }[];
 }
 
 const emptySummary = (): UnitCheckSummary => ({
@@ -1265,7 +1275,9 @@ export function checkUnitMentions(
   const summary = emptySummary();
   const blocks: UnitBlock[] = [];
   const rejected: string[] = [];
-  if (!reg || !text || !text.trim()) return { blocks, summary, rejected };
+  const suspects: UnitCheckResult["suspects"] = [];
+  let unproven = false;
+  if (!reg || !text || !text.trim()) return { blocks, summary, rejected, suspects };
   const add = (b: UnitBlock, form: string) => {
     if (!blocks.includes(b)) blocks.push(b);
     if (!rejected.includes(form)) rejected.push(form);
@@ -1305,16 +1317,31 @@ export function checkUnitMentions(
     }
     if (r.status === "ambiguous") {
       summary.ambiguous += 1;
+      // todas as que casam são unidades reais desta conta: citar pode; oferecer exige saber qual
+      if (!m.offer) {
+        summary.verified += 1;
+        continue;
+      }
       summary.unverified += 1;
+      unproven = true;
       add("text_unit_unverified", m.form);
       continue;
     }
     if (r.status === "none") {
-      if (!m.offer && inHistory(m, reg)) {
+      if (!m.offer && writtenIn(m, reg.historyTexts)) {
         summary.historical += 1;
         continue;
       }
+      if (!m.offer && writtenIn(m, reg.sourceTexts ?? [])) {
+        summary.verified += 1;
+        continue;
+      }
       summary.unverified += 1;
+      // número de unidade que não está em fonte nenhuma e oferta de hospedagem são fato; nome próprio pode ser de
+      // outra coisa (passeio, restaurante, prédio), e isso quem sabe é a IA
+      if (m.kind !== "designation" && (!m.offer || m.loose))
+        suspects.push({ form: m.form, offer: m.offer });
+      else unproven = true;
       add("text_unit_unverified", m.form);
       continue;
     }
@@ -1342,7 +1369,7 @@ export function checkUnitMentions(
       add("text_unit_link_mismatch", l.form);
     }
   }
-  return { blocks, summary, rejected };
+  return { blocks, summary, rejected, suspects: unproven ? [] : suspects };
 }
 
 /**
