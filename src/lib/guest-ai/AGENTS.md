@@ -675,6 +675,13 @@ Testes: `__tests__/m7524-contexto-inteiro.test.ts`; mutantes em `tools/m7524e2-m
 - O bloco do histórico declara o corte como fato (`anteriores_omitidas="N"` e, se for o caso, `antigas_preservadas_por_caso="N"`), sem instrução nova no roteiro.
 - Rastro: `contexto_enxuto:carregadas=…;enviadas=…;retiradas=…;sem=…;caracteres=…` em `blocked_detail`, também quando houve resposta. Sem prompt montado, `enviadas=0`. Sem essa marca, o contexto inteiro coube. O teto de 200 mil caracteres só se revê com esse dado.
 
+## Roteiro em versão única (26/12/2026)
+- `system.2026-12-26.9` e `persona.2026-12-26.3` reúnem num texto só M7.5.11, M7.5.12, M7.5.15 (princípio), M7.5.16, M7.1-N2, o tom da M7.5.24, o princípio da M7.5.25 e o da CREDS-01. Um assunto, uma redação: mudança futura edita o parágrafo do assunto, não acrescenta outro.
+- São princípios de interpretação pelo contexto. Não viram lista de palavras, gatilho nem trava em código. Nenhuma regra de negócio, senha, horário ou valor mudou.
+- Desculpa (titular, 24/12): em problema que está com a equipe, a IA acolhe sem desculpa, culpa nem responsabilidade; a desculpa por falha material que ela mesma conduz continua (01/12).
+- Fora daqui: os textos fixos da resposta após decisão da equipe (M7.5.15, PR próprio), o rótulo do cadeado e do portão na entrega da senha (código, UX-5), e a lista e a releitura do silêncio (`ack-silence.ts`), que só saem depois de medidas.
+- Voltar atrás = reverter o commit (só texto; sem migration e sem chave). `roteiro-versao-unica.test.ts` prova que o texto chega, não que o modelo conduz bem.
+
 ## Gentileza em todas as falas, sem recitar regra (26/12/2026, titular)
 Testes: `__tests__/gentileza-sem-regulamento.test.ts`.
 - Caso do Studio 101: a hóspede perguntou se dava para adiantar a entrada e recebeu "o nosso horário oficial de entrada é a partir das 15h". O modelo copiava o vocabulário do roteiro ("vale o horário oficial", "a saída precisa ser pontual"), então a rigidez saiu do roteiro.
