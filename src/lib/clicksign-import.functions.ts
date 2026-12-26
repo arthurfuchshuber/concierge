@@ -68,6 +68,15 @@ export const runImportClicksignStakeholders = createServerOnlyFn(async (data: Re
 
       if (d.action === "link") {
         if (!d.targetId || !d.targetType) continue;
+        // O cadastro escolhido precisa ser desta conta: o vínculo abaixo é gravado com a chave de serviço.
+        const { data: target, error: targetErr } = await supabase
+          .from(d.targetType === "provider" ? "service_providers" : "property_owners")
+          .select("id")
+          .eq("id", d.targetId)
+          .eq("account_owner_id", userId)
+          .maybeSingle();
+        if (targetErr) throw new Error(targetErr.message);
+        if (!target) throw new Error("Acesso negado: recurso não pertence à sua conta.");
         type = d.targetType;
         id = d.targetId;
         linked++;

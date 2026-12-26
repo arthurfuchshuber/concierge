@@ -42,3 +42,15 @@ export function uniqueLiveReservationId(
   );
   return live.length === 1 ? (live[0]!.id as string) : null;
 }
+
+// CHECK-IN JÁ CONFIRMADO (26/12/2026, achado de segurança): "Não compareceu" nunca sobrescreve um check-in concluído.
+// Sem isso, um clique tirava o acesso ao guia e aos códigos de um hóspede que já está no imóvel. Para corrigir um
+// check-in dado por engano, primeiro se desfaz o check-in (ação de gestão) e só então se marca o não comparecimento.
+export const MSG_NO_SHOW_AFTER_CHECKIN =
+  "O check-in desta estadia já foi confirmado. Desfaça o check-in antes de marcar “Não compareceu”.";
+
+export function checkinAlreadyConfirmed(
+  row: { status?: string | null; done_at?: string | null } | null | undefined,
+): boolean {
+  return !!row && (row.status === "done" || !!row.done_at);
+}

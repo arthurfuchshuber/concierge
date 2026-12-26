@@ -6,6 +6,8 @@ import {
   NO_SHOW_PAIR_PROBE,
   NO_SHOW_PAIR_STATUSES,
   uniqueLiveReservationId,
+  MSG_NO_SHOW_AFTER_CHECKIN,
+  checkinAlreadyConfirmed,
 } from "@/lib/no-show-pairing";
 import { noShowBlocksCheckin } from "@/lib/no-show-block";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
@@ -2443,6 +2445,17 @@ export const runMarkNoShow = createServerOnlyFn(async (data: ReturnType<typeof p
         if (error && error.code !== "23505") throw new Error(error.message);
       }
       return { ok: true };
+    }
+
+    // Check-in já confirmado nunca vira "Não compareceu" (o hóspede perderia o guia e os códigos estando no imóvel).
+    {
+      const { data: confirmed, error: confirmedErr } = await context.supabase
+        .from("guest_arrival_status")
+        .select("status, done_at")
+        .eq("kind", "checkin")
+        .or(keys.join(","));
+      if (confirmedErr) throw new Error(confirmedErr.message);
+      if ((confirmed ?? []).some((r) => checkinAlreadyConfirmed(r as never))) throw new Error(MSG_NO_SHOW_AFTER_CHECKIN);
     }
 
     const nowIso = new Date().toISOString();
