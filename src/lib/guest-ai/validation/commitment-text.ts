@@ -395,9 +395,13 @@ const STEMS = "liber|confirm|autoriz|aprov|aprob|garant|reserv|alter|mud|troc|ca
 const ACTION = new RegExp(`\\b((${STEMS})\\w*|guarante\\w*|book\\w*|chang\\w*|extend\\w*|arrang\\w*|send\\w*|sent|notif\\w*|forward\\w*|escalat\\w*|contact\\w*|fix\\w*|grant\\w*|offer\\w*|refund\\w*|schedul\\w*|release\\w*|approv\\w*|authoriz\\w*|confirm\\w*|ped\\w*|otorg\\w*)\\b`);
 /** 1ª pessoa no passado/presente de verbos operacionais ("liberei", "confirmamos", "i've sent", "he enviado"). */
 const FIRST_PERSON_DONE = new RegExp(`\\b((${STEMS}|resolv|fi[zc]|consegu)\\w*(ei|amos|emos|imos|i)\\b|consegui|i have|i've|we have|we've|he (liberado|confirmado|enviado|avisado|resuelto)|hemos)\\b`);
-/** "avisamos" com outro destinatário: determinante e substantivo logo depois do verbo, ou "e" + destinatário depois do hóspede. */
-const NOTICE = /\bavisamos\b/;
-const OTHER_RECIPIENT = /\bavisamos (?:.*\be )?(?:tambem )?(?:aos?|as?|os?|uns|umas?|noss[oa]s?|seus?|suas?) (?!voces?\b)[a-z]/;
+/**
+ * Recado ao próprio hóspede: ou ele é dito ("te avisamos", "avisamos você") e o resto é livre, ou ninguém é dito e depois do
+ * verbo a oração acaba ou diz por onde e quando. Um nome ali é outro destinatário.
+ */
+const GUEST_NOTICE = /\b(?:(?:te|lhe) avisamos|avisamos voces?|avisamos(?=$| (?:por|aqui|assim|quando|logo|antes|com|o quanto|no (?:chat|mesmo)|na hora|a (?:qualquer|tempo))\b))\b/;
+/** "avisamos você e Carlos": "e" logo depois do recado traz mais um destinatário. */
+const ALSO_NOTIFIED = /\bavisamos(?: (?:voces?|por|pelo|no|aqui|mesmo|chat))* e (?!voces?\b)/;
 const RELAY = /\b(avis\w*|notif\w*|acion\w*|repass\w*|encaminh\w*|forward\w*|escalat\w*|contat\w*|contact\w*|ped\w* (a|para|a la) (equipe|anfitri\w*|equipo)|falar com|chamar|let (the )?(team|host) know|tell (the )?(team|host)|avisar al|contactar)\b/;
 const ASK_TEAM_TO_EVALUATE = /\b(avali\w*|verific\w*|consult\w*|ver se|check (with|if|whether)|evaluat\w*|review|revis\w*)\b/;
 
@@ -582,7 +586,7 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
     // "Se surgir a possibilidade, avisamos por aqui": "avisamos" é presente e passado, e depois de uma condição na mesma
     // frase a ação ainda não aconteceu. Outro destinatário, "já" ou outra ação concluída na oração: segue ação concluída.
     const before = i > 0 && sentences[i] === sentences[i - 1] ? clauses[i - 1]! : null;
-    const afterCondition = before !== null && has(before, hedgeRe) && !has(before, negRe) && NOTICE.test(c) && !/\bja\b/.test(c) && !OTHER_RECIPIENT.test(c) && !has(c.replace(NOTICE, " "), FIRST_PERSON_DONE);
+    const afterCondition = before !== null && has(before, hedgeRe) && !has(before, negRe) && GUEST_NOTICE.test(c) && !/\bja\b/.test(c) && !ALSO_NOTIFIED.test(c) && !has(c.replace(GUEST_NOTICE, " "), FIRST_PERSON_DONE);
     if (!objectHit && firstDone && action && !afterCondition) found.add("action_completed");
 
     for (const kind of found) push(kind, done && !promise ? "completed" : "promise");

@@ -700,11 +700,16 @@ describe("o texto do retorno e o roteiro", () => {
       "Se surgir a possibilidade, avisamos você assim que possível.",
       "Se surgir a possibilidade, avisamos você na hora.",
       "Se surgir a possibilidade, te avisamos no mesmo instante.",
+      "Se surgir a possibilidade de entrar antes, avisamos.",
+      "Se surgir a possibilidade de entrar antes, avisamos assim que possível.",
+      "Se surgir a possibilidade de entrar antes, avisamos a qualquer momento.",
+      "Se surgir a possibilidade de entrar antes, avisamos a tempo.",
+      "Se surgir a possibilidade, avisamos você assim que a limpeza terminar e a casa estiver pronta.",
       "Surgindo a possibilidade de entrar antes, a gente avisa por aqui.",
       "If it becomes possible, we'll let you know here.",
     ])
       expect(blocks(ok), ok).toEqual([]);
-    for (const bad of ["Pode entrar às 13h, está liberado.", "Se quiser, já avisei a portaria.", "Se surgir a possibilidade, avisamos o porteiro.", "Se surgir a possibilidade, avisamos nossa equipe.", "Se surgir a possibilidade, avisamos você e o porteiro.", "Se surgir a possibilidade, avisamos você e providenciamos tudo.", "Se surgir a possibilidade, já avisamos você.", "Se precisar, liberamos sua entrada antecipada às 13h.", "Fique tranquila, avisamos o porteiro.", "Não se preocupe, avisamos o porteiro."]) expect(blocks(bad), bad).not.toEqual([]);
+    for (const bad of ["Pode entrar às 13h, está liberado.", "Se quiser, já avisei a portaria.", "Se surgir a possibilidade, avisamos o porteiro.", "Se surgir a possibilidade, avisamos nossa equipe.", "Se surgir a possibilidade, avisamos Carlos.", "Se surgir a possibilidade, avisamos na portaria.", "Se surgir a possibilidade, avisamos você e Carlos.", "Se surgir a possibilidade, avisamos por aqui e Carlos também.", "Se surgir a possibilidade, avisamos você e o porteiro.", "Se surgir a possibilidade, avisamos você e providenciamos tudo.", "Se surgir a possibilidade, já avisamos você.", "Se precisar, liberamos sua entrada antecipada às 13h.", "Fique tranquila, avisamos o porteiro.", "Não se preocupe, avisamos o porteiro."]) expect(blocks(bad), bad).not.toEqual([]);
   });
   it("pedido exploratório vai à equipe; perguntar só o horário, não", () => {
     const p = buildSystemPrompt("airbnb");

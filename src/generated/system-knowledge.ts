@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T23:30:12.150Z";
+export const GENERATED_AT = "2026-12-26T23:33:27.765Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4153,6 +4153,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/generate.server.ts",
     "audience": [],
     "content_hash": "de108e268240036cb96193f8be5b52b8"
+  },
+  {
+    "doc_key": "rule:GUEST_NOTICE",
+    "kind": "rule",
+    "title": "Regra — GUEST_NOTICE",
+    "content": "Recado ao próprio hóspede: ou ele é dito (\"te avisamos\", \"avisamos você\") e o resto é livre, ou ninguém é dito e depois do\nverbo a oração acaba ou diz por onde e quando. Um nome ali é outro destinatário.",
+    "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
+    "audience": [],
+    "content_hash": "6be0f355b77f9ef30df099f70aafd447"
   },
   {
     "doc_key": "rule:GUEST_PROFILE_ANCHOR_COLUMNS",
