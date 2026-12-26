@@ -624,6 +624,11 @@
   "destino": "fica",
   "motivo": "organiza dado do anúncio e do endereço; não julga conversa (evolução com a M7.5.51)"
  },
+ "guest-ai/property-complex.ts#blockOf": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "formato do endereço cadastrado (bloco ou torre); não lê conversa"
+ },
  "guest-ai/quality/reply-quality.ts#RULES": {
   "palavras": 96,
   "destino": "fica",
@@ -633,6 +638,36 @@
   "palavras": 53,
   "destino": "fica",
   "motivo": "só relatório; não decide resposta"
+ },
+ "guest-ai/same-place.ts#PERSONAL": {
+  "palavras": 3,
+  "destino": "fica",
+  "motivo": "lê campo do cadastro da outra unidade (não a conversa) para que regra, preço, acesso e dado pessoal dela não passem para esta"
+ },
+ "guest-ai/same-place.ts#PRICE": {
+  "palavras": 4,
+  "destino": "fica",
+  "motivo": "lê campo do cadastro da outra unidade (não a conversa) para que regra, preço, acesso e dado pessoal dela não passem para esta"
+ },
+ "guest-ai/same-place.ts#RESERVED_HEADING": {
+  "palavras": 9,
+  "destino": "fica",
+  "motivo": "lê campo do cadastro da outra unidade (não a conversa) para que regra, preço, acesso e dado pessoal dela não passem para esta"
+ },
+ "guest-ai/same-place.ts#RULE_KEYS": {
+  "palavras": 16,
+  "destino": "fica",
+  "motivo": "lê campo do cadastro da outra unidade (não a conversa) para que regra, preço, acesso e dado pessoal dela não passem para esta"
+ },
+ "guest-ai/same-place.ts#STRUCTURE_LINE": {
+  "palavras": 6,
+  "destino": "fica",
+  "motivo": "lê campo do cadastro da outra unidade (não a conversa) para que regra, preço, acesso e dado pessoal dela não passem para esta"
+ },
+ "guest-ai/same-place.ts#fieldOf": {
+  "palavras": 2,
+  "destino": "fica",
+  "motivo": "lê campo do cadastro da outra unidade (não a conversa) para que regra, preço, acesso e dado pessoal dela não passem para esta"
  },
  "guest-ai/secret-scrub.ts#ACCESS_WORDS": {
   "palavras": 3,
