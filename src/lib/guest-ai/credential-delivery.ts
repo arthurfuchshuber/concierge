@@ -81,6 +81,16 @@ function requestOf(reply: string, guestText: string, labels: readonly string[]):
   return { access: true, wifi: false, scope: "", sentence };
 }
 
+/** A frase nomeia esta credencial? O PIN não tem outro nome além do próprio. */
+const names = (label: string, sentence: string): boolean => (label === "PIN" ? wordsOf(sentence).includes("pin") : citesLabel(label, sentence));
+
+/** Há mais de uma credencial de acesso para entregar e a frase do marcador não diz qual é? (nomes, sem valor) */
+export function accessUnnamed(reply: string, labels: { access: readonly string[]; others: readonly string[] } | undefined): boolean {
+  if (!labels || labels.access.length < 2 || !hasCredentialMarker(reply)) return false;
+  const want = requestOf(reply.replace(MARKER_ANY, CREDENTIAL_MARKER), "", labels.others);
+  return want.access && !labels.access.some((l) => names(l, want.sentence));
+}
+
 /** Tipos que o marcador único pede, pela mesma escolha da entrega (`credentialEntries`). Sem marcador ⇒ nenhum. */
 export function markerRequest(reply: string, guestText: string): Array<"access" | "wifi"> {
   if (!hasCredentialMarker(reply)) return [];
@@ -127,7 +137,7 @@ export function credentialEntries(
     } else if (citesLabel(x.label, want.scope)) others.push(item);
   }
   // a frase da IA diz de qual entrada é o valor, e todo ponto que ela cita está no cadastro ⇒ só o daquela entrada
-  const named = access.filter((x) => citesLabel(x.label, want.sentence));
+  const named = access.filter((x) => names(x.label, want.sentence));
   if (placesIn(want.sentence).every((w) => named.some((x) => citesLabel(x.label, w) || wordsOf(x.label).includes(w)))) {
     if (named.length > 0) access = named;
   }
@@ -181,7 +191,15 @@ export function applyCredentials(
 ): CredentialDelivery {
   if (!hasCredentialMarker(text)) return { text, delivered: false, fallback: false };
   const canonical = text.replace(MARKER_ANY, CREDENTIAL_MARKER);
-  return applyEntries(canonical, credentialEntries(creds, { reply: canonical, guestText: ctx.guestText }), ctx.surface);
+  return applyEntries(canonical, credentialEntries(creds, { reply: canonical, guestText: ctx.guestText }), alreadyBold(canonical) ? undefined : ctx.surface);
+}
+
+/** A IA já pôs o marcador entre asteriscos, na mesma linha? Então o valor não ganha destaque de novo. */
+function alreadyBold(text: string): boolean {
+  const at = text.indexOf(CREDENTIAL_MARKER);
+  const head = text.slice(text.lastIndexOf("\n", at) + 1, at);
+  const tail = text.slice(at + CREDENTIAL_MARKER.length).split("\n")[0]!;
+  return (head.match(/\*+/g) ?? []).length % 2 === 1 && tail.includes("*");
 }
 
 /** Valores para dentro de uma frase da IA: um só entra puro; vários dizem de onde é cada um. */

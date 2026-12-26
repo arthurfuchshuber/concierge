@@ -6,7 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { deliveryHoldMs, firstUnansweredAtMs, REPLY_MAX_HOLD_MS } from "@/lib/channex-messages.server";
 import { loadTeamPresence } from "@/lib/guest-ai-incidents/store.server";
 import { PERSONA } from "@/lib/assistant/persona";
-import { applyCredentials, credentialEntries } from "../credential-delivery";
+import { accessUnnamed, applyCredentials, credentialEntries } from "../credential-delivery";
+import { recordEntryAccessEvent } from "../entry-access-events.server";
+import { onlyConductBlocked } from "../validation/commitment-text";
 import { sanitizeArrivalInstruction } from "../data/arrival-instruction-sanitize";
 import { readArrivalInstructionsSanitized } from "../data/credentials.server";
 import { buildGuestContext, type BuilderDeps } from "../context/builder.server";
@@ -70,6 +72,47 @@ describe("quais credenciais entram: só as que o assunto pede", () => {
   });
 });
 
+describe("mais de uma credencial liberada: a IA diz o que cada uma abre", () => {
+  const L = { access: ["porta", "Cadeado-Cofre", "PIN"], others: ["Wi-Fi", "Alarme"] };
+  it("só acusa quando há mais de uma de acesso e a frase não nomeia nenhuma", () => {
+    expect(accessUnnamed(`Aqui está: ${M}`, L)).toBe(true);
+    expect(accessUnnamed(`O portão abre com ${M}.`, L)).toBe(true);
+    for (const t of [`A senha do cadeado é ${M}.`, `O PIN é ${M}.`, `A senha do Wi-Fi é ${M}.`, `O alarme desliga com ${M}.`, "Sem entrega."]) expect(accessUnnamed(t, L), t).toBe(false);
+    expect(accessUnnamed(`Aqui está: ${M}`, { access: ["porta"], others: [] })).toBe(false);
+    expect(accessUnnamed(`Aqui está: ${M}`, undefined)).toBe(false);
+  });
+  it("é condução: pede uma releitura e nunca recusa; a nota manda manter a entrega", () => {
+    expect(onlyConductBlocked(["text_credential_unnamed"])).toBe(true);
+    const prompt = buildSystemPrompt("airbnb" as never, undefined, { retryNote: "semantic_block text_credential_unnamed" });
+    expect(prompt).toMatch(/diga na frase do \[\[CREDENCIAIS\]\] o que ela abre/);
+    expect(prompt).toMatch(/mantenha a entrega e o marcador/);
+  });
+  it("o leitor devolve só nomes, e nenhum com cara de código", async () => {
+    const row = { lock_code: "5521", lock_label: "Porta 5521", gate_code: "0000", gate_label: "Cadeado-Cofre 02", pin_code: "77", access_mode: "public", wifi_password: "rede-teste" };
+    const extras = [{ field_key: "credencial_a", custom_label: "Portão dos fundos", value: "girassol" }, { field_key: "credencial_b", custom_label: "Alarme girassol", value: "girassol" }, { field_key: "credencial_c", custom_label: "Depósito A47", value: "99" }];
+    const db = { from: (t: string) => ({ select: () => ({ eq: () => (t === "properties" ? { maybeSingle: async () => ({ data: row, error: null }) } : { like: async () => ({ data: extras, error: null }) }) }) }) };
+    expect(await readArrivalInstructionsSanitized("p1", { db: db as never, env: {} })).toEqual({ status: "empty", labels: { access: ["porta", "Cadeado-Cofre 02", "Portão dos fundos"], others: ["Wi-Fi"] } });
+  });
+  it("marcador já em negrito não ganha destaque de novo", () => {
+    const wa = (t: string, surface: "whatsapp" | "guide_chat") => applyCredentials(t, ONE, { surface }).text;
+    expect(wa(`A senha do cadeado é *${M}*.`, "whatsapp")).toBe("A senha do cadeado é *0000*.");
+    expect(wa(`*A senha do cadeado é ${M}*`, "whatsapp")).toBe("*A senha do cadeado é 0000*");
+    expect(wa(`A senha do cadeado é **${M}**.`, "guide_chat")).toBe("A senha do cadeado é **0000**.");
+    expect(wa(`*Cadeado*: a senha é ${M}.`, "whatsapp")).toBe("*Cadeado*: a senha é *0000*.");
+  });
+  it("o aviso interno leva só códigos e não se repete a cada turno", async () => {
+    const turn = { tenantId: "o1", propertyId: "p1", conversationId: "c1", messageId: "m1", surface: "airbnb" as const };
+    const saved: Array<{ id?: string }> = [];
+    const save = async (e: { id?: string }) => (saved.push(e), true);
+    await recordEntryAccessEvent({ turn, notice: "instruction_withheld", day: "2026-12-26" }, save);
+    await recordEntryAccessEvent({ turn: { ...turn, messageId: "m2" }, notice: "instruction_withheld", day: "2026-12-26" }, save);
+    await recordEntryAccessEvent({ turn, notice: "credential_unnamed", day: "2026-12-26" }, save);
+    expect(saved[0]!.id).toBe(saved[1]!.id);
+    expect(saved[2]!.id).not.toBe(saved[0]!.id);
+    await expect(recordEntryAccessEvent({ turn, notice: "credential_unnamed", day: "x" }, async () => { throw new Error("x"); })).resolves.toBeUndefined();
+  });
+});
+
 describe("instrução de entrada: a IA recebe, sem senha", () => {
   const REAL = "A senha precisa estar perfeitamente alinhada ao centro da linha de referência do cadeado-cofre.\nApós inserir a combinação, puxe a alavanca preta para baixo e a tampa para frente.";
   it("frase que só menciona a senha passa; a que pode dizê-la fica de fora e o resto segue", () => {
@@ -81,14 +124,6 @@ describe("instrução de entrada: a IA recebe, sem senha", () => {
   it("algarismo suspeito em qualquer frase restante retém tudo", () => {
     expect(sanitizeArrivalInstruction(`${REAL}\nDepois tecle 8842.`, ["0000"]).status).toBe("withheld");
   });
-  it("o aviso interno identifica o imóvel e nunca o conteúdo", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const db = { from: (t: string) => ({ select: () => ({ eq: () => (t === "properties" ? { maybeSingle: async () => ({ data: { gate_code: "0000", gate_instructions: "Digite a senha girassol e gire.\nO portão fica à direita." }, error: null }) } : { like: async () => ({ data: [], error: null }) }) }) }) };
-    expect(await readArrivalInstructionsSanitized("p1", { db: db as never, env: {} })).toMatchObject({ status: "ok", partial: true });
-    const said = JSON.stringify(warn.mock.calls);
-    expect(said).toContain("p1");
-    expect(said).not.toMatch(/girassol|0000/);
-  });
   it("só é lida com a D9 liberada neste turno, e entra no contexto sem nenhum valor", async () => {
     const ask = (now: string) => {
       const read = vi.fn(async () => ({ status: "ok" as const, lock: null, gate: "Puxe a alavanca." }));
@@ -98,6 +133,9 @@ describe("instrução de entrada: a IA recebe, sem senha", () => {
     const open = await ask(T.inStay);
     expect(open.c.access.entryInstruction).toEqual({ text: "Puxe a alavanca.", partial: false });
     expect(JSON.stringify(open.c)).not.toContain(SECRETS.lock);
+    const held = await buildGuestContext({ surface: "guide_chat", conversationId: IDS.conv1, messageId: IDS.msg1 }, { db: makeDb(), now: () => new Date(T.inStay), credentials: "skip", fetchEntryInstruction: async () => ({ status: "withheld", reason: "unknown_code", labels: { access: ["porta"], others: [] } }) });
+    expect(held.access.entryInstruction).toEqual({ unavailable: "withheld" });
+    expect(held.access.releasedLabels).toEqual({ access: ["porta"], others: [] });
     const closed = await ask(T.beforeWindow);
     expect(closed.read).not.toHaveBeenCalled();
     expect(closed.c.access.entryInstruction).toBeUndefined();
@@ -123,23 +161,45 @@ describe("texto e foto em sequência: uma resposta só", () => {
     for (const k of ["select", "eq", "order"]) q[k] = () => q;
     q["limit"] = async () => ({ data: rows });
     expect(await firstUnansweredAtMs({ from: () => q }, "c1", "2026-12-26T17:59:28Z")).toBe(at);
-    expect(await firstUnansweredAtMs({ from: () => { throw new Error("x"); } }, "c1", "2026-12-26T17:59:01Z")).toBe(at);
+    // leitura que falha, com exceção ou com o erro devolvido pelo banco: nenhuma espera a mais
+    q["limit"] = async () => ({ data: null, error: { message: "x" } });
+    for (const db of [{ from: () => q }, { from: () => { throw new Error("x"); } }]) {
+      const first = await firstUnansweredAtMs(db, "c1", "2026-12-26T17:59:01Z");
+      expect(first).toBeNaN();
+      expect(deliveryHoldMs({ graceMs: 4_000, guestAtMs: first, nowMs: at + 5_000, waits: true })).toBe(4_000);
+    }
   });
 });
 
 describe("o aviso de que a equipe volta não se repete", () => {
-  it("conta também a resposta que levou o assunto à equipe, só para o caso que ela abriu", async () => {
-    const turn = { conversation_id: "c1", trigger_message_id: "m1", handoff_needed: true, intents: ["problem_report"], outcome_code: "team_relay_said", created_at: "2026-12-26T17:59:25Z" };
+  const guest = { id: "m1", conversation_id: "c1", role: "user", created_at: "2026-12-26T17:59:01Z" };
+  const ai = { id: "a1", conversation_id: "c1", role: "assistant", sender_type: "ai", created_at: "2026-12-26T17:59:31Z" };
+  const next = { id: "m2", conversation_id: "c1", role: "user", created_at: "2026-12-26T17:59:28Z" };
+  const team = async (talk: object[], code: string, caseId = "x", origins = ["m1"]) => {
+    const turn = { conversation_id: "c1", trigger_message_id: "m1", handoff_needed: true, intents: ["problem_report"], outcome_code: code, created_at: "2026-12-26T17:59:25Z" };
     const from = (t: string) => {
       const q: Record<string, unknown> = {};
-      for (const k of ["select", "in", "eq", "gte", "order"]) q[k] = () => q;
-      q["limit"] = async () => ({ data: t === "guest_ai_turns" ? [turn] : [], error: null });
+      let human = false;
+      for (const k of ["select", "in", "gte", "order"]) q[k] = () => q;
+      q["eq"] = (_c: string, v: unknown) => ((human ||= v === "human"), q);
+      q["limit"] = async () => ({ data: t === "guest_ai_turns" ? [turn] : human ? [] : talk, error: null });
       return q;
     };
-    const p = await loadTeamPresence({ from } as never, ["c1"], []);
-    expect(p.ackUsed("x", ["m1"])).toBe(true);
-    expect(p.ackUsed("y", ["m2"])).toBe(false);
-    expect(p.ackUsed("y")).toBe(false);
+    return (await loadTeamPresence({ from } as never, ["c1"], [])).ackUsed(caseId, origins);
+  };
+  it("resposta entregue que levou o assunto à equipe conta, só para o caso que ela abriu", async () => {
+    expect(await team([guest, ai], "team_relay_said")).toBe(true);
+    expect(await team([guest, ai], "team_relay_said", "y", ["m2"])).toBe(false);
+    expect(await team([guest, ai], "team_relay_said", "y", [])).toBe(false);
+  });
+  it("resposta descartada na espera, ou sem prova de envio, não conta; vale também para o aviso do assunto", async () => {
+    for (const code of ["team_relay_said", "team_topic_ack", "team_topic_ack_x"]) {
+      expect(await team([guest, ai], code), code).toBe(true);
+      expect(await team([guest, next, ai], code), code).toBe(false);
+      expect(await team([guest], code), code).toBe(false);
+      expect(await team([], code), code).toBe(false);
+      expect(await team([guest, { ...ai, sender_type: "human" }], code), code).toBe(false);
+    }
   });
 });
 

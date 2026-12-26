@@ -117,7 +117,7 @@ describe("leitor higienizado (credentials.server)", () => {
   it("um dos dois textos ambíguo ⇒ retém os dois (sem meia entrega); sem texto ⇒ empty", async () => {
     const row = { ...ROW, gate_instructions: "A senha do portão é sete três nove um." };
     expect((await readArrivalInstructionsSanitized("p1", { db: fakeDb(row) as never, env: on })).status).toBe("withheld");
-    expect(await readArrivalInstructionsSanitized("p1", { db: fakeDb({ ...ROW, lock_instructions: null, gate_instructions: null }) as never, env: on })).toEqual({ status: "empty" });
+    expect(await readArrivalInstructionsSanitized("p1", { db: fakeDb({ ...ROW, lock_instructions: null, gate_instructions: null }) as never, env: on })).toMatchObject({ status: "empty" });
   });
 });
 

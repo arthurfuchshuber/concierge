@@ -69,6 +69,9 @@ import {
 } from "@/lib/guest-ai/data/conversation-ownership.server";
 import { deriveHumanOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { commitmentKindsOf } from "@/lib/guest-ai/orchestrator/contracts";
+import { accessUnnamed, hasCredentialMarker } from "@/lib/guest-ai/credential-delivery";
+import type { GuestContext } from "@/lib/guest-ai/types";
+import { recordEntryAccessEvent, type EntryAccessEventInput, type EntryAccessNotice } from "@/lib/guest-ai/entry-access-events.server";
 import { isTeamTopicHold, TEAM_RELAY_SAID_CODE, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
@@ -210,6 +213,8 @@ export interface TurnGenerateDeps {
   deferredMaintenance?: (input: DeferredMaintenanceRunInput) => Promise<unknown>;
   /** M7.5.2: pendência "cadastrar o código de acesso" antes da chegada. Padrão: `runAccessSetupPending`. */
   accessSetup?: (input: AccessSetupRunInput) => Promise<unknown>;
+  /** M7.5.62: aviso interno sobre a instrução de entrada ou a entrega sem nome. Padrão: `recordEntryAccessEvent`. */
+  entryAccessEvent?: (input: EntryAccessEventInput) => Promise<unknown>;
   /**
    * Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).
    * Roda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.
@@ -503,6 +508,13 @@ export function correctiveRetryNote(reasons: readonly string[], last: boolean): 
   }
   if (!body) body = (reasons[0] ?? "").slice(0, room);
   return `${body}${tail}`;
+}
+
+type GuestAccess = GuestContext["access"];
+
+/** A resposta leva a entrega da credencial (marcador no texto)? */
+export function carriesCredential(o: ChainOutcome): boolean {
+  return o.kind === "reply" && hasCredentialMarker(o.text);
 }
 
 /** Motivo de uma nova tentativa (códigos fechados). O silêncio é decisão legítima e não é refeito. */
@@ -1193,6 +1205,8 @@ export async function generateGuestAiTurn(
     };
     let credentialCatalogOk = false;
     let teamContextUnavailable = false;
+    let guestAccess: GuestAccess | null = null;
+    let hasCatalog = false;
     let generator = makeGenerator();
     const chainDeps: ChainDeps = {
       loadContext: async (t, sg) => {
@@ -1200,6 +1214,8 @@ export async function generateGuestAiTurn(
         const ctx = returned.length ? { ...loaded, guest: { ...loaded.guest, credentialsReturned: returned } } : loaded;
         reservationLinked = !!ctx.guest.stay;
         credentialCatalogOk = ctx.guest.credentialCatalog?.status === "ok";
+        guestAccess = ctx.guest.access ?? null;
+        hasCatalog = ctx.guest.credentialCatalog !== undefined;
         stayPhase = ctx.guest.phase;
         stayMoment = bookingMoment({
           phase: ctx.guest.phase,
@@ -1353,6 +1369,7 @@ export async function generateGuestAiTurn(
     const conductReserve = outcome.kind === "refused" ? (outcome.conductReserve ?? null) : null;
     const reserveTelemetry = conductReserve ? generator.telemetry() : null;
     let reserveNote: string | null = null;
+    const askedToName = conductReserve !== null && carriesCredential(conductReserve) && (retryReason(outcome) ?? "").includes("text_credential_unnamed");
     const seen: string[] = [];
     const reviewed: Suspicion[] = outcome.kind === "refused" ? [...(outcome.suspicions ?? [])] : [];
     for (let i = 0; i < MAX_CORRECTIVE_RETRIES; i++) {
@@ -1376,6 +1393,13 @@ export async function generateGuestAiTurn(
       await noteUnits(next);
       noteCollisions(next);
       noteStages(next, chainRuns);
+      // M7.5.62: a releitura era só para nomear a credencial. Voltou sem a entrega ⇒ vale a reserva: a redação nunca
+      // deixa o hóspede sem a senha. Mensagem nova e situação que mudou seguem as regras de baixo.
+      if (conductReserve && askedToName && next.kind !== "refused" && next.kind !== "technical_error" && !carriesCredential(next)) {
+        outcome = conductReserve;
+        reserveNote = "conducao_reserva:sem_credencial";
+        break;
+      }
       if (conductReserve && rereadFailed(next)) {
         // mensagem mais nova do hóspede: quem responde é o turno dela
         const superseded = generator.telemetry().blockCode === "superseded";
@@ -1662,6 +1686,18 @@ export async function generateGuestAiTurn(
       }
     } else {
       await runReaderFallback();
+    }
+    // M7.5.62: instrução retida (o cadastro mistura a senha no texto) ou credencial que saiu sem dizer o que abre
+    const entryAccessEvent = deps.entryAccessEvent ?? (deps.ops ? null : (i: EntryAccessEventInput) => recordEntryAccessEvent(i));
+    const released = guestAccess as GuestAccess | null;
+    if (entryAccessEvent && released) {
+      const instruction = released.entryInstruction;
+      const notices: EntryAccessNotice[] = [];
+      if (instruction && "unavailable" in instruction && instruction.unavailable === "withheld") notices.push("instruction_withheld");
+      if (instruction && "partial" in instruction && instruction.partial) notices.push("instruction_partial");
+      if (!hasCatalog && outcome.kind === "reply" && accessUnnamed(outcome.text, released.releasedLabels)) notices.push("credential_unnamed");
+      const day = new Date(now()).toISOString().slice(0, 10);
+      await Promise.all(notices.map((notice) => entryAccessEvent({ turn, notice, day }))).catch(() => {});
     }
     // M7.5.2: entrada autônoma sem código cadastrado a até 24 h do check-in ⇒ pendência à equipe (sem handoff),
     // com ou sem decisão do modelo (depende só do contexto do turno).
