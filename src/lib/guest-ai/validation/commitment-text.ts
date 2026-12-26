@@ -395,6 +395,8 @@ const STEMS = "liber|confirm|autoriz|aprov|aprob|garant|reserv|alter|mud|troc|ca
 const ACTION = new RegExp(`\\b((${STEMS})\\w*|guarante\\w*|book\\w*|chang\\w*|extend\\w*|arrang\\w*|send\\w*|sent|notif\\w*|forward\\w*|escalat\\w*|contact\\w*|fix\\w*|grant\\w*|offer\\w*|refund\\w*|schedul\\w*|release\\w*|approv\\w*|authoriz\\w*|confirm\\w*|ped\\w*|otorg\\w*)\\b`);
 /** 1ª pessoa no passado/presente de verbos operacionais ("liberei", "confirmamos", "i've sent", "he enviado"). */
 const FIRST_PERSON_DONE = new RegExp(`\\b((${STEMS}|resolv|fi[zc]|consegu)\\w*(ei|amos|emos|imos|i)\\b|consegui|i have|i've|we have|we've|he (liberado|confirmado|enviado|avisado|resuelto)|hemos)\\b`);
+/** A oração inteira é só o recado ao próprio hóspede; qualquer palavra a mais (outro destinatário, "já") a tira daqui. */
+const GUEST_NOTICE = /^(?:te |lhe )?avisamos(?: (?:voces?|por|pelo|no|aqui|mesmo|chat))*$/;
 const RELAY = /\b(avis\w*|notif\w*|acion\w*|repass\w*|encaminh\w*|forward\w*|escalat\w*|contat\w*|contact\w*|ped\w* (a|para|a la) (equipe|anfitri\w*|equipo)|falar com|chamar|let (the )?(team|host) know|tell (the )?(team|host)|avisar al|contactar)\b/;
 const ASK_TEAM_TO_EVALUATE = /\b(avali\w*|verific\w*|consult\w*|ver se|check (with|if|whether)|evaluat\w*|review|revis\w*)\b/;
 
@@ -577,9 +579,9 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
     }
     // 4) Execução concluída em 1ª pessoa sem objeto reconhecido ("já providenciei", "i've sent it").
     // "Se surgir a possibilidade, avisamos por aqui": "avisamos" é presente e passado, e depois de uma condição na mesma
-    // frase a ação ainda não aconteceu. Ação com objeto de autoridade não passa por aqui.
+    // frase a ação ainda não aconteceu. Só para o recado ao próprio hóspede: com outro destinatário, segue ação concluída.
     const before = i > 0 && sentences[i] === sentences[i - 1] ? clauses[i - 1]! : null;
-    const afterCondition = before !== null && has(before, hedgeRe) && !has(before, negRe) && !!FIRST_PERSON_DONE.exec(c)?.[0].endsWith("mos") && !/\bja\b/.test(c);
+    const afterCondition = before !== null && has(before, hedgeRe) && !has(before, negRe) && GUEST_NOTICE.test(c);
     if (!objectHit && firstDone && action && !afterCondition) found.add("action_completed");
 
     for (const kind of found) push(kind, done && !promise ? "completed" : "promise");

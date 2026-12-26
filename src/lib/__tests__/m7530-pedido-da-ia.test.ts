@@ -257,6 +257,14 @@ describe("horário no cartão: só com UM valor escrito", () => {
     expect(buildDecisionQuestion({ ...base, kind: "late_checkout" })).toContain(
       "Há entrada no mesmo dia.",
     );
+    // calendário ilegível: a dúvida vai escrita no cartão, inteira, e nunca parece dia livre
+    const blind = { ...base, sameDayArrival: null, sameDayDeparture: null };
+    const text = (kind: "late_checkout" | "early_checkin" | "operational_concession", both = false) =>
+      buildDecisionQuestion({ ...blind, kind, both });
+    expect(text("late_checkout")).toContain("**Não foi possível confirmar se há entrada no mesmo dia.**");
+    expect(text("early_checkin")).toContain("**Não foi possível confirmar se há saída no mesmo dia.**");
+    expect(text("operational_concession", true)).toContain("**Não confirmado se há saída no dia da entrada.**");
+    expect(text("operational_concession", true)).toContain("**Não confirmado se há entrada no dia da saída.**");
   });
 });
 

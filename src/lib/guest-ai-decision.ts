@@ -197,9 +197,9 @@ export interface QuestionInput {
   time: string | null;
   officialCheckout: string | null;
   officialCheckin: string | null;
-  /** `true`/`false` quando se sabe se há entrada no mesmo dia da saída; `null` = desconhecido. */
+  /** `true`/`false` quando se sabe se há entrada no mesmo dia da saída; `null` = desconhecido, e o cartão diz isso. */
   sameDayArrival: boolean | null;
-  /** `true`/`false` quando se sabe se outro hóspede sai no dia da entrada; `null`/ausente = desconhecido. */
+  /** `true`/`false` quando se sabe se outro hóspede sai no dia da entrada; `null`/ausente = desconhecido, e o cartão diz isso. */
   sameDayDeparture?: boolean | null;
   /** Pergunta interna do modelo (quando houver) e a mensagem do hóspede, só para concessões. */
   internalQuestion: string | null;
@@ -231,8 +231,8 @@ export function buildDecisionQuestion(q: QuestionInput): string {
       q.officialCheckout ? `saída ${b(formatHourFull(q.officialCheckout))}` : "",
     ].filter(Boolean).join(" e ");
     const notes = [
-      q.sameDayDeparture === true ? b("Há saída de outro hóspede no dia da entrada.") : "",
-      q.sameDayArrival === true ? b("Há entrada de outro hóspede no dia da saída.") : "",
+      q.sameDayDeparture === true ? b("Há saída de outro hóspede no dia da entrada.") : q.sameDayDeparture == null ? b("Não confirmado se há saída no dia da entrada.") : "",
+      q.sameDayArrival === true ? b("Há entrada de outro hóspede no dia da saída.") : q.sameDayArrival == null ? b("Não confirmado se há entrada no dia da saída.") : "",
     ].filter(Boolean).join(" ");
     s = `${who} pede para entrar mais cedo e sair mais tarde${official ? ` (oficial: ${official})` : ""}${said}.${notes ? ` ${notes}` : ""}`;
   } else if (q.kind === "operational_concession" && q.lateArrival) {
@@ -242,7 +242,7 @@ export function buildDecisionQuestion(q: QuestionInput): string {
   } else if (q.kind === "late_checkout") {
     const official = q.officialCheckout ? `oficial às ${b(formatHourFull(q.officialCheckout))}` : "";
     const turnover =
-      q.sameDayArrival === false ? ` ${b("Não há entrada no mesmo dia.")}` : q.sameDayArrival === true ? ` ${b("Há entrada no mesmo dia.")}` : "";
+      q.sameDayArrival === false ? ` ${b("Não há entrada no mesmo dia.")}` : q.sameDayArrival === true ? ` ${b("Há entrada no mesmo dia.")}` : ` ${b("Não foi possível confirmar se há entrada no mesmo dia.")}`;
     s = q.time
       ? `${who} pede saída ${at(q.time)}${official ? `, sendo o ${official}` : ""}.${turnover}`
       : `${who} pede para sair mais tarde${official ? ` (${official})` : ""}${said}.${turnover}`;
@@ -253,7 +253,7 @@ export function buildDecisionQuestion(q: QuestionInput): string {
         ? ` ${b("Há saída de outro hóspede no mesmo dia.")}`
         : q.sameDayDeparture === false
           ? ` ${b("Não há saída no mesmo dia.")}`
-          : "";
+          : ` ${b("Não foi possível confirmar se há saída no mesmo dia.")}`;
     s = q.time
       ? `${who} pede entrada ${at(q.time)}${official ? `, sendo o ${official}` : ""}.${turnover}`
       : `${who} pede para entrar mais cedo${official ? ` (${official})` : ""}${said}.${turnover}`;

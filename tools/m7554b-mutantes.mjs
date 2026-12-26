@@ -9,6 +9,7 @@ const SLOT = "src/lib/guest-ai/slot.server.ts";
 const FOLLOW = "src/lib/guest-ai-decision-followup.server.ts";
 const FACT = "src/lib/guest-ai-decision.ts";
 const TOPIC = "src/lib/guest-ai/policy/team-topic.ts";
+const TEXT = "src/lib/guest-ai/validation/commitment-text.ts";
 const REPLY = "src/lib/guest-ai-decision-reply.server.ts";
 const TEST = "src/lib/__tests__/m7554-decisao-da-equipe.test.ts";
 const M = [
@@ -71,6 +72,7 @@ const M = [
   [FACT, "horário depois do oficial abre pergunta", "if (asked && t === off) return none;", "if (asked) return none;"],
   [OPEN, "sem pergunta da IA, o oficial não barra", "!planB && !!proposal && SUBJECT_KIND[proposal.subject] === kind", "true"],
   [OPEN, "saída tardia com hóspede entrando", 'kind === "late_checkout" && !both && sameDayArrival === true', "false"],
+  [TEXT, "aviso condicional a outra pessoa", "mesmo|chat))*$/;", "mesmo|chat))*/;"],
   [REPLY, "retorno cita outro horário", "if (timesIn(text).some((t) => t !== i.officialTime?.slice(0, 5))) return fallback;", ""],
 ];
 const only = process.argv[2];

@@ -28,11 +28,13 @@ describe("M7.5.71 e M7.5.73: cenários reais cobertos pelo núcleo", () => {
   // 1. a pessoa já deu o dado e pergunta se basta, sem fonte que exija mais: confirma e não pede nada;
   // 2. o cadastro exige documentos para a portaria: a exigência é comunicada por inteiro;
   // 3. falta um dado para ajudar (horário de chegada, qual unidade): a IA pergunta, porque pedir para ajudar não é exigir;
-  // 4. a pessoa pede flexibilidade citando a regra: a regra não volta para ela.
+  // 4. a pessoa pede flexibilidade citando a regra: a regra não volta para ela;
+  // 5. a etapa atual da entrada já foi explicada e a pessoa, agora na porta, precisa dela: a etapa é orientada de novo.
   it("exigência só com fonte, na medida da fonte; informação já dita não se repete", () => {
     for (const p of [full, PANEL]) {
       expect(p).toContain("condição, documento, etapa ou prazo só se comunica se uma fonte traz, e na medida em que traz");
-      expect(p).toMatch(/não repita pergunta nem informação que a conversa já tem, dita por quem for, salvo quando repetir ajuda/);
+      expect(p).toMatch(/não repita pergunta nem informação que a conversa já tem, dita por quem for, salvo quando repetir ajuda \([^)]*precisa dela para a etapa em que está\)/);
+      expect(p).toContain("Num processo com etapas, conduza a de agora");
     }
   });
 });

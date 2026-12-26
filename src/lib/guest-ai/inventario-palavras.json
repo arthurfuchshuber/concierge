@@ -894,6 +894,11 @@
   "destino": "muda",
   "motivo": "regra do titular (extensão uma vez; chegada tardia com acesso autônomo) detectada por palavra"
  },
+ "guest-ai/validation/commitment-text.ts#GUEST_NOTICE": {
+  "palavras": 8,
+  "destino": "fica",
+  "motivo": "estreita uma liberação: só o recado condicional ao próprio hóspede deixa de contar como ação concluída"
+ },
  "guest-ai/validation/commitment-text.ts#GUEST_SELF_SERVICE": {
   "palavras": 45,
   "destino": "muda",

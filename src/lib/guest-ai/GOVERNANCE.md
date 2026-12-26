@@ -151,6 +151,9 @@ fingir que já vale.
      equipe.** Única exceção, com as duas condições juntas: o hóspede TEVE problema nesta estadia E nenhum hóspede entra no
      dia da saída. Só aí a equipe recebe a pergunta com botões. Problema com hóspede entrando, ou calendário sem
      confirmação ⇒ recusa. O problema é leitura da IA; a entrada no dia é fato do código (`same_day_turnover`).
+     Sem calendário, a IA recusa; o código não conclui no lugar dela. Se mesmo assim ela já levou o pedido e a leitura do
+     dia falhou, o cartão abre dizendo em destaque que não foi possível confirmar se há entrada (e, na entrada antecipada,
+     se há saída): a dúvida vai escrita para a equipe, nunca como se o dia estivesse livre.
    - Quem vai entrar DEPOIS ou sair ANTES do horário oficial não precisa de liberação.
    - Só o toque em "liberar" vira autorização de horário, desta reserva; negar depois a desfaz e cobrar não autoriza.
      Horário autorizado nunca libera credencial.
