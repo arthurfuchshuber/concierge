@@ -7,7 +7,7 @@
  *
  * Regras:
  *  - Pendência = as perguntas (frases com "?") do bloco de falas nossas (IA ou equipe) logo antes do turno atual do
- *    hóspede; a idade é a da mais recente. Se eram pergunta de verdade ou só cortesia ("tudo bem?"), quem julga
+ *    hóspede, cada uma com a própria validade; a idade informada é a da mais recente. Se eram pergunta de verdade ou só cortesia ("tudo bem?"), quem julga
  *    é a IA, que as recebe inteiras (M7.5.64).
  *  - Válida de 0 a `PENDING_VALIDITY_MS` entre a pergunta e a última mensagem do turno; horário ausente, inválido ou
  *    fora de ordem em QUALQUER mensagem nossa ou do hóspede desde a pergunta ⇒ sem pendência (fail-closed).
@@ -64,23 +64,21 @@ export function pendingInteraction(entries: readonly HistoryEntry[]): PendingInt
   if (!Number.isFinite(lastAt)) return null;
   // bloco de falas nossas logo antes do turno (a mais recente primeiro); mensagens de sistema são ignoradas
   const questions: string[] = [];
-  let last: { entry: HistoryEntry; index: number } | null = null;
+  let last: { entry: HistoryEntry; ageMs: number } | null = null;
   for (let k = i; k >= 0; k--) {
     const e = entries[k]!;
     if (e.speaker === "guest") break;
     if (e.speaker !== "legacy_ai" && e.speaker !== "team") continue;
     const qs = questionsOf(e.text ?? "");
     if (qs.length === 0) continue;
+    // cada pergunta tem a própria validade: a primeira vencida, ou sem ordem no tempo, encerra a busca
+    const ageMs = lastAt - Date.parse(e.at ?? "");
+    if (!(ageMs >= 0 && ageMs <= PENDING_VALIDITY_MS) || !chronological(entries.slice(k))) break;
     questions.unshift(...qs);
-    last ??= { entry: e, index: k };
+    last ??= { entry: e, ageMs };
   }
   if (!last) return null;
-  const askedAt = Date.parse(last.entry.at ?? "");
-  if (!Number.isFinite(askedAt)) return null;
-  const ageMs = lastAt - askedAt;
-  if (ageMs < 0 || ageMs > PENDING_VALIDITY_MS) return null;
-  if (!chronological(entries.slice(last.index))) return null;
-  return { question: questions.slice(-MAX_QUESTIONS).join(" "), askedAt: last.entry.at, ageMs, messageId: last.entry.messageId };
+  return { question: questions.slice(-MAX_QUESTIONS).join(" "), askedAt: last.entry.at, ageMs: last.ageMs, messageId: last.entry.messageId };
 }
 
 /**
