@@ -274,7 +274,7 @@ const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   // Etapa 2.1B (Fase 1): unidades citadas no texto conferidas contra o que o sistema pôs nesta resposta. A dica nunca
   // carrega o nome recusado; o modelo recompõe a partir das fontes visíveis no prompt e no retorno das ferramentas.
   text_unit_unverified:
-    "citou uma acomodação que não aparece no calendário de ocupação, nos dossiês alternativos nem no retorno de query_portfolio desta resposta: cite só unidades dessas fontes, com nome e link exatamente como vieram, ou conduza sem nomear nenhuma (pode consultar query_portfolio)",
+    "citou uma acomodação que não aparece no calendário de ocupação, nos dossiês alternativos nem no retorno de query_portfolio desta resposta: cite só unidades dessas fontes, com nome e link exatamente como vieram, ou conduza sem nomear nenhuma (pode consultar query_portfolio). Número de unidade: confira no contexto. Se o nome é de outra coisa, como passeio, restaurante ou prédio, a leitura automática se enganou: mantenha-o",
   text_unit_not_offerable:
     "ofereceu uma acomodação conhecida, mas sem disponibilidade comprovada para o período ou sem link oficial: ofereça só o que o calendário ou o query_portfolio desta resposta trouxe livre para essas datas",
   text_unit_link_mismatch:

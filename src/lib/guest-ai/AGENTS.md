@@ -871,3 +871,9 @@ Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/invent
 - Limite conhecido: em idioma que a leitura não conhece, compromisso NÃO declarado e sem horário não é percebido pelo código; depende da declaração da IA.
 - `stripOpeningGreeting` e `stripRoboticAck` tiram só saudação e recibo. Antes levavam a frase inteira: "Olá, Ana, o check-out é até as 11h" saía sem o horário. Na dúvida sobre onde a saudação acaba, nada sai.
 - `inventario-palavras.json` registra toda lista de palavras das duas IAs, com destino e motivo. Lista nova ou maior quebra o teste. Só entram senha, dinheiro, permissão, isolamento e formato; o que julga intenção, assunto ou condução é da IA.
+
+## Acomodação citada se confere por fato (M7.5.60, 26/12/2026)
+- Citação neutra passa quando a unidade é do cadastro (número do próprio apartamento, inclusive "202, Bloco 1"), está numa linha do Dossiê do imóvel que foi ao prompt, ou é unidade real da conta. Duas unidades reais com o mesmo número: citar pode, oferecer não.
+- Nome próprio que a leitura achou que é acomodação ("reservar o <passeio>") é SUSPEITA: a IA relê uma vez e vale o que ela entendeu (`UnitCheckResult.suspects`, mesma regra da M7.5.53).
+- Seguem recusando sempre: oferta de hospedagem ou disponibilidade sem prova, alternativa declarada sem candidato, número de unidade que nenhuma fonte traz e link que não é o oficial.
+

@@ -1581,7 +1581,13 @@ function chainUnitRegistryInput(
     const aptRow = pDos.entries.find((e) => e.id === PRIMARY_APARTMENT_ENTRY);
     primaryApartmentNumber = aptRow ? apartmentFromDossierRow(aptRow.value) : null;
   }
+  // M7.5.60: o que o Dossiê do próprio imóvel diz, só das linhas que foram ao prompt final
+  const sourceTexts =
+    pRef && pDos && pDos.propertyId === turn.propertyId && pDos.tenantId === turn.tenantId
+      ? pDos.entries.filter((e) => sourceIds?.has(`dos:${pRef.ref}:${e.id}`)).map((e) => e.value)
+      : [];
   const input: BuildUnitRegistryInput = {
+    sourceTexts,
     primaryListing,
     primaryApartmentNumber,
     tenantId: turn.tenantId,
