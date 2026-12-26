@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T20:02:18.514Z";
+export const GENERATED_AT = "2026-12-26T20:11:50.288Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -12804,7 +12804,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e05ed70b0144703b37b47f8f5c161c58"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:33314",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:33470",
     "kind": "rule",
     "title": "Regra em decision.ts",
     "content": "Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas\nconstantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.",

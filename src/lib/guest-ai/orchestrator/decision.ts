@@ -301,8 +301,9 @@ function parseDeferredMaintenance(v: unknown): DeferredMaintenanceSignal | null 
 const CREDENTIAL_DECISION_KEYS = ["status", "items"] as const;
 function parseCredentialDecision(v: unknown): CredentialDecision | null {
   if (!isObj(v)) return null;
-  // opcional e nunca motivo de recusa: ausente ou malformado ⇒ nenhum trecho declarado
-  const { independentParts, ...core } = v;
+  // `independentParts`: opcional e nunca motivo de recusa; ausente ou malformado ⇒ nenhum trecho declarado.
+  // `includeAccessInstructions`: campo antigo do contrato, ignorado com qualquer valor (M7.5.63).
+  const { independentParts, includeAccessInstructions: _legacy, ...core } = v;
   if (!exactKeys(core, CREDENTIAL_DECISION_KEYS)) return null;
   const parts =
     v["status"] === "deliver"

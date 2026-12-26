@@ -138,12 +138,18 @@ describe("B · parser do contrato v8", () => {
     const r = parseDecisionText(JSON.stringify(v6({})), { expectVersion: 8 });
     expect(r.ok).toBe(false);
   });
+  it("B02b o campo antigo do procedimento é ignorado com qualquer valor", () => {
+    for (const legacy of [true, false, "yes", null]) {
+      const r = ok({ status: "deliver", items: [{ type: "wifi" }], includeAccessInstructions: legacy });
+      expect(r.ok && r.decision.credentialDecision).toEqual({ status: "deliver", items: [{ type: "wifi" }] });
+    }
+  });
   it("B03 formas inválidas são recusadas", () => {
     for (const bad of [
       { status: "maybe", items: [] },
       { status: "deliver", items: [{ type: "elevator" }] },
       { status: "deliver", items: [{ type: "extra", id: "senha do cofre" }] },
-      { status: "deliver", items: [{ type: "wifi" }], includeAccessInstructions: true },
+      { status: "deliver", items: [{ type: "wifi" }], accessInstructions: true },
       { status: "deliver", items: [{ type: "wifi", value: "x" }] },
       { status: "deliver", items: Array.from({ length: 9 }, () => ({ type: "wifi" })) },
       "deliver",
@@ -386,6 +392,25 @@ describe("I · cadeia do turno (contrato por turno, sem mistura)", () => {
   it("I04 v7 e v8 ligadas juntas = recusa explícita", async () => {
     const r = await runTurnChain({ turn: chainTurn(), traceId: "t-5", batch: null, retryNote: null, credentialDecision: true, unitRefsV7: true } as never, harness(v8(), { loadContext: async () => withCatalog() }).deps);
     expect(r).toMatchObject({ kind: "refused", code: "credential_decision_config_conflict" });
+  });
+  it("I06 o nome da entrada só chega à IA com a D9 liberada, e o registro do turno não o leva", async () => {
+    const seen = async (decision: "allow" | "deny") => {
+      const base = withCatalog();
+      const c = {
+        ...base,
+        credentialPolicy: { ...base.credentialPolicy, decision },
+        guest: { ...base.guest, access: { ...base.guest.access!, releasedLabels: { access: ["Cadeado Azul"], others: [], names: { lock: "Cadeado Azul" } } } },
+      };
+      const h = harness(v8(), { loadContext: async () => c as never });
+      await runTurnChain({ turn: chainTurn(), traceId: "t-7", batch: null, retryNote: null, credentialDecision: true } as never, h.deps);
+      expect(JSON.stringify(h.calls.logs)).not.toContain("Cadeado Azul");
+      return JSON.stringify(h.calls.prompts);
+    };
+    const denied = await seen("deny");
+    expect(denied).toContain("catalogo_de_credenciais");
+    expect(denied).not.toContain("Cadeado Azul");
+    const allowed = await seen("allow");
+    expect(allowed).toContain("Cadeado Azul");
   });
   it("I05 chave desligada: contrato v6 como antes", async () => {
     const h = harness(v6({}));

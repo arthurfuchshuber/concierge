@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { extraIdFor } from "@/lib/guest-ai/credential-catalog";
+import { insideBold } from "@/lib/guest-ai/credential-delivery";
 import { slotProblems } from "@/lib/guest-ai/credential-slots";
 import type { CredentialDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import { resolveOutboundText } from "@/lib/guest-ai/outbound-text";
@@ -75,6 +76,18 @@ describe("a frase é da IA; o código só coloca o valor", () => {
     expect(send("**Wi-Fi: [[valor:wifi]]**", WIFI, CREDS, "guide_chat").text).toBe("Wi-Fi: **W-4488fi**");
     // destaque que já fechou antes não conta
     expect(send("*Wi-Fi:* [[valor:wifi]]", WIFI, CREDS, "whatsapp").text).toBe("*Wi-Fi:* *W-4488fi*");
+  });
+  it("vários espaços e trechos destacados: cada valor segue só o trecho em que está", () => {
+    const d = deliver([{ type: "wifi" }, { type: "lock" }]);
+    const w = (t: string, dd = WIFI) => send(t, dd, CREDS, "whatsapp").text;
+    expect(w("*Rede: [[valor:wifi]]* e *porta: [[valor:lock]]*", d)).toBe("*Rede: W-4488fi* e *porta: L-7731*");
+    expect(w("*Rede: [[valor:wifi]]* e porta [[valor:lock]]", d)).toBe("*Rede: W-4488fi* e porta *L-7731*");
+    expect(w("*Rede:* [[valor:wifi]] *Porta:* [[valor:lock]]", d)).toBe("*Rede:* *W-4488fi* *Porta:* *L-7731*");
+    expect(w("*Rede* [[valor:wifi]] *agora*")).toBe("*Rede* *W-4488fi* *agora*");
+  });
+  it("asterisco de lista não é destaque", () => {
+    const t = "* senha [[valor:wifi]] *agora*";
+    expect(insideBold(t, t.indexOf("[["), "[[valor:wifi]]".length)).toBe(false);
   });
   it("o valor chega intacto: símbolos, espaços e pontuação da própria senha", () => {
     for (const v of ["a  b", "$&$1", "x_y*z", "fim.", "[casa]9"])
