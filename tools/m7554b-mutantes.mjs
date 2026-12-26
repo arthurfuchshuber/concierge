@@ -72,7 +72,9 @@ const M = [
   [FACT, "horário depois do oficial abre pergunta", "if (asked && t === off) return none;", "if (asked) return none;"],
   [OPEN, "sem pergunta da IA, o oficial não barra", "!planB && !!proposal && SUBJECT_KIND[proposal.subject] === kind", "true"],
   [OPEN, "saída tardia com hóspede entrando", 'kind === "late_checkout" && !both && sameDayArrival === true', "false"],
-  [TEXT, "aviso condicional a outra pessoa", "mesmo|chat))*$/;", "mesmo|chat))*/;"],
+  [TEXT, "aviso condicional a outra pessoa", " && !OTHER_RECIPIENT.test(c)", ""],
+  [TEXT, "aviso condicional já feito", "NOTICE.test(c) && !/\\bja\\b/.test(c)", "NOTICE.test(c)"],
+  [TEXT, "aviso condicional com outra ação", ' && !has(c.replace(NOTICE, " "), FIRST_PERSON_DONE)', ""],
   [REPLY, "retorno cita outro horário", "if (timesIn(text).some((t) => t !== i.officialTime?.slice(0, 5))) return fallback;", ""],
 ];
 const only = process.argv[2];
