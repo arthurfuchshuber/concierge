@@ -483,6 +483,8 @@ export interface ChainDeps {
   stageTimeoutMs?: number;
   /** Teto TOTAL do turno (padrão `TURN_MAX_DEADLINE_MS`, 15 s; a IA pede até 30 s). */
   turnDeadlineMs?: number;
+  /** Teto do prazo quando a etapa de geração pode ter dois modelos em sequência. Ausente = `TURN_DEADLINE_CEILING_MS`. */
+  turnDeadlineCeilingMs?: number;
   /** B2.5 — cancelamento externo: aborta a etapa em curso e encerra em `stage_aborted` (sem texto). */
   signal?: AbortSignal;
   now?: () => number;
@@ -713,7 +715,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
   };
   const started = now();
   const schedule = deps?.schedule ?? defaultSchedule;
-  const turnDeadline = Math.max(1, Math.min(TURN_DEADLINE_CEILING_MS, Math.floor(deps?.turnDeadlineMs ?? TURN_MAX_DEADLINE_MS)));
+  const turnDeadline = Math.max(1, Math.min(deps?.turnDeadlineCeilingMs ?? TURN_DEADLINE_CEILING_MS, Math.floor(deps?.turnDeadlineMs ?? TURN_MAX_DEADLINE_MS)));
   const stageTimeout = Math.max(
     1,
     Math.min(Math.max(CHAIN_STAGE_TIMEOUT_MS * 3, turnDeadline), Math.floor(deps?.stageTimeoutMs ?? CHAIN_STAGE_TIMEOUT_MS)),

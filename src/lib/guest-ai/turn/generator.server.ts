@@ -23,14 +23,24 @@ import {
   type ModelFallback,
   type ReasoningEffort,
 } from "@/lib/guest-ai/llm/contracts";
-import { MODEL_REFUSED } from "@/lib/ai-core/catalog";
+import { MODEL_REFUSED, type ModelSpec } from "@/lib/ai-core/catalog";
+import {
+  canonicalJson,
+  HANDOFF_REFUSED_RESULT,
+  HANDOFF_TOOL,
+  HANDOFF_TOOL_NAME,
+  handoffAcceptedResult,
+  parseHandoffArgs,
+  type HandoffRefusal,
+} from "@/lib/ai-core/elasticity";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import type { CircuitBreaker } from "@/lib/ai-core/router/breaker";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { AiCostContext } from "@/lib/ai-cost/ledger";
 import { estimateCostUsd, guestFallbackModel, modelSpec } from "@/lib/guest-ai/llm/models";
-import { TURN_MAX_COST_USD, TURN_STAGE_MAX_MS } from "./contracts";
+import { TURN_MAX_COST_USD, TURN_STAGE_MAX_MS, turnMaxOutputTokens } from "./contracts";
+import { HANDOFF_RETURN_RESERVE_MS, type ElasticTurn } from "./elastic-turn";
 import type {
   ExternalHttp,
   GuestToolContext,
@@ -172,6 +182,8 @@ export interface TurnGeneratorDeps {
   provider?: LlmProvider;
   /** C.2 (só com `GUEST_AI_ROUTER`): circuito por fornecedor, passado ao gateway em cada envio. */
   breaker?: CircuitBreaker;
+  /** Base elástica (só com `GUEST_AI_ELASTIC`): passagem ao outro modelo. O mesmo objeto vale para o turno inteiro. */
+  elastic?: ElasticTurn;
   log?: LlmLogger;
   now?: () => number;
   /**
@@ -228,6 +240,9 @@ const FALLBACK_AFTER_CODES: ReadonlySet<string> = new Set([
   "empty_response", "truncated_response", "content_filtered", "internal_error", "timeout",
 ]);
 
+/** Falhas em que o outro modelo do par assume (base elástica): fornecedor fora do ar, sem resposta ou resposta vazia. */
+const RESCUE_CODES: ReadonlySet<string> = new Set(["provider_unavailable", "network", "rate_limited", "timeout", "empty_response"]);
+
 export function hedgeDelayMs(remainingMs: number): number {
   return Math.round(Math.min(TURN_HEDGE_MAX_DELAY_MS, Math.max(TURN_HEDGE_MIN_DELAY_MS, remainingMs * TURN_HEDGE_FRACTION)));
 }
@@ -268,10 +283,10 @@ export function attachVision(
   vision: TurnVisionInput,
   baseBound: number,
   fits: (inputTokens: number) => boolean,
-): { messages: LlmMessage[]; sent: number; notLoaded: number; bound: number } {
+): { messages: LlmMessage[]; sent: number; notLoaded: number; bound: number; imageBound: number } {
   const plain = messages.map((m) => ({ ...m }));
   if (vision.images.length === 0 && vision.failed.length === 0)
-    return { messages: plain, sent: 0, notLoaded: 0, bound: baseBound };
+    return { messages: plain, sent: 0, notLoaded: 0, bound: baseBound, imageBound: 0 };
   const enc = new TextEncoder();
   const textCost = (t: string) => enc.encode(t).length + TURN_FRAME_TOKENS_PER_MESSAGE;
   const notice = (i: { ref: string | null; at: string | null }) =>
@@ -283,6 +298,7 @@ export function attachVision(
   // reserva o aviso de cada foto ainda não decidida: se ela não couber, o aviso cabe
   let reserve = vision.images.reduce((n, i) => n + textCost(notice(i)), 0);
   let sent = 0;
+  let imageBound = 0;
   const skippedLines: string[] = [];
   for (const img of vision.images) {
     reserve -= textCost(notice(img));
@@ -294,6 +310,7 @@ export function attachVision(
         { type: "image_url", image_url: { url: img.dataUrl } },
       );
       bound = next;
+      imageBound += img.tokenBound;
       sent += 1;
     } else {
       skippedLines.push(notice(img));
@@ -315,7 +332,7 @@ export function attachVision(
       typeof original === "string" ? [{ type: "text", text: original }] : [...original];
     plain[idx] = { role: "user", content: [...head, ...parts] };
   }
-  return { messages: plain, sent, notLoaded, bound };
+  return { messages: plain, sent, notLoaded, bound, imageBound };
 }
 
 /** Moldura por mensagem e por requisição (papéis, separadores): margem SUPERIOR, não estimativa. */
@@ -341,11 +358,36 @@ export function turnInputTokenBound(prompt: ComposedPrompt): number {
   );
 }
 
+/** Tokenizadores diferentes contam o mesmo texto de forma diferente: margem sobre o tamanho medido no outro modelo. */
+export const MEASURED_TOKENS_MARGIN = 1.3;
+
+/**
+ * Tamanho da entrada a partir da última chamada MEDIDA pelo provedor: o que ele contou, com margem, mais os bytes do que
+ * entrou depois. Sem medida, vale o limite por bytes de sempre (cerca de 3,5 vezes o real em português).
+ * Fotos não entram na margem do texto: cada modelo as conta de um jeito, então somam sempre o próprio limite superior
+ * (`imageTokenBound`). O provedor não separa texto de foto no que mediu, e por isso nada é descontado da medida.
+ */
+export class MeasuredInput {
+  private tokens: number | null = null;
+  private covered = 0;
+  constructor(private readonly imageBound = 0) {}
+
+  record(inputTokens: number, messages: readonly LlmMessage[]): void {
+    if (inputTokens <= 0) return;
+    this.tokens = inputTokens;
+    this.covered = messages.length;
+  }
+  bound(messages: readonly LlmMessage[]): number {
+    if (this.tokens === null) return this.imageBound + messagesTokenBound(messages);
+    return this.imageBound + Math.ceil(this.tokens * MEASURED_TOKENS_MARGIN) + messagesTokenBound(messages.slice(this.covered));
+  }
+}
+
 export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
   const now = deps.now ?? (() => performance.now());
   const spentBefore = Math.max(0, deps.spentBeforeUsd ?? 0);
   // o que resta do teto do turno para ESTA rodada
-  const ceiling = (deps.maxTurnCostUsd ?? TURN_MAX_COST_USD) - spentBefore;
+  let ceiling = (deps.elastic?.ceilingUsd ?? deps.maxTurnCostUsd ?? TURN_MAX_COST_USD) - spentBefore;
   let used = false;
   const evidence: PortfolioEvidence[] = [];
   let t: TurnGeneratorTelemetry = Object.freeze({
@@ -427,6 +469,16 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
         else if (twoCalls(minOut)) outputTokens = minOut;
         else tools = []; // não cabe: segue sem ferramentas, como antes
       }
+      const elastic = deps.elastic;
+      /** Ferramentas de consulta; a de passagem entra e sai conforme o turno ainda a permite. */
+      const lookups = tools;
+      const offerHandoff = (from: ModelSpec): boolean => {
+        const on = !!elastic?.offer(from, deps.remainingMs());
+        // quem já tem pedido de passagem no histórico precisa da declaração, mesmo sem poder pedir de novo
+        tools = on || (elastic && lookups.length === 0 && elastic.notes.length > 0) ? [...lookups, HANDOFF_TOOL] : lookups;
+        return on;
+      };
+      offerHandoff(spec!);
       t = Object.freeze({
         ...t,
         reasoningEffort: deps.reasoningEffort,
@@ -482,6 +534,12 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
         });
       };
       type GatewayResult = Awaited<ReturnType<typeof generateGuestLlm>>;
+      const measured = new MeasuredInput(attached.imageBound);
+      const boundOf = (msgs: readonly LlmMessage[]) => (elastic ? measured.bound(msgs) : messagesTokenBound(msgs));
+      /** Modelo com quem o caso está; muda só por passagem. */
+      let current: ModelSpec = spec!;
+      /** Quem passou o caso, até quem recebeu dar a primeira resposta utilizável. */
+      let giver: ModelSpec | null = null;
       const single = (model: string, messages: LlmMessage[], toolChoice: "auto" | "none" | null, sg: AbortSignal) =>
         generateGuestLlm(
           {
@@ -491,7 +549,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
             maxOutputTokens: outputTokens,
             reasoningEffort: deps.reasoningEffort,
             responseFormat: "json",
-            timeoutMs: Math.max(1_000, Math.min(deps.callTimeoutMs ?? TURN_STAGE_MAX_MS, Math.floor(deps.remainingMs()))),
+            timeoutMs: Math.max(1_000, Math.min(deps.callTimeoutMs ?? TURN_STAGE_MAX_MS, Math.floor(deps.remainingMs() - (giver ? HANDOFF_RETURN_RESERVE_MS : 0)))),
             signal: sg,
             traceId: deps.traceId,
             cost: deps.cost,
@@ -506,6 +564,11 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
       const hedgeSpec = hedgeId ? modelSpec(hedgeId) : null;
       /** Uma chamada com corrida protegida: Titular; se demorar, Reserva em paralelo; vale a 1ª resposta válida. */
       const call = async (messages: LlmMessage[], toolChoice: "auto" | "none" | null, inBound: number): Promise<GatewayResult> => {
+        if (current !== spec) {
+          const r = await single(current.id, messages, toolChoice, signal);
+          account(r);
+          return r;
+        }
         const usable = (r: GatewayResult) => r.ok && (r.finishReason === "stop" || r.finishReason === "tool_calls");
         // o Reserva só corre se o pior caso das DUAS chamadas couber no teto do turno
         const hedgeFits =
@@ -584,14 +647,91 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
       let totalFailures = 0;
       const callCounts = new Map<string, number>(); // teto de chamadas por ferramenta vale no TURNO
       // custo EXATO da próxima chamada final com estas mensagens
-      const fitsRest = (msgs: LlmMessage[]) => cost + estimateCostUsd(spec!, messagesTokenBound(msgs), outputTokens) <= ceiling;
+      const fitsRest = (msgs: LlmMessage[]) => cost + estimateCostUsd(current, boundOf(msgs), outputTokens) <= ceiling;
       // mais uma rodada: a chamada com ferramentas E, depois dela, a final com a reserva de mais resultados
       const fitsAnotherRound = (msgs: LlmMessage[]) => {
-        const b = messagesTokenBound(msgs);
-        return cost + estimateCostUsd(spec!, b, outputTokens) + estimateCostUsd(spec!, b + TURN_TOOL_ROUND_RESERVE_TOKENS, outputTokens) <= ceiling;
+        const b = boundOf(msgs);
+        return cost + estimateCostUsd(current, b, outputTokens) + estimateCostUsd(current, b + TURN_TOOL_ROUND_RESERVE_TOKENS, outputTokens) <= ceiling;
+      };
+      const answered = new Map<string, ToolCallOutcome>(); // consulta já respondida neste turno não roda de novo
+      /** Entrega o caso a `to`, com espaço de saída próprio dele. `false` = nem a chamada menor cabe no teto. */
+      const giveTo = (to: ModelSpec, msgs: LlmMessage[]): boolean => {
+        const full = Math.min(turnMaxOutputTokens(to.id), to.maxOutputTokens);
+        const b = boundOf(msgs);
+        const out = [full, Math.min(minOut, full)].find((o) => cost + estimateCostUsd(to, b, o) <= ceiling);
+        if (out === undefined) return false;
+        current = to;
+        outputTokens = out;
+        return true;
+      };
+      /** O modelo pediu a passagem: devolve o que o próximo a responder vai ler. Nunca encerra o turno. */
+      const passCase = async (raw: string, from: ModelSpec, msgs: LlmMessage[]): Promise<Record<string, unknown>> => {
+        const to = elastic!.other(from);
+        const args = parseHandoffArgs(raw);
+        let refused: HandoffRefusal | null = args ? elastic!.refusal(to, deps.remainingMs()) : "dados_invalidos";
+        if (!refused && to.vendor === "openai") {
+          refused = await elastic!.authorize();
+          if (!refused) ceiling = elastic!.ceilingUsd! - spentBefore;
+        }
+        // cabe a chamada de quem recebe E, se ele falhar, a conclusão de quem passou
+        const b = boundOf(msgs);
+        if (!refused && cost + estimateCostUsd(to, b, minOut) + estimateCostUsd(from, b, minOut) > ceiling) refused = "sem_orcamento";
+        if (refused || !args || !giveTo(to, msgs)) {
+          elastic!.refused(from, refused ?? "sem_orcamento");
+          return HANDOFF_REFUSED_RESULT;
+        }
+        const accepted = handoffAcceptedResult(args, elastic!.ledger.returnLeft());
+        elastic!.moved(from, to);
+        giver = from;
+        return accepted;
+      };
+      const record = (r: GatewayResult) => {
+        const { usage: u, attempts } = r.telemetry;
+        if (elastic && r.ok && u.source === "provider" && attempts === 1) measured.record(u.inputTokens, messages);
       };
       let res = await call(messages, choice, bound);
       for (;;) {
+        record(res);
+        // quem recebeu falhou ou não respondeu nada: o MESMO pedido volta uma vez a quem passou
+        if (!res.ok && elastic && giver && !signal.aborted && deps.remainingMs() >= TURN_HEDGE_MIN_BUDGET_MS) {
+          const back: ModelSpec = giver;
+          giver = null;
+          if (giveTo(back, messages)) {
+            elastic.returned(back, res.error.code === "empty_response" ? "resposta_vazia" : "falha_de_quem_recebeu");
+            offerHandoff(back);
+            if (!(await deps.beforeNetwork())) {
+              settle("failed", null);
+              block("superseded");
+            }
+            if (lookups.length === 0) choice = "none";
+            res = await call(messages, choice, boundOf(messages));
+            continue;
+          }
+        }
+        // o modelo do turno não respondeu: a mesma ida única leva o pedido ao outro, sem volta
+        if (!res.ok && elastic?.ledger.returnLeft() && RESCUE_CODES.has(res.error.code) && !signal.aborted) {
+          const from = current;
+          const to = elastic.other(from);
+          const refused = elastic.refusal(to, deps.remainingMs()) ?? (to.vendor === "openai" ? await elastic.authorize() : null);
+          if (refused) elastic.refused(from, refused);
+          else {
+            if (elastic.ceilingUsd !== null) ceiling = elastic.ceilingUsd - spentBefore;
+            if (giveTo(to, messages)) {
+              elastic.moved(from, to, res.error.code);
+              elastic.ledger.close();
+              offerHandoff(to);
+              if (lookups.length === 0) choice = "none";
+              if (!(await deps.beforeNetwork())) {
+                settle("failed", null);
+                block("superseded");
+              }
+              res = await call(messages, choice, boundOf(messages));
+              continue;
+            }
+            elastic.refused(from, "sem_orcamento");
+          }
+        }
+        if (res.ok) giver = null;
         if (!res.ok) {
           settle("failed", res.error.code);
           throw new TurnGeneratorStop("gateway_failed");
@@ -609,14 +749,30 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
 
         // ferramentas: executadas em paralelo com prazo próprio, falha nunca derruba o turno; nunca comem o tempo
         // da resposta final (sobra sempre `TURN_FINAL_CALL_RESERVE_MS`)
-        const outcomes: ToolCallOutcome[] = await executeToolCalls(res.toolCalls!, toolCtx!, {
+        const passes = elastic ? res.toolCalls!.filter((c) => c.name === HANDOFF_TOOL_NAME) : [];
+        const lookupCalls = passes.length ? res.toolCalls!.filter((c) => c.name !== HANDOFF_TOOL_NAME) : res.toolCalls!;
+        const keyOf = (c: { name: string; arguments: string }) => {
+          try {
+            return `${c.name}:${canonicalJson(JSON.parse(c.arguments || "{}"))}`;
+          } catch {
+            return null;
+          }
+        };
+        const known = (c: { name: string; arguments: string }) => (elastic ? answered.get(keyOf(c) ?? "") : undefined);
+        const repeated: ToolCallOutcome[] = lookupCalls.flatMap((c) => {
+          const o = known(c);
+          return o ? [{ callId: c.id, name: c.name, ok: true, error: null, content: o.content, latencyMs: 0 }] : [];
+        });
+        const pending = lookupCalls.filter((c) => !known(c));
+        const ran: ToolCallOutcome[] = pending.length === 0 ? [] : await executeToolCalls(pending, toolCtx!, {
           http: deps.toolHttp ?? productionMapsHttp,
           external: deps.toolExternal ?? productionExternalHttp,
           signal,
           remainingMs: () => deps.remainingMs() - TURN_FINAL_CALL_RESERVE_MS,
           callCounts,
         });
-        rounds += 1;
+        const outcomes = [...ran, ...repeated];
+        if (lookupCalls.length > 0) rounds += 1; // a passagem não gasta rodada de consulta
         totalCalls += outcomes.length;
         totalFailures += outcomes.filter((o) => !o.ok).length;
         t = Object.freeze({ ...t, toolRounds: rounds, toolCalls: totalCalls, toolFailures: totalFailures });
@@ -624,21 +780,34 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           settle("failed", null);
           block("deadline_expired");
         }
-        const assistant: LlmMessage = { role: "assistant", content: res.text, toolCalls: res.toolCalls };
+        // texto escrito junto com a passagem é bastidor: não segue adiante
+        const assistant: LlmMessage = { role: "assistant", content: passes.length ? "" : res.text, toolCalls: res.toolCalls };
         const base = [...messages, assistant];
+        const from = modelSpec(res.telemetry.model) ?? current;
         const withResults = (contentOf: (o: ToolCallOutcome) => string): LlmMessage[] => [
           ...base,
           ...outcomes.map((o): LlmMessage => ({ role: "tool", toolCallId: o.callId, content: contentOf(o) })),
         ];
         let next = withResults((o) => o.content);
         let delivered = true;
+        let handoffResults: LlmMessage[] = [];
+        if (passes.length) {
+          const content = JSON.stringify(await passCase(passes[0]!.arguments, from, next));
+          handoffResults = passes.map((c): LlmMessage => ({ role: "tool", toolCallId: c.id, content }));
+          next = [...next, ...handoffResults];
+          if (signal.aborted || deps.remainingMs() <= 0) {
+            settle("failed", null);
+            block("deadline_expired");
+          }
+        }
+        const mayPass = offerHandoff(current);
         choice =
-          rounds < MAX_TOOL_ROUNDS && deps.remainingMs() >= TURN_FINAL_CALL_RESERVE_MS + TURN_EXTRA_ROUND_MIN_MS && fitsAnotherRound(next)
+          (lookups.length > 0 || mayPass) && rounds < MAX_TOOL_ROUNDS && deps.remainingMs() >= TURN_FINAL_CALL_RESERVE_MS + TURN_EXTRA_ROUND_MIN_MS && fitsAnotherRound(next)
             ? "auto"
             : "none";
         if (choice === "none" && !fitsRest(next)) {
           // a final não cabe no que resta do teto: os resultados DESTA rodada viram `indisponivel`
-          next = withResults(() => JSON.stringify({ ok: false, erro: "indisponivel" }));
+          next = [...withResults(() => JSON.stringify({ ok: false, erro: "indisponivel" })), ...handoffResults];
           delivered = false; // o modelo não vê estes resultados ⇒ não são evidência de unidade
           if (!fitsRest(next)) {
             settle("failed", null);
@@ -650,8 +819,15 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           block("superseded");
         }
         messages = next;
-        if (delivered) for (const o of outcomes) if (o.ok && o.unitEvidence) evidence.push(o.unitEvidence);
-        res = await call(messages, choice, messagesTokenBound(messages));
+        if (delivered) {
+          for (const o of outcomes) if (o.ok && o.unitEvidence) evidence.push(o.unitEvidence);
+          if (elastic) for (const c of pending) {
+            const o = ran.find((x) => x.callId === c.id && x.ok);
+            const k = keyOf(c);
+            if (o && k) answered.set(k, o);
+          }
+        }
+        res = await call(messages, choice, boundOf(messages));
       }
     },
     telemetry: () => t,
