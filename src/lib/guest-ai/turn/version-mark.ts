@@ -9,13 +9,16 @@ import { GUEST_AI_FALLBACK_MODELS } from "@/lib/ai-core/catalog";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { GUEST_TOOLS } from "@/lib/guest-ai/tools/registry";
 import { GUEST_SURFACES, type StayPhase } from "@/lib/guest-ai/types";
+import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
 import { turnModelId } from "./contracts";
 
 /** Chaves que mudam O QUE a IA responde ou faz: mudou uma delas, a versão é outra. */
 export const BEHAVIOR_KEYS = [
   "GUEST_AI_MODEL",
   "GUEST_AI_MODEL_TIERING",
+  "GUEST_AI_PRIMARY_MODEL",
   "GUEST_AI_ROUTER",
+  "GUEST_AI_ELASTIC",
   "GUEST_AI_UNIT_REFS_V7",
   "GUEST_AI_STAY_CLAIMS",
   "GUEST_AI_CREDENTIAL_DECISION",
@@ -30,6 +33,7 @@ export const BEHAVIOR_KEYS = [
   "GUEST_AI_LEARNING_EXTRACTOR",
   "GUEST_AI_POST_PAUSE_SWEEP",
   "GUEST_AI_INCIDENTS",
+  "GUEST_AI_STAFF_AGREEMENT",
 ] as const;
 
 /** Chaves que só dizem onde ou quando a IA atua (imóveis, tetos, prazos de rotina): não mudam a versão. */
@@ -65,7 +69,7 @@ const PHASES: readonly StayPhase[] = ["inquiry", "pre_stay", "in_stay", "post_ch
 
 /** Texto real do roteiro em todos os canais e fases, sem e com as seções que dependem de chave. */
 function promptHash(): Promise<string> {
-  const all = { unitRefsV7: true, monetaryAuthorized: true, credentialDecision: true, guideSections: true, stayClaims: true };
+  const all = { unitRefsV7: true, monetaryAuthorized: true, credentialDecision: true, guideSections: true, stayClaims: true, nameClaims: true };
   return short(GUEST_SURFACES.flatMap((s) => PHASES.flatMap((phase) => [{}, { unitRefsV7: true }, all].map((o) => buildSystemPrompt(s, undefined, { ...o, phase })))).join("\n---\n"));
 }
 
@@ -91,7 +95,9 @@ export async function guestAiVersion(env: Env = process.env): Promise<GuestAiVer
   fixed ??= { prompt: await promptHash(), contract: await contractHash() };
   const model = turnModelId(env);
   const fallbackModel = GUEST_AI_FALLBACK_MODELS[model] ?? null;
-  const keys = Object.fromEntries(BEHAVIOR_KEYS.map((k) => [k, keyState(env[k])]));
+  const keys: Record<string, string> = Object.fromEntries(BEHAVIOR_KEYS.map((k) => [k, keyState(env[k])]));
+  // ligada por padrão: vale o estado em vigor, senão a troca do padrão não mudaria a versão
+  keys["GUEST_AI_STAY_CLAIMS"] = stayClaimsEnabled(env) ? "on" : "off";
   const code = await short(JSON.stringify([fixed.prompt, fixed.contract, model, fallbackModel, keys]));
   const build = typeof __APP_BUILD_ID__ === "string" && /^\d{1,20}$/.test(__APP_BUILD_ID__) ? __APP_BUILD_ID__ : "dev";
   return { code, build, ...fixed, model, fallbackModel, keys };

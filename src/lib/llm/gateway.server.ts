@@ -23,6 +23,7 @@ import type { FetchLike } from "@/lib/ai-core/providers/types";
 import { serializeAgentToolResult } from "@/lib/ai-core/tool-result";
 import { runToolAgent, ToolAgentProviderError } from "@/lib/ai-core/tool-agent";
 import type { ReserveSwitch } from "@/lib/ai-core/reserve";
+import { usablePrimary } from "@/lib/ai-core/router/primary";
 import { sharedBreaker, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
 import {
   initialRoute,
@@ -408,11 +409,15 @@ export type AgentRun = {
 export interface AgentRouterInput {
   /** Categoria de origem (`categoryOf` em `assistant/reasoning.ts`). */
   category: string;
+  /** Modelo principal do turno (`router/primary.ts`); ausente = Gemini 3.8 Flash. */
+  primaryModel?: string;
   /** Sinal FORTE de entrada (B2.1). */
   strong: boolean;
   contextTokens: number;
   /** O que já era conhecido antes das ferramentas (mensagem + contexto), só para a prova de dependência. */
   initialContext: string;
+  /** Base elástica (`ai-core/elasticity.ts`): o próprio modelo decide quando passar ao outro. */
+  modelDecides?: boolean;
   /** Padrão: o circuito compartilhado da instância. */
   breaker?: CircuitBreaker;
   /** Rota inicial, assim que decidida (antes de qualquer chamada), e cada decisão do turno. */
@@ -1036,9 +1041,9 @@ async function runAgentCore(params: AgentParams): Promise<AgentRun> {
   const r = params.router;
   let routed: { initial: AgentRouteResult["initial"]; reserve: string | null; escalation: string | null } | null = null;
   if (r) {
-    const primarySpec = catalogSpec(ROUTER_PRIMARY_MODEL)!;
     const escSpec = catalogSpec(ROUTER_ESCALATION_MODEL)!;
     const breaker = r.breaker ?? sharedBreaker;
+    const primarySpec = usablePrimary(r.primaryModel ?? ROUTER_PRIMARY_MODEL, (k) => breaker.canUse(k));
     const init = initialRoute({
       strong: r.strong,
       primary: primarySpec,
@@ -1113,6 +1118,7 @@ async function runAgentCore(params: AgentParams): Promise<AgentRun> {
               breaker: r.breaker ?? sharedBreaker,
               initialContext: r.initialContext,
               contextTokens: r.contextTokens,
+              ...(r.modelDecides ? { modelDecides: true } : {}),
               onDecision: (decision: RouteDecision) => r.onRoute?.({ kind: "decision", decision }),
             },
           }

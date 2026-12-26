@@ -253,7 +253,9 @@ export async function dispatchGuideResume(
 ): Promise<boolean> {
   if ((env["GUEST_AI_TURN_DISPATCH"] ?? "on").trim().toLowerCase() !== "off") {
     try {
+      const { dispatchStamp } = await import("@/lib/turn-queue-metric.server");
       const p_turn = {
+        ...dispatchStamp(),
         surface: "guide_chat",
         conversationId: r.conversationId,
         messageId: r.messageId,

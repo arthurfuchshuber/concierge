@@ -158,7 +158,8 @@ const PropertyInput = z.object({
   default_language: z.enum(["pt", "en"]).default("pt"),
   guide_theme: z.enum(["dark", "light"]).default("dark"),
   published: z.boolean().default(true),
-  require_access_gate: z.boolean().default(false),
+  // Regra do titular: nenhum guia abre sem identificação; o valor recebido nunca desliga a trava.
+  require_access_gate: z.boolean().default(true).transform(() => true),
   collect_arrival_time: z.enum(["off", "optional", "required"]).default("off"),
   collect_vehicles: z.enum(["off", "optional", "required"]).default("off"),
   vehicles_max: z.number().int().min(0).max(10).default(2),
@@ -564,6 +565,8 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
       Object.entries(data.patch).map(([k, v]) => [k, v === "" ? null : v]),
     );
 
+    // Regra do titular: nenhum guia abre sem identificação; a edição em massa nunca desliga a trava.
+    if ("require_access_gate" in patch) patch.require_access_gate = true;
     for (const k of ["apartment_number", "apartment_floor"] as const) {
       if (typeof patch[k] === "string") patch[k] = cleanLocationText(patch[k] as string);
     }

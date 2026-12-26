@@ -20,6 +20,12 @@ const h = vi.hoisted(() => ({
   silent: [] as unknown[],
 }));
 
+// Hóspede com reserva ativa conferida: a porta tem teste próprio (guia-somente-reserva-ativa.test.ts).
+vi.mock("@/lib/guide-identification.server", () => ({
+  canUseGuide: async () => true,
+  hasGuideIdentification: async () => true,
+  guideIdentificationCookie: (id: string) => `sg-identified-${id}`,
+}));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opts: unknown) => ({ options: opts }),
 }));

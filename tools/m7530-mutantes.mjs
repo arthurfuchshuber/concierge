@@ -41,18 +41,12 @@ const MUTANTS = [
     "if (stay && !conv.reservation_id) {",
     "if (!conv.reservation_id) {",
   ],
-  ["M-06 horário dentro do oficial não impede", S, "if (fact.withinOfficial) {", "if (false) {"],
+  ["M-06 horário dentro do oficial não impede", S, "if (fact.withinOfficial || leavesEarly) {", "if (false) {"],
   [
     "M-07 já concedido não impede",
     S,
     "?.late_checkout_time) {",
     "?.late_checkout_time && false) {",
-  ],
-  [
-    "M-08 virada no mesmo dia não impede",
-    S,
-    "!both && sameDayArrival === true) {",
-    "!both && false) {",
   ],
   ["M-09 Pilar 4.4 deixa de valer", S, 'if (method === "autonomous") {', "if (false) {"],
   [

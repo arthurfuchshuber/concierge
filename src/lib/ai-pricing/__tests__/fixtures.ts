@@ -55,6 +55,7 @@ export function googleMarkdown(
   md += `## Example Model A  {% id="example-model-a" %}\n\n{% tabs %}\n${tab("Standard", [row("Input price", "Not available", "$99"), row("Output price (including thinking tokens)", "Not available", "$999")])}{% /tabs %}\n\n`;
   md += `## Gemini 3.8 Flash  {% id="gemini-3.8-flash" %}\n\n{% two-column-layout %}\n  *[\`gemini-3.8-flash\`](/docs/models/gemini-3.8-flash)*\n{% /two-column-layout %}\n\n{% hr /%}\n\n{% tabs %}\n${tabs.join("\n")}{% /tabs %}\n\n`;
   md += `## Gemini 3.8 Flash TTS  {% id="gemini-3.8-flash-tts" %}\n\n{% tabs %}\n${tab("Standard", [row("Input price", "Not available", "$77")])}{% /tabs %}\n\n`;
+  md += `## Gemini Helium  {% id="gemini-helium" %}\n\n{% tabs %}\n${tab("Standard", std("Free of charge", { input: "$1.50", output: "$7.50", cache: "$0.075   \n  Implicit caching only (explicit caching is not supported)." }))}{% /tabs %}\n\n`;
   md += `## Gemini Embedding 2  {% id="gemini-embedding-2" %}\n\n{% tabs %}\n${tab("Standard", [row("Text input price", "Free of charge", opts.embedding ?? "$0.20"), row("Image input price", "Free of charge", "$0.45 ($0.00012 per image)")])}\n${tab("Batch", [row("Text input price", "Not available", "$0.10")])}{% /tabs %}\n\n`;
   md += `## Pricing for tools\n\nTexto sem tabela de modelo.\n`;
   const out =

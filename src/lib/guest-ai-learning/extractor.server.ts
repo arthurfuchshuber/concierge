@@ -51,6 +51,8 @@ export interface ExtractInput {
   /** Conversa ou reserva que encerrou (origem do custo); o imóvel é sempre `propertyId`. */
   conversationId?: string | null;
   reservationId?: string | null;
+  /** Nome do hóspede, lido do banco: não pode aparecer no aprendizado. Nunca vai ao modelo por aqui nem ao log. */
+  guestNames?: readonly string[];
 }
 
 export interface ExtractDeps {
@@ -60,6 +62,16 @@ export interface ExtractDeps {
   /** Aprovação automática (governança por exceção). Padrão: em nome do dono do imóvel. */
   approve?: (entryId: string, propertyId: string) => Promise<boolean>;
   log?: (e: Record<string, unknown>) => void;
+  /** Nome do hóspede da reserva (fim da estadia). Padrão: lido do banco. */
+  reservationGuest?: (reservationId: string) => Promise<string[]>;
+}
+
+/** Só para conferir que o nome não entrou no aprendizado. Falha de leitura lança: sem o nome não há conferência. */
+async function reservationGuest(reservationId: string): Promise<string[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("property_chat_conversations").select("guest_name").eq("reservation_id", reservationId).limit(10);
+  if (error) throw new Error("guest_name_read_failed");
+  return [...new Set((data ?? []).flatMap((c) => (c.guest_name ? [c.guest_name] : [])))];
 }
 
 export interface ExtractResult {
@@ -97,6 +109,16 @@ export async function extractAndProposeLearnings(input: ExtractInput, deps: Extr
     if (inputBound > LEARNING_EXTRACT_MAX_INPUT_TOKENS) return end("skipped", "budget_call_exceeded");
     if (!Number.isFinite(estimateCostUsd(spec, inputBound, LEARNING_EXTRACT_MAX_OUTPUT_TOKENS))) return end("skipped", "budget_call_exceeded");
 
+    // Lido antes da chamada paga. Falhou duas vezes ⇒ nada é proposto (e fica no log do extrator).
+    let guestNames = input.guestNames ?? [];
+    if (!input.guestNames && input.reservationId) {
+      const read = deps.reservationGuest ?? reservationGuest;
+      const id = input.reservationId;
+      const names = await read(id).catch(() => read(id)).catch(() => null);
+      if (names === null) return end("failed", "guest_name_unavailable");
+      guestNames = names;
+    }
+
     const llm = await generateGuestLlm(
       {
         purpose: "evaluation",
@@ -126,7 +148,7 @@ export async function extractAndProposeLearnings(input: ExtractInput, deps: Extr
         propertyId: input.propertyId,
         category: c.category,
         statement: c.statement,
-        evidence: { source: c.source, propertyId: input.propertyId, refs: c.refs, closed: true },
+        evidence: { source: c.source, propertyId: input.propertyId, refs: c.refs, closed: true, ...(guestNames.length ? { guestNames } : {}) },
       });
       if (r.ok) {
         if (r.duplicate || !r.id) res.duplicates += 1;
@@ -176,7 +198,7 @@ export async function learnFromResolvedConversation(
       deps.admin ?? ((await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as Admin);
     const { data: conv } = await admin
       .from("property_chat_conversations")
-      .select("id, property_id, status, handoff_at, assigned_to")
+      .select("id, property_id, status, handoff_at, assigned_to, guest_name")
       .eq("id", conversationId)
       .maybeSingle();
     if (!conv || conv.status !== "resolved" || !conv.property_id) return null;
@@ -192,7 +214,7 @@ export async function learnFromResolvedConversation(
       .filter((r) => typeof r["content"] === "string")
       .map((r) => ({ id: String(r["id"]), speaker: speakerFromRow(r), text: String(r["content"]) }));
     return await extractAndProposeLearnings(
-      { trigger: "incident_resolved", propertyId: String(conv.property_id), messages, traceId: conversationId, conversationId },
+      { trigger: "incident_resolved", propertyId: String(conv.property_id), messages, traceId: conversationId, conversationId, guestNames: conv.guest_name ? [String(conv.guest_name)] : [] },
       deps,
     );
   } catch {

@@ -95,7 +95,7 @@ describe("M7.5.36 · busca web só com tempo para uma geração completa", () =>
     };
     const refused = await run(35_999);
     expect(refused.net).toBe(0);
-    expect(refused.result).toEqual({ ok: false, erro: "tempo_esgotado" });
+    expect(refused.result).toEqual({ ok: false, erro: "tempo_esgotado", estado: "falhou" });
     const accepted = await run(36_000);
     expect(accepted.net).toBe(1);
   });

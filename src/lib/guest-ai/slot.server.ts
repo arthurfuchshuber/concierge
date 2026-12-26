@@ -26,7 +26,7 @@ import {
 import { contingencyReason, replyFailureCause, type ReplyFailureCause } from "@/lib/guest-ai/contingency";
 import { credentialPendingOf, deliveredTypesOf, type CredentialPendingTypes } from "@/lib/guest-ai/credential-pending";
 import type { GuestSurface } from "@/lib/guest-ai/types";
-import { parseBurstRequests, requestsFromBurst } from "@/lib/guest-ai-decision";
+import { decisionKindFromRequests, parseBurstRequests, requestsFromBurst, type DecisionKind } from "@/lib/guest-ai-decision";
 import { FORMAL_CHANGE_KINDS } from "@/lib/guest-ai/orchestrator/contracts";
 import { isAffirmativeStatement, isBareAcknowledgment } from "@/lib/guest-ai/ack-silence";
 import { detectAuthorityCredentialPressure } from "@/lib/guest-ai/policy/authority-impersonation";
@@ -83,7 +83,6 @@ function decisionOriginOf(open: { opened?: boolean; code?: string } | null | und
   if (!open) return null;
   if (open.opened) return "decisao_1_clique";
   if (open.code === "pending_exists" || open.code === "exists") return "decisao_1_clique_pendente";
-  if (open.code === "same_day_turnover") return "virada_mesmo_dia";
   return null;
 }
 
@@ -190,14 +189,11 @@ export interface SlotDeps {
     triggerMessageId: string;
     formalChangeRequests: readonly string[];
     internalQuestion: string | null;
-  }) => Promise<{ opened: boolean; code?: string; reason?: string }>;
-  /** Abre a confirmação de fato com botões (03/12/2026). */
-  openFactConfirmation?: (p: {
-    conversationId: string;
-    triggerMessageId: string;
-    question: string;
-    options: readonly string[];
-  }) => Promise<{ opened: boolean; code?: string; reason?: string }>;
+    teamDecision?: import("@/lib/team-decision").TeamDecisionSignal | null;
+    relatedToPending?: boolean;
+  }) => Promise<{ opened: boolean; code?: string; reason?: string; kind?: DecisionKind; both?: boolean }>;
+  /** Avisa a equipe da pergunta nova sem tirar a conversa da IA (M7.5.54). */
+  notifyDecision?: (p: { conversationId: string; triggerMessageId: string; reason: string }) => Promise<void>;
   /** Textos do hóspede da rajada atual (fallback sem modelo). */
   loadBurst?: (req: GuestAiRequest) => Promise<string[]>;
   /** Tempo máximo da cadeia do modelo antes do fallback determinístico. */
@@ -376,7 +372,9 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       handoffUrgency: string | null;
       internalQuestion: string | null;
       formalChangeRequests: string[];
-      factCheck?: { question: string; options: string[] } | null;
+      teamDecision?: import("@/lib/team-decision").TeamDecisionSignal | null;
+      relatedToPending?: boolean;
+      pendingAck?: boolean;
       bareAckWithoutQuestion?: boolean;
       bookingNote?: boolean;
       problemTransfer?: { relatedCaseId: string | null } | null;
@@ -405,59 +403,42 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       res.problemTransfer ? { ...rep, problemTransfer: { turnId, relatedCaseId: res.problemTransfer.relatedCaseId } } : rep;
     const early = (rep: GuestAiReply) =>
       withProblem(withFormal(rep, modelKinds, ["modelo", res.handoffNeeded && "modelo_handoff", decisionOrigin], turnId));
-    if (res.formalChangeRequests.length > 0) {
-      const open = deps.openDecision
-        ? await deps.openDecision({
-            conversationId: req.conversationId,
-            triggerMessageId: req.messageId,
-            formalChangeRequests: res.formalChangeRequests,
-            internalQuestion: res.internalQuestion,
-          })
-        : await (await import("@/lib/guest-ai-decision.server")).openHumanDecision({
-            conversationId: req.conversationId,
-            triggerMessageId: req.messageId,
-            formalChangeRequests: res.formalChangeRequests,
-            internalQuestion: res.internalQuestion,
-          });
+    // M7.5.54: qualquer assunto que só a equipe resolve abre a pergunta com botões (pedido formal ou `teamDecision`)
+    let card: { kind: DecisionKind; both: boolean } | null = null;
+    let notify: string | null = null;
+    if (res.formalChangeRequests.length > 0 || res.teamDecision) {
+      const input = {
+        conversationId: req.conversationId,
+        triggerMessageId: req.messageId,
+        formalChangeRequests: res.formalChangeRequests,
+        internalQuestion: res.internalQuestion,
+        teamDecision: res.teamDecision ?? null,
+        relatedToPending: res.relatedToPending === true,
+      };
+      const open: Awaited<ReturnType<NonNullable<SlotDeps["openDecision"]>>> = await (deps.openDecision ?? (await import("@/lib/guest-ai-decision.server")).openHumanDecision)(input);
       decisionOrigin = decisionOriginOf(open);
-      if (open.opened) {
+      if (open.opened || open.code === "pending_exists" || open.code === "exists") {
         decisionReason = open.reason ?? null;
+        if (open.kind === "fact_confirmation") decisionUrgency = "normal";
+        card = open.kind ? { kind: open.kind, both: open.both === true } : null;
+        if (open.opened) notify = decisionReason;
         // sem texto validado do modelo ⇒ encaminhamento SILENCIOSO (nenhum texto fixo inventado; diretiva 11/11/2026)
-        if (!(r.state === "available" && (res.text ?? "").trim())) return early(toHandoff("", decisionReason, DECISION_HANDOFF_URGENCY));
-      } else if (open.code === "same_day_turnover") {
-        // virada no mesmo dia: nada a decidir; a saída é pontual e a equipe só é avisada (urgência normal)
-        decisionReason = open.reason ?? null;
-        decisionUrgency = "normal";
         if (!(r.state === "available" && (res.text ?? "").trim())) return early(toHandoff("", decisionReason, decisionUrgency));
       } else if (open.code === "autonomous_late_arrival") {
         autonomousLateArrival = true;
-      } else if (open.code === "pending_exists" || open.code === "exists") {
-        // já há decisão aberta para este assunto: o texto validado (as demais respostas) segue ao hóspede
-        decisionReason = open.reason ?? null;
-        if (!(r.state === "available" && (res.text ?? "").trim())) return early(toHandoff("", open.reason, DECISION_HANDOFF_URGENCY));
-      }
-    }
-    // 4a') CONFIRMAÇÃO DE FATO (03/12/2026): dúvida física do imóvel que a IA não resolve sozinha ⇒ UMA decisão com as
-    //     respostas possíveis como botões (push à equipe, urgência normal). O texto validado do modelo (o que é certo +
-    //     "estou confirmando esse detalhe") segue ao hóspede; o clique manda a resposta e vira aprendizado do imóvel.
-    if (decisionReason === null && res.factCheck && r.state === "available" && (res.text ?? "").trim()) {
-      const open = deps.openFactConfirmation
-        ? await deps.openFactConfirmation({ conversationId: req.conversationId, triggerMessageId: req.messageId, ...res.factCheck })
-        : await (await import("@/lib/guest-ai-decision.server")).openFactConfirmation({
-            conversationId: req.conversationId,
-            triggerMessageId: req.messageId,
-            ...res.factCheck,
-          });
-      if (open.opened || open.code === "pending_exists" || open.code === "exists") {
-        decisionReason = open.reason ?? null;
-        decisionUrgency = "normal";
       }
     }
     // 4b) ALTERAÇÃO FORMAL (titular, 10/11/2026, reafirmado em 01/12/2026, Pilar 4.5): pedido real de mudar datas,
     //     hóspedes, valor ou condições, ou de cancelar, NUNCA fica só com a IA: a resposta segue e a equipe é SEMPRE
     //     avisada em paralelo (push), para assumir se quiser. Chegada tardia com acesso autônomo não conta (4.4).
     const formal = res.formalChangeRequests.filter((k) => !(autonomousLateArrival && k === "other_conditions"));
-    const mustHandoff = res.handoffNeeded || formal.length > 0 || decisionReason !== null;
+    // M7.5.54 (titular, 26/12/2026): a equipe decide pelo botão e a IA SEGUE conduzindo. A conversa só vai para a pessoa
+    // quando há outro motivo além da pergunta: pedido de outro tipo, problema relatado ou urgência alta declarada.
+    const covered = (k: string) => card !== null && (card.both && (k === "early_checkin" || k === "late_checkout") ? true : decisionKindFromRequests([k]) === card.kind);
+    const otherReason =
+      formal.some((k) => !covered(k)) || res.problemReported === true || !!res.problemTransfer || (res.handoffUrgency === "high" && card?.kind !== "operational_concession");
+    const inParallel = (card !== null || res.pendingAck === true) && !otherReason;
+    const mustHandoff = !inParallel && (res.handoffNeeded || formal.length > 0 || decisionReason !== null);
     const reason = decisionReason ?? (res.internalQuestion?.trim() || (formal.length > 0 ? formalChangeReason(formal) : null));
     const urgency = decisionReason !== null ? decisionUrgency : res.handoffUrgency;
     // A3: retorno pelo 4b ⇒ a regra do Pilar 4.5 contribuiu (com tipos finais), mesmo que o modelo também tenha marcado
@@ -478,7 +459,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
     let pending: CredentialPendingTypes | null = null;
     // nada mais neste turno foi à equipe, nem pedido, dúvida ou problema declarado; sem a declaração, não é exclusivo
     const exclusive =
-      !mustHandoff && res.formalChangeRequests.length === 0 && !res.factCheck && res.problemReported === false;
+      !mustHandoff && !inParallel && res.formalChangeRequests.length === 0 && !res.teamDecision && res.problemReported === false;
     const withPending = (rep: GuestAiReply, partial: boolean): GuestAiReply =>
       pending ? { ...rep, credentialPending: { ...pending, turnId, partial, exclusive } } : rep;
     let delivered: string[] = [];
@@ -537,6 +518,9 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
       // sistema não pode fazer (imóvel sem código cadastrado, D9 negou agora, falha de leitura). Mandar o que sobrou
       // ("Seguem as informações de acesso: Os dados eu te passo por aqui") é uma promessa vazia e, pior, pode trazer
       // afirmações sem lastro. A IA não fala: a equipe recebe o aviso prioritário e responde com o dado real.
+      // a conversa fica com a IA: sem o encaminhamento, quem avisa a equipe da pergunta nova é este aviso
+      if (inParallel && notify !== null)
+        await (deps.notifyDecision ?? (await import("@/lib/guest-ai-decision.server")).notifyDecisionOpened)({ conversationId: req.conversationId, triggerMessageId: req.messageId, reason: notify }).catch(() => undefined);
       return mustHandoff
         ? withDelivered(formalOf(toHandoff(text, reason, urgency)))
         : withDelivered({ reply: sanitizeResidualTags(text), handoff: false, ...(res.bookingNote === true ? { bookingNote: true as const } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) });
@@ -608,7 +592,6 @@ async function deterministicFallback(
     const fbKinds = requests.filter((k: string) => !(!open.opened && "code" in open && open.code === "autonomous_late_arrival" && k === "other_conditions"));
     const fb = (rep: GuestAiReply) => withFormal(rep, fbKinds, ["fallback_sem_modelo", decisionOriginOf(open)], null);
     if (open.opened) return fb(toHandoff("", open.reason, DECISION_HANDOFF_URGENCY));
-    if (open.code === "same_day_turnover") return fb(toHandoff("", open.reason, "normal"));
     if (open.code === "pending_exists" || open.code === "exists") return fb(toHandoff("", open.reason, DECISION_HANDOFF_URGENCY));
     return fb(toHandoff("", undefined, "normal"));
   } catch {

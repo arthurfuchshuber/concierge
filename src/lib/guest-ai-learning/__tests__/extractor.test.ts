@@ -52,7 +52,7 @@ function fakeDb() {
   };
 }
 
-const out = (...c: Array<{ categoria: string; fato: string; evidencias: string[]; confirmacao_hospede?: boolean }>) => ({ candidatos: c });
+const out = (...c: Array<{ categoria: string; fato: string; evidencias: string[]; confirmacao_hospede?: boolean; temporalidade?: string }>) => ({ candidatos: c.map((x) => ({ temporalidade: "permanente", ...x })) });
 const WIFI = { categoria: "equipamentos", fato: "O Wi-Fi da varanda depende do repetidor branco atrás da TV da sala.", evidencias: ["m2", "m3"], confirmacao_hospede: true };
 
 describe("1) candidato válido nasce PENDENTE pela RPC existente", () => {
@@ -126,23 +126,59 @@ describe("2) segredo/credencial nunca é aprendido (D9)", () => {
   });
 });
 
-describe("3) fato pontual/efêmero é recusado", () => {
-  it.each([
-    ["data", "A limpeza extra foi feita em 08/11 a pedido da equipe."],
-    ["horário da estadia", "O check-in desta reserva ficou para 14h30 por causa do voo."],
-    ["valor", "A taxa de pet cobrada foi de R$ 150 nesta estadia."],
-    ["telefone", "Para reparos chamar o eletricista no 45 99999-1234."],
-    ["referência à estadia", "Hoje a água quente demorou para chegar no chuveiro."],
-    ["nome de hóspede", "A Dona Maria achou o colchão do quarto duro demais."],
-    ["preferência de um hóspede", "O hóspede prefere toalhas extras no banheiro social."],
-  ])("%s", async (_, fato) => {
+describe("3) quem diz se o fato é do imóvel ou da estadia é a IA que leu a conversa (M7.5.59)", () => {
+  const tryFact = async (over: { fato: string; temporalidade?: string }, extra: Record<string, unknown> = {}) => {
     const f = fakeDb();
     const r = await extractAndProposeLearnings(
-      { trigger: "checkout_done", propertyId: P1, messages: CONV, traceId: "t" },
-      { env: ON, provider: provider(out({ categoria: "duvidas_frequentes", fato, evidencias: ["m2"] })), propose: (c) => proposeLearningCandidate(c, { db: f.db }), log: () => {} },
+      { trigger: "checkout_done", propertyId: P1, messages: CONV, traceId: "t", reservationId: "r1" },
+      {
+        env: ON,
+        provider: provider(out({ categoria: "duvidas_frequentes", evidencias: ["m2"], ...over })),
+        propose: (c) => proposeLearningCandidate(c, { db: f.db }),
+        approve: async () => true,
+        reservationGuest: async () => ["Maria Souza"],
+        log: () => {},
+        ...extra,
+      },
     );
-    expect(r.proposed).toBe(0);
-    expect(f.calls).toHaveLength(0);
+    return { r, calls: f.calls.length };
+  };
+  it("a IA disse 'estadia' ou não disse: não vira regra, seja qual for a redação", async () => {
+    for (const temporalidade of ["estadia", "", "sempre"]) {
+      const { r, calls } = await tryFact({ fato: "O colchão do quarto é firme e confortável.", temporalidade });
+      expect(r.refused["one_stay"]).toBe(1);
+      expect(calls).toBe(0);
+    }
+  });
+  it.each([
+    "A piscina do condomínio funciona das 8h às 22h, inclusive hoje e nos feriados.",
+    "Toalhas extras: o hóspede pediu, o zelador entrega na portaria.",
+  ])("a IA disse 'permanente': nenhuma palavra recusa (%s)", async (fato) => {
+    expect((await tryFact({ fato })).calls).toBe(1);
+  });
+  it.each([
+    ["valor", "A taxa de pet cobrada é de R$ 150 por estadia."],
+    ["telefone", "Para reparos chamar o eletricista no 45 99999-1234."],
+    ["nome do hóspede, conferido com a reserva", "Dona Maria achou o colchão do quarto duro demais."],
+  ])("dado protegido continua fora mesmo com 'permanente': %s", async (_, fato) => {
+    const { r, calls } = await tryFact({ fato });
+    expect(r.refused["protected_data"]).toBe(1);
+    expect(calls).toBe(0);
+  });
+  it("falha passageira ao ler o nome: tenta de novo e segue conferindo", async () => {
+    const reservationGuest = vi.fn(async () => ["Maria Souza"]).mockRejectedValueOnce(new Error("banco"));
+    const { r } = await tryFact({ fato: "Dona Maria achou o colchão do quarto duro demais." }, { reservationGuest });
+    expect(reservationGuest).toHaveBeenCalledTimes(2);
+    expect(r.refused["protected_data"]).toBe(1);
+  });
+  it("sem conseguir ler o nome nas duas tentativas: nada é proposto, com registro e sem chamar a IA", async () => {
+    const log = vi.fn();
+    const reservationGuest = vi.fn(async () => Promise.reject(new Error("banco")));
+    const { r, calls } = await tryFact({ fato: "O colchão do quarto é firme e confortável." }, { reservationGuest, log });
+    expect(reservationGuest).toHaveBeenCalledTimes(2);
+    expect(calls).toBe(0);
+    expect(r).toMatchObject({ status: "failed", reason: "guest_name_unavailable", costUsd: 0 });
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ reason: "guest_name_unavailable" }));
   });
 });
 
@@ -152,7 +188,7 @@ describe("4) isolamento estrito por imóvel", () => {
     await extractAndProposeLearnings(
       { trigger: "checkout_done", propertyId: P2, messages: CONV, traceId: "t" },
       // mesmo que o modelo invente campos de imóvel, eles são ignorados
-      { env: ON, provider: provider({ candidatos: [{ ...WIFI, imovel: P1, property_id: P1 }] }), propose: (c) => proposeLearningCandidate(c, { db: f.db }), log: () => {} },
+      { env: ON, provider: provider({ candidatos: [{ temporalidade: "permanente", ...WIFI, imovel: P1, property_id: P1 }] }), propose: (c) => proposeLearningCandidate(c, { db: f.db }), log: () => {} },
     );
     expect(f.calls.map((c) => c.args["p_property_id"])).toEqual([P2]);
   });
@@ -211,7 +247,7 @@ describe("validação, custo e fail-closed", () => {
     const prompt = buildLearningPrompt("checkout_done", CONV)!;
     expect(parseLearningOutput(out({ ...WIFI, categoria: "senhas" }), prompt, "checkout_done").dropped).toEqual(["category_invalid"]);
     expect(parseLearningOutput("x", prompt, "checkout_done")).toEqual({ candidates: [], dropped: ["malformed"] });
-    const many = parseLearningOutput({ candidatos: Array.from({ length: 9 }, () => WIFI) }, prompt, "checkout_done");
+    const many = parseLearningOutput({ candidatos: Array.from({ length: 9 }, () => ({ temporalidade: "permanente", ...WIFI })) }, prompt, "checkout_done");
     expect(many.candidates).toHaveLength(5);
   });
 

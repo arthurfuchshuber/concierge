@@ -95,7 +95,7 @@ describe("M7.5.28 · número do próprio apartamento", () => {
     expect(apartmentFromDossierRow(null)).toBeNull();
   });
 
-  it("duas unidades com o mesmo número seguem ambíguas e barradas", () => {
+  it("duas unidades reais com o mesmo número: citar pode (M7.5.60), oferecer segue barrado", () => {
     const r = buildTurnUnitRegistry({
       tenantId: T1,
       propertyId: "p1",
@@ -107,7 +107,8 @@ describe("M7.5.28 · número do próprio apartamento", () => {
       historyTexts: [],
       primaryApartmentNumber: "202",
     });
-    expect(checkUnitMentions("Seu apartamento 202 fica no segundo andar.", r).blocks.length).toBeGreaterThan(0);
+    expect(checkUnitMentions("Seu apartamento 202 fica no segundo andar.", r).blocks).toEqual([]);
+    expect(checkUnitMentions("Tenho o apartamento 202 livre para você.", r).blocks.length).toBeGreaterThan(0);
   });
 
   it("a cadeia só lê o número do Dossiê principal do MESMO imóvel e da MESMA conta do turno", () => {

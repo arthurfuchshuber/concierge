@@ -36,7 +36,7 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | `cleanings:read` | `GET /cleanings`, `GET /providers` |
 | `tasks:read` | `GET /tasks` |
 | `banks:read` | `GET /banks`, `GET /banks/transactions` |
-| `finance:read` | Valores em reservas (inclusive o repasse), limpezas, pendências, imóveis, prestadores e campos do imóvel (sem ela, nenhum valor é devolvido); `GET /finance/owners`, `GET /finance/entries`, `GET /payouts/summary` |
+| `finance:read` | Valores em reservas (inclusive o repasse), limpezas, pendências, imóveis, prestadores e campos do imóvel (sem ela, nenhum valor é devolvido); `GET /finance/owners`, `GET /finance/entries`, `GET /payouts/summary`, `GET /statement`, `GET /statement/summary` |
 | `documents:read` | `GET /documents`, `GET /documents/{id}` |
 | `contracts:read` | `GET /contracts`, `GET /contracts/{id}` |
 | `stakeholders:read` | `GET /stakeholders`, `GET /stakeholders/{id}` |
@@ -49,7 +49,7 @@ Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao p�
 | `cleanings:write` | `POST /cleanings`, `POST /cleanings/complete`, `POST /cleanings/assign` |
 | `tasks:write` | `POST /tasks`, `PATCH /tasks/{id}` |
 | `properties:write` | `PATCH`, `POST` e `DELETE /properties/{id}/fields` |
-| `finance:write` | Alterar valores: gasto de uma pendência, valor da limpeza do imóvel, taxas e preços do anúncio, valor informado numa limpeza manual; `POST /cleanings/price`; `POST /finance/entries`, `PATCH` e `DELETE /finance/entries/{id}` (sem ela, valores nunca mudam); ações do Asaas (cobrar, cancelar cobrança, pagar por Pix) e do BTG Pactual (cobrar, prorrogar, cancelar, devolver Pix, pagar) |
+| `finance:write` | Alterar valores: gasto de uma pendência, valor da limpeza do imóvel, taxas e preços do anúncio, valor informado numa limpeza manual; `POST /cleanings/price`; `POST /finance/entries`, `PATCH` e `DELETE /finance/entries/{id}`; `POST /statement/import` (sem ela, valores nunca mudam); ações do Asaas (cobrar, cancelar cobrança, pagar por Pix) e do BTG Pactual (cobrar, prorrogar, cancelar, devolver Pix, pagar) |
 | `documents:write` | `POST /documents`, `DELETE /documents/{id}` |
 | `contracts:write` | `POST /contracts/sync` e ações de Contratos (enviar, cancelar, reenviar o link, mudar o prazo) |
 | `stakeholders:write` | `POST /stakeholders`, `PATCH /stakeholders/{id}` |
@@ -89,8 +89,12 @@ Filtros: `property_id`.
   "bathrooms": 1, "active": true, "host_label": "Anfitrião Sigma", "cohost_label": null,
   "updated_at": "2026-12-17T12:00:00+00:00",
   "owner_id": "…", "owner_label": "Ana Imóveis", "provider_id": "…", "provider_label": "Maria Limpeza",
-  "cleaning_price_normal": 150, "cleaning_price_full": 300, "guest_cleaning_fee": 160 } ] }
+  "cleaning_price_normal": 150, "cleaning_price_full": 300, "guest_cleaning_fee": 160,
+  "listings": [ { "id": "123", "title": "Studio 101", "is_twin": false, "rating": 4.95 },
+                { "id": "456", "title": "Studio 101 Centro", "is_twin": true, "rating": 4.8 } ] } ] }
 ```
+
+`listings` (26/12/2026): os anúncios do imóvel, cada um com a própria nota no Airbnb (`rating` nulo = sem nota lida). `listings` nulo = não pôde ser lido agora.
 
 | Campo (desde 18/12/2026) | O que é |
 | --- | --- |
@@ -386,7 +390,7 @@ Cria uma limpeza manual (rotina "Nova limpeza"): `property_id`, `provider_id` (d
 
 #### GET /payouts/summary
 Filtros: `from`, `to` (AAAA-MM-DD, check-in dentro do período, `to` inclusivo; padrão últimos 30 dias; máximo 366 dias),
-`property_id`. Permissão `finance:read`. Soma o repasse líquido total (`net_payout_total`) das reservas confirmadas
+`property_id`, `listing_id` (limita tudo a um anúncio). Permissão `finance:read`. Soma o repasse líquido total (`net_payout_total`) das reservas confirmadas
 com check-in no período, agrupado por destino, e mostra à parte quanto foi para anfitriões e para coanfitriões.
 
 ```json
@@ -397,13 +401,68 @@ com check-in no período, agrupado por destino, e mostra à parte quanto foi par
   "reservations_without_amount": 1, "reservations_without_split": 12,
   "by_role_estimated": [ { "role": "host", "reservations": 5, "total_amount": 3100.00 },
                          { "role": "cohost", "reservations": 4, "total_amount": 610.40 } ],
-  "reservations_with_estimated_split": 5 }
+  "reservations_with_estimated_split": 5, "reservations_without_listing": 0,
+  "by_listing": [ { "property_id": "…", "listing": { "id": "123", "title": "Casa Principal", "is_twin": false }, "reservations": 30, "total_amount": 21240.55 },
+                  { "property_id": "…", "listing": { "id": "456", "title": "Casa Gêmea", "is_twin": true }, "reservations": 12, "total_amount": 10000.00 } ] }
 ```
+
+`by_listing` (26/12/2026): cada anúncio isolado, com o gêmeo separado do principal da mesma casa; os outros campos são
+totais, em que os gêmeos se unem e cada reserva entra uma vez. Some um ou outro, nunca os dois. `listing.id` nulo =
+reserva sem prova de anúncio. `by_listing` nulo = a separação não pôde ser lida agora; os totais continuam certos.
 
 Enquanto a Channex não informar o destino bancário, `data` traz um grupo só, com `destination_label: null`.
 `by_role` soma só as reservas com divisão comprovada (`amounts_reconciled: true`); as demais entram em
 `reservations_without_split`. Divisões estimadas nunca entram em `by_role`: somam à parte em `by_role_estimated`, e a
 quantidade vem em `reservations_with_estimated_split`. Reserva sem valor gravado não entra na soma e é contada em `reservations_without_amount`.
+
+### Extrato dos canais (26/12/2026)
+
+Registro à parte de tudo o que o canal pagou, cobrou, devolveu ou transferiu, **pelo dia do pagamento**. Não muda
+reservas nem `GET /payouts/summary` (que soma por check-in). Começa pelo Airbnb; o canal vem em cada linha.
+
+#### GET /statement
+Permissão `finance:read`. Filtros: `from`, `to` (AAAA-MM-DD, dia do pagamento, `to` inclusivo; padrão últimos 12 meses;
+máximo 10 anos), `channel`, `type`, `property_id`, `limit` (1–200, padrão 100), `offset`, e `listing_id`. Ordem: mais recente primeiro.
+
+- `type`: `reservation`, `cohost_share`, `resolution_payment`, `resolution_adjustment`, `adjustment`, `cancellation_fee`,
+  `cancellation_fee_refund`, `misc_credit`, `bank_transfer` ou `other` (tipo novo do canal; o nome vem em `original_type`).
+- `counted`: entra na soma? Transferência bancária não entra (é o depósito das outras linhas), nem aviso já coberto pelo arquivo.
+- `origin`: `file` (arquivo do canal) ou `notice` (aviso automático). `notice_state`: `pending` (vale até o arquivo
+  chegar), `confirmed`, `divergent` (o arquivo traz a reserva de outro jeito: conferir), `unconfirmed` (o arquivo cobriu a
+  data e não trouxe) ou `superseded` (veio aviso mais novo). Só `pending` entra na soma.
+  Aviso da segunda parcela de uma reserva que o arquivo já traz fica `divergent` e só soma quando o próximo arquivo a trouxer.
+  Entre avisos seguidos da mesma reserva vale o último valor diferente: se o primeiro valor for reenviado, ele não volta a valer.
+- `superseded`: linha que um arquivo comprovado mais novo não trouxe. Fica guardada e deixa de somar.
+- `listing`: o anúncio em que o lançamento aconteceu (`id`, `title`, `is_twin`). O gêmeo mantém os números dele.
+- `property_id`: a casa do anúncio; gêmeos têm a mesma. Para um anúncio isolado filtre por `listing_id`; para a casa, com
+  os gêmeos unidos, por `property_id`. O vínculo é refeito a cada consulta: gêmeo conectado hoje vale para o histórico inteiro.
+- `property_basis`, de onde veio a casa: `reservation` (mesmo código de uma reserva, ou nome já ligado por uma), `listing`
+  (anúncio conectado), `twin` (anúncio gêmeo ativo), `conflict` (provas de casas diferentes) ou `none` (sem prova). Nos
+  dois últimos, `property_id` vem `null`.
+- A mesma reserva pode aparecer no perfil do anfitrião e no do coanfitrião, como no canal: some por `profile`.
+
+Dados bancários e contato do hóspede nunca saem. Chave restrita a imóveis só vê linhas ligadas a eles.
+
+#### GET /statement/summary
+Permissão `finance:read`. Filtros `from`, `to` (valem pelo mês inteiro), `channel`, `listing_id`, `property_id`. Três recortes das
+mesmas linhas (não some um com o outro), todos com `total`, `to_confirm` (parte que ainda é só aviso), `lines` e `by_type`:
+
+- `data`: por mês, canal, perfil e moeda; igual ao da página de Ganhos do canal.
+- `by_listing`: cada anúncio isolado. O gêmeo aparece separado do principal.
+- `reservations_without_listing`: reservas do período sem prova de anúncio. Com `listing_id`, conta só as da mesma casa,
+  que ficaram fora da resposta. Nulo = o anúncio das reservas não pôde ser lido.
+- `by_owner`: total do proprietário, com os anúncios gêmeos unidos e cada lançamento contado uma vez.
+
+`unlinked_listings` lista os anúncios sem casa, com `reason` `no_proof` ou `conflict`.
+
+#### POST /statement/import
+Permissão `finance:write`, só com chave de todos os imóveis (restrita: 422). Corpo: `profile_key` (número do perfil no
+Airbnb), `profile_label`, `csv` (conteúdo do arquivo de ganhos pagos, até 8 MB no corpo) `dry_run` e, opcional, `covers`:
+`{ "from": "2026-12-01", "to": "2026-12-31", "totals": { "BRL": 1234.56 } }`, o período e o total que a página de Ganhos
+mostra nele. Se a soma das linhas for esse total, o arquivo prova o período inteiro, e a linha antiga que ele não traz sai da
+soma (o canal a corrigiu). Se não for, responde 400 e nada é gravado. Sem `covers`, só acrescenta linhas. Repetir o arquivo
+não cria nada, e o arquivo entra inteiro ou não entra. Resposta: `lines_total`, `lines_new`, `monthly_totals`, `unknown_types` e `differences`
+(`not_in_file`, `notice_not_in_file`, `notice_amount`). Arquivo fora do formato responde 400 e nada é gravado.
 
 ### Atividade da equipe (Fase 51, 18/12/2026)
 
@@ -467,7 +526,7 @@ PATCH altera só o que for enviado (`direction`, `description`, `amount`, `due_d
 - `GET /integrations`: o que está conectado (ClickSign, Airbnb com o modo da conta, bancos) e a situação de cada conexão. Nunca devolve chave, token ou segredo.
 
 ### Proprietários e prestadores
-- `GET /stakeholders?kind=owner|provider` e `GET /stakeholders/{id}?kind=`: cadastro completo (documento, contato, endereço, contrato).
+- `GET /stakeholders?kind=owner|provider` e `GET /stakeholders/{id}?kind=`: cadastro completo (documento, contato, endereço, contrato). Chave restrita a imóveis: só os proprietários desses imóveis e só os prestadores vinculados a eles; os demais respondem 404.
 - `POST /stakeholders` com `{ "kind", "name", ... }` cria; `PATCH /stakeholders/{id}?kind=` altera só o que for enviado (`null` limpa). CPF/CNPJ são validados.
 - Situação, exclusão, vínculo com imóvel, notas e atividades do cadastro: pelas ações (`setStakeholderStatus`, `deleteStakeholder`, `linkPropertyToOwner`…). Chave restrita a imóveis lê os proprietários desses imóveis e não altera cadastros.
 

@@ -66,6 +66,30 @@ export function payoutSummaryRange(params: URLSearchParams, nowMs: number = Date
   return { from, to };
 }
 
+/** Período do extrato dos canais: padrão últimos 12 meses; no máximo 10 anos, para o histórico inteiro sair de uma vez. */
+export function statementRange(params: URLSearchParams, nowMs: number = Date.now()): { from: string; to: string } {
+  const to = isoDateParam(params, "to") ?? todayIso(nowMs);
+  const from = isoDateParam(params, "from") ?? addDays(to, -365);
+  if (from > to) throw new ApiInputError('"to" deve ser igual ou posterior a "from".');
+  if (daysBetween(from, to) > 3660) throw new ApiInputError("O período máximo é de 10 anos.");
+  return { from, to };
+}
+
+export function channelParam(params: URLSearchParams): string | null {
+  const raw = params.get("channel");
+  if (!raw) return null;
+  if (!/^[a-z0-9_]{2,40}$/.test(raw)) throw new ApiInputError('O parâmetro "channel" é inválido.');
+  return raw;
+}
+
+/** Número do anúncio no canal: filtra um anúncio só, sem o gêmeo. */
+export function listingIdParam(params: URLSearchParams): string | null {
+  const raw = params.get("listing_id");
+  if (!raw) return null;
+  if (!/^\d{1,30}$/.test(raw)) throw new ApiInputError('O parâmetro "listing_id" é inválido.');
+  return raw;
+}
+
 export type ApiReadContext = {
   caller: ApiCaller;
   db: ApiDb;

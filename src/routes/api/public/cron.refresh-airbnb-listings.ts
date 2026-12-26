@@ -58,6 +58,12 @@ export const Route = createFileRoute("/api/public/cron/refresh-airbnb-listings")
               console.warn("[cron:refresh-airbnb-listings] anúncio público", { property_id: propertyId, error: "leitura da página pública falhou" });
             } else if (res.value.changed) listingsChanged++;
           });
+          // Nota de cada anúncio gêmeo, que não é a do principal. Falha aqui nunca derruba o restante.
+          const { refreshTwinRatings } = await import("@/lib/channex-listing.server");
+          const twinRatings = await refreshTwinRatings().catch((err) => {
+            console.error("[cron:refresh-airbnb-listings] nota dos gêmeos", err);
+            return null;
+          });
           // Dados do anfitrião de TODOS os anúncios conectados (endereço, coordenadas, cômodos, fotos, Wi-Fi,
           // check-in e tarefas de saída). Fase 46: fonte primária = ação `listing_details` da Channex, em lotes de 3
           // (`settleInChunks`); a API direta do Airbnb só como reserva. Falha aqui nunca derruba o restante.
@@ -81,7 +87,7 @@ export const Route = createFileRoute("/api/public/cron/refresh-airbnb-listings")
           } catch (err) {
             console.error("[cron:refresh-airbnb-listings] fatos da estadia", err);
           }
-          return Response.json({ ok: true, ...covers, listingsChanged, listingsFailed, channex, hostApi, reservationFacts });
+          return Response.json({ ok: true, ...covers, listingsChanged, listingsFailed, twinRatings, channex, hostApi, reservationFacts });
         } catch (err) {
           console.error("[cron:refresh-airbnb-listings]", err);
           return Response.json({ ok: false }, { status: 500 });

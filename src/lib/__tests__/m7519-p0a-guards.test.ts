@@ -95,9 +95,9 @@ describe("P0a · guarda temporal (com reserva)", () => {
     const { r } = await open(["Posso sair mais tarde?"], ["late_checkout"]);
     expect(r).toMatchObject({ opened: true, kind: "late_checkout" });
   });
-  it("G16 pedido de flexibilidade com horário dentro do oficial ⇒ comportamento atual preservado", async () => {
+  it("G16 pedido de flexibilidade de saída com horário ANTES do oficial ⇒ não precisa de liberação (M7.5.54)", async () => {
     const { r } = await open(["Posso sair mais tarde, umas 10h?"], ["late_checkout"]);
-    expect(r).toMatchObject({ opened: true });
+    expect(r).toEqual({ opened: false, code: "not_an_exception" });
   });
   it("G15 horário oficial ausente ⇒ nenhum horário inventado; segue como antes", async () => {
     const { r } = await open(["Consigo sair às 10h?"], ["late_checkout"], { checkout: null });
@@ -189,11 +189,11 @@ describe("P0a · G19 ponto único de execução", () => {
       const p = path.join(d, n);
       return statSync(p).isDirectory() ? (n === "__tests__" || n === "generated" || n === "node_modules" ? [] : walk(p)) : /\.(ts|tsx)$/.test(n) ? [p] : [];
     });
-  it("só guest-ai-decision.server.ts chama a RPC de abertura (openHumanDecision e confirmação de fato)", () => {
+  it("só guest-ai-decision.server.ts chama a RPC de abertura (openHumanDecision)", () => {
     const root = path.resolve(__dirname, "../..");
     const users = walk(root).filter((f) => readFileSync(f, "utf8").includes("guest_ai_decision_open") && !f.endsWith("integrations/supabase/types.ts"));
     expect(users.map((f) => path.relative(root, f))).toEqual(["lib/guest-ai-decision.server.ts"]);
     const src = readFileSync(path.join(root, "lib/guest-ai-decision.server.ts"), "utf8");
-    expect((src.match(/rpc\("guest_ai_decision_open"/g) ?? []).length).toBe(2);
+    expect((src.match(/rpc\("guest_ai_decision_open"/g) ?? []).length).toBe(1);
   });
 });

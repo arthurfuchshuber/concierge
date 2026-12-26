@@ -18,6 +18,7 @@
  *     técnica em encaminhamento humano.
  */
 import type { ReasoningEffort } from "@/lib/assistant/reasoning";
+import { ELASTIC_EFFORT, SHORT_TIME_EFFORT } from "@/lib/ai-core/elasticity";
 
 /** Prazo do turno inteiro (planejamento, chamadas ao modelo e ferramentas), contado do início do turno. */
 export const TURN_BUDGET_MS = 150_000;
@@ -127,6 +128,16 @@ export function stepPolicy(base: ReasoningEffort, opts: { action: boolean }): St
     synthesisEffort: !fixed && RANK[base] >= RANK.xhigh ? base : null,
   };
 }
+
+/**
+ * Base elástica: o modelo dosa o raciocínio em toda etapa e encerra quando tem a resposta, sem síntese forçada. Só a
+ * repetição de uma chamada que estourou o prazo é curta, por tempo.
+ */
+export const ELASTIC_STEP_POLICY = Object.freeze({
+  effortFor: () => ELASTIC_EFFORT,
+  retryEffort: () => SHORT_TIME_EFFORT,
+  synthesisEffort: null,
+});
 
 /** Instrução da síntese final (sem ferramentas, esforço original, com os resultados já coletados). */
 export const SYNTHESIS_INSTRUCTIONS =

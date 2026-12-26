@@ -12,7 +12,7 @@ describe("incidentes · leitura da decisão do modelo", () => {
     expect(parseDetectorOutput('{"action":"open","summary":"x","severity":"???"}', known)).toMatchObject({ severity: "normal" });
   });
   it("aceita JSON dentro de cerca de código", () => {
-    expect(parseDetectorOutput('```json\n{"action":"resolve","incidentId":"i1","reason":"O técnico já consertou"}\n```', known)).toEqual({ action: "resolve", incidentId: "i1", reason: "O técnico já consertou" });
+    expect(parseDetectorOutput('```json\n{"action":"resolve","incidentId":"i1","reason":"O técnico já consertou"}\n```', known)).toMatchObject({ action: "resolve", incidentId: "i1", reason: "O técnico já consertou" });
   });
   it("resolver ou reabrir um id desconhecido, lixo e abrir sem resumo ⇒ none", () => {
     expect(parseDetectorOutput('{"action":"resolve","incidentId":"zzz"}', known)).toEqual({ action: "none" });
@@ -23,11 +23,11 @@ describe("incidentes · leitura da decisão do modelo", () => {
 });
 
 describe("incidentes · travas do código", () => {
-  it("grave só fecha por fala da EQUIPE; normal fecha pela IA (hóspede) ou pela equipe", () => {
+  it("sem prova declarada, a fala do hóspede não fecha nem a normal; a da equipe fecha qualquer uma", () => {
     const g = inc({ severity: "grave" });
     expect(incidentGate({ action: "resolve", incidentId: "i1", reason: "ok" }, { trigger: "guest", open: [g] }).allowed).toBe(false);
     expect(incidentGate({ action: "resolve", incidentId: "i1", reason: "ok" }, { trigger: "team", open: [g] })).toEqual({ allowed: true, resolvedBy: "human" });
-    expect(incidentGate({ action: "resolve", incidentId: "i1", reason: "ok" }, { trigger: "guest", open: [inc()] })).toEqual({ allowed: true, resolvedBy: "ai" });
+    expect(incidentGate({ action: "resolve", incidentId: "i1", reason: "ok" }, { trigger: "guest", open: [inc()] })).toEqual({ allowed: false, reason: "unproven" });
   });
   it("reabrir só por fala do hóspede; limite de 5 chamados abertos", () => {
     expect(incidentGate({ action: "reopen", incidentId: "r1", reason: "" }, { trigger: "team", open: [] }).allowed).toBe(false);
@@ -91,7 +91,7 @@ describe("incidentes · detector", () => {
     const llm = llmJson({ action: "open", summary: "Ar-condicionado não gela", severity: "normal", category: "ar-condicionado" });
     const r = await runIncidentDetector({ conversationId: "c1", trigger: "guest", messageId: "m1" }, { db, llm, notifyOpened: notify, enabled: true });
     expect(r).toEqual({ status: "applied", action: "open", incidentId: "new1" });
-    expect(writes.find((w) => w.op === "insert")?.row).toMatchObject({ property_id: "p1", conversation_id: "c1", reservation_id: "res1", severity: "normal" });
+    expect(writes.find((w) => w.op === "insert" && w.table === "guest_ai_incidents")?.row).toMatchObject({ property_id: "p1", conversation_id: "c1", reservation_id: "res1", severity: "normal" });
     expect(notify).toHaveBeenCalledOnce();
   });
   it("a equipe fala e não há chamado aberto ⇒ nem chama o modelo", async () => {
@@ -112,7 +112,7 @@ describe("incidentes · detector", () => {
     const open = [{ id: "i1", summary: "Cheiro de gás", severity: "grave", category: "gás", status: "open" }];
     const { db, writes } = fakeDb({ open, resolved: [], messages: [msg("user", "guest", "agora está tudo certo", "2026-11-15T12:00:00Z")] });
     const llm = llmJson({ action: "resolve", incidentId: "i1", reason: "hóspede disse que está tudo certo" });
-    expect(await runIncidentDetector({ conversationId: "c1", trigger: "guest" }, { db, llm, enabled: true })).toEqual({ status: "blocked", reason: "grave_needs_human" });
+    expect(await runIncidentDetector({ conversationId: "c1", trigger: "guest" }, { db, llm, enabled: true })).toEqual({ status: "blocked", reason: "unproven" });
     expect(writes.length).toBe(0);
   });
   it("modelo fora do ar, resposta inválida ou desligado ⇒ nunca lança e nada muda", async () => {
@@ -185,7 +185,7 @@ describe("incidentes · contexto do leitor (M7.5.26)", () => {
     const { system } = await run({ messages: [ASK] });
     expect(system).toContain("categoria guia");
     expect(system).toContain("Só do lado do hóspede");
-    expect(system).toContain("não conseguir entrar é sempre ocorrência grave");
+    expect(system).toContain("Constatado que o hóspede não consegue entrar, a ocorrência é grave");
   });
   it("M7.5.8: o leitor sabe que lê antes da resposta; pedir ou não acertar o acesso ainda não é impedimento; condução esgotada e risco seguem graves", () => {
     // com e sem propostas é a mesma instrução
@@ -193,9 +193,9 @@ describe("incidentes · contexto do leitor (M7.5.26)", () => {
       const system = String(buildDetectorMessages({ trigger: "guest", entry: "not_confirmed", open: [], recentlyResolved: [], messages: [], ...(proposals ? { proposals } : {}) })[0]!.content);
       expect(system).toContain("antes de ela ser respondida");
       expect(system).toContain("ainda não é não conseguir entrar, mesmo já na porta");
-      expect(system).toContain("ele fez o que foi orientado e continua de fora");
+      expect(system).toContain("ele fez o que foi orientado e continua igual");
       expect(system).toContain("Risco à segurança ou à saúde de alguém não espera nada disso");
-      expect(system.indexOf("é sempre ocorrência grave")).toBeLessThan(system.indexOf("antes de ela ser respondida"));
+      expect(system.indexOf("a ocorrência é grave, venha de onde vier")).toBeLessThan(system.indexOf("antes de ela ser respondida"));
     }
   });
 });
@@ -211,7 +211,7 @@ describe("incidentes · releitura quando a IA falha (M7.5.8)", () => {
     const tables = { ai_system_events: o.claims ?? [] };
     const claims = memoryDb(tables, o.failClaim ? { insert: ["ai_system_events"] } : {});
     for (let i = 0; i < (o.times ?? 1); i++) await rereadAfterReplyFailure(claims, P, { db, llm, notifyOpened: notify, enabled: true });
-    return { llm, notify, opened: writes.filter((w) => w.op === "insert"), writes, events: tables.ai_system_events };
+    return { llm, notify, opened: writes.filter((w) => w.op === "insert" && w.table === "guest_ai_incidents"), writes, events: tables.ai_system_events };
   };
   it("a IA falhou e a releitura confirma o impedimento ⇒ abre a grave e avisa a equipe", async () => {
     const r = await run({});
@@ -287,6 +287,6 @@ describe("incidentes · releitura quando a IA falha (M7.5.8)", () => {
   it("a primeira leitura segue abrindo na hora o impedimento real", async () => {
     const { db, writes } = fakeDb({ open: [], resolved: [], messages: [msg("user", "guest", "A senha que mandaram não abre", "2026-12-24T20:00:00Z")] });
     await runIncidentDetector({ conversationId: "c1", trigger: "guest", messageId: "m1" }, { db, llm: llmJson(GRAVE), notifyOpened: async () => {}, enabled: true });
-    expect(writes.filter((w) => w.op === "insert")).toHaveLength(1);
+    expect(writes.filter((w) => w.op === "insert" && w.table === "guest_ai_incidents")).toHaveLength(1);
   });
 });

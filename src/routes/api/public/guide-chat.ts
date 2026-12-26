@@ -96,7 +96,7 @@ async function runGuideChat(
 
     // ANTI-ENUMERAÇÃO (Fase 47): guia inexistente, despublicado ou bloqueado por PIN = mesma resposta.
     if (!prop) return guideAccessDeniedResponse();
-    if (prop.require_access_gate) {
+    {
       const { hasGuideIdentification, guideIdentificationCookie } = await import("@/lib/guide-identification.server");
       if (!(await hasGuideIdentification(supabaseAdmin, prop.id, body.slug, getCookie(guideIdentificationCookie(prop.id))))) {
         return guideAccessDeniedResponse();
@@ -576,12 +576,15 @@ export const Route = createFileRoute("/api/public/guide-chat")({
         {
           const { data: prop } = await supabaseAdmin
             .from("properties")
-            .select("id, access_mode, pin_code, published")
+            .select("id, slug, access_mode, pin_code, published")
             .eq("id", (conv as { property_id: string }).property_id)
             .maybeSingle();
-          const p = prop as { id: string; access_mode?: string | null; pin_code?: string | null; published?: boolean | null } | null;
+          const p = prop as { id: string; slug?: string | null; access_mode?: string | null; pin_code?: string | null; published?: boolean | null } | null;
           // Guia despublicado: o histórico deixa de ser servido (igual ao envio).
           if (!p || p.published !== true) return guideAccessDeniedResponse();
+          // O histórico segue a mesma porta do envio: só com reserva ativa conferida.
+          const { canUseGuide } = await import("@/lib/guide-identification.server");
+          if (!(await canUseGuide(supabaseAdmin as SupabaseClient, p.id, p.slug ?? ""))) return guideAccessDeniedResponse();
           if (p && p.access_mode === "pin") {
             const guestAccess = await import("@/lib/guest-access.server");
             const pinOk = await guestAccess.verifyPinCookie(

@@ -201,7 +201,7 @@ export function normalizePropertyDossier(input: NormalizeInput): PropertyDossier
       const descs = strings(pub["descriptions"]);
       descs.forEach((d, i) => push({ id: `listing:public:description:${i + 1}`, label: "Descrição pública do anúncio", value: d, kind: "commercial_description", source: "listing_public_page", audience: "P", note: null, temporal: "current", observedAt: null }));
       const amen = strings(pub["amenities"]);
-      if (amen.length) push({ id: "listing:public:amenities", label: "Comodidades informadas no anúncio", value: amen.join("\n"), kind: "amenity", source: "listing_public_page", audience: "P", note: null, temporal: "current", observedAt: null });
+      if (amen.length) push({ id: "listing:public:amenities", label: "Comodidades da acomodação informadas no anúncio (nada dizem do restante do prédio nem dos vizinhos; o que não está aqui é desconhecido)", value: amen.join("\n"), kind: "amenity", source: "listing_public_page", audience: "P", note: null, temporal: "current", observedAt: null });
       const unav = strings(pub["unavailable"]);
       if (unav.length) push({ id: "listing:public:unavailable", label: "Itens que o anúncio informa como NÃO disponíveis", value: unav.join("\n"), kind: "amenity_unavailable", source: "listing_public_page", audience: "P", note: null, temporal: "current", observedAt: null });
       const rules = str(pub["houseRules"]);

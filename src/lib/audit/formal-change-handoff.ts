@@ -81,7 +81,6 @@ export function decisionOrigin(open: { opened?: boolean; code?: string } | null 
   if (!open) return null;
   if (open.opened) return "decisao_1_clique";
   if (open.code === "pending_exists" || open.code === "exists") return "decisao_1_clique_pendente";
-  if (open.code === "same_day_turnover") return "virada_mesmo_dia";
   return null;
 }
 

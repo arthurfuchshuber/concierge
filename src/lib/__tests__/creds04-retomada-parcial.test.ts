@@ -147,7 +147,7 @@ const aiTexts = () =>
 const events = (type: string) =>
   h.t["ai_system_events"]!.filter((e) => e["event_type"] === `guest_ai.${type}`);
 const conv = () => h.t["property_chat_conversations"]![0]!;
-const lock = { status: "deliver", items: [{ type: "lock" }], includeAccessInstructions: false };
+const lock = { status: "deliver", items: [{ type: "lock" }] };
 const both = {
   text: `${PARTIAL} O código da porta é [[valor:lock]].`,
   textWithoutCredentials: PARTIAL,

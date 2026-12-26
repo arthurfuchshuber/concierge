@@ -8,6 +8,8 @@ import { ISO_DATE, NEWS_WINDOW_DAYS, addDaysIso, filterUpcoming } from "@/lib/ci
 import { OFFICIAL_SOURCE_KINDS, OTHER_SOURCE_KINDS, evaluateEventEvidence, needsEventVerification } from "@/lib/city-news-official";
 
 const Input = z.object({
+  slug: z.string().regex(/^[a-z0-9-]{1,64}$/),
+  previewToken: z.string().max(300).optional().nullable(),
   cityKey: z.string().min(1).max(80),
   cityLabel: z.string().min(1).max(80),
   country: z.string().max(8).optional(),
@@ -562,6 +564,11 @@ export const getCityNews = createServerFn({ method: "POST" })
     if (!allowPublicRate(`city-news:${clientIpFrom(getRequest())}`, 30, 60_000)) return null;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: guide } = await supabaseAdmin
+      .from("properties").select("id").eq("slug", data.slug).eq("published", true).maybeSingle();
+    if (!guide) return null;
+    const { canUseGuide } = await import("@/lib/guide-identification.server");
+    if (!(await canUseGuide(supabaseAdmin, guide.id, data.slug, data.previewToken))) return null;
     // Última edição gravada nos últimos 3 dias. Não usamos igualdade com a
     // data UTC de hoje: o cron grava pela data local da cidade (à noite, num
     // fuso UTC-3, a data UTC já virou) e uma execução falha deixaria o guia

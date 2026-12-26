@@ -46,6 +46,16 @@ describe("M7.5.4 · cumprimento solto durante pendência nossa", () => {
     expect(greetingDuringPending([...base(), e("guest", "Bom dia!", PENDING_VALIDITY_MS / 60_000 + 1)])).toBeNull();
   });
 
+  it("validade por pergunta: a de 13 h atrás fica de fora, a de 1 h vai à IA", () => {
+    const h = [
+      e("guest", "Oi", -60),
+      e("team", "Vão precisar de berço?", 0),
+      e("legacy_ai", "Qual o horário de chegada?", 12 * 60),
+      e("guest", "Boa tarde", 13 * 60),
+    ];
+    expect(greetingDuringPending(h)).toMatchObject({ question: "Qual o horário de chegada?", ageMs: 60 * 60_000 });
+  });
+
   it("já respondida: a resposta do hóspede encerra; depois um 'oi' não reabre", () => {
     const h = [...base(), e("guest", "Umas 15h", 10), e("legacy_ai", "Perfeito, anotado!", 11), e("guest", "Oi", 90)];
     expect(greetingDuringPending(h)).toBeNull();
@@ -60,21 +70,27 @@ describe("M7.5.4 · cumprimento solto durante pendência nossa", () => {
     expect(greetingDuringPending([...base("Podemos fazer a limpeza amanhã às 10h?"), e("guest", "Oi", 79), e("guest", "ok", 80)])).toBeNull();
   });
 
-  it("duas pendências no bloco: vale a última pergunta", () => {
+  it("duas perguntas no bloco: a IA recebe as duas; a idade é a da última", () => {
     const h = [
       e("guest", "Oi", -60),
       e("legacy_ai", "Qual o horário de chegada?", 0),
       e("team", "Vão precisar de berço?", 2),
       e("guest", "Boa tarde", 90),
     ];
-    expect(greetingDuringPending(h)?.question).toBe("Vão precisar de berço?");
+    expect(greetingDuringPending(h)?.question).toBe(
+      "Qual o horário de chegada? Vão precisar de berço?",
+    );
     expect(pendingInteraction(h)?.messageId).toBe(h[2]!.messageId);
   });
 
-  it("pergunta de cortesia não abre pendência", () => {
-    for (const q of ["Oi, Lara! Tudo bem por aí?", "Qualquer coisa estou por aqui. Posso ajudar em algo mais?", "Ficou alguma dúvida?"]) {
-      expect(pendingInteraction([...base(q), e("guest", "Oi", 80)])).toBeNull();
+  it("se a pergunta era só cortesia, quem julga é a IA: ela chega inteira, em qualquer redação (M7.5.64)", () => {
+    for (const q of ["Tudo bem por aí?", "Posso ajudar em algo mais?", "How was the trip?", "Dormiram bem?"]) {
+      expect(pendingInteraction([...base(q), e("guest", "Oi", 80)])?.question).toBe(q);
     }
+  });
+  it("uma cortesia depois da pergunta de verdade não a esconde", () => {
+    const h = [...base("Qual o horário de chegada?"), e("legacy_ai", "Posso ajudar em algo mais?", 1), e("guest", "Oi", 80)];
+    expect(greetingDuringPending(h)?.question).toBe("Qual o horário de chegada? Posso ajudar em algo mais?");
   });
 
   it("sem pergunta nossa: nada a retomar", () => {
@@ -141,6 +157,25 @@ describe("M7.5.4 · compositor e roteiro", async () => {
     expect(c).toContain('"id":"ctx:pendencia_aberta"');
     expect(c).toContain('"perguntada_ha_minutos":80');
     expect(c).toContain("qual o horário previsto de chegada de vocês?");
+    expect(c).toContain('"se_era_so_cortesia_ou_ja_foi_respondida"');
+  });
+
+  it("a equipe já respondeu a própria pergunta: quem vê isso é a IA, avisada de que não há o que retomar", () => {
+    const history = normalizeHistory(
+      [
+        row({ content: "Oi", created_at: iso(-60) }),
+        row({ sender_type: "ai", role: "assistant", content: "Vão precisar de berço?", created_at: iso(0) }),
+        row({ sender_type: "human", role: "assistant", content: "O berço já está montado no quarto.", created_at: iso(5) }),
+        row({ id: MSG, content: "Boa tarde", created_at: iso(90) }),
+      ],
+      { conversationId: CONV, currentMessageId: MSG },
+    );
+    const r = composeTurnPrompt({ context: conversationContext({ phase: "pre_stay", audiences: ["G"] }), history }, { guard: TEST_GUARD });
+    if (r.kind !== "prompt") throw new Error(r.kind);
+    const c = r.prompt.messages.map((m) => m.content).join("\n");
+    expect(c).toContain("Vão precisar de berço?");
+    expect(c).toContain("O berço já está montado no quarto.");
+    expect(c).toContain('"se_era_so_cortesia_ou_ja_foi_respondida"');
   });
 
   it("pendência válida prevalece sobre a retomada de contato (4 h): sem ctx:retomada_de_contato", () => {

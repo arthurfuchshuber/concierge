@@ -1,0 +1,308 @@
+/**
+ * TURNO MORTO SEM DONO (M7.5.68, 26/12/2026). O servidor pode encerrar um atendimento no meio (limite de recursos) ou o
+ * disparo pode se perder: nada é enviado, nenhum erro é tratado e a mensagem do hóspede fica sem resposta. Aqui a IA
+ * ganha UMA nova vez sobre a mesma mensagem, pelo caminho de sempre. Se essa também morrer, a equipe é avisada.
+ *
+ * Silêncio, recusa, bloqueio e orçamento gravam desfecho próprio e não são turno morto. Sem linha de geração não dá para
+ * saber por que nada foi gravado: a nova vez refaz o turno inteiro, e quem decide calar é a IA.
+ */
+import { isPausedNow } from "@/lib/chat/pause";
+import { HUMAN_PAUSE_WINDOW_MS } from "@/lib/guest-ai/policy/human-pause";
+import {
+  isGuest,
+  isHuman,
+  lastSpeech,
+  ms,
+  rereadConversation,
+  RESUMABLE_COLS,
+  resumeConversation,
+  sweepConfig,
+  visibleInOrder,
+  type ResumableConversation,
+  type SweepDeps,
+  type SweepGeneration,
+  type SweepMessage,
+} from "@/lib/post-pause-sweep.server";
+
+export const DEAD_TURN_RESUME_EVENT = "guest_ai.dead_turn_resume";
+export const DEAD_TURN_ALERT_EVENT = "guest_ai.dead_turn_alert";
+export const DEAD_TURN_ALERTED_EVENT = "guest_ai.dead_turn_alerted";
+export const MODEL_STAGE_EVENT = "guest_ai.turn_stage";
+
+export const DEAD_TURN_REASON =
+  "O atendimento automático foi interrompido duas vezes por falha técnica e a última mensagem do hóspede segue sem resposta.";
+
+/** Geração aberta há mais que isto não está viva: o turno longo entrega a contingência em 95 s. */
+export const DEAD_GENERATION_MIN_MS = 3 * 60_000;
+/**
+ * Sem geração, o disparo pode ainda estar na fila: até 180 s atrás do lote anterior (maior prazo de uma rotina), mais
+ * 45 s de espera da reserva e 95 s de turno = 320 s. Não encurte sem ler a fila: turno na fila não é turno morto.
+ */
+export const NO_GENERATION_MIN_MS = 330_000;
+/** O aviso à equipe pode vir depois da idade máxima da retomada, nunca muito depois. */
+const ALERT_EXTRA_MS = 60 * 60_000;
+export const DEAD_TURN_ALERT_ATTEMPTS = 3;
+const PER_RUN = 3;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = any;
+
+/** A geração morreu? `generating` ainda não: a rotina do banco a converte em falha por tempo antes desta varredura. */
+const isDead = (g: SweepGeneration) => g.state === "generation_failed" && g.outcome_code === "generation_timeout";
+
+export type DeadTurnStep = "resume" | "alert" | null;
+
+/**
+ * Decisão PURA sobre a última mensagem do hóspede. `resumedAt` = quando a nova vez foi reservada (`null` = ainda não).
+ * `sweepCovers` = o canal tem a varredura pós-pausa, dona das mensagens escritas durante a pausa.
+ */
+export function planDeadTurn(i: {
+  messages: readonly SweepMessage[];
+  generations: readonly SweepGeneration[];
+  resumedAt: number | null;
+  sweepCovers: boolean;
+  nowMs: number;
+  maxAgeMs: number;
+}): { step: DeadTurnStep; triggerId: string; triggerCreatedAt: string; generationAt: string | null } | null {
+  const last = lastSpeech(i.messages);
+  if (!last || !isGuest(last.m)) return null;
+  if (i.nowMs - last.t > i.maxAgeMs + (i.resumedAt === null ? 0 : ALERT_EXTRA_MS)) return null;
+  // qualquer geração viva ou com desfecho próprio ⇒ a mensagem tem dono
+  if (!i.generations.every(isDead)) return null;
+  const at = (g: SweepGeneration) => ms(g.created_at) ?? i.nowMs;
+  const newest = [...i.generations].sort((a, b) => at(b) - at(a))[0] ?? null;
+  const out = {
+    triggerId: last.m.id,
+    triggerCreatedAt: last.m.created_at as string,
+    generationAt: newest?.created_at ?? null,
+  };
+  if (i.resumedAt !== null) {
+    const again = newest !== null && at(newest) >= i.resumedAt;
+    const dead = again ? i.nowMs - at(newest) >= DEAD_GENERATION_MIN_MS : i.nowMs - i.resumedAt >= NO_GENERATION_MIN_MS;
+    return dead ? { ...out, step: "alert" } : null;
+  }
+  const human = visibleInOrder(i.messages).filter((r) => isHuman(r.m) && r.t < last.t).at(-1);
+  const pauseEnd = human && last.t <= human.t + HUMAN_PAUSE_WINDOW_MS ? human.t + HUMAN_PAUSE_WINDOW_MS : null;
+  if (pauseEnd !== null && i.sweepCovers && !(newest && at(newest) >= pauseEnd)) return null;
+  const dead = newest
+    ? i.nowMs - at(newest) >= DEAD_GENERATION_MIN_MS
+    : i.nowMs - Math.max(last.t, pauseEnd ?? 0) >= NO_GENERATION_MIN_MS;
+  return dead ? { ...out, step: "resume" } : null;
+}
+
+/**
+ * A IA já estava ligada quando a mensagem chegou? Mensagem anterior à ligação não é turno morto, e hora desconhecida
+ * conta como "não". Chave nunca tocada e IA já atuando no imóvel antes da mensagem ⇒ estava ligada.
+ */
+async function aiWasOn(db: Db, propertyId: string, messageAt: string): Promise<boolean> {
+  const { data, error } = await db
+    .from("property_listing_raw_data")
+    .select("airbnb_ai_enabled, airbnb_ai_toggled_at")
+    .eq("property_id", propertyId);
+  if (error || !Array.isArray(data)) throw new Error("listing_read_failed");
+  const on = (data as Array<{ airbnb_ai_enabled: boolean | null; airbnb_ai_toggled_at: string | null }>).filter(
+    (l) => l.airbnb_ai_enabled === true,
+  );
+  if (on.some((l) => (ms(l.airbnb_ai_toggled_at) ?? Infinity) <= Date.parse(messageAt))) return true;
+  if (!on.some((l) => l.airbnb_ai_toggled_at === null)) return false;
+  const { data: earlier, error: e } = await db
+    .from("guest_ai_turns")
+    .select("id")
+    .eq("property_id", propertyId)
+    .eq("surface", "airbnb")
+    .lt("created_at", messageAt)
+    .limit(1);
+  if (e || !Array.isArray(earlier)) throw new Error("generations_read_failed");
+  return earlier.length > 0;
+}
+
+interface Owner {
+  propertyId: string;
+  tenantId: string | null;
+  name: string | null;
+}
+
+async function ownerOf(db: Db, propertyId: string): Promise<Owner> {
+  const { data, error } = await db.from("properties").select("name, owner_id").eq("id", propertyId).maybeSingle();
+  if (error || !data) throw new Error("property_read_failed");
+  return { propertyId, tenantId: data.owner_id ?? null, name: data.name ?? null };
+}
+
+const eventOf = (type: string, id: string, i: { conversationId: string; messageId: string; owner: Owner }) => ({
+  id,
+  tenantId: i.owner.tenantId,
+  actorType: "AI_AGENT" as const,
+  eventType: type,
+  eventCategory: "CONVERSATION" as const,
+  entityType: "property_chat_message",
+  entityId: i.messageId,
+  source: "guest_ai",
+  conversationId: i.conversationId,
+  propertyId: i.owner.propertyId,
+});
+
+/** Avisa a equipe uma vez. Só conta como avisado quando a transferência ficou gravada; senão, outra tentativa depois. */
+async function alertOnce(
+  db: Db,
+  c: ResumableConversation,
+  messageId: string,
+  seen: ReadonlyMap<string, number>,
+  nowMs: number,
+): Promise<boolean> {
+  const { claimSystemEvent, eventIdOf, recordSystemEvent } = await import("@/lib/audit/events.server");
+  if (seen.has(eventIdOf(DEAD_TURN_ALERTED_EVENT, messageId))) return false;
+  const ids = Array.from({ length: DEAD_TURN_ALERT_ATTEMPTS }, (_, n) => eventIdOf(DEAD_TURN_ALERT_EVENT, `${messageId}:${n + 1}`));
+  const next = ids.find((id) => !seen.has(id));
+  if (!next) return false;
+  // conversa que a equipe devolveu, assumiu ou pausou desde a leitura tem outro dono; aqui só a que segue com a IA
+  const fresh = await rereadConversation(db, c);
+  if (fresh?.status !== "ai" || isPausedNow(fresh, nowMs)) return false;
+  const owner = await ownerOf(db, c.property_id);
+  const { data: msg, error } = await db.from("property_chat_messages").select("content").eq("id", messageId).maybeSingle();
+  if (error) throw new Error("trigger_read_failed");
+  const ref = { conversationId: c.id, messageId, owner };
+  if (!(await claimSystemEvent(db, { ...eventOf(DEAD_TURN_ALERT_EVENT, next, ref), severity: "error", result: "pending" }))) return false;
+  const { alertTeam } = await import("@/lib/guest-turn-handoff.server");
+  const { plan } = await alertTeam(db, {
+    conversationId: c.id,
+    property: { id: c.property_id, name: owner.name },
+    reason: DEAD_TURN_REASON,
+    urgency: "normal",
+    guestMessage: msg?.content ?? null,
+    guest: async () => ({ name: c.guest_name, checkinDate: null }),
+    notifiedUserIds: undefined,
+    keepAssigned: true,
+    pushFailureLog: "[turno-morto] push falhou",
+  });
+  if (plan.persistence !== "gravado" && plan.persistence !== "assumido_sem_gravar") return false;
+  await recordSystemEvent(db, {
+    ...eventOf(DEAD_TURN_ALERTED_EVENT, eventIdOf(DEAD_TURN_ALERTED_EVENT, messageId), ref),
+    severity: "error",
+    reason: "segunda_interrupcao",
+  });
+  return true;
+}
+
+export interface DeadTurnResult {
+  checked: number;
+  resumed: number;
+  alerted: number;
+  failed: number;
+}
+
+/** Roda no cron da varredura pós-pausa, depois dela. Leitura com falha ⇒ não mexe na conversa. Nunca lança. */
+export async function runDeadTurnResume(deps: SweepDeps = {}): Promise<DeadTurnResult> {
+  const res: DeadTurnResult = { checked: 0, resumed: 0, alerted: 0, failed: 0 };
+  try {
+    const cfg = sweepConfig(deps.env ?? process.env);
+    if (!cfg.enabled) return res;
+    const db: Db = deps.db ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const now = deps.now ?? Date.now;
+    const { data, error } = await db
+      .from("property_chat_conversations")
+      .select(RESUMABLE_COLS)
+      .in("status", ["ai", "assigned"])
+      .is("assigned_to", null)
+      .gte("last_message_at", new Date(now() - cfg.maxAgeMs - ALERT_EXTRA_MS).toISOString())
+      .order("last_message_at", { ascending: false })
+      .limit(200);
+    if (error || !Array.isArray(data)) return res;
+    const { isGuideSession } = await import("@/lib/guide-turn.server");
+    const { claimSystemEvent, eventIdOf } = await import("@/lib/audit/events.server");
+    for (const c of data as ResumableConversation[]) {
+      if (res.resumed + res.failed >= PER_RUN) break;
+      const airbnb = (c.guest_session_id ?? "").startsWith("airbnb:");
+      if ((!airbnb && !isGuideSession(c.guest_session_id)) || isPausedNow(c, now())) continue;
+      res.checked++;
+      try {
+        const msgs = await db
+          .from("property_chat_messages")
+          .select("id, role, sender_type, created_at, is_internal_note")
+          .eq("conversation_id", c.id)
+          .order("created_at", { ascending: false })
+          .limit(60);
+        if (msgs.error || !Array.isArray(msgs.data)) continue;
+        const messages = msgs.data as SweepMessage[];
+        const last = lastSpeech(messages);
+        if (!last || !isGuest(last.m) || now() - last.t < DEAD_GENERATION_MIN_MS) continue;
+        const messageId = last.m.id;
+        const resumeId = eventIdOf(DEAD_TURN_RESUME_EVENT, messageId);
+        const [gens, events] = await Promise.all([
+          db
+            .from("guest_ai_turns")
+            .select("created_at, state, outcome_code")
+            .eq("conversation_id", c.id)
+            .eq("trigger_message_id", messageId),
+          db
+            .from("ai_system_events")
+            .select("id, created_at")
+            .in("id", [
+              resumeId,
+              eventIdOf(DEAD_TURN_ALERTED_EVENT, messageId),
+              ...Array.from({ length: DEAD_TURN_ALERT_ATTEMPTS }, (_, n) => eventIdOf(DEAD_TURN_ALERT_EVENT, `${messageId}:${n + 1}`)),
+            ]),
+        ]);
+        if (gens.error || !Array.isArray(gens.data) || events.error || !Array.isArray(events.data)) continue;
+        const seen = new Map<string, number>(
+          (events.data as Array<{ id: string; created_at: string | null }>).map((e) => [e.id, ms(e.created_at) ?? now()]),
+        );
+        const plan = planDeadTurn({
+          messages,
+          generations: gens.data as SweepGeneration[],
+          resumedAt: seen.get(resumeId) ?? null,
+          sweepCovers: airbnb,
+          nowMs: now(),
+          maxAgeMs: cfg.maxAgeMs,
+        });
+        if (!plan) continue;
+        if (plan.step === "alert") {
+          if (await alertOnce(db, c, messageId, seen, now())) res.alerted++;
+          continue;
+        }
+        if (airbnb && plan.generationAt === null && !(await aiWasOn(db, c.property_id, plan.triggerCreatedAt))) continue;
+        const owner = await ownerOf(db, c.property_id);
+        const claim = () =>
+          claimSystemEvent(db, {
+            ...eventOf(DEAD_TURN_RESUME_EVENT, resumeId, { conversationId: c.id, messageId, owner }),
+            severity: "warning",
+            result: "pending",
+            reason: plan.generationAt === null ? "sem_geracao" : "geracao_interrompida",
+          });
+        // descarta só a geração morta que foi lida; uma nova, aberta neste meio-tempo, fica e impede o segundo turno
+        const discardBefore = new Date((ms(plan.generationAt) ?? last.t) + 1).toISOString();
+        if (await resumeConversation(db, c, { triggerId: messageId, triggerCreatedAt: plan.triggerCreatedAt, discardBefore }, deps, claim))
+          res.resumed++;
+      } catch (e) {
+        res.failed++;
+        console.error("[turno-morto] conversa falhou", c.id, e instanceof Error ? e.message : "erro");
+      }
+    }
+  } catch (e) {
+    console.error("[turno-morto] falhou", e instanceof Error ? e.name : "erro");
+  }
+  return res;
+}
+
+/** Marca de etapa do turno: vai chamar o modelo. Só identificadores e o tempo gasto até aqui. */
+export async function recordAiStage(i: {
+  turn: { tenantId: string; propertyId: string; conversationId: string; messageId: string };
+  suggestionId: string;
+  attempt: number;
+  elapsedMs: number;
+}): Promise<void> {
+  const db: Db = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  const { recordSystemEvent } = await import("@/lib/audit/events.server");
+  await recordSystemEvent(db, {
+    tenantId: i.turn.tenantId,
+    actorType: "AI_AGENT",
+    eventType: MODEL_STAGE_EVENT,
+    eventCategory: "AI_DECISION",
+    entityType: "property_chat_message",
+    entityId: i.turn.messageId,
+    source: "guest_ai",
+    conversationId: i.turn.conversationId,
+    propertyId: i.turn.propertyId,
+    reason: "antes_do_modelo",
+    metadata: { turn_id: i.suggestionId, attempt: i.attempt, elapsed_ms: Math.round(i.elapsedMs) },
+  });
+}

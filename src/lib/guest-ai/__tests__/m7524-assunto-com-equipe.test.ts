@@ -70,7 +70,7 @@ const FORMAL = {
   formalChangeRequests: ["cancellation_exception"],
 };
 
-async function run(outputs: unknown[], cases: OpenCase[], opts: { message?: string } = {}) {
+async function run(outputs: unknown[], cases: OpenCase[], opts: { message?: string; conv?: Record<string, unknown> } = {}) {
   const stored: TurnResultInput[] = [];
   const store: TurnStore = {
     claim: async (_: TurnClaimInput) => ({
@@ -109,6 +109,7 @@ async function run(outputs: unknown[], cases: OpenCase[], opts: { message?: stri
         resolved_at: null,
         ai_paused: false,
         paused_until: null,
+        ...opts.conv,
       },
     }),
     ports: () => ({
@@ -155,6 +156,43 @@ async function run(outputs: unknown[], cases: OpenCase[], opts: { message?: stri
   } as never);
   return { reply, stored: stored[0]!, trace: traces[0]!, calls: provider.calls, openDecision };
 }
+
+describe("pergunta à equipe com botões, turno real (M7.5.54)", () => {
+  const asks = (over: Record<string, unknown> = {}) =>
+    v6({
+      reply: "Vou verificar com a nossa equipe se conseguimos adiantar a sua entrada.",
+      strategy: "answer_and_handoff",
+      groundedOn: [],
+      intents: ["formal_change_request"],
+      formalChangeRequests: ["early_checkin"],
+      handoff: { needed: true, urgency: "normal", question: "Dá para adiantar a entrada?" },
+      commitments: ["verificar com a equipe"],
+      commitmentKinds: ["team_relay"],
+      teamDecision: { subject: "entry_time", question: "Dá para adiantar a entrada?", options: [{ effect: "grant", time: "13:30" }, { effect: "deny", text: "Manter o oficial" }] },
+      ...over,
+    });
+  it("primeiro pedido: a pergunta chega à abertura e o texto passa pelos validadores", async () => {
+    const r = await run([asks()], [], { message: "Será que daria para entrar um pouco antes?" });
+    expect(r.calls).toBe(1);
+    expect(r.openDecision).toHaveBeenCalledWith(expect.objectContaining({ formalChangeRequests: ["early_checkin"], teamDecision: expect.objectContaining({ subject: "entry_time" }), relatedToPending: false }));
+    expect(r.reply?.reply).toMatch(/Vou verificar com a nossa equipe/);
+  });
+  it("pedido pendente que mudou: vai como pergunta nova do mesmo assunto", async () => {
+    const waiting: OpenCase = { id: "d1", source: "decision", topic: "pedido de entrada antecipada aguardando decisão da equipe", status: "pending", teamOwned: true, decisionKind: "early_checkin" };
+    const r = await run([asks({ caseRelation: "related" })], [waiting], { message: "E às 13h30, conseguem?" });
+    expect(r.openDecision).toHaveBeenCalledWith(expect.objectContaining({ relatedToPending: true, teamDecision: expect.objectContaining({ subject: "entry_time" }) }));
+    expect(r.reply?.reply).toMatch(/Vou verificar com a nossa equipe/);
+  });
+  it("com uma pessoa conduzindo o assunto, nenhuma pergunta nova é aberta", async () => {
+    const taken: OpenCase = { id: "d1", source: "decision", topic: "pedido de entrada antecipada que a equipe está conduzindo com o hóspede", status: "assumed", teamOwned: true, decisionKind: "early_checkin" };
+    const r = await run([asks({ caseRelation: "related" })], [taken], { message: "E às 13h30, conseguem?" });
+    expect(r.openDecision).not.toHaveBeenCalled();
+  });
+  it("prometer a entrada antes da decisão continua recusado", async () => {
+    const r = await run([asks({ reply: "Pode entrar às 13h30, está liberado!", commitments: ["entrada às 13h30"], commitmentKinds: ["early_checkin"], promisedTimes: [{ kind: "early_checkin", date: "2026-11-03", time: "13:30", timezone: "America/Sao_Paulo" }] })], [], { message: "Será que daria para entrar um pouco antes?" });
+    expect(r.reply?.reply ?? "").not.toMatch(/liberado/);
+  });
+});
 
 describe("assunto que está com a equipe", () => {
   it("H2: o hóspede insiste no mesmo pedido ⇒ sem texto, equipe avisada uma vez e nenhuma segunda decisão", async () => {
@@ -506,5 +544,75 @@ describe("etapa 4: problema transferido e conversa devolvida", () => {
     });
     expect(evaluateTeamTopic(defends() as never, [problem()]).state).toBe("blocked");
     expect(evaluateTeamTopic(defends() as never, []).state).toBe("free");
+  });
+});
+
+/**
+ * M7.5.70 — caso de 26/12: a IA avisou que a equipe dá retorno e, meio segundo depois, chegaram "não resolveu", uma foto e um
+ * agradecimento. O detector abriu a ocorrência na mensagem seguinte ao aviso; calar era o certo e virou "não conseguiu responder".
+ */
+describe("silêncio certo sobre problema já levado à equipe", () => {
+  const told = (over: Partial<OpenCase> = {}) => incident({ relayedBefore: true, ...over });
+  const quiet = (over: Record<string, unknown> = {}) =>
+    silence({ intents: ["acknowledgment", "problem_report"], caseRelation: "related", ...over });
+  const withTeam = { status: "needs_human", handoff_reason: "Ocorrência: ar", handoff_urgency: "normal", handoff_at: "2026-11-03T12:00:00Z" };
+  const CHOSE = "A IA entendeu que a última mensagem não pedia resposta: conferir pela equipe se falta responder.";
+
+  it("caso real: relê uma vez, mantém o silêncio, e ninguém recebe aviso falso", async () => {
+    const r = await run([quiet()], [told()], { conv: withTeam });
+    expect(r.calls).toBe(2);
+    expect(r.trace.retry_reason).toContain("aviso_ja_dado");
+    expect(r.stored.outcomeKind).toBe("silence");
+    expect(r.reply).toMatchObject({ reply: "", handoff: false });
+  });
+  it("tentou avisar de novo e, ao reler, calou: vale", async () => {
+    const again = ack({ intents: ["problem_report"], strategy: "answer_and_handoff" });
+    const r = await run([again, quiet()], [told()]);
+    expect([r.calls, r.stored.outcomeKind]).toEqual([2, "silence"]);
+  });
+  it("a dúvida nasceu só na segunda tentativa: a última ainda pede a releitura", async () => {
+    const other = v6({ reply: "", strategy: "answer", caseRelation: "related", groundedOn: [] });
+    const r = await run([other, quiet()], [told()]);
+    expect([r.calls, r.stored.outcomeKind]).toEqual([3, "silence"]);
+  });
+  it("caso já comprovado com a equipe e aviso entregue: cala de primeira", async () => {
+    const r = await run([quiet()], [incident({ teamOwned: true, ackUsed: true })]);
+    expect([r.calls, r.stored.outcomeKind]).toEqual([1, "silence"]);
+  });
+  it("fato novo: a equipe recebe, o hóspede não", async () => {
+    const news = relay({ intents: ["problem_report"], handoff: { needed: true, urgency: "normal", question: "O visor mostra o código E5." } });
+    const r = await run([quiet(), news], [told()], { conv: withTeam });
+    expect(r.reply).toMatchObject({ reply: "", handoff: true });
+    expect(r.stored).toMatchObject({ outcomeKind: "human_action", internalQuestion: "O visor mostra o código E5." });
+  });
+  it("outro problema: a IA responde normalmente", async () => {
+    const r = await run([quiet(), v6({ intents: ["problem_report"], caseRelation: "new", reply: "Sobre o chuveiro, confira se o registro está todo aberto.", groundedOn: [] })], [told()]);
+    expect(r.reply?.reply).toContain("chuveiro");
+  });
+
+  it.each<[string, Record<string, unknown>, OpenCase[]]>([
+    ["pergunta junto", { intents: ["problem_report", "informational_query"] }, [told()]],
+    ["emergência", { intents: ["problem_report", "emergency"] }, [told()]],
+    ["problema novo", { caseRelation: "new" }, [told()]],
+    ["pedido formal", { formalChangeRequests: ["dates"], intents: ["problem_report", "formal_change_request"] }, [told()]],
+    ["compromisso", { commitments: ["volto já"], commitmentKinds: ["other"] }, [told()]],
+    ["dois casos abertos", {}, [told(), incident({ id: "i2", topic: "chuveiro frio" })]],
+    ["dois casos, um já avisado", {}, [incident({ teamOwned: true, ackUsed: true }), incident({ id: "i2", topic: "chuveiro frio" })]],
+    ["ocorrência grave", {}, [told({ severity: "grave" })]],
+    ["com a equipe, mas o hóspede não foi avisado", {}, [incident({ teamOwned: true })]],
+    ["ocorrência sem aviso antes", {}, [incident()]],
+  ])("%s: o silêncio continua recusado", async (_n, over, cases) => {
+    const r = await run([quiet(over)], cases);
+    expect(r.stored.outcomeKind).not.toBe("silence");
+  });
+  it("insistiu sem os fatos: o aviso à equipe diz o que aconteceu, não que a IA falhou", async () => {
+    const r = await run([quiet()], [incident()]);
+    expect(r.reply).toMatchObject({ reply: "", handoff: true, handoffReason: CHOSE });
+  });
+  it("emergência com texto não é tocada, e com texto a IA segue livre no caso só avisado", () => {
+    const st = (over: Record<string, unknown>) => evaluateTeamTopic(v6({ caseRelation: "related", ...over }) as never, [told()]);
+    expect(st({ intents: ["emergency"] })).not.toHaveProperty("alreadyTold");
+    expect(st({ intents: ["problem_report"] }).state).toBe("free");
+    expect(st({ intents: ["problem_report"], reply: "" }).state).toBe("waiting");
   });
 });

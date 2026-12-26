@@ -8,8 +8,9 @@
  *    ou seja, depois do horário oficial de entrada no fuso do imóvel — item 5: nunca antes do dia ou do
  *    horário oficial sem autorização; entrada antecipada não tem fonte de autorização);
  *  - conclusão de check-out: o hóspede confirma que SAIU, no dia da saída (no fuso do imóvel); SAÍDA
- *    ANTECIPADA (item 3): antes da data final, com a estadia em curso, só com fato consumado explícito
- *    ("já saí", "deixei as chaves") ⇒ `early_departure`, card de saída puxado para HOJE;
+ *    ANTECIPADA (item 3): antes da data final, com a estadia em curso, só com fato consumado
+ *    ("já saí", "deixei as chaves") ⇒ `early_departure`, card de saída puxado para HOJE. Quando a redação deixa dúvida,
+ *    quem resolve é uma segunda leitura da IA, nunca a palavra (M7.5.65);
  *  - previsão de horário: só para a data do próprio card, dentro dos limites oficiais do imóvel (D-G2-5),
  *    nunca sobre previsão da equipe; MADRUGADA (item 1): chegada entre 00:00 e 05:00 pertence à noite da
  *    data de entrada (nunca "amanhã"); janela que atravessa a meia-noite (ex.: 15:00–02:00) é respeitada;
@@ -39,11 +40,13 @@ import {
   lexicalGuard,
   pastDepartureMarker,
   sentenceContaining,
+  quotesAnAmountOfTime,
   timeAppearsInQuote,
   type LexicalKind,
 } from "./lexical";
 import { addDaysIso } from "../policy/wall-clock";
 import { detectStaffLateCheckout } from "./late-checkout";
+import { confirmable, type StaffAgreements } from "@/lib/staff-agreement";
 import { detectStaffEarlyCheckin } from "./early-checkin";
 
 /** Entrada do histórico do turno (mesma origem do prompt; `ref` = id citável, `messageId` = id real). */
@@ -74,6 +77,41 @@ export interface OpsPolicyInput {
   property: OpsPropertyTimes | null;
   /** Motivo padrão do encaminhamento "sem IA instalada" (não é chamado da equipe). */
   defaultHandoffReason: string;
+  /** Sinais que uma segunda leitura da IA confirmou: a dúvida de redação deixa de valer (M7.5.65 e M7.5.66). */
+  confirmed?: readonly DoubtfulSignal[];
+  /** M7.5.67: o que a equipe combinou no chat, lido pela IA. Ausente ⇒ leitura desligada. */
+  agreements?: StaffAgreements;
+}
+
+/** Sinais cuja redação pode deixar dúvida, resolvida por uma segunda leitura da IA. */
+export type DoubtfulSignal = LexicalKind | "eta_checkin";
+
+/**
+ * DÚVIDA DE REDAÇÃO (M7.5.65; previsão de horário, M7.5.66): recusas que vêm só de como a pessoa escreveu. Nenhuma decide sozinha: quem chama a política pede
+ * uma segunda leitura da IA e avalia de novo com `confirmed`. Fato (trecho, dia, fase, reserva, card) nunca entra aqui.
+ */
+const DEPARTURE_DOUBTS: ReadonlySet<OpsRefusalCode> = new Set<OpsRefusalCode>([
+  "lexical_question",
+  "lexical_problem",
+  "lexical_negation",
+  "lexical_future",
+  "lexical_conditional",
+  "lexical_uncertain",
+  "lexical_temporary_leave",
+  "early_departure_not_certain",
+]);
+/** O sinal que ficou em dúvida, ou `null` quando a recusa é de fato (ou não houve recusa). */
+export function signalInDoubt(
+  ev: Pick<OpsEvaluation, "action" | "code">,
+  etas: readonly Pick<GuestEta, "card" | "quote">[] = [],
+): DoubtfulSignal | null {
+  // "em 8 min chegamos": o horário é uma conta; sem quantidade de tempo no trecho, não há conta que confirmar
+  if (ev.code === "time_not_in_quote" && (ev.action === "eta_checkin" || ev.action === "eta_checkout")) {
+    const eta = etas.find((e) => e.card === (ev.action === "eta_checkin" ? "checkin" : "checkout"));
+    return eta && quotesAnAmountOfTime(eta.quote) ? ev.action : null;
+  }
+  if (!ev.code || !DEPARTURE_DOUBTS.has(ev.code)) return null;
+  return ev.action === "eta_checkout" ? "eta_checkout" : ev.action === "checkout_done" || ev.action === "early_departure" ? "checkout_done" : null;
 }
 
 
@@ -157,6 +195,18 @@ export function currentGuestEvidence<T extends Pick<OpsHistoryEntry, "ref" | "sp
   return { code: current.length === 0 ? "evidence_not_current" : null, current };
 }
 
+/** O trecho está mesmo numa das mensagens citadas, que é do turno atual do hóspede? */
+export function quotedInCurrentTurn(
+  history: readonly OpsHistoryEntry[],
+  sinceMessageId: string | null | undefined,
+  evidence: readonly string[],
+  quote: string | null | undefined,
+): boolean {
+  if (!quote?.trim()) return false;
+  const { code, current } = currentGuestEvidence(history, evidence, sinceMessageId);
+  return !code && current.some((e) => sentenceContaining(e.text, quote) !== null);
+}
+
 /** Evidência: ids citados são do hóspede, do turno corrente, e o trecho está literalmente numa delas. */
 function checkEvidence(
   input: OpsPolicyInput,
@@ -171,7 +221,8 @@ function checkEvidence(
   for (const e of current) {
     const sentence = sentenceContaining(e.text, quote);
     if (sentence !== null) {
-      return { code: kind ? lexicalGuard(sentence, kind) : null, messageId: e.messageId, sentence };
+      const doubt = kind && !input.confirmed?.includes(kind) ? lexicalGuard(sentence, kind) : null;
+      return { code: doubt, messageId: e.messageId, sentence };
     }
   }
   return { code: "quote_not_in_message", messageId: null, sentence: null };
@@ -259,6 +310,12 @@ function evaluation(
   };
 }
 
+/** A equipe liberou a entrada antes do horário? Lido pela IA (M7.5.67); com a leitura desligada, vale a detecção anterior. */
+export function staffReleasedEntry(input: Pick<OpsPolicyInput, "agreements" | "now"> & { history: ReadonlyArray<{ messageId: string; speaker: string; text: string; at?: string | null }> }): boolean {
+  if (input.agreements) return confirmable(input.agreements.entry_time);
+  return detectStaffEarlyCheckin(input.history.map((e) => ({ messageId: e.messageId, speaker: e.speaker, text: e.text, at: e.at ?? "" })), { now: input.now }) !== null;
+}
+
 function evaluateDone(input: OpsPolicyInput, kind: "checkin" | "checkout"): OpsEvaluation {
   const card = input.cards ? input.cards[kind] : null;
   const m = input.decision.hospitalityMilestone!;
@@ -291,17 +348,14 @@ function evaluateDone(input: OpsPolicyInput, kind: "checkin" | "checkout"): OpsE
         input.phase === "pre_stay" &&
         !!today &&
         today === r?.checkinDate &&
-        detectStaffEarlyCheckin(
-          input.history.map((e) => ({ messageId: e.messageId, speaker: e.speaker, text: e.text, at: e.at ?? "" })),
-          { now: input.now },
-        ) !== null;
+        staffReleasedEntry(input);
       if (!early) return fail("not_in_stay");
     }
   } else if (action === "early_departure") {
     // item 3: estadia em curso, já depois do dia de entrada, e fato consumado explícito no trecho
     if (input.phase !== "in_stay" || !r!.checkinDate || today! < r!.checkinDate)
       return fail("not_in_stay");
-    if (!ev.sentence || !pastDepartureMarker(ev.sentence))
+    if (!input.confirmed?.includes("checkout_done") && (!ev.sentence || !pastDepartureMarker(ev.sentence)))
       return fail("early_departure_not_certain");
   } else {
     if (!today || !r!.checkoutDate || today !== r!.checkoutDate) return fail("not_checkout_day");
@@ -361,7 +415,8 @@ function evaluateEta(input: OpsPolicyInput, eta: GuestEta): OpsEvaluation {
   const ev = checkEvidence(input, eta.evidence, eta.quote, eta.card === "checkin" ? null : "eta_checkout");
   const fail = (code: OpsRefusalCode) => evaluation(action, code, ev.messageId, card, proposed);
   if (ev.code) return fail(ev.code);
-  if (!timeAppearsInQuote(eta.quote, eta.time)) return fail("time_not_in_quote");
+  if (!timeAppearsInQuote(eta.quote, eta.time) && !input.confirmed?.includes(eta.card === "checkin" ? "eta_checkin" : "eta_checkout"))
+    return fail("time_not_in_quote");
   if (madrugada && arrivesBeforeCheckinDay(input, ev.messageId, eta.time)) return fail("eta_madrugada_before_checkin");
   const res = reservationBlock(input);
   if (res) return fail(res);
@@ -392,6 +447,8 @@ function evaluateEta(input: OpsPolicyInput, eta: GuestEta): OpsEvaluation {
  * reflete essa concessão, ou a equipe ajustou o card depois da mensagem).
  */
 function evaluateLateCheckout(input: OpsPolicyInput): OpsEvaluation | null {
+  // M7.5.67: com a leitura pela IA ligada, o combinado chega ao card na hora da fala, por `staff-agreement-card`
+  if (input.agreements) return null;
   const official = input.property?.checkoutTime ?? null;
   const entries = input.history.map((e) => ({
     messageId: e.messageId,

@@ -10,10 +10,10 @@
  *    (o Worker é de uma thread só), vale 20 s e é liberada ao liquidar a permissão (no `finally` de quem chama);
  *    cancelamento libera sem contar. Sucesso fecha; falha reabre.
  *  - 10 min sem eventos: volta a fechado, limpo.
- *  - Não é global, não é autorização, não é por conta: é por FORNECEDOR, nesta instância do Worker.
+ *  - Não é global, não é autorização, não é por conta: é por FORNECEDOR, nesta instância do Worker. Exceção de
+ *    26/12/2026: modelo com irmão na família tem circuito próprio (`breakerKey` no catálogo).
  */
 import type { LlmErrorCode } from "../contracts";
-import type { Vendor } from "./policy";
 
 export const BREAKER_WINDOW_MS = 60_000;
 export const BREAKER_MIN_EVENTS = 6;
@@ -37,7 +37,7 @@ export function verdictFor(outcome: "ok" | LlmErrorCode, timedOut = false): Call
 }
 
 export interface BreakerPermit {
-  vendor: Vendor;
+  vendor: string;
   probe: boolean;
   /** Liquida a chamada (idempotente: só a 1ª vale). */
   settle(verdict: CallVerdict): void;
@@ -56,13 +56,13 @@ export type BreakerEvent = "abriu" | "meio_aberto" | "prova" | "fechou" | "reabr
 
 export interface CircuitBreakerOptions {
   now?: () => number;
-  onEvent?: (vendor: Vendor, event: BreakerEvent) => void;
+  onEvent?: (vendor: string, event: BreakerEvent) => void;
 }
 
 export class CircuitBreaker {
-  private readonly vendors = new Map<Vendor, VendorState>();
+  private readonly vendors = new Map<string, VendorState>();
   private readonly now: () => number;
-  private readonly onEvent: (vendor: Vendor, event: BreakerEvent) => void;
+  private readonly onEvent: (vendor: string, event: BreakerEvent) => void;
 
   constructor(opts: CircuitBreakerOptions = {}) {
     this.now = opts.now ?? (() => Date.now());
@@ -73,7 +73,7 @@ export class CircuitBreaker {
       });
   }
 
-  private emit(vendor: Vendor, event: BreakerEvent) {
+  private emit(vendor: string, event: BreakerEvent) {
     try {
       this.onEvent(vendor, event);
     } catch {
@@ -81,7 +81,7 @@ export class CircuitBreaker {
     }
   }
 
-  private get(vendor: Vendor): VendorState {
+  private get(vendor: string): VendorState {
     const t = this.now();
     let s = this.vendors.get(vendor);
     if (!s || t - s.lastAt >= BREAKER_IDLE_RESET_MS) {
@@ -92,7 +92,7 @@ export class CircuitBreaker {
   }
 
   /** Estado observável agora (aberto há 30 s ou mais = meio-aberto). */
-  state(vendor: Vendor): BreakerState {
+  state(vendor: string): BreakerState {
     const s = this.get(vendor);
     if (s.state === "closed") return "closed";
     return this.now() - s.openedAt >= BREAKER_OPEN_MS ? "half_open" : "open";
@@ -103,7 +103,7 @@ export class CircuitBreaker {
   }
 
   /** Pode chamar este fornecedor agora? NÃO reserva a vaga de prova (para a escolha da rota). */
-  canUse(vendor: Vendor): boolean {
+  canUse(vendor: string): boolean {
     const st = this.state(vendor);
     if (st === "closed") return true;
     if (st === "open") return false;
@@ -111,7 +111,7 @@ export class CircuitBreaker {
   }
 
   /** Reserva a chamada (síncrono). `null` = fornecedor indisponível agora; a vaga de prova nunca é contornada. */
-  acquire(vendor: Vendor): BreakerPermit | null {
+  acquire(vendor: string): BreakerPermit | null {
     const st = this.state(vendor);
     const s = this.get(vendor);
     if (st === "open") {
@@ -140,7 +140,7 @@ export class CircuitBreaker {
     };
   }
 
-  private record(vendor: Vendor, verdict: CallVerdict, probe: boolean) {
+  private record(vendor: string, verdict: CallVerdict, probe: boolean) {
     const s = this.get(vendor);
     const t = this.now();
     s.lastAt = t;

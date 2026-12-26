@@ -256,3 +256,52 @@ describe("turno", () => {
     expect(kept).toBeCloseTo(reread, 8);
   });
 });
+
+/** M7.5.62: várias credenciais de acesso liberadas e a frase não diz qual. Uma correção; a entrega nunca se perde. */
+describe("turno · credencial sem nome", () => {
+  const M = "[[CREDENCIAIS]]";
+  const SEM_NOME = `Aqui está: ${M}`;
+  const COM_NOME = `A senha do cadeado é ${M}.`;
+  const allow = (access: string[]) =>
+    ctx({
+      calendar,
+      access: { credentialsAllowed: false, policyResult: { decision: "allow", allowed: true, reason: "within_release_window", evaluatedAt: "2026-11-03T12:00:00Z" }, releasedLabels: { access, others: ["Wi-Fi"] } },
+    } as never);
+  const go = async (outputs: ProviderOutcome[], access = ["porta", "Cadeado-Cofre"]) => {
+    const notices: string[] = [];
+    const context = { ...allow(access), credentialPolicy: { decision: "allow", reason: "within_release_window" } };
+    const r = await run(outputs, {
+      ports: () => ({
+        loadContext: async () => context,
+        loadHistory: async () => history("Como eu entro?"),
+        loadDossiers: async () => null,
+        loadStayAuthorizationSource: async () => { throw new Error("sem_fonte"); },
+        loadSenderIdentitySource: async () => ({ lookup: "ok", conversationListingId: null, reservationListingId: null, listings: [], twins: [], prefs: [], accounts: [] }),
+      }),
+      entryAccessEvent: async (i: { notice: string }) => void notices.push(i.notice),
+    } as never);
+    return { ...r, notices };
+  };
+  const entrega = (t: string) => reply(t, { credentialIntent: "would_deliver" });
+  it("corrige na releitura: sai a frase com o nome, sem aviso", async () => {
+    const r = await go([entrega(SEM_NOME), entrega(COM_NOME)]);
+    expect([r.calls, text(r), r.notices]).toEqual([2, COM_NOME, []]);
+  });
+  it("persiste: a entrega sai mesmo assim, em duas chamadas, com o aviso interno", async () => {
+    const r = await go([entrega(SEM_NOME)]);
+    expect([r.calls, text(r), r.notices]).toEqual([2, SEM_NOME, ["credential_unnamed"]]);
+  });
+  it.each([
+    ["sem a credencial", reply(BOA)],
+    ["em silêncio", okJson(silence())],
+    ["com erro", FAIL],
+  ])("a releitura volta %s: vale a primeira, com a entrega", async (_n, second) => {
+    const r = await go([entrega(SEM_NOME), second]);
+    expect(text(r)).toBe(SEM_NOME);
+    expect(r.trace.blocked_detail).toContain("conducao_reserva");
+  });
+  it("uma credencial só: nenhuma releitura", async () => {
+    const r = await go([entrega(SEM_NOME)], ["porta"]);
+    expect([r.calls, text(r), r.notices]).toEqual([1, SEM_NOME, []]);
+  });
+});

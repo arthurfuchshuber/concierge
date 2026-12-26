@@ -95,14 +95,16 @@ function chatContent(content: LlmMessageContent): string | Json[] {
 }
 
 /** Mensagem no formato de `/chat/completions`, incluindo chamadas e resultados de ferramenta. */
-function chatMessage(m: LlmMessage): Json {
+function chatMessage(m: LlmMessage, model: string): Json {
   if (m.role === "tool") return { role: "tool", tool_call_id: m.toolCallId, content: llmMessageText(m.content) };
   if (m.role === "assistant" && m.toolCalls && m.toolCalls.length > 0) {
     const text = llmMessageText(m.content);
     return {
       role: "assistant",
       content: text ? text : null,
-      tool_calls: m.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.arguments } })),
+      tool_calls: m.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: c.arguments },
+        ...(c.extra?.model === model ? { extra_content: c.extra.content } : {}),
+      })),
     };
   }
   return { role: m.role, content: chatContent(m.content) };
@@ -111,18 +113,25 @@ function chatMessage(m: LlmMessage): Json {
 /** Lê as chamadas de ferramenta do modelo (descarta itens malformados; nunca lança). */
 function readToolCalls(
   list: unknown,
-  pick: (it: Json) => { id: unknown; name: unknown; args: unknown },
+  pick: (it: Json) => { id: unknown; name: unknown; args: unknown; extra?: unknown },
   max: number = LIMITS.maxToolCalls,
+  extraFor: string | null = null,
 ): LlmToolCall[] {
   if (!Array.isArray(list)) return [];
   const out: LlmToolCall[] = [];
   for (const raw of list) {
     const it = obj(raw);
     if (!it) continue;
-    const { id, name, args } = pick(it);
+    const { id, name, args, extra } = pick(it);
     if (typeof id !== "string" || !id || typeof name !== "string" || !name) continue;
     const a = typeof args === "string" ? args : args && typeof args === "object" ? JSON.stringify(args) : "{}";
-    out.push({ id: id.slice(0, 128), name: name.slice(0, 64), arguments: a });
+    const content = extraFor ? obj(extra) : null;
+    out.push({
+      id: id.slice(0, 128),
+      name: name.slice(0, 64),
+      arguments: a,
+      ...(extraFor && content ? { extra: { model: extraFor, content } } : {}),
+    });
     if (out.length >= max) break;
   }
   return out;
@@ -158,12 +167,14 @@ export function ensureJsonWord(messages: readonly LlmMessage[], format: string):
 export function buildChatBody(req: ProviderRequest | AgentProviderRequest): Json {
   const body: Json = {
     model: req.spec.id,
-    messages: ensureJsonWord(req.messages, req.responseFormat).map(chatMessage),
+    messages: ensureJsonWord(req.messages, req.responseFormat).map((m) => chatMessage(m, req.spec.id)),
     stream: false,
   };
   if (req.maxOutputTokens !== null) body["max_tokens"] = req.maxOutputTokens;
-  // `none` e `auto` não enviam o parâmetro (em `auto` o modelo decide sozinho quanto raciocinar)
-  if (req.reasoningEffort !== "none" && req.reasoningEffort !== "auto") body["reasoning_effort"] = req.reasoningEffort;
+  // `none` não envia o parâmetro. Em `auto` o modelo decide quanto raciocinar: também não envia, salvo no modelo que
+  // tem um patamar próprio no catálogo (`autoEffort`), dentro do qual ele continua dosando.
+  const effort = req.reasoningEffort === "auto" ? (req.spec.autoEffort ?? "none") : req.reasoningEffort;
+  if (effort !== "none") body["reasoning_effort"] = effort;
   if (req.temperature !== null && req.spec.supportsTemperature) body["temperature"] = req.temperature;
   if (req.responseFormat === "json") body["response_format"] = { type: "json_object" };
   if (req.tools && req.tools.length > 0) {
@@ -193,6 +204,8 @@ function chatText(content: unknown): string | null {
 export function parseChatPayload(
   payload: unknown,
   maxToolCalls: number = LIMITS.maxToolCalls,
+  /** Modelo cujo metadado de ferramenta deve voltar nas próximas chamadas (`keepsToolMetadata`). */
+  extraFor: string | null = null,
 ): Omit<Extract<ProviderOutcome, { kind: "ok" }>, "requestId"> | null {
   const root = obj(payload);
   const choice = obj(Array.isArray(root?.["choices"]) ? (root!["choices"] as unknown[])[0] : null);
@@ -202,8 +215,8 @@ export function parseChatPayload(
   if (text === null) return null;
   const toolCalls = readToolCalls(message["tool_calls"], (it) => {
     const fn = obj(it["function"]);
-    return { id: it["id"], name: fn?.["name"], args: fn?.["arguments"] };
-  }, maxToolCalls);
+    return { id: it["id"], name: fn?.["name"], args: fn?.["arguments"], extra: it["extra_content"] };
+  }, maxToolCalls, extraFor);
   const u = obj(root["usage"]);
   const details = obj(u?.["completion_tokens_details"]);
   const usage: RawUsage | null = u
@@ -453,7 +466,7 @@ function makeProvider(opts: LovableGatewayOptions): LlmProvider & AgentLlmProvid
         const code = raw.trim().startsWith("{") ? "truncated_response" : "invalid_response";
         return { kind: "error", error: failure(code), usage: null, requestId };
       }
-      const parsed = parseChatPayload(payload, req.maxToolCalls);
+      const parsed = parseChatPayload(payload, req.maxToolCalls, req.spec.keepsToolMetadata ? req.spec.id : null);
       if (!parsed) return { kind: "error", error: failure("invalid_response"), usage: null, requestId };
       return { ...parsed, requestId };
     },

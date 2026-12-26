@@ -14,7 +14,7 @@ import { PLAYBOOK_PARTS } from "@/lib/playbook-parts";
 import { COLUMN_FIELDS, CREDENTIAL_ENTRY_KEY_PREFIX, ENTRY_FIELDS, buildPlaybook } from "@/lib/playbook-build";
 import { CREDENTIAL_ENTRY_PREFIX } from "@/lib/guest-ai/data/projections";
 import { CUSTOM_CREDENTIAL_PLACEHOLDER, projectDossier } from "@/lib/guest-ai/data/dossier-projection";
-import { renderCredentialBlock } from "@/lib/guest-ai/credential-delivery";
+import { credentialEntries } from "@/lib/guest-ai/credential-delivery";
 import { fakeAdmin, provider } from "./fake-admin";
 
 const ON = { GUEST_AI_LEARNING_EXTRACTOR: "on" };
@@ -233,8 +233,8 @@ describe("dado cadastral sem campo vira linha estruturada no Dossiê (nunca Docu
     expect(JSON.stringify(withG)).not.toContain("4471");
     expect(projectDossier([asRow], new Set(["P"])).items).toEqual([]);
     const creds = { lockCode: "1234", extras: [{ label: "Código do alarme", value: "4471" }] };
-    expect(renderCredentialBlock(creds, { reply: "Segue o código: [[CREDENCIAIS]]", guestText: "como desligo o alarme?" })).toContain("Código do alarme: 4471");
-    expect(renderCredentialBlock(creds, { reply: "[[CREDENCIAIS]]", guestText: "qual a senha da porta?" })).not.toContain("4471");
+    expect(credentialEntries(creds, { reply: "Segue o código: [[CREDENCIAIS]]", guestText: "como desligo o alarme?" })).toContainEqual({ label: "Código do alarme", value: "4471" });
+    expect(credentialEntries(creds, { reply: "[[CREDENCIAIS]]", guestText: "qual a senha da porta?" }).map((x) => x.value)).toEqual(["1234"]);
   });
 });
 

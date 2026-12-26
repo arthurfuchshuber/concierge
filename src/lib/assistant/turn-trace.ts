@@ -218,6 +218,8 @@ export function findAnswerFor<T extends { id: string; role: string; meta?: unkno
   let userSeen = false;
   for (const r of following) {
     if (r.id === questionId) continue;
+    // Registro de ação confirmada não é resposta: com a rajada, ele pode entrar enquanto a pergunta ainda roda.
+    if (((r.meta ?? {}) as Record<string, unknown>)["executedAction"]) continue;
     if (r.role !== "assistant") {
       userSeen = true;
       continue;

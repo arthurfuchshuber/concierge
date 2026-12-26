@@ -17,8 +17,8 @@
  * Fail-closed: contrato ausente, enum inválido ou id desconhecido ⇒ recusa.
  */
 import type { StayPhase } from "../types";
-import { detectStaffEarlyCheckin } from "./early-checkin";
-import { cardBlock, localDate, reservationBlock, type OpsHistoryEntry } from "./policy";
+import type { StaffAgreements } from "@/lib/staff-agreement";
+import { cardBlock, localDate, reservationBlock, staffReleasedEntry, type OpsHistoryEntry } from "./policy";
 import type { OpsCardState, OpsConversationState, OpsRefusalCode, OpsReservationState } from "./contracts";
 
 export const PRESENCE_CONTRACT_VERSION = "presence.1";
@@ -116,6 +116,8 @@ export interface PresenceInput {
   conversation: OpsConversationState | null;
   card: OpsCardState | null;
   cardsLoaded: boolean;
+  /** M7.5.67: ausente ⇒ leitura do combinado desligada. */
+  agreements?: StaffAgreements;
 }
 
 export type PresenceCode = PresenceRefusalCode | OpsRefusalCode;
@@ -172,10 +174,7 @@ export function presencePrecheck(input: Omit<PresenceInput, "reading">): Presenc
       input.phase === "pre_stay" &&
       !!today &&
       today === input.reservation?.checkinDate &&
-      detectStaffEarlyCheckin(
-        input.history.map((e) => ({ messageId: e.messageId, speaker: e.speaker, text: e.text, at: e.at ?? "" })),
-        { now: input.now },
-      ) !== null;
+      staffReleasedEntry(input);
     if (!early) return "not_in_stay";
   }
   return cardBlock(input.card, input.now);

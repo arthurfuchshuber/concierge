@@ -272,7 +272,7 @@ describe("devolver à IA no chat do guia", () => {
   it("o disparo leva só identificadores", async () => {
     h.dispatch = "hold";
     await release();
-    expect(h.payloads).toEqual([{ surface: "guide_chat", conversationId: CONV, messageId: G1 }]);
+    expect(h.payloads).toEqual([{ dispatchedAt: expect.stringMatching(/^\d{13}$/), surface: "guide_chat", conversationId: CONV, messageId: G1 }]);
   });
 
   it("G2: a última fala é da equipe ou da IA ⇒ nada", async () => {
@@ -590,6 +590,7 @@ describe("a credencial volta ao cadastro no chat do guia (M7.1-CREDS-04)", () =>
     expect(await sweep()).toMatchObject({ resumed: 1, failed: 0 });
     expect(h.payloads).toEqual([
       {
+        dispatchedAt: expect.stringMatching(/^\d{13}$/),
         surface: "guide_chat",
         conversationId: CONV,
         messageId: G1,

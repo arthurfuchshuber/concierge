@@ -75,6 +75,8 @@ async function isKnownGuest(guest: {
   const { verifyGuestPassInfo } = await import("@/lib/guest-pass.server");
   const info = verifyGuestPassInfo(guest.pass, `guide:${(prop as { id: string }).id}`);
   if (!info || !info.verified) return null;
+  const { canUseGuide } = await import("@/lib/guide-identification.server");
+  if (!(await canUseGuide(supabaseAdmin, (prop as { id: string }).id, guest.slug))) return null;
   const { data: conv } = await supabaseAdmin
     .from("property_chat_conversations")
     .select("id")

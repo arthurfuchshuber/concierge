@@ -12,7 +12,7 @@
 import { SECRET_MARKER, SECRET_SCRUBBER, normalizeForScan, type ScrubResult } from "@/lib/guest-ai/secret-scrub";
 
 export type ArrivalInstructionWithheldReason = "empty" | "ambiguous" | "blocked" | "spelled_number" | "code_left" | "unknown_code" | "scattered_digits" | "error";
-export type ArrivalInstructionResult = { status: "ok"; text: string } | { status: "withheld"; reason: ArrivalInstructionWithheldReason };
+export type ArrivalInstructionResult = { status: "ok"; text: string; /** frase com possível senha ficou de fora (M7.5.62) */ partial?: true } | { status: "withheld"; reason: ArrivalInstructionWithheldReason };
 
 export const ARRIVAL_INSTRUCTION_MAX_CHARS = 3_000;
 /** Código real abaixo disto não é removido por igualdade (evita apagar palavra comum); o filtro por estrutura cobre. */
@@ -45,6 +45,9 @@ const MEASURE_TOKEN = /^\d{1,3}(?:km|m|kg|w|v|min|cm|mm|%|l)$/iu;
 const ORDINAL_TOKEN = /^\d{1,3}[ºª°]$/u;
 const LABEL_RE = /(?<![\p{L}\p{N}])(?:senha|codigo|código|combinacao|combinação|pin|passcode|password)(?![\p{L}\p{N}])/giu;
 const LABEL_FILLER = new Set(["da", "de", "do", "das", "dos", "porta", "portao", "portão", "cofre", "fechadura", "acesso", "entrada", "e", "é", "eh", "sera", "será", "sao", "são", "fica", "esta", "está", "igual", "a", "o", "numero", "número", "nova", "novo", "geral", "temporaria", "temporária"]);
+/** Só localizam a senha ("a senha do cofre…"); qualquer outra ligação pode estar atribuindo um valor. */
+const PLACE_FILLER = new Set(["da", "de", "do", "das", "dos", "porta", "portao", "portão", "cofre", "fechadura", "acesso", "entrada"]);
+const MIN_SPOKEN_WORDS = 4;
 /** Verbo de teclado: na mesma frase, "um/uma/meia/meio" contam como algarismo e horário vira número digitado. */
 const KEY_VERBS = new Set(["digite", "digitar", "tecle", "teclar", "aperte", "apertar", "pressione", "pressionar", "insira", "inserir", "informe", "marque", "toque"]);
 const noAccent = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/gu, "").toLowerCase();
@@ -60,12 +63,45 @@ const bareTok = (t: string) => t.replace(/^[^\p{L}\p{N}*#]+|[^\p{L}\p{N}*#]+$/gu
 const digitsIn = (t: string) => (t.match(/\p{N}/gu) ?? []).length;
 const hasLetter = (t: string) => /\p{L}/u.test(t);
 
+/**
+ * A frase só FALA da senha ("a senha precisa estar alinhada ao centro") sem dizer qual é? Filtro conservador, não prova
+ * (parecer de 26/12/2026): sem algarismo, número por extenso, aspas nem palavra toda em maiúsculas; e, depois do rótulo,
+ * nada que atribua valor e pelo menos quatro palavras seguidas (uma vírgula colada ao rótulo encerra a menção a ele).
+ */
+function onlyMentionsSecret(sentence: string): boolean {
+  if (/[\p{N}"“”'‘’«»`*#]/u.test(sentence)) return false;
+  const words = sentence.split(/\s+/u).map(bareTok).filter(Boolean);
+  if (words.some((w) => numWord(noAccent(w)) !== null || (w.length > 1 && w === w.toUpperCase()))) return false;
+  for (const m of sentence.matchAll(LABEL_RE)) {
+    let rest = sentence.slice((m.index ?? 0) + m[0].length).toLowerCase();
+    for (let k = 0; k < 4; k++) {
+      const w = /^\s+([\p{L}]+)/u.exec(rest);
+      if (!w || !PLACE_FILLER.has(w[1]!)) break;
+      rest = rest.slice(w[0].length);
+    }
+    rest = rest.replace(/^,(?=\s)/u, "");
+    if (!/^\s+\p{L}/u.test(rest)) return false;
+    if (LABEL_FILLER.has(/^\s+([\p{L}]+)/u.exec(rest)![1]!)) return false;
+    const run = rest.split(/[^\p{L}\s]|\se\s/u)[0]!.trim().split(/\s+/u);
+    if (run.length < MIN_SPOKEN_WORDS) return false;
+  }
+  return true;
+}
+
+const splitSentences = (text: string): string[] => text.split(/(?<=[.!?;])\s+|\n+/u).map((x) => x.trim()).filter(Boolean);
+
+/** Tira as frases em que um rótulo de senha pode estar dizendo o valor; o resto segue para a medição do texto inteiro. */
+function withoutSecretSentences(text: string): { text: string; dropped: boolean } {
+  const all = splitSentences(text);
+  const kept = all.filter((x) => labelsFollowedByMarker(x) || onlyMentionsSecret(x));
+  return { text: kept.join("\n"), dropped: kept.length < all.length };
+}
+
 export type ArrivalRetention = "unknown_code" | "scattered_digits";
 
-export function arrivalRetentionReason(text: string): ArrivalRetention | null {
-  const norm = normalizeForScan(text);
-  // c) rótulo de senha: logo depois dele tem de vir o marcador de removido (marcador em outra parte não vale)
-  const low = norm.toLowerCase();
+/** Rótulo de senha: logo depois dele tem de vir o marcador de removido (marcador em outra parte não vale). */
+function labelsFollowedByMarker(text: string): boolean {
+  const low = text.toLowerCase();
   const marker = SECRET_MARKER.toLowerCase();
   for (const m of low.matchAll(LABEL_RE)) {
     let rest = low.slice((m.index ?? 0) + m[0].length);
@@ -73,11 +109,18 @@ export function arrivalRetentionReason(text: string): ArrivalRetention | null {
       rest = rest.replace(/^[\s:=\-–—,]+/u, "");
       if (rest.startsWith(marker)) break;
       const w = rest.match(/^[\p{L}]+/u)?.[0];
-      if (!w || !LABEL_FILLER.has(w)) return "unknown_code";
+      if (!w || !LABEL_FILLER.has(w)) return false;
       rest = rest.slice(w.length);
     }
-    if (!rest.replace(/^[\s:=\-–—,]+/u, "").startsWith(marker)) return "unknown_code";
+    if (!rest.replace(/^[\s:=\-–—,]+/u, "").startsWith(marker)) return false;
   }
+  return true;
+}
+
+export function arrivalRetentionReason(text: string): ArrivalRetention | null {
+  const norm = normalizeForScan(text);
+  // c) frase com rótulo de senha: ou o valor foi removido, ou ela só menciona a senha
+  if (!splitSentences(norm).every((x) => labelsFollowedByMarker(x) || onlyMentionsSecret(x))) return "unknown_code";
   const raw = norm.split(/\s+/u).filter(Boolean);
   const kb = new Array<boolean>(raw.length).fill(false);
   let kbActive = false;
@@ -167,6 +210,10 @@ export function sanitizeArrivalInstruction(
     // 1) remoção por igualdade de todos os códigos reais do imóvel
     let work = original;
     for (const p of patterns) work = work.replace(p, SECRET_MARKER);
+    // 1b) M7.5.62: a frase que pode dizer a senha fica de fora; as demais seguem
+    const safe = withoutSecretSentences(work);
+    if (!safe.text) return { status: "withheld", reason: "unknown_code" };
+    if (safe.dropped) work = safe.text;
     // 2) número por extenso perto de rótulo: ambíguo, retém tudo
     if (SPELLED_NEAR_LABEL.test(work)) return { status: "withheld", reason: "spelled_number" };
     // 2b) presunção de retenção: número restante ou algarismos espalhados
@@ -191,7 +238,7 @@ export function sanitizeArrivalInstruction(
     // a saída é validada pela MESMA regra de retenção, não só pelo filtro permissivo
     const retainOut = arrivalRetentionReason(out);
     if (retainOut) return { status: "withheld", reason: retainOut };
-    return { status: "ok", text: out };
+    return { status: "ok", text: out, ...(safe.dropped ? { partial: true as const } : {}) };
   } catch {
     /* silent — falha fechada: o texto inteiro fica retido */
     return { status: "withheld", reason: "error" };

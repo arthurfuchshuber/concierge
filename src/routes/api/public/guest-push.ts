@@ -125,6 +125,9 @@ export const Route = createFileRoute("/api/public/guest-push")({
         // ANTI-ENUMERAÇÃO (Fase 47): mesma recusa de qualquer acesso negado ao guia.
         if (!prop) return guideAccessDeniedResponse();
         const propertyId = (prop as { id: string }).id;
+        // Notificação do guia só para hóspede com reserva ativa conferida.
+        const { canUseGuide } = await import("@/lib/guide-identification.server");
+        if (!(await canUseGuide(supabaseAdmin, propertyId, b.slug))) return guideAccessDeniedResponse();
 
         // 3) Se a sessão já é conhecida, ela pertence a UM imóvel. Tentar
         // registrar a mesma sessão em outro guia é sinal de sequestro de

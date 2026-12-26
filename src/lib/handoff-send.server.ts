@@ -6,6 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pausePatch } from "@/lib/chat/pause";
+import { staffAgreementEnabled } from "@/lib/staff-agreement";
 import {
   applyHumanPause,
   revertHumanPause,
@@ -169,6 +170,16 @@ export async function sendHumanMessageToConversation(
       await resolvePendingDecisionsOnHumanMessage(data.conversationId, { actorUserId: userId, text: content });
     } catch (e) {
       console.warn("[handoff] auto-resolução da decisão falhou", e);
+    }
+    // M7.5.67: a fala pelo painel é lida como a que chega pelo canal, em segundo plano. Desligada ⇒ nada.
+    if (staffAgreementEnabled()) {
+      const { runInBackground } = await import("@/lib/background.server");
+      const speech = { conversationId: data.conversationId, hostText: content, automated: false, messageId: sentMessageId };
+      await runInBackground(async () => {
+        const { processHostMilestone, settleAgreementsOf } = await import("@/lib/host-milestone/host-milestone.server");
+        await processHostMilestone(speech);
+        await settleAgreementsOf(speech.conversationId);
+      }).catch((e) => console.warn("[handoff] leitura do combinado falhou", e instanceof Error ? e.name : "erro"));
     }
 
     // Dispara push para o hóspede (se ele tiver ativado notificações).
