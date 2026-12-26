@@ -100,6 +100,11 @@ export type EntitySyncResult = {
   changed: number;
   renamedRoomTypes: number;
   listingsUpdated: number;
+  /**
+   * Anúncios lidos nesta rodada sem nenhuma falha: catálogo do canal respondido e, se algo mudou, gravado. Um canal que
+   * não respondeu, ou uma gravação recusada, deixa os seus anúncios de fora (a rodada segue sem lançar erro).
+   */
+  listingsRead: string[];
 };
 
 type Rec = { entity_type: string; channex_id: string; payload: any; parent_id?: string | null; channex_property_id?: string | null };
@@ -117,7 +122,7 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
       .eq("channex_id", "last_run")
       .maybeSingle();
     const t = last?.last_synced_at ? Date.parse(last.last_synced_at as string) : 0;
-    if (Date.now() - t < MIN_INTERVAL_MS) return { skipped: true, entities: 0, changed: 0, renamedRoomTypes: 0, listingsUpdated: 0 };
+    if (Date.now() - t < MIN_INTERVAL_MS) return { skipped: true, entities: 0, changed: 0, renamedRoomTypes: 0, listingsUpdated: 0, listingsRead: [] };
   }
   await saveRawRecords([{ entity_type: "sync:entities", channex_id: "last_run", payload: { at: new Date().toISOString() }, source: opts.source ?? "sync" }]);
 
@@ -148,6 +153,7 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
 
   // Catálogo completo de anúncios por canal (edições feitas na OTA aparecem aqui).
   const listingsByChannel = new Map<string, any[]>();
+  const listingsRead = new Set<string>();
   for (const c of channels) {
     const json = await get(`/channels/${c.id}/action/listings`).catch(() => null);
     const values = (json?.data?.listing_id_dictionary?.values ?? []) as any[];
@@ -155,6 +161,7 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
     listingsByChannel.set(c.id, values);
     for (const l of values) {
       if (l?.id == null) continue;
+      listingsRead.add(String(l.id));
       recs.push({ entity_type: "channel_listing", channex_id: String(l.id), parent_id: c.id, payload: l });
     }
   }
@@ -272,11 +279,13 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
   // Agora toda leitura do canal compara e, se mudou, regrava e reaplica no imóvel e nos fatos da IA.
   const settingsByListing = freshSettingsByListing(channels);
   {
-    const { data: rows } = await admin
+    const { data: rows, error: rowsError } = await admin
       .from("property_listing_raw_data")
       .select("property_id, airbnb_listing_id, raw_settings, channex_channel_id")
       .not("airbnb_listing_id", "is", null)
       .is("sync_paused_at", null);
+    // Sem as linhas gravadas nada foi comparado: nenhum anúncio conta como lido.
+    if (rowsError) listingsRead.clear();
     const { fetchChannexCheckoutTasks } = await import("@/lib/channex-listing.server");
     const taskRecs: Array<Rec & { source: string }> = [];
     for (const r of (rows ?? []) as Array<{ property_id: string; airbnb_listing_id: string; raw_settings: unknown; channex_channel_id?: string | null }>) {
@@ -323,20 +332,24 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
     const { data: prop } = await admin.from("properties").select("id").eq("slug", cfg.slug).maybeSingle();
     if (prop) targets.set(lid, { propertyId: prop.id as string, meta });
   }
-  for (const { propertyId, meta } of targets.values()) {
+  for (const [targetListingId, { propertyId, meta }] of targets) {
     const { error } = await admin
       .from("property_listing_raw_data")
       .update({ listing_meta: meta, synced_at: new Date().toISOString(), updated_at: new Date().toISOString() } as never)
       .eq("property_id", propertyId);
-    if (error) continue;
+    if (error) {
+      listingsRead.delete(targetListingId);
+      continue;
+    }
     // Substituição integral: nome do imóvel + títulos dos gêmeos + fatos da IA (Airbnb é a fonte soberana).
     try {
       const { applyListingToProperty, normalizeListing } = await import("@/lib/channex-listing.server");
-      const { data: row } = await admin
+      const { data: row, error: rowError } = await admin
         .from("property_listing_raw_data")
         .select("airbnb_listing_id, raw_settings, normalized")
         .eq("property_id", propertyId)
         .maybeSingle();
+      if (rowError) throw new Error(rowError.message);
       const rr = row as { airbnb_listing_id?: string; raw_settings?: Record<string, any>; normalized?: Record<string, any> } | null;
       const lid = String(rr?.airbnb_listing_id ?? "");
       if (lid) {
@@ -350,7 +363,7 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
         const { buildListingFacts } = await import("@/lib/channex-listing.server");
         // Fatos da API do anfitrião (como chegar, tarefas de saída, cômodos) não se perdem na releitura.
         const facts = buildListingFacts(meta, settings, pub, rr?.normalized?.host_listing ?? null);
-        await admin
+        const { error: saveError } = await admin
           .from("property_listing_raw_data")
           .update({
             ...(fresh ? { raw_settings: fresh } : {}),
@@ -358,8 +371,10 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
             updated_at: new Date().toISOString(),
           } as never)
           .eq("property_id", propertyId);
+        if (saveError) throw new Error(saveError.message);
       }
     } catch (e) {
+      listingsRead.delete(targetListingId);
       console.error("[channex-entity-sync] substituição integral", propertyId, e);
     }
     listingsUpdated += 1;
@@ -379,7 +394,7 @@ export async function syncChannexEntities(opts: { force?: boolean; source?: stri
       console.warn("[entity-sync] alinhamento do Preço Básico", e instanceof Error ? e.message : String(e));
     }
   }
-  return { entities: recs.length, changed: changedRecs.length, renamedRoomTypes: renamed, listingsUpdated };
+  return { entities: recs.length, changed: changedRecs.length, renamedRoomTypes: renamed, listingsUpdated, listingsRead: [...listingsRead] };
 }
 
 /** País/estado/cidade da propriedade da Channex que faltam no imóvel (pura). Só campos vazios; nada a mudar ⇒ null. */

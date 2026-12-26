@@ -3,8 +3,9 @@ import { reservationMediaUrl, serveReservationMedia } from "../reservation-media
 
 const recordId = "11111111-1111-4111-8111-111111111111";
 const userId = "22222222-2222-4222-8222-222222222222";
-function client(allowed = true) {
-  const row = { property_id: "property", storage_path: "private/photo.jpg" };
+const propertyId = "33333333-3333-4333-8333-333333333333";
+function client(allowed = true, path = `${propertyId}/photo.jpg`) {
+  const row = { property_id: propertyId, storage_path: path };
   const chain: any = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: row }) };
   const sign = vi.fn(async () => ({ data: { signedUrl: "https://storage.example/private" } }));
   return { from: () => chain, rpc: vi.fn(async () => ({ data: allowed })), storage: { from: () => ({ createSignedUrl: sign }) }, sign };
@@ -23,7 +24,7 @@ describe("revocable reservation media", () => {
     const db = client(false);
     const result = await serveReservationMedia(new Request(url), db);
     expect(result.status).toBe(403);
-    expect(db.rpc).toHaveBeenCalledWith("user_can_access_property", { _user_id: userId, _property_id: "property" });
+    expect(db.rpc).toHaveBeenCalledWith("user_can_access_property", { _user_id: userId, _property_id: propertyId });
     expect(db.sign).not.toHaveBeenCalled();
   });
   it("streams authorized media without disclosing the internal storage link and preserves seeking", async () => {
@@ -36,6 +37,13 @@ describe("revocable reservation media", () => {
     expect(result.headers.get("content-range")).toBe("bytes 0-4/5");
     expect(await result.text()).toBe("photo");
     expect(fetcher.mock.calls[0]?.[1]).toMatchObject({ headers: { Range: "bytes=0-4" } });
+  });
+  it("refuses a record whose file sits in another property's folder, before signing anything", async () => {
+    const db = client(true, "44444444-4444-4444-8444-444444444444/photo.jpg");
+    const result = await serveReservationMedia(new Request(reservationMediaUrl(recordId, userId, "https://app.example")), db);
+    expect(result.status).toBe(403);
+    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.sign).not.toHaveBeenCalled();
   });
   it("a token for one record cannot be used for another", async () => {
     const url = new URL(reservationMediaUrl(recordId, userId, "https://app.example"));
