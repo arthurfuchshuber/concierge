@@ -24,8 +24,8 @@ export function assertRowsChanged(
  * Mesma condição da regra de `properties` e das listas do imóvel (titular da conta ou administrador), para o que a
  * contagem de linhas não responde: esvaziar uma lista já vazia, ou gravar outra coisa ANTES da linha principal.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function assertCanEditProperties(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   sb: any,
   userId: string,
   propertyIds: readonly string[],

@@ -868,6 +868,17 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7550-problema-e-da-ia.test.ts`; m
 - `not_yet` não desfaz a transferência pedida pela resposta nem o pedido do hóspede por uma pessoa. Se a resposta falhou, a releitura (M7.5.8) ignora `not_yet`. Faltando informação, quem pergunta à equipe é a própria resposta.
 - Medição: evento `guest_ai.incident_reading` (`needs_person`, `incident_severity`), sem texto. Muitos `not_yet` seguidos de `proven` na mesma conversa = a IA está segurando demais.
 
+## Só vira ocorrência o que a IA não resolveu (M7.5.74, 26/12/2026, titular)
+Testes: `src/lib/guest-ai-incidents/__tests__/m7574-so-registra-o-que-nao-resolve.test.ts` (montagem real); mutantes em `tools/m7574-mutantes.mjs`.
+- O leitor corre em paralelo e não sabe o que a IA vai responder; por isso abria ocorrência (e punha a conversa em "Humano") enquanto ela já resolvia. Agora `requestGuestAiReply` lhe entrega o desfecho da resposta (`ReplyVerdict`), e ABRIR e REABRIR esperam por ele.
+- `transferred` = a própria IA declarou o problema (`problem_report` ou `emergency`) e que precisa da equipe: registra. `conducting` = ela segue no assunto, uma pessoa já atende, ou outra mensagem responde: nada é registrado nem avisado. `failed` = sem resposta: vale a releitura da falha (M7.5.8); aqui só a grave encerrada reabre.
+- O desfecho NASCE `failed` e só muda onde alguém cuidou da fala. Caminho novo em `produceReply` que não marcar `turnView.outcome` conta como falha, nunca como condução. Exceção e "não deu para saber quem atende" são falha (`replyFailed`).
+- Processo morto antes do desfecho: o leitor morre junto. A nova vez da M7.5.68 passa por `requestGuestAiReply` e refaz a leitura inteira; se morrer de novo, o aviso à equipe dispara a releitura da falha.
+- Exceção única: `risk`, risco à segurança ou à saúde de alguém, registra e avisa na hora.
+- Na transferência, quem avisa a equipe é o canal, com o motivo da IA. O leitor não avisa de novo; só completa a urgência alta quando a ocorrência é grave e a IA não a pediu.
+- Fechar e propor não esperam. O desfecho é decidido pela IA que conhece o imóvel: não crie aqui lista de temas nem contagem de tentativas.
+- Medição: `guest_ai.incident_reading` ganhou `reply`. `proven` com `conducting` e o hóspede voltando ao mesmo problema = a IA está segurando demais.
+
 ## Unidades do mesmo endereço formam um só ambiente (M7.5.51, 26/12/2026, titular)
 Testes: `__tests__/m7551-mesmo-local.test.ts`; mutantes em `tools/m7551-mutantes.mjs`.
 - `same-place.ts` (puro) + `data/same-place.server.ts` valem para as DUAS IAs: `ctx:mesmo_local` no turno do hóspede e `mesmo_local` em `consultar_dossie`. Vínculo automático por `buildPropertyComplex` (mesma conta, rua, número e cidade), sem lista manual nem tela. É lido a cada turno: informação nova em uma unidade já vale nas outras. Nada é copiado nem gravado.
