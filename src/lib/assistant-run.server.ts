@@ -32,13 +32,15 @@ import {
   budgetExhaustedMessage,
   propertyFromPath,
 } from "@/lib/assistant/budget";
-import { assistantAgentEngine, assistantRouterEnabled } from "@/lib/assistant/ai-core-flag";
+import { assistantAgentEngine, assistantElasticEnabled, assistantRouterEnabled } from "@/lib/assistant/ai-core-flag";
+import { ELASTIC_EFFORT, ELASTIC_POLICY_VERSION } from "@/lib/ai-core/elasticity";
 import { ROUTER_POLICY_VERSION, ROUTER_PRIMARY_MODEL } from "@/lib/ai-core/router/policy";
 import { estimateContextTokens, operationalStrong } from "@/lib/ai-core/router/signals";
 import { levelForEffort } from "@/lib/ai-core/router/select";
 import { categoryOf, looksLikeAction, maxStepsFor, reasoningFor } from "@/lib/assistant/reasoning";
 import {
   MAX_TURN_STEPS,
+  ELASTIC_STEP_POLICY,
   PARTIAL_INSTRUCTIONS,
   SYNTHESIS_INSTRUCTIONS,
   TurnBudget,
@@ -477,8 +479,10 @@ export async function runAssistantTurn(params: {
      */
     // Mensagem com arquivo anexado é pedido de ação por definição: vai virar
     // registro no imóvel de alguém, então o raciocínio não desce.
-    const isAction = looksLikeAction(data.message) || Boolean(data.attachment);
-    const effort = reasoningFor(data.message, { isAction });
+    // Base elástica (`ASSISTANT_AI_ELASTIC`): nada na mensagem escolhe esforço, passos ou modelo; os modelos decidem.
+    const elastic = assistantElasticEnabled();
+    const isAction = !elastic && (looksLikeAction(data.message) || Boolean(data.attachment));
+    const effort = elastic ? ELASTIC_EFFORT : reasoningFor(data.message, { isAction });
 
     trace.effort = effort;
     const engine = assistantAgentEngine();
@@ -518,19 +522,20 @@ export async function runAssistantTurn(params: {
     const routerOn = assistantRouterEnabled();
     const router = routerOn
       ? (() => {
-          const category = categoryOf(data.message, { isAction });
+          const category = elastic ? "modelo_decide" : categoryOf(data.message, { isAction });
           const pastText = past.map((m) => (typeof m.content === "string" ? m.content : "")).join("\n");
           const initialContext = [data.message, pastText, agentInstructions].join("\n");
           const contextTokens = estimateContextTokens(initialContext.length, data.imageDataUrl ? 1 : 0);
           return {
             category,
-            strong: operationalStrong(category, contextTokens),
+            strong: category === "modelo_decide" ? false : operationalStrong(category, contextTokens),
+            ...(elastic ? { modelDecides: true } : {}),
             contextTokens,
             initialContext,
             onRoute: (e: Parameters<NonNullable<NonNullable<Parameters<typeof runAgent>[0]["router"]>["onRoute"]>>[0]) => {
               if (e.kind === "initial") {
                 trace.route = {
-                  v: ROUTER_POLICY_VERSION,
+                  v: elastic ? ELASTIC_POLICY_VERSION : ROUTER_POLICY_VERSION,
                   correlationId: trace.questionId,
                   primary: ROUTER_PRIMARY_MODEL,
                   initial: { model: e.model, level: String(levelForEffort(effort)), category, reason: e.reason },
@@ -553,7 +558,7 @@ export async function runAssistantTurn(params: {
       ...(router ? { router } : {}),
       tools,
       // 7.2.2: no máximo 8 chamadas com ferramentas no turno inteiro (eram 12 no esforço max).
-      maxSteps: Math.min(maxStepsFor(effort), MAX_TURN_STEPS),
+      maxSteps: effort === "auto" ? MAX_TURN_STEPS : Math.min(maxStepsFor(effort), MAX_TURN_STEPS),
       reasoningEffort: effort,
       signal: params.signal,
       onTextDelta: params.onEvent ? (text, step) => emit({ type: "delta", text, step }) : undefined,
@@ -569,7 +574,7 @@ export async function runAssistantTurn(params: {
         if (trace.reserveSwitches.length < 4) trace.reserveSwitches.push({ ...sw });
       },
       orchestration: {
-        policy: stepPolicy(effort, { action: isAction }),
+        policy: effort === "auto" ? ELASTIC_STEP_POLICY : stepPolicy(effort, { action: isAction }),
         budget: turnBudget,
         synthesisInstructions: SYNTHESIS_INSTRUCTIONS,
         partialInstructions: PARTIAL_INSTRUCTIONS,

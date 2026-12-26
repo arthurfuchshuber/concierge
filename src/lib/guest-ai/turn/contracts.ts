@@ -6,6 +6,7 @@
  * rotina humana existente, acionada por um usuário autenticado. Estes vocabulários espelham a migration
  * `20261117200000_guest_ai_turns.sql`.
  */
+import { ELASTIC_EFFORT } from "@/lib/ai-core/elasticity";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import { modelSpec } from "@/lib/guest-ai/llm/models";
 import type { GuestSurface } from "@/lib/guest-ai/types";
@@ -98,7 +99,7 @@ export const TURN_BURST_QUIET_MS = 6_000;
  *    `TURN_MIN_OUTPUT_TOKENS` quando o teto cheio não cabe no teto de custo do turno;
  *  - teto diário por anúncio/conta (`turnListingDailyCostUsd`).
  */
-export const TURN_REASONING_EFFORT = "auto" as const;
+export const TURN_REASONING_EFFORT = ELASTIC_EFFORT;
 /** Teto de saída da chamada (= `LIMITS.maxOutputTokens`): espaço para o modelo raciocinar quando precisar. */
 export const TURN_MAX_OUTPUT_TOKENS = 4_096;
 /** Recuo do teto de saída quando o teto cheio estouraria o teto de custo do turno (prompt muito grande). */
