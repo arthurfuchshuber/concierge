@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-type Step = { kind: "tool"; name?: string } | { kind: "text"; text: string } | { kind: "hang" };
+type Step = { kind: "tool"; name?: string } | { kind: "text"; text: string } | { kind: "hang" } | { kind: "erro" };
 const script: Step[] = [];
 const sent: Array<Record<string, unknown>> = [];
 
@@ -13,6 +13,7 @@ vi.mock("@/lib/ai-cost/metered-fetch.server", async (orig) => ({
   meteredFetch: async (url: string, init: RequestInit) => {
     sent.push(JSON.parse(String(init.body)));
     const step = script.shift() ?? { kind: "text", text: "fim" };
+    if (step.kind === "erro") return { res: new Response("{}", { status: 400 }), settle: async () => undefined };
     if (step.kind === "hang") {
       return await new Promise((_, reject) => {
         const fail = () => reject(new DOMException("abortado", "AbortError"));
@@ -243,5 +244,45 @@ describe.each(["legacy", "ai-core"] as const)("motor %s", (eng) => {
       expect(sent).toHaveLength(4);
       expect(seqs).toEqual([3, 4]);
     });
+  });
+});
+
+/** Caso real de 26/12 (pergunta dos danos): a síntese respondeu em 2 s, sem texto, e o rastro dizia "sem tempo". */
+describe("fim da síntese no laço da fundação comum", () => {
+  beforeEach(() => {
+    engine = "ai-core";
+  });
+  const last = (calls: Array<Record<string, unknown>>) => calls.at(-1)!;
+
+  it("síntese sem texto: fica a resposta já escrita e o rastro diz que veio vazia", async () => {
+    script.push({ kind: "tool" }, { kind: "text", text: "resposta medium" }, { kind: "text", text: "" });
+    const calls: Array<Record<string, unknown>> = [];
+    const r = await run({ base: "max", calls });
+    expect(r).toMatchObject({ text: "resposta medium", synthesis: "empty", partial: false });
+    expect(last(calls)).toMatchObject({ final: true, ok: true, emptyFinish: "stop" });
+    expect(calls.slice(0, -1).some((c) => "emptyFinish" in c)).toBe(false);
+  });
+
+  it("síntese que pede ferramenta: a ferramenta não roda e o rastro guarda o pedido", async () => {
+    script.push({ kind: "tool" }, { kind: "text", text: "resposta medium" }, { kind: "tool" });
+    const calls: Array<Record<string, unknown>> = [];
+    const r = await run({ base: "max", calls });
+    expect(r).toMatchObject({ text: "resposta medium", synthesis: "empty" });
+    expect(last(calls)).toMatchObject({ final: true, emptyFinish: "tool_calls" });
+    expect(executed).toBe(1);
+  });
+
+  it("síntese com texto não ganha marca nenhuma", async () => {
+    script.push({ kind: "tool" }, { kind: "text", text: "rascunho" }, { kind: "text", text: "final" });
+    const calls: Array<Record<string, unknown>> = [];
+    const r = await run({ base: "max", calls });
+    expect(r).toMatchObject({ text: "final", synthesis: "done" });
+    expect(calls.some((c) => "emptyFinish" in c)).toBe(false);
+  });
+
+  it("a chamada da síntese falha no provedor: motivo próprio, resposta preservada", async () => {
+    script.push({ kind: "tool" }, { kind: "text", text: "resposta medium" }, { kind: "erro" });
+    const r = await run({ base: "max" });
+    expect(r).toMatchObject({ text: "resposta medium", synthesis: "failed" });
   });
 });

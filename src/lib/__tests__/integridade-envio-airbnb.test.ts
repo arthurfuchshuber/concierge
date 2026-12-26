@@ -363,6 +363,14 @@ describe("syncRealAvailability: leitura que falha nunca abre data", () => {
       h.channel = { attributes: { rate_plans: [other] } };
       expect(await run(syncRealAvailability(known, null))).toMatchObject({ ok: true, windowDays: 90 });
     });
+    it("par gravado com a conta errada: vale a conta atual do anúncio principal, nos dois lados", async () => {
+      h.tables["property_listing_raw_data"]!.push({ property_id: "P", airbnb_listing_id: "A1", channex_channel_id: "CERTO" });
+      const pair = (n: string) => ({ status: "active", channel_id: "ERRADO", primary_listing_id: `${n}1`, twin_listing_id: `${n}2`, last_sync_at: "2026-10-11T00:00:00Z" });
+      h.tables["channex_twin_links"]!.push(pair("A"), pair("B"));
+      const all = await run(allSyncTargets());
+      const channel = (id: string) => all.find((t) => t.listingId === id)!.channelId;
+      expect(["A1", "A2", "B1", "B2"].map(channel)).toEqual(["CERTO", "CERTO", "ERRADO", "ERRADO"]);
+    });
     it("a prova vem do banco: anúncio com leitura do canal ou par já sincronizado", async () => {
       const row = { owner_id: "O", channex_property_id: "CP", channex_room_type_id: "RT", channex_rate_plan_id: "RP", channex_channel_id: "C" };
       h.tables["channex_account_settings"]!.push({ owner_id: "O", operation_mode: "full" });
