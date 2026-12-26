@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T12:05:41.344Z";
+export const GENERATED_AT = "2026-12-26T12:29:38.435Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11139,6 +11139,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "db675edae7182cc8ba1cc1f24371966c"
   },
   {
+    "doc_key": "rule:src/lib/city-news-official.ts:0",
+    "kind": "rule",
+    "title": "Regra em city-news-official.ts",
+    "content": "M7.5.42: regra do cartão de evento da rotina de notícias (decisão do titular, 26/12: \"Exigir data, local e fonte\noficial\"). Funções puras: a chamada à IA e a leitura da página ficam em city-news.functions.ts; aqui só se confere\no que ela devolveu contra o conteúdo lido.",
+    "source_path": "src/lib/city-news-official.ts",
+    "audience": [],
+    "content_hash": "d09961faa065618574916d6cf273e5fa"
+  },
+  {
     "doc_key": "rule:src/lib/credential-resume.server.ts:0",
     "kind": "rule",
     "title": "Regra em credential-resume.server.ts",
@@ -15399,10 +15408,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:verifyEventDates",
     "kind": "rule",
     "title": "Regra — verifyEventDates",
-    "content": "Confere no conteúdo real da fonte a data de cada item classificado como\n\"evento\". Só sobrevive o que tem data explícita e ainda não passou — nada de\ninferência. Sem confirmação, o item é descartado (nunca vira \"talvez\").",
+    "content": "Confere na página da fonte cada item com data ou programação específica (qualquer categoria). M7.5.42 (decisão do\ntitular 26/12): só fica o que tem data explícita, local, cidade igual à do cartão, fonte oficial (organizador, local,\nbilheteria ou prefeitura) e um trecho que existe literalmente na página lida. Sem isso o item é descartado, nunca\nvira \"talvez\". A mesma chamada de extração devolve tudo: nenhuma chamada a mais por item.",
     "source_path": "src/lib/city-news.functions.ts",
     "audience": [],
-    "content_hash": "afca04ac8ec6f48953cefe9f6bcb2692"
+    "content_hash": "d891947a24a93ae4622d08fa6c6e1c37"
   },
   {
     "doc_key": "rule:View",
