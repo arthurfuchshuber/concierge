@@ -422,6 +422,8 @@ export function stayTimeFact(
   kind: "late_checkout" | "early_checkin",
   messages: ReadonlyArray<string | null | undefined>,
   official: OfficialTimes,
+  /** A IA entendeu a exceção e montou a pergunta: citar o próprio horário oficial ("antes das 15h?") não a contradiz. */
+  asked = false,
 ): { time: string | null; withinOfficial: boolean } {
   const none = { time: null, withinOfficial: false };
   const w = writtenTimes(messages);
@@ -431,6 +433,7 @@ export function stayTimeFact(
   if (t < EARLIEST_CLEAR_MINUTES) return none;
   const off = minutes(kind === "late_checkout" ? official.officialCheckout : official.officialCheckin);
   if (off === null || (kind === "late_checkout" ? t > off : t < off)) return { time, withinOfficial: false };
+  if (asked && t === off) return none;
   const flexible = (c: string) => FLEX_CUE.test(c.replace(/\d/g, ""));
   const all = messages.flatMap((m) => clauses(m ?? ""));
   const doubt = t === off ? all.some(flexible) : all.some((c) => writtenTimes([c]).times.length > 0 && flexible(c));
