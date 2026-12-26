@@ -21,7 +21,7 @@
  * transforma uma recusa em autorização para outra ação.
  */
 import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
-import { isConductBlock, onlyConductBlocked, sameSuspicion, type ConductBlock, type Suspicion, type SuspicionBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
+import { isConductBlock, onlyConductBlocked, reviewedBlocks, type ConductBlock, type Suspicion, type SuspicionBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
 import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
 import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
 import { checkStayClaims } from "@/lib/guest-ai/validation/stay-claims";
@@ -1329,7 +1329,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     // A frase pode vir com outra redação; tipo ou dado (data, noite, horário) que ela ainda não releu é suspeita nova.
     const suspicions = semantic.text?.suspicions ?? [];
     const reviewed = input.reviewedSuspicions ?? [];
-    const suspicion = (semantic.text?.wordOnly ?? []).filter((b) => suspicions.filter((x) => x.block === b).every((x) => sameSuspicion(x, reviewed)));
+    const suspicion = reviewedBlocks(semantic.text?.wordOnly ?? [], suspicions, reviewed);
     if (suspicion.length > 0 && semantic.blocks.every((b) => (suspicion as string[]).includes(b) || isConductBlock(b))) {
       checks.wordWarnings = suspicion;
       const rest = semantic.blocks.filter((b) => !(suspicion as string[]).includes(b));
