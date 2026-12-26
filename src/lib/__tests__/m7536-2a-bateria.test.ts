@@ -96,7 +96,7 @@ describe("M7.5.36 2A · bateria dos 11 casos (sem modelo)", () => {
     expect(dump(r.meta)).not.toMatch(/99999|central@/);
     expect(String(r.meta["result"])).toContain("[omitido]");
     const withName = await consult(search("trânsito ponte fronteira Foz"), ext(web([{ title: "Ponte", description: `Recado para ${GUEST} na ponte.`, url: "https://exemplo-trans.test/p" }])));
-    expect(withName.meta["result"]).toBe("omitido");
+    expect(withName.meta["result"]).not.toMatch(/Zuleica|Marambaia/);
   });
   it("11 ingresso: o turno acaba logo depois da consulta ⇒ ela já está registrada, com entregue = falso", async () => {
     const used: Array<{ o: ToolCallOutcome; delivered: boolean }> = [];

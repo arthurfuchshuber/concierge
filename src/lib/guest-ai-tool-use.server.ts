@@ -61,8 +61,25 @@ export function sanitizeArgs(args: string, terms: readonly string[]): string {
 
 /** Retorno resumido para o registro: contato e documento saem, termo privado ou segredo omitem tudo. */
 export function sanitizeResult(result: string, terms: readonly string[]): string {
-  if (looksSecret(result) || hasPrivateTerm(result, terms)) return OMITTED;
-  return result.replace(EMAIL, "[omitido]").replace(CPF, "[omitido]").replace(PHONE, "[omitido]");
+  if (looksSecret(result)) return OMITTED;
+  let out = result;
+  // nome comum do hóspede (ex.: sobrenome que também é nome de rua) não apaga o retorno público: só o termo vira "[omitido]"
+  for (const t of terms) {
+    const trimmed = t.trim();
+    if (trimmed.length < 3) continue;
+    out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu"), "[omitido]");
+  }
+  // variante que a troca simples não alcança (acento, caixa diferente): na dúvida, omite tudo
+  if (hasPrivateTerm(out, terms)) return OMITTED;
+  return out.replace(EMAIL, "[omitido]").replace(CPF, "[omitido]").replace(PHONE, "[omitido]");
+}
+
+function safeDecode(u: string): string {
+  try {
+    return decodeURIComponent(u);
+  } catch {
+    return u; // "%" malformado: usa o texto como veio, o registro não se perde
+  }
 }
 
 /** Endereço da fonte para o registro: já sem consulta e fragmento; some se tiver e-mail, segredo ou termo privado. */
@@ -76,7 +93,7 @@ export function sanitizeSources(urls: readonly string[], terms: readonly string[
     } catch {
       continue;
     }
-    if (u.length > 300 || /@/.test(u) || looksSecret(u) || hasPrivateTerm(decodeURIComponent(u).replace(/[/_.-]+/g, " "), terms)) continue;
+    if (u.length > 300 || /@/.test(u) || looksSecret(u) || hasPrivateTerm(safeDecode(u).replace(/[/_.-]+/g, " "), terms)) continue;
     if (!out.includes(u)) out.push(u);
     if (out.length >= 5) break;
   }

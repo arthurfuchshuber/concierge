@@ -64,12 +64,22 @@ describe("M7.5.36 2A · registro das consultas externas", () => {
     expect(sanitizeArgs("não é json", terms)).toBe("omitido");
     expect(sanitizeResult('{"x":"fale com a@b.test ou (45) 99999-1234, cpf 123.456.789-09"}', terms)).not.toMatch(/a@b|99999|123\.456/);
     expect(sanitizeResult('{"data":"2026-12-26","preco":"R$ 1.234,56","hora":"19:30"}', terms)).toContain("2026-12-26");
-    expect(sanitizeResult('{"x":"recado para Zuleica Marambaia"}', terms)).toBe("omitido");
+    expect(sanitizeResult('{"x":"recado para Zuleica Marambaia"}', terms)).toBe(`{"x":"recado para [omitido]"}`);
     expect(sanitizeSources(["https://a.test/p?token=1#x", "https://a.test/p", "https://b.test/zuleica-marambaia", "não é url", "https://u@c.test/x"], terms)).toEqual(["https://a.test/p", "https://c.test/x"]); // credencial de URL sai
   });
   it("no registro, o endereço da fonte também passa pelo crivo", () => {
     const m = toolUseMetadata({ ...base, sources: ["https://a.test/p?token=1#x", "https://b.test/zuleica-marambaia"], privateTerms: ["Zuleica Marambaia"] });
     expect(m["sources"]).toEqual(["https://a.test/p"]);
+  });
+  it("endereço com % malformado não derruba o registro da consulta", () => {
+    expect(sanitizeSources(["https://a.test/100%/x", "https://b.test/ok"], [])).toEqual(["https://a.test/100%/x", "https://b.test/ok"]);
+  });
+  it("nome comum do hóspede no retorno público: só o termo vira [omitido]", () => {
+    const r = sanitizeResult("Rua Santos Dumont tem feira aos sábados.", ["Santos"]);
+    expect(r).toBe("Rua [omitido] Dumont tem feira aos sábados.");
+  });
+  it("segredo no retorno continua omitindo tudo", () => {
+    expect(sanitizeResult("sk-abcdefghijklmnopqrstuvwxyz0123456789 e mais", [])).toBe("omitido");
   });
   it("busca recusada: nenhum texto da consulta no registro, só o motivo", () => {
     const m = toolUseMetadata({ ...base, args: '{"query":"Zuleica Marambaia documentos","recency":"dia"}', ok: false, error: "argumentos_invalidos", result: JSON.stringify({ ok: false, erro: "argumentos_invalidos", estado: "recusada", motivo: "private_term" }), privateTerms: ["Zuleica Marambaia"] });
