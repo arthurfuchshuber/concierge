@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T15:12:38.912Z";
+export const GENERATED_AT = "2026-12-26T15:34:37.631Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11049,7 +11049,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "108a7274bc21d9292a8740de56a81e40"
   },
   {
-    "doc_key": "rule:src/lib/channel-statement.server.ts:1325",
+    "doc_key": "rule:src/lib/channel-statement.server.ts:1431",
     "kind": "rule",
     "title": "Regra em channel-statement.server.ts",
     "content": "Prova de que o arquivo cobre o período inteiro: o total por moeda que o canal mostra nele. Só com ela uma linha que\no arquivo não traz sai da soma; sem ela a importação apenas acrescenta.",
