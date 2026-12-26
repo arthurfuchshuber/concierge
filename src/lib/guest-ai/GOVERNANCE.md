@@ -135,13 +135,15 @@ fingir que já vale.
 
 ## Pilar 4 — Horários oficiais, madrugada e decisões da equipe
 
-1. **Entrada antecipada e saída tardia: IA 100% autônoma (regra de 15/11/2026, mantida pelo titular em 01/12/2026).**
-   A IA trata esses pedidos do início ao fim, sem decisão de 1 clique e sem acionar a equipe sem necessidade. Nunca
-   promete horário sem autorização formal no sistema: entrada antecipada ⇒ horário oficial como padrão ("faremos o
-   possível… a equipe entra em contato no próprio dia"), sem prometer e sem negar; saída tardia ⇒ saída no horário
-   oficial, sem taxa nem exceção, com a extensão consultiva do Pilar 3.3 quando couber. Texto explícito no dossiê ou
-   autorização formal prevalece. Única exceção de encaminhamento: hóspede já no local com a limpeza anterior
-   concluída (a equipe decide a liberação).
+1. **Horários fora do oficial: a equipe decide (decisão do titular, 26/12/2026; substitui a de 15/11 e 01/12/2026).**
+   Em pedido de horário a equipe SEMPRE decide, por pergunta objetiva com botões, e a IA segue conduzindo a conversa em
+   paralelo, a partir da situação real (`ctx:situacao_agora`), sem recitar o horário a quem já o conhece. Vale para
+   qualquer situação: limpeza e entrada antecipada foram só o exemplo. Entra em duas etapas (M7.5.54):
+   - **Etapa 1:** o pedido de ENTRADA antecipada, em qualquer estado do imóvel, abre a decisão de 1 toque (4.3). A IA não
+     promete, não nega, não dá prazo nem garante aviso. Imóvel pronto não é entrada liberada.
+   - **Etapa 2 (pendente):** pergunta e opções montadas pela IA, retorno garantido ao hóspede e SAÍDA tardia. Até lá, saída
+     tardia ⇒ horário oficial, sem taxa nem exceção, com a extensão consultiva do Pilar 3.3 quando couber.
+   Texto explícito no dossiê ou autorização formal prevalece. Credenciais seguem só pela D9 (Pilar 1).
 2. **Madrugada.** Chegada entre 00:00 e 04:59 no fuso do imóvel pertence à noite da data de entrada ("nesta
    madrugada"), nunca "amanhã". Horários sempre os do imóvel (`properties.checkin_time`/`checkout_time`), nunca
    um horário fixo.
@@ -150,8 +152,8 @@ fingir que já vale.
    reservar a noite anterior. A IA explica com gentileza e, com a véspera livre em `ctx:calendario_ocupacao`, orienta
    incluir essa diária na reserva pela plataforma; véspera ocupada ⇒ diz com franqueza que não é possível. Na dúvida
    entre a madrugada que antecede o check-in e a da noite seguinte, a IA pergunta qual é antes de orientar.
-3. **Decisão humana com 1 clique.** Exceto entrada antecipada e saída tardia (4.1) e a chegada tardia com acesso
-   autônomo (4.4), pedido que só a equipe pode conceder (chegada depois do limite da janela com acesso presencial ou
+3. **Decisão humana com 1 clique.** Exceto saída tardia (4.1) e a chegada tardia com acesso
+   autônomo (4.4), pedido que só a equipe pode conceder (entrada antecipada, chegada depois do limite da janela com acesso presencial ou
    não comprovado, outras condições) abre a decisão no painel (`guest_ai_human_decisions`, `openHumanDecision`) e
    avisa a equipe; a IA acolhe com base nos horários oficiais, sem prometer nem recusar o que está pendente. Decisão
    pendente não cala o resto da conversa.
@@ -172,7 +174,7 @@ fingir que já vale.
    anfitrião decide abre a decisão de 1 toque com tipo próprio: troca do titular por outra pessoa
    (`guest_substitution`), cancelamento ou reembolso fora da política quando o hóspede insiste
    (`cancellation_exception`) e condição comercial que o anúncio não prevê quando o hóspede insiste em tratar com o
-   proprietário (`commercial_exception`). Os 4.1, 4.5 e 3.7 continuam autônomos e a decisão pendente cala só aquele
+   proprietário (`commercial_exception`). Os 4.5 e 3.7 continuam autônomos e a decisão pendente cala só aquele
    assunto (4.3). Depois do toque, a IA responde ao hóspede na hora pelo canal de origem; em seguida a equipe diz se a
    decisão foi pontual ou vira regra da IA (este imóvel, imóveis escolhidos, cidade ou conta, `guest_ai_rule_promoted`
    em `audit_logs`). Regra salva entra no Documento Vivo e, nos imóveis do escopo, a IA a segue sem abrir decisão.
