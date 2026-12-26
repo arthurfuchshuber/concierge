@@ -21,6 +21,7 @@
  * `resumeAfterRelease` usa a MESMA retomada na hora do clique, sem esperar os 10 minutos. A varredura segue como rede
  * de segurança e não repete o turno que a devolução já deu (`decidedNotToWrite`).
  */
+import { isPausedNow, resumePatch } from "@/lib/chat/pause";
 import { HUMAN_PAUSE_WINDOW_MS } from "@/lib/guest-ai/policy/human-pause";
 
 export interface SweepMessage {
@@ -342,6 +343,108 @@ export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResu
     }
   } catch (e) {
     console.error("[post-pause-sweep] falhou", e instanceof Error ? e.name : "erro");
+  }
+  return res;
+}
+
+/** Conversas soltas por execução (só leitura e um UPDATE por conversa; nenhum modelo). */
+export const TAKEOVER_RELEASE_PER_RUN = 25;
+
+const TAKEOVER_COLS = "id, property_id, reservation_id, guest_name, status, assigned_to, ai_paused, paused_until, last_message_at";
+interface TakeoverRow {
+  id: string;
+  property_id: string;
+  reservation_id: string | null;
+  guest_name: string | null;
+  status: string | null;
+  assigned_to: string | null;
+  ai_paused: boolean | null;
+  paused_until: string | null;
+  last_message_at: string | null;
+}
+
+/**
+ * Decisão PURA (M7.5.49): a fala da equipe no Airbnb pôs a conversa em "Humano" sem responsável, a pausa venceu e nada
+ * ficou esperando. Volta à IA só com a última fala visível NÃO sendo do hóspede (essa é da varredura acima), sem decisão
+ * pendente e, havendo ocorrência aberta, só se a equipe falou DEPOIS de ela abrir (o caso já está com ela).
+ */
+export function canReleaseTakeover(i: {
+  conv: Pick<TakeoverRow, "status" | "assigned_to" | "ai_paused" | "paused_until">;
+  messages: readonly SweepMessage[];
+  pendingDecisions: number;
+  openIncidentsAt: ReadonlyArray<string | undefined>;
+  nowMs: number;
+}): boolean {
+  if ((i.conv.status ?? "").toLowerCase() !== "assigned" || i.conv.assigned_to) return false;
+  if (isPausedNow(i.conv, i.nowMs)) return false;
+  const rows = visibleInOrder(i.messages);
+  const last = rows.at(-1);
+  if (!last || isGuest(last.m) || i.pendingDecisions > 0) return false;
+  const lastHuman = rows.filter((r) => isHuman(r.m)).at(-1)?.t ?? null;
+  return i.openIncidentsAt.every((o) => {
+    const opened = ms(o);
+    return opened !== null && lastHuman !== null && lastHuman > opened;
+  });
+}
+
+/**
+ * Tira de "Humano" a conversa que ninguém está atendendo (M7.5.49, 26/12/2026). Antes, o estado só mudava quando o
+ * hóspede escrevia de novo. Não envia mensagem, não chama modelo e não fecha ocorrência. Leitura com falha ⇒ não mexe.
+ * O UPDATE só vale se a conversa continua como foi lida (estado, responsável, pausa e última mensagem).
+ */
+export async function releaseExpiredTakeovers(deps: Pick<SweepDeps, "db" | "now" | "env"> = {}): Promise<{ checked: number; released: number }> {
+  const res = { checked: 0, released: 0 };
+  try {
+    if (!sweepConfig(deps.env ?? process.env).enabled) return res;
+    const db = deps.db ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const now = deps.now ?? Date.now;
+    const { data, error } = await db
+      .from("property_chat_conversations")
+      .select(TAKEOVER_COLS)
+      .like("guest_session_id", "airbnb:%")
+      .eq("status", "assigned")
+      .is("assigned_to", null)
+      .order("last_message_at", { ascending: false })
+      .limit(200);
+    if (error || !Array.isArray(data)) return res;
+    const { readOpenIncidents } = await import("@/lib/guest-ai-incidents/store.server");
+    for (const c of data as TakeoverRow[]) {
+      if (res.released >= TAKEOVER_RELEASE_PER_RUN) break;
+      if (isPausedNow(c, now())) continue;
+      res.checked++;
+      try {
+        const [msgs, decisions, incidents] = await Promise.all([
+          db
+            .from("property_chat_messages")
+            .select("id, role, sender_type, created_at, is_internal_note")
+            .eq("conversation_id", c.id)
+            .order("created_at", { ascending: false })
+            .limit(60),
+          db.from("guest_ai_human_decisions").select("id").eq("conversation_id", c.id).eq("status", "pending").limit(1),
+          readOpenIncidents(db, { id: c.id, propertyId: c.property_id, reservationId: c.reservation_id, guestName: c.guest_name }),
+        ]);
+        if (msgs.error || !Array.isArray(msgs.data) || decisions.error || !Array.isArray(decisions.data) || incidents === null) continue;
+        const ok = canReleaseTakeover({
+          conv: c,
+          messages: msgs.data as SweepMessage[],
+          pendingDecisions: decisions.data.length,
+          openIncidentsAt: incidents.map((x) => x.openedAt),
+          nowMs: now(),
+        });
+        if (!ok) continue;
+        const same = <Q extends { eq: (k: string, v: unknown) => Q; is: (k: string, v: null) => Q }>(q: Q, k: string, v: string | null): Q =>
+          v === null ? q.is(k, null) : q.eq(k, v);
+        let q = db.from("property_chat_conversations").update({ status: "ai", ...resumePatch() }).eq("id", c.id).eq("status", "assigned").is("assigned_to", null);
+        q = same(q, "last_message_at", c.last_message_at);
+        q = same(q, "paused_until", c.paused_until);
+        const upd = await q.select("id");
+        if (!upd.error && Array.isArray(upd.data) && upd.data.length === 1) res.released++;
+      } catch (e) {
+        console.error("[humano-vencido] conversa falhou", e instanceof Error ? e.name : "erro");
+      }
+    }
+  } catch (e) {
+    console.error("[humano-vencido] falhou", e instanceof Error ? e.name : "erro");
   }
   return res;
 }
