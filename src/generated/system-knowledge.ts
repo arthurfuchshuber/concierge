@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T18:37:03.704Z";
+export const GENERATED_AT = "2026-12-26T20:09:45.033Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -744,6 +744,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e2553d4f9ec6659192d76b6d9535a10a"
   },
   {
+    "doc_key": "rule:applyEntries",
+    "kind": "rule",
+    "title": "Regra — applyEntries",
+    "content": "Troca o marcador pelo valor (M7.5.62). Só a posição decide, nunca as palavras da frase: com texto da mesma frase antes\nou depois, o valor entra nela; sozinho entre frases encerradas, ganha a menor frase possível.",
+    "source_path": "src/lib/guest-ai/credential-delivery.ts",
+    "audience": [],
+    "content_hash": "8ed58c627c83343832e2675a16b8db21"
+  },
+  {
     "doc_key": "rule:applyHandoffAlert",
     "kind": "rule",
     "title": "Regra — applyHandoffAlert",
@@ -792,10 +801,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ArrivalInstructionsRead",
     "kind": "rule",
     "title": "Regra — ArrivalInstructionsRead",
-    "content": "M7.5.32 (parte 2) · INSTRUÇÃO DE ENTRADA SEM SENHA (exceção nominal e confinada à B1, parecer do GPT de 25/12/2026).\n\nLê `lock_instructions`, `gate_instructions` e os códigos reais do imóvel SÓ DENTRO desta função, remove os códigos por\nigualdade e pelo filtro de estrutura (`sanitizeArrivalInstruction`) e devolve APENAS o texto higienizado ou o motivo da\nretenção. O texto original nunca sai daqui: nem retorno, nem log, nem erro. Falha de leitura ou dúvida ⇒ retido.\nEntra DESLIGADA: só com `GUEST_AI_ARRIVAL_INSTRUCTIONS=on` (chave que só o titular cria). Não emite nem usa\n`CredentialGrant` e não libera credencial: a senha segue só pelo marcador e na janela de 24 h (D9).",
+    "content": "M7.5.32 (parte 2) · INSTRUÇÃO DE ENTRADA SEM SENHA (exceção nominal e confinada à B1, parecer do GPT de 25/12/2026).\n\nLê `lock_instructions`, `gate_instructions` e os códigos reais do imóvel SÓ DENTRO desta função, remove os códigos por\nigualdade e pelo filtro de estrutura (`sanitizeArrivalInstruction`) e devolve APENAS o texto higienizado ou o motivo da\nretenção. O texto original nunca sai daqui: nem retorno, nem log, nem erro. Falha de leitura ou dúvida ⇒ retido.\nM7.5.62: ligada (`GUEST_AI_ARRIVAL_INSTRUCTIONS=off` desliga), lida só com a D9 já liberada no turno. Não emite nem usa\n`CredentialGrant` e não libera credencial: a senha segue só pelo marcador e na janela de 24 h (D9).",
     "source_path": "src/lib/guest-ai/data/credentials.server.ts",
     "audience": [],
-    "content_hash": "8d46805d132826659bbd2d00aa9f49df"
+    "content_hash": "23f9c9911ad71810dab7af68488cb957"
   },
   {
     "doc_key": "rule:arrivalProcedurePairProblem",
@@ -1437,6 +1446,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "16e909dfbc6f00bd357cdf77a92d3017"
   },
   {
+    "doc_key": "rule:buildTeamOptions",
+    "kind": "rule",
+    "title": "Regra — buildTeamOptions",
+    "content": "Botões da pergunta da IA. Opção de horário que não libera nada cai; a equipe sempre pode negar o que se pede a ela.\n`null` = as opções não servem.",
+    "source_path": "src/lib/team-decision.ts",
+    "audience": [],
+    "content_hash": "7a13c4f19846ba7927f4949405a651dc"
+  },
+  {
     "doc_key": "rule:buildTurnUnitRegistryV7",
     "kind": "rule",
     "title": "Regra — buildTurnUnitRegistryV7",
@@ -1642,6 +1660,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/card-colors.ts",
     "audience": [],
     "content_hash": "c47eaa9424d89caa750b4901b33ec3df"
+  },
+  {
+    "doc_key": "rule:cardValidity",
+    "kind": "rule",
+    "title": "Regra — cardValidity",
+    "content": "O cartão ainda vale? A reserva é a que o servidor gravou ao abrir, continua na conversa e ativa, e o prazo do assunto não\npassou. Lança quando não consegue ler: quem chama não conclui nada.",
+    "source_path": "src/lib/guest-ai-decision.server.ts",
+    "audience": [],
+    "content_hash": "0587cc489479eaa228867ed46f755db9"
   },
   {
     "doc_key": "rule:carryServerRoutes",
@@ -1858,6 +1885,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/city-news-window.ts",
     "audience": [],
     "content_hash": "2fef6cb6da3bff30371fca023d6ee01b"
+  },
+  {
+    "doc_key": "rule:claimBurst",
+    "kind": "rule",
+    "title": "Regra — claimBurst",
+    "content": "Marca as mensagens com a âncora, que vai por último na lista. Só segue quem está com a marca CONFIRMADA no banco; a que\noutra execução levou antes fica de fora. `null` = alguma marcação falhou: o turno não pode rodar, senão a mensagem\ncontinuaria na fila e seria respondida de novo. O que já foi marcado é relido na próxima tentativa.",
+    "source_path": "src/lib/assistant/burst.server.ts",
+    "audience": [],
+    "content_hash": "1d7a5ae4185acd1b8062618a51cc4ada"
   },
   {
     "doc_key": "rule:CLAMP_LINES",
@@ -2724,6 +2760,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ddbac264e480faf3a6f71f7908e38914"
   },
   {
+    "doc_key": "rule:declaredOther",
+    "kind": "rule",
+    "title": "Regra — declaredOther",
+    "content": "A IA disse que o nome acusado é outra coisa? O recorte da leitura pode pegar uma palavra a mais ou a menos que o nome\ndeclarado, então um conter o outro basta. Se algum nome que casa foi declarado acomodação, é acomodação.",
+    "source_path": "src/lib/guest-ai/validation/name-claims.ts",
+    "audience": [],
+    "content_hash": "5847839e944b4492540823dfe1273d12"
+  },
+  {
     "doc_key": "rule:dedupeFormLogs",
     "kind": "rule",
     "title": "Regra — dedupeFormLogs",
@@ -2803,6 +2848,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/editor/Section.tsx",
     "audience": [],
     "content_hash": "aeab3fadad64e567126021b9f10598d3"
+  },
+  {
+    "doc_key": "rule:DEPARTURE_DOUBTS",
+    "kind": "rule",
+    "title": "Regra — DEPARTURE_DOUBTS",
+    "content": "DÚVIDA DE REDAÇÃO (M7.5.65; previsão de horário, M7.5.66): recusas que vêm só de como a pessoa escreveu. Nenhuma decide sozinha: quem chama a política pede\numa segunda leitura da IA e avalia de novo com `confirmed`. Fato (trecho, dia, fase, reserva, card) nunca entra aqui.",
+    "source_path": "src/lib/guest-ai/ops/policy.ts",
+    "audience": [],
+    "content_hash": "2aa41db92bbdb5cf0614cc8647e5970a"
   },
   {
     "doc_key": "rule:derivedMessageId",
@@ -3627,10 +3681,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:finalizeForChannel",
     "kind": "rule",
     "title": "Regra — finalizeForChannel",
-    "content": "SANEAMENTO FINAL do texto que vai ao canal (03/12/2026, caso Carolina): roda DEPOIS de expandir credenciais,\ninformações e seções do guia (`resolveOutboundText`), porque o que é injetado ali não passou por\n`formatForChannel`. Só forma, nunca conteúdo — e nunca mexe dentro de uma linha (um valor de senha com `_` ou `*`\nfica intacto):\n - todos os canais: letras estilizadas, espaços no fim da linha, linha só de pontuação (\".\", \",\", \"!\"), 3+ quebras;\n - Airbnb: marcador de lista no começo da linha (•, ▪, ◦) sai e `**negrito**` vira texto.",
+    "content": "SANEAMENTO FINAL do texto que vai ao canal (03/12/2026, caso Carolina): roda DEPOIS de expandir credenciais,\ninformações e seções do guia (`resolveOutboundText`), porque o que é injetado ali não passou por\n`formatForChannel`. Só forma, nunca conteúdo — e nunca mexe dentro de uma linha (um valor de senha com `_` ou `*`\nfica intacto):\n - todos os canais: letras estilizadas, espaços no fim da linha, linha só de pontuação (\".\", \",\", \"!\"), 3+ quebras;\n - Airbnb: marcador de lista no começo da linha (•, ▪, ◦) vira \"- \" e `**negrito**` vira texto.",
     "source_path": "src/lib/guest-ai/turn/channel-format.ts",
     "audience": [],
-    "content_hash": "f6484b7d22237de5d4d81af8d5b3cf51"
+    "content_hash": "8414ee1b5a03b1e706a99ebb1647047e"
   },
   {
     "doc_key": "rule:FINANCE_WINDOW_CLASS",
@@ -3984,6 +4038,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f67e60bb7be317bc0b28246049df4d3"
   },
   {
+    "doc_key": "rule:grantedTime",
+    "kind": "rule",
+    "title": "Regra — grantedTime",
+    "content": "O horário que uma opção libera, contado do instante do toque. Minutos sobem para o múltiplo de 5. `null` = não libera\nnada: outro dia, fora do oficial na direção errada, já passou, ou dado que falta.",
+    "source_path": "src/lib/team-decision.ts",
+    "audience": [],
+    "content_hash": "6ab15fc5fa4b5850ebcba07eaa2470ce"
+  },
+  {
     "doc_key": "rule:greetingDuringPending",
     "kind": "rule",
     "title": "Regra — greetingDuringPending",
@@ -4110,6 +4173,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "164814931ea534439065db7f76831d18"
   },
   {
+    "doc_key": "rule:guestElasticEnabled",
+    "kind": "rule",
+    "title": "Regra — guestElasticEnabled",
+    "content": "Base elástica no hóspede (decisão do titular, 26/12/2026): o próprio modelo decide passar o caso ao outro. DESLIGADA\npor padrão. Não depende do router; um GPT fixado em `GUEST_AI_MODEL` prevalece, porque ali não há par.",
+    "source_path": "src/lib/guest-ai/turn/router-flag.ts",
+    "audience": [],
+    "content_hash": "4b8498c3d70d3e5b0ad15c5a91d310ad"
+  },
+  {
     "doc_key": "rule:GuestIdLookup",
     "kind": "rule",
     "title": "Regra — GuestIdLookup",
@@ -4180,6 +4252,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-push-client.ts",
     "audience": [],
     "content_hash": "b1ec2ec4d34c4458e897384faae3e039"
+  },
+  {
+    "doc_key": "rule:guestRouterEnabled",
+    "kind": "rule",
+    "title": "Regra — guestRouterEnabled",
+    "content": "C.2: chave do Router Elástico da Guest AI. DESLIGADA por padrão: só `GUEST_AI_ROUTER=on` (ou `1`/`true`) liga.\nUm modelo fixado (`GUEST_AI_MODEL`) ou o roteamento desligado (`GUEST_AI_MODEL_TIERING=off`) sempre prevalecem.\nLigar em produção é decisão do titular (C.3).",
+    "source_path": "src/lib/guest-ai/turn/router-flag.ts",
+    "audience": [],
+    "content_hash": "afcdf6d09cd87ad7487e5690218502ac"
   },
   {
     "doc_key": "rule:GuiaHospede",
@@ -4398,15 +4479,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9b294659aa18a7a63f19b8b06c539557"
   },
   {
-    "doc_key": "rule:HOW_OR_TROUBLE",
-    "kind": "rule",
-    "title": "Regra — HOW_OR_TROUBLE",
-    "content": "O hóspede relatou dificuldade ou perguntou COMO entrar (pt/es/en). Só então o procedimento completo do dossiê\n(accessInstructions) acompanha os códigos; na chegada simples vão só os códigos e o modelo conduz um passo por vez\n(caso Juan, 27/11/2026: a chegada recebeu o procedimento inteiro de cofre, portão e alarme de uma vez).",
-    "source_path": "src/lib/guest-ai/credential-delivery.ts",
-    "audience": [],
-    "content_hash": "cc6c57340cbbd62365d552be87576f69"
-  },
-  {
     "doc_key": "rule:humanizeEventMessage",
     "kind": "rule",
     "title": "Regra — humanizeEventMessage",
@@ -4495,15 +4567,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/ds/InfoTitle.tsx",
     "audience": [],
     "content_hash": "fb224585848884d98fb4984573dee560"
-  },
-  {
-    "doc_key": "rule:INLINE_INTRO",
-    "kind": "rule",
-    "title": "Regra — INLINE_INTRO",
-    "content": "ENTREGA FLUIDA (05/12/2026, caso Studio 103 / Izabela: \"Para abri-lo, utilize o código:\\nCódigo da fechadura/\ncofre: 2610\"). A frase que antecede o marcador já apresenta o dado quando termina com um termo de credencial\n(código, senha, PIN…) seguido de no máximo cinco palavras (\"A senha do Wi-Fi é\", \"A senha para abrir o cadeado\né\", \"utilize o código\"). Com UMA credencial e sem procedimento, o marcador vira só o valor, na mesma frase.",
-    "source_path": "src/lib/guest-ai/credential-delivery.ts",
-    "audience": [],
-    "content_hash": "b4bff121ebd930b703a62f0b6e4ff524"
   },
   {
     "doc_key": "rule:instantKey",
@@ -5352,6 +5415,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "36c9f66a4599bef00c9810f272a727f8"
   },
   {
+    "doc_key": "rule:MeasuredInput",
+    "kind": "rule",
+    "title": "Regra — MeasuredInput",
+    "content": "Tamanho da entrada a partir da última chamada MEDIDA pelo provedor: o que ele contou, com margem, mais os bytes do que\nentrou depois. Sem medida, vale o limite por bytes de sempre (cerca de 3,5 vezes o real em português).\nFotos não entram na margem do texto: cada modelo as conta de um jeito, então somam sempre o próprio limite superior\n(`imageTokenBound`). O provedor não separa texto de foto no que mediu, e por isso nada é descontado da medida.",
+    "source_path": "src/lib/guest-ai/turn/generator.server.ts",
+    "audience": [],
+    "content_hash": "41154636edd3e2d5fd282859563f6830"
+  },
+  {
     "doc_key": "rule:mediaSummary",
     "kind": "rule",
     "title": "Regra — mediaSummary",
@@ -5667,6 +5739,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "46706f5f290a0657c878fa9296d07803"
   },
   {
+    "doc_key": "rule:nextBatch",
+    "kind": "rule",
+    "title": "Regra — nextBatch",
+    "content": "O próximo turno: as mensagens já gravadas, juntas, respondidas pela última. Uma segunda foto ou arquivo abre outro\nturno, e mensagem que não foi gravada vai sozinha, pelo envio de sempre (que grava na chegada).",
+    "source_path": "src/lib/assistant/ask-queue.ts",
+    "audience": [],
+    "content_hash": "de0ee6a844816015fa65cd61ffc3136e"
+  },
+  {
     "doc_key": "rule:nextChargeStatus",
     "kind": "rule",
     "title": "Regra — nextChargeStatus",
@@ -5847,6 +5928,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4dec0e2395a68358e80979c758d939bc"
   },
   {
+    "doc_key": "rule:noticeListingTitle",
+    "kind": "rule",
+    "title": "Regra — noticeListingTitle",
+    "content": "Nome do anúncio em que a reserva foi feita, para o aviso aparecer no anúncio certo: o gêmeo nunca vira o principal.\nSem prova ou sem leitura fica nulo, e o aviso continua contando na casa e no proprietário.",
+    "source_path": "src/lib/channel-statement.server.ts",
+    "audience": [],
+    "content_hash": "098a2f99ce4868ac846075ac49190777"
+  },
+  {
     "doc_key": "rule:notifyAutoCheckoutBatch",
     "kind": "rule",
     "title": "Regra — notifyAutoCheckoutBatch",
@@ -5955,6 +6045,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2395946079ad4fe4ac673dfb72ddccda"
   },
   {
+    "doc_key": "rule:onlyMentionsSecret",
+    "kind": "rule",
+    "title": "Regra — onlyMentionsSecret",
+    "content": "A frase só FALA da senha (\"a senha precisa estar alinhada ao centro\") sem dizer qual é? Filtro conservador, não prova\n(parecer de 26/12/2026): sem algarismo, número por extenso, aspas nem palavra toda em maiúsculas; e, depois do rótulo,\nnada que atribua valor e pelo menos quatro palavras seguidas (uma vírgula colada ao rótulo encerra a menção a ele).",
+    "source_path": "src/lib/guest-ai/data/arrival-instruction-sanitize.ts",
+    "audience": [],
+    "content_hash": "e8f9c191c7ae5475853276c3c63fc1c0"
+  },
+  {
     "doc_key": "rule:onRecorded",
     "kind": "rule",
     "title": "Regra — onRecorded",
@@ -5973,15 +6072,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ade97e65da08f19606bb565de50e1cf6"
   },
   {
-    "doc_key": "rule:openFactConfirmation",
-    "kind": "rule",
-    "title": "Regra — openFactConfirmation",
-    "content": "CONFIRMAÇÃO DE FATO COM BOTÕES (03/12/2026): a IA não resolve uma dúvida física do imóvel (voltagem de um ponto,\nmedida da garagem, se a piscina é só da unidade) nem pelo contexto nem por inferência segura. Abre UMA decisão\n`fact_confirmation` com as respostas possíveis como botões; o clique volta ao hóspede pela resposta única e vira\naprendizado do imóvel. Pergunta e respostas passam pela varredura de segredos (nada de código vai à tela). Nunca lança.",
-    "source_path": "src/lib/guest-ai-decision.server.ts",
-    "audience": [],
-    "content_hash": "f8f17dd84895ccf750393bf27971f078"
-  },
-  {
     "doc_key": "rule:openHumanDecision",
     "kind": "rule",
     "title": "Regra — openHumanDecision",
@@ -5989,6 +6079,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-decision.server.ts",
     "audience": [],
     "content_hash": "8b96e391b40584247b9ece2ce581214b"
+  },
+  {
+    "doc_key": "rule:openQuestion",
+    "kind": "rule",
+    "title": "Regra — openQuestion",
+    "content": "A mensagem que pode estar sem resposta. Quase sempre é a última da conversa; na rajada, a resposta anterior sai\nDEPOIS da mensagem que ainda espera, então vale a pergunta mais recente que o servidor diz estar aberta.",
+    "source_path": "src/lib/assistant/ask-queue.ts",
+    "audience": [],
+    "content_hash": "157c84f2a1ce1e0f9d392fe7c80ef503"
   },
   {
     "doc_key": "rule:OPS_ACTIONS",
@@ -6738,15 +6837,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d3b7ef85e34907c66fd245f5482bc138"
   },
   {
-    "doc_key": "rule:PHRASES",
-    "kind": "rule",
-    "title": "Regra — PHRASES",
-    "content": "Frase neutra por TIPO de credencial (fixa, nunca derivada da conversa): o valor entra numa frase, não numa linha\n\"Rótulo: valor\" (caso de 18/12/2026, orientação UX-5: sem saída cartorial no Airbnb e no WhatsApp).",
-    "source_path": "src/lib/guest-ai/credential-delivery.ts",
-    "audience": [],
-    "content_hash": "7a5fa8e7c86e00fa82ce83b610c420d0"
-  },
-  {
     "doc_key": "rule:pickCleaningDate",
     "kind": "rule",
     "title": "Regra — pickCleaningDate",
@@ -6952,6 +7042,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/offline/cache-age.ts",
     "audience": [],
     "content_hash": "2de69cb5ba3bbe16ca3dfad964bbd1d8"
+  },
+  {
+    "doc_key": "rule:prepared",
+    "kind": "rule",
+    "title": "Regra — prepared",
+    "content": "CONFIRMAÇÃO AUTOMÁTICA (pedido explícito, 09/09/2026: \"se o usuário\npedir 'dispense a confirmação', então ela tem que acatar e manter isso\nmemorizado para aquele usuário específico\").\n\nA ação segue exatamente o mesmo caminho de sempre — a mutation\n`confirm`, as mesmas server functions das telas, o mesmo RLS. O que\nmuda é só quem dispara: o clique da pessoa ou esta linha. Por isso a\nautonomia não vira privilégio: se ela não pode gravar aquilo, falha\naqui igual falharia no cartão, com o mesmo erro.\n\n`res.autoConfirm` é lido no servidor DEPOIS do turno, então \"dispense\na confirmação\" já vale para a ação preparada nesta mesma mensagem.",
+    "source_path": "src/components/assistant/AssistantPanel.tsx",
+    "audience": [],
+    "content_hash": "9d20de94fbabcce6d222d6c9fe6e2613"
   },
   {
     "doc_key": "rule:presencePrecheck",
@@ -7359,6 +7458,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c6e9b1df6bbd2bdf96c1f7ba997b34b1"
   },
   {
+    "doc_key": "rule:quotesAnAmountOfTime",
+    "kind": "rule",
+    "title": "Regra — quotesAnAmountOfTime",
+    "content": "O trecho traz uma quantidade de tempo (\"em 8 min\", \"uma hora\", \"às sete\")? Conferência de ORIGEM do dado (M7.5.66): sem\nela, a previsão não tem de onde ter saído. Se aquilo é previsão, quem julga é a IA.",
+    "source_path": "src/lib/guest-ai/ops/lexical.ts",
+    "audience": [],
+    "content_hash": "42f3d829e9b43af9f9991ca5d6c49eec"
+  },
+  {
     "doc_key": "rule:RATE_WINDOW_MS",
     "kind": "rule",
     "title": "Regra — RATE_WINDOW_MS",
@@ -7402,6 +7510,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-api/read.server.ts",
     "audience": [],
     "content_hash": "32a8474c7356d02956353adf8c1de789"
+  },
+  {
+    "doc_key": "rule:readBurst",
+    "kind": "rule",
+    "title": "Regra — readBurst",
+    "content": "As mensagens que vão junto com a âncora: as que esperavam a vez antes dela e as que uma tentativa interrompida já\ntinha juntado. `null` = não deu para ler; quem chama não segue, para nenhuma mensagem ficar sem resposta em silêncio.",
+    "source_path": "src/lib/assistant/burst.server.ts",
+    "audience": [],
+    "content_hash": "c409877520a8eeaca697007540a40b64"
   },
   {
     "doc_key": "rule:readCredentialResume",
@@ -7809,6 +7926,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7d121623d9ce275fcdb57de3eaf40664"
   },
   {
+    "doc_key": "rule:relateToPending",
+    "kind": "rule",
+    "title": "Regra — relateToPending",
+    "content": "O pedido novo diante do que já está pendente. Sem mudança, o cartão fica; mudou, o antigo sai; outro assunto nunca o\nsobrescreve. `related` é a leitura da própria IA de que a mensagem trata do assunto pendente.",
+    "source_path": "src/lib/team-decision.ts",
+    "audience": [],
+    "content_hash": "caf54daf061b92a33fecd7662d6cbaf2"
+  },
+  {
     "doc_key": "rule:RelDayTime",
     "kind": "rule",
     "title": "Regra — RelDayTime",
@@ -7906,6 +8032,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/llm/gateway.server.ts",
     "audience": [],
     "content_hash": "fc3455ea066db08db7959810ba0a6ecd"
+  },
+  {
+    "doc_key": "rule:requestOf",
+    "kind": "rule",
+    "title": "Regra — requestOf",
+    "content": "Tipos que a resposta entrega. Manda quem está mais perto do valor: a frase da IA em que o marcador está, depois a\nresposta inteira e só então a fala do hóspede. O primeiro que nomeia um tipo decide sozinho: na dúvida vai um tipo a\nmenos, nunca a mais. Ninguém nomeou nada ⇒ acesso, como sempre.",
+    "source_path": "src/lib/guest-ai/credential-delivery.ts",
+    "audience": [],
+    "content_hash": "ba05508d208bd975dda07477107a1705"
   },
   {
     "doc_key": "rule:requireAccess",
@@ -8266,6 +8401,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/system-prompt.ts",
     "audience": [],
     "content_hash": "8e45c2f54b512a6c60cede8d36d830e8"
+  },
+  {
+    "doc_key": "rule:returnTiming",
+    "kind": "rule",
+    "title": "Regra — returnTiming",
+    "content": "Quando voltar ao hóspede sem resposta da equipe e até quando o cartão vale.\nTodo assunto: em até 2 h, de dia. Com horário, antes disso se o limite (o oficial ou o que ele pediu) chegar primeiro:\n30 min antes dele, com 20 min de folga para a equipe, e nunca depois dele. Vale até o horário oficial; nos demais\nassuntos, ou sem horário oficial no cadastro, até o fim da estadia (`stayEndsAt`), ou 48 h quando não há essa data.",
+    "source_path": "src/lib/team-decision.ts",
+    "audience": [],
+    "content_hash": "f790491ead6edbe3a83fe537ae454fd0"
   },
   {
     "doc_key": "rule:revealGuideAccessCodes",
@@ -9123,6 +9267,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6527cbbeaf10d71a999f08a001c8be87"
   },
   {
+    "doc_key": "rule:signalConfirmed",
+    "kind": "rule",
+    "title": "Regra — signalConfirmed",
+    "content": "A segunda leitura viu o MESMO que a primeira (mesmo marco, ou mesmo dia e horário previstos), apoiada na mesma fala?\nPrecisa haver uma mensagem do turno atual citada pelas duas em que os dois trechos existam. O recorte do trecho\npode ser diferente.",
+    "source_path": "src/lib/guest-ai/ops/executor.server.ts",
+    "audience": [],
+    "content_hash": "0d720f2b3147dfdc86adf87536b0ecdf"
+  },
+  {
     "doc_key": "rule:signGuestToken",
     "kind": "rule",
     "title": "Regra — signGuestToken",
@@ -9303,7 +9456,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1d6019faf67077787112e40ec8da6346"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:10987",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:12429",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "ROLAGEM QUANDO O TECLADO ABRE (14/12/2026). No celular o teclado encolhe a área visível; sem acompanhar a\naltura, as últimas mensagens ficavam escondidas atrás dele. Rola na hora e de novo depois da animação do iOS.",
@@ -9312,16 +9465,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e3648107364f8430929f2787bcce6e34"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:16097",
-    "kind": "rule",
-    "title": "Regra em AssistantPanel.tsx",
-    "content": "CONFIRMAÇÃO AUTOMÁTICA (pedido explícito, 09/09/2026: \"se o usuário\npedir 'dispense a confirmação', então ela tem que acatar e manter isso\nmemorizado para aquele usuário específico\").\n\nA ação segue exatamente o mesmo caminho de sempre — a mutation\n`confirm`, as mesmas server functions das telas, o mesmo RLS. O que\nmuda é só quem dispara: o clique da pessoa ou esta linha. Por isso a\nautonomia não vira privilégio: se ela não pode gravar aquilo, falha\naqui igual falharia no cartão, com o mesmo erro.\n\n`res.autoConfirm` é lido no servidor DEPOIS do turno, então \"dispense\na confirmação\" já vale para a ação preparada nesta mesma mensagem.",
-    "source_path": "src/components/assistant/AssistantPanel.tsx",
-    "audience": [],
-    "content_hash": "5c2c5b13052a34cbf91c67dae6cfa570"
-  },
-  {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:29766",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:34450",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "Uma chamada só para a lista inteira — não um laço de N chamadas como\nna criação em lote. Ali cada imóvel é uma linha nova e um erro no\nmeio não pode derrubar o que já entrou; aqui é um único `IN (...)`\nsobre linhas que já existem, então o banco resolve de uma vez e o\nresultado é tudo-ou-nada, que é o que se espera de \"apague estas\".",
@@ -9330,7 +9474,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fba9ff5bf0bc6d6c1139ad34a9b7f77"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:49290",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:54608",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "Uma DECISÃO não é uma fala — e não pode se parecer com uma.\n\n\"Criar em 9 imóveis\" dito pela IA é uma proposta; gravado no histórico é\num fato. Como bolha de conversa os dois ficariam idênticos, e depois de\nmeses ninguém saberia distinguir o que foi sugerido do que foi feito. Por\nisso o registro de execução sai como uma linha própria, com o ✓ na cor de\nconfirmado e a lista do que foi gravado embaixo.",
@@ -9339,13 +9483,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4ba661e6477dca474d48ff7716a78aaf"
   },
   {
-    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:8747",
+    "doc_key": "rule:src/components/assistant/AssistantPanel.tsx:9788",
     "kind": "rule",
     "title": "Regra em AssistantPanel.tsx",
     "content": "HISTÓRICO PERMANENTE (pedido explícito, 09/09/2026).\n\nO servidor devolve a última página e diz se existem mensagens anteriores;\n`older` guarda as páginas já buscadas, na ordem certa. Nada é descartado —\no que existe é uma janela que a pessoa vai abrindo para trás.\n\nCarregar tudo de uma vez seria a única maneira de \"mostrar tudo\" que\ntrava o navegador depois de alguns meses de uso.",
     "source_path": "src/components/assistant/AssistantPanel.tsx",
     "audience": [],
     "content_hash": "94590587e43020d767e9efd1ae3422b1"
+  },
+  {
+    "doc_key": "rule:src/components/assistant/use-ask-queue.ts:0",
+    "kind": "rule",
+    "title": "Regra em use-ask-queue.ts",
+    "content": "RAJADA NO CHAT DO ASSISTENTE (26/12/2026, pedido do titular: \"que o envio de mensagem não bloqueasse após cada envio\").\n\nO campo nunca trava: o que a pessoa manda enquanto a IA responde é gravado na hora e espera aqui. Terminada a resposta\nem andamento, tudo que chegou vira um turno só (`nextBatch`). Quem espera a vez não some ao fechar o aplicativo:\njá está na conversa, e o servidor sabe que ficou sem resposta.",
+    "source_path": "src/components/assistant/use-ask-queue.ts",
+    "audience": [],
+    "content_hash": "bbec14623138caf98129bce619db9424"
   },
   {
     "doc_key": "rule:src/components/chat/ChatMarkdown.tsx:0",
@@ -10680,7 +10833,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28ba8945e3d5e51d0ebac3fe3ff8b0f2"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:20486",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:23122",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "ESFORÇO NA MEDIDA DA PERGUNTA (20/09/2026).\n\nAqui estava fixo `isAction: true`, o que forçava o topo do raciocínio em\nTODA mensagem do painel — inclusive \"como faço para anexar um vídeo?\",\nque levou 90 segundos. Agora quem decide é o que a mensagem escreve: pedido\nde ação, dinheiro, hóspede ou julgamento continuam no máximo; pergunta\ninformativa roda em \"alto\", que responde igual e chega bem antes.",
@@ -10689,7 +10842,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4c14a0e1909f95f0f2737cbd08d9a670"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:25268",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:28009",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "M7.2 · 7.2.2 + 7.2.4 (parecer do GPT, 15/12/2026): a 1ª chamada no esforço da pergunta, as leituras em\nmedium, síntese final no esforço original só na pergunta de categoria máxima que usou ferramentas; ação\nfica no esforço original. Prazo de 90 s por chamada dentro do orçamento de 150 s do turno; sem tempo, a\nresposta é parcial e honesta (nunca encaminhamento humano).",
@@ -10698,13 +10851,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2a506ac18ca72e0d466b10e2cb2d25f3"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:7561",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:7988",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "PERGUNTA GRAVADA NA CHEGADA (14/12/2026, caso \"minimizei o app e ela esqueceu a pergunta\").\n\nAntes a pergunta só era gravada no fim (`finishTurn`), junto com a resposta: se a conexão caísse no meio,\na pergunta sumia. Agora ela entra no histórico ANTES de qualquer chamada a modelo ou busca vetorial; o fim do\nturno grava só a resposta. Se a gravação falhar, o turno segue e o fim grava o par como antes (nunca duplica).",
     "source_path": "src/lib/assistant-run.server.ts",
     "audience": [],
     "content_hash": "77d4cf2c30ea6b524606f4296ffd1194"
+  },
+  {
+    "doc_key": "rule:src/lib/assistant-run.server.ts:8893",
+    "kind": "rule",
+    "title": "Regra em assistant-run.server.ts",
+    "content": "RETOMADA DE TURNO INTERROMPIDO (14/12/2026). A pergunta já está gravada: não grava de novo. Confere que ela\né DESTA pessoa e DESTA conversa (o RLS também filtra), responde ao texto GRAVADO (não ao que a tela mandou) e,\nse a resposta já existe (o turno anterior terminou depois que a tela desistiu de esperar), devolve a mesma\nresposta em vez de rodar e cobrar o turno outra vez.",
+    "source_path": "src/lib/assistant-run.server.ts",
+    "audience": [],
+    "content_hash": "21994aad9ec6f1090993a82d67c57716"
   },
   {
     "doc_key": "rule:src/lib/assistant-run.shared.ts:0",
@@ -10716,7 +10878,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c8a6305e71cbd0033ef37a77dbea720e"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.shared.ts:1263",
+    "doc_key": "rule:src/lib/assistant-run.shared.ts:1080",
+    "kind": "rule",
+    "title": "Regra em assistant-run.shared.ts",
+    "content": "Imagem anexada, como data URL (pedido explícito, 07/09/2026). Vai junto da\npergunta para o modelo olhar — um print da tela costuma explicar melhor\nque qualquer descrição. Não é gravada em lugar nenhum.",
+    "source_path": "src/lib/assistant-run.shared.ts",
+    "audience": [],
+    "content_hash": "b541f55454f57cbfd424fcdc17a0536f"
+  },
+  {
+    "doc_key": "rule:src/lib/assistant-run.shared.ts:1450",
     "kind": "rule",
     "title": "Regra em assistant-run.shared.ts",
     "content": "ARQUIVO ANEXADO À PERGUNTA (21/09/2026) — só a ficha, não o conteúdo.\n\nPedido: \"se um usuário interno mandar um vídeo pedindo para anexar a\nalguma reserva ou alguma limpeza feita, ela tem que conseguir\". O vídeo\nNÃO sobe junto da pergunta: fica no aparelho enquanto a IA descobre a qual\nestadia ele pertence, e só sobe na confirmação — pelo mesmo caminho da\ntela de registros. O que vem aqui é o que o modelo precisa saber para\ndecidir: nome, tipo, tamanho e duração.",
@@ -10732,15 +10903,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant-run.shared.ts",
     "audience": [],
     "content_hash": "b5b891c3a1d5d1cf261069ed369e9b21"
-  },
-  {
-    "doc_key": "rule:src/lib/assistant-run.shared.ts:893",
-    "kind": "rule",
-    "title": "Regra em assistant-run.shared.ts",
-    "content": "Imagem anexada, como data URL (pedido explícito, 07/09/2026). Vai junto da\npergunta para o modelo olhar — um print da tela costuma explicar melhor\nque qualquer descrição. Não é gravada em lugar nenhum.",
-    "source_path": "src/lib/assistant-run.shared.ts",
-    "audience": [],
-    "content_hash": "b541f55454f57cbfd424fcdc17a0536f"
   },
   {
     "doc_key": "rule:src/lib/assistant-types.ts:0",
@@ -10770,7 +10932,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e11f342e2bc853dc90d8b0ca8d42420"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:11654",
+    "doc_key": "rule:src/lib/assistant-types.ts:11893",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "O que foi EXECUTADO neste turno, em uma linha (\"Criar em 9 imóveis\").\n\nPedido explícito (09/09/2026): o histórico guarda \"todas as decisões\".\nO cartão de confirmação é objeto de tela — some ao confirmar e não deixa\nrastro. Isto é o rastro: fica gravado como mensagem e sobrevive a\nrecarregar, inclusive quando a confirmação automática está ligada e\ncartão nenhum chega a aparecer.",
@@ -10779,7 +10941,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0609b0237b4cc6e11e79f334a5777c85"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:12115",
+    "doc_key": "rule:src/lib/assistant-types.ts:12354",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "A tela apontada pela resposta vira link dentro do próprio texto\n(07/09/2026) — não há mais um campo separado nem um chip embaixo da\nmensagem repetindo o mesmo caminho.",
@@ -10788,7 +10950,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea6e0dd752ab44bafbf64ca31f3132f"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:12423",
+    "doc_key": "rule:src/lib/assistant-types.ts:12662",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "Id gravado da PERGUNTA (14/12/2026). A pergunta entra em `assistant_messages` assim que o turno começa;\na tela troca o id provisório da bolha por este, e o histórico relido nunca mostra a mesma pergunta duas vezes.",
@@ -10797,7 +10959,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d7b1d42d576c3ed19a4a94f469a0aa4b"
   },
   {
-    "doc_key": "rule:src/lib/assistant-types.ts:12693",
+    "doc_key": "rule:src/lib/assistant-types.ts:12932",
     "kind": "rule",
     "title": "Regra em assistant-types.ts",
     "content": "A pessoa dispensou o cartão de confirmação (`profiles.assistant_auto_\nconfirm`). Com `true`, a interface executa a `pendingAction` na hora, em\nvez de esperar o clique.\n\nPedido explícito (09/09/2026): \"se o usuário pedir 'dispense a\nconfirmação', então ela tem que acatar e manter isso memorizado para\naquele usuário específico\".\n\nVem no envelope da resposta, e não de uma query separada, porque a\npreferência pode ter mudado NESTA mensagem — a IA tem uma ferramenta para\nligá-la, e o valor que interessa é o de depois da conversa.\n\nA autonomia é sobre o CLIQUE, não sobre permissão: a gravação continua\npassando pela mesma server function e pelo mesmo RLS da tela.",
@@ -11238,7 +11400,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "108a7274bc21d9292a8740de56a81e40"
   },
   {
-    "doc_key": "rule:src/lib/channel-statement.server.ts:1431",
+    "doc_key": "rule:src/lib/channel-statement.server.ts:1496",
     "kind": "rule",
     "title": "Regra em channel-statement.server.ts",
     "content": "Prova de que o arquivo cobre o período inteiro: o total por moeda que o canal mostra nele. Só com ela uma linha que\no arquivo não traz sai da soma; sem ela a importação apenas acrescenta.",
@@ -11571,6 +11733,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8f760cea458acc11c6493da64f86b9ae"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai-decision-followup.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guest-ai-decision-followup.server.ts",
+    "content": "M7.5.54 — ACOMPANHAMENTO DAS DECISÕES PENDENTES (26/12/2026). A pergunta foi à equipe com botões e a conversa segue com a\nIA; enquanto ninguém toca:\n - a equipe é lembrada aos 10 e aos 30 min (`remind_1`, `remind_2`) e, nos dias seguintes, uma vez por manhã\n (`remind_daily`, com id de evento por dia); horário a mais de 12 h não a acorda entre 22h e 8h;\n - o hóspede recebe UM retorno, no momento de `returnTiming` (`return`), sem que o cartão deixe de valer: o toque depois\n dele ainda responde;\n - o cartão expira quando a reserva muda ou o prazo do assunto passa.\nCada etapa é reservada no banco por um evento de id fixo antes de acontecer: duas execuções nunca repetem o ato. Etapa\nreservada que não se completa fica no rastro e vai à equipe. Roda no cron do vigia (a cada 5 min). Nunca lança.",
+    "source_path": "src/lib/guest-ai-decision-followup.server.ts",
+    "audience": [],
+    "content_hash": "92cbd51c0ea9a94838ab83fc52b1e2c0"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai-decision-reply.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-ai-decision-reply.server.ts",
@@ -11607,7 +11778,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0cf2f061232dd443df05df1055a308ab"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4313",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4978",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre\ncartão se a leitura COM os horários oficiais do imóvel também achar o pedido.",
@@ -11616,7 +11787,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76ddc8450054e4c0aa199f87a5e2e2a7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:4981",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5789",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md\nPilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.",
@@ -11704,6 +11875,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-incidents/store.server.ts",
     "audience": [],
     "content_hash": "22804c22ccc68f6484f1f7b8cf56df67"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai-incidents/store.server.ts:18212",
+    "kind": "rule",
+    "title": "Regra em store.server.ts",
+    "content": "O hóspede já ouviu, depois da última fala da equipe, que ela volta a ele neste caso? Vale a frase curta e também a\nresposta que levou o assunto à equipe (`originMessageIds`: as mensagens que abriram o caso).",
+    "source_path": "src/lib/guest-ai-incidents/store.server.ts",
+    "audience": [],
+    "content_hash": "64bb174c7862ca7738062aa5890a52c0"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-inquiry/store.server.ts:0",
@@ -11940,7 +12120,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7335",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7448",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -11949,7 +12129,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7678",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7791",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -11958,7 +12138,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7932",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:8045",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -11967,7 +12147,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:8175",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:8288",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",
@@ -11994,7 +12174,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "972f348f0f0257f73fb0bf4e8b6fcdc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:7305",
+    "doc_key": "rule:src/lib/guest-ai/context/builder.server.ts:7580",
     "kind": "rule",
     "title": "Regra em builder.server.ts",
     "content": "F2-B: `\"skip\"` = avalia a D9 (decisão e motivo) mas NUNCA busca credenciais — nem revalida\npara entrega, nem emite grant. Usado pelo Orchestrator (o modelo nunca recebe credenciais).\nPadrão `\"fetch\"` preserva o comportamento F1.",
@@ -12042,10 +12222,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/credential-delivery.ts:0",
     "kind": "rule",
     "title": "Regra em credential-delivery.ts",
-    "content": "ENTREGA DE CREDENCIAIS NA SAÍDA (14/11/2026 · caso Renan: a mensagem saiu para o hóspede com o texto literal\n\"[[CREDENCIAIS]]\"). Puro, sem banco nem rede.\n\nO modelo NUNCA vê códigos: quando a D9 permite, ele só declara `credentialIntent = would_deliver` e escreve o\nmarcador `[[CREDENCIAIS]]` uma vez. Quem troca o marcador pelos dados reais é a camada de saída\n(`slot.server.ts`), DEPOIS de a cadeia validar a resposta e SÓ com as credenciais obtidas por um\n`CredentialGrant` emitido numa reavaliação nova da D9 (`credential-delivery.server.ts`).\n\nRegras:\n - com credenciais: o marcador vira o bloco de acesso (cofre/fechadura, portão, PIN; Wi-Fi só se o assunto for\n Wi-Fi); o procedimento completo (instruções) só quando o hóspede pergunta como entrar ou relata dificuldade;\n - sem credenciais (D9 negou agora, falha de leitura, imóvel sem código cadastrado): a frase do marcador é\n REMOVIDA (nenhum aviso improvisado) e a conversa SEMPRE é encaminhada à equipe — o slot nem envia o texto;\n - rede de segurança final (`stripCredentialMarker`): nenhuma variação do marcador sai para o canal.\nNada aqui vai para log; os valores só existem no texto devolvido ao canal.",
+    "content": "ENTREGA DE CREDENCIAIS NA SAÍDA (14/11/2026 · caso Renan: a mensagem saiu para o hóspede com o texto literal\n\"[[CREDENCIAIS]]\"). Puro, sem banco nem rede.\n\nO modelo NUNCA vê códigos: quando a D9 permite, ele só declara `credentialIntent = would_deliver` e escreve o\nmarcador `[[CREDENCIAIS]]` uma vez. Quem troca o marcador pelos dados reais é a camada de saída\n(`slot.server.ts`), DEPOIS de a cadeia validar a resposta e SÓ com as credenciais obtidas por um\n`CredentialGrant` emitido numa reavaliação nova da D9 (`credential-delivery.server.ts`).\n\nRegras:\n - com credenciais (M7.5.62): a mensagem inteira é da IA; o código só põe o VALOR no ponto do marcador, sem partir a\n frase, sem frase pronta por tipo e sem colar a instrução cadastrada (a IA a recebe sem senha, no contexto);\n - sem credenciais (D9 negou agora, falha de leitura, imóvel sem código cadastrado): a frase do marcador é\n REMOVIDA (nenhum aviso improvisado) e a conversa SEMPRE é encaminhada à equipe — o slot nem envia o texto;\n - rede de segurança final (`stripCredentialMarker`): nenhuma variação do marcador sai para o canal.\nNada aqui vai para log; os valores só existem no texto devolvido ao canal.",
     "source_path": "src/lib/guest-ai/credential-delivery.ts",
     "audience": [],
-    "content_hash": "8c908ee9d1b30dc72f99c62acbebc762"
+    "content_hash": "20dfdbbf7cddbbded0bff6f421a0588a"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/credential-pending.ts:0",
@@ -12255,7 +12435,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e3743ba1a60f8b20bc41f53cf00e6585"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/data/projections.ts:5122",
+    "doc_key": "rule:src/lib/guest-ai/data/projections.ts:5154",
     "kind": "rule",
     "title": "Regra em projections.ts",
     "content": "IA · VISÃO — mensagens do hóspede com IMAGEM. Única projeção do módulo com o caminho do anexo no\nstorage: usada só por `data/guest-images.server.ts`, que baixa a foto pelo acesso de leitura restrito ao\nbucket `chat-attachments` (`client.server.ts`). O caminho nunca vai ao prompt, a log nem ao resultado.",
@@ -12444,6 +12624,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "79065c08856860e1589e837eca9415ce"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/entry-access-events.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em entry-access-events.server.ts",
+    "content": "M7.5.62 · avisos internos sobre o acesso, para a equipe corrigir o cadastro. Só códigos e o imóvel: nunca o texto da\ninstrução, a fala do hóspede, rótulo ou valor. Melhor esforço: nunca lança.",
+    "source_path": "src/lib/guest-ai/entry-access-events.server.ts",
+    "audience": [],
+    "content_hash": "08f37b4ac8c07d6bcc0b231708a30574"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/history.ts:4829",
     "kind": "rule",
     "title": "Regra em history.ts",
@@ -12546,19 +12735,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/ops/lexical.ts:0",
     "kind": "rule",
     "title": "Regra em lexical.ts",
-    "content": "GATE G2 · segunda barreira ANTIFALSO-POSITIVO, independente do modelo (pura).\n\nO modelo declara o sinal e cita o trecho literal. Aqui o sistema confere, sem interpretar intenção:\n 1. o trecho existe na mensagem do hóspede (comparação normalizada: caixa, acentos e espaços);\n 2. só na SAÍDA (concluída ou prevista): a FRASE que contém o trecho não traz negação, futuro/plano, pergunta,\n problema, condição, saída temporária ou contexto que não seja o imóvel (PT, EN e ES).\nNa dúvida, recusa: um falso negativo custa um clique da equipe; um falso positivo libera limpeza\ncom hóspede dentro do imóvel. Não gera frases nem altera texto.",
+    "content": "GATE G2 · segunda barreira ANTIFALSO-POSITIVO, independente do modelo (pura).\n\nO modelo declara o sinal e cita o trecho literal. Aqui o sistema confere, sem interpretar intenção:\n 1. o trecho existe na mensagem do hóspede (comparação normalizada: caixa, acentos e espaços);\n 2. só na SAÍDA (concluída ou prevista): a FRASE que contém o trecho não traz negação, futuro/plano, pergunta,\n problema, condição, saída temporária ou contexto que não seja o imóvel (PT, EN e ES).\nIsto é um ALARME, não um veredito (M7.5.65): \"já saímos, não esquecemos nada\" tem negação e é saída. O alarme pede uma\nsegunda leitura da IA (`policy.ts`, `signalInDoubt`); sem ela, ou se ela discorda, a baixa não acontece: um falso\nnegativo custa um clique da equipe, um falso positivo libera a limpeza com hóspede dentro do imóvel.",
     "source_path": "src/lib/guest-ai/ops/lexical.ts",
     "audience": [],
-    "content_hash": "a0017e8db6d836040058d316717ac178"
+    "content_hash": "33fe17711c165a645743d2f03bf3a2db"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/policy.ts:0",
     "kind": "rule",
     "title": "Regra em policy.ts",
-    "content": "GATE G2 · POLÍTICA DETERMINÍSTICA das ações operacionais (pura: sem banco, rede nem relógio; o\ninstante chega por parâmetro). Diretrizes oficiais do titular (06/11/2026), itens 1 a 6:\n\n - conclusão de check-in: quem julga que o hóspede ENTROU é a IA, pela conversa e pelas etapas de acesso daquele\n imóvel (titular, 24/12/2026: nenhuma frase, sozinha, confirma ou barra). Aqui só se conferem fatos: mensagem do\n hóspede no turno, trecho literal, reserva, card e horário.…",
+    "content": "GATE G2 · POLÍTICA DETERMINÍSTICA das ações operacionais (pura: sem banco, rede nem relógio; o\ninstante chega por parâmetro). Diretrizes oficiais do titular (06/11/2026), itens 1 a 6:\n\n - conclusão de check-in: quem julga que o hóspede ENTROU é a IA, pela conversa e pelas etapas de acesso daquele\n imóvel (titular, 24/12/2026: nenhuma frase, sozinha, confirma ou barra). Aqui só se conferem fatos: mensagem do\n hóspede no turno, trecho literal, reserva, card e horário. Só com a estadia em curso (fase `in_stay`,\n ou seja, depois do horário oficial de entrada no fuso do imóvel — item 5: nunca antes do dia ou do\n horário oficial sem autorização; entrada antecipada não tem fonte de autorização);\n - conclusão de check-out: o hóspede confirma que SAIU, no dia da saída (no fuso do imóvel); SAÍDA\n ANTECIPADA (item 3): antes da data final, com a estadia em curso, só com fato consumado\n (\"já saí\", \"deixei as chaves\") ⇒ `early_departure`, card de saída puxado para HOJE.…",
     "source_path": "src/lib/guest-ai/ops/policy.ts",
     "audience": [],
-    "content_hash": "0435447528bb91e2b72825b86439a54d"
+    "content_hash": "3a28b3ddd18a8d53ef0df3db8f25f2ff"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/presence-evidence.ts:0",
@@ -12588,7 +12777,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea58bee5de7b6a796dacc14849396ee"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:18084",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:18258",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TODOS os chamados abertos da conversa (não só o primeiro). Hoje a fonte é o status da conversa,\nentão há no máximo 1; o contrato já suporta N. Motivo/horário do encaminhamento chegam na B2.",
@@ -12597,7 +12786,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7aed59877f46fe0fc090269f96d1f58c"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:5285",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:5420",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TIPOS de compromisso que o `reply` assume (conjunto, sem repetição). Classificação semântica\nfeita pelo MODELO; a AUTORIZAÇÃO de cada tipo é decidida pelo sistema (`semantic-validator.ts`).\nVazio ⇔ `commitments` vazio. Ausente (v1/v2) ⇒ compromissos não verificáveis.",
@@ -12606,7 +12795,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "25777e27b8ff24a2654486f522c06324"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:5899",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:6034",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Horários que o `reply` promete, um por compromisso temporal (hoje: saída tardia; entrada\nantecipada nunca é autorizada). Data ISO, hora HH:MM e fuso IANA do imóvel — sem formato livre.\nO sistema compara com a autorização formal (R6) e recusa qualquer divergência.",
@@ -12615,7 +12804,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ef586923924f97175d2f0abde31150e8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:7045",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:7180",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Manutenção adiável (01/12/2026, roteiro: nível (c) dos incidentes). Chave OPCIONAL da v6 (aditiva; ausente =\n`null`): o hóspede relatou um detalhe menor que não impede o uso (lâmpada secundária, torneira pingando, detalhe\nestético). O modelo só DECLARA; a política `ops/deferred-maintenance.ts` decide e os bastidores registram uma\npendência de prioridade baixa no checklist do próximo checkout. Nunca aciona prestador nem a equipe.",
@@ -12624,7 +12813,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2e889f825bcca81fa39a1249fb475528"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:8434",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:8810",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026), SÓ com a chave `GUEST_AI_UNIT_REFS_V7` ligada: referências às\nunidades citadas na resposta (marcadores `[[unidade:rN]]` e `[[link:rN]]`). O sistema renderiza nome e link\noficiais; o modelo nunca escreve nome de outra unidade nem link de anúncio fora de marcador. Ausente na v6.",
@@ -12642,7 +12831,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e05ed70b0144703b37b47f8f5c161c58"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:33779",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:33516",
     "kind": "rule",
     "title": "Regra em decision.ts",
     "content": "Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas\nconstantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.",
@@ -12672,10 +12861,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/pending-interaction.ts:0",
     "kind": "rule",
     "title": "Regra em pending-interaction.ts",
-    "content": "INTERAÇÃO PENDENTE COM VALIDADE (M7.5.4, GUEST-ACK-NONANSWER-01; puro: sem banco, rede nem relógio).\n\nCaso L.: perguntamos algo às 19:04; às 20:24 o hóspede mandou só \"Oiii\". O anti-eco (`GREETING_ECHO_WINDOW_MS`,\n30 min) já não valia e a IA respondeu como conversa nova: cumprimento, nome e a mesma pergunta de novo. O GPT pediu\n(27/11 e 16/12) não resolver só aumentando a janela: a pendência é um estado com validade e expiração em código.\n\nRegras:\n - Pendência = a ÚLTIMA pergunta de verdade (frase com \"?\", fora as de cortesia como \"tudo bem?\" ou \"posso ajudar\n em algo mais?\") no bloco de falas nossas (IA ou equipe) logo antes do turno atual do hóspede. Duas perguntas no\n bloco: vale a última.\n - Válida de 0 a `PENDING_VALIDITY_MS` entre a pergunta e a última mensagem do turno; horário ausente, inválido ou\n fora de ordem em QUALQUER mensagem nossa ou do hóspede desde a pergunta ⇒ sem pendência (fail-closed).\n - Nova solicitação ou qualquer conteúdo além de cumprimento encerra a pendência (o turno vai ao modelo como sempre);\n a resposta do hóspede, por definição, também (ele não respondeu se só cumprimentou).\n - Cumprimento solto DURANTE a pendência válida: até 30 min continua o silêncio anti-eco (`shouldSilenceBareAck`);\n depois disso a resposta retoma o assunto sem novo cumprimento, sem o nome e sem repetir a pergunta inteira\n (fato `ctx:pendencia_aberta` para o modelo + remoção do cumprimento de abertura na projeção).\n - Expirada: conversa normal (a retomada de contato de 3 h em diante continua valendo).",
+    "content": "INTERAÇÃO PENDENTE COM VALIDADE (M7.5.4, GUEST-ACK-NONANSWER-01; puro: sem banco, rede nem relógio).\n\nCaso L.: perguntamos algo às 19:04; às 20:24 o hóspede mandou só \"Oiii\". O anti-eco (`GREETING_ECHO_WINDOW_MS`,\n30 min) já não valia e a IA respondeu como conversa nova: cumprimento, nome e a mesma pergunta de novo. O GPT pediu\n(27/11 e 16/12) não resolver só aumentando a janela: a pendência é um estado com validade e expiração em código.\n\nRegras:\n - Pendência = as perguntas (frases com \"?\") do bloco de falas nossas (IA ou equipe) logo antes do turno atual do\n hóspede, cada uma com a própria validade; a idade informada é a da mais recente. Se eram pergunta de verdade ou só cortesia (\"tudo bem?\"), quem julga\n é a IA, que as recebe inteiras (M7.5.64).\n - Válida de 0 a `PENDING_VALIDITY_MS` entre a pergunta e a última mensagem do turno; horário ausente, inválido ou\n fora de ordem em QUALQUER mensagem nossa ou do hóspede desde a pergunta ⇒ sem pendência (fail-closed).\n - Nova solicitação ou qualquer conteúdo além de cumprimento encerra a pendência (o turno vai ao modelo como sempre);\n a resposta do hóspede, por definição, também (ele não respondeu se só cumprimentou).\n - Cumprimento solto DURANTE a pendência válida: até 30 min continua o silêncio anti-eco (`shouldSilenceBareAck`);\n depois disso a resposta retoma o assunto sem novo cumprimento, sem o nome e sem repetir a pergunta inteira\n (fato `ctx:pendencia_aberta` para o modelo, que conclui; o código não reescreve a resposta).\n - Expirada: conversa normal (a retomada de contato de 3 h em diante continua valendo).",
     "source_path": "src/lib/guest-ai/pending-interaction.ts",
     "audience": [],
-    "content_hash": "c0f3a0fff30b967ea59b87fe34909442"
+    "content_hash": "c0e550e7570d04aa8db29dd64644c2e4"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/persona.ts:0",
@@ -12744,13 +12933,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/policy/stay-authorizations.ts:0",
     "kind": "rule",
     "title": "Regra em stay-authorizations.ts",
-    "content": "F2-B · B2.4 — VERIFICAÇÃO DETERMINÍSTICA das autorizações de HORÁRIO da estadia (pura).\n\nResponde, para a conversa/reserva do turno validado, se existe autorização FORMAL, válida e\ncomprovada para (a) entrada antecipada e (b) saída tardia. O modelo NUNCA decide isso: o\nresultado tipado daqui alimenta o compositor (fatos `ctx:entrada_antecipada`/`ctx:saida_tardia`)\ne o validador semântico (`COMMITMENT_AUTHORIZATION`).\n\nFontes reais (inspecionadas no esquema em 03/11/2026):\n - SAÍDA TARDIA — R6: `guest_arrival_status` (cartão kind='checkout') com `late_checkout_time` +\n `late_checkout_approved_at` + `late_checkout_by`, gravados pelo gatilho `guard_stay_authorizations`\n (autor = auth.uid(), momento = now()). É a ÚNICA prova aceita. `arrival_time_override` e\n `arrival_time_source` (inclusive 'staff') são previsões e NUNCA autorizam.\n - ENTRADA ANTECIPADA: NÃO EXISTE fonte formal no banco. A D13 (`credentials_released_at`/`_by` no\n cartão de check-in) é liberação manual de CREDENCIAIS (acesso), não autorização de HORÁRIO de\n entrada. Por isso o resultado é sempre `not_authorized` (`no_authorization_source`), mesmo com\n D13 válida — a separação acesso × horário é preservada. Proposta de evolução no relatório B2.4.\n\nFalha fechada: ausente, incompleta, inconsistente, de outra reserva, de outro imóvel, sem autoria,\nsem integridade temporal (aprovação inválida ou futura), conflitante, consulta indisponível,\nreserva inválida/cancelada/no-show/checkout confirmado ou fuso inválido ⇒ `not_authorized`.\nRevogação: revogar limpa as colunas (sem `revoked_at`).…",
+    "content": "F2-B · B2.4 — VERIFICAÇÃO DETERMINÍSTICA das autorizações de HORÁRIO da estadia (pura).\n\nResponde, para a conversa/reserva do turno validado, se existe autorização FORMAL, válida e\ncomprovada para (a) entrada antecipada e (b) saída tardia. O modelo NUNCA decide isso: o\nresultado tipado daqui alimenta o compositor (fatos `ctx:entrada_antecipada`/`ctx:saida_tardia`)\ne o validador semântico (`COMMITMENT_AUTHORIZATION`).\n\nFontes reais (inspecionadas no esquema em 03/11/2026):\n - SAÍDA TARDIA — R6: `guest_arrival_status` (cartão kind='checkout') com `late_checkout_time` +\n `late_checkout_approved_at` + `late_checkout_by`, gravados pelo gatilho `guard_stay_authorizations`\n (autor = auth.uid(), momento = now()). É a ÚNICA prova aceita. `arrival_time_override` e\n `arrival_time_source` (inclusive 'staff') são previsões e NUNCA autorizam.\n - ENTRADA ANTECIPADA (M7.5.54, 26/12/2026): decisão da equipe num botão (`guest_ai_human_decisions`, assunto\n `entry_time`, efeito `grant`), desta conversa e desta reserva. A última decisão vale: negar, cobrar ou só informar\n depois desfaz. A D13 (`credentials_released_at`/`_by` no cartão de check-in) continua sendo só liberação de\n CREDENCIAIS (acesso): não autoriza HORÁRIO, nem o horário autorizado libera credencial.\n\nFalha fechada: ausente, incompleta, inconsistente, de outra reserva, de outro imóvel, sem autoria,\nsem integridade temporal (aprovação inválida ou futura), conflitante, consulta indisponível,\nreserva inválida/cancelada/no-show/checkout confirmado ou fuso inválido ⇒ `not_authorized`.…",
     "source_path": "src/lib/guest-ai/policy/stay-authorizations.ts",
     "audience": [],
-    "content_hash": "8bd4daf4f88eb817d2c1b874edb12558"
+    "content_hash": "b35a0f98f156baf09532b507429913a6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/policy/stay-authorizations.ts:5015",
+    "doc_key": "rule:src/lib/guest-ai/policy/stay-authorizations.ts:5140",
     "kind": "rule",
     "title": "Regra em stay-authorizations.ts",
     "content": "B3.2 — histórico de autorização/revogação (`audit_logs`, ações `guest_arrival_status.late_checkout.*`),\nlido DEPOIS das colunas do cartão. Só pode NEGAR, nunca conceder. `lookup: \"failed\"` ⇒ nada\nautorizado. O loader real sempre fornece; ausente = contrato B2.4 (testes antigos).",
@@ -12762,10 +12951,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/policy/team-topic.ts:0",
     "kind": "rule",
     "title": "Regra em team-topic.ts",
-    "content": "M7.5.24 · etapa 1 — TRAVA POR ASSUNTO (pura).\n\nQuando uma pessoa da equipe está cuidando de um assunto, a IA não conversa sobre ELE; os demais assuntos da mesma\nconversa seguem com ela (regra do titular, 24/12/2026). Nunca é bloqueio da conversa: sem caso sob posse da equipe\no resultado é sempre `free` e nada muda.\n\nDois sinais dizem que a mensagem é sobre o assunto da equipe:\n - o modelo declara pedido formal do MESMO tipo do caso (em cancelamento e valor, com qualquer relação declarada; nos\n demais tipos, dizer que é outro assunto só devolve a contradição a ele, uma vez);\n - o modelo declara a relação `related`.\nRelação ambígua ou ausente continua com as regras que já existiam (esclarecer / recusar).\n\nSobre esse assunto a IA pode: calar, encaminhar sem texto, ou (uma única vez desde a última fala da equipe) dizer em\numa frase curta que a equipe dá o retorno, sempre com encaminhamento. Emergência mantém as regras próprias.",
+    "content": "M7.5.24 · etapa 1 — TRAVA POR ASSUNTO (pura).\n\nQuando uma pessoa da equipe está cuidando de um assunto, a IA não conversa sobre ELE; os demais assuntos da mesma\nconversa seguem com ela (regra do titular, 24/12/2026). Nunca é bloqueio da conversa: sem caso sob posse da equipe\no resultado é sempre `free` e nada muda.\n\nDois sinais dizem que a mensagem é sobre o assunto da equipe:\n - o modelo declara pedido formal do MESMO tipo do caso (em cancelamento e valor, com qualquer relação declarada; nos\n demais tipos, dizer que é outro assunto só devolve a contradição a ele, uma vez);\n - o modelo declara a relação `related`.\nRelação ambígua ou ausente continua com as regras que já existiam (esclarecer / recusar).\n\nSobre esse assunto a IA pode: calar, encaminhar sem texto, ou (uma única vez desde a última fala da equipe) dizer em\numa frase curta que a equipe dá o retorno, sempre com encaminhamento. Emergência mantém as regras próprias.\n\nM7.5.54: enquanto a decisão só espera o toque nos botões (ninguém assumiu), a pessoa pode MUDAR o pedido. A IA leva a\npergunta nova (`teamDecision`) e diz a frase curta, quantas vezes o pedido mudar; quem troca o cartão é o código.",
     "source_path": "src/lib/guest-ai/policy/team-topic.ts",
     "audience": [],
-    "content_hash": "2362ce4b261039a2a87fa5bb641bcc0c"
+    "content_hash": "b95e9e03a761e17237bc6d39e3836d15"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/policy/timezone-source.ts:0",
@@ -12849,7 +13038,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:10578",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:10616",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é\nconsultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.",
@@ -12858,7 +13047,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "49f4a378f27cfcde06141374aec0bf29"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2630",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2675",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.7.2 A3: só dado estruturado para o rastro do canal (tipos formais finais e origens que contribuíram).\nPresente só em encaminhamento com tipos formais. Não muda texto, motivo, urgência nem decisão.",
@@ -12867,7 +13056,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "13ab8bc44c7c075a8e33ce4d64154650"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2934",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2979",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.22: resposta simples a uma nota sem pergunta nem pedido, escrita sem reserva vinculada. O canal reconfere a\nreserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.",
@@ -12876,7 +13065,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:32459",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:32290",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -12885,7 +13074,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2601af9e7d226e4e790ac066a8a53374"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3733",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3778",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.1-CREDS-04: a entrega não saiu porque faltava credencial no cadastro. Só tipos, nunca valores. `partial` = o que\nnão dependia dela seguiu ao hóspede. `exclusive` = a credencial é o ÚNICO motivo de a conversa ir à equipe: só\nassim a geração deste turno pode ser descartada depois sem apagar outro assunto. Não muda texto, motivo nem urgência.",
@@ -13038,7 +13227,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1ffdb550cccd9d75cb95475089e1c0c4"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:17393",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:17494",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,\nlinks, ids de imóvel nem texto). `null` = não chegou à etapa.",
@@ -13047,7 +13236,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fa015ca507821f1d2125d1322825c93"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21347",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21448",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Resposta barrada pelos validadores (17/11/2026, auditoria): texto que o modelo escreveu e os bloqueios, para\na auditoria ver POR QUE foi barrada. Só existe quando o guard de saída diz que o texto é seguro (sem\ncredencial); caso contrário fica `null`.",
@@ -13056,7 +13245,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c60fcb7d9af5cbe0e121a64ddf078d60"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21722",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21823",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash\ntruncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.",
@@ -13065,7 +13254,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "001afc4d22531e50c676fbd8fb893904"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22162",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22263",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "M7.5.48: a recusa é só de condução (jeito de falar) e esta é a resposta que ela segurou, já validada por inteiro\nem autoridade e fato, com as ações e marcos DELA. O turno a entrega se a releitura não der outra. Só em memória.",
@@ -13074,7 +13263,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a4d4892eb9f8bc997dd05199ffa2915e"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:23980",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24081",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade\n(imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha\n⇒ nada autorizado (não recusa o turno: só impede promessas).",
@@ -13083,7 +13272,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9bef0357039b4d1a134e33ef6ce4acc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24603",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24704",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Memória do hóspede recorrente — perfil canônico (só leitura). Enriquecimento: falha ou ausência ⇒\n`indisponivel` no prompt, nunca recusa o turno. Cancelamento externo continua encerrando o turno.",
@@ -13092,7 +13281,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "642fd8eac8b7c3de7c0c007c88868a35"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25125",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25226",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Pilar 1 (06/11/2026) — eventos da Home do guia para a cidade do imóvel (só leitura). Enriquecimento:\nfalha ⇒ bloco `indisponivel` (a IA admite não saber), nunca recusa o turno.",
@@ -13101,7 +13290,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:80146",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:81333",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -13113,10 +13302,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/turn/channel-format.ts:0",
     "kind": "rule",
     "title": "Regra em channel-format.ts",
-    "content": "FORMATAÇÃO POR CANAL do texto sugerido pela IA (Pilar 3, 06/11/2026) — puro e determinístico.\n\nO System Prompt já pede o formato certo; isto é a rede de segurança de FORMA (não de conteúdo): nada é\nacrescentado, nenhuma palavra é trocada, só marcação e caracteres que quebram o canal são normalizados.\n - todos os canais: letras estilizadas (Unicode matemático \"𝐧𝐞𝐠𝐫𝐢𝐭𝐨\", largura total \"ｔｅｘｔｏ\") voltam a\n caracteres comuns; espaços no fim da linha saem; 3+ quebras viram uma linha em branco;\n - Airbnb: sem links (o canal bloqueia; exceção: link de anúncio do próprio Airbnb), sem Markdown (negrito, itálico, títulos, tabelas, marcadores de\n lista) — texto limpo com quebras de linha simples;\n - WhatsApp: formatação nativa leve (`*negrito*`, `_itálico_`); `**x**` vira `*x*`; títulos e tabelas viram\n texto; `[texto](url)` vira \"texto: url\";\n - Guia digital: texto limpo, sem Markdown.\nO marcador de credenciais (`[[CREDENCIAIS]]`) é preservado intacto.",
+    "content": "FORMATAÇÃO POR CANAL do texto sugerido pela IA (Pilar 3, 06/11/2026) — puro e determinístico.\n\nO System Prompt já pede o formato certo; isto é a rede de segurança de FORMA (não de conteúdo): nada é\nacrescentado, nenhuma palavra é trocada, só marcação e caracteres que quebram o canal são normalizados.\n - todos os canais: letras estilizadas (Unicode matemático \"𝐧𝐞𝐠𝐫𝐢𝐭𝐨\", largura total \"ｔｅｘｔｏ\") voltam a\n caracteres comuns; espaços no fim da linha saem; 3+ quebras viram uma linha em branco;\n - Airbnb: sem links (o canal bloqueia; exceção: link de anúncio do próprio Airbnb), sem Markdown (negrito, itálico, títulos,\n tabelas). A lista fica: número como veio e os demais marcadores viram \"- \", que se lê bem em texto puro (M7.5.62);\n - WhatsApp: formatação nativa leve (`*negrito*`, `_itálico_`); `**x**` vira `*x*`; títulos e tabelas viram\n texto; `[texto](url)` vira \"texto: url\";\n - Guia digital: texto limpo, sem Markdown.\nO marcador de credenciais (`[[CREDENCIAIS]]`) é preservado intacto.",
     "source_path": "src/lib/guest-ai/turn/channel-format.ts",
     "audience": [],
-    "content_hash": "18ef44d9dde64eb5624bb12c76ff2992"
+    "content_hash": "6d3874769ecf3ce0f92e346fa96074a9"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:0",
@@ -13155,7 +13344,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10468",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10909",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -13164,7 +13353,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10962",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11403",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -13173,7 +13362,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11602",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12234",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -13182,7 +13371,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11908",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12540",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -13191,7 +13380,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12197",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12829",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
@@ -13200,7 +13389,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12570",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13202",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -13218,7 +13407,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3601d3ff67ecea13adb6d3ddea4abdad"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:6222",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:6529",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "Etapa 2.1B: evidência de unidades dos retornos `ok:true` de `query_portfolio` DESTA tentativa que foram de fato\nentregues ao modelo (resultado trocado por `indisponivel` por orçamento não conta). Gerador é de uso único ⇒\na evidência nunca cruza tentativas. Opcional: geradores de teste sem ferramentas não precisam dela.",
@@ -13227,7 +13416,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f978fa4a26e7e0cc04cbb3b7ccb9e945"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:6833",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7140",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "Recuo do teto de saída: se `maxOutputTokens` não couber no teto de custo do turno, a chamada segue com\neste teto menor (ainda conferido); ausente ⇒ sem recuo (`maxOutputTokens`).",
@@ -13236,7 +13425,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6580ad82bfe13d0a216dfa9ae5bfa599"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7598",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7905",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "O que as rodadas ANTERIORES deste mesmo turno já custaram. O teto do turno é cumulativo: cada rodada nova\n(correção, raciocínio curto) parte do que já foi gasto, e não de um teto cheio outra vez.",
@@ -13245,7 +13434,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "15ebe5e5278ebfec142d3e5f62553c1b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:8125",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:8577",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "Fotos do hóspede para o turno (carregadas sob demanda, dentro do prazo). Ausente ⇒ só texto.\nFalha ao carregar nunca derruba a geração: segue só com texto e o aviso `[imagem não carregada]`.",
@@ -13272,15 +13461,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a0f568ee06b12de2f0484496400e42ad"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/router-flag.ts:0",
-    "kind": "rule",
-    "title": "Regra em router-flag.ts",
-    "content": "C.2: chave do Router Elástico da Guest AI. DESLIGADA por padrão: só `GUEST_AI_ROUTER=on` (ou `1`/`true`) liga.\nUm modelo fixado (`GUEST_AI_MODEL`) ou o roteamento desligado (`GUEST_AI_MODEL_TIERING=off`) sempre prevalecem.\nLigar em produção é decisão do titular (C.3).",
-    "source_path": "src/lib/guest-ai/turn/router-flag.ts",
-    "audience": [],
-    "content_hash": "d661055246dfaab130832e0d7d92d61d"
-  },
-  {
     "doc_key": "rule:src/lib/guest-ai/turn/silence-reread.server.ts:0",
     "kind": "rule",
     "title": "Regra em silence-reread.server.ts",
@@ -13299,6 +13479,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "42facb57a61c65c6ad239fcd7dd118ee"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/turn/store.server.ts:2634",
+    "kind": "rule",
+    "title": "Regra em store.server.ts",
+    "content": "Reserva de custo da passagem ao outro modelo (uma por geração). Teto autorizado, ou `null`: recusada, com erro ou\nfunção ainda não aplicada no banco. Ausente (armazenamento de teste) = nunca autoriza.",
+    "source_path": "src/lib/guest-ai/turn/store.server.ts",
+    "audience": [],
+    "content_hash": "f6fd2fd9f08a10c9a2482c22d26f1aa1"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/turn/version-mark.ts:0",
     "kind": "rule",
     "title": "Regra em version-mark.ts",
@@ -13308,7 +13497,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4a31c36f1fe786b8800929de4ac41591"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:11954",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:12122",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Prazo de cancelamento SEM CUSTO desta reserva, calculado pelo sistema (playbook de cancelamento,\n10/11/2026). `unknown` = modalidade não comprovada (nunca presumir).",
@@ -13317,7 +13506,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4958c454fc15429ed287bba46f4c3b7e"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:13463",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13631",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Ocupação do calendário do imóvel (reservas confirmadas de outros hóspedes e bloqueios manuais), só datas,\nsem PII (11/11/2026, caso Gleison). Ausente/`unavailable` ⇒ a IA não presume disponibilidade.",
@@ -13326,7 +13515,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4e8fd6ebde44fe10ec893d5f4b3edeb2"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:13756",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:13924",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.5.7.1 (17/12/2026): outras reservas confirmadas do MESMO hóspede (mesma conta, origem e id no canal): só a\nanterior imediata, a próxima e as sobreposições. Ausente/`null` = não se aplica; `unavailable` = leitura falhou\n(nunca \"não há outra reserva\"). Contexto, não autoridade: a IA atende só a reserva da conversa e a D9 não muda.",
@@ -13335,7 +13524,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c2684820509242c9163b7594b457b3df"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:14215",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:14383",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.5.7.2 A4 (17/12/2026): estado do pedido de alteração feito na plataforma para ESTA reserva (só pelo id da\nreserva na plataforma). Ausente = não se aplica; `unavailable` = leitura falhou (nunca \"nenhum pedido\").\nContexto: não autoriza nem diz que alterar é possível (Pilar 4.5).",
@@ -13344,7 +13533,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76b379f774605114d737683c5f436a53"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:14627",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:14795",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "M7.6.4-F1: valores comerciais AUTORIZADOS pelo código (taxas), só com a chave GUEST_AI_MONETARY ligada. Ausente = chave\ndesligada (nada muda). Presente com `authorized: []` = a leitura rodou e não há valor autorizado (ou falhou): o\nvalidador recebe lista vazia e bloqueia qualquer valor. Os objetos NÃO podem ser clonados (a prova é a identidade).",
@@ -13353,7 +13542,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b5135f5f067a4e633ca25fdf27771276"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:15738",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:15906",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
@@ -13371,7 +13560,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "42e2c0b8e3aeab1684a6b4d548d7fb1a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:8864",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:9032",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Origem (04/12/2026, caso Marcelo): `inquiry` = consulta; `reservation_request` = PEDIDO de reserva já enviado\npelo hóspede (Request to Book), aguardando o anfitrião aceitar. Ausente = consulta (compatível).",
@@ -13380,7 +13569,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2d3dfe014c6e31f3d1a0487affaea142"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:9407",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:9575",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Desfecho do pedido (04/12/2026): a Channex manda `accepted_reservation`/`declined_reservation` (sem a conversa, só\ncom o código) minutos antes de a reserva chegar e se vincular. `accepted` = reserva confirmada (não mandar\nreservar); `declined` = recusado ou expirado (nunca dizer que está confirmada).",
@@ -13414,6 +13603,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/monetary-output.ts",
     "audience": [],
     "content_hash": "9a91e881b18d246cd3bb2a208334905b"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/name-claims.ts:0",
+    "kind": "rule",
+    "title": "Regra em name-claims.ts",
+    "content": "M7.5.60, etapa 2 (26/12/2026): a leitura por palavra acusou um nome próprio de ser acomodação. Na nova tentativa, que já\nexiste, a IA DECLARA o que cada nome é, e o código age sobre a declaração:\n - `other` (passeio, restaurante, prédio): a leitura se enganou e o nome fica;\n - `lodging`: é acomodação, e aí vale o fato. O nome acusado é justamente o que nenhuma fonte do turno traz, então segue\n recusado; o que tem identidade real nem chega a ser acusado, e oferta exige a disponibilidade de sempre.\nDeclaração ausente, malformada ou de nome que não está na resposta não libera nada. Puro.",
+    "source_path": "src/lib/guest-ai/validation/name-claims.ts",
+    "audience": [],
+    "content_hash": "5e1f2e9fd5adc61f38779f6019462272"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/validation/output-validator.ts:0",
@@ -13461,7 +13659,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d725f0246b17195fd1b3e0e02f24f241"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6158",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6254",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas. SÓ em memória: a cadeia as entrega ao turno para virar HASH\nna auditoria; nunca vão à auditoria da cadeia, ao prompt nem à nota corretiva.",
@@ -13470,7 +13668,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "032da41d9e620af3045acc0011e976e7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7681",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7777",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B (Fase 1): registro determinístico de unidades do turno/tentativa (`buildTurnUnitRegistry`). Presente ⇒\ntoda unidade citada no texto (qualquer estratégia) é conferida: `text_unit_unverified`, `text_unit_not_offerable`,\n`text_unit_link_mismatch`. Ausente ⇒ a checagem não roda (chamadas diretas antigas seguem iguais).",
@@ -13479,7 +13677,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d0b4356f36fab92c44529fc26b09cbc1"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8323",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8419",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "O calendário consultado pelo SISTEMA neste turno mostra noites livres e reserváveis (período pedido, datas\npróximas neste imóvel ou imóveis do portfólio). 16/11/2026, caso Pamela: sem isso, dizer ao hóspede que um\nperíodo está disponível era sempre recusado. Dizer que uma noite ocupada está livre segue barrado por\n`text_calendar_collision`.",
@@ -14748,6 +14946,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1d9c9626f5be9f4de7a7d886103ad882"
   },
   {
+    "doc_key": "rule:src/lib/team-decision.ts:0",
+    "kind": "rule",
+    "title": "Regra em team-decision.ts",
+    "content": "M7.5.54, etapa 2 (26/12/2026, titular): em horário e valor a equipe SEMPRE decide, por pergunta objetiva com botões, e a\nIA segue conduzindo. Parte PURA: o que a IA pode propor, os rótulos (o código os escreve quando há horário), o que uma\nopção tocada autoriza, e quando a equipe é lembrada e o hóspede recebe um retorno.",
+    "source_path": "src/lib/team-decision.ts",
+    "audience": [],
+    "content_hash": "b6784f4deadb1a5f1f66c66fca57c299"
+  },
+  {
     "doc_key": "rule:src/lib/trail.functions.ts:0",
     "kind": "rule",
     "title": "Regra em trail.functions.ts",
@@ -14910,6 +15117,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ac065d752954bcb584fd1bbfa3fcfdd6"
   },
   {
+    "doc_key": "rule:stayEndsAt",
+    "kind": "rule",
+    "title": "Regra — stayEndsAt",
+    "content": "Quando a estadia acaba, para um cartão não durar para sempre: a saída oficial; sem o horário, o fim do dia da saída no\nfuso do imóvel; sem fuso, 24 h depois do fim dessa data em UTC, quando ela já acabou em qualquer lugar. `null` = sem data.",
+    "source_path": "src/lib/team-decision.ts",
+    "audience": [],
+    "content_hash": "b69780833c8b36a06746aaf8ac9fb494"
+  },
+  {
     "doc_key": "rule:StayPhase",
     "kind": "rule",
     "title": "Regra — StayPhase",
@@ -14971,15 +15187,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/PropertyAccessButton.tsx",
     "audience": [],
     "content_hash": "62c0abe03a1ff3c254ddea1cf576f71c"
-  },
-  {
-    "doc_key": "rule:stored",
-    "kind": "rule",
-    "title": "Regra — stored",
-    "content": "RETOMADA DE TURNO INTERROMPIDO (14/12/2026). A pergunta já está gravada: não grava de novo. Confere que ela\né DESTA pessoa e DESTA conversa (o RLS também filtra), responde ao texto GRAVADO (não ao que a tela mandou) e,\nse a resposta já existe (o turno anterior terminou depois que a tela desistiu de esperar), devolve a mesma\nresposta em vez de rodar e cobrar o turno outra vez.",
-    "source_path": "src/lib/assistant-run.server.ts",
-    "audience": [],
-    "content_hash": "11a04ceb5cf4077d6119484355bab144"
   },
   {
     "doc_key": "rule:StoredTurn",
@@ -16042,6 +16249,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/data/cancellation-terms.server.ts",
     "audience": [],
     "content_hash": "8f6d07ef77f65a1a8f791c64d4537391"
+  },
+  {
+    "doc_key": "rule:withPropertyOwners",
+    "kind": "rule",
+    "title": "Regra — withPropertyOwners",
+    "content": "Resultado de ferramenta com o proprietário ao lado de cada imóvel. Se o acréscimo fizesse o resultado passar do teto\n(e perder itens no corte), ele sai como veio: a lista completa vale mais, e o contexto do turno já traz os nomes.",
+    "source_path": "src/lib/assistant/property-owners.ts",
+    "audience": [],
+    "content_hash": "ab582916a8ea2c0326253a16b6c9087b"
   },
   {
     "doc_key": "rule:writeAuditLog",

@@ -108,6 +108,8 @@ export interface ComposeInput {
   pendingReplyRefs?: readonly string[];
   /** M7.5.20 (parte 2): esta tentativa pede `stayClaims`. Ausente ⇒ prompt idêntico. */
   stayClaims?: boolean;
+  /** M7.5.60 (etapa 2): esta tentativa pede `nameClaims`. Ausente ⇒ prompt idêntico. */
+  nameClaims?: boolean;
   /**
    * B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote
    * são marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é
@@ -306,9 +308,12 @@ function stayFact(kind: "early" | "late", op: Operational | null): Record<string
   const s = op?.stayAuthorizations;
   if (!s) return { status: "nao_informado", tratamento: "sem_autorizacao_para_prometer" };
   if (kind === "early") {
+    const e = s.earlyCheckin;
+    if (e.status === "authorized")
+      return { status: "autorizada_pela_equipe", data: e.date, horario: e.time, fonte: "registro_formal_da_equipe", observacao: "horario_autorizado_nao_libera_credenciais" };
     return {
       status: "nao_autorizada",
-      motivo: s.earlyCheckin.reason,
+      motivo: e.reason,
       tratamento: "sem_autorizacao_para_prometer",
       ...(s.credentialManualRelease === "released" ? { observacao: "credenciais_liberadas_nao_autorizam_horario_de_entrada" } : {}),
     };
@@ -391,6 +396,7 @@ function buildContextData(
         nossa_pergunta: guarded(pending.question, "history.pending_question"),
         perguntada_ha_minutos: Math.floor(pending.ageMs / 60_000),
         hospede_so_cumprimentou: true,
+        se_era_so_cortesia_ou_ja_foi_respondida: "nao_ha_o_que_retomar_e_vale_a_saudacao_normal",
       },
       origem: "backend",
     });
@@ -609,6 +615,9 @@ function buildContextData(
     // correspondência explícita (parecer do GPT): sem fonte comprovada nunca vira "cadastro do imóvel"
     origem: detail?.source === "official" ? "anuncio_oficial" : detail?.source === "credential" ? "cadastro_do_imovel" : "nao_comprovada",
   });
+  // M7.5.62: matéria-prima para conduzir a entrada etapa por etapa. Já vem sem senha e ainda passa pelo guard.
+  if (g.access?.entryInstruction)
+    facts.push({ id: "ctx:instrucao_de_entrada", valor: "unavailable" in g.access.entryInstruction ? { indisponivel: true } : { texto: guarded(g.access.entryInstruction.text, "entry_instruction"), ...(g.access.entryInstruction.partial ? { incompleta: true } : {}) }, origem: "cadastro_do_imovel_sem_valores" });
   // M7.5.7.1 (17/12/2026): outras reservas do MESMO hóspede (anterior imediata, próxima, sobreposições). Sem ids;
   // nome do imóvel de outra reserva pelo guard. Indisponível ⇒ a IA não afirma que não há outra reserva.
   const links = g.otherReservations ?? null;
@@ -668,10 +677,13 @@ function buildContextData(
     const lines = place.lines.map((l) => ({ ...l, text: guarded(l.text, "same_place") }));
     facts.push({ id: "ctx:mesmo_local", valor: samePlaceFactValue({ ...place, lines }), origem: "anuncios_e_equipe_de_outras_unidades_do_mesmo_endereco" });
   }
+  // só os nomes do cadastro; na v8 quem os traz é o catálogo
+  const labels = catalog ? undefined : g.access?.releasedLabels;
+  const released = labels && ctx.credentialPolicy.decision === "allow" ? [...labels.access, ...labels.others].map((l) => guarded(l, "credential_label")) : [];
   facts.push(
     {
       id: "ctx:liberacao_credenciais",
-      valor: { decisao: ctx.credentialPolicy.decision, motivo: ctx.credentialPolicy.reason },
+      valor: { decisao: ctx.credentialPolicy.decision, motivo: ctx.credentialPolicy.reason, ...(released.length ? { credenciais_liberadas: released } : {}) },
       origem: "politica_d9",
     },
     { id: "ctx:entrada_antecipada", valor: stayFact("early", op), origem: op?.stayAuthorizations ? "verificacao_formal" : "backend" },
@@ -914,7 +926,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let system: string;
   try {
     // prompt por fase (16/11/2026): a fase vem do contexto validado pelo backend, nunca do modelo nem do hóspede
-    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}), ...(input.stayClaims ? { stayClaims: true } : {}) });
+    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}), ...(input.stayClaims ? { stayClaims: true } : {}), ...(input.nameClaims ? { nameClaims: true } : {}) });
   } catch {
     return { kind: "unavailable", reason: "surface_invalid" };
   }

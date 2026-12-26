@@ -18,7 +18,7 @@
  */
 import { isValidIanaTimezone } from "./wall-clock";
 
-export const TIMEZONE_SOURCE_VERSION = "tz-source.2026-11-03.1";
+export const TIMEZONE_SOURCE_VERSION = "tz-source.2026-12-26.1";
 
 export type TimezoneSource = "explicit" | "single_zone_country" | "verified_state";
 export type TimezoneUnresolved =
@@ -62,6 +62,13 @@ const BR_STATES: Readonly<Record<string, string>> = Object.freeze({
 });
 /** Estados brasileiros com MAIS de um identificador IANA: exigem fonte explícita. */
 const BR_MULTI_ZONE: ReadonlySet<string> = new Set(["AM", "PA", "PE"]);
+/** O cadastro grava o estado por extenso ("Paraná"): o mesmo estado, a mesma tabela. */
+const BR_STATE_NAMES: Readonly<Record<string, string>> = Object.freeze({
+  acre: "AC", alagoas: "AL", amapa: "AP", amazonas: "AM", bahia: "BA", ceara: "CE", "distrito federal": "DF", "espirito santo": "ES",
+  goias: "GO", maranhao: "MA", "minas gerais": "MG", "mato grosso do sul": "MS", "mato grosso": "MT", para: "PA", paraiba: "PB",
+  pernambuco: "PE", piaui: "PI", parana: "PR", "rio de janeiro": "RJ", "rio grande do norte": "RN", rondonia: "RO", roraima: "RR",
+  "rio grande do sul": "RS", "santa catarina": "SC", sergipe: "SE", "sao paulo": "SP", tocantins: "TO",
+});
 const SINGLE_ZONE_COUNTRIES: Readonly<Record<string, string>> = Object.freeze({ paraguai: "America/Asuncion", paraguay: "America/Asuncion", uruguai: "America/Montevideo", uruguay: "America/Montevideo" });
 const BRAZIL = new Set(["brasil", "brazil", "br"]);
 
@@ -77,7 +84,8 @@ function derive(country: unknown, state: unknown): PropertyTimezone {
   const single = SINGLE_ZONE_COUNTRIES[c];
   if (single) return { status: "resolved", timezone: single, source: "single_zone_country", ambiguous: false };
   if (!BRAZIL.has(c)) return { status: "unresolved", timezone: null, source: null, reason: "country_unknown" };
-  const s = norm(state)?.toUpperCase() ?? null;
+  const named = norm(state);
+  const s = named ? (BR_STATE_NAMES[named] ?? named.toUpperCase()) : null;
   if (!s) return { status: "unresolved", timezone: null, source: null, reason: "state_missing" };
   if (BR_MULTI_ZONE.has(s)) return { status: "unresolved", timezone: null, source: null, reason: "state_multi_zone" };
   const tz = BR_STATES[s];

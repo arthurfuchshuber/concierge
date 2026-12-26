@@ -12,6 +12,8 @@
  * `parseModelDecision` (B1) continua com o mesmo comportamento para seus consumidores.
  */
 import { CAPABILITY_IDS, isCapabilityId } from "./capabilities";
+import { parseNameClaims } from "../validation/name-claims";
+import { parseTeamDecision, TEAM_EFFECTS, TEAM_MINUTES, TEAM_OPTION_MAX_CHARS, TEAM_QUESTION_MAX_CHARS, TEAM_SUBJECTS } from "@/lib/team-decision";
 import { parseStayClaims } from "../validation/stay-claims";
 import { VISUAL_DIAGNOSIS_SPEC, parseVisualDiagnosis, type VisualDiagnosis } from "../vision/analyzer";
 import {
@@ -22,7 +24,6 @@ import {
   GUEST_ETA_CARDS,
   type GuestEta,
   type DeferredMaintenanceSignal,
-  type FactCheckSignal,
   CREDENTIAL_DECISION_STATUSES,
   CREDENTIAL_MARKER,
   type CredentialDecision,
@@ -68,7 +69,7 @@ const V5_KEYS = ["guestEtas", "milestoneQuote"] as const;
 /** Visão de incidentes (decisão v6, 07/11/2026): exige TODAS as chaves v5 + esta. */
 const V6_KEYS = ["visualDiagnosis"] as const;
 /** Chave OPCIONAL da v6 (01/12/2026): não define versão; ausente ou malformada ⇒ `null` (enriquecimento). */
-const V6_OPTIONAL_KEYS = ["deferredMaintenance", "factCheck"] as const;
+const V6_OPTIONAL_KEYS = ["deferredMaintenance", "teamDecision"] as const;
 /**
  * Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026): exige TODAS as chaves v6 + estas. Só é pedido ao modelo com a chave
  * `GUEST_AI_UNIT_REFS_V7` ligada; com ela desligada a cadeia exige a v6 e uma v7 vira `version_mismatch`.
@@ -93,9 +94,6 @@ export const UNIT_REFS_LIMITS = {
 } as const;
 const DEFERRED_MAINTENANCE_KEYS = ["item", "evidence", "quote"] as const;
 const DEFERRED_ITEM_MAX_CHARS = 120;
-const FACT_CHECK_KEYS = ["question", "options"] as const;
-export const FACT_CHECK_QUESTION_MAX_CHARS = 160;
-export const FACT_CHECK_OPTION_MAX_CHARS = 40;
 const GUEST_ETA_KEYS = ["card", "date", "time", "evidence", "quote"] as const;
 const PROMISED_TIME_KEYS = ["kind", "date", "time", "timezone"] as const;
 const DATE_ISO = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -107,7 +105,7 @@ const HANDOFF_KEYS = ["needed", "question", "urgency"] as const;
 const NEED_KEYS = ["capability", "reason"] as const;
 
 /** Versão do parser (registrada na auditoria da cadeia). */
-export const DECISION_PARSER_VERSION = "decision-parser.2026-12-01.1";
+export const DECISION_PARSER_VERSION = "decision-parser.2026-12-26.1";
 /** Teto do texto bruto aceito em `parseDecisionText` (a saída do turno tem teto de 1.024 tokens). */
 export const DECISION_TEXT_MAX_CHARS = 32_000;
 
@@ -190,6 +188,8 @@ export interface DecisionParseOptions {
   pendingReply?: boolean;
   /** M7.5.20 (parte 2): o prompt desta tentativa pediu `stayClaims`. Sem isto a chave é desconhecida. */
   stayClaims?: boolean;
+  /** M7.5.60 (etapa 2): o prompt desta tentativa pediu `nameClaims`. Sem isto a chave é desconhecida. */
+  nameClaims?: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -291,19 +291,6 @@ function parseDeferredMaintenance(v: unknown): DeferredMaintenanceSignal | null 
   const quote = typeof v["quote"] === "string" ? v["quote"].trim() : "";
   if (!quote || quote.length > DECISION_LIMITS.quoteMaxChars) return null;
   return { item, evidence: [...new Set(evidence)], quote };
-}
-
-/** Confirmação de fato (03/12/2026): pergunta curta + 2 a 3 respostas distintas e curtas; qualquer desvio ⇒ `null`. */
-function parseFactCheck(v: unknown): FactCheckSignal | null {
-  if (!isObj(v) || !exactKeys(v, FACT_CHECK_KEYS)) return null;
-  const question = typeof v["question"] === "string" ? v["question"].replace(/\s+/g, " ").trim() : "";
-  if (question.length < 8 || question.length > FACT_CHECK_QUESTION_MAX_CHARS) return null;
-  const raw = v["options"];
-  if (!Array.isArray(raw)) return null;
-  const options = raw.map((o) => (typeof o === "string" ? o.replace(/\s+/g, " ").trim() : ""));
-  if (options.length < 2 || options.length > 3 || options.some((o) => !o || o.length > FACT_CHECK_OPTION_MAX_CHARS)) return null;
-  if (new Set(options.map((o) => o.toLowerCase())).size !== options.length) return null;
-  return { question, options };
 }
 
 /**
@@ -419,7 +406,7 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
   if (!isObj(raw)) return fail("not_object");
   if (findScopeKey(raw)) return fail("scope_field_forbidden");
   const keys = Object.keys(raw);
-  const unknown = keys.filter((k) => !KNOWN_KEYS.includes(k) && !(options.pendingReply && k === "answeredPending") && !(options.stayClaims && k === "stayClaims"));
+  const unknown = keys.filter((k) => !KNOWN_KEYS.includes(k) && !(options.pendingReply && k === "answeredPending") && !(options.stayClaims && k === "stayClaims") && !(options.nameClaims && k === "nameClaims"));
   if (unknown.length) return fail("unexpected_field", null, { unexpectedCount: unknown.length });
   const missingTop = TOP_KEYS.find((k) => !has(raw, k));
   if (missingTop) return fail("missing_field", missingTop);
@@ -506,8 +493,8 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
   if (version >= 6) visualDiagnosis = parseVisualDiagnosis(raw["visualDiagnosis"]) ?? null;
   if (has(raw, "deferredMaintenance") && version < 6) return fail("mixed_version", "deferredMaintenance");
   const deferredMaintenance = version >= 6 ? parseDeferredMaintenance(raw["deferredMaintenance"]) : null;
-  if (has(raw, "factCheck") && version < 6) return fail("mixed_version", "factCheck");
-  const factCheck = version >= 6 ? parseFactCheck(raw["factCheck"]) : null;
+  if (has(raw, "teamDecision") && version < 6) return fail("mixed_version", "teamDecision");
+  const teamDecision = version >= 6 ? parseTeamDecision(raw["teamDecision"]) : null;
   let unitRefs: UnitRef[] | undefined;
   let answers: string[] | undefined;
   if (version === 7) {
@@ -542,13 +529,14 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
     ...(commitmentKinds ? { commitmentKinds } : {}),
     ...(promisedTimes ? { promisedTimes } : {}),
     ...(guestEtas ? { guestEtas, milestoneQuote: milestoneQuote ?? null } : {}),
-    ...(version >= 6 ? { visualDiagnosis, deferredMaintenance, factCheck } : {}),
+    ...(version >= 6 ? { visualDiagnosis, deferredMaintenance, teamDecision } : {}),
     ...(version === 7 ? { unitRefs, answers } : {}),
     ...(credentialDecision ? { credentialDecision } : {}),
     // malformada ⇒ nada foi atendido (a resposta em texto segue normalmente)
     ...(options.pendingReply ? { answeredPending: stringList(raw["answeredPending"], 100, 40, UNIT_REFS_LIMITS.answerPattern) ?? [] } : {}),
     // ausente ou malformada ⇒ `null`: a resposta segue, mas nenhuma noite acusada é isentada
     ...(options.stayClaims ? { stayClaims: parseStayClaims(raw["stayClaims"]) } : {}),
+    ...(options.nameClaims ? { nameClaims: parseNameClaims(raw["nameClaims"]) } : {}),
   };
   return { ok: true, decision, version };
 }
@@ -612,7 +600,7 @@ export const DECISION_FORMAT_SPEC = `Responda APENAS com um objeto JSON com exat
  "groundedOn": [ids das fontes do contexto usadas, exatamente como aparecem no contexto],
  "missingInformation": [string],
  "capabilityNeeds": [{"capability": ${q(CAPABILITY_IDS)}, "reason": string}],
- "credentialIntent": "none"|"would_deliver" (com "would_deliver", escreva ${CREDENTIAL_MARKER} uma única vez no ponto da resposta; nunca escreva códigos ou senhas),
+ "credentialIntent": "none"|"would_deliver" (com "would_deliver", escreva ${CREDENTIAL_MARKER} uma única vez, no ponto exato da frase; nunca escreva códigos ou senhas),
  "commitments": [string] (todo compromisso, promessa de ação ou exceção que a resposta assumir; um por item),
  "shouldReply": boolean (false = não responder; só quando não houver pergunta, pedido, problema, emergência, alteração ou ação necessária; com false, use "strategy": "silence" e "reply": ""),
  "intents": [${q(INTENT_CATEGORIES)}] (de 1 a ${DECISION_LIMITS.intentsMaxItems}, sem repetir: o que o hóspede faz na mensagem atual; informational_query = pede uma informação; acknowledgment = agradece, confirma ou concorda sem pedir nada; other = conta algo sobre si ou a viagem sem pedir nada),
@@ -625,7 +613,7 @@ export const DECISION_FORMAT_SPEC = `Responda APENAS com um objeto JSON com exat
  "milestoneQuote": string|null (com hospitalityMilestone, o trecho literal da mensagem do hóspede que confirma a entrada ou a saída, até ${DECISION_LIMITS.quoteMaxChars} caracteres; null sem marco),
  ${VISUAL_DIAGNOSIS_SPEC},
  "deferredMaintenance": null | {"item": string até ${DEFERRED_ITEM_MAX_CHARS} caracteres, "evidence": [ids das mensagens do hóspede], "quote": trecho literal} (só detalhe menor que não impede o uso; null nos demais casos),
- "factCheck": null | {"question": pergunta curta para a equipe até ${FACT_CHECK_QUESTION_MAX_CHARS} caracteres, "options": [2 a 3 respostas possíveis, distintas, até ${FACT_CHECK_OPTION_MAX_CHARS} caracteres cada]} (só dúvida factual sobre condição física deste imóvel que nem o contexto nem uma inferência segura resolvem; com factCheck, marque handoff com urgência normal e declare team_relay; null nos demais casos)}
+ "teamDecision": null | {"subject": ${q(TEAM_SUBJECTS)}, "question": pergunta objetiva para a equipe até ${TEAM_QUESTION_MAX_CHARS} caracteres, "options": [2 a 3 respostas possíveis e distintas: {"effect": ${q(TEAM_EFFECTS)}, "text": string até ${TEAM_OPTION_MAX_CHARS} caracteres|null, "time": "HH:MM"|null, "inMinutes": inteiro de ${TEAM_MINUTES.min} a ${TEAM_MINUTES.max}|null}]} (o que só a equipe resolve; em entry_time e exit_time, grant e grant_with_charge levam time ou inMinutes, nunca os dois, e text null; nos demais casos só text; nunca valores, senhas nem, em reservation, concessão; com teamDecision, marque handoff com urgência normal e declare team_relay; null nos demais casos)}
 Listas com no máximo ${DECISION_LIMITS.listMaxItems} itens.`;
 
 /**

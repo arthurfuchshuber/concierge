@@ -249,6 +249,8 @@ export function missingPortugueseAccents(reply: string, language: string): boole
 /** Evidência que o SISTEMA tem para afirmações retrospectivas. */
 export interface TextEvidence {
   credentialReleaseAllowed: boolean;
+  /** Entrada antecipada decidida pela equipe (M7.5.54); ausente = nenhuma. */
+  earlyCheckinAuthorizedTime?: string | null;
   lateCheckoutAuthorizedTime: string | null;
   humanOwnershipActive: boolean;
   /** O calendário do sistema mostra noites livres e reserváveis: afirmar disponibilidade tem fonte. */
@@ -261,7 +263,7 @@ export interface TextEvidence {
   availabilityInClause?: (clause: string) => boolean;
 }
 
-export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host"] as const;
+export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host", "text_credential_unnamed"] as const;
 export type TextBlock = (typeof TEXT_BLOCKS)[number];
 
 /**
@@ -279,6 +281,7 @@ export const CONDUCT_BLOCKS = [
   "text_asks_known_dates",
   "text_booking_invite_with_stay",
   "text_booking_invite_on_pending_request",
+  "text_credential_unnamed",
 ] as const satisfies readonly TextBlock[];
 export type ConductBlock = (typeof CONDUCT_BLOCKS)[number];
 
@@ -614,16 +617,17 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   const promised: readonly PromisedTime[] = d.promisedTimes ?? [];
   const undeclared = new Set<CommitmentKind>();
   for (const c of a.claims) {
+    const authorizedTime = c.kind === "late_checkout" ? ev.lateCheckoutAuthorizedTime : c.kind === "early_checkin" ? (ev.earlyCheckinAuthorizedTime ?? null) : null;
     if (c.modality === "completed") {
       // Só afirmações de ESTADO comprovado pelo sistema passam; "fiz/liberei/avisei" (1ª pessoa) nunca:
       // a IA não executa nada nesta arquitetura.
       const evidenced =
         !c.firstPerson &&
         ((c.kind === "credential_release" && ev.credentialReleaseAllowed) ||
-          (c.kind === "late_checkout" && ev.lateCheckoutAuthorizedTime !== null && c.times.every((t) => t === ev.lateCheckoutAuthorizedTime)) ||
+          (authorizedTime !== null && c.times.every((t) => t === authorizedTime)) ||
           (c.kind === "team_relay" && ev.humanOwnershipActive));
       if (!evidenced) {
-        if (c.kind === "late_checkout" && ev.lateCheckoutAuthorizedTime !== null && c.times.length) blocks.add("text_time_mismatch");
+        if (authorizedTime !== null && c.times.length) blocks.add("text_time_mismatch");
         else {
           blocks.add("text_completion_without_evidence");
           // só a ocupação do calendário é estado que a IA descreve sem ter executado nada ("a noite 28 já está ocupada");

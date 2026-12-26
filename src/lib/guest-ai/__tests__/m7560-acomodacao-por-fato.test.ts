@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { ConversationContext } from "@/lib/guest-ai/orchestrator/contracts";
+import { declaredOther } from "@/lib/guest-ai/validation/name-claims";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { runTurnChain, type ChainDossiers, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
 import type { Suspicion } from "@/lib/guest-ai/validation/commitment-text";
@@ -125,6 +126,9 @@ const loadDossiers = async (): Promise<ChainDossiers> => {
 };
 const ownTurn = () =>
   issue("turn", { ...TURN_FIELDS, propertyId: P1, tenantId: T1 }) as ValidatedTurn;
+const says = (...names: Array<[string, "lodging" | "other"]>) => ({
+  nameClaims: names.map(([name, is]) => ({ name, is })),
+});
 /** Uma tentativa; `after` é a anterior, cujas suspeitas voltaram para a IA, como o turno faz. */
 const chain = (
   reply: string,
@@ -147,21 +151,59 @@ const chain = (
 
 describe("nome próprio lido como acomodação: quem sabe é a IA", () => {
   it.each([
-    ["passeio", "Vale a pena reservar o Macuco Safari com antecedência."],
-    ["restaurante", "Para jantar, a Cobertura Skye tem vista para o rio."],
-    ["prédio", "A entrada é pela Rua das Flores, ao lado do Loft Business."],
-  ])("%s: a 1ª vez pede releitura; mantido, a resposta sai", async (_n, reply) => {
+    ["passeio", "Macuco Safari", "Vale a pena reservar o Macuco Safari com antecedência."],
+    ["restaurante", "Cobertura Skye", "Para jantar, a Cobertura Skye tem vista para o rio."],
+    ["prédio", "Loft Business", "A entrada é pela Rua das Flores, ao lado do Loft Business."],
+  ])("%s: a 1ª vez pede releitura; declarado como outra coisa, a resposta sai", async (_n, name, reply) => {
     const first = await chain(reply);
     expect(first.kind).toBe("refused");
     expect(first.audit.semanticBlocks).toEqual(["text_unit_unverified"]);
-    const second = await chain(reply, first);
+    const second = await chain(reply, first, says([name, "other"]));
     expect(second).toMatchObject({ kind: "reply", decision: { reply } });
     expect(second.audit.checks.wordWarnings).toEqual(["text_unit_unverified"]);
+  });
+  it("acomodação inventada, sugerida sem falar em disponível: sem declaração que a libere, segue recusada", async () => {
+    const reply = "Vale a pena conhecer o Refúgio do Lago, o Loft Aurora é ótimo para casal.";
+    const first = await chain(reply);
+    expect((first as { suspicions?: Suspicion[] }).suspicions?.map((x) => x.object)).toContain("acomodacao");
+    for (const over of [
+      {},
+      { nameClaims: "outra coisa" },
+      { nameClaims: [] },
+      says(["Loft Aurora", "lodging"]),
+      says(["Loft Aurora", "lodging"], ["Aurora", "other"]),
+      says(["Macuco Safari", "other"]),
+    ]) {
+      const o = await chain(reply, first, over);
+      expect(o, JSON.stringify(over)).toMatchObject({ kind: "refused", audit: { semanticBlocks: ["text_unit_unverified"] } });
+    }
+  });
+  it("a declaração não vale para número, oferta nem disponibilidade sem prova", async () => {
+    for (const [reply, name] of [
+      ["A chave fica no apartamento 305.", "apartamento 305"],
+      ["Nessas datas o Refúgio do Lago está disponível.", "Refúgio do Lago"],
+      ["Posso reservar o Loft Refúgio para vocês.", "Loft Refúgio"],
+      ["O apartamento está disponível nessas datas. Pode reservar o Refúgio Azul.", "Refúgio Azul"],
+    ] as const) {
+      const first = await chain("Vale a pena reservar o Macuco Safari com antecedência.");
+      expect((await chain(reply, first, says([name, "other"]))).kind, reply).toBe("refused");
+    }
+  });
+  it("sem nome acusado, a declaração não existe no contrato nem no roteiro", async () => {
+    expect((await chain("Oi, tudo bem?", null, says(["Macuco Safari", "other"]))).kind).not.toBe("reply");
+    expect(buildSystemPrompt("airbnb")).not.toContain("nameClaims");
+    expect(buildSystemPrompt("airbnb", undefined, { nameClaims: true })).toContain('"nameClaims"');
   });
   it("nome que a IA não releu é suspeita nova", async () => {
     const first = await chain("Vale a pena reservar o Macuco Safari com antecedência.");
     expect(
-      (await chain("Vale a pena reservar o Kattamaram Jantar com antecedência.", first)).kind,
+      (
+        await chain(
+          "Vale a pena reservar o Kattamaram Jantar com antecedência.",
+          first,
+          says(["Kattamaram Jantar", "other"]),
+        )
+      ).kind,
     ).toBe("refused");
   });
   it.each([
@@ -227,5 +269,23 @@ describe("cadeia, com o Dossiê real", () => {
       kind: "refused",
       audit: { semanticBlocks: ["text_unit_unverified"] },
     });
+  });
+});
+
+describe("nomes parecidos e nome contido em outro", () => {
+  const reply = "O Studio Mar Azul fica perto do restaurante Mar Azul.";
+  const as = (...c: Array<[string, "lodging" | "other"]>) => c.map(([name, is]) => ({ name, is }));
+  it("a declaração do restaurante não libera a acomodação de mesmo nome", () => {
+    expect(declaredOther("studio mar azul", reply, as(["Studio Mar Azul", "lodging"], ["Mar Azul", "other"]))).toBe(false);
+  });
+  it("nome só parecido, ou que é pedaço de palavra, não conta como o mesmo", () => {
+    expect(declaredOther("studio mar azul", reply, as(["Studio Mar Azuis", "other"]))).toBe(false);
+    expect(declaredOther("studio mar azul", reply, as(["Azu", "other"]))).toBe(false);
+    expect(declaredOther("loft marina", "O Loft Marina e o Loft Mariana", as(["Loft Mariana", "other"]))).toBe(false);
+  });
+  it("recorte maior ou menor do mesmo nome conta", () => {
+    const t = "Visite a Cobertura Skye Rooftop hoje.";
+    expect(declaredOther("cobertura skye", t, as(["Cobertura Skye Rooftop", "other"]))).toBe(true);
+    expect(declaredOther("cobertura skye rooftop hoje", t, as(["Cobertura Skye Rooftop", "other"]))).toBe(true);
   });
 });

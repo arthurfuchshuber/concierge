@@ -416,12 +416,14 @@ describe("formatação por canal", () => {
     expect(unstyleUnicode("𝐎𝐥𝐚́ 𝘤𝘰𝘮𝘰 ｖａｉ")).toBe("Olá como vai");
   });
 
-  it("Airbnb: sem links, sem Markdown, sem tabelas e sem marcadores; quebras de linha simples", () => {
+  it("Airbnb: sem links, sem Markdown e sem tabelas; a lista fica, com \"- \" ou número (M7.5.62)", () => {
     const t = formatForChannel(
       "## Dicas\n\n**Padaria P1** fica a cerca de 350 metros.\n\nVeja: https://maps.google.com/?cid=1\n\n- Abre às 6h\n- [Mapa](https://maps.google.com/?cid=1)\n\n| Lugar | Nota |\n|---|---|\n| Padaria | 4,7 |\n\n\n\n𝐀𝐭𝐞́ 𝐥𝐨𝐠𝐨",
       "airbnb",
     );
-    expect(t).not.toMatch(/https?:|www\.|\*\*|##|\||\[|\]|^- /m);
+    expect(t).not.toMatch(/https?:|www\.|\*\*|##|\||\[|\]/m);
+    expect(t).toContain("- Abre às 6h\n- Mapa");
+    expect(formatForChannel("1. Pegue a chave\n2) Feche o cofre\n• Entre", "airbnb")).toBe("1. Pegue a chave\n2) Feche o cofre\n- Entre");
     expect(t).toContain("Padaria P1 fica a cerca de 350 metros.");
     expect(t).toContain("Abre às 6h");
     expect(t).toContain("Padaria – 4,7");
@@ -453,7 +455,7 @@ describe("formatação por canal", () => {
       path.resolve(__dirname, "..", "turn", "generate.server.ts"),
       "utf8",
     );
-    expect(src).toMatch(/const shape = \(text: string\) =>\s*formatForChannel\(extra\.greetedRecently \|\| extra\.pendingGreeting \? stripOpeningGreeting\(stripRoboticAck\(text\)\) : stripRoboticAck\(text\), extra\.surface\)/);
+    expect(src).toMatch(/const shape = \(text: string\) =>\s*formatForChannel\(extra\.greetedRecently \? stripOpeningGreeting\(stripRoboticAck\(text\)\) : stripRoboticAck\(text\), extra\.surface\)/);
     expect(src).toMatch(/text: shape\(outcome\.text\),/);
   });
 });

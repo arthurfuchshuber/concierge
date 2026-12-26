@@ -44,7 +44,6 @@ import type { Suspicion } from "@/lib/guest-ai/validation/commitment-text";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
 import { SILENCE_REREAD_RETRY_TIMEOUT_MS, decideSilence, rereadSilence } from "@/lib/guest-ai/turn/silence-reread.server";
 import { bookingMoment, canRereadBookingNote, type BookingMoment } from "@/lib/guest-ai/validation/booking-note";
-import { greetingDuringPending } from "@/lib/guest-ai/pending-interaction";
 import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-images.server";
 import { fetchGuestProfile } from "@/lib/guest-ai/data/guest-profile.server";
 import { fetchCityEvents } from "@/lib/guest-ai/data/city-events.server";
@@ -68,7 +67,11 @@ import {
   type OwnershipLoad,
 } from "@/lib/guest-ai/data/conversation-ownership.server";
 import { deriveHumanOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
-import { isTeamTopicHold, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
+import { commitmentKindsOf } from "@/lib/guest-ai/orchestrator/contracts";
+import { accessUnnamed, hasCredentialMarker } from "@/lib/guest-ai/credential-delivery";
+import type { GuestContext } from "@/lib/guest-ai/types";
+import { recordEntryAccessEvent, type EntryAccessEventInput, type EntryAccessNotice } from "@/lib/guest-ai/entry-access-events.server";
+import { isTeamTopicHold, TEAM_RELAY_SAID_CODE, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
@@ -116,9 +119,10 @@ import {
 import { sharedBreaker, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
 import { primaryModelId, usablePrimary } from "@/lib/ai-core/router/primary";
 import { ESCALATE_MIN_MS, initialRoute, ROUTER_ESCALATION_MODEL, ROUTER_POLICY_VERSION } from "@/lib/ai-core/router/policy";
-import { catalogSpec } from "@/lib/ai-core/catalog";
+import { breakerKey, catalogSpec } from "@/lib/ai-core/catalog";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
-import { guestRouterEnabled } from "./router-flag";
+import { ElasticTurn, HANDOFF_CONVERSATION_DAILY_USD, HANDOFF_TURN_CEILING_USD } from "./elastic-turn";
+import { guestElasticEnabled, guestRouterEnabled } from "./router-flag";
 import {
   createTurnGenerator,
   TurnGeneratorStop,
@@ -209,6 +213,8 @@ export interface TurnGenerateDeps {
   deferredMaintenance?: (input: DeferredMaintenanceRunInput) => Promise<unknown>;
   /** M7.5.2: pendência "cadastrar o código de acesso" antes da chegada. Padrão: `runAccessSetupPending`. */
   accessSetup?: (input: AccessSetupRunInput) => Promise<unknown>;
+  /** M7.5.62: aviso interno sobre a instrução de entrada ou a entrega sem nome. Padrão: `recordEntryAccessEvent`. */
+  entryAccessEvent?: (input: EntryAccessEventInput) => Promise<unknown>;
   /**
    * Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).
    * Roda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.
@@ -256,8 +262,12 @@ export type TurnGenerateResult =
         outcomeKind: string | null;
         /** Pedidos formais declarados pelo modelo (decisão humana com 1 clique, 10/11/2026). */
         formalChangeRequests?: string[];
-        /** Confirmação de fato com botões para a equipe (03/12/2026). */
-        factCheck?: { question: string; options: string[] } | null;
+        /** Pergunta à equipe com botões (M7.5.54). */
+        teamDecision?: import("@/lib/team-decision").TeamDecisionSignal | null;
+        /** A mensagem trata do assunto que já está com a equipe. */
+        relatedToPending?: boolean;
+        /** Frase curta sobre uma decisão que só espera o toque: a conversa segue com a IA. */
+        pendingAck?: boolean;
         /** UX-8 v2: decisão de credenciais declarada pelo modelo (só contrato v8); `flagOn` = chave ligada neste turno. */
         credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
         credentialDecisionFlagOn?: boolean;
@@ -504,6 +514,13 @@ export function correctiveRetryNote(reasons: readonly string[], last: boolean): 
   return `${body}${tail}`;
 }
 
+type GuestAccess = GuestContext["access"];
+
+/** A resposta leva a entrega da credencial (marcador no texto)? */
+export function carriesCredential(o: ChainOutcome): boolean {
+  return o.kind === "reply" && hasCredentialMarker(o.text);
+}
+
 /** Motivo de uma nova tentativa (códigos fechados). O silêncio é decisão legítima e não é refeito. */
 export function retryReason(o: ChainOutcome): string | null {
   if (o.kind === "refused") {
@@ -580,8 +597,6 @@ export function projectOutcome(
     imagesSent?: number;
     /** Já falamos com o hóspede há pouco: a resposta não abre com novo cumprimento. */
     greetedRecently?: boolean;
-    /** Cumprimento solto durante pendência válida nossa (M7.5.4): também não abre com novo cumprimento. */
-    pendingGreeting?: boolean;
   },
 ): Pick<
   TurnResultInput,
@@ -661,7 +676,7 @@ export function projectOutcome(
     internalQuestion: null as string | null,
   };
   const shape = (text: string) =>
-    formatForChannel(extra.greetedRecently || extra.pendingGreeting ? stripOpeningGreeting(stripRoboticAck(text)) : stripRoboticAck(text), extra.surface);
+    formatForChannel(extra.greetedRecently ? stripOpeningGreeting(stripRoboticAck(text)) : stripRoboticAck(text), extra.surface);
   switch (outcome.kind) {
     case "reply":
       // `[[info:…]]`/`[[tag:…]]` seguem até o slot, que os resolve com a D9 (`outbound-text.ts`)
@@ -676,7 +691,12 @@ export function projectOutcome(
         // resposta + encaminhamento: o que a equipe precisa fazer vai ao chamado e ao push (caso Nailton, 18/11/2026)
         internalQuestion: handoff.needed ? (outcome.decision.handoff.question ?? "").trim().slice(0, 1000) || null : null,
         outcomeKind: "reply",
-        outcomeCode: teamAck && teamTopic ? teamTopicAckCode(teamTopic.caseIds) : null,
+        outcomeCode:
+          teamAck && teamTopic
+            ? teamTopicAckCode(teamTopic.caseIds)
+            : handoff.needed && (commitmentKindsOf(outcome.decision) ?? []).includes("team_relay")
+              ? TEAM_RELAY_SAID_CODE
+              : null,
         warnings: uniq(warnings),
       };
     case "human_action":
@@ -777,8 +797,10 @@ export async function generateGuestAiTurn(
   const schedule = deps.schedule ?? defaultSchedule;
   const started = now();
   const timings = turnTimings({ longTurn: deps.longTurn === true });
-  const stageMaxMs = timings.stageMaxMs;
+  const elasticOn = guestElasticEnabled(env) && !deps.generator;
   const deadlineMs = deps.deadlineMs ?? timings.deadlineMs;
+  // com a passagem, a geração pode ter dois modelos em sequência: a etapa usa o prazo do turno (que não muda)
+  const stageMaxMs = elasticOn ? deadlineMs : timings.stageMaxMs;
   const remainingMs = () => Math.max(0, deadlineMs - (now() - started));
   const controller = new AbortController();
   const cancelTimer = schedule(() => controller.abort(), deadlineMs);
@@ -859,15 +881,17 @@ export async function generateGuestAiTurn(
 
     // 3) posse humana (só leitura, para o cartão) — nunca veto
     let humanInCommand: boolean | null = null;
-    try {
+    const readHumanInCommand = async (): Promise<boolean | null> => {
       const nowIso = new Date(now()).toISOString();
       const own = deps.loadOwnership
         ? await deps.loadOwnership(turn, db, controller.signal, nowIso)
         : await loadConversationOwnership(turn, { db, signal: controller.signal, nowIso });
-      humanInCommand =
-        own.status === "identified" || own.status === "none"
-          ? deriveHumanOwnership(own.row, nowIso).aiPausedByTeam
-          : null;
+      return own.status === "identified" || own.status === "none"
+        ? deriveHumanOwnership(own.row, nowIso).aiPausedByTeam
+        : null;
+    };
+    try {
+      humanInCommand = await readHumanInCommand();
     } catch {
       humanInCommand = null;
     }
@@ -1118,6 +1142,22 @@ export async function generateGuestAiTurn(
      */
     const routerOn = guestRouterEnabled(env) && !deps.generator;
     const breaker = deps.breaker ?? sharedBreaker;
+    /** Passagem decidida pelo modelo: uma ida e uma volta no TURNO, somando as novas tentativas. */
+    const elastic = elasticOn
+      ? new ElasticTurn({
+          primary: catalogSpec(turnModel)!,
+          canUse: (target) => breaker.canUse(breakerKey(target)),
+          teamTookOver: async () => humanInCommand !== true && (await readHumanInCommand()) !== false,
+          reserve: async () =>
+            (await s.reserveHandoff?.({
+              suggestionId: c.suggestionId,
+              attempt: c.attempt,
+              turnCeilingUsd: HANDOFF_TURN_CEILING_USD,
+              conversationDailyUsd: HANDOFF_CONVERSATION_DAILY_USD,
+              dailyCostLimitUsd: turnListingDailyCostUsd(env),
+            })) ?? null,
+        })
+      : null;
     const astraMinMs = () => Math.max(timings.retryMinMs, ESCALATE_MIN_MS);
     let routedInitial = false;
     /**
@@ -1176,7 +1216,8 @@ export async function generateGuestAiTurn(
             loadVision,
             loadToolContext,
             toolHttp: deps.toolHttp,
-            ...(routerOn ? { breaker } : {}),
+            ...(routerOn || elastic ? { breaker } : {}),
+            ...(elastic ? { elastic } : {}),
           });
     /** Todos os geradores do turno: as quedas de modelo de cada tentativa vão ao rastro, não só as da última. */
     const generators: ReturnType<typeof buildGenerator>[] = [];
@@ -1187,6 +1228,8 @@ export async function generateGuestAiTurn(
     };
     let credentialCatalogOk = false;
     let teamContextUnavailable = false;
+    let guestAccess: GuestAccess | null = null;
+    let hasCatalog = false;
     let generator = makeGenerator();
     const chainDeps: ChainDeps = {
       loadContext: async (t, sg) => {
@@ -1194,6 +1237,8 @@ export async function generateGuestAiTurn(
         const ctx = returned.length ? { ...loaded, guest: { ...loaded.guest, credentialsReturned: returned } } : loaded;
         reservationLinked = !!ctx.guest.stay;
         credentialCatalogOk = ctx.guest.credentialCatalog?.status === "ok";
+        guestAccess = ctx.guest.access ?? null;
+        hasCatalog = ctx.guest.credentialCatalog !== undefined;
         stayPhase = ctx.guest.phase;
         stayMoment = bookingMoment({
           phase: ctx.guest.phase,
@@ -1233,9 +1278,9 @@ export async function generateGuestAiTurn(
       loadCityEvents: ports.loadCityEvents,
       loadLivingDocument: ports.loadLivingDocument,
       loadPendingReply: ports.loadPendingReply,
-      generate: (prompt, sg) => {
+      generate: async (prompt, sg) => {
         // C.2: rota inicial pelo router (tabela do AJ-01 + orçamento do AJ-03); só uma vez, antes da 1ª chamada
-        if (routerOn && !routedInitial && generator.telemetry().calls === 0) {
+        if ((routerOn || elastic) && !routedInitial && generator.telemetry().calls === 0) {
           routedInitial = true;
           const left = remainingMs();
           const route = initialRoute({
@@ -1249,6 +1294,15 @@ export async function generateGuestAiTurn(
           // sem modelo disponível: segue no primário e o circuito recusa no gateway = falha técnica explícita
           const wantedModel = route.model?.id ?? primaryModel;
           routeLog(chainRuns, "inicial", wantedModel, [route.reason]);
+          // Gemini fora do ar com a passagem ligada: o GPT assume e isso é a ida do turno, com a mesma reserva de custo
+          const wanted = catalogSpec(wantedModel);
+          if (elastic && wanted?.vendor === "openai") {
+            const from = catalogSpec(turnModel)!;
+            const refused = await elastic.authorize();
+            // recusada: o GPT ainda responde (o Gemini está fora), dentro do teto de sempre e sem volta
+            if (refused) elastic.refused(from, refused);
+            else elastic.moved(from, wanted, "fornecedor_indisponivel");
+          }
           if (wantedModel !== turnModel) {
             turnModel = wantedModel;
             generator = makeGenerator();
@@ -1261,6 +1315,7 @@ export async function generateGuestAiTurn(
       guard: SECRET_SCRUBBER,
       stageTimeoutMs: Math.max(1_000, Math.min(stageMaxMs, Math.floor(remainingMs()))),
       turnDeadlineMs: Math.max(1_000, Math.min(stageMaxMs, Math.floor(remainingMs()))),
+      ...(elastic ? { turnDeadlineCeilingMs: stageMaxMs } : {}),
       signal: controller.signal,
       now,
       schedule,
@@ -1347,6 +1402,7 @@ export async function generateGuestAiTurn(
     const conductReserve = outcome.kind === "refused" ? (outcome.conductReserve ?? null) : null;
     const reserveTelemetry = conductReserve ? generator.telemetry() : null;
     let reserveNote: string | null = null;
+    const askedToName = conductReserve !== null && carriesCredential(conductReserve) && (retryReason(outcome) ?? "").includes("text_credential_unnamed");
     const seen: string[] = [];
     const reviewed: Suspicion[] = outcome.kind === "refused" ? [...(outcome.suspicions ?? [])] : [];
     for (let i = 0; i < MAX_CORRECTIVE_RETRIES; i++) {
@@ -1356,7 +1412,9 @@ export async function generateGuestAiTurn(
       const note = correctiveRetryNote(seen, i === MAX_CORRECTIVE_RETRIES - 1);
       spentInTurnUsd += generator.telemetry().costUsd;
       // C.2 · AJ-04: só a 1ª nova tentativa de bloqueio corrigível troca para o Astra (as seguintes ficam nele)
-      if (routerOn && i === 0 && turnModel !== ROUTER_ESCALATION_MODEL && escalatableRefusal(outcome) && breaker.canUse("openai") && remainingMs() >= astraMinMs()) {
+      // Com a ida já gasta pelo modelo, a nova tentativa fica com quem está com o caso
+      if (elastic?.active) turnModel = elastic.active;
+      else if (routerOn && i === 0 && turnModel !== ROUTER_ESCALATION_MODEL && escalatableRefusal(outcome) && breaker.canUse("openai") && remainingMs() >= astraMinMs()) {
         turnModel = ROUTER_ESCALATION_MODEL;
         routeLog(chainRuns + 1, "nova_tentativa", turnModel, ["bloqueio_corrigivel", reason]);
       }
@@ -1370,6 +1428,13 @@ export async function generateGuestAiTurn(
       await noteUnits(next);
       noteCollisions(next);
       noteStages(next, chainRuns);
+      // M7.5.62: a releitura era só para nomear a credencial. Voltou sem a entrega ⇒ vale a reserva: a redação nunca
+      // deixa o hóspede sem a senha. Mensagem nova e situação que mudou seguem as regras de baixo.
+      if (conductReserve && askedToName && next.kind !== "refused" && next.kind !== "technical_error" && !carriesCredential(next)) {
+        outcome = conductReserve;
+        reserveNote = "conducao_reserva:sem_credencial";
+        break;
+      }
       if (conductReserve && rereadFailed(next)) {
         // mensagem mais nova do hóspede: quem responde é o turno dela
         const superseded = generator.telemetry().blockCode === "superseded";
@@ -1436,9 +1501,6 @@ export async function generateGuestAiTurn(
       greetedRecently: ((h: HistoryResult | null) => !!h && h.status === "available" && greetedRecently(h.entries))(
         history as HistoryResult | null,
       ),
-      pendingGreeting: ((h: HistoryResult | null) => !!h && h.status === "available" && greetingDuringPending(h.entries) !== null)(
-        history as HistoryResult | null,
-      ),
     });
     // M7.5.29: a lista de frases (`shouldSilenceBareAck`) é só um SINAL ("esta mensagem pode não pedir resposta"); quem
     // decide é a IA, relendo UMA vez a conversa e a resposta que escreveu. Erro, prazo ou saída inválida ⇒ vale a
@@ -1478,7 +1540,7 @@ export async function generateGuestAiTurn(
       handoffOrDecision:
         projected.handoffNeeded ||
         ("decision" in outcome &&
-          ((outcome.decision.formalChangeRequests ?? []).length > 0 || (outcome.kind === "reply" && !!outcome.decision.factCheck))),
+          ((outcome.decision.formalChangeRequests ?? []).length > 0 || !!outcome.decision.teamDecision)),
       reread: () => reread(),
       ...(noteMoment !== null ? { retry: () => reread(SILENCE_REREAD_RETRY_TIMEOUT_MS) } : {}),
     });
@@ -1539,6 +1601,7 @@ export async function generateGuestAiTurn(
       // quem respondeu de fato, e por quê, quando o principal configurado não é o 3.8 (primeiro: o banco corta em 500)
       ...(primaryModel !== GUEST_AI_RESERVE_MODEL && g.model ? [`modelo:${g.model}`] : []),
       ...[...new Set(modelDrops)].map((d) => `queda_modelo:${d}`),
+      ...(elastic?.notes ?? []),
       ...(outcome.audit.checks.stayCleared?.length ? [`noite_explicada:t${chainRuns}=${outcome.audit.checks.stayCleared.join("|")}`] : []),
       ...(dropped ? [`marco_retirado:${dropped.kind}:${dropped.blocks.join("|")}`] : []),
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
@@ -1657,6 +1720,18 @@ export async function generateGuestAiTurn(
     } else {
       await runReaderFallback();
     }
+    // M7.5.62: instrução retida (o cadastro mistura a senha no texto) ou credencial que saiu sem dizer o que abre
+    const entryAccessEvent = deps.entryAccessEvent ?? (deps.ops ? null : (i: EntryAccessEventInput) => recordEntryAccessEvent(i));
+    const released = guestAccess as GuestAccess | null;
+    if (entryAccessEvent && released) {
+      const instruction = released.entryInstruction;
+      const notices: EntryAccessNotice[] = [];
+      if (instruction && "unavailable" in instruction && instruction.unavailable === "withheld") notices.push("instruction_withheld");
+      if (instruction && "partial" in instruction && instruction.partial) notices.push("instruction_partial");
+      if (!hasCatalog && outcome.kind === "reply" && accessUnnamed(outcome.text, released.releasedLabels)) notices.push("credential_unnamed");
+      const day = new Date(now()).toISOString().slice(0, 10);
+      await Promise.all(notices.map((notice) => entryAccessEvent({ turn, notice, day }))).catch(() => {});
+    }
     // M7.5.2: entrada autônoma sem código cadastrado a até 24 h do check-in ⇒ pendência à equipe (sem handoff),
     // com ou sem decisão do modelo (depende só do contexto do turno).
     const accessSetup = deps.accessSetup ?? (deps.ops ? null : (i: AccessSetupRunInput) => runAccessSetupPending(i, { env }));
@@ -1730,7 +1805,13 @@ export async function generateGuestAiTurn(
               ? // assunto que já está com a equipe não abre segunda decisão (M7.5.24)
                 (outcome.decision.formalChangeRequests ?? []).filter((k) => !outcome.situation.teamTopic?.protectedKinds.includes(k))
               : [],
-          factCheck: outcome.kind === "reply" && outcome.decision.factCheck ? { ...outcome.decision.factCheck, options: [...outcome.decision.factCheck.options] } : null,
+          // sobre um assunto que uma pessoa já conduz, a IA não abre outra pergunta; pedido pendente que mudou, sim
+          teamDecision:
+            "decision" in outcome && (!outcome.situation.teamTopic || outcome.situation.teamTopic.state === "free" || outcome.situation.teamTopic.reask)
+              ? (outcome.decision.teamDecision ?? null)
+              : null,
+          relatedToPending: "decision" in outcome && outcome.decision.caseRelation === "related",
+          pendingAck: outcome.kind === "reply" && outcome.situation.teamTopic?.state === "ack" && outcome.situation.teamTopic.onlyPending === true,
           bareAckWithoutQuestion: bareAck,
           bookingNote: requestNote,
           problemReported: projected.intents.some((i) => i === "problem_report" || i === "emergency"),

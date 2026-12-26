@@ -274,10 +274,12 @@ describe("há uma pessoa NESTE assunto?", () => {
   });
   it("a frase curta vale uma vez POR CASO e volta a valer depois de nova fala da equipe", async () => {
     const used = turnOf({ outcome_code: "team_topic_ack_i1", created_at: at(20, 40) });
-    const p = await presence([msg()], [used]);
+    // a frase saiu de fato: fala da IA depois da mensagem que abriu o turno
+    const sent = [ai(at(20, 41))];
+    const p = await presence([...sent, msg()], [used]);
     expect([p.ackUsed("i1"), p.ackUsed("i2")]).toEqual([true, false]);
-    expect((await presence([msg({ created_at: at(20, 50) })], [used])).ackUsed("i1")).toBe(false);
-    const shared = await presence([], [turnOf({ outcome_code: "team_topic_ack" })]);
+    expect((await presence([...sent, msg({ created_at: at(20, 50) })], [used])).ackUsed("i1")).toBe(false);
+    const shared = await presence(sent, [turnOf({ outcome_code: "team_topic_ack" })]);
     expect([shared.ackUsed("i1"), shared.ackUsed("i2")]).toEqual([true, true]);
   });
   it("falha de leitura fica distinguível de ausência", async () => {

@@ -42,7 +42,7 @@ const PRINCIPLES: Array<[string, RegExp, StayPhase[]?]> = [
     /o andamento do pedido só entra quando importa para o que ela quer saber/,
     ["inquiry"],
   ],
-  ["respiro entre assuntos", /assuntos diferentes ficam em parágrafos separados/],
+  ["respiro entre assuntos", /linha em branco entre ideias diferentes/],
 ];
 
 describe("versão única do roteiro: um texto só por assunto", () => {
@@ -87,7 +87,7 @@ describe("regras do titular que a versão única não muda", () => {
   it("horários, cancelamento, valores, senha e contenção de segurança seguem como estavam", () => {
     const p = prompt();
     for (const re of [
-      /Saída tardia: não é possível estender, nem com cobrança/,
+      /abrir exceção a eles é decisão da equipe, em qualquer situação do imóvel/,
       /encerrado, também no Não reembolsável: nem cancelar sem custo nem alterar/,
       /nunca calcule nem estime total, nunca some taxas/,
       /senha só retida pela janela de 24 h não é falta/,

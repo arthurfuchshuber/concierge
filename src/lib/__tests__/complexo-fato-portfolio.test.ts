@@ -23,7 +23,6 @@ import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-sc
 import { queryPortfolio } from "@/lib/guest-ai/tools/portfolio-search";
 import type { PortfolioListing } from "@/lib/guest-ai/tools/contracts";
 import {
-  buildFactOptions,
   decisionRecordText,
   factQuestionOf,
   FACT_QUESTION_PREFIX,
@@ -32,7 +31,7 @@ import {
 import {
   decideHumanDecision,
   factLearningStatement,
-  openFactConfirmation,
+  openHumanDecision,
   type DecisionDb,
 } from "@/lib/guest-ai-decision.server";
 import {
@@ -284,36 +283,30 @@ function fakeDb(
   return { db, calls };
 }
 
+/** Botões gravados de uma confirmação de fato. */
+const factOptions = (labels: string[]) => [
+  ...labels.map((label, i) => ({ id: `fact${i + 1}`, label, variant: "secondary" as const, ai_intent: "approve" as const })),
+  { id: "assume", label: "Eu Assumo a Conversa", variant: "assume" as const, ai_intent: "assume" as const },
+];
+const fact = (question: string, labels: string[], extra = {}) => ({ subject: "property_fact", question, options: labels.map((text) => ({ effect: "inform", text })), ...extra });
+const opt = (text: string) => ({ effect: "inform" as const, text, time: null, inMinutes: null });
+
 describe("4 · confirmação de fato com botões", () => {
-  const decision = (factCheck: unknown) => parseDecision({ ...v6(), factCheck } as never);
+  const decision = (teamDecision: unknown) => parseDecision({ ...v6(), teamDecision } as never);
 
   it("decisão do modelo: pergunta curta + 2 a 3 respostas distintas; qualquer desvio vira null sem derrubar a resposta", () => {
-    const ok = decision({
-      question: "A tomada do quarto é 110V ou 220V?",
-      options: ["110V", "220V"],
-    });
-    expect(ok.ok && ok.decision.factCheck).toEqual({
-      question: "A tomada do quarto é 110V ou 220V?",
-      options: ["110V", "220V"],
-    });
-    for (const bad of [
-      { question: "ok?", options: ["a", "b"] },
-      { question: "A tomada é 110V ou 220V?", options: ["110V"] },
-      { question: "A tomada é 110V ou 220V?", options: ["110V", "110v"] },
-      { question: "A tomada é 110V ou 220V?", options: ["a", "b", "c", "d"] },
-      { question: "A tomada é 110V ou 220V?", options: ["110V", "220V"], extra: 1 },
-      "texto",
-    ]) {
+    const ok = decision(fact("A tomada do quarto é 110V ou 220V?", ["110V", "220V"]));
+    expect(ok.ok && ok.decision.teamDecision).toEqual({ subject: "property_fact", question: "A tomada do quarto é 110V ou 220V?", options: [opt("110V"), opt("220V")] });
+    const q = "A tomada é 110V ou 220V?";
+    for (const bad of [fact("ok?", ["a", "b"]), fact(q, ["110V"]), fact(q, ["110V", "110v"]), fact(q, ["a", "b", "c", "d"]), fact(q, ["110V", "220V"], { extra: 1 }), "texto"]) {
       const r = decision(bad);
-      expect(r.ok && r.decision.factCheck).toBeNull();
+      const t = r.ok ? r.decision.teamDecision : undefined;
+      expect(t === null || !!(t && (t.question === null || t.options === null)), JSON.stringify(bad)).toBe(true);
     }
   });
 
-  it("factCheck mantém o encaminhamento (a trava de dúvida informativa não o descarta)", () => {
-    const r = decision({
-      question: "A piscina é só da unidade?",
-      options: ["Só da unidade", "Compartilhada"],
-    });
+  it("a pergunta à equipe mantém o encaminhamento (a trava de dúvida informativa não o descarta)", () => {
+    const r = decision(fact("A piscina é só da unidade?", ["Só da unidade", "Compartilhada"]));
     if (!r.ok) throw new Error("decisão inválida");
     const d = {
       ...r.decision,
@@ -333,14 +326,15 @@ describe("4 · confirmação de fato com botões", () => {
       },
       (fn) => (fn === "guest_ai_decision_open" ? { data: { result: "opened", id: "d9" } } : {}),
     );
-    const r = await openFactConfirmation(
+    const r = await openHumanDecision(
       {
         conversationId: "c1",
         triggerMessageId: "m1",
-        question: "A piscina é só da unidade?",
-        options: ["Só da unidade", "Compartilhada"],
+        formalChangeRequests: [],
+        internalQuestion: null,
+        teamDecision: { subject: "property_fact", question: "A piscina é só da unidade?", options: [opt("Só da unidade"), opt("Compartilhada")] },
       },
-      { db: f.db },
+      { db: f.db, record: async () => undefined },
     );
     expect(r).toMatchObject({ opened: true, id: "d9", kind: "fact_confirmation" });
     const args = f.calls.find((c) => c.fn === "guest_ai_decision_open")!.args;
@@ -352,29 +346,36 @@ describe("4 · confirmação de fato com botões", () => {
     expect(
       (args.p_options as Array<{ id: string; label: string }>).map((o) => [o.id, o.label]),
     ).toEqual([
-      ["fact1", "Só da unidade"],
-      ["fact2", "Compartilhada"],
+      ["opt1", "Só da unidade"],
+      ["opt2", "Compartilhada"],
       ["assume", "Eu Assumo a Conversa"],
     ]);
   });
 
   it("pergunta ou resposta com cara de segredo não abre cartão", async () => {
-    const f = fakeDb({}, () => ({}));
-    const r = await openFactConfirmation(
+    const f = fakeDb(
+      {
+        property_chat_conversations: [{ id: "c1", property_id: "p1" }],
+        properties: [{ id: "p1", owner_id: "t1" }],
+      },
+      () => ({}),
+    );
+    const r = await openHumanDecision(
       {
         conversationId: "c1",
         triggerMessageId: "m1",
-        question: "A senha do cofre é 4471 ou 4472?",
-        options: ["senha 4471", "senha 4472"],
+        formalChangeRequests: [],
+        internalQuestion: null,
+        teamDecision: { subject: "property_fact", question: "A senha do cofre é 4471 ou 4472?", options: [opt("senha 4471"), opt("senha 4472")] },
       },
-      { db: f.db },
+      { db: f.db, record: async () => undefined },
     );
     expect(r.opened).toBe(false);
     expect(f.calls).toEqual([]);
   });
 
   it("o clique: resposta única ao hóspede com o fato escolhido + aprendizado do imóvel", async () => {
-    const options = buildFactOptions(["110V", "220V"]);
+    const options = factOptions(["110V", "220V"]);
     const row = {
       id: "d9",
       property_id: "p1",
@@ -466,7 +467,7 @@ describe("4 · confirmação de fato com botões", () => {
     } as DecisionReplyInput;
     expect(decidedFact(i)).toMatch(/Resposta: Compartilhada/);
     expect(fallbackDecisionReply(i)).toBe("Oi, Murilo! Sobre o que você perguntou: Compartilhada.");
-    const options = buildFactOptions(["Só da unidade", "Compartilhada"]);
+    const options = factOptions(["Só da unidade", "Compartilhada"]);
     expect(visibleDecisionOptions(options).map((o) => o.label)).toEqual([
       "Só da unidade",
       "Compartilhada",
@@ -499,11 +500,9 @@ describe("4 · confirmação de fato com botões", () => {
     ).toBe(true);
   });
 
-  it("o roteiro limita factCheck à condição física deste imóvel que nada resolve", () => {
+  it("o roteiro limita a pergunta ao que nenhuma fonte resolve", () => {
     const sys = buildSystemPrompt("airbnb");
-    expect(sys).toMatch(/Confirmação de fato: quando a dúvida é uma condição física DESTE imóvel/);
-    expect(sys).toMatch(
-      /Nunca use factCheck para o que o contexto ou o conhecimento geral já respondem/,
-    );
+    expect(sys).toMatch(/Pergunta à equipe: quando o próximo passo depende de uma decisão ou de um fato que só a equipe tem/);
+    expect(sys).toMatch(/Não use teamDecision para o que o contexto ou o conhecimento geral respondem/);
   });
 });

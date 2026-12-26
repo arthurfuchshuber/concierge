@@ -122,6 +122,8 @@ export const PROPERTY_CREDENTIAL_COLUMNS = [
   "access_mode",
   "lock_instructions",
   "gate_instructions",
+  "lock_label",
+  "gate_label",
 ] as const;
 
 /**
@@ -303,7 +305,7 @@ export const STAY_AUTH_CARD_COLUMNS = ["id", "property_id", ...ARRIVAL_STATUS_CO
 /** Histórico do R6 em `audit_logs`: só ação, entidade e instante (sem metadata, ip, e-mail). */
 export const STAY_AUTH_AUDIT_COLUMNS = ["id", "action", "entity_id", "created_at"] as const;
 /** Imóvel para fuso com origem declarada e horário oficial (sem nada sensível). */
-export const PROPERTY_TIMEZONE_COLUMNS = ["id", "owner_id", "country", "state", "checkout_time"] as const;
+export const PROPERTY_TIMEZONE_COLUMNS = ["id", "owner_id", "country", "state", "checkin_time", "checkout_time"] as const;
 /** Identidade de envio (B2.5): anúncios, gêmeos, contas — só as colunas do contrato. */
 export const SENDER_LISTING_COLUMNS = ["property_id", "owner_id", "airbnb_listing_id", "channex_channel_id", "channex_property_id"] as const;
 export const SENDER_TWIN_COLUMNS = ["owner_id", "property_id", "primary_listing_id", "twin_listing_id", "twin_channex_property_id", "status"] as const;

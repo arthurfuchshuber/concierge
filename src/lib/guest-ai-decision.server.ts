@@ -14,7 +14,6 @@
  */
 import {
   buildDecisionOptions,
-  buildFactOptions,
   FACT_QUESTION_PREFIX,
   factQuestionOf,
   buildDecisionQuestion,
@@ -30,6 +29,24 @@ import {
   type DecisionOption,
   type HumanDecisionRow,
 } from "@/lib/guest-ai-decision";
+import {
+  buildTeamOptions,
+  grantedTime,
+  metaOf,
+  officialInstant,
+  relateToPending,
+  returnTiming,
+  stayEndsAt,
+  SUBJECT_KIND,
+  withMeta,
+  type CardTiming,
+  type DecisionMeta,
+  type StayMoment,
+  type TeamDecisionSignal,
+  type TeamSubject,
+} from "@/lib/team-decision";
+import { normalizeReservationStatus } from "@/lib/guest-ai/policy/status";
+import { resolvePropertyTimezone } from "@/lib/guest-ai/policy/timezone-source";
 import type { DecisionReplyInput } from "@/lib/guest-ai-decision-reply.server";
 import type { AccessMethod } from "@/lib/guest-ai/data/credentials.server";
 
@@ -43,7 +60,7 @@ async function adminDb(): Promise<DecisionDb> {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as DecisionDb;
 }
 
-const PROPERTY_COLUMNS = "id, name, owner_id, checkout_time, checkin_time, checkin_time_max, wifi_password, gate_code, lock_code, pin_code";
+export const PROPERTY_COLUMNS = "id, name, owner_id, checkout_time, checkin_time, checkin_time_max, country, state, wifi_password, gate_code, lock_code, pin_code";
 
 /** Há decisão pendente na conversa? Erro de leitura (ou tabela ausente) ⇒ `false` (segue o fluxo de antes). */
 /** Uma decisão pendente só cala a IA por até 2 h (caso Carlos, 12/11/2026: ficou pendente por 21 h). */
@@ -94,6 +111,10 @@ export interface OpenDecisionInput {
   /** `formalChangeRequests` da decisão do modelo. */
   formalChangeRequests: readonly string[];
   internalQuestion: string | null;
+  /** M7.5.54: pergunta e opções montadas pela IA para o assunto. */
+  teamDecision?: TeamDecisionSignal | null;
+  /** A IA leu a mensagem como parte do assunto que já está com a equipe. */
+  relatedToPending?: boolean;
   /**
    * M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre
    * cartão se a leitura COM os horários oficiais do imóvel também achar o pedido.
@@ -101,17 +122,76 @@ export interface OpenDecisionInput {
   origin?: "fallback_lexical";
 }
 
+/** `both`: um cartão só para entrada e saída. */
+type CardRef = { kind: DecisionKind; both: boolean; reason: string };
 export type OpenDecisionResult =
-  | { opened: true; id: string; kind: DecisionKind; reason: string }
-  | { opened: false; code: "not_an_exception" | "already_authorized" | "pending_exists" | "exists" | "invalid" | "error"; reason?: string }
-  /** Saída tardia com OUTRO check-in no dia da saída: não há o que decidir; a saída é pontual (aviso à equipe). */
-  | { opened: false; code: "same_day_turnover"; reason: string }
+  | ({ opened: true; id: string } & CardRef)
+  /** Já há cartão pendente do MESMO assunto: ele continua valendo. */
+  | ({ opened: false; code: "pending_exists" | "exists" } & CardRef)
+  /** Há cartão pendente de OUTRO assunto: a pergunta segue pelo encaminhamento comum. */
+  | { opened: false; code: "pending_other" }
+  | { opened: false; code: "not_an_exception" | "already_authorized" | "invalid" | "error" }
   /**
    * Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md
    * Pilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.
    */
   | { opened: false; code: "autonomous_late_arrival" };
 
+/** Assunto de cada tipo de cartão aberto por um pedido formal. */
+const KIND_SUBJECT: Readonly<Record<DecisionKind, TeamSubject>> = {
+  early_checkin: "entry_time",
+  late_checkout: "exit_time",
+  commercial_exception: "commercial",
+  guest_substitution: "reservation",
+  cancellation_exception: "reservation",
+  fact_confirmation: "property_fact",
+  operational_concession: "other",
+  general_decision: "other",
+};
+/** Troca de hóspede e cancelamento têm botões próprios (GOVERNANCE.md 4.6): a IA não os escreve. */
+const OWN_BUTTONS: ReadonlySet<DecisionKind> = new Set(["guest_substitution", "cancellation_exception"]);
+/** Datas, hóspedes, preço e cancelamento seguem a regra fixa e o caminho da plataforma (4.5): não viram pergunta. */
+const FIXED_RULE_REQUESTS = ["dates", "guest_count", "price", "cancellation"];
+
+type StayRow = { id: string; property_id?: string | null; status: string | null; checkin_date: string | null; checkout_date: string | null };
+async function readStay(db: DecisionDb, reservationId: string): Promise<StayRow | null> {
+  const { data, error } = await db.from("property_reservations").select("id, property_id, status, checkin_date, checkout_date").eq("id", reservationId).maybeSingle();
+  if (error) throw new Error("stay_read_failed");
+  return (data as StayRow | null) ?? null;
+}
+type PropertyTimes = { checkin_time?: string | null; checkout_time?: string | null; country?: string | null; state?: string | null };
+export const zoneOf = (p: PropertyTimes): string | null => resolvePropertyTimezone({ country: p.country, state: p.state }).timezone;
+/** O momento da estadia de que o assunto trata (entrada ou saída); `null` nos assuntos sem horário. */
+export function momentOf(subject: TeamSubject, stay: StayRow | null, p: PropertyTimes): StayMoment | null {
+  if (subject === "entry_time") return { subject, day: stay?.checkin_date ?? null, officialTime: p.checkin_time ?? null, timezone: zoneOf(p) };
+  if (subject === "exit_time") return { subject, day: stay?.checkout_date ?? null, officialTime: p.checkout_time ?? null, timezone: zoneOf(p) };
+  return null;
+}
+
+export type CardValidity = { valid: true; moment: StayMoment | null; timing: CardTiming } | { valid: false };
+/**
+ * O cartão ainda vale? A reserva é a que o servidor gravou ao abrir, continua na conversa e ativa, e o prazo do assunto não
+ * passou. Lança quando não consegue ler: quem chama não conclui nada.
+ */
+export async function cardValidity(
+  db: DecisionDb,
+  i: { meta: DecisionMeta; createdAt: string; conversationReservationId: string | null; property: PropertyTimes; nowMs: number },
+): Promise<CardValidity> {
+  const { meta } = i;
+  if (meta.reservation_id !== i.conversationReservationId) return { valid: false };
+  const stay = meta.reservation_id ? await readStay(db, meta.reservation_id) : null;
+  if (meta.reservation_id && normalizeReservationStatus(stay?.status) !== "valid") return { valid: false };
+  const moment = momentOf(meta.subject, stay, i.property);
+  if (moment && !stay) return { valid: false };
+  const timing = returnTiming({
+    openedAtMs: Date.parse(i.createdAt),
+    moment,
+    askedTime: meta.asked_time,
+    stayEndsAtMs: stay ? stayEndsAt(momentOf("exit_time", stay, i.property)!) : null,
+    timezone: zoneOf(i.property),
+  });
+  return { valid: true, moment, timing };
+}
 
 /**
  * Viradas no mesmo dia da reserva da conversa (11/11/2026): outra reserva CONFIRMADA do mesmo imóvel chegando no
@@ -190,12 +270,19 @@ export async function loadGuestBurst(
   return out.reverse();
 }
 
+/** O preparo do imóvel, para quem decide. Só o que o registro prova. */
+const SITUATION_TEXT: Readonly<Record<string, string>> = {
+  pronto: "**Imóvel pronto.**",
+  em_preparo: "**Preparo ainda não concluído.**",
+  aguardando_liberacao: "**A saída anterior ainda não teve baixa.**",
+  preparo_previsto: "**Há preparo previsto antes da entrada.**",
+};
+
 /** Fato que impediu o cartão (M7.5.30). O código confere fatos; não muda o tipo que a IA declarou. */
 export type DecisionBlockFact =
   | "sem_reserva"
   | "dentro_do_horario_oficial"
   | "ja_concedido"
-  | "virada_mesmo_dia"
   | "acesso_autonomo"
   | "decisao_ja_aberta";
 
@@ -246,11 +333,18 @@ export async function openHumanDecision(
   deps: {
     db?: DecisionDb;
     accessMethod?: (propertyId: string) => Promise<AccessMethod>;
+    now?: () => number;
+    /** Preparo do imóvel agora; com banco de teste e sem este, não é lido. */
+    situation?: (i: { reservationId: string; propertyId: string; entryDay: string; timezone: string | null }) => Promise<string | null>;
     /** Registro do julgamento; com banco de teste injetado e sem este, nada é gravado. */
     record?: (j: DecisionJudgment) => Promise<void>;
   } = {},
 ): Promise<OpenDecisionResult> {
-  const declaredKind = decisionKindFromRequests(input.formalChangeRequests);
+  const formalKind = decisionKindFromRequests(input.formalChangeRequests);
+  const proposal = input.teamDecision ?? null;
+  // sem pedido formal com cartão, vale o assunto da pergunta, salvo o que tem regra fixa
+  const fixedRule = input.formalChangeRequests.some((k) => FIXED_RULE_REQUESTS.includes(k)) && proposal?.subject !== "property_fact";
+  const declaredKind = formalKind ?? (proposal && !fixedRule ? SUBJECT_KIND[proposal.subject] : null);
   if (!declaredKind) return { opened: false, code: "not_an_exception" };
   const planB = input.origin === "fallback_lexical";
   try {
@@ -328,7 +422,11 @@ export async function openHumanDecision(
     }
     // Único horário escrito dentro do oficial contradiz a exceção. Dois pedidos juntos: não se sabe de qual é a hora.
     const fact = stay && !both ? stayTimeFact(kind, guestTexts, official) : { time: null, withinOfficial: false };
-    if (fact.withinOfficial) {
+    // M7.5.54: quem sai ANTES do oficial não precisa de liberação ("sair mais cedo, às 10h"); a IA que oferece extensão desfaz
+    const said = kind === "late_checkout" && !both ? writtenTimes(guestTexts) : null;
+    const leavesEarly = !!said && !said.doubt && said.times.length === 1 && said.times[0]! >= "07:00" && !!official.officialCheckout && said.times[0]! < official.officialCheckout.slice(0, 5)
+      && !proposal?.options?.some((o) => (o.time ?? "") > official.officialCheckout!.slice(0, 5) || o.inMinutes);
+    if (fact.withinOfficial || leavesEarly) {
       await note(null, "dentro_do_horario_oficial");
       return { opened: false, code: "not_an_exception" };
     }
@@ -350,15 +448,50 @@ export async function openHumanDecision(
     }
     // Viradas no mesmo dia (saída: outra entrada; entrada: outra saída), consideradas as listagens gêmeas.
     const { sameDayArrival, sameDayDeparture } = await loadTurnoverFlags(db, conv.property_id, conv.reservation_id ?? null);
-    // Só saída tardia, com outro check-in no dia da saída: a saída é pontual; não se abre cartão de aprovação.
-    if (kind === "late_checkout" && !both && sameDayArrival === true) {
-      await note(null, "virada_mesmo_dia");
-      return { opened: false, code: "same_day_turnover", reason: "Pediu saída tardia, mas há outro check-in no mesmo dia: a saída é pontual no horário oficial." };
-    }
-
     // os dois pedidos juntos seguem num cartão só, como concessão
     const cardKind: DecisionKind = both ? "operational_concession" : kind;
-    const question = buildDecisionQuestion({
+    const subject = both ? "other" : proposal && SUBJECT_KIND[proposal.subject] === cardKind ? proposal.subject : KIND_SUBJECT[cardKind];
+    // a pergunta e as opções da IA só valem para o assunto deste cartão, e nunca trazem segredo
+    let asked = proposal && !both && !lateArrivalCard && !OWN_BUTTONS.has(cardKind) && (proposal.subject === subject || (cardKind === "operational_concession" && proposal.subject === "other")) ? proposal : null;
+    if (asked) {
+      const { SECRET_SCRUBBER } = await import("@/lib/guest-ai/secret-scrub");
+      if ([asked.question, ...(asked.options ?? []).map((o) => o.text)].some((t) => t && SECRET_SCRUBBER.scan(t).status !== "safe")) asked = null;
+    }
+    const reservation = conv.reservation_id ? await readStay(db, conv.reservation_id) : null;
+    const nowMs = (deps.now ?? Date.now)();
+    const moment = momentOf(subject, reservation, prop);
+    const readSituation = deps.situation ?? (deps.db ? null : async (i: { reservationId: string; propertyId: string; entryDay: string; timezone: string | null }) => {
+      const { loadPropertyLiveStates } = await import("@/lib/property-live-state.server");
+      return (await loadPropertyLiveStates(db, [i], new Date(nowMs).toISOString())).get(i.reservationId)?.preparation ?? null;
+    });
+    const situation = subject === "entry_time" && reservation?.checkin_date && readSituation
+      ? await readSituation({ reservationId: reservation.id, propertyId: conv.property_id, entryDay: reservation.checkin_date, timezone: zoneOf(prop) }).catch(() => null)
+      : null;
+    const meta: DecisionMeta = { subject, reservation_id: conv.reservation_id ?? null, ask: asked?.question ?? null, asked_time: stay && !both ? time : null, situation };
+    // uma pergunta sobre o imóvel sem respostas possíveis não vira cartão
+    if (cardKind === "fact_confirmation" && !(asked?.question && asked.options)) return { opened: false, code: "invalid" };
+    const conflict = kind === "early_checkin" ? sameDayDeparture === true : kind === "late_checkout" ? sameDayArrival === true : false;
+    const own = asked ? buildTeamOptions(asked, meta, { moment, nowIso: new Date(nowMs).toISOString(), conflict }) : null;
+    const reason = decisionHandoffReason(cardKind, time);
+    const card: CardRef = { kind: cardKind, both, reason };
+
+    // Um cartão pendente por conversa: o do mesmo assunto continua, muda só se o pedido mudou; o de outro nunca é sobrescrito.
+    const pendingRow = async () => {
+      const { data: rows } = await db.from("guest_ai_human_decisions").select("id, kind, options").eq("conversation_id", input.conversationId).eq("status", "pending").limit(1);
+      return ((rows ?? []) as Array<Pick<HumanDecisionRow, "id" | "kind" | "options">>)[0] ?? null;
+    };
+    const relation = (row: Pick<HumanDecisionRow, "kind" | "options">) =>
+      relateToPending({ kind: row.kind, meta: metaOf(row.options) }, { kind: cardKind, meta, related: input.relatedToPending === true });
+    const before = await pendingRow();
+    if (before) {
+      const rel = relation(before);
+      if (rel === "other") return await note(null, "decisao_ja_aberta"), { opened: false, code: "pending_other" };
+      const expired = rel === "changed" ? ((await db.rpc("guest_ai_decision_expire", { p_decision_id: before.id })).data as { result?: string } | null)?.result === "expired" : false;
+      // sem mudança, ou a equipe tocou neste instante: vale o que já está lá
+      if (!expired) return await note(null, "decisao_ja_aberta"), { opened: false, code: "pending_exists", ...card };
+    }
+
+    const facts = cardKind === "fact_confirmation" ? `${FACT_QUESTION_PREFIX}${asked!.question}` : buildDecisionQuestion({
       kind: cardKind,
       both,
       guestName: conv.guest_name ?? null,
@@ -367,22 +500,15 @@ export async function openHumanDecision(
       officialCheckin: official.officialCheckin,
       sameDayArrival,
       sameDayDeparture,
-      internalQuestion: both ? null : input.internalQuestion,
+      internalQuestion: both ? null : (asked?.question ?? input.internalQuestion),
       guestMessage,
       lateArrival: lateArrivalCard,
       officialCheckinMax: official.officialCheckinMax,
     });
-    const options = lateArrivalCard
-      ? buildDecisionOptions("operational_concession", null).map((o) =>
-          o.id === "approve" ? { ...o, label: "Receber Mais Tarde" } : o,
-        )
-      : both
-      ? buildDecisionOptions("operational_concession", null).map((o) =>
-          o.id === "approve" ? { ...o, label: "Aprovar os Dois como Cortesia" } : o,
-        )
-      : buildDecisionOptions(kind, time, {
-          conflict: kind === "early_checkin" ? sameDayDeparture === true : kind === "late_checkout" ? sameDayArrival === true : false,
-        });
+    const question = [facts, situation && SITUATION_TEXT[situation], stay && !both ? asked?.question : null].filter(Boolean).join(" ").slice(0, 400);
+    const relabel = (label: string) => buildDecisionOptions("operational_concession", null).map((o) => (o.id === "approve" ? { ...o, label } : o));
+    const fixed = () => (lateArrivalCard ? relabel("Receber Mais Tarde") : both ? relabel("Aprovar os Dois como Cortesia") : buildDecisionOptions(kind, time, { conflict }));
+    const options = own ?? withMeta(fixed(), meta);
     const { data, error } = await db.rpc("guest_ai_decision_open", {
       p_tenant_id: prop.owner_id,
       p_property_id: conv.property_id,
@@ -393,15 +519,16 @@ export async function openHumanDecision(
       p_options: options,
     });
     if (error) return { opened: false, code: "error" };
-    const reason = decisionHandoffReason(cardKind, time);
     const r = (data ?? {}) as { result?: string; id?: string };
     if (r.result === "opened" && r.id) {
       await note(cardKind, null);
-      return { opened: true, id: r.id, kind: cardKind, reason };
+      return { opened: true, id: r.id, ...card };
     }
     if (r.result === "pending_exists" || r.result === "exists") {
       await note(null, "decisao_ja_aberta");
-      return { opened: false, code: r.result, reason };
+      // corrida: outro turno abriu um cartão entre a leitura e a gravação
+      const now = r.result === "pending_exists" ? await pendingRow() : null;
+      return now && relation(now) === "other" ? { opened: false, code: "pending_other" } : { opened: false, code: r.result, ...card };
     }
     return { opened: false, code: "invalid" };
   } catch {
@@ -409,49 +536,37 @@ export async function openHumanDecision(
   }
 }
 
-/**
- * CONFIRMAÇÃO DE FATO COM BOTÕES (03/12/2026): a IA não resolve uma dúvida física do imóvel (voltagem de um ponto,
- * medida da garagem, se a piscina é só da unidade) nem pelo contexto nem por inferência segura. Abre UMA decisão
- * `fact_confirmation` com as respostas possíveis como botões; o clique volta ao hóspede pela resposta única e vira
- * aprendizado do imóvel. Pergunta e respostas passam pela varredura de segredos (nada de código vai à tela). Nunca lança.
- */
-export async function openFactConfirmation(
-  input: { conversationId: string; triggerMessageId: string; question: string; options: readonly string[] },
-  deps: { db?: DecisionDb } = {},
-): Promise<OpenDecisionResult> {
+/** Avisa a equipe de que há uma decisão à espera, sem tirar a conversa da IA. Melhor esforço: os lembretes cobrem a falha. */
+export async function notifyDecision(db: DecisionDb, p: { conversationId: string; reason: string; guestMessage?: string | null }): Promise<boolean> {
   try {
-    const question = input.question.replace(/\s+/g, " ").trim();
-    const answers = [...new Set(input.options.map((o) => o.replace(/\s+/g, " ").trim()).filter(Boolean))];
-    if (question.length < 8 || answers.length < 2) return { opened: false, code: "invalid" };
-    const { SECRET_SCRUBBER } = await import("@/lib/guest-ai/secret-scrub");
-    if ([question, ...answers].some((t) => SECRET_SCRUBBER.scan(t).status !== "safe")) return { opened: false, code: "invalid" };
-    const db = deps.db ?? (await adminDb());
-    const { data: conv } = await db
-      .from("property_chat_conversations")
-      .select("id, property_id")
-      .eq("id", input.conversationId)
-      .maybeSingle();
-    if (!conv?.property_id) return { opened: false, code: "invalid" };
-    const { data: prop } = await db.from("properties").select("id, owner_id").eq("id", conv.property_id).maybeSingle();
-    if (!prop?.owner_id) return { opened: false, code: "invalid" };
-    const { data, error } = await db.rpc("guest_ai_decision_open", {
-      p_tenant_id: prop.owner_id,
-      p_property_id: conv.property_id,
-      p_conversation_id: input.conversationId,
-      p_trigger_message_id: input.triggerMessageId,
-      p_kind: "fact_confirmation",
-      p_question_text: `${FACT_QUESTION_PREFIX}${question}`.slice(0, 400),
-      p_options: buildFactOptions(answers),
+    const { data: conv } = await db.from("property_chat_conversations").select("property_id, guest_name, properties:property_id(name)").eq("id", p.conversationId).maybeSingle();
+    if (!conv?.property_id) return false;
+    const { getPropertyNotifiableUsers, sendHandoffPush } = await import("@/lib/handoff.server");
+    await sendHandoffPush(db as never, {
+      userIds: await getPropertyNotifiableUsers(db as never, conv.property_id),
+      conversationId: p.conversationId,
+      propertyName: conv.properties?.name ?? null,
+      guestName: conv.guest_name ?? null,
+      guestMessage: p.guestMessage ?? null,
+      checkinDate: null,
+      reason: p.reason,
+      urgency: "high",
     });
-    if (error) return { opened: false, code: "error" };
-    const reason = decisionHandoffReason("fact_confirmation", null);
-    const r = (data ?? {}) as { result?: string; id?: string };
-    if (r.result === "opened" && r.id) return { opened: true, id: r.id, kind: "fact_confirmation", reason };
-    if (r.result === "pending_exists" || r.result === "exists") return { opened: false, code: r.result, reason };
-    return { opened: false, code: "invalid" };
-  } catch {
-    return { opened: false, code: "error" };
+    return true;
+  } catch (e) {
+    console.error("[decisao] aviso à equipe falhou", e instanceof Error ? e.name : "erro");
+    return false;
   }
+}
+
+/** O mesmo aviso no turno do hóspede: em segundo plano, para a resposta não esperar por ele. */
+export async function notifyDecisionOpened(p: { conversationId: string; triggerMessageId: string; reason: string }): Promise<void> {
+  const db = await adminDb();
+  const { runInBackground } = await import("@/lib/background.server");
+  await runInBackground(async () => {
+    const { data } = await db.from("property_chat_messages").select("content").eq("id", p.triggerMessageId).maybeSingle();
+    await notifyDecision(db, { ...p, guestMessage: typeof data?.content === "string" ? data.content : null });
+  });
 }
 
 // ─────────────────────────── O clique ───────────────────────────
@@ -461,7 +576,7 @@ export type DecideResult =
   | { ok: true; outcome: "already_answered" }
   | { ok: true; outcome: "reply_failed"; code: string }
   | { ok: false; code: "already_decided"; decidedBy: string | null; decidedAt: string | null; decidedOptionId: string | null }
-  | { ok: false; code: "not_found" | "forbidden" | "invalid" | "action_failed" | "late_checkout_rejected" | "not_authorized" | "error" };
+  | { ok: false; code: "not_found" | "forbidden" | "invalid" | "action_failed" | "late_checkout_rejected" | "not_authorized" | "no_longer_valid" | "time_no_longer_valid" | "error" };
 
 export interface DecideDeps {
   /** Teste: substitui a leitura "a equipe já respondeu este pedido?". */
@@ -473,6 +588,8 @@ export interface DecideDeps {
   /** Entrega pelo canal de origem; devolve o id da mensagem gravada ou null quando não entregou. */
   deliver?: (p: { conversationId: string; session: string; propertyId: string; text: string }) => Promise<string | null>;
   now?: () => Date;
+  /** Teste: substitui o aviso à equipe. */
+  alert?: DecisionAlert;
 }
 
 async function setLateCheckout(
@@ -575,6 +692,61 @@ async function learnConfirmedFact(i: { decisionId: string; propertyId: string; u
   }
 }
 
+/** Confere o cartão antes do toque valer. Cartão sem registro do servidor (anterior a esta etapa) segue como antes. */
+async function checkBeforeClaim(
+  db: DecisionDb,
+  input: { decisionId: string; optionId: string },
+  nowMs: number,
+): Promise<{ code?: "no_longer_valid" | "time_no_longer_valid"; moment?: StayMoment | null }> {
+  const { data } = await db.from("guest_ai_human_decisions").select(DECISION_COLUMNS).eq("id", input.decisionId).maybeSingle();
+  const d = data as HumanDecisionRow | null;
+  const meta = metaOf(d?.options);
+  const option = d?.options.find((o) => o.id === input.optionId);
+  // quem já decidiu, a opção que não existe e "Eu assumo" são tratados pela trava do banco
+  if (!d || !meta || d.status !== "pending" || !option || option.ai_intent === "assume") return {};
+  const { data: conv, error: e1 } = await db.from("property_chat_conversations").select("reservation_id").eq("id", d.conversation_id).maybeSingle();
+  const { data: prop, error: e2 } = await db.from("properties").select(PROPERTY_COLUMNS).eq("id", d.property_id).maybeSingle();
+  if (e1 || e2 || !conv || !prop) throw new Error("card_read_failed");
+  const v = await cardValidity(db, { meta, createdAt: d.created_at, conversationReservationId: conv.reservation_id ?? null, property: prop, nowMs });
+  if (!v.valid || nowMs >= v.timing.validUntilMs) {
+    await db.rpc("guest_ai_decision_expire", { p_decision_id: d.id });
+    return { code: "no_longer_valid" };
+  }
+  // sem horário oficial ou fuso no cadastro não há o que conferir aqui: o toque segue, e nada vira autorização de horário
+  const moment = v.moment && officialInstant(v.moment) ? v.moment : null;
+  if (moment && (option.time || option.inMinutes) && !grantedTime(option, moment, new Date(nowMs).toISOString())) return { code: "time_no_longer_valid" };
+  return { moment };
+}
+
+/** Depois da trava: a conversa segue na reserva que o servidor gravou no cartão, e ela segue ativa? Nunca lança. */
+async function stillSameStay(db: DecisionDb, d: HumanDecisionRow, conversationReservationId: string | null): Promise<boolean> {
+  const meta = metaOf(d.options);
+  if (!meta) return true; // cartão anterior a esta etapa: segue como antes
+  if (meta.reservation_id !== conversationReservationId) return false;
+  if (!meta.reservation_id) return true;
+  const stay = await readStay(db, meta.reservation_id).catch(() => null);
+  return normalizeReservationStatus(stay?.status) === "valid";
+}
+
+export type DecisionAlert = (p: { conversationId: string; property: { id: string; name: string | null }; guestName: string | null; reason: string }) => Promise<void>;
+/** Avisa a equipe de que uma decisão precisa de alguém, sem mudar quem conduz a conversa. */
+export const alertDecisionTeam =
+  (db: DecisionDb): DecisionAlert =>
+  async (p) => {
+    const { alertTeam } = await import("@/lib/guest-turn-handoff.server");
+    await alertTeam(db, {
+      conversationId: p.conversationId,
+      property: p.property,
+      reason: p.reason,
+      urgency: "high",
+      guestMessage: null,
+      guest: async () => ({ name: p.guestName, checkinDate: null }),
+      notifiedUserIds: undefined,
+      keepAssigned: true,
+      pushFailureLog: "[decisao] aviso à equipe falhou",
+    });
+  };
+
 /** O clique da equipe. `userId` vem SEMPRE da sessão autenticada. Nunca lança. */
 export async function decideHumanDecision(
   input: { decisionId: string; optionId: string; userId: string },
@@ -597,6 +769,9 @@ export async function decideHumanDecision(
         return { ok: true, outcome: "already_answered" };
       }
     }
+    // 0b) M7.5.54: o cartão ainda vale, e o horário tocado ainda libera alguma coisa? Senão, nada é decidido nem dito.
+    const pre = await checkBeforeClaim(db, input, (deps.now ?? (() => new Date()))().getTime());
+    if (pre.code) return { ok: false, code: pre.code };
     // 1) trava atômica contra duplo clique (o banco também confere o acesso de quem clicou ao imóvel)
     const claim = await db.rpc("guest_ai_decision_claim", {
       p_decision_id: input.decisionId,
@@ -638,8 +813,28 @@ export async function decideHumanDecision(
       return { ok: true, outcome: "silent" };
     }
 
-    // 3) ação oficial (late check-out aprovado com horário)
-    if (d.kind === "late_checkout" && option.ai_intent === "approve" && option.time) {
+    // 2b) a reserva pode ter mudado entre a conferência e a trava: relida ANTES de qualquer efeito ou resposta. Mudou, ou
+    //     não deu para ler: nada é liberado nem dito, e a equipe fica sabendo.
+    if (!(await stillSameStay(db, d, conv.reservation_id ?? null))) {
+      await db.rpc("guest_ai_decision_mark_reply", { p_decision_id: d.id, p_status: "error", p_message_id: null });
+      const { data: p } = await db.from("properties").select("name").eq("id", d.property_id).maybeSingle();
+      await (deps.alert ?? alertDecisionTeam(db))({
+        conversationId: d.conversation_id,
+        property: { id: d.property_id, name: p?.name ?? null },
+        guestName: conv.guest_name ?? null,
+        reason: `${decisionHandoffReason(d.kind, metaOf(d.options)?.asked_time ?? null)}. A reserva mudou no momento da decisão: nada foi enviado ao hóspede.`,
+      }).catch(() => undefined);
+      return { ok: false, code: "no_longer_valid" };
+    }
+
+    // 3) ação oficial (late check-out aprovado com horário). Os minutos contam do toque gravado no banco.
+    const granted = pre.moment && (option.time || option.inMinutes) ? grantedTime(option, pre.moment, String(d.decided_at)) : null;
+    if (pre.moment && option.effect === "grant" && (option.time || option.inMinutes) && !granted) {
+      await db.rpc("guest_ai_decision_mark_reply", { p_decision_id: d.id, p_status: "error", p_message_id: null });
+      return { ok: false, code: "time_no_longer_valid" };
+    }
+    const time = granted?.time ?? option.time ?? null;
+    if (d.kind === "late_checkout" && option.ai_intent === "approve" && time) {
       if (!conv.reservation_id) {
         await db.rpc("guest_ai_decision_mark_reply", { p_decision_id: d.id, p_status: "error", p_message_id: null });
         return { ok: false, code: "action_failed" };
@@ -648,7 +843,7 @@ export async function decideHumanDecision(
         propertyId: conv.property_id,
         reservationId: conv.reservation_id,
         actor: input.userId,
-        time: option.time,
+        time,
       });
       if (r !== "ok") {
         // nada é dito ao hóspede: a equipe responde manualmente
@@ -673,7 +868,9 @@ export async function decideHumanDecision(
       kind: d.kind,
       intent: option.ai_intent,
       optionId: option.id,
-      time: option.time ?? null,
+      time,
+      // só o que a IA perguntou e o que a equipe escolheu; os fatos que o código juntou à pergunta são da equipe
+      ...(option.effect && d.kind !== "fact_confirmation" ? { decided: { effect: option.effect, label: option.label, ask: option.meta?.ask ?? null, own: /^opt\d$/.test(option.id) } } : {}),
       officialCheckout: prop?.checkout_time ?? null,
       officialCheckin: prop?.checkin_time ?? null,
       guestName: conv.guest_name ?? null,

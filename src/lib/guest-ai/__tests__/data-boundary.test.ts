@@ -37,7 +37,8 @@ describe("F0 · fronteira de dados (varredura estática do módulo guest-ai/)", 
     expect(client.match(/\.rpc\s*\(/g)).toHaveLength(1);
     expect(client).toMatch(/if \(!\(TURN_RPC_FUNCTIONS as readonly string\[\]\)\.includes\(fn\)\) return/);
     // 16/11/2026: + guest_ai_record_trace (rastro da geração: só números e códigos fechados, EXECUTE só service_role)
-    expect(client).toMatch(/TURN_RPC_FUNCTIONS = \["guest_ai_claim_turn", "guest_ai_turn_state", "guest_ai_store_turn", "guest_ai_purge_turns", "guest_ai_record_trace"\] as const/);
+    // 26/12/2026: + guest_ai_reserve_handoff (reserva de custo da passagem entre modelos, EXECUTE só service_role)
+    expect(client).toMatch(/TURN_RPC_FUNCTIONS = \["guest_ai_claim_turn", "guest_ai_turn_state", "guest_ai_store_turn", "guest_ai_purge_turns", "guest_ai_record_trace", "guest_ai_reserve_handoff"\] as const/);
     // nenhuma porta de lease ou Shadow existe nesta entrega
     expect(files.filter((f) => /LEASE_RPC_FUNCTIONS|SHADOW_RPC_FUNCTIONS|LeaseRpc|ShadowRpc/.test(code(f))).map(rel)).toEqual([]);
     // porta da IA: só o adaptador e o serviço de geração

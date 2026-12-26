@@ -24,6 +24,7 @@ import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server
 import { isConductBlock, onlyConductBlocked, reviewedBlocks, type ConductBlock, type Suspicion, type SuspicionBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
 import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
 import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
+import { declaredOther } from "@/lib/guest-ai/validation/name-claims";
 import { checkStayClaims } from "@/lib/guest-ai/validation/stay-claims";
 import type { CityEventsLoad } from "./data/city-events.server";
 import type { LivingDocumentLoad } from "./learning/learning";
@@ -94,6 +95,7 @@ import { resolveSenderIdentity, type SenderIdentity, type SenderIdentitySource }
 import { evaluateTeamTopic, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
 import { deriveHumanPause, type HumanPauseSource, type HumanPauseState } from "@/lib/guest-ai/policy/human-pause";
 import {
+  checkRequestedEarlyCheckin,
   checkRequestedLateCheckout,
   evaluateStayAuthorizations,
   unavailableStayAuthorizations,
@@ -481,6 +483,8 @@ export interface ChainDeps {
   stageTimeoutMs?: number;
   /** Teto TOTAL do turno (padrão `TURN_MAX_DEADLINE_MS`, 15 s; a IA pede até 30 s). */
   turnDeadlineMs?: number;
+  /** Teto do prazo quando a etapa de geração pode ter dois modelos em sequência. Ausente = `TURN_DEADLINE_CEILING_MS`. */
+  turnDeadlineCeilingMs?: number;
   /** B2.5 — cancelamento externo: aborta a etapa em curso e encerra em `stage_aborted` (sem texto). */
   signal?: AbortSignal;
   now?: () => number;
@@ -711,7 +715,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
   };
   const started = now();
   const schedule = deps?.schedule ?? defaultSchedule;
-  const turnDeadline = Math.max(1, Math.min(TURN_DEADLINE_CEILING_MS, Math.floor(deps?.turnDeadlineMs ?? TURN_MAX_DEADLINE_MS)));
+  const turnDeadline = Math.max(1, Math.min(deps?.turnDeadlineCeilingMs ?? TURN_DEADLINE_CEILING_MS, Math.floor(deps?.turnDeadlineMs ?? TURN_MAX_DEADLINE_MS)));
   const stageTimeout = Math.max(
     1,
     Math.min(Math.max(CHAIN_STAGE_TIMEOUT_MS * 3, turnDeadline), Math.floor(deps?.stageTimeoutMs ?? CHAIN_STAGE_TIMEOUT_MS)),
@@ -957,7 +961,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         stayAuthorizations = unavailableStayAuthorizations();
       }
       checks.stayAuthorizations = {
-        earlyCheckin: stayAuthorizations.earlyCheckin.reason,
+        earlyCheckin: stayAuthorizations.earlyCheckin.status === "authorized" ? "authorized" : stayAuthorizations.earlyCheckin.reason,
         lateCheckout: stayAuthorizations.lateCheckout.status === "authorized" ? "authorized" : stayAuthorizations.lateCheckout.reason,
       };
     }
@@ -1058,6 +1062,8 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     // M7.5.20 (parte 2): só depois de uma acusação de noite ocupada neste turno, e só com calendário para conferir
     const stayClaimsOn =
       input.stayClaims === true && ctx.guest.calendar?.status === "available" && /\btext_calendar_collision\b/.test(input.retryNote ?? "");
+    // M7.5.60 (etapa 2): um nome próprio foi lido como acomodação neste turno ⇒ a IA declara o que cada nome é
+    const nameClaimsOn = (input.reviewedSuspicions ?? []).some((x) => x.object === "acomodacao");
 
     // 5 + 6) Guard e composição (o composer aplica a política §6.1 a cada texto livre)
     if (!timedGuard) return refuse("guard", "guard_missing");
@@ -1080,6 +1086,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           retryNote: input.retryNote ?? null,
           ...(pendingEntries ? { pendingReplyRefs: pendingEntries.map((x) => x.ref) } : {}),
           ...(stayClaimsOn ? { stayClaims: true } : {}),
+          ...(nameClaimsOn ? { nameClaims: true } : {}),
           ...(unitHandles
             ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }
             : {}),
@@ -1123,7 +1130,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 
     // 8) Parser (contrato exigido = o que o prompt pediu)
     const parsed = timeIt("parse", () =>
-      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION, ...(pendingEntries ? { pendingReply: true } : {}), ...(stayClaimsOn ? { stayClaims: true } : {}) }),
+      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION, ...(pendingEntries ? { pendingReply: true } : {}), ...(stayClaimsOn ? { stayClaims: true } : {}), ...(nameClaimsOn ? { nameClaims: true } : {}) }),
     );
     if (!parsed.ok) return refuse("parse", `parse_${parsed.error.code}`);
     decisionVersion = parsed.version;
@@ -1329,7 +1336,10 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     // A frase pode vir com outra redação; tipo ou dado (data, noite, horário) que ela ainda não releu é suspeita nova.
     const suspicions = semantic.text?.suspicions ?? [];
     const reviewed = input.reviewedSuspicions ?? [];
-    const suspicion = reviewedBlocks(semantic.text?.wordOnly ?? [], suspicions, reviewed);
+    // Nome lido como acomodação só fica se ela declarou que é outra coisa (M7.5.60, etapa 2); acomodação precisa de prova.
+    const { reply, nameClaims } = decision;
+    const namesOk = suspicions.every((s) => s.object !== "acomodacao" || s.facts.every((form) => declaredOther(form, reply, nameClaims)));
+    const suspicion = reviewedBlocks(semantic.text?.wordOnly ?? [], suspicions, reviewed).filter((b) => b !== "text_unit_unverified" || namesOk);
     if (suspicion.length > 0 && semantic.blocks.every((b) => (suspicion as string[]).includes(b) || isConductBlock(b))) {
       checks.wordWarnings = suspicion;
       const rest = semantic.blocks.filter((b) => !(suspicion as string[]).includes(b));
@@ -1345,15 +1355,17 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     checks.text = semantic.text ? { language: semantic.text.language, detectedKinds: [...semantic.text.detectedKinds], undeclaredKinds: [...semantic.text.undeclaredKinds] } : null;
     checks.promisedTimes = (decision.promisedTimes ?? []).map((pt) => {
       const a = pt.kind === "late_checkout" ? stayAuthorizations?.lateCheckout : stayAuthorizations?.earlyCheckin;
-      const ok =
-        pt.kind === "late_checkout" &&
-        checkRequestedLateCheckout({
-          requested: { date: pt.date, time: pt.time, timezone: pt.timezone },
-          authorization: a,
-          turn: { reservationId: ctx.guest.stay?.reservationId ?? null, propertyId: ctx.guest.property.id },
-          propertyTimezone: ctx.guest.property.timezone,
-          officialCheckoutAt: ctx.guest.stay?.checkOutAt ?? null,
-        }).status === "within_authorized";
+      const asked = {
+        requested: { date: pt.date, time: pt.time, timezone: pt.timezone },
+        authorization: a,
+        turn: { reservationId: ctx.guest.stay?.reservationId ?? null, propertyId: ctx.guest.property.id },
+        propertyTimezone: ctx.guest.property.timezone,
+      };
+      const check =
+        pt.kind === "late_checkout"
+          ? checkRequestedLateCheckout({ ...asked, officialCheckoutAt: ctx.guest.stay?.checkOutAt ?? null })
+          : checkRequestedEarlyCheckin({ ...asked, officialCheckinAt: ctx.guest.stay?.checkInAt ?? null });
+      const ok = check.status === "within_authorized";
       return { kind: pt.kind, result: ok ? "valid" : "invalid_commitment_time", authorizationSource: a && a.status === "authorized" ? a.source : null };
     });
     if (checks.units) checks.units.check = semantic.units ? { ...semantic.units } : null;
