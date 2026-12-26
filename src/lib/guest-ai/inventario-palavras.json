@@ -779,11 +779,6 @@
   "destino": "fica",
   "motivo": "só relatório; não decide resposta"
  },
- "guest-ai/validation/booking-note.ts#BOOKING_NOTE_BLOCKERS": {
-  "palavras": 173,
-  "destino": "sai",
-  "motivo": "decidia por palavra se a nota da reserva pedia resposta; sai no PR 798 (M7.5.52)"
- },
  "guest-ai/validation/commitment-text.ts#ACTION": {
   "palavras": 22,
   "destino": "muda",

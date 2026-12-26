@@ -16,6 +16,7 @@
  * Tudo idempotente; `syncPendingPlatformEvents` (relógio da memória do hóspede, a cada 5 min) reaplica o que um
  * webhook perdido deixou para trás. Nunca lança para quem chama; logs só com códigos.
  */
+import { PLATFORM_CHANGE_REASON } from "@/lib/guest-ai-incidents/contracts";
 import { alterationRequestNote, reviewEntryOf, type ReviewEntry } from "@/lib/channex-platform-events";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -88,7 +89,7 @@ export async function applyAlterationRequest(admin: Admin, payload: unknown, now
       // só o anfitrião aceita ou recusa na plataforma: a equipe é avisada (nunca rebaixa conversa já assumida)
       await admin
         .from("property_chat_conversations")
-        .update({ status: "needs_human", handoff_reason: "Pedido de alteração da reserva no Airbnb", handoff_urgency: "normal", handoff_at: now.toISOString() })
+        .update({ status: "needs_human", handoff_reason: PLATFORM_CHANGE_REASON, handoff_urgency: "normal", handoff_at: now.toISOString() })
         .eq("id", c.id)
         .neq("status", "assigned");
       try {
@@ -102,7 +103,7 @@ export async function applyAlterationRequest(admin: Admin, payload: unknown, now
           guestName: c.guest_name ?? (r["guest_hint"] as string | null) ?? null,
           guestMessage: null,
           checkinDate: (r["checkin_date"] as string | null) ?? null,
-          reason: "Pedido de alteração da reserva no Airbnb",
+          reason: PLATFORM_CHANGE_REASON,
           urgency: "normal",
           bodyText: note,
         });
