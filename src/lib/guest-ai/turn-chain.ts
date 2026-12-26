@@ -71,7 +71,6 @@ import {
 } from "@/lib/guest-ai/validation/unit-refs-v7";
 import type { UnitV7PromptItem } from "@/lib/guest-ai/composer";
 import type { PortfolioEvidence } from "@/lib/guest-ai/tools/contracts";
-import { bookingNoteSilence } from "@/lib/guest-ai/validation/booking-note";
 import {
   SEMANTIC_VALIDATOR_VERSION,
   onlyMilestoneSemanticBlocked,
@@ -1201,12 +1200,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     };
     // M7.5.40: o rastro registra quando a intenção formal solta foi retirada (consulta sem reserva)
     if (dropFormalIntentWithoutReservation(modelDecision, reconcileContext).dropped) checks.formalIntentDropped = true;
-    // nota escrita no ato da reserva, sem pergunta nem pedido ⇒ silêncio (casos Simone e Felipe, 17/11/2026)
-    let decision = bookingNoteSilence(reconcileDecision(modelDecision, reconcileContext), {
-      bookedMinutesAgo: ctx.guest.phase === "pre_stay" ? ctx.guest.stay?.bookedMinutesAgo : null,
-      history,
-      phase: ctx.guest.phase ?? null,
-    });
+    let decision = reconcileDecision(modelDecision, reconcileContext);
     const sig0 = decisionSignals(decision);
     summary = {
       shouldReply: sig0.shouldReply,

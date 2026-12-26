@@ -29,6 +29,9 @@ export interface IncidentView {
 /** Motivo gravado na conversa quando a ocorrência avisa a equipe; é por ele que se sabe de QUAL ocorrência é o atendimento. */
 export const incidentHandoffReason = (summary: string): string => `Ocorrência: ${summary}`.slice(0, 300);
 
+/** Só o anfitrião aceita ou recusa na plataforma: este motivo nunca sai da fila pela IA. */
+export const PLATFORM_CHANGE_REASON = "Pedido de alteração da reserva no Airbnb";
+
 export interface CentralMessage {
   id?: string;
   /** `system` = mensagem automática (link do guia, aviso da plataforma): só contexto, nunca "quem acabou de falar". */
@@ -70,10 +73,25 @@ const ENTRY_TEXT: Record<EntryState, string> = {
 export const NEEDS_PERSON = ["risk", "proven", "not_yet"] as const;
 export type NeedsPerson = (typeof NEEDS_PERSON)[number];
 
+/**
+ * M7.5.50 (baixa, 26/12/2026, titular): a IA encerra o que se resolveu sem gasto nem ida ao local. O modelo declara, o
+ * código confere. Todo campo ausente ou inválido vale pelo lado seguro.
+ */
+export interface ClosureEvidence {
+  /** Código (`m3`) da fala que prova. */
+  proof: string | null;
+  /** `none` = só orientação; `done` = a equipe já fez; `pending` (padrão) = ainda falta gasto, reparo, cobrança ou visita. */
+  teamAction: "none" | "done" | "pending";
+  /** O chamado é de risco à segurança ou à saúde de alguém (padrão: sim). */
+  safetyRisk: boolean;
+  /** Tudo o que está no motivo da fila também acabou (padrão: não). */
+  queueReasonSettled: boolean;
+}
+
 export type DetectorAction =
   | { action: "none" }
   | { action: "open"; summary: string; severity: IncidentSeverity; category: string | null; needsPerson?: NeedsPerson }
-  | { action: "resolve"; incidentId: string; reason: string }
+  | { action: "resolve"; incidentId: string; reason: string; evidence?: ClosureEvidence }
   | { action: "reopen"; incidentId: string; reason: string }
   /** M7.5.17 (etapa B): parece resolvido, mas não está claro ⇒ uma pessoa confirma. */
   | { action: "propose"; incidentId: string };
@@ -107,7 +125,14 @@ export function parseDetectorOutput(
     }
     case "resolve": {
       const incidentId = clip(r["incidentId"], 80);
-      return known.open.includes(incidentId) ? { action: "resolve", incidentId, reason: clip(r["reason"], 300) } : NONE;
+      if (!known.open.includes(incidentId)) return NONE;
+      const evidence: ClosureEvidence = {
+        proof: /^m[1-9]\d{0,2}$/.test(String(r["proof"])) ? String(r["proof"]) : null,
+        teamAction: r["teamAction"] === "none" || r["teamAction"] === "done" ? r["teamAction"] : "pending",
+        safetyRisk: r["safetyRisk"] !== false,
+        queueReasonSettled: r["queueReasonSettled"] === true,
+      };
+      return { action: "resolve", incidentId, reason: clip(r["reason"], 300), evidence };
     }
     case "propose": {
       const incidentId = clip(r["incidentId"], 80);
@@ -141,11 +166,11 @@ const SYSTEM = [
   "",
   "Ações possíveis, UMA por vez:",
   "open: o hóspede apontou, agora ou antes nesta conversa, uma ocorrência que continua sem solução e sem chamado aberto sobre o mesmo assunto. Se já existe chamado aberto sobre o mesmo assunto, responda none. Assunto de chamado resolvido recentemente só volta por reopen, e só se ele voltou a reclamar: uma fala neutra não reabre nem abre de novo. Diga em needsPerson o que a conversa inteira mostra: risk, há risco à segurança ou à saúde de alguém; proven, está constatado que a conversa não resolve e falta uma pessoa; not_yet, ainda cabe orientação do atendimento, então nada é aberto agora e a próxima fala será lida de novo. Julgue pela conversa, não pelo tipo de problema: o mesmo relato pode ser um ou outro.",
-  "resolve: a conversa mostra que o assunto de um chamado aberto foi resolvido: a equipe disse que resolveu ou consertou, ou o hóspede confirmou que está resolvido ou ok. Promessa de providência futura, silêncio ou mudança de assunto NÃO resolvem.",
+  "resolve: a conversa mostra que o assunto de um chamado aberto acabou: a equipe disse que resolveu ou consertou, o hóspede confirmou que está resolvido ou ok, ou a continuação da conversa prova que a situação passou (quem não conseguia entrar está hospedado). Agradecimento sozinho, promessa de providência futura, silêncio ou mudança de assunto NÃO resolvem. Diga em proof o código (m1, m2...) da fala que prova; em teamAction, none se acabou só com orientação na conversa, done se a equipe já consertou, comprou, cobrou ou foi ao local, pending se ainda falta algo assim; em safetyRisk, true se o chamado é de risco à segurança ou à saúde de alguém; em queueReasonSettled, true só se tudo o que está no motivo da fila também acabou: problema resolvido não cancela o pedido do hóspede de falar com uma pessoa. Na dúvida: pending, true e false.",
   "reopen: o hóspede voltou a reclamar do mesmo assunto de um chamado resolvido recentemente.",
   "none: em qualquer outro caso (é o caso mais comum).",
   "",
-  'Responda SOMENTE com JSON: {"action":"none|open|resolve|reopen","incidentId":"id do chamado (resolve e reopen)","summary":"o assunto em uma frase objetiva e sem dados pessoais (open)","severity":"normal|grave (open)","needsPerson":"risk|proven|not_yet (open)","category":"uma ou duas palavras, ex.: limpeza, ar-condicionado, acesso (open)","reason":"a fala da conversa que justifica (resolve e reopen)"}',
+  'Responda SOMENTE com JSON: {"action":"none|open|resolve|reopen","incidentId":"id do chamado (resolve e reopen)","summary":"o assunto em uma frase objetiva e sem dados pessoais (open)","severity":"normal|grave (open)","needsPerson":"risk|proven|not_yet (open)","category":"uma ou duas palavras, ex.: limpeza, ar-condicionado, acesso (open)","reason":"a fala da conversa que justifica (resolve e reopen)","proof":"m1 (resolve)","teamAction":"none|done|pending (resolve)","safetyRisk":true|false (resolve),"queueReasonSettled":true|false (resolve)}',
 ].join("\n");
 
 /** M7.5.17 (etapa B): o mesmo texto, com a ação de propor. Usado só com as propostas ligadas. */
@@ -156,8 +181,8 @@ const SYSTEM_WITH_PROPOSALS = SYSTEM.replace(
   .replace("none|open|resolve|reopen", "none|open|resolve|propose|reopen")
   .replace("id do chamado (resolve e reopen)", "id do chamado (resolve, propose e reopen)");
 
-const fmt = (m: CentralMessage) =>
-  `[${m.at.slice(0, 16).replace("T", " ")} · ${m.channel} · ${m.speaker === "guest" ? "HÓSPEDE" : m.speaker === "team" ? "EQUIPE" : m.speaker === "system" ? "SISTEMA" : "IA"}] ${m.text.replace(/\s+/g, " ").slice(0, 600)}`;
+const fmt = (m: CentralMessage, n: number) =>
+  `[m${n + 1} · ${m.at.slice(0, 16).replace("T", " ")} · ${m.channel} · ${m.speaker === "guest" ? "HÓSPEDE" : m.speaker === "team" ? "EQUIPE" : m.speaker === "system" ? "SISTEMA" : "IA"}] ${m.text.replace(/\s+/g, " ").slice(0, 600)}`;
 
 export function buildDetectorMessages(i: {
   trigger: DetectorTrigger;
@@ -169,6 +194,8 @@ export function buildDetectorMessages(i: {
   proposals?: { declined: ReadonlySet<string> };
   /** A IA falhou e ninguém respondeu à última fala (M7.5.8). */
   replyFailed?: boolean;
+  /** Motivo pelo qual a conversa está na fila da equipe agora; ausente = não está, ou não deu para ler. */
+  queueReason?: string | null;
 }): LlmMessage[] {
   const list = (xs: readonly IncidentView[]) =>
     xs.length ? xs.map((x) => `- id ${x.id} · ${x.severity} · ${x.summary}${i.proposals?.declined.has(x.id) ? " · a equipe respondeu que ainda não está resolvido" : ""}`).join("\n") : "(nenhum)";
@@ -181,6 +208,8 @@ export function buildDetectorMessages(i: {
     "",
     "Chamados resolvidos nas últimas 24 h:",
     list(i.recentlyResolved),
+    "",
+    `Motivo da conversa na fila da equipe: ${i.queueReason || "(não está na fila)"}`,
     "",
     "Conversa (mais antiga primeiro):",
     ...i.messages.map(fmt),
@@ -201,6 +230,10 @@ export function incidentGate(
     /** Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa
      * assumiu a conversa; `null` = não deu para ler isso ou as recusas da equipe. */
     proposals?: { assumed: boolean | null };
+    /** Fala apontada como prova, já achada na conversa lida. */
+    proof?: CentralMessage | null;
+    /** Uma pessoa assumiu a conversa da estadia? `null`/ausente = não se sabe, e a grave não fecha. */
+    assumed?: boolean | null;
   },
 ): { allowed: boolean; propose?: true; resolvedBy?: "ai" | "human"; reason?: string } {
   if (a.action === "none") return { allowed: false, reason: "none" };
@@ -214,8 +247,21 @@ export function incidentGate(
   // sem saber quem conduz ou o que a equipe já recusou, a IA não propõe nem fecha; a palavra da equipe segue valendo
   if (ctx.proposals?.assumed === null && (a.action === "propose" || ctx.trigger === "guest")) return { allowed: false, reason: "context_unread" };
   if (a.action === "propose") return ctx.proposals ? { allowed: true, propose: true } : { allowed: false, reason: "proposals_off" };
-  if (ctx.proposals && ctx.trigger === "guest" && (inc.severity === "grave" || ctx.proposals.assumed)) return { allowed: true, propose: true };
-  // grave: só se encerra por palavra da EQUIPE (uma pessoa); a IA sozinha, pela fala do hóspede, não fecha.
-  if (inc.severity === "grave") return ctx.trigger === "team" ? { allowed: true, resolvedBy: "human" } : { allowed: false, reason: "grave_needs_human" };
-  return { allowed: true, resolvedBy: ctx.trigger === "team" ? "human" : "ai" };
+  if (ctx.trigger === "team") return { allowed: true, resolvedBy: "human" };
+  // pela fala do hóspede, a IA só encerra com a prova conferida aqui; propostas ligadas ⇒ o que faltar vira proposta
+  const missing = closureGap(inc, a.evidence, ctx);
+  if (!missing && !ctx.proposals?.assumed) return { allowed: true, resolvedBy: "ai" };
+  return ctx.proposals ? { allowed: true, propose: true } : { allowed: false, reason: missing ?? "assumed" };
+}
+
+/** O que falta para a IA encerrar pela fala do hóspede (`null` = nada). */
+function closureGap(inc: IncidentView, e: ClosureEvidence | undefined, ctx: { proof?: CentralMessage | null; assumed?: boolean | null }): string | null {
+  const proofAt = ctx.proof?.speaker === "guest" ? Date.parse(ctx.proof.at) : NaN;
+  if (!e || !(proofAt > Date.parse(inc.openedAt ?? ""))) return "unproven";
+  if (e.safetyRisk) return "safety_risk";
+  if (e.teamAction === "pending") return "team_action_pending";
+  // grave: só o que se resolveu na conversa, sem gasto nem visita, e sem ninguém no comando
+  if (inc.severity === "grave" && e.teamAction !== "none") return "grave_needs_human";
+  if (inc.severity === "grave" && ctx.assumed !== false) return "assumed";
+  return null;
 }
