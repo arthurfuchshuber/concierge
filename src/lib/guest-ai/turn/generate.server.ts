@@ -262,8 +262,12 @@ export type TurnGenerateResult =
         outcomeKind: string | null;
         /** Pedidos formais declarados pelo modelo (decisão humana com 1 clique, 10/11/2026). */
         formalChangeRequests?: string[];
-        /** Confirmação de fato com botões para a equipe (03/12/2026). */
-        factCheck?: { question: string; options: string[] } | null;
+        /** Pergunta à equipe com botões (M7.5.54). */
+        teamDecision?: import("@/lib/team-decision").TeamDecisionSignal | null;
+        /** A mensagem trata do assunto que já está com a equipe. */
+        relatedToPending?: boolean;
+        /** Frase curta sobre uma decisão que só espera o toque: a conversa segue com a IA. */
+        pendingAck?: boolean;
         /** UX-8 v2: decisão de credenciais declarada pelo modelo (só contrato v8); `flagOn` = chave ligada neste turno. */
         credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
         credentialDecisionFlagOn?: boolean;
@@ -1508,7 +1512,7 @@ export async function generateGuestAiTurn(
       handoffOrDecision:
         projected.handoffNeeded ||
         ("decision" in outcome &&
-          ((outcome.decision.formalChangeRequests ?? []).length > 0 || (outcome.kind === "reply" && !!outcome.decision.factCheck))),
+          ((outcome.decision.formalChangeRequests ?? []).length > 0 || !!outcome.decision.teamDecision)),
       reread: () => reread(),
       ...(noteMoment !== null ? { retry: () => reread(SILENCE_REREAD_RETRY_TIMEOUT_MS) } : {}),
     });
@@ -1772,7 +1776,13 @@ export async function generateGuestAiTurn(
               ? // assunto que já está com a equipe não abre segunda decisão (M7.5.24)
                 (outcome.decision.formalChangeRequests ?? []).filter((k) => !outcome.situation.teamTopic?.protectedKinds.includes(k))
               : [],
-          factCheck: outcome.kind === "reply" && outcome.decision.factCheck ? { ...outcome.decision.factCheck, options: [...outcome.decision.factCheck.options] } : null,
+          // sobre um assunto que uma pessoa já conduz, a IA não abre outra pergunta; pedido pendente que mudou, sim
+          teamDecision:
+            "decision" in outcome && (!outcome.situation.teamTopic || outcome.situation.teamTopic.state === "free" || outcome.situation.teamTopic.reask)
+              ? (outcome.decision.teamDecision ?? null)
+              : null,
+          relatedToPending: "decision" in outcome && outcome.decision.caseRelation === "related",
+          pendingAck: outcome.kind === "reply" && outcome.situation.teamTopic?.state === "ack" && outcome.situation.teamTopic.onlyPending === true,
           bareAckWithoutQuestion: bareAck,
           bookingNote: requestNote,
           problemReported: projected.intents.some((i) => i === "problem_report" || i === "emergency"),

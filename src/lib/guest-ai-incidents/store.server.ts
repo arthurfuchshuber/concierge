@@ -248,6 +248,7 @@ const DECISION_TOPIC: Record<string, string> = {
   guest_substitution: "pedido de troca de hóspede aguardando decisão da equipe",
   cancellation_exception: "pedido de exceção no cancelamento aguardando decisão da equipe",
   commercial_exception: "pedido de exceção de valor aguardando decisão da equipe",
+  fact_confirmation: "detalhe do imóvel aguardando confirmação da equipe",
 };
 /** Decisões que continuam com a pessoa depois de ela assumir: o pedido específico é dela até terminar. */
 const ASSUMED_TOPIC: Record<string, string> = {

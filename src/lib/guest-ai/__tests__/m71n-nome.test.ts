@@ -40,7 +40,7 @@ describe("M7.1-N · regra do primeiro nome no prompt", () => {
     expect(ruleText).toContain("nunca justifica omitir informação necessária");
   });
   it("N20 versão incrementada e identificável", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.6");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.7");
   });
   it("a regra aparece uma vez só e em todos os canais", () => {
     expect(prompt.split("Uso do primeiro nome (M7.1-N)").length).toBe(2);

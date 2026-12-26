@@ -33,7 +33,7 @@ const M = [
   [TOOL, "painel lê quem já entrou", 'r.status !== "done" && ', ""],
   [PURE, "título do reparo vai ao hóspede", '({ ...m, title: "ha_reparo_pendente" })', "m"],
   [PROMPT, "promete aviso", " nem garantir aviso", ""],
-  [PROMPT, "volta a tratar sozinha", "quem libera é a equipe", "vale o horário oficial"],
+  [PROMPT, "volta a tratar sozinha", "abrir exceção a eles é decisão da equipe", "vale o horário oficial"],
 ];
 let killed = 0;
 for (const [file, name, from, to] of M) {

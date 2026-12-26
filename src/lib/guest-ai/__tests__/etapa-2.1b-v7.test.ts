@@ -838,8 +838,8 @@ describe("Fase 2 · I13 — parser v7 e compatibilidade v6", () => {
     expect(parseDecision(half)).toMatchObject({ ok: false, error: { code: "mixed_version" } });
   });
 
-  it("opcionais da v6 (deferredMaintenance, factCheck) continuam aceitas na v7", () => {
-    const r = parseDecision(v7({ deferredMaintenance: null, factCheck: null }));
+  it("opcionais da v6 (deferredMaintenance, teamDecision) continuam aceitas na v7", () => {
+    const r = parseDecision(v7({ deferredMaintenance: null, teamDecision: null }));
     expect(r.ok && r.version).toBe(7);
   });
 
