@@ -484,7 +484,11 @@ export async function openHumanDecision(
       relateToPending({ kind: row.kind, meta: metaOf(row.options) }, { kind: cardKind, meta, related: input.relatedToPending === true });
     const before = await pendingRow();
     if (before) {
-      const rel = relation(before);
+      // M7.5.67: o horário pedido é o que a equipe já combinou no chat e só falta registrar: não há o que decidir
+      const own = metaOf(before.options);
+      if (own?.registers?.confirmed && own.subject === subject && (meta.asked_time === null || meta.asked_time === own.asked_time)) return await note(null, "ja_concedido"), { opened: false, code: "already_authorized" };
+      // perguntar se um texto programado valia não responde ao hóspede: o pedido dele abre o cartão próprio
+      const rel = own?.registers && !own.registers.confirmed && own.subject === subject ? "changed" : relation(before);
       if (rel === "other") return await note(null, "decisao_ja_aberta"), { opened: false, code: "pending_other" };
       const expired = rel === "changed" ? ((await db.rpc("guest_ai_decision_expire", { p_decision_id: before.id })).data as { result?: string } | null)?.result === "expired" : false;
       // sem mudança, ou a equipe tocou neste instante: vale o que já está lá
@@ -592,7 +596,7 @@ export interface DecideDeps {
   alert?: DecisionAlert;
 }
 
-async function setLateCheckout(
+export async function setLateCheckout(
   db: DecisionDb,
   p: { propertyId: string; reservationId: string; actor: string; time: string },
 ): Promise<"ok" | "late_checkout_rejected" | "not_authorized" | "action_failed"> {
@@ -754,6 +758,9 @@ export async function decideHumanDecision(
 ): Promise<DecideResult> {
   try {
     const db = deps.db ?? (await adminDb());
+    // M7.5.67: registrar um horário que a equipe já combinou no chat não é pedido do hóspede; nada vai a ele
+    const registered = await (await import("@/lib/staff-agreement-card.server")).decideAgreementCard(input, { db, nowMs: (deps.now ?? (() => new Date()))().getTime() });
+    if (registered) return registered;
     // 0) CONFERE ANTES DE ENVIAR (25/11/2026): se a equipe já respondeu ao hóspede sobre este pedido depois que ele
     //    foi feito (painel ou direto no Airbnb), a decisão vira "respondida pela equipe" e NADA vai ao hóspede.
     const answered = await teamAlreadyAnswered(db, input.decisionId, deps.topic);

@@ -48,6 +48,8 @@ export interface DecisionMeta {
   asked_time: string | null;
   /** Preparo do imóvel no momento do pedido. */
   situation: string | null;
+  /** M7.5.67: cartão que só registra um horário já combinado no chat: a fala de origem e o estado do card quando ele abriu. `confirmed`: a IA já confirma o horário; falso quando a fala pode ser programada. */
+  registers?: { message_id: string; card_version: string; confirmed: boolean };
 }
 
 const isTimeSubject = (s: TeamSubject): s is "entry_time" | "exit_time" => s === "entry_time" || s === "exit_time";

@@ -28,6 +28,7 @@
  */
 import { grantedTime, metaOf } from "@/lib/team-decision";
 import type { DecisionOption } from "@/lib/guest-ai-decision";
+import { confirmable, type StaffAgreement, type StaffAgreements } from "@/lib/staff-agreement";
 import { isNoShowStatus, isCheckoutConfirmedStatus, normalizeReservationStatus } from "./status";
 import { isValidIanaTimezone, parseHm, parseInstant, parseIsoDate, wallClockStatus, wallClockToInstant } from "./wall-clock";
 
@@ -59,11 +60,13 @@ export const STAY_AUTH_DENIALS = [
   "history_inconsistent",
   "revoked_after_approval",
   "expired",
+  // M7.5.67: a equipe voltou atrás no chat depois de conceder.
+  "refused_in_chat",
 ] as const;
 export type StayAuthDenial = (typeof STAY_AUTH_DENIALS)[number];
 
 export type StayAuthorization =
-  | { status: "authorized"; date: string; time: string; approvedAt: string; source: "guest_arrival_status.late_checkout" | "guest_ai_human_decisions.entry_time" }
+  | { status: "authorized"; date: string; time: string; approvedAt: string; source: "guest_arrival_status.late_checkout" | "guest_ai_human_decisions.entry_time" | "staff_message" }
   | { status: "not_authorized"; reason: StayAuthDenial };
 
 export interface StayAuthorizations {
@@ -111,6 +114,8 @@ export interface StayAuthorizationInput {
   history?: { lookup: "ok" | "failed"; events: ReadonlyArray<{ card_id: string | null; action: string | null; created_at: string | null }> };
   /** M7.5.54: decisões tomadas pela equipe sobre a entrada NESTA conversa. Ausente ou `"failed"` ⇒ nada autorizado. */
   entryDecisions?: { lookup: "ok" | "failed"; rows: readonly EntryDecisionRow[] };
+  /** M7.5.67: o que a equipe combinou no chat, já conferido. Ausente ⇒ desligado ou sem leitura: valem só os registros. */
+  agreements?: StaffAgreements;
   now: string;
 }
 export interface EntryDecisionRow {
@@ -240,6 +245,27 @@ function verifyEarlyCheckin(i: StayAuthorizationInput): StayAuthorization {
 }
 const d8601 = (d: Date) => d.toISOString();
 
+/**
+ * M7.5.67: a fala mais recente da equipe diante do registro formal. A concessão conferida vale para CONFIRMAR o horário (não
+ * grava card nem libera credencial); a recusa posterior desfaz; o resto não muda o que já está registrado.
+ */
+function withAgreement(i: StayAuthorizationInput, formal: StayAuthorization, a: StaffAgreement | null | undefined, day: string | null | undefined): StayAuthorization {
+  if (!a || preconditions(i) || !isValidIanaTimezone(i.property?.timezone)) return formal;
+  const now = parseInstant(i.now);
+  const said = parseInstant(a.messageAt);
+  if (!now || !said || said > now || (formal.status === "authorized" && parseInstant(formal.approvedAt)! >= said)) return formal;
+  if (a.verdict === "refused") return formal.status === "authorized" ? deny("refused_in_chat") : formal;
+  if (!confirmable(a) || !day) return formal;
+  if (a.subject === "exit_time") {
+    // o card foi desfeito depois da fala: vale o que a pessoa registrou
+    if (i.history && i.history.lookup !== "ok") return formal;
+    if (i.history?.events.some((e) => /\.late_checkout\.revoke$/.test(String(e.action)) && !(parseInstant(e.created_at)! < said))) return formal;
+    const at = wallClockToInstant(day, a.time, i.property.timezone, "earlier");
+    if (!at || at < now) return deny("expired");
+  }
+  return { status: "authorized", date: day, time: a.time, approvedAt: d8601(said), source: "staff_message" };
+}
+
 export function evaluateStayAuthorizations(i: StayAuthorizationInput): StayAuthorizations {
   const pre = preconditions(i);
   const cards = i && Array.isArray(i.cards) ? i.cards : [];
@@ -248,8 +274,8 @@ export function evaluateStayAuthorizations(i: StayAuthorizationInput): StayAutho
     cards.some((c) => c && c.kind === "checkin" && c.property_id === i.turn.propertyId && filled(c.credentials_released_at) && filled(c.credentials_released_by));
   return {
     version: STAY_AUTHORIZATION_VERSION,
-    earlyCheckin: verifyEarlyCheckin(i),
-    lateCheckout: verifyLateCheckout(i),
+    earlyCheckin: withAgreement(i, verifyEarlyCheckin(i), i?.agreements?.entry_time, i?.reservation?.checkin_date),
+    lateCheckout: withAgreement(i, verifyLateCheckout(i), i?.agreements?.exit_time, i?.reservation?.checkout_date),
     credentialManualRelease: released ? "released" : "not_released",
   };
 }
@@ -269,6 +295,7 @@ export function classifyStayAuthorizationSource(a: StayAuthorization): StaySourc
   switch (a.reason) {
     case "conflicting":
     case "revoked_after_approval":
+    case "refused_in_chat":
     case "history_inconsistent":
     case "reservation_mismatch":
     case "property_mismatch":

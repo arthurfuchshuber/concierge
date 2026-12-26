@@ -306,11 +306,13 @@ type Operational = NonNullable<ComposeInput["operational"]>;
 /** Autorização de horário como fato para o modelo: só o que o sistema verificou. */
 function stayFact(kind: "early" | "late", op: Operational | null): Record<string, unknown> {
   const s = op?.stayAuthorizations;
+  // M7.5.67: combinado na conversa é uma coisa, registrado na operação é outra
+  const inChat = { fonte: "combinado_pela_equipe_na_conversa", observacao: "confirme_o_horario_sem_dizer_que_o_registro_ou_a_limpeza_mudou" };
   if (!s) return { status: "nao_informado", tratamento: "sem_autorizacao_para_prometer" };
   if (kind === "early") {
     const e = s.earlyCheckin;
     if (e.status === "authorized")
-      return { status: "autorizada_pela_equipe", data: e.date, horario: e.time, fonte: "registro_formal_da_equipe", observacao: "horario_autorizado_nao_libera_credenciais" };
+      return { status: "autorizada_pela_equipe", data: e.date, horario: e.time, ...(e.source === "staff_message" ? { ...inChat, credenciais: "horario_autorizado_nao_libera_credenciais" } : { fonte: "registro_formal_da_equipe", observacao: "horario_autorizado_nao_libera_credenciais" }) };
     return {
       status: "nao_autorizada",
       motivo: e.reason,
@@ -319,7 +321,7 @@ function stayFact(kind: "early" | "late", op: Operational | null): Record<string
     };
   }
   const l = s.lateCheckout;
-  if (l.status === "authorized") return { status: "autorizada_formalmente", data: l.date, horario: l.time, fonte: "registro_formal_da_equipe" };
+  if (l.status === "authorized") return { status: "autorizada_formalmente", data: l.date, horario: l.time, ...(l.source === "staff_message" ? inChat : { fonte: "registro_formal_da_equipe" }) };
   return { status: "nao_autorizada", motivo: l.reason, tratamento: "sem_autorizacao_para_prometer" };
 }
 

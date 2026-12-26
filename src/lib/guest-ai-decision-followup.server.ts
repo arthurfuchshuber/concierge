@@ -110,7 +110,9 @@ async function followUp(db: DecisionDb, d: HumanDecisionRow, deps: FollowUpDeps,
   const v = await cardValidity(db, { meta, createdAt: d.created_at, conversationReservationId: conv.reservation_id ?? null, property: prop, nowMs });
   if (!v.valid) return await expire();
 
-  const done = new Set((["remind_1", "remind_2", "return"] as const).filter(did));
+  // cartão de registro do que já foi combinado (M7.5.67): o hóspede não espera nada, só a equipe é lembrada
+  const registers = !!meta.registers;
+  const done = new Set((["remind_1", "remind_2", "return"] as const).filter((s) => did(s) || (registers && s === "return")));
   const reminders = (["remind_1", "remind_2", "remind_daily"] as const).filter(did).map((s) => at.get(idOf(s))!);
   const next = nextFollowUp({ openedAtMs: Date.parse(d.created_at), nowMs, timing: v.timing, timezone, done, lastReminderMs: reminders.length ? Math.max(...reminders) : null });
   if (next === null) return;
@@ -119,7 +121,7 @@ async function followUp(db: DecisionDb, d: HumanDecisionRow, deps: FollowUpDeps,
   // Conversa com uma pessoa (ou na fila dela) tem dono, e o vigia já cobra a resposta: aqui só a que segue com a IA
   const { autonomousEnabled, autonomousPropertyAllowed } = await import("@/lib/guest-ai/slot.server");
   const withAi = (c: typeof conv) => c?.status === "ai" && !isPausedNow(c, nowMs) && autonomousEnabled(deps.env) && autonomousPropertyAllowed(d.property_id, deps.env);
-  if (!withAi(conv)) {
+  if (!registers && !withAi(conv)) {
     if (nowMs >= v.timing.validUntilMs) await expire();
     return;
   }

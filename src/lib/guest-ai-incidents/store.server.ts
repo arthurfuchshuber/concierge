@@ -2,6 +2,8 @@
  * CHAMADO DE OCORRÊNCIA — acesso ao banco (15/11/2026). Tudo pelo cliente `GuestAiDb` (service_role no servidor).
  * Leituras falham em silêncio (lista vazia): a ausência da tabela nunca derruba a IA.
  */
+import type { DecisionOption } from "@/lib/guest-ai-decision";
+import { metaOf } from "@/lib/team-decision";
 import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import { TEAM_RELAY_SAID_CODE, TEAM_TOPIC_ACK_CODE, teamTopicAckCode } from "@/lib/guest-ai/policy/team-topic";
 import {
@@ -288,13 +290,14 @@ export async function loadDecisionCases(
   try {
     const { data, error } = await db
       .from("guest_ai_human_decisions")
-      .select("id, kind, status, decided_option_id, decided_at, conversation_id, trigger_message_id")
+      .select("id, kind, status, decided_option_id, decided_at, conversation_id, trigger_message_id, options")
       .in("conversation_id", [...conversationIds])
       .in("status", ["pending", "decided"])
       .order("created_at", { ascending: false })
       .limit(40);
     if (error || !Array.isArray(data)) throw new Error("read_failed");
-    const rows = data as Array<Record<string, unknown>>;
+    // registrar o que a equipe já combinou (M7.5.67) não é assunto em aberto com o hóspede
+    const rows = (data as Array<Record<string, unknown>>).filter((r) => !metaOf(r["options"] as DecisionOption[] | null)?.registers);
     const pending = rows.filter((r) => r["status"] === "pending");
     const at = (r: Record<string, unknown>) => Date.parse(String(r["decided_at"] ?? ""));
     const decided = rows.filter((r) => r["status"] === "decided" && Number.isFinite(at(r)));
