@@ -295,10 +295,10 @@ function parseDeferredMaintenance(v: unknown): DeferredMaintenanceSignal | null 
 
 /**
  * v8: `credentialDecision`. Só FORMA: chaves exatas, `status` do enum, itens do tipo certo, `extra` com id do padrão do
- * catálogo, `includeAccessInstructions` booleano. Itens repetidos são deduplicados (ordem preservada). A coerência
+ * catálogo. Itens repetidos são deduplicados (ordem preservada). A coerência
  * (deliver sem itens, ask/none com itens, item que não existe) é da AUTORIDADE, nunca do parser. `null` = inválido.
  */
-const CREDENTIAL_DECISION_KEYS = ["status", "items", "includeAccessInstructions"] as const;
+const CREDENTIAL_DECISION_KEYS = ["status", "items"] as const;
 function parseCredentialDecision(v: unknown): CredentialDecision | null {
   if (!isObj(v)) return null;
   // opcional e nunca motivo de recusa: ausente ou malformado ⇒ nenhum trecho declarado
@@ -312,7 +312,6 @@ function parseCredentialDecision(v: unknown): CredentialDecision | null {
   if (!inEnum(status, CREDENTIAL_DECISION_STATUSES)) return null;
   const items = v["items"];
   if (!Array.isArray(items) || items.length > CREDENTIAL_DECISION_LIMITS.maxItems) return null;
-  if (typeof v["includeAccessInstructions"] !== "boolean") return null;
   const out: CredentialItem[] = [];
   const seen = new Set<string>();
   for (const it of items) {
@@ -336,7 +335,6 @@ function parseCredentialDecision(v: unknown): CredentialDecision | null {
   return {
     status,
     items: out,
-    includeAccessInstructions: v["includeAccessInstructions"],
     ...(parts?.length ? { independentParts: parts } : {}),
   };
 }
@@ -626,12 +624,12 @@ Listas com no máximo ${DECISION_LIMITS.listMaxItems} itens.`;
  */
 export const DECISION_FORMAT_SPEC_V8 = DECISION_FORMAT_SPEC.replace(
   / \(com "would_deliver", escreva [^)]*\),\n "commitments"/,
-  ` (coerente com credentialDecision: "would_deliver" se e somente se credentialDecision.status for "deliver"; nesse caso escreva, no ponto exato da frase, um espaço para cada item declarado: [[valor:wifi]], [[valor:lock]], [[valor:gate]], [[valor:pin]] ou [[valor:extra:id do catálogo]], e [[valor:acesso]] se includeAccessInstructions for true; cada espaço uma única vez; nunca escreva códigos ou senhas),
+  ` (coerente com credentialDecision: "would_deliver" se e somente se credentialDecision.status for "deliver"; nesse caso escreva, no ponto exato da frase, um espaço para cada item declarado: [[valor:wifi]], [[valor:lock]], [[valor:gate]], [[valor:pin]] ou [[valor:extra:id do catálogo]]; cada espaço uma única vez; nunca escreva códigos ou senhas),
  "commitments"`,
 ).replace(
   /\}\nListas com no máximo/,
   `,
- "credentialDecision": {"status": ${q(CREDENTIAL_DECISION_STATUSES)}, "items": [{"type": "wifi"|"lock"|"gate"|"pin"} ou {"type": "extra", "id": id do catalogo_de_credenciais}] (até ${CREDENTIAL_DECISION_LIMITS.maxItems}, só itens que o catálogo lista; vazio quando status não for "deliver"), "includeAccessInstructions": boolean (true só se o hóspede precisa do procedimento de acesso agora), "independentParts": [trechos copiados literalmente de "reply", em frases inteiras e na ordem, que continuam verdadeiros e úteis se o sistema não conseguir entregar os itens; sem espaço [[valor:...]] e sem anunciar a entrega] (até ${CREDENTIAL_DECISION_LIMITS.maxIndependentParts}; vazio quando nada se sustenta sozinho ou status não for "deliver")}
+ "credentialDecision": {"status": ${q(CREDENTIAL_DECISION_STATUSES)}, "items": [{"type": "wifi"|"lock"|"gate"|"pin"} ou {"type": "extra", "id": id do catalogo_de_credenciais}] (até ${CREDENTIAL_DECISION_LIMITS.maxItems}, só itens que o catálogo lista; vazio quando status não for "deliver"), "independentParts": [trechos copiados literalmente de "reply", em frases inteiras e na ordem, que continuam verdadeiros e úteis se o sistema não conseguir entregar os itens; sem espaço [[valor:...]] e sem anunciar a entrega] (até ${CREDENTIAL_DECISION_LIMITS.maxIndependentParts}; vazio quando nada se sustenta sozinho ou status não for "deliver")}
 Listas com no máximo`,
 );
 

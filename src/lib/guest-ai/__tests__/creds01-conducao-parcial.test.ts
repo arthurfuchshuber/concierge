@@ -58,7 +58,6 @@ describe("prova estrutural dos trechos", () => {
 const deliver = (independentParts?: unknown) => ({
   status: "deliver",
   items: [{ type: "lock" }],
-  includeAccessInstructions: false,
   ...(independentParts === undefined ? {} : { independentParts }),
 });
 

@@ -125,7 +125,6 @@ describe("o que faltou na entrega", () => {
   const deliver = (over: Partial<CredentialDecision> = {}): CredentialDecision => ({
     status: "deliver",
     items: [{ type: "lock" }],
-    includeAccessInstructions: false,
     ...over,
   });
   it("marcador único: pede o que a frase nomeia, como na entrega", () => {
@@ -151,12 +150,11 @@ describe("o que faltou na entrega", () => {
   it("decisão estruturada: exatamente os itens declarados", () => {
     const decision = deliver({
       items: [{ type: "lock" }, { type: "extra", id: "x0000aa" }],
-      includeAccessInstructions: true,
     });
     expect(
       credentialPendingOf({ text: "", credentials: creds({ gateCode: "2" }), decision }),
     ).toEqual({
-      requested: ["lock", "extra:x0000aa", "instructions"],
+      requested: ["lock", "extra:x0000aa"],
       present: ["gate", "access"],
     });
   });
@@ -254,8 +252,7 @@ describe("o turno entrega o fato ao canal", () => {
         credentialCatalogOk: true,
         credentialDecision: {
           status: "deliver",
-          items: [{ type: "lock" }],
-          includeAccessInstructions: false,
+          items: [{ type: "lock" }]
         },
       },
     );
@@ -684,8 +681,7 @@ describe("retomada", () => {
     expect(types("Bom dia!", { gateCode: "1" })).toEqual([]);
     const deliver = (items: CredentialDecision["items"]): CredentialDecision => ({
       status: "deliver",
-      items,
-      includeAccessInstructions: false,
+      items
     });
     expect(types("", { lockCode: "1" }, deliver([{ type: "lock" }]))).toEqual(["lock", "access"]);
     expect(types("", {}, deliver([{ type: "wifi" }]))).toEqual(["wifi"]);

@@ -653,7 +653,11 @@ function buildContextData(
   // UX-8 v2: catálogo de credenciais (só tipos e rótulos saneados, NUNCA valores), só com a chave ligada.
   const catalog = g.credentialCatalog ?? null;
   if (catalog) {
-    const f = catalogFact(catalog) as { extras?: Array<{ id: string; rotulo: string }> };
+    const f = catalogFact(catalog, ctx.credentialPolicy.decision === "allow" ? g.access?.releasedLabels?.names : undefined) as {
+      extras?: Array<{ id: string; rotulo: string }>;
+      nomes?: Record<string, string>;
+    };
+    if (f.nomes) f.nomes = Object.fromEntries(Object.entries(f.nomes).map(([k, v]) => [k, guarded(v, "credential_label")]));
     if (Array.isArray(f.extras)) f.extras = f.extras.map((e) => ({ id: e.id, rotulo: guarded(e.rotulo, "credential_catalog") }));
     facts.push({ id: "ctx:catalogo_de_credenciais", valor: f, origem: "cadastro_do_imovel_sem_valores" });
   }

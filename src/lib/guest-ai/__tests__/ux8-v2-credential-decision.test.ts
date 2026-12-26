@@ -33,10 +33,9 @@ const CREDS = {
   extras: [{ label: "Cofre da chave", value: SAFE }],
 };
 const SAFE_ID = extraIdFor("Cofre da chave");
-const dec = (status: CredentialDecision["status"], items: CredentialDecision["items"] = [], includeAccessInstructions = false): CredentialDecision => ({
+const dec = (status: CredentialDecision["status"], items: CredentialDecision["items"] = []): CredentialDecision => ({
   status,
   items,
-  includeAccessInstructions,
 });
 const ALL = [LOCK, GATE, PIN, WIFI, SAFE, "Procedimento sintético"];
 const leaked = (t: string) => ALL.filter((v) => t.includes(v));
@@ -46,12 +45,10 @@ describe("A · autoridade determinística (o código só autoriza)", () => {
     const a = authorizeCredentialDecision(dec("deliver", [{ type: "wifi" }]), CREDS);
     expect(a.items.map((i) => i.value)).toEqual([WIFI]);
     expect(a.delivered).toBe(true);
-    expect(a.instructions).toBeNull();
   });
-  it("A02 a IA entende a necessidade (chegada): porta e instruções, sem Wi-Fi nem portão", () => {
-    const a = authorizeCredentialDecision(dec("deliver", [{ type: "lock" }], true), CREDS);
+  it("A02 a IA entende a necessidade (chegada): só a porta, sem Wi-Fi nem portão", () => {
+    const a = authorizeCredentialDecision(dec("deliver", [{ type: "lock" }]), CREDS);
     expect(a.items.map((i) => i.value)).toEqual([LOCK]);
-    expect(a.instructions).toContain("Procedimento");
   });
   it("A03 ask e none nunca entregam, nem com itens (inconsistência)", () => {
     for (const s of ["ask", "none"] as const) {
@@ -87,12 +84,9 @@ describe("A · autoridade determinística (o código só autoriza)", () => {
   it("A09 sem credenciais (D9 negou ou leitura falhou) nada sai", () => {
     expect(authorizeCredentialDecision(dec("deliver", [{ type: "lock" }]), null).delivered).toBe(false);
   });
-  it("A10 instruções não saem sozinhas nem implicam códigos", () => {
-    const a = authorizeCredentialDecision(dec("deliver", [{ type: "wifi" }], true), CREDS);
-    expect(a.instructions).not.toBeNull();
-    expect(a.items.map((i) => i.value)).toEqual([WIFI]);
-    const b = authorizeCredentialDecision(dec("deliver", [{ type: "wifi" }], false), CREDS);
-    expect(b.instructions).toBeNull();
+  it("A10 o procedimento cadastrado nunca sai pela entrega: quem o conta é a IA", () => {
+    const a = authorizeCredentialDecision(dec("deliver", [{ type: "lock" }]), CREDS);
+    expect(JSON.stringify(a)).not.toContain("Procedimento");
   });
   it("A11 itens duplicados entregam uma vez só", () => {
     const a = authorizeCredentialDecision(dec("deliver", [{ type: "wifi" }, { type: "wifi" }]), CREDS);
@@ -136,7 +130,7 @@ describe("A3 · colisão real de id entre chaves DISTINTAS (24 bits)", () => {
 describe("B · parser do contrato v8", () => {
   const ok = (cd: unknown) => parseDecisionText(JSON.stringify({ ...v6({ credentialIntent: "would_deliver", reply: `Segue: ${CREDENTIAL_MARKER}` }), credentialDecision: cd }), { expectVersion: 8 });
   it("B01 forma válida", () => {
-    const r = ok({ status: "deliver", items: [{ type: "wifi" }], includeAccessInstructions: false });
+    const r = ok({ status: "deliver", items: [{ type: "wifi" }] });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.decision.credentialDecision?.items).toEqual([{ type: "wifi" }]);
   });
@@ -146,13 +140,12 @@ describe("B · parser do contrato v8", () => {
   });
   it("B03 formas inválidas são recusadas", () => {
     for (const bad of [
-      { status: "maybe", items: [], includeAccessInstructions: false },
-      { status: "deliver", items: [{ type: "elevator" }], includeAccessInstructions: false },
-      { status: "deliver", items: [{ type: "extra", id: "senha do cofre" }], includeAccessInstructions: false },
-      { status: "deliver", items: [{ type: "wifi" }], includeAccessInstructions: "yes" },
-      { status: "deliver", items: [{ type: "wifi" }] },
-      { status: "deliver", items: [{ type: "wifi", value: "x" }], includeAccessInstructions: false },
-      { status: "deliver", items: Array.from({ length: 9 }, () => ({ type: "wifi" })), includeAccessInstructions: false },
+      { status: "maybe", items: [] },
+      { status: "deliver", items: [{ type: "elevator" }] },
+      { status: "deliver", items: [{ type: "extra", id: "senha do cofre" }] },
+      { status: "deliver", items: [{ type: "wifi" }], includeAccessInstructions: true },
+      { status: "deliver", items: [{ type: "wifi", value: "x" }] },
+      { status: "deliver", items: Array.from({ length: 9 }, () => ({ type: "wifi" })) },
       "deliver",
       null,
     ])
@@ -180,8 +173,8 @@ describe("C · entrega por canal (sem seleção por palavra)", () => {
       expect(r.credentialsDelivered).toBe(true);
     });
     it(`C02 ${surface}: pedido de acesso físico entrega só o que a decisão lista`, () => {
-      const r = send("Portão [[valor:gate]], porta [[valor:lock]].\n\n[[valor:acesso]]", dec("deliver", [{ type: "lock" }, { type: "gate" }], true));
-      expect(leaked(r.text)).toEqual([LOCK, GATE, "Procedimento sintético"]);
+      const r = send("Portão [[valor:gate]], porta [[valor:lock]].", dec("deliver", [{ type: "lock" }, { type: "gate" }]));
+      expect(leaked(r.text)).toEqual([LOCK, GATE]);
     });
     it(`C03 ${surface}: sem decisão deliver nada sai e o espaço some`, () => {
       for (const d of [null, dec("ask"), dec("none"), dec("deliver")]) {
@@ -291,6 +284,11 @@ describe("F · catálogo: a IA vê tipos e rótulos, nunca valores", () => {
     expect(f.tipos).toEqual(["wifi", "lock"]);
     expect(leaked(JSON.stringify(f))).toEqual([]);
   });
+  it("F06 o nome de cada entrada só aparece quando o turno tem a liberação e a credencial existe", () => {
+    const c = { status: "ok" as const, kinds: { wifi: true, lock: true, gate: false, pin: false, accessInstructions: false }, extras: [] };
+    expect(catalogFact(c, { lock: "Cadeado do cofre", gate: "Portão" }).nomes).toEqual({ lock: "Cadeado do cofre" });
+    expect(catalogFact(c)).not.toHaveProperty("nomes");
+  });
   it("F03 catálogo indisponível = nada a declarar", () => {
     const f = catalogFact(unavailableCatalog()) as { tipos: string[]; aviso: string };
     expect(f.tipos).toEqual([]);
@@ -302,6 +300,10 @@ describe("F · catálogo: a IA vê tipos e rótulos, nunca valores", () => {
     expect(on).toContain("credentialDecision");
     expect(on).toContain("Credenciais: o que o hóspede precisa agora");
     expect(on).not.toContain("escreva [[CREDENCIAIS]] uma única vez onde eles entrariam");
+    // uma forma só de entregar por contrato, e o procedimento é contado pela IA
+    expect(on).not.toContain(CREDENTIAL_MARKER);
+    expect(on).not.toMatch(/valor:acesso|procedimento_de_acesso|includeAccessInstructions/);
+    expect(on).toContain("ctx:instrucao_de_entrada");
     expect(off).not.toContain("credentialDecision");
     expect(off).toContain("escreva [[CREDENCIAIS]] uma única vez");
     expect(leaked(on)).toEqual([]);

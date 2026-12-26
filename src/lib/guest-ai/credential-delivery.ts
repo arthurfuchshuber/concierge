@@ -191,14 +191,13 @@ export function applyCredentials(
 ): CredentialDelivery {
   if (!hasCredentialMarker(text)) return { text, delivered: false, fallback: false };
   const canonical = text.replace(MARKER_ANY, CREDENTIAL_MARKER);
-  return applyEntries(canonical, credentialEntries(creds, { reply: canonical, guestText: ctx.guestText }), alreadyBold(canonical) ? undefined : ctx.surface);
+  return applyEntries(canonical, credentialEntries(creds, { reply: canonical, guestText: ctx.guestText }), insideBold(canonical, canonical.indexOf(CREDENTIAL_MARKER), CREDENTIAL_MARKER.length) ? undefined : ctx.surface);
 }
 
-/** A IA já pôs o marcador entre asteriscos, na mesma linha? Então o valor não ganha destaque de novo. */
-function alreadyBold(text: string): boolean {
-  const at = text.indexOf(CREDENTIAL_MARKER);
+/** A IA já pôs o lugar do valor entre asteriscos, na mesma linha? Então o valor não ganha destaque de novo. */
+export function insideBold(text: string, at: number, length: number): boolean {
   const head = text.slice(text.lastIndexOf("\n", at) + 1, at);
-  const tail = text.slice(at + CREDENTIAL_MARKER.length).split("\n")[0]!;
+  const tail = text.slice(at + length).split("\n")[0]!;
   return (head.match(/\*+/g) ?? []).length % 2 === 1 && tail.includes("*");
 }
 

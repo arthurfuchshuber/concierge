@@ -758,10 +758,11 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 - LEITURA DESLIGADA (`PROBLEM_CASES_READ = false`) até existir a tela "Concluir Chamado": sem ela ninguém veria nem encerraria o que a IA deixou de conduzir. Ligar só junto da tela.
 
 ## Credencial dentro da frase: espaços tipados (UX-5, 25/12/2026 — só com `GUEST_AI_CREDENTIAL_DECISION` ligada)
-- No contrato v8 a IA escreve a frase inteira e põe um espaço por item no ponto exato: `[[valor:wifi|lock|gate|pin]]`, `[[valor:extra:<id do catálogo>]]` e `[[valor:acesso]]` (procedimento). `[[CREDENCIAIS]]` não vale na v8. O código coloca só o valor, com o destaque do canal: nunca rótulo, lista ou frase.
+- No contrato v8 a IA escreve a frase inteira e põe um espaço por item no ponto exato: `[[valor:wifi|lock|gate|pin]]` e `[[valor:extra:<id do catálogo>]]`. `[[CREDENCIAIS]]` não vale na v8. O código coloca só o valor, com o destaque do canal: nunca rótulo, lista ou frase.
 - `credential-slots.ts` confere só ESTRUTURA: espaço e item um a um, nenhum valor oculto no texto, valor existente e autorizado. Não julga relevância, tom, tamanho nem estilo, e não exige item que a IA não escolheu. Não acrescentar aqui regra por palavra.
 - Não fechou: o validador devolve à IA para corrigir (`credential_decision_inconsistent`); se ainda assim chegar à saída, nada é enviado e a equipe é avisada (caminho de sempre). Nunca se entrega parte.
 - Os valores entram por ÚLTIMO, depois de todo o tratamento do texto: nada relê nem altera uma senha.
+- O procedimento cadastrado não é item nem espaço (M7.5.63, 26/12/2026): nos dois caminhos ele chega sem senha em `ctx:instrucao_de_entrada`, e a IA conta só a etapa atual. `nomes` no catálogo é como o imóvel chama a porta e o portão; vem só com a D9 liberada.
 - Chave desligada: caminho atual sem mudança. Ligar é decisão do titular.
 
 ## Atalhos do guia na resposta (UX-7, 25/12/2026 — só no chat do guia e com `GUEST_AI_GUIDE_SECTIONS` ligada)
