@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T23:27:36.316Z";
+export const GENERATED_AT = "2026-12-26T23:45:41.177Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4171,6 +4171,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/generate.server.ts",
     "audience": [],
     "content_hash": "de108e268240036cb96193f8be5b52b8"
+  },
+  {
+    "doc_key": "rule:GUEST_NOTICE",
+    "kind": "rule",
+    "title": "Regra — GUEST_NOTICE",
+    "content": "Recado ao próprio hóspede: ou ele é dito (\"te avisamos\", \"avisamos você\") e o resto é livre, ou ninguém é dito e depois do\nverbo a oração acaba ou diz por onde e quando. Um nome ali é outro destinatário.",
+    "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
+    "audience": [],
+    "content_hash": "6be0f355b77f9ef30df099f70aafd447"
   },
   {
     "doc_key": "rule:GUEST_PROFILE_ANCHOR_COLUMNS",
@@ -11907,10 +11916,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-decision-followup.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-ai-decision-followup.server.ts",
-    "content": "M7.5.54 — ACOMPANHAMENTO DAS DECISÕES PENDENTES (26/12/2026). A pergunta foi à equipe com botões e a conversa segue com a\nIA; enquanto ninguém toca:\n - a equipe é lembrada aos 10 e aos 30 min (`remind_1`, `remind_2`) e, nos dias seguintes, uma vez por manhã\n (`remind_daily`, com id de evento por dia); horário a mais de 12 h não a acorda entre 22h e 8h;\n - o hóspede recebe UM retorno, no momento de `returnTiming` (`return`), sem que o cartão deixe de valer: o toque depois\n dele ainda responde;\n - o cartão expira quando a reserva muda ou o prazo do assunto passa.\nCada etapa é reservada no banco por um evento de id fixo antes de acontecer: duas execuções nunca repetem o ato. Etapa\nreservada que não se completa fica no rastro e vai à equipe. Roda no cron do vigia (a cada 5 min). Nunca lança.",
+    "content": "M7.5.54 — ACOMPANHAMENTO DAS DECISÕES PENDENTES (26/12/2026). A pergunta foi à equipe com botões e a conversa segue com a\nIA; enquanto ninguém toca:\n - a equipe é lembrada aos 10 e aos 30 min (`remind_1`, `remind_2`) e, nos dias seguintes, uma vez por manhã\n (`remind_daily`, com id de evento por dia); horário a mais de 12 h não a acorda entre 22h e 8h;\n - o hóspede recebe UM retorno, no momento de `returnTiming` (`return`; nunca na entrada antecipada), sem que o cartão deixe de valer: o toque depois\n dele ainda responde;\n - o cartão expira quando a reserva muda ou o prazo do assunto passa.\nCada etapa é reservada no banco por um evento de id fixo antes de acontecer: duas execuções nunca repetem o ato. Etapa\nreservada que não se completa fica no rastro e vai à equipe. Roda no cron do vigia (a cada 5 min). Nunca lança.",
     "source_path": "src/lib/guest-ai-decision-followup.server.ts",
     "audience": [],
-    "content_hash": "92cbd51c0ea9a94838ab83fc52b1e2c0"
+    "content_hash": "b29fbf58a7dd477f3b270bd75695a78b"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-decision-reply.server.ts:0",
@@ -13272,7 +13281,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:34099",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:34580",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
