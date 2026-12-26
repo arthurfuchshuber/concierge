@@ -1235,7 +1235,7 @@ describe("financeiro do proprietário", () => {
 
 // ============================== 17/12/2026: tudo que a conta permite (documentos, contratos, cadastros, atendimento, acessos) ==============================
 import { apiAccessFieldDef, apiAccessFields } from "../property-fields";
-import { contractById, readAccessFields, readContracts, readConversations, readDocumentFile, readDocuments, readMessages, readStakeholders } from "../read-account.server";
+import { contractById, readAccessFields, readContracts, readConversations, readDocumentFile, readDocuments, readMessages, readStakeholders, stakeholderById } from "../read-account.server";
 import { removeDocument, saveStakeholderViaKey, sendConversationMessage, stakeholderPatchOf, syncContracts, updateAccessField, uploadDocument } from "../write-account.server";
 
 describe("tudo que a conta permite: documentos, contratos, cadastros, atendimento e acessos", () => {
@@ -1260,6 +1260,7 @@ describe("tudo que a conta permite: documentos, contratos, cadastros, atendiment
         { id: OWN_OTHER, account_owner_id: OTHER, name: "Alheio", status: "active" },
       ],
       service_providers: [{ id: "p-1", account_owner_id: OWNER, name: "Ana Limpezas", status: "active", categories: ["limpeza"], category: "limpeza" }],
+      property_providers: [{ id: "pp-1", account_owner_id: OWNER, property_id: P1, provider_id: "p-1" }],
       owner_loose_documents: [
         { id: DOC1, account_owner_id: OWNER, stakeholder_id: OWN1, name: "Contrato", size_bytes: 1200, created_at: "2026-12-01T10:00:00Z", storage_path: "x/y/z.pdf" },
         { id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2", account_owner_id: OWNER, stakeholder_id: OWN2, name: "Procuração", size_bytes: 800, created_at: "2026-12-02T10:00:00Z" },
@@ -1334,6 +1335,10 @@ describe("tudo que a conta permite: documentos, contratos, cadastros, atendiment
     expect((await readStakeholders(db, caller(["stakeholders:read"]), [P1, P2], "owner")).map((o) => o.name).sort()).toEqual(["Bruno Sá", "Carla Dias"]);
     expect((await readStakeholders(db, caller(["stakeholders:read"], [P1]), [P1], "owner")).map((o) => o.name)).toEqual(["Carla Dias"]);
     expect((await readStakeholders(db, caller(["stakeholders:read"]), [P1, P2], "provider"))[0]).toMatchObject({ name: "Ana Limpezas", categories: ["limpeza"] });
+    // Chave restrita a imóveis: só os prestadores vinculados a esses imóveis (p-1 está no P1, não no P2).
+    expect((await readStakeholders(db, caller(["stakeholders:read"], [P1]), [P1], "provider")).map((o) => o.name)).toEqual(["Ana Limpezas"]);
+    expect(await readStakeholders(db, caller(["stakeholders:read"], [P2]), [P2], "provider")).toEqual([]);
+    await expect(stakeholderById(db, caller(["stakeholders:read"], [P2]), [P2], "provider", "p-1")).rejects.toThrow("Cadastro não encontrado.");
     await saveStakeholderViaKey(db, caller(["stakeholders:write"]), [P1, P2], "owner", OWN1, { phone: "45999990000" });
     const [sent, ctx] = acct.saveStakeholder.mock.calls[0]!;
     expect(sent).toMatchObject({ kind: "owner", id: OWN1, accountOwnerId: OWNER, name: "Carla Dias", doc: "52998224725", email: "carla@x.com", phone: "45999990000", status: "paused" });
