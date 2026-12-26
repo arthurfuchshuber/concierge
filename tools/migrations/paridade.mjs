@@ -66,6 +66,16 @@ export function checkPostcondition(pc, snap) {
     const def = norm(f.definition);
     for (const frag of pc.definitionContains ?? []) if (!def.includes(norm(frag))) return { ok: false, motivo: `definição de ${pc.name} sem o trecho esperado` };
     for (const frag of pc.definitionNotContains ?? []) if (def.includes(norm(frag))) return { ok: false, motivo: `definição de ${pc.name} contém trecho proibido` };
+    // v2: corpo por md5 SEM normalizar (bodyMd5In = lista aceita); diferença só de formatação é classe própria, nunca "igual"
+    if (pc.bodyMd5In !== undefined) {
+      if (typeof f.body_md5 !== "string") return { ok: null, motivo: `md5 do corpo de ${pc.name} ausente na fotografia` };
+      if (!pc.bodyMd5In.includes(f.body_md5)) return { ok: false, motivo: `corpo de ${pc.name} diverge (md5)` };
+    }
+    for (const [campo, chave] of [["returnType", "return_type"], ["securityDefiner", "security_definer"], ["volatility", "volatility"]]) {
+      if (pc[campo] === undefined) continue;
+      if (f[chave] === undefined) return { ok: null, motivo: `${chave} de ${pc.name} ausente na fotografia` };
+      if (f[chave] !== pc[campo]) return { ok: false, motivo: `${chave} de ${pc.name} diverge` };
+    }
     if (pc.owner !== undefined && f.owner !== pc.owner) return { ok: false, motivo: `dono de ${pc.name} diverge` };
     if (pc.searchPath !== undefined && norm(f.search_path) !== norm(pc.searchPath)) return { ok: false, motivo: `search_path de ${pc.name} diverge` };
     for (const role of pc.executeDeniedTo ?? []) {
@@ -160,6 +170,18 @@ export function classify({ manifest, files, registered, snapshot }) {
   // registrada, mas fora do manifesto: não some do relatório
   for (const v of regSet) if (!vistos.has(v) && manifest.reportRegisteredOutsideManifest === true) out.push({ version: v, arquivo: fileByVersion.get(v) ?? null, registrada: true, estado: "inconclusivo", detalhe: "registrada e fora do manifesto" });
   return out;
+}
+
+/** Alerta (nunca bloqueio): arquivos de migration cuja versão não consta no manifesto (nem como migration). */
+export function migrationsSemEntradaNoManifesto({ manifest, files }) {
+  const noManifesto = new Set((manifest.migrations ?? []).map((e) => e.version));
+  const isentas = new Set(manifest.isentas ?? []);
+  const sem = [];
+  for (const f of files ?? []) {
+    const m = /^(\d+)_/.exec(f);
+    if (m && !noManifesto.has(m[1]) && !isentas.has(m[1])) sem.push(f);
+  }
+  return sem.sort();
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
