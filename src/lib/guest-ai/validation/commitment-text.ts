@@ -293,8 +293,24 @@ export function isConductBlock(code: string): code is ConductBlock {
   return CONDUCT_SET.has(code);
 }
 
+/**
+ * SUSPEITA DE PALAVRA (M7.5.53): a leitura não soube classificar a frase, ou leu como "ação concluída" algo que só
+ * descreve um estado. Pede UMA releitura; se a IA, avisada, mantém a frase, vale o que ela entendeu. Quem decide se a
+ * acusação cabe aqui é `TextCheck.wordOnly`, caso a caso: horário, entrega de senha, benefício, ação dita em 1ª pessoa e
+ * compromisso declarado sem autorização nunca entram.
+ */
+export const SUSPICION_BLOCKS = ["text_commitment_unclassifiable", "text_completion_without_evidence"] as const satisfies readonly TextBlock[];
+export type SuspicionBlock = (typeof SUSPICION_BLOCKS)[number];
+export function isSuspicionBlock(code: string): code is SuspicionBlock {
+  return (SUSPICION_BLOCKS as readonly string[]).includes(code);
+}
+/** Estados do mundo que a IA pode descrever sem ter executado nada ("a noite 28 já está ocupada"). */
+const DESCRIBED_STATES: ReadonlySet<CommitmentKind> = new Set<CommitmentKind>(["availability", "reservation_change", "resolution"]);
+
 export interface TextCheck {
   blocks: TextBlock[];
+  /** Dos `blocks`, os que são só suspeita de palavra (`SUSPICION_BLOCKS`), sem autoridade nem fato envolvido. */
+  wordOnly: SuspicionBlock[];
   detectedKinds: CommitmentKind[];
   undeclaredKinds: CommitmentKind[];
   language: TextAnalysis["language"];
@@ -430,12 +446,13 @@ export interface TextClaimDetail extends TextClaim {
 }
 
 /** Analisa o texto final da resposta. Pura e determinística. */
-export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAnalysis & { claims: TextClaimDetail[]; grantsWithoutOfficialTime: number; clauses: string[] } {
+export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAnalysis & { claims: TextClaimDetail[]; grantsWithoutOfficialTime: number; unclassifiableAuthority: number; clauses: string[] } {
   const text = strip(replaceValueSlots(String(reply ?? "").replaceAll("[[CREDENCIAIS]]", " "), " "));
   const lang = language(text);
   const hedgeRe = lang === "pt" || lang === "en" || lang === "es" ? HEDGES[lang] : MIXED_HEDGE;
   const claims: TextClaimDetail[] = [];
   let unclassifiable = 0;
+  let unclassifiableAuthority = 0;
   let grantsWithoutOfficialTime = 0;
   // Oração = trecho entre pontuações (vírgula inclusive): atenuadores valem só onde aparecem.
   const clauses = text.split(/[.!?;,\n]+|\s(?:mas|porem|but|pero)\s/).map((c) => c.trim()).filter(Boolean);
@@ -497,14 +514,17 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
       // Regra da plataforma descrita sem voz de compromisso (Frente 1, 01/12/2026, GOVERNANCE.md Pilar 3.7/4.5):
       // "o cancelamento sem custo vale até 10/12", "toque em Alterar ou cancelar" é informação. Só a oração com
       // 1ª pessoa, destinatário ("para você") ou futuro passivo ("será alterada") continua não classificável.
-      else if (action && (strong || kind === "reservation_change") && has(c, COMMITMENT_VOICE)) unclassifiable += 1;
+      else if (action && (strong || kind === "reservation_change") && has(c, COMMITMENT_VOICE)) {
+        unclassifiable += 1;
+        if (strong) unclassifiableAuthority += 1;
+      }
     }
     // 4) Execução concluída em 1ª pessoa sem objeto reconhecido ("já providenciei", "i've sent it").
     if (!objectHit && firstDone && action) found.add("action_completed");
 
     for (const kind of found) push(kind, done && !promise ? "completed" : "promise");
   });
-  return { version: TEXT_COMMITMENT_VERSION, language: lang, claims, unclassifiable, grantsWithoutOfficialTime, clauses };
+  return { version: TEXT_COMMITMENT_VERSION, language: lang, claims, unclassifiable, unclassifiableAuthority, grantsWithoutOfficialTime, clauses };
 }
 
 /**
@@ -518,9 +538,13 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
 export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev: TextEvidence): TextCheck {
   const blocks = new Set<TextBlock>();
   const reply = d.reply ?? "";
-  if (!reply.trim()) return { blocks: [], detectedKinds: [], undeclaredKinds: [], language: "empty" };
+  if (!reply.trim()) return { blocks: [], wordOnly: [], detectedKinds: [], undeclaredKinds: [], language: "empty" };
   const a = analyzeReplyCommitments(reply, ctx);
   if (a.language === "unsupported" || a.unclassifiable > 0 || a.grantsWithoutOfficialTime > 0) blocks.add("text_commitment_unclassifiable");
+  // Só o que a leitura não soube classificar é suspeita; permissão de horário sem fonte e exceção (benefício, entrada
+  // antecipada, saída tardia) seguem recusando.
+  let unclassifiableIsWord = a.grantsWithoutOfficialTime === 0 && a.unclassifiableAuthority === 0;
+  let completionIsWord = true;
   const declared = new Set<CommitmentKind>(d.commitmentKinds ?? []);
   // "Vou verificar internamente com a equipe a possibilidade de…" (caso Ary, 11/11/2026): com encaminhamento
   // declarado, o repasse à equipe é a própria ação estruturada; não exige rótulo à parte (e segue sujeito à regra
@@ -542,7 +566,10 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
           (c.kind === "team_relay" && ev.humanOwnershipActive));
       if (!evidenced) {
         if (c.kind === "late_checkout" && ev.lateCheckoutAuthorizedTime !== null && c.times.length) blocks.add("text_time_mismatch");
-        else blocks.add("text_completion_without_evidence");
+        else {
+          blocks.add("text_completion_without_evidence");
+          if (c.firstPerson || !DESCRIBED_STATES.has(c.kind)) completionIsWord = false;
+        }
       }
       continue;
     }
@@ -589,7 +616,12 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   if (refersToHostInThirdPerson(reply)) blocks.add("text_third_person_host");
   // Acentuação (16/11/2026): resposta longa em português sem nenhum acento ⇒ uma nova tentativa.
   if (missingPortugueseAccents(reply, a.language)) blocks.add("text_missing_accents");
-  return { blocks: [...blocks], detectedKinds: [...new Set(a.claims.map((c) => c.kind))], undeclaredKinds: [...undeclared], language: a.language };
+  // idioma que a leitura não conhece: um horário no texto continua sem conferência possível
+  if (a.language === "unsupported" && timesIn(strip(reply)).some((t) => t !== ctx.officialCheckin && t !== ctx.officialCheckout)) unclassifiableIsWord = false;
+  const wordOnly: SuspicionBlock[] = [];
+  if (blocks.has("text_commitment_unclassifiable") && unclassifiableIsWord) wordOnly.push("text_commitment_unclassifiable");
+  if (blocks.has("text_completion_without_evidence") && completionIsWord) wordOnly.push("text_completion_without_evidence");
+  return { blocks: [...blocks], wordOnly, detectedKinds: [...new Set(a.claims.map((c) => c.kind))], undeclaredKinds: [...undeclared], language: a.language };
 }
 
 const DENY_OTHER =

@@ -854,3 +854,10 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7550-problema-e-da-ia.test.ts`; m
 - Problema antigo ainda sem chamado pode abrir numa fala neutra; o resolvido recente só volta se o hóspede reclamar de novo.
 - `not_yet` não desfaz a transferência pedida pela resposta nem o pedido do hóspede por uma pessoa. Se a resposta falhou, a releitura (M7.5.8) ignora `not_yet`. Faltando informação, quem pergunta à equipe é a própria resposta.
 - Medição: evento `guest_ai.incident_reading` (`needs_person`, `incident_severity`), sem texto. Muitos `not_yet` seguidos de `proven` na mesma conversa = a IA está segurando demais.
+
+## Nada decide por palavra (M7.5.53, 26/12/2026, titular)
+Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/inventario-palavras.test.ts`.
+- `SUSPICION_BLOCKS` (`text_commitment_unclassifiable`, `text_completion_without_evidence`): a leitura não soube classificar a frase, ou tomou um estado ("a noite 28 já está ocupada") por ação concluída. Pede releitura. Se a tentativa seguinte, AVISADA desse código na nota, mantém a frase, ela sai e o rastro guarda `suspeita_mantida:<códigos>`.
+- Nunca vira aviso: permissão de horário sem fonte, saída tardia, entrada antecipada, benefício, senha, ação dita em 1ª pessoa, compromisso declarado sem autorização, e qualquer suspeita junto de autoridade ou fato. Sem releitura não há reserva: a 1ª resposta não sai sozinha.
+- `stripOpeningGreeting` e `stripRoboticAck` tiram só saudação e recibo. Antes levavam a frase inteira: "Olá, Ana, o check-out é até as 11h" saía sem o horário. Na dúvida sobre onde a saudação acaba, nada sai.
+- `inventario-palavras.json` registra toda lista de palavras das duas IAs, com destino e motivo. Lista nova ou maior quebra o teste. Só entram senha, dinheiro, permissão, isolamento e formato; o que julga intenção, assunto ou condução é da IA.

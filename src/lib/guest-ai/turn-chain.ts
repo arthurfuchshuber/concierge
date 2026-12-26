@@ -21,7 +21,7 @@
  * transforma uma recusa em autorização para outra ação.
  */
 import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
-import { onlyConductBlocked, type ConductBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
+import { isConductBlock, onlyConductBlocked, type ConductBlock, type SuspicionBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
 import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
 import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
 import { checkStayClaims } from "@/lib/guest-ai/validation/stay-claims";
@@ -305,6 +305,8 @@ export interface ChainSecurityChecks {
   stayCleared?: string[];
   /** M7.5.48: condução apontada pela leitura por palavra que não segurou a resposta. Só códigos. */
   conductWarnings?: ConductBlock[];
+  /** M7.5.53: suspeita de palavra que a IA releu, avisada, e manteve. Só códigos. */
+  wordWarnings?: SuspicionBlock[];
   /** M7.5.40: intenção `formal_change_request` sem tipo de pedido retirada numa consulta sem reserva. */
   formalIntentDropped?: boolean;
   /** M7.5.35: marco retirado da decisão porque o registro dele não se sustentava; a resposta seguiu e nada foi baixado. */
@@ -793,6 +795,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       batch: checks.batch ? { ...checks.batch } : null,
       ...(checks.stayCleared?.length ? { stayCleared: [...checks.stayCleared] } : {}),
       ...(checks.conductWarnings?.length ? { conductWarnings: [...checks.conductWarnings] } : {}),
+      ...(checks.wordWarnings?.length ? { wordWarnings: [...checks.wordWarnings] } : {}),
       contextFit: checks.contextFit ? { ...checks.contextFit, dropped: [...checks.contextFit.dropped] } : null,
       senderIdentity: checks.senderIdentity ? { ...checks.senderIdentity } : null,
       promisedTimes: checks.promisedTimes.map((p) => ({ ...p })),
@@ -1321,6 +1324,16 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       }
     } catch {
       return technical("semantic_validation", "validator_exception");
+    }
+    if (!isSemanticReport(semantic)) return refuse("semantic_validation", "semantic_validator_invalid", situation);
+    // M7.5.53: suspeita de palavra que esta tentativa foi avisada de reler (o código está na nota) e a IA manteve ⇒ vale o
+    // que ela entendeu, com aviso no rastro. Só quando nada de autoridade ou fato foi acusado junto.
+    const reread = new Set((input.retryNote ?? "").split(/[\s,]+/));
+    const suspicion = (semantic.text?.wordOnly ?? []).filter((b) => reread.has(b));
+    if (suspicion.length > 0 && semantic.blocks.every((b) => (suspicion as string[]).includes(b) || isConductBlock(b))) {
+      checks.wordWarnings = suspicion;
+      const rest = semantic.blocks.filter((b) => !(suspicion as string[]).includes(b));
+      semantic = { ...semantic, blocks: rest, verdict: rest.length ? semantic.verdict : "pass" } satisfies SemanticReport;
     }
     if (!isSemanticReport(semantic)) return refuse("semantic_validation", "semantic_validator_invalid", situation);
     semanticBlocks = [...semantic.blocks];
