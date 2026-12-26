@@ -230,7 +230,7 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
       consultado_em: ctx.today ?? null,
       janela: args.recency,
       // M7.5.36B: quão antigo é o resultado (0 = buscado agora); resultado guardado de antes não é a situação de agora
-      idade_da_consulta_min: Math.round((res.ageMs ?? 0) / 60_000),
+      idade_da_consulta_min: Math.ceil((res.ageMs ?? 0) / 60_000),
       quantidade: resultados.length,
       // cada item é o resumo que o buscador devolveu; nenhuma página foi aberta e lida
       profundidade: "resumo",

@@ -46,6 +46,12 @@ describe("M7.5.36B · reconsulta ao retomar o assunto", () => {
     expect(novo).toMatchObject({ ok: true, idade_da_consulta_min: 0 });
   });
 
+  it("resultado guardado há 10 segundos não sai como 0 (buscado agora): a idade é de no mínimo 1 minuto", async () => {
+    const ext: ExternalHttp = async () => ({ ok: true, status: 200, json: async () => BODY, ageMs: 10_000 });
+    const r = await searchWeb.execute({ query: "obras na rodovia Foz", recency: "dia" }, CTX, { http: undefined as never, external: ext, signal: signal() });
+    expect(r).toMatchObject({ ok: true, idade_da_consulta_min: 1 });
+  });
+
   it("reconsulta que falha ou volta vazia: estado diz isso e nada autoriza tratar a conclusão velha como atual", async () => {
     const run = (ext: ExternalHttp) => searchWeb.execute({ query: "obras na rodovia Foz", recency: "dia", atualizar: true }, CTX, { http: undefined as never, external: ext, signal: signal() });
     const falha = await run(async () => ({ ok: false, status: 502, json: async () => null }));
