@@ -90,7 +90,7 @@ describe("slot autônomo · projeção da cadeia para o canal", () => {
     ] as const;
     for (const [r, cause] of cases) {
       const out = await requestGuestAiReply(REQ, deps({ generate: vi.fn(async () => r), loadBurst: async () => ["Qual a senha do Wi-Fi?"] }));
-      expect(out).toEqual({ reply: "", handoff: true, handoffReason: contingencyReason(cause, false), handoffUrgency: "normal", replyFailed: true });
+      expect(out).toEqual({ reply: "", handoff: true, handoffReason: contingencyReason(cause), handoffUrgency: "normal", replyFailed: true });
     }
   });
   describe("M7.5.17: o motivo do chamado diz a causa real da falha", () => {
@@ -110,16 +110,16 @@ describe("slot autônomo · projeção da cadeia para o canal", () => {
       ["erro do modelo", failed("model_call_failed", "technical_error"), "technical"],
       ["falha de outra execução, causa desconhecida", { status: "exists", suggestionId: "s", state: "generation_failed" }, "technical"],
     ] as const)("%s", async (_n, r, cause) => {
-      expect(await run(r)).toEqual({ reply: "", handoff: true, handoffReason: contingencyReason(cause, false), handoffUrgency: "normal", replyFailed: true });
-      expect((await run(r, { loadBurst: async () => ["Quanto custa a diária?"] }))?.handoffReason).toBe(contingencyReason(cause, true));
+      expect(await run(r)).toEqual({ reply: "", handoff: true, handoffReason: contingencyReason(cause), handoffUrgency: "normal", replyFailed: true });
+      expect((await run(r, { loadBurst: async () => ["Quanto custa a diária?"] }))?.handoffReason).toBe(contingencyReason(cause));
     });
     it("passou do prazo do canal ⇒ não terminou a tempo", async () => {
       const r = await run(null, { generate: vi.fn(() => new Promise(() => {})), generationTimeoutMs: 5 });
-      expect(r?.handoffReason).toBe(contingencyReason("time", false));
+      expect(r?.handoffReason).toBe(contingencyReason("time"));
     });
     it("nem a mensagem do hóspede pôde ser lida ⇒ a causa não se perde", async () => {
       const r = await run(failed("budget_turn_exceeded", "technical_error"), { loadBurst: async () => { throw new Error("x"); } });
-      expect(r?.handoffReason).toBe(contingencyReason("cost", false));
+      expect(r?.handoffReason).toBe(contingencyReason("cost"));
     });
     it("urgência alta só quando a própria IA pediu a equipe com urgência alta neste turno", async () => {
       const u = async (extra: Record<string, unknown>, text = "Qual a senha do Wi-Fi?") =>
@@ -132,16 +132,16 @@ describe("slot autônomo · projeção da cadeia para o canal", () => {
     });
     it("declaração ilegível também mantém a urgência alta que a IA declarou", async () => {
       const u = (extra: Record<string, unknown>) => run(stored("available", { text: "Oi", formalChangeRequests: "x", ...extra }));
-      const base = { reply: "", handoff: true, handoffReason: contingencyReason("technical", false), replyFailed: true };
+      const base = { reply: "", handoff: true, handoffReason: contingencyReason("technical"), replyFailed: true };
       expect(await u({ handoffNeeded: true, handoffUrgency: "high" })).toEqual({ ...base, handoffUrgency: "high" });
       expect(await u({ handoffNeeded: true, handoffUrgency: "normal" })).toEqual({ ...base, handoffUrgency: "normal" });
       expect(await u({})).toEqual({ ...base, handoffUrgency: "normal" });
     });
     it("todas as frases seguem reconhecidas: mesma fila de falhas, um aviso só, falha técnica no relatório", () => {
       const all = [...CONTINGENCY_REASONS];
-      expect(all).toHaveLength(10);
+      expect(all).toHaveLength(14);
       for (const a of all) for (const b of all) expect(isSameProblem(a, b), `${a} × ${b}`).toBe(true);
-      for (const c of ["time", "review", "cost", "technical"] as const) expect(classifyHandoff(contingencyReason(c, false)), c).toBe("technical_failure");
+      for (const c of ["time", "review", "cost", "technical"] as const) expect(classifyHandoff(contingencyReason(c)), c).toBe("technical_failure");
     });
   });
   it("falha da geração com mensagem só de cortesia: silêncio e equipe avisada com o motivo padrão", async () => {
