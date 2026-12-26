@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T17:19:57.167Z";
+export const GENERATED_AT = "2026-12-26T17:54:56.961Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3318,15 +3318,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "21c73be43d9412a4f1e5117be05655a2"
   },
   {
-    "doc_key": "rule:explicitHostConfirmation",
-    "kind": "rule",
-    "title": "Regra — explicitHostConfirmation",
-    "content": "Afirmação EXPLÍCITA de confirmação do marco (fato consumado). Autorização/liberação/antecipação NÃO conta:\n\"check-in autorizado\" ≠ \"check-in confirmado\". Frases indiretas ficam com o modelo.",
-    "source_path": "src/lib/host-milestone/decide.ts",
-    "audience": [],
-    "content_hash": "66c1041c6420412fcd44d5bde1e95ad3"
-  },
-  {
     "doc_key": "rule:EXTENSION_SUGGESTION",
     "kind": "rule",
     "title": "Regra — EXTENSION_SUGGESTION",
@@ -4333,6 +4324,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/host-milestone/standby.server.ts",
     "audience": [],
     "content_hash": "2a32479c98801443db7fb3a89f64556e"
+  },
+  {
+    "doc_key": "rule:HOST_UNREAD_EVENT",
+    "kind": "rule",
+    "title": "Regra — HOST_UNREAD_EVENT",
+    "content": "Fala da equipe que a IA não conseguiu ler (M7.5.58): provedor fora do ar ou resposta fora do formato duas vezes. A\nafirmação não se perde nem é decidida por palavra: vira evento com o id da mensagem, e a rotina que já roda a cada\npoucos minutos relê a MESMA mensagem. Aqui só a conta de quando reler. Puro.",
+    "source_path": "src/lib/host-milestone/unread.ts",
+    "audience": [],
+    "content_hash": "e6a44ed62249815641494bd24b843b92"
   },
   {
     "doc_key": "rule:hostPropertyPatch",
@@ -12921,7 +12921,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:80146",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:80117",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -12975,7 +12975,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10415",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10340",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -12984,7 +12984,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10909",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10834",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -12993,7 +12993,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11549",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11474",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -13002,7 +13002,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11855",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11780",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -13011,7 +13011,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12144",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12069",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
@@ -13020,7 +13020,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12517",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12442",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -13302,10 +13302,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/validation/stay-claims.ts:0",
     "kind": "rule",
     "title": "Regra em stay-claims.ts",
-    "content": "M7.5.20, parte 2 (25/12/2026): a IA DECLARA o que a resposta diz sobre as noites deste imóvel e o código CONFERE no\ncalendário. A leitura por palavras (`accusedClauses`) deixa de julgar sentido: ela só acusa, e a declaração, pedida na\nnova tentativa que já existe, é o que pode desfazer a acusação.\n\nLigada por padrão desde a M7.5.57 (26/12/2026, titular: corrigir toda trava que decide por palavra);\n`GUEST_AI_STAY_CLAIMS=off` desliga. Só na nova tentativa que segue uma acusação; os outros turnos ficam idênticos.\n\nRegras:\n - só duas afirmações: `free` (disse que está livre, ofereceu ou sugeriu) e `occupied` (disse que não dá);\n - `free` exige TODAS as noites do período livres; uma ocupada barra, mesmo sem nenhuma acusação por palavras;\n - `occupied` só desfaz a acusação da noite que o calendário confirma, e com o trecho literal em que a resposta avisa,\n que precisa estar FORA das orações acusadas (a frase que oferece não serve de prova de que avisou);\n - declaração ausente, malformada ou falsa não isenta nada.\nSó este imóvel: outra acomodação segue conferida pelo registro de unidades. Puro.",
+    "content": "M7.5.20, parte 2 (25/12/2026): a IA DECLARA o que a resposta diz sobre as noites deste imóvel e o código CONFERE no\ncalendário. A leitura por palavras (`accusedClauses`) deixa de julgar sentido: ela só acusa, e a declaração, pedida na\nnova tentativa que já existe, é o que pode desfazer a acusação.\n\nSó com a chave `GUEST_AI_STAY_CLAIMS` ligada (autorizada pelo titular em 25/12/2026, desligada por padrão) e só na nova\ntentativa que segue uma acusação; a primeira tentativa e todos os outros turnos ficam idênticos.\n\nRegras:\n - só duas afirmações: `free` (disse que está livre, ofereceu ou sugeriu) e `occupied` (disse que não dá);\n - `free` exige TODAS as noites do período livres; uma ocupada barra, mesmo sem nenhuma acusação por palavras;\n - `occupied` só desfaz a acusação da noite que o calendário confirma, e com o trecho literal em que a resposta avisa,\n que precisa estar FORA das orações acusadas (a frase que oferece não serve de prova de que avisou);\n - declaração ausente, malformada ou falsa não isenta nada.\nSó este imóvel: outra acomodação segue conferida pelo registro de unidades. Puro.",
     "source_path": "src/lib/guest-ai/validation/stay-claims.ts",
     "audience": [],
-    "content_hash": "b4a878e13768b81ade893bc311b87366"
+    "content_hash": "3697de686fb6edb2bdcbd901c732233b"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/validation/unit-mentions.ts:0",
@@ -13621,6 +13621,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/host-milestone/host-milestone.server.ts",
     "audience": [],
     "content_hash": "a0f8f6e0aae66c41e92901044483c586"
+  },
+  {
+    "doc_key": "rule:src/lib/host-milestone/reading.ts:0",
+    "kind": "rule",
+    "title": "Regra em reading.ts",
+    "content": "Leitura da fala da equipe (M7.5.58, 26/12/2026, titular: nada decide por palavra). Quem entende se o hóspede já entrou\nou já saiu é sempre a IA, com a conversa, a data e a hora na mão; nenhuma redação dá baixa nem impede baixa sozinha.\n`decide.ts` confere os fatos (reserva, dia, card pendente). Puro: a chamada ao modelo é injetada.",
+    "source_path": "src/lib/host-milestone/reading.ts",
+    "audience": [],
+    "content_hash": "fdd5fa8f25873a7d9936aa234b01228c"
+  },
+  {
+    "doc_key": "rule:src/lib/host-milestone/unread.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em unread.server.ts",
+    "content": "Registro e releitura da fala da equipe que a IA não conseguiu ler (M7.5.58). Regras em `unread.ts`. Chamado pelo cron\n`pos-pausa`. A releitura passa pela rotina inteira de novo: reserva, dia e card são lidos na hora, então card já\nbaixado não baixa outra vez. Cada tentativa é reservada no banco ANTES de ler. Eventos sem texto. Nunca lança.",
+    "source_path": "src/lib/host-milestone/unread.server.ts",
+    "audience": [],
+    "content_hash": "b02dca3e56a008d30f8118ee5af58958"
   },
   {
     "doc_key": "rule:src/lib/ical-blocks.server.ts:0",

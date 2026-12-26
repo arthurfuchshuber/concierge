@@ -1433,10 +1433,5 @@
   "palavras": 7,
   "destino": "fica",
   "motivo": "formato, endereço de página, data ou texto de contrato; não julga o que foi dito"
- },
- "host-milestone/decide.ts#explicitHostConfirmation": {
-  "palavras": 25,
-  "destino": "muda",
-  "motivo": "aceita \"check-in confirmado\" da equipe sem julgamento da IA; a leitura passa a ser sempre dela"
  }
 }

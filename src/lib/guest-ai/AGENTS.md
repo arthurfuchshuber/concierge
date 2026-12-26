@@ -259,7 +259,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 - CREDENCIAL INDISPONÍVEL ⇒ silêncio: se o marcador `[[CREDENCIAIS]]` não pôde ser entregue (imóvel sem código, D9 negou agora, falha de leitura), o slot não envia texto nenhum (só `toHandoff("", …, "high")`). A frase `CREDENTIAL_FALLBACK_SENTENCE` permanece só como rede de segurança do `sanitizeResidualTags`.
 - MÉTODO DE ACESSO (`ctx:metodo_de_acesso`): `fetchAccessMethod` (`data/credentials.server.ts`) diz só se há credencial de acesso autônomo cadastrada (filtro no banco, seleciona apenas `id`; nenhum valor trafega). `presencial` = nenhuma credencial cadastrada ⇒ entrega presencial de chaves é o padrão; "portaria 24h" do texto do anúncio/condomínio é característica do prédio, nunca método de acesso. Falha de leitura ⇒ `nao_comprovado` (não presume modalidade). Roteiro `system.2026-11-14.1`.
 - FALA HUMANA RECENTE PREVALECE (roteiro): a IA não repete, complementa fora do assunto nem contradiz o que o atendente combinou.
-- MARCO DO ANFITRIÃO: mensagem PROGRAMADA nunca vale como confirmação explícita; "check-in confirmado" com horário/data futuro ("para amanhã", "a partir das 15h") não é fato consumado.
+- MARCO DO ANFITRIÃO: mensagem PROGRAMADA nunca vale como confirmação explícita; "check-in confirmado" com horário/data futuro ("para amanhã", "a partir das 15h") não é fato consumado. Desde a M7.5.58 quem julga isso é sempre a IA (`host-milestone/reading.ts`), nunca a redação.
 
 ### Diretivas de fechamento (14/11/2026, 2ª rodada)
 - `send-barrier.ts` expõe `barrierGate(verdict)` → `{ allowed, reason }`; humano = `sender_type` `human|staff|host` (ou `assistant` que não seja ia/sistema). Leitura fail-closed.
