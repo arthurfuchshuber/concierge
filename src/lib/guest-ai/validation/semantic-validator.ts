@@ -46,7 +46,7 @@ import type { CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import type { StayPhase } from "@/lib/guest-ai/types";
 import type { HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { checkRequestedLateCheckout, unavailableStayAuthorizations, type StayAuthorization, type StayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
-import { TEXT_BLOCKS, asksToExtendStay, checkReplyAgainstDecision, suggestsStayExtension, type TextCheck, type TextContext } from "./commitment-text";
+import { TEXT_BLOCKS, asksToExtendStay, checkReplyAgainstDecision, suggestsStayExtension, type Suspicion, type TextCheck, type TextContext } from "./commitment-text";
 import { canReconcileAvailabilityLabel } from "./reconcile";
 import { dateChangeShowsAvailability } from "@/lib/guest-ai/calendar-occupancy";
 import { checkUnitMentions, normalizeUnitName, UNIT_BLOCKS, type UnitCheckResult, type UnitCheckSummary } from "./unit-mentions";
@@ -451,6 +451,16 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     unitRejected = u.rejected;
     for (const b of u.blocks) add(b);
   }
+  // M7.5.60: nome próprio lido como acomodação é suspeita, que a IA relê. Com oferta de hospedagem na resposta
+  // (alternativa declarada ou disponibilidade afirmada), "reservar o X" volta a exigir prova.
+  const lodgingOffer = d.strategy === "suggest_alternatives" || text.detectedKinds.includes("availability");
+  const named = unitCheck?.suspects ?? [];
+  const unitSuspicions: Suspicion[] =
+    named.some((x) => x.offer) && lodgingOffer
+      ? []
+      : named.map((x) => ({ block: "text_unit_unverified", object: "acomodacao", facts: [x.form], replyFacts: [x.form] }));
+  const wordOnly = [...text.wordOnly, ...(unitSuspicions.length ? (["text_unit_unverified"] as const) : [])];
+  const suspicions = [...text.suspicions, ...unitSuspicions];
   // Promessa no texto de tipo não autorizado também é compromisso não autorizado.
   for (const k of text.undeclaredKinds) if (!COMMITMENT_AUTHORIZATION[k](d, auth) && !unauthorizedKinds.includes(k)) unauthorizedKinds.push(k);
 
@@ -464,7 +474,7 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     blocks,
     unauthorizedKinds,
     milestoneIdempotency,
-    text: { detectedKinds: text.detectedKinds, undeclaredKinds: text.undeclaredKinds, language: text.language, ...(text.wordOnly.length ? { wordOnly: text.wordOnly, suspicions: text.suspicions } : {}) },
+    text: { detectedKinds: text.detectedKinds, undeclaredKinds: text.undeclaredKinds, language: text.language, ...(wordOnly.length ? { wordOnly, suspicions } : {}) },
     // sem registro a forma do relatório é a de antes (compatibilidade com chamadas diretas)
     ...(input.units ? { units, unitRejected } : {}),
   };

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T17:57:07.742Z";
+export const GENERATED_AT = "2026-12-26T18:04:57.792Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4893,6 +4893,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0bec7a3338e307e13d6f289a8f164e29"
   },
   {
+    "doc_key": "rule:learningThemeKey",
+    "kind": "rule",
+    "title": "Regra — learningThemeKey",
+    "content": "TEMA de um fato: categoria + os DOIS primeiros termos de conteúdo (sem acento, minúsculas; termos com hífen\nficam inteiros: \"ar-condicionado\", \"wi-fi\"). Ex.: \"O Wi-Fi da varanda depende do repetidor\" e \"O Wi-Fi da\nvaranda agora usa o roteador novo\" ⇒ mesmo tema (equipamentos · wi-fi varanda). Regra simples e previsível;\ndois fatos distintos sobre o mesmo objeto e o mesmo cômodo contam como o mesmo tema.",
+    "source_path": "src/lib/guest-ai/learning/learning.ts",
+    "audience": [],
+    "content_hash": "46625dba10094cf22cce20bfb88b8adf"
+  },
+  {
     "doc_key": "rule:leftDateRef",
     "kind": "rule",
     "title": "Regra — leftDateRef",
@@ -5760,10 +5769,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:normalizeLivingRows",
     "kind": "rule",
     "title": "Regra — normalizeLivingRows",
-    "content": "Normaliza as linhas lidas do banco (pura). Descarta o que não for do imóvel pedido, categoria/origem\nfora da lista fechada, frase vazia ou com segredo (defesa em\nprofundidade: uma frase aprovada nunca leva segredo ao modelo).",
+    "content": "Normaliza as linhas lidas do banco (pura). Descarta o que não for do imóvel pedido, categoria/origem\nfora da lista fechada, frase vazia ou que hoje seria recusada como pontual ou com segredo (defesa em\nprofundidade: uma frase aprovada nunca leva segredo ao modelo).",
     "source_path": "src/lib/guest-ai/learning/learning.ts",
     "audience": [],
-    "content_hash": "35ccd5c5cac79a113ef184f88ea42434"
+    "content_hash": "cba492c44e4b5ffbb8336137cc9a5ec0"
   },
   {
     "doc_key": "rule:noShowLabel",
@@ -11760,7 +11769,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fa9395eb0b16678cf73b59ae3b120b13"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:6431",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:6409",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.4: estado operacional VERIFICADO pelo sistema (nunca pelo modelo): autorizações formais de\nhorário (`policy/stay-authorizations.ts`) e atendimento humano por assunto (`case-ownership.ts`).\nAusente ⇒ o prompt declara `nao_informado`, como antes.",
@@ -11769,7 +11778,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77202763b63a6e7d702dbb4fa43d5777"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7219",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7197",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote\nsão marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é\naplicado a cada mensagem E ao conjunto (um segredo dividido entre mensagens não escapa).",
@@ -11778,7 +11787,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c76b273cd23dda3d321a938aaa4c86ed"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7562",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7540",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Memória do hóspede recorrente (06/11/2026): bloco leve, sem PII nem financeiro. As preferências são\ntexto livre e passam pelo guard. Ausente ⇒ o bloco não entra (comportamento anterior).",
@@ -11787,7 +11796,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0298b46b00d9c1056fdf70ac2cc04b10"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:7816",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:7794",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Pilar 1 (06/11/2026): eventos da Home do guia para a cidade do imóvel (`data/city-events.server.ts`).\nAusente ⇒ o bloco não entra; indisponível ⇒ o bloco declara a indisponibilidade.",
@@ -11796,7 +11805,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0c794aee03e95389a497ca403cd723b9"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/composer.ts:8059",
+    "doc_key": "rule:src/lib/guest-ai/composer.ts:8037",
     "kind": "rule",
     "title": "Regra em composer.ts",
     "content": "Etapa 4 (08/11/2026): Documento Vivo do imóvel do turno (só aprendizados APROVADOS). Ausente,\nindisponível, vazio ou de outro imóvel ⇒ o bloco não entra (comportamento anterior).",
@@ -12285,10 +12294,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/learning/learning.ts:0",
     "kind": "rule",
     "title": "Regra em learning.ts",
-    "content": "APRENDIZADO CONTÍNUO da IA Guest (Etapa 4, 08/11/2026) — núcleo PURO, sem banco nem rede.\n\nRegra do titular: a IA pode SUGERIR o que aprender, mas só autorização humana explícita torna um\naprendizado permanente. Fluxo: CANDIDATO → REVISÃO HUMANA → DOCUMENTO VIVO (transparente e auditável).\n\nEste módulo define o contrato e as travas. Persistência (aplicada pelo titular em 08/11/2026):\n`guest_ai_learning_entries`/`_events` + RPCs `guest_ai_learning_propose` (só service_role) e\n`guest_ai_learning_review` (dono, admin ou `ai_train`). A IA lê SÓ as entradas aprovadas do imóvel\ndo turno (`data/living-document.server.ts`) e as leva ao prompt no bloco `<documento_vivo>`; propor e\nrevisar ficam FORA deste módulo (somente leitura): `src/lib/guest-ai-learning.{server,functions}.ts`.\n\nTravas de candidatura (`evaluateCandidate`):\n - ORIGEM: só fato ENCERRADO — checkout feito, incidente resolvido ou confirmação expressa do hóspede de\n que algo funcionou. Conversa em aberto, previsão, pedido ou suposição nunca viram candidato;\n - ISOLAMENTO: um imóvel por candidato; a evidência precisa ser do mesmo imóvel (nunca de outro);\n - DURADOURO, NUNCA PONTUAL: quem julga é a IA que leu a conversa (`temporalidade`), ou a pessoa que escreveu a\n regra.…",
+    "content": "APRENDIZADO CONTÍNUO da IA Guest (Etapa 4, 08/11/2026) — núcleo PURO, sem banco nem rede.\n\nRegra do titular: a IA pode SUGERIR o que aprender, mas só autorização humana explícita torna um\naprendizado permanente. Fluxo: CANDIDATO → REVISÃO HUMANA → DOCUMENTO VIVO (transparente e auditável).\n\nEste módulo define o contrato e as travas. Persistência (aplicada pelo titular em 08/11/2026):\n`guest_ai_learning_entries`/`_events` + RPCs `guest_ai_learning_propose` (só service_role) e\n`guest_ai_learning_review` (dono, admin ou `ai_train`). A IA lê SÓ as entradas aprovadas do imóvel\ndo turno (`data/living-document.server.ts`) e as leva ao prompt no bloco `<documento_vivo>`; propor e\nrevisar ficam FORA deste módulo (somente leitura): `src/lib/guest-ai-learning.{server,functions}.ts`.\n\nTravas de candidatura (`evaluateCandidate`):\n - ORIGEM: só fato ENCERRADO — checkout feito, incidente resolvido ou confirmação expressa do hóspede de\n que algo funcionou. Conversa em aberto, previsão, pedido ou suposição nunca viram candidato;\n - ISOLAMENTO: um imóvel por candidato; a evidência precisa ser do mesmo imóvel (nunca de outro);\n - DURADOURO, NUNCA PONTUAL: recusa frases com data, horário, valor, nome de pessoa, código de reserva,\n telefone ou referência à estadia específica (\"hoje\", \"ontem\", \"este hóspede\");\n - SEM SEGREDO: qualquer senha/código detectado pelo varredor de segredos ⇒ recusa (D9 nunca aprende);\n - tamanho limitado e categoria fechada.\nRevisão (`reviewCandidate`): só pessoa com permissão `ai_train` aprova; recusa e revogação ficam no\nhistórico.…",
     "source_path": "src/lib/guest-ai/learning/learning.ts",
     "audience": [],
-    "content_hash": "bd15ca1dba958974cfd0b6472da29fae"
+    "content_hash": "e315fbef50b43107379c5aca2820062b"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/llm/gateway.server.ts:0",
@@ -13263,7 +13272,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d725f0246b17195fd1b3e0e02f24f241"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6142",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6158",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas. SÓ em memória: a cadeia as entrega ao turno para virar HASH\nna auditoria; nunca vão à auditoria da cadeia, ao prompt nem à nota corretiva.",
@@ -13272,7 +13281,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "032da41d9e620af3045acc0011e976e7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7665",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7681",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B (Fase 1): registro determinístico de unidades do turno/tentativa (`buildTurnUnitRegistry`). Presente ⇒\ntoda unidade citada no texto (qualquer estratégia) é conferida: `text_unit_unverified`, `text_unit_not_offerable`,\n`text_unit_link_mismatch`. Ausente ⇒ a checagem não roda (chamadas diretas antigas seguem iguais).",
@@ -13281,7 +13290,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d0b4356f36fab92c44529fc26b09cbc1"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8307",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8323",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "O calendário consultado pelo SISTEMA neste turno mostra noites livres e reserváveis (período pedido, datas\npróximas neste imóvel ou imóveis do portfólio). 16/11/2026, caso Pamela: sem isso, dizer ao hóspede que um\nperíodo está disponível era sempre recusado. Dizer que uma noite ocupada está livre segue barrado por\n`text_calendar_collision`.",
@@ -13306,6 +13315,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
     "audience": [],
     "content_hash": "58332f82aa4d6da83665070482d61a34"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-mentions.ts:68551",
+    "kind": "rule",
+    "title": "Regra em unit-mentions.ts",
+    "content": "M7.5.60: nomes acusados só porque a leitura por palavra achou que são acomodação, quando `text_unit_unverified` não\ntem nenhum outro motivo. Vazio ⇒ nada a reler. Mesma regra de memória de `rejected`.",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "36c7d32c587edc9c9120320d8e92b752"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/validation/unit-refs-v7.ts:0",
@@ -13335,7 +13353,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c59980c780591197c9feb2923e709253"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:3949",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:3705",
+    "kind": "rule",
+    "title": "Regra em unit-registry.ts",
+    "content": "M7.5.60: textos do Dossiê do PRÓPRIO imóvel que foram ao prompt desta tentativa (dobrados). Citação neutra que está\nescrita aqui é fato lido, não invenção (\"a chave fica no apartamento 305\"). Nunca prova disponibilidade nem oferta;\nnunca vai à auditoria.",
+    "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
+    "audience": [],
+    "content_hash": "d87e4b3fc6cf50cb59ce9a1d37af9038"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:4266",
     "kind": "rule",
     "title": "Regra em unit-registry.ts",
     "content": "Link oficial do PRÓPRIO anúncio exatamente como veio do Dossiê (`link_do_anuncio`), só se ficou registrado no\nprincipal (formato oficial, sem conflito). A exceção de compartilhamento exige o link escrito idêntico a ele.\nNunca vai à auditoria.",
@@ -13344,7 +13371,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fec0f16f01f16db6bcfc1fff52ead6d3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:4256",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:4573",
     "kind": "rule",
     "title": "Regra em unit-registry.ts",
     "content": "Turno atual do hóspede, dobrado (`null` = desconhecido). Só para ler a PERGUNTA que a resposta responde na exceção\ndo link próprio (\"Está sim\" depois de \"está disponível?\"). Nunca vai à auditoria nem ao prompt; nunca prova nada.",
@@ -13353,7 +13380,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ad3b3c68d83d6371fc58392f317737a0"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:4536",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:4853",
     "kind": "rule",
     "title": "Regra em unit-registry.ts",
     "content": "Itens recusados na montagem, por motivo (só contagens). `linkConflict`: um mesmo `/rooms/<id>` reivindicado por\nimóveis diferentes (nenhum dos dois fica com o link: fail-closed, nunca sobrescrita silenciosa).",
@@ -13362,7 +13389,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4b17469ee5cb90b25fd73b2722e91638"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:5966",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6283",
     "kind": "rule",
     "title": "Regra em unit-registry.ts",
     "content": "Correção do item 1 (06/12/2026) — link oficial do PRÓPRIO anúncio: o valor da linha `link_do_anuncio` do Dossiê do\nimóvel principal (coluna `properties.airbnb_listing_url`, público \"P\"), e só quando essa linha foi ao prompt FINAL.\nSó IDENTIDADE (N1): nunca cria período, disponibilidade nem oferta. Ausente/`null` ⇒ o principal fica sem link.",
@@ -13371,7 +13398,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "203051f1cdb411c3c6c6a56ad3a16592"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6392",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6709",
     "kind": "rule",
     "title": "Regra em unit-registry.ts",
     "content": "M7.5.28 (GUEST-OWN-UNIT-IDENTITY): número do cadastro (`apartment_number`) do PRÓPRIO imóvel do turno (mesmo imóvel e\nmesma conta; o chamador lê da entrada primária do Dossiê). Só IDENTIDADE: nunca cria período, disponibilidade nem\noferta; o endereço não é fonte. Ausente/`null`/inválido ⇒ nada é somado.",
@@ -13380,7 +13407,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1c3c69d74abef99958743c13ed852d73"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6872",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:7324",
     "kind": "rule",
     "title": "Regra em unit-registry.ts",
     "content": "Endurecimento da exceção do link próprio (06/12/2026): texto do turno ATUAL do hóspede (as mensagens dele no fim\ndo histórico já carregado, inclusive transcrição de mídia). Ausente/`null`/vazio = contexto desconhecido. Só\nRESTRINGE: nunca prova identidade, disponibilidade nem elegibilidade; só lê a pergunta que a resposta responde.",
