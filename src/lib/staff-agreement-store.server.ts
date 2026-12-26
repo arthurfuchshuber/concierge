@@ -3,6 +3,7 @@
  * que vale agora. Só leitura e registro; quem lê a fala é `host-milestone`, quem atualiza o card é `staff-agreement-card`.
  */
 import { createHash } from "node:crypto";
+import { createServerOnlyFn } from "@tanstack/react-start";
 import type { DecisionOption } from "@/lib/guest-ai-decision";
 import { metaOf } from "@/lib/team-decision";
 import {
@@ -22,8 +23,10 @@ const MESSAGES = 60;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { from(table: string): any };
 
-export const textHash = (text: string): string =>
-  createHash("sha256").update(text.replace(/\s+/g, " ").trim()).digest("hex").slice(0, 32);
+// `createServerOnlyFn`: sem ele o `node:crypto` entra no pacote do navegador e a compilação quebra
+export const textHash = createServerOnlyFn((text: string): string =>
+  createHash("sha256").update(text.replace(/\s+/g, " ").trim()).digest("hex").slice(0, 32),
+);
 
 /** Lança quando não consegue ler: quem chama não confirma nada. */
 export async function loadAgreements(
