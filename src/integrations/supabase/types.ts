@@ -2542,6 +2542,28 @@ export type Database = {
         }
         Relationships: []
       }
+      city_daily_news_backup_20261226: {
+        Row: {
+          city_key: string | null
+          created_at: string | null
+          date: string | null
+          items: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          city_key?: string | null
+          created_at?: string | null
+          date?: string | null
+          items?: Json | null
+        }
+        Update: {
+          city_key?: string | null
+          created_at?: string | null
+          date?: string | null
+          items?: Json | null
+        }
+        Relationships: []
+      }
       city_daily_pulse: {
         Row: {
           city_key: string
@@ -9125,6 +9147,7 @@ export type Database = {
           spent_usd: number
         }[]
       }
+      audit_without_secrets: { Args: { _row: Json }; Returns: Json }
       can_access_stakeholder_data: {
         Args: { _owner_id: string; _user_id: string }
         Returns: boolean
@@ -9157,6 +9180,10 @@ export type Database = {
       }
       cohost_rule_for_property: {
         Args: { p_exclude?: string; p_property: string }
+        Returns: Json
+      }
+      cohost_rule_from_values: {
+        Args: { p_cleaning: number; p_cohost: number; p_net: number }
         Returns: Json
       }
       current_verified_email: {
