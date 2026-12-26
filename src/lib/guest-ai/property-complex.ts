@@ -34,7 +34,9 @@ export interface PropertyComplex {
    * Etapa 2.1B · Fase 2 (identidade canônica): as MESMAS outras unidades, com o `properties.id` de cada uma, alinhadas
    * a `otherNames`. Só interno (registro v7); nunca vai ao modelo, à auditoria nem ao fato `ctx:complexo`.
    */
-  otherUnits?: Array<{ id: string; name: string }>;
+  otherUnits?: Array<{ id: string; name: string; block?: string }>;
+  /** Bloco ou torre desta unidade, quando o endereço traz (M7.5.51). */
+  selfBlock?: string;
   outdoorAreas: OutdoorAreas;
   /** Unidade do local que declara o uso compartilhado (para a IA citar como fonte, sem expor endereço). */
   sharedSource: string | null;
@@ -59,6 +61,9 @@ const SHARED =
 const PRIVATE_POOL =
   /\b(piscina|area|jacuzzi|hidro(massagem)?|churrasqueira)\b[^.]{0,30}\b(privativ[ao]s?|exclusiv[ao]s?|so (sua|de voces|para voces))\b|\b(privativ[ao]s?|exclusiv[ao]s?)\b[^.]{0,12}\b(piscina|jacuzzi)\b/;
 
+/** Bloco ou torre escrito no endereço: no mesmo número pode haver mais de um prédio. */
+const blockOf = (u: ComplexUnit) => /\b(?:bloco|torre)\s+([a-z0-9]{1,4})\b/.exec(foldText(u.address ?? ""))?.[1]?.toUpperCase();
+
 const textOf = (u: ComplexUnit) => foldText(`${u.name ?? ""} ${u.shortDescription ?? ""}`);
 
 /** `null` = sem outras unidades da conta no mesmo endereço (ou endereço não agrupável). */
@@ -78,14 +83,19 @@ export function buildPropertyComplex(
       ? "compartilhada"
       : "multiplas_unidades";
   const otherUnits = others
-    .map((u) => ({ id: u.id, name: (u.name ?? "").replace(/\s+/g, " ").trim() }))
+    .map((u) => {
+      const block = blockOf(u);
+      return { id: u.id, name: (u.name ?? "").replace(/\s+/g, " ").trim(), ...(block ? { block } : {}) };
+    })
     .filter((u) => u.name)
     .slice(0, 8);
+  const selfBlock = blockOf(self);
   const otherNames = otherUnits.map((u) => u.name);
   return {
     units: all.length,
     otherNames,
     otherUnits,
+    ...(selfBlock ? { selfBlock } : {}),
     outdoorAreas,
     sharedSource: sharedUnit?.name?.trim() || null,
   };
