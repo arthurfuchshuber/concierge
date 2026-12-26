@@ -145,7 +145,7 @@ export const LIMITS = {
   minTimeoutMs: 1_000,
   maxMessages: 60,
   maxTotalChars: 200_000,
-  maxOutputTokens: 4_096,
+  maxOutputTokens: 8_192,
   maxTraceIdLength: 80,
   /** Imagens por requisição (somadas todas as mensagens). */
   maxImageParts: 3,

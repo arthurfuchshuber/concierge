@@ -28,6 +28,11 @@ export interface ModelSpec {
    * `NATIVE_EFFORTS`.)
    */
   reasoningEfforts: readonly Exclude<NativeEffort, "xhigh" | "max">[];
+  /**
+   * Nível enviado quando quem chama pede `auto`. Ausente = nada é enviado e vale o padrão do fornecedor. Dentro do
+   * nível é o modelo que dosa quanto pensar em cada mensagem; o nível só define o patamar de consumo.
+   */
+  autoEffort?: Exclude<NativeEffort, "xhigh" | "max">;
   supportsTemperature: boolean;
   supportsJson: boolean;
   /** Aceita partes de imagem (visão multimodal). Modelo sem visão + imagem ⇒ `invalid_request`. */
@@ -50,6 +55,8 @@ export const CONSERVATIVE_CONTEXT_WINDOW = 128_000;
 export const MODEL_TITULAR = "openai/gpt-6-astra";
 /** Modelo reserva do catálogo (e o da rotina da Guest AI desde 10/11/2026). */
 export const MODEL_RESERVA = "google/gemini-3.8-flash";
+/** Gemini Helium (26/12/2026): candidato a principal das duas IAs, ligado por configuração (`router/primary.ts`). */
+export const MODEL_HELIUM = "google/gemini-helium";
 /** Embeddings: sem reserva (trocar de modelo mudaria o espaço de busca). */
 export const EMBEDDING_MODEL = "google/gemini-embedding-2";
 
@@ -81,6 +88,22 @@ export const MODEL_SPECS: readonly ModelSpec[] = Object.freeze([
     maxOutputTokens: 8_192,
     contextWindowTokens: CONSERVATIVE_CONTEXT_WINDOW,
   } as const),
+  Object.freeze({
+    id: MODEL_HELIUM,
+    provider: "lovable-gateway",
+    vendor: "google",
+    wire: "chat",
+    reasoningEfforts: ["low", "medium", "high"],
+    // O padrão do Helium é `high` e o do 3.8 é `medium`: sem fixar, a troca aumentaria o raciocínio sozinha.
+    autoEffort: "medium",
+    // O Google manda retirar temperatura, top_p e top_k neste modelo.
+    supportsTemperature: false,
+    supportsJson: true,
+    supportsImages: true,
+    supportsTools: true,
+    maxOutputTokens: 8_192,
+    contextWindowTokens: CONSERVATIVE_CONTEXT_WINDOW,
+  } as const),
 ]) as readonly ModelSpec[];
 
 /** Esforços nativos que cada fornecedor aceita (base da tradução de níveis em `levels.ts`). */
@@ -89,8 +112,8 @@ export const NATIVE_EFFORTS: Readonly<Record<ModelSpec["vendor"], readonly Nativ
   openai: ["low", "medium", "high", "xhigh", "max"],
 });
 
-/** CATÁLOGO ÚNICO (07/11/2026, Diretiva Global): só dois modelos de texto no sistema inteiro. */
-export const AUTHORIZED_TEXT_MODELS = [MODEL_TITULAR, MODEL_RESERVA] as const;
+/** CATÁLOGO ÚNICO (07/11/2026, Diretiva Global): titular, reserva e, desde 26/12/2026, o Helium por decisão do titular. */
+export const AUTHORIZED_TEXT_MODELS = [MODEL_TITULAR, MODEL_RESERVA, MODEL_HELIUM] as const;
 
 export function catalogSpec(id: string): ModelSpec | null {
   return MODEL_SPECS.find((s) => s.id === id) ?? null;
@@ -111,7 +134,14 @@ export function isResponsesModel(id: string): boolean {
 export const CONVENTIONAL_FALLBACK_MODELS: Readonly<Record<string, string>> = Object.freeze({
   [MODEL_TITULAR]: MODEL_RESERVA,
   [MODEL_RESERVA]: MODEL_TITULAR,
+  [MODEL_HELIUM]: MODEL_TITULAR,
 });
 export const GUEST_AI_FALLBACK_MODELS: Readonly<Record<string, string>> = Object.freeze({
   [MODEL_TITULAR]: MODEL_RESERVA,
+  [MODEL_HELIUM]: MODEL_RESERVA,
 });
+
+/** Irmão da mesma família que assume quando o provedor recusa o próprio modelo; `null` = não há. */
+export function familyFallbackModel(id: string): string | null {
+  return id === MODEL_HELIUM ? MODEL_RESERVA : null;
+}

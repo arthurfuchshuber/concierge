@@ -13,7 +13,6 @@
  * Nunca devolve texto de erro do provedor: só códigos fechados (`TurnGeneratorStop`).
  */
 import type { ComposedPrompt } from "@/lib/guest-ai/orchestrator/contracts";
-import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import {
   llmMessageText,
   type LlmContentPart,
@@ -491,9 +490,10 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           },
           { provider: deps.provider, log: deps.log, ...(deps.breaker ? { breaker: deps.breaker } : {}) },
         );
-      // Flash como titular (10/11/2026): já responde em ~2 s; corrida paralela ou segunda tentativa só somaria custo.
+      // Gemini como principal (3.8 desde 10/11/2026, Helium desde 26/12/2026): corrida paralela só somaria custo. No
+      // Helium, a volta ao 3.8 quando o provedor falha ou recusa o modelo é do gateway (`GUEST_AI_FALLBACK_MODELS`).
       const hedgeId =
-        deps.hedge === false || deps.modelId === GUEST_AI_RESERVE_MODEL ? null : guestFallbackModel(deps.modelId);
+        deps.hedge === false || spec!.vendor === "google" ? null : guestFallbackModel(deps.modelId);
       const hedgeSpec = hedgeId ? modelSpec(hedgeId) : null;
       /** Uma chamada com corrida protegida: Titular; se demorar, Reserva em paralelo; vale a 1ª resposta válida. */
       const call = async (messages: LlmMessage[], toolChoice: "auto" | "none" | null, inBound: number): Promise<GatewayResult> => {

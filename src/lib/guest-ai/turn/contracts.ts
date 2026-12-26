@@ -6,7 +6,8 @@
  * rotina humana existente, acionada por um usuário autenticado. Estes vocabulários espelham a migration
  * `20261117200000_guest_ai_turns.sql`.
  */
-import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
+import { MODEL_HELIUM } from "@/lib/ai-core/catalog";
+import { primaryModelId } from "@/lib/ai-core/router/primary";
 import { modelSpec } from "@/lib/guest-ai/llm/models";
 import type { GuestSurface } from "@/lib/guest-ai/types";
 
@@ -99,13 +100,22 @@ export const TURN_BURST_QUIET_MS = 6_000;
  *  - teto diário por anúncio/conta (`turnListingDailyCostUsd`).
  */
 export const TURN_REASONING_EFFORT = "auto" as const;
-/** Teto de saída da chamada (= `LIMITS.maxOutputTokens`): espaço para o modelo raciocinar quando precisar. */
+/** Teto de saída da chamada: espaço para o modelo raciocinar quando precisar. */
 export const TURN_MAX_OUTPUT_TOKENS = 4_096;
+/**
+ * O Helium escreve e raciocina mais no mesmo patamar, e o raciocínio conta como saída: com 4.096, a resposta poderia
+ * ser cortada no meio. O teto maior só dá espaço; o custo é o que ele usar, dentro do mesmo teto em dólar do turno.
+ */
+export const TURN_MAX_OUTPUT_TOKENS_HELIUM = 8_192;
+export function turnMaxOutputTokens(modelId: string): number {
+  return modelId === MODEL_HELIUM ? TURN_MAX_OUTPUT_TOKENS_HELIUM : TURN_MAX_OUTPUT_TOKENS;
+}
 /** Recuo do teto de saída quando o teto cheio estouraria o teto de custo do turno (prompt muito grande). */
 export const TURN_MIN_OUTPUT_TOKENS = 1_536;
 
 /**
- * Modelo da IA: `GUEST_AI_MODEL` se estiver no registro; senão o Gemini Flash (10/11/2026).
+ * Modelo da IA: `GUEST_AI_MODEL` se estiver no registro; senão o principal configurado em `GUEST_AI_PRIMARY_MODEL`
+ * (26/12/2026, `ai-core/router/primary.ts`); sem ela, o Gemini 3.8 Flash (10/11/2026).
  *
  * Auditoria de custo: com o Dossiê completo (~20-25 mil tokens de entrada), o GPT-6 Astra levava 11-16 s,
  * estourava o prazo (stage_timeout / http 499) e a leitura da entrada era faturada mesmo sem resposta. O Flash
@@ -118,7 +128,7 @@ export const TURN_MIN_OUTPUT_TOKENS = 1_536;
  */
 export function turnModelId(env: Record<string, string | undefined> = process.env): string {
   const requested = env["GUEST_AI_MODEL"];
-  return requested && modelSpec(requested) ? requested : GUEST_AI_RESERVE_MODEL;
+  return requested && modelSpec(requested) ? requested : primaryModelId("guest", env);
 }
 
 /**

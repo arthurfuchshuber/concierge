@@ -50,6 +50,8 @@ import { failure, isTransient, type ClassifiedError } from "./errors";
 import { estimateTokensFromChars, guestFallbackModel, modelSpec, type ModelSpec } from "./models";
 import { createLovableGatewayProvider } from "./providers/lovable-gateway.server";
 import type { LlmProvider, ProviderOutcome, ProviderRequest, RawUsage } from "./providers/types";
+import { familyFallbackModel } from "@/lib/ai-core/catalog";
+import { MODEL_REFUSED } from "@/lib/ai-core/providers/family-fallback";
 import { verdictFor, type BreakerPermit, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
 import { buildLogEvent, defaultLlmLogger, type LlmLogger } from "./telemetry";
 
@@ -615,7 +617,13 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
           });
         lastError = outcome.error;
         const remaining = v.timeoutMs - (now() - started);
-        const canSwitch = cur === v && vFallback !== null && (isTransient(outcome.error.code) || FALLBACK_ON.has(outcome.error.code));
+        const canSwitch =
+          cur === v &&
+          vFallback !== null &&
+          (isTransient(outcome.error.code) ||
+            FALLBACK_ON.has(outcome.error.code) ||
+            // o provedor recusou o próprio modelo (não a conversa): o mesmo pedido segue no irmão da mesma família
+            (familyFallbackModel(v.spec.id) === fallbackId && MODEL_REFUSED.has(outcome.error.code)));
         if ((!isTransient(outcome.error.code) && !canSwitch) || attempts >= v.maxAttempts || remaining < MIN_RETRY_BUDGET_MS) break;
         if (canSwitch) cur = vFallback;
         try {

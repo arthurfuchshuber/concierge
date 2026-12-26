@@ -162,8 +162,10 @@ export function buildChatBody(req: ProviderRequest | AgentProviderRequest): Json
     stream: false,
   };
   if (req.maxOutputTokens !== null) body["max_tokens"] = req.maxOutputTokens;
-  // `none` e `auto` não enviam o parâmetro (em `auto` o modelo decide sozinho quanto raciocinar)
-  if (req.reasoningEffort !== "none" && req.reasoningEffort !== "auto") body["reasoning_effort"] = req.reasoningEffort;
+  // `none` não envia o parâmetro. Em `auto` o modelo decide quanto raciocinar: também não envia, salvo no modelo que
+  // tem um patamar próprio no catálogo (`autoEffort`), dentro do qual ele continua dosando.
+  const effort = req.reasoningEffort === "auto" ? (req.spec.autoEffort ?? "none") : req.reasoningEffort;
+  if (effort !== "none") body["reasoning_effort"] = effort;
   if (req.temperature !== null && req.spec.supportsTemperature) body["temperature"] = req.temperature;
   if (req.responseFormat === "json") body["response_format"] = { type: "json_object" };
   if (req.tools && req.tools.length > 0) {

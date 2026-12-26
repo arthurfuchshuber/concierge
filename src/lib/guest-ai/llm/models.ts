@@ -30,7 +30,7 @@ export const GUEST_AI_MODELS: ReadonlyMap<string, ModelSpec> = new Map(MODEL_SPE
 /**
  * Reserva automática (Diretiva Global, 07/11/2026): o Titular (`openai/gpt-6-astra`) cai direto no Reserva
  * (`google/gemini-3.8-flash`) em falha de rede, 5xx ou modelo indisponível — na segunda tentativa, dentro do
- * mesmo prazo do turno. O Reserva não tem reserva (refaz nele mesmo, como antes).
+ * mesmo prazo do turno. O Gemini Helium (26/12/2026) também cai no 3.8, inclusive quando o provedor recusa o modelo. O Reserva não tem reserva (refaz nele mesmo, como antes).
  */
 export const GUEST_AI_FALLBACK_MODELS: Readonly<Record<string, string>> = CORE_GUEST_FALLBACK;
 

@@ -18,6 +18,7 @@ import type { AiCostContext } from "@/lib/ai-cost/ledger";
 import { AI_GATEWAY_BASE_URL as BASE, AiCostLedgerError, meteredFetch, readUsageFromBody, requestBytes } from "@/lib/ai-cost/metered-fetch.server";
 import { catalogSpec } from "@/lib/ai-core/catalog";
 import type { LlmContentPart, LlmMessage } from "@/lib/ai-core/contracts";
+import { withFamilyFallback } from "@/lib/ai-core/providers/family-fallback";
 import { createLovableGatewayAgentProvider } from "@/lib/ai-core/providers/lovable-gateway.server";
 import type { FetchLike } from "@/lib/ai-core/providers/types";
 import { serializeAgentToolResult } from "@/lib/ai-core/tool-result";
@@ -408,6 +409,8 @@ export type AgentRun = {
 export interface AgentRouterInput {
   /** Categoria de origem (`categoryOf` em `assistant/reasoning.ts`). */
   category: string;
+  /** Modelo principal do turno (`router/primary.ts`); ausente = Gemini 3.8 Flash. */
+  primaryModel?: string;
   /** Sinal FORTE de entrada (B2.1). */
   strong: boolean;
   contextTokens: number;
@@ -1036,7 +1039,7 @@ async function runAgentCore(params: AgentParams): Promise<AgentRun> {
   const r = params.router;
   let routed: { initial: AgentRouteResult["initial"]; reserve: string | null; escalation: string | null } | null = null;
   if (r) {
-    const primarySpec = catalogSpec(ROUTER_PRIMARY_MODEL)!;
+    const primarySpec = catalogSpec(r.primaryModel ?? ROUTER_PRIMARY_MODEL)!;
     const escSpec = catalogSpec(ROUTER_ESCALATION_MODEL)!;
     const breaker = r.breaker ?? sharedBreaker;
     const init = initialRoute({
@@ -1067,11 +1070,14 @@ async function runAgentCore(params: AgentParams): Promise<AgentRun> {
   const spec = catalogSpec(model);
   if (!spec || !spec.supportsTools) throw new Error(`Modelo fora do catálogo de ferramentas: ${model}`);
   const box: { thrown: unknown } = { thrown: null };
-  const provider = createLovableGatewayAgentProvider({
-    getApiKey: () => process.env.LOVABLE_API_KEY ?? null,
-    baseUrl: BASE,
-    fetch: meteredAgentFetch(params.cost, box),
-  });
+  const provider = withFamilyFallback(
+    createLovableGatewayAgentProvider({
+      getApiKey: () => process.env.LOVABLE_API_KEY ?? null,
+      baseUrl: BASE,
+      fetch: meteredAgentFetch(params.cost, box),
+    }),
+    (from, to, code) => console.warn("[ai-router] o provedor recusou o modelo; o turno segue no irmão", from, to, code),
+  );
   // 7.2.10-A3: reserva do catálogo (Astra <-> Flash), só se também tiver ferramentas.
   const backup = routed ? routed.reserve : fallbackModel(model);
   const reserveSpec = backup ? catalogSpec(backup) : null;
