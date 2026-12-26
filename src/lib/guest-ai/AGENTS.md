@@ -877,3 +877,12 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7550-baixa.test.ts`; mutantes em 
 - Sair de "Humano" é OUTRA decisão (`queue-release.server.ts`), depois da baixa: motivo da fila inteiro resolvido, nenhuma outra ocorrência, decisão ou problema com a equipe, tudo legível, nenhuma fala nova do hóspede nem da equipe depois da última lida, e a linha da fila igual à que foi lida. Pedido de alteração do Airbnb nunca sai. Não cabendo, a conversa fica e a baixa vale.
 - Fala do hóspede que chega entre a conferência e a gravação: a baixa é relida logo depois de gravada e desfeita (`undoResolved`, só a própria, pelo `resolved_at`), antes de tocar na fila. Não deu para desfazer = evento `critical` com `undo_failed`, fila intacta. Queda do processo entre as duas gravações é risco residual aceito.
 - Registro: evento `guest_ai.incident_closed_by_ai` (id da fala, `team_action`, `left_queue`), sem texto. A reabertura limpa a linha do chamado; o evento fica.
+
+## Nada decide por palavra (M7.5.53, 26/12/2026, titular)
+Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/inventario-palavras.test.ts`.
+- `SUSPICION_BLOCKS` (`text_commitment_unclassifiable`, `text_completion_without_evidence`): a leitura não soube classificar a frase, ou tomou a ocupação de uma noite ("a noite 28 já está ocupada") por ação concluída. Pede releitura; se a IA mantém, a frase sai e o rastro guarda `suspeita_mantida:<códigos>`.
+- A suspeita se liga ao CONTEÚDO (`Suspicion`: tipo, datas, noites e horários), nunca à redação. A mesma ideia reescrita é a mesma suspeita; tipo ou dado novo pede outra releitura.
+- Nunca vira aviso: permissão de horário sem fonte, saída tardia, entrada antecipada, benefício, senha, ação dita em 1ª pessoa, alteração, cancelamento ou resolução afirmados sem prova, noite que o calendário contradiz, compromisso declarado sem autorização, e suspeita junto de autoridade ou fato. A 1ª resposta não fica de reserva.
+- Limite conhecido: em idioma que a leitura não conhece, compromisso NÃO declarado e sem horário não é percebido pelo código; depende da declaração da IA.
+- `stripOpeningGreeting` e `stripRoboticAck` tiram só saudação e recibo. Antes levavam a frase inteira: "Olá, Ana, o check-out é até as 11h" saía sem o horário. Na dúvida sobre onde a saudação acaba, nada sai.
+- `inventario-palavras.json` registra toda lista de palavras das duas IAs, com destino e motivo. Lista nova ou maior quebra o teste. Só entram senha, dinheiro, permissão, isolamento e formato; o que julga intenção, assunto ou condução é da IA.

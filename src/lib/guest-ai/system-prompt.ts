@@ -25,7 +25,7 @@
  * não confiável.
  */
 import { STAY_CLAIM_LIMITS } from "./validation/stay-claims";
-import { isConductBlock } from "./validation/commitment-text";
+import { isConductBlock, isSuspicionBlock } from "./validation/commitment-text";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import { DECISION_FORMAT_SPEC, DECISION_FORMAT_SPEC_V7, DECISION_FORMAT_SPEC_V8 } from "@/lib/guest-ai/orchestrator/decision";
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
@@ -268,6 +268,11 @@ const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   text_late_arrival_relay: "disse que vai verificar com a equipe uma chegada tardia em imóvel de acesso autônomo: oriente a chegada você mesma, sem encaminhar",
   text_sac_jargon: "usou jargão de atendimento ou de sistema (protocolo, solicitação registrada, transferência, cadastro, sistema, não consta, não tenho a confirmação): fale como a anfitriã, em primeira pessoa, com o fato ou o passo real",
   text_missing_accents: "saiu sem acentuação: escreva com a ortografia completa",
+  // M7.5.53: suspeita de palavra; a IA confere a frase e decide
+  text_commitment_unclassifiable:
+    "tem uma frase que o sistema não soube dizer se é informação ou promessa",
+  text_completion_without_evidence:
+    "pareceu dizer que algo já foi feito ou resolvido sem registro disso no contexto",
   // Etapa 2.1B (Fase 1): unidades citadas no texto conferidas contra o que o sistema pôs nesta resposta. A dica nunca
   // carrega o nome recusado; o modelo recompõe a partir das fontes visíveis no prompt e no retorno das ferramentas.
   text_unit_unverified:
@@ -373,7 +378,11 @@ function retrySection(retry: string): string {
   const conduct = codes.split(/[\s,]+/).some(isConductBlock)
     ? " Nos pontos de jeito de falar, isso é o que uma leitura automática por palavras entendeu, e ela pode ter se enganado: se a sua frase fala de outra coisa, mantenha-a."
     : "";
-  const why = hints.length ? ` A anterior ${hints.join("; ")}.${conduct}` : "";
+  // M7.5.53: a mesma licença quando a leitura não soube classificar a frase ou leu um estado como ação concluída
+  const suspicion = codes.split(/[\s,]+/).some(isSuspicionBlock)
+    ? " Sobre promessa ou ação concluída, isso também é leitura automática por palavras. Se a frase só informa algo que o contexto comprova, mantenha-a. Se promete, concede ou diz que algo foi feito, tire do texto ou declare em commitmentKinds."
+    : "";
+  const why = hints.length ? ` A anterior ${hints.join("; ")}.${conduct}${suspicion}` : "";
   const base = `## Correção desta tentativa\nA tentativa anterior não pôde ser usada (${codes}).${why} Refaça a resposta corrigindo exatamente isso: sempre com um reply completo ao hóspede (shouldReply true), sem assumir compromissos que o contexto não autorize, sem credenciais, e com todos os campos coerentes entre si.`;
   if (!/\bultima_tentativa$/.test(retry)) return base;
   return `${base} Esta é a última tentativa: o hóspede não pode ficar sem resposta. Se não souber cumprir um ponto sem esse problema, deixe esse ponto de fora (e, se ele depender de uma ação da equipe, marque o encaminhamento) e responda só o que é fato e útil agora, conduzindo a conversa ao próximo passo.`;
