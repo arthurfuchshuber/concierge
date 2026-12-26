@@ -122,6 +122,8 @@ export const PROPERTY_CREDENTIAL_COLUMNS = [
   "access_mode",
   "lock_instructions",
   "gate_instructions",
+  "lock_label",
+  "gate_label",
 ] as const;
 
 /**

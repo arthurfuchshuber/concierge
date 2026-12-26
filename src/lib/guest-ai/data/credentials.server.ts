@@ -9,6 +9,8 @@
  *    códigos fixos, e o valor lido não é atribuído a nenhuma variável de diagnóstico;
  *  - falha na consulta = `null` (sem credenciais), nunca um valor parcial presumido.
  */
+import { sanitizeCatalogLabel } from "@/lib/guest-ai/credential-catalog";
+import { isAccessPlaceLabel } from "@/lib/guest-ai/credential-delivery";
 import { isPlaceholderCredentialValue } from "@/lib/guest-ai/credential-value";
 import type { GuestCredentials } from "@/lib/guest-ai/types";
 import { assertGrantUsable, type CredentialGrant } from "@/lib/guest-ai/policy/grants";
@@ -69,6 +71,8 @@ export async function fetchSensitiveCredentials(
     pinCode: pin,
     wifiPassword: sv(row["wifi_password"]),
     accessInstructions: instructions || null,
+    lockLabel: s(row["lock_label"]),
+    gateLabel: s(row["gate_label"]),
     ...(extras.length ? { extras } : {}),
   };
 }
@@ -232,21 +236,37 @@ export async function readCredentialKindsPresence(
  * Lê `lock_instructions`, `gate_instructions` e os códigos reais do imóvel SÓ DENTRO desta função, remove os códigos por
  * igualdade e pelo filtro de estrutura (`sanitizeArrivalInstruction`) e devolve APENAS o texto higienizado ou o motivo da
  * retenção. O texto original nunca sai daqui: nem retorno, nem log, nem erro. Falha de leitura ou dúvida ⇒ retido.
- * Entra DESLIGADA: só com `GUEST_AI_ARRIVAL_INSTRUCTIONS=on` (chave que só o titular cria). Não emite nem usa
+ * M7.5.62: ligada (`GUEST_AI_ARRIVAL_INSTRUCTIONS=off` desliga), lida só com a D9 já liberada no turno. Não emite nem usa
  * `CredentialGrant` e não libera credencial: a senha segue só pelo marcador e na janela de 24 h (D9).
  */
 export type ArrivalInstructionsRead =
   | { status: "off" }
-  | { status: "empty" }
-  | { status: "ok"; lock: string | null; gate: string | null }
-  | { status: "withheld"; reason: ArrivalInstructionWithheldReason | "read_failed" };
+  | { status: "empty"; labels?: ReleasedLabels }
+  | { status: "ok"; labels?: ReleasedLabels; lock: string | null; gate: string | null; /** alguma frase ficou de fora por poder conter senha */ partial?: true }
+  | { status: "withheld"; labels?: ReleasedLabels; reason: ArrivalInstructionWithheldReason | "read_failed" };
+
+/** Nomes das credenciais cadastradas, como a entrega os escreve. NUNCA valores. */
+export interface ReleasedLabels {
+  access: string[];
+  others: string[];
+}
+
+/** Rótulo que pode ir à IA: saneado e sem nada com cara de código (valor cadastrado, 3+ algarismos, letra com número). */
+function safeLabel(label: string | null, codes: ReadonlyArray<string | null>): string | null {
+  const t = sanitizeCatalogLabel(label ?? "");
+  if (!t) return null;
+  const flat = (x: string) => x.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+  if (codes.some((c) => c && flat(c).length > 0 && flat(t).includes(flat(c)))) return null;
+  if ((t.match(/\p{N}/gu) ?? []).length >= 3 || t.split(/\s+/).some((w) => /\p{L}/u.test(w) && /\p{N}/u.test(w))) return null;
+  return t;
+}
 
 export async function readArrivalInstructionsSanitized(
   propertyId: string,
   deps?: { db?: GuestAiDb; env?: Record<string, string | undefined> },
 ): Promise<ArrivalInstructionsRead> {
   const env = deps?.env ?? (typeof process !== "undefined" ? process.env : {});
-  if (env["GUEST_AI_ARRIVAL_INSTRUCTIONS"] !== "on") return { status: "off" };
+  if ((env["GUEST_AI_ARRIVAL_INSTRUCTIONS"] ?? "").trim().toLowerCase() === "off") return { status: "off" };
   if (!propertyId) return { status: "withheld", reason: "read_failed" };
   try {
     const db = deps?.db ?? (await getGuestAiDb());
@@ -257,14 +277,25 @@ export async function readArrivalInstructionsSanitized(
     // credenciais personalizadas do Dossiê também contam como códigos reais do imóvel
     const ex = await db.from("property_playbook_entries").select(cols(CREDENTIAL_ENTRY_COLUMNS)).eq("property_id", propertyId).like("field_key", `${CREDENTIAL_ENTRY_PREFIX}%`);
     if (ex.error) return { status: "withheld", reason: "read_failed" };
-    for (const r of (Array.isArray(ex.data) ? ex.data : []) as Array<Record<string, unknown>>) codes.push(s(r["value"]));
+    const extras = (Array.isArray(ex.data) ? ex.data : []) as Array<Record<string, unknown>>;
+    for (const r of extras) codes.push(s(r["value"]));
+    const labels: ReleasedLabels = { access: [], others: [] };
+    if (sv(row["lock_code"])) labels.access.push(safeLabel(s(row["lock_label"]), codes) ?? "porta");
+    if (sv(row["gate_code"])) labels.access.push(safeLabel(s(row["gate_label"]), codes) ?? "portão");
+    if (row["access_mode"] === "pin" && sv(row["pin_code"])) labels.access.push("PIN");
+    if (sv(row["wifi_password"])) labels.others.push("Wi-Fi");
+    for (const r of extras) {
+      const label = sv(r["value"]) ? safeLabel(s(r["custom_label"]), codes) : null;
+      if (label) (isAccessPlaceLabel(label) ? labels.access : labels.others).push(label);
+    }
     const lockText = s(row["lock_instructions"]);
     const gateText = s(row["gate_instructions"]);
-    if (!lockText && !gateText) return { status: "empty" };
+    if (!lockText && !gateText) return { status: "empty", labels };
     const lock = lockText ? sanitizeArrivalInstruction(lockText, codes) : null;
     const gate = gateText ? sanitizeArrivalInstruction(gateText, codes) : null;
-    for (const r of [lock, gate]) if (r && r.status === "withheld") return { status: "withheld", reason: r.reason };
-    return { status: "ok", lock: lock && lock.status === "ok" ? lock.text : null, gate: gate && gate.status === "ok" ? gate.text : null };
+    for (const r of [lock, gate]) if (r && r.status === "withheld") return { status: "withheld", reason: r.reason, labels };
+    const partial = [lock, gate].some((r) => r?.status === "ok" && r.partial === true);
+    return { status: "ok", labels, lock: lock && lock.status === "ok" ? lock.text : null, gate: gate && gate.status === "ok" ? gate.text : null, ...(partial ? { partial: true as const } : {}) };
   } catch {
     /* silent — falha fechada: nada do texto original sai desta função */
     return { status: "withheld", reason: "read_failed" };

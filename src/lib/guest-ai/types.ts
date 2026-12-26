@@ -198,6 +198,9 @@ export interface GuestCredentials {
   pinCode?: string | null;
   wifiPassword?: string | null;
   accessInstructions?: string | null;
+  /** Rótulos do cadastro ("Cadeado Cofre"): o campo do portão costuma guardar a senha do cofre (M7.5.62). */
+  lockLabel?: string | null;
+  gateLabel?: string | null;
   /** Credenciais personalizadas do Dossiê (`custom:cred:*`, 02/12/2026): rótulo + valor, entregues só pela D9. */
   extras?: Array<{ label: string; value: string; /** identidade estável do registro (field_key); ausente = o rótulo */ key?: string }>;
 }
@@ -340,6 +343,10 @@ export interface GuestContext {
      * (`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo
      * anúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.
      */
+    /** M7.5.62: instrução cadastrada de porta e portão, já sem senha; só com a credencial liberada agora. */
+    entryInstruction?: { text: string; partial: boolean } | { unavailable: "withheld" | "read_failed" } | null;
+    /** Nomes das credenciais liberadas neste turno (NUNCA valores), para a IA dizer o que cada uma abre. */
+    releasedLabels?: { access: string[]; others: string[] };
     accessMethod?: "autonomous" | "autonomous_unconfigured" | "in_person" | "unknown";
     /** M7.5.2: detalhe (configuração do código, origem, conflito oficial × cadastro). Só modalidade, nunca valor. */
     accessDetail?: import("@/lib/guest-ai/data/credentials.server").AccessMethodResolution;

@@ -163,7 +163,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 ## Saída para o canal: tags resolvidas e blindadas + tom sem SAC (caso Renan, 10/11/2026)
 - Causa: o contexto do modelo é montado com `credentials: "skip"` (o modelo nunca vê senha) e NINGUÉM trocava o marcador; o `slot.server.ts` entregava `[[CREDENCIAIS]]` cru no Airbnb.
 - Agora, no slot (passo 4d), toda resposta com tag passa por `outbound-text.ts` (puro) com o contexto de `credential-delivery.server.ts`:
-  1. `[[CREDENCIAIS]]` ⇒ bloco de acesso real (fechadura/cofre, portão, PIN, instruções; Wi-Fi só se o assunto for Wi-Fi) com credenciais de um `CredentialGrant` NOVO (Context Engine em `credentials: "fetch"`, D9 reavaliada agora). Negrito `*x*` no WhatsApp, `**x**` no guia, limpo no Airbnb.
+  1. `[[CREDENCIAIS]]` ⇒ valor real no ponto do marcador (montagem e escolha: M7.5.62) com credenciais de um `CredentialGrant` NOVO (Context Engine em `credentials: "fetch"`, D9 reavaliada agora). Negrito `*x*` no WhatsApp, `**x**` no guia, limpo no Airbnb.
   2. `[[info:...]]` sensível (códigos, Wi-Fi, instruções de acesso/chegada, endereço, telefone — `SENSITIVE_INFO_KEYS`) só com a D9; sem ela vira o marcador.
   3. Sem credencial (D9 negou, falha, imóvel sem código) ⇒ a frase do marcador vira o aviso seguro (`CREDENTIAL_FALLBACK_SENTENCE`) e a conversa vai para a equipe com urgência alta (`CREDENTIAL_UNAVAILABLE_REASON`).
   4. `[[info:...]]` público ⇒ `expandInfoTags`; `[[tag:...]]` ⇒ guia `expandTagsAsMarkdown`, WhatsApp `expandTagsForWhatsapp` (origem `GUIDE_PUBLIC_ORIGIN` ou `https://conciergeia.app`), Airbnb (ou sem guia) só o nome da seção; marketplace no Airbnb só o rótulo.
@@ -525,9 +525,8 @@ Contrato: `GOVERNANCE.md` Pilares 1.7 e 3.8. Testes: `__tests__/carolina-sem-cen
 
 ## Pontuação órfã e saneamento final do canal (03/12/2026, caso Carolina — Studio 105)
 - Saiu no Airbnb: "A senha para abrir o cadeado é\n\n• Código do portão: …\n\n.\n\n…". O ponto que fechava a frase do marcador foi para o começo do trecho seguinte e virou linha própria; o bullet foi injetado depois do `formatForChannel`.
-- `applyCredentials`: pontuação do início do resto sai; introdução sem pontuação final ganha ":" e o bloco entra na linha seguinte; frase encerrada abre parágrafo novo. `tidy` apaga linha só de pontuação (`ORPHAN_PUNCT_LINE`).
-- `renderCredentialBlock`: no Airbnb as linhas saem limpas ("Rótulo: valor"); WhatsApp e guia mantêm "• ".
-- `resolveOutboundText` termina em `finalizeForChannel` (`turn/channel-format.ts`): todos os canais perdem linha órfã de pontuação, espaços no fim e 3+ quebras; no Airbnb sai o marcador de lista no começo da linha e o `**`. Não usa o `formatForChannel` inteiro de propósito: ele mexe dentro da linha (itálico com `_`/`*`) e poderia corromper um valor de senha. Testes em `__tests__/outbound-text.test.ts`.
+- Montagem atual em "Mensagem inteira da IA" (M7.5.62). `tidy` apaga linha só de pontuação (`ORPHAN_PUNCT_LINE`).
+- `resolveOutboundText` termina em `finalizeForChannel` (`turn/channel-format.ts`): todos os canais perdem linha órfã de pontuação, espaços no fim e 3+ quebras; no Airbnb sai o `**`, a numeração fica e outro marcador de lista vira "- " (M7.5.62). Não usa o `formatForChannel` inteiro de propósito: ele mexe dentro da linha (itálico com `_`/`*`) e poderia corromper um valor de senha. Testes em `__tests__/outbound-text.test.ts`.
 
 ## [SUBSTITUÍDA pela M7.5.25, no fim deste arquivo] Acesso destravado sem o modelo (03/12/2026, caso Carolina — Studio 105)
 - A hóspede disse que não abria o portãozinho, a IA mandou o código e a tag, ela disse "Deu certo" e o card de entrada ficou pendente (`response_no_signal` em 5 turnos): o modelo respondeu sem declarar o marco, o executor só seguia com marco, previsão ou fala da EQUIPE, e o suporte da IA (`legacy_ai`) não contava.
@@ -903,3 +902,13 @@ Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/invent
 - Nome próprio que a leitura achou que é acomodação ("reservar o <passeio>") é SUSPEITA: a IA relê uma vez e vale o que ela entendeu (`UnitCheckResult.suspects`, mesma regra da M7.5.53).
 - Seguem recusando sempre: oferta de hospedagem ou disponibilidade sem prova, alternativa declarada sem candidato, número de unidade que nenhuma fonte traz e link que não é o oficial.
 
+
+## Mensagem inteira da IA e condução por etapas (M7.5.62, 26/12/2026)
+Testes: `__tests__/mensagem-inteira-da-ia.test.ts`.
+- A IA escreve a mensagem toda; `applyCredentials` só põe o VALOR no ponto de `[[CREDENCIAIS]]`. A posição decide, nunca as palavras da frase nem as do hóspede. Vários valores dizem de onde é cada um, com o rótulo do cadastro.
+- Quais credenciais entram (`requestOf`): palavra inteira, e decide quem está mais perto do valor (frase da IA, resposta, fala do hóspede). Na dúvida, um tipo a menos. QUANDO uma credencial pode sair continua só na D9.
+- `ctx:instrucao_de_entrada`: o procedimento cadastrado chega à IA sem senha, só com a D9 liberada no turno. A frase que pode dizer a senha fica de fora (`partial`); algarismo suspeito em qualquer outra retém tudo, e a IA recebe `{indisponivel: true}`. O aviso interno (`entry-access-events.server.ts`) leva só o imóvel, uma vez por dia. `GUEST_AI_ARRIVAL_INSTRUCTIONS=off` desliga.
+- `deliveryHoldMs`: no turno longo do Airbnb a resposta pronta espera completar 30 s da PRIMEIRA mensagem sem resposta, até 20 s a mais. Chegou outra mensagem ⇒ uma resposta só. Lote, urgência alta e leitura que falhou não esperam.
+- `team_relay_said` (outcome_code) marca a resposta que já avisou que a equipe volta. `ackUsed` só conta aviso ENTREGUE: fala da IA depois da mensagem que abriu o turno e antes da próxima do hóspede.
+- `ctx:liberacao_credenciais` traz os NOMES das credenciais liberadas, nunca valores. Mais de uma de acesso e a frase sem nomear ⇒ `text_credential_unnamed` (condução: uma releitura). Persistiu, falhou ou voltou sem a entrega ⇒ a primeira resposta sai, cada valor com o seu nome.
+- Roteiro: "Condução por etapas", "Forma da mensagem" e "Complemento" são princípios, sem frase pronta; o Assistente do Painel tem os mesmos em `assistant/persona.ts`.

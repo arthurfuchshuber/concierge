@@ -68,7 +68,9 @@ fingir que já vale.
 3. **Rajadas.** O disparo espera o respiro (`AIRBNB_BURST_QUIET_MS` 4 s no Airbnb; `TURN_BURST_QUIET_MS` 6 s na
    geração). Se o hóspede já mandou outra mensagem, a intermediária não gera resposta; a geração da mais nova
    responde AO CONJUNTO (mensagens seguidas formam um único turno). Mensagem nova antes da chamada ao modelo ⇒
-   nenhuma chamada (custo zero); resposta já gerada e superada não é entregue.
+   nenhuma chamada (custo zero); resposta já gerada e superada não é entregue. No Airbnb, a resposta pronta espera
+   até completar 30 s da primeira mensagem sem resposta, com no máximo 20 s acrescentados (M7.5.62); urgência alta não
+   espera.
 4. **Encerramento sóbrio.** Despedida pura e aviso de saída concluída ("check out feito", "deixamos as chaves no
    cofre") ⇒ silêncio, sem tréplica nem roteiro turístico; checagem da acomodação respondida com satisfação ⇒ sem
    tréplica. Os bastidores continuam lendo o fato (baixa do checkout).
@@ -279,7 +281,10 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   `system.2026-12-04.2`): sem afetação cerimoniosa nem bajulação ("hóspede ilustre" saiu), concisão proporcional
   obrigatória (1 a 3 frases; mensagem de uma frase recebe no máximo duas ou três), sem panfletagem não pedida, sem
   clichê de SAC e sem cacofonia; redes em código: `text_empty_flattery` e `text_sac_jargon` ampliado.
-- 05/12/2026 — Caso Studio 103 / Izabela: (1) ENTREGA FLUIDA na camada pura de saída (`credential-delivery.ts`,
+- 26/12/2026 — M7.5.62 (titular, prioridade máxima): em QUALQUER processo a IA orienta só a etapa atual, confirma e segue;
+  a credencial entra na etapa em que é usada; a mensagem inteira é da IA e o código só põe o valor no ponto marcado
+  (substitui a lista rotulada e a cola do procedimento de 05/12); texto e foto seguidos recebem uma resposta só.
+- 05/12/2026 — [montagem SUBSTITUÍDA pela M7.5.62] Caso Studio 103 / Izabela: (1) ENTREGA FLUIDA na camada pura de saída (`credential-delivery.ts`,
   `introducesCredential`): uma credencial só, sem procedimento, depois de frase que já a apresenta ("utilize o código",
   "a senha do Wi-Fi é") entra na própria frase, sem rótulo; lista rotulada só com várias credenciais, introdução
   genérica ou procedimento — e sem "o código:\nCódigo…" (a introdução vira "os dados abaixo"). O modelo continua sem

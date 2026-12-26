@@ -261,7 +261,7 @@ export interface TextEvidence {
   availabilityInClause?: (clause: string) => boolean;
 }
 
-export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host"] as const;
+export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host", "text_credential_unnamed"] as const;
 export type TextBlock = (typeof TEXT_BLOCKS)[number];
 
 /**
@@ -279,6 +279,7 @@ export const CONDUCT_BLOCKS = [
   "text_asks_known_dates",
   "text_booking_invite_with_stay",
   "text_booking_invite_on_pending_request",
+  "text_credential_unnamed",
 ] as const satisfies readonly TextBlock[];
 export type ConductBlock = (typeof CONDUCT_BLOCKS)[number];
 
