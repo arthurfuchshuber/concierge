@@ -38,6 +38,8 @@ import {
   type GuestAiDb,
 } from "@/lib/guest-ai/data/client.server";
 import { loadConversationContext } from "@/lib/guest-ai/context/conversation-context.server";
+import type { ConversationContext } from "@/lib/guest-ai/orchestrator/contracts";
+import { fetchRegisteredValueGuard, type RegisteredValueGuard } from "@/lib/guest-ai/data/credentials.server";
 import { fetchConversationHistory, fetchLinkedStayHistory } from "@/lib/guest-ai/data/history.server";
 import { linkedStayReservationId } from "@/lib/guest-ai/reservation-relation";
 import type { Suspicion } from "@/lib/guest-ai/validation/commitment-text";
@@ -144,7 +146,10 @@ export type TurnPorts = Required<
     | "loadSenderIdentitySource"
   >
 > &
-  Pick<ChainDeps, "loadGuestProfile" | "loadCityEvents" | "loadLivingDocument" | "loadPendingReply">;
+  Pick<ChainDeps, "loadGuestProfile" | "loadCityEvents" | "loadLivingDocument" | "loadPendingReply"> & {
+    /** M7.5.61: conferência por valor cadastrado. `null` ou ausente ⇒ só o filtro por estrutura. */
+    loadRegisteredValueGuard?: (turn: ValidatedTurn, ctx: ConversationContext, signal: AbortSignal) => Promise<RegisteredValueGuard | null>;
+  };
 
 export interface TurnGenerateDeps {
   db?: GuestAiDb;
@@ -426,6 +431,12 @@ function productionPorts(
     loadCityEvents: (t, s) => fetchCityEvents(t, { db, signal: s }),
     loadLivingDocument: (t, s) => fetchLivingDocument(t, { db, signal: s }),
     loadPendingReply: (t) => loadPendingReply(db, t.conversationId),
+    loadRegisteredValueGuard: (t, ctx, s) =>
+      fetchRegisteredValueGuard(
+        t,
+        { samePlaceIds: (ctx.guest.property.complex?.otherUnits ?? []).map((u) => u.id), released: ctx.credentialPolicy.decision === "allow" },
+        { db: abortableDb(db, s) },
+      ),
   };
 }
 
@@ -959,6 +970,7 @@ export async function generateGuestAiTurn(
     };
     // visão: só consulta fotos se o histórico do turno tiver imagem do hóspede; ids citáveis vêm do histórico
     let history: HistoryResult | null = null;
+    let registered: RegisteredValueGuard | null = null;
     // etapas de chegada do imóvel da reserva (dossiê já lido para a resposta; nenhuma consulta a mais)
     let arrivalSteps: string | null = null;
     // UMA CABEÇA SÓ (11/11/2026, decisão do titular; caso Vânia): quem lê o que aconteceu (entrada, saída,
@@ -1045,7 +1057,7 @@ export async function generateGuestAiTurn(
             await deterministicOnly();
             return;
           }
-          readHistory = fresh;
+          readHistory = registered ? registered.cleanHistory(fresh) : fresh;
           lastRead = { messageId: last.messageId, at: last.at };
         }
         const sinceMessageId = lastRead ? turn.messageId : null;
@@ -1293,10 +1305,15 @@ export async function generateGuestAiTurn(
               timezone: ctx.guest.stay.timezone ?? ctx.guest.property.timezone ?? null,
             }
           : null;
+        if (ports.loadRegisteredValueGuard && !registered) {
+          registered = await ports.loadRegisteredValueGuard(t, ctx, sg).catch(() => null);
+          if (!registered) console.warn("[guest-ai] registered_value_guard_unavailable", t.conversationId);
+        }
         return ctx;
       },
       loadHistory: async (t, sg) => {
-        const h = await ports.loadHistory(t, sg);
+        const loaded = await ports.loadHistory(t, sg);
+        const h = registered ? registered.cleanHistory(loaded) : loaded;
         history = h;
         return h;
       },
@@ -1345,7 +1362,7 @@ export async function generateGuestAiTurn(
       },
       // Etapa 2.1B: evidência do `query_portfolio` do gerador DESTA tentativa (o mesmo que acabou de gerar)
       unitEvidence: () => generator.unitEvidence?.() ?? [],
-      guard: SECRET_SCRUBBER,
+      guard: { id: SECRET_SCRUBBER.id, version: SECRET_SCRUBBER.version, scan: (text, hint) => (registered ?? SECRET_SCRUBBER).scan(text, hint) },
       stageTimeoutMs: Math.max(1_000, Math.min(stageMaxMs, Math.floor(remainingMs()))),
       turnDeadlineMs: Math.max(1_000, Math.min(stageMaxMs, Math.floor(remainingMs()))),
       ...(elastic ? { turnDeadlineCeilingMs: stageMaxMs } : {}),

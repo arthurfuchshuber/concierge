@@ -16,6 +16,9 @@ import type { GuestCredentials } from "@/lib/guest-ai/types";
 import { assertGrantUsable, type CredentialGrant } from "@/lib/guest-ai/policy/grants";
 import { sanitizeArrivalInstruction, type ArrivalInstructionWithheldReason } from "./arrival-instruction-sanitize";
 import { getGuestAiDb, type GuestAiDb } from "./client.server";
+import type { HistoryEntry, HistoryResult } from "@/lib/guest-ai/history";
+import { SECRET_MARKER, SECRET_SCRUBBER, type ScrubHint, type ScrubResult } from "@/lib/guest-ai/secret-scrub";
+import { createRegisteredValueMatcher, scrubRegistered, type RegisteredValueMatcher } from "./registered-value-scrub";
 import { ACCESS_EXISTENCE_COLUMNS, CREDENTIAL_ENTRY_COLUMNS, CREDENTIAL_ENTRY_PREFIX, PROPERTY_CREDENTIAL_COLUMNS, cols } from "./projections";
 
 const s = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -305,4 +308,99 @@ export async function readArrivalInstructionsSanitized(
     /* silent — falha fechada: nada do texto original sai desta função */
     return { status: "withheld", reason: "read_failed" };
   }
+}
+
+/**
+ * M7.5.61 · CONFERÊNCIA DE SEGREDO POR FATO (extensão da exceção da M7.5.32 à B1, parecer do GPT de 26/12/2026).
+ *
+ * Lê os valores cadastrados do imóvel do turno e dos do mesmo endereço, sempre da conta do turno, e os guarda só no
+ * fechamento desta função: quem chama recebe um guard que devolve texto limpo, nunca um valor. O filtro por estrutura
+ * continua como segunda camada. Não emite nem usa `CredentialGrant`: a entrega segue pelo marcador e pela D9.
+ * Falha de leitura ⇒ `null`: vale o filtro de sempre, o turno segue e quem chama registra que faltou a conferência.
+ */
+export interface RegisteredValueGuard {
+  readonly id: string;
+  readonly version: string;
+  scan(text: string, hint?: ScrubHint): ScrubResult;
+  /** Histórico sem os valores, inclusive partidos entre mensagens seguidas da mesma pessoa. */
+  cleanHistory(history: HistoryResult): HistoryResult;
+}
+
+/** Só com a credencial já liberada no turno: antes disso, dizer que confere confirmaria um palpite. */
+export const GUEST_GAVE_REGISTERED_MARKER = `${SECRET_MARKER} (o hóspede informou o valor cadastrado; isso não prova que digitou certo no equipamento)`;
+
+export async function fetchRegisteredValueGuard(
+  turn: { propertyId: string; tenantId: string },
+  input: { samePlaceIds: readonly string[]; released: boolean },
+  deps?: { db?: GuestAiDb },
+): Promise<RegisteredValueGuard | null> {
+  try {
+    const db = deps?.db ?? (await getGuestAiDb());
+    const ids = [...new Set([turn.propertyId, ...input.samePlaceIds])];
+    const own = await db.from("properties").select(cols([...PROPERTY_CREDENTIAL_COLUMNS, "id", "name", "address"])).in("id", ids).eq("owner_id", turn.tenantId);
+    if (own.error || !Array.isArray(own.data)) return null;
+    const rows = own.data as Array<Record<string, unknown>>;
+    if (!rows.some((r) => r["id"] === turn.propertyId)) return null;
+    const ex = await db
+      .from("property_playbook_entries")
+      .select(cols([...CREDENTIAL_ENTRY_COLUMNS, "property_id"]))
+      .in("property_id", rows.map((r) => String(r["id"])))
+      .like("field_key", `${CREDENTIAL_ENTRY_PREFIX}%`);
+    if (ex.error || !Array.isArray(ex.data)) return null;
+    const extras = ex.data as Array<Record<string, unknown>>;
+    const facts = { names: rows.map((r) => s(r["name"]) ?? ""), addresses: rows.map((r) => s(r["address"]) ?? "") };
+    const valuesOf = (list: typeof rows) =>
+      [...list.flatMap((r) => [r["lock_code"], r["gate_code"], r["pin_code"], r["wifi_password"]]), ...extras.filter((e) => list.some((r) => r["id"] === e["property_id"])).map((e) => e["value"])]
+        .map(sv)
+        .filter((v): v is string => v !== null);
+    const every = createRegisteredValueMatcher(valuesOf(rows), facts);
+    const mine = createRegisteredValueMatcher(valuesOf(rows.filter((r) => r["id"] === turn.propertyId)), facts);
+    return registeredValueGuard(every, mine, input.released);
+  } catch {
+    /* silent — nada do que foi lido sai daqui; quem chama registra a falta */
+    return null;
+  }
+}
+
+function registeredValueGuard(every: RegisteredValueMatcher, mine: RegisteredValueMatcher, released: boolean): RegisteredValueGuard {
+  /** Trecho de mensagens seguidas da mesma pessoa, lido como um texto só. */
+  const cleanRun = (run: readonly string[], fromGuest: boolean): string[] => {
+    const first = fromGuest && released ? scrubRegistered(mine, run, GUEST_GAVE_REGISTERED_MARKER).texts : run;
+    return scrubRegistered(every, first).texts;
+  };
+  const cleanEntries = (entries: readonly HistoryEntry[]): HistoryEntry[] => {
+    const out: HistoryEntry[] = [];
+    for (let i = 0; i < entries.length; ) {
+      let j = i + 1;
+      while (j < entries.length && entries[j]!.speaker === entries[i]!.speaker) j += 1;
+      const run = entries.slice(i, j);
+      const guest = run[0]!.speaker === "guest";
+      const texts = cleanRun(run.map((e) => e.text), guest);
+      run.forEach((e, k) => {
+        const media = e.media?.derivedText.status === "available" ? { ...e.media, derivedText: { status: "available" as const, text: cleanRun([e.media.derivedText.text], guest)[0]! } } : e.media;
+        out.push({ ...e, text: texts[k]!, media });
+      });
+      i = j;
+    }
+    return out;
+  };
+  return Object.freeze({
+    id: SECRET_SCRUBBER.id,
+    version: `${SECRET_SCRUBBER.version}+cadastro.1`,
+    scan(text: string, hint: ScrubHint = {}): ScrubResult {
+      const { texts, found } = scrubRegistered(every, [text]);
+      const r = SECRET_SCRUBBER.scan(texts[0]!, hint);
+      if (!found) return r;
+      return { ...r, status: r.status === "safe" ? "sanitized" : r.status, findings: [...r.findings, { category: "access_code", detector: "registered" }] };
+    },
+    cleanHistory(h: HistoryResult): HistoryResult {
+      if (h.status !== "available") return h;
+      return {
+        ...h,
+        entries: cleanEntries(h.entries),
+        ...(h.sentAfter ? { sentAfter: cleanEntries(h.sentAfter) } : {}),
+        ...(h.linkedStay ? { linkedStay: { ...h.linkedStay, entries: cleanEntries(h.linkedStay.entries) } } : {}),
+      };
+    },
+  });
 }

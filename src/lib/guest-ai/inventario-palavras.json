@@ -449,6 +449,11 @@
   "destino": "fica",
   "motivo": "formato, endereço de página, data ou texto de contrato; não julga o que foi dito"
  },
+ "guest-ai/data/registered-value-scrub.ts#FACT_FORMS": {
+  "palavras": 10,
+  "destino": "fica",
+  "motivo": "formato: data, horário, dinheiro e endereço de página; não julga o que foi dito"
+ },
  "guest-ai/dossier/normalize.ts#kindOfPlaybookRow": {
   "palavras": 23,
   "destino": "fica",
