@@ -29,6 +29,9 @@ const ATENDIMENTO = ["handoff-list", "handoff-conv", "handoff-pending-count", "h
 /** Consultas que podem ser puladas por um evento que não as afeta. */
 export const CLASSIFIED: ReadonlySet<string> = new Set<string>([...FUNIL, ...TAREFAS, ...REGISTROS, ...ATENDIMENTO]);
 
+/** Listas e números da operação relidos também quando estão carregados fora da tela (26/12/2026). */
+export const REFETCH_ALL_KEYS: ReadonlySet<string> = new Set<string>(["dash-list", "dash-eng", "dash-cleaning-stats", "dash-occupancy"]);
+
 /** Tabela do evento → consultas classificadas que ela alimenta. */
 export const TABLE_KEYS: Readonly<Record<string, readonly string[]>> = {
   tasks: [...TAREFAS, ...REGISTROS],

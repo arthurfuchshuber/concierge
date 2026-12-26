@@ -831,6 +831,7 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
 
   // Rede de segurança contra divergência entre usuários: além do realtime
   // (canal "dash-live" abaixo), estas listas se atualizam sozinhas a cada 30s
+  // (8s com o canal ao vivo caído; ver `useFallbackInterval`)
   // e sempre que a aba volta ao foco — assim dois membros da equipe nunca
   // ficam vendo números diferentes por causa de um evento perdido.
   // Só dispara chamadas protegidas depois que o token existe no navegador.
