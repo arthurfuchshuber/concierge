@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T15:22:09.386Z";
+export const GENERATED_AT = "2026-12-26T15:38:47.962Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2076,15 +2076,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "95f472ef363642154125a4ba1a8bc5aa"
   },
   {
-    "doc_key": "rule:COMMERCIAL_QUESTION",
-    "kind": "rule",
-    "title": "Regra — COMMERCIAL_QUESTION",
-    "content": "Pergunta comercial ou de disponibilidade (datas, vaga, valor, reserva, mínimo de noites): numa falha técnica NÃO\nrecebe o aviso de contingência (soa como SAC e não responde nada a quem quer reservar). Vai só para a equipe,\n(diretiva de 12/11/2026, caso Tais; urgência: ver `CONTINGENCY_URGENCY`).",
-    "source_path": "src/lib/guest-ai/slot.server.ts",
-    "audience": [],
-    "content_hash": "f918ce756ecc0fb0d708e312a8156050"
-  },
-  {
     "doc_key": "rule:COMMITMENT_AUTHORIZATION",
     "kind": "rule",
     "title": "Regra — COMMITMENT_AUTHORIZATION",
@@ -2218,6 +2209,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/slot.server.ts",
     "audience": [],
     "content_hash": "2172b16dd19b7f3de4c16dfb323a3613"
+  },
+  {
+    "doc_key": "rule:contingencyReason",
+    "kind": "rule",
+    "title": "Regra — contingencyReason",
+    "content": "M7.5.42b (26/12/2026): motivo neutro e factual. Quem lê só precisa saber que a IA não respondeu e por quê; o assunto\nda pergunta a equipe lê na mensagem. Nenhuma palavra do hóspede classifica o assunto (a IA não declarou nenhum).",
+    "source_path": "src/lib/guest-ai/contingency.ts",
+    "audience": [],
+    "content_hash": "c70a2de2bc80025205b39c9cb29ca625"
   },
   {
     "doc_key": "rule:ContractActions",
