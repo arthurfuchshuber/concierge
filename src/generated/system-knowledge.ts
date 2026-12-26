@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T00:06:32.039Z";
+export const GENERATED_AT = "2026-12-26T00:33:15.161Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -9895,6 +9895,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/handoff/ConversationView.tsx",
     "audience": [],
     "content_hash": "f45f9e20a6a83006136d30e7d0683356"
+  },
+  {
+    "doc_key": "rule:src/components/handoff/day-label.ts:0",
+    "kind": "rule",
+    "title": "Regra em day-label.ts",
+    "content": "Rótulo do dia na conversa (\"Hoje\", \"20 de novembro\"), sempre no dia CIVIL de São Paulo.\nAntes (26/12/2026) o dia vinha dos 10 primeiros caracteres do instante em UTC: mensagem enviada depois das 21h de Brasília\naparecia sob \"Amanhã\". Palavra relativa quando couber (regra global); fora da janela, \"d de MMMM\" (com o ano se for outro).",
+    "source_path": "src/components/handoff/day-label.ts",
+    "audience": [],
+    "content_hash": "8816ed573cb3b2e6425000b2a81dd250"
   },
   {
     "doc_key": "rule:src/components/handoff/InstructAiWindow.tsx:0",
