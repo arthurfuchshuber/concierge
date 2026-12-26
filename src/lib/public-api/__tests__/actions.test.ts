@@ -182,7 +182,7 @@ describe("cobertura: o que a tela faz, a API faz (ou diz por que não)", () => {
     // Fora por motivo, as rotinas ligadas à IA são só estas: o Assistente do painel (isolado pela sessão da
     // própria pessoa) e a tradução pública. As três de ensino entraram em 25/12/2026.
     const ai = Object.entries(SCREEN_COVERAGE).filter(([, why]) => why === "ai").map(([n]) => n).sort();
-    expect(ai).toEqual(["askAssistant", "listAssistantThread", "recordAssistantAction", "transcribeAssistantAudio", "translateMessage"]);
+    expect(ai).toEqual(["askAssistant", "listAssistantThread", "queueAssistantMessage", "recordAssistantAction", "transcribeAssistantAudio", "translateMessage"]);
     // Lista de apoio de tela não é motivo para ficar fora: todas viraram leitura da API.
     expect(Object.values(SCREEN_COVERAGE)).not.toContain("internal");
   });
