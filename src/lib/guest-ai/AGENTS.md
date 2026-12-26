@@ -869,6 +869,7 @@ Testes: `src/lib/guest-ai/__tests__/m7554-situacao-do-imovel.test.ts`; mutantes 
 - Regra pura em `src/lib/property-live-state.ts`, usada pelas DUAS IAs: aqui e na ferramenta `agenda` do painel. Mudou uma, mudou a outra.
 - Preparo: da véspera da entrada até a entrada registrada, no fuso do imóvel. Reparo pendente: até a saída.
 - `pronto` exige limpeza com tipo, sem ocupação, saída prevista nem limpeza avulsa em aberto depois. Leitura que falha ou vem cortada é `sem_registro`, nunca `pronto`.
+- O título do reparo é texto livre da equipe: só o painel o recebe; ao contexto do hóspede vai que existe, desde quando e o limite.
 - NÃO usar tarefas de limpeza ou vistoria como sinal do agora: há dezenas em aberto, sem data, de meses atrás.
 - Antes, a IA só procurava uma saída no MESMO dia da entrada. Imóvel limpo e vago há dias não existia para ela.
 - Pedido de entrar antes vai à equipe pela decisão de 1 toque. Autorizar horário não libera credencial (D9).

@@ -31,6 +31,7 @@ const M = [
   [LOAD, "limpeza avulsa de outro imóvel", 'manual.filter((m) => m["property_id"] === i.propertyId)', "manual"],
   [CTX, "falha some em vez de 'sem registro'", "read = NO_LIVE_RECORD;", "read = null;"],
   [TOOL, "painel lê quem já entrou", 'r.status !== "done" && ', ""],
+  [PURE, "título do reparo vai ao hóspede", '({ ...m, title: "ha_reparo_pendente" })', "m"],
   [PROMPT, "promete aviso", " nem garantir aviso", ""],
   [PROMPT, "volta a tratar sozinha", "quem libera é a equipe", "vale o horário oficial"],
 ];

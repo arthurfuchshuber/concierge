@@ -35,7 +35,7 @@
  * monta o contexto e retém o par de procedimento de chegada inseguro. Só o Orchestrator antigo mantém `NO_COMPOSER`
  * como padrão.
  */
-import { situationFacts } from "@/lib/property-live-state";
+import { guestSituationFacts } from "@/lib/property-live-state";
 import { ARRIVAL_PROCEDURE_ROW, arrivalProcedurePairProblem } from "@/lib/arrival-procedure";
 import { catalogFact } from "@/lib/guest-ai/credential-catalog";
 import { guideSectionsFact } from "@/lib/guest-ai/guide-sections";
@@ -408,13 +408,13 @@ function buildContextData(
     facts.push({ id: "ctx:cuidado_da_casa", valor: { ultima_limpeza_dia: g.careFacts.lastCleaningDay, outra_reserva_confirmada_depois: g.careFacts.otherConfirmedReservationAfter }, origem: "backend" });
   }
   // M7.5.54: a situação de agora, fato a fato, com o que cada registro não prova.
-  const situation = g.propertyLiveState ? situationFacts(g.propertyLiveState) : [];
+  const situation = g.propertyLiveState ? guestSituationFacts(g.propertyLiveState) : [];
   if (situation.length) {
     facts.push({
       id: "ctx:situacao_agora",
       valor: situation.map((f) => ({
         sobre: f.about,
-        registro: guarded(f.known, "operacao.registro"),
+        registro: f.known,
         ...(f.since ? { desde: f.since } : {}),
         limite_do_registro: f.limits,
       })),

@@ -146,3 +146,8 @@ export function situationFacts(s: PropertyLiveState): SituationFact[] {
     })),
   ];
 }
+
+/** Para a conversa do hóspede: o título do reparo é texto livre da equipe (nomes, danos, custos) e não vai; vai só que existe. */
+export function guestSituationFacts(s: PropertyLiveState): SituationFact[] {
+  return situationFacts({ ...s, pendingMaintenance: s.pendingMaintenance.map((m) => ({ ...m, title: "ha_reparo_pendente" })) });
+}

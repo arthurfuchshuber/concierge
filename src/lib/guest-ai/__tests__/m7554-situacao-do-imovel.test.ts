@@ -193,7 +193,11 @@ describe("o fato que chega à IA do hóspede", () => {
   };
   it("traz o registro, desde quando e o limite do que ele prova", () => {
     const p = compose(READY);
-    for (const t of ["ctx:situacao_agora", "preparo_do_imovel", "2026-12-23", "nao_e_autorizacao_para_entrar_antes", "Trocar resistência do chuveiro", "nao_prova_que_o_reparo_esteja_sendo_feito_agora"]) expect(p).toContain(t);
+    for (const t of ["ctx:situacao_agora", "preparo_do_imovel", "2026-12-23", "nao_e_autorizacao_para_entrar_antes", "ha_reparo_pendente", "2026-12-24", "nao_prova_que_o_reparo_esteja_sendo_feito_agora"]) expect(p).toContain(t);
+  });
+  it("o título do reparo é texto da equipe: fica no painel, nunca na conversa do hóspede", () => {
+    expect(compose(READY)).not.toContain("resistência");
+    expect(situationFacts(READY).map((f) => f.known)).toContain("Trocar resistência do chuveiro");
   });
   it("sem leitura aplicável, o fato não existe", () => expect(compose(null)).not.toMatch(/limite_do_registro/));
 });
