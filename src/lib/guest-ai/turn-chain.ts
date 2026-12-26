@@ -1018,8 +1018,10 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     completed.push("history");
 
     // M7.5.17 (etapa C): só com a conversa na fila da equipe e sem pausa; sem item, prompt e contrato são os de sempre
+    // A geração não injeta `loadConversationOwnership`: sem o retrato da posse, vale o estado da conversa lido no escopo (o carregador confere o resto).
     let pendingReply: PendingReply | null = null;
-    if (deps.loadPendingReply && humanOwnership?.active && !humanOwnership.assigned && !paused) {
+    const inTeamQueue = humanOwnership ? humanOwnership.active && !humanOwnership.assigned : turn.conversationStatus === "needs_human";
+    if (deps.loadPendingReply && inTeamQueue && !paused) {
       try {
         pendingReply = await timeAsync("context", () => step((s) => deps.loadPendingReply!(turn, s)));
       } catch (e) {
