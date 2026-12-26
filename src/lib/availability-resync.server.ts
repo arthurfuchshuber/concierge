@@ -3,14 +3,19 @@
  *
  * Quando falta uma leitura (banco, janela do anúncio, reservas da plataforma), o recálculo falha fechado: não abre
  * nenhuma data. A pendência fica em `fila_webhooks_channex` com `evento = 'availability_resync'` (uma por alvo, com a
- * falha em `erro`) e o cron de 1 minuto refaz o recálculo com espera crescente. `processarFilaChannex` ignora esse
- * evento: as 5 tentativas de lá se esgotariam em segundos numa rajada de avisos.
+ * falha em `erro`) e o cron de 1 minuto refaz o recálculo com espera crescente, SEM prazo para desistir: só um
+ * recálculo completo a encerra. Depois de `ALERT_AFTER` falhas (cerca de meia hora) grava um alerta em
+ * `ai_system_events`, no máximo um por dia. `processarFilaChannex` ignora esse evento: as 5 tentativas de lá se
+ * esgotariam em segundos numa rajada de avisos.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export const RESYNC_EVENT = "availability_resync";
 const MIN = 60_000;
-const GIVE_UP_MS = 48 * 60 * MIN;
+/** Falhas seguidas até o primeiro alerta: a 5ª tentativa acontece 31 minutos depois da criação. */
+const ALERT_AFTER = 5;
+/** Recálculos por rodada; quem falhou espera, então os demais entram na rodada seguinte. */
+const PER_RUN = 50;
 
 /** Alvo do recálculo: imóvel do ConciergeIA, unidade na plataforma ou, sem nenhum dos dois, todos os anúncios. */
 export type ResyncTarget = { propertyId?: string | null; channexPropertyId?: string | null };
@@ -76,14 +81,13 @@ export async function runAvailabilityResyncs(
     .eq("evento", RESYNC_EVENT)
     .eq("processado", false)
     .order("id", { ascending: true })
-    .limit(50);
+    .limit(1000);
   if (error) throw new Error(error.message);
   let done = 0;
   let failed = 0;
-  for (const item of (data ?? []) as any[]) {
-    const created = Date.parse(item.created_at);
-    const attempts = item.tentativas ?? 0;
-    if (!resyncDue(created, attempts, now)) continue;
+  const due = ((data ?? []) as any[]).filter((i) => resyncDue(Date.parse(i.created_at), i.tentativas ?? 0, now));
+  for (const item of due.slice(0, PER_RUN)) {
+    const attempts = (item.tentativas ?? 0) + 1;
     let reason: string | null = null;
     try {
       const { target_property: propertyId, target_unit: unit } = item.payload ?? {};
@@ -103,25 +107,35 @@ export async function runAvailabilityResyncs(
     } catch (e) {
       reason = e instanceof Error ? e.message : String(e);
     }
-    const giveUp = reason !== null && now - created > GIVE_UP_MS;
-    if (giveUp)
-      console.error(
-        "[disponibilidade] recálculo abandonado após 48 h",
-        item.payload?.target,
-        reason,
-      );
-    if (reason === null) done++;
+    const closed = reason === null;
+    if (closed) done++;
     else failed++;
-    const closed = reason === null || giveUp;
     await sb
       .from("fila_webhooks_channex")
       .update({
         processado: closed,
         processado_em: closed ? new Date(now).toISOString() : null,
-        tentativas: attempts + (reason === null ? 0 : 1),
+        tentativas: closed ? item.tentativas : attempts,
         erro: reason?.slice(0, 500) ?? null,
       })
       .eq("id", item.id);
+    if (reason !== null && attempts >= ALERT_AFTER) {
+      const { alertStuckSend } = await import("@/lib/ari-alert.server");
+      await alertStuckSend(
+        sb,
+        {
+          key: `recalculo:${item.id}`,
+          since: Date.parse(item.created_at),
+          propertyId: item.payload?.target_property,
+          channexPropertyId: item.payload?.target_unit,
+          description:
+            "As datas abertas e fechadas deste imóvel não puderam ser recalculadas por completo. Nenhuma data foi aberta e o sistema continua tentando.",
+          reason,
+          metadata: { target: item.payload?.target, attempts },
+        },
+        now,
+      );
+    }
   }
   return { done, failed };
 }

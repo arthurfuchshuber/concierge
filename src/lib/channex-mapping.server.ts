@@ -29,6 +29,11 @@ export type SafeMapTarget = {
    * anúncio aparece sozinho no PriceLabs e os calendários travam juntos.
    */
   sibling?: { channexPropertyId: string; roomTypeId: string };
+  /**
+   * O banco prova que este anúncio JÁ esteve mapeado no canal: `raw_settings.listing_id` (só chega pela leitura do
+   * anúncio mapeado) ou par gêmeo já sincronizado depois de ligado. Ausente = sem prova, ex.: conexão em andamento.
+   */
+  knownMapped?: boolean;
 };
 
 const AIRBNB_SIGMA = "9f7f35ab-3b40-4b84-8483-693122d9604b";
@@ -37,11 +42,11 @@ const AIRBNB_CLAYTON = "24c871d9-d6fd-46f5-944d-a38b8a4df189";
 /** Monta os dois lados de um par de anúncios gêmeos, cada um apontando para o outro. */
 function twinPair(
   a: Omit<SafeMapTarget, "sibling">,
-  b: Omit<SafeMapTarget, "sibling" | "channelId" | "propertyId">,
+  b: Omit<SafeMapTarget, "sibling" | "channelId" | "propertyId" | "knownMapped">,
 ): SafeMapTarget[] {
   return [
     { ...a, sibling: { channexPropertyId: b.channexPropertyId, roomTypeId: b.roomTypeId } },
-    { ...b, channelId: a.channelId, propertyId: a.propertyId, sibling: { channexPropertyId: a.channexPropertyId, roomTypeId: a.roomTypeId } },
+    { ...b, channelId: a.channelId, propertyId: a.propertyId, ...(a.knownMapped ? { knownMapped: true } : {}), sibling: { channexPropertyId: a.channexPropertyId, roomTypeId: a.roomTypeId } },
   ];
 }
 
@@ -77,7 +82,7 @@ export async function loadTwinMappings(): Promise<SafeMapTarget[]> {
   for (const r of (data ?? []) as any[]) {
     out.push(
       ...twinPair(
-        { channelId: r.channel_id, listingId: r.primary_listing_id, channexPropertyId: r.primary_channex_property_id, roomTypeId: r.primary_room_type_id, ratePlanId: r.primary_rate_plan_id, propertyId: r.property_id ?? undefined },
+        { channelId: r.channel_id, listingId: r.primary_listing_id, channexPropertyId: r.primary_channex_property_id, roomTypeId: r.primary_room_type_id, ratePlanId: r.primary_rate_plan_id, propertyId: r.property_id ?? undefined, ...(r.last_sync_at ? { knownMapped: true } : {}) },
         { listingId: r.twin_listing_id, channexPropertyId: r.twin_channex_property_id, roomTypeId: r.twin_room_type_id, ratePlanId: r.twin_rate_plan_id },
       ),
     );
@@ -100,7 +105,7 @@ export async function loadActiveListingsTargets(): Promise<SafeMapTarget[]> {
     () =>
       admin
         .from("property_listing_raw_data")
-        .select("property_id, airbnb_listing_id, channex_channel_id, channex_property_id, channex_room_type_id, channex_rate_plan_id, properties!inner(archived_at)")
+        .select("property_id, airbnb_listing_id, channex_channel_id, channex_property_id, channex_room_type_id, channex_rate_plan_id, mapped_listing_id:raw_settings->>listing_id, properties!inner(archived_at)")
         .in("owner_id", owners)
         .is("sync_paused_at", null)
         .is("properties.archived_at", null)
@@ -118,6 +123,7 @@ export async function loadActiveListingsTargets(): Promise<SafeMapTarget[]> {
     roomTypeId: String(r.channex_room_type_id),
     ratePlanId: String(r.channex_rate_plan_id),
     propertyId: String(r.property_id),
+    ...(String(r.mapped_listing_id ?? "") === String(r.airbnb_listing_id) ? { knownMapped: true } : {}),
   }));
 }
 
@@ -330,8 +336,10 @@ async function activeBookingNights(t: SafeMapTarget, windowEnd?: string, cache?:
  *
  * FALHA FECHADA (26/12/2026): sem os bloqueios locais ou sem a janela do anúncio, só saem as noites que SABIDAMENTE
  * fecham (reservadas, ou além de uma janela conhecida); nenhuma data é aberta. O resultado é `ok: false` e a nova
- * tentativa fica agendada (`availability-resync.server.ts`). Anúncio lido no canal mas ainda sem mapeamento ou sem
- * janela informada continua com `fallbackWindow`.
+ * tentativa fica agendada (`availability-resync.server.ts`). A janela tem três casos quando o canal responde:
+ *  - anúncio presente sem `max_days_notice`: legítimo, vale `fallbackWindow`;
+ *  - anúncio ausente sem prova de mapeamento (`knownMapped`): conexão em andamento, vale `fallbackWindow`;
+ *  - anúncio ausente que o banco sabe mapeado: leitura incompleta (relida uma vez direto da plataforma), só fecha.
  */
 export async function syncRealAvailability(t: SafeMapTarget, userId: string | null, fallbackWindow = 270, flush = true, cache?: NightsCache) {
   const retryTarget = { channexPropertyId: t.channexPropertyId };
@@ -346,9 +354,12 @@ export async function syncRealAvailability(t: SafeMapTarget, userId: string | nu
 }
 
 async function computeAndSendAvailability(t: SafeMapTarget, userId: string | null, fallbackWindow: number, flush: boolean, cache?: NightsCache) {
+  const planIn = (data: any) => (data?.attributes?.rate_plans ?? []).find((r: any) => String(r.settings?.listing_id) === t.listingId);
   const ch = await getChannelCached(t.channelId).catch(() => null);
-  const windowKnown = !!ch?.data;
-  const rp = (ch?.data?.attributes?.rate_plans ?? []).find((r: any) => String(r.settings?.listing_id) === t.listingId);
+  let rp = planIn(ch?.data);
+  // Mapeado e ausente da cópia guardada: confere direto na plataforma antes de tratar como leitura incompleta.
+  if (ch?.data && !rp && t.knownMapped) rp = planIn(await refreshChannel(t.channelId).catch(() => null));
+  const windowKnown = !!ch?.data && (!!rp || !t.knownMapped);
   const notice = Number(rp?.settings?.availability_rule?.max_days_notice);
   const windowDays = Number.isFinite(notice) && notice > 0 ? notice : fallbackWindow;
   const windowEnd = iso(new Date(Date.now() + windowDays * 86_400_000));

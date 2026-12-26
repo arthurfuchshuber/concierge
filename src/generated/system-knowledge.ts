@@ -4452,6 +4452,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9505a6a0e9a9bf367976380ebff0900e"
   },
   {
+    "doc_key": "rule:holdForReassert",
+    "kind": "rule",
+    "title": "Regra — holdForReassert",
+    "content": "REPOSIÇÃO QUE FALHOU (26/12/2026) não fica só no log. As linhas continuam em `sending`, que é a pendência durável: o\ncron as retoma como envio interrompido e só segue adiante depois de repor o valor novo (`flushOnce`). Se nem esta\ngravação passar, o prazo de `SENDING_LEASE_MS` leva ao mesmo lugar.",
+    "source_path": "src/lib/channex-ari.server.ts",
+    "audience": [],
+    "content_hash": "7010e9eb91208ab5e6edf8169a50c8cd"
+  },
+  {
     "doc_key": "rule:HoraPrevista",
     "kind": "rule",
     "title": "Regra — HoraPrevista",
@@ -10860,6 +10869,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d69b445f596e315acadc25678a57de55"
   },
   {
+    "doc_key": "rule:src/lib/ari-alert.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em ari-alert.server.ts",
+    "content": "Alerta de envio ao Airbnb travado (26/12/2026), em `ai_system_events`. Uma pendência que não se resolve sozinha nunca\né encerrada em silêncio: registra um alerta e repete no máximo uma vez por dia, com o id do evento fixado por\npendência e dia (a chave da tabela recusa a repetição). Nunca lança.",
+    "source_path": "src/lib/ari-alert.server.ts",
+    "audience": [],
+    "content_hash": "46d712ea0fdd077154621515f2a6d56d"
+  },
+  {
     "doc_key": "rule:src/lib/arrival-procedure.ts:0",
     "kind": "rule",
     "title": "Regra em arrival-procedure.ts",
@@ -11304,10 +11322,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/availability-resync.server.ts:0",
     "kind": "rule",
     "title": "Regra em availability-resync.server.ts",
-    "content": "NOVA TENTATIVA DO RECÁLCULO DE DISPONIBILIDADE (26/12/2026).\n\nQuando falta uma leitura (banco, janela do anúncio, reservas da plataforma), o recálculo falha fechado: não abre\nnenhuma data. A pendência fica em `fila_webhooks_channex` com `evento = 'availability_resync'` (uma por alvo, com a\nfalha em `erro`) e o cron de 1 minuto refaz o recálculo com espera crescente. `processarFilaChannex` ignora esse\nevento: as 5 tentativas de lá se esgotariam em segundos numa rajada de avisos.",
+    "content": "NOVA TENTATIVA DO RECÁLCULO DE DISPONIBILIDADE (26/12/2026).\n\nQuando falta uma leitura (banco, janela do anúncio, reservas da plataforma), o recálculo falha fechado: não abre\nnenhuma data. A pendência fica em `fila_webhooks_channex` com `evento = 'availability_resync'` (uma por alvo, com a\nfalha em `erro`) e o cron de 1 minuto refaz o recálculo com espera crescente, SEM prazo para desistir: só um\nrecálculo completo a encerra. Depois de `ALERT_AFTER` falhas (cerca de meia hora) grava um alerta em\n`ai_system_events`, no máximo um por dia. `processarFilaChannex` ignora esse evento: as 5 tentativas de lá se\nesgotariam em segundos numa rajada de avisos.",
     "source_path": "src/lib/availability-resync.server.ts",
     "audience": [],
-    "content_hash": "3148691b15e32edd457c38cd80a413cf"
+    "content_hash": "6c84dd7d55c28fd3a4d0d2bc38aa8965"
   },
   {
     "doc_key": "rule:src/lib/background.server.ts:0",
@@ -15516,10 +15534,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:syncRealAvailability",
     "kind": "rule",
     "title": "Regra — syncRealAvailability",
-    "content": "Exporta a disponibilidade REAL do anúncio para a Channex (que o PriceLabs lê):\nnoite reservada = 0, noite livre dentro da janela do anfitrião = 1, além dela = 0.\nSó o delta entra na outbox ARI (limitador 20/min). Preços não são tocados.\n\nFALHA FECHADA (26/12/2026): sem os bloqueios locais ou sem a janela do anúncio, só saem as noites que SABIDAMENTE\nfecham (reservadas, ou além de uma janela conhecida); nenhuma data é aberta. O resultado é `ok: false` e a nova\ntentativa fica agendada (`availability-resync.server.ts`). Anúncio lido no canal mas ainda sem mapeamento ou sem\njanela informada continua com `fallbackWindow`.",
+    "content": "Exporta a disponibilidade REAL do anúncio para a Channex (que o PriceLabs lê):\nnoite reservada = 0, noite livre dentro da janela do anfitrião = 1, além dela = 0.\nSó o delta entra na outbox ARI (limitador 20/min). Preços não são tocados.\n\nFALHA FECHADA (26/12/2026): sem os bloqueios locais ou sem a janela do anúncio, só saem as noites que SABIDAMENTE\nfecham (reservadas, ou além de uma janela conhecida); nenhuma data é aberta. O resultado é `ok: false` e a nova\ntentativa fica agendada (`availability-resync.server.ts`). A janela tem três casos quando o canal responde:\n - anúncio presente sem `max_days_notice`: legítimo, vale `fallbackWindow`;\n - anúncio ausente sem prova de mapeamento (`knownMapped`): conexão em andamento, vale `fallbackWindow`;\n - anúncio ausente que o banco sabe mapeado: leitura incompleta (relida uma vez direto da plataforma), só fecha.",
     "source_path": "src/lib/channex-mapping.server.ts",
     "audience": [],
-    "content_hash": "ff7db4f905be17a1726e15b38beb46ac"
+    "content_hash": "7a81414e445b3ec4dd5c3ac1a229f212"
   },
   {
     "doc_key": "rule:SyncRequiredGate",

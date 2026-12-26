@@ -497,6 +497,36 @@ async function reassertNewer(sb: any, sent: Array<{ row: OutboxTargetRow; parts:
   return copies.length;
 }
 
+/** Uma reposição que falha mantém a linha em `sending`; passado este tempo desde a criação, vira alerta. */
+const REASSERT_ALERT_MS = 60 * 60_000;
+
+/**
+ * REPOSIÇÃO QUE FALHOU (26/12/2026) não fica só no log. As linhas continuam em `sending`, que é a pendência durável: o
+ * cron as retoma como envio interrompido e só segue adiante depois de repor o valor novo (`flushOnce`). Se nem esta
+ * gravação passar, o prazo de `SENDING_LEASE_MS` leva ao mesmo lugar.
+ */
+async function holdForReassert(sb: any, rows: OutboxTargetRow[], e: unknown): Promise<void> {
+  const error = e instanceof Error ? e.message : String(e);
+  console.error("[channex] fila ARI: reposição do valor novo adiada", error);
+  await sb
+    .from("channex_ari_outbox")
+    .update({ status: "sending", last_error: `reposição pendente: ${error}`.slice(0, 500), next_attempt_at: new Date(Date.now() + 60_000).toISOString() })
+    .in("id", rows.map((r) => r.id));
+  const { alertStuckSend } = await import("@/lib/ari-alert.server");
+  for (const r of rows) {
+    const since = Date.parse(r.created_at);
+    if (Date.now() - since < REASSERT_ALERT_MS) continue;
+    await alertStuckSend(sb, {
+      key: `envio:${r.id}`,
+      since,
+      channexPropertyId: (r as any).channex_property_id,
+      description: "Um valor antigo pode ter chegado ao Airbnb depois do valor novo. O sistema continua tentando repor o valor novo.",
+      reason: error,
+      metadata: { kind: r.kind, date_from: r.date_from, date_to: r.date_to },
+    });
+  }
+}
+
 /** Drena a outbox: 1 chamada por tipo (availability / restrictions) e propriedade com todos os itens pendentes. */
 export async function flushAriOutbox(): Promise<FlushResult> {
   const first = await flushOnce();
@@ -560,8 +590,22 @@ async function flushOnce(): Promise<FlushResult & { reasserted: number }> {
       return;
     }
     const claimedIds = new Set(((claimed ?? []) as Array<{ id: string }>).map((r) => r.id));
-    const mine = groupItems.filter((r) => claimedIds.has(r.id));
+    let mine = groupItems.filter((r) => claimedIds.has(r.id));
     if (!mine.length) return;
+
+    // Envio interrompido, ou com a reposição pendente: o valor velho PODE ter chegado por último. Repõe o novo antes de
+    // qualquer outra coisa; sem isso a linha seguiria como "já coberta" e o velho ficaria valendo.
+    const interrupted = mine.filter((r) => r.status === "sending");
+    if (interrupted.length) {
+      try {
+        result.reasserted += await reassertNewer(sb, interrupted.map((row) => ({ row, parts: [{ from: row.date_from, to: row.date_to, values: row.payload ?? {} }] })));
+      } catch (e) {
+        await holdForReassert(sb, interrupted, e);
+        notSent(interrupted.length, "Reposição do valor novo pendente.");
+        mine = mine.filter((r) => r.status !== "sending");
+        if (!mine.length) return;
+      }
+    }
 
     // Só DEPOIS de reivindicar: o que chegou mais novo até aqui já vale. Sem essa leitura nada sai (falha fechada).
     let newer: OutboxTargetRow[];
@@ -609,7 +653,9 @@ async function flushOnce(): Promise<FlushResult & { reasserted: number }> {
       try {
         result.reasserted += await reassertNewer(sb, toSend);
       } catch (e) {
-        console.error("[channex] fila ARI: conferência de envio cruzado falhou", batchId, e);
+        await holdForReassert(sb, toSend.map((p) => p.row), e);
+        notSent(toSend.length, "Reposição do valor novo pendente.");
+        return;
       }
     }
 
