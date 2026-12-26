@@ -180,6 +180,9 @@ async function alertOnce(
     severity: "error",
     reason: "segunda_interrupcao",
   });
+  // o leitor de ocorrências morreu junto, nas duas vezes: a releitura da falha (M7.5.8) olha a grave que ficou sem dono
+  const { rereadAfterReplyFailure } = await import("@/lib/guest-ai-incidents/detector.server");
+  await rereadAfterReplyFailure(db, { tenantId: owner.tenantId, propertyId: owner.propertyId, conversationId: c.id, messageId });
   return true;
 }
 

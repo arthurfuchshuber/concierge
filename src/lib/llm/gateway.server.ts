@@ -21,7 +21,7 @@ import type { LlmContentPart, LlmMessage } from "@/lib/ai-core/contracts";
 import { createLovableGatewayAgentProvider } from "@/lib/ai-core/providers/lovable-gateway.server";
 import type { FetchLike } from "@/lib/ai-core/providers/types";
 import { serializeAgentToolResult } from "@/lib/ai-core/tool-result";
-import { runToolAgent, ToolAgentProviderError } from "@/lib/ai-core/tool-agent";
+import { runToolAgent, ToolAgentProviderError, type SynthesisOutcome } from "@/lib/ai-core/tool-agent";
 import type { ReserveSwitch } from "@/lib/ai-core/reserve";
 import { usablePrimary } from "@/lib/ai-core/router/primary";
 import { sharedBreaker, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
@@ -398,7 +398,8 @@ export type AgentRun = {
   /** Só no turno orquestrado: o texto é um fechamento parcial (Confirmado / Pendente / Indisponível). */
   partial?: boolean;
   /** Só no turno orquestrado: síntese final feita, pulada por falta de tempo, ou não se aplica. */
-  synthesis?: "done" | "skipped" | null;
+  /** `empty` e `failed` só no laço da fundação comum (`ai-core/tool-agent.ts`). */
+  synthesis?: SynthesisOutcome | null;
   /** Só no `ai-core` (7.2.10-A3): trocas para o modelo reserva neste turno. */
   reserveSwitches?: ReserveSwitch[];
   /** Só com o router (C.2): rota inicial e decisões do turno. */
@@ -876,6 +877,8 @@ export interface ModelCallTiming {
   effort?: string;
   /** A chamada foi cortada pelo prazo do turno (só no turno orquestrado). */
   timedOut?: boolean;
+  /** Chamada atendida sem texto nem ferramenta aproveitável: como o provedor disse que terminou (`ai-core/tool-agent.ts`). */
+  emptyFinish?: string;
 }
 
 /**
