@@ -78,6 +78,7 @@ async function defaultNotify(db: GuestAiDb, p: { conversationId: string; propert
     guestMessage: null,
     guest: async () => ({ name: p.guestName, checkinDate: null }),
     keepAssigned: true,
+    notifiedUserIds: undefined,
     pushFailureLog: "[guest-ai:incidents] push da ocorrência falhou",
   });
 }

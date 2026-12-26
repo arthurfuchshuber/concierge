@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T15:50:18.808Z";
+export const GENERATED_AT = "2026-12-26T15:54:28.129Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2713,6 +2713,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/property-timezone.ts",
     "audience": [],
     "content_hash": "c133080e51961339b4374115e172b6d8"
+  },
+  {
+    "doc_key": "rule:defaultNotify",
+    "kind": "rule",
+    "title": "Regra — defaultNotify",
+    "content": "Põe a conversa na fila da equipe pelo mesmo caminho da transferência do turno: um alerta por problema aberto, urgência\nnunca rebaixada, conversa assumida intocada. Só a ocorrência grave é urgente (M7.5.50); antes, toda abertura era.",
+    "source_path": "src/lib/guest-ai-incidents/detector.server.ts",
+    "audience": [],
+    "content_hash": "3972df3d1a89664981087dcd15cfcc35"
   },
   {
     "doc_key": "rule:defaultShowInCleaning",
@@ -5575,6 +5584,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
     "audience": [],
     "content_hash": "b5f0e56ab482bfe5c95c60b5a6da048c"
+  },
+  {
+    "doc_key": "rule:NEEDS_PERSON",
+    "kind": "rule",
+    "title": "Regra — NEEDS_PERSON",
+    "content": "M7.5.50 (26/12/2026, titular): o problema é da IA até ficar constatado que a conversa não resolve.\n`risk` = risco a alguém; `proven` = a conversa mostra que falta uma pessoa; `not_yet` = ainda cabe orientação, nada abre.\nAusente ou inválido (`undefined`) = abre, com a urgência da gravidade: defeito técnico não esconde problema.",
+    "source_path": "src/lib/guest-ai-incidents/contracts.ts",
+    "audience": [],
+    "content_hash": "0dae5bbff10da93259ae63d67584efa9"
   },
   {
     "doc_key": "rule:NEW_INFO_AUD",
@@ -11436,7 +11454,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b77bbd35121c777222354ae357307200"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:11600",
+    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:12897",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa\nassumiu a conversa; `null` = não deu para ler isso ou as recusas da equipe.",
@@ -11448,10 +11466,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-incidents/detector.server.ts:0",
     "kind": "rule",
     "title": "Regra em detector.server.ts",
-    "content": "DETECTOR DE OCORRÊNCIA (15/11/2026): depois de cada fala do hóspede (ou da equipe, quando há chamado aberto), um\nmodelo barato lê a conversa CENTRAL (WhatsApp + plataforma + guia) e decide abrir, reabrir ou fechar o chamado.\nRoda em segundo plano: nunca atrasa nem derruba a resposta. Texto passa pela varredura de segredos antes do modelo.\nAbrir um chamado também encaminha a conversa à equipe (status `needs_human`, urgência alta) e envia o push.",
+    "content": "DETECTOR DE OCORRÊNCIA (15/11/2026): depois de cada fala do hóspede (ou da equipe, quando há chamado aberto), um\nmodelo barato lê a conversa CENTRAL (WhatsApp + plataforma + guia) e decide abrir, reabrir ou fechar o chamado.\nRoda em segundo plano: nunca atrasa nem derruba a resposta. Texto passa pela varredura de segredos antes do modelo.\nAbrir um chamado também encaminha a conversa à equipe (status `needs_human`; urgência alta só na grave) e envia o push.\nM7.5.50: só abre com o problema constatado; enquanto cabe orientação, quem resolve é a IA na conversa.",
     "source_path": "src/lib/guest-ai-incidents/detector.server.ts",
     "audience": [],
-    "content_hash": "42be9d73a66281e3f253e07a531d83ae"
+    "content_hash": "9601fc499ae1dff921da93cebf78e5b3"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-incidents/pending-reply.server.ts:0",
