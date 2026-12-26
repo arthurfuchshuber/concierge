@@ -198,6 +198,9 @@ export interface GuestCredentials {
   pinCode?: string | null;
   wifiPassword?: string | null;
   accessInstructions?: string | null;
+  /** Rótulos do cadastro ("Cadeado Cofre"): o campo do portão costuma guardar a senha do cofre (M7.5.62). */
+  lockLabel?: string | null;
+  gateLabel?: string | null;
   /** Credenciais personalizadas do Dossiê (`custom:cred:*`, 02/12/2026): rótulo + valor, entregues só pela D9. */
   extras?: Array<{ label: string; value: string; /** identidade estável do registro (field_key); ausente = o rótulo */ key?: string }>;
 }
@@ -259,6 +262,8 @@ export interface GuestContext {
     listingFacts: ListingFacts | null;
     /** Outras unidades da conta no mesmo endereço (03/12/2026, caso Murilo); `null` = nenhuma ou leitura falhou. */
     complex?: import("@/lib/guest-ai/property-complex").PropertyComplex | null;
+    /** O que as outras unidades do mesmo endereço declaram e esta não (M7.5.51); `null` = nada, ou leitura falhou. */
+    samePlace?: import("@/lib/guest-ai/same-place").SamePlace | null;
   };
   /** Fase calculada pelo servidor. `inquiry` quando não há reserva vinculada. */
   phase: StayPhase;
@@ -270,6 +275,8 @@ export interface GuestContext {
   stayIncidents?: { registered: number } | null;
   /** M7.5.36: fatos internos do imóvel (última limpeza com baixa, outra estadia depois); `null`/ausente = sem fato (nunca "não houve"). */
   careFacts?: { lastCleaningDay: string; otherConfirmedReservationAfter: boolean } | null;
+  /** M7.5.54: situação do imóvel, da véspera da entrada até a saída; `null`/ausente = fora dessa janela. */
+  propertyLiveState?: import("@/lib/property-live-state").PropertyLiveState | null;
   stay: {
     reservationId: string;
     phase: StayPhase;
@@ -295,7 +302,7 @@ export interface GuestContext {
     details?: import("@/lib/guest-ai/data/cancellation-terms.server").CancellationTerms["details"];
     /** Cards de entrada/saída da reserva: status e previsões (23/11/2026). */
     cards?: import("@/lib/guest-ai/data/cancellation-terms.server").CancellationTerms["cards"];
-    /** Limpeza da saída anterior e manutenções recentes: só conhecimento interno da IA (23/11/2026). */
+    /** Manutenções e ocorrências recentes do imóvel: só conhecimento interno da IA (23/11/2026). */
     internalOps?: import("@/lib/guest-ai/data/cancellation-terms.server").CancellationTerms["internalOps"];
   } | null;
   /**
@@ -336,6 +343,10 @@ export interface GuestContext {
      * (`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo
      * anúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.
      */
+    /** M7.5.62: instrução cadastrada de porta e portão, já sem senha; só com a credencial liberada agora. */
+    entryInstruction?: { text: string; partial: boolean } | { unavailable: "withheld" | "read_failed" } | null;
+    /** Nomes das credenciais liberadas neste turno (NUNCA valores), para a IA dizer o que cada uma abre. */
+    releasedLabels?: { access: string[]; others: string[] };
     accessMethod?: "autonomous" | "autonomous_unconfigured" | "in_person" | "unknown";
     /** M7.5.2: detalhe (configuração do código, origem, conflito oficial × cadastro). Só modalidade, nunca valor. */
     accessDetail?: import("@/lib/guest-ai/data/credentials.server").AccessMethodResolution;

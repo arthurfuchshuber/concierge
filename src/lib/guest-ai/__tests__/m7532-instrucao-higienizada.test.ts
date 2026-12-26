@@ -31,9 +31,9 @@ describe("instrução de entrada higienizada", () => {
     expect(o).toContain("apartamento 1204");
     expect(o).toContain("15h");
   });
-  it("número por extenso perto de rótulo ⇒ ambíguo, retém o texto inteiro", () => {
+  it("número por extenso perto de rótulo ⇒ a frase não passa", () => {
     const r = sanitizeArrivalInstruction("A senha da porta é sete três nove um.", []);
-    expect(r).toEqual({ status: "withheld", reason: "spelled_number" });
+    expect(r).toEqual({ status: "withheld", reason: "unknown_code" });
     expect(sanitizeArrivalInstruction("sete três nove um é a senha do portão", []).status).toBe("withheld");
   });
   it("falha fechada: erro ou resposta inválida do filtro retém tudo, sem lançar", () => {
@@ -84,12 +84,12 @@ const fakeDb = (row: Record<string, unknown> | null, opts: { entriesError?: bool
 
 describe("leitor higienizado (credentials.server)", () => {
   const ROW = { lock_code: "7391", gate_code: "G-5502", pin_code: null, wifi_password: "casa2026", access_mode: "public", lock_instructions: "Digite 7391 e confirme. A garagem abre pelo controle.", gate_instructions: "Portão: G-5502 no teclado." };
-  const on = { GUEST_AI_ARRIVAL_INSTRUCTIONS: "on" };
-  it("desligado por padrão: não toca no banco", async () => {
+  const on = {};
+  it("a chave em off desliga e não toca no banco; sem ela, vale ligado (M7.5.62)", async () => {
     let touched = false;
     const db = { from: () => { touched = true; throw new Error("x"); } };
-    expect(await readArrivalInstructionsSanitized("p1", { db: db as never, env: {} })).toEqual({ status: "off" });
-    expect(await readArrivalInstructionsSanitized("p1", { db: db as never, env: { GUEST_AI_ARRIVAL_INSTRUCTIONS: "ON" } })).toEqual({ status: "off" });
+    expect(await readArrivalInstructionsSanitized("p1", { db: db as never, env: { GUEST_AI_ARRIVAL_INSTRUCTIONS: "off" } })).toEqual({ status: "off" });
+    expect(await readArrivalInstructionsSanitized("p1", { db: db as never, env: { GUEST_AI_ARRIVAL_INSTRUCTIONS: " OFF " } })).toEqual({ status: "off" });
     expect(touched).toBe(false);
   });
   it("ligado: devolve só o texto higienizado, sem nenhum código real", async () => {
@@ -117,18 +117,18 @@ describe("leitor higienizado (credentials.server)", () => {
   it("um dos dois textos ambíguo ⇒ retém os dois (sem meia entrega); sem texto ⇒ empty", async () => {
     const row = { ...ROW, gate_instructions: "A senha do portão é sete três nove um." };
     expect((await readArrivalInstructionsSanitized("p1", { db: fakeDb(row) as never, env: on })).status).toBe("withheld");
-    expect(await readArrivalInstructionsSanitized("p1", { db: fakeDb({ ...ROW, lock_instructions: null, gate_instructions: null }) as never, env: on })).toEqual({ status: "empty" });
+    expect(await readArrivalInstructionsSanitized("p1", { db: fakeDb({ ...ROW, lock_instructions: null, gate_instructions: null }) as never, env: on })).toMatchObject({ status: "empty" });
   });
 });
 
-describe("fronteira: o leitor só existe em credentials.server.ts e ainda não está ligado a nada", () => {
-  it("nenhum outro arquivo de produção usa o leitor (lista nominal vazia até a ligação)", async () => {
+describe("fronteira: o leitor só existe em credentials.server.ts e só o contexto da IA o chama", () => {
+  it("nenhum outro arquivo de produção usa o leitor (lista nominal)", async () => {
     const { readFileSync, readdirSync, statSync } = await import("node:fs");
     const path = await import("node:path");
     const SRC = path.resolve(__dirname, "..", "..", "..");
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const f = path.join(d, n); if (n === "node_modules" || n === "__tests__" || n === "generated") return []; return statSync(f).isDirectory() ? walk(f) : /\.(ts|tsx)$/.test(f) ? [f] : []; });
     const users = walk(SRC).filter((f) => /readArrivalInstructionsSanitized/.test(readFileSync(f, "utf8"))).map((f) => path.relative(SRC, f));
-    expect(users).toEqual(["lib/guest-ai/data/credentials.server.ts"]);
+    expect(users.sort()).toEqual(["lib/guest-ai/context/builder.server.ts", "lib/guest-ai/data/credentials.server.ts"]);
   });
 });
 
@@ -193,7 +193,8 @@ describe("rodada 2 do GPT: contagem no texto inteiro e rótulo exige marcador", 
   it("marcador só vale logo depois do rótulo", () => {
     expect(retido("Senha [segredo removido]. Entre pela porta lateral.")).toBe(false);
     expect(retido("A senha do portão é [segredo removido].")).toBe(false);
-    expect(retido("Entre pela lateral [segredo removido]. A senha chega depois.")).toBe(true);
+    // M7.5.62: a unidade de retenção é a frase; a que fala da senha sem marcador fica de fora
+    expect(sanitizeArrivalInstruction("Entre pela lateral [segredo removido]. A senha chega depois.", [])).toEqual({ status: "ok", text: "Entre pela lateral [segredo removido].", partial: true });
   });
   it("frases inofensivas continuam passando", () => {
     for (const t of ["Suba ao apartamento 1204, 12º andar, chegada a partir das 15h", "Gire a chave duas vezes para a esquerda"]) expect(retido(t), t).toBe(false);

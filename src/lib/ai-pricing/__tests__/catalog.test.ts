@@ -18,6 +18,7 @@ import {
 
 const ROUTE = "lovable-gateway";
 const FLASH = "google/gemini-3.8-flash";
+const HELIUM = "google/gemini-helium";
 const ASTRA = "openai/gpt-6-astra";
 const EMBED = "google/gemini-embedding-2";
 const ms = (iso: string) => Date.parse(iso);
@@ -49,7 +50,7 @@ const derive = (base: PriceVersion, over: Partial<PriceVersion>) =>
 
 describe("catálogo de preços", () => {
   it("é íntegro: versões bem formadas, congeladas, com chave derivada do conteúdo e fonte oficial", () => {
-    expect(PRICE_CATALOG).toHaveLength(14);
+    expect(PRICE_CATALOG).toHaveLength(17);
     expect(catalogProblems(PRICE_CATALOG)).toEqual([]);
     expect(PRICE_CATALOG_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}\.\d+$/);
     for (const v of PRICE_CATALOG) {
@@ -80,10 +81,11 @@ describe("catálogo de preços", () => {
     expect(prices(FLASH, "2026-11-30T12:00:00Z")).toEqual(["0.75", "3.75", "0.075", null]);
     expect(prices(FLASH, "2026-12-31T23:59:59Z")).toEqual(["0.75", "3.75", "0.075", null]);
     expect(prices(FLASH, "2027-01-01T00:00:00Z")).toEqual(["1.5", "7.5", "0.15", null]);
+    expect(prices(HELIUM, "2026-12-27T00:00:00Z")).toEqual(["1.5", "7.5", "0.075", null]);
     expect(prices(ASTRA, "2026-11-30T12:00:00Z")).toEqual(["10", "50", "1", "12.5"]);
     expect(prices(EMBED, "2028-01-01T00:00:00Z")).toEqual(["0.2", null, null, null]);
     expect(
-      scheduledVersions(PRICE_CATALOG, ms("2026-11-30T00:00:00Z")).map(
+      scheduledVersions(PRICE_CATALOG, ms("2026-12-27T00:00:00Z")).map(
         (v) => `${v.rateCategory}=${v.price}`,
       ),
     ).toEqual(["input=1.5", "output=7.5", "cache_read=0.15"]);

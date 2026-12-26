@@ -3,6 +3,8 @@
 // Tudo recebe o cliente DA PESSOA (RLS) e a lista de imóveis que ela enxerga; nada aqui importa o cliente administrativo.
 // Só LÊ. Onde o dado não existe no cadastro, o resultado diz que não existe (não inventa).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
+import { addressKey } from "@/lib/guest-ai/property-complex";
+import { groupByListing, type ReservationListingRow } from "@/lib/reservation-listing";
 import {
   ledgerTotals,
   reconcileProperty,
@@ -504,8 +506,10 @@ export type PropertyRow = {
 export const PORTFOLIO_COLUMNS =
   "id, name, address, address_note, city, state, apartment_number, apartment_floor, in_condominium, has_elevator, parking_spots, gate_label, airbnb_guest_count, airbnb_bedroom_count, airbnb_bathroom_count, airbnb_amenities";
 
-// Chave do prédio/complexo: endereço sem o número da unidade + cidade. Sem endereço não há como agrupar (chave nula).
+// Chave do prédio/complexo: a MESMA da IA de hóspedes (rua + número + cidade, sem apto nem CEP). Sem número: endereço sem o número da unidade + cidade. Sem endereço não há como agrupar (chave nula).
 export function complexKey(p: Pick<PropertyRow, "address" | "city">): string | null {
+  const key = addressKey(p.address, p.city);
+  if (key) return key;
   const a = norm(p.address)
     .replace(
       /\s*[-,]?\s*\b(apto|apt|ap|apartamento|unidade|sala|casa|studio|estudio|loja)\b\.?\s*[\w-]*\s*$/i,
@@ -649,12 +653,32 @@ type LedgerRow = {
   paid_at: string | null;
 };
 
+/** Faturamento de cada anúncio de uma casa com gêmeo, isolado. */
+export function receitaPorAnuncio<T extends ReconcileReservation>(rows: T[], listings: ReadonlyMap<string, ReservationListingRow>) {
+  return groupByListing(rows, listings).map((g) => {
+    const { estadias, totais } = reconcileProperty(g.rows);
+    return {
+      anuncio: g.listing.title ?? "(anúncio não identificado)",
+      gemeo: g.listing.is_twin,
+      estadias,
+      receitaBruta: totais.faturamentoBruto,
+      comissaoCanal: totais.comissaoCanal,
+      taxaLimpeza: totais.taxaLimpeza,
+      repasseCoAnfitriao: totais.repasseCoAnfitriao,
+      liquidoDoAnfitriao: totais.liquidoDoAnfitriao,
+      repasseCoAnfitriaoEstimado: totais.repasseCoAnfitriaoEstimado,
+    };
+  });
+}
+
 export function consolidateFinance(args: {
   reservations: FinReservation[];
   ledger: LedgerRow[];
   names: Map<string, string>;
   taxaGestaoPct: number | null;
   ranking?: number;
+  /** Anúncio de cada reserva das casas com gêmeo (`reservation_listings`). */
+  listings?: ReadonlyMap<string, ReservationListingRow>;
 }) {
   const top = args.ranking ?? 5;
   const byProp = new Map<string, FinReservation[]>();
@@ -690,6 +714,16 @@ export function consolidateFinance(args: {
   const lanc = ledgerTotals(args.ledger);
   const repasse = repasseLiquido(totais, lanc, args.taxaGestaoPct);
   const semImovel = args.ledger.filter((e) => !e.property_id).length;
+  // Regra do titular (26/12/2026): faturamento é do anúncio. Casa com gêmeo entra no ranking como anúncios separados;
+  // os totais e o custo (livro-caixa é da casa) continuam por imóvel, sem contar nenhuma reserva duas vezes.
+  const comGemeo = new Set([...(args.listings?.values() ?? [])].map((l) => l.property_id));
+  const anuncios = [...comGemeo].flatMap((id) =>
+    receitaPorAnuncio(byProp.get(id) ?? [], args.listings!).map((a) => ({ imovelId: id, imovel: args.names.get(id) ?? "(sem nome)", ...a })),
+  );
+  const receita = [
+    ...porImovel.filter((r) => !comGemeo.has(r.imovelId)),
+    ...anuncios,
+  ];
   return {
     estadias: sum((r) => r.estadias),
     totais: {
@@ -698,10 +732,11 @@ export function consolidateFinance(args: {
       recebiveisLivroCaixa: repasse.componentes.recebiveis,
     },
     repasseGlobal: repasse,
-    rankingMaiorReceita: [...porImovel]
+    rankingMaiorReceita: receita
       .sort((a, b) => b.receitaBruta - a.receitaBruta)
       .slice(0, top),
     rankingMaiorCusto: [...porImovel].sort((a, b) => b.custoTotal - a.custoTotal).slice(0, top),
+    ...(anuncios.length ? { anunciosGemeos: anuncios } : {}),
     imoveisConsiderados: porImovel.length,
     discrepanciasTotal: porImovel.reduce((a, r) => a + r.discrepancias, 0),
     avisos: semImovel

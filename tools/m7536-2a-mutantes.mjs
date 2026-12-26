@@ -44,7 +44,7 @@ const M = [
   [R, "endereço sem crivo", "sources: sanitizeSources(i.sources ?? [], terms),", "sources: [...(i.sources ?? [])],"],
   [W, "endereço com consulta e fragmento", "return `${u.protocol}//${u.host}${u.pathname}`.slice(0, 300);", "return url.slice(0, 300);"],
   [X, "endereços vão ao modelo", "inResult = rest as ToolResult;", "inResult = rawResult;"],
-  [G, "consulta só observada na entrega", "        if (deps.onToolUse) {\n          for (const o of outcomes) {", "        if (false) {\n          for (const o of outcomes) {"],
+  [G, "consulta só observada na entrega", "        if (deps.onToolUse) {\n          for (const o of ran) {", "        if (false) {\n          for (const o of ran) {"],
   [G, "entregue sempre verdadeiro", "if (delivered && deps.onToolDelivered) {", "if (deps.onToolDelivered) {"],
   [S, "roteiro manda dizer que não tem informação", "Evento que não está no bloco também se pesquisa", "Fora dele, diga que não tem informação"],
   [S, "roteiro sem fonte oficial para afirmar", "quando o organizador, o local ou o órgão oficial os confirmar", "quando houver notícia"],

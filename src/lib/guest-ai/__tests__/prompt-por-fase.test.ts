@@ -49,8 +49,8 @@ describe("prompt por fase (16/11/2026)", () => {
   it("regras que hóspede de consulta também aciona continuam em todas as fases", () => {
     for (const phase of PHASES) {
       const s = sys(phase);
-      expect(s).toMatch(/Entrada antecipada: vale o horário oficial/);
-      expect(s).toMatch(/Saída tardia: não é possível estender/);
+      expect(s).toMatch(/abrir exceção a eles é decisão da equipe/);
+      expect(s).toMatch(/quem vai entrar depois ou sair antes não precisa de liberação/);
       expect(s).toMatch(/Chegada dentro da janela de check-in é previsão normal/);
       expect(s).toMatch(/Quando não cabe aqui, seja consultora/);
       expect(s).toMatch(/Pedido de desconto, sem encaminhar/);

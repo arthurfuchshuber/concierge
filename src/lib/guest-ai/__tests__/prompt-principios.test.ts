@@ -20,8 +20,8 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.1");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-05.1");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.8");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-26.2");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -117,11 +117,11 @@ describe("Pilar 3 · comercial, preços e calendário", () => {
 });
 
 describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
-  it("entrada antecipada e saída tardia autônomas; chegada depois do limite: autônomo orienta, presencial verifica", () => {
+  it("exceção de horário com a equipe; chegada depois do limite: autônomo orienta, presencial verifica", () => {
     has(
-      /você trata sozinha os pedidos de horário/,
-      /a equipe entra em contato no próprio dia, sem prometer nem negar/,
-      /Saída tardia: não é possível estender, nem com cobrança/,
+      /abrir exceção a eles é decisão da equipe/,
+      /sem prometer, negar, dar prazo nem garantir aviso/,
+      /quem vai entrar depois ou sair antes não precisa de liberação/,
       /Com ctx:metodo_de_acesso autonomo, sem equipe nem encaminhamento/,
       /Presencial ou nao_comprovado: diga que vai verificar internamente com a equipe a possibilidade de receber nesse horário e marque handoff com urgência alta, team_relay e other_conditions/,
     );
@@ -135,7 +135,7 @@ describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
     );
   });
   it("cancelamento e alterações: dúvida é informação; pedido real com fatos, caminho no app e equipe em paralelo", () => {
-    has(/Dúvida sobre regras .* são informação: intenção informational_query/, /sondagem sobre flexibilidade de horário/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /inclusive na carência da plataforma: ainda está no prazo/, /encerrado, também no Não reembolsável/, /Nunca estimule cancelar nem prometa aprovação prévia/);
+    has(/Dúvida sobre regras .* são informação: intenção informational_query/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /inclusive na carência da plataforma: ainda está no prazo/, /encerrado, também no Não reembolsável/, /Nunca estimule cancelar nem prometa aprovação prévia/);
   });
 });
 
@@ -151,8 +151,8 @@ describe("Pilar 6 · soberania da equipe", () => {
   it("encaminhamento silencioso com três exceções em primeira pessoa; coerência com a pergunta à equipe; autonomia", () => {
     has(
       /Encaminhamento silencioso/,
-      /Três exceções/, /o reparo de algo com defeito .* a verificação interna de um pedido fora das regras da casa e o pedido para conferirem um objeto esquecido\./,
-      /Dúvida de informação sobre a acomodação, a estadia ou a cidade .* não encaminha; a única exceção é a confirmação de fato com botões/,
+      /Três exceções/, /o reparo de algo com defeito .* a pergunta que você leva à equipe \(teamDecision\) e o pedido para conferirem um objeto esquecido\./,
+      /Dúvida de informação sobre a acomodação, a estadia ou a cidade .* não encaminha; a única exceção é a pergunta à equipe/,
       /Handoff só quando a solução exige intervenção física no imóvel .* ou há risco à segurança/,
       /O que você pergunta à equipe em handoff\.question não se antecipa ao hóspede/,
       /complexidade, insistência ou pedido para falar com alguém não são motivo para chamar a equipe/,
@@ -167,7 +167,7 @@ describe("princípios de conversa", () => {
       /Comodidade, serviço ou instalação só se afirma se declarada, e também não se nega sem fonte/,
       /padrões locais como voltagem e plugue/,
       /abra pela resposta objetiva/,
-      /quem pergunta de pet quer saber da taxa/,
+      /próximo passo só quando a pessoa está de fato executando, decidindo ou travada/,
       /Pergunte só o indispensável/,
       /Sem clichês de SAC, voz passiva burocrática, bordões, lamentos, culpa formal ou promessa de prazo/,
     );
@@ -188,7 +188,7 @@ describe("princípios de conversa", () => {
     has(/hospitalityMilestone checkin_confirmed/, /milestoneQuote leva o trecho literal do hóspede/, /Chegou não é entrou/, /o relógio nunca é evidência/, /'Posso entrar agora\?' pede sim ou não/, /Guia digital só é citado se a conta o enviou/);
   });
   it("contexto: cinco fontes, documento vivo com limites, dados internos não citados", () => {
-    has(/Fontes da verdade, cada uma soberana no seu assunto/, /nunca em senhas, liberação de credenciais, valores, horários oficiais ou exceções/, /groundedOn/, /nunca citadas a ele/, /ctx:operacao_interna .* ao hóspede, nada de limpeza/, /<ja_enviadas_apos_a_atual> é o que o hóspede já recebeu/);
+    has(/Fontes da verdade, cada uma soberana no seu assunto/, /nunca em senhas, liberação de credenciais, valores, horários oficiais ou exceções/, /groundedOn/, /nunca citadas a ele/, /ctx:operacao_interna .* é só para você/, /Ao hóspede, nada de danos, custos/, /<ja_enviadas_apos_a_atual> é o que o hóspede já recebeu/);
   });
   it("emergência de pessoas em todos os canais", () => {
     for (const s of SURFACES) {

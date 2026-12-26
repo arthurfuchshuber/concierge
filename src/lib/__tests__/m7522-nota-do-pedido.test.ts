@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BOOKING_NOTE_HOLD_DEADLINE_MS, BOOKING_NOTE_READ_MAX_MS, bookingNoteStep, holdBookingNoteReply, type NoteRequestState } from "@/lib/booking-note-hold";
-import { isBookingNoteTurn } from "@/lib/guest-ai/validation/booking-note";
+import { canRereadBookingNote } from "@/lib/guest-ai/validation/booking-note";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import type { HistoryResult } from "@/lib/guest-ai/history";
 
@@ -78,18 +78,16 @@ const decision = (over: Partial<ModelDecision> = {}): ModelDecision =>
 const hist = (text: string, media: unknown = null): HistoryResult =>
   ({ status: "available", conversationId: "c", currentMessageId: "m", counts: {}, entries: [{ ref: "r", messageId: "m", speaker: "guest", channel: "airbnb", at: "", text, media, delivery: "delivered", current: true }] }) as unknown as HistoryResult;
 
-describe("N8 só a nota recebe o sinal", () => {
-  it.each(["Boa tarde, somos uma família. Agradecemos a disponibilidade.", "Iremos em 3 casais e 2 carros. Conhecer Foz!", "Viagem de última hora, pretendemos fazer compras"])("nota: %s", (t) => {
-    expect(isBookingNoteTurn(decision(), hist(t))).toBe(true);
+describe("N8 só vai à releitura o que pode ser nota (M7.5.52: por fatos, nenhuma palavra)", () => {
+  it.each(["Boa tarde, somos uma família. Agradecemos a disponibilidade.", "Precisamos de hospedagem para o fim de ano", "Gostaria de saber o horário"])("a IA julga: %s", (t) => {
+    expect(canRereadBookingNote(decision(), hist(t))).toBe(true);
   });
-  it.each(["Boa tarde, tudo bem?", "Gostaria de saber o horário", "Vamos levar um cachorro", "Preciso de um berço"])("não é nota: %s", (t) => {
-    expect(isBookingNoteTurn(decision(), hist(t))).toBe(false);
-  });
-  it("mídia ou veto do modelo", () => {
+  it("pergunta com ?, mídia ou veto do modelo ⇒ nunca", () => {
     const t = "Boa tarde, somos uma família.";
-    expect(isBookingNoteTurn(decision(), hist(t, { kind: "image" }))).toBe(false);
+    expect(canRereadBookingNote(decision(), hist("Boa tarde, tudo bem?"))).toBe(false);
+    expect(canRereadBookingNote(decision(), hist(t, { kind: "image" }))).toBe(false);
     for (const over of [{ intents: ["problem_report"] }, { handoff: { needed: true, question: "?", urgency: "normal" } }, { formalChangeRequests: ["dates"] }, { credentialIntent: "would_deliver" }, { commitments: ["x"] }])
-      expect(isBookingNoteTurn(decision(over as unknown as Partial<ModelDecision>), hist(t))).toBe(false);
+      expect(canRereadBookingNote(decision(over as unknown as Partial<ModelDecision>), hist(t))).toBe(false);
   });
 });
 

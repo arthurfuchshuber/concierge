@@ -15,6 +15,8 @@ export const AssistantAskInput = z.object({
    * Com ele, o turno não grava a pergunta de novo: confere que ela é desta pessoa e desta conversa e responde a ela.
    */
   existingUserMessageId: z.string().uuid().nullable().optional(),
+  /** Ações preparadas que ainda esperam o toque nesta tela (ids dados pelo servidor), para o modelo poder corrigi-las. */
+  openActionIds: z.array(z.string().uuid()).max(20).optional(),
   /** Rota em que a pessoa está — "onde eu marco isso?" depende disso. */
   currentPath: z.string().max(300).nullable().optional(),
   /**
@@ -48,6 +50,13 @@ export const AssistantAskInput = z.object({
     })
     .nullable()
     .optional(),
+});
+
+/** Mensagem que espera a vez enquanto a anterior é respondida. O id vem da tela: repetir o envio não grava duas. */
+export const AssistantQueueInput = z.object({
+  id: z.string().uuid(),
+  threadId: z.string().uuid(),
+  message: AssistantAskInput.shape.message,
 });
 
 /** Outra execução já responde a esta pergunta: a pessoa lê esta frase e a resposta chega pelo histórico. */

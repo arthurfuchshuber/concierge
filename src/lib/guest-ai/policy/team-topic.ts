@@ -13,7 +13,11 @@
  *
  * Sobre esse assunto a IA pode: calar, encaminhar sem texto, ou (uma única vez desde a última fala da equipe) dizer em
  * uma frase curta que a equipe dá o retorno, sempre com encaminhamento. Emergência mantém as regras próprias.
+ *
+ * M7.5.54: enquanto a decisão só espera o toque nos botões (ninguém assumiu), a pessoa pode MUDAR o pedido. A IA leva a
+ * pergunta nova (`teamDecision`) e diz a frase curta, quantas vezes o pedido mudar; quem troca o cartão é o código.
  */
+import { SUBJECT_KIND } from "@/lib/team-decision";
 import type { OpenCase } from "@/lib/guest-ai/types";
 import {
   commitmentKindsOf,
@@ -35,6 +39,8 @@ export function teamTopicAckCode(caseIds: readonly string[]): string {
       : "";
   return id ? `${TEAM_TOPIC_ACK_CODE}_${id}` : TEAM_TOPIC_ACK_CODE;
 }
+/** Turno que levou o problema à equipe E já disse ao hóspede que ela volta (M7.5.62): o aviso daquele assunto está dado. */
+export const TEAM_RELAY_SAID_CODE = "team_relay_said";
 /** Código gravado quando as tentativas se esgotam e só a equipe é avisada. */
 export const TEAM_TOPIC_HELD_CODE = "team_topic_held";
 /** Tamanho máximo da frase curta (assinatura estrutural; o conteúdo segue nos validadores de sempre). */
@@ -88,6 +94,10 @@ export interface TeamTopicVerdict {
   declaredKinds: FormalChangeKind[];
   /** Sinal que ligou a mensagem ao caso. */
   signal: "none" | "same_kind" | "relation";
+  /** O pedido pendente mudou e a pergunta nova vai à equipe. */
+  reask?: true;
+  /** Só há decisões à espera do toque: nenhuma pessoa conduz o assunto, e a frase curta não tira a conversa da IA. */
+  onlyPending?: true;
 }
 
 export function teamOwnedCases(cases: readonly OpenCase[]): OpenCase[] {
@@ -125,6 +135,14 @@ export function evaluateTeamTopic(
   const protectedKinds = otherTopic && reviewed ? rigidKinds : allKinds;
   const related = d.caseRelation === "related";
   const signal = sameKind ? "same_kind" : related ? "relation" : "none";
+  const onlyPending = owned.every((c) => c.source === "decision" && c.status === "pending");
+  const asksKind = d.teamDecision ? SUBJECT_KIND[d.teamDecision.subject] : null;
+  const reask =
+    related &&
+    onlyPending &&
+    asksKind !== null &&
+    owned.some((c) => c.decisionKind === asksKind || (c.decisionKind === "operational_concession" && asksKind === "general_decision")) &&
+    sig.formalChangeRequests.every((k) => allKinds.includes(k));
   const as = (state: TeamTopicState): TeamTopicVerdict => ({
     state,
     protectedKinds,
@@ -132,6 +150,7 @@ export function evaluateTeamTopic(
     caseIds,
     declaredKinds: sig.formalChangeRequests.filter((k) => allKinds.includes(k)),
     signal,
+    ...(onlyPending ? { onlyPending } : {}),
   });
 
   if (sig.intents.includes("emergency")) return as("free");
@@ -144,15 +163,15 @@ export function evaluateTeamTopic(
   const kinds = commitmentKindsOf(d) ?? [];
   const shortAck =
     related &&
-    sig.formalChangeRequests.length === 0 &&
+    (reask || sig.formalChangeRequests.length === 0) &&
     d.handoff.needed &&
     d.credentialIntent === "none" &&
     d.commitments.length > 0 &&
     kinds.length > 0 &&
     kinds.every((k) => k === "team_relay") &&
     d.reply.trim().length <= TEAM_TOPIC_ACK_MAX_CHARS &&
-    !owned.some((c) => c.ackUsed === true);
-  return as(shortAck ? "ack" : "blocked");
+    (reask || !owned.some((c) => c.ackUsed === true));
+  return shortAck && reask ? { ...as("ack"), protectedKinds: [], reask } : as(shortAck ? "ack" : "blocked");
 }
 
 /** Bloqueios que, esgotadas as tentativas, significam "não deu para falar sem entrar no assunto da equipe". */

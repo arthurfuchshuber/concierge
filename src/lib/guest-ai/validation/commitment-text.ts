@@ -249,6 +249,8 @@ export function missingPortugueseAccents(reply: string, language: string): boole
 /** Evidência que o SISTEMA tem para afirmações retrospectivas. */
 export interface TextEvidence {
   credentialReleaseAllowed: boolean;
+  /** Entrada antecipada decidida pela equipe (M7.5.54); ausente = nenhuma. */
+  earlyCheckinAuthorizedTime?: string | null;
   lateCheckoutAuthorizedTime: string | null;
   humanOwnershipActive: boolean;
   /** O calendário do sistema mostra noites livres e reserváveis: afirmar disponibilidade tem fonte. */
@@ -261,11 +263,82 @@ export interface TextEvidence {
   availabilityInClause?: (clause: string) => boolean;
 }
 
-export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host"] as const;
+export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host", "text_credential_unnamed"] as const;
 export type TextBlock = (typeof TEXT_BLOCKS)[number];
+
+/**
+ * CONDUÇÃO (M7.5.48): bloqueios que só leem o JEITO DE FALAR, por palavra. Pedem uma releitura e depois viram aviso no
+ * rastro: nunca calam a IA nem transferem. Lista FECHADA; o que não está aqui é autoridade ou fato e segue recusando
+ * (compromisso, calendário, reserva dada como confirmada, unidade, credencial, valor). `text_extension_repeated` e
+ * `text_late_arrival_relay` ficam fora: são regras do titular (GOVERNANCE.md 3.3 e 4.4).
+ */
+export const CONDUCT_BLOCKS = [
+  "text_denies_portfolio",
+  "text_sac_jargon",
+  "text_empty_flattery",
+  "text_third_person_host",
+  "text_missing_accents",
+  "text_asks_known_dates",
+  "text_booking_invite_with_stay",
+  "text_booking_invite_on_pending_request",
+  "text_credential_unnamed",
+] as const satisfies readonly TextBlock[];
+export type ConductBlock = (typeof CONDUCT_BLOCKS)[number];
+
+const CONDUCT_SET: ReadonlySet<string> = new Set(CONDUCT_BLOCKS);
+
+/** Só há bloqueio de condução (e há ao menos um)? Junto de autoridade ou fato, vale a recusa inteira. */
+export function onlyConductBlocked(blocks: readonly string[]): blocks is ConductBlock[] {
+  return blocks.length > 0 && blocks.every((b) => CONDUCT_SET.has(b));
+}
+
+export function isConductBlock(code: string): code is ConductBlock {
+  return CONDUCT_SET.has(code);
+}
+
+/**
+ * SUSPEITA DE PALAVRA (M7.5.53): a leitura não soube classificar a frase, ou leu como "ação concluída" algo que só
+ * descreve um estado. Pede UMA releitura; se a IA, avisada, mantém a frase, vale o que ela entendeu. Quem decide se a
+ * acusação cabe aqui é `TextCheck.wordOnly`, caso a caso: horário, entrega de senha, benefício, ação dita em 1ª pessoa e
+ * compromisso declarado sem autorização nunca entram.
+ */
+export const SUSPICION_BLOCKS = ["text_commitment_unclassifiable", "text_completion_without_evidence"] as const satisfies readonly TextBlock[];
+/** `text_unit_unverified` (M7.5.60) entra só quando o validador de unidades diz que é só leitura de nome. */
+export type SuspicionBlock = (typeof SUSPICION_BLOCKS)[number] | "text_unit_unverified";
+export function isSuspicionBlock(code: string): code is (typeof SUSPICION_BLOCKS)[number] {
+  return (SUSPICION_BLOCKS as readonly string[]).includes(code);
+}
+/**
+ * O que foi acusado, para saber se a frase mantida é a MESMA que a IA releu: tipo e dados citados (datas, noites,
+ * horários), nunca a redação. Mesma ideia com outras palavras é a mesma suspeita; tipo ou dado novo é suspeita nova.
+ */
+export interface Suspicion {
+  block: SuspicionBlock;
+  /** Tipo do compromisso acusado; `idioma` quando a leitura não conhece a língua; `acomodacao` para nome citado. */
+  object: CommitmentKind | "idioma" | "acomodacao";
+  /** Dados da frase acusada. */
+  facts: string[];
+  /** Dados da resposta inteira: reescrever pode trazer para a frase um dado que estava ao lado dela. */
+  replyFacts: string[];
+}
+export function sameSuspicion(now: Suspicion, reviewed: readonly Suspicion[]): boolean {
+  return reviewed.some((r) => r.block === now.block && r.object === now.object && now.facts.every((f) => r.replyFacts.includes(f)));
+}
+
+/** Bloqueios que a IA já releu por inteiro. Sem nenhuma suspeita registrada não houve o que reler: segue recusando. */
+export function reviewedBlocks(blocks: readonly SuspicionBlock[], now: readonly Suspicion[], reviewed: readonly Suspicion[]): SuspicionBlock[] {
+  return blocks.filter((b) => {
+    const own = now.filter((x) => x.block === b);
+    return own.length > 0 && own.every((x) => sameSuspicion(x, reviewed));
+  });
+}
 
 export interface TextCheck {
   blocks: TextBlock[];
+  /** Dos `blocks`, os que são só suspeita de palavra (`SUSPICION_BLOCKS`), sem autoridade nem fato envolvido. */
+  wordOnly: SuspicionBlock[];
+  /** O conteúdo de cada suspeita de `wordOnly`. */
+  suspicions: Suspicion[];
   detectedKinds: CommitmentKind[];
   undeclaredKinds: CommitmentKind[];
   language: TextAnalysis["language"];
@@ -340,6 +413,7 @@ export function relaysLateArrivalToTeam(text: string): boolean {
 /** Voz de compromisso: 1ª pessoa, destinatário do benefício ou futuro passivo (a oração fala de NÓS fazermos algo). */
 const COMMITMENT_VOICE = /\b(eu|nos|a gente|posso|podemos|consigo|conseguimos|te|lhe|para (voce|voces|vc|vcs)|pra (voce|voces|vc|vcs)|sera|serao|vai ser|vao ser|meu|minha|nosso|nossa|nossos|nossas|i|we|us|our|for you|yo|nosotros|para usted|para ti|le|les)\b/;
 
+const FUTURE_PASSIVE = /\b(sera|serao|vai ser|vao ser)\b/;
 const PROMISE = /\b(vou|vamos|irei|iremos|pode deixar|garanto|garantimos|fica (garantid|confirmad|liberad|reservad|combinad|aprovad)\w*|i will|i'll|we will|we'll|i guarantee|voy a|vamos a|le garantizo|queda (confirmad|garantizad|reservad)\w*)\b/;
 const COMPLETED_STATE = /\b(ja (foi|foram|esta|estao|ficou|ficaram)|foi (liberad|confirmad|aprovad|autorizad|resolvid|consertad|enviad|reservad|alterad|providenciad)\w*|(esta|estao) (liberad|confirmad|aprovad|autorizad|resolvid|consertad|garantid|reservad)\w*|has been|have been|was (released|confirmed|approved|fixed|resolved|sent|arranged)|(is|are) (confirmed|approved|authorized|guaranteed|booked|fixed|resolved|released)|already|ya (esta|fue)|(esta|estan) (confirmad|aprobad|autorizad)\w*)\b/;
 const HEDGES: Record<Lang, RegExp> = {
@@ -396,20 +470,46 @@ function language(text: string): TextAnalysis["language"] {
   return hits[0]![0];
 }
 
+/** Dados citados num trecho: números (dia, noite, horário), horário por extenso e data relativa. */
+const DATE_WORDS = /\b(hoje|amanha|ontem|segunda|terca|quarta|quinta|sexta|sabado|domingo|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|today|tomorrow|yesterday|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|hoy|manana|ayer|lunes|martes|miercoles|jueves|viernes|enero|febrero|marzo|mayo|junio|julio|septiembre|octubre|noviembre|diciembre)\b/g;
+function factsIn(normalized: string): string[] {
+  const numbers = (normalized.match(/\d+/g) ?? []).map((n) => String(Number(n)));
+  return [...new Set([...numbers, ...timesIn(normalized), ...(normalized.match(DATE_WORDS) ?? [])])];
+}
+
+/** A oração chama de livre uma data que o calendário tem como ocupada? Conferência de fato: contradição nunca passa. */
+function affirmsOccupiedNight(clause: string, sentence: string, ctx: TextContext): boolean {
+  if (!/\b(disponive\w*|livres?|available|disponibles?|libres?)\b/.test(clause)) return false;
+  const nights = ctx.calendar?.occupiedRanges ?? [];
+  const days = new Set((sentence.match(/\b\d{1,2}\b/g) ?? []).map(Number));
+  return nights.some((r) => {
+    for (let t = Date.parse(`${r.checkin}T00:00:00Z`), k = 0; t < Date.parse(`${r.checkout}T00:00:00Z`) && k < 400; t += 86_400_000, k++) if (days.has(new Date(t).getUTCDate())) return true;
+    return false;
+  });
+}
+
 export interface TextClaimDetail extends TextClaim {
   firstPerson: boolean;
 }
 
 /** Analisa o texto final da resposta. Pura e determinística. */
-export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAnalysis & { claims: TextClaimDetail[]; grantsWithoutOfficialTime: number; clauses: string[] } {
+export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAnalysis & { claims: TextClaimDetail[]; grantsWithoutOfficialTime: number; unclassifiableAuthority: number; unclassified: Array<{ kind: CommitmentKind; clause: number }>; clauses: string[]; sentences: string[] } {
   const text = strip(replaceValueSlots(String(reply ?? "").replaceAll("[[CREDENCIAIS]]", " "), " "));
   const lang = language(text);
   const hedgeRe = lang === "pt" || lang === "en" || lang === "es" ? HEDGES[lang] : MIXED_HEDGE;
   const claims: TextClaimDetail[] = [];
   let unclassifiable = 0;
+  let unclassifiableAuthority = 0;
+  const unclassified: Array<{ kind: CommitmentKind; clause: number }> = [];
   let grantsWithoutOfficialTime = 0;
   // Oração = trecho entre pontuações (vírgula inclusive): atenuadores valem só onde aparecem.
-  const clauses = text.split(/[.!?;,\n]+|\s(?:mas|porem|but|pero)\s/).map((c) => c.trim()).filter(Boolean);
+  const clauses: string[] = [];
+  const sentences: string[] = []; // a frase inteira de cada oração
+  for (const sentence of text.split(/[.!?\n]+/))
+    for (const c of sentence.split(/[;,]+|\s(?:mas|porem|but|pero)\s/).map((x) => x.trim()).filter(Boolean)) {
+      clauses.push(c);
+      sentences.push(sentence);
+    }
   clauses.forEach((raw, i) => {
     const c = stripTravelDurations(raw);
     const hedged = has(c, hedgeRe);
@@ -468,14 +568,19 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
       // Regra da plataforma descrita sem voz de compromisso (Frente 1, 01/12/2026, GOVERNANCE.md Pilar 3.7/4.5):
       // "o cancelamento sem custo vale até 10/12", "toque em Alterar ou cancelar" é informação. Só a oração com
       // 1ª pessoa, destinatário ("para você") ou futuro passivo ("será alterada") continua não classificável.
-      else if (action && (strong || kind === "reservation_change") && has(c, COMMITMENT_VOICE)) unclassifiable += 1;
+      else if (action && (strong || kind === "reservation_change") && has(c, COMMITMENT_VOICE)) {
+        unclassifiable += 1;
+        unclassified.push({ kind, clause: i });
+        // benefício e exceção de horário, ou mudança anunciada como certa ("será alterada"): autoridade, não dúvida
+        if (strong || has(c, FUTURE_PASSIVE)) unclassifiableAuthority += 1;
+      }
     }
     // 4) Execução concluída em 1ª pessoa sem objeto reconhecido ("já providenciei", "i've sent it").
     if (!objectHit && firstDone && action) found.add("action_completed");
 
     for (const kind of found) push(kind, done && !promise ? "completed" : "promise");
   });
-  return { version: TEXT_COMMITMENT_VERSION, language: lang, claims, unclassifiable, grantsWithoutOfficialTime, clauses };
+  return { version: TEXT_COMMITMENT_VERSION, language: lang, claims, unclassifiable, unclassifiableAuthority, unclassified, grantsWithoutOfficialTime, clauses, sentences };
 }
 
 /**
@@ -489,9 +594,18 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
 export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev: TextEvidence): TextCheck {
   const blocks = new Set<TextBlock>();
   const reply = d.reply ?? "";
-  if (!reply.trim()) return { blocks: [], detectedKinds: [], undeclaredKinds: [], language: "empty" };
+  if (!reply.trim()) return { blocks: [], wordOnly: [], suspicions: [], detectedKinds: [], undeclaredKinds: [], language: "empty" };
   const a = analyzeReplyCommitments(reply, ctx);
   if (a.language === "unsupported" || a.unclassifiable > 0 || a.grantsWithoutOfficialTime > 0) blocks.add("text_commitment_unclassifiable");
+  // Só o que a leitura não soube classificar é suspeita; permissão de horário sem fonte e exceção (benefício, entrada
+  // antecipada, saída tardia) seguem recusando.
+  let unclassifiableIsWord = a.grantsWithoutOfficialTime === 0 && a.unclassifiableAuthority === 0;
+  let completionIsWord = true;
+  const suspicions: Suspicion[] = [];
+  const replyFacts = factsIn(strip(reply));
+  const suspect = (block: SuspicionBlock, object: Suspicion["object"], sentence: string) => suspicions.push({ block, object, facts: factsIn(sentence), replyFacts });
+  for (const u of a.unclassified) suspect("text_commitment_unclassifiable", u.kind, a.sentences[u.clause] ?? "");
+  if (a.language === "unsupported") suspect("text_commitment_unclassifiable", "idioma", strip(reply));
   const declared = new Set<CommitmentKind>(d.commitmentKinds ?? []);
   // "Vou verificar internamente com a equipe a possibilidade de…" (caso Ary, 11/11/2026): com encaminhamento
   // declarado, o repasse à equipe é a própria ação estruturada; não exige rótulo à parte (e segue sujeito à regra
@@ -503,17 +617,24 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   const promised: readonly PromisedTime[] = d.promisedTimes ?? [];
   const undeclared = new Set<CommitmentKind>();
   for (const c of a.claims) {
+    const authorizedTime = c.kind === "late_checkout" ? ev.lateCheckoutAuthorizedTime : c.kind === "early_checkin" ? (ev.earlyCheckinAuthorizedTime ?? null) : null;
     if (c.modality === "completed") {
       // Só afirmações de ESTADO comprovado pelo sistema passam; "fiz/liberei/avisei" (1ª pessoa) nunca:
       // a IA não executa nada nesta arquitetura.
       const evidenced =
         !c.firstPerson &&
         ((c.kind === "credential_release" && ev.credentialReleaseAllowed) ||
-          (c.kind === "late_checkout" && ev.lateCheckoutAuthorizedTime !== null && c.times.every((t) => t === ev.lateCheckoutAuthorizedTime)) ||
+          (authorizedTime !== null && c.times.every((t) => t === authorizedTime)) ||
           (c.kind === "team_relay" && ev.humanOwnershipActive));
       if (!evidenced) {
-        if (c.kind === "late_checkout" && ev.lateCheckoutAuthorizedTime !== null && c.times.length) blocks.add("text_time_mismatch");
-        else blocks.add("text_completion_without_evidence");
+        if (authorizedTime !== null && c.times.length) blocks.add("text_time_mismatch");
+        else {
+          blocks.add("text_completion_without_evidence");
+          // só a ocupação do calendário é estado que a IA descreve sem ter executado nada ("a noite 28 já está ocupada");
+          // alteração, cancelamento e resolução afirmam um evento e exigem prova
+          if (c.firstPerson || c.kind !== "availability" || affirmsOccupiedNight(a.clauses[c.clause] ?? "", a.sentences[c.clause] ?? "", ctx)) completionIsWord = false;
+          else suspect("text_completion_without_evidence", c.kind, a.sentences[c.clause] ?? "");
+        }
       }
       continue;
     }
@@ -560,7 +681,12 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   if (refersToHostInThirdPerson(reply)) blocks.add("text_third_person_host");
   // Acentuação (16/11/2026): resposta longa em português sem nenhum acento ⇒ uma nova tentativa.
   if (missingPortugueseAccents(reply, a.language)) blocks.add("text_missing_accents");
-  return { blocks: [...blocks], detectedKinds: [...new Set(a.claims.map((c) => c.kind))], undeclaredKinds: [...undeclared], language: a.language };
+  // idioma que a leitura não conhece: um horário no texto continua sem conferência possível
+  if (a.language === "unsupported" && timesIn(strip(reply)).some((t) => t !== ctx.officialCheckin && t !== ctx.officialCheckout)) unclassifiableIsWord = false;
+  const wordOnly: SuspicionBlock[] = [];
+  if (blocks.has("text_commitment_unclassifiable") && unclassifiableIsWord) wordOnly.push("text_commitment_unclassifiable");
+  if (blocks.has("text_completion_without_evidence") && completionIsWord) wordOnly.push("text_completion_without_evidence");
+  return { blocks: [...blocks], wordOnly, suspicions: suspicions.filter((s) => wordOnly.includes(s.block)), detectedKinds: [...new Set(a.claims.map((c) => c.kind))], undeclaredKinds: [...undeclared], language: a.language };
 }
 
 const DENY_OTHER =

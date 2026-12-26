@@ -211,7 +211,7 @@ export async function learnFromTeamMessage(input: TeamMessageInput, deps: Silent
   try {
     if (!enabled(deps.env ?? process.env)) return { ...res, status: "off" };
     const admin = await getAdmin(deps);
-    const { data: conv } = await admin.from("property_chat_conversations").select("id, property_id").eq("id", input.conversationId).maybeSingle();
+    const { data: conv } = await admin.from("property_chat_conversations").select("id, property_id, guest_name").eq("id", input.conversationId).maybeSingle();
     if (!conv?.property_id) return end("skipped", "no_property");
     const propertyId = String(conv.property_id);
     const { data: prop } = await admin.from("properties").select("id, owner_id").eq("id", propertyId).maybeSingle();
@@ -311,7 +311,7 @@ export async function learnFromTeamMessage(input: TeamMessageInput, deps: Silent
         propertyId,
         category: f.category,
         statement: f.statement,
-        evidence: { source: "incident_resolved", propertyId, refs: [String(mine["id"])], closed: true },
+        evidence: { source: "incident_resolved", propertyId, refs: [String(mine["id"])], closed: true, ...(conv.guest_name ? { guestNames: [String(conv.guest_name)] } : {}) },
       });
       if (!r.ok) {
         res.refused += 1;

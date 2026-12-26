@@ -29,7 +29,7 @@ export interface RpcCapableClient {
  * atendente (editar, descartar, enviar) NÃO passam por aqui: correm com o cliente da SESSÃO do usuário
  * (removidas com o cartão de sugestão em 10/11/2026). Só o adaptador `turn/store.server.ts` usa esta porta.
  */
-export const TURN_RPC_FUNCTIONS = ["guest_ai_claim_turn", "guest_ai_turn_state", "guest_ai_store_turn", "guest_ai_purge_turns", "guest_ai_record_trace"] as const;
+export const TURN_RPC_FUNCTIONS = ["guest_ai_claim_turn", "guest_ai_turn_state", "guest_ai_store_turn", "guest_ai_purge_turns", "guest_ai_record_trace", "guest_ai_reserve_handoff"] as const;
 export type TurnRpcFunction = (typeof TURN_RPC_FUNCTIONS)[number];
 export interface GuestAiTurnRpc {
   call(fn: TurnRpcFunction, args: Record<string, unknown>): Promise<{ data: unknown; error: unknown }>;

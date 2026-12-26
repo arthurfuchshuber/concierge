@@ -128,7 +128,7 @@ describe("o que faltou na entrega", () => {
     includeAccessInstructions: false,
     ...over,
   });
-  it("marcador único: pede acesso, Wi-Fi ou os dois, como na entrega", () => {
+  it("marcador único: pede o que a frase nomeia, como na entrega", () => {
     expect(credentialPendingOf({ text: M, credentials: creds({ wifiPassword: "w" }) })).toEqual({
       requested: ["access"],
       present: ["wifi"],
@@ -138,9 +138,15 @@ describe("o que faltou na entrega", () => {
       requested: ["wifi"],
       present: ["lock", "access"],
     });
+    const both = "A senha do Wi-Fi e a da porta são [[CREDENCIAIS]].";
+    expect(credentialPendingOf({ text: both, credentials: creds() })?.requested).toEqual([
+      "access",
+      "wifi",
+    ]);
+    // M7.5.63, item 1: a frase da IA decide; a fala do hóspede não acrescenta tipo ao que ela já nomeou
     expect(
       credentialPendingOf({ text: M, guestText: "e o wifi?", credentials: creds() })?.requested,
-    ).toEqual(["access", "wifi"]);
+    ).toEqual(["access"]);
   });
   it("decisão estruturada: exatamente os itens declarados", () => {
     const decision = deliver({
@@ -213,7 +219,7 @@ describe("o turno entrega o fato ao canal", () => {
   it("exclusivo só quando nada mais do turno foi à equipe; sem a declaração, não é", async () => {
     for (const p of [
       { handoffNeeded: true, internalQuestion: "Pode levar toalhas?" },
-      { factCheck: { question: "Tem berço?", options: ["Sim", "Não"] } },
+      { teamDecision: { subject: "property_fact", question: "Tem berço?", options: null } },
       { problemReported: true },
       { problemReported: undefined },
       { formalChangeRequests: ["other_conditions"] },
