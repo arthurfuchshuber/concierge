@@ -5055,6 +5055,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "918a81feb9329321a5faff68010176f5"
   },
   {
+    "doc_key": "rule:LEGACY_IMPORT_UNTIL",
+    "kind": "rule",
+    "title": "Regra — LEGACY_IMPORT_UNTIL",
+    "content": "Importações até esta data não conferiam a janela. Depois dela, um período com o mesmo formato entrou de propósito\n(janela não lida) e vale como bloqueio.",
+    "source_path": "src/lib/ical-window.ts",
+    "audience": [],
+    "content_hash": "0ad73f800e84f4f023959397215f93b3"
+  },
+  {
     "doc_key": "rule:LEGACY_PREFIX",
     "kind": "rule",
     "title": "Regra — LEGACY_PREFIX",
@@ -7686,10 +7695,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:realBlockPeriod",
     "kind": "rule",
     "title": "Regra — realBlockPeriod",
-    "content": "O que importar de um período fechado do calendário: `null` = era só o fora da janela. Um bloqueio real colado nele\nvem num período único e é cortado no fim da janela. Período que termina antes do fim do arquivo nunca é tocado,\nmesmo além da janela conhecida: é bloqueio de alguém.",
+    "content": "O que importar de um período fechado do calendário. Só a janela do anúncio lida AO VIVO decide: o que começa no fim\ndela ou depois é o fora da janela (`null`), e um bloqueio real colado nele, que vem num período único, é cortado\nnela. Janela não lida (`null`) = o período entra inteiro: na dúvida, fecha. Período que termina antes do fim do\narquivo não é o fora da janela, ainda que passe da janela lida, e entra inteiro.",
     "source_path": "src/lib/ical-window.ts",
     "audience": [],
-    "content_hash": "1e754f60a53cb42dd0348a8768db50c1"
+    "content_hash": "678e1b658bb60f8f4bf5db5d95f91717"
   },
   {
     "doc_key": "rule:REARM_MIN_FILLED_STREAK",

@@ -31,13 +31,20 @@ function isAirbnbIcsLink(url: string) {
   }
 }
 
-/** Janela de reservas já lida do anúncio (ao vivo ou pela cópia do canal). `null` = ainda desconhecida: nada é presumido. */
-async function knownWindowDays(propertyId: string): Promise<number | null> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await (supabaseAdmin as any).from("property_listing_raw_data").select("raw_settings").eq("property_id", propertyId).maybeSingle();
-  const { effectiveListingSettings } = await import("@/lib/listing-writeback");
-  const n = Number(effectiveListingSettings(data?.raw_settings ?? {})?.["availability_rule"]?.max_days_notice);
-  return Number.isFinite(n) && n > 0 ? n : null;
+/** Janela de reservas do anúncio lida AO VIVO. `null` = não deu para ler; a cópia guardada pode estar velha e não serve. */
+async function liveWindowDays(propertyId: string): Promise<number | null> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await (supabaseAdmin as any).from("property_listing_raw_data").select("channex_channel_id, airbnb_listing_id").eq("property_id", propertyId).maybeSingle();
+    if (!data?.channex_channel_id || !data.airbnb_listing_id) return null;
+    const { fetchLiveListing } = await import("@/lib/channex-listing.server");
+    const { live } = await fetchLiveListing(String(data.channex_channel_id), String(data.airbnb_listing_id));
+    const n = Number(live?.availability_rules?.["max_days_notice"]);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch (e) {
+    console.error("[ical-blocks] janela de reservas não lida; os períodos entram inteiros", e);
+    return null;
+  }
 }
 
 export async function importIcalBlocks(propertyId: string, icalUrl: string, userId: string | null) {
@@ -59,10 +66,13 @@ export async function importIcalBlocks(propertyId: string, icalUrl: string, user
   let imported = 0;
   let skipped = 0;
   const { ICAL_IMPORT_NOTE, realBlockPeriod } = await import("@/lib/ical-window");
-  const windowDays = await knownWindowDays(propertyId);
+  const windowDays = await liveWindowDays(propertyId);
+  // "Hoje" do anúncio, não o de Greenwich: é dele que o Airbnb conta a janela.
+  const { todayLocalIso } = await import("@/lib/channex-mapping.server");
+  const listingToday = todayLocalIso();
   for (const ev of parseIcalEvents(body)) {
     if (ev.reserved || ev.to <= today) continue;
-    const period = realBlockPeriod(ev, today, windowDays);
+    const period = realBlockPeriod(ev, listingToday, windowDays);
     if (!period) continue;
     const from = period.from < today ? today : period.from;
     try {
