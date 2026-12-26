@@ -839,6 +839,9 @@ function eventsData(ev: CityEventsLoad, guarded: Guarded, ids: Set<string>): Rec
     status: "disponivel",
     cidade,
     hoje: ev.today,
+    // M7.5.36 2A: item da rotina semanal é INDÍCIO com a fonte dita, nunca fato confirmado
+    natureza: "indicio",
+    fonte: "curadoria_semanal_da_cidade",
     itens: optionalItems(ev.items, (it) => {
       const id = `evt:${it.id}`;
       const item = {

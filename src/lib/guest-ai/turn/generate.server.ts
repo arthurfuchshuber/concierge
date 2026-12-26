@@ -123,6 +123,8 @@ import {
   type TurnVisionInput,
 } from "./generator.server";
 import { createTurnStore, type TurnResultInput, type TurnStore } from "./store.server";
+import type { ToolCallOutcome } from "@/lib/guest-ai/tools/executor";
+import type { ToolUseInput as ToolUseRecordInput } from "@/lib/guest-ai-tool-use.server";
 
 export type TurnPorts = Required<
   Pick<
@@ -194,6 +196,8 @@ export interface TurnGenerateDeps {
   longTurn?: boolean;
   /** Teste: intervalo de leitura quando outra execução já gera a mesma mensagem (padrão `EXISTS_POLL_MS`). */
   existsPollMs?: number;
+  /** M7.5.36 2A: registro de cada consulta externa do turno (padrão: `recordToolUse`, fora do módulo da IA). */
+  recordToolUse?: (i: ToolUseRecordInput) => Promise<void>;
   /** Teste: substitui a gravação do rastro da geração. */
   recordTrace?: (row: GenerationTrace) => Promise<void>;
   /**
@@ -1116,6 +1120,8 @@ export async function generateGuestAiTurn(
     const credentialDecision = credentialDecisionEnabled(env);
     // M7.5.20 (parte 2): lida UMA vez por turno; só a nova tentativa depois de uma acusação de noite ocupada a usa.
     const stayClaims = stayClaimsEnabled(env);
+    // M7.5.36 2A: consultas externas do turno (todas as tentativas), gravadas no fim, fora do caminho da resposta
+    const toolUses: Array<{ o: ToolCallOutcome; delivered: boolean; at: Date }> = [];
     const makeGenerator = (effort?: "low") =>
       deps.generator
         ? deps.generator({ ...(effort ? { reasoningEffort: effort } : {}), remainingMs, beforeNetwork, traceId: claimed!.suggestionId, loadVision, loadToolContext })
@@ -1137,6 +1143,9 @@ export async function generateGuestAiTurn(
             loadVision,
             loadToolContext,
             toolHttp: deps.toolHttp,
+            onToolUse: (o, delivered) => {
+              toolUses.push({ o, delivered, at: new Date() });
+            },
             ...(routerOn ? { breaker } : {}),
           });
     let credentialCatalogOk = false;
@@ -1454,6 +1463,27 @@ export async function generateGuestAiTurn(
     const keepStages = keepStageNotes({ attempts: chainRuns, technicalError: outcome.kind === "technical_error", totalMs: Math.max(0, Math.round(now() - started)) });
     const stageNotesKept = keepStages ? stageNotes : [];
     const answeredNotes = [...contextNotes, silenceNote, gaps, ...stageNotesKept].filter(Boolean);
+    // consultas externas: cada uma vira um evento; sem gravador (teste com armazenamento injetado) nada toca o banco
+    const toolUseWriter = deps.recordToolUse ?? (deps.store ? null : async (i: ToolUseRecordInput) => (await import("@/lib/guest-ai-tool-use.server")).recordToolUse(i));
+    if (toolUseWriter && toolUses.length > 0) {
+      await recordToolUses(
+        toolUseWriter,
+        toolUses.map(({ o, delivered, at }) => ({
+          tenantId: turn.tenantId,
+          propertyId: turn.propertyId ?? null,
+          conversationId: turn.conversationId,
+          suggestionId: claimed!.suggestionId,
+          tool: o.name,
+          args: o.args,
+          ok: o.ok,
+          error: o.error,
+          latencyMs: o.latencyMs,
+          result: o.content,
+          delivered,
+          at,
+        })),
+      );
+    }
     if (traceWriter) await recordGenerationTrace(traceWriter, {
       suggestion_id: claimed.suggestionId,
       autonomous: true,
@@ -1698,6 +1728,23 @@ async function defaultRecordTrace(row: GenerationTrace): Promise<void> {
   const rpc = await getGuestAiTurnRpc();
   const { error } = await rpc.call("guest_ai_record_trace", { p_trace: row });
   if (error) throw new Error("trace_record_failed");
+}
+
+/** Grava as consultas do turno sem nunca atrasar a resposta além de 1,5 s nem derrubá-la. */
+export async function recordToolUses(write: (i: ToolUseRecordInput) => Promise<void>, rows: ToolUseRecordInput[]): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.all(rows.map((r) => write(r).catch(() => undefined))),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, GENERATION_TRACE_MAX_MS);
+      }),
+    ]);
+  } catch {
+    /* silent — o registro da consulta nunca derruba o turno */
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export async function recordGenerationTrace(write: (row: GenerationTrace) => Promise<void>, row: GenerationTrace): Promise<void> {

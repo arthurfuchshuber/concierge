@@ -141,6 +141,11 @@ export interface TurnGenerator {
 }
 
 export interface TurnGeneratorDeps {
+  /**
+   * M7.5.36 2A: cada consulta externa executada (com o que o modelo recebeu ou não). Só observa: nunca lança nem
+   * altera o turno; o registro em si mora fora de `src/lib/guest-ai` (porta injetada).
+   */
+  onToolUse?: (outcome: ToolCallOutcome, delivered: boolean) => void;
   modelId: string;
   maxOutputTokens: number;
   /** Esforço de raciocínio enviado ao Gateway (a IA usa `auto`: o modelo dosa sozinho). */
@@ -641,6 +646,15 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           block("superseded");
         }
         messages = next;
+        if (deps.onToolUse) {
+          for (const o of outcomes) {
+            try {
+              deps.onToolUse(o, delivered);
+            } catch {
+              /* silent — o registro da consulta nunca derruba o turno */
+            }
+          }
+        }
         if (delivered) for (const o of outcomes) if (o.ok && o.unitEvidence) evidence.push(o.unitEvidence);
         res = await call(messages, choice, messagesTokenBound(messages));
       }

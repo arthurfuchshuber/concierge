@@ -159,7 +159,7 @@ export interface ToolExecDeps {
 }
 
 /** Resultado de uma ferramenta: JSON serializável. `ok: false` traz só um código fixo. */
-export type ToolResult = { ok: true; [k: string]: unknown } | { ok: false; erro: ToolErrorCode };
+export type ToolResult = { ok: true; [k: string]: unknown } | { ok: false; erro: ToolErrorCode; estado?: "falhou" | "recusada" };
 
 export const TOOL_ERROR_CODES = [
   "argumentos_invalidos",

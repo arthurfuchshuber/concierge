@@ -107,7 +107,7 @@ describe("1 · search_web", () => {
   it("consulta recusada não vai à rede", async () => {
     const ext = fakeExternal(FIRECRAWL_BODY);
     const r = await searchWeb.execute({ query: "Izabela Exemplo Foz", recency: "dia" }, ctx(), { http: null as never, external: ext.http, signal: signal() });
-    expect(r).toEqual({ ok: false, erro: "argumentos_invalidos" });
+    expect(r).toEqual({ ok: false, erro: "argumentos_invalidos", estado: "recusada" });
     expect(ext.calls).toHaveLength(0);
   });
 
@@ -135,10 +135,10 @@ describe("1 · search_web", () => {
 
   it("provedor fora, sem resultado ou sem transporte ⇒ código fixo, nunca inventa", async () => {
     const down = fakeExternal(null, false);
-    expect(await searchWeb.execute({ query: "maré Foz", recency: "dia" }, ctx(), { http: null as never, external: down.http, signal: signal() })).toEqual({ ok: false, erro: "indisponivel" });
+    expect(await searchWeb.execute({ query: "maré Foz", recency: "dia" }, ctx(), { http: null as never, external: down.http, signal: signal() })).toEqual({ ok: false, erro: "indisponivel", estado: "falhou" });
     const empty = fakeExternal({ success: true, data: { web: [] } });
-    expect(await searchWeb.execute({ query: "maré Foz", recency: "dia" }, ctx(), { http: null as never, external: empty.http, signal: signal() })).toEqual({ ok: false, erro: "sem_resultado" });
-    expect(await searchWeb.execute({ query: "maré Foz", recency: "dia" }, ctx(), { http: null as never, signal: signal() })).toEqual({ ok: false, erro: "indisponivel" });
+    expect(await searchWeb.execute({ query: "maré Foz", recency: "dia" }, ctx(), { http: null as never, external: empty.http, signal: signal() })).toMatchObject({ ok: true, estado: "ok", quantidade: 0, profundidade: "resumo", resultados: [] });
+    expect(await searchWeb.execute({ query: "maré Foz", recency: "dia" }, ctx(), { http: null as never, signal: signal() })).toEqual({ ok: false, erro: "indisponivel", estado: "falhou" });
     expect(parseWebSearch({ success: false, error: "x" })).toBeNull();
   });
 

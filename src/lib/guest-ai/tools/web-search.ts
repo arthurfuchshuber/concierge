@@ -103,6 +103,7 @@ function itemDate(item: Record<string, unknown>): string | null {
 export function parseWebSearch(body: unknown): Array<{ titulo: string; trecho: string | null; data: string; fonte: string | null }> | null {
   const b = body as Record<string, unknown> | null;
   if (!b || typeof b !== "object" || b["success"] === false) return null;
+  // lista vazia é uma resposta válida do provedor ("sem resultados"), diferente de resposta ilegível (`null`)
   const d = b["data"] as unknown;
   const lists: unknown[] = Array.isArray(d)
     ? d
@@ -125,7 +126,7 @@ export function parseWebSearch(body: unknown): Array<{ titulo: string; trecho: s
     out.push({ titulo, trecho, data: itemDate(item) ?? "sem_data", fonte: host(item["url"]) });
     if (out.length >= WEB_SEARCH_MAX_RESULTS) break;
   }
-  return out.length ? out : null;
+  return out;
 }
 
 function isBrazil(country: string | null): boolean {
@@ -137,7 +138,7 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
   spec: {
     name: "search_web",
     description:
-      "Busca na web em tempo real, para informação externa ou atual que o dossiê e as outras ferramentas não cobrem. Escreva a consulta com o lugar e o assunto, nunca com nome, telefone, e-mail, código, endereço completo ou qualquer dado do hóspede ou da reserva. Cada resultado traz a data quando a fonte informa: só trate como atual o que tem data recente; sem data ou antigo, não apresente como fato de agora. Relato de uma região é indício, não confirmação da causa no imóvel. Sem resultado útil, diga que não encontrou informação confiável.",
+      "Busca na web em tempo real, para informação externa ou atual que o dossiê e as outras ferramentas não cobrem. Escreva a consulta com o lugar e o assunto, nunca com nome, telefone, e-mail, código, endereço completo ou qualquer dado do hóspede ou da reserva. Cada resultado traz a data quando a fonte informa: só trate como atual o que tem data recente; sem data ou antigo, não apresente como fato de agora. Relato de uma região é indício, não confirmação da causa no imóvel. O retorno traz só fatos: estado da busca (ok, falhou ou recusada), quantidade de resultados e profundidade (resumo: nenhuma página foi lida). Quantidade zero não prova que o fato não existe, e busca que falhou ou foi recusada não diz nada sobre o assunto.",
     parameters: {
       type: "object",
       properties: {
@@ -158,8 +159,9 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
     return { query: q, recency: rec as WebRecency };
   },
   async execute(args, ctx, deps): Promise<ToolResult> {
-    if (refuseWebQuery(args.query, ctx.privateTerms ?? []) !== null) return { ok: false, erro: "argumentos_invalidos" };
-    if (!deps.external) return { ok: false, erro: "indisponivel" };
+    // M7.5.36 2A: o retorno traz só fatos observáveis; recusa e falha dizem o próprio estado e nunca valem como "nada encontrado"
+    if (refuseWebQuery(args.query, ctx.privateTerms ?? []) !== null) return { ok: false, erro: "argumentos_invalidos", estado: "recusada" };
+    if (!deps.external) return { ok: false, erro: "indisponivel", estado: "falhou" };
     const tbs = TBS[args.recency];
     const body = JSON.stringify({
       query: args.query,
@@ -169,14 +171,18 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
       ...(tbs ? { tbs } : {}),
     });
     const res = await deps.external("firecrawl", "/v2/search", { signal: deps.signal, body });
-    if (!res.ok) return { ok: false, erro: "indisponivel" };
+    if (!res.ok) return { ok: false, erro: "indisponivel", estado: "falhou" };
     const resultados = parseWebSearch(await res.json());
-    if (!resultados) return { ok: false, erro: "sem_resultado" };
+    if (!resultados) return { ok: false, erro: "indisponivel", estado: "falhou" };
     return {
       ok: true,
+      estado: "ok",
       fonte: "busca_web",
       consultado_em: ctx.today ?? null,
       janela: args.recency,
+      quantidade: resultados.length,
+      // cada item é o resumo que o buscador devolveu; nenhuma página foi aberta e lida
+      profundidade: "resumo",
       resultados,
     };
   },
