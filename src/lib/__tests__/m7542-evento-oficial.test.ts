@@ -50,6 +50,26 @@ describe("M7.5.42: critérios da evidência de evento", () => {
     expect(ev({ ...good, snippet: "Show" })).toMatchObject({ ok: false, reason: "sem_trecho" });
     expect(ev({ ...good, snippet: "Festival inventado no Parque Imaginário dia 05/01/2027" })).toMatchObject({ ok: false, reason: "trecho_inexistente" });
   });
+  it("data inventada com trecho real cai: o dia precisa estar no trecho", () => {
+    expect(ev({ ...good, startDate: "2027-01-05" })).toMatchObject({ ok: false, reason: "dia_fora_do_trecho" });
+    expect(ev({ ...good, startDate: "2027-01-27" })).toMatchObject({ ok: false, reason: "dia_fora_do_trecho" });
+    expect(ev({ ...good, startDate: null, endDate: "2027-01-02" }).ok).toBe(true);
+    const so = "Show da Banda Exemplo no Teatro Central neste sábado à noite";
+    expect(ev({ ...good, snippet: so }, so)).toMatchObject({ ok: false, reason: "dia_fora_do_trecho" });
+  });
+  it("local fora da página cai", () => {
+    expect(ev({ ...good, venue: "Estádio Distante" })).toMatchObject({ ok: false, reason: "local_fora_da_pagina" });
+  });
+  it("trecho com negrito, título e link passa", () => {
+    const md = "## **Show da Banda Exemplo** no [Teatro Central](https://x.test/t). Sábado, **02/01/2027**, às 20h.";
+    expect(ev({ ...good, snippet: "Show da Banda Exemplo no Teatro Central. Sábado, 02/01/2027" }, md).ok).toBe(true);
+    expect(ev({ ...good, snippet: "**Show da Banda Exemplo** no [Teatro Central](u). Sábado, 02/01/2027" }, PAGE).ok).toBe(true);
+  });
+  it("cidade com estado ou país passa por igualdade; outra cidade cai; 'contém' não vale", () => {
+    for (const c of ["Foz do Iguaçu - PR", "Foz do Iguaçu, PR", "Foz do Iguaçu/PR", "foz do iguacu, Paraná, Brasil"]) expect(ev({ ...good, city: c }).ok).toBe(true);
+    expect(ev({ ...good, city: "Curitiba - PR" })).toMatchObject({ ok: false, reason: "cidade_diferente" });
+    expect(ev({ ...good, city: "Nova Foz do Iguaçu" })).toMatchObject({ ok: false, reason: "cidade_diferente" });
+  });
   it("o trecho é comparado sem diferença de espaços, caixa e acento", () => {
     expect(ev({ ...good, snippet: "SHOW DA BANDA   exemplo no teatro central.  Sabado, 02/01/2027" }).ok).toBe(true);
     expect(normalizeText("  Foz  do IGUAÇU ")).toBe("foz do iguacu");
@@ -112,6 +132,23 @@ describe("M7.5.42: verifyEventDates (mesma chamada, sem rodada extra)", () => {
     delete process.env.LOVABLE_API_KEY;
     const out = await verifyEventDates([item(), item({ title: "Parque", category: "natureza" })], "2026-12-30", CITY);
     expect(out.map((o) => o.title)).toEqual(["Parque"]);
+  });
+});
+
+describe("M7.5.42: registro por motivo", () => {
+  it("conta as quedas por motivo, sem título nem URL", async () => {
+    process.env.LOVABLE_API_KEY = "k";
+    mocks.page = PAGE;
+    mocks.reply = { ...good, sourceKind: "imprensa" };
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ data: { markdown: PAGE } }) })));
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    await verifyEventDates([item({ title: "Titulo Secreto", sourceUrl: "https://segredo.test/x" }), item({ sourceUrl: null })], "2026-12-30", CITY);
+    const line = info.mock.calls.map((c) => c.join(" ")).join("\n");
+    expect(line).toContain('"fonte_nao_oficial":1');
+    expect(line).toContain('"pagina":1');
+    expect(line).not.toContain("Titulo Secreto");
+    expect(line).not.toContain("segredo.test");
+    info.mockRestore();
   });
 });
 

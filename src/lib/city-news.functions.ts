@@ -295,12 +295,19 @@ export async function verifyEventDates(items: NewsItem[], today: string, cityLab
   if (!key) return clean(items.filter((it) => !needsEventVerification(it)));
 
   const verified = new Set<number>();
+  // contagem por motivo de queda (sem título nem URL), para a rotina deixar rastro do que derrubou
+  const dropped: Record<string, number> = {};
+  const drop = (reason: string) => {
+    dropped[reason] = (dropped[reason] ?? 0) + 1;
+  };
+  const beyondLimit = items.filter((it) => needsEventVerification(it)).length - eventIdx.length;
+  if (beyondLimit > 0) dropped.limite = beyondLimit;
 
   await Promise.all(
     eventIdx.map(async ({ it, i }) => {
-      if (!it.sourceUrl) return;
+      if (!it.sourceUrl) return drop("pagina");
       const page = await firecrawlScrape(it.sourceUrl);
-      if (!page) return;
+      if (!page) return drop("pagina");
       try {
         const { res: r } = await meteredFetch(`${AI_GATEWAY_BASE_URL}/chat/completions`, {
           method: "POST",
@@ -330,22 +337,24 @@ export async function verifyEventDates(items: NewsItem[], today: string, cityLab
           }),
           signal: AbortSignal.timeout(12000),
         }, { cost: { origin: "guide.city_event_dates", unattributedReason: "platform_shared_city_content" }, model: AI_MODELS.cityPulse, wire: "chat" });
-        if (!r.ok) return;
+        if (!r.ok) return drop("extracao");
         const j = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> };
         // JSON malformado: segue em silêncio para este evento, sem abortar os demais.
         const obj = parseJsonObject(j.choices?.[0]?.message?.content ?? "{}");
-        if (!obj) return;
+        if (!obj) return drop("extracao");
         const evidence = evaluateEventEvidence(obj as Record<string, unknown>, page, cityLabel, ISO_DATE);
-        if (!evidence.ok) return;
+        if (!evidence.ok) return drop(evidence.reason);
         items[i].startDate = evidence.startDate;
         items[i].endDate = evidence.endDate;
         items[i].venue = evidence.venue;
         verified.add(i);
       } catch {
         /* silent — unconfirmed item dropped by filter below */
+        drop("extracao");
       }
     }),
   );
+  if (Object.keys(dropped).length > 0) console.info("[city-news] itens com data descartados na verificação, por motivo:", JSON.stringify(dropped));
 
   // Itens com data sem confirmação na fonte são removidos; a marca de curadoria não segue para o cartão.
   return clean(items.filter((it, i) => !needsEventVerification(it) || verified.has(i)));
