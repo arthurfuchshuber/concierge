@@ -12,11 +12,18 @@ const CAUSE_TEXT: Record<ReplyFailureCause, string> = {
   technical: "falha técnica",
 };
 
-/** Falha técnica numa consulta/pergunta comercial: a equipe responde; o chat do hóspede não recebe frase padrão. */
-export function contingencyReason(cause: ReplyFailureCause, commercial: boolean): string {
-  const what = commercial ? "Consulta comercial ou de datas" : "Dúvida do hóspede";
-  return `${what} sem resposta da IA (${CAUSE_TEXT[cause]}): responder pela equipe.`;
+/**
+ * M7.5.42b (26/12/2026): motivo neutro e factual. Quem lê só precisa saber que a IA não respondeu e por quê; o assunto
+ * da pergunta a equipe lê na mensagem. Nenhuma palavra do hóspede classifica o assunto (a IA não declarou nenhum).
+ */
+export function contingencyReason(cause: ReplyFailureCause): string {
+  return `A IA não conseguiu responder (${CAUSE_TEXT[cause]}): responder pela equipe.`;
 }
+
+/** Motivos gravados antes da M7.5.42b, ainda presentes em conversas na fila: seguem reconhecidos pela baixa de pendências. */
+const LEGACY_CONTINGENCY_REASONS: readonly string[] = (Object.keys(CAUSE_TEXT) as ReplyFailureCause[]).flatMap((c) =>
+  ["Dúvida do hóspede", "Consulta comercial ou de datas"].map((what) => `${what} sem resposta da IA (${CAUSE_TEXT[c]}): responder pela equipe.`),
+);
 
 const TIME_CODES: ReadonlySet<string> = new Set(["generation_timeout", "stage_timeout", "deadline_expired"]);
 
@@ -38,7 +45,8 @@ export function replyFailureCause(r: unknown): ReplyFailureCause {
 }
 
 export const CONTINGENCY_REASONS: ReadonlySet<string> = new Set([
-  ...(Object.keys(CAUSE_TEXT) as ReplyFailureCause[]).flatMap((c) => [contingencyReason(c, false), contingencyReason(c, true)]),
+  ...(Object.keys(CAUSE_TEXT) as ReplyFailureCause[]).map((c) => contingencyReason(c)),
+  ...LEGACY_CONTINGENCY_REASONS,
   // motivos gravados antes de 25/12/2026, ainda presentes em conversas na fila
   "Dúvida do hóspede sem resposta da IA (contingência de tempo): responder pela equipe.",
   "Consulta comercial ou de datas sem resposta da IA (contingência de tempo): responder pela equipe.",
