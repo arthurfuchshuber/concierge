@@ -17,6 +17,8 @@ const Input = z.object({
       const m = String(v ?? "").match(/^(\d{4}-\d{2}-\d{2})/);
       return m ? m[1] : undefined;
     }),
+  /** Passe de identificação do hóspede (assinado pelo servidor). Sem ele a previsão vem só da fonte gratuita. */
+  pass: z.string().max(1000).optional().nullable(),
 });
 
 type ForecastDay = {
@@ -71,6 +73,19 @@ export const getLiveWeather = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!prop) return null;
 
+    /* PREVISÃO COBRADA SÓ PARA HÓSPEDE CONFERIDO (26/12/2026, lov_finding_8f9285a9bebec986).
+     * O guia é público, então qualquer pessoa com o id de um imóvel publicado chamava o Google Weather, que é
+     * cobrado. Agora o provedor cobrado só é alcançado com passe do guia assinado pelo servidor E com a reserva
+     * conferida por código; os demais continuam vendo a previsão, vinda do cache ou da fonte gratuita. Passe
+     * ausente, vencido, de outro imóvel ou ilegível = gratuito (nunca derruba a previsão). */
+    let paid = false;
+    try {
+      const { verifyGuestPassInfo } = await import("@/lib/guest-pass.server");
+      paid = verifyGuestPassInfo(data.pass, `guide:${data.propertyId}`)?.verified === true;
+    } catch {
+      /* silent — pass verification unavailable, forecast falls back to the free provider */
+    }
+
     let lat: number | null = prop.lat != null ? Number(prop.lat) : null;
     let lng: number | null = prop.lng != null ? Number(prop.lng) : null;
 
@@ -101,7 +116,9 @@ export const getLiveWeather = createServerFn({ method: "POST" })
        * O tempo de AGORA falhar não pode levar a previsão junto: são dois blocos independentes, e a previsão
        * dos próximos dias é justamente a parte que o hóspede usa para decidir o passeio. */
       const { getWeatherNow, getWeatherDays } = await import("@/lib/weather-provider.server");
-      const [now, days] = await Promise.all([getWeatherNow(lat, lng, 8000), getWeatherDays(lat, lng, 10, 8000)]);
+      const [now, days] = await Promise.all([getWeatherNow(lat, lng, 8000, { paid }),
+        getWeatherDays(lat, lng, 10, 8000, { paid }),
+      ]);
       const temAgora = !!now && now.tempC !== null;
       const m = WEATHER_MAP[now?.code ?? 0] ?? { label: "Tempo estável", icon: "🌤️" };
 

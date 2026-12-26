@@ -217,7 +217,8 @@ export function HomeIntelligence({
   useEffect(() => {
     let alive = true;
     const tick = () => {
-      liveWeatherFn({ data: { propertyId, fromDate: checkinDate ?? undefined } })
+      (slug ? ensureGuidePass(slug, { name: guestName, code: reservationCode }) : Promise.resolve(null))
+        .then((pass) => liveWeatherFn({ data: { propertyId, fromDate: checkinDate ?? undefined, pass } }))
         .then((w) => alive && w && setLive(w))
         .catch(() => { /* silent — live weather fetch is optional */ })
         .finally(() => alive && setWeatherLoading(false));

@@ -3,6 +3,9 @@
  *
  * Um ponto único para o guia, a dica do dia e o Copiloto. Cache curto em memória (a previsão muda devagar e
  * cada consulta ao Google é cobrada). Nunca lança: sem dado devolve `null` e o chamador mostra o que já mostrava.
+ *
+ * `paid: false` (26/12/2026): quem chama sem identificação conferida (visitante do guia sem reserva confirmada)
+ * nunca alcança o Google cobrado; recebe o que já estiver no cache ou a fonte gratuita (Open-Meteo).
  */
 import { productionMapsHttp } from "@/lib/guest-ai/tools/google-maps.server";
 import {
@@ -47,6 +50,11 @@ async function google(path: string, timeoutMs: number): Promise<unknown | null> 
   }
 }
 
+export type WeatherOptions = {
+  /** `false` = nunca chama o provedor cobrado; só cache e fonte gratuita. Padrão: `true`. */
+  paid?: boolean;
+};
+
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 async function openMeteo(url: string, timeoutMs: number): Promise<Record<string, any> | null> {
@@ -63,11 +71,12 @@ export async function getWeatherNow(
   lat: number,
   lng: number,
   timeoutMs = 3500,
+  opts: WeatherOptions = {},
 ): Promise<WeatherNow | null> {
   const k = key("now", lat, lng);
   const cached = fromCache<WeatherNow | null>(k);
   if (cached !== undefined) return cached;
-  let now = parseGoogleCurrent(await google(currentConditionsPath(lat, lng), timeoutMs));
+  let now = opts.paid === false ? null : parseGoogleCurrent(await google(currentConditionsPath(lat, lng), timeoutMs));
   if (!now) {
     const j = await openMeteo(
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto`,
@@ -93,12 +102,13 @@ export async function getWeatherDays(
   lng: number,
   days: number,
   timeoutMs = 8000,
+  opts: WeatherOptions = {},
 ): Promise<WeatherDay[] | null> {
   const n = Math.min(10, Math.max(1, Math.trunc(days)));
   const k = key("days", lat, lng, String(n));
   const cached = fromCache<WeatherDay[]>(k);
   if (cached) return cached;
-  let list = parseGoogleForecastDays(await google(forecastDaysPath(lat, lng, n), timeoutMs));
+  let list = opts.paid === false ? [] : parseGoogleForecastDays(await google(forecastDaysPath(lat, lng, n), timeoutMs));
   if (list.length === 0) {
     const j = await openMeteo(
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
