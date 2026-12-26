@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
-import { runOps, type DepartureSignals, type OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
+import { runOps, type ReadSignals, type OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
 import type { GuestEta, HospitalityMilestoneKind } from "@/lib/guest-ai/orchestrator/contracts";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { readGuestFacts, type SilentPorts } from "@/lib/guest-silent-facts.server";
@@ -43,8 +43,8 @@ const STATE: OpsState = {
 };
 const REF = "hist:guest:m1";
 const marco = (kind: HospitalityMilestoneKind) => ({ kind, evidence: [REF] });
-const LEFT: DepartureSignals = { hospitalityMilestone: marco("checkout_confirmed"), guestEtas: [] };
-const NOTHING: DepartureSignals = { hospitalityMilestone: null, guestEtas: [] };
+const LEFT: ReadSignals = { hospitalityMilestone: marco("checkout_confirmed"), guestEtas: [] };
+const NOTHING: ReadSignals = { hospitalityMilestone: null, guestEtas: [] };
 const eta = (quote: string, time: string): GuestEta => ({ card: "checkout", date: "2026-11-13", time, evidence: [REF], quote });
 
 const historyOf = (text: string) => ({
@@ -56,12 +56,12 @@ const historyOf = (text: string) => ({
 /** O hóspede diz `text`; a IA que respondeu entendeu saída (ou a previsão dada). `second` é a segunda leitura. */
 async function run(
   text: string,
-  second: DepartureSignals | null | "padrao",
-  o: { now?: Date; signals?: DepartureSignals; state?: OpsState; confirmed?: OpsRunInput["confirmed"] } = {},
+  second: ReadSignals | null | "padrao",
+  o: { now?: Date; signals?: ReadSignals; state?: OpsState; confirmed?: OpsRunInput["confirmed"] } = {},
 ) {
   const applied: string[] = [];
   const codes: unknown[] = [];
-  const reread = vi.fn(async () => second as DepartureSignals | null);
+  const reread = vi.fn(async () => second as ReadSignals | null);
   await runOps(
     {
       turn: TURN,
@@ -83,7 +83,7 @@ async function run(
         },
       } as never,
       apply: async (r) => (applied.push(r.action), { ok: true, cardAfter: {} }),
-      ...(second === "padrao" ? {} : { rereadDeparture: reread }),
+      ...(second === "padrao" ? {} : { reread: reread }),
     },
   );
   return { applied, codes, rereads: reread.mock.calls.length };
@@ -142,10 +142,10 @@ describe("saída antes da data final", () => {
 
 describe("previsão de saída", () => {
   const text = "Se der tudo certo saímos às 9h";
-  const first: DepartureSignals = { hospitalityMilestone: null, guestEtas: [eta(text, "09:00")] };
+  const first: ReadSignals = { hospitalityMilestone: null, guestEtas: [eta(text, "09:00")] };
   it("confirma com o mesmo horário; horário diferente ou ausente não", async () => {
     expect((await run(text, first, { signals: first })).applied).toEqual(["eta_checkout"]);
-    const other: DepartureSignals = { ...first, guestEtas: [eta(text, "10:00")] };
+    const other: ReadSignals = { ...first, guestEtas: [eta(text, "10:00")] };
     expect((await run(text, other, { signals: first })).applied).toEqual([]);
     expect((await run(text, LEFT, { signals: first })).applied).toEqual([]);
   });
@@ -169,7 +169,7 @@ describe("leitor padrão", () => {
 });
 
 describe("leitura em silêncio, com a equipe atendendo", () => {
-  const go = async (text: string, readings: Array<DepartureSignals | null>) => {
+  const go = async (text: string, readings: Array<ReadSignals | null>) => {
     const runs: OpsRunInput[] = [];
     let n = 0;
     const ports: SilentPorts = {

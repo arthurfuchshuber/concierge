@@ -35,7 +35,8 @@ import {
   type AccessSetupRefusal,
   type AccessSetupTask,
 } from "./access-setup";
-import { departureInDoubt, evaluateOpsSignals, type OpsHistoryEntry, type OpsPolicyInput } from "./policy";
+import { timeAppearsInQuote } from "./lexical";
+import { evaluateOpsSignals, signalInDoubt, type DoubtfulSignal, type OpsHistoryEntry, type OpsPolicyInput } from "./policy";
 import {
   evaluateDeferredMaintenance,
   type DeferredMaintenanceRefusal,
@@ -116,7 +117,7 @@ export interface OpsRunInput {
   phase: StayPhase;
   timezone: string | null;
   suggestionId: string | null;
-  /** Sinais de saída já confirmados por uma segunda leitura (quem chama já leu de novo). */
+  /** Sinais já confirmados por uma segunda leitura (quem chama já leu de novo). */
   confirmed?: OpsPolicyInput["confirmed"];
   /** Só estas ações podem ser avaliadas e executadas (M7.5.38: a leitura em silêncio só dá baixa). Ausente ⇒ todas. */
   only?: readonly OpsAction[];
@@ -128,31 +129,38 @@ export interface OpsRunDeps {
   loadState?: (turn: ValidatedTurn) => Promise<OpsState>;
   rpc?: GuestAiOpsRpc;
   apply?: OpsApplyPort;
-  /** Segunda leitura da conversa quando a redação da SAÍDA deixa dúvida. `null` ⇒ sem leitura, a baixa não acontece. */
-  rereadDeparture?: (input: OpsRunInput, state: OpsState, now: Date) => Promise<DepartureSignals | null>;
+  /** Segunda leitura da conversa quando a redação deixa dúvida (`signalInDoubt`). `null` ⇒ sem leitura, nada é gravado. */
+  reread?: (input: OpsRunInput, state: OpsState, now: Date) => Promise<ReadSignals | null>;
 }
 
-export type DepartureSignals = Pick<ModelDecision, "hospitalityMilestone" | "guestEtas">;
+export type ReadSignals = Pick<ModelDecision, "hospitalityMilestone" | "guestEtas">;
 
-/** A segunda leitura viu a MESMA saída que a primeira (mesmo marco, ou mesmo dia e horário previstos)? */
-export function departureConfirmed(
-  kind: "checkout_done" | "eta_checkout",
-  first: DepartureSignals,
-  second: DepartureSignals | null,
+/** Horário que é uma conta ("em uma hora"): duas leituras independentes podem arredondar diferente. */
+const COMPUTED_TIME_TOLERANCE_MIN = 15;
+
+/** A segunda leitura viu o MESMO que a primeira (mesmo marco, ou mesmo dia e horário previstos)? */
+export function signalConfirmed(
+  kind: DoubtfulSignal,
+  first: ReadSignals,
+  second: ReadSignals | null,
 ): boolean {
   if (!second) return false;
   if (kind === "checkout_done") return second.hospitalityMilestone?.kind === "checkout_confirmed";
-  const eta = (d: DepartureSignals) => (d.guestEtas ?? []).find((e) => e.card === "checkout");
+  const card = kind === "eta_checkin" ? "checkin" : "checkout";
+  const eta = (d: ReadSignals) => (d.guestEtas ?? []).find((e) => e.card === card);
   const a = eta(first);
   const b = eta(second);
-  return !!a && !!b && a.date === b.date && a.time === b.time;
+  if (!a || !b || a.date !== b.date) return false;
+  if (a.time === b.time) return true;
+  const min = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
+  return !timeAppearsInQuote(a.quote, a.time) && Math.abs(min(a.time) - min(b.time)) <= COMPUTED_TIME_TOLERANCE_MIN;
 }
 
 /** Prazo da segunda leitura: roda depois da resposta entregue, na mesma requisição. */
 const REREAD_DEADLINE_MS = 8_000;
 
 /** O leitor dos bastidores, com a conversa inteira. Se o hóspede escreveu de novo, não vale: a fala nova pode corrigir. */
-async function defaultRereadDeparture(input: OpsRunInput, state: OpsState, now: Date): Promise<DepartureSignals | null> {
+async function defaultReread(input: OpsRunInput, state: OpsState, now: Date): Promise<ReadSignals | null> {
   const last = input.history?.status === "available" ? input.history.entries.at(-1) : undefined;
   if (!last) return null;
   const { readOpsSignals } = await import("@/lib/guest-ai/turn/ops-extractor.server");
@@ -248,11 +256,11 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
     };
     const evaluate = (p: OpsPolicyInput) => evaluateOpsSignals(p).filter((ev) => !input.only || input.only.includes(ev.action));
     let evaluations = evaluate(policyInput);
-    // M7.5.65: a palavra só levanta a dúvida sobre a SAÍDA; quem resolve é uma segunda leitura da IA
-    const doubts = [...new Set(evaluations.flatMap((ev) => departureInDoubt(ev) ?? []))].filter((k) => !input.confirmed?.includes(k));
+    // M7.5.65: a redação só levanta a dúvida (saída, ou horário que é uma conta); quem resolve é uma segunda leitura da IA
+    const doubts = [...new Set(evaluations.flatMap((ev) => signalInDoubt(ev) ?? []))].filter((k) => !input.confirmed?.includes(k));
     if (doubts.length > 0) {
-      const second = await (deps.rereadDeparture ?? defaultRereadDeparture)(input, state, now).catch(() => null);
-      const confirmed = doubts.filter((k) => departureConfirmed(k, d, second));
+      const second = await (deps.reread ?? defaultReread)(input, state, now).catch(() => null);
+      const confirmed = doubts.filter((k) => signalConfirmed(k, d, second));
       if (confirmed.length > 0) evaluations = evaluate({ ...policyInput, confirmed: [...policyInput.confirmed!, ...confirmed] });
     }
     if (evaluations.length === 0) return { status: "no_signal" };

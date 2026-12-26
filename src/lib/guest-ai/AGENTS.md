@@ -893,7 +893,11 @@ Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/invent
 - Seguem recusando sempre: oferta de hospedagem ou disponibilidade sem prova, alternativa declarada sem candidato, número de unidade que nenhuma fonte traz e link que não é o oficial.
 
 ## Baixa de saída: a palavra só levanta dúvida (M7.5.65, 26/12/2026)
-- A baixa de saída, a saída antes da data e a previsão de saída seguem o julgamento da IA. `ops/lexical.ts` nunca recusa sozinho: levanta a dúvida (`departureInDoubt`), e uma segunda leitura independente da IA (`rereadDeparture`) resolve. Só a confirmação da MESMA saída (na previsão, com o mesmo horário) libera.
+- A baixa de saída, a saída antes da data e a previsão de saída seguem o julgamento da IA. `ops/lexical.ts` nunca recusa sozinho: levanta a dúvida (`signalInDoubt`), e uma segunda leitura independente da IA (`reread`) resolve. Só a confirmação da MESMA saída (na previsão, com o mesmo horário) libera.
 - Não libera: segunda leitura que discorda ou falha, e hóspede que escreveu de novo durante ela. O motivo registrado continua o da dúvida.
 - Fato nunca é resolvido por leitura: dia, fase, reserva ativa, trecho literal do hóspede, card já baixado e previsão da equipe.
 - Sem dúvida não há segunda leitura; nunca há mais de uma por turno, também na leitura em silêncio (que passa `confirmed` ao executor).
+
+## Previsão de horário que é uma conta (M7.5.66, 26/12/2026)
+- "Em 8 min chegamos" e "daqui 1h saímos" são previsões: a IA soma o tempo à hora da mensagem. Exigir a hora escrita no trecho recusava 8 previsões de chegada em 45 dias. A hora ausente do trecho agora é dúvida (`signalInDoubt`), resolvida pela mesma segunda leitura da M7.5.65: mesmo dia e até 15 min de diferença.
+- Hora escrita no trecho continua exata. Trecho literal, data da reserva, limites do imóvel, card e diária de véspera seguem conferidos por fato, também depois da confirmação.

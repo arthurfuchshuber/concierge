@@ -75,12 +75,15 @@ export interface OpsPolicyInput {
   property: OpsPropertyTimes | null;
   /** Motivo padrão do encaminhamento "sem IA instalada" (não é chamado da equipe). */
   defaultHandoffReason: string;
-  /** Sinais de saída que uma segunda leitura da IA confirmou: a dúvida de palavra deixa de valer (M7.5.65). */
-  confirmed?: readonly LexicalKind[];
+  /** Sinais que uma segunda leitura da IA confirmou: a dúvida de redação deixa de valer (M7.5.65 e M7.5.66). */
+  confirmed?: readonly DoubtfulSignal[];
 }
 
+/** Sinais cuja redação pode deixar dúvida, resolvida por uma segunda leitura da IA. */
+export type DoubtfulSignal = LexicalKind | "eta_checkin";
+
 /**
- * DÚVIDA DE PALAVRA NA SAÍDA (M7.5.65): recusas que vêm só da redação. Nenhuma decide sozinha: quem chama a política pede
+ * DÚVIDA DE REDAÇÃO (M7.5.65; previsão de horário, M7.5.66): recusas que vêm só de como a pessoa escreveu. Nenhuma decide sozinha: quem chama a política pede
  * uma segunda leitura da IA e avalia de novo com `confirmed`. Fato (trecho, dia, fase, reserva, card) nunca entra aqui.
  */
 const DEPARTURE_DOUBTS: ReadonlySet<OpsRefusalCode> = new Set<OpsRefusalCode>([
@@ -93,8 +96,10 @@ const DEPARTURE_DOUBTS: ReadonlySet<OpsRefusalCode> = new Set<OpsRefusalCode>([
   "lexical_temporary_leave",
   "early_departure_not_certain",
 ]);
-/** O sinal de saída que ficou em dúvida, ou `null` quando a recusa é de fato (ou não houve recusa). */
-export function departureInDoubt(ev: Pick<OpsEvaluation, "action" | "code">): LexicalKind | null {
+/** O sinal que ficou em dúvida, ou `null` quando a recusa é de fato (ou não houve recusa). */
+export function signalInDoubt(ev: Pick<OpsEvaluation, "action" | "code">): DoubtfulSignal | null {
+  // "em 8 min chegamos": o horário é uma conta, não está escrito no trecho
+  if (ev.code === "time_not_in_quote" && (ev.action === "eta_checkin" || ev.action === "eta_checkout")) return ev.action;
   if (!ev.code || !DEPARTURE_DOUBTS.has(ev.code)) return null;
   return ev.action === "eta_checkout" ? "eta_checkout" : ev.action === "checkout_done" || ev.action === "early_departure" ? "checkout_done" : null;
 }
@@ -385,7 +390,8 @@ function evaluateEta(input: OpsPolicyInput, eta: GuestEta): OpsEvaluation {
   const ev = checkEvidence(input, eta.evidence, eta.quote, eta.card === "checkin" ? null : "eta_checkout");
   const fail = (code: OpsRefusalCode) => evaluation(action, code, ev.messageId, card, proposed);
   if (ev.code) return fail(ev.code);
-  if (!timeAppearsInQuote(eta.quote, eta.time)) return fail("time_not_in_quote");
+  if (!timeAppearsInQuote(eta.quote, eta.time) && !input.confirmed?.includes(eta.card === "checkin" ? "eta_checkin" : "eta_checkout"))
+    return fail("time_not_in_quote");
   if (madrugada && arrivesBeforeCheckinDay(input, ev.messageId, eta.time)) return fail("eta_madrugada_before_checkin");
   const res = reservationBlock(input);
   if (res) return fail(res);
