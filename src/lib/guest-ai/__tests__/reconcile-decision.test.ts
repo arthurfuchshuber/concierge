@@ -208,7 +208,7 @@ describe("roteiro da IA", () => {
   const SYSTEM_PROMPT_TEXT_FOR_TESTS = buildSystemPrompt("airbnb");
   it("padrão é responder; silêncio é exceção; primeira pessoa", () => {
     expect(SYSTEM_PROMPT_TEXT_FOR_TESTS).toMatch(/Seu padrão é responder/);
-    expect(SYSTEM_PROMPT_TEXT_FOR_TESTS).toMatch(/O silêncio \(shouldReply false, strategy silence, reply vazio\) é para quando nada resta a dizer/);
+    expect(SYSTEM_PROMPT_TEXT_FOR_TESTS).toMatch(/O silêncio \(shouldReply false, strategy silence, reply vazio\) só cabe quando nada mais é devido à pessoa/);
     expect(SYSTEM_PROMPT_TEXT_FOR_TESTS).toMatch(/primeira pessoa/);
     expect(SYSTEM_PROMPT_TEXT_FOR_TESTS).not.toMatch(/Silêncio é um resultado legítimo/);
   });
