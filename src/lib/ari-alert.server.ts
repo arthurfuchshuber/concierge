@@ -20,13 +20,26 @@ export type StuckSend = {
 };
 
 /** Imóvel e conta donos da unidade; o gêmeo tem unidade própria e só aparece no par. */
-async function ownerOf(sb: any, s: StuckSend): Promise<{ propertyId: string | null; tenantId: string | null }> {
+async function ownerOf(
+  sb: any,
+  s: StuckSend,
+): Promise<{ propertyId: string | null; tenantId: string | null }> {
   const raw = sb.from("property_listing_raw_data").select("property_id, owner_id");
   if (!s.propertyId && !s.channexPropertyId) return { propertyId: null, tenantId: null };
-  const { data } = await (s.propertyId ? raw.eq("property_id", s.propertyId) : raw.eq("channex_property_id", s.channexPropertyId)).limit(1);
+  const { data } = await (
+    s.propertyId
+      ? raw.eq("property_id", s.propertyId)
+      : raw.eq("channex_property_id", s.channexPropertyId)
+  ).limit(1);
   let row = data?.[0];
   if (!row && s.channexPropertyId)
-    row = (await sb.from("channex_twin_links").select("property_id, owner_id").eq("twin_channex_property_id", s.channexPropertyId).limit(1)).data?.[0];
+    row = (
+      await sb
+        .from("channex_twin_links")
+        .select("property_id, owner_id")
+        .eq("twin_channex_property_id", s.channexPropertyId)
+        .limit(1)
+    ).data?.[0];
   return { propertyId: row?.property_id ?? s.propertyId ?? null, tenantId: row?.owner_id ?? null };
 }
 

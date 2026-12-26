@@ -85,7 +85,9 @@ export async function runAvailabilityResyncs(
   if (error) throw new Error(error.message);
   let done = 0;
   let failed = 0;
-  const due = ((data ?? []) as any[]).filter((i) => resyncDue(Date.parse(i.created_at), i.tentativas ?? 0, now));
+  const due = ((data ?? []) as any[]).filter((i) =>
+    resyncDue(Date.parse(i.created_at), i.tentativas ?? 0, now),
+  );
   for (const item of due.slice(0, PER_RUN)) {
     const attempts = (item.tentativas ?? 0) + 1;
     let reason: string | null = null;
