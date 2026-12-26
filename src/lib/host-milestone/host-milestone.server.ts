@@ -22,7 +22,26 @@ function localParts(now: Date, tz: string): { today: string; hm: string } | null
 
 const SCRUB = /\b\d{4,}\b/g; // códigos/senhas nunca vão ao modelo
 
-export async function processHostMilestone(p: { conversationId: string; hostText: string; automated: boolean }): Promise<string> {
+export interface HostMessage {
+  conversationId: string;
+  hostText: string;
+  automated: boolean;
+  /** Releitura agendada de uma fala que ficou sem leitura: quem chamou cuida do registro. */
+  reread?: boolean;
+}
+
+/** Lê e, se for o caso, dá a baixa. Sem leitura, a fala fica registrada para ser relida (`unread.server.ts`). */
+export async function processHostMilestone(p: HostMessage): Promise<string> {
+  const code = await readAndApply(p);
+  const { isUnread, recordUnread } = await import("./unread.server");
+  if (!p.reread && isUnread(code)) {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await recordUnread(supabaseAdmin, { conversationId: p.conversationId, hostText: p.hostText, reason: code });
+  }
+  return code;
+}
+
+async function readAndApply(p: HostMessage): Promise<string> {
   try {
     const { opsMode } = await import("@/lib/guest-ai/ops/executor.server");
     const mode = opsMode();
@@ -81,6 +100,7 @@ export async function processHostMilestone(p: { conversationId: string; hostText
         transcript,
         hostText: p.hostText.replace(SCRUB, "[código]").slice(0, 800),
         automated: p.automated,
+        reread: p.reread === true,
         allowed,
         today: lp.today,
         nowHm: lp.hm,

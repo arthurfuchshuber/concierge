@@ -10,6 +10,8 @@ export interface HostReadingInput {
   hostText: string;
   /** Mensagem programada: sai sozinha, sem ninguém ter visto o que aconteceu. */
   automated: boolean;
+  /** Releitura: a conversa pode ter seguido depois desta fala. */
+  reread?: boolean;
   allowed: ReadonlyArray<"checkin_done" | "checkout_done">;
   today: string;
   nowHm: string;
@@ -37,7 +39,7 @@ export function hostReadingMessages(i: HostReadingInput): ReadingMessage[] {
       content:
         `Agora: ${i.today} ${i.nowHm} (horário do imóvel). Estadia: entrada ${i.checkinDate ?? "?"}, saída ${i.checkoutDate ?? "?"}.\n` +
         `Conversa (mais antiga para mais recente):\n${i.transcript}\n\n` +
-        `Última mensagem da equipe${i.automated ? " (programada)" : ""}:\n${i.hostText}\n\nResponda em JSON.`,
+        `${i.reread ? "Mensagem da equipe a ler (a conversa pode ter seguido depois dela; se algo a corrigiu, vale a correção)" : "Última mensagem da equipe"}${i.automated ? " (programada)" : ""}:\n${i.hostText}\n\nResponda em JSON.`,
     },
   ];
 }
@@ -46,7 +48,10 @@ export function hostReadingMessages(i: HostReadingInput): ReadingMessage[] {
  * Pergunta à IA. Resposta fora do formato ganha UMA nova chamada; sem leitura nas duas, `null`: nada é baixado e o card
  * segue pendente no painel. Falha do provedor já tem repetição e modelo reserva no gateway, e sobe como erro.
  */
-export async function readHostMilestone(i: HostReadingInput, ask: (m: ReadingMessage[]) => Promise<unknown>): Promise<HostReading | null> {
+export async function readHostMilestone(
+  i: HostReadingInput,
+  ask: (m: ReadingMessage[]) => Promise<unknown>,
+): Promise<HostReading | null> {
   const messages = hostReadingMessages(i);
   return parseHostReading(await ask(messages)) ?? parseHostReading(await ask(messages));
 }

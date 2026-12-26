@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T17:27:01.091Z";
+export const GENERATED_AT = "2026-12-26T17:45:05.784Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4324,6 +4324,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/host-milestone/standby.server.ts",
     "audience": [],
     "content_hash": "2a32479c98801443db7fb3a89f64556e"
+  },
+  {
+    "doc_key": "rule:HOST_UNREAD_EVENT",
+    "kind": "rule",
+    "title": "Regra — HOST_UNREAD_EVENT",
+    "content": "Fala da equipe que a IA não conseguiu ler (M7.5.58): provedor fora do ar ou resposta fora do formato duas vezes. A\nafirmação não se perde nem é decidida por palavra: vira evento com o id da mensagem, e a rotina que já roda a cada\npoucos minutos relê a MESMA mensagem. Aqui só a conta de quando reler. Puro.",
+    "source_path": "src/lib/host-milestone/unread.ts",
+    "audience": [],
+    "content_hash": "e6a44ed62249815641494bd24b843b92"
   },
   {
     "doc_key": "rule:hostPropertyPatch",
@@ -13621,6 +13630,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/host-milestone/reading.ts",
     "audience": [],
     "content_hash": "fdd5fa8f25873a7d9936aa234b01228c"
+  },
+  {
+    "doc_key": "rule:src/lib/host-milestone/unread.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em unread.server.ts",
+    "content": "Registro e releitura da fala da equipe que a IA não conseguiu ler (M7.5.58). Regras em `unread.ts`. Chamado pelo cron\n`pos-pausa`. A releitura passa pela rotina inteira de novo: reserva, dia e card são lidos na hora, então card já\nbaixado não baixa outra vez. Cada tentativa é reservada no banco ANTES de ler. Eventos sem texto. Nunca lança.",
+    "source_path": "src/lib/host-milestone/unread.server.ts",
+    "audience": [],
+    "content_hash": "b02dca3e56a008d30f8118ee5af58958"
   },
   {
     "doc_key": "rule:src/lib/ical-blocks.server.ts:0",
