@@ -6,6 +6,7 @@
  * (na B3) o shadow. Nenhum deles carrega credenciais nem texto de resposta para persistência.
  */
 import type { StayClaim } from "@/lib/guest-ai/validation/stay-claims";
+import type { NameClaim } from "@/lib/guest-ai/validation/name-claims";
 import { MODEL_RESERVA, MODEL_TITULAR } from "@/lib/ai-core/catalog";
 import type { VisualDiagnosis } from "../vision/analyzer";
 import type { LlmErrorCode, LlmTelemetry, ReasoningEffort } from "@/lib/guest-ai/llm/contracts";
@@ -138,6 +139,11 @@ export interface ModelDecision {
    * na nova tentativa cujo prompt a pediu; `null` = ausente ou inválida, e aí nada é isentado.
    */
   stayClaims?: StayClaim[] | null;
+  /**
+   * M7.5.60 (etapa 2): o que é cada nome próprio da resposta (acomodação ou outra coisa). Só existe na nova tentativa que
+   * segue a acusação de um nome; `null` = ausente ou inválida, e aí nada é liberado.
+   */
+  nameClaims?: NameClaim[] | null;
   /**
    * Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026), SÓ com a chave `GUEST_AI_UNIT_REFS_V7` ligada: referências às
    * unidades citadas na resposta (marcadores `[[unidade:rN]]` e `[[link:rN]]`). O sistema renderiza nome e link

@@ -24,6 +24,7 @@ import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server
 import { isConductBlock, onlyConductBlocked, reviewedBlocks, type ConductBlock, type Suspicion, type SuspicionBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
 import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
 import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
+import { declaredOther } from "@/lib/guest-ai/validation/name-claims";
 import { checkStayClaims } from "@/lib/guest-ai/validation/stay-claims";
 import type { CityEventsLoad } from "./data/city-events.server";
 import type { LivingDocumentLoad } from "./learning/learning";
@@ -1058,6 +1059,8 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     // M7.5.20 (parte 2): só depois de uma acusação de noite ocupada neste turno, e só com calendário para conferir
     const stayClaimsOn =
       input.stayClaims === true && ctx.guest.calendar?.status === "available" && /\btext_calendar_collision\b/.test(input.retryNote ?? "");
+    // M7.5.60 (etapa 2): um nome próprio foi lido como acomodação neste turno ⇒ a IA declara o que cada nome é
+    const nameClaimsOn = (input.reviewedSuspicions ?? []).some((x) => x.object === "acomodacao");
 
     // 5 + 6) Guard e composição (o composer aplica a política §6.1 a cada texto livre)
     if (!timedGuard) return refuse("guard", "guard_missing");
@@ -1080,6 +1083,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           retryNote: input.retryNote ?? null,
           ...(pendingEntries ? { pendingReplyRefs: pendingEntries.map((x) => x.ref) } : {}),
           ...(stayClaimsOn ? { stayClaims: true } : {}),
+          ...(nameClaimsOn ? { nameClaims: true } : {}),
           ...(unitHandles
             ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }
             : {}),
@@ -1123,7 +1127,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 
     // 8) Parser (contrato exigido = o que o prompt pediu)
     const parsed = timeIt("parse", () =>
-      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION, ...(pendingEntries ? { pendingReply: true } : {}), ...(stayClaimsOn ? { stayClaims: true } : {}) }),
+      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION, ...(pendingEntries ? { pendingReply: true } : {}), ...(stayClaimsOn ? { stayClaims: true } : {}), ...(nameClaimsOn ? { nameClaims: true } : {}) }),
     );
     if (!parsed.ok) return refuse("parse", `parse_${parsed.error.code}`);
     decisionVersion = parsed.version;
@@ -1329,7 +1333,10 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     // A frase pode vir com outra redação; tipo ou dado (data, noite, horário) que ela ainda não releu é suspeita nova.
     const suspicions = semantic.text?.suspicions ?? [];
     const reviewed = input.reviewedSuspicions ?? [];
-    const suspicion = reviewedBlocks(semantic.text?.wordOnly ?? [], suspicions, reviewed);
+    // Nome lido como acomodação só fica se ela declarou que é outra coisa (M7.5.60, etapa 2); acomodação precisa de prova.
+    const { reply, nameClaims } = decision;
+    const namesOk = suspicions.every((s) => s.object !== "acomodacao" || s.facts.every((form) => declaredOther(form, reply, nameClaims)));
+    const suspicion = reviewedBlocks(semantic.text?.wordOnly ?? [], suspicions, reviewed).filter((b) => b !== "text_unit_unverified" || namesOk);
     if (suspicion.length > 0 && semantic.blocks.every((b) => (suspicion as string[]).includes(b) || isConductBlock(b))) {
       checks.wordWarnings = suspicion;
       const rest = semantic.blocks.filter((b) => !(suspicion as string[]).includes(b));

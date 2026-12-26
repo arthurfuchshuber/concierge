@@ -24,6 +24,7 @@
  * permissões; quando responder; interlocutor e titular; marcos da estadia; contexto validado; histórico; conteúdo
  * não confiável.
  */
+import { NAME_CLAIM_LIMITS } from "./validation/name-claims";
 import { STAY_CLAIM_LIMITS } from "./validation/stay-claims";
 import { isConductBlock, isSuspicionBlock } from "./validation/commitment-text";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
@@ -276,7 +277,7 @@ const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   // Etapa 2.1B (Fase 1): unidades citadas no texto conferidas contra o que o sistema pôs nesta resposta. A dica nunca
   // carrega o nome recusado; o modelo recompõe a partir das fontes visíveis no prompt e no retorno das ferramentas.
   text_unit_unverified:
-    "citou uma acomodação que não aparece no calendário de ocupação, nos dossiês alternativos nem no retorno de query_portfolio desta resposta: cite só unidades dessas fontes, com nome e link exatamente como vieram, ou conduza sem nomear nenhuma (pode consultar query_portfolio). Número de unidade: confira no contexto. Se o nome é de outra coisa, como passeio, restaurante ou prédio, a leitura automática se enganou: mantenha-o",
+    "citou uma acomodação que não aparece no calendário de ocupação, nos dossiês alternativos nem no retorno de query_portfolio desta resposta: cite só unidades dessas fontes, com nome e link exatamente como vieram, ou conduza sem nomear nenhuma (pode consultar query_portfolio). Número de unidade: confira no contexto. Se o nome é de outra coisa, como passeio, restaurante ou prédio, a leitura automática se enganou: mantenha-o e declare o que ele é",
   text_unit_not_offerable:
     "ofereceu uma acomodação conhecida, mas sem disponibilidade comprovada para o período ou sem link oficial: ofereça só o que o calendário ou o query_portfolio desta resposta trouxe livre para essas datas",
   text_unit_link_mismatch:
@@ -311,7 +312,14 @@ export interface PromptOptions {
   pendingReplyRefs?: readonly string[];
   /** M7.5.20 (parte 2): a tentativa anterior foi acusada de oferecer noite ocupada e esta declara `stayClaims`. */
   stayClaims?: boolean;
+  /** M7.5.60 (etapa 2): um nome próprio foi lido como acomodação e esta tentativa declara `nameClaims`. */
+  nameClaims?: boolean;
 }
+
+/** M7.5.60 (etapa 2): princípio e forma da declaração; só na nova tentativa que segue a acusação de um nome. */
+const NAME_CLAIMS = `## O que é cada nome da resposta
+Nesta tentativa o JSON tem mais uma chave, "nameClaims": [{"name": nome como está no reply, "is": "lodging"|"other"}] (até ${NAME_CLAIM_LIMITS.maxClaims}; vazio se o reply não cita nome de lugar, serviço ou acomodação).
+Declare todo nome próprio de lugar, serviço, prédio ou acomodação que o reply cita. Use lodging quando é lugar para se hospedar e other quando é outra coisa, como passeio, restaurante ou prédio. Julgue pelo que o nome é de fato, não pela frase. Nome de acomodação só fica se vier das fontes desta resposta.`;
 
 /** M7.5.20 (parte 2): princípio e forma da declaração; só na nova tentativa e só com a chave ligada. */
 const STAY_CLAIMS = `## O que a resposta diz sobre as noites
@@ -414,6 +422,7 @@ export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = 
     `## Formato da resposta\n${options.credentialDecision ? DECISION_FORMAT_SPEC_V8 : options.unitRefsV7 ? DECISION_FORMAT_SPEC_V7 : DECISION_FORMAT_SPEC}`,
     ...(options.pendingReplyRefs?.length ? [pendingReplySection(options.pendingReplyRefs)] : []),
     ...(options.stayClaims ? [STAY_CLAIMS] : []),
+    ...(options.nameClaims ? [NAME_CLAIMS] : []),
   ].join("\n\n");
   return applyPhaseScope(full, options.phase);
 }
