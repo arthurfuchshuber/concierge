@@ -85,11 +85,20 @@ export async function runAvailabilityResyncs(
   if (error) throw new Error(error.message);
   let done = 0;
   let failed = 0;
-  const due = ((data ?? []) as any[]).filter((i) =>
-    resyncDue(Date.parse(i.created_at), i.tentativas ?? 0, now),
+  // Duas falhas simultâneas podem criar duas pendências do mesmo alvo (consulta e gravação não são um ato só): vale o
+  // alvo. Um recálculo por alvo, e todas as pendências dele são encerradas ou adiadas juntas.
+  const byTarget = new Map<string, any[]>();
+  for (const i of (data ?? []) as any[]) {
+    const key = String(i.payload?.target ?? i.id);
+    byTarget.set(key, [...(byTarget.get(key) ?? []), i]);
+  }
+  const due = [...byTarget].filter(([, items]) =>
+    items.some((i) => resyncDue(Date.parse(i.created_at), i.tentativas ?? 0, now)),
   );
-  for (const item of due.slice(0, PER_RUN)) {
-    const attempts = (item.tentativas ?? 0) + 1;
+  for (const [target, items] of due.slice(0, PER_RUN)) {
+    const item = items[0];
+    const failures = Math.max(...items.map((i) => i.tentativas ?? 0));
+    const attempts = failures + 1;
     let reason: string | null = null;
     try {
       const { target_property: propertyId, target_unit: unit } = item.payload ?? {};
@@ -117,23 +126,26 @@ export async function runAvailabilityResyncs(
       .update({
         processado: closed,
         processado_em: closed ? new Date(now).toISOString() : null,
-        tentativas: closed ? item.tentativas : attempts,
+        tentativas: closed ? failures : attempts,
         erro: reason?.slice(0, 500) ?? null,
       })
-      .eq("id", item.id);
+      .in(
+        "id",
+        items.map((i) => i.id),
+      );
     if (reason !== null && attempts >= ALERT_AFTER) {
       const { alertStuckSend } = await import("@/lib/ari-alert.server");
       await alertStuckSend(
         sb,
         {
-          key: `recalculo:${item.id}`,
-          since: Date.parse(item.created_at),
+          key: `recalculo:${target}`,
+          since: Math.min(...items.map((i) => Date.parse(i.created_at))),
           propertyId: item.payload?.target_property,
           channexPropertyId: item.payload?.target_unit,
           description:
             "As datas abertas e fechadas deste imóvel não puderam ser recalculadas por completo. Nenhuma data foi aberta e o sistema continua tentando.",
           reason,
-          metadata: { target: item.payload?.target, attempts },
+          metadata: { attempts },
         },
         now,
       );

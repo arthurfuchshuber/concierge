@@ -437,6 +437,24 @@ describe("nova tentativa do recálculo", () => {
     expect(calls()).toContainEqual(["2027-01-10", "2027-01-11", 0]);
     expect(calls().some((c) => c[2] === 1)).toBe(true);
   });
+  it("duas pendências do mesmo alvo: um recálculo, um alerta por dia e as duas encerradas", async () => {
+    h.tables["channex_account_settings"]!.push({ owner_id: "O", operation_mode: "full" });
+    h.tables["property_listing_raw_data"]!.push({ owner_id: "O", property_id: "P", channex_property_id: "CP", channex_room_type_id: "RT", channex_rate_plan_id: "RP", channex_channel_id: "C", airbnb_listing_id: "L" });
+    const start = Date.now();
+    for (const [id, sec] of [["a", 0], ["b", 1]] as const)
+      resyncs().push({ id, evento: "availability_resync", payload: { target: "unidade:CP", target_unit: "CP" }, processado: false, tentativas: 4, created_at: new Date(start + sec * 1000).toISOString() });
+    h.fail["property_reservations"] = Infinity;
+    vi.setSystemTime(start + 32 * 60_000);
+    expect(await run(runAvailabilityResyncs())).toEqual({ done: 0, failed: 1 });
+    expect(resyncs()).toMatchObject([{ processado: false, tentativas: 5 }, { processado: false, tentativas: 5 }]);
+    vi.setSystemTime(start + 62 * 60_000);
+    expect(await run(runAvailabilityResyncs())).toEqual({ done: 0, failed: 1 });
+    expect(h.tables["ai_system_events"]).toHaveLength(1);
+    h.fail = {};
+    vi.setSystemTime(start + 93 * 60_000);
+    expect(await run(runAvailabilityResyncs())).toEqual({ done: 1, failed: 0 });
+    expect(resyncs()).toMatchObject([{ processado: true, erro: null }, { processado: true, erro: null }]);
+  });
   it("nunca é abandonada: depois de dias falhando segue pendente, com um alerta por dia, e ainda se resolve", async () => {
     h.tables["channex_account_settings"]!.push({ owner_id: "O", operation_mode: "full" });
     h.tables["property_listing_raw_data"]!.push({ owner_id: "O", property_id: "P", channex_property_id: "CP", channex_room_type_id: "RT", channex_rate_plan_id: "RP", channex_channel_id: "C", airbnb_listing_id: "L" });
