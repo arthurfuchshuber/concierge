@@ -33,6 +33,7 @@ export const BEHAVIOR_KEYS = [
   "GUEST_AI_LEARNING_EXTRACTOR",
   "GUEST_AI_POST_PAUSE_SWEEP",
   "GUEST_AI_INCIDENTS",
+  "GUEST_AI_STAFF_AGREEMENT",
 ] as const;
 
 /** Chaves que só dizem onde ou quando a IA atua (imóveis, tetos, prazos de rotina): não mudam a versão. */

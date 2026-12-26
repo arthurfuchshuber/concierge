@@ -1483,6 +1483,63 @@ describe("o teto nunca cala a IA (25/12/2026)", () => {
       ceilingMock.usd = null;
     }
   });
+
+  it("M7.5.36 2A: cada consulta externa do turno chega ao registro, e registro que falha não muda a resposta", async () => {
+    const ask: ProviderOutcome = {
+      kind: "ok",
+      text: "",
+      finishReason: "tool_calls",
+      toolCalls: [{ id: "c_dist", name: "calculate_property_distance", arguments: JSON.stringify({ destination_address_or_coords: "Rodoviária de Foz do Iguaçu" }) }],
+      usage: { inputTokens: 900, outputTokens: 100, totalTokens: 1_000 },
+      requestId: "r-tool",
+    };
+    // com o teto real o Astra nem recebe consultas (ver o teste anterior); o teto sobe só aqui
+    ceilingMock.usd = 2;
+    try {
+    const { p } = capture((n) => (n === 1 ? ask : okJson(v6())));
+    const recorded: Array<{ tool: string; ok: boolean; conversationId: string; suggestionId: string; delivered: boolean }> = [];
+    const d = deps(p, {
+      env: { ...ON, GUEST_AI_MODEL: GUEST_AI_DEFAULT_MODEL },
+      loadPropertyOrigin: async () => ({ origin: { lat: -25.5, lng: -54.5 }, city: "Foz do Iguaçu", region: "PR", country: "BR" }) as never,
+      toolHttp: async () => ({ ok: true, status: 200, json: async () => [{ originIndex: 0, destinationIndex: 0, condition: "ROUTE_EXISTS", distanceMeters: 4_200, duration: "600s" }] }),
+      recordToolUse: async (i) => {
+        recorded.push({ tool: i.tool, ok: i.ok, conversationId: i.conversationId, suggestionId: i.suggestionId, delivered: i.delivered });
+        throw new Error("registro fora do ar");
+      },
+    });
+    const r = await generateGuestAiTurn(REQ, d);
+    expect(r).toMatchObject({ status: "stored", state: "available" });
+    expect(recorded).toEqual([{ tool: "calculate_property_distance", ok: true, conversationId: expect.any(String), suggestionId: expect.any(String), delivered: true }]);
+    } finally {
+      ceilingMock.usd = null;
+    }
+  });
+});
+
+describe("M7.5.36 2A · consulta registrada mesmo quando o turno acaba sem resposta", () => {
+  it("o modelo consulta e a chamada final falha ⇒ o turno não responde, mas a consulta está registrada", async () => {
+    ceilingMock.usd = 2;
+    try {
+      const ask: ProviderOutcome = {
+        kind: "ok", text: "", finishReason: "tool_calls",
+        toolCalls: [{ id: "c_dist", name: "calculate_property_distance", arguments: JSON.stringify({ destination_address_or_coords: "Rodoviária de Foz do Iguaçu" }) }],
+        usage: { inputTokens: 900, outputTokens: 100, totalTokens: 1_000 }, requestId: "r-tool",
+      };
+      const p = fakeProvider((n: number) => (n === 1 ? ask : ({ kind: "error", code: "provider_unavailable", requestId: "r-x" } as never))) as never;
+      const recorded: string[] = [];
+      const d = deps(p, {
+        env: { ...ON, GUEST_AI_MODEL: GUEST_AI_DEFAULT_MODEL },
+        loadPropertyOrigin: async () => ({ origin: { lat: -25.5, lng: -54.5 }, city: "Foz do Iguaçu", region: "PR", country: "BR" }) as never,
+        toolHttp: async () => ({ ok: true, status: 200, json: async () => [{ originIndex: 0, destinationIndex: 0, condition: "ROUTE_EXISTS", distanceMeters: 4_200, duration: "600s" }] }),
+        recordToolUse: async (i) => void recorded.push(`${i.tool}:${i.delivered}`),
+      });
+      const r = await generateGuestAiTurn(REQ, d);
+      expect(r).not.toMatchObject({ status: "stored", state: "available" });
+      expect(recorded).toEqual(["calculate_property_distance:true"]);
+    } finally {
+      ceilingMock.usd = null;
+    }
+  });
 });
 
 describe("C.2 · Router Elástico na Guest AI (chave GUEST_AI_ROUTER)", () => {

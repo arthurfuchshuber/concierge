@@ -676,7 +676,7 @@ Testes: `__tests__/m7524-contexto-inteiro.test.ts`; mutantes em `tools/m7524e2-m
 - Rastro: `contexto_enxuto:carregadas=…;enviadas=…;retiradas=…;sem=…;caracteres=…` em `blocked_detail`, também quando houve resposta. Sem prompt montado, `enviadas=0`. Sem essa marca, o contexto inteiro coube. O teto de 200 mil caracteres só se revê com esse dado.
 
 ## Roteiro em versão única (26/12/2026)
-- `system.2026-12-26.8` e `persona.2026-12-26.3` reúnem num texto só M7.5.11, M7.5.12, M7.5.15 (princípio), M7.5.16, M7.1-N2, o tom da M7.5.24, o princípio da M7.5.25 e o da CREDS-01. Um assunto, uma redação: mudança futura edita o parágrafo do assunto, não acrescenta outro.
+- `system.2026-12-26.9` e `persona.2026-12-26.3` reúnem num texto só M7.5.11, M7.5.12, M7.5.15 (princípio), M7.5.16, M7.1-N2, o tom da M7.5.24, o princípio da M7.5.25 e o da CREDS-01. Um assunto, uma redação: mudança futura edita o parágrafo do assunto, não acrescenta outro.
 - São princípios de interpretação pelo contexto. Não viram lista de palavras, gatilho nem trava em código. Nenhuma regra de negócio, senha, horário ou valor mudou.
 - Desculpa (titular, 24/12): em problema que está com a equipe, a IA acolhe sem desculpa, culpa nem responsabilidade; a desculpa por falha material que ela mesma conduz continua (01/12).
 - Fora daqui: os textos fixos da resposta após decisão da equipe (M7.5.15, PR próprio), o rótulo do cadeado e do portão na entrega da senha (código, UX-5), e a lista e a releitura do silêncio (`ack-silence.ts`), que só saem depois de medidas.
@@ -765,10 +765,11 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 - LEITURA DESLIGADA (`PROBLEM_CASES_READ = false`) até existir a tela "Concluir Chamado": sem ela ninguém veria nem encerraria o que a IA deixou de conduzir. Ligar só junto da tela.
 
 ## Credencial dentro da frase: espaços tipados (UX-5, 25/12/2026 — só com `GUEST_AI_CREDENTIAL_DECISION` ligada)
-- No contrato v8 a IA escreve a frase inteira e põe um espaço por item no ponto exato: `[[valor:wifi|lock|gate|pin]]`, `[[valor:extra:<id do catálogo>]]` e `[[valor:acesso]]` (procedimento). `[[CREDENCIAIS]]` não vale na v8. O código coloca só o valor, com o destaque do canal: nunca rótulo, lista ou frase.
+- No contrato v8 a IA escreve a frase inteira e põe um espaço por item no ponto exato: `[[valor:wifi|lock|gate|pin]]` e `[[valor:extra:<id do catálogo>]]`. `[[CREDENCIAIS]]` não vale na v8. O código coloca só o valor, com o destaque do canal: nunca rótulo, lista ou frase.
 - `credential-slots.ts` confere só ESTRUTURA: espaço e item um a um, nenhum valor oculto no texto, valor existente e autorizado. Não julga relevância, tom, tamanho nem estilo, e não exige item que a IA não escolheu. Não acrescentar aqui regra por palavra.
 - Não fechou: o validador devolve à IA para corrigir (`credential_decision_inconsistent`); se ainda assim chegar à saída, nada é enviado e a equipe é avisada (caminho de sempre). Nunca se entrega parte.
 - Os valores entram por ÚLTIMO, depois de todo o tratamento do texto: nada relê nem altera uma senha.
+- O procedimento cadastrado não é item nem espaço (M7.5.63, 26/12/2026): nos dois caminhos ele chega sem senha em `ctx:instrucao_de_entrada`, e a IA conta só a etapa atual. `nomes` no catálogo é como o imóvel chama a porta e o portão; vem só com a D9 liberada.
 - Chave desligada: caminho atual sem mudança. Ligar é decisão do titular.
 
 ## Atalhos do guia na resposta (UX-7, 25/12/2026 — só no chat do guia e com `GUEST_AI_GUIDE_SECTIONS` ligada)

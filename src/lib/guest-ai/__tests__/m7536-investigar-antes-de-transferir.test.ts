@@ -195,7 +195,9 @@ describe("M7.5.36 · roteiro: princípio geral, sem lista de assuntos", () => {
         expect(p).toContain("Busca na web (search_web): pesquise por decisão própria");
         expect(p).toContain("diferencie evidência, indício e confirmação");
         expect(p).toContain("Não use a internet para substituir fontes internas de autoridade sobre imóvel e reserva, nem para ultrapassar permissões ou decisões reservadas a pessoas");
-        expect(p).toContain("sem afirmar que pesquisou");
+        // M7.5.36 2A: a frase que mandava seguir "sem afirmar que pesquisou" saiu; o limite da confirmação é dito com naturalidade
+        expect(p).not.toContain("sem afirmar que pesquisou");
+        expect(p).toContain("busca que falhou ou foi recusada não diz nada sobre ele");
         expect(p).not.toContain("Tempo real (search_web)");
       });
   it("nenhum tema do corpus (nem trânsito, maré, praia, trilha) aparece nos trechos de investigação e de busca", () => {

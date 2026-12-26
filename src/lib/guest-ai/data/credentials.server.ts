@@ -249,6 +249,8 @@ export type ArrivalInstructionsRead =
 export interface ReleasedLabels {
   access: string[];
   others: string[];
+  /** Nome de cada entrada fixa, para o catálogo do contrato v8. */
+  names?: { lock?: string; gate?: string };
 }
 
 /** Rótulo que pode ir à IA: saneado e sem nada com cara de código (valor cadastrado, 3+ algarismos, letra com número). */
@@ -280,8 +282,11 @@ export async function readArrivalInstructionsSanitized(
     const extras = (Array.isArray(ex.data) ? ex.data : []) as Array<Record<string, unknown>>;
     for (const r of extras) codes.push(s(r["value"]));
     const labels: ReleasedLabels = { access: [], others: [] };
-    if (sv(row["lock_code"])) labels.access.push(safeLabel(s(row["lock_label"]), codes) ?? "porta");
-    if (sv(row["gate_code"])) labels.access.push(safeLabel(s(row["gate_label"]), codes) ?? "portão");
+    const lockName = sv(row["lock_code"]) ? (safeLabel(s(row["lock_label"]), codes) ?? "porta") : null;
+    const gateName = sv(row["gate_code"]) ? (safeLabel(s(row["gate_label"]), codes) ?? "portão") : null;
+    if (lockName) labels.access.push(lockName);
+    if (gateName) labels.access.push(gateName);
+    if (lockName || gateName) labels.names = { ...(lockName ? { lock: lockName } : {}), ...(gateName ? { gate: gateName } : {}) };
     if (row["access_mode"] === "pin" && sv(row["pin_code"])) labels.access.push("PIN");
     if (sv(row["wifi_password"])) labels.others.push("Wi-Fi");
     for (const r of extras) {

@@ -20,7 +20,7 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.8");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.9");
     expect(PERSONA_VERSION).toBe("persona.2026-12-26.3");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
@@ -179,7 +179,7 @@ describe("princípios de conversa", () => {
     has(/\(a\) Risco físico ou à saúde/, /\(b\) Defeito que tira o conforto/, /\(c\) Detalhe menor que não impede o uso/, /O hóspede nunca é o zelador/, /sem prometer conserto, reembolso ou compensação/, /Avaliação publicada, cobrança de dano/);
   });
   it("lugares, distâncias e eventos", () => {
-    has(/Situe todo lugar em relação ao imóvel, nunca só pelo bairro/, /distancia_m/, /Tempo de deslocamento você oferece/, /calculate_property_distance/, /estimativa em condições normais de trânsito/, /search_city_places/, /As ferramentas ficam nos bastidores/, /Eventos só do bloco <eventos_da_cidade>/, /contexto_do_guia/);
+    has(/Situe todo lugar em relação ao imóvel, nunca só pelo bairro/, /distancia_m/, /Tempo de deslocamento você oferece/, /calculate_property_distance/, /estimativa em condições normais de trânsito/, /search_city_places/, /As ferramentas ficam nos bastidores/, /o bloco <eventos_da_cidade> \(título, datas, local, descrição\) é indício/, /contexto_do_guia/);
   });
   it("interlocutor, nome e concordância", () => {
     has(/Quem escreve pode não ser o titular/, /speakerName/, /Nome declarado não prova identidade nem autorização/, /tempo verbal pelo ctx:agora/);

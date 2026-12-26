@@ -306,11 +306,13 @@ type Operational = NonNullable<ComposeInput["operational"]>;
 /** Autorização de horário como fato para o modelo: só o que o sistema verificou. */
 function stayFact(kind: "early" | "late", op: Operational | null): Record<string, unknown> {
   const s = op?.stayAuthorizations;
+  // M7.5.67: combinado na conversa é uma coisa, registrado na operação é outra
+  const inChat = { fonte: "combinado_pela_equipe_na_conversa", observacao: "confirme_o_horario_sem_dizer_que_o_registro_ou_a_limpeza_mudou" };
   if (!s) return { status: "nao_informado", tratamento: "sem_autorizacao_para_prometer" };
   if (kind === "early") {
     const e = s.earlyCheckin;
     if (e.status === "authorized")
-      return { status: "autorizada_pela_equipe", data: e.date, horario: e.time, fonte: "registro_formal_da_equipe", observacao: "horario_autorizado_nao_libera_credenciais" };
+      return { status: "autorizada_pela_equipe", data: e.date, horario: e.time, ...(e.source === "staff_message" ? { ...inChat, credenciais: "horario_autorizado_nao_libera_credenciais" } : { fonte: "registro_formal_da_equipe", observacao: "horario_autorizado_nao_libera_credenciais" }) };
     return {
       status: "nao_autorizada",
       motivo: e.reason,
@@ -319,7 +321,7 @@ function stayFact(kind: "early" | "late", op: Operational | null): Record<string
     };
   }
   const l = s.lateCheckout;
-  if (l.status === "authorized") return { status: "autorizada_formalmente", data: l.date, horario: l.time, fonte: "registro_formal_da_equipe" };
+  if (l.status === "authorized") return { status: "autorizada_formalmente", data: l.date, horario: l.time, ...(l.source === "staff_message" ? inChat : { fonte: "registro_formal_da_equipe" }) };
   return { status: "nao_autorizada", motivo: l.reason, tratamento: "sem_autorizacao_para_prometer" };
 }
 
@@ -653,7 +655,11 @@ function buildContextData(
   // UX-8 v2: catálogo de credenciais (só tipos e rótulos saneados, NUNCA valores), só com a chave ligada.
   const catalog = g.credentialCatalog ?? null;
   if (catalog) {
-    const f = catalogFact(catalog) as { extras?: Array<{ id: string; rotulo: string }> };
+    const f = catalogFact(catalog, ctx.credentialPolicy.decision === "allow" ? g.access?.releasedLabels?.names : undefined) as {
+      extras?: Array<{ id: string; rotulo: string }>;
+      nomes?: Record<string, string>;
+    };
+    if (f.nomes) f.nomes = Object.fromEntries(Object.entries(f.nomes).map(([k, v]) => [k, guarded(v, "credential_label")]));
     if (Array.isArray(f.extras)) f.extras = f.extras.map((e) => ({ id: e.id, rotulo: guarded(e.rotulo, "credential_catalog") }));
     facts.push({ id: "ctx:catalogo_de_credenciais", valor: f, origem: "cadastro_do_imovel_sem_valores" });
   }
@@ -874,6 +880,9 @@ function eventsData(ev: CityEventsLoad, guarded: Guarded, ids: Set<string>): Rec
     status: "disponivel",
     cidade,
     hoje: ev.today,
+    // M7.5.36 2A: item da rotina semanal é INDÍCIO com a fonte dita, nunca fato confirmado
+    natureza: "indicio",
+    fonte: "curadoria_semanal_da_cidade",
     itens: optionalItems(ev.items, (it) => {
       const id = `evt:${it.id}`;
       const item = {
