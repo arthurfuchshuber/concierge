@@ -57,10 +57,7 @@ function typesOf(p: CredentialRequest): CredentialPendingTypes | null {
   let requested: string[];
   if (p.decision === undefined) requested = markerRequest(p.text, p.guestText ?? "");
   else if (p.decision?.status === "deliver")
-    requested = [
-      ...new Set(p.decision.items.map((i) => (i.type === "extra" ? `extra:${i.id}` : i.type))),
-      ...(p.decision.includeAccessInstructions ? ["instructions"] : []),
-    ];
+    requested = [...new Set(p.decision.items.map((i) => (i.type === "extra" ? `extra:${i.id}` : i.type)))];
   else return null;
   const present = presentTypes({
     kinds: {

@@ -74,11 +74,11 @@ export function sanitizeResult(result: string, terms: readonly string[]): string
   return out.replace(EMAIL, "[omitido]").replace(CPF, "[omitido]").replace(PHONE, "[omitido]");
 }
 
-function safeDecode(u: string): string {
+function safeDecode(u: string): string | null {
   try {
     return decodeURIComponent(u);
   } catch {
-    return u; // "%" malformado: usa o texto como veio, o registro não se perde
+    return null; // "%" malformado: não dá para conferir o endereço, então só ele é descartado
   }
 }
 
@@ -93,7 +93,9 @@ export function sanitizeSources(urls: readonly string[], terms: readonly string[
     } catch {
       continue;
     }
-    if (u.length > 300 || /@/.test(u) || looksSecret(u) || hasPrivateTerm(safeDecode(u).replace(/[/_.-]+/g, " "), terms)) continue;
+    const decoded = safeDecode(u);
+    if (decoded === null) continue;
+    if (u.length > 300 || /@/.test(u) || looksSecret(u) || hasPrivateTerm(decoded.replace(/[/_.-]+/g, " "), terms)) continue;
     if (!out.includes(u)) out.push(u);
     if (out.length >= 5) break;
   }

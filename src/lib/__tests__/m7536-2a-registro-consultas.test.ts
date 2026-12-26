@@ -72,7 +72,8 @@ describe("M7.5.36 2A · registro das consultas externas", () => {
     expect(m["sources"]).toEqual(["https://a.test/p"]);
   });
   it("endereço com % malformado não derruba o registro da consulta", () => {
-    expect(sanitizeSources(["https://a.test/100%/x", "https://b.test/ok"], [])).toEqual(["https://a.test/100%/x", "https://b.test/ok"]);
+    // o endereço que não decodifica é descartado (pode esconder um nome codificado, ex. %C3%A9); os outros seguem gravados
+    expect(sanitizeSources(["https://a.test/100%/zuleica-mar%C3%A1mbaia", "https://b.test/ok"], ["Zuleica Marambaia"])).toEqual(["https://b.test/ok"]);
   });
   it("nome comum do hóspede no retorno público: só o termo vira [omitido]", () => {
     const r = sanitizeResult("Rua Santos Dumont tem feira aos sábados.", ["Santos"]);
