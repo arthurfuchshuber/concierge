@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T11:52:26.969Z";
+export const GENERATED_AT = "2026-12-26T11:57:09.912Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2506,6 +2506,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/cut-rescue.ts",
     "audience": [],
     "content_hash": "e6661d851b1a3462cc531a36ace0d6c0"
+  },
+  {
+    "doc_key": "rule:cutKindOf",
+    "kind": "rule",
+    "title": "Regra — cutKindOf",
+    "content": "Traduz o erro do gerador no motivo do corte; qualquer outro erro não é corte.\n`invalid_response` (caso do ingresso, 26/12: a chamada final voltou com formato inválido, 62 s de prazo sobrando e o\nhóspede ficou 10 min sem resposta) é falha de FORMATO do provedor (JSON ilegível, chamada de ferramenta malformada,\nmotivo de parada desconhecido) e entra na mesma chance única. Bloqueio de segurança do provedor é OUTRO código\n(`content_filtered`) e nunca ganha nova chance; resposta vazia, cota e indisponibilidade também não.",
+    "source_path": "src/lib/guest-ai/turn/cut-rescue.ts",
+    "audience": [],
+    "content_hash": "b063288ca5b2deaccd94afeda7840043"
   },
   {
     "doc_key": "rule:DateStr",
