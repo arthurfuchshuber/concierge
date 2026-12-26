@@ -231,7 +231,7 @@ type HistoryRow = {
   opens: boolean;
 };
 
-/** Autor com o papel, sem aglutinar: "Clayton das Chagas Ferreira (EQUIPE)". */
+/** Autor com o papel, sem aglutinar: "Nome Sobrenome (EQUIPE)". */
 function whoName(actor: JourneyActor | null | undefined): string | null {
   if (!actor) return null;
   if (!actor.name) return null;
