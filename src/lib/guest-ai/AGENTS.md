@@ -946,3 +946,15 @@ Testes: `__tests__/mensagem-inteira-da-ia.test.ts`.
 - `team_relay_said` (outcome_code) marca a resposta que já avisou que a equipe volta. `ackUsed` só conta aviso ENTREGUE: fala da IA depois da mensagem que abriu o turno e antes da próxima do hóspede.
 - `ctx:liberacao_credenciais` traz os NOMES das credenciais liberadas, nunca valores. Mais de uma de acesso e a frase sem nomear ⇒ `text_credential_unnamed` (condução: uma releitura). Persistiu, falhou ou voltou sem a entrega ⇒ a primeira resposta sai, cada valor com o seu nome.
 - Roteiro: "Condução por etapas", "Forma da mensagem" e "Complemento" são princípios, sem frase pronta; o Assistente do Painel tem os mesmos em `assistant/persona.ts`.
+
+## Turno que o servidor encerrou no meio (M7.5.68, 26/12/2026)
+Testes: `src/lib/__tests__/m7568-turno-morto.test.ts`, `__tests__/m7568-marca-de-etapa.test.ts`; mutantes em `tools/m7568-mutantes.mjs`.
+- Caso real: a plataforma cortou o processo por limite de recursos (HTTP 503, erro 1102). Nenhum `catch` roda, a linha vira `generation_timeout` pela rotina do banco e a mensagem ficava sem dono. Medido: 4 de 477 turnos em 14 dias, nenhum respondido depois.
+- `runDeadTurnResume` roda no cron da varredura pós-pausa, depois dela, para Airbnb e chat do guia. Dá UMA nova vez à mesma mensagem, por `resumeConversation`. A vez é o evento `guest_ai.dead_turn_resume` com id da mensagem (chave única). Morreu de novo = um aviso à equipe, com o motivo.
+- Turno morto é só `generation_timeout` ou nenhuma linha. Silêncio, recusa, bloqueio, orçamento e `generating` têm dono.
+- Idade mínima: 3 min da geração aberta; 5 min e meio quando não há geração, porque o disparo pode estar na fila do pg_net (que entrega em lotes, um depois do outro). Não reduza a segunda.
+- Mensagem escrita na pausa, no Airbnb, segue com a varredura pós-pausa até o turno dela morrer.
+- Sem geração, só retoma se a IA já estava ligada quando a mensagem chegou. Não dá para saber = não retoma.
+- Mensagem automática (`system`) não responde ninguém: `lastSpeech` a ignora aqui, na varredura e na devolução pelo botão, como a barreira de envio sempre fez.
+- `resolvePause` limpa só a pausa que foi lida (compara `paused_until` como o banco devolveu) e `resumeConversation` relê a conversa antes de decidir. Sem isso, a varredura apagava a pausa que a equipe acabara de renovar.
+- `guest_ai.turn_stage` marca que o turno chegou à chamada do modelo. Geração morta SEM a marca = morreu montando o contexto.

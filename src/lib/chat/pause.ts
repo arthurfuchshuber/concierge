@@ -89,21 +89,30 @@ export async function resolvePause(
   if (!conv?.ai_paused) return false;
   if (isPausedNow(conv)) return true;
 
-  // Expirou: devolve a conversa à IA agora, para que o próximo leitor —
-  // inclusive a voz ativa — já a veja livre.
-  const client = supabase as {
-    from: (t: string) => {
-      update: (p: Record<string, unknown>) => {
-        eq: (c: string, v: string) => PromiseLike<unknown>;
-      };
-    };
-  };
+  // Expirou: devolve a conversa à IA agora, para que o próximo leitor — inclusive a voz ativa — já a veja livre.
+  // Só a pausa LIDA é limpa (M7.5.68): se a equipe a renovou depois da leitura, nenhuma linha casa e a nova vale.
+  // `paused_until` vai como o banco o devolveu, sem passar por `Date`, que perderia os microssegundos.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const table = () => (supabase as { from: (t: string) => any }).from("property_chat_conversations");
+  let nothingCleared = false;
   try {
-    await client.from("property_chat_conversations").update(resumePatch()).eq("id", conversationId);
+    const q = table().update(resumePatch()).eq("id", conversationId).eq("ai_paused", true);
+    const { data, error } = await (conv.paused_until ? q.eq("paused_until", conv.paused_until) : q.is("paused_until", null)).select("id");
+    if (!error && Array.isArray(data)) {
+      if (data.length > 0) return false;
+      nothingCleared = true;
+    }
   } catch {
     /* silent — pause expiration failure ignored */
   }
-  return false;
+  try {
+    const { data, error } = await table().select("ai_paused, paused_until").eq("id", conversationId).maybeSingle();
+    if (!error && data) return isPausedNow(data as ConvPause);
+  } catch {
+    /* silent — sem releitura, vale o que já se sabe */
+  }
+  // A pausa mudou e não deu para ler a nova ⇒ calada. Se nem a limpeza respondeu, vale a leitura: pausa vencida.
+  return nothingCleared;
 }
 
 /**

@@ -208,6 +208,8 @@ export interface TurnGenerateDeps {
   recordToolUse?: (i: ToolUseRecordInput) => Promise<void>;
   /** Teste: substitui a gravação do rastro da geração. */
   recordTrace?: (row: GenerationTrace) => Promise<void>;
+  /** M7.5.68: marca de que o turno chegou à chamada do modelo. Padrão: `recordModelStage` (sem armazenamento injetado). */
+  recordStage?: (input: ModelStageInput) => Promise<void>;
   /**
    * G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da
    * sugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.
@@ -928,6 +930,17 @@ export async function generateGuestAiTurn(
     // chamada em andamento: cancelada no meio, o livro registra o pior caso reservado (resultado incerto), que é
     // maior que o custo real de terminar. Leitura incerta ⇒ segue (nunca perder a resposta por erro de leitura).
     let newerBeforeNetwork = false;
+    // M7.5.68: turno encerrado no meio pelo servidor não deixa rastro. Esta marca, uma por turno, diz se ele chegou ao
+    // modelo. Sai antes da chamada, sem espera: gravar não atrasa nem derruba a resposta.
+    let stageMarked = false;
+    const stageWriter = deps.recordStage ?? (deps.store ? null : recordModelStage);
+    const markModelStage = () => {
+      if (stageMarked || !stageWriter) return;
+      stageMarked = true;
+      void Promise.resolve()
+        .then(() => stageWriter({ turn, suggestionId: c.suggestionId, attempt: c.attempt, elapsedMs: now() - started }))
+        .catch(() => console.error("[ia-turno] marca de etapa falhou"));
+    };
     const beforeNetwork = async () => {
       const st = await s.state(c.suggestionId);
       if (!st || st.state !== "generating" || st.attempt !== c.attempt) return false;
@@ -941,6 +954,7 @@ export async function generateGuestAiTurn(
         newerBeforeNetwork = true;
         return false;
       }
+      markModelStage();
       return true;
     };
     // visão: só consulta fotos se o histórico do turno tiver imagem do hóspede; ids citáveis vêm do histórico
@@ -1917,6 +1931,19 @@ export interface GenerationTrace {
   /** Resposta barrada (só se o guard a considerou sem credencial) e bloqueios/afirmações (17/11/2026). */
   blocked_reply?: string | null;
   blocked_detail?: string | null;
+}
+
+export interface ModelStageInput {
+  turn: Pick<ValidatedTurn, "tenantId" | "propertyId" | "conversationId" | "messageId">;
+  suggestionId: string;
+  attempt: number;
+  elapsedMs: number;
+}
+
+/** Marca "vai chamar o modelo" (só identificadores e tempo). Uma geração presa sem ela morreu montando o contexto. */
+export async function recordModelStage(i: ModelStageInput): Promise<void> {
+  const { recordAiStage } = await import("@/lib/dead-turn-resume.server");
+  await recordAiStage(i);
 }
 
 export const GENERATION_TRACE_MAX_MS = 1_500;

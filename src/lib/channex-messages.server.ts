@@ -634,7 +634,7 @@ export async function handleChannexMessage(payload: unknown, opts: { arrivedAtIs
     aiPaused = await resolvePause(admin, convId, existing as never);
     // Pausa vencida: o `assigned` deixado pelo anfitrião do Airbnb (sem responsável) volta para a IA (16/11/2026).
     if (shouldReleaseHostTakeover(existing as never, aiPaused)) {
-      await admin.from("property_chat_conversations").update({ status: "ai" }).eq("id", convId).eq("status", "assigned").is("assigned_to", null);
+      await admin.from("property_chat_conversations").update({ status: "ai" }).eq("id", convId).eq("status", "assigned").is("assigned_to", null).eq("ai_paused", false);
       convStatus = "ai";
     } else {
       convStatus = (existing as { status?: string | null }).status ?? null;
