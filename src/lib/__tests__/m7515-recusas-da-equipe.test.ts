@@ -58,7 +58,7 @@ describe("recusa: fato, não frase", () => {
     expect(r.text).not.toMatch(/porque|pois|devido|por causa|motivo/i);
     expect(r.text).not.toMatch(/revis|reavali|verificar|retorno|em breve|quem sabe/i);
     expect(r.text).not.toMatch(/reembols|devolu|estorn/i);
-    expect(r.text).not.toMatch(/Infelizmente|estou por aqui/);
+    expect(r.text).not.toMatch(/Infelizmente|estou por aqui|desta vez/);
   });
 });
 

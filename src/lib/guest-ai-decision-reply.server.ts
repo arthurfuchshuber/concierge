@@ -176,7 +176,7 @@ export function fallbackDecisionReply(i: DecisionReplyInput): string {
     return `${hi}Obrigado por perguntar. Para essa estadia, valem as condições que estão no anúncio.`;
   if (i.intent === "approve") return `${hi}Tudo certo, conseguimos atender o seu pedido!`;
   if (i.intent === "charge") return `${hi}Conseguimos atender o seu pedido mediante uma taxa. Quer seguir com essa opção?`;
-  return `${hi}Sobre o seu pedido: desta vez não vamos conseguir atender.`;
+  return `${hi}Sobre o seu pedido: não vamos conseguir atender.`;
 }
 
 const leaks = (text: string, forbidden: readonly string[]) =>
