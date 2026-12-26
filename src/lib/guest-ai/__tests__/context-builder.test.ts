@@ -131,7 +131,7 @@ describe("F1 · GuestContextBuilder — cenários", () => {
         {
           property_id: IDS.prop1,
           synced_at: "2026-11-01T00:00:00Z",
-          normalized: { facts: [{ key: "identificacao", title: "Identificação", content: "Título do anúncio: 45999730002 Patrícia Regina · Flat ao lado da Santa Casa\nCidade: Londrina" }] },
+          normalized: { facts: [{ key: "identificacao", title: "Identificação", content: "Título do anúncio: 45900000002 Proprietária Exemplo · Flat ao lado da Santa Casa\nCidade: Londrina" }] },
         },
       ],
     });
@@ -140,7 +140,7 @@ describe("F1 · GuestContextBuilder — cenários", () => {
     const ident = ctx.property.listingFacts?.normalized?.facts.find((f) => f.key === "identificacao");
     expect(ident?.content).toBe("Título do anúncio: Flat ao lado da Santa Casa\nCidade: Londrina");
     const json = JSON.stringify(ctx);
-    for (const leak of ["45999730002", "Patrícia Regina", "AP014"]) expect(json).not.toContain(leak);
+    for (const leak of ["45900000002", "Proprietária Exemplo", "AP014"]) expect(json).not.toContain(leak);
   });
 
   it("NÃO vincula por proximidade: outra reserva do mesmo imóvel não entra numa conversa sem vínculo", async () => {
@@ -207,7 +207,7 @@ describe("F1 · GuestContextBuilder — cenários", () => {
           synced_at: "2026-11-01T00:00:00Z",
           normalized: {
             facts: [
-              { key: "identificacao", title: "Identificação", content: "Título do anúncio: 45999730002 Patrícia Regina · Casa Teste\nCidade: Foz do Iguaçu\nCapacidade máxima: 7 hóspedes" },
+              { key: "identificacao", title: "Identificação", content: "Título do anúncio: 45900000002 Proprietária Exemplo · Casa Teste\nCidade: Foz do Iguaçu\nCapacidade máxima: 7 hóspedes" },
               { key: "horarios", title: "Horários", content: "Check-in a partir das 15h" },
               { key: "chave_nova_qualquer", title: "Nova", content: "Fato novo do anúncio" },
             ],
@@ -232,7 +232,7 @@ describe("F1 · GuestContextBuilder — cenários", () => {
     ]);
     expect(n?.publicListing).toMatchObject({ guests: 7, houseRules: "Sem festas" });
     const json = JSON.stringify(ctx);
-    expect(json).not.toContain("45999730002");
+    expect(json).not.toContain("45900000002");
     expect(json).not.toContain("Patrícia");
     expect(json).not.toContain("segredo entre nós");
     expect(json).not.toContain("repasse automático");
