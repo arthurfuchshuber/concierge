@@ -6,10 +6,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export const SEND_STUCK_EVENT = "airbnb.calendar_send_stuck";
-const DAY = 86_400_000;
 
 export type StuckSend = {
-  /** Identidade da pendência (linha da fila). */
+  /** Identidade do que está travado: o alvo do recálculo ou a linha do envio. */
   key: string;
   since: number;
   propertyId?: string | null;
@@ -48,7 +47,7 @@ export async function alertStuckSend(sb: any, s: StuckSend, now = Date.now()): P
     const { claimSystemEvent, eventIdOf } = await import("@/lib/audit/events.server");
     const owner = await ownerOf(sb, s);
     await claimSystemEvent(sb, {
-      id: eventIdOf(SEND_STUCK_EVENT, `${s.key}:${Math.floor((now - s.since) / DAY)}`),
+      id: eventIdOf(SEND_STUCK_EVENT, `${s.key}:${new Date(now).toISOString().slice(0, 10)}`),
       actorType: "CRON_JOB",
       eventType: SEND_STUCK_EVENT,
       eventCategory: "ERROR",
