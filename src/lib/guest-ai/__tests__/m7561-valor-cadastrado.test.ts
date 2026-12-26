@@ -81,6 +81,19 @@ describe("o fato não libera o resto da mensagem", () => {
   });
 });
 
+describe("valor sem nenhum algarismo", () => {
+  const w = createRegisteredValueMatcher(["casaazul", "Sol-e-Mar"], FACTS);
+  const go = (t: string) => scrubRegistered(w, [t]).texts[0]!;
+  it.each(["a casa azul fica ao lado", "casa-azul", "sol e mar o dia todo", "casaazulada"])(
+    "frase comum fica: %s",
+    (t) => expect(go(t)).toBe(t),
+  );
+  it.each([
+    ["é CasaAzul mesmo", `é ${X} mesmo`],
+    ["sol-e-mar", X],
+  ])("escrito igual sai: %s", (t, want) => expect(go(t)).toBe(want));
+});
+
 describe("valor curto", () => {
   it("só quando é a mensagem inteira", () => {
     expect(clean("712")).toBe(X);

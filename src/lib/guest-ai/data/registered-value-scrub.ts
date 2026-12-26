@@ -193,9 +193,16 @@ export function createRegisteredValueMatcher(
   facts: RegisteredFacts,
 ): RegisteredValueMatcher {
   const all = new Set<string>();
+  const written = new Set<string>();
   for (const raw of rawValues) {
     const whole = flat(raw);
-    if (whole) all.add(whole);
+    if (!whole) continue;
+    // sem algarismo, só escrito igual: com separadores soltos, palavras comuns seriam apagadas
+    if (whole.length >= MIN_LENGTH && !/\d/.test(whole)) {
+      written.add(normalizeForScan(raw).trim());
+      continue;
+    }
+    all.add(whole);
     // campo com o valor e um comentário: cada pedaço com algarismo também é valor
     for (const piece of raw.split(/[\s,;|/]+/u).map(flat))
       if (piece.length >= MIN_LENGTH && /\d/.test(piece)) all.add(piece);
@@ -204,7 +211,12 @@ export function createRegisteredValueMatcher(
   const short = new Set([...all].filter((v) => v.length < MIN_LENGTH));
   const numeric = values.filter((v) => /^\d+$/.test(v));
   const numericSet = new Set(numeric);
-  const patterns = values.map(valuePattern);
+  const patterns = [
+    ...values.map(valuePattern),
+    ...[...written].map(
+      (w) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(w)}(?![\\p{L}\\p{N}])`, "giu"),
+    ),
+  ];
   const known = [
     ...facts.names.filter((n) => /\d/.test(n)).map((n) => n.trim()),
     // do nome e do endereço, cada número junto da palavra que o antecede
@@ -231,7 +243,7 @@ export function createRegisteredValueMatcher(
 
   return {
     find(text) {
-      if (!all.size) return [];
+      if (!all.size && !written.size) return [];
       const view = text.replace(/\p{Nd}/gu, (d) => (d.length === 1 ? d.normalize("NFKC") : d));
       const scan = view.length === text.length ? view : text;
       if (short.has(flat(scan))) return [{ start: 0, end: text.length }];
