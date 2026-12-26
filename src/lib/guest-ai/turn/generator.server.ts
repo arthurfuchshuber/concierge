@@ -154,6 +154,13 @@ export interface TurnGenerator {
 }
 
 export interface TurnGeneratorDeps {
+  /**
+   * M7.5.36 2A: cada consulta externa executada (com o que o modelo recebeu ou não). Só observa: nunca lança nem
+   * altera o turno; o registro em si mora fora de `src/lib/guest-ai` (porta injetada).
+   */
+  onToolUse?: (outcome: ToolCallOutcome) => void;
+  /** As consultas cujo resultado FOI entregue ao modelo (quando não coube, o modelo recebeu `indisponivel`). */
+  onToolDelivered?: (outcomes: readonly ToolCallOutcome[]) => void;
   modelId: string;
   maxOutputTokens: number;
   /** Esforço de raciocínio enviado ao Gateway (a IA usa `auto`: o modelo dosa sozinho). */
@@ -761,7 +768,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
         const known = (c: { name: string; arguments: string }) => (elastic ? answered.get(keyOf(c) ?? "") : undefined);
         const repeated: ToolCallOutcome[] = lookupCalls.flatMap((c) => {
           const o = known(c);
-          return o ? [{ callId: c.id, name: c.name, ok: true, error: null, content: o.content, latencyMs: 0 }] : [];
+          return o ? [{ callId: c.id, name: c.name, ok: true, error: null, content: o.content, latencyMs: 0, args: (c.arguments ?? "").slice(0, 400) }] : [];
         });
         const pending = lookupCalls.filter((c) => !known(c));
         const ran: ToolCallOutcome[] = pending.length === 0 ? [] : await executeToolCalls(pending, toolCtx!, {
@@ -772,6 +779,17 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           callCounts,
         });
         const outcomes = [...ran, ...repeated];
+        // M7.5.36 2A: a consulta é observada logo depois de executada, antes de qualquer saída por prazo, orçamento ou
+        // mensagem nova; `entregue` só vira verdadeiro quando o resultado de fato vai ao modelo
+        if (deps.onToolUse) {
+          for (const o of ran) {
+            try {
+              deps.onToolUse(o);
+            } catch {
+              /* silent — o registro da consulta nunca derruba o turno */
+            }
+          }
+        }
         if (lookupCalls.length > 0) rounds += 1; // a passagem não gasta rodada de consulta
         totalCalls += outcomes.length;
         totalFailures += outcomes.filter((o) => !o.ok).length;
@@ -819,6 +837,13 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           block("superseded");
         }
         messages = next;
+        if (delivered && deps.onToolDelivered) {
+          try {
+            deps.onToolDelivered(outcomes);
+          } catch {
+            /* silent — o registro da consulta nunca derruba o turno */
+          }
+        }
         if (delivered) {
           for (const o of outcomes) if (o.ok && o.unitEvidence) evidence.push(o.unitEvidence);
           if (elastic) for (const c of pending) {

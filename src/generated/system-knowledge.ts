@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T20:58:38.502Z";
+export const GENERATED_AT = "2026-12-26T21:11:41.152Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -12012,6 +12012,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c302d419c1959ec7e349a91559cd8627"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai-tool-use.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guest-ai-tool-use.server.ts",
+    "content": "M7.5.36 2A: registro de TODA consulta externa que a IA do hóspede faz (busca web, clima, voo, lugares, trajeto).\nSó inserção em `ai_system_events`, sem tabela nova. Fica FORA de `src/lib/guest-ai` (o módulo da IA não escreve no\nbanco): a geração injeta esta porta. Nunca lança: falha ao gravar não impede a resposta ao hóspede.\n\nO que fica: ferramenta, argumentos como a IA os pediu (a busca web já recusa dado pessoal antes de sair), hora,\nestado, latência e o retorno resumido com os valores e a incerteza originais (o texto que o modelo recebeu, cortado\nno teto). Nada de raciocínio do modelo nem de texto do hóspede.",
+    "source_path": "src/lib/guest-ai-tool-use.server.ts",
+    "audience": [],
+    "content_hash": "0bb538b27bd72b3639dc7fde8f219379"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai-version.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-ai-version.server.ts",
@@ -13371,7 +13380,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10909",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11069",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -13380,7 +13389,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11403",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11736",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -13389,7 +13398,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12234",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12567",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -13398,7 +13407,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12540",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12873",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -13407,7 +13416,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12829",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13162",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
@@ -13416,7 +13425,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13202",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13535",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -13443,7 +13452,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f978fa4a26e7e0cc04cbb3b7ccb9e945"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7140",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:6966",
+    "kind": "rule",
+    "title": "Regra em generator.server.ts",
+    "content": "M7.5.36 2A: cada consulta externa executada (com o que o modelo recebeu ou não). Só observa: nunca lança nem\naltera o turno; o registro em si mora fora de `src/lib/guest-ai` (porta injetada).",
+    "source_path": "src/lib/guest-ai/turn/generator.server.ts",
+    "audience": [],
+    "content_hash": "10829d0e9a90a18866931aedd05a3482"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7585",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "Recuo do teto de saída: se `maxOutputTokens` não couber no teto de custo do turno, a chamada segue com\neste teto menor (ainda conferido); ausente ⇒ sem recuo (`maxOutputTokens`).",
@@ -13452,7 +13470,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6580ad82bfe13d0a216dfa9ae5bfa599"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:7905",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:8350",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "O que as rodadas ANTERIORES deste mesmo turno já custaram. O teto do turno é cumulativo: cada rodada nova\n(correção, raciocínio curto) parte do que já foi gasto, e não de um teto cheio outra vez.",
@@ -13461,7 +13479,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "15ebe5e5278ebfec142d3e5f62553c1b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:8577",
+    "doc_key": "rule:src/lib/guest-ai/turn/generator.server.ts:9022",
     "kind": "rule",
     "title": "Regra em generator.server.ts",
     "content": "Fotos do hóspede para o turno (carregadas sob demanda, dentro do prazo). Ausente ⇒ só texto.\nFalha ao carregar nunca derruba a geração: segue só com texto e o aviso `[imagem não carregada]`.",
