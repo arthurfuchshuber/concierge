@@ -8,15 +8,19 @@
  * O resultado da leitura fica em `ai_system_events`, NÃO em `guest_ai_ops_actions`: lá a chave é mensagem + ação, e uma
  * recusa daqui impediria a baixa quando a IA retomar a mesma mensagem depois da pausa. Só a baixa aprovada passa por lá.
  * Nunca lança.
+ *
+ * SEGUNDA LEITURA DA ENTRADA (M7.5.39): a mesma execução, depois de uma resposta da IA que saiu sem registrar a entrada
+ * no dia dela. Aí a mensagem não volta a ser lida por ninguém, e o motivo final vai para a auditoria do card.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AIRBNB_BURST_QUIET_MS } from "@/lib/chat/burst-guard";
 import type { HistoryResult } from "@/lib/guest-ai/history";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
-import type { OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
+import type { OpsNoAdvanceInput, OpsRunInput } from "@/lib/guest-ai/ops/executor.server";
+import type { OpsRefusalCode } from "@/lib/guest-ai/ops/contracts";
 import type { OpsExtractorInput, OpsReading } from "@/lib/guest-ai/turn/ops-extractor.server";
 import type { GuestSurface, StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
-import { SILENT_READS_PER_DAY, silentBurstStart, silentKinds, type SilentKind } from "@/lib/guest-silent-facts";
+import { SILENT_READS_PER_DAY, silentBurstStart, silentKinds, type SilentKind, type SilentMode } from "@/lib/guest-silent-facts";
 
 export const SILENT_READ_EVENT = "guest_ai.silent_read";
 export const SILENT_RESULT_EVENT = "guest_ai.silent_read_result";
@@ -75,9 +79,10 @@ const MILESTONES = { checkin: "checkin_confirmed", checkout: "checkout_confirmed
 export async function readGuestFacts(
   req: SilentRequest,
   ports: SilentPorts,
-  o: { now?: () => number; quiet?: () => Promise<void>; schedule?: (fn: () => void, ms: number) => () => void } = {},
+  o: { mode?: SilentMode; suggestionId?: string | null; now?: () => number; quiet?: () => Promise<void>; schedule?: (fn: () => void, ms: number) => () => void } = {},
 ): Promise<SilentReadOutcome> {
   const now = o.now ?? Date.now;
+  const mode = o.mode ?? "silent";
   const started = now();
   const controller = new AbortController();
   const schedule = o.schedule ?? ((fn: () => void, ms: number) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); });
@@ -91,13 +96,13 @@ export async function readGuestFacts(
       return "scope_refused";
     }
     if (!turn.reservationId || !ports.enabled(turn.propertyId)) return "off";
-    // Rajada: respiro curto e só a fala mais nova lê o conjunto.
-    await (o.quiet ?? (() => new Promise<void>((r) => setTimeout(r, AIRBNB_BURST_QUIET_MS))))();
+    // Rajada: respiro curto (depois da resposta ele já passou) e só a fala mais nova lê o conjunto.
+    if (mode === "silent") await (o.quiet ?? (() => new Promise<void>((r) => setTimeout(r, AIRBNB_BURST_QUIET_MS))))();
     if ((await ports.newerGuestMessage(turn, signal)) === "newer") return "newer_message";
 
     const [state, ctx] = await Promise.all([ports.loadState(turn, signal), ports.loadContext(turn, signal)]);
     const at = new Date(now());
-    const kinds = silentKinds(state, { phase: ctx.phase, timezone: ctx.timezone, now: at });
+    const kinds = silentKinds(state, { phase: ctx.phase, timezone: ctx.timezone, now: at, mode });
     if (kinds.length === 0) return "not_eligible";
     const history = await ports.loadHistory(turn, signal);
     if (history.status !== "available") return "unavailable";
@@ -138,7 +143,7 @@ export async function readGuestFacts(
       if (newer !== "none") return newer === "newer" ? await done("newer_message", "reader_newer_message") : await done("unavailable", "newer_message_unknown");
       const fresh = await ports.loadState(turn, signal);
       const writeAt = new Date(now());
-      if (!silentKinds(fresh, { phase: ctx.phase, timezone: ctx.timezone, now: writeAt }).includes(kind))
+      if (!silentKinds(fresh, { phase: ctx.phase, timezone: ctx.timezone, now: writeAt, mode }).includes(kind))
         return await done("not_eligible", "eligibility_lost");
 
       const input: OpsRunInput = {
@@ -148,7 +153,7 @@ export async function readGuestFacts(
         sinceMessageId,
         phase: ctx.phase,
         timezone: ctx.timezone,
-        suggestionId: null,
+        suggestionId: o.suggestionId ?? null,
         only: [ACTIONS[kind]],
       };
       const verdict = await policyVerdict(input, fresh, writeAt);
@@ -223,7 +228,7 @@ export async function claimDailyRead(db: EventDb, turn: ValidatedTurn, day: stri
   return "limit";
 }
 
-async function productionPorts(db: EventDb): Promise<SilentPorts> {
+async function productionPorts(db: EventDb, mode: SilentMode = "silent"): Promise<SilentPorts> {
   const [scope, client, stateMod, historyMod, newerMod, contextMod, dossierMod, accessMod, reader, executor, slot, events] = await Promise.all([
     import("@/lib/guest-ai/data/scope.server"),
     import("@/lib/guest-ai/data/client.server"),
@@ -271,7 +276,7 @@ async function productionPorts(db: EventDb): Promise<SilentPorts> {
     run: (input, state, now) => executor.runOps(input, { loadState: async () => state, now: () => now }),
     record: async (turn, outcome, code, kinds) => {
       await events.recordSystemEvent(db, {
-        id: events.eventIdOf(SILENT_RESULT_EVENT, turn.messageId),
+        id: events.eventIdOf(SILENT_RESULT_EVENT, mode === "silent" ? turn.messageId : `${turn.messageId}:${mode}`),
         tenantId: turn.tenantId,
         actorType: "AI_AGENT",
         eventType: SILENT_RESULT_EVENT,
@@ -283,7 +288,7 @@ async function productionPorts(db: EventDb): Promise<SilentPorts> {
         severity: outcome === "failed" ? "warning" : "info",
         conversationId: turn.conversationId,
         propertyId: turn.propertyId,
-        metadata: { outcome, kinds: [...kinds] },
+        metadata: { outcome, kinds: [...kinds], mode },
       });
     },
   };
@@ -305,5 +310,75 @@ export async function readGuestFactsInSilence(db: unknown, req: Omit<SilentReque
     });
   } catch {
     /* melhor esforço: a mensagem já está gravada e a equipe já foi avisada */
+  }
+}
+
+/** Motivos desta execução que não são códigos da auditoria do card: lá fica o motivo da resposta (`code`). */
+const OWN_CODES: ReadonlySet<string> = new Set([
+  "milestone_not_expected_today",
+  "newer_message_unknown",
+  "eligibility_lost",
+  "card_done_or_refused",
+  "audit_incomplete",
+  "no_evaluation",
+  "unexpected",
+  "refused",
+]);
+
+export interface EntryRereadInput {
+  turn: ValidatedTurn;
+  /** Por que a resposta não registrou a entrada. `null` ⇒ o turno já tem linha de auditoria: não grava outra. */
+  code: OpsRefusalCode | null;
+  suggestionId: string | null;
+}
+
+/**
+ * SEGUNDA LEITURA DA ENTRADA (M7.5.39). Nunca lança. A linha de "não avançou" é gravada AQUI, no fim: gravada antes,
+ * ocuparia a chave mensagem + ação e impediria a própria baixa.
+ */
+export async function rereadEntry(
+  i: EntryRereadInput,
+  ports: SilentPorts,
+  noAdvance: (input: OpsNoAdvanceInput) => Promise<unknown>,
+  o: { now?: () => number; schedule?: (fn: () => void, ms: number) => () => void } = {},
+): Promise<SilentReadOutcome> {
+  const { turn } = i;
+  let code: string | null = null;
+  const outcome = await readGuestFacts(
+    { surface: turn.surface, conversationId: turn.conversationId, messageId: turn.messageId, expectedOwnerId: turn.tenantId },
+    { ...ports, validate: async () => turn, record: async (t, out, c, kinds) => ((code = c), ports.record(t, out, c, kinds)) },
+    { ...o, mode: "after_reply", suggestionId: i.suggestionId },
+  );
+  if (outcome === "applied" || !i.code) return outcome;
+  if (outcome === "newer_message") code = "reader_newer_message";
+  try {
+    await noAdvance({
+      turn,
+      phase: "in_stay",
+      code: code === null || OWN_CODES.has(code) ? i.code : (code as OpsRefusalCode),
+      suggestionId: i.suggestionId,
+    });
+  } catch {
+    console.warn("[segunda-leitura] auditoria falhou");
+  }
+  return outcome;
+}
+
+/** Porta da geração: em segundo plano, sem atrasar nem mudar a resposta ao hóspede. */
+export async function rereadEntryAfterReply(i: EntryRereadInput): Promise<void> {
+  try {
+    const { runInBackground } = await import("@/lib/background.server");
+    await runInBackground(async () => {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { recordOpsNoAdvance } = await import("@/lib/guest-ai/ops/executor.server");
+        const outcome = await rereadEntry(i, await productionPorts(supabaseAdmin as unknown as EventDb, "after_reply"), recordOpsNoAdvance);
+        console.info("[segunda-leitura]", outcome);
+      } catch {
+        console.warn("[segunda-leitura] falhou");
+      }
+    });
+  } catch {
+    /* melhor esforço: a resposta já foi gerada */
   }
 }
