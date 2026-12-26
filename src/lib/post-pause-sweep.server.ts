@@ -6,7 +6,7 @@
  * poucos minutos, a IA volta nessas mensagens, lendo a conversa inteira (inclusive o que a equipe disse na pausa).
  *
  * Quando uma conversa é elegível (tudo precisa valer; `planPostPauseSweep` é PURA):
- *  - a ÚLTIMA mensagem da conversa é do hóspede (ninguém, humano ou IA, falou depois dela);
+ *  - a ÚLTIMA fala da conversa é do hóspede (ninguém, humano ou IA, falou depois; mensagem automática não conta);
  *  - antes dela houve fala HUMANA, e a mensagem chegou DENTRO da janela de pausa dessa fala (humano + 10 min);
  *  - a janela já venceu há pelo menos `graceMs` e no máximo `maxAgeMs` (não responde conversa velha);
  *  - ainda não houve turno da IA depois da pausa (nenhuma geração criada depois do fim da janela).
@@ -63,14 +63,14 @@ export interface SweepPlan {
   pauseEndsAt: string;
 }
 
-const ms = (v: string | null | undefined): number | null => {
+export const ms = (v: string | null | undefined): number | null => {
   if (!v) return null;
   const t = Date.parse(v);
   return Number.isFinite(t) ? t : null;
 };
 
 export const isGuest = (m: SweepMessage) => m.role === "user" && m.sender_type === "guest";
-const isHuman = (m: SweepMessage) => m.sender_type === "human" && m.role === "assistant";
+export const isHuman = (m: SweepMessage) => m.sender_type === "human" && m.role === "assistant";
 
 /** Mensagens visíveis em ordem (nota interna fora); empate de horário resolvido pelo id. */
 export function visibleInOrder(messages: readonly SweepMessage[]): Array<{ m: SweepMessage; t: number }> {
@@ -79,6 +79,13 @@ export function visibleInOrder(messages: readonly SweepMessage[]): Array<{ m: Sw
     .map((m) => ({ m, t: ms(m.created_at) }))
     .filter((r): r is { m: SweepMessage; t: number } => r.t !== null)
     .sort((a, b) => a.t - b.t || (a.m.id < b.m.id ? -1 : 1));
+}
+
+/** Última FALA da conversa. Mensagem automática (boas-vindas, lembrete) não responde ninguém e não conta (M7.5.68). */
+export function lastSpeech(messages: readonly SweepMessage[]): { m: SweepMessage; t: number } | undefined {
+  return visibleInOrder(messages)
+    .filter((r) => r.m.sender_type !== "system")
+    .at(-1);
 }
 
 /** Geração já gravada para a mensagem-gatilho. */
@@ -127,7 +134,7 @@ export function planReleaseResume(
   nowMs: number,
   maxAgeMs: number = RELEASE_RESUME_MAX_AGE_MS,
 ): { triggerId: string; triggerCreatedAt: string } | null {
-  const last = visibleInOrder(messages).at(-1);
+  const last = lastSpeech(messages);
   if (!last || !isGuest(last.m)) return null;
   if (nowMs - last.t > maxAgeMs) return null;
   if (generations(last.m.id).some((g) => g.state === "generating" || decidedNotToWrite(g))) return null;
@@ -146,9 +153,8 @@ export function planPostPauseSweep(
 ): SweepPlan | null {
   if (!cfg.enabled) return null;
   const rows = visibleInOrder(messages);
-  if (!rows.length) return null;
-  const last = rows[rows.length - 1]!;
-  if (!isGuest(last.m)) return null; // alguém (humano, IA ou sistema) já falou depois do hóspede
+  const last = lastSpeech(messages);
+  if (!last || !isGuest(last.m)) return null; // alguém (humano ou IA) já falou depois do hóspede
   const humans = rows.filter((r) => isHuman(r.m));
   if (!humans.length) return null;
   const lastHuman = humans[humans.length - 1]!;

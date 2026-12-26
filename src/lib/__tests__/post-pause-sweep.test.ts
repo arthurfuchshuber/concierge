@@ -31,8 +31,9 @@ describe("varredura pós-pausa · quem é elegível", () => {
     expect(planPostPauseSweep(base, none, T0 + 11 * 60_000 + 40_000, CFG)?.triggerId).toBe("g2");
   });
 
-  it("alguém já falou depois do hóspede (humano, IA ou sistema) ⇒ não", () => {
-    for (const who of ["human", "ai", "system"] as const) {
+  it("alguém já falou depois do hóspede (humano ou IA) ⇒ não; mensagem automática não conta como resposta (M7.5.68)", () => {
+    expect(planPostPauseSweep([...base, msg("x", "system", 4)], none, T0 + 13 * 60_000, CFG)?.triggerId).toBe("g2");
+    for (const who of ["human", "ai"] as const) {
       expect(planPostPauseSweep([...base, msg("x", who, 4)], none, T0 + 30 * 60_000, CFG)).toBeNull();
     }
   });
