@@ -1,5 +1,5 @@
-import { act, render } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, renderHook } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, QueryObserver, keepPreviousData } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -22,7 +22,7 @@ const h = vi.hoisted(() => ({
   closeOnRemove: false,
   /** Chamadas do pulso (argumento recebido) e resposta atual. */
   pulseCalls: [] as unknown[],
-  pulseReply: { pulse: "p" } as { pulse: string; counts?: string },
+  pulseReply: { pulse: "p" } as { pulse: string; counts?: string } | Promise<{ pulse: string; counts?: string }>,
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
@@ -61,7 +61,7 @@ vi.mock("@/lib/change-pulse.functions", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 
-import { LiveSync } from "@/components/LiveSync";
+import { LiveSync, PULSE_TIMEOUT_MS, useFallbackInterval } from "@/components/LiveSync";
 
 /** Todos os grupos do canal respondem "SUBSCRIBED" (callbacks de canais já trocados são ignorados pelo LiveSync). */
 const allSubscribed = () => [...h.statusCbs].forEach((cb) => cb("SUBSCRIBED"));
@@ -74,7 +74,7 @@ function setup() {
       <LiveSync />
     </QueryClientProvider>,
   );
-  return { spy };
+  return { spy, qc };
 }
 
 const flush = async () => {
@@ -301,5 +301,89 @@ describe("LiveSync", () => {
       vi.advanceTimersByTime(200);
     });
     expect(spy).toHaveBeenCalled();
+  });
+
+  /** Avança o relógio em passos de 1 s, deixando as promessas resolverem entre eles. */
+  const passar = async (segundos: number) => {
+    for (let i = 0; i < segundos; i++) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+    }
+  };
+
+  it("releitura periódica: no máximo 30 s com o canal saudável, 8 s sem ele", async () => {
+    setup();
+    await flush();
+    const { result } = renderHook(() => useFallbackInterval());
+    expect(result.current).toBe(8_000);
+    act(() => allSubscribed());
+    expect(result.current).toBe(30_000);
+    act(() => h.statusCbs[0]!("CHANNEL_ERROR"));
+    expect(result.current).toBe(8_000);
+  });
+
+  it("pulso que demora 14 s ainda vale: a mudança é percebida e a tela relê", async () => {
+    const { spy } = setup();
+    await flush();
+    act(() => allSubscribed());
+    h.pulseReply = new Promise((r) => setTimeout(() => r({ pulse: "p2" }), 8_000 + 14_000));
+    spy.mockClear();
+    await passar(21);
+    expect(spy).not.toHaveBeenCalled();
+    await passar(2);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["estoura o prazo", () => new Promise<never>(() => {}), PULSE_TIMEOUT_MS / 1_000],
+    ["falha", () => Promise.reject(new Error("rede")), 0],
+  ])("pulso que %s: a próxima verificação vem em 8 s, mesmo com o canal saudável", async (_n, resposta, duracao) => {
+    setup();
+    await flush();
+    act(() => allSubscribed());
+    await passar(8); // agenda feita antes de o canal ficar saudável
+    const n = h.pulseCalls.length;
+    await passar(29);
+    expect(h.pulseCalls.length).toBe(n);
+    const r = resposta();
+    r.catch(() => { /* silent — the rejection is consumed later by the pulse */ });
+    h.pulseReply = r;
+    await passar(1);
+    expect(h.pulseCalls.length).toBe(n + 1);
+    h.pulseReply = { pulse: "p" };
+    await passar(duracao + 7);
+    expect(h.pulseCalls.length).toBe(n + 1);
+    await passar(1);
+    expect(h.pulseCalls.length).toBe(n + 2);
+    // recuperou: volta a 30 s
+    await passar(29);
+    expect(h.pulseCalls.length).toBe(n + 2);
+  });
+
+  it("evento de guest_arrival_status relê a lista na tela e a carregada fora dela, mesmo com uma releitura em curso", async () => {
+    const { qc } = setup();
+    await flush();
+    let versao = "antiga";
+    const naTela = vi.fn(async () => {
+      const v = versao;
+      await new Promise((r) => setTimeout(r, 1_000));
+      return v;
+    });
+    const foraDaTela = vi.fn(async () => versao);
+    const obs = new QueryObserver(qc, { queryKey: ["dash-list", "checkin", "today"], queryFn: naTela, placeholderData: keepPreviousData });
+    const sair = obs.subscribe(() => {});
+    await qc.fetchQuery({ queryKey: ["dash-list", "checkin", "all"], queryFn: foraDaTela });
+    // Restaurada do cache e ainda sem tela: não tem como ser relida e não pode virar erro.
+    qc.setQueryData(["dash-list", "checkout", "all"], "cache");
+    await passar(2);
+    void obs.refetch(); // leitura que começou ANTES da mudança
+    versao = "nova";
+    act(() => (h.changeCb as unknown as (p: unknown) => void)({ table: "guest_arrival_status" }));
+    await passar(3);
+    expect(obs.getCurrentResult().data).toBe("nova");
+    expect(qc.getQueryData(["dash-list", "checkin", "all"])).toBe("nova");
+    expect(qc.getQueryState(["dash-list", "checkout", "all"])?.status).toBe("success");
+    sair();
   });
 });
