@@ -155,20 +155,17 @@ describe("não atropela o que já está em andamento", () => {
     expect(incidents()).toHaveLength(1);
     expect(conv()["status"]).toBe("assigned");
   });
-  it("o hóspede escreveu enquanto a leitura corria (\"consegui\") ⇒ não abre: a fala nova tem a própria leitura", async () => {
-    const llm = answer(open({ severity: "grave", needsPerson: "proven" }), () => t["property_chat_messages"]!.push(m("g2", "guest", 2, "Consegui, obrigado")));
-    expect(await read(llm)).toEqual({ status: "skipped", reason: "superseded" });
-    expect(incidents()).toEqual([]);
-    expect(conv()["status"]).toBe("ai");
-  });
   it("com risco a alguém, abre mesmo com fala nova no meio", async () => {
     const llm = answer(open({ severity: "grave", needsPerson: "risk" }), () => t["property_chat_messages"]!.push(m("g2", "guest", 2, "Alô?")));
     await read(llm);
+    expect(llm).toHaveBeenCalledTimes(1);
     expect(incidents()).toHaveLength(1);
     expect(conv()["handoff_urgency"]).toBe("high");
   });
   it("a resposta da IA que saiu no meio não segura o que está constatado", async () => {
-    await read(answer(open({ needsPerson: "proven" }), () => t["property_chat_messages"]!.push(m("a1", "ai", 2, "Vou ver isso"))));
+    const llm = answer(open({ needsPerson: "proven" }), () => t["property_chat_messages"]!.push(m("a1", "ai", 2, "Vou ver isso")));
+    await read(llm);
+    expect(llm).toHaveBeenCalledTimes(1);
     expect(incidents()).toHaveLength(1);
   });
   it("a resposta falhou ⇒ `not_yet` não vale: a releitura abre a grave", async () => {
@@ -177,7 +174,103 @@ describe("não atropela o que já está em andamento", () => {
   });
 });
 
+describe("risco é sempre grave", () => {
+  it.each(["normal", undefined, "???"])("gravidade %j com risco ⇒ grave e urgência alta", async (severity) => {
+    await read(answer(open({ severity, needsPerson: "risk" })));
+    expect(incidents()).toMatchObject([{ severity: "grave" }]);
+    expect(conv()["handoff_urgency"]).toBe("high");
+  });
+  it("na releitura de falha também abre", async () => {
+    await rereadAfterReplyFailure(db(t), { tenantId: "t1", propertyId: "p1", conversationId: "c1", messageId: "g1" }, { db: db(t), llm: answer(open({ needsPerson: "risk" })), enabled: true });
+    expect(incidents()).toMatchObject([{ severity: "grave" }]);
+  });
+});
+
+describe("fala nova durante a leitura: UMA releitura", () => {
+  /** 1ª leitura constata; durante ela o hóspede escreve `said`; a 2ª responde `second`. */
+  const twice = (said: string, second: unknown, during?: () => void) => {
+    let n = 0;
+    return vi.fn(async (_m: LlmMessage[]) => {
+      if (n++ === 0) {
+        t["property_chat_messages"]!.push(m("g2", "guest", 2, said));
+        return { ok: true, text: JSON.stringify(open({ needsPerson: "proven" })), finishReason: "stop" } as never;
+      }
+      during?.();
+      if (second instanceof Error) throw second;
+      return (typeof second === "object" && second && "ok" in second ? second : { ok: true, text: typeof second === "string" ? second : JSON.stringify(second), finishReason: "stop" }) as never;
+    });
+  };
+  it("fala neutra ⇒ a releitura vê a fala nova e abre", async () => {
+    const llm = twice("Ok?", open({ needsPerson: "proven" }));
+    expect(await read(llm)).toMatchObject({ status: "applied", action: "open" });
+    expect(llm).toHaveBeenCalledTimes(2);
+    expect(String(llm.mock.calls[1]![0][1]!.content)).toContain("HÓSPEDE] Ok?");
+    expect(incidents()).toHaveLength(1);
+  });
+  it("a fala nova resolve ⇒ não abre", async () => {
+    expect(await read(twice("Consegui, obrigado", { action: "none" }))).toEqual({ status: "skipped", reason: "superseded" });
+    expect(incidents()).toEqual([]);
+    expect(conv()["status"]).toBe("ai");
+  });
+  it("a releitura acha que ainda cabe orientação ⇒ não abre", async () => {
+    expect(await read(twice("Vou tentar", open({ needsPerson: "not_yet" })))).toEqual({ status: "skipped", reason: "not_yet" });
+    expect(incidents()).toEqual([]);
+  });
+  it.each([["erro", { ok: false, code: "timeout" }], ["exceção", new Error("rede")], ["texto ilegível", "não sei"], ["cortada", { ok: true, text: '{"action":"none"}', finishReason: "length" }]])("a releitura falha (%s) ⇒ vale o que estava constatado", async (_n, second) => {
+    expect(await read(twice("Ok?", second))).toMatchObject({ status: "applied", action: "open" });
+    expect(incidents()).toHaveLength(1);
+  });
+  it("a releitura encontra risco ⇒ grave, com urgência alta", async () => {
+    await read(twice("Está saindo fumaça", open({ summary: "Fumaça no aparelho", needsPerson: "risk" })));
+    expect(incidents()).toMatchObject([{ severity: "grave", summary: "Fumaça no aparelho" }]);
+    expect(conv()["handoff_urgency"]).toBe("high");
+  });
+  it("não há terceira leitura, mesmo com mais uma fala no meio", async () => {
+    const llm = twice("Ok?", open({ needsPerson: "proven" }), () => t["property_chat_messages"]!.push(m("g3", "guest", 4, "Oi?")));
+    await read(llm);
+    expect(llm).toHaveBeenCalledTimes(2);
+    expect(incidents()).toHaveLength(1);
+  });
+  it("a leitura da fala nova abriu enquanto a releitura corria ⇒ um chamado só, um aviso só", async () => {
+    let other: Promise<unknown> = Promise.resolve();
+    const gate = twice("Ok?", open({ needsPerson: "proven" }));
+    const llm = vi.fn(async (x: LlmMessage[]) => {
+      if (gate.mock.calls.length === 1) await (other = read(answer(open({ needsPerson: "proven" })), "g2"));
+      return gate(x);
+    });
+    expect(await read(llm)).toEqual({ status: "skipped", reason: "already_open" });
+    expect(await other).toMatchObject({ status: "applied", action: "open" });
+    expect(incidents()).toHaveLength(1);
+    expect(push.sent).toHaveLength(1);
+  });
+  it("na ordem inversa também: a releitura abriu antes de a leitura da fala nova terminar", async () => {
+    const llm = answer(open({ needsPerson: "proven" }), () => incidents().push({ id: "i9", conversation_id: "c1", property_id: "p1", status: "open", severity: "normal", summary: "TV", opened_at: "2026-12-26T12:01:00Z" }));
+    t["guest_ai_incidents"] = [];
+    expect(await read(llm)).toEqual({ status: "skipped", reason: "already_open" });
+    expect(incidents()).toHaveLength(1);
+  });
+  it("a grave não se perde porque uma normal abriu no meio", async () => {
+    t["guest_ai_incidents"] = [];
+    await read(answer(open({ severity: "grave", needsPerson: "proven" }), () => incidents().push({ id: "i9", conversation_id: "c1", property_id: "p1", status: "open", severity: "normal", summary: "TV", opened_at: "2026-12-26T12:01:00Z" })));
+    expect(incidents().map((x) => x["severity"])).toEqual(["normal", "grave"]);
+  });
+  it("chamado que a leitura já conhecia não impede outro assunto", async () => {
+    t["guest_ai_incidents"] = [{ id: "i9", conversation_id: "c1", property_id: "p1", status: "open", severity: "normal", summary: "Falta toalha", opened_at: "2026-12-26T11:00:00Z" }];
+    await read(answer(open({ needsPerson: "proven" })));
+    expect(incidents()).toHaveLength(2);
+  });
+  it.each([["fala neutra", { action: "none" }, "resolved"], ["voltou a reclamar", { action: "reopen", incidentId: "i9" }, "open"]])("resolvido recente, %s ⇒ %s", async (said, second, status) => {
+    t["guest_ai_incidents"] = [{ id: "i9", conversation_id: "c1", property_id: "p1", status: "resolved", severity: "normal", summary: "TV", opened_at: "2026-12-26T11:00:00Z", resolved_at: new Date().toISOString() }];
+    await read(twice(said, second));
+    expect(incidents()).toMatchObject([{ id: "i9", status }]);
+  });
+});
+
 describe("instruções", () => {
+  it("problema antigo ainda sem chamado abre; o resolvido só volta se ele reclamar de novo", () => {
+    expect(system()).toContain("apontou, agora ou antes nesta conversa, uma ocorrência que continua sem solução");
+    expect(system()).toContain("uma fala neutra não reabre");
+  });
   const system = (replyFailed = false) => String(buildDetectorMessages({ trigger: "guest", entry: "unknown", open: [], recentlyResolved: [], messages: [], replyFailed })[0]!.content);
   it("o leitor conduz primeiro em qualquer problema, sem lista de temas, e o relato sozinho não prova", () => {
     expect(system()).toContain("seja qual for o problema");

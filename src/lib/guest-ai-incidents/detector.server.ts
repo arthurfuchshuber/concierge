@@ -19,6 +19,8 @@ import {
   type CentralMessage,
   type DetectorAction,
   type DetectorTrigger,
+  type EntryState,
+  type IncidentSeverity,
   type IncidentView,
 } from "./contracts";
 import { CLOSURE_PROPOSALS_ON, assumedByPerson, proposeClosure, readProposals } from "./closure-proposal.server";
@@ -107,6 +109,21 @@ async function logReading(db: GuestAiDb, i: { tenantId: string; propertyId: stri
   }
 }
 
+/** O que o modelo leu numa leitura. */
+interface ReadingView {
+  raw: readonly CentralMessage[];
+  open: readonly IncidentView[];
+  resolved: readonly IncidentView[];
+  entry: EntryState;
+}
+
+/**
+ * Surgiu, durante a leitura, um chamado que ela não viu? Duas leituras da mesma conversa em paralelo falam do mesmo problema:
+ * a segunda não abre outro. Se era outro assunto, segue sem chamado e a próxima fala o abre. A grave só para diante de grave.
+ */
+const openedMeanwhile = (seen: readonly IncidentView[], now: readonly IncidentView[], severity: IncidentSeverity) =>
+  now.some((x) => !seen.some((s) => s.id === x.id) && (severity !== "grave" || x.severity === "grave"));
+
 export async function runIncidentDetector(
   input: DetectorInput,
   deps: DetectorDeps = {},
@@ -134,40 +151,67 @@ export async function runIncidentDetector(
     // só vale enquanto a última fala é a que ficou sem resposta: a mais nova tem a própria leitura e a própria resposta
     const superseded = (xs: readonly CentralMessage[]) => xs.filter((m) => m.speaker !== "system").at(-1)?.id !== input.messageId;
     if (input.replyFailed && superseded(raw)) return { status: "skipped", reason: "superseded" };
-    const messages = raw.map((m) => ({ ...m, text: SECRET_SCRUBBER.apply(m.text) }));
 
     // propostas (M7.5.17, etapa B): `null` = recusas ilegíveis; a trava abaixo não deixa propor nem fechar sem elas
     const proposalsOn = deps.proposals ?? CLOSURE_PROPOSALS_ON;
     const known = proposalsOn ? await readProposals(db, ids, open.map((x) => x.id)) : null;
-    const prompt = buildDetectorMessages({
-      trigger: input.trigger, messages, open, recentlyResolved: resolved, entry,
-      ...(proposalsOn ? { proposals: { declined: known?.declined ?? new Set<string>() } } : {}),
-      ...(input.replyFailed ? { replyFailed: true } : {}),
-    });
-    const r = deps.llm
-      ? await deps.llm(prompt)
-      : await generateGuestLlm({
-          purpose: "guest_classification",
-          model: GUEST_AI_RESERVE_MODEL,
-          messages: prompt,
-          maxOutputTokens: 400,
-          reasoningEffort: "low",
-          responseFormat: "json",
-          timeoutMs: 12_000,
-          traceId: "guest-incident-detector",
-          cost: { origin: "incident.detection", conversationId: input.conversationId },
-        });
-    if (!r.ok || r.finishReason !== "stop") return { status: "error" };
+    /** Uma leitura do modelo. `null` = falhou ou veio sem decisão legível (`none` só vale quando ele disse `none`). */
+    const readOnce = async (v: ReadingView): Promise<{ action: DetectorAction; clear: boolean } | null> => {
+      const prompt = buildDetectorMessages({
+        trigger: input.trigger,
+        messages: v.raw.map((m) => ({ ...m, text: SECRET_SCRUBBER.apply(m.text) })),
+        open: v.open,
+        recentlyResolved: v.resolved,
+        entry: v.entry,
+        ...(proposalsOn ? { proposals: { declined: known?.declined ?? new Set<string>() } } : {}),
+        ...(input.replyFailed ? { replyFailed: true } : {}),
+      });
+      const r = deps.llm
+        ? await deps.llm(prompt)
+        : await generateGuestLlm({
+            purpose: "guest_classification",
+            model: GUEST_AI_RESERVE_MODEL,
+            messages: prompt,
+            maxOutputTokens: 400,
+            reasoningEffort: "low",
+            responseFormat: "json",
+            timeoutMs: 12_000,
+            traceId: "guest-incident-detector",
+            cost: { origin: "incident.detection", conversationId: input.conversationId },
+          });
+      if (!r.ok || r.finishReason !== "stop") return null;
+      const parsed = parseDetectorOutput(r.text, { open: v.open.map((x) => x.id), resolved: v.resolved.map((x) => x.id), proposals: proposalsOn });
+      return { action: parsed, clear: parsed.action !== "none" || /"action"\s*:\s*"none"/.test(r.text) };
+    };
+    let view: ReadingView = { raw, open, resolved, entry };
+    const first = await readOnce(view);
+    if (!first) return { status: "error" };
+    let action = first.action;
 
-    const action = parseDetectorOutput(r.text, { open: open.map((x) => x.id), resolved: resolved.map((x) => x.id), proposals: proposalsOn });
+    // O hóspede escreveu enquanto a leitura corria: relê UMA vez a conversa atualizada ("consegui" não abre). Se a releitura
+    // falha, vale o que já estava constatado. Risco abre já.
+    if (action.action === "open" && action.needsPerson !== "risk" && action.needsPerson !== "not_yet" && !input.replyFailed) {
+      const rawNow = await loadCentralMessages(db, ids, 30);
+      if (rawNow.some((m) => m.speaker === "guest" && m.at > last.at)) {
+        const [openNow, resolvedNow, entryNow] = await Promise.all([loadOpenIncidents(db, scope), loadRecentlyResolved(db, scope, nowMs), loadEntryState(db, scope)]);
+        const updated: ReadingView = { raw: rawNow, open: openNow, resolved: resolvedNow, entry: entryNow };
+        const second = await readOnce(updated).catch(() => null);
+        if (second?.clear) {
+          // o que não for abrir ou reabrir fica com a leitura da própria fala nova
+          if (second.action.action !== "open" && second.action.action !== "reopen") return { status: "skipped", reason: "superseded" };
+          view = updated;
+          action = second.action;
+        }
+      }
+    }
     // rastro sem texto de hóspede: separa erro do modelo de contexto que faltou
-    console.info("[guest-ai:incidents]", { trigger: input.trigger, ...(input.replyFailed ? { replyFailed: true } : {}), action: action.action, ...(action.action === "open" ? { needsPerson: action.needsPerson ?? "ausente" } : {}), entry, systemMessages: raw.filter((m) => m.speaker === "system").length });
+    console.info("[guest-ai:incidents]", { trigger: input.trigger, ...(input.replyFailed ? { replyFailed: true } : {}), action: action.action, ...(action.action === "open" ? { needsPerson: action.needsPerson ?? "ausente" } : {}), entry: view.entry, systemMessages: view.raw.filter((m) => m.speaker === "system").length });
     if (action.action === "none") return { status: "none" };
     // o resto já foi julgado na primeira leitura desta mesma fala
     if (input.replyFailed && !(action.action === "open" && action.severity === "grave")) return { status: "none" };
     const gate = incidentGate(action, {
       trigger: input.trigger,
-      open,
+      open: view.open,
       ...(proposalsOn ? { proposals: { assumed: known ? await assumedByPerson(db, ids) : null } } : {}),
     });
     if (!gate.allowed) return { status: "blocked", reason: gate.reason ?? "gate" };
@@ -178,11 +222,6 @@ export async function runIncidentDetector(
       if (action.needsPerson === "not_yet" && !input.replyFailed) {
         await logReading(db, reading);
         return { status: "skipped", reason: "not_yet" };
-      }
-      // o hóspede escreveu enquanto esta leitura corria: a fala mais nova tem a própria leitura ("consegui" não abre). Risco abre já.
-      if (action.needsPerson !== "risk" && !input.replyFailed) {
-        const newer = (await loadCentralMessages(db, ids, 30)).some((m) => m.speaker === "guest" && m.at > last.at);
-        if (newer) return { status: "skipped", reason: "superseded" };
       }
       await logReading(db, reading);
     }
@@ -196,12 +235,13 @@ export async function runIncidentDetector(
 
     const nowIso = new Date(nowMs).toISOString();
     if (action.action === "open") {
+      // enquanto esta leitura corria, outra (a da fala vizinha) pode ter aberto o chamado
+      const openNow = await loadOpenIncidents(db, scope);
       if (input.replyFailed) {
-        // enquanto esta leitura corria, a primeira pode ter aberto ou alguém pode ter falado
-        const [openNow, rawNow] = await Promise.all([loadOpenIncidents(db, scope), loadCentralMessages(db, ids, 30)]);
         if (alreadyOpened(openNow)) return { status: "skipped", reason: "already_open" };
-        if (superseded(rawNow)) return { status: "skipped", reason: "superseded" };
+        if (superseded(await loadCentralMessages(db, ids, 30))) return { status: "skipped", reason: "superseded" };
       }
+      if (openedMeanwhile(view.open, openNow, action.severity)) return { status: "skipped", reason: "already_open" };
       const id = await insertIncident(db, { tenantId: scope.tenantId, scope, summary: action.summary, severity: action.severity, category: action.category, messageId: input.messageId ?? null });
       if (!id) return { status: "error" };
       try {
@@ -220,7 +260,7 @@ export async function runIncidentDetector(
     const ok = await markReopened(db, action.incidentId, nowIso);
     if (ok) {
       try {
-        const inc = resolved.find((x) => x.id === action.incidentId);
+        const inc = view.resolved.find((x) => x.id === action.incidentId);
         await (deps.notifyOpened
           ? deps.notifyOpened({ conversationId: scope.id, propertyId: scope.propertyId, guestName: scope.guestName, summary: inc?.summary ?? "Ocorrência reaberta", severity: inc?.severity ?? "normal" })
           : defaultNotify(db, { conversationId: scope.id, propertyId: scope.propertyId, guestName: scope.guestName, summary: `Reaberta: ${inc?.summary ?? ""}`, severity: inc?.severity ?? "normal" }));
