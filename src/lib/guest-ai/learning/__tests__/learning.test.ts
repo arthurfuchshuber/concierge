@@ -44,6 +44,12 @@ describe("candidatura", () => {
     "A reserva HMRDNHH22 pediu berço extra.",
     "Cobrar R$ 50 pela limpeza extra.",
     "Ligar para +55 41 98417 1017 se faltar luz.",
+    "A diária extra da vaga sai por 50 reais.",
+    "O transporte até o centro custa 20 dólares.",
+    "O taxista cobra USD 20 até o aeroporto.",
+    "A lavanderia custa 1,50 euro por peça.",
+    "O frete ficou em 2 mil reais.",
+    "A reserva HMRDNHABCD pediu berço extra.",
   ])("dado protegido ⇒ recusa: %s", (statement) => {
     expect(evaluateCandidate({ ...base, statement })).toEqual({ ok: false, code: "protected_data" });
   });
@@ -55,6 +61,9 @@ describe("candidatura", () => {
     "O MICROONDAS só liga com o DISJUNTOR da cozinha armado.",
     "Quem gosta de silêncio dorme melhor no quarto dos fundos.",
     "A partir de 01/03 o portão lateral abre só por dentro.",
+    "O chuveiro do 2 realmente demora a esquentar.",
+    "A prateleira suporta peso 20 quilos no máximo.",
+    "O quarto 3 tem vista real para o lago.",
   ])("nenhuma palavra recusa fato do imóvel (M7.5.59): %s", (statement) => {
     expect(evaluateCandidate({ ...base, statement }).ok).toBe(true);
   });
@@ -65,6 +74,10 @@ describe("candidatura", () => {
     expect(hasProtectedData("O colchão foi trocado para ROSA ALMEIDA e Rosa gostou.", g)).toBe(true);
     expect(hasProtectedData("A toalha rosa fica no armário do banheiro.", g)).toBe(false);
     expect(hasProtectedData("O colchão do quarto é firme.", ["", "  "])).toBe(false);
+    expect(hasProtectedData("quem pediu o berço foi rosa almeida, no quarto dos fundos.", g)).toBe(true);
+    expect(hasProtectedData("A família Almeida gostou do quarto dos fundos.", g)).toBe(true);
+    expect(hasProtectedData("O interfone toca no nome ALMEIDA.", g)).toBe(true);
+    expect(hasProtectedData("Dos quartos, o maior é o dos fundos.", ["Ana dos Santos"])).toBe(false);
     expect(evaluateCandidate({ ...base, statement: "Patrícia prefere o quarto dos fundos.", evidence: { ...base.evidence, guestNames: ["patricia souza"] } })).toEqual({ ok: false, code: "protected_data" });
   });
 

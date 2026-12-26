@@ -92,23 +92,37 @@ export type CandidateEvaluation =
 
 /** Formatos que nunca entram: dinheiro, telefone e código de reserva. Não julgam o que a frase quer dizer. */
 const PROTECTED: readonly RegExp[] = [
-  /(?:r\$|us\$|\$|€)\s*\d/i,
+  /(?<![\p{L}\d])(?:r\$|us\$|\$|€|£|brl|usd|eur|gbp|ars)\s*\d/iu,
+  /\d(?:\s*(?:mil|k))?\s*(?:de\s+)?(?:r\$|us\$|\$|€|£|brl|usd|eur|gbp|ars|reais|real|d[oó]lar(?:es)?|dollars?|euros?|libras?|pesos?|centavos?)(?![\p{L}\d])/iu,
   /\+?\d[\d\s().-]{7,}\d/,
   /\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{8,12}\b/,
+  /\bHM[A-Z0-9]{8}\b/,
 ];
 
-const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const plain = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9]+/g, " ")
+    .trim();
 
-/** Telefone, código de reserva, valor em dinheiro ou o nome (primeiro ou completo) do hóspede da conversa. */
+/**
+ * Telefone, código de reserva, valor em dinheiro ou o nome do hóspede da conversa. Nome completo em qualquer caixa;
+ * primeiro nome ou sobrenome sozinho só com inicial maiúscula, como nome próprio: "Rosa" é a hóspede, "rosa" é a cor.
+ */
 export function hasProtectedData(statement: string, guestNames: readonly string[] = []): boolean {
   if (PROTECTED.some((r) => r.test(statement))) return true;
-  const words = ` ${plain(statement).replace(/[^A-Za-z0-9]+/g, " ")} `;
+  const words = ` ${plain(statement)} `;
+  const lower = words.toLowerCase();
   return guestNames.some((name) => {
-    const full = plain(name).replace(/[^A-Za-z0-9]+/g, " ").trim();
-    const first = full.split(" ")[0] ?? "";
-    // com inicial maiúscula, como nome próprio: "Rosa" é a hóspede, "rosa" é a cor
-    const given = first ? first[0]!.toUpperCase() + first.slice(1).toLowerCase() : "";
-    return given.length >= 3 && words.includes(` ${given} `);
+    const parts = plain(name).toLowerCase().split(" ").filter(Boolean);
+    if (parts.length > 1 && lower.includes(` ${parts.join(" ")} `)) return true;
+    // partícula ("dos", "da") não identifica ninguém: sobrenome conta a partir de 4 letras
+    return parts.some((part, i) => {
+      if (part.length < (i === 0 ? 3 : 4)) return false;
+      const proper = part[0]!.toUpperCase() + part.slice(1);
+      return words.includes(` ${proper} `) || (i > 0 && words.includes(` ${part.toUpperCase()} `));
+    });
   });
 }
 

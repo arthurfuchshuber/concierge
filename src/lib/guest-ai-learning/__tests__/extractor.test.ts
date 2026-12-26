@@ -165,9 +165,20 @@ describe("3) quem diz se o fato é do imóvel ou da estadia é a IA que leu a co
     expect(r.refused["protected_data"]).toBe(1);
     expect(calls).toBe(0);
   });
-  it("sem conseguir ler o nome na reserva, o aprendizado do imóvel segue", async () => {
-    const { calls } = await tryFact({ fato: "O colchão do quarto é firme e confortável." }, { reservationGuest: async () => Promise.reject(new Error("banco")) });
-    expect(calls).toBe(1);
+  it("falha passageira ao ler o nome: tenta de novo e segue conferindo", async () => {
+    const reservationGuest = vi.fn(async () => ["Maria Souza"]).mockRejectedValueOnce(new Error("banco"));
+    const { r } = await tryFact({ fato: "Dona Maria achou o colchão do quarto duro demais." }, { reservationGuest });
+    expect(reservationGuest).toHaveBeenCalledTimes(2);
+    expect(r.refused["protected_data"]).toBe(1);
+  });
+  it("sem conseguir ler o nome nas duas tentativas: nada é proposto, com registro e sem chamar a IA", async () => {
+    const log = vi.fn();
+    const reservationGuest = vi.fn(async () => Promise.reject(new Error("banco")));
+    const { r, calls } = await tryFact({ fato: "O colchão do quarto é firme e confortável." }, { reservationGuest, log });
+    expect(reservationGuest).toHaveBeenCalledTimes(2);
+    expect(calls).toBe(0);
+    expect(r).toMatchObject({ status: "failed", reason: "guest_name_unavailable", costUsd: 0 });
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ reason: "guest_name_unavailable" }));
   });
 });
 

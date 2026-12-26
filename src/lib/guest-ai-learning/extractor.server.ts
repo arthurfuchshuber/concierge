@@ -66,10 +66,11 @@ export interface ExtractDeps {
   reservationGuest?: (reservationId: string) => Promise<string[]>;
 }
 
-/** Só para conferir que o nome não entrou no aprendizado. Falha de leitura ⇒ segue com a orientação dada à IA. */
+/** Só para conferir que o nome não entrou no aprendizado. Falha de leitura lança: sem o nome não há conferência. */
 async function reservationGuest(reservationId: string): Promise<string[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data } = await supabaseAdmin.from("property_chat_conversations").select("guest_name").eq("reservation_id", reservationId).limit(10);
+  const { data, error } = await supabaseAdmin.from("property_chat_conversations").select("guest_name").eq("reservation_id", reservationId).limit(10);
+  if (error) throw new Error("guest_name_read_failed");
   return [...new Set((data ?? []).flatMap((c) => (c.guest_name ? [c.guest_name] : [])))];
 }
 
@@ -108,6 +109,16 @@ export async function extractAndProposeLearnings(input: ExtractInput, deps: Extr
     if (inputBound > LEARNING_EXTRACT_MAX_INPUT_TOKENS) return end("skipped", "budget_call_exceeded");
     if (!Number.isFinite(estimateCostUsd(spec, inputBound, LEARNING_EXTRACT_MAX_OUTPUT_TOKENS))) return end("skipped", "budget_call_exceeded");
 
+    // Lido antes da chamada paga. Falhou duas vezes ⇒ nada é proposto (e fica no log do extrator).
+    let guestNames = input.guestNames ?? [];
+    if (!input.guestNames && input.reservationId) {
+      const read = deps.reservationGuest ?? reservationGuest;
+      const id = input.reservationId;
+      const names = await read(id).catch(() => read(id)).catch(() => null);
+      if (names === null) return end("failed", "guest_name_unavailable");
+      guestNames = names;
+    }
+
     const llm = await generateGuestLlm(
       {
         purpose: "evaluation",
@@ -132,9 +143,6 @@ export async function extractAndProposeLearnings(input: ExtractInput, deps: Extr
     const { candidates, dropped } = parseLearningOutput(llm.json, prompt, input.trigger);
     for (const d of dropped) res.refused[d] = (res.refused[d] ?? 0) + 1;
     const propose = deps.propose ?? ((c: LearningCandidateInput) => proposeLearningCandidate(c));
-    const guestNames =
-      input.guestNames ??
-      (candidates.length && input.reservationId ? await (deps.reservationGuest ?? reservationGuest)(input.reservationId).catch(() => []) : []);
     for (const c of candidates) {
       const r = await propose({
         propertyId: input.propertyId,
