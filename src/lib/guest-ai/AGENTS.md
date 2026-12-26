@@ -828,7 +828,7 @@ Testes: `__tests__/m7548-trava-de-conducao.test.ts`; mutantes em `tools/m7548-mu
 - Caso (Studio 104): "não há outro apartamento em cima" foi lido, por palavra, como negar outra unidade para reservar. A resposta foi recusada três vezes e a conversa, transferida.
 - `CONDUCT_BLOCKS` (`validation/commitment-text.ts`) é a lista FECHADA de bloqueios que só leem o jeito de falar. Só eles ⇒ UMA releitura; se a IA mantiver a frase, ela sai e o rastro guarda `conducao_aviso:<códigos>`.
 - Um bloqueio novo só entra na lista se não proteger autoridade nem fato. Compromisso, calendário, unidade, credencial, valor, reserva dada como confirmada e as regras do titular (extensão repetida, repasse de chegada tardia) ficam fora. Condução JUNTO de um deles é recusa inteira.
-- A 1ª resposta fica de reserva (`conductReserve`): se a releitura falha, é cortada ou volta barrada, sai a reserva, com as ações e marcos dela, uma vez só, sem 3ª chamada (`conducao_reserva:<motivo>`). Pausa, posse, silêncio e mensagem mais nova na releitura valem como desfecho dela. A barreira antes do envio é a mesma.
+- A 1ª resposta fica de reserva (`conductReserve`): se a releitura falha, é cortada ou volta barrada, sai a reserva, com as ações e marcos dela, uma vez só, sem 3ª chamada (`conducao_reserva:<motivo>`). Silêncio, pausa, mensagem mais nova e situação que mudou (`REREAD_CHANGED_SITUATION`, lista fechada) valem como desfecho dela; código de recusa novo nasce como falha e a reserva sai. A barreira antes do envio é a mesma.
 - NÃO acrescentar palavra a esses detectores para "acertar" um caso: quem julga o que a frase quis dizer é a IA, na releitura.
 
 ## Conversa em "Humano" que ninguém atende volta sozinha (M7.5.49, 26/12/2026)
