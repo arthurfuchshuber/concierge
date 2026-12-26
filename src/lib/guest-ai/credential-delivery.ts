@@ -191,15 +191,17 @@ export function applyCredentials(
 ): CredentialDelivery {
   if (!hasCredentialMarker(text)) return { text, delivered: false, fallback: false };
   const canonical = text.replace(MARKER_ANY, CREDENTIAL_MARKER);
-  return applyEntries(canonical, credentialEntries(creds, { reply: canonical, guestText: ctx.guestText }), alreadyBold(canonical) ? undefined : ctx.surface);
+  return applyEntries(canonical, credentialEntries(creds, { reply: canonical, guestText: ctx.guestText }), insideBold(canonical, canonical.indexOf(CREDENTIAL_MARKER), CREDENTIAL_MARKER.length) ? undefined : ctx.surface);
 }
 
-/** A IA já pôs o marcador entre asteriscos, na mesma linha? Então o valor não ganha destaque de novo. */
-function alreadyBold(text: string): boolean {
-  const at = text.indexOf(CREDENTIAL_MARKER);
-  const head = text.slice(text.lastIndexOf("\n", at) + 1, at);
-  const tail = text.slice(at + CREDENTIAL_MARKER.length).split("\n")[0]!;
-  return (head.match(/\*+/g) ?? []).length % 2 === 1 && tail.includes("*");
+/** Trecho destacado pela IA: abre colado ao texto e fecha colado a ele, na mesma linha (o `*` de uma lista não abre). */
+const BOLD_SPAN = /(\*{1,2})(?=[^\s*]).*?[^\s*]\1/gu;
+
+/** O lugar do valor já está dentro de um trecho destacado pela IA? Então o valor não ganha destaque de novo. */
+export function insideBold(text: string, at: number, length: number): boolean {
+  const start = text.lastIndexOf("\n", at) + 1;
+  const line = text.slice(start).split("\n")[0]!;
+  return [...line.matchAll(BOLD_SPAN)].some((m) => start + m.index < at && at + length < start + m.index + m[0].length);
 }
 
 /** Valores para dentro de uma frase da IA: um só entra puro; vários dizem de onde é cada um. */

@@ -6,8 +6,8 @@
  *  - decisão ausente ⇒ nada (falha fechada); `ask`/`none` ⇒ nada, mesmo com itens (inconsistência registrada);
  *  - `deliver` sem itens ⇒ inválida, nada;
  *  - item inexistente, extra desconhecido ou sem valor ⇒ REJEITADO e a entrega INTEIRA é negada: nunca se substitui um
- *    item por outro nem se entrega uma parte sob uma frase que prometia mais;
- *  - o procedimento de acesso é recurso independente: só com a declaração própria E com pelo menos um item entregue.
+ *    item por outro nem se entrega uma parte sob uma frase que prometia mais.
+ * O procedimento de entrada não passa por aqui: a IA o recebe sem senha em `ctx:instrucao_de_entrada` (M7.5.62).
  * Sem valores em motivo nenhum: os motivos são códigos fixos.
  */
 import type { CredentialDecision, CredentialItem } from "@/lib/guest-ai/orchestrator/contracts";
@@ -29,7 +29,6 @@ export type CredentialRejectReason =
 export interface CredentialAuthorization {
   /** `key` = o item declarado (`wifi`, `lock`, `gate`, `pin` ou `extra:<id>`). */
   items: Array<{ key: string; value: string }>;
-  instructions: string | null;
   /** Códigos fixos, sem valores. Vazio quando entregou. */
   rejected: Array<{ type: CredentialItem["type"]; reason: CredentialRejectReason }>;
   /** Algo foi entregue. */
@@ -40,7 +39,6 @@ export interface CredentialAuthorization {
 
 const none = (reason: CredentialRejectReason, rejected: CredentialAuthorization["rejected"] = []): CredentialAuthorization => ({
   items: [],
-  instructions: null,
   rejected,
   delivered: false,
   reason,
@@ -82,6 +80,5 @@ export function authorizeCredentialDecision(
   }
   // rejeitou algum ⇒ nega TUDO (nunca entrega parte sob uma frase que prometia o conjunto)
   if (rejected.length) return none(rejected[0]!.reason, rejected);
-  const proc = decision.includeAccessInstructions && creds.accessInstructions ? creds.accessInstructions.trim() : null;
-  return { items, instructions: proc || null, rejected: [], delivered: true, reason: null };
+  return { items, rejected: [], delivered: true, reason: null };
 }
