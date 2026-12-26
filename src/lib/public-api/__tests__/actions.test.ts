@@ -183,6 +183,7 @@ describe("cobertura: o que a tela faz, a API faz (ou diz por que não)", () => {
     // própria pessoa) e a tradução pública. As três de ensino entraram em 25/12/2026.
     const ai = Object.entries(SCREEN_COVERAGE).filter(([, why]) => why === "ai").map(([n]) => n).sort();
     expect(ai).toEqual(["askAssistant", "listAssistantThread", "recordAssistantAction", "transcribeAssistantAudio", "translateMessage"]);
+      "queueAssistantMessage",
     // Lista de apoio de tela não é motivo para ficar fora: todas viraram leitura da API.
     expect(Object.values(SCREEN_COVERAGE)).not.toContain("internal");
   });
