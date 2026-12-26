@@ -62,9 +62,17 @@ const ENTRY_TEXT: Record<EntryState, string> = {
   unknown: "desconhecida",
 };
 
+/**
+ * M7.5.50 (26/12/2026, titular): o problema é da IA até ficar constatado que a conversa não resolve.
+ * `risk` = risco a alguém; `proven` = a conversa mostra que falta uma pessoa; `not_yet` = ainda cabe orientação, nada abre.
+ * Ausente ou inválido (`undefined`) = abre, com a urgência da gravidade: defeito técnico não esconde problema.
+ */
+export const NEEDS_PERSON = ["risk", "proven", "not_yet"] as const;
+export type NeedsPerson = (typeof NEEDS_PERSON)[number];
+
 export type DetectorAction =
   | { action: "none" }
-  | { action: "open"; summary: string; severity: IncidentSeverity; category: string | null }
+  | { action: "open"; summary: string; severity: IncidentSeverity; category: string | null; needsPerson?: NeedsPerson }
   | { action: "resolve"; incidentId: string; reason: string }
   | { action: "reopen"; incidentId: string; reason: string }
   /** M7.5.17 (etapa B): parece resolvido, mas não está claro ⇒ uma pessoa confirma. */
@@ -91,11 +99,11 @@ export function parseDetectorOutput(
     case "open": {
       const summary = clip(r["summary"], 300);
       if (!summary) return NONE;
-      const severity = (INCIDENT_SEVERITIES as readonly string[]).includes(String(r["severity"]))
-        ? (r["severity"] as IncidentSeverity)
-        : "normal";
+      const needsPerson = NEEDS_PERSON.find((x) => x === r["needsPerson"]);
+      // risco a alguém é sempre grave (urgência alta), diga o que disser a gravidade
+      const severity = needsPerson === "risk" ? "grave" : (INCIDENT_SEVERITIES.find((x) => x === r["severity"]) ?? "normal");
       const category = clip(r["category"], 40).toLowerCase() || null;
-      return { action: "open", summary, severity, category };
+      return { action: "open", summary, severity, category, ...(needsPerson ? { needsPerson } : {}) };
     }
     case "resolve": {
       const incidentId = clip(r["incidentId"], 80);
@@ -116,28 +124,28 @@ export function parseDetectorOutput(
 
 /** O leitor roda em paralelo à resposta (M7.5.8). */
 const BEFORE_REPLY =
-  "Você lê a última fala do hóspede antes de ela ser respondida: a resposta do atendimento sai em paralelo e ainda não aparece na conversa. O atendimento cuida do acesso e conduz o hóspede até ele entrar. Por isso, pedir uma informação de acesso, ou contar que a senha, a chave ou o caminho não deu certo, ainda não é não conseguir entrar, mesmo já na porta: pode ser senha digitada errada, outra porta ou uma etapa que faltou, e o atendimento orienta a nova tentativa. É não conseguir entrar quando a conversa deixa claro que a condução não resolve: ele fez o que foi orientado e continua de fora, pediu e continua sem a informação, ou o que falta não depende dele, como uma chave que não está onde deveria ou um equipamento quebrado. Risco à segurança ou à saúde de alguém não espera nada disso: é grave na hora.";
+  "Você lê a última fala do hóspede antes de ela ser respondida: a resposta do atendimento sai em paralelo e ainda não aparece na conversa. O atendimento conhece o imóvel e conduz o hóspede até o problema acabar, seja qual for o problema. Por isso, contar que algo não deu certo ainda não prova que a conversa não resolve: pode ser um passo que faltou, um uso diferente ou uma informação que o atendimento tem, e ele orienta a tentativa. Do mesmo modo, pedir uma informação de acesso, ou contar que a senha, a chave ou o caminho não deu certo, ainda não é não conseguir entrar, mesmo já na porta. A conversa não resolve quando ela mesma deixa isso claro: ele fez o que foi orientado e continua igual, a mesma orientação já se repetiu sem efeito, pediu e continua sem a informação, ou o próprio relato mostra que falta a ação de uma pessoa, como algo quebrado, sujo ou que não está onde deveria, uma cobrança ou a conduta de alguém. Risco à segurança ou à saúde de alguém não espera nada disso: é grave na hora.";
 /** Releitura: a IA falhou e ninguém respondeu àquela fala. Entra no lugar da linha acima. */
 const REPLY_FAILED =
-  "Esta é uma releitura: o atendimento automático falhou, a última fala do hóspede ficou sem resposta e nenhuma vai sair agora. Se a conversa mostra que ele já está no local e depende dessa resposta para entrar, ele não está conseguindo entrar. Quem pergunta antes de chegar, ou sobre outro assunto, não está nessa situação.";
+  "Esta é uma releitura: o atendimento automático falhou, a última fala do hóspede ficou sem resposta e nenhuma vai sair agora. Se a conversa mostra que ele já está no local e depende dessa resposta para entrar, ele não está conseguindo entrar. Como nenhuma orientação vai sair, needsPerson nunca é not_yet. Quem pergunta antes de chegar, ou sobre outro assunto, não está nessa situação.";
 
 const SYSTEM = [
   "Você acompanha a conversa central de um hóspede com a equipe de uma hospedagem (WhatsApp, plataforma e guia digital juntos, em ordem cronológica) e decide, com bom senso, se há um chamado de ocorrência a abrir, reabrir ou fechar.",
   "",
   "Ocorrência é uma situação NEGATIVA apontada pelo hóspede que exige acompanhamento de uma pessoa: defeito ou falta de algo, sujeira, barulho, problema de acesso, cobrança, atendimento ruim, insatisfação com a estadia. Não são ocorrência: dúvida, pedido de informação, elogio, agradecimento, conversa social, e pedido de exceção como saída tardia ou entrada antecipada (esses têm fluxo próprio).",
   "Antes de abrir, entenda pela conversa inteira de quem é o problema. (1) Do imóvel, da operação ou do atendimento: é ocorrência. (2) Do nosso serviço digital, quando o próprio guia ou site mostra erro, como dizer que a reserva não existe: é ocorrência de categoria guia. (3) Só do lado do hóspede, com o próprio aparelho, a própria internet ou o uso do guia ou do aplicativo: não é ocorrência, a IA orienta na conversa. A mesma palavra (internet, acesso, aplicativo) pode ser de qualquer um dos três: considere do que ele está falando, onde ele está e o que ele está tentando fazer.",
-  "O hóspede não conseguir entrar é sempre ocorrência grave, venha de onde vier a causa e diga o que disser o registro de entrada.",
+  "Constatado que o hóspede não consegue entrar, a ocorrência é grave, venha de onde vier a causa e diga o que disser o registro de entrada.",
   BEFORE_REPLY,
   "Mensagens marcadas SISTEMA são automáticas: servem para entender do que o hóspede está falando, nunca são fala dele nem prova de que algo foi resolvido.",
   "Gravidade grave: risco à segurança ou à saúde (vazamento, gás, choque, incêndio, fumaça), hóspede sem conseguir entrar na chegada, cobrança indevida, discriminação, ameaça de avaliação negativa, de cancelamento ou de acionar a plataforma. As demais são normal.",
   "",
   "Ações possíveis, UMA por vez:",
-  "open: o hóspede acabou de apontar uma ocorrência que ainda não tem chamado aberto sobre o mesmo assunto. Se já existe chamado aberto sobre o mesmo assunto, responda none.",
+  "open: o hóspede apontou, agora ou antes nesta conversa, uma ocorrência que continua sem solução e sem chamado aberto sobre o mesmo assunto. Se já existe chamado aberto sobre o mesmo assunto, responda none. Assunto de chamado resolvido recentemente só volta por reopen, e só se ele voltou a reclamar: uma fala neutra não reabre nem abre de novo. Diga em needsPerson o que a conversa inteira mostra: risk, há risco à segurança ou à saúde de alguém; proven, está constatado que a conversa não resolve e falta uma pessoa; not_yet, ainda cabe orientação do atendimento, então nada é aberto agora e a próxima fala será lida de novo. Julgue pela conversa, não pelo tipo de problema: o mesmo relato pode ser um ou outro.",
   "resolve: a conversa mostra que o assunto de um chamado aberto foi resolvido: a equipe disse que resolveu ou consertou, ou o hóspede confirmou que está resolvido ou ok. Promessa de providência futura, silêncio ou mudança de assunto NÃO resolvem.",
   "reopen: o hóspede voltou a reclamar do mesmo assunto de um chamado resolvido recentemente.",
   "none: em qualquer outro caso (é o caso mais comum).",
   "",
-  'Responda SOMENTE com JSON: {"action":"none|open|resolve|reopen","incidentId":"id do chamado (resolve e reopen)","summary":"o assunto em uma frase objetiva e sem dados pessoais (open)","severity":"normal|grave (open)","category":"uma ou duas palavras, ex.: limpeza, ar-condicionado, acesso (open)","reason":"a fala da conversa que justifica (resolve e reopen)"}',
+  'Responda SOMENTE com JSON: {"action":"none|open|resolve|reopen","incidentId":"id do chamado (resolve e reopen)","summary":"o assunto em uma frase objetiva e sem dados pessoais (open)","severity":"normal|grave (open)","needsPerson":"risk|proven|not_yet (open)","category":"uma ou duas palavras, ex.: limpeza, ar-condicionado, acesso (open)","reason":"a fala da conversa que justifica (resolve e reopen)"}',
 ].join("\n");
 
 /** M7.5.17 (etapa B): o mesmo texto, com a ação de propor. Usado só com as propostas ligadas. */
