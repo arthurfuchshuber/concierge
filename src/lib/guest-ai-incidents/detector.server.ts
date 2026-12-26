@@ -36,6 +36,7 @@ import {
   markReopened,
   markResolved,
   siblingConversationIds,
+  undoResolved,
 } from "./store.server";
 
 export interface DetectorDeps {
@@ -114,7 +115,7 @@ async function logReading(db: GuestAiDb, i: { tenantId: string; propertyId: stri
 export const INCIDENT_CLOSED_EVENT = "guest_ai.incident_closed_by_ai";
 
 /** Histórico da baixa: a reabertura limpa a linha do chamado, este registro fica. Sem texto do hóspede. Nunca lança. */
-async function logClosure(db: GuestAiDb, i: { tenantId: string; propertyId: string; conversationId: string; incidentId: string; proofMessageId: string | null; teamAction: string | null; leftQueue: boolean }) {
+async function logClosure(db: GuestAiDb, i: { tenantId: string; propertyId: string; conversationId: string; incidentId: string; proofMessageId: string | null; teamAction: string | null; leftQueue: boolean; undoFailed?: true }) {
   try {
     const { logSystemEvent } = await import("@/lib/audit/events.server");
     await logSystemEvent(db as unknown as SupabaseClient, {
@@ -125,10 +126,10 @@ async function logClosure(db: GuestAiDb, i: { tenantId: string; propertyId: stri
       entityType: CASE_ENTITY.incident,
       entityId: i.incidentId,
       source: "guest_ai",
-      severity: "notice",
+      severity: i.undoFailed ? "critical" : "notice",
       conversationId: i.conversationId,
       propertyId: i.propertyId,
-      metadata: { proof_message_id: i.proofMessageId, team_action: i.teamAction, left_queue: i.leftQueue, contract_version: 1 },
+      metadata: { proof_message_id: i.proofMessageId, team_action: i.teamAction, left_queue: i.leftQueue, ...(i.undoFailed ? { undo_failed: true } : {}), contract_version: 1 },
     });
   } catch {
     /* melhor esforço */
@@ -289,11 +290,20 @@ export async function runIncidentDetector(
     if (action.action === "resolve") {
       const by = gate.resolvedBy ?? "ai";
       // o hóspede escreveu enquanto esta leitura corria ("na verdade, voltou"): a fala nova tem a própria leitura
-      if (by === "ai" && (await loadCentralMessages(db, ids, 30)).some((m) => m.speaker === "guest" && m.at > last.at)) return { status: "skipped", reason: "superseded" };
+      const guestSpokeAgain = async () => (await loadCentralMessages(db, ids, 30)).some((m) => m.speaker === "guest" && m.at > last.at);
+      if (by === "ai" && (await guestSpokeAgain())) return { status: "skipped", reason: "superseded" };
       const ok = await markResolved(db, action.incidentId, by, action.reason, nowIso);
       if (!ok) return { status: "error" };
+      // fala que chegou entre a conferência e a gravação foi lida com o chamado ainda aberto: ninguém o reabriria
+      if (by === "ai" && (await guestSpokeAgain())) {
+        const undo = await undoResolved(db, action.incidentId, nowIso);
+        if (undo !== "failed") return { status: "skipped", reason: "superseded" };
+        console.error("[guest-ai:incidents] baixa_nao_desfeita");
+        await logClosure(db, { tenantId: scope.tenantId, propertyId: scope.propertyId, conversationId: scope.id, incidentId: action.incidentId, proofMessageId: proof?.id ?? null, teamAction: closing?.teamAction ?? null, leftQueue: false, undoFailed: true });
+        return { status: "error" };
+      }
       // sair da fila é outra decisão, com as próprias condições; não caber nela não desfaz a baixa
-      const left = queue && closing?.queueReasonSettled ? await releaseQueue(db, { scope, conversationIds: ids, seen: queue, lastGuestAt: last.at }) : false;
+      const left = queue && closing?.queueReasonSettled ? await releaseQueue(db, { scope, conversationIds: ids, seen: queue, lastReadAt: last.at }) : false;
       if (by === "ai") await logClosure(db, { tenantId: scope.tenantId, propertyId: scope.propertyId, conversationId: scope.id, incidentId: action.incidentId, proofMessageId: proof?.id ?? null, teamAction: closing?.teamAction ?? null, leftQueue: left });
       return { status: "applied", action: "resolve", incidentId: action.incidentId };
     }

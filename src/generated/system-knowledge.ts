@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T16:19:24.320Z";
+export const GENERATED_AT = "2026-12-26T16:29:30.476Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11490,7 +11490,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b77bbd35121c777222354ae357307200"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:15304",
+    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:15380",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa\nassumiu a conversa; `null` = não deu para ler isso ou as recusas da equipe.",
@@ -15313,6 +15313,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/cleaning-approval.functions.ts",
     "audience": [],
     "content_hash": "4f205ac7e85e15f15c155c1faa6572fa"
+  },
+  {
+    "doc_key": "rule:undoResolved",
+    "kind": "rule",
+    "title": "Regra — undoResolved",
+    "content": "Desfaz só a própria baixa (M7.5.50): `resolved_at` é a marca dela. `kept` = outra mão já mexeu no chamado, e vale o que\nela fez. Não é reabertura: o hóspede não voltou a reclamar, então a contagem não muda.",
+    "source_path": "src/lib/guest-ai-incidents/store.server.ts",
+    "audience": [],
+    "content_hash": "59c6777181bcc854fb2418fb8dc5c0c3"
   },
   {
     "doc_key": "rule:UnifyConversation",

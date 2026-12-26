@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 const DET = "src/lib/guest-ai-incidents/detector.server.ts";
 const CON = "src/lib/guest-ai-incidents/contracts.ts";
 const Q = "src/lib/guest-ai-incidents/queue-release.server.ts";
+const ST = "src/lib/guest-ai-incidents/store.server.ts";
 const TEST = "src/lib/guest-ai-incidents/__tests__/m7550-baixa.test.ts";
 const M = [
   [CON, "prova de qualquer autor", 'ctx.proof?.speaker === "guest"', "ctx.proof"],
@@ -20,7 +21,13 @@ const M = [
   [CON, "motivo não confirmado conta", 'r["queueReasonSettled"] === true', 'r["queueReasonSettled"] !== false'],
   [CON, "equipe passa a precisar de prova", 'if (ctx.trigger === "team") return { allowed: true, resolvedBy: "human" };', ""],
   [CON, "falas sem código", "[m${n + 1} · ", "["],
-  [DET, "fecha por cima da fala nova", 'if (by === "ai" && (await', "if (false && (await"],
+  [DET, "fecha por cima da fala nova", 'if (by === "ai" && (await guestSpokeAgain())) return', "if (false) return"],
+  [DET, "fala nova depois da baixa", 'if (by === "ai" && (await guestSpokeAgain())) {', "if (false) {"],
+  [DET, "falha ao desfazer passa em silêncio", 'if (undo !== "failed") return', "if (true) return"],
+  [DET, "falha ao desfazer sem erro grave", 'i.undoFailed ? "critical"', 'false ? "critical"'],
+  [ST, "desfaz a baixa de outra pessoa", '      .eq("resolved_by", "ai")\n', ""],
+  [ST, "desfaz outra baixa", '      .eq("resolved_at", resolvedAt)\n', ""],
+  [ST, "falha vira mantida", 'if (error || !Array.isArray(data)) return "failed";', 'if (error || !Array.isArray(data)) return "kept";'],
   [DET, "sai sem o motivo resolvido", "queue && closing?.queueReasonSettled ?", "queue ?"],
   [DET, "motivo da fila com senha", "SECRET_SCRUBBER.apply(queue.reason)", "queue.reason"],
   [DET, "baixa sem registro", 'if (by === "ai") await logClosure', "if (false) await logClosure"],
@@ -31,7 +38,9 @@ const M = [
   [Q, "decisão pendente ignorada", " || decisions.cases.length", ""],
   [Q, "problemas ilegíveis", "!problems.available || ", ""],
   [Q, "problema entregue ignorado", " || problems.cases.length", ""],
-  [Q, "fala nova ignorada", ' || messages.some((m) => m.speaker === "guest" && m.at > i.lastGuestAt)', ""],
+  [Q, "fala nova do hóspede ignorada", 'm.speaker === "guest" || m.speaker === "team"', 'm.speaker === "team"'],
+  [Q, "fala nova da equipe ignorada", 'm.speaker === "guest" || m.speaker === "team"', 'm.speaker === "guest"'],
+  [Q, "fala da IA prende na fila", '(m.speaker === "guest" || m.speaker === "team") && ', ""],
   [Q, "tira de quem assumiu", '      .eq("status", "needs_human")\n', ""],
   [Q, "tira de quem tem responsável", '      .is("assigned_to", null)\n', ""],
   [Q, "motivo novo apagado", '      .eq("handoff_reason", i.seen.reason)\n', ""],

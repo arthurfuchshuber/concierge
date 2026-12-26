@@ -105,6 +105,42 @@ describe("baixa pela fala do hóspede", () => {
     const t = base();
     expect((await read(t, {}, { during: () => t[MSGS]!.push(msg("d", "20:01")) })).outcome).toEqual({ status: "skipped", reason: "superseded" });
     expect(closed(t)).toBe(false);
+    expect(t[INC]![0]).not.toHaveProperty("updated_at"); // nem chega a gravar
+  });
+  /** Roda `f` uma vez, logo depois de a baixa ser gravada. */
+  const afterClose = (t: Tables, f: () => void, broken?: Fail) => {
+    const real = memoryDb(t) as unknown as { from: (t: string) => unknown };
+    let done = false;
+    return { from: (n: string) => {
+      if (closed(t) && !done) { done = true; f(); }
+      return (done && broken && n === INC ? (memoryDb(t, broken) as unknown as typeof real) : real).from(n);
+    } };
+  };
+  it("fala nova logo depois de gravar ⇒ desfaz só a própria baixa e não toca na fila", async () => {
+    const t = base();
+    const db = afterClose(t, () => t[MSGS]!.push(msg("d", "20:02")));
+    expect((await read(t, {}, { db })).outcome).toEqual({ status: "skipped", reason: "superseded" });
+    expect(t[INC]![0]).toMatchObject({ status: "open", resolved_at: null, resolved_by: null, resolution_reason: null, reopened_count: 0 });
+    expect([inQueue(t), conv(t)["handoff_reason"], t[EVENTS]]).toEqual([true, REASON, []]);
+  });
+  it.each([
+    ["uma pessoa fechou de novo", { resolved_at: "2026-12-26T20:03:00Z", resolved_by: "human" }],
+    ["uma pessoa fechou no mesmo instante", { resolved_by: "human" }],
+    ["outra leitura fechou depois", { resolved_at: "2026-12-26T20:03:00Z" }],
+    ["o hóspede já reabriu", { status: "open", resolved_at: null, reopened_count: 1 }],
+  ])("fala nova, mas %s ⇒ vale o que já foi feito", async (_n, change) => {
+    const t = base();
+    const db = afterClose(t, () => { t[MSGS]!.push(msg("d", "20:02")); Object.assign(t[INC]![0]!, change); });
+    expect((await read(t, {}, { db })).outcome).toEqual({ status: "skipped", reason: "superseded" });
+    expect(t[INC]![0]).toMatchObject(change);
+    expect([inQueue(t), t[EVENTS]]).toEqual([true, []]);
+  });
+  it("não deu para desfazer ⇒ erro grave registrado, e a conversa fica na fila", async () => {
+    const t = base();
+    const db = afterClose(t, () => t[MSGS]!.push(msg("d", "20:02")), { read: [INC] });
+    expect((await read(t, {}, { db })).outcome).toEqual({ status: "error" });
+    expect(inQueue(t)).toBe(true);
+    expect(t[EVENTS]).toMatchObject([{ severity: "critical", metadata: { undo_failed: true, left_queue: false } }]);
   });
   it("outra pessoa fechou no meio ⇒ não sobrescreve nem registra", async () => {
     const t = base();
@@ -186,13 +222,23 @@ describe("saída da fila", () => {
     await read(t);
     expect(conv(t)["status"]).toBe("ai");
   });
-  it("fala nova entre a baixa e a saída ⇒ fica", async () => {
+  it.each(["guest", "human"] as const)("fala nova (%s) já na hora de sair ⇒ fica", async (who) => {
     const t = base();
     const real = memoryDb(t) as unknown as { from: (t: string) => unknown };
+    // a leitura das decisões só acontece na saída, depois da releitura da baixa
     await stays(t, {}, { db: { from: (n: string) => {
-      if (closed(t) && t[MSGS]!.length === 3) t[MSGS]!.push(msg("d", "20:02"));
+      if (closed(t) && n === "guest_ai_human_decisions" && t[MSGS]!.length === 3) t[MSGS]!.push(msg("d", "20:02", who));
       return real.from(n);
     } } });
+  });
+  it("a IA respondeu enquanto isso ⇒ sai do mesmo jeito", async () => {
+    const t = base();
+    await read(t, {}, { during: () => t[MSGS]!.push(msg("d", "20:01", "ai")) });
+    expect(conv(t)["status"]).toBe("ai");
+  });
+  it("a equipe falou durante a leitura ⇒ a ocorrência fecha e a conversa fica com ela", async () => {
+    const t = base();
+    await stays(t, {}, { during: () => t[MSGS]!.push(msg("d", "20:01", "human")) });
   });
 });
 
@@ -211,6 +257,7 @@ describe("o que o modelo recebe e devolve", () => {
     const system = String(buildDetectorMessages({ trigger: "guest", entry: "unknown", open: [], recentlyResolved: [], messages: [] })[0]!.content);
     expect(system).toContain("Agradecimento sozinho, promessa de providência futura, silêncio ou mudança de assunto NÃO resolvem");
     expect(system).toContain("Na dúvida: pending, true e false");
+    expect(system).toContain("problema resolvido não cancela o pedido do hóspede de falar com uma pessoa");
   });
   it("campos ausentes valem pelo lado seguro", () => {
     expect(parseDetectorOutput('{"action":"resolve","incidentId":"i1"}', { open: ["i1"], resolved: [] })).toMatchObject({ evidence: { proof: null, teamAction: "pending", safetyRisk: true, queueReasonSettled: false } });

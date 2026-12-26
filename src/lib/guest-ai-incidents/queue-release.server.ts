@@ -33,7 +33,7 @@ export async function readQueue(db: GuestAiDb, conversationId: string): Promise<
 
 export async function releaseQueue(
   db: GuestAiDb,
-  i: { scope: ConversationScope; conversationIds: readonly string[]; seen: QueueState; lastGuestAt: string },
+  i: { scope: ConversationScope; conversationIds: readonly string[]; seen: QueueState; lastReadAt: string },
 ): Promise<boolean> {
   try {
     if (i.seen.reason.includes(PLATFORM_CHANGE_REASON)) return false;
@@ -46,8 +46,8 @@ export async function releaseQueue(
     if (!incidents || incidents.length) return false;
     if (!decisions.available || decisions.closuresUnread || decisions.cases.length) return false;
     if (!problems.available || problems.cases.length) return false;
-    // sem a conversa não há como saber se chegou fala nova
-    if (!messages.length || messages.some((m) => m.speaker === "guest" && m.at > i.lastGuestAt)) return false;
+    // sem a conversa não há como saber se chegou fala nova; se a equipe acabou de falar, é ela quem está conversando
+    if (!messages.length || messages.some((m) => (m.speaker === "guest" || m.speaker === "team") && m.at > i.lastReadAt)) return false;
     const q = db
       .from("property_chat_conversations")
       .update({ status: "ai", handoff_reason: null, handoff_urgency: null, handoff_at: null })
