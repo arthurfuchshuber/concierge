@@ -18,6 +18,16 @@ import type { ClassifiedError } from "./errors";
 import type { AgentLlmProvider, AgentProviderRequest, RawUsage } from "./providers/types";
 import { levelFromLegacyEffort, providerEffort } from "./levels";
 import { reserveReasonFor, type ReserveReason, type ReserveSwitch } from "./reserve";
+import {
+  HANDOFF_REFUSED_RESULT,
+  HANDOFF_TOOL,
+  HANDOFF_TOOL_NAME,
+  canonicalJson,
+  HandoffLedger,
+  handoffAcceptedResult,
+  parseHandoffArgs,
+  type HandoffRefusal,
+} from "./elasticity";
 import { serializeAgentToolResult } from "./tool-result";
 import { toGeminiToolSchema } from "./tool-schema";
 import { verdictFor, type BreakerPermit, type CircuitBreaker } from "./router/breaker";
@@ -86,6 +96,11 @@ export interface ToolAgentRouter {
   initialContext: string;
   contextTokens: number;
   onDecision?: (d: RouteDecision) => void;
+  /**
+   * Base elástica (`elasticity.ts`): os dois modelos recebem a ferramenta de passagem e decidem quando usar. Os pesos de
+   * ferramenta e contexto deixam de trocar o modelo; do código fica só a rede de segurança (falha e resposta vazia).
+   */
+  modelDecides?: boolean;
 }
 
 export interface ToolAgentParams {
@@ -159,6 +174,7 @@ export const FINAL_SUMMARY_INSTRUCTIONS =
 
 type Effort = AgentProviderRequest["reasoningEffort"];
 const toProviderEffort = (e: string | undefined): Effort => (e === undefined ? "max" : (e as Effort));
+const isFailure = (v: unknown) => !!v && typeof v === "object" && ("error" in v || "erro" in v);
 const NATIVE = new Set(["low", "medium", "high", "xhigh", "max"]);
 
 /**
@@ -183,6 +199,12 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
   const decisions: RouteDecision[] = [];
   const tracker = router ? new ExecutionTracker(router.initialContext) : null;
   let escalated = false;
+  // Base elástica: o par do turno e as passagens já feitas. Sem relógio não há passagem (orçamento desconhecido).
+  const peer = router?.escalation ?? params.reserve ?? null;
+  const handoffs = router?.modelDecides && peer && params.orchestration ? new HandoffLedger() : null;
+  const other = (): ModelSpec => (active.id === primary.id ? peer! : primary);
+  /** Modelo que passou o caso e ainda não foi confirmado pela primeira chamada de quem recebeu. */
+  let handedFrom: ModelSpec | null = null;
   const canUse = (target: ModelSpec) => !router?.breaker || router.breaker.canUse(breakerKey(target));
   const decide = (d: RouteDecision) => {
     decisions.push(d);
@@ -195,8 +217,8 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
   const orch = params.orchestration;
   const signal = params.signal;
   const toolMap = new Map(params.tools.map((t) => [t.name, t]));
-  const specsFor = (target: ModelSpec): LlmToolSpec[] =>
-    params.tools.map((t) =>
+  const specsFor = (target: ModelSpec, withHandoff: boolean): LlmToolSpec[] =>
+    [...params.tools, ...(withHandoff ? [HANDOFF_TOOL as Omit<ToolAgentTool, "execute"> as ToolAgentTool] : [])].map((t) =>
       target.wire === "responses"
         ? {
             name: t.name,
@@ -207,22 +229,26 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         : { name: t.name, description: t.description, parameters: toGeminiToolSchema(t.parameters) as Record<string, unknown> },
     );
   const toolSpecsBy = new Map<string, LlmToolSpec[]>();
-  const toolSpecs = (target: ModelSpec) => {
-    let v = toolSpecsBy.get(target.id);
-    if (!v) toolSpecsBy.set(target.id, (v = specsFor(target)));
+  const toolSpecs = (target: ModelSpec, withHandoff: boolean) => {
+    const key = `${target.id}|${withHandoff}`;
+    let v = toolSpecsBy.get(key);
+    if (!v) toolSpecsBy.set(key, (v = specsFor(target, withHandoff)));
     return v;
   };
   /** Troca para o reserva (uma vez por turno). `false` = não há reserva disponível. */
   const switchToReserve = (reason: ReserveReason, step: number): boolean => {
     if (reserveSwitches.length) return false;
     // depois de um escalonamento (C.2), a reserva por falha do Astra é voltar ao primário; senão, a reserva do catálogo
-    const r = escalated ? primary : params.reserve;
+    // na base elástica o turno pode já ter voltado ao primário: a reserva é sempre o outro modelo do par
+    const r = handoffs ? other() : escalated ? primary : params.reserve;
     if (!r || r.id === active.id || !r.supportsTools) return false;
-    if (!escalated && active !== primary) return false;
+    if (!handoffs && !escalated && active !== primary) return false;
     if (!canUse(r)) return false;
     const sw: ReserveSwitch = { from: active.id, to: r.id, reason, step };
     if (router) decide({ step, from: active.id, to: r.id, kind: "reserve", reasonCodes: [reason], score: 0 });
     active = r;
+    handoffs?.close();
+    handedFrom = null;
     reserveSwitches.push(sw);
     try {
       params.onReserve?.(sw);
@@ -287,6 +313,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     callSignal: AbortSignal,
     onDelta?: (d: string) => void,
     isTimedOut?: () => boolean,
+    offerHandoff = false,
   ) => {
     for (;;) {
       const target = active;
@@ -301,7 +328,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
           throw new ToolAgentProviderError({ code: "provider_unavailable", retryable: true, httpStatus: 503 });
         }
       }
-      const specs = toolSpecs(target);
+      const specs = toolSpecs(target, offerHandoff && !!handoffs?.open());
       const req: AgentProviderRequest = {
         spec: target,
         messages: [{ ...system, content: instructions }, ...conversation],
@@ -343,11 +370,31 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         const reason = reserveReasonFor(outcome.error.code);
         if (reason) tracker?.recordRecoverableFailure();
         if (reason && !streamed && !callSignal.aborted && !params.blockReserve?.() && switchToReserve(reason, step)) continue;
+        // Quem recebeu o caso não conseguiu nem começar (orçamento ou falha): volta a quem passou, que conclui
+        if (handedFrom && !streamed && !callSignal.aborted) {
+          const back = handedFrom;
+          handedFrom = null;
+          handoffs?.close();
+          decide({ step, from: target.id, to: back.id, kind: "handoff_refused", reasonCodes: [(params.blockReserve?.() ? "sem_orcamento" : "falha_de_quem_recebeu") satisfies HandoffRefusal], score: 0 });
+          active = back;
+          continue;
+        }
         throw new ToolAgentProviderError(outcome.error);
       }
       params.onUsage?.(outcome.usage, target.id);
+      // Quem recebeu respondeu sem texto e sem ferramenta: não é resposta. O caso volta uma vez a quem passou.
+      if (handedFrom && !outcome.text.trim() && !outcome.toolCalls?.length && !callSignal.aborted) {
+        const back = handedFrom;
+        handedFrom = null;
+        handoffs?.close();
+        decide({ step, from: target.id, to: back.id, kind: "handoff_refused", reasonCodes: ["resposta_vazia" satisfies HandoffRefusal], score: 0 });
+        active = back;
+        continue;
+      }
+      handedFrom = null;
+      const passing = outcome.toolCalls?.some((c) => c.name === HANDOFF_TOOL_NAME) ?? false;
       // formato sem fluxo (chat do Gemini): a tela recebe o texto inteiro de uma vez, no mesmo índice da chamada
-      if (onDelta && !streamed && outcome.text) {
+      if (onDelta && !streamed && outcome.text && !passing) {
         try {
           onDelta(outcome.text);
         } catch {
@@ -376,6 +423,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     instructions: string,
     toolChoice: "auto" | "none",
     allowRetry: boolean,
+    offerHandoff = false,
   ) => {
     let current = effort;
     let reserveOnRetry = false;
@@ -414,6 +462,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
                   }
                 : undefined,
               () => timedOut,
+              offerHandoff,
             ),
           { effort: current, isTimedOut: () => timedOut },
         );
@@ -443,7 +492,8 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     const esc = router?.escalation;
     if (!esc || !tracker || escalated || active.vendor === esc.vendor) return false;
     const s = tracker.evaluate({ emptyAnswer, steps: step, maxSteps, contextTokens: router!.contextTokens });
-    if (!scoreEscalates(s)) return false;
+    // Base elástica: quem decide é o modelo; do código fica só a resposta vazia, e só se a ida ainda não foi gasta
+    if (handoffs ? !emptyAnswer || !handoffs.returnLeft() : !scoreEscalates(s)) return false;
     // AJ-03: escalar exige orçamento CONHECIDO de 25 s ou mais; sem relógio (sem orquestração) nunca escala
     const budget = orch ? orch.budget.callTimeoutMs() : null;
     if (budget === null || budget < ESCALATE_MIN_MS) return false;
@@ -457,7 +507,34 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     decide({ step, from: active.id, to: esc.id, kind: "escalate", reasonCodes: s.reasonCodes, score: s.score });
     active = esc;
     escalated = true;
+    handoffs?.close();
     return true;
+  };
+
+  /** Ação já feita neste turno não roda de novo depois de uma passagem (mesmo nome e mesmos argumentos). */
+  const actionsDone = new Map<string, unknown>();
+  let passed = false;
+
+  /** O modelo pediu a passagem. Devolve o resultado que o próximo modelo a responder vai ler; nunca encerra o turno. */
+  const passCase = (c: LlmToolCall, step: number): unknown => {
+    const target = other();
+    const args = parseHandoffArgs(c.arguments);
+    const refused: HandoffRefusal | null = !args
+      ? "dados_invalidos"
+      : handoffs!.refusal({ target, budgetMs: orch!.budget.callTimeoutMs(), stepsLeft: maxSteps - step, canUse });
+    if (refused || !args) {
+      handoffs!.close();
+      decide({ step, from: active.id, to: active.id, kind: "handoff_refused", reasonCodes: [refused!], score: 0 });
+      return HANDOFF_REFUSED_RESULT;
+    }
+    const result = handoffAcceptedResult(args, handoffs!.returnLeft());
+    decide({ step, from: active.id, to: target.id, kind: passed ? "handback" : "handoff", reasonCodes: ["modelo_decidiu"], score: 0 });
+    handoffs!.moved();
+    handedFrom = active;
+    active = target;
+    escalated = true;
+    passed = true;
+    return result;
   };
 
   for (let step = 0; step < maxSteps; step += 1) {
@@ -469,7 +546,8 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     if (orch) {
       stepEffort = orch.policy.effortFor(steps, afterTools);
       try {
-        outcome = await orchestratedCall(steps, false, stepEffort, params.instructions, "auto", true);
+        // na última chamada do laço a passagem não é oferecida: ninguém mais responderia depois dela
+        outcome = await orchestratedCall(steps, false, stepEffort, params.instructions, "auto", true, step + 1 < maxSteps);
       } catch (err) {
         if (!(err instanceof BudgetStop)) throw err;
         stop = err.reason;
@@ -485,8 +563,10 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     }
 
     const calls: readonly LlmToolCall[] = outcome.toolCalls ?? [];
+    const pass = handoffs ? calls.find((c) => c.name === HANDOFF_TOOL_NAME) : undefined;
     const stepText = outcome.text.trim();
-    if (stepText) text = stepText;
+    // texto escrito junto com a passagem é bastidor: nunca vira resposta
+    if (stepText && !pass) text = stepText;
 
     if (!calls.length) {
       // C.2: resposta vazia depois de ferramentas é falha de planejamento; com escalonamento, a próxima chamada vai ao Astra
@@ -499,10 +579,10 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     }
 
     // Estado neutro: o pedido do modelo (texto + chamadas) e, em seguida, o resultado de cada ferramenta.
-    conversation.push({ role: "assistant", content: outcome.text, toolCalls: calls });
+    conversation.push({ role: "assistant", content: pass ? "" : outcome.text, toolCalls: calls });
 
     const settled = await Promise.all(
-      calls.map(async (c) => {
+      calls.filter((c) => !handoffs || c.name !== HANDOFF_TOOL_NAME).map(async (c) => {
         let args: Record<string, unknown> = {};
         try {
           const parsed = JSON.parse(c.arguments || "{}");
@@ -512,15 +592,18 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         }
         const tool = toolMap.get(c.name);
         const startedAt = Date.now();
-        const cacheKey = `${c.name}:${JSON.stringify(args)}`;
+        const cacheKey = `${c.name}:${canonicalJson(args)}`;
         const cacheable = !c.name.startsWith("preparar_") && !c.name.startsWith("definir_");
         let result: unknown;
         if (cacheable && readCache.has(cacheKey)) {
           result = readCache.get(cacheKey);
+        } else if (passed && actionsDone.has(cacheKey)) {
+          result = actionsDone.get(cacheKey);
         } else {
           try {
             result = tool ? await tool.execute(args) : { error: `Ferramenta desconhecida: ${c.name}` };
             if (cacheable) readCache.set(cacheKey, result);
+            else if (handoffs && !isFailure(result)) actionsDone.set(cacheKey, result);
           } catch (err) {
             result = { error: err instanceof Error ? err.message : "Falha ao executar a ferramenta." };
           }
@@ -537,8 +620,13 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         content: serializeAgentToolResult(r.result),
       });
     }
+    if (pass) {
+      // as consultas pedidas na mesma rodada já terminaram: quem recebe vê tudo. Pedido repetido na rodada vale um só.
+      const result = serializeAgentToolResult(passCase(pass, steps));
+      for (const c of calls) if (c.name === HANDOFF_TOOL_NAME) conversation.push({ role: "tool", toolCallId: c.id, content: result });
+    }
     lastEndedWithTools = true;
-    if (tracker) {
+    if (tracker && settled.length) {
       tracker.recordRound(settled.map((r) => ({ name: r.name, args: r.args, result: r.result })));
       if (step + 1 < maxSteps) maybeEscalate(steps, false);
     }
