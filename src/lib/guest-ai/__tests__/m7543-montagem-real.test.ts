@@ -3,6 +3,7 @@
  * o turno inteiro roda com a montagem de produção, e um fio solto entre o recurso e o turno aparece. Só são falsos o
  * cliente do banco, o provedor do modelo, o push e a rede. Nenhum caso avalia a qualidade da resposta.
  */
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assemblyDb, turnRpcs, type Row, type Tables } from "./helpers/montagem-real";
 import { v6 } from "./helpers/b23-chain";
@@ -60,9 +61,10 @@ const scene = (content: string, over: Tables = {}): Tables => ({
   ...over,
 });
 
+/** As chaves como estão em produção (evento `guest_ai.version` de 26/12) e a do combinado da equipe, já autorizada. */
+const LIVE_KEYS = { GUEST_AI_AUTONOMOUS: "on", GUEST_AI_OPS_MODE: "live", GUEST_AI_LEARNING_EXTRACTOR: "on", GUEST_AI_PRESENCE_MODE: "shadow", GUEST_AI_STAY_CLAIMS: "on", GUEST_AI_STAFF_AGREEMENT: "on" };
 async function attend(t: Tables, answers: unknown, o: { env?: Record<string, string>; rpcs?: Parameters<typeof turnRpcs>[0] } = {}) {
-  vi.stubEnv("GUEST_AI_AUTONOMOUS", "on");
-  vi.stubEnv("GUEST_AI_OPS_MODE", "live"); // como em produção
+  for (const [k, v] of Object.entries(LIVE_KEYS)) vi.stubEnv(k, v);
   for (const [k, v] of Object.entries(o.env ?? {})) vi.stubEnv(k, v);
   const db = assemblyDb(t, turnRpcs(o.rpcs));
   Object.assign(edge, { client: db.client, answers: [answers].flat(), requests: [], push: [] });
@@ -298,4 +300,11 @@ describe("o que a equipe escreve", () => {
     // a frase também está no histórico da conversa: o que prova a ligação é o documento vivo
     expect(a.data.slice(a.data.indexOf("documento_vivo"))).toContain("prateleira de cima");
   });
+});
+
+it("ligação que só existe sem dependência injetada precisa de um caso aqui", () => {
+  // estas partes se desligam quando um teste injeta o `store` ou as `ops`: só a montagem real mostra se funcionam
+  const src = readFileSync("src/lib/guest-ai/turn/generate.server.ts", "utf8");
+  const wired = [...src.matchAll(/deps\.(\w+)\s*\?\?\s*\(deps\.(?:store|ops)\s*\? null/g)].map((m) => m[1]).sort();
+  expect(wired).toEqual(["accessSetup", "deferredMaintenance", "entryAccessEvent", "entryReread", "opsNoAdvance", "presenceShadow", "recordStage", "recordToolUse", "recordTrace", "regionalUse"]);
 });
