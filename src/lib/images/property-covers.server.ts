@@ -212,6 +212,16 @@ async function resolveCoversBody(
   let covers: (ResolvedImage | null)[];
   try {
     covers = await cover(async () => {
+      // Uma ida ao banco para o lote inteiro. Se ela falhar (ex.: um id malformado), cada imóvel é lido sozinho,
+      // para a falha de um continuar valendo só para ele.
+      if (ids.length > 1 && ports.loadProperties) {
+        try {
+          const batch = await ports.loadProperties(ids);
+          for (const id of ids) loaded.set(id, Promise.resolve(batch.get(id) ?? null));
+        } catch {
+          /* silent — the per-property read below is the fallback and reports its own failures */
+        }
+      }
       let loadFailures = 0;
       const records = await Promise.all(
         ids.map(async (id) => {

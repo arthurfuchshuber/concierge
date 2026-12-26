@@ -225,10 +225,10 @@ describe("Google Agenda — janela refeita", () => {
     fns.listMyGoogleCalendarEvents.mockResolvedValue([
       ev("1", null, { suggestedAlias: { kind: "email", value: "beto@x.com" } }),
       ev("2", null),
-      ev("3", { label: "Marcos Prado" }),
+      ev("3", { label: "Parceiro Exemplo" }),
     ]);
     fns.listStakeholderOptions.mockResolvedValue([
-      { type: "owner", id: "o1", label: "Marcos Prado", email: null },
+      { type: "owner", id: "o1", label: "Parceiro Exemplo", email: null },
     ]);
     fns.saveStakeholderAlias.mockResolvedValue({});
   });
@@ -240,7 +240,7 @@ describe("Google Agenda — janela refeita", () => {
     expect(screen.getByText("beto@x.com")).toBeTruthy();
     expect(screen.getByText("Sem e-mail")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Vinculados (1)" }));
-    expect(await screen.findByText("Marcos Prado")).toBeTruthy();
+    expect(await screen.findByText("Parceiro Exemplo")).toBeTruthy();
     expect(screen.queryByText(/Proprietário\(a\)/)).toBeNull();
   });
 
@@ -259,7 +259,7 @@ describe("Google Agenda — janela refeita", () => {
     fireEvent.click(screen.getByRole("button", { name: /Vincular 2 Eventos/ }));
     expect(await screen.findByText("Vincular 2 Eventos a um Cadastro")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Voltar" })).toBeTruthy();
-    fireEvent.click(await screen.findByText("Marcos Prado"));
+    fireEvent.click(await screen.findByText("Parceiro Exemplo"));
     await waitFor(() => expect(fns.saveStakeholderAlias).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(screen.getByRole("tab", { name: /^Vinculados/ }).getAttribute("aria-selected")).toBe(
