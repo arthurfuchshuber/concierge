@@ -679,6 +679,7 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
             .in("id", targetIds)
             .select("id");
           if (uErr) throw (await import("@/lib/db-errors.server")).safeDbError("properties", uErr);
+          (await import("@/lib/confirmed-write")).assertRowsChanged(uRows, undefined, targetIds.length); // M7.5.76
           for (const r of (uRows ?? []) as unknown as Array<{ id: string }>) {
             propertyUpdatedSet.add(r.id);
             updatedSet.add(r.id);
@@ -690,6 +691,9 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
     // Listas
     const lists = data.lists;
     if (lists) {
+      // M7.5.76: apagar a lista de um imóvel que a pessoa não pode alterar não dá erro no banco, só não apaga.
+      if (["manual", "emergency", "faqs", "checkout"].some((k) => (lists as Record<string, unknown>)[k] !== undefined))
+        await (await import("@/lib/confirmed-write")).assertCanEditProperties(sb, context.userId, data.ids);
       // Conta itens existentes por guia para respeitar "fill-empty"
       const listCounts: Record<string, Record<string, number>> = {};
       if (data.mode === "fill-empty") {
