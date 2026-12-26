@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
 import { runOps, signalConfirmed, type ReadSignals } from "@/lib/guest-ai/ops/executor.server";
+import { quotesAnAmountOfTime, quotesClockTime } from "@/lib/guest-ai/ops/lexical";
 import type { OpsHistoryEntry } from "@/lib/guest-ai/ops/policy";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 
@@ -108,5 +109,41 @@ describe("fato segue valendo sozinho", () => {
     expect(await run(text, other, other)).toMatchObject({ applied: [], codes: ["eta_date_mismatch"] });
     const invented = eta("chego em duas horas", "19:47");
     expect(await run("Imagina, não há pelo que se desculpar!", invented, invented)).toMatchObject({ applied: [], codes: ["quote_not_in_message"], rereads: 0 });
+  });
+});
+
+describe("a origem do horário", () => {
+  it.each(["Chegamos logo", "Já já estamos aí", "Bom dia! Tudo bem?", "Uma boa tarde para vocês", "Estamos saindo dos correios"])(
+    "%s: sem quantidade de tempo, recusa sem segunda leitura",
+    async (text) => {
+      const s = eta(text, "18:47");
+      expect(await run(text, s, s)).toEqual({ applied: [], codes: ["time_not_in_quote"], rereads: 0 });
+    },
+  );
+  it.each(["em 8min", "daqui 1h", "em 30'", "uma hora", "half an hour", "in an hour", "en media hora", "uns vinte minutos", "às sete", "ao meio-dia"])(
+    "%s traz quantidade de tempo",
+    (q) => expect(quotesAnAmountOfTime(q)).toBe(true),
+  );
+  it.each(["chego às 19h", "o voo pousa às 14:30", "at 7 pm", "às sete da noite", "a las 7", "chegamos meia-noite"])("%s: relógio", (q) =>
+    expect(quotesClockTime(q)).toBe(true),
+  );
+  it.each(["em 8min chegamos", "daqui 1h", "em 1h30", "in 2 hours", "en media hora", "em uma hora", "daqui a umas 2 horas"])("%s: duração", (q) =>
+    expect(quotesClockTime(q)).toBe(false),
+  );
+  it("com relógio no trecho, só o mesmo horário exato", async () => {
+    const text = "Chego às 19h";
+    expect((await run(text, eta(text, "20:00"), eta(text, "20:10"))).applied).toEqual([]);
+    const flight = "O voo pousa às 17h, chego uma hora depois";
+    expect((await run(flight, eta(flight, "18:00"), eta(flight, "18:10"))).applied).toEqual([]);
+    expect((await run(flight, eta(flight, "18:00"), eta(flight, "18:00"))).applied).toEqual(["eta_checkin"]);
+  });
+  it("virada da noite de entrada: 23:55 e 00:05 estão a 10 min; na saída, não", async () => {
+    const text = "Chegamos em uma hora";
+    const night = "2026-11-11T01:58:00Z"; // 22:58 do dia da entrada
+    for (const date of ["2026-11-10", "2026-11-11"])
+      expect((await run(text, eta(text, "23:55"), eta(text, "00:05", { date }), night)).applied).toEqual(["eta_checkin"]);
+    const out = (time: string) => eta(text, time, { card: "checkout", date: "2026-11-13" });
+    const turn = { history: [{ ref: REF, messageId: "m1", speaker: "guest" as const, text } as OpsHistoryEntry] };
+    expect(signalConfirmed("eta_checkout", out("23:55"), out("00:05"), turn)).toBe(false);
   });
 });

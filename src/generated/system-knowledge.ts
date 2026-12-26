@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T18:58:16.112Z";
+export const GENERATED_AT = "2026-12-26T19:11:35.619Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7375,6 +7375,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/saas-clients.ts",
     "audience": [],
     "content_hash": "c6e9b1df6bbd2bdf96c1f7ba997b34b1"
+  },
+  {
+    "doc_key": "rule:quotesAnAmountOfTime",
+    "kind": "rule",
+    "title": "Regra — quotesAnAmountOfTime",
+    "content": "O trecho traz uma quantidade de tempo (\"em 8 min\", \"uma hora\", \"às sete\")? Conferência de ORIGEM do dado (M7.5.66): sem\nela, a previsão não tem de onde ter saído. Se aquilo é previsão, quem julga é a IA.",
+    "source_path": "src/lib/guest-ai/ops/lexical.ts",
+    "audience": [],
+    "content_hash": "42f3d829e9b43af9f9991ca5d6c49eec"
   },
   {
     "doc_key": "rule:RATE_WINDOW_MS",

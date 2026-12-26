@@ -40,6 +40,7 @@ import {
   lexicalGuard,
   pastDepartureMarker,
   sentenceContaining,
+  quotesAnAmountOfTime,
   timeAppearsInQuote,
   type LexicalKind,
 } from "./lexical";
@@ -97,9 +98,15 @@ const DEPARTURE_DOUBTS: ReadonlySet<OpsRefusalCode> = new Set<OpsRefusalCode>([
   "early_departure_not_certain",
 ]);
 /** O sinal que ficou em dúvida, ou `null` quando a recusa é de fato (ou não houve recusa). */
-export function signalInDoubt(ev: Pick<OpsEvaluation, "action" | "code">): DoubtfulSignal | null {
-  // "em 8 min chegamos": o horário é uma conta, não está escrito no trecho
-  if (ev.code === "time_not_in_quote" && (ev.action === "eta_checkin" || ev.action === "eta_checkout")) return ev.action;
+export function signalInDoubt(
+  ev: Pick<OpsEvaluation, "action" | "code">,
+  etas: readonly Pick<GuestEta, "card" | "quote">[] = [],
+): DoubtfulSignal | null {
+  // "em 8 min chegamos": o horário é uma conta; sem quantidade de tempo no trecho, não há conta que confirmar
+  if (ev.code === "time_not_in_quote" && (ev.action === "eta_checkin" || ev.action === "eta_checkout")) {
+    const eta = etas.find((e) => e.card === (ev.action === "eta_checkin" ? "checkin" : "checkout"));
+    return eta && quotesAnAmountOfTime(eta.quote) ? ev.action : null;
+  }
   if (!ev.code || !DEPARTURE_DOUBTS.has(ev.code)) return null;
   return ev.action === "eta_checkout" ? "eta_checkout" : ev.action === "checkout_done" || ev.action === "early_departure" ? "checkout_done" : null;
 }

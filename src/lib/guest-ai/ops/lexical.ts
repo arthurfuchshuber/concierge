@@ -236,6 +236,35 @@ export function timeAppearsInQuote(quote: string, time: string): boolean {
   return false;
 }
 
+/** Números por extenso (PT, EN, ES) que não se confundem com outra palavra. */
+const NUMBER =
+  "(?:dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|quinze|vinte|trinta|quarenta|cinquenta|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|cuatro|siete|ocho|nueve|diez|doce|veinte|treinta|cuarenta|cincuenta)";
+/** Os que também são artigo, preposição ou adjetivo ("uma boa tarde", "dos lençóis") só contam junto da unidade. */
+const LOOSE_NUMBER = "(?:um|uma|un|una|one|an|a|dos|once|meia|meio|media|medio|half)";
+const UNIT = "(?:min[a-z]*|h|hrs?|horas?|horitas?|horinhas?|hours?)";
+const NAMED_TIME = "(?:meio[- ]dia|meia[- ]noite|noon|midnight|mediodia|medianoche)";
+const AT = "(?:as|at|a las?)";
+
+/**
+ * O trecho traz uma quantidade de tempo ("em 8 min", "uma hora", "às sete")? Conferência de ORIGEM do dado (M7.5.66): sem
+ * ela, a previsão não tem de onde ter saído. Se aquilo é previsão, quem julga é a IA.
+ */
+export function quotesAnAmountOfTime(quote: string): boolean {
+  const q = normalizeText(quote);
+  return new RegExp(`[0-9]|\\b(?:${NUMBER}|${LOOSE_NUMBER} (?:an? )?${UNIT}|${AT} (?:uma|una|dos|once)|${NAMED_TIME})\\b`).test(q);
+}
+
+/** O trecho traz um horário de relógio ("19h", "14:30", "às sete")? Duração ("daqui 1h", "em 1h30") não é. */
+export function quotesClockTime(quote: string): boolean {
+  const q = normalizeText(quote).replace(
+    /\b(?:em|daqui(?: a)?|dentro de|mais|in|within|en)(?: (?:uns|umas|unos|unas|cerca de|mais ou menos|about|around))? [0-9]{1,2}(?::[0-9]{2}| ?h(?:[0-9]{2}|rs?|oras?|ours?)?\b)/g,
+    " ",
+  );
+  return new RegExp(
+    `[0-9]:[0-9]{2}|[0-9] ?(?:h(?:[0-9]{2}|rs?|oras?)?|am|pm)\\b|\\b(?:${AT} (?:[0-9]|${NUMBER}\\b|(?:uma|una|dos|once)\\b)|${NAMED_TIME}\\b)`,
+  ).test(q);
+}
+
 /**
  * Fato CONSUMADO de saída (diretriz 3, saída antecipada): exige marca explícita de passado no trecho.
  * Sem ela, a saída antes da data final não é aceita (certeza absoluta).

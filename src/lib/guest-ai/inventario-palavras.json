@@ -554,6 +554,16 @@
   "destino": "fica",
   "motivo": "só levanta dúvida sobre a saída; quem resolve é uma segunda leitura da IA (M7.5.65)"
  },
+ "guest-ai/ops/lexical.ts#quotesAnAmountOfTime": {
+  "palavras": 4,
+  "destino": "fica",
+  "motivo": "números e unidades de tempo: confere de onde veio o horário (origem do dado); se é previsão, quem julga é a IA (M7.5.66)"
+ },
+ "guest-ai/ops/lexical.ts#quotesClockTime": {
+  "palavras": 20,
+  "destino": "fica",
+  "motivo": "números e unidades de tempo: confere de onde veio o horário (origem do dado); se é previsão, quem julga é a IA (M7.5.66)"
+ },
  "guest-ai/orchestrator/decision.ts#DECISION_FORMAT_SPEC_V7": {
   "palavras": 3,
   "destino": "fica",

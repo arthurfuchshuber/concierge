@@ -910,5 +910,6 @@ Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/invent
 - Sem dúvida não há segunda leitura; nunca há mais de uma por turno, também na leitura em silêncio (que passa `confirmed` ao executor).
 
 ## Previsão de horário que é uma conta (M7.5.66, 26/12/2026)
-- "Em 8 min chegamos" e "daqui 1h saímos" são previsões: a IA soma o tempo à hora da mensagem. Exigir a hora escrita no trecho recusou 8 previsões de chegada em 60 dias (uma delas era inventada e deve seguir recusada). A hora ausente do trecho agora é dúvida (`signalInDoubt`), resolvida pela mesma segunda leitura da M7.5.65: mesmo dia e até 15 min de diferença.
+- "Em 8 min chegamos" e "daqui 1h saímos" são previsões: a IA soma o tempo à hora da mensagem. Exigir a hora escrita no trecho recusou 8 previsões de chegada em 60 dias (uma delas era inventada e deve seguir recusada). A hora ausente do trecho agora é dúvida (`signalInDoubt`), resolvida pela mesma segunda leitura da M7.5.65: mesma noite de referência e até 15 min de diferença (circular na noite da entrada).
+- A margem só vale na conta pura: com horário de relógio no trecho (`quotesClockTime`), as duas leituras precisam dar o mesmo horário. Sem quantidade de tempo no trecho (`quotesAnAmountOfTime`), recusa sem segunda leitura: é origem do dado, não entendimento.
 - Hora escrita no trecho continua exata. Trecho literal, data da reserva, limites do imóvel, card e diária de véspera seguem conferidos por fato, também depois da confirmação.

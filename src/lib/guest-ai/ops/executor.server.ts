@@ -16,7 +16,7 @@
  * Logs só com códigos fechados — nunca texto do hóspede ou do modelo.
  */
 import type { HistoryResult } from "@/lib/guest-ai/history";
-import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
+import type { GuestEta, ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import { NO_AI_HANDOFF_REASON } from "@/lib/guest-ai/slot.server";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
 import { getGuestAiOpsRpc, type GuestAiOpsRpc } from "@/lib/guest-ai/data/client.server";
@@ -35,8 +35,9 @@ import {
   type AccessSetupRefusal,
   type AccessSetupTask,
 } from "./access-setup";
-import { timeAppearsInQuote } from "./lexical";
-import { evaluateOpsSignals, quotedInCurrentTurn, signalInDoubt, type DoubtfulSignal, type OpsHistoryEntry, type OpsPolicyInput } from "./policy";
+import { addDaysIso } from "../policy/wall-clock";
+import { quotesClockTime, timeAppearsInQuote } from "./lexical";
+import { evaluateOpsSignals, isMadrugada, quotedInCurrentTurn, signalInDoubt, type DoubtfulSignal, type OpsHistoryEntry, type OpsPolicyInput } from "./policy";
 import {
   evaluateDeferredMaintenance,
   type DeferredMaintenanceRefusal,
@@ -149,7 +150,7 @@ export function signalConfirmed(
   kind: DoubtfulSignal,
   first: ReadSignals,
   second: ReadSignals | null,
-  turn: { history: readonly OpsHistoryEntry[]; sinceMessageId?: string | null },
+  turn: { history: readonly OpsHistoryEntry[]; sinceMessageId?: string | null; checkinDate?: string | null },
 ): boolean {
   if (!second) return false;
   const sameSpeech = (a: Cited, c: Cited) =>
@@ -164,10 +165,19 @@ export function signalConfirmed(
   const eta = (d: ReadSignals) => (d.guestEtas ?? []).find((e) => e.card === card);
   const a = eta(first);
   const b = eta(second);
-  if (!a || !b || a.date !== b.date || !sameSpeech(a, b)) return false;
+  if (!a || !b || !sameSpeech(a, b)) return false;
+  // chegada de madrugada é da noite da data de entrada, também quando a leitura usou a data civil (como na política)
+  const arrival = card === "checkin";
+  const night = (e: GuestEta) =>
+    arrival && turn.checkinDate && isMadrugada(e.time) && e.date === addDaysIso(turn.checkinDate, 1) ? turn.checkinDate : e.date;
+  if (night(a) !== night(b)) return false;
   if (a.time === b.time) return true;
+  // horário de relógio no trecho ⇒ exato; só a conta pura tem margem
+  if ([a, b].some((e) => quotesClockTime(e.quote) || timeAppearsInQuote(e.quote, e.time))) return false;
   const min = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
-  return !timeAppearsInQuote(a.quote, a.time) && Math.abs(min(a.time) - min(b.time)) <= COMPUTED_TIME_TOLERANCE_MIN;
+  const gap = Math.abs(min(a.time) - min(b.time));
+  // na mesma noite de entrada, 23:55 e 00:05 estão a 10 min
+  return (arrival ? Math.min(gap, 24 * 60 - gap) : gap) <= COMPUTED_TIME_TOLERANCE_MIN;
 }
 
 /** Prazo da segunda leitura: roda depois da resposta entregue, na mesma requisição. */
@@ -271,10 +281,10 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
     const evaluate = (p: OpsPolicyInput) => evaluateOpsSignals(p).filter((ev) => !input.only || input.only.includes(ev.action));
     let evaluations = evaluate(policyInput);
     // M7.5.65: a redação só levanta a dúvida (saída, ou horário que é uma conta); quem resolve é uma segunda leitura da IA
-    const doubts = [...new Set(evaluations.flatMap((ev) => signalInDoubt(ev) ?? []))].filter((k) => !input.confirmed?.includes(k));
+    const doubts = [...new Set(evaluations.flatMap((ev) => signalInDoubt(ev, d.guestEtas) ?? []))].filter((k) => !input.confirmed?.includes(k));
     if (doubts.length > 0) {
       const second = await (deps.reread ?? defaultReread)(input, state, now).catch(() => null);
-      const confirmed = doubts.filter((k) => signalConfirmed(k, d, second, { history, sinceMessageId: input.sinceMessageId ?? null }));
+      const confirmed = doubts.filter((k) => signalConfirmed(k, d, second, { history, sinceMessageId: input.sinceMessageId ?? null, checkinDate: state.reservation?.checkinDate ?? null }));
       if (confirmed.length > 0) evaluations = evaluate({ ...policyInput, confirmed: [...policyInput.confirmed!, ...confirmed] });
     }
     if (evaluations.length === 0) return { status: "no_signal" };
