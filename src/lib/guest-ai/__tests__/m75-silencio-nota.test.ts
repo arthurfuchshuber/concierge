@@ -1,18 +1,28 @@
 /**
- * Oráculo da M7.5.1 (GUEST-BOOKING-CONFIRMATION-SILENCE-01). O silêncio da nota escrita no ato da reserva não
- * depende do rótulo do modelo: o texto do turno concede (sem `?`, mídia ou marcador léxico); o modelo só pode impedir.
+ * M7.5.1 e M7.5.52 · momento da reserva. O código só confere FATOS (reserva recém-feita, pedido enviado, `?`, mídia,
+ * vetos do modelo); nenhuma palavra decide. Quem envia ou cala é a releitura da IA (casos do turno inteiro em
+ * `turn-generate.test.ts`). Textos anonimizados.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import type { HistoryResult } from "@/lib/guest-ai/history";
-import { bookingNoteOnlyText, bookingNoteSilence } from "@/lib/guest-ai/validation/booking-note";
+import {
+  BOOKING_MOMENT_RULE,
+  SILENCE_REREAD_SYSTEM,
+  buildSilenceRereadInput,
+  rereadSilence,
+  type SilenceRereadInput,
+} from "@/lib/guest-ai/turn/silence-reread.server";
+import { bookingMoment, canRereadBookingNote } from "@/lib/guest-ai/validation/booking-note";
 
 const reply = (over: Partial<ModelDecision> = {}): ModelDecision =>
   ({
     reply: "Boa noite! Que ótimo, estaremos esperando.",
     strategy: "answer",
     shouldReply: true,
-    intents: ["informational_query"],
+    intents: ["other"],
     formalChangeRequests: [],
     hospitalityMilestone: null,
     handoff: { needed: false, question: null, urgency: null },
@@ -23,123 +33,160 @@ const reply = (over: Partial<ModelDecision> = {}): ModelDecision =>
     ...over,
   }) as unknown as ModelDecision;
 
-const hist = (...guest: Array<string | { text: string; media: true }>): HistoryResult =>
+type Msg = string | { text: string; media: true };
+const hist = (...guest: Msg[]): HistoryResult & { status: "available" } =>
   ({
     status: "available",
     conversationId: "c",
     currentMessageId: "m" + guest.length,
     counts: {},
     entries: [
-      { ref: "hist:system:h1", messageId: "s1", speaker: "system", channel: "airbnb", at: "", text: "Reserva confirmada", media: null, delivery: "delivered", current: false },
+      {
+        ref: "hist:system:h1",
+        messageId: "s1",
+        speaker: "system",
+        channel: "airbnb",
+        at: "2026-12-26T12:00:00Z",
+        text: "Reserva confirmada?",
+        media: null,
+        delivery: "delivered",
+        current: false,
+      },
       ...guest.map((g, i) => ({
         ref: `hist:guest:h${i + 2}`,
         messageId: "m" + (i + 1),
         speaker: "guest",
         channel: "airbnb",
-        at: "",
+        at: "2026-12-26T12:01:00Z",
         text: typeof g === "string" ? g : g.text,
-        media: typeof g === "string" ? null : { kind: "image", durationMs: null, derivedText: { status: "missing" } },
+        media:
+          typeof g === "string"
+            ? null
+            : { kind: "image", durationMs: null, derivedText: { status: "missing" } },
         delivery: "delivered",
         current: i === guest.length - 1,
       })),
     ],
-  }) as unknown as HistoryResult;
+  }) as unknown as HistoryResult & { status: "available" };
 
-const run = (h: HistoryResult, over: Partial<ModelDecision> = {}, bookedMinutesAgo: number | null = 5) =>
-  bookingNoteSilence(reply(over), { bookedMinutesAgo, history: h, phase: "pre_stay" }).strategy;
+const NOTE = "Vamos passar o final de ano em família na cidade e precisamos de hospedagem";
 
-const P1 = "Boa noite! Chegamos na sexta, eu e minha esposa. Obrigado";
-
-describe("M7.5.1 · nota da reserva silencia sem depender do rótulo do modelo", () => {
-  it("sonda P1: modelo rotula informational_query ⇒ silêncio", () => {
-    expect(run(hist(P1))).toBe("silence");
+describe("momento da reserva: só fatos", () => {
+  const m = (over: Partial<Parameters<typeof bookingMoment>[0]> = {}) =>
+    bookingMoment({
+      phase: "pre_stay",
+      linked: true,
+      bookedMinutesAgo: 1,
+      inquiryKind: "none",
+      ...over,
+    });
+  it("reserva vinculada: 0 a 180 min, antes ou durante a estadia", () => {
+    for (const bookedMinutesAgo of [0, 1, 180]) expect(m({ bookedMinutesAgo })).toBe("reservada");
+    expect(m({ phase: "in_stay" })).toBe("reservada");
+    for (const bookedMinutesAgo of [
+      180.5,
+      600,
+      -1,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      null,
+      undefined,
+    ])
+      expect(m({ bookedMinutesAgo })).toBeNull();
+    for (const phase of ["post_stay", "inquiry", null] as never[]) expect(m({ phase })).toBeNull();
   });
-  it("sonda P1b: modelo sem intenções ⇒ silêncio", () => {
-    expect(run(hist(P1), { intents: [] })).toBe("silence");
+  it("sem reserva: pedido enviado ou evento ainda ausente; consulta nunca", () => {
+    const un = (inquiryKind: "inquiry" | "reservation_request" | "none") =>
+      m({ linked: false, phase: "inquiry", bookedMinutesAgo: null, inquiryKind });
+    expect(un("reservation_request")).toBe("pedido");
+    expect(un("none")).toBe("pedido");
+    expect(un("inquiry")).toBeNull();
+  });
+});
+
+describe("o que pode ir à releitura", () => {
+  it("nenhuma palavra barra nem concede", () => {
+    for (const t of [
+      NOTE,
+      "Obrigado!",
+      "Preciso de um berço",
+      "Quanto fica a diária",
+      "Vamos levar um cachorro",
+    ])
+      expect(canRereadBookingNote(reply(), hist(t))).toBe(true);
+    expect(readFileSync("src/lib/guest-ai/validation/booking-note.ts", "utf8")).not.toMatch(
+      /RegExp|\.match\(|\.test\(/,
+    );
+  });
+  it("qualquer ? ou mídia do turno (rajada inteira) impede; ? em mensagem nossa não conta", () => {
+    expect(canRereadBookingNote(reply(), hist(NOTE))).toBe(true);
+    expect(canRereadBookingNote(reply(), hist("Olá, tudo bem?", NOTE))).toBe(false);
+    expect(canRereadBookingNote(reply(), hist(NOTE, "Tem garagem?"))).toBe(false);
+    expect(canRereadBookingNote(reply(), hist({ text: NOTE, media: true }))).toBe(false);
   });
   it.each([
-    "Conseguimos, obrigada",
-    "Oi! Acabei de reservar, viemos para o casamento de uma amiga. Obrigada!",
-    "Boa tarde. Somos um casal tranquilo, vamos respeitar todas as regras da casa.",
-    "Reserva feita! Ansiosos pela viagem 😊",
-    "Olá, sou o Pedro. Vou com minha mãe e minha filha.",
-  ])("nota sem pedido ⇒ silêncio: %j", (t) => {
-    expect(run(hist(t))).toBe("silence");
-    expect(run(hist(t), { intents: ["acknowledgment"] })).toBe("silence");
-  });
-
-  it.each([
-    ["toalha extra", "Vou precisar de toalha extra"],
-    ["cachorro", "Vamos levar um cachorro pequeno"],
-    ["pet", "Temos um pet bem calmo"],
-    ["fechadura", "A fechadura não abriu"],
-    ["ajuda urgente", "Preciso de ajuda urgente"],
-    ["alterar reserva", "Quero alterar a reserva para domingo"],
-    ["obrigada mas ainda não entramos", "Obrigada, mas ainda não conseguimos entrar"],
-    ["pergunta sem ponto", "Gostaria de saber o horário do check-in"],
-    ["palavra de pergunta sem ponto", "Qual o endereço certinho"],
-    ["mais pessoas", "Vamos ser mais duas pessoas"],
-    ["chegar cedo", "Se der queremos chegar mais cedo"],
-    ["senha", "Me manda a senha da porta por favor"],
-    ["wi-fi", "Me passa o wifi"],
-    ["cobrança", "Fui cobrado duas vezes"],
-    ["visita", "Uma visita vai passar a tarde com a gente"],
-  ])("nunca silencia: %s", (_n, t) => {
-    expect(run(hist(t))).toBe("answer");
-    // nem quando o modelo erra o rótulo para nota
-    expect(run(hist(t), { intents: ["acknowledgment", "other"] })).toBe("answer");
-  });
-
-  it("mídia nunca silencia; pergunta com ? nunca silencia; rajada com pedido mantém a resposta", () => {
-    expect(run(hist({ text: P1, media: true }))).toBe("answer");
-    expect(run(hist("Obrigado! Tudo certo?"))).toBe("answer");
-    expect(run(hist(P1, "Ah, vamos levar um gato"))).toBe("answer");
-  });
-
-  it.each([
-    ["pedido", { intents: ["operational_request"] }],
     ["problema", { intents: ["problem_report"] }],
     ["emergência", { intents: ["emergency"] }],
     ["alteração", { intents: ["formal_change_request"], formalChangeRequests: ["guest_count"] }],
     ["encaminhamento", { handoff: { needed: true, question: "?", urgency: "normal" } }],
     ["compromisso", { commitments: ["x"] }],
     ["credencial", { credentialIntent: "would_deliver" }],
-  ])("o modelo ainda pode impedir o silêncio: %s", (_n, over) => {
-    expect(run(hist(P1), over as Partial<ModelDecision>)).toBe("answer");
+    ["contrato sem silêncio", { shouldReply: undefined }],
+  ])("nunca: %s", (_n, over) => {
+    expect(canRereadBookingNote(reply(over as unknown as Partial<ModelDecision>), hist(NOTE))).toBe(
+      false,
+    );
   });
+});
 
-  it("janela: 0 a 180 min elegível; fora, negativo, NaN, infinito ou ausente ⇒ responde", () => {
-    expect(run(hist(P1), {}, 0)).toBe("silence");
-    expect(run(hist(P1), {}, 180)).toBe("silence");
-    for (const m of [180.5, 181, 600, -1, Number.NaN, Number.POSITIVE_INFINITY, null]) expect(run(hist(P1), {}, m)).toBe("answer");
+describe("o que a IA recebe para julgar", () => {
+  const input = (over: Partial<SilenceRereadInput> = {}): SilenceRereadInput => ({
+    entries: hist(NOTE).entries,
+    draft: "A reserva está confirmada.",
+    phase: "pre_stay",
+    reservationLinked: true,
+    bookingMoment: "reservada",
+    now: new Date("2026-12-26T12:02:00Z"),
+    traceId: "t",
+    cost: TEST_COST,
+    remainingMs: () => 20_000,
+    signal: new AbortController().signal,
+    ...over,
   });
-
-  it("fase: só pre_stay; in_stay, post_stay, fase nula ou ausente ⇒ responde", () => {
-    const h = hist(P1);
-    expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 5, history: h, phase: "pre_stay" }).strategy).toBe("silence");
-    for (const phase of ["in_stay", "post_stay", "inquiry", null, undefined]) {
-      expect(bookingNoteSilence(reply(), { bookedMinutesAgo: 5, history: h, phase }).strategy).toBe("answer");
-    }
+  const payload = (i: SilenceRereadInput) => {
+    const u = buildSilenceRereadInput(i)!;
+    return JSON.parse(u.slice(u.indexOf("{")));
+  };
+  it("o fato do momento e a situação entram; conversa comum fica como era", () => {
+    expect(payload(input())).toMatchObject({
+      momento_da_reserva: true,
+      situacao: "hospede_com_reserva",
+    });
+    expect(payload(input({ reservationLinked: false, bookingMoment: "pedido" })).situacao).toBe(
+      "pedido_de_reserva",
+    );
+    expect(payload(input({ bookingMoment: null }))).not.toHaveProperty("momento_da_reserva");
   });
-
-  it.each([
-    "Quem vai nos receber",
-    "Por que precisamos enviar os documentos",
-    "Aonde devemos ir",
-    "Quanto fica a diária",
-    "De quem é o contato",
-    "Cadê o endereço",
-    "O que tem perto",
-  ])("pergunta sem ponto não silencia (com e sem ?): %j", (t) => {
-    expect(run(hist(t))).toBe("answer");
-    expect(run(hist(t + "?"))).toBe("answer");
-    expect(run(hist(t), { intents: ["acknowledgment"] })).toBe("answer");
-  });
-
-  it("peça pura", () => {
-    expect(bookingNoteOnlyText(P1)).toBe(true);
-    expect(bookingNoteOnlyText("Pode ficar tranquilo com as regras. Obrigado.")).toBe(true);
-    expect(bookingNoteOnlyText("Pode me mandar a localização")).toBe(false);
-    expect(bookingNoteOnlyText("")).toBe(false);
+  it("a regra do momento só acompanha o momento", async () => {
+    const seen: string[] = [];
+    const provider = {
+      id: "fake",
+      complete: async (r: { messages: Array<{ content: unknown }> }) => (
+        seen.push(JSON.stringify(r.messages[0]!.content)),
+        {
+          kind: "ok",
+          text: '{"decisao":"calar","motivo":"x"}',
+          finishReason: "stop",
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          requestId: "r",
+        }
+      ),
+    } as never;
+    expect((await rereadSilence(input(), { provider })).verdict).toBe("silence");
+    await rereadSilence(input({ bookingMoment: null }), { provider });
+    expect(seen[0]).toContain("MOMENTO DA RESERVA");
+    expect(seen[1]).not.toContain("MOMENTO DA RESERVA");
+    expect(BOOKING_MOMENT_RULE).toContain("com ou sem ponto de interrogação");
+    expect(SILENCE_REREAD_SYSTEM).toContain("Na dúvida real, ENVIAR");
   });
 });

@@ -42,7 +42,7 @@ import { fetchConversationHistory, fetchLinkedStayHistory } from "@/lib/guest-ai
 import { linkedStayReservationId } from "@/lib/guest-ai/reservation-relation";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
 import { decideSilence, rereadSilence } from "@/lib/guest-ai/turn/silence-reread.server";
-import { isBookingNoteTurn } from "@/lib/guest-ai/validation/booking-note";
+import { bookingMoment, canRereadBookingNote, type BookingMoment } from "@/lib/guest-ai/validation/booking-note";
 import { greetingDuringPending } from "@/lib/guest-ai/pending-interaction";
 import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-images.server";
 import { fetchGuestProfile } from "@/lib/guest-ai/data/guest-profile.server";
@@ -874,6 +874,7 @@ export async function generateGuestAiTurn(
     let historyMessages: number | null = null;
     let reservationLinked: boolean | null = null;
     let stayPhase: string | null = null;
+    let stayMoment: BookingMoment | null = null;
     let opsPhase: StayPhase | null = null;
     // M7.5.2: método de acesso e estadia do turno (pendência "cadastrar o código" antes da chegada)
     let opsAccess: AccessSetupRunInput["access"] = null;
@@ -1181,6 +1182,12 @@ export async function generateGuestAiTurn(
         reservationLinked = !!ctx.guest.stay;
         credentialCatalogOk = ctx.guest.credentialCatalog?.status === "ok";
         stayPhase = ctx.guest.phase;
+        stayMoment = bookingMoment({
+          phase: ctx.guest.phase,
+          linked: !!ctx.guest.stay,
+          bookedMinutesAgo: ctx.guest.stay?.bookedMinutesAgo,
+          inquiryKind: ctx.guest.inquiry ? (ctx.guest.inquiry.kind ?? "inquiry") : "none",
+        });
         opsPhase = ctx.guest.phase;
         teamContextUnavailable = ctx.guest.teamContextUnavailable === true;
         opsTimezone = ctx.guest.stay?.timezone ?? ctx.guest.property.timezone ?? null;
@@ -1421,30 +1428,41 @@ export async function generateGuestAiTurn(
       history as HistoryResult | null,
     );
     const silenceReply = (projected.text ?? "").trim();
+    // M7.5.52: no ato da reserva, os FATOS (reserva recém-feita ou pedido enviado) também dão o sinal; nenhuma palavra decide.
+    // Cortesia pura ("ok") num pedido segue a regra comum de silêncio, sem depender do aceite.
+    const moment = stayMoment as BookingMoment | null;
+    const noteMoment =
+      moment !== null && !(moment === "pedido" && silenceSignal) && returned.length === 0 && outcome.kind === "reply" && history !== null && canRereadBookingNote(outcome.decision, history as HistoryResult)
+        ? moment
+        : null;
+    const reread = () =>
+      rereadSilence(
+        {
+          entries: (history as HistoryResult & { status: "available" }).entries,
+          draft: silenceReply,
+          phase: (stayPhase ?? "unknown") as import("@/lib/guest-ai/types").StayPhase,
+          reservationLinked: reservationLinked === true,
+          bookingMoment: noteMoment,
+          now: new Date(now()),
+          traceId: claimed!.suggestionId,
+          cost: { origin: "guest_reply.ops_signals", turnId: claimed!.suggestionId },
+          remainingMs,
+          signal: controller.signal,
+        },
+        { provider: deps.provider, log: deps.log },
+      );
     const silenceDecision = await decideSilence({
-      signal: silenceSignal,
+      signal: silenceSignal || noteMoment !== null,
       hasReply: projected.outcomeKind === "reply" && silenceReply.length > 0,
       handoffOrDecision:
         projected.handoffNeeded ||
         ("decision" in outcome &&
           ((outcome.decision.formalChangeRequests ?? []).length > 0 || (outcome.kind === "reply" && !!outcome.decision.factCheck))),
-      reread: () =>
-        rereadSilence(
-          {
-            entries: (history as HistoryResult & { status: "available" }).entries,
-            draft: silenceReply,
-            phase: (stayPhase ?? "unknown") as import("@/lib/guest-ai/types").StayPhase,
-            reservationLinked: reservationLinked === true,
-            now: new Date(now()),
-            traceId: claimed!.suggestionId,
-            cost: { origin: "guest_reply.ops_signals", turnId: claimed!.suggestionId },
-            remainingMs,
-            signal: controller.signal,
-          },
-          { provider: deps.provider, log: deps.log },
-        ),
+      reread,
     });
-    const bareAck = silenceDecision.silence;
+    // pedido ainda sem reserva: a IA julgou que é só nota, mas quem cala é o canal, depois de ver o aceite (M7.5.22)
+    const requestNote = silenceDecision.silence && noteMoment === "pedido";
+    const bareAck = silenceDecision.silence && !requestNote;
     const silenceNote = silenceDecision.telemetry ? `silencio_releitura:${silenceDecision.telemetry.verdict}:${silenceDecision.telemetry.reason}` : null;
     // bloqueio do gerador (orçamento do turno, substituída, prazo) ⇒ código fechado em vez do técnico genérico
     const outcomeCode =
@@ -1686,8 +1704,7 @@ export async function generateGuestAiTurn(
               : [],
           factCheck: outcome.kind === "reply" && outcome.decision.factCheck ? { ...outcome.decision.factCheck, options: [...outcome.decision.factCheck.options] } : null,
           bareAckWithoutQuestion: bareAck,
-          bookingNote:
-            outcome.kind === "reply" && reservationLinked === false && history !== null && isBookingNoteTurn(outcome.decision, history as HistoryResult),
+          bookingNote: requestNote,
           problemReported: projected.intents.some((i) => i === "problem_report" || i === "emergency"),
           problemTransfer: problemTransferOf(outcome, projected.handoffNeeded),
           pendingReplyAnswered: (outcome.kind === "reply" && !projected.handoffNeeded && outcome.pendingReplyAnswered) || null,

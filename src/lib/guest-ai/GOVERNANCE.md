@@ -58,8 +58,10 @@ fingir que já vale.
 1. **Silêncio em confirmação.** Turno só de cortesia/confirmação ("ok", "obrigado", emoji, afirmação sem pergunta)
    sem pergunta nossa pendente ⇒ silêncio decidido em código (`ack-silence.ts`), mesmo que o modelo escreva.
    Encaminhamento e alteração formal nunca são calados.
-2. **Nota no ato da reserva.** Em `pre_stay`, nas 3 primeiras horas da reserva, mensagem sem nenhum `?` e sem mídia
-   cuja decisão é só reconhecimento ⇒ silêncio (`validation/booking-note.ts`). Qualquer `?` é pergunta.
+2. **Nota no ato da reserva.** Nas 3 primeiras horas da reserva, ou com o pedido enviado, a resposta a mensagem sem
+   `?` e sem mídia é relida pela IA (`validation/booking-note.ts` só confere os fatos; `turn/silence-reread.server.ts`
+   decide): saudação, apresentação, agradecimento ou contexto da viagem ⇒ silêncio; pergunta ou pedido ⇒ responde.
+   Nenhuma palavra decide, qualquer `?` é pergunta e falha na releitura envia a resposta.
 3. **Rajadas.** O disparo espera o respiro (`AIRBNB_BURST_QUIET_MS` 4 s no Airbnb; `TURN_BURST_QUIET_MS` 6 s na
    geração). Se o hóspede já mandou outra mensagem, a intermediária não gera resposta; a geração da mais nova
    responde AO CONJUNTO (mensagens seguidas formam um único turno). Mensagem nova antes da chamada ao modelo ⇒
