@@ -10,6 +10,7 @@ import {
   parseAirbnbStatementCsv,
   type StoredLine,
 } from "@/lib/channel-statement-file.server";
+import { listingTitle } from "@/lib/channex-entity-sync.server";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- cliente genérico do banco, como o ApiDb da API pública */
 export type StatementDb = {
@@ -113,41 +114,52 @@ export type PayoutNotice = {
  * Sem prova ou sem leitura fica nulo, e o aviso continua contando na casa e no proprietário.
  */
 async function noticeListingTitle(db: Pick<StatementDb, "from">, ownerId: string, code: string) {
+  // O cliente do banco devolve o erro sem lançar: com erro, para aqui, sem tentar a fonte seguinte.
+  const read = async (query: PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    return (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null | undefined;
+  };
   try {
-    const { data: reservation } = await db
-      .from("channel_statement_reservations")
-      .select("reservation_id")
-      .eq("account_owner_id", ownerId)
-      .eq("confirmation_code", code)
-      .maybeSingle();
-    if (!reservation?.reservation_id) return null;
-    const { data: proof } = await db
-      .from("channel_reservation_listing")
-      .select("listing_id")
-      .eq("reservation_id", reservation.reservation_id)
-      .maybeSingle();
-    if (!proof?.listing_id) return null;
-    const { data: used } = await db
-      .from("channel_statement")
-      .select("listing_title")
-      .eq("account_owner_id", ownerId)
-      .eq("channel", "airbnb")
-      .eq("source", "file")
-      .eq("listing_id", proof.listing_id)
-      .order("entry_date", { ascending: false })
-      .limit(1);
-    if (used?.[0]?.listing_title) return String(used[0].listing_title);
-    const { data: raw } = await db
-      .from("channex_raw_records")
-      .select("payload")
-      .eq("entity_type", "channel_listing")
-      .eq("channex_id", proof.listing_id)
-      .maybeSingle();
-    // O canal guarda "45 Fulano · Nome do anúncio"; o extrato mostra só o nome público.
+    const reservation = await read(
+      db
+        .from("channel_statement_reservations")
+        .select("reservation_id")
+        .eq("account_owner_id", ownerId)
+        .eq("confirmation_code", code)
+        .maybeSingle(),
+    );
+    if (!reservation?.["reservation_id"]) return null;
+    const proof = await read(
+      db
+        .from("channel_reservation_listing")
+        .select("listing_id")
+        .eq("reservation_id", reservation["reservation_id"])
+        .maybeSingle(),
+    );
+    if (!proof?.["listing_id"]) return null;
+    const used = await read(
+      db
+        .from("channel_statement")
+        .select("listing_title")
+        .eq("account_owner_id", ownerId)
+        .eq("channel", "airbnb")
+        .eq("source", "file")
+        .eq("listing_id", proof["listing_id"])
+        .order("entry_date", { ascending: false })
+        .limit(1),
+    );
+    if (used?.["listing_title"]) return String(used["listing_title"]);
+    const raw = await read(
+      db
+        .from("channex_raw_records")
+        .select("payload")
+        .eq("entity_type", "channel_listing")
+        .eq("channex_id", proof["listing_id"])
+        .maybeSingle(),
+    );
     return (
-      String(raw?.payload?.title ?? "")
-        .replace(/^.* · /, "")
-        .trim() || null
+      listingTitle((raw?.["payload"] as { title?: unknown } | null | undefined)?.title) || null
     );
   } catch (e) {
     console.warn(
