@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T14:57:03.331Z";
+export const GENERATED_AT = "2026-12-26T16:28:55.257Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1536,6 +1536,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "141d3c34f5bfff130ca00ae1fee68a94"
   },
   {
+    "doc_key": "rule:canReleaseTakeover",
+    "kind": "rule",
+    "title": "Regra — canReleaseTakeover",
+    "content": "Decisão PURA (M7.5.49): a fala da equipe no Airbnb pôs a conversa em \"Humano\" sem responsável, a pausa venceu e nada\nficou esperando. Volta à IA só com a última fala visível NÃO sendo do hóspede (essa é da varredura acima), sem decisão\npendente e, havendo ocorrência aberta, só se a equipe falou DEPOIS de ela abrir (o caso já está com ela).",
+    "source_path": "src/lib/post-pause-sweep.server.ts",
+    "audience": [],
+    "content_hash": "12b46fee7fe3b1553217c17eccf5a62f"
+  },
+  {
     "doc_key": "rule:canUseGuide",
     "kind": "rule",
     "title": "Regra — canUseGuide",
@@ -2085,15 +2094,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "95f472ef363642154125a4ba1a8bc5aa"
   },
   {
-    "doc_key": "rule:COMMERCIAL_QUESTION",
-    "kind": "rule",
-    "title": "Regra — COMMERCIAL_QUESTION",
-    "content": "Pergunta comercial ou de disponibilidade (datas, vaga, valor, reserva, mínimo de noites): numa falha técnica NÃO\nrecebe o aviso de contingência (soa como SAC e não responde nada a quem quer reservar). Vai só para a equipe,\n(diretiva de 12/11/2026, caso Tais; urgência: ver `CONTINGENCY_URGENCY`).",
-    "source_path": "src/lib/guest-ai/slot.server.ts",
-    "audience": [],
-    "content_hash": "f918ce756ecc0fb0d708e312a8156050"
-  },
-  {
     "doc_key": "rule:COMMITMENT_AUTHORIZATION",
     "kind": "rule",
     "title": "Regra — COMMITMENT_AUTHORIZATION",
@@ -2211,6 +2211,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5b591c4e617211ab7586e8a4cbc697ab"
   },
   {
+    "doc_key": "rule:CONDUCT_BLOCKS",
+    "kind": "rule",
+    "title": "Regra — CONDUCT_BLOCKS",
+    "content": "CONDUÇÃO (M7.5.48): bloqueios que só leem o JEITO DE FALAR, por palavra. Pedem uma releitura e depois viram aviso no\nrastro: nunca calam a IA nem transferem. Lista FECHADA; o que não está aqui é autoridade ou fato e segue recusando\n(compromisso, calendário, reserva dada como confirmada, unidade, credencial, valor). `text_extension_repeated` e\n`text_late_arrival_relay` ficam fora: são regras do titular (GOVERNANCE.md 3.3 e 4.4).",
+    "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
+    "audience": [],
+    "content_hash": "e5cae255134a10941e49650df1e3ae6f"
+  },
+  {
     "doc_key": "rule:CONECTORAS",
     "kind": "rule",
     "title": "Regra — CONECTORAS",
@@ -2227,6 +2236,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/slot.server.ts",
     "audience": [],
     "content_hash": "2172b16dd19b7f3de4c16dfb323a3613"
+  },
+  {
+    "doc_key": "rule:contingencyReason",
+    "kind": "rule",
+    "title": "Regra — contingencyReason",
+    "content": "M7.5.42b (26/12/2026): motivo neutro e factual. Quem lê só precisa saber que a IA não respondeu e por quê; o assunto\nda pergunta a equipe lê na mensagem. Nenhuma palavra do hóspede classifica o assunto (a IA não declarou nenhum).",
+    "source_path": "src/lib/guest-ai/contingency.ts",
+    "audience": [],
+    "content_hash": "c70a2de2bc80025205b39c9cb29ca625"
   },
   {
     "doc_key": "rule:ContractActions",
@@ -2704,6 +2722,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/property-timezone.ts",
     "audience": [],
     "content_hash": "c133080e51961339b4374115e172b6d8"
+  },
+  {
+    "doc_key": "rule:defaultNotify",
+    "kind": "rule",
+    "title": "Regra — defaultNotify",
+    "content": "Põe a conversa na fila da equipe pelo mesmo caminho da transferência do turno: um alerta por problema aberto, urgência\nnunca rebaixada, conversa assumida intocada. Só a ocorrência grave é urgente (M7.5.50); antes, toda abertura era.",
+    "source_path": "src/lib/guest-ai-incidents/detector.server.ts",
+    "audience": [],
+    "content_hash": "3972df3d1a89664981087dcd15cfcc35"
   },
   {
     "doc_key": "rule:defaultShowInCleaning",
@@ -5568,6 +5595,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b5f0e56ab482bfe5c95c60b5a6da048c"
   },
   {
+    "doc_key": "rule:NEEDS_PERSON",
+    "kind": "rule",
+    "title": "Regra — NEEDS_PERSON",
+    "content": "M7.5.50 (26/12/2026, titular): o problema é da IA até ficar constatado que a conversa não resolve.\n`risk` = risco a alguém; `proven` = a conversa mostra que falta uma pessoa; `not_yet` = ainda cabe orientação, nada abre.\nAusente ou inválido (`undefined`) = abre, com a urgência da gravidade: defeito técnico não esconde problema.",
+    "source_path": "src/lib/guest-ai-incidents/contracts.ts",
+    "audience": [],
+    "content_hash": "0dae5bbff10da93259ae63d67584efa9"
+  },
+  {
     "doc_key": "rule:NEW_INFO_AUD",
     "kind": "rule",
     "title": "Regra — NEW_INFO_AUD",
@@ -5881,6 +5917,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/assistant/AssistantPanel.tsx",
     "audience": [],
     "content_hash": "4d19f38c974bfc49a8cba94305612c3b"
+  },
+  {
+    "doc_key": "rule:openedMeanwhile",
+    "kind": "rule",
+    "title": "Regra — openedMeanwhile",
+    "content": "Surgiu, durante a leitura, um chamado que ela não viu? Duas leituras da mesma conversa em paralelo falam do mesmo problema:\na segunda não abre outro. Se era outro assunto, segue sem chamado e a próxima fala o abre. A grave só para diante de grave.",
+    "source_path": "src/lib/guest-ai-incidents/detector.server.ts",
+    "audience": [],
+    "content_hash": "ade97e65da08f19606bb565de50e1cf6"
   },
   {
     "doc_key": "rule:openFactConfirmation",
@@ -7377,6 +7422,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8239af3e48e5c170ac398b2a916ee438"
   },
   {
+    "doc_key": "rule:readStoredHashes",
+    "kind": "rule",
+    "title": "Regra — readStoredHashes",
+    "content": "`doc_key` → `content_hash` de TUDO que está gravado. Segue da última chave lida até a página vazia: não depende do\ntamanho que o banco aceita por resposta. Qualquer página com erro lança: base lida pela metade faria refazer trechos\niguais (custo) e esconderia os que precisam sair.",
+    "source_path": "src/lib/assistant/system-knowledge.server.ts",
+    "audience": [],
+    "content_hash": "fb0732bfd55032a77bf9f99deccbca4b"
+  },
+  {
     "doc_key": "rule:REARM_MIN_FILLED_STREAK",
     "kind": "rule",
     "title": "Regra — REARM_MIN_FILLED_STREAK",
@@ -7665,6 +7719,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9de0f4e2b725f93d34cfe7797d0257f3"
   },
   {
+    "doc_key": "rule:reindexSystemKnowledge",
+    "kind": "rule",
+    "title": "Regra — reindexSystemKnowledge",
+    "content": "`removalBlocked`: a lista do código veio vazia ou muito menor que a gravada, e os trechos sobrando ficaram onde\nestavam. Exclusão que falha no meio lança: nunca é apresentada como concluída, e a rodada seguinte termina.",
+    "source_path": "src/lib/assistant/system-knowledge.server.ts",
+    "audience": [],
+    "content_hash": "7d121623d9ce275fcdb57de3eaf40664"
+  },
+  {
     "doc_key": "rule:RelDayTime",
     "kind": "rule",
     "title": "Regra — RelDayTime",
@@ -7672,6 +7735,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/handoff/stay-view.tsx",
     "audience": [],
     "content_hash": "6b906756b2c5fc60a9cd120b4c562c27"
+  },
+  {
+    "doc_key": "rule:releaseExpiredTakeovers",
+    "kind": "rule",
+    "title": "Regra — releaseExpiredTakeovers",
+    "content": "Tira de \"Humano\" a conversa que ninguém está atendendo (M7.5.49, 26/12/2026). Antes, o estado só mudava quando o\nhóspede escrevia de novo. Não envia mensagem, não chama modelo e não fecha ocorrência. Leitura com falha ⇒ não mexe.\nO UPDATE só vale se a conversa continua como foi lida (estado, responsável, pausa e última mensagem).",
+    "source_path": "src/lib/post-pause-sweep.server.ts",
+    "audience": [],
+    "content_hash": "5efcf9d133ced7c776dc572cea9ab5fd"
   },
   {
     "doc_key": "rule:relinkAutoCheckout",
@@ -7780,6 +7852,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/owner-finance-authz.server.ts",
     "audience": [],
     "content_hash": "431af8017e185c6fee82a4a2beeba4e4"
+  },
+  {
+    "doc_key": "rule:REREAD_CHANGED_SITUATION",
+    "kind": "rule",
+    "title": "Regra — REREAD_CHANGED_SITUATION",
+    "content": "M7.5.48: recusas que mostram que a SITUAÇÃO mudou entre as duas leituras (equipe no comando, conversa, reserva, imóvel\nou lote que não são mais os mesmos). Só elas derrubam a reserva. Lista FECHADA: código novo nasce como falha da\nreleitura, porque a resposta reservada já passou em autoridade e fato e a barreira antes do envio confere de novo.",
+    "source_path": "src/lib/guest-ai/turn/generate.server.ts",
+    "audience": [],
+    "content_hash": "5a4094b425be2382da2e8cc737eb77f3"
   },
   {
     "doc_key": "rule:rereadAfterReplyFailure",
@@ -11409,7 +11490,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b77bbd35121c777222354ae357307200"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:11600",
+    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:13119",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa\nassumiu a conversa; `null` = não deu para ler isso ou as recusas da equipe.",
@@ -11421,10 +11502,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-incidents/detector.server.ts:0",
     "kind": "rule",
     "title": "Regra em detector.server.ts",
-    "content": "DETECTOR DE OCORRÊNCIA (15/11/2026): depois de cada fala do hóspede (ou da equipe, quando há chamado aberto), um\nmodelo barato lê a conversa CENTRAL (WhatsApp + plataforma + guia) e decide abrir, reabrir ou fechar o chamado.\nRoda em segundo plano: nunca atrasa nem derruba a resposta. Texto passa pela varredura de segredos antes do modelo.\nAbrir um chamado também encaminha a conversa à equipe (status `needs_human`, urgência alta) e envia o push.",
+    "content": "DETECTOR DE OCORRÊNCIA (15/11/2026): depois de cada fala do hóspede (ou da equipe, quando há chamado aberto), um\nmodelo barato lê a conversa CENTRAL (WhatsApp + plataforma + guia) e decide abrir, reabrir ou fechar o chamado.\nRoda em segundo plano: nunca atrasa nem derruba a resposta. Texto passa pela varredura de segredos antes do modelo.\nAbrir um chamado também encaminha a conversa à equipe (status `needs_human`; urgência alta só na grave) e envia o push.\nM7.5.50: só abre com o problema constatado; enquanto cabe orientação, quem resolve é a IA na conversa.",
     "source_path": "src/lib/guest-ai-incidents/detector.server.ts",
     "audience": [],
-    "content_hash": "42be9d73a66281e3f253e07a531d83ae"
+    "content_hash": "9601fc499ae1dff921da93cebf78e5b3"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-incidents/pending-reply.server.ts:0",
@@ -11551,6 +11632,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-ops-apply.server.ts",
     "audience": [],
     "content_hash": "c302d419c1959ec7e349a91559cd8627"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai-version.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guest-ai-version.server.ts",
+    "content": "M8 (26/12/2026): dicionário das versões da IA do hóspede. O turno leva só o código (`turn/version-mark.ts`); aqui fica,\numa vez por código e geração, o que ele significa. Fora de `guest-ai/`, que não escreve em tabela.",
+    "source_path": "src/lib/guest-ai-version.server.ts",
+    "audience": [],
+    "content_hash": "3007598a4b26b31cddf4df3741b69dc6"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ack-silence.ts:0",
@@ -12759,7 +12849,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1ffdb550cccd9d75cb95475089e1c0c4"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:17104",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:17280",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,\nlinks, ids de imóvel nem texto). `null` = não chegou à etapa.",
@@ -12768,7 +12858,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fa015ca507821f1d2125d1322825c93"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:20902",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21234",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Resposta barrada pelos validadores (17/11/2026, auditoria): texto que o modelo escreveu e os bloqueios, para\na auditoria ver POR QUE foi barrada. Só existe quando o guard de saída diz que o texto é seguro (sem\ncredencial); caso contrário fica `null`.",
@@ -12777,7 +12867,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c60fcb7d9af5cbe0e121a64ddf078d60"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21277",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21609",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash\ntruncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.",
@@ -12786,7 +12876,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "001afc4d22531e50c676fbd8fb893904"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:23085",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22049",
+    "kind": "rule",
+    "title": "Regra em turn-chain.ts",
+    "content": "M7.5.48: a recusa é só de condução (jeito de falar) e esta é a resposta que ela segurou, já validada por inteiro\nem autoridade e fato, com as ações e marcos DELA. O turno a entrega se a releitura não der outra. Só em memória.",
+    "source_path": "src/lib/guest-ai/turn-chain.ts",
+    "audience": [],
+    "content_hash": "a4d4892eb9f8bc997dd05199ffa2915e"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:23724",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade\n(imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha\n⇒ nada autorizado (não recusa o turno: só impede promessas).",
@@ -12795,7 +12894,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9bef0357039b4d1a134e33ef6ce4acc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:23708",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24347",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Memória do hóspede recorrente — perfil canônico (só leitura). Enriquecimento: falha ou ausência ⇒\n`indisponivel` no prompt, nunca recusa o turno. Cancelamento externo continua encerrando o turno.",
@@ -12804,7 +12903,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "642fd8eac8b7c3de7c0c007c88868a35"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24230",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24869",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Pilar 1 (06/11/2026) — eventos da Home do guia para a cidade do imóvel (só leitura). Enriquecimento:\nfalha ⇒ bloco `indisponivel` (a IA admite não saber), nunca recusa o turno.",
@@ -12813,7 +12912,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:76444",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:78843",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -12867,7 +12966,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10104",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10193",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -12876,7 +12975,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10598",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10687",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -12885,7 +12984,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11238",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11327",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -12894,7 +12993,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11544",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11633",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -12903,7 +13002,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11833",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11922",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
@@ -12912,7 +13011,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12206",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12295",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -13000,6 +13099,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/stage-timing-note.ts",
     "audience": [],
     "content_hash": "42facb57a61c65c6ad239fcd7dd118ee"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/version-mark.ts:0",
+    "kind": "rule",
+    "title": "Regra em version-mark.ts",
+    "content": "M8 (26/12/2026): VERSÃO da IA em cada turno. A régua de homologação conta casos por versão, e o turno não guardava\nqual roteiro, contrato, modelo e chaves o produziram (`SYSTEM_PROMPT_VERSION` não acompanha toda mudança do texto).\nCada turno leva um código curto no rastro da geração; o que o código significa fica UMA vez em `ai_system_events`\n(`guest-ai-version.server.ts`). Aqui só há leitura de constantes e de chaves: nenhum dado de conversa, nenhum segredo.",
+    "source_path": "src/lib/guest-ai/turn/version-mark.ts",
+    "audience": [],
+    "content_hash": "4a31c36f1fe786b8800929de4ac41591"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/types.ts:11572",
@@ -13495,6 +13603,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/handoff-stay.ts",
     "audience": [],
     "content_hash": "e2000eeb6cae1531cc3302f8fc14ddc3"
+  },
+  {
+    "doc_key": "rule:src/lib/handoff-unanswered-count.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em handoff-unanswered-count.server.ts",
+    "content": "PEDIDO À EQUIPE SEM RETORNO (M7.5.27, etapa 2, 26/12/2026): só CONTA, não avisa ninguém.\n\nO vigia considera respondida a conversa cuja última fala é da IA, mesmo quando ela só disse que a equipe retornaria.\nAqui, com os mesmos prazos do vigia (`planWatchdog`), fica um evento por encaminhamento e por prazo vencido, para o\ntitular saber quantos avisos a etapa 3 criaria. Sem push, sem mudar a conversa, sem fala ao hóspede.\n\nA prova é o turno da própria última fala: a última mensagem visível é da IA, o turno da mensagem do hóspede que ela\nrespondeu pediu a equipe e nenhuma decisão humana foi tomada depois dele. Isso prova o pedido, não o que a IA prometeu\nao hóspede. Sem turno, conta à parte (`turn_missing`); vale o primeiro registro, mesmo que o turno apareça depois.\nLeitura com falha não conta: só vai ao log. O evento guarda ids e situações, nunca texto. Nunca lança.",
+    "source_path": "src/lib/handoff-unanswered-count.server.ts",
+    "audience": [],
+    "content_hash": "8986ead3ef691b1e10e92a0f719e45ee"
   },
   {
     "doc_key": "rule:src/lib/host-milestone/host-milestone.server.ts:0",

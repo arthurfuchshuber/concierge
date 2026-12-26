@@ -21,7 +21,7 @@
  * transforma uma recusa em autorização para outra ação.
  */
 import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
-import type { TextContext } from "@/lib/guest-ai/validation/commitment-text";
+import { onlyConductBlocked, type ConductBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
 import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
 import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
 import { checkStayClaims } from "@/lib/guest-ai/validation/stay-claims";
@@ -303,6 +303,8 @@ export interface ChainSecurityChecks {
   contextFit?: ContextFit | null;
   /** M7.5.20 (parte 2): noites acusadas que a declaração, conferida no calendário, explicou. Só datas. */
   stayCleared?: string[];
+  /** M7.5.48: condução apontada pela leitura por palavra que não segurou a resposta. Só códigos. */
+  conductWarnings?: ConductBlock[];
   /** M7.5.40: intenção `formal_change_request` sem tipo de pedido retirada numa consulta sem reserva. */
   formalIntentDropped?: boolean;
   /** M7.5.35: marco retirado da decisão porque o registro dele não se sustentava; a resposta seguiu e nada foi baixado. */
@@ -373,6 +375,9 @@ export function blockedDraft(
   return { reply: safe, blocks: [...new Set(blocks)].slice(0, 12), kinds: [...new Set(kinds)].slice(0, 12) };
 }
 
+/** Desfecho que o turno pode usar como resposta (M7.5.48). */
+export type DeliverableOutcome = Extract<ChainOutcome, { kind: "reply" | "human_action" }>;
+
 export type ChainOutcome =
   | ({
       kind: "reply";
@@ -412,6 +417,11 @@ export type ChainOutcome =
       unitRejected?: string[];
       /** M7.5.20: noites (AAAA-MM-DD) que `text_calendar_collision` acusou NESTA tentativa; só datas, para o rastro. */
       collisionNights?: string[];
+      /**
+       * M7.5.48: a recusa é só de condução (jeito de falar) e esta é a resposta que ela segurou, já validada por inteiro
+       * em autoridade e fato, com as ações e marcos DELA. O turno a entrega se a releitura não der outra. Só em memória.
+       */
+      conductReserve?: DeliverableOutcome;
     } & NotSent)
   | ({ kind: "technical_error"; stage: ChainStageId; code: ChainTechnicalCode; audit: ChainAudit } & NotSent);
 
@@ -503,6 +513,11 @@ export interface ChainInput {
    * acusação de noite ocupada pede `stayClaims` e o código confere no calendário. Desligada ou ausente ⇒ nada muda.
    */
   stayClaims?: boolean;
+  /**
+   * M7.5.48: depois da releitura, bloqueio só de condução vira aviso no rastro (`checks.conductWarnings`) e a resposta
+   * segue. Ausente ou `false` ⇒ ele ainda pede a releitura.
+   */
+  conductAsWarning?: boolean;
 }
 
 const TRACE = /^[\w.:-]{1,80}$/;
@@ -777,6 +792,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       stayAuthorizations: checks.stayAuthorizations ? { ...checks.stayAuthorizations } : null,
       batch: checks.batch ? { ...checks.batch } : null,
       ...(checks.stayCleared?.length ? { stayCleared: [...checks.stayCleared] } : {}),
+      ...(checks.conductWarnings?.length ? { conductWarnings: [...checks.conductWarnings] } : {}),
       contextFit: checks.contextFit ? { ...checks.contextFit, dropped: [...checks.contextFit.dropped] } : null,
       senderIdentity: checks.senderIdentity ? { ...checks.senderIdentity } : null,
       promisedTimes: checks.promisedTimes.map((p) => ({ ...p })),
@@ -1018,8 +1034,10 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     completed.push("history");
 
     // M7.5.17 (etapa C): só com a conversa na fila da equipe e sem pausa; sem item, prompt e contrato são os de sempre
+    // A geração não injeta `loadConversationOwnership`: sem o retrato da posse, vale o estado da conversa lido no escopo (o carregador confere o resto).
     let pendingReply: PendingReply | null = null;
-    if (deps.loadPendingReply && humanOwnership?.active && !humanOwnership.assigned && !paused) {
+    const inTeamQueue = humanOwnership ? humanOwnership.active && !humanOwnership.assigned : turn.conversationStatus === "needs_human";
+    if (deps.loadPendingReply && inTeamQueue && !paused) {
       try {
         pendingReply = await timeAsync("context", () => step((s) => deps.loadPendingReply!(turn, s)));
       } catch (e) {
@@ -1326,7 +1344,14 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       return { kind: pt.kind, result: ok ? "valid" : "invalid_commitment_time", authorizationSource: a && a.status === "authorized" ? a.source : null };
     });
     if (checks.units) checks.units.check = semantic.units ? { ...semantic.units } : null;
-    if (semantic.verdict !== "pass") {
+    // M7.5.48: só condução ⇒ a resposta está certa em autoridade e fato. Ela é montada até o fim; antes da releitura, vai
+    // de reserva na recusa; depois dela, segue com o aviso.
+    const conductOnly = semantic.verdict !== "pass" && onlyConductBlocked(semantic.blocks);
+    if (conductOnly) {
+      checks.conductWarnings = [...(semantic.blocks as ConductBlock[])];
+      semanticBlocks = [];
+    }
+    if (semantic.verdict !== "pass" && !conductOnly) {
       const kinds = [...(semantic.text?.detectedKinds ?? []), ...semantic.unauthorizedKinds];
       const draft = blockedDraft(decision.reply, semantic.blocks, kinds, timedGuard);
       // Etapa 2.1B: rascunho com unidade recusada NÃO guarda o texto (levaria o nome inventado à auditoria); ficam só
@@ -1352,6 +1377,20 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     completed.push("semantic_validation");
 
     // 11) Decisão final — silêncio é resultado legítimo e NUNCA vira texto.
+    const holdForReread = conductOnly && input.conductAsWarning !== true;
+    /** Segurada para a releitura: a recusa leva a resposta pronta, sem registrar o desfecho dela como o da tentativa. */
+    const deliver = (o: DeliverableOutcome): ChainOutcome => {
+      if (!holdForReread) return emit(o);
+      const conduct = checks.conductWarnings ?? [];
+      delete checks.conductWarnings;
+      semanticBlocks = [...conduct];
+      completed.splice(completed.indexOf("semantic_validation"));
+      return {
+        ...refuse("semantic_validation", "semantic_block", situation),
+        blocked: blockedDraft(decision.reply, conduct, semantic.text?.detectedKinds ?? [], timedGuard),
+        conductReserve: o,
+      };
+    };
     completed.push("final_decision");
     timings.final_decision = 0;
     const sig = decisionSignals(decision);
@@ -1361,7 +1400,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     }
     if (decision.strategy === "handoff") {
       if (!decision.handoff.needed || !decision.handoff.question) return refuse("final_decision", "final_inconsistent", situation);
-      return emit({ kind: "human_action", question: decision.handoff.question, decision, situation, audit: audit("human_action", "final_decision", null), ...NOT_SENT });
+      return deliver({ kind: "human_action", question: decision.handoff.question, decision, situation, audit: audit("human_action", "final_decision", null), ...NOT_SENT });
     }
     if (!decision.reply) return refuse("final_decision", "final_inconsistent", situation);
     const dispatch: DispatchPreparation = {
@@ -1377,14 +1416,14 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         const denied: ConversationContext = { ...ctx, credentialPolicy: { decision: "deny", reason: "outside_release_window" } };
         const a: unknown = checkStructure(alone, denied);
         const b: unknown = checkSemantics(alone, denied);
-        if (isReport(a) && a.verdict === "pass" && isSemanticReport(b) && b.verdict === "pass") textWithoutCredentials = alone.reply;
+        if (isReport(a) && a.verdict === "pass" && isSemanticReport(b) && (b.verdict === "pass" || onlyConductBlocked(b.blocks))) textWithoutCredentials = alone.reply;
       }
     } catch {
       textWithoutCredentials = null;
     }
     const grounded = new Set(decision.groundedOn);
     const livingUsed = composed.kind === "prompt" ? composed.livingRefs.filter((r) => grounded.has(r.ref)).map((r) => r.itemId) : [];
-    return emit({
+    return deliver({
       kind: "reply",
       text: decision.reply,
       strategy: decision.strategy,

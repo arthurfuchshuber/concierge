@@ -9,6 +9,7 @@ const S = "src/lib/guest-ai/slot.server.ts";
 const D = "src/lib/guest-ai/orchestrator/decision.ts";
 const A = "src/lib/channex-messages.server.ts";
 const G = "src/lib/guide-turn.server.ts";
+const R = "src/lib/guest-turn-records.server.ts";
 const H = "src/lib/handoff-alert.ts";
 const Y = "src/lib/guest-ai/system-prompt.ts";
 const MUTANTS = [
@@ -81,7 +82,13 @@ const MUTANTS = [
   ["C-25 gravação sem o motivo", P, '      .eq("handoff_reason", now.reason)\n', ""],
   ["C-26 gravação sem a urgência", P, '      .eq("handoff_urgency", "normal")\n', ""],
   ["C-27 basta uma atendida", C, "pendingEntries?.every(", "pendingEntries?.some("],
-  ["C-28 consulta com a conversa assumida", C, " && !humanOwnership.assigned && !paused", ""],
+  [
+    "C-28 consulta com a conversa assumida",
+    C,
+    "humanOwnership.active && !humanOwnership.assigned",
+    "humanOwnership.active",
+  ],
+  ["C-28b consulta com a IA pausada", C, "inTeamQueue && !paused", "inTeamQueue"],
   [
     "C-29 mensagem fora do histórico ignorada",
     C,
@@ -107,27 +114,44 @@ const MUTANTS = [
     'k !== "answeredPending"',
   ],
   ["C-33 seção sem ids", Y, "options.pendingReplyRefs?.length ?", "options.pendingReplyRefs ?"],
-  ["C-34 Airbnb baixa sem entrega", A, "delivered.ok && ai?.pendingReply", "ai?.pendingReply"],
+  [
+    "C-34 Airbnb baixa sem entrega",
+    A,
+    "delivered.ok && !handoffTriggered) await records.close",
+    "!handoffTriggered) await records.close",
+  ],
   [
     "C-35 Airbnb baixa com encaminhamento",
     A,
-    "ai?.pendingReply && !handoffTriggered",
-    "ai?.pendingReply",
+    "delivered.ok && !handoffTriggered) await records.close",
+    "delivered.ok) await records.close",
   ],
   [
-    "C-36 Airbnb registra qualquer encaminhamento",
+    "C-36 Airbnb registra com estado desconhecido",
     A,
-    "if (ai?.replyFailed && !unknownState)",
-    "if (ai)",
+    "replyPending: !unknownState",
+    "replyPending: true",
+  ],
+  ["C-37 guia baixa com encaminhamento", G, "if (!handoff && turn.trigger)", "if (turn.trigger)"],
+  [
+    "C-38 registra qualquer encaminhamento",
+    R,
+    "ai?.replyFailed && applies.replyPending",
+    "applies.replyPending",
+  ],
+  ["C-39 canal não recebe o estado anterior", H, ", previous: prev };", " };"],
+  [
+    "C-43 sem o retrato da posse, nunca consulta (defeito visto em produção)",
+    C,
+    'turn.conversationStatus === "needs_human";\n    if (deps.loadPendingReply',
+    "false;\n    if (deps.loadPendingReply",
   ],
   [
-    "C-37 guia baixa com encaminhamento",
-    G,
-    "ai?.pendingReply && !handoff && turn.trigger",
-    "ai?.pendingReply && turn.trigger",
+    "C-44 sem o retrato da posse, consulta sempre",
+    C,
+    'turn.conversationStatus === "needs_human";\n    if (deps.loadPendingReply',
+    "true;\n    if (deps.loadPendingReply",
   ],
-  ["C-38 guia registra qualquer encaminhamento", G, "if (ai?.replyFailed) {", "if (ai) {"],
-  ["C-39 canal não recebe o estado anterior", H, ", previous: prev };", " };"],
   ["C-40 falha não marcada", S, ", replyFailed: true });", " });"],
 ];
 let survived = 0;
@@ -145,7 +169,7 @@ for (const [name, file, from, to] of MUTANTS.filter(
     orig.replace(from, () => to),
   );
   try {
-    const r = spawnSync("npx", ["vitest", "run", "m7517-resposta"], {
+    const r = spawnSync("npx", ["vitest", "run", "m7517-resposta", "m71-ops02-paridade"], {
       encoding: "utf8",
       timeout: 120000,
     });
