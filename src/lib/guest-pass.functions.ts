@@ -9,7 +9,7 @@ const Input = z.object({
 
 /**
  * Emite o passe de identificação do hóspede para um guia publicado.
- * Guias com calendário do Airbnb exigem um código de reserva válido.
+ * Todo guia exige o código de uma reserva ativa; o passe leva o código para a reserva ser relida no uso.
  */
 export const issueGuestPass = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => Input.parse(i))
@@ -28,21 +28,15 @@ export const issueGuestPass = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!prop) throw new Error("Este guia não está disponível.");
 
-    let verified = false;
     const { propertyHasReservationFeed } = await import("@/lib/guest-access.server");
     if (!(await propertyHasReservationFeed(prop.id as string))) {
       throw new Error("Este guia ainda não está liberado. Fale com o anfitrião.");
     }
-    {
-      const code = (data.reservationCode ?? "").trim();
-      if (!code) throw new Error("Informe o código da reserva para continuar.");
-      const { lookupReservationByCode } = await import("@/lib/guest-access.server");
-      const res = await lookupReservationByCode(data.slug, prop.id, code);
-      if (!res.ok && res.reason !== "no_reservations") {
-        throw new Error("O código da reserva não confere. Confira o código e tente de novo.");
-      }
-      verified = res.ok;
-    }
+    const code = (data.reservationCode ?? "").trim().toUpperCase();
+    if (!code) throw new Error("Informe o código da reserva para continuar.");
+    const { lookupReservationByCode } = await import("@/lib/guest-access.server");
+    const res = await lookupReservationByCode(data.slug, prop.id, code);
+    if (!res.ok) throw new Error("O código da reserva não confere. Confira o código e tente de novo.");
     const { signGuestPass } = await import("@/lib/guest-pass.server");
-    return { pass: signGuestPass(`guide:${prop.id}`, data.guestName, 30, verified) };
+    return { pass: signGuestPass(`guide:${prop.id}`, data.guestName, 30, true, code) };
   });

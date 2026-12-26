@@ -53,13 +53,13 @@ export const Route = createFileRoute("/api/public/guide-transcribe")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: prop } = await supabaseAdmin
           .from("properties")
-          .select("id, access_mode, pin_code, require_access_gate")
+          .select("id, access_mode, pin_code")
           .eq("slug", body.slug)
           .eq("published", true)
           .maybeSingle();
         // ANTI-ENUMERAÇÃO (Fase 47): inexistente e bloqueado respondem igual.
         if (!prop) return guideAccessDeniedResponse();
-        if (prop.require_access_gate) {
+        {
           const { getCookie } = await import("@tanstack/react-start/server");
           const { hasGuideIdentification, guideIdentificationCookie } = await import("@/lib/guide-identification.server");
           if (!(await hasGuideIdentification(supabaseAdmin, prop.id, body.slug, getCookie(guideIdentificationCookie(prop.id))))) return guideAccessDeniedResponse();
