@@ -13,7 +13,6 @@
  * Nunca devolve texto de erro do provedor: só códigos fechados (`TurnGeneratorStop`).
  */
 import type { ComposedPrompt } from "@/lib/guest-ai/orchestrator/contracts";
-import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import {
   llmMessageText,
   type LlmContentPart,
@@ -21,8 +20,10 @@ import {
   type LlmMessage,
   type LlmToolSpec,
   type LlmUsage,
+  type ModelFallback,
   type ReasoningEffort,
 } from "@/lib/guest-ai/llm/contracts";
+import { MODEL_REFUSED } from "@/lib/ai-core/catalog";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import type { CircuitBreaker } from "@/lib/ai-core/router/breaker";
@@ -99,6 +100,8 @@ export interface TurnGeneratorTelemetry {
   readonly toolFailures?: number;
   /** Corrida protegida: o Reserva chegou a disparar em paralelo neste turno. */
   readonly hedged?: boolean;
+  /** Chamadas em que o modelo pedido não respondeu e outro assumiu. */
+  readonly fallbacks?: readonly ModelFallback[];
 }
 
 /** Foto do hóspede já preparada (Data URL) pela camada de dados, com o id citável do histórico. */
@@ -442,10 +445,14 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
       let cost = 0;
       let lastModel: string | undefined;
       let hedged = false;
+      const fallbacks: ModelFallback[] = [];
+      /** Recusado pelo provedor uma vez, o modelo não é tentado de novo nas rodadas seguintes deste turno. */
+      const modelNow = () => fallbacks.find((f) => MODEL_REFUSED.has(f.code))?.to ?? deps.modelId;
       const account = (r: Awaited<ReturnType<typeof generateGuestLlm>>) => {
         const u = r.telemetry.usage;
         calls += r.telemetry.attempts;
         lastModel = r.telemetry.model;
+        if (r.telemetry.fallback) fallbacks.push(r.telemetry.fallback);
         if (u.source !== "none") {
           usage = {
             inputTokens: usage.inputTokens + u.inputTokens,
@@ -471,6 +478,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           latencyMs: Math.max(0, Math.round(now() - t0)),
           error,
           hedged,
+          ...(fallbacks.length ? { fallbacks } : {}),
         });
       };
       type GatewayResult = Awaited<ReturnType<typeof generateGuestLlm>>;
@@ -491,9 +499,10 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           },
           { provider: deps.provider, log: deps.log, ...(deps.breaker ? { breaker: deps.breaker } : {}) },
         );
-      // Flash como titular (10/11/2026): já responde em ~2 s; corrida paralela ou segunda tentativa só somaria custo.
+      // Gemini como principal (3.8 desde 10/11/2026, Helium desde 26/12/2026): corrida paralela só somaria custo. No
+      // Helium, a volta ao 3.8 quando o provedor falha ou recusa o modelo é do gateway (`GUEST_AI_FALLBACK_MODELS`).
       const hedgeId =
-        deps.hedge === false || deps.modelId === GUEST_AI_RESERVE_MODEL ? null : guestFallbackModel(deps.modelId);
+        deps.hedge === false || spec!.vendor === "google" ? null : guestFallbackModel(deps.modelId);
       const hedgeSpec = hedgeId ? modelSpec(hedgeId) : null;
       /** Uma chamada com corrida protegida: Titular; se demorar, Reserva em paralelo; vale a 1ª resposta válida. */
       const call = async (messages: LlmMessage[], toolChoice: "auto" | "none" | null, inBound: number): Promise<GatewayResult> => {
@@ -515,7 +524,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
           return r2.ok ? r2 : failed;
         };
         if (!hedgeFits) {
-          const r = await single(deps.modelId, messages, toolChoice, signal);
+          const r = await single(modelNow(), messages, toolChoice, signal);
           account(r);
           return fallbackAfterFailure(r);
         }
@@ -530,7 +539,7 @@ export function createTurnGenerator(deps: TurnGeneratorDeps): TurnGenerator {
         const run = (who: Run["who"], model: string): Promise<Run> =>
           single(model, messages, toolChoice, ctrls[who].signal).then((r) => ({ who, r, ctrl: ctrls[who] }));
         try {
-          const pA = run("primary", deps.modelId);
+          const pA = run("primary", modelNow());
           const waited = await Promise.race([
             pA,
             new Promise<null>((resolve) => {

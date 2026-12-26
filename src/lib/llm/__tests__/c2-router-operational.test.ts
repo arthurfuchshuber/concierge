@@ -75,7 +75,7 @@ type Ev = { kind: string; [k: string]: unknown };
 
 async function run(
   steps: Step[],
-  opts: { strong?: boolean; budget?: () => number | null; breaker?: CircuitBreaker; maxSteps?: number; message?: string } = {},
+  opts: { strong?: boolean; budget?: () => number | null; breaker?: CircuitBreaker; maxSteps?: number; message?: string; primaryModel?: string } = {},
 ) {
   const o = await import("@/lib/assistant/orchestration");
   const { runAgent } = await import("@/lib/llm/gateway.server");
@@ -102,6 +102,7 @@ async function run(
       partialInstructions: "",
     },
     router: {
+      ...(opts.primaryModel ? { primaryModel: opts.primaryModel } : {}),
       category: "analitica",
       strong: opts.strong ?? false,
       contextTokens: 1000,
@@ -308,5 +309,44 @@ describe("C.2 · circuito e reserva por chamada", () => {
       await run([{ kind: "status", status: 400 }], { breaker }).catch(() => null);
     }
     expect(breaker.state("google")).toBe("closed");
+  });
+});
+
+describe("Helium como principal do Painel (26/12/2026)", () => {
+  const HELIUM = "google/gemini-helium";
+  const models = () => sent.map((x) => x.body["model"]);
+
+  it.each([400, 404, 422])("recusado (%s) depois de uma consulta: segue no 3.8, sem repetir ferramenta, e fica no rastro", async (status) => {
+    const { r, log, calls, breaker } = await run(
+      [{ kind: "tools", calls: [{ name: "agenda" }] }, { kind: "status", status }, { kind: "tools", calls: [{ name: "reservas_do_imovel" }] }, { kind: "text", text: "ok" }],
+      { primaryModel: HELIUM },
+    );
+    expect(models()).toEqual([HELIUM, HELIUM, FLASH, FLASH]);
+    expect(log).toEqual(["agenda", "reservas_do_imovel"]);
+    expect(sent[2]!.body["messages"]).toEqual(sent[1]!.body["messages"]);
+    expect(r.text).toBe("ok");
+    expect(r.model).toBe(FLASH);
+    expect(r.route).toEqual({
+      initial: { model: HELIUM, reason: "padrao" },
+      decisions: [{ step: 2, from: HELIUM, to: FLASH, kind: "reserve", reasonCodes: [`modelo_recusado:${status}`], score: 0 }],
+    });
+    expect(calls.map((c) => c["model"])).toEqual([HELIUM, FLASH, FLASH]);
+    expect([breaker.state(HELIUM), breaker.state("google")]).toEqual(["closed", "closed"]);
+  });
+
+  it("circuito do Helium aberto: o turno já começa no 3.8, sem ir ao GPT", async () => {
+    const breaker = new CircuitBreaker({ onEvent: () => {} });
+    for (let i = 0; i < 3; i++) breaker.acquire(HELIUM)!.settle("fail");
+    const { r } = await run([{ kind: "text", text: "ok" }], { primaryModel: HELIUM, breaker });
+    expect(models()).toEqual([FLASH]);
+    expect(r.route!.initial.model).toBe(FLASH);
+  });
+
+  it("queda do provedor (503) no Helium: a reserva continua sendo o GPT e só o circuito do Helium conta", async () => {
+    const { breaker } = await run([{ kind: "status", status: 503 }, { kind: "text", text: "ok" }], { primaryModel: HELIUM });
+    expect(models()).toEqual([HELIUM, ASTRA]);
+    breaker.acquire(HELIUM)!.settle("fail");
+    breaker.acquire(HELIUM)!.settle("fail");
+    expect([breaker.state(HELIUM), breaker.state("google")]).toEqual(["open", "closed"]);
   });
 });
