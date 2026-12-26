@@ -129,16 +129,17 @@ export const saveMyClicksignConfig = createServerFn({ method: "POST" })
       throw new Error(`Chave inválida: ${msg}`);
     }
 
-    const { data: prev } = await (
-      await import("@/integrations/supabase/client.server")
-    ).supabaseAdmin
+    // A chave e o segredo não são legíveis pela sessão do usuário, e o upsert exige essa leitura: a gravação é do
+    // servidor, sempre na conta de quem está logado e depois da permissão conferida acima.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: prev } = await supabaseAdmin
       .from("host_integration_credentials")
       .select("webhook_secret")
       .eq("owner_id", userId)
       .eq("provider", "clicksign")
       .maybeSingle();
 
-    const { error } = await supabase.from("host_integration_credentials").upsert(
+    const { error } = await supabaseAdmin.from("host_integration_credentials").upsert(
       {
         owner_id: userId,
         provider: "clicksign",

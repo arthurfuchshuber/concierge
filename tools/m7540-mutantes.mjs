@@ -25,6 +25,8 @@ const MUTANTS = [
   ["M15 qualquer incerteza com reservation bloqueia (inclui no_reservation_link)", T, '!ctx.guest.uncertainties.includes("reservation_state_unavailable") &&', '!ctx.guest.uncertainties.some((u) => /reservation/.test(String(u))) &&'],
   ["M16 o resgate pula a acumulação de notas do laço (ramo especial antigo)", G, "      // o silêncio decidido na nova tentativa vale (caso Felipe, 17/11/2026)\n      if (next.kind", "      if (cutKind && rescueUsed) { outcome = next; continue; }\n      // o silêncio decidido na nova tentativa vale (caso Felipe, 17/11/2026)\n      if (next.kind"],
   ["M17 resgate bloqueado sai como ok no rastro", G, 'retryReason(next) !== null ? "bloqueada" : "falhou"', 'retryReason(next) !== null ? "ok" : "falhou"'],
+  ["M18 resposta inválida deixa de ser corte", C, '  if (error === "invalid_response") return "invalida";', ""],
+  ["M19 bloqueio de segurança do provedor vira corte", C, '  if (error === "invalid_response") return "invalida";', '  if (error === "invalid_response" || error === "content_filtered") return "invalida";'],
   ["M13 retirada não é registrada no rastro", G, '...(outcome.audit.checks.formalIntentDropped ? ["intencao_formal_retirada:sem_reserva"] : []),', ""],
 ];
 let survived = 0;
