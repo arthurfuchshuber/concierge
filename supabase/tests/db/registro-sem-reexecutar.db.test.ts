@@ -291,6 +291,35 @@ describe("registro sem reexecutar · 20261217180000 e 20261217200000", () => {
       expect(reg(V180)).toBe("0");
     });
 
+    it("objeto AUSENTE (condição vira NULL): índice, tabela de eventos, coluna e função ausentes abortam, não registram", () => {
+      psql(`DROP INDEX public.reservation_payout_events_res_idx`);
+      expect(run(bloco(V180))).toMatch(/não confere: índice reservation_payout_events_res_idx/);
+      expect(reg(V180)).toBe("0");
+      psql(`DROP TABLE public.reservation_payout_events CASCADE`);
+      expect(run(bloco(V180))).toMatch(
+        /não confere: (tabela reservation_payout_events|RLS ligada|índice)/,
+      );
+      expect(reg(V180)).toBe("0");
+      psql(`ALTER TABLE public.property_reservations DROP COLUMN net_total_pre_payout`);
+      expect(run(bloco(V180))).toMatch(/não confere/);
+      psql(`DROP FUNCTION public.cohost_estimate_apply(jsonb, numeric, numeric)`);
+      expect(run(bloco(V180))).toMatch(/não confere/);
+      expect(reg(V180)).toBe("0");
+      restaura();
+      expect(run(bloco(V180))).toMatch(/registrada sem reexecutar/);
+      limpa(V180);
+    });
+
+    it("gatilho de mesmo nome em OUTRA tabela não vale (preso por tgrelid)", () => {
+      psql(`CREATE TABLE public.outra_tabela (id int);
+            DROP TRIGGER reservation_payout_guard ON public.property_reservations;
+            CREATE TRIGGER reservation_payout_guard BEFORE INSERT OR UPDATE ON public.outra_tabela FOR EACH ROW EXECUTE FUNCTION public.trg_reservation_payout_guard();`);
+      expect(run(bloco(V180))).toMatch(/não confere: gatilho reservation_payout_guard/);
+      psql(`DROP TABLE public.outra_tabela`);
+      restaura();
+      expect(reg(V180)).toBe("0");
+    });
+
     it("histórico com a mesma versão e conteúdo diferente: aborta sem alterar", () => {
       psql(
         `INSERT INTO supabase_migrations.schema_migrations (version, name, statements) VALUES ('${V180}', 'blindagem_divisao_coanfitriao', ARRAY['outro']);`,

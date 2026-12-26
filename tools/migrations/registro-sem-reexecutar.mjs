@@ -210,7 +210,7 @@ export function buildRegistro(versao, dir) {
   for (const g of spec.gatilhos) {
     itens.push([
       `gatilho ${g.nome} (definição e habilitado)`,
-      `EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgname = ${q(g.nome)} AND NOT t.tgisinternal AND t.tgenabled = 'O' AND replace(pg_get_triggerdef(t.oid), 'public.', '') = ${q(g.def)}) AND (SELECT count(*) FROM pg_trigger t WHERE t.tgname = ${q(g.nome)} AND NOT t.tgisinternal) = 1`,
+      `EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgname = ${q(g.nome)} AND t.tgrelid = to_regclass('public.${/ ON (\w+) FOR /.exec(g.def)[1]}') AND NOT t.tgisinternal AND t.tgenabled = 'O' AND replace(pg_get_triggerdef(t.oid), 'public.', '') = ${q(g.def)}) AND (SELECT count(*) FROM pg_trigger t WHERE t.tgname = ${q(g.nome)} AND NOT t.tgisinternal) = 1`,
     ]);
   }
   for (const [tabela, coluna, tipo] of spec.colunas) {
@@ -226,7 +226,7 @@ export function buildRegistro(versao, dir) {
     ]);
     itens.push([
       "RLS ligada em reservation_payout_events",
-      `(SELECT relrowsecurity FROM pg_class WHERE oid = 'public.reservation_payout_events'::regclass)`,
+      `(SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.reservation_payout_events'))`,
     ]);
     itens.push([
       "índice reservation_payout_events_res_idx (definição completa)",
@@ -236,7 +236,7 @@ export function buildRegistro(versao, dir) {
   for (const [objeto, tipo] of spec.semAcesso) {
     itens.push([
       `sem nenhum privilégio de PUBLIC, anon ou authenticated em ${objeto}`,
-      `NOT EXISTS (SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl, acldefault('${tipo}'::"char", c.relowner))) a WHERE c.oid = ('public.' || ${q(objeto)})::regclass AND (a.grantee = 0 OR a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('anon','authenticated'))))`,
+      `to_regclass('public.${objeto}') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl, acldefault('${tipo}'::"char", c.relowner))) a WHERE c.oid = to_regclass('public.${objeto}') AND (a.grantee = 0 OR a.grantee IN (SELECT oid FROM pg_roles WHERE rolname IN ('anon','authenticated'))))`,
     ]);
   }
   for (const fn of spec.execucaoRevogada) {
@@ -249,7 +249,7 @@ export function buildRegistro(versao, dir) {
   const checks = itens
     .map(
       ([rotulo, cond]) =>
-        `  IF NOT (${cond}) THEN\n    RAISE EXCEPTION 'REGISTRO: não confere: ${rotulo.replace(/'/g, "''")}; nada registrado';\n  END IF;`,
+        `  IF (${cond}) IS NOT TRUE THEN\n    RAISE EXCEPTION 'REGISTRO: não confere: ${rotulo.replace(/'/g, "''")}; nada registrado';\n  END IF;`,
     )
     .join("\n");
   return `-- REGISTRO SEM REEXECUTAR da migration ${base}.sql (reconciliação de histórico; nenhum objeto é criado ou alterado).
