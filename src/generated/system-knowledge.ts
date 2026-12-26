@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T00:06:32.039Z";
+export const GENERATED_AT = "2026-12-26T00:50:34.327Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7944,6 +7944,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "54ee3dab86d99cb1234bed81fb226c2b"
   },
   {
+    "doc_key": "rule:resolveScope",
+    "kind": "rule",
+    "title": "Regra — resolveScope",
+    "content": "Tenant efetivo: admin pode escolher; cliente só o próprio ou a conta em que é co-titular ativo. Operador não lê a\ntrilha (decisão do titular em 26/12/2026; mesma regra da leitura direta no banco).",
+    "source_path": "src/lib/audit.functions.ts",
+    "audience": [],
+    "content_hash": "bfe3b0072d618025a33532d6a5ece117"
+  },
+  {
     "doc_key": "rule:resolveStayRange",
     "kind": "rule",
     "title": "Regra — resolveStayRange",
@@ -9895,6 +9904,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/handoff/ConversationView.tsx",
     "audience": [],
     "content_hash": "f45f9e20a6a83006136d30e7d0683356"
+  },
+  {
+    "doc_key": "rule:src/components/handoff/day-label.ts:0",
+    "kind": "rule",
+    "title": "Regra em day-label.ts",
+    "content": "Rótulo do dia na conversa (\"Hoje\", \"20 de novembro\"), sempre no dia CIVIL de São Paulo.\nAntes (26/12/2026) o dia vinha dos 10 primeiros caracteres do instante em UTC: mensagem enviada depois das 21h de Brasília\naparecia sob \"Amanhã\". Palavra relativa quando couber (regra global); fora da janela, \"d de MMMM\" (com o ano se for outro).",
+    "source_path": "src/components/handoff/day-label.ts",
+    "audience": [],
+    "content_hash": "8816ed573cb3b2e6425000b2a81dd250"
   },
   {
     "doc_key": "rule:src/components/handoff/InstructAiWindow.tsx:0",
