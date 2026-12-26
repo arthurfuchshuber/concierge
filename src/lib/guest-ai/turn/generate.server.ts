@@ -23,7 +23,7 @@
 import { loadPendingReply, type PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
 import { declaredGapsCode } from "@/lib/guest-ai/turn/declared-gaps";
 import { credentialDecisionEnabled } from "@/lib/guest-ai/turn/credential-decision-flag";
-import { runTurnChain, type ChainDeps, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
+import { runTurnChain, type ChainDeps, type ChainOutcome, type ChainRefusalCode } from "@/lib/guest-ai/turn-chain";
 import { keepStageNotes, stageTimingNote } from "@/lib/guest-ai/turn/stage-timing-note";
 import { cutKindOf, cutNote, rescueAllowed } from "@/lib/guest-ai/turn/cut-rescue";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
@@ -70,6 +70,7 @@ import { deriveHumanOwnership } from "@/lib/guest-ai/orchestrator/case-ownership
 import { isTeamTopicHold, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
+import { guestAiVersion, withVersionMark } from "./version-mark";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
 import {
@@ -512,6 +513,37 @@ export function retryReason(o: ChainOutcome): string | null {
     if (c.startsWith("parse_")) return c;
   }
   return null;
+}
+
+/**
+ * M7.5.48: recusas que mostram que a SITUAÇÃO mudou entre as duas leituras (equipe no comando, conversa, reserva, imóvel
+ * ou lote que não são mais os mesmos). Só elas derrubam a reserva. Lista FECHADA: código novo nasce como falha da
+ * releitura, porque a resposta reservada já passou em autoridade e fato e a barreira antes do envio confere de novo.
+ */
+export const REREAD_CHANGED_SITUATION: ReadonlySet<ChainRefusalCode> = new Set<ChainRefusalCode>([
+  "ai_paused_by_team",
+  "human_ownership_inconsistent",
+  "reply_during_pause",
+  "paused_decision_invalid",
+  "batch_scope_mismatch",
+  "batch_turn_mismatch",
+  "batch_history_mismatch",
+  "batch_contains_paused_messages",
+  "tenant_unknown",
+  "property_tenant_mismatch",
+  "property_identity_mismatch",
+  "conversation_identity_mismatch",
+  "reservation_conversation_mismatch",
+  "context_inconsistent",
+  "credential_policy_inconsistent",
+  "dossier_out_of_scope",
+  "history_scope_mismatch",
+]);
+
+/** M7.5.48: a releitura não deu desfecho próprio? Resposta, silêncio, pausa e situação que mudou são dela; o resto é falha. */
+export function rereadFailed(o: ChainOutcome): boolean {
+  if (o.kind === "technical_error") return true;
+  return o.kind === "refused" && !REREAD_CHANGED_SITUATION.has(o.code);
 }
 
 /**
@@ -1289,6 +1321,12 @@ export async function generateGuestAiTurn(
     // da atuação de um humano"): um bloqueio corrigível não vira encaminhamento silencioso na primeira recusa. Até
     // `MAX_CORRECTIVE_RETRIES` novas tentativas, cada uma com os códigos de TODAS as recusas anteriores; a última
     // pede só o que é fato e útil, sem o ponto que não soube cumprir.
+    // CONDUÇÃO NUNCA CALA (M7.5.48): se só o jeito de falar segurou a 1ª resposta, ela já passou em autoridade e fato e
+    // fica de reserva. A IA relê uma vez; se a releitura não der uma resposta válida, vale a reserva, com as ações e
+    // marcos dela. As conferências de mensagem nova, pausa e posse antes do envio são as mesmas de qualquer resposta.
+    const conductReserve = outcome.kind === "refused" ? (outcome.conductReserve ?? null) : null;
+    const reserveTelemetry = conductReserve ? generator.telemetry() : null;
+    let reserveNote: string | null = null;
     const seen: string[] = [];
     for (let i = 0; i < MAX_CORRECTIVE_RETRIES; i++) {
       const reason = retryReason(outcome);
@@ -1305,12 +1343,19 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       let next = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims },
+        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true },
         fresh(),
       );
       await noteUnits(next);
       noteCollisions(next);
       noteStages(next, chainRuns);
+      if (conductReserve && rereadFailed(next)) {
+        // mensagem mais nova do hóspede: quem responde é o turno dela
+        const superseded = generator.telemetry().blockCode === "superseded";
+        outcome = superseded ? next : conductReserve;
+        if (!superseded) reserveNote = `conducao_reserva:${next.kind === "refused" ? "bloqueada" : "falhou"}`;
+        break;
+      }
       // M7.5.40 (caso de 26/12): corte (truncada/timeout) DENTRO do laço ganha a mesma chance única do turno, com a nota
       // corretiva acumulada, o mesmo modelo e o raciocínio do turno (auto no longo, `low` no curto). Sem 2º resgate.
       const cutKind = next.kind === "technical_error" && next.code === "model_call_failed" ? cutKindOf(generator.telemetry().error) : null;
@@ -1323,7 +1368,7 @@ export async function generateGuestAiTurn(
           chainRuns += 1;
           retryUsed = `${note.slice(0, 90)}|resgate`;
           next = await runTurnChain(
-            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims },
+            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true },
             fresh(),
           );
           await noteUnits(next);
@@ -1348,7 +1393,14 @@ export async function generateGuestAiTurn(
       if (stayClaims && nextReason?.includes("text_calendar_collision") && !seen.some((r) => r.includes("text_calendar_collision")))
         seen.unshift(nextReason);
     }
-    const g = generator.telemetry();
+    // sem tempo para reler: a reserva também vale
+    if (outcome.kind === "refused" && conductReserve && outcome.conductReserve === conductReserve) {
+      outcome = conductReserve;
+      reserveNote = "conducao_reserva:sem_releitura";
+    }
+    const lastTelemetry = generator.telemetry();
+    // a linha do turno descreve a chamada que escreveu a resposta entregue
+    const g = reserveNote && reserveTelemetry ? reserveTelemetry : lastTelemetry;
     const projected = projectOutcome(outcome, {
       surface: turn.surface,
       humanInCommand,
@@ -1430,7 +1482,7 @@ export async function generateGuestAiTurn(
         outputTokens: g.calls > 0 ? g.outputTokens : null,
         // custo de TODAS as rodadas do turno (tokens, latência e modelo seguem os da última); o detalhe por
         // tentativa está no livro de custos
-        costUsd: Math.round((spentInTurnUsd + g.costUsd) * 1e8) / 1e8,
+        costUsd: Math.round((spentInTurnUsd + lastTelemetry.costUsd) * 1e8) / 1e8,
         latencyMs: g.calls > 0 ? g.latencyMs : null,
         error: g.error,
       },
@@ -1446,6 +1498,8 @@ export async function generateGuestAiTurn(
       ...(dropped ? [`marco_retirado:${dropped.kind}:${dropped.blocks.join("|")}`] : []),
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
       ...(outcome.audit.checks.formalIntentDropped ? ["intencao_formal_retirada:sem_reserva"] : []),
+      ...(outcome.audit.checks.conductWarnings?.length ? [`conducao_aviso:${outcome.audit.checks.conductWarnings.join("|")}`] : []),
+      ...(reserveNote ? [reserveNote] : []),
       ...cutNotes,
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
     ];
@@ -1694,10 +1748,15 @@ export interface GenerationTrace {
 export const GENERATION_TRACE_MAX_MS = 1_500;
 
 /** Gravação pela função restrita do banco (`guest_ai_record_trace`): o módulo da IA não escreve em tabela. */
-async function defaultRecordTrace(row: GenerationTrace): Promise<void> {
+export async function defaultRecordTrace(row: GenerationTrace): Promise<void> {
   const rpc = await getGuestAiTurnRpc();
-  const { error } = await rpc.call("guest_ai_record_trace", { p_trace: row });
+  // M8: código da versão (roteiro, contrato, modelo, chaves) no rastro; o significado dele é gravado à parte, uma vez.
+  // Falhou o cálculo ⇒ o rastro sai como antes, sem a marca: a medição nunca custa o registro do turno.
+  const version = await guestAiVersion().catch(() => null);
+  const dictionary = version && import("@/lib/guest-ai-version.server").then((m) => m.recordGuestAiVersion(version)).catch(() => undefined);
+  const { error } = await rpc.call("guest_ai_record_trace", { p_trace: version ? withVersionMark(row, version) : row });
   if (error) throw new Error("trace_record_failed");
+  await dictionary;
 }
 
 export async function recordGenerationTrace(write: (row: GenerationTrace) => Promise<void>, row: GenerationTrace): Promise<void> {
