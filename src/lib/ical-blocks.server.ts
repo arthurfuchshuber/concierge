@@ -70,9 +70,11 @@ export async function importIcalBlocks(propertyId: string, icalUrl: string, user
   // "Hoje" do anúncio, não o de Greenwich: é dele que o Airbnb conta a janela.
   const { todayLocalIso } = await import("@/lib/channex-mapping.server");
   const listingToday = todayLocalIso();
-  for (const ev of parseIcalEvents(body)) {
+  const events = parseIcalEvents(body);
+  const fileEnd = events.reduce((m, e) => (e.to > m ? e.to : m), "");
+  for (const ev of events) {
     if (ev.reserved || ev.to <= today) continue;
-    const period = realBlockPeriod(ev, listingToday, windowDays);
+    const period = realBlockPeriod(ev, listingToday, windowDays, fileEnd);
     if (!period) continue;
     const from = period.from < today ? today : period.from;
     try {

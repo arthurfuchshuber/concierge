@@ -19,14 +19,15 @@ const addDays = (date: string, n: number) =>
  * O que importar de um período fechado do calendário. Só a janela do anúncio lida AO VIVO decide: o que começa no fim
  * dela ou depois é o fora da janela (`null`), e um bloqueio real colado nele, que vem num período único, é cortado
  * nela. Janela não lida (`null`) = o período entra inteiro: na dúvida, fecha. Período que termina antes do fim do
- * arquivo não é o fora da janela, ainda que passe da janela lida, e entra inteiro.
+ * arquivo (`fileEnd`, a maior data final dele) não é o fora da janela, ainda que passe da janela lida, e entra inteiro.
  */
 export function realBlockPeriod(
   p: { from: string; to: string },
   today: string,
   windowDays: number | null,
+  fileEnd: string,
 ): { from: string; to: string } | null {
-  if (!windowDays || daysFrom(today, p.to) < HORIZON_DAYS) return p;
+  if (!windowDays || p.to !== fileEnd || daysFrom(today, p.to) < HORIZON_DAYS) return p;
   const end = addDays(today, windowDays);
   if (p.from >= end) return null;
   return { from: p.from, to: p.to < end ? p.to : end };

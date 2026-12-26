@@ -7695,10 +7695,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:realBlockPeriod",
     "kind": "rule",
     "title": "Regra — realBlockPeriod",
-    "content": "O que importar de um período fechado do calendário. Só a janela do anúncio lida AO VIVO decide: o que começa no fim\ndela ou depois é o fora da janela (`null`), e um bloqueio real colado nele, que vem num período único, é cortado\nnela. Janela não lida (`null`) = o período entra inteiro: na dúvida, fecha. Período que termina antes do fim do\narquivo não é o fora da janela, ainda que passe da janela lida, e entra inteiro.",
+    "content": "O que importar de um período fechado do calendário. Só a janela do anúncio lida AO VIVO decide: o que começa no fim\ndela ou depois é o fora da janela (`null`), e um bloqueio real colado nele, que vem num período único, é cortado\nnela. Janela não lida (`null`) = o período entra inteiro: na dúvida, fecha. Período que termina antes do fim do\narquivo (`fileEnd`, a maior data final dele) não é o fora da janela, ainda que passe da janela lida, e entra inteiro.",
     "source_path": "src/lib/ical-window.ts",
     "audience": [],
-    "content_hash": "678e1b658bb60f8f4bf5db5d95f91717"
+    "content_hash": "768ad572f229c17afa0e818cde932ddc"
   },
   {
     "doc_key": "rule:REARM_MIN_FILLED_STREAK",

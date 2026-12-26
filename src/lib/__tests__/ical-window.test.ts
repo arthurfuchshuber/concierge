@@ -22,20 +22,24 @@ const p = (a: number, b: number) => ({ from: day(a), to: day(b) });
 
 describe("realBlockPeriod: o fora da janela do Airbnb não é bloqueio", () => {
   it.each([90, 180, 270, 365])("janela de %i dias: o período que começa no fim dela não entra", (w) => {
-    expect(realBlockPeriod(p(w, 366), TODAY, w)).toBeNull();
+    expect(realBlockPeriod(p(w, 366), TODAY, w, day(366))).toBeNull();
   });
   it("janela de 270 com bloqueio real do dia 90 ao fim do arquivo: entra, cortado na janela", () => {
-    expect(realBlockPeriod(p(90, 366), TODAY, 270)).toEqual(p(90, 270));
-    expect(realBlockPeriod(p(180, 366), TODAY, 270)).toEqual(p(180, 270));
+    expect(realBlockPeriod(p(90, 366), TODAY, 270, day(366))).toEqual(p(90, 270));
+    expect(realBlockPeriod(p(180, 366), TODAY, 270, day(366))).toEqual(p(180, 270));
   });
   it("bloqueio real dentro da janela fica inteiro", () => {
-    expect(realBlockPeriod(p(10, 20), TODAY, 270)).toEqual(p(10, 20));
+    expect(realBlockPeriod(p(10, 20), TODAY, 270, day(366))).toEqual(p(10, 20));
   });
   it("período que termina antes do fim do arquivo nunca é descartado", () => {
-    expect(realBlockPeriod(p(300, 310), TODAY, 270)).toEqual(p(300, 310));
+    expect(realBlockPeriod(p(300, 310), TODAY, 270, day(366))).toEqual(p(300, 310));
+  });
+  it("bloqueio real até o dia 364, com o arquivo indo até o 366: entra inteiro", () => {
+    expect(realBlockPeriod(p(260, 364), TODAY, 270, day(366))).toEqual(p(260, 364));
+    expect(realBlockPeriod(p(365, 366), TODAY, 270, day(366))).toBeNull();
   });
   it.each([90, 270])("janela não lida: o período do dia %i ao fim entra inteiro, sem adivinhar pelo formato", (a) => {
-    expect(realBlockPeriod(p(a, 366), TODAY, null)).toEqual(p(a, 366));
+    expect(realBlockPeriod(p(a, 366), TODAY, null, day(366))).toEqual(p(a, 366));
   });
 });
 
