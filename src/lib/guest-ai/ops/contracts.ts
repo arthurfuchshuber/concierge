@@ -152,6 +152,8 @@ export interface OpsCardState {
   /** Late checkout formal já registrado no card de saída (R6), e quando foi aprovado. */
   lateCheckoutTime: string | null;
   lateCheckoutApprovedAt: string | null;
+  /** Entrada em espera pela limpeza anterior, e quem a reconheceu (M7.5.72). */
+  standby?: "ai" | "host" | null;
 }
 
 /** Estado da conversa relevante para as travas (pedido 6 da diretriz). */

@@ -243,7 +243,7 @@ const ok = (r: { data: unknown; error: unknown }, ...accepted: string[]) => {
 
 async function defaultApply(req: OpsApplyPortRequest): Promise<OpsApplyPortResult> {
   const { applyOpsAction } = await import("@/lib/guest-ai-ops-apply.server");
-  return await applyOpsAction(req);
+  return await applyOpsAction(req, { holdEntry: true });
 }
 
 export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise<OpsRunResult> {
