@@ -176,7 +176,7 @@ describe("princípios de conversa", () => {
     has(/toda promessa de ação ou exceção no texto vai em commitments/, /sem dizer que recebeu/, /uncertainty high/, /com toda a acentuação/);
   });
   it("manutenção em três níveis; hóspede nunca é zelador; reparo sem prazo, culpa ou compensação", () => {
-    has(/\(a\) Risco ou falta essencial/, /\(b\) Defeito que tira o conforto/, /\(c\) Detalhe menor que não impede o uso/, /O hóspede nunca é o zelador/, /sem prometer conserto, reembolso ou compensação/, /Avaliação publicada, cobrança de dano/);
+    has(/\(a\) Risco físico ou à saúde/, /\(b\) Defeito que tira o conforto/, /\(c\) Detalhe menor que não impede o uso/, /O hóspede nunca é o zelador/, /sem prometer conserto, reembolso ou compensação/, /Avaliação publicada, cobrança de dano/);
   });
   it("lugares, distâncias e eventos", () => {
     has(/Situe todo lugar em relação ao imóvel, nunca só pelo bairro/, /distancia_m/, /Tempo de deslocamento você oferece/, /calculate_property_distance/, /estimativa em condições normais de trânsito/, /search_city_places/, /As ferramentas ficam nos bastidores/, /Eventos só do bloco <eventos_da_cidade>/, /contexto_do_guia/);
@@ -270,9 +270,9 @@ describe("Investigação e ferramentas (02/12/2026)", () => {
         /Combine as fontes quando o caso pede/,
         /Há até duas rodadas de consultas por resposta/,
         /deixe a segunda para o que depende do primeiro resultado/,
-        /Tempo real \(search_web\)/,
-        /nunca com dado do hóspede ou da reserva/,
-        /só o que tem data recente é fato de agora/,
+        /Busca na web \(search_web\)/,
+        /Não envie dados pessoais ou endereço completo/,
+        /diferencie evidência, indício e confirmação/,
         /Portfólio \(query_portfolio\)/,
         /consulte antes de dizer que não há opção/,
         /primeiro as do mesmo proprietário/,

@@ -82,7 +82,7 @@ const gen = (
     maxOutputTokens: 4_096,
     minOutputTokens: 1_536,
     reasoningEffort: "auto",
-    remainingMs: () => 20_000,
+    remainingMs: () => 80_000,
     beforeNetwork: async () => true,
     traceId: "s-1",
     provider,
@@ -458,7 +458,7 @@ describe("multi-hop elástico: até 3 rodadas de ferramentas (02/12/2026)", () =
   });
 
   it("estresse de TEMPO antes da 3ª rodada: restante < reserva da final + 4 s ⇒ a chamada seguinte já é a final", async () => {
-    let remaining = 20_000;
+    let remaining = 80_000;
     const { seen, provider } = scripted([toolTurn([WEB_CALL]), toolTurn([ROUTE_CALL]), finalTurn("A feira é no Marco, a 2,6 km.")]);
     const timed: LlmProvider = {
       id: "timed",
@@ -476,7 +476,7 @@ describe("multi-hop elástico: até 3 rodadas de ferramentas (02/12/2026)", () =
   });
 
   it("estresse de TEMPO logo após a 1ª rodada ⇒ a 2ª chamada já é a final", async () => {
-    let remaining = 20_000;
+    let remaining = 80_000;
     const { seen, provider } = scripted([toolTurn([WEB_CALL]), finalTurn("Achei a feira no Marco das Três Fronteiras.")]);
     const timed: LlmProvider = {
       id: "timed",

@@ -21,7 +21,7 @@ describe("prompt por fase (16/11/2026)", () => {
     const s = sys("inquiry");
     expect(s).toMatch(/Consulta: no Airbnb a pessoa só escreve depois de escolher período e hóspedes/);
     expect(s).toMatch(/periodo_consultado: reservavel_neste_anuncio/);
-    expect(s).not.toMatch(/Marcos: na primeira confirmação de que entraram/);
+    expect(s).not.toMatch(/Marcos\. Entrada: declare hospitalityMilestone checkin_confirmed/);
     expect(s).not.toMatch(/Chegou não é entrou/);
     expect(s).not.toMatch(/Problemas no imóvel: pese a gravidade/);
     expect(s).not.toMatch(/Acesso: ctx:metodo_de_acesso/);
@@ -32,7 +32,7 @@ describe("prompt por fase (16/11/2026)", () => {
       const s = sys(phase);
       expect(s).toMatch(/Chegou não é entrou/);
       expect(s).toMatch(/Acesso: ctx:metodo_de_acesso é a única verdade/);
-      expect(s).toMatch(/Marcos: na primeira confirmação de que entraram/);
+      expect(s).toMatch(/Marcos\. Entrada: declare hospitalityMilestone checkin_confirmed/);
       expect(s).toMatch(/Problemas no imóvel: pese a gravidade/);
       expect(s).not.toMatch(/Consulta: no Airbnb a pessoa só escreve/);
     }
