@@ -1586,9 +1586,13 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
       { property_id: P2, listing: { id: "2", title: "Casa Dois", is_twin: false }, reservations: 1, total_amount: 200 },
     ]);
     expect(out.data[0]?.total_amount).toBe(1349.84);
+    expect(out.reservations_without_listing).toBe(2);
     const twin = await readPayoutSummary(db, OWNER, [P1, P2], range, "9");
     expect(twin.data[0]).toMatchObject({ reservations: 1, total_amount: 300 });
     expect(twin.by_listing).toHaveLength(1);
+    // Diz quantas reservas da MESMA casa ficaram de fora por falta de prova: nenhuma na casa 1, duas na casa 2 (uma sem valor).
+    expect(twin.reservations_without_listing).toBe(0);
+    expect((await readPayoutSummary(db, OWNER, [P1, P2], range, "2")).reservations_without_listing).toBe(2);
     // Anúncio de imóvel fora da chave não devolve nada.
     expect((await readPayoutSummary(db, OWNER, [P1, P2], range, "77")).data).toEqual([]);
 
@@ -1601,6 +1605,7 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
     };
     const partial = await readPayoutSummary(broken, OWNER, [P1, P2], range);
     expect(partial.by_listing).toBeNull();
+    expect(partial.reservations_without_listing).toBeNull();
     expect(partial.data).toEqual(out.data);
     await expect(readPayoutSummary(broken, OWNER, [P1, P2], range, "9")).rejects.toThrow();
 

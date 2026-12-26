@@ -372,9 +372,13 @@ export async function readReservations(db: ApiDb, propertyIds: string[], q: Rese
 /** Anúncio em que cada reserva foi feita. Sem prova, `id` e `title` nulos: nunca atribuído ao anúncio principal por chute. */
 async function listingsOfReservations(db: ApiDb, propertyIds: string[]) {
   const titles = new Map<string, { title: string | null; is_twin: boolean }>();
+  /** Casa de cada anúncio, para dizer o que ficou de fora quando a resposta é de um anúncio só. */
+  const houses = new Map<string, string>();
   for (const t of await activeTwins(db, propertyIds)) {
     titles.set(t.primary_listing_id, { title: t.primary_title, is_twin: false });
     titles.set(t.twin_listing_id, { title: t.twin_title, is_twin: true });
+    houses.set(t.primary_listing_id, t.property_id);
+    houses.set(t.twin_listing_id, t.property_id);
   }
   const names = new Map<string, string | null>();
   const out = new Map<string, { id: string | null; title: string | null; is_twin: boolean }>();
@@ -384,6 +388,7 @@ async function listingsOfReservations(db: ApiDb, propertyIds: string[]) {
     for (const r of rows) {
       const id = r["listing_id"] == null ? null : String(r["listing_id"]);
       const known = id === null ? null : titles.get(id);
+      if (id !== null) houses.set(id, String(r["property_id"]));
       out.set(String(r["reservation_id"]), {
         id,
         title: id === null ? null : known ? known.title : (names.get(String(r["property_id"])) ?? null),
@@ -391,7 +396,7 @@ async function listingsOfReservations(db: ApiDb, propertyIds: string[]) {
       });
     }
   }
-  return out;
+  return { of: out, houses };
 }
 
 /**
@@ -400,7 +405,8 @@ async function listingsOfReservations(db: ApiDb, propertyIds: string[]) {
  * coanfitriões. Reserva sem valor gravado não entra na soma; é contada em `reservations_without_amount`.
  *
  * `by_listing` (26/12/2026, regra do titular) mostra cada anúncio isolado; `data` e `by_role` são os totais, onde os
- * gêmeos se unem e cada reserva entra uma vez. `listingId` limita a resposta inteira a um anúncio. Se o anúncio das
+ * gêmeos se unem e cada reserva entra uma vez. `listingId` limita a resposta inteira a um anúncio, e
+ * `reservations_without_listing` conta as da mesma casa e período sem prova de anúncio, que ficaram de fora. Se o anúncio das
  * reservas não puder ser lido, `by_listing` vem nulo e os totais continuam; com o filtro, a leitura falha.
  */
 export async function readPayoutSummary(
@@ -420,6 +426,7 @@ export async function readPayoutSummary(
   let estimatedCount = 0;
   type ListingTotal = { property_id: string; listing: { id: string | null; title: string | null; is_twin: boolean }; reservations: number; total_amount: number };
   const byListing = new Map<string, ListingTotal>();
+  let withoutListing: number | null = propertyIds.length > 0 ? null : 0;
   let listings: Awaited<ReturnType<typeof listingsOfReservations>> | null = null;
   if (propertyIds.length > 0) {
     let rows: Row[] = [];
@@ -445,7 +452,10 @@ export async function readPayoutSummary(
       if (listingId) throw e;
       console.error("[public-api] anúncio das reservas", e);
     }
-    if (listingId) rows = rows.filter((r) => listings?.get(String(r["id"]))?.id === listingId);
+    const house = listingId ? listings?.houses.get(listingId) : null;
+    const listed = (r: Row) => listings?.of.get(String(r["id"]))?.id ?? null;
+    if (listings) withoutListing = rows.filter((r) => listed(r) === null && (!listingId || r["property_id"] === house)).length;
+    if (listingId) rows = rows.filter((r) => listed(r) === listingId);
     for (const r of rows) {
       const payout = projectPayout(r, null, null);
       const net = typeof r["net_total"] === "number" || typeof r["net_total"] === "string" ? Number(r["net_total"]) : NaN;
@@ -458,7 +468,7 @@ export async function readPayoutSummary(
       g.reservations += 1;
       g.total_amount += net;
       groups.set(key, g);
-      const listing = listings?.get(String(r["id"])) ?? { id: null, title: null, is_twin: false };
+      const listing = listings?.of.get(String(r["id"])) ?? { id: null, title: null, is_twin: false };
       const listingKey = `${String(r["property_id"])}|${listing.id ?? ""}`;
       const one = byListing.get(listingKey) ?? { property_id: String(r["property_id"]), listing, reservations: 0, total_amount: 0 };
       one.reservations += 1;
@@ -487,6 +497,8 @@ export async function readPayoutSummary(
     reservations_without_split: unsplit,
     by_role_estimated: [estRoles.host, estRoles.cohost].map((r) => ({ ...r, total_amount: money(r.total_amount) })),
     reservations_with_estimated_split: estimatedCount,
+    /** Reservas do período sem prova de anúncio; nulo = o anúncio das reservas não pôde ser lido. */
+    reservations_without_listing: withoutListing,
     by_listing:
       propertyIds.length > 0 && listings === null
         ? null

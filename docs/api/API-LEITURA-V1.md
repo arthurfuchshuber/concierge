@@ -401,7 +401,7 @@ com check-in no período, agrupado por destino, e mostra à parte quanto foi par
   "reservations_without_amount": 1, "reservations_without_split": 12,
   "by_role_estimated": [ { "role": "host", "reservations": 5, "total_amount": 3100.00 },
                          { "role": "cohost", "reservations": 4, "total_amount": 610.40 } ],
-  "reservations_with_estimated_split": 5,
+  "reservations_with_estimated_split": 5, "reservations_without_listing": 0,
   "by_listing": [ { "property_id": "…", "listing": { "id": "123", "title": "Casa Principal", "is_twin": false }, "reservations": 30, "total_amount": 21240.55 },
                   { "property_id": "…", "listing": { "id": "456", "title": "Casa Gêmea", "is_twin": true }, "reservations": 12, "total_amount": 10000.00 } ] }
 ```
@@ -449,6 +449,8 @@ mesmas linhas (não some um com o outro), todos com `total`, `to_confirm` (parte
 
 - `data`: por mês, canal, perfil e moeda; igual ao da página de Ganhos do canal.
 - `by_listing`: cada anúncio isolado. O gêmeo aparece separado do principal.
+- `reservations_without_listing`: reservas do período sem prova de anúncio. Com `listing_id`, conta só as da mesma casa,
+  que ficaram fora da resposta. Nulo = o anúncio das reservas não pôde ser lido.
 - `by_owner`: total do proprietário, com os anúncios gêmeos unidos e cada lançamento contado uma vez.
 
 `unlinked_listings` lista os anúncios sem casa, com `reason` `no_proof` ou `conflict`.

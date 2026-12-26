@@ -37,15 +37,25 @@ with codes as materialized (
                               (k.primary_listing_id, k.primary_room_type_id, k.primary_channex_property_id)) as t(listing_id, room, cx)
    where k.status = 'active'
 ), marks as (
-  select distinct on (r.id) r.id as reservation_id, x.listing_id
-    from public.property_reservations r
-   cross join lateral (select case when jsonb_typeof(r.raw_payload->'attributes') = 'object' then r.raw_payload->'attributes' else r.raw_payload end as a) b
-    join ads x on x.property_id = r.property_id
-     and (x.listing_id in (b.a->'meta'->>'listing_id', b.a->>'ota_listing_id', r.ota_reservation->>'listing_id')
-          or x.room = b.a#>>'{rooms,0,room_type_id}' or x.cx = b.a->>'property_id')
-   where r.source <> 'manual'
-   order by r.id, (x.listing_id in (b.a->'meta'->>'listing_id', b.a->>'ota_listing_id', r.ota_reservation->>'listing_id')) is true desc,
-            (x.room = b.a#>>'{rooms,0,room_type_id}') is true desc, x.listing_id
+  -- Só vale a marca mais forte encontrada. Marcas de mesma força apontando anúncios diferentes não provam nada: a reserva
+  -- fica sem anúncio (não vira escolha pelo identificador, nem passa para uma prova mais fraca).
+  select z.reservation_id, case when count(distinct z.listing_id) = 1 then max(z.listing_id) end as listing_id
+    from (
+      select y.*, rank() over (partition by y.reservation_id order by y.strength) as pos
+        from (
+          select r.id as reservation_id, x.listing_id,
+                 case when (x.listing_id in (b.a->'meta'->>'listing_id', b.a->>'ota_listing_id', r.ota_reservation->>'listing_id')) is true then 1
+                      when (x.room = b.a#>>'{rooms,0,room_type_id}') is true then 2
+                      when (x.cx = b.a->>'property_id') is true then 3 end as strength
+            from public.property_reservations r
+           cross join lateral (select case when jsonb_typeof(r.raw_payload->'attributes') = 'object' then r.raw_payload->'attributes' else r.raw_payload end as a) b
+            join ads x on x.property_id = r.property_id
+           where r.source <> 'manual'
+        ) y
+       where y.strength is not null
+    ) z
+   where z.pos = 1
+   group by z.reservation_id
 ), only_one as (
   select l.property_id, max(l.airbnb_listing_id) as listing_id
     from public.property_listing_raw_data l
@@ -53,8 +63,8 @@ with codes as materialized (
    group by l.property_id having count(distinct l.airbnb_listing_id) = 1
 )
 select r.id as reservation_id, r.property_id, p.owner_id as account_owner_id,
-       coalesce(o.listing_id, s.listing_id, u.listing_id) as listing_id,
-       case when o.listing_id is not null then 'channel' when s.listing_id is not null then 'statement'
+       case when o.reservation_id is not null then o.listing_id else coalesce(s.listing_id, u.listing_id) end as listing_id,
+       case when o.listing_id is not null then 'channel' when o.reservation_id is not null then 'none' when s.listing_id is not null then 'statement'
             when u.listing_id is not null then 'single' else 'none' end as basis
   from public.property_reservations r
   join public.properties p on p.id = r.property_id

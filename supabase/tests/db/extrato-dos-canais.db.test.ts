@@ -460,6 +460,30 @@ describe("visões por anúncio (20261226200000)", () => {
     ).toBe(false);
   });
 
+  it("casa com vários gêmeos: cada reserva no anúncio certo, e marcas em conflito não provam nada", () => {
+    psql(`INSERT INTO public.channex_twin_links (property_id, primary_listing_id, primary_title, primary_room_type_id, primary_channex_property_id, twin_listing_id, twin_title, twin_room_type_id, twin_channex_property_id) VALUES ('${A}', '1', 'Casa Principal', 'r1', 'c1', '8', 'Casa Trigêmea', 'r8', 'c8');
+      INSERT INTO public.property_reservations (property_id, source, external_uid, raw_payload, guest_contacts, ota_reservation) VALUES
+        ('${A}', 'channex', 't1-trigemeo', '{"rooms":[{"room_type_id":"r8"}]}', null, null),
+        ('${A}', 'channex', 't2-principal-de-dois-pares', '{"meta":{"listing_id":"1"}}', null, null),
+        ('${A}', 'channex', 't3-mais-forte-vence', '{"meta":{"listing_id":"8"},"rooms":[{"room_type_id":"r9"}]}', null, null),
+        ('${A}', 'channex', 't4-empate', '{"meta":{"listing_id":"8"},"rooms":[{"room_type_id":"r9"}]}', null, '{"listing_id":"9"}'),
+        ('${A}', 'channex', 't5-empate-com-extrato', '{"meta":{"listing_id":"8"},"ota_listing_id":"9"}', '{"code":"HMCCCCCCC1"}', null)`);
+    expect(
+      psql(
+        `SELECT string_agg(concat_ws('|', r.external_uid, coalesce(l.listing_id, '-'), l.basis), ';' ORDER BY r.external_uid) FROM public.channel_reservation_listing l JOIN public.property_reservations r ON r.id = l.reservation_id WHERE r.external_uid ~ '^t[0-9]'`,
+      ),
+    ).toBe(
+      "t1-trigemeo|8|channel;t2-principal-de-dois-pares|1|channel;t3-mais-forte-vence|8|channel;t4-empate|-|none;t5-empate-com-extrato|-|none",
+    );
+    // Uma linha por reserva, mesmo com o principal repetido nos dois pares.
+    expect(
+      psql(
+        `SELECT count(*) = count(DISTINCT reservation_id) FROM public.channel_reservation_listing`,
+      ),
+    ).toBe("t");
+    psql(`DELETE FROM public.channex_twin_links WHERE twin_listing_id = '8'`);
+  });
+
   it("a nota do gêmeo fica no par e só aceita de 0 a 5", () => {
     psql(`UPDATE public.channex_twin_links SET airbnb_rating = 4.87 WHERE twin_listing_id = '9'`);
     expect(psql(`SELECT airbnb_rating FROM public.channex_twin_links`)).toBe("4.87");

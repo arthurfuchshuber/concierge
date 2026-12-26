@@ -479,7 +479,7 @@ function buildReceiptNode(title: string, rows: ArrivalRow[]): HTMLDivElement {
       <span class="mt-1 size-1.5 rounded-full shrink-0 ${dotClass}"></span>
       <div class="min-w-0 flex-1">
         <div class="text-[11px] font-bold uppercase truncate">${escapeHtml(guestLabel)}</div>
-        <div class="text-[10.5px] text-muted-foreground truncate">${escapeHtml(row.listingName ?? row.propertyName ?? "Sem imóvel")}</div>
+        <div class="text-[10.5px] text-muted-foreground truncate">${escapeHtml(row.propertyName ?? "Sem imóvel")}</div>
         <div class="text-[9px] text-muted-foreground mt-0.5 flex gap-1.5 flex-wrap">
           ${row.reservationCode ? `<span>${escapeHtml(row.reservationCode)}</span><span>·</span>` : ""}
           <span>${datesHtml}</span>
@@ -1889,7 +1889,6 @@ export function OperationWorkspace({ view }: { view: OperationView }) {
         opSearch.trim() &&
         searchScore(opSearch, [
           [r.propertyName, 3],
-          [r.listingName, 3],
           [r.guestName, 3],
           [r.ownerName, 2.5],
           [r.reservationCode, 2],
@@ -10000,7 +9999,7 @@ function ArrivalCard({
               linha com o nome do proprietário logo abaixo dele — nunca acima. */}
           {/* Título SEMPRE em 1 linha com reticências (18/10/2026); tocar no
               título cortado mostra o nome completo. */}
-          <ClampName text={(mode === "cleaning" ? null : row.listingName) ?? row.propertyName ?? "Sem nome"} className="ds-card-title leading-tight" />
+          <ClampName text={row.propertyName ?? "Sem nome"} className="ds-card-title leading-tight" />
           <OwnerLine
             name={row.ownerName}
             phone={row.ownerPhone}

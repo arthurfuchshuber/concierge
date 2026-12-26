@@ -15,8 +15,6 @@ export type ArrivalRow = {
   reservationId: string | null;
   propertyId: string;
   propertyName: string | null;
-  /** Nome do anúncio GÊMEO em que a reserva foi feita; ausente = anúncio principal. O imóvel continua em `propertyName`. */
-  listingName?: string | null;
   ownerName: string | null;
   ownerPhone: string | null;
   ownerPhoneCountry: string | null;

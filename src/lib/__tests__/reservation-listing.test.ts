@@ -1,40 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { consolidateFinance } from "@/lib/assistant/portfolio-360";
-import {
-  groupByListing,
-  reservationOrigin,
-  twinListingName,
-  type ReservationListingRow,
-  type TwinLink,
-} from "@/lib/reservation-listing";
+import { groupByListing, type ReservationListingRow } from "@/lib/reservation-listing";
 
 /** Regra do titular (26/12/2026): o que é do anúncio aparece no anúncio; gêmeos só se unem no total. Dados fictícios. */
-const TWINS: TwinLink[] = [
-  { property_id: "casa", twin_listing_id: "9", twin_room_type_id: "r9", twin_title: "Casa Gêmea" },
-];
-
 describe("anúncio da reserva", () => {
-  it("lê a marca do canal nos dois formatos e nunca chuta", () => {
-    expect(
-      reservationOrigin({
-        attributes: { meta: { listing_id: 9 }, rooms: [{ room_type_id: "r9" }] },
-      }),
-    ).toEqual({ listingId: "9", roomTypeId: "r9" });
-    expect(reservationOrigin({ ota_listing_id: "1" })).toEqual({
-      listingId: "1",
-      roomTypeId: null,
-    });
-    expect(reservationOrigin(null)).toEqual({ listingId: null, roomTypeId: null });
-  });
-
-  it("mostra o nome do gêmeo só quando a reserva é dele", () => {
-    expect(twinListingName("casa", { meta: { listing_id: "9" } }, TWINS)).toBe("Casa Gêmea");
-    expect(twinListingName("casa", { rooms: [{ room_type_id: "r9" }] }, TWINS)).toBe("Casa Gêmea");
-    expect(twinListingName("casa", { meta: { listing_id: "1" } }, TWINS)).toBeNull();
-    expect(twinListingName("casa", null, TWINS)).toBeNull();
-    expect(twinListingName("outra", { meta: { listing_id: "9" } }, TWINS)).toBeNull();
-  });
-
   it("agrupa com o principal primeiro e deixa à parte a reserva sem prova", () => {
     const l = (
       id: string,
