@@ -140,6 +140,11 @@ export interface OpenCase {
   decisionKind?: string;
   /** A frase curta "a equipe dá o retorno" já foi usada depois da última fala da equipe. */
   ackUsed?: boolean;
+  /**
+   * M7.5.70: a IA levou um problema à equipe e o hóspede recebeu esse aviso logo antes da mensagem que abriu este caso. O
+   * fato prova o aviso, não que o assunto seja o mesmo: isso quem conclui é a IA.
+   */
+  relayedBefore?: boolean;
   /** Mensagens do hóspede que originaram o caso: nunca saem do prompt para caber no teto (M7.5.24 · etapa 2). */
   originMessageIds?: readonly string[];
 }

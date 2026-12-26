@@ -92,7 +92,7 @@ import { isIssued } from "@/lib/guest-ai/trust";
 import { deriveHumanOwnership, type ConversationOwnershipRow, type HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { isIssuedBatch, type GuestMessageBatch } from "@/lib/guest-ai/batch/message-batch";
 import { resolveSenderIdentity, type SenderIdentity, type SenderIdentitySource } from "@/lib/guest-ai/policy/sender-identity";
-import { evaluateTeamTopic, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
+import { evaluateTeamTopic, RELAY_ALREADY_SAID_NOTE, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
 import { deriveHumanPause, type HumanPauseSource, type HumanPauseState } from "@/lib/guest-ai/policy/human-pause";
 import {
   checkRequestedEarlyCheckin,
@@ -1231,7 +1231,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 
     const ownership = resolveCaseOwnership(ctx.guest.openCases, decision.caseRelation);
     // M7.5.24: assunto que está com uma pessoa da equipe (sem caso assim, `free` e nada muda)
-    const teamTopic = evaluateTeamTopic(decision, ctx.guest.openCases, /\bteam_topic_confirm\b/.test(input.retryNote ?? ""));
+    const teamTopic = evaluateTeamTopic(decision, ctx.guest.openCases, /\bteam_topic_confirm\b/.test(input.retryNote ?? ""), (input.retryNote ?? "").includes(RELAY_ALREADY_SAID_NOTE));
     const situation: ChainSituation = { ...situationOf(decision, ownership), ...(teamTopic.topics.length ? { teamTopic } : {}) };
 
     // B2.5 — IA pausada pela equipe: só `paused` ou `urgent_internal_alert`; NUNCA resposta ao hóspede.

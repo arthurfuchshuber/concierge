@@ -282,6 +282,49 @@ describe("há uma pessoa NESTE assunto?", () => {
     const shared = await presence(sent, [turnOf({ outcome_code: "team_topic_ack" })]);
     expect([shared.ackUsed("i1"), shared.ackUsed("i2")]).toEqual([true, true]);
   });
+  describe("aviso entregue logo antes da mensagem que abriu a ocorrência (M7.5.70)", () => {
+    const said = (over: Row = {}) => turnOf({ trigger_message_id: "m1", outcome_code: "team_relay_said", ...over });
+    const next = inc({ openedAt: at(20, 5), openedMessageId: "m2" });
+    const told = async (messages: Row[], turns: Row[] = [said()], incidents = [next]) => [
+      ...(await presence(messages, turns, { incidents })).relayedBeforeIds,
+    ];
+    it("caso real: aviso, e em seguida a rajada em que o detector abriu a ocorrência", async () => {
+      expect(await told([ai(at(20, 1)), guest("m2", at(20, 2)), guest("m3", at(20, 3))])).toEqual(["i1"]);
+      expect(await told([ai(at(20, 1)), guest("m0", at(20, 2)), guest("m2", at(20, 3))])).toEqual(["i1"]);
+    });
+    it("a posse continua sem prova: a IA segue conduzindo", async () => {
+      expect((await presence([ai(at(20, 1)), guest("m2", at(20, 2))], [said()], { incidents: [next] })).ownedIncidentIds.size).toBe(0);
+    });
+    it("aviso gerado e não entregue, ou que saiu depois da mensagem, não conta", async () => {
+      expect(await told([guest("m2", at(20, 2))])).toEqual([]);
+      expect(await told([guest("m2", at(20, 2)), ai(at(20, 3))])).toEqual([]);
+    });
+    it("a equipe ou a IA falou no meio, ou a equipe falou depois do aviso: não conta", async () => {
+      expect(await told([ai(at(20, 1)), msg({ created_at: at(20, 2) }), guest("m2", at(20, 3))])).toEqual([]);
+      expect(await told([ai(at(20, 1)), guest("m2", at(20, 3)), msg({ created_at: at(20, 4) })])).toEqual([]);
+      expect(await told([ai(at(20, 1)), guest("m0", at(20, 2)), ai(at(20, 3)), guest("m2", at(20, 4))])).toEqual([]);
+    });
+    it("aviso de outra coisa que não problema, ou turno que só encaminhou, não conta", async () => {
+      const talk = [ai(at(20, 1)), guest("m2", at(20, 2))];
+      expect(await told(talk, [said({ intents: ["informational_query"] })])).toEqual([]);
+      expect(await told(talk, [said({ outcome_code: "human_action" })])).toEqual([]);
+      expect(await told(talk, [said({ outcome_code: "team_topic_ack_i9" })])).toEqual([]);
+    });
+    it("ocorrência que já existia antes do aviso, ou de outra conversa, não entra", async () => {
+      expect(await told([ai(at(20, 1)), guest("m2", at(20, 2))], [said()], [inc()])).toEqual([]);
+      expect(await told([ai(at(20, 1)), { ...guest("m2", at(20, 2)), conversation_id: "c9" }])).toEqual([]);
+      const both = await loadTeamPresence(
+        db({
+          property_chat_messages: [guest("m1", at(19, 58)), ai(at(20, 1)), { ...guest("m2", at(20, 2)), conversation_id: "c9" }],
+          guest_ai_turns: [said()],
+          property_chat_conversations: ["c1", "c9"].map((id) => ({ id, status: "ai", handoff_reason: null })),
+        }),
+        ["c1", "c9"],
+        [next],
+      );
+      expect([...both.relayedBeforeIds]).toEqual([]);
+    });
+  });
   it("falha de leitura fica distinguível de ausência", async () => {
     expect((await presence([], [])).available).toBe(true);
     for (const t of ["property_chat_messages", "guest_ai_turns", "property_chat_conversations"])

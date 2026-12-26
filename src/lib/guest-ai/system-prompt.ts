@@ -28,6 +28,7 @@ import { NAME_CLAIM_LIMITS } from "./validation/name-claims";
 import { STAY_CLAIM_LIMITS } from "./validation/stay-claims";
 import { isConductBlock, isSuspicionBlock } from "./validation/commitment-text";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
+import { RELAY_ALREADY_SAID_NOTE } from "@/lib/guest-ai/policy/team-topic";
 import { DECISION_FORMAT_SPEC, DECISION_FORMAT_SPEC_V7, DECISION_FORMAT_SPEC_V8 } from "@/lib/guest-ai/orchestrator/decision";
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { SAME_PLACE_READING } from "./same-place";
@@ -376,6 +377,10 @@ const UNIT_REFS_V7 = `## Acomodações citadas na resposta
  * decide de novo se a mensagem pede resposta. Os demais bloqueios pedem resposta completa e coerente.
  */
 function retrySection(retry: string): string {
+  // M7.5.70: o aviso de retorno já chegou ao hóspede. Só a IA sabe se a mensagem é do mesmo problema.
+  if (retry.includes(RELAY_ALREADY_SAID_NOTE)) {
+    return `## Correção desta tentativa\nA tentativa anterior não pôde ser usada (${retry}). Você já levou um problema à equipe, e o hóspede já recebeu o aviso de que ela dá retorno. Releia a conversa e conclua o que a mensagem atual traz. É o mesmo problema, sem nada que mude o que a equipe já sabe: nada ficou devendo, então caseRelation related, shouldReply false, strategy silence e reply vazio, com intents como a mensagem é. É o mesmo problema, com um fato novo que ajuda quem vai resolver: caseRelation related, strategy handoff, reply vazio e, em handoff.question, o fato novo. É outro problema, uma pergunta ou algo que espera resposta: responda a isso com um reply completo, sem repetir o aviso, e use caseRelation new quando for outro problema.`;
+  }
   if (/\bsilence_/.test(retry)) {
     return `## Correção desta tentativa\nA tentativa anterior não pôde ser usada (${retry}): o silêncio veio incoerente com os demais campos. Releia a mensagem e decida de novo pela regra do silêncio. Se ela não pede resposta, use shouldReply false, strategy silence, reply vazio, intents só entre acknowledgment, other, arrival_confirmation e departure_confirmation, sem encaminhamento, compromisso, credencial ou alteração formal. Se pede, escreva um reply completo, com todos os campos coerentes entre si.`;
   }

@@ -324,3 +324,9 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
 - 26/12/2026 — titular (16:48 e 16:49 UTC): em horário e valor a equipe SEMPRE decide, por botões, e a IA segue conduzindo;
   vale para qualquer situação. Substitui, no 4.1 e no 4.3, a saída tardia sempre negada pela IA (01/12/2026) e a virada no
   mesmo dia sem cartão (11/11/2026). Os 3.7, 4.2, 4.4, 4.5 e 4.6 não mudam.
+- 26/12/2026 — M7.5.70 (silêncio certo tratado como falha): a intenção declarada é sinal, não prova. O silêncio sobre relato de
+  problema ou pedido operacional vale quando a mensagem é do ÚNICO caso aberto e o hóspede já recebeu o aviso de que a equipe dá
+  retorno: direto, se o caso está comprovadamente com a equipe (`ackUsed`); depois de a IA reler e confirmar que é o mesmo
+  problema, se a ocorrência foi aberta por mensagem que chegou logo após o aviso (`relayedBefore`). Pergunta, emergência,
+  ocorrência grave, problema novo, dois casos, encaminhamento, compromisso, credencial, pedido formal e marco seguem recusando.
+  Fato novo vai à equipe sem texto ao hóspede. Silêncio que não se comprova avisa a equipe com o motivo verdadeiro.

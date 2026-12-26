@@ -396,6 +396,11 @@ export interface TeamPresence {
    * resposta que levou o assunto à equipe (`originMessageIds`: as mensagens que abriram o caso).
    */
   ackUsed: (caseId: string, originMessageIds?: readonly string[]) => boolean;
+  /**
+   * M7.5.70: ocorrências abertas por mensagem que chegou logo depois de a IA levar um problema à equipe e o hóspede receber
+   * esse aviso, sem outra fala nossa no meio ("não resolveu" enviado enquanto o aviso saía).
+   */
+  relayedBeforeIds: ReadonlySet<string>;
   /** Alguma leitura falhou: a ausência de prova não é confiável. */
   available: boolean;
 }
@@ -513,8 +518,23 @@ export async function loadTeamPresence(
     return (nextGuest < 0 ? after : after.slice(0, nextGuest)).some((m) => m["role"] === "assistant" && m["sender_type"] === "ai");
   });
   const acks = delivered.map((t) => t["outcome_code"]);
+  const relayedBefore = incidents.filter((x) => {
+    const opening = talk.findIndex((m) => m["id"] === x.openedMessageId && m["role"] === "user");
+    if (opening < 0) return false;
+    const before = talk.slice(0, opening).filter((m) => m["conversation_id"] === talk[opening]!["conversation_id"]);
+    return delivered.some((t) => {
+      if (t["outcome_code"] !== TEAM_RELAY_SAID_CODE || !Array.isArray(t["intents"]) || !t["intents"].includes("problem_report")) return false;
+      const at = before.findIndex((m) => m["id"] === t["trigger_message_id"]);
+      if (at < 0) return false;
+      // o aviso pode sair em mais de uma mensagem; depois dele, só o hóspede falou até abrir a ocorrência
+      const after = before.slice(at + 1);
+      const guestAgain = after.findIndex((m) => m["role"] === "user");
+      return after.some((m) => m["role"] === "assistant") && (guestAgain < 0 || after.slice(guestAgain).every((m) => m["role"] === "user"));
+    });
+  });
   return {
     ownedIncidentIds: owned,
+    relayedBeforeIds: new Set(relayedBefore.map((x) => x.id)),
     ackUsed: (caseId, originMessageIds = []) =>
       acks.includes(TEAM_TOPIC_ACK_CODE) ||
       acks.includes(teamTopicAckCode([caseId])) ||

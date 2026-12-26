@@ -41,6 +41,11 @@ export function teamTopicAckCode(caseIds: readonly string[]): string {
 }
 /** Turno que levou o problema à equipe E já disse ao hóspede que ela volta (M7.5.62): o aviso daquele assunto está dado. */
 export const TEAM_RELAY_SAID_CODE = "team_relay_said";
+/**
+ * M7.5.70: vai na nota da nova tentativa quando o hóspede já foi avisado de um problema e o caso aberto pode ser o mesmo.
+ * A IA relê e conclui; mantido o silêncio, ele vale.
+ */
+export const RELAY_ALREADY_SAID_NOTE = "aviso_ja_dado";
 /** Código gravado quando as tentativas se esgotam e só a equipe é avisada. */
 export const TEAM_TOPIC_HELD_CODE = "team_topic_held";
 /** Tamanho máximo da frase curta (assinatura estrutural; o conteúdo segue nos validadores de sempre). */
@@ -98,6 +103,11 @@ export interface TeamTopicVerdict {
   reask?: true;
   /** Só há decisões à espera do toque: nenhuma pessoa conduz o assunto, e a frase curta não tira a conversa da IA. */
   onlyPending?: true;
+  /**
+   * M7.5.70: relato de problema ligado a UM caso aberto, com o aviso de retorno já entregue ao hóspede. `settled` = calar não
+   * deixa nada devendo. `confirm` = falta a IA reler e dizer que é o mesmo problema.
+   */
+  alreadyTold?: "settled" | "confirm";
 }
 
 export function teamOwnedCases(cases: readonly OpenCase[]): OpenCase[] {
@@ -109,8 +119,23 @@ export function evaluateTeamTopic(
   d: ModelDecision,
   cases: readonly OpenCase[],
   reviewed = false,
+  sameProblemReviewed = false,
 ): TeamTopicVerdict {
   const owned = teamOwnedCases(cases);
+  const open = cases.filter((c) => c.topic !== null);
+  // com mais de um caso não se sabe de qual a mensagem fala: nada se conclui
+  const only = d.caseRelation === "related" && open.length === 1 ? open[0]! : null;
+  if (owned.length === 0 && only?.relayedBefore && only.severity !== "grave" && !decisionSignals(d).intents.includes("emergency"))
+    return {
+      // com texto, a IA segue livre como em qualquer ocorrência; sem texto, a mensagem pode ir à equipe que já está com o problema
+      state: d.reply.trim() === "" ? "waiting" : "free",
+      protectedKinds: [],
+      topics: [only.topic as string],
+      caseIds: [only.id],
+      declaredKinds: [],
+      signal: "relation",
+      alreadyTold: sameProblemReviewed ? "settled" : "confirm",
+    };
   if (owned.length === 0)
     return {
       state: "free",
@@ -151,6 +176,7 @@ export function evaluateTeamTopic(
     declaredKinds: sig.formalChangeRequests.filter((k) => allKinds.includes(k)),
     signal,
     ...(onlyPending ? { onlyPending } : {}),
+    ...(only?.teamOwned && only.ackUsed ? { alreadyTold: "settled" as const } : {}),
   });
 
   if (sig.intents.includes("emergency")) return as("free");
