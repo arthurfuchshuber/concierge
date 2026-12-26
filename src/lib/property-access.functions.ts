@@ -63,7 +63,8 @@ const signAccessMedia = createServerOnlyFn(
       const ports = createImageResolverPorts(supabaseAdmin as never, { supabaseOrigin: new URL(process.env.SUPABASE_URL ?? "").origin });
       prefixes = [...prefixes, ...(await ports.allowedImageOwners(propertyId))];
     } catch {
-      /* silent — sem a lista de membros, só a pasta do dono */
+      // Código fixo de diagnóstico (sem dado do imóvel nem de pessoa): sem a lista de membros, só a pasta do dono.
+      console.warn("[H52_ACCESS_MEDIA_MEMBERS_UNAVAILABLE]");
     }
     const subset = { gate_media: p.gate_media, lock_media: p.lock_media, checkin_media: p.checkin_media };
     const signed = await signGuideAccessMedia(subset, {

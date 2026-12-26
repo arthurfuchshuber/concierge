@@ -175,11 +175,16 @@ describe("H5.2 mídia de acesso", () => {
 
   it("lista de membros indisponível: só a pasta do dono é assinada (a do membro vira nulo)", async () => {
     state.members = "falha";
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
     row.gate_media = [{ url: ref(OWNER, "a.jpg"), type: "image" }];
     row.lock_media = [{ url: ref(MEMBER, "b.jpg"), type: "image" }];
     const r = await leitura();
     expect(r.gateMedia[0]!.url).toMatch(/token=T/);
     expect(r.lockMedia).toEqual([]);
+    // código fixo de diagnóstico, sem id de imóvel nem de pessoa
+    expect(aviso).toHaveBeenCalledWith("[H52_ACCESS_MEDIA_MEMBERS_UNAVAILABLE]");
+    expect(JSON.stringify(aviso.mock.calls)).not.toMatch(new RegExp(`${PROP}|${OWNER}|${MEMBER}`));
+    aviso.mockRestore();
   });
 
   it("sem acesso ao imóvel: erro ANTES de ler ou assinar qualquer coisa", async () => {
