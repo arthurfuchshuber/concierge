@@ -683,6 +683,12 @@ Testes: `__tests__/m7524-contexto-inteiro.test.ts`; mutantes em `tools/m7524e2-m
 - Fora daqui: os textos fixos da resposta após decisão da equipe (M7.5.15, PR próprio), o rótulo do cadeado e do portão na entrega da senha (código, UX-5), e a lista e a releitura do silêncio (`ack-silence.ts`), que só saem depois de medidas.
 - Voltar atrás = reverter o commit (só texto; sem migration e sem chave). `roteiro-versao-unica.test.ts` prova que o texto chega, não que o modelo conduz bem.
 
+## Gentileza em todas as falas, sem recitar regra (26/12/2026, titular)
+Testes: `__tests__/gentileza-sem-regulamento.test.ts`.
+- Caso do Studio 101: a hóspede perguntou se dava para adiantar a entrada e recebeu "o nosso horário oficial de entrada é a partir das 15h". O modelo copiava o vocabulário do roteiro ("vale o horário oficial", "a saída precisa ser pontual"), então a rigidez saiu do roteiro.
+- PRINCÍPIO GERAL, para qualquer assunto e não só horário ou limpeza (titular, 26/12, 13h49): primeiro entender a situação, depois responder a ela. Regra, horário, limite e procedimento são referência para conduzir, não texto a recitar. A firmeza está na decisão, nunca no tom. NÃO virar lista de palavras proibidas, frase pronta nem trava em código.
+- Nada mudou no que vale: horários, entrada antecipada sem promessa, saída tardia impossível, chegada depois do limite. O que o hóspede pode ou não fazer continua claro.
+
 ## Quem julga a entrada é a IA (M7.5.25, 24/12/2026 — decisões do titular; substitui as de 10/11, 03/12 e a M7.5.3)
 Testes: `__tests__/ops-chegada-entrada.test.ts`, `__tests__/m75-registro-de-entrada.test.ts`.
 - PRINCÍPIO: nenhuma frase, sozinha, confirma ou barra o check-in. "Já peguei a chave" pode ser a última etapa ou ainda faltar garagem, bloco e andar. A IA julga pela conversa e pelas etapas de acesso daquele imóvel; se falta etapa ou há dúvida, conduz a próxima com naturalidade.
