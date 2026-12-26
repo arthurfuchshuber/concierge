@@ -119,9 +119,10 @@ import {
 import { sharedBreaker, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
 import { primaryModelId, usablePrimary } from "@/lib/ai-core/router/primary";
 import { ESCALATE_MIN_MS, initialRoute, ROUTER_ESCALATION_MODEL, ROUTER_POLICY_VERSION } from "@/lib/ai-core/router/policy";
-import { catalogSpec } from "@/lib/ai-core/catalog";
+import { breakerKey, catalogSpec } from "@/lib/ai-core/catalog";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
-import { guestRouterEnabled } from "./router-flag";
+import { ElasticTurn, HANDOFF_CONVERSATION_DAILY_USD, HANDOFF_TURN_CEILING_USD } from "./elastic-turn";
+import { guestElasticEnabled, guestRouterEnabled } from "./router-flag";
 import {
   createTurnGenerator,
   TurnGeneratorStop,
@@ -796,8 +797,10 @@ export async function generateGuestAiTurn(
   const schedule = deps.schedule ?? defaultSchedule;
   const started = now();
   const timings = turnTimings({ longTurn: deps.longTurn === true });
-  const stageMaxMs = timings.stageMaxMs;
+  const elasticOn = guestElasticEnabled(env) && !deps.generator;
   const deadlineMs = deps.deadlineMs ?? timings.deadlineMs;
+  // com a passagem, a geração pode ter dois modelos em sequência: a etapa usa o prazo do turno (que não muda)
+  const stageMaxMs = elasticOn ? deadlineMs : timings.stageMaxMs;
   const remainingMs = () => Math.max(0, deadlineMs - (now() - started));
   const controller = new AbortController();
   const cancelTimer = schedule(() => controller.abort(), deadlineMs);
@@ -878,15 +881,17 @@ export async function generateGuestAiTurn(
 
     // 3) posse humana (só leitura, para o cartão) — nunca veto
     let humanInCommand: boolean | null = null;
-    try {
+    const readHumanInCommand = async (): Promise<boolean | null> => {
       const nowIso = new Date(now()).toISOString();
       const own = deps.loadOwnership
         ? await deps.loadOwnership(turn, db, controller.signal, nowIso)
         : await loadConversationOwnership(turn, { db, signal: controller.signal, nowIso });
-      humanInCommand =
-        own.status === "identified" || own.status === "none"
-          ? deriveHumanOwnership(own.row, nowIso).aiPausedByTeam
-          : null;
+      return own.status === "identified" || own.status === "none"
+        ? deriveHumanOwnership(own.row, nowIso).aiPausedByTeam
+        : null;
+    };
+    try {
+      humanInCommand = await readHumanInCommand();
     } catch {
       humanInCommand = null;
     }
@@ -1137,6 +1142,22 @@ export async function generateGuestAiTurn(
      */
     const routerOn = guestRouterEnabled(env) && !deps.generator;
     const breaker = deps.breaker ?? sharedBreaker;
+    /** Passagem decidida pelo modelo: uma ida e uma volta no TURNO, somando as novas tentativas. */
+    const elastic = elasticOn
+      ? new ElasticTurn({
+          primary: catalogSpec(turnModel)!,
+          canUse: (target) => breaker.canUse(breakerKey(target)),
+          teamTookOver: async () => humanInCommand !== true && (await readHumanInCommand()) !== false,
+          reserve: async () =>
+            (await s.reserveHandoff?.({
+              suggestionId: c.suggestionId,
+              attempt: c.attempt,
+              turnCeilingUsd: HANDOFF_TURN_CEILING_USD,
+              conversationDailyUsd: HANDOFF_CONVERSATION_DAILY_USD,
+              dailyCostLimitUsd: turnListingDailyCostUsd(env),
+            })) ?? null,
+        })
+      : null;
     const astraMinMs = () => Math.max(timings.retryMinMs, ESCALATE_MIN_MS);
     let routedInitial = false;
     /**
@@ -1195,7 +1216,8 @@ export async function generateGuestAiTurn(
             loadVision,
             loadToolContext,
             toolHttp: deps.toolHttp,
-            ...(routerOn ? { breaker } : {}),
+            ...(routerOn || elastic ? { breaker } : {}),
+            ...(elastic ? { elastic } : {}),
           });
     /** Todos os geradores do turno: as quedas de modelo de cada tentativa vão ao rastro, não só as da última. */
     const generators: ReturnType<typeof buildGenerator>[] = [];
@@ -1256,9 +1278,9 @@ export async function generateGuestAiTurn(
       loadCityEvents: ports.loadCityEvents,
       loadLivingDocument: ports.loadLivingDocument,
       loadPendingReply: ports.loadPendingReply,
-      generate: (prompt, sg) => {
+      generate: async (prompt, sg) => {
         // C.2: rota inicial pelo router (tabela do AJ-01 + orçamento do AJ-03); só uma vez, antes da 1ª chamada
-        if (routerOn && !routedInitial && generator.telemetry().calls === 0) {
+        if ((routerOn || elastic) && !routedInitial && generator.telemetry().calls === 0) {
           routedInitial = true;
           const left = remainingMs();
           const route = initialRoute({
@@ -1272,6 +1294,15 @@ export async function generateGuestAiTurn(
           // sem modelo disponível: segue no primário e o circuito recusa no gateway = falha técnica explícita
           const wantedModel = route.model?.id ?? primaryModel;
           routeLog(chainRuns, "inicial", wantedModel, [route.reason]);
+          // Gemini fora do ar com a passagem ligada: o GPT assume e isso é a ida do turno, com a mesma reserva de custo
+          const wanted = catalogSpec(wantedModel);
+          if (elastic && wanted?.vendor === "openai") {
+            const from = catalogSpec(turnModel)!;
+            const refused = await elastic.authorize();
+            // recusada: o GPT ainda responde (o Gemini está fora), dentro do teto de sempre e sem volta
+            if (refused) elastic.refused(from, refused);
+            else elastic.moved(from, wanted, "fornecedor_indisponivel");
+          }
           if (wantedModel !== turnModel) {
             turnModel = wantedModel;
             generator = makeGenerator();
@@ -1284,6 +1315,7 @@ export async function generateGuestAiTurn(
       guard: SECRET_SCRUBBER,
       stageTimeoutMs: Math.max(1_000, Math.min(stageMaxMs, Math.floor(remainingMs()))),
       turnDeadlineMs: Math.max(1_000, Math.min(stageMaxMs, Math.floor(remainingMs()))),
+      ...(elastic ? { turnDeadlineCeilingMs: stageMaxMs } : {}),
       signal: controller.signal,
       now,
       schedule,
@@ -1380,7 +1412,9 @@ export async function generateGuestAiTurn(
       const note = correctiveRetryNote(seen, i === MAX_CORRECTIVE_RETRIES - 1);
       spentInTurnUsd += generator.telemetry().costUsd;
       // C.2 · AJ-04: só a 1ª nova tentativa de bloqueio corrigível troca para o Astra (as seguintes ficam nele)
-      if (routerOn && i === 0 && turnModel !== ROUTER_ESCALATION_MODEL && escalatableRefusal(outcome) && breaker.canUse("openai") && remainingMs() >= astraMinMs()) {
+      // Com a ida já gasta pelo modelo, a nova tentativa fica com quem está com o caso
+      if (elastic?.active) turnModel = elastic.active;
+      else if (routerOn && i === 0 && turnModel !== ROUTER_ESCALATION_MODEL && escalatableRefusal(outcome) && breaker.canUse("openai") && remainingMs() >= astraMinMs()) {
         turnModel = ROUTER_ESCALATION_MODEL;
         routeLog(chainRuns + 1, "nova_tentativa", turnModel, ["bloqueio_corrigivel", reason]);
       }
@@ -1567,6 +1601,7 @@ export async function generateGuestAiTurn(
       // quem respondeu de fato, e por quê, quando o principal configurado não é o 3.8 (primeiro: o banco corta em 500)
       ...(primaryModel !== GUEST_AI_RESERVE_MODEL && g.model ? [`modelo:${g.model}`] : []),
       ...[...new Set(modelDrops)].map((d) => `queda_modelo:${d}`),
+      ...(elastic?.notes ?? []),
       ...(outcome.audit.checks.stayCleared?.length ? [`noite_explicada:t${chainRuns}=${outcome.audit.checks.stayCleared.join("|")}`] : []),
       ...(dropped ? [`marco_retirado:${dropped.kind}:${dropped.blocks.join("|")}`] : []),
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),

@@ -63,11 +63,24 @@ export type TurnStoreResult =
   | { kind: "invalid"; reason: string }
   | { kind: "error" };
 
+export interface HandoffReserveInput {
+  suggestionId: string;
+  attempt: number;
+  turnCeilingUsd: number;
+  conversationDailyUsd: number;
+  dailyCostLimitUsd: number;
+}
+
 export interface TurnStore {
   claim(input: TurnClaimInput): Promise<TurnClaimResult>;
   /** Estado atual (conferido imediatamente antes de chamar o Gateway). `missing` quando a linha sumiu. */
   state(suggestionId: string): Promise<{ state: TurnState | "missing"; attempt: number } | null>;
   store(input: TurnResultInput): Promise<TurnStoreResult>;
+  /**
+   * Reserva de custo da passagem ao outro modelo (uma por geração). Teto autorizado, ou `null`: recusada, com erro ou
+   * função ainda não aplicada no banco. Ausente (armazenamento de teste) = nunca autoriza.
+   */
+  reserveHandoff?(input: HandoffReserveInput): Promise<number | null>;
 }
 
 type J = Record<string, unknown>;
@@ -125,6 +138,16 @@ export function createTurnStore(rpc: GuestAiTurnRpc): TurnStore {
       const s = str(d["state"]);
       const a = int(d["generation_attempts"]);
       return s && a !== null ? { state: s as TurnState | "missing", attempt: a } : null;
+    },
+    async reserveHandoff(i) {
+      const res = await rpc.call("guest_ai_reserve_handoff", {
+        p_suggestion_id: i.suggestionId,
+        p_attempt: i.attempt,
+        p_turn_ceiling_usd: i.turnCeilingUsd,
+        p_conversation_daily_usd: i.conversationDailyUsd,
+        p_daily_cost_limit_usd: i.dailyCostLimitUsd,
+      });
+      return !res.error && obj(res.data)?.["result"] === "granted" ? i.turnCeilingUsd : null;
     },
     async store(i) {
       const res = await rpc.call("guest_ai_store_turn", {
