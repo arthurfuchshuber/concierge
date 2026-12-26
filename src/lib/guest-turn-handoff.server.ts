@@ -8,10 +8,10 @@ import type { PushAttempt } from "@/lib/audit/formal-change-handoff";
 
 export interface TeamAlert {
   conversationId: string;
-  property: { id: string; name: string };
+  property: { id: string; name: string | null };
   reason: string;
   urgency: string | null;
-  guestMessage: string;
+  guestMessage: string | null;
   /** Lido só quando há push, depois da lista de quem recebe. */
   guest: () => Promise<{ name: string | null; checkinDate: string | null }>;
   /** Quem já recebeu o push desta mesma mensagem na chegada (Fase 57). */
