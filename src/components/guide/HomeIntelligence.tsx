@@ -21,7 +21,7 @@ import {
   Sun,
 } from "lucide-react";
 import { getDailyTip, type DailyTip } from "@/lib/daily-tip.functions";
-import { ensureGuidePass } from "@/lib/guest-pass-client";
+import { ensureGuidePass, guidePreviewToken } from "@/lib/guest-pass-client";
 import { getLiveWeather, type LiveWeather } from "@/lib/live-weather.functions";
 import { openGuideChat } from "@/lib/guide-chat-event";
 
@@ -217,7 +217,7 @@ export function HomeIntelligence({
   useEffect(() => {
     let alive = true;
     const tick = () => {
-      liveWeatherFn({ data: { propertyId, fromDate: checkinDate ?? undefined } })
+      liveWeatherFn({ data: { propertyId, fromDate: checkinDate ?? undefined, previewToken: guidePreviewToken() } })
         .then((w) => alive && w && setLive(w))
         .catch(() => { /* silent — live weather fetch is optional */ })
         .finally(() => alive && setWeatherLoading(false));
