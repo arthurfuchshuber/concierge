@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T15:50:18.808Z";
+export const GENERATED_AT = "2026-12-26T16:01:56.651Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7386,6 +7386,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8239af3e48e5c170ac398b2a916ee438"
   },
   {
+    "doc_key": "rule:readStoredHashes",
+    "kind": "rule",
+    "title": "Regra — readStoredHashes",
+    "content": "`doc_key` → `content_hash` de TUDO que está gravado. Segue da última chave lida até a página vazia: não depende do\ntamanho que o banco aceita por resposta. Qualquer página com erro lança: base lida pela metade faria refazer trechos\niguais (custo) e esconderia os que precisam sair.",
+    "source_path": "src/lib/assistant/system-knowledge.server.ts",
+    "audience": [],
+    "content_hash": "fb0732bfd55032a77bf9f99deccbca4b"
+  },
+  {
     "doc_key": "rule:REARM_MIN_FILLED_STREAK",
     "kind": "rule",
     "title": "Regra — REARM_MIN_FILLED_STREAK",
@@ -7672,6 +7681,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/trust.ts",
     "audience": [],
     "content_hash": "9de0f4e2b725f93d34cfe7797d0257f3"
+  },
+  {
+    "doc_key": "rule:reindexSystemKnowledge",
+    "kind": "rule",
+    "title": "Regra — reindexSystemKnowledge",
+    "content": "`removalBlocked`: a lista do código veio vazia ou muito menor que a gravada, e os trechos sobrando ficaram onde\nestavam. Exclusão que falha no meio lança: nunca é apresentada como concluída, e a rodada seguinte termina.",
+    "source_path": "src/lib/assistant/system-knowledge.server.ts",
+    "audience": [],
+    "content_hash": "7d121623d9ce275fcdb57de3eaf40664"
   },
   {
     "doc_key": "rule:RelDayTime",
@@ -11580,6 +11598,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c302d419c1959ec7e349a91559cd8627"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai-version.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guest-ai-version.server.ts",
+    "content": "M8 (26/12/2026): dicionário das versões da IA do hóspede. O turno leva só o código (`turn/version-mark.ts`); aqui fica,\numa vez por código e geração, o que ele significa. Fora de `guest-ai/`, que não escreve em tabela.",
+    "source_path": "src/lib/guest-ai-version.server.ts",
+    "audience": [],
+    "content_hash": "3007598a4b26b31cddf4df3741b69dc6"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/ack-silence.ts:0",
     "kind": "rule",
     "title": "Regra em ack-silence.ts",
@@ -12903,7 +12930,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10127",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10193",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -12912,7 +12939,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10621",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:10687",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -12921,7 +12948,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11261",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11327",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -12930,7 +12957,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11567",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11633",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -12939,7 +12966,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11856",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11922",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
@@ -12948,7 +12975,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12229",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12295",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -13036,6 +13063,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/stage-timing-note.ts",
     "audience": [],
     "content_hash": "42facb57a61c65c6ad239fcd7dd118ee"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/version-mark.ts:0",
+    "kind": "rule",
+    "title": "Regra em version-mark.ts",
+    "content": "M8 (26/12/2026): VERSÃO da IA em cada turno. A régua de homologação conta casos por versão, e o turno não guardava\nqual roteiro, contrato, modelo e chaves o produziram (`SYSTEM_PROMPT_VERSION` não acompanha toda mudança do texto).\nCada turno leva um código curto no rastro da geração; o que o código significa fica UMA vez em `ai_system_events`\n(`guest-ai-version.server.ts`). Aqui só há leitura de constantes e de chaves: nenhum dado de conversa, nenhum segredo.",
+    "source_path": "src/lib/guest-ai/turn/version-mark.ts",
+    "audience": [],
+    "content_hash": "4a31c36f1fe786b8800929de4ac41591"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/types.ts:11572",

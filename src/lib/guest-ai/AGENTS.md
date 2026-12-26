@@ -676,6 +676,13 @@ Testes: `__tests__/m7524-contexto-inteiro.test.ts`; mutantes em `tools/m7524e2-m
 - O bloco do histórico declara o corte como fato (`anteriores_omitidas="N"` e, se for o caso, `antigas_preservadas_por_caso="N"`), sem instrução nova no roteiro.
 - Rastro: `contexto_enxuto:carregadas=…;enviadas=…;retiradas=…;sem=…;caracteres=…` em `blocked_detail`, também quando houve resposta. Sem prompt montado, `enviadas=0`. Sem essa marca, o contexto inteiro coube. O teto de 200 mil caracteres só se revê com esse dado.
 
+## Roteiro em versão única (26/12/2026)
+- `system.2026-12-26.1` e `persona.2026-12-26.1` reúnem num texto só M7.5.11, M7.5.12, M7.5.15 (princípio), M7.5.16, M7.1-N2, o tom da M7.5.24, o princípio da M7.5.25 e o da CREDS-01. Um assunto, uma redação: mudança futura edita o parágrafo do assunto, não acrescenta outro.
+- São princípios de interpretação pelo contexto. Não viram lista de palavras, gatilho nem trava em código. Nenhuma regra de negócio, senha, horário ou valor mudou.
+- Desculpa (titular, 24/12): em problema que está com a equipe, a IA acolhe sem desculpa, culpa nem responsabilidade; a desculpa por falha material que ela mesma conduz continua (01/12).
+- Fora daqui: os textos fixos da resposta após decisão da equipe (M7.5.15, PR próprio), o rótulo do cadeado e do portão na entrega da senha (código, UX-5), e a lista e a releitura do silêncio (`ack-silence.ts`), que só saem depois de medidas.
+- Voltar atrás = reverter o commit (só texto; sem migration e sem chave). `roteiro-versao-unica.test.ts` prova que o texto chega, não que o modelo conduz bem.
+
 ## Quem julga a entrada é a IA (M7.5.25, 24/12/2026 — decisões do titular; substitui as de 10/11, 03/12 e a M7.5.3)
 Testes: `__tests__/ops-chegada-entrada.test.ts`, `__tests__/m75-registro-de-entrada.test.ts`.
 - PRINCÍPIO: nenhuma frase, sozinha, confirma ou barra o check-in. "Já peguei a chave" pode ser a última etapa ou ainda faltar garagem, bloco e andar. A IA julga pela conversa e pelas etapas de acesso daquele imóvel; se falta etapa ou há dúvida, conduz a próxima com naturalidade.
@@ -823,12 +830,10 @@ Testes: `__tests__/m7539-entrada-qualquer-assunto.test.ts`.
 - O motivo do não avanço é gravado no fim, por ela. Gravar antes ocuparia a chave mensagem + ação e impediria a baixa.
 - Se o modelo reconhece melhor a entrada nessa segunda leitura é algo que só se mede em produção.
 
-## Roteiro em versão única (26/12/2026)
-- `system.2026-12-26.1` e `persona.2026-12-26.1` reúnem num texto só M7.5.11, M7.5.12, M7.5.15 (princípio), M7.5.16, M7.1-N2, o tom da M7.5.24, o princípio da M7.5.25 e o da CREDS-01. Um assunto, uma redação: mudança futura edita o parágrafo do assunto, não acrescenta outro.
-- São princípios de interpretação pelo contexto. Não viram lista de palavras, gatilho nem trava em código. Nenhuma regra de negócio, senha, horário ou valor mudou.
-- Desculpa (titular, 24/12): em problema que está com a equipe, a IA acolhe sem desculpa, culpa nem responsabilidade; a desculpa por falha material que ela mesma conduz continua (01/12).
-- Fora daqui: os textos fixos da resposta após decisão da equipe (M7.5.15, PR próprio), o rótulo do cadeado e do portão na entrega da senha (código, UX-5), e a lista e a releitura do silêncio (`ack-silence.ts`), que só saem depois de medidas.
-- Voltar atrás = reverter o commit (só texto; sem migration e sem chave). `roteiro-versao-unica.test.ts` prova que o texto chega, não que o modelo conduz bem.
+## M8 · versão da IA em cada turno (26/12/2026)
+- O rastro da geração (`blocked_detail`) começa por `versao:<código>, geracao:<build>` (`turn/version-mark.ts`). O código resume o texto real do roteiro (todos os canais e fases), o contrato (formato e ferramentas), o modelo e o estado das chaves que mudam comportamento. A geração do sistema fica fora do código: publicação sem mudança na IA mantém a versão.
+- O significado do código fica em `ai_system_events` (`guest_ai.version`), gravado por `src/lib/guest-ai-version.server.ts` uma vez por código e geração, sem leitura extra e em melhor esforço. Só estados de chave ("on", "off", "definida"...), nunca o valor.
+- Chave `GUEST_AI_*` nova precisa entrar em `BEHAVIOR_KEYS` ou `SCOPE_KEYS`; o teste `m8-versao-no-turno.test.ts` recusa chave sem classificação. Limite: texto montado fora do roteiro (blocos do `composer.ts` sem mudança de `COMPOSER_VERSION`) só aparece na troca de geração.
 
 ## Jeito de falar nunca cala a IA (M7.5.48, 26/12/2026)
 Testes: `__tests__/m7548-trava-de-conducao.test.ts`; mutantes em `tools/m7548-mutantes.mjs`.
