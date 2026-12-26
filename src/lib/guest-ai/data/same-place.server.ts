@@ -1,0 +1,68 @@
+/**
+ * Leitura do MESMO LOCAL (M7.5.51): anúncio, cadastro público e aprendizados APROVADOS das unidades que `buildPropertyComplex` já agrupou
+ * (mesma conta, mesmo endereço). Quem chama decide o alcance: a IA do hóspede passa a conta do turno; a do painel, só os
+ * imóveis que a pessoa enxerga, com o cliente dela. Falha de leitura ⇒ `unavailable`, nunca "não há".
+ */
+import { normalizeLivingRows } from "@/lib/guest-ai/learning/learning";
+import type { PropertyComplex } from "@/lib/guest-ai/property-complex";
+import { buildSamePlace, type SamePlaceLoad, type SamePlaceUnit } from "@/lib/guest-ai/same-place";
+import { plainGuideTags } from "@/lib/guide-tags";
+import { faqAudience } from "@/lib/playbook-build";
+import { CREDENTIAL_ENTRY_PREFIX, LIVING_DOCUMENT_COLUMNS, cols } from "./projections";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ReadClient = { from: (t: string) => any };
+type Row = Record<string, unknown>;
+
+/** Só os fatos do anúncio: o bruto do canal (dezenas de KB por unidade) não é lido. */
+const FACTS_SELECT = "property_id, synced_at, facts:normalized->facts";
+
+const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+/** Só o que o Dossiê marca como público: campo próprio sem marca é interno, e credencial nunca é público. */
+function publicNotes(id: string, faqs: readonly Row[], fields: readonly Row[]): string[] {
+  const mine = fields.filter((e) => e["property_id"] === id);
+  const audience = new Map(mine.map((e) => [text(e["field_key"]), e["custom_audience"]]));
+  const line = (label: string, value: string) => (value ? [label ? `${label}: ${value}` : value] : []);
+  return [
+    ...faqs.filter((f) => f["property_id"] === id && (audience.get(`faq:${text(f["id"])}`) ?? faqAudience(text(f["question"]))) === "P").flatMap((f) => line(text(f["question"]), text(f["answer"]))),
+    ...mine
+      .filter((e) => e["custom_audience"] === "P" && text(e["field_key"]).startsWith("custom:") && !text(e["field_key"]).startsWith(CREDENTIAL_ENTRY_PREFIX))
+      .flatMap((e) => line(text(e["custom_label"]), text(e["value"]))),
+  ];
+}
+
+export async function loadSamePlace(
+  db: ReadClient,
+  selfId: string,
+  complex: PropertyComplex | null,
+  o: { reserved: boolean },
+): Promise<SamePlaceLoad> {
+  const others = complex?.otherUnits ?? [];
+  if (!others.length) return { status: "none" };
+  try {
+    const ids = [selfId, ...others.map((u) => u.id)];
+    const [listings, learnings, faqs, fields] = await Promise.all([
+      db.from("property_listing_raw_data").select(FACTS_SELECT).in("property_id", ids).order("synced_at", { ascending: false }).limit(60),
+      db.from("guest_ai_learning_entries").select(cols(LIVING_DOCUMENT_COLUMNS)).in("property_id", ids).eq("status", "approved").order("decided_at", { ascending: false }).limit(400),
+      db.from("property_faqs").select("id, property_id, question, answer").in("property_id", ids).order("id", { ascending: true }).limit(400),
+      db.from("property_playbook_entries").select("property_id, field_key, custom_label, custom_audience, value").in("property_id", ids).order("field_key", { ascending: true }).limit(1000),
+    ]);
+    if ([listings, learnings, faqs, fields].some((r) => r.error || !Array.isArray(r.data))) return { status: "unavailable" };
+    const unit = (id: string, name: string, block: string | null | undefined): SamePlaceUnit => {
+      const row = (listings.data as Row[]).find((r) => r["property_id"] === id);
+      const facts = Array.isArray(row?.["facts"]) ? (row["facts"] as Row[]) : [];
+      return {
+        id,
+        name,
+        block: block ?? null,
+        facts: facts.filter((f) => typeof f?.["key"] === "string" && typeof f["content"] === "string").map((f) => ({ key: String(f["key"]), content: plainGuideTags(String(f["content"])) })),
+        notes: publicNotes(id, faqs.data as Row[], fields.data as Row[]),
+        learnings: normalizeLivingRows(id, learnings.data as unknown[]),
+      };
+    };
+    const place = buildSamePlace(unit(selfId, "", complex?.selfBlock), others.map((u) => unit(u.id, u.name, u.block)), o);
+    return place ? { status: "available", place } : { status: "none" };
+  } catch {
+    return { status: "unavailable" };
+  }
+}

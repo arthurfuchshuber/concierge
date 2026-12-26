@@ -854,3 +854,10 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7550-problema-e-da-ia.test.ts`; m
 - Problema antigo ainda sem chamado pode abrir numa fala neutra; o resolvido recente só volta se o hóspede reclamar de novo.
 - `not_yet` não desfaz a transferência pedida pela resposta nem o pedido do hóspede por uma pessoa. Se a resposta falhou, a releitura (M7.5.8) ignora `not_yet`. Faltando informação, quem pergunta à equipe é a própria resposta.
 - Medição: evento `guest_ai.incident_reading` (`needs_person`, `incident_severity`), sem texto. Muitos `not_yet` seguidos de `proven` na mesma conversa = a IA está segurando demais.
+
+## Unidades do mesmo endereço formam um só ambiente (M7.5.51, 26/12/2026, titular)
+Testes: `__tests__/m7551-mesmo-local.test.ts`; mutantes em `tools/m7551-mutantes.mjs`.
+- `same-place.ts` (puro) + `data/same-place.server.ts` valem para as DUAS IAs: `ctx:mesmo_local` no turno do hóspede e `mesmo_local` em `consultar_dossie`. Vínculo automático por `buildPropertyComplex` (mesma conta, rua, número e cidade), sem lista manual nem tela. É lido a cada turno: informação nova em uma unidade já vale nas outras. Nada é copiado nem gravado.
+- Entram só frases que a unidade NÃO tem, com quem as diz: avisos, segurança, situação do prédio, comodidades das categorias externas, descrição, perguntas frequentes e campos do Dossiê marcados como públicos, aprendizados APROVADOS. Quem julga se a frase é do prédio ou da unidade é a IA (`SAME_PLACE_READING`, texto único). Não crie lista de assuntos.
+- Nunca atravessam, por código: credencial, acesso, conteúdo de reserva ativa, preço, regra da casa, horário, cancelamento, avaliação, dado pessoal, campo técnico. As classes que passam são declaradas; classe nova fica fora até alguém decidir.
+- Leitura com falha = incerteza (`same_place_unavailable`; no painel, `nao_lido`), nunca "não há".

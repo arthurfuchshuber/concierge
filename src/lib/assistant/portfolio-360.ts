@@ -3,6 +3,7 @@
 // Tudo recebe o cliente DA PESSOA (RLS) e a lista de imóveis que ela enxerga; nada aqui importa o cliente administrativo.
 // Só LÊ. Onde o dado não existe no cadastro, o resultado diz que não existe (não inventa).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
+import { addressKey } from "@/lib/guest-ai/property-complex";
 import {
   ledgerTotals,
   reconcileProperty,
@@ -504,8 +505,10 @@ export type PropertyRow = {
 export const PORTFOLIO_COLUMNS =
   "id, name, address, address_note, city, state, apartment_number, apartment_floor, in_condominium, has_elevator, parking_spots, gate_label, airbnb_guest_count, airbnb_bedroom_count, airbnb_bathroom_count, airbnb_amenities";
 
-// Chave do prédio/complexo: endereço sem o número da unidade + cidade. Sem endereço não há como agrupar (chave nula).
+// Chave do prédio/complexo: a MESMA da IA de hóspedes (rua + número + cidade, sem apto nem CEP). Sem número: endereço sem o número da unidade + cidade. Sem endereço não há como agrupar (chave nula).
 export function complexKey(p: Pick<PropertyRow, "address" | "city">): string | null {
+  const key = addressKey(p.address, p.city);
+  if (key) return key;
   const a = norm(p.address)
     .replace(
       /\s*[-,]?\s*\b(apto|apt|ap|apartamento|unidade|sala|casa|studio|estudio|loja)\b\.?\s*[\w-]*\s*$/i,
