@@ -561,6 +561,11 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
       const scope = await import("@/lib/tenant-scope.server");
       await scope.assertPropertiesWritable(await scope.tenantScopeFromContext(context), data.ids);
     }
+    // M7.5.76: TUDO OU NADA. O banco grava os imóveis permitidos e pula os outros sem erro; por isso o conjunto inteiro é
+    // conferido antes da primeira gravação. A contagem de linhas, adiante, fica como segunda rede.
+    const ownerOnlyLists = ["manual", "emergency", "faqs", "checkout"] as const;
+    if (Object.keys(data.patch).length > 0 || ownerOnlyLists.some((k) => (data.lists as Record<string, unknown> | undefined)?.[k] !== undefined))
+      await (await import("@/lib/confirmed-write")).assertCanEditProperties(sb, context.userId, data.ids);
     const patch: Record<string, unknown> = Object.fromEntries(
       Object.entries(data.patch).map(([k, v]) => [k, v === "" ? null : v]),
     );
@@ -691,9 +696,6 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
     // Listas
     const lists = data.lists;
     if (lists) {
-      // M7.5.76: apagar a lista de um imóvel que a pessoa não pode alterar não dá erro no banco, só não apaga.
-      if (["manual", "emergency", "faqs", "checkout"].some((k) => (lists as Record<string, unknown>)[k] !== undefined))
-        await (await import("@/lib/confirmed-write")).assertCanEditProperties(sb, context.userId, data.ids);
       // Conta itens existentes por guia para respeitar "fill-empty"
       const listCounts: Record<string, Record<string, number>> = {};
       if (data.mode === "fill-empty") {

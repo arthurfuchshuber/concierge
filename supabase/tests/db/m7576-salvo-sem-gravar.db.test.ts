@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MIGRATIONS_DIR, as, psql, splitSql, startDb, stopDb } from "./harness";
 
 /**
@@ -386,6 +386,48 @@ describe("ou grava, ou avisa que não gravou", () => {
         `SELECT count(*) FROM public.property_playbook_entries WHERE field_key='f:horario_de_check_in'`,
       ),
     ).toBe("0");
+  });
+
+  describe("edição em massa com lista mista é tudo ou nada", () => {
+    const P3 = U(103);
+    beforeEach(() => {
+      // P3 é do próprio membro (ele pode alterar); P1 é de outra conta, onde ele só lê.
+      psql(
+        `DELETE FROM public.properties WHERE id='${P3}'; INSERT INTO public.properties (id, owner_id, name, wifi_ssid, lock_code) VALUES ('${P3}','${MEMBER}','Casa','RedeAntiga','antigo');
+         INSERT INTO public.property_checkout_items (property_id, label, position) VALUES ('${P3}','Feche a janela',0);`,
+      );
+      h.audit.mockClear();
+      ctx(MEMBER);
+    });
+    afterEach(() => void psql(`DELETE FROM public.properties WHERE id='${P3}';`));
+    const editar = async (ids: string[], extra: Record<string, unknown>) =>
+      (await import("@/lib/properties.functions")).runBulkUpdateProperties(
+        { ids, patch: {}, mode: "overwrite", ...extra } as never,
+        ctxNow as never,
+      );
+
+    it("substituir: nem o imóvel permitido é gravado, nem o retrato anterior é registrado", async () => {
+      await expect(editar([P3, P1], { patch: { wifi_ssid: "Nova" } })).rejects.toThrow(
+        SEM_PERMISSAO,
+      );
+      expect([col("wifi_ssid", P3), col("wifi_ssid")]).toEqual(["RedeAntiga", "RedeAntiga"]);
+      expect(h.audit).not.toHaveBeenCalled();
+    });
+    it("só onde está vazio: nem o imóvel permitido é gravado", async () => {
+      psql(`UPDATE public.properties SET wifi_ssid=NULL WHERE id IN ('${P1}','${P3}');`);
+      await expect(
+        editar([P3, P1], { patch: { wifi_ssid: "Nova" }, mode: "fill-empty" }),
+      ).rejects.toThrow(SEM_PERMISSAO);
+      expect([col("wifi_ssid", P3), col("wifi_ssid")]).toEqual(["<nulo>", "<nulo>"]);
+    });
+    it("lista: a do imóvel permitido também fica como estava", async () => {
+      await expect(editar([P3, P1], { lists: { checkout: [] } })).rejects.toThrow(SEM_PERMISSAO);
+      expect(val(`SELECT count(*) FROM public.property_checkout_items`)).toBe("2");
+    });
+    it("só com imóveis que a pessoa pode alterar, grava", async () => {
+      await editar([P3], { patch: { wifi_ssid: "Nova" } });
+      expect(col("wifi_ssid", P3)).toBe("Nova");
+    });
   });
 
   it("replicar para outro imóvel: titular aplica; membro vê o imóvel na lista dos que falharam", async () => {
