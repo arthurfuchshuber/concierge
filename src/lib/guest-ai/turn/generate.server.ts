@@ -23,7 +23,7 @@
 import { loadPendingReply, type PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
 import { declaredGapsCode } from "@/lib/guest-ai/turn/declared-gaps";
 import { credentialDecisionEnabled } from "@/lib/guest-ai/turn/credential-decision-flag";
-import { runTurnChain, type ChainDeps, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
+import { runTurnChain, type ChainDeps, type ChainOutcome, type ChainRefusalCode } from "@/lib/guest-ai/turn-chain";
 import { keepStageNotes, stageTimingNote } from "@/lib/guest-ai/turn/stage-timing-note";
 import { cutKindOf, cutNote, rescueAllowed } from "@/lib/guest-ai/turn/cut-rescue";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
@@ -41,8 +41,8 @@ import { loadConversationContext } from "@/lib/guest-ai/context/conversation-con
 import { fetchConversationHistory, fetchLinkedStayHistory } from "@/lib/guest-ai/data/history.server";
 import { linkedStayReservationId } from "@/lib/guest-ai/reservation-relation";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
-import { decideSilence, rereadSilence } from "@/lib/guest-ai/turn/silence-reread.server";
-import { isBookingNoteTurn } from "@/lib/guest-ai/validation/booking-note";
+import { SILENCE_REREAD_RETRY_TIMEOUT_MS, decideSilence, rereadSilence } from "@/lib/guest-ai/turn/silence-reread.server";
+import { bookingMoment, canRereadBookingNote, type BookingMoment } from "@/lib/guest-ai/validation/booking-note";
 import { greetingDuringPending } from "@/lib/guest-ai/pending-interaction";
 import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-images.server";
 import { fetchGuestProfile } from "@/lib/guest-ai/data/guest-profile.server";
@@ -70,6 +70,7 @@ import { deriveHumanOwnership } from "@/lib/guest-ai/orchestrator/case-ownership
 import { isTeamTopicHold, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
+import { guestAiVersion, withVersionMark } from "./version-mark";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
 import {
@@ -101,7 +102,7 @@ import {
 import {
   TURN_STAGE_MAX_MS,
   LONG_TURN,
-  TURN_MAX_OUTPUT_TOKENS,
+  turnMaxOutputTokens,
   TURN_MAX_COST_USD,
   TURN_MIN_OUTPUT_TOKENS,
   TURN_REASONING_EFFORT,
@@ -111,7 +112,8 @@ import {
   type TurnWarning,
 } from "./contracts";
 import { sharedBreaker, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
-import { ESCALATE_MIN_MS, initialRoute, ROUTER_ESCALATION_MODEL, ROUTER_POLICY_VERSION, ROUTER_PRIMARY_MODEL } from "@/lib/ai-core/router/policy";
+import { primaryModelId, usablePrimary } from "@/lib/ai-core/router/primary";
+import { ESCALATE_MIN_MS, initialRoute, ROUTER_ESCALATION_MODEL, ROUTER_POLICY_VERSION } from "@/lib/ai-core/router/policy";
 import { catalogSpec } from "@/lib/ai-core/catalog";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import { guestRouterEnabled } from "./router-flag";
@@ -515,6 +517,37 @@ export function retryReason(o: ChainOutcome): string | null {
 }
 
 /**
+ * M7.5.48: recusas que mostram que a SITUAÇÃO mudou entre as duas leituras (equipe no comando, conversa, reserva, imóvel
+ * ou lote que não são mais os mesmos). Só elas derrubam a reserva. Lista FECHADA: código novo nasce como falha da
+ * releitura, porque a resposta reservada já passou em autoridade e fato e a barreira antes do envio confere de novo.
+ */
+export const REREAD_CHANGED_SITUATION: ReadonlySet<ChainRefusalCode> = new Set<ChainRefusalCode>([
+  "ai_paused_by_team",
+  "human_ownership_inconsistent",
+  "reply_during_pause",
+  "paused_decision_invalid",
+  "batch_scope_mismatch",
+  "batch_turn_mismatch",
+  "batch_history_mismatch",
+  "batch_contains_paused_messages",
+  "tenant_unknown",
+  "property_tenant_mismatch",
+  "property_identity_mismatch",
+  "conversation_identity_mismatch",
+  "reservation_conversation_mismatch",
+  "context_inconsistent",
+  "credential_policy_inconsistent",
+  "dossier_out_of_scope",
+  "history_scope_mismatch",
+]);
+
+/** M7.5.48: a releitura não deu desfecho próprio? Resposta, silêncio, pausa e situação que mudou são dela; o resto é falha. */
+export function rereadFailed(o: ChainOutcome): boolean {
+  if (o.kind === "technical_error") return true;
+  return o.kind === "refused" && !REREAD_CHANGED_SITUATION.has(o.code);
+}
+
+/**
  * C.2 · AJ-04: bloqueios semânticos que NUNCA escalam ao Astra, mesmo sendo refeitos pela regra anterior: vazamento e
  * guard da saída, assunto sob responsabilidade humana (autoridade da equipe) e emergência sem encaminhamento. A nova
  * tentativa deles continua como era (mesmo modelo); o router não abre um modelo mais forte para contorná-los.
@@ -842,6 +875,7 @@ export async function generateGuestAiTurn(
     let historyMessages: number | null = null;
     let reservationLinked: boolean | null = null;
     let stayPhase: string | null = null;
+    let stayMoment: BookingMoment | null = null;
     let opsPhase: StayPhase | null = null;
     // M7.5.2: método de acesso e estadia do turno (pendência "cadastrar o código" antes da chegada)
     let opsAccess: AccessSetupRunInput["access"] = null;
@@ -1073,6 +1107,8 @@ export async function generateGuestAiTurn(
     let spentInTurnUsd = 0;
     // Modelo do turno: o principal (ou o fixado na variável). Nenhuma palavra do hóspede escolhe o modelo.
     let turnModel = turnModelId(env);
+    const modelDrops: string[] = [];
+    const primaryModel = primaryModelId("guest", env);
     /**
      * C.2 (Router Elástico, chave `GUEST_AI_ROUTER`): Gemini primário; Astra na rota inicial só com o circuito do
      * Gemini aberto; e na 1ª nova tentativa de bloqueio CORRIGÍVEL (`retryReason`, AJ-04). Desligada (padrão),
@@ -1094,6 +1130,7 @@ export async function generateGuestAiTurn(
         if (!overBudget || deps.generator || turnModel === GUEST_AI_RESERVE_MODEL) throw e;
         console.warn("[ia-turno] teto do turno barrou o modelo; segue no principal", turnModel);
         spentInTurnUsd += generator.telemetry().costUsd;
+        modelDrops.push(`${turnModel}>${GUEST_AI_RESERVE_MODEL}:teto`);
         turnModel = GUEST_AI_RESERVE_MODEL;
         generator = makeGenerator();
         return generator.generate(prompt, sg);
@@ -1116,14 +1153,14 @@ export async function generateGuestAiTurn(
     const credentialDecision = credentialDecisionEnabled(env);
     // M7.5.20 (parte 2): lida UMA vez por turno; só a nova tentativa depois de uma acusação de noite ocupada a usa.
     const stayClaims = stayClaimsEnabled(env);
-    const makeGenerator = (effort?: "low") =>
+    const buildGenerator = (effort?: "low") =>
       deps.generator
         ? deps.generator({ ...(effort ? { reasoningEffort: effort } : {}), remainingMs, beforeNetwork, traceId: claimed!.suggestionId, loadVision, loadToolContext })
         : createTurnGenerator({
             cost: { origin: "guest_reply.generation", turnId: claimed!.suggestionId },
             spentBeforeUsd: spentInTurnUsd,
             modelId: turnModel,
-            maxOutputTokens: TURN_MAX_OUTPUT_TOKENS,
+            maxOutputTokens: turnMaxOutputTokens(turnModel),
             minOutputTokens: TURN_MIN_OUTPUT_TOKENS,
             // elasticidade nativa: sem tabela por assunto; o modelo dosa o raciocínio, o custo é contido por fora
             reasoningEffort: effort ?? TURN_REASONING_EFFORT,
@@ -1139,6 +1176,13 @@ export async function generateGuestAiTurn(
             toolHttp: deps.toolHttp,
             ...(routerOn ? { breaker } : {}),
           });
+    /** Todos os geradores do turno: as quedas de modelo de cada tentativa vão ao rastro, não só as da última. */
+    const generators: ReturnType<typeof buildGenerator>[] = [];
+    const makeGenerator = (effort?: "low") => {
+      const g = buildGenerator(effort);
+      generators.push(g);
+      return g;
+    };
     let credentialCatalogOk = false;
     let teamContextUnavailable = false;
     let generator = makeGenerator();
@@ -1149,6 +1193,12 @@ export async function generateGuestAiTurn(
         reservationLinked = !!ctx.guest.stay;
         credentialCatalogOk = ctx.guest.credentialCatalog?.status === "ok";
         stayPhase = ctx.guest.phase;
+        stayMoment = bookingMoment({
+          phase: ctx.guest.phase,
+          linked: !!ctx.guest.stay,
+          bookedMinutesAgo: ctx.guest.stay?.bookedMinutesAgo,
+          inquiryKind: ctx.guest.inquiry ? (ctx.guest.inquiry.kind ?? "inquiry") : "none",
+        });
         opsPhase = ctx.guest.phase;
         teamContextUnavailable = ctx.guest.teamContextUnavailable === true;
         opsTimezone = ctx.guest.stay?.timezone ?? ctx.guest.property.timezone ?? null;
@@ -1188,14 +1238,14 @@ export async function generateGuestAiTurn(
           const left = remainingMs();
           const route = initialRoute({
             strong: false, // nada no texto do hóspede é sinal de complexidade
-            primary: catalogSpec(ROUTER_PRIMARY_MODEL)!,
+            primary: usablePrimary(primaryModel, (k) => breaker.canUse(k)),
             escalation: catalogSpec(ROUTER_ESCALATION_MODEL)!,
             canUse: (v) => breaker.canUse(v),
             // na Guest o Astra exige max(retryMinMs, 25 s) (AJ-03)
             budgetMs: left >= astraMinMs() ? left : Math.min(left, ESCALATE_MIN_MS - 1),
           });
           // sem modelo disponível: segue no primário e o circuito recusa no gateway = falha técnica explícita
-          const wantedModel = route.model?.id ?? ROUTER_PRIMARY_MODEL;
+          const wantedModel = route.model?.id ?? primaryModel;
           routeLog(chainRuns, "inicial", wantedModel, [route.reason]);
           if (wantedModel !== turnModel) {
             turnModel = wantedModel;
@@ -1289,6 +1339,12 @@ export async function generateGuestAiTurn(
     // da atuação de um humano"): um bloqueio corrigível não vira encaminhamento silencioso na primeira recusa. Até
     // `MAX_CORRECTIVE_RETRIES` novas tentativas, cada uma com os códigos de TODAS as recusas anteriores; a última
     // pede só o que é fato e útil, sem o ponto que não soube cumprir.
+    // CONDUÇÃO NUNCA CALA (M7.5.48): se só o jeito de falar segurou a 1ª resposta, ela já passou em autoridade e fato e
+    // fica de reserva. A IA relê uma vez; se a releitura não der uma resposta válida, vale a reserva, com as ações e
+    // marcos dela. As conferências de mensagem nova, pausa e posse antes do envio são as mesmas de qualquer resposta.
+    const conductReserve = outcome.kind === "refused" ? (outcome.conductReserve ?? null) : null;
+    const reserveTelemetry = conductReserve ? generator.telemetry() : null;
+    let reserveNote: string | null = null;
     const seen: string[] = [];
     for (let i = 0; i < MAX_CORRECTIVE_RETRIES; i++) {
       const reason = retryReason(outcome);
@@ -1297,7 +1353,7 @@ export async function generateGuestAiTurn(
       const note = correctiveRetryNote(seen, i === MAX_CORRECTIVE_RETRIES - 1);
       spentInTurnUsd += generator.telemetry().costUsd;
       // C.2 · AJ-04: só a 1ª nova tentativa de bloqueio corrigível troca para o Astra (as seguintes ficam nele)
-      if (routerOn && i === 0 && turnModel === ROUTER_PRIMARY_MODEL && escalatableRefusal(outcome) && breaker.canUse("openai") && remainingMs() >= astraMinMs()) {
+      if (routerOn && i === 0 && turnModel !== ROUTER_ESCALATION_MODEL && escalatableRefusal(outcome) && breaker.canUse("openai") && remainingMs() >= astraMinMs()) {
         turnModel = ROUTER_ESCALATION_MODEL;
         routeLog(chainRuns + 1, "nova_tentativa", turnModel, ["bloqueio_corrigivel", reason]);
       }
@@ -1305,12 +1361,19 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       let next = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims },
+        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true },
         fresh(),
       );
       await noteUnits(next);
       noteCollisions(next);
       noteStages(next, chainRuns);
+      if (conductReserve && rereadFailed(next)) {
+        // mensagem mais nova do hóspede: quem responde é o turno dela
+        const superseded = generator.telemetry().blockCode === "superseded";
+        outcome = superseded ? next : conductReserve;
+        if (!superseded) reserveNote = `conducao_reserva:${next.kind === "refused" ? "bloqueada" : "falhou"}`;
+        break;
+      }
       // M7.5.40 (caso de 26/12): corte (truncada/timeout) DENTRO do laço ganha a mesma chance única do turno, com a nota
       // corretiva acumulada, o mesmo modelo e o raciocínio do turno (auto no longo, `low` no curto). Sem 2º resgate.
       const cutKind = next.kind === "technical_error" && next.code === "model_call_failed" ? cutKindOf(generator.telemetry().error) : null;
@@ -1323,7 +1386,7 @@ export async function generateGuestAiTurn(
           chainRuns += 1;
           retryUsed = `${note.slice(0, 90)}|resgate`;
           next = await runTurnChain(
-            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims },
+            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true },
             fresh(),
           );
           await noteUnits(next);
@@ -1348,7 +1411,14 @@ export async function generateGuestAiTurn(
       if (stayClaims && nextReason?.includes("text_calendar_collision") && !seen.some((r) => r.includes("text_calendar_collision")))
         seen.unshift(nextReason);
     }
-    const g = generator.telemetry();
+    // sem tempo para reler: a reserva também vale
+    if (outcome.kind === "refused" && conductReserve && outcome.conductReserve === conductReserve) {
+      outcome = conductReserve;
+      reserveNote = "conducao_reserva:sem_releitura";
+    }
+    const lastTelemetry = generator.telemetry();
+    // a linha do turno descreve a chamada que escreveu a resposta entregue
+    const g = reserveNote && reserveTelemetry ? reserveTelemetry : lastTelemetry;
     const projected = projectOutcome(outcome, {
       surface: turn.surface,
       humanInCommand,
@@ -1369,31 +1439,44 @@ export async function generateGuestAiTurn(
       history as HistoryResult | null,
     );
     const silenceReply = (projected.text ?? "").trim();
+    // M7.5.52: no ato da reserva, os FATOS (reserva recém-feita ou pedido enviado) também dão o sinal; nenhuma palavra decide.
+    // Cortesia pura ("ok") num pedido segue a regra comum de silêncio, sem depender do aceite.
+    const moment = stayMoment as BookingMoment | null;
+    const noteMoment =
+      moment !== null && !(moment === "pedido" && silenceSignal) && returned.length === 0 && outcome.kind === "reply" && history !== null && canRereadBookingNote(outcome.decision, history as HistoryResult)
+        ? moment
+        : null;
+    const reread = (maxTimeoutMs?: number) =>
+      rereadSilence(
+        {
+          entries: (history as HistoryResult & { status: "available" }).entries,
+          draft: silenceReply,
+          phase: (stayPhase ?? "unknown") as import("@/lib/guest-ai/types").StayPhase,
+          reservationLinked: reservationLinked === true,
+          bookingMoment: noteMoment,
+          maxTimeoutMs,
+          now: new Date(now()),
+          traceId: claimed!.suggestionId,
+          cost: { origin: "guest_reply.ops_signals", turnId: claimed!.suggestionId },
+          remainingMs,
+          signal: controller.signal,
+        },
+        { provider: deps.provider, log: deps.log },
+      );
     const silenceDecision = await decideSilence({
-      signal: silenceSignal,
+      signal: silenceSignal || noteMoment !== null,
       hasReply: projected.outcomeKind === "reply" && silenceReply.length > 0,
       handoffOrDecision:
         projected.handoffNeeded ||
         ("decision" in outcome &&
           ((outcome.decision.formalChangeRequests ?? []).length > 0 || (outcome.kind === "reply" && !!outcome.decision.factCheck))),
-      reread: () =>
-        rereadSilence(
-          {
-            entries: (history as HistoryResult & { status: "available" }).entries,
-            draft: silenceReply,
-            phase: (stayPhase ?? "unknown") as import("@/lib/guest-ai/types").StayPhase,
-            reservationLinked: reservationLinked === true,
-            now: new Date(now()),
-            traceId: claimed!.suggestionId,
-            cost: { origin: "guest_reply.ops_signals", turnId: claimed!.suggestionId },
-            remainingMs,
-            signal: controller.signal,
-          },
-          { provider: deps.provider, log: deps.log },
-        ),
+      reread: () => reread(),
+      ...(noteMoment !== null ? { retry: () => reread(SILENCE_REREAD_RETRY_TIMEOUT_MS) } : {}),
     });
-    const bareAck = silenceDecision.silence;
-    const silenceNote = silenceDecision.telemetry ? `silencio_releitura:${silenceDecision.telemetry.verdict}:${silenceDecision.telemetry.reason}` : null;
+    // pedido ainda sem reserva: a IA julgou que é só nota, mas quem cala é o canal, depois de ver o aceite (M7.5.22)
+    const requestNote = silenceDecision.silence && noteMoment === "pedido";
+    const bareAck = silenceDecision.silence && !requestNote;
+    const silenceNote = silenceDecision.telemetry ? `silencio_releitura:${silenceDecision.telemetry.verdict}:${silenceDecision.telemetry.reason}${silenceDecision.telemetry.firstFailure ? `:apos_${silenceDecision.telemetry.firstFailure}` : ""}` : null;
     // bloqueio do gerador (orçamento do turno, substituída, prazo) ⇒ código fechado em vez do técnico genérico
     const outcomeCode =
       outcome.kind === "technical_error" && g.status === "blocked" && g.blockCode
@@ -1430,7 +1513,7 @@ export async function generateGuestAiTurn(
         outputTokens: g.calls > 0 ? g.outputTokens : null,
         // custo de TODAS as rodadas do turno (tokens, latência e modelo seguem os da última); o detalhe por
         // tentativa está no livro de custos
-        costUsd: Math.round((spentInTurnUsd + g.costUsd) * 1e8) / 1e8,
+        costUsd: Math.round((spentInTurnUsd + lastTelemetry.costUsd) * 1e8) / 1e8,
         latencyMs: g.calls > 0 ? g.latencyMs : null,
         error: g.error,
       },
@@ -1441,11 +1524,18 @@ export async function generateGuestAiTurn(
     // em teste (armazenamento injetado, sem gravador próprio) não toca o banco real
     const traceWriter = deps.recordTrace ?? (deps.store ? null : defaultRecordTrace);
     const dropped = outcome.audit.checks.milestoneDropped ?? null;
+    for (const made of generators)
+      for (const f of made.telemetry().fallbacks ?? []) modelDrops.push(`${f.from}>${f.to}:${f.httpStatus ?? f.code}`);
     const contextNotes = [
+      // quem respondeu de fato, e por quê, quando o principal configurado não é o 3.8 (primeiro: o banco corta em 500)
+      ...(primaryModel !== GUEST_AI_RESERVE_MODEL && g.model ? [`modelo:${g.model}`] : []),
+      ...[...new Set(modelDrops)].map((d) => `queda_modelo:${d}`),
       ...(outcome.audit.checks.stayCleared?.length ? [`noite_explicada:t${chainRuns}=${outcome.audit.checks.stayCleared.join("|")}`] : []),
       ...(dropped ? [`marco_retirado:${dropped.kind}:${dropped.blocks.join("|")}`] : []),
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
       ...(outcome.audit.checks.formalIntentDropped ? ["intencao_formal_retirada:sem_reserva"] : []),
+      ...(outcome.audit.checks.conductWarnings?.length ? [`conducao_aviso:${outcome.audit.checks.conductWarnings.join("|")}`] : []),
+      ...(reserveNote ? [reserveNote] : []),
       ...cutNotes,
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
     ];
@@ -1632,8 +1722,7 @@ export async function generateGuestAiTurn(
               : [],
           factCheck: outcome.kind === "reply" && outcome.decision.factCheck ? { ...outcome.decision.factCheck, options: [...outcome.decision.factCheck.options] } : null,
           bareAckWithoutQuestion: bareAck,
-          bookingNote:
-            outcome.kind === "reply" && reservationLinked === false && history !== null && isBookingNoteTurn(outcome.decision, history as HistoryResult),
+          bookingNote: requestNote,
           problemReported: projected.intents.some((i) => i === "problem_report" || i === "emergency"),
           problemTransfer: problemTransferOf(outcome, projected.handoffNeeded),
           pendingReplyAnswered: (outcome.kind === "reply" && !projected.handoffNeeded && outcome.pendingReplyAnswered) || null,
@@ -1694,10 +1783,15 @@ export interface GenerationTrace {
 export const GENERATION_TRACE_MAX_MS = 1_500;
 
 /** Gravação pela função restrita do banco (`guest_ai_record_trace`): o módulo da IA não escreve em tabela. */
-async function defaultRecordTrace(row: GenerationTrace): Promise<void> {
+export async function defaultRecordTrace(row: GenerationTrace): Promise<void> {
   const rpc = await getGuestAiTurnRpc();
-  const { error } = await rpc.call("guest_ai_record_trace", { p_trace: row });
+  // M8: código da versão (roteiro, contrato, modelo, chaves) no rastro; o significado dele é gravado à parte, uma vez.
+  // Falhou o cálculo ⇒ o rastro sai como antes, sem a marca: a medição nunca custa o registro do turno.
+  const version = await guestAiVersion().catch(() => null);
+  const dictionary = version && import("@/lib/guest-ai-version.server").then((m) => m.recordGuestAiVersion(version)).catch(() => undefined);
+  const { error } = await rpc.call("guest_ai_record_trace", { p_trace: version ? withVersionMark(row, version) : row });
   if (error) throw new Error("trace_record_failed");
+  await dictionary;
 }
 
 export async function recordGenerationTrace(write: (row: GenerationTrace) => Promise<void>, row: GenerationTrace): Promise<void> {

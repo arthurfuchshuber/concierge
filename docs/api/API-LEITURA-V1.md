@@ -526,7 +526,7 @@ PATCH altera só o que for enviado (`direction`, `description`, `amount`, `due_d
 - `GET /integrations`: o que está conectado (ClickSign, Airbnb com o modo da conta, bancos) e a situação de cada conexão. Nunca devolve chave, token ou segredo.
 
 ### Proprietários e prestadores
-- `GET /stakeholders?kind=owner|provider` e `GET /stakeholders/{id}?kind=`: cadastro completo (documento, contato, endereço, contrato).
+- `GET /stakeholders?kind=owner|provider` e `GET /stakeholders/{id}?kind=`: cadastro completo (documento, contato, endereço, contrato). Chave restrita a imóveis: só os proprietários desses imóveis e só os prestadores vinculados a eles; os demais respondem 404.
 - `POST /stakeholders` com `{ "kind", "name", ... }` cria; `PATCH /stakeholders/{id}?kind=` altera só o que for enviado (`null` limpa). CPF/CNPJ são validados.
 - Situação, exclusão, vínculo com imóvel, notas e atividades do cadastro: pelas ações (`setStakeholderStatus`, `deleteStakeholder`, `linkPropertyToOwner`…). Chave restrita a imóveis lê os proprietários desses imóveis e não altera cadastros.
 

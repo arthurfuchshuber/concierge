@@ -2061,6 +2061,7 @@ function Guide({ data }: { data: GuideOk }) {
               {/* Feed "O que rola hoje" — notícias reais curadas por IA */}
               {accessRec && (
                 <CityNewsFeed
+                  slug={p.slug as string}
                   city={(p.city as string | null) ?? null}
                   country={(p.country as string | null) ?? null}
                   lang={lang as "pt" | "en" | "es" | "fr"}
