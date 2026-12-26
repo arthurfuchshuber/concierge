@@ -28,6 +28,26 @@ export interface ReconcileContext {
    * regra léxica original, nunca no lugar dela. Ausente ⇒ comportamento da 2.1A, inalterado.
    */
   units?: TurnUnitRegistry | null;
+  /**
+   * M7.5.40: o SISTEMA comprovou que NÃO há reserva (fase `inquiry`, sem estadia). Reserva indisponível ou desconhecida
+   * NÃO é ausência: nesses casos fica falso/omitido e a regra 3b não roda.
+   */
+  noReservationKnown?: boolean;
+}
+
+/**
+ * M7.5.40 (caso Alba, 26/12/2026): consulta SEM reserva em que o modelo declarou a intenção `formal_change_request`
+ * mas nenhum tipo de pedido. Não há reserva a alterar, então a intenção é um rótulo solto e derrubava o turno em
+ * `formal_change_inconsistent`. Só retira a intenção quando a AUSÊNCIA de reserva é fato e a lista de tipos está
+ * vazia (lista COM tipo não muda; com reserva ou reserva desconhecida o bloqueio segue). Intenções vazias viram
+ * `informational_query`. Pura.
+ */
+export function dropFormalIntentWithoutReservation(d: ModelDecision, ctx?: ReconcileContext | null): { decision: ModelDecision; dropped: boolean } {
+  if (ctx?.noReservationKnown !== true) return { decision: d, dropped: false };
+  if (!Array.isArray(d.intents) || !d.intents.includes("formal_change_request")) return { decision: d, dropped: false };
+  if ((d.formalChangeRequests?.length ?? 0) > 0) return { decision: d, dropped: false };
+  const rest = d.intents.filter((i) => i !== "formal_change_request");
+  return { decision: { ...d, intents: rest.length ? rest : ["informational_query"] }, dropped: true };
 }
 
 /** Evidência que só o validador semântico tem (refs dos dossiês candidatos e a leitura do texto). */
@@ -122,6 +142,9 @@ export function reconcileDecision(d: ModelDecision, ctx?: ReconcileContext): Mod
   if (hasIntents && !hasFormalIntent && r.formalChangeRequests && r.formalChangeRequests.some((k) => k !== "other_conditions")) {
     r = { ...r, formalChangeRequests: r.formalChangeRequests.filter((k) => k === "other_conditions") };
   }
+
+  // 3b) M7.5.40: consulta sem reserva com intenção formal solta (sem tipo de pedido) ⇒ retira a intenção.
+  r = dropFormalIntentWithoutReservation(r, ctx).decision;
 
   // 4) Encaminhamento declarado (com pergunta) mas estratégia sem encaminhamento.
   const wants = r.strategy === "handoff" || r.strategy === "answer_and_handoff";

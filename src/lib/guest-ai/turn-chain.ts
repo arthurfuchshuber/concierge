@@ -48,7 +48,7 @@ import { DECISION_PARSER_VERSION, parseDecisionText, type DecisionParseErrorCode
 import { resolveCaseOwnership, type CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { onlyMilestoneRecordBlocked, validateDecision } from "@/lib/guest-ai/validation/output-validator";
 import { currentGuestEvidence } from "@/lib/guest-ai/ops/policy";
-import { reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
+import { dropFormalIntentWithoutReservation, reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
 import {
   apartmentFromDossierRow,
   buildTurnUnitRegistry,
@@ -304,6 +304,8 @@ export interface ChainSecurityChecks {
   /** M7.5.20 (parte 2): noites acusadas que a declaração, conferida no calendário, explicou. Só datas. */
   stayCleared?: string[];
   /** M7.5.35: marco retirado da decisão porque o registro dele não se sustentava; a resposta seguiu e nada foi baixado. */
+  /** M7.5.40: intenção `formal_change_request` sem tipo de pedido retirada numa consulta sem reserva. */
+  formalIntentDropped?: boolean;
   milestoneDropped?: { kind: string; blocks: Array<ValidationBlock | SemanticBlock>; code: "evidence_not_guest" | "evidence_not_current" | null };
   /**
    * Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,
@@ -1171,7 +1173,10 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       calendar: ctx.guest.calendar ?? null,
       candidateCount: finalPromptCandidateCount(composed),
       units: units.registry,
+      noReservationKnown: ctx.guest.phase === "inquiry" && !ctx.guest.stay,
     };
+    // M7.5.40: o rastro registra quando a intenção formal solta foi retirada (consulta sem reserva)
+    if (dropFormalIntentWithoutReservation(modelDecision, reconcileContext).dropped) checks.formalIntentDropped = true;
     // nota escrita no ato da reserva, sem pergunta nem pedido ⇒ silêncio (casos Simone e Felipe, 17/11/2026)
     let decision = bookingNoteSilence(reconcileDecision(modelDecision, reconcileContext), {
       bookedMinutesAgo: ctx.guest.phase === "pre_stay" ? ctx.guest.stay?.bookedMinutesAgo : null,
