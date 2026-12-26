@@ -158,8 +158,9 @@ fingir que já vale.
    ponto da reserva, condição física do imóvel, qualquer outro assunto), exceto a chegada tardia com acesso autônomo (4.4)
    e o que tem regra fixa (4.5), vira UMA pergunta objetiva com respostas prontas, montadas pela IA para aquela situação
    (`guest_ai_human_decisions`, `openHumanDecision`). A conversa NÃO vai para "Humano" por isso: a IA continua com o
-   hóspede e volta com a resposta. A equipe é lembrada aos 10 e aos 30 min; se demorar, o hóspede recebe um único retorno
-   dizendo que ainda não há confirmação, e o cartão continua valendo. Valor nunca é proposto pela IA.
+   hóspede e volta com a resposta. A equipe é lembrada aos 10 e aos 30 min e, enquanto ninguém responder, uma vez por manhã; horário a mais
+   de 12 h não a acorda entre 22h e 8h. Se demorar, o hóspede recebe um único retorno, em até 2 h e de dia (antes, se o
+   horário em jogo estiver perto), dizendo que ainda não há confirmação, e o cartão continua valendo. Valor nunca é proposto pela IA.
 4. **Chegada tardia com acesso autônomo (decisão do titular, 01/12/2026, Frente 1).** Com `ctx:metodo_de_acesso`
    autônomo, chegada depois do limite da janela NUNCA é encaminhada nem abre cartão (trava em `openHumanDecision`,
    código `autonomous_late_arrival`, e no texto, `text_late_arrival_relay`). A IA acolhe; se o hóspede não pediu

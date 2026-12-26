@@ -880,7 +880,7 @@ export const runEditLearning = createServerOnlyFn(async (data: ReturnType<typeof
       statement: data.statement,
       evidence: { source: "team_instruction", propertyId: String(e.property_id), refs: ["edit"], closed: true },
     });
-    if (!v.ok) throw new Error("O texto precisa ser um fato duradouro do imóvel, sem datas, horários, nomes ou senhas.");
+    if (!v.ok) throw new Error("O texto precisa ter de 15 a 400 letras, sem senha, telefone, código de reserva ou valor em dinheiro.");
     const { error } = await db.from("guest_ai_learning_entries").update({ statement: data.statement }).eq("id", data.id).eq("status", "pending");
     if (error) throw new Error("Não foi possível salvar.");
     return { ok: true };

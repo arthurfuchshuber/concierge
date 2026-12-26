@@ -168,9 +168,10 @@ const ACK_SENTENCE = new RegExp(
     String.raw`|i\s+(?:have\s+)?(?:received|got)\s+(?:the\s+|your\s+)?(?:photo|picture|image)s?`,
     String.raw`|(?:recib[íi]|gracias por (?:la|tu|enviar la))\s+(?:la\s+|tu\s+)?(?:foto|imagen)`,
     ")",
-    String.raw`[^.!?\n]*[.!?]*\s*`,
+    // só o recibo puro ("... que você enviou", "..., obrigado"): se a frase continua com conteúdo, ela fica (M7.5.53)
+    String.raw`(?:[\s,]+(?:que|voc[êe]s?|me|nos|enviou|enviaram|mandou|mandaram|enviad[oa]s?|aqui|agora|obrigad[oa]|muito|you|sent|have|just|enviaste|mandaste|gracias|thanks?)(?![\p{L}]))*\s*(?:[.!?]+|\n|$)\s*`,
   ].join(""),
-  "i",
+  "iu",
 );
 
 export function containsRoboticAck(reply: string): boolean {

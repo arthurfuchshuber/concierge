@@ -15,7 +15,10 @@ async function handle(request: Request): Promise<Response> {
   const takeovers = await releaseExpiredTakeovers();
   // M7.1-CREDS-04 (desligada por padrão): conversas à espera de uma credencial que voltou ao cadastro
   const { runCredentialResume } = await import("@/lib/credential-resume.server");
-  return Response.json({ ...sweep, takeovers, credentialResume: await runCredentialResume() });
+  // M7.5.58: fala da equipe sobre entrada ou saída que a IA não conseguiu ler na hora
+  const { runHostMilestoneRereads } = await import("@/lib/host-milestone/unread.server");
+  const hostMilestones = await runHostMilestoneRereads();
+  return Response.json({ ...sweep, takeovers, hostMilestones, credentialResume: await runCredentialResume() });
 }
 
 export const Route = createFileRoute("/api/public/cron/pos-pausa")({

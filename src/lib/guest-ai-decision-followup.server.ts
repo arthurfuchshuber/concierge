@@ -1,7 +1,8 @@
 /**
  * M7.5.54 — ACOMPANHAMENTO DAS DECISÕES PENDENTES (26/12/2026). A pergunta foi à equipe com botões e a conversa segue com a
  * IA; enquanto ninguém toca:
- *  - a equipe é lembrada aos 10 e aos 30 min (`remind_1`, `remind_2`);
+ *  - a equipe é lembrada aos 10 e aos 30 min (`remind_1`, `remind_2`) e, nos dias seguintes, uma vez por manhã
+ *    (`remind_daily`, com id de evento por dia); horário a mais de 12 h não a acorda entre 22h e 8h;
  *  - o hóspede recebe UM retorno, no momento de `returnTiming` (`return`), sem que o cartão deixe de valer: o toque depois
  *    dele ainda responde;
  *  - o cartão expira quando a reserva muda ou o prazo do assunto passa.
@@ -9,8 +10,8 @@
  * reservada que não se completa fica no rastro e vai à equipe. Roda no cron do vigia (a cada 5 min). Nunca lança.
  */
 import { decisionHandoffReason, DECISION_COLUMNS, type HumanDecisionRow } from "@/lib/guest-ai-decision";
-import { metaOf, nextFollowUp, type FollowUpStage } from "@/lib/team-decision";
-import { cardValidity, deliverAiMessage, loadGuestBurst, notifyDecision, PROPERTY_COLUMNS, teamAlreadyAnswered, type DecideDeps, type DecisionDb } from "@/lib/guest-ai-decision.server";
+import { metaOf, nextFollowUp, reminderMorning, type FollowUpStage } from "@/lib/team-decision";
+import { alertDecisionTeam, cardValidity, deliverAiMessage, loadGuestBurst, notifyDecision, PROPERTY_COLUMNS, teamAlreadyAnswered, zoneOf, type DecideDeps, type DecisionAlert, type DecisionDb } from "@/lib/guest-ai-decision.server";
 import type { WaitingReplyInput } from "@/lib/guest-ai-decision-reply.server";
 import { isPausedNow } from "@/lib/chat/pause";
 
@@ -29,7 +30,7 @@ export interface FollowUpDeps {
   notify?: typeof notifyDecision;
   reply?: (i: WaitingReplyInput) => Promise<{ text: string }>;
   deliver?: DecideDeps["deliver"];
-  alert?: (p: { conversationId: string; property: { id: string; name: string | null }; guestName: string | null; reason: string }) => Promise<void>;
+  alert?: DecisionAlert;
 }
 export interface FollowUpResult {
   checked: number;
@@ -69,7 +70,9 @@ async function followUp(db: DecisionDb, d: HumanDecisionRow, deps: FollowUpDeps,
   const { data: prop } = await db.from("properties").select(PROPERTY_COLUMNS).eq("id", d.property_id).maybeSingle();
   if (!conv || !prop) return;
 
-  const idOf = (s: Stage) => eventIdOf(FOLLOWUP_EVENT, `${d.id}:${s}`);
+  const timezone = zoneOf(prop);
+  const morning = reminderMorning(nowMs, timezone);
+  const idOf = (s: Stage) => eventIdOf(FOLLOWUP_EVENT, `${d.id}:${s}${s === "remind_daily" ? `:${morning}` : ""}`);
   const event = (stage: Stage, result: "success" | "failure" | "pending", reason: string | null = null) => ({
     id: idOf(stage),
     tenantId: prop.owner_id ?? null,
@@ -86,7 +89,7 @@ async function followUp(db: DecisionDb, d: HumanDecisionRow, deps: FollowUpDeps,
     propertyId: d.property_id,
     result,
   });
-  const { data: seen, error } = await db.from("ai_system_events").select("id, created_at").in("id", STAGES.map(idOf));
+  const { data: seen, error } = await db.from("ai_system_events").select("id, created_at").in("id", [...STAGES, ...(morning ? (["remind_daily"] as const) : [])].map(idOf));
   if (error) return; // sem saber o que já foi feito, nada é repetido
   const at = new Map(((seen ?? []) as Array<{ id: string; created_at: string }>).map((e) => [e.id, Date.parse(e.created_at)]));
   const did = (s: Stage) => at.has(idOf(s));
@@ -96,7 +99,7 @@ async function followUp(db: DecisionDb, d: HumanDecisionRow, deps: FollowUpDeps,
     if (!(await claimSystemEvent(db as never, event("return_failed", "failure")))) return;
     res.failed++;
     const reason = `${label}. O hóspede ainda espera e a IA não conseguiu avisá-lo da demora.`;
-    await (deps.alert ?? alertDelay(db))({ conversationId: d.conversation_id, property: { id: d.property_id, name: prop.name ?? null }, guestName: conv.guest_name ?? null, reason });
+    await (deps.alert ?? alertDecisionTeam(db))({ conversationId: d.conversation_id, property: { id: d.property_id, name: prop.name ?? null }, guestName: conv.guest_name ?? null, reason });
   };
   if (did("return") && !did("return_outcome") && !did("return_failed") && nowMs - at.get(idOf("return"))! >= STUCK_MS) return await toTeam();
 
@@ -108,7 +111,8 @@ async function followUp(db: DecisionDb, d: HumanDecisionRow, deps: FollowUpDeps,
   if (!v.valid) return await expire();
 
   const done = new Set((["remind_1", "remind_2", "return"] as const).filter(did));
-  const next = nextFollowUp({ openedAtMs: Date.parse(d.created_at), nowMs, timing: v.timing, done });
+  const reminders = (["remind_1", "remind_2", "remind_daily"] as const).filter(did).map((s) => at.get(idOf(s))!);
+  const next = nextFollowUp({ openedAtMs: Date.parse(d.created_at), nowMs, timing: v.timing, timezone, done, lastReminderMs: reminders.length ? Math.max(...reminders) : null });
   if (next === null) return;
   if (next === "expire") return await expire();
 
@@ -116,13 +120,13 @@ async function followUp(db: DecisionDb, d: HumanDecisionRow, deps: FollowUpDeps,
   const { autonomousEnabled, autonomousPropertyAllowed } = await import("@/lib/guest-ai/slot.server");
   const withAi = (c: typeof conv) => c?.status === "ai" && !isPausedNow(c, nowMs) && autonomousEnabled(deps.env) && autonomousPropertyAllowed(d.property_id, deps.env);
   if (!withAi(conv)) {
-    if (v.timing && nowMs >= v.timing.validUntilMs) await expire();
+    if (v.timing.validUntilMs !== null && nowMs >= v.timing.validUntilMs) await expire();
     return;
   }
 
   if (next !== "return") {
     if (!(await claimSystemEvent(db as never, event(next, "pending")))) return;
-    const lead = next === "remind_1" ? "Decisão esperando há mais de 10 min" : "Decisão esperando há mais de 30 min";
+    const lead = { remind_1: "Decisão esperando há mais de 10 min", remind_2: "Decisão esperando há mais de 30 min", remind_daily: "Decisão esperando desde outro dia" }[next];
     if (await (deps.notify ?? notifyDecision)(db, { conversationId: d.conversation_id, reason: `${lead}. ${label}` })) res.reminded++;
     return;
   }
@@ -156,20 +160,3 @@ async function followUp(db: DecisionDb, d: HumanDecisionRow, deps: FollowUpDeps,
   await finish("failure", "entrega_falhou");
   await toTeam();
 }
-
-const alertDelay =
-  (db: DecisionDb): NonNullable<FollowUpDeps["alert"]> =>
-  async (p) => {
-    const { alertTeam } = await import("@/lib/guest-turn-handoff.server");
-    await alertTeam(db, {
-      conversationId: p.conversationId,
-      property: p.property,
-      reason: p.reason,
-      urgency: "high",
-      guestMessage: null,
-      guest: async () => ({ name: p.guestName, checkinDate: null }),
-      notifiedUserIds: undefined,
-      keepAssigned: true,
-      pushFailureLog: "[decisao] aviso da demora falhou",
-    });
-  };

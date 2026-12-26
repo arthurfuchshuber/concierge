@@ -49,7 +49,7 @@ import { contactResumptionHours } from "./ack-silence";
 import { greetingDuringPending, type PendingInteraction } from "./pending-interaction";
 import { PERSONA_VERSION } from "./persona";
 import { CITY_EVENTS_TAG, CONTEXT_TAG, DOSSIER_TAG, GUEST_PROFILE_TAG, HISTORY_TAG, LINKED_STAY_TAG, LIVING_DOCUMENT_TAG, SENT_AFTER_TAG, SYSTEM_PROMPT_VERSION, SYSTEM_PROMPT_V7_VERSION, buildSystemPrompt } from "./system-prompt";
-import { LEARNING_AUDIENCE, type LivingDocumentLoad } from "./learning/learning";
+import { LEARNING_AUDIENCE, LIVING_CONFLICT_RULE, type LivingDocumentLoad } from "./learning/learning";
 import type { GuestProfileContext } from "./context/guest-profile";
 import { defaultBudgetConfig, evaluateBudget, type BudgetConfig, type BudgetMetrics, type BudgetOverReason } from "./budget";
 import { assertAvailabilityFor, type PropertyDossier } from "./dossier/contracts";
@@ -1050,7 +1050,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   const dossierBlock = dossierJson === null ? null : `<${DOSSIER_TAG} total="${dossierRefs.length}">\n${dossierJson}\n</${DOSSIER_TAG}>`;
   const profileBlock = profileJson === null ? null : `<${GUEST_PROFILE_TAG}>\n${profileJson}\n</${GUEST_PROFILE_TAG}>`;
   const eventsBlock = eventsJson === null ? null : `<${CITY_EVENTS_TAG}>\n${eventsJson}\n</${CITY_EVENTS_TAG}>`;
-  const livingBlock = livingJson === null ? null : `<${LIVING_DOCUMENT_TAG} total="${livingIds.length}">\n${livingJson}\n</${LIVING_DOCUMENT_TAG}>`;
+  const livingBlock = livingJson === null ? null : `<${LIVING_DOCUMENT_TAG} total="${livingIds.length}" ordem="${LIVING_CONFLICT_RULE}">\n${livingJson}\n</${LIVING_DOCUMENT_TAG}>`;
   const unitsBlock = unitsJson === null ? null : `<${UNITS_V7_TAG}>\n${unitsJson}\n</${UNITS_V7_TAG}>`;
   const sentAfterBlock = sentAfterJson === null ? null : `<${SENT_AFTER_TAG} total="${(history.sentAfter ?? []).length}">\n${sentAfterJson}\n</${SENT_AFTER_TAG}>`;
   const linkedBlock =

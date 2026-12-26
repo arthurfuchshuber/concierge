@@ -212,56 +212,90 @@ export function relateToPending(
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 export const REMIND_AT_MS = { first: 10 * MIN, second: 30 * MIN } as const;
-export const RETURN = { beforeLimitMs: 30 * MIN, minAfterOpenMs: 20 * MIN, lastCallMs: 10 * MIN, withoutTimeMs: 2 * HOUR, graceMs: HOUR, quietFrom: 22, quietUntil: 8 } as const;
+export const RETURN = { beforeLimitMs: 30 * MIN, minAfterOpenMs: 20 * MIN, lastCallMs: 10 * MIN, withoutTimeMs: 2 * HOUR, graceMs: HOUR, urgentMs: 12 * HOUR, quietFrom: 22, quietUntil: 8 } as const;
 /** Sem reserva não há saída que encerre o assunto. */
 export const VALID_WITHOUT_STAY_MS = 48 * HOUR;
 
+const hourIn = (ms: number, tz: string): number => Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(ms)));
+const isQuiet = (ms: number, tz: string): boolean => {
+  const h = hourIn(ms, tz);
+  return h >= RETURN.quietFrom || h < RETURN.quietUntil;
+};
 /** Empurra para as 8h do imóvel o que cairia entre 22h e 8h. */
 function awake(ms: number, tz: string | null): number {
   if (!tz) return ms;
-  let t = ms;
-  const h = (x: number) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(x)));
-  if (h(t) < RETURN.quietFrom && h(t) >= RETURN.quietUntil) return t;
-  t = Math.ceil(t / (15 * MIN)) * 15 * MIN;
-  while (h(t) >= RETURN.quietFrom || h(t) < RETURN.quietUntil) t += 15 * MIN;
+  if (!isQuiet(ms, tz)) return ms;
+  let t = Math.ceil(ms / (15 * MIN)) * 15 * MIN;
+  while (isQuiet(t, tz)) t += 15 * MIN;
   return t;
 }
 
+export interface CardTiming {
+  returnAtMs: number;
+  /** `null` = o cadastro não diz (sem horário oficial ou sem fuso): o cartão só expira quando a reserva muda. */
+  validUntilMs: number | null;
+  /** O horário em jogo estava a mais de 12 h quando o hóspede pediu: os lembretes esperam a manhã. */
+  notUrgent: boolean;
+}
 /**
  * Quando voltar ao hóspede sem resposta da equipe e até quando o cartão vale.
- * Horário: 30 min antes do que chegar primeiro (o oficial ou o que ele pediu), com 20 min de folga para a equipe, e nunca
- * depois do limite: pedido em cima da hora volta antes dele. Vale até o horário oficial.
- * Demais assuntos: 2 h depois, de dia. Vale até a saída da reserva, ou 48 h sem reserva.
+ * Todo assunto: em até 2 h, de dia. Com horário, antes disso se o limite (o oficial ou o que ele pediu) chegar primeiro:
+ * 30 min antes dele, com 20 min de folga para a equipe, e nunca depois dele. Vale até o horário oficial; nos demais
+ * assuntos, até a saída da reserva, ou 48 h sem reserva.
  */
 export function returnTiming(i: {
   openedAtMs: number;
   moment: StayMoment | null;
   askedTime: string | null;
-  /** Saída oficial da reserva (assuntos sem horário). */
-  stayEndsAtMs: number | null;
+  /** Saída oficial da reserva (assuntos sem horário): `null` = há reserva e o cadastro não a diz; ausente = sem reserva. */
+  stayEndsAtMs?: number | null;
   timezone: string | null;
-}): { returnAtMs: number; validUntilMs: number } | null {
+}): CardTiming {
+  const soon = awake(i.openedAtMs + RETURN.withoutTimeMs, i.timezone);
   if (i.moment) {
     const official = officialInstant(i.moment)?.getTime() ?? null;
-    if (official === null) return null;
+    if (official === null) return { returnAtMs: soon, validUntilMs: null, notUrgent: false };
     const asked = i.moment.subject === "entry_time" && i.askedTime ? (wallClockToInstant(i.moment.day, i.askedTime, i.moment.timezone, "earlier")?.getTime() ?? null) : null;
     // o que ele pediu "para agora" não dá tempo de nada: o limite passa a ser o oficial
     const limit = asked !== null && asked > i.openedAtMs + RETURN.lastCallMs ? Math.min(official, asked) : official;
     const at = Math.min(Math.max(limit - RETURN.beforeLimitMs, i.openedAtMs + RETURN.minAfterOpenMs), limit - RETURN.lastCallMs);
-    return { returnAtMs: Math.max(at, i.openedAtMs), validUntilMs: official };
+    return { returnAtMs: Math.max(Math.min(at, soon), i.openedAtMs), validUntilMs: official, notUrgent: limit - i.openedAtMs > RETURN.urgentMs };
   }
-  const validUntilMs = i.stayEndsAtMs ?? i.openedAtMs + VALID_WITHOUT_STAY_MS;
-  const at = awake(i.openedAtMs + RETURN.withoutTimeMs, i.timezone);
-  return { returnAtMs: Math.max(Math.min(at, validUntilMs - RETURN.lastCallMs), i.openedAtMs), validUntilMs };
+  const validUntilMs = i.stayEndsAtMs === undefined ? i.openedAtMs + VALID_WITHOUT_STAY_MS : i.stayEndsAtMs;
+  const at = validUntilMs === null ? soon : Math.min(soon, validUntilMs - RETURN.lastCallMs);
+  return { returnAtMs: Math.max(at, i.openedAtMs), validUntilMs, notUrgent: false };
 }
 
-export type FollowUpStage = "remind_1" | "remind_2" | "return";
+/** Manhã do imóvel em que a equipe é lembrada de um cartão de dias anteriores; `null` = fora da manhã ou sem fuso. */
+export function reminderMorning(nowMs: number, tz: string | null): string | null {
+  if (!tz) return null;
+  const h = hourIn(nowMs, tz);
+  return h >= RETURN.quietUntil && h < 12 ? localDate(new Date(nowMs).toISOString(), tz) : null;
+}
+
+export type FollowUpStage = "remind_1" | "remind_2" | "return" | "remind_daily";
 /** O próximo passo de um cartão sem toque. O retorno vem antes da expiração: quem esperou não fica sem resposta. */
-export function nextFollowUp(i: { openedAtMs: number; nowMs: number; timing: { returnAtMs: number; validUntilMs: number } | null; done: ReadonlySet<FollowUpStage> }): FollowUpStage | "expire" | null {
-  const late = i.timing ? i.nowMs - i.timing.validUntilMs : -1;
-  if (i.timing && i.nowMs >= i.timing.returnAtMs && late < RETURN.graceMs && !i.done.has("return")) return "return";
-  if (i.timing && i.nowMs >= i.timing.validUntilMs) return "expire";
+export function nextFollowUp(i: {
+  openedAtMs: number;
+  nowMs: number;
+  timing: CardTiming;
+  timezone: string | null;
+  done: ReadonlySet<FollowUpStage>;
+  /** Último lembrete à equipe. */
+  lastReminderMs: number | null;
+}): FollowUpStage | "expire" | null {
+  const { returnAtMs, validUntilMs, notUrgent } = i.timing;
+  const late = validUntilMs === null ? -1 : i.nowMs - validUntilMs;
+  if (i.nowMs >= returnAtMs && late < RETURN.graceMs && !i.done.has("return")) return "return";
+  if (late >= 0) return "expire";
+  if (notUrgent && i.timezone && isQuiet(i.nowMs, i.timezone)) return null;
   const age = i.nowMs - i.openedAtMs;
-  if (age >= REMIND_AT_MS.second) return i.done.has("remind_2") ? null : "remind_2";
+  if (age >= REMIND_AT_MS.second) {
+    if (!i.done.has("remind_2")) return "remind_2";
+    // dias depois: um lembrete por manhã, enquanto ninguém responde
+    const morning = reminderMorning(i.nowMs, i.timezone);
+    const since = Math.max(i.openedAtMs, i.lastReminderMs ?? 0);
+    return morning && localDate(new Date(since).toISOString(), i.timezone) !== morning ? "remind_daily" : null;
+  }
   return age >= REMIND_AT_MS.first && !i.done.has("remind_1") ? "remind_1" : null;
 }

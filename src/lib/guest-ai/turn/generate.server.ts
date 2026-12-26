@@ -40,6 +40,7 @@ import {
 import { loadConversationContext } from "@/lib/guest-ai/context/conversation-context.server";
 import { fetchConversationHistory, fetchLinkedStayHistory } from "@/lib/guest-ai/data/history.server";
 import { linkedStayReservationId } from "@/lib/guest-ai/reservation-relation";
+import type { Suspicion } from "@/lib/guest-ai/validation/commitment-text";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
 import { SILENCE_REREAD_RETRY_TIMEOUT_MS, decideSilence, rereadSilence } from "@/lib/guest-ai/turn/silence-reread.server";
 import { bookingMoment, canRereadBookingNote, type BookingMoment } from "@/lib/guest-ai/validation/booking-note";
@@ -71,6 +72,7 @@ import { isTeamTopicHold, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotic
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
+import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
 import {
@@ -1350,6 +1352,7 @@ export async function generateGuestAiTurn(
     const reserveTelemetry = conductReserve ? generator.telemetry() : null;
     let reserveNote: string | null = null;
     const seen: string[] = [];
+    const reviewed: Suspicion[] = outcome.kind === "refused" ? [...(outcome.suspicions ?? [])] : [];
     for (let i = 0; i < MAX_CORRECTIVE_RETRIES; i++) {
       const reason = retryReason(outcome);
       if (!reason || generator.telemetry().status === "blocked" || remainingMs() <= retryMinMs) break;
@@ -1365,7 +1368,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       let next = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true },
+        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true, reviewedSuspicions: reviewed },
         fresh(),
       );
       await noteUnits(next);
@@ -1390,7 +1393,7 @@ export async function generateGuestAiTurn(
           chainRuns += 1;
           retryUsed = `${note.slice(0, 90)}|resgate`;
           next = await runTurnChain(
-            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true },
+            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true, reviewedSuspicions: reviewed },
             fresh(),
           );
           await noteUnits(next);
@@ -1414,6 +1417,12 @@ export async function generateGuestAiTurn(
       // M7.5.20 (parte 2): a acusação nascida nesta tentativa precisa chegar à próxima, que é quem pede a declaração
       if (stayClaims && nextReason?.includes("text_calendar_collision") && !seen.some((r) => r.includes("text_calendar_collision")))
         seen.unshift(nextReason);
+      // M7.5.53: a suspeita de palavra nascida nesta tentativa também: sem o aviso, a IA não teria como confirmar a frase
+      if (next.kind === "refused" && next.suspicions?.length) {
+        reviewed.push(...next.suspicions);
+        const codes = [...new Set(next.suspicions.map((x) => x.block))];
+        if (codes.some((b) => !seen.some((r) => r.includes(b)))) seen.unshift(`semantic_block ${codes.join(" ")}`);
+      }
     }
     // sem tempo para reler: a reserva também vale
     if (outcome.kind === "refused" && conductReserve && outcome.conductReserve === conductReserve) {
@@ -1539,6 +1548,7 @@ export async function generateGuestAiTurn(
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),
       ...(outcome.audit.checks.formalIntentDropped ? ["intencao_formal_retirada:sem_reserva"] : []),
       ...(outcome.audit.checks.conductWarnings?.length ? [`conducao_aviso:${outcome.audit.checks.conductWarnings.join("|")}`] : []),
+      ...(outcome.audit.checks.wordWarnings?.length ? [`suspeita_mantida:${outcome.audit.checks.wordWarnings.join("|")}`] : []),
       ...(reserveNote ? [reserveNote] : []),
       ...cutNotes,
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
@@ -1853,7 +1863,3 @@ export function unitRefsV7Enabled(env: Record<string, string | undefined>): bool
   return env["GUEST_AI_UNIT_REFS_V7"] === "on";
 }
 
-/** M7.5.20 (parte 2) — chave `GUEST_AI_STAY_CLAIMS`: só o valor exato `on` liga. Criar o segredo é decisão do titular. */
-export function stayClaimsEnabled(env: Record<string, string | undefined>): boolean {
-  return env["GUEST_AI_STAY_CLAIMS"] === "on";
-}

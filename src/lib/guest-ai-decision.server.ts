@@ -38,6 +38,7 @@ import {
   returnTiming,
   SUBJECT_KIND,
   withMeta,
+  type CardTiming,
   type DecisionMeta,
   type StayMoment,
   type TeamDecisionSignal,
@@ -158,7 +159,7 @@ async function readStay(db: DecisionDb, reservationId: string): Promise<StayRow 
   return (data as StayRow | null) ?? null;
 }
 type PropertyTimes = { checkin_time?: string | null; checkout_time?: string | null; country?: string | null; state?: string | null };
-const zoneOf = (p: PropertyTimes): string | null => resolvePropertyTimezone({ country: p.country, state: p.state }).timezone;
+export const zoneOf = (p: PropertyTimes): string | null => resolvePropertyTimezone({ country: p.country, state: p.state }).timezone;
 /** O momento da estadia de que o assunto trata (entrada ou saída); `null` nos assuntos sem horário. */
 export function momentOf(subject: TeamSubject, stay: StayRow | null, p: PropertyTimes): StayMoment | null {
   if (subject === "entry_time") return { subject, day: stay?.checkin_date ?? null, officialTime: p.checkin_time ?? null, timezone: zoneOf(p) };
@@ -166,7 +167,7 @@ export function momentOf(subject: TeamSubject, stay: StayRow | null, p: Property
   return null;
 }
 
-export type CardValidity = { valid: true; moment: StayMoment | null; timing: ReturnType<typeof returnTiming> } | { valid: false };
+export type CardValidity = { valid: true; moment: StayMoment | null; timing: CardTiming } | { valid: false };
 /**
  * O cartão ainda vale? A reserva é a que o servidor gravou ao abrir, continua na conversa e ativa, e o prazo do assunto não
  * passou. Lança quando não consegue ler: quem chama não conclui nada.
@@ -186,7 +187,7 @@ export async function cardValidity(
     openedAtMs: Date.parse(i.createdAt),
     moment,
     askedTime: meta.asked_time,
-    stayEndsAtMs: exit?.getTime() ?? null,
+    ...(stay ? { stayEndsAtMs: exit?.getTime() ?? null } : {}),
     timezone: zoneOf(i.property),
   });
   return { valid: true, moment, timing };
@@ -587,6 +588,8 @@ export interface DecideDeps {
   /** Entrega pelo canal de origem; devolve o id da mensagem gravada ou null quando não entregou. */
   deliver?: (p: { conversationId: string; session: string; propertyId: string; text: string }) => Promise<string | null>;
   now?: () => Date;
+  /** Teste: substitui o aviso à equipe. */
+  alert?: DecisionAlert;
 }
 
 async function setLateCheckout(
@@ -705,7 +708,7 @@ async function checkBeforeClaim(
   const { data: prop, error: e2 } = await db.from("properties").select(PROPERTY_COLUMNS).eq("id", d.property_id).maybeSingle();
   if (e1 || e2 || !conv || !prop) throw new Error("card_read_failed");
   const v = await cardValidity(db, { meta, createdAt: d.created_at, conversationReservationId: conv.reservation_id ?? null, property: prop, nowMs });
-  if (!v.valid || (v.timing && nowMs >= v.timing.validUntilMs)) {
+  if (!v.valid || (v.timing.validUntilMs !== null && nowMs >= v.timing.validUntilMs)) {
     await db.rpc("guest_ai_decision_expire", { p_decision_id: d.id });
     return { code: "no_longer_valid" };
   }
@@ -714,6 +717,35 @@ async function checkBeforeClaim(
   if (moment && (option.time || option.inMinutes) && !grantedTime(option, moment, new Date(nowMs).toISOString())) return { code: "time_no_longer_valid" };
   return { moment };
 }
+
+/** Depois da trava: a conversa segue na reserva que o servidor gravou no cartão, e ela segue ativa? Nunca lança. */
+async function stillSameStay(db: DecisionDb, d: HumanDecisionRow, conversationReservationId: string | null): Promise<boolean> {
+  const meta = metaOf(d.options);
+  if (!meta) return true; // cartão anterior a esta etapa: segue como antes
+  if (meta.reservation_id !== conversationReservationId) return false;
+  if (!meta.reservation_id) return true;
+  const stay = await readStay(db, meta.reservation_id).catch(() => null);
+  return normalizeReservationStatus(stay?.status) === "valid";
+}
+
+export type DecisionAlert = (p: { conversationId: string; property: { id: string; name: string | null }; guestName: string | null; reason: string }) => Promise<void>;
+/** Avisa a equipe de que uma decisão precisa de alguém, sem mudar quem conduz a conversa. */
+export const alertDecisionTeam =
+  (db: DecisionDb): DecisionAlert =>
+  async (p) => {
+    const { alertTeam } = await import("@/lib/guest-turn-handoff.server");
+    await alertTeam(db, {
+      conversationId: p.conversationId,
+      property: p.property,
+      reason: p.reason,
+      urgency: "high",
+      guestMessage: null,
+      guest: async () => ({ name: p.guestName, checkinDate: null }),
+      notifiedUserIds: undefined,
+      keepAssigned: true,
+      pushFailureLog: "[decisao] aviso à equipe falhou",
+    });
+  };
 
 /** O clique da equipe. `userId` vem SEMPRE da sessão autenticada. Nunca lança. */
 export async function decideHumanDecision(
@@ -779,6 +811,20 @@ export async function decideHumanDecision(
         .eq("id", d.conversation_id);
       await db.rpc("guest_ai_decision_mark_reply", { p_decision_id: d.id, p_status: "silent", p_message_id: null });
       return { ok: true, outcome: "silent" };
+    }
+
+    // 2b) a reserva pode ter mudado entre a conferência e a trava: relida ANTES de qualquer efeito ou resposta. Mudou, ou
+    //     não deu para ler: nada é liberado nem dito, e a equipe fica sabendo.
+    if (!(await stillSameStay(db, d, conv.reservation_id ?? null))) {
+      await db.rpc("guest_ai_decision_mark_reply", { p_decision_id: d.id, p_status: "error", p_message_id: null });
+      const { data: p } = await db.from("properties").select("name").eq("id", d.property_id).maybeSingle();
+      await (deps.alert ?? alertDecisionTeam(db))({
+        conversationId: d.conversation_id,
+        property: { id: d.property_id, name: p?.name ?? null },
+        guestName: conv.guest_name ?? null,
+        reason: `${decisionHandoffReason(d.kind, metaOf(d.options)?.asked_time ?? null)}. A reserva mudou no momento da decisão: nada foi enviado ao hóspede.`,
+      }).catch(() => undefined);
+      return { ok: false, code: "no_longer_valid" };
     }
 
     // 3) ação oficial (late check-out aprovado com horário). Os minutos contam do toque gravado no banco.
