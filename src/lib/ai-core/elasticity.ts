@@ -63,6 +63,7 @@ export type HandoffRefusal =
   | "sem_tempo"
   | "sem_passos"
   | "sem_orcamento"
+  | "situacao_mudou"
   | "falha_de_quem_recebeu"
   | "resposta_vazia"
   | "dados_invalidos";
