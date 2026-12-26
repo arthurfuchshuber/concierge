@@ -455,7 +455,7 @@ describe("formatação por canal", () => {
       path.resolve(__dirname, "..", "turn", "generate.server.ts"),
       "utf8",
     );
-    expect(src).toMatch(/const shape = \(text: string\) =>\s*formatForChannel\(extra\.greetedRecently \|\| extra\.pendingGreeting \? stripOpeningGreeting\(stripRoboticAck\(text\)\) : stripRoboticAck\(text\), extra\.surface\)/);
+    expect(src).toMatch(/const shape = \(text: string\) =>\s*formatForChannel\(extra\.greetedRecently \? stripOpeningGreeting\(stripRoboticAck\(text\)\) : stripRoboticAck\(text\), extra\.surface\)/);
     expect(src).toMatch(/text: shape\(outcome\.text\),/);
   });
 });

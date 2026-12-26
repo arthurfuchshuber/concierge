@@ -63,7 +63,7 @@ Ordem de execução no builder: validar escopo → estado → D9 → se negado, 
 - Exceções de escrita, todas por RPC `service_role` atrás de lista fechada em `data/client.server.ts`: geração da IA (`TURN_RPC_FUNCTIONS`) e a auditoria das ações operacionais (`OPS_RPC_FUNCTIONS = ["guest_ai_ops_record", "guest_ai_ops_claim", "guest_ai_ops_finish"]`, usadas só por `ops/executor.server.ts`). A escrita nos cards NUNCA acontece dentro deste módulo: só pela porta `apply`, implementada fora dele em `src/lib/guest-ai-ops-apply.server.ts`.
 
 ## Ações operacionais (Gate G2)
-- Sinais vêm da MESMA decisão da IA (contrato v5/v6: `hospitalityMilestone` + `milestoneQuote`, `guestEtas`); quem decide é `ops/policy.ts` (pura) com a barreira léxica `ops/lexical.ts` (hoje só na saída, ver M7.5.25 e M7.5.31). Na dúvida, recusa.
+- Sinais vêm da MESMA decisão da IA (contrato v5/v6: `hospitalityMilestone` + `milestoneQuote`, `guestEtas`); quem decide é `ops/policy.ts` (pura) com o alarme `ops/lexical.ts` (só na saída; quem resolve a dúvida é a IA, ver M7.5.65).
 - `GUEST_AI_OPS_MODE`: `live` (ou `on`) = ação real (G2c, decisão do titular de 06/11/2026); `shadow` = só registro; outro valor = desligado. Em `live`: `guest_ai_ops_claim` (idempotente por mensagem + ação) → escrita pela porta `apply` com as rotinas oficiais (`runAdvanceArrival` com `origin: "ai"`; previsão com `arrival_time_source = 'guest_ai'`, vale a informação mais recente, inclusive sobre previsão `staff`) → `guest_ai_ops_finish` (`applied` com foto antes/depois, ou `refused`). Auto-checkout (titular, 08/11/2026, substitui a diretriz de 06/11): no dia da saída confirmada, ao atingir o horário PREVISTO no card de saída (equipe antecipa ou estende; hóspede pelo guia e IA só antecipam, nunca passam do corte); sem previsão, no horário oficial do imóvel; o late checkout FORMAL é teto de qualquer previsão. Previsão de CHEGADA continua só informativa (check-in nunca é automático).
 - Conclusão de check-in só na fase `in_stay` (depois do horário oficial), salvo entrada antecipada combinada expressamente por atendente humano no chat no dia da entrada (`ops/early-checkin.ts`); sem esse alinhamento a IA pergunta e orienta o hóspede; check-out no dia da saída; SAÍDA ANTECIPADA (`early_departure`, card puxado para hoje) só com a estadia em curso e fato consumado explícito ("já saí", "deixei as chaves"); previsão só na data do card, dentro dos limites oficiais (janela que vira a meia-noite é respeitada) e a mais recente vale (inclusive sobre `staff`); MADRUGADA: chegada 00:00–04:59 no fuso do imóvel é da noite da data de entrada ("nesta madrugada"), nunca "amanhã". Pausa humana e atendente atribuído NÃO bloqueiam (só calam a IA no chat; nos bastidores ela segue registrando fatos do hóspede). Chamado aberto, encaminhamento, problema ou negociação também NÃO bloqueiam os registros nos cards (diretriz 07/11/2026).
 - CONFIRMAÇÃO FINAL DO HÓSPEDE VALE (titular, 08/11/2026): saída consumada dita pelo hóspede ("já saí", "check out feito", "deixei as chaves") dá baixa na hora (`checkout_done`/`early_departure`), mesmo com horário definido pela equipe ou late checkout no card. Esses horários só seguram a baixa AUTOMÁTICA do cron (`autoCheckoutTriggerTime`), nunca o fato confirmado pelo hóspede. Previsão ("vou sair às 10h") continua só previsão (`guest_ai`), nunca conclusão.
@@ -575,11 +575,11 @@ Testes: `__tests__/m75-chegada-reconhecida.test.ts` (oráculo do parecer do GPT 
 ## Pendência com validade (M7.5.4, 17/12/2026 — GUEST-ACK-NONANSWER-01)
 
 Caso L.: pergunta nossa às 19:04, "Oiii" às 20:24; a IA repetiu cumprimento, nome e pergunta. `pending-interaction.ts`
-(puro): pendência = última pergunta de verdade (fora cortesia) no bloco de falas nossas antes do turno; válida de 0 a
+(puro): pendência = as perguntas do bloco de falas nossas antes do turno, cada uma com a própria validade (se eram só cortesia ou já foram respondidas, quem julga é a IA, M7.5.64); válida de 0 a
 `PENDING_VALIDITY_MS` (12 h), horário inválido ou fora de ordem = nenhuma. `greetingDuringPending`: turno só de
 cumprimento, sem mídia, fora da janela anti-eco de 30 min ⇒ o compositor manda `ctx:pendencia_aberta` (pergunta e
 idade; prevalece sobre `ctx:retomada_de_contato`), o roteiro (system.2026-12-17.1) manda retomar sem cumprimento nem
-nome e sem repetir a pergunta inteira, e `projectOutcome` tira o cumprimento de abertura. Até 30 min continua o
+nome e sem repetir a pergunta inteira; o código não reescreve a resposta (M7.5.64). Até 30 min continua o
 silêncio de `shouldSilenceBareAck`; "ok"/"sim" no turno pode ser a resposta e encerra; nova solicitação segue o fluxo
 normal; expirada = conversa normal. Não é resolver aumentando a janela (pedido do GPT).
 
@@ -915,9 +915,19 @@ Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/invent
 
 ## Acomodação citada se confere por fato (M7.5.60, 26/12/2026)
 - Citação neutra passa quando a unidade é do cadastro (número do próprio apartamento, inclusive "202, Bloco 1"), está numa linha do Dossiê do imóvel que foi ao prompt, ou é unidade real da conta. Duas unidades reais com o mesmo número: citar pode, oferecer não.
-- Nome próprio que a leitura achou que é acomodação ("reservar o <passeio>") é SUSPEITA: a IA relê uma vez e vale o que ela entendeu (`UnitCheckResult.suspects`, mesma regra da M7.5.53).
+- Nome próprio que a leitura achou que é acomodação ("reservar o <passeio>") é SUSPEITA: a IA relê uma vez (`UnitCheckResult.suspects`) e DECLARA o que cada nome é (`nameClaims`, `validation/name-claims.ts`, só na nova tentativa que segue a acusação). `other` mantém o nome; `lodging`, sem declaração ou malformada seguem recusados, porque o nome acusado é justamente o que nenhuma fonte traz.
 - Seguem recusando sempre: oferta de hospedagem ou disponibilidade sem prova, alternativa declarada sem candidato, número de unidade que nenhuma fonte traz e link que não é o oficial.
 
+## Baixa de saída: a palavra só levanta dúvida (M7.5.65, 26/12/2026)
+- A baixa de saída, a saída antes da data e a previsão de saída seguem o julgamento da IA. `ops/lexical.ts` nunca recusa sozinho: levanta a dúvida (`signalInDoubt`), e uma segunda leitura independente da IA (`reread`) resolve. Só a confirmação da MESMA saída (na previsão, com o mesmo horário), apoiada numa mesma mensagem do turno atual em que os dois trechos existam, libera.
+- Não libera: segunda leitura que discorda ou falha, e hóspede que escreveu de novo durante ela. O motivo registrado continua o da dúvida.
+- Fato nunca é resolvido por leitura: dia, fase, reserva ativa, trecho literal do hóspede, card já baixado e previsão da equipe.
+- Sem dúvida não há segunda leitura; nunca há mais de uma por turno, também na leitura em silêncio (que passa `confirmed` ao executor).
+
+## Previsão de horário que é uma conta (M7.5.66, 26/12/2026)
+- "Em 8 min chegamos" e "daqui 1h saímos" são previsões: a IA soma o tempo à hora da mensagem. Exigir a hora escrita no trecho recusou 8 previsões de chegada em 60 dias (uma delas era inventada e deve seguir recusada). A hora ausente do trecho agora é dúvida (`signalInDoubt`), resolvida pela mesma segunda leitura da M7.5.65: mesma noite de referência e até 15 min de diferença (circular na noite da entrada).
+- A margem só vale na conta pura: com horário de relógio no trecho (`quotesClockTime`), as duas leituras precisam dar o mesmo horário. Sem quantidade de tempo no trecho (`quotesAnAmountOfTime`), recusa sem segunda leitura: é origem do dado, não entendimento.
+- Hora escrita no trecho continua exata. Trecho literal, data da reserva, limites do imóvel, card e diária de véspera seguem conferidos por fato, também depois da confirmação.
 
 ## Mensagem inteira da IA e condução por etapas (M7.5.62, 26/12/2026)
 Testes: `__tests__/mensagem-inteira-da-ia.test.ts`.

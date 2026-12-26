@@ -108,6 +108,8 @@ export interface ComposeInput {
   pendingReplyRefs?: readonly string[];
   /** M7.5.20 (parte 2): esta tentativa pede `stayClaims`. Ausente ⇒ prompt idêntico. */
   stayClaims?: boolean;
+  /** M7.5.60 (etapa 2): esta tentativa pede `nameClaims`. Ausente ⇒ prompt idêntico. */
+  nameClaims?: boolean;
   /**
    * B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote
    * são marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é
@@ -394,6 +396,7 @@ function buildContextData(
         nossa_pergunta: guarded(pending.question, "history.pending_question"),
         perguntada_ha_minutos: Math.floor(pending.ageMs / 60_000),
         hospede_so_cumprimentou: true,
+        se_era_so_cortesia_ou_ja_foi_respondida: "nao_ha_o_que_retomar_e_vale_a_saudacao_normal",
       },
       origem: "backend",
     });
@@ -923,7 +926,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let system: string;
   try {
     // prompt por fase (16/11/2026): a fase vem do contexto validado pelo backend, nunca do modelo nem do hóspede
-    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}), ...(input.stayClaims ? { stayClaims: true } : {}) });
+    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}), ...(input.stayClaims ? { stayClaims: true } : {}), ...(input.nameClaims ? { nameClaims: true } : {}) });
   } catch {
     return { kind: "unavailable", reason: "surface_invalid" };
   }

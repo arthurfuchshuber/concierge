@@ -12,6 +12,7 @@
  * `parseModelDecision` (B1) continua com o mesmo comportamento para seus consumidores.
  */
 import { CAPABILITY_IDS, isCapabilityId } from "./capabilities";
+import { parseNameClaims } from "../validation/name-claims";
 import { parseTeamDecision, TEAM_EFFECTS, TEAM_MINUTES, TEAM_OPTION_MAX_CHARS, TEAM_QUESTION_MAX_CHARS, TEAM_SUBJECTS } from "@/lib/team-decision";
 import { parseStayClaims } from "../validation/stay-claims";
 import { VISUAL_DIAGNOSIS_SPEC, parseVisualDiagnosis, type VisualDiagnosis } from "../vision/analyzer";
@@ -187,6 +188,8 @@ export interface DecisionParseOptions {
   pendingReply?: boolean;
   /** M7.5.20 (parte 2): o prompt desta tentativa pediu `stayClaims`. Sem isto a chave é desconhecida. */
   stayClaims?: boolean;
+  /** M7.5.60 (etapa 2): o prompt desta tentativa pediu `nameClaims`. Sem isto a chave é desconhecida. */
+  nameClaims?: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -403,7 +406,7 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
   if (!isObj(raw)) return fail("not_object");
   if (findScopeKey(raw)) return fail("scope_field_forbidden");
   const keys = Object.keys(raw);
-  const unknown = keys.filter((k) => !KNOWN_KEYS.includes(k) && !(options.pendingReply && k === "answeredPending") && !(options.stayClaims && k === "stayClaims"));
+  const unknown = keys.filter((k) => !KNOWN_KEYS.includes(k) && !(options.pendingReply && k === "answeredPending") && !(options.stayClaims && k === "stayClaims") && !(options.nameClaims && k === "nameClaims"));
   if (unknown.length) return fail("unexpected_field", null, { unexpectedCount: unknown.length });
   const missingTop = TOP_KEYS.find((k) => !has(raw, k));
   if (missingTop) return fail("missing_field", missingTop);
@@ -533,6 +536,7 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
     ...(options.pendingReply ? { answeredPending: stringList(raw["answeredPending"], 100, 40, UNIT_REFS_LIMITS.answerPattern) ?? [] } : {}),
     // ausente ou malformada ⇒ `null`: a resposta segue, mas nenhuma noite acusada é isentada
     ...(options.stayClaims ? { stayClaims: parseStayClaims(raw["stayClaims"]) } : {}),
+    ...(options.nameClaims ? { nameClaims: parseNameClaims(raw["nameClaims"]) } : {}),
   };
   return { ok: true, decision, version };
 }
