@@ -295,3 +295,7 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   da outra). A noite segue ocupada para terceiros; viradas, prorrogação e noites vizinhas passam a olhar as pontas da
   sequência; falar da continuidade não gera `text_calendar_collision`. Qualquer condição falhando mantém a ocupação de
   terceiro. Sem migration. Teste: `__tests__/m71-reserva-consecutiva.test.ts`.
+- 26/12/2026 — M7.5.48 (caso Studio 104): as redes em código que só leem o JEITO DE FALAR (`CONDUCT_BLOCKS`, inclusive
+  `text_denies_portfolio` do Pilar 3.3 e `text_sac_jargon` do 3.9) pedem uma releitura e, mantida a frase, viram aviso no
+  rastro: nunca calam a IA nem transferem. Os pilares não mudam: autoridade e fato seguem recusando (compromisso,
+  calendário, unidade, credencial, valor, reserva dada como confirmada, extensão repetida e repasse de chegada tardia).
