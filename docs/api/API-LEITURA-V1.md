@@ -89,8 +89,12 @@ Filtros: `property_id`.
   "bathrooms": 1, "active": true, "host_label": "Anfitrião Sigma", "cohost_label": null,
   "updated_at": "2026-12-17T12:00:00+00:00",
   "owner_id": "…", "owner_label": "Ana Imóveis", "provider_id": "…", "provider_label": "Maria Limpeza",
-  "cleaning_price_normal": 150, "cleaning_price_full": 300, "guest_cleaning_fee": 160 } ] }
+  "cleaning_price_normal": 150, "cleaning_price_full": 300, "guest_cleaning_fee": 160,
+  "listings": [ { "id": "123", "title": "Studio 101", "is_twin": false, "rating": 4.95 },
+                { "id": "456", "title": "Studio 101 Centro", "is_twin": true, "rating": 4.8 } ] } ] }
 ```
+
+`listings` (26/12/2026): os anúncios do imóvel, cada um com a própria nota no Airbnb (`rating` nulo = sem nota lida). `listings` nulo = não pôde ser lido agora.
 
 | Campo (desde 18/12/2026) | O que é |
 | --- | --- |
@@ -386,7 +390,7 @@ Cria uma limpeza manual (rotina "Nova limpeza"): `property_id`, `provider_id` (d
 
 #### GET /payouts/summary
 Filtros: `from`, `to` (AAAA-MM-DD, check-in dentro do período, `to` inclusivo; padrão últimos 30 dias; máximo 366 dias),
-`property_id`. Permissão `finance:read`. Soma o repasse líquido total (`net_payout_total`) das reservas confirmadas
+`property_id`, `listing_id` (limita tudo a um anúncio). Permissão `finance:read`. Soma o repasse líquido total (`net_payout_total`) das reservas confirmadas
 com check-in no período, agrupado por destino, e mostra à parte quanto foi para anfitriões e para coanfitriões.
 
 ```json
@@ -397,8 +401,14 @@ com check-in no período, agrupado por destino, e mostra à parte quanto foi par
   "reservations_without_amount": 1, "reservations_without_split": 12,
   "by_role_estimated": [ { "role": "host", "reservations": 5, "total_amount": 3100.00 },
                          { "role": "cohost", "reservations": 4, "total_amount": 610.40 } ],
-  "reservations_with_estimated_split": 5 }
+  "reservations_with_estimated_split": 5,
+  "by_listing": [ { "property_id": "…", "listing": { "id": "123", "title": "Casa Principal", "is_twin": false }, "reservations": 30, "total_amount": 21240.55 },
+                  { "property_id": "…", "listing": { "id": "456", "title": "Casa Gêmea", "is_twin": true }, "reservations": 12, "total_amount": 10000.00 } ] }
 ```
+
+`by_listing` (26/12/2026): cada anúncio isolado, com o gêmeo separado do principal da mesma casa; os outros campos são
+totais, em que os gêmeos se unem e cada reserva entra uma vez. Some um ou outro, nunca os dois. `listing.id` nulo =
+reserva sem prova de anúncio. `by_listing` nulo = a separação não pôde ser lida agora; os totais continuam certos.
 
 Enquanto a Channex não informar o destino bancário, `data` traz um grupo só, com `destination_label: null`.
 `by_role` soma só as reservas com divisão comprovada (`amounts_reconciled: true`); as demais entram em

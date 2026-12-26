@@ -13,6 +13,10 @@ const MIGRATION = readFileSync(
   join(process.cwd(), "supabase/migrations/20261226180000_extrato_dos_canais.sql"),
   "utf8",
 );
+const POR_ANUNCIO = readFileSync(
+  join(process.cwd(), "supabase/migrations/20261226200000_visoes_por_anuncio.sql"),
+  "utf8",
+);
 const A = ID.PROP_A1;
 const A2 = "a0000000-0000-4000-8000-0000000000f2";
 const B = ID.PROP_B;
@@ -397,5 +401,68 @@ describe("importação e conferência por período", () => {
         `SELECT DISTINCT entry_type, original_type FROM public.channel_statement_entries WHERE profile_key='p9' AND entry_type='other'`,
       ),
     ).toBe("other|Tipo Que Não Existia");
+  });
+});
+
+describe("visões por anúncio (20261226200000)", () => {
+  const listings = () =>
+    psql(
+      `SELECT string_agg(concat_ws('|', r.external_uid, coalesce(l.listing_id, '-'), l.basis), ';' ORDER BY r.external_uid) FROM public.channel_reservation_listing l JOIN public.property_reservations r ON r.id = l.reservation_id`,
+    );
+  const mine = (uid: string, from = "2026-01-01", to = "2026-12-31") =>
+    as(
+      { kind: "user", uid },
+      `SELECT count(*) || ':' || coalesce(string_agg(coalesce(listing_title, '-') || '|' || is_twin, ';' ORDER BY listing_title), '') FROM public.reservation_listings(ARRAY['${A}','${A2}','${B}']::uuid[], '${from}', '${to}')`,
+    );
+  beforeAll(() => {
+    startDb(SEED);
+    psql(`ALTER TABLE public.property_reservations ADD COLUMN checkin_date date NOT NULL DEFAULT '2026-05-10';
+      INSERT INTO public.channex_twin_links (property_id, primary_listing_id, primary_title, primary_room_type_id, primary_channex_property_id, twin_listing_id, twin_title, twin_room_type_id, twin_channex_property_id) VALUES ('${A}', '1', 'Casa Principal', 'r1', 'c1', '9', 'Casa Gêmea', 'r9', 'c9');
+      INSERT INTO public.property_reservations (property_id, source, external_uid, raw_payload, guest_contacts) VALUES
+        ('${A}', 'channex', 'a-marca-gemeo', '{"attributes":{"meta":{"listing_id":"9"},"rooms":[{"room_type_id":"r1"}]}}', null),
+        ('${A}', 'channex', 'b-unidade-principal', '{"rooms":[{"room_type_id":"r1"}]}', null),
+        ('${A}', 'channex', 'c-propriedade-gemeo', '{"property_id":"c9"}', null),
+        ('${A}', 'airbnb', 'd-pelo-extrato', null, '{"code":"HMCCCCCCC1"}'),
+        ('${A}', 'airbnb', 'e-sem-prova', null, null),
+        ('${A2}', 'airbnb', 'f-anuncio-unico', null, null),
+        ('${A}', 'manual', 'g-bloqueio', null, null),
+        ('${B}', 'airbnb', 'h-outra-conta', null, null)`);
+    psql(MIGRATION);
+    add({ code: "HMCCCCCCC1", title: "Casa Gêmea" });
+  });
+  afterAll(() => stopDb());
+
+  it("a visão reescrita dá a mesma resposta da anterior, sem repetir reserva", () => {
+    const before = listings();
+    psql(POR_ANUNCIO);
+    psql(POR_ANUNCIO); // rodar de novo não quebra
+    expect(listings()).toBe(before);
+    expect(before).toBe(
+      "a-marca-gemeo|9|channel;b-unidade-principal|1|channel;c-propriedade-gemeo|9|channel;d-pelo-extrato|9|statement;e-sem-prova|-|none;f-anuncio-unico|2|single;h-outra-conta|-|none",
+    );
+  });
+
+  it("a função só responde por casa com gêmeo, dentro do período e para quem vê o imóvel", () => {
+    expect(mine(P.OWNER_A).out).toBe(
+      "5:Casa Gêmea|true;Casa Gêmea|true;Casa Gêmea|true;Casa Principal|false;-|false",
+    );
+    expect(mine(P.AGENT_NONE).out).toContain("5:");
+    expect(mine(P.OWNER_B).out).toBe("0:");
+    expect(mine(P.OWNER_A, "2026-06-01").out).toBe("0:");
+    expect(
+      as(
+        { kind: "anon" },
+        `SELECT * FROM public.reservation_listings(ARRAY['${A}']::uuid[], '2026-01-01', '2026-12-31')`,
+      ).ok,
+    ).toBe(false);
+    expect(
+      as({ kind: "user", uid: P.OWNER_A }, "SELECT * FROM public.channel_reservation_listing").ok,
+    ).toBe(false);
+  });
+
+  it("a nota do gêmeo fica no par e só aceita de 0 a 5", () => {
+    psql(`UPDATE public.channex_twin_links SET airbnb_rating = 4.87 WHERE twin_listing_id = '9'`);
+    expect(psql(`SELECT airbnb_rating FROM public.channex_twin_links`)).toBe("4.87");
+    expect(() => psql(`UPDATE public.channex_twin_links SET airbnb_rating = 6`)).toThrow();
   });
 });

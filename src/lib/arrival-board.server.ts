@@ -15,6 +15,7 @@ import {
   resolveViewedPasswords,
 } from "@/lib/arrival-passwords";
 import { resolveReservationIdentity, RESERVATION_IDENTITY_COLUMNS } from "@/lib/reservation-identity";
+import { twinListingName, type TwinLink } from "@/lib/reservation-listing";
 
 export type { ArrivalRow };
 
@@ -400,7 +401,12 @@ export async function buildArrivalRows(
       if (reservationWindowEnd) reservationsQuery = reservationsQuery.lte("checkout_date", reservationWindowEnd);
     }
 
-    const [{ data: props }, { data: statuses }, { data: reservations }, sectionEvents] = await Promise.all([
+    const [{ data: twinLinks }, { data: props }, { data: statuses }, { data: reservations }, sectionEvents] = await Promise.all([
+      memo<any>("twins", () => context.supabase
+        .from("channex_twin_links")
+        .select("property_id, twin_listing_id, twin_room_type_id, twin_title")
+        .in("property_id", propIds)
+        .eq("status", "active")),
       memo<any>("props", () => context.supabase
         .from("properties")
         .select(
@@ -445,6 +451,7 @@ export async function buildArrivalRows(
     // acima), então já temos todas as previsões em mãos — só falta buscar,
     // à parte, os registros específicos que a previsão aponta pra dentro da
     // janela mas que a busca principal descartou.
+    const twins = (twinLinks ?? []) as TwinLink[];
     const knownLogIds = new Set(((logs ?? []) as Array<{ id: string }>).map((l) => l.id));
     const knownReservationIds = new Set(((reservations ?? []) as Array<{ id: string }>).map((r) => r.id));
     const missingLogIds = new Set<string>();
@@ -1244,6 +1251,7 @@ export async function buildArrivalRows(
         cohostPayout: r.cohost_payout ?? null,
         propertyId: r.property_id,
         propertyName: p?.name ?? null,
+        listingName: twinListingName(r.property_id, (r as { raw_payload?: unknown }).raw_payload, twins),
         ownerName: p?.ownerName ?? null,
         ownerPhone: p?.ownerPhone ?? null,
         ownerPhoneCountry: p?.ownerPhoneCountry ?? null,

@@ -27,6 +27,7 @@ import {
 import { financialAccess, paidItems, paidRange, PAID_LIST_MAX, PAID_READ_LIMIT, type PaidRow } from "./paid-costs";
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
+import type { ReservationListingRow } from "@/lib/reservation-listing";
 import { buildMultiPropertyTools } from "./tools-multi-property.server";
 import { buildDisputeDossier } from "./dispute-dossier";
 import {
@@ -38,6 +39,7 @@ import {
 } from "./dossier-reader.server";
 import {
   consolidateFinance,
+  receitaPorAnuncio,
   BLOCKED_STATUS,
   filterProperties,
   freeNightsByProperty,
@@ -62,7 +64,7 @@ import {
 } from "./finance-reconcile";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyClient = { from: (t: string) => any };
+type AnyClient = { from: (t: string) => any; rpc: (fn: string, args: Record<string, unknown>) => any };
 
 const schema = (props: Record<string, unknown>, required: string[]) => ({
   type: "object",
@@ -141,6 +143,42 @@ export function buildReadOnlyAssistantTools(ctx: AssistantToolContext): AgentToo
   ];
 }
 
+const LISTING_RULE =
+  "Casa com anúncio gêmeo: faturamento e repasse são de cada anúncio; mostre os anúncios separados. O total da casa soma os dois uma vez e só serve para a visão do proprietário. Livro-caixa e taxa de gestão são da casa.";
+const LISTINGS_UNREAD =
+  "não consegui separar por anúncio: em casa com anúncio gêmeo, os valores estão somados";
+
+/** Anúncio de cada reserva das casas com gêmeo. `null` = não deu para ler (nunca "sem gêmeo"). */
+async function reservationListings(db: AnyClient, propertyIds: string[], de: string, ate: string) {
+  try {
+    const { data, error } = await db.rpc("reservation_listings", {
+      p_property_ids: propertyIds,
+      p_from: de,
+      p_to: ate,
+    });
+    // Resposta no teto do servidor pode estar cortada: melhor dizer que não separou do que separar errado.
+    if (error || !Array.isArray(data) || data.length >= 1000) return null;
+    return new Map((data as ReservationListingRow[]).map((r) => [r.reservation_id, r]));
+  } catch {
+    return null;
+  }
+}
+
+/** Nota do Airbnb de cada anúncio, só em casa com gêmeo; sem gêmeo ou sem leitura, `null`. */
+async function listingRatings(db: AnyClient, propertyId: string) {
+  const [twins, property] = await Promise.all([
+    db.from("channex_twin_links").select("primary_title, twin_title, airbnb_rating").eq("property_id", propertyId).eq("status", "active").limit(20),
+    db.from("properties").select("airbnb_rating").eq("id", propertyId).limit(1),
+  ]);
+  const rows = (twins.data ?? []) as Array<{ primary_title: string | null; twin_title: string | null; airbnb_rating: number | null }>;
+  if (twins.error || property.error || rows.length === 0) return null;
+  const nota = (v: unknown) => (v == null ? "nota ainda não lida" : Number(v));
+  return [
+    { anuncio: rows[0]!.primary_title, gemeo: false, nota: nota(property.data?.[0]?.airbnb_rating) },
+    ...rows.map((t) => ({ anuncio: t.twin_title, gemeo: true, nota: nota(t.airbnb_rating) })),
+  ];
+}
+
 function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] {
   const db = ctx.supabase as unknown as AnyClient;
   const visible = new Set(ctx.propertyIds);
@@ -197,7 +235,10 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             ? { erro: "Não consegui ler o cadastro agora." }
             : notVisible;
         const sections = DOSSIER_SECTIONS.filter((x): x is DossierSection => asked.has(x));
-        return renderAssistantDossier(read.data, sections, list(args.itens), from);
+        const out = renderAssistantDossier(read.data, sections, list(args.itens), from);
+        if (!asked.has("avaliacoes")) return out;
+        const notas = await listingRatings(db, id);
+        return notas ? { ...out, notas_por_anuncio: notas } : out;
       },
     },
     {
@@ -244,7 +285,9 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             .limit(1000),
         ]);
         if (res.error) return fromDbError(res.error, "leitura", "as reservas");
-        const rec = reconcileProperty((res.data ?? []) as ReconcileReservation[]);
+        const reservas = (res.data ?? []) as ReconcileReservation[];
+        const rec = reconcileProperty(reservas);
+        const anuncios = await reservationListings(db, [id], de, ate);
         const lanc = ledgerTotals(
           (led.error ? [] : (led.data ?? [])) as Array<{
             direction: string;
@@ -255,6 +298,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         // Antes, falha no livro-caixa virava "zero despesas" em silêncio e o repasse saía maior que o real.
         const avisosLeitura = [
           ...(led.error ? ["não consegui ler o livro-caixa: despesas não incluídas"] : []),
+          ...(anuncios ? [] : [LISTINGS_UNREAD]),
           ...(hitLimit(res.data, 1000) || hitLimit(led.data, 1000) ? [TRUNCATION_NOTE] : []),
         ];
         const pctRaw = args.taxaGestaoPct;
@@ -270,6 +314,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         return {
           periodo: { de, ate },
           ...rec,
+          ...(anuncios?.size ? { porAnuncio: receitaPorAnuncio(reservas, anuncios), regraDosAnuncios: LISTING_RULE } : {}),
           lancamentosLocais: lanc,
           repasse,
           fechaSemDiscrepancia:
@@ -523,7 +568,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         const ids = pedidos.length ? pedidos.filter((i) => visible.has(i)) : [...ctx.propertyIds];
         const foraDoAlcance = pedidos.filter((i) => !visible.has(i));
         if (!ids.length) return { ...notVisible, foraDoAlcance };
-        const [res, led, props] = await Promise.all([
+        const [res, led, props, anuncios] = await Promise.all([
           db
             .from("property_reservations")
             .select(
@@ -541,6 +586,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             .lte("due_date", ate)
             .limit(5000),
           db.from("properties").select("id, name").in("id", ids).limit(500),
+          reservationListings(db, ids, de, ate),
         ]);
         if (res.error) return fromDbError(res.error, "leitura", "as reservas");
         const cortado = hitLimit(res.data, 5000) || hitLimit(led.data, 5000);
@@ -564,13 +610,16 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           ledger: led.error ? [] : (led.data ?? []),
           names,
           taxaGestaoPct: pct,
+          listings: anuncios ?? undefined,
         });
         return {
           periodo: { de, ate },
           ...out,
+          ...(anuncios?.size ? { regraDosAnuncios: LISTING_RULE } : {}),
           foraDoAlcance: foraDoAlcance.length ? foraDoAlcance : undefined,
           avisos: [
             ...out.avisos,
+            ...(anuncios ? [] : [LISTINGS_UNREAD]),
             ...(led.error ? ["não consegui ler o livro-caixa: despesas não incluídas"] : []),
             ...(cortado ? [TRUNCATION_NOTE] : []),
           ],

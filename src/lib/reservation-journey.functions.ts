@@ -42,6 +42,7 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { twinListingName, type TwinLink } from "@/lib/reservation-listing";
 
 type AnyClient = { from: (t: string) => any };
 
@@ -148,6 +149,20 @@ type LogRow = {
   guest_arrival_time: string | null;
   created_at: string | null;
 };
+
+/** Nome do anúncio gêmeo em que a reserva foi feita. Sem gêmeo, sem marca ou sem leitura: vale o nome do imóvel. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- mesmo cliente genérico das demais leituras daqui
+async function bookedTwinName(db: any, reservation: ReservationRow | null): Promise<string | null> {
+  if (!reservation) return null;
+  const { data: twins } = await db
+    .from("channex_twin_links")
+    .select("property_id, twin_listing_id, twin_room_type_id, twin_title")
+    .eq("property_id", reservation.property_id)
+    .eq("status", "active");
+  if (!twins?.length) return null;
+  const { data } = await db.from("property_reservations").select("raw_payload").eq("id", reservation.id).maybeSingle();
+  return twinListingName(reservation.property_id, data?.raw_payload, twins as TwinLink[]);
+}
 
 type ReservationRow = {
   id: string;
@@ -671,7 +686,7 @@ export const runGetReservationJourney = createServerOnlyFn(async (data: ReturnTy
     const recordsCount = groups.size;
     const base = {
       guestName: log?.guest_name ?? reservation?.guest_hint ?? null,
-      propertyName: property?.name ?? null,
+      propertyName: (await bookedTwinName(db, reservation)) ?? property?.name ?? null,
       ownerName,
       ownerPhone,
       ownerPhoneCountry,

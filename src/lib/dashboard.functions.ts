@@ -1,4 +1,5 @@
 import { resolveReservationIdentity, RESERVATION_IDENTITY_COLUMNS } from "@/lib/reservation-identity";
+import { reservationOrigin } from "@/lib/reservation-listing";
 import type { ScreenContext } from "@/lib/screen-routine";
 import {
   isDeadReservationStatus,
@@ -2730,13 +2731,7 @@ export const runGetOccupancyBoard = createServerOnlyFn(async (data: ReturnType<t
       raw_payload?: unknown;
     }>;
     /** Anúncio em que a reserva foi realizada (payload da Channex: rooms[0].room_type_id / meta.listing_id). */
-    const originOf = (raw: unknown): { roomTypeId: string | null; listingId: string | null } => {
-      const root = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
-      const a = (root.attributes && typeof root.attributes === "object" ? root.attributes : root) as Record<string, any>;
-      const rt = a?.rooms?.[0]?.room_type_id ?? a?.room_type_id ?? null;
-      const li = a?.meta?.listing_id ?? a?.ota_listing_id ?? null;
-      return { roomTypeId: rt ? String(rt) : null, listingId: li ? String(li) : null };
-    };
+    const originOf = reservationOrigin;
     for (const b of reservationRows) {
       if (b.source !== "manual" || b.status !== "blocked") continue;
       stays.push({

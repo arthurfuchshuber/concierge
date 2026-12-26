@@ -39,6 +39,7 @@ import {
   projectCleaning,
   projectProperty,
   projectReservation,
+  type PropertyListing,
   projectPayout,
   projectStatementLine,
   STATEMENT_COLUMNS,
@@ -207,6 +208,48 @@ async function guestCleaningFees(db: ApiDb, propertyIds: string[]): Promise<Map<
   return out;
 }
 
+type TwinRow = { property_id: string; primary_listing_id: string; primary_title: string | null; twin_listing_id: string; twin_title: string | null };
+
+/** Pares de anúncios gêmeos ativos dos imóveis pedidos. */
+async function activeTwins(db: ApiDb, propertyIds: string[]): Promise<TwinRow[]> {
+  const out: Row[] = [];
+  for (const part of chunks(propertyIds))
+    out.push(
+      ...(await readAll(() =>
+        db
+          .from("channex_twin_links")
+          .select("property_id, primary_listing_id, primary_title, twin_listing_id, twin_title")
+          .in("property_id", part)
+          .eq("status", "active")
+          .order("twin_listing_id"),
+      )),
+    );
+  return out as TwinRow[];
+}
+
+/** Anúncios de cada casa com a nota de cada um. A nota do principal fica no imóvel; a do gêmeo, no par. */
+async function propertyListings(db: ApiDb, rows: Row[]): Promise<Map<string, PropertyListing[]>> {
+  const ids = rows.map((r) => String(r["id"]));
+  const out = new Map<string, PropertyListing[]>();
+  const rating = (v: unknown) => (v == null ? null : Number(v));
+  for (const part of chunks(ids)) {
+    const mains = await readAll(() => db.from("property_listing_raw_data").select("property_id, airbnb_listing_id").in("property_id", part).order("property_id"));
+    const twins = await readAll(() => db.from("channex_twin_links").select("property_id, primary_listing_id, primary_title, twin_listing_id, twin_title, airbnb_rating").in("property_id", part).eq("status", "active").order("twin_listing_id"));
+    for (const r of rows) {
+      const id = String(r["id"]);
+      if (!part.includes(id)) continue;
+      const own = twins.filter((t) => t["property_id"] === id);
+      const list: PropertyListing[] = [];
+      const main = mains.find((m) => m["property_id"] === id)?.["airbnb_listing_id"] ?? own[0]?.["primary_listing_id"];
+      if (main) list.push({ id: String(main), title: (own[0]?.["primary_title"] ?? r["name"] ?? null) as string | null, is_twin: false, rating: rating(r["airbnb_rating"]) });
+      for (const t of own)
+        list.push({ id: String(t["twin_listing_id"]), title: (t["twin_title"] ?? null) as string | null, is_twin: true, rating: rating(t["airbnb_rating"]) });
+      out.set(id, list);
+    }
+  }
+  return out;
+}
+
 export async function readProperties(db: ApiDb, propertyIds: string[], ownerId: string, finance = false) {
   if (propertyIds.length === 0) return [];
   const columns = finance ? `${PROPERTY_COLUMNS}, ${PROPERTY_FINANCE_COLUMNS}` : PROPERTY_COLUMNS;
@@ -216,6 +259,11 @@ export async function readProperties(db: ApiDb, propertyIds: string[], ownerId: 
   const owners = await ownerNames(db, ownerId, rows.map((r) => r["owner_contact_id"]).filter((v): v is string => typeof v === "string"));
   const providers = await linkedProviders(db, ownerId, ids);
   const fees = finance ? await guestCleaningFees(db, ids) : new Map<string, number>();
+  // Falha aqui não derruba a lista de imóveis: `listings` sai nulo (não lido), nunca vazio.
+  const listings = await propertyListings(db, rows).catch((e: unknown) => {
+    console.error("[public-api] anúncios dos imóveis", e);
+    return null;
+  });
   return rows.map((r) => {
     const id = String(r["id"]);
     const ownerContact = typeof r["owner_contact_id"] === "string" ? r["owner_contact_id"] : null;
@@ -225,6 +273,7 @@ export async function readProperties(db: ApiDb, propertyIds: string[], ownerId: 
       provider_id: prov?.id ?? null,
       provider_label: prov?.label ?? null,
       guest_cleaning_fee: fees.get(id) ?? null,
+      listings: listings ? (listings.get(id) ?? []) : null,
     };
     return projectProperty(r, hosts.get(id), links, finance);
   });
@@ -320,12 +369,47 @@ export async function readReservations(db: ApiDb, propertyIds: string[], q: Rese
   };
 }
 
+/** Anúncio em que cada reserva foi feita. Sem prova, `id` e `title` nulos: nunca atribuído ao anúncio principal por chute. */
+async function listingsOfReservations(db: ApiDb, propertyIds: string[]) {
+  const titles = new Map<string, { title: string | null; is_twin: boolean }>();
+  for (const t of await activeTwins(db, propertyIds)) {
+    titles.set(t.primary_listing_id, { title: t.primary_title, is_twin: false });
+    titles.set(t.twin_listing_id, { title: t.twin_title, is_twin: true });
+  }
+  const names = new Map<string, string | null>();
+  const out = new Map<string, { id: string | null; title: string | null; is_twin: boolean }>();
+  for (const part of chunks(propertyIds)) {
+    for (const p of await readAll(() => db.from("properties").select("id, name").in("id", part).order("id"))) names.set(String(p["id"]), (p["name"] ?? null) as string | null);
+    const rows = await readAll(() => db.from("channel_reservation_listing").select("reservation_id, property_id, listing_id").in("property_id", part).order("reservation_id"));
+    for (const r of rows) {
+      const id = r["listing_id"] == null ? null : String(r["listing_id"]);
+      const known = id === null ? null : titles.get(id);
+      out.set(String(r["reservation_id"]), {
+        id,
+        title: id === null ? null : known ? known.title : (names.get(String(r["property_id"])) ?? null),
+        is_twin: known?.is_twin === true,
+      });
+    }
+  }
+  return out;
+}
+
 /**
  * Resumo dos repasses (17/12/2026): reservas CONFIRMADAS com check-in entre `from` e `to` (inclusivo), dos imóveis
  * da chave. Soma o Repasse Líquido Total (`net_total`) por destino e, à parte, o que foi para anfitriões e para
  * coanfitriões. Reserva sem valor gravado não entra na soma; é contada em `reservations_without_amount`.
+ *
+ * `by_listing` (26/12/2026, regra do titular) mostra cada anúncio isolado; `data` e `by_role` são os totais, onde os
+ * gêmeos se unem e cada reserva entra uma vez. `listingId` limita a resposta inteira a um anúncio. Se o anúncio das
+ * reservas não puder ser lido, `by_listing` vem nulo e os totais continuam; com o filtro, a leitura falha.
  */
-export async function readPayoutSummary(db: ApiDb, ownerId: string, propertyIds: string[], range: { from: string; to: string }) {
+export async function readPayoutSummary(
+  db: ApiDb,
+  ownerId: string,
+  propertyIds: string[],
+  range: { from: string; to: string },
+  listingId: string | null = null,
+) {
   type Group = { destination_type: string; destination_label: string | null; reservations: number; total_amount: number };
   const groups = new Map<string, Group>();
   const roles = { host: { role: "host" as const, reservations: 0, total_amount: 0 }, cohost: { role: "cohost" as const, reservations: 0, total_amount: 0 } };
@@ -334,8 +418,11 @@ export async function readPayoutSummary(db: ApiDb, ownerId: string, propertyIds:
   let withoutAmount = 0;
   let unsplit = 0;
   let estimatedCount = 0;
+  type ListingTotal = { property_id: string; listing: { id: string | null; title: string | null; is_twin: boolean }; reservations: number; total_amount: number };
+  const byListing = new Map<string, ListingTotal>();
+  let listings: Awaited<ReturnType<typeof listingsOfReservations>> | null = null;
   if (propertyIds.length > 0) {
-    const rows: Row[] = [];
+    let rows: Row[] = [];
     for (const part of chunks(propertyIds)) {
       rows.push(
         ...(await readAll(() =>
@@ -352,6 +439,13 @@ export async function readPayoutSummary(db: ApiDb, ownerId: string, propertyIds:
         )),
       );
     }
+    try {
+      listings = await listingsOfReservations(db, [...new Set(rows.map((r) => String(r["property_id"])))]);
+    } catch (e) {
+      if (listingId) throw e;
+      console.error("[public-api] anúncio das reservas", e);
+    }
+    if (listingId) rows = rows.filter((r) => listings?.get(String(r["id"]))?.id === listingId);
     for (const r of rows) {
       const payout = projectPayout(r, null, null);
       const net = typeof r["net_total"] === "number" || typeof r["net_total"] === "string" ? Number(r["net_total"]) : NaN;
@@ -364,6 +458,12 @@ export async function readPayoutSummary(db: ApiDb, ownerId: string, propertyIds:
       g.reservations += 1;
       g.total_amount += net;
       groups.set(key, g);
+      const listing = listings?.get(String(r["id"])) ?? { id: null, title: null, is_twin: false };
+      const listingKey = `${String(r["property_id"])}|${listing.id ?? ""}`;
+      const one = byListing.get(listingKey) ?? { property_id: String(r["property_id"]), listing, reservations: 0, total_amount: 0 };
+      one.reservations += 1;
+      one.total_amount += net;
+      byListing.set(listingKey, one);
       if (payout.amounts_reconciled !== true) {
         unsplit += 1;
         continue;
@@ -387,6 +487,10 @@ export async function readPayoutSummary(db: ApiDb, ownerId: string, propertyIds:
     reservations_without_split: unsplit,
     by_role_estimated: [estRoles.host, estRoles.cohost].map((r) => ({ ...r, total_amount: money(r.total_amount) })),
     reservations_with_estimated_split: estimatedCount,
+    by_listing:
+      propertyIds.length > 0 && listings === null
+        ? null
+        : [...byListing.values()].map((g) => ({ ...g, total_amount: money(g.total_amount) })).sort((a, b) => b.total_amount - a.total_amount),
   };
 }
 

@@ -52,7 +52,7 @@ export const API_RESOURCES: readonly ApiResource[] = [
   { method: "PATCH", path: "/tasks/{id}", scope: "tasks:write", needs: "finance:write", what: "Conclui, reabre ou cancela a pendência", params: "status, resolution_note, amount_spent" },
   { method: "GET", path: "/banks", scope: "banks:read", what: "Bancos conectados, contas e saldos", params: "nenhum" },
   { method: "GET", path: "/banks/transactions", scope: "banks:read", what: "Extrato das contas conectadas", params: "from, to, account_id, limit, offset" },
-  { method: "GET", path: "/payouts/summary", scope: "finance:read", what: "Resumo dos repasses por destino e por anfitrião/coanfitrião", params: "from, to, property_id" },
+  { method: "GET", path: "/payouts/summary", scope: "finance:read", what: "Resumo dos repasses por destino, por anfitrião/coanfitrião e por anúncio isolado", params: "from, to, listing_id, property_id" },
   { method: "GET", path: "/statement", scope: "finance:read", what: "Extrato dos canais: cada pagamento, cota, dano, devolução, taxa e transferência, pelo dia do pagamento", params: "from, to, channel, type, listing_id, property_id, limit, offset" },
   { method: "GET", path: "/statement/summary", scope: "finance:read", what: "Total do extrato por mês e perfil (igual ao dos Ganhos do canal), por anúncio isolado e por proprietário, com o que falta confirmar", params: "from, to, channel, listing_id, property_id" },
   { method: "POST", path: "/statement/import", scope: "finance:write", what: "Importa o arquivo de ganhos pagos do Airbnb e aponta qualquer diferença; dry_run só confere", params: "profile_key, profile_label, csv, dry_run" },

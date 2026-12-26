@@ -8,7 +8,7 @@
 
 /** Colunas de `properties` que a API lê. NUNCA incluir colunas de acesso (D9) nem contato do anfitrião. */
 export const PROPERTY_COLUMNS =
-  "id, name, city, state, country, checkin_time, checkout_time, airbnb_guest_count, airbnb_bedroom_count, airbnb_bed_count, airbnb_bathroom_count, activated_at, updated_at, owner_contact_id";
+  "id, name, city, state, country, checkin_time, checkout_time, airbnb_guest_count, airbnb_bedroom_count, airbnb_bed_count, airbnb_bathroom_count, activated_at, updated_at, owner_contact_id, airbnb_rating";
 /** Valores da limpeza cadastrados no imóvel (centavos): só lidos quando a chave tem `finance:read`. */
 export const PROPERTY_FINANCE_COLUMNS = "cleaning_price_normal_cents, cleaning_price_full_cents";
 
@@ -59,8 +59,11 @@ export type PropertyLinks = {
   provider_label: string | null;
   /** Taxa de limpeza do anúncio (`PASS_THROUGH_CLEANING_FEE`), em reais. */
   guest_cleaning_fee: number | null;
+  /** Anúncios da casa, cada um com a própria nota: o principal primeiro, depois os gêmeos ativos. `null` = não lido. */
+  listings: PropertyListing[] | null;
 };
-const NO_LINKS: PropertyLinks = { owner_label: null, provider_id: null, provider_label: null, guest_cleaning_fee: null };
+export type PropertyListing = { id: string; title: string | null; is_twin: boolean; rating: number | null };
+const NO_LINKS: PropertyLinks = { owner_label: null, provider_id: null, provider_label: null, guest_cleaning_fee: null, listings: null };
 
 /** Centavos gravados → reais; vazio continua `null` (nunca vira zero). */
 export const centsToReais = (v: unknown): number | null => {
@@ -98,6 +101,7 @@ export function projectProperty(
     cleaning_price_normal: finance ? centsToReais(row["cleaning_price_normal_cents"]) : null,
     cleaning_price_full: finance ? centsToReais(row["cleaning_price_full_cents"]) : null,
     guest_cleaning_fee: finance ? links.guest_cleaning_fee : null,
+    listings: links.listings,
   };
 }
 
