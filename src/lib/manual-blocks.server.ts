@@ -17,19 +17,24 @@ async function admin(): Promise<any> {
 /** Anúncios (e gêmeos) ligados ao imóvel na Channex. Vazio = imóvel não conectado. */
 async function propertyTargets(propertyId: string) {
   const { allSyncTargets } = await import("@/lib/channex-mapping.server");
-  const all = await allSyncTargets();
+  const all = await allSyncTargets().catch(async (e) => {
+    const { scheduleAvailabilityResync } = await import("@/lib/availability-resync.server");
+    await scheduleAvailabilityResync({ propertyId }, e instanceof Error ? e.message : String(e));
+    throw e;
+  });
   const primaries = all.filter((t) => t.propertyId === propertyId);
   if (!primaries.length) return [];
   const siblingRts = new Set(primaries.map((t) => t.sibling?.roomTypeId).filter(Boolean) as string[]);
   return all.filter((t) => t.propertyId === propertyId || siblingRts.has(t.roomTypeId));
 }
 
-/** Recalcula a disponibilidade real de cada anúncio do imóvel e grava SÓ o delta na fila ARI (sem enviar). */
+/** Recalcula a disponibilidade real de cada anúncio do imóvel e grava SÓ o delta na fila ARI (sem enviar). `false` = algum recálculo ficou incompleto. */
 async function enqueueTargets(targets: Awaited<ReturnType<typeof propertyTargets>>, userId: string | null) {
   const { syncRealAvailability } = await import("@/lib/channex-mapping.server");
   // Anúncios do par em paralelo e lendo as reservas da Channex uma única vez (cache por envio).
   const cache = new Map<string, Promise<Set<string>>>();
-  await Promise.all(targets.map((t) => syncRealAvailability(t, userId, 270, false, cache)));
+  const results = await Promise.all(targets.map((t) => syncRealAvailability(t, userId, 270, false, cache)));
+  return results.every((r) => r.ok);
 }
 
 /** Reenvia a disponibilidade dos anúncios (e gêmeos) do imóvel. */
@@ -37,9 +42,9 @@ export async function pushPropertyAvailability(propertyId: string, userId: strin
   const { flushAriOutbox } = await import("@/lib/channex-ari.server");
   const targets = await propertyTargets(propertyId);
   if (!targets.length) return { connected: false, ok: true };
-  await enqueueTargets(targets, userId);
+  const complete = await enqueueTargets(targets, userId);
   const flushed = await flushAriOutbox();
-  return { connected: true, ok: flushed.batches.every((b) => b.ok) };
+  return { connected: true, ok: complete && flushed.batches.every((b) => b.ok) };
 }
 
 /**
@@ -55,11 +60,11 @@ export async function enqueuePropertyAvailability(propertyId: string, userId: st
   try {
     const targets = await propertyTargets(propertyId);
     if (!targets.length) return { ariQueued: false };
-    await enqueueTargets(targets, userId);
+    const complete = await enqueueTargets(targets, userId);
     const { flushAriOutbox } = await import("@/lib/channex-ari.server");
     const { runInBackground } = await import("@/lib/background.server");
     await runInBackground(() => flushAriOutbox());
-    return { ariQueued: true };
+    return { ariQueued: complete };
   } catch (e) {
     console.error("[manual-block] falha ao enfileirar a disponibilidade; o envio da tela e o cron seguem", e);
     return { ariQueued: false };
