@@ -132,7 +132,7 @@ BEGIN
     RETURN;
   END IF;
 
-  -- 2) funções: identidade exata (corpo por md5, argumentos, retorno, SECURITY DEFINER, volatilidade, search_path, dono) e EXECUTE
+  -- 2) funções: identidade exata (corpo por md5, argumentos, retorno, SECURITY DEFINER, volatilidade, search_path, dono); EXECUTE só quando a migration o revoga (nenhuma destas)
   FOR r IN SELECT * FROM (VALUES
       ${fv}
     ) AS t(nome, args, ret, secdef, vol, cfg, md5, revoga) LOOP
