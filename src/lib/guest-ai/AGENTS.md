@@ -822,3 +822,43 @@ Testes: `__tests__/m7539-entrada-qualquer-assunto.test.ts`.
 - O leitor não recebe o marco nem o trecho recusados na resposta: precisa achar a prova sozinho.
 - O motivo do não avanço é gravado no fim, por ela. Gravar antes ocuparia a chave mensagem + ação e impediria a baixa.
 - Se o modelo reconhece melhor a entrada nessa segunda leitura é algo que só se mede em produção.
+
+## M8 · versão da IA em cada turno (26/12/2026)
+- O rastro da geração (`blocked_detail`) começa por `versao:<código>, geracao:<build>` (`turn/version-mark.ts`). O código resume o texto real do roteiro (todos os canais e fases), o contrato (formato e ferramentas), o modelo e o estado das chaves que mudam comportamento. A geração do sistema fica fora do código: publicação sem mudança na IA mantém a versão.
+- O significado do código fica em `ai_system_events` (`guest_ai.version`), gravado por `src/lib/guest-ai-version.server.ts` uma vez por código e geração, sem leitura extra e em melhor esforço. Só estados de chave ("on", "off", "definida"...), nunca o valor.
+- Chave `GUEST_AI_*` nova precisa entrar em `BEHAVIOR_KEYS` ou `SCOPE_KEYS`; o teste `m8-versao-no-turno.test.ts` recusa chave sem classificação. Limite: texto montado fora do roteiro (blocos do `composer.ts` sem mudança de `COMPOSER_VERSION`) só aparece na troca de geração.
+
+## Jeito de falar nunca cala a IA (M7.5.48, 26/12/2026)
+Testes: `__tests__/m7548-trava-de-conducao.test.ts`; mutantes em `tools/m7548-mutantes.mjs`.
+- Caso (Studio 104): "não há outro apartamento em cima" foi lido, por palavra, como negar outra unidade para reservar. A resposta foi recusada três vezes e a conversa, transferida.
+- `CONDUCT_BLOCKS` (`validation/commitment-text.ts`) é a lista FECHADA de bloqueios que só leem o jeito de falar. Só eles ⇒ UMA releitura; se a IA mantiver a frase, ela sai e o rastro guarda `conducao_aviso:<códigos>`.
+- Um bloqueio novo só entra na lista se não proteger autoridade nem fato. Compromisso, calendário, unidade, credencial, valor, reserva dada como confirmada e as regras do titular (extensão repetida, repasse de chegada tardia) ficam fora. Condução JUNTO de um deles é recusa inteira.
+- A 1ª resposta fica de reserva (`conductReserve`): se a releitura falha, é cortada ou volta barrada, sai a reserva, com as ações e marcos dela, uma vez só, sem 3ª chamada (`conducao_reserva:<motivo>`). Silêncio, pausa, mensagem mais nova e situação que mudou (`REREAD_CHANGED_SITUATION`, lista fechada) valem como desfecho dela; código de recusa novo nasce como falha e a reserva sai. A barreira antes do envio é a mesma.
+- NÃO acrescentar palavra a esses detectores para "acertar" um caso: quem julga o que a frase quis dizer é a IA, na releitura.
+
+## Conversa em "Humano" que ninguém atende volta sozinha (M7.5.49, 26/12/2026)
+Testes: `src/lib/__tests__/m7549-humano-vencido.test.ts`; mutantes no mesmo arquivo da M7.5.48.
+- A fala da equipe no Airbnb grava `assigned` sem responsável por 10 minutos. O estado só mudava se o hóspede escrevesse: sem isso, a conversa ficava em "Humano" para sempre.
+- `releaseExpiredTakeovers` roda no cron da varredura pós-pausa: pausa vencida, sem responsável, última fala visível que não é do hóspede, sem decisão pendente. Com ocorrência aberta, só se a equipe falou depois de ela abrir. Não envia mensagem, não chama modelo e não fecha a ocorrência.
+- `needs_human` (transferência da IA) e conversa assumida no painel não passam por aqui.
+
+## O problema é da IA até ficar constatado que a conversa não resolve (M7.5.50, etapa 1, 26/12/2026, titular)
+Testes: `src/lib/guest-ai-incidents/__tests__/m7550-problema-e-da-ia.test.ts`; mutantes em `tools/m7550-mutantes.mjs`.
+- Antes, qualquer reclamação abria ocorrência na primeira fala e punha a conversa em "Humano" com urgência alta, mesmo a normal.
+- O leitor declara `needsPerson` ao abrir. `not_yet` (ainda cabe orientação): nada abre, ninguém é avisado, a próxima fala é lida de novo. `proven` (a conversa mostra que falta uma pessoa) e `risk` abrem. Ausente ou inválido abre: defeito técnico não esconde problema.
+- `proven` NÃO é "o hóspede relatou um problema". É o próprio relato mostrando que falta ação humana, a orientação seguida sem efeito, a mesma orientação repetida ou a informação pedida que não veio. NÃO criar lista de temas nem contagem de falas: o mesmo relato pode ser um ou outro.
+- Urgência: grave = alta; normal = normal. A abertura usa `alertTeam`, o mesmo caminho da transferência: um alerta por problema aberto, urgência nunca rebaixada, conversa assumida intocada.
+- `risk` é sempre grave, já no parser.
+- Fala nova do hóspede durante a leitura: UMA releitura da conversa atualizada, sem recursão. `none`, resolvido ou `not_yet` não abre; se a releitura falha, vale o que estava constatado. `risk` abre já.
+- Antes de inserir, os chamados abertos são conferidos de novo: um que surgiu durante a leitura impede o segundo (a grave só para diante de outra grave). Sem trava no banco, resta a janela entre essa conferência e a gravação.
+- Problema antigo ainda sem chamado pode abrir numa fala neutra; o resolvido recente só volta se o hóspede reclamar de novo.
+- `not_yet` não desfaz a transferência pedida pela resposta nem o pedido do hóspede por uma pessoa. Se a resposta falhou, a releitura (M7.5.8) ignora `not_yet`. Faltando informação, quem pergunta à equipe é a própria resposta.
+- Medição: evento `guest_ai.incident_reading` (`needs_person`, `incident_severity`), sem texto. Muitos `not_yet` seguidos de `proven` na mesma conversa = a IA está segurando demais.
+
+## A IA dá baixa no que se resolveu sem gasto nem visita (M7.5.50, etapa 2, 26/12/2026, titular)
+Testes: `src/lib/guest-ai-incidents/__tests__/m7550-baixa.test.ts`; mutantes em `tools/m7550b-mutantes.mjs`.
+- Ao encerrar pela fala do hóspede, o leitor aponta a fala que prova (`proof`, código `m1`, `m2`... do prompt), `teamAction` (`none` só orientação, `done` a equipe já fez, `pending` ainda falta gasto, reparo, cobrança ou visita), `safetyRisk` e `queueReasonSettled`. O código confere: a prova existe, é do hóspede e veio depois do chamado. Campo ausente ou inválido vale pelo lado que NÃO fecha.
+- Normal fecha com `none` ou `done`. Grave só com `none` e sem ninguém no comando (posse ilegível = não fecha). Risco à segurança nunca fecha pela IA. A palavra da equipe fecha como antes.
+- Sair de "Humano" é OUTRA decisão (`queue-release.server.ts`), depois da baixa: motivo da fila inteiro resolvido, nenhuma outra ocorrência, decisão ou problema com a equipe, tudo legível, nenhuma fala nova do hóspede nem da equipe depois da última lida, e a linha da fila igual à que foi lida. Pedido de alteração do Airbnb nunca sai. Não cabendo, a conversa fica e a baixa vale.
+- Fala do hóspede que chega entre a conferência e a gravação: a baixa é relida logo depois de gravada e desfeita (`undoResolved`, só a própria, pelo `resolved_at`), antes de tocar na fila. Não deu para desfazer = evento `critical` com `undo_failed`, fila intacta. Queda do processo entre as duas gravações é risco residual aceito.
+- Registro: evento `guest_ai.incident_closed_by_ai` (id da fala, `team_action`, `left_queue`), sem texto. A reabertura limpa a linha do chamado; o evento fica.

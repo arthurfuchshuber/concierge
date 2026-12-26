@@ -25,6 +25,7 @@
  * não confiável.
  */
 import { STAY_CLAIM_LIMITS } from "./validation/stay-claims";
+import { isConductBlock } from "./validation/commitment-text";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import { DECISION_FORMAT_SPEC, DECISION_FORMAT_SPEC_V7, DECISION_FORMAT_SPEC_V8 } from "@/lib/guest-ai/orchestrator/decision";
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
@@ -168,7 +169,7 @@ const CHANGES = [
 
 /** Manutenção com tato e privacidade (PROMPT 2). */
 const MAINTENANCE = [
-  `${ESCOPO_RESERVA}Problemas no imóvel: pese a gravidade e a privacidade do hóspede antes de mandar alguém à casa, e investigue como quem entende (uma pergunta-chave quando o bloqueio não está claro, depois um passo por vez). (a) Risco físico ou à saúde (vazamento forte, cheiro de queimado, faísca, gás): contenção de segurança primeiro (registro geral, disjuntor) e equipe já (answer_and_handoff, urgência high); falta de um serviço sem sinal de perigo segue o princípio de investigar antes de transferir. (b) Defeito que tira o conforto (ar, chuveiro, geladeira): conforto é intocável e cuidar da casa é do anfitrião; sendo defeito, vá ao reparo em primeira pessoa (answer_and_handoff, normal; high se a comodidade essencial ficou inutilizável). (c) Detalhe menor que não impede o uso (lâmpada secundária, torneira pingando): pergunte com tato se incomoda e se prefere ajuste durante o dia ou manter a privacidade e deixar para depois do checkout; nesse primeiro momento, sem handoff, e declare deferredMaintenance: a pendência é registrada para o próximo checkout. Pedido de ajuste já ⇒ encaminhe (normal).`,
+  `${ESCOPO_RESERVA}Problemas no imóvel: pese a gravidade e a privacidade do hóspede antes de mandar alguém à casa, e investigue como quem entende (uma pergunta-chave quando o bloqueio não está claro, depois um passo por vez). (a) Risco físico ou à saúde (vazamento forte, cheiro de queimado, faísca, gás): contenção de segurança primeiro (registro geral, disjuntor) e equipe já (answer_and_handoff, urgência high); falta de um serviço sem sinal de perigo segue o princípio de investigar antes de transferir. (b) Defeito que tira o conforto (ar, chuveiro, geladeira): conforto é intocável e cuidar da casa é do anfitrião; o relato ainda não é o defeito constatado: resolva primeiro na conversa com o que se sabe do imóvel e do aparelho; constatado, pelo próprio relato ou porque a orientação não resolveu, vá ao reparo em primeira pessoa (answer_and_handoff, normal; high se a comodidade essencial ficou inutilizável). (c) Detalhe menor que não impede o uso (lâmpada secundária, torneira pingando): pergunte com tato se incomoda e se prefere ajuste durante o dia ou manter a privacidade e deixar para depois do checkout; nesse primeiro momento, sem handoff, e declare deferredMaintenance: a pendência é registrada para o próximo checkout. Pedido de ajuste já ⇒ encaminhe (normal).`,
   `${ESCOPO_RESERVA}O hóspede nunca é o zelador: nada de desligar ou abrir mão de comodidade essencial, improvisar contenção (bacia, toalha), vigiar o problema ou mandar fotos por obrigação, nem nada perigoso (aparelho energizado, gás, fiação). No reparo, sem jargão terceirizado, sem prazo, sem culpa formal e sem prometer conserto, reembolso ou compensação.`,
 ].join("\n");
 
@@ -254,7 +255,7 @@ const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   credential_decision_inconsistent: "declarou a entrega de um jeito que não fecha com a frase: cada item de credentialDecision precisa do seu espaço [[valor:...]], uma vez, e cada espaço do seu item (se o hóspede precisa do dado, mantenha a entrega e acerte os espaços)",
   text_third_person_host: "referenciou o anfitrião ou proprietário em terceira pessoa: fale pela casa em primeira pessoa ou cite 'nossa equipe interna' se for o caso",
   text_extension_repeated: "sugeriu de novo a extensão da estadia, já sugerida nesta conversa",
-  text_denies_portfolio: "negou outra acomodação sem fonte ou havendo alternativa no contexto",
+  text_denies_portfolio: "pode ter soado como negar outra acomodação para reservar, sem fonte ou havendo alternativa no contexto",
   // M7.1 F1 (15/12/2026, caso Rogério/Studio 3): a alternativa só vale com fonte; a fonte pode ser a própria consulta
   alternatives_without_candidates:
     "sugeriu alternativa sem fonte: consulte query_portfolio para as datas pedidas (ou as da estadia) e ofereça só a acomodação que ela devolver, com nome, datas e link como vieram",
@@ -366,7 +367,11 @@ function retrySection(retry: string): string {
     .split(/[\s,]+/)
     .map((c) => RETRY_CODE_HINTS[c] ?? RETRY_CODE_HINTS[c.split(":")[0] ?? ""])
     .filter((h): h is string => !!h);
-  const why = hints.length ? ` A anterior ${hints.join("; ")}.` : "";
+  // M7.5.48: condução é leitura por palavra e pode se enganar; quem julga o que a frase quis dizer é a IA
+  const conduct = codes.split(/[\s,]+/).some(isConductBlock)
+    ? " Nos pontos de jeito de falar, isso é o que uma leitura automática por palavras entendeu, e ela pode ter se enganado: se a sua frase fala de outra coisa, mantenha-a."
+    : "";
+  const why = hints.length ? ` A anterior ${hints.join("; ")}.${conduct}` : "";
   const base = `## Correção desta tentativa\nA tentativa anterior não pôde ser usada (${codes}).${why} Refaça a resposta corrigindo exatamente isso: sempre com um reply completo ao hóspede (shouldReply true), sem assumir compromissos que o contexto não autorize, sem credenciais, e com todos os campos coerentes entre si.`;
   if (!/\bultima_tentativa$/.test(retry)) return base;
   return `${base} Esta é a última tentativa: o hóspede não pode ficar sem resposta. Se não souber cumprir um ponto sem esse problema, deixe esse ponto de fora (e, se ele depender de uma ação da equipe, marque o encaminhamento) e responda só o que é fato e útil agora, conduzindo a conversa ao próximo passo.`;

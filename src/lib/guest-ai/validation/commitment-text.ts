@@ -264,6 +264,35 @@ export interface TextEvidence {
 export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host"] as const;
 export type TextBlock = (typeof TEXT_BLOCKS)[number];
 
+/**
+ * CONDUÇÃO (M7.5.48): bloqueios que só leem o JEITO DE FALAR, por palavra. Pedem uma releitura e depois viram aviso no
+ * rastro: nunca calam a IA nem transferem. Lista FECHADA; o que não está aqui é autoridade ou fato e segue recusando
+ * (compromisso, calendário, reserva dada como confirmada, unidade, credencial, valor). `text_extension_repeated` e
+ * `text_late_arrival_relay` ficam fora: são regras do titular (GOVERNANCE.md 3.3 e 4.4).
+ */
+export const CONDUCT_BLOCKS = [
+  "text_denies_portfolio",
+  "text_sac_jargon",
+  "text_empty_flattery",
+  "text_third_person_host",
+  "text_missing_accents",
+  "text_asks_known_dates",
+  "text_booking_invite_with_stay",
+  "text_booking_invite_on_pending_request",
+] as const satisfies readonly TextBlock[];
+export type ConductBlock = (typeof CONDUCT_BLOCKS)[number];
+
+const CONDUCT_SET: ReadonlySet<string> = new Set(CONDUCT_BLOCKS);
+
+/** Só há bloqueio de condução (e há ao menos um)? Junto de autoridade ou fato, vale a recusa inteira. */
+export function onlyConductBlocked(blocks: readonly string[]): blocks is ConductBlock[] {
+  return blocks.length > 0 && blocks.every((b) => CONDUCT_SET.has(b));
+}
+
+export function isConductBlock(code: string): code is ConductBlock {
+  return CONDUCT_SET.has(code);
+}
+
 export interface TextCheck {
   blocks: TextBlock[];
   detectedKinds: CommitmentKind[];

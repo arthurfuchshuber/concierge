@@ -94,7 +94,7 @@ export const getPublicGuide = createServerFn({ method: "POST" })
     }
 
     // A browser-only gate is not authorization: withhold all content until the form is verified.
-    if (!isPreview && prop.require_access_gate) {
+    if (!isPreview) {
       const { hasGuideIdentification, guideIdentificationCookie, guideIdentificationShell } =
         await import("@/lib/guide-identification.server");
       if (!(await hasGuideIdentification(supabaseAdmin, prop.id, data.slug, getCookie(guideIdentificationCookie(prop.id))))) {
@@ -185,6 +185,7 @@ export const getPublicGuide = createServerFn({ method: "POST" })
       ...credsPublic,
       ...protectedCodes,
       ...setFlags,
+      require_access_gate: true,
       identificationRequired: false,
       hasAccessPin,
       accessUnlocked,
@@ -454,13 +455,13 @@ export const revealGuideAccessCodes = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("properties")
-      .select("id, tagline, require_access_gate, access_mode, pin_code, pin_expires_at, access_codes_pin, wifi_password, lock_code, gate_code, address, address_note, maps_url, garage_maps_url, lat, lng, apartment_number, apartment_floor, checkin_instructions, gate_instructions, gate_video_url, lock_instructions, lock_video_url")
+      .select("id, tagline, access_mode, pin_code, pin_expires_at, access_codes_pin, wifi_password, lock_code, gate_code, address, address_note, maps_url, garage_maps_url, lat, lng, apartment_number, apartment_floor, checkin_instructions, gate_instructions, gate_video_url, lock_instructions, lock_video_url")
       .eq("slug", data.slug)
       .eq("published", true);
     if (data.property_id) q = q.eq("id", data.property_id);
     const { data: prop } = await q.maybeSingle();
     if (!prop) return empty;
-    if (prop.require_access_gate) {
+    {
       const { hasGuideIdentification, guideIdentificationCookie } = await import("@/lib/guide-identification.server");
       if (!(await hasGuideIdentification(supabaseAdmin, prop.id, data.slug, getCookie(guideIdentificationCookie(prop.id))))) return empty;
     }

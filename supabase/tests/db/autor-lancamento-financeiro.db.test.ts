@@ -89,4 +89,32 @@ describe("autor do lançamento financeiro", () => {
     returned(as(server, create(OWNER)), OWNER);
     returned(as(server, change(1, `created_by = '${TEAM}'`)), id(1));
   });
+  it("data de pagamento: a do servidor ao criar pago e ao marcar como pago; a original é mantida; desmarcar continua permitido", () => {
+    const antiga = "2000-01-01";
+    const nasceuPago = as(
+      user(TEAM),
+      `insert into public.owner_ledger_entries (account_owner_id, stakeholder_id, direction, description, amount, due_date, paid_at)
+       values ('${OWNER}', '${PERSON}', 'payable', 'Pago ja', 5, '2026-12-26', '${antiga}') returning paid_at`,
+    );
+    expect(nasceuPago.ok).toBe(true);
+    if (nasceuPago.ok) expect(nasceuPago.out).not.toContain(antiga);
+    psql(`insert into public.owner_ledger_entries (id, account_owner_id, stakeholder_id, direction, description, amount, due_date)
+          values ('${id(7)}', '${OWNER}', '${PERSON}', 'payable', 'Aberto', 5, '2026-12-26')`);
+    const marcou = as(user(TEAM), change(7, `paid_at = '${antiga}'`).replace("returning id", "returning paid_at"));
+    expect(marcou.ok).toBe(true);
+    if (marcou.ok) expect(marcou.out).not.toContain(antiga);
+    const editou = as(user(TEAM), change(7, "paid_at = '2001-02-03', amount = 9").replace("returning id", "returning paid_at"));
+    expect(editou.ok).toBe(true);
+    if (editou.ok) expect(editou.out).not.toContain("2001-02-03");
+    const mantida = psql(`select paid_at from public.owner_ledger_entries where id = '${id(7)}'`);
+    returned(as(user(TEAM), change(7, "paid_at = null")), id(7));
+    expect(psql(`select paid_at is null from public.owner_ledger_entries where id = '${id(7)}'`)).toMatch(/t/);
+    expect(mantida).not.toContain("2001-02-03");
+  });
+
+  it("o servidor grava a data de pagamento que informar", () => {
+    const r = as(server, change(7, "paid_at = '2002-03-04'").replace("returning id", "returning paid_at"));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.out).toContain("2002-03-04");
+  });
 });

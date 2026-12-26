@@ -201,6 +201,27 @@ export async function markResolved(db: GuestAiDb, id: string, by: "ai" | "human"
   }
 }
 
+/**
+ * Desfaz só a própria baixa (M7.5.50): `resolved_at` é a marca dela. `kept` = outra mão já mexeu no chamado, e vale o que
+ * ela fez. Não é reabertura: o hóspede não voltou a reclamar, então a contagem não muda.
+ */
+export async function undoResolved(db: GuestAiDb, id: string, resolvedAt: string): Promise<"undone" | "kept" | "failed"> {
+  try {
+    const { data, error } = await db
+      .from("guest_ai_incidents")
+      .update({ status: "open", resolved_at: null, resolved_by: null, resolution_reason: null, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("status", "resolved")
+      .eq("resolved_by", "ai")
+      .eq("resolved_at", resolvedAt)
+      .select("id");
+    if (error || !Array.isArray(data)) return "failed";
+    return data.length ? "undone" : "kept";
+  } catch {
+    return "failed";
+  }
+}
+
 export async function markReopened(db: GuestAiDb, id: string, nowIso: string): Promise<boolean> {
   try {
     const { data: cur } = await db.from("guest_ai_incidents").select("reopened_count").eq("id", id).eq("status", "resolved").maybeSingle();
