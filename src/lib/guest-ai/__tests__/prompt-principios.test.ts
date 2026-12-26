@@ -20,8 +20,8 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.9");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-26.3");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.10");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-26.4");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -72,9 +72,9 @@ describe("Pilar 2 · silêncio e anti-chatter (travas em código; princípio no 
     has(
       /Seu padrão é responder/,
       /Qualquer pergunta, inclusive 'tudo bem\?', pede resposta/,
-      /despedida, aviso de saída concluída, checagem da acomodação respondida com satisfação \(sem tréplica\)/,
-      /com reserva confirmada, a mensagem que só se apresenta, agradece ou conta algo sem pergunta nem pedido/,
-      /Nunca silencie pergunta, pedido, problema, emergência ou anúncio que muda a reserva/,
+      /só cabe quando nada mais é devido à pessoa/, /Satisfação não pede tréplica/,
+      /Com reserva confirmada, quem só se apresenta, agradece, confirma ou conta algo também não espera resposta/,
+      /Pergunta, pedido, problema, emergência, mudança na reserva ou pendência ainda aberta ou só em parte respondida, nunca/,
     );
   });
   it("foto na saída: despedida curta e sem marco; equipe pausada ⇒ silêncio salvo emergência", () => {
@@ -148,10 +148,10 @@ describe("Pilar 6 · soberania da equipe", () => {
       /Ao retomar depois da equipe, reconstrua o que ficou em aberto/,
     );
   });
-  it("encaminhamento silencioso com três exceções em primeira pessoa; coerência com a pergunta à equipe; autonomia", () => {
+  it("encaminhamento silencioso; ação de alguém só contada quando é real e registrada; coerência com a pergunta à equipe; autonomia", () => {
     has(
       /Encaminhamento silencioso/,
-      /Três exceções/, /o reparo de algo com defeito .* a pergunta que você leva à equipe \(teamDecision\) e o pedido para conferirem um objeto esquecido\./,
+      /Conte que alguém vai agir só quando isso é real, está registrado neste turno e é útil à pessoa, em primeira pessoa, sem prazo, com handoff marcado e team_relay declarado/,
       /Dúvida de informação sobre a acomodação, a estadia ou a cidade .* não encaminha; a única exceção é a pergunta à equipe/,
       /Handoff só quando a solução exige intervenção física no imóvel .* ou há risco à segurança/,
       /O que você pergunta à equipe em handoff\.question não se antecipa ao hóspede/,

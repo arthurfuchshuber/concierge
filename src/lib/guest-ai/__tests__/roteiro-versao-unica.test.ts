@@ -33,7 +33,7 @@ const PRINCIPLES: Array<[string, RegExp, StayPhase[]?]> = [
     /acolha sem pedir desculpa, admitir culpa, assumir responsabilidade nem discutir quem tem razão, e siga presente em todo o resto da conversa/,
   ],
   ["transição de acesso (M7.5.11)", /pode ser de um procedimento que já não existe/, ACTIVE],
-  ["uso da casa (M7.5.12)", /não deduza só pela simetria/],
+  ["uso da casa (M7.5.12)", /não deduza por simetria/],
   ["recusa e limite (M7.5.15)", /nunca dado interno nem de outra reserva, e nunca inventado/],
   ["chegada que pode passar do limite (M7.5.15)", /Quando ela passa ou pode passar do limite/],
   ["incidente já ocorrido (M7.5.16)", /primeiro as pessoas, depois o reparo/, ACTIVE],
