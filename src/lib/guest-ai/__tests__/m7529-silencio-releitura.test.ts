@@ -204,10 +204,10 @@ describe("M7.5.29 · releitura do silêncio", () => {
       expect(src).toMatch(/const bareAck = silenceDecision\.silence && !requestNote;/);
       expect(src).not.toMatch(/const bareAck = \(\(h/);
     });
-    it("encaminhamento, alteração formal e confirmação de fato nunca passam pela releitura", () => {
+    it("encaminhamento, alteração formal e pergunta à equipe nunca passam pela releitura", () => {
       expect(src).toMatch(/projected\.handoffNeeded \|\|/);
       expect(src).toMatch(/formalChangeRequests \?\? \[\]\)\.length > 0/);
-      expect(src).toMatch(/decision\.factCheck/);
+      expect(src).toMatch(/decision\.teamDecision/);
     });
     it("a telemetria diz se a releitura manteve, calou ou falhou", () => {
       expect(src).toMatch(/silencio_releitura:\$\{silenceDecision\.telemetry\.verdict\}/);

@@ -305,9 +305,12 @@ function stayFact(kind: "early" | "late", op: Operational | null): Record<string
   const s = op?.stayAuthorizations;
   if (!s) return { status: "nao_informado", tratamento: "sem_autorizacao_para_prometer" };
   if (kind === "early") {
+    const e = s.earlyCheckin;
+    if (e.status === "authorized")
+      return { status: "autorizada_pela_equipe", data: e.date, horario: e.time, fonte: "registro_formal_da_equipe", observacao: "horario_autorizado_nao_libera_credenciais" };
     return {
       status: "nao_autorizada",
-      motivo: s.earlyCheckin.reason,
+      motivo: e.reason,
       tratamento: "sem_autorizacao_para_prometer",
       ...(s.credentialManualRelease === "released" ? { observacao: "credenciais_liberadas_nao_autorizam_horario_de_entrada" } : {}),
     };

@@ -1,0 +1,559 @@
+/**
+ * M7.5.54, etapa 2 — a equipe decide pelos botões e a IA segue conduzindo. Banco em memória com as travas reais: uma decisão
+ * pendente por conversa, um só vencedor no toque e id de evento único. Modelos falsos; dados sintéticos. NÃO prova o que o
+ * modelo escreve nem o comportamento em produção. Mutantes em tools/m7554b-mutantes.mjs.
+ */
+import { describe, expect, it, vi } from "vitest";
+import { cardValidity, decideHumanDecision, openHumanDecision, type DecisionDb } from "@/lib/guest-ai-decision.server";
+import { runDecisionFollowUps, type FollowUpDeps } from "@/lib/guest-ai-decision-followup.server";
+import { decidedFact, fallbackDecisionReply, generateWaitingReply, buildWaitingReplyPrompt, type DecisionReplyInput } from "@/lib/guest-ai-decision-reply.server";
+import { checkRequestedEarlyCheckin, evaluateStayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
+import { resolvePropertyTimezone } from "@/lib/guest-ai/policy/timezone-source";
+import { evaluateTeamTopic } from "@/lib/guest-ai/policy/team-topic";
+import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
+import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
+import { grantedTime, nextFollowUp, parseTeamDecision, returnTiming } from "@/lib/team-decision";
+import { parseDecision } from "@/lib/guest-ai/orchestrator/decision";
+import { v6 } from "@/lib/guest-ai/__tests__/helpers/b23-chain";
+import type { OpenCase } from "@/lib/guest-ai/types";
+
+type Row = Record<string, any>;
+const at = (hhmm: string, day = "2026-12-26") => Date.parse(`${day}T${hhmm}:00-03:00`);
+const iso = (ms: number) => new Date(ms).toISOString();
+
+function world(over: { reservation?: Row; conversation?: Row; property?: Row; others?: Row[]; guest?: string } = {}) {
+  const t: Record<string, Row[]> = {
+    properties: [{ id: "p1", owner_id: "t1", name: "Studio", checkin_time: "15:00", checkout_time: "11:00", checkin_time_max: null, country: "Brasil", state: "Paraná", lock_code: "4471", ...over.property }],
+    property_chat_conversations: [{ id: "c1", property_id: "p1", guest_name: "Hóspede Exemplo", guest_session_id: "guest-1", reservation_id: "r1", status: "ai", ai_paused: false, paused_until: null, ...over.conversation }],
+    property_reservations: [{ id: "r1", property_id: "p1", status: "confirmed", checkin_date: "2026-12-26", checkout_date: "2026-12-29", ...over.reservation }, ...(over.others ?? [])],
+    property_chat_messages: [{ id: "m1", conversation_id: "c1", content: over.guest ?? "Consigo entrar mais cedo?", role: "user", sender_type: "guest", is_internal_note: false, created_at: iso(at("11:59")) }],
+    guest_ai_human_decisions: [],
+    guest_arrival_status: [{ id: "k1", reservation_id: "r1", kind: "checkout", late_checkout_time: null }],
+    ai_system_events: [],
+  };
+  const clock = { ms: at("12:00") };
+  const rpcs: Array<{ fn: string; args: Row }> = [];
+  const db = {
+    from(table: string) {
+      const f: Array<(r: Row) => boolean> = [];
+      let patch: Row | null = null;
+      const run = () => {
+        const rows = (t[table] ??= []).filter((r) => f.every((x) => x(r)));
+        if (patch) rows.forEach((r) => Object.assign(r, patch));
+        return rows.map((r) => ({ ...r }));
+      };
+      const q: Row = {
+        select: () => q,
+        order: () => q,
+        eq: (k: string, v: unknown) => (f.push((r) => r[k] === v), q),
+        neq: (k: string, v: unknown) => (f.push((r) => r[k] !== v), q),
+        in: (k: string, v: unknown[]) => (f.push((r) => v.includes(r[k])), q),
+        gt: (k: string, v: string) => (f.push((r) => r[k] > v), q),
+        gte: (k: string, v: string) => (f.push((r) => r[k] >= v), q),
+        lte: (k: string, v: string) => (f.push((r) => r[k] <= v), q),
+        update: (p: Row) => ((patch = p), q),
+        insert: async (r: Row) => {
+          if (r.id && t[table]!.some((x) => x.id === r.id)) return { error: { code: "23505" } };
+          t[table]!.push({ created_at: iso(clock.ms), ...r });
+          return { error: null };
+        },
+        limit: async () => ({ data: run(), error: null }),
+        maybeSingle: async () => ({ data: run()[0] ?? null, error: null }),
+        then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: run(), error: null }).then(ok),
+      };
+      return q;
+    },
+    rpc: async (fn: string, a: Row) => {
+      rpcs.push({ fn, args: a });
+      const d = t.guest_ai_human_decisions!;
+      const row = d.find((r) => r.id === a.p_decision_id);
+      const ok = (data: Row) => ({ data, error: null });
+      if (fn === "guest_ai_decision_open") {
+        if (d.some((r) => r.trigger_message_id === a.p_trigger_message_id)) return ok({ result: "exists" });
+        if (d.some((r) => r.status === "pending")) return ok({ result: "pending_exists" });
+        const id = `d${d.length + 1}`;
+        d.push({ id, conversation_id: "c1", property_id: "p1", trigger_message_id: a.p_trigger_message_id, kind: a.p_kind, question_text: a.p_question_text, options: a.p_options, status: "pending", decided_option_id: null, decided_at: null, created_at: iso(clock.ms) });
+        return ok({ result: "opened", id });
+      }
+      if (fn === "guest_ai_decision_claim") {
+        if (row?.status !== "pending") return ok({ result: "already_decided" });
+        const option = row.options.find((o: Row) => o.id === a.p_option_id);
+        Object.assign(row, { status: "decided", decided_option_id: a.p_option_id, decided_at: iso(clock.ms), decided_by: a.p_actor });
+        return ok({ result: "claimed", option });
+      }
+      if (fn === "guest_ai_decision_expire") {
+        if (row?.status !== "pending") return ok({ result: "noop" });
+        row.status = "expired";
+        return ok({ result: "expired" });
+      }
+      return ok({ result: "marked" });
+    },
+  } as unknown as DecisionDb;
+  let n = 1;
+  const sent: string[] = [];
+  const guestSays = (content: string) => {
+    n++;
+    t.property_chat_messages!.unshift({ id: `m${n}`, conversation_id: "c1", content, role: "user", sender_type: "guest", is_internal_note: false, created_at: iso(clock.ms) });
+  };
+  return {
+    t,
+    db,
+    clock,
+    rpcs,
+    sent,
+    guestSays,
+    cards: () => t.guest_ai_human_decisions!,
+    conv: t.property_chat_conversations![0]!,
+    stay: t.property_reservations![0]!,
+    ask: (teamDecision: unknown, formalChangeRequests: string[] = [], o: { related?: boolean; situation?: string | null } = {}) =>
+      openHumanDecision(
+        { conversationId: "c1", triggerMessageId: `m${n}`, formalChangeRequests, internalQuestion: null, teamDecision: parseTeamDecision(teamDecision), relatedToPending: o.related },
+        { db, record: async () => undefined, now: () => clock.ms, situation: async () => o.situation ?? null, accessMethod: async () => "in_person" as never },
+      ),
+    tap: (optionId: string, decisionId = "d1") =>
+      decideHumanDecision(
+        { decisionId, optionId, userId: "u1" },
+        { db, now: () => new Date(clock.ms), reply: async (i) => ({ text: fallbackDecisionReply(i), source: "fallback" }), deliver: async (p) => (sent.push(p.text), "msg"), topic: async () => "not_answered" },
+      ),
+    auth: () =>
+      evaluateStayAuthorizations({
+        turn: { propertyId: "p1", reservationId: "r1" },
+        lookup: "ok",
+        reservation: t.property_reservations![0] as never,
+        stayReservationIds: ["r1"],
+        property: { timezone: "America/Sao_Paulo", checkInTime: "15:00", checkOutTime: "11:00" },
+        cards: [],
+        entryDecisions: { lookup: "ok", rows: t.guest_ai_human_decisions as never },
+        now: iso(clock.ms),
+      }).earlyCheckin,
+    cron: (o: FollowUpDeps = {}) =>
+      runDecisionFollowUps({ db, now: () => clock.ms, env: { GUEST_AI_AUTONOMOUS: "on" }, topic: async () => "not_answered", notify: async () => true, reply: async () => ({ text: "Ainda sem confirmação." }), deliver: async (p) => (sent.push(p.text), "msg"), alert: async () => undefined, ...o }),
+  };
+}
+
+const entry = (options: unknown[] = [{ effect: "grant", time: "13:30" }, { effect: "grant", inMinutes: 13 }, { effect: "deny", text: "Só no horário oficial" }]) => ({ subject: "entry_time", question: "Dá para liberar a entrada antes das 15h?", options });
+const labels = (c: Row) => c.options.map((o: Row) => o.label);
+const by = (c: Row, label: string): string => c.options.find((o: Row) => o.label === label).id;
+
+describe("o que a IA pode propor", () => {
+  const options = (subject: string, list: unknown[]) => parseTeamDecision({ subject, question: "Podemos atender este pedido?", options: list })?.options ?? null;
+  const no = { effect: "deny", text: "Não desta vez" };
+  it("serve para qualquer assunto, não só entrada e limpeza", () => {
+    for (const s of ["commercial", "property_fact", "other"]) expect(options(s, [{ effect: "grant", text: "Pode sim" }, no]), s).toHaveLength(2);
+    expect(options("reservation", [{ effect: "inform", text: "Orientar pelo aplicativo" }, no])).toHaveLength(2);
+  });
+  it("recusa concessão contra regra fixa, valor, horário solto e campo a mais", () => {
+    expect(options("reservation", [{ effect: "grant", text: "Mudar as datas" }, no])).toBeNull();
+    expect(options("commercial", [{ effect: "grant", text: "Dar 10 de desconto" }, no])).toBeNull();
+    expect(options("other", [{ effect: "grant", text: "Cobrar R$ 50" }, no])).toBeNull();
+    expect(options("entry_time", [{ effect: "grant", text: "Liberar às 13h" }, no])).toBeNull();
+    expect(options("entry_time", [{ effect: "grant", time: "13:00", inMinutes: 10 }, no])).toBeNull();
+    expect(options("exit_time", [{ effect: "deny", text: "Só até as 11h" }, { effect: "grant", time: "13:00" }])).toBeNull();
+    expect(options("other", [{ effect: "grant", text: "Pode", time: "13:00" }, no])).toBeNull();
+    expect(options("other", [{ effect: "grant", text: "Pode", reservationId: "r9" }, no])).toBeNull();
+    expect(parseTeamDecision({ subject: "senha", question: "Qual é a senha?", options: null })).toBeNull();
+    expect(parseTeamDecision({ subject: "other", question: "Aceita pagar R$ 80?", options: null })?.question).toBeNull();
+  });
+});
+
+describe("abrir a pergunta", () => {
+  it("entrada: rótulos do código, situação do imóvel para a equipe e reserva gravada pelo servidor", async () => {
+    const w = world();
+    expect(await w.ask(entry(), ["early_checkin"], { situation: "em_preparo" })).toMatchObject({ opened: true, kind: "early_checkin" });
+    const c = w.cards()[0]!;
+    expect(labels(c)).toEqual(["Liberar às 13h30", "Liberar em 13 min", "Só no horário oficial", "Eu Assumo a Conversa"]);
+    expect(c.question_text).toContain("Preparo ainda não concluído");
+    expect(c.question_text).toContain("Dá para liberar a entrada");
+    expect(c.options.every((o: Row) => o.meta.reservation_id === "r1" && o.meta.subject === "entry_time")).toBe(true);
+    expect(c.question_text.length).toBeLessThanOrEqual(400);
+  });
+  it("horário que não antecipa nada, ou que já passou do oficial, não vira botão", async () => {
+    const w = world();
+    await w.ask(entry([{ effect: "grant", time: "16:00" }, { effect: "grant", inMinutes: 240 }, { effect: "deny", text: "Não desta vez" }]), ["early_checkin"]);
+    expect(labels(w.cards()[0]!)).toEqual(["Cobrar Meia Diária", "Aprovar como Cortesia", "Recusar com Gentileza", "Eu Assumo a Conversa"]);
+  });
+  it("quem concede sempre pode negar", async () => {
+    const w = world();
+    await w.ask(entry([{ effect: "grant", time: "13:00" }, { effect: "grant", time: "14:00" }]), ["early_checkin"]);
+    expect(labels(w.cards()[0]!)).toEqual(["Liberar às 13h", "Liberar às 14h", "Manter o Horário Oficial", "Eu Assumo a Conversa"]);
+  });
+  it("saída com outra entrada no mesmo dia: abre com o aviso e o destaque em negar", async () => {
+    const w = world({ guest: "Posso sair às 13h?", others: [{ id: "r2", property_id: "p1", status: "confirmed", checkin_date: "2026-12-29", checkout_date: "2026-12-31" }] });
+    const q = { subject: "exit_time", question: "Dá para estender a saída?", options: [{ effect: "grant", time: "13:00" }, { effect: "deny", text: "Manter o oficial" }] };
+    expect(await w.ask(q, ["late_checkout"])).toMatchObject({ opened: true, kind: "late_checkout" });
+    const c = w.cards()[0]!;
+    expect(c.question_text).toContain("**Há entrada no mesmo dia.**");
+    expect(c.options.find((o: Row) => o.variant === "primary").effect).toBe("deny");
+  });
+  it("sair ANTES do oficial nunca abre cartão, mesmo dito com palavra de flexibilidade", async () => {
+    const w = world({ guest: "Vou sair mais cedo, às 9h" });
+    expect(await w.ask(null, ["late_checkout"])).toEqual({ opened: false, code: "not_an_exception" });
+  });
+  it("assunto sem relação com limpeza ou entrada abre a própria pergunta", async () => {
+    const w = world({ guest: "Posso deixar minha moto dentro da área comum?" });
+    const q = { subject: "other", question: "Hóspede pode guardar a moto na área comum?", options: [{ effect: "grant", text: "Pode guardar ali" }, { effect: "inform", text: "Indicar o estacionamento" }] };
+    expect(await w.ask(q)).toMatchObject({ opened: true, kind: "general_decision" });
+    expect(labels(w.cards()[0]!)).toEqual(["Pode guardar ali", "Indicar o estacionamento", "Não Desta Vez", "Eu Assumo a Conversa"]);
+  });
+  it("datas, hóspedes, preço e cancelamento seguem o caminho de sempre, sem virar pergunta", async () => {
+    for (const k of ["dates", "guest_count", "price", "cancellation"]) {
+      const w = world();
+      expect(await w.ask({ subject: "other", question: "Aceitamos mudar a reserva?", options: [{ effect: "grant", text: "Aceitar" }, { effect: "deny", text: "Não" }] }, [k]), k).toEqual({ opened: false, code: "not_an_exception" });
+      expect(w.cards()).toHaveLength(0);
+    }
+  });
+  it("segredo na pergunta não chega ao cartão", async () => {
+    const w = world();
+    await w.ask({ ...entry(), question: "A senha é 4471, posso liberar?" }, ["early_checkin"]);
+    expect(JSON.stringify(w.cards()[0])).not.toContain("4471");
+  });
+});
+
+describe("pedido repetido, mudado e de outro assunto", () => {
+  it("repetido sem mudança reaproveita o cartão", async () => {
+    const w = world();
+    await w.ask(entry(), ["early_checkin"], { situation: "em_preparo" });
+    w.guestSays("E aí, consigo entrar antes?");
+    expect(await w.ask(entry(), ["early_checkin"], { related: true, situation: "em_preparo" })).toMatchObject({ opened: false, code: "pending_exists", kind: "early_checkin" });
+    expect(w.cards().map((c) => c.status)).toEqual(["pending"]);
+  });
+  it("mudou o horário, a situação ou a reserva: o antigo expira e nasce outro", async () => {
+    for (const change of [
+      (w: ReturnType<typeof world>) => (w.guestSays("Consigo às 13h?"), w.ask(entry(), ["early_checkin"], { situation: "em_preparo" })),
+      (w: ReturnType<typeof world>) => (w.guestSays("E agora?"), w.ask(entry(), ["early_checkin"], { situation: "pronto" })),
+      (w: ReturnType<typeof world>) => ((w.conv.reservation_id = "r9"), w.t.property_reservations!.push({ ...w.stay, id: "r9" }), w.guestSays("E agora?"), w.ask(entry(), ["early_checkin"], { situation: "em_preparo" })),
+    ]) {
+      const w = world();
+      await w.ask(entry(), ["early_checkin"], { situation: "em_preparo" });
+      w.clock.ms += 5 * 60_000;
+      expect(await change(w)).toMatchObject({ opened: true, id: "d2" });
+      expect(w.cards().map((c) => c.status)).toEqual(["expired", "pending"]);
+    }
+  });
+  it("outro assunto nunca sobrescreve o que está pendente", async () => {
+    const w = world();
+    await w.ask(entry(), ["early_checkin"]);
+    w.guestSays("E posso levar meu cachorro?");
+    const q = { subject: "other", question: "Aceitamos um cachorro pequeno?", options: [{ effect: "grant", text: "Aceitar" }, { effect: "deny", text: "Não aceitar" }] };
+    expect(await w.ask(q)).toEqual({ opened: false, code: "pending_other" });
+    expect(w.cards().map((c) => [c.kind, c.status])).toEqual([["early_checkin", "pending"]]);
+  });
+});
+
+describe("o toque e o que ele autoriza", () => {
+  const opened = async (...a: Parameters<typeof entry>) => {
+    const w = world();
+    await w.ask(entry(...a), ["early_checkin"]);
+    return w;
+  };
+  it("liberar às 13h30: responde e vira autorização desse horário, sem senha", async () => {
+    const w = await opened();
+    expect(w.auth()).toMatchObject({ status: "not_authorized", reason: "absent" });
+    expect(await w.tap("opt1")).toMatchObject({ ok: true, outcome: "replied" });
+    expect(w.sent[0]).toMatch(/a partir das 13h30/);
+    expect(w.auth()).toMatchObject({ status: "authorized", date: "2026-12-26", time: "13:30" });
+    const check = (time: string, tz = "America/Sao_Paulo") =>
+      checkRequestedEarlyCheckin({ requested: { date: "2026-12-26", time, timezone: tz }, authorization: w.auth(), turn: { propertyId: "p1", reservationId: "r1" }, propertyTimezone: "America/Sao_Paulo", officialCheckinAt: iso(at("15:00")) }).status;
+    expect([check("13:30"), check("14:00"), check("13:00"), check("15:00"), check("13:30", "UTC")]).toEqual(["within_authorized", "within_authorized", "denied", "denied", "denied"]);
+  });
+  it("minutos contam do toque e sobem para o múltiplo de 5", async () => {
+    const w = await opened();
+    w.clock.ms = at("12:40");
+    await w.tap(by(w.cards()[0]!, "Liberar em 13 min"));
+    expect(w.auth()).toMatchObject({ status: "authorized", time: "12:55" });
+  });
+  it("cobrança, negativa e 'Eu assumo' não autorizam horário", async () => {
+    const w = await opened([{ effect: "grant_with_charge", time: "13:00" }, { effect: "deny", text: "Manter o oficial" }]);
+    expect(w.cards()[0]!.options[0]).toMatchObject({ label: "Às 13h com cobrança", variant: "primary" });
+    await w.tap("opt1");
+    expect(w.sent[0]).toMatch(/taxa/);
+    expect(w.auth()).toMatchObject({ status: "not_authorized" });
+    const v = await opened();
+    await v.tap("assume");
+    expect(v.sent).toEqual([]);
+    expect(v.auth()).toMatchObject({ reason: "absent" });
+  });
+  it("negar depois desfaz o que foi liberado antes", async () => {
+    const w = await opened();
+    await w.tap("opt1");
+    w.clock.ms += 5 * 60_000;
+    w.guestSays("Consigo às 13h?");
+    await w.ask(entry(), ["early_checkin"]);
+    w.clock.ms += 60_000;
+    await w.tap("opt3", "d2");
+    expect(w.auth()).toMatchObject({ status: "not_authorized", reason: "revoked_after_approval" });
+  });
+  it("reserva trocada, cancelada ou horário oficial passado: o toque não vale e nada vai ao hóspede", async () => {
+    for (const change of [
+      (w: ReturnType<typeof world>) => void (w.conv.reservation_id = "r9"),
+      (w: ReturnType<typeof world>) => void (w.stay.status = "cancelled"),
+      (w: ReturnType<typeof world>) => void (w.clock.ms = at("15:00")),
+    ]) {
+      const w = await opened();
+      change(w);
+      expect(await w.tap("opt1")).toEqual({ ok: false, code: "no_longer_valid" });
+      expect(w.sent).toEqual([]);
+      expect(w.cards()[0]!.status).toBe("expired");
+    }
+  });
+  it("reserva trocada DEPOIS do toque: a autorização some", async () => {
+    const w = await opened();
+    await w.tap("opt1");
+    w.cards()[0]!.options.forEach((o: Row) => (o.meta = { ...o.meta, reservation_id: "r9" }));
+    expect(w.auth()).toMatchObject({ reason: "other_reservation" });
+    const s = await opened();
+    await s.tap("opt1");
+    s.cards()[0]!.options.forEach((o: Row) => delete o.meta);
+    expect(s.auth()).toMatchObject({ reason: "absent" });
+  });
+  it("opção em minutos que já passaria do oficial: o cartão continua e a equipe escolhe outra", async () => {
+    const w = await opened();
+    w.clock.ms = at("14:55");
+    expect(await w.tap("opt2")).toEqual({ ok: false, code: "time_no_longer_valid" });
+    expect(w.cards()[0]!.status).toBe("pending");
+    expect(await w.tap("opt3")).toMatchObject({ ok: true });
+  });
+  it("toque simultâneo à expiração e segundo toque: só um vale", async () => {
+    const w = await opened();
+    const [a, b] = await Promise.all([w.tap("opt1"), w.tap("opt3")]);
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+    expect(w.sent).toHaveLength(1);
+    const e = await opened();
+    e.cards()[0]!.status = "expired";
+    expect(await e.tap("opt1")).toMatchObject({ ok: false });
+    expect(e.sent).toEqual([]);
+  });
+  it("falha ao ler a decisão nunca autoriza", () => {
+    const base = { turn: { propertyId: "p1", reservationId: "r1" }, lookup: "ok" as const, reservation: { id: "r1", property_id: "p1", status: "confirmed", checkin_date: "2026-12-26", checkout_date: "2026-12-29" }, stayReservationIds: ["r1"], property: { timezone: "America/Sao_Paulo", checkInTime: "15:00", checkOutTime: "11:00" }, cards: [], now: iso(at("12:00")) };
+    const meta = { subject: "entry_time" as const, reservation_id: "r1", ask: null, asked_time: null, situation: null };
+    const rows = [{ status: "decided", decided_option_id: "opt1", decided_at: iso(at("11:00")), options: [{ id: "opt1", label: "x", variant: "secondary" as const, ai_intent: "approve" as const, effect: "grant" as const, time: "13:30", meta }] }];
+    expect(evaluateStayAuthorizations({ ...base, entryDecisions: { lookup: "ok", rows } }).earlyCheckin.status).toBe("authorized");
+    expect(evaluateStayAuthorizations({ ...base, entryDecisions: { lookup: "failed", rows } }).earlyCheckin.status).toBe("not_authorized");
+    expect(evaluateStayAuthorizations(base).earlyCheckin).toMatchObject({ reason: "no_authorization_source" });
+  });
+  it("a resposta usa o que a equipe tocou, sem os fatos que o código juntou à pergunta", async () => {
+    const w = world();
+    await w.ask({ subject: "other", question: "Pode guardar a moto na área comum?", options: [{ effect: "inform", text: "Indicar o estacionamento" }, { effect: "deny", text: "Não pode" }] });
+    let got: DecisionReplyInput | null = null;
+    await decideHumanDecision({ decisionId: "d1", optionId: "opt1", userId: "u1" }, { db: w.db, now: () => new Date(w.clock.ms), topic: async () => "not_answered", deliver: async () => "m", reply: async (i) => ((got = i), { text: "ok", source: "model" }) });
+    expect(decidedFact(got!)).toMatch(/Pode guardar a moto.*"Indicar o estacionamento"\. É uma informação ou orientação: não concede/);
+  });
+});
+
+describe("a equipe demora", () => {
+  const waiting = async (o: Parameters<typeof world>[0] = {}, q: unknown = entry(), kinds = ["early_checkin"]) => {
+    const w = world(o);
+    await w.ask(q, kinds);
+    return w;
+  };
+  const other = { subject: "other", question: "Pode guardar a moto na área comum?", options: [{ effect: "grant", text: "Pode" }, { effect: "deny", text: "Não pode" }] };
+  it("lembra aos 10 e aos 30 min, uma vez cada, mesmo com duas execuções ao mesmo tempo", async () => {
+    const w = await waiting();
+    const notify = vi.fn(async () => true);
+    for (const m of [5, 10, 15, 30, 35]) {
+      w.clock.ms = at("12:00") + m * 60_000;
+      await Promise.all([w.cron({ notify }), w.cron({ notify })]);
+    }
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(w.sent).toEqual([]);
+  });
+  it("um único retorno, 30 min antes do oficial, e o toque DEPOIS dele ainda responde e autoriza", async () => {
+    const w = await waiting();
+    w.clock.ms = at("14:25");
+    await w.cron();
+    expect(w.sent).toEqual([]);
+    w.clock.ms = at("14:30");
+    await Promise.all([w.cron(), w.cron()]);
+    await w.cron();
+    expect(w.sent).toEqual(["Ainda sem confirmação."]);
+    expect(w.cards()[0]!.status).toBe("pending");
+    w.clock.ms = at("14:35");
+    expect(await w.tap("opt1")).toMatchObject({ ok: true, outcome: "replied" });
+    expect(w.sent).toHaveLength(2);
+    expect(w.auth()).toMatchObject({ status: "authorized", time: "13:30" });
+  });
+  it("toque enquanto o retorno é escrito: vale o toque, o retorno não sai", async () => {
+    const w = await waiting();
+    w.clock.ms = at("14:30");
+    await w.cron({ reply: async () => (await w.tap("opt3"), { text: "Ainda sem confirmação." }) });
+    expect(w.sent).toHaveLength(1);
+    expect(w.sent[0]).not.toBe("Ainda sem confirmação.");
+  });
+  it("entrega falhou: não repete, fica no rastro e a equipe é chamada uma vez", async () => {
+    const w = await waiting();
+    const alert = vi.fn(async (_p: { reason: string }) => undefined);
+    w.clock.ms = at("14:30");
+    await w.cron({ deliver: async () => null, alert });
+    await w.cron({ deliver: async () => null, alert });
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0]![0].reason).toMatch(/não conseguiu avisá-lo/);
+    expect(w.t.ai_system_events!.map((e) => [e.action, e.result])).toEqual(expect.arrayContaining([["return", "pending"], ["return_outcome", "failure"], ["return_failed", "failure"]]));
+  });
+  it("execução que morreu no meio: a equipe é chamada, sem nova tentativa ao hóspede", async () => {
+    const w = await waiting();
+    const alert = vi.fn(async () => undefined);
+    w.clock.ms = at("14:30");
+    await w.cron({ alert, reply: async () => { throw new Error("morreu"); } });
+    w.clock.ms = at("14:35");
+    await w.cron({ alert });
+    expect(alert).not.toHaveBeenCalled();
+    w.clock.ms = at("14:41");
+    await w.cron({ alert });
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(w.sent).toEqual([]);
+  });
+  it("conversa com uma pessoa, pausada, ou IA desligada: a IA não fala", async () => {
+    for (const c of [{ status: "assigned" }, { status: "needs_human" }, { ai_paused: true, paused_until: iso(at("18:00")) }]) {
+      const w = await waiting();
+      Object.assign(w.conv, c);
+      w.clock.ms = at("14:30");
+      await w.cron();
+      expect(w.sent, JSON.stringify(c)).toEqual([]);
+    }
+    const w = await waiting();
+    w.clock.ms = at("14:30");
+    await w.cron({ env: {} });
+    expect(w.sent).toEqual([]);
+  });
+  it("a equipe já respondeu por conta própria: a IA não fala por cima", async () => {
+    const w = await waiting();
+    w.t.property_chat_messages!.push({ id: "h1", conversation_id: "c1", content: "Pode vir às 13h", role: "assistant", sender_type: "human", is_internal_note: false, created_at: iso(at("12:20")) });
+    w.clock.ms = at("14:30");
+    await w.cron({ topic: async () => "answered" });
+    expect(w.sent).toEqual([]);
+  });
+  it("expira no horário oficial e quando a reserva muda; cartão antigo, sem registro, não gera nada", async () => {
+    const w = await waiting();
+    w.clock.ms = at("14:30");
+    await w.cron();
+    w.clock.ms = at("15:00");
+    expect(await w.cron()).toMatchObject({ expired: 1 });
+    const r = await waiting();
+    r.stay.status = "cancelled";
+    expect(await r.cron()).toMatchObject({ expired: 1 });
+    const old = await waiting();
+    old.cards()[0]!.options.forEach((o: Row) => delete o.meta);
+    old.clock.ms = at("14:30");
+    expect(await old.cron()).toMatchObject({ checked: 0, returned: 0 });
+  });
+  it("assunto sem horário: volta em 2 h e vale até a saída da reserva", async () => {
+    const w = await waiting({ guest: "Posso guardar a moto aí?" }, other, []);
+    w.clock.ms = at("13:55");
+    await w.cron();
+    expect(w.sent).toEqual([]);
+    w.clock.ms = at("14:00");
+    await w.cron();
+    expect(w.sent).toHaveLength(1);
+    w.clock.ms = at("10:00", "2026-12-29");
+    expect(await w.cron()).toMatchObject({ expired: 0 });
+    w.clock.ms = at("11:00", "2026-12-29");
+    expect(await w.cron()).toMatchObject({ expired: 1 });
+  });
+  it("falha de leitura da reserva não expira nem fala", async () => {
+    const db = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: "x" } }) }) }) }) } as unknown as DecisionDb;
+    await expect(cardValidity(db, { meta: { subject: "entry_time", reservation_id: "r1", ask: null, asked_time: null, situation: null }, createdAt: iso(0), conversationReservationId: "r1", property: {}, nowMs: 0 })).rejects.toThrow();
+  });
+});
+
+describe("contas de horário", () => {
+  const moment = { subject: "entry_time" as const, day: "2026-12-26", officialTime: "15:00", timezone: "America/Sao_Paulo" };
+  const timing = (opened: string, askedTime: string | null = null, m: typeof moment | null = moment) => {
+    const r = returnTiming({ openedAtMs: at(opened), moment: m, askedTime, stayEndsAtMs: null, timezone: "America/Sao_Paulo" })!;
+    return [r.returnAtMs, r.validUntilMs];
+  };
+  it("retorno antes do que chegar primeiro; pedido em cima da hora volta antes dele", () => {
+    expect(timing("12:00")).toEqual([at("14:30"), at("15:00")]);
+    expect(timing("12:00", "13:00")).toEqual([at("12:30"), at("15:00")]);
+    expect(timing("12:30", "13:00")).toEqual([at("12:50"), at("15:00")]);
+    expect(timing("12:45", "13:00")).toEqual([at("12:50"), at("15:00")]);
+    expect(timing("14:55")).toEqual([at("14:55"), at("15:00")]);
+  });
+  it("sem horário: nada entre 22h e 8h, no fuso do imóvel; sem reserva vale 48 h", () => {
+    expect(timing("20:30", null, null)).toEqual([at("08:00", "2026-12-27"), at("20:30", "2026-12-28")]);
+    const cuiaba = returnTiming({ openedAtMs: at("20:30"), moment: null, askedTime: null, stayEndsAtMs: null, timezone: "America/Cuiaba" })!;
+    expect(cuiaba.returnAtMs).toBe(at("22:30"));
+  });
+  it("o retorno vem antes de expirar, e depois de uma hora só expira", () => {
+    const t = { returnAtMs: at("14:30"), validUntilMs: at("15:00") };
+    const next = (hhmm: string, done: string[] = []) => nextFollowUp({ openedAtMs: at("12:00"), nowMs: at(hhmm), timing: t, done: new Set(done) as never });
+    expect([next("15:02"), next("15:02", ["return"]), next("16:00")]).toEqual(["return", "expire", "expire"]);
+  });
+  it("minutos que caem em outro dia ou outro fuso não liberam a entrada", () => {
+    expect(grantedTime({ inMinutes: 60 }, moment, iso(at("22:00", "2026-12-25")))).toBeNull();
+    expect(grantedTime({ time: "13:00" }, { ...moment, timezone: null }, iso(at("12:00")))).toBeNull();
+    expect(grantedTime({ inMinutes: 61 }, { ...moment, timezone: "America/Cuiaba" }, iso(at("12:00")))?.time).toBe("12:05");
+  });
+  it("o estado por extenso do cadastro resolve o fuso; os de dois fusos continuam sem resposta", () => {
+    expect(resolvePropertyTimezone({ country: "Brasil", state: "Paraná" })).toMatchObject({ timezone: "America/Sao_Paulo" });
+    expect(resolvePropertyTimezone({ country: "Brasil", state: "Mato Grosso" })).toMatchObject({ timezone: "America/Cuiaba" });
+    expect(resolvePropertyTimezone({ country: "Brasil", state: "Amazonas" })).toMatchObject({ reason: "state_multi_zone" });
+  });
+});
+
+describe("a conversa segue com a IA", () => {
+  const REQ = { surface: "airbnb" as const, conversationId: "c1", messageId: "m1" };
+  const slot = async (result: Row, open: Row | null = { opened: true, kind: "early_checkin", both: false, reason: "Decisão pendente" }) => {
+    const notifyDecision = vi.fn(async () => undefined);
+    const r = await requestGuestAiReply(REQ, {
+      env: { GUEST_AI_AUTONOMOUS: "on" },
+      validate: async () => ({ propertyId: "p1" }),
+      humanActive: async () => false,
+      generate: async () => ({ status: "stored", state: "available", suggestionId: "s1", result: { text: "Vou verificar com a equipe.", handoffNeeded: true, handoffUrgency: "normal", internalQuestion: "Libera?", formalChangeRequests: ["early_checkin"], problemReported: false, ...result } }),
+      detectIncident: () => undefined,
+      openDecision: async () => open,
+      notifyDecision,
+    } as never);
+    return { r, notifyDecision };
+  };
+  it("pergunta aberta: o texto segue, ninguém é transferido e a equipe recebe um aviso", async () => {
+    const { r, notifyDecision } = await slot({});
+    expect(r).toEqual({ reply: "Vou verificar com a equipe.", handoff: false });
+    expect(notifyDecision).toHaveBeenCalledTimes(1);
+  });
+  it("mesmo pedido já pendente: segue sem novo aviso", async () => {
+    const { r, notifyDecision } = await slot({}, { opened: false, code: "pending_exists", kind: "early_checkin", both: false, reason: "x" });
+    expect(r).toMatchObject({ handoff: false });
+    expect(notifyDecision).not.toHaveBeenCalled();
+  });
+  it("outro motivo no mesmo turno, cartão que não abriu ou IA sem texto: a pessoa é chamada", async () => {
+    for (const x of [{ formalChangeRequests: ["early_checkin", "dates"] }, { problemReported: true }, { handoffUrgency: "high" }, { text: "" }]) expect((await slot(x)).r, JSON.stringify(x)).toMatchObject({ handoff: true });
+    for (const code of ["pending_other", "invalid", "error"]) expect((await slot({ formalChangeRequests: [], teamDecision: { subject: "other", question: null, options: null } }, { opened: false, code })).r, code).toMatchObject({ handoff: true });
+  });
+  it("frase curta sobre a decisão que só espera o toque não tira a conversa da IA", async () => {
+    expect((await slot({ formalChangeRequests: [], pendingAck: true }, null)).r).toMatchObject({ handoff: false });
+  });
+
+  const pending: OpenCase = { id: "d1", source: "decision", topic: "pedido de entrada antecipada aguardando decisão da equipe", status: "pending", teamOwned: true, decisionKind: "early_checkin" };
+  const says = (over: Row = {}) => {
+    const d = parseDecision(v6({ strategy: "answer_and_handoff", reply: "Vou verificar esse novo horário com a equipe.", groundedOn: [], intents: ["formal_change_request"], formalChangeRequests: ["early_checkin"], caseRelation: "related", handoff: { needed: true, urgency: "normal", question: "Libera antes?" }, commitments: ["verificar com a equipe"], commitmentKinds: ["team_relay"], teamDecision: entry(), ...over }) as never);
+    if (!d.ok) throw new Error(JSON.stringify(d));
+    return d.decision;
+  };
+  it("pedido pendente que mudou: a pergunta nova passa, quantas vezes mudar; com a pessoa conduzindo, não", () => {
+    expect(evaluateTeamTopic(says(), [{ ...pending, ackUsed: true }])).toMatchObject({ state: "ack", reask: true, onlyPending: true, protectedKinds: [] });
+    expect(evaluateTeamTopic(says(), [{ ...pending, status: "assumed" }])).toMatchObject({ state: "blocked" });
+    expect(evaluateTeamTopic(says({ teamDecision: null }), [pending])).toMatchObject({ state: "blocked", protectedKinds: ["early_checkin"] });
+    expect(evaluateTeamTopic(says({ commitments: ["liberar"], commitmentKinds: ["early_checkin"] }), [pending])).toMatchObject({ state: "blocked" });
+  });
+});
+
+describe("o texto do retorno e o roteiro", () => {
+  const input = { conversationId: "c1", triggerMessageId: null, guestName: "Ana", guestMessage: "Can I check in earlier?", propertyName: "Studio", forbiddenValues: ["4471"], ask: "Dá para liberar antes?", subject: "entry_time" as const, officialTime: "15:00" };
+  const llm = (text: string) => ({ llm: async () => ({ ok: true as const, text, finishReason: "stop" as const, telemetry: {} as never }) });
+  it("usa o modelo; senha, link ou horário que não é o oficial caem no texto padrão", async () => {
+    expect(await generateWaitingReply(input, llm("Still no confirmation, check-in stays at 15:00."))).toMatchObject({ source: "model" });
+    for (const bad of ["Código 4471", "veja https://x.y", "Provavelmente às 13h30", "Libero 13:30", ""]) {
+      const r = await generateWaitingReply(input, llm(bad));
+      expect(r.source, bad).toBe("fallback");
+      expect(r.text).toMatch(/ainda não tenho a confirmação.*15h/);
+    }
+    expect(JSON.stringify(buildWaitingReplyPrompt(input))).not.toContain("4471");
+  });
+  it("pedido exploratório vai à equipe; perguntar só o horário, não", () => {
+    const p = buildSystemPrompt("airbnb");
+    expect(p).toMatch(/entrar antes ou sair depois, mesmo que só pergunte se daria, tem o pedido levado a ela/);
+    expect(p).toMatch(/Quem só pergunta o horário recebe o horário; quem vai entrar depois ou sair antes não precisa de liberação/);
+    expect(p).toMatch(/siga cuidando de todo o resto; a resposta dela volta por você/);
+    expect(p).toMatch(/Pergunta e respostas não levam valor, senha nem código/);
+  });
+});

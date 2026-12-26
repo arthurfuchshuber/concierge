@@ -213,7 +213,7 @@ describe("o turno entrega o fato ao canal", () => {
   it("exclusivo só quando nada mais do turno foi à equipe; sem a declaração, não é", async () => {
     for (const p of [
       { handoffNeeded: true, internalQuestion: "Pode levar toalhas?" },
-      { factCheck: { question: "Tem berço?", options: ["Sim", "Não"] } },
+      { teamDecision: { subject: "property_fact", question: "Tem berço?", options: null } },
       { problemReported: true },
       { problemReported: undefined },
       { formalChangeRequests: ["other_conditions"] },

@@ -183,13 +183,13 @@ describe("o código confere fatos", () => {
       expect(JSON.stringify(x.cards[0]!["p_options"])).not.toContain('"time"');
     }
   });
-  it("já concedido e virada no mesmo dia continuam impedindo o cartão, com o fato registrado", async () => {
+  it("já concedido impede o cartão; virada no mesmo dia vai à equipe com o aviso (M7.5.54), com o fato registrado", async () => {
     const a = await open(["Posso sair às 14h?"], ["late_checkout"], { granted: "13:00" });
     expect(a.r).toMatchObject({ opened: false, code: "already_authorized" });
     expect(a.note?.blockedBy).toBe("ja_concedido");
     const b = await open(["Posso sair às 14h?"], ["late_checkout"], { otherArrival: true });
-    expect(b.r).toMatchObject({ opened: false, code: "same_day_turnover" });
-    expect(b.note?.blockedBy).toBe("virada_mesmo_dia");
+    expect(b.r).toMatchObject({ opened: true, kind: "late_checkout" });
+    expect(b.text).toContain("**Há entrada no mesmo dia.**");
     const c = await open(["Posso sair às 14h?"], ["late_checkout"], { rpc: "pending_exists" });
     expect(c.r).toMatchObject({ opened: false, code: "pending_exists" });
     expect(c.note).toMatchObject({ forwarded: null, blockedBy: "decisao_ja_aberta" });

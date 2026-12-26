@@ -156,6 +156,43 @@ async function run(outputs: unknown[], cases: OpenCase[], opts: { message?: stri
   return { reply, stored: stored[0]!, trace: traces[0]!, calls: provider.calls, openDecision };
 }
 
+describe("pergunta à equipe com botões, turno real (M7.5.54)", () => {
+  const asks = (over: Record<string, unknown> = {}) =>
+    v6({
+      reply: "Vou verificar com a nossa equipe se conseguimos adiantar a sua entrada.",
+      strategy: "answer_and_handoff",
+      groundedOn: [],
+      intents: ["formal_change_request"],
+      formalChangeRequests: ["early_checkin"],
+      handoff: { needed: true, urgency: "normal", question: "Dá para adiantar a entrada?" },
+      commitments: ["verificar com a equipe"],
+      commitmentKinds: ["team_relay"],
+      teamDecision: { subject: "entry_time", question: "Dá para adiantar a entrada?", options: [{ effect: "grant", time: "13:30" }, { effect: "deny", text: "Manter o oficial" }] },
+      ...over,
+    });
+  it("primeiro pedido: a pergunta chega à abertura e o texto passa pelos validadores", async () => {
+    const r = await run([asks()], [], { message: "Será que daria para entrar um pouco antes?" });
+    expect(r.calls).toBe(1);
+    expect(r.openDecision).toHaveBeenCalledWith(expect.objectContaining({ formalChangeRequests: ["early_checkin"], teamDecision: expect.objectContaining({ subject: "entry_time" }), relatedToPending: false }));
+    expect(r.reply?.reply).toMatch(/Vou verificar com a nossa equipe/);
+  });
+  it("pedido pendente que mudou: vai como pergunta nova do mesmo assunto", async () => {
+    const waiting: OpenCase = { id: "d1", source: "decision", topic: "pedido de entrada antecipada aguardando decisão da equipe", status: "pending", teamOwned: true, decisionKind: "early_checkin" };
+    const r = await run([asks({ caseRelation: "related" })], [waiting], { message: "E às 13h30, conseguem?" });
+    expect(r.openDecision).toHaveBeenCalledWith(expect.objectContaining({ relatedToPending: true, teamDecision: expect.objectContaining({ subject: "entry_time" }) }));
+    expect(r.reply?.reply).toMatch(/Vou verificar com a nossa equipe/);
+  });
+  it("com uma pessoa conduzindo o assunto, nenhuma pergunta nova é aberta", async () => {
+    const taken: OpenCase = { id: "d1", source: "decision", topic: "pedido de entrada antecipada que a equipe está conduzindo com o hóspede", status: "assumed", teamOwned: true, decisionKind: "early_checkin" };
+    const r = await run([asks({ caseRelation: "related" })], [taken], { message: "E às 13h30, conseguem?" });
+    expect(r.openDecision).not.toHaveBeenCalled();
+  });
+  it("prometer a entrada antes da decisão continua recusado", async () => {
+    const r = await run([asks({ reply: "Pode entrar às 13h30, está liberado!", commitments: ["entrada às 13h30"], commitmentKinds: ["early_checkin"], promisedTimes: [{ kind: "early_checkin", date: "2026-11-03", time: "13:30", timezone: "America/Sao_Paulo" }] })], [], { message: "Será que daria para entrar um pouco antes?" });
+    expect(r.reply?.reply ?? "").not.toMatch(/liberado/);
+  });
+});
+
 describe("assunto que está com a equipe", () => {
   it("H2: o hóspede insiste no mesmo pedido ⇒ sem texto, equipe avisada uma vez e nenhuma segunda decisão", async () => {
     const r = await run(

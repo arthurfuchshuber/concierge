@@ -249,6 +249,8 @@ export function missingPortugueseAccents(reply: string, language: string): boole
 /** Evidência que o SISTEMA tem para afirmações retrospectivas. */
 export interface TextEvidence {
   credentialReleaseAllowed: boolean;
+  /** Entrada antecipada decidida pela equipe (M7.5.54); ausente = nenhuma. */
+  earlyCheckinAuthorizedTime?: string | null;
   lateCheckoutAuthorizedTime: string | null;
   humanOwnershipActive: boolean;
   /** O calendário do sistema mostra noites livres e reserváveis: afirmar disponibilidade tem fonte. */
@@ -532,16 +534,17 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   const promised: readonly PromisedTime[] = d.promisedTimes ?? [];
   const undeclared = new Set<CommitmentKind>();
   for (const c of a.claims) {
+    const authorizedTime = c.kind === "late_checkout" ? ev.lateCheckoutAuthorizedTime : c.kind === "early_checkin" ? (ev.earlyCheckinAuthorizedTime ?? null) : null;
     if (c.modality === "completed") {
       // Só afirmações de ESTADO comprovado pelo sistema passam; "fiz/liberei/avisei" (1ª pessoa) nunca:
       // a IA não executa nada nesta arquitetura.
       const evidenced =
         !c.firstPerson &&
         ((c.kind === "credential_release" && ev.credentialReleaseAllowed) ||
-          (c.kind === "late_checkout" && ev.lateCheckoutAuthorizedTime !== null && c.times.every((t) => t === ev.lateCheckoutAuthorizedTime)) ||
+          (authorizedTime !== null && c.times.every((t) => t === authorizedTime)) ||
           (c.kind === "team_relay" && ev.humanOwnershipActive));
       if (!evidenced) {
-        if (c.kind === "late_checkout" && ev.lateCheckoutAuthorizedTime !== null && c.times.length) blocks.add("text_time_mismatch");
+        if (authorizedTime !== null && c.times.length) blocks.add("text_time_mismatch");
         else blocks.add("text_completion_without_evidence");
       }
       continue;

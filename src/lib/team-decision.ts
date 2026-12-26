@@ -1,0 +1,267 @@
+/**
+ * M7.5.54, etapa 2 (26/12/2026, titular): em horário e valor a equipe SEMPRE decide, por pergunta objetiva com botões, e a
+ * IA segue conduzindo. Parte PURA: o que a IA pode propor, os rótulos (o código os escreve quando há horário), o que uma
+ * opção tocada autoriza, e quando a equipe é lembrada e o hóspede recebe um retorno.
+ */
+import { localDate } from "@/lib/guest-ai/calendar-occupancy";
+import { parseHm, wallClockStatus, wallClockToInstant } from "@/lib/guest-ai/policy/wall-clock";
+import type { DecisionIntent, DecisionKind, DecisionOption, DecisionVariant } from "@/lib/guest-ai-decision";
+
+export const TEAM_SUBJECTS = ["entry_time", "exit_time", "commercial", "reservation", "property_fact", "other"] as const;
+export type TeamSubject = (typeof TEAM_SUBJECTS)[number];
+export const TEAM_EFFECTS = ["grant", "grant_with_charge", "deny", "inform"] as const;
+export type TeamEffect = (typeof TEAM_EFFECTS)[number];
+
+export interface TeamDecisionOption {
+  effect: TeamEffect;
+  text: string | null;
+  time: string | null;
+  inMinutes: number | null;
+}
+/** O que a IA declara. `options: null` = opções recusadas: valem os botões fixos do assunto, quando existem. */
+export interface TeamDecisionSignal {
+  subject: TeamSubject;
+  question: string | null;
+  options: TeamDecisionOption[] | null;
+}
+
+export const TEAM_QUESTION_MAX_CHARS = 160;
+export const TEAM_OPTION_MAX_CHARS = 40;
+export const TEAM_MINUTES = { min: 5, max: 720 } as const;
+
+export const SUBJECT_KIND: Readonly<Record<TeamSubject, DecisionKind>> = Object.freeze({
+  entry_time: "early_checkin",
+  exit_time: "late_checkout",
+  property_fact: "fact_confirmation",
+  commercial: "commercial_exception",
+  reservation: "general_decision",
+  other: "general_decision",
+});
+
+/** O que fica gravado em cada botão: escrito pelo SERVIDOR, nunca pela IA nem por quem toca. */
+export interface DecisionMeta {
+  subject: TeamSubject;
+  reservation_id: string | null;
+  /** Pergunta da IA, sem os fatos que o código acrescentou: é a única parte que pode voltar à conversa do hóspede. */
+  ask: string | null;
+  /** Horário que o hóspede escreveu, quando é um só. */
+  asked_time: string | null;
+  /** Preparo do imóvel no momento do pedido. */
+  situation: string | null;
+}
+
+const isTimeSubject = (s: TeamSubject): s is "entry_time" | "exit_time" => s === "entry_time" || s === "exit_time";
+const grants = (e: TeamEffect) => e === "grant" || e === "grant_with_charge";
+const clean = (v: unknown): string => (typeof v === "string" ? v.replace(/\*\*/g, "").replace(/\s+/g, " ").trim() : "");
+/** Valor em dinheiro ou percentual: quem trata de valor é a equipe, e a IA nunca o escreve. */
+const MONEY = /[$€£%]|\b\d+(?:[.,]\d+)?\s*(?:reais|real|d[oó]lar(?:es)?|euros?|brl|usd|eur)\b/i;
+
+function parseOption(v: unknown, subject: TeamSubject): TeamDecisionOption | null {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  if (Object.keys(o).some((k) => !["effect", "text", "time", "inMinutes"].includes(k))) return null;
+  const effect = TEAM_EFFECTS.find((e) => e === o["effect"]);
+  if (!effect) return null;
+  const time = o["time"] ?? null;
+  const inMinutes = o["inMinutes"] ?? null;
+  if (isTimeSubject(subject) && grants(effect)) {
+    if ((time === null) === (inMinutes === null)) return null;
+    if (time !== null && (typeof time !== "string" || !/^\d{2}:\d{2}$/.test(time) || !parseHm(time))) return null;
+    if (inMinutes !== null && !(Number.isInteger(inMinutes) && Number(inMinutes) >= TEAM_MINUTES.min && Number(inMinutes) <= TEAM_MINUTES.max)) return null;
+    return { effect, text: null, time: time as string | null, inMinutes: inMinutes as number | null };
+  }
+  if (time !== null || inMinutes !== null) return null;
+  // datas, hóspedes e cancelamento têm regra fixa (GOVERNANCE.md 4.5): daqui não sai concessão
+  if (subject === "reservation" && grants(effect)) return null;
+  const text = clean(o["text"]);
+  // horário, só no campo próprio, que o código confere
+  if (!text || text.length > TEAM_OPTION_MAX_CHARS || MONEY.test(text) || ((isTimeSubject(subject) || subject === "commercial") && /\d/.test(text))) return null;
+  return { effect, text, time: null, inMinutes: null };
+}
+
+/** `null` = nada a perguntar. Assunto válido com pergunta ou opções ruins ⇒ só essa parte cai. */
+export function parseTeamDecision(v: unknown): TeamDecisionSignal | null {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  if (Object.keys(o).some((k) => !["subject", "question", "options"].includes(k))) return null;
+  const subject = TEAM_SUBJECTS.find((s) => s === o["subject"]);
+  if (!subject) return null;
+  const q = clean(o["question"]);
+  const question = q.length < 8 || q.length > TEAM_QUESTION_MAX_CHARS || MONEY.test(q) ? null : q;
+  const raw = Array.isArray(o["options"]) && o["options"].length >= 2 && o["options"].length <= 3 ? o["options"] : [];
+  const parsed = raw.map((x) => parseOption(x, subject));
+  const options = parsed.length && parsed.every((x): x is TeamDecisionOption => x !== null) ? parsed : null;
+  const labels = options?.map((x) => optionLabel(x).toLowerCase()) ?? [];
+  return { subject, question, options: new Set(labels).size === labels.length ? options : null };
+}
+
+const hour = (hhmm: string) => `${Number(hhmm.slice(0, 2))}h${hhmm.slice(3) === "00" ? "" : hhmm.slice(3)}`;
+function optionLabel(o: TeamDecisionOption): string {
+  if (!o.time && !o.inMinutes) return o.text ?? "";
+  const when = o.time ? `às ${hour(o.time)}` : `em ${o.inMinutes} min`;
+  return o.effect === "grant" ? `Liberar ${when}` : `${when[0]!.toUpperCase()}${when.slice(1)} com cobrança`;
+}
+
+/** Dia, horário oficial e fuso do que se pede: a entrada (ou a saída) desta reserva neste imóvel. */
+export interface StayMoment {
+  subject: "entry_time" | "exit_time";
+  day: string | null;
+  officialTime: string | null;
+  timezone: string | null;
+}
+export function officialInstant(m: StayMoment): Date | null {
+  return wallClockStatus(m.day, m.officialTime, m.timezone) === "invalid" ? null : wallClockToInstant(m.day, m.officialTime, m.timezone, "earlier");
+}
+
+const FIVE_MIN = 5 * 60_000;
+/**
+ * O horário que uma opção libera, contado do instante do toque. Minutos sobem para o múltiplo de 5. `null` = não libera
+ * nada: outro dia, fora do oficial na direção errada, já passou, ou dado que falta.
+ */
+export function grantedTime(o: { time?: string | null; inMinutes?: number | null }, m: StayMoment, decidedAt: string): { time: string; at: Date } | null {
+  const official = officialInstant(m);
+  const decided = Date.parse(decidedAt);
+  if (!official || !Number.isFinite(decided)) return null;
+  let at: Date | null;
+  if (o.time) {
+    if (wallClockStatus(m.day, o.time, m.timezone) !== "valid") return null;
+    at = wallClockToInstant(m.day, o.time, m.timezone, "earlier");
+    // na entrada, "às 13h" tocado às 13h05 ainda vale; na saída, um horário que já passou não estende nada
+    if (at && m.subject === "exit_time" && at.getTime() <= decided) return null;
+  } else if (o.inMinutes) at = new Date(Math.ceil((decided + o.inMinutes * 60_000) / FIVE_MIN) * FIVE_MIN);
+  else return null;
+  if (!at || localDate(at.toISOString(), m.timezone) !== m.day) return null;
+  const extends_ = m.subject === "entry_time" ? at < official : at > official;
+  if (!extends_) return null;
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: m.timezone!, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+  return { time, at };
+}
+
+const INTENT: Readonly<Record<TeamEffect, DecisionIntent>> = { grant: "approve", grant_with_charge: "charge", deny: "decline", inform: "decline" };
+const DENY_LABEL: Readonly<Partial<Record<TeamSubject, string>>> = { entry_time: "Manter o Horário Oficial", exit_time: "Manter o Horário Oficial" };
+
+/**
+ * Botões da pergunta da IA. Opção de horário que não libera nada cai; a equipe sempre pode negar o que se pede a ela.
+ * `null` = as opções não servem.
+ */
+export function buildTeamOptions(s: TeamDecisionSignal, meta: DecisionMeta, ctx: { moment: StayMoment | null; nowIso: string; conflict: boolean }): DecisionOption[] | null {
+  if (!s.options) return null;
+  let list = s.options.filter((o) => !(o.time || o.inMinutes) || (ctx.moment !== null && grantedTime(o, ctx.moment, ctx.nowIso) !== null));
+  if (isTimeSubject(s.subject) && !list.some((o) => grants(o.effect))) return null;
+  if (list.some((o) => grants(o.effect)) && !list.some((o) => o.effect === "deny"))
+    list = [...list.slice(0, 2), { effect: "deny", text: DENY_LABEL[s.subject] ?? "Não Desta Vez", time: null, inMinutes: null }];
+  if (list.length < 2) return null;
+  // o destaque é o que mais protege o anfitrião: negar com conflito no dia, cobrar quando a cobrança está à mesa
+  const highlight = ctx.conflict ? "deny" : "grant_with_charge";
+  const first = list.findIndex((o) => o.effect === highlight);
+  const out = list.map((o, i): DecisionOption => {
+    const variant: DecisionVariant = i === first ? "primary" : "secondary";
+    return {
+      id: `opt${i + 1}`,
+      label: optionLabel(o),
+      variant,
+      // resposta sobre o imóvel é um fato confirmado; nos demais assuntos, informar não concede nada
+      ai_intent: s.subject === "property_fact" ? "approve" : INTENT[o.effect],
+      effect: o.effect,
+      ...(o.time ? { time: o.time } : {}),
+      ...(o.inMinutes ? { inMinutes: o.inMinutes } : {}),
+      meta,
+    };
+  });
+  out.push({ id: "assume", label: "Eu Assumo a Conversa", variant: "assume", ai_intent: "assume", meta });
+  return out;
+}
+
+/** Botões fixos do assunto com o mesmo registro do servidor. */
+export function withMeta(options: readonly DecisionOption[], meta: DecisionMeta): DecisionOption[] {
+  const effect = (o: DecisionOption): TeamEffect | null =>
+    o.ai_intent === "approve" ? "grant" : o.ai_intent === "charge" ? "grant_with_charge" : o.id === "guide" ? "inform" : o.ai_intent === "decline" ? "deny" : null;
+  return options.map((o) => ({ ...o, ...(effect(o) ? { effect: effect(o)! } : {}), meta }));
+}
+
+/** Registro do servidor de um cartão; `null` = cartão anterior a esta etapa (nada dele autoriza horário). */
+export function metaOf(options: readonly DecisionOption[] | null | undefined): DecisionMeta | null {
+  const m = options?.find((o) => o.meta)?.meta;
+  return m && TEAM_SUBJECTS.includes(m.subject) ? m : null;
+}
+
+export type PendingRelation = "same" | "changed" | "other";
+/**
+ * O pedido novo diante do que já está pendente. Sem mudança, o cartão fica; mudou, o antigo sai; outro assunto nunca o
+ * sobrescreve. `related` é a leitura da própria IA de que a mensagem trata do assunto pendente.
+ */
+export function relateToPending(
+  pending: { kind: DecisionKind; meta: DecisionMeta | null },
+  next: { kind: DecisionKind; meta: DecisionMeta; related: boolean },
+): PendingRelation {
+  if (pending.kind !== next.kind) return "other";
+  const a = pending.meta;
+  const b = next.meta;
+  if (!a) return "same";
+  if (a.reservation_id !== b.reservation_id) return "changed";
+  if (a.subject !== b.subject) return "other";
+  if (isTimeSubject(b.subject))
+    return (b.asked_time !== null && a.asked_time !== b.asked_time) || (b.situation !== null && a.situation !== b.situation) ? "changed" : "same";
+  if (a.ask !== null && a.ask === b.ask) return "same";
+  if (!next.related) return "other";
+  return b.ask ? "changed" : "same";
+}
+
+// ─────────────────────── Lembretes e retorno ───────────────────────
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+export const REMIND_AT_MS = { first: 10 * MIN, second: 30 * MIN } as const;
+export const RETURN = { beforeLimitMs: 30 * MIN, minAfterOpenMs: 20 * MIN, lastCallMs: 10 * MIN, withoutTimeMs: 2 * HOUR, graceMs: HOUR, quietFrom: 22, quietUntil: 8 } as const;
+/** Sem reserva não há saída que encerre o assunto. */
+export const VALID_WITHOUT_STAY_MS = 48 * HOUR;
+
+/** Empurra para as 8h do imóvel o que cairia entre 22h e 8h. */
+function awake(ms: number, tz: string | null): number {
+  if (!tz) return ms;
+  let t = ms;
+  const h = (x: number) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(x)));
+  if (h(t) < RETURN.quietFrom && h(t) >= RETURN.quietUntil) return t;
+  t = Math.ceil(t / (15 * MIN)) * 15 * MIN;
+  while (h(t) >= RETURN.quietFrom || h(t) < RETURN.quietUntil) t += 15 * MIN;
+  return t;
+}
+
+/**
+ * Quando voltar ao hóspede sem resposta da equipe e até quando o cartão vale.
+ * Horário: 30 min antes do que chegar primeiro (o oficial ou o que ele pediu), com 20 min de folga para a equipe, e nunca
+ * depois do limite: pedido em cima da hora volta antes dele. Vale até o horário oficial.
+ * Demais assuntos: 2 h depois, de dia. Vale até a saída da reserva, ou 48 h sem reserva.
+ */
+export function returnTiming(i: {
+  openedAtMs: number;
+  moment: StayMoment | null;
+  askedTime: string | null;
+  /** Saída oficial da reserva (assuntos sem horário). */
+  stayEndsAtMs: number | null;
+  timezone: string | null;
+}): { returnAtMs: number; validUntilMs: number } | null {
+  if (i.moment) {
+    const official = officialInstant(i.moment)?.getTime() ?? null;
+    if (official === null) return null;
+    const asked = i.moment.subject === "entry_time" && i.askedTime ? (wallClockToInstant(i.moment.day, i.askedTime, i.moment.timezone, "earlier")?.getTime() ?? null) : null;
+    // o que ele pediu "para agora" não dá tempo de nada: o limite passa a ser o oficial
+    const limit = asked !== null && asked > i.openedAtMs + RETURN.lastCallMs ? Math.min(official, asked) : official;
+    const at = Math.min(Math.max(limit - RETURN.beforeLimitMs, i.openedAtMs + RETURN.minAfterOpenMs), limit - RETURN.lastCallMs);
+    return { returnAtMs: Math.max(at, i.openedAtMs), validUntilMs: official };
+  }
+  const validUntilMs = i.stayEndsAtMs ?? i.openedAtMs + VALID_WITHOUT_STAY_MS;
+  const at = awake(i.openedAtMs + RETURN.withoutTimeMs, i.timezone);
+  return { returnAtMs: Math.max(Math.min(at, validUntilMs - RETURN.lastCallMs), i.openedAtMs), validUntilMs };
+}
+
+export type FollowUpStage = "remind_1" | "remind_2" | "return";
+/** O próximo passo de um cartão sem toque. O retorno vem antes da expiração: quem esperou não fica sem resposta. */
+export function nextFollowUp(i: { openedAtMs: number; nowMs: number; timing: { returnAtMs: number; validUntilMs: number } | null; done: ReadonlySet<FollowUpStage> }): FollowUpStage | "expire" | null {
+  const late = i.timing ? i.nowMs - i.timing.validUntilMs : -1;
+  if (i.timing && i.nowMs >= i.timing.returnAtMs && late < RETURN.graceMs && !i.done.has("return")) return "return";
+  if (i.timing && i.nowMs >= i.timing.validUntilMs) return "expire";
+  const age = i.nowMs - i.openedAtMs;
+  if (age >= REMIND_AT_MS.second) return i.done.has("remind_2") ? null : "remind_2";
+  return age >= REMIND_AT_MS.first && !i.done.has("remind_1") ? "remind_1" : null;
+}

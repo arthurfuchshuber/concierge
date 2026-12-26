@@ -5,6 +5,7 @@
  * Estes tipos são o vocabulário entre Orchestrator, contexto, Gateway (F2-A), validação e
  * (na B3) o shadow. Nenhum deles carrega credenciais nem texto de resposta para persistência.
  */
+import type { TeamDecisionSignal } from "@/lib/team-decision";
 import type { StayClaim } from "@/lib/guest-ai/validation/stay-claims";
 import { MODEL_RESERVA, MODEL_TITULAR } from "@/lib/ai-core/catalog";
 import type { VisualDiagnosis } from "../vision/analyzer";
@@ -123,11 +124,11 @@ export interface ModelDecision {
    */
   deferredMaintenance?: DeferredMaintenanceSignal | null;
   /**
-   * CONFIRMAÇÃO DE FATO COM BOTÕES (03/12/2026): dúvida factual sobre condição física DESTE imóvel que nem o contexto,
-   * nem o complexo, nem uma inferência segura resolvem. Abre uma decisão `fact_confirmation` com as respostas
-   * possíveis como botões; a equipe toca uma e a IA responde ao hóspede. Opcional da v6; malformado ⇒ `null`.
+   * PERGUNTA À EQUIPE COM BOTÕES (M7.5.54, 26/12/2026; substitui `factCheck`): horário, valor, reserva, condição física
+   * do imóvel ou qualquer ponto que só a equipe resolve. A IA propõe pergunta e respostas; o código confere, escreve os
+   * rótulos de horário e abre a decisão. Opcional da v6; malformado ⇒ `null`.
    */
-  factCheck?: FactCheckSignal | null;
+  teamDecision?: TeamDecisionSignal | null;
   /**
    * M7.5.17 (etapa C): mensagens que estavam sem resposta por falha da IA e que esta resposta atende (`hist:guest:hN`).
    * Só existe no turno cujo prompt a pediu.
@@ -179,13 +180,6 @@ export interface UnitHandleTableLike {
   readonly tenantId: string;
   handleFor(tenantId: string, key: string): string | null;
   keyOf(handle: string): string | null;
-}
-
-export interface FactCheckSignal {
-  /** Pergunta curta para a equipe (sem dado pessoal). */
-  question: string;
-  /** 2 a 3 respostas possíveis, curtas, que viram os botões. */
-  options: string[];
 }
 
 export interface DeferredMaintenanceSignal {

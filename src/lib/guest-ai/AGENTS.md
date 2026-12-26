@@ -544,7 +544,7 @@ Contrato: `GOVERNANCE.md` Pilares 3.8 (emenda) e 3.9. Testes: `src/lib/__tests__
 - ROTEIRO: parágrafo "Estrutura do imóvel" (interior privativo; áreas externas de uso comum com complexo, salvo privativa declarada; fala de anfitriã, nunca de banco de dados). `text_sac_jargon` passou a cobrir "no cadastro/sistema", "nos meus registros", "não consta", "não tenho a confirmação", "verificar nos dados" (nova tentativa); "sistema de aquecimento" não conta.
 - CONSULTA: quem pergunta antes de reservar recebe a dúvida resolvida com segurança e o ponto forte destacado; a condução a reservar continua UMA vez na conversa (regra de 14–15/11 mantida; o "sempre terminar convidando" proposto pelo Lovable conflitava com ela).
 - PORTFÓLIO CONSULTIVO: `query_portfolio` também quando o imóvel não tem a comodidade pedida (argumento `amenity`, filtro sem acento em todas as comodidades do anúncio) e devolve `areas_externas` (natureza pelo complexo da alternativa; `unidade_unica_no_endereco` = só da reserva). A alternativa é descrita com os dados dela, nunca com o dossiê deste imóvel.
-- CONFIRMAÇÃO DE FATO COM BOTÕES: chave opcional da v6 `factCheck` ({question ≤ 160, options 2–3 distintas ≤ 40}; malformado ⇒ `null`). O modelo responde o que é certo, diz que está confirmando o detalhe, marca handoff normal + team_relay. O slot (passo 4a') abre `openFactConfirmation` (fora do módulo, `guest-ai-decision.server.ts`: varredura de segredos na pergunta e nas respostas, tipo `fact_confirmation`, botões `fact1..3` + "Eu Assumo a Conversa", push urgência normal). O clique gera a resposta única (`decidedFact` com pergunta e resposta) e grava o aprendizado `duvidas_frequentes` (P) aprovado em nome do dono (`learnConfirmedFact`). `handoff-scope` nunca descarta turno com `factCheck`.
+- CONFIRMAÇÃO DE FATO COM BOTÕES: desde a M7.5.54 é um dos assuntos da pergunta à equipe (`teamDecision`, `property_fact`; ver o fim deste arquivo). O clique gera a resposta única (`decidedFact`) e grava o aprendizado `duvidas_frequentes` (P) aprovado em nome do dono (`learnConfirmedFact`).
 - Banco: `supabase/migrations/20261203230000_guest_ai_decision_fact_confirmation.sql` só amplia o `kind` (aplicar antes de publicar; sem ela o cartão não abre e o turno segue com o encaminhamento normal).
 
 ## Unidades citadas no texto: registro do turno N1–N4 (Etapa 2.1B · Fase 1, 06/12/2026 — `semantic.2026-12-06.2`)
@@ -879,3 +879,17 @@ Testes: `src/lib/guest-ai/__tests__/m7554-situacao-do-imovel.test.ts`; mutantes 
 - NÃO usar tarefas de limpeza ou vistoria como sinal do agora: há dezenas em aberto, sem data, de meses atrás.
 - Antes, a IA só procurava uma saída no MESMO dia da entrada. Imóvel limpo e vago há dias não existia para ela.
 - Pedido de entrar antes vai à equipe pela decisão de 1 toque. Autorizar horário não libera credencial (D9).
+
+## Pergunta à equipe com botões (M7.5.54, etapa 2, 26/12/2026, titular — `system.2026-12-26.5`)
+Testes: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`; mutantes em `tools/m7554b-mutantes.mjs`.
+- `teamDecision` (opcional da v6, substitui `factCheck`): assunto, pergunta e 2 a 3 respostas com `effect`. Regra pura em `src/lib/team-decision.ts`. NÃO criar lista de situações: assunto novo cabe em `other`.
+- Quem escreve o rótulo de horário é o código, e opção que não libera nada cai. Sem opção válida valem os botões fixos do tipo. Valor em dinheiro, segredo e concessão em `reservation` são recusados no parser ou na abertura.
+- `options[].meta` (reserva, assunto, pergunta da IA, horário pedido, situação) é gravado pelo servidor e reconferido no toque, na autorização e no retorno. Cartão sem `meta` é anterior: não autoriza horário nem gera lembrete ou retorno.
+- `question_text` leva fatos da equipe (situação, virada). NUNCA vai ao texto do hóspede: para ele só `meta.ask`.
+- Um cartão pendente por conversa: mesmo assunto sem mudança reaproveita; pedido mudado expira e abre outro; outro assunto = `pending_other` = encaminhamento comum.
+- O slot devolve `handoff: false` quando a pergunta é o ÚNICO motivo (`inParallel`). Outro pedido formal, problema relatado, urgência alta, credencial que faltou ou IA sem texto continuam indo a "Humano".
+- Autorização de ENTRADA: última decisão da equipe no assunto (`verifyEarlyCheckin`); `checkRequestedEarlyCheckin` aceita do horário liberado até antes do oficial. SAÍDA continua só pelo R6 (`internal_set_late_checkout`). A D9 não lê nada disto.
+- Fuso: `resolvePropertyTimezone` passou a aceitar o estado por extenso ("Paraná"). Antes a autorização de saída tardia era sempre negada em produção por isso.
+- Lembretes e retorno: `src/lib/guest-ai-decision-followup.server.ts`, no cron do vigia. Cada etapa é reservada por evento de id fixo (`guest_ai.decision_followup`); retorno reservado sem desfecho em 10 min vai à equipe e não é repetido. O retorno NÃO expira o cartão.
+- Validade: horário até o oficial; demais assuntos até a saída da reserva, ou 48 h sem reserva.
+- Risco aceito: toque entre a última conferência e o envio do retorno faz as duas mensagens saírem, na ordem retorno e resposta.

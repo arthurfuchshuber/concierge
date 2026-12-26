@@ -20,7 +20,7 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.3");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.5");
     expect(PERSONA_VERSION).toBe("persona.2026-12-26.1");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
@@ -117,11 +117,11 @@ describe("Pilar 3 · comercial, preços e calendário", () => {
 });
 
 describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
-  it("entrada antecipada com a equipe, saída tardia no oficial; chegada depois do limite: autônomo orienta, presencial verifica", () => {
+  it("exceção de horário com a equipe; chegada depois do limite: autônomo orienta, presencial verifica", () => {
     has(
-      /Entrada antecipada: quem libera é a equipe/,
+      /abrir exceção a eles é decisão da equipe/,
       /sem prometer, negar, dar prazo nem garantir aviso/,
-      /Saída tardia: não é possível estender, nem com cobrança/,
+      /quem vai entrar depois ou sair antes não precisa de liberação/,
       /Com ctx:metodo_de_acesso autonomo, sem equipe nem encaminhamento/,
       /Presencial ou nao_comprovado: diga que vai verificar internamente com a equipe a possibilidade de receber nesse horário e marque handoff com urgência alta, team_relay e other_conditions/,
     );
@@ -135,7 +135,7 @@ describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
     );
   });
   it("cancelamento e alterações: dúvida é informação; pedido real com fatos, caminho no app e equipe em paralelo", () => {
-    has(/Dúvida sobre regras .* são informação: intenção informational_query/, /sondagem sobre sair mais tarde/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /inclusive na carência da plataforma: ainda está no prazo/, /encerrado, também no Não reembolsável/, /Nunca estimule cancelar nem prometa aprovação prévia/);
+    has(/Dúvida sobre regras .* são informação: intenção informational_query/, /registre em formalChangeRequests \(a equipe é avisada em paralelo\)/, /Nunca estimule cancelar/, /ctx:cancelamento_sem_custo/, /inclusive na carência da plataforma: ainda está no prazo/, /encerrado, também no Não reembolsável/, /Nunca estimule cancelar nem prometa aprovação prévia/);
   });
 });
 
@@ -151,8 +151,8 @@ describe("Pilar 6 · soberania da equipe", () => {
   it("encaminhamento silencioso com três exceções em primeira pessoa; coerência com a pergunta à equipe; autonomia", () => {
     has(
       /Encaminhamento silencioso/,
-      /Três exceções/, /o reparo de algo com defeito .* a verificação interna de um pedido fora das regras da casa e o pedido para conferirem um objeto esquecido\./,
-      /Dúvida de informação sobre a acomodação, a estadia ou a cidade .* não encaminha; a única exceção é a confirmação de fato com botões/,
+      /Três exceções/, /o reparo de algo com defeito .* a pergunta que você leva à equipe \(teamDecision\) e o pedido para conferirem um objeto esquecido\./,
+      /Dúvida de informação sobre a acomodação, a estadia ou a cidade .* não encaminha; a única exceção é a pergunta à equipe/,
       /Handoff só quando a solução exige intervenção física no imóvel .* ou há risco à segurança/,
       /O que você pergunta à equipe em handoff\.question não se antecipa ao hóspede/,
       /complexidade, insistência ou pedido para falar com alguém não são motivo para chamar a equipe/,

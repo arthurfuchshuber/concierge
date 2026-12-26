@@ -11,10 +11,10 @@
  *    `late_checkout_approved_at` + `late_checkout_by`, gravados pelo gatilho `guard_stay_authorizations`
  *    (autor = auth.uid(), momento = now()). É a ÚNICA prova aceita. `arrival_time_override` e
  *    `arrival_time_source` (inclusive 'staff') são previsões e NUNCA autorizam.
- *  - ENTRADA ANTECIPADA: NÃO EXISTE fonte formal no banco. A D13 (`credentials_released_at`/`_by` no
- *    cartão de check-in) é liberação manual de CREDENCIAIS (acesso), não autorização de HORÁRIO de
- *    entrada. Por isso o resultado é sempre `not_authorized` (`no_authorization_source`), mesmo com
- *    D13 válida — a separação acesso × horário é preservada. Proposta de evolução no relatório B2.4.
+ *  - ENTRADA ANTECIPADA (M7.5.54, 26/12/2026): decisão da equipe num botão (`guest_ai_human_decisions`, assunto
+ *    `entry_time`, efeito `grant`), desta conversa e desta reserva. A última decisão vale: negar, cobrar ou só informar
+ *    depois desfaz. A D13 (`credentials_released_at`/`_by` no cartão de check-in) continua sendo só liberação de
+ *    CREDENCIAIS (acesso): não autoriza HORÁRIO, nem o horário autorizado libera credencial.
  *
  * Falha fechada: ausente, incompleta, inconsistente, de outra reserva, de outro imóvel, sem autoria,
  * sem integridade temporal (aprovação inválida ou futura), conflitante, consulta indisponível,
@@ -26,10 +26,12 @@
  *
  * Não altera D9, D13 nem R6: a D9 (`credential-policy.ts`) continua usando o seu próprio prazo.
  */
+import { grantedTime, metaOf } from "@/lib/team-decision";
+import type { DecisionOption } from "@/lib/guest-ai-decision";
 import { isNoShowStatus, isCheckoutConfirmedStatus, normalizeReservationStatus } from "./status";
 import { isValidIanaTimezone, parseHm, parseInstant, parseIsoDate, wallClockStatus, wallClockToInstant } from "./wall-clock";
 
-export const STAY_AUTHORIZATION_VERSION = "stay-auth.2026-11-03.1";
+export const STAY_AUTHORIZATION_VERSION = "stay-auth.2026-12-26.1";
 
 export const STAY_AUTH_DENIALS = [
   "lookup_unavailable",
@@ -61,13 +63,12 @@ export const STAY_AUTH_DENIALS = [
 export type StayAuthDenial = (typeof STAY_AUTH_DENIALS)[number];
 
 export type StayAuthorization =
-  | { status: "authorized"; date: string; time: string; approvedAt: string; source: "guest_arrival_status.late_checkout" }
+  | { status: "authorized"; date: string; time: string; approvedAt: string; source: "guest_arrival_status.late_checkout" | "guest_ai_human_decisions.entry_time" }
   | { status: "not_authorized"; reason: StayAuthDenial };
 
 export interface StayAuthorizations {
   version: string;
-  /** Sempre `not_authorized` nesta fase (sem fonte formal). */
-  earlyCheckin: Extract<StayAuthorization, { status: "not_authorized" }>;
+  earlyCheckin: StayAuthorization;
   lateCheckout: StayAuthorization;
   /** D13 presente? Informativo: acesso ≠ horário de entrada. */
   credentialManualRelease: "released" | "not_released";
@@ -100,7 +101,7 @@ export interface StayAuthorizationInput {
   reservation: { id: string; property_id: string; status: string | null; checkin_date: string | null; checkout_date: string | null } | null;
   /** Reservas da MESMA estadia (mesmo imóvel + datas), já comprovadas pela camada de dados. */
   stayReservationIds: readonly string[];
-  property: { timezone: string | null; checkOutTime: string | null };
+  property: { timezone: string | null; checkOutTime: string | null; checkInTime?: string | null };
   cards: readonly StayCardRow[];
   /**
    * B3.2 — histórico de autorização/revogação (`audit_logs`, ações `guest_arrival_status.late_checkout.*`),
@@ -108,7 +109,15 @@ export interface StayAuthorizationInput {
    * autorizado. O loader real sempre fornece; ausente = contrato B2.4 (testes antigos).
    */
   history?: { lookup: "ok" | "failed"; events: ReadonlyArray<{ card_id: string | null; action: string | null; created_at: string | null }> };
+  /** M7.5.54: decisões tomadas pela equipe sobre a entrada NESTA conversa. Ausente ou `"failed"` ⇒ nada autorizado. */
+  entryDecisions?: { lookup: "ok" | "failed"; rows: readonly EntryDecisionRow[] };
   now: string;
+}
+export interface EntryDecisionRow {
+  status: string | null;
+  decided_option_id: string | null;
+  decided_at: string | null;
+  options: DecisionOption[] | null;
 }
 
 const filled = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
@@ -201,6 +210,36 @@ function verifyLateCheckout(i: StayAuthorizationInput): StayAuthorization {
   return { status: "authorized", date: String(r.checkout_date), time: valid[0]!.time, approvedAt: valid[0]!.approvedAt, source: "guest_arrival_status.late_checkout" };
 }
 
+/** Vale a ÚLTIMA decisão da equipe sobre a entrada desta reserva; "Eu assumo" não decide horário. */
+function verifyEarlyCheckin(i: StayAuthorizationInput): StayAuthorization {
+  const pre = preconditions(i);
+  if (pre) return deny(pre);
+  if (!i.entryDecisions) return deny("no_authorization_source");
+  if (i.entryDecisions.lookup !== "ok") return deny("history_unavailable");
+  const r = i.reservation!;
+  if (!isValidIanaTimezone(i.property?.timezone)) return deny("invalid_timezone");
+  if (!parseIsoDate(r.checkin_date) || !parseHm(i.property.checkInTime)) return deny("official_time_invalid");
+  const now = parseInstant(i.now);
+  if (!now) return deny("lookup_unavailable");
+  const decided = i.entryDecisions.rows.flatMap((d) => {
+    const meta = metaOf(d.options);
+    const option = d.options?.find((o) => o.id === d.decided_option_id);
+    if (d.status !== "decided" || meta?.subject !== "entry_time" || !option || option.ai_intent === "assume") return [];
+    return [{ meta, option, at: parseInstant(d.decided_at) }];
+  });
+  if (!decided.length) return deny("absent");
+  if (decided.some((d) => !d.at)) return deny("approval_timestamp_invalid");
+  const last = decided.reduce((a, b) => (b.at! >= a.at! ? b : a));
+  if (last.at! > now) return deny("approval_in_future");
+  if (last.meta.reservation_id !== r.id) return deny("other_reservation");
+  if (last.option.effect !== "grant") return deny("revoked_after_approval");
+  const moment = { subject: "entry_time" as const, day: r.checkin_date, officialTime: i.property.checkInTime!, timezone: i.property.timezone };
+  const granted = grantedTime(last.option, moment, d8601(last.at!));
+  if (!granted) return deny("invalid_time");
+  return { status: "authorized", date: r.checkin_date!, time: granted.time, approvedAt: d8601(last.at!), source: "guest_ai_human_decisions.entry_time" };
+}
+const d8601 = (d: Date) => d.toISOString();
+
 export function evaluateStayAuthorizations(i: StayAuthorizationInput): StayAuthorizations {
   const pre = preconditions(i);
   const cards = i && Array.isArray(i.cards) ? i.cards : [];
@@ -209,8 +248,7 @@ export function evaluateStayAuthorizations(i: StayAuthorizationInput): StayAutho
     cards.some((c) => c && c.kind === "checkin" && c.property_id === i.turn.propertyId && filled(c.credentials_released_at) && filled(c.credentials_released_by));
   return {
     version: STAY_AUTHORIZATION_VERSION,
-    // Entrada antecipada: NÃO há fonte formal. D13 (credenciais) NÃO é autorização de horário.
-    earlyCheckin: deny(pre ?? "no_authorization_source"),
+    earlyCheckin: verifyEarlyCheckin(i),
     lateCheckout: verifyLateCheckout(i),
     credentialManualRelease: released ? "released" : "not_released",
   };
@@ -264,6 +302,8 @@ export const REQUESTED_TIME_DENIALS = [
   "official_unavailable",
   "not_after_official",
   "above_authorized",
+  "not_before_official",
+  "below_authorized",
 ] as const;
 export type RequestedTimeDenial = (typeof REQUESTED_TIME_DENIALS)[number];
 export type RequestedTimeCheck = { status: "within_authorized"; requestedAt: string; authorizedAt: string } | { status: "denied"; reason: RequestedTimeDenial };
@@ -303,5 +343,36 @@ export function checkRequestedLateCheckout(input: {
   if (!official) return no("official_unavailable");
   if (reqAt.getTime() <= official.getTime()) return no("not_after_official");
   if (reqAt.getTime() > authAt.getTime()) return no("above_authorized");
+  return { status: "within_authorized", requestedAt: reqAt.toISOString(), authorizedAt: authAt.toISOString() };
+}
+
+/**
+ * A mesma regra para a ENTRADA (M7.5.54): `autorizado ≤ solicitado < oficial`, na mesma data, fuso, reserva e imóvel.
+ */
+export function checkRequestedEarlyCheckin(input: {
+  requested: { date: unknown; time: unknown; timezone: unknown };
+  authorization: StayAuthorization | null | undefined;
+  turn: { reservationId: string | null; propertyId: string };
+  propertyTimezone: string | null;
+  officialCheckinAt: string | null;
+}): RequestedTimeCheck {
+  const no = (reason: RequestedTimeDenial): RequestedTimeCheck => ({ status: "denied", reason });
+  const a = input?.authorization;
+  if (!a || a.status !== "authorized") return no("not_authorized");
+  if (!input.turn.reservationId) return no("scope_mismatch");
+  const tz = input.propertyTimezone;
+  if (!isValidIanaTimezone(tz)) return no("timezone_invalid");
+  const r = input.requested;
+  if (r.timezone !== tz) return no("timezone_mismatch");
+  if (r.date !== a.date) return no("date_mismatch");
+  if (wallClockStatus(a.date, r.time, tz) !== "valid") return no("requested_invalid");
+  if (wallClockStatus(a.date, a.time, tz) !== "valid") return no("authorized_ambiguous");
+  const reqAt = wallClockToInstant(a.date, r.time, tz, "earlier");
+  const authAt = wallClockToInstant(a.date, a.time, tz, "earlier");
+  const official = parseInstant(input.officialCheckinAt);
+  if (!reqAt || !authAt) return no("requested_invalid");
+  if (!official) return no("official_unavailable");
+  if (reqAt.getTime() >= official.getTime()) return no("not_before_official");
+  if (reqAt.getTime() < authAt.getTime()) return no("below_authorized");
   return { status: "within_authorized", requestedAt: reqAt.toISOString(), authorizedAt: authAt.toISOString() };
 }

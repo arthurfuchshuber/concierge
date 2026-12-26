@@ -204,9 +204,9 @@ describe("o fato que chega à IA do hóspede", () => {
 
 describe("roteiro: princípio, sem lista de situações nem frase pronta", () => {
   const p = buildSystemPrompt("airbnb");
-  it("a equipe decide a entrada antecipada e o pedido chega a ela, sem promessa", () => {
-    expect(p).toMatch(/quem libera é a equipe, em qualquer situação do imóvel/);
-    expect(p).toMatch(/mesmo que só pergunte se daria, registre early_checkin em formalChangeRequests/);
+  it("a equipe decide a exceção de horário e o pedido chega a ela, sem promessa", () => {
+    expect(p).toMatch(/abrir exceção a eles é decisão da equipe, em qualquer situação do imóvel/);
+    expect(p).toMatch(/mesmo que só pergunte se daria, tem o pedido levado a ela: teamDecision .* early_checkin ou late_checkout em formalChangeRequests/);
     expect(p).toMatch(/sem prometer, negar, dar prazo nem garantir aviso/);
     expect(p).toMatch(/Imóvel pronto não é entrada liberada/);
     expect(p).not.toMatch(/você trata sozinha os pedidos de horário/);

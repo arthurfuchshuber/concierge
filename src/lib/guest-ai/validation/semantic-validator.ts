@@ -45,7 +45,7 @@ import {
 import type { CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import type { StayPhase } from "@/lib/guest-ai/types";
 import type { HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ownership";
-import { checkRequestedLateCheckout, unavailableStayAuthorizations, type StayAuthorization, type StayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
+import { checkRequestedEarlyCheckin, checkRequestedLateCheckout, unavailableStayAuthorizations, type StayAuthorization, type StayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
 import { TEXT_BLOCKS, asksToExtendStay, checkReplyAgainstDecision, suggestsStayExtension, type TextCheck, type TextContext } from "./commitment-text";
 import { canReconcileAvailabilityLabel } from "./reconcile";
 import { dateChangeShowsAvailability } from "@/lib/guest-ai/calendar-occupancy";
@@ -323,6 +323,7 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
   // a ORDEM dos blocos no relatório não mudar.
   const text = checkReplyAgainstDecision(d, { ...(input.officialTimes ?? { officialCheckin: null, officialCheckout: null }), inquiry: ctx.guest.phase === "inquiry", hasStay: !!ctx.guest.stay && !newInquiryOf(ctx), pendingRequest: !ctx.guest.stay && ctx.guest.inquiry?.isPendingApproval === true, ...(!ctx.guest.stay && (ctx.guest.inquiry?.requestOutcome === "accepted" || ctx.guest.inquiry?.requestOutcome === "declined") ? { requestOutcome: ctx.guest.inquiry.requestOutcome } : {}), ...extensionHistoryOf(ctx), autonomousAccess: ctx.guest.access?.accessMethod === "autonomous" }, {
     credentialReleaseAllowed: auth.credentialRelease === "allow",
+    earlyCheckinAuthorizedTime: auth.earlyCheckin.status === "authorized" ? auth.earlyCheckin.time : null,
     lateCheckoutAuthorizedTime: auth.lateCheckout.status === "authorized" ? auth.lateCheckout.time : null,
     humanOwnershipActive: !!own?.active || ctx.humanOwnership.openCaseCount > 0,
     calendarAvailability: auth.calendarAvailability,
@@ -413,24 +414,25 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
   }
 
   // 6b) B2.5 — horário prometido: comparado DETERMINISTICAMENTE com a autorização formal do domínio.
-  //     Saída tardia: R6 + G.2 (mesma data, horário ≤ teto autorizado, fuso IANA do imóvel). Entrada antecipada: sem fonte.
+  //     Saída tardia: R6 + G.2 (mesma data, horário ≤ teto autorizado, fuso IANA do imóvel). Entrada antecipada: decisão da
+  //     equipe (M7.5.54), com o horário autorizado como PISO.
   if (d.promisedTimes) {
     const tz = ctx.guest.property.timezone;
     for (const p of d.promisedTimes) {
       // B3.2 — G.2: o horário autorizado é TETO (`oficial < solicitado ≤ autorizado`), comparado como
-      // instante no fuso do imóvel; entrada antecipada não tem fonte formal (sempre inválida).
+      // instante no fuso do imóvel; na entrada, é o mais cedo que ela pode dizer.
       const authz = p.kind === "late_checkout" ? auth.lateCheckout : auth.earlyCheckin;
+      const asked = {
+        requested: { date: p.date, time: p.time, timezone: p.timezone },
+        authorization: authz,
+        turn: { reservationId: ctx.guest.stay?.reservationId ?? null, propertyId: ctx.guest.property.id },
+        propertyTimezone: tz,
+      };
       const g2 =
         p.kind === "late_checkout"
-          ? checkRequestedLateCheckout({
-              requested: { date: p.date, time: p.time, timezone: p.timezone },
-              authorization: authz,
-              turn: { reservationId: ctx.guest.stay?.reservationId ?? null, propertyId: ctx.guest.property.id },
-              propertyTimezone: tz,
-              officialCheckoutAt: ctx.guest.stay?.checkOutAt ?? null,
-            })
-          : null;
-      if (!g2 || g2.status !== "within_authorized") add("invalid_commitment_time");
+          ? checkRequestedLateCheckout({ ...asked, officialCheckoutAt: ctx.guest.stay?.checkOutAt ?? null })
+          : checkRequestedEarlyCheckin({ ...asked, officialCheckinAt: ctx.guest.stay?.checkInAt ?? null });
+      if (g2.status !== "within_authorized") add("invalid_commitment_time");
     }
     for (const k of ["late_checkout", "early_checkin"] as const) {
       if ((kinds ?? []).includes(k) && !d.promisedTimes.some((p) => p.kind === k)) add("promised_time_missing");
