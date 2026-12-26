@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T14:48:44.862Z";
+export const GENERATED_AT = "2026-12-26T14:56:52.099Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7956,10 +7956,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:resolvePropertyImages",
     "kind": "rule",
     "title": "Regra — resolvePropertyImages",
-    "content": "Resolve um lote. Cada item é autorizado com o SEU propertyId; falha de um item não libera\nnem derruba outro; não há deduplicação de caminho entre imóveis.",
+    "content": "Resolve um lote. Cada item é autorizado com o SEU propertyId; falha de um item não libera\nnem derruba outro; não há deduplicação de caminho entre imóveis.\n\nOs itens são conferidos em PARALELO (26/12/2026): em fila, cada imóvel somava ao menos uma ida ao banco e o\nlote de um membro da equipe passava do prazo das capas. A assinatura continua única e só depois de TODAS as\nautorizações, e a ordem dos caminhos assinados é a do pedido.",
     "source_path": "src/lib/images/property-image-resolver.server.ts",
     "audience": [],
-    "content_hash": "ef25ae24205ae9e9e23d423184525579"
+    "content_hash": "010c57491c1a02b5876ec1920a28fddb"
   },
   {
     "doc_key": "rule:resolvePropertyTimezone",
@@ -13549,6 +13549,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/images/property-image-resolver.server.ts",
     "audience": [],
     "content_hash": "bf492c28c39cc1c6e252424c3a6972a7"
+  },
+  {
+    "doc_key": "rule:src/lib/images/property-image-resolver.server.ts:7319",
+    "kind": "rule",
+    "title": "Regra em property-image-resolver.server.ts",
+    "content": "Leitura em lote (opcional): vários imóveis numa única ida ao banco; id ausente do mapa = não existe.\nDeve lançar em erro; quem usa volta então para `loadProperty`, um a um.",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "a4c7ddb7e5d9265bef613b5b5155504f"
   },
   {
     "doc_key": "rule:src/lib/integration-raw.server.ts:0",
