@@ -44,6 +44,19 @@ export async function ownerIdsInReach(db: ApiDb, caller: ApiCaller, propertyIds:
   return [...new Set(props.map((p) => p["owner_contact_id"]).filter((v): v is string => typeof v === "string"))];
 }
 
+/** Chave restrita a imóveis: só os prestadores vinculados a esses imóveis. `null` = a conta inteira. */
+export async function providerIdsInReach(db: ApiDb, caller: ApiCaller, propertyIds: string[]): Promise<string[] | null> {
+  if (caller.propertyIds === null) return null;
+  if (propertyIds.length === 0) return [];
+  const links = await rows(
+    db.from("property_providers").select("id, provider_id").eq("account_owner_id", caller.ownerId).in("property_id", propertyIds).order("id").range(0, 999),
+  );
+  return [...new Set(links.map((l) => l["provider_id"]).filter((v): v is string => typeof v === "string"))];
+}
+
+const stakeholderIdsInReach = (db: ApiDb, caller: ApiCaller, propertyIds: string[], kind: StakeholderKind) =>
+  kind === "owner" ? ownerIdsInReach(db, caller, propertyIds) : providerIdsInReach(db, caller, propertyIds);
+
 // ---------------------------------- Documentos em PDF ----------------------------------
 
 export async function readDocuments(db: ApiDb, caller: ApiCaller, propertyIds: string[], q: { ownerId: string | null; limit: number; offset: number }) {
@@ -121,11 +134,9 @@ export async function readContractFile(db: ApiDb, caller: ApiCaller, propertyIds
 
 export async function readStakeholders(db: ApiDb, caller: ApiCaller, propertyIds: string[], kind: StakeholderKind) {
   let query = db.from(STAKEHOLDER_TABLE[kind]).select(stakeholderColumns(kind)).eq("account_owner_id", caller.ownerId);
-  if (kind === "owner") {
-    const reach = await ownerIdsInReach(db, caller, propertyIds);
-    if (reach && reach.length === 0) return [];
-    if (reach) query = query.in("id", reach);
-  }
+  const reach = await stakeholderIdsInReach(db, caller, propertyIds, kind);
+  if (reach && reach.length === 0) return [];
+  if (reach) query = query.in("id", reach);
   return (await rows(query.order("name").order("id").range(0, 999))).map((r) => projectStakeholder(r, kind));
 }
 
@@ -134,7 +145,7 @@ export async function stakeholderRow(db: ApiDb, caller: ApiCaller, propertyIds: 
   const { data, error } = await db.from(STAKEHOLDER_TABLE[kind]).select(stakeholderColumns(kind)).eq("id", id).eq("account_owner_id", caller.ownerId).maybeSingle();
   if (error) throw new Error("public-api read failed");
   const row = data as Row | null;
-  const reach = row && kind === "owner" ? await ownerIdsInReach(db, caller, propertyIds) : null;
+  const reach = row ? await stakeholderIdsInReach(db, caller, propertyIds, kind) : null;
   if (!row || (reach && !reach.includes(id))) throw new ApiNotFoundError("Cadastro não encontrado.");
   return row;
 }
