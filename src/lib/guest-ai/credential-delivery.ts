@@ -8,8 +8,8 @@
  * `CredentialGrant` emitido numa reavaliação nova da D9 (`credential-delivery.server.ts`).
  *
  * Regras:
- *  - com credenciais: o marcador vira o bloco de acesso (cofre/fechadura, portão, PIN; Wi-Fi só se o assunto for
- *    Wi-Fi); o procedimento completo (instruções) só quando o hóspede pergunta como entrar ou relata dificuldade;
+ *  - com credenciais (M7.5.62): a mensagem inteira é da IA; o código só põe o VALOR no ponto do marcador, sem partir a
+ *    frase, sem frase pronta por tipo e sem colar a instrução cadastrada (a IA a recebe sem senha, no contexto);
  *  - sem credenciais (D9 negou agora, falha de leitura, imóvel sem código cadastrado): a frase do marcador é
  *    REMOVIDA (nenhum aviso improvisado) e a conversa SEMPRE é encaminhada à equipe — o slot nem envia o texto;
  *  - rede de segurança final (`stripCredentialMarker`): nenhuma variação do marcador sai para o canal.
@@ -18,17 +18,6 @@
 import { withoutPlaceholderValues } from "@/lib/guest-ai/credential-value";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import type { GuestCredentials, GuestSurface } from "@/lib/guest-ai/types";
-
-/**
- * Frase neutra por TIPO de credencial (fixa, nunca derivada da conversa): o valor entra numa frase, não numa linha
- * "Rótulo: valor" (caso de 18/12/2026, orientação UX-5: sem saída cartorial no Airbnb e no WhatsApp).
- */
-export const PHRASES = {
-  lock: "O código da porta é",
-  gate: "O código do portão é",
-  pin: "O PIN de acesso é",
-  wifi: "A senha do Wi-Fi é",
-} as const;
 
 /** Motivo do chamado quando a entrega automática não foi possível. */
 export const CREDENTIAL_UNAVAILABLE_REASON =
@@ -42,43 +31,61 @@ export const hasCredentialMarker = (text: string): boolean => {
   return text.includes(CREDENTIAL_MARKER) || MARKER_ANY.test(text);
 };
 
-const WIFI = /wi-?\s?fi|internet|\brede\b/iu;
-/**
- * O hóspede relatou dificuldade ou perguntou COMO entrar (pt/es/en). Só então o procedimento completo do dossiê
- * (accessInstructions) acompanha os códigos; na chegada simples vão só os códigos e o modelo conduz um passo por vez
- * (caso Juan, 27/11/2026: a chegada recebeu o procedimento inteiro de cofre, portão e alarme de uma vez).
- */
-const HOW_OR_TROUBLE =
-  /\b(como|c[oó]mo|how)\b|n[aã]o\s+(?:consig|abr|funcion|d[aá])|no\s+(?:puedo|abre|funciona|logro|consigo|anda)|can'?t|cannot|won'?t|doesn'?t|not\s+(?:open|work)|travad|trancad|emperr|problema|dificuldade|dificultad|ayuda|help|ajuda|passo a passo|paso a paso|instru[cç]/iu;
-const ACCESS = /porta|port[aã]o|cofre|cadeado|fechadura|chave|entrar|entrada|acesso|c[oó]digo|pin\b|senha da (?:porta|entrada)|lockbox/iu;
+// Correspondência sempre por PALAVRA INTEIRA (M7.5.63, item 1); o plural simples vale como a própria palavra.
+const WIFI = /(?<![\p{L}\p{N}])(?:wi-?\s?fi|internet|rede)(?![\p{L}\p{N}])/iu;
+/** Ponto de entrada nomeado (sem "código"/"senha"/"acesso", que qualquer credencial tem). */
+const ACCESS_PLACE = /(?<![\p{L}\p{N}])(?:porta|portao|cofre|cadeado|fechadura|chave|entrada|lockbox|portaria)s?(?![\p{L}\p{N}])/gu;
 
-/** Wi-Fi só quando o assunto é Wi-Fi: na resposta ou na mensagem do hóspede, e sem pedido de acesso. */
-function wantsWifi(reply: string, guestText: string): { wifi: boolean; access: boolean } {
-  const talk = `${reply}\n${guestText}`;
-  const wifi = WIFI.test(talk);
-  const access = ACCESS.test(talk);
-  return { wifi, access: access || !wifi };
+const foldText = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const wordsOf = (t: string): string[] => foldText(t).split(/[^a-z0-9]+/).filter(Boolean);
+const placesIn = (t: string): string[] => foldText(t).match(ACCESS_PLACE) ?? [];
+/** O rótulo é de um ponto de entrada (entra no bloco de acesso)? */
+export const isAccessPlaceLabel = (label: string): boolean => placesIn(label).length > 0;
+const LABEL_STOP = new Set(["senha", "codigo", "code", "pin", "do", "da", "de", "dos", "das", "the", "of", "para", "acesso"]);
+/** O texto cita o rótulo da credencial? (termos próprios do rótulo, palavra inteira) */
+function citesLabel(label: string, text: string): boolean {
+  const said = new Set(wordsOf(text));
+  return wordsOf(label).some((w) => w.length >= 4 && !LABEL_STOP.has(w) && (said.has(w) || said.has(`${w}s`)));
+}
+
+interface CredentialRequest {
+  access: boolean;
+  wifi: boolean;
+  /** Texto que decidiu o tipo: a frase do marcador, a resposta ou, por último, a mensagem do hóspede. */
+  scope: string;
+  /** Frase da IA em que o marcador está. */
+  sentence: string;
+}
+
+/** Frase da IA em volta do marcador (uma quebra simples não separa "A senha é:" do valor). */
+function markerSentence(reply: string): string {
+  const at = reply.indexOf(CREDENTIAL_MARKER);
+  if (at < 0) return "";
+  const head = reply.slice(0, at).split(/[.!?…]\s|\n\s*\n/u);
+  const tail = reply.slice(at + CREDENTIAL_MARKER.length).split(/[.!?…](?:\s|$)|\n/u);
+  return `${head[head.length - 1]} ${tail[0]}`;
+}
+
+/**
+ * Tipos que a resposta entrega. Manda quem está mais perto do valor: a frase da IA em que o marcador está, depois a
+ * resposta inteira e só então a fala do hóspede. O primeiro que nomeia um tipo decide sozinho: na dúvida vai um tipo a
+ * menos, nunca a mais. Ninguém nomeou nada ⇒ acesso, como sempre.
+ */
+function requestOf(reply: string, guestText: string, labels: readonly string[]): CredentialRequest {
+  const sentence = markerSentence(reply);
+  for (const scope of [sentence, reply.split(CREDENTIAL_MARKER).join(" "), guestText]) {
+    const wifi = WIFI.test(scope);
+    const access = isAccessPlaceLabel(scope);
+    if (wifi || access || labels.some((l) => citesLabel(l, scope))) return { access, wifi, scope, sentence };
+  }
+  return { access: true, wifi: false, scope: "", sentence };
 }
 
 /** Tipos que o marcador único pede, pela mesma escolha da entrega (`credentialEntries`). Sem marcador ⇒ nenhum. */
 export function markerRequest(reply: string, guestText: string): Array<"access" | "wifi"> {
   if (!hasCredentialMarker(reply)) return [];
-  MARKER_ANY.lastIndex = 0;
-  const want = wantsWifi(reply.replace(MARKER_ANY, " "), guestText);
+  const want = requestOf(reply.replace(MARKER_ANY, CREDENTIAL_MARKER), guestText, []);
   return [...(want.access ? (["access"] as const) : []), ...(want.wifi ? (["wifi"] as const) : [])];
-}
-
-const foldText = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-/** Rótulo que nomeia um ponto de entrada (sem "código"/"senha", que qualquer credencial tem). */
-const ACCESS_PLACE = /porta|portao|cofre|cadeado|fechadura|chave|entrada|lockbox|portaria/;
-/** O rótulo é de um ponto de entrada (entra no bloco de acesso)? */
-export const isAccessPlaceLabel = (label: string): boolean => ACCESS_PLACE.test(foldText(label));
-const LABEL_STOP = new Set(["senha", "codigo", "code", "pin", "do", "da", "de", "dos", "das", "the", "of", "para", "acesso"]);
-/** O rótulo da credencial personalizada aparece na conversa? (termos próprios do rótulo, sem "senha", "código"…) */
-function labelInTalk(label: string, talk: string): boolean {
-  const t = foldText(talk);
-  const terms = foldText(label).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !LABEL_STOP.has(w));
-  return terms.length > 0 && terms.some((w) => t.includes(w));
 }
 
 /** Destaque do valor por canal: negrito nativo no WhatsApp (`*x*`), Markdown no guia (`**x**`), limpo no Airbnb. */
@@ -88,78 +95,45 @@ export function emphasize(value: string, surface: GuestSurface | undefined): str
   return value;
 }
 
-/** Credenciais que a resposta entrega (rótulo + valor) e, se couber, o procedimento completo. Puro. */
+export interface CredentialItem {
+  /** Rótulo do cadastro ("Cadeado Cofre", "Código do alarme"); sem ele, o ponto de entrada. */
+  label: string;
+  value: string;
+  wifi?: true;
+}
+
+/** Credenciais que a resposta entrega. Puro. */
 export function credentialEntries(
   creds: GuestCredentials | null | undefined,
   ctx: { reply: string; guestText?: string },
-): { items: Array<{ label: string; value: string; phrase?: string }>; instructions: string | null } {
+): CredentialItem[] {
   creds = withoutPlaceholderValues(creds);
-  if (!creds) return { items: [], instructions: null };
-  const talk = `${ctx.reply.split(CREDENTIAL_MARKER).join(" ")}\n${ctx.guestText ?? ""}`;
-  const want = wantsWifi(ctx.reply.split(CREDENTIAL_MARKER).join(" "), ctx.guestText ?? "");
-  const items: Array<{ label: string; value: string; phrase?: string }> = [];
+  if (!creds) return [];
+  const extras = creds.extras ?? [];
+  const want = requestOf(ctx.reply, ctx.guestText ?? "", extras.map((x) => x.label));
+  let access: CredentialItem[] = [];
   if (want.access) {
-    if (creds.lockCode) items.push({ label: "Código da Porta", value: creds.lockCode, phrase: PHRASES.lock });
-    if (creds.gateCode) items.push({ label: "Código do Portão", value: creds.gateCode, phrase: PHRASES.gate });
-    if (creds.pinCode) items.push({ label: "PIN de acesso", value: creds.pinCode, phrase: PHRASES.pin });
+    if (creds.lockCode) access.push({ label: creds.lockLabel?.trim() || "porta", value: creds.lockCode });
+    if (creds.gateCode) access.push({ label: creds.gateLabel?.trim() || "portão", value: creds.gateCode });
+    if (creds.pinCode) access.push({ label: "PIN", value: creds.pinCode });
   }
-  if (want.wifi && creds.wifiPassword) items.push({ label: "Senha do Wi-Fi", value: creds.wifiPassword, phrase: PHRASES.wifi });
   // credenciais personalizadas do Dossiê (02/12/2026): entram quando o assunto cita o rótulo (alarme, portão dos
   // fundos) ou, se o rótulo é de acesso, no bloco de acesso
-  for (const x of creds.extras ?? []) {
-    if (labelInTalk(x.label, talk) || (want.access && isAccessPlaceLabel(x.label))) items.push({ label: x.label, value: x.value });
+  const others: CredentialItem[] = [];
+  for (const x of extras) {
+    const item = { label: x.label, value: x.value };
+    if (isAccessPlaceLabel(x.label)) {
+      if (want.access) access.push(item);
+    } else if (citesLabel(x.label, want.scope)) others.push(item);
   }
-  const instructions =
-    want.access && creds.accessInstructions && HOW_OR_TROUBLE.test(ctx.guestText ?? "") ? creds.accessInstructions.trim() : null;
-  return { items, instructions };
-}
-
-/** Bloco de acesso rotulado a partir das entradas; `null` quando não há nenhum dado utilizável. */
-function blockFromEntries(
-  entries: { items: Array<{ label: string; value: string; phrase?: string }>; instructions: string | null },
-  surface: GuestSurface | undefined,
-): string | null {
-  const b = (v: string) => emphasize(v, surface);
-  // Sem frase por tipo (extras do Dossiê): forma de sempre, "Rótulo: valor" (Airbnb sem marcador de lista).
-  const dot = surface === "airbnb" ? "" : "• ";
-  if (!entries.items.some((x) => x.phrase)) {
-    const lines = entries.items.map((x) => `${dot}${x.label}: ${b(x.value)}`);
-    if (entries.instructions) lines.push(entries.instructions);
-    return lines.length > 0 ? lines.join("\n") : null;
+  // a frase da IA diz de qual entrada é o valor, e todo ponto que ela cita está no cadastro ⇒ só o daquela entrada
+  const named = access.filter((x) => citesLabel(x.label, want.sentence));
+  if (placesIn(want.sentence).every((w) => named.some((x) => citesLabel(x.label, w) || wordsOf(x.label).includes(w)))) {
+    if (named.length > 0) access = named;
   }
-  // Caminho atual: frases seguidas no mesmo parágrafo ("O código da porta é X. A senha do Wi-Fi é Y."); credencial
-  // personalizada do Dossiê, sem tipo fixo, mantém "Rótulo: valor".
-  const sentences = entries.items.map((x) => (x.phrase ? `${x.phrase} ${b(x.value)}.` : `${dot}${x.label}: ${b(x.value)}`));
-  const parts: string[] = [sentences.join(entries.items.every((x) => x.phrase) ? " " : "\n")];
-  if (entries.instructions) parts.push(entries.instructions);
-  return parts.join("\n\n");
+  const wifi: CredentialItem[] = want.wifi && creds.wifiPassword ? [{ label: "Wi-Fi", value: creds.wifiPassword, wifi: true }] : [];
+  return [...access, ...wifi, ...others];
 }
-
-/** Monta o bloco de acesso rotulado; `null` quando não há nenhum dado utilizável. */
-export function renderCredentialBlock(
-  creds: GuestCredentials | null | undefined,
-  ctx: { reply: string; guestText?: string; surface?: GuestSurface },
-): string | null {
-  return blockFromEntries(credentialEntries(creds, { reply: ctx.reply, guestText: ctx.guestText }), ctx.surface);
-}
-
-/**
- * ENTREGA FLUIDA (05/12/2026, caso Studio 103 / Izabela: "Para abri-lo, utilize o código:\nCódigo da fechadura/
- * cofre: 2610"). A frase que antecede o marcador já apresenta o dado quando termina com um termo de credencial
- * (código, senha, PIN…) seguido de no máximo cinco palavras ("A senha do Wi-Fi é", "A senha para abrir o cadeado
- * é", "utilize o código"). Com UMA credencial e sem procedimento, o marcador vira só o valor, na mesma frase.
- */
-const INLINE_INTRO =
-  /\b(codigo|senha|pin|password|passcode|code|contrasena|clave|combinacao|combinacion)\b(?:\s+[^\s.!?:;]+){0,5}\s*:?\s*$/u;
-export function introducesCredential(head: string): boolean {
-  const lastSentence = foldText(head.trimEnd()).split(/[.!?\n]/u).pop() ?? "";
-  return INLINE_INTRO.test(lastSentence.trimEnd());
-}
-/**
- * Lista (várias credenciais, ou uma com o procedimento) depois de "… o código"/"… a senha" repetiria o rótulo ("código:\nCódigo da
- * fechadura…"): o fim da introdução vira "os dados abaixo". Só o artigo + termo colado no fim; o resto da frase fica.
- */
-const TRAILING_SINGULAR_INTRO = /\s+(?:o|a)\s+(?:c[oó]digo|senha|pin)\s*(?:[eé]\s*)?:?\s*$/iu;
 
 /** Linha só de pontuação (".", ",", "!"…) que sobrou de um corte: nunca chega ao hóspede (caso Carolina, 03/12/2026). */
 export const ORPHAN_PUNCT_LINE = /^[ \t]*[.,;:!?…]+[ \t]*$/gm;
@@ -210,43 +184,56 @@ export function applyCredentials(
   return applyEntries(canonical, credentialEntries(creds, { reply: canonical, guestText: ctx.guestText }), ctx.surface);
 }
 
-/** Núcleo comum: troca o marcador pelas entradas (ou pelo aviso seguro quando não há nenhuma). */
-function applyEntries(
-  canonical: string,
-  entries: { items: Array<{ label: string; value: string; phrase?: string }>; instructions: string | null },
-  surface: GuestSurface | undefined,
-): CredentialDelivery {
-  const ctx = { surface };
-  const block = blockFromEntries(entries, surface);
-  if (!block) return { text: stripCredentialMarker(canonical), delivered: false, fallback: true };
-  const [first, ...rest] = canonical.split(CREDENTIAL_MARKER);
-  // UMA credencial, sem procedimento, e a frase já a apresenta: o valor entra no lugar do marcador, sem rótulo
-  // nem quebra de linha ("Para abri-lo, utilize o código 2610.").
-  if (entries.items.length === 1 && !entries.instructions && introducesCredential(first ?? "")) {
-    const inlineHead = (first ?? "").replace(/\s*:\s*$/u, "").trimEnd();
-    const afterFirst = rest.join(" ").replace(MARKER_ANY, "");
-    const value = emphasize(entries.items[0]!.value, ctx.surface);
-    const sep = inlineHead && !/\s$/u.test(inlineHead) ? " " : "";
-    const after = afterFirst.replace(/^[ \t]+(?=[.,;:!?…])/u, "");
-    // a frase terminava no marcador (quebra de linha ou fim do texto): ganha o ponto final
-    const close = after.trim() === "" || /^[ \t]*\n/u.test(after) ? "." : "";
-    return { text: tidy(`${inlineHead}${sep}${value}${close}${after}`), delivered: true, fallback: false };
+/** Valores para dentro de uma frase da IA: um só entra puro; vários dizem de onde é cada um. */
+function inlineValues(items: readonly CredentialItem[], surface: GuestSurface | undefined): string {
+  if (items.length === 1) return emphasize(items[0]!.value, surface);
+  const parts = items.map((x) => `${emphasize(x.value, surface)} (${x.label})`);
+  return `${parts.slice(0, -1).join(", ")} e ${parts[parts.length - 1]}`;
+}
+
+/** O marcador ficou sozinho, fora de qualquer frase: o mínimo para o valor não sair solto. */
+function standaloneValues(items: readonly CredentialItem[], surface: GuestSurface | undefined): string {
+  if (items.length > 1) return items.map((x) => `${x.label.charAt(0).toUpperCase()}${x.label.slice(1)}: ${emphasize(x.value, surface)}`).join("\n");
+  const x = items[0]!;
+  return `${x.wifi ? "A senha do Wi-Fi" : "O código"} é ${emphasize(x.value, surface)}.`;
+}
+
+/**
+ * Troca o marcador pelo valor (M7.5.62). Só a posição decide, nunca as palavras da frase: com texto da mesma frase antes
+ * ou depois, o valor entra nela; sozinho entre frases encerradas, ganha a menor frase possível.
+ */
+function applyEntries(canonical: string, items: readonly CredentialItem[], surface: GuestSurface | undefined): CredentialDelivery {
+  if (items.length === 0) return { text: stripCredentialMarker(canonical), delivered: false, fallback: true };
+  const at = canonical.indexOf(CREDENTIAL_MARKER);
+  // um marcador só vale: sobras (a cadeia já recusa repetição) somem
+  const rawTail = canonical.slice(at + CREDENTIAL_MARKER.length).split(CREDENTIAL_MARKER).join("");
+  const rawHead = canonical.slice(0, at);
+  const head = rawHead.trimEnd();
+  const tail = rawTail.trimStart();
+  const joinsHead = head !== "" && !/[.!?…]$/u.test(head);
+  const joinsTail = /^(?:[,;:)–-]\s*)?\p{Ll}/u.test(tail);
+  const done = (text: string): CredentialDelivery => ({ text: tidy(text), delivered: true, fallback: false });
+
+  if (!joinsHead && !joinsTail) {
+    // a pontuação que fechava o marcador sozinho já vem na frase mínima
+    const rest = tail.replace(/^[\s.,;:!?…]+/u, "");
+    const block = standaloneValues(items, surface);
+    // na mesma linha da frase seguinte, continua no parágrafo; em linha própria, segue em parágrafo próprio
+    const sameLine = rest !== "" && !/^[^\S\n]*[.,;:!?…]*[^\S\n]*\n/u.test(rawTail);
+    const before = head === "" ? "" : items.length > 1 || /\n\s*$/u.test(rawHead) ? `${head}\n\n` : `${head} `;
+    return done(`${before}${block}${rest ? (sameLine && items.length === 1 ? " " : "\n\n") : ""}${rest}`);
   }
-  // um marcador só vale; sobras (a cadeia já recusa repetição) viram o aviso seguro, nunca outro marcador
-  // A pontuação que fechava a frase do marcador ("é [[CREDENCIAIS]].") pertence à frase, não ao trecho seguinte:
-  // sai do início do resto, senão vira uma linha só com "." (caso Carolina, 03/12/2026).
-  const tail = rest
-    .join(" ")
-    .replace(MARKER_ANY, "")
-    .replace(/^[\s.,;:!?…]+/u, "")
-    .trim();
-  let head = (first ?? "").trimEnd();
-  if (TRAILING_SINGULAR_INTRO.test(head)) head = head.replace(TRAILING_SINGULAR_INTRO, " os dados abaixo:");
-  // Introdução sem pontuação final ("A senha é", "Seguem os dados de", "Seguem os dados") continua no bloco: ganha
-  // ":" e o bloco entra na linha seguinte. Frase já encerrada (".", "!", "?") abre parágrafo novo.
-  const open = head !== "" && !/[.!?…:]$/u.test(head);
-  if (open) head = `${head}:`;
-  const opening = head ? (head.endsWith(":") ? `${head}\n${block}` : `${head}\n\n${block}`) : block;
-  const out = tidy([opening, tail].filter(Boolean).join("\n\n"));
-  return { text: out, delivered: true, fallback: false };
+
+  const value = inlineValues(items, surface);
+  // vários depois de "Seguem os dados:" ficam um por linha; um só continua na própria frase
+  if (items.length > 1 && head.endsWith(":") && !joinsTail) {
+    return done(`${head}\n${standaloneValues(items, surface)}\n\n${tail.replace(/^[\s.,;:!?…]+/u, "")}`);
+  }
+  const lead = head;
+  const gapBefore = lead === "" ? "" : /[(\["“'*_]$/u.test(lead) ? "" : joinsHead || !/\n\s*$/u.test(rawHead) ? " " : "\n\n";
+  if (joinsTail) return done(`${lead}${gapBefore}${value}${/^[,;:)]/u.test(tail) ? "" : " "}${tail}`);
+  // a frase acaba no valor: fecha com a pontuação da IA ou com ponto final
+  if (/^[.,;:!?…)\]"”'*_]/u.test(tail)) return done(`${lead}${gapBefore}${value}${tail}`);
+  const ownLine = tail === "" || /^[^\S\n]*\n/u.test(rawTail);
+  return done(`${lead}${gapBefore}${value}.${tail === "" ? "" : ownLine ? /^[^\S\n]*\n[^\S\n]*\n/u.test(rawTail) ? "\n\n" : "\n" : " "}${tail}`);
 }

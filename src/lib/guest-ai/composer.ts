@@ -612,6 +612,9 @@ function buildContextData(
     // correspondência explícita (parecer do GPT): sem fonte comprovada nunca vira "cadastro do imóvel"
     origem: detail?.source === "official" ? "anuncio_oficial" : detail?.source === "credential" ? "cadastro_do_imovel" : "nao_comprovada",
   });
+  // M7.5.62: matéria-prima para conduzir a entrada etapa por etapa. Já vem sem senha e ainda passa pelo guard.
+  if (g.access?.entryInstruction)
+    facts.push({ id: "ctx:instrucao_de_entrada", valor: { texto: guarded(g.access.entryInstruction.text, "entry_instruction"), ...(g.access.entryInstruction.partial ? { incompleta: true } : {}) }, origem: "cadastro_do_imovel_sem_valores" });
   // M7.5.7.1 (17/12/2026): outras reservas do MESMO hóspede (anterior imediata, próxima, sobreposições). Sem ids;
   // nome do imóvel de outra reserva pelo guard. Indisponível ⇒ a IA não afirma que não há outra reserva.
   const links = g.otherReservations ?? null;

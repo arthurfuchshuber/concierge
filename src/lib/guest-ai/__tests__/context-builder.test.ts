@@ -47,6 +47,8 @@ const statusRow = (o: Record<string, unknown>) => ({
   late_checkout_by: null,
   ...o,
 });
+/** A instrução sem senha tem leitor próprio e confinado (M7.5.62, provado em `mensagem-inteira-da-ia.test.ts`). */
+const NO_INSTRUCTION = async () => ({ status: "empty" as const });
 const credentialQueries = (db: FakeDb) => SENSITIVE_PROPERTY_COLUMNS.reduce((n, c) => n + db.touched("properties", c), 0);
 const noSecrets = (v: unknown) => {
   const json = JSON.stringify(v);
@@ -80,7 +82,9 @@ describe("F1 · GuestContextBuilder — cenários", () => {
     expect(ctx.access).toMatchObject({ credentialsAllowed: true, policyResult: { allowed: true, reason: "within_release_window" } });
     expect(ctx.credentials).toEqual({
       lockCode: SECRETS.lock,
+      lockLabel: null,
       gateCode: SECRETS.gate,
+      gateLabel: null,
       pinCode: SECRETS.pin,
       wifiPassword: SECRETS.wifi,
       accessInstructions: `${SECRETS.gateInstr}\n\n${SECRETS.lockInstr}`,
@@ -271,6 +275,7 @@ describe("F1 · GuestContextBuilder — cenários", () => {
       guide,
       deps(db, T.beforeWindow, {
         credentials: "skip",
+        fetchEntryInstruction: NO_INSTRUCTION,
         fetchSensitiveCredentials: async () => { fetched += 1; return { lockCode: SECRETS.lock }; },
         fetchReservationState: async (turn, d) => { revalidations += 1; return fetchReservationState(turn, d); },
       }),
@@ -289,7 +294,7 @@ describe("F1 · GuestContextBuilder — cenários", () => {
     const { loadConversationContext } = await import("@/lib/guest-ai/context/conversation-context.server");
     const cc = await loadConversationContext(
       { surface: guide.surface, conversationId: guide.conversationId, messageId: guide.messageId, expectedOwnerId: null, mode: "shadow", traceId: "t-1" },
-      { db, now: () => new Date(T.beforeWindow) },
+      { db, now: () => new Date(T.beforeWindow), fetchEntryInstruction: NO_INSTRUCTION },
     );
     expect(cc.guest.credentials).toBeNull();
     expect(cc.credentialPolicy).toEqual({ decision: "allow", reason: "manual_release" });

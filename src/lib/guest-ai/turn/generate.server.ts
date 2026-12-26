@@ -68,7 +68,8 @@ import {
   type OwnershipLoad,
 } from "@/lib/guest-ai/data/conversation-ownership.server";
 import { deriveHumanOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
-import { isTeamTopicHold, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
+import { commitmentKindsOf } from "@/lib/guest-ai/orchestrator/contracts";
+import { isTeamTopicHold, TEAM_RELAY_SAID_CODE, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
@@ -680,7 +681,12 @@ export function projectOutcome(
         // resposta + encaminhamento: o que a equipe precisa fazer vai ao chamado e ao push (caso Nailton, 18/11/2026)
         internalQuestion: handoff.needed ? (outcome.decision.handoff.question ?? "").trim().slice(0, 1000) || null : null,
         outcomeKind: "reply",
-        outcomeCode: teamAck && teamTopic ? teamTopicAckCode(teamTopic.caseIds) : null,
+        outcomeCode:
+          teamAck && teamTopic
+            ? teamTopicAckCode(teamTopic.caseIds)
+            : handoff.needed && (commitmentKindsOf(outcome.decision) ?? []).includes("team_relay")
+              ? TEAM_RELAY_SAID_CODE
+              : null,
         warnings: uniq(warnings),
       };
     case "human_action":
