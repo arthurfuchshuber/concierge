@@ -214,7 +214,7 @@ describe("divisão estimada no card (decisão do titular, 17/12/2026; sem o \"i\
     expect(rows[0]).toMatchObject({ label: "Repasse do Anfitrião", value: "R$\u00a01.000,00" });
   });
 
-  it("reserva alterada: a cota antiga das notas não vence a estimativa do banco (HMHRDNHH22)", () => {
+  it("reserva alterada: a cota antiga das notas não vence a estimativa do banco (HMTESTE001)", () => {
     const rows = fin({
       ...base,
       net_total: 1537.6,

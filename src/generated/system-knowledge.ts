@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T14:18:26.715Z";
+export const GENERATED_AT = "2026-12-26T15:47:54.328Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1104,6 +1104,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "44baafb178cb64b862cbd18acb9ad5e0"
   },
   {
+    "doc_key": "rule:backfillHostListings",
+    "kind": "rule",
+    "title": "Regra — backfillHostListings",
+    "content": "Backfill/releitura pela API oficial do anfitrião (19/11/2026): para cada anúncio conectado\n(`airbnb_listing_id` + `channex_channel_id`, sincronização ativa), lê endereço, coordenadas,\ncômodos, fotos e tarefas de saída, grava em `normalized.host_listing` + fatos do dossiê e\naplica nos campos nativos de `properties`. Somente GET no Airbnb; nada é enviado.\n\nMARCA DE LEITURA (M8, 26/12/2026): `synced_at` é renovado aqui mesmo quando nada mudou; antes só mudava com alteração\nno anúncio, e após 72 h taxas e regras corretas eram tratadas como vencidas. Só renova com prova da rodada:\n`listing_details` respondeu com os TRÊS blocos e o anúncio está em `channelListingsRead` (canal lido sem falha por\n`syncChannexEntities`). Leitura reserva, parcial, com falha, anúncio pausado ou chamada sem essa lista não renova.",
+    "source_path": "src/lib/channex-listing.server.ts",
+    "audience": [],
+    "content_hash": "492ecda2b61f52947fbe0f8137d642f1"
+  },
+  {
     "doc_key": "rule:backfillReservationPlatformFacts",
     "kind": "rule",
     "title": "Regra — backfillReservationPlatformFacts",
@@ -2061,19 +2070,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:clusterByProximity",
     "kind": "rule",
     "title": "Regra — clusterByProximity",
-    "content": "Encadeia os itens de um grupo empatado pelo vizinho mais próximo (rota\ncurta): parte do primeiro item do grupo e, a cada passo, escolhe entre os\nrestantes aquele que está mais perto do ÚLTIMO item já encadeado — não do\nprimeiro. Pedido explícito, com exemplo real: \"casa da Patrícia\" → o\npróximo deve ser quem está mais perto DELA (ex.: \"casa do Arthur\"), e o\nseguinte, mais perto do Arthur (ex.: \"studio da Eliete\") — não uma\npropriedade distante só porque pertence a um grupo com mais unidades\n(ex.: vários \"studios do Clayton\" longe dali). Isso também garante que\nimóveis no mesmo endereço apareçam juntos (distância ~0 = sempre o\npróximo escolhido). Imóveis sem coordenada cadastrada não competem nesse\ncritério; ficam ao final do grupo, na ordem que já tinham.",
+    "content": "Encadeia os itens de um grupo empatado pelo vizinho mais próximo (rota\ncurta): parte do primeiro item do grupo e, a cada passo, escolhe entre os\nrestantes aquele que está mais perto do ÚLTIMO item já encadeado — não do\nprimeiro. Pedido explícito, com exemplo real: \"casa da Patrícia\" → o\npróximo deve ser quem está mais perto DELA (ex.: \"casa do Arthur\"), e o\nseguinte, mais perto do Arthur (ex.: \"studio da Eliete\") — não uma\npropriedade distante só porque pertence a um grupo com mais unidades\n(ex.: vários \"studios de um mesmo proprietário\" longe dali). Isso também garante que\nimóveis no mesmo endereço apareçam juntos (distância ~0 = sempre o\npróximo escolhido). Imóveis sem coordenada cadastrada não competem nesse\ncritério; ficam ao final do grupo, na ordem que já tinham.",
     "source_path": "src/lib/arrival-sorting.ts",
     "audience": [],
-    "content_hash": "7bb57d8ce7d452ae85a0bb5a3783d3ff"
-  },
-  {
-    "doc_key": "rule:COMMERCIAL_QUESTION",
-    "kind": "rule",
-    "title": "Regra — COMMERCIAL_QUESTION",
-    "content": "Pergunta comercial ou de disponibilidade (datas, vaga, valor, reserva, mínimo de noites): numa falha técnica NÃO\nrecebe o aviso de contingência (soa como SAC e não responde nada a quem quer reservar). Vai só para a equipe,\n(diretiva de 12/11/2026, caso Tais; urgência: ver `CONTINGENCY_URGENCY`).",
-    "source_path": "src/lib/guest-ai/slot.server.ts",
-    "audience": [],
-    "content_hash": "f918ce756ecc0fb0d708e312a8156050"
+    "content_hash": "95f472ef363642154125a4ba1a8bc5aa"
   },
   {
     "doc_key": "rule:COMMITMENT_AUTHORIZATION",
@@ -2209,6 +2209,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/slot.server.ts",
     "audience": [],
     "content_hash": "2172b16dd19b7f3de4c16dfb323a3613"
+  },
+  {
+    "doc_key": "rule:contingencyReason",
+    "kind": "rule",
+    "title": "Regra — contingencyReason",
+    "content": "M7.5.42b (26/12/2026): motivo neutro e factual. Quem lê só precisa saber que a IA não respondeu e por quê; o assunto\nda pergunta a equipe lê na mensagem. Nenhuma palavra do hóspede classifica o assunto (a IA não declarou nenhum).",
+    "source_path": "src/lib/guest-ai/contingency.ts",
+    "audience": [],
+    "content_hash": "c70a2de2bc80025205b39c9cb29ca625"
   },
   {
     "doc_key": "rule:ContractActions",
@@ -7965,10 +7974,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:resolvePropertyImages",
     "kind": "rule",
     "title": "Regra — resolvePropertyImages",
-    "content": "Resolve um lote. Cada item é autorizado com o SEU propertyId; falha de um item não libera\nnem derruba outro; não há deduplicação de caminho entre imóveis.",
+    "content": "Resolve um lote. Cada item é autorizado com o SEU propertyId; falha de um item não libera\nnem derruba outro; não há deduplicação de caminho entre imóveis.\n\nOs itens são conferidos em PARALELO (26/12/2026): em fila, cada imóvel somava ao menos uma ida ao banco e o\nlote de um membro da equipe passava do prazo das capas. A assinatura continua única e só depois de TODAS as\nautorizações, e a ordem dos caminhos assinados é a do pedido.",
     "source_path": "src/lib/images/property-image-resolver.server.ts",
     "audience": [],
-    "content_hash": "ef25ae24205ae9e9e23d423184525579"
+    "content_hash": "010c57491c1a02b5876ec1920a28fddb"
   },
   {
     "doc_key": "rule:resolvePropertyTimezone",
@@ -11004,6 +11013,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b807aa66ed1deb0143061096787a2045"
   },
   {
+    "doc_key": "rule:src/lib/channex-entity-sync.server.ts:4687",
+    "kind": "rule",
+    "title": "Regra em channex-entity-sync.server.ts",
+    "content": "Anúncios lidos nesta rodada sem nenhuma falha: catálogo do canal respondido e, se algo mudou, gravado. Um canal que\nnão respondeu, ou uma gravação recusada, deixa os seus anúncios de fora (a rodada segue sem lançar erro).",
+    "source_path": "src/lib/channex-entity-sync.server.ts",
+    "audience": [],
+    "content_hash": "00c4b587cd14cb15b12a0d1a27050375"
+  },
+  {
     "doc_key": "rule:src/lib/channex-full-connect.server.ts:0",
     "kind": "rule",
     "title": "Regra em channex-full-connect.server.ts",
@@ -12804,7 +12822,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:76444",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:76695",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -13488,6 +13506,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e2000eeb6cae1531cc3302f8fc14ddc3"
   },
   {
+    "doc_key": "rule:src/lib/handoff-unanswered-count.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em handoff-unanswered-count.server.ts",
+    "content": "PEDIDO À EQUIPE SEM RETORNO (M7.5.27, etapa 2, 26/12/2026): só CONTA, não avisa ninguém.\n\nO vigia considera respondida a conversa cuja última fala é da IA, mesmo quando ela só disse que a equipe retornaria.\nAqui, com os mesmos prazos do vigia (`planWatchdog`), fica um evento por encaminhamento e por prazo vencido, para o\ntitular saber quantos avisos a etapa 3 criaria. Sem push, sem mudar a conversa, sem fala ao hóspede.\n\nA prova é o turno da própria última fala: a última mensagem visível é da IA, o turno da mensagem do hóspede que ela\nrespondeu pediu a equipe e nenhuma decisão humana foi tomada depois dele. Isso prova o pedido, não o que a IA prometeu\nao hóspede. Sem turno, conta à parte (`turn_missing`); vale o primeiro registro, mesmo que o turno apareça depois.\nLeitura com falha não conta: só vai ao log. O evento guarda ids e situações, nunca texto. Nunca lança.",
+    "source_path": "src/lib/handoff-unanswered-count.server.ts",
+    "audience": [],
+    "content_hash": "8986ead3ef691b1e10e92a0f719e45ee"
+  },
+  {
     "doc_key": "rule:src/lib/host-milestone/host-milestone.server.ts:0",
     "kind": "rule",
     "title": "Regra em host-milestone.server.ts",
@@ -13549,6 +13576,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/images/property-image-resolver.server.ts",
     "audience": [],
     "content_hash": "bf492c28c39cc1c6e252424c3a6972a7"
+  },
+  {
+    "doc_key": "rule:src/lib/images/property-image-resolver.server.ts:7319",
+    "kind": "rule",
+    "title": "Regra em property-image-resolver.server.ts",
+    "content": "Leitura em lote (opcional): vários imóveis numa única ida ao banco; id ausente do mapa = não existe.\nDeve lançar em erro; quem usa volta então para `loadProperty`, um a um.",
+    "source_path": "src/lib/images/property-image-resolver.server.ts",
+    "audience": [],
+    "content_hash": "a4c7ddb7e5d9265bef613b5b5155504f"
   },
   {
     "doc_key": "rule:src/lib/integration-raw.server.ts:0",
