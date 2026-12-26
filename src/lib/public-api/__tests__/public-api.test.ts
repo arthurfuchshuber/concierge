@@ -1563,6 +1563,65 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
     expect(await readPayoutSummary(db, OWNER, [], { from: "2026-12-01", to: "2026-12-31" })).toMatchObject({ data: [], reservations_without_amount: 0 });
   });
 
+  it("resumo por anúncio: gêmeo separado do principal, totais sem mudar, filtro por anúncio e sem prova à parte", async () => {
+    const base = await payoutDb(generateApiKey(), []);
+    const extra = fakeDb({
+      channex_twin_links: [
+        { property_id: P1, primary_listing_id: "1", primary_title: "Casa Principal", twin_listing_id: "9", twin_title: "Casa Gêmea", airbnb_rating: 4.8, status: "active" },
+        { property_id: P2, primary_listing_id: "2", primary_title: "X", twin_listing_id: "8", twin_title: "Desfeito", airbnb_rating: 5, status: "removed" },
+      ],
+      channel_reservation_listing: [
+        { reservation_id: "p1", property_id: P1, listing_id: "1" },
+        { reservation_id: "p2", property_id: P1, listing_id: "9" },
+        { reservation_id: "p3", property_id: P2, listing_id: "2" },
+        { reservation_id: "p7", property_id: P2, listing_id: null },
+        { reservation_id: "p9", property_id: P_OTHER, listing_id: "77" },
+      ],
+      property_listing_raw_data: [{ property_id: P1, airbnb_listing_id: "1" }, { property_id: P2, airbnb_listing_id: "2" }],
+      properties: [{ id: P1, name: "Casa Um", airbnb_rating: 4.95 }, { id: P2, name: "Casa Dois", airbnb_rating: null }],
+    });
+    const own = new Set(["channex_twin_links", "channel_reservation_listing", "property_listing_raw_data", "properties"]);
+    const db: ApiDb = { from: (t: string) => (own.has(t) ? extra.db.from(t) : base.from(t)) };
+    const range = { from: "2026-12-01", to: "2026-12-31" };
+    const out = await readPayoutSummary(db, OWNER, [P1, P2], range);
+    expect(out.by_listing).toEqual([
+      { property_id: P1, listing: { id: "1", title: "Casa Principal", is_twin: false }, reservations: 1, total_amount: 449.84 },
+      { property_id: P2, listing: { id: null, title: null, is_twin: false }, reservations: 1, total_amount: 400 },
+      { property_id: P1, listing: { id: "9", title: "Casa Gêmea", is_twin: true }, reservations: 1, total_amount: 300 },
+      { property_id: P2, listing: { id: "2", title: "Casa Dois", is_twin: false }, reservations: 1, total_amount: 200 },
+    ]);
+    expect(out.data[0]?.total_amount).toBe(1349.84);
+    expect(out.reservations_without_listing).toBe(2);
+    const twin = await readPayoutSummary(db, OWNER, [P1, P2], range, "9");
+    expect(twin.data[0]).toMatchObject({ reservations: 1, total_amount: 300 });
+    expect(twin.by_listing).toHaveLength(1);
+    // Diz quantas reservas da MESMA casa ficaram de fora por falta de prova: nenhuma na casa 1, duas na casa 2 (uma sem valor).
+    expect(twin.reservations_without_listing).toBe(0);
+    expect((await readPayoutSummary(db, OWNER, [P1, P2], range, "2")).reservations_without_listing).toBe(2);
+    // Anúncio de imóvel fora da chave não devolve nada.
+    expect((await readPayoutSummary(db, OWNER, [P1, P2], range, "77")).data).toEqual([]);
+
+    // Sem conseguir ler o anúncio: totais intactos e separação nula; com o filtro, falha em vez de responder errado.
+    const broken: ApiDb = {
+      from: (t: string) => {
+        if (t === "channel_reservation_listing") throw new Error("fora do ar");
+        return db.from(t);
+      },
+    };
+    const partial = await readPayoutSummary(broken, OWNER, [P1, P2], range);
+    expect(partial.by_listing).toBeNull();
+    expect(partial.reservations_without_listing).toBeNull();
+    expect(partial.data).toEqual(out.data);
+    await expect(readPayoutSummary(broken, OWNER, [P1, P2], range, "9")).rejects.toThrow();
+
+    const props = await readProperties(db, [P1, P2], OWNER);
+    expect(props.find((p) => p.id === P1)?.listings).toEqual([
+      { id: "1", title: "Casa Principal", is_twin: false, rating: 4.95 },
+      { id: "9", title: "Casa Gêmea", is_twin: true, rating: 4.8 },
+    ]);
+    expect(props.find((p) => p.id === P2)?.listings).toEqual([{ id: "2", title: "Casa Dois", is_twin: false, rating: null }]);
+  });
+
   it("período do resumo: padrão 30 dias, máximo 366, datas inválidas recusadas", () => {
     const now = Date.parse("2026-12-17T15:00:00Z");
     expect(payoutSummaryRange(new URLSearchParams(), now)).toEqual({ from: "2026-11-17", to: "2026-12-17" });
