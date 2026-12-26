@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T17:15:20.402Z";
+export const GENERATED_AT = "2026-12-26T17:27:01.091Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3316,15 +3316,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/certificate.ts",
     "audience": [],
     "content_hash": "21c73be43d9412a4f1e5117be05655a2"
-  },
-  {
-    "doc_key": "rule:explicitHostConfirmation",
-    "kind": "rule",
-    "title": "Regra — explicitHostConfirmation",
-    "content": "Afirmação EXPLÍCITA de confirmação do marco (fato consumado). Autorização/liberação/antecipação NÃO conta:\n\"check-in autorizado\" ≠ \"check-in confirmado\". Frases indiretas ficam com o modelo.",
-    "source_path": "src/lib/host-milestone/decide.ts",
-    "audience": [],
-    "content_hash": "66c1041c6420412fcd44d5bde1e95ad3"
   },
   {
     "doc_key": "rule:EXTENSION_SUGGESTION",
@@ -13621,6 +13612,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/host-milestone/host-milestone.server.ts",
     "audience": [],
     "content_hash": "a0f8f6e0aae66c41e92901044483c586"
+  },
+  {
+    "doc_key": "rule:src/lib/host-milestone/reading.ts:0",
+    "kind": "rule",
+    "title": "Regra em reading.ts",
+    "content": "Leitura da fala da equipe (M7.5.58, 26/12/2026, titular: nada decide por palavra). Quem entende se o hóspede já entrou\nou já saiu é sempre a IA, com a conversa, a data e a hora na mão; nenhuma redação dá baixa nem impede baixa sozinha.\n`decide.ts` confere os fatos (reserva, dia, card pendente). Puro: a chamada ao modelo é injetada.",
+    "source_path": "src/lib/host-milestone/reading.ts",
+    "audience": [],
+    "content_hash": "fdd5fa8f25873a7d9936aa234b01228c"
   },
   {
     "doc_key": "rule:src/lib/ical-blocks.server.ts:0",
