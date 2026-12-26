@@ -13,7 +13,8 @@
  * Sem logo do Airbnb ou ícone de canal ao lado do nome do hóspede (25/11/2026). Tema do app (sem tema fixo).
  */
 import type { ChatStatusLabel } from "@/lib/handoff-chat-status";
-import { relativeDayWord } from "@/lib/relative-day";
+import { dayIsoOf } from "@/lib/relative-day";
+import { conversationDayLabel } from "./day-label";
 import {
   CopyCode,
   StayGuestLine,
@@ -107,7 +108,6 @@ import { AudioRecorderButton, type RecordedAudio } from "@/components/handoff/Au
 import { COMPOSER_INPUT } from "@/components/chat/composer-styles";
 import { AttachmentBubble, type AttachmentInfo } from "@/components/handoff/AttachmentBubble";
 import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { useMyPermissions } from "@/hooks/useMyPermissions";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { AtdWindow, BTN_BRAND, BTN_SOFT, WinRow, WinSearch } from "./atd-window";
@@ -192,16 +192,6 @@ function DeliveryTicks({ status }: { status: string | null | undefined }) {
       </span>
     );
   return null;
-}
-
-/** Rótulo do dia na conversa ("HOJE", "20 DE NOVEMBRO"): palavra relativa quando couber. */
-function dayLabel(iso: string): string {
-  const day = iso.slice(0, 10);
-  const word = relativeDayWord(day);
-  if (word) return word;
-  const d = new Date(iso);
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  return format(d, sameYear ? "d 'de' MMMM" : "d 'de' MMMM 'de' yyyy", { locale: ptBR });
 }
 
 function SectionLabel({ text }: { text: string }) {
@@ -956,8 +946,9 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
       {timeline.map((m) => {
         const isGuest = m.sender_type === "guest";
         const isNote = !!m.is_internal_note;
-        const day = String(m.created_at).slice(0, 10);
-        const label = day !== lastDay ? dayLabel(String(m.created_at)) : null;
+        // dia civil em São Paulo (não o dia UTC): mensagem depois das 21h de Brasília continua no dia de hoje
+        const day = dayIsoOf(String(m.created_at)) ?? String(m.created_at).slice(0, 10);
+        const label = day !== lastDay ? conversationDayLabel(String(m.created_at)) : null;
         lastDay = day;
         const detected = isGuest && m.content ? detectLanguage(m.content) : null;
         const canTranslate = Boolean(detected && detected !== myLang);
@@ -1451,7 +1442,7 @@ export function ConversationView({ conversationId, compact, myUserId, stay, owne
                   <span className="font-semibold text-foreground/80">{who}</span>
                   <span className="flex items-center gap-2">
                     <span className="tabular-nums">
-                      <RelDay iso={String(n.created_at).slice(0, 10)} toneClass="text-foreground/80" /> · {format(new Date(n.created_at), "HH:mm")}
+                      <RelDay iso={dayIsoOf(String(n.created_at)) ?? String(n.created_at).slice(0, 10)} toneClass="text-foreground/80" /> · {format(new Date(n.created_at), "HH:mm")}
                     </span>
                     <MessageOriginTag origin="note" />
                   </span>
