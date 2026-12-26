@@ -63,6 +63,11 @@ export interface LlmToolCall {
   id: string;
   name: string;
   arguments: string;
+  /**
+   * Metadado opaco do fornecedor (no Gemini, a assinatura do raciocínio). Volta igual, e só para o MESMO modelo que o
+   * escreveu; nunca é lido, registrado nem mostrado.
+   */
+  extra?: { model: string; content: Record<string, unknown> };
 }
 
 /** `auto` = o modelo decide; `none` = proibido chamar (força a resposta final). */
@@ -145,7 +150,7 @@ export const LIMITS = {
   minTimeoutMs: 1_000,
   maxMessages: 60,
   maxTotalChars: 200_000,
-  maxOutputTokens: 4_096,
+  maxOutputTokens: 8_192,
   maxTraceIdLength: 80,
   /** Imagens por requisição (somadas todas as mensagens). */
   maxImageParts: 3,
@@ -197,6 +202,16 @@ export interface LlmTelemetry {
   /** Id de requisição devolvido pelo provedor, se houver. */
   providerRequestId: string | null;
   traceId: string | null;
+  /** O modelo pedido não respondeu e outro assumiu nesta chamada. `model` é sempre o que respondeu de fato. */
+  fallback?: ModelFallback;
+}
+
+/** Queda de um modelo para outro: só identificadores e códigos. `httpStatus` nulo = circuito aberto, rede ou prazo. */
+export interface ModelFallback {
+  from: string;
+  to: string;
+  code: LlmErrorCode | "breaker_open";
+  httpStatus: number | null;
 }
 
 export interface LlmSuccess {

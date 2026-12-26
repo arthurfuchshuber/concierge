@@ -23,6 +23,7 @@ import type { FetchLike } from "@/lib/ai-core/providers/types";
 import { serializeAgentToolResult } from "@/lib/ai-core/tool-result";
 import { runToolAgent, ToolAgentProviderError } from "@/lib/ai-core/tool-agent";
 import type { ReserveSwitch } from "@/lib/ai-core/reserve";
+import { usablePrimary } from "@/lib/ai-core/router/primary";
 import { sharedBreaker, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
 import {
   initialRoute,
@@ -408,6 +409,8 @@ export type AgentRun = {
 export interface AgentRouterInput {
   /** Categoria de origem (`categoryOf` em `assistant/reasoning.ts`). */
   category: string;
+  /** Modelo principal do turno (`router/primary.ts`); ausente = Gemini 3.8 Flash. */
+  primaryModel?: string;
   /** Sinal FORTE de entrada (B2.1). */
   strong: boolean;
   contextTokens: number;
@@ -1038,9 +1041,9 @@ async function runAgentCore(params: AgentParams): Promise<AgentRun> {
   const r = params.router;
   let routed: { initial: AgentRouteResult["initial"]; reserve: string | null; escalation: string | null } | null = null;
   if (r) {
-    const primarySpec = catalogSpec(ROUTER_PRIMARY_MODEL)!;
     const escSpec = catalogSpec(ROUTER_ESCALATION_MODEL)!;
     const breaker = r.breaker ?? sharedBreaker;
+    const primarySpec = usablePrimary(r.primaryModel ?? ROUTER_PRIMARY_MODEL, (k) => breaker.canUse(k));
     const init = initialRoute({
       strong: r.strong,
       primary: primarySpec,

@@ -15,6 +15,7 @@ import { turnModelId } from "./contracts";
 export const BEHAVIOR_KEYS = [
   "GUEST_AI_MODEL",
   "GUEST_AI_MODEL_TIERING",
+  "GUEST_AI_PRIMARY_MODEL",
   "GUEST_AI_ROUTER",
   "GUEST_AI_UNIT_REFS_V7",
   "GUEST_AI_STAY_CLAIMS",

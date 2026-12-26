@@ -117,7 +117,7 @@ export interface HandoffCheck {
   budgetMs: number | null;
   /** Chamadas ao modelo que ainda cabem no turno depois desta. */
   stepsLeft: number;
-  canUse: (vendor: ModelSpec["vendor"]) => boolean;
+  canUse: (target: ModelSpec) => boolean;
 }
 
 /**
@@ -140,7 +140,7 @@ export class HandoffLedger {
   refusal(c: HandoffCheck): HandoffRefusal | null {
     if (!this.open()) return "ja_usada";
     if (c.stepsLeft < 1) return "sem_passos";
-    if (!c.canUse(c.target.vendor)) return "fornecedor_indisponivel";
+    if (!c.canUse(c.target)) return "fornecedor_indisponivel";
     if (c.budgetMs === null || c.budgetMs < HANDOFF_MIN_MS[c.target.vendor]) return "sem_tempo";
     return null;
   }

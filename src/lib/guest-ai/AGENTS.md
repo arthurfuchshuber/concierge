@@ -841,3 +841,24 @@ Testes: `src/lib/__tests__/m7549-humano-vencido.test.ts`; mutantes no mesmo arqu
 - A fala da equipe no Airbnb grava `assigned` sem responsável por 10 minutos. O estado só mudava se o hóspede escrevesse: sem isso, a conversa ficava em "Humano" para sempre.
 - `releaseExpiredTakeovers` roda no cron da varredura pós-pausa: pausa vencida, sem responsável, última fala visível que não é do hóspede, sem decisão pendente. Com ocorrência aberta, só se a equipe falou depois de ela abrir. Não envia mensagem, não chama modelo e não fecha a ocorrência.
 - `needs_human` (transferência da IA) e conversa assumida no painel não passam por aqui.
+
+## O problema é da IA até ficar constatado que a conversa não resolve (M7.5.50, etapa 1, 26/12/2026, titular)
+Testes: `src/lib/guest-ai-incidents/__tests__/m7550-problema-e-da-ia.test.ts`; mutantes em `tools/m7550-mutantes.mjs`.
+- Antes, qualquer reclamação abria ocorrência na primeira fala e punha a conversa em "Humano" com urgência alta, mesmo a normal.
+- O leitor declara `needsPerson` ao abrir. `not_yet` (ainda cabe orientação): nada abre, ninguém é avisado, a próxima fala é lida de novo. `proven` (a conversa mostra que falta uma pessoa) e `risk` abrem. Ausente ou inválido abre: defeito técnico não esconde problema.
+- `proven` NÃO é "o hóspede relatou um problema". É o próprio relato mostrando que falta ação humana, a orientação seguida sem efeito, a mesma orientação repetida ou a informação pedida que não veio. NÃO criar lista de temas nem contagem de falas: o mesmo relato pode ser um ou outro.
+- Urgência: grave = alta; normal = normal. A abertura usa `alertTeam`, o mesmo caminho da transferência: um alerta por problema aberto, urgência nunca rebaixada, conversa assumida intocada.
+- `risk` é sempre grave, já no parser.
+- Fala nova do hóspede durante a leitura: UMA releitura da conversa atualizada, sem recursão. `none`, resolvido ou `not_yet` não abre; se a releitura falha, vale o que estava constatado. `risk` abre já.
+- Antes de inserir, os chamados abertos são conferidos de novo: um que surgiu durante a leitura impede o segundo (a grave só para diante de outra grave). Sem trava no banco, resta a janela entre essa conferência e a gravação.
+- Problema antigo ainda sem chamado pode abrir numa fala neutra; o resolvido recente só volta se o hóspede reclamar de novo.
+- `not_yet` não desfaz a transferência pedida pela resposta nem o pedido do hóspede por uma pessoa. Se a resposta falhou, a releitura (M7.5.8) ignora `not_yet`. Faltando informação, quem pergunta à equipe é a própria resposta.
+- Medição: evento `guest_ai.incident_reading` (`needs_person`, `incident_severity`), sem texto. Muitos `not_yet` seguidos de `proven` na mesma conversa = a IA está segurando demais.
+
+## A IA dá baixa no que se resolveu sem gasto nem visita (M7.5.50, etapa 2, 26/12/2026, titular)
+Testes: `src/lib/guest-ai-incidents/__tests__/m7550-baixa.test.ts`; mutantes em `tools/m7550b-mutantes.mjs`.
+- Ao encerrar pela fala do hóspede, o leitor aponta a fala que prova (`proof`, código `m1`, `m2`... do prompt), `teamAction` (`none` só orientação, `done` a equipe já fez, `pending` ainda falta gasto, reparo, cobrança ou visita), `safetyRisk` e `queueReasonSettled`. O código confere: a prova existe, é do hóspede e veio depois do chamado. Campo ausente ou inválido vale pelo lado que NÃO fecha.
+- Normal fecha com `none` ou `done`. Grave só com `none` e sem ninguém no comando (posse ilegível = não fecha). Risco à segurança nunca fecha pela IA. A palavra da equipe fecha como antes.
+- Sair de "Humano" é OUTRA decisão (`queue-release.server.ts`), depois da baixa: motivo da fila inteiro resolvido, nenhuma outra ocorrência, decisão ou problema com a equipe, tudo legível, nenhuma fala nova do hóspede nem da equipe depois da última lida, e a linha da fila igual à que foi lida. Pedido de alteração do Airbnb nunca sai. Não cabendo, a conversa fica e a baixa vale.
+- Fala do hóspede que chega entre a conferência e a gravação: a baixa é relida logo depois de gravada e desfeita (`undoResolved`, só a própria, pelo `resolved_at`), antes de tocar na fila. Não deu para desfazer = evento `critical` com `undo_failed`, fila intacta. Queda do processo entre as duas gravações é risco residual aceito.
+- Registro: evento `guest_ai.incident_closed_by_ai` (id da fala, `team_action`, `left_queue`), sem texto. A reabertura limpa a linha do chamado; o evento fica.

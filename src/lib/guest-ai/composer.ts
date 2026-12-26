@@ -521,7 +521,11 @@ function buildContextData(
     facts.push(
       { id: "ctx:reserva_status", valor: g.stay.status, origem: "reserva" },
       // mensagem escrita no ato da reserva (17/11/2026, caso Simone): minutos desde a gravação, só nas primeiras 3 h
-      ...(typeof g.stay.bookedMinutesAgo === "number" ? [{ id: "ctx:reserva_feita_ha_minutos", valor: g.stay.bookedMinutesAgo, origem: "reserva" }] : []),
+      ...(typeof g.stay.bookedMinutesAgo === "number" ? [
+            { id: "ctx:reserva_feita_ha_minutos", valor: g.stay.bookedMinutesAgo, origem: "reserva" },
+            // M7.5.52: a resposta a uma pergunta feita no ato da reserva não recomeça pela confirmação
+            { id: "ctx:confirmacao_ja_enviada", valor: "a plataforma já confirmou a reserva ao hóspede; responda só ao que ele perguntou ou pediu, sem repetir confirmação, datas ou boas-vindas", origem: "reserva" },
+          ] : []),
       { id: "ctx:checkin_oficial", valor: g.stay.checkInAt, origem: "reserva_e_cadastro" },
       { id: "ctx:checkout_oficial", valor: g.stay.checkOutAt, origem: "reserva_e_cadastro" },
       {

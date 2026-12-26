@@ -34,7 +34,8 @@ import {
 } from "@/lib/assistant/budget";
 import { assistantAgentEngine, assistantElasticEnabled, assistantRouterEnabled } from "@/lib/assistant/ai-core-flag";
 import { ELASTIC_EFFORT, ELASTIC_POLICY_VERSION } from "@/lib/ai-core/elasticity";
-import { ROUTER_POLICY_VERSION, ROUTER_PRIMARY_MODEL } from "@/lib/ai-core/router/policy";
+import { ROUTER_POLICY_VERSION } from "@/lib/ai-core/router/policy";
+import { primaryModelId } from "@/lib/ai-core/router/primary";
 import { estimateContextTokens, operationalStrong } from "@/lib/ai-core/router/signals";
 import { levelForEffort } from "@/lib/ai-core/router/select";
 import { categoryOf, looksLikeAction, maxStepsFor, reasoningFor } from "@/lib/assistant/reasoning";
@@ -526,7 +527,9 @@ export async function runAssistantTurn(params: {
           const pastText = past.map((m) => (typeof m.content === "string" ? m.content : "")).join("\n");
           const initialContext = [data.message, pastText, agentInstructions].join("\n");
           const contextTokens = estimateContextTokens(initialContext.length, data.imageDataUrl ? 1 : 0);
+          const primaryModel = primaryModelId("assistant");
           return {
+            primaryModel,
             category,
             strong: category === "modelo_decide" ? false : operationalStrong(category, contextTokens),
             ...(elastic ? { modelDecides: true } : {}),
@@ -537,7 +540,7 @@ export async function runAssistantTurn(params: {
                 trace.route = {
                   v: elastic ? ELASTIC_POLICY_VERSION : ROUTER_POLICY_VERSION,
                   correlationId: trace.questionId,
-                  primary: ROUTER_PRIMARY_MODEL,
+                  primary: primaryModel,
                   initial: { model: e.model, level: String(levelForEffort(effort)), category, reason: e.reason },
                   decisions: [],
                   breaker: [],

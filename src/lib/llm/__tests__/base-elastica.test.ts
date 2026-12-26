@@ -16,6 +16,7 @@ import { AiCostLedgerError } from "@/lib/ai-cost/metered-fetch.server";
 
 const ASTRA = "openai/gpt-6-astra";
 const FLASH = "google/gemini-3.8-flash";
+const HELIUM = "google/gemini-helium";
 
 type Call = { name: string; args?: Record<string, unknown> };
 type Step =
@@ -102,6 +103,7 @@ async function run(
     breaker?: CircuitBreaker;
     maxSteps?: number;
     modelDecides?: boolean;
+    primaryModel?: string;
     message?: string;
   } = {},
 ) {
@@ -153,6 +155,7 @@ async function run(
       contextTokens: 200_000,
       initialContext: "pergunta",
       modelDecides: opts.modelDecides ?? true,
+      ...(opts.primaryModel ? { primaryModel: opts.primaryModel } : {}),
       breaker: opts.breaker ?? new CircuitBreaker({ onEvent: () => {} }),
     },
   });
@@ -434,5 +437,40 @@ describe("contrato da passagem", () => {
     const base = { target: catalogSpec(ASTRA)!, stepsLeft: 3, canUse: () => true };
     expect(l.refusal({ ...base, budgetMs: null })).toBe("sem_tempo");
     expect(l.refusal({ ...base, budgetMs: 45_000 })).toBeNull();
+  });
+});
+
+describe("com o Helium como principal", () => {
+  it("o Helium passa ao Astra, o Astra devolve e o Helium conclui", async () => {
+    const { r, moves } = await run([use({ name: "agenda" }), pass(), pass(), say("pronto")], { primaryModel: HELIUM });
+    expect(r.text).toBe("pronto");
+    expect(models()).toEqual([HELIUM, HELIUM, ASTRA, HELIUM]);
+    expect(moves.map((m) => m[0])).toEqual(["handoff", "handback"]);
+  });
+
+  it("recusado na volta, segue no 3.8 sem repetir a consulta nem voltar ao Astra", async () => {
+    const { r, log, moves } = await run(
+      [use({ name: "agenda" }), pass(), pass(), { kind: "status", status: 400 }, say("pronto")],
+      { primaryModel: HELIUM },
+    );
+    expect(r.text).toBe("pronto");
+    expect(models()).toEqual([HELIUM, HELIUM, ASTRA, HELIUM, FLASH]);
+    expect(log).toEqual(["agenda"]);
+    expect(moves.at(-1)).toEqual(["reserve", "modelo_recusado:400"]);
+  });
+
+  it("recusado no começo, o 3.8 vira o principal e a passagem continua valendo", async () => {
+    const { r } = await run([{ kind: "status", status: 404 }, pass(), pass(), say("pronto")], { primaryModel: HELIUM });
+    expect(r.text).toBe("pronto");
+    expect(models()).toEqual([HELIUM, FLASH, ASTRA, FLASH]);
+  });
+
+  it("o circuito aberto do 3.8 não impede a volta ao Helium", async () => {
+    const breaker = new CircuitBreaker({ onEvent: () => {} });
+    for (let i = 0; i < 10; i += 1) breaker.acquire("google")?.settle("fail");
+    expect(breaker.canUse("google")).toBe(false);
+    const { r } = await run([pass(), pass(), say("pronto")], { primaryModel: HELIUM, breaker });
+    expect(r.text).toBe("pronto");
+    expect(models()).toEqual([HELIUM, ASTRA, HELIUM]);
   });
 });

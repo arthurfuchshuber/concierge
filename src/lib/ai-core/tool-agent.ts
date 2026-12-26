@@ -13,7 +13,7 @@
  * chama (o provedor recebe um `fetch` medido).
  */
 import type { LlmMessage, LlmToolCall, LlmToolSpec } from "./contracts";
-import type { ModelSpec } from "./catalog";
+import { breakerKey, catalogSpec, familyFallbackModel, MODEL_REFUSED, type ModelSpec } from "./catalog";
 import type { ClassifiedError } from "./errors";
 import type { AgentLlmProvider, AgentProviderRequest, RawUsage } from "./providers/types";
 import { levelFromLegacyEffort, providerEffort } from "./levels";
@@ -192,7 +192,7 @@ export function effortFor(target: ModelSpec, primary: ModelSpec, effort: Effort)
 }
 
 export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRun> {
-  const primary = params.spec;
+  let primary = params.spec;
   let active = primary;
   const reserveSwitches: ReserveSwitch[] = [];
   const router = params.router;
@@ -205,7 +205,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
   const other = (): ModelSpec => (active.id === primary.id ? peer! : primary);
   /** Modelo que passou o caso e ainda não foi confirmado pela primeira chamada de quem recebeu. */
   let handedFrom: ModelSpec | null = null;
-  const canUse = (vendor: ModelSpec["vendor"]) => !router?.breaker || router.breaker.canUse(vendor);
+  const canUse = (target: ModelSpec) => !router?.breaker || router.breaker.canUse(breakerKey(target));
   const decide = (d: RouteDecision) => {
     decisions.push(d);
     try {
@@ -243,7 +243,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     const r = handoffs ? other() : escalated ? primary : params.reserve;
     if (!r || r.id === active.id || !r.supportsTools) return false;
     if (!handoffs && !escalated && active !== primary) return false;
-    if (!canUse(r.vendor)) return false;
+    if (!canUse(r)) return false;
     const sw: ReserveSwitch = { from: active.id, to: r.id, reason, step };
     if (router) decide({ step, from: active.id, to: r.id, kind: "reserve", reasonCodes: [reason], score: 0 });
     active = r;
@@ -321,7 +321,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
       // C.2 · B5: o circuito do fornecedor libera (ou não) esta chamada; a vaga de prova é tomada aqui, de forma síncrona
       let permit: BreakerPermit | null = null;
       if (router?.breaker) {
-        permit = router.breaker.acquire(target.vendor);
+        permit = router.breaker.acquire(breakerKey(target));
         if (!permit) {
           if (switchToReserve("breaker_open", step)) continue;
           if (router) decide({ step, from: target.id, to: target.id, kind: "breaker", reasonCodes: [`breaker_open:${target.vendor}`], score: 0 });
@@ -357,6 +357,16 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
       permit?.settle(outcome.kind === "ok" ? "ok" : verdictFor(outcome.error.code, isTimedOut?.() ?? false));
       if (outcome.kind === "error") {
         if (outcome.usage) params.onUsage?.(outcome.usage, target.id);
+        // O provedor recusou o próprio modelo: nada foi gerado. A MESMA chamada segue no irmão, que vira o principal do
+        // turno; nenhuma ferramenta roda de novo e a recusa fica no rastro.
+        const twinId = MODEL_REFUSED.has(outcome.error.code) ? familyFallbackModel(target.id) : null;
+        const twin = twinId ? catalogSpec(twinId) : null;
+        if (twin && !callSignal.aborted) {
+          decide({ step, from: target.id, to: twin.id, kind: "reserve", reasonCodes: [`modelo_recusado:${outcome.error.httpStatus ?? outcome.error.code}`], score: 0 });
+          active = twin;
+          if (primary === target) primary = twin;
+          continue;
+        }
         const reason = reserveReasonFor(outcome.error.code);
         if (reason) tracker?.recordRecoverableFailure();
         if (reason && !streamed && !callSignal.aborted && !params.blockReserve?.() && switchToReserve(reason, step)) continue;
@@ -487,7 +497,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     // AJ-03: escalar exige orçamento CONHECIDO de 25 s ou mais; sem relógio (sem orquestração) nunca escala
     const budget = orch ? orch.budget.callTimeoutMs() : null;
     if (budget === null || budget < ESCALATE_MIN_MS) return false;
-    if (!canUse(esc.vendor)) {
+    if (!canUse(esc)) {
       if (!breakerNoted) {
         breakerNoted = true;
         decide({ step, from: active.id, to: active.id, kind: "breaker", reasonCodes: [`breaker_open:${esc.vendor}`, ...s.reasonCodes], score: s.score });
