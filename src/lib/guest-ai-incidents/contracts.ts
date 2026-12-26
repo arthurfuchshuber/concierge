@@ -89,7 +89,7 @@ export interface ClosureEvidence {
 }
 
 /**
- * M7.5.73 (26/12/2026, titular): a IA tenta resolver antes de registrar. `conducting` = ela segue no assunto (ou uma pessoa
+ * M7.5.74 (26/12/2026, titular): a IA tenta resolver antes de registrar. `conducting` = ela segue no assunto (ou uma pessoa
  * já atende, ou outra mensagem responde): nada é registrado. `transferred` = ela passou o problema à equipe. `failed` = não
  * houve resposta.
  */
