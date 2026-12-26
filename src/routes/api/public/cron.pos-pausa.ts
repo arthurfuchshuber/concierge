@@ -11,6 +11,9 @@ async function handle(request: Request): Promise<Response> {
   if (!verifyCronSecret(request)) return unauthorizedCronResponse();
   const { runPostPauseSweep, releaseExpiredTakeovers } = await import("@/lib/post-pause-sweep.server");
   const sweep = await runPostPauseSweep();
+  // M7.5.68: turno que o servidor encerrou no meio (ou que nem começou) ganha uma nova vez; na segunda, a equipe é avisada
+  const { runDeadTurnResume } = await import("@/lib/dead-turn-resume.server");
+  const deadTurns = await runDeadTurnResume();
   // M7.5.49: conversa em "Humano" que ninguém está atendendo volta à IA (sem mensagem e sem modelo)
   const takeovers = await releaseExpiredTakeovers();
   // M7.1-CREDS-04 (desligada por padrão): conversas à espera de uma credencial que voltou ao cadastro
@@ -18,7 +21,7 @@ async function handle(request: Request): Promise<Response> {
   // M7.5.58: fala da equipe sobre entrada ou saída que a IA não conseguiu ler na hora
   const { runHostMilestoneRereads } = await import("@/lib/host-milestone/unread.server");
   const hostMilestones = await runHostMilestoneRereads();
-  return Response.json({ ...sweep, takeovers, hostMilestones, credentialResume: await runCredentialResume() });
+  return Response.json({ ...sweep, deadTurns, takeovers, hostMilestones, credentialResume: await runCredentialResume() });
 }
 
 export const Route = createFileRoute("/api/public/cron/pos-pausa")({

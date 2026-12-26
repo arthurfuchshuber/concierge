@@ -6,7 +6,7 @@
  * poucos minutos, a IA volta nessas mensagens, lendo a conversa inteira (inclusive o que a equipe disse na pausa).
  *
  * Quando uma conversa é elegível (tudo precisa valer; `planPostPauseSweep` é PURA):
- *  - a ÚLTIMA mensagem da conversa é do hóspede (ninguém, humano ou IA, falou depois dela);
+ *  - a ÚLTIMA fala da conversa é do hóspede (ninguém, humano ou IA, falou depois; mensagem automática não conta);
  *  - antes dela houve fala HUMANA, e a mensagem chegou DENTRO da janela de pausa dessa fala (humano + 10 min);
  *  - a janela já venceu há pelo menos `graceMs` e no máximo `maxAgeMs` (não responde conversa velha);
  *  - ainda não houve turno da IA depois da pausa (nenhuma geração criada depois do fim da janela).
@@ -65,14 +65,14 @@ export interface SweepPlan {
   pauseEndsAt: string;
 }
 
-const ms = (v: string | null | undefined): number | null => {
+export const ms = (v: string | null | undefined): number | null => {
   if (!v) return null;
   const t = Date.parse(v);
   return Number.isFinite(t) ? t : null;
 };
 
 export const isGuest = (m: SweepMessage) => m.role === "user" && m.sender_type === "guest";
-const isHuman = (m: SweepMessage) => m.sender_type === "human" && m.role === "assistant";
+export const isHuman = (m: SweepMessage) => m.sender_type === "human" && m.role === "assistant";
 
 /** Mensagens visíveis em ordem (nota interna fora); empate de horário resolvido pelo id. */
 export function visibleInOrder(messages: readonly SweepMessage[]): Array<{ m: SweepMessage; t: number }> {
@@ -81,6 +81,13 @@ export function visibleInOrder(messages: readonly SweepMessage[]): Array<{ m: Sw
     .map((m) => ({ m, t: ms(m.created_at) }))
     .filter((r): r is { m: SweepMessage; t: number } => r.t !== null)
     .sort((a, b) => a.t - b.t || (a.m.id < b.m.id ? -1 : 1));
+}
+
+/** Última FALA da conversa. Mensagem automática (boas-vindas, lembrete) não responde ninguém e não conta (M7.5.68). */
+export function lastSpeech(messages: readonly SweepMessage[]): { m: SweepMessage; t: number } | undefined {
+  return visibleInOrder(messages)
+    .filter((r) => r.m.sender_type !== "system")
+    .at(-1);
 }
 
 /** Geração já gravada para a mensagem-gatilho. */
@@ -129,7 +136,7 @@ export function planReleaseResume(
   nowMs: number,
   maxAgeMs: number = RELEASE_RESUME_MAX_AGE_MS,
 ): { triggerId: string; triggerCreatedAt: string } | null {
-  const last = visibleInOrder(messages).at(-1);
+  const last = lastSpeech(messages);
   if (!last || !isGuest(last.m)) return null;
   if (nowMs - last.t > maxAgeMs) return null;
   if (generations(last.m.id).some((g) => g.state === "generating" || decidedNotToWrite(g))) return null;
@@ -148,9 +155,8 @@ export function planPostPauseSweep(
 ): SweepPlan | null {
   if (!cfg.enabled) return null;
   const rows = visibleInOrder(messages);
-  if (!rows.length) return null;
-  const last = rows[rows.length - 1]!;
-  if (!isGuest(last.m)) return null; // alguém (humano, IA ou sistema) já falou depois do hóspede
+  const last = lastSpeech(messages);
+  if (!last || !isGuest(last.m)) return null; // alguém (humano ou IA) já falou depois do hóspede
   const humans = rows.filter((r) => isHuman(r.m));
   if (!humans.length) return null;
   const lastHuman = humans[humans.length - 1]!;
@@ -197,6 +203,24 @@ export interface ResumableConversation {
   paused_until: string | null;
 }
 
+export const RESUMABLE_COLS = "id, property_id, status, assigned_to, guest_name, guest_session_id, ai_paused, paused_until";
+
+/**
+ * A conversa como está AGORA, ou `null` se ela deixou de ser retomável: outra pessoa a assumiu, ela saiu do estado em que
+ * foi escolhida (só a volta para a IA é aceita) ou a leitura falhou.
+ */
+export async function rereadConversation(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  db: any,
+  listed: ResumableConversation,
+): Promise<ResumableConversation | null> {
+  const { data, error } = await db.from("property_chat_conversations").select(RESUMABLE_COLS).eq("id", listed.id).maybeSingle();
+  if (error || !data) return null;
+  const c = data as ResumableConversation;
+  if (c.status !== "ai" && (c.status !== listed.status || c.assigned_to)) return null;
+  return c;
+}
+
 /**
  * Retoma UMA conversa pela mensagem indicada (varredura, só Airbnb; devolução pelo botão, Airbnb e chat do guia). Relê
  * a pausa e se a IA atende naquele canal (chave do anúncio; ou guia publicado e plano com chat), descarta a geração não
@@ -207,11 +231,14 @@ export interface ResumableConversation {
 export async function resumeConversation(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: any,
-  c: ResumableConversation,
+  listed: ResumableConversation,
   plan: { triggerId: string; triggerCreatedAt: string; discardBefore: string; credentialResumeOf?: string },
   deps: SweepDeps,
   claim?: () => Promise<boolean>,
 ): Promise<boolean> {
+  // M7.5.68: a varredura leu a conversa há segundos ou mais; a equipe pode ter falado, assumido ou encerrado desde então
+  const c = await rereadConversation(db, listed);
+  if (!c) return false;
   // pausa ainda vigente por outra via (coluna) ⇒ não é hora
   const { resolvePause, shouldReleaseHostTakeover } = await import("@/lib/chat/pause");
   const paused = await resolvePause(db, c.id, c as never);
@@ -225,7 +252,16 @@ export async function resumeConversation(
   const aiOn = ((listing ?? []) as Array<{ airbnb_ai_enabled: boolean | null }>).some((l) => l.airbnb_ai_enabled === true);
   if (!prop || (!aiOn && !onGuide)) return false;
   if (shouldReleaseHostTakeover(c as never, paused)) {
-    await db.from("property_chat_conversations").update({ status: "ai" }).eq("id", c.id).eq("status", "assigned").is("assigned_to", null);
+    const { data: released, error } = await db
+      .from("property_chat_conversations")
+      .update({ status: "ai" })
+      .eq("id", c.id)
+      .eq("status", "assigned")
+      .is("assigned_to", null)
+      .eq("ai_paused", false)
+      .select("id");
+    // a equipe voltou entre a leitura e a gravação ⇒ a conversa é dela
+    if (error || !Array.isArray(released) || released.length === 0) return false;
   }
   const threadId = (c.guest_session_id ?? "").replace(/^airbnb:/, "");
   if (!threadId) return false;
@@ -299,7 +335,7 @@ export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResu
     const since = new Date(nowMs - cfg.maxAgeMs - 2 * HUMAN_PAUSE_WINDOW_MS).toISOString();
     const { data: convs } = await db
       .from("property_chat_conversations")
-      .select("id, property_id, status, assigned_to, guest_name, guest_session_id, ai_paused, paused_until")
+      .select(RESUMABLE_COLS)
       .like("guest_session_id", "airbnb:%")
       .in("status", ["ai", "assigned"])
       .gte("last_message_at", since)
@@ -479,7 +515,7 @@ async function tryResume(conversationId: string, deps: SweepDeps, mayWait: boole
   const nowMs = (deps.now ?? Date.now)();
   const { data: conv, error: convErr } = await db
     .from("property_chat_conversations")
-    .select("id, property_id, status, assigned_to, guest_name, guest_session_id, ai_paused, paused_until")
+    .select(RESUMABLE_COLS)
     .eq("id", conversationId)
     .maybeSingle();
   if (convErr) throw new Error("conversation_read_failed");

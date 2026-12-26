@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T21:25:44.598Z";
+export const GENERATED_AT = "2026-12-26T21:38:53.222Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -535,6 +535,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb-accounts.server.ts",
     "audience": [],
     "content_hash": "e5ad545f040cc4039c9ec1ccb300a1d2"
+  },
+  {
+    "doc_key": "rule:aiWasOn",
+    "kind": "rule",
+    "title": "Regra — aiWasOn",
+    "content": "A IA já estava ligada quando a mensagem chegou? Mensagem anterior à ligação não é turno morto, e hora desconhecida\nconta como \"não\". Chave nunca tocada e IA já atuando no imóvel antes da mensagem ⇒ estava ligada.",
+    "source_path": "src/lib/dead-turn-resume.server.ts",
+    "audience": [],
+    "content_hash": "567dfa5223241cd7845aab23447dfd9c"
   },
   {
     "doc_key": "rule:alignAllFullModeListings",
@@ -5811,6 +5820,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e6ba5a6a9fee3da6c9354397c4d7d6f5"
   },
   {
+    "doc_key": "rule:NO_GENERATION_MIN_MS",
+    "kind": "rule",
+    "title": "Regra — NO_GENERATION_MIN_MS",
+    "content": "Sem geração, o disparo pode ainda estar na fila: até 180 s atrás do lote anterior (maior prazo de uma rotina), mais\n45 s de espera da reserva e 95 s de turno = 320 s. Não encurte sem ler a fila: turno na fila não é turno morto.",
+    "source_path": "src/lib/dead-turn-resume.server.ts",
+    "audience": [],
+    "content_hash": "8ff0fd31bd877de6c361481bca2c9de7"
+  },
+  {
     "doc_key": "rule:NO_SHOW_MESSAGE",
     "kind": "rule",
     "title": "Regra — NO_SHOW_MESSAGE",
@@ -6880,6 +6898,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/stay-dedup.ts",
     "audience": [],
     "content_hash": "dcef89b7294c865d8cce0742ed94a9c8"
+  },
+  {
+    "doc_key": "rule:planDeadTurn",
+    "kind": "rule",
+    "title": "Regra — planDeadTurn",
+    "content": "Decisão PURA sobre a última mensagem do hóspede. `resumedAt` = quando a nova vez foi reservada (`null` = ainda não).\n`sweepCovers` = o canal tem a varredura pós-pausa, dona das mensagens escritas durante a pausa.",
+    "source_path": "src/lib/dead-turn-resume.server.ts",
+    "audience": [],
+    "content_hash": "d67f7c71157112f44ef20c6f3843f6c5"
   },
   {
     "doc_key": "rule:PlanKey",
@@ -11481,7 +11508,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "015ac335c5a65d46974274f74f998d2e"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:35797",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:35820",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "TURNO EM REQUISIÇÃO PRÓPRIA (17/11/2026, decisão do titular: mais tempo, raciocínio sem limite). O webhook é\nencerrado pela plataforma em ~30 s; o turno passa a rodar em `/api/public/ia/turno`, disparado pelo banco\n(`dispatch_guest_ai_turn`, pg_net com espera de 150 s), com os prazos de `LONG_TURN`. Se o disparo falhar, roda\naqui mesmo com os prazos curtos de antes (nunca perder a resposta). `GUEST_AI_TURN_DISPATCH=off` desliga.",
@@ -11704,6 +11731,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/dashboard.functions.ts",
     "audience": [],
     "content_hash": "edc55a43f4b31fbebe1f8cc20b92ca0d"
+  },
+  {
+    "doc_key": "rule:src/lib/dead-turn-resume.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em dead-turn-resume.server.ts",
+    "content": "TURNO MORTO SEM DONO (M7.5.68, 26/12/2026). O servidor pode encerrar um atendimento no meio (limite de recursos) ou o\ndisparo pode se perder: nada é enviado, nenhum erro é tratado e a mensagem do hóspede fica sem resposta. Aqui a IA\nganha UMA nova vez sobre a mesma mensagem, pelo caminho de sempre. Se essa também morrer, a equipe é avisada.\n\nSilêncio, recusa, bloqueio e orçamento gravam desfecho próprio e não são turno morto. Sem linha de geração não dá para\nsaber por que nada foi gravado: a nova vez refaz o turno inteiro, e quem decide calar é a IA.",
+    "source_path": "src/lib/dead-turn-resume.server.ts",
+    "audience": [],
+    "content_hash": "1ae604bba1368079f26ea2e643179932"
   },
   {
     "doc_key": "rule:src/lib/delivery-failure.server.ts:0",
@@ -13389,7 +13425,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11736",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11919",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -13398,7 +13434,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12567",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12750",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -13407,7 +13443,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12873",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13056",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -13416,7 +13452,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13162",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13345",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
@@ -13425,7 +13461,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13535",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13718",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -14643,10 +14679,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/post-pause-sweep.server.ts:0",
     "kind": "rule",
     "title": "Regra em post-pause-sweep.server.ts",
-    "content": "VARREDURA PÓS-PAUSA (16/11/2026, titular: \"assim que a pausa acabar a IA já assume a conversa\").\n\nProblema: o hóspede escreve enquanto a pausa humana (10 min) está vigente. O webhook só registra e avisa a equipe;\npassada a pausa nada reabria o turno, e a mensagem ficava sem resposta até o hóspede escrever de novo. Aqui, a cada\npoucos minutos, a IA volta nessas mensagens, lendo a conversa inteira (inclusive o que a equipe disse na pausa).\n\nQuando uma conversa é elegível (tudo precisa valer; `planPostPauseSweep` é PURA):\n - a ÚLTIMA mensagem da conversa é do hóspede (ninguém, humano ou IA, falou depois dela);\n - antes dela houve fala HUMANA, e a mensagem chegou DENTRO da janela de pausa dessa fala (humano + 10 min);\n - a janela já venceu há pelo menos `graceMs` e no máximo `maxAgeMs` (não responde conversa velha);\n - ainda não houve turno da IA depois da pausa (nenhuma geração criada depois do fim da janela).\nTudo o mais (posse humana, chamado aberto, decisão pendente, barreira pré-envio, tetos de custo, chave\n`GUEST_AI_AUTONOMOUS`, anúncio com a IA ligada) é decidido pelo MESMO turno do webhook (`runAirbnbAiTurn`).\n\nA sugestão que o IA gerou DURANTE a pausa (não enviada, para a equipe) é descartada antes: o banco só aceita\numa geração por mensagem, e a nova precisa ler o contexto atual. Nunca lança; nunca fala sem passar pela barreira.\nDesligável com GUEST_AI_POST_PAUSE_SWEEP=off.\n\nDEVOLUÇÃO PELO BOTÃO (M7.5.23, 24/12/2026, titular: ao devolver, a IA continua o que estiver pendente).\n`resumeAfterRelease` usa a MESMA retomada na hora do clique, sem esperar os 10 minutos.…",
+    "content": "VARREDURA PÓS-PAUSA (16/11/2026, titular: \"assim que a pausa acabar a IA já assume a conversa\").\n\nProblema: o hóspede escreve enquanto a pausa humana (10 min) está vigente. O webhook só registra e avisa a equipe;\npassada a pausa nada reabria o turno, e a mensagem ficava sem resposta até o hóspede escrever de novo. Aqui, a cada\npoucos minutos, a IA volta nessas mensagens, lendo a conversa inteira (inclusive o que a equipe disse na pausa).\n\nQuando uma conversa é elegível (tudo precisa valer; `planPostPauseSweep` é PURA):\n - a ÚLTIMA fala da conversa é do hóspede (ninguém, humano ou IA, falou depois; mensagem automática não conta);\n - antes dela houve fala HUMANA, e a mensagem chegou DENTRO da janela de pausa dessa fala (humano + 10 min);\n - a janela já venceu há pelo menos `graceMs` e no máximo `maxAgeMs` (não responde conversa velha);\n - ainda não houve turno da IA depois da pausa (nenhuma geração criada depois do fim da janela).\nTudo o mais (posse humana, chamado aberto, decisão pendente, barreira pré-envio, tetos de custo, chave\n`GUEST_AI_AUTONOMOUS`, anúncio com a IA ligada) é decidido pelo MESMO turno do webhook (`runAirbnbAiTurn`).\n\nA sugestão que o IA gerou DURANTE a pausa (não enviada, para a equipe) é descartada antes: o banco só aceita\numa geração por mensagem, e a nova precisa ler o contexto atual. Nunca lança; nunca fala sem passar pela barreira.\nDesligável com GUEST_AI_POST_PAUSE_SWEEP=off.\n\nDEVOLUÇÃO PELO BOTÃO (M7.5.23, 24/12/2026, titular: ao devolver, a IA continua o que estiver pendente).…",
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
-    "content_hash": "50d126eaa75e3f87c16e158fdaf9159b"
+    "content_hash": "2acf3ff9dd2a5ada7a2fb027e33c8542"
   },
   {
     "doc_key": "rule:src/lib/property-credentials.functions.ts:424",
