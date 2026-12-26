@@ -33,7 +33,7 @@ describe("gentileza sem recitar regra", () => {
   it("os limites do titular continuam os mesmos", () => {
     const p = buildSystemPrompt("airbnb");
     for (const re of [
-      /Entrada antecipada: o horário da casa continua valendo; .*sem prometer nem negar/,
+      /Entrada antecipada: quem libera é a equipe.*sem prometer, negar, dar prazo nem garantir aviso/,
       /Saída tardia: não é possível estender, nem com cobrança/,
       /Credencial liberada não autoriza entrar antes do horário oficial/,
       /com outra entrada no dia da saída ou noite ocupada, diga com franqueza e delicadeza que não dá para ficar além do horário de saída/,

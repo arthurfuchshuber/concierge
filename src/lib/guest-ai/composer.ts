@@ -35,6 +35,7 @@
  * monta o contexto e retém o par de procedimento de chegada inseguro. Só o Orchestrator antigo mantém `NO_COMPOSER`
  * como padrão.
  */
+import { guestSituationFacts } from "@/lib/property-live-state";
 import { ARRIVAL_PROCEDURE_ROW, arrivalProcedurePairProblem } from "@/lib/arrival-procedure";
 import { catalogFact } from "@/lib/guest-ai/credential-catalog";
 import { guideSectionsFact } from "@/lib/guest-ai/guide-sections";
@@ -407,6 +408,20 @@ function buildContextData(
   if (g.careFacts) {
     facts.push({ id: "ctx:cuidado_da_casa", valor: { ultima_limpeza_dia: g.careFacts.lastCleaningDay, outra_reserva_confirmada_depois: g.careFacts.otherConfirmedReservationAfter }, origem: "backend" });
   }
+  // M7.5.54: a situação de agora, fato a fato, com o que cada registro não prova.
+  const situation = g.propertyLiveState ? guestSituationFacts(g.propertyLiveState) : [];
+  if (situation.length) {
+    facts.push({
+      id: "ctx:situacao_agora",
+      valor: situation.map((f) => ({
+        sobre: f.about,
+        registro: f.known,
+        ...(f.since ? { desde: f.since } : {}),
+        limite_do_registro: f.limits,
+      })),
+      origem: "operacao",
+    });
+  }
   // CONSULTA do Airbnb (15/11/2026): o hóspede já escolheu período e número de pessoas antes de escrever.
   if (g.inquiry) {
     const q = g.inquiry;
@@ -511,9 +526,6 @@ function buildContextData(
         id: "ctx:operacao_interna",
         valor: {
           uso: "somente_conhecimento_interno",
-          saida_anterior_no_dia_da_entrada: ops.previousCheckout
-            ? { hospede_anterior_saiu: ops.previousCheckout.guestLeft, limpeza_concluida_em: ops.previousCheckout.cleaningConcludedAt }
-            : null,
           registros_recentes_do_imovel: ops.recentRecords.map((x) => ({ em: x.at, tipo: x.category, texto: guarded(x.text, "operacao.registro") })),
         },
         origem: "operacao",
