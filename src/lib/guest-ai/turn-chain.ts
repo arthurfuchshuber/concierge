@@ -303,9 +303,9 @@ export interface ChainSecurityChecks {
   contextFit?: ContextFit | null;
   /** M7.5.20 (parte 2): noites acusadas que a declaração, conferida no calendário, explicou. Só datas. */
   stayCleared?: string[];
-  /** M7.5.35: marco retirado da decisão porque o registro dele não se sustentava; a resposta seguiu e nada foi baixado. */
   /** M7.5.40: intenção `formal_change_request` sem tipo de pedido retirada numa consulta sem reserva. */
   formalIntentDropped?: boolean;
+  /** M7.5.35: marco retirado da decisão porque o registro dele não se sustentava; a resposta seguiu e nada foi baixado. */
   milestoneDropped?: { kind: string; blocks: Array<ValidationBlock | SemanticBlock>; code: "evidence_not_guest" | "evidence_not_current" | null };
   /**
    * Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,

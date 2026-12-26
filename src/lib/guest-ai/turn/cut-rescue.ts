@@ -1,5 +1,5 @@
 /**
- * M7.5.40 (26/12/2026, caso Alba): a chance única de refazer uma chamada cortada (saída truncada ou tempo) existia só
+ * M7.5.40 (26/12/2026, caso de 26/12): a chance única de refazer uma chamada cortada (saída truncada ou tempo) existia só
  * ANTES do laço corretivo. Uma truncada dentro do laço (2ª tentativa, depois de um bloqueio) encerrava o turno com
  * tempo de sobra (28 s de 80 s). Aqui fica a regra pura: UMA chance por turno, somando as duas posições. Não lê nem
  * escreve nada.
@@ -21,7 +21,7 @@ export function rescueAllowed(p: { alreadyUsed: boolean; remainingMs: number; mi
 }
 
 /** Marca do rastro (só código fechado e números): `corte:t2=truncada|tok4089|resgate=falhou`. Cabe em 60 caracteres. */
-export function cutNote(p: { attempt: number; kind: CutKind; outputTokens: number; outcome: "ok" | "falhou" | "sem_tempo" }): string {
+export function cutNote(p: { attempt: number; kind: CutKind; outputTokens: number; outcome: "ok" | "bloqueada" | "falhou" | "sem_tempo" }): string {
   const tok = Number.isFinite(p.outputTokens) && p.outputTokens > 0 ? `|tok${Math.round(p.outputTokens)}` : "";
   const a = Number.isInteger(p.attempt) && p.attempt >= 1 && p.attempt <= 9 ? p.attempt : 9;
   return `corte:t${a}=${p.kind}${tok}|resgate=${p.outcome}`;

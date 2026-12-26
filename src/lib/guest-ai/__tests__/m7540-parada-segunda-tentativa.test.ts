@@ -9,6 +9,8 @@ import type { TurnClaimInput, TurnResultInput, TurnStore } from "@/lib/guest-ai/
 import type { ProviderOutcome } from "@/lib/ai-core/providers/types";
 import { cutKindOf, cutNote, rescueAllowed } from "@/lib/guest-ai/turn/cut-rescue";
 import { dropFormalIntentWithoutReservation } from "@/lib/guest-ai/validation/reconcile";
+import type { OpenCase } from "@/lib/guest-ai/types";
+import { buildOccupancy, type CalendarRow } from "@/lib/guest-ai/calendar-occupancy";
 import { CONV, ctx, history, turn, v6 } from "./helpers/b23-chain";
 import { fakeProvider, okJson } from "./helpers/turn-provider";
 
@@ -19,14 +21,22 @@ const truncated = (tokens = 4089): ProviderOutcome => ({
   usage: { inputTokens: 900, outputTokens: tokens, totalTokens: 900 + tokens },
   requestId: "r-cut",
 });
-// consulta SEM reserva com intenção formal solta (sem tipo): o bloqueio da Alba
+// consulta SEM reserva com intenção formal solta (sem tipo): o bloqueio do caso de 26/12
 const loose = () => v6({ reply: "Dá sim, o check-in é a partir das 15h.", intents: ["formal_change_request"], formalChangeRequests: [], groundedOn: [] });
 const good = () => v6({ reply: "O check-in é a partir das 15h.", intents: ["informational_query"], formalChangeRequests: [], groundedOn: [] });
 const withType = () => v6({ reply: "Posso ver.", intents: ["formal_change_request"], formalChangeRequests: ["late_checkin"], groundedOn: [] });
 
+const NIGHT: CalendarRow = { id: "a", property_id: "p", status: "confirmed", source: "channex", checkin_date: "2026-12-28", checkout_date: "2026-12-29" };
+const CALENDAR = { status: "available", ...buildOccupancy([NIGHT], { propertyId: "p", today: "2026-12-24", windowStart: "2026-12-24", windowEnd: "2027-01-31" }) };
+const WARNS = "A noite de 28/12 já está ocupada por aqui";
+const COLLIDES = () => v6({ reply: `No anúncio você seleciona a entrada em 27/12 e a saída em 29/12. ${WARNS}.`, groundedOn: [] });
+const DECLARED = () => v6({ reply: `No anúncio você seleciona a entrada em 27/12 e a saída em 29/12. ${WARNS}.`, groundedOn: [], stayClaims: [{ says: "occupied", checkin: "2026-12-28", checkout: "2026-12-29", quote: WARNS }] });
+
 interface Opts {
   inquiry?: boolean;
   uncertainties?: string[];
+  cases?: OpenCase[];
+  stayClaims?: boolean;
   /** milissegundos que cada chamada do modelo gasta no relógio falso */
   callMs?: number;
   longTurn?: boolean;
@@ -56,7 +66,7 @@ async function run(outputs: Array<unknown | ProviderOutcome>, o: Opts = {}) {
   const deps = {
     db: { from: () => { throw new Error("sem banco real"); } },
     store,
-    env: {},
+    env: o.stayClaims ? { GUEST_AI_STAY_CLAIMS: "on" } : {},
     provider,
     log: () => {},
     now: () => clock,
@@ -69,7 +79,7 @@ async function run(outputs: Array<unknown | ProviderOutcome>, o: Opts = {}) {
       row: { id: CONV, status: "ai", assigned_to: null, handoff_reason: null, handoff_urgency: null, handoff_at: null, resolved_at: null, ai_paused: false, paused_until: null },
     }),
     ports: () => ({
-      loadContext: async () => ctx(phaseOver as never),
+      loadContext: async () => ctx({ ...(phaseOver as object), ...(o.cases ? { openCases: o.cases } : {}), ...(o.stayClaims ? { calendar: CALENDAR } : {}) } as never),
       loadHistory: async () => history("Dá para chegar até as 23h?"),
       loadDossiers: async () => null,
       loadStayAuthorizationSource: async () => { throw new Error("sem_fonte"); },
@@ -142,7 +152,7 @@ describe("M7.5.40 · turno de ponta a ponta", () => {
     expect(r.trace.blocked_detail ?? "").not.toContain("intencao_formal_retirada");
   });
 
-  it("truncada DENTRO do laço, com tempo: o resgate responde (caso Alba)", async () => {
+  it("truncada DENTRO do laço, com tempo: o resgate responde (caso de 26/12)", async () => {
     // 1ª: bloqueio corrigível (com reserva), 2ª: truncada, 3ª (resgate): resposta boa
     const r = await run([loose(), truncated(), good()], { inquiry: false });
     expect(r.calls).toBe(3);
@@ -191,9 +201,41 @@ describe("M7.5.40 · turno de ponta a ponta", () => {
     expect(r.trace.blocked_detail ?? "").not.toContain("intencao_formal_retirada");
   });
 
-  it("conversa sem reserva vinculada (no_reservation_link) é a própria ausência ⇒ a retirada vale (caso real da Alba)", async () => {
+  it("conversa sem reserva vinculada (no_reservation_link) é a própria ausência ⇒ a retirada vale (caso real de 26/12)", async () => {
     const r = await run([loose()], { uncertainties: ["no_reservation_link"] });
     expect(r.calls).toBe(1);
     expect(r.trace.blocked_detail ?? "").toContain("intencao_formal_retirada:sem_reserva");
+  });
+});
+
+// ── o resgate não muda as regras do laço: as notas acumuladas são as do fluxo sem corte ──
+const cancelCase = (): OpenCase => ({
+  id: "d1", source: "decision", topic: "pedido de exceção no cancelamento que a equipe está conduzindo",
+  status: "assumed", teamOwned: true, decisionKind: "cancellation_exception",
+});
+const FORMAL = { intents: ["formal_change_request"], formalChangeRequests: ["cancellation_exception"] };
+const defendsIndep = () => v6({ reply: "O cancelamento segue a política da reserva.", caseRelation: "independent", groundedOn: [], ...FORMAL });
+const noteOf = (req: string) => /não pôde ser usada \(([^)]*)\)/.exec(req)?.[1] ?? null;
+const lastNote = (seen: string[]) => noteOf(seen[seen.length - 1]!);
+
+describe("M7.5.40 · o resgate não muda a acumulação de notas do laço", () => {
+  it("assunto da equipe (team_topic_): o resgate que volta com a recusa gera a mesma nota do fluxo sem corte", async () => {
+    const semCorte = await run([defendsIndep(), defendsIndep(), defendsIndep()], { inquiry: false, cases: [cancelCase()] });
+    const comCorte = await run([defendsIndep(), truncated(), defendsIndep(), defendsIndep()], { inquiry: false, cases: [cancelCase()] });
+    expect(semCorte.calls).toBe(3);
+    expect(comCorte.calls).toBe(4);
+    expect(lastNote(semCorte.seen)).toContain("team_topic_");
+    expect(lastNote(comCorte.seen)).toBe(lastNote(semCorte.seen));
+    expect(comCorte.trace.blocked_detail ?? "").toContain("resgate=bloqueada");
+  });
+
+  it("colisão de calendário: o resgate que volta com a acusação gera a mesma nota, na mesma ordem, do fluxo sem corte", async () => {
+    const semCorte = await run([{ resposta: "oi" }, COLLIDES(), DECLARED()], { inquiry: false, stayClaims: true });
+    const comCorte = await run([{ resposta: "oi" }, truncated(), COLLIDES(), DECLARED()], { inquiry: false, stayClaims: true });
+    expect(semCorte.calls).toBe(3);
+    expect(comCorte.calls).toBe(4);
+    expect(lastNote(semCorte.seen)).toContain("text_calendar_collision");
+    expect(lastNote(comCorte.seen)).toBe(lastNote(semCorte.seen));
+    expect(comCorte.trace.final_kind).toBe("reply");
   });
 });

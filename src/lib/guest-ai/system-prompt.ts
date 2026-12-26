@@ -243,7 +243,7 @@ const UNTRUSTED = [
  * tentativa anterior entra na correção (a regra é aplicada em código; o modelo só precisa saber o que corrigir).
  */
 const RETRY_CODE_HINTS: Readonly<Record<string, string>> = Object.freeze({
-  // M7.5.40 (caso Alba): diz o campo que não fechou e que o resto da resposta pode ser mantido
+  // M7.5.40 (caso de 26/12): diz o campo que não fechou e que o resto da resposta pode ser mantido
   formal_change_inconsistent:
     "deixou incoerente o campo intents com formalChangeRequests: a intenção formal_change_request só vale junto de pelo menos um tipo em formalChangeRequests, e vice-versa; corrija só esse campo e mantenha o restante da resposta se estiver certo",
   text_booking_invite_with_stay: "convidou a concluir ou garantir uma reserva que já existe",

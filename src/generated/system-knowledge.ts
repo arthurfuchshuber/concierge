@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T01:04:46.881Z";
+export const GENERATED_AT = "2026-12-26T01:08:44.116Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2502,10 +2502,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:CutKind",
     "kind": "rule",
     "title": "Regra — CutKind",
-    "content": "M7.5.40 (26/12/2026, caso Alba): a chance única de refazer uma chamada cortada (saída truncada ou tempo) existia só\nANTES do laço corretivo. Uma truncada dentro do laço (2ª tentativa, depois de um bloqueio) encerrava o turno com\ntempo de sobra (28 s de 80 s). Aqui fica a regra pura: UMA chance por turno, somando as duas posições. Não lê nem\nescreve nada.",
+    "content": "M7.5.40 (26/12/2026, caso de 26/12): a chance única de refazer uma chamada cortada (saída truncada ou tempo) existia só\nANTES do laço corretivo. Uma truncada dentro do laço (2ª tentativa, depois de um bloqueio) encerrava o turno com\ntempo de sobra (28 s de 80 s). Aqui fica a regra pura: UMA chance por turno, somando as duas posições. Não lê nem\nescreve nada.",
     "source_path": "src/lib/guest-ai/turn/cut-rescue.ts",
     "audience": [],
-    "content_hash": "6d5cedcb9069bff342c22b81ee8bd748"
+    "content_hash": "e6661d851b1a3462cc531a36ace0d6c0"
   },
   {
     "doc_key": "rule:DateStr",
@@ -2889,10 +2889,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:dropFormalIntentWithoutReservation",
     "kind": "rule",
     "title": "Regra — dropFormalIntentWithoutReservation",
-    "content": "M7.5.40 (caso Alba, 26/12/2026): consulta SEM reserva em que o modelo declarou a intenção `formal_change_request`\nmas nenhum tipo de pedido. Não há reserva a alterar, então a intenção é um rótulo solto e derrubava o turno em\n`formal_change_inconsistent`. Só retira a intenção quando a AUSÊNCIA de reserva é fato e a lista de tipos está\nvazia (lista COM tipo não muda; com reserva ou reserva desconhecida o bloqueio segue). Intenções vazias viram\n`informational_query`. Pura.",
+    "content": "M7.5.40 (caso de 26/12, 26/12/2026): consulta SEM reserva em que o modelo declarou a intenção `formal_change_request`\nmas nenhum tipo de pedido. Não há reserva a alterar, então a intenção é um rótulo solto e derrubava o turno em\n`formal_change_inconsistent`. Só retira a intenção quando a AUSÊNCIA de reserva é fato e a lista de tipos está\nvazia (lista COM tipo não muda; com reserva ou reserva desconhecida o bloqueio segue). Intenções vazias viram\n`informational_query`. Pura.",
     "source_path": "src/lib/guest-ai/validation/reconcile.ts",
     "audience": [],
-    "content_hash": "7d52d4551b949eae93d70745afabe6bf"
+    "content_hash": "081b7283a34750bd7a36c5ea5b7e518b"
   },
   {
     "doc_key": "rule:dropOrphanReplicas",

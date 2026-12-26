@@ -36,7 +36,7 @@ export interface ReconcileContext {
 }
 
 /**
- * M7.5.40 (caso Alba, 26/12/2026): consulta SEM reserva em que o modelo declarou a intenção `formal_change_request`
+ * M7.5.40 (caso de 26/12, 26/12/2026): consulta SEM reserva em que o modelo declarou a intenção `formal_change_request`
  * mas nenhum tipo de pedido. Não há reserva a alterar, então a intenção é um rótulo solto e derrubava o turno em
  * `formal_change_inconsistent`. Só retira a intenção quando a AUSÊNCIA de reserva é fato e a lista de tipos está
  * vazia (lista COM tipo não muda; com reserva ou reserva desconhecida o bloqueio segue). Intenções vazias viram

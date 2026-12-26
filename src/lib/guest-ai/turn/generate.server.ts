@@ -1304,16 +1304,15 @@ export async function generateGuestAiTurn(
       generator = makeGenerator();
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
-      const next = await runTurnChain(
+      let next = await runTurnChain(
         { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims },
         fresh(),
       );
       await noteUnits(next);
       noteCollisions(next);
       noteStages(next, chainRuns);
-      // M7.5.40 (caso Alba): corte (truncada/timeout) DENTRO do laço ganha a mesma chance única do turno, com a nota
+      // M7.5.40 (caso de 26/12): corte (truncada/timeout) DENTRO do laço ganha a mesma chance única do turno, com a nota
       // corretiva acumulada, o mesmo modelo e o raciocínio do turno (auto no longo, `low` no curto). Sem 2º resgate.
-      let settled: ChainOutcome = next;
       const cutKind = next.kind === "technical_error" && next.code === "model_call_failed" ? cutKindOf(generator.telemetry().error) : null;
       if (cutKind) {
         const cutTokens = generator.telemetry().outputTokens;
@@ -1323,25 +1322,21 @@ export async function generateGuestAiTurn(
           generator = timings.timeoutRetryEffort === "auto" ? makeGenerator() : makeGenerator("low");
           chainRuns += 1;
           retryUsed = `${note.slice(0, 90)}|resgate`;
-          settled = await runTurnChain(
+          next = await runTurnChain(
             { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims },
             fresh(),
           );
-          await noteUnits(settled);
-          noteCollisions(settled);
-          noteStages(settled, chainRuns);
-          const answered = settled.kind === "reply" || settled.kind === "silence" || retryReason(settled) !== null;
-          cutNotes.push(cutNote({ attempt: chainRuns - 1, kind: cutKind, outputTokens: cutTokens, outcome: answered ? "ok" : "falhou" }));
+          await noteUnits(next);
+          noteCollisions(next);
+          noteStages(next, chainRuns);
+          // `ok` respondeu ou calou; `bloqueada` voltou com recusa corrigível (as regras do laço seguem); `falhou` não entregou
+          const rescued = next.kind === "reply" || next.kind === "silence" ? "ok" : retryReason(next) !== null ? "bloqueada" : "falhou";
+          cutNotes.push(cutNote({ attempt: chainRuns - 1, kind: cutKind, outputTokens: cutTokens, outcome: rescued }));
         } else {
           cutNotes.push(cutNote({ attempt: chainRuns, kind: cutKind, outputTokens: cutTokens, outcome: "sem_tempo" }));
         }
       }
       // o silêncio decidido na nova tentativa vale (caso Felipe, 17/11/2026)
-      if (settled !== next) {
-        outcome = settled;
-        if (retryReason(settled) === null) break;
-        continue;
-      }
       if (next.kind === "reply" || next.kind === "silence" || retryReason(next) === null) {
         outcome = next;
         if (retryReason(next) === null) break;
