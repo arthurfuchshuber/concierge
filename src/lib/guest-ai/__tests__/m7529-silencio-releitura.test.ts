@@ -201,7 +201,7 @@ describe("M7.5.29 · releitura do silêncio", () => {
     it("a lista só alimenta o sinal; o silêncio vem de decideSilence", () => {
       expect(src).toMatch(/const silenceSignal = /);
       expect(src).toMatch(/await decideSilence\(/);
-      expect(src).toMatch(/const bareAck = silenceDecision\.silence;/);
+      expect(src).toMatch(/const bareAck = silenceDecision\.silence && !requestNote;/);
       expect(src).not.toMatch(/const bareAck = \(\(h/);
     });
     it("encaminhamento, alteração formal e confirmação de fato nunca passam pela releitura", () => {
