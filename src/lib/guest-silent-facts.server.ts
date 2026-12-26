@@ -119,7 +119,7 @@ export async function readGuestFacts(
     };
     try {
       const arrivalSteps = kinds.includes("checkin") ? await ctx.loadArrivalSteps().catch(() => null) : null;
-      const reading = await ports.read({
+      const readInput: OpsExtractorInput = {
         history,
         sinceMessageId,
         phase: ctx.phase,
@@ -132,20 +132,12 @@ export async function readGuestFacts(
         cost: { origin: "guest_reply.ops_signals", conversationId: turn.conversationId, messageId: turn.messageId },
         remainingMs: () => Math.max(0, SILENT_DEADLINE_MS - SILENT_TAIL_MS - (now() - started)),
         signal,
-      });
+      };
+      const reading = await ports.read(readInput);
       const milestone = reading.signals?.hospitalityMilestone ?? null;
       if (!milestone) return await done("no_milestone", reading.reason ?? "reader_no_signal");
       const kind = kinds.find((k) => MILESTONES[k] === milestone.kind);
       if (!kind) return await done("refused", "milestone_not_expected_today");
-
-      // Antes de gravar, tudo de novo: outra fala do hóspede, IA retomando, card já baixado, reserva mudada.
-      const newer = await ports.newerGuestMessage(turn, signal);
-      if (newer !== "none") return newer === "newer" ? await done("newer_message", "reader_newer_message") : await done("unavailable", "newer_message_unknown");
-      const fresh = await ports.loadState(turn, signal);
-      const writeAt = new Date(now());
-      if (!silentKinds(fresh, { phase: ctx.phase, timezone: ctx.timezone, now: writeAt, mode }).includes(kind))
-        return await done("not_eligible", "eligibility_lost");
-
       const input: OpsRunInput = {
         turn,
         decision: { hospitalityMilestone: milestone, milestoneQuote: reading.signals!.milestoneQuote ?? null, guestEtas: [] },
@@ -156,6 +148,23 @@ export async function readGuestFacts(
         suggestionId: o.suggestionId ?? null,
         only: [ACTIONS[kind]],
       };
+      // M7.5.62: a redação da saída deixou dúvida ⇒ segunda leitura da IA, antes das conferências finais
+      if (kind === "checkout") {
+        const { departureInDoubt } = await import("@/lib/guest-ai/ops/policy");
+        const { departureConfirmed } = await import("@/lib/guest-ai/ops/executor.server");
+        const code = (await policyVerdict(input, state, at)) as OpsRefusalCode | null;
+        if (departureInDoubt({ action: ACTIONS.checkout, code }) && departureConfirmed("checkout_done", input.decision, (await ports.read(readInput)).signals))
+          input.confirmed = ["checkout_done"];
+      }
+
+      // Antes de gravar, tudo de novo: outra fala do hóspede, IA retomando, card já baixado, reserva mudada.
+      const newer = await ports.newerGuestMessage(turn, signal);
+      if (newer !== "none") return newer === "newer" ? await done("newer_message", "reader_newer_message") : await done("unavailable", "newer_message_unknown");
+      const fresh = await ports.loadState(turn, signal);
+      const writeAt = new Date(now());
+      if (!silentKinds(fresh, { phase: ctx.phase, timezone: ctx.timezone, now: writeAt, mode }).includes(kind))
+        return await done("not_eligible", "eligibility_lost");
+
       const verdict = await policyVerdict(input, fresh, writeAt);
       if (verdict) return await done("refused", verdict);
       if (signal.aborted) return await done("failed", "reader_deadline");
@@ -189,6 +198,7 @@ async function policyVerdict(input: OpsRunInput, state: OpsState, now: Date): Pr
     timezone: input.timezone,
     now,
     defaultHandoffReason: NO_AI_HANDOFF_REASON,
+    confirmed: input.confirmed ?? [],
   }).find((e) => input.only!.includes(e.action));
   if (!ev) return "no_evaluation";
   return ev.outcome === "refused" ? (ev.code ?? "refused") : null;

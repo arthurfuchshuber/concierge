@@ -5,8 +5,9 @@
  *  1. o trecho existe na mensagem do hóspede (comparação normalizada: caixa, acentos e espaços);
  *  2. só na SAÍDA (concluída ou prevista): a FRASE que contém o trecho não traz negação, futuro/plano, pergunta,
  *     problema, condição, saída temporária ou contexto que não seja o imóvel (PT, EN e ES).
- * Na dúvida, recusa: um falso negativo custa um clique da equipe; um falso positivo libera limpeza
- * com hóspede dentro do imóvel. Não gera frases nem altera texto.
+ * Isto é um ALARME, não um veredito (M7.5.62): "já saímos, não esquecemos nada" tem negação e é saída. O alarme pede uma
+ * segunda leitura da IA (`policy.ts`, `departureInDoubt`); sem ela, ou se ela discorda, a baixa não acontece: um falso
+ * negativo custa um clique da equipe, um falso positivo libera a limpeza com hóspede dentro do imóvel.
  */
 import type { OpsRefusalCode } from "./contracts";
 
