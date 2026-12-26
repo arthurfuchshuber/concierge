@@ -181,15 +181,15 @@ const THEMES = ["água", "voo atrasado", "estrada interditada", "aparelho do im�
 describe("M7.5.36 · roteiro: princípio geral, sem lista de assuntos", () => {
   const surfaces = ["airbnb", "whatsapp", "guide_chat"] as const;
   const phases = ["inquiry", "pre_stay", "in_stay", "post_checkout"] as const;
-  const general = (p: string) => p.slice(p.indexOf("Diante de qualquer situação"), p.indexOf("Diante de qualquer situação") + 900);
+  const general = (p: string) => p.slice(p.indexOf("Investigar antes de transferir:"), p.indexOf("Investigar antes de transferir:") + 900);
   const web = (p: string) => p.slice(p.indexOf("Busca na web (search_web)"), p.indexOf("Busca na web (search_web)") + 900);
   for (const surface of surfaces)
     for (const phase of phases)
       it(`${surface}/${phase}: princípio geral e busca por decisão própria, com limites`, () => {
         const p = buildSystemPrompt(surface, undefined, { phase });
-        expect(p).toContain("Diante de qualquer situação, compreenda o contexto, os fatos disponíveis, o conhecimento pertinente e as ferramentas que possam ajudar");
-        expect(p).toContain("Não prolongue uma investigação que deixou de agregar valor");
-        expect(p).toContain("respeitando as autoridades e os limites já estabelecidos");
+        expect(p).toContain("Investigar antes de transferir: use as fontes e as ferramentas antes de envolver uma pessoa");
+        expect(p).toContain("pare quando a investigação deixar de agregar valor");
+        expect(p).toContain("Conduza até onde sua autoridade permite");
         expect(p).toContain("Em risco físico ou à saúde, priorize a contenção e a intervenção humana imediata");
         expect(p).toContain("Fatos internos do imóvel (ctx:cuidado_da_casa) orientam seu raciocínio: não os conte ao hóspede nem os trate como prova da causa");
         expect(p).toContain("Busca na web (search_web): pesquise por decisão própria");

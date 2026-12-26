@@ -203,14 +203,14 @@ describe("poda de tom", () => {
     const all = personaPrinciples().map((p) => `${p.id}: ${p.guidance}`).join("\n");
     expect(all).not.toMatch(/hóspede ilustre/);
     expect(all).toMatch(/short_by_default: Concisão proporcional obrigatória: o padrão é uma a três frases curtas, e mensagem de uma frase curta recebe no máximo duas ou três/);
-    expect(all).toMatch(/no_unsolicited_sales_pitch: .*localização ou distância/);
+    expect(all).toMatch(/no_unsolicited_sales_pitch: Responde ao que foi perguntado e acrescenta só o que muda a decisão/);
     expect(all).toMatch(/boutique_host: .*será um imenso prazer/);
     expect(all).toMatch(/no_support_catchphrases: .*conte comigo.*fico no aguardo/);
     expect(all).toMatch(/no_cacophony: .*a acomodação acomoda/);
   });
   it("prompt da consulta: estritamente o que foi perguntado", () => {
     const s = buildSystemPrompt("airbnb", GUEST_PERSONA, { phase: "inquiry" });
-    expect(s).toMatch(/localização ou distância pede só localização ou distância, nunca a lista de camas, ar, piscina/);
+    expect(s).toMatch(/Responde ao que foi perguntado e acrescenta só o que muda a decisão/);
     expect(s).toMatch(/conduza com naturalidade a reservar, uma única vez na conversa, sem urgência artificial nem convite em resposta a cortesia, e em uma frase simples/);
   });
 });
