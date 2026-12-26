@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T16:40:11.575Z";
+export const GENERATED_AT = "2026-12-26T16:46:26.119Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1552,6 +1552,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
     "content_hash": "12b46fee7fe3b1553217c17eccf5a62f"
+  },
+  {
+    "doc_key": "rule:canUseGuide",
+    "kind": "rule",
+    "title": "Regra — canUseGuide",
+    "content": "REGRA DO TITULAR (26/12/2026): o guia e todas as funções dele só respondem a quem conferiu o código de uma\nreserva ATIVA, sem \"não compareceu\". Porta única: relê a reserva a cada chamada pelo comprovante deste\nnavegador. A equipe em pré-visualização entra pelo token assinado do painel, que não é um visitante.",
+    "source_path": "src/lib/guide-identification.server.ts",
+    "audience": [],
+    "content_hash": "1b617cab5dcbdd365876213a4ee2c35b"
   },
   {
     "doc_key": "rule:CAPABILITY_IDS",

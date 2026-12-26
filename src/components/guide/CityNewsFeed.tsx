@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
+import { guidePreviewToken } from "@/lib/guest-pass-client";
 import { getCityNews, type NewsItem } from "@/lib/city-news.functions";
 import { cityKey } from "@/lib/city-key";
 import { cityNewsItemId } from "@/lib/city-news-window";
@@ -96,11 +97,13 @@ function formatEventDate(start?: string | null, end?: string | null): string | n
 }
 
 export function CityNewsFeed({
+  slug,
   city,
   country,
   lang,
   theme,
 }: {
+  slug: string;
   city: string | null;
   country: string | null;
   lang: Lang;
@@ -117,7 +120,7 @@ export function CityNewsFeed({
     }
     let alive = true;
     newsFn({
-      data: { cityKey: cityKey(city), cityLabel: city, country: country ?? undefined, lang },
+      data: { cityKey: cityKey(city), cityLabel: city, country: country ?? undefined, lang, slug, previewToken: guidePreviewToken() },
     })
       .then((r) => alive && setItems(r?.items ?? null))
       .catch(() => { /* silent — city news feed fetch is optional */ })
@@ -125,7 +128,7 @@ export function CityNewsFeed({
     return () => {
       alive = false;
     };
-  }, [city, country, lang, newsFn]);
+  }, [slug, city, country, lang, newsFn]);
 
   const hasItems = items && items.length > 0;
   if (!loading && !hasItems) return null;
