@@ -576,7 +576,7 @@ Testes: `__tests__/m75-chegada-reconhecida.test.ts` (oráculo do parecer do GPT 
 ## Pendência com validade (M7.5.4, 17/12/2026 — GUEST-ACK-NONANSWER-01)
 
 Caso L.: pergunta nossa às 19:04, "Oiii" às 20:24; a IA repetiu cumprimento, nome e pergunta. `pending-interaction.ts`
-(puro): pendência = as perguntas do bloco de falas nossas antes do turno (se eram só cortesia, quem julga é a IA, M7.5.64); válida de 0 a
+(puro): pendência = as perguntas do bloco de falas nossas antes do turno, cada uma com a própria validade (se eram só cortesia ou já foram respondidas, quem julga é a IA, M7.5.64); válida de 0 a
 `PENDING_VALIDITY_MS` (12 h), horário inválido ou fora de ordem = nenhuma. `greetingDuringPending`: turno só de
 cumprimento, sem mídia, fora da janela anti-eco de 30 min ⇒ o compositor manda `ctx:pendencia_aberta` (pergunta e
 idade; prevalece sobre `ctx:retomada_de_contato`), o roteiro (system.2026-12-17.1) manda retomar sem cumprimento nem
@@ -893,11 +893,11 @@ Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/invent
 - Seguem recusando sempre: oferta de hospedagem ou disponibilidade sem prova, alternativa declarada sem candidato, número de unidade que nenhuma fonte traz e link que não é o oficial.
 
 ## Baixa de saída: a palavra só levanta dúvida (M7.5.65, 26/12/2026)
-- A baixa de saída, a saída antes da data e a previsão de saída seguem o julgamento da IA. `ops/lexical.ts` nunca recusa sozinho: levanta a dúvida (`signalInDoubt`), e uma segunda leitura independente da IA (`reread`) resolve. Só a confirmação da MESMA saída (na previsão, com o mesmo horário) libera.
+- A baixa de saída, a saída antes da data e a previsão de saída seguem o julgamento da IA. `ops/lexical.ts` nunca recusa sozinho: levanta a dúvida (`signalInDoubt`), e uma segunda leitura independente da IA (`reread`) resolve. Só a confirmação da MESMA saída (na previsão, com o mesmo horário), apoiada numa mesma mensagem do turno atual em que os dois trechos existam, libera.
 - Não libera: segunda leitura que discorda ou falha, e hóspede que escreveu de novo durante ela. O motivo registrado continua o da dúvida.
 - Fato nunca é resolvido por leitura: dia, fase, reserva ativa, trecho literal do hóspede, card já baixado e previsão da equipe.
 - Sem dúvida não há segunda leitura; nunca há mais de uma por turno, também na leitura em silêncio (que passa `confirmed` ao executor).
 
 ## Previsão de horário que é uma conta (M7.5.66, 26/12/2026)
-- "Em 8 min chegamos" e "daqui 1h saímos" são previsões: a IA soma o tempo à hora da mensagem. Exigir a hora escrita no trecho recusava 8 previsões de chegada em 45 dias. A hora ausente do trecho agora é dúvida (`signalInDoubt`), resolvida pela mesma segunda leitura da M7.5.65: mesmo dia e até 15 min de diferença.
+- "Em 8 min chegamos" e "daqui 1h saímos" são previsões: a IA soma o tempo à hora da mensagem. Exigir a hora escrita no trecho recusou 8 previsões de chegada em 60 dias (uma delas era inventada e deve seguir recusada). A hora ausente do trecho agora é dúvida (`signalInDoubt`), resolvida pela mesma segunda leitura da M7.5.65: mesmo dia e até 15 min de diferença.
 - Hora escrita no trecho continua exata. Trecho literal, data da reserva, limites do imóvel, card e diária de véspera seguem conferidos por fato, também depois da confirmação.

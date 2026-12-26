@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { ConversationContext } from "@/lib/guest-ai/orchestrator/contracts";
+import { declaredOther } from "@/lib/guest-ai/validation/name-claims";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { runTurnChain, type ChainDossiers, type ChainOutcome } from "@/lib/guest-ai/turn-chain";
 import type { Suspicion } from "@/lib/guest-ai/validation/commitment-text";
@@ -268,5 +269,23 @@ describe("cadeia, com o Dossiê real", () => {
       kind: "refused",
       audit: { semanticBlocks: ["text_unit_unverified"] },
     });
+  });
+});
+
+describe("nomes parecidos e nome contido em outro", () => {
+  const reply = "O Studio Mar Azul fica perto do restaurante Mar Azul.";
+  const as = (...c: Array<[string, "lodging" | "other"]>) => c.map(([name, is]) => ({ name, is }));
+  it("a declaração do restaurante não libera a acomodação de mesmo nome", () => {
+    expect(declaredOther("studio mar azul", reply, as(["Studio Mar Azul", "lodging"], ["Mar Azul", "other"]))).toBe(false);
+  });
+  it("nome só parecido, ou que é pedaço de palavra, não conta como o mesmo", () => {
+    expect(declaredOther("studio mar azul", reply, as(["Studio Mar Azuis", "other"]))).toBe(false);
+    expect(declaredOther("studio mar azul", reply, as(["Azu", "other"]))).toBe(false);
+    expect(declaredOther("loft marina", "O Loft Marina e o Loft Mariana", as(["Loft Mariana", "other"]))).toBe(false);
+  });
+  it("recorte maior ou menor do mesmo nome conta", () => {
+    const t = "Visite a Cobertura Skye Rooftop hoje.";
+    expect(declaredOther("cobertura skye", t, as(["Cobertura Skye Rooftop", "other"]))).toBe(true);
+    expect(declaredOther("cobertura skye rooftop hoje", t, as(["Cobertura Skye Rooftop", "other"]))).toBe(true);
   });
 });

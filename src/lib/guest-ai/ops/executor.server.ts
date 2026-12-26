@@ -36,7 +36,7 @@ import {
   type AccessSetupTask,
 } from "./access-setup";
 import { timeAppearsInQuote } from "./lexical";
-import { evaluateOpsSignals, signalInDoubt, type DoubtfulSignal, type OpsHistoryEntry, type OpsPolicyInput } from "./policy";
+import { evaluateOpsSignals, quotedInCurrentTurn, signalInDoubt, type DoubtfulSignal, type OpsHistoryEntry, type OpsPolicyInput } from "./policy";
 import {
   evaluateDeferredMaintenance,
   type DeferredMaintenanceRefusal,
@@ -133,24 +133,38 @@ export interface OpsRunDeps {
   reread?: (input: OpsRunInput, state: OpsState, now: Date) => Promise<ReadSignals | null>;
 }
 
-export type ReadSignals = Pick<ModelDecision, "hospitalityMilestone" | "guestEtas">;
+export type ReadSignals = Pick<ModelDecision, "hospitalityMilestone" | "milestoneQuote" | "guestEtas">;
 
 /** Horário que é uma conta ("em uma hora"): duas leituras independentes podem arredondar diferente. */
 const COMPUTED_TIME_TOLERANCE_MIN = 15;
 
-/** A segunda leitura viu o MESMO que a primeira (mesmo marco, ou mesmo dia e horário previstos)? */
+type Cited = { evidence: readonly string[]; quote?: string | null };
+
+/**
+ * A segunda leitura viu o MESMO que a primeira (mesmo marco, ou mesmo dia e horário previstos), apoiada na mesma fala?
+ * Precisa haver uma mensagem do turno atual citada pelas duas em que os dois trechos existam. O recorte do trecho
+ * pode ser diferente.
+ */
 export function signalConfirmed(
   kind: DoubtfulSignal,
   first: ReadSignals,
   second: ReadSignals | null,
+  turn: { history: readonly OpsHistoryEntry[]; sinceMessageId?: string | null },
 ): boolean {
   if (!second) return false;
-  if (kind === "checkout_done") return second.hospitalityMilestone?.kind === "checkout_confirmed";
+  const sameSpeech = (a: Cited, c: Cited) =>
+    a.evidence.some(
+      (id) => c.evidence.includes(id) && [a, c].every((x) => quotedInCurrentTurn(turn.history, turn.sinceMessageId, [id], x.quote)),
+    );
+  if (kind === "checkout_done") {
+    const cited = (d: ReadSignals): Cited => ({ evidence: d.hospitalityMilestone?.evidence ?? [], quote: d.milestoneQuote });
+    return second.hospitalityMilestone?.kind === "checkout_confirmed" && sameSpeech(cited(first), cited(second));
+  }
   const card = kind === "eta_checkin" ? "checkin" : "checkout";
   const eta = (d: ReadSignals) => (d.guestEtas ?? []).find((e) => e.card === card);
   const a = eta(first);
   const b = eta(second);
-  if (!a || !b || a.date !== b.date) return false;
+  if (!a || !b || a.date !== b.date || !sameSpeech(a, b)) return false;
   if (a.time === b.time) return true;
   const min = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
   return !timeAppearsInQuote(a.quote, a.time) && Math.abs(min(a.time) - min(b.time)) <= COMPUTED_TIME_TOLERANCE_MIN;
@@ -260,7 +274,7 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
     const doubts = [...new Set(evaluations.flatMap((ev) => signalInDoubt(ev) ?? []))].filter((k) => !input.confirmed?.includes(k));
     if (doubts.length > 0) {
       const second = await (deps.reread ?? defaultReread)(input, state, now).catch(() => null);
-      const confirmed = doubts.filter((k) => signalConfirmed(k, d, second));
+      const confirmed = doubts.filter((k) => signalConfirmed(k, d, second, { history, sinceMessageId: input.sinceMessageId ?? null }));
       if (confirmed.length > 0) evaluations = evaluate({ ...policyInput, confirmed: [...policyInput.confirmed!, ...confirmed] });
     }
     if (evaluations.length === 0) return { status: "no_signal" };

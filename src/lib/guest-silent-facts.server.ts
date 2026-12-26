@@ -151,9 +151,9 @@ export async function readGuestFacts(
       // M7.5.65: a redação da saída deixou dúvida ⇒ segunda leitura da IA, antes das conferências finais
       if (kind === "checkout") {
         const { signalInDoubt } = await import("@/lib/guest-ai/ops/policy");
-        const { signalConfirmed } = await import("@/lib/guest-ai/ops/executor.server");
+        const { signalConfirmed, opsHistoryEntries } = await import("@/lib/guest-ai/ops/executor.server");
         const code = (await policyVerdict(input, state, at)) as OpsRefusalCode | null;
-        if (signalInDoubt({ action: ACTIONS.checkout, code }) && signalConfirmed("checkout_done", input.decision, (await ports.read(readInput)).signals))
+        if (signalInDoubt({ action: ACTIONS.checkout, code }) && signalConfirmed("checkout_done", input.decision, (await ports.read(readInput)).signals, { history: opsHistoryEntries(history), sinceMessageId }))
           input.confirmed = ["checkout_done"];
       }
 

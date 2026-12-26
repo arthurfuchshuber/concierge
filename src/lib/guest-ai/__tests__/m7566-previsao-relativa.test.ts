@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OpsState } from "@/lib/guest-ai/data/ops-state.server";
 import { runOps, signalConfirmed, type ReadSignals } from "@/lib/guest-ai/ops/executor.server";
+import type { OpsHistoryEntry } from "@/lib/guest-ai/ops/policy";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 
 const TURN = { surface: "airbnb", conversationId: "c1", messageId: "m1", propertyId: "p1", tenantId: "t1", reservationId: "r1" } as unknown as ValidatedTurn;
@@ -95,7 +96,9 @@ describe("fato segue valendo sozinho", () => {
   it("hora escrita no trecho não pede leitura e não tem tolerância", async () => {
     const text = "Chegamos às 19h";
     expect(await run(text, eta(text, "19:00"), null)).toEqual({ applied: ["eta_checkin"], codes: [], rereads: 0 });
-    expect(signalConfirmed("eta_checkin", eta(text, "19:00"), eta(text, "19:10"))).toBe(false);
+    const turn = { history: [{ ref: REF, messageId: "m1", speaker: "guest" as const, text } as OpsHistoryEntry] };
+    expect(signalConfirmed("eta_checkin", eta(text, "19:00"), eta(text, "19:00"), turn)).toBe(true);
+    expect(signalConfirmed("eta_checkin", eta(text, "19:00"), eta(text, "19:10"), turn)).toBe(false);
   });
   it("antes do horário oficial, fora do dia ou trecho inventado: recusado mesmo confirmado", async () => {
     const text = "Chegamos em uma hora";
