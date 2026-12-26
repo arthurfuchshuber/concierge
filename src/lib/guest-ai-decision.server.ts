@@ -605,11 +605,39 @@ export type DecideResult =
   | { ok: false; code: "already_decided"; decidedBy: string | null; decidedAt: string | null; decidedOptionId: string | null }
   | { ok: false; code: "not_found" | "forbidden" | "invalid" | "action_failed" | "late_checkout_rejected" | "not_authorized" | "no_longer_valid" | "time_no_longer_valid" | "error" };
 
+export const DECISION_REPLY_EVENT = "guest_ai.decision_reply";
+
+/** M7.5.15: registra se a resposta entregue saiu da IA ou do texto padrão, e por quê. Sem texto; nunca lança. */
+async function recordDecisionReply(
+  db: DecisionDb,
+  p: { decision: HumanDecisionRow; tenantId: string | null; intent: string; reply: import("@/lib/guest-ai-decision-reply.server").DecisionReply },
+): Promise<void> {
+  try {
+    const { eventIdOf, logSystemEvent } = await import("@/lib/audit/events.server");
+    await logSystemEvent(db as never, {
+      id: eventIdOf(DECISION_REPLY_EVENT, p.decision.id),
+      tenantId: p.tenantId,
+      actorType: "AI_AGENT",
+      eventType: DECISION_REPLY_EVENT,
+      eventCategory: "AI_DECISION",
+      entityType: "guest_ai_human_decision",
+      entityId: p.decision.id,
+      source: "guest_ai",
+      severity: p.reply.source === "fallback" ? "notice" : "info",
+      conversationId: p.decision.conversation_id,
+      propertyId: p.decision.property_id,
+      metadata: { reply_source: p.reply.source, cause: p.reply.cause ?? null, kind: p.decision.kind, intent: p.intent },
+    });
+  } catch {
+    // sem registro: a resposta já foi entregue
+  }
+}
+
 export interface DecideDeps {
   /** Teste: substitui a leitura "a equipe já respondeu este pedido?". */
   topic?: (i: import("@/lib/guest-ai-decision-topic.server").TopicInput) => Promise<import("@/lib/guest-ai-decision-topic.server").TopicVerdict>;
   db?: DecisionDb;
-  reply?: (input: DecisionReplyInput) => Promise<{ text: string; source: "model" | "fallback" }>;
+  reply?: (input: DecisionReplyInput) => Promise<import("@/lib/guest-ai-decision-reply.server").DecisionReply>;
   /** Teste: substitui a gravação do aprendizado da confirmação de fato. */
   learnFact?: (i: { decisionId: string; propertyId: string; userId: string; question: string; answer: string }) => Promise<unknown>;
   /** Entrega pelo canal de origem; devolve o id da mensagem gravada ou null quando não entregou. */
@@ -926,6 +954,7 @@ export async function decideHumanDecision(
       return { ok: true, outcome: "reply_failed", code: "delivery_failed" };
     }
     await db.rpc("guest_ai_decision_mark_reply", { p_decision_id: d.id, p_status: "sent", p_message_id: messageId });
+    await recordDecisionReply(db, { decision: d, tenantId: prop?.owner_id ?? null, intent: option.ai_intent, reply });
     // confirmação de fato: o detalhe vira aprendizado do imóvel (dúvidas frequentes, público), aprovado em nome do dono
     if (d.kind === "fact_confirmation") {
       await (deps.learnFact ?? learnConfirmedFact)({
