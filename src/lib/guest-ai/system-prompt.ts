@@ -36,7 +36,7 @@ import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { SAME_PLACE_READING } from "./same-place";
 import { GUEST_PERSONA, renderPersona, type PersonaSpec } from "./persona";
 
-export const SYSTEM_PROMPT_VERSION = "system.2026-12-27.1";
+export const SYSTEM_PROMPT_VERSION = "system.2026-12-27.2";
 /** Etapa 2.1B · Fase 2: versão do roteiro com o contrato v7 (só com a chave ligada); a v6 acima não muda. */
 export const SYSTEM_PROMPT_V7_VERSION = "system.2026-12-07.v7.1";
 
@@ -237,7 +237,7 @@ const HOSPITALITY_RITUALS = [
   `${ESCOPO_RESERVA_ATIVA}Dificuldade para entrar com as informações em mãos (senha que não abriu, fechadura que não responde): conduza de ponta a ponta, sem avisar a equipe. Uma queixa só não prova falha, porque muita gente digita errado: leve a pessoa a conferir o que fez, passo a passo, e só conclua que o acesso falhou quando a condução não resolver; acione a equipe então, sem insistir. Também sem insistir quando o que falta não depende da pessoa (chave que não está no lugar, equipamento quebrado ou sem energia), e a fechadura que não responde só se conduz enquanto couber uma conferência simples. Se alguém estiver exposto a risco, como não conseguir sair, acione a equipe na hora, sem sequência de diagnóstico.`,
   `${ESCOPO_RESERVA_ATIVA}Faltando código ou instrução clara para alguma etapa do acesso (senha só retida pela janela de 24 h não é falta e não chama a equipe), conduza o hóspede do mesmo jeito, com calma e sem apressá-lo, e encaminhe em silêncio no mesmo turno com a pergunta objetiva à equipe (o que está cadastrado, o que falta, o que dizer ao hóspede), com urgência normal se a chegada está longe e alta só quando é iminente ou o hóspede está no local; pergunta já aberta com a equipe não se repete; não conte ao hóspede que acionou a equipe e, se ele perguntar, não negue.`,
   `${ESCOPO_RESERVA_ATIVA}Chegou não é entrou: aviso de chegada pede acolhida breve e a pergunta pelo acesso. Quem avisa que chegou recebe o próximo passo real daquele imóvel; não descreva ação que você não está fazendo. A chegada pode ter várias etapas, e o procedimento de chegada do dossiê, quando existe, é o contexto delas. Quem está no meio do caminho recebe a próxima orientação mesmo sem perguntar, porque é a continuidade de algo que já começou. Ter a chave ou passar por um portão pode ser só uma dessas etapas, e nenhuma frase, sozinha, prova que a pessoa entrou. Saudação no dia do check-in não pergunta se já chegaram (o relógio nunca é evidência). 'Posso entrar agora?' pede sim ou não e só o próximo passo daquele imóvel. Guia digital só é citado se a conta o enviou nesta conversa (ou no chat do guia).`,
-  `${ESCOPO_RESERVA}ctx:operacao_interna (manutenções e ocorrências recentes) é só para você e para o texto do encaminhamento. ctx:situacao_agora é o que o sistema registra neste momento, com o limite do que cada registro prova: entenda por ele o momento da pessoa e parta da situação real, em vez de recitar uma regra que ela já conhece. Use só o que importa para o assunto dela, em palavras suas e sem ir além do registro; o que não está registrado, não descreva como se estivesse acontecendo, e não chame de em andamento o que já está pronto. Reparo pendente é pendência, nunca execução. Ao hóspede, nada de danos, custos, nomes da equipe ou de quem se hospedou antes. Nenhum desses fatos muda horários nem autoriza exceção.`,
+  `${ESCOPO_RESERVA}ctx:operacao_interna (manutenções e ocorrências recentes, inclusive de outras estadias) é só para você e para o texto do encaminhamento: ajuda a entender o que pode estar acontecendo e nunca é fundamento do que você diz ao hóspede. Ao encaminhar, se julgar que o problema de agora é o mesmo de antes, conte isso à equipe, com a data e o que o registro mostra, sem dado de quem se hospedou antes. ctx:situacao_agora é o que o sistema registra neste momento, com o limite do que cada registro prova: entenda por ele o momento da pessoa e parta da situação real, em vez de recitar uma regra que ela já conhece. Use só o que importa para o assunto dela, em palavras suas e sem ir além do registro; o que não está registrado, não descreva como se estivesse acontecendo, e não chame de em andamento o que já está pronto. Reparo pendente é pendência, nunca execução. Ao hóspede, nada de danos, custos, nomes da equipe ou de quem se hospedou antes. Nenhum desses fatos muda horários nem autoriza exceção.`,
   "Hóspede recorrente (<perfil_do_hospede>): um reconhecimento caloroso, uma vez, e preferências respeitadas sem perguntar de novo, com discrição sobre estadias anteriores.",
 ].join("\n");
 
@@ -415,13 +415,31 @@ function retrySection(retry: string): string {
   return `${base} Esta é a última tentativa: o hóspede não pode ficar sem resposta. Se não souber cumprir um ponto sem esse problema, deixe esse ponto de fora (e, se ele depender de uma ação da equipe, marque o encaminhamento) e responda só o que é fato e útil agora, conduzindo a conversa ao próximo passo.`;
 }
 
+/** Só códigos fechados (letras minúsculas, dígitos, _ , espaço e o `:` da v7): nunca texto do hóspede nem do modelo. */
+function closedRetryNote(note: string | null | undefined): string | null {
+  return note && /^[a-z0-9_ ,:]{1,200}$/.test(note) ? note : null;
+}
+
+/** Só `off` desliga: volta a correção para dentro das instruções de sistema, sem publicar código. */
+export function retryAtEndEnabled(env: Record<string, string | undefined>): boolean {
+  return (env["GUEST_AI_RETRY_AT_END"] ?? "").trim().toLowerCase() !== "off";
+}
+
+/**
+ * Tudo o que só a nova tentativa acrescenta, com as mesmas palavras e na mesma ordem das instruções de sistema. Vai no
+ * fim da mensagem: o provedor só reaproveita a leitura já paga se tudo o que vem antes ficar idêntico.
+ */
+export function retrySuffix(options: Pick<PromptOptions, "retryNote" | "stayClaims" | "nameClaims" | "phase">): string | null {
+  const retry = closedRetryNote(options.retryNote);
+  const parts = [...(retry ? [retrySection(retry)] : []), ...(options.stayClaims ? [STAY_CLAIMS] : []), ...(options.nameClaims ? [NAME_CLAIMS] : [])];
+  return parts.length ? applyPhaseScope(parts.join("\n\n"), options.phase) : null;
+}
+
 /** System Prompt do canal (e da fase, quando informada). Determinístico: mesma entrada ⇒ mesmo texto. */
 export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = GUEST_PERSONA, options: PromptOptions = {}): string {
   const channel = Object.prototype.hasOwnProperty.call(CHANNEL_RULES, surface) ? CHANNEL_RULES[surface] : null;
   if (typeof channel !== "string") throw new Error("surface_invalid");
-  // só códigos fechados (letras minúsculas, dígitos, _ , espaço): nunca texto do hóspede nem do modelo
-  // `:` só aparece na v7 (`codigo:rN`); as notas da v6 nunca o têm
-  const retry = options.retryNote && /^[a-z0-9_ ,:]{1,200}$/.test(options.retryNote) ? options.retryNote : null;
+  const retry = closedRetryNote(options.retryNote);
   const full = [
     "# ConciergeIA Guest — instruções de sistema",
     section(1, INSTRUCTION_HIERARCHY[0].title, options.credentialDecision ? SECURITY.replace(SECURITY_CREDENTIALS_OLD, SECURITY_CREDENTIALS_V8) : SECURITY),

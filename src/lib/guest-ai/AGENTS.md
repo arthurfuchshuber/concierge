@@ -800,6 +800,14 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 - `wholePeriod` (acusar também as noites do meio do período) fica desligado: na medição em sombra (654 respostas) só acusou respostas corretas. Religar exige caso real.
 - Não ampliar para outros imóveis nem acrescentar palavras à lista: outra acomodação é do registro de unidades.
 
+## Correção da nova tentativa no fim da mensagem (27/12/2026, LIGADA por padrão — `GUEST_AI_RETRY_AT_END=off` desliga)
+Testes: `__tests__/correcao-no-fim.test.ts`.
+- O provedor só reaproveita (a 5% do preço) a leitura que se repete desde o primeiro caractere. Com a correção no meio das instruções, 4 de 72 novas tentativas reaproveitaram; a chamada depois de uma consulta, que só acrescenta no fim, 21 de 22.
+- A nova tentativa repete instruções e mensagem byte a byte e acrescenta, depois do fechamento, `retrySuffix`: a correção, `STAY_CLAIMS` e `NAME_CLAIMS`, com as mesmas palavras e ordem. Bloco novo que só exista na nova tentativa entra ali, nunca em `buildSystemPrompt`.
+- O sufixo só tem códigos fechados e textos do código. Fala do hóspede fica nos blocos de dados, com `<` e `>` codificados.
+- O relógio mostrado (`ctx:agora`, `ctx:reserva_feita_ha_minutos`) é o da primeira tentativa do turno; virou o dia ⇒ vale o novo. Fase, travas e credenciais seguem o relógio real. Dado que mudou de fato entre as tentativas entra atualizado, mesmo sem reaproveitar.
+- Volta: comparar a taxa de segunda recusa seguida (antes: 12 de 67 correções, 13 a 27/12). Subiu de forma consistente ⇒ desligar pela chave.
+
 ## O que a IA declara não saber (F4, primeira etapa, 25/12/2026: só medição)
 Testes: `__tests__/f4-lacunas-declaradas.test.ts`.
 - `missingInformation` e `capabilityNeeds` da decisão final viram, em `blocked_detail` do rastro, `lacunas:<n>;assuntos=<rótulos>;capacidades=<ids>` (`turn/declared-gaps.ts`). O texto do modelo nunca é gravado. Sem a marca numa linha `reply`, `silence` ou `human_action`, a IA não declarou nada; nos outros desfechos não há decisão para medir.
@@ -908,6 +916,14 @@ Testes: `__tests__/m7551-mesmo-local.test.ts`; mutantes em `tools/m7551-mutantes
 - Leitura com falha = incerteza (`same_place_unavailable`; no painel, `nao_lido`), nunca "não há". Leitura que bate em um teto (`SAME_PLACE_LIMITS`) leva `leitura_incompleta`.
 - A marca de público olha a pergunta; a resposta e o valor do campo próprio passam pela mesma `faqAudience`, porque podem dizer como entrar naquela unidade. É reforço, não garantia: não aumente a lista de palavras. O código garante o segredo (inclusive número solto de 4 a 8 algarismos); o alcance da frase é julgamento da IA.
 - Medido em 26/12 com os anúncios reais: 0,4 a 5,3 mil caracteres por unidade, nenhuma no teto de 6 mil. As iguais somam até cerca de 2,8 mil antes dos recortes (27/12) e são as primeiras a sair no teto.
+
+## A IA lê o anúncio da opção que ofereceu (M7.5.82, 27/12/2026, titular)
+Testes: `__tests__/m7582-ler-anuncio.test.ts` e a montagem real; mutantes em `tools/m7582-mutantes.mjs`. Custo autorizado: até US$ 1,10 por mês.
+- `read_listing` (`tools/listing-read.ts`) recebe só o link oficial. Quem autoriza é `data/offered-listing.server.ts`: o servidor entregou o link neste turno (`offeredNow`: `query_portfolio` ou alternativa de `ctx:calendario_ocupacao`) ou está em mensagem da IA enviada nesta conversa. Link escrito pela pessoa não autoriza. Conta, cidade e conversa vêm do turno; toda recusa é o mesmo `indisponivel`.
+- `offered-listing.ts` declara as classes que passam; classe nova fica fora. Regra publicada pode ser dita. Nunca passam: entrada, endereço, preço, contato, valor cadastrado e segredo. Preço e disponibilidade são só da busca. Sem a conferência com os valores cadastrados, nada sai.
+- O teto é de 6 mil caracteres, corta do fim e declara. Não escolha frases por palavra.
+- O anúncio lido prova só a identidade da unidade (evidência sem datas), nunca disponibilidade nem oferta.
+- A IA do painel não precisa dela: `consultar_dossie` já lê o Dossiê dos imóveis que a pessoa enxerga.
 
 ## A IA dá baixa no que se resolveu sem gasto nem visita (M7.5.50, etapa 2, 26/12/2026, titular)
 Testes: `src/lib/guest-ai-incidents/__tests__/m7550-baixa.test.ts`; mutantes em `tools/m7550b-mutantes.mjs`.
@@ -1031,3 +1047,10 @@ Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
 - A resposta depois do toque da equipe, o retorno quando ela demora e a instrução escrita pela equipe usam `turn/channel-voice.ts`: idioma do país do imóvel no Airbnb e no guia, idioma do hóspede no WhatsApp, e a mesma `formatForChannel` do turno. A frase de idioma é uma só, lida também por `CHANNEL_RULES`. Antes, as três respondiam no idioma do hóspede em qualquer canal.
 - `short_by_default` (persona `.2026-12-27.1`): o tamanho é o que a pessoa precisa agora, sem número de frases (UX-6). Os 60 e 45 palavras das falas curtas ficam: acompanham o teto de saída do modelo.
 - PENDÊNCIA CONHECIDA: o texto de contingência dessas falas (IA fora do ar) sai só em português. Resolver antes do primeiro imóvel fora do Brasil ou de abrir o WhatsApp.
+
+## Problema que volta no imóvel (M7.5.83, 27/12/2026 — `system.2026-12-27.2`)
+Teste: `__tests__/m7583-problema-que-volta.test.ts`.
+- `ctx:operacao_interna` ganhou `ocorrencias_de_outras_estadias` (`guest-ai-incidents/property-history.server.ts`): até 5 do mesmo imóvel, em 60 dias, só as abertas depois da M7.5.74 (antes, o que a IA resolvia também era registrado).
+- O código não decide o que é "a mesma causa" nem conta repetição: a IA julga, e conta à equipe no encaminhamento que já existe. Ao hóspede, nada.
+- O resumo é texto livre sobre outra pessoa: só vai com a reserva dela lida e sem nome nem contato dela no texto. Sem essa prova, vão assunto, data e situação. `resolution_reason` nunca vai (traz fala do hóspede).
+- Falha de leitura é dita como falha; vazio não gera texto. Unidades vizinhas ficam fora (aprendizados já passam pela M7.5.51).

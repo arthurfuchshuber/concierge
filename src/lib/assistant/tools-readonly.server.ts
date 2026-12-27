@@ -27,7 +27,7 @@ import {
 import { financialAccess, paidItems, paidRange, PAID_LIST_MAX, PAID_READ_LIMIT, type PaidRow } from "./paid-costs";
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
-import type { ReservationListingRow } from "@/lib/reservation-listing";
+import { byMonth, fetchListingEarnings, sumEarnings } from "@/lib/listing-earnings";
 import { buildMultiPropertyTools } from "./tools-multi-property.server";
 import { buildDisputeDossier } from "./dispute-dossier";
 import { COMPLEX_PROPERTY_COLUMNS } from "@/lib/guest-ai/data/projections";
@@ -68,6 +68,7 @@ import {
   ledgerTotals,
   reconcileProperty,
   repasseLiquido,
+  totaisDoExtrato,
   type ReconcileReservation,
 } from "./finance-reconcile";
 
@@ -193,23 +194,39 @@ async function samePlaceFor(db: AnyClient, id: string, visibleIds: readonly stri
 
 const LISTING_RULE =
   "Casa com anúncio gêmeo: faturamento e repasse são de cada anúncio; mostre os anúncios separados. O total da casa soma os dois uma vez e só serve para a visão do proprietário. Livro-caixa e taxa de gestão são da casa.";
-const LISTINGS_UNREAD =
-  "não consegui separar por anúncio: em casa com anúncio gêmeo, os valores estão somados";
+const EARNINGS_NOTES = [
+  "faturamento, comissão e repasse do canal vêm do extrato dos canais, pelo DIA DO PAGAMENTO, com canceladas de valor retido, danos, devoluções e ajustes",
+  "aReceber = reservas confirmadas com check-in no período que o canal ainda não pagou; fora dos totais",
+  "aindaPorConfirmar = parte dos totais que o canal avisou que pagou e o arquivo dele ainda não trouxe",
+  "semRegistroNoExtrato = reservas que o canal já devia ter pago e não estão no extrato: não são recebidas nem a receber, falta importar o arquivo do canal",
+  "totaisCompletos = false: diga que o total está incompleto e por quê (veja avisos), nunca o apresente como fechado",
+];
 
-/** Anúncio de cada reserva das casas com gêmeo. `null` = não deu para ler (nunca "sem gêmeo"). */
-async function reservationListings(db: AnyClient, propertyIds: string[], de: string, ate: string) {
-  try {
-    const { data, error } = await db.rpc("reservation_listings", {
-      p_property_ids: propertyIds,
-      p_from: de,
-      p_to: ate,
-    });
-    // Resposta no teto do servidor pode estar cortada: melhor dizer que não separou do que separar errado.
-    if (error || !Array.isArray(data) || data.length >= 1000) return null;
-    return new Map((data as ReservationListingRow[]).map((r) => [r.reservation_id, r]));
-  } catch {
-    return null;
-  }
+/** Fonte única do faturamento. Os totais ficam em reais; outra moeda vira aviso, nunca soma. */
+async function readEarnings(db: AnyClient, propertyIds: string[], de: string, ate: string) {
+  const { rows, denied, error } = await fetchListingEarnings(db, propertyIds, de, ate);
+  const semPermissao = propertyIds.length > 0 && denied.length === propertyIds.length;
+  const outras = [...new Set(rows.map((r) => r.currency).filter((c) => c !== "BRL"))];
+  const brl = rows.filter((r) => r.currency === "BRL");
+  const e = sumEarnings(brl);
+  return {
+    erro: error
+      ? fromDbError(error, "leitura", "o faturamento")
+      : semPermissao
+        ? toolError("sem_permissao", "Esta pessoa não tem permissão para ver valores financeiros.")
+        : null,
+    rows: brl,
+    avisos: [
+      ...(outras.length ? [`há valores em ${outras.join(", ")} fora destes totais`] : []),
+      ...(denied.length ? [`${denied.length} imóvel(is) sem permissão financeira: fora destes totais`] : []),
+      ...(e.unrecorded.reservations
+        ? [`${e.unrecorded.reservations} reserva(s) sem registro no extrato: falta importar o arquivo do canal, o total está incompleto`]
+        : []),
+      ...(e.host_unknown
+        ? [`${e.host_unknown} reserva(s) só com a cota do coanfitrião: a parte do anfitrião é desconhecida, o total está incompleto`]
+        : []),
+    ],
+  };
 }
 
 /** Nota do Airbnb de cada anúncio, só em casa com gêmeo; sem gêmeo ou sem leitura, `null`. */
@@ -295,7 +312,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "conciliar_financeiro_imovel",
       description:
-        "Concilia o financeiro de UM imóvel num período (check-in entre as datas): faturamento bruto, comissão do canal, taxa de limpeza, repasse do co-anfitrião, líquido do anfitrião e lançamentos locais a pagar/receber; aponta reservas que não fecham. Só leitura. Aplica a fórmula aprovada: Repasse Líquido = Diárias Brutas − Comissão OTA − Taxa de Limpeza − Taxa de Gestão (%) − Despesas a Pagar + Recebíveis (livro-caixa). Passe `taxaGestaoPct` quando a pessoa informar; sem ele a gestão não é descontada e isso vira pendência. Liste SEMPRE as discrepâncias quando houver.",
+        "Concilia o financeiro de UM imóvel num período, pelo dia do pagamento, igual aos Ganhos do canal: faturamento bruto, comissão do canal, taxa de limpeza, repasse do co-anfitrião, líquido do anfitrião por mês, o que ainda falta receber e lançamentos locais a pagar/receber; aponta reservas que não fecham. Só leitura. Aplica a fórmula aprovada: Repasse Líquido = Diárias Brutas − Comissão OTA − Taxa de Limpeza − Taxa de Gestão (%) − Despesas a Pagar + Recebíveis (livro-caixa). Passe `taxaGestaoPct` quando a pessoa informar; sem ele a gestão não é descontada e isso vira pendência. Liste SEMPRE as discrepâncias quando houver.",
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
@@ -303,7 +320,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           ate: { type: "string", description: "Fim do período (inclusive), YYYY-MM-DD." },
           taxaGestaoPct: {
             type: ["number", "null"],
-            description: "Taxa de gestão em % sobre as diárias brutas (null se não informada).",
+            description: "Taxa de gestão em % (null se não informada).",
           },
         },
         ["propertyId", "de", "ate", "taxaGestaoPct"],
@@ -317,11 +334,12 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           return {
             erro: "Período inválido: informe de/até em YYYY-MM-DD, com 'de' antes de 'até'.",
           };
-        const [res, led] = await Promise.all([
+        const [fat, res, led] = await Promise.all([
+          readEarnings(db, [id], de, ate),
           db
             .from("property_reservations")
             .select(
-              "id, checkin_date, checkout_date, status, source, amount, net_total, ota_commission, cleaning_fee, cohost_payout, cohost_payout_estimate, host_net_payout",
+              "id, checkin_date, checkout_date, status, source, amount, net_total, cleaning_fee, cohost_payout, host_net_payout",
             )
             .eq("property_id", id)
             .gte("checkin_date", de)
@@ -336,9 +354,9 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             .limit(1000),
         ]);
         if (res.error) return fromDbError(res.error, "leitura", "as reservas");
-        const reservas = (res.data ?? []) as ReconcileReservation[];
-        const rec = reconcileProperty(reservas);
-        const anuncios = await reservationListings(db, [id], de, ate);
+        if (fat.erro) return fat.erro;
+        const { discrepancias } = reconcileProperty((res.data ?? []) as ReconcileReservation[]);
+        const { estadias, totais, ...foraDosTotais } = totaisDoExtrato(fat.rows);
         const lanc = ledgerTotals(
           (led.error ? [] : (led.data ?? [])) as Array<{
             direction: string;
@@ -349,7 +367,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         // Antes, falha no livro-caixa virava "zero despesas" em silêncio e o repasse saía maior que o real.
         const avisosLeitura = [
           ...(led.error ? ["não consegui ler o livro-caixa: despesas não incluídas"] : []),
-          ...(anuncios ? [] : [LISTINGS_UNREAD]),
+          ...fat.avisos,
           ...(hitLimit(res.data, 1000) || hitLimit(led.data, 1000) ? [TRUNCATION_NOTE] : []),
         ];
         const pctRaw = args.taxaGestaoPct;
@@ -361,15 +379,29 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           Number(pctRaw) > 100
             ? null
             : Number(pctRaw);
-        const repasse = repasseLiquido(rec.totais, lanc, pct);
+        const repasse = repasseLiquido(totais, lanc, pct);
         return {
           periodo: { de, ate },
-          ...rec,
-          ...(anuncios?.size ? { porAnuncio: receitaPorAnuncio(reservas, anuncios), regraDosAnuncios: LISTING_RULE } : {}),
+          estadias,
+          totais,
+          ...foraDosTotais,
+          porMes: byMonth(fat.rows).map((m) => ({
+            mes: m.month,
+            bruto: m.gross,
+            liquidoPagoPeloCanal: m.net,
+            doAnfitriao: m.host,
+            doCoAnfitriao: m.cohost,
+            aReceber: m.scheduled.net,
+            semRegistroNoExtrato: m.unrecorded.net,
+          })),
+          discrepancias,
+          ...(fat.rows.some((r) => r.is_twin)
+            ? { porAnuncio: receitaPorAnuncio(fat.rows), regraDosAnuncios: LISTING_RULE }
+            : {}),
           lancamentosLocais: lanc,
           repasse,
           fechaSemDiscrepancia:
-            rec.discrepancias.length === 0 &&
+            discrepancias.length === 0 &&
             repasse.pendencias.length === 0 &&
             avisosLeitura.length === 0,
           ...(avisosLeitura.length
@@ -379,11 +411,11 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
               }
             : {}),
           premissas: [
-            "diárias brutas = valor da reserva gravado (confirmadas e concluídas, check-in no período)",
-            "taxa de gestão incide sobre as diárias brutas; livro-caixa filtrado por vencimento no período",
-            "valores em BRL, como gravados nas reservas",
+            ...EARNINGS_NOTES,
+            "diárias brutas = o que o canal pagou mais a comissão dele; taxa de gestão incide sobre o valor pago pelas reservas; livro-caixa filtrado por vencimento no período",
+            "discrepâncias: reservas com check-in no período",
           ],
-          orientacao: rec.estadias ? undefined : NO_ACCESS_HINT,
+          orientacao: fat.rows.length ? undefined : NO_ACCESS_HINT,
         };
       },
     },
@@ -609,7 +641,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "conciliar_financeiro_consolidado",
       description:
-        "Concilia o financeiro de VÁRIOS imóveis de uma vez (check-in entre `de` e `ate`): faturamento bruto, comissões do canal, taxa de limpeza, despesas do livro-caixa, repasse líquido global e rankings dos imóveis de maior receita e maior custo. `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Mesma fórmula do `conciliar_financeiro_imovel`; sem `taxaGestaoPct` a gestão não é descontada e isso vira pendência. Só leitura.",
+        "Concilia o financeiro de VÁRIOS imóveis de uma vez (pagamentos entre `de` e `ate`, igual aos Ganhos do canal): faturamento bruto, comissões do canal, taxa de limpeza, despesas do livro-caixa, repasse líquido global e rankings dos imóveis de maior receita e maior custo. `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Mesma fórmula do `conciliar_financeiro_imovel`; sem `taxaGestaoPct` a gestão não é descontada e isso vira pendência. Só leitura.",
       parameters: schema(
         {
           de: { type: "string", description: "YYYY-MM-DD." },
@@ -635,11 +667,12 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         const ids = pedidos.length ? pedidos.filter((i) => visible.has(i)) : [...ctx.propertyIds];
         const foraDoAlcance = pedidos.filter((i) => !visible.has(i));
         if (!ids.length) return { ...notVisible, foraDoAlcance };
-        const [res, led, props, anuncios] = await Promise.all([
+        const [fat, res, led, props] = await Promise.all([
+          readEarnings(db, ids, de, ate),
           db
             .from("property_reservations")
             .select(
-              "id, property_id, checkin_date, checkout_date, status, source, amount, net_total, ota_commission, cleaning_fee, cohost_payout, cohost_payout_estimate, host_net_payout",
+              "id, property_id, checkin_date, checkout_date, status, source, amount, net_total, cleaning_fee, cohost_payout, host_net_payout",
             )
             .in("property_id", ids)
             .gte("checkin_date", de)
@@ -653,9 +686,9 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             .lte("due_date", ate)
             .limit(5000),
           db.from("properties").select("id, name").in("id", ids).limit(500),
-          reservationListings(db, ids, de, ate),
         ]);
         if (res.error) return fromDbError(res.error, "leitura", "as reservas");
+        if (fat.erro) return fat.erro;
         const cortado = hitLimit(res.data, 5000) || hitLimit(led.data, 5000);
         const names = new Map<string, string>(
           ((props.data ?? []) as Array<{ id: string; name: string | null }>).map((p) => [
@@ -673,30 +706,30 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             ? null
             : Number(pctRaw);
         const out = consolidateFinance({
+          earnings: fat.rows,
           reservations: res.data ?? [],
           ledger: led.error ? [] : (led.data ?? []),
           names,
           taxaGestaoPct: pct,
-          listings: anuncios ?? undefined,
         });
         return {
           periodo: { de, ate },
           ...out,
-          ...(anuncios?.size ? { regraDosAnuncios: LISTING_RULE } : {}),
+          ...(out.anunciosGemeos ? { regraDosAnuncios: LISTING_RULE } : {}),
           foraDoAlcance: foraDoAlcance.length ? foraDoAlcance : undefined,
           avisos: [
             ...out.avisos,
-            ...(anuncios ? [] : [LISTINGS_UNREAD]),
+            ...fat.avisos,
             ...(led.error ? ["não consegui ler o livro-caixa: despesas não incluídas"] : []),
             ...(cortado ? [TRUNCATION_NOTE] : []),
           ],
           ...(cortado ? { truncado: true } : {}),
           premissas: [
-            "diárias brutas = valor das reservas confirmadas e concluídas com check-in no período",
-            "livro-caixa filtrado por vencimento no período; taxa de gestão incide sobre as diárias brutas",
+            ...EARNINGS_NOTES,
+            "livro-caixa filtrado por vencimento no período; taxa de gestão incide sobre o valor pago pelas reservas",
             "custo do imóvel = comissão do canal + taxa de limpeza + despesas do livro-caixa",
           ],
-          orientacao: out.estadias ? undefined : NO_ACCESS_HINT,
+          orientacao: fat.rows.length ? undefined : NO_ACCESS_HINT,
         };
       },
     },

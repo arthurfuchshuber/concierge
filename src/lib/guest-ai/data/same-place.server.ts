@@ -28,7 +28,7 @@ export const SAME_PLACE_LIMITS = { listings: 60, learnings: 400, faqs: 400, fiel
  * aqui. O que o código garante é que segredo não atravessa (`SECRET_SCRUBBER`, em `buildSamePlace`); quem julga o alcance
  * da frase é a IA, com a unidade de origem e `SAME_PLACE_READING`. Título de regra, horário ou cobrança segue o recorte da descrição.
  */
-function publicNotes(id: string, faqs: readonly Row[], fields: readonly Row[]): string[] {
+export function publicNotes(id: string, faqs: readonly Row[], fields: readonly Row[]): string[] {
   const mine = fields.filter((e) => e["property_id"] === id);
   const audience = new Map(mine.map((e) => [text(e["field_key"]), e["custom_audience"]]));
   const line = (label: string, value: string) => (value && !isReservedHeading(label) && faqAudience(`${label}\n${value}`) === "P" ? [label ? `${label}: ${value}` : value] : []);
