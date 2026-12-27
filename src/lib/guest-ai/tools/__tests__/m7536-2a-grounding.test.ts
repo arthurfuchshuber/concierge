@@ -89,7 +89,7 @@ describe("M7.5.36 2A · o roteiro troca as frases conflitantes pelo princípio d
   it("diz o limite da confirmação com naturalidade, sem promessa de avisar e sem a frase antiga", async () => {
     const { buildSystemPrompt } = await import("@/lib/guest-ai/system-prompt");
     const p = buildSystemPrompt("guide_chat", undefined, { phase: "in_stay" });
-    expect(p).toContain("explique com naturalidade até onde conseguiu confirmar");
+    expect(p).toContain("diga com naturalidade até onde confirmou");
     expect(p).toContain("nunca prometa avisar depois");
     expect(p).toContain("não prova nada sobre o assunto: diga com naturalidade o que não conseguiu confirmar");
     expect(p).not.toContain("sem afirmar que pesquisou");

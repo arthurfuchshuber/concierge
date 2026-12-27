@@ -2,6 +2,7 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertRowsChanged } from "@/lib/confirmed-write";
 import {
   ACCESS_METHODS,
   accessModeForMethod,
@@ -174,8 +175,9 @@ export const savePropertyAccess = createServerFn({ method: "POST" })
     if (fields.length === 0) return { ok: true, saved: [] as string[] };
 
     (await import("@/lib/credential-write-guard")).assertCredentialsWritable(patch); // M7.1-CREDS-02
-    const { error } = await sb.from("properties").update(patch).eq("id", data.propertyId);
+    const { data: changed, error } = await sb.from("properties").update(patch).eq("id", data.propertyId).select("id");
     if (error) throw new Error("Não conseguimos salvar as credenciais agora. Tente de novo.");
+    assertRowsChanged(changed); // M7.5.76: antes da trilha, que não registra o que não foi gravado
 
     // Auditoria: só os NOMES dos campos e o método escolhido; nunca códigos nem senhas.
     const { writeAuditLog } = await import("@/lib/audit-log.server");

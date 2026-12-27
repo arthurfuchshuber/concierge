@@ -36,6 +36,8 @@ const signed = (p: string, tok = "?token=SEGREDO") => `${ORIGIN}/storage/v1/obje
 const FOREIGN = "https://outro.supabase.co/storage/v1/object/sign/property-images/dono/l.png?token=T";
 
 const sb = {
+  // M7.5.76: quem edita pode alterar todos os imóveis do lote; aqui só a regra da FOTO recusa.
+  rpc: async () => ({ data: true, error: null }),
   from: () => ({
     select: () => ({ in: async (_c: string, ids: string[]) => ({ data: h.rows.filter((r) => ids.includes(r.id)), error: null }) }),
     update: (row: Record<string, unknown>) => {

@@ -101,6 +101,8 @@ export const OPS_REFUSAL_CODES = [
   "state_unavailable",
   // execução (live): a rotina oficial do painel recusou ou falhou; a previsão encontrou a da equipe
   "panel_refused",
+  /** M7.5.72: entrada reconhecida; o painel recusou pela estadia anterior e ela ficou em espera. */
+  "entry_waiting_previous_stay",
   "apply_failed",
   "staff_prediction_race",
   "staff_author_unknown",
@@ -152,6 +154,8 @@ export interface OpsCardState {
   /** Late checkout formal já registrado no card de saída (R6), e quando foi aprovado. */
   lateCheckoutTime: string | null;
   lateCheckoutApprovedAt: string | null;
+  /** Entrada em espera pela limpeza anterior, e quem a reconheceu (M7.5.72). */
+  standby?: "ai" | "host" | null;
 }
 
 /** Estado da conversa relevante para as travas (pedido 6 da diretriz). */
