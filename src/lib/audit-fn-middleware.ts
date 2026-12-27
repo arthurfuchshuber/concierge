@@ -71,9 +71,9 @@ export const auditServerCalls = createMiddleware({ type: "function" }).server(
       }
       return result;
     } catch (error) {
-      // M7.5.75: a edição do cadastro pode ter salvado uma parte antes de falhar.
       const captured = await activityAfter(name, before, null);
       await record(name, method, startedAt, error, payload, serverFnMeta?.filename);
+      // M7.5.75: a edição do cadastro pode ter salvado uma parte antes de falhar.
       if (captured?.edit) await scheduleActivity(name, payload, null, captured, true);
       throw error;
     }

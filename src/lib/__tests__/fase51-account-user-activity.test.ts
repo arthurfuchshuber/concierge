@@ -182,7 +182,7 @@ describe("Fase 51 · best-effort (nunca quebra o fluxo)", () => {
   it("o middleware só registra DEPOIS do sucesso, em segundo plano e sem mudar a resposta", () => {
     const src = readFileSync("src/lib/audit-fn-middleware.ts", "utf8");
     const after = src.indexOf("const result = await next();");
-    expect(src.indexOf("await scheduleActivity(name, payload, result, before);")).toBeGreaterThan(after);
+    expect(src.indexOf("await scheduleActivity(name, payload, result, captured);")).toBeGreaterThan(after);
     expect(src).toContain("runInBackground(() =>");
     // falha do registro nunca chega à tela: o agendamento tem o próprio try/catch silencioso
     expect(src).toMatch(/scheduleActivity[\s\S]*catch \(e\) \{\s*\/\* silent — activity log must not break the main server action \*\//);
