@@ -22,7 +22,10 @@ export const Route = createFileRoute("/api/public/cron/auto-checkout")({
           // pendências de retorno (decisão pendente, encaminhamento, chamado) fecham no horário de checkout
           const { closePendenciesAtCheckout } = await import("@/lib/checkout-pendencias.server");
           const pendencies = await closePendenciesAtCheckout(supabaseAdmin);
-          return Response.json({ ok: true, ...result, pendencies });
+          // entrada reconhecida pela IA que esperava a estadia anterior, quando nenhuma conclusão de limpeza a liberou
+          const { sweepAiEntryHolds } = await import("@/lib/host-milestone/standby.server");
+          const entries = await sweepAiEntryHolds();
+          return Response.json({ ok: true, ...result, pendencies, entries });
         } catch (err) {
           console.error("[cron:auto-checkout]", err);
           return Response.json({ ok: false, error: "scan failed" }, { status: 500 });

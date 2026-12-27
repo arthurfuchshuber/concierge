@@ -62,13 +62,13 @@ export function createExternalHttp(opts: { fetch?: Fetch; now?: () => number } =
 } {
   const doFetch: Fetch = opts.fetch ?? ((u, i) => fetch(u, i));
   const now = opts.now ?? (() => Date.now());
-  let cache = new Map<string, { until: number; body: unknown }>();
+  let cache = new Map<string, { until: number; at: number; body: unknown }>();
   const breaker = new Map<ExternalProvider, { fails: number; openUntil: number }>();
 
   const http = (async (provider, path, init) => {
     const key = `${provider}:${path}:${init.body ?? ""}`;
     const hit = cache.get(key);
-    if (hit && hit.until > now()) return { ok: true, status: 200, json: async () => hit.body };
+    if (hit && hit.until > now() && !init.fresh) return { ok: true, status: 200, json: async () => hit.body, ageMs: Math.max(0, now() - hit.at) };
     const b = breaker.get(provider) ?? { fails: 0, openUntil: 0 };
     if (b.openUntil > now()) throw new ExternalUnavailable("breaker_open");
 
@@ -117,8 +117,8 @@ export function createExternalHttp(opts: { fetch?: Fetch; now?: () => number } =
     }
     breaker.set(provider, { fails: 0, openUntil: 0 });
     if (cache.size >= CACHE_MAX) cache = new Map([...cache].slice(1)); // descarta a entrada mais antiga
-    cache.set(key, { until: now() + EXTERNAL_CACHE_TTL_MS[provider], body });
-    return { ok: true, status: res.status, json: async () => body };
+    cache.set(key, { until: now() + EXTERNAL_CACHE_TTL_MS[provider], at: now(), body });
+    return { ok: true, status: res.status, json: async () => body, ageMs: 0 };
   }) as ExternalHttp & { reset(): void };
   http.reset = () => {
     cache.clear();

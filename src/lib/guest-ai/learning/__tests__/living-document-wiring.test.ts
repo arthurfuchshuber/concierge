@@ -1,3 +1,4 @@
+import { OPEN_STORED_TEXT } from "@/lib/guest-ai/__tests__/helpers/open-stored-text";
 import { describe, expect, it, vi } from "vitest";
 import { composeTurnPrompt } from "@/lib/guest-ai/composer";
 import { normalizeHistory } from "@/lib/guest-ai/history";
@@ -68,7 +69,7 @@ describe("Proposta de candidato (fora do módulo, só service_role)", () => {
 
   it("passa pelas travas e chama o RPC com os dados do candidato", async () => {
     const rpc = vi.fn(async () => ({ data: "new-id", error: null }));
-    const r = await proposeLearningCandidate(input, { db: { rpc } });
+    const r = await proposeLearningCandidate(input, { db: { rpc }, guard: OPEN_STORED_TEXT });
     expect(r).toEqual({ ok: true, id: "new-id", duplicate: false });
     expect(rpc).toHaveBeenCalledWith("guest_ai_learning_propose", {
       p_property_id: P1,
@@ -81,13 +82,13 @@ describe("Proposta de candidato (fora do módulo, só service_role)", () => {
 
   it("candidato recusado pelas travas nunca chega ao banco", async () => {
     const rpc = vi.fn();
-    const r = await proposeLearningCandidate({ ...input, evidence: { ...input.evidence, closed: false } }, { db: { rpc } });
+    const r = await proposeLearningCandidate({ ...input, evidence: { ...input.evidence, closed: false } }, { db: { rpc }, guard: OPEN_STORED_TEXT });
     expect(r.ok).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it("duplicata (RPC devolve null) e erro do banco", async () => {
-    expect(await proposeLearningCandidate(input, { db: { rpc: async () => ({ data: null, error: null }) } })).toEqual({ ok: true, id: null, duplicate: true });
-    expect(await proposeLearningCandidate(input, { db: { rpc: async () => ({ data: null, error: { message: "x" } }) } })).toEqual({ ok: false, code: "propose_failed" });
+    expect(await proposeLearningCandidate(input, { db: { rpc: async () => ({ data: null, error: null }) }, guard: OPEN_STORED_TEXT })).toEqual({ ok: true, id: null, duplicate: true });
+    expect(await proposeLearningCandidate(input, { db: { rpc: async () => ({ data: null, error: { message: "x" } }) }, guard: OPEN_STORED_TEXT })).toEqual({ ok: false, code: "propose_failed" });
   });
 });

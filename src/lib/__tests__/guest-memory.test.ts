@@ -3,6 +3,8 @@
  * avaliação interna, guard de segredos), fatos objetivos de horário, montagem dentro do limite técnico de
  * tamanho e o ciclo completo (uma chamada por ciclo, tentativas × adiamentos, posse, desligamento). Sem rede.
  */
+import { OPEN_STORED_TEXT } from "@/lib/guest-ai/__tests__/helpers/open-stored-text";
+import type { StoredTextGuard } from "@/lib/guest-ai/data/credentials.server";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -341,6 +343,10 @@ class MemoryStore implements GuestMemoryStore {
       })
       .slice(0, limit);
   }
+  stored: StoredTextGuard | null = OPEN_STORED_TEXT;
+  async storedText() {
+    return this.stored;
+  }
   async claim(s: PendingStay, o: { leaseSeconds: number }): Promise<ClaimResult> {
     const r = this.runs.get(s.reservationId);
     if (r && (r.status === "done" || r.status === "skipped")) return { kind: "completed" as const };
@@ -524,6 +530,27 @@ describe("Memória pós-checkout · ciclo", () => {
     const learning = vi.fn(async () => { throw new Error("x"); });
     const r = await runGuestMemoryCycle({ store: s, provider: provider([okJson(output())]), env: ON, learning, log: () => {} });
     expect(r).toMatchObject({ recorded: 1, failed: 0 });
+  });
+
+  it("M7.5.61: sem a conferência com o cadastro, a estadia é adiada sem chamada e sem gravar", async () => {
+    const s = one();
+    s.stored = null;
+    const p = provider([okJson(output())]);
+    expect(await run(s, p)).toMatchObject({ processed: 1, recorded: 0, failed: 0, deferred: 1 });
+    expect(p.calls).toHaveLength(0);
+    expect(s.records).toEqual([]);
+    expect(s.finishes[0]).toContain("secret_check_unavailable");
+  });
+
+  it("M7.5.61: o modelo lê a conversa conferida, e a frase recusada não é gravada", async () => {
+    const s = one();
+    s.stored = { clean: (m) => m.map(() => "fala conferida"), storable: () => false };
+    const p = provider([okJson(output())]);
+    expect(await run(s, p)).toMatchObject({ recorded: 1 });
+    const sent = JSON.stringify(p.calls[0]!.messages);
+    expect(sent).toContain("fala conferida");
+    expect(sent).not.toContain(CONV[0]!.text);
+    expect(s.records[0]!.result.behavioralNotes).toEqual([]);
   });
 
   it("idempotente: estadia já resumida ⇒ nenhuma chamada ao modelo; concluída nunca é readquirida", async () => {

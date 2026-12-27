@@ -48,6 +48,8 @@ import {
   type StaySummary,
 } from "./contracts";
 import type { ExtractInput, ExtractResult } from "@/lib/guest-ai-learning/extractor.server";
+import { fetchStoredTextGuard, type StoredTextGuard } from "@/lib/guest-ai/data/credentials.server";
+import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import type { TranscriptSpeaker } from "@/lib/guest-ai-learning/extractor";
 import {
   buildStayMemoryPrompt,
@@ -233,6 +235,8 @@ export interface GuestMemoryStore {
   bindTitular(reservationId: string, token: string): Promise<BindResult>;
   /** Memória anterior do titular DESTA reserva (inclui a avaliação interna); só com a posse vigente. */
   profile(reservationId: string, token: string): Promise<ProfileResult>;
+  /** Conferência com o cadastro do imóvel (M7.5.61). `null` ⇒ não deu para ler: nada é resumido nem gravado agora. */
+  storedText(propertyId: string): Promise<StoredTextGuard | null>;
   /** Grava o resumo e conclui a estadia na mesma transação. */
   record(input: {
     reservationId: string;
@@ -501,6 +505,13 @@ export async function runGuestMemoryCycle(
           },
         };
       } else {
+        const guard = await deps.store.storedText(stay.propertyId);
+        if (!guard) {
+          await close("deferred", "secret_check_unavailable");
+          return;
+        }
+        const recent = m.messages.slice(-GUEST_MEMORY_MAX_MESSAGES);
+        const clean = guard.clean(recent);
         const prompt = limits
           ? buildStayMemoryPrompt(
               {
@@ -509,7 +520,7 @@ export async function runGuestMemoryCycle(
                 previousStays: profile.stays,
                 stay: { checkinDate: m.checkinDate, checkoutDate: m.checkoutDate },
                 facts: deriveStayFacts(m),
-                messages: m.messages.slice(-GUEST_MEMORY_MAX_MESSAGES),
+                messages: recent.map((x, i) => ({ ...x, text: clean[i]! })),
               },
               limits,
             )
@@ -547,7 +558,7 @@ export async function runGuestMemoryCycle(
           return;
         }
         try {
-          memory = validateStayMemoryOutput(llm.json, prompt.refs);
+          memory = validateStayMemoryOutput(llm.json, prompt.refs, guard.storable);
         } catch (e) {
           await close(
             "failed",
@@ -941,6 +952,7 @@ export function createSupabaseGuestMemoryStore(admin: Admin): GuestMemoryStore {
       return { kind: d.result === "lease_lost" ? "lease_lost" : "invalid" };
     },
 
+    storedText: (propertyId) => fetchStoredTextGuard(propertyId, { db: admin as unknown as GuestAiDb }),
     async profile(reservationId, token) {
       const { data, error } = await admin.rpc("guest_ai_stay_memory_profile", {
         p_reservation_id: reservationId,
