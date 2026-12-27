@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T11:44:23.121Z";
+export const GENERATED_AT = "2026-12-27T11:46:31.661Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -16456,6 +16456,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn-chain.ts",
     "audience": [],
     "content_hash": "112e30198dce0eb39f43b9746960cf2f"
+  },
+  {
+    "doc_key": "rule:unreadGuestMessage",
+    "kind": "rule",
+    "title": "Regra — unreadGuestMessage",
+    "content": "Há fala do hóspede que a IA não leu depois desta leitura? Na dúvida, `unknown` (e nada é gravado).\nA própria mensagem de origem conta como lida mesmo com o turno dela ainda aberto: a linha só nasce depois da leitura\ne da avaliação, e a chave mensagem + ação impede que ela mude depois.",
+    "source_path": "src/lib/guest-eta-after-link.server.ts",
+    "audience": [],
+    "content_hash": "802381eeb8af31f39d2a060dfdda9bfc"
   },
   {
     "doc_key": "rule:UNSCOPED_CHANNEL_OWNERS",

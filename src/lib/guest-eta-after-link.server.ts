@@ -60,7 +60,11 @@ async function pendingReadings(db: SupabaseClient, conversationId: string): Prom
     .filter((r) => r.mode === "live" && r.code === "no_reservation");
 }
 
-/** Há fala do hóspede que a IA não leu depois desta leitura? Na dúvida, `unknown` (e nada é gravado). */
+/**
+ * Há fala do hóspede que a IA não leu depois desta leitura? Na dúvida, `unknown` (e nada é gravado).
+ * A própria mensagem de origem conta como lida mesmo com o turno dela ainda aberto: a linha só nasce depois da leitura
+ * e da avaliação, e a chave mensagem + ação impede que ela mude depois.
+ */
 async function unreadGuestMessage(db: SupabaseClient, conversationId: string, reading: Reading): Promise<"none" | "unread" | "unknown"> {
   const newest = await db
     .from("property_chat_messages")

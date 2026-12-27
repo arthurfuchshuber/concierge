@@ -229,6 +229,14 @@ describe("M7.5.84 · o vínculo", () => {
     expect(b.cardWrites()).toBe(1);
     expect(b.events()).toEqual(["filled"]);
   });
+  it("turno da própria mensagem ainda aberto, com a leitura já gravada: preenche uma única vez", async () => {
+    const b = bench({ tables: { guest_ai_turns: [{ id: id("5"), conversation_id: CONV, trigger_message_id: id("e"), state: "generating", outcome_kind: null, outcome_code: null }] } });
+    await b.link();
+    await b.link();
+    expect(b.cards()).toEqual(FILLED);
+    expect(b.cardWrites()).toBe(1);
+    expect(b.events()).toEqual(["filled"]);
+  });
   it("conversa já ligada não relê nada", async () => {
     const b = bench();
     b.db.tables["property_chat_conversations"]![0]!["reservation_id"] = RES;
