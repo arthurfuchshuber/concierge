@@ -7,6 +7,8 @@ const h = vi.hoisted(() => ({
   fail: new Set<string>(),
   /** Mudança feita por outra pessoa logo depois de o acesso ser retirado. */
   afterRevoke: null as null | (() => void),
+  /** Roda logo depois de uma ficha virar "cancelada". */
+  afterCancel: null as null | (() => void),
   notices: [] as unknown[],
   audits: [] as unknown[],
   db: {} as Record<string, unknown>,
@@ -25,7 +27,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: h.db })
 vi.mock("@/lib/access-notice.server", () => ({ sendAccessRemovedNotice: async (n: unknown) => void h.notices.push(n) }));
 vi.mock("@/lib/audit-log.server", () => ({ writeAuditLog: async (_t: string, r: unknown) => (h.audits.push(r), true) }));
 
-import { ACCESS_NOT_RESTORED, ACCESS_REMOVAL_FAILED, CANCELLATION_NOT_SAVED, cancellationCutoff, promoteDueProviderCancellations } from "@/lib/provider-cancellation.server";
+import { ACCESS_NOT_RESTORED, ACCESS_REMOVAL_FAILED, ACCESS_STILL_ACTIVE, CANCELLATION_NOT_SAVED, cancelProviderWithAccess, cancellationCutoff, promoteDueProviderCancellations } from "@/lib/provider-cancellation.server";
 import { runResolveScheduledCancellation, runSetStakeholderStatus } from "@/lib/stakeholders.functions";
 
 let clock = 0;
@@ -43,6 +45,7 @@ Object.assign(h.db, {
       if (patch) rows.forEach((r) => Object.assign(r, patch, { updated_at: `v${++clock}` }));
       const out = { data: rows.map((r) => ({ ...r })), error: null };
       if (table === "account_members" && patch?.status === "revoked" && rows.length) h.afterRevoke?.();
+      if (table === "service_providers" && patch?.status === "canceled" && rows.length) h.afterCancel?.();
       return out;
     };
     const c: Record<string, unknown> = {
@@ -75,6 +78,7 @@ const ficha = (id = "p1") => h.tables.service_providers!.find((p) => p.id === id
 beforeEach(() => {
   h.fail.clear();
   h.afterRevoke = null;
+  h.afterCancel = null;
   h.notices.length = 0;
   h.audits.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -236,6 +240,51 @@ describe("ficha mudada por outra pessoa enquanto o cancelamento roda", () => {
     };
     await expect(confirmar()).rejects.toThrow(CANCELLATION_NOT_SAVED);
     expect(member("prest")).toMatchObject({ status: "revoked", updated_at: "outra-pessoa" });
+  });
+});
+
+describe("duas fichas do mesmo login na mesma conta", () => {
+  beforeEach(() => void (ficha("p2").member_user_id = "prest"));
+
+  it("canceladas ao mesmo tempo: o acesso sai, com um só registro e um só aviso", async () => {
+    const cancelar = (id: string) =>
+      cancelProviderWithAccess({
+        accountId: "titular",
+        providerId: id,
+        actorId: "operador",
+        write: (status) => (h.db as never as { from: (t: string) => any }).from("service_providers").update({ status: "canceled" }).eq("id", id).eq("status", status).select("id"),
+      });
+    await Promise.all([cancelar("p1"), cancelar("p2")]);
+    expect([ficha().status, ficha("p2").status, member("prest").status]).toEqual(["canceled", "canceled", "revoked"]);
+    expect(h.audits).toHaveLength(1);
+    expect(h.notices).toHaveLength(1);
+    expect(h.tables.stakeholder_events!.filter((e) => (e.metadata as Row).source === "access_removed")).toHaveLength(1);
+  });
+
+  it("a outra é cancelada entre a conferência e a gravação desta: a reconferência retira", async () => {
+    h.afterCancel = () => void (ficha("p2").status = "canceled");
+    await setStatus("canceled");
+    expect(member("prest").status).toBe("revoked");
+    expect(h.audits).toHaveLength(1);
+  });
+
+  it("uma depois da outra: só a última retira", async () => {
+    await setStatus("canceled");
+    expect(member("prest").status).toBe("active");
+    await setStatus("canceled", "2020-01-10", "p2");
+    expect(member("prest").status).toBe("revoked");
+  });
+
+  it("falha na retirada tardia: o cancelamento vale, a pessoa é avisada e fica no histórico", async () => {
+    h.afterCancel = () => {
+      ficha("p2").status = "canceled";
+      h.fail.add("account_members:update");
+    };
+    await expect(setStatus("canceled")).rejects.toThrow(ACCESS_STILL_ACTIVE);
+    expect([ficha().status, member("prest").status]).toEqual(["canceled", "active"]);
+    expect(h.tables.stakeholder_events!.map((e) => (e.metadata as Row).source)).toEqual(["access_still_active"]);
+    expect(h.audits).toEqual([]);
+    expect(h.notices).toEqual([]);
   });
 });
 

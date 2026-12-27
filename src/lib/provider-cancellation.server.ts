@@ -3,6 +3,8 @@
 // - O acesso sai ANTES de a ficha virar "cancelada". Se a retirada falhar, a ficha não muda e basta repetir.
 // - A ficha só é gravada se ainda estiver na situação lida. Se alguém a mudou nesse meio tempo (ou a gravação falhou), o acesso
 //   que ESTA passagem retirou é devolvido. Histórico, auditoria e e-mail só depois de a ficha confirmar o cancelamento.
+// - Quem mantém o acesso por outra ficha é reconferido DEPOIS de esta ficha ser gravada: com duas fichas canceladas ao mesmo
+//   tempo, as duas gravam antes de reconferir e a última enxerga as duas canceladas.
 // - Só na passagem para "cancelada". Se a equipe devolver o acesso depois, salvar a ficha de novo não o retira.
 // - Voltar a ficha para ativa não devolve o acesso sozinho: quem cuida da equipe reativa a pessoa.
 // - Convite ainda não aceito fica como está: o convite não guarda a qual ficha pertence, e o e-mail sozinho não prova o vínculo.
@@ -27,6 +29,9 @@ export function cancellationCutoff(now = new Date()): string {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now);
   return new Date(`${day}T00:00:00-03:00`).toISOString();
 }
+
+export const ACCESS_STILL_ACTIVE =
+  "O cancelamento foi salvo, mas não foi possível confirmar que o prestador perdeu o acesso ao sistema. Peça ao titular da conta para conferir essa pessoa na equipe.";
 
 /** Login que perde o acesso com o cancelamento desta ficha, ou `null` quando ninguém perde. */
 async function loginToRemove(db: Db, accountId: string, providerId: string, memberUserId: string | null): Promise<string | null> {
@@ -87,22 +92,11 @@ export async function cancelProviderWithAccess(input: CancelInput): Promise<void
   if (!first || (expected && first.status !== expected)) throw new Error(CANCELLATION_NOT_SAVED);
   const target = first.status === "canceled" ? null : await loginToRemove(db, accountId, providerId, first.member_user_id);
 
-  type Member = { id: string; updated_at: string };
   let removed: Member | null = null;
   if (target) {
     // Relê logo antes de retirar: alguém pode ter reativado a ficha durante as conferências acima.
     if ((await ficha())?.status !== first.status) throw new Error(CANCELLATION_NOT_SAVED);
-    const rows = (await read(
-      db
-        .from("account_members")
-        .update({ status: "revoked" })
-        .eq("owner_id", accountId)
-        .eq("member_user_id", target)
-        .eq("status", "active")
-        .neq("role", "owner")
-        .select("id, updated_at"),
-    )) as Member[] | null;
-    removed = rows?.[0] ?? null;
+    removed = await revoke(db, accountId, target);
   }
 
   let saved = false;
@@ -119,11 +113,44 @@ export async function cancelProviderWithAccess(input: CancelInput): Promise<void
     if (removed) await restoreAccess(db, input, removed);
     throw new Error(CANCELLATION_NOT_SAVED);
   }
-  if (removed && target) await recordRemoval(db, input, target, removed.id);
+  if (removed && target) return recordRemoval(db, input, target, removed.id);
+  if (!target && first.status !== "canceled" && first.member_user_id) await removeLate(db, input, first.member_user_id, ficha);
+}
+
+type Member = { id: string; updated_at: string };
+
+async function revoke(db: Db, accountId: string, memberUserId: string): Promise<Member | null> {
+  const rows = (await read(
+    db
+      .from("account_members")
+      .update({ status: "revoked" })
+      .eq("owner_id", accountId)
+      .eq("member_user_id", memberUserId)
+      .eq("status", "active")
+      .neq("role", "owner")
+      .select("id, updated_at"),
+  )) as Member[] | null;
+  return rows?.[0] ?? null;
+}
+
+/** O acesso tinha ficado por outra ficha: reconfere agora que esta já está cancelada. Falhar aqui não desfaz o cancelamento. */
+async function removeLate(db: Db, input: CancelInput, memberUserId: string, ficha: () => Promise<{ status: string } | null>): Promise<void> {
+  let removed: Member | null = null;
+  try {
+    const target = await loginToRemove(db, input.accountId, input.providerId, memberUserId);
+    if (!target || (await ficha())?.status !== "canceled") return;
+    removed = await revoke(db, input.accountId, target);
+  } catch {
+    console.error("[prestador-cancelado] acesso não retirado depois do cancelamento", { provider: input.providerId });
+    await note(db, input, "Cancelamento salvo, mas não foi possível confirmar a retirada do acesso ao sistema. Confira a pessoa na equipe.", "access_still_active");
+    throw new Error(ACCESS_STILL_ACTIVE);
+  }
+  // Duas passagens podem chegar aqui juntas: só registra quem de fato alterou a linha.
+  if (removed) await recordRemoval(db, input, memberUserId, removed.id);
 }
 
 /** Devolve o acesso retirado nesta passagem, só se ele ainda estiver exatamente como ela o deixou. */
-async function restoreAccess(db: Db, input: CancelInput, member: { id: string; updated_at: string }): Promise<void> {
+async function restoreAccess(db: Db, input: CancelInput, member: Member): Promise<void> {
   let ok = false;
   try {
     const { data, error } = await db
@@ -144,7 +171,7 @@ async function restoreAccess(db: Db, input: CancelInput, member: { id: string; u
   throw new Error(ACCESS_NOT_RESTORED);
 }
 
-async function changedSince(db: Db, member: { id: string; updated_at: string }): Promise<boolean> {
+async function changedSince(db: Db, member: Member): Promise<boolean> {
   const { data, error } = await db.from("account_members").select("status, updated_at").eq("id", member.id).maybeSingle();
   return !error && (!data || data.updated_at !== member.updated_at);
 }
