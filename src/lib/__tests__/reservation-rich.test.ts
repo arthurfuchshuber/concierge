@@ -137,7 +137,15 @@ describe("valor dos avisos ao usuário (titular, 27/12/2026): sempre o líquido 
   it("`amount` já com o total, ou reserva sem coanfitrião: o próprio valor", () => {
     expect(noticeTotal({ amount: "1000.00", notes: notes("1000.00", "400.00"), meta: { cohost_payout: "400.00" } })).toBe(1000);
     expect(noticeTotal({ amount: "500.00", notes: notes("500.00", "N/A") })).toBe(500);
-    expect(noticeTotal({ amount: "500.00", notes: "***" })).toBe(500);
+    // Sem o total nas notas, só vale o "sem coanfitrião" dito pelo canal.
+    expect(noticeTotal({ amount: "500.00", notes: "***", meta: { cohost_payout: "0" } })).toBe(500);
+    expect(noticeTotal({ amount: "500.00", notes: "Cohost Payout: N/A\nCleaning Fee: 90.00\n" })).toBe(500);
+  });
+  it("cota do coanfitrião ausente ou mascarada não é \"sem coanfitrião\": sem valor", () => {
+    expect(noticeTotal({ amount: "500.00", notes: "***" })).toBeNull();
+    expect(noticeTotal({ amount: "500.00" })).toBeNull();
+    expect(noticeTotal({ amount: "500.00", notes: "Cleaning Fee: 90.00\n" })).toBeNull();
+    expect(noticeTotal({ amount: "500.00", notes: "Cohost Payout: ***\n" })).toBeNull();
   });
   it("com coanfitrião e nada que confirme o total: sem valor, nunca a parte de um só como total", () => {
     expect(noticeTotal({ amount: "600.00", notes: "***", meta: { cohost_payout: "400.00" } })).toBeNull();
