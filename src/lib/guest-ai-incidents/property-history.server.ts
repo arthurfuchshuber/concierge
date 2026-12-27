@@ -38,6 +38,8 @@ const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.trim());
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const wordsOf = (s: string) => fold(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** Ligação de nome ("Maria da Silva"): no meio não identifica ninguém. No começo ou no fim conta como nome. */
+const NAME_PARTICLES: ReadonlySet<string> = new Set(["de", "da", "do", "das", "dos", "e"]);
 const digits = (s: string) => s.replace(/\D/g, "");
 
 /** O resumo pode ser mostrado? Só com a identidade daquela estadia conhecida e ausente do texto, em qualquer caixa ou alfabeto. */
@@ -49,11 +51,11 @@ export function summaryIsClear(summary: string, who: StayIdentity | null): boole
   for (const name of who.names) {
     const parts = wordsOf(name);
     if (parts.length === 0) return false;
-    for (const part of parts) {
+    for (const [i, part] of parts.entries()) {
+      if (NAME_PARTICLES.has(part) && i > 0 && i < parts.length - 1) continue;
       // fora do alfabeto latino não há espaço entre palavras: procura o trecho inteiro
-      if (!/^[a-z0-9]+$/.test(part) ? text.includes(part) : part.length >= 3 && words.has(part)) return false;
+      if (!/^[a-z0-9]+$/.test(part) ? text.includes(part) : words.has(part)) return false;
     }
-    if (parts.length === 1 && parts[0]!.length < 3 && words.has(parts[0]!)) return false;
   }
   if (who.emails.some((e) => text.includes(fold(e)))) return false;
   const nums = digits(summary);

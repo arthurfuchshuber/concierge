@@ -82,6 +82,18 @@ describe("dado de quem se hospedou antes", () => {
     expect(summaryIsClear("Hóspede 치경 sem internet", { names: ["치경"], emails: [], phones: [] })).toBe(false);
     expect(summaryIsClear("Internet lenta", { names: ["치경"], emails: [], phones: [] })).toBe(true);
   });
+  it.each([
+    ["Li Wei", "Li relatou que a internet caiu", false],
+    ["Wei Li", "Internet caiu, segundo LI", false],
+    ["Li", "Li sem internet", false],
+    ["Li Wei", "Internet lenta no quarto", true],
+    ["Maria da Silva", "Falta de luz da cozinha e dos quartos", true],
+    ["Ana dos Reis e Souza", "Falta de luz dos quartos e da sala", true],
+    ["Maria da Silva", "Silva sem luz", false],
+    ["Da Costa", "Luz da cozinha apagada", false],
+  ])("parte curta do nome conta; ligação só no meio não conta: %s", (name, text, clear) => {
+    expect(summaryIsClear(text, { names: [name], emails: [], phones: [] })).toBe(clear);
+  });
   it("reserva não encontrada, de outro imóvel, sem vínculo, sem nome ou leitura que falha ⇒ sem resumo", async () => {
     const s = "Internet lenta";
     expect((await summaryOf(s, [])).summary).toBeNull();
