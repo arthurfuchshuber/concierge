@@ -16,6 +16,7 @@ import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { estimateCostUsd, modelSpec } from "@/lib/guest-ai/llm/models";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import { proposeLearningCandidate, type ProposeResult } from "@/lib/guest-ai-learning.server";
+import { fetchStoredTextGuard, type StoredTextGuard } from "@/lib/guest-ai/data/credentials.server";
 import type { LearningCandidateInput } from "@/lib/guest-ai/learning/learning";
 import {
   buildLearningPrompt,
@@ -62,6 +63,8 @@ export interface ExtractDeps {
   /** Aprovação automática (governança por exceção). Padrão: em nome do dono do imóvel. */
   approve?: (entryId: string, propertyId: string) => Promise<boolean>;
   log?: (e: Record<string, unknown>) => void;
+  /** Conferência com o cadastro do imóvel (M7.5.61). */
+  storedText?: (propertyId: string) => Promise<StoredTextGuard | null>;
   /** Nome do hóspede da reserva (fim da estadia). Padrão: lido do banco. */
   reservationGuest?: (reservationId: string) => Promise<string[]>;
 }
@@ -100,7 +103,12 @@ export async function extractAndProposeLearnings(input: ExtractInput, deps: Extr
   try {
     if (!learningExtractorEnabled(deps.env ?? process.env)) return { ...res, status: "off" };
     if (!input.propertyId) return end("skipped", "no_property");
-    const prompt = buildLearningPrompt(input.trigger, input.messages);
+    if (!buildLearningPrompt(input.trigger, input.messages)) return end("skipped", "no_conversation");
+    // antes da chamada paga: sem a conferência nada poderia ser gravado
+    const guard = await (deps.storedText ?? ((id: string) => fetchStoredTextGuard(id)))(input.propertyId);
+    if (!guard) return end("failed", "secret_check_unavailable");
+    const clean = guard.clean(input.messages);
+    const prompt = buildLearningPrompt(input.trigger, input.messages.map((m, i) => ({ ...m, text: clean[i]! })));
     if (!prompt) return end("skipped", "no_conversation");
 
     const spec = modelSpec(GUEST_AI_RESERVE_MODEL);
@@ -142,7 +150,7 @@ export async function extractAndProposeLearnings(input: ExtractInput, deps: Extr
 
     const { candidates, dropped } = parseLearningOutput(llm.json, prompt, input.trigger);
     for (const d of dropped) res.refused[d] = (res.refused[d] ?? 0) + 1;
-    const propose = deps.propose ?? ((c: LearningCandidateInput) => proposeLearningCandidate(c));
+    const propose = deps.propose ?? ((c: LearningCandidateInput) => proposeLearningCandidate(c, { guard }));
     for (const c of candidates) {
       const r = await propose({
         propertyId: input.propertyId,

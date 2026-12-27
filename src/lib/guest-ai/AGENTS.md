@@ -992,9 +992,19 @@ Teste: `src/lib/__tests__/m7569-tempo-na-fila.test.ts`.
 - O núcleo de seis princípios vive só em `src/lib/ai-principles.ts` e é lido pelas duas IAs; nunca copiar.
 - REGRA PERMANENTE: Ensinamento novo entra primeiro como princípio. O que só couber num caso precisa de justificativa escrita no PR, e o caso vira cenário de teste.
 
+## Conferência de segredo por fato (M7.5.61, etapa 1, 26/12/2026)
+Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
+- `fetchRegisteredValueGuard` (`data/credentials.server.ts`) é o guard do turno: conversa, dossiê e resposta. O que decide é o valor estar cadastrado, nunca a frase. Nenhum valor sai do módulo; só ele importa `registered-value-scrub.ts`.
+- Número que faz parte de um fato maior (data, dinheiro, telefone, endereço, unidade) fica, e só ele: a decisão é por ocorrência.
+- `secret-scrub.ts` continua como segunda camada, sem palavra nova. D9 e janela de 24 h não mudam.
+- Leitura indisponível: o turno segue com a segunda camada e registra `registered_value_guard_unavailable`, sem conteúdo.
+
 ## A regra vem antes da equipe (M7.5.71, 26/12/2026)
 
 - Entrada antecipada: ao hóspede, sempre a regra do Pilar 4.1 (se surgir a possibilidade, avisamos no chat). O cartão com botões segue para a equipe sem ser anunciado, e o toque é o que cumpre o aviso. Sem toque, `runDecisionFollowUps` lembra a equipe e nunca escreve ao hóspede (`noReturn`).
 - Caso real: "entrar antes das 15 horas" citava o próprio horário oficial, `stayTimeFact` lia como pedido dentro do oficial, o cartão não abria e a conversa caía em "Humano". Com a pergunta montada pela IA, o horário igual ao oficial não contradiz mais o pedido.
 - Saída tardia: recusa gentil, sem pedido formal nem equipe. Só com problema na estadia (leitura da IA) e sem hóspede entrando no dia (fato do código, `same_day_turnover`) a equipe recebe os botões.
 - Não repetir informação que a conversa já tem, de qualquer lado e em qualquer assunto, é princípio do núcleo comum (`ai-principles.ts`), não regra de horário.
+
+## Reconsulta ao retomar o assunto externo (M7.5.36B, 26/12/2026, titular — `system.2026-12-26.12`)
+- A busca web aceita `atualizar: true` (só naquela chamada ignora o cache de 15 min) e o retorno traz `idade_da_consulta_min` (0 = buscado agora). A frase do roteiro manda buscar de novo quando a pessoa retoma um assunto externo já pesquisado: a fala anterior é histórico, não evidência; diz-se a situação que a fonte mostra agora, ou que não foi possível confirmar agora. Falha ou resultado vazio na reconsulta nunca autoriza tratar a conclusão velha como atual. Sem consulta agendada e sem aviso por conta própria. Risco aceito: retomada indireta ou distante pode não ser reconhecida.
