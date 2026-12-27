@@ -93,7 +93,7 @@ import { isIssued } from "@/lib/guest-ai/trust";
 import { deriveHumanOwnership, type ConversationOwnershipRow, type HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { isIssuedBatch, type GuestMessageBatch } from "@/lib/guest-ai/batch/message-batch";
 import { resolveSenderIdentity, type SenderIdentity, type SenderIdentitySource } from "@/lib/guest-ai/policy/sender-identity";
-import { evaluateTeamTopic, RELAY_ALREADY_SAID_NOTE, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
+import { evaluateTeamTopic, RELAY_ALREADY_SAID_NOTE, teamOwnedIncidentIds, withoutClosedCases, type ClosedBy, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
 import { deriveHumanPause, type HumanPauseSource, type HumanPauseState } from "@/lib/guest-ai/policy/human-pause";
 import {
   checkRequestedEarlyCheckin,
@@ -450,6 +450,8 @@ export interface ChainDeps {
   loadDossiers?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<ChainDossiers | null>;
   /** M7.5.17 (etapa C): mensagens que ficaram sem resposta por falha da IA. Enriquecimento; nunca recusa o turno. */
   loadPendingReply?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<PendingReply | null>;
+  /** M7.5.92: das ocorrências lidas abertas neste turno, as que já foram encerradas. `null` = não deu para ler. */
+  loadClosedIncidents?: (turn: ValidatedTurn, ids: readonly string[], signal: AbortSignal) => Promise<ReadonlyMap<string, ClosedBy> | null>;
   /** Gerador da saída do modelo. Nesta fase: SEMPRE um falso de teste (o módulo não importa o Gateway). */
   generate: (prompt: ComposedPrompt, signal: AbortSignal) => Promise<unknown>;
   /**
@@ -1254,6 +1256,20 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     };
     completed.push("parse");
 
+    // M7.5.92: o leitor pode ter encerrado a ocorrência enquanto a IA escrevia; a trava vale pelo que está aberto agora.
+    const withTeam = deps.loadClosedIncidents && !paused ? teamOwnedIncidentIds(ctx.guest.openCases) : [];
+    if (withTeam.length) {
+      try {
+        const closed = await timeAsync("context", () => step((s) => deps.loadClosedIncidents!(turn, withTeam, s)));
+        if (closed?.size) {
+          const openCases = withoutClosedCases(ctx.guest.openCases, new Set(closed.keys()));
+          const cases = ctx.humanOwnership.cases.filter((c) => !closed.has(c.caseId));
+          ctx = { ...ctx, guest: { ...ctx.guest, openCases }, humanOwnership: { openCaseCount: cases.length, cases } };
+        }
+      } catch (e) {
+        if (deps.signal?.aborted) return failure("context", e);
+      }
+    }
     const ownership = resolveCaseOwnership(ctx.guest.openCases, decision.caseRelation);
     // M7.5.24: assunto que está com uma pessoa da equipe (sem caso assim, `free` e nada muda)
     const teamTopic = evaluateTeamTopic(decision, ctx.guest.openCases, /\bteam_topic_confirm\b/.test(input.retryNote ?? ""), (input.retryNote ?? "").includes(RELAY_ALREADY_SAID_NOTE), withdrawalQuoted(decision, history));

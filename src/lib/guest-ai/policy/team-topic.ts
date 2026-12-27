@@ -54,6 +54,9 @@ export const RELAY_ALREADY_SAID_NOTE = "aviso_ja_dado";
  * ocorrências entendeu que ainda cabe orientação. É aviso, nunca veto: vale o que a IA concluir.
  */
 export const PROBLEM_STILL_OPEN_NOTE = "problem_still_open";
+/** M7.5.92: a ocorrência que estava com a equipe foi encerrada enquanto a IA escrevia. Vai com quem encerrou. */
+export const SUBJECT_CLOSED_NOTE = "assunto_encerrado";
+export type ClosedBy = "ia" | "equipe";
 /** Código gravado quando as tentativas se esgotam e só a equipe é avisada. */
 export const TEAM_TOPIC_HELD_CODE = "team_topic_held";
 /** Tamanho máximo da frase curta (assinatura estrutural; o conteúdo segue nos validadores de sempre). */
@@ -122,6 +125,21 @@ export interface TeamTopicVerdict {
 
 export function teamOwnedCases(cases: readonly OpenCase[]): OpenCase[] {
   return cases.filter((c) => c.teamOwned === true && c.topic !== null);
+}
+
+/** M7.5.92: ocorrências sob posse da equipe, as únicas que a leitura da conversa pode encerrar durante o turno. */
+export function teamOwnedIncidentIds(cases: readonly OpenCase[]): string[] {
+  return teamOwnedCases(cases).filter((c) => c.source === "incident").map((c) => c.id);
+}
+
+/**
+ * M7.5.92: os casos como estão AGORA. A encerrada deixa de ser da equipe; as demais seguem como estavam. Havendo outro
+ * assunto aberto, ela continua na lista: sem ela, uma mensagem sobre o que acabou seria atribuída ao caso que sobrou.
+ */
+export function withoutClosedCases(cases: readonly OpenCase[], closed: ReadonlySet<string>): OpenCase[] {
+  const left = cases.filter((c) => !closed.has(c.id));
+  if (!left.some((c) => c.topic !== null)) return left;
+  return cases.map((c) => (closed.has(c.id) ? { ...c, status: "resolved", teamOwned: false, ackUsed: false, relayedBefore: false } : c));
 }
 
 /** `reviewed`: a IA já recebeu a contradição de volta neste turno (a conclusão dela prevalece). */
