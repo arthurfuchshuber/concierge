@@ -1016,3 +1016,8 @@ Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
 
 ## Reconsulta ao retomar o assunto externo (M7.5.36B, 26/12/2026, titular — `system.2026-12-26.12`)
 - A busca web aceita `atualizar: true` (só naquela chamada ignora o cache de 15 min) e o retorno traz `idade_da_consulta_min` (0 = buscado agora). A frase do roteiro manda buscar de novo quando a pessoa retoma um assunto externo já pesquisado: a fala anterior é histórico, não evidência; diz-se a situação que a fonte mostra agora, ou que não foi possível confirmar agora. Falha ou resultado vazio na reconsulta nunca autoriza tratar a conclusão velha como atual. Sem consulta agendada e sem aviso por conta própria. Risco aceito: retomada indireta ou distante pode não ser reconhecida.
+
+## Falas curtas seguem o canal (UX-4 e DM-03, 27/12/2026)
+- A resposta depois do toque da equipe, o retorno quando ela demora e a instrução escrita pela equipe usam `turn/channel-voice.ts`: idioma do país do imóvel no Airbnb e no guia, idioma do hóspede no WhatsApp, e a mesma `formatForChannel` do turno. A frase de idioma é uma só, lida também por `CHANNEL_RULES`. Antes, as três respondiam no idioma do hóspede em qualquer canal.
+- `short_by_default` (persona `.2026-12-27.1`): o tamanho é o que a pessoa precisa agora, sem número de frases (UX-6). Os 60 e 45 palavras das falas curtas ficam: acompanham o teto de saída do modelo.
+- PENDÊNCIA CONHECIDA: o texto de contingência dessas falas (IA fora do ar) sai só em português. Resolver antes do primeiro imóvel fora do Brasil ou de abrir o WhatsApp.

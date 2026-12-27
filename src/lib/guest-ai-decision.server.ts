@@ -47,6 +47,7 @@ import {
   type TeamDecisionSignal,
   type TeamSubject,
 } from "@/lib/team-decision";
+import { channelVoiceOf } from "@/lib/guest-ai/turn/channel-voice";
 import { normalizeReservationStatus } from "@/lib/guest-ai/policy/status";
 import { resolvePropertyTimezone } from "@/lib/guest-ai/policy/timezone-source";
 import type { DecisionReplyInput } from "@/lib/guest-ai-decision-reply.server";
@@ -942,6 +943,7 @@ export async function decideHumanDecision(
       guestName: conv.guest_name ?? null,
       guestMessage: guestText,
       propertyName: prop?.name ?? "",
+      voice: channelVoiceOf(conv.guest_session_id, prop?.country),
       forbiddenValues: [prop?.wifi_password, prop?.gate_code, prop?.lock_code, prop?.pin_code].filter(
         (v): v is string => typeof v === "string" && v.trim().length > 0,
       ),
