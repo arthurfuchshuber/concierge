@@ -651,7 +651,7 @@ function writtenIn(m: UnitMention, texts: readonly string[]): boolean {
   return texts.some((t) => ` ${normalizeUnitName(t)} `.includes(` ${m.form} `));
 }
 
-/** Número escrito sozinho: três algarismos ou mais, ou com letra ("3b"). Pedaço de número maior não conta. */
+/** Número escrito sozinho: três a cinco algarismos, ou com letra ("3b"). Pedaço de número maior não conta. */
 const BARE_NUMBER = /(?<![\p{L}\p{N}]|\d[.,:/-])(?:\d{3,5}[a-f]?|\d{1,2}[a-f])(?![\p{L}\p{N}]|[.,:/-]\d|\s?%)/gu;
 
 /**
