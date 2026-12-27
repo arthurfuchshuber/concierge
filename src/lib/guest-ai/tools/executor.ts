@@ -26,6 +26,7 @@ import {
   type ToolResult,
 } from "./contracts";
 import { getGuestTool } from "./registry";
+import { airbnbRoomsId } from "@/lib/guest-ai/validation/unit-mentions";
 
 /** Teto dos argumentos guardados no registro da consulta. */
 export const TOOL_ARGS_RECORD_CHARS = 400;
@@ -107,14 +108,19 @@ export function portfolioEvidenceFrom(
   ctx: GuestToolContext,
 ): PortfolioEvidence | null {
   const tenantId = ctx.evidenceScope?.tenantId;
-  if (name !== "query_portfolio" || !tenantId) return null;
+  if ((name !== "query_portfolio" && name !== "read_listing") || !tenantId) return null;
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
   } catch {
     return null;
   }
-  const r = parsed as { ok?: unknown; resultados?: unknown } | null;
+  const r = parsed as { ok?: unknown; resultados?: unknown; nome?: unknown; link_airbnb?: unknown } | null;
+  // M7.5.82: anúncio lido prova só a IDENTIDADE da unidade (sem datas ⇒ nunca disponibilidade nem oferta)
+  if (name === "read_listing")
+    return r?.ok === true && typeof r.nome === "string" && typeof r.link_airbnb === "string"
+      ? { callId, tenantId, items: [{ name: r.nome, url: r.link_airbnb, checkin: "", checkout: "", exact: false }] }
+      : null;
   if (!r || r.ok !== true || !Array.isArray(r.resultados)) return null;
   const items: PortfolioEvidence["items"][number][] = [];
   for (const it of r.resultados as unknown[]) {
@@ -150,6 +156,7 @@ async function runOne(
   const now = deps.now ?? (() => performance.now());
   const schedule = deps.schedule ?? defaultSchedule;
   const started = now();
+  const tool = getGuestTool(call.name);
   const done = (rawResult: ToolResult): ToolCallOutcome => {
     // M7.5.36 2A: o que é só do registro sai do retorno antes de serializar para o modelo
     let inResult: ToolResult = rawResult;
@@ -164,7 +171,7 @@ async function runOne(
       !inResult.ok && call.name === "search_web" && !inResult.estado
         ? { ...inResult, estado: inResult.erro === "argumentos_invalidos" ? "recusada" : "falhou" }
         : inResult;
-    const content = serializeToolResult(result);
+    const content = serializeToolResult(result, tool?.resultMaxChars);
     const out: ToolCallOutcome = {
       callId: call.id,
       name: call.name,
@@ -176,11 +183,13 @@ async function runOne(
       latencyMs: Math.max(0, Math.round(now() - started)),
     };
     const evidence = portfolioEvidenceFrom(call.id, call.name, content, ctx);
-    if (evidence) out.unitEvidence = evidence;
+    if (evidence) {
+      out.unitEvidence = evidence;
+      if (call.name === "query_portfolio") for (const i of evidence.items) ctx.offeredNow?.add(airbnbRoomsId(i.url, { officialOnly: true }) ?? "");
+    }
     return out;
   };
 
-  const tool = getGuestTool(call.name);
   if (!tool) return done(errorResult("ferramenta_desconhecida"));
   let raw: unknown;
   try {

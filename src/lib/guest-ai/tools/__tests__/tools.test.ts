@@ -54,12 +54,13 @@ beforeEach(() => {
 });
 
 describe("(a) schemas das ferramentas", () => {
-  it("registro tem exatamente as seis ferramentas, com schema de objeto e nomes válidos", () => {
+  it("registro tem exatamente as sete ferramentas, com schema de objeto e nomes válidos", () => {
     expect([...GUEST_TOOLS.keys()].sort()).toEqual([
       "calculate_property_distance",
       "get_flight_status",
       "get_weather_forecast",
       "query_portfolio",
+      "read_listing",
       "search_city_places",
       "search_web",
     ]);

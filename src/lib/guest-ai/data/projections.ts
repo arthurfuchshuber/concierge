@@ -196,6 +196,10 @@ export const PORTFOLIO_DETAIL_COLUMNS = ["id", "owner_id", "airbnb_bathroom_coun
  * vai ao modelo); nome e descrição curta são públicos.
  */
 export const COMPLEX_PROPERTY_COLUMNS = ["id", "owner_id", "name", "short_description", "address", "city", "archived_at"] as const;
+/** M7.5.82 · acomodação oferecida: o endereço só serve para ser barrado no texto; nunca vai ao modelo. */
+export const OFFERED_LISTING_PROPERTY_COLUMNS = ["id", "owner_id", "name", "address", "city", "archived_at"] as const;
+/** Só os fatos do anúncio: o bruto do canal não é lido. */
+export const OFFERED_LISTING_SELECT = "property_id, airbnb_listing_id, synced_at, sync_paused_at, not_found_at, facts:normalized->facts";
 export const LISTING_STAY_RULE_COLUMNS = [
   "property_id",
   "airbnb_listing_id",
