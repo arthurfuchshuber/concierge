@@ -1320,7 +1320,10 @@ async function promoteDueStages(supabase: SupabaseClient, accountId: string) {
       .eq("account_owner_id", accountId)
       .eq("status", "canceling")
       .lt("status_changed_at", cancellationCutoff()),
-    promoteDueProviderCancellations(accountId),
+    // Uma falha aqui nunca impede de abrir a lista; a rotina diária tenta de novo.
+    promoteDueProviderCancellations(accountId).catch((e: unknown) => {
+      console.error("[prestador-cancelado] cancelamentos do dia não concluídos", e instanceof Error ? e.message : e);
+    }),
   ]);
 }
 
