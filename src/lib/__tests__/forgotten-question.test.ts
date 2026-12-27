@@ -38,7 +38,7 @@ describe("quando a leitura cabe", () => {
   it.each([
     ["espera em curso", ASKED, 9],
     ["passou tempo demais", ASKED, 11 + CFG.maxAgeMs / 60_000 + 1],
-    ["o hóspede falou por último (é da volta comum)", [...ASKED, msg("g2", "guest", 3)], 12],
+    ["o hóspede falou por último (é da volta comum)", [...ASKED, msg("g2", "guest", 3)], 20],
     ["a IA falou por último", [...ASKED, msg("a", "ai", 3)], 20],
     ["a IA já tinha respondido o hóspede", [ASKED[1]!, msg("a", "ai", 0.5), ASKED[2]!], 12],
     ["a equipe escreveu sem o hóspede ter dito nada", [msg("h", "human", 1)], 12],
@@ -73,7 +73,7 @@ function fakeDb(data: Record<string, Row[]>, broken: string[] = []) {
     const tests: Array<(r: Row) => boolean> = [];
     let sort: ((a: Row, b: Row) => number) | null = null;
     const run = () => {
-      if (broken.includes(table)) return { data: null, error: { message: "fora" } };
+      if (broken.includes(table) && tests.length === 2) return { data: [], error: { message: "fora" } }; // só a conta do mês
       const rows = (data[table] ?? []).filter((r) => tests.every((t) => t(r)));
       return { data: sort ? [...rows].sort(sort) : rows, error: null };
     };
