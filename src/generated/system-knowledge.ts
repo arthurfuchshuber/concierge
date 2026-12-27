@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T11:59:10.890Z";
+export const GENERATED_AT = "2026-12-27T12:34:50.646Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -12201,6 +12201,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6df89872b4fac5aeb6b55705661bee43"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai-incidents/property-history.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-history.server.ts",
+    "content": "M7.5.83 (27/12/2026) — o que já aconteceu NESTE imóvel com outras estadias, para a IA julgar se um problema se repete.\n\nUso interno (`ctx:operacao_interna`): nunca é fundamento do que se diz ao hóspede. O código não decide o que é \"a mesma\ncausa\"; entrega fatos com o limite do registro. O resumo é texto livre sobre OUTRA pessoa: só vai quando os dados da\nreserva dela foram lidos e nenhum aparece nele. Na dúvida vão só o assunto, a data e a situação.",
+    "source_path": "src/lib/guest-ai-incidents/property-history.server.ts",
+    "audience": [],
+    "content_hash": "15868de3b758761a9f611d988d29e997"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai-incidents/queue-release.server.ts:0",
     "kind": "rule",
     "title": "Regra em queue-release.server.ts",
@@ -12624,7 +12633,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b620be8579f4e75e485ed3e4ad8c27b6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/data/cancellation-terms.server.ts:1846",
+    "doc_key": "rule:src/lib/guest-ai/data/cancellation-terms.server.ts:1954",
     "kind": "rule",
     "title": "Regra em cancellation-terms.server.ts",
     "content": "Conhecimento interno da operação (titular, 23/11/2026): só para a IA entender e falar com a equipe, nunca muda\nhorário de entrada/saída. Manutenções/ocorrências recentes do imóvel; o preparo vem em `propertyLiveState` (M7.5.54).",
