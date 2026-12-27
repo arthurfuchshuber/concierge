@@ -56,7 +56,7 @@ import { hasNewerGuestMessage } from "@/lib/guest-ai/data/newer-guest-message.se
 import { formatForChannel } from "./channel-format";
 import { diagnosisNeedsTeam, diagnosisUrgency, reconcileVisualDiagnosis, stripRoboticAck } from "@/lib/guest-ai/vision/analyzer";
 import type { HistoryResult } from "@/lib/guest-ai/history";
-import { contextFitCode } from "@/lib/guest-ai/context-fit";
+import { contextFitCode, prefixState } from "@/lib/guest-ai/context-fit";
 import { fetchPropertyDossier } from "@/lib/guest-ai/data/property-dossier.server";
 import { ALTERNATIVE_PURPOSE, authorizeCandidateProperty, primaryDossierTarget } from "@/lib/guest-ai/data/property-access.server";
 import { calendarAlternatives, localDate, portfolioCandidateIds, type CalendarFact } from "@/lib/guest-ai/calendar-occupancy";
@@ -1320,6 +1320,8 @@ export async function generateGuestAiTurn(
     };
     /** Todos os geradores do turno: as quedas de modelo de cada tentativa vão ao rastro, não só as da última. */
     const generators: ReturnType<typeof buildGenerator>[] = [];
+    /** Só medição (`prefixo:`): o que cada tentativa mandou e quem mandou. Nunca sai da memória. */
+    const sentPrompts: Array<{ system: string; user: string; by: ReturnType<typeof buildGenerator> }> = [];
     const makeGenerator = (effort?: "low") => {
       const g = buildGenerator(effort);
       generators.push(g);
@@ -1422,6 +1424,7 @@ export async function generateGuestAiTurn(
             generator = makeGenerator();
           }
         }
+        sentPrompts.push({ system: prompt.system, user: prompt.messages[0]?.content ?? "", by: generator });
         return generateWithinBudget(prompt, sg); // `generator` é trocado na nova tentativa (cada um serve a 1 chamada)
       },
       // Etapa 2.1B: evidência do `query_portfolio` do gerador DESTA tentativa (o mesmo que acabou de gerar)
@@ -1852,7 +1855,11 @@ export async function generateGuestAiTurn(
     const gaps = declaredGapsCode("decision" in outcome ? outcome.decision : null);
     const keepStages = keepStageNotes({ attempts: chainRuns, technicalError: outcome.kind === "technical_error", totalMs: Math.max(0, Math.round(now() - started)) });
     const stageNotesKept = keepStages ? stageNotes : [];
-    const answeredNotes = [...contextNotes, silenceNote, gaps, ...stageNotesKept].filter(Boolean);
+    // só medição: por que a nova tentativa reaproveitou, ou não, a leitura já paga
+    const offered = (p: (typeof sentPrompts)[number]) => (p.by.telemetry().toolsOffered ?? []).join();
+    const prefixes = sentPrompts.slice(1).map((p) => (offered(p) !== offered(sentPrompts[0]!) ? "ferramentas" : prefixState(sentPrompts[0]!, p)));
+    const prefixNote = prefixes.length ? `prefixo:${prefixes.join("|")}` : null;
+    const answeredNotes = [...contextNotes, silenceNote, gaps, ...stageNotesKept, outcome.audit.checks.contextSize, prefixNote].filter(Boolean);
     // consultas externas: cada uma vira um evento; sem gravador (teste com armazenamento injetado) nada toca o banco
     const toolUseWriter = deps.recordToolUse ?? (deps.store ? null : async (i: ToolUseRecordInput) => (await import("@/lib/guest-ai-tool-use.server")).recordToolUse(i));
     // gravado ao mesmo tempo que o rastro da geração: os dois somados nunca passam de 1,5 s
