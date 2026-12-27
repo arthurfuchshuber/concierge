@@ -11679,7 +11679,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a87168c9bfb7e2830fcdd367537e0ee9"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:21861",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:22018",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "IA: remetente estrito (sem fallback silencioso de conta). Ausente = fluxo humano inalterado.\n `{ unresolved }`: a política não resolveu a conta ⇒ nada é enviado, falha registrada e equipe avisada.",
@@ -11688,7 +11688,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "015ac335c5a65d46974274f74f998d2e"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:39851",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:40008",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "TURNO EM REQUISIÇÃO PRÓPRIA (17/11/2026, decisão do titular: mais tempo, raciocínio sem limite). O webhook é\nencerrado pela plataforma em ~30 s; o turno passa a rodar em `/api/public/ia/turno`, disparado pelo banco\n(`dispatch_guest_ai_turn`, pg_net com espera de 150 s), com os prazos de `LONG_TURN`. Se o disparo falhar, roda\naqui mesmo com os prazos curtos de antes (nunca perder a resposta). `GUEST_AI_TURN_DISPATCH=off` desliga.",

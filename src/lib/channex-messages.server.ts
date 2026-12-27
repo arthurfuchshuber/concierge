@@ -394,7 +394,7 @@ export class StrictSenderError extends Error {
  * confirmar, lança `DeliveryUnconfirmedError` e nada sai por outro caminho. `resend` só no turno da IA: sem ele, em
  * dúvida o envio para (mensagem escrita por pessoa nunca é repetida sozinha).
  */
-export async function sendChannexThreadMessage(threadId: string, text: string, strict?: StrictSenderOptions, onDoubt?: () => Promise<void>, resend?: Resend): Promise<string | null> {
+export async function sendChannexThreadMessage(threadId: string, text: string, strict?: StrictSenderOptions, onDoubt?: () => Promise<void>, resend?: Resend): Promise<string> {
   const { DeliveryUnconfirmedError, SEND_TIMEOUT_MS, SendSupersededError, deliveryTrace } = await import("@/lib/airbnb-delivery-check.server");
   // Conta escolhida no seletor de assinatura: envio direto no Airbnb; no fluxo humano uma recusa certa cai na Channex.
   const { sendAsPreferredSenderDetailed } = await import("@/lib/airbnb-direct-sender.server");
@@ -418,7 +418,12 @@ export async function sendChannexThreadMessage(threadId: string, text: string, s
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
     const body = await res.text();
-    if (res.ok) return str((JSON.parse(body) as { data?: { id?: string } } | null)?.data?.id);
+    if (res.ok) {
+      const id = str((JSON.parse(body) as { data?: { id?: string } } | null)?.data?.id);
+      if (id) return id;
+      // Aceito sem o id: pode ter chegado, e só a conversa diz.
+      throw new Error("resposta sem o id da mensagem");
+    }
     if (kindOfStatus(res.status) !== "unknown") throw new RefusedByPlatform(`Channex ${res.status} ${body.slice(0, 200)}`.trim());
   } catch (e) {
     if (e instanceof RefusedByPlatform) throw e;
