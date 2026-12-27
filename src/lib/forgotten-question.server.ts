@@ -32,6 +32,9 @@ export const FORGOTTEN_READ_EVENT = "guest_ai.forgotten_read";
  */
 export const FORGOTTEN_MONTHLY = { reads: 120, turns: 7 } as const;
 
+/** Leituras por execução da varredura, à parte do limite das retomadas. */
+export const FORGOTTEN_PER_RUN = 2;
+
 export function forgottenEnabled(env: Record<string, string | undefined>): boolean {
   return (env["GUEST_AI_FORGOTTEN_CHECK"] ?? "on").trim().toLowerCase() !== "off";
 }

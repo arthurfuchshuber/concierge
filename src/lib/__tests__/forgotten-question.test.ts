@@ -301,6 +301,27 @@ describe("a volta com pergunta esquecida", () => {
     expect(llm.asked).toEqual([]);
   });
 
+  it("três leituras mais recentes não adiam o hóspede que espera, e só duas cabem por execução", async () => {
+    llm.out = { forgotten: null };
+    const d = world();
+    const base = d["property_chat_conversations"]![0]!;
+    d["property_chat_conversations"] = ["c1", "c2", "c3", "c4"].map((id, i) => ({
+      ...base,
+      id,
+      guest_session_id: `airbnb:${id}`,
+      last_message_at: at(4 - i),
+    }));
+    d["property_chat_messages"] = ["c1", "c2", "c3", "c4"].flatMap((c) =>
+      [...ASKED, ...(c === "c4" ? [msg("g2", "guest", 3, "Alguém?")] : [])].map((m) => ({
+        ...m,
+        conversation_id: c,
+        id: `${c}-${m.id}`,
+      })),
+    );
+    expect((await sweep(d, 12)).turns).toMatchObject([{ convId: "c4", guestMessageId: "c4-g2" }]);
+    expect(llm.asked).toHaveLength(2);
+  });
+
   it("gasto do mês passado não conta", async () => {
     const old = Array.from({ length: 7 }, (_, i) => ({
       id: `e${i}`,

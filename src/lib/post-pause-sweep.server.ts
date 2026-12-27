@@ -429,6 +429,7 @@ export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResu
     const rows = (convs ?? []) as ResumableConversation[];
     res.checked = rows.length;
 
+    const quiet: Array<{ c: ResumableConversation; list: SweepMessage[] }> = [];
     for (const c of rows) {
       if (res.answered + res.skipped >= cfg.perRun) break;
       // conversa assumida por uma PESSOA no painel: não é resíduo do Airbnb, a IA não retoma
@@ -444,10 +445,7 @@ export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResu
         // só consulta as gerações quando a conversa já passou nos filtros baratos
         const cheap = planPostPauseSweep(list, () => [], nowMs, cfg);
         if (!cheap) {
-          const { checkForgotten } = await import("@/lib/forgotten-question.server");
-          const seen = await checkForgotten(db, c, list, nowMs, cfg, deps);
-          if (seen === "resumed") res.answered++;
-          else if (seen === "read") res.skipped++;
+          quiet.push({ c, list });
           continue;
         }
         const { data: gens } = await db
@@ -483,6 +481,20 @@ export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResu
       } catch (e) {
         res.skipped++;
         console.error("[post-pause-sweep] conversa falhou", e instanceof Error ? e.name : "erro");
+      }
+    }
+    // depois de quem espera resposta, e com limite próprio: a leitura nunca adia uma retomada
+    const { checkForgotten, FORGOTTEN_PER_RUN } = await import("@/lib/forgotten-question.server");
+    let reads = 0;
+    for (const { c, list } of quiet) {
+      if (reads >= FORGOTTEN_PER_RUN) break;
+      try {
+        const seen = await checkForgotten(db, c, list, nowMs, cfg, deps);
+        if (seen !== "none") reads++;
+        if (seen === "resumed") res.answered++;
+      } catch (e) {
+        reads++;
+        console.error("[post-pause-sweep] leitura falhou", e instanceof Error ? e.name : "erro");
       }
     }
   } catch (e) {

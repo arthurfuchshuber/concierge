@@ -1133,6 +1133,7 @@ Testes: `m7594-fala-da-equipe.test.ts`, `m7543-montagem-real.test.ts`; mutantes:
 ## Pergunta esquecida pela equipe (M7.5.94, 27/12/2026)
 Código: `src/lib/forgotten-question.server.ts`, chamado por `runPostPauseSweep`. Testes: `src/lib/__tests__/forgotten-question.test.ts`; mutantes: `tools/m7594-esquecida-mutantes.mjs`.
 - A equipe falou por último e a espera acabou: uma leitura barata diz se sobrou pergunta do hóspede sem retorno, fora de ocorrência. Só o sim, com trecho que ele escreveu, dá a vez à IA.
+- Roda depois do laço das retomadas e com limite próprio (`FORGOTTEN_PER_RUN`, 2 por execução): quem espera resposta vem antes.
 - Uma leitura encerrada por espera. Falha ou dúvida: até três tentativas com recuo; depois a IA não fala.
 - Teto do titular, US$ 1 por mês: 120 leituras e 7 respostas (`FORGOTTEN_MONTHLY`). Sem conseguir ler o gasto do mês, não lê. Desliga com `GUEST_AI_FORGOTTEN_CHECK=off`.
 - O turno leva só o id da reserva. A barreira confere a reserva no banco e deixa passar apenas as falas da equipe até `team_until`; qualquer fala mais nova barra.
