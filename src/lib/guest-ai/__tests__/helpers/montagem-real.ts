@@ -81,7 +81,7 @@ export function assemblyDb(tables: Tables, rpcs: Record<string, (args: Record<st
           if (same && op === "insert") return { data: null, error: { code: "23505", message: "duplicada" }, count: null };
           writes.push({ table, op, row });
           if (same) Object.assign(same, row);
-          else all.push({ id: `novo-${table}-${all.length + 1}`, created_at: new Date().toISOString(), ...row });
+          else all.push({ id: `novo-${table}-${all.length + 1}`, created_at: new Date().toISOString(), ...(table === "property_chat_messages" ? { is_internal_note: false } : {}), ...row });
         }
         const data = payload.map((r) => project({ ...all.at(-1), ...r }, columns));
         return { data: one ? data[0] : data, error: null, count: data.length };

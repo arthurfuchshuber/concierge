@@ -245,6 +245,7 @@ export function incidentGate(
 ): { allowed: boolean; propose?: true; resolvedBy?: "ai" | "human"; reason?: string } {
   if (a.action === "none") return { allowed: false, reason: "none" };
   if (a.action === "open") {
+    if (ctx.trigger !== "guest") return { allowed: false, reason: "open_needs_guest" };
     if (ctx.open.length >= INCIDENT_MAX_OPEN_PER_CONVERSATION) return { allowed: false, reason: "limit" };
     return { allowed: true };
   }

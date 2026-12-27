@@ -1417,6 +1417,9 @@ export async function pauseOnHostMessage(m: Inbound, automated = false): Promise
       }
       // depois do cartão do pedido sair: o horário que esta fala combinou chega à operação (M7.5.67)
       if (staffAgreementEnabled()) await (await import("@/lib/host-milestone/host-milestone.server")).settleAgreementsOf(c.id);
+      // Ocorrência da IA: a palavra da equipe fecha também quando ela escreve direto no Airbnb, como no painel (M7.5.80).
+      // Segundo plano; sem ocorrência aberta não há leitura nem custo.
+      await (await import("@/lib/guest-ai-incidents/detector.server")).triggerIncidentDetector({ conversationId: c.id, trigger: "team" });
       try {
         const { runInBackground } = await import("@/lib/background.server");
         const sug = { conversationId: c.id, messageId: null, text: m.text };
