@@ -90,6 +90,7 @@ import { Route as ApiPublicCronRefreshAirbnbListingsRouteImport } from './routes
 import { Route as ApiPublicCronRefreshCityNewsRouteImport } from './routes/api/public/cron.refresh-city-news'
 import { Route as ApiPublicCronRefreshRecommendationsRouteImport } from './routes/api/public/cron.refresh-recommendations'
 import { Route as ApiPublicCronReindexSystemKnowledgeRouteImport } from './routes/api/public/cron.reindex-system-knowledge'
+import { Route as ApiPublicCronRetomadaPausaRouteImport } from './routes/api/public/cron.retomada-pausa'
 import { Route as ApiPublicIaTurnoRouteImport } from './routes/api/public/ia.turno'
 import { Route as ApiPublicV1ActionsRouteImport } from './routes/api/public/v1.actions'
 import { Route as ApiPublicV1ActivityRouteImport } from './routes/api/public/v1.activity'
@@ -598,6 +599,12 @@ const ApiPublicCronReindexSystemKnowledgeRoute =
     path: '/api/public/cron/reindex-system-knowledge',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronRetomadaPausaRoute =
+  ApiPublicCronRetomadaPausaRouteImport.update({
+    id: '/api/public/cron/retomada-pausa',
+    path: '/api/public/cron/retomada-pausa',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicIaTurnoRoute = ApiPublicIaTurnoRouteImport.update({
   id: '/api/public/ia/turno',
   path: '/api/public/ia/turno',
@@ -996,6 +1003,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/refresh-city-news': typeof ApiPublicCronRefreshCityNewsRoute
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
+  '/api/public/cron/retomada-pausa': typeof ApiPublicCronRetomadaPausaRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
   '/api/public/v1/actions': typeof ApiPublicV1ActionsRouteWithChildren
   '/api/public/v1/activity': typeof ApiPublicV1ActivityRouteWithChildren
@@ -1133,6 +1141,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/refresh-city-news': typeof ApiPublicCronRefreshCityNewsRoute
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
+  '/api/public/cron/retomada-pausa': typeof ApiPublicCronRetomadaPausaRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
   '/api/public/v1/actions': typeof ApiPublicV1ActionsRouteWithChildren
   '/api/public/v1/activity': typeof ApiPublicV1ActivityRouteWithChildren
@@ -1275,6 +1284,7 @@ export interface FileRoutesById {
   '/api/public/cron/refresh-city-news': typeof ApiPublicCronRefreshCityNewsRoute
   '/api/public/cron/refresh-recommendations': typeof ApiPublicCronRefreshRecommendationsRoute
   '/api/public/cron/reindex-system-knowledge': typeof ApiPublicCronReindexSystemKnowledgeRoute
+  '/api/public/cron/retomada-pausa': typeof ApiPublicCronRetomadaPausaRoute
   '/api/public/ia/turno': typeof ApiPublicIaTurnoRoute
   '/api/public/v1/actions': typeof ApiPublicV1ActionsRouteWithChildren
   '/api/public/v1/activity': typeof ApiPublicV1ActivityRouteWithChildren
@@ -1417,6 +1427,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-city-news'
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
+    | '/api/public/cron/retomada-pausa'
     | '/api/public/ia/turno'
     | '/api/public/v1/actions'
     | '/api/public/v1/activity'
@@ -1554,6 +1565,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-city-news'
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
+    | '/api/public/cron/retomada-pausa'
     | '/api/public/ia/turno'
     | '/api/public/v1/actions'
     | '/api/public/v1/activity'
@@ -1695,6 +1707,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/refresh-city-news'
     | '/api/public/cron/refresh-recommendations'
     | '/api/public/cron/reindex-system-knowledge'
+    | '/api/public/cron/retomada-pausa'
     | '/api/public/ia/turno'
     | '/api/public/v1/actions'
     | '/api/public/v1/activity'
@@ -1810,6 +1823,7 @@ export interface RootRouteChildren {
   ApiPublicCronRefreshCityNewsRoute: typeof ApiPublicCronRefreshCityNewsRoute
   ApiPublicCronRefreshRecommendationsRoute: typeof ApiPublicCronRefreshRecommendationsRoute
   ApiPublicCronReindexSystemKnowledgeRoute: typeof ApiPublicCronReindexSystemKnowledgeRoute
+  ApiPublicCronRetomadaPausaRoute: typeof ApiPublicCronRetomadaPausaRoute
   ApiPublicIaTurnoRoute: typeof ApiPublicIaTurnoRoute
   ApiPublicV1ActionsRoute: typeof ApiPublicV1ActionsRouteWithChildren
   ApiPublicV1ActivityRoute: typeof ApiPublicV1ActivityRouteWithChildren
@@ -2412,6 +2426,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/cron/reindex-system-knowledge'
       fullPath: '/api/public/cron/reindex-system-knowledge'
       preLoaderRoute: typeof ApiPublicCronReindexSystemKnowledgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cron/retomada-pausa': {
+      id: '/api/public/cron/retomada-pausa'
+      path: '/api/public/cron/retomada-pausa'
+      fullPath: '/api/public/cron/retomada-pausa'
+      preLoaderRoute: typeof ApiPublicCronRetomadaPausaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/ia/turno': {
@@ -3205,6 +3226,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicCronRefreshRecommendationsRoute,
   ApiPublicCronReindexSystemKnowledgeRoute:
     ApiPublicCronReindexSystemKnowledgeRoute,
+  ApiPublicCronRetomadaPausaRoute: ApiPublicCronRetomadaPausaRoute,
   ApiPublicIaTurnoRoute: ApiPublicIaTurnoRoute,
   ApiPublicV1ActionsRoute: ApiPublicV1ActionsRouteWithChildren,
   ApiPublicV1ActivityRoute: ApiPublicV1ActivityRouteWithChildren,
