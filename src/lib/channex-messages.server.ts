@@ -1133,7 +1133,7 @@ async function alertAirbnbHandoff(
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean; sendUntil?: number; lot?: { attemptId: string; epoch: number } } = {}): Promise<"done" | "fenced"> {
+async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean; sendUntil?: number; lot?: { attemptId: string; epoch: number }; reread?: true } = {}): Promise<"done" | "fenced"> {
   const startedAt = Date.now();
   const lot = opts.lot ?? null;
   const lotMod = lot ? await import("@/lib/adaptive-lot.server") : null;
@@ -1248,6 +1248,18 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
         return "done";
       }
     }
+    // M7.5.85: a reserva mudou, ou chegou um pedido de alteração, na espera acima. A resposta ainda não saiu: ela é
+    // descartada e a IA escreve outra com os fatos de agora. Uma vez por turno, só com tempo para um turno inteiro.
+    if (ai?.reservationSeen && !handoffTriggered && !lot && !opts.reread && opts.sendUntil && guestRow.id) {
+      const { LONG_TURN } = await import("@/lib/guest-ai/turn/contracts");
+      if (Date.now() + LONG_TURN.fallbackMs < opts.sendUntil) {
+        const { loadReservationMark, reservationChanged } = await import("@/lib/guest-ai/data/reservation-mark.server");
+        if (reservationChanged(ai.reservationSeen, await loadReservationMark(admin, ai.reservationSeen.reservationId)) && (await discardUnsentTurn(admin, p.convId, guestRow.id))) {
+          console.log("[channex-messages] a reserva mudou antes do envio: resposta refeita", p.convId);
+          return runAirbnbAiTurnCore(admin, p, { ...opts, reread: true });
+        }
+      }
+    }
     // última conferência colada na entrega (o push acima leva tempo): humano ou hóspede novo ⇒ não envia
     const askTeam = async () => {
       if (!handoffTriggered)
@@ -1317,6 +1329,21 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     if (!delivered.ok) await records.recordReplyNotSent(admin, origin, ai, delivered.failure === "superseded" && changed ? records.barredReason(changed) : records.undeliveredReason(delivered.failure));
   }
   return "done";
+}
+
+/** Apaga a resposta pronta que não saiu, para a mesma mensagem ganhar outra. `false` = segue valendo a que existe. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function discardUnsentTurn(admin: any, convId: string, messageId: string): Promise<boolean> {
+  try {
+    const { data, error } = await admin.rpc("guest_ai_release_unsent_turn", {
+      p_conversation_id: convId,
+      p_trigger_message_id: messageId,
+      p_before: new Date(Date.now() + 60_000).toISOString(),
+    });
+    return !error && Number(data) > 0;
+  } catch {
+    return false;
+  }
 }
 
 /** Espera antes da última conferência da barreira: tempo para o webhook de uma fala humana já enviada chegar. */

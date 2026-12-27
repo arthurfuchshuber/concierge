@@ -137,6 +137,7 @@ import {
   type TurnVisionInput,
 } from "./generator.server";
 import { createTurnStore, type TurnResultInput, type TurnStore } from "./store.server";
+import { loadReservationMark, reservationChanged, type ReservationSeen } from "@/lib/guest-ai/data/reservation-mark.server";
 import type { ToolCallOutcome } from "@/lib/guest-ai/tools/executor";
 import type { ToolUseInput as ToolUseRecordInput } from "@/lib/guest-ai-tool-use.server";
 
@@ -153,6 +154,8 @@ export type TurnPorts = Required<
   Pick<ChainDeps, "loadGuestProfile" | "loadCityEvents" | "loadLivingDocument" | "loadPendingReply"> & {
     /** M7.5.61: conferência por valor cadastrado. `null` ou ausente ⇒ só o filtro por estrutura. */
     loadRegisteredValueGuard?: (turn: ValidatedTurn, ctx: ConversationContext, signal: AbortSignal) => Promise<RegisteredValueGuard | null>;
+    /** M7.5.85: retrato dos fatos da reserva, para saber se mudaram enquanto a IA escrevia. */
+    loadReservationMark?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<ReservationSeen | null>;
   };
 
 export interface TurnGenerateDeps {
@@ -296,6 +299,8 @@ export type TurnGenerateResult =
         bareAckWithoutQuestion?: boolean;
         /** Resposta a uma nota sem pergunta nem pedido, escrita sem reserva vinculada (M7.5.22). */
         bookingNote?: boolean;
+        /** M7.5.85: retrato da reserva em que esta resposta se baseou. */
+        reservationSeen?: ReservationSeen | null;
         /** M7.5.24 (etapa 4): a IA transferiu um problema que ela mesma declarou. */
         problemTransfer?: { relatedCaseId: string | null } | null;
         /** M7.1-CREDS-04 (etapa B): o hóspede relata um problema ou emergência, com ou sem transferência. */
@@ -438,6 +443,7 @@ function productionPorts(
     loadCityEvents: (t, s) => fetchCityEvents(t, { db, signal: s }),
     loadLivingDocument: (t, s) => fetchLivingDocument(t, { db, signal: s }),
     loadPendingReply: (t) => loadPendingReply(db, t.conversationId),
+    loadReservationMark: (t, s) => loadReservationMark(abortableDb(db, s), t.reservationId),
     loadRegisteredValueGuard: (t, ctx, s) =>
       fetchRegisteredValueGuard(
         t,
@@ -1402,6 +1408,10 @@ export async function generateGuestAiTurn(
       return { ...chainDeps, stageTimeoutMs: left, turnDeadlineMs: left };
     };
     const retryMinMs = timings.retryMinMs;
+    // M7.5.85: retrato pedido ANTES da leitura do contexto; mudança entre os dois custa no máximo uma releitura à toa
+    const readMark = async () => (ports.loadReservationMark ? ports.loadReservationMark(turn, controller.signal).catch(() => null) : null);
+    const firstMark = readMark();
+    let reservationSeen: ReservationSeen | null = null;
     let chainRuns = 1;
     let retryUsed: string | null = null;
     let outcome = await runTurnChain(
@@ -1465,6 +1475,35 @@ export async function generateGuestAiTurn(
       noteCollisions(outcome);
       noteStages(outcome, chainRuns);
     }
+    // FATO NOVO NO MEIO DO TURNO (M7.5.85): a reserva mudou, ou um pedido de alteração chegou, enquanto a IA escrevia. A
+    // resposta pronta parte de um retrato vencido; a IA lê tudo de novo e responde com o de agora. Uma vez por turno, só com
+    // tempo para terminar e dentro do teto de custo do turno.
+    let factNote: string | null = null;
+    const refreshIfReservationChanged = async () => {
+      if (factNote || outcome.kind === "technical_error") return;
+      const current = await readMark();
+      if (!reservationChanged(reservationSeen, current)) return;
+      if (remainingMs() <= retryMinMs) {
+        factNote = "fato_novo:sem_prazo";
+        return;
+      }
+      factNote = "fato_novo:relido";
+      reservationSeen = current;
+      spentInTurnUsd += generator.telemetry().costUsd;
+      if (elastic?.active) turnModel = elastic.active;
+      generator = makeGenerator();
+      chainRuns += 1;
+      retryUsed = "reservation_changed";
+      outcome = await runTurnChain(
+        { turn, traceId: claimed!.suggestionId, batch: null, retryNote: null, unitRefsV7, credentialDecision },
+        fresh(),
+      );
+      await noteUnits(outcome);
+      noteCollisions(outcome);
+      noteStages(outcome, chainRuns);
+    };
+    reservationSeen = await firstMark;
+    await refreshIfReservationChanged();
     // A IA CONDUZ ATÉ O FIM (27/11/2026, diretiva do titular: "a IA nunca chama um humano, exceto quando precisa
     // da atuação de um humano"): um bloqueio corrigível não vira encaminhamento silencioso na primeira recusa. Até
     // `MAX_CORRECTIVE_RETRIES` novas tentativas, cada uma com os códigos de TODAS as recusas anteriores; a última
@@ -1564,6 +1603,14 @@ export async function generateGuestAiTurn(
     if (outcome.kind === "refused" && conductReserve && outcome.conductReserve === conductReserve) {
       outcome = conductReserve;
       reserveNote = "conducao_reserva:sem_releitura";
+    }
+    // a mudança pode ter chegado durante as novas tentativas; a releitura substitui também a resposta de reserva
+    if (!factNote) {
+      await refreshIfReservationChanged();
+      if (factNote === "fato_novo:relido") {
+        reserveNote = null;
+        if (outcome.kind === "refused" && outcome.conductReserve) outcome = outcome.conductReserve;
+      }
     }
     const lastTelemetry = generator.telemetry();
     // a linha do turno descreve a chamada que escreveu a resposta entregue
@@ -1684,6 +1731,7 @@ export async function generateGuestAiTurn(
       ...(outcome.audit.checks.conductWarnings?.length ? [`conducao_aviso:${outcome.audit.checks.conductWarnings.join("|")}`] : []),
       ...(outcome.audit.checks.wordWarnings?.length ? [`suspeita_mantida:${outcome.audit.checks.wordWarnings.join("|")}`] : []),
       ...(reserveNote ? [reserveNote] : []),
+      ...(factNote ? [factNote] : []),
       ...cutNotes,
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
     ];
@@ -1890,6 +1938,7 @@ export async function generateGuestAiTurn(
     // conjunto (o slot fica em silêncio, sem contingência); o registro desta já foi gravado acima
     if (newerBeforeNetwork && outcome.kind === "technical_error" && g.status === "blocked" && g.blockCode === "superseded")
       return { status: "skipped", code: "superseded_by_newer_message", detail: null };
+    const settledTopic = "decision" in outcome ? outcome.situation.teamTopic : null;
     if (stored.kind === "stored")
       return {
         status: "stored",
@@ -1905,7 +1954,7 @@ export async function generateGuestAiTurn(
           formalChangeRequests:
             "decision" in outcome
               ? // assunto que já está com a equipe não abre segunda decisão (M7.5.24)
-                (outcome.decision.formalChangeRequests ?? []).filter((k) => !outcome.situation.teamTopic?.protectedKinds.includes(k))
+                (outcome.decision.formalChangeRequests ?? []).filter((k) => !settledTopic?.protectedKinds.includes(k))
               : [],
           // sobre um assunto que uma pessoa já conduz, a IA não abre outra pergunta; pedido pendente que mudou, sim
           teamDecision:
@@ -1916,6 +1965,7 @@ export async function generateGuestAiTurn(
           pendingAck: outcome.kind === "reply" && outcome.situation.teamTopic?.state === "ack" && outcome.situation.teamTopic.onlyPending === true,
           bareAckWithoutQuestion: bareAck,
           bookingNote: requestNote,
+          reservationSeen,
           problemReported: projected.intents.some((i) => i === "problem_report" || i === "emergency"),
           problemTransfer: problemTransferOf(outcome, projected.handoffNeeded),
           pendingReplyAnswered: (outcome.kind === "reply" && !projected.handoffNeeded && outcome.pendingReplyAnswered) || null,

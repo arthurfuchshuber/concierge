@@ -12,7 +12,7 @@
  *    fuso do imóvel) ⇒ `estado_indeterminado`; término não comprovado ⇒ `estado_indeterminado`;
  *  - reserva cancelada ⇒ `estado_indeterminado` com motivo `reserva_cancelada` (prevalece);
  *  - NÃO existe estado "recusada": não há fonte explícita de recusa;
- *  - a ocupação proposta nunca é apresentada como atual;
+ *  - a ocupação proposta nunca é apresentada como atual, salvo quando a da própria reserva já é igual a ela (M7.5.85);
  *  - falha de leitura ⇒ `indisponivel` (o carregador devolve), nunca `nenhum_pedido`.
  * O fato é CONTEXTO: em regra não autoriza, não promete e não diz que a alteração é possível (Pilar 4.5 continua valendo
  * e só o anfitrião decide). ÚNICA exceção (A4-R1, decisão do titular em 17/12/2026): `pedido_na_plataforma` com
@@ -48,6 +48,8 @@ export interface AlterationReservation {
   checkin: string;
   checkout: string;
   cancelled: boolean;
+  /** Hóspedes atuais da reserva; ausente = não lidos. */
+  occupancy?: { adults: number; children: number; infants: number } | null;
 }
 
 /** Pedido de alteração recebido (projeção mínima do evento; nunca o `bms` inteiro). */
@@ -87,6 +89,8 @@ export type ReservationAlteration =
           infants: number | null;
         };
       };
+      /** M7.5.85: em `alteracao_aplicada`, os hóspedes atuais da reserva são os do pedido. */
+      occupancyApplied?: true;
     };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -184,8 +188,16 @@ export function deriveAlterationState(
   const datesEqual = reservation.checkin === req.arrival && reservation.checkout === req.departure;
   const request = view(req);
 
+  const o = reservation.occupancy;
+  const sameGuests =
+    !!o && req.adults === o.adults && (req.children ?? 0) === o.children && (req.infants ?? 0) === o.infants;
   if (revisionAfter && datesEqual)
-    return { status: "available", state: "alteracao_aplicada", request };
+    return {
+      status: "available",
+      state: "alteracao_aplicada",
+      request,
+      ...(sameGuests ? { occupancyApplied: true as const } : {}),
+    };
   if (revisionAfter)
     return {
       status: "available",
@@ -303,9 +315,13 @@ export function reservationAlterationFactValue(a: ReservationAlteration): Record
       adultos: a.request.proposedOccupancy.adults,
       criancas: a.request.proposedOccupancy.children,
       bebes: a.request.proposedOccupancy.infants,
-      aplicacao:
-        a.state === "alteracao_aplicada" ? "nao_comprovada_pela_revisao" : "nao_comprovada",
-      observacao: "ocupacao PEDIDA, nao a atual da reserva",
+      ...(a.occupancyApplied
+        ? { aplicacao: "comprovada", observacao: "os hospedes atuais da reserva ja sao os do pedido" }
+        : {
+            aplicacao:
+              a.state === "alteracao_aplicada" ? "nao_comprovada_pela_revisao" : "nao_comprovada",
+            observacao: "ocupacao PEDIDA, nao a atual da reserva",
+          }),
     };
   }
   return out;

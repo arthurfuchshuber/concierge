@@ -60,13 +60,13 @@ export async function applyAlterationRequest(admin: Admin, payload: unknown, now
     );
     const { data: convs } = await admin
       .from("property_chat_conversations")
-      .select("id, status, guest_name")
+      .select("id, status, guest_name, handoff_reason")
       .eq("reservation_id", r["id"])
       .like("guest_session_id", "airbnb:%")
       .limit(3);
     const since = new Date(now.getTime() - 24 * 3_600_000).toISOString();
     let noted = false;
-    for (const c of (convs ?? []) as Array<{ id: string; status: string | null; guest_name: string | null }>) {
+    for (const c of (convs ?? []) as Array<{ id: string; status: string | null; guest_name: string | null; handoff_reason?: string | null }>) {
       const { data: dup } = await admin
         .from("property_chat_messages")
         .select("id")
@@ -85,11 +85,17 @@ export async function applyAlterationRequest(admin: Admin, payload: unknown, now
         delivery_status: "delivered",
       });
       noted = true;
-      if (resolved) continue;
+      if (resolved) {
+        await (await import("@/lib/guest-ai-incidents/queue-release.server")).releasePlatformChange(admin, c.id);
+        continue;
+      }
+      // o que já esperava a equipe não some: o pedido entra junto do motivo que estava lá (M7.5.85)
+      const waiting = c.status === "needs_human" ? (c.handoff_reason ?? "").trim() : "";
+      const reason = !waiting ? PLATFORM_CHANGE_REASON : waiting.includes(PLATFORM_CHANGE_REASON) ? waiting : `${waiting} ${PLATFORM_CHANGE_REASON}`;
       // só o anfitrião aceita ou recusa na plataforma: a equipe é avisada (nunca rebaixa conversa já assumida)
       await admin
         .from("property_chat_conversations")
-        .update({ status: "needs_human", handoff_reason: PLATFORM_CHANGE_REASON, handoff_urgency: "normal", handoff_at: now.toISOString() })
+        .update({ status: "needs_human", handoff_reason: reason, handoff_urgency: "normal", handoff_at: now.toISOString() })
         .eq("id", c.id)
         .neq("status", "assigned");
       try {
