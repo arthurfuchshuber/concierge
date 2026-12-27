@@ -78,6 +78,7 @@ import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-sc
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
 import { retryAtEndEnabled } from "@/lib/guest-ai/system-prompt";
+import { shownClockKeeper } from "./shown-clock";
 import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
@@ -1286,20 +1287,7 @@ export async function generateGuestAiTurn(
     let guestAccess: GuestAccess | null = null;
     let hasCatalog = false;
     let generator = makeGenerator();
-    // Relógio mostrado à IA: o da primeira tentativa vale o turno inteiro. Um minuto a mais no relógio já impediria o
-    // reaproveitamento da leitura. As travas e a fase seguem o relógio real; virou o dia ⇒ vale o relógio novo.
-    let shownClock: { now: NonNullable<ConversationContext["guest"]["now"]>; bookedMinutesAgo: number | null | undefined } | null = null;
-    const withShownClock = (ctx: ConversationContext): ConversationContext => {
-      const { now: anchor, stay } = ctx.guest;
-      if (!retryAtEnd || !anchor) return ctx;
-      if (!shownClock || shownClock.now.localDate !== anchor.localDate) {
-        shownClock = { now: anchor, bookedMinutesAgo: stay?.bookedMinutesAgo };
-        return ctx;
-      }
-      const booked = shownClock.bookedMinutesAgo;
-      const keepBooked = stay && typeof stay.bookedMinutesAgo === "number" && typeof booked === "number";
-      return { ...ctx, guest: { ...ctx.guest, now: shownClock.now, ...(keepBooked ? { stay: { ...stay, bookedMinutesAgo: booked } } : {}) } };
-    };
+    const withShownClock = retryAtEnd ? shownClockKeeper() : (ctx: ConversationContext) => ctx;
     const chainDeps: ChainDeps = {
       loadContext: async (t, sg) => {
         const loaded = await ports.loadContext(t, sg);

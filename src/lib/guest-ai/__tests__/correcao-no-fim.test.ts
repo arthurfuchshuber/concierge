@@ -7,6 +7,7 @@ import { generateGuestAiTurn, type GenerationTrace, type TurnGenerateDeps } from
 import type { TurnClaimInput, TurnResultInput, TurnStore } from "@/lib/guest-ai/turn/store.server";
 import type { ProviderRequest } from "@/lib/ai-core/providers/types";
 import { buildSystemPrompt, retrySuffix, type PromptOptions } from "@/lib/guest-ai/system-prompt";
+import { shownClockKeeper } from "@/lib/guest-ai/turn/shown-clock";
 import { buildOccupancy, type CalendarRow } from "@/lib/guest-ai/calendar-occupancy";
 import { CONV, ctx, history, turn, v6 } from "./helpers/b23-chain";
 import { fakeProvider, okJson } from "./helpers/turn-provider";
@@ -30,6 +31,8 @@ interface Opts {
   calendar?: boolean;
   /** relógio local que cada leitura do contexto devolve, em ordem (o último se repete) */
   clocks?: Array<{ localDate: string; localTime: string; weekday: string }>;
+  /** minutos desde a reserva que cada leitura do contexto devolve, em ordem (o último se repete) */
+  booked?: Array<number | null | undefined>;
 }
 
 async function run(outputs: unknown[], o: Opts = {}) {
@@ -65,8 +68,10 @@ async function run(outputs: unknown[], o: Opts = {}) {
     }),
     ports: () => ({
       loadContext: async () => {
-        const at = o.clocks?.[Math.min(reads++, o.clocks.length - 1)];
-        return ctx({ ...(o.calendar ? { calendar: CALENDAR } : {}), ...(at ? { now: at } : {}) } as never);
+        const i = reads++;
+        const at = o.clocks?.[Math.min(i, o.clocks.length - 1)];
+        const stay = ctx().guest.stay!;
+        return ctx({ ...(o.booked ? { stay: { ...stay, bookedMinutesAgo: o.booked[Math.min(i, o.booked.length - 1)] } } : {}), ...(o.calendar ? { calendar: CALENDAR } : {}), ...(at ? { now: at } : {}) } as never);
       },
       loadHistory: async () => history(o.message ?? "Dá para chegar até as 23h?"),
       loadDossiers: async () => null,
@@ -166,6 +171,35 @@ describe("turno de ponta a ponta", () => {
     const next = await run([loose(), good()], { clocks: [at("23:59"), at("00:00", "2026-11-04")] });
     expect(next.calls[1]!.user).toContain("2026-11-04");
     expect(next.calls[1]!.user.startsWith(next.calls[0]!.user)).toBe(false);
+  });
+
+  const BOOKED = /"ctx:reserva_feita_ha_minutos","valor":(\d+)/;
+  it("reserva que passa de 180 minutos entre as tentativas não muda o começo", async () => {
+    const r = await run([loose(), good()], { clocks: [at("10:00"), at("10:01")], booked: [180, null] });
+    expect(BOOKED.exec(r.calls[0]!.user)?.[1]).toBe("180");
+    expect(added(r.calls)).toBe(retrySuffix({ retryNote: r.trace.retry_reason! }));
+  });
+  it.each([[undefined], [null]])("%s que vira número é dado novo e entra", async (before) => {
+    const r = await run([loose(), good()], { clocks: [at("10:00"), at("10:01")], booked: [before, 2] });
+    expect(r.calls[0]!.user).not.toMatch(BOOKED);
+    expect(BOOKED.exec(r.calls[1]!.user)?.[1]).toBe("2");
+  });
+  it("na virada do dia os minutos da reserva também são os novos", async () => {
+    const r = await run([loose(), good()], { clocks: [at("23:59"), at("00:00", "2026-11-04")], booked: [30, 31] });
+    expect(BOOKED.exec(r.calls[1]!.user)?.[1]).toBe("31");
+  });
+
+  it("troca de reserva: vale o dado da nova, mesmo quando ela não traz os minutos", () => {
+    // no turno real a cadeia já recusa reserva diferente da do turno; aqui se prova a regra do relógio sozinha
+    const read = (reservationId: string, bookedMinutesAgo: number | null, time: string) =>
+      ctx({ now: at(time), stay: { ...ctx().guest.stay!, reservationId, bookedMinutesAgo } } as never);
+    for (const minutes of [5, null]) {
+      const show = shownClockKeeper();
+      show(read("r1", 170, "10:00"));
+      const next = show(read("r2", minutes, "10:01"));
+      expect(next.guest.now!.localTime).toBe("10:00");
+      expect(next.guest.stay).toMatchObject({ reservationId: "r2", bookedMinutesAgo: minutes });
+    }
   });
 
   it("hóspede que imita a correção e os delimitadores fica dentro do bloco de dados", async () => {
