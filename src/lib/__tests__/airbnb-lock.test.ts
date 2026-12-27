@@ -133,19 +133,21 @@ describe("withAirbnbLock", () => {
     expect(h.locks.size).toBe(0);
   });
   it("ocupada além da espera: não roda e avisa em linguagem simples", async () => {
-    h.locks.set(lockIdOf("a"), new Date().toISOString());
+    h.locks.set(await lockIdOf("a"), new Date().toISOString());
     const fn = vi.fn();
     await expect(run(withAirbnbLock("a", 1000, fn))).rejects.toBeInstanceOf(LockBusyError);
     expect(fn).not.toHaveBeenCalled();
   });
   it("trava esquecida vence e é assumida; o dono antigo não solta a do novo", async () => {
     const old = new Date(Date.now() - 6 * 60_000).toISOString();
-    h.locks.set(lockIdOf("a"), old);
-    expect(await run(withAirbnbLock("a", 0, async () => h.locks.get(lockIdOf("a")) !== old))).toBe(
-      true,
+    h.locks.set(await lockIdOf("a"), old);
+    expect(
+      await run(withAirbnbLock("a", 0, async () => h.locks.get(await lockIdOf("a")) !== old)),
+    ).toBe(true);
+    await run(
+      withAirbnbLock("a", 0, async () => void h.locks.set(await lockIdOf("a"), "de-outro")),
     );
-    await run(withAirbnbLock("a", 0, async () => void h.locks.set(lockIdOf("a"), "de-outro")));
-    expect(h.locks.get(lockIdOf("a"))).toBe("de-outro");
+    expect(h.locks.get(await lockIdOf("a"))).toBe("de-outro");
   });
   it("erro dentro da trava a solta; banco fora não deixa passar sem trava", async () => {
     await expect(
