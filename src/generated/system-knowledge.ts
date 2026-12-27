@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T20:17:43.967Z";
+export const GENERATED_AT = "2026-12-27T20:22:01.522Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -868,6 +868,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant.functions.ts",
     "audience": [],
     "content_hash": "947002c6ffc30a03dc945a61504e230b"
+  },
+  {
+    "doc_key": "rule:asksForMissingCredential",
+    "kind": "rule",
+    "title": "Regra — asksForMissingCredential",
+    "content": "M7.5.95: a IA respondeu apoiada na liberação de credenciais, não entregou nada e pediu algo à equipe. Com a lista do\ncadastro lida e completa, o pedido é pela credencial que falta e nunca é descartado como dúvida de informação, a menos\nque o cadastro prove ter o que ela pediu. Só fatos do turno; nenhuma leitura da fala do hóspede.",
+    "source_path": "src/lib/guest-ai/turn-chain.ts",
+    "audience": [],
+    "content_hash": "a3244b2d75ae6932cbd121ad1d141a47"
   },
   {
     "doc_key": "rule:askStreaming",
@@ -2659,6 +2668,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/credential-decision-flag.ts",
     "audience": [],
     "content_hash": "15c54beb0e5bc3e80f52d07c928b48da"
+  },
+  {
+    "doc_key": "rule:credentialNotRegistered",
+    "kind": "rule",
+    "title": "Regra — credentialNotRegistered",
+    "content": "M7.5.95: o marcador pede algo que o cadastro lido neste turno não tem? Usa a MESMA escolha da entrega, só com nomes.\nLista não lida ou incompleta, ou frase que não diz o que entrega havendo algo cadastrado ⇒ não acusa.",
+    "source_path": "src/lib/guest-ai/credential-delivery.ts",
+    "audience": [],
+    "content_hash": "d548046332bbd39b68f642c67609a41c"
   },
   {
     "doc_key": "rule:credentialPendingOf",
@@ -8430,6 +8448,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9c1f7c9a9ed1c7514fb536decdc2abe8"
   },
   {
+    "doc_key": "rule:requestedAreRegistered",
+    "kind": "rule",
+    "title": "Regra — requestedAreRegistered",
+    "content": "M7.5.95: o pedido à equipe é por credenciais que o cadastro lido neste turno COMPROVADAMENTE tem? Mesma leitura da\nentrega. Pedido que não nomeia nada, ou em que falta alguma das nomeadas ⇒ sem prova.",
+    "source_path": "src/lib/guest-ai/credential-delivery.ts",
+    "audience": [],
+    "content_hash": "b2e544a2613be5de976de7653278e2a1"
+  },
+  {
     "doc_key": "rule:requestInputTokenBound",
     "kind": "rule",
     "title": "Regra — requestInputTokenBound",
@@ -13857,7 +13884,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1ffdb550cccd9d75cb95475089e1c0c4"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:15609",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:15707",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Transfere só por causa de um problema relatado: sem emergência, pedido formal, pergunta com botões, dano em foto nem caso já aberto (M7.5.89).",
@@ -13866,7 +13893,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5592e2a31efd590ce3f973adb2980141"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:18055",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:18153",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,\nlinks, ids de imóvel nem texto). `null` = não chegou à etapa.",
@@ -13875,7 +13902,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fa015ca507821f1d2125d1322825c93"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22162",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22260",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Resposta barrada pelos validadores (17/11/2026, auditoria): texto que o modelo escreveu e os bloqueios, para\na auditoria ver POR QUE foi barrada. Só existe quando o guard de saída diz que o texto é seguro (sem\ncredencial); caso contrário fica `null`.",
@@ -13884,7 +13911,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c60fcb7d9af5cbe0e121a64ddf078d60"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22537",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22635",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash\ntruncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.",
@@ -13893,7 +13920,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "001afc4d22531e50c676fbd8fb893904"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22977",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:23075",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "M7.5.48: a recusa é só de condução (jeito de falar) e esta é a resposta que ela segurou, já validada por inteiro\nem autoridade e fato, com as ações e marcos DELA. O turno a entrega se a releitura não der outra. Só em memória.",
@@ -13902,7 +13929,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a4d4892eb9f8bc997dd05199ffa2915e"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25015",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25113",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade\n(imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha\n⇒ nada autorizado (não recusa o turno: só impede promessas).",
@@ -13911,7 +13938,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9bef0357039b4d1a134e33ef6ce4acc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25638",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25736",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Memória do hóspede recorrente — perfil canônico (só leitura). Enriquecimento: falha ou ausência ⇒\n`indisponivel` no prompt, nunca recusa o turno. Cancelamento externo continua encerrando o turno.",
@@ -13920,7 +13947,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "642fd8eac8b7c3de7c0c007c88868a35"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:26160",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:26258",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Pilar 1 (06/11/2026) — eventos da Home do guia para a cidade do imóvel (só leitura). Enriquecimento:\nfalha ⇒ bloco `indisponivel` (a IA admite não saber), nunca recusa o turno.",
@@ -13929,7 +13956,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:27442",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:27540",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "M7.5.91 — a reserva continua como estava quando esta tentativa leu o contexto? Só chamada quando a resposta afirma que\na reserva já foi alterada. Leitura que falha ou retrato diferente ⇒ falso, e a frase perde a prova. Ausente ⇒ sem prova.",
@@ -13938,7 +13965,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "75ddb1c3b0ca2e95a1bfd638e1d79ed6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:85909",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:86944",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -14352,7 +14379,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d725f0246b17195fd1b3e0e02f24f241"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6237",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6262",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas. SÓ em memória: a cadeia as entrega ao turno para virar HASH\nna auditoria; nunca vão à auditoria da cadeia, ao prompt nem à nota corretiva.",
@@ -14361,7 +14388,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "032da41d9e620af3045acc0011e976e7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7755",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7780",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B (Fase 1): registro determinístico de unidades do turno/tentativa (`buildTurnUnitRegistry`). Presente ⇒\ntoda unidade citada no texto (qualquer estratégia) é conferida: `text_unit_unverified`, `text_unit_not_offerable`,\n`text_unit_link_mismatch`. Ausente ⇒ a checagem não roda (chamadas diretas antigas seguem iguais).",
@@ -14370,7 +14397,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d0b4356f36fab92c44529fc26b09cbc1"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8397",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8422",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "O calendário consultado pelo SISTEMA neste turno mostra noites livres e reserváveis (período pedido, datas\npróximas neste imóvel ou imóveis do portfólio). 16/11/2026, caso Pamela: sem isso, dizer ao hóspede que um\nperíodo está disponível era sempre recusado. Dizer que uma noite ocupada está livre segue barrado por\n`text_calendar_collision`.",

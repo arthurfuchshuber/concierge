@@ -1115,7 +1115,16 @@ Teste: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`.
 - Horário, valor e problema já passado à equipe têm regra própria, que não mudou e prevalece.
 - As duas últimas frases da regra viraram parágrafo próprio, que abre dizendo que trata de `teamDecision`, pelo limite de 1.400 caracteres por parágrafo.
 
-## A volta da IA depois da equipe (M7.5.94, 27/12/2026 — `system.2026-12-27.7`)
+## Credencial pedida que não está no cadastro (M7.5.95, 27/12/2026 — `system.2026-12-27.7`)
+Testes: `__tests__/m7543-montagem-real.test.ts` e `__tests__/mensagem-inteira-da-ia.test.ts`.
+- Caso real: a IA anunciou o Wi-Fi de um imóvel sem Wi-Fi cadastrado; a saída descartou o texto inteiro e o hóspede ficou sem resposta. Com nada cadastrado, a lista de nomes sumia do contexto e a IA lia só "allow".
+- Com a D9 liberada, `ctx:liberacao_credenciais` traz sempre `credenciais_liberadas` (nomes, mesmo vazia) e `lista_completa`. Leitura que falhou vem como `leitura_indisponivel`; nome retido por segurança faz a lista incompleta. Nos dois casos nada prova ausência. Antes da liberação, nada se diz do cadastro.
+- `credentialNotRegistered` usa a mesma escolha da entrega, só com nomes. Acusou ⇒ `text_credential_not_registered`, uma releitura. A IA responde ao resto, diz que passa o dado assim que tiver (sem prazo nem equipe) e leva o pedido em `handoff.question`.
+- Nessa releitura o pedido à equipe fica, mesmo numa dúvida só de informação. Insistiu, calou ou não levou o pedido ⇒ o de sempre: descarte e equipe com urgência alta. D9, marcador, grant e troca do valor não mudaram.
+- Acertou de primeira sem declarar o retorno: `asksForMissingCredential` mantém o pedido, só por fatos (liberado, lista completa, nada entregue, apoio em `ctx:liberacao_credenciais`), salvo se `requestedAreRegistered` prova que a credencial existe. Fora disso vale a regra de 02/12: dúvida de informação não aciona a equipe.
+- LIMITES: sem apoio declarado na liberação e sem `information_followup`, o pedido ainda pode ser descartado; marcador sem dizer o que entrega, havendo algo cadastrado, segue como antes.
+
+## A volta da IA depois da equipe (M7.5.94, 27/12/2026 — `system.2026-12-27.8`)
 Testes: `m7594-fala-da-equipe.test.ts`, `m7543-montagem-real.test.ts`; mutantes: `tools/m7594-fala-mutantes.mjs`.
 - Regra do titular (27/12): os dez minutos não mudam. Ao voltar, a IA vê o que ficou sem retorno, conduz o que não é ocorrência e fala do problema da equipe pelo ponto em que ele está.
 - `teamStatus` (contrato v6, opcional): trecho literal da fala da equipe em que o reply se apoia. O código só confere fatos (`teamStatusCase`): um caso aberto, da equipe, que não é decisão; fala da equipe, depois da mensagem que o abriu; se ela falou de novo depois, a IA declara `laterIsOther`.
