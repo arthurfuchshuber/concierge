@@ -84,6 +84,34 @@ const LONG_NUMBERS = [
 ];
 const MONEY_AFTER = new RegExp(`^\\s*(?:de\\s+)?(?:${CURRENCIES})(?!\\p{L})`, "iu");
 
+/** Grandeza física logo depois do número: nomes do ICU e símbolos que ele não traz. */
+const UNITS = alternation(
+  LOCALES.flatMap((l) =>
+    [
+      "meter",
+      "kilometer",
+      "liter",
+      "milliliter",
+      "gram",
+      "kilogram",
+      "megabit",
+      "gigabyte",
+    ].flatMap((unit) =>
+      (["long", "short"] as const).flatMap((unitDisplay) =>
+        [1, 2].flatMap((n) =>
+          new Intl.NumberFormat(l, { style: "unit", unit, unitDisplay })
+            .formatToParts(n)
+            .filter((p) => p.type === "unit")
+            .map((p) => p.value),
+        ),
+      ),
+    ),
+  ).concat(["m²", "W", "kW", "VA", "Hz", "mAh", "BTU", "BTUs", "Mbps"]),
+);
+const UNIT_AFTER = new RegExp(`^\\s?(?:${UNITS})(?![\\p{L}\\d])`, "iu");
+/** Número inteiro com tamanho de código. */
+const CODE_SIZED = /(?<!\d|\d[.,])\d{4,8}(?!\d|[.,]\d)/gu;
+
 function spansOf(re: RegExp, text: string): Span[] {
   const out: Span[] = [];
   for (const m of text.matchAll(re)) out.push({ start: m.index!, end: m.index! + m[0].length });
@@ -161,6 +189,17 @@ function numberChunks(text: string): Chunk[] {
   return out;
 }
 
+/** Quatro ou mais algarismos ditos ou escritos um a um. */
+function digitByDigit(text: string, chunks: readonly Chunk[]): boolean {
+  let run = 0;
+  return chunks.some((c, i) => {
+    const joined =
+      i > 0 && /^[\s,.\-_/*]*(?:e\s+)?$/iu.test(text.slice(chunks[i - 1]!.end, c.start));
+    run = c.digits.length !== 1 ? 0 : joined ? run + 1 : 1;
+    return run >= MIN_LENGTH;
+  });
+}
+
 /** Valor dito por extenso, inteiro ou algarismo a algarismo, no todo ou em parte. */
 function spokenSpans(text: string, chunks: readonly Chunk[], values: ReadonlySet<string>): Span[] {
   const out: Span[] = [];
@@ -190,6 +229,8 @@ export interface RegisteredFacts {
 export interface RegisteredValueMatcher {
   /** Trechos do texto que são um valor cadastrado e não fazem parte de um fato maior. */
   find(text: string): Span[];
+  /** Há número com tamanho de código que nenhum fato conhecido explica? Só para texto que ficaria guardado. */
+  hasUnexplainedNumber(text: string): boolean;
 }
 
 export function createRegisteredValueMatcher(
@@ -240,22 +281,38 @@ export function createRegisteredValueMatcher(
     return rest.length >= MIN_OTHER_DIGITS;
   };
 
+  const view = (text: string) => {
+    const v = text.replace(/\p{Nd}/gu, (d) => (d.length === 1 ? d.normalize("NFKC") : d));
+    return v.length === text.length ? v : text;
+  };
+  const factsIn = (scan: string) =>
+    [...FACT_FORMS, ...known]
+      .flatMap((re) => spansOf(re, scan))
+      .concat(
+        LONG_NUMBERS.flatMap((re) => spansOf(re, scan)).filter((x) =>
+          otherNumber(scan.slice(x.start, x.end)),
+        ),
+      );
+
   return {
+    hasUnexplainedNumber(text) {
+      const scan = view(text);
+      if (digitByDigit(scan, numberChunks(scan))) return true;
+      const factual = factsIn(scan);
+      return spansOf(CODE_SIZED, scan).some((n) => {
+        const after = scan.slice(n.end, n.end + 40);
+        if (MONEY_AFTER.test(after) || UNIT_AFTER.test(after)) return false;
+        return !factual.some((f) => f.start <= n.start && n.end <= f.end);
+      });
+    },
     find(text) {
       if (!all.size && !written.size) return [];
-      const view = text.replace(/\p{Nd}/gu, (d) => (d.length === 1 ? d.normalize("NFKC") : d));
-      const scan = view.length === text.length ? view : text;
+      const scan = view(text);
       if (short.has(flat(scan))) return [{ start: 0, end: text.length }];
       const hits = patterns.flatMap((re) => spansOf(re, scan));
       if (numeric.length) hits.push(...spokenSpans(scan, numberChunks(scan), numericSet));
       if (!hits.length) return [];
-      const factual = [...FACT_FORMS, ...known]
-        .flatMap((re) => spansOf(re, scan))
-        .concat(
-          LONG_NUMBERS.flatMap((re) => spansOf(re, scan)).filter((x) =>
-            otherNumber(scan.slice(x.start, x.end)),
-          ),
-        );
+      const factual = factsIn(scan);
       const inFact = (h: Span) => {
         if (MONEY_AFTER.test(scan.slice(h.end, h.end + 40))) return true;
         for (let k = h.start; k < h.end; k++)

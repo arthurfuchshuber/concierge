@@ -234,3 +234,19 @@ describe("extrator de situações encerradas: aprovação automática em nome do
     expect(await autoApproveForOwner("x1", "p1", { admin: a })).toBe(false);
   });
 });
+
+describe("M7.5.61: conferência com o cadastro", () => {
+  it("a conversa anterior vai sem o valor cadastrado, e o fato com ele não é guardado", async () => {
+    const a = fakeAdmin({ owner: "dono", ai_train: ["staff"] });
+    Object.assign(a.t.properties!.find((p) => p["id"] === "p1")!, { lock_code: "casa7788" });
+    a.t.property_chat_messages!.push({ id: "g0", conversation_id: "c1", role: "user", sender_type: "guest", sender_user_id: null, content: "Era Casa 7788 mesmo?", is_internal_note: false, created_at: "2026-11-10T09:59:00Z" });
+    const fato = (f: string) => ({ categoria: "equipamentos", fato: f, temporalidade: "permanente", escopo: "imovel" });
+    const p = provider({ cadastro: [], novos_campos: [], vivo_duplicado: [], fatos: [fato("O painel do corredor aceita Casa 7788."), fato("O ferro de passar fica no armário do corredor.")] });
+    const r = await learnFromTeamMessage(INPUT, { env: ON, admin: a, provider: p, propose: (c) => proposeLearningCandidate(c, { db: a as never }), log: () => {} });
+    const sent = JSON.stringify(p.seen[0]!.messages);
+    expect(sent).toContain("mesmo?");
+    expect(sent).not.toContain("7788");
+    expect(r).toMatchObject({ status: "done", approved: 1, refused: 1 });
+    expect(a.t.guest_ai_learning_entries!.map((e) => e["statement"])).toEqual(["O ferro de passar fica no armário do corredor."]);
+  });
+});

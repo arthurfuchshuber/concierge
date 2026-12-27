@@ -17,8 +17,10 @@ import { assertGrantUsable, type CredentialGrant } from "@/lib/guest-ai/policy/g
 import { sanitizeArrivalInstruction, type ArrivalInstructionWithheldReason } from "./arrival-instruction-sanitize";
 import { getGuestAiDb, type GuestAiDb } from "./client.server";
 import type { HistoryEntry, HistoryResult } from "@/lib/guest-ai/history";
-import { SECRET_MARKER, SECRET_SCRUBBER, type ScrubHint, type ScrubResult } from "@/lib/guest-ai/secret-scrub";
+import { SECRET_MARKER, SECRET_SCRUBBER, normalizeForScan, type ScrubHint, type ScrubResult } from "@/lib/guest-ai/secret-scrub";
 import { createRegisteredValueMatcher, scrubRegistered, type RegisteredValueMatcher } from "./registered-value-scrub";
+import { buildPropertyComplex } from "@/lib/guest-ai/property-complex";
+import { loadAccountUnits } from "./property-complex.server";
 import { ACCESS_EXISTENCE_COLUMNS, CREDENTIAL_ENTRY_COLUMNS, CREDENTIAL_ENTRY_PREFIX, PROPERTY_CREDENTIAL_COLUMNS, cols } from "./projections";
 
 const s = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -326,6 +328,33 @@ export interface RegisteredValueGuard {
   cleanHistory(history: HistoryResult): HistoryResult;
 }
 
+/** Valores cadastrados dos imóveis pedidos, só os da conta. Uso interno: o que sai deste arquivo são guards. */
+async function readRegistered(
+  db: GuestAiDb,
+  ids: readonly string[],
+  tenantId: string,
+): Promise<{ ids: string[]; facts: { names: string[]; addresses: string[] }; valuesOf(of: readonly string[]): string[] } | null> {
+  const own = await db.from("properties").select(cols([...PROPERTY_CREDENTIAL_COLUMNS, "id", "name", "address"])).in("id", ids).eq("owner_id", tenantId);
+  if (own.error || !Array.isArray(own.data)) return null;
+  const rows = own.data as Array<Record<string, unknown>>;
+  const found = rows.map((r) => String(r["id"]));
+  const ex = await db
+    .from("property_playbook_entries")
+    .select(cols([...CREDENTIAL_ENTRY_COLUMNS, "property_id"]))
+    .in("property_id", found)
+    .like("field_key", `${CREDENTIAL_ENTRY_PREFIX}%`);
+  if (ex.error || !Array.isArray(ex.data)) return null;
+  const extras = ex.data as Array<Record<string, unknown>>;
+  return {
+    ids: found,
+    facts: { names: rows.map((r) => s(r["name"]) ?? ""), addresses: rows.map((r) => s(r["address"]) ?? "") },
+    valuesOf: (of) =>
+      [...rows.filter((r) => of.includes(String(r["id"]))).flatMap((r) => [r["lock_code"], r["gate_code"], r["pin_code"], r["wifi_password"]]), ...extras.filter((e) => of.includes(String(e["property_id"]))).map((e) => e["value"])]
+        .map(sv)
+        .filter((v): v is string => v !== null),
+  };
+}
+
 /** Só com a credencial já liberada no turno: antes disso, dizer que confere confirmaria um palpite. */
 export const GUEST_GAVE_REGISTERED_MARKER = `${SECRET_MARKER} (o hóspede informou o valor cadastrado; isso não prova que digitou certo no equipamento)`;
 
@@ -337,24 +366,10 @@ export async function fetchRegisteredValueGuard(
   try {
     const db = deps?.db ?? (await getGuestAiDb());
     const ids = [...new Set([turn.propertyId, ...input.samePlaceIds])];
-    const own = await db.from("properties").select(cols([...PROPERTY_CREDENTIAL_COLUMNS, "id", "name", "address"])).in("id", ids).eq("owner_id", turn.tenantId);
-    if (own.error || !Array.isArray(own.data)) return null;
-    const rows = own.data as Array<Record<string, unknown>>;
-    if (!rows.some((r) => r["id"] === turn.propertyId)) return null;
-    const ex = await db
-      .from("property_playbook_entries")
-      .select(cols([...CREDENTIAL_ENTRY_COLUMNS, "property_id"]))
-      .in("property_id", rows.map((r) => String(r["id"])))
-      .like("field_key", `${CREDENTIAL_ENTRY_PREFIX}%`);
-    if (ex.error || !Array.isArray(ex.data)) return null;
-    const extras = ex.data as Array<Record<string, unknown>>;
-    const facts = { names: rows.map((r) => s(r["name"]) ?? ""), addresses: rows.map((r) => s(r["address"]) ?? "") };
-    const valuesOf = (list: typeof rows) =>
-      [...list.flatMap((r) => [r["lock_code"], r["gate_code"], r["pin_code"], r["wifi_password"]]), ...extras.filter((e) => list.some((r) => r["id"] === e["property_id"])).map((e) => e["value"])]
-        .map(sv)
-        .filter((v): v is string => v !== null);
-    const every = createRegisteredValueMatcher(valuesOf(rows), facts);
-    const mine = createRegisteredValueMatcher(valuesOf(rows.filter((r) => r["id"] === turn.propertyId)), facts);
+    const read = await readRegistered(db, ids, turn.tenantId);
+    if (!read || !read.ids.includes(turn.propertyId)) return null;
+    const every = createRegisteredValueMatcher(read.valuesOf(read.ids), read.facts);
+    const mine = createRegisteredValueMatcher(read.valuesOf([turn.propertyId]), read.facts);
     return registeredValueGuard(every, mine, input.released);
   } catch {
     /* silent — nada do que foi lido sai daqui; quem chama registra a falta */
@@ -403,4 +418,48 @@ function registeredValueGuard(every: RegisteredValueMatcher, mine: RegisteredVal
       };
     },
   });
+}
+
+/**
+ * M7.5.61, etapa 2 · TEXTO QUE FICA GUARDADO (aprendizado e memória do hóspede). A mesma conferência, para o imóvel e os do
+ * mesmo endereço, sempre da conta dona. Aqui o número que nenhum fato conhecido explica também impede a frase de ser
+ * guardada: só ela, nunca a conversa. Falha de leitura ⇒ `null`, e quem chama não grava nada.
+ */
+export interface StoredTextGuard {
+  /** Conversa que a IA vai ler para aprender, sem os valores, inclusive partidos entre falas seguidas da mesma pessoa. */
+  clean(messages: ReadonlyArray<{ speaker: string; text: string }>): string[];
+  /** A frase pode ser guardada? */
+  storable(text: string): boolean;
+}
+
+export async function fetchStoredTextGuard(propertyId: string, deps?: { db?: GuestAiDb }): Promise<StoredTextGuard | null> {
+  try {
+    const db = deps?.db ?? (await getGuestAiDb());
+    const { data, error } = await db.from("properties").select(cols(["id", "owner_id"])).eq("id", propertyId).maybeSingle();
+    const tenantId = s((data as Record<string, unknown> | null)?.["owner_id"]);
+    if (error || !tenantId) return null;
+    const units = await loadAccountUnits(db, tenantId);
+    if (!units) return null;
+    const self = units.find((u) => u.id === propertyId);
+    const complex = self ? buildPropertyComplex(self, units) : null;
+    const read = await readRegistered(db, [propertyId, ...(complex?.otherUnits ?? []).map((u) => u.id)], tenantId);
+    if (!read || !read.ids.includes(propertyId)) return null;
+    const matcher = createRegisteredValueMatcher(read.valuesOf(read.ids), read.facts);
+    return Object.freeze({
+      clean(messages: ReadonlyArray<{ speaker: string; text: string }>): string[] {
+        const out: string[] = [];
+        for (let i = 0; i < messages.length; ) {
+          let j = i + 1;
+          while (j < messages.length && messages[j]!.speaker === messages[i]!.speaker) j += 1;
+          out.push(...scrubRegistered(matcher, messages.slice(i, j).map((m) => m.text)).texts);
+          i = j;
+        }
+        return out;
+      },
+      storable: (text: string) => scrubRegistered(matcher, [text]).found === 0 && !matcher.hasUnexplainedNumber(normalizeForScan(text)),
+    });
+  } catch {
+    /* silent — nada do que foi lido sai daqui; quem chama não grava */
+    return null;
+  }
 }

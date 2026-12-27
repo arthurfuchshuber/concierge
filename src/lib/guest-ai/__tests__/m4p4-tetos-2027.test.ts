@@ -8,6 +8,7 @@
  *  3. o teto continua: carga acima da janela é recusada ANTES da rede, dos dois lados da virada;
  *  4. modelo sem preço no catálogo continua recusado antes da rede (custo não conferível ⇒ não chama).
  */
+import { OPEN_STORED_TEXT } from "@/lib/guest-ai/__tests__/helpers/open-stored-text";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { estimateCostUsd, modelSpec } from "@/lib/guest-ai/llm/models";
@@ -175,7 +176,7 @@ describe("2–4) extrator de aprendizado", () => {
       const p = provider({ candidatos: [] });
       const r = await extractAndProposeLearnings(
         { trigger: "checkout_done", propertyId: "prop-1", messages, traceId: "t" },
-        { env: ON, provider: p, propose: vi.fn(), log: () => {} },
+        { env: ON, storedText: async () => OPEN_STORED_TEXT, provider: p, propose: vi.fn(), log: () => {} },
       );
       return { r, calls: p.calls };
     });

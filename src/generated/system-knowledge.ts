@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T23:43:30.041Z";
+export const GENERATED_AT = "2026-12-27T00:00:26.438Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11997,10 +11997,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-learning.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-ai-learning.server.ts",
-    "content": "APRENDIZADO CONTÍNUO — porta de PROPOSTA (Etapa 4, 08/11/2026), fora do módulo `guest-ai/` (que é\nsomente leitura).\n\nÚnica via para criar um candidato: passa pelas travas puras de `evaluateCandidate` (fato ENCERRADO,\nmesmo imóvel da evidência, categoria fechada, nunca pontual, nunca segredo) e só então chama o RPC\n`guest_ai_learning_propose` (EXECUTE só `service_role`; dono derivado do imóvel no banco; duplicata\nignorada pelo índice de dedupe). O candidato nasce `pending` e, desde 10/11/2026 (governança por exceção),\nos extratores o aprovam na hora (`guest-ai-learning/silent.server.ts`); quem discorda clica em Desfazer.",
+    "content": "APRENDIZADO CONTÍNUO — porta de PROPOSTA (Etapa 4, 08/11/2026), fora do módulo `guest-ai/` (que é\nsomente leitura).\n\nÚnica via para criar um candidato: passa pelas travas puras de `evaluateCandidate` (fato ENCERRADO,\nmesmo imóvel da evidência, categoria fechada, nunca pontual, nunca segredo) e pela conferência com o cadastro\n(`fetchStoredTextGuard`), e só então chama o RPC\n`guest_ai_learning_propose` (EXECUTE só `service_role`; dono derivado do imóvel no banco; duplicata\nignorada pelo índice de dedupe). O candidato nasce `pending` e, desde 10/11/2026 (governança por exceção),\nos extratores o aprovam na hora (`guest-ai-learning/silent.server.ts`); quem discorda clica em Desfazer.",
     "source_path": "src/lib/guest-ai-learning.server.ts",
     "audience": [],
-    "content_hash": "99772fc3a07bfeb40c89be7171f41e4b"
+    "content_hash": "5a223f5cd3801f5654b692fe197d96dc"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-learning/dossier-catalog.ts:0",
@@ -13974,7 +13974,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "502c360023e0d726571f9f233731296f"
   },
   {
-    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:12028",
+    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:12383",
     "kind": "rule",
     "title": "Regra em worker.server.ts",
     "content": "Reserva sem identificador do hóspede (payload mascarado pela Channex desde 16/11/2026): busca pelo proxy e grava.\n`found` ⇒ o vínculo pode ser refeito; `absent` ⇒ o Airbnb não tem identificador (definitivo); `error` ⇒ instável.",
@@ -13983,7 +13983,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5516881c3cc7189bc417416e8577c117"
   },
   {
-    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:12574",
+    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:12929",
     "kind": "rule",
     "title": "Regra em worker.server.ts",
     "content": "Entrega um alerta à equipe do SaaS (push aos administradores + registro em `ai_alerts`), no máximo um por tipo\na cada 6 h. Devolve se entregou. Só códigos e contagens: nunca conteúdo.",
@@ -13992,7 +13992,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9c960aafdee92349449188573c50f4e"
   },
   {
-    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:13365",
+    "doc_key": "rule:src/lib/guest-memory/worker.server.ts:13720",
     "kind": "rule",
     "title": "Regra em worker.server.ts",
     "content": "Aprendizado contínuo (10/11/2026): depois que a memória da estadia é GRAVADA (uma vez por estadia, pela\nposse exclusiva), aciona o extrator de aprendizado com a conversa. O que ele registra e como entra em uso é\nregra do módulo de aprendizado (`src/lib/guest-ai-learning/`), não deste processo. Falha aqui nunca afeta a memória.",
@@ -15367,6 +15367,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/PropertyAccessButton.tsx",
     "audience": [],
     "content_hash": "62c0abe03a1ff3c254ddea1cf576f71c"
+  },
+  {
+    "doc_key": "rule:StoredTextGuard",
+    "kind": "rule",
+    "title": "Regra — StoredTextGuard",
+    "content": "M7.5.61, etapa 2 · TEXTO QUE FICA GUARDADO (aprendizado e memória do hóspede). A mesma conferência, para o imóvel e os do\nmesmo endereço, sempre da conta dona. Aqui o número que nenhum fato conhecido explica também impede a frase de ser\nguardada: só ela, nunca a conversa. Falha de leitura ⇒ `null`, e quem chama não grava nada.",
+    "source_path": "src/lib/guest-ai/data/credentials.server.ts",
+    "audience": [],
+    "content_hash": "68142dab26c5e04fd65c78251e787d77"
   },
   {
     "doc_key": "rule:StoredTurn",
