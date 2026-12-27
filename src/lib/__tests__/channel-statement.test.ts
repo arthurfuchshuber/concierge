@@ -1,3 +1,4 @@
+import type { EarningsRow } from "@/lib/listing-earnings";
 import { describe, expect, it, vi } from "vitest";
 import { readStatementSummary } from "@/lib/public-api/read.server";
 import {
@@ -354,7 +355,7 @@ describe("aviso automático de pagamento", () => {
   });
 });
 
-describe("resumo da API: anúncio isolado e total do proprietário", () => {
+describe("resumo da API: canal, anúncio isolado e total do proprietário", () => {
   const month = {
     account_owner_id: "o",
     channel: "airbnb",
@@ -367,74 +368,126 @@ describe("resumo da API: anúncio isolado e total do proprietário", () => {
     lines: 1,
     amount_to_confirm: 0,
   };
-  const house = { property_id: "p", property_owner_id: "dono" };
-  const db = () =>
-    fakeDb({
+  const earning = (o: Partial<EarningsRow>): EarningsRow => ({
+    channel: "airbnb",
+    property_id: "p",
+    listing_id: "1",
+    listing_title: "Casa",
+    is_twin: false,
+    month: "2026-05",
+    state: "received",
+    currency: "BRL",
+    codes: ["r1"],
+    host_unknown: [],
+    net: 0,
+    host: 0,
+    cohost: 0,
+    channel_fee: 0,
+    cleaning_fee: 0,
+    extras: 0,
+    estimated_splits: 0,
+    ...o,
+  });
+  const twin = { listing_id: "9", listing_title: "Gêmea", is_twin: true };
+  const calls: Array<Record<string, unknown>> = [];
+  const read = (q: object = {}, denied: string[] = []) => {
+    const db = fakeDb({
       channel_statement_monthly: [
+        // O arquivo do coanfitrião não foi importado: no perfil do anfitrião a cota só aparece saindo.
         {
           ...month,
-          ...house,
+          property_id: "p",
           listing_id: "1",
           listing_key: "casa",
           listing_title: "Casa",
-          listing_is_twin: false,
-          amount: 70.1,
+          amount: 100.1,
         },
         {
           ...month,
-          ...house,
-          listing_id: "9",
-          listing_key: "gemea",
-          listing_title: "Gêmea",
-          listing_is_twin: true,
-          amount: 30.2,
+          property_id: "p",
+          listing_id: "1",
+          listing_key: "casa",
+          listing_title: "Casa",
+          entry_type: "cohost_share",
+          amount: -40.2,
         },
         {
           ...month,
           property_id: null,
-          property_owner_id: null,
           listing_id: null,
           listing_key: "outra",
           listing_title: "Outra",
           property_basis: "none",
-          listing_is_twin: false,
           amount: 5,
         },
       ],
+      properties: [{ id: "p", owner_id: "o", owner_contact_id: "dono" }],
       property_owners: [{ id: "dono", account_owner_id: "o", name: "Dono", trade_name: null }],
     });
-  const caller = { ownerId: "o", propertyIds: null } as unknown as Parameters<
-    typeof readStatementSummary
-  >[1];
-  const query = {
-    from: "2026-05-01",
-    to: "2026-05-31",
-    channel: null,
-    listingId: null,
-    propertyIds: [],
-    restricted: false,
+    const rows = [
+      earning({ net: 100.1, host: 59.9, cohost: 40.2, channel_fee: 20 }),
+      earning({ month: "2026-06", state: "to_confirm", net: 10, host: 10 }),
+      earning({ month: "2026-06", state: "scheduled", net: 77, host: 70, cohost: 7 }),
+      earning({ ...twin, codes: ["r2"], net: 30.2, host: 30.2 }),
+      earning({ ...twin, codes: ["r3"], state: "unrecorded", net: 500, host: 500 }),
+    ];
+    return readStatementSummary(
+      {
+        from: db.from,
+        rpc: async (_fn: string, args: Record<string, unknown>) => {
+          calls.push(args);
+          return { data: { denied, rows }, error: null };
+        },
+      },
+      { ownerId: "o", propertyIds: null } as unknown as Parameters<typeof readStatementSummary>[1],
+      {
+        from: "2026-05-10",
+        to: "2026-06-05",
+        channel: null,
+        listingId: null,
+        propertyIds: ["p"],
+        restricted: false,
+        ...q,
+      },
+    );
   };
-  const read = (q: object) =>
-    readStatementSummary(db() as unknown as Parameters<typeof readStatementSummary>[0], caller, {
-      ...query,
-      ...q,
-    });
 
-  it("o gêmeo fica com o valor dele, o proprietário soma os dois uma vez e o canal bate com tudo", async () => {
-    const r = await read({});
-    expect(r.by_listing.map((l) => [l.listing.title, l.listing.is_twin, l.total])).toEqual([
-      ["Casa", false, 70.1],
-      ["Gêmea", true, 30.2],
+  it("anúncio e proprietário trazem o valor cheio e as duas partes, mês a mês; o gêmeo fica separado", async () => {
+    const r = await read();
+    expect(calls.at(-1)).toMatchObject({ p_from: "2026-05-01", p_to: "2026-06-30" });
+    expect(r.by_listing.map((l) => [l.listing.title, l.listing.is_twin, l.total, l.host])).toEqual([
+      ["Casa", false, 110.1, 69.9],
+      ["Gêmea", true, 30.2, 30.2],
     ]);
-    expect(r.by_owner.map((o) => [o.owner_name, o.total])).toEqual([["Dono", 100.3]]);
+    const owner = r.by_owner[0]!;
+    expect(owner).toMatchObject({
+      owner_name: "Dono",
+      total: 140.3,
+      host: 100.1,
+      cohost: 40.2,
+      gross: 160.3,
+      to_confirm: 10,
+      // A mesma reserva paga em maio e em junho conta uma vez no período.
+      reservations: 2,
+      unrecorded: { reservations: 1, net: 500 },
+      complete: false,
+      scheduled: { net: 77, host: 70, cohost: 7 },
+    });
+    expect(owner.by_month.map((m) => [m.month, m.total, m.host, m.scheduled.net])).toEqual([
+      ["2026-05", 130.3, 90.1, 0],
+      ["2026-06", 10, 10, 77],
+    ]);
+    // Por perfil é o que o canal mostra; anúncio sem cadastro aparece à parte.
+    expect(r.data.map((d) => d.total)).toEqual([64.9]);
     expect(r.unlinked_listings.map((u) => [u.listing_title, u.reason, u.total])).toEqual([
       ["Outra", "no_proof", 5],
     ]);
-    expect(r.data.map((d) => d.total)).toEqual([105.3]);
   });
 
-  it("filtro por anúncio não traz o gêmeo; chave restrita sem imóvel não vê nada", async () => {
-    expect((await read({ listingId: "9" })).data.map((d) => d.total)).toEqual([30.2]);
-    expect((await read({ restricted: true })).data).toEqual([]);
+  it("filtro por anúncio não traz o gêmeo; chave sem imóvel não vê nada; imóvel negado falha em vez de faltar", async () => {
+    expect((await read({ listingId: "9" })).by_listing.map((l) => l.total)).toEqual([30.2]);
+    const none = await read({ restricted: true, propertyIds: [] });
+    expect([none.data, none.by_listing, none.by_owner]).toEqual([[], [], []]);
+    await expect(read({}, ["p"])).rejects.toThrow();
   });
 });
