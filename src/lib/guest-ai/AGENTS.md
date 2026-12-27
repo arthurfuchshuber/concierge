@@ -1055,3 +1055,9 @@ Teste: `__tests__/m7583-problema-que-volta.test.ts`.
 - O código não decide o que é "a mesma causa" nem conta repetição: a IA julga, e conta à equipe no encaminhamento que já existe. Ao hóspede, nada.
 - O resumo é texto livre sobre outra pessoa: só vai com a reserva dela lida e sem nome nem contato dela no texto. Sem essa prova, vão assunto, data e situação. `resolution_reason` nunca vai (traz fala do hóspede).
 - Falha de leitura é dita como falha; vazio não gera texto. Unidades vizinhas ficam fora (aprendizados já passam pela M7.5.51).
+
+## Fato novo antes do envio (M7.5.86, 27/12/2026)
+Teste: `__tests__/m7586-fato-novo-antes-do-envio.test.ts`.
+- A reserva pode mudar enquanto a IA escreve. `data/reservation-mark.server.ts` guarda o retrato (situação, datas, hóspedes, último pedido de alteração) antes do contexto; se mudou, a cadeia roda de novo UMA vez, dentro do prazo e do teto de custo do turno (rastro `fato_novo:relido` ou `fato_novo:sem_prazo`). Só fatos do banco; o texto da conversa não decide.
+- No Airbnb, o canal reconfere antes de entregar: resposta vencida é apagada (`guest_ai_release_unsent_turn`) e refeita uma vez, no turno longo, sem lote, e só quando o texto é o único efeito do turno (com pergunta à equipe, problema, marco ou pendência gravados, não refaz). Não deu para apagar ⇒ envia a que existe.
+- Pedido aplicado (datas e hóspedes iguais aos propostos) ou resolvido (sem outro pedido mais novo, `noLaterRequest`) tira da fila só a conversa cujo motivo é exclusivamente `PLATFORM_CHANGE_REASON` e sem nada aberto (`releasePlatformChange`). Pedido novo soma ao motivo que já estava na fila, nunca o apaga.

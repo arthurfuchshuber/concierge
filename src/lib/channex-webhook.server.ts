@@ -1,6 +1,7 @@
 import { noticeTotal, richReservationFields } from "@/lib/reservation-rich";
 import { otaGuestAccountId } from "@/lib/channex-guest-identity";
 import { keepKnownGuestId, persistPlatformData } from "@/lib/channex-guest-identity.server";
+import { proposalApplied } from "@/lib/channex-platform-events";
 /**
  * Processamento da fila de webhooks do Channex.
  *
@@ -130,7 +131,7 @@ export function reservationChangeNote(antes: ReservaEstado, agora: ReservaEstado
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function registrarAlteracaoNaConversa(admin: any, reservationId: string, nota: string): Promise<void> {
+async function registrarAlteracaoNaConversa(admin: any, reservationId: string, nota: string, aplicada: { bookingId: string; agora: ReservaEstado }): Promise<void> {
   const { data: convs } = await admin
     .from("property_chat_conversations")
     .select("id")
@@ -147,6 +148,14 @@ async function registrarAlteracaoNaConversa(admin: any, reservationId: string, n
       delivery_status: "delivered",
     });
   }
+  // M7.5.86: a reserva ficou como o pedido de alteração propunha ⇒ a equipe não precisa mais decidir nada sobre ele
+  const { latestAlterationRequest } = await import("@/lib/guest-ai/data/alteration-request.server");
+  const pedido = await latestAlterationRequest(admin, aplicada.bookingId);
+  if (!pedido || pedido === "unavailable") return;
+  const { checkin_date: checkin, checkout_date: checkout, occupancy } = aplicada.agora;
+  if (!proposalApplied({ checkin, checkout, occupancy }, pedido)) return;
+  const { releasePlatformChange } = await import("@/lib/guest-ai-incidents/queue-release.server");
+  for (const c of (convs ?? []) as Array<{ id: string }>) await releasePlatformChange(admin, c.id);
 }
 
 async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooking, roomTypeId: string | null) {
@@ -308,12 +317,13 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
     console.error("[channex] push da reserva", e);
   }
   if (anterior && a.status !== "cancelled") {
-    const nota = reservationChangeNote(anterior as never, {
+    const agora = {
       checkin_date: a.arrival_date,
       checkout_date: a.departure_date,
       occupancy: a.occupancy ?? rooms[0]?.["occupancy"] ?? null,
-    });
-    if (nota) await registrarAlteracaoNaConversa(admin, (anterior as { id: string }).id, nota).catch((e) => console.error("[channex] registro da alteração", e));
+    };
+    const nota = reservationChangeNote(anterior as never, agora);
+    if (nota) await registrarAlteracaoNaConversa(admin, (anterior as { id: string }).id, nota, { bookingId: String(bookingId), agora }).catch((e) => console.error("[channex] registro da alteração", e));
   }
   // a mensagem do hóspede pode ter chegado ANTES desta reserva: liga a conversa já existente (10/11/2026)
   if (a.status !== "cancelled" && contacts.code) {
