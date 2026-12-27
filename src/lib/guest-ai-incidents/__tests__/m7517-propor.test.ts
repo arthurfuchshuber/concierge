@@ -232,12 +232,19 @@ describe("até quando a proposta vale", () => {
   it("a última proposta decide: recusada, a anterior não volta a aparecer", async () => {
     const t = base();
     await read(t, "propose");
-    t[MSGS]!.push(msg("h1", "20:03", { role: "assistant", sender_type: "human" }));
-    await read(t, "propose", { trigger: "team" });
+    t[MSGS]!.push(msg("m2", "20:03"));
+    await read(t, "propose");
     const p = (await proposal(t))!;
-    expect(p.basisMessageId).toBe("h1");
+    expect(p.basisMessageId).toBe("m2");
     expect(await decline(t, p.id)).toBe("declined");
     expect(await proposal(t)).toBeUndefined();
+  });
+  it("a palavra da equipe nunca vira proposta: ela fecha ou não fecha (M7.5.80)", async () => {
+    const t = base();
+    t[MSGS]!.push(msg("h1", "20:03", { role: "assistant", sender_type: "human" }));
+    expect((await read(t, "propose", { trigger: "team" })).outcome).toEqual({ status: "blocked", reason: "propose_needs_guest" });
+    expect(await proposal(t)).toBeUndefined();
+    expect(status(t)).toBe("open");
   });
   it("recusar proposta que já não vale: fala nova, chamado concluído ou id de outra ⇒ nada é gravado", async () => {
     const t = base();

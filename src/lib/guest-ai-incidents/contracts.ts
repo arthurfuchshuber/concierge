@@ -245,6 +245,7 @@ export function incidentGate(
 ): { allowed: boolean; propose?: true; resolvedBy?: "ai" | "human"; reason?: string } {
   if (a.action === "none") return { allowed: false, reason: "none" };
   if (a.action === "open") {
+    if (ctx.trigger !== "guest") return { allowed: false, reason: "open_needs_guest" };
     if (ctx.open.length >= INCIDENT_MAX_OPEN_PER_CONVERSATION) return { allowed: false, reason: "limit" };
     return { allowed: true };
   }
@@ -253,6 +254,8 @@ export function incidentGate(
   if (!inc) return { allowed: false, reason: "unknown_incident" };
   // sem saber quem conduz ou o que a equipe já recusou, a IA não propõe nem fecha; a palavra da equipe segue valendo
   if (ctx.proposals?.assumed === null && (a.action === "propose" || ctx.trigger === "guest")) return { allowed: false, reason: "context_unread" };
+  // a palavra da equipe fecha ou não fecha; nunca vira pedido de confirmação à própria equipe
+  if (a.action === "propose" && ctx.trigger !== "guest") return { allowed: false, reason: "propose_needs_guest" };
   if (a.action === "propose") return ctx.proposals ? { allowed: true, propose: true } : { allowed: false, reason: "proposals_off" };
   if (ctx.trigger === "team") return { allowed: true, resolvedBy: "human" };
   // pela fala do hóspede, a IA só encerra com a prova conferida aqui; propostas ligadas ⇒ o que faltar vira proposta
