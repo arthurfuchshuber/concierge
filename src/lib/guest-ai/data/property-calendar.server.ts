@@ -20,6 +20,7 @@ import {
   approximateBookableWindow,
   APPROX_SHIFT_DAYS,
   assessPeriod,
+  resolveStayRestrictions,
   assessDateChange,
   type DateChangeSimulation,
   averageNightly,
@@ -640,6 +641,35 @@ async function loadOwnStayRules(db: GuestAiDb, propertyId: string, period: Reque
     ownRules = withDynamic(ownRules, dyn.get(propertyId));
   }
   return ownRules;
+}
+
+/**
+ * M7.5.97: o período de uma consulta do Airbnb ainda pode ser reservado neste imóvel? `true` só com tudo comprovado: todas
+ * as noites livres, venda, chegada e saída abertas e calendário lido e recente. A plataforma já validou mínimo de noites e antecedência.
+ * Falha ou dúvida ⇒ `false`.
+ */
+export async function inquiryPeriodIsFree(db: GuestAiDb, propertyId: string, period: RequestedPeriod, today: string): Promise<boolean> {
+  try {
+    const [rules, res] = await Promise.all([
+      loadOwnStayRules(db, propertyId, period),
+      db
+        .from("property_reservations")
+        .select(cols(RESERVATION_COLUMNS))
+        .eq("property_id", propertyId)
+        .in("status", ["confirmed", "blocked"])
+        .gt("checkout_date", period.checkin)
+        .lt("checkin_date", period.checkout)
+        .limit(DATE_CHANGE_READ_LIMIT),
+    ]);
+    if (res.error || !Array.isArray(res.data) || res.data.length >= DATE_CHANGE_READ_LIMIT) return false;
+    if (!rules?.dynamic?.fresh || rules.dynamic.readFailed) return false;
+    const occ = buildOccupancy(res.data as CalendarRow[], { propertyId, today, windowStart: period.checkin, windowEnd: period.checkout });
+    if (assessPeriod(occ, period, rules, { platformAccepted: true }).bookable !== "sim") return false;
+    const own = resolveStayRestrictions(rules, period);
+    return own.blocks.length === 0 && own.divergentBlocks.length === 0;
+  } catch {
+    return false;
+  }
 }
 
 /** Teto da leitura de reservas do período simulado: no teto, a leitura não é completa (resultado desconhecido). */

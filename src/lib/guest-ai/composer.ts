@@ -702,6 +702,19 @@ function buildContextData(
       },
       origem: "sistema",
     });
+  // M7.5.97: retomada de consulta parada. Fato; a IA julga se há algo a acrescentar e, se não houver, cala.
+  if (g.inquiryFollowUp)
+    facts.push({
+      id: "ctx:consulta_parada",
+      valor: {
+        situacao: "a pessoa consultou e não reservou; a última fala é nossa e ela não escreveu desde então; o período dela segue livre",
+        horas_desde_a_nossa_ultima_fala: g.inquiryFollowUp.hoursSince,
+        vez: "única vez em que você volta a ela por iniciativa própria, mesmo que já a tenha convidado a reservar",
+        o_que_sai: "só algo curto que a ajude a decidir e que ainda não foi dito; sem isso, ou se ela recusou claramente ou se despediu, silêncio",
+        limites: "sem urgência criada, sem preço, desconto ou condição, sem dizer quantas pessoas olham ou quantas vagas restam",
+      },
+      origem: "sistema",
+    });
   // UX-7: seções que existem no guia deste imóvel (só no chat do guia, com a chave ligada).
   if (g.guideSections?.length)
     facts.push({ id: "ctx:secoes_do_guia", valor: guideSectionsFact(g.guideSections), origem: "guia_publicado_do_imovel" });

@@ -1323,6 +1323,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         ...(v8On ? { credentialCatalogUnavailable: ctx.guest.credentialCatalog?.status !== "ok" } : {}),
         ownership,
         teamTopic,
+        ...(ctx.guest.inquiryFollowUp ? { alreadyAnswered: true } : {}),
         sourceIds: prompt.sourceIds,
         ...(history.status === "available" ? { history: history.entries } : {}),
         // M7.6.4-F1: com a chave ligada a propriedade `monetary` SEMPRE existe (lista vazia = nenhum valor autorizado)

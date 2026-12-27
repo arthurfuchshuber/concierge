@@ -921,6 +921,7 @@ export function airbnbTurnPayload(p: AirbnbAiTurn): Record<string, string | null
     notifiedUserIds: p.notifiedUserIds?.length ? p.notifiedUserIds.join(",") : null,
     ...(p.credentialResumeOf ? { credentialResumeOf: p.credentialResumeOf } : {}),
     ...(p.afterTeam ? { afterTeam: p.afterTeam } : {}),
+    ...(p.inquiryFollowUp ? { inquiryFollowUp: p.inquiryFollowUp } : {}),
   };
 }
 
@@ -955,6 +956,8 @@ export function parseAirbnbTurnPayload(body: unknown): AirbnbAiTurn | null {
   if (credentialResumeOf !== null && !UUID_RE.test(credentialResumeOf)) return null;
   const afterTeam = str("afterTeam");
   if (afterTeam !== null && !UUID_RE.test(afterTeam)) return null;
+  const inquiryFollowUp = str("inquiryFollowUp");
+  if (inquiryFollowUp !== null && !UUID_RE.test(inquiryFollowUp)) return null;
   return {
     ...(lotId ? { lotId } : {}),
     ...(str("lateWebhook") === "1" ? { lateWebhook: true } : {}),
@@ -970,6 +973,7 @@ export function parseAirbnbTurnPayload(body: unknown): AirbnbAiTurn | null {
     ...(notified.length ? { notifiedUserIds: notified } : {}),
     ...(credentialResumeOf ? { credentialResumeOf } : {}),
     ...(afterTeam ? { afterTeam } : {}),
+    ...(inquiryFollowUp ? { inquiryFollowUp } : {}),
   };
 }
 
@@ -997,6 +1001,8 @@ export interface AirbnbAiTurn {
   credentialResumeOf?: string;
   /** M7.5.94: reserva da leitura que achou uma pergunta esquecida pela equipe; conferida no banco antes de valer. */
   afterTeam?: string;
+  /** M7.5.97: reserva da retomada de consulta parada; conferida no banco antes de valer. */
+  inquiryFollowUp?: string;
   /** Por que este turno esperou até o disparo. Só medição. */
   waits?: TurnWait[];
 }
@@ -1042,6 +1048,8 @@ export const TURN_SEND_LIMIT_MS = 140_000;
 
 export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, turn: { longTurn?: boolean; onWait?: (w: TurnWait) => void } = {}): Promise<void> {
   const opts = { ...turn, ...(turn.longTurn ? { sendUntil: Date.now() + TURN_SEND_LIMIT_MS } : {}) };
+  // M7.5.97: caminho próprio, sem nada que chame a equipe
+  if (p.inquiryFollowUp) return void (await (await import("@/lib/inquiry-followup.server")).runInquiryFollowUpTurn(admin, p, opts));
   if (!p.lotId) return void (await runAirbnbAiTurnCore(admin, p, opts));
   const lotMod = await import("@/lib/adaptive-lot.server");
   const store = lotMod.supabaseLotStore(admin);
@@ -1196,7 +1204,8 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
   });
   // ─── BARREIRA PRÉ-ENVIO (14/11/2026, caso Jayr): a geração demora segundos; humano, equipe ou hóspede podem ter
   // falado nesse intervalo. Vale ANTES de mexer na conversa e de novo imediatamente antes de entregar.
-  const { evaluateSendBarrier, readSendBarrierState, HUMAN_BARRIER_REASONS } = await import("@/lib/guest-ai/send-barrier");
+  const { readSendBarrierState, HUMAN_BARRIER_REASONS } = await import("@/lib/guest-ai/send-barrier");
+  const { sendVerdict } = await import("@/lib/guest-ai/crossed-reply.server");
   const { UNKNOWN_STATE_REASON } = await import("@/lib/guide-send-barrier.server");
   /** `ownRowId`: a linha da própria resposta em envio não conta como outra resposta. */
   const checkBarrier = async (ownRowId: string | null = null) => {
@@ -1204,14 +1213,15 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       const { resolvePause } = await import("@/lib/chat/pause");
       return resolvePause(admin, p.convId, row as never);
     });
-    return evaluateSendBarrier({
+    const input = {
       triggerId: guestRow.id ?? "",
       triggerCreatedAt: guestRow.created_at,
       ...state,
       rowsAfter: state.rowsAfter && state.rowsAfter.filter((m) => m.id !== ownRowId),
       ownRepliesUntil: resume?.since ?? null,
       teamRepliesUntil,
-    });
+    };
+    return sendVerdict(admin, p.convId, input, ai?.aiRepliesSeen);
   };
   const barrier = await checkBarrier();
   if (barrier.abort && HUMAN_BARRIER_REASONS.has(barrier.reason)) {

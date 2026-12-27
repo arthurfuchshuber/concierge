@@ -222,6 +222,8 @@ export interface TurnGenerateDeps {
   existsPollMs?: number;
   /** M7.5.36 2A: registro de cada consulta externa do turno (padrão: `recordToolUse`, fora do módulo da IA). */
   recordToolUse?: (i: ToolUseRecordInput) => Promise<void>;
+  /** M7.5.97: teto de custo deste turno, abaixo do comum (`TURN_MAX_COST_USD`). */
+  maxTurnCostUsd?: number;
   /** Teste: substitui a gravação do rastro da geração. */
   recordTrace?: (row: GenerationTrace) => Promise<void>;
   /** M7.5.68: marca de que o turno chegou à chamada do modelo. Padrão: `recordModelStage` (sem armazenamento injetado). */
@@ -313,6 +315,8 @@ export type TurnGenerateResult =
         promisesReturn?: boolean;
         /** M7.5.86: retrato da reserva em que esta resposta se baseou. */
         reservationSeen?: ReservationSeen | null;
+        /** M7.5.99: falas da IA posteriores à mensagem que este texto já conhecia (ids). */
+        aiRepliesSeen?: readonly string[];
         /** M7.5.24 (etapa 4): a IA transferiu um problema que ela mesma declarou. */
         problemTransfer?: { relatedCaseId: string | null } | null;
         /** M7.1-CREDS-04 (etapa B): o hóspede relata um problema ou emergência, com ou sem transferência. */
@@ -1291,6 +1295,7 @@ export async function generateGuestAiTurn(
         : createTurnGenerator({
             cost: { origin: "guest_reply.generation", turnId: claimed!.suggestionId },
             spentBeforeUsd: spentInTurnUsd,
+            ...(deps.maxTurnCostUsd !== undefined ? { maxTurnCostUsd: deps.maxTurnCostUsd } : {}),
             modelId: turnModel,
             maxOutputTokens: turnMaxOutputTokens(turnModel),
             minOutputTokens: TURN_MIN_OUTPUT_TOKENS,
@@ -1332,6 +1337,8 @@ export async function generateGuestAiTurn(
     // M7.5.92: ocorrências vistas com a equipe em qualquer leitura deste turno, e tudo o que a última leitura mostrou com ela
     const seenWithTeam = new Set<string>();
     let withTeamNow: string[] = [];
+    /** M7.5.99: falas da IA lidas por TODAS as tentativas (a que vale pode não ser a última). */
+    let aiRepliesSeen: string[] | null = null;
     let guestAccess: GuestAccess | null = null;
     let hasCatalog = false;
     let generator = makeGenerator();
@@ -1340,8 +1347,8 @@ export async function generateGuestAiTurn(
       loadContext: async (t, sg) => {
         const loaded = await ports.loadContext(t, sg);
         const ctx =
-          returned.length || req.forgottenQuestion
-            ? { ...loaded, guest: { ...loaded.guest, ...(returned.length ? { credentialsReturned: returned } : {}), ...(req.forgottenQuestion ? { forgottenQuestion: true as const } : {}) } }
+          returned.length || req.forgottenQuestion || req.inquiryFollowUp
+            ? { ...loaded, guest: { ...loaded.guest, ...(returned.length ? { credentialsReturned: returned } : {}), ...(req.forgottenQuestion ? { forgottenQuestion: true as const } : {}), ...(req.inquiryFollowUp ? { inquiryFollowUp: req.inquiryFollowUp } : {}) } }
             : loaded;
         for (const incident of teamOwnedIncidentIds(ctx.guest.openCases)) seenWithTeam.add(incident);
         withTeamNow = teamOwnedCases(ctx.guest.openCases).map((c) => c.id);
@@ -1380,6 +1387,8 @@ export async function generateGuestAiTurn(
         const loaded = await ports.loadHistory(t, sg);
         const h = registered ? registered.cleanHistory(loaded) : loaded;
         history = h;
+        const after = h.status === "available" ? (h.sentAfter ?? []).filter((e) => e.speaker === "legacy_ai").map((e) => e.messageId) : [];
+        aiRepliesSeen = aiRepliesSeen ? aiRepliesSeen.filter((id) => after.includes(id)) : after;
         return h;
       },
       loadDossiers: async (t, sg) => {
@@ -1742,7 +1751,9 @@ export async function generateGuestAiTurn(
     // decide é a IA, relendo UMA vez a conversa e a resposta que escreveu. Erro, prazo ou saída inválida ⇒ vale a
     // primeira resposta. Encaminhamento, alteração formal e confirmação de fato nunca passam pela releitura.
     // Na retomada (M7.1-CREDS-04, etapa B) a mensagem é antiga: "ok, aguardo" não diz nada sobre o que voltou agora.
-    const silenceSignal = returned.length === 0 && ((h: HistoryResult | null) => !!h && h.status === "available" && shouldSilenceBareAck(h.entries))(
+    // M7.5.97: na retomada de consulta também: quem decide calar é a própria resposta, sem outra chamada.
+    const oldMessage = returned.length > 0 || !!req.inquiryFollowUp;
+    const silenceSignal = !oldMessage && ((h: HistoryResult | null) => !!h && h.status === "available" && shouldSilenceBareAck(h.entries))(
       history as HistoryResult | null,
     );
     const silenceReply = (projected.text ?? "").trim();
@@ -1750,7 +1761,7 @@ export async function generateGuestAiTurn(
     // Cortesia pura ("ok") num pedido segue a regra comum de silêncio, sem depender do aceite.
     const moment = stayMoment as BookingMoment | null;
     const noteMoment =
-      moment !== null && !(moment === "pedido" && silenceSignal) && returned.length === 0 && outcome.kind === "reply" && history !== null && canRereadBookingNote(outcome.decision, history as HistoryResult)
+      moment !== null && !(moment === "pedido" && silenceSignal) && !oldMessage && outcome.kind === "reply" && history !== null && canRereadBookingNote(outcome.decision, history as HistoryResult)
         ? moment
         : null;
     const reread = (maxTimeoutMs?: number) =>
@@ -1797,7 +1808,8 @@ export async function generateGuestAiTurn(
       attempt: claimed.attempt,
       state: projected.state,
       text: projected.text,
-      internalQuestion: projected.internalQuestion,
+      // na retomada de consulta a pergunta não vai a ninguém: gravada, apareceria na janela "Instruir a IA"
+      internalQuestion: req.inquiryFollowUp ? null : projected.internalQuestion,
       intents: projected.intents,
       strategy: projected.strategy,
       handoffNeeded: projected.handoffNeeded,
@@ -2091,6 +2103,7 @@ export async function generateGuestAiTurn(
           promisesReturn: !("decision" in outcome) || (outcome.decision.commitmentKinds ?? []).some((k) => k === "team_relay" || k === "information_followup"),
           // com marco ou pendência já gravados por esta resposta, o canal não a refaz
           reservationSeen: opsEvaluated || decided?.deferredMaintenance ? null : reservationSeen,
+          aiRepliesSeen: aiRepliesSeen ?? [],
           problemReported: projected.intents.some((i) => i === "problem_report" || i === "emergency"),
           problemTransfer: problemTransferOf(outcome, projected.handoffNeeded),
           pendingReplyAnswered: (outcome.kind === "reply" && !projected.handoffNeeded && outcome.pendingReplyAnswered) || null,

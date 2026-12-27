@@ -9,7 +9,8 @@
  * Regras:
  *  - qualquer mensagem do HÓSPEDE mais nova que o gatilho  ⇒ aborta (a mais nova responde o bloco);
  *  - qualquer mensagem HUMANA (anfitrião/equipe) mais nova ⇒ aborta (a fala humana prevalece);
- *  - qualquer mensagem da IA mais nova (outro turno já respondeu) ⇒ aborta (sem resposta duplicada);
+ *  - qualquer mensagem da IA mais nova (outro turno já respondeu) ⇒ aborta (sem resposta duplicada), salvo a que
+ *    comprovadamente responde a uma mensagem anterior (M7.5.99, respostas cruzadas);
  *  - posse humana = pausa vigente OU conversa assumida por uma PESSOA (`assigned` com responsável). O `assigned` SEM
  *    responsável é o resíduo da fala do anfitrião no Airbnb: vencida a pausa, a IA retoma o controle (16/11/2026,
  *    titular), e cada fala humana nova renova a pausa;
@@ -56,6 +57,8 @@ export interface BarrierInput {
    * barram. Só a retomada com reserva conferida no banco o preenche; nada mais muda.
    */
   ownRepliesUntil?: string | null;
+  /** M7.5.99: falas da IA que comprovadamente respondem a mensagens anteriores (`crossed-reply.server.ts`); não barram. */
+  crossedReplyIds?: ReadonlySet<string>;
   /**
    * M7.5.94: falas da equipe até este instante já eram conhecidas quando a leitura achou a pergunta esquecida, e não
    * barram; qualquer uma mais nova barra. Só o turno com a reserva conferida no banco o preenche.
@@ -98,7 +101,7 @@ export function evaluateSendBarrier(i: BarrierInput): BarrierVerdict {
     return { abort: true, reason: "newer_guest_message" };
   }
   const until = i.ownRepliesUntil ? Date.parse(i.ownRepliesUntil) : NaN;
-  if (visible.some((r) => r.sender_type === "ai" && !(Date.parse(r.created_at ?? "") <= until))) return { abort: true, reason: "newer_ai_message" };
+  if (visible.some((r) => r.sender_type === "ai" && !i.crossedReplyIds?.has(r.id) && !(Date.parse(r.created_at ?? "") <= until))) return { abort: true, reason: "newer_ai_message" };
   return { abort: false };
 }
 

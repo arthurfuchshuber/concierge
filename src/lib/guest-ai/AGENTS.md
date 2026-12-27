@@ -1136,7 +1136,16 @@ Teste: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`; mutantes em `tools/m
 - Caso real: hóspede com a entrada já registrada recebeu, 2 h depois da pergunta, "não esqueci de você, ainda aguardo a equipe". Saiu a etapa `return` inteira (M7.5.54), em todos os assuntos, com ou sem reserva.
 - Entregar resposta não é follow-up e continua: toque da equipe, instrução dela, volta depois da espera e turno interrompido.
 - Se a equipe nunca toca, o hóspede não recebe mais nada sobre aquele ponto: a cobrança é interna (lembretes).
-- A retomada de consultas paradas ainda não existe no código.
+
+### Retomada de consulta parada (parte B)
+Código: `src/lib/inquiry-followup.server.ts`, chamado pelo cron do vigia (5 min). Testes: `src/lib/__tests__/inquiry-followup.test.ts`, `m7543-montagem-real.test.ts`; mutantes em `tools/m7597b-mutantes.mjs`.
+- Escolha do titular (27/12): 3 h depois da nossa última fala (da IA ou da equipe), uma única vez por conversa, das 8h às 22h do imóvel, só com o período livre. Teste de 30 dias a partir da primeira reserva, teto de US$ 2; acaba sozinho e só continua com decisão dele. `GUEST_AI_INQUIRY_FOLLOWUP=off` desliga.
+- Ordem: todos os fatos por código, depois a reserva (`guest_ai.inquiry_followup`, id pela conversa), só então o modelo. Condição que não vale ou não se lê termina sem gasto.
+- O banco aceita um turno por mensagem do hóspede, então a linha do turno já respondido é liberada. O que só ela guarda é a pergunta interna: se algum turno da conversa tem pergunta e a equipe não falou depois dela, ou se este turno encaminhou, a conversa não é retomada. As falas da IA depois da mensagem chegam ao novo turno por `sentAfter`.
+- Caminho próprio, fora do `slot`: não encaminha, não abre cartão nem ocorrência e não grava marco. Só sai resposta que se basta; o resto é silêncio. A pergunta interna deste turno fica só no resultado em memória: gravada, apareceria na janela "Instruir a IA".
+- Os fatos e a barreira são refeitos colados no envio e em cada reenvio.
+- Teto: a vez encerrada vale o cobrado no livro (`attempt_settled` não traz a conversa: chega-se a ele pelo `attempt_open`), mais os `adjustment`; a aberta vale o teto do turno (US$ 0,30).
+- O contexto recebe um fato (`ctx:consulta_parada`), não um texto. Só recusa clara e despedida encerram; "vou pensar" não cala por si (parecer do GPT).
 
 ## Responder só ao que foi pedido e fala dos bastidores (M7.5.96 e M7.5.98, 27/12/2026 — `system.2026-12-27.9`)
 Teste: `__tests__/m7596-so-o-que-pediu.test.ts`.
@@ -1148,6 +1157,13 @@ Teste: `__tests__/m7596-so-o-que-pediu.test.ts`.
 - M7.5.98, bastidores na fala: a IA assume em primeira pessoa e, no máximo, diz que verifica internamente e retorna quando possível (em problema, o quanto antes). `INSIDE` (`commitment-text.ts`), um termo e não uma lista, dá a "vou verificar internamente" o mesmo tratamento de "vou verificar com a equipe": exige `handoff.needed`, e na chegada tardia com acesso autônomo segue proibido.
 - Quem pergunta se fala com uma IA ou se há alguém por trás recebe a verdade (persona, `transparent_ai_identity`).
 - LIMITE: é orientação ao modelo, sem trava no código; a prova é a leitura das conversas (rotina de 48 h).
+
+## Respostas cruzadas (M7.5.99, 27/12/2026)
+Testes: `__tests__/m7599-respostas-cruzadas.test.ts`; mutantes em `tools/m7599-mutantes.mjs`.
+- Caso real: o hóspede perguntou 0,9 s antes de a resposta à mensagem ANTERIOR ser gravada. A barreira tomou essa fala por resposta da pergunta nova e segurou a que estava pronta. Princípio: uma fala só responde às mensagens que existiam quando ela foi escrita.
+- `sendVerdict` (`crossed-reply.server.ts`) é a barreira dos dois canais. A fala da IA só deixa de barrar com DUAS provas: estava no histórico de todas as tentativas de quem escreveu o texto (`aiRepliesSeen`) e é o texto de outro turno da conversa que TERMINOU de gerar antes de a mensagem existir. O início não serve: uma nova tentativa pode ter lido a mensagem.
+- Não se refaz a resposta: ela já foi escrita sabendo da fala (`sentAfter`). Fala não vista, origem ausente ou ambígua e leitura com erro ⇒ barra como antes. Humano, posse, pausa e mensagem nova do hóspede vêm antes e não mudam.
+- A origem só é consultada quando a fala da IA é o único impedimento e toda ela foi vista.
 
 ## Pergunta esquecida pela equipe (M7.5.94, 27/12/2026)
 Código: `src/lib/forgotten-question.server.ts`, chamado por `runPostPauseSweep`. Testes: `src/lib/__tests__/forgotten-question.test.ts`; mutantes: `tools/m7594-esquecida-mutantes.mjs`.

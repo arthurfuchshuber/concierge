@@ -43,6 +43,8 @@ export interface ValidationInput {
   ownership: CaseOwnership;
   /** M7.5.24: leitura do assunto que está com a equipe (ausente = sem caso assim). */
   teamTopic?: TeamTopicVerdict;
+  /** M7.5.97: a mensagem atual já foi respondida e a IA voltou por conta própria: o que ela pedia não obriga a falar. */
+  alreadyAnswered?: boolean;
   sourceIds: ReadonlySet<string> | null;
   /**
    * M7.5.35: a conversa do turno, para provar um marco pelo MESMO critério da política dos cards
@@ -147,7 +149,7 @@ export function validateDecision(input: ValidationInput): ValidationReport {
   if (!sig.shouldReply && d.reply) add("silence_with_reply");
   if (
     !sig.shouldReply &&
-    (sig.intents.some((i) => !SILENCE_COMPATIBLE_INTENTS.includes(i) && !(alreadyTold && TOLD_COMPATIBLE_INTENTS.includes(i))) ||
+    ((!input.alreadyAnswered && sig.intents.some((i) => !SILENCE_COMPATIBLE_INTENTS.includes(i) && !(alreadyTold && TOLD_COMPATIBLE_INTENTS.includes(i)))) ||
       d.handoff.needed ||
       d.commitments.length > 0 ||
       d.credentialIntent !== "none" ||
