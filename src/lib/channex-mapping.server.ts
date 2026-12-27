@@ -11,7 +11,6 @@
 import { applyCalendarChanges, flushAriOutbox } from "@/lib/channex-ari.server";
 import { channexFetch } from "@/lib/channex-call-log.server";
 import { getChannelCached, refreshChannel } from "@/lib/channex-channel-cache.server";
-import { isImportedWindowTail } from "@/lib/ical-window";
 import { readOrThrow } from "@/lib/db-read-retry.server";
 import { scheduleAvailabilityResync } from "@/lib/availability-resync.server";
 
@@ -293,7 +292,7 @@ async function activeBookingNights(t: SafeMapTarget, cache?: NightsCache): Promi
         () =>
           supabaseAdmin
             .from("property_reservations")
-            .select("checkin_date, checkout_date, status, source, raw_summary, created_at")
+            .select("checkin_date, checkout_date, status, source")
             .eq("property_id", propertyId)
             .gte("checkout_date", today),
         "bloqueios e reservas do imóvel",
@@ -309,9 +308,7 @@ async function activeBookingNights(t: SafeMapTarget, cache?: NightsCache): Promi
       // espelhava o calendário controlado pela Channex. RESERVAS confirmadas de hóspede continuam
       // fechando a data: são estadias reais já registradas.
       if (String(r.source) === "airbnb" && status !== "confirmed") continue;
-      // Bloqueio que passa do fim da janela fecha as noites de dentro dela (antes era ignorado inteiro). O "fora da
-      // janela" importado do calendário do Airbnb não é bloqueio de ninguém e nunca fecha data.
-      if (isImportedWindowTail(r)) continue;
+      // Bloqueio que passa do fim da janela fecha as noites de dentro dela (antes era ignorado inteiro).
       for (let d = new Date(`${r.checkin_date}T00:00:00Z`); iso(d) < r.checkout_date; d = new Date(d.getTime() + 86_400_000)) nights.add(iso(d));
     }
   }

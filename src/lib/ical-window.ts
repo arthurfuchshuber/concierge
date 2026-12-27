@@ -32,36 +32,3 @@ export function realBlockPeriod(
   if (p.from >= end) return null;
   return { from: p.from, to: p.to < end ? p.to : end };
 }
-
-/**
- * Importações até esta data não conferiam a janela. Depois dela, um período com o mesmo formato entrou de propósito
- * (janela não lida) e vale como bloqueio.
- */
-const LEGACY_IMPORT_UNTIL = "2026-12-27T00:00:00";
-const AIRBNB_WINDOWS = [90, 180, 270, 365];
-
-/** TEMPORÁRIO: sai do código, com os dois usos, depois da limpeza dos registros antigos no banco. */
-/** Registro antigo que entrou como bloqueio manual mas é só o fora da janela do dia da importação. */
-export function isImportedWindowTail(r: {
-  source?: string | null;
-  status?: string | null;
-  raw_summary?: string | null;
-  checkin_date: string;
-  checkout_date: string;
-  created_at?: string | null;
-}): boolean {
-  if (
-    r.source !== "manual" ||
-    r.status !== "blocked" ||
-    r.raw_summary !== ICAL_IMPORT_NOTE ||
-    !r.created_at ||
-    r.created_at.replace(" ", "T") >= LEGACY_IMPORT_UNTIL
-  )
-    return false;
-  const readOn = r.created_at.slice(0, 10);
-  const start = daysFrom(readOn, r.checkin_date);
-  return (
-    daysFrom(readOn, r.checkout_date) >= HORIZON_DAYS &&
-    AIRBNB_WINDOWS.some((w) => Math.abs(start - w) <= 1)
-  );
-}

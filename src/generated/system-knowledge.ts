@@ -5181,15 +5181,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "918a81feb9329321a5faff68010176f5"
   },
   {
-    "doc_key": "rule:LEGACY_IMPORT_UNTIL",
-    "kind": "rule",
-    "title": "Regra — LEGACY_IMPORT_UNTIL",
-    "content": "Importações até esta data não conferiam a janela. Depois dela, um período com o mesmo formato entrou de propósito\n(janela não lida) e vale como bloqueio.",
-    "source_path": "src/lib/ical-window.ts",
-    "audience": [],
-    "content_hash": "0ad73f800e84f4f023959397215f93b3"
-  },
-  {
     "doc_key": "rule:LEGACY_PREFIX",
     "kind": "rule",
     "title": "Regra — LEGACY_PREFIX",
