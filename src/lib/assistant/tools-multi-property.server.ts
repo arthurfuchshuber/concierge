@@ -3,6 +3,7 @@
 // encerram conversa; não devolvem o texto das mensagens, telefone, e-mail nem segredo.
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
+import { fetchTextCleaner } from "@/lib/guest-ai/data/credentials.server";
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import { ALL_FEATURES, PLAN_KEY } from "@/lib/billing/plan";
 import { listPage } from "./pending-portfolio";
@@ -236,9 +237,15 @@ export function buildMultiPropertyTools(ctx: AssistantToolContext): AgentTool[] 
           typeof args.a_partir_de === "number" && args.a_partir_de > 0
             ? Math.floor(args.a_partir_de)
             : 0;
+        const clean = await fetchTextCleaner(
+          db,
+          rows.map((r) => r.property_id),
+        );
         const itens = rows.map((r) => {
           const nome = safeText(r.guest_name);
-          const motivo = safeText(r.handoff_reason);
+          const conferido = r.handoff_reason && clean ? clean(r.handoff_reason) : r.handoff_reason;
+          const motivo = safeText(conferido);
+          if (conferido !== r.handoff_reason) motivo.protegido = true;
           return {
             conversaId: r.id,
             propertyId: r.property_id,
