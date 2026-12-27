@@ -84,7 +84,9 @@ export type CandidateRefusal =
   | "category_invalid"
   | "statement_length"
   | "protected_data"
-  | "contains_secret";
+  | "contains_secret"
+  /** não deu para conferir os valores cadastrados: nada é gravado (M7.5.61) */
+  | "secret_check_unavailable";
 
 export type CandidateEvaluation =
   | { ok: true; candidate: Readonly<LearningCandidateInput & { category: LearningCategory; statement: string }> }
