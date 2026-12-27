@@ -673,6 +673,7 @@ describe("o hóspede encerrou o pedido, ou havia outro ponto (M7.5.87)", () => {
       expect(w.conv, status).toMatchObject({ status: "assigned", handoff_reason: reason });
     }
     const quiet = await waiting(null, "ai");
+    quiet.w.conv.assigned_to = "responsável de um atendimento antigo";
     expect(await quiet.out()).toBe("withdrawn");
   });
   it("cartão de outra conversa não sai", async () => {
