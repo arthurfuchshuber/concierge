@@ -987,5 +987,6 @@ Teste: `src/lib/__tests__/m7569-tempo-na-fila.test.ts`.
 - Caso real: "entrar antes das 15 horas" citava o próprio horário oficial, `stayTimeFact` lia como pedido dentro do oficial, o cartão não abria e a conversa caía em "Humano". Com a pergunta montada pela IA, o horário igual ao oficial não contradiz mais o pedido.
 - Saída tardia: recusa gentil, sem pedido formal nem equipe. Só com problema na estadia (leitura da IA) e sem hóspede entrando no dia (fato do código, `same_day_turnover`) a equipe recebe os botões.
 - Não repetir informação que a conversa já tem, de qualquer lado e em qualquer assunto, é princípio do núcleo comum (`ai-principles.ts`), não regra de horário.
+
 ## Reconsulta ao retomar o assunto externo (M7.5.36B, 26/12/2026, titular — `system.2026-12-26.12`)
 - A busca web aceita `atualizar: true` (só naquela chamada ignora o cache de 15 min) e o retorno traz `idade_da_consulta_min` (0 = buscado agora). A frase do roteiro manda buscar de novo quando a pessoa retoma um assunto externo já pesquisado: a fala anterior é histórico, não evidência; diz-se a situação que a fonte mostra agora, ou que não foi possível confirmar agora. Falha ou resultado vazio na reconsulta nunca autoriza tratar a conclusão velha como atual. Sem consulta agendada e sem aviso por conta própria. Risco aceito: retomada indireta ou distante pode não ser reconhecida.
