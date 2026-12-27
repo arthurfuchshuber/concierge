@@ -63,6 +63,7 @@ vi.stubGlobal("__APP_BUILD_ID__", "build-teste");
 
 import { Route as WatchdogRoute } from "@/routes/api/public/cron.handoff-watchdog";
 import { Route as PosPausaRoute } from "@/routes/api/public/cron.pos-pausa";
+import { Route as RetomadaPausaRoute } from "@/routes/api/public/cron.retomada-pausa";
 import { Route as ChannexRoute } from "@/routes/api/public/webhook-channex-reservas";
 import { Route as AsaasRoute } from "@/routes/api/public/webhooks.asaas";
 import { Route as VersionRoute } from "@/routes/api/public/version";
@@ -113,6 +114,12 @@ describe.each([
     url: "/api/public/cron/pos-pausa",
     job: () => work.sweep,
   },
+  {
+    name: "retomada-pausa",
+    route: RetomadaPausaRoute,
+    url: "/api/public/cron/retomada-pausa",
+    job: () => work.sweep,
+  },
 ])("cron $name", ({ route, url, job }) => {
   it("sem CRON_SECRET configurado: 401 padronizado mesmo com cabeçalho (fail-closed)", async () => {
     delete process.env["CRON_SECRET"];
@@ -159,8 +166,13 @@ describe.each([
   });
 });
 
+it("a rota da retomada só roda a varredura pós-pausa; o resto fica em pos-pausa", () => {
+  const src = readFileSync(resolve(process.cwd(), "src/routes/api/public/cron.retomada-pausa.ts"), "utf8");
+  expect(src.match(/run\w+\(/g)).toEqual(["runPostPauseSweep("]);
+});
+
 describe("crons sem comparação direta do segredo", () => {
-  it.each(["cron.handoff-watchdog", "cron.pos-pausa"])(
+  it.each(["cron.handoff-watchdog", "cron.pos-pausa", "cron.retomada-pausa"])(
     "%s usa verifyCronSecret e não compara com !==",
     (f) => {
       const src = readFileSync(resolve(process.cwd(), `src/routes/api/public/${f}.ts`), "utf8");

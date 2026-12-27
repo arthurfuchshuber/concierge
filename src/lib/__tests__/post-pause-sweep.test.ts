@@ -100,6 +100,12 @@ function fakeDb(data: Record<string, unknown>, opts: { rpcError?: boolean } = {}
       return chain;
     };
     for (const n of ["select", "eq", "like", "in", "gte", "lt", "is", "order", "limit", "delete", "update", "not", "neq"]) chain[n] = add(n);
+    chain["insert"] = (r: Record<string, unknown>) => {
+      const rows = (data[table] ??= []) as Array<Record<string, unknown>>;
+      if (rows.some((x) => x["id"] === r["id"])) return Promise.resolve({ error: { code: "23505" } });
+      rows.push({ created_at: new Date().toISOString(), ...r });
+      return Promise.resolve({ error: null });
+    };
     chain["maybeSingle"] = () => {
       const r = rows();
       const d = r.data as unknown;
