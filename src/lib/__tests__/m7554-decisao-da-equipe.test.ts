@@ -6,14 +6,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { cardValidity, decideHumanDecision, openHumanDecision, withdrawPendingDecision, type DecisionDb } from "@/lib/guest-ai-decision.server";
 import { OPEN_PROBLEM_SEPARATOR } from "@/lib/handoff-alert";
-import { runDecisionFollowUps, type FollowUpDeps } from "@/lib/guest-ai-decision-followup.server";
-import { decidedFact, fallbackDecisionReply, generateWaitingReply, buildWaitingReplyPrompt, type DecisionReplyInput } from "@/lib/guest-ai-decision-reply.server";
+import { FOLLOWUP_EVENT, runDecisionFollowUps, type FollowUpDeps } from "@/lib/guest-ai-decision-followup.server";
+import { decidedFact, fallbackDecisionReply, type DecisionReplyInput } from "@/lib/guest-ai-decision-reply.server";
 import { checkRequestedEarlyCheckin, evaluateStayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
 import { resolvePropertyTimezone } from "@/lib/guest-ai/policy/timezone-source";
 import { evaluateTeamTopic } from "@/lib/guest-ai/policy/team-topic";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
-import { grantedTime, nextFollowUp, parseTeamDecision, returnTiming, stayEndsAt } from "@/lib/team-decision";
+import { cardTiming, grantedTime, nextFollowUp, parseTeamDecision, stayEndsAt } from "@/lib/team-decision";
 import { parseDecision } from "@/lib/guest-ai/orchestrator/decision";
 import { checkReplyAgainstDecision } from "@/lib/guest-ai/validation/commitment-text";
 import { v6 } from "@/lib/guest-ai/__tests__/helpers/b23-chain";
@@ -130,7 +130,7 @@ function world(over: { reservation?: Row; conversation?: Row; property?: Row; ot
         now: iso(clock.ms),
       }).earlyCheckin,
     cron: (o: FollowUpDeps = {}) =>
-      runDecisionFollowUps({ db, now: () => clock.ms, env: { GUEST_AI_AUTONOMOUS: "on" }, topic: async () => "not_answered", notify: async () => true, reply: async () => ({ text: "Ainda sem confirmação." }), deliver: async (p) => (sent.push(p.text), "msg"), alert: async () => undefined, ...o }),
+      runDecisionFollowUps({ db, now: () => clock.ms, env: { GUEST_AI_AUTONOMOUS: "on" }, notify: async () => true, ...o }),
   };
 }
 
@@ -408,26 +408,47 @@ describe("a equipe demora", () => {
     expect(notify).toHaveBeenCalledTimes(2);
     expect(w.sent).toEqual([]);
   });
-  it("um único retorno, em até 2 h, e o toque DEPOIS dele ainda responde", async () => {
-    const w = await waiting();
-    w.clock.ms = at("13:55");
+  it("M7.5.97: sem resposta da equipe, nada vai ao hóspede em assunto nenhum, com ou sem reserva; o toque, quando vem, responde", async () => {
+    const late = { subject: "exit_time", question: "Dá para sair às 13h?", options: [{ effect: "grant", time: "13:00" }, { effect: "deny", text: "Só no horário oficial" }] };
+    const cases: Array<[Parameters<typeof world>[0], unknown, string[]]> = [
+      [{ guest: "Posso guardar a moto aí?" }, other, []],
+      [{ guest: "Posso guardar a moto aí?", conversation: { reservation_id: null } }, other, []],
+      [{ guest: "Posso sair às 13h?" }, late, ["late_checkout"]],
+      [{}, entry(), ["early_checkin"]],
+    ];
+    for (const [o, q, kinds] of cases) {
+      const w = await waiting(o, q, kinds);
+      const messages = w.t.property_chat_messages!.length;
+      const notify = vi.fn(async () => true);
+      for (const [hhmm, day] of [["12:10"], ["12:30"], ["14:00"], ["14:30"], ["14:55"], ["08:00", "2026-12-27"], ["10:30", "2026-12-28"]] as Array<[string, string?]>) {
+        w.clock.ms = at(hhmm, day);
+        await w.cron({ notify });
+      }
+      expect(notify.mock.calls.length, kinds[0]).toBeGreaterThanOrEqual(2);
+      expect(w.t.property_chat_messages).toHaveLength(messages);
+      expect(new Set(w.t.ai_system_events!.map((e) => String(e.action).replace(/_.*/, "")))).toEqual(new Set(["remind"]));
+    }
+    const w = await waiting({ guest: "Posso guardar a moto aí?" });
+    w.clock.ms = at("16:00");
     await w.cron();
-    expect(w.sent).toEqual([]);
-    w.clock.ms = at("14:00");
-    await Promise.all([w.cron(), w.cron()]);
-    await w.cron();
-    expect(w.sent).toEqual(["Ainda sem confirmação."]);
-    expect(w.cards()[0]!.status).toBe("pending");
-    w.clock.ms = at("14:35");
     expect(await w.tap("opt1")).toMatchObject({ ok: true, outcome: "replied" });
-    expect(w.sent).toHaveLength(2);
+    expect(w.sent).toHaveLength(1);
+  });
+  it("retorno reservado pela versão anterior e sem desfecho: não vira mensagem nem aviso, e os lembretes seguem", async () => {
+    const w = await waiting();
+    const { eventIdOf } = await import("@/lib/audit/events.server");
+    w.t.ai_system_events!.push({ id: eventIdOf(FOLLOWUP_EVENT, "d1:return"), action: "return", created_at: iso(at("12:01")) });
+    const notify = vi.fn(async (_db: unknown, _p: { reason: string }) => true);
+    w.clock.ms = at("12:30");
+    expect(await w.cron({ notify })).toEqual({ checked: 1, reminded: 1, expired: 0 });
+    expect(notify.mock.calls[0]![1].reason).toMatch(/há mais de 30 min/);
   });
   it("entrada antecipada: o hóspede não recebe mensagem de espera, a equipe é lembrada e o toque avisa e autoriza", async () => {
     const w = await waiting({}, entry(), ["early_checkin"]);
     const notify = vi.fn(async () => true);
     for (const hhmm of ["12:10", "12:30", "14:00", "14:30"]) {
       w.clock.ms = at(hhmm);
-      expect(await w.cron({ notify })).toMatchObject({ returned: 0, failed: 0 });
+      expect(await w.cron({ notify })).toMatchObject({ expired: 0 });
     }
     expect(w.sent).toEqual([]);
     expect(notify).toHaveBeenCalledTimes(2);
@@ -438,58 +459,19 @@ describe("a equipe demora", () => {
     expect(w.auth()).toMatchObject({ status: "authorized", time: "13:30" });
     const none = await waiting({}, entry(), ["early_checkin"]);
     none.clock.ms = at("15:00");
-    expect(await none.cron()).toMatchObject({ expired: 1, returned: 0 });
+    expect(await none.cron()).toMatchObject({ expired: 1 });
     expect(none.sent).toEqual([]);
   });
-  it("toque enquanto o retorno é escrito: vale o toque, o retorno não sai", async () => {
-    const w = await waiting();
-    w.clock.ms = at("14:30");
-    await w.cron({ reply: async () => (await w.tap("opt2"), { text: "Ainda sem confirmação." }) });
-    expect(w.sent).toHaveLength(1);
-    expect(w.sent[0]).not.toBe("Ainda sem confirmação.");
-  });
-  it("entrega falhou: não repete, fica no rastro e a equipe é chamada uma vez", async () => {
-    const w = await waiting();
-    const alert = vi.fn(async (_p: { reason: string }) => undefined);
-    w.clock.ms = at("14:30");
-    await w.cron({ deliver: async () => null, alert });
-    await w.cron({ deliver: async () => null, alert });
-    expect(alert).toHaveBeenCalledTimes(1);
-    expect(alert.mock.calls[0]![0].reason).toMatch(/não conseguiu avisá-lo/);
-    expect(w.t.ai_system_events!.map((e) => [e.action, e.result])).toEqual(expect.arrayContaining([["return", "pending"], ["return_outcome", "failure"], ["return_failed", "failure"]]));
-  });
-  it("execução que morreu no meio: a equipe é chamada, sem nova tentativa ao hóspede", async () => {
-    const w = await waiting();
-    const alert = vi.fn(async () => undefined);
-    w.clock.ms = at("14:30");
-    await w.cron({ alert, reply: async () => { throw new Error("morreu"); } });
-    w.clock.ms = at("14:35");
-    await w.cron({ alert });
-    expect(alert).not.toHaveBeenCalled();
-    w.clock.ms = at("14:41");
-    await w.cron({ alert });
-    expect(alert).toHaveBeenCalledTimes(1);
-    expect(w.sent).toEqual([]);
-  });
-  it("conversa com uma pessoa, pausada, ou IA desligada: a IA não fala", async () => {
-    for (const c of [{ status: "assigned" }, { status: "needs_human" }, { ai_paused: true, paused_until: iso(at("18:00")) }]) {
+  it("conversa com uma pessoa, pausada, ou IA desligada: quem cobra é o vigia, daqui não sai lembrete", async () => {
+    const run = async (c: Row, o: FollowUpDeps = {}) => {
       const w = await waiting();
       Object.assign(w.conv, c);
-      w.clock.ms = at("14:30");
-      await w.cron();
-      expect(w.sent, JSON.stringify(c)).toEqual([]);
-    }
-    const w = await waiting();
-    w.clock.ms = at("14:30");
-    await w.cron({ env: {} });
-    expect(w.sent).toEqual([]);
-  });
-  it("a equipe já respondeu por conta própria: a IA não fala por cima", async () => {
-    const w = await waiting();
-    w.t.property_chat_messages!.push({ id: "h1", conversation_id: "c1", content: "Pode vir às 13h", role: "assistant", sender_type: "human", is_internal_note: false, created_at: iso(at("12:20")) });
-    w.clock.ms = at("14:30");
-    await w.cron({ topic: async () => "answered" });
-    expect(w.sent).toEqual([]);
+      w.clock.ms = at("12:10");
+      return (await w.cron(o)).reminded;
+    };
+    expect(await run({})).toBe(1);
+    for (const c of [{ status: "assigned" }, { status: "needs_human" }, { ai_paused: true, paused_until: iso(at("18:00")) }]) expect(await run(c), JSON.stringify(c)).toBe(0);
+    expect(await run({}, { env: {} })).toBe(0);
   });
   it("expira no horário oficial e quando a reserva muda; cartão antigo, sem registro, não gera nada", async () => {
     const w = await waiting({}, entry(), ["early_checkin"]);
@@ -503,16 +485,10 @@ describe("a equipe demora", () => {
     const old = await waiting();
     old.cards()[0]!.options.forEach((o: Row) => delete o.meta);
     old.clock.ms = at("14:30");
-    expect(await old.cron()).toMatchObject({ checked: 0, returned: 0 });
+    expect(await old.cron()).toMatchObject({ checked: 0, reminded: 0 });
   });
-  it("assunto sem horário: volta em 2 h e vale até a saída da reserva", async () => {
+  it("assunto sem horário vale até a saída da reserva", async () => {
     const w = await waiting({ guest: "Posso guardar a moto aí?" }, other, []);
-    w.clock.ms = at("13:55");
-    await w.cron();
-    expect(w.sent).toEqual([]);
-    w.clock.ms = at("14:00");
-    await w.cron();
-    expect(w.sent).toHaveLength(1);
     w.clock.ms = at("10:00", "2026-12-29");
     expect(await w.cron()).toMatchObject({ expired: 0 });
     w.clock.ms = at("11:00", "2026-12-29");
@@ -580,40 +556,28 @@ describe("a equipe demora", () => {
 
 describe("contas de horário", () => {
   const moment = { subject: "entry_time" as const, day: "2026-12-26", officialTime: "15:00", timezone: "America/Sao_Paulo" };
-  const timing = (opened: string, askedTime: string | null = null, m: typeof moment | null = moment, day?: string) => {
-    const r = returnTiming({ openedAtMs: at(opened, day), moment: m, askedTime, stayEndsAtMs: null, timezone: "America/Sao_Paulo" });
-    return [r.returnAtMs, r.validUntilMs];
-  };
-  it("retorno antes do que chegar primeiro; pedido em cima da hora volta antes dele", () => {
-    expect(timing("12:00")).toEqual([at("14:00"), at("15:00")]);
-    expect(timing("13:00")).toEqual([at("14:30"), at("15:00")]);
-    expect(timing("12:00", "13:00")).toEqual([at("12:30"), at("15:00")]);
-    expect(timing("12:30", "13:00")).toEqual([at("12:50"), at("15:00")]);
-    expect(timing("12:45", "13:00")).toEqual([at("12:50"), at("15:00")]);
-    expect(timing("14:55")).toEqual([at("14:55"), at("15:00")]);
+  const timing = (opened: string, askedTime: string | null = null, m: typeof moment | null = moment, day?: string) =>
+    cardTiming({ openedAtMs: at(opened, day), moment: m, askedTime, stayEndsAtMs: null });
+  it("vale até o horário oficial; sem horário e sem reserva, 48 h", () => {
+    expect(timing("12:00")).toEqual({ validUntilMs: at("15:00"), notUrgent: false });
+    expect(timing("20:30", null, null)).toEqual({ validUntilMs: at("20:30", "2026-12-28"), notUrgent: false });
   });
-  it("sem horário: nada entre 22h e 8h, no fuso do imóvel; sem reserva vale 48 h", () => {
-    expect(timing("20:30", null, null)).toEqual([at("08:00", "2026-12-27"), at("20:30", "2026-12-28")]);
-    const cuiaba = returnTiming({ openedAtMs: at("20:30"), moment: null, askedTime: null, stayEndsAtMs: null, timezone: "America/Cuiaba" });
-    expect(cuiaba.returnAtMs).toBe(at("22:30"));
+  it("a equipe só espera a manhã se o que chega primeiro, o oficial ou o pedido, está a mais de 12 h", () => {
+    expect([timing("23:00", null, moment, "2026-12-25"), timing("23:00", "09:00", moment, "2026-12-25")].map((t) => t.notUrgent)).toEqual([true, false]);
+    // pedido "para agora" não dá tempo de nada: vale o oficial
+    expect(timing("00:30", "00:35").notUrgent).toBe(true);
   });
-  it("o retorno vem antes de expirar, e depois de uma hora só expira", () => {
-    const t = { returnAtMs: at("14:30"), validUntilMs: at("15:00"), notUrgent: false };
-    const next = (hhmm: string, done: string[] = []) => nextFollowUp({ openedAtMs: at("12:00"), nowMs: at(hhmm), timing: t, timezone: "America/Sao_Paulo", lastReminderMs: null, done: new Set(done) as never });
-    expect([next("15:02"), next("15:02", ["return"]), next("16:00")]).toEqual(["return", "expire", "expire"]);
+  it("expira na hora em que o prazo acaba, sem passo depois dele", () => {
+    const next = (hhmm: string) => nextFollowUp({ openedAtMs: at("12:00"), nowMs: at(hhmm), timing: { validUntilMs: at("15:00"), notUrgent: false }, timezone: "America/Sao_Paulo", lastReminderMs: null, done: new Set(["remind_1", "remind_2"] as const) });
+    expect([next("14:30"), next("14:59"), next("15:00"), next("16:00")]).toEqual([null, null, "expire", "expire"]);
   });
-  it("pedido para dias depois: volta em 2 h, de dia, sem esperar o dia da entrada", () => {
-    expect(timing("12:00", "13:00", moment, "2026-12-16")).toEqual([at("14:00", "2026-12-16"), at("15:00")]);
-    expect(timing("23:00", null, moment, "2026-12-16")).toEqual([at("08:00", "2026-12-17"), at("15:00")]);
-  });
-  it("cadastro sem horário oficial ou sem fuso: volta em 2 h e vale até a estadia ter acabado", () => {
+  it("cadastro sem horário oficial ou sem fuso: vale até a estadia ter acabado", () => {
     const tz = "America/Sao_Paulo";
     const end = (officialTime: string | null, timezone: string | null, day: string | null = "2026-12-29") => stayEndsAt({ day, officialTime, timezone });
     expect([end("11:00", tz), end(null, tz), end("11:00", null), end(null, tz, null)]).toEqual([at("11:00", "2026-12-29"), at("00:00", "2026-12-30"), Date.parse("2026-12-31T00:00:00Z"), null]);
-    const t = (m: unknown, stayEndsAtMs: number | null) => returnTiming({ openedAtMs: at("12:00"), moment: m as never, askedTime: null, stayEndsAtMs, timezone: tz });
-    const e = end(null, tz)!;
-    expect(t({ ...moment, officialTime: null }, e)).toEqual({ returnAtMs: at("14:00"), validUntilMs: e, notUrgent: false });
-    expect(t({ ...moment, officialTime: null }, null).validUntilMs).toBe(at("12:00", "2026-12-28"));
+    const t = (stayEndsAtMs: number | null) => cardTiming({ openedAtMs: at("12:00"), moment: { ...moment, officialTime: null }, askedTime: null, stayEndsAtMs });
+    expect(t(end(null, tz))).toEqual({ validUntilMs: end(null, tz), notUrgent: false });
+    expect(t(null).validUntilMs).toBe(at("12:00", "2026-12-28"));
   });
   it("minutos que caem em outro dia ou outro fuso não liberam a entrada", () => {
     expect(grantedTime({ inMinutes: 60 }, moment, iso(at("22:00", "2026-12-25")))).toBeNull();
@@ -748,18 +712,7 @@ describe("a conversa segue com a IA", () => {
   });
 });
 
-describe("o texto do retorno e o roteiro", () => {
-  const input = { conversationId: "c1", triggerMessageId: null, guestName: "Ana", guestMessage: "Can I check in earlier?", propertyName: "Studio", voice: { surface: "airbnb" as const, country: "Brasil" }, forbiddenValues: ["4471"], ask: "Dá para liberar antes?", subject: "entry_time" as const, officialTime: "15:00" };
-  const llm = (text: string) => ({ llm: async () => ({ ok: true as const, text, finishReason: "stop" as const, telemetry: {} as never }) });
-  it("usa o modelo; senha, link ou horário que não é o oficial caem no texto padrão", async () => {
-    expect(await generateWaitingReply(input, llm("Still no confirmation, check-in stays at 15:00."))).toMatchObject({ source: "model" });
-    for (const bad of ["Código 4471", "veja https://x.y", "Provavelmente às 13h30", "Libero 13:30", ""]) {
-      const r = await generateWaitingReply(input, llm(bad));
-      expect(r.source, bad).toBe("fallback");
-      expect(r.text).toMatch(/ainda não tenho a confirmação.*15h/);
-    }
-    expect(JSON.stringify(buildWaitingReplyPrompt(input))).not.toContain("4471");
-  });
+describe("o texto e o roteiro", () => {
   it("dizer que avisamos se surgir passa pela conferência, com a pergunta indo à equipe; liberar por conta própria, não", () => {
     const blocks = (reply: string) =>
       checkReplyAgainstDecision(
