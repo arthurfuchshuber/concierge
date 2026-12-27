@@ -7101,10 +7101,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:postViaChannexProxy",
     "kind": "rule",
     "title": "Regra — postViaChannexProxy",
-    "content": "Envio pelo proxy da Channex (`POST /channels/:id/action/api_proxy`, método temporário liberado pelo suporte\nem 27/11/2026): a mensagem sai pela conta do canal informado, sem acesso ao token.\n\nSEM REPETIR ÀS CEGAS (27/12/2026): recusa certa é tentada de novo pela MESMA conta (oscilação do proxy, caso Studio\n101, 29/11/2026). Sem resposta confiável, `check` procura a mensagem na conversa: achou, está enviada; não achou,\nUMA nova tentativa, conferida do mesmo jeito. Ausente das duas vezes é recusa, e quem chama segue para a conta do\nanúncio (o hóspede nunca fica sem resposta, titular, 26/11/2026). Sem conseguir conferir, para em `unconfirmed`.",
+    "content": "Envio pelo proxy da Channex (`POST /channels/:id/action/api_proxy`, método temporário liberado pelo suporte\nem 27/11/2026): a mensagem sai pela conta do canal informado, sem acesso ao token.\n\nSEM REPETIR ÀS CEGAS (27/12/2026): recusa certa é tentada de novo pela MESMA conta (oscilação do proxy, caso Studio\n101, 29/11/2026). Sem resposta confiável, `trace` procura a mensagem na conversa: achou, está enviada; não achou, UMA\nnova tentativa, e só para quem tem licença para repetir. `refused` = pode seguir para a conta do anúncio (o hóspede\nnunca fica sem resposta, titular, 26/11/2026): ausente das duas vezes, com a conversa conferida de novo.",
     "source_path": "src/lib/airbnb-direct-sender.server.ts",
     "audience": [],
-    "content_hash": "7ea8536acb2d8a9a5441f1a723abd2d5"
+    "content_hash": "eea102ecf4234fa1df545f91acba9ab2"
   },
   {
     "doc_key": "rule:predictionDayLabel",
@@ -7146,10 +7146,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:PreferredSendOutcome",
     "kind": "rule",
     "title": "Regra — PreferredSendOutcome",
-    "content": "Resultado DETALHADO do envio pela conta escolhida (IA, 05/11/2026). Quem precisa saber POR QUE o\nenvio direto não aconteceu — para recusar o fallback pela Channex — usa este.\n\n - `sent`: enviado pela conta preferida (id da mensagem no Airbnb);\n - `no_preference`: sem preferência gravada para o anúncio ⇒ a Channex envia pelo canal da thread;\n - `preferred_is_mapped`: a preferida É o canal mapeado da thread ⇒ a Channex envia (mesma conta);\n - `failed`: havia preferência e o envio direto por ela NÃO aconteceu (token, anúncio divergente, recusa,\n rede). O fluxo humano cai na Channex; a IA NÃO (recusa o fallback silencioso);\n - `unconfirmed` (27/12/2026): a mensagem PODE ter chegado ao hóspede. Ninguém repete nem usa a Channex.",
+    "content": "Resultado DETALHADO do envio pela conta escolhida (IA, 05/11/2026). Quem precisa saber POR QUE o\nenvio direto não aconteceu — para recusar o fallback pela Channex — usa este.\n\n - `sent`: enviado pela conta preferida (id da mensagem no Airbnb);\n - `no_preference`: sem preferência gravada para o anúncio ⇒ a Channex envia pelo canal da thread;\n - `preferred_is_mapped`: a preferida É o canal mapeado da thread ⇒ a Channex envia (mesma conta);\n - `failed`: havia preferência e o envio direto por ela NÃO aconteceu (token, anúncio divergente, recusa,\n rede). O fluxo humano cai na Channex; a IA NÃO (recusa o fallback silencioso);\n - `unconfirmed` (27/12/2026): a mensagem PODE ter chegado ao hóspede. Ninguém repete nem usa a Channex;\n - `superseded`: a conversa mudou antes de uma nova tentativa. Nada mais sai.",
     "source_path": "src/lib/airbnb-direct-sender.server.ts",
     "audience": [],
-    "content_hash": "5043e0338646bb3c365ae02dd9ec1eab"
+    "content_hash": "a5b3bef613c27e697529c76d87bfeb31"
   },
   {
     "doc_key": "rule:PREFIXO",
@@ -9252,10 +9252,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:sendChannexThreadMessage",
     "kind": "rule",
     "title": "Regra — sendChannexThreadMessage",
-    "content": "`onDoubt` roda uma vez, quando o envio fica sem resposta confiável e ANTES de a conversa ser conferida. Sem conseguir\nconfirmar, lança `DeliveryUnconfirmedError` e nada sai por outro caminho.",
+    "content": "`onDoubt` roda uma vez, quando o envio fica sem resposta confiável e ANTES de a conversa ser conferida. Sem conseguir\nconfirmar, lança `DeliveryUnconfirmedError` e nada sai por outro caminho. `resend` só no turno da IA: sem ele, em\ndúvida o envio para (mensagem escrita por pessoa nunca é repetida sozinha).",
     "source_path": "src/lib/channex-messages.server.ts",
     "audience": [],
-    "content_hash": "d58db3f7e32e700cdc1790ea720f4f61"
+    "content_hash": "6e73bc617e098d068192ea5fcf193bae"
   },
   {
     "doc_key": "rule:sendConversationMessage",
@@ -10923,6 +10923,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0314a47bf13d5d16fe3a873098f9c788"
   },
   {
+    "doc_key": "rule:src/lib/airbnb-delivery-check.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em airbnb-delivery-check.server.ts",
+    "content": "A MENSAGEM CHEGOU? (27/12/2026). Envio sem resposta confiável (rede, 5xx, resposta sem o id) pode ter chegado ao\nhóspede. Antes de repetir, procura o aviso que a plataforma manda de toda mensagem da conversa, já guardado por nós\n(`webhook:message`), sem nenhuma chamada nova. Medido em 69 respostas da IA (3 dias): metade dos avisos chega em até\n2 s, 95% em até 16 s e o mais lento levou 72 s.\n\nSó o turno da IA repete (`Resend`), depois de 45 s sem achar a mensagem. RISCO QUE SOBRA: mensagem entregue cujo aviso\ndemore mais que isso ainda pode sair de novo. Quem escreve é uma pessoa: nunca repete sozinha.",
+    "source_path": "src/lib/airbnb-delivery-check.server.ts",
+    "audience": [],
+    "content_hash": "26552188acf188e4ab05325097e71b0f"
+  },
+  {
     "doc_key": "rule:src/lib/airbnb-direct-sender.server.ts:0",
     "kind": "rule",
     "title": "Regra em airbnb-direct-sender.server.ts",
@@ -11661,7 +11670,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a87168c9bfb7e2830fcdd367537e0ee9"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:21601",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:21861",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "IA: remetente estrito (sem fallback silencioso de conta). Ausente = fluxo humano inalterado.\n `{ unresolved }`: a política não resolveu a conta ⇒ nada é enviado, falha registrada e equipe avisada.",
@@ -11670,7 +11679,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "015ac335c5a65d46974274f74f998d2e"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:38865",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:39851",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "TURNO EM REQUISIÇÃO PRÓPRIA (17/11/2026, decisão do titular: mais tempo, raciocínio sem limite). O webhook é\nencerrado pela plataforma em ~30 s; o turno passa a rodar em `/api/public/ia/turno`, disparado pelo banco\n(`dispatch_guest_ai_turn`, pg_net com espera de 150 s), com os prazos de `LONG_TURN`. Se o disparo falhar, roda\naqui mesmo com os prazos curtos de antes (nunca perder a resposta). `GUEST_AI_TURN_DISPATCH=off` desliga.",

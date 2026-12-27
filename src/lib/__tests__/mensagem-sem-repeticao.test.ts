@@ -77,13 +77,21 @@ vi.mock("@/lib/delivery-failure.server", () => ({
 import { deliverToAirbnbThread, pauseOnHostMessage } from "@/lib/channex-messages.server";
 import { outboxResultFor } from "@/lib/adaptive-lot.server";
 
-const deliver = () =>
+type Resend = NonNullable<Parameters<typeof deliverToAirbnbThread>[1]["resend"]>;
+const deliver = (over: { senderType?: "ai" | "human"; resend?: Resend } = {}) =>
   deliverToAirbnbThread(admin, {
     conversationId: "V",
     threadId: "T",
     propertyId: "P",
     text: "A senha é 1234",
     senderType: "human",
+    ...over,
+  });
+/** O turno da IA: tem tempo de sobra e a conversa não mudou, salvo o que o teste disser. */
+const aiTurn = (over: Partial<Resend> = {}) =>
+  deliver({
+    senderType: "ai",
+    resend: { until: Date.now() + 100_000, allowed: async () => true, ...over },
   });
 const arrived = (over: any = {}) => ({
   payload: {
@@ -138,13 +146,44 @@ describe("envio sem resposta confiável", () => {
     ]);
     expect(h.reports).toEqual([]);
   });
-  it("não chegou, conferido duas vezes: sai pela conta do anúncio, o hóspede não fica sem resposta", async () => {
+  it("resposta da IA que não chegou, conferida duas vezes: sai pela conta do anúncio, o hóspede não fica sem resposta", async () => {
     h.answers = [answer(502), answer(502), answer(200, { data: { id: "ok" } })];
-    expect(await deliver()).toMatchObject({ ok: true, externalId: "ok" });
+    expect(await aiTurn()).toMatchObject({ ok: true, externalId: "ok" });
     expect(h.sent).toEqual(["conta escolhida", "conta escolhida", "conta do anúncio"]);
     expect(h.rows).toEqual([
       expect.objectContaining({ external_id: "ok", delivery_status: "sent" }),
     ]);
+  });
+  it("mensagem escrita por pessoa: em dúvida, nunca repete sozinha", async () => {
+    h.answers = [answer(502)];
+    expect(await deliver()).toMatchObject({ ok: false, failure: "unconfirmed" });
+    expect(h.sent).toEqual(["conta escolhida"]);
+    expect(h.reports[0]).toMatchObject({ uncertain: true });
+  });
+  it("sem tempo para outra tentativa dentro do turno: para em dúvida", async () => {
+    h.answers = [answer(502)];
+    expect(await aiTurn({ until: Date.now() + 10_000 })).toMatchObject({
+      ok: false,
+      failure: "unconfirmed",
+    });
+    expect(h.sent).toHaveLength(1);
+  });
+  it("hóspede escreveu de novo ou há pessoa na conversa: encerra sem repetir, sem alerta de falha, e o lote seguinte abre", async () => {
+    h.answers = [answer(502)];
+    const seen: unknown[] = [];
+    const r = await aiTurn({ allowed: async (own) => (seen.push(own), false) });
+    expect(r).toMatchObject({ ok: false, failure: "superseded" });
+    expect(outboxResultFor(r)).toBe("failed");
+    expect(h.sent).toHaveLength(1);
+    expect(seen).toEqual([h.rows[0].id]); // a própria linha não conta como outra resposta
+    expect(h.rows[0].delivery_status).toBe("failed");
+    expect(h.reports).toEqual([]);
+  });
+  it("a conversa muda entre a segunda tentativa e a conta do anúncio: a outra conta não envia", async () => {
+    h.answers = [answer(502), answer(502)];
+    let n = 0;
+    expect(await aiTurn({ allowed: async () => ++n < 2 })).toMatchObject({ failure: "superseded" });
+    expect(h.sent).toEqual(["conta escolhida", "conta escolhida"]);
   });
   it("conferência fora do ar: não repete nem usa a outra conta, avisa para conferir e o lote segue em dúvida", async () => {
     h.answers = [answer(502)];
