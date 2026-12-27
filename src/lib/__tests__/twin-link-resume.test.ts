@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   raw: null as any,
   rawError: null as any,
   channels: [] as string[],
+  cached: [] as any[],
+  readError: null as Error | null,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -49,11 +51,12 @@ vi.mock("@/lib/airbnb-lock.server", () => ({
   withAirbnbLock: (_k: string, _w: number, fn: any) => fn(),
 }));
 vi.mock("@/lib/channex-channel-cache.server", () => ({
-  getChannelCached: vi.fn(),
-  refreshChannel: async (id: string) => (
-    h.channels.push(id),
-    { attributes: { rate_plans: h.plans } }
-  ),
+  getChannelCached: async () => ({ data: { attributes: { rate_plans: h.cached } } }),
+  refreshChannel: async (id: string) => {
+    h.channels.push(id);
+    if (h.readError) throw h.readError;
+    return { attributes: { rate_plans: h.plans } };
+  },
 }));
 vi.mock("@/lib/channex-mapping.server", () => ({
   syncTwinPair: async () => (
@@ -105,6 +108,8 @@ beforeEach(() => {
     raw: { channex_channel_id: "C" },
     rawError: null,
     channels: [],
+    cached: [],
+    readError: null,
     plans: [MAIN, OLD],
   });
   h.link = {
@@ -168,6 +173,49 @@ describe("unir de novo um par que parou no meio", () => {
     await run(again());
     expect(h.calls).toEqual(["calendário"]);
     expect(h.link.last_sync_at).toBeTruthy();
+  });
+});
+
+describe("união nova", () => {
+  /** A cópia guardada ainda mostra os dois anúncios ligados; toda chamada à plataforma fica registrada. */
+  const requests: string[] = [];
+  beforeEach(() => {
+    requests.length = 0;
+    h.link.status = "removed";
+    h.cached = [MAIN, OLD];
+    vi.stubGlobal("fetch", async (u: string, init?: any) => {
+      requests.push(init?.method ?? "GET");
+      const path = u.split("/api/v1")[1]!;
+      if (path.startsWith("/channels?"))
+        return new Response(JSON.stringify({ data: [{ id: "C", attributes: { channel: "AirBNB" } }] }));
+      if (path.startsWith("/rate_plans/")) {
+        const rel = { room_type: { data: { id: "RT" } }, property: { data: { id: "PP" } } };
+        return new Response(JSON.stringify({ data: { relationships: rel } }));
+      }
+      if (init?.method === "POST") return new Response("fora", { status: 500 });
+      return new Response(JSON.stringify({ data: {} }));
+    });
+  });
+  const wrote = () => requests.filter((m) => m !== "GET");
+
+  it("cópia velha com o principal, mas a conta ao vivo sem ele: erro e nada é criado", async () => {
+    h.plans = [OLD];
+    await expect(run(again())).rejects.toThrow("nada foi alterado");
+    expect(wrote()).toEqual([]);
+    expect(h.calls).toEqual([]);
+  });
+  it("leitura ao vivo fora do ar ou sem a lista: erro e nada é criado", async () => {
+    h.readError = new Error("fora do ar");
+    await expect(run(again())).rejects.toThrow("fora do ar");
+    h.readError = null;
+    h.plans = undefined;
+    await expect(run(again())).rejects.toThrow("Não foi possível ler esta conta");
+    expect(wrote()).toEqual([]);
+  });
+  it("principal ligado ao vivo: segue para criar a unidade do gêmeo", async () => {
+    await expect(run(again())).rejects.toThrow("500"); // a criação é recusada de propósito
+    expect(h.channels).toEqual(["C"]);
+    expect(wrote()).toEqual(["POST"]);
   });
 });
 
