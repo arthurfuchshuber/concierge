@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T11:16:06.939Z";
+export const GENERATED_AT = "2026-12-27T11:40:00.407Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8203,6 +8203,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-pricing-align.server.ts",
     "audience": [],
     "content_hash": "746a8888bc2bc7a6d8257e7df246478a"
+  },
+  {
+    "doc_key": "rule:removeCanceledProviderAccess",
+    "kind": "rule",
+    "title": "Regra — removeCanceledProviderAccess",
+    "content": "Retira da conta o login do prestador que está sendo cancelado. Devolve `true` quando retirou e `false` quando não havia o que\nretirar. Mantém o acesso do titular, de co-titular e de quem segue na conta por outra ficha (prestador ou proprietário).",
+    "source_path": "src/lib/provider-cancellation.server.ts",
+    "audience": [],
+    "content_hash": "cc8a57e08aeabcb9f14970632f30d897"
   },
   {
     "doc_key": "rule:renderLivingDocument",

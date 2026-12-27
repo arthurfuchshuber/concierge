@@ -470,6 +470,10 @@ export async function runSaveStakeholder(data: z.infer<typeof SaveInput>, contex
         .eq("account_owner_id", accountId)
         .maybeSingle();
 
+      if (kind === "provider" && payload.status === "canceled") {
+        const { removeCanceledProviderAccess } = await import("@/lib/provider-cancellation.server");
+        await removeCanceledProviderAccess({ accountId, providerId: id, actorId: userId });
+      }
       const { error } = await supabase
         .from(TABLE[kind])
         .update(payload as never)
@@ -1256,6 +1260,10 @@ export const runSetStakeholderStatus = createServerOnlyFn(async (data: ReturnTyp
       if (prev === "canceled" || prev === "canceling") patch.contract_end = null;
     }
 
+    if (data.kind === "provider" && stored === "canceled") {
+      const { removeCanceledProviderAccess } = await import("@/lib/provider-cancellation.server");
+      await removeCanceledProviderAccess({ accountId, providerId: data.id, actorId: userId });
+    }
     const { error } = await supabase
       .from(TABLE[data.kind])
       .update(patch as never)
@@ -1297,18 +1305,17 @@ async function promoteDueStages(supabase: SupabaseClient, accountId: string) {
   // esse dia passa por completo (viramos o dia seguinte) é que o
   // cancelamento se torna definitivo por conta própria, mesmo que ninguém
   // tenha respondido ao popup.
-  const todayMidnight = new Date();
-  todayMidnight.setHours(0, 0, 0, 0);
-  await Promise.all(
-    (["property_owners", "service_providers"] as const).map((t) =>
-      supabase
-        .from(t)
-        .update({ status: "canceled" } as never)
-        .eq("account_owner_id", accountId)
-        .eq("status", "canceling")
-        .lt("status_changed_at", todayMidnight.toISOString()),
-    ),
-  );
+  // O dia é contado no horário de São Paulo; no prestador, o acesso ao sistema sai junto.
+  const { cancellationCutoff, promoteDueProviderCancellations } = await import("@/lib/provider-cancellation.server");
+  await Promise.all([
+    supabase
+      .from("property_owners")
+      .update({ status: "canceled" } as never)
+      .eq("account_owner_id", accountId)
+      .eq("status", "canceling")
+      .lt("status_changed_at", cancellationCutoff()),
+    promoteDueProviderCancellations(accountId),
+  ]);
 }
 
 /** Cancelamentos agendados cuja data já chegou e ainda aguardam confirmação humana. */
@@ -1378,6 +1385,10 @@ export const runResolveScheduledCancellation = createServerOnlyFn(async (data: R
     const patch: Record<string, unknown> = { status: data.outcome, status_changed_at: nowIso };
     if (data.outcome === "active") patch.contract_end = null;
 
+    if (data.kind === "provider" && data.outcome === "canceled") {
+      const { removeCanceledProviderAccess } = await import("@/lib/provider-cancellation.server");
+      await removeCanceledProviderAccess({ accountId, providerId: data.id, actorId: userId });
+    }
     const { error } = await supabase
       .from(TABLE[data.kind])
       .update(patch as never)
