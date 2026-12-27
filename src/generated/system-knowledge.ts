@@ -3285,10 +3285,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ensureChannelCohostSettings",
     "kind": "rule",
     "title": "Regra — ensureChannelCohostSettings",
-    "content": "Garante nos canais do Airbnb as duas opções da Channex que liberam o repasse do coanfitrião:\n`cohost_payout_calculations` (extrai e calcula as cotas no webhook) e `allow_payout_update`\n(aceita as atualizações de repasse enviadas depois pela plataforma). Ambas precisam estar `true`.\nMelhor esforço: nunca derruba a conexão nem a sincronização. Mantém as demais opções do canal.",
+    "content": "Garante nos canais do Airbnb as duas opções da Channex que liberam o repasse do coanfitrião:\n`cohost_payout_calculations` (extrai e calcula as cotas no webhook) e `allow_payout_update`\n(aceita as atualizações de repasse enviadas depois pela plataforma). Ambas precisam estar `true`.\nMelhor esforço: nunca derruba a conexão nem a sincronização. As demais opções vão junto porque o PUT troca o bloco\n`settings` INTEIRO (documentação do fornecedor, 27/12/2026); os acessos vão como vieram, mascarados.",
     "source_path": "src/lib/airbnb-accounts.server.ts",
     "audience": [],
-    "content_hash": "e7dbea442f045cd857b95764fa29c1ec"
+    "content_hash": "bf4eded2cda8a3570d428494ca1498d9"
   },
   {
     "doc_key": "rule:ensureJsonWord",
