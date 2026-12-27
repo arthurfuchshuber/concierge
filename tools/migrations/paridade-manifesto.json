@@ -1064,6 +1064,31 @@
           "name": "property_playbook_entries_access"
         }
       ]
+    },
+    {
+      "version": "20261227150000",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "listing_earnings",
+          "owner": "postgres",
+          "args": "p_property_ids uuid[], p_from date, p_to date",
+          "bodyMd5In": [
+            "281cbf12bd5189bce98e233d1d47143b"
+          ],
+          "returnType": "jsonb",
+          "securityDefiner": true,
+          "volatility": "s",
+          "bodyMd5FormatOnly": [
+            "39a177439aa37458e24a6fd7d92cffb9"
+          ],
+          "searchPath": "public, pg_temp",
+          "executeDeniedTo": [
+            "PUBLIC",
+            "anon"
+          ]
+        }
+      ]
     }
   ],
   "isentas": [
