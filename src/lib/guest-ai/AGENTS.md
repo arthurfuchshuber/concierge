@@ -1123,6 +1123,12 @@ Testes: `__tests__/m7543-montagem-real.test.ts` e `__tests__/mensagem-inteira-da
 - Acertou de primeira sem declarar o retorno: `asksForMissingCredential` mantém o pedido, só por fatos (liberado, lista completa, nada entregue, apoio em `ctx:liberacao_credenciais`), salvo se `requestedAreRegistered` prova que a credencial existe. Fora disso vale a regra de 02/12: dúvida de informação não aciona a equipe.
 - LIMITES: sem apoio declarado na liberação e sem `information_followup`, o pedido ainda pode ser descartado; marcador sem dizer o que entrega, havendo algo cadastrado, segue como antes.
 
+## A volta da IA depois da equipe (M7.5.94, 27/12/2026 — `system.2026-12-27.8`)
+Testes: `m7594-fala-da-equipe.test.ts`, `m7543-montagem-real.test.ts`; mutantes: `tools/m7594-fala-mutantes.mjs`.
+- Regra do titular (27/12): os dez minutos não mudam. Ao voltar, a IA vê o que ficou sem retorno, conduz o que não é ocorrência e fala do problema da equipe pelo ponto em que ele está.
+- `teamStatus` (contrato v6, opcional): trecho literal da fala da equipe em que o reply se apoia. O código só confere fatos (`teamStatusCase`): um caso aberto, da equipe, que não é decisão; fala da equipe, depois da mensagem que o abriu; se ela falou de novo depois, a IA declara `laterIsOther`.
+- Com pedido formal, pergunta nova à equipe, credencial ou compromisso, a trava de antes vale por inteiro.
+
 ## Follow-up só em consulta (M7.5.97, 27/12/2026)
 Teste: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`; mutantes em `tools/m7554b-mutantes.mjs`.
 - Regra do titular (27/12): follow-up só para quem está em consulta, para incentivar a reserva, e com o período ainda vago. Com reserva feita, a IA não escreve por conta própria para retomar contato nem para dizer que ainda espera a equipe.
