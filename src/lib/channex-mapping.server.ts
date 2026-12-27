@@ -10,6 +10,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { applyCalendarChanges, flushAriOutbox } from "@/lib/channex-ari.server";
 import { getChannelCached, refreshChannel } from "@/lib/channex-channel-cache.server";
+import { isImportedWindowTail } from "@/lib/ical-window";
 import { readOrThrow } from "@/lib/db-read-retry.server";
 import { scheduleAvailabilityResync } from "@/lib/availability-resync.server";
 
@@ -302,7 +303,7 @@ export async function channexBookedNights(propertyId: string): Promise<Set<strin
  * respondeu e faltam bloqueios e reservas locais: as noites devolvidas servem para FECHAR, nunca para concluir que o
  * resto está livre. Falha ao ler as reservas da plataforma lança.
  */
-async function activeBookingNights(t: SafeMapTarget, windowEnd?: string, cache?: NightsCache): Promise<{ nights: Set<string>; localFailure: string | null }> {
+async function activeBookingNights(t: SafeMapTarget, cache?: NightsCache): Promise<{ nights: Set<string>; localFailure: string | null }> {
   const nights = new Set<string>();
   const units = [{ channexPropertyId: t.channexPropertyId, roomTypeId: t.roomTypeId }, ...(t.sibling ? [t.sibling] : [])];
   for (const set of await Promise.all(units.map((u) => unitNights(u, cache)))) for (const n of set) nights.add(n);
@@ -317,7 +318,7 @@ async function activeBookingNights(t: SafeMapTarget, windowEnd?: string, cache?:
         () =>
           supabaseAdmin
             .from("property_reservations")
-            .select("checkin_date, checkout_date, status, source")
+            .select("checkin_date, checkout_date, status, source, raw_summary, created_at")
             .eq("property_id", propertyId)
             .gte("checkout_date", today),
         "bloqueios e reservas do imóvel",
@@ -333,7 +334,9 @@ async function activeBookingNights(t: SafeMapTarget, windowEnd?: string, cache?:
       // espelhava o calendário controlado pela Channex. RESERVAS confirmadas de hóspede continuam
       // fechando a data: são estadias reais já registradas.
       if (String(r.source) === "airbnb" && status !== "confirmed") continue;
-      if (status === "blocked" && windowEnd && r.checkout_date > windowEnd) continue;
+      // Bloqueio que passa do fim da janela fecha as noites de dentro dela (antes era ignorado inteiro). O "fora da
+      // janela" importado do calendário do Airbnb não é bloqueio de ninguém e nunca fecha data.
+      if (isImportedWindowTail(r)) continue;
       for (let d = new Date(`${r.checkin_date}T00:00:00Z`); iso(d) < r.checkout_date; d = new Date(d.getTime() + 86_400_000)) nights.add(iso(d));
     }
   }
@@ -373,8 +376,7 @@ async function computeAndSendAvailability(t: SafeMapTarget, userId: string | nul
   const windowKnown = !!ch?.data && (!!rp || !t.knownMapped);
   const notice = Number(rp?.settings?.availability_rule?.max_days_notice);
   const windowDays = Number.isFinite(notice) && notice > 0 ? notice : fallbackWindow;
-  const windowEnd = iso(new Date(Date.now() + windowDays * 86_400_000));
-  const { nights, localFailure } = await activeBookingNights(t, windowEnd, cache);
+  const { nights, localFailure } = await activeBookingNights(t, cache);
   const incomplete = localFailure ?? (windowKnown ? null : "Falha ao ler a janela de reservas do anúncio.");
 
   const from = new Date(`${todayLocalIso()}T00:00:00Z`);

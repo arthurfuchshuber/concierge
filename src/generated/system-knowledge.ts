@@ -4524,6 +4524,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0b895f93308ecf69916522d2fc66324f"
   },
   {
+    "doc_key": "rule:ICAL_IMPORT_NOTE",
+    "kind": "rule",
+    "title": "Regra — ICAL_IMPORT_NOTE",
+    "content": "\"FORA DA JANELA\" NÃO É BLOQUEIO (26/12/2026). O calendário exportado pelo Airbnb termina num período fechado que vai\ndo fim da janela de reservas do anúncio (90, 180, 270 ou 365 dias) até o fim do arquivo, cerca de um ano à frente.\nNinguém bloqueou essas noites: elas abrem sozinhas conforme os dias passam. Importadas como bloqueio, fechariam de\numa vez meses inteiros quando a janela alcançasse o fim do período. Módulo puro.",
+    "source_path": "src/lib/ical-window.ts",
+    "audience": [],
+    "content_hash": "fd3f07dd2be844c2d02c832ca0c07981"
+  },
+  {
     "doc_key": "rule:idbLer",
     "kind": "rule",
     "title": "Regra — idbLer",
@@ -5053,6 +5062,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/site-url.ts",
     "audience": [],
     "content_hash": "918a81feb9329321a5faff68010176f5"
+  },
+  {
+    "doc_key": "rule:LEGACY_IMPORT_UNTIL",
+    "kind": "rule",
+    "title": "Regra — LEGACY_IMPORT_UNTIL",
+    "content": "Importações até esta data não conferiam a janela. Depois dela, um período com o mesmo formato entrou de propósito\n(janela não lida) e vale como bloqueio.",
+    "source_path": "src/lib/ical-window.ts",
+    "audience": [],
+    "content_hash": "0ad73f800e84f4f023959397215f93b3"
   },
   {
     "doc_key": "rule:LEGACY_PREFIX",
@@ -7690,6 +7708,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/host-milestone/reading.ts",
     "audience": [],
     "content_hash": "bc7bbd376c7860c0d8916be3a050fe8d"
+  },
+  {
+    "doc_key": "rule:realBlockPeriod",
+    "kind": "rule",
+    "title": "Regra — realBlockPeriod",
+    "content": "O que importar de um período fechado do calendário. Só a janela do anúncio lida AO VIVO decide: o que começa no fim\ndela ou depois é o fora da janela (`null`), e um bloqueio real colado nele, que vem num período único, é cortado\nnela. Janela não lida (`null`) = o período entra inteiro: na dúvida, fecha. Período que termina antes do fim do\narquivo (`fileEnd`, a maior data final dele) não é o fora da janela, ainda que passe da janela lida, e entra inteiro.",
+    "source_path": "src/lib/ical-window.ts",
+    "audience": [],
+    "content_hash": "768ad572f229c17afa0e818cde932ddc"
   },
   {
     "doc_key": "rule:REARM_MIN_FILLED_STREAK",

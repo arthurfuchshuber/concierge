@@ -385,6 +385,18 @@ describe("syncRealAvailability: leitura que falha nunca abre data", () => {
       expect(["L1", "L2", "A1", "A2", "B1", "B2"].map(proof)).toEqual([true, false, true, true, false, false]);
     });
   });
+  it("bloqueio que passa do fim da janela fecha as noites de dentro dela", async () => {
+    h.tables["property_reservations"]!.push({ ...block, checkin_date: "2027-03-20", checkout_date: "2027-05-01" });
+    await run(syncRealAvailability(T, null));
+    expect(calls()).toEqual([["2026-12-26", "2027-03-19", 1], ["2027-03-20", "2027-12-26", 0]]);
+  });
+  it("o 'fora da janela' importado não fecha data, nem quando a janela alcança o fim dele", async () => {
+    h.channel = { attributes: { rate_plans: [{ settings: { listing_id: "L", availability_rule: { max_days_notice: 270 } } }] } };
+    h.tables["property_reservations"]!.push({ ...block, raw_summary: "Bloqueio importado do Airbnb (iCal)", created_at: "2026-10-19T22:25:24Z", checkin_date: "2027-07-16", checkout_date: "2027-10-20" });
+    vi.setSystemTime(Date.parse("2027-01-24T15:00:00Z"));
+    await run(syncRealAvailability(T, null));
+    expect(calls()).toEqual([["2027-01-24", "2027-10-21", 1], ["2027-10-22", "2028-01-24", 0]]);
+  });
   it("reservas da plataforma ilegíveis: nada sai e a nova tentativa fica agendada", async () => {
     bookingsFail = true;
     await expect(run(syncRealAvailability(T, null))).rejects.toThrow("503");
