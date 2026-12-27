@@ -814,8 +814,12 @@ describe("o texto do retorno e o roteiro", () => {
   it("M7.5.93: à espera da equipe, a IA ajuda no próprio ponto sem inventar fato do imóvel; as regras próprias seguem iguais", () => {
     const p = buildSystemPrompt("airbnb");
     const rule = p.split("\n").find((l) => l.includes("Pergunta à equipe: primeiro a regra"))!;
-    expect(rule).toMatch(/o que as fontes e a conversa já permitem concluir, o que a pessoa pode observar e contar, e o que o conhecimento geral ou a pesquisa esclarecem com segurança/);
-    expect(rule).toMatch(/dito como geral e nunca como fato deste imóvel\. A decisão, o acesso e o que pode piorar a situação ficam com a equipe; a resposta dela volta por você\./);
+    expect(rule).toMatch(
+      /o que as fontes e a conversa já permitem concluir, o que a pessoa pode observar e contar, e o que o conhecimento geral ou a pesquisa esclarecem com segurança/,
+    );
+    expect(rule).toMatch(
+      /dito como geral e nunca como fato deste imóvel\. A decisão, o acesso e o que pode piorar a situação ficam com a equipe; a resposta dela volta por você\./,
+    );
     // só esta regra ganhou a ajuda no próprio ponto
     expect(p.split("do próprio ponto no que não depende dela")).toHaveLength(2);
     expect(p).toMatch(/Entrada antecipada:[^\n]*o pedido vai à equipe sem que você conte/);
