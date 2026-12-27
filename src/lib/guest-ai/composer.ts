@@ -689,6 +689,16 @@ function buildContextData(
       valor: { tipos: g.credentialsReturned, situacao: "faltavam quando o hóspede pediu e não foram entregues; agora existem" },
       origem: "cadastro_do_imovel_sem_valores",
     });
+  // M7.5.94: por que a IA fala sem a pessoa ter escrito agora. Fato; ela decide o que escrever.
+  if (g.forgottenQuestion)
+    facts.push({
+      id: "ctx:pergunta_que_ficou_sem_resposta",
+      valor: {
+        situacao: "a equipe falou por último e uma pergunta da pessoa ficou sem resposta; ela não escreveu de novo",
+        o_que_sai: "só a resposta que já existe e ainda serve no momento dela; aviso de espera ou de que vai verificar não é enviado",
+      },
+      origem: "sistema",
+    });
   // UX-7: seções que existem no guia deste imóvel (só no chat do guia, com a chave ligada).
   if (g.guideSections?.length)
     facts.push({ id: "ctx:secoes_do_guia", valor: guideSectionsFact(g.guideSections), origem: "guia_publicado_do_imovel" });

@@ -64,12 +64,12 @@ const scene = (content: string, over: Tables = {}): Tables => ({
 
 /** As chaves como estão em produção (evento `guest_ai.version` de 26/12) e a do combinado da equipe, já autorizada. */
 const LIVE_KEYS = { GUEST_AI_AUTONOMOUS: "on", GUEST_AI_OPS_MODE: "live", GUEST_AI_LEARNING_EXTRACTOR: "on", GUEST_AI_PRESENCE_MODE: "shadow", GUEST_AI_STAY_CLAIMS: "on", GUEST_AI_STAFF_AGREEMENT: "on" };
-async function attend(t: Tables, answers: unknown, o: { env?: Record<string, string>; rpcs?: Parameters<typeof turnRpcs>[0] } = {}) {
+async function attend(t: Tables, answers: unknown, o: { env?: Record<string, string>; rpcs?: Parameters<typeof turnRpcs>[0]; forgotten?: true } = {}) {
   for (const [k, v] of Object.entries(LIVE_KEYS)) vi.stubEnv(k, v);
   for (const [k, v] of Object.entries(o.env ?? {})) vi.stubEnv(k, v);
   const db = assemblyDb(t, turnRpcs(o.rpcs));
   Object.assign(edge, { client: db.client, answers: [answers].flat(), requests: [], push: [] });
-  const r = await requestGuestAiReply({ surface: "airbnb", conversationId: CONV, messageId: MSG, expectedOwnerId: OWNER, longTurn: true });
+  const r = await requestGuestAiReply({ surface: "airbnb", conversationId: CONV, messageId: MSG, expectedOwnerId: OWNER, longTurn: true, ...(o.forgotten ? { forgottenQuestion: true as const } : {}) });
   await new Promise((ok) => setTimeout(ok, 60)); // o que corre em segundo plano termina depois da resposta
   const turn = (edge.requests as Request[]).filter(isTurn);
   return {
@@ -438,6 +438,38 @@ describe("o que entrou em 27/12", () => {
       } else expect(a.r?.["reply"]).not.toBe(reply);
       expect(a.gaps).toEqual([]);
     }
+  });
+
+  it("M7.5.94: a equipe respondeu uma parte e a IA volta pela pergunta que ficou ⇒ ela lê a fala da equipe e responde o resto", async () => {
+    const t = scene("Tem roupa de cama? E que horas é a saída?");
+    t["property_chat_messages"]!.push({ ...guest("A saída é até as 11h."), id: id("e", 2), role: "assistant", sender_type: "human", created_at: "2026-12-27T20:59:30.000Z" });
+    vi.setSystemTime(new Date("2026-12-27T21:10:00.000Z"));
+    const a = await attend(t, says({ reply: "O check-out é até as 11h, e pode sair quando quiser antes disso." }), { forgotten: true });
+    expect(a.data).toContain("ctx:pergunta_que_ficou_sem_resposta");
+    expect(a.r).toMatchObject({ handoff: false, complete: true });
+    expect(a.data).toContain("<ja_enviadas_apos_a_atual");
+    expect(a.data).toContain("A saída é até as 11h.");
+    expect(a.turn.length).toBeGreaterThan(0);
+    expect(a.gaps).toEqual([]);
+  });
+
+  it("M7.5.94: resposta que só promete retorno não se dá por completa; a consulta à equipe segue", async () => {
+    const reply = "Vou verificar esse ponto com a equipe e te conto por aqui.";
+    const a = await attend(
+      scene("Tem berço para o bebê?"),
+      says({
+        reply,
+        groundedOn: [],
+        intents: ["informational_query"],
+        strategy: "answer_and_handoff",
+        handoff: { needed: true, question: "Tem berço?", urgency: "normal" },
+        commitments: [reply],
+        commitmentKinds: ["team_relay"],
+      }),
+      { forgotten: true },
+    );
+    expect(a.r).not.toHaveProperty("complete");
+    expect(a.turn.length).toBeGreaterThan(0);
   });
 
   it("M7.5.92: o problema que estava com a equipe é encerrado enquanto a IA escreve ⇒ a resposta sai e ninguém é chamado", async () => {
