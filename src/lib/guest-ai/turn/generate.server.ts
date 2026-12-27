@@ -311,6 +311,8 @@ export type TurnGenerateResult =
         bookingNote?: boolean;
         /** M7.5.86: retrato da reserva em que esta resposta se baseou. */
         reservationSeen?: ReservationSeen | null;
+        /** M7.5.99: falas da IA posteriores à mensagem que este texto já conhecia (ids). */
+        aiRepliesSeen?: readonly string[];
         /** M7.5.24 (etapa 4): a IA transferiu um problema que ela mesma declarou. */
         problemTransfer?: { relatedCaseId: string | null } | null;
         /** M7.1-CREDS-04 (etapa B): o hóspede relata um problema ou emergência, com ou sem transferência. */
@@ -1328,6 +1330,8 @@ export async function generateGuestAiTurn(
     // M7.5.92: ocorrências vistas com a equipe em qualquer leitura deste turno, e tudo o que a última leitura mostrou com ela
     const seenWithTeam = new Set<string>();
     let withTeamNow: string[] = [];
+    /** M7.5.99: falas da IA lidas por TODAS as tentativas (a que vale pode não ser a última). */
+    let aiRepliesSeen: string[] | null = null;
     let guestAccess: GuestAccess | null = null;
     let hasCatalog = false;
     let generator = makeGenerator();
@@ -1373,6 +1377,8 @@ export async function generateGuestAiTurn(
         const loaded = await ports.loadHistory(t, sg);
         const h = registered ? registered.cleanHistory(loaded) : loaded;
         history = h;
+        const after = h.status === "available" ? (h.sentAfter ?? []).filter((e) => e.speaker === "legacy_ai").map((e) => e.messageId) : [];
+        aiRepliesSeen = aiRepliesSeen ? aiRepliesSeen.filter((id) => after.includes(id)) : after;
         return h;
       },
       loadDossiers: async (t, sg) => {
@@ -2078,6 +2084,7 @@ export async function generateGuestAiTurn(
           bookingNote: requestNote,
           // com marco ou pendência já gravados por esta resposta, o canal não a refaz
           reservationSeen: opsEvaluated || decided?.deferredMaintenance ? null : reservationSeen,
+          aiRepliesSeen: aiRepliesSeen ?? [],
           problemReported: projected.intents.some((i) => i === "problem_report" || i === "emergency"),
           problemTransfer: problemTransferOf(outcome, projected.handoffNeeded),
           pendingReplyAnswered: (outcome.kind === "reply" && !projected.handoffNeeded && outcome.pendingReplyAnswered) || null,

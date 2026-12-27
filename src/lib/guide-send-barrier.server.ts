@@ -6,8 +6,8 @@
  * assumiu, pausou ou falou durante a geração.
  */
 import { resolvePause } from "@/lib/chat/pause";
+import { sendVerdict } from "@/lib/guest-ai/crossed-reply.server";
 import {
-  evaluateSendBarrier,
   HUMAN_BARRIER_REASONS,
   readSendBarrierState,
 } from "@/lib/guest-ai/send-barrier";
@@ -26,6 +26,8 @@ export function guideSendBarrier(
     /** Quem já era o responsável quando a mensagem chegou. */
     assigneeAtStart: string | null;
     ownRepliesUntil?: string | null;
+    /** Falas da IA que o texto pronto já conhecia (M7.5.99). */
+    aiRepliesSeen?: readonly string[];
   },
 ): () => Promise<GuideBarrier> {
   return async () => {
@@ -34,13 +36,14 @@ export function guideSendBarrier(
     );
     const c = state.conversation;
     const sameAssignee = !!turn.assigneeAtStart && c?.assigned_to === turn.assigneeAtStart;
-    const verdict = evaluateSendBarrier({
+    const input = {
       triggerId: turn.trigger?.id ?? "",
       triggerCreatedAt: turn.trigger?.created_at ?? null,
       ...state,
       ownRepliesUntil: turn.ownRepliesUntil ?? null,
       conversation: c && sameAssignee ? { ...c, assigned_to: null } : c,
-    });
+    };
+    const verdict = await sendVerdict(admin, turn.conversationId, input, turn.aiRepliesSeen);
     if (!verdict.abort) return "clear";
     if (HUMAN_BARRIER_REASONS.has(verdict.reason)) return "human";
     if (verdict.reason === "newer_guest_message") return "newer_guest";

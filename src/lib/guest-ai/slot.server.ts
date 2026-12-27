@@ -69,6 +69,8 @@ export type GuestAiReply = {
    * único efeito do turno: com pergunta à equipe, problema, marco ou pendência gravados, refazer desmentiria o que ficou.
    */
   reservationSeen?: import("@/lib/guest-ai/data/reservation-mark.server").ReservationSeen;
+  /** M7.5.99: falas da IA posteriores à mensagem que estavam no histórico de quem escreveu este texto (ids). */
+  aiRepliesSeen?: readonly string[];
   /** M7.5.24 (etapa 4): problema declarado pela IA e transferido neste turno. Não muda texto, motivo nem urgência. */
   problemTransfer?: { turnId: string | null; relatedCaseId: string | null };
   /** M7.5.17 (etapa C): a própria IA falhou e a pergunta do hóspede ficou sem resposta. */
@@ -254,6 +256,7 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
   let reply: GuestAiReply | null = null;
   try {
     reply = await produceReply(req, deps, turnView);
+    if (reply?.reply && turnView.aiRepliesSeen?.length) reply = { ...reply, aiRepliesSeen: turnView.aiRepliesSeen };
     return reply?.reply && turnView.turnId && req.surface === "guide_chat" ? { ...reply, turnId: turnView.turnId } : reply;
   } finally {
     const { outcome } = turnView;
@@ -272,6 +275,8 @@ interface TurnView {
   outcome: ReplyVerdict["kind"];
   /** Geração gravada neste turno. */
   turnId?: string;
+  /** Falas da IA que o texto já conhecia (M7.5.99). */
+  aiRepliesSeen?: readonly string[];
 }
 
 async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnView): Promise<GuestAiReply | null> {
@@ -427,6 +432,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
       bareAckWithoutQuestion?: boolean;
       bookingNote?: boolean;
       reservationSeen?: import("@/lib/guest-ai/data/reservation-mark.server").ReservationSeen | null;
+      aiRepliesSeen?: readonly string[];
       problemTransfer?: { relatedCaseId: string | null } | null;
       problemReported?: boolean;
       pendingReplyAnswered?: import("@/lib/guest-ai-incidents/pending-reply.server").PendingReply | null;
@@ -449,6 +455,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
     let autonomousLateArrival = false;
     const turnId = typeof r.suggestionId === "string" ? r.suggestionId : null;
     if (turnId) turnView.turnId = turnId;
+    turnView.aiRepliesSeen = res.aiRepliesSeen;
     const modelKinds = res.formalChangeRequests;
     let decisionOrigin: string | null = null;
     // 4a: retorno antecipado (o 4b não roda) ⇒ origens do modelo e da decisão

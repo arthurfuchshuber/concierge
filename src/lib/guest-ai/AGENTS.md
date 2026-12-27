@@ -1147,3 +1147,10 @@ Teste: `__tests__/m7596-so-o-que-pediu.test.ts`.
 - M7.5.98, bastidores na fala: a IA assume em primeira pessoa e, no máximo, diz que verifica internamente e retorna quando possível (em problema, o quanto antes). `INSIDE` (`commitment-text.ts`), um termo e não uma lista, dá a "vou verificar internamente" o mesmo tratamento de "vou verificar com a equipe": exige `handoff.needed`, e na chegada tardia com acesso autônomo segue proibido.
 - Quem pergunta se fala com uma IA ou se há alguém por trás recebe a verdade (persona, `transparent_ai_identity`).
 - LIMITE: é orientação ao modelo, sem trava no código; a prova é a leitura das conversas (rotina de 48 h).
+
+## Respostas cruzadas (M7.5.99, 27/12/2026)
+Testes: `__tests__/m7599-respostas-cruzadas.test.ts`; mutantes em `tools/m7599-mutantes.mjs`.
+- Caso real: o hóspede perguntou 0,9 s antes de a resposta à mensagem ANTERIOR ser gravada. A barreira tomou essa fala por resposta da pergunta nova e segurou a que estava pronta. Princípio: uma fala só responde às mensagens que existiam quando ela foi escrita.
+- `sendVerdict` (`crossed-reply.server.ts`) é a barreira dos dois canais. A fala da IA só deixa de barrar com DUAS provas: estava no histórico de todas as tentativas de quem escreveu o texto (`aiRepliesSeen`) e é o texto de outro turno da conversa que TERMINOU de gerar antes de a mensagem existir. O início não serve: uma nova tentativa pode ter lido a mensagem.
+- Não se refaz a resposta: ela já foi escrita sabendo da fala (`sentAfter`). Fala não vista, origem ausente ou ambígua e leitura com erro ⇒ barra como antes. Humano, posse, pausa e mensagem nova do hóspede vêm antes e não mudam.
+- A origem só é consultada quando a fala da IA é o único impedimento e toda ela foi vista.

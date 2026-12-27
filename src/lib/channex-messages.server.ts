@@ -1185,7 +1185,8 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
   });
   // ─── BARREIRA PRÉ-ENVIO (14/11/2026, caso Jayr): a geração demora segundos; humano, equipe ou hóspede podem ter
   // falado nesse intervalo. Vale ANTES de mexer na conversa e de novo imediatamente antes de entregar.
-  const { evaluateSendBarrier, readSendBarrierState, HUMAN_BARRIER_REASONS } = await import("@/lib/guest-ai/send-barrier");
+  const { readSendBarrierState, HUMAN_BARRIER_REASONS } = await import("@/lib/guest-ai/send-barrier");
+  const { sendVerdict } = await import("@/lib/guest-ai/crossed-reply.server");
   const { UNKNOWN_STATE_REASON } = await import("@/lib/guide-send-barrier.server");
   /** `ownRowId`: a linha da própria resposta em envio não conta como outra resposta. */
   const checkBarrier = async (ownRowId: string | null = null) => {
@@ -1193,13 +1194,14 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       const { resolvePause } = await import("@/lib/chat/pause");
       return resolvePause(admin, p.convId, row as never);
     });
-    return evaluateSendBarrier({
+    const input = {
       triggerId: guestRow.id ?? "",
       triggerCreatedAt: guestRow.created_at,
       ...state,
       rowsAfter: state.rowsAfter && state.rowsAfter.filter((m) => m.id !== ownRowId),
       ownRepliesUntil: resume?.since ?? null,
-    });
+    };
+    return sendVerdict(admin, p.convId, input, ai?.aiRepliesSeen);
   };
   const barrier = await checkBarrier();
   if (barrier.abort && HUMAN_BARRIER_REASONS.has(barrier.reason)) {
