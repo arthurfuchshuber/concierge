@@ -145,7 +145,6 @@ export interface AttemptSettleInput {
   consumption: AttemptConsumption;
   usageSource?: "provider" | "estimated";
   usage?: CallUsage;
-  otherUnits?: Record<string, number>;
   errorCode?: string | null;
   httpStatus?: number | null;
   providerRequestId?: string | null;
@@ -218,7 +217,7 @@ export function settlePayload(i: AttemptSettleInput): Record<string, unknown> {
     output_tokens: measured ? int(i.usage!.outputTokens) : null,
     reasoning_tokens: measured ? int(i.usage!.reasoningTokens) : null,
     cached_input_tokens: measured ? int(i.usage!.cachedInputTokens) : null,
-    other_units: i.otherUnits ?? null,
+    other_units: null,
     error_code: i.errorCode ?? null,
     http_status: i.httpStatus ?? null,
     provider_request_id: i.providerRequestId ?? null,

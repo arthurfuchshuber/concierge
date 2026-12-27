@@ -6,7 +6,7 @@
  * têm autoridade EQUIVALENTE) e fontes apenas INFORMATIVAS (nunca decidem: avaliações, mensagens
  * da equipe sem registro formal, mensagens do hóspede, precedentes).
  *
- * Resolução (diretriz B2.4 §3.4): domínio → fontes → autoridade → vigência → substituição formal →
+ * Resolução (diretriz B2.4 §3.4): domínio → fontes → autoridade → vigência →
  * evidência. Sem evidência suficiente o conflito é PRESERVADO. Nada aqui escolhe a informação "mais
  * recente" ou "mais favorável": recência não é autoridade.
  *
@@ -108,11 +108,9 @@ export interface FactClaim {
   validUntil: string | null;
   /** `historical` = registro do passado (avaliação, mensagem antiga): nunca decide o estado atual. */
   temporal: "current" | "historical";
-  /** Substituído FORMALMENTE por outro registro (sourceRef), quando a fonte declara. */
-  supersededBy?: string | null;
 }
 
-export type ExclusionReason = "incomplete_provenance" | "other_property" | "historical" | "expired" | "superseded" | "non_authoritative";
+export type ExclusionReason = "incomplete_provenance" | "other_property" | "historical" | "expired" | "non_authoritative";
 export type UncertaintyReason = "no_source" | "only_non_authoritative_sources" | "equivalent_authority_disagree" | "all_authoritative_expired" | "domain_without_authority";
 
 export interface ResolvedFact {
@@ -151,7 +149,6 @@ export function resolveDomain(domain: FactDomain, propertyId: string, claims: re
   const expiredAuthoritative: FactClaim[] = [];
   const informative: FactClaim[] = [];
   const all = (claims ?? []).filter((c) => c && c.domain === domain);
-  const refs = new Set(all.map((c) => c.sourceRef));
   for (const c of all) {
     if (!isClass(c.source) || typeof c.sourceRef !== "string" || !c.sourceRef || !validValue(c.value) || (c.temporal !== "current" && c.temporal !== "historical")) {
       base.excluded.push({ sourceRef: typeof c.sourceRef === "string" ? c.sourceRef : "", reason: "incomplete_provenance" });
@@ -159,8 +156,6 @@ export function resolveDomain(domain: FactDomain, propertyId: string, claims: re
     }
     if (c.propertyId !== propertyId) { base.excluded.push({ sourceRef: c.sourceRef, reason: "other_property" }); continue; }
     if (c.temporal === "historical") { base.excluded.push({ sourceRef: c.sourceRef, reason: "historical" }); continue; }
-    // Substituição só vale se o registro substituto estiver presente (formalmente identificado).
-    if (c.supersededBy && refs.has(c.supersededBy)) { base.excluded.push({ sourceRef: c.sourceRef, reason: "superseded" }); continue; }
     const tier = tierOf(c.source);
     if (tier < 0) { informative.push(c); base.excluded.push({ sourceRef: c.sourceRef, reason: "non_authoritative" }); continue; }
     if (c.validUntil !== null) {

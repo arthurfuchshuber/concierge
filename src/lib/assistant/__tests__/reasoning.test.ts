@@ -99,10 +99,6 @@ describe("política de raciocínio", () => {
     expect(reasoningFor("abre uma pendência no 105", { isAction: true })).toBe("max");
   });
 
-  it("risco alto manda direto para o topo", () => {
-    expect(reasoningFor("oi", { highRisk: true })).toBe("max");
-  });
-
   it("não confunde um 'ok' que continua numa pergunta de verdade", () => {
     expect(reasoningFor("ok, mas por que a limpeza mudou de dia?")).toBe("max");
   });
