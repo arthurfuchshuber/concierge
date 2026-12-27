@@ -104,7 +104,7 @@ export function decidedFact(i: DecisionReplyInput): string {
       : "Pedido: troca de hóspede. Decisão da equipe: não. O que vale: a reserva continua com o titular original.";
   if (i.kind === "cancellation_exception")
     return i.intent === "approve"
-      ? "A equipe AUTORIZOU uma exceção ao cancelamento; diga que a equipe vai tratar o pedido pela plataforma, sem citar valor nem prazo."
+      ? "A equipe AUTORIZOU uma exceção ao cancelamento; diga que vamos tratar o pedido pela plataforma, sem citar valor nem prazo."
       : "Pedido: exceção no cancelamento. Decisão da equipe: não. O que vale: a política da reserva na plataforma.";
   if (i.kind === "commercial_exception")
     return i.intent === "approve"
@@ -245,9 +245,10 @@ export function buildWaitingReplyPrompt(i: WaitingReplyInput): LlmMessage[] {
     {
       role: "system",
       content: [
-        `Você é o concierge do imóvel "${i.propertyName}". O hóspede fez um pedido, a equipe ainda não respondeu, e você volta a ele por iniciativa própria, em UMA mensagem.`,
+        `Você é o concierge do imóvel "${i.propertyName}". O hóspede fez um pedido, a verificação interna ainda não terminou, e você volta a ele por iniciativa própria, em UMA mensagem.`,
         "Objetivo: ele saber que não foi esquecido, que ainda não há confirmação e com o que pode contar até lá.",
         "Use só os fatos abaixo: nada de prazo, valor, alternativa ou promessa de que o pedido será aceito.",
+        "Fale em primeira pessoa, como quem cuida do assunto: no máximo, que ainda está verificando internamente e retorna quando possível, sem citar a equipe.",
         languageLine(i.voice),
         "Escreva com naturalidade e gentileza, em até 45 palavras, sem Markdown nem links.",
         "Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada. Responda só com o texto da mensagem.",
@@ -258,8 +259,8 @@ export function buildWaitingReplyPrompt(i: WaitingReplyInput): LlmMessage[] {
       content: [
         `Nome do hóspede: ${(i.guestName ?? "").trim() || "(não informado)"}`,
         `Mensagem do hóspede: """${i.guestMessage.slice(0, 600)}"""`,
-        ...(i.ask ? [`O que foi perguntado à equipe: "${i.ask}"`] : []),
-        `Fato: a equipe ainda não confirmou; você avisa assim que ela responder.${official ? ` ${official}` : ""}`,
+        ...(i.ask ? [`O que está sendo verificado: "${i.ask}"`] : []),
+        `Fato: ainda não há confirmação; você retorna quando possível.${official ? ` ${official}` : ""}`,
       ].join("\n"),
     },
   ];
@@ -272,7 +273,7 @@ const timesIn = (t: string): string[] => [...t.matchAll(/\b(\d{1,2})(?:\s?h\s?(\
 export async function generateWaitingReply(i: WaitingReplyInput, deps: DecisionReplyDeps = {}): Promise<{ text: string; source: "model" | "fallback" }> {
   const first = (i.guestName ?? "").trim().split(/\s+/)[0];
   const until = i.subject && i.officialTime ? ` Até lá, ${i.subject === "entry_time" ? "a entrada" : "a saída"} segue combinada para as ${formatHour(i.officialTime)}.` : "";
-  const fallback = { text: `${first ? `Oi, ${first}!` : "Oi!"} Sobre o seu pedido, ainda não tenho a confirmação da equipe, e te aviso assim que ela responder.${until}`, source: "fallback" as const };
+  const fallback = { text: `${first ? `Oi, ${first}!` : "Oi!"} Sobre o seu pedido, ainda estou verificando internamente e retorno quando possível.${until}`, source: "fallback" as const };
   const forbidden = i.forbiddenValues.filter((v) => v.trim().length >= 3);
   try {
     const messages = buildWaitingReplyPrompt(i);

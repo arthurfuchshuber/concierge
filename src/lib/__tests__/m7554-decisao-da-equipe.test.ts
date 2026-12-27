@@ -756,7 +756,7 @@ describe("o texto do retorno e o roteiro", () => {
     for (const bad of ["Código 4471", "veja https://x.y", "Provavelmente às 13h30", "Libero 13:30", ""]) {
       const r = await generateWaitingReply(input, llm(bad));
       expect(r.source, bad).toBe("fallback");
-      expect(r.text).toMatch(/ainda não tenho a confirmação.*15h/);
+      expect(r.text).toMatch(/ainda estou verificando internamente e retorno quando possível.*15h/);
     }
     expect(JSON.stringify(buildWaitingReplyPrompt(input))).not.toContain("4471");
   });

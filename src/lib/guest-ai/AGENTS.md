@@ -1123,3 +1123,12 @@ Testes: `__tests__/m7543-montagem-real.test.ts` e `__tests__/mensagem-inteira-da
 - Nessa releitura o pedido à equipe fica, mesmo numa dúvida só de informação. Insistiu, calou ou não levou o pedido ⇒ o de sempre: descarte e equipe com urgência alta. D9, marcador, grant e troca do valor não mudaram.
 - Acertou de primeira sem declarar o retorno: `asksForMissingCredential` mantém o pedido, só por fatos (liberado, lista completa, nada entregue, apoio em `ctx:liberacao_credenciais`), salvo se `requestedAreRegistered` prova que a credencial existe. Fora disso vale a regra de 02/12: dúvida de informação não aciona a equipe.
 - LIMITES: sem apoio declarado na liberação e sem `information_followup`, o pedido ainda pode ser descartado; marcador sem dizer o que entrega, havendo algo cadastrado, segue como antes.
+
+## Responder só ao que foi pedido e fala dos bastidores (M7.5.96 e M7.5.98, 27/12/2026 — `system.2026-12-27.9`)
+Teste: `__tests__/m7596-so-o-que-pediu.test.ts`.
+- Caso real: o hóspede pediu para antecipar a entrada para uma noite ocupada; a IA negou, falou do prazo de cancelamento, que ele não trouxe, e convidou a pedir formalmente a mesma mudança. O próprio roteiro mandava dizer as três coisas.
+- O princípio (`PRINCIPLES`, "Só o que foi pedido"): regra e fato servem para chegar à resposta, não são lista do que dizer; para um não, basta o motivo que o resolve. Em recomendações, cabe ser proativa. Fica só no roteiro do hóspede: o Assistente do painel tem regra própria do titular de visão ampla (princípio 20).
+- Pilar 4.5: o caminho no aplicativo só quando o pedido ainda pode ser atendido. O cálculo do prazo, `formalChangeRequests` e o aviso à equipe não mudaram.
+- M7.5.98, bastidores na fala: a IA assume em primeira pessoa e, no máximo, diz que verifica internamente e retorna quando possível (em problema, o quanto antes). `INSIDE` (`commitment-text.ts`), um termo e não uma lista, dá a "vou verificar internamente" o mesmo tratamento de "vou verificar com a equipe": exige `handoff.needed`, e na chegada tardia com acesso autônomo segue proibido. O retorno quando a equipe demora (`generateWaitingReply`) fala do mesmo jeito.
+- Quem pergunta se fala com uma IA ou se há alguém por trás recebe a verdade (persona, `transparent_ai_identity`).
+- LIMITE: é orientação ao modelo, sem trava no código; a prova é a leitura das conversas (rotina de 48 h).
