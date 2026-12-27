@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { deliveryHoldMs, firstUnansweredAtMs, REPLY_MAX_HOLD_MS } from "@/lib/channex-messages.server";
 import { loadTeamPresence } from "@/lib/guest-ai-incidents/store.server";
 import { PERSONA } from "@/lib/assistant/persona";
-import { accessUnnamed, credentialNotRegistered, applyCredentials, credentialEntries } from "../credential-delivery";
+import { accessUnnamed, credentialNotRegistered, requestedAreRegistered, applyCredentials, credentialEntries } from "../credential-delivery";
 import { recordEntryAccessEvent } from "../entry-access-events.server";
 import { onlyConductBlocked } from "../validation/commitment-text";
 import { sanitizeArrivalInstruction } from "../data/arrival-instruction-sanitize";
@@ -98,6 +98,11 @@ describe("mais de uma credencial liberada: a IA diz o que cada uma abre", () => 
       [`A senha do Wi-Fi é ${M}.`, undefined],
     ] as const)
       expect(credentialNotRegistered(t, l), t).toBe(false);
+  });
+  it("M7.5.95: só há prova de cadastro quando tudo o que o pedido nomeia existe", () => {
+    for (const q of ["Qual a senha do Wi-Fi?", "Qual o código da porta?", "Qual o código do alarme?"]) expect(requestedAreRegistered(q, L), q).toBe(true);
+    for (const q of ["Qual o código do portão?", "Qual a senha do Wi-Fi e do portão?", "Pode confirmar o dado?"]) expect(requestedAreRegistered(q, L), q).toBe(false);
+    expect(requestedAreRegistered("Qual a senha do Wi-Fi?", { access: ["porta"], others: [] })).toBe(false);
   });
   it("é condução: pede uma releitura e nunca recusa; a nota manda manter a entrega", () => {
     expect(onlyConductBlocked(["text_credential_unnamed"])).toBe(true);

@@ -472,6 +472,23 @@ describe("o que entrou em 27/12", () => {
       expect(a.r).toMatchObject({ reply: expect.stringContaining("passo por aqui"), handoff: true, handoffReason: expect.stringContaining("senha do Wi-Fi") });
     });
 
+    it("acerta de primeira sem declarar o retorno ⇒ o pedido chega à equipe do mesmo jeito", async () => {
+      const a = await attend(ask(PORTA), { ...(conducts as Row), groundedOn: ["ctx:liberacao_credenciais", "ctx:checkout_oficial"] });
+      expect(a.turn).toHaveLength(1);
+      expect(a.r).toMatchObject({ reply: expect.stringContaining("passo por aqui"), handoff: true, handoffReason: expect.stringContaining("senha do Wi-Fi") });
+    });
+
+    it("sem apoio na liberação, com a credencial cadastrada ou antes da liberação ⇒ a dúvida de informação não vai à equipe, como sempre", async () => {
+      const info = (question: string, groundedOn: string[]) => says({ handoff: { needed: true, question, urgency: "normal" }, groundedOn });
+      const both = ["ctx:liberacao_credenciais", "ctx:checkout_oficial"];
+      for (const [t, d] of [
+        [ask(PORTA), info("Qual é a voltagem da tomada?", ["ctx:checkout_oficial"])],
+        [ask({ ...PORTA, wifi_password: "girassol55" }), info("Qual é a senha do Wi-Fi?", both)],
+        [ask({}, "2026-12-31"), info("Qual é a senha do Wi-Fi?", both)],
+      ] as const)
+        expect((await attend(t, d)).r).toMatchObject({ reply: "O check-out é até as 11h.", handoff: false });
+    });
+
     it("a IA insiste, só cala ou não leva o pedido ⇒ nada inventado sai e a equipe é chamada com urgência alta, como sempre", async () => {
       for (const second of [delivers, v6({ strategy: "silence", shouldReply: false, reply: "", groundedOn: [] }), says()]) {
         const a = await attend(ask(), [delivers, second]);

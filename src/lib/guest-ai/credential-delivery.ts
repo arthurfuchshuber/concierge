@@ -123,6 +123,18 @@ export function credentialNotRegistered(
   if (!want.scope) return false;
   return credentialEntries(registered, { reply: text }).length === 0;
 }
+/**
+ * M7.5.95: o pedido à equipe é por credenciais que o cadastro lido neste turno COMPROVADAMENTE tem? Mesma leitura da
+ * entrega. Pedido que não nomeia nada, ou em que falta alguma das nomeadas ⇒ sem prova.
+ */
+export function requestedAreRegistered(question: string, labels: { access: readonly string[]; others: readonly string[] }): boolean {
+  const all = [...labels.access, ...labels.others];
+  const want = requestOf(question, "", all);
+  if (!want.scope) return false;
+  if (want.wifi && !labels.others.includes("Wi-Fi")) return false;
+  return !want.access || placesIn(want.scope).every((w) => labels.access.some((l) => citesLabel(l, w) || wordsOf(l).includes(w)));
+}
+
 /** Marca de "existe no cadastro": nunca é valor e nunca sai daqui. */
 const REGISTERED = "cadastrada";
 
