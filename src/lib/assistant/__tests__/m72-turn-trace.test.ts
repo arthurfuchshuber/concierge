@@ -143,6 +143,9 @@ describe("7.2.1-A/B: turno medido do começo ao fim", () => {
     const a = rows.find((r) => r["role"] === "assistant")!;
     const turn = (a["meta"] as Row)["turn"] as Row;
     expect(turn).toMatchObject({ state: "completed", effort: "max", model: "m" });
+    // M8: a versão da IA vai no rastro da resposta
+    const version = { code: expect.stringMatching(/^[0-9a-f]{12}$/), build: "dev" };
+    expect(turn["version"]).toMatchObject(version);
     expect(turn["modelCalls"]).toHaveLength(2);
     expect(turn["tools"]).toEqual([
       expect.objectContaining({ name: "consultar_danos_portfolio", timedOut: false, codigo: null }),
@@ -150,6 +153,27 @@ describe("7.2.1-A/B: turno medido do começo ao fim", () => {
     expect(typeof turn["knowledgeMs"]).toBe("number");
     // sem conteúdo da conversa no rastro
     expect(JSON.stringify(turn)).not.toContain("pendências");
+  });
+
+  it("M8: sem conseguir calcular a versão, a resposta sai igual, só sem a marca", async () => {
+    vi.doMock("@/lib/assistant/version-mark.server", () => ({
+      assistantVersion: async () => Promise.reject(new Error("x")),
+    }));
+    runAgent.mockResolvedValue({
+      text: "Pronto.",
+      toolCalls: [],
+      usage: { inputTokens: 1, outputTokens: 1, costUsd: 0 },
+      model: "m",
+      steps: 1,
+    });
+    const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+    const { db, inserts } = fakeDb();
+    await runAssistantTurn({ supabase: db, userId: "u", data: { message: "oi", threadId: "th-1" } as never });
+    vi.doUnmock("@/lib/assistant/version-mark.server");
+    const a = msgRows(inserts).find((r) => r["role"] === "assistant")!;
+    expect(a["content"]).toBe("Pronto.");
+    expect((a["meta"] as Row)["turn"]).toMatchObject({ state: "completed" });
+    expect((a["meta"] as Row)["turn"]).not.toHaveProperty("version");
   });
 
   it("F6: o turno entrega ao modelo a releitura da conversa e o aviso do que ele não está vendo", async () => {

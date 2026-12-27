@@ -1201,6 +1201,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     // M7.5.7.2 A3: pedido formal barrado por humano também deixa rastro (antes do retorno; nunca lança)
     await records.recordFormalChange(admin, origin, ai, { barred: true, plan: null, push: { kind: "not_attempted" } });
     await abortLot();
+    await records.recordReplyNotSent(admin, origin, ai, records.barredReason(barrier.reason));
     return "done";
   }
   const unknownState = barrier.abort && barrier.reason === "unknown_state";
@@ -1217,6 +1218,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
   }
   if (barrier.abort) {
     await abortLot();
+    await records.recordReplyNotSent(admin, origin, ai, records.barredReason(barrier.reason));
     return "done"; // hóspede escreveu de novo, outro turno já respondeu ou estado incerto: não entrega
   }
   const finalReply = (ai?.reply ?? "").trim();
@@ -1247,6 +1249,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       if (verdict === "silence") {
         console.log("[channex-messages] nota do pedido de reserva: reserva confirmada durante o turno, sem resposta", p.convId);
         await abortLot();
+        await records.recordReplyNotSent(admin, origin, ai, "booking_confirmed");
         return "done";
       }
     }
@@ -1263,6 +1266,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       await abortLot();
       // Sem saber quem atende, a IA não fala; a equipe assume a pergunta (uma vez só por turno).
       if (last.reason === "unknown_state") await askTeam();
+      await records.recordReplyNotSent(admin, origin, ai, records.barredReason(last.reason));
       return "done";
     }
     // M7.5.18 PR 2: PONTO SEM RETORNO. A intenção de envio nasce na outbox na MESMA transação em que a tentativa vira
@@ -1272,10 +1276,12 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       outboxId = await lotMod.lotCalls.toSending(admin, lot.attemptId, lot.epoch, finalReply);
       if (!outboxId) {
         console.log("[adaptive-wait] envio cancelado: mensagem nova no lote ou lease vencido", p.convId);
+        await records.recordReplyNotSent(admin, origin, ai, "lot_superseded");
         return "fenced";
       }
     }
-    let lostState = false;
+    /** Por que o reenvio foi abandonado, se foi. */
+    let changed: Parameters<typeof records.barredReason>[0] | null = null;
     // Conta do "Assina como" primeiro (envio direto); se ela não puder enviar, a resposta sai pela conta do anúncio
     // — o hóspede nunca fica sem resposta (decisão do titular, 26/11/2026).
     const delivered = await deliverToAirbnbThread(admin, {
@@ -1290,7 +1296,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
               until: opts.sendUntil,
               allowed: async (ownRowId: string | null) => {
                 const now = await checkBarrier(ownRowId);
-                lostState = now.abort && now.reason === "unknown_state";
+                changed = now.abort ? now.reason : null;
                 return !now.abort;
               },
             },
@@ -1299,7 +1305,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     });
     if (delivered.failure === "superseded") {
       console.log("[channex-messages] resposta da IA abandonada durante o envio: a conversa mudou", p.convId);
-      if (lostState) await askTeam();
+      if (changed === "unknown_state") await askTeam();
     }
     // M7.1-CREDS-04 (etapa B): só o envio confirmado conta como entrega
     if (delivered.ok) await records.recordDeliveredCredentials(admin, origin, ai);
@@ -1313,6 +1319,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       else if (outcome === "ambiguous") console.warn("[adaptive-wait] envio ambíguo: lote segue aberto até a reconciliação", p.convId);
       else console.error("[adaptive-wait] resolução da outbox NÃO confirmada; recuperação na próxima mensagem da conversa (sem reenvio)", resolved, p.convId);
     }
+    if (!delivered.ok) await records.recordReplyNotSent(admin, origin, ai, delivered.failure === "superseded" && changed ? records.barredReason(changed) : records.undeliveredReason(delivered.failure));
   }
   return "done";
 }

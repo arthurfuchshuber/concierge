@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T01:57:15.254Z";
+export const GENERATED_AT = "2026-12-27T02:09:28.229Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7989,6 +7989,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "251c30337b63db0084c9a11f6bfba891"
   },
   {
+    "doc_key": "rule:recordReplyNotSent",
+    "kind": "rule",
+    "title": "Regra — recordReplyNotSent",
+    "content": "M8 (27/12/2026): a IA escreveu e a resposta não saiu. Um registro por turno, com o motivo e a versão, sem texto.\nTurno sem resposta escrita (silêncio, encaminhamento puro) não é registrado: o desfecho dele já está no turno.\nVale o que se sabia na hora: `unconfirmed` pode ser confirmada depois pelo aviso da plataforma. Nunca lança.",
+    "source_path": "src/lib/guest-turn-records.server.ts",
+    "audience": [],
+    "content_hash": "fbe4e55b28356ef6fea688317167c01e"
+  },
+  {
     "doc_key": "rule:records",
     "kind": "rule",
     "title": "Regra — records",
@@ -11085,7 +11094,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28ba8945e3d5e51d0ebac3fe3ff8b0f2"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:23140",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:23316",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "ESFORÇO NA MEDIDA DA PERGUNTA (20/09/2026).\n\nAqui estava fixo `isAction: true`, o que forçava o topo do raciocínio em\nTODA mensagem do painel — inclusive \"como faço para anexar um vídeo?\",\nque levou 90 segundos. Agora quem decide é o que a mensagem escreve: pedido\nde ação, dinheiro, hóspede ou julgamento continuam no máximo; pergunta\ninformativa roda em \"alto\", que responde igual e chega bem antes.",
@@ -11094,7 +11103,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4c14a0e1909f95f0f2737cbd08d9a670"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:28027",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:28203",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "M7.2 · 7.2.2 + 7.2.4 (parecer do GPT, 15/12/2026): a 1ª chamada no esforço da pergunta, as leituras em\nmedium, síntese final no esforço original só na pergunta de categoria máxima que usou ferramentas; ação\nfica no esforço original. Prazo de 90 s por chamada dentro do orçamento de 150 s do turno; sem tempo, a\nresposta é parcial e honesta (nunca encaminhamento humano).",
@@ -11103,7 +11112,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2a506ac18ca72e0d466b10e2cb2d25f3"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:8006",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:8182",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "PERGUNTA GRAVADA NA CHEGADA (14/12/2026, caso \"minimizei o app e ela esqueceu a pergunta\").\n\nAntes a pergunta só era gravada no fim (`finishTurn`), junto com a resposta: se a conexão caísse no meio,\na pergunta sumia. Agora ela entra no histórico ANTES de qualquer chamada a modelo ou busca vetorial; o fim do\nturno grava só a resposta. Se a gravação falhar, o turno segue e o fim grava o par como antes (nunca duplica).",
@@ -11112,7 +11121,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77d4cf2c30ea6b524606f4296ffd1194"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:8911",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:9087",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "RETOMADA DE TURNO INTERROMPIDO (14/12/2026). A pergunta já está gravada: não grava de novo. Confere que ela\né DESTA pessoa e DESTA conversa (o RLS também filtra), responde ao texto GRAVADO (não ao que a tela mandou) e,\nse a resposta já existe (o turno anterior terminou depois que a tela desistiu de esperar), devolve a mesma\nresposta em vez de rodar e cobrar o turno outra vez.",
@@ -11400,13 +11409,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f611803f429ef42a5169956aece3a084"
   },
   {
-    "doc_key": "rule:src/lib/assistant/turn-trace.ts:4131",
+    "doc_key": "rule:src/lib/assistant/turn-trace.ts:4326",
     "kind": "rule",
     "title": "Regra em turn-trace.ts",
     "content": "Tokens que o provedor informou, nunca estimados. `complete: false` = alguma chamada não informou (falhou no\nmeio, por exemplo): a soma é um piso, e o rastro guarda quantas chamadas ficaram sem dado.",
     "source_path": "src/lib/assistant/turn-trace.ts",
     "audience": [],
     "content_hash": "ca0e48b41851896d3526a94be4ad147d"
+  },
+  {
+    "doc_key": "rule:src/lib/assistant/version-mark.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em version-mark.server.ts",
+    "content": "M8 (27/12/2026): VERSÃO da IA do painel em cada resposta, com a mesma lógica da IA do hóspede\n(`guest-ai/turn/version-mark.ts`). Vai dentro do rastro que a resposta já guarda (`meta.turn.version`), com o que o\ncódigo significa. Entram o texto fixo do roteiro, as ferramentas, o modelo principal e as chaves em vigor. O que\ndepende da pessoa ou da pergunta não entra: a versão é a mesma para todos.",
+    "source_path": "src/lib/assistant/version-mark.server.ts",
+    "audience": [],
+    "content_hash": "4291bbede196981859e9bd26193196ca"
   },
   {
     "doc_key": "rule:src/lib/atendimento-ai.server.ts:0",
@@ -14298,7 +14316,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c473755d248920dcec9888aba2b529fd"
   },
   {
-    "doc_key": "rule:src/lib/guide-turn.server.ts:12373",
+    "doc_key": "rule:src/lib/guide-turn.server.ts:12893",
     "kind": "rule",
     "title": "Regra em guide-turn.server.ts",
     "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",

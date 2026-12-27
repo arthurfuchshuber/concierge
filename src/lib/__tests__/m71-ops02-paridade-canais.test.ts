@@ -33,6 +33,11 @@ const h = vi.hoisted(() => ({
   notified: [] as string[],
   pushes: [] as Array<Record<string, unknown>>,
   since: null as string | null,
+  /** M8: registros de resposta escrita que não saiu. */
+  notSent: [] as Array<Record<string, unknown>>,
+  failEvents: false,
+  /** O que acontece entre a primeira tentativa de envio e a segunda (só Airbnb). */
+  beforeRetry: null as null | (() => void),
 }));
 const record = vi.hoisted(
   () => (name: string) => async (_db: unknown, p: Record<string, unknown>) => {
@@ -97,7 +102,16 @@ vi.mock("@/lib/guest-push.server", () => ({
   sendPushToGuest: async () => void h.log.push("push ao hóspede"),
 }));
 vi.mock("@/lib/airbnb-direct-sender.server", () => ({
-  sendAsPreferredSenderDetailed: async () => {
+  sendAsPreferredSenderDetailed: async (
+    _t: string,
+    _x: string,
+    _c: unknown,
+    trace: { mayRetry: () => Promise<unknown> },
+  ) => {
+    if (h.beforeRetry) {
+      h.beforeRetry();
+      return { outcome: await trace.mayRetry() };
+    }
     if (h.failSend) throw new Error("rede");
     return { outcome: "sent", messageId: "ext-1" };
   },
@@ -199,6 +213,10 @@ function table(name: string) {
   );
   q.update = (p: Row) => ((patch = p), q);
   q.insert = (r: Row) => {
+    if (r.event_type === "guest_ai.reply_not_sent") {
+      if (h.failEvents) throw new Error("auditoria fora");
+      h.notSent.push(r);
+    }
     inserted = {
       id: `m${messages.length}`,
       created_at: at(messages.length),
@@ -316,7 +334,7 @@ const guide: Channel = async (o = {}) => {
   return { ...outcome(), screen: { reply, handoff, ...(humanMode ? { humanMode } : {}) } };
 };
 
-beforeEach(() => {
+const reset = () => {
   __resetPublicRateForTests();
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "log").mockImplementation(() => {});
@@ -355,8 +373,12 @@ beforeEach(() => {
     notified: [],
     pushes: [],
     since: null,
+    notSent: [],
+    failEvents: false,
+    beforeRetry: null,
   });
-});
+};
+beforeEach(reset);
 
 /* ─────────── a matriz ─────────── */
 
@@ -689,6 +711,83 @@ describe("matriz de paridade: fechamento do turno no Airbnb e no guia", () => {
         JSON.stringify(s.airbnb) === JSON.stringify({ log: s.guia.log, status: s.guia.status });
       expect([s.name, same]).toEqual([s.name, !s.differs]);
     }
+  });
+});
+
+/* M8: em toda a matriz, só estes cenários registram resposta escrita que não saiu, sempre um registro por turno. */
+const NOT_SENT: Record<string, { airbnb?: string; guia?: string }> = {
+  "6.": { airbnb: "team", guia: "team" },
+  "7.": { airbnb: "team", guia: "team" },
+  "8.": { airbnb: "team" }, // R1: o guia responde
+  "9.": { airbnb: "team" },
+  "9b.": { airbnb: "team" }, // R3
+  "10a.": { airbnb: "newer_guest_message", guia: "newer_guest_message" },
+  "10b.": { airbnb: "newer_guest_message", guia: "newer_guest_message" },
+  "11a.": { airbnb: "already_answered", guia: "already_answered" },
+  "11b.": { airbnb: "already_answered", guia: "already_answered" },
+  "12.": { airbnb: "unknown_state", guia: "unknown_state" },
+  "13a.": { airbnb: "unknown_state", guia: "unknown_state" },
+  "13b.": { airbnb: "unknown_state", guia: "unknown_state" },
+  "14a.": { airbnb: "team", guia: "team" },
+  "14b.": { airbnb: "newer_guest_message", guia: "newer_guest_message" },
+  "14c.": { airbnb: "team", guia: "team" },
+  "14d.": { airbnb: "newer_guest_message", guia: "newer_guest_message" },
+  "15.": { airbnb: "failed", guia: "failed" },
+  "15b.": { airbnb: "failed", guia: "failed" },
+  "18.": { airbnb: "team", guia: "team" },
+};
+describe("M8: motivo de a resposta escrita não ter saído", () => {
+  it.each(matrix.map((s) => [s.name, s] as const))("%s", async (name, s) => {
+    const expected = NOT_SENT[name.split(" ")[0]!] ?? {};
+    for (const [canal, run, channel] of [
+      ["airbnb", airbnb, "airbnb"],
+      ["guia", guide, "guide_chat"],
+    ] as const) {
+      reset();
+      s.given();
+      await run();
+      const reason = expected[canal];
+      expect({ canal, rows: h.notSent.map((r) => (r.metadata as Row).reason) }).toEqual({
+        canal,
+        rows: reason ? [reason] : [],
+      });
+      if (!reason) continue;
+      expect(h.notSent[0]).toMatchObject({
+        channel,
+        tenant_id: "o1",
+        property_id: "p1",
+        conversation_id: "c1",
+        entity_type: "property_chat_message",
+        entity_id: "m0",
+        metadata: {
+          version: expect.stringMatching(/^[0-9a-f]{12}$/),
+          build: "dev",
+          contract_version: 1,
+        },
+      });
+      // nem o texto da resposta, nem o da pergunta, nem o nome
+      expect(JSON.stringify(h.notSent[0])).not.toMatch(/Oi!|Pergunta|Hóspede|Chuveiro/);
+    }
+  });
+  it.each([
+    ["a equipe fala", "team", teamWrites],
+    ["o hóspede escreve", "newer_guest_message", guestWrites],
+    [
+      "o estado fica ilegível",
+      "unknown_state",
+      (): void => void (h.failBarrierRead = h.barrierReads + 1),
+    ],
+  ] as const)(
+    "Airbnb, entre duas tentativas de envio: %s",
+    async (_name, reason, change): Promise<void> => {
+      Object.assign(h, { ai: REPLY, beforeRetry: change });
+      expect((await airbnb()).log).toEqual(reason === "unknown_state" ? QUEUE_UNKNOWN : []);
+      expect(h.notSent.map((r) => (r.metadata as Row).reason)).toEqual([reason]);
+    },
+  );
+  it("o registro falha: o turno termina igual", async () => {
+    Object.assign(h, { ai: HANDOFF, onAlert: teamWrites, failEvents: true });
+    expect(await airbnb()).toEqual({ log: QUEUE, status: "needs_human" });
   });
 });
 
