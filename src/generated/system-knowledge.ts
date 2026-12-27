@@ -5217,6 +5217,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5b5da7c3d8941186dcff2c60748af76e"
   },
   {
+    "doc_key": "rule:livePlansWithPrimary",
+    "kind": "rule",
+    "title": "Regra — livePlansWithPrimary",
+    "content": "Anúncios ligados à conta AGORA (nunca da cópia de até 10 min). Os dois gêmeos vivem na mesma conta: sem o principal\nnela, a conta está errada ou velha, e nada pode ser criado nem alterado.",
+    "source_path": "src/lib/channex-twins.server.ts",
+    "audience": [],
+    "content_hash": "a7f95edbf5d509276a3f7454be6384ec"
+  },
+  {
     "doc_key": "rule:LlmRole",
     "kind": "rule",
     "title": "Regra — LlmRole",
@@ -7492,6 +7501,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-listing.server.ts",
     "audience": [],
     "content_hash": "ad59968fddb73dcdb7e46d0ca92e38c1"
+  },
+  {
+    "doc_key": "rule:PUBLISH_PENDING",
+    "kind": "rule",
+    "title": "Regra — PUBLISH_PENDING",
+    "content": "Marca gravada ANTES de recriar o vínculo: só quem foi religado aqui precisa ser publicado. Sem ela, retomar um par\nque já estava na unidade certa publicaria no Airbnb um anúncio que o anfitrião deixou oculto.",
+    "source_path": "src/lib/channex-twins.server.ts",
+    "audience": [],
+    "content_hash": "cd3daf748ae283abfcbda1bc19e49919"
   },
   {
     "doc_key": "rule:PULSE_TIMEOUT_MS",
