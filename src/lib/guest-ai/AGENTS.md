@@ -973,6 +973,7 @@ Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/invent
 - Citação neutra passa quando a unidade é do cadastro (número do próprio apartamento, inclusive "202, Bloco 1"), está numa linha do Dossiê do imóvel que foi ao prompt, ou é unidade real da conta. Duas unidades reais com o mesmo número: citar pode, oferecer não.
 - Nome próprio que a leitura achou que é acomodação ("reservar o <passeio>") é SUSPEITA: a IA relê uma vez (`UnitCheckResult.suspects`) e DECLARA o que cada nome é (`nameClaims`, `validation/name-claims.ts`, só na nova tentativa que segue a acusação). `other` mantém o nome; `lodging`, sem declaração ou malformada seguem recusados, porque o nome acusado é justamente o que nenhuma fonte traz.
 - Seguem recusando sempre: oferta de hospedagem ou disponibilidade sem prova, alternativa declarada sem candidato, número de unidade que nenhuma fonte traz e link que não é o oficial.
+- M7.5.85 (27/12/2026): citação sem oferta se confere pelo NÚMERO, com qualquer nome ("apartamento 102" para o "Studio 102"): conversa, Dossiê do imóvel ou cadastro da conta, qualquer uma basta. Na conversa vale também o número sozinho, de três a cinco algarismos ou com letra; valor, data, hora, telefone, quantidade e parte de número maior não contam. Com valor, disponibilidade, acesso ou alternativa na resposta, vale a prova inteira. Fonte na conversa é só o que foi dito de fato (`saidInConversation`): mensagem que falhou ou sem envio confirmado da IA não prova. `citedByNumber` é só contagem.
 
 ## Baixa de saída: a palavra só levanta dúvida (M7.5.65, 26/12/2026)
 - A baixa de saída, a saída antes da data e a previsão de saída seguem o julgamento da IA. `ops/lexical.ts` nunca recusa sozinho: levanta a dúvida (`signalInDoubt`), e uma segunda leitura independente da IA (`reread`) resolve. Só a confirmação da MESMA saída (na previsão, com o mesmo horário), apoiada numa mesma mensagem do turno atual em que os dois trechos existam, libera.
@@ -1047,3 +1048,10 @@ Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
 - A resposta depois do toque da equipe, o retorno quando ela demora e a instrução escrita pela equipe usam `turn/channel-voice.ts`: idioma do país do imóvel no Airbnb e no guia, idioma do hóspede no WhatsApp, e a mesma `formatForChannel` do turno. A frase de idioma é uma só, lida também por `CHANNEL_RULES`. Antes, as três respondiam no idioma do hóspede em qualquer canal.
 - `short_by_default` (persona `.2026-12-27.1`): o tamanho é o que a pessoa precisa agora, sem número de frases (UX-6). Os 60 e 45 palavras das falas curtas ficam: acompanham o teto de saída do modelo.
 - PENDÊNCIA CONHECIDA: o texto de contingência dessas falas (IA fora do ar) sai só em português. Resolver antes do primeiro imóvel fora do Brasil ou de abrir o WhatsApp.
+
+## Problema que volta no imóvel (M7.5.83, 27/12/2026 — `system.2026-12-27.2`)
+Teste: `__tests__/m7583-problema-que-volta.test.ts`.
+- `ctx:operacao_interna` ganhou `ocorrencias_de_outras_estadias` (`guest-ai-incidents/property-history.server.ts`): até 5 do mesmo imóvel, em 60 dias, só as abertas depois da M7.5.74 (antes, o que a IA resolvia também era registrado).
+- O código não decide o que é "a mesma causa" nem conta repetição: a IA julga, e conta à equipe no encaminhamento que já existe. Ao hóspede, nada.
+- O resumo é texto livre sobre outra pessoa: só vai com a reserva dela lida e sem nome nem contato dela no texto. Sem essa prova, vão assunto, data e situação. `resolution_reason` nunca vai (traz fala do hóspede).
+- Falha de leitura é dita como falha; vazio não gera texto. Unidades vizinhas ficam fora (aprendizados já passam pela M7.5.51).

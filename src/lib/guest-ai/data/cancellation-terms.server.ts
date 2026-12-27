@@ -6,6 +6,7 @@
 import { assertIssued } from "@/lib/guest-ai/trust";
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { getGuestAiDb, type GuestAiDb } from "./client.server";
+import { loadPriorIncidents, type PriorIncidents } from "@/lib/guest-ai-incidents/property-history.server";
 import { sanitizePlatformFacts } from "@/lib/reservation-dynamic-facts";
 import { RESERVATION_CANCELLATION_COLUMNS, RESERVATION_CARD_COLUMNS, cols } from "./projections";
 
@@ -35,6 +36,8 @@ export interface CancellationTerms {
    */
   internalOps?: {
     recentRecords: Array<{ at: string; category: string; text: string }>;
+    /** Ocorrências de OUTRAS estadias (M7.5.83). Ausente = nenhuma; `unavailable` = não foi possível ler. */
+    priorIncidents?: PriorIncidents;
   } | null;
 }
 
@@ -81,7 +84,8 @@ export async function fetchCancellationTerms(turn: ValidatedTurn, deps?: { db?: 
   } catch {
     cards = [];
   }
-  let internalOps: CancellationTerms["internalOps"] = null;
+  const prior = loadPriorIncidents(db, turn, Date.now());
+  let recentRecords: NonNullable<CancellationTerms["internalOps"]>["recentRecords"] = [];
   try {
     const since = new Date(Date.now() - 15 * DAY_MS).toISOString();
     const { data: recs } = await db
@@ -93,13 +97,15 @@ export async function fetchCancellationTerms(turn: ValidatedTurn, deps?: { db?: 
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(5);
-    const recentRecords = ((recs ?? []) as Array<{ created_at: string; category: string; body: string | null }>)
+    recentRecords = ((recs ?? []) as Array<{ created_at: string; category: string; body: string | null }>)
       .filter((x) => typeof x.body === "string" && x.body.trim())
       .map((x) => ({ at: x.created_at, category: x.category, text: x.body!.replace(/\s+/g, " ").trim().slice(0, 200) }));
-    internalOps = recentRecords.length ? { recentRecords } : null;
   } catch {
-    internalOps = null;
+    recentRecords = [];
   }
+  const priorIncidents = await prior;
+  const hasPrior = priorIncidents.status === "unavailable" || priorIncidents.items.length > 0;
+  const internalOps: CancellationTerms["internalOps"] = recentRecords.length || hasPrior ? { recentRecords, ...(hasPrior ? { priorIncidents } : {}) } : null;
   const co = isoDate(r["checkout_date"]);
   const platform = sanitizePlatformFacts(r["platform_facts"]);
   const category = typeof r["cancellation_policy_category"] === "string" && r["cancellation_policy_category"].trim() ? r["cancellation_policy_category"].trim() : null;

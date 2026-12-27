@@ -129,7 +129,7 @@ export type ReservationJourney = {
   ownerPhoneCountry: string | null;
   /** Quantos registros (fotos, áudios, notas) a reserva acumulou. */
   recordsCount: number;
-  /** Valor final de pagamento (repasse ao anfitrião) — nulo quando a reserva só existe no iCal. */
+  /** Líquido total da reserva (anfitrião + coanfitrião); nulo quando a reserva só existe no iCal. */
   payoutAmount: number | null;
   payoutCurrency: string | null;
   /** Comissão da plataforma (bruto = repasse + comissão). */
@@ -159,7 +159,7 @@ type ReservationRow = {
   source?: string | null;
   status?: string | null;
   updated_at?: string | null;
-  amount?: number | null;
+  net_total?: number | null;
   currency?: string | null;
   ota_commission?: number | null;
 };
@@ -240,7 +240,7 @@ export const runGetReservationJourney = createServerOnlyFn(async (data: ReturnTy
       reservationId
         ? db
             .from("property_reservations")
-            .select("id, property_id, checkin_date, checkout_date, guest_hint, created_at, source, status, updated_at, amount, currency, ota_commission")
+            .select("id, property_id, checkin_date, checkout_date, guest_hint, created_at, source, status, updated_at, net_total, currency, ota_commission")
             .eq("id", reservationId)
             .maybeSingle()
         : Promise.resolve({ data: null }),
@@ -260,7 +260,7 @@ export const runGetReservationJourney = createServerOnlyFn(async (data: ReturnTy
       if (!reservation) {
         const { data: r } = await db
           .from("property_reservations")
-          .select("id, property_id, checkin_date, checkout_date, guest_hint, created_at, source, status, updated_at, amount, currency, ota_commission")
+          .select("id, property_id, checkin_date, checkout_date, guest_hint, created_at, source, status, updated_at, net_total, currency, ota_commission")
           .eq("property_id", propertyId)
           .eq("checkin_date", checkinDate)
           .limit(10);
@@ -284,24 +284,24 @@ export const runGetReservationJourney = createServerOnlyFn(async (data: ReturnTy
       }
     }
 
-    // VALOR FINAL DE PAGAMENTO (repasse ao anfitrião = `amount` da Channex).
+    // LÍQUIDO TOTAL da reserva: anfitrião + coanfitrião (titular, 27/12/2026). `amount` pode ser só a parte do anfitrião.
     // Se a linha aberta é a do iCal (que não traz valor), busca a gêmea da
     // Channex da mesma estadia — o status pode estar preso ao id do iCal.
     let payout = reservation;
-    if (reservation && !(Number(reservation.amount) > 0) && reservation.checkin_date) {
+    if (reservation && !(Number(reservation.net_total) > 0) && reservation.checkin_date) {
       const { data: twins } = await db
         .from("property_reservations")
-        .select("id, property_id, checkin_date, checkout_date, guest_hint, created_at, source, status, updated_at, amount, currency, ota_commission")
+        .select("id, property_id, checkin_date, checkout_date, guest_hint, created_at, source, status, updated_at, net_total, currency, ota_commission")
         .eq("property_id", reservation.property_id)
         .eq("checkin_date", reservation.checkin_date)
         .eq("source", "channex")
         .limit(5);
       const tw = ((twins ?? []) as ReservationRow[]).find(
-        (x) => (x.checkout_date ?? null) === (reservation!.checkout_date ?? null) && Number(x.amount) > 0,
+        (x) => (x.checkout_date ?? null) === (reservation!.checkout_date ?? null) && Number(x.net_total) > 0,
       );
       if (tw) payout = tw;
     }
-    const payoutAmount = payout && Number(payout.amount) > 0 ? Number(payout.amount) : null;
+    const payoutAmount = payout && Number(payout.net_total) > 0 ? Number(payout.net_total) : null;
 
     // ---- 2. Imóvel e proprietário ----
     const { data: prop } = await db

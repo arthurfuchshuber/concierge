@@ -48,6 +48,7 @@ import type { StayPhase } from "@/lib/guest-ai/types";
 import type { HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { checkRequestedEarlyCheckin, checkRequestedLateCheckout, unavailableStayAuthorizations, type StayAuthorization, type StayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
 import { TEXT_BLOCKS, asksToExtendStay, checkReplyAgainstDecision, suggestsStayExtension, type Suspicion, type TextCheck, type TextContext } from "./commitment-text";
+import { citesAmount } from "./monetary-output";
 import { canReconcileAvailabilityLabel } from "./reconcile";
 import { dateChangeShowsAvailability } from "@/lib/guest-ai/calendar-occupancy";
 import { checkUnitMentions, normalizeUnitName, UNIT_BLOCKS, type UnitCheckResult, type UnitCheckSummary } from "./unit-mentions";
@@ -309,7 +310,6 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
   const own = input.humanOwnership;
   // Etapa 2.1B — leitura das unidades no texto (pura), feita uma vez aqui: os bloqueios entram no passo 6d e, desde a
   // M7.1 F1, a prova de oferta do portfólio também alimenta as regras de alternativa (3) e de disponibilidade (B2.5).
-  const unitCheck = unitCheckEarly;
 
   // B2.5 — o TEXTO confrontado com a estrutura e com a evidência do sistema (fail-closed). A leitura é feita AQUI,
   // antes das regras, porque a condição 5 da reconciliação factual (Etapa 2.1A) precisa saber se há colisão com o
@@ -323,6 +323,18 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     calendarAvailability: auth.calendarAvailability,
     ...(portfolioClause ? { availabilityInClause: portfolioClause } : {}),
   });
+
+  // M7.5.85: numa citação sem oferta basta o número comprovado. Com valor, disponibilidade ou acesso na mesma resposta,
+  // vale a regra inteira, com o tipo e a prova de cada caso. Senha escrita à mão já foi recusada na conferência de forma.
+  const numberProves =
+    d.strategy !== "suggest_alternatives" &&
+    d.credentialIntent === "none" &&
+    !text.detectedKinds.some((k) => k === "availability" || k === "credential_release") &&
+    !citesAmount(d.reply);
+  const unitCheck =
+    unitCheckEarly?.blocks.includes("text_unit_unverified") && numberProves
+      ? checkUnitMentions(d.reply, input.units, { numberProves })
+      : unitCheckEarly;
 
   // 1) Compromissos: tipo declarado e autorizado pelo sistema.
   const kinds = commitmentKindsOf(d);
