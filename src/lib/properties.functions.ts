@@ -951,7 +951,7 @@ export const runUpsertProperty = createServerOnlyFn(async (data: ReturnType<type
       propertyData.brand_logo_url = null;
     }
 
-    let imageGuards: Array<{ col: string; op: "is" | "eq"; value: string | null }> = [];
+    let photoGuard: Pick<Parameters<typeof import("@/lib/images/editor-images.server").writeIfPhotosUnchanged>[0], "stored" | "fields" | "reread"> | null = null;
     if (!curation) {
       // H5.2 Onda 4: fotos do editor. A alça devolve a referência original (nunca URL temporária) e uma foto
       // alterada por outra pessoa depois da leitura recusa a gravação inteira, sem apagar nem sobrescrever.
@@ -961,7 +961,8 @@ export const runUpsertProperty = createServerOnlyFn(async (data: ReturnType<type
         const { createImageResolverPorts } = await import("@/lib/images/property-image-ports.server");
         const { reconcileEditorImages, EditorImageError } = await import("@/lib/images/editor-images.server");
         const ports = createImageResolverPorts(supabaseAdmin as never, { supabaseOrigin: new URL(process.env.SUPABASE_URL ?? "").origin });
-        const cur = await supabaseAdmin.from("properties").select("owner_id, hero_image_url, gallery_images, theme_images, checkin_media, gate_media, lock_media, brand_logo_url").eq("id", propertyId).maybeSingle();
+        const readPhotos = () => supabaseAdmin.from("properties").select("owner_id, updated_at, hero_image_url, gallery_images, theme_images, checkin_media, gate_media, lock_media, brand_logo_url").eq("id", propertyId).maybeSingle();
+        const cur = await readPhotos();
         if (cur.error || !cur.data) throw new Error("Não foi possível salvar as fotos. Recarregue a página e tente de novo.");
         let members: readonly string[] = [];
         try {
@@ -982,8 +983,15 @@ export const runUpsertProperty = createServerOnlyFn(async (data: ReturnType<type
             },
           );
           Object.assign(propertyData, fixed);
-          const { imageWriteGuards } = await import("@/lib/images/editor-images.server");
-          imageGuards = imageWriteGuards(cur.data as never, imageKeys.filter((k) => propertyData[k] !== undefined));
+          photoGuard = {
+            stored: cur.data,
+            fields: imageKeys.filter((k) => propertyData[k] !== undefined),
+            reread: async () => {
+              const again = await readPhotos();
+              if (again.error) throw new Error("Não foi possível salvar as fotos. Recarregue a página e tente de novo.");
+              return again.data;
+            },
+          };
         } catch (e) {
           if (e instanceof EditorImageError) throw new Error(e.message);
           throw e;
@@ -1090,22 +1098,33 @@ export const runUpsertProperty = createServerOnlyFn(async (data: ReturnType<type
       (await import("@/lib/credential-write-guard")).assertCredentialsWritable(
         (curation ? curationPropertyPatch({ marketplace_links: marketplaceLinks }) : propertyData) as Record<string, unknown>,
       ); // M7.1-CREDS-02
-      for (let tentativa = 0; tentativa < 3; tentativa += 1) {
-        if (tentativa > 0) await new Promise((r) => setTimeout(r, 400 * tentativa));
-        let q = writeClient
-          .from("properties")
-          .update(curation ? curationPropertyPatch({ marketplace_links: marketplaceLinks }) : propertyData)
-          .eq("id", propertyId);
-        // H5.2 Onda 4: gravação condicionada ao estado das fotos conferido (sem janela entre conferir e gravar).
-        for (const g of imageGuards) q = g.op === "is" ? q.is(g.col as never, null) : q.filter(g.col, "eq", g.value as string);
-        const res = await q.select("id").maybeSingle();
-        updated = (res.data as { id: string } | null) ?? null;
-        error = res.error as { code?: string } | null;
-        if (!error || error.code !== "57014") break;
+      const writeRow = async (ifUpdatedAt?: string): Promise<{ id: string } | null> => {
+        for (let tentativa = 0; tentativa < 3; tentativa += 1) {
+          if (tentativa > 0) await new Promise((r) => setTimeout(r, 400 * tentativa));
+          let q = writeClient
+            .from("properties")
+            .update(curation ? curationPropertyPatch({ marketplace_links: marketplaceLinks }) : propertyData)
+            .eq("id", propertyId);
+          // H5.2 Onda 4: gravação condicionada ao estado conferido (sem janela entre conferir e gravar).
+          if (ifUpdatedAt !== undefined) q = q.eq("updated_at", ifUpdatedAt);
+          const res = await q.select("id").maybeSingle();
+          error = res.error as { code?: string } | null;
+          if (!error) return (res.data as { id: string } | null) ?? null;
+          if (error.code !== "57014") break;
+        }
+        throw (await import("@/lib/db-errors.server")).safeDbError("properties", error!);
+      };
+      if (photoGuard) {
+        const { writeIfPhotosUnchanged } = await import("@/lib/images/editor-images.server");
+        const r = await writeIfPhotosUnchanged({ ...photoGuard, write: writeRow });
+        if (r.status === "conflict")
+          throw new Error("As fotos deste imóvel foram alteradas por outra pessoa. Recarregue a página e tente de novo.");
+        if (r.status === "busy")
+          throw new Error("Este imóvel está sendo atualizado neste momento. Espere alguns segundos e salve de novo.");
+        updated = r.status === "written" ? r.row : null;
+      } else {
+        updated = await writeRow();
       }
-      if (error) throw (await import("@/lib/db-errors.server")).safeDbError("properties", error);
-      if (!updated && imageGuards.length > 0)
-        throw new Error("As fotos deste imóvel foram alteradas por outra pessoa. Recarregue a página e tente de novo.");
       if (!updated) throw new Error("O guia não foi atualizado. Verifique sua permissão e tente novamente.");
       // BIDIRECIONAL (17/10/2026): o que mudou aqui e o Airbnb também guarda (horários,
       // política, reserva instantânea) segue para o anúncio. Melhor esforço: nunca derruba o salvamento.

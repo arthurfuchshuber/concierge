@@ -3,7 +3,7 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { LEGACY_EDITOR_FIELDS, otherEditorFields, presentEditorImages, reconcileEditorImages, handleOf, imageWriteGuards, legacyEditorFields, presentLegacyEditorFields, EditorImageError } from "../editor-images.server";
+import { LEGACY_EDITOR_FIELDS, otherEditorFields, presentEditorImages, reconcileEditorImages, handleOf, writeIfPhotosUnchanged, PHOTO_WRITE_ATTEMPTS, legacyEditorFields, presentLegacyEditorFields, EditorImageError } from "../editor-images.server";
 import { openHandle, sealHandle } from "../editor-image-handles.server";
 import type { ImageResolverPorts } from "../property-image-resolver.server";
 
@@ -211,18 +211,68 @@ describe("O-L3 ocorrências duplicadas, concorrência e ausência", () => {
     const g = f.gallery_images as string[];
     expect(() => reconcileEditorImages({ gallery_images: [g[0], g[0]] }, deps(dup()))).toThrow(EditorImageError);
   });
-  it("gravação condicionada: guardas refletem o estado conferido (hero nulo usa IS NULL)", () => {
-    const r = rec({ hero_image_url: null, gallery_images: ['a"b', "c\\d"] });
-    const gs = imageWriteGuards(stored(r), ["hero_image_url", "gallery_images", "theme_images"]);
-    expect(gs[0]).toEqual({ col: "hero_image_url", op: "is", value: null });
-    expect(gs[1].value).toBe('{"a\\"b","c\\\\d"}');
-    expect(gs[2]).toEqual({ col: "theme_images", op: "eq", value: JSON.stringify(r.theme_images) });
-    expect(imageWriteGuards(stored(rec()), ["gallery_images"])).toHaveLength(1);
+  describe("gravação condicionada ao carimbo da linha", () => {
+    // Linha de mentira com o mesmo contrato do banco: só grava com o carimbo exato e troca o carimbo a cada alteração.
+    const T = (n: number) => `2026-12-27T09:01:04.75714${n}+00:00`;
+    const setup = (outros: Array<(row: Record<string, unknown>) => void>, o: { podeGravar?: boolean } = {}) => {
+      const row: Record<string, unknown> & { updated_at: string } = { ...rec(), updated_at: T(0) };
+      let n = 0;
+      const tentados: string[] = [];
+      const guard = {
+        stored: structuredClone(row),
+        fields: ["hero_image_url", "gallery_images"] as const,
+        write: async (stamp: string) => {
+          tentados.push(stamp);
+          const outro = outros.shift();
+          if (outro) {
+            outro(row);
+            row.updated_at = T(++n);
+          }
+          if (o.podeGravar === false || row.updated_at !== stamp) return null;
+          row.updated_at = T(++n);
+          return { id: "p1" };
+        },
+        reread: async () => structuredClone(row),
+        wait: async () => undefined,
+      };
+      return { row, guard, tentados };
+    };
+    it("sem ninguém no meio: grava na primeira, com o carimbo inteiro (microssegundos)", async () => {
+      const { guard, tentados } = setup([]);
+      expect(await writeIfPhotosUnchanged(guard)).toEqual({ status: "written", row: { id: "p1" } });
+      expect(tentados).toEqual([T(0)]);
+    });
+    it("só outro campo mudou: tenta com o carimbo novo e grava, sem mexer no que o outro alterou", async () => {
+      const { guard, row, tentados } = setup([(r) => (r["wifi_ssid"] = "novo")]);
+      expect((await writeIfPhotosUnchanged(guard)).status).toBe("written");
+      expect(tentados).toEqual([T(0), T(1)]);
+      expect(row["wifi_ssid"]).toBe("novo");
+    });
+    it.each([
+      ["galeria reordenada", (r: Record<string, unknown>) => (r["gallery_images"] = [...(r["gallery_images"] as string[])].reverse())],
+      ["capa removida", (r: Record<string, unknown>) => (r["hero_image_url"] = null)],
+    ])("foto mudou (%s): recusa sem nova tentativa", async (_n, muda) => {
+      const { guard, tentados } = setup([muda]);
+      expect(await writeIfPhotosUnchanged(guard)).toEqual({ status: "conflict" });
+      expect(tentados).toHaveLength(1);
+    });
+    it("foto muda só na segunda tentativa: também recusa", async () => {
+      const { guard } = setup([(r) => (r["wifi_ssid"] = "a"), (r) => (r["gallery_images"] = [])]);
+      expect(await writeIfPhotosUnchanged(guard)).toEqual({ status: "conflict" });
+    });
+    it("linha mudando sem parar: desiste no número fixo de tentativas", async () => {
+      const { guard, tentados } = setup(Array.from({ length: 50 }, (_x, i) => (r: Record<string, unknown>) => (r["wifi_ssid"] = String(i))));
+      expect(await writeIfPhotosUnchanged(guard)).toEqual({ status: "busy" });
+      expect(tentados).toHaveLength(PHOTO_WRITE_ATTEMPTS);
+    });
+    it("sem permissão para gravar (carimbo não mudou): não é conflito de fotos", async () => {
+      const { guard, tentados } = setup([], { podeGravar: false });
+      expect(await writeIfPhotosUnchanged(guard)).toEqual({ status: "denied" });
+      expect(tentados).toHaveLength(1);
+    });
   });
-  it("o salvamento usa as guardas e trata zero linhas como conflito; galeria/temas ausentes não ganham default", () => {
+  it("galeria e temas ausentes não ganham default", () => {
     const src = readFileSync("src/lib/properties.functions.ts", "utf8");
-    expect(src).toContain("for (const g of imageGuards)");
-    expect(src).toMatch(/if \(!updated && imageGuards\.length > 0\)/);
     const schema = src.slice(src.indexOf("hero_image_url: EditorImageUrl,"), src.indexOf("marketplace_links: z.array"));
     expect(schema).not.toContain(".default(");
     expect(schema.match(/\.optional\(\)/g)?.length).toBeGreaterThanOrEqual(2);
