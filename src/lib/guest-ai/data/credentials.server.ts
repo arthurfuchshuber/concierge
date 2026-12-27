@@ -496,6 +496,22 @@ export async function fetchTextCleaner(personDb: GuestAiDb, propertyIds: readonl
   }
 }
 
+/**
+ * M7.5.82 · confere textos com os valores cadastrados de UMA unidade da conta do turno (anúncio de uma opção oferecida). Só a
+ * conferência sai daqui, nunca o valor. Unidade não encontrada na conta ou leitura com falha ⇒ `null`, e quem chama não usa o texto.
+ */
+export async function fetchUnitCleaner(db: GuestAiDb, propertyId: string, tenantId: string): Promise<TextCleaner | null> {
+  try {
+    const read = await readRegistered(db, [propertyId], tenantId);
+    if (!read || !read.ids.includes(propertyId)) return null;
+    const matcher = createRegisteredValueMatcher(read.valuesOf(read.ids), read.facts);
+    return (text) => scrubRegistered(matcher, [text]).texts[0]!;
+  } catch {
+    /* silent — nada do que foi lido sai daqui */
+    return null;
+  }
+}
+
 /** Limpa os campos de texto livre das linhas, sem tocar no resto: a conferência com o cadastro e, sempre, o filtro de segredo. */
 export function cleanTextFields<T extends object>(rows: readonly T[], fields: ReadonlyArray<keyof T>, clean: TextCleaner | null): T[] {
   const safe = (t: string) => SECRET_SCRUBBER.apply(clean ? clean(t) : t);

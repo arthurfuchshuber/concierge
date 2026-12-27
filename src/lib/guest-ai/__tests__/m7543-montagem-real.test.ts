@@ -76,6 +76,7 @@ async function attend(t: Tables, answers: unknown, o: { env?: Record<string, str
     turn,
     data: String(turn[0]?.messages[1]?.content ?? ""),
     gaps: [...db.gaps],
+    push: [...edge.push],
     rpc: (fn: string) => db.calls.filter((c) => c.fn === fn).map((c) => c.args),
     events: (type: string) => db.writes.filter((w) => w.table === "ai_system_events" && w.row["event_type"] === type).map((w) => w.row),
     wrote: (table: string) => db.writes.filter((w) => w.table === table).map((w) => w.row),
@@ -137,6 +138,42 @@ describe("o que a IA lê", () => {
     const fact = a.data.slice(a.data.indexOf('"id":"ctx:mesmo_local"')).slice(0, 900);
     expect(fact).toContain("Studio Dois térreo, completo");
     expect(fact).toMatch(/iguais_a_esta.*Andar do imóvel: térreo.*Studio Dois/);
+  });
+
+  it("M7.5.82: pergunta sobre a opção já enviada é respondida pelo anúncio dela, sem chamar a equipe", async () => {
+    const link = "https://www.airbnb.com.br/rooms/1234567890";
+    const t = scene("E essa casa que você mandou, tem escada?", {
+      properties: [property(), property({ id: PROP2, name: "Casa Dois", address: "Rua Dois, 90", lock_code: "7391" })],
+      property_listing_raw_data: [{ property_id: PROP2, airbnb_listing_id: "1234567890", synced_at: "2026-12-27T03:00:00Z", sync_paused_at: null, not_found_at: null, normalized: { facts: [{ key: "aviso_0", content: "É preciso subir uma escada." }, { key: "instrucoes_checkin", content: "ISCA" }] } }],
+    });
+    t["property_chat_messages"]!.push({ ...guest(`Veja a Casa Dois: ${link}`), id: id("e", 2), role: "assistant", sender_type: "ai", delivery_status: "sent", created_at: "2026-12-27T20:50:00.000Z" });
+    const a = await attend(t, [{ tool: "read_listing", args: { link } }, says({ reply: "Sim, é preciso subir uma escada para chegar." })]);
+    const result = (a.turn[1]?.messages ?? []).filter((m) => m.role === "tool").map((m) => String(m.content)).join();
+    expect(result).toContain("É preciso subir uma escada.");
+    expect(result).not.toContain("ISCA");
+    expect(a.push).toEqual([]);
+    expect(a.gaps).toEqual([]);
+  });
+
+  it.each([
+    ["a opção que só o calendário trouxe é lida, sem busca nem envio anterior", "1234567890", true],
+    ["link que não foi oferecido continua recusado", "9876543210", false],
+  ])("M7.5.82: %s", async (_n, room, reads) => {
+    const url = (n: string) => `https://www.airbnb.com.br/rooms/${n}`;
+    const PROP3 = id("b", 3);
+    const listing = (p: string, n: string) => ({ property_id: p, airbnb_listing_id: n, synced_at: "2026-12-27T03:00:00Z", sync_paused_at: null, not_found_at: null, raw_settings: { availability_rule: { default_min_nights: 1 } }, normalized: { facts: [{ key: "aviso_0", content: "É preciso subir uma escada." }] } });
+    const t = scene("Dá para ficar mais uma noite?", {
+      // a terceira está ocupada na noite pedida: existe na conta, mas o calendário não a oferece
+      properties: [property(), property({ id: PROP2, name: "Casa Dois", address: "Rua Dois, 90", airbnb_guest_count: 4, airbnb_listing_url: url("1234567890") }), property({ id: PROP3, name: "Casa Três", address: "Rua Três, 9", airbnb_guest_count: 4, airbnb_listing_url: url("9876543210") })],
+      property_reservations: [stay(), ...[PROP, PROP3].map((p, i) => stay({ id: id("d", i + 2), property_id: p, checkin_date: "2026-12-30", checkout_date: "2027-01-02" }))],
+      property_listing_raw_data: [listing(PROP2, "1234567890"), listing(PROP3, "9876543210")],
+    });
+    const a = await attend(t, [{ tool: "read_listing", args: { link: url(room) } }, says()]);
+    expect(a.data).toContain("rooms/1234567890");
+    expect(a.data).not.toContain("rooms/9876543210");
+    const result = (a.turn[1]?.messages ?? []).filter((m) => m.role === "tool").map((m) => String(m.content)).join();
+    expect(result.includes("É preciso subir uma escada.")).toBe(reads);
+    if (!reads) expect(result).toContain("indisponivel");
   });
 
   it("na janela, a instrução de entrada chega sem a senha; fora dela, nem a instrução", async () => {
