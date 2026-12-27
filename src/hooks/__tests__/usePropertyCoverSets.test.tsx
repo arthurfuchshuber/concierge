@@ -38,6 +38,8 @@ const row = (id: string, alts: Array<ReturnType<typeof img>> = [], main = img(id
   alternatives: alts,
 });
 const flush = () => act(async () => { await Promise.resolve(); });
+/** O tempo avança dentro de `act`: fora dele, a tela só atualiza quando o agendador real roda, e o teste vira corrida. */
+const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 function setup() {
   const qc = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -64,7 +66,7 @@ describe("usePropertyCoverSets", () => {
   it("O-HK-1 devolve principal + alternativas, nessa ordem", async () => {
     const { wrapper } = setup();
     const { result } = renderHook(() => usePropertyCoverSets(["a"]), { wrapper });
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     await flush();
     expect(result.current.get("a")!.map((c) => c.url.split("/").pop()!.split("?")[0])).toEqual([
       "a.jpg",
@@ -77,7 +79,7 @@ describe("usePropertyCoverSets", () => {
     responder = async () => [row("a", [img("old", -1), img("ok", 15), img("sem-prazo", null)])];
     const { wrapper } = setup();
     const { result } = renderHook(() => usePropertyCoverSets(["a"]), { wrapper });
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     await flush();
     const names = result.current.get("a")!.map((c) => c.url.split("/").pop()!.split("?")[0]);
     expect(names).toEqual(["a.jpg", "ok.jpg"]);
@@ -87,7 +89,7 @@ describe("usePropertyCoverSets", () => {
     responder = async () => [{ propertyId: "a", cover: null, alternatives: [img("b", 15)] }];
     const { wrapper } = setup();
     const { result } = renderHook(() => usePropertyCoverSets(["a"]), { wrapper });
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     await flush();
     expect(result.current.get("a")).toHaveLength(1);
   });
@@ -100,7 +102,7 @@ describe("usePropertyCoverSets", () => {
     const { wrapper } = setup();
     const one = renderHook(() => usePropertyCovers(["a", "legado"]), { wrapper });
     const sets = renderHook(() => usePropertyCoverSets(["a", "legado"]), { wrapper });
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     await flush();
     expect(one.result.current.get("a")?.url).toContain("/a.jpg");
     expect(sets.result.current.get("legado")).toHaveLength(1);
@@ -111,9 +113,9 @@ describe("usePropertyCoverSets", () => {
     responder = async () => [row("a", [img("curta", 5)], img("a", 15))];
     const { wrapper } = setup();
     renderHook(() => usePropertyCoverSets(["a"]), { wrapper });
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     expect(serverCalls).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(4 * 60_000 + 5_000); // 5 min − margem de 60 s
+    await advance(4 * 60_000 + 5_000); // 5 min − margem de 60 s
     expect(serverCalls.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -128,12 +130,12 @@ describe("usePropertyCoverSets", () => {
       },
       { wrapper },
     );
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     await flush();
     uid = "u2";
     rerender();
     expect(seen[seen.length - 1]).toBe("u2|null|0");
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     await flush();
     acct = "conta-x";
     rerender();
@@ -144,7 +146,7 @@ describe("usePropertyCoverSets", () => {
     const { wrapper } = setup();
     let ids = ["a"];
     const { result, rerender } = renderHook(() => usePropertyCoverSets(ids), { wrapper });
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     await flush();
     expect(result.current.get("a")).toHaveLength(3);
     ids = ["b"];
@@ -159,7 +161,7 @@ describe("usePropertyCoverSets", () => {
     };
     const { wrapper } = setup();
     const { result } = renderHook(() => usePropertyCoverSets(["a"]), { wrapper });
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     await flush();
     expect(result.current.size).toBe(0);
   });
@@ -167,7 +169,7 @@ describe("usePropertyCoverSets", () => {
   it("sem ids não consulta", async () => {
     const { wrapper } = setup();
     renderHook(() => usePropertyCoverSets([]), { wrapper });
-    await vi.advanceTimersByTimeAsync(0);
+    await advance(0);
     expect(serverCalls).toHaveLength(0);
   });
 });
