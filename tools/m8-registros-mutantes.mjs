@@ -25,6 +25,12 @@ const calls = (file) =>
 const M = [
   ...calls(AIR),
   ...calls(GUIDE),
+  [
+    AIR,
+    "envio abandonado sem o motivo da conversa",
+    'delivered.failure === "superseded" && changed',
+    "false && changed",
+  ],
   [REC, "registra silêncio", "if (!ai?.reply?.trim()) return;", ""],
   [
     REC,

@@ -178,9 +178,57 @@ describe("registro das gravações na plataforma", () => {
       call("mappings", { method: "DELETE" }, async () => Promise.reject(new Error("rede"))),
     ).rejects.toThrow("rede");
     expect(h.inserts.map((i) => [i.row.http_status, i.row.response, i.row.error])).toEqual([
-      [422, { code: "x" }, "HTTP 422"],
+      [422, { errors: { code: "x" } }, "HTTP 422"],
       [null, null, "rede"],
     ]);
+  });
+  const TEXT = "Olá Ana, a senha da porta é 4821";
+  const refused = async (path: string, body: string) => {
+    await channexFetch(
+      `https://app.channex.io/api/v1${path}`,
+      { method: "POST", body: "{}" },
+      (async () => new Response(body, { status: 422 })) as never,
+    );
+    return h.inserts.at(-1)!.row;
+  };
+  const SHAPES: Array<[string, (t: string) => string]> = [
+    ["texto solto", (t) => t],
+    ["detail", (t) => JSON.stringify({ errors: { code: "rejected", detail: t } })],
+    ["description", (t) => JSON.stringify({ error: { code: "rejected", description: t } })],
+    [
+      "texto dentro do JSON",
+      (t) => JSON.stringify({ errors: { code: "rejected", details: { message: [t] } } }),
+    ],
+  ];
+  describe.each(SHAPES)("erro em %s", (name, shape) => {
+    it.each([
+      "/message_threads/t1/messages",
+      "/bookings/b1/messages",
+      "/attachments",
+      "/channels/c1/action/api_proxy",
+    ])("envio ao hóspede (%s): só código e status", async (path) => {
+      const row = await refused(path, shape(TEXT));
+      expect(row).toMatchObject({
+        http_status: 422,
+        error: "HTTP 422",
+        response: name === "texto solto" ? null : { code: "rejected" },
+      });
+      expect(JSON.stringify(row)).not.toMatch(/4821|Ana/);
+    });
+    it("anúncio: o texto do erro continua, sem acessos", async () => {
+      const id = "9f7f35ab-3b40-4b84-8483-693122d9604b";
+      const row = await refused(
+        "/channels/c1/mappings",
+        shape(`O anúncio ${id} não aceita api_key=abc123 nem Bearer curto9 ${"Zx9".repeat(12)}`),
+      );
+      const saved = JSON.stringify(row.response);
+      expect(saved).toContain(`O anúncio ${id} não aceita`);
+      expect(saved).not.toMatch(/abc123|curto9|Zx9Zx9/);
+    });
+  });
+  it("erro longo é cortado", async () => {
+    const row = await refused("/channels/c1/mappings", "erro longo ".repeat(500));
+    expect(row.response).toHaveLength(500);
   });
   it("leitura não é registrada, e registro que falha não atrapalha a gravação", async () => {
     await call("", {}, async () => new Response("{}"));

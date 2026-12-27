@@ -36,6 +36,8 @@ const h = vi.hoisted(() => ({
   /** M8: registros de resposta escrita que não saiu. */
   notSent: [] as Array<Record<string, unknown>>,
   failEvents: false,
+  /** O que acontece entre a primeira tentativa de envio e a segunda (só Airbnb). */
+  beforeRetry: null as null | (() => void),
 }));
 const record = vi.hoisted(
   () => (name: string) => async (_db: unknown, p: Record<string, unknown>) => {
@@ -100,7 +102,16 @@ vi.mock("@/lib/guest-push.server", () => ({
   sendPushToGuest: async () => void h.log.push("push ao hóspede"),
 }));
 vi.mock("@/lib/airbnb-direct-sender.server", () => ({
-  sendAsPreferredSenderDetailed: async () => {
+  sendAsPreferredSenderDetailed: async (
+    _t: string,
+    _x: string,
+    _c: unknown,
+    trace: { mayRetry: () => Promise<unknown> },
+  ) => {
+    if (h.beforeRetry) {
+      h.beforeRetry();
+      return { outcome: await trace.mayRetry() };
+    }
     if (h.failSend) throw new Error("rede");
     return { outcome: "sent", messageId: "ext-1" };
   },
@@ -364,6 +375,7 @@ const reset = () => {
     since: null,
     notSent: [],
     failEvents: false,
+    beforeRetry: null,
   });
 };
 beforeEach(reset);
@@ -757,6 +769,22 @@ describe("M8: motivo de a resposta escrita não ter saído", () => {
       expect(JSON.stringify(h.notSent[0])).not.toMatch(/Oi!|Pergunta|Hóspede|Chuveiro/);
     }
   });
+  it.each([
+    ["a equipe fala", "team", teamWrites],
+    ["o hóspede escreve", "newer_guest_message", guestWrites],
+    [
+      "o estado fica ilegível",
+      "unknown_state",
+      (): void => void (h.failBarrierRead = h.barrierReads + 1),
+    ],
+  ] as const)(
+    "Airbnb, entre duas tentativas de envio: %s",
+    async (_name, reason, change): Promise<void> => {
+      Object.assign(h, { ai: REPLY, beforeRetry: change });
+      expect((await airbnb()).log).toEqual(reason === "unknown_state" ? QUEUE_UNKNOWN : []);
+      expect(h.notSent.map((r) => (r.metadata as Row).reason)).toEqual([reason]);
+    },
+  );
   it("o registro falha: o turno termina igual", async () => {
     Object.assign(h, { ai: HANDOFF, onAlert: teamWrites, failEvents: true });
     expect(await airbnb()).toEqual({ log: QUEUE, status: "needs_human" });
