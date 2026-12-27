@@ -45,6 +45,7 @@ import { buildImageAssistantTools } from "./tools-image.server";
 import { buildLookupAssistantTools } from "./tools-lookup.server";
 import { buildWebPriceTools } from "./tools-web-price.server";
 import { defaultShowInCleaning, type TaskCategory, type TaskPriority } from "@/lib/tasks-types";
+import { loadFormalLateCheckouts } from "@/lib/formal-late-checkout.server";
 import { propertyInScope } from "./scope";
 import { canMarkNoShow, noShowDenied } from "./capabilities.server";
 import { LEAD_TIME_HOURS } from "@/lib/listing-writeback";
@@ -140,11 +141,14 @@ function realLogId(logId: string | null | undefined): string | null {
  *      honesta é "a partir das 11h". Daí a origem viajar junto do valor, para
  *      o agente escolher a palavra certa em vez de adivinhar.
  */
-type HoraPrevista = { hora: string | null; origem: "informado" | "padrao" | "desconhecido" };
+type HoraPrevista = { hora: string | null; origem: "informado" | "padrao" | "desconhecido"; por?: string };
+
+const INFORMADO_POR: Record<string, string> = { staff: "equipe", guest: "hospede", guest_ai: "ia_do_hospede" };
 
 function horaPrevista(
   r: {
     arrivalTimeOverride: string | null;
+    arrivalTimeSource?: string | null;
     guestArrivalTime: string | null;
     standardTime: string | null;
   },
@@ -152,7 +156,9 @@ function horaPrevista(
 ): HoraPrevista {
   const informado =
     kind === "checkin" ? (r.arrivalTimeOverride ?? r.guestArrivalTime) : r.arrivalTimeOverride;
-  if (informado) return { hora: informado, origem: "informado" };
+  // hora dita pelo hóspede é previsão, não autorização: quem lê precisa saber de quem veio
+  const por = r.arrivalTimeOverride ? INFORMADO_POR[r.arrivalTimeSource ?? ""] : "hospede";
+  if (informado) return { hora: informado, origem: "informado", ...(por ? { por } : {}) };
   if (r.standardTime) return { hora: r.standardTime, origem: "padrao" };
   return { hora: null, origem: "desconhecido" };
 }
@@ -363,7 +369,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     {
       name: "agenda",
       description:
-        "Chegadas (check-in) ou saídas/limpezas (check-out) do período. Use para perguntas como 'quantas limpezas tenho amanhã' ou 'quem chega hoje'. Cada item traz `horario` e `horarioOrigem`: 'informado' quando alguém de fato definiu aquele horário, 'padrao' quando é apenas o horário padrão do imóvel e ninguém informou nada. Nas chegadas de hoje e de amanhã ainda sem entrada, `situacao` traz o que o sistema registra agora sobre o imóvel (preparo, reparos pendentes), cada fato com `limiteDoRegistro`: o que ele não prova.",
+        "Chegadas (check-in) ou saídas/limpezas (check-out) do período. Use para perguntas como 'quantas limpezas tenho amanhã' ou 'quem chega hoje'. Cada item traz `horario` e `horarioOrigem`: 'informado' quando alguém de fato definiu aquele horário, 'padrao' quando é apenas o horário padrão do imóvel e ninguém informou nada. Nas chegadas de hoje e de amanhã ainda sem entrada, `situacao` traz o que o sistema registra agora sobre o imóvel (preparo, reparos pendentes), cada fato com `limiteDoRegistro`: o que ele não prova. `horarioInformadoPor` = quem disse; previsão do hóspede não é autorização. `saidaTardiaAutorizadaAte` = saída tardia aprovada pela equipe; `nao_lido` = não deu para ler.",
       parameters: schema(
         {
           tipo: { type: "string", enum: ["chegadas", "saidas"] },
@@ -382,9 +388,12 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
         });
         const shown = rows.slice(0, 40);
         const live = kind === "checkin" ? await liveStatesOf(db, shown) : new Map<string, never>();
+        const late = kind === "checkout" ? await loadFormalLateCheckouts(db as never, [...new Set(shown.map((r) => r.propertyId))]) : null;
         return {
           total: rows.length,
           itens: shown.map((r) => {
+            const tardia = late?.({ logId: r.logId, reservationId: r.reservationId });
+            const tardiaAte = tardia?.time && tardia.approvedAt && tardia.by ? tardia.time.slice(0, 5) : null;
             const state = r.reservationId ? live.get(r.reservationId) : undefined;
             const h = horaPrevista(r, kind as "checkin" | "checkout");
             return {
@@ -394,6 +403,8 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
               data: r.date,
               horario: h.hora,
               horarioOrigem: h.origem,
+              ...(h.por ? { horarioInformadoPor: h.por } : {}),
+              ...(kind === "checkout" && (tardiaAte || !late) ? { saidaTardiaAutorizadaAte: tardiaAte ?? "nao_lido" } : {}),
               status: r.status,
               logId: realLogId(r.logId),
               reservationId: r.reservationId,
