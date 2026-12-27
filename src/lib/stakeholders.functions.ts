@@ -845,41 +845,26 @@ export const runLinkPropertyToProvider = createServerOnlyFn(async (data: ReturnT
     // Se o prestador também tem login na equipe, o vínculo com o imóvel precisa
     // refletir na "residência atendida" — senão ele continua sem ver o imóvel
     // nos painéis (dashboard, fila de limpeza, calendário).
-    const { data: providerUser } = await supabase
+    const { data: providerUser, error: providerUserError } = await supabase
       .from("service_providers")
       .select("member_user_id")
       .eq("id", data.providerId)
       .maybeSingle();
-    const memberUserId =
-      (providerUser as { member_user_id?: string | null } | null)?.member_user_id ?? null;
-    if (memberUserId) {
-      // Prestador com login atende apenas as residências vinculadas a ele —
-      // nunca o modo "todas as residências" da equipe interna.
-      await supabase
-        .from("account_members")
-        .update({ all_properties: false } as never)
-        .eq("owner_id", accountId)
-        .eq("member_user_id", memberUserId);
-      if (data.link) {
-        await supabase.from("property_assignments").upsert(
-          {
-            tenant_id: accountId,
-            property_id: data.propertyId,
-            user_id: memberUserId,
-            status: "active",
-            created_by: userId,
-          } as never,
-          { onConflict: "tenant_id,property_id,user_id" },
-        );
-      } else {
-        await supabase
-          .from("property_assignments")
-          .delete()
-          .eq("tenant_id", accountId)
-          .eq("property_id", data.propertyId)
-          .eq("user_id", memberUserId);
-      }
-    }
+    const { syncProviderPropertyAccess, providerAccessWarning } = await import(
+      "@/lib/provider-property-access.server"
+    );
+    // O vínculo já foi gravado: o que falhar daqui em diante vira aviso, sem interromper os próximos imóveis.
+    const warning = providerUserError
+      ? providerAccessWarning({ propertyLabel, link: data.link, isOwner: userId === accountId, access: false })
+      : await syncProviderPropertyAccess(supabase, {
+          accountId,
+          userId,
+          propertyId: data.propertyId,
+          propertyLabel,
+          memberUserId:
+            (providerUser as { member_user_id?: string | null } | null)?.member_user_id ?? null,
+          link: data.link,
+        });
 
     await supabase.from("stakeholder_events").insert({
       account_owner_id: accountId,
@@ -889,7 +874,7 @@ export const runLinkPropertyToProvider = createServerOnlyFn(async (data: ReturnT
       message: data.link ? `${propertyLabel} vinculada` : `${propertyLabel} desvinculada`,
       created_by: userId,
     });
-    return { ok: true };
+    return { ok: true, warning };
   });
 
 
