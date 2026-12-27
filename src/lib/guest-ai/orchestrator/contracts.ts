@@ -59,12 +59,13 @@ export type ModelCaseRelation = (typeof CASE_RELATIONS)[number];
 export const HANDOFF_URGENCIES = ["low", "normal", "high"] as const;
 export type HandoffUrgency = (typeof HANDOFF_URGENCIES)[number];
 
-/** O que o MODELO devolve (JSON). Validado por `decision.ts` com parse estrito. */
+/** M7.5.94: fala da equipe em que a resposta se apoia (`ModelDecision.teamStatus`). */
 export interface TeamStatusSignal {
   quote: string;
   laterIsOther: boolean;
 }
 
+/** O que o MODELO devolve (JSON). Validado por `decision.ts` com parse estrito. */
 export interface ModelDecision {
   strategy: Strategy;
   /** Texto ao hóspede, no idioma definido pela regra do canal. Vazio só quando `strategy = "handoff"`. */
