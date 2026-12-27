@@ -7,33 +7,71 @@ const F = "src/lib/forgotten-question.server.ts";
 const S = "src/lib/post-pause-sweep.server.ts";
 const B = "src/lib/guest-ai/send-barrier.ts";
 const C = "src/lib/channex-messages.server.ts";
-const TESTS = ["src/lib/__tests__/forgotten-question.test.ts", "src/lib/__tests__/post-pause-sweep.test.ts"];
+const TESTS = [
+  "src/lib/__tests__/forgotten-question.test.ts",
+  "src/lib/__tests__/post-pause-sweep.test.ts",
+];
 const M = [
-  [F, "lê com o hóspede por último", "if (!last || !isHuman(last.m)) return null;", "if (!last) return null;"],
+  [
+    F,
+    "lê com o hóspede por último",
+    "if (!last || !isHuman(last.m)) return null;",
+    "if (!last) return null;",
+  ],
   [F, "lê durante a espera", "waited < cfg.graceMs || ", ""],
   [F, "lê conversa velha", " || waited > cfg.maxAgeMs", ""],
   [F, "ignora a resposta da IA", "rows.slice(answered + 1)", "rows"],
   [F, "programada conta como fala", '.filter((r) => r.m.sender_type !== "system")', ""],
   [F, "teto de leituras", "reads < FORGOTTEN_MONTHLY.reads && ", ""],
   [F, "teto de respostas", " && turns < FORGOTTEN_MONTHLY.turns", ""],
-  [F, "não confere o teto", " || !withinMonthlyCap(spent as MonthEvent[])", ""],
-  [F, "lê de novo o que já leu", "(spent as Array<{ id: string }>).some((e) => e.id === readId) || ", ""],
+  [F, "não confere o teto", "!withinMonthlyCap(spent as MonthEvent[])", "false"],
+  [
+    F,
+    "lê de novo o que já leu",
+    "(spent as Array<{ id: string }>).some((e) => e.id === readId)",
+    "false",
+  ],
   [F, "gasto desconhecido passa", 'if (error || !Array.isArray(spent)) return "none";', ""],
   [F, "conta meses passados", '    .gte("created_at", `${month}-01T00:00:00.000Z`)\n', ""],
-  [F, "trecho inventado", "guestTexts.some((t) => sentenceContaining(t, quote) !== null) ? true : null", "true"],
-  [F, "dúvida vira não", 'if (o["forgotten"] === false) return false;', 'if (o["forgotten"] !== true) return false;'],
+  [
+    F,
+    "trecho inventado",
+    "guestTexts.some((t) => sentenceContaining(t, quote) !== null) ? true : null",
+    "true",
+  ],
+  [
+    F,
+    "dúvida vira não",
+    'if (o["forgotten"] === false) return false;',
+    'if (o["forgotten"] !== true) return false;',
+  ],
   [F, "códigos vão à leitura", '.replace(DIGITS, "[código]")', ""],
-  [F, "anúncio desligado", ".some((l) => l.airbnb_ai_enabled === true)", ".length"],
+  [F, "anúncio desligado", "(l) => l.airbnb_ai_enabled === true,", "() => true,"],
   [F, "sem desligar", 'if (!forgottenEnabled(deps.env ?? process.env)) return "none";', ""],
-  [F, "turno sem a reserva", "discardBefore: plan.pauseEndsAt, afterTeam }", "discardBefore: plan.pauseEndsAt }"],
+  [
+    F,
+    "turno sem a reserva",
+    "          afterTeam,\n",
+    "",
+  ],
   [F, "reserva de outra mensagem", '      .eq("entity_id", p.messageId)\n', ""],
   [F, "reserva de outra conversa", '      .eq("conversation_id", p.conversationId)\n', ""],
   [F, "reserva vencida", "|| !(Date.now() - Date.parse(data.created_at) <= CHECK_VALID_MS)", ""],
   [S, "reserva sem o limite da equipe", "{ team_until: origin.teamUntil }", "{}"],
   [B, "fala nova da equipe não barra", " <= teamUntil)", " <= Infinity)"],
   [B, "fala conhecida barra", ' && !(Date.parse(r.created_at ?? "") <= teamUntil)', ""],
-  [C, "reserva se perde no disparo", "    ...(p.afterTeam ? { afterTeam: p.afterTeam } : {}),\n", ""],
-  [C, "reserva sem formato", "if (afterTeam !== null && !UUID_RE.test(afterTeam)) return null;", ""],
+  [
+    C,
+    "reserva se perde no disparo",
+    "    ...(p.afterTeam ? { afterTeam: p.afterTeam } : {}),\n",
+    "",
+  ],
+  [
+    C,
+    "reserva sem formato",
+    "if (afterTeam !== null && !UUID_RE.test(afterTeam)) return null;",
+    "",
+  ],
 ];
 let alive = 0;
 for (const [file, name, from, to] of M) {

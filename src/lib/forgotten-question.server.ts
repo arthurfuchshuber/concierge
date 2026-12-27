@@ -7,7 +7,18 @@
 import { HUMAN_PAUSE_WINDOW_MS } from "@/lib/guest-ai/policy/human-pause";
 import { sentenceContaining } from "@/lib/guest-ai/ops/lexical";
 import type { ReadingMessage } from "@/lib/host-milestone/reading";
-import { claimPauseAttempt, isGuest, isHuman, nextPauseAttempt, readPauseAttempts, resumeConversation, visibleInOrder, type ResumableConversation, type SweepDeps, type SweepMessage } from "@/lib/post-pause-sweep.server";
+import {
+  claimPauseAttempt,
+  isGuest,
+  isHuman,
+  nextPauseAttempt,
+  readPauseAttempts,
+  resumeConversation,
+  visibleInOrder,
+  type ResumableConversation,
+  type SweepDeps,
+  type SweepMessage,
+} from "@/lib/post-pause-sweep.server";
 import { eventIdOf, recordSystemEvent } from "@/lib/audit/events.server";
 
 /** Uma tentativa de leitura (a reserva). */
@@ -37,7 +48,11 @@ export interface ForgottenPlan {
 }
 
 /** A última fala é da equipe, a espera dela acabou e havia mensagem do hóspede que a IA não respondeu. */
-export function planForgotten(messages: readonly SweepMessage[], nowMs: number, cfg: { graceMs: number; maxAgeMs: number }): ForgottenPlan | null {
+export function planForgotten(
+  messages: readonly SweepMessage[],
+  nowMs: number,
+  cfg: { graceMs: number; maxAgeMs: number },
+): ForgottenPlan | null {
   const rows = visibleInOrder(messages).filter((r) => r.m.sender_type !== "system");
   const last = rows.at(-1);
   if (!last || !isHuman(last.m)) return null;
@@ -64,7 +79,9 @@ export interface MonthEvent {
 /** Ainda cabe no teto do mês? */
 export function withinMonthlyCap(events: readonly MonthEvent[]): boolean {
   const reads = events.filter((e) => e.event_type === FORGOTTEN_CHECK_EVENT).length;
-  const turns = events.filter((e) => e.event_type === FORGOTTEN_READ_EVENT && e.metadata?.["forgotten"] === true).length;
+  const turns = events.filter(
+    (e) => e.event_type === FORGOTTEN_READ_EVENT && e.metadata?.["forgotten"] === true,
+  ).length;
   return reads < FORGOTTEN_MONTHLY.reads && turns < FORGOTTEN_MONTHLY.turns;
 }
 
@@ -74,7 +91,10 @@ export interface TranscriptLine {
   text: string;
 }
 
-export function forgottenMessages(transcript: readonly TranscriptLine[], openTopics: readonly string[]): ReadingMessage[] {
+export function forgottenMessages(
+  transcript: readonly TranscriptLine[],
+  openTopics: readonly string[],
+): ReadingMessage[] {
   return [
     {
       role: "system",
@@ -87,7 +107,9 @@ export function forgottenMessages(transcript: readonly TranscriptLine[], openTop
     {
       role: "user",
       content:
-        (openTopics.length ? `Assuntos que já estão com a equipe (não contam): ${openTopics.join("; ")}\n` : "") +
+        (openTopics.length
+          ? `Assuntos que já estão com a equipe (não contam): ${openTopics.join("; ")}\n`
+          : "") +
         `Conversa (mais antiga para mais recente):\n${transcript.map((l) => `${l.who}: ${l.text}`).join("\n")}\n\nResponda em JSON.`,
     },
   ];
@@ -95,7 +117,8 @@ export function forgottenMessages(transcript: readonly TranscriptLine[], openTop
 
 /** `null` = sem leitura (fora do formato, em dúvida ou com trecho que o hóspede não escreveu): tenta de novo depois. */
 export function parseForgotten(raw: unknown, guestTexts: readonly string[]): boolean | null {
-  const o = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const o =
+    raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   if (o["forgotten"] === false) return false;
   if (o["forgotten"] !== true || typeof o["quote"] !== "string") return null;
   const quote = o["quote"];
@@ -103,25 +126,60 @@ export function parseForgotten(raw: unknown, guestTexts: readonly string[]): boo
 }
 
 const DIGITS = /\b\d{4,}\b/g; // códigos e senhas nunca vão a esta leitura
-const WHO: Record<string, TranscriptLine["who"]> = { guest: "HÓSPEDE", human: "EQUIPE", ai: "IA", system: "MENSAGEM PROGRAMADA" };
+const WHO: Record<string, TranscriptLine["who"]> = {
+  guest: "HÓSPEDE",
+  human: "EQUIPE",
+  ai: "IA",
+  system: "MENSAGEM PROGRAMADA",
+};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function readForgotten(db: any, c: ResumableConversation, plan: ForgottenPlan): Promise<boolean | null> {
+async function readForgotten(
+  db: any,
+  c: ResumableConversation,
+  plan: ForgottenPlan,
+): Promise<boolean | null> {
   const [msgs, cases] = await Promise.all([
-    db.from("property_chat_messages").select("id, sender_type, content, is_internal_note, created_at").eq("conversation_id", c.id).order("created_at", { ascending: false }).limit(30),
-    db.from("guest_ai_incidents").select("summary").eq("conversation_id", c.id).eq("status", "open").limit(10),
+    db
+      .from("property_chat_messages")
+      .select("id, sender_type, content, is_internal_note, created_at")
+      .eq("conversation_id", c.id)
+      .order("created_at", { ascending: false })
+      .limit(30),
+    db
+      .from("guest_ai_incidents")
+      .select("summary")
+      .eq("conversation_id", c.id)
+      .eq("status", "open")
+      .limit(10),
   ]);
-  if (msgs?.error || !Array.isArray(msgs?.data) || cases?.error || !Array.isArray(cases?.data)) return null;
-  const lines = (msgs.data as Array<{ id: string; sender_type: string | null; content: string | null; is_internal_note: boolean | null }>)
+  if (msgs?.error || !Array.isArray(msgs?.data) || cases?.error || !Array.isArray(cases?.data))
+    return null;
+  const lines = (
+    msgs.data as Array<{
+      id: string;
+      sender_type: string | null;
+      content: string | null;
+      is_internal_note: boolean | null;
+    }>
+  )
     .filter((m) => m.is_internal_note !== true && WHO[m.sender_type ?? ""])
     .reverse()
-    .map((m) => ({ id: m.id, who: WHO[m.sender_type!]!, text: (m.content ?? "").replace(DIGITS, "[código]").slice(0, 800) }));
+    .map((m) => ({
+      id: m.id,
+      who: WHO[m.sender_type!]!,
+      text: (m.content ?? "").replace(DIGITS, "[código]").slice(0, 800),
+    }));
   const guestTexts = lines.filter((l) => plan.guestIds.includes(l.id)).map((l) => l.text);
   if (guestTexts.length === 0) return null;
   const { chatJson } = await import("@/lib/llm/gateway.server");
-  const topics = (cases.data as Array<{ summary: string | null }>).map((x) => x.summary ?? "").filter(Boolean);
+  const topics = (cases.data as Array<{ summary: string | null }>)
+    .map((x) => x.summary ?? "")
+    .filter(Boolean);
   // mesma categoria de custo da leitura da fala da equipe: uma categoria nova exigiria mudança no banco
-  const { data } = await chatJson<unknown>("content", forgottenMessages(lines, topics), { cost: { origin: "ops.host_milestone", conversationId: c.id } });
+  const { data } = await chatJson<unknown>("content", forgottenMessages(lines, topics), {
+    cost: { origin: "ops.host_milestone", conversationId: c.id },
+  });
   return parseForgotten(data, guestTexts);
 }
 
@@ -142,7 +200,11 @@ export async function checkForgotten(
   const plan = planForgotten(messages, nowMs, cfg);
   if (!plan) return "none";
   const key = { messageId: plan.triggerId, endsAt: plan.pauseEndsAt };
-  const attempt = nextPauseAttempt(await readPauseAttempts(db, key, FORGOTTEN_CHECK_EVENT), [], nowMs);
+  const attempt = nextPauseAttempt(
+    await readPauseAttempts(db, key, FORGOTTEN_CHECK_EVENT),
+    [],
+    nowMs,
+  );
   if (typeof attempt === "string") return "none";
   const readId = eventIdOf(FORGOTTEN_READ_EVENT, `${key.messageId}:${key.endsAt}`);
   const month = new Date(nowMs).toISOString().slice(0, 7);
@@ -153,22 +215,60 @@ export async function checkForgotten(
     .gte("created_at", `${month}-01T00:00:00.000Z`)
     .limit(500);
   if (error || !Array.isArray(spent)) return "none";
-  if ((spent as Array<{ id: string }>).some((e) => e.id === readId) || !withinMonthlyCap(spent as MonthEvent[])) return "none";
+  if (
+    (spent as Array<{ id: string }>).some((e) => e.id === readId) ||
+    !withinMonthlyCap(spent as MonthEvent[])
+  )
+    return "none";
   // sem a IA ligada no anúncio, ou com a equipe atendendo, não há quem responda: nem lê
-  const { data: listing } = await db.from("property_listing_raw_data").select("airbnb_ai_enabled").eq("property_id", c.property_id);
-  if (!((listing ?? []) as Array<{ airbnb_ai_enabled: boolean | null }>).some((l) => l.airbnb_ai_enabled === true)) return "none";
+  const { data: listing } = await db
+    .from("property_listing_raw_data")
+    .select("airbnb_ai_enabled")
+    .eq("property_id", c.property_id);
+  if (
+    !((listing ?? []) as Array<{ airbnb_ai_enabled: boolean | null }>).some(
+      (l) => l.airbnb_ai_enabled === true,
+    )
+  )
+    return "none";
   const { resolvePause } = await import("@/lib/chat/pause");
   if (await resolvePause(db, c.id, c as never)) return "none";
-  if ((await claimPauseAttempt(db, c, key, attempt, { teamUntil: plan.teamUntil, type: FORGOTTEN_CHECK_EVENT })) !== "inserted") return "none";
+  if (
+    (await claimPauseAttempt(db, c, key, attempt, {
+      teamUntil: plan.teamUntil,
+      type: FORGOTTEN_CHECK_EVENT,
+    })) !== "inserted"
+  )
+    return "none";
 
   const forgotten = await readForgotten(db, c, plan);
   if (forgotten === null) return "read"; // em aberto: a próxima tentativa vem depois do recuo
   if (forgotten) {
     // o registro vem depois da vez dada: se o disparo falha, a tentativa seguinte ainda pode dá-la
-    const afterTeam = eventIdOf(FORGOTTEN_CHECK_EVENT, `${key.messageId}:${key.endsAt}:${attempt + 1}`);
-    if (!(await resumeConversation(db, c, { triggerId: plan.triggerId, triggerCreatedAt: plan.triggerCreatedAt, discardBefore: plan.pauseEndsAt, afterTeam }, deps))) return "read";
+    const afterTeam = eventIdOf(
+      FORGOTTEN_CHECK_EVENT,
+      `${key.messageId}:${key.endsAt}:${attempt + 1}`,
+    );
+    if (
+      !(await resumeConversation(
+        db,
+        c,
+        {
+          triggerId: plan.triggerId,
+          triggerCreatedAt: plan.triggerCreatedAt,
+          discardBefore: plan.pauseEndsAt,
+          afterTeam,
+        },
+        deps,
+      ))
+    )
+      return "read";
   }
-  const { data: prop } = await db.from("properties").select("owner_id").eq("id", c.property_id).maybeSingle();
+  const { data: prop } = await db
+    .from("properties")
+    .select("owner_id")
+    .eq("id", c.property_id)
+    .maybeSingle();
   await recordSystemEvent(db, {
     id: readId,
     tenantId: (prop as { owner_id?: string | null } | null)?.owner_id ?? null,
@@ -180,7 +280,12 @@ export async function checkForgotten(
     source: "guest_ai",
     conversationId: c.id,
     propertyId: c.property_id,
-    metadata: { forgotten, attempt: attempt + 1, pause_ends_at: plan.pauseEndsAt, contract_version: 1 },
+    metadata: {
+      forgotten,
+      attempt: attempt + 1,
+      pause_ends_at: plan.pauseEndsAt,
+      contract_version: 1,
+    },
   });
   return forgotten ? "resumed" : "read";
 }
@@ -190,7 +295,10 @@ const CHECK_VALID_MS = 8 * 60_000;
 
 /** O turno confere a própria reserva: sem ela, de outra mensagem ou vencida, a barreira não abre exceção nenhuma. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function readForgottenReserve(db: any, p: { reserveId: string; conversationId: string; messageId: string | null }): Promise<string | null> {
+export async function readForgottenReserve(
+  db: any,
+  p: { reserveId: string; conversationId: string; messageId: string | null },
+): Promise<string | null> {
   try {
     const { data, error } = await db
       .from("ai_system_events")
@@ -200,7 +308,8 @@ export async function readForgottenReserve(db: any, p: { reserveId: string; conv
       .eq("conversation_id", p.conversationId)
       .eq("entity_id", p.messageId)
       .maybeSingle();
-    if (error || !data || !(Date.now() - Date.parse(data.created_at) <= CHECK_VALID_MS)) return null;
+    if (error || !data || !(Date.now() - Date.parse(data.created_at) <= CHECK_VALID_MS))
+      return null;
     const until = (data.metadata as Record<string, unknown> | null)?.["team_until"];
     return typeof until === "string" ? until : null;
   } catch {
