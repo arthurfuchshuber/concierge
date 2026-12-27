@@ -1,5 +1,5 @@
 // M7.5.61 (etapa 3): o leitor de ocorrências lê a conversa conferida com o cadastro. Valores fictícios.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SECRET_MARKER as X } from "@/lib/guest-ai/secret-scrub";
 import { runIncidentDetector } from "../detector.server";
 import { memoryDb, type Row } from "./helpers/memory-db";
@@ -56,9 +56,12 @@ describe("leitor de ocorrências", () => {
     expect(prompt).toContain(`${X} e gire`);
   });
   it("cadastro que não pôde ser lido: a leitura segue com o filtro de sempre", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { outcome, prompt } = await read([said("a", "00", "human", "A senha da porta é 4821."), said("b", "01", "guest", "O chuveiro parou.")], []);
     expect(outcome).toEqual({ status: "none" });
     expect(prompt).toContain("O chuveiro parou.");
     expect(prompt).not.toContain("4821");
+    expect(warn).toHaveBeenCalledWith("[guest-ai] text_conference_unavailable", "ocorrencias");
+    warn.mockRestore();
   });
 });

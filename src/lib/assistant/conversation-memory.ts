@@ -100,8 +100,7 @@ function shape(r: MemoryRow, propertyIds: readonly string[], clean: TextCleaner 
   };
   if (!answerWithinReach(r.role, r.meta, propertyIds))
     return { ...base, texto: OUT_OF_REACH, resposta_retida: true };
-  // só a resposta da IA é conferida com o cadastro: a pergunta é a fala da própria pessoa
-  const content = r.role === "assistant" && clean ? clean(r.content) : r.content;
+  const content = clean ? clean(r.content) : r.content;
   const text = SECRET_SCRUBBER.scan(redactPiiForModel(content));
   const from = r.role === "assistant" && !r.meta?.["executedAction"] ? provenanceOf(r.meta) : null;
   return {
@@ -185,11 +184,8 @@ export async function recallConversation(p: {
   const answers = page
     .filter((r) => r.role === "assistant" && answerWithinReach(r.role, r.meta, p.propertyIds))
     .map((r) => provenanceOf(r.meta));
-  // resposta sem o registro completo dos imóveis: confere com todos os que a pessoa enxerga
-  const sources = answers.every((a) => a.registro === "completo")
-    ? answers.flatMap((a) => a.propertyIds)
-    : p.propertyIds;
-  const clean = answers.length ? await fetchTextCleaner(p.db, sources) : null;
+  // a fala da pessoa não diz de que imóvel trata: confere com todos os que ela enxerga
+  const clean = page.length ? await fetchTextCleaner(p.db, p.propertyIds) : null;
   const result = {
     mensagens: sortAssistantMessages(page).map((r) => shape(r, p.propertyIds, clean)),
     proximo_cursor: more && from ? encode(from) : null,

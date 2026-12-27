@@ -215,3 +215,4 @@ continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
 - Texto livre que as consultas devolvem passa por `fetchTextCleaner` antes de chegar à IA. Consulta nova que devolva texto livre usa a mesma função.
 - Só com o cliente da própria pessoa: nada aqui amplia o que ela enxerga, e o valor não aparece em resultado, log nem erro.
 - Credencial continua vindo só da ferramenta própria, com as regras dela.
+- Ferramenta que prepara gravação recusa texto com a marca de trecho protegido (`masked-text.ts`): gravá-lo apagaria o original. A pessoa edita na tela.

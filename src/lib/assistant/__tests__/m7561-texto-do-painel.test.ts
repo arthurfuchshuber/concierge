@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PLAN_KEY } from "@/lib/billing/plan";
 import { cleanTextFields, fetchTextCleaner } from "@/lib/guest-ai/data/credentials.server";
-import { SECRET_MARKER as X } from "@/lib/guest-ai/secret-scrub";
+import { BLOCK_MARKER, SECRET_MARKER as X } from "@/lib/guest-ai/secret-scrub";
 import { recallConversation } from "../conversation-memory";
 import { buildAssistantTools, type AssistantToolContext } from "../tools.server";
 
@@ -74,7 +74,7 @@ async function call(name: string, args: Row, tables: Record<string, Row[]>, fail
   const out = (await buildAssistantTools(ctx)
     .find((t) => t.name === name)!
     .execute(args)) as Row;
-  return { out, text: JSON.stringify(out), credentialReads };
+  return { out, text: JSON.stringify(out), credentialReads, prepared: ctx.prepared };
 }
 
 const task = (over: Row = {}): Row => ({
@@ -212,6 +212,67 @@ describe("consultas da IA do painel", () => {
   });
 });
 
+describe("o filtro de segredo vale junto com a conferência", () => {
+  const LOOSE = "A senha do cofre é 9034.";
+  it.each(CASES)("%s: senha que não está no cadastro também sai", async (name, args, tables) => {
+    for (const fail of [false, true]) {
+      const { text } = await call(name, args, tables(LOOSE), fail);
+      expect(text).not.toContain("9034");
+      expect(text).toContain("A senha do cofre");
+    }
+  });
+  // textos com a forma dos que a equipe escreve no dia a dia
+  it.each([
+    "Trocar pilha do controle 2",
+    "Vazamento no apartamento 105",
+    "Porta 2 emperrada",
+    "Trocar fechadura do 104",
+    "Fechadura nova R$ 480",
+    "Água: 215,00. Luz: 182,00",
+    "O código já está cadastrado.",
+    "Comprar 2 cadeados de 40mm",
+  ])("texto de trabalho passa igual: %s", async (t) => {
+    const { text } = await call("listar_pendencias", PENDING, { tasks: [task({ title: t })] });
+    expect(text).toContain(t);
+  });
+});
+
+describe("texto com marca nunca é gravado por cima do original", () => {
+  const field = (valor: string) => ({ propertyId: "p1", campo: "como_chegar", valor });
+  it.each([X, BLOCK_MARKER])("Dossiê: valor com a marca %s é recusado", async (mark) => {
+    const { out, prepared } = await call(
+      "preparar_atualizacao_dossie",
+      field(`Vire à direita. ${mark}`),
+      {},
+    );
+    expect(out).toMatchObject({ codigo: "dados_invalidos" });
+    expect(out["erro"]).toContain("editar na tela");
+    expect(prepared.current).toBeNull();
+  });
+  it("Dossiê: texto comum segue sendo preparado", async () => {
+    const { out, prepared } = await call(
+      "preparar_atualizacao_dossie",
+      field("Vire à direita."),
+      {},
+    );
+    expect(out["pronto"]).toBe(true);
+    expect(prepared.current).not.toBeNull();
+  });
+  it("vale para toda ferramenta que prepara gravação, também em texto dentro de lista", async () => {
+    const { db } = fakeDb({});
+    const ctx = { supabase: db, userId: "u1", propertyIds: ["p1"], prepared: { current: null } };
+    const writers = buildAssistantTools(ctx as unknown as AssistantToolContext).filter((t) =>
+      t.name.startsWith("preparar_"),
+    );
+    expect(writers.length).toBeGreaterThan(8);
+    for (const t of writers)
+      expect(await t.execute({ itens: [{ texto: `antes ${X} depois` }] }), t.name).toMatchObject({
+        codigo: "dados_invalidos",
+        erro: expect.stringContaining("trecho protegido"),
+      });
+  });
+});
+
 describe("conversa anterior da pessoa com a IA do painel", () => {
   const said = (over: Row = {}): Row => ({
     id: "m2",
@@ -235,28 +296,21 @@ describe("conversa anterior da pessoa com a IA do painel", () => {
     })) as { mensagens: Row[] };
     return { r, credentialReads };
   };
-  it("a resposta da IA volta sem o valor e sinalizada", async () => {
-    const { r } = await recall([said()]);
-    expect(r.mensagens[0]).toMatchObject({ texto: CLEAN, trecho_protegido: true });
-  });
-  it("sem o registro completo dos imóveis, confere com todos os que a pessoa enxerga", async () => {
+  it("as duas falas voltam sem o valor e sinalizadas, com todos os imóveis que a pessoa enxerga", async () => {
     const { r, credentialReads } = await recall([
-      said({ content: "Digite 73-91 no painel.", meta: { account: "a1" } }),
-    ]);
-    expect(credentialReads).toEqual([["p1", "p2"]]);
-    expect(r.mensagens[0]!["texto"]).toBe(`Digite ${X} no painel.`);
-  });
-  it("a fala da própria pessoa volta como ela escreveu, e só ela não lê cadastro nenhum", async () => {
-    const { r, credentialReads } = await recall([said({ id: "m1", role: "user" })]);
-    expect(r.mensagens[0]).toMatchObject({ texto: TYPED });
-    expect(credentialReads).toEqual([]);
-  });
-  it("na mesma página, só a resposta da IA é conferida", async () => {
-    const { r } = await recall([
-      said({ id: "m1", role: "user", created_at: "2026-11-01T12:01:00.000+00:00" }),
+      said({
+        id: "m1",
+        role: "user",
+        content: "Digitei 73-91 e nada.",
+        created_at: "2026-11-01T12:01:00.000+00:00",
+      }),
       said(),
     ]);
-    expect(r.mensagens.map((m) => m["texto"])).toEqual([TYPED, CLEAN]);
+    expect(r.mensagens).toMatchObject([
+      { texto: `Digitei ${X} e nada.`, trecho_protegido: true },
+      { texto: CLEAN, trecho_protegido: true },
+    ]);
+    expect(credentialReads).toEqual([["p1", "p2"]]);
   });
   it("cadastro que não respondeu: a conversa volta mesmo assim", async () => {
     const { r } = await recall([said({ content: PLAIN })], true);
@@ -272,6 +326,14 @@ describe("a conferência", () => {
     expect(credentialReads).toEqual([["p1"]]);
     expect(await fetchTextCleaner(db as never, [])).toBeNull();
     expect(credentialReads).toHaveLength(1);
+  });
+  it("quando falta, fica um registro técnico sem valor, texto nem erro", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await fetchTextCleaner(fakeDb({}, true).db as never, ["p1"])).toBeNull();
+    expect(await fetchTextCleaner({} as never, ["p1"])).toBeNull();
+    const line = ["[guest-ai] text_conference_unavailable", "painel"];
+    expect(warn.mock.calls).toEqual([line, line]);
+    warn.mockRestore();
   });
   it("limpa os campos pedidos e não toca no resto nem na linha original", async () => {
     const { db } = fakeDb({});

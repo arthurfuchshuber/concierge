@@ -475,26 +475,31 @@ export async function fetchStoredTextGuard(propertyId: string, deps?: { db?: Gue
  */
 export type TextCleaner = (text: string) => string;
 
+/** Registro técnico: só diz onde faltou a conferência. Sem valor, texto, imóvel nem conteúdo do erro. */
+export function conferenceUnavailable(where: "painel" | "ocorrencias"): null {
+  console.warn("[guest-ai] text_conference_unavailable", where);
+  return null;
+}
+
 export async function fetchTextCleaner(personDb: GuestAiDb, propertyIds: readonly string[]): Promise<TextCleaner | null> {
   const ids = [...new Set(propertyIds)];
   if (!ids.length) return null;
   try {
     const read = await readRegistered(personDb, ids, null);
-    if (!read) return null;
+    if (!read) return conferenceUnavailable("painel");
     const matcher = createRegisteredValueMatcher(read.valuesOf(read.ids), read.facts);
     return (text) => scrubRegistered(matcher, [text]).texts[0]!;
   } catch {
-    /* silent — nada do que foi lido sai daqui */
-    return null;
+    return conferenceUnavailable("painel");
   }
 }
 
-/** Limpa os campos de texto livre das linhas, sem tocar no resto. */
+/** Limpa os campos de texto livre das linhas, sem tocar no resto: a conferência com o cadastro e, sempre, o filtro de segredo. */
 export function cleanTextFields<T extends object>(rows: readonly T[], fields: ReadonlyArray<keyof T>, clean: TextCleaner | null): T[] {
-  if (!clean) return [...rows];
+  const safe = (t: string) => SECRET_SCRUBBER.apply(clean ? clean(t) : t);
   return rows.map((r) => {
     const out = { ...r };
-    for (const f of fields) if (typeof r[f] === "string") out[f] = clean(r[f] as string) as T[keyof T];
+    for (const f of fields) if (typeof r[f] === "string") out[f] = safe(r[f] as string) as T[keyof T];
     return out;
   });
 }

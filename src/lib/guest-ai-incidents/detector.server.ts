@@ -10,7 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmMessage, LlmResult } from "@/lib/guest-ai/llm/contracts";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
-import { fetchStoredTextGuard } from "@/lib/guest-ai/data/credentials.server";
+import { conferenceUnavailable, fetchStoredTextGuard } from "@/lib/guest-ai/data/credentials.server";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
 import { getGuestAiDb, type GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import {
@@ -190,7 +190,7 @@ export async function runIncidentDetector(
     // só com chamado aberto há o que baixar, e só aí a fila importa
     const queue = open.length ? await readQueue(db, scope.id) : null;
     // M7.5.61: a mesma conferência com o cadastro; se ela não puder ser lida, vale o filtro de sempre e a leitura segue
-    const guard = await fetchStoredTextGuard(scope.propertyId, { db });
+    const guard = (await fetchStoredTextGuard(scope.propertyId, { db })) ?? conferenceUnavailable("ocorrencias");
     const conferred = (xs: ReadonlyArray<{ speaker: string; text: string }>) =>
       (guard ? guard.clean(xs) : xs.map((x) => x.text)).map((t) => SECRET_SCRUBBER.apply(t));
     /** Uma leitura do modelo. `null` = falhou ou veio sem decisão legível (`none` só vale quando ele disse `none`). */
