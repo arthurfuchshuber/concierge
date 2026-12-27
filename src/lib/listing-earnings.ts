@@ -1,7 +1,8 @@
 /**
  * FATURAMENTO POR ANÚNCIO, UMA FONTE SÓ (27/12/2026, regra do titular: a mesma informação nunca vem de dois caminhos).
  * Tudo sai da função `listing_earnings` do banco, que lê o extrato dos canais. Nenhum outro lugar soma reservas para
- * dizer faturamento. Aqui só se agrupa e se arredonda; o que o canal ainda não pagou fica sempre à parte.
+ * dizer faturamento. Aqui só se agrupa e se arredonda; o que o canal ainda não pagou e o que não tem registro no extrato
+ * ficam sempre à parte.
  */
 export type EarningsRow = {
   channel: string;
@@ -9,12 +10,18 @@ export type EarningsRow = {
   listing_id: string | null;
   listing_title: string | null;
   is_twin: boolean;
-  /** AAAA-MM: mês do pagamento; em `scheduled`, mês do check-in. */
+  /** AAAA-MM: mês do pagamento; em `scheduled` e `unrecorded`, mês do check-in. */
   month: string;
-  /** `received` = pago; `to_confirm` = pagamento avisado, ainda fora do arquivo; `scheduled` = ainda não pago. */
-  state: "received" | "to_confirm" | "scheduled";
+  /**
+   * `received` = pago; `to_confirm` = pagamento avisado, ainda fora do arquivo; `scheduled` = ainda não pago;
+   * `unrecorded` = o canal já devia ter pago e o extrato não tem nenhuma linha: falta importar o arquivo do período.
+   */
+  state: "received" | "to_confirm" | "scheduled" | "unrecorded";
   currency: string;
-  reservations: number;
+  /** Reservas da linha. A mesma pode ser paga em dois meses: conte códigos distintos, nunca some contagens. */
+  codes: string[];
+  /** Reservas em que só se conhece a cota do coanfitrião. */
+  host_unknown: string[];
   net: number;
   host: number;
   cohost: number;
@@ -46,6 +53,12 @@ export type Earnings = {
     cohost: number;
     estimated_splits: number;
   };
+  /** Sem registro no extrato: nem recebido, nem a receber. Fora de todos os valores acima. */
+  unrecorded: { reservations: number; net: number };
+  /** Reservas pagas cuja parte do anfitrião não se conhece (faltou o arquivo dele). */
+  host_unknown: number;
+  /** `false` = o total está incompleto, por `unrecorded` ou `host_unknown`. */
+  complete: boolean;
 };
 
 type RpcDb = {
@@ -85,14 +98,16 @@ const cents = (v: number) => Math.round(Number(v) * 100);
 
 /** Soma linhas da MESMA moeda, em centavos. */
 export function sumEarnings(rows: readonly EarningsRow[]): Earnings {
-  const paid = rows.filter((r) => r.state !== "scheduled");
+  const paid = rows.filter((r) => r.state === "received" || r.state === "to_confirm");
   const due = rows.filter((r) => r.state === "scheduled");
+  const missing = rows.filter((r) => r.state === "unrecorded");
   const sum = (list: readonly EarningsRow[], f: (r: EarningsRow) => number) =>
     list.reduce((a, r) => a + cents(f(r)), 0) / 100;
-  const count = (list: readonly EarningsRow[], f: (r: EarningsRow) => number) =>
-    list.reduce((a, r) => a + Number(f(r)), 0);
+  const count = (list: readonly EarningsRow[], f: (r: EarningsRow) => string[]) =>
+    new Set(list.flatMap((r) => f(r).map((code) => `${r.channel} ${code}`))).size;
+  const hostUnknown = count(paid, (r) => r.host_unknown);
   return {
-    reservations: count(paid, (r) => r.reservations),
+    reservations: count(paid, (r) => r.codes),
     gross: (cents(sum(paid, (r) => r.net)) + cents(sum(paid, (r) => r.channel_fee))) / 100,
     channel_fee: sum(paid, (r) => r.channel_fee),
     net: sum(paid, (r) => r.net),
@@ -105,12 +120,15 @@ export function sumEarnings(rows: readonly EarningsRow[]): Earnings {
       (r) => r.net,
     ),
     scheduled: {
-      reservations: count(due, (r) => r.reservations),
+      reservations: count(due, (r) => r.codes),
       net: sum(due, (r) => r.net),
       host: sum(due, (r) => r.host),
       cohost: sum(due, (r) => r.cohost),
-      estimated_splits: count(due, (r) => r.estimated_splits),
+      estimated_splits: due.reduce((a, r) => a + Number(r.estimated_splits), 0),
     },
+    unrecorded: { reservations: count(missing, (r) => r.codes), net: sum(missing, (r) => r.net) },
+    host_unknown: hostUnknown,
+    complete: missing.length === 0 && hostUnknown === 0,
   };
 }
 

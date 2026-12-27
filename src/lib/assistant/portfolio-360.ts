@@ -727,7 +727,8 @@ export function consolidateFinance(args: {
       discrepancias: reconcileProperty(byProp.get(id) ?? []).discrepancias.length,
     };
   });
-  const { estadias, totais, aReceber } = totaisDoExtrato(args.earnings);
+  const { estadias, totais, aReceber, semRegistroNoExtrato, reservasSemParteDoAnfitriao, totaisCompletos } =
+    totaisDoExtrato(args.earnings);
   const lanc = ledgerTotals(args.ledger);
   const repasse = repasseLiquido(totais, lanc, args.taxaGestaoPct);
   const semImovel = args.ledger.filter((e) => !e.property_id).length;
@@ -761,6 +762,9 @@ export function consolidateFinance(args: {
       recebiveisLivroCaixa: repasse.componentes.recebiveis,
     },
     aReceber,
+    semRegistroNoExtrato,
+    reservasSemParteDoAnfitriao,
+    totaisCompletos,
     repasseGlobal: repasse,
     rankingMaiorReceita: receita
       .sort((a, b) => b.receitaBruta - a.receitaBruta)

@@ -75,6 +75,7 @@ describe("repasse líquido (fórmula aprovada)", () => {
 });
 
 describe("totais pelo extrato", () => {
+  let n = 0;
   const earning = (o: Partial<EarningsRow>): EarningsRow => ({
     channel: "airbnb",
     property_id: "p1",
@@ -84,7 +85,8 @@ describe("totais pelo extrato", () => {
     month: "2026-12",
     state: "received",
     currency: "BRL",
-    reservations: 1,
+    codes: [`c${++n}`],
+    host_unknown: [],
     net: 0,
     host: o.net ?? 0,
     cohost: 0,
@@ -125,5 +127,30 @@ describe("totais pelo extrato", () => {
     });
     const none = { aPagarAberto: 0, aPagarQuitado: 0, aReceberAberto: 0, aReceberQuitado: 0 };
     expect(repasseLiquido(totais, none, 10).componentes.taxaGestao).toBe(105);
+  });
+
+  it("reserva paga em dois meses conta uma vez; sem registro e sem a parte do anfitrião deixam o total incompleto", () => {
+    const paga = [
+      earning({ codes: ["a", "b"], net: 100 }),
+      earning({ codes: ["a"], net: 50, month: "2027-01" }),
+    ];
+    expect(totaisDoExtrato(paga)).toMatchObject({
+      estadias: 2,
+      totais: { liquidoPagoPeloCanal: 150 },
+      totaisCompletos: true,
+    });
+    const falta = totaisDoExtrato([
+      ...paga,
+      earning({ state: "unrecorded", codes: ["z"], net: 700 }),
+      earning({ codes: ["c"], net: 80, host: 0, cohost: 80, host_unknown: ["c"] }),
+    ]);
+    expect(falta).toMatchObject({
+      estadias: 3,
+      totais: { liquidoPagoPeloCanal: 230 },
+      aReceber: { estadias: 0, liquido: 0 },
+      semRegistroNoExtrato: { estadias: 1, liquido: 700 },
+      reservasSemParteDoAnfitriao: 1,
+      totaisCompletos: false,
+    });
   });
 });

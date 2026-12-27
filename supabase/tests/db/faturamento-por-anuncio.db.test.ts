@@ -10,6 +10,7 @@ const sql = (f: string) => readFileSync(join(process.cwd(), "supabase/migrations
 const MIGRATION = sql("20261227150000_faturamento_por_anuncio.sql");
 const A = ID.PROP_A1;
 const A2 = "a0000000-0000-4000-8000-0000000000f2";
+const A3 = "a0000000-0000-4000-8000-0000000000f3";
 const B = ID.PROP_B;
 
 const SEED = `
@@ -53,10 +54,10 @@ const line = (l: Record<string, string | number | null>) => {
       .join(",")})`,
   );
 };
-const call = (from = "2026-01-01", to = "2026-12-31", ids = [A, A2, B]) =>
+const call = (from = "2026-01-01", to = "2999-12-31", ids = [A, A2, B]) =>
   `SELECT public.listing_earnings(ARRAY[${ids.map((i) => `'${i}'`).join(",")}]::uuid[], '${from}', '${to}')`;
-const read = (uid: string, from?: string, to?: string) => {
-  const r = as({ kind: "user", uid }, call(from, to));
+const read = (uid: string, from?: string, to?: string, ids?: string[]) => {
+  const r = as({ kind: "user", uid }, call(from, to, ids));
   expect(r.ok).toBe(true);
   return JSON.parse(r.out) as { rows: EarningsRow[]; denied: string[] };
 };
@@ -145,9 +146,9 @@ describe("faturamento por anúncio (20261227150000)", () => {
     });
     // 6) A receber: divisão real e estimada; cancelada, bloqueio e sem valor ficam fora.
     psql(`INSERT INTO public.property_reservations (property_id, checkin_date, checkout_date, net_total, cohost_payout, cohost_payout_estimate, status, source) VALUES
-      ('${A2}', '2026-07-01', '2026-07-03', 600, 150, null, 'confirmed', 'channex'), ('${A2}', '2026-07-05', '2026-07-06', 200, null, 40, 'confirmed', 'airbnb'),
-      ('${A2}', '2026-07-07', '2026-07-08', 999, null, null, 'cancelled', 'channex'), ('${A2}', '2026-07-08', '2026-07-09', 999, null, null, 'confirmed', 'manual'),
-      ('${A2}', '2026-07-09', '2026-07-10', null, null, null, 'confirmed', 'channex')`);
+      ('${A2}', '2999-07-01', '2999-07-03', 600, 150, null, 'confirmed', 'channex'), ('${A2}', '2999-07-05', '2999-07-06', 200, null, 40, 'confirmed', 'airbnb'),
+      ('${A2}', '2999-07-07', '2999-07-08', 999, null, null, 'cancelled', 'channex'), ('${A2}', '2999-07-08', '2999-07-09', 999, null, null, 'confirmed', 'manual'),
+      ('${A2}', '2999-07-09', '2999-07-10', null, null, null, 'confirmed', 'channex')`);
     // 7) Estadia longa ainda em curso: o que falta da segunda parte fica a receber.
     psql(
       `INSERT INTO public.property_reservations (property_id, guest_contacts, checkin_date, checkout_date, net_total, cohost_payout) VALUES ('${A2}', '{"code":"HMAAAAAAA7"}', '2026-08-01', '2999-01-01', 1000, 200)`,
@@ -172,7 +173,7 @@ describe("faturamento por anúncio (20261227150000)", () => {
     r.is_twin,
     r.month,
     r.state,
-    r.reservations,
+    r.codes.length,
     r.net,
     r.host,
     r.cohost,
@@ -194,11 +195,35 @@ describe("faturamento por anúncio (20261227150000)", () => {
   it("o que o canal ainda não pagou fica à parte, com a divisão estimada marcada", () => {
     const due = read(P.OWNER_A).rows.filter((r) => r.property_id === A2);
     expect(due.map(pick)).toEqual([
-      ["Studio 2", false, "2026-07", "scheduled", 2, 800, 610, 190, 0],
       ["Studio 2", false, "2026-08", "received", 1, 600, 600, 0, 0],
       ["Studio 2", false, "2026-08", "scheduled", 1, 400, 320, 80, 0],
+      ["Studio 2", false, "2999-07", "scheduled", 2, 800, 610, 190, 0],
     ]);
-    expect(due[0]!.estimated_splits).toBe(1);
+    expect(due[2]!.estimated_splits).toBe(1);
+  });
+
+  it("sem nenhuma linha no extrato: até 7 dias do check-in é a receber, depois é sem registro; só com a cota do coanfitrião não duplica", () => {
+    const day = (n: number) => `(now() at time zone 'America/Sao_Paulo')::date - ${n}`;
+    psql(`INSERT INTO public.properties (id, owner_id) VALUES ('${A3}', '${P.OWNER_A}');
+      INSERT INTO public.property_listing_raw_data VALUES ('${A3}', '4');
+      INSERT INTO public.channex_raw_records VALUES ('channel_listing', '4', '{"title":"Casa C"}');
+      INSERT INTO public.property_reservations (property_id, guest_contacts, checkin_date, checkout_date, net_total) VALUES
+        ('${A3}', null, ${day(7)}, ${day(5)}, 10), ('${A3}', null, ${day(8)}, ${day(5)}, 20), ('${A3}', '{"code":"HMAAAAAAA8"}', ${day(40)}, ${day(38)}, 400)`);
+    line({
+      listing_title: "Casa C",
+      confirmation_code: "HMAAAAAAA8",
+      entry_type: "cohost_share",
+      amount: 90,
+      profile_key: "gestor",
+    });
+    const rows = read(P.OWNER_A, undefined, undefined, [A3]).rows;
+    const by = (state: string) =>
+      rows
+        .filter((r) => r.state === state)
+        .map((r) => [r.net, r.host, r.cohost, r.codes.length, r.host_unknown]);
+    expect(by("scheduled")).toEqual([[10, 10, 0, 1, []]]);
+    expect(by("unrecorded")).toEqual([[20, 20, 0, 1, []]]);
+    expect(by("received")).toEqual([[90, 0, 90, 1, ["HMAAAAAAA8"]]]);
   });
 
   it("o período vale pelo dia do pagamento", () => {

@@ -377,7 +377,7 @@ export const CHECKIN_BASIS = {
     "Valores de cada reserva, pelo check-in, inclusive as que o canal ainda não pagou. Faturamento não é a soma das reservas: use GET /statement/summary, que traz cada anúncio e proprietário mês a mês, igual ao canal.",
 } as const;
 
-/** Grupo da fonte única (`listing_earnings`) como a API o mostra; `scheduled` nunca está dentro de `total`. */
+/** Grupo da fonte única (`listing_earnings`) como a API o mostra; `scheduled` e `unrecorded` nunca estão dentro de `total`. */
 function projectEarnings(rows: EarningsRow[]) {
   const e = sumEarnings(rows);
   return {
@@ -391,6 +391,9 @@ function projectEarnings(rows: EarningsRow[]) {
     extras: e.extras,
     to_confirm: e.to_confirm,
     scheduled: e.scheduled,
+    unrecorded: e.unrecorded,
+    host_unknown: e.host_unknown,
+    complete: e.complete,
   };
 }
 
@@ -442,6 +445,9 @@ export async function readPayoutSummary(db: ApiDb, propertyIds: string[], range:
       reservations: e.reservations,
       total_amount: e.net,
       to_confirm: e.to_confirm,
+      unrecorded: e.unrecorded,
+      host_unknown: e.host_unknown,
+      complete: e.complete,
     })),
     by_role: roles((e) => e),
     scheduled: {

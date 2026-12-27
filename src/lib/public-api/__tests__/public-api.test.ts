@@ -1499,8 +1499,8 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
     { property_id: P2, listing_id: "2", listing_title: "Casa Dois", state: "to_confirm", net: 200, host: 200 },
     { property_id: P2, listing_id: "2", listing_title: "Casa Dois", state: "scheduled", net: 400, host: 300, cohost: 100, estimated_splits: 1 },
     { property_id: P_OTHER, listing_id: "77", listing_title: "Alheio", net: 5000, host: 5000 },
-  ].map((r) => ({
-    channel: "airbnb", is_twin: false, month: "2026-12", state: "received", currency: "BRL", reservations: 1, cohost: 0, channel_fee: 0, cleaning_fee: 0, extras: 0, estimated_splits: 0, ...r,
+  ].map((r, i) => ({
+    channel: "airbnb", is_twin: false, month: "2026-12", state: "received", currency: "BRL", codes: [`c${i}`], host_unknown: [], cohost: 0, channel_fee: 0, cleaning_fee: 0, extras: 0, estimated_splits: 0, ...r,
   }));
 
   async function payoutDb(key: string, scopes: string[]) {
@@ -1564,7 +1564,7 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
     const range = { from: "2026-12-01", to: "2026-12-31" };
     const out = await readPayoutSummary(db, [P1, P2], range);
     expect(out.basis).toBe("payment_date");
-    expect(out.data).toEqual([{ destination_type: "unknown", destination_label: null, currency: "BRL", reservations: 3, total_amount: 949.84, to_confirm: 200 }]);
+    expect(out.data).toEqual([{ destination_type: "unknown", destination_label: null, currency: "BRL", reservations: 3, total_amount: 949.84, to_confirm: 200, unrecorded: { reservations: 0, net: 0 }, host_unknown: 0, complete: true }]);
     expect(out.by_role).toEqual([
       { role: "host", currency: "BRL", total_amount: 746.28 },
       { role: "cohost", currency: "BRL", total_amount: 203.56 },

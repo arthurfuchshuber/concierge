@@ -6,14 +6,19 @@
 --   received    o que o canal pagou, pelo DIA DO PAGAMENTO, como na página de Ganhos: inclui cancelada com valor retido,
 --               danos, devoluções, ajustes e taxas;
 --   to_confirm  pagamento avisado pelo canal que ainda não veio no arquivo;
---   scheduled   reserva confirmada que o canal ainda não pagou, pelo dia do check-in (previsão, nunca somada ao recebido).
+--   scheduled   reserva confirmada que o canal ainda não pagou, pelo dia do check-in (previsão, nunca somada ao recebido);
+--   unrecorded  reserva confirmada com check-in há mais de 7 dias e nenhuma linha no extrato: o canal já devia ter pago, então
+--               falta importar o arquivo do período. Não é recebido nem "a receber". (7 dias = maior espera vista no Airbnb.)
 --
 -- Valores: net = o que o canal pagou pelo anúncio (anfitrião + coanfitrião); channel_fee = comissão do canal (já fora do
 -- net; bruto = net + channel_fee); cleaning_fee = taxa de limpeza incluída no net; host + cohost = net; extras = parte do
 -- net que não é a própria reserva (danos, devoluções, ajustes, taxas).
 --
 -- A cota do coanfitrião aparece duas vezes no extrato (sai do anfitrião e entra no coanfitrião): aqui ela só divide o net,
--- nunca soma de novo nem faz falta quando o arquivo do coanfitrião não foi importado.
+-- nunca soma de novo nem faz falta quando o arquivo do coanfitrião não foi importado. No caso contrário, só com o arquivo do
+-- coanfitrião, a parte do anfitrião é DESCONHECIDA (não zero): a reserva vem em host_unknown e o total está incompleto.
+--
+-- codes = reservas da linha. A mesma reserva pode ser paga em dois meses: quem soma linhas conta cada código uma vez.
 --
 -- O QUE NÃO MUDA: nenhuma tabela, reserva, valor ou linha do extrato. Só cria a função. Pode rodar de novo.
 -- Depende de 20261226180000 e 20261226200000 (já aplicadas).
@@ -46,6 +51,7 @@ with houses as materialized (
               when mine.code is not null then -s.amount
               when other.code is not null then 0
               else s.amount end as cohost,
+         s.entry_type = 'cohost_share' and mine.code is null and other.code is null as host_unknown,
          case when s.entry_type = 'reservation' then coalesce(s.service_fee, case when s.source = 'notice' then r.ota_commission end, 0) else 0 end as channel_fee,
          case when s.entry_type = 'reservation' then coalesce(s.cleaning_fee, case when s.source = 'notice' then r.cleaning_fee end, 0) else 0 end as cleaning_fee
     from st s
@@ -53,26 +59,29 @@ with houses as materialized (
     left join lateral (select o.code from hosts o where o.channel = s.channel and o.code = s.code limit 1) other on true
     left join public.property_reservations r on r.id = s.reservation_id
 ), got as (
-  select reservation_id, sum(net) as net from paid where entry_type = 'reservation' and reservation_id is not null group by 1
+  select reservation_id, sum(net) filter (where entry_type = 'reservation') as net
+    from paid where entry_type in ('reservation', 'cohost_share') and reservation_id is not null group by 1
 ), due as (
   -- Falta receber: a reserva inteira, ou o resto dela enquanto o hóspede não saiu (estadia longa é paga em partes).
   select case when coalesce(r.ota_name, '') ilike '%airbnb%' or r.ota_name is null then 'airbnb' else lower(r.ota_name) end as channel,
          r.id as reservation_id, r.property_id, r.checkin_date as day, r.id::text as code, coalesce(nullif(r.currency, ''), 'BRL') as currency,
          r.net_total - coalesce(g.net, 0) as net, (r.net_total - coalesce(g.net, 0)) / r.net_total as part,
          coalesce(r.cohost_payout, r.cohost_payout_estimate, 0) as cohost, r.cohost_payout is null as split_estimated,
+         case when g.reservation_id is null and r.checkin_date < (now() at time zone 'America/Sao_Paulo')::date - 7
+              then 'unrecorded' else 'scheduled' end as state,
          coalesce(r.ota_commission, 0) as channel_fee, coalesce(r.cleaning_fee, 0) as cleaning_fee
     from public.property_reservations r
     join houses h on h.property_id = r.property_id
     left join got g on g.reservation_id = r.id
    where r.status = 'confirmed' and r.source <> 'manual' and r.net_total > 0
-     and (g.net is null or (r.net_total - g.net > 0.05 and r.checkout_date >= (now() at time zone 'America/Sao_Paulo')::date))
+     and (g.reservation_id is null or (r.net_total - g.net > 0.05 and r.checkout_date >= (now() at time zone 'America/Sao_Paulo')::date))
 ), lines as (
   select channel, property_id, listing_id, listing_title, reservation_id, day, code, currency, state, entry_type in ('reservation', 'cohost_share') as is_booking,
-         net, cohost, channel_fee, cleaning_fee, false as split_estimated
+         net, cohost, channel_fee, cleaning_fee, false as split_estimated, host_unknown
     from paid
   union all
-  select channel, property_id, null, null, reservation_id, day, code, currency, 'scheduled', true,
-         net, round(cohost * part, 2), round(channel_fee * part, 2), round(cleaning_fee * part, 2), split_estimated
+  select channel, property_id, null, null, reservation_id, day, code, currency, state, true,
+         net, round(cohost * part, 2), round(channel_fee * part, 2), round(cleaning_fee * part, 2), split_estimated, false
     from due
 ), only_one as (
   select l.property_id, max(l.airbnb_listing_id) as listing_id
@@ -91,7 +100,8 @@ with houses as materialized (
 ), grouped as (
   select n.channel, n.property_id, n.ad as listing_id, case when n.ad is null then max(n.listing_title) end as loose_title,
          date_trunc('month', n.day)::date as month, n.state, n.currency,
-         count(distinct n.code) filter (where n.is_booking) as reservations,
+         coalesce(jsonb_agg(distinct n.code) filter (where n.is_booking), '[]'::jsonb) as codes,
+         coalesce(jsonb_agg(distinct n.code) filter (where n.host_unknown), '[]'::jsonb) as host_unknown,
          sum(n.net) as net, sum(n.net - n.cohost) as host, sum(n.cohost) as cohost,
          sum(n.channel_fee) as channel_fee, sum(n.cleaning_fee) as cleaning_fee,
          coalesce(sum(n.net) filter (where not n.is_booking), 0) as extras,
@@ -110,7 +120,7 @@ select jsonb_build_object(
          'listing_title', coalesce(t.twin_title, m.primary_title, c.title, g.loose_title),
          'is_twin', t.twin_title is not null,
          'month', to_char(g.month, 'YYYY-MM'),
-         'state', g.state, 'currency', g.currency, 'reservations', g.reservations,
+         'state', g.state, 'currency', g.currency, 'codes', g.codes, 'host_unknown', g.host_unknown,
          'net', g.net, 'host', g.host, 'cohost', g.cohost, 'channel_fee', g.channel_fee, 'cleaning_fee', g.cleaning_fee,
          'extras', g.extras, 'estimated_splits', g.estimated_splits)
        order by g.month, g.channel, g.property_id, g.listing_id, g.loose_title, g.state, g.currency), '[]'::jsonb))

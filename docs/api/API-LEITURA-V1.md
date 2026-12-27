@@ -400,6 +400,12 @@ canceladas com valor retido, danos, devoluções e ajustes. Os campos têm o mes
 | `extras` | Parte do `total` que não é a reserva: danos, devoluções, ajustes e taxas. |
 | `to_confirm` | Parte do `total` que ainda é só aviso de pagamento, sem o arquivo do canal. |
 | `scheduled` | Reservas confirmadas que o canal **ainda não pagou**, pelo check-in. Fora do `total`: nunca some. |
+| `unrecorded` | Reservas confirmadas com check-in há mais de 7 dias e nenhuma linha no extrato: falta importar o arquivo do canal. Não são recebidas nem a receber. Fora do `total`. |
+| `host_unknown` | Quantas reservas pagas só têm a cota do coanfitrião. A parte do anfitrião é desconhecida, não zero. |
+| `complete` | `false` quando há `unrecorded` ou `host_unknown`: não apresente o total como fechado. |
+
+`reservations` conta cada reserva uma vez no período. Uma reserva paga em dois meses aparece nos dois em `by_month`, então a soma
+dos meses pode ser maior que o total.
 
 `GET /reservations` mostra cada reserva pelo check-in (`basis: "checkin"`). Faturamento não é a soma das reservas.
 
@@ -411,7 +417,7 @@ Filtros: `from`, `to` (AAAA-MM-DD, dia do pagamento, `to` inclusivo; padrão úl
 
 ```json
 { "range": { "from": "2026-12-01", "to": "2026-12-31" }, "basis": "payment_date",
-  "data": [ { "destination_type": "unknown", "destination_label": null, "currency": "BRL", "reservations": 3, "total_amount": 949.84, "to_confirm": 200 } ],
+  "data": [ { "destination_type": "unknown", "destination_label": null, "currency": "BRL", "reservations": 3, "total_amount": 949.84, "to_confirm": 200, "unrecorded": { "reservations": 0, "net": 0 }, "host_unknown": 0, "complete": true } ],
   "by_role": [ { "role": "host", "currency": "BRL", "total_amount": 746.28 }, { "role": "cohost", "currency": "BRL", "total_amount": 203.56 } ],
   "scheduled": { "data": [ { "currency": "BRL", "reservations": 1, "total_amount": 400, "estimated_splits": 1 } ],
                  "by_role": [ { "role": "host", "currency": "BRL", "total_amount": 300 }, { "role": "cohost", "currency": "BRL", "total_amount": 100 } ] },

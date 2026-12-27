@@ -27,7 +27,7 @@ import {
 import { financialAccess, paidItems, paidRange, PAID_LIST_MAX, PAID_READ_LIMIT, type PaidRow } from "./paid-costs";
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import type { AssistantToolContext } from "./tools.server";
-import { byMonth, fetchListingEarnings } from "@/lib/listing-earnings";
+import { byMonth, fetchListingEarnings, sumEarnings } from "@/lib/listing-earnings";
 import { buildMultiPropertyTools } from "./tools-multi-property.server";
 import { buildDisputeDossier } from "./dispute-dossier";
 import { COMPLEX_PROPERTY_COLUMNS } from "@/lib/guest-ai/data/projections";
@@ -198,6 +198,8 @@ const EARNINGS_NOTES = [
   "faturamento, comissão e repasse do canal vêm do extrato dos canais, pelo DIA DO PAGAMENTO, com canceladas de valor retido, danos, devoluções e ajustes",
   "aReceber = reservas confirmadas com check-in no período que o canal ainda não pagou; fora dos totais",
   "aindaPorConfirmar = parte dos totais que o canal avisou que pagou e o arquivo dele ainda não trouxe",
+  "semRegistroNoExtrato = reservas que o canal já devia ter pago e não estão no extrato: não são recebidas nem a receber, falta importar o arquivo do canal",
+  "totaisCompletos = false: diga que o total está incompleto e por quê (veja avisos), nunca o apresente como fechado",
 ];
 
 /** Fonte única do faturamento. Os totais ficam em reais; outra moeda vira aviso, nunca soma. */
@@ -205,16 +207,24 @@ async function readEarnings(db: AnyClient, propertyIds: string[], de: string, at
   const { rows, denied, error } = await fetchListingEarnings(db, propertyIds, de, ate);
   const semPermissao = propertyIds.length > 0 && denied.length === propertyIds.length;
   const outras = [...new Set(rows.map((r) => r.currency).filter((c) => c !== "BRL"))];
+  const brl = rows.filter((r) => r.currency === "BRL");
+  const e = sumEarnings(brl);
   return {
     erro: error
       ? fromDbError(error, "leitura", "o faturamento")
       : semPermissao
         ? toolError("sem_permissao", "Esta pessoa não tem permissão para ver valores financeiros.")
         : null,
-    rows: rows.filter((r) => r.currency === "BRL"),
+    rows: brl,
     avisos: [
       ...(outras.length ? [`há valores em ${outras.join(", ")} fora destes totais`] : []),
       ...(denied.length ? [`${denied.length} imóvel(is) sem permissão financeira: fora destes totais`] : []),
+      ...(e.unrecorded.reservations
+        ? [`${e.unrecorded.reservations} reserva(s) sem registro no extrato: falta importar o arquivo do canal, o total está incompleto`]
+        : []),
+      ...(e.host_unknown
+        ? [`${e.host_unknown} reserva(s) só com a cota do coanfitrião: a parte do anfitrião é desconhecida, o total está incompleto`]
+        : []),
     ],
   };
 }
@@ -346,7 +356,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         if (res.error) return fromDbError(res.error, "leitura", "as reservas");
         if (fat.erro) return fat.erro;
         const { discrepancias } = reconcileProperty((res.data ?? []) as ReconcileReservation[]);
-        const { estadias, totais, aReceber } = totaisDoExtrato(fat.rows);
+        const { estadias, totais, ...foraDosTotais } = totaisDoExtrato(fat.rows);
         const lanc = ledgerTotals(
           (led.error ? [] : (led.data ?? [])) as Array<{
             direction: string;
@@ -374,7 +384,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           periodo: { de, ate },
           estadias,
           totais,
-          aReceber,
+          ...foraDosTotais,
           porMes: byMonth(fat.rows).map((m) => ({
             mes: m.month,
             bruto: m.gross,
@@ -382,6 +392,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             doAnfitriao: m.host,
             doCoAnfitriao: m.cohost,
             aReceber: m.scheduled.net,
+            semRegistroNoExtrato: m.unrecorded.net,
           })),
           discrepancias,
           ...(fat.rows.some((r) => r.is_twin)
@@ -404,7 +415,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             "diárias brutas = o que o canal pagou mais a comissão dele; taxa de gestão incide sobre o valor pago pelas reservas; livro-caixa filtrado por vencimento no período",
             "discrepâncias: reservas com check-in no período",
           ],
-          orientacao: estadias || aReceber.estadias ? undefined : NO_ACCESS_HINT,
+          orientacao: fat.rows.length ? undefined : NO_ACCESS_HINT,
         };
       },
     },
@@ -718,7 +729,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             "livro-caixa filtrado por vencimento no período; taxa de gestão incide sobre o valor pago pelas reservas",
             "custo do imóvel = comissão do canal + taxa de limpeza + despesas do livro-caixa",
           ],
-          orientacao: out.estadias || out.aReceber.estadias ? undefined : NO_ACCESS_HINT,
+          orientacao: fat.rows.length ? undefined : NO_ACCESS_HINT,
         };
       },
     },

@@ -66,7 +66,7 @@ export function reconcileProperty(rows: ReconcileReservation[]) {
 }
 
 // Totais de um conjunto de linhas da fonte única do faturamento (extrato dos canais), nos nomes que o Assistente usa.
-// O que o canal ainda não pagou nunca entra nos totais: sai em `aReceber`.
+// O que o canal ainda não pagou (`aReceber`) e o que não tem registro no extrato nunca entram nos totais.
 export function totaisDoExtrato(rows: readonly EarningsRow[]) {
   const e = sumEarnings(rows);
   return {
@@ -88,6 +88,9 @@ export function totaisDoExtrato(rows: readonly EarningsRow[]) {
       doCoAnfitriao: e.scheduled.cohost,
       comDivisaoEstimada: e.scheduled.estimated_splits,
     },
+    semRegistroNoExtrato: { estadias: e.unrecorded.reservations, liquido: e.unrecorded.net },
+    reservasSemParteDoAnfitriao: e.host_unknown,
+    totaisCompletos: e.complete,
   };
 }
 

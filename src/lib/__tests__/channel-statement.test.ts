@@ -377,7 +377,8 @@ describe("resumo da API: canal, anúncio isolado e total do proprietário", () =
     month: "2026-05",
     state: "received",
     currency: "BRL",
-    reservations: 1,
+    codes: ["r1"],
+    host_unknown: [],
     net: 0,
     host: 0,
     cohost: 0,
@@ -427,7 +428,8 @@ describe("resumo da API: canal, anúncio isolado e total do proprietário", () =
       earning({ net: 100.1, host: 59.9, cohost: 40.2, channel_fee: 20 }),
       earning({ month: "2026-06", state: "to_confirm", net: 10, host: 10 }),
       earning({ month: "2026-06", state: "scheduled", net: 77, host: 70, cohost: 7 }),
-      earning({ ...twin, net: 30.2, host: 30.2 }),
+      earning({ ...twin, codes: ["r2"], net: 30.2, host: 30.2 }),
+      earning({ ...twin, codes: ["r3"], state: "unrecorded", net: 500, host: 500 }),
     ];
     return readStatementSummary(
       {
@@ -465,6 +467,10 @@ describe("resumo da API: canal, anúncio isolado e total do proprietário", () =
       cohost: 40.2,
       gross: 160.3,
       to_confirm: 10,
+      // A mesma reserva paga em maio e em junho conta uma vez no período.
+      reservations: 2,
+      unrecorded: { reservations: 1, net: 500 },
+      complete: false,
       scheduled: { net: 77, host: 70, cohost: 7 },
     });
     expect(owner.by_month.map((m) => [m.month, m.total, m.host, m.scheduled.net])).toEqual([

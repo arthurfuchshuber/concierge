@@ -384,7 +384,8 @@ describe("conciliação financeira: livro-caixa ilegível não some em silêncio
       month: "2026-12",
       state: "received",
       currency: "BRL",
-      reservations: 1,
+      codes: ["c1"],
+      host_unknown: [],
       net: 500,
       host: 500,
       cohost: 0,
@@ -404,6 +405,19 @@ describe("conciliação financeira: livro-caixa ilegível não some em silêncio
     expect(r.totais).toMatchObject({ faturamentoBruto: 800, liquidoPagoPeloCanal: 700 });
     expect(r.porMes).toMatchObject([{ mes: "2026-12", bruto: 800 }]);
     expect(r.avisos).toEqual([expect.stringContaining("USD")]);
+
+    const incompleto = await runRo(
+      ctx({ ...tables, listing_earnings: [l, { ...l, state: "unrecorded", codes: ["c2"], net: 70 }] }),
+      "conciliar_financeiro_imovel",
+      args,
+    );
+    expect(incompleto).toMatchObject({
+      totais: { liquidoPagoPeloCanal: 500 },
+      semRegistroNoExtrato: { estadias: 1, liquido: 70 },
+      totaisCompletos: false,
+      fechaSemDiscrepancia: false,
+      avisos: [expect.stringContaining("sem registro no extrato")],
+    });
 
     const consolidado = { ...args, imovel_ids: null };
     for (const [tool, a] of [
