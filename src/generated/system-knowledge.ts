@@ -7467,6 +7467,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ad59968fddb73dcdb7e46d0ca92e38c1"
   },
   {
+    "doc_key": "rule:PUBLISH_PENDING",
+    "kind": "rule",
+    "title": "Regra — PUBLISH_PENDING",
+    "content": "Marca gravada ANTES de recriar o vínculo: só quem foi religado aqui precisa ser publicado. Sem ela, retomar um par\nque já estava na unidade certa publicaria no Airbnb um anúncio que o anfitrião deixou oculto.",
+    "source_path": "src/lib/channex-twins.server.ts",
+    "audience": [],
+    "content_hash": "cd3daf748ae283abfcbda1bc19e49919"
+  },
+  {
     "doc_key": "rule:PULSE_TIMEOUT_MS",
     "kind": "rule",
     "title": "Regra — PULSE_TIMEOUT_MS",
