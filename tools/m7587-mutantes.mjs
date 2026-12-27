@@ -31,6 +31,7 @@ const M = [
   [S, "nota não avisa", "if (inParallel && res.pendingNote === true) notify =", "if (false) notify ="],
   [D, "conversa assumida", 'if (conv.status === "assigned") return "team_first";', ""],
   [D, "cartão tocado", 'if (row.status !== "pending") return "team_first";', "", 'if ((r as { result?: string } | null)?.result !== "expired") return "team_first";', ""],
+  [D, "assume durante a retirada", 'if (now?.status === "assigned" || now?.assigned_to) result = "team_first";', ""],
   [D, "outra conversa", '.eq("id", p.decisionId).eq("conversation_id", p.conversationId)', '.eq("id", p.decisionId)'],
   [D, "equipe sem a pergunta", '${(row.question_text ?? "").replace(/\\*\\*/g, "").trim()}', ""],
   [H, "tempo apaga", "reason: joinOpenProblems([...added, ...waiting]),", "reason: joinOpenProblems(added),"],

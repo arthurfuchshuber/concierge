@@ -1027,7 +1027,13 @@ export async function withdrawPendingDecision(
     const { data: r, error: rpcError } = await db.rpc("guest_ai_decision_expire", { p_decision_id: row.id });
     if (rpcError) return "failed";
     if ((r as { result?: string } | null)?.result !== "expired") return "team_first";
-    await (deps.settle ?? settleDecisionItem)(db, p.conversationId);
+    const queue = await (deps.settle ?? settleDecisionItem)(db, p.conversationId);
+    // alguém pode ter assumido entre a primeira leitura e a retirada do cartão: aí a conversa é dessa pessoa
+    let result: WithdrawResult = "withdrawn";
+    if (queue === "not_queued" || queue === "failed") {
+      const { data: now } = await db.from("property_chat_conversations").select("status, assigned_to").eq("id", p.conversationId).maybeSingle();
+      if (now?.status === "assigned" || now?.assigned_to) result = "team_first";
+    }
     await (deps.notify ?? notifyDecision)(db, { conversationId: p.conversationId, reason: `O hóspede encerrou este pedido, e os botões saíram. Se a pergunta trazia outro ponto, ele ainda precisa de resposta: ${(row.question_text ?? "").replace(/\*\*/g, "").trim()}` }).catch(() => false);
     const { logSystemEvent } = await import("@/lib/audit/events.server");
     await logSystemEvent(db as never, {
@@ -1042,8 +1048,8 @@ export async function withdrawPendingDecision(
       conversationId: p.conversationId,
       propertyId: row.property_id,
       metadata: { kind: row.kind, message_id: p.messageId, contract_version: 1 },
-    });
-    return "withdrawn";
+    }).catch(() => undefined);
+    return result;
   } catch {
     return "failed";
   }

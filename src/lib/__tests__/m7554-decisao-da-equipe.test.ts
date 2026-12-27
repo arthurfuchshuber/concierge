@@ -664,6 +664,17 @@ describe("o hóspede encerrou o pedido, ou havia outro ponto (M7.5.87)", () => {
     expect(b.w.cards()[0]).toMatchObject({ status: "pending" });
     expect(a.notify).not.toHaveBeenCalled();
   });
+  it("alguém assume enquanto o cartão sai: vale a equipe, e a fila dela não é mexida", async () => {
+    for (const [reason, status] of [[CARD, "needs_human"], [null, "ai"]] as const) {
+      const { w, notify } = await waiting(reason, status);
+      const rpc = w.db.rpc.bind(w.db);
+      const db = { from: w.db.from.bind(w.db), rpc: async (fn: string, a: Row) => (Object.assign(w.conv, { status: "assigned", assigned_to: "u1" }), rpc(fn, a)) } as unknown as DecisionDb;
+      expect(await withdrawPendingDecision({ conversationId: "c1", messageId: "m1", decisionId: "d1" }, { db, notify: notify as never }), status).toBe("team_first");
+      expect(w.conv, status).toMatchObject({ status: "assigned", handoff_reason: reason });
+    }
+    const quiet = await waiting(null, "ai");
+    expect(await quiet.out()).toBe("withdrawn");
+  });
   it("cartão de outra conversa não sai", async () => {
     const { w, out } = await waiting(CARD);
     w.cards()[0]!.conversation_id = "c2";
