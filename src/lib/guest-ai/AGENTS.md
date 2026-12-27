@@ -1008,6 +1008,17 @@ Testes: `src/lib/__tests__/m7568-turno-morto.test.ts`, `__tests__/m7568-marca-de
 - `resolvePause` limpa só a pausa que foi lida (compara `paused_until` como o banco devolveu) e `resumeConversation` relê a conversa antes de decidir. Sem isso, a varredura apagava a pausa que a equipe acabara de renovar.
 - `guest_ai.turn_stage` marca que o turno chegou à chamada do modelo. Geração morta SEM a marca = morreu montando o contexto.
 
+## Resposta escrita que não chega ao hóspede, chat do guia (M7.5.88, 27/12/2026)
+Testes: o bloco M7.5.88 de `m7568-turno-morto.test.ts`, `turn-g1.test.ts` (`keepAlive`) e `m7523-guia-equipe-entra-durante-geracao.test.ts`; mutantes em `tools/m7588-mutantes.mjs`.
+- Caso real: 1 turno do guia em 30 dias terminou com `reply` pronto e nada gravado, sem erro nem aviso. Causa NÃO provada; a hipótese é a página fechada no meio (o Worker pode cancelar o que resta da requisição).
+- O turno do guia roda dentro da requisição do hóspede, sob `keepAlive`. Isso dá até 30 s após a desconexão, não o turno inteiro.
+- `runDeadTurnResume` trata como turno morto, SÓ no guia, a geração `available` + `reply` com texto, terminada há 3 min, sem fala depois e sem `guest_ai.reply_not_sent` que explique (`duplicate` e `failed` não explicam). A IA escreve de novo; o texto antigo nunca é entregue. `no_question_ack` e silêncio são decisão da IA. Uma nova vez só; falhou = um aviso.
+- `guest_ai.guide_delivery` (chave única por geração) dá um só dono à gravação: `entrega` (o turno que escreveu, antes da última barreira) ou `retomada` (antes de descartar). Quem perde não grava. Erro ao reservar: a retomada não anda, o turno original responde.
+- Gravação que falhou (`failed`) mantém a reserva: um erro de rede não prova que o banco recusou, e escrever de novo poderia duplicar. O próprio turno já chama a equipe; se esse aviso também falhou, a varredura avisa.
+- Medir: `dead_turn_resume` e `dead_turn_alerted` com `reason = resposta_nao_entregue`; duplicidade evitada = `reply_not_sent` com `duplicate` no guia, ou retomada cuja geração tem `guide_delivery` = `entrega`.
+- Toda saída nova que descarte uma resposta escrita no guia precisa registrar o motivo (`recordReplyNotSent`), senão a retomada a entende como perdida.
+- Airbnb: sem retomada de resposta escrita (o envio passa pela plataforma, que pode ter recebido).
+
 ## Tempo do turno na fila do disparo (M7.5.69, medição, 26/12/2026)
 Teste: `src/lib/__tests__/m7569-tempo-na-fila.test.ts`.
 - O pg_net entrega em lotes, um depois do outro: o turno de um hóspede pode esperar o de outro ou uma rotina. `guest_ai.turn_arrived` e `guest_ai.turn_left` guardam disparo, chegada e saída, pelo relógio do servidor, sem texto. O corpo do disparo leva `dispatchedAt`.
