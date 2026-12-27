@@ -122,9 +122,10 @@ describe("F4 · o que a IA declara não saber", () => {
     expect(gaps.stored).toEqual(clean.stored);
     expect(gaps.requests).toEqual(clean.requests);
     expect(gaps.traces).toHaveLength(1);
-    expect(clean.trace).not.toHaveProperty("blocked_detail");
+    // a medida da entrada vai em todo turno, igual nos dois: a lacuna é a única diferença
+    expect(clean.trace?.blocked_detail).toMatch(/^tamanho:[a-z]+=\d+(;[a-z]+=\d+)*$/);
     expect(gaps.trace?.blocked_detail).toBe(
-      "lacunas:1;assuntos=itens_da_casa;capacidades=local_places",
+      `lacunas:1;assuntos=itens_da_casa;capacidades=local_places, ${clean.trace!.blocked_detail}`,
     );
     expect(JSON.stringify(gaps.trace)).not.toMatch(/liquidificador|motivo escrito/);
     const { blocked_detail: _, total_ms: _a, remaining_ms: _b, ...same } = gaps.trace!;
