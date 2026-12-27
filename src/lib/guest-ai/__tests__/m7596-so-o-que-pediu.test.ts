@@ -28,6 +28,13 @@ describe("M7.5.96", () => {
     expect(p).not.toContain("quando existir, o caminho que ela tem");
   });
 
+  it("prazo encerrado: mudar a data não dá; cancelar sem custo não dá, mas cancelar nunca é dito impossível", () => {
+    const p = buildSystemPrompt("airbnb", undefined, { phase: "pre_stay" });
+    expect(p).toMatch(/Mudança de data que não dá \(noites ocupadas ou prazo encerrado\): diga isso com o motivo que basta e pare aí/);
+    expect(p).toMatch(/terminou o prazo para cancelar sem custo, sem afirmar que cancelar é impossível/);
+    expect(p).toMatch(/só entra se a pessoa perguntar como ou quiser cancelar mesmo assim, sem prometer reembolso/);
+  });
+
   it("várias perguntas pedem várias respostas curtas; persuadir é um argumento, não uma lista", () => {
     const p = buildSystemPrompt("airbnb", undefined, { phase: "inquiry" });
     expect(p).toMatch(/várias perguntas na mesma mensagem pedem uma frase curta para cada/);
