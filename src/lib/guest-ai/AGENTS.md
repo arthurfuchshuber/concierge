@@ -1077,3 +1077,12 @@ Teste: `src/lib/__tests__/m7590-promessa-com-pedido.test.ts`.
 - Resposta com promessa sai do slot com cartão aberto, cartão pendente do mesmo assunto ou conversa em "Humano". Código novo em `OpenDecisionResult` precisa entrar na tabela do teste.
 - Só pedido igual (`same`) vale o cartão que já está lá. Mudou e a equipe decidiu o antigo no instante da retirada ⇒ o novo abre. Recusado na gravação por um cartão de outro turno, pendente ou já decidido, que não seja o mesmo pedido ⇒ "Humano". Nunca há dois pendentes.
 - LIMITE: promessa que a IA não declara e que a leitura do texto não percebe continua fora. Só medir; não ampliar por palavras.
+
+## Pergunta à equipe não se perde nem trava a conversa (M7.5.87, 27/12/2026 — `system.2026-12-27.3`)
+Testes: `__tests__/m7524-assunto-com-equipe.test.ts`, `../__tests__/m7554-decisao-da-equipe.test.ts`, `../__tests__/m71-handoff-alert.test.ts` e a montagem real.
+- Caso real: a pergunta tinha dois assuntos e virou um cartão cujos botões só respondiam um; a pessoa aceitou a regra, a resposta foi barrada e a conversa caiu em "Humano".
+- `requestWithdrawn`: a IA declara que a pessoa desistiu ou aceitou a regra. O código só retira o cartão com o trecho literal na mensagem atual, um único caso, `related`, decisão pendente que ninguém assumiu e nenhum pedido igual no turno. Cancelamento e condição comercial ficam com a equipe. Quem tocou ou assumiu antes vale mais: a IA não fala.
+- `teamDecision.rest` e `requestWithdrawn.rest`: o que os botões não respondem vai à equipe como item próprio. Ausente não quer dizer resolvido: ao retirar o cartão, a equipe recebe a pergunta inteira que saiu.
+- O motivo do chamado SOMA (`handoff-alert.ts`): a semelhança decide só o aviso, nunca apaga texto; nem o tempo nem o tamanho tiram item. O toque e a desistência tiram só o item do cartão (`settleDecisionItem`), e a conversa volta à IA quando não sobra nada.
+- Encaminhamento sem texto sobre o que só espera o toque avisa a equipe e não tira a conversa da IA; se a pessoa perguntou algo e ficou sem texto, relatou problema ou há urgência alta, uma pessoa é chamada.
+- LIMITE: se a IA junta dois assuntos num cartão e não preenche `rest`, o código não tem como separar; a pergunta inteira fica visível no cartão.
