@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T19:37:34.463Z";
+export const GENERATED_AT = "2026-12-27T19:39:35.042Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5179,15 +5179,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/site-url.ts",
     "audience": [],
     "content_hash": "918a81feb9329321a5faff68010176f5"
-  },
-  {
-    "doc_key": "rule:LEGACY_IMPORT_UNTIL",
-    "kind": "rule",
-    "title": "Regra — LEGACY_IMPORT_UNTIL",
-    "content": "Importações até esta data não conferiam a janela. Depois dela, um período com o mesmo formato entrou de propósito\n(janela não lida) e vale como bloqueio.",
-    "source_path": "src/lib/ical-window.ts",
-    "audience": [],
-    "content_hash": "0ad73f800e84f4f023959397215f93b3"
   },
   {
     "doc_key": "rule:LEGACY_PREFIX",
