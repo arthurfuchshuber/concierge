@@ -54,6 +54,23 @@ export async function loadManagerSides(db: AnySb, propertyIds: string[]): Promis
     if (!l.channex_channel_id) continue;
     chansOf.set(l.property_id, (chansOf.get(l.property_id) ?? new Set()).add(l.channex_channel_id));
   }
+  // anúncio gêmeo ativo (26/12/2026) conta como anúncio da casa: se estiver em outro perfil do Airbnb, a casa
+  // fica com dois perfis e sai sem gestão (mesma regra de sempre), em vez de herdar o lado do perfil do cadastro
+  const twins = await db
+    .from("channex_twin_links")
+    .select("property_id, channel_id")
+    .in("property_id", propertyIds)
+    .eq("status", "active")
+    .limit(2000);
+  if (twins.error)
+    return {
+      ...EMPTY,
+      avisos: ["não consegui ler os anúncios gêmeos: taxa de gestão dos pagamentos não calculada"],
+    };
+  for (const t of (twins.data ?? []) as Array<{ property_id: string; channel_id: string | null }>) {
+    if (!t.channel_id || !chansOf.has(t.property_id)) continue;
+    chansOf.get(t.property_id)!.add(t.channel_id);
+  }
   const channels = [...new Set([...chansOf.values()].flatMap((s) => [...s]))];
   if (!channels.length)
     return { byProperty: new Map(propertyIds.map((id) => [id, null])), perfis: [], avisos };

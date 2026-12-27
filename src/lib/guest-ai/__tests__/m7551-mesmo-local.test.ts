@@ -33,10 +33,22 @@ describe("o que atravessa", () => {
       { text: "Barulho em potencial", field: "seguranca", from: ["Studio 101"] },
     ]);
   });
-  it("o que esta unidade já diz não se repete, mesmo com outro marcador, emoji ou campo", () => {
+  it("o que esta unidade também diz vai na lista das iguais, mesmo com outro marcador, emoji ou campo", () => {
     const self = unit("3", [fact("descricao_0", "🏊 Piscina compartilhada;")]);
-    expect(build(self, [unit("4", [fact("comodidade_ar_livre", "• PISCINA COMPARTILHADA")])])).toBeNull();
-    expect(build(unit("3", [], { learnings: [{ category: "vizinhanca", statement: "Rua tranquila à noite." }] }), [unit("4", [fact("aviso_0", "Rua tranquila à noite.")])])).toBeNull();
+    expect(build(self, [unit("4", [fact("comodidade_ar_livre", "• PISCINA COMPARTILHADA")])])?.lines).toEqual([{ text: "PISCINA COMPARTILHADA", field: "comodidade", from: ["Studio 4"], shared: true }]);
+    expect(build(unit("3", [], { learnings: [{ category: "vizinhanca", statement: "Rua tranquila à noite." }] }), [unit("4", [fact("aviso_0", "Rua tranquila à noite.")])])?.lines).toMatchObject([{ shared: true }]);
+  });
+  it("M7.5.81: pergunta sobre a vizinha que diz o mesmo tem resposta, no campo e na primeira frase do anúncio", () => {
+    const studio = (n: string, extra: SamePlaceUnit["facts"] = []) =>
+      unit(n, [fact("estrutura_imovel", "Área: 35 m²\nAndar do imóvel: térreo"), fact("descricao_0", `Studio n° ${n} térreo, completo e a poucos minutos do Paraguai:\n🤲 𝗩𝗢𝗖𝗘̂ 𝗥𝗘𝗖𝗘𝗕𝗘𝗥𝗔́:\n1 edredom por cama`), ...extra]);
+    const v = samePlaceFactValue(build(studio("104"), [studio("105"), studio("101", [fact("aviso_0", UPSTAIRS)])])!) as Record<string, Array<{ texto: string; dito_por: string[] }>>;
+    expect(v["iguais_a_esta"]!.map((l) => [l.texto, l.dito_por])).toEqual([["Andar do imóvel: térreo", ["Studio 101", "Studio 105"]], ["1 edredom por cama", ["Studio 101", "Studio 105"]]]);
+    expect(v["frases"]!.map((l) => l.texto)).toEqual([UPSTAIRS, "Studio n° 101 térreo, completo e a poucos minutos do Paraguai:", "Studio n° 105 térreo, completo e a poucos minutos do Paraguai:"]);
+    expect(SAME_PLACE_READING).toContain("sem perguntar à equipe o que já está ali");
+  });
+  it("M7.5.81: o que nunca atravessa segue fora também quando as duas dizem igual", () => {
+    const both = [fact("regras_publicas", "Proibido fumar"), fact("aviso_0", "Proibido fumar\nA senha do portão é 482915.\nA lavanderia custa R$ 20.")];
+    expect(build(unit("3", both), [unit("4", both)])).toBeNull();
   });
   it("contradição chega inteira, com quem diz cada lado", () => {
     const p = build(unit("9", []), [unit("101", [fact("estrutura_imovel", "Pavimentos do edifício/casa: 2")]), unit("103", [fact("estrutura_imovel", "Pavimentos do edifício/casa: 1")])]);
@@ -48,9 +60,9 @@ describe("o que atravessa", () => {
     expect(texts(s105, [other], false)).toEqual(["A propriedade possui 4 studios no mesmo espaço."]);
     expect(build(s105, [other])?.lines[0]).toMatchObject({ field: "equipe", from: ["Studio 4"] });
   });
-  it("cadastro público (pergunta frequente, campo próprio) entra; o que esta já tem, não", () => {
+  it("cadastro público (pergunta frequente, campo próprio) entra; o que esta já tem, marcado", () => {
     const p = build({ ...s105, notes: ["Tem mercado perto?: Sim, na esquina."] }, [unit("4", [], { notes: ["Tem mercado perto?: Sim, na esquina.", "Salão de festas: fica\nno térreo do prédio."] })]);
-    expect(p?.lines).toEqual([{ text: "Salão de festas: fica no térreo do prédio.", field: "cadastro", from: ["Studio 4"] }]);
+    expect(p?.lines).toEqual([{ text: "Salão de festas: fica no térreo do prédio.", field: "cadastro", from: ["Studio 4"] }, { text: "Tem mercado perto?: Sim, na esquina.", field: "cadastro", from: ["Studio 4"], shared: true }]);
   });
   it("da descrição, vale o que situa o local, inclusive depois de uma seção reservada", () => {
     const d = "𝗦𝗘𝗚𝗨𝗥𝗔𝗡𝗖̧𝗔:\nCerca elétrica e câmeras externas.\n🕰️ 𝗖𝗛𝗘𝗖𝗞-𝗜𝗡 & 𝗖𝗛𝗘𝗖𝗞𝗢𝗨𝗧:\nOs horários não são flexíveis.\n🚘 𝗚𝗔𝗥𝗔𝗚𝗘𝗠:\nPortão eletrônico, sem cobertura.";
@@ -92,6 +104,13 @@ describe("tamanho e ordem", () => {
     expect(p.lines.reduce((n, l) => n + l.text.length, 0)).toBeLessThanOrEqual(SAME_PLACE_MAX_CHARS);
     expect(p.omitted).toBe(81 - p.lines.length);
     expect(samePlaceFactValue(p)).toMatchObject({ frases_que_nao_couberam: p.omitted });
+  });
+  it("no teto, a frase igual à desta unidade sai antes da descrição diferente", () => {
+    const many = (tag: string) => Array.from({ length: 40 }, (_, i) => `${tag} ${i} ${"x".repeat(100)}`).join("\n");
+    const p = build(unit("3", [fact("aviso_0", many("Igual"))]), [unit("4", [fact("aviso_0", many("Igual")), fact("descricao_0", many("Outra"))])])!;
+    expect(p.lines.filter((l) => !l.shared)).toHaveLength(40);
+    expect(p.omitted).toBe(80 - p.lines.length);
+    expect(p.omitted).toBeGreaterThan(0);
   });
   it("a ordem de leitura do banco não muda o texto (cache do prompt), e id não vai ao modelo", () => {
     const [a, b] = [unit("id-a", [fact("aviso_0", UPSTAIRS)], { name: "A", block: "B" }), unit("id-b", [fact("aviso_0", DOGS)], { name: "B" })];

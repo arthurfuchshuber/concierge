@@ -103,4 +103,22 @@ describe("lado do gestor por perfil (leitura com a sessão da pessoa)", () => {
     expect(out.byProperty.size).toBe(0);
     expect(out.avisos[0]).toMatch(/não calculada/);
   });
+  it("anúncio gêmeo ativo em outro perfil do Airbnb deixa a casa sem gestão (dois perfis)", async () => {
+    const db = fakeDb({
+      ...base,
+      channex_twin_links: [
+        { property_id: "p1", channel_id: "ch2", status: "active" },
+        { property_id: "p2", channel_id: "ch1", status: "active" },
+        { property_id: "p2", channel_id: "ch2", status: "inactive" },
+      ],
+    });
+    const out = await loadManagerSides(db, ["p1", "p2"]);
+    expect(out.byProperty.get("p1")).toBeNull();
+    expect(out.byProperty.get("p2")).toMatchObject({ side: "cohost" });
+  });
+  it("sem ler os gêmeos, não calcula a gestão (nunca herda o lado do cadastro)", async () => {
+    const out = await loadManagerSides(fakeDb(base, ["channex_twin_links"]), ["p1"]);
+    expect(out.byProperty.size).toBe(0);
+    expect(out.avisos[0]).toMatch(/gêmeos/);
+  });
 });
