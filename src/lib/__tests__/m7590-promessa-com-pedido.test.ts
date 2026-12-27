@@ -11,7 +11,7 @@ import { runTurnChain, type ChainDeps } from "@/lib/guest-ai/turn-chain";
 import { projectOutcome } from "@/lib/guest-ai/turn/generate.server";
 import { validateSemantics } from "@/lib/guest-ai/validation/semantic-validator";
 import { harness, turn, v6 } from "@/lib/guest-ai/__tests__/helpers/b23-chain";
-import { parseTeamDecision } from "@/lib/team-decision";
+import { parseTeamDecision, withMeta } from "@/lib/team-decision";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
@@ -125,8 +125,11 @@ describe("texto com promessa sai do slot com cartão ou com a conversa em Humano
   });
 });
 
-/** Banco em memória; `race` roda no instante da gravação do cartão, como outro turno ou o toque da equipe. */
-function world(guest: string, o: { race?: (cards: Row[]) => string | null; reservation?: string | null; cards?: Row[] } = {}) {
+/**
+ * Banco em memória que nunca aceita dois cartões pendentes. `race` roda no instante da gravação do cartão e `onExpire` no
+ * da retirada do antigo, como outro turno ou o toque da equipe.
+ */
+function world(guest: string, o: { race?: (cards: Row[]) => string | null; onExpire?: (card: Row) => void; reservation?: string | null; cards?: Row[] } = {}) {
   const t: Record<string, Row[]> = {
     properties: [{ id: "p1", owner_id: "t1", name: "Studio", checkin_time: "15:00", checkout_time: "11:00", checkin_time_max: null, country: "Brasil", state: "Paraná" }],
     property_chat_conversations: [{ id: "c1", property_id: "p1", guest_name: "Hóspede Exemplo", reservation_id: o.reservation === undefined ? "r1" : o.reservation }],
@@ -158,8 +161,15 @@ function world(guest: string, o: { race?: (cards: Row[]) => string | null; reser
       };
       return q;
     },
-    rpc: async (_fn: string, a: Row) => {
-      const lost = o.race?.(cards);
+    rpc: async (fn: string, a: Row) => {
+      if (fn === "guest_ai_decision_expire") {
+        const row = cards.find((c) => c["id"] === a["p_decision_id"])!;
+        o.onExpire?.(row);
+        if (row["status"] !== "pending") return { data: { result: "noop" }, error: null };
+        row["status"] = "expired";
+        return { data: { result: "expired" }, error: null };
+      }
+      const lost = o.race?.(cards) ?? (cards.some((c) => c["status"] === "pending") ? "pending_exists" : null);
       if (lost) return { data: { result: lost }, error: null };
       cards.push({ id: "novo", conversation_id: "c1", kind: a["p_kind"], options: a["p_options"], status: "pending", created_at: "2026-12-26T15:01:00Z" });
       return { data: { result: "opened", id: "novo" }, error: null };
@@ -200,5 +210,37 @@ describe("abertura real do cartão, inclusive em concorrência", () => {
   });
   it("cartão recusado sem que se ache qual é: Humano", async () => {
     expect(await world("Consigo entrar mais cedo?", { race: () => "pending_exists" }).say(team)).toMatchObject({ handoff: true });
+  });
+
+  const asked = (time: string, status: string, created_at: string): Row => ({
+    ...card("d1", "early_checkin", status, created_at),
+    options: withMeta([{ id: "approve", label: "Liberar", action: "approve" }] as never, { subject: "entry_time", reservation_id: "r1", ask: null, asked_time: time, situation: null }),
+  });
+  const pendingOnes = (w: { cards: Row[] }) => w.cards.filter((c) => c["status"] === "pending").map((c) => c["id"]);
+  const at13 = "Consigo entrar às 13h?";
+  it("mesmo pedido, horário diferente: o antigo sai e o novo abre", async () => {
+    const w = world(at13, { cards: [asked("12:00", "pending", "2026-12-26T14:00:00Z")] });
+    expect(await w.say(team)).toMatchObject({ reply: PROMISE, handoff: false });
+    expect(pendingOnes(w)).toEqual(["novo"]);
+  });
+  it("a equipe decidiu o antigo no instante da retirada: a resposta vale para ele e o pedido novo abre", async () => {
+    const w = world(at13, { cards: [asked("12:00", "pending", "2026-12-26T14:00:00Z")], onExpire: (c) => void (c["status"] = "decided") });
+    expect(await w.say(team)).toMatchObject({ reply: PROMISE, handoff: false });
+    expect(w.cards.map((c) => c["status"])).toEqual(["decided", "pending"]);
+  });
+  it("na retirada do antigo, outro turno já abriu um cartão diferente: Humano, sem dois pendentes", async () => {
+    const w = world(at13, {
+      cards: [asked("12:00", "pending", "2026-12-26T14:00:00Z")],
+      race: (cards) => (cards.push({ ...asked("14:00", "pending", "2026-12-26T15:00:30Z"), id: "d2" }), "pending_exists"),
+    });
+    expect(await w.say(team)).toMatchObject({ reply: PROMISE, handoff: true });
+    expect(pendingOnes(w)).toEqual(["d2"]);
+  });
+  it.each(["pending", "decided"])("na gravação, outro turno abriu cartão do mesmo assunto (%s): só o pedido igual vale", async (status) => {
+    const race = (time: string) => (cards: Row[]) => (cards.push(asked(time, status, "2026-12-26T15:00:30Z")), "pending_exists");
+    const changed = world(at13, { race: race("12:00") });
+    expect(await changed.say(team)).toMatchObject({ reply: PROMISE, handoff: true });
+    expect(changed.cards).toHaveLength(1);
+    expect(await world(at13, { race: race("13:00") }).say(team)).toMatchObject({ reply: PROMISE, handoff: false });
   });
 });

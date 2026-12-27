@@ -1075,5 +1075,5 @@ Teste: `__tests__/m7586-fato-novo-antes-do-envio.test.ts`.
 Teste: `src/lib/__tests__/m7590-promessa-com-pedido.test.ts`.
 - Dúvida de informação segue sem ir à equipe (`isInformationOnlyHandoff`), mas o texto foi aprovado contando com o encaminhamento. Antes do descarte, a cadeia confere a mesma resposta sem ele: se faltar autorização para `team_relay` ou `information_followup`, o pedido fica (`promiseNeedsRequest`). Reprovação por outro motivo ou erro nessa conferência não muda nada, e o texto nunca muda.
 - Resposta com promessa sai do slot com cartão aberto, cartão pendente do mesmo assunto ou conversa em "Humano". Código novo em `OpenDecisionResult` precisa entrar na tabela do teste.
-- Corrida: cartão recusado porque havia outro pendente que a equipe decidiu nesse instante é lido pelo último da conversa. De outro assunto, ou sem achar qual era, a conversa vai para "Humano".
+- Só pedido igual (`same`) vale o cartão que já está lá. Mudou e a equipe decidiu o antigo no instante da retirada ⇒ o novo abre. Recusado na gravação por um cartão de outro turno, pendente ou já decidido, que não seja o mesmo pedido ⇒ "Humano". Nunca há dois pendentes.
 - LIMITE: promessa que a IA não declara e que a leitura do texto não percebe continua fora. Só medir; não ampliar por palavras.
