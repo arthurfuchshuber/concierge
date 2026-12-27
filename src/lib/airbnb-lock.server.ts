@@ -6,8 +6,6 @@
  * `claimUnitLock` usa na mesma tabela. Trava esquecida por um Worker encerrado vence em `LEASE_MS`.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createHash } from "node:crypto";
-
 const LEASE_MS = 5 * 60_000;
 const POLL_MS = 500;
 
@@ -34,7 +32,9 @@ export class LockBusyError extends LockNotAcquiredError {
   }
 }
 
-export function lockIdOf(key: string): string {
+/** `node:crypto` só na chamada: no topo do arquivo, quebra a compilação do navegador, que alcança este módulo. */
+export async function lockIdOf(key: string): Promise<string> {
+  const { createHash } = await import("node:crypto");
   const h = createHash("sha256").update(`trava:${key}`).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
@@ -95,7 +95,7 @@ export async function withAirbnbLock<T>(
   waitMs: number,
   fn: () => Promise<T>,
 ): Promise<T> {
-  const id = lockIdOf(key);
+  const id = await lockIdOf(key);
   const { sb, stamp } = await acquire(key, id, waitMs);
   try {
     return await fn();
