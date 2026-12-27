@@ -196,6 +196,38 @@ describe("envio sem resposta confiável", () => {
     expect(h.rows).toEqual([expect.objectContaining({ delivery_status: "queued" })]);
     expect(h.reports[0]).toMatchObject({ uncertain: true });
   });
+  describe.each([
+    ["sem o id", answer(200, { data: {} })],
+    ["vazia", async () => new Response("", { status: 200 })],
+    ["com null", answer(200, null)],
+  ])("conta do anúncio aceita com resposta %s", (_n, accepted) => {
+    beforeEach(() => {
+      h.pref = null;
+      h.answers = [accepted];
+    });
+    it("a conversa confirma: enviada, com o id do aviso e a linha gravada antes da conferência", async () => {
+      let during = 0;
+      const w = arrived();
+      Object.defineProperty(w.payload, "id", {
+        get: () => ((during = h.rows.length), "eco"),
+      });
+      h.webhooks = [w];
+      expect(await deliver()).toMatchObject({ ok: true, externalId: "eco" });
+      expect(during).toBe(1);
+      expect(h.sent).toEqual(["conta do anúncio"]);
+      expect(h.rows).toEqual([
+        expect.objectContaining({ external_id: "eco", delivery_status: "sent" }),
+      ]);
+    });
+    it("a conversa não confirma: fica sem confirmação e não repete", async () => {
+      const r = await aiTurn();
+      expect(r).toMatchObject({ ok: false, failure: "unconfirmed" });
+      expect(outboxResultFor(r)).toBe("ambiguous");
+      expect(h.sent).toEqual(["conta do anúncio"]);
+      expect(h.rows).toEqual([expect.objectContaining({ delivery_status: "queued" })]);
+      expect(h.reports[0]).toMatchObject({ uncertain: true });
+    });
+  });
   it.each([
     ["de outra conversa", { message_thread_id: "OUTRA" }],
     ["do hóspede", { sender: "guest" }],

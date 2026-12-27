@@ -133,6 +133,20 @@ export async function linkTwinListing(input: { channelId: string; primaryListing
 
 const twinLock = (twinListingId: string) => `gemeo:${twinListingId}`;
 
+/**
+ * Anúncios ligados à conta AGORA (nunca da cópia de até 10 min). Os dois gêmeos vivem na mesma conta: sem o principal
+ * nela, a conta está errada ou velha, e nada pode ser criado nem alterado.
+ */
+async function livePlansWithPrimary(channelId: string, primaryListingId: string): Promise<any[]> {
+  const plans = (await refreshChannel(channelId))?.attributes?.rate_plans;
+  // Resposta sem a lista não prova que o anúncio está desligado.
+  if (!Array.isArray(plans)) throw new Error("Não foi possível ler esta conta do Airbnb. Tente de novo em 1 minuto.");
+  if (!plans.some((m: any) => String(m.settings?.listing_id) === primaryListingId)) {
+    throw new Error("O anúncio principal não aparece ligado nesta conta do Airbnb, então nada foi alterado. Confira a conta em Contas Conectadas.");
+  }
+  return plans;
+}
+
 async function linkTwinUnlocked(input: { channelId: string; primaryListingId: string; twinListingId: string; userId?: string | null }) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db = supabaseAdmin as any;
@@ -144,6 +158,8 @@ async function linkTwinUnlocked(input: { channelId: string; primaryListingId: st
     return { alreadyLinked: false, twinPropertyId: String(existing.twin_channex_property_id) };
   }
 
+  // A leitura ao vivo também renova a cópia que a lista usa. Sem ela, a unidade nova nasceria antes da recusa.
+  await livePlansWithPrimary(input.channelId, input.primaryListingId);
   const rows = (await listAirbnbListings()).filter((r) => r.channelId === input.channelId);
   const primary = rows.find((r) => r.listingId === input.primaryListingId);
   const twin = rows.find((r) => r.listingId === input.twinListingId);
@@ -258,13 +274,8 @@ async function finishTwinLink(db: any, link: TwinLinkRow, userId: string | null,
     const channelId = String(raw?.channex_channel_id ?? link.channel_id);
     if (channelId !== link.channel_id) await mark({ channel_id: channelId, updated_at: link.updated_at });
     const channel = `/channels/${channelId}`;
-    const plans = (await refreshChannel(channelId))?.attributes?.rate_plans;
-    // Resposta sem a lista não prova que o anúncio está desligado.
-    if (!Array.isArray(plans)) throw new Error("Não foi possível ler esta conta do Airbnb. Tente de novo em 1 minuto.");
-    // Os dois vivem na mesma conta: sem o principal aqui, a conta do par está velha. Vale antes de QUALQUER passo, publicar inclusive.
-    if (!plans.some((m: any) => String(m.settings?.listing_id) === link.primary_listing_id)) {
-      throw new Error("O anúncio principal não aparece ligado nesta conta do Airbnb, então nada foi alterado. Confira a conta em Contas Conectadas.");
-    }
+    // Vale antes de QUALQUER passo, publicar inclusive.
+    const plans = await livePlansWithPrimary(channelId, link.primary_listing_id);
     const mapped = plans.find((m: any) => String(m.settings?.listing_id) === link.twin_listing_id);
     if (mapped?.rate_plan_id !== link.twin_rate_plan_id) {
       // O calendário unido precisa estar na unidade nova ANTES de o anúncio passar a obedecer a ela.
