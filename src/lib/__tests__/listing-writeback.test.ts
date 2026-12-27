@@ -44,9 +44,20 @@ describe("envio de volta ao Airbnb", () => {
     const r = buildWriteback({ channelId: "c1", mappingId: "m1", current, patch: { availability: { default_min_nights: 2 } } });
     expect(r.requests[0]!.path).toBe("/channels/c1/mappings/m1/availability_settings");
   });
-  it("publicar e despublicar", () => {
-    expect(buildWriteback({ channelId: "c1", mappingId: "m1", current, patch: { published: false } }).requests[0]!.path).toBe("/channels/c1/execute/unpublish");
-    expect(buildWriteback({ channelId: "c1", mappingId: "m1", current, patch: { published: true } }).requests[0]!.path).toBe("/channels/c1/execute/publish");
+  it("publicar e despublicar dizem QUAL é o anúncio (corpo inteiro)", () => {
+    const build = (patch: Record<string, unknown>) => buildWriteback({ channelId: "c1", mappingId: "m1", listingId: "123", current, patch });
+    expect(build({ published: true }).requests).toMatchObject([{ method: "PUT", path: "/channels/c1/execute/publish" }]);
+    expect(build({ published: true }).requests[0]!.body).toEqual({ listing_id: "123" });
+    expect(build({ published: false }).requests).toMatchObject([{ method: "PUT", path: "/channels/c1/execute/unpublish" }]);
+    expect(build({ published: false }).requests[0]!.body).toEqual({ listing_id: "123", deactivation_details: "Alterado pelo ConciergeIA" });
+    expect(build({ published: false, unpublish_reason: "Motivo" }).requests[0]!.body).toEqual({ listing_id: "123", deactivation_reason: "Motivo", deactivation_details: "Alterado pelo ConciergeIA" });
+  });
+  it.each([true, false])("sem o código do anúncio nada é enviado (published=%s)", (published) => {
+    for (const listingId of [undefined, null, " "]) {
+      const r = buildWriteback({ channelId: "c1", mappingId: "m1", listingId, current, patch: { published } });
+      expect(r.requests).toEqual([]);
+      expect(r.errors).toHaveLength(1);
+    }
   });
   it("diff só pega o que mudou no imóvel", () => {
     const before = { checkin_time: "14:00:00", checkin_time_max: "23:00:00", checkout_time: "11:00:00", airbnb_cancellation_category: "moderate" };
