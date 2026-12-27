@@ -388,23 +388,47 @@ export class StrictSenderError extends Error {
   }
 }
 
-export async function sendChannexThreadMessage(threadId: string, text: string, strict?: StrictSenderOptions): Promise<string | null> {
-  // Conta escolhida no seletor de assinatura: envio direto no Airbnb; no fluxo humano qualquer falha cai na Channex.
+/**
+ * `onDoubt` roda uma vez, quando o envio fica sem resposta confiável e ANTES de a conversa ser conferida. Sem conseguir
+ * confirmar, lança `DeliveryUnconfirmedError` e nada sai por outro caminho.
+ */
+export async function sendChannexThreadMessage(threadId: string, text: string, strict?: StrictSenderOptions, onDoubt?: () => Promise<void>): Promise<string | null> {
+  const { DeliveryUnconfirmedError, findDeliveredMessage } = await import("@/lib/airbnb-delivery-check.server");
+  // Conta escolhida no seletor de assinatura: envio direto no Airbnb; no fluxo humano uma recusa certa cai na Channex.
   const { sendAsPreferredSenderDetailed } = await import("@/lib/airbnb-direct-sender.server");
-  const direct = await sendAsPreferredSenderDetailed(threadId, text, strict?.expectedChannelId);
+  const direct = await sendAsPreferredSenderDetailed(threadId, text, strict?.expectedChannelId, onDoubt);
   if (direct.outcome === "sent") return direct.messageId;
+  if (direct.outcome === "unconfirmed") throw new DeliveryUnconfirmedError();
   if (!strict && direct.outcome === "failed") console.error("[airbnb-direct] envio direto falhou, usando Channex", direct.reason);
   if (strict) {
     if (direct.outcome === "failed") throw new StrictSenderError("preferred_sender_failed", direct.reason);
     const channelThatSends = direct.outcome === "preferred_is_mapped" ? direct.channelId : direct.threadChannelId;
     if (channelThatSends !== strict.expectedChannelId) throw new StrictSenderError("sender_mismatch", channelThatSends);
   }
-  const res = await channex<{ data?: { id?: string } }>(`/message_threads/${threadId}/messages`, {
-    method: "POST",
-    body: JSON.stringify({ message: { message: text } }),
-  });
-  return res?.data?.id ?? null;
+  const { kindOfStatus } = await import("@/lib/provider-http.server");
+  const sentAt = Date.now();
+  try {
+    const res = await fetch(`${channexBase()}/message_threads/${threadId}/messages`, {
+      method: "POST",
+      headers: { "user-api-key": apiKey(), Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { message: text } }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const body = await res.text();
+    if (res.ok) return str((JSON.parse(body) as { data?: { id?: string } } | null)?.data?.id);
+    if (kindOfStatus(res.status) !== "unknown") throw new RefusedByPlatform(`Channex ${res.status} ${body.slice(0, 200)}`.trim());
+  } catch (e) {
+    if (e instanceof RefusedByPlatform) throw e;
+    console.error("[channex-messages] envio sem resposta confiável", e instanceof Error ? e.message : e);
+  }
+  await onDoubt?.();
+  const seen = await findDeliveredMessage(threadId, text, sentAt).catch(() => "unreadable" as const);
+  if (typeof seen === "object") return seen.found;
+  throw new DeliveryUnconfirmedError();
 }
+
+/** Recusa certa da plataforma: a mensagem não chegou ao hóspede. */
+class RefusedByPlatform extends Error {}
 
 /**
  * FOTO OU ARQUIVO DO ATENDENTE no chat do Airbnb (Fase 59, 22/12/2026). Dois passos da API oficial: guarda o arquivo
@@ -482,15 +506,36 @@ export async function deliverToAirbnbThread(
     }
   }
   let externalId: string | null = null;
-  let status: "sent" | "failed" = "sent";
+  // `queued` = sem confirmação: nem "enviada" nem "não entregue", até o aviso da plataforma provar que chegou.
+  let status: "sent" | "failed" | "queued" = "sent";
   let failure: string | undefined;
+  const row = (deliveryStatus: string) => ({
+    conversation_id: p.conversationId,
+    role: "assistant",
+    content: text,
+    sender_type: p.senderType,
+    sender_user_id: p.senderUserId ?? null,
+    channel: "airbnb" as never,
+    external_id: externalId,
+    delivery_status: deliveryStatus,
+  });
+  // Em dúvida, a mensagem entra na conversa ANTES da conferência: o aviso da plataforma chega nesse meio-tempo e, sem a
+  // linha, seria lido como anfitrião falando direto no Airbnb (pausaria a IA e repetiria a mensagem na conversa).
+  let early: string | null = null;
+  const onDoubt = async () => {
+    if (p.skipInsert || early) return;
+    const { data: ins, error } = await admin.from("property_chat_messages").insert(row("queued")).select("id").single();
+    if (error) console.error("[channex-messages] mensagem em conferência não gravada", error.message);
+    early = (ins as { id?: string } | null)?.id ?? null;
+  };
   try {
     const strict = p.strictSender;
     if (strict && "unresolved" in strict) throw new StrictSenderError("sender_unresolved", strict.unresolved);
-    externalId = await sendChannexThreadMessage(p.threadId, text, strict);
+    externalId = await sendChannexThreadMessage(p.threadId, text, strict, onDoubt);
   } catch (e) {
-    status = "failed";
-    failure = e instanceof StrictSenderError ? e.code : "delivery_failed";
+    const unconfirmed = e instanceof Error && e.name === "DeliveryUnconfirmedError";
+    status = unconfirmed ? "queued" : "failed";
+    failure = e instanceof StrictSenderError ? e.code : unconfirmed ? "unconfirmed" : "delivery_failed";
     const msg =
       e instanceof StrictSenderError
         ? `conta remetente configurada não pôde enviar (${e.code}${e.detail ? `: ${e.detail}` : ""}); nada foi enviado por outra conta`
@@ -509,6 +554,7 @@ export async function deliverToAirbnbThread(
         guestName: null,
         guestMessage: "",
         detail: /prohibited_content/.test(msg) ? "conteúdo proibido pela plataforma" : msg.slice(0, 120),
+        uncertain: unconfirmed,
       } as never);
     } catch (err) {
       console.error("[channex-messages] alerta de falha não registrado", err);
@@ -516,21 +562,16 @@ export async function deliverToAirbnbThread(
   }
   let messageId: string | undefined;
   if (!p.skipInsert) {
-    const { data: ins } = await admin
-      .from("property_chat_messages")
-      .insert({
-        conversation_id: p.conversationId,
-        role: "assistant",
-        content: text,
-        sender_type: p.senderType,
-        sender_user_id: p.senderUserId ?? null,
-        channel: "airbnb" as never,
-        external_id: externalId,
-        delivery_status: status,
-      })
-      .select("id")
-      .single();
-    messageId = (ins as { id?: string } | null)?.id;
+    const chat = admin.from("property_chat_messages");
+    // O aviso que chegou no meio pode já ter confirmado a linha: a dúvida nunca apaga uma confirmação.
+    const { data: ins } = !early
+      ? await chat.insert(row(status)).select("id").single()
+      : status === "sent"
+        ? await chat.update({ external_id: externalId, delivery_status: status }).eq("id", early).select("id").single()
+        : await chat.update({ delivery_status: status }).eq("id", early).eq("delivery_status", "queued").select("id").maybeSingle();
+    // O id já é de outra linha (o aviso chegou antes da nossa): a mensagem fica enviada, sem repetir o id.
+    if (early && !ins && status === "sent") await admin.from("property_chat_messages").update({ delivery_status: status }).eq("id", early);
+    messageId = (ins as { id?: string } | null)?.id ?? early ?? undefined;
     await admin
       .from("property_chat_conversations")
       .update({ last_message_at: new Date().toISOString() })
@@ -1368,14 +1409,19 @@ export async function pauseOnHostMessage(m: Inbound, automated = false): Promise
     const since = new Date(Date.now() - 10 * 60_000).toISOString();
     const { data: aiRecent } = await admin
       .from("property_chat_messages")
-      .select("external_id, content")
+      .select("id, external_id, content, delivery_status")
       .eq("conversation_id", c.id)
       .in("sender_type", ["ai", "human"])
       .gte("created_at", since);
-    const isEcho = ((aiRecent ?? []) as Array<{ external_id: string | null; content: string | null }>).some(
+    const echo = ((aiRecent ?? []) as Array<{ id: string; external_id: string | null; content: string | null; delivery_status: string | null }>).find(
       (r) => (m.messageId && r.external_id === m.messageId) || norm(String(r.content ?? "")) === norm(m.text),
     );
-    if (isEcho) continue;
+    if (echo) {
+      // Envio que ficou sem confirmação: o próprio aviso prova que chegou ao hóspede.
+      if (m.messageId && !echo.external_id && echo.delivery_status === "queued")
+        await admin.from("property_chat_messages").update({ external_id: m.messageId, delivery_status: "delivered" }).eq("id", echo.id).is("external_id", null);
+      continue;
+    }
     if (!automated) {
       // Anfitrião falando direto no Airbnb = atendimento humano: sai da aba "IA"/"Resolvidas"
       // e vai para "Humano" (status in needs_human/assigned). `assigned_to` não é tocado.

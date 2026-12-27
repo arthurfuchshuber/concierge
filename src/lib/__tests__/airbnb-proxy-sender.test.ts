@@ -2,12 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 import { postViaChannexProxy } from "@/lib/airbnb-direct-sender.server";
 
 process.env["CHANNEX_API_KEY"] = "test-key";
+const absent = vi.fn(async () => "absent" as const);
+const never = async () => {
+  throw new Error("não deveria conferir");
+};
 
 describe("envio pelo proxy da Channex (conta do seletor Assinar como)", () => {
   it("usa o canal escolhido na rota e o contrato messages/post", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify({ data: { id: "33774558133", ids: ["33774558133"] } }), { status: 200 }));
-    const id = await postViaChannexProxy("chan-sigma", "123", "Olá", f as unknown as typeof fetch);
-    expect(id).toBe("33774558133");
+    const id = await postViaChannexProxy("chan-sigma", "123", "Olá", never, f as unknown as typeof fetch);
+    expect(id).toEqual({ status: "sent", id: "33774558133" });
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://app.channex.io/api/v1/channels/chan-sigma/action/api_proxy");
     expect(JSON.parse(String(init.body))).toEqual({
@@ -21,36 +25,52 @@ describe("envio pelo proxy da Channex (conta do seletor Assinar como)", () => {
       expect(body.request.payload.message).toBe(text);
       return new Response(JSON.stringify({ data: { id: "78" } }), { status: 200 });
     });
-    expect(await postViaChannexProxy("chan-sigma", "123", text, f)).toBe("78");
+    expect(await postViaChannexProxy("chan-sigma", "123", text, never, f)).toEqual({ status: "sent", id: "78" });
   });
   it("aceita o formato alternativo de resposta com message.id", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify({ data: { message: { id: 77 } } }), { status: 200 }));
-    expect(await postViaChannexProxy("c", "1", "Olá", f)).toBe("77");
+    expect(await postViaChannexProxy("c", "1", "Olá", never, f)).toEqual({ status: "sent", id: "77" });
   });
-  it("resposta sem ID não fabrica confirmação de envio", async () => {
+  it("resposta sem ID não fabrica confirmação: confere e tenta uma vez só", async () => {
+    absent.mockClear();
     const f = vi.fn(async () => new Response("{}", { status: 200 }));
-    expect(await postViaChannexProxy("c", "1", "Olá", f, { delayMs: 0 })).toBeNull();
+    expect(await postViaChannexProxy("c", "1", "Olá", absent, f, { delayMs: 0 })).toEqual({ status: "refused" });
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(absent).toHaveBeenCalledTimes(2);
+  });
+  it.each([
+    ["queda de rede", async () => Promise.reject(new Error("rede"))],
+    ["erro do servidor", async () => new Response("", { status: 502 })],
+  ])("%s, e a mensagem está na conversa: enviada, sem repetir", async (_n, answer) => {
+    const f = vi.fn(answer);
+    expect(await postViaChannexProxy("c", "1", "Olá", async () => ({ found: "m1" }), f as unknown as typeof fetch, { delayMs: 0 })).toEqual({ status: "sent", id: "m1" });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it("sem conseguir conferir a conversa: não repete", async () => {
+    const f = vi.fn(async () => new Response("", { status: 502 }));
+    expect(await postViaChannexProxy("c", "1", "Olá", never, f, { delayMs: 0 })).toEqual({ status: "unconfirmed" });
+    expect(f).toHaveBeenCalledTimes(1);
   });
   it("recusa do proxy não conta como enviado", async () => {
     const f = vi.fn(async () => new Response("{}", { status: 422 }));
-    expect(await postViaChannexProxy("c", "1", "x", f as unknown as typeof fetch, { delayMs: 0 })).toBeNull();
+    expect(await postViaChannexProxy("c", "1", "x", never, f as unknown as typeof fetch, { delayMs: 0 })).toEqual({ status: "refused" });
   });
   it("erro no corpo não conta como enviado", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify({ errors: { code: "x" } }), { status: 200 }));
-    expect(await postViaChannexProxy("c", "1", "x", f as unknown as typeof fetch, { delayMs: 0 })).toBeNull();
+    expect(await postViaChannexProxy("c", "1", "x", never, f as unknown as typeof fetch, { delayMs: 0 })).toEqual({ status: "refused" });
   });
   it("oscilação na 1ª tentativa ⇒ tenta de novo pela mesma conta e entrega", async () => {
     const f = vi
       .fn()
       .mockResolvedValueOnce(new Response("{}", { status: 502 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: { id: "99" } }), { status: 200 }));
-    expect(await postViaChannexProxy("chan-sigma", "1", "x", f as unknown as typeof fetch, { delayMs: 0 })).toBe("99");
+    expect(await postViaChannexProxy("chan-sigma", "1", "x", absent, f as unknown as typeof fetch, { delayMs: 0 })).toEqual({ status: "sent", id: "99" });
     expect(f).toHaveBeenCalledTimes(2);
     for (const c of f.mock.calls) expect(String(c[0])).toContain("/channels/chan-sigma/");
   });
-  it("recusa persistente ⇒ 3 tentativas e então null", async () => {
+  it("recusa persistente ⇒ 3 tentativas e então recusada", async () => {
     const f = vi.fn(async () => new Response("{}", { status: 422 }));
-    expect(await postViaChannexProxy("c", "1", "x", f as unknown as typeof fetch, { delayMs: 0 })).toBeNull();
+    expect(await postViaChannexProxy("c", "1", "x", never, f as unknown as typeof fetch, { delayMs: 0 })).toEqual({ status: "refused" });
     expect(f).toHaveBeenCalledTimes(3);
   });
 });

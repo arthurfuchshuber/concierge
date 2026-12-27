@@ -19,10 +19,14 @@ export async function reportDeliveryFailure(
     guestName?: string | null;
     guestMessage?: string | null;
     detail: string;
+    /** A mensagem PODE ter chegado: o aviso pede para conferir, em vez de afirmar que não chegou. */
+    uncertain?: boolean;
   },
 ): Promise<void> {
   const platform = opts.channel === "airbnb" ? "Airbnb" : opts.channel === "whatsapp" ? "WhatsApp" : opts.channel;
-  const reason = `Envio bloqueado/falhou no ${platform} (${opts.detail}). A resposta da IA não chegou ao hóspede — assuma a conversa.`;
+  const reason = opts.uncertain
+    ? `O ${platform} não confirmou a última mensagem. Ela pode ter chegado ao hóspede: confira a conversa no ${platform} antes de enviar de novo.`
+    : `Envio bloqueado/falhou no ${platform} (${opts.detail}). A resposta da IA não chegou ao hóspede — assuma a conversa.`;
 
   try {
     await admin
@@ -46,7 +50,7 @@ export async function reportDeliveryFailure(
         property_id: opts.propertyId,
         kind: "delivery_failure",
         severity: "critical",
-        title: `Mensagem bloqueada pelo ${platform}`,
+        title: opts.uncertain ? `Mensagem sem confirmação do ${platform}` : `Mensagem bloqueada pelo ${platform}`,
         detail: reason,
       });
     }
@@ -70,7 +74,7 @@ export async function reportDeliveryFailure(
       urgency: "high",
       // Texto do push aprovado no mockup (07/11/2026); o motivo técnico fica
       // no alerta e na conversa.
-      bodyText: "A resposta da IA falhou e não foi enviada ao hóspede.",
+      bodyText: opts.uncertain ? "Uma mensagem ficou sem confirmação. Confira a conversa antes de enviar de novo." : "A resposta da IA falhou e não foi enviada ao hóspede.",
     });
   } catch (e) {
     console.error("[delivery-failure] push falhou", e);

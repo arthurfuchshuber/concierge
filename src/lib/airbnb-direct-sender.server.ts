@@ -6,7 +6,9 @@
  * O corpo de POST fica em request.payload; request.params não envia o corpo.
  * O chamador mantém sua política existente de contingência.
  */
+import { findDeliveredMessage, type DeliveryCheck } from "@/lib/airbnb-delivery-check.server";
 import { usableAirbnbToken } from "@/lib/airbnb-token";
+import { kindOfStatus } from "@/lib/provider-http.server";
 
 const CX = "https://app.channex.io/api/v1";
 const PREF = "airbnb_sender_pref";
@@ -67,26 +69,27 @@ export async function channelToken(
 
 /**
  * Resultado DETALHADO do envio pela conta escolhida (IA, 05/11/2026). Quem precisa saber POR QUE o
- * envio direto não aconteceu — para recusar o fallback pela Channex — usa este; `trySendAsPreferredSender`
- * continua com o contrato antigo (id ou null) para o fluxo humano existente.
+ * envio direto não aconteceu — para recusar o fallback pela Channex — usa este.
  *
  *  - `sent`: enviado pela conta preferida (id da mensagem no Airbnb);
  *  - `no_preference`: sem preferência gravada para o anúncio ⇒ a Channex envia pelo canal da thread;
  *  - `preferred_is_mapped`: a preferida É o canal mapeado da thread ⇒ a Channex envia (mesma conta);
  *  - `failed`: havia preferência e o envio direto por ela NÃO aconteceu (token, anúncio divergente, recusa,
- *    rede). O fluxo humano cai na Channex; a IA NÃO (recusa o fallback silencioso).
+ *    rede). O fluxo humano cai na Channex; a IA NÃO (recusa o fallback silencioso);
+ *  - `unconfirmed` (27/12/2026): a mensagem PODE ter chegado ao hóspede. Ninguém repete nem usa a Channex.
  */
 export type PreferredSendOutcome =
   | { outcome: "sent"; messageId: string; channelId: string }
   | { outcome: "no_preference"; threadChannelId: string | null }
   | { outcome: "preferred_is_mapped"; channelId: string }
+  | { outcome: "unconfirmed"; channelId: string }
   | { outcome: "failed"; reason: "thread_unresolved" | "token_unavailable" | "listing_mismatch" | "preference_mismatch" | "airbnb_rejected" | "network"; channelId: string | null };
 
 /**
  * `expectedChannelId` (modo estrito da IA): a conta que a política de identidade resolveu. Se existir
  * preferência gravada e ela for OUTRA conta, nada é enviado (`preference_mismatch`) — conferido ANTES da rede do Airbnb.
  */
-export async function sendAsPreferredSenderDetailed(channexThreadId: string, text: string, expectedChannelId?: string): Promise<PreferredSendOutcome> {
+export async function sendAsPreferredSenderDetailed(channexThreadId: string, text: string, expectedChannelId?: string, onDoubt?: () => Promise<void>): Promise<PreferredSendOutcome> {
   let prefChannel: string | null = null;
   try {
     const t = await cx<{ data?: any }>(`/message_threads/${channexThreadId}`);
@@ -107,48 +110,60 @@ export async function sendAsPreferredSenderDetailed(channexThreadId: string, tex
     if (!otaThreadId) return { outcome: "failed", reason: "thread_unresolved", channelId: prefChannel };
     // Channex não expõe mais o token (resposta do suporte, 27/11/2026): o envio sai pelo proxy autenticado
     // do canal escolhido no seletor "Assinar como"; a Channex usa o token dela e o Airbnb carimba essa conta.
-    const id = await postViaChannexProxy(prefChannel, otaThreadId, text);
-    return id ? { outcome: "sent", messageId: id, channelId: prefChannel } : { outcome: "failed", reason: "airbnb_rejected", channelId: prefChannel };
+    const sentAt = Date.now();
+    const r = await postViaChannexProxy(prefChannel, otaThreadId, text, async () => {
+      await onDoubt?.();
+      return findDeliveredMessage(channexThreadId, text, sentAt);
+    });
+    if (r.status === "sent") return { outcome: "sent", messageId: r.id, channelId: prefChannel };
+    if (r.status === "unconfirmed") return { outcome: "unconfirmed", channelId: prefChannel };
+    return { outcome: "failed", reason: "airbnb_rejected", channelId: prefChannel };
   } catch (e) {
     console.error("[airbnb-direct] envio direto indisponível", e instanceof Error ? e.message : e);
     return { outcome: "failed", reason: "network", channelId: prefChannel };
   }
 }
 
-/**
- * Tenta enviar pela conta escolhida. Retorna o id da mensagem no Airbnb, ou
- * null quando o envio direto não se aplica/falha (o chamador usa a Channex).
- */
-export async function trySendAsPreferredSender(channexThreadId: string, text: string): Promise<string | null> {
-  const r = await sendAsPreferredSenderDetailed(channexThreadId, text);
-  if (r.outcome === "failed") console.error("[airbnb-direct] envio direto falhou, usando Channex", r.reason);
-  return r.outcome === "sent" ? r.messageId : null;
-}
+export type ProxySend = { status: "sent"; id: string } | { status: "refused" } | { status: "unconfirmed" };
+
+/** O proxy responde em 1 a 3 s; sem prazo, uma conexão presa segurava a resposta inteira. */
+const PROXY_TIMEOUT_MS = 15_000;
 
 /**
  * Envio pelo proxy da Channex (`POST /channels/:id/action/api_proxy`, método temporário liberado pelo suporte
- * em 27/11/2026): a mensagem sai pela conta do canal informado, sem acesso ao token. null = recusado.
+ * em 27/11/2026): a mensagem sai pela conta do canal informado, sem acesso ao token.
+ *
+ * SEM REPETIR ÀS CEGAS (27/12/2026): recusa certa é tentada de novo pela MESMA conta (oscilação do proxy, caso Studio
+ * 101, 29/11/2026). Sem resposta confiável, `check` procura a mensagem na conversa: achou, está enviada; não achou,
+ * UMA nova tentativa, conferida do mesmo jeito. Ausente das duas vezes é recusa, e quem chama segue para a conta do
+ * anúncio (o hóspede nunca fica sem resposta, titular, 26/11/2026). Sem conseguir conferir, para em `unconfirmed`.
  */
 export async function postViaChannexProxy(
   channelId: string,
   otaThreadId: string,
   text: string,
+  check: () => Promise<DeliveryCheck>,
   fetchImpl: typeof fetch = fetch,
   opts: { attempts?: number; delayMs?: number } = {},
-): Promise<string | null> {
-  // Oscilações pontuais do proxy (caso Studio 101, 29/11/2026) faziam a resposta cair na conta do anúncio:
-  // novas tentativas pela MESMA conta escolhida antes de o chamador usar a contingência.
+): Promise<ProxySend> {
   const attempts = Math.max(1, opts.attempts ?? 3);
   const delayMs = opts.delayMs ?? 800;
+  let doubts = 0;
   for (let i = 0; i < attempts; i++) {
     if (i > 0) await new Promise((r) => setTimeout(r, delayMs));
-    const id = await postViaChannexProxyOnce(channelId, otaThreadId, text, fetchImpl).catch((e) => {
-      console.error("[airbnb-proxy] falha de rede", e instanceof Error ? e.message : e);
-      return null;
+    const r = await postViaChannexProxyOnce(channelId, otaThreadId, text, fetchImpl);
+    if (r.status === "sent") return r;
+    if (r.status === "refused") continue;
+    doubts++;
+    const seen = await check().catch((e): DeliveryCheck => {
+      console.error("[airbnb-proxy] conferência indisponível", e instanceof Error ? e.message : e);
+      return "unreadable";
     });
-    if (id) return id;
+    if (typeof seen === "object") return { status: "sent", id: seen.found };
+    if (seen === "unreadable") return { status: "unconfirmed" };
+    if (doubts > 1) break;
   }
-  return null;
+  return { status: "refused" };
 }
 
 async function postViaChannexProxyOnce(
@@ -156,26 +171,36 @@ async function postViaChannexProxyOnce(
   otaThreadId: string,
   text: string,
   fetchImpl: typeof fetch,
-): Promise<string | null> {
-  const res = await fetchImpl(`${CX}/channels/${encodeURIComponent(channelId)}/action/api_proxy`, {
-    method: "POST",
-    headers: cxHeaders(),
-    body: JSON.stringify({
-      request: { endpoint: "messages", method: "post", payload: { thread_id: Number(otaThreadId), message: text } },
-    }),
-  });
-  const body = await res.text().catch(() => "");
-  if (!res.ok) {
-    console.error("[airbnb-proxy] Channex/Airbnb recusou", res.status, body.slice(0, 200));
-    return null;
+): Promise<ProxySend> {
+  let status: number;
+  let body: string;
+  try {
+    const res = await fetchImpl(`${CX}/channels/${encodeURIComponent(channelId)}/action/api_proxy`, {
+      method: "POST",
+      headers: cxHeaders(),
+      signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),
+      body: JSON.stringify({
+        request: { endpoint: "messages", method: "post", payload: { thread_id: Number(otaThreadId), message: text } },
+      }),
+    });
+    status = res.status;
+    body = await res.text();
+  } catch (e) {
+    console.error("[airbnb-proxy] falha de rede", e instanceof Error ? e.message : e);
+    return { status: "unconfirmed" };
+  }
+  if (status < 200 || status >= 300) {
+    console.error("[airbnb-proxy] Channex/Airbnb recusou", status, body.slice(0, 200));
+    return { status: kindOfStatus(status) === "unknown" ? "unconfirmed" : "refused" };
   }
   let j: any = null;
   try { j = JSON.parse(body); } catch { /* silent — response body may not be JSON */ }
   if (j?.errors || j?.data?.error || j?.error) {
     console.error("[airbnb-proxy] erro no corpo", body.slice(0, 200));
-    return null;
+    return { status: "refused" };
   }
   const m = j?.data?.message ?? j?.message ?? j?.data?.attributes?.message;
   const id = j?.data?.id ?? m?.id;
-  return id != null ? String(id) : null;
+  // Aceito sem o id: pode ter chegado.
+  return id != null ? { status: "sent", id: String(id) } : { status: "unconfirmed" };
 }
