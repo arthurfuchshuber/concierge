@@ -1047,3 +1047,10 @@ Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
 - A resposta depois do toque da equipe, o retorno quando ela demora e a instrução escrita pela equipe usam `turn/channel-voice.ts`: idioma do país do imóvel no Airbnb e no guia, idioma do hóspede no WhatsApp, e a mesma `formatForChannel` do turno. A frase de idioma é uma só, lida também por `CHANNEL_RULES`. Antes, as três respondiam no idioma do hóspede em qualquer canal.
 - `short_by_default` (persona `.2026-12-27.1`): o tamanho é o que a pessoa precisa agora, sem número de frases (UX-6). Os 60 e 45 palavras das falas curtas ficam: acompanham o teto de saída do modelo.
 - PENDÊNCIA CONHECIDA: o texto de contingência dessas falas (IA fora do ar) sai só em português. Resolver antes do primeiro imóvel fora do Brasil ou de abrir o WhatsApp.
+
+## Problema que volta no imóvel (M7.5.83, 27/12/2026 — `system.2026-12-27.2`)
+Teste: `__tests__/m7583-problema-que-volta.test.ts`.
+- `ctx:operacao_interna` ganhou `ocorrencias_de_outras_estadias` (`guest-ai-incidents/property-history.server.ts`): até 5 do mesmo imóvel, em 60 dias, só as abertas depois da M7.5.74 (antes, o que a IA resolvia também era registrado).
+- O código não decide o que é "a mesma causa" nem conta repetição: a IA julga, e conta à equipe no encaminhamento que já existe. Ao hóspede, nada.
+- O resumo é texto livre sobre outra pessoa: só vai com a reserva dela lida e sem nome nem contato dela no texto. Sem essa prova, vão assunto, data e situação. `resolution_reason` nunca vai (traz fala do hóspede).
+- Falha de leitura é dita como falha; vazio não gera texto. Unidades vizinhas ficam fora (aprendizados já passam pela M7.5.51).
