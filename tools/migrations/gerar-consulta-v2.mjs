@@ -9,7 +9,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
-const lista = (xs) => [...new Set(xs)].sort().map(q).join(", ");
+// Lista vazia vira NULL: "IN ()" é erro de sintaxe e "IN (NULL)" não devolve linha nenhuma.
+const lista = (xs) => [...new Set(xs)].sort().map(q).join(", ") || "NULL";
 const sem = (t) => String(t).replace(/^public\./, "");
 
 export function nomesDoManifesto(manifest) {
@@ -21,7 +22,7 @@ export function nomesDoManifesto(manifest) {
     constraints: por("constraint").map((p) => p.name),
     indices: por("index").map((p) => p.name),
     relacoes: por("no_privilege").map((p) => sem(p.relation)),
-    regras: por("policy").map((p) => p.name),
+    regras: [...por("policy"), ...por("policy_absent")].map((p) => p.name),
   };
 }
 
