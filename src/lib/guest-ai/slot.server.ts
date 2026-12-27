@@ -26,7 +26,7 @@ import {
 import { contingencyReason, replyFailureCause, type ReplyFailureCause } from "@/lib/guest-ai/contingency";
 import { credentialPendingOf, deliveredTypesOf, type CredentialPendingTypes } from "@/lib/guest-ai/credential-pending";
 import type { GuestSurface } from "@/lib/guest-ai/types";
-import type { ReplyVerdict } from "@/lib/guest-ai-incidents/contracts";
+import type { NeedsPerson, ReplyVerdict } from "@/lib/guest-ai-incidents/contracts";
 import { decisionKindFromRequests, parseBurstRequests, requestsFromBurst, type DecisionKind } from "@/lib/guest-ai-decision";
 import { OPEN_PROBLEM_SEPARATOR } from "@/lib/handoff-alert";
 import { FORMAL_CHANGE_KINDS } from "@/lib/guest-ai/orchestrator/contracts";
@@ -182,14 +182,14 @@ export interface SlotDeps {
   /** `true` = equipe atendendo agora (a IA se cala); `null` = leitura incerta. */
   humanActive?: (turn: unknown, nowIso: string) => Promise<boolean | null>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  generate?: (req: GuestAiRequest) => Promise<any>;
+  generate?: (req: GuestAiRequest, problemReading: () => NeedsPerson | null) => Promise<any>;
   /**
    * Contexto para resolver as tags da resposta (14/11/2026): credenciais (só com a D9 autorizando agora, por
    * `CredentialGrant`), campos públicos do imóvel e slug do guia. `needsCredentials` = o texto pede algo sensível.
    */
   outboundContext?: (req: GuestAiRequest, needsCredentials: boolean) => Promise<OutboundContext | null>;
   /** Detector de ocorrência (teste); padrão: `triggerIncidentDetector` em segundo plano. */
-  detectIncident?: (conversationId: string, messageId: string, reply: Promise<ReplyVerdict>) => void | Promise<void>;
+  detectIncident?: (conversationId: string, messageId: string, reply: Promise<ReplyVerdict>, onReading: (needsPerson: NeedsPerson | null) => void) => void | Promise<void>;
   /** Decisão humana pendente na conversa ⇒ silêncio absoluto (10/11/2026). */
   pendingDecision?: (conversationId: string) => Promise<boolean>;
   /** Abre a decisão humana para um pedido de exceção (late check-out, entrada antecipada, concessão). */
@@ -304,8 +304,11 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
     // 1a) CHAMADO DE OCORRÊNCIA (15/11/2026): em segundo plano, um modelo barato lê a conversa central e abre, reabre
     //     ou fecha o chamado. Não atrasa nem altera a resposta; o chamado não silencia a conversa. Abrir ou reabrir espera
     //     a resposta: só o problema que a IA passou à equipe vira ocorrência (M7.5.74).
-    if (deps.detectIncident) void Promise.resolve(deps.detectIncident(req.conversationId, req.messageId, turnView.verdict)).catch(() => {});
-    else void (await import("@/lib/guest-ai-incidents/detector.server")).triggerIncidentDetector({ conversationId: req.conversationId, trigger: "guest", messageId: req.messageId, reply: turnView.verdict });
+    //     A leitura fica à vista da geração, que a consulta sem esperar (M7.5.89).
+    let reading: NeedsPerson | null = null;
+    const onReading = (v: NeedsPerson | null) => void (reading = v);
+    if (deps.detectIncident) void Promise.resolve(deps.detectIncident(req.conversationId, req.messageId, turnView.verdict, onReading)).catch(() => {});
+    else void (await import("@/lib/guest-ai-incidents/detector.server")).triggerIncidentDetector({ conversationId: req.conversationId, trigger: "guest", messageId: req.messageId, reply: turnView.verdict, onReading });
 
     // 1b) DECISÃO HUMANA PENDENTE (15/11/2026, titular: a IA NUNCA silencia a conversa inteira): a decisão pendente
     //     limita só o ASSUNTO dela. Ela entra no contexto como chamado aberto (escopo somente_este_assunto) e a IA segue
@@ -362,7 +365,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
       deps.generationTimeoutMs ??
       (req.longTurn ? (await import("@/lib/guest-ai/turn/contracts")).LONG_TURN.fallbackMs : GENERATION_FALLBACK_MS);
     const run = deps.generate
-      ? deps.generate(req)
+      ? deps.generate(req, () => reading)
       : (await import("@/lib/guest-ai/turn/generate.server")).generateGuestAiTurn(
           {
             surface: req.surface,
@@ -371,7 +374,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
             expectedOwnerId: req.expectedOwnerId ?? null,
             ...(req.credentialsReturned?.length ? { credentialsReturned: req.credentialsReturned } : {}),
           },
-          { longTurn: req.longTurn === true },
+          { longTurn: req.longTurn === true, problemReading: () => reading },
         );
     let timer: ReturnType<typeof setTimeout> | undefined;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

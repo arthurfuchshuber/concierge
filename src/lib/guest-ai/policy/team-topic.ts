@@ -49,6 +49,11 @@ export const TEAM_RELAY_SAID_CODE = "team_relay_said";
  * A IA relê e conclui; mantido o silêncio, ele vale.
  */
 export const RELAY_ALREADY_SAID_NOTE = "aviso_ja_dado";
+/**
+ * M7.5.89: entra na nota de uma nova tentativa que já ia acontecer, quando a anterior transferiu um problema e o leitor de
+ * ocorrências entendeu que ainda cabe orientação. É aviso, nunca veto: vale o que a IA concluir.
+ */
+export const PROBLEM_STILL_OPEN_NOTE = "problem_still_open";
 /** Código gravado quando as tentativas se esgotam e só a equipe é avisada. */
 export const TEAM_TOPIC_HELD_CODE = "team_topic_held";
 /** Tamanho máximo da frase curta (assinatura estrutural; o conteúdo segue nos validadores de sempre). */
