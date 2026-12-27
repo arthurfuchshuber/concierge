@@ -10,6 +10,7 @@
  */
 
 import type { ToolScope } from "./tool-scope";
+import type { AssistantVersion } from "./version-mark.server";
 import { capRouteTrace, type RouteTrace } from "@/lib/ai-core/router/policy";
 export const TURN_TRACE_VERSION = 1;
 /** Acima disso um turno sem resposta é tratado como interrompido (prazo da rota + folga). */
@@ -70,6 +71,8 @@ export class TurnTrace {
   model: string | null = null;
   /** C.2: rastro do router (`meta.turn.route`), só quando a chave `ASSISTANT_AI_ROUTER` está ligada. */
   route: RouteTrace | null = null;
+  /** M8: versão da IA que respondeu; ausente no rastro quando não deu para calcular. */
+  version: AssistantVersion | null = null;
   knowledgeMs: number | null = null;
   readonly modelCalls: ModelCallTrace[] = [];
   readonly tools: ToolTrace[] = [];
@@ -135,6 +138,7 @@ export class TurnTrace {
       ...(this.reserveSwitches.length ? { reserveSwitches: this.reserveSwitches } : {}),
       ...(this.route ? { route: capRouteTrace(this.route) } : {}),
       model: this.model,
+      ...(this.version ? { version: this.version } : {}),
       knowledgeMs: this.knowledgeMs,
       modelCalls: this.modelCalls,
       tools: this.tools,

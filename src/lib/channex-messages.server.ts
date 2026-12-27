@@ -1180,6 +1180,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     // M7.5.7.2 A3: pedido formal barrado por humano também deixa rastro (antes do retorno; nunca lança)
     await records.recordFormalChange(admin, origin, ai, { barred: true, plan: null, push: { kind: "not_attempted" } });
     await abortLot();
+    await records.recordReplyNotSent(admin, origin, ai, records.barredReason(barrier.reason));
     return "done";
   }
   const unknownState = barrier.abort && barrier.reason === "unknown_state";
@@ -1196,6 +1197,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
   }
   if (barrier.abort) {
     await abortLot();
+    await records.recordReplyNotSent(admin, origin, ai, records.barredReason(barrier.reason));
     return "done"; // hóspede escreveu de novo, outro turno já respondeu ou estado incerto: não entrega
   }
   const finalReply = (ai?.reply ?? "").trim();
@@ -1226,6 +1228,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       if (verdict === "silence") {
         console.log("[channex-messages] nota do pedido de reserva: reserva confirmada durante o turno, sem resposta", p.convId);
         await abortLot();
+        await records.recordReplyNotSent(admin, origin, ai, "booking_confirmed");
         return "done";
       }
     }
@@ -1239,6 +1242,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
         await alertAirbnbHandoff(admin, p, UNKNOWN_STATE_REASON, "normal").catch((e: unknown) =>
           console.error("[channex-messages] aviso à equipe falhou", p.convId, UNKNOWN_STATE_REASON, e),
         );
+      await records.recordReplyNotSent(admin, origin, ai, records.barredReason(last.reason));
       return "done";
     }
     // M7.5.18 PR 2: PONTO SEM RETORNO. A intenção de envio nasce na outbox na MESMA transação em que a tentativa vira
@@ -1248,6 +1252,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       outboxId = await lotMod.lotCalls.toSending(admin, lot.attemptId, lot.epoch, finalReply);
       if (!outboxId) {
         console.log("[adaptive-wait] envio cancelado: mensagem nova no lote ou lease vencido", p.convId);
+        await records.recordReplyNotSent(admin, origin, ai, "lot_superseded");
         return "fenced";
       }
     }
@@ -1272,6 +1277,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       else if (outcome === "ambiguous") console.warn("[adaptive-wait] envio ambíguo: lote segue aberto até a reconciliação", p.convId);
       else console.error("[adaptive-wait] resolução da outbox NÃO confirmada; recuperação na próxima mensagem da conversa (sem reenvio)", resolved, p.convId);
     }
+    if (!delivered.ok) await records.recordReplyNotSent(admin, origin, ai, records.undeliveredReason(delivered.failure));
   }
   return "done";
 }
