@@ -415,6 +415,31 @@ describe("o que entrou em 27/12", () => {
     }
   });
 
+  it("M7.5.94: a pessoa cobra um problema que a equipe já respondeu ⇒ a IA conta o que a equipe disse", async () => {
+    const reply = "A equipe já respondeu aqui em cima: é o disjuntor atrás da porta. Conseguiu ver?";
+    const said = "Olá! É só ligar o disjuntor atrás da porta";
+    for (const backed of [true, false]) {
+      const incident: Row = { id: "i1", tenant_id: OWNER, property_id: PROP, conversation_id: CONV, reservation_id: RES, summary: "Chuveiro sem água quente", severity: "normal", category: null, status: "open", opened_at: "2026-12-27T19:00:05Z", opened_message_id: "m0", resolved_at: null, resolved_by: null };
+      const t = scene("E o chuveiro, alguém viu?", {
+        property_chat_messages: [
+          { ...guest("O chuveiro está sem água quente"), id: "m0", created_at: "2026-12-27T19:00:00.000Z" },
+          { ...guest(said), id: "m1", role: "assistant", sender_type: "human", created_at: "2026-12-27T19:10:00.000Z" },
+          guest("E o chuveiro, alguém viu?"),
+        ],
+        guest_ai_incidents: [incident],
+      });
+      edge.writing = null;
+      const a = await attend(t, says({ reply, groundedOn: [], intents: ["informational_query"], caseRelation: "related", teamStatus: { quote: backed ? said : "O técnico já foi", laterIsOther: false } }));
+      if (backed) {
+        expect(a.r).toMatchObject({ reply, handoff: false });
+        expect(a.turn).toHaveLength(1);
+        expect(incident["status"]).toBe("open");
+        expect(a.push).toEqual([]);
+      } else expect(a.r["reply"]).not.toBe(reply);
+      expect(a.gaps).toEqual([]);
+    }
+  });
+
   it("M7.5.92: o problema que estava com a equipe é encerrado enquanto a IA escreve ⇒ a resposta sai e ninguém é chamado", async () => {
     const reply = "De nada! Qualquer coisa, é só chamar por aqui.";
     for (const closes of [true, false]) {

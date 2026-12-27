@@ -72,6 +72,7 @@ describe("sem poder conferir, vale a trava de hoje", () => {
     ["decisão que só a equipe toma", {}, TALK, [problem({ source: "decision", decisionKind: "early_checkin", status: "pending" })]],
     ["compromisso novo", { commitments: ["mandar alguém"], commitmentKinds: ["team_relay"] }],
     ["pedido formal junto", { formalChangeRequests: ["late_checkout"], intents: ["formal_change_request"] }],
+    ["pergunta nova à equipe junto", { teamDecision: { subject: "other", question: "Pode mandar alguém hoje?", options: [{ effect: "grant", text: "Pode sim" }, { effect: "deny", text: "Hoje não" }] } }],
     ["senha junto", { reply: "O código é [CREDENCIAL].", credentialIntent: "would_deliver" }],
   ])("%s", async (_n, over, talk, cases) => {
     const { r } = await chain(says(over), talk, cases);
