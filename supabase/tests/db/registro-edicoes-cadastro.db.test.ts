@@ -87,13 +87,13 @@ const EDICOES: Edicao[] = [
   e("linha nova", "addPlaybookRow", { propertyId: P1, section: 4, label: "Senha do cofre", value: SECRET, audience: "I" }, async (p, c) => (await pb()).runAddPlaybookRow(p, c), ["Linha de acesso (linha nova)"]),
   e("linha excluída", "deletePlaybookRow", { propertyId: P1, rowId: "custom:linha" }, async (p, c) => (await pb()).runDeletePlaybookRow(p, c), ["Lavanderia (linha excluída)"]),
   e("replicar", "bulkUpdatePlaybookEntries", { sourcePropertyId: P2, targetPropertyIds: [P1], action: "content", source: { kind: "row", rowId: "f:aviso_de_check_in" } }, async (p, c) => (await pb()).runBulkUpdatePlaybookEntries(p, c), ["Aviso de check-in"]),
+  e("replicar pergunta", "bulkUpdatePlaybookEntries", { sourcePropertyId: P2, targetPropertyIds: [P1], action: "content", source: { kind: "row", rowId: `faq:${FAQ2}` } }, async (p, c) => (await pb()).runBulkUpdatePlaybookEntries(p, c), ["Perguntas frequentes"]),
   e("replicar linha própria", "bulkUpdatePlaybookEntries", { sourcePropertyId: P2, targetPropertyIds: [P1], action: "content", source: { kind: "row", rowId: `custom:${U(501)}` } }, async (p, c) => (await pb()).runBulkUpdatePlaybookEntries(p, c), ["Lavanderia"]),
   // Só a senha muda: o nome da rede vai igual no pedido e não pode aparecer.
   e("credenciais rápidas", "savePropertyAccess", { propertyId: P1, wifiSsid: "Rede", wifiPassword: SECRET }, async (p) => (await import("@/lib/property-credentials.functions")).savePropertyAccess({ data: p } as never), ["Senha do Wi-Fi"]),
 ];
 
-// A pergunta de origem é lida com a sessão de quem pede, e a política de hoje só a mostra ao titular.
-const REPLICAR_PERGUNTA = e("replicar pergunta", "bulkUpdatePlaybookEntries", { sourcePropertyId: P2, targetPropertyIds: [P1], action: "content", source: { kind: "row", rowId: `faq:${FAQ2}` } }, async (p, c) => (await pb()).runBulkUpdatePlaybookEntries(p, c), ["Perguntas frequentes"]);
+const REPLICAR_PERGUNTA = EDICOES.find((x) => x.nome === "replicar pergunta")!;
 
 /** O mesmo encadeamento de `audit-fn-middleware.ts`. */
 async function editar(uid: string, ed: Edicao, antesDeGravar: () => void = () => undefined): Promise<unknown> {
@@ -180,11 +180,11 @@ describe("mudança de outra pessoa no mesmo instante não é atribuída a quem e
   });
   it("replicar pergunta: só a pergunta replicada", async () => {
     const outra = `UPDATE public.property_faqs SET answer='de outra pessoa' WHERE id='${FAQ3}';`;
-    await editar(TITULAR, { ...REPLICAR_PERGUNTA, run: async () => { psql(outra); return REPLICAR_PERGUNTA.run(); } });
+    await editar(OPERADOR, { ...REPLICAR_PERGUNTA, run: async () => { psql(outra); return REPLICAR_PERGUNTA.run(); } });
     expect(linhas()).toMatchObject([{ property_id: P1, diff: { "Perguntas frequentes": { after: "alterado" } } }]);
     // Se só a de outra pessoa mudar, não há o que registrar.
     psql("DELETE FROM public.account_user_activities;");
-    await editar(TITULAR, { ...REPLICAR_PERGUNTA, run: async () => void psql(`UPDATE public.property_faqs SET answer='de novo' WHERE id='${FAQ3}';`) });
+    await editar(OPERADOR, { ...REPLICAR_PERGUNTA, run: async () => void psql(`UPDATE public.property_faqs SET answer='de novo' WHERE id='${FAQ3}';`) });
     expect(linhas()).toEqual([]);
   });
   it("credenciais rápidas: só o que veio preenchido", async () => {

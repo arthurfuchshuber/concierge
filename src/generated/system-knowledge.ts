@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T00:54:56.649Z";
+export const GENERATED_AT = "2026-12-27T01:20:09.382Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1662,6 +1662,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77aa723049231114b6ce56d16487186c"
   },
   {
+    "doc_key": "rule:captureEditAfter",
+    "kind": "rule",
+    "title": "Regra — captureEditAfter",
+    "content": "Logo que a rotina termina, ainda dentro do pedido: se esta leitura ficasse para o segundo plano, uma edição seguinte\nentraria no registro desta. Nunca lança e nunca passa do prazo.",
+    "source_path": "src/lib/property-edit-activity.server.ts",
+    "audience": [],
+    "content_hash": "aa4f9daf7ba06c15c162a704bd503e1c"
+  },
+  {
     "doc_key": "rule:captureScreenBefore",
     "kind": "rule",
     "title": "Regra — captureScreenBefore",
@@ -1786,6 +1795,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/media-upload.ts",
     "audience": [],
     "content_hash": "037d6da820ffc6ee8fc89e18b7e96043"
+  },
+  {
+    "doc_key": "rule:changedFieldNames",
+    "kind": "rule",
+    "title": "Regra — changedFieldNames",
+    "content": "Só os nomes dos campos diferentes entre as duas fotografias, sem repetição e na ordem do cadastro. `createdKey` é a\nlinha que a rotina devolveu: outra linha nova que tenha surgido no mesmo instante não é deste pedido.",
+    "source_path": "src/lib/property-edit-scope.ts",
+    "audience": [],
+    "content_hash": "c66f7964fd156797ee52a6c6b173415c"
   },
   {
     "doc_key": "rule:channelToken",
@@ -5188,6 +5206,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/playbook-listing-fields.ts",
     "audience": [],
     "content_hash": "a84336379100405a5011631cdd53957d"
+  },
+  {
+    "doc_key": "rule:listsReader",
+    "kind": "rule",
+    "title": "Regra — listsReader",
+    "content": "M7.5.77: quem pode editar o Dossiê lê as listas que edita (perguntas, saída e emergência). Na sessão do membro elas voltam vazias, sem erro, e salvar\npor cima apagaria o que a pessoa não viu. Quem não pode editar continua lendo só com a própria sessão.",
+    "source_path": "src/lib/playbook.functions.ts",
+    "audience": [],
+    "content_hash": "f789e5b7441800198c270fcf317c5c0f"
   },
   {
     "doc_key": "rule:liveDateOverride",
@@ -14913,19 +14940,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/property-edit-activity.server.ts:0",
     "kind": "rule",
     "title": "Regra em property-edit-activity.server.ts",
-    "content": "M7.5.75 · REGISTRO DAS EDIÇÕES DO CADASTRO NA CONTA DO TITULAR (27/12/2026).\n\nFotografa o que a rotina pode mudar ANTES e DEPOIS dela e grava, pelo gravador central (`activity-log.server.ts`), uma\nlinha por imóvel alterado: quem, quando e os NOMES dos campos que ficaram diferentes. Vale para a edição do imóvel\n(também em massa), o Dossiê e as credenciais rápidas, pela tela ou pela API, para titular e membro.\n\n - Nada mudou ⇒ nenhuma linha. Mudou só uma parte dos imóveis ⇒ só eles aparecem.\n - A rotina falhou no meio, mas algo foi gravado ⇒ a linha sai, marcada como salva em parte.\n - Sem a fotografia (banco lento) ⇒ a linha sai dizendo que os campos não foram identificados.\n - O registro nunca impede a edição. Se ele falhar, um evento de erro fica na trilha do sistema.",
+    "content": "M7.5.75 · REGISTRO DAS EDIÇÕES DO CADASTRO NA CONTA DO TITULAR (27/12/2026).\n\nFotografa só o que o pedido envolve ANTES e logo DEPOIS da rotina (as duas leituras com prazo) e grava, em segundo plano, pelo gravador central (`activity-log.server.ts`), uma\nlinha por imóvel alterado: quem, quando e os NOMES dos campos que ficaram diferentes. Vale para a edição do imóvel\n(também em massa), o Dossiê e as credenciais rápidas, pela tela ou pela API, para titular e membro.\n\n - Nada mudou ⇒ nenhuma linha. Mudou só uma parte dos imóveis ⇒ só eles aparecem.\n - A rotina falhou no meio, mas algo foi gravado ⇒ a linha sai, marcada como salva em parte.\n - Sem a fotografia (banco lento) ⇒ a linha sai dizendo que os campos não foram identificados.\n - O registro nunca impede a edição. Se ele falhar, um evento de erro fica na trilha do sistema.",
     "source_path": "src/lib/property-edit-activity.server.ts",
     "audience": [],
-    "content_hash": "1ebd45ef8bc744f7d5d5ea3428f09653"
+    "content_hash": "47b3fea504485907924f4706a10af867"
   },
   {
     "doc_key": "rule:src/lib/property-edit-scope.ts:0",
     "kind": "rule",
     "title": "Regra em property-edit-scope.ts",
-    "content": "M7.5.75 · QUAIS CAMPOS DO CADASTRO MUDARAM DE VERDADE (27/12/2026).\n\nPeças PURAS do registro das edições do imóvel, do Dossiê e das credenciais rápidas:\n - `propertyEditScope`: o que cada rotina PODE mudar (colunas do imóvel, listas, linhas do Dossiê, anúncio);\n - `changedFieldNames`: compara a fotografia de antes com a de depois e devolve só os NOMES do que ficou diferente.\n\nO valor de um campo nunca sai daqui: a fotografia vive só na memória da chamada e o registro recebe apenas os nomes.",
+    "content": "M7.5.75 · QUAIS CAMPOS DO CADASTRO MUDARAM DE VERDADE (27/12/2026).\n\nPeças PURAS do registro das edições do imóvel, do Dossiê e das credenciais rápidas:\n - `propertyEditScope`: o que AQUELE pedido pode mudar (colunas do imóvel, listas, linhas do Dossiê, campos do anúncio),\n e nada além, para não atribuir a uma pessoa o que outra mudou no mesmo instante;\n - `changedFieldNames`: compara a fotografia de antes com a de depois e devolve só os NOMES do que ficou diferente.\n\nO valor de um campo nunca sai daqui: a fotografia vive só na memória da chamada e o registro recebe apenas os nomes.",
     "source_path": "src/lib/property-edit-scope.ts",
     "audience": [],
-    "content_hash": "df98952a68580702bea935e75b2331c3"
+    "content_hash": "073b604f85b88ca4532a5642173069bd"
   },
   {
     "doc_key": "rule:src/lib/property-geo.server.ts:0",
