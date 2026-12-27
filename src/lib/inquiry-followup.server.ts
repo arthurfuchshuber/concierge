@@ -58,6 +58,17 @@ export interface FollowUpPlan {
   ourLastAt: string;
 }
 
+/** Fala que chegou à pessoa. Estado desconhecido não conta. */
+const reached = (m: FollowUpMessage) => m.delivery_status === "sent" || m.delivery_status === "delivered";
+
+/** Alguma pergunta interna da conversa ainda espera a equipe? Fala dela depois da última pergunta responde. Pura. */
+export function hasOpenQuestion(turns: ReadonlyArray<Record<string, unknown>>, messages: readonly FollowUpMessage[]): boolean {
+  const asked = turns.filter((t) => t["internal_question"]).map((t) => Date.parse(String(t["created_at"])));
+  if (asked.length === 0) return false;
+  const last = Math.max(...asked);
+  return !messages.some((m) => m.is_internal_note !== true && isHumanSender(m) && reached(m) && Date.parse(m.created_at ?? "") > last);
+}
+
 /** A última fala é nossa, chegou à pessoa e tem entre 3 e 24 horas. Mensagem programada não é fala de ninguém. Pura. */
 export function planInquiryFollowUp(messages: readonly FollowUpMessage[], nowMs: number): FollowUpPlan | null {
   const rows = messages
@@ -65,7 +76,7 @@ export function planInquiryFollowUp(messages: readonly FollowUpMessage[], nowMs:
     .sort((a, b) => Date.parse(a.created_at!) - Date.parse(b.created_at!));
   const last = rows.at(-1);
   if (!last || !(last.sender_type === "ai" || isHumanSender(last))) return null;
-  if (last.delivery_status === "failed" || last.delivery_status === "queued") return null;
+  if (!reached(last)) return null;
   const age = nowMs - Date.parse(last.created_at!);
   if (!(age >= FOLLOWUP_AFTER_MS && age <= FOLLOWUP_MAX_AGE_MS)) return null;
   const guest = rows.filter((m) => m.sender_type === "guest" && m.role === "user").at(-1);
@@ -212,13 +223,17 @@ export async function trialSpentUsd(db: Db, nowMs: number): Promise<number | nul
     return at >= 0 && at <= TURN_WINDOW_MS;
   });
   if (mine.length === 0) return spent;
-  const settled = await db
+  const later = await db
     .from("ai_cost_ledger")
-    .select("attempt_id, calculated_cost_usd")
-    .eq("event", "attempt_settled")
-    .in("attempt_id", mine.map((r) => r["attempt_id"]));
-  if (settled?.error || !Array.isArray(settled?.data)) return null;
-  const charged = new Map((settled.data as Array<Record<string, unknown>>).map((r) => [r["attempt_id"], r["calculated_cost_usd"]]));
+    .select("attempt_id, event, calculated_cost_usd")
+    .in("event", ["attempt_settled", "adjustment"])
+    .in("attempt_id", mine.map((r) => r["attempt_id"]))
+    .limit(1000);
+  if (later?.error || !Array.isArray(later?.data) || later.data.length >= 1000) return null;
+  const rows = later.data as Array<Record<string, unknown>>;
+  const charged = new Map(rows.filter((r) => r["event"] === "attempt_settled").map((r) => [r["attempt_id"], r["calculated_cost_usd"]]));
+  // correção ou estorno posterior: o livro guarda só a diferença, com sinal
+  for (const r of rows) if (r["event"] === "adjustment") spent += Number(r["calculated_cost_usd"] ?? 0) || 0;
   // chamada sem o valor cobrado vale o que foi reservado para ela
   for (const r of mine) spent += Number(charged.get(r["attempt_id"]) ?? r["reserved_cost_usd"] ?? 0) || 0;
   return spent;
@@ -288,14 +303,17 @@ async function startOne(db: Db, listed: ResumableConversation, nowMs: number, de
   const plan = planInquiryFollowUp(msgs.data as FollowUpMessage[], nowMs);
   if (!plan) return false;
   // A linha do turno respondido vai ser liberada (o banco aceita um por mensagem). O que só ela guarda é a pergunta interna
-  // à equipe: havendo uma, ou um encaminhamento, a conversa não é retomada. A resposta em si está nas mensagens.
+  // à equipe. Pergunta em aberto em qualquer turno da conversa, ou encaminhamento neste, impede a retomada.
   const turns = await db
     .from("guest_ai_turns")
-    .select("state, handoff_needed, internal_question")
+    .select("trigger_message_id, state, handoff_needed, internal_question, created_at")
     .eq("conversation_id", c.id)
-    .eq("trigger_message_id", plan.triggerId);
-  if (turns?.error || !Array.isArray(turns?.data)) return false;
-  if ((turns.data as Array<Record<string, unknown>>).some((t) => t["state"] === "generating" || t["handoff_needed"] === true || !!t["internal_question"])) return false;
+    .order("created_at", { ascending: false })
+    .limit(1000);
+  if (turns?.error || !Array.isArray(turns?.data) || turns.data.length >= 1000) return false;
+  const rows = turns.data as Array<Record<string, unknown>>;
+  if (rows.some((t) => t["trigger_message_id"] === plan.triggerId && (t["state"] === "generating" || t["handoff_needed"] === true))) return false;
+  if (hasOpenQuestion(rows, msgs.data as FollowUpMessage[])) return false;
   const facts = await inquiryFollowUpFacts(db, c, nowMs);
   if (!facts.ok) return false;
   const threadId = (c.guest_session_id ?? "").replace(/^airbnb:/, "");
@@ -472,6 +490,7 @@ export async function runInquiryFollowUpTurn(
     !!text &&
     !hasAnyTag(text) &&
     !x.handoffNeeded &&
+    !x.internalQuestion &&
     x.promisesReturn === false &&
     x.formalChangeRequests?.length === 0 &&
     !x.teamDecision &&

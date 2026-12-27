@@ -471,7 +471,7 @@ describe("o que entrou em 27/12", () => {
         { longTurn: true, maxTurnCostUsd: 0.3, ops: async () => undefined },
       );
       const turn = (edge.requests as Request[]).filter(isTurn);
-      return { r: r as { state?: string; result?: { text: string | null } }, turn, data: String(turn[0]?.messages[1]?.content ?? ""), others: edge.requests.length - turn.length, gaps: [...db.gaps], calls: db.calls.map((c) => c.fn) };
+      return { r: r as { state?: string; result?: { text: string | null; internalQuestion?: string | null } }, turn, data: String(turn[0]?.messages[1]?.content ?? ""), others: edge.requests.length - turn.length, gaps: [...db.gaps], calls: db.calls.map((c) => c.fn), saved: db.calls.filter((c) => c.fn === "guest_ai_store_turn").map((c) => c.args) };
     };
     it("a IA vê por que voltou e o que ela mesma já respondeu", async () => {
       const a = await again(says({ reply: "Se ajudar a decidir, estou por aqui para o que faltar.", groundedOn: ["ctx:consulta_parada"] }));
@@ -481,6 +481,23 @@ describe("o que entrou em 27/12", () => {
       expect(a.gaps).toEqual([]);
       expect(a.r).toMatchObject({ status: "stored", state: "available" });
       expect(a.calls.filter((f) => f.startsWith("guest_ai_ops") || f.startsWith("guest_ai_presence"))).toEqual([]);
+    });
+    it("pergunta à equipe fica só no resultado, nunca na linha que a janela da equipe lê", async () => {
+      const reply = "Vou verificar esse ponto e te conto por aqui.";
+      const a = await again(
+        says({
+          reply,
+          groundedOn: [],
+          intents: ["informational_query"],
+          strategy: "answer_and_handoff",
+          handoff: { needed: true, question: "Tem berço?", urgency: "normal" },
+          commitments: [reply],
+          commitmentKinds: ["team_relay"],
+        }),
+      );
+      expect(a.r.result?.internalQuestion).toBe("Tem berço?");
+      expect(a.saved).toHaveLength(1);
+      expect(a.saved[0]).toMatchObject({ p_internal_question: null });
     });
     it("pode calar mesmo com a pergunta antiga, já respondida, e numa chamada só", async () => {
       const a = await again(v6({ reply: "", strategy: "silence", shouldReply: false, intents: ["informational_query"], groundedOn: [] }));

@@ -1799,7 +1799,8 @@ export async function generateGuestAiTurn(
       attempt: claimed.attempt,
       state: projected.state,
       text: projected.text,
-      internalQuestion: projected.internalQuestion,
+      // na retomada de consulta a pergunta não vai a ninguém: gravada, apareceria na janela "Instruir a IA"
+      internalQuestion: req.inquiryFollowUp ? null : projected.internalQuestion,
       intents: projected.intents,
       strategy: projected.strategy,
       handoffNeeded: projected.handoffNeeded,

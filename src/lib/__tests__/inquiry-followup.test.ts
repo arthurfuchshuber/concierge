@@ -77,6 +77,7 @@ describe("quando a última fala é nossa", () => {
   it("3 horas depois da fala da IA ou da equipe, pela última mensagem da pessoa", () => {
     expect(plan([msg(G1, "guest", 3.6), msg(A1, "ai", 3)])).toEqual({ triggerId: G1, triggerCreatedAt: iso(3.6), ourLastAt: iso(3) });
     expect(plan([msg(G1, "guest", 3.6), msg(A1, "human", 3)])?.triggerId).toBe(G1);
+    expect(plan([msg(G1, "guest", 3.6), msg(A1, "ai", 3, { delivery_status: "sent" })])?.triggerId).toBe(G1);
     expect(plan([msg(G1, "guest", 3.6), msg(A1, "ai", 3), msg("s", "system", 1), msg("n", "human", 1, { is_internal_note: true })])?.ourLastAt).toBe(iso(3));
   });
   it.each([
@@ -84,6 +85,8 @@ describe("quando a última fala é nossa", () => {
     ["passou de um dia", [msg(G1, "guest", 26), msg(A1, "ai", 24.1)]],
     ["a pessoa falou por último", [msg(A1, "ai", 4), msg(G1, "guest", 3.5)]],
     ["a nossa fala não chegou", [msg(G1, "guest", 3.6), msg(A1, "ai", 3.5, { delivery_status: "failed" })]],
+    ["a nossa fala ainda está na fila", [msg(G1, "guest", 3.6), msg(A1, "ai", 3.5, { delivery_status: "queued" })]],
+    ["não se sabe se a nossa fala chegou", [msg(G1, "guest", 3.6), msg(A1, "ai", 3.5, { delivery_status: null })]],
     ["só há mensagem programada nossa", [msg(G1, "guest", 3.6), msg(A1, "system", 3.5)]],
     ["a pessoa nunca escreveu", [msg(A1, "ai", 3.5)]],
   ])("não cabe: %s", (_n, rows) => expect(plan(rows)).toBeNull());
@@ -112,6 +115,16 @@ describe("a varredura", () => {
     const [a, b] = await Promise.all([sweep(t), sweep(t)]);
     expect(a.turns.length + b.turns.length).toBe(1);
   });
+  // A ficou com pergunta à equipe; B, a última mensagem, foi respondida sem pergunta
+  const earlier = (...team: Row[]) => {
+    const t = scene();
+    t["guest_ai_turns"]!.push({ conversation_id: CONV, trigger_message_id: "g0", state: "available", handoff_needed: true, internal_question: "tem berço?", created_at: iso(6) });
+    t["property_chat_messages"]!.push(msg("g0", "guest", 6.1), ...team);
+    return t;
+  };
+  it("pergunta que a equipe já respondeu não impede", async () => {
+    expect((await sweep(earlier(msg("h1", "human", 4)))).turns).toHaveLength(1);
+  });
   const barred: Array<[string, () => Tables]> = [
     ["já reservou", () => conv(scene(), { reservation_id: "r" })],
     ["conversa com a equipe", () => conv(scene(), { status: "assigned" })],
@@ -120,7 +133,11 @@ describe("a varredura", () => {
     ["pergunta pendente com a equipe", () => scene({ guest_ai_human_decisions: [{ id: "d", conversation_id: CONV, status: "pending" }] })],
     ["ocorrência aberta", () => scene({ guest_ai_incidents: [{ id: "o", conversation_id: CONV, status: "open" }] })],
     ["o turno respondido encaminhou à equipe", () => scene({ guest_ai_turns: [{ conversation_id: CONV, trigger_message_id: G1, state: "available", handoff_needed: true, internal_question: null }] })],
-    ["o turno respondido guarda pergunta à equipe", () => scene({ guest_ai_turns: [{ conversation_id: CONV, trigger_message_id: G1, state: "available", handoff_needed: false, internal_question: "tem berço?" }] })],
+    ["o turno respondido guarda pergunta à equipe", () => scene({ guest_ai_turns: [{ conversation_id: CONV, trigger_message_id: G1, state: "available", handoff_needed: false, internal_question: "tem berço?", created_at: iso(3.6) }] })],
+    ["um turno anterior guarda pergunta que a equipe não respondeu", () => earlier()],
+    ["a equipe só falou antes da pergunta", () => earlier(msg("h1", "human", 7))],
+    ["a equipe só deixou nota interna depois da pergunta", () => earlier(msg("h1", "human", 4, { is_internal_note: true }))],
+    ["a fala da equipe depois da pergunta não chegou", () => earlier(msg("h1", "human", 4, { delivery_status: "failed" }))],
     ["sem consulta registrada", () => scene({ channex_raw_records: [] })],
     ["pedido de reserva, não consulta", () => scene({ channex_raw_records: [request()] })],
     ["a entrada já passou", () => scene({ channex_raw_records: [inquiry({ checkin_date: "2027-02-07", checkout_date: "2027-02-10" })] })],
@@ -178,6 +195,10 @@ describe("o teto do teste", () => {
     expect(await spent(merged([past(1), past(2)]))).toBeCloseTo(0.08);
     expect(await spent(merged([past(1, { cost: null })]))).toBeCloseTo(0.2);
     expect(await spent(merged([past(1, { done: false })]))).toBeCloseTo(FOLLOWUP_TRIAL.turnMaxUsd);
+    const adjusted = merged([past(1), past(2)]);
+    for (const [k, v] of [["t1", "0.05"], ["t1", "0.01"], ["t2", "-0.03"]])
+      adjusted["ai_cost_ledger"]!.push({ event: "adjustment", attempt_id: k, conversation_id: null, occurred_at: iso(1), calculated_cost_usd: v });
+    expect(await spent(adjusted)).toBeCloseTo(0.11);
     const later = merged([past(1)]);
     later["ai_cost_ledger"]!.push({ event: "attempt_open", attempt_id: "fora", conversation_id: "velha-1", occurred_at: iso(40), reserved_cost_usd: 1 });
     expect(await spent(later)).toBeCloseTo(0.04); // conversa normal de depois não é do teste
@@ -213,7 +234,7 @@ describe("o teto do teste", () => {
 });
 
 describe("o turno", () => {
-  const good = { text: "Se ajudar a decidir, o ponto de ônibus fica na esquina.", handoffNeeded: false, promisesReturn: false, formalChangeRequests: [], teamDecision: null, problemTransfer: null };
+  const good = { text: "Se ajudar a decidir, o ponto de ônibus fica na esquina.", handoffNeeded: false, internalQuestion: null, promisesReturn: false, formalChangeRequests: [], teamDecision: null, problemTransfer: null };
   async function run(t: Tables, o: { result?: Row; state?: string; status?: string; writing?: () => void; turn?: Partial<AirbnbAiTurn>; send?: Row; env?: Record<string, string>; skipSweep?: boolean } = {}) {
     let turn: AirbnbAiTurn | null = null;
     if (!o.skipSweep) turn = (await sweep(t)).turns[0] ?? null;
@@ -254,6 +275,7 @@ describe("o turno", () => {
   });
   it.each([
     ["encaminhamento", { handoffNeeded: true }],
+    ["aviso de assunto que já está com a equipe", { internalQuestion: "O hóspede voltou ao assunto" }],
     ["promessa de retorno", { promisesReturn: true }],
     ["pedido formal", { formalChangeRequests: ["early_checkin"] }],
     ["declaração ilegível", { formalChangeRequests: undefined }],

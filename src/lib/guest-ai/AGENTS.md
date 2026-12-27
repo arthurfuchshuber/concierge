@@ -1140,10 +1140,10 @@ Teste: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`; mutantes em `tools/m
 Código: `src/lib/inquiry-followup.server.ts`, chamado pelo cron do vigia (5 min). Testes: `src/lib/__tests__/inquiry-followup.test.ts`, `m7543-montagem-real.test.ts`; mutantes em `tools/m7597b-mutantes.mjs`.
 - Escolha do titular (27/12): 3 h depois da nossa última fala (da IA ou da equipe), uma única vez por conversa, das 8h às 22h do imóvel, só com o período livre. Teste de 30 dias a partir da primeira reserva, teto de US$ 2; acaba sozinho e só continua com decisão dele. `GUEST_AI_INQUIRY_FOLLOWUP=off` desliga.
 - Ordem: todos os fatos por código, depois a reserva (`guest_ai.inquiry_followup`, id pela conversa), só então o modelo. Condição que não vale ou não se lê termina sem gasto.
-- O banco aceita um turno por mensagem do hóspede, então a linha do turno já respondido é liberada. O que só ela guarda é a pergunta interna: havendo uma, ou um encaminhamento, a conversa não é retomada. As falas da IA depois da mensagem chegam ao novo turno por `sentAfter`.
-- Caminho próprio, fora do `slot`: não encaminha, não abre cartão nem ocorrência e não grava marco. Só sai resposta que se basta; o resto é silêncio.
+- O banco aceita um turno por mensagem do hóspede, então a linha do turno já respondido é liberada. O que só ela guarda é a pergunta interna: se algum turno da conversa tem pergunta e a equipe não falou depois dela, ou se este turno encaminhou, a conversa não é retomada. As falas da IA depois da mensagem chegam ao novo turno por `sentAfter`.
+- Caminho próprio, fora do `slot`: não encaminha, não abre cartão nem ocorrência e não grava marco. Só sai resposta que se basta; o resto é silêncio. A pergunta interna deste turno fica só no resultado em memória: gravada, apareceria na janela "Instruir a IA".
 - Os fatos e a barreira são refeitos colados no envio e em cada reenvio.
-- Teto: a vez encerrada vale o cobrado no livro (`attempt_settled` não traz a conversa: chega-se a ele pelo `attempt_open`); a aberta vale o teto do turno (US$ 0,30).
+- Teto: a vez encerrada vale o cobrado no livro (`attempt_settled` não traz a conversa: chega-se a ele pelo `attempt_open`), mais os `adjustment`; a aberta vale o teto do turno (US$ 0,30).
 - O contexto recebe um fato (`ctx:consulta_parada`), não um texto. Só recusa clara e despedida encerram; "vou pensar" não cala por si (parecer do GPT).
 
 ## Responder só ao que foi pedido e fala dos bastidores (M7.5.96 e M7.5.98, 27/12/2026 — `system.2026-12-27.9`)
