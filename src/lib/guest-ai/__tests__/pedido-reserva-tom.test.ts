@@ -227,7 +227,7 @@ describe("poda de tom", () => {
   it("persona sem cerimônia, com concisão proporcional, sem panfletagem e sem cacofonia", () => {
     const all = personaPrinciples().map((p) => `${p.id}: ${p.guidance}`).join("\n");
     expect(all).not.toMatch(/hóspede ilustre/);
-    expect(all).toMatch(/short_by_default: Concisão proporcional obrigatória: o padrão é uma a três frases curtas, e mensagem de uma frase curta recebe no máximo duas ou três/);
+    expect(all).toMatch(/short_by_default: Concisão proporcional obrigatória: a mensagem tem o tamanho do que a pessoa precisa agora, e fala curta recebe resposta curta/);
     expect(all).toMatch(/no_unsolicited_sales_pitch: Responde ao que foi perguntado e acrescenta só o que muda a decisão/);
     expect(all).toMatch(/boutique_host: .*será um imenso prazer/);
     expect(all).toMatch(/no_support_catchphrases: .*conte comigo.*fico no aguardo/);

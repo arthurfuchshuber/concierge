@@ -111,11 +111,20 @@ export async function completeGuideTurn(
       plan: null,
       push: { kind: "not_attempted" },
     });
+    await records.recordReplyNotSent(supabaseAdmin, originOf(turn), ai, "team");
     return { reply: "", handoff: true, humanMode: true };
   }
   // O hóspede escreveu de novo: o turno da mensagem mais nova lê a conversa inteira, responde e encaminha.
   // Outro turno já respondeu esta mensagem: descarte final, sem aviso nem encaminhamento.
-  if (barrier === "newer_guest" || barrier === "answered") return { reply: "", handoff: false };
+  if (barrier === "newer_guest" || barrier === "answered") {
+    await records.recordReplyNotSent(
+      supabaseAdmin,
+      originOf(turn),
+      ai,
+      records.barredReason(barrier),
+    );
+    return { reply: "", handoff: false };
+  }
 
   const { NO_AI_HANDOFF_REASON } = await import("@/lib/guest-ai/slot.server");
   // FALLBACK: sem IA, a conversa vai para a fila humana e a equipe é avisada.
@@ -132,7 +141,10 @@ export async function completeGuideTurn(
     await records.recordTransfer(supabaseAdmin, originOf(turn), ai, plan);
   }
   // Estado incerto: não entrega.
-  if (barrier !== "clear") return { reply: "", handoff };
+  if (barrier !== "clear") {
+    await records.recordReplyNotSent(supabaseAdmin, originOf(turn), ai, "unknown_state");
+    return { reply: "", handoff };
+  }
 
   const reply = (ai?.reply ?? "").trim();
   if (!reply) return { reply: "", handoff };
@@ -146,10 +158,14 @@ export async function completeGuideTurn(
     );
     if (last === "unknown" && !handoff)
       await notifyGuideHandoff(supabaseAdmin, turn, UNKNOWN_STATE_REASON, "normal");
+    await records.recordReplyNotSent(supabaseAdmin, originOf(turn), ai, records.barredReason(last));
     if (last === "human") return { reply: "", handoff: true, humanMode: true };
     return { reply: "", handoff: handoff || last === "unknown" };
   }
-  if (!(await turn.deliver(reply))) throw new Error("guide_delivery_failed");
+  if (!(await turn.deliver(reply))) {
+    await records.recordReplyNotSent(supabaseAdmin, originOf(turn), ai, "failed");
+    throw new Error("guide_delivery_failed");
+  }
   await records.recordDeliveredCredentials(supabaseAdmin, originOf(turn), ai);
   await supabaseAdmin
     .from("property_chat_conversations")

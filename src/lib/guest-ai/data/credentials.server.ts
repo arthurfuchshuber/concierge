@@ -328,13 +328,17 @@ export interface RegisteredValueGuard {
   cleanHistory(history: HistoryResult): HistoryResult;
 }
 
-/** Valores cadastrados dos imóveis pedidos, só os da conta. Uso interno: o que sai deste arquivo são guards. */
+/**
+ * Valores cadastrados dos imóveis pedidos. Uso interno: o que sai deste arquivo são guards. `tenantId` nulo só com o
+ * cliente DA PESSOA (painel): ali quem limita a leitura é a permissão dela no banco.
+ */
 async function readRegistered(
   db: GuestAiDb,
   ids: readonly string[],
-  tenantId: string,
+  tenantId: string | null,
 ): Promise<{ ids: string[]; facts: { names: string[]; addresses: string[] }; valuesOf(of: readonly string[]): string[] } | null> {
-  const own = await db.from("properties").select(cols([...PROPERTY_CREDENTIAL_COLUMNS, "id", "name", "address"])).in("id", ids).eq("owner_id", tenantId);
+  const asked = db.from("properties").select(cols([...PROPERTY_CREDENTIAL_COLUMNS, "id", "name", "address"])).in("id", ids);
+  const own = await (tenantId === null ? asked : asked.eq("owner_id", tenantId));
   if (own.error || !Array.isArray(own.data)) return null;
   const rows = own.data as Array<Record<string, unknown>>;
   const found = rows.map((r) => String(r["id"]));
@@ -462,4 +466,42 @@ export async function fetchStoredTextGuard(propertyId: string, deps?: { db?: Gue
     /* silent — nada do que foi lido sai daqui; quem chama não grava */
     return null;
   }
+}
+
+/**
+ * M7.5.61, etapa 3 · TEXTO QUE A IA DO PAINEL LÊ. Só com o cliente da pessoa, nunca o administrativo: quem enxerga o imóvel
+ * já pode consultar as credenciais dele, então nada aqui amplia acesso. O valor só chega à IA pela ferramenta própria.
+ * Falha de leitura ⇒ `null`: vale o filtro de sempre e a IA segue trabalhando.
+ */
+export type TextCleaner = (text: string) => string;
+
+/** Registro técnico: só diz onde faltou a conferência. Sem valor, texto, imóvel nem conteúdo do erro. */
+export function conferenceUnavailable(where: "painel" | "ocorrencias"): null {
+  console.warn("[guest-ai] text_conference_unavailable", where);
+  return null;
+}
+
+export async function fetchTextCleaner(personDb: GuestAiDb, propertyIds: readonly string[]): Promise<TextCleaner | null> {
+  const ids = [...new Set(propertyIds)];
+  if (!ids.length) return null;
+  try {
+    const read = await readRegistered(personDb, ids, null);
+    if (!read) return conferenceUnavailable("painel");
+    // imóvel pedido que não voltou: confere com os encontrados e deixa o registro técnico
+    if (ids.some((id) => !read.ids.includes(id))) conferenceUnavailable("painel");
+    const matcher = createRegisteredValueMatcher(read.valuesOf(read.ids), read.facts);
+    return (text) => scrubRegistered(matcher, [text]).texts[0]!;
+  } catch {
+    return conferenceUnavailable("painel");
+  }
+}
+
+/** Limpa os campos de texto livre das linhas, sem tocar no resto: a conferência com o cadastro e, sempre, o filtro de segredo. */
+export function cleanTextFields<T extends object>(rows: readonly T[], fields: ReadonlyArray<keyof T>, clean: TextCleaner | null): T[] {
+  const safe = (t: string) => SECRET_SCRUBBER.apply(clean ? clean(t) : t);
+  return rows.map((r) => {
+    const out = { ...r };
+    for (const f of fields) if (typeof r[f] === "string") out[f] = safe(r[f] as string) as T[keyof T];
+    return out;
+  });
 }

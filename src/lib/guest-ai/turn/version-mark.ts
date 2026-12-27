@@ -6,6 +6,7 @@
  */
 import { PROMPT_VERSION, PROMPT_VERSION_V7 } from "@/lib/guest-ai/composer";
 import { GUEST_AI_FALLBACK_MODELS } from "@/lib/ai-core/catalog";
+import { appBuild, shortHash } from "@/lib/ai-core/version";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { GUEST_TOOLS } from "@/lib/guest-ai/tools/registry";
 import { GUEST_SURFACES, type StayPhase } from "@/lib/guest-ai/types";
@@ -61,21 +62,16 @@ function keyState(raw: string | undefined): string {
   return !v ? "ausente" : STATES.includes(v) ? v : "definida";
 }
 
-async function short(text: string): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 12);
-}
-
 const PHASES: readonly StayPhase[] = ["inquiry", "pre_stay", "in_stay", "post_checkout", "cancelled", "no_show", "unknown"];
 
 /** Texto real do roteiro em todos os canais e fases, sem e com as seções que dependem de chave. */
 function promptHash(): Promise<string> {
   const all = { unitRefsV7: true, monetaryAuthorized: true, credentialDecision: true, guideSections: true, stayClaims: true, nameClaims: true };
-  return short(GUEST_SURFACES.flatMap((s) => PHASES.flatMap((phase) => [{}, { unitRefsV7: true }, all].map((o) => buildSystemPrompt(s, undefined, { ...o, phase })))).join("\n---\n"));
+  return shortHash(GUEST_SURFACES.flatMap((s) => PHASES.flatMap((phase) => [{}, { unitRefsV7: true }, all].map((o) => buildSystemPrompt(s, undefined, { ...o, phase })))).join("\n---\n"));
 }
 
 function contractHash(): Promise<string> {
-  return short(JSON.stringify([PROMPT_VERSION, PROMPT_VERSION_V7, [...GUEST_TOOLS.values()].map((t) => t.spec)]));
+  return shortHash(JSON.stringify([PROMPT_VERSION, PROMPT_VERSION_V7, [...GUEST_TOOLS.values()].map((t) => t.spec)]));
 }
 
 // O roteiro e o contrato são fixos dentro de uma geração do sistema: calculados uma vez por processo.
@@ -99,9 +95,8 @@ export async function guestAiVersion(env: Env = process.env): Promise<GuestAiVer
   const keys: Record<string, string> = Object.fromEntries(BEHAVIOR_KEYS.map((k) => [k, keyState(env[k])]));
   // ligada por padrão: vale o estado em vigor, senão a troca do padrão não mudaria a versão
   keys["GUEST_AI_STAY_CLAIMS"] = stayClaimsEnabled(env) ? "on" : "off";
-  const code = await short(JSON.stringify([fixed.prompt, fixed.contract, model, fallbackModel, keys]));
-  const build = typeof __APP_BUILD_ID__ === "string" && /^\d{1,20}$/.test(__APP_BUILD_ID__) ? __APP_BUILD_ID__ : "dev";
-  return { code, build, ...fixed, model, fallbackModel, keys };
+  const code = await shortHash(JSON.stringify([fixed.prompt, fixed.contract, model, fallbackModel, keys]));
+  return { code, build: appBuild(), ...fixed, model, fallbackModel, keys };
 }
 
 /** Acrescenta a versão ao rastro. Vem primeiro: o banco corta o campo em 500 caracteres. */

@@ -145,6 +145,7 @@ function fakeDb(fail: string[] = [], tables: Record<string, Row[]> = TABLES) {
       eq: (c: string, v: unknown) => ((rows = rows.filter((r) => r[c] === v)), q),
       is: (c: string, v: unknown) => ((rows = rows.filter((r) => (r[c] ?? null) === v)), q),
       in: (c: string, v: unknown[]) => ((rows = rows.filter((r) => v.includes(r[c]))), q),
+      like: (c: string, v: string) => ((rows = rows.filter((r) => String(r[c]).startsWith(v.replace("%", "")))), q),
       maybeSingle: async () => ({ ...res(), data: res().data?.[0] ?? null }),
       then: (ok: (v: unknown) => unknown) => Promise.resolve(res()).then(ok),
     };
@@ -285,14 +286,21 @@ describe("as duas IAs", () => {
     expect(said).toContain(UPSTAIRS);
     expect(buildSystemPrompt("airbnb")).toContain(SAME_PLACE_READING);
   });
-  const dossie = async (propertyIds: string[], fail: string[] = [], continuar: string | null = null) => {
-    const tool = buildReadOnlyAssistantTools({ supabase: fakeDb(fail), userId: OWNER, propertyIds } as never).find((t) => t.name === "consultar_dossie")!;
+  const dossie = async (propertyIds: string[], fail: string[] = [], continuar: string | null = null, tables = TABLES) => {
+    const tool = buildReadOnlyAssistantTools({ supabase: fakeDb(fail, tables), userId: OWNER, propertyIds } as never).find((t) => t.name === "consultar_dossie")!;
     return (await tool.execute({ propertyId: "p105", secoes: null, itens: null, continuar_em: continuar } as never)) as Record<string, any>;
   };
   it("painel: o Dossiê da unidade traz as mesmas frases e a mesma instrução; outra conta e arquivado ficam fora", async () => {
     const r = (await dossie(PROPS.map((p) => String(p["id"]))))["mesmo_local"];
     expect(r.como_ler).toContain(SAME_PLACE_READING);
     expect(r.frases.map((f: Row) => f["texto"])).toEqual([UPSTAIRS, "Há um mercado na esquina do prédio.", "O prédio tem elevador?: Não tem.", "Coleta de lixo: Caminhão passa às terças."]);
+  });
+  it("painel: valor cadastrado na outra unidade não vem dentro da frase dela (M7.5.61)", async () => {
+    const properties = PROPS.map((p) => (p["id"] === "p101" ? { ...p, gate_code: "Girassol" } : p));
+    const property_faqs = [{ id: "s0", property_id: "p101", question: "Como é o jardim?", answer: "O muro tem girassol e samambaia nos fundos." }];
+    const r = (await dossie(PROPS.map((p) => String(p["id"])), [], null, { ...TABLES, properties, property_faqs }))["mesmo_local"];
+    expect(JSON.stringify(r)).toContain("e samambaia nos fundos.");
+    expect(JSON.stringify(r)).not.toMatch(/girassol/i);
   });
   it("painel: só imóveis que a pessoa enxerga", async () => {
     expect(await dossie(["p105"])).not.toHaveProperty("mesmo_local");

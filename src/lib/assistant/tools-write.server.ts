@@ -277,7 +277,7 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
     {
       name: "preparar_atualizacao_dossie",
       description:
-        "Monta (SEM gravar) a alteração de UM campo do Dossiê do imóvel. Só campos não secretos: senha, código e Wi-Fi ficam de fora (peça para a pessoa fazer pela tela). Chave inválida devolve erro com a lista de campos permitidos. Campos vindos do anúncio podem ser sobrescritos na próxima sincronização com o Airbnb: o cartão avisa.",
+        "Monta (SEM gravar) a alteração de UM campo do Dossiê do imóvel. Só campos não secretos: senha, código e Wi-Fi ficam de fora (peça para a pessoa fazer pela tela). Texto lido com trecho protegido não é regravado por aqui: a pessoa edita na tela. Chave inválida devolve erro com a lista de campos permitidos. Campos vindos do anúncio podem ser sobrescritos na próxima sincronização com o Airbnb: o cartão avisa.",
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
