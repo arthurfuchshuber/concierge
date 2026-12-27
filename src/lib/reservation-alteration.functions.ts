@@ -92,6 +92,14 @@ const pendingFor = createServerOnlyFn(async (bookingId: string): Promise<Pending
   return out;
 });
 
+/** O que ficou decidido no Airbnb. A decisão é definitiva: responder a um pedido já resolvido devolve a decisão antiga. */
+export function alterationOutcome(event: unknown, decision: "accept" | "decline"): "confirmed" | "other" | "unknown" {
+  const payload = obj(obj(obj(obj(event)["data"])["attributes"])["payload"]);
+  const status = String(payload["status"] ?? "").toUpperCase();
+  if (status === (decision === "accept" ? "ACCEPTED" : "DECLINED")) return "confirmed";
+  return ["ACCEPTED", "DECLINED", "CANCELED", "CANCELLED"].includes(status) ? "other" : "unknown";
+}
+
 export const runListReservationAlterations = createServerOnlyFn(async (data: ReturnType<typeof parseListReservationAlterations>, context: ScreenContext) => {
     const r = await loadReservation(context, data.reservationId, "operation_view");
     if (r.source !== "channex" || !r.external_uid) return { requests: [] as Pending[], current: null };
@@ -118,10 +126,14 @@ export const runResolveReservationAlteration = createServerOnlyFn(async (data: R
         record_id: r.id,
         metadata: { provider: "airbnb", account_owner_id: r.ownerId, request_id: data.requestId, result },
       });
+    let outcome: "confirmed" | "other" | "unknown" = "unknown";
     try {
       const request = (await pendingFor(r.external_uid)).find((p) => p.requestId === data.requestId);
       if (!request) throw new Error("Este pedido já foi respondido ou não vale mais.");
-      await call("POST", `/live_feed/${data.requestId}/resolve`, { resolution: { accept: data.decision } });
+      const answered = await call("POST", `/live_feed/${data.requestId}/resolve`, { resolution: { accept: data.decision } });
+      outcome = alterationOutcome(answered, data.decision);
+      // A resposta costuma trazer a decisão; sem ela, relê o pedido (recusar não gera aviso nenhum).
+      if (outcome === "unknown") outcome = alterationOutcome(await call("GET", `/live_feed/${data.requestId}`).catch(() => ({})), data.decision);
     } catch (e) {
       if (!(e instanceof ProviderError)) throw e;
       await audit(e.kind);
@@ -131,7 +143,10 @@ export const runResolveReservationAlteration = createServerOnlyFn(async (data: R
           : "O Airbnb demorou a responder. Atualize a conversa e confira se o pedido ainda aparece antes de tentar de novo.",
       );
     }
-    await audit("sent");
+    await audit(outcome === "confirmed" ? "sent" : outcome);
+    if (outcome === "other") throw new Error("Este pedido já tinha sido respondido ou retirado no Airbnb. Confira a reserva por lá.");
+    if (outcome === "unknown")
+      throw new Error("O Airbnb recebeu a resposta, mas ainda não confirmou. Atualize a conversa e confira se o pedido ainda aparece.");
     return { ok: true, decision: data.decision };
   },
 );
