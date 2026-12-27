@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 // caracteres iniciais do segredo o chamador acertou.
 import { safeEqual } from "@/lib/cron-auth.server";
 import { securePublicHandler } from "@/lib/public-response-security.server";
+import type { TurnWait } from "@/lib/turn-queue-metric.server";
 
 /**
  * TURNO DA IA EM REQUISIÇÃO PRÓPRIA (17/11/2026). Disparado pelo banco (`dispatch_guest_ai_turn`, pg_net com espera
@@ -24,7 +25,7 @@ async function handle(request: Request): Promise<Response> {
   } catch {
     return new Response("invalid_json", { status: 400 });
   }
-  const { readDispatchedAt, trackTurnQueue } = await import("@/lib/turn-queue-metric.server");
+  const { readDispatchedAt, readWaits, trackTurnQueue } = await import("@/lib/turn-queue-metric.server");
   const dispatchedAt = readDispatchedAt(body, arrivedAt);
   const surface = (body as { surface?: unknown } | null)?.surface;
   if (surface !== undefined) {
@@ -50,15 +51,16 @@ async function handle(request: Request): Promise<Response> {
   if (!turn) return new Response("invalid_turn", { status: 400 });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const ids = { surface: "airbnb" as const, conversationId: turn.convId, messageId: turn.guestMessageId ?? "" };
-  const left = await trackTurnQueue(supabaseAdmin, { ...ids, propertyId: turn.propertyId, tenantId: turn.ownerId }, dispatchedAt, arrivedAt);
+  const left = await trackTurnQueue(supabaseAdmin, { ...ids, propertyId: turn.propertyId, tenantId: turn.ownerId }, dispatchedAt, arrivedAt, readWaits(body));
+  const waits: TurnWait[] = [];
   const started = Date.now();
   try {
-    await runAirbnbAiTurn(supabaseAdmin, turn, { longTurn: true });
+    await runAirbnbAiTurn(supabaseAdmin, turn, { longTurn: true, onWait: (w) => waits.push(w) });
   } catch (e) {
     console.error("[ia/turno] turno falhou", turn.convId, e);
     return Response.json({ ok: false, ms: Date.now() - started }, { status: 500 });
   } finally {
-    await left();
+    await left(waits);
   }
   return Response.json({ ok: true, ms: Date.now() - started });
 }

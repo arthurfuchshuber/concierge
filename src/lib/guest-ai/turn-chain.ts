@@ -519,6 +519,11 @@ export interface ChainInput {
    */
   stayClaims?: boolean;
   /**
+   * Chave `GUEST_AI_RETRY_AT_END` CAPTURADA UMA VEZ POR TURNO (ligada por padrão): a correção da nova tentativa vai no
+   * fim da mensagem. Desligada ou ausente ⇒ nas instruções de sistema, como antes.
+   */
+  retryAtEnd?: boolean;
+  /**
    * M7.5.48: depois da releitura, bloqueio só de condução vira aviso no rastro (`checks.conductWarnings`) e a resposta
    * segue. Ausente ou `false` ⇒ ele ainda pede a releitura.
    */
@@ -1085,6 +1090,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           ...(pendingEntries ? { pendingReplyRefs: pendingEntries.map((x) => x.ref) } : {}),
           ...(stayClaimsOn ? { stayClaims: true } : {}),
           ...(nameClaimsOn ? { nameClaims: true } : {}),
+          ...(input.retryAtEnd ? { retryAtEnd: true } : {}),
           ...(unitHandles
             ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }
             : {}),
@@ -1510,6 +1516,16 @@ export const PRIMARY_LISTING_ENTRY = "f:link_do_anuncio";
 /** M7.5.28: linha do Dossiê com o número do apartamento do próprio imóvel (`Apto N · vagas`). */
 export const PRIMARY_APARTMENT_ENTRY = "f:apartamento_e_vaga";
 
+/**
+ * M7.5.85: o que foi de fato dito na conversa. Fala do hóspede e da equipe; da IA e do sistema, só o que chegou a ele
+ * (canal confirmou, ou chat do guia, onde aparecer já é entregar). Mensagem que falhou nunca é fonte.
+ */
+export function saidInConversation(h: Pick<HistoryEntry, "speaker" | "delivery" | "channel">): boolean {
+  if (h.speaker === "guest") return true;
+  if (h.delivery === "failed" || h.speaker === "unknown") return false;
+  return h.speaker === "team" || h.delivery !== "recorded" || h.channel === "guide_chat";
+}
+
 function chainUnitRegistryInput(
   turn: Pick<ValidatedTurn, "tenantId" | "propertyId">,
   ctx: ConversationContext,
@@ -1548,10 +1564,8 @@ function chainUnitRegistryInput(
   }
   const historyTexts: string[] = [];
   if (history.status === "available") {
-    for (const h of history.entries)
-      if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
-    for (const h of history.sentAfter ?? [])
-      if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
+    for (const h of [...history.entries, ...(history.sentAfter ?? [])])
+      if (typeof h.text === "string" && h.text && saidInConversation(h)) historyTexts.push(h.text);
   }
   // Turno ATUAL do hóspede (mensagens dele no fim do histórico já carregado, até a atual): só para a exceção do link
   // próprio ler a pergunta que a resposta responde. Sem consulta nova; histórico indisponível ⇒ contexto desconhecido.

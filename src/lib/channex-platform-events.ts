@@ -47,6 +47,25 @@ export function alterationRequestNote(
   return parts.length ? `${base}: ${parts.join("; ")}.` : `${base}.`;
 }
 
+/**
+ * A reserva de agora é a que o pedido propôs? Datas e hóspedes (adultos, crianças e bebês) têm de bater por inteiro; pedido
+ * sem datas ou sem adultos legíveis não prova nada.
+ */
+export function proposalApplied(
+  now: { checkin: string | null; checkout: string | null; occupancy: unknown },
+  asked: { arrival: string | null; departure: string | null; adults: unknown; children: unknown; infants: unknown },
+): boolean {
+  const o = now.occupancy && typeof now.occupancy === "object" ? (now.occupancy as Record<string, unknown>) : null;
+  if (!o || !asked.arrival || !asked.departure || int(asked.adults) === null) return false;
+  return (
+    asked.arrival === now.checkin &&
+    asked.departure === now.checkout &&
+    int(asked.adults) === int(o["adults"]) &&
+    (int(asked.children) ?? 0) === (int(o["children"]) ?? 0) &&
+    (int(asked.infants) ?? 0) === (int(o["infants"]) ?? 0)
+  );
+}
+
 export interface ReviewEntry {
   id: string;
   /** `guest` = o hóspede avaliou a estadia; `host` = o anfitrião avaliou o hóspede. */

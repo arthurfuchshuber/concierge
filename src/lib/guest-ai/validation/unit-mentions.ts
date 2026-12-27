@@ -23,6 +23,7 @@
  * frases separadas; L3 nome todo em minúsculas dentro de moldura; L4 paráfrase fora do léxico pt/en/es.
  */
 import { extractMentionedDates } from "@/lib/guest-ai/calendar-occupancy";
+import { withoutAmountsAndDates } from "./monetary-output";
 import type { TurnUnitRegistry, UnitPeriod, UnitRegistryEntry } from "./unit-registry";
 
 export const UNIT_MENTIONS_VERSION = "unit-mentions.2026-12-06.8";
@@ -650,6 +651,27 @@ function writtenIn(m: UnitMention, texts: readonly string[]): boolean {
   return texts.some((t) => ` ${normalizeUnitName(t)} `.includes(` ${m.form} `));
 }
 
+/** Número escrito sozinho: três a cinco algarismos, ou com letra ("3b"). Pedaço de número maior não conta. */
+const BARE_NUMBER = /(?<![\p{L}\p{N}]|\d[.,:/-])(?:\d{3,5}[a-f]?|\d{1,2}[a-f])(?![\p{L}\p{N}]|[.,:/-]\d|\s?%)/gu;
+
+/**
+ * M7.5.85 — o NÚMERO citado existe na conversa, no Dossiê do imóvel ou no cadastro da conta? Qualquer uma basta, com
+ * qualquer tipo ("apartamento 102" para o "Studio 102"): como chamar a acomodação é da IA; o código só confere o fato.
+ * Na conversa vale também o número sozinho ("a chave do 102"), desde que não seja valor, data, hora, telefone, quantidade
+ * nem parte de número maior. Um ou dois algarismos sozinhos não provam: não se distinguem de hora, dia ou contagem.
+ */
+function numberProven(m: UnitMention, reg: TurnUnitRegistry): boolean {
+  const same = (t: string) => signaturesOf(t).some((s) => s.number === m.number);
+  if (reg.historyTexts.some(same)) return true;
+  for (const text of reg.historyTexts) {
+    const t = withoutAmountsAndDates(text);
+    // a leitura de quantidade é a mesma da citação com tipo ("102 pessoas" não é unidade)
+    for (const n of t.matchAll(BARE_NUMBER))
+      if (signaturesOf(`unidade ${t.slice(n.index, n.index + 24)}`)[0]?.number === m.number) return true;
+  }
+  return (reg.sourceTexts ?? []).some(same) || reg.entries.some((e) => e.names.some(same));
+}
+
 const DATE_DETECTION_ANCHOR = "2000-01-01";
 
 // ───────────── exceção do link próprio: compartilhamento × oferta (correção final da Fase 1, 06/12/2026) ─────────────
@@ -1216,6 +1238,8 @@ export interface UnitCheckSummary {
   offers: number;
   verified: number;
   historical: number;
+  /** M7.5.85: citações sem oferta comprovadas só pelo número, com outro tipo ou sem tipo na fonte. */
+  citedByNumber: number;
   unverified: number;
   notOfferable: number;
   linkMismatch: number;
@@ -1252,6 +1276,7 @@ const emptySummary = (): UnitCheckSummary => ({
   offers: 0,
   verified: 0,
   historical: 0,
+  citedByNumber: 0,
   unverified: 0,
   notOfferable: 0,
   linkMismatch: 0,
@@ -1271,6 +1296,8 @@ const fromPortfolioTool = (e: UnitRegistryEntry) =>
 export function checkUnitMentions(
   text: string,
   reg: TurnUnitRegistry | null | undefined,
+  /** M7.5.85: a resposta não traz valor, disponibilidade nem acesso, então o número basta para a citação sem oferta. */
+  opts: { numberProves?: boolean } = {},
 ): UnitCheckResult {
   const summary = emptySummary();
   const blocks: UnitBlock[] = [];
@@ -1334,6 +1361,10 @@ export function checkUnitMentions(
       }
       if (!m.offer && writtenIn(m, reg.sourceTexts ?? [])) {
         summary.verified += 1;
+        continue;
+      }
+      if (opts.numberProves && !m.offer && m.kind === "designation" && numberProven(m, reg)) {
+        summary.citedByNumber += 1;
         continue;
       }
       summary.unverified += 1;

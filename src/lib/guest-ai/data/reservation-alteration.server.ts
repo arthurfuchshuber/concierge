@@ -53,6 +53,12 @@ const occ = (v: unknown): number | null => {
   return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 100 ? n : null;
 };
 
+const currentGuests = (v: unknown) => {
+  const o = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+  const adults = o ? occ(o["adults"]) : null;
+  return o && adults !== null ? { adults, children: occ(o["children"]) ?? 0, infants: occ(o["infants"]) ?? 0 } : null;
+};
+
 /**
  * `null` = não se aplica (sem reserva, reserva de outro imóvel, reserva sem id da plataforma ou estado inválido).
  * `stayEnded`: a saída oficial (fuso do imóvel) já passou; `null` = não comprovado.
@@ -68,7 +74,7 @@ export async function fetchReservationAlteration(
     const db = deps?.db ?? (await getGuestAiDb());
     const cur = await db
       .from("property_reservations")
-      .select("id, property_id, status, external_uid, checkin_date, checkout_date")
+      .select("id, property_id, status, external_uid, checkin_date, checkout_date, occupancy")
       .eq("id", turn.reservationId)
       .maybeSingle();
     if (cur.error) return { status: "unavailable" };
@@ -78,6 +84,7 @@ export async function fetchReservationAlteration(
       external_uid?: unknown;
       checkin_date?: unknown;
       checkout_date?: unknown;
+      occupancy?: unknown;
     } | null;
     if (!r || r.property_id !== turn.propertyId) return null;
     const validity = normalizeReservationStatus(r.status);
@@ -130,6 +137,7 @@ export async function fetchReservationAlteration(
         checkin: String(r.checkin_date ?? ""),
         checkout: String(r.checkout_date ?? ""),
         cancelled: validity === "cancelled",
+        occupancy: currentGuests(r.occupancy),
       },
       requests,
       revisions,

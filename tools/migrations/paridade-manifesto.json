@@ -739,6 +739,359 @@
           "enabled": "O"
         }
       ]
+    },
+    {
+      "version": "20261226174500",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "guest_ai_budget_state",
+          "owner": "postgres",
+          "args": "p_tenant_id uuid, p_property_id uuid, p_daily_cost_limit_usd numeric, p_reserve numeric",
+          "bodyMd5In": [
+            "630e66f1fd0468620f3be6f7b866c9ff"
+          ],
+          "returnType": "record",
+          "securityDefiner": false,
+          "volatility": "s",
+          "bodyMd5FormatOnly": [
+            "9180e1619af9ece5d7d59400e8339b60"
+          ],
+          "searchPath": "pg_catalog, pg_temp",
+          "executeDeniedTo": [
+            "PUBLIC",
+            "anon",
+            "authenticated"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "guest_ai_reserve_handoff",
+          "owner": "postgres",
+          "args": "p_suggestion_id uuid, p_attempt integer, p_turn_ceiling_usd numeric, p_conversation_daily_usd numeric, p_daily_cost_limit_usd numeric",
+          "bodyMd5In": [
+            "a68df857a4752e5b8e914b44c5f31c2a"
+          ],
+          "returnType": "jsonb",
+          "securityDefiner": true,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "ce8a5c5be79f61d88d5482e79fa1ce75"
+          ],
+          "searchPath": "pg_catalog, pg_temp",
+          "executeDeniedTo": [
+            "PUBLIC",
+            "anon",
+            "authenticated"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "20261226180000",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "channel_statement_listing_key",
+          "owner": "postgres",
+          "args": "p_title text",
+          "bodyMd5In": [
+            "cc51deca077d49880a95a5ac709f0dc6"
+          ],
+          "returnType": "text",
+          "securityDefiner": false,
+          "volatility": "i",
+          "searchPath": "public",
+          "executeDeniedTo": [
+            "PUBLIC",
+            "anon",
+            "authenticated"
+          ]
+        },
+        {
+          "kind": "function",
+          "name": "import_channel_statement",
+          "owner": "postgres",
+          "args": "p_owner uuid, p_channel text, p_profile_key text, p_profile_label text, p_lines jsonb, p_report jsonb, p_covers_from date, p_covers_to date, p_totals jsonb",
+          "bodyMd5In": [
+            "53991296028d937282745ea1fc0cdf3c"
+          ],
+          "returnType": "jsonb",
+          "securityDefiner": false,
+          "volatility": "v",
+          "bodyMd5FormatOnly": [
+            "69e8b8bdd1f5168ea9af85b77c28548a"
+          ],
+          "searchPath": "public, pg_temp",
+          "executeDeniedTo": [
+            "PUBLIC",
+            "anon",
+            "authenticated"
+          ]
+        },
+        {
+          "kind": "index",
+          "table": "public.channel_statement_imports",
+          "name": "channel_statement_imports_owner_idx"
+        },
+        {
+          "kind": "index",
+          "table": "public.channel_statement_entries",
+          "name": "channel_statement_entries_date_idx"
+        },
+        {
+          "kind": "index",
+          "table": "public.channel_statement_entries",
+          "name": "channel_statement_entries_code_idx"
+        },
+        {
+          "kind": "index",
+          "table": "public.channel_statement_entries",
+          "name": "channel_statement_entries_import_idx"
+        },
+        {
+          "kind": "index",
+          "table": "public.channel_statement_entries",
+          "name": "channel_statement_entries_superseded_idx"
+        },
+        {
+          "kind": "index",
+          "table": "public.channel_statement_entries",
+          "name": "channel_statement_entries_replaced_idx"
+        },
+        {
+          "kind": "index",
+          "table": "public.channel_statement_entries",
+          "name": "channel_statement_entries_property_idx"
+        },
+        {
+          "kind": "no_privilege",
+          "relation": "public.channel_statement_imports",
+          "roles": [
+            "anon",
+            "authenticated"
+          ],
+          "privileges": [
+            "SELECT",
+            "INSERT",
+            "UPDATE",
+            "DELETE"
+          ]
+        },
+        {
+          "kind": "no_privilege",
+          "relation": "public.channel_statement_entries",
+          "roles": [
+            "anon",
+            "authenticated"
+          ],
+          "privileges": [
+            "SELECT",
+            "INSERT",
+            "UPDATE",
+            "DELETE"
+          ]
+        },
+        {
+          "kind": "no_privilege",
+          "relation": "public.channel_statement_reservations",
+          "roles": [
+            "anon",
+            "authenticated"
+          ],
+          "privileges": [
+            "SELECT",
+            "INSERT",
+            "UPDATE",
+            "DELETE"
+          ]
+        },
+        {
+          "kind": "no_privilege",
+          "relation": "public.channel_statement_listing_map",
+          "roles": [
+            "anon",
+            "authenticated"
+          ],
+          "privileges": [
+            "SELECT",
+            "INSERT",
+            "UPDATE",
+            "DELETE"
+          ]
+        },
+        {
+          "kind": "no_privilege",
+          "relation": "public.channel_statement",
+          "roles": [
+            "anon",
+            "authenticated"
+          ],
+          "privileges": [
+            "SELECT",
+            "INSERT",
+            "UPDATE",
+            "DELETE"
+          ]
+        },
+        {
+          "kind": "no_privilege",
+          "relation": "public.channel_statement_monthly",
+          "roles": [
+            "anon",
+            "authenticated"
+          ],
+          "privileges": [
+            "SELECT",
+            "INSERT",
+            "UPDATE",
+            "DELETE"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "20261226200000",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "reservation_listings",
+          "owner": "postgres",
+          "args": "p_property_ids uuid[], p_from date, p_to date",
+          "bodyMd5In": [
+            "b70b98326aa0ce8485bff8b32398c87f"
+          ],
+          "returnType": "record",
+          "securityDefiner": true,
+          "volatility": "s",
+          "searchPath": "public, pg_temp",
+          "executeDeniedTo": [
+            "PUBLIC",
+            "anon"
+          ]
+        },
+        {
+          "kind": "no_privilege",
+          "relation": "public.channel_reservation_listing",
+          "roles": [
+            "anon",
+            "authenticated"
+          ],
+          "privileges": [
+            "SELECT",
+            "INSERT",
+            "UPDATE",
+            "DELETE"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "20261227001500",
+      "postconditions": [
+        {
+          "kind": "policy",
+          "table": "public.property_playbook_entries",
+          "name": "property_playbook_entries_read",
+          "cmd": "SELECT",
+          "qualContains": [
+            "user_can_access_property(auth.uid(), property_id)"
+          ],
+          "withCheckEquals": "",
+          "roles": [
+            "public"
+          ],
+          "permissive": "PERMISSIVE"
+        },
+        {
+          "kind": "policy",
+          "table": "public.property_playbook_entries",
+          "name": "property_playbook_entries_insert",
+          "cmd": "INSERT",
+          "withCheckContains": [
+            "user_can_access_property",
+            "has_role",
+            "has_member_permission",
+            "'library_edit'"
+          ],
+          "roles": [
+            "authenticated"
+          ],
+          "permissive": "PERMISSIVE"
+        },
+        {
+          "kind": "policy",
+          "table": "public.property_playbook_entries",
+          "name": "property_playbook_entries_update",
+          "cmd": "UPDATE",
+          "qualContains": [
+            "user_can_access_property",
+            "has_role",
+            "has_member_permission",
+            "'library_edit'"
+          ],
+          "withCheckContains": [
+            "user_can_access_property",
+            "has_role",
+            "has_member_permission",
+            "'library_edit'"
+          ],
+          "roles": [
+            "authenticated"
+          ],
+          "permissive": "PERMISSIVE"
+        },
+        {
+          "kind": "policy",
+          "table": "public.property_playbook_entries",
+          "name": "property_playbook_entries_delete",
+          "cmd": "DELETE",
+          "qualContains": [
+            "user_can_access_property",
+            "has_role",
+            "has_member_permission",
+            "'library_edit'"
+          ],
+          "withCheckEquals": "",
+          "roles": [
+            "authenticated"
+          ],
+          "permissive": "PERMISSIVE"
+        },
+        {
+          "kind": "policy_absent",
+          "table": "public.property_playbook_entries",
+          "name": "property_playbook_entries_access"
+        }
+      ]
+    },
+    {
+      "version": "20261227150000",
+      "postconditions": [
+        {
+          "kind": "function",
+          "name": "listing_earnings",
+          "owner": "postgres",
+          "args": "p_property_ids uuid[], p_from date, p_to date",
+          "bodyMd5In": [
+            "281cbf12bd5189bce98e233d1d47143b"
+          ],
+          "returnType": "jsonb",
+          "securityDefiner": true,
+          "volatility": "s",
+          "bodyMd5FormatOnly": [
+            "39a177439aa37458e24a6fd7d92cffb9"
+          ],
+          "searchPath": "public, pg_temp",
+          "executeDeniedTo": [
+            "PUBLIC",
+            "anon"
+          ]
+        }
+      ]
     }
+  ],
+  "isentas": [
+    "20261226161022"
   ]
 }

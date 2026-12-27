@@ -48,7 +48,7 @@ import type { HistoryEntry, HistoryResult, HistoryUnavailableReason } from "./hi
 import { contactResumptionHours } from "./ack-silence";
 import { greetingDuringPending, type PendingInteraction } from "./pending-interaction";
 import { PERSONA_VERSION } from "./persona";
-import { CITY_EVENTS_TAG, CONTEXT_TAG, DOSSIER_TAG, GUEST_PROFILE_TAG, HISTORY_TAG, LINKED_STAY_TAG, LIVING_DOCUMENT_TAG, SENT_AFTER_TAG, SYSTEM_PROMPT_VERSION, SYSTEM_PROMPT_V7_VERSION, buildSystemPrompt } from "./system-prompt";
+import { CITY_EVENTS_TAG, CONTEXT_TAG, DOSSIER_TAG, GUEST_PROFILE_TAG, HISTORY_TAG, LINKED_STAY_TAG, LIVING_DOCUMENT_TAG, SENT_AFTER_TAG, SYSTEM_PROMPT_VERSION, SYSTEM_PROMPT_V7_VERSION, buildSystemPrompt, retrySuffix } from "./system-prompt";
 import { LEARNING_AUDIENCE, LIVING_CONFLICT_RULE, type LivingDocumentLoad } from "./learning/learning";
 import type { GuestProfileContext } from "./context/guest-profile";
 import { defaultBudgetConfig, evaluateBudget, type BudgetConfig, type BudgetMetrics, type BudgetOverReason } from "./budget";
@@ -110,6 +110,8 @@ export interface ComposeInput {
   stayClaims?: boolean;
   /** M7.5.60 (etapa 2): esta tentativa pede `nameClaims`. Ausente ⇒ prompt idêntico. */
   nameClaims?: boolean;
+  /** A correção vai no fim da mensagem, e o resto fica idêntico ao da primeira tentativa. Ausente ⇒ nas instruções. */
+  retryAtEnd?: boolean;
   /**
    * B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote
    * são marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é
@@ -529,12 +531,29 @@ function buildContextData(
       });
     }
     const ops = g.stay.internalOps ?? null;
+    const prior = ops?.priorIncidents;
     if (ops) {
       facts.push({
         id: "ctx:operacao_interna",
         valor: {
           uso: "somente_conhecimento_interno",
           registros_recentes_do_imovel: ops.recentRecords.map((x) => ({ em: x.at, tipo: x.category, texto: guarded(x.text, "operacao.registro") })),
+          ...(prior
+            ? {
+                ocorrencias_de_outras_estadias:
+                  prior.status === "unavailable"
+                    ? "leitura_indisponivel_nao_conclua_que_nunca_aconteceu"
+                    : {
+                        limite_do_registro: "aconteceu_antes_neste_imovel_nao_prova_que_a_causa_e_a_mesma_nem_que_continua",
+                        itens: prior.items.map((x) => ({
+                          em: x.on,
+                          assunto: x.category ? guarded(x.category, "operacao.ocorrencia_assunto") : null,
+                          situacao: x.outcome,
+                          ...(x.summary ? { resumo: guarded(x.summary, "operacao.ocorrencia") } : {}),
+                        })),
+                      },
+              }
+            : {}),
         },
         origem: "operacao",
       });
@@ -932,10 +951,13 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   const dossiers = input.dossiers ?? null;
   if (dossiers && !validDossiers(ctx, dossiers)) return { kind: "unavailable", reason: "dossier_scope_mismatch" };
 
+  // O que só a nova tentativa acrescenta: nas instruções de sistema (forma antiga) ou no fim da mensagem
+  const extras = { ...(input.retryNote ? { retryNote: input.retryNote } : {}), ...(input.stayClaims ? { stayClaims: true } : {}), ...(input.nameClaims ? { nameClaims: true } : {}) };
+  const correction = input.retryAtEnd ? retrySuffix({ ...extras, phase: ctx.guest.phase }) : null;
   let system: string;
   try {
     // prompt por fase (16/11/2026): a fase vem do contexto validado pelo backend, nunca do modelo nem do hóspede
-    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryNote ? { retryNote: input.retryNote } : {}), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}), ...(input.stayClaims ? { stayClaims: true } : {}), ...(input.nameClaims ? { nameClaims: true } : {}) });
+    system = buildSystemPrompt(it.surface, undefined, { ...(input.retryAtEnd ? {} : extras), phase: ctx.guest.phase, ...(input.unitsV7 ? { unitRefsV7: true } : {}), ...(ctx.guest.monetary ? { monetaryAuthorized: true } : {}), ...(ctx.guest.credentialCatalog ? { credentialDecision: true } : {}), ...(ctx.guest.guideSections?.length ? { guideSections: true } : {}), ...(input.pendingReplyRefs ? { pendingReplyRefs: input.pendingReplyRefs } : {}) });
   } catch {
     return { kind: "unavailable", reason: "surface_invalid" };
   }
@@ -1105,6 +1127,8 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
     historyBlock,
     ...(sentAfterBlock ? [sentAfterBlock] : []),
     closing,
+    // depois do fechamento e fora de todo bloco de dados: texto do sistema, só com códigos fechados
+    ...(correction ? [correction] : []),
   ].join("\n\n");
 
   const messages: ComposedPrompt["messages"] = [{ role: "user", content: user }];
@@ -1123,6 +1147,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
       { name: "history", chars: historyBlock.length },
       ...(sentAfterBlock ? [{ name: "sent_after", chars: sentAfterBlock.length }] : []),
       { name: "closing", chars: closing.length },
+      ...(correction ? [{ name: "correction", chars: correction.length }] : []),
     ],
     options.budget ?? defaultBudgetConfig(),
   );
