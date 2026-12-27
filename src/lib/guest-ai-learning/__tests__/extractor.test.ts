@@ -3,6 +3,7 @@
  * Cobre: candidato válido nasce pendente (RPC guest_ai_learning_propose), recusa de segredo, recusa de fato
  * pontual, isolamento por imóvel, gatilhos (checkout, atendimento resolvido pela equipe) e fail-closed.
  */
+import { OPEN_STORED_TEXT } from "@/lib/guest-ai/__tests__/helpers/open-stored-text";
 import { describe, expect, it, vi } from "vitest";
 import { buildLearningPrompt, parseLearningOutput, type TranscriptMessage } from "../extractor";
 import {
@@ -61,7 +62,7 @@ describe("1) candidato válido nasce PENDENTE pela RPC existente", () => {
     const approve = vi.fn(async () => true);
     const r = await extractAndProposeLearnings(
       { trigger: "checkout_done", propertyId: P1, messages: CONV, traceId: "t" },
-      { env: ON, provider: provider(out(WIFI)), propose: (c) => proposeLearningCandidate(c, { db: f.db }), approve, log: () => {} },
+      { env: ON, storedText: async () => OPEN_STORED_TEXT, provider: provider(out(WIFI)), propose: (c) => proposeLearningCandidate(c, { db: f.db, guard: OPEN_STORED_TEXT }), approve, log: () => {} },
     );
     expect(r).toMatchObject({ status: "done", proposed: 1, approved: 1, duplicates: 0 });
     // governança por exceção (10/11/2026): entra aprovado na hora, em nome do dono do imóvel do gatilho
@@ -83,7 +84,7 @@ describe("1) candidato válido nasce PENDENTE pela RPC existente", () => {
     const f = fakeDb();
     await extractAndProposeLearnings(
       { trigger: "incident_resolved", propertyId: P1, messages: CONV, traceId: "t" },
-      { env: ON, provider: provider(out({ ...WIFI, confirmacao_hospede: false, evidencias: ["m2"] })), propose: (c) => proposeLearningCandidate(c, { db: f.db }), log: () => {} },
+      { env: ON, storedText: async () => OPEN_STORED_TEXT, provider: provider(out({ ...WIFI, confirmacao_hospede: false, evidencias: ["m2"] })), propose: (c) => proposeLearningCandidate(c, { db: f.db, guard: OPEN_STORED_TEXT }), log: () => {} },
     );
     expect(f.calls[0]!.args["p_source"]).toBe("incident_resolved");
   });
@@ -102,7 +103,7 @@ describe("2) segredo/credencial nunca é aprendido (D9)", () => {
         ],
         traceId: "t",
       },
-      { env: ON, provider: p, propose: vi.fn(), log: () => {} },
+      { env: ON, storedText: async () => OPEN_STORED_TEXT, provider: p, propose: vi.fn(), log: () => {} },
     );
     const sent = JSON.stringify(p.seen[0]!.messages);
     expect(sent).not.toContain("Varanda#2024");
@@ -114,9 +115,9 @@ describe("2) segredo/credencial nunca é aprendido (D9)", () => {
     const r = await extractAndProposeLearnings(
       { trigger: "checkout_done", propertyId: P1, messages: CONV, traceId: "t" },
       {
-        env: ON,
+        env: ON, storedText: async () => OPEN_STORED_TEXT,
         provider: provider(out({ categoria: "acesso_e_chegada", fato: "A senha da fechadura da porta principal é 482913 e não muda.", evidencias: ["m2"] })),
-        propose: (c) => proposeLearningCandidate(c, { db: f.db }),
+        propose: (c) => proposeLearningCandidate(c, { db: f.db, guard: OPEN_STORED_TEXT }),
         log: () => {},
       },
     );
@@ -132,9 +133,9 @@ describe("3) quem diz se o fato é do imóvel ou da estadia é a IA que leu a co
     const r = await extractAndProposeLearnings(
       { trigger: "checkout_done", propertyId: P1, messages: CONV, traceId: "t", reservationId: "r1" },
       {
-        env: ON,
+        env: ON, storedText: async () => OPEN_STORED_TEXT,
         provider: provider(out({ categoria: "duvidas_frequentes", evidencias: ["m2"], ...over })),
-        propose: (c) => proposeLearningCandidate(c, { db: f.db }),
+        propose: (c) => proposeLearningCandidate(c, { db: f.db, guard: OPEN_STORED_TEXT }),
         approve: async () => true,
         reservationGuest: async () => ["Maria Souza"],
         log: () => {},
@@ -188,7 +189,7 @@ describe("4) isolamento estrito por imóvel", () => {
     await extractAndProposeLearnings(
       { trigger: "checkout_done", propertyId: P2, messages: CONV, traceId: "t" },
       // mesmo que o modelo invente campos de imóvel, eles são ignorados
-      { env: ON, provider: provider({ candidatos: [{ temporalidade: "permanente", ...WIFI, imovel: P1, property_id: P1 }] }), propose: (c) => proposeLearningCandidate(c, { db: f.db }), log: () => {} },
+      { env: ON, storedText: async () => OPEN_STORED_TEXT, provider: provider({ candidatos: [{ temporalidade: "permanente", ...WIFI, imovel: P1, property_id: P1 }] }), propose: (c) => proposeLearningCandidate(c, { db: f.db, guard: OPEN_STORED_TEXT }), log: () => {} },
     );
     expect(f.calls.map((c) => c.args["p_property_id"])).toEqual([P2]);
   });
@@ -207,7 +208,7 @@ describe("4) isolamento estrito por imóvel", () => {
     const propose = vi.fn();
     const r = await extractAndProposeLearnings(
       { trigger: "checkout_done", propertyId: P1, messages: CONV, traceId: "t" },
-      { env: ON, provider: provider(out({ ...WIFI, evidencias: ["m99"] })), propose, log: () => {} },
+      { env: ON, storedText: async () => OPEN_STORED_TEXT, provider: provider(out({ ...WIFI, evidencias: ["m99"] })), propose, log: () => {} },
     );
     expect(propose).not.toHaveBeenCalled();
     expect(r.refused["unknown_evidence"]).toBe(1);
@@ -230,7 +231,7 @@ describe("validação, custo e fail-closed", () => {
     const p = provider(out(WIFI));
     const r = await extractAndProposeLearnings(
       { trigger: "checkout_done", propertyId: P1, messages: [{ id: "x", speaker: "guest", text: "Oi" }], traceId: "t" },
-      { env: ON, provider: p, propose: vi.fn(), log: () => {} },
+      { env: ON, storedText: async () => OPEN_STORED_TEXT, provider: p, propose: vi.fn(), log: () => {} },
     );
     expect(r).toMatchObject({ status: "skipped", reason: "no_conversation" });
     expect(p.calls).toBe(0);
@@ -261,7 +262,7 @@ describe("validação, custo e fail-closed", () => {
   it("falha do modelo: nada é proposto e nada lança", async () => {
     const p: LlmProvider = { id: "f", complete: async () => ({ kind: "error", error: { code: "bad_request", retryable: false } as never, usage: null, requestId: null }) };
     const propose = vi.fn();
-    const r = await extractAndProposeLearnings({ trigger: "checkout_done", propertyId: P1, messages: CONV, traceId: "t" }, { env: ON, provider: p, propose, log: () => {} });
+    const r = await extractAndProposeLearnings({ trigger: "checkout_done", propertyId: P1, messages: CONV, traceId: "t" }, { env: ON, storedText: async () => OPEN_STORED_TEXT, provider: p, propose, log: () => {} });
     expect(r.status).toBe("failed");
     expect(propose).not.toHaveBeenCalled();
   });
@@ -287,7 +288,7 @@ describe("gatilho: atendimento resolvido pela equipe", () => {
   it("conversa resolvida com atuação da equipe ⇒ propõe com o imóvel DA CONVERSA", async () => {
     const propose = vi.fn(async () => ({ ok: true as const, id: "e1", duplicate: false }));
     const r = await learnFromResolvedConversation("c1", {
-      env: ON,
+      env: ON, storedText: async () => OPEN_STORED_TEXT,
       admin: admin({ id: "c1", property_id: P2, status: "resolved", handoff_at: "2026-11-10T10:00:00Z", assigned_to: null }, ROWS),
       provider: provider(out(WIFI)),
       propose,

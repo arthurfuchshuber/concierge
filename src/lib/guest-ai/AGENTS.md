@@ -890,6 +890,14 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7574-so-registra-o-que-nao-resolv
 - Fechar e propor não esperam. O desfecho é decidido pela IA que conhece o imóvel: não crie aqui lista de temas nem contagem de tentativas.
 - Medição: `guest_ai.incident_reading` ganhou `reply`. `proven` com `conducting` e o hóspede voltando ao mesmo problema = a IA está segurando demais.
 
+## Teste com a montagem real (M7.5.43, 26/12/2026)
+Testes: `__tests__/m7543-montagem-real.test.ts` (hóspede) e `../assistant/__tests__/m7543-montagem-real-painel.test.ts` (painel); mutantes em `tools/m7543-mutantes.mjs`.
+- Um recurso pode passar nos próprios testes, que recebem a dependência na mão, e estar desligado em produção. Aqui o turno roda sem injetar nada: só são falsos a fábrica do cliente do banco, o provedor do modelo, o push e a rede, com as chaves como estão ligadas. Nenhum caso avalia a qualidade da resposta.
+- O banco falso (`__tests__/helpers/montagem-real.ts`) devolve só as colunas pedidas e anota em `gaps` a função ou o filtro que não conhece. Recurso novo que muda a resposta ou a operação ganha um caso aqui.
+- Injetar `store` ou `ops` em `generate.server.ts` desliga onze partes de uma vez (espera da entrada, etapa, rastro, uso de ferramenta, situação regional, manutenção adiada, releitura da entrada, acesso, cadastro de código, presença, motivo de não avançar). Um teste confere essa lista: parte nova exige caso novo.
+- Cobertas, hóspede: complexo e mesmo local, situação do imóvel, cuidado da casa, ocorrências, aprendizado, situação regional, eventos da cidade, instrução de entrada e instrução retida, senha pelo marcador, baixa de entrada, pergunta com botões e aviso, ferramentas, combinado da equipe, leitura em silêncio, ensino pela equipe, entrada em espera da limpeza, conferência por valor cadastrado, reconsulta com `atualizar`, saída tardia com outro hóspede no dia. Ocorrências e turno morto: `m7574`. Painel: documentação, orçamento, custo, roteador e reserva, agenda, mesmo local, senha com auditoria, alcance por pessoa.
+- Sem uso em produção, de propósito: `loadHumanPause` e `loadConversationOwnership` (a trava é do banco), `batch: null` (a rajada é tratada antes), `hedge`, `hardLimitMs`, `approximate`, `resolvePropertyTimezone.explicit` e `ranking` (o padrão é o valor de produção). Preparados e sem fonte: `priorMilestones` (`milestone_repeated` nunca dispara; quem impede repetir a baixa é o card), `supersededBy`, `aliasTexts`, `perChannel`, `AttemptSettleInput.otherUnits`, `highRisk`. Ligar qualquer um deles é mudança de comportamento, com desenho próprio.
+
 ## Unidades do mesmo endereço formam um só ambiente (M7.5.51, 26/12/2026, titular)
 Testes: `__tests__/m7551-mesmo-local.test.ts`; mutantes em `tools/m7551-mutantes.mjs`.
 - `same-place.ts` (puro) + `data/same-place.server.ts` valem para as DUAS IAs: `ctx:mesmo_local` no turno do hóspede e `mesmo_local` em `consultar_dossie`. Vínculo automático por `buildPropertyComplex` (mesma conta, rua, número e cidade), sem lista manual nem tela. É lido a cada turno: informação nova em uma unidade já vale nas outras. Nada é copiado nem gravado.
@@ -991,6 +999,13 @@ Teste: `src/lib/__tests__/m7569-tempo-na-fila.test.ts`.
 
 - O núcleo de seis princípios vive só em `src/lib/ai-principles.ts` e é lido pelas duas IAs; nunca copiar.
 - REGRA PERMANENTE: Ensinamento novo entra primeiro como princípio. O que só couber num caso precisa de justificativa escrita no PR, e o caso vira cenário de teste.
+
+## Conferência de segredo por fato (M7.5.61, etapa 1, 26/12/2026)
+Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
+- `fetchRegisteredValueGuard` (`data/credentials.server.ts`) é o guard do turno: conversa, dossiê e resposta. O que decide é o valor estar cadastrado, nunca a frase. Nenhum valor sai do módulo; só ele importa `registered-value-scrub.ts`.
+- Número que faz parte de um fato maior (data, dinheiro, telefone, endereço, unidade) fica, e só ele: a decisão é por ocorrência.
+- `secret-scrub.ts` continua como segunda camada, sem palavra nova. D9 e janela de 24 h não mudam.
+- Leitura indisponível: o turno segue com a segunda camada e registra `registered_value_guard_unavailable`, sem conteúdo.
 
 ## A regra vem antes da equipe (M7.5.71, 26/12/2026)
 

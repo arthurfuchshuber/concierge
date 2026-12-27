@@ -61,7 +61,7 @@ export const SECRET_CATEGORIES = [
 ] as const;
 export type SecretCategory = (typeof SECRET_CATEGORIES)[number];
 
-export type SecretDetector = "structural" | "label_value" | "action_verb" | "reverse" | "split_message" | "entropy" | "url" | "normalization";
+export type SecretDetector = "structural" | "label_value" | "action_verb" | "reverse" | "split_message" | "entropy" | "url" | "normalization" | /** M7.5.61: igual a um valor cadastrado (só `credentials.server.ts`). */ "registered";
 
 export interface ScrubFinding {
   category: SecretCategory;

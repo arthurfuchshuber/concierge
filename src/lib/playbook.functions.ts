@@ -2,7 +2,7 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { FAQ_NOT_CHANGED, assertCanEditProperties, assertRowsChanged } from "@/lib/confirmed-write";
+import { FAQ_NOT_CHANGED, assertRowsChanged } from "@/lib/confirmed-write";
 import { mergeHostFacts, type HostListing } from "@/lib/airbnb-host-api";
 import { COLUMN_FIELDS, CREDENTIAL_ENTRY_KEY_PREFIX, ENTRY_FIELDS, LIST_FIELDS, LISTING_CHECKOUT_TASKS_KEY, type PlaybookSource } from "@/lib/playbook-build";
 import { PLAYBOOK_FIELDS } from "@/lib/playbook-catalog";
@@ -17,7 +17,8 @@ import type { PublicAmenityCategory } from "@/lib/airbnb-public-parse";
  * manuais é gravado nas MESMAS colunas/listas que o guia e a IA já leem — nada
  * é copiado para outro lugar. Só o que não tinha coluna (voltagem, lixo…), a
  * "Nota do anfitrião" e as linhas criadas à mão vão para
- * `property_playbook_entries`. O acesso é o do imóvel (`user_can_access_property`).
+ * `property_playbook_entries`. Lê quem enxerga o imóvel (`user_can_access_property`); grava quem, além disso, tem a
+ * permissão de editar imóveis na conta dona dele (`openForEdit`).
  */
 
 const PropertyIdInput = z.object({ propertyId: z.string().uuid() });
@@ -31,6 +32,12 @@ async function assertAccess(supabase: AnySb, userId: string, propertyId: string)
   );
   if (error) throw safeDbError("playbook_access", error);
   if (!data) throw new Error("Você não tem acesso a este imóvel.");
+}
+
+/** Porta ÚNICA das gravações do Dossiê: enxergar o imóvel e poder editá-lo. Devolve o cliente que grava. */
+async function openForEdit(context: { supabase: unknown; userId: string }, propertyId: string) {
+  await assertAccess(context.supabase, context.userId, propertyId);
+  return (await import("@/lib/property-edit-access.server")).resolvePropertyEditor(context, [propertyId]);
 }
 
 /** `retryDbResult` tipa o retorno só com `error`; aqui devolvemos `data` também. */
@@ -70,6 +77,20 @@ export const getPlaybook = createServerFn({ method: "POST" })
   .inputValidator(parseGetPlaybook)
   .handler(async ({ data, context }) => runGetPlaybook(data, context));
 
+/**
+ * M7.5.77: quem pode editar o Dossiê lê as listas que edita (perguntas, saída e emergência). Na sessão do membro elas voltam vazias, sem erro, e salvar
+ * por cima apagaria o que a pessoa não viu. Quem não pode editar continua lendo só com a própria sessão.
+ */
+async function listsReader(context: { supabase: unknown; userId: string }, propertyId: string): Promise<AnySb> {
+  const { NO_EDIT_PERMISSION } = await import("@/lib/confirmed-write");
+  try {
+    return (await (await import("@/lib/property-edit-access.server")).resolvePropertyEditor(context, [propertyId])).db;
+  } catch (e) {
+    if (e instanceof Error && e.message === NO_EDIT_PERMISSION) return context.supabase;
+    throw e;
+  }
+}
+
 /** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
 export const runGetPlaybook = createServerOnlyFn(async (data: ReturnType<typeof parseGetPlaybook>, context: ScreenContext): Promise<PlaybookData> => {
     const sb = context.supabase as AnySb;
@@ -82,10 +103,11 @@ export const runGetPlaybook = createServerOnlyFn(async (data: ReturnType<typeof 
     if (!propRes.data) throw new Error("Imóvel não encontrado.");
     const property = propRes.data as Record<string, unknown>;
 
+    const lists = await listsReader(context, id);
     const [faqs, checkout, emergency, manuals, links, entries, ownerRes] = await Promise.all([
-      dbq(() => sb.from("property_faqs").select("id, question, answer, position").eq("property_id", id).order("position")),
-      dbq(() => sb.from("property_checkout_items").select("id, label, position").eq("property_id", id).order("position")),
-      dbq(() => sb.from("property_emergency_contacts").select("id, label, number, position").eq("property_id", id).order("position")),
+      dbq(() => lists.from("property_faqs").select("id, question, answer, position").eq("property_id", id).order("position")),
+      dbq(() => lists.from("property_checkout_items").select("id, label, position").eq("property_id", id).order("position")),
+      dbq(() => lists.from("property_emergency_contacts").select("id, label, number, position").eq("property_id", id).order("position")),
       dbq(() => sb.from("property_manual_items").select("id, title, position").eq("property_id", id).order("position")),
       dbq(() => sb.from("property_providers").select("id, provider_id").eq("property_id", id)),
       dbq(() =>
@@ -238,8 +260,7 @@ function cleanLines(text: string): string[] {
  * foi apagado; se a limpeza das antigas falhar, as novas são desfeitas.
  * Texto vazio = "limpar a lista" (único caso em que só há exclusão).
  */
-async function replaceList(sb: AnySb, userId: string, table: "property_checkout_items" | "property_emergency_contacts", propertyId: string, text: string) {
-  await assertCanEditProperties(sb, userId, [propertyId]); // M7.5.76: lista vazia não tem linha para contar
+async function replaceList(sb: AnySb, table: "property_checkout_items" | "property_emergency_contacts", propertyId: string, text: string) {
   const lines = cleanLines(text);
   const old = await sb.from(table).select("id").eq("property_id", propertyId);
   if (old.error) throw new Error(old.error.message);
@@ -299,16 +320,14 @@ export async function runSavePlaybookRow(
   data: { propertyId: string; rowId: string; value: string; audience?: "G" | "P" | "I" | undefined },
   context: { supabase: unknown; userId: string },
 ) {
-  const sb = context.supabase as AnySb;
-  await assertAccess(sb, context.userId, data.propertyId);
+  const editor = await openForEdit(context, data.propertyId);
+  const sb = editor.db as AnySb;
   const [kind, ...rest] = data.rowId.split(":");
   const key = rest.join(":");
   // Visibilidade escolhida pelo usuário (nunca para campos secretos: códigos ficam só na reserva ativa).
   if (data.audience && (kind === "f" || kind === "custom")) {
     const meta = kind === "f" ? PLAYBOOK_FIELDS.find((f) => f.key === key) : null;
     const secretCustom = kind === "custom" && data.rowId.startsWith(CREDENTIAL_ENTRY_KEY_PREFIX);
-    // M7.5.76: o público não muda sozinho quando a pessoa não pode gravar o valor.
-    if (kind === "f" && (COLUMN_FIELDS[key] || LIST_FIELDS.has(key))) await assertCanEditProperties(sb, context.userId, [data.propertyId]);
     if (!meta?.secret && !secretCustom) await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
   }
   if (kind === "f" && COLUMN_FIELDS[key]) {
@@ -323,9 +342,9 @@ export async function runSavePlaybookRow(
     if (error) throw new Error(error.message);
     assertRowsChanged(changed);
   } else if (kind === "f" && key === "checklist_de_saida") {
-    await replaceList(sb, context.userId, "property_checkout_items", data.propertyId, data.value);
+    await replaceList(sb, "property_checkout_items", data.propertyId, data.value);
   } else if (kind === "f" && key === "contatos_de_emergencia") {
-    await replaceList(sb, context.userId, "property_emergency_contacts", data.propertyId, data.value);
+    await replaceList(sb, "property_emergency_contacts", data.propertyId, data.value);
   } else if (kind === "f" && key === LISTING_CHECKOUT_TASKS_KEY) {
     // Fase 46: tarefas de check-out do anúncio vão ao Airbnb (Channex `update_checkout_tasks`); recusa ⇒ o sistema
     // volta ao valor do anúncio e a pessoa vê o motivo em linguagem simples.
@@ -350,6 +369,7 @@ export async function runSavePlaybookRow(
   } else {
     throw new Error("Este campo não é editável aqui.");
   }
+  await editor.record("update", data.propertyId, { row: data.rowId, change: "valor" });
   return { ok: true };
 }
 
@@ -400,13 +420,12 @@ export async function runSavePlaybookParts(
   data: { propertyId: string; rowId: string; parts: Record<string, string>; audience?: "G" | "P" | "I" | undefined },
   context: { supabase: unknown; userId: string },
 ) {
-  const sb = context.supabase as AnySb;
-  await assertAccess(sb, context.userId, data.propertyId);
+  const editor = await openForEdit(context, data.propertyId);
+  const sb = editor.db as AnySb;
   const [kind, ...rest] = data.rowId.split(":");
   const key = rest.join(":");
   if (kind !== "f" || !partsFor(key)) throw new Error("Este campo não é editável aqui.");
   const columns = partsToColumns(key, data.parts);
-  if (data.audience) await assertCanEditProperties(sb, context.userId, [data.propertyId]); // M7.5.76
   if (data.audience) await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
   const bidiKeys = Object.keys(columns).filter((c) => BIDI_COLUMNS.includes(c as (typeof BIDI_COLUMNS)[number]));
   let before: Record<string, unknown> | null = null;
@@ -423,6 +442,7 @@ export async function runSavePlaybookParts(
   // (sem loop); melhor esforço: a gravação local nunca é desfeita por falha de rede.
   let airbnb: { ok: boolean; errors: string[] } | undefined;
   if (before) airbnb = await writebackToListing(data.propertyId, before, columns, context.userId);
+  await editor.record("update", data.propertyId, { row: data.rowId, change: "partes" });
   return { ok: true, airbnb };
 }
 
@@ -439,8 +459,8 @@ export const savePlaybookAudience = createServerFn({ method: "POST" })
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runSavePlaybookAudience = createServerOnlyFn(async (data: ReturnType<typeof parseSavePlaybookAudience>, context: ScreenContext) => {
-    const sb = context.supabase as AnySb;
-    await assertAccess(sb, context.userId, data.propertyId);
+    const editor = await openForEdit(context, data.propertyId);
+    const sb = editor.db as AnySb;
     const [kind, ...rest] = data.rowId.split(":");
     const key = rest.join(":");
     if (kind === "f") {
@@ -451,6 +471,7 @@ export const runSavePlaybookAudience = createServerOnlyFn(async (data: ReturnTyp
       throw new Error("O público deste campo é fixo.");
     }
     await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
+    await editor.record("update", data.propertyId, { row: data.rowId, change: "publico" });
     return { ok: true };
   });
 
@@ -462,8 +483,8 @@ export const deletePlaybookRow = createServerFn({ method: "POST" })
 
 /** Corpo de `deletePlaybookRow`, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
 export async function runDeletePlaybookRow(data: { propertyId: string; rowId: string }, context: { supabase: unknown; userId: string }) {
-  const sb = context.supabase as AnySb;
-  await assertAccess(sb, context.userId, data.propertyId);
+  const editor = await openForEdit(context, data.propertyId);
+  const sb = editor.db as AnySb;
   const [kind, ...rest] = data.rowId.split(":");
   const key = rest.join(":");
   // Só se exclui o que é cadastro MANUAL — nunca o que vem do anúncio.
@@ -473,7 +494,7 @@ export async function runDeletePlaybookRow(data: { propertyId: string; rowId: st
     if (error) throw new Error(error.message);
     assertRowsChanged(changed);
   } else if (kind === "f" && LIST_FIELDS.has(key)) {
-    await replaceList(sb, context.userId, key === "checklist_de_saida" ? "property_checkout_items" : "property_emergency_contacts", data.propertyId, "");
+    await replaceList(sb, key === "checklist_de_saida" ? "property_checkout_items" : "property_emergency_contacts", data.propertyId, "");
   } else if (kind === "f" && ENTRY_FIELDS.has(key)) {
     await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: null });
   } else if (kind === "faq") {
@@ -491,6 +512,7 @@ export async function runDeletePlaybookRow(data: { propertyId: string; rowId: st
   } else {
     throw new Error("Este campo não pode ser excluído.");
   }
+  await editor.record("delete", data.propertyId, { row: data.rowId, change: "exclusao" });
   return { ok: true };
 }
 
@@ -502,11 +524,12 @@ export const savePlaybookNote = createServerFn({ method: "POST" })
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runSavePlaybookNote = createServerOnlyFn(async (data: ReturnType<typeof parseSavePlaybookNote>, context: ScreenContext) => {
-    const sb = context.supabase as AnySb;
-    await assertAccess(sb, context.userId, data.propertyId);
+    const editor = await openForEdit(context, data.propertyId);
+    const sb = editor.db as AnySb;
     // M7.1-CREDS-01: a nota herda a audiência da linha; no procedimento de chegada também não entra senha ou código
     if (data.rowId === "f:procedimento_de_chegada") await (await import("@/lib/arrival-procedure")).savePairChecked(sb, data.propertyId, data.rowId, "note", data.note, (patch) => upsertEntry(sb, context.userId, data.propertyId, data.rowId, patch));
     else await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { note: data.note.trim() || null });
+    await editor.record("update", data.propertyId, { row: data.rowId, change: "nota" });
     return { ok: true };
   });
 
@@ -528,8 +551,8 @@ export async function runAddPlaybookRow(
   data: { propertyId: string; section: number; label: string; value: string; audience: "G" | "P" | "I" },
   context: { supabase: unknown; userId: string },
 ) {
-  const sb = context.supabase as AnySb;
-  await assertAccess(sb, context.userId, data.propertyId);
+  const editor = await openForEdit(context, data.propertyId);
+  const sb = editor.db as AnySb;
   const key = `custom:${crypto.randomUUID()}`;
   await upsertEntry(sb, context.userId, data.propertyId, key, {
     value: data.value.trim() || null,
@@ -537,6 +560,7 @@ export async function runAddPlaybookRow(
     custom_audience: data.audience,
     section_num: data.section,
   });
+  await editor.record("update", data.propertyId, { row: key, change: "linha_nova" });
   return { ok: true, rowId: key };
 }
 
@@ -642,7 +666,7 @@ async function applyBulkToProperty(
     return { propertyId, result: "updated" };
   }
   if (src.kind === "list") {
-    await replaceList(sb, userId, "property_checkout_items", propertyId, src.value);
+    await replaceList(sb, "property_checkout_items", propertyId, src.value);
     return { propertyId, result: "updated" };
   }
   if (src.kind === "entry") {
@@ -738,10 +762,14 @@ export const runBulkUpdatePlaybookEntries = createServerOnlyFn(async (data: Retu
       }
     }
 
+    // Quem replica precisa poder editar CADA destino. A origem só é lida.
+    const editor = await (await import("@/lib/property-edit-access.server")).resolvePropertyEditor(context, targets);
+
     // 3) Origem.
     let src: Parameters<typeof applyBulkToProperty>[3];
     if (data.source.kind === "row" && cls) {
-      const read = await readBulkSource(sb, data.sourcePropertyId, data.source.rowId, cls);
+      // As listas da origem só aparecem para o titular na sessão da pessoa; vazias, apagariam as do destino.
+      const read = await readBulkSource(editor.db as AnySb, data.sourcePropertyId, data.source.rowId, cls);
       if (read.kind === "custom") assertBulkContentSafe(read.label, read.value);
       else if (read.kind === "faq") assertBulkContentSafe(read.question, read.value);
       else assertBulkContentSafe(null, read.value);
@@ -757,8 +785,9 @@ export const runBulkUpdatePlaybookEntries = createServerOnlyFn(async (data: Retu
     const failed: Array<{ propertyId: string; error: string }> = [];
     for (const propertyId of targets) {
       try {
-        const out = await applyBulkToProperty(sb, context.userId, propertyId, src, data.action, data.audience);
+        const out = await applyBulkToProperty(editor.db as AnySb, context.userId, propertyId, src, data.action, data.audience);
         applied.push(out);
+        if (out.result !== "skipped") await editor.record("update", propertyId, { row: data.source.kind === "row" ? data.source.rowId : "nota nova", change: "replicado", from: data.sourcePropertyId });
       } catch (e) {
         failed.push({ propertyId, error: e instanceof Error ? e.message : "Falha ao aplicar." });
       }
