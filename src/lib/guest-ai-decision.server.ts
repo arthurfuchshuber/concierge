@@ -12,6 +12,7 @@
  * Tabela ausente (migração ainda não aplicada) ou erro de leitura ⇒ comportamento de antes (encaminhamento
  * normal). D9 intocada: nenhuma credencial é lida para o hóspede; as do imóvel só entram como valores proibidos.
  */
+import { settleDecisionItem } from "@/lib/handoff-alert";
 import { staffAgreementEnabled } from "@/lib/staff-agreement";
 import { loadAgreements } from "@/lib/staff-agreement-store.server";
 import {
@@ -975,14 +976,9 @@ export async function decideHumanDecision(
         answer: option.label,
       }).catch(() => undefined);
     }
-    // a exceção foi resolvida: o chamado sai da fila humana (só se ninguém assumiu a conversa)
-    if (conv.status === "needs_human") {
-      await db
-        .from("property_chat_conversations")
-        .update({ status: "ai", handoff_reason: null, handoff_urgency: null, last_message_at: (deps.now ?? (() => new Date()))().toISOString() })
-        .eq("id", d.conversation_id)
-        .eq("status", "needs_human");
-    }
+    // a exceção foi resolvida: o chamado sai da fila humana, salvo se outro ponto ainda espera a equipe (M7.5.87)
+    if (conv.status === "needs_human")
+      await settleDecisionItem(db, d.conversation_id, { last_message_at: (deps.now ?? (() => new Date()))().toISOString() });
     return { ok: true, outcome: "replied", replySource: reply.source };
   } catch {
     return { ok: false, code: "error" };
@@ -1004,6 +1000,54 @@ export async function expirePendingDecisions(conversationId: string, deps: { db?
   }
 }
 
+
+export const DECISION_WITHDRAWN_EVENT = "guest_ai.decision_withdrawn";
+
+/** `team_first` = a equipe tocou ou assumiu antes: vale a equipe, e a IA não fala por cima. */
+export type WithdrawResult = "withdrawn" | "team_first" | "failed";
+
+/**
+ * M7.5.87: o hóspede desistiu do pedido ou aceitou a regra. Só sai o cartão pendente DESTA conversa. A equipe é avisada com
+ * a pergunta que saiu: se havia nela outro ponto que a IA não separou, ele não some calado. O registro não leva texto.
+ * Nunca lança: na falha, o cartão fica e a equipe decide.
+ */
+export async function withdrawPendingDecision(
+  p: { conversationId: string; messageId: string; decisionId: string },
+  deps: { db?: DecisionDb; notify?: typeof notifyDecision; settle?: typeof settleDecisionItem } = {},
+): Promise<WithdrawResult> {
+  try {
+    const db = deps.db ?? (await adminDb());
+    const { data: conv, error: convError } = await db.from("property_chat_conversations").select("id, status").eq("id", p.conversationId).maybeSingle();
+    if (convError || !conv) return "failed";
+    if (conv.status === "assigned") return "team_first";
+    const { data, error } = await db.from("guest_ai_human_decisions").select("id, tenant_id, property_id, kind, question_text, status").eq("id", p.decisionId).eq("conversation_id", p.conversationId).maybeSingle();
+    const row = data as { id: string; tenant_id: string; property_id: string; kind: string; question_text: string | null; status: string } | null;
+    if (error || !row) return "failed";
+    if (row.status !== "pending") return "team_first";
+    const { data: r, error: rpcError } = await db.rpc("guest_ai_decision_expire", { p_decision_id: row.id });
+    if (rpcError) return "failed";
+    if ((r as { result?: string } | null)?.result !== "expired") return "team_first";
+    await (deps.settle ?? settleDecisionItem)(db, p.conversationId);
+    await (deps.notify ?? notifyDecision)(db, { conversationId: p.conversationId, reason: `O hóspede encerrou este pedido, e os botões saíram. Se a pergunta trazia outro ponto, ele ainda precisa de resposta: ${(row.question_text ?? "").replace(/\*\*/g, "").trim()}` }).catch(() => false);
+    const { logSystemEvent } = await import("@/lib/audit/events.server");
+    await logSystemEvent(db as never, {
+      tenantId: row.tenant_id,
+      actorType: "AI_AGENT",
+      eventType: DECISION_WITHDRAWN_EVENT,
+      eventCategory: "CONVERSATION",
+      entityType: "guest_ai_human_decision",
+      entityId: row.id,
+      source: "guest_ai",
+      severity: "info",
+      conversationId: p.conversationId,
+      propertyId: row.property_id,
+      metadata: { kind: row.kind, message_id: p.messageId, contract_version: 1 },
+    });
+    return "withdrawn";
+  } catch {
+    return "failed";
+  }
+}
 
 /**
  * Falas da equipe (não notas) depois do pedido e o veredito "já respondeu este assunto?". Sem fala da equipe ⇒

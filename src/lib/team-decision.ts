@@ -23,8 +23,11 @@ export interface TeamDecisionSignal {
   subject: TeamSubject;
   question: string | null;
   options: TeamDecisionOption[] | null;
+  /** M7.5.87: o que mais a equipe precisa resolver neste turno e que os botões não respondem. Ausente = nada. */
+  rest?: string;
 }
 
+export const TEAM_REST_MAX_CHARS = 300;
 export const TEAM_QUESTION_MAX_CHARS = 160;
 export const TEAM_OPTION_MAX_CHARS = 40;
 export const TEAM_MINUTES = { min: 5, max: 720 } as const;
@@ -85,7 +88,7 @@ function parseOption(v: unknown, subject: TeamSubject): TeamDecisionOption | nul
 export function parseTeamDecision(v: unknown): TeamDecisionSignal | null {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
-  if (Object.keys(o).some((k) => !["subject", "question", "options"].includes(k))) return null;
+  if (Object.keys(o).some((k) => !["subject", "question", "options", "rest"].includes(k))) return null;
   const subject = TEAM_SUBJECTS.find((s) => s === o["subject"]);
   if (!subject) return null;
   const q = clean(o["question"]);
@@ -94,7 +97,8 @@ export function parseTeamDecision(v: unknown): TeamDecisionSignal | null {
   const parsed = raw.map((x) => parseOption(x, subject));
   const options = parsed.length && parsed.every((x): x is TeamDecisionOption => x !== null) ? parsed : null;
   const labels = options?.map((x) => optionLabel(x).toLowerCase()) ?? [];
-  return { subject, question, options: new Set(labels).size === labels.length ? options : null };
+  const rest = clean(o["rest"]);
+  return { subject, question, options: new Set(labels).size === labels.length ? options : null, ...(rest.length >= 8 ? { rest: rest.slice(0, TEAM_REST_MAX_CHARS) } : {}) };
 }
 
 const hour = (hhmm: string) => `${Number(hhmm.slice(0, 2))}h${hhmm.slice(3) === "00" ? "" : hhmm.slice(3)}`;

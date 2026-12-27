@@ -4,7 +4,8 @@
  * modelo escreve nem o comportamento em produção. Mutantes em tools/m7554b-mutantes.mjs.
  */
 import { describe, expect, it, vi } from "vitest";
-import { cardValidity, decideHumanDecision, openHumanDecision, type DecisionDb } from "@/lib/guest-ai-decision.server";
+import { cardValidity, decideHumanDecision, openHumanDecision, withdrawPendingDecision, type DecisionDb } from "@/lib/guest-ai-decision.server";
+import { OPEN_PROBLEM_SEPARATOR } from "@/lib/handoff-alert";
 import { runDecisionFollowUps, type FollowUpDeps } from "@/lib/guest-ai-decision-followup.server";
 import { decidedFact, fallbackDecisionReply, generateWaitingReply, buildWaitingReplyPrompt, type DecisionReplyInput } from "@/lib/guest-ai-decision-reply.server";
 import { checkRequestedEarlyCheckin, evaluateStayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
@@ -47,6 +48,7 @@ function world(over: { reservation?: Row; conversation?: Row; property?: Row; ot
         select: () => q,
         order: () => q,
         eq: (k: string, v: unknown) => (f.push((r) => r[k] === v), q),
+        is: (k: string) => (f.push((r) => r[k] == null), q),
         neq: (k: string, v: unknown) => (f.push((r) => r[k] !== v), q),
         in: (k: string, v: unknown[]) => (f.push((r) => v.includes(r[k])), q),
         gt: (k: string, v: string) => (f.push((r) => r[k] > v), q),
@@ -625,6 +627,51 @@ describe("contas de horário", () => {
   });
 });
 
+describe("o hóspede encerrou o pedido, ou havia outro ponto (M7.5.87)", () => {
+  const CARD = "Decisão pendente: entrada antecipada";
+  const KEY = "Como a hóspede retira a chave?";
+  const waiting = async (reason: string | null, status = "needs_human") => {
+    const w = world();
+    expect(await w.ask(entry(), ["early_checkin"])).toMatchObject({ opened: true });
+    Object.assign(w.conv, { status, handoff_reason: reason, handoff_urgency: "high", handoff_at: iso(w.clock.ms) });
+    const notify = vi.fn(async (_db: unknown, _p: { reason: string }) => true);
+    return { w, notify, out: (over: Row = {}) => withdrawPendingDecision({ conversationId: "c1", messageId: "m1", decisionId: "d1", ...over }, { db: w.db, notify: notify as never }) };
+  };
+  it("só havia o pedido: o cartão sai, a conversa volta à IA e a equipe recebe a pergunta que saiu", async () => {
+    const { w, notify, out } = await waiting(CARD);
+    expect(await out()).toBe("withdrawn");
+    expect(w.cards()[0]).toMatchObject({ status: "expired" });
+    expect(w.conv).toMatchObject({ status: "ai", handoff_reason: null });
+    expect(notify.mock.calls[0]![1].reason).toContain(w.cards()[0]!.question_text.replace(/\*\*/g, "").trim());
+    expect(JSON.stringify(w.t.ai_system_events)).not.toContain(KEY);
+  });
+  it("a chave ainda espera a equipe: a conversa fica com ela, e o motivo diz só o que falta", async () => {
+    const { w, out } = await waiting(`${KEY}${OPEN_PROBLEM_SEPARATOR}${CARD}`);
+    expect(await out()).toBe("withdrawn");
+    expect(w.conv).toMatchObject({ status: "needs_human", handoff_reason: KEY });
+  });
+  it("tocar no botão também não apaga o outro ponto", async () => {
+    const { w } = await waiting(`${KEY}${OPEN_PROBLEM_SEPARATOR}${CARD}`);
+    expect(await w.tap(w.cards()[0]!.options[0].id)).toMatchObject({ ok: true });
+    expect(w.conv).toMatchObject({ status: "needs_human", handoff_reason: KEY });
+  });
+  it("a equipe tocou ou assumiu antes: vale a equipe", async () => {
+    const a = await waiting(CARD);
+    a.w.cards()[0]!.status = "decided";
+    expect(await a.out()).toBe("team_first");
+    const b = await waiting(CARD, "assigned");
+    expect(await b.out()).toBe("team_first");
+    expect(b.w.cards()[0]).toMatchObject({ status: "pending" });
+    expect(a.notify).not.toHaveBeenCalled();
+  });
+  it("cartão de outra conversa não sai", async () => {
+    const { w, out } = await waiting(CARD);
+    w.cards()[0]!.conversation_id = "c2";
+    expect(await out()).toBe("failed");
+    expect(w.cards()[0]).toMatchObject({ status: "pending" });
+  });
+});
+
 describe("a conversa segue com a IA", () => {
   const REQ = { surface: "airbnb" as const, conversationId: "c1", messageId: "m1" };
   const slot = async (result: Row, open: Row | null = { opened: true, kind: "early_checkin", both: false, reason: "Decisão pendente" }) => {
@@ -654,6 +701,18 @@ describe("a conversa segue com a IA", () => {
     for (const x of [{ formalChangeRequests: ["early_checkin", "dates"] }, { problemReported: true }, { handoffUrgency: "high" }, { text: "" }]) expect((await slot(x)).r, JSON.stringify(x)).toMatchObject({ handoff: true });
     for (const code of ["pending_other", "invalid", "error"]) expect((await slot({ formalChangeRequests: [], teamDecision: { subject: "other", question: null, options: null } }, { opened: false, code })).r, code).toMatchObject({ handoff: true });
   });
+  it("o que os botões não respondem vai à equipe como chamado próprio, com o texto dela (M7.5.87)", async () => {
+    const teamDecision = parseTeamDecision({ ...entry(), rest: "Como a hóspede retira a chave?" });
+    for (const text of ["Vou verificar com a equipe.", ""]) {
+      const { r } = await slot({ teamDecision, text });
+      expect(r, text).toMatchObject({ handoff: true, handoffReason: "Como a hóspede retira a chave?" });
+    }
+    expect(parseTeamDecision({ ...entry(), rest: null })).not.toHaveProperty("rest");
+  });
+  it("cartão e outro motivo no mesmo turno: os dois vão ao chamado", async () => {
+    const { r } = await slot({ problemReported: true, internalQuestion: "A geladeira parou." });
+    expect(r).toMatchObject({ handoff: true, handoffReason: `A geladeira parou.${OPEN_PROBLEM_SEPARATOR}Decisão pendente` });
+  });
   it("frase curta sobre a decisão que só espera o toque não tira a conversa da IA", async () => {
     expect((await slot({ formalChangeRequests: [], pendingAck: true }, null)).r).toMatchObject({ handoff: false });
   });
@@ -664,6 +723,11 @@ describe("a conversa segue com a IA", () => {
     if (!d.ok) throw new Error(JSON.stringify(d));
     return d.decision;
   };
+  it("desistência com o mesmo pedido ainda declarado não encerra nada (M7.5.87)", () => {
+    const gone = { requestWithdrawn: { quote: "então chegamos às 15h" }, teamDecision: null };
+    expect(evaluateTeamTopic(says({ ...gone, formalChangeRequests: [], intents: ["acknowledgment"] }), [pending], false, false, true)).toMatchObject({ withdrawn: "d1" });
+    expect(evaluateTeamTopic(says(gone), [pending], false, false, true)).not.toHaveProperty("withdrawn");
+  });
   it("pedido pendente que mudou: a pergunta nova passa, quantas vezes mudar; com a pessoa conduzindo, não", () => {
     expect(evaluateTeamTopic(says(), [{ ...pending, ackUsed: true }])).toMatchObject({ state: "ack", reask: true, onlyPending: true, protectedKinds: [] });
     expect(evaluateTeamTopic(says(), [{ ...pending, status: "assumed" }])).toMatchObject({ state: "blocked" });
