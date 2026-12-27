@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T00:15:07.072Z";
+export const GENERATED_AT = "2026-12-27T00:18:11.455Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -14868,13 +14868,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/property-edit-access.server.ts:0",
     "kind": "rule",
     "title": "Regra em property-edit-access.server.ts",
-    "content": "QUEM EDITA O DOSSIÊ E AS CREDENCIAIS RÁPIDAS (decisão do titular, 26/12/2026).\n\nGrava quem tem a permissão de editar imóveis (`library_edit`) na conta DONA do imóvel, a mesma que o editor do imóvel\njá exige. Titular e administrador gravam como antes, com a própria sessão. O membro com a permissão grava pelo cliente\nde serviço, porque a regra de `properties` e das listas só aceita titular e administrador; por isso a conferência é\nfeita AQUI, no servidor, e antes da primeira gravação. Sem a permissão, nada é gravado, nem as linhas próprias.\n\nQuem chama já conferiu que a pessoa enxerga cada imóvel (`user_can_access_property`) e filtra toda gravação feita com\n`db` pelo imóvel conferido.",
+    "content": "M7.5.77 · QUEM EDITA O DOSSIÊ E AS CREDENCIAIS RÁPIDAS (decisão do titular, 26/12/2026).\n\nGrava quem tem a permissão de editar imóveis (`library_edit`) na conta DONA do imóvel, a mesma que o editor do imóvel\njá exige. Titular e administrador gravam como antes, com a própria sessão. O membro com a permissão grava pelo cliente\nde serviço, porque a regra de `properties` e das listas só aceita titular e administrador; por isso a conferência é\nfeita AQUI, no servidor, e antes da primeira gravação. Sem a permissão, nada é gravado, nem as linhas próprias.\n\nQuem chama já conferiu que a pessoa enxerga cada imóvel (`user_can_access_property`) e filtra toda gravação feita com\n`db` pelo imóvel conferido.",
     "source_path": "src/lib/property-edit-access.server.ts",
     "audience": [],
-    "content_hash": "a3c1b121fb545367681f478abecc509e"
+    "content_hash": "fad08954debfd6232b3c20d47082f26c"
   },
   {
-    "doc_key": "rule:src/lib/property-edit-access.server.ts:1105",
+    "doc_key": "rule:src/lib/property-edit-access.server.ts:1115",
     "kind": "rule",
     "title": "Regra em property-edit-access.server.ts",
     "content": "Trilha do que o membro gravou, com o nome DELE. O gatilho do banco ignora o cliente de serviço, então sem isto a\nedição ficaria sem autor. Titular e administrador já são registrados pelo gatilho. Só nomes de campos, nunca valores.",

@@ -9,7 +9,7 @@ import {
 } from "./property-tables";
 
 /**
- * QUEM EDITA O DOSSIÊ E AS CREDENCIAIS RÁPIDAS (decisão do titular, 26/12/2026): titular, administrador como antes e
+ * M7.5.77 · QUEM EDITA O DOSSIÊ E AS CREDENCIAIS RÁPIDAS (decisão do titular, 26/12/2026): titular, administrador como antes e
  * membro com a permissão de editar imóveis (`library_edit`) na conta dona. Rotinas REAIS, políticas REAIS das migrations,
  * Postgres efêmero, dados sintéticos.
  *
@@ -17,7 +17,17 @@ import {
  * igual ANTES e DEPOIS dele, e que a gravação direta passa a seguir a mesma permissão.
  */
 const SQL_FILE = process.env.DOSSIE_SQL;
-const h = vi.hoisted(() => ({ audit: vi.fn(async (..._a: unknown[]) => true) }));
+const h = vi.hoisted(() => ({
+  audit: vi.fn(async (..._a: unknown[]) => true),
+  envio: vi.fn(async (..._a: unknown[]) => ({ ok: true, errors: [] as string[] })),
+}));
+// Envio ao Airbnb: só se conta se saiu ou não.
+vi.mock("@/lib/listing-writeback.server", () => ({
+  pushListingSettings: h.envio,
+  pushOrRestore: h.envio,
+  pushCalendar: h.envio,
+}));
+vi.mock("@/lib/permissions/permission.enforce.server", () => ({ enforce: async () => undefined }));
 vi.mock("@tanstack/react-start", () => {
   const make = () => {
     const b: Record<string, unknown> = {};
@@ -285,6 +295,7 @@ afterAll(() => stopDb());
 beforeEach(() => {
   psql(RESET);
   h.audit.mockClear();
+  h.envio.mockClear();
 });
 
 describe.each(PODE)("%s grava", (q) => {
@@ -304,6 +315,46 @@ describe.each(NAO_PODE)("%s não grava, recebe o aviso e nada muda", (q) => {
     );
     expect(foto()).toBe(antes);
     expect(h.audit).not.toHaveBeenCalled();
+    expect(h.envio).not.toHaveBeenCalled();
+  });
+});
+
+describe("campos do Dossiê que vão ao anúncio", () => {
+  const enviar = async (dryRun = false) =>
+    (await import("@/lib/listing-writeback.functions")).runPushListingSettings(
+      { propertyId: P1, patch: { checkin_time: "15:00" }, dryRun },
+      ctxNow,
+    );
+  const tarefas = () => salvar("f:checklist_de_saida_anuncio", "Apague as luzes");
+  const semVinculo = "administrador do sistema sem vínculo com a conta" as const;
+
+  // O administrador do sistema já enviava sem vínculo com a conta; isso não muda.
+  it.each([...PODE, semVinculo] as Quem[])("%s envia", async (q) => {
+    entrar(q);
+    await enviar();
+    expect(h.envio).toHaveBeenCalledTimes(1);
+    expect(h.envio.mock.calls[0]![0]).toMatchObject({ propertyId: P1, userId: QUEM[q] });
+  });
+  it.each(NAO_PODE.filter((q) => q !== semVinculo))("%s não envia nada", async (q) => {
+    entrar(q);
+    for (const run of [enviar, () => enviar(true), tarefas])
+      await expect(run()).rejects.toThrow(/permissão|não tem acesso/);
+    expect(h.envio).not.toHaveBeenCalled();
+  });
+  it("quem tem a permissão envia as tarefas de check-out do anúncio", async () => {
+    entrar("operador com a permissão");
+    await tarefas();
+    expect(h.envio).toHaveBeenCalledTimes(1);
+  });
+  it("o calendário tem permissão própria e não muda", async () => {
+    entrar("operador sem a permissão");
+    await (
+      await import("@/lib/listing-writeback.functions")
+    ).runPushCalendarFn(
+      { propertyId: P1, dateFrom: "2027-01-01", dateTo: "2027-01-02", fields: {} } as never,
+      ctxNow as never,
+    );
+    expect(h.envio).toHaveBeenCalledTimes(1);
   });
 });
 

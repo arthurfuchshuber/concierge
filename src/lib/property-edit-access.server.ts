@@ -1,5 +1,5 @@
 /**
- * QUEM EDITA O DOSSIÊ E AS CREDENCIAIS RÁPIDAS (decisão do titular, 26/12/2026).
+ * M7.5.77 · QUEM EDITA O DOSSIÊ E AS CREDENCIAIS RÁPIDAS (decisão do titular, 26/12/2026).
  *
  * Grava quem tem a permissão de editar imóveis (`library_edit`) na conta DONA do imóvel, a mesma que o editor do imóvel
  * já exige. Titular e administrador gravam como antes, com a própria sessão. O membro com a permissão grava pelo cliente
