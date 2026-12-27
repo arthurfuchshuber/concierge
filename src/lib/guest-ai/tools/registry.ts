@@ -1,5 +1,5 @@
 /**
- * Registro central das ferramentas de consulta da IA Guest (lugares, trajetos, clima, voos, busca web, portfólio). Para plugar uma
+ * Registro central das ferramentas de consulta da IA Guest (lugares, trajetos, clima, voos, busca web, portfólio, anúncio de uma opção). Para plugar uma
  * ferramenta nova: implementar `GuestTool` (spec + parse + execute) e acrescentá-la a `GUEST_TOOLS`. Nada mais
  * muda: o executor, o gerador da IA e o gateway tratam qualquer ferramenta pelo mesmo contrato.
  */
@@ -11,9 +11,10 @@ import { getWeatherForecast } from "./weather";
 import { getFlightStatus } from "./flights";
 import { searchWeb } from "./web-search";
 import { queryPortfolio } from "./portfolio-search";
+import { readListing } from "./listing-read";
 
 export const GUEST_TOOLS: ReadonlyMap<string, GuestTool<unknown>> = new Map(
-  ([searchCityPlaces, calculatePropertyDistance, getWeatherForecast, getFlightStatus, searchWeb, queryPortfolio] as GuestTool<unknown>[]).map((t) => [
+  ([searchCityPlaces, calculatePropertyDistance, getWeatherForecast, getFlightStatus, searchWeb, queryPortfolio, readListing] as GuestTool<unknown>[]).map((t) => [
     t.spec.name,
     Object.freeze(t),
   ]),
@@ -40,5 +41,6 @@ export function toolSpecsFor(
   // Frente 2 (01/12/2026): busca web só com o conector configurado; portfólio só com a porta e a data de hoje.
   if (availability.webSearch) specs.push(searchWeb.spec);
   if (ctx.portfolio && ctx.today) specs.push(queryPortfolio.spec);
+  if (ctx.portfolio && ctx.today && ctx.offeredListing) specs.push(readListing.spec);
   return specs;
 }

@@ -82,18 +82,18 @@ export const isReservedHeading = (heading: string) => RESERVED_HEADING.test(plai
 /** Aprendizado de acesso (cofre, chave) e de regra é de cada unidade. */
 const LEARNING_STAYS: ReadonlySet<LearningCategory> = new Set(["acesso_e_chegada", "regras_da_casa"]);
 
-const PRICE = /(r\$|us\$|€)\s*\d|\d\s*(reais|d[oó]lares|usd|brl)\b/i;
+export const PRICE = /(r\$|us\$|€)\s*\d|\d\s*(reais|d[oó]lares|usd|brl)\b/i;
 /**
  * Número solto de 4 a 8 algarismos pode ser código de porta dito sem nenhuma palavra que o denuncie ("aperte 4821"): entre
  * unidades, na dúvida, a frase não atravessa. Fora daqui só o ano de construção, que vem de campo próprio do anúncio.
  */
-const LOOSE_NUMBER = /(?<!\d|\d[.,])\d{4,8}(?!\d|[.,]\d)/;
-const PERSONAL = /\+?\d[\d\s().-]{7,}\d|\S+@\S+\.\S+|\b(?:[Ss]ra?|[Ss]enhora?|[Dd]ona|[Ss]eu)\.?\s+[A-ZÁÉÍÓÚ][a-zà-ú]+/;
+export const LOOSE_NUMBER = /(?<!\d|\d[.,])\d{4,8}(?!\d|[.,]\d)/;
+export const PERSONAL = /\+?\d[\d\s().-]{7,}\d|\S+@\S+\.\S+|\b(?:[Ss]ra?|[Ss]enhora?|[Dd]ona|[Ss]eu)\.?\s+[A-ZÁÉÍÓÚ][a-zà-ú]+/;
 
-const plain = (s: string) => s.normalize("NFKC").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export const plain = (s: string) => s.normalize("NFKC").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** Mesma frase escrita com outro marcador, emoji ou acento é a mesma linha. */
-const lineKey = (s: string) => plain(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const linesOf = (content: string) => content.split(/\r?\n/).map((l) => l.replace(/^[\s•\-*]+/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+export const lineKey = (s: string) => plain(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const linesOf = (content: string) => content.split(/\r?\n/).map((l) => l.replace(/^[\s•\-*]+/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
 /** Título de seção vem todo em maiúsculas; frase que só termina em dois-pontos ("Studio térreo, a minutos do centro:") é conteúdo. */
 const isBareHeading = (line: string) => { const t = line.normalize("NFKC"); return t === t.toUpperCase(); };
 const mayCross = (line: string, field: SamePlaceField) => (field === "estrutura" || !LOOSE_NUMBER.test(line)) && !PRICE.test(line) && !PERSONAL.test(line) && SECRET_SCRUBBER.scan(line).status === "safe";
