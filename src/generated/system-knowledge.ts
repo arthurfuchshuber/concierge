@@ -402,6 +402,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1fc32c5904de6132878c683f1a0130e2"
   },
   {
+    "doc_key": "rule:activeBookingNights",
+    "kind": "rule",
+    "title": "Regra — activeBookingNights",
+    "content": "Noites ocupadas: reservas deste anúncio, do gêmeo e do imóvel no ConciergeIA. `localFailure` preenchido = o banco não\nrespondeu e faltam bloqueios e reservas locais: as noites devolvidas servem para FECHAR, nunca para concluir que o\nresto está livre. Falha ao ler as reservas da plataforma lança.",
+    "source_path": "src/lib/channex-mapping.server.ts",
+    "audience": [],
+    "content_hash": "5372b5fdb7db1e4a5c1b45676e1a789f"
+  },
+  {
     "doc_key": "rule:activeStays",
     "kind": "rule",
     "title": "Regra — activeStays",
@@ -4452,6 +4461,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9505a6a0e9a9bf367976380ebff0900e"
   },
   {
+    "doc_key": "rule:holdForReassert",
+    "kind": "rule",
+    "title": "Regra — holdForReassert",
+    "content": "REPOSIÇÃO QUE FALHOU (26/12/2026) não fica só no log. As linhas continuam em `sending`, que é a pendência durável: o\ncron as retoma como envio interrompido e só segue adiante depois de repor o valor novo (`flushOnce`). Se nem esta\ngravação passar, o prazo de `SENDING_LEASE_MS` leva ao mesmo lugar.",
+    "source_path": "src/lib/channex-ari.server.ts",
+    "audience": [],
+    "content_hash": "7010e9eb91208ab5e6edf8169a50c8cd"
+  },
+  {
     "doc_key": "rule:HoraPrevista",
     "kind": "rule",
     "title": "Regra — HoraPrevista",
@@ -5269,6 +5287,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-decision.server.ts",
     "audience": [],
     "content_hash": "238c9bce8ddacfc067073ecc2d9c74c5"
+  },
+  {
+    "doc_key": "rule:loadTwinMappings",
+    "kind": "rule",
+    "title": "Regra — loadTwinMappings",
+    "content": "Pares gêmeos cadastrados pelo sistema (`channex_twin_links`), de qualquer cliente. O canal é o que o anúncio principal\ntem AGORA (os dois vivem na mesma conta do Airbnb): o gravado no par pode ser de outra conta, e ali a janela dos dois\nanúncios nunca é encontrada, o que os impediria de reabrir datas para sempre (caso real de 26/12/2026).",
+    "source_path": "src/lib/channex-mapping.server.ts",
+    "audience": [],
+    "content_hash": "68d1515b9b388a2fe67a20c6565fb3cf"
   },
   {
     "doc_key": "rule:LocationComplementInput",
@@ -9090,10 +9117,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:seedUnitCalendar",
     "kind": "rule",
     "title": "Regra — seedUnitCalendar",
-    "content": "Carga inicial da unidade ainda NÃO mapeada: espelha o calendário real do Airbnb (fechado = 0,\nlivre = 1 até a janela de reservas do anúncio) e, se a unidade ainda não tem nenhuma diária, uma tarifa base para a\nferramenta de preços ter ponto de partida. Seguro: sem mapeamento, nada chega ao Airbnb.",
+    "content": "Carga inicial da unidade ainda NÃO mapeada: espelha o calendário real do Airbnb (fechado = 0,\nlivre = 1 até a janela de reservas do anúncio) e, se a unidade ainda não tem nenhuma diária, uma tarifa base para a\nferramenta de preços ter ponto de partida. Seguro: sem mapeamento, nada chega ao Airbnb.\nFalha fechada (26/12/2026): se o banco ou a janela do anúncio não puderem ser lidos, lança e nada é enviado; a\nunidade nova segue fechada e `safeMapAirbnbListing` recalcula a disponibilidade antes de mapear.",
     "source_path": "src/lib/channex-full-connect.server.ts",
     "audience": [],
-    "content_hash": "b1bb31a1f2aad44f5068d30c7b12f66d"
+    "content_hash": "c9a40e4fbdac50a6131a558cb9d13ee1"
   },
   {
     "doc_key": "rule:SeenSets",
@@ -9499,15 +9526,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/playbook-build.ts",
     "audience": [],
     "content_hash": "53401a752a89efe452ab180ea8b746a8"
-  },
-  {
-    "doc_key": "rule:splitStaleSending",
-    "kind": "rule",
-    "title": "Regra — splitStaleSending",
-    "content": "ENVIO INTERROMPIDO (07/12/2026): uma linha que ficou em \"sending\" (o Worker caiu no meio da chamada) nunca mais\nera pega pelo cron, que só lê \"pending\". Ela volta a ser enviada, EXCETO quando um evento MAIS NOVO do mesmo tipo\ne alvo já cobre alguma das datas dela: reenviar o valor velho por cima do novo reabriria ou fecharia a data\nerrada. Essas saem como \"superseded\" (a reconciliação `real_availability` refaz o que faltar). Pura, testada.",
-    "source_path": "src/lib/channex-ari.server.ts",
-    "audience": [],
-    "content_hash": "7cc35a09b2e54793f3909ad2b261e5a8"
   },
   {
     "doc_key": "rule:src/components/admin-pages/AtividadeEquipePage.tsx:0",
@@ -10878,6 +10896,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d69b445f596e315acadc25678a57de55"
   },
   {
+    "doc_key": "rule:src/lib/ari-alert.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em ari-alert.server.ts",
+    "content": "Alerta de envio ao Airbnb travado (26/12/2026), em `ai_system_events`. Uma pendência que não se resolve sozinha nunca\né encerrada em silêncio: registra um alerta e repete no máximo uma vez por dia, com o id do evento fixado por\npendência e dia (a chave da tabela recusa a repetição). Nunca lança.",
+    "source_path": "src/lib/ari-alert.server.ts",
+    "audience": [],
+    "content_hash": "46d712ea0fdd077154621515f2a6d56d"
+  },
+  {
     "doc_key": "rule:src/lib/arrival-procedure.ts:0",
     "kind": "rule",
     "title": "Regra em arrival-procedure.ts",
@@ -11317,6 +11344,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/auto-checkout.server.ts",
     "audience": [],
     "content_hash": "b2c73b6557da7dbb95926bc905d1f140"
+  },
+  {
+    "doc_key": "rule:src/lib/availability-resync.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em availability-resync.server.ts",
+    "content": "NOVA TENTATIVA DO RECÁLCULO DE DISPONIBILIDADE (26/12/2026).\n\nQuando falta uma leitura (banco, janela do anúncio, reservas da plataforma), o recálculo falha fechado: não abre\nnenhuma data. A pendência fica em `fila_webhooks_channex` com `evento = 'availability_resync'` (uma por alvo, com a\nfalha em `erro`) e o cron de 1 minuto refaz o recálculo com espera crescente, SEM prazo para desistir: só um\nrecálculo completo a encerra. Depois de `ALERT_AFTER` falhas (cerca de meia hora) grava um alerta em\n`ai_system_events`, no máximo um por dia. `processarFilaChannex` ignora esse evento: as 5 tentativas de lá se\nesgotariam em segundos numa rajada de avisos.",
+    "source_path": "src/lib/availability-resync.server.ts",
+    "audience": [],
+    "content_hash": "6c84dd7d55c28fd3a4d0d2bc38aa8965"
   },
   {
     "doc_key": "rule:src/lib/background.server.ts:0",
@@ -15534,10 +15570,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:syncRealAvailability",
     "kind": "rule",
     "title": "Regra — syncRealAvailability",
-    "content": "Exporta a disponibilidade REAL do anúncio para a Channex (que o PriceLabs lê):\nnoite reservada = 0, noite livre dentro da janela do anfitrião = 1, além dela = 0.\nSó o delta entra na outbox ARI (limitador 20/min). Preços não são tocados.",
+    "content": "Exporta a disponibilidade REAL do anúncio para a Channex (que o PriceLabs lê):\nnoite reservada = 0, noite livre dentro da janela do anfitrião = 1, além dela = 0.\nSó o delta entra na outbox ARI (limitador 20/min). Preços não são tocados.\n\nFALHA FECHADA (26/12/2026): sem os bloqueios locais ou sem a janela do anúncio, só saem as noites que SABIDAMENTE\nfecham (reservadas, ou além de uma janela conhecida); nenhuma data é aberta. O resultado é `ok: false` e a nova\ntentativa fica agendada (`availability-resync.server.ts`). A janela tem três casos quando o canal responde:\n - anúncio presente sem `max_days_notice`: legítimo, vale `fallbackWindow`;\n - anúncio ausente sem prova de mapeamento (`knownMapped`): conexão em andamento, vale `fallbackWindow`;\n - anúncio ausente que o banco sabe mapeado: leitura incompleta (relida uma vez direto da plataforma), só fecha.",
     "source_path": "src/lib/channex-mapping.server.ts",
     "audience": [],
-    "content_hash": "041135b7025149dc35cb59dbbdbfdaef"
+    "content_hash": "7a81414e445b3ec4dd5c3ac1a229f212"
   },
   {
     "doc_key": "rule:SyncRequiredGate",
@@ -15970,6 +16006,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/images/cover-ids.ts",
     "audience": [],
     "content_hash": "043c5f7972454c22a12f895a87d7c755"
+  },
+  {
+    "doc_key": "rule:uncoveredParts",
+    "kind": "rule",
+    "title": "Regra — uncoveredParts",
+    "content": "VALOR VELHO NUNCA PASSA POR CIMA DO NOVO (07/12 e 26/12/2026). O que ainda falta enviar de uma linha da fila,\ncomparado DATA A DATA e CAMPO A CAMPO: sai tudo o que um evento mais novo já levou, está levando ou vai levar\n(`sent`, `sending`, `pending`); o resto continua. Lista vazia = linha inteira coberta. Vale para nova tentativa,\nenvio interrompido e primeiro envio. Pura, testada.",
+    "source_path": "src/lib/channex-ari.server.ts",
+    "audience": [],
+    "content_hash": "c9a77aba96ff0a02c6e591bba2ce6b1f"
   },
   {
     "doc_key": "rule:UndoEntry",

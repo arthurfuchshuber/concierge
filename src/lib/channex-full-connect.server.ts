@@ -187,10 +187,11 @@ export async function airbnbClosedNights(icalUrl: string | null | undefined): Pr
 
 export const SEED_BASE_RATE = 100;
 
-/** Janela de reservas configurada NO ANÚNCIO (max_days_notice), lida ao vivo do canal. */
-export async function listingWindowDays(channelId: string | null | undefined, listingId: string | null | undefined, fallback = 270): Promise<number> {
+/** Janela de reservas configurada NO ANÚNCIO (max_days_notice), lida ao vivo do canal. `strict`: canal ilegível lança em vez de presumir. */
+export async function listingWindowDays(channelId: string | null | undefined, listingId: string | null | undefined, fallback = 270, strict = false): Promise<number> {
   if (!channelId || !listingId) return fallback;
   const c = await getChannelCached(channelId).catch(() => null);
+  if (strict && !c?.data) throw new Error("Falha ao ler a janela de reservas do anúncio.");
   const rp = (c?.data?.attributes?.rate_plans ?? []).find((x: any) => String(x.settings?.listing_id) === String(listingId));
   const n = Number(rp?.settings?.availability_rule?.max_days_notice);
   return Number.isFinite(n) && n > 0 ? Math.min(n, 730) : fallback;
@@ -216,25 +217,36 @@ export async function listingAvailabilityRule(
  * Carga inicial da unidade ainda NÃO mapeada: espelha o calendário real do Airbnb (fechado = 0,
  * livre = 1 até a janela de reservas do anúncio) e, se a unidade ainda não tem nenhuma diária, uma tarifa base para a
  * ferramenta de preços ter ponto de partida. Seguro: sem mapeamento, nada chega ao Airbnb.
+ * Falha fechada (26/12/2026): se o banco ou a janela do anúncio não puderem ser lidos, lança e nada é enviado; a
+ * unidade nova segue fechada e `safeMapAirbnbListing` recalcula a disponibilidade antes de mapear.
  */
 export async function seedUnitCalendar(propertyId: string, userId: string | null = null) {
   const d = await db();
-  const { data: r } = await d
-    .from("property_listing_raw_data")
-    .select("channex_property_id, channex_room_type_id, channex_rate_plan_id, channex_channel_id, airbnb_listing_id, owner_id, properties(airbnb_ical_url)")
-    .eq("property_id", propertyId)
-    .maybeSingle();
+  const { readOrThrow } = await import("@/lib/db-read-retry.server");
+  const r = await readOrThrow<any>(
+    () =>
+      d
+        .from("property_listing_raw_data")
+        .select("channex_property_id, channex_room_type_id, channex_rate_plan_id, channex_channel_id, airbnb_listing_id, owner_id, properties(airbnb_ical_url)")
+        .eq("property_id", propertyId)
+        .maybeSingle(),
+    "a conexão do anúncio",
+  );
   if (!r?.channex_property_id || !r.channex_room_type_id || !r.channex_rate_plan_id) return { ok: false, reason: "no_unit" };
   // Sem iCal: a unidade ainda não está mapeada (nada chega ao Airbnb), então vale o que o ConciergeIA
   // já sabe (reservas confirmadas + bloqueios manuais importados). Com iCal, soma o calendário real.
   const closed = (await airbnbClosedNights((r as any).properties?.airbnb_ical_url)) ?? new Set<string>();
-  const { data: known } = await d
-    .from("property_reservations")
-    .select("checkin_date, checkout_date, status, source")
-    .eq("property_id", propertyId)
-    .in("status", ["confirmed", "blocked"])
-    .gte("checkout_date", isoDay(new Date()));
-  for (const k of (known ?? []) as any[]) {
+  const known = await readOrThrow<any[]>(
+    () =>
+      d
+        .from("property_reservations")
+        .select("checkin_date, checkout_date, status, source")
+        .eq("property_id", propertyId)
+        .in("status", ["confirmed", "blocked"])
+        .gte("checkout_date", isoDay(new Date())),
+    "bloqueios e reservas do imóvel",
+  );
+  for (const k of known ?? []) {
     if (k.status === "blocked" && k.source !== "manual") continue;
     for (let x = new Date(`${k.checkin_date}T00:00:00Z`); isoDay(x) < k.checkout_date; x = new Date(x.getTime() + 86_400_000)) closed.add(isoDay(x));
   }
@@ -243,7 +255,7 @@ export async function seedUnitCalendar(propertyId: string, userId: string | null
   const changes: any[] = [];
   const now = Date.now();
   // Horizonte = janela de reservas do próprio anúncio (não um número fixo).
-  const windowDays = await listingWindowDays(r.channex_channel_id, r.airbnb_listing_id);
+  const windowDays = await listingWindowDays(r.channex_channel_id, r.airbnb_listing_id, 270, true);
   for (let i = 0; i <= Math.max(365, windowDays); i++) {
     const date = isoDay(new Date(now + i * 86_400_000));
     const availability = i > windowDays || closed.has(date) ? 0 : 1;

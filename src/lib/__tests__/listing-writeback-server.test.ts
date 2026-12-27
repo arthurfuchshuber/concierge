@@ -72,6 +72,15 @@ describe("envio e reflexo local do anúncio", () => {
     expect((await pushListingSettings({ propertyId: "property", userId: "user", patch: { pricing: { default_daily_price: 350 } } })).ok).toBe(false);
     expect(mocks.request).not.toHaveBeenCalled();
   });
+  it("publicar leva o código do anúncio; sem ele nada sai", async () => {
+    expect((await pushListingSettings({ propertyId: "property", userId: "user", patch: { published: true } })).ok).toBe(true);
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+    expect(mocks.request).toHaveBeenCalledWith(expect.objectContaining({ method: "PUT", path: "/channels/channel/execute/publish", body: { listing_id: "123456" } }));
+    mocks.request.mockClear();
+    mocks.target["airbnb_listing_id"] = null;
+    expect((await pushListingSettings({ propertyId: "property", userId: "user", patch: { published: false } })).ok).toBe(false);
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
   it("pedido igual não gera envio", async () => {
     expect((await pushListingSettings({ propertyId: "property", userId: "user", patch: { checkin_time: "14:00" } })).ok).toBe(true);
     expect(mocks.request).not.toHaveBeenCalled();

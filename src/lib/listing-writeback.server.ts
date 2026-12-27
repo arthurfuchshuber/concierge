@@ -139,7 +139,7 @@ export async function pushListingSettings(args: {
     settings = { ...settings, live_listing: live };
   }
 
-  const built = buildWriteback({ channelId: t.channex_channel_id, mappingId, current: effectiveListingSettings(settings), patch: args.patch });
+  const built = buildWriteback({ channelId: t.channex_channel_id, mappingId, listingId: t.airbnb_listing_id, current: effectiveListingSettings(settings), patch: args.patch });
   if (args.dryRun) return { ok: built.errors.length === 0, sent: [], errors: built.errors, dryRun: true, preview: built.requests as unknown as Record<string, any> };
   if (built.errors.length) return { ok: false, sent: [], errors: built.errors };
   if (!built.requests.length) {

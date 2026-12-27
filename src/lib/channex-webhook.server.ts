@@ -486,6 +486,8 @@ export async function processarFilaChannex(limite = 20): Promise<{ processados: 
     .from("fila_webhooks_channex")
     .select("id, payload, tentativas, created_at")
     .eq("processado", false)
+    // `availability_resync` tem processamento próprio no cron (`availability-resync.server.ts`).
+    .or("evento.is.null,evento.neq.availability_resync")
     .order("id", { ascending: true })
     .limit(limite);
 
