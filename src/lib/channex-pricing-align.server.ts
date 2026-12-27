@@ -241,22 +241,22 @@ async function sendBasePrice(
   }
   // Leitura seguinte do canal já vê o Preço Básico novo; o sync de entidades reflete em `raw_settings` e nos
   // fatos do imóvel (ele compara as configurações frescas do canal com as gravadas).
-  const refreshed = await refreshChannel(channelId).catch((e: unknown) => {
-    /* silent — failed readback keeps the activation pending for recovery */
+  await refreshChannel(channelId).catch((e: unknown) => {
+    /* silent — the live listing below is what confirms the write */
     console.warn("[pricing-align] releitura do canal", channelId, e instanceof Error ? e.message : String(e));
-    return null;
   });
-  const confirmed = refreshed?.attributes?.rate_plans?.find((x: any) => String(x?.settings?.listing_id) === t.listingId)?.settings?.pricing_setting;
-  if (Number(confirmed?.default_daily_price) !== newPrice || (needsFeeRepair && Number(confirmed?.price_per_extra_person) !== 29)) {
+  // Quem confirma é o anúncio AO VIVO (27/12/2026, A11): a cópia do canal repete o que foi pedido, não o que o Airbnb guardou.
+  const confirmed = await freshListingPricing(channelId, t.listingId);
+  if (!confirmed || Number(confirmed.default_daily_price) !== newPrice || (needsFeeRepair && Number(confirmed.price_per_extra_person) !== 29)) {
     return { updated: false, oldPrice, newPrice, reason: "readback_pending" };
   }
-  const feesAfter = Array.isArray(confirmed?.standard_fees) ? (confirmed.standard_fees as Array<{ fee_type?: string; amount?: number }>) : [];
+  const feesAfter = Array.isArray(confirmed.standard_fees) ? (confirmed.standard_fees as Array<{ fee_type?: string; amount?: number }>) : [];
   const lost = keptFees.filter((f) => !feesAfter.some((x) => x.fee_type === f.fee_type && Number(x.amount) === Number(f.amount)));
   if (lost.length) {
     console.warn("[pricing-align] taxas do anúncio não confirmadas após o envio", propertyId, t.listingId, lost.map((f) => f.fee_type).join(","));
     return { updated: false, oldPrice, newPrice, reason: "fees_not_confirmed" };
   }
-  await rememberLivePricing(d, propertyId, t.listingId, { ...fresh, ...req.merge.values });
+  await rememberLivePricing(d, propertyId, t.listingId, { ...fresh, ...confirmed });
   await markRun(propertyId, { stage: "updated", listing: t.listingId, oldPrice: oldPrice ?? null, newPrice }, source);
   return { updated: true, oldPrice, newPrice };
 }

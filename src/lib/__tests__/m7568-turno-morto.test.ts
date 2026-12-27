@@ -176,7 +176,7 @@ async function deliver(body = h.queue.shift()!) {
 beforeEach(() => {
   vi.useFakeTimers({ now: T0, toFake: ["Date"] });
   vi.stubEnv("CHANNEX_API_KEY", "chave-de-teste");
-  vi.stubGlobal("fetch", async () => new Response("{}", { status: 200 }));
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ data: { id: "enviada" } }), { status: 200 }));
   Object.assign(h, { queue: [], failRead: "", onRead: null, failUpdate: false, failRelease: false, during: () => {}, calls: 0, die: false, push: 0 });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });

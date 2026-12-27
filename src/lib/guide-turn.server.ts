@@ -111,11 +111,20 @@ export async function completeGuideTurn(
       plan: null,
       push: { kind: "not_attempted" },
     });
+    await records.recordReplyNotSent(supabaseAdmin, originOf(turn), ai, "team");
     return { reply: "", handoff: true, humanMode: true };
   }
   // O hóspede escreveu de novo: o turno da mensagem mais nova lê a conversa inteira, responde e encaminha.
   // Outro turno já respondeu esta mensagem: descarte final, sem aviso nem encaminhamento.
-  if (barrier === "newer_guest" || barrier === "answered") return { reply: "", handoff: false };
+  if (barrier === "newer_guest" || barrier === "answered") {
+    await records.recordReplyNotSent(
+      supabaseAdmin,
+      originOf(turn),
+      ai,
+      records.barredReason(barrier),
+    );
+    return { reply: "", handoff: false };
+  }
 
   const { NO_AI_HANDOFF_REASON } = await import("@/lib/guest-ai/slot.server");
   // FALLBACK: sem IA, a conversa vai para a fila humana e a equipe é avisada.
@@ -132,7 +141,10 @@ export async function completeGuideTurn(
     await records.recordTransfer(supabaseAdmin, originOf(turn), ai, plan);
   }
   // Estado incerto: não entrega.
-  if (barrier !== "clear") return { reply: "", handoff };
+  if (barrier !== "clear") {
+    await records.recordReplyNotSent(supabaseAdmin, originOf(turn), ai, "unknown_state");
+    return { reply: "", handoff };
+  }
 
   const reply = (ai?.reply ?? "").trim();
   if (!reply) return { reply: "", handoff };
@@ -146,10 +158,14 @@ export async function completeGuideTurn(
     );
     if (last === "unknown" && !handoff)
       await notifyGuideHandoff(supabaseAdmin, turn, UNKNOWN_STATE_REASON, "normal");
+    await records.recordReplyNotSent(supabaseAdmin, originOf(turn), ai, records.barredReason(last));
     if (last === "human") return { reply: "", handoff: true, humanMode: true };
     return { reply: "", handoff: handoff || last === "unknown" };
   }
-  if (!(await turn.deliver(reply))) throw new Error("guide_delivery_failed");
+  if (!(await turn.deliver(reply))) {
+    await records.recordReplyNotSent(supabaseAdmin, originOf(turn), ai, "failed");
+    throw new Error("guide_delivery_failed");
+  }
   await records.recordDeliveredCredentials(supabaseAdmin, originOf(turn), ai);
   await supabaseAdmin
     .from("property_chat_conversations")
@@ -252,22 +268,17 @@ export async function dispatchGuideResume(
   env: Record<string, string | undefined> = process.env,
 ): Promise<boolean> {
   if ((env["GUEST_AI_TURN_DISPATCH"] ?? "on").trim().toLowerCase() !== "off") {
-    try {
-      const { dispatchStamp } = await import("@/lib/turn-queue-metric.server");
-      const p_turn = {
-        ...dispatchStamp(),
-        surface: "guide_chat",
-        conversationId: r.conversationId,
-        messageId: r.messageId,
-        ...(r.awaitingTeam ? { awaitingTeam: true } : {}),
-        ...(r.credentialResumeOf ? { credentialResumeOf: r.credentialResumeOf } : {}),
-      };
-      const { data, error } = await db.rpc("dispatch_guest_ai_turn", { p_turn });
-      if (!error && data !== null && data !== undefined) return true;
-      console.error("[retomada-guia] disparo falhou", error?.message ?? "sem id");
-    } catch (e) {
-      console.error("[retomada-guia] disparo falhou", e instanceof Error ? e.name : "erro");
-    }
+    const { dispatchStamp } = await import("@/lib/turn-queue-metric.server");
+    const { requestTurnDispatch } = await import("@/lib/turn-dispatch.server");
+    const turn = {
+      ...dispatchStamp(),
+      surface: "guide_chat",
+      conversationId: r.conversationId,
+      messageId: r.messageId,
+      ...(r.awaitingTeam ? { awaitingTeam: true } : {}),
+      ...(r.credentialResumeOf ? { credentialResumeOf: r.credentialResumeOf } : {}),
+    };
+    if (await requestTurnDispatch(db, turn, "[retomada-guia] disparo falhou", env)) return true;
   }
   // na fila da equipe o chamado já está aberto, com o motivo certo
   if (!r.awaitingTeam) await notifyResumeHandoff(db, r);

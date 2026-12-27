@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T02:04:35.450Z";
+export const GENERATED_AT = "2026-12-27T02:38:43.080Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1671,6 +1671,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77aa723049231114b6ce56d16487186c"
   },
   {
+    "doc_key": "rule:captureEditAfter",
+    "kind": "rule",
+    "title": "Regra — captureEditAfter",
+    "content": "Logo que a rotina termina, ainda dentro do pedido: se esta leitura ficasse para o segundo plano, uma edição seguinte\nentraria no registro desta. Nunca lança e nunca passa do prazo.",
+    "source_path": "src/lib/property-edit-activity.server.ts",
+    "audience": [],
+    "content_hash": "aa4f9daf7ba06c15c162a704bd503e1c"
+  },
+  {
     "doc_key": "rule:captureScreenBefore",
     "kind": "rule",
     "title": "Regra — captureScreenBefore",
@@ -1795,6 +1804,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/media-upload.ts",
     "audience": [],
     "content_hash": "037d6da820ffc6ee8fc89e18b7e96043"
+  },
+  {
+    "doc_key": "rule:changedFieldNames",
+    "kind": "rule",
+    "title": "Regra — changedFieldNames",
+    "content": "Só os nomes dos campos diferentes entre as duas fotografias, sem repetição e na ordem do cadastro. `createdKey` é a\nlinha que a rotina devolveu: outra linha nova que tenha surgido no mesmo instante não é deste pedido.",
+    "source_path": "src/lib/property-edit-scope.ts",
+    "audience": [],
+    "content_hash": "c66f7964fd156797ee52a6c6b173415c"
   },
   {
     "doc_key": "rule:channelToken",
@@ -3285,10 +3303,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ensureChannelCohostSettings",
     "kind": "rule",
     "title": "Regra — ensureChannelCohostSettings",
-    "content": "Garante nos canais do Airbnb as duas opções da Channex que liberam o repasse do coanfitrião:\n`cohost_payout_calculations` (extrai e calcula as cotas no webhook) e `allow_payout_update`\n(aceita as atualizações de repasse enviadas depois pela plataforma). Ambas precisam estar `true`.\nMelhor esforço: nunca derruba a conexão nem a sincronização. Mantém as demais opções do canal.",
+    "content": "Garante nos canais do Airbnb as duas opções da Channex que liberam o repasse do coanfitrião:\n`cohost_payout_calculations` (extrai e calcula as cotas no webhook) e `allow_payout_update`\n(aceita as atualizações de repasse enviadas depois pela plataforma). Ambas precisam estar `true`.\nMelhor esforço: nunca derruba a conexão nem a sincronização. As demais opções vão junto porque o PUT troca o bloco\n`settings` INTEIRO (documentação do fornecedor, 27/12/2026); os acessos vão como vieram, mascarados.",
     "source_path": "src/lib/airbnb-accounts.server.ts",
     "audience": [],
-    "content_hash": "e7dbea442f045cd857b95764fa29c1ec"
+    "content_hash": "bf4eded2cda8a3570d428494ca1498d9"
   },
   {
     "doc_key": "rule:ensureJsonWord",
@@ -5217,6 +5235,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5b5da7c3d8941186dcff2c60748af76e"
   },
   {
+    "doc_key": "rule:livePlansWithPrimary",
+    "kind": "rule",
+    "title": "Regra — livePlansWithPrimary",
+    "content": "Anúncios ligados à conta AGORA (nunca da cópia de até 10 min). Os dois gêmeos vivem na mesma conta: sem o principal\nnela, a conta está errada ou velha, e nada pode ser criado nem alterado.",
+    "source_path": "src/lib/channex-twins.server.ts",
+    "audience": [],
+    "content_hash": "a7f95edbf5d509276a3f7454be6384ec"
+  },
+  {
     "doc_key": "rule:LlmRole",
     "kind": "rule",
     "title": "Regra — LlmRole",
@@ -7116,6 +7143,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7b894cf3043849af7809df9e34a4754c"
   },
   {
+    "doc_key": "rule:postViaChannexProxy",
+    "kind": "rule",
+    "title": "Regra — postViaChannexProxy",
+    "content": "Envio pelo proxy da Channex (`POST /channels/:id/action/api_proxy`, método temporário liberado pelo suporte\nem 27/11/2026): a mensagem sai pela conta do canal informado, sem acesso ao token.\n\nSEM REPETIR ÀS CEGAS (27/12/2026): recusa certa é tentada de novo pela MESMA conta (oscilação do proxy, caso Studio\n101, 29/11/2026). Sem resposta confiável, `trace` procura a mensagem na conversa: achou, está enviada; não achou, UMA\nnova tentativa, e só para quem tem licença para repetir. `refused` = pode seguir para a conta do anúncio (o hóspede\nnunca fica sem resposta, titular, 26/11/2026): ausente das duas vezes, com a conversa conferida de novo.",
+    "source_path": "src/lib/airbnb-direct-sender.server.ts",
+    "audience": [],
+    "content_hash": "eea102ecf4234fa1df545f91acba9ab2"
+  },
+  {
     "doc_key": "rule:predictionDayLabel",
     "kind": "rule",
     "title": "Regra — predictionDayLabel",
@@ -7155,10 +7191,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:PreferredSendOutcome",
     "kind": "rule",
     "title": "Regra — PreferredSendOutcome",
-    "content": "Resultado DETALHADO do envio pela conta escolhida (IA, 05/11/2026). Quem precisa saber POR QUE o\nenvio direto não aconteceu — para recusar o fallback pela Channex — usa este; `trySendAsPreferredSender`\ncontinua com o contrato antigo (id ou null) para o fluxo humano existente.\n\n - `sent`: enviado pela conta preferida (id da mensagem no Airbnb);\n - `no_preference`: sem preferência gravada para o anúncio ⇒ a Channex envia pelo canal da thread;\n - `preferred_is_mapped`: a preferida É o canal mapeado da thread ⇒ a Channex envia (mesma conta);\n - `failed`: havia preferência e o envio direto por ela NÃO aconteceu (token, anúncio divergente, recusa,\n rede). O fluxo humano cai na Channex; a IA NÃO (recusa o fallback silencioso).",
+    "content": "Resultado DETALHADO do envio pela conta escolhida (IA, 05/11/2026). Quem precisa saber POR QUE o\nenvio direto não aconteceu — para recusar o fallback pela Channex — usa este.\n\n - `sent`: enviado pela conta preferida (id da mensagem no Airbnb);\n - `no_preference`: sem preferência gravada para o anúncio ⇒ a Channex envia pelo canal da thread;\n - `preferred_is_mapped`: a preferida É o canal mapeado da thread ⇒ a Channex envia (mesma conta);\n - `failed`: havia preferência e o envio direto por ela NÃO aconteceu (token, anúncio divergente, recusa,\n rede). O fluxo humano cai na Channex; a IA NÃO (recusa o fallback silencioso);\n - `unconfirmed` (27/12/2026): a mensagem PODE ter chegado ao hóspede. Ninguém repete nem usa a Channex;\n - `superseded`: a conversa mudou antes de uma nova tentativa. Nada mais sai.",
     "source_path": "src/lib/airbnb-direct-sender.server.ts",
     "audience": [],
-    "content_hash": "9b4348503b29bbcb57f1d1b0e9f803b3"
+    "content_hash": "a5b3bef613c27e697529c76d87bfeb31"
   },
   {
     "doc_key": "rule:PREFIXO",
@@ -7494,6 +7530,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ad59968fddb73dcdb7e46d0ca92e38c1"
   },
   {
+    "doc_key": "rule:PUBLISH_PENDING",
+    "kind": "rule",
+    "title": "Regra — PUBLISH_PENDING",
+    "content": "Marca gravada ANTES de recriar o vínculo: só quem foi religado aqui precisa ser publicado. Sem ela, retomar um par\nque já estava na unidade certa publicaria no Airbnb um anúncio que o anfitrião deixou oculto.",
+    "source_path": "src/lib/channex-twins.server.ts",
+    "audience": [],
+    "content_hash": "cd3daf748ae283abfcbda1bc19e49919"
+  },
+  {
     "doc_key": "rule:PULSE_TIMEOUT_MS",
     "kind": "rule",
     "title": "Regra — PULSE_TIMEOUT_MS",
@@ -7528,6 +7573,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/PushNotificationBanner.tsx",
     "audience": [],
     "content_hash": "1703644ed9d6de8b36b6deb3e44a8a49"
+  },
+  {
+    "doc_key": "rule:pushOrRestore",
+    "kind": "rule",
+    "title": "Regra — pushOrRestore",
+    "content": "Envia o que mudou e, se o Airbnb recusar, devolve o sistema ao valor do Airbnb. Nunca lança: erro no meio do envio\nvolta como falha, para quem editou ser avisado (antes, só ia para o console e a tela dizia \"salvo\").",
+    "source_path": "src/lib/listing-writeback.server.ts",
+    "audience": [],
+    "content_hash": "f896e5858c59eaef077b6b8e4a641f6b"
   },
   {
     "doc_key": "rule:pushToProvider",
@@ -7951,6 +8005,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/regional-suggest.server.ts",
     "audience": [],
     "content_hash": "251c30337b63db0084c9a11f6bfba891"
+  },
+  {
+    "doc_key": "rule:recordReplyNotSent",
+    "kind": "rule",
+    "title": "Regra — recordReplyNotSent",
+    "content": "M8 (27/12/2026): a IA escreveu e a resposta não saiu. Um registro por turno, com o motivo e a versão, sem texto.\nTurno sem resposta escrita (silêncio, encaminhamento puro) não é registrado: o desfecho dele já está no turno.\nVale o que se sabia na hora: `unconfirmed` pode ser confirmada depois pelo aviso da plataforma. Nunca lança.",
+    "source_path": "src/lib/guest-turn-records.server.ts",
+    "audience": [],
+    "content_hash": "fbe4e55b28356ef6fea688317167c01e"
   },
   {
     "doc_key": "rule:records",
@@ -8970,6 +9033,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "543ded385437f4b9a4a1292018bcbae9"
   },
   {
+    "doc_key": "rule:sanitizeActivitySummary",
+    "kind": "rule",
+    "title": "Regra — sanitizeActivitySummary",
+    "content": "O resumo é escrito pelo próprio sistema, mas pode citar um texto digitado (título de pendência, descrição).\nPor segurança, sequências que parecem senha/código depois de palavras de acesso viram `[RESTRITO]`, e o texto\né cortado em 300 caracteres. O nome depois da palavra (\"código da porta\") é lido inteiro, para não ser cortado no meio.",
+    "source_path": "src/lib/activity-log.ts",
+    "audience": [],
+    "content_hash": "1db4333854a868ed2704ac1c0ab6674e"
+  },
+  {
     "doc_key": "rule:sanitizeCover",
     "kind": "rule",
     "title": "Regra — sanitizeCover",
@@ -9247,6 +9319,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-messages.server.ts",
     "audience": [],
     "content_hash": "931e976533ed9fc39589d2fc2525fab0"
+  },
+  {
+    "doc_key": "rule:sendChannexThreadMessage",
+    "kind": "rule",
+    "title": "Regra — sendChannexThreadMessage",
+    "content": "`onDoubt` roda uma vez, quando o envio fica sem resposta confiável e ANTES de a conversa ser conferida. Sem conseguir\nconfirmar, lança `DeliveryUnconfirmedError` e nada sai por outro caminho. `resend` só no turno da IA: sem ele, em\ndúvida o envio para (mensagem escrita por pessoa nunca é repetida sozinha).",
+    "source_path": "src/lib/channex-messages.server.ts",
+    "audience": [],
+    "content_hash": "6e73bc617e098d068192ea5fcf193bae"
   },
   {
     "doc_key": "rule:sendConversationMessage",
@@ -10629,10 +10710,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/activity-catalog.ts:0",
     "kind": "rule",
     "title": "Regra em activity-catalog.ts",
-    "content": "CATÁLOGO DE ATIVIDADES DAS TELAS (Fase 51, 18/12/2026).\n\nCada linha diz como uma rotina de tela (nome do `createServerFn`) vira UMA linha de `account_user_activities`:\nárea, tipo de evento, slug da ação, a frase em português simples e, quando houver, o registro de onde vem o\nimóvel (consulta só leitura por id). O registro acontece DEPOIS que a rotina deu certo, fora do caminho da\nresposta (`activity-log.server.ts`): falha aqui nunca quebra limpeza, check-in, atendimento ou qualquer fluxo.\n\nRegra D9: as frases dizem o FATO (\"Atualizou o código da fechadura\"), nunca o valor. Campos de acesso e\ndados bancários não entram no `diff` (o sanitizador ainda troca qualquer chave sensível por `[RESTRITO]`).\n\nPuro: o servidor faz as leituras declaradas em `lookup`/`before` e chama `describe`.",
+    "content": "CATÁLOGO DE ATIVIDADES DAS TELAS (Fase 51, 18/12/2026).\n\nCada linha diz como uma rotina de tela (nome do `createServerFn`) vira UMA linha de `account_user_activities`:\nárea, tipo de evento, slug da ação, a frase em português simples e, quando houver, o registro de onde vem o\nimóvel (consulta só leitura por id). O registro acontece DEPOIS que a rotina deu certo, fora do caminho da\nresposta (`activity-log.server.ts`): falha aqui nunca quebra limpeza, check-in, atendimento ou qualquer fluxo.\n\nRegra D9: as frases dizem o FATO (\"Atualizou o código da fechadura\"), nunca o valor. Campos de acesso e\ndados bancários não entram no `diff` (o sanitizador ainda troca qualquer chave sensível por `[RESTRITO]`).\nEdição do imóvel, do Dossiê e das credenciais (M7.5.75): o `diff` leva só os NOMES do que mudou, comparando o antes\ncom o depois (`property-edit-scope.ts`); nenhum valor entra.\n\nPuro: o servidor faz as leituras declaradas em `lookup`/`before` e chama `describe`.",
     "source_path": "src/lib/activity-catalog.ts",
     "audience": [],
-    "content_hash": "b97fdd92439d2c3be6bb84fc1d89d196"
+    "content_hash": "2b88e562c51ba1e690363dee078183f6"
   },
   {
     "doc_key": "rule:src/lib/activity-log.server.ts:0",
@@ -10914,6 +10995,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0314a47bf13d5d16fe3a873098f9c788"
   },
   {
+    "doc_key": "rule:src/lib/airbnb-delivery-check.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em airbnb-delivery-check.server.ts",
+    "content": "A MENSAGEM CHEGOU? (27/12/2026). Envio sem resposta confiável (rede, 5xx, resposta sem o id) pode ter chegado ao\nhóspede. Antes de repetir, procura o aviso que a plataforma manda de toda mensagem da conversa, já guardado por nós\n(`webhook:message`), sem nenhuma chamada nova. Medido em 69 respostas da IA (3 dias): metade dos avisos chega em até\n2 s, 95% em até 16 s e o mais lento levou 72 s.\n\nSó o turno da IA repete (`Resend`), depois de 45 s sem achar a mensagem. RISCO QUE SOBRA: mensagem entregue cujo aviso\ndemore mais que isso ainda pode sair de novo. Quem escreve é uma pessoa: nunca repete sozinha.",
+    "source_path": "src/lib/airbnb-delivery-check.server.ts",
+    "audience": [],
+    "content_hash": "26552188acf188e4ab05325097e71b0f"
+  },
+  {
     "doc_key": "rule:src/lib/airbnb-direct-sender.server.ts:0",
     "kind": "rule",
     "title": "Regra em airbnb-direct-sender.server.ts",
@@ -11031,7 +11121,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "28ba8945e3d5e51d0ebac3fe3ff8b0f2"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:23140",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:23316",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "ESFORÇO NA MEDIDA DA PERGUNTA (20/09/2026).\n\nAqui estava fixo `isAction: true`, o que forçava o topo do raciocínio em\nTODA mensagem do painel — inclusive \"como faço para anexar um vídeo?\",\nque levou 90 segundos. Agora quem decide é o que a mensagem escreve: pedido\nde ação, dinheiro, hóspede ou julgamento continuam no máximo; pergunta\ninformativa roda em \"alto\", que responde igual e chega bem antes.",
@@ -11040,7 +11130,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4c14a0e1909f95f0f2737cbd08d9a670"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:28027",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:28203",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "M7.2 · 7.2.2 + 7.2.4 (parecer do GPT, 15/12/2026): a 1ª chamada no esforço da pergunta, as leituras em\nmedium, síntese final no esforço original só na pergunta de categoria máxima que usou ferramentas; ação\nfica no esforço original. Prazo de 90 s por chamada dentro do orçamento de 150 s do turno; sem tempo, a\nresposta é parcial e honesta (nunca encaminhamento humano).",
@@ -11049,7 +11139,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2a506ac18ca72e0d466b10e2cb2d25f3"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:8006",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:8182",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "PERGUNTA GRAVADA NA CHEGADA (14/12/2026, caso \"minimizei o app e ela esqueceu a pergunta\").\n\nAntes a pergunta só era gravada no fim (`finishTurn`), junto com a resposta: se a conexão caísse no meio,\na pergunta sumia. Agora ela entra no histórico ANTES de qualquer chamada a modelo ou busca vetorial; o fim do\nturno grava só a resposta. Se a gravação falhar, o turno segue e o fim grava o par como antes (nunca duplica).",
@@ -11058,7 +11148,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "77d4cf2c30ea6b524606f4296ffd1194"
   },
   {
-    "doc_key": "rule:src/lib/assistant-run.server.ts:8911",
+    "doc_key": "rule:src/lib/assistant-run.server.ts:9087",
     "kind": "rule",
     "title": "Regra em assistant-run.server.ts",
     "content": "RETOMADA DE TURNO INTERROMPIDO (14/12/2026). A pergunta já está gravada: não grava de novo. Confere que ela\né DESTA pessoa e DESTA conversa (o RLS também filtra), responde ao texto GRAVADO (não ao que a tela mandou) e,\nse a resposta já existe (o turno anterior terminou depois que a tela desistiu de esperar), devolve a mesma\nresposta em vez de rodar e cobrar o turno outra vez.",
@@ -11346,13 +11436,22 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f611803f429ef42a5169956aece3a084"
   },
   {
-    "doc_key": "rule:src/lib/assistant/turn-trace.ts:4131",
+    "doc_key": "rule:src/lib/assistant/turn-trace.ts:4326",
     "kind": "rule",
     "title": "Regra em turn-trace.ts",
     "content": "Tokens que o provedor informou, nunca estimados. `complete: false` = alguma chamada não informou (falhou no\nmeio, por exemplo): a soma é um piso, e o rastro guarda quantas chamadas ficaram sem dado.",
     "source_path": "src/lib/assistant/turn-trace.ts",
     "audience": [],
     "content_hash": "ca0e48b41851896d3526a94be4ad147d"
+  },
+  {
+    "doc_key": "rule:src/lib/assistant/version-mark.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em version-mark.server.ts",
+    "content": "M8 (27/12/2026): VERSÃO da IA do painel em cada resposta, com a mesma lógica da IA do hóspede\n(`guest-ai/turn/version-mark.ts`). Vai dentro do rastro que a resposta já guarda (`meta.turn.version`), com o que o\ncódigo significa. Entram o texto fixo do roteiro, as ferramentas, o modelo principal e as chaves em vigor. O que\ndepende da pessoa ou da pergunta não entra: a versão é a mesma para todos.",
+    "source_path": "src/lib/assistant/version-mark.server.ts",
+    "audience": [],
+    "content_hash": "4291bbede196981859e9bd26193196ca"
   },
   {
     "doc_key": "rule:src/lib/atendimento-ai.server.ts:0",
@@ -11643,6 +11742,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "df196a2e474d9ac5b56bbd2fb57c15ac"
   },
   {
+    "doc_key": "rule:src/lib/channex-messages-app.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em channex-messages-app.server.ts",
+    "content": "Ciclo de vida do app \"Channex Messages & Reviews\" por propriedade Channex.\nA chave da IA no painel é a única fonte: ligada = app instalado/ativo\n(Channex passa a entregar mensagens), desligada = app desativado na Channex.\nGêmeos têm propriedade Channex própria, então recebem o mesmo tratamento.",
+    "source_path": "src/lib/channex-messages-app.server.ts",
+    "audience": [],
+    "content_hash": "a2e470fa794eb1f44316ee90aea5addc"
+  },
+  {
     "doc_key": "rule:src/lib/channex-messages.server.ts:0",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
@@ -11652,7 +11760,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a87168c9bfb7e2830fcdd367537e0ee9"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:20179",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:22596",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "IA: remetente estrito (sem fallback silencioso de conta). Ausente = fluxo humano inalterado.\n `{ unresolved }`: a política não resolveu a conta ⇒ nada é enviado, falha registrada e equipe avisada.",
@@ -11661,7 +11769,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "015ac335c5a65d46974274f74f998d2e"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:35820",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:40586",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "TURNO EM REQUISIÇÃO PRÓPRIA (17/11/2026, decisão do titular: mais tempo, raciocínio sem limite). O webhook é\nencerrado pela plataforma em ~30 s; o turno passa a rodar em `/api/public/ia/turno`, disparado pelo banco\n(`dispatch_guest_ai_turn`, pg_net com espera de 150 s), com os prazos de `LONG_TURN`. Se o disparo falhar, roda\naqui mesmo com os prazos curtos de antes (nunca perder a resposta). `GUEST_AI_TURN_DISPATCH=off` desliga.",
@@ -14235,7 +14343,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c473755d248920dcec9888aba2b529fd"
   },
   {
-    "doc_key": "rule:src/lib/guide-turn.server.ts:12373",
+    "doc_key": "rule:src/lib/guide-turn.server.ts:12688",
     "kind": "rule",
     "title": "Regra em guide-turn.server.ts",
     "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",
@@ -14926,6 +15034,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/property-edit-access.server.ts",
     "audience": [],
     "content_hash": "38c44b21cbfd73038977755d19132b28"
+  },
+  {
+    "doc_key": "rule:src/lib/property-edit-activity.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-edit-activity.server.ts",
+    "content": "M7.5.75 · REGISTRO DAS EDIÇÕES DO CADASTRO NA CONTA DO TITULAR (27/12/2026).\n\nFotografa só o que o pedido envolve ANTES e logo DEPOIS da rotina (as duas leituras com prazo) e grava, em segundo plano, pelo gravador central (`activity-log.server.ts`), uma\nlinha por imóvel alterado: quem, quando e os NOMES dos campos que ficaram diferentes. Vale para a edição do imóvel\n(também em massa), o Dossiê e as credenciais rápidas, pela tela ou pela API, para titular e membro.\n\n - Nada mudou ⇒ nenhuma linha. Mudou só uma parte dos imóveis ⇒ só eles aparecem.\n - A rotina falhou no meio, mas algo foi gravado ⇒ a linha sai, marcada como salva em parte.\n - Sem uma das fotografias (banco lento) ⇒ cada imóvel do pedido ganha uma linha que não afirma mudança nem cita campo.\n - O registro nunca impede a edição. Se ele falhar, um evento de erro fica na trilha do sistema.",
+    "source_path": "src/lib/property-edit-activity.server.ts",
+    "audience": [],
+    "content_hash": "2b04d9e244070c54bc3dce5b020d81f9"
+  },
+  {
+    "doc_key": "rule:src/lib/property-edit-scope.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-edit-scope.ts",
+    "content": "M7.5.75 · QUAIS CAMPOS DO CADASTRO MUDARAM DE VERDADE (27/12/2026).\n\nPeças PURAS do registro das edições do imóvel, do Dossiê e das credenciais rápidas:\n - `propertyEditScope`: o que AQUELE pedido pode mudar (colunas do imóvel, listas, linhas do Dossiê, campos do anúncio),\n e nada além, para não atribuir a uma pessoa o que outra mudou no mesmo instante;\n - `changedFieldNames`: compara a fotografia de antes com a de depois e devolve só os NOMES do que ficou diferente.\n\nO valor de um campo nunca sai daqui: a fotografia vive só na memória da chamada e o registro recebe apenas os nomes.",
+    "source_path": "src/lib/property-edit-scope.ts",
+    "audience": [],
+    "content_hash": "073b604f85b88ca4532a5642173069bd"
   },
   {
     "doc_key": "rule:src/lib/property-geo.server.ts:0",
@@ -16062,15 +16188,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "853ffbf2929021b66a90265fc8e03b24"
   },
   {
-    "doc_key": "rule:trySendAsPreferredSender",
-    "kind": "rule",
-    "title": "Regra — trySendAsPreferredSender",
-    "content": "Tenta enviar pela conta escolhida. Retorna o id da mensagem no Airbnb, ou\nnull quando o envio direto não se aplica/falha (o chamador usa a Channex).",
-    "source_path": "src/lib/airbnb-direct-sender.server.ts",
-    "audience": [],
-    "content_hash": "0c9ea6e70993306d9db1653c1af4243f"
-  },
-  {
     "doc_key": "rule:TURN_AUTO_CALL_MAX_MS",
     "kind": "rule",
     "title": "Regra — TURN_AUTO_CALL_MAX_MS",
@@ -16105,6 +16222,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/generator.server.ts",
     "audience": [],
     "content_hash": "ecafc01330f133a574d18a753fef87ce"
+  },
+  {
+    "doc_key": "rule:TURN_LANES_KEY",
+    "kind": "rule",
+    "title": "Regra — TURN_LANES_KEY",
+    "content": "DISPARO DO TURNO EM REQUISIÇÃO PRÓPRIA (M7.5.69, 27/12/2026). Um só lugar para o Airbnb e para as retomadas.\n\n`GUEST_AI_TURN_LANES=on` (só o titular cria; ausente = desligada) usa as raias: até 3 turnos ao mesmo tempo, mais 1 pelo\ndisparo de sempre, nunca dois da mesma conversa (`supabase/propostas/004_raias_de_atendimento.sql`). Sem a chave, sem\no SQL aplicado ou com erro, vale `dispatch_guest_ai_turn` (pg_net), que atende um lote por vez.",
+    "source_path": "src/lib/turn-dispatch.server.ts",
+    "audience": [],
+    "content_hash": "c75af31fd0b7ee61f81190dc8e31748c"
   },
   {
     "doc_key": "rule:TURN_MAX_COST_USD",
@@ -16681,6 +16807,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant/property-owners.ts",
     "audience": [],
     "content_hash": "ab582916a8ea2c0326253a16b6c9087b"
+  },
+  {
+    "doc_key": "rule:Write",
+    "kind": "rule",
+    "title": "Regra — Write",
+    "content": "REGISTRO DE TODA GRAVAÇÃO NA PLATAFORMA (27/12/2026, A10). `channexRequest` já registrava calendário e regras; vínculo,\npublicação, conta, chaves e mensagens saíam por clientes próprios, sem rastro. Mesma tabela (`channex_api_logs`), uma\nlinha por gravação; leituras ficam fora. O texto ao hóspede, arquivos e as configurações da conta (que trazem acessos)\nnunca são guardados. Da recusa, o que fica depende da OPERAÇÃO, não da forma do erro: envio ao hóspede guarda só código\ne status (a plataforma pode repetir a mensagem no erro); anúncio, calendário, taxas e vínculo guardam o texto do erro,\ncurto e sem acessos. Falha do registro nunca atrapalha a gravação.",
+    "source_path": "src/lib/channex-call-log.server.ts",
+    "audience": [],
+    "content_hash": "1152105628420c4df57993c4f4b19470"
   },
   {
     "doc_key": "rule:writeAuditLog",

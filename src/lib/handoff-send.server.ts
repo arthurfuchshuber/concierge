@@ -135,6 +135,10 @@ export async function sendHumanMessageToConversation(
       senderUserId: userId,
       strictSender: opts.strictSender,
     });
+    if (r.failure === "unconfirmed") {
+      // Pode ter chegado: a pausa fica, como em toda dúvida.
+      throw new Error("O Airbnb não confirmou o envio. Confira a conversa no Airbnb antes de enviar de novo.");
+    }
     if (!r.ok) {
       await undoPause(); // o canal recusou: nada chegou ao hóspede
       if (r.failure === "preferred_sender_failed" || r.failure === "sender_mismatch" || r.failure === "sender_unresolved") {

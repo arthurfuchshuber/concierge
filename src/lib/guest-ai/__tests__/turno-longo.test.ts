@@ -35,7 +35,7 @@ describe("turno longo", () => {
   it("o webhook e a varredura disparam o turno; a rota roda o mesmo turno com prazo longo", () => {
     const msgs = readFileSync("src/lib/channex-messages.server.ts", "utf8");
     expect(msgs).toMatch(/await dispatchAirbnbAiTurn\(admin, \{/);
-    expect(msgs).toMatch(/rpc\("dispatch_guest_ai_turn"/);
+    expect(msgs).toMatch(/requestTurnDispatch\(admin, /);
     expect(readFileSync("src/lib/post-pause-sweep.server.ts", "utf8")).toMatch(/dispatchAirbnbAiTurn\(d, t\)/);
     const route = readFileSync("src/routes/api/public/ia.turno.ts", "utf8");
     expect(route).toMatch(/runAirbnbAiTurn\(supabaseAdmin, turn, \{ longTurn: true \}\)/);
