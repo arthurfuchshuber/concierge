@@ -5,6 +5,8 @@ type Row = Record<string, unknown>;
 const h = vi.hoisted(() => ({
   tables: {} as Record<string, Record<string, unknown>[]>,
   fail: new Set<string>(),
+  /** Mudança feita por outra pessoa logo depois de o acesso ser retirado. */
+  afterRevoke: null as null | (() => void),
   notices: [] as unknown[],
   audits: [] as unknown[],
   db: {} as Record<string, unknown>,
@@ -23,9 +25,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: h.db })
 vi.mock("@/lib/access-notice.server", () => ({ sendAccessRemovedNotice: async (n: unknown) => void h.notices.push(n) }));
 vi.mock("@/lib/audit-log.server", () => ({ writeAuditLog: async (_t: string, r: unknown) => (h.audits.push(r), true) }));
 
-import { ACCESS_REMOVAL_FAILED, cancellationCutoff, promoteDueProviderCancellations } from "@/lib/provider-cancellation.server";
+import { ACCESS_NOT_RESTORED, ACCESS_REMOVAL_FAILED, CANCELLATION_NOT_SAVED, cancellationCutoff, promoteDueProviderCancellations } from "@/lib/provider-cancellation.server";
 import { runResolveScheduledCancellation, runSetStakeholderStatus } from "@/lib/stakeholders.functions";
 
+let clock = 0;
 Object.assign(h.db, {
   auth: { admin: { getUserById: async (id: string) => ({ data: { user: { email: `${id}@exemplo.test` } }, error: null }) } },
   from(table: string) {
@@ -37,8 +40,10 @@ Object.assign(h.db, {
       const all = (h.tables[table] ??= []);
       if (insert) return (all.push(insert), { data: null, error: null });
       const rows = all.filter((r) => filters.every((f) => f(r)));
-      if (patch) rows.forEach((r) => Object.assign(r, patch));
-      return { data: rows.map((r) => ({ ...r })), error: null };
+      if (patch) rows.forEach((r) => Object.assign(r, patch, { updated_at: `v${++clock}` }));
+      const out = { data: rows.map((r) => ({ ...r })), error: null };
+      if (table === "account_members" && patch?.status === "revoked" && rows.length) h.afterRevoke?.();
+      return out;
     };
     const c: Record<string, unknown> = {
       select: () => c,
@@ -69,6 +74,7 @@ const ficha = (id = "p1") => h.tables.service_providers!.find((p) => p.id === id
 
 beforeEach(() => {
   h.fail.clear();
+  h.afterRevoke = null;
   h.notices.length = 0;
   h.audits.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -156,6 +162,80 @@ describe("cancelar um prestador retira o acesso dele", () => {
     h.fail.clear();
     await setStatus("canceled");
     expect([ficha().status, member("prest").status]).toEqual(["canceled", "revoked"]);
+  });
+});
+
+describe("ficha mudada por outra pessoa enquanto o cancelamento roda", () => {
+  const confirmar = () => runResolveScheduledCancellation({ kind: "provider", id: "p1", outcome: "canceled" }, ctx());
+  const reativar = () => void (ficha().status = "active");
+  const semRastro = () => {
+    expect(h.audits).toEqual([]);
+    expect(h.notices).toEqual([]);
+  };
+  beforeEach(() => void Object.assign(ficha(), { status: "canceling" }));
+
+  it("confirmação da janela: reativada no meio, o acesso volta e nada é anunciado", async () => {
+    h.afterRevoke = reativar;
+    await expect(confirmar()).rejects.toThrow(CANCELLATION_NOT_SAVED);
+    expect([ficha().status, member("prest").status]).toEqual(["active", "active"]);
+    expect(h.tables.stakeholder_events).toEqual([]);
+    semRastro();
+  });
+
+  it("rotina diária: reativada no meio, o acesso volta e nada é anunciado", async () => {
+    h.afterRevoke = reativar;
+    expect(await promoteDueProviderCancellations()).toEqual({ canceled: 0, failed: 1 });
+    expect([ficha().status, member("prest").status]).toEqual(["active", "active"]);
+    semRastro();
+  });
+
+  it("cancelamento na hora: remarcada no meio, vale o que a outra pessoa gravou", async () => {
+    ficha().status = "active";
+    h.afterRevoke = () => void (ficha().status = "paused");
+    await expect(setStatus("canceled")).rejects.toThrow(CANCELLATION_NOT_SAVED);
+    expect([ficha().status, member("prest").status]).toEqual(["paused", "active"]);
+    semRastro();
+  });
+
+  it("já reativada antes de começar: não toca no acesso", async () => {
+    reativar();
+    await expect(confirmar()).rejects.toThrow(CANCELLATION_NOT_SAVED);
+    expect(member("prest").status).toBe("active");
+  });
+
+  it("gravação da ficha recusada: o acesso volta; repetir conclui", async () => {
+    h.fail.add("service_providers:update");
+    await expect(confirmar()).rejects.toThrow(CANCELLATION_NOT_SAVED);
+    expect([ficha().status, member("prest").status]).toEqual(["canceling", "active"]);
+    h.fail.clear();
+    await confirmar();
+    expect([ficha().status, member("prest").status]).toEqual(["canceled", "revoked"]);
+  });
+
+  it("outra pessoa cancelou junto: o acesso continua retirado", async () => {
+    h.afterRevoke = () => void (ficha().status = "canceled");
+    await confirmar();
+    expect([ficha().status, member("prest").status]).toEqual(["canceled", "revoked"]);
+    expect(h.audits).toHaveLength(1);
+  });
+
+  it("não conseguiu devolver: avisa a pessoa e deixa no histórico da ficha", async () => {
+    h.afterRevoke = () => {
+      reativar();
+      h.fail.add("account_members:update");
+    };
+    await expect(confirmar()).rejects.toThrow(ACCESS_NOT_RESTORED);
+    expect(h.tables.stakeholder_events!.map((e) => (e.metadata as Row).source)).toEqual(["access_not_restored"]);
+    semRastro();
+  });
+
+  it("a equipe mexeu no acesso no meio: vale o que ela fez", async () => {
+    h.afterRevoke = () => {
+      reativar();
+      member("prest").updated_at = "outra-pessoa";
+    };
+    await expect(confirmar()).rejects.toThrow(CANCELLATION_NOT_SAVED);
+    expect(member("prest")).toMatchObject({ status: "revoked", updated_at: "outra-pessoa" });
   });
 });
 

@@ -470,16 +470,19 @@ export async function runSaveStakeholder(data: z.infer<typeof SaveInput>, contex
         .eq("account_owner_id", accountId)
         .maybeSingle();
 
+      const save = () => supabase.from(TABLE[kind]).update(payload as never).eq("id", id).eq("account_owner_id", accountId);
       if (kind === "provider" && payload.status === "canceled") {
-        const { removeCanceledProviderAccess } = await import("@/lib/provider-cancellation.server");
-        await removeCanceledProviderAccess({ accountId, providerId: id, actorId: userId });
+        const { cancelProviderWithAccess } = await import("@/lib/provider-cancellation.server");
+        await cancelProviderWithAccess({
+          accountId,
+          providerId: id,
+          actorId: userId,
+          write: (status) => save().eq("status", status).select("id"),
+        });
+      } else {
+        const { error } = await save();
+        if (error) throw new Error(error.message);
       }
-      const { error } = await supabase
-        .from(TABLE[kind])
-        .update(payload as never)
-        .eq("id", id)
-        .eq("account_owner_id", accountId);
-      if (error) throw new Error(error.message);
       const changes = diffPayload((before ?? {}) as Record<string, unknown>, payload);
       await supabase.from("stakeholder_events").insert({
         account_owner_id: accountId,
@@ -1260,16 +1263,19 @@ export const runSetStakeholderStatus = createServerOnlyFn(async (data: ReturnTyp
       if (prev === "canceled" || prev === "canceling") patch.contract_end = null;
     }
 
+    const save = () => supabase.from(TABLE[data.kind]).update(patch as never).eq("id", data.id).eq("account_owner_id", accountId);
     if (data.kind === "provider" && stored === "canceled") {
-      const { removeCanceledProviderAccess } = await import("@/lib/provider-cancellation.server");
-      await removeCanceledProviderAccess({ accountId, providerId: data.id, actorId: userId });
+      const { cancelProviderWithAccess } = await import("@/lib/provider-cancellation.server");
+      await cancelProviderWithAccess({
+        accountId,
+        providerId: data.id,
+        actorId: userId,
+        write: (status) => save().eq("status", status).select("id"),
+      });
+    } else {
+      const { error } = await save();
+      if (error) throw new Error(error.message);
     }
-    const { error } = await supabase
-      .from(TABLE[data.kind])
-      .update(patch as never)
-      .eq("id", data.id)
-      .eq("account_owner_id", accountId);
-    if (error) throw new Error(error.message);
 
     const prefix = future ? "a partir de" : "em";
     await supabase.from("stakeholder_events").insert({
@@ -1385,17 +1391,20 @@ export const runResolveScheduledCancellation = createServerOnlyFn(async (data: R
     const patch: Record<string, unknown> = { status: data.outcome, status_changed_at: nowIso };
     if (data.outcome === "active") patch.contract_end = null;
 
+    const save = () => supabase.from(TABLE[data.kind]).update(patch as never).eq("id", data.id).eq("account_owner_id", accountId);
     if (data.kind === "provider" && data.outcome === "canceled") {
-      const { removeCanceledProviderAccess } = await import("@/lib/provider-cancellation.server");
-      await removeCanceledProviderAccess({ accountId, providerId: data.id, actorId: userId });
+      const { cancelProviderWithAccess } = await import("@/lib/provider-cancellation.server");
+      await cancelProviderWithAccess({
+        accountId,
+        providerId: data.id,
+        actorId: userId,
+        expected: "canceling",
+        write: (status) => save().eq("status", status).select("id"),
+      });
+    } else {
+      const { error } = await save().eq("status", "canceling");
+      if (error) throw new Error(error.message);
     }
-    const { error } = await supabase
-      .from(TABLE[data.kind])
-      .update(patch as never)
-      .eq("id", data.id)
-      .eq("account_owner_id", accountId)
-      .eq("status", "canceling");
-    if (error) throw new Error(error.message);
 
     await supabase.from("stakeholder_events").insert({
       account_owner_id: accountId,
