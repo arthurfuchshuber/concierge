@@ -836,6 +836,17 @@ Testes: `__tests__/m7539-entrada-qualquer-assunto.test.ts`.
 - O motivo do não avanço é gravado no fim, por ela. Gravar antes ocuparia a chave mensagem + ação e impediria a baixa.
 - Se o modelo reconhece melhor a entrada nessa segunda leitura é algo que só se mede em produção.
 
+## Entrada reconhecida com a estadia anterior aberta (M7.5.72, 26/12/2026)
+Testes: `src/lib/__tests__/m7572-entrada-em-espera.test.ts`; mutantes em `tools/m7572-mutantes.mjs`.
+- O painel recusa a entrada enquanto a saída ou a limpeza da estadia anterior estiver aberta (`PreviousStayOpenError`). Antes, a entrada reconhecida se perdia. Agora o card continua pendente, em espera, e a baixa sai quando a limpeza termina ou é marcada como "não será realizada". Só `applyOpsAction` com `holdEntry` (executor da IA do hóspede) cria essa espera.
+- A espera mora na nota do card (`host-milestone/standby-note.ts`), com a hora do reconhecimento no fuso do imóvel; essa hora vira o horário do check-in. Reconhecimento, baixa e desistência ficam em `ai_system_events` (`guest_ai.entry_hold`, `_released`, `_undone`).
+- Na auditoria das ações, a recusa que virou espera sai como `entry_waiting_previous_stay`; `panel_refused` fica para as outras.
+- Toda escrita é condicional ao card pendente e à nota lida. Na liberação valem de novo reserva, imóvel, datas e card; se não valem, a espera da IA sai sem check-in.
+- A espera do anfitrião é intocável: a IA não a troca, não a desfaz e não lê a entrada enquanto ela existe.
+- Com a espera da IA, a conversa segue sendo lida. Só `reader_abstain_access_unresolved` a desfaz; prazo, erro e falta de sinal nunca.
+- A cada 5 minutos, a rotina do auto-checkout tenta liberar as esperas da IA (`sweepAiEntryHolds`): a trava também cai quando a data de saída anterior passa sem limpeza concluída.
+- Limite conhecido: hóspede que desiste sem cancelar a reserva pode ser baixado ao fim da limpeza.
+
 ## M8 · versão da IA em cada turno (26/12/2026)
 - O rastro da geração (`blocked_detail`) começa por `versao:<código>, geracao:<build>` (`turn/version-mark.ts`). O código resume o texto real do roteiro (todos os canais e fases), o contrato (formato e ferramentas), o modelo e o estado das chaves que mudam comportamento. A geração do sistema fica fora do código: publicação sem mudança na IA mantém a versão.
 - O significado do código fica em `ai_system_events` (`guest_ai.version`), gravado por `src/lib/guest-ai-version.server.ts` uma vez por código e geração, sem leitura extra e em melhor esforço. Só estados de chave ("on", "off", "definida"...), nunca o valor.
@@ -981,9 +992,19 @@ Teste: `src/lib/__tests__/m7569-tempo-na-fila.test.ts`.
 - O núcleo de seis princípios vive só em `src/lib/ai-principles.ts` e é lido pelas duas IAs; nunca copiar.
 - REGRA PERMANENTE: Ensinamento novo entra primeiro como princípio. O que só couber num caso precisa de justificativa escrita no PR, e o caso vira cenário de teste.
 
+## Conferência de segredo por fato (M7.5.61, etapa 1, 26/12/2026)
+Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
+- `fetchRegisteredValueGuard` (`data/credentials.server.ts`) é o guard do turno: conversa, dossiê e resposta. O que decide é o valor estar cadastrado, nunca a frase. Nenhum valor sai do módulo; só ele importa `registered-value-scrub.ts`.
+- Número que faz parte de um fato maior (data, dinheiro, telefone, endereço, unidade) fica, e só ele: a decisão é por ocorrência.
+- `secret-scrub.ts` continua como segunda camada, sem palavra nova. D9 e janela de 24 h não mudam.
+- Leitura indisponível: o turno segue com a segunda camada e registra `registered_value_guard_unavailable`, sem conteúdo.
+
 ## A regra vem antes da equipe (M7.5.71, 26/12/2026)
 
 - Entrada antecipada: ao hóspede, sempre a regra do Pilar 4.1 (se surgir a possibilidade, avisamos no chat). O cartão com botões segue para a equipe sem ser anunciado, e o toque é o que cumpre o aviso. Sem toque, `runDecisionFollowUps` lembra a equipe e nunca escreve ao hóspede (`noReturn`).
 - Caso real: "entrar antes das 15 horas" citava o próprio horário oficial, `stayTimeFact` lia como pedido dentro do oficial, o cartão não abria e a conversa caía em "Humano". Com a pergunta montada pela IA, o horário igual ao oficial não contradiz mais o pedido.
 - Saída tardia: recusa gentil, sem pedido formal nem equipe. Só com problema na estadia (leitura da IA) e sem hóspede entrando no dia (fato do código, `same_day_turnover`) a equipe recebe os botões.
 - Não repetir informação que a conversa já tem, de qualquer lado e em qualquer assunto, é princípio do núcleo comum (`ai-principles.ts`), não regra de horário.
+
+## Reconsulta ao retomar o assunto externo (M7.5.36B, 26/12/2026, titular — `system.2026-12-26.12`)
+- A busca web aceita `atualizar: true` (só naquela chamada ignora o cache de 15 min) e o retorno traz `idade_da_consulta_min` (0 = buscado agora). A frase do roteiro manda buscar de novo quando a pessoa retoma um assunto externo já pesquisado: a fala anterior é histórico, não evidência; diz-se a situação que a fonte mostra agora, ou que não foi possível confirmar agora. Falha ou resultado vazio na reconsulta nunca autoriza tratar a conclusão velha como atual. Sem consulta agendada e sem aviso por conta própria. Risco aceito: retomada indireta ou distante pode não ser reconhecida.

@@ -1,3 +1,4 @@
+import { OPEN_STORED_TEXT } from "@/lib/guest-ai/__tests__/helpers/open-stored-text";
 import { describe, expect, it, vi } from "vitest";
 import { isGuestMemoryUnavailable } from "@/lib/guest-memory/unavailable";
 import { createSupabaseGuestMemoryStore, runGuestMemoryCycle } from "@/lib/guest-memory/worker.server";
@@ -83,6 +84,7 @@ describe("memória não ativada", () => {
       claim: vi.fn(async () => ({ kind: "claimed" as const, token: "token", cycle: 1, attempts: 0, aiOn: [] })),
       material: vi.fn(async () => ({ checkinDate: null, checkoutDate: null, checkinTime: null, checkoutTime: null, timeZone: null, checkinCard: null, checkoutCard: null, messages: [] })),
       bindTitular: vi.fn(async () => ({ kind: "bound" as const })),
+      storedText: async () => OPEN_STORED_TEXT,
       profile: vi.fn(async () => ({ kind: "ok" as const, memory: { reservationIds: new Set<string>(), notes: [], assessment: {}, stays: [] } })),
       // `titular_mismatch` leva ao encerramento (adiamento), para exercitar o `finish` ausente
       record: vi.fn(async () => (method === "finish" ? ("titular_mismatch" as const) : ("recorded" as const))),

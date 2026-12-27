@@ -40,7 +40,7 @@ function from(table: string) {
   for (const m of ["eq", "in", "like"]) b[m] = (k: string, v: unknown) => (rec.filters.push([k, v]), b);
   b.order = () => b;
   const rows = () => {
-    if (rec.op !== "select") return [];
+    if (rec.op === "insert" || rec.op === "upsert") return [];
     let r = [...(tables[table] ?? [])];
     for (const [k, v] of rec.filters) {
       if (Array.isArray(v)) r = r.filter((x) => v.includes(x[k]));

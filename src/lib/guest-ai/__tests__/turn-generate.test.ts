@@ -323,6 +323,18 @@ describe("Observabilidade dos bastidores · o 'não avançou' sempre deixa o mot
     expect(n).toHaveBeenCalledTimes(1);
     expect(n.mock.calls[0]![0]).toMatchObject({ code: "reader_abstain_access_unresolved", phase: expect.any(String) });
   });
+  it("só o 'acesso não resolvido' dito pelo leitor desfaz a espera da entrada (M7.5.72)", async () => {
+    const undone = async (extractOps: TurnGenerateDeps["extractOps"]) => {
+      const undoEntryHold = vi.fn(async () => undefined);
+      await run({ extractOps, undoEntryHold });
+      return undoEntryHold.mock.calls.length;
+    };
+    expect(await undone(async () => ({ ...empty, milestoneAbstain: "access_unresolved" }) as never)).toBe(1);
+    expect(await undone(async () => ({ ...empty, milestoneAbstain: "context_unclear" }) as never)).toBe(0);
+    expect(await undone(async () => empty as never)).toBe(0);
+    expect(await undone(async () => null)).toBe(0);
+    expect(await undone(async () => { throw new Error("x"); })).toBe(0);
+  });
   it("leitura sem motivo ⇒ reader_no_signal; leitor indisponível ⇒ reader_model_failed", async () => {
     expect((await run({ extractOps: async () => empty as never })).mock.calls[0]![0]).toMatchObject({ code: "reader_no_signal" });
     expect((await run({ extractOps: async () => null })).mock.calls[0]![0]).toMatchObject({ code: "reader_model_failed" });

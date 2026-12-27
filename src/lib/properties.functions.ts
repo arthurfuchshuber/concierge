@@ -561,6 +561,11 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
       const scope = await import("@/lib/tenant-scope.server");
       await scope.assertPropertiesWritable(await scope.tenantScopeFromContext(context), data.ids);
     }
+    // M7.5.76: TUDO OU NADA. O banco grava os imóveis permitidos e pula os outros sem erro; por isso o conjunto inteiro é
+    // conferido antes da primeira gravação. A contagem de linhas, adiante, fica como segunda rede.
+    const ownerOnlyLists = ["manual", "emergency", "faqs", "checkout"] as const;
+    if (Object.keys(data.patch).length > 0 || ownerOnlyLists.some((k) => (data.lists as Record<string, unknown> | undefined)?.[k] !== undefined))
+      await (await import("@/lib/confirmed-write")).assertCanEditProperties(sb, context.userId, data.ids);
     const patch: Record<string, unknown> = Object.fromEntries(
       Object.entries(data.patch).map(([k, v]) => [k, v === "" ? null : v]),
     );
@@ -679,6 +684,7 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
             .in("id", targetIds)
             .select("id");
           if (uErr) throw (await import("@/lib/db-errors.server")).safeDbError("properties", uErr);
+          (await import("@/lib/confirmed-write")).assertRowsChanged(uRows, undefined, targetIds.length); // M7.5.76
           for (const r of (uRows ?? []) as unknown as Array<{ id: string }>) {
             propertyUpdatedSet.add(r.id);
             updatedSet.add(r.id);
