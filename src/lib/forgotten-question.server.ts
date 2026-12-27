@@ -19,6 +19,7 @@ import {
   type SweepDeps,
   type SweepMessage,
 } from "@/lib/post-pause-sweep.server";
+import { metaOf } from "@/lib/team-decision";
 import { eventIdOf, recordSystemEvent } from "@/lib/audit/events.server";
 
 /** Uma tentativa de leitura (a reserva). */
@@ -90,6 +91,8 @@ export function withinMonthlyCap(events: readonly MonthEvent[]): boolean {
 
 export interface TranscriptLine {
   id: string;
+  /** Data e hora do imóvel, como a pessoa as viu. */
+  at?: string;
   who: "HÓSPEDE" | "EQUIPE" | "IA" | "MENSAGEM PROGRAMADA";
   text: string;
 }
@@ -97,6 +100,7 @@ export interface TranscriptLine {
 export function forgottenMessages(
   transcript: readonly TranscriptLine[],
   openTopics: readonly string[],
+  moment: string,
 ): ReadingMessage[] {
   return [
     {
@@ -104,6 +108,7 @@ export function forgottenMessages(
       content:
         "Você lê uma conversa de hospedagem em que a equipe falou por último e diz se alguma pergunta ou pedido do HÓSPEDE ficou sem retorno.\n" +
         "Entenda a conversa inteira. Resposta que cobre só uma parte não responde o resto. Não ficou esquecido o que a equipe já respondeu, em qualquer redação, o que ela disse que vai ver, o que está perguntando ou tratando com ele, o que perdeu o sentido ou o que ele mesmo deixou de lado; agradecimento e comentário não pedem retorno. " +
+        "Veja em que momento da estadia a pessoa está agora: o que a chegada, a saída ou o tempo já resolveu ou tornou inútil não ficou esquecido. " +
         "Problemas da estadia são da equipe: um problema relatado, aberto ou em andamento, nunca conta aqui.\n" +
         'Responda só JSON: {"forgotten":true|false|null,"quote":"trecho literal da mensagem do hóspede que ficou sem retorno, ou null"}. null em forgotten = não dá para saber.',
     },
@@ -113,7 +118,7 @@ export function forgottenMessages(
         (openTopics.length
           ? `Assuntos que já estão com a equipe (não contam): ${openTopics.join("; ")}\n`
           : "") +
-        `Conversa (mais antiga para mais recente):\n${transcript.map((l) => `${l.who}: ${l.text}`).join("\n")}\n\nResponda em JSON.`,
+        `${moment}\nConversa (mais antiga para mais recente):\n${transcript.map((l) => `${l.who}${l.at ? ` (${l.at})` : ""}: ${l.text}`).join("\n")}\n\nResponda em JSON.`,
     },
   ];
 }
@@ -136,13 +141,67 @@ const WHO: Record<string, TranscriptLine["who"]> = {
   system: "MENSAGEM PROGRAMADA",
 };
 
+const localStamp = (t: number) =>
+  new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(t);
+
+/** Em que ponto da estadia a pessoa está, só com fatos do banco. `null` = não deu para ler: sem isso não se julga. */
+async function stayMoment(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  db: any,
+  c: ResumableConversation,
+  nowMs: number,
+): Promise<string | null> {
+  const now = `Agora: ${localStamp(nowMs)}.`;
+  const conv = await db
+    .from("property_chat_conversations")
+    .select("reservation_id")
+    .eq("id", c.id)
+    .maybeSingle();
+  if (conv?.error || !conv?.data) return null;
+  const reservationId = (conv.data as { reservation_id?: string | null }).reservation_id;
+  if (!reservationId) return `${now} A pessoa ainda não tem reserva.`;
+  const [stay, prop, cards] = await Promise.all([
+    db
+      .from("property_reservations")
+      .select("status, checkin_date, checkout_date")
+      .eq("id", reservationId)
+      .maybeSingle(),
+    db
+      .from("properties")
+      .select("checkin_time, checkout_time")
+      .eq("id", c.property_id)
+      .maybeSingle(),
+    db.from("guest_arrival_status").select("kind, status").eq("reservation_id", reservationId),
+  ]);
+  if (stay?.error || !stay?.data || prop?.error || cards?.error || !Array.isArray(cards?.data))
+    return null;
+  const done = (kind: string) =>
+    (cards.data as Array<{ kind: string; status: string }>).some(
+      (x) => x.kind === kind && x.status === "done",
+    );
+  const r = stay.data as Record<string, string | null>;
+  const p = (prop.data ?? {}) as Record<string, string | null>;
+  const from = p["checkin_time"] ? ` a partir das ${p["checkin_time"]}` : "";
+  const until = p["checkout_time"] ? ` até as ${p["checkout_time"]}` : "";
+  return `${now} Reserva (${r["status"]}): entrada em ${r["checkin_date"]}${from}${done("checkin") ? ", já registrada" : ""}; saída em ${r["checkout_date"]}${until}${done("checkout") ? ", já registrada" : ""}.`;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function readForgotten(
   db: any,
   c: ResumableConversation,
   plan: ForgottenPlan,
+  nowMs: number,
 ): Promise<boolean | null> {
-  const [msgs, cases] = await Promise.all([
+  const moment = await stayMoment(db, c, nowMs);
+  if (moment === null) return null;
+  const [msgs, cases, cards] = await Promise.all([
     db
       .from("property_chat_messages")
       .select("id, sender_type, content, is_internal_note, created_at")
@@ -155,32 +214,45 @@ async function readForgotten(
       .eq("conversation_id", c.id)
       .eq("status", "open")
       .limit(10),
+    db
+      .from("guest_ai_human_decisions")
+      .select("options, question_text")
+      .eq("conversation_id", c.id)
+      .eq("status", "pending")
+      .limit(10),
   ]);
-  if (msgs?.error || !Array.isArray(msgs?.data) || cases?.error || !Array.isArray(cases?.data))
-    return null;
+  if ([msgs, cases, cards].some((x) => x?.error || !Array.isArray(x?.data))) return null;
   const lines = (
     msgs.data as Array<{
       id: string;
       sender_type: string | null;
       content: string | null;
       is_internal_note: boolean | null;
+      created_at: string;
     }>
   )
     .filter((m) => m.is_internal_note !== true && WHO[m.sender_type ?? ""])
     .reverse()
     .map((m) => ({
       id: m.id,
+      at: localStamp(Date.parse(m.created_at)),
       who: WHO[m.sender_type!]!,
       text: (m.content ?? "").replace(DIGITS, "[código]").slice(0, 800),
     }));
   const guestTexts = lines.filter((l) => plan.guestIds.includes(l.id)).map((l) => l.text);
   if (guestTexts.length === 0) return null;
   const { chatJson } = await import("@/lib/llm/gateway.server");
-  const topics = (cases.data as Array<{ summary: string | null }>)
-    .map((x) => x.summary ?? "")
-    .filter(Boolean);
+  const topics = [
+    ...(cases.data as Array<{ summary: string | null }>).map((x) => x.summary ?? ""),
+    // o que já foi perguntado à equipe em cartão volta pela resposta dela, não por aqui
+    ...(
+      cards.data as Array<{ options: Parameters<typeof metaOf>[0]; question_text: string | null }>
+    ).map((x) => metaOf(x.options)?.ask ?? x.question_text ?? ""),
+  ]
+    .filter(Boolean)
+    .map((x) => x.replace(DIGITS, "[código]"));
   // mesma categoria de custo da leitura da fala da equipe: uma categoria nova exigiria mudança no banco
-  const { data } = await chatJson<unknown>("content", forgottenMessages(lines, topics), {
+  const { data } = await chatJson<unknown>("content", forgottenMessages(lines, topics, moment), {
     cost: { origin: "ops.host_milestone", conversationId: c.id },
   });
   return parseForgotten(data, guestTexts);
@@ -244,7 +316,7 @@ export async function checkForgotten(
   )
     return "none";
 
-  const forgotten = await readForgotten(db, c, plan);
+  const forgotten = await readForgotten(db, c, plan, nowMs);
   if (forgotten === null) return "read"; // em aberto: a próxima tentativa vem depois do recuo
   if (forgotten) {
     // o registro vem depois da vez dada: se o disparo falha, a tentativa seguinte ainda pode dá-la

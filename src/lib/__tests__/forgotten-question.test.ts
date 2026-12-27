@@ -162,6 +162,7 @@ const world = (over: Record<string, Row[]> = {}): Record<string, Row[]> => ({
     {
       id: "c1",
       property_id: "p1",
+      reservation_id: "r1",
       status: "ai",
       assigned_to: null,
       guest_name: "Pessoa",
@@ -173,7 +174,25 @@ const world = (over: Record<string, Row[]> = {}): Record<string, Row[]> => ({
   ],
   property_chat_messages: ASKED.map((m) => ({ conversation_id: "c1", ...m })),
   guest_ai_incidents: [{ conversation_id: "c1", status: "open", summary: "Chuveiro frio" }],
-  properties: [{ id: "p1", name: "Studio", owner_id: "o1" }],
+  guest_ai_human_decisions: [
+    {
+      conversation_id: "c1",
+      status: "pending",
+      options: [{ meta: { subject: "other", ask: "Tem berço?" } }],
+    },
+    {
+      conversation_id: "c1",
+      status: "answered",
+      options: [{ meta: { subject: "other", ask: "Tem garagem?" } }],
+    },
+  ],
+  property_reservations: [
+    { id: "r1", status: "confirmed", checkin_date: "2026-12-27", checkout_date: "2026-12-30" },
+  ],
+  guest_arrival_status: [{ reservation_id: "r1", kind: "checkin", status: "done" }],
+  properties: [
+    { id: "p1", name: "Studio", owner_id: "o1", checkin_time: "15:00", checkout_time: "11:00" },
+  ],
   property_listing_raw_data: [{ property_id: "p1", airbnb_ai_enabled: true }],
   ...over,
 });
@@ -228,12 +247,44 @@ describe("a volta com pergunta esquecida", () => {
   it("a leitura vê a conversa sem os códigos e o que já está com a equipe", async () => {
     await sweep(world(), 12);
     const text = llm.asked[0]!.messages.map((m) => m.content).join("\n");
-    expect(text).toContain("EQUIPE: A saída é até as 11h.");
-    expect(text).toContain("Chuveiro frio");
+    expect(text).toContain("EQUIPE (27/12, 11:01): A saída é até as 11h.");
+    expect(text).toContain("(não contam): Chuveiro frio; Tem berço?\n");
     expect(text).not.toContain("7391");
     expect(llm.asked[0]!.opts).toEqual({
       cost: { origin: "ops.host_milestone", conversationId: "c1" },
     });
+  });
+
+  it("a leitura sabe em que ponto da estadia a pessoa está; sem saber, não lê", async () => {
+    const ask = async (over: Record<string, Row[]>, broken?: string[]) => {
+      llm.asked = [];
+      const { turns } = await sweep(world(over), 12, broken ? { broken } : {});
+      return { turns, text: llm.asked[0]?.messages[1]!.content.split("\n")[1] };
+    };
+    expect((await ask({})).text).toBe(
+      "Agora: 27/12, 11:12. Reserva (confirmed): entrada em 2026-12-27 a partir das 15:00, já registrada; saída em 2026-12-30 até as 11:00.",
+    );
+    expect((await ask({ guest_arrival_status: [] })).text).not.toContain("já registrada");
+    const inquiry = { ...world()["property_chat_conversations"]![0]!, reservation_id: null };
+    expect((await ask({ property_chat_conversations: [inquiry] })).text).toBe(
+      "Agora: 27/12, 11:12. A pessoa ainda não tem reserva.",
+    );
+    expect(await ask({ property_reservations: [] })).toEqual({ turns: [], text: undefined });
+  });
+
+  it("cartão antigo chega pela pergunta gravada; sem conseguir ler os cartões, nenhum modelo é chamado", async () => {
+    const card = {
+      conversation_id: "c1",
+      status: "pending",
+      options: [],
+      question_text: "Pode levar gato?",
+    };
+    llm.out = { forgotten: false, quote: null };
+    expect((await sweep(world({ guest_ai_human_decisions: [card] }), 12)).turns).toEqual([]);
+    expect(llm.asked[0]!.messages[1]!.content).toContain("Pode levar gato?");
+    llm.asked = [];
+    await sweep(world(), 12, { broken: ["guest_ai_human_decisions"] });
+    expect(llm.asked).toEqual([]);
   });
 
   it("nada esquecido ⇒ registra e não volta a ler", async () => {

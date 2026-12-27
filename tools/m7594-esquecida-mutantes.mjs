@@ -7,7 +7,11 @@ const F = "src/lib/forgotten-question.server.ts";
 const S = "src/lib/post-pause-sweep.server.ts";
 const B = "src/lib/guest-ai/send-barrier.ts";
 const C = "src/lib/channex-messages.server.ts";
+const CO = "src/lib/guest-ai/slot.server.ts";
 const TESTS = [
+  "src/lib/guest-ai/__tests__/slot-autonomous.test.ts",
+  "src/lib/__tests__/forgotten-question-canal.test.ts",
+  "src/lib/guest-ai/__tests__/m7543-montagem-real.test.ts",
   "src/lib/__tests__/forgotten-question.test.ts",
   "src/lib/__tests__/post-pause-sweep.test.ts",
 ];
@@ -45,13 +49,30 @@ const M = [
     'if (o["forgotten"] === false) return false;',
     'if (o["forgotten"] !== true) return false;',
   ],
-  [F, "códigos vão à leitura", '.replace(DIGITS, "[código]")', ""],
+  [F, "códigos vão à leitura", '.replace(DIGITS, "[código]").slice(0, 800)', ".slice(0, 800)"],
   [F, "anúncio desligado", "(l) => l.airbnb_ai_enabled === true,", "() => true,"],
   [F, "sem desligar", 'if (!forgottenEnabled(deps.env ?? process.env)) return "none";', ""],
   [F, "turno sem a reserva", "          afterTeam,\n", ""],
   [F, "reserva de outra mensagem", '      .eq("entity_id", p.messageId)\n', ""],
   [F, "reserva de outra conversa", '      .eq("conversation_id", p.conversationId)\n', ""],
   [F, "reserva vencida", "|| !(Date.now() - Date.parse(data.created_at) <= CHECK_VALID_MS)", ""],
+  [F, "sem cartões pendentes", "[msgs, cases, cards].some(", "[msgs, cases].some("],
+  [F, "sem o momento da estadia", "if (moment === null) return null;", ""],
+  [F, "entrada registrada ignorada", 'x.kind === kind && x.status === "done"', "false"],
+  [C, "aviso de espera sai", "if (teamRepliesUntil && ai?.complete !== true)", "if (false)"],
+  [
+    C,
+    "vale para todo turno",
+    "if (teamRepliesUntil && ai?.complete !== true)",
+    "if (ai?.complete !== true)",
+  ],
+  [C, "gera sem a reserva", 'if (p.afterTeam && !teamRepliesUntil) return "done";', ""],
+  [
+    CO,
+    "promessa passa por completa",
+    "!inParallel && res.promisesReturn === false &&",
+    "!inParallel &&",
+  ],
   [S, "sem limite de leituras", "if (reads >= FORGOTTEN_PER_RUN) break;", ""],
   [
     S,

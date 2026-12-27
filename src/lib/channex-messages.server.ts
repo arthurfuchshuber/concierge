@@ -1192,6 +1192,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     expectedOwnerId: p.ownerId,
     longTurn: opts.longTurn === true,
     ...(resume ? { credentialsReturned: resume.types } : {}),
+    ...(teamRepliesUntil ? { forgottenQuestion: true as const } : {}),
   });
   // ─── BARREIRA PRÉ-ENVIO (14/11/2026, caso Jayr): a geração demora segundos; humano, equipe ou hóspede podem ter
   // falado nesse intervalo. Vale ANTES de mexer na conversa e de novo imediatamente antes de entregar.
@@ -1238,6 +1239,12 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     await abortLot();
     await records.recordReplyNotSent(admin, origin, ai, records.barredReason(barrier.reason));
     return "done"; // hóspede escreveu de novo, outro turno já respondeu ou estado incerto: não entrega
+  }
+  // M7.5.94: quem não escreveu agora só recebe a resposta de verdade; aviso de espera fica entre a IA e a equipe
+  if (teamRepliesUntil && ai?.complete !== true) {
+    await abortLot();
+    await records.recordReplyNotSent(admin, origin, ai, "nothing_to_deliver");
+    return "done";
   }
   const finalReply = (ai?.reply ?? "").trim();
   if (!finalReply) await abortLot();
