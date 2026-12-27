@@ -102,6 +102,12 @@ describe("o que pode ser guardado", () => {
   });
 });
 
+it("enumeração crescente é lista; algarismos soltos, não", () => {
+  const m = createRegisteredValueMatcher([], { names: [], addresses: [] });
+  for (const t of ["andares 1, 2, 3 e 4", "vagas 2, 4, 6 e 8", "um, dois, três e quatro"]) expect(m.hasUnexplainedNumber(t), t).toBe(false);
+  for (const t of ["1 2 3 4", "4, 8, 2, 1", "1, 2, 3 e 3", "1, 2, 3, 4 e 2", "andares 1, 2, 3 e 4; digite 5 5 6 6 e gire"]) expect(m.hasUnexplainedNumber(t), t).toBe(true);
+});
+
 it("número colado em separador de milhar ou decimal não é código", () => {
   const m = createRegisteredValueMatcher([], { names: [], addresses: [] });
   expect(m.hasUnexplainedNumber("são 12.345 passos")).toBe(false);

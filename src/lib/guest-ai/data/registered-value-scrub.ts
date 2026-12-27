@@ -189,15 +189,30 @@ function numberChunks(text: string): Chunk[] {
   return out;
 }
 
-/** Quatro ou mais algarismos ditos ou escritos um a um. */
+/** Quatro ou mais algarismos ditos ou escritos um a um. Enumeração crescente ("1, 2, 3 e 4") é lista, não código. */
 function digitByDigit(text: string, chunks: readonly Chunk[]): boolean {
-  let run = 0;
-  return chunks.some((c, i) => {
-    const joined =
-      i > 0 && /^[\s,.\-_/*]*(?:e\s+)?$/iu.test(text.slice(chunks[i - 1]!.end, c.start));
-    run = c.digits.length !== 1 ? 0 : joined ? run + 1 : 1;
-    return run >= MIN_LENGTH;
-  });
+  let run: Chunk[] = [];
+  const isCode = () => {
+    if (run.length < MIN_LENGTH) return false;
+    const listed = run.every(
+      (c, i) =>
+        i === 0 ||
+        (Number(c.digits) > Number(run[i - 1]!.digits) &&
+          /,|\be\b/iu.test(text.slice(run[i - 1]!.end, c.start))),
+    );
+    return !listed;
+  };
+  for (const c of chunks) {
+    const last = run.at(-1);
+    const joined = last && /^[\s,.\-_/*]*(?:e\s+)?$/iu.test(text.slice(last.end, c.start));
+    if (c.digits.length === 1 && joined) {
+      run.push(c);
+      continue;
+    }
+    if (isCode()) return true;
+    run = c.digits.length === 1 ? [c] : [];
+  }
+  return isCode();
 }
 
 /** Valor dito por extenso, inteiro ou algarismo a algarismo, no todo ou em parte. */
