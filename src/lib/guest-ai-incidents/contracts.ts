@@ -6,6 +6,7 @@
  * abrir, reabrir ou fechar é o modelo, lendo a conversa central (WhatsApp + plataforma + guia); o código só valida a
  * forma da decisão e aplica as travas (grave só fecha por palavra da equipe, limite de chamados, sem duplicar).
  */
+import { PROBLEM_NEEDS_TEAM } from "@/lib/ai-principles";
 import type { LlmMessage } from "@/lib/guest-ai/llm/contracts";
 
 export const INCIDENT_SEVERITIES = ["normal", "grave"] as const;
@@ -156,7 +157,7 @@ export function parseDetectorOutput(
 
 /** O leitor roda em paralelo à resposta (M7.5.8). */
 const BEFORE_REPLY =
-  "Você lê a última fala do hóspede antes de ela ser respondida: a resposta do atendimento sai em paralelo e ainda não aparece na conversa. O atendimento conhece o imóvel e conduz o hóspede até o problema acabar, seja qual for o problema. Por isso, contar que algo não deu certo ainda não prova que a conversa não resolve: pode ser um passo que faltou, um uso diferente ou uma informação que o atendimento tem, e ele orienta a tentativa. Do mesmo modo, pedir uma informação de acesso, ou contar que a senha, a chave ou o caminho não deu certo, ainda não é não conseguir entrar, mesmo já na porta. A conversa não resolve quando ela mesma deixa isso claro: ele fez o que foi orientado e continua igual, a mesma orientação já se repetiu sem efeito, pediu e continua sem a informação, ou o próprio relato mostra que falta a ação de uma pessoa, como algo quebrado, sujo ou que não está onde deveria, uma cobrança ou a conduta de alguém. Risco à segurança ou à saúde de alguém não espera nada disso: é grave na hora.";
+  `Você lê a última fala do hóspede antes de ela ser respondida: a resposta do atendimento sai em paralelo e ainda não aparece na conversa. O atendimento conhece o imóvel e conduz o hóspede até o problema acabar, seja qual for o problema. ${PROBLEM_NEEDS_TEAM} Do mesmo modo, pedir uma informação de acesso, ou contar que a senha, a chave ou o caminho não deu certo, ainda não é não conseguir entrar, mesmo já na porta. Havendo risco, é grave na hora.`;
 /** Releitura: a IA falhou e ninguém respondeu àquela fala. Entra no lugar da linha acima. */
 const REPLY_FAILED =
   "Esta é uma releitura: o atendimento automático falhou, a última fala do hóspede ficou sem resposta e nenhuma vai sair agora. Se a conversa mostra que ele já está no local e depende dessa resposta para entrar, ele não está conseguindo entrar. Como nenhuma orientação vai sair, needsPerson nunca é not_yet. Quem pergunta antes de chegar, ou sobre outro assunto, não está nessa situação.";

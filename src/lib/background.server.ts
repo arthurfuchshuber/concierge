@@ -64,6 +64,16 @@ export const backgroundAvailable = createServerOnlyFn((): boolean => {
 });
 
 /**
+ * Mantém viva uma promessa que a resposta já espera (turno do guia em streaming): se o visitante fecha a página, o Worker
+ * pode cancelar o que resta da requisição. Estende por até 30 s após a desconexão, limite da plataforma. Sem `waitUntil`
+ * nada muda: pôr na lista da requisição seguraria a resposta até o fim do turno. Devolve a mesma promessa.
+ */
+export const keepAlive = createServerOnlyFn(<T>(work: Promise<T>): Promise<T> => {
+  if (backgroundAvailable()) void runInBackground(() => work);
+  return work;
+});
+
+/**
  * Agenda `task` sem deixá-la órfã. Devolve uma promessa que o chamador DEVE aguardar:
  *  - com `waitUntil`: resolve imediatamente (a tarefa segue sob o `waitUntil` do Worker);
  *  - sem `waitUntil`, dentro de requisição: resolve imediatamente (a requisição aguarda a tarefa no fim);

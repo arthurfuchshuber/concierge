@@ -125,6 +125,8 @@ fingir que já vale.
    `orchestrator/handoff-scope.ts` descarta o encaminhamento marcado num turno só de informação (sem relato de
    problema, pedido operacional, emergência, alteração formal, urgência alta nem compromisso no texto). Substitui a
    4ª exceção do encaminhamento silencioso (conferir item da casa) de 02/12/2026.
+   **Emenda do titular (26/12/2026):** todo problema é da IA até ficar constatado que a conversa não resolve. A definição
+   é uma só (`PROBLEM_NEEDS_TEAM`, em `ai-principles.ts`), a mesma para a IA que responde e para o leitor de ocorrências.
    **Emenda do titular (03/12/2026, caso Murilo):** a única exceção é a CONFIRMAÇÃO DE FATO COM BOTÕES: condição
    física DESTE imóvel que importa para a decisão da pessoa e que nem o contexto, nem `ctx:complexo`, nem uma inferência
    segura resolvem. A IA garante o que é certo, diz que está confirmando o detalhe e abre a decisão `fact_confirmation`

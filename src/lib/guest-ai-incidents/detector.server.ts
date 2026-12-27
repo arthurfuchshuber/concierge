@@ -24,6 +24,7 @@ import {
   type EntryState,
   type IncidentSeverity,
   type IncidentView,
+  type NeedsPerson,
   type ReplyVerdict,
 } from "./contracts";
 import { CLOSURE_PROPOSALS_ON, assumedByPerson, proposeClosure, readProposals } from "./closure-proposal.server";
@@ -68,6 +69,8 @@ export interface DetectorInput {
   replyFailed?: boolean;
   /** O que a resposta desta mesma fala fez com o problema (M7.5.74). Ausente = não há resposta a esperar. */
   reply?: Promise<ReplyVerdict>;
+  /** Recebe a leitura do problema assim que ela existe (M7.5.89); quem responde consulta, nunca espera. */
+  onReading?: (needsPerson: NeedsPerson | null) => void;
 }
 
 export function incidentsEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -227,6 +230,7 @@ export async function runIncidentDetector(
     const first = await readOnce(view);
     if (!first) return { status: "error" };
     let action = first.action;
+    if (action.action === "open" && last.id === input.messageId) input.onReading?.(action.needsPerson ?? null);
 
     // Quem sabe se o problema se resolve na conversa é a IA que responde: sem ela passar o assunto à equipe, nada é
     // registrado, e quem conduz é ela. Risco a alguém não espera.
@@ -278,7 +282,8 @@ export async function runIncidentDetector(
       const reading = { tenantId: scope.tenantId, propertyId: scope.propertyId, conversationId: scope.id, messageId: input.messageId ?? null, needsPerson: action.needsPerson ?? "ausente", severity: action.severity, reply };
       // sem resposta a caminho não há condução: a releitura da falha ignora o `not_yet`
       if (action.needsPerson === "not_yet" && !input.replyFailed) {
-        await logReading(db, reading);
+        // nada abre; o que a resposta fez fica registrado para medir quem transferiu cedo demais (M7.5.89)
+        await logReading(db, { ...reading, reply: input.reply ? await input.reply : null });
         return { status: "skipped", reason: "not_yet" };
       }
       await logReading(db, reading);
