@@ -35,7 +35,8 @@ export function silentKinds(state: OpsState, p: { phase: StayPhase; timezone: st
   if (!state.cards || reservationBlock({ reservation: state.reservation, phase: p.phase, timezone: p.timezone })) return [];
   const { checkinDate, checkoutDate } = state.reservation!;
   const out: SilentKind[] = [];
-  if (isEntryDay(p.now, p.timezone, checkinDate) && !cardBlock(state.cards.checkin, p.now)) out.push("checkin");
+  // Espera do anfitrião: a IA não tem o que acrescentar. A da própria IA segue lida, porque a conversa pode desfazê-la.
+  if (isEntryDay(p.now, p.timezone, checkinDate) && !cardBlock(state.cards.checkin, p.now) && state.cards.checkin?.standby !== "host") out.push("checkin");
   if (!afterReply && !!checkoutDate && localDate(p.now, p.timezone!) === checkoutDate && !cardBlock(state.cards.checkout, p.now)) out.push("checkout");
   return out;
 }
