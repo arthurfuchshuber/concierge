@@ -260,12 +260,12 @@ async function finishTwinLink(db: any, link: TwinLinkRow, userId: string | null,
     const plans = (await refreshChannel(channelId))?.attributes?.rate_plans;
     // Resposta sem a lista não prova que o anúncio está desligado.
     if (!Array.isArray(plans)) throw new Error("Não foi possível ler esta conta do Airbnb. Tente de novo em 1 minuto.");
+    // Os dois vivem na mesma conta: sem o principal aqui, a conta do par está velha. Vale antes de QUALQUER passo, publicar inclusive.
+    if (!plans.some((m: any) => String(m.settings?.listing_id) === link.primary_listing_id)) {
+      throw new Error("O anúncio principal não aparece ligado nesta conta do Airbnb, então nada foi alterado. Confira a conta em Contas Conectadas.");
+    }
     const mapped = plans.find((m: any) => String(m.settings?.listing_id) === link.twin_listing_id);
     if (mapped?.rate_plan_id !== link.twin_rate_plan_id) {
-      // Os dois vivem na mesma conta: sem o principal aqui, a conta do par está velha e o gêmeo não foi desligado, está em outra.
-      if (!plans.some((m: any) => String(m.settings?.listing_id) === link.primary_listing_id)) {
-        throw new Error("O anúncio principal não aparece ligado nesta conta do Airbnb, então nada foi alterado. Confira a conta em Contas Conectadas.");
-      }
       // O calendário unido precisa estar na unidade nova ANTES de o anúncio passar a obedecer a ela.
       if (!(await syncTwinPair(link.twin_listing_id, userId)).ok) {
         throw new Error("A conexão com o Airbnb não confirmou o calendário; o anúncio gêmeo não foi religado. Tente de novo em 1 minuto.");
