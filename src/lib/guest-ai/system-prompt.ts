@@ -415,13 +415,31 @@ function retrySection(retry: string): string {
   return `${base} Esta é a última tentativa: o hóspede não pode ficar sem resposta. Se não souber cumprir um ponto sem esse problema, deixe esse ponto de fora (e, se ele depender de uma ação da equipe, marque o encaminhamento) e responda só o que é fato e útil agora, conduzindo a conversa ao próximo passo.`;
 }
 
+/** Só códigos fechados (letras minúsculas, dígitos, _ , espaço e o `:` da v7): nunca texto do hóspede nem do modelo. */
+function closedRetryNote(note: string | null | undefined): string | null {
+  return note && /^[a-z0-9_ ,:]{1,200}$/.test(note) ? note : null;
+}
+
+/** Só `off` desliga: volta a correção para dentro das instruções de sistema, sem publicar código. */
+export function retryAtEndEnabled(env: Record<string, string | undefined>): boolean {
+  return (env["GUEST_AI_RETRY_AT_END"] ?? "").trim().toLowerCase() !== "off";
+}
+
+/**
+ * Tudo o que só a nova tentativa acrescenta, com as mesmas palavras e na mesma ordem das instruções de sistema. Vai no
+ * fim da mensagem: o provedor só reaproveita a leitura já paga se tudo o que vem antes ficar idêntico.
+ */
+export function retrySuffix(options: Pick<PromptOptions, "retryNote" | "stayClaims" | "nameClaims" | "phase">): string | null {
+  const retry = closedRetryNote(options.retryNote);
+  const parts = [...(retry ? [retrySection(retry)] : []), ...(options.stayClaims ? [STAY_CLAIMS] : []), ...(options.nameClaims ? [NAME_CLAIMS] : [])];
+  return parts.length ? applyPhaseScope(parts.join("\n\n"), options.phase) : null;
+}
+
 /** System Prompt do canal (e da fase, quando informada). Determinístico: mesma entrada ⇒ mesmo texto. */
 export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = GUEST_PERSONA, options: PromptOptions = {}): string {
   const channel = Object.prototype.hasOwnProperty.call(CHANNEL_RULES, surface) ? CHANNEL_RULES[surface] : null;
   if (typeof channel !== "string") throw new Error("surface_invalid");
-  // só códigos fechados (letras minúsculas, dígitos, _ , espaço): nunca texto do hóspede nem do modelo
-  // `:` só aparece na v7 (`codigo:rN`); as notas da v6 nunca o têm
-  const retry = options.retryNote && /^[a-z0-9_ ,:]{1,200}$/.test(options.retryNote) ? options.retryNote : null;
+  const retry = closedRetryNote(options.retryNote);
   const full = [
     "# ConciergeIA Guest — instruções de sistema",
     section(1, INSTRUCTION_HIERARCHY[0].title, options.credentialDecision ? SECURITY.replace(SECURITY_CREDENTIALS_OLD, SECURITY_CREDENTIALS_V8) : SECURITY),
