@@ -34,6 +34,7 @@ import {
   CREDENTIAL_DECISION_VERSION,
   TURN_MAX_DEADLINE_MS,
   decisionSignals,
+  type CommitmentKind,
   type ComposedPrompt,
   type ConversationContext,
   type DecisionContractVersion,
@@ -307,6 +308,8 @@ export interface ChainSecurityChecks {
   conductWarnings?: ConductBlock[];
   /** M7.5.53: suspeita de palavra que a IA releu, avisada, e manteve. Só códigos. */
   wordWarnings?: SuspicionBlock[];
+  /** M7.5.91: o que a tentativa afirmou como fato consumado sem prova. Só códigos. */
+  unprovenDone?: CommitmentKind[];
   /** M7.5.40: intenção `formal_change_request` sem tipo de pedido retirada numa consulta sem reserva. */
   formalIntentDropped?: boolean;
   /** M7.5.35: marco retirado da decisão porque o registro dele não se sustentava; a resposta seguiu e nada foi baixado. */
@@ -486,6 +489,11 @@ export interface ChainDeps {
   /** B2.5 — cancelamento externo: aborta a etapa em curso e encerra em `stage_aborted` (sem texto). */
   signal?: AbortSignal;
   now?: () => number;
+  /**
+   * M7.5.91 — a reserva continua como estava quando esta tentativa leu o contexto? Só chamada quando a resposta afirma que
+   * a reserva já foi alterada. Leitura que falha ou retrato diferente ⇒ falso, e a frase perde a prova. Ausente ⇒ sem prova.
+   */
+  reservationUnchanged?: (signal: AbortSignal) => Promise<boolean>;
   schedule?: (fn: () => void, ms: number) => () => void;
   log?: (audit: ChainAudit) => void;
   /** Só para testes de fail-closed: substitui um validador por outro (inclusive um quebrado). */
@@ -806,6 +814,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       ...(checks.stayCleared?.length ? { stayCleared: [...checks.stayCleared] } : {}),
       ...(checks.conductWarnings?.length ? { conductWarnings: [...checks.conductWarnings] } : {}),
       ...(checks.wordWarnings?.length ? { wordWarnings: [...checks.wordWarnings] } : {}),
+      ...(checks.unprovenDone?.length ? { unprovenDone: [...checks.unprovenDone] } : {}),
       contextFit: checks.contextFit ? { ...checks.contextFit, dropped: [...checks.contextFit.dropped] } : null,
       senderIdentity: checks.senderIdentity ? { ...checks.senderIdentity } : null,
       promisedTimes: checks.promisedTimes.map((p) => ({ ...p })),
@@ -1308,6 +1317,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       const d = r.role === "primary" ? dossiers?.primary : (dossiers?.candidates ?? []).find((c) => c.propertyId === r.propertyId);
       return { ref: r.ref, role: r.role, availability: d ? d.availability.status : "not_consulted" };
     });
+    let reservationRecheck = !!deps.reservationUnchanged;
     const checkSemantics = (decision: ModelDecision, ctx: ConversationContext) =>
       (deps.validators?.semantic ?? validateSemantics)({
         decision,
@@ -1317,6 +1327,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         dossiers: views,
         guard: timedGuard,
         stayAuthorizations,
+        reservationRecheck,
         humanOwnership,
         officialTimes: { ...officialLocalTimes(ctx), ...(stayClaimsOn ? { stayClaimsRequested: true } : {}) },
         // v7: a checagem de unidades já rodou (B3 + renderização); `null` evita a dupla leitura do texto renderizado
@@ -1334,6 +1345,25 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       return technical("semantic_validation", "validator_exception");
     }
     if (!isSemanticReport(semantic)) return refuse("semantic_validation", "semantic_validator_invalid", situation);
+    // M7.5.91: "já foi alterada" vale para a reserva de AGORA. Mudou de novo, ou não deu para reconferir ⇒ confere sem a prova.
+    if (semantic.text?.usedReservationChange) {
+      let same = false;
+      try {
+        same = await step((s) => deps.reservationUnchanged!(s));
+      } catch (e) {
+        if (deps.signal?.aborted) return failure("semantic_validation", e);
+      }
+      if (!same) {
+        reservationRecheck = false;
+        try {
+          semantic = timeIt("semantic_validation", () => checkSemantics(decision, ctx));
+        } catch {
+          return technical("semantic_validation", "validator_exception");
+        }
+        if (!isSemanticReport(semantic)) return refuse("semantic_validation", "semantic_validator_invalid", situation);
+      }
+    }
+    if (semantic.text?.unprovenDone?.length) checks.unprovenDone = [...semantic.text.unprovenDone];
     // M7.5.53: suspeita de palavra que voltou para a IA neste turno e ela manteve ⇒ vale o
     // que ela entendeu, com aviso no rastro. Só quando nada de autoridade ou fato foi acusado junto.
     // A frase pode vir com outra redação; tipo ou dado (data, noite, horário) que ela ainda não releu é suspeita nova.
