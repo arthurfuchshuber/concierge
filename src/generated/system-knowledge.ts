@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T13:23:46.678Z";
+export const GENERATED_AT = "2026-12-27T13:25:19.945Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -6162,6 +6162,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2c0ded8a03376e0dbf70769602085464"
   },
   {
+    "doc_key": "rule:numberProven",
+    "kind": "rule",
+    "title": "Regra — numberProven",
+    "content": "M7.5.85 — o NÚMERO citado existe na conversa, no Dossiê do imóvel ou no cadastro da conta? Qualquer uma basta, com\nqualquer tipo (\"apartamento 102\" para o \"Studio 102\"): como chamar a acomodação é da IA; o código só confere o fato.\nNa conversa vale também o número sozinho (\"a chave do 102\"), desde que não seja valor, data, hora, telefone, quantidade\nnem parte de número maior. Um ou dois algarismos sozinhos não provam: não se distinguem de hora, dia ou contagem.",
+    "source_path": "src/lib/guest-ai/validation/unit-mentions.ts",
+    "audience": [],
+    "content_hash": "cad183a3d5a50f0898c8441f940290d5"
+  },
+  {
     "doc_key": "rule:NumberStepper",
     "kind": "rule",
     "title": "Regra — NumberStepper",
@@ -9058,6 +9067,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/cron-auth.server.ts",
     "audience": [],
     "content_hash": "37e00f0536ddfd59137e8c196c0f872d"
+  },
+  {
+    "doc_key": "rule:saidInConversation",
+    "kind": "rule",
+    "title": "Regra — saidInConversation",
+    "content": "M7.5.85: o que foi de fato dito na conversa. Fala do hóspede e da equipe; da IA e do sistema, só o que chegou a ele\n(canal confirmou, ou chat do guia, onde aparecer já é entregar). Mensagem que falhou nunca é fonte.",
+    "source_path": "src/lib/guest-ai/turn-chain.ts",
+    "audience": [],
+    "content_hash": "4a32edda00c7d65615e6de7032d5ffb1"
   },
   {
     "doc_key": "rule:SAME_TOPIC",
@@ -14172,7 +14190,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d725f0246b17195fd1b3e0e02f24f241"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6065",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6114",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas. SÓ em memória: a cadeia as entrega ao turno para virar HASH\nna auditoria; nunca vão à auditoria da cadeia, ao prompt nem à nota corretiva.",
@@ -14181,7 +14199,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "032da41d9e620af3045acc0011e976e7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7425",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7474",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B (Fase 1): registro determinístico de unidades do turno/tentativa (`buildTurnUnitRegistry`). Presente ⇒\ntoda unidade citada no texto (qualquer estratégia) é conferida: `text_unit_unverified`, `text_unit_not_offerable`,\n`text_unit_link_mismatch`. Ausente ⇒ a checagem não roda (chamadas diretas antigas seguem iguais).",
@@ -14190,7 +14208,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d0b4356f36fab92c44529fc26b09cbc1"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8067",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8116",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "O calendário consultado pelo SISTEMA neste turno mostra noites livres e reserváveis (período pedido, datas\npróximas neste imóvel ou imóveis do portfólio). 16/11/2026, caso Pamela: sem isso, dizer ao hóspede que um\nperíodo está disponível era sempre recusado. Dizer que uma noite ocupada está livre segue barrado por\n`text_calendar_collision`.",
@@ -14217,7 +14235,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "58332f82aa4d6da83665070482d61a34"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-mentions.ts:68551",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-mentions.ts:70079",
     "kind": "rule",
     "title": "Regra em unit-mentions.ts",
     "content": "M7.5.60: nomes acusados só porque a leitura por palavra achou que são acomodação, quando `text_unit_unverified` não\ntem nenhum outro motivo. Vazio ⇒ nada a reler. Mesma regra de memória de `rejected`.",
