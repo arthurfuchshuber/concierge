@@ -59,6 +59,12 @@ describe("slot autônomo · posse humana", () => {
 });
 
 describe("slot autônomo · projeção da cadeia para o canal", () => {
+  it("M7.5.94: só a resposta que não deixa retorno para depois sai como completa", async () => {
+    const run = (r: Record<string, unknown>) => requestGuestAiReply(REQ, deps({ generate: vi.fn(async () => stored("available", { text: "Tem, sim.", ...r })) }));
+    expect(await run({ promisesReturn: false })).toMatchObject({ reply: "Tem, sim.", complete: true });
+    for (const r of [{ promisesReturn: true }, {}, { promisesReturn: false, handoffNeeded: true }]) expect(await run(r)).not.toHaveProperty("complete");
+  });
+
   it("M7.5.22: o sinal de nota só sai em resposta simples, nunca com encaminhamento nem quando ausente", async () => {
     const g = (r: Record<string, unknown>) => deps({ generate: vi.fn(async () => stored("available", { text: "Bem-vindos!", ...r })) });
     expect(await requestGuestAiReply(REQ, g({ bookingNote: true }))).toEqual({ reply: "Bem-vindos!", handoff: false, bookingNote: true, turnId: "s1" });

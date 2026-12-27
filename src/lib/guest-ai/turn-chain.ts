@@ -86,7 +86,7 @@ import {
 } from "@/lib/guest-ai/validation/semantic-validator";
 import { COMPOSER_VERSION, composeTurnPrompt, type ComposeResult, type ComposeUnavailableReason, type FreeTextGuard } from "@/lib/guest-ai/composer";
 import type { HistoryEntry, HistoryResult } from "@/lib/guest-ai/history";
-import { composeWithinBudget, contextFitCode, type ContextFit } from "@/lib/guest-ai/context-fit";
+import { composeWithinBudget, contextFitCode, contextSizeCode, type ContextFit } from "@/lib/guest-ai/context-fit";
 import { buildGuestProfileContext, type GuestProfileContext } from "@/lib/guest-ai/context/guest-profile";
 import type { GuestProfileLoad } from "@/lib/guest-ai/data/guest-profile.server";
 import type { AvailabilityState, PropertyDossier } from "@/lib/guest-ai/dossier/contracts";
@@ -94,7 +94,7 @@ import { isIssued } from "@/lib/guest-ai/trust";
 import { deriveHumanOwnership, type ConversationOwnershipRow, type HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { isIssuedBatch, type GuestMessageBatch } from "@/lib/guest-ai/batch/message-batch";
 import { resolveSenderIdentity, type SenderIdentity, type SenderIdentitySource } from "@/lib/guest-ai/policy/sender-identity";
-import { evaluateTeamTopic, RELAY_ALREADY_SAID_NOTE, teamOwnedIncidentIds, withoutClosedCases, type ClosedBy, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
+import { evaluateTeamTopic, RELAY_ALREADY_SAID_NOTE, teamOwnedIncidentIds, teamStatusCase, withoutClosedCases, type ClosedBy, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
 import { deriveHumanPause, type HumanPauseSource, type HumanPauseState } from "@/lib/guest-ai/policy/human-pause";
 import {
   checkRequestedEarlyCheckin,
@@ -306,6 +306,8 @@ export interface ChainSecurityChecks {
   alert: "none" | "raised" | "insufficient_evidence";
   /** M7.5.24 · etapa 2 — o que saiu do prompt para caber no teto (só contagens). `null` = o contexto inteiro coube. */
   contextFit?: ContextFit | null;
+  /** Só medição: caracteres de cada parte do que foi ao modelo (`contextSizeCode`). Só números. */
+  contextSize?: string;
   /** M7.5.20 (parte 2): noites acusadas que a declaração, conferida no calendário, explicou. Só datas. */
   stayCleared?: string[];
   /** M7.5.48: condução apontada pela leitura por palavra que não segurou a resposta. Só códigos. */
@@ -1157,6 +1159,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     const prompt = composed.prompt;
     if (!prompt.sourceIds || prompt.sourceIds.size === 0) return refuse("compose", "grounding_unverifiable");
     completed.push("compose");
+    checks.contextSize = contextSizeCode(composed.metrics.sections, composed.dossierSize);
 
     // 7) Saída do modelo (gerador injetado; nunca o Gateway nesta fase)
     let raw: unknown;
@@ -1285,7 +1288,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     }
     const ownership = resolveCaseOwnership(ctx.guest.openCases, decision.caseRelation);
     // M7.5.24: assunto que está com uma pessoa da equipe (sem caso assim, `free` e nada muda)
-    const teamTopic = evaluateTeamTopic(decision, ctx.guest.openCases, /\bteam_topic_confirm\b/.test(input.retryNote ?? ""), (input.retryNote ?? "").includes(RELAY_ALREADY_SAID_NOTE), withdrawalQuoted(decision, history));
+    const teamTopic = evaluateTeamTopic(decision, ctx.guest.openCases, /\bteam_topic_confirm\b/.test(input.retryNote ?? ""), (input.retryNote ?? "").includes(RELAY_ALREADY_SAID_NOTE), withdrawalQuoted(decision, history), history.status === "available" ? teamStatusCase(decision, ctx.guest.openCases, history.entries) : null);
     const situation: ChainSituation = { ...situationOf(decision, ownership), ...(teamTopic.topics.length ? { teamTopic } : {}) };
 
     // B2.5 — IA pausada pela equipe: só `paused` ou `urgent_internal_alert`; NUNCA resposta ao hóspede.

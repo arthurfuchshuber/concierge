@@ -20,8 +20,8 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-27.7");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-27.2");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-27.9");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-27.3");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -123,7 +123,7 @@ describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
       /sem prometer, negar, dar prazo nem garantir aviso/,
       /quem vai entrar depois ou sair antes não precisa de liberação/,
       /Com ctx:metodo_de_acesso autonomo, sem equipe nem encaminhamento/,
-      /Presencial ou nao_comprovado: diga que vai verificar internamente com a equipe a possibilidade de receber nesse horário e marque handoff com urgência alta, team_relay e other_conditions/,
+      /Presencial ou nao_comprovado: diga que vai verificar internamente a possibilidade de receber nesse horário e marque handoff com urgência alta, team_relay e other_conditions/,
     );
   });
   it("madrugada, véspera e previsões", () => {
@@ -143,7 +143,7 @@ describe("Pilar 6 · soberania da equipe", () => {
   it("chamado e decisão pendente limitam só o assunto; fala humana recente prevalece", () => {
     has(
       /limita só o próprio assunto, nunca a conversa/,
-      /a equipe voltará a ele sobre esse ponto/,
+      /você retorna a ele sobre esse ponto/,
       /Fala humana recente prevalece/,
       /Ao retomar depois da equipe, reconstrua o que o hóspede ainda espera de nós/,
     );

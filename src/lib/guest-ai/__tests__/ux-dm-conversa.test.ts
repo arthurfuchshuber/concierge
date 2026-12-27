@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { buildInstructPrompt, composeInstructedReply, type InstructInput } from "@/lib/atendimento-ai.server";
-import { buildDecisionReplyPrompt, buildWaitingReplyPrompt, generateDecisionReply, generateWaitingReply, type DecisionReplyInput, type WaitingReplyInput } from "@/lib/guest-ai-decision-reply.server";
+import { buildDecisionReplyPrompt, generateDecisionReply, type DecisionReplyInput } from "@/lib/guest-ai-decision-reply.server";
 import { resolveOutboundText } from "@/lib/guest-ai/outbound-text";
 import { renderPersona } from "@/lib/guest-ai/persona";
 import { channelVoiceOf, OFFICIAL_LANGUAGE_RULE, type ChannelVoice } from "@/lib/guest-ai/turn/channel-voice";
@@ -17,16 +17,11 @@ const decision = (voice: ChannelVoice): DecisionReplyInput => ({
   conversationId: "c1", triggerMessageId: null, kind: "late_checkout", intent: "approve", time: "13:00", officialCheckout: "11:00", officialCheckin: "15:00",
   guestName: "Ana", guestMessage: "Can I leave at 1pm?", propertyName: "Studio", voice, forbiddenValues: ["4321"],
 });
-const waiting = (voice: ChannelVoice): WaitingReplyInput => ({
-  conversationId: "c1", triggerMessageId: null, guestName: "Ana", guestMessage: "Can I check in earlier?", propertyName: "Studio", voice, forbiddenValues: ["4321"],
-  ask: null, subject: null, officialTime: null,
-});
 const instruct = (voice: ChannelVoice): InstructInput => ({
   conversationId: "c1", propertyName: "Studio", voice, guestName: "Ana", history: [], aiQuestion: null, instruction: "Pode usar a vaga 2", teach: false, forbidden: ["4321"],
 });
 const PROMPTS: Array<[string, (v: ChannelVoice) => string]> = [
   ["decisão da equipe", (v) => String(buildDecisionReplyPrompt(decision(v))[0]!.content)],
-  ["equipe demorou", (v) => String(buildWaitingReplyPrompt(waiting(v))[0]!.content)],
   ["instrução da equipe", (v) => String(buildInstructPrompt(instruct(v))[0]!.content)],
 ];
 
@@ -50,7 +45,6 @@ describe("UX-4 e DM-03: as falas curtas seguem o idioma e a forma do canal", () 
   const llm = { llm: async () => ({ ok: true as const, text: RAW, finishReason: "stop" as const, telemetry: {} as never }) };
   const SPEAK: Array<[string, (v: ChannelVoice) => Promise<string | null | undefined>]> = [
     ["decisão da equipe", async (v) => (await generateDecisionReply(decision(v), llm)).text],
-    ["equipe demorou", async (v) => (await generateWaitingReply(waiting(v), llm)).text],
     ["instrução da equipe", async (v) => (await composeInstructedReply(instruct(v), { llm: async () => ({ ok: true, json: { needs_reply: true, reply: RAW } }) }))?.reply],
   ];
   it.each(SPEAK)("%s: mesma mensagem nos três canais, só a marcação muda", async (_n, speak) => {
@@ -63,7 +57,6 @@ describe("UX-4 e DM-03: as falas curtas seguem o idioma e a forma do canal", () 
     for (const text of ["O código é 𝟒𝟑𝟐𝟏", "O código é **4321**"]) {
       const l = { llm: async () => ({ ok: true as const, text, finishReason: "stop" as const, telemetry: {} as never }) };
       expect(await generateDecisionReply(decision(airbnb), l)).toMatchObject({ source: "fallback", cause: "protected_data" });
-      expect((await generateWaitingReply(waiting(airbnb), l)).source).toBe("fallback");
       expect(await composeInstructedReply(instruct(airbnb), { llm: async () => ({ ok: true, json: { needs_reply: true, reply: text } }) })).toBeNull();
     }
   });

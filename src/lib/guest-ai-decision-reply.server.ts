@@ -104,7 +104,7 @@ export function decidedFact(i: DecisionReplyInput): string {
       : "Pedido: troca de hóspede. Decisão da equipe: não. O que vale: a reserva continua com o titular original.";
   if (i.kind === "cancellation_exception")
     return i.intent === "approve"
-      ? "A equipe AUTORIZOU uma exceção ao cancelamento; diga que a equipe vai tratar o pedido pela plataforma, sem citar valor nem prazo."
+      ? "A equipe AUTORIZOU uma exceção ao cancelamento; diga que vamos tratar o pedido pela plataforma, sem citar valor nem prazo."
       : "Pedido: exceção no cancelamento. Decisão da equipe: não. O que vale: a política da reserva na plataforma.";
   if (i.kind === "commercial_exception")
     return i.intent === "approve"
@@ -228,74 +228,5 @@ export async function generateDecisionReply(
     return { text, source: "model" };
   } catch {
     return fallback("model_failed");
-  }
-}
-
-// ─────────────────────── Retorno quando a equipe demora (M7.5.54) ───────────────────────
-
-export interface WaitingReplyInput extends Pick<DecisionReplyInput, "conversationId" | "triggerMessageId" | "guestName" | "guestMessage" | "propertyName" | "voice" | "forbiddenValues"> {
-  ask: string | null;
-  subject: "entry_time" | "exit_time" | null;
-  officialTime: string | null;
-}
-
-export function buildWaitingReplyPrompt(i: WaitingReplyInput): LlmMessage[] {
-  const official = i.subject && i.officialTime ? `Enquanto não há resposta, ${i.subject === "entry_time" ? "a entrada" : "a saída"} segue combinada para as ${formatHour(i.officialTime)}.` : null;
-  return [
-    {
-      role: "system",
-      content: [
-        `Você é o concierge do imóvel "${i.propertyName}". O hóspede fez um pedido, a equipe ainda não respondeu, e você volta a ele por iniciativa própria, em UMA mensagem.`,
-        "Objetivo: ele saber que não foi esquecido, que ainda não há confirmação e com o que pode contar até lá.",
-        "Use só os fatos abaixo: nada de prazo, valor, alternativa ou promessa de que o pedido será aceito.",
-        languageLine(i.voice),
-        "Escreva com naturalidade e gentileza, em até 45 palavras, sem Markdown nem links.",
-        "Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada. Responda só com o texto da mensagem.",
-      ].join("\n"),
-    },
-    {
-      role: "user",
-      content: [
-        `Nome do hóspede: ${(i.guestName ?? "").trim() || "(não informado)"}`,
-        `Mensagem do hóspede: """${i.guestMessage.slice(0, 600)}"""`,
-        ...(i.ask ? [`O que foi perguntado à equipe: "${i.ask}"`] : []),
-        `Fato: a equipe ainda não confirmou; você avisa assim que ela responder.${official ? ` ${official}` : ""}`,
-      ].join("\n"),
-    },
-  ];
-}
-
-/** Horários escritos no texto ("13h", "13h30", "13:30"), em HH:MM. */
-const timesIn = (t: string): string[] => [...t.matchAll(/\b(\d{1,2})(?:\s?h\s?(\d{2})?|:(\d{2}))(?!\d)/gi)].map((m) => `${m[1]!.padStart(2, "0")}:${m[2] ?? m[3] ?? "00"}`);
-
-/** Nunca lança nem devolve vazio. Horário que não seja o oficial derruba o texto do modelo. */
-export async function generateWaitingReply(i: WaitingReplyInput, deps: DecisionReplyDeps = {}): Promise<{ text: string; source: "model" | "fallback" }> {
-  const first = (i.guestName ?? "").trim().split(/\s+/)[0];
-  const until = i.subject && i.officialTime ? ` Até lá, ${i.subject === "entry_time" ? "a entrada" : "a saída"} segue combinada para as ${formatHour(i.officialTime)}.` : "";
-  const fallback = { text: `${first ? `Oi, ${first}!` : "Oi!"} Sobre o seu pedido, ainda não tenho a confirmação da equipe, e te aviso assim que ela responder.${until}`, source: "fallback" as const };
-  const forbidden = i.forbiddenValues.filter((v) => v.trim().length >= 3);
-  try {
-    const messages = buildWaitingReplyPrompt(i);
-    const r = deps.llm
-      ? await deps.llm(messages, forbidden)
-      : await generateGuestLlm({
-          purpose: "guest_reply",
-          model: GUEST_AI_RESERVE_MODEL,
-          messages,
-          maxOutputTokens: DECISION_REPLY_MAX_OUTPUT_TOKENS,
-          reasoningEffort: "low",
-          responseFormat: "text",
-          timeoutMs: DECISION_REPLY_TIMEOUT_MS,
-          forbiddenValues: forbidden,
-          traceId: "guest-decision-waiting",
-          cost: { origin: "guest_reply.decision_reply", conversationId: i.conversationId, ...(i.triggerMessageId ? { messageId: i.triggerMessageId } : {}) },
-        });
-    if (!r.ok || r.finishReason !== "stop") return fallback;
-    const text = shapeForVoice(r.text, i.voice);
-    if (!text || text.length > 500 || leaks(text, forbidden) || leaks(r.text, forbidden) || /https?:\/\//i.test(r.text)) return fallback;
-    if (timesIn(text).some((t) => t !== i.officialTime?.slice(0, 5))) return fallback;
-    return { text, source: "model" };
-  } catch {
-    return fallback;
   }
 }
