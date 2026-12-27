@@ -16,6 +16,12 @@ describe("analyzeReply · vícios que o titular proibiu", () => {
   it("horário, data e valor não são tratados como senha", () => {
     expect(analyzeReply("O check-in é a partir das 15:00, dia 14/11/2026, diária R$ 1.250,00.").issues).not.toContain("digits_secret_like");
   });
+  it("'o quanto antes' só conta fora de problema; prazo de verdade conta sempre", () => {
+    const t = "Vou verificar internamente e retorno o quanto antes.";
+    expect(analyzeReply(t, { problem: true }).issues).not.toContain("time_promise");
+    has(t, "time_promise");
+    expect(analyzeReply("Resolvo em 10 minutos, o quanto antes, em instantes.", { problem: true }).issues).toContain("time_promise");
+  });
   it("vazio = silêncio", () => expect(analyzeReply("  ").issues).toEqual(["empty"]));
 });
 

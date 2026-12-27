@@ -1136,3 +1136,14 @@ Teste: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`; mutantes em `tools/m
 - Entregar resposta não é follow-up e continua: toque da equipe, instrução dela, volta depois da espera e turno interrompido.
 - Se a equipe nunca toca, o hóspede não recebe mais nada sobre aquele ponto: a cobrança é interna (lembretes).
 - A retomada de consultas paradas ainda não existe no código.
+
+## Responder só ao que foi pedido e fala dos bastidores (M7.5.96 e M7.5.98, 27/12/2026 — `system.2026-12-27.9`)
+Teste: `__tests__/m7596-so-o-que-pediu.test.ts`.
+- Caso real: o hóspede pediu para antecipar a entrada para uma noite ocupada; a IA negou, falou do prazo de cancelamento, que ele não trouxe, e convidou a pedir formalmente a mesma mudança. O próprio roteiro mandava dizer as três coisas.
+- Segundo caso real: cinco perguntas curtas numa consulta viraram 1.201 caracteres, com o detalhe do cadastro em cada resposta. Várias perguntas pedem uma frase para cada; persuadir é um argumento ligado ao que a pessoa contou. No desconto, a posição é a mesma, dita com um só argumento.
+- Linha de base em caracteres (mediana, 14 dias até 27/12): modelo anterior 154 na estadia, 221 na consulta e 210 antes da chegada; Gemini Helium 275, 294 e 349 (amostra pequena, 22 respostas). Comparar depois de publicar.
+- O princípio (`PRINCIPLES`, "Só o que foi pedido"): regra e fato servem para chegar à resposta, não são lista do que dizer; para um não, basta o motivo que o resolve. Em recomendações, cabe ser proativa. Fica só no roteiro do hóspede: o Assistente do painel tem regra própria do titular de visão ampla (princípio 20).
+- Pilar 4.5: o caminho no aplicativo só quando o pedido ainda pode ser atendido. Prazo encerrado impede mudar a data e cancelar sem custo, mas cancelar com custo sempre é possível: a IA não diz que é impossível e só orienta se a pessoa perguntar ou insistir. O cálculo do prazo, `formalChangeRequests` e o aviso à equipe não mudaram.
+- M7.5.98, bastidores na fala: a IA assume em primeira pessoa e, no máximo, diz que verifica internamente e retorna quando possível (em problema, o quanto antes). `INSIDE` (`commitment-text.ts`), um termo e não uma lista, dá a "vou verificar internamente" o mesmo tratamento de "vou verificar com a equipe": exige `handoff.needed`, e na chegada tardia com acesso autônomo segue proibido.
+- Quem pergunta se fala com uma IA ou se há alguém por trás recebe a verdade (persona, `transparent_ai_identity`).
+- LIMITE: é orientação ao modelo, sem trava no código; a prova é a leitura das conversas (rotina de 48 h).

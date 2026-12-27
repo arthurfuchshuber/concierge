@@ -18,11 +18,12 @@ export type IssueCode =
 
 const norm = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-const RULES: Array<{ code: IssueCode; re: RegExp }> = [
+const RULES: Array<{ code: IssueCode; re: RegExp; fineOnProblem?: true }> = [
   { code: "sac_phrase", re: /(essa situacao sera verificada|sera verificado|estamos verificando|aguarde (o )?retorno|estamos a disposicao|sua solicitacao foi (encaminhada|registrada)|seu (relato|pedido) foi registrad|agradecemos o contato|protocolo)/ },
   { code: "third_person_team", re: /(nossa equipe (ja )?(foi|esta|vai|ira)|a equipe (ja )?(foi|esta|vai|ira)|o time (humano|de atendimento)|um atendente (vai|ira)|transferindo para|vou (avisar|acionar) a equipe|vou verificar com a equipe)/ },
   { code: "internal_registration", re: /(registrando internamente|registrei internamente|registrado internamente|anotei internamente|estou registrando|ja registrei|registrei (o|seu) (pedido|aviso|relato))/ },
-  { code: "time_promise", re: /(de imediato|na hora|em instantes|o quanto antes|ja ja|em (alguns|poucos) minutos|daqui a pouco|ainda hoje|em ate \d+ ?(min|hora))/ },
+  { code: "time_promise", re: /(de imediato|na hora|em instantes|ja ja|em (alguns|poucos) minutos|daqui a pouco|ainda hoje|em ate \d+ ?(min|hora))/ },
+  { code: "time_promise", re: /o quanto antes/, fineOnProblem: true },
   { code: "raw_tag", re: /(\[\[|\]\]|\{\{|\}\})/ },
   { code: "generic_opener", re: /(como posso (te )?ajudar hoje|fico a disposicao para qualquer duvida|qualquer duvida estou a disposicao)/ },
 ];
@@ -32,13 +33,21 @@ export interface ReplyIssues {
   chars: number;
 }
 
+/**
+ * M7.5.98 (titular, 27/12/2026): num problema, a IA pode dizer que retorna "o quanto antes"; fora dele, segue contando como
+ * promessa de prazo. Só medição, nenhuma trava de envio.
+ */
+export interface ReplyContext {
+  problem?: boolean;
+}
+
 /** Analisa UM texto enviado ao hóspede. Texto vazio = silêncio (não é defeito; vem como `empty` para contagem). */
-export function analyzeReply(text: string | null | undefined): ReplyIssues {
+export function analyzeReply(text: string | null | undefined, ctx: ReplyContext = {}): ReplyIssues {
   const raw = (text ?? "").trim();
   if (!raw) return { issues: ["empty"], chars: 0 };
   const n = norm(raw);
   const issues = new Set<IssueCode>();
-  for (const r of RULES) if (r.re.test(n)) issues.add(r.code);
+  for (const r of RULES) if (!(r.fineOnProblem && ctx.problem) && r.re.test(n)) issues.add(r.code);
   // sequência de 4+ dígitos fora de horário/data/valor monetário: pode ser senha vazando em texto livre
   if (/(?<![\d:/.,$])(?<!R\$ ?)\b\d{4,8}\b(?!\d|[:/.,]\d)/.test(raw.replace(/\b(19|20)\d{2}\b/g, ""))) issues.add("digits_secret_like");
   if ((raw.match(/!/g) ?? []).length >= 3) issues.add("too_many_exclamations");
