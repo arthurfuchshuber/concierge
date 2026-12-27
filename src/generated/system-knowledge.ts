@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T21:04:05.049Z";
+export const GENERATED_AT = "2026-12-27T21:20:41.135Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1885,6 +1885,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb-account.functions.ts",
     "audience": [],
     "content_hash": "293c22c32af44c9ee4e8b5ef08a2086c"
+  },
+  {
+    "doc_key": "rule:checkForgotten",
+    "kind": "rule",
+    "title": "Regra — checkForgotten",
+    "content": "Uma conversa em que a equipe falou por último. `true` = a IA recebeu a vez. Uma leitura encerrada por espera; o turno\né o de sempre, com a barreira avisada de que as falas da equipe até `teamUntil` já eram conhecidas.",
+    "source_path": "src/lib/forgotten-question.server.ts",
+    "audience": [],
+    "content_hash": "1801be6d181a5197d5fed59697f512b8"
   },
   {
     "doc_key": "rule:checkinNoShowStays",
@@ -12219,6 +12228,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7cdf85e0b703b5088fbbe197ecb9697e"
   },
   {
+    "doc_key": "rule:src/lib/forgotten-question.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em forgotten-question.server.ts",
+    "content": "Pergunta esquecida (M7.5.94, regra do titular de 27/12/2026): a equipe respondeu uma parte e outra pergunta do hóspede\nficou sem retorno. Ao fim da espera, uma leitura barata diz se sobrou algo fora das ocorrências; só o sim dá a vez à IA.\nQuem entende a conversa é a IA; aqui ficam os fatos, as contas e a reserva. Leitura que falha ou fica em dúvida é refeita,\ncom recuo e limite; esgotada, fica registrada e a IA não fala.",
+    "source_path": "src/lib/forgotten-question.server.ts",
+    "audience": [],
+    "content_hash": "2a35c19c99e83681d74b10005c2cf923"
+  },
+  {
     "doc_key": "rule:src/lib/global-overlay-store.ts:6560",
     "kind": "rule",
     "title": "Regra em global-overlay-store.ts",
@@ -13632,6 +13650,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1e0c324410e7f83f161c1d91a1df3703"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/send-barrier.ts:2798",
+    "kind": "rule",
+    "title": "Regra em send-barrier.ts",
+    "content": "M7.5.94: falas da equipe até este instante já eram conhecidas quando a leitura achou a pergunta esquecida, e não\nbarram; qualquer uma mais nova barra. Só o turno com a reserva conferida no banco o preenche.",
+    "source_path": "src/lib/guest-ai/send-barrier.ts",
+    "audience": [],
+    "content_hash": "5274a12840a94d923afae24458567a81"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/slot.server.ts:0",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
@@ -13641,7 +13668,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:11621",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:11981",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é\nconsultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.",
@@ -13650,7 +13677,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "49f4a378f27cfcde06141374aec0bf29"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:14798",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:15158",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Nasce `failed` e só muda quando alguém cuidou da fala: a IA a avaliou (`transferred` se ela declarou o problema e que\nprecisa da equipe) ou outro responde (pessoa atendendo, mensagem mais nova). Caminho novo que esquecer disso conta\ncomo falha, nunca como condução.",
@@ -13659,7 +13686,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0ccdf262ab428ab524e43ef59468c696"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2822",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:2930",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.7.2 A3: só dado estruturado para o rastro do canal (tipos formais finais e origens que contribuíram).\nPresente só em encaminhamento com tipos formais. Não muda texto, motivo, urgência nem decisão.",
@@ -13668,7 +13695,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "13ab8bc44c7c075a8e33ce4d64154650"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3126",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3234",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.22: resposta simples a uma nota sem pergunta nem pedido, escrita sem reserva vinculada. O canal reconfere a\nreserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.",
@@ -13677,7 +13704,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3370",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3478",
+    "kind": "rule",
+    "title": "Regra em slot.server.ts",
+    "content": "M7.5.94: a resposta se basta: nada foi à equipe e nenhum retorno ficou prometido. A volta por pergunta esquecida só\nenvia com ela (regra do titular, 27/12: com reserva feita, nada de \"ainda estou verificando\").",
+    "source_path": "src/lib/guest-ai/slot.server.ts",
+    "audience": [],
+    "content_hash": "4f19ed0e2e6f3d7723f3a643f9f2cef1"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3730",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.5.86: retrato da reserva em que a resposta se baseou; o canal reconfere antes de entregar. Só quando a resposta é o\núnico efeito do turno: com pergunta à equipe, problema, marco ou pendência gravados, refazer desmentiria o que ficou.",
@@ -13686,7 +13722,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "793c7003b1adafe2cc970dbc20eeeec6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:38160",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:38816",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -13695,7 +13731,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2601af9e7d226e4e790ac066a8a53374"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:4275",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:4635",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.1-CREDS-04: a entrega não saiu porque faltava credencial no cadastro. Só tipos, nunca valores. `partial` = o que\nnão dependia dela seguiu ao hóspede. `exclusive` = a credencial é o ÚNICO motivo de a conversa ir à equipe: só\nassim a geração deste turno pode ser descartada depois sem apagar outro assunto. Não muda texto, motivo nem urgência.",
@@ -14217,7 +14253,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b5135f5f067a4e633ca25fdf27771276"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:16151",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:16256",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
@@ -15916,6 +15952,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/team-decision.ts",
     "audience": [],
     "content_hash": "b69780833c8b36a06746aaf8ac9fb494"
+  },
+  {
+    "doc_key": "rule:stayMoment",
+    "kind": "rule",
+    "title": "Regra — stayMoment",
+    "content": "Em que ponto da estadia a pessoa está, só com fatos do banco e na hora do imóvel. `null` = não deu para ler, ou o fuso\nnão está comprovado: sem isso não se julga.",
+    "source_path": "src/lib/forgotten-question.server.ts",
+    "audience": [],
+    "content_hash": "1593a4335807e02ac057ef6bb9ae9508"
   },
   {
     "doc_key": "rule:StayPhase",

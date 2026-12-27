@@ -45,6 +45,8 @@ export type GuestAiRequest = {
   longTurn?: boolean;
   /** M7.1-CREDS-04 (etapa B): só na retomada com reserva conferida. Tipos que faltavam e voltaram ao cadastro. */
   credentialsReturned?: readonly string[];
+  /** M7.5.94: a IA volta por uma pergunta que a equipe deixou sem resposta. */
+  forgottenQuestion?: true;
 };
 
 export type GuestAiReply = {
@@ -64,6 +66,11 @@ export type GuestAiReply = {
    * reserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.
    */
   bookingNote?: true;
+  /**
+   * M7.5.94: a resposta se basta: nada foi à equipe e nenhum retorno ficou prometido. A volta por pergunta esquecida só
+   * envia com ela (regra do titular, 27/12: com reserva feita, nada de "ainda estou verificando").
+   */
+  complete?: true;
   /**
    * M7.5.86: retrato da reserva em que a resposta se baseou; o canal reconfere antes de entregar. Só quando a resposta é o
    * único efeito do turno: com pergunta à equipe, problema, marco ou pendência gravados, refazer desmentiria o que ficou.
@@ -373,6 +380,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
             messageId: req.messageId,
             expectedOwnerId: req.expectedOwnerId ?? null,
             ...(req.credentialsReturned?.length ? { credentialsReturned: req.credentialsReturned } : {}),
+            ...(req.forgottenQuestion ? { forgottenQuestion: true as const } : {}),
           },
           { longTurn: req.longTurn === true, problemReading: () => reading },
         );
@@ -426,6 +434,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
       withdrawnRest?: string | null;
       bareAckWithoutQuestion?: boolean;
       bookingNote?: boolean;
+      promisesReturn?: boolean;
       reservationSeen?: import("@/lib/guest-ai/data/reservation-mark.server").ReservationSeen | null;
       problemTransfer?: { relatedCaseId: string | null } | null;
       problemReported?: boolean;
@@ -597,9 +606,10 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
       // afirmações sem lastro. A IA não fala: a equipe recebe o aviso prioritário e responde com o dado real.
       // a conversa fica com a IA: sem o encaminhamento, quem avisa a equipe da pergunta nova é este aviso
       await tellTeam();
+      const complete = !inParallel && res.promisesReturn === false && res.formalChangeRequests.length === 0 && !res.teamDecision;
       return mustHandoff
         ? withDelivered(formalOf(toHandoff(text, reason, urgency)))
-        : withDelivered({ reply: sanitizeResidualTags(text), handoff: false, ...(res.bookingNote === true ? { bookingNote: true as const } : {}), ...(exclusive && res.reservationSeen ? { reservationSeen: res.reservationSeen } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) });
+        : withDelivered({ reply: sanitizeResidualTags(text), handoff: false, ...(complete ? { complete: true as const } : {}), ...(res.bookingNote === true ? { bookingNote: true as const } : {}), ...(exclusive && res.reservationSeen ? { reservationSeen: res.reservationSeen } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) });
     }
     if (decisionReason !== null) return formalOf(toHandoff("", reason, decisionUrgency));
     if (r.state === "no_suggestion" && !mustHandoff) {
