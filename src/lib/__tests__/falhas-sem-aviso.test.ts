@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
 }));
 
 const db = vi.hoisted(() => ({
+  rpc: async () => ({ data: true, error: null }), // quem edita tem permissão nos dois imóveis
   from: (table: string) => {
     let patch: any = null;
     let ids: string[] | null = null;
