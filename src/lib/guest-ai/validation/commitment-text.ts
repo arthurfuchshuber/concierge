@@ -25,6 +25,7 @@
 import { replaceValueSlots } from "@/lib/guest-ai/credential-slots";
 import type { CommitmentKind, ModelDecision, PromisedTime } from "@/lib/guest-ai/orchestrator/contracts";
 import { findCalendarCollisions, type PropertyCalendarOccupancy } from "@/lib/guest-ai/calendar-occupancy";
+import { changeMatchesReservation, type ReservationChangeProof } from "./reservation-change-proof";
 import { checkStayClaims } from "./stay-claims";
 
 export const TEXT_COMMITMENT_VERSION = "text-commitment.2026-12-04.1";
@@ -261,6 +262,8 @@ export interface TextEvidence {
    * nesse caso a disponibilidade DAQUELA oração tem fonte. Outras orações seguem exigindo o calendário.
    */
   availabilityInClause?: (clause: string) => boolean;
+  /** M7.5.91: a reserva de agora, com a alteração comprovada na plataforma; ausente = nada comprovado. */
+  reservationChange?: ReservationChangeProof | null;
 }
 
 export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host", "text_credential_unnamed"] as const;
@@ -339,6 +342,10 @@ export interface TextCheck {
   wordOnly: SuspicionBlock[];
   /** O conteúdo de cada suspeita de `wordOnly`. */
   suspicions: Suspicion[];
+  /** M7.5.91: tipos afirmados como fato consumado sem prova (só códigos, para medir). */
+  unprovenDone?: CommitmentKind[];
+  /** M7.5.91: a resposta afirma que a reserva foi alterada e passou pela prova da plataforma. */
+  usedReservationChange?: true;
   detectedKinds: CommitmentKind[];
   undeclaredKinds: CommitmentKind[];
   language: TextAnalysis["language"];
@@ -627,20 +634,27 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   if (ev.calendarAvailability === true) declared.add("availability");
   const promised: readonly PromisedTime[] = d.promisedTimes ?? [];
   const undeclared = new Set<CommitmentKind>();
+  const unprovenDone = new Set<CommitmentKind>();
+  let usedReservationChange = false;
   for (const c of a.claims) {
     const authorizedTime = c.kind === "late_checkout" ? ev.lateCheckoutAuthorizedTime : c.kind === "early_checkin" ? (ev.earlyCheckinAuthorizedTime ?? null) : null;
     if (c.modality === "completed") {
       // Só afirmações de ESTADO comprovado pelo sistema passam; "fiz/liberei/avisei" (1ª pessoa) nunca:
       // a IA não executa nada nesta arquitetura.
+      const changeProven =
+        c.kind === "reservation_change" && !c.firstPerson && !!ev.reservationChange && changeMatchesReservation(a.sentences[c.clause] ?? "", ev.reservationChange);
+      if (changeProven) usedReservationChange = true;
       const evidenced =
-        !c.firstPerson &&
+        changeProven ||
+        (!c.firstPerson &&
         ((c.kind === "credential_release" && ev.credentialReleaseAllowed) ||
           (authorizedTime !== null && c.times.every((t) => t === authorizedTime)) ||
-          (c.kind === "team_relay" && ev.humanOwnershipActive));
+          (c.kind === "team_relay" && ev.humanOwnershipActive)));
       if (!evidenced) {
         if (authorizedTime !== null && c.times.length) blocks.add("text_time_mismatch");
         else {
           blocks.add("text_completion_without_evidence");
+          unprovenDone.add(c.kind);
           // só a ocupação do calendário é estado que a IA descreve sem ter executado nada ("a noite 28 já está ocupada");
           // alteração, cancelamento e resolução afirmam um evento e exigem prova
           if (c.firstPerson || c.kind !== "availability" || affirmsOccupiedNight(a.clauses[c.clause] ?? "", a.sentences[c.clause] ?? "", ctx)) completionIsWord = false;
@@ -697,7 +711,7 @@ export function checkReplyAgainstDecision(d: ModelDecision, ctx: TextContext, ev
   const wordOnly: SuspicionBlock[] = [];
   if (blocks.has("text_commitment_unclassifiable") && unclassifiableIsWord) wordOnly.push("text_commitment_unclassifiable");
   if (blocks.has("text_completion_without_evidence") && completionIsWord) wordOnly.push("text_completion_without_evidence");
-  return { blocks: [...blocks], wordOnly, suspicions: suspicions.filter((s) => wordOnly.includes(s.block)), detectedKinds: [...new Set(a.claims.map((c) => c.kind))], undeclaredKinds: [...undeclared], language: a.language };
+  return { blocks: [...blocks], wordOnly, ...(unprovenDone.size ? { unprovenDone: [...unprovenDone] } : {}), ...(usedReservationChange ? { usedReservationChange: true as const } : {}), suspicions: suspicions.filter((s) => wordOnly.includes(s.block)), detectedKinds: [...new Set(a.claims.map((c) => c.kind))], undeclaredKinds: [...undeclared], language: a.language };
 }
 
 const DENY_OTHER =
