@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T00:01:01.777Z";
+export const GENERATED_AT = "2026-12-27T00:05:37.209Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -7326,10 +7326,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:PropertyIdInput",
     "kind": "rule",
     "title": "Regra — PropertyIdInput",
-    "content": "PLAYBOOK DO IMÓVEL — leitura e gravação (21/10/2026).\n\nO Playbook é o cadastro do imóvel editado direto na tela: o valor dos campos\nmanuais é gravado nas MESMAS colunas/listas que o guia e a IA já leem — nada\né copiado para outro lugar. Só o que não tinha coluna (voltagem, lixo…), a\n\"Nota do anfitrião\" e as linhas criadas à mão vão para\n`property_playbook_entries`. O acesso é o do imóvel (`user_can_access_property`).",
+    "content": "PLAYBOOK DO IMÓVEL — leitura e gravação (21/10/2026).\n\nO Playbook é o cadastro do imóvel editado direto na tela: o valor dos campos\nmanuais é gravado nas MESMAS colunas/listas que o guia e a IA já leem — nada\né copiado para outro lugar. Só o que não tinha coluna (voltagem, lixo…), a\n\"Nota do anfitrião\" e as linhas criadas à mão vão para\n`property_playbook_entries`. Lê quem enxerga o imóvel (`user_can_access_property`); grava quem, além disso, tem a\npermissão de editar imóveis na conta dona dele (`openForEdit`).",
     "source_path": "src/lib/playbook.functions.ts",
     "audience": [],
-    "content_hash": "06c6709a551fcc7af7ae8b902b261ba2"
+    "content_hash": "ac8104b8a544e2234abbf5b4b1de0350"
   },
   {
     "doc_key": "rule:PropertyLinks",
@@ -14838,7 +14838,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f09b82f6c37a4bd3cf14461841d4d114"
   },
   {
-    "doc_key": "rule:src/lib/playbook.functions.ts:3643",
+    "doc_key": "rule:src/lib/playbook.functions.ts:4101",
     "kind": "rule",
     "title": "Regra em playbook.functions.ts",
     "content": "Comodidades do anúncio PÚBLICO agrupadas pelas categorias oficiais do Airbnb (Fase 45). Só exibição na\nseção 3 do Dossiê: fica FORA de `source`/`buildPlaybook`, então não muda o que a IA lê.",
@@ -14859,10 +14859,28 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/property-credentials.functions.ts:483",
     "kind": "rule",
     "title": "Regra em property-credentials.functions.ts",
-    "content": "COFRE DE CREDENCIAIS NO ONBOARDING (Fase 45, 12/12/2026).\n\nTrês funções, todas com a sessão da pessoa (RLS) e conferência de acesso ao imóvel:\n - `listPropertiesMissingCredentials`: imóveis ativos da conta sem NENHUM dos três dados de chegada\n (código da porta, código do portão, senha do Wi-Fi). Só ids e contagem: nenhum valor secreto sai daqui.\n - `getQuickCredentialsData`: o que a janela \"Credenciais rápidas\" mostra por imóvel. Os códigos já\n cadastrados NUNCA voltam ao navegador; só a indicação de que existem (regra de 16/09/2026).\n - `savePropertyAccess`: grava nas MESMAS colunas do imóvel que o Dossiê, o Guia e a IA já leem\n (`lock_code`, `lock_instructions`, `lock_label`, `access_mode`, `wifi_ssid`, `wifi_password`).\n Campo vazio = mantém o que já existe. Auditoria sem valores (só nomes dos campos).",
+    "content": "COFRE DE CREDENCIAIS NO ONBOARDING (Fase 45, 12/12/2026).\n\nTrês funções, todas com conferência de acesso ao imóvel; gravar exige a permissão de editar imóveis:\n - `listPropertiesMissingCredentials`: imóveis ativos da conta sem NENHUM dos três dados de chegada\n (código da porta, código do portão, senha do Wi-Fi). Só ids e contagem: nenhum valor secreto sai daqui.\n - `getQuickCredentialsData`: o que a janela \"Credenciais rápidas\" mostra por imóvel. Os códigos já\n cadastrados NUNCA voltam ao navegador; só a indicação de que existem (regra de 16/09/2026).\n - `savePropertyAccess`: grava nas MESMAS colunas do imóvel que o Dossiê, o Guia e a IA já leem\n (`lock_code`, `lock_instructions`, `lock_label`, `access_mode`, `wifi_ssid`, `wifi_password`).\n Campo vazio = mantém o que já existe. Auditoria sem valores (só nomes dos campos).",
     "source_path": "src/lib/property-credentials.functions.ts",
     "audience": [],
-    "content_hash": "a28f155c09fec05bd1fbc9ca18b2cc9f"
+    "content_hash": "312952da66c8431e926cebf4bafb6155"
+  },
+  {
+    "doc_key": "rule:src/lib/property-edit-access.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-edit-access.server.ts",
+    "content": "QUEM EDITA O DOSSIÊ E AS CREDENCIAIS RÁPIDAS (decisão do titular, 26/12/2026).\n\nGrava quem tem a permissão de editar imóveis (`library_edit`) na conta DONA do imóvel, a mesma que o editor do imóvel\njá exige. Titular e administrador gravam como antes, com a própria sessão. O membro com a permissão grava pelo cliente\nde serviço, porque a regra de `properties` e das listas só aceita titular e administrador; por isso a conferência é\nfeita AQUI, no servidor, e antes da primeira gravação. Sem a permissão, nada é gravado, nem as linhas próprias.\n\nQuem chama já conferiu que a pessoa enxerga cada imóvel (`user_can_access_property`) e filtra toda gravação feita com\n`db` pelo imóvel conferido.",
+    "source_path": "src/lib/property-edit-access.server.ts",
+    "audience": [],
+    "content_hash": "a3c1b121fb545367681f478abecc509e"
+  },
+  {
+    "doc_key": "rule:src/lib/property-edit-access.server.ts:1105",
+    "kind": "rule",
+    "title": "Regra em property-edit-access.server.ts",
+    "content": "Trilha do que o membro gravou, com o nome DELE. O gatilho do banco ignora o cliente de serviço, então sem isto a\nedição ficaria sem autor. Titular e administrador já são registrados pelo gatilho. Só nomes de campos, nunca valores.",
+    "source_path": "src/lib/property-edit-access.server.ts",
+    "audience": [],
+    "content_hash": "38c44b21cbfd73038977755d19132b28"
   },
   {
     "doc_key": "rule:src/lib/property-geo.server.ts:0",

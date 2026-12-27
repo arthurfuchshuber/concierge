@@ -61,6 +61,7 @@ const QUEM = {
   "titular de outra conta": OUTRO_TITULAR,
   "operador que só vê outro imóvel": U(10),
   "membro desligado": U(11),
+  "administrador do sistema sem vínculo com a conta": U(12),
 } as const;
 type Quem = keyof typeof QUEM;
 const PODE: Quem[] = [
@@ -82,7 +83,7 @@ INSERT INTO auth.users (id) VALUES ${Object.values(QUEM)
   .map((u) => `('${u}')`)
   .join(",")};
 INSERT INTO public.properties (id, owner_id) VALUES ('${P1}','${TITULAR}'),('${P2}','${TITULAR}'),('${OUTRA}','${OUTRO_TITULAR}');
-INSERT INTO public.user_roles VALUES ('${QUEM["membro administrador do sistema"]}','admin');
+INSERT INTO public.user_roles VALUES ('${QUEM["membro administrador do sistema"]}','admin'),('${QUEM["administrador do sistema sem vínculo com a conta"]}','admin');
 INSERT INTO public.account_members (owner_id, member_user_id, status, role, all_properties) VALUES
  ${[
    m("co-titular", "owner"),
@@ -340,6 +341,29 @@ describe("preso ao imóvel conferido", () => {
       ),
     ).rejects.toThrow(/Nada foi alterado/);
     expect(foto()).toBe(antes);
+  });
+});
+
+describe("a conferência é de TODOS os imóveis pedidos, numa conta só", () => {
+  const conferir = async (ids: string[]) =>
+    (await import("@/lib/property-edit-access.server")).resolvePropertyEditor(ctxNow, ids);
+  it("um imóvel que a pessoa não enxerga recusa o conjunto", async () => {
+    entrar("operador com a permissão");
+    await expect(conferir([P1, OUTRA])).rejects.toThrow(RECUSA);
+    await expect(conferir([])).rejects.toThrow(RECUSA);
+  });
+  it("titular de uma conta que só lê a outra não ganha a escrita dela", async () => {
+    psql(
+      `INSERT INTO public.account_members (owner_id, member_user_id, status, role, all_properties) VALUES ('${OUTRO_TITULAR}','${TITULAR}','active','viewer',true);`,
+    );
+    try {
+      entrar("titular");
+      await expect(conferir([P1, OUTRA])).rejects.toThrow(RECUSA);
+      await expect(conferir([OUTRA])).rejects.toThrow(RECUSA);
+      await expect(conferir([P1, P2])).resolves.toBeTruthy();
+    } finally {
+      psql(`DELETE FROM public.account_members WHERE owner_id='${OUTRO_TITULAR}';`);
+    }
   });
 });
 
