@@ -335,6 +335,16 @@ describe("a conferência", () => {
     expect(warn.mock.calls).toEqual([line, line]);
     warn.mockRestore();
   });
+  it("imóvel pedido que não voltou: confere com os encontrados e registra; leitura completa não registra", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const clean = await fetchTextCleaner(fakeDb({}).db as never, ["p1", "nada"]);
+    expect(clean!(TYPED)).toBe(CLEAN);
+    expect(warn.mock.calls).toEqual([["[guest-ai] text_conference_unavailable", "painel"]]);
+    warn.mockClear();
+    await fetchTextCleaner(fakeDb({}).db as never, ["p1", "p2"]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
   it("limpa os campos pedidos e não toca no resto nem na linha original", async () => {
     const { db } = fakeDb({});
     const clean = await fetchTextCleaner(db as never, ["p1"]);

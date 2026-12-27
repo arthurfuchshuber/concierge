@@ -487,6 +487,8 @@ export async function fetchTextCleaner(personDb: GuestAiDb, propertyIds: readonl
   try {
     const read = await readRegistered(personDb, ids, null);
     if (!read) return conferenceUnavailable("painel");
+    // imóvel pedido que não voltou: confere com os encontrados e deixa o registro técnico
+    if (ids.some((id) => !read.ids.includes(id))) conferenceUnavailable("painel");
     const matcher = createRegisteredValueMatcher(read.valuesOf(read.ids), read.facts);
     return (text) => scrubRegistered(matcher, [text]).texts[0]!;
   } catch {
