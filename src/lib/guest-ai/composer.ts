@@ -41,6 +41,7 @@ import { catalogFact } from "@/lib/guest-ai/credential-catalog";
 import { guideSectionsFact } from "@/lib/guest-ai/guide-sections";
 import { reservationLinksFactValue } from "@/lib/guest-ai/reservation-relation";
 import { reservationAlterationFactValue } from "@/lib/guest-ai/reservation-alteration";
+import { measureDossiers, type DossierSize } from "@/lib/guest-ai/context-fit";
 import { timeAnchorFact } from "@/lib/guest-ai/time-anchor";
 import { calendarFactValue } from "@/lib/guest-ai/calendar-occupancy";
 import type { ComposedPrompt, ConversationContext, UnitHandleTableLike } from "@/lib/guest-ai/orchestrator/contracts";
@@ -213,6 +214,8 @@ export type ComposeResult =
       kind: "prompt";
       prompt: ComposedPrompt;
       metrics: BudgetMetrics;
+      /** Só medição: quanto das fichas é informação e quanto é forma. `null` = sem ficha. */
+      dossierSize: DossierSize | null;
       manifest: ComposeManifest;
       guardMetrics: GuardMetrics;
       dossierRefs: DossierRef[];
@@ -993,6 +996,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let sentAfterJson: string | null = null;
   let linkedJson: string | null = null;
   let dossierJson: string | null = null;
+  let dossierSize: DossierSize | null = null;
   let profileJson: string | null = null;
   const profileIds: string[] = [];
   let eventsJson: string | null = null;
@@ -1060,6 +1064,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
         dossierRefs.push({ ref, propertyId: d.propertyId, role: d.role });
         return dossierItem(d, ref, guarded, dossierIds);
       });
+      dossierSize = measureDossiers(items);
       dossierJson = encodeDataBlock(items);
       // O Explorar do anfitrião NÃO entra no prompt (07/11/2026): é navegação do hóspede, não base nem teto
       // da IA. Lugares e distâncias reais vêm das ferramentas de consulta (Google Places / rotas).
@@ -1181,6 +1186,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
       ...(input.unitsV7 ? { unitHandles: input.unitsV7.handles } : {}),
     },
     metrics: verdict.metrics,
+    dossierSize,
     manifest: {
       promptVersion: input.unitsV7 ? PROMPT_VERSION_V7 : PROMPT_VERSION,
       guard: { id: guard.id, version: guard.version },

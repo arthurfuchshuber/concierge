@@ -8,6 +8,7 @@ import {
   composeWithinBudget,
   contextFitCode,
   contextSizeCode,
+  measureDossiers,
   omitOldest,
 } from "@/lib/guest-ai/context-fit";
 import { composeTurnPrompt, type ComposeResult } from "@/lib/guest-ai/composer";
@@ -289,12 +290,14 @@ describe("cadeia e rastro", () => {
     );
   });
   it("tamanho: soma as partes, conta itens e texto do dossiê e não leva texto", () => {
-    const d = {
-      entries: [
-        { label: "Wi-Fi", value: "sim", note: null },
-        { label: "Vaga", value: null, note: "segredo" },
+    const item = {
+      ref: "principal",
+      entradas: [
+        { id: "abc", rotulo: "Wi-Fi", valor: "sim", tipo: "x", fonte: "yy", temporal: "z" },
+        { id: "abc", rotulo: "Vaga", valor: null, tipo: "x", fonte: "yy", temporal: "z", nota_do_anfitriao: "segredo", data: "2026-01-02", tambem_em: ["faq"] },
       ],
-      manuals: [{ title: "Gás", description: null, body: "abrir" }],
+      manuais: [{ id: "m", titulo: "Gás", conteudo: "abrir", imagens: 2 }],
+      conflitos_entre_fontes: ["cama"],
     };
     const code = contextSizeCode(
       [
@@ -303,8 +306,8 @@ describe("cadeia e rastro", () => {
         { name: "dossiers", chars: 90 },
         { name: "closing", chars: 2 },
       ],
-      [d, d],
+      measureDossiers([item, item]),
     );
-    expect(code).toBe("tamanho:sis=10;outros=3;dos=90;dosn=2;dositens=6;dostxt=54");
+    expect(code).toBe("tamanho:sis=10;outros=3;dos=90;dosn=2;dositens=6;dostxt=108;dosrep=30");
   });
 });

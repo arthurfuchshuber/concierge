@@ -1159,8 +1159,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     const prompt = composed.prompt;
     if (!prompt.sourceIds || prompt.sourceIds.size === 0) return refuse("compose", "grounding_unverifiable");
     completed.push("compose");
-    const sentCandidates = fit?.dropped.includes("alternativos") ? [] : (dossiers?.candidates ?? []);
-    checks.contextSize = contextSizeCode(composed.metrics.sections, dossiers ? [dossiers.primary, ...sentCandidates] : []);
+    checks.contextSize = contextSizeCode(composed.metrics.sections, composed.dossierSize);
 
     // 7) Saída do modelo (gerador injetado; nunca o Gateway nesta fase)
     let raw: unknown;
