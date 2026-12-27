@@ -28,7 +28,7 @@ function from(table: string) {
   b.select = () => b;
   for (const m of ["eq", "in", "order", "limit"]) b[m] = () => b;
   b.maybeSingle = () => Promise.resolve({ data: { lock_label: null, access_mode: "public" }, error: null });
-  b.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(res);
+  b.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: rec.op === "update" ? [{ id: PID }] : [], error: null }).then(res);
   return b;
 }
 const ctx = { userId: "u1", supabase: { from, rpc: async () => ({ data: true, error: null }) } };

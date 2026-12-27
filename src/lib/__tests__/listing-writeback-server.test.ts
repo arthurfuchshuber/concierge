@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pushListingSettings } from "@/lib/listing-writeback.server";
 
@@ -23,6 +24,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
       return chain;
     },
     insert: async () => ({ error: null }),
+    delete: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }),
     update: (value: unknown) => { mocks.update(value); return { eq: async () => ({ error: mocks.updateError }) }; },
   }),
 } }));
@@ -46,8 +48,12 @@ beforeEach(() => {
   mocks.twins = [];
 });
 
+/** Leitura ao vivo com as regras do anúncio; `start` é a hora de check-in que o Airbnb mostra. */
+const rules = (start: string) => ({ booking_settings: { instant_booking_allowed_category: "everyone", check_in_time_start: start, check_out_time: 11, guest_controls: { allows_pets_as_host: false, pet_capacity: null } } });
+
 describe("envio e reflexo local do anúncio", () => {
   it("envia horário, recalcula fatos e preserva identificação", async () => {
+    mocks.details.mockResolvedValueOnce(rules("14")).mockResolvedValueOnce(rules("15"));
     const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { checkin_time: "15:00" } });
     expect(r.ok).toBe(true);
     expect(mocks.request).toHaveBeenCalledWith(expect.objectContaining({ body: { channel_rate_plan_id: "mapping", data: { instant_booking_allowed_category: "everyone", check_in_time_start: "15" } } }));
@@ -72,12 +78,48 @@ describe("envio e reflexo local do anúncio", () => {
     expect((await pushListingSettings({ propertyId: "property", userId: "user", patch: { pricing: { default_daily_price: 350 } } })).ok).toBe(false);
     expect(mocks.request).not.toHaveBeenCalled();
   });
+  it("publicar leva o código do anúncio; sem ele nada sai", async () => {
+    expect((await pushListingSettings({ propertyId: "property", userId: "user", patch: { published: true } })).ok).toBe(true);
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+    expect(mocks.request).toHaveBeenCalledWith(expect.objectContaining({ method: "PUT", path: "/channels/channel/execute/publish", body: { listing_id: "123456" } }));
+    mocks.request.mockClear();
+    mocks.target["airbnb_listing_id"] = null;
+    expect((await pushListingSettings({ propertyId: "property", userId: "user", patch: { published: false } })).ok).toBe(false);
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
   it("pedido igual não gera envio", async () => {
+    mocks.details.mockResolvedValue(rules("14"));
     expect((await pushListingSettings({ propertyId: "property", userId: "user", patch: { checkin_time: "14:00" } })).ok).toBe(true);
     expect(mocks.request).not.toHaveBeenCalled();
   });
+  it("regras do anúncio: sem a leitura ao vivo, nada é enviado", async () => {
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { checkin_time: "15:00" } });
+    expect(r).toMatchObject({ ok: false, sent: [] });
+    expect(r.errors[0]).toMatch(/nada foi alterado/);
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+  it("política e controles partem do que o Airbnb tem agora, não da cópia guardada", async () => {
+    mocks.target["raw_settings"] = { booking_setting: { instant_booking_allowed_category: "everyone", guest_controls: { allows_pets_as_host: true, allows_events_as_host: true } } };
+    const now = { ...rules("14").booking_settings, guest_controls: { allows_pets_as_host: false, allows_events_as_host: false, allows_smoking_as_host: false } };
+    mocks.details.mockResolvedValueOnce({ booking_settings: now }).mockResolvedValueOnce({ booking_settings: { ...now, guest_controls: { ...now.guest_controls, allows_smoking_as_host: true } } });
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { guest_controls: { allows_smoking_as_host: true } } });
+    expect(r.ok).toBe(true);
+    expect((mocks.request.mock.calls[0]![0].body as any).data.guest_controls).toEqual({ allows_pets_as_host: false, allows_events_as_host: false, allows_smoking_as_host: true });
+  });
+  it("o Airbnb não mostrou a regra depois do envio ⇒ não é sucesso, e fica guardado o que vale lá", async () => {
+    mocks.details.mockResolvedValue(rules("14"));
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { checkin_time: "15:00" } });
+    expect(r).toMatchObject({ ok: false, sent: ["listing_booking_settings"] });
+    expect(r.errors.join(" ")).toMatch(/não confirmou/);
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ raw_settings: expect.objectContaining({ live_listing: expect.objectContaining({ booking_settings: expect.objectContaining({ check_in_time_start: "14" }) }) }) }));
+  });
+  it("releitura indisponível: avisa que não conferiu", async () => {
+    mocks.details.mockResolvedValueOnce(rules("14")).mockResolvedValue(null);
+    expect((await pushListingSettings({ propertyId: "property", userId: "user", patch: { checkin_time: "15:00" } })).errors.join(" ")).toMatch(/não consegui conferir/);
+  });
   it("falha ao persistir o reflexo não é sucesso", async () => {
     mocks.updateError = { message: "failure" };
+    mocks.details.mockResolvedValueOnce(rules("14")).mockResolvedValueOnce(rules("15"));
     const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { checkin_time: "15:00" } });
     expect(r.ok).toBe(false);
     expect(r.sent).toEqual(["listing_booking_settings"]);
@@ -138,7 +180,8 @@ describe("taxas do anúncio pelo Dossiê (15/12/2026)", () => {
     mocks.details
       .mockResolvedValueOnce(live([CLEAN, SHORT]))
       .mockResolvedValueOnce(live([{ ...CLEAN, amount: 300 }, SHORT]))
-      .mockResolvedValueOnce({ ...live([{ ...CLEAN, amount: 160 }]), pricing_settings: { listing_currency: "BRL", default_daily_price: 220, guests_included: 2, price_per_extra_person: 29, standard_fees: [{ ...CLEAN, amount: 160 }] } });
+      .mockResolvedValueOnce({ ...live([{ ...CLEAN, amount: 160 }]), pricing_settings: { listing_currency: "BRL", default_daily_price: 220, guests_included: 2, price_per_extra_person: 29, standard_fees: [{ ...CLEAN, amount: 160 }] } })
+      .mockResolvedValueOnce(live([{ ...CLEAN, amount: 300 }]));
     const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 300 }] } });
     expect(r.ok).toBe(true);
     const twin = mocks.request.mock.calls[1]![0];
@@ -146,8 +189,16 @@ describe("taxas do anúncio pelo Dossiê (15/12/2026)", () => {
     expect(twin.body.pricing_settings).toEqual({ currency: "BRL", default_daily_price: 220, guests_included: 2, price_per_extra_person: 29, standard_fees: [{ ...CLEAN, amount: 300 }] });
   });
 
+  it("gêmeo que não mostra a taxa depois do envio vira aviso", async () => {
+    mocks.twins = [{ channel_id: "channel", twin_listing_id: "999999", twin_rate_plan_id: "twin-rate" }];
+    mocks.cache.mockResolvedValue({ data: { attributes: { rate_plans: [{ id: "mapping", rate_plan_id: "rate" }, { id: "twin-mapping", rate_plan_id: "twin-rate" }] } } });
+    mocks.details.mockResolvedValueOnce(live([CLEAN])).mockResolvedValueOnce(live([{ ...CLEAN, amount: 300 }])).mockResolvedValue(live([CLEAN]));
+    const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 300 }] } });
+    expect(r.errors.join(" ")).toMatch(/anúncio gêmeo/);
+  });
+
   it("regra de estadia vai com o bloco inteiro lido do Airbnb (noites mínimas por data intactas)", async () => {
-    mocks.details.mockResolvedValue(live([CLEAN]));
+    mocks.details.mockResolvedValueOnce(live([CLEAN])).mockResolvedValue({ ...live([CLEAN]), availability_rules: { ...live([CLEAN]).availability_rules, turnover_days: 1 } });
     const r = await pushListingSettings({ propertyId: "property", userId: "user", patch: { availability: { turnover_days: 1 } } });
     expect(r.ok).toBe(true);
     expect(sentBody()).toEqual({ availability_settings: { booking_lead_time: 1, max_days_notice: 270, default_min_nights: 2, default_max_nights: 360, turnover_days: 1, seasonal_min_nights: [{ start_date: "2026-12-23", end_date: "2026-12-28", min_nights: 4 }] } });

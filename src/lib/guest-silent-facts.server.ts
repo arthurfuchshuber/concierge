@@ -70,6 +70,8 @@ export interface SilentPorts {
   claimRead: (turn: ValidatedTurn, day: string) => Promise<"claimed" | "limit" | "unavailable">;
   read: (input: OpsExtractorInput) => Promise<OpsReading>;
   run: (input: OpsRunInput, state: OpsState, now: Date) => Promise<{ status: string; applied?: number; failed?: number }>;
+  /** Desfaz a espera criada pela IA (nunca a do anfitrião). */
+  undoEntryHold: (turn: ValidatedTurn) => Promise<unknown>;
   record: (turn: ValidatedTurn, outcome: SilentReadOutcome, code: string | null, kinds: readonly SilentKind[]) => Promise<void>;
 }
 
@@ -135,7 +137,11 @@ export async function readGuestFacts(
       };
       const reading = await ports.read(readInput);
       const milestone = reading.signals?.hospitalityMilestone ?? null;
-      if (!milestone) return await done("no_milestone", reading.reason ?? "reader_no_signal");
+      if (!milestone) {
+        // Só o retorno explícito do leitor desfaz a espera; prazo, erro e falta de sinal nunca.
+        if (reading.reason === "reader_abstain_access_unresolved" && state.cards?.checkin?.standby === "ai") await ports.undoEntryHold(turn);
+        return await done("no_milestone", reading.reason ?? "reader_no_signal");
+      }
       const kind = kinds.find((k) => MILESTONES[k] === milestone.kind);
       if (!kind) return await done("refused", "milestone_not_expected_today");
       const input: OpsRunInput = {
@@ -202,6 +208,10 @@ async function policyVerdict(input: OpsRunInput, state: OpsState, now: Date): Pr
   }).find((e) => input.only!.includes(e.action));
   if (!ev) return "no_evaluation";
   return ev.outcome === "refused" ? (ev.code ?? "refused") : null;
+}
+
+export async function undoEntryHoldOf(turn: ValidatedTurn): Promise<void> {
+  if (turn.reservationId) await (await import("@/lib/host-milestone/standby.server")).undoAiEntryHold(turn.propertyId, turn.reservationId);
 }
 
 type EventDb = SupabaseClient;
@@ -284,6 +294,7 @@ async function productionPorts(db: EventDb, mode: SilentMode = "silent"): Promis
     claimRead: (turn, day) => claimDailyRead(db, turn, day),
     read: (input) => reader.readOpsSignals(input),
     run: (input, state, now) => executor.runOps(input, { loadState: async () => state, now: () => now }),
+    undoEntryHold: undoEntryHoldOf,
     record: async (turn, outcome, code, kinds) => {
       await events.recordSystemEvent(db, {
         id: events.eventIdOf(SILENT_RESULT_EVENT, mode === "silent" ? turn.messageId : `${turn.messageId}:${mode}`),
