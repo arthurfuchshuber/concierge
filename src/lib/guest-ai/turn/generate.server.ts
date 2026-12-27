@@ -241,6 +241,8 @@ export interface TurnGenerateDeps {
    * mesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).
    */
   entryReread?: (input: { turn: ValidatedTurn; code: OpsRefusalCode | null; suggestionId: string | null }) => Promise<unknown>;
+  /** M7.5.72: desfaz a espera da entrada criada pela IA, quando o leitor diz que o acesso não se resolveu. */
+  undoEntryHold?: (turn: ValidatedTurn) => Promise<unknown>;
   /**
    * M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;
    * nunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.
@@ -997,6 +999,8 @@ export async function generateGuestAiTurn(
     // LEITOR DE RESERVA (11/11/2026, "uma cabeça só"): só roda quando a resposta NÃO produziu decisão validada
     // (prazo, erro, saída inválida, bloqueio). M7.1-OPS-01 (2a): prazo e cancelamento PRÓPRIOS, para que uma geração
     // que gastou o tempo inteiro não leve junto o "já saímos" do hóspede. Continua dentro da mesma requisição.
+    const undoEntryHold: NonNullable<TurnGenerateDeps["undoEntryHold"]> =
+      deps.undoEntryHold ?? (async (t) => (deps.ops ? undefined : (await import("@/lib/guest-silent-facts.server")).undoEntryHoldOf(t)));
     const runReaderFallback = async (): Promise<void> => {
       if (!opsPhase || !history || history.status !== "available") return;
       if (opsPhase !== "pre_stay" && opsPhase !== "in_stay" && opsPhase !== "post_checkout") return;
@@ -1083,7 +1087,11 @@ export async function generateGuestAiTurn(
           await deterministicOnly();
           return;
         }
-        if (!hasOpsSignal(signals)) noAdvanceReason = reading.reason ?? "reader_no_signal";
+        if (!hasOpsSignal(signals)) {
+          noAdvanceReason = reading.reason ?? "reader_no_signal";
+          // M7.5.72: acesso não resolvido, dito pelo leitor, desfaz a espera que a IA tinha criado
+          if (reading.reason === "reader_abstain_access_unresolved") await undoEntryHold(turn);
+        }
         else if (await guestWroteAfter(lastRead)) {
           noAdvanceReason = "reader_newer_message";
           await deterministicOnly();

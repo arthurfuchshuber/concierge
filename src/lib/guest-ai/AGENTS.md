@@ -836,6 +836,17 @@ Testes: `__tests__/m7539-entrada-qualquer-assunto.test.ts`.
 - O motivo do não avanço é gravado no fim, por ela. Gravar antes ocuparia a chave mensagem + ação e impediria a baixa.
 - Se o modelo reconhece melhor a entrada nessa segunda leitura é algo que só se mede em produção.
 
+## Entrada reconhecida com a estadia anterior aberta (M7.5.72, 26/12/2026)
+Testes: `src/lib/__tests__/m7572-entrada-em-espera.test.ts`; mutantes em `tools/m7572-mutantes.mjs`.
+- O painel recusa a entrada enquanto a saída ou a limpeza da estadia anterior estiver aberta (`PreviousStayOpenError`). Antes, a entrada reconhecida se perdia. Agora o card continua pendente, em espera, e a baixa sai quando a limpeza termina ou é marcada como "não será realizada". Só `applyOpsAction` com `holdEntry` (executor da IA do hóspede) cria essa espera.
+- A espera mora na nota do card (`host-milestone/standby-note.ts`), com a hora do reconhecimento no fuso do imóvel; essa hora vira o horário do check-in. Reconhecimento, baixa e desistência ficam em `ai_system_events` (`guest_ai.entry_hold`, `_released`, `_undone`).
+- Na auditoria das ações, a recusa que virou espera sai como `entry_waiting_previous_stay`; `panel_refused` fica para as outras.
+- Toda escrita é condicional ao card pendente e à nota lida. Na liberação valem de novo reserva, imóvel, datas e card; se não valem, a espera da IA sai sem check-in.
+- A espera do anfitrião é intocável: a IA não a troca, não a desfaz e não lê a entrada enquanto ela existe.
+- Com a espera da IA, a conversa segue sendo lida. Só `reader_abstain_access_unresolved` a desfaz; prazo, erro e falta de sinal nunca.
+- A cada 5 minutos, a rotina do auto-checkout tenta liberar as esperas da IA (`sweepAiEntryHolds`): a trava também cai quando a data de saída anterior passa sem limpeza concluída.
+- Limite conhecido: hóspede que desiste sem cancelar a reserva pode ser baixado ao fim da limpeza.
+
 ## M8 · versão da IA em cada turno (26/12/2026)
 - O rastro da geração (`blocked_detail`) começa por `versao:<código>, geracao:<build>` (`turn/version-mark.ts`). O código resume o texto real do roteiro (todos os canais e fases), o contrato (formato e ferramentas), o modelo e o estado das chaves que mudam comportamento. A geração do sistema fica fora do código: publicação sem mudança na IA mantém a versão.
 - O significado do código fica em `ai_system_events` (`guest_ai.version`), gravado por `src/lib/guest-ai-version.server.ts` uma vez por código e geração, sem leitura extra e em melhor esforço. Só estados de chave ("on", "off", "definida"...), nunca o valor.
@@ -867,6 +878,17 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7550-problema-e-da-ia.test.ts`; m
 - Problema antigo ainda sem chamado pode abrir numa fala neutra; o resolvido recente só volta se o hóspede reclamar de novo.
 - `not_yet` não desfaz a transferência pedida pela resposta nem o pedido do hóspede por uma pessoa. Se a resposta falhou, a releitura (M7.5.8) ignora `not_yet`. Faltando informação, quem pergunta à equipe é a própria resposta.
 - Medição: evento `guest_ai.incident_reading` (`needs_person`, `incident_severity`), sem texto. Muitos `not_yet` seguidos de `proven` na mesma conversa = a IA está segurando demais.
+
+## Só vira ocorrência o que a IA não resolveu (M7.5.74, 26/12/2026, titular)
+Testes: `src/lib/guest-ai-incidents/__tests__/m7574-so-registra-o-que-nao-resolve.test.ts` (montagem real); mutantes em `tools/m7574-mutantes.mjs`.
+- O leitor corre em paralelo e não sabe o que a IA vai responder; por isso abria ocorrência (e punha a conversa em "Humano") enquanto ela já resolvia. Agora `requestGuestAiReply` lhe entrega o desfecho da resposta (`ReplyVerdict`), e ABRIR e REABRIR esperam por ele.
+- `transferred` = a própria IA declarou o problema (`problem_report` ou `emergency`) e que precisa da equipe: registra. `conducting` = ela segue no assunto, uma pessoa já atende, ou outra mensagem responde: nada é registrado nem avisado. `failed` = sem resposta: vale a releitura da falha (M7.5.8); aqui só a grave encerrada reabre.
+- O desfecho NASCE `failed` e só muda onde alguém cuidou da fala. Caminho novo em `produceReply` que não marcar `turnView.outcome` conta como falha, nunca como condução. Exceção e "não deu para saber quem atende" são falha (`replyFailed`).
+- Processo morto antes do desfecho: o leitor morre junto. A nova vez da M7.5.68 passa por `requestGuestAiReply` e refaz a leitura inteira; se morrer de novo, o aviso à equipe dispara a releitura da falha.
+- Exceção única: `risk`, risco à segurança ou à saúde de alguém, registra e avisa na hora.
+- Na transferência, quem avisa a equipe é o canal, com o motivo da IA. O leitor não avisa de novo; só completa a urgência alta quando a ocorrência é grave e a IA não a pediu.
+- Fechar e propor não esperam. O desfecho é decidido pela IA que conhece o imóvel: não crie aqui lista de temas nem contagem de tentativas.
+- Medição: `guest_ai.incident_reading` ganhou `reply`. `proven` com `conducting` e o hóspede voltando ao mesmo problema = a IA está segurando demais.
 
 ## Unidades do mesmo endereço formam um só ambiente (M7.5.51, 26/12/2026, titular)
 Testes: `__tests__/m7551-mesmo-local.test.ts`; mutantes em `tools/m7551-mutantes.mjs`.
@@ -976,3 +998,13 @@ Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
 - Número que faz parte de um fato maior (data, dinheiro, telefone, endereço, unidade) fica, e só ele: a decisão é por ocorrência.
 - `secret-scrub.ts` continua como segunda camada, sem palavra nova. D9 e janela de 24 h não mudam.
 - Leitura indisponível: o turno segue com a segunda camada e registra `registered_value_guard_unavailable`, sem conteúdo.
+
+## A regra vem antes da equipe (M7.5.71, 26/12/2026)
+
+- Entrada antecipada: ao hóspede, sempre a regra do Pilar 4.1 (se surgir a possibilidade, avisamos no chat). O cartão com botões segue para a equipe sem ser anunciado, e o toque é o que cumpre o aviso. Sem toque, `runDecisionFollowUps` lembra a equipe e nunca escreve ao hóspede (`noReturn`).
+- Caso real: "entrar antes das 15 horas" citava o próprio horário oficial, `stayTimeFact` lia como pedido dentro do oficial, o cartão não abria e a conversa caía em "Humano". Com a pergunta montada pela IA, o horário igual ao oficial não contradiz mais o pedido.
+- Saída tardia: recusa gentil, sem pedido formal nem equipe. Só com problema na estadia (leitura da IA) e sem hóspede entrando no dia (fato do código, `same_day_turnover`) a equipe recebe os botões.
+- Não repetir informação que a conversa já tem, de qualquer lado e em qualquer assunto, é princípio do núcleo comum (`ai-principles.ts`), não regra de horário.
+
+## Reconsulta ao retomar o assunto externo (M7.5.36B, 26/12/2026, titular — `system.2026-12-26.12`)
+- A busca web aceita `atualizar: true` (só naquela chamada ignora o cache de 15 min) e o retorno traz `idade_da_consulta_min` (0 = buscado agora). A frase do roteiro manda buscar de novo quando a pessoa retoma um assunto externo já pesquisado: a fala anterior é histórico, não evidência; diz-se a situação que a fonte mostra agora, ou que não foi possível confirmar agora. Falha ou resultado vazio na reconsulta nunca autoriza tratar a conclusão velha como atual. Sem consulta agendada e sem aviso por conta própria. Risco aceito: retomada indireta ou distante pode não ser reconhecida.

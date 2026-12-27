@@ -23,13 +23,21 @@ const deps = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-describe("mensagem mista: comodidade + late check-out", () => {
+describe("mensagem mista: comodidade + pedido de horário", () => {
   it("a resposta da comodidade chega INTEIRA ao hóspede e a decisão humana abre com push prioritário", async () => {
     const openDecision = vi.fn(async () => ({ opened: true, reason: "Decisão pendente · late check-out às 14h" }));
-    const r = await requestGuestAiReply(REQ, deps({ generate: async () => stored(), openDecision }) as never);
+    const r = await requestGuestAiReply(REQ, deps({ generate: async () => stored({ handoffNeeded: true }), openDecision }) as never);
     expect(openDecision).toHaveBeenCalledTimes(1);
     expect({ ...r, formalChange: undefined }).toEqual({ reply: MODEL_TEXT, handoff: true, handoffReason: "Decisão pendente · late check-out às 14h", handoffUrgency: "high" });  // A3: rastro conferido no oráculo m7572-a3
     expect(r?.reply).toMatch(/220V/);
+  });
+
+  it("saída tardia que a IA já recusou, sem pergunta nem encaminhamento, não abre decisão nem tira a conversa dela", async () => {
+    const openDecision = vi.fn(async () => ({ opened: true, reason: "x" }));
+    const text = "A voltagem é 220V. Nesse dia não consigo estender a saída.";
+    const r = await requestGuestAiReply(REQ, deps({ generate: async () => stored({ text }), openDecision }) as never);
+    expect(openDecision).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ reply: text, handoff: false });
   });
 
   it("sem texto do modelo ⇒ encaminhamento silencioso: nenhum texto fixo ao hóspede (diretiva 11/11/2026, caso Ary)", async () => {

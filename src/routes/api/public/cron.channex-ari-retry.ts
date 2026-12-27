@@ -20,6 +20,9 @@ export const Route = createFileRoute("/api/public/cron/channex-ari-retry")({
         }
         const { flushAriOutbox } = await import("@/lib/channex-ari.server");
         try {
+          // Recálculos de disponibilidade que falharam fechados; erro aqui nunca impede o envio da fila.
+          const { runAvailabilityResyncs } = await import("@/lib/availability-resync.server");
+          await runAvailabilityResyncs().catch((e) => console.error("[cron:channex-ari-retry] recálculo", e));
           const ari = await flushAriOutbox();
           // Sem polling periódico na Channex (pedido do suporte Channex): entidades e calendário
           // chegam só por webhooks e por ações do usuário.

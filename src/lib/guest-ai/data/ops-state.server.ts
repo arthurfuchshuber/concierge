@@ -24,6 +24,7 @@ import {
   RESERVATION_COLUMNS,
   cols,
 } from "./projections";
+import { standbyOf } from "@/lib/host-milestone/standby-note";
 
 export interface OpsState {
   conversation: OpsConversationState | null;
@@ -46,6 +47,7 @@ function card(row: Record<string, unknown> | undefined): OpsCardState | null {
     mutedUntil: str(row["muted_until"]),
     lateCheckoutTime: str(row["late_checkout_time"]),
     lateCheckoutApprovedAt: str(row["late_checkout_approved_at"]),
+    standby: standbyOf(str(row["note"])),
   };
 }
 

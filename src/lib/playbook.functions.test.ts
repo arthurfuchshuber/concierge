@@ -42,7 +42,8 @@ function from(table: string) {
   for (const m of ["eq", "in"]) b[m] = (k: string, v: unknown) => (rec.filters.push([k, v]), b);
   for (const m of ["order", "limit"]) b[m] = () => b;
   b.maybeSingle = () => Promise.resolve({ data: results[table] ?? null, error: null });
-  b.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: results[table] ?? [], error: null }).then(res);
+  // UPDATE/DELETE com `.select("id")` devolvem a linha alterada (M7.5.76); a recusa do banco é provada em m7576-*.db.test.ts
+  b.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: results[table] ?? (rec.op === "update" || rec.op === "delete" ? [{ id: "x" }] : []), error: null }).then(res);
   return b;
 }
 const ctx = { userId: "u1", supabase: { from, rpc: async () => ({ data: allowed, error: null }) } };
