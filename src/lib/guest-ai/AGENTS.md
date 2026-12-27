@@ -1156,7 +1156,6 @@ Código: `src/lib/forgotten-question.server.ts`, chamado por `runPostPauseSweep`
 - A hora é a do imóvel (`propertyTimeZoneOrNull`); sem fuso comprovado não há leitura.
 - O turno leva só o id da reserva. A barreira confere a reserva no banco e deixa passar apenas as falas da equipe até `team_until`; qualquer fala mais nova barra.
 - O gasto entra na categoria `ops.host_milestone`, porque categoria nova exige mudança no banco.
-- A retomada de consultas paradas ainda não existe no código.
 
 ## Responder só ao que foi pedido e fala dos bastidores (M7.5.96 e M7.5.98, 27/12/2026 — `system.2026-12-27.9`)
 Teste: `__tests__/m7596-so-o-que-pediu.test.ts`.
