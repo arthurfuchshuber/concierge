@@ -15,7 +15,7 @@ import {
 /**
  * COFRE DE CREDENCIAIS NO ONBOARDING (Fase 45, 12/12/2026).
  *
- * Três funções, todas com a sessão da pessoa (RLS) e conferência de acesso ao imóvel:
+ * Três funções, todas com conferência de acesso ao imóvel; gravar exige a permissão de editar imóveis:
  *  - `listPropertiesMissingCredentials`: imóveis ativos da conta sem NENHUM dos três dados de chegada
  *    (código da porta, código do portão, senha do Wi-Fi). Só ids e contagem: nenhum valor secreto sai daqui.
  *  - `getQuickCredentialsData`: o que a janela "Credenciais rápidas" mostra por imóvel. Os códigos já
@@ -150,8 +150,10 @@ export const savePropertyAccess = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => SaveInput.parse(i))
   .handler(async ({ data, context }) => {
-    const sb = context.supabase as AnySb;
-    await assertPropertyAccess(sb, context.userId, data.propertyId);
+    await assertPropertyAccess(context.supabase as AnySb, context.userId, data.propertyId);
+    // Mesma permissão do Dossiê e do editor do imóvel; quem não a tem não grava.
+    const editor = await (await import("@/lib/property-edit-access.server")).resolvePropertyEditor(context, [data.propertyId]);
+    const sb = editor.db as AnySb;
     const { data: current, error: readErr } = await sb
       .from("properties")
       .select("lock_label, access_mode")

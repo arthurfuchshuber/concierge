@@ -67,6 +67,8 @@ export const pushListingSettingsFn = createServerFn({ method: "POST" })
 export async function runPushListingSettings(input: unknown, context: { supabase: unknown; userId: string }, source = "painel") {
   const data = PushInput.parse(input);
   await assertCanEdit(context.supabase, context.userId, data.propertyId);
+  // M7.5.77: os campos do anúncio são parte do Dossiê e seguem a mesma permissão dele. O calendário tem permissão própria.
+  await (await import("@/lib/property-edit-access.server")).resolvePropertyEditor(context, [data.propertyId]);
   const { pushListingSettings } = await import("@/lib/listing-writeback.server");
   return pushListingSettings({ ...data, patch: data.patch as never, userId: context.userId, source });
 }

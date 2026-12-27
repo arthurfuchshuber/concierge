@@ -51,7 +51,7 @@ describe("gentileza sem recitar regra", () => {
       officialCheckin: "15:00",
       guestName: null,
       guestMessage: "posso sair mais tarde?",
-      propertyName: "Casa",
+      propertyName: "Casa", voice: { surface: "airbnb" as const, country: null },
       forbiddenValues: [],
     })[0].content;
     expect(sys).toMatch(

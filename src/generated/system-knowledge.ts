@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T01:51:50.550Z";
+export const GENERATED_AT = "2026-12-27T02:02:41.323Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5199,6 +5199,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a84336379100405a5011631cdd53957d"
   },
   {
+    "doc_key": "rule:listsReader",
+    "kind": "rule",
+    "title": "Regra — listsReader",
+    "content": "M7.5.77: quem pode editar o Dossiê lê as listas que edita (perguntas, saída e emergência). Na sessão do membro elas voltam vazias, sem erro, e salvar\npor cima apagaria o que a pessoa não viu. Quem não pode editar continua lendo só com a própria sessão.",
+    "source_path": "src/lib/playbook.functions.ts",
+    "audience": [],
+    "content_hash": "f789e5b7441800198c270fcf317c5c0f"
+  },
+  {
     "doc_key": "rule:liveDateOverride",
     "kind": "rule",
     "title": "Regra — liveDateOverride",
@@ -7335,10 +7344,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:PropertyIdInput",
     "kind": "rule",
     "title": "Regra — PropertyIdInput",
-    "content": "PLAYBOOK DO IMÓVEL — leitura e gravação (21/10/2026).\n\nO Playbook é o cadastro do imóvel editado direto na tela: o valor dos campos\nmanuais é gravado nas MESMAS colunas/listas que o guia e a IA já leem — nada\né copiado para outro lugar. Só o que não tinha coluna (voltagem, lixo…), a\n\"Nota do anfitrião\" e as linhas criadas à mão vão para\n`property_playbook_entries`. O acesso é o do imóvel (`user_can_access_property`).",
+    "content": "PLAYBOOK DO IMÓVEL — leitura e gravação (21/10/2026).\n\nO Playbook é o cadastro do imóvel editado direto na tela: o valor dos campos\nmanuais é gravado nas MESMAS colunas/listas que o guia e a IA já leem — nada\né copiado para outro lugar. Só o que não tinha coluna (voltagem, lixo…), a\n\"Nota do anfitrião\" e as linhas criadas à mão vão para\n`property_playbook_entries`. Lê quem enxerga o imóvel (`user_can_access_property`); grava quem, além disso, tem a\npermissão de editar imóveis na conta dona dele (`openForEdit`).",
     "source_path": "src/lib/playbook.functions.ts",
     "audience": [],
-    "content_hash": "06c6709a551fcc7af7ae8b902b261ba2"
+    "content_hash": "ac8104b8a544e2234abbf5b4b1de0350"
   },
   {
     "doc_key": "rule:PropertyLinks",
@@ -11355,7 +11364,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "89582b0771b7d33afa3c0c311412c330"
   },
   {
-    "doc_key": "rule:src/lib/atendimento.functions.ts:433",
+    "doc_key": "rule:src/lib/atendimento.functions.ts:501",
     "kind": "rule",
     "title": "Regra em atendimento.functions.ts",
     "content": "ATENDIMENTO REFATORADO (mockups ATD/REG/APR aprovados em 23–26/11/2026) — server functions da tela.\n - contagem das quatro filas (Meus · Precisa Humano · Com a IA · Resolvidas);\n - pergunta da IA à equipe (janela Instruir a IA) e o fluxo \"Enviar à IA\";\n - imóveis da conta para o seletor e o aviso específico de escopo;\n - situação regional: sugestão, marcar/editar/encerrar, \"Agora Não\", faixa da situação ativa;\n - Aprendizados: lista, aprovar, \"Só Desta Vez\", editar e escopo.\nLeituras de conversa passam pela RLS do usuário; escritas exigem `chat_respond` (ou a permissão de treino da\nIA, nos aprendizados) e rodam com o cliente de serviço só depois da checagem.",
@@ -11952,10 +11961,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-decision-reply.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-ai-decision-reply.server.ts",
-    "content": "DECISÃO HUMANA COM 1 CLIQUE — a resposta ÚNICA da IA ao hóspede depois do clique da equipe (10/11/2026).\n\nO texto parte SÓ do que a equipe decidiu (fato fechado, montado pelo sistema) + a mensagem do hóspede (para o\nidioma e o tom). Modelo de baixo custo (Gemini Flash), saída curta, sem ferramentas. Proteções da D9: as\ncredenciais do imóvel vão como `forbiddenValues` (se aparecerem, o Gateway recusa antes da rede) e a saída é\nconferida de novo; qualquer falha ⇒ texto padrão do sistema, que também não contém dado de acesso. Nunca lança.",
+    "content": "DECISÃO HUMANA COM 1 CLIQUE — a resposta ÚNICA da IA ao hóspede depois do clique da equipe (10/11/2026).\n\nO texto parte SÓ do que a equipe decidiu (fato fechado, montado pelo sistema) + a mensagem do hóspede (para o\ntom). Modelo de baixo custo (Gemini Flash), saída curta, sem ferramentas. Proteções da D9: as\ncredenciais do imóvel vão como `forbiddenValues` (se aparecerem, o Gateway recusa antes da rede) e a saída é\nconferida de novo; qualquer falha ⇒ texto padrão do sistema, que também não contém dado de acesso. Nunca lança.",
     "source_path": "src/lib/guest-ai-decision-reply.server.ts",
     "audience": [],
-    "content_hash": "30d0a7dd452e4201def229b11fc27cfe"
+    "content_hash": "f0a56adbb8baf7bd56ee1c9be50225c4"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-decision-rule.server.ts:2492",
@@ -11985,7 +11994,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0cf2f061232dd443df05df1055a308ab"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5110",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5178",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre\ncartão se a leitura COM os horários oficiais do imóvel também achar o pedido.",
@@ -11994,7 +12003,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76ddc8450054e4c0aa199f87a5e2e2a7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5921",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5989",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md\nPilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.",
@@ -13560,6 +13569,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6d3874769ecf3ce0f92e346fa96074a9"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/turn/channel-voice.ts:0",
+    "kind": "rule",
+    "title": "Regra em channel-voice.ts",
+    "content": "IDIOMA E FORMA DO CANAL para as falas curtas fora do roteiro (UX-4 e DM-03, 27/12/2026): a resposta depois do toque\nda equipe, o retorno quando ela demora e a instrução escrita pela equipe. O hóspede conversa com uma pessoa só, então\nvalem as mesmas regras do roteiro (`CHANNEL_RULES`): no Airbnb e no guia, o idioma do país do imóvel, porque os dois\ntraduzem para o hóspede; no WhatsApp, o idioma dele. A forma final sai do mesmo `formatForChannel`. Puro.",
+    "source_path": "src/lib/guest-ai/turn/channel-voice.ts",
+    "audience": [],
+    "content_hash": "704e0861dbb8e6f577d86f278717acd7"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:0",
     "kind": "rule",
     "title": "Regra em contracts.ts",
@@ -14865,7 +14883,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f09b82f6c37a4bd3cf14461841d4d114"
   },
   {
-    "doc_key": "rule:src/lib/playbook.functions.ts:3643",
+    "doc_key": "rule:src/lib/playbook.functions.ts:4101",
     "kind": "rule",
     "title": "Regra em playbook.functions.ts",
     "content": "Comodidades do anúncio PÚBLICO agrupadas pelas categorias oficiais do Airbnb (Fase 45). Só exibição na\nseção 3 do Dossiê: fica FORA de `source`/`buildPlaybook`, então não muda o que a IA lê.",
@@ -14886,10 +14904,28 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/property-credentials.functions.ts:483",
     "kind": "rule",
     "title": "Regra em property-credentials.functions.ts",
-    "content": "COFRE DE CREDENCIAIS NO ONBOARDING (Fase 45, 12/12/2026).\n\nTrês funções, todas com a sessão da pessoa (RLS) e conferência de acesso ao imóvel:\n - `listPropertiesMissingCredentials`: imóveis ativos da conta sem NENHUM dos três dados de chegada\n (código da porta, código do portão, senha do Wi-Fi). Só ids e contagem: nenhum valor secreto sai daqui.\n - `getQuickCredentialsData`: o que a janela \"Credenciais rápidas\" mostra por imóvel. Os códigos já\n cadastrados NUNCA voltam ao navegador; só a indicação de que existem (regra de 16/09/2026).\n - `savePropertyAccess`: grava nas MESMAS colunas do imóvel que o Dossiê, o Guia e a IA já leem\n (`lock_code`, `lock_instructions`, `lock_label`, `access_mode`, `wifi_ssid`, `wifi_password`).\n Campo vazio = mantém o que já existe. Auditoria sem valores (só nomes dos campos).",
+    "content": "COFRE DE CREDENCIAIS NO ONBOARDING (Fase 45, 12/12/2026).\n\nTrês funções, todas com conferência de acesso ao imóvel; gravar exige a permissão de editar imóveis:\n - `listPropertiesMissingCredentials`: imóveis ativos da conta sem NENHUM dos três dados de chegada\n (código da porta, código do portão, senha do Wi-Fi). Só ids e contagem: nenhum valor secreto sai daqui.\n - `getQuickCredentialsData`: o que a janela \"Credenciais rápidas\" mostra por imóvel. Os códigos já\n cadastrados NUNCA voltam ao navegador; só a indicação de que existem (regra de 16/09/2026).\n - `savePropertyAccess`: grava nas MESMAS colunas do imóvel que o Dossiê, o Guia e a IA já leem\n (`lock_code`, `lock_instructions`, `lock_label`, `access_mode`, `wifi_ssid`, `wifi_password`).\n Campo vazio = mantém o que já existe. Auditoria sem valores (só nomes dos campos).",
     "source_path": "src/lib/property-credentials.functions.ts",
     "audience": [],
-    "content_hash": "a28f155c09fec05bd1fbc9ca18b2cc9f"
+    "content_hash": "312952da66c8431e926cebf4bafb6155"
+  },
+  {
+    "doc_key": "rule:src/lib/property-edit-access.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-edit-access.server.ts",
+    "content": "M7.5.77 · QUEM EDITA O DOSSIÊ E AS CREDENCIAIS RÁPIDAS (decisão do titular, 26/12/2026).\n\nGrava quem tem a permissão de editar imóveis (`library_edit`) na conta DONA do imóvel, a mesma que o editor do imóvel\njá exige. Titular e administrador gravam como antes, com a própria sessão. O membro com a permissão grava pelo cliente\nde serviço, porque a regra de `properties` e das listas só aceita titular e administrador; por isso a conferência é\nfeita AQUI, no servidor, e antes da primeira gravação. Sem a permissão, nada é gravado, nem as linhas próprias.\n\nQuem chama já conferiu que a pessoa enxerga cada imóvel (`user_can_access_property`) e filtra toda gravação feita com\n`db` pelo imóvel conferido.",
+    "source_path": "src/lib/property-edit-access.server.ts",
+    "audience": [],
+    "content_hash": "fad08954debfd6232b3c20d47082f26c"
+  },
+  {
+    "doc_key": "rule:src/lib/property-edit-access.server.ts:1115",
+    "kind": "rule",
+    "title": "Regra em property-edit-access.server.ts",
+    "content": "Trilha do que o membro gravou, com o nome DELE. O gatilho do banco ignora o cliente de serviço, então sem isto a\nedição ficaria sem autor. Titular e administrador já são registrados pelo gatilho. Só nomes de campos, nunca valores.",
+    "source_path": "src/lib/property-edit-access.server.ts",
+    "audience": [],
+    "content_hash": "38c44b21cbfd73038977755d19132b28"
   },
   {
     "doc_key": "rule:src/lib/property-geo.server.ts:0",
