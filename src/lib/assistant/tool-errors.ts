@@ -28,7 +28,7 @@ export type ToolError = {
 const GUIDANCE: Record<ToolErrorCode, { orientacao: string; recuperavel: boolean }> = {
   sem_permissao: {
     orientacao:
-      "A pessoa não tem permissão para isso. Diga com naturalidade e, se fizer sentido, sugira quem pode fazer.",
+      "A pessoa não tem permissão para isso. Diga com naturalidade; quem libera acesso é o titular da conta.",
     recuperavel: false,
   },
   fora_do_alcance: {

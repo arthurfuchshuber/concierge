@@ -1092,7 +1092,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           ...(falhas.length || cortados.length ? { completo: false } : {}),
           ...(cortados.length ? { truncado: true, cortes } : {}),
           orientacao:
-            "Apresente as lacunas antes do rascunho. O envio é feito pela pessoa na Central de Resolução do Airbnb.",
+            "Apresente as lacunas antes do rascunho. As despesas são do imóvel no período e as pendências são da reserva: não estão no rascunho porque podem ser de outro assunto. Pergunte quais são deste caso e só inclua no texto as que a pessoa confirmar. O envio é feito pela pessoa na Central de Resolução do Airbnb.",
         };
       },
     },

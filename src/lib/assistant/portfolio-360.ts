@@ -319,6 +319,7 @@ export async function loadPanorama(args: {
       "check-ins/check-outs = reservas confirmadas ou concluídas (bloqueios e canceladas não contam; quem não compareceu não gera check-out nem limpeza)",
       "limpeza concluída = limpeza finalizada (a baixa do check-out sozinha não conclui); em andamento = prestador designado e ainda não finalizada; aguardando = sem prestador e não finalizada; não realizada = dispensada pela equipe",
       "alertas olham os últimos 2 dias: check-out sem baixa, e limpeza de check-out sem prestador e não finalizada",
+      "sem baixa, sem prestador ou não finalizada = falta de registro no sistema, não prova de que não foi feito",
       "ocupação = noites ocupadas ÷ (imóveis × dias do período)",
     ],
     lacunas,
@@ -458,16 +459,17 @@ export function renderPanoramaLines(p: Panorama): string[] {
       ? `Pendências abertas: ${pend.total} (${pend.manutencao} de manutenção, ${pend.altaPrioridade} de alta prioridade).`
       : `Pendências abertas: ${NAO_LIDO}.`,
   ];
-  if (!p.alertas) return [...lines, `Alertas imediatos: ${NAO_LIDO}.`];
+  // Falta de registro não prova que não foi feito (M7.5.78): a linha vai em todo turno e diz só o que o sistema sabe.
+  if (!p.alertas) return [...lines, `Saídas e limpezas sem registro: ${NAO_LIDO}.`];
   const alertas: string[] = [];
   if (p.alertas.checkoutsAtrasados)
-    alertas.push(`${p.alertas.checkoutsAtrasados} check-out(s) atrasado(s) sem baixa`);
+    alertas.push(`${p.alertas.checkoutsAtrasados} saída(s) de dias anteriores sem baixa`);
   if (p.alertas.limpezasNaoIniciadas)
     alertas.push(`${p.alertas.limpezasNaoIniciadas} limpeza(s) sem prestador e não finalizada(s)`);
   lines.push(
     alertas.length
-      ? `Alertas imediatos: ${alertas.join("; ")}.`
-      : "Alertas imediatos: nenhum identificado.",
+      ? `Sem registro no sistema (pode já ter sido feito): ${alertas.join("; ")}.`
+      : "Saídas e limpezas sem registro: nenhuma identificada.",
   );
   return lines;
 }
