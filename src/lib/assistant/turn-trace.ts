@@ -36,6 +36,8 @@ export interface ModelCallTrace {
   effort?: string;
   /** Chamada cortada pelo prazo do turno (7.2.2). */
   timedOut?: boolean;
+  /** Chamada atendida sem texto nem ferramenta aproveitável: como o provedor disse que terminou. */
+  emptyFinish?: string;
   /** C.2 (só com o router): modelo da chamada, nível pedido e esforço enviado (AJ-07). */
   model?: string;
   level?: string;
@@ -49,6 +51,14 @@ export interface ToolTrace {
   /** M5.7/M5.8: imóveis, período, quantidade e fonte; ausente em ferramenta que não consulta dado ou que não terminou. */
   scope?: ToolScope;
 }
+
+/** Motivo gravado conforme o fim da síntese. Sem síntese, nenhum. */
+export const SYNTHESIS_REASON = {
+  done: "sintese",
+  skipped: "sintese_sem_tempo",
+  empty: "sintese_vazia",
+  failed: "sintese_falhou",
+} as const;
 
 export class TurnTrace {
   readonly startedAt: number;
@@ -78,6 +88,7 @@ export class TurnTrace {
         outputTokens: c.outputTokens,
         ...(c.effort ? { effort: c.effort } : {}),
         ...(c.timedOut ? { timedOut: true } : {}),
+        ...(c.emptyFinish ? { emptyFinish: c.emptyFinish } : {}),
         ...(c.level ? { model: c.model, level: c.level, ...(c.sentEffort ? { sentEffort: c.sentEffort } : {}) } : {}),
       });
   }

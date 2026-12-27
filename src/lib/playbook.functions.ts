@@ -2,6 +2,7 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { FAQ_NOT_CHANGED, assertCanEditProperties, assertRowsChanged } from "@/lib/confirmed-write";
 import { mergeHostFacts, type HostListing } from "@/lib/airbnb-host-api";
 import { COLUMN_FIELDS, CREDENTIAL_ENTRY_KEY_PREFIX, ENTRY_FIELDS, LIST_FIELDS, LISTING_CHECKOUT_TASKS_KEY, type PlaybookSource } from "@/lib/playbook-build";
 import { PLAYBOOK_FIELDS } from "@/lib/playbook-catalog";
@@ -237,7 +238,8 @@ function cleanLines(text: string): string[] {
  * foi apagado; se a limpeza das antigas falhar, as novas são desfeitas.
  * Texto vazio = "limpar a lista" (único caso em que só há exclusão).
  */
-async function replaceList(sb: AnySb, table: "property_checkout_items" | "property_emergency_contacts", propertyId: string, text: string) {
+async function replaceList(sb: AnySb, userId: string, table: "property_checkout_items" | "property_emergency_contacts", propertyId: string, text: string) {
+  await assertCanEditProperties(sb, userId, [propertyId]); // M7.5.76: lista vazia não tem linha para contar
   const lines = cleanLines(text);
   const old = await sb.from(table).select("id").eq("property_id", propertyId);
   if (old.error) throw new Error(old.error.message);
@@ -305,21 +307,25 @@ export async function runSavePlaybookRow(
   if (data.audience && (kind === "f" || kind === "custom")) {
     const meta = kind === "f" ? PLAYBOOK_FIELDS.find((f) => f.key === key) : null;
     const secretCustom = kind === "custom" && data.rowId.startsWith(CREDENTIAL_ENTRY_KEY_PREFIX);
+    // M7.5.76: o público não muda sozinho quando a pessoa não pode gravar o valor.
+    if (kind === "f" && (COLUMN_FIELDS[key] || LIST_FIELDS.has(key))) await assertCanEditProperties(sb, context.userId, [data.propertyId]);
     if (!meta?.secret && !secretCustom) await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
   }
   if (kind === "f" && COLUMN_FIELDS[key]) {
     const { column, kind: type } = COLUMN_FIELDS[key];
     const columnPatch = { [column]: coerce(type, data.value) };
     (await import("@/lib/credential-write-guard")).assertCredentialsWritable(columnPatch); // M7.1-CREDS-02
-    const { error } = await sb
+    const { data: changed, error } = await sb
       .from("properties")
       .update(columnPatch)
-      .eq("id", data.propertyId);
+      .eq("id", data.propertyId)
+      .select("id");
     if (error) throw new Error(error.message);
+    assertRowsChanged(changed);
   } else if (kind === "f" && key === "checklist_de_saida") {
-    await replaceList(sb, "property_checkout_items", data.propertyId, data.value);
+    await replaceList(sb, context.userId, "property_checkout_items", data.propertyId, data.value);
   } else if (kind === "f" && key === "contatos_de_emergencia") {
-    await replaceList(sb, "property_emergency_contacts", data.propertyId, data.value);
+    await replaceList(sb, context.userId, "property_emergency_contacts", data.propertyId, data.value);
   } else if (kind === "f" && key === LISTING_CHECKOUT_TASKS_KEY) {
     // Fase 46: tarefas de check-out do anúncio vão ao Airbnb (Channex `update_checkout_tasks`); recusa ⇒ o sistema
     // volta ao valor do anúncio e a pessoa vê o motivo em linguagem simples.
@@ -331,12 +337,14 @@ export async function runSavePlaybookRow(
     if (key === "procedimento_de_chegada") await (await import("@/lib/arrival-procedure")).savePairChecked(sb, data.propertyId, data.rowId, "value", data.value, (patch) => upsertEntry(sb, context.userId, data.propertyId, data.rowId, patch));
     else await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: data.value.trim() || null });
   } else if (kind === "faq") {
-    const { error } = await sb
+    const { data: changed, error } = await sb
       .from("property_faqs")
       .update({ answer: data.value.trim() })
       .eq("id", key)
-      .eq("property_id", data.propertyId);
+      .eq("property_id", data.propertyId)
+      .select("id");
     if (error) throw new Error(error.message);
+    assertRowsChanged(changed, FAQ_NOT_CHANGED);
   } else if (kind === "custom") {
     await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: data.value.trim() || null });
   } else {
@@ -398,6 +406,7 @@ export async function runSavePlaybookParts(
   const key = rest.join(":");
   if (kind !== "f" || !partsFor(key)) throw new Error("Este campo não é editável aqui.");
   const columns = partsToColumns(key, data.parts);
+  if (data.audience) await assertCanEditProperties(sb, context.userId, [data.propertyId]); // M7.5.76
   if (data.audience) await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { custom_audience: data.audience });
   const bidiKeys = Object.keys(columns).filter((c) => BIDI_COLUMNS.includes(c as (typeof BIDI_COLUMNS)[number]));
   let before: Record<string, unknown> | null = null;
@@ -406,8 +415,9 @@ export async function runSavePlaybookParts(
     before = (b as Record<string, unknown> | null) ?? null;
   }
   (await import("@/lib/credential-write-guard")).assertCredentialsWritable(columns); // M7.1-CREDS-02
-  const { error } = await sb.from("properties").update(columns).eq("id", data.propertyId);
+  const { data: changed, error } = await sb.from("properties").update(columns).eq("id", data.propertyId).select("id");
   if (error) throw new Error(error.message);
+  assertRowsChanged(changed);
   // BIDIRECIONAL (03/12/2026): horário de check-in/out editado no Dossiê segue para o anúncio, como no editor do
   // imóvel. Sem isso o Airbnb (soberano) desfazia a edição na sincronização seguinte. Só envia o que mudou
   // (sem loop); melhor esforço: a gravação local nunca é desfeita por falha de rede.
@@ -459,15 +469,17 @@ export async function runDeletePlaybookRow(data: { propertyId: string; rowId: st
   // Só se exclui o que é cadastro MANUAL — nunca o que vem do anúncio.
   if (kind === "f" && (key === "telefone_do_anfitriao" || key === "regras_adicionais_da_casa")) {
     const column = COLUMN_FIELDS[key].column;
-    const { error } = await sb.from("properties").update({ [column]: null }).eq("id", data.propertyId);
+    const { data: changed, error } = await sb.from("properties").update({ [column]: null }).eq("id", data.propertyId).select("id");
     if (error) throw new Error(error.message);
+    assertRowsChanged(changed);
   } else if (kind === "f" && LIST_FIELDS.has(key)) {
-    await replaceList(sb, key === "checklist_de_saida" ? "property_checkout_items" : "property_emergency_contacts", data.propertyId, "");
+    await replaceList(sb, context.userId, key === "checklist_de_saida" ? "property_checkout_items" : "property_emergency_contacts", data.propertyId, "");
   } else if (kind === "f" && ENTRY_FIELDS.has(key)) {
     await upsertEntry(sb, context.userId, data.propertyId, data.rowId, { value: null });
   } else if (kind === "faq") {
-    const { error } = await sb.from("property_faqs").delete().eq("id", key).eq("property_id", data.propertyId);
+    const { data: changed, error } = await sb.from("property_faqs").delete().eq("id", key).eq("property_id", data.propertyId).select("id");
     if (error) throw new Error(error.message);
+    assertRowsChanged(changed, FAQ_NOT_CHANGED);
     await sb.from("property_playbook_entries").delete().eq("property_id", data.propertyId).eq("field_key", data.rowId);
   } else if (kind === "prov") {
     const { error } = await sb.from("property_providers").delete().eq("id", key).eq("property_id", data.propertyId);
@@ -624,12 +636,13 @@ async function applyBulkToProperty(
   if (src.kind === "column") {
     const bulkPatch = { [BULK_COLUMN_FIELDS[src.key]!]: src.value.trim() || null };
     (await import("@/lib/credential-write-guard")).assertCredentialsWritable(bulkPatch); // M7.1-CREDS-02
-    const { error } = await sb.from("properties").update(bulkPatch).eq("id", propertyId);
+    const { data: changed, error } = await sb.from("properties").update(bulkPatch).eq("id", propertyId).select("id");
     if (error) throw new Error(error.message);
+    assertRowsChanged(changed);
     return { propertyId, result: "updated" };
   }
   if (src.kind === "list") {
-    await replaceList(sb, "property_checkout_items", propertyId, src.value);
+    await replaceList(sb, userId, "property_checkout_items", propertyId, src.value);
     return { propertyId, result: "updated" };
   }
   if (src.kind === "entry") {
@@ -642,8 +655,9 @@ async function applyBulkToProperty(
     const q = src.question.trim().toLowerCase();
     const found = ((data ?? []) as Array<{ id: string; question: string }>).find((r) => r.question.trim().toLowerCase() === q);
     if (found) {
-      const up = await sb.from("property_faqs").update({ answer: src.value.trim() }).eq("id", found.id).eq("property_id", propertyId);
+      const up = await sb.from("property_faqs").update({ answer: src.value.trim() }).eq("id", found.id).eq("property_id", propertyId).select("id");
       if (up.error) throw new Error(up.error.message);
+      assertRowsChanged(up.data, FAQ_NOT_CHANGED);
       return { propertyId, result: "updated" };
     }
     const ins = await sb.from("property_faqs").insert({ property_id: propertyId, question: src.question.trim(), answer: src.value.trim() });

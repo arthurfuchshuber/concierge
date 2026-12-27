@@ -18,6 +18,7 @@
  *    ÚNICO caminho que escreve `pricing_settings`, e ele só copia um valor que já veio da ferramenta de preços;
  *  - nunca lança para o chamador: falha vira `{ updated: false, reason }` + `console.warn`.
  */
+import { LockBusyError, withAirbnbLock } from "@/lib/airbnb-lock.server";
 import { SEED_BASE_RATE } from "@/lib/channex-full-connect.server";
 
 const B = "https://app.channex.io/api/v1";
@@ -143,7 +144,7 @@ type AlignTarget = { propertyId: string; ownerId: string; channelId: string; lis
 
 /** Alinha UM anúncio mapeado (o principal ou um gêmeo) à menor diária futura do rate plan dele. */
 async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source: string): Promise<AlignResult> {
-  const { getChannelCached, refreshChannel } = await import("@/lib/channex-channel-cache.server");
+  const { getChannelCached } = await import("@/lib/channex-channel-cache.server");
   const { propertyId, channelId } = t;
   const ch = await getChannelCached(channelId);
   const rp = (ch?.data?.attributes?.rate_plans ?? []).find((x: any) => String(x?.settings?.listing_id) === t.listingId);
@@ -174,6 +175,26 @@ async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source
   const needsFeeRepair = currency === "BRL" && fee > 0 && fee < 29;
   if (newPrice === oldPrice && !options.force && !needsFeeRepair) return { updated: false, oldPrice, newPrice, reason: "already_aligned" };
 
+  // Da leitura ao vivo à conferência, ninguém mais altera este imóvel: uma taxa editada no meio seria desfeita.
+  try {
+    return await withAirbnbLock(`anuncio:${propertyId}`, ALIGN_WAIT_MS, () => sendBasePrice(d, t, source, { current, mappingId: String(rp.id), oldPrice, newPrice, needsFeeRepair }));
+  } catch (e) {
+    if (!(e instanceof LockBusyError)) throw e;
+    return { updated: false, oldPrice, newPrice, reason: "listing_busy" };
+  }
+}
+
+/** O alinhamento roda dentro de um aviso ou rotina: espera pouco, porque a próxima rodada refaz. */
+const ALIGN_WAIT_MS = 10_000;
+
+async function sendBasePrice(
+  d: any,
+  t: AlignTarget,
+  source: string,
+  { current, mappingId, oldPrice, newPrice, needsFeeRepair }: { current: any; mappingId: string; oldPrice: number | undefined; newPrice: number; needsFeeRepair: boolean },
+): Promise<AlignResult> {
+  const { propertyId, channelId } = t;
+  const { refreshChannel } = await import("@/lib/channex-channel-cache.server");
   // Mesmo formato do envio de anúncio (`buildWriteback`): o PUT leva o bloco de preços inteiro (moeda,
   // hóspedes incluídos, valor por hóspede extra, fim de semana) com SÓ o Preço Básico trocado.
   // O PUT substitui o bloco inteiro no Airbnb, então a base é a leitura AO VIVO do anúncio (a cópia da Channex não
@@ -186,7 +207,7 @@ async function alignTarget(d: any, t: AlignTarget, options: AlignOptions, source
   const base = { ...current, pricing_setting: { ...(current?.pricing_setting ?? {}), ...fresh } };
   const { buildWriteback, preservedPricing } = await import("@/lib/listing-writeback");
   const keptFees = (preservedPricing(base.pricing_setting, base.booking_setting)["standard_fees"] ?? []) as Array<{ fee_type?: string; amount?: number }>;
-  const built = buildWriteback({ channelId, mappingId: String(rp.id), current: base, patch: { pricing: { default_daily_price: newPrice } } });
+  const built = buildWriteback({ channelId, mappingId, current: base, patch: { pricing: { default_daily_price: newPrice } } });
   const req = built.requests.find((r) => r.operation === "listing_pricing_settings");
   if (!req || built.errors.length) {
     console.warn("[pricing-align] bloco de preços inválido", propertyId, built.errors.join("; "));

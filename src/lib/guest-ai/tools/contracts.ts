@@ -140,8 +140,8 @@ export type ExternalHttp = (
   provider: ExternalProvider,
   path: string,
   /** `body` presente ⇒ POST com JSON (busca web); ausente ⇒ GET. */
-  init: { signal: AbortSignal; body?: string },
-) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+  init: { signal: AbortSignal; body?: string; /** M7.5.36B: ignora o cache desta consulta (a pessoa retomou o assunto). */ fresh?: boolean },
+) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown>; /** Idade do resultado em ms; 0 ou ausente = buscado agora. */ ageMs?: number }>;
 
 /** Ferramentas cujo provedor está configurado no ambiente (sem segredo ⇒ não é oferecida). */
 export interface ToolAvailability {
