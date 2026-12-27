@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T13:32:06.394Z";
+export const GENERATED_AT = "2026-12-27T14:15:20.981Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1966,6 +1966,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant/burst.server.ts",
     "audience": [],
     "content_hash": "1d7a5ae4185acd1b8062618a51cc4ada"
+  },
+  {
+    "doc_key": "rule:claimGuideDelivery",
+    "kind": "rule",
+    "title": "Regra — claimGuideDelivery",
+    "content": "M7.5.88: a gravação da resposta de uma geração no guia tem um só dono, disputado pela chave única dos eventos. O turno\nque escreveu reserva antes de gravar (`entrega`); a retomada reserva antes de descartar a geração (`retomada`).\n`exists` = o outro lado ficou com ela; `failed` = não deu para saber.",
+    "source_path": "src/lib/guest-turn-records.server.ts",
+    "audience": [],
+    "content_hash": "e2c3ee85b73f8e912b04f38e02389ac9"
   },
   {
     "doc_key": "rule:CLAMP_LINES",
@@ -12078,10 +12087,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/dead-turn-resume.server.ts:0",
     "kind": "rule",
     "title": "Regra em dead-turn-resume.server.ts",
-    "content": "TURNO MORTO SEM DONO (M7.5.68, 26/12/2026). O servidor pode encerrar um atendimento no meio (limite de recursos) ou o\ndisparo pode se perder: nada é enviado, nenhum erro é tratado e a mensagem do hóspede fica sem resposta. Aqui a IA\nganha UMA nova vez sobre a mesma mensagem, pelo caminho de sempre. Se essa também morrer, a equipe é avisada.\n\nSilêncio, recusa, bloqueio e orçamento gravam desfecho próprio e não são turno morto. Sem linha de geração não dá para\nsaber por que nada foi gravado: a nova vez refaz o turno inteiro, e quem decide calar é a IA.",
+    "content": "TURNO MORTO SEM DONO (M7.5.68, 26/12/2026). O servidor pode encerrar um atendimento no meio (limite de recursos) ou o\ndisparo pode se perder: nada é enviado, nenhum erro é tratado e a mensagem do hóspede fica sem resposta. Aqui a IA\nganha UMA nova vez sobre a mesma mensagem, pelo caminho de sempre. Se essa também morrer, a equipe é avisada.\n\nSilêncio, recusa, bloqueio e orçamento gravam desfecho próprio e não são turno morto. Sem linha de geração não dá para\nsaber por que nada foi gravado: a nova vez refaz o turno inteiro, e quem decide calar é a IA.\n\nM7.5.88 (27/12/2026), só no chat do guia: resposta escrita que nunca foi gravada na conversa, sem registro do motivo,\nsegue o mesmo caminho. O texto antigo não é reaproveitado: a IA lê a conversa de agora e escreve de novo.",
     "source_path": "src/lib/dead-turn-resume.server.ts",
     "audience": [],
-    "content_hash": "1ae604bba1368079f26ea2e643179932"
+    "content_hash": "6b49d3480fc4a42593d7b000516327d3"
   },
   {
     "doc_key": "rule:src/lib/delivery-failure.server.ts:0",
@@ -13515,7 +13524,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:11068",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:11207",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é\nconsultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.",
@@ -13524,7 +13533,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "49f4a378f27cfcde06141374aec0bf29"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:14130",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:14384",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Nasce `failed` e só muda quando alguém cuidou da fala: a IA a avaliou (`transferred` se ela declarou o problema e que\nprecisa da equipe) ou outro responde (pessoa atendendo, mensagem mais nova). Caminho novo que esquecer disso conta\ncomo falha, nunca como condução.",
@@ -13560,7 +13569,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "793c7003b1adafe2cc970dbc20eeeec6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:35119",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:35472",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -14487,7 +14496,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c473755d248920dcec9888aba2b529fd"
   },
   {
-    "doc_key": "rule:src/lib/guide-turn.server.ts:12688",
+    "doc_key": "rule:src/lib/guide-turn.server.ts:13196",
     "kind": "rule",
     "title": "Regra em guide-turn.server.ts",
     "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",
@@ -16987,5 +16996,14 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/images/editor-images.server.ts",
     "audience": [],
     "content_hash": "0045976dfe2ff9cbbfcf3042eabc3b7d"
+  },
+  {
+    "doc_key": "rule:wroteReply",
+    "kind": "rule",
+    "title": "Regra — wroteReply",
+    "content": "A IA escreveu uma resposta? Silêncio, `no_question_ack` (calada de propósito) e geração sem fim registrado não contam.\nSe ela chegou ao hóspede, quem diz é a conversa: a última fala seria da IA.",
+    "source_path": "src/lib/dead-turn-resume.server.ts",
+    "audience": [],
+    "content_hash": "74c272faa13c7882916c582afa6796f6"
   }
 ];

@@ -318,3 +318,36 @@ describe("chat do guia: conferência antes de responder", () => {
     expect(await race({ failReads: [1] })).toEqual([]);
   });
 });
+
+describe("M7.5.88: o hóspede fecha o guia enquanto a IA escreve", () => {
+  it("o turno fica sob o waitUntil do Worker e a resposta é gravada, sem segurar o início do streaming", async () => {
+    const { createLifecycle, withRequestLifecycle } = await import("@/lib/background.server");
+    let write!: () => void;
+    const writing = new Promise<void>((ok) => (write = ok));
+    h.ai = writing.then(() => ({ reply: "A senha está no guia.", handoff: false })) as never;
+    const kept: Promise<unknown>[] = [];
+    const { POST } = (
+      Route as unknown as {
+        options: { server: { handlers: Record<string, (a: unknown) => Promise<Response>> } };
+      }
+    ).options.server.handlers;
+    const request = new Request("https://x/api/public/guide-chat", {
+      method: "POST",
+      body: JSON.stringify({
+        slug: "casa",
+        sessionId: "sessao-que-fecha",
+        message: "Qual é a senha?",
+        stream: true,
+      }),
+    });
+    const res = await withRequestLifecycle(
+      createLifecycle((p) => void kept.push(p)),
+      () => POST({ request }),
+    );
+    expect([kept.length, aiTexts()]).toEqual([1, []]);
+    await res.body!.cancel();
+    write();
+    await kept[0];
+    expect(aiTexts()).toEqual(["A senha está no guia."]);
+  });
+});

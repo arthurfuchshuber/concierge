@@ -82,6 +82,8 @@ export type GuestAiReply = {
   credentialPending?: CredentialPendingTypes & { turnId: string | null; partial: boolean; exclusive: boolean };
   /** M7.1-CREDS-04 (etapa B): tipos que esta resposta leva. O canal só os registra depois do envio confirmado. */
   credentialsDelivered?: string[];
+  /** M7.5.88: geração de onde saiu este texto. Só no guia, que reserva a gravação dela; não muda texto nem decisão. */
+  turnId?: string;
 };
 
 /** Origem do 4a por código de `openHumanDecision` (mapeamento explícito; o resto não contribui). */
@@ -248,7 +250,8 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
   const turnView: TurnView = { verdict: new Promise<ReplyVerdict>((ok) => (settle = ok)), outcome: "failed" };
   let reply: GuestAiReply | null = null;
   try {
-    return (reply = await produceReply(req, deps, turnView));
+    reply = await produceReply(req, deps, turnView);
+    return reply?.reply && turnView.turnId && req.surface === "guide_chat" ? { ...reply, turnId: turnView.turnId } : reply;
   } finally {
     const { outcome } = turnView;
     if (outcome === "transferred" && reply?.handoff) settle({ kind: "transferred", urgent: reply.handoffUrgency === "high" });
@@ -264,6 +267,8 @@ interface TurnView {
    * como falha, nunca como condução.
    */
   outcome: ReplyVerdict["kind"];
+  /** Geração gravada neste turno. */
+  turnId?: string;
 }
 
 async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnView): Promise<GuestAiReply | null> {
@@ -431,6 +436,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
     // Pilar 4.4 (01/12/2026): chegada tardia com acesso autônomo não é pedido à equipe; `other_conditions` sai.
     let autonomousLateArrival = false;
     const turnId = typeof r.suggestionId === "string" ? r.suggestionId : null;
+    if (turnId) turnView.turnId = turnId;
     const modelKinds = res.formalChangeRequests;
     let decisionOrigin: string | null = null;
     // 4a: retorno antecipado (o 4b não roda) ⇒ origens do modelo e da decisão

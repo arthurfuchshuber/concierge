@@ -20,6 +20,9 @@ const h = vi.hoisted(() => ({
   onRead: null as null | ((table: string, write: boolean) => void),
   failUpdate: false,
   failRelease: false,
+  failInsert: "",
+  failNotSentRead: false,
+  onInsert: null as null | ((r: Record<string, unknown>) => void),
   during: () => {},
   calls: 0,
   die: false,
@@ -32,8 +35,10 @@ function makeDb() {
     let patch: Row | null = null;
     let inserted: Row | null = null;
     let conflict = false;
+    let failed = false;
     let desc = false;
     const run = () => {
+      if (failed) return { data: null, error: { code: "08006" } };
       if (inserted) return conflict ? { data: null, error: { code: "23505" } } : { data: [inserted], error: null };
       if (h.failRead === table && !patch) return { data: null, error: { message: "x" } };
       if (patch && h.failUpdate && patch["status"] === "needs_human") return { data: null, error: { message: "x" } };
@@ -61,16 +66,21 @@ function makeDb() {
       order: () => ((desc = true), q),
       gte: (c: string, v: string) => add((r) => String(r[c]) >= v),
       lt: (c: string, v: string) => add((r) => String(r[c]) < v),
-      eq: (c: string, v: unknown) => add((r) => r[c] === v),
+      eq: (c: string, v: unknown) => {
+        if (v === "guest_ai.reply_not_sent" && h.failNotSentRead) failed = true;
+        return add((r) => r[c] === v);
+      },
       neq: (c: string, v: unknown) => add((r) => r[c] !== v),
       is: (c: string, v: unknown) => add((r) => same(r[c], v)),
       in: (c: string, v: unknown[]) => add((r) => v.includes(r[c])),
       update: (p: Row) => ((patch = p), q),
       insert: (r: Row) => {
         const rows = (h.t[table] ??= []);
+        if (h.failInsert && r["event_type"] === h.failInsert) return (failed = true), q;
         inserted = { id: `novo${rows.length}`, created_at: new Date().toISOString(), is_internal_note: false, ...r };
         conflict = rows.some((x) => x["id"] === inserted!["id"]);
         if (!conflict) rows.push(inserted);
+        h.onInsert?.(r);
         return q;
       },
       single: one,
@@ -115,8 +125,8 @@ vi.mock("@/lib/guest-ai/slot.server", () => ({
       throw new Error("1102");
     }
     h.during();
-    g["state"] = "available";
-    return { reply: "Resposta da IA.", handoff: false };
+    Object.assign(g, { id: `nova${h.calls}`, state: "available", outcome_kind: "reply", suggested_text: "Resposta da IA.", generation_finished_at: new Date().toISOString() });
+    return { reply: "Resposta da IA.", handoff: false, turnId: g["id"] };
   },
 }));
 
@@ -177,7 +187,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: T0, toFake: ["Date"] });
   vi.stubEnv("CHANNEX_API_KEY", "chave-de-teste");
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ data: { id: "enviada" } }), { status: 200 }));
-  Object.assign(h, { queue: [], failRead: "", onRead: null, failUpdate: false, failRelease: false, during: () => {}, calls: 0, die: false, push: 0 });
+  Object.assign(h, { queue: [], failRead: "", onRead: null, failUpdate: false, failRelease: false, failInsert: "", failNotSentRead: false, onInsert: null, during: () => {}, calls: 0, die: false, push: 0 });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -432,4 +442,197 @@ describe("turno morto · escrita durante a pausa", () => {
     expect(await plan(false, [], 10)).toBeNull();
     expect((await plan(false, [], 11))?.step).toBe("resume");
   });
+});
+
+describe("M7.5.88 · guia: a IA escreveu e a resposta não chegou", () => {
+  const written = (extra: Row = {}) =>
+    gen({
+      id: "g-escrita", surface: "guide_chat", state: "available", outcome_kind: "reply", outcome_code: null,
+      suggested_text: "Texto antigo.", generation_finished_at: at(0.5), ...extra,
+    });
+  const DELIVERY = "guest_ai.guide_delivery";
+  const NOT_SENT = "guest_ai.reply_not_sent";
+  const notSent = (reason: string) =>
+    h.t["ai_system_events"]!.push({ id: `n-${reason}`, event_type: NOT_SENT, entity_id: G1, conversation_id: CONV, metadata: { reason } });
+  const owners = () => events(DELIVERY).map((e) => e["reason"]);
+  /** O turno que escreveu a resposta, ainda vivo, chega à gravação. */
+  const original = async (over: Row = {}) => {
+    const { completeGuideTurn } = await import("../guide-turn.server");
+    return completeGuideTurn(makeDb(), {
+      ai: { reply: "Texto antigo.", handoff: false, turnId: "g-escrita", ...over },
+      prop: { id: PROP, name: "Casa", owner_id: OWNER },
+      conversationId: CONV, trigger: { id: G1, created_at: at(0) }, assigneeAtStart: null,
+      guestName: "H", guestMessage: "x", notifiedUserIds: [],
+      deliver: async (text) => (h.t["property_chat_messages"]!.push({ ...msg("orig", "ai", 6), content: text }), true),
+    });
+  };
+
+  it("escreve de novo pelo contexto de agora, uma vez, e nunca entrega o texto antigo", async () => {
+    seed("guide", { gens: [written()] });
+    expect(await sweep(5)).toMatchObject({ resumed: 1, failed: 0 });
+    expect(await sweep(5)).toMatchObject({ resumed: 0 });
+    await deliver();
+    const said = h.t["property_chat_messages"]!.filter((m) => m["sender_type"] === "ai").map((m) => m["content"]);
+    expect(said).toEqual(["Resposta da IA."]);
+    await sweep(15);
+    expect([sent(), h.queue.length, h.push, h.calls]).toEqual([1, 0, 0, 1]);
+    expect(events("guest_ai.dead_turn_resume")).toMatchObject([{ reason: "resposta_nao_entregue", metadata: { turn_id: "g-escrita" } }]);
+    expect(owners()).toEqual(["retomada", "entrega"]);
+  });
+
+  it("espera 3 minutos do fim da escrita, não do começo", async () => {
+    seed("guide", { gens: [written({ generation_finished_at: at(2) })] });
+    await sweep(4.9);
+    expect(h.queue).toHaveLength(0);
+    await sweep(5);
+    expect(h.queue).toHaveLength(1);
+  });
+
+  it("no Airbnb não há retomada de resposta escrita", async () => {
+    seed("airbnb", { gens: [written({ surface: "airbnb" })] });
+    expect(await sweep(10)).toMatchObject({ resumed: 0, alerted: 0, failed: 0 });
+    expect(h.queue).toHaveLength(0);
+  });
+
+  it.each([
+    ["calada de propósito", { outcome_code: "no_question_ack" }],
+    ["silêncio", { state: "no_suggestion", outcome_kind: "silence" }],
+    ["só encaminhar", { state: "no_suggestion", outcome_kind: "human_action" }],
+    ["disponível que não é resposta", { outcome_kind: "silence" }],
+    ["sem texto", { suggested_text: "  " }],
+    ["substituída", { state: "superseded" }],
+    ["fim desconhecido", { generation_finished_at: null }],
+    ["sem identificador", { id: undefined }],
+  ])("%s: não retoma nem avisa", async (_n, extra) => {
+    seed("guide", { gens: [written(extra)] });
+    for (const m of [5, 20, 60]) expect(await sweep(m)).toMatchObject({ resumed: 0, alerted: 0, failed: 0 });
+    expect(h.t["ai_system_events"]).toEqual([]);
+  });
+
+  it.each(["team", "newer_guest_message", "already_answered", "unknown_state", "failed"])(
+    "motivo registrado (%s): não retoma",
+    async (reason) => {
+      seed("guide", { gens: [written()] });
+      notSent(reason);
+      expect(await sweep(10)).toMatchObject({ resumed: 0, alerted: 0, failed: 0 });
+    },
+  );
+
+  it.each([["a equipe falou", "human"], ["a IA respondeu", "ai"]] as const)("%s depois: não retoma", async (_n, who) => {
+    seed("guide", { gens: [written()], messages: [msg(G1, "guest", 0), msg("r", who, 1)] });
+    expect(await sweep(20)).toMatchObject({ resumed: 0, alerted: 0 });
+  });
+
+  it("mensagem nova do hóspede: a antiga não é retomada", async () => {
+    seed("guide", { gens: [written()], messages: [msg(G1, "guest", 0), msg("g2", "guest", 19)] });
+    expect(await sweep(20)).toMatchObject({ resumed: 0, alerted: 0 });
+  });
+
+  it.each(["property_chat_conversations", "property_chat_messages", "guest_ai_turns", "ai_system_events", "properties"])(
+    "leitura de %s com falha: não retoma",
+    async (table) => {
+      seed("guide", { gens: [written()] });
+      h.failRead = table;
+      await sweep(10);
+      expect([h.queue.length, h.push, h.t["ai_system_events"]!.length]).toEqual([0, 0, 0]);
+    },
+  );
+
+  it("só a leitura dos motivos falha: não retoma", async () => {
+    seed("guide", { gens: [written()] });
+    h.failNotSentRead = true;
+    await sweep(10);
+    expect([h.queue.length, h.t["ai_system_events"]!.length]).toEqual([0, 0]);
+  });
+
+  describe("corrida entre o turno original e a retomada", () => {
+    it("a retomada reservou antes: o original não grava", async () => {
+      seed("guide", { gens: [written()] });
+      await sweep(5);
+      expect(await original()).toMatchObject({ reply: "", handoff: false });
+      await deliver();
+      expect([sent(), h.push, owners()]).toEqual([1, 0, ["retomada", "entrega"]]);
+      expect(events(NOT_SENT)).toMatchObject([{ metadata: { reason: "duplicate" } }]);
+    });
+
+    it("o original reservou antes: a geração não é descartada nem há segundo turno", async () => {
+      seed("guide", { gens: [written()] });
+      vi.setSystemTime(T0 + 5 * 60_000);
+      const { completeGuideTurn } = await import("../guide-turn.server");
+      let resumed: unknown;
+      await completeGuideTurn(makeDb(), {
+        ai: { reply: "Texto antigo.", handoff: false, turnId: "g-escrita" },
+        prop: { id: PROP, name: "Casa", owner_id: OWNER },
+        conversationId: CONV, trigger: { id: G1, created_at: at(0) }, assigneeAtStart: null,
+        guestName: "H", guestMessage: "x", notifiedUserIds: [],
+        // a varredura passa entre a reserva e a gravação
+        deliver: async () => ((resumed = await sweep(5)), h.t["property_chat_messages"]!.push(msg("orig", "ai", 5)), true),
+      });
+      expect(resumed).toMatchObject({ resumed: 0, failed: 0 });
+      expect([h.queue.length, h.t["guest_ai_turns"]!.length, sent()]).toEqual([0, 1, 1]);
+      expect(await sweep(30)).toMatchObject({ resumed: 0, alerted: 0 });
+    });
+
+    it("o original morreu entre reservar e gravar: sem segunda resposta, um aviso à equipe", async () => {
+      seed("guide", { gens: [written()] });
+      h.t["ai_system_events"]!.push({ id: await deliveryId(), event_type: DELIVERY, reason: "entrega" });
+      expect(await sweep(5)).toMatchObject({ resumed: 0, alerted: 0 });
+      expect(await sweep(11)).toMatchObject({ alerted: 1 });
+      expect(await sweep(20)).toMatchObject({ alerted: 0 });
+      expect([h.queue.length, h.push, sent()]).toEqual([0, 1, 0]);
+      expect(conv()).toMatchObject({ status: "needs_human", handoff_reason: expect.stringContaining("não chegou ao hóspede") });
+    });
+
+    it("reserva sem confirmação: a retomada não anda; o original responde mesmo assim", async () => {
+      seed("guide", { gens: [written()] });
+      h.failInsert = DELIVERY;
+      expect(await sweep(5)).toMatchObject({ resumed: 0, failed: 0 });
+      expect([h.queue.length, h.t["guest_ai_turns"]!.length]).toEqual([0, 1]);
+      expect(await original()).toMatchObject({ reply: "Texto antigo." });
+      expect(sent()).toBe(1);
+    });
+
+    it("a vez da retomada não ficou gravada: ela não toma a gravação do original", async () => {
+      seed("guide", { gens: [written()] });
+      h.failInsert = "guest_ai.dead_turn_resume";
+      expect(await sweep(5)).toMatchObject({ resumed: 0, failed: 0 });
+      expect([h.queue.length, owners()]).toEqual([0, []]);
+    });
+
+    it("a equipe falou depois da reserva do original: a última conferência ainda barra", async () => {
+      seed("guide", { gens: [written()] });
+      h.onInsert = (r) => {
+        if (r["event_type"] === DELIVERY) h.t["property_chat_messages"]!.push(msg("eq", "human", 0.6));
+      };
+      expect(await original()).toMatchObject({ reply: "", humanMode: true });
+      expect(sent()).toBe(0);
+    });
+  });
+
+  it.each([
+    ["o servidor corta a nova vez", { state: "generation_failed", outcome_code: "generation_timeout" }, "interrompido duas vezes"],
+    ["a nova resposta também se perde", {}, "não chegou ao hóspede"],
+  ])("%s: um aviso só, sem terceira vez", async (_n, extra, reason) => {
+    seed("guide", { gens: [written()] });
+    await sweep(5);
+    await original(); // o original tardio perde a reserva; o registro dele não pode calar o aviso
+    h.queue = [];
+    h.t["guest_ai_turns"] = [written({ id: "g-2", created_at: at(5.2), generation_finished_at: at(5.5), ...extra })];
+    expect(await sweep(8)).toMatchObject({ alerted: 0 });
+    expect(await sweep(10)).toMatchObject({ alerted: 1, resumed: 0 });
+    conv()["status"] = "ai";
+    expect(await sweep(20)).toMatchObject({ alerted: 0, resumed: 0 });
+    expect([h.push, h.queue.length, sent()]).toEqual([1, 0, 0]);
+    expect(conv()["handoff_reason"]).toEqual(expect.stringContaining(reason));
+  });
+
+  it("falha ao descartar a geração: nada é enviado e a equipe é avisada uma vez", async () => {
+    seed("guide", { gens: [written()] });
+    h.failRelease = true;
+    expect(await sweep(5)).toMatchObject({ failed: 1 });
+    expect(await sweep(11)).toMatchObject({ alerted: 1 });
+    expect([sent(), h.push]).toEqual([0, 1]);
+  });
+
+  const deliveryId = async () => (await import("../audit/events.server")).eventIdOf(DELIVERY, "g-escrita");
 });
