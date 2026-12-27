@@ -1113,4 +1113,4 @@ Teste: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`.
 - Decisão do titular (27/12): falta de informação no cadastro NÃO gera tarefa nem aviso antecipado à equipe. A IA conduz o que consegue com as fontes, a conversa, o raciocínio e a pesquisa, e pergunta à equipe só o que só ela sabe.
 - Mudou só a regra "Pergunta à equipe" do roteiro. O geral é dito como geral, nunca como fato deste imóvel; decisão, acesso e o que pode piorar a situação ficam com a equipe.
 - Horário, valor e problema já passado à equipe têm regra própria, que não mudou e prevalece.
-- As duas últimas frases da regra viraram parágrafo próprio, sem trocar palavra, pelo limite de 1.400 caracteres por parágrafo.
+- As duas últimas frases da regra viraram parágrafo próprio, que abre dizendo que trata de `teamDecision`, pelo limite de 1.400 caracteres por parágrafo.

@@ -809,7 +809,7 @@ describe("o texto do retorno e o roteiro", () => {
     expect(p).toMatch(/não repita pergunta nem informação que a conversa já tem, dita por quem for/);
     expect(p).toMatch(/Quem só pergunta o horário recebe o horário; quem vai entrar depois ou sair antes não precisa de liberação/);
     expect(p).toMatch(/siga cuidando de todo o resto e do próprio ponto no que não depende dela/);
-    expect(p).toMatch(/Pergunta e respostas não levam valor, senha nem código/);
+    expect(p).toMatch(/Em teamDecision, a pergunta e as respostas prontas não levam valor, senha nem código/);
   });
   it("M7.5.93: à espera da equipe, a IA ajuda no próprio ponto sem inventar fato do imóvel; as regras próprias seguem iguais", () => {
     const p = buildSystemPrompt("airbnb");
