@@ -125,6 +125,12 @@ export const isProtectedDossierRow = (rowId: string): boolean => PROTECTED_ROW.t
 
 const normalizeKey = (k: string) => k.replace(/[_-]/g, "").toLowerCase();
 
+// M7.5.75: linha criada à mão, pergunta frequente e nota são texto livre, onde pode haver código. A trilha guarda só o tamanho.
+const FREE_ROW = /^(custom|faq):/i;
+const isNewDossierRow = (o: Record<string, unknown>) => typeof o["label"] === "string" && "section" in o;
+// Texto do cadastro que vem em listas (manual, perguntas, detalhes): mesmo motivo. Só valores aninhados.
+const LIST_TEXT_KEYS = new Set(["answer", "body", "content"]);
+
 const isProtectedKey = (k: string) => SENSITIVE.test(k) || PROTECTED_KEYS.has(normalizeKey(k));
 
 /** `auth` e `endpoint` são nomes genéricos: só são segredo dentro de uma inscrição de notificação. */
@@ -178,6 +184,16 @@ export function sanitizeArgs(data: unknown, depth = 0): unknown {
       if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
       if (isProtectedKey(k) || isPushKey(k, v, src) || (protectedRow && k === "value")) {
         out[k] = "***";
+        continue;
+      }
+      if (
+        typeof v === "string" &&
+        v &&
+        ((k === "value" && ((typeof rowId === "string" && FREE_ROW.test(rowId)) || isNewDossierRow(src))) ||
+          (k === "note" && typeof rowId === "string") ||
+          (depth > 0 && LIST_TEXT_KEYS.has(k)))
+      ) {
+        out[k] = textSize(v);
         continue;
       }
       if (PARTIAL_KEYS.has(normalizeKey(k))) {

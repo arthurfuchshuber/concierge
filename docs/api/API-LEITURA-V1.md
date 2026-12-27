@@ -470,6 +470,15 @@ Cada ação feita por uma pessoa da equipe (pelo painel, pelo app instalado ou p
 fica gravada em `account_user_activities`. Senhas, códigos de fechadura e portão, PINs, senhas de Wi-Fi e dados
 bancários nunca são gravados: no lugar do valor aparece `"[RESTRITO]"`. IP e navegador não saem pela API.
 
+Edição do cadastro do imóvel, do Dossiê e dos dados de acesso (M7.5.75, 27/12/2026): uma linha por imóvel alterado, na
+conta do titular, com a pessoa, a data e só os NOMES dos campos que ficaram diferentes, sem o antes nem o depois:
+`"diff": { "Endereço": { "after": "alterado" } }`. Só entra o que o pedido envolve.
+Salvar sem mudar nada não gera linha. Linhas antigas não são reescritas.
+Limite conhecido: se duas pessoas mudarem o MESMO campo no mesmo instante, entre as duas leituras de um pedido, o campo
+pode aparecer nas duas linhas. Se uma das leituras falhar ou
+passar de 1,5 s, cada imóvel do pedido ganha uma linha que não afirma a edição: `"summary": "Pedido de edição enviado;
+não foi possível confirmar se houve mudança"`, `"diff": { "confirmado": { "after": "não" } }`, sem nome de campo.
+
 #### GET /activity
 Permissão `activity:read`. Filtros: `user_id`, `from`, `to` (AAAA-MM-DD, horário de Brasília, `to` inclusivo; padrão
 últimos 30 dias; máximo 366 dias), `area` (`imoveis`, `dossie`, `acessos`, `reservas`, `checkin_checkout`, `limpezas`,
