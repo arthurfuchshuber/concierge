@@ -131,6 +131,14 @@ describe("o que a IA lê", () => {
     expect(a.gaps).toEqual([]);
   });
 
+  it("M7.5.81: o que a vizinha do mesmo endereço diz igual a esta chega ao modelo", async () => {
+    const listing = (id: string, n: string) => ({ property_id: id, synced_at: "2026-12-27T03:00:00Z", normalized: { facts: [{ key: "estrutura_imovel", content: "Andar do imóvel: térreo" }, { key: "descricao_0", content: `${n} térreo, completo e a poucos minutos do Paraguai:` }] } });
+    const a = await attend(scene("Acima vocês não têm nenhum disponível?", { properties: [property({}), property({ id: PROP2, name: "Studio Dois" })], property_listing_raw_data: [listing(PROP, "Studio Um"), listing(PROP2, "Studio Dois")] }), says());
+    const fact = a.data.slice(a.data.indexOf('"id":"ctx:mesmo_local"')).slice(0, 900);
+    expect(fact).toContain("Studio Dois térreo, completo");
+    expect(fact).toMatch(/iguais_a_esta.*Andar do imóvel: térreo.*Studio Dois/);
+  });
+
   it("na janela, a instrução de entrada chega sem a senha; fora dela, nem a instrução", async () => {
     const t = (checkin: string) =>
       scene("Como faço para entrar?", {
