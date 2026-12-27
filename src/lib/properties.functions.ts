@@ -630,6 +630,9 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
     const patchKeys = Object.keys(patch);
     const updatedSet = new Set<string>();
     const propertyUpdatedSet = new Set<string>();
+    /** Campos de fato gravados em cada imóvel. */
+    const writtenKeys = new Map<string, Set<string>>();
+    const written = (id: string, ...keys: string[]) => writtenKeys.set(id, new Set([...(writtenKeys.get(id) ?? []), ...keys]));
 
     // Guarda os valores anteriores para permitir recuperação em caso de engano.
     if (patchKeys.length > 0) {
@@ -662,6 +665,7 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
         for (const r of rows ?? []) {
           const id = (r as { id: string }).id;
           propertyUpdatedSet.add(id);
+          written(id, ...patchKeys);
           updatedSet.add(id);
         }
         if (propertyUpdatedSet.size !== data.ids.length) {
@@ -688,6 +692,7 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
           for (const r of (uRows ?? []) as unknown as Array<{ id: string }>) {
             propertyUpdatedSet.add(r.id);
             updatedSet.add(r.id);
+            written(r.id, key);
           }
         }
       }
@@ -759,18 +764,18 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
         }
       }
     }
-    // Campos que o Airbnb também guarda seguem para o anúncio; se recusar, volta ao valor do Airbnb.
-    try {
-      const { diffBidirectional } = await import("@/lib/listing-writeback");
-      const bidi = diffBidirectional(null, patch);
-      if (Object.keys(bidi).length) {
-        const { pushOrRestore } = await import("@/lib/listing-writeback.server");
-        for (const pid of updatedSet) await pushOrRestore({ propertyId: pid, patch: bidi, userId: context.userId, source: "edicao-em-massa" });
-      }
-    } catch (e) {
-      console.warn("[properties] envio em massa ao Airbnb falhou", e);
+    // Campos que o Airbnb também guarda seguem para o anúncio; se recusar, volta ao valor do Airbnb. Cada imóvel recebe só
+    // o que foi gravado NELE (no modo "só vazios" isso varia) e a falha de um não para os outros nem fica calada.
+    const { diffBidirectional } = await import("@/lib/listing-writeback");
+    const { pushOrRestore } = await import("@/lib/listing-writeback.server");
+    const airbnbFailures: Array<{ id: string; errors: string[] }> = [];
+    for (const [id, keys] of writtenKeys) {
+      const bidi = diffBidirectional(null, Object.fromEntries(Object.entries(patch).filter(([k]) => keys.has(k))));
+      if (!Object.keys(bidi).length) continue;
+      const r = await pushOrRestore({ propertyId: id, patch: bidi, userId: context.userId, source: "edicao-em-massa" });
+      if (!r.ok) airbnbFailures.push({ id, errors: r.errors });
     }
-    return { updated: updatedSet.size };
+    return { updated: updatedSet.size, ...(airbnbFailures.length ? { airbnbFailures } : {}) };
   });
 
 

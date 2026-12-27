@@ -72,6 +72,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         return q;
       };
       q.insert = (r: Row) => {
+        // o motivo de a resposta não ter saído (M8) tem prova própria, na matriz de paridade
+        if (r.event_type === "guest_ai.reply_not_sent") return q;
         if (table === "ai_system_events") return (h.problems.push(r.metadata), q);
         inserted = { id: `m${h.messages.length}`, created_at: stamp(h.messages.length), ...r };
         h.messages.push(inserted);
@@ -184,7 +186,9 @@ describe("chat do guia: conferência antes de responder", () => {
     Object.assign(h.conv, { ai_paused: true, paused_until: "2099-01-01T00:00:00Z" });
     expect(await ask()).toMatchObject({ reply: "", humanMode: true });
     expect([aiTexts(), h.alerts, h.pushes]).toEqual([[], [], 0]);
-    expect(h.silent).toEqual([{ surface: "guide_chat", conversationId: "c1", messageId: "m0", expectedOwnerId: "o1" }]);
+    expect(h.silent).toEqual([
+      { surface: "guide_chat", conversationId: "c1", messageId: "m0", expectedOwnerId: "o1" },
+    ]);
   });
 
   it("B1: a equipe escreve durante a geração ⇒ nada gravado, nenhum aviso; fica o rastro do pedido formal", async () => {
