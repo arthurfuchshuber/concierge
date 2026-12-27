@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   problems: [] as unknown[],
   pendings: [] as unknown[],
   persistence: "gravado",
+  taken: {} as Record<string, unknown>,
   during: () => {},
   onAlert: () => {},
 }));
@@ -44,7 +45,7 @@ const admin = {
     q["maybeSingle"] = async () => ({
       data:
         table === "property_chat_conversations"
-          ? { id: U, status: "ai", ai_paused: false, paused_until: null, assigned_to: null }
+          ? { id: U, status: "ai", ai_paused: false, paused_until: null, assigned_to: null, ...h.taken }
           : null,
       error: null,
     });
@@ -100,6 +101,7 @@ describe("equipe escreve durante a geração", () => {
       problems: [],
       pendings: [],
       persistence: "gravado",
+      taken: {},
       during: () => {},
       onAlert: () => {},
     });
@@ -118,6 +120,11 @@ describe("equipe escreve durante a geração", () => {
     h.onAlert = teamWrites;
     await run();
     expect(h.alerts).toBe(1);
+    expect(h.sent).toEqual([]);
+  });
+  it("M7.5.87: a equipe assume, sem escrever, depois que o cartão saiu ⇒ a resposta pronta não sai", async () => {
+    h.during = () => void (h.taken = { status: "assigned", assigned_to: U });
+    await run();
     expect(h.sent).toEqual([]);
   });
   it("etapa 4: o problema transferido é registrado uma vez, com a mensagem de origem", async () => {

@@ -131,6 +131,11 @@ export interface ModelDecision {
    */
   teamDecision?: TeamDecisionSignal | null;
   /**
+   * M7.5.87: a pessoa desistiu do pedido que esperava a equipe, ou aceitou seguir pela regra. O modelo só DECLARA, com o
+   * trecho literal e, em `rest`, o que da mesma pergunta ainda espera a equipe; `policy/team-topic.ts` confere e decide se o assunto acabou. Opcional da v6; malformado ⇒ `null`.
+   */
+  requestWithdrawn?: { quote: string; rest?: string } | null;
+  /**
    * M7.5.17 (etapa C): mensagens que estavam sem resposta por falha da IA e que esta resposta atende (`hist:guest:hN`).
    * Só existe no turno cujo prompt a pediu.
    */

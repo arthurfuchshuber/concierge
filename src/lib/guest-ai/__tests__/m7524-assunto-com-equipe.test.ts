@@ -70,7 +70,7 @@ const FORMAL = {
   formalChangeRequests: ["cancellation_exception"],
 };
 
-async function run(outputs: unknown[], cases: OpenCase[], opts: { message?: string; conv?: Record<string, unknown> } = {}) {
+async function run(outputs: unknown[], cases: OpenCase[], opts: { message?: string; conv?: Record<string, unknown>; withdraw?: "withdrawn" | "team_first" } = {}) {
   const stored: TurnResultInput[] = [];
   const store: TurnStore = {
     claim: async (_: TurnClaimInput) => ({
@@ -139,6 +139,8 @@ async function run(outputs: unknown[], cases: OpenCase[], opts: { message?: stri
         reason: "Decisão pendente",
       }) as never,
   );
+  const withdrawDecision = vi.fn(async () => opts.withdraw ?? "withdrawn");
+  const notifyDecision = vi.fn(async () => undefined);
   const req = {
     surface: "guide_chat" as const,
     conversationId: CONV,
@@ -152,9 +154,11 @@ async function run(outputs: unknown[], cases: OpenCase[], opts: { message?: stri
     detectIncident: async () => undefined,
     loadBurst: async () => [opts.message ?? "Olá"],
     openDecision,
+    withdrawDecision,
+    notifyDecision,
     generate: () => generateGuestAiTurn(req, deps),
   } as never);
-  return { reply, stored: stored[0]!, trace: traces[0]!, calls: provider.calls, openDecision };
+  return { reply, stored: stored[0]!, trace: traces[0]!, calls: provider.calls, openDecision, withdrawDecision, notifyDecision };
 }
 
 describe("pergunta à equipe com botões, turno real (M7.5.54)", () => {
@@ -191,6 +195,76 @@ describe("pergunta à equipe com botões, turno real (M7.5.54)", () => {
   it("prometer a entrada antes da decisão continua recusado", async () => {
     const r = await run([asks({ reply: "Pode entrar às 13h30, está liberado!", commitments: ["entrada às 13h30"], commitmentKinds: ["early_checkin"], promisedTimes: [{ kind: "early_checkin", date: "2026-11-03", time: "13:30", timezone: "America/Sao_Paulo" }] })], [], { message: "Será que daria para entrar um pouco antes?" });
     expect(r.reply?.reply ?? "").not.toMatch(/liberado/);
+  });
+});
+
+describe("pedido que o hóspede encerrou (M7.5.87)", () => {
+  const waiting = (over: Partial<OpenCase> = {}): OpenCase => ({ id: "d1", source: "decision", topic: "pedido de entrada antecipada aguardando decisão da equipe", status: "pending", teamOwned: true, decisionKind: "early_checkin", ...over });
+  const MSG = "Tranquilo, chegamos às 15h então obrigada";
+  const closes = (over: Record<string, unknown> = {}) =>
+    v6({ reply: "Combinado! Até mais tarde.", caseRelation: "related", groundedOn: [], intents: ["acknowledgment"], requestWithdrawn: { quote: "chegamos às 15h então" }, ...over });
+
+  it("aceitou a regra ⇒ a IA responde, o cartão sai e ninguém é transferido", async () => {
+    const r = await run([closes()], [waiting()], { message: MSG });
+    expect(r.calls).toBe(1);
+    expect(r.reply).toMatchObject({ reply: "Combinado! Até mais tarde.", handoff: false });
+    expect(r.withdrawDecision).toHaveBeenCalledWith({ conversationId: CONV, messageId: "m1", decisionId: "d1" });
+    expect(r.openDecision).not.toHaveBeenCalled();
+  });
+  it("o caso real: a 1ª resposta é barrada e a releitura encerra o assunto em vez de encaminhar", async () => {
+    const r = await run([closes({ requestWithdrawn: null }), closes()], [waiting()], { message: MSG });
+    expect(r.calls).toBe(2);
+    expect(r.reply).toMatchObject({ reply: "Combinado! Até mais tarde.", handoff: false });
+  });
+  it("a equipe tocou ou assumiu antes: a IA não fala por cima", async () => {
+    const r = await run([closes()], [waiting()], { message: MSG, withdraw: "team_first" });
+    expect(r.reply).toMatchObject({ reply: "", handoff: false });
+  });
+  it("a mesma pergunta tinha outro ponto: a IA responde e esse ponto segue com a equipe", async () => {
+    const rest = "Como a hóspede retira a chave?";
+    for (const withdraw of ["withdrawn", "team_first"] as const) {
+      const r = await run([closes({ requestWithdrawn: { quote: "chegamos às 15h então", rest } })], [waiting()], { message: MSG, withdraw });
+      expect(r.reply, withdraw).toMatchObject({ reply: withdraw === "withdrawn" ? "Combinado! Até mais tarde." : "", handoff: true, handoffReason: rest });
+    }
+  });
+  it("sem nada a dizer, o cartão sai do mesmo jeito", async () => {
+    const r = await run([silence({ caseRelation: "related", requestWithdrawn: { quote: "chegamos às 15h" } })], [waiting()], { message: MSG });
+    expect(r.withdrawDecision).toHaveBeenCalledTimes(1);
+    expect(r.reply).toMatchObject({ reply: "", handoff: false });
+  });
+  it.each<[string, Record<string, unknown>, OpenCase[]]>([
+    ["trecho que o hóspede não escreveu", { requestWithdrawn: { quote: "não quero mais" } }, [waiting()]],
+    ["uma pessoa já conduz", {}, [waiting({ status: "assumed" })]],
+    ["cancelamento", {}, [waiting({ decisionKind: "cancellation_exception" })]],
+    ["condição comercial", {}, [waiting({ decisionKind: "commercial_exception" })]],
+    ["duas decisões abertas", {}, [waiting(), waiting({ id: "d2", decisionKind: "late_checkout" })]],
+    ["o pedido continua declarado", { intents: ["formal_change_request"], formalChangeRequests: ["early_checkin"] }, [waiting()]],
+    ["o mesmo assunto volta como pergunta", { teamDecision: { subject: "entry_time", question: "Dá para adiantar?", options: null } }, [waiting()]],
+    ["a IA diz que é outro assunto", { caseRelation: "independent" }, [waiting()]],
+  ])("não encerra: %s", async (_n, over, cases) => {
+    const r = await run([closes(over)], cases, { message: MSG });
+    expect(r.withdrawDecision).not.toHaveBeenCalled();
+  });
+  it("encerrou um e trouxe outro ponto da equipe: o cartão sai antes de a pergunta nova abrir", async () => {
+    const fact = { subject: "property_fact", question: "Como a hóspede retira a chave?", options: [{ effect: "inform", text: "Na portaria" }, { effect: "inform", text: "Com a anfitriã" }] };
+    const r = await run([closes({ reply: "Combinado! Vou verificar a retirada da chave.", strategy: "answer_and_handoff", handoff: { needed: true, urgency: "normal", question: "Retirada da chave" }, commitments: ["verificar"], commitmentKinds: ["team_relay"], teamDecision: fact })], [waiting()], { message: MSG });
+    expect(r.openDecision).toHaveBeenCalledWith(expect.objectContaining({ teamDecision: expect.objectContaining({ subject: "property_fact" }) }));
+    expect(r.withdrawDecision.mock.invocationCallOrder[0]!).toBeLessThan(r.openDecision.mock.invocationCallOrder[0]!);
+    expect(r.reply?.reply).toMatch(/Combinado/);
+  });
+  it("fato novo sem texto sobre o que só espera o toque: a equipe é avisada e a conversa continua com a IA", async () => {
+    const r = await run([relay({ intents: ["other"], handoff: { needed: true, urgency: "normal", question: "Agora são quatro pessoas." } })], [waiting()], { message: "Ah, seremos quatro" });
+    expect(r.reply).toMatchObject({ reply: "", handoff: false });
+    expect(r.notifyDecision).toHaveBeenCalledWith(expect.objectContaining({ reason: "Agora são quatro pessoas." }));
+  });
+  it.each<[string, Record<string, unknown>, OpenCase[]]>([
+    ["uma pessoa já conduz", {}, [waiting({ status: "assumed" })]],
+    ["urgência alta", { handoff: { needed: true, urgency: "high", question: "Está passando mal." } }, [waiting()]],
+    ["o hóspede perguntou algo e ficou sem texto", { intents: ["informational_query"] }, [waiting()]],
+    ["problema relatado", { intents: ["problem_report"] }, [waiting()]],
+  ])("sem texto, mas vai à pessoa: %s", async (_n, over, cases) => {
+    const r = await run([relay(over)], cases, { message: "Ah, mais uma coisa" });
+    expect(r.reply).toMatchObject({ handoff: true });
   });
 });
 

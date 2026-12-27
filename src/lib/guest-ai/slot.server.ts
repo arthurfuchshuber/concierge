@@ -28,6 +28,7 @@ import { credentialPendingOf, deliveredTypesOf, type CredentialPendingTypes } fr
 import type { GuestSurface } from "@/lib/guest-ai/types";
 import type { ReplyVerdict } from "@/lib/guest-ai-incidents/contracts";
 import { decisionKindFromRequests, parseBurstRequests, requestsFromBurst, type DecisionKind } from "@/lib/guest-ai-decision";
+import { OPEN_PROBLEM_SEPARATOR } from "@/lib/handoff-alert";
 import { FORMAL_CHANGE_KINDS } from "@/lib/guest-ai/orchestrator/contracts";
 import { isAffirmativeStatement, isBareAcknowledgment } from "@/lib/guest-ai/ack-silence";
 import { detectAuthorityCredentialPressure } from "@/lib/guest-ai/policy/authority-impersonation";
@@ -202,6 +203,8 @@ export interface SlotDeps {
   }) => Promise<{ opened: boolean; code?: string; reason?: string; kind?: DecisionKind; both?: boolean }>;
   /** Avisa a equipe da pergunta nova sem tirar a conversa da IA (M7.5.54). */
   notifyDecision?: (p: { conversationId: string; triggerMessageId: string; reason: string }) => Promise<void>;
+  /** O hóspede desistiu do pedido: tira o cartão que ninguém tocou (M7.5.87). */
+  withdrawDecision?: (p: { conversationId: string; messageId: string; decisionId: string }) => Promise<import("@/lib/guest-ai-decision.server").WithdrawResult>;
   /** Textos do hóspede da rajada atual (fallback sem modelo). */
   loadBurst?: (req: GuestAiRequest) => Promise<string[]>;
   /** Tempo máximo da cadeia do modelo antes do fallback determinístico. */
@@ -412,6 +415,12 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
       teamDecision?: import("@/lib/team-decision").TeamDecisionSignal | null;
       relatedToPending?: boolean;
       pendingAck?: boolean;
+      /** Encaminhamento sem texto sobre assunto que só espera o toque da equipe (M7.5.87). */
+      pendingNote?: boolean;
+      /** Decisão pendente que o hóspede encerrou neste turno (M7.5.87). */
+      withdrawnDecision?: string | null;
+      /** Outro ponto da mesma pergunta, que segue com a equipe. */
+      withdrawnRest?: string | null;
       bareAckWithoutQuestion?: boolean;
       bookingNote?: boolean;
       reservationSeen?: import("@/lib/guest-ai/data/reservation-mark.server").ReservationSeen | null;
@@ -447,6 +456,14 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
     // M7.5.54: qualquer assunto que só a equipe resolve abre a pergunta com botões (pedido formal ou `teamDecision`)
     let card: { kind: DecisionKind; both: boolean } | null = null;
     let notify: string | null = null;
+    const restOf = () => [res.withdrawnRest, card !== null ? res.teamDecision?.rest : null].filter(Boolean).join(OPEN_PROBLEM_SEPARATOR) || null;
+    // antes de abrir outra pergunta: o assunto que o hóspede encerrou não pode ocupar o lugar dela
+    if (res.withdrawnDecision) {
+      const withdraw = deps.withdrawDecision ?? (await import("@/lib/guest-ai-decision.server")).withdrawPendingDecision;
+      // a equipe tocou ou assumiu antes: vale a equipe, e a resposta da IA partiu de um estado que mudou
+      if ((await withdraw({ conversationId: req.conversationId, messageId: req.messageId, decisionId: res.withdrawnDecision })) === "team_first")
+        return res.withdrawnRest ? toHandoff("", res.withdrawnRest, res.handoffUrgency) : SILENT;
+    }
     // Pilar 4.1 (titular, 26/12/2026): saída tardia só declarada, sem pergunta nem encaminhamento, já foi recusada pela IA
     const asked = !res.teamDecision && !res.handoffNeeded && (res.text ?? "").trim() ? res.formalChangeRequests.filter((k) => k !== "late_checkout") : res.formalChangeRequests;
     if (asked.length > 0 || res.teamDecision) {
@@ -466,7 +483,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
         card = open.kind ? { kind: open.kind, both: open.both === true } : null;
         if (open.opened) notify = decisionReason;
         // sem texto validado do modelo ⇒ encaminhamento SILENCIOSO (nenhum texto fixo inventado; diretiva 11/11/2026)
-        if (!(r.state === "available" && (res.text ?? "").trim())) return early(toHandoff("", decisionReason, decisionUrgency));
+        if (!(r.state === "available" && (res.text ?? "").trim())) return early(restOf() ? toHandoff("", restOf(), res.handoffUrgency) : toHandoff("", decisionReason, decisionUrgency));
       } else if (open.code === "same_day_turnover") {
         // a IA levou o pedido, mas o calendário não o permite: a equipe responde, sabendo do motivo
         decisionReason = open.reason ?? null;
@@ -482,12 +499,22 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
     // M7.5.54 (titular, 26/12/2026): a equipe decide pelo botão e a IA SEGUE conduzindo. A conversa só vai para a pessoa
     // quando há outro motivo além da pergunta: pedido de outro tipo, problema relatado ou urgência alta declarada.
     const covered = (k: string) => card !== null && (card.both && (k === "early_checkin" || k === "late_checkout") ? true : decisionKindFromRequests([k]) === card.kind);
+    // M7.5.87: os botões respondem um assunto; o que sobrou vai à equipe como chamado próprio
+    const rest = restOf();
     const otherReason =
-      formal.some((k) => !covered(k)) || res.problemReported === true || !!res.problemTransfer || (res.handoffUrgency === "high" && card?.kind !== "operational_concession");
-    const inParallel = (card !== null || res.pendingAck === true) && !otherReason;
-    const mustHandoff = !inParallel && (res.handoffNeeded || formal.length > 0 || decisionReason !== null);
-    const reason = decisionReason ?? (res.internalQuestion?.trim() || (formal.length > 0 ? formalChangeReason(formal) : null));
-    const urgency = decisionReason !== null ? decisionUrgency : res.handoffUrgency;
+      rest !== null || formal.some((k) => !covered(k)) || res.problemReported === true || !!res.problemTransfer || (res.handoffUrgency === "high" && card?.kind !== "operational_concession");
+    // M7.5.87: fato novo sobre o que só espera o toque também não tira a conversa da IA; a equipe é avisada dele
+    const inParallel = (card !== null || res.pendingAck === true || res.pendingNote === true) && !otherReason;
+    if (inParallel && res.pendingNote === true) notify = res.internalQuestion?.trim() || null;
+    const tellTeam = async () => {
+      if (inParallel && notify !== null)
+        await (deps.notifyDecision ?? (await import("@/lib/guest-ai-decision.server")).notifyDecisionOpened)({ conversationId: req.conversationId, triggerMessageId: req.messageId, reason: notify }).catch(() => undefined);
+    };
+    const mustHandoff = !inParallel && (rest !== null || res.handoffNeeded || formal.length > 0 || decisionReason !== null);
+    // com o cartão aberto e outro motivo para a pessoa, os dois vão ao chamado: o toque no botão resolve só o do cartão
+    const alongside = card !== null && otherReason && decisionReason !== null ? res.internalQuestion?.trim() || null : null;
+    const reason = rest ?? (alongside ? `${alongside}${OPEN_PROBLEM_SEPARATOR}${decisionReason}` : null) ?? decisionReason ?? (res.internalQuestion?.trim() || (formal.length > 0 ? formalChangeReason(formal) : null));
+    const urgency = decisionReason !== null && rest === null ? decisionUrgency : res.handoffUrgency;
     // A3: retorno pelo 4b ⇒ a regra do Pilar 4.5 contribuiu (com tipos finais), mesmo que o modelo também tenha marcado
     const formalOf = (rep: GuestAiReply) =>
       withProblem(
@@ -566,14 +593,16 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
       // ("Seguem as informações de acesso: Os dados eu te passo por aqui") é uma promessa vazia e, pior, pode trazer
       // afirmações sem lastro. A IA não fala: a equipe recebe o aviso prioritário e responde com o dado real.
       // a conversa fica com a IA: sem o encaminhamento, quem avisa a equipe da pergunta nova é este aviso
-      if (inParallel && notify !== null)
-        await (deps.notifyDecision ?? (await import("@/lib/guest-ai-decision.server")).notifyDecisionOpened)({ conversationId: req.conversationId, triggerMessageId: req.messageId, reason: notify }).catch(() => undefined);
+      await tellTeam();
       return mustHandoff
         ? withDelivered(formalOf(toHandoff(text, reason, urgency)))
         : withDelivered({ reply: sanitizeResidualTags(text), handoff: false, ...(res.bookingNote === true ? { bookingNote: true as const } : {}), ...(exclusive && res.reservationSeen ? { reservationSeen: res.reservationSeen } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) });
     }
     if (decisionReason !== null) return formalOf(toHandoff("", reason, decisionUrgency));
-    if (r.state === "no_suggestion" && !mustHandoff) return SILENT; // silêncio legítimo
+    if (r.state === "no_suggestion" && !mustHandoff) {
+      await tellTeam();
+      return SILENT; // silêncio legítimo
+    }
     return formalOf(toHandoff(text, reason, urgency));
   } catch {
     // interrompido no meio: ninguém respondeu, mesmo que a IA já tivesse avaliado a fala

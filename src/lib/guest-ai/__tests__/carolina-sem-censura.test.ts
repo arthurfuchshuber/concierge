@@ -112,8 +112,10 @@ describe("caso Carolina · a entrada nunca é censurada", () => {
       { guard: SECRET_SCRUBBER },
     );
     expect(r.kind).toBe("prompt");
-    expect(t.kind).toBe("prompt");
-    expect(JSON.stringify(t)).not.toContain("4471");
+    if (t.kind !== "prompt") throw new Error("composição recusada");
+    // só o que vai ao modelo: a medição do tamanho (ex.: 64471 caracteres) também tem algarismos
+    expect(JSON.stringify([t.prompt.system, t.prompt.messages])).not.toContain("4471");
+    expect(JSON.stringify(t.prompt.messages)).toContain("obrigada!");
   });
 
   it("a composição nunca devolve guard_ambiguous nem guard_blocked (contingência só por falha do provedor)", () => {
