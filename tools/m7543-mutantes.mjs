@@ -5,6 +5,8 @@ import { spawnSync } from "node:child_process";
 const GEN = "src/lib/guest-ai/turn/generate.server.ts";
 const CTX = "src/lib/guest-ai/context/builder.server.ts";
 const SLOT = "src/lib/guest-ai/slot.server.ts";
+const EXEC = "src/lib/guest-ai/ops/executor.server.ts";
+const WEB = "src/lib/guest-ai/tools/web-search.ts";
 const RUN = "src/lib/assistant-run.server.ts";
 const TOOLS = "src/lib/assistant/tools.server.ts";
 const DOSSIE = "src/lib/assistant/tools-readonly.server.ts";
@@ -15,6 +17,11 @@ const off = (name, by) => [GEN, name, `deps.${name} ?? (deps.${by} ? null :`, `d
 const M = [
   ...["recordStage", "recordTrace", "recordToolUse", "regionalUse"].map((n) => off(n, "store")),
   ...["deferredMaintenance", "entryReread", "entryAccessEvent", "accessSetup", "presenceShadow", "opsNoAdvance"].map((n) => off(n, "ops")),
+  [GEN, "espera da entrada desfeita", "(async (t) => (deps.ops ? undefined :", "(async (t) => (deps.ops ? undefined : t ? undefined :"],
+  [GEN, "conferência por valor cadastrado", "if (ports.loadRegisteredValueGuard && !registered)", "if (false as boolean)"],
+  [EXEC, "entrada em espera da limpeza", "holdEntry: true", "holdEntry: false"],
+  [WEB, "reconsulta com atualizar", "...(args.atualizar ? { fresh: true } : {})", "...{}"],
+  [SLOT, "motivo da recusa da saída tardia", "decisionReason = open.reason ?? null;", ""],
   [CTX, "mesmo local", 'samePlace.status === "available" ? samePlace.place : null', "null"],
   [CTX, "situação do imóvel", "...(propertyLiveState ? { propertyLiveState } : {})", "...{}"],
   [CTX, "cuidado da casa", "    careFacts,\n", "    careFacts: null,\n"],
@@ -36,7 +43,7 @@ for (const [file, name, from, to] of M) {
   writeFileSync(file, orig.replace(from, () => to));
   let r;
   try {
-    r = spawnSync("npx", ["vitest", "run", file === GEN || file === CTX || file === SLOT ? GUEST : PANEL], { encoding: "utf8" });
+    r = spawnSync("npx", ["vitest", "run", [RUN, TOOLS, DOSSIE].includes(file) ? PANEL : GUEST], { encoding: "utf8" });
   } finally {
     writeFileSync(file, orig);
   }
