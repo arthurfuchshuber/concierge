@@ -72,6 +72,7 @@ import { linkTwinListing, resumeTwinLinks } from "@/lib/channex-twins.server";
 const NOW = Date.parse("2026-12-27T00:00:00Z");
 const OLD = { id: "m-velho", rate_plan_id: "antigo", settings: { listing_id: "G" } };
 const NEW = { id: "m-novo", rate_plan_id: "proprio", settings: { listing_id: "G" } };
+const MAIN = { id: "m-principal", rate_plan_id: "principal", settings: { listing_id: "P" } };
 const again = () => linkTwinListing({ channelId: "C", primaryListingId: "P", twinListingId: "G" });
 async function run<T>(p: Promise<T>): Promise<T> {
   const g = p.then(
@@ -104,7 +105,7 @@ beforeEach(() => {
     raw: { channex_channel_id: "C" },
     rawError: null,
     channels: [],
-    plans: [OLD],
+    plans: [MAIN, OLD],
   });
   h.link = {
     status: "active",
@@ -122,9 +123,9 @@ beforeEach(() => {
   };
   vi.stubGlobal("fetch", async (_u: string, init?: any) => {
     h.calls.push(init?.method === "DELETE" ? "desligar" : "ligar");
-    if (init?.method === "DELETE") h.plans = [];
+    if (init?.method === "DELETE") h.plans = [MAIN];
     else if (h.failPost-- > 0) return new Response("fora", { status: 500 });
-    else h.plans = [NEW];
+    else h.plans = [MAIN, NEW];
     return new Response("{}");
   });
 });
@@ -147,7 +148,7 @@ describe("unir de novo um par que parou no meio", () => {
     expect(h.link).toMatchObject({ last_error: null, last_sync_at: expect.any(String) });
   });
   it("parou depois de desligar: só liga de novo", async () => {
-    h.plans = [];
+    h.plans = [MAIN];
     await run(again());
     expect(h.calls).toEqual(["calendário", "ligar", "publicar", "calendário"]);
   });
@@ -176,6 +177,20 @@ describe("conta e calendário", () => {
     await run(again());
     expect(new Set(h.channels)).toEqual(new Set(["ATUAL"]));
     expect(h.link).toMatchObject({ channel_id: "ATUAL", last_sync_at: expect.any(String) });
+  });
+  it("sem cadastro do principal e conta velha no par: não cria vínculo na conta errada", async () => {
+    h.raw = null;
+    h.plans = [{ id: "m-outro", rate_plan_id: "x", settings: { listing_id: "OUTRO" } }];
+    await expect(run(again())).rejects.toThrow("nada foi alterado");
+    expect(h.calls).toEqual([]);
+    expect(h.link.last_sync_at).toBeNull();
+  });
+  it("sem cadastro do principal e conta certa no par: termina a união", async () => {
+    h.raw = null;
+    h.plans = [MAIN];
+    await run(again());
+    expect(h.calls).toEqual(["calendário", "ligar", "publicar", "calendário"]);
+    expect(h.link.last_sync_at).toBeTruthy();
   });
   it("sem conseguir ler a conta atual, nada é feito", async () => {
     h.rawError = { message: "banco fora" };
