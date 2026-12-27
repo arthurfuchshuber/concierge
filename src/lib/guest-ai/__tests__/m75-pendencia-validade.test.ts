@@ -74,13 +74,21 @@ describe("M7.5.4 · cumprimento solto durante pendência nossa", () => {
     const h = [
       e("guest", "Oi", -60),
       e("legacy_ai", "Qual o horário de chegada?", 0),
-      e("team", "Vão precisar de berço?", 2),
+      e("legacy_ai", "Vão precisar de berço?", 2),
       e("guest", "Boa tarde", 90),
     ];
     expect(greetingDuringPending(h)?.question).toBe(
       "Qual o horário de chegada? Vão precisar de berço?",
     );
     expect(pendingInteraction(h)?.messageId).toBe(h[2]!.messageId);
+  });
+
+  it("M7.5.78: pergunta da equipe é da equipe, sozinha ou ao lado da nossa; a nossa continua valendo", () => {
+    const team = [e("guest", "Oi", -60), e("team", "Ficou algum volume com vocês?", 0)];
+    expect(greetingDuringPending([...team, e("guest", "Boa noite", 450)])).toBeNull();
+    expect(pendingInteraction([...team, e("guest", "Boa noite", 450)])).toBeNull();
+    const both = [...base("Qual o horário de chegada?"), e("team", "Ficou algum volume com vocês?", 5), e("guest", "Oi", 90)];
+    expect(greetingDuringPending(both)).toMatchObject({ question: "Qual o horário de chegada?", messageId: both[1]!.messageId });
   });
 
   it("se a pergunta era só cortesia, quem julga é a IA: ela chega inteira, em qualquer redação (M7.5.64)", () => {
@@ -184,6 +192,28 @@ describe("M7.5.4 · compositor e roteiro", async () => {
     expect(c).not.toContain("ctx:retomada_de_contato");
   });
 
+  it("M7.5.78: pergunta da equipe sem resposta no chat nunca chega à IA como pendência a retomar", () => {
+    const facts = (...guest: string[]) => {
+      const history = normalizeHistory(
+        [
+          row({ content: "Muito obrigada", created_at: iso(-60) }),
+          row({ sender_type: "human", role: "assistant", content: "Ficou algum volume nosso com vocês?", created_at: iso(0) }),
+          ...guest.map((content, i) => row({ content, created_at: iso(450 + i), ...(i === guest.length - 1 ? { id: MSG } : {}) })),
+        ],
+        { conversationId: CONV, currentMessageId: MSG },
+      );
+      const r = composeTurnPrompt({ context: conversationContext({ phase: "in_stay", audiences: ["G"] }), history }, { guard: TEST_GUARD });
+      if (r.kind !== "prompt") throw new Error(r.kind);
+      return r.prompt.messages.map((m) => m.content).join("\n");
+    };
+    for (const c of [facts("Boa noite, sobre o volume: ficou aqui sim"), facts("Boa noite"), facts("Boa noite", "O chuveiro não esquenta", "O que a gente faz?")]) {
+      expect(c).not.toContain("ctx:pendencia_aberta");
+      expect(c).toContain("ctx:retomada_de_contato");
+      // a conversa inteira segue à vista: se a pessoa voltar ao assunto, a IA tem com o que responder
+      expect(c).toContain("Ficou algum volume nosso com vocês?");
+    }
+  });
+
   it("pendência expirada (13 h): volta a retomada normal, sem ctx:pendencia_aberta", () => {
     const c = prompt(13 * 60);
     expect(c).not.toContain("ctx:pendencia_aberta");
@@ -192,7 +222,7 @@ describe("M7.5.4 · compositor e roteiro", async () => {
 
   it("roteiro: exceção do cumprimento com ctx:pendencia_aberta", () => {
     expect(buildSystemPrompt("airbnb")).toMatch(
-      /Exceção: com ctx:pendencia_aberta \(ele só cumprimentou depois de uma pergunta nossa ainda sem resposta\), sem novo cumprimento e sem o nome; retome o assunto numa frase curta, sem repetir a pergunta inteira\./,
+      /Exceção: com ctx:pendencia_aberta \(ele só cumprimentou depois de uma pergunta sua ainda sem resposta\), sem novo cumprimento e sem o nome; retome o assunto numa frase curta, sem repetir a pergunta inteira\./,
     );
   });
 });

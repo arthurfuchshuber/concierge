@@ -1,5 +1,5 @@
 /**
- * M7.5.55 (26/12/2026) — as duas IAs pensam pelos mesmos seis princípios; listas nascidas de um caso só saíram do roteiro.
+ * M7.5.55 (26/12/2026) — as duas IAs pensam pelos mesmos sete princípios; listas nascidas de um caso só saíram do roteiro.
  * Prova o TEXTO que o modelo recebe. O comportamento só se confirma no uso real.
  */
 import { describe, expect, it } from "vitest";
@@ -13,8 +13,8 @@ const prompts = (["airbnb", "whatsapp", "guide_chat"] as const).flatMap((s) => P
 const full = buildSystemPrompt("airbnb");
 
 describe("núcleo comum", () => {
-  it("seis princípios, uma vez só, em todo canal e fase e no painel", () => {
-    expect(AI_CORE_PRINCIPLES.split("\n").filter((l) => l.startsWith("- "))).toHaveLength(6);
+  it("sete princípios, uma vez só, em todo canal e fase e no painel", () => {
+    expect(AI_CORE_PRINCIPLES.split("\n").filter((l) => l.startsWith("- "))).toHaveLength(7);
     for (const p of [...prompts, PANEL]) expect(p.split(AI_CORE_PRINCIPLES)).toHaveLength(2);
   });
   it("vem antes das regras de cada assunto", () => {
@@ -32,10 +32,34 @@ describe("M7.5.71 e M7.5.73: cenários reais cobertos pelo núcleo", () => {
   // 5. a etapa atual da entrada já foi explicada e a pessoa, agora na porta, precisa dela: a etapa é orientada de novo.
   it("exigência só com fonte, na medida da fonte; informação já dita não se repete", () => {
     for (const p of [full, PANEL]) {
-      expect(p).toContain("condição, documento, etapa ou prazo só se comunica se uma fonte traz, e na medida em que traz");
+      expect(p).toContain("condição, documento, etapa, prazo ou arranjo que a faça abrir mão do que é dela só se comunica se uma fonte traz, e na medida em que traz");
       expect(p).toMatch(/não repita pergunta nem informação que a conversa já tem, dita por quem for, salvo quando repetir ajuda \([^)]*precisa dela para a etapa em que está\)/);
       expect(p).toContain("Num processo com etapas, conduza a de agora");
     }
+  });
+});
+
+describe("M7.5.78 e M7.5.79: assunto da equipe e solução sem fonte", () => {
+  // Cenários para o uso real (este teste só prova que o princípio chega à IA, uma vez, sem exemplo do caso):
+  // 1. a equipe perguntou algo, a pessoa não respondeu e horas depois relata um problema: a IA cuida só do problema;
+  // 2. a pessoa pergunta pelo assunto da equipe: a IA responde pelo que a conversa e os registros mostram;
+  // 3. o que a reserva inclui está indisponível e nenhuma fonte diz o que fazer enquanto isso: a IA não sugere arranjo,
+  //    diz que já está sendo cuidado e leva essa dúvida na pergunta à equipe;
+  // 4. o Dossiê traz a alternativa: ela é oferecida na medida em que a fonte traz;
+  // 5. há risco imediato a alguém: a proteção vem na hora, sem esperar fonte da casa.
+  it("o assunto da equipe não é cobrado nem reaberto, nas duas IAs", () => {
+    for (const p of [full, PANEL]) {
+      expect(p.split("O assunto que a equipe abriu é da equipe").length).toBe(2);
+      expect(p).toContain("nem o dê por pendente só porque falta resposta escrita");
+      expect(p).toContain("não abandone dúvida nem pendência dela");
+    }
+    expect(full).toContain("não traga esse assunto por conta própria, nem junto de outra resposta. Se ele voltar ao assunto, responda pela conversa e pelos registros.");
+    expect(full).not.toContain("reconstrua o que ficou em aberto");
+  });
+  it("sem fonte, o que fazer na espera vai à equipe; risco imediato não espera", () => {
+    expect(full).toMatch(/O que a pessoa faz enquanto espera, se nenhuma fonte da casa responde, é parte da pergunta à equipe, não uma ideia sua, nem provisória; proteger alguém de um risco imediato não espera/);
+    expect(full).toContain("orienta o que ela mesma pode conferir ou conter com segurança");
+    expect(full).not.toMatch(/orienta o que dá para fazer/);
   });
 });
 

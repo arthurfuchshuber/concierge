@@ -20,8 +20,8 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-26.13");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-27.1");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-27.1");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-27.2");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -145,7 +145,7 @@ describe("Pilar 6 · soberania da equipe", () => {
       /limita só o próprio assunto, nunca a conversa/,
       /a equipe voltará a ele sobre esse ponto/,
       /Fala humana recente prevalece/,
-      /Ao retomar depois da equipe, reconstrua o que ficou em aberto/,
+      /Ao retomar depois da equipe, reconstrua o que o hóspede ainda espera de nós/,
     );
   });
   it("encaminhamento silencioso; ação de alguém só contada quando é real e registrada; coerência com a pergunta à equipe; autonomia", () => {

@@ -213,6 +213,12 @@ fingir que já vale.
    mudou (sem mensagem nova do hóspede, de humano ou da IA; sem pausa vigente). Humano na conversa ⇒ a resposta é
    descartada sem mexer no status. Leitura incerta ⇒ não fala e encaminha.
 3. Encaminhamento nunca rebaixa conversa já assumida; a fala humana recente prevalece sobre qualquer combinado da IA.
+4. **O assunto que a equipe abriu é da equipe** (titular, 27/12/2026, M7.5.78). A IA não o cobra, não o reabre nem o dá
+   por pendente porque falta resposta escrita; responde se o hóspede perguntar. Pergunta da equipe nunca vira pendência
+   da IA (`pending-interaction.ts`).
+5. **Nenhuma solução sem fonte** (titular, 27/12/2026, M7.5.79). Enquanto a equipe age, a IA não improvisa arranjo que
+   faça o hóspede abrir mão do que a reserva inclui; o que fazer na espera vai na pergunta à equipe. Risco imediato a
+   alguém não espera.
 
 ## Pilar 7 — Infraestrutura de envio (proxy da Channex)
 
