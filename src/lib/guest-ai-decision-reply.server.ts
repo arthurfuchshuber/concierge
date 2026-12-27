@@ -104,7 +104,7 @@ export function decidedFact(i: DecisionReplyInput): string {
       : "Pedido: troca de hóspede. Decisão da equipe: não. O que vale: a reserva continua com o titular original.";
   if (i.kind === "cancellation_exception")
     return i.intent === "approve"
-      ? "A equipe AUTORIZOU uma exceção ao cancelamento; diga que a equipe vai tratar o pedido pela plataforma, sem citar valor nem prazo."
+      ? "A equipe AUTORIZOU uma exceção ao cancelamento; diga que vamos tratar o pedido pela plataforma, sem citar valor nem prazo."
       : "Pedido: exceção no cancelamento. Decisão da equipe: não. O que vale: a política da reserva na plataforma.";
   if (i.kind === "commercial_exception")
     return i.intent === "approve"

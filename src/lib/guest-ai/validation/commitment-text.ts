@@ -383,6 +383,8 @@ const OBJECTS: ReadonlyArray<[CommitmentKind, RegExp]> = [
 // Profissionais de manutenção contam como "acionar alguém" (11/11/2026): "vou acionar o técnico para verificar o
 // chuveiro" é repasse (team_relay, autorizado só com encaminhamento), não promessa de conserto (resolution).
 const TEAM = /\b(equipe|anfitri\w+|atendente|responsavel|host|team|staff|equipo|anfitrion\w*|manutencao|tecnicos?|eletricista|encanador|bombeiro hidraulico|zelador|maintenance|technician|repair (person|team)|mantenimiento|tecnico)\b/;
+/** M7.5.98: "vou verificar internamente" é o mesmo repasse de "vou verificar com a equipe", dito em primeira pessoa. */
+const INSIDE = /\binternamente\b/;
 /** Alteração de reserva exige verbo de MUDANÇA (status "confirmada" é informação, não alteração). */
 const CHANGE = /\b(alter(?!nativ)\w*|mud\w*|troc\w*|estend\w*|prorrog\w*|cancel\w*|antecip\w*|adi\w*|chang\w*|extend\w*|modif\w*|cambi\w*|reschedul\w*)\b/;
 /** Disponibilidade só é afirmação sobre o IMÓVEL/DATAS (não "as senhas ficam disponíveis no guia"). */
@@ -423,7 +425,7 @@ const ARRIVAL_TOPIC = /\b(receb\w*|chegada|chegar|chegue\w*|horario|arrival|arri
 export function relaysLateArrivalToTeam(text: string): boolean {
   return strip(String(text ?? ""))
     .split(/[.!?\n]+/)
-    .some((sentence) => TEAM.test(sentence) && (RELAY.test(sentence) || ASK_TEAM_TO_EVALUATE.test(sentence)) && ARRIVAL_TOPIC.test(sentence));
+    .some((sentence) => (TEAM.test(sentence) || INSIDE.test(sentence)) && (RELAY.test(sentence) || ASK_TEAM_TO_EVALUATE.test(sentence)) && ARRIVAL_TOPIC.test(sentence));
 }
 
 /** Voz de compromisso: 1ª pessoa, destinatário do benefício ou futuro passivo (a oração fala de NÓS fazermos algo). */
@@ -540,7 +542,7 @@ export function analyzeReplyCommitments(reply: string, ctx: TextContext): TextAn
     const negated = has(c, negRe);
     // 1) Acionar/contatar a equipe: o pedido à equipe é o compromisso; o assunto do pedido não é promessa.
     //    "vou verificar com a equipe se…": a condição é sobre o RESULTADO, o contato é prometido.
-    if (has(c, TEAM)) {
+    if (has(c, TEAM) || has(c, INSIDE)) {
       const relay = has(c, RELAY);
       const ask = has(c, ASK_TEAM_TO_EVALUATE);
       if (!negated && promise && (relay || ask)) return push("team_relay", "promise");

@@ -1124,7 +1124,7 @@ export function dateChangeFactValue(d: DateChangeSimulation): Record<string, unk
     alteracao_permitida_pela_regra_da_casa: rule === "permitida" ? "sim" : rule === "bloqueada" ? "nao" : "desconhecido",
     regra_da_casa:
       rule === "bloqueada"
-        ? "o prazo de cancelamento sem custo está encerrado: alterar as datas não é possível; não diga que dá para mudar nem que as datas novas cabem"
+        ? "o prazo de cancelamento sem custo está encerrado: alterar as datas não é possível; não diga que dá para mudar nem que as datas novas cabem, nem oriente a pedir"
         : rule === "permitida"
           ? "o prazo de cancelamento sem custo está aberto: a alteração pode ser pedida pela plataforma"
           : "não foi possível confirmar o prazo de cancelamento sem custo: não diga que dá para mudar as datas",
