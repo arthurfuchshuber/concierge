@@ -22,18 +22,35 @@ export function reservationChangeProof(
   if (a?.status !== "available" || a.state !== "alteracao_aplicada" || !a.request) return null;
   const { proposedCheckin: checkin, proposedCheckout: checkout, proposedOccupancy: o } = a.request;
   if (stayDates.checkin !== checkin || stayDates.checkout !== checkout) return null;
-  const guests = a.occupancyApplied && o.adults !== null ? { adults: o.adults, children: o.children ?? 0, infants: o.infants ?? 0 } : null;
+  const guests =
+    a.occupancyApplied && o.adults !== null
+      ? { adults: o.adults, children: o.children ?? 0, infants: o.infants ?? 0 }
+      : null;
   return { checkin, checkout, guests };
 }
 
 const MONTHS = [
-  /^(janeiro|january|enero)$/, /^(fevereiro|february|febrero)$/, /^(marco|march|marzo)$/, /^(abril|april)$/,
-  /^(maio|may|mayo)$/, /^(junho|june|junio)$/, /^(julho|july|julio)$/, /^(agosto|august)$/,
-  /^(setembro|september|septiembre)$/, /^(outubro|october|octubre)$/, /^(novembro|november|noviembre)$/, /^(dezembro|december|diciembre)$/,
+  /^(janeiro|january|enero)$/,
+  /^(fevereiro|february|febrero)$/,
+  /^(marco|march|marzo)$/,
+  /^(abril|april)$/,
+  /^(maio|may|mayo)$/,
+  /^(junho|june|junio)$/,
+  /^(julho|july|julio)$/,
+  /^(agosto|august)$/,
+  /^(setembro|september|septiembre)$/,
+  /^(outubro|october|octubre)$/,
+  /^(novembro|november|noviembre)$/,
+  /^(dezembro|december|diciembre)$/,
 ];
 const WEEKDAYS = [
-  /^(domingo|sunday)$/, /^(segunda|monday|lunes)$/, /^(terca|tuesday|martes)$/, /^(quarta|wednesday|miercoles)$/,
-  /^(quinta|thursday|jueves)$/, /^(sexta|friday|viernes)$/, /^(sabado|saturday)$/,
+  /^(domingo|sunday)$/,
+  /^(segunda|monday|lunes)$/,
+  /^(terca|tuesday|martes)$/,
+  /^(quarta|wednesday|miercoles)$/,
+  /^(quinta|thursday|jueves)$/,
+  /^(sexta|friday|viernes)$/,
+  /^(sabado|saturday)$/,
 ];
 const PEOPLE = {
   all: /^(hospedes?|pessoas?|guests?|people|person|huespedes?|personas?)$/,
@@ -64,14 +81,17 @@ export function changeMatchesReservation(sentence: string, now: ReservationChang
   const nights = Math.round((Date.parse(now.checkout) - Date.parse(now.checkin)) / dayMs);
   const words = sentence.match(/\d+|[a-z]+|\//g) ?? [];
   const used = new Set<number>();
-  const value = (i: number): number | null => (i < 0 ? null : /^\d+$/.test(words[i]!) ? Number(words[i]) : wordsToInt(words[i]!));
+  const value = (i: number): number | null =>
+    i < 0 ? null : /^\d+$/.test(words[i]!) ? Number(words[i]) : wordsToInt(words[i]!);
 
   // quantidades: "3 hóspedes", "duas crianças", "3 noites"
   for (const [i, w] of words.entries()) {
     const kind = (Object.keys(PEOPLE) as Array<keyof typeof PEOPLE>).find((k) => PEOPLE[k].test(w));
     if (!kind && !NIGHTS.test(w)) continue;
     const g = now.guests;
-    const real = kind ? g && (kind === "all" ? g.adults + g.children + g.infants : g[kind]) : nights;
+    const real = kind
+      ? g && (kind === "all" ? g.adults + g.children + g.infants : g[kind])
+      : nights;
     if (real === null || value(i - 1) !== real) return false;
     used.add(i - 1);
   }
@@ -90,7 +110,8 @@ export function changeMatchesReservation(sentence: string, now: ReservationChang
       const y = num(i + 2);
       cited.push({ d: num(i + 1)!, m: named, at: i, ...(y !== undefined && y > 31 ? { y } : {}) });
       i += y !== undefined && y > 31 ? 2 : 1;
-    } else if (named) return false; // mês sem o dia ao lado: não dá para conferir
+    } else if (named)
+      return false; // mês sem o dia ao lado: não dá para conferir
     else if (num(i) !== undefined) {
       const d = num(i)!;
       const at = i;
@@ -117,7 +138,8 @@ export function changeMatchesReservation(sentence: string, now: ReservationChang
       if (wd >= 0 && !stay.some((s) => s.weekday === wd)) return false;
     }
   }
-  const is = (c: (typeof cited)[number], s: (typeof stay)[number]) => c.d === s.d && (c.m === undefined || c.m === s.m) && (c.y === undefined || c.y === s.y);
+  const is = (c: (typeof cited)[number], s: (typeof stay)[number]) =>
+    c.d === s.d && (c.m === undefined || c.m === s.m) && (c.y === undefined || c.y === s.y);
   const entry = ENTRY.test(sentence);
   const exit = EXIT.test(sentence);
   if (cited.length > 2) return false;
@@ -127,7 +149,9 @@ export function changeMatchesReservation(sentence: string, now: ReservationChang
     if (!entry && words.slice(cited[0]!.at, cited[1]!.at).includes("para")) return false;
   } else if (cited.length === 1) {
     if (entry && exit) return false;
-    if (!(entry ? [stay[0]!] : exit ? [stay[1]!] : stay).some((s) => is(cited[0]!, s))) return false;
-  } else if (entry || exit || DATE_ASPECT.test(sentence) || !NEUTRAL_CHANGE.test(sentence)) return false;
+    if (!(entry ? [stay[0]!] : exit ? [stay[1]!] : stay).some((s) => is(cited[0]!, s)))
+      return false;
+  } else if (entry || exit || DATE_ASPECT.test(sentence) || !NEUTRAL_CHANGE.test(sentence))
+    return false;
   return true;
 }
