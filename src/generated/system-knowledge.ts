@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T00:58:07.302Z";
+export const GENERATED_AT = "2026-12-27T01:05:38.616Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8043,6 +8043,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7ddc075dbe01ed7e8e21a84ca59281e7"
   },
   {
+    "doc_key": "rule:RegisteredValueGuard",
+    "kind": "rule",
+    "title": "Regra — RegisteredValueGuard",
+    "content": "M7.5.61 · CONFERÊNCIA DE SEGREDO POR FATO (extensão da exceção da M7.5.32 à B1, parecer do GPT de 26/12/2026).\n\nLê os valores cadastrados do imóvel do turno e dos do mesmo endereço, sempre da conta do turno, e os guarda só no\nfechamento desta função: quem chama recebe um guard que devolve texto limpo, nunca um valor. O filtro por estrutura\ncontinua como segunda camada. Não emite nem usa `CredentialGrant`: a entrega segue pelo marcador e pela D9.\nFalha de leitura ⇒ `null`: vale o filtro de sempre, o turno segue e quem chama registra que faltou a conferência.",
+    "source_path": "src/lib/guest-ai/data/credentials.server.ts",
+    "audience": [],
+    "content_hash": "7fd0c4e968edb5b239f7b367a1739ead"
+  },
+  {
     "doc_key": "rule:registries",
     "kind": "rule",
     "title": "Regra — registries",
@@ -12714,6 +12723,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "598424b589dc52f552d3002a7939fa2a"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/data/registered-value-scrub.ts:0",
+    "kind": "rule",
+    "title": "Regra em registered-value-scrub.ts",
+    "content": "M7.5.61 · CONFERÊNCIA DE SEGREDO POR FATO (PURO).\n\nO que decide é o valor estar cadastrado, nunca a frase em volta. Exceção confinada à B1, como a da M7.5.32: só\n`credentials.server.ts` usa este módulo, e só o texto limpo sai de lá. Número que faz parte de um fato maior (data,\ndinheiro, telefone, endereço, nome da unidade) fica; a decisão é por OCORRÊNCIA: um fato não libera o resto do texto.",
+    "source_path": "src/lib/guest-ai/data/registered-value-scrub.ts",
+    "audience": [],
+    "content_hash": "62df13d820bcd3c490d944dc943655a7"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/data/reservation-alteration.server.ts:0",
     "kind": "rule",
     "title": "Regra em reservation-alteration.server.ts",
@@ -13569,7 +13587,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e29d1af601fb10ba904e8df5ee64734d"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11094",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11537",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Turno longo (17/11/2026): a geração roda numa requisição própria (`/api/public/ia/turno`) e usa `LONG_TURN`\n(até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).",
@@ -13578,7 +13596,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:11944",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12387",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -13587,7 +13605,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:12775",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13218",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -13596,7 +13614,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13081",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13524",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -13605,7 +13623,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13370",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13813",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
@@ -13614,7 +13632,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13915",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14358",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",

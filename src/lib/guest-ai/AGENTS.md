@@ -992,6 +992,13 @@ Teste: `src/lib/__tests__/m7569-tempo-na-fila.test.ts`.
 - O núcleo de seis princípios vive só em `src/lib/ai-principles.ts` e é lido pelas duas IAs; nunca copiar.
 - REGRA PERMANENTE: Ensinamento novo entra primeiro como princípio. O que só couber num caso precisa de justificativa escrita no PR, e o caso vira cenário de teste.
 
+## Conferência de segredo por fato (M7.5.61, etapa 1, 26/12/2026)
+Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
+- `fetchRegisteredValueGuard` (`data/credentials.server.ts`) é o guard do turno: conversa, dossiê e resposta. O que decide é o valor estar cadastrado, nunca a frase. Nenhum valor sai do módulo; só ele importa `registered-value-scrub.ts`.
+- Número que faz parte de um fato maior (data, dinheiro, telefone, endereço, unidade) fica, e só ele: a decisão é por ocorrência.
+- `secret-scrub.ts` continua como segunda camada, sem palavra nova. D9 e janela de 24 h não mudam.
+- Leitura indisponível: o turno segue com a segunda camada e registra `registered_value_guard_unavailable`, sem conteúdo.
+
 ## A regra vem antes da equipe (M7.5.71, 26/12/2026)
 
 - Entrada antecipada: ao hóspede, sempre a regra do Pilar 4.1 (se surgir a possibilidade, avisamos no chat). O cartão com botões segue para a equipe sem ser anunciado, e o toque é o que cumpre o aviso. Sem toque, `runDecisionFollowUps` lembra a equipe e nunca escreve ao hóspede (`noReturn`).
