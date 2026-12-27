@@ -1597,6 +1597,7 @@ export async function generateGuestAiTurn(
     const reserveTelemetry = conductReserve ? generator.telemetry() : null;
     let reserveNote: string | null = null;
     const askedToName = conductReserve !== null && carriesCredential(conductReserve) && (retryReason(outcome) ?? "").includes("text_credential_unnamed");
+    const askedNotRegistered = conductReserve !== null && (retryReason(outcome) ?? "").includes("text_credential_not_registered");
     const seen: string[] = closedNote ? [closedNote] : [];
     const reviewed: Suspicion[] = outcome.kind === "refused" ? [...(outcome.suspicions ?? [])] : [];
     for (let i = 0; i < MAX_CORRECTIVE_RETRIES; i++) {
@@ -1633,6 +1634,16 @@ export async function generateGuestAiTurn(
         outcome = conductReserve;
         reserveNote = "conducao_reserva:sem_credencial";
         break;
+      }
+      // M7.5.95: falta uma credencial, então a equipe precisa receber o pedido. Voltou calada ou sem levá-lo ⇒ vale a
+      // reserva, que a saída descarta e encaminha. Levou ⇒ o pedido fica, mesmo que a pergunta seja só de informação.
+      if (conductReserve && askedNotRegistered && (next.kind === "silence" || next.kind === "reply")) {
+        if (next.kind === "silence" || !next.decision.handoff.needed) {
+          outcome = conductReserve;
+          reserveNote = "conducao_reserva:sem_pedido";
+          break;
+        }
+        next = { ...next, promiseNeedsRequest: true };
       }
       if (conductReserve && rereadFailed(next)) {
         // mensagem mais nova do hóspede: quem responde é o turno dela

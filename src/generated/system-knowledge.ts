@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T19:43:16.300Z";
+export const GENERATED_AT = "2026-12-27T19:52:00.738Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2650,6 +2650,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/credential-decision-flag.ts",
     "audience": [],
     "content_hash": "15c54beb0e5bc3e80f52d07c928b48da"
+  },
+  {
+    "doc_key": "rule:credentialNotRegistered",
+    "kind": "rule",
+    "title": "Regra — credentialNotRegistered",
+    "content": "M7.5.95: o marcador pede algo que o cadastro lido neste turno não tem? Usa a MESMA escolha da entrega, só com nomes.\nLista não lida ou incompleta, ou frase que não diz o que entrega havendo algo cadastrado ⇒ não acusa.",
+    "source_path": "src/lib/guest-ai/credential-delivery.ts",
+    "audience": [],
+    "content_hash": "d548046332bbd39b68f642c67609a41c"
   },
   {
     "doc_key": "rule:credentialPendingOf",
@@ -14316,7 +14325,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d725f0246b17195fd1b3e0e02f24f241"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6237",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6262",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas. SÓ em memória: a cadeia as entrega ao turno para virar HASH\nna auditoria; nunca vão à auditoria da cadeia, ao prompt nem à nota corretiva.",
@@ -14325,7 +14334,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "032da41d9e620af3045acc0011e976e7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7755",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7780",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B (Fase 1): registro determinístico de unidades do turno/tentativa (`buildTurnUnitRegistry`). Presente ⇒\ntoda unidade citada no texto (qualquer estratégia) é conferida: `text_unit_unverified`, `text_unit_not_offerable`,\n`text_unit_link_mismatch`. Ausente ⇒ a checagem não roda (chamadas diretas antigas seguem iguais).",
@@ -14334,7 +14343,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d0b4356f36fab92c44529fc26b09cbc1"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8397",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8422",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "O calendário consultado pelo SISTEMA neste turno mostra noites livres e reserváveis (período pedido, datas\npróximas neste imóvel ou imóveis do portfólio). 16/11/2026, caso Pamela: sem isso, dizer ao hóspede que um\nperíodo está disponível era sempre recusado. Dizer que uma noite ocupada está livre segue barrado por\n`text_calendar_collision`.",

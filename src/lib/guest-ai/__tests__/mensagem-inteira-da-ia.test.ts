@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { deliveryHoldMs, firstUnansweredAtMs, REPLY_MAX_HOLD_MS } from "@/lib/channex-messages.server";
 import { loadTeamPresence } from "@/lib/guest-ai-incidents/store.server";
 import { PERSONA } from "@/lib/assistant/persona";
-import { accessUnnamed, applyCredentials, credentialEntries } from "../credential-delivery";
+import { accessUnnamed, credentialNotRegistered, applyCredentials, credentialEntries } from "../credential-delivery";
 import { recordEntryAccessEvent } from "../entry-access-events.server";
 import { onlyConductBlocked } from "../validation/commitment-text";
 import { sanitizeArrivalInstruction } from "../data/arrival-instruction-sanitize";
@@ -81,6 +81,24 @@ describe("mais de uma credencial liberada: a IA diz o que cada uma abre", () => 
     expect(accessUnnamed(`Aqui está: ${M}`, { access: ["porta"], others: [] })).toBe(false);
     expect(accessUnnamed(`Aqui está: ${M}`, undefined)).toBe(false);
   });
+  it("M7.5.95: acusa só o que a lista completa prova que falta", () => {
+    const P = { access: ["porta"], others: [], names: { lock: "porta" } };
+    const nothing = { access: [], others: [] };
+    for (const [t, l] of [[`A senha do Wi-Fi é ${M}.`, P], [`Seguem os dados da nossa rede: ${M}`, nothing], [`Pode usar ${M}.`, nothing], [`O alarme desliga com ${M}. A internet também.`, P]] as const)
+      expect(credentialNotRegistered(t, l), t).toBe(true);
+    for (const [t, l] of [
+      [`A senha do Wi-Fi é ${M}.`, L],
+      [`O PIN é ${M}.`, L],
+      [`O alarme desliga com ${M}.`, L],
+      [`A porta abre com ${M}.`, P],
+      [`O cofre abre com ${M}.`, P], // lugar com outro nome no cadastro: a entrega de hoje segue
+      [`Pode usar ${M}.`, P],
+      ["O check-out é às 11h.", nothing],
+      [`A senha do Wi-Fi é ${M}.`, { ...P, incomplete: true as const }],
+      [`A senha do Wi-Fi é ${M}.`, undefined],
+    ] as const)
+      expect(credentialNotRegistered(t, l), t).toBe(false);
+  });
   it("é condução: pede uma releitura e nunca recusa; a nota manda manter a entrega", () => {
     expect(onlyConductBlocked(["text_credential_unnamed"])).toBe(true);
     const prompt = buildSystemPrompt("airbnb" as never, undefined, { retryNote: "semantic_block text_credential_unnamed" });
@@ -91,7 +109,7 @@ describe("mais de uma credencial liberada: a IA diz o que cada uma abre", () => 
     const row = { lock_code: "5521", lock_label: "Porta 5521", gate_code: "0000", gate_label: "Cadeado-Cofre 02", pin_code: "77", access_mode: "public", wifi_password: "rede-teste" };
     const extras = [{ field_key: "credencial_a", custom_label: "Portão dos fundos", value: "girassol" }, { field_key: "credencial_b", custom_label: "Alarme girassol", value: "girassol" }, { field_key: "credencial_c", custom_label: "Depósito A47", value: "99" }];
     const db = { from: (t: string) => ({ select: () => ({ eq: () => (t === "properties" ? { maybeSingle: async () => ({ data: row, error: null }) } : { like: async () => ({ data: extras, error: null }) }) }) }) };
-    expect(await readArrivalInstructionsSanitized("p1", { db: db as never, env: {} })).toEqual({ status: "empty", labels: { access: ["porta", "Cadeado-Cofre 02", "Portão dos fundos"], others: ["Wi-Fi"], names: { lock: "porta", gate: "Cadeado-Cofre 02" } } });
+    expect(await readArrivalInstructionsSanitized("p1", { db: db as never, env: {} })).toEqual({ status: "empty", labels: { access: ["porta", "Cadeado-Cofre 02", "Portão dos fundos"], others: ["Wi-Fi"], names: { lock: "porta", gate: "Cadeado-Cofre 02" }, incomplete: true } });
   });
   it("marcador já em negrito não ganha destaque de novo", () => {
     const wa = (t: string, surface: "whatsapp" | "guide_chat") => applyCredentials(t, ONE, { surface }).text;

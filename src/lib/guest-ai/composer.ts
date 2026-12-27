@@ -704,11 +704,17 @@ function buildContextData(
   }
   // só os nomes do cadastro; na v8 quem os traz é o catálogo
   const labels = catalog ? undefined : g.access?.releasedLabels;
-  const released = labels && ctx.credentialPolicy.decision === "allow" ? [...labels.access, ...labels.others].map((l) => guarded(l, "credential_label")) : [];
+  // M7.5.95: liberado, a lista vai sempre, mesmo vazia; antes da liberação nada se diz sobre o cadastro
+  const released =
+    catalog || ctx.credentialPolicy.decision !== "allow"
+      ? {}
+      : labels
+        ? { credenciais_liberadas: [...labels.access, ...labels.others].map((l) => guarded(l, "credential_label")), lista_completa: labels.incomplete !== true }
+        : { credenciais_liberadas: "leitura_indisponivel" };
   facts.push(
     {
       id: "ctx:liberacao_credenciais",
-      valor: { decisao: ctx.credentialPolicy.decision, motivo: ctx.credentialPolicy.reason, ...(released.length ? { credenciais_liberadas: released } : {}) },
+      valor: { decisao: ctx.credentialPolicy.decision, motivo: ctx.credentialPolicy.reason, ...released },
       origem: "politica_d9",
     },
     { id: "ctx:entrada_antecipada", valor: stayFact("early", op), origem: op?.stayAuthorizations ? "verificacao_formal" : "backend" },
