@@ -60,6 +60,8 @@ export function funcoesDoArquivo(sql) {
       searchPath: sp ? sp[1].replace(/['"]/g, "").trim() : null,
       md5: md5(corpo),
       md5SemComentarios: md5(semComentariosDeLinha(corpo)),
+      // registro-4-versoes.mjs usa este campo; o texto que ele gera não pode mudar.
+      revogaExecute: new RegExp(`revoke\\s+(?:all|execute)\\s+on\\s+function\\s+public\\.${nome}\\b`, "i").test(sql),
       semExecucao: papeisSemExecucao(sql, nome),
     });
   }
