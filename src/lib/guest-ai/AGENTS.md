@@ -1107,3 +1107,24 @@ Testes: `__tests__/m7592-assunto-encerrado.test.ts` e a montagem real.
 - Antes de um encaminhamento calado (`heldByTeamTopic`), relê de novo. Só vale o que a IA declarou `related`, sem pedido formal, pergunta à equipe, dano na foto, urgência alta ou emergência: na dúvida, o encaminhamento fica. Com nada mais da equipe em aberto, a IA lê a conversa outra vez, uma vez por turno, com o fato e quem encerrou (`SUBJECT_CLOSED_NOTE`), sem frase sugerida. Sem resposta aproveitável, vale o encaminhamento.
 - A prova é a ocorrência ter sido lida aberta NESTE turno e constar encerrada agora. `resolved_at` não serve: o leitor grava a hora em que a leitura dele começou, que pode ser anterior ao contexto. Reaberta volta a travar. Falha ou demora (1,5 s) ⇒ como antes.
 - LIMITE: a baixa que chega depois da última conferência não é vista por este turno; `releaseQueue` cuida da fila.
+
+## À espera da equipe, a IA ajuda no próprio ponto (M7.5.93, 27/12/2026 — `system.2026-12-27.6`)
+Teste: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`.
+- Decisão do titular (27/12): falta de informação no cadastro NÃO gera tarefa nem aviso antecipado à equipe. A IA conduz o que consegue com as fontes, a conversa, o raciocínio e a pesquisa, e pergunta à equipe só o que só ela sabe.
+- Mudou só a regra "Pergunta à equipe" do roteiro. O geral é dito como geral, nunca como fato deste imóvel; decisão, acesso e o que pode piorar a situação ficam com a equipe.
+- Horário, valor e problema já passado à equipe têm regra própria, que não mudou e prevalece.
+- As duas últimas frases da regra viraram parágrafo próprio, que abre dizendo que trata de `teamDecision`, pelo limite de 1.400 caracteres por parágrafo.
+
+## A volta da IA depois da equipe (M7.5.94, 27/12/2026 — `system.2026-12-27.7`)
+Testes: `m7594-fala-da-equipe.test.ts`, `m7543-montagem-real.test.ts`; mutantes: `tools/m7594-fala-mutantes.mjs`.
+- Regra do titular (27/12): os dez minutos não mudam. Ao voltar, a IA vê o que ficou sem retorno, conduz o que não é ocorrência e fala do problema da equipe pelo ponto em que ele está.
+- `teamStatus` (contrato v6, opcional): trecho literal da fala da equipe em que o reply se apoia. O código só confere fatos (`teamStatusCase`): um caso aberto, da equipe, que não é decisão; fala da equipe, depois da mensagem que o abriu; se ela falou de novo depois, a IA declara `laterIsOther`.
+- Com pedido formal, pergunta nova à equipe, credencial ou compromisso, a trava de antes vale por inteiro.
+
+## Pergunta esquecida pela equipe (M7.5.94, 27/12/2026)
+Código: `src/lib/forgotten-question.server.ts`, chamado por `runPostPauseSweep`. Testes: `src/lib/__tests__/forgotten-question.test.ts`; mutantes: `tools/m7594-esquecida-mutantes.mjs`.
+- A equipe falou por último e a espera acabou: uma leitura barata diz se sobrou pergunta do hóspede sem retorno, fora de ocorrência. Só o sim, com trecho que ele escreveu, dá a vez à IA.
+- Uma leitura encerrada por espera. Falha ou dúvida: até três tentativas com recuo; depois a IA não fala.
+- Teto do titular, US$ 1 por mês: 120 leituras e 7 respostas (`FORGOTTEN_MONTHLY`). Sem conseguir ler o gasto do mês, não lê. Desliga com `GUEST_AI_FORGOTTEN_CHECK=off`.
+- O turno leva só o id da reserva. A barreira confere a reserva no banco e deixa passar apenas as falas da equipe até `team_until`; qualquer fala mais nova barra.
+- O gasto entra na categoria `ops.host_milestone`, porque categoria nova exige mudança no banco.
