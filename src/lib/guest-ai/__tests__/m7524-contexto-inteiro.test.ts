@@ -7,6 +7,7 @@ import {
   BUDGET_HISTORY_KEEP,
   composeWithinBudget,
   contextFitCode,
+  contextSizeCode,
   omitOldest,
 } from "@/lib/guest-ai/context-fit";
 import { composeTurnPrompt, type ComposeResult } from "@/lib/guest-ai/composer";
@@ -269,6 +270,10 @@ describe("cadeia e rastro", () => {
     );
     expect(cut?.blocked_detail).not.toContain("mensagem-");
     expect((await trace(talk(5)))?.blocked_detail ?? "").not.toContain("contexto_enxuto");
+    // só medição: o tamanho de cada parte vai em todo turno, por último e sem texto da conversa
+    const size = (await trace(talk(5)))?.blocked_detail ?? "";
+    expect(size).toMatch(/tamanho:sis=\d+;outros=\d+;ctx=\d+;hist=\d+$/);
+    expect(size).not.toContain("mensagem-");
   });
   it("código do rastro", () => {
     expect(
@@ -282,5 +287,24 @@ describe("cadeia e rastro", () => {
     ).toBe(
       "contexto_enxuto:carregadas=94;enviadas=80;retiradas=14;sem=eventos+emendada;caracteres=210000",
     );
+  });
+  it("tamanho: soma as partes, conta itens e texto do dossiê e não leva texto", () => {
+    const d = {
+      entries: [
+        { label: "Wi-Fi", value: "sim", note: null },
+        { label: "Vaga", value: null, note: "segredo" },
+      ],
+      manuals: [{ title: "Gás", description: null, body: "abrir" }],
+    };
+    const code = contextSizeCode(
+      [
+        { name: "system", chars: 10 },
+        { name: "preamble", chars: 1 },
+        { name: "dossiers", chars: 90 },
+        { name: "closing", chars: 2 },
+      ],
+      [d, d],
+    );
+    expect(code).toBe("tamanho:sis=10;outros=3;dos=90;dosn=2;dositens=6;dostxt=54");
   });
 });

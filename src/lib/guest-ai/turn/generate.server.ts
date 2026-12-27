@@ -1847,7 +1847,7 @@ export async function generateGuestAiTurn(
     const gaps = declaredGapsCode("decision" in outcome ? outcome.decision : null);
     const keepStages = keepStageNotes({ attempts: chainRuns, technicalError: outcome.kind === "technical_error", totalMs: Math.max(0, Math.round(now() - started)) });
     const stageNotesKept = keepStages ? stageNotes : [];
-    const answeredNotes = [...contextNotes, silenceNote, gaps, ...stageNotesKept].filter(Boolean);
+    const answeredNotes = [...contextNotes, silenceNote, gaps, ...stageNotesKept, outcome.audit.checks.contextSize].filter(Boolean);
     // consultas externas: cada uma vira um evento; sem gravador (teste com armazenamento injetado) nada toca o banco
     const toolUseWriter = deps.recordToolUse ?? (deps.store ? null : async (i: ToolUseRecordInput) => (await import("@/lib/guest-ai-tool-use.server")).recordToolUse(i));
     // gravado ao mesmo tempo que o rastro da geração: os dois somados nunca passam de 1,5 s

@@ -134,3 +134,41 @@ export function composeWithinBudget<D extends { candidates?: readonly unknown[] 
 export function contextFitCode(f: ContextFit): string {
   return `contexto_enxuto:carregadas=${f.loaded};enviadas=${f.sent};retiradas=${f.omitted};sem=${f.dropped.join("+") || "nada"};caracteres=${f.fullChars}`;
 }
+
+/** Rótulo curto de cada parte no rastro. Parte sem rótulo aparece como `outros`. */
+const PART_LABEL: Readonly<Record<string, string>> = {
+  system: "sis",
+  context: "ctx",
+  dossiers: "dos",
+  living_document: "vivo",
+  city_events: "eve",
+  guest_profile: "perfil",
+  linked_stay: "emend",
+  history: "hist",
+  sent_after: "apos",
+  correction: "corr",
+};
+
+interface SizedDossier {
+  entries: ReadonlyArray<{ label: string | null; value: string | null; note?: string | null }>;
+  manuals: ReadonlyArray<{ title: string | null; description: string | null; body: string | null }>;
+}
+const textOf = (parts: ReadonlyArray<string | null | undefined>) => parts.reduce((n, t) => n + (t?.length ?? 0), 0);
+
+/**
+ * Só medição (custo da entrada): caracteres de cada parte do que foi ao modelo e, nos dossiês, itens e caracteres de
+ * TEXTO (`dostxt`), para separar informação de forma de escrever. Só números: nenhum texto da conversa nem do imóvel.
+ */
+export function contextSizeCode(sections: ReadonlyArray<{ name: string; chars: number }>, dossiers: readonly SizedDossier[] = []): string {
+  const sizes = new Map<string, number>();
+  for (const s of sections) {
+    const label = PART_LABEL[s.name] ?? "outros";
+    sizes.set(label, (sizes.get(label) ?? 0) + s.chars);
+  }
+  if (dossiers.length) {
+    sizes.set("dosn", dossiers.length);
+    sizes.set("dositens", dossiers.reduce((n, d) => n + d.entries.length + d.manuals.length, 0));
+    sizes.set("dostxt", dossiers.reduce((n, d) => n + textOf(d.entries.flatMap((e) => [e.label, e.value, e.note])) + textOf(d.manuals.flatMap((m) => [m.title, m.description, m.body])), 0));
+  }
+  return `tamanho:${[...sizes].map(([k, v]) => `${k}=${v}`).join(";")}`;
+}
