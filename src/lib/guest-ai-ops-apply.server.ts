@@ -43,6 +43,8 @@ type Advance = (
 export interface OpsApplyDeps {
   db?: Db;
   advance?: Advance;
+  /** M7.5.72: entrada reconhecida pela IA do hóspede ⇒ recusada por estadia anterior aberta, fica em espera. */
+  holdEntry?: boolean;
 }
 
 const SNAPSHOT_COLUMNS =
@@ -203,6 +205,14 @@ export async function applyOpsAction(
       deps.advance ??
       ((await import("@/lib/dashboard.functions")).runAdvanceArrival as unknown as Advance);
     const kind = req.action === "checkin_done" ? "checkin" : "checkout";
+    const hold = deps.holdEntry && req.action === "checkin_done" ? await import("@/lib/host-milestone/standby.server") : null;
+    const releaseHeld = async (): Promise<OpsApplyResult | null> =>
+      hold && (await hold.releaseStandbyCheckins(req.propertyId, { reservationId: req.reservationId })) > 0
+        ? { ok: true, cardAfter: await snapshot(db, req.reservationId, kind) }
+        : null;
+    // Já em espera e o imóvel ficou livre: sai pela espera, com a hora em que a entrada foi reconhecida.
+    const held = await releaseHeld();
+    if (held) return held;
     try {
       const r = (await advance(
         db as never,
@@ -230,8 +240,16 @@ export async function applyOpsAction(
             /* silent — activity log is best effort and never changes the AI action result */
           });
       }
-    } catch {
+    } catch (e) {
       // as travas do painel recusaram (ex.: estadia anterior ainda aberta no imóvel); nada a forçar
+      if (hold && e instanceof (await import("@/lib/dashboard.functions")).PreviousStayOpenError) {
+        const state = await hold.holdAiEntry(req.propertyId, req.reservationId);
+        if (state === "not_pending") return { ok: false, code: "card_done" };
+        // a limpeza pode ter terminado entre a recusa e a espera: confere de novo, para ela não ficar presa
+        const released = state === "waiting" ? await releaseHeld() : null;
+        if (released) return released;
+        if (state === "waiting") return { ok: false, code: "entry_waiting_previous_stay" };
+      }
       return { ok: false, code: "panel_refused" };
     }
     if (req.action === "early_departure") {

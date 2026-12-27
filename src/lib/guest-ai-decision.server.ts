@@ -137,7 +137,9 @@ export type OpenDecisionResult =
    * Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md
    * Pilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.
    */
-  | { opened: false; code: "autonomous_late_arrival" };
+  | { opened: false; code: "autonomous_late_arrival" }
+  /** Saída tardia com hóspede entrando no dia (Pilar 4.1): nada a decidir. */
+  | { opened: false; code: "same_day_turnover"; reason: string };
 
 /** Assunto de cada tipo de cartão aberto por um pedido formal. */
 const KIND_SUBJECT: Readonly<Record<DecisionKind, TeamSubject>> = {
@@ -301,6 +303,7 @@ export type DecisionBlockFact =
   | "dentro_do_horario_oficial"
   | "ja_concedido"
   | "acesso_autonomo"
+  | "entrada_no_dia_da_saida"
   | "decisao_ja_aberta";
 
 /** Registro do julgamento do pedido: só enumerações e ids, nunca a fala do hóspede. */
@@ -438,7 +441,7 @@ export async function openHumanDecision(
       return { opened: false, code: "not_an_exception" };
     }
     // Único horário escrito dentro do oficial contradiz a exceção. Dois pedidos juntos: não se sabe de qual é a hora.
-    const fact = stay && !both ? stayTimeFact(kind, guestTexts, official) : { time: null, withinOfficial: false };
+    const fact = stay && !both ? stayTimeFact(kind, guestTexts, official, !planB && !!proposal && SUBJECT_KIND[proposal.subject] === kind) : { time: null, withinOfficial: false };
     // M7.5.54: quem sai ANTES do oficial não precisa de liberação ("sair mais cedo, às 10h"); a IA que oferece extensão desfaz
     const said = kind === "late_checkout" && !both ? writtenTimes(guestTexts) : null;
     const leavesEarly = !!said && !said.doubt && said.times.length === 1 && said.times[0]! >= "07:00" && !!official.officialCheckout && said.times[0]! < official.officialCheckout.slice(0, 5)
@@ -469,6 +472,11 @@ export async function openHumanDecision(
     }
     // Viradas no mesmo dia (saída: outra entrada; entrada: outra saída), consideradas as listagens gêmeas.
     const { sameDayArrival, sameDayDeparture } = await loadTurnoverFlags(db, conv.property_id, conv.reservation_id ?? null);
+    // Pilar 4.1 (titular, 26/12/2026): a saída tardia só vai à equipe sem hóspede entrando no dia
+    if (kind === "late_checkout" && !both && sameDayArrival === true) {
+      await note(null, "entrada_no_dia_da_saida");
+      return { opened: false, code: "same_day_turnover", reason: "Pediu para sair mais tarde, e há entrada de outro hóspede no mesmo dia." };
+    }
     // os dois pedidos juntos seguem num cartão só, como concessão
     const cardKind: DecisionKind = both ? "operational_concession" : kind;
     const subject = both ? "other" : proposal && SUBJECT_KIND[proposal.subject] === cardKind ? proposal.subject : KIND_SUBJECT[cardKind];

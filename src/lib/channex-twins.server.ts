@@ -3,6 +3,7 @@
  * unidade própria na Channex (o PriceLabs lista os dois) e calendários
  * travados juntos pelo ConciergeIA a partir de `channex_twin_links`.
  */
+import { withAirbnbLock } from "@/lib/airbnb-lock.server";
 import { getChannelCached } from "@/lib/channex-channel-cache.server";
 const B = "https://app.channex.io/api/v1";
 
@@ -75,8 +76,31 @@ export async function listAirbnbListings(): Promise<ListingRow[]> {
 
 const publicTitle = (raw: string) => (raw.includes(" · ") ? raw.slice(raw.lastIndexOf(" · ") + 3) : raw).trim();
 
+/** Espera por outra inclusão em andamento na mesma lista. */
+const LIST_WAIT_MS = 60_000;
+export const PRICING_KEYS_LOCK = "chaves-de-preco";
+
+/**
+ * Inclui a unidade na lista da conta do Airbnb. A lista é lida e regravada inteira: duas unidades criadas juntas se
+ * apagariam uma à outra, então a leitura e a gravação ficam dentro da mesma trava. Devolve se a lista mudou.
+ */
+export async function addUnitToChannel(channelId: string, channexPropertyId: string): Promise<boolean> {
+  return withAirbnbLock(`canal:${channelId}`, LIST_WAIT_MS, async () => {
+    const props: string[] | undefined = (await cx<{ data: any }>(`/channels/${channelId}`))?.data?.attributes?.properties;
+    // Resposta sem a lista não é lista vazia: gravar assim tiraria da conta todas as outras unidades.
+    if (!Array.isArray(props)) throw new Error("Não foi possível ler as unidades desta conta do Airbnb. Nada foi alterado.");
+    if (props.includes(channexPropertyId)) return false;
+    await cx(`/channels/${channelId}`, { method: "PUT", body: JSON.stringify({ channel: { properties: [...props, channexPropertyId] } }) });
+    return true;
+  });
+}
+
 /** Inclui a propriedade em todas as chaves ativas do PriceLabs restritas por propriedade. */
 export async function grantPriceLabsAccess(channexPropertyId: string) {
+  await withAirbnbLock(PRICING_KEYS_LOCK, LIST_WAIT_MS, () => grantPriceLabsAccessNow(channexPropertyId));
+}
+
+async function grantPriceLabsAccessNow(channexPropertyId: string) {
   const keys = await cx<{ data: any[] }>("/api_keys?pagination[limit]=100").catch(() => ({ data: [] as any[] }));
   for (const k of keys.data ?? []) {
     const a = k.attributes ?? {};
@@ -156,11 +180,7 @@ export async function linkTwinListing(input: { channelId: string; primaryListing
     });
     unit = { propertyId: prop.data.id, roomTypeId: rt.data.id, ratePlanId: rp.data.id };
     // Liga a nova propriedade ao canal do Airbnb.
-    const ch = (await cx<{ data: any }>(`/channels/${input.channelId}`)).data?.attributes ?? {};
-    const props: string[] = ch.properties ?? [];
-    if (!props.includes(unit.propertyId)) {
-      await cx(`/channels/${input.channelId}`, { method: "PUT", body: JSON.stringify({ channel: { properties: [...props, unit.propertyId] } }) });
-    }
+    await addUnitToChannel(input.channelId, unit.propertyId);
   }
 
   // 2) PriceLabs passa a enxergar a unidade nova.

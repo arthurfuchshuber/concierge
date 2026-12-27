@@ -756,12 +756,14 @@ export const runLinkPropertyToOwner = createServerOnlyFn(async (data: ReturnType
       .maybeSingle();
     const propertyLabel = property?.name ? `Residência "${property.name}"` : "Residência";
 
-    const { error } = await supabase
+    const { data: changed, error } = await supabase
       .from("properties")
       .update({ owner_contact_id: data.link ? data.ownerId : null })
       .eq("id", data.propertyId)
-      .eq("owner_id", accountId);
+      .eq("owner_id", accountId)
+      .select("id");
     if (error) throw new Error(error.message);
+    (await import("@/lib/confirmed-write")).assertRowsChanged(changed); // M7.5.76: antes do evento "vinculada"
 
     await supabase.from("stakeholder_events").insert({
       account_owner_id: accountId,

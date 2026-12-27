@@ -214,6 +214,7 @@ describe("leitura em silêncio, com a equipe atendendo", () => {
       loadState: async () => ({ ...STATE, conversation: { ...STATE.conversation!, aiPaused: true, pausedUntil: "2027-01-01T00:00:00Z" } }),
       loadContext: async () => ({ phase: "in_stay", timezone: "America/Sao_Paulo", checkInAt: null, checkOutAt: null, loadArrivalSteps: async () => null }),
       loadHistory: async () => historyOf(text) as never,
+      undoEntryHold: async () => {},
       claimRead: async () => "claimed",
       read: async () => {
         const s = readings[n++] ?? null;

@@ -78,6 +78,8 @@ export interface ToolAgentCallTiming {
   outputTokens: number | null;
   effort?: string;
   timedOut?: boolean;
+  /** Só quando a chamada foi atendida e não trouxe texto nem ferramenta aproveitável: como o provedor disse que terminou. */
+  emptyFinish?: string;
   /** Só com o router (C.2, AJ-07): nível pedido e esforço de fato enviado ao modelo que atendeu. */
   level?: string;
   sentEffort?: string;
@@ -137,6 +139,12 @@ export interface ToolAgentParams {
   router?: ToolAgentRouter;
 }
 
+/**
+ * Fim da síntese: `done` = virou a resposta; `skipped` = não coube no tempo; `empty` = o modelo respondeu sem texto;
+ * `failed` = a chamada falhou. Fora de `done`, vale o texto que o turno já tinha.
+ */
+export type SynthesisOutcome = "done" | "skipped" | "empty" | "failed";
+
 export interface ToolAgentRun {
   text: string;
   toolCalls: ToolAgentToolCall[];
@@ -147,7 +155,7 @@ export interface ToolAgentRun {
   steps: number;
   stop?: ToolAgentStop | null;
   partial?: boolean;
-  synthesis?: "done" | "skipped" | null;
+  synthesis?: SynthesisOutcome | null;
   /** Só com o router: decisões do turno (escalonamento, reserva, circuito). */
   routeDecisions?: RouteDecision[];
 }
@@ -260,14 +268,14 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
   const system: LlmMessage = { role: "system", content: params.instructions };
   const conversation: LlmMessage[] = [...params.messages];
 
-  const timed = async <T extends { usage: RawUsage | null }>(
+  const timed = async <T extends { usage: RawUsage | null; text: string; finishReason: string; toolCalls?: readonly LlmToolCall[] }>(
     step: number,
     final: boolean,
     fn: () => Promise<T>,
     extra: { effort?: string; isTimedOut?: () => boolean } = {},
   ): Promise<T> => {
     const t0 = Date.now();
-    const report = (ok: boolean, u?: RawUsage | null) => {
+    const report = (ok: boolean, u?: RawUsage | null, emptyFinish?: string) => {
       try {
         params.onModelCall?.({
           step,
@@ -279,6 +287,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
           outputTokens: u?.outputTokens ?? null,
           ...(extra.effort ? { effort: extra.effort } : {}),
           ...(extra.isTimedOut?.() ? { timedOut: true } : {}),
+          ...(emptyFinish ? { emptyFinish } : {}),
           ...(router && extra.effort
             ? {
                 level: String(levelForEffort(extra.effort === "none" ? "auto" : (extra.effort as Parameters<typeof levelForEffort>[0]))),
@@ -292,7 +301,8 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     };
     try {
       const out = await fn();
-      report(true, out.usage);
+      // na chamada final não há ferramenta: pedido de ferramenta ali também é resposta sem texto
+      report(true, out.usage, !out.text.trim() && (final || !out.toolCalls?.length) ? out.finishReason : undefined);
       return out;
     } catch (err) {
       report(false);
@@ -414,7 +424,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
   let streamSeq = 0;
   let stop: ToolAgentStop | null = null;
   let textEffort: string | null = null;
-  let synthesis: "done" | "skipped" | null = null;
+  let synthesis: SynthesisOutcome | null = null;
 
   const orchestratedCall = async (
     step: number,
@@ -632,34 +642,32 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     }
   }
 
-  const closingCall = async (instructions: string, effort: string): Promise<string | null> => {
+  const closingCall = async (instructions: string, effort: string): Promise<{ text: string; end: SynthesisOutcome }> => {
     steps += 1;
     const finalStep = steps;
     try {
       const outcome = await orchestratedCall(finalStep, true, effort, params.instructions + instructions, "none", false);
-      return outcome.text.trim() || null;
+      const closed = outcome.text.trim();
+      return { text: closed, end: closed ? "done" : "empty" };
     } catch (err) {
       if (signal?.aborted) throw err;
-      if (!(err instanceof BudgetStop)) {
-        console.warn("[ai-core] chamada final do turno falhou", err instanceof Error ? err.message : err);
-      }
-      return null;
+      if (err instanceof BudgetStop) return { text: "", end: "skipped" };
+      console.warn("[ai-core] chamada final do turno falhou", err instanceof Error ? err.message : err);
+      return { text: "", end: "failed" };
     }
   };
 
   if (orch && !signal?.aborted) {
     if (stop || (!text && lastEndedWithTools)) {
       stop ??= "passos";
-      text = (await closingCall(orch.partialInstructions, "low")) ?? "";
+      text = (await closingCall(orch.partialInstructions, "low")).text;
       return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), ...(router ? { routeDecisions: decisions } : {}), steps, stop, partial: true, synthesis: null };
     }
     const target = orch.policy.synthesisEffort;
     if (text && target && toolCalls.length > 0 && textEffort !== target) {
       const synthesized = await closingCall(orch.synthesisInstructions, target);
-      if (synthesized) {
-        text = synthesized;
-        synthesis = "done";
-      } else synthesis = "skipped";
+      if (synthesized.text) text = synthesized.text;
+      synthesis = synthesized.end;
     }
     return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), ...(router ? { routeDecisions: decisions } : {}), steps, stop: null, partial: false, synthesis };
   }

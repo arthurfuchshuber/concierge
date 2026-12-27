@@ -1580,6 +1580,9 @@ export async function dispatchArrivalPushes(pushes: Array<() => Promise<unknown>
   }
 }
 
+/** O painel recusou a entrada porque a estadia anterior do imóvel ainda tem saída ou limpeza em aberto. */
+export class PreviousStayOpenError extends Error {}
+
 export async function runAdvanceArrival(
   supabase: SupabaseClient<Database>,
   data: z.infer<typeof AdvanceInput>,
@@ -1595,6 +1598,10 @@ export async function runAdvanceArrival(
      * Duas baixas ao mesmo tempo ⇒ uma grava e a outra devolve `alreadyDone`, sem reescrever nem avisar de novo.
      */
     onlyIfPending?: boolean;
+    /** M7.5.72: com `onlyIfPending`, exige também que o card ainda tenha esta nota (a espera não foi desfeita). */
+    onlyIfNote?: string;
+    /** M7.5.72: hora em que a entrada foi reconhecida, quando a baixa só pôde ser dada depois (só na entrada). */
+    doneAt?: Date;
   },
 ) {
   // Resolve property + stay dates from the source record.
@@ -1688,6 +1695,7 @@ export async function runAdvanceArrival(
       cleaning_price_original_cents?: number | null;
     },
     pendingOnly = false,
+    onlyIfNote?: string,
   ): Promise<boolean> {
     const body: {
       property_id: string;
@@ -1729,16 +1737,17 @@ export async function runAdvanceArrival(
     // Baixa condicional: o UPDATE leva a condição; sem linha pendente, o INSERT só passa se não houver linha nenhuma
     // (a chave única reserva + etapa recusa a corrida).
     if (pendingOnly && data.reservationId) {
-      const upd = await supabase
+      const pending = supabase
         .from("guest_arrival_status")
         .update(body)
         .eq("reservation_id", data.reservationId)
         .eq("kind", kind)
         .eq("status", "pending")
-        .is("done_at", null)
-        .select("id");
+        .is("done_at", null);
+      const upd = await (onlyIfNote ? pending.eq("note", onlyIfNote) : pending).select("id");
       if (upd.error) throw new Error(upd.error.message);
       if ((upd.data ?? []).length > 0) return true;
+      if (onlyIfNote) return false;
       const ins = await supabase.from("guest_arrival_status").insert(body);
       if (!ins.error) return true;
       if (ins.error.code === "23505") return false;
@@ -1778,6 +1787,15 @@ export async function runAdvanceArrival(
     return true;
   }
   const lostRace = { ok: true, alreadyDone: true as const, doneAt: null, doneNote: null };
+  // Check-in confirmado enquanto o imóvel estava em limpeza (espera): conclui quando a estadia anterior termina.
+  const releaseWaitingCheckins = async () => {
+    try {
+      const { releaseStandbyCheckins } = await import("@/lib/host-milestone/standby.server");
+      await releaseStandbyCheckins(propertyId!);
+    } catch (err) {
+      console.error("[advanceArrival] falha ao liberar check-in em espera:", err);
+    }
+  };
 
   // INVARIANTE DA FILA DE LIMPEZA (titular, 04/12/2026): todo check-out confirmado passa pela Fila de Limpeza,
   // mesmo confirmado dias depois da data (antes ia direto para Concluído). Só sai por "Finalizar Limpeza" ou
@@ -1796,6 +1814,7 @@ export async function runAdvanceArrival(
       cleaning_approval_status: null,
     });
     await upsertStatus("checkin", { status: "done", done_at: nowIso, concluded_at: nowIso });
+    await releaseWaitingCheckins();
     return { ok: true };
   }
 
@@ -1889,12 +1908,12 @@ export async function runAdvanceArrival(
       const checkoutRow = others.find((r) => r.kind === "checkout");
 
       if (stayOpen) {
-        throw new Error(
+        throw new PreviousStayOpenError(
           "Este imóvel ainda tem uma estadia em andamento. Registre a saída e a limpeza da estadia anterior antes de liberar o check-in.",
         );
       }
       if (checkoutRow) {
-        throw new Error(
+        throw new PreviousStayOpenError(
           checkoutRow.status === "done"
             ? "Este imóvel ainda está em limpeza. Conclua a limpeza da estadia anterior antes de liberar o check-in."
             : "Este imóvel ainda tem um check-out pendente. Finalize a saída e a limpeza antes de liberar o check-in.",
@@ -1988,7 +2007,8 @@ export async function runAdvanceArrival(
       }
     }
 
-    if (!(await upsertStatus("checkin", { status: "done", done_at: nowIso }, opts?.onlyIfPending))) return lostRace;
+    const entered = { status: "done" as const, done_at: opts?.doneAt?.toISOString() ?? nowIso };
+    if (!(await upsertStatus("checkin", entered, opts?.onlyIfPending, opts?.onlyIfNote))) return lostRace;
     // Só pula estadia/limpeza quando o checkout já ficou no PASSADO
     // (today > checkoutDate). Quando checkout é hoje, o hóspede ainda
     // está no imóvel — precisa aparecer em Checkouts como pendente.
@@ -2057,13 +2077,7 @@ export async function runAdvanceArrival(
       cleaning_done_by: opts?.byUserId ?? null,
     });
     await upsertStatus("checkin", { status: "done", concluded_at: nowIso });
-    // Check-in confirmado pelo anfitrião enquanto o imóvel estava em limpeza: conclui agora (espera).
-    try {
-      const { releaseStandbyCheckins } = await import("@/lib/host-milestone/standby.server");
-      await releaseStandbyCheckins(propertyId);
-    } catch (err) {
-      console.error("[advanceArrival] falha ao liberar check-in em espera:", err);
-    }
+    await releaseWaitingCheckins();
   }
 
   // PUSH FORA DO CAMINHO CRÍTICO (08/12/2026): os avisos abaixo consultam o banco e falam com os provedores de push
