@@ -146,6 +146,9 @@ describe("valor dos avisos ao usuário (titular, 27/12/2026): sempre o líquido 
     expect(noticeTotal({ amount: "500.00" })).toBeNull();
     expect(noticeTotal({ amount: "500.00", notes: "Cleaning Fee: 90.00\n" })).toBeNull();
     expect(noticeTotal({ amount: "500.00", notes: "Cohost Payout: ***\n" })).toBeNull();
+    // Cota vazia com um "N/A" solto na linha de baixo não diz nada sobre o coanfitrião.
+    expect(noticeTotal({ amount: "500.00", notes: "Cohost Payout:\nN/A\n" })).toBeNull();
+    expect(noticeTotal({ amount: "500.00", notes: "Cohost Payout: N/A\r\nCleaning Fee: 90.00\r\n" })).toBe(500);
   });
   it("com coanfitrião e nada que confirme o total: sem valor, nunca a parte de um só como total", () => {
     expect(noticeTotal({ amount: "600.00", notes: "***", meta: { cohost_payout: "400.00" } })).toBeNull();

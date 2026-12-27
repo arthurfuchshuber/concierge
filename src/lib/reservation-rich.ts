@@ -206,7 +206,7 @@ export function noticeTotal(booking: unknown): number | null {
   const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
   const informed = parseNotes(notes)["Listing Cancellation Payout"] ?? null;
   if (informed != null) return near(total, informed) ? total : null;
-  if (cohost == null) return typeof notes === "string" && /^\s*Cohost Payout:\s*n\/?a\s*$/im.test(notes) ? total : null;
+  if (cohost == null) return typeof notes === "string" && /^[ \t]*Cohost Payout:[ \t]*n\/?a[ \t]*\r?$/im.test(notes) ? total : null;
   const hostOnlyAmount = num(amount);
   const consolidated = host != null && hostOnlyAmount != null && near(host, hostOnlyAmount);
   return cohost === 0 || consolidated ? total : null;
