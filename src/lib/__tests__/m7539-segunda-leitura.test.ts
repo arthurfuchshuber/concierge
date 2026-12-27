@@ -51,6 +51,7 @@ function bench(over: Partial<SilentPorts> = {}, states: OpsState[] = [STATE]) {
     loadState: async () => states[Math.min(s++, states.length - 1)]!,
     loadContext: async () => ({ phase: "in_stay", timezone: TZ, checkInAt: null, checkOutAt: null, loadArrivalSteps: async () => null }),
     loadHistory: async () => talk() as never,
+    undoEntryHold: async () => {},
     claimRead: async () => "claimed",
     read: async () => (log.reads++, entered as never),
     run: async (input, st, now) => {

@@ -134,7 +134,8 @@ describe("a resposta decide se há o que registrar", () => {
     expect(a.readings).toMatchObject([{ reply: "failed" }]);
   });
   it("o turno quebra depois de a IA avaliar a fala ⇒ é falha, não condução", async () => {
-    const asks = { ...conducts, formalChangeRequests: ["late_checkout"], intents: ["formal_change_request"] };
+    // a saída tardia recusada na própria resposta não abre cartão (M7.5.71); a entrada antecipada sempre abre
+    const asks = { ...conducts, formalChangeRequests: ["early_checkin"], intents: ["formal_change_request"] };
     const a = await attend(asks, opens(), { openDecision: () => Promise.reject(new Error("quebrou")) });
     expect(a.r).toMatchObject({ reply: "", handoff: true, replyFailed: true });
     expect(a.open).toEqual([]);

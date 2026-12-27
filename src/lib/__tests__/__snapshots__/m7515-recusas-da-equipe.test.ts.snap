@@ -1,0 +1,413 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`o que não é recusa fica idêntico > fato, instrução e texto padrão, caractere a caractere 1`] = `
+[
+  {
+    "caso": {
+      "intent": "approve",
+      "kind": "late_checkout",
+      "time": null,
+    },
+    "fato": "Saída tardia APROVADA como cortesia; peça ao hóspede que confirme o horário em que pretende sair.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Conseguimos estender seu check-out como cortesia. Me conta a que horas você pretende sair?",
+  },
+  {
+    "caso": {
+      "intent": "approve",
+      "kind": "late_checkout",
+      "time": "13:00",
+    },
+    "fato": "Saída tardia APROVADA como cortesia: o hóspede pode sair até as 13h (horário oficial 11h).",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Tudo certo: você pode fazer o check-out até as 13h, como cortesia. Aproveite a manhã com calma!",
+  },
+  {
+    "caso": {
+      "intent": "charge",
+      "kind": "late_checkout",
+      "time": null,
+    },
+    "fato": "Saída tardia é POSSÍVEL mediante taxa de meia diária; pergunte se o hóspede deseja seguir (sem informar valor).",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Conseguimos estender seu check-out mediante a taxa de meia diária. Quer seguir com essa opção?",
+  },
+  {
+    "caso": {
+      "intent": "charge",
+      "kind": "late_checkout",
+      "time": "13:00",
+    },
+    "fato": "Saída tardia até as 13h é POSSÍVEL mediante taxa de meia diária; pergunte se o hóspede deseja seguir (sem informar valor).",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Conseguimos estender seu check-out mediante a taxa de meia diária. Quer seguir com essa opção?",
+  },
+  {
+    "caso": {
+      "intent": "decline",
+      "kind": "late_checkout",
+      "time": null,
+    },
+    "fato": "Saída tardia NÃO é possível desta vez; a saída segue às 11h.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Infelizmente não conseguimos estender o check-out desta vez; a saída segue às 11h. Qualquer coisa, estou por aqui!",
+  },
+  {
+    "caso": {
+      "intent": "decline",
+      "kind": "late_checkout",
+      "time": "13:00",
+    },
+    "fato": "Saída tardia NÃO é possível desta vez; a saída segue às 11h.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Infelizmente não conseguimos estender o check-out desta vez; a saída segue às 11h. Qualquer coisa, estou por aqui!",
+  },
+  {
+    "caso": {
+      "intent": "approve",
+      "kind": "early_checkin",
+      "time": null,
+    },
+    "fato": "Entrada antecipada APROVADA como cortesia; peça ao hóspede que confirme o horário de chegada.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Conseguimos antecipar sua entrada como cortesia. Me conta a que horas você pretende chegar?",
+  },
+  {
+    "caso": {
+      "intent": "approve",
+      "kind": "early_checkin",
+      "time": "13:00",
+    },
+    "fato": "Entrada antecipada APROVADA como cortesia: o hóspede pode chegar a partir das 13h (horário oficial 15h).",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Tudo certo: você pode chegar a partir das 13h, como cortesia. Te esperamos!",
+  },
+  {
+    "caso": {
+      "intent": "charge",
+      "kind": "early_checkin",
+      "time": null,
+    },
+    "fato": "Entrada antecipada é POSSÍVEL mediante taxa de meia diária; pergunte se o hóspede deseja seguir (sem informar valor).",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Conseguimos antecipar sua entrada mediante a taxa de meia diária. Quer seguir com essa opção?",
+  },
+  {
+    "caso": {
+      "intent": "charge",
+      "kind": "early_checkin",
+      "time": "13:00",
+    },
+    "fato": "Entrada antecipada a partir das 13h é POSSÍVEL mediante taxa de meia diária; pergunte se o hóspede deseja seguir (sem informar valor).",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Conseguimos antecipar sua entrada mediante a taxa de meia diária. Quer seguir com essa opção?",
+  },
+  {
+    "caso": {
+      "intent": "decline",
+      "kind": "early_checkin",
+      "time": null,
+    },
+    "fato": "Entrada antecipada NÃO é possível desta vez; a entrada segue a partir das 15h.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Infelizmente não conseguimos antecipar a entrada desta vez; ela segue a partir das 15h. Qualquer coisa, estou por aqui!",
+  },
+  {
+    "caso": {
+      "intent": "decline",
+      "kind": "early_checkin",
+      "time": "13:00",
+    },
+    "fato": "Entrada antecipada NÃO é possível desta vez; a entrada segue a partir das 15h.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Infelizmente não conseguimos antecipar a entrada desta vez; ela segue a partir das 15h. Qualquer coisa, estou por aqui!",
+  },
+  {
+    "caso": {
+      "decided": {
+        "ask": "Pode guardar a moto?",
+        "effect": "deny",
+        "label": "Guardar a moto na garagem",
+        "own": true,
+      },
+      "intent": "decline",
+      "kind": "late_checkout",
+    },
+    "fato": "Saída tardia NÃO é possível desta vez; a saída segue às 11h.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Infelizmente não conseguimos estender o check-out desta vez; a saída segue às 11h. Qualquer coisa, estou por aqui!",
+  },
+  {
+    "caso": {
+      "decided": {
+        "ask": "Pode guardar a moto?",
+        "effect": "deny",
+        "label": "Guardar a moto na garagem",
+        "own": true,
+      },
+      "intent": "decline",
+      "kind": "early_checkin",
+    },
+    "fato": "Entrada antecipada NÃO é possível desta vez; a entrada segue a partir das 15h.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Infelizmente não conseguimos antecipar a entrada desta vez; ela segue a partir das 15h. Qualquer coisa, estou por aqui!",
+  },
+  {
+    "caso": {
+      "intent": "approve",
+      "kind": "guest_substitution",
+    },
+    "fato": "A troca de hóspede foi ACEITA pela equipe; peça que o titular atualize o nome do hóspede na reserva pelo aplicativo da plataforma.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Tudo certo com a troca! Peço só que atualize o nome do hóspede na reserva pelo aplicativo da plataforma.",
+  },
+  {
+    "caso": {
+      "intent": "decline",
+      "kind": "guest_substitution",
+      "optionId": "guide",
+    },
+    "fato": "A troca de hóspede é feita pelo próprio titular no aplicativo da plataforma (alteração da reserva / convidados); oriente com calma o caminho, sem conceder nem recusar nada além disso.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Esse pedido é feito pelo aplicativo da plataforma, direto na sua reserva. Se precisar, te ajudo com o caminho por aqui.",
+  },
+  {
+    "caso": {
+      "intent": "approve",
+      "kind": "cancellation_exception",
+    },
+    "fato": "A equipe AUTORIZOU uma exceção ao cancelamento; diga que a equipe vai tratar o pedido pela plataforma, sem citar valor nem prazo.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Tudo certo, conseguimos atender o seu pedido!",
+  },
+  {
+    "caso": {
+      "intent": "decline",
+      "kind": "cancellation_exception",
+      "optionId": "guide",
+    },
+    "fato": "O pedido de cancelamento segue pelo aplicativo da plataforma (Viagens > a reserva > Alterar ou cancelar), conforme a política da reserva; oriente o caminho, sem prometer reembolso nem exceção.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Esse pedido é feito pelo aplicativo da plataforma, direto na sua reserva. Se precisar, te ajudo com o caminho por aqui.",
+  },
+  {
+    "caso": {
+      "intent": "approve",
+      "kind": "commercial_exception",
+    },
+    "fato": "A equipe CONCEDEU a exceção comercial pedida; confirme com cordialidade, sem citar valor que não esteja no pedido.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Tudo certo, conseguimos atender o seu pedido!",
+  },
+  {
+    "caso": {
+      "intent": "decline",
+      "kind": "commercial_exception",
+      "optionId": "guide",
+    },
+    "fato": "O pedido segue pelo aplicativo da plataforma; oriente o caminho oficial, sem prometer nada além disso.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Esse pedido é feito pelo aplicativo da plataforma, direto na sua reserva. Se precisar, te ajudo com o caminho por aqui.",
+  },
+  {
+    "caso": {
+      "intent": "approve",
+      "kind": "operational_concession",
+    },
+    "fato": "O pedido do hóspede foi APROVADO.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Tudo certo, conseguimos atender o seu pedido!",
+  },
+  {
+    "caso": {
+      "intent": "charge",
+    },
+    "fato": "O pedido é possível mediante cobrança; pergunte se o hóspede deseja seguir (sem informar valor).",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Conseguimos atender o seu pedido mediante uma taxa. Quer seguir com essa opção?",
+  },
+  {
+    "caso": {
+      "factAnswer": "Compartilhada",
+      "factQuestion": "A garagem é só minha?",
+      "intent": "approve",
+      "kind": "fact_confirmation",
+    },
+    "fato": "Detalhe do imóvel confirmado. Pergunta: "A garagem é só minha?". Resposta: Compartilhada. Responda ao hóspede com esse fato, com segurança e naturalidade, como quem conhece a casa, sem dizer que alguém confirmou nem que houve consulta.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Sobre o que você perguntou: Compartilhada.",
+  },
+  {
+    "caso": {
+      "decided": {
+        "ask": "Pode guardar a moto?",
+        "effect": "grant",
+        "label": "Guardar a moto na garagem",
+        "own": true,
+      },
+      "intent": "approve",
+    },
+    "fato": "Resposta da equipe à pergunta "Pode guardar a moto?": "Guardar a moto na garagem". É uma concessão: confirme o que foi concedido, só isso.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Tudo certo, conseguimos atender o seu pedido!",
+  },
+  {
+    "caso": {
+      "decided": {
+        "ask": "Pode guardar a moto?",
+        "effect": "grant_with_charge",
+        "label": "Guardar a moto na garagem",
+        "own": true,
+      },
+      "intent": "approve",
+    },
+    "fato": "Resposta da equipe à pergunta "Pode guardar a moto?": "Guardar a moto na garagem". É possível mediante cobrança; pergunte se o hóspede deseja seguir (sem informar valor).",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Tudo certo, conseguimos atender o seu pedido!",
+  },
+  {
+    "caso": {
+      "decided": {
+        "ask": "Pode guardar a moto?",
+        "effect": "inform",
+        "label": "Guardar a moto na garagem",
+        "own": true,
+      },
+      "intent": "approve",
+    },
+    "fato": "Resposta da equipe à pergunta "Pode guardar a moto?": "Guardar a moto na garagem". É uma informação ou orientação: não concede nem promete nada além dela.",
+    "instrucao": "Você é o concierge do imóvel "Studio 104" e vai responder UMA mensagem ao hóspede.
+Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.
+Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.
+Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.
+Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.
+Responda só com o texto da mensagem.",
+    "padrao": "Oi, Mariana! Sobre o que você pediu: Guardar a moto na garagem.",
+  },
+]
+`;

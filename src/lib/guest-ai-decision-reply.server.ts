@@ -46,6 +46,12 @@ export interface DecisionReplyDeps {
 /** Opção escrita pela IA e tocada pela equipe: vale o texto dela. Concessão de horário usa as frases de horário. */
 const ownAnswer = (i: DecisionReplyInput): boolean => i.decided?.own === true && !i.time && !((i.kind === "early_checkin" || i.kind === "late_checkout") && i.decided.effect === "deny");
 
+/** Recusa fora dos pedidos de horário (M7.5.15). "Orientar no app" não recusa, e a confirmação de fato só informa. */
+const refuses = (i: DecisionReplyInput): boolean => {
+  if (i.kind === "late_checkout" || i.kind === "early_checkin" || i.kind === "fact_confirmation" || i.optionId === "guide") return false;
+  return ownAnswer(i) ? i.decided!.effect === "deny" : i.intent === "decline";
+};
+
 /** O fato decidido, em frase fechada (é a ÚNICA fonte do conteúdo da resposta). */
 export function decidedFact(i: DecisionReplyInput): string {
   const h = i.time ? formatHour(i.time) : null;
@@ -54,7 +60,7 @@ export function decidedFact(i: DecisionReplyInput): string {
     const means: Record<TeamEffect, string> = {
       grant: "É uma concessão: confirme o que foi concedido, só isso.",
       grant_with_charge: "É possível mediante cobrança; pergunte se o hóspede deseja seguir (sem informar valor).",
-      deny: "O pedido não pode ser atendido desta vez; diga com gentileza.",
+      deny: "É uma recusa.",
       inform: "É uma informação ou orientação: não concede nem promete nada além dela.",
     };
     return `Resposta da equipe${d.ask ? ` à pergunta "${d.ask}"` : ""}: "${d.label}". ${means[d.effect]}`;
@@ -92,18 +98,18 @@ export function decidedFact(i: DecisionReplyInput): string {
   if (i.kind === "guest_substitution")
     return i.intent === "approve"
       ? "A troca de hóspede foi ACEITA pela equipe; peça que o titular atualize o nome do hóspede na reserva pelo aplicativo da plataforma."
-      : "A troca de hóspede NÃO pode ser aceita desta vez; a reserva segue com o hóspede original.";
+      : "Pedido: troca de hóspede. Decisão da equipe: não. O que vale: a reserva continua com o titular original.";
   if (i.kind === "cancellation_exception")
     return i.intent === "approve"
       ? "A equipe AUTORIZOU uma exceção ao cancelamento; diga que a equipe vai tratar o pedido pela plataforma, sem citar valor nem prazo."
-      : "O cancelamento segue a política da reserva na plataforma; não há exceção desta vez. Seja gentil, sem estimular o cancelamento.";
+      : "Pedido: exceção no cancelamento. Decisão da equipe: não. O que vale: a política da reserva na plataforma.";
   if (i.kind === "commercial_exception")
     return i.intent === "approve"
       ? "A equipe CONCEDEU a exceção comercial pedida; confirme com cordialidade, sem citar valor que não esteja no pedido."
-      : "As condições seguem as do anúncio; não há exceção comercial desta vez. Responda com cordialidade, sem argumentar preço.";
+      : "Pedido: condição diferente da do anúncio. Decisão da equipe: não. O que vale: as condições do anúncio.";
   if (i.intent === "approve") return `O pedido do hóspede foi APROVADO.`;
   if (i.intent === "charge") return `O pedido é possível mediante cobrança; pergunte se o hóspede deseja seguir (sem informar valor).`;
-  return `O pedido do hóspede NÃO pode ser atendido desta vez.`;
+  return "Pedido: o que está na mensagem do hóspede. Decisão da equipe: não.";
 }
 
 export function buildDecisionReplyPrompt(i: DecisionReplyInput): LlmMessage[] {
@@ -112,6 +118,12 @@ export function buildDecisionReplyPrompt(i: DecisionReplyInput): LlmMessage[] {
     "Use APENAS o fato decidido abaixo. Não invente horários, valores, alternativas nem promessas.",
     "Escreva no MESMO idioma da mensagem do hóspede, em tom gentil, acolhedor e consultivo, com no máximo 60 palavras. Conte a decisão em palavras de conversa, sem tom de ordem nem de regulamento, e sem deixar dúvida sobre o que ficou decidido.",
     "Não diga que consultou a equipe, não use frase de espera, não use Markdown nem links.",
+    ...(refuses(i)
+      ? [
+          "Numa recusa, reconheça o que a pessoa queria e diga o que vale para ela. Você não recebeu o motivo: não invente um e não deixe em aberto o que já foi decidido.",
+          ...(i.kind === "cancellation_exception" ? ["Não estimule o cancelamento."] : i.kind === "commercial_exception" ? ["Não argumente preço."] : []),
+        ]
+      : []),
     "Nunca inclua senhas, códigos de acesso, Wi-Fi ou instruções de entrada.",
     "Responda só com o texto da mensagem.",
   ].join("\n");
@@ -157,25 +169,34 @@ export function fallbackDecisionReply(i: DecisionReplyInput): string {
   if (i.kind === "guest_substitution")
     return i.intent === "approve"
       ? `${hi}Tudo certo com a troca! Peço só que atualize o nome do hóspede na reserva pelo aplicativo da plataforma.`
-      : `${hi}Infelizmente não conseguimos aceitar a troca de hóspede desta vez; a reserva segue com o titular original.`;
+      : `${hi}Sobre a troca de hóspede: não vamos conseguir fazer essa mudança, e a reserva continua com o titular original.`;
   if (i.kind === "cancellation_exception" && i.intent !== "approve")
-    return `${hi}O cancelamento segue a política da sua reserva na plataforma, e desta vez não temos como abrir exceção. Qualquer coisa, estou por aqui!`;
+    return `${hi}Entendo o seu pedido. Neste caso, o cancelamento segue a política da sua reserva na plataforma.`;
   if (i.kind === "commercial_exception" && i.intent !== "approve")
-    return `${hi}As condições seguem as do anúncio desta vez. Qualquer outra coisa, estou por aqui!`;
+    return `${hi}Obrigado por perguntar. Para essa estadia, valem as condições que estão no anúncio.`;
   if (i.intent === "approve") return `${hi}Tudo certo, conseguimos atender o seu pedido!`;
   if (i.intent === "charge") return `${hi}Conseguimos atender o seu pedido mediante uma taxa. Quer seguir com essa opção?`;
-  return `${hi}Infelizmente não conseguimos atender esse pedido desta vez. Qualquer outra coisa, estou por aqui!`;
+  return `${hi}Sobre o seu pedido: não vamos conseguir atender.`;
 }
 
 const leaks = (text: string, forbidden: readonly string[]) =>
   forbidden.some((v) => v.trim().length >= 3 && text.includes(v.trim()));
 
+/** Por que saiu o texto padrão, só para o registro interno (M7.5.15). */
+export type DecisionReplyFallbackCause = "model_failed" | "cut" | "empty" | "too_long" | "protected_data" | "link";
+
+export interface DecisionReply {
+  text: string;
+  source: "model" | "fallback";
+  cause?: DecisionReplyFallbackCause;
+}
+
 /** Gera a resposta única (modelo; senão o texto padrão). Nunca lança e nunca devolve vazio. */
 export async function generateDecisionReply(
   i: DecisionReplyInput,
   deps: DecisionReplyDeps = {},
-): Promise<{ text: string; source: "model" | "fallback" }> {
-  const fallback = { text: fallbackDecisionReply(i), source: "fallback" as const };
+): Promise<DecisionReply> {
+  const fallback = (cause: DecisionReplyFallbackCause): DecisionReply => ({ text: fallbackDecisionReply(i), source: "fallback", cause });
   const forbidden = i.forbiddenValues.filter((v) => typeof v === "string" && v.trim().length >= 3);
   try {
     const messages = buildDecisionReplyPrompt(i);
@@ -193,12 +214,16 @@ export async function generateDecisionReply(
           traceId: "guest-decision-reply",
           cost: { origin: "guest_reply.decision_reply", conversationId: i.conversationId, ...(i.triggerMessageId ? { messageId: i.triggerMessageId } : {}) },
         });
-    if (!r.ok || r.finishReason !== "stop") return fallback;
+    if (!r.ok) return fallback("model_failed");
+    if (r.finishReason !== "stop") return fallback("cut");
     const text = r.text.replace(/\*\*|__|`/g, "").trim();
-    if (!text || text.length > 700 || leaks(text, forbidden) || /https?:\/\//i.test(text)) return fallback;
+    if (!text) return fallback("empty");
+    if (leaks(text, forbidden)) return fallback("protected_data");
+    if (/https?:\/\//i.test(text)) return fallback("link");
+    if (text.length > 700) return fallback("too_long");
     return { text, source: "model" };
   } catch {
-    return fallback;
+    return fallback("model_failed");
   }
 }
 

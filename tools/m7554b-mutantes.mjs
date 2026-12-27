@@ -7,7 +7,9 @@ const OPEN = "src/lib/guest-ai-decision.server.ts";
 const AUTH = "src/lib/guest-ai/policy/stay-authorizations.ts";
 const SLOT = "src/lib/guest-ai/slot.server.ts";
 const FOLLOW = "src/lib/guest-ai-decision-followup.server.ts";
+const FACT = "src/lib/guest-ai-decision.ts";
 const TOPIC = "src/lib/guest-ai/policy/team-topic.ts";
+const TEXT = "src/lib/guest-ai/validation/commitment-text.ts";
 const REPLY = "src/lib/guest-ai-decision-reply.server.ts";
 const TEST = "src/lib/__tests__/m7554-decisao-da-equipe.test.ts";
 const M = [
@@ -65,6 +67,15 @@ const M = [
   [FOLLOW, "retorno morto some", ">= STUCK_MS) return await toTeam();", ">= STUCK_MS) return;"],
   [FOLLOW, "cartão antigo gera retorno", ".filter((r) => metaOf(r.options))", ""],
   [TOPIC, "pergunta nova sobre assunto da pessoa", "    onlyPending &&\n", ""],
+  [FOLLOW, "entrada antecipada recebe espera", 'const noReturn = registers || d.kind === "early_checkin";', "const noReturn = registers;"],
+  [FACT, "citar o oficial barra a pergunta", "if (asked && t === off) return none;", ""],
+  [FACT, "horário depois do oficial abre pergunta", "if (asked && t === off) return none;", "if (asked) return none;"],
+  [OPEN, "sem pergunta da IA, o oficial não barra", "!planB && !!proposal && SUBJECT_KIND[proposal.subject] === kind", "true"],
+  [OPEN, "saída tardia com hóspede entrando", 'kind === "late_checkout" && !both && sameDayArrival === true', "false"],
+  [TEXT, "aviso condicional a um nome", "avisamos(?=$|", "avisamos(?=|"],
+  [TEXT, "aviso condicional a outra pessoa", " && !ALSO_NOTIFIED.test(c)", ""],
+  [TEXT, "aviso condicional já feito", " && !/\\bja\\b/.test(c)", ""],
+  [TEXT, "aviso condicional com outra ação", ' && !has(c.replace(GUEST_NOTICE, " "), FIRST_PERSON_DONE)', ""],
   [REPLY, "retorno cita outro horário", "if (timesIn(text).some((t) => t !== i.officialTime?.slice(0, 5))) return fallback;", ""],
 ];
 const only = process.argv[2];

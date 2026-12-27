@@ -502,7 +502,7 @@ describe("4 · confirmação de fato com botões", () => {
 
   it("o roteiro limita a pergunta ao que nenhuma fonte resolve", () => {
     const sys = buildSystemPrompt("airbnb");
-    expect(sys).toMatch(/Pergunta à equipe: quando o próximo passo depende de uma decisão ou de um fato que só a equipe tem/);
+    expect(sys).toMatch(/Quando nenhuma regra responde e o próximo passo depende de uma decisão ou de um fato que só a equipe tem/);
     expect(sys).toMatch(/Não use teamDecision para o que o contexto ou o conhecimento geral respondem/);
   });
 });
