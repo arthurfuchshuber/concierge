@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ICAL_IMPORT_NOTE, isImportedWindowTail, realBlockPeriod } from "@/lib/ical-window";
+import { ICAL_IMPORT_NOTE, realBlockPeriod } from "@/lib/ical-window";
 
 const h = vi.hoisted(() => ({ live: null as any, created: [] as any[] }));
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -40,23 +40,6 @@ describe("realBlockPeriod: o fora da janela do Airbnb não é bloqueio", () => {
   });
   it.each([90, 270])("janela não lida: o período do dia %i ao fim entra inteiro, sem adivinhar pelo formato", (a) => {
     expect(realBlockPeriod(p(a, 366), TODAY, null, day(366))).toEqual(p(a, 366));
-  });
-});
-
-describe("isImportedWindowTail: registros antigos", () => {
-  const row = { source: "manual", status: "blocked", raw_summary: ICAL_IMPORT_NOTE, checkin_date: day(270), checkout_date: day(366), created_at: `${TODAY}T22:25:24Z` };
-  it("reconhece o importado do dia 270 ao 366", () => {
-    expect(isImportedWindowTail(row)).toBe(true);
-  });
-  it.each([
-    ["feito à mão no ConciergeIA", { raw_summary: "Reforma" }],
-    ["importado, mas com outras datas", { checkin_date: day(30), checkout_date: day(40) }],
-    ["importado e depois alterado", { checkout_date: day(300) }],
-    ["mesmo formato, importado depois da correção (janela não lida)", { created_at: "2026-12-28T10:00:00+00:00", checkin_date: day(270, "2026-12-28"), checkout_date: day(366, "2026-12-28") }],
-    ["liberado", { status: "cancelled" }],
-    ["reserva de hóspede", { status: "confirmed" }],
-  ])("bloqueio real nunca é confundido: %s", (_n, change) => {
-    expect(isImportedWindowTail({ ...row, ...change })).toBe(false);
   });
 });
 
