@@ -3204,10 +3204,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:EarningsRow",
     "kind": "rule",
     "title": "Regra — EarningsRow",
-    "content": "FATURAMENTO POR ANÚNCIO, UMA FONTE SÓ (27/12/2026, regra do titular: a mesma informação nunca vem de dois caminhos).\nTudo sai da função `listing_earnings` do banco, que lê o extrato dos canais. Nenhum outro lugar soma reservas para\ndizer faturamento. Aqui só se agrupa e se arredonda; o que o canal ainda não pagou fica sempre à parte.",
+    "content": "FATURAMENTO POR ANÚNCIO, UMA FONTE SÓ (27/12/2026, regra do titular: a mesma informação nunca vem de dois caminhos).\nTudo sai da função `listing_earnings` do banco, que lê o extrato dos canais. Nenhum outro lugar soma reservas para\ndizer faturamento. Aqui só se agrupa e se arredonda; o que o canal ainda não pagou e o que não tem registro no extrato\nficam sempre à parte.",
     "source_path": "src/lib/listing-earnings.ts",
     "audience": [],
-    "content_hash": "8d01db59e74365ab45e1049be2cd1b96"
+    "content_hash": "5560948d2e4ec505ff4cf46081722ea3"
   },
   {
     "doc_key": "rule:effectiveListingSettings",
@@ -14575,6 +14575,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/integration-raw.server.ts",
     "audience": [],
     "content_hash": "32fc246694bdd28e97ca2dc8ca49ed4a"
+  },
+  {
+    "doc_key": "rule:src/lib/listing-earnings.ts:647",
+    "kind": "rule",
+    "title": "Regra em listing-earnings.ts",
+    "content": "`received` = pago; `to_confirm` = pagamento avisado, ainda fora do arquivo; `scheduled` = ainda não pago;\n`unrecorded` = o canal já devia ter pago e o extrato não tem nenhuma linha: falta importar o arquivo do período.",
+    "source_path": "src/lib/listing-earnings.ts",
+    "audience": [],
+    "content_hash": "c5ba741f47e45e93d173e9c7624f0bcd"
   },
   {
     "doc_key": "rule:src/lib/listing-writeback.ts:2183",
