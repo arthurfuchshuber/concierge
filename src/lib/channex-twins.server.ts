@@ -233,6 +233,8 @@ type TwinLinkRow = {
  */
 const PUBLISH_PENDING = "Falta publicar o anúncio gêmeo no Airbnb. Tente de novo em 1 minuto.";
 
+const CALENDAR_PENDING = "Os anúncios foram unidos, mas o calendário ainda não foi confirmado. O sistema continua tentando sozinho.";
+
 /** Pausa que a plataforma exige entre remover e recriar o vínculo do anúncio. */
 const REMAP_PAUSE_MS = 40_000;
 
@@ -247,10 +249,15 @@ async function finishTwinLink(db: any, link: TwinLinkRow, userId: string | null,
     if (error) throw new Error("A união dos anúncios não pôde ser registrada. Tente de novo em 1 minuto.");
   };
   const { publishListing, syncTwinPair } = await import("@/lib/channex-mapping.server");
-  const channel = `/channels/${link.channel_id}`;
   let publishPending = link.last_error === PUBLISH_PENDING;
   try {
-    const plans = (await refreshChannel(link.channel_id))?.attributes?.rate_plans;
+    // A conta que vale é a atual do anúncio principal (os dois vivem na mesma); a gravada no par pode ter ficado velha.
+    const { data: raw, error: rawError } = await db.from("property_listing_raw_data").select("channex_channel_id, sync_paused_at").eq("airbnb_listing_id", link.primary_listing_id).maybeSingle();
+    if (rawError) throw new Error("Não foi possível conferir a conta do Airbnb destes anúncios. Tente de novo em 1 minuto.");
+    const channelId = String(raw?.channex_channel_id ?? link.channel_id);
+    if (channelId !== link.channel_id) await mark({ channel_id: channelId, updated_at: link.updated_at });
+    const channel = `/channels/${channelId}`;
+    const plans = (await refreshChannel(channelId))?.attributes?.rate_plans;
     // Resposta sem a lista não prova que o anúncio está desligado.
     if (!Array.isArray(plans)) throw new Error("Não foi possível ler esta conta do Airbnb. Tente de novo em 1 minuto.");
     const mapped = plans.find((m: any) => String(m.settings?.listing_id) === link.twin_listing_id);
@@ -274,24 +281,28 @@ async function finishTwinLink(db: any, link: TwinLinkRow, userId: string | null,
         method: "POST",
         body: JSON.stringify({ mapping: { rate_plan_id: link.twin_rate_plan_id, settings: { listing_id: link.twin_listing_id } } }),
       });
-      await refreshChannel(link.channel_id).catch(() => null);
+      await refreshChannel(channelId).catch(() => null);
       if (!wait) return false;
       await sleep(10_000);
     }
-    if (publishPending && !(await publishListing(link.channel_id, link.twin_listing_id))) throw new Error(PUBLISH_PENDING);
-    // Confirma o calendário unido com o anúncio já publicado.
+    if (publishPending) {
+      if (!(await publishListing(channelId, link.twin_listing_id))) throw new Error(PUBLISH_PENDING);
+      // Publicado: daqui em diante só falta o calendário, e a retomada não publica de novo.
+      publishPending = false;
+      await mark({ last_error: CALENDAR_PENDING });
+    }
+    // Só o calendário unido confirmado, com o anúncio já publicado, termina a união.
     const post = await syncTwinPair(link.twin_listing_id, userId).catch(() => ({ ok: false }));
-    if (!post.ok && !publishPending) throw new Error("A conexão com o Airbnb não confirmou o calendário dos anúncios. Tente de novo em 1 minuto.");
-    await mark({ last_sync_at: new Date().toISOString(), last_error: post.ok ? null : "Reenvio do calendário pendente (nova tentativa automática)." });
+    if (!post.ok) throw new Error(CALENDAR_PENDING);
+    // O app Messages segue o anúncio ativo (não a chave da IA): o gêmeo de um anúncio ativo nasce com o chat ligado.
+    if (!raw?.sync_paused_at) {
+      const { syncMessagesApp } = await import("@/lib/channex-messages-app.server");
+      await syncMessagesApp([link.twin_channex_property_id, link.primary_channex_property_id], true).catch((e) => console.error("[twins] messages app", e));
+    }
+    await mark({ last_sync_at: new Date().toISOString(), last_error: null });
   } catch (e) {
     await mark({ last_error: publishPending ? PUBLISH_PENDING : (e instanceof Error ? e.message : String(e)).slice(0, 300) }).catch(() => undefined);
     throw e;
-  }
-  // O app Messages segue o anúncio ativo (não a chave da IA): o gêmeo de um anúncio ativo nasce com o chat ligado.
-  const { data: raw } = await db.from("property_listing_raw_data").select("sync_paused_at").eq("airbnb_listing_id", link.primary_listing_id).maybeSingle();
-  if (!raw?.sync_paused_at) {
-    const { syncMessagesApp } = await import("@/lib/channex-messages-app.server");
-    await syncMessagesApp([link.twin_channex_property_id, link.primary_channex_property_id], true).catch((e) => console.error("[twins] messages app", e));
   }
   return true;
 }

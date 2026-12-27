@@ -7,9 +7,12 @@ const h = vi.hoisted(() => ({
   plans: [] as any,
   calls: [] as string[],
   failPost: 0,
-  syncOk: true,
+  syncOk: true as any,
   publishOk: true,
   alerts: [] as any[],
+  raw: null as any,
+  rawError: null as any,
+  channels: [] as string[],
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -30,7 +33,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         then: (ok: any, no: any) =>
           Promise.resolve()
             .then(() => {
-              if (table !== "channex_twin_links") return { data: null, error: null };
+              if (table !== "channex_twin_links") return { data: h.raw, error: h.rawError };
               if (patch) return (Object.assign(h.link, patch), { data: null, error: null });
               const due = !h.link.last_sync_at && h.link.updated_at < before;
               return { data: list ? (due ? [{ ...h.link }] : []) : { ...h.link }, error: null };
@@ -47,10 +50,16 @@ vi.mock("@/lib/airbnb-lock.server", () => ({
 }));
 vi.mock("@/lib/channex-channel-cache.server", () => ({
   getChannelCached: vi.fn(),
-  refreshChannel: async () => ({ attributes: { rate_plans: h.plans } }),
+  refreshChannel: async (id: string) => (
+    h.channels.push(id),
+    { attributes: { rate_plans: h.plans } }
+  ),
 }));
 vi.mock("@/lib/channex-mapping.server", () => ({
-  syncTwinPair: async () => (h.calls.push("calendário"), { ok: h.syncOk }),
+  syncTwinPair: async () => (
+    h.calls.push("calendário"),
+    { ok: typeof h.syncOk === "function" ? h.syncOk() : h.syncOk }
+  ),
   publishListing: async () => (h.calls.push("publicar"), h.publishOk),
 }));
 vi.mock("@/lib/channex-messages-app.server", () => ({ syncMessagesApp: async () => undefined }));
@@ -92,6 +101,9 @@ beforeEach(() => {
     syncOk: true,
     publishOk: true,
     alerts: [],
+    raw: { channex_channel_id: "C" },
+    rawError: null,
+    channels: [],
     plans: [OLD],
   });
   h.link = {
@@ -155,6 +167,31 @@ describe("unir de novo um par que parou no meio", () => {
     await run(again());
     expect(h.calls).toEqual(["calendário"]);
     expect(h.link.last_sync_at).toBeTruthy();
+  });
+});
+
+describe("conta e calendário", () => {
+  it("par gravado com a conta velha: usa a atual do anúncio principal e corrige o par", async () => {
+    h.raw = { channex_channel_id: "ATUAL" };
+    await run(again());
+    expect(new Set(h.channels)).toEqual(new Set(["ATUAL"]));
+    expect(h.link).toMatchObject({ channel_id: "ATUAL", last_sync_at: expect.any(String) });
+  });
+  it("sem conseguir ler a conta atual, nada é feito", async () => {
+    h.rawError = { message: "banco fora" };
+    await expect(run(again())).rejects.toThrow("conferir a conta");
+    expect(h.calls).toEqual([]);
+    expect(h.channels).toEqual([]);
+  });
+  it("publicado sem calendário confirmado: não termina, e a rodada seguinte só confere o calendário", async () => {
+    h.syncOk = () => h.calls.filter((c) => c === "calendário").length === 1;
+    await expect(run(again())).rejects.toThrow("calendário ainda não foi confirmado");
+    expect(h.link.last_sync_at).toBeNull();
+    h.calls = [];
+    h.syncOk = true;
+    await rounds(1);
+    expect(h.calls).toEqual(["calendário"]);
+    expect(h.link).toMatchObject({ last_error: null, last_sync_at: expect.any(String) });
   });
 });
 
