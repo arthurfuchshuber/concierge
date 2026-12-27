@@ -630,15 +630,16 @@ export function escalatableRefusal(o: ChainOutcome): boolean {
 }
 
 /**
- * M7.5.92: o turno ia terminar sem texto só porque o assunto estava com a equipe? Outro assunto, urgência alta e
- * emergência seguem para uma pessoa.
+ * M7.5.92: o turno ia terminar sem texto só porque o assunto estava com a equipe? É preciso a IA ter dito que a mensagem é
+ * sobre ele. Outra necessidade (pedido formal, pergunta à equipe, dano na foto, urgência alta, emergência) segue como está.
  */
 export function heldByTeamTopic(o: ChainOutcome): boolean {
   if (o.kind !== "human_action" && o.kind !== "refused") return false;
   const s = o.situation;
   if (!s || s.emergency || s.humanAction.urgency === "high") return false;
   if (o.kind === "refused") return isTeamTopicHold(s.teamTopic, [...o.audit.structuralBlocks, ...o.audit.semanticBlocks]);
-  return o.decision.caseRelation !== "new" && o.decision.caseRelation !== "independent";
+  const d = o.decision;
+  return d.caseRelation === "related" && !d.formalChangeRequests?.length && !d.teamDecision && !diagnosisNeedsTeam(d.visualDiagnosis ?? null);
 }
 
 /** Projeção do desfecho da cadeia para a linha do banco (só o texto final da sugestão é texto livre). */

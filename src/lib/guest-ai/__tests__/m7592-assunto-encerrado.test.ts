@@ -3,7 +3,7 @@
  * modelo falso) e o que muda é só o que o banco diz em cada leitura. Vale para qualquer problema, não para um assunto.
  */
 import { describe, expect, it, vi } from "vitest";
-import { generateGuestAiTurn, type GenerationTrace, type TurnGenerateDeps } from "@/lib/guest-ai/turn/generate.server";
+import { generateGuestAiTurn, heldByTeamTopic, type GenerationTrace, type TurnGenerateDeps } from "@/lib/guest-ai/turn/generate.server";
 import type { TurnResultInput, TurnStore } from "@/lib/guest-ai/turn/store.server";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { evaluateTeamTopic, withoutClosedCases, type ClosedBy } from "@/lib/guest-ai/policy/team-topic";
@@ -149,6 +149,26 @@ describe("o que continua com a equipe", () => {
       expect(a.last).toMatchObject({ handoffNeeded: true, text: null });
       expect(a.calls).toBe(1);
     }
+  });
+
+  it("só o encaminhamento que a IA disse ser sobre o assunto é relido; na dúvida ou com outra necessidade, fica", () => {
+    const held = (over: Record<string, unknown>) =>
+      heldByTeamTopic({ kind: "human_action", decision: hold(over), situation: { emergency: false, humanAction: { needed: true, urgency: "low" } } } as never);
+    expect(held({})).toBe(true);
+    for (const over of [
+      { caseRelation: "no_open_case" },
+      { caseRelation: "ambiguous" },
+      { formalChangeRequests: ["late_checkout"] },
+      { teamDecision: { subject: "general_decision", question: "Pode?", options: [] } },
+      { visualDiagnosis: { requiresStaffIntervention: true } },
+    ])
+      expect(held(over), JSON.stringify(over)).toBe(false);
+  });
+
+  it("pedido formal junto do aviso ⇒ o encaminhamento fica, sem releitura", async () => {
+    const a = await run([hold({ intents: ["formal_change_request"], formalChangeRequests: ["late_checkout"] })], [[incident()], []], [{}, { i1: "ia" }]);
+    expect(a.last).toMatchObject({ handoffNeeded: true, text: null });
+    expect(a.calls).toBe(1);
   });
 
   it("só a ocorrência que a equipe conduzia no contexto é conferida", async () => {

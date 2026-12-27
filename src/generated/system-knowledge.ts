@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T18:53:25.621Z";
+export const GENERATED_AT = "2026-12-27T19:09:49.154Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4545,10 +4545,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:heldByTeamTopic",
     "kind": "rule",
     "title": "Regra — heldByTeamTopic",
-    "content": "M7.5.92: o turno ia terminar sem texto só porque o assunto estava com a equipe? Outro assunto, urgência alta e\nemergência seguem para uma pessoa.",
+    "content": "M7.5.92: o turno ia terminar sem texto só porque o assunto estava com a equipe? É preciso a IA ter dito que a mensagem é\nsobre ele. Outra necessidade (pedido formal, pergunta à equipe, dano na foto, urgência alta, emergência) segue como está.",
     "source_path": "src/lib/guest-ai/turn/generate.server.ts",
     "audience": [],
-    "content_hash": "954b68ee996f94b3ae19b84635a4d9a2"
+    "content_hash": "443b927b9493c6905950dc38164ca827"
   },
   {
     "doc_key": "rule:HISTORY_PAGE",
