@@ -247,14 +247,32 @@ describe("duas fichas do mesmo login na mesma conta", () => {
   beforeEach(() => void (ficha("p2").member_user_id = "prest"));
 
   it("canceladas ao mesmo tempo: o acesso sai, com um só registro e um só aviso", async () => {
-    const cancelar = (id: string) =>
+    // Pior caso, montado passo a passo: cada passagem confere vendo a outra ficha ativa, as duas gravam, e só então as duas reconferem.
+    const cancelar = (id: string, write: (save: () => Promise<{ data: Row[] | null; error: unknown }>) => Promise<{ data: Row[] | null; error: unknown }>) =>
       cancelProviderWithAccess({
         accountId: "titular",
         providerId: id,
         actorId: "operador",
-        write: (status) => (h.db as never as { from: (t: string) => any }).from("service_providers").update({ status: "canceled" }).eq("id", id).eq("status", status).select("id"),
+        write: (status) =>
+          write(async () => (h.db as never as { from: (t: string) => any }).from("service_providers").update({ status: "canceled" }).eq("id", id).eq("status", status).select("id")),
       });
-    await Promise.all([cancelar("p1"), cancelar("p2")]);
+    let segunda: Promise<void> | undefined;
+    let liberar = () => {};
+    const asDuasGravaram = new Promise<void>((ok) => (liberar = ok));
+    await cancelar("p1", async (save) => {
+      await new Promise<void>((segundaGravou) => {
+        segunda = cancelar("p2", async (saveB) => {
+          const r = await saveB();
+          segundaGravou();
+          await asDuasGravaram;
+          return r;
+        });
+      });
+      const r = await save();
+      liberar();
+      return r;
+    });
+    await segunda;
     expect([ficha().status, ficha("p2").status, member("prest").status]).toEqual(["canceled", "canceled", "revoked"]);
     expect(h.audits).toHaveLength(1);
     expect(h.notices).toHaveLength(1);
