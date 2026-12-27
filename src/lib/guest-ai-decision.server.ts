@@ -511,21 +511,30 @@ export async function openHumanDecision(
       const { data: rows } = await db.from("guest_ai_human_decisions").select("id, kind, options").eq("conversation_id", input.conversationId).eq("status", "pending").limit(1);
       return ((rows ?? []) as Array<Pick<HumanDecisionRow, "id" | "kind" | "options">>)[0] ?? null;
     };
-    const relation = (row: Pick<HumanDecisionRow, "kind" | "options">) =>
-      relateToPending({ kind: row.kind, meta: metaOf(row.options) }, { kind: cardKind, meta, related: input.relatedToPending === true });
+    const lastRow = async () => {
+      const { data: rows } = await db.from("guest_ai_human_decisions").select("id, kind, options").eq("conversation_id", input.conversationId).order("created_at", { ascending: false }).limit(1);
+      return ((rows ?? []) as Array<Pick<HumanDecisionRow, "id" | "kind" | "options">>)[0] ?? null;
+    };
+    const relation = (row: Pick<HumanDecisionRow, "kind" | "options">) => {
+      const own = metaOf(row.options);
+      // perguntar se um texto programado valia não responde ao hóspede: o pedido dele abre o cartão próprio
+      // o toque que desfaz o registro já é a equipe tratando deste horário
+      const about = own?.registers && own.subject === subject ? own.registers : null;
+      if (about?.undo) return "same";
+      if (about && !about.confirmed) return "changed";
+      return relateToPending({ kind: row.kind, meta: own }, { kind: cardKind, meta, related: input.relatedToPending === true });
+    };
     const before = await pendingRow();
     if (before) {
       // M7.5.67: o horário pedido é o que a equipe já combinou no chat e só falta registrar: não há o que decidir
       const own = metaOf(before.options);
       if (own?.registers?.confirmed && own.subject === subject && (meta.asked_time === null || meta.asked_time === own.asked_time)) return await note(null, "ja_concedido"), { opened: false, code: "already_authorized" };
-      // perguntar se um texto programado valia não responde ao hóspede: o pedido dele abre o cartão próprio
-      // o toque que desfaz o registro já é a equipe tratando deste horário
-      const about = own?.registers && own.subject === subject ? own.registers : null;
-      const rel = about?.undo ? "same" : about && !about.confirmed ? "changed" : relation(before);
+      const rel = relation(before);
       if (rel === "other") return await note(null, "decisao_ja_aberta"), { opened: false, code: "pending_other" };
-      const expired = rel === "changed" ? ((await db.rpc("guest_ai_decision_expire", { p_decision_id: before.id })).data as { result?: string } | null)?.result === "expired" : false;
-      // sem mudança, ou a equipe tocou neste instante: vale o que já está lá
-      if (!expired) return await note(null, "decisao_ja_aberta"), { opened: false, code: "pending_exists", ...card };
+      if (rel === "same") return await note(null, "decisao_ja_aberta"), { opened: false, code: "pending_exists", ...card };
+      // M7.5.90: mudou ⇒ o antigo sai e o novo abre abaixo. Se a equipe tocou neste instante, a resposta vale para o pedido
+      // antigo e o novo abre do mesmo jeito; o banco nunca deixa dois pendentes.
+      await db.rpc("guest_ai_decision_expire", { p_decision_id: before.id });
     }
 
     const facts = cardKind === "fact_confirmation" ? `${FACT_QUESTION_PREFIX}${asked!.question}` : buildDecisionQuestion({
@@ -564,8 +573,12 @@ export async function openHumanDecision(
     if (r.result === "pending_exists" || r.result === "exists") {
       await note(null, "decisao_ja_aberta");
       // corrida: outro turno abriu um cartão entre a leitura e a gravação
-      const now = r.result === "pending_exists" ? await pendingRow() : null;
-      return now && relation(now) === "other" ? { opened: false, code: "pending_other" } : { opened: false, code: r.result, ...card };
+      if (r.result === "exists") return { opened: false, code: "exists", ...card };
+      // M7.5.90: a equipe pode ter decidido esse cartão nesse meio-tempo. Só o mesmo pedido vale o que já está lá; mudado, de
+      // outro assunto ou sem achar qual era, a pergunta vai para a equipe pela conversa
+      const now = (await pendingRow()) ?? (await lastRow());
+      if (!now) return { opened: false, code: "error" };
+      return relation(now) === "same" ? { opened: false, code: "pending_exists", ...card } : { opened: false, code: "pending_other" };
     }
     return { opened: false, code: "invalid" };
   } catch {

@@ -88,6 +88,8 @@ async function open(texts: string[], declared: string[], o: Opts = {}) {
     },
     rpc: async (_fn: string, args: Record<string, unknown>) => (
       cards.push(args),
+      // o banco só recusa por cartão pendente quando ele existe
+      o.rpc === "pending_exists" && ((rows as Record<string, unknown[]>)["guest_ai_human_decisions"] = [{ id: "d0", conversation_id: "c1", kind: args["p_kind"], options: args["p_options"], status: "pending" }]),
       { data: { result: o.rpc ?? "opened", id: "d1" }, error: null }
     ),
   } as unknown as DecisionDb;
