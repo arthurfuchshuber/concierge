@@ -282,6 +282,7 @@ describe("Taxas do anúncio sobrevivem ao alinhamento do Preço Básico (inciden
     refreshChannel.mockImplementationOnce(async () => {
       const rp = state.channel.data.attributes.rate_plans[0];
       Object.assign(rp.settings.pricing_setting, { default_daily_price: 260, standard_fees: [] });
+      state.liveFees["L1"] = [];
       return state.channel.data;
     });
     expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: false, reason: "fees_not_confirmed" });
@@ -487,6 +488,14 @@ describe("Blindagem da ativação — confirmação e taxas", () => {
     const result = await syncListingBasePriceToMinRate("prop-1");
     expect(result).toMatchObject({ updated: false, reason: "readback_pending" });
     expect(alignmentSucceeded(result)).toBe(false);
+  });
+
+  it("a cópia do canal mostra o preço novo, mas o anúncio no Airbnb não: não conta como alinhado", async () => {
+    setup(1000, [260]);
+    const channel = state.channel.data;
+    refreshChannel.mockImplementationOnce(async () => ({ attributes: { rate_plans: [{ settings: { listing_id: "L1", pricing_setting: { default_daily_price: 260 } } }] } }) as any);
+    expect(channel.attributes.rate_plans[0].settings.pricing_setting.default_daily_price).toBe(1000); // o que o Airbnb segue mostrando
+    expect(await syncListingBasePriceToMinRate("prop-1")).toMatchObject({ updated: false, reason: "readback_pending" });
   });
 
   it("normaliza taxa BRL 28 para 29 mesmo quando o Preço Básico já está certo", async () => {
