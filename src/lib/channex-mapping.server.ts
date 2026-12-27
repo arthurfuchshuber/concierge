@@ -9,6 +9,7 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { applyCalendarChanges, flushAriOutbox } from "@/lib/channex-ari.server";
+import { channexFetch } from "@/lib/channex-call-log.server";
 import { getChannelCached, refreshChannel } from "@/lib/channex-channel-cache.server";
 import { isImportedWindowTail } from "@/lib/ical-window";
 import { readOrThrow } from "@/lib/db-read-retry.server";
@@ -147,7 +148,7 @@ export async function syncTwinPair(twinListingId: string, userId: string | null 
 async function call(method: string, path: string, body?: unknown): Promise<any> {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
   if (!key) throw new Error("Conexão com o Airbnb não configurada.");
-  const res = await fetch(`${CHANNEX_BASE}${path}`, {
+  const res = await channexFetch(`${CHANNEX_BASE}${path}`, {
     method,
     headers: { "user-api-key": key, Accept: "application/json", "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,

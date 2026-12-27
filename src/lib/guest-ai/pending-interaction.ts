@@ -6,9 +6,10 @@
  * (27/11 e 16/12) não resolver só aumentando a janela: a pendência é um estado com validade e expiração em código.
  *
  * Regras:
- *  - Pendência = as perguntas (frases com "?") do bloco de falas nossas (IA ou equipe) logo antes do turno atual do
- *    hóspede, cada uma com a própria validade; a idade informada é a da mais recente. Se eram pergunta de verdade ou só cortesia ("tudo bem?"), quem julga
- *    é a IA, que as recebe inteiras (M7.5.64).
+ *  - Pendência = as perguntas (frases com "?") que a própria IA fez no bloco de falas nossas logo antes do turno atual do
+ *    hóspede, cada uma com a própria validade; a idade informada é a da mais recente. Se eram pergunta de verdade ou só
+ *    cortesia ("tudo bem?"), quem julga é a IA, que as recebe inteiras (M7.5.64).
+ *  - Pergunta da EQUIPE não entra (M7.5.78): o assunto é dela, que pode tê-lo resolvido por outro meio.
  *  - Válida de 0 a `PENDING_VALIDITY_MS` entre a pergunta e a última mensagem do turno; horário ausente, inválido ou
  *    fora de ordem em QUALQUER mensagem nossa ou do hóspede desde a pergunta ⇒ sem pendência (fail-closed).
  *  - Nova solicitação ou qualquer conteúdo além de cumprimento encerra a pendência (o turno vai ao modelo como sempre);
@@ -68,7 +69,7 @@ export function pendingInteraction(entries: readonly HistoryEntry[]): PendingInt
   for (let k = i; k >= 0; k--) {
     const e = entries[k]!;
     if (e.speaker === "guest") break;
-    if (e.speaker !== "legacy_ai" && e.speaker !== "team") continue;
+    if (e.speaker !== "legacy_ai") continue;
     const qs = questionsOf(e.text ?? "");
     if (qs.length === 0) continue;
     // cada pergunta tem a própria validade: a primeira vencida, ou sem ordem no tempo, encerra a busca

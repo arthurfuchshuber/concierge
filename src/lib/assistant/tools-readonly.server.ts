@@ -32,6 +32,9 @@ import { buildMultiPropertyTools } from "./tools-multi-property.server";
 import { buildDisputeDossier } from "./dispute-dossier";
 import { COMPLEX_PROPERTY_COLUMNS } from "@/lib/guest-ai/data/projections";
 import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
+import { cleanTextFields, fetchTextCleaner } from "@/lib/guest-ai/data/credentials.server";
+import { periodFactValue, type CalendarRow, type PeriodAssessment } from "@/lib/guest-ai/calendar-occupancy";
+import { assessStayAcrossProperties } from "@/lib/stay-restrictions.server";
 import { loadSamePlace } from "@/lib/guest-ai/data/same-place.server";
 import { buildPropertyComplex } from "@/lib/guest-ai/property-complex";
 import { SAME_PLACE_READING, samePlaceFactValue } from "@/lib/guest-ai/same-place";
@@ -79,6 +82,23 @@ const schema = (props: Record<string, unknown>, required: string[]) => ({
 });
 
 // Teto de linhas que o servidor do banco pode impor sozinho; leitura cheia = ocupação não confirmada.
+// Acima disto o período é uma consulta de ocupação, não uma estadia.
+const STAY_MAX_NIGHTS = 31;
+
+// O período como uma estadia, nas mesmas palavras da IA do hóspede. Quem não é o titular não enxerga o calendário do
+// anúncio (RLS), e ausência de linha não se distingue de falta de acesso: sem o calendário, nunca sai "sim".
+function stayAsOne(p: PeriodAssessment) {
+  const semCalendario = !p.dynamicState || p.dynamicState === "ausente";
+  const { entrada: _e, saida: _s, noites: _n, noites_status: _ns, ...fato } = periodFactValue(p);
+  if (!semCalendario) return fato;
+  return {
+    ...fato,
+    ...(p.bookable === "sim" ? { reservavel_neste_anuncio: "desconhecido" } : {}),
+    regras_de_estadia_no_calendario:
+      "não vi o calendário do anúncio para essa data: o mínimo é o da regra geral, só como referência",
+  };
+}
+
 const STAYS_READ_LIMIT = 1000;
 
 const NO_ACCESS_HINT =
@@ -162,7 +182,10 @@ async function samePlaceFor(db: AnyClient, id: string, visibleIds: readonly stri
     const unit = (r: (typeof rows)[number]) => ({ id: r.id, name: publicPropertyTitle(r.name), shortDescription: r.short_description, address: r.address, city: r.city });
     const read = await loadSamePlace(db, id, buildPropertyComplex(unit(self), rows.filter((r) => r.owner_id === self.owner_id).map(unit)), { reserved: true });
     if (read.status === "unavailable") return failed;
-    return read.status === "available" ? { mesmo_local: { como_ler: `As frases ${SAME_PLACE_READING}.`, ...samePlaceFactValue(read.place) } } : {};
+    if (read.status !== "available") return {};
+    const clean = await fetchTextCleaner(db, [id, ...read.place.units.map((u) => u.id)]);
+    const place = { ...read.place, lines: cleanTextFields(read.place.lines, ["text"], clean) };
+    return { mesmo_local: { como_ler: `As frases ${SAME_PLACE_READING}.`, ...samePlaceFactValue(place) } };
   } catch {
     return failed;
   }
@@ -216,7 +239,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_dossie",
       description:
-        "Lê o Dossiê de UM imóvel. Sempre devolve o cadastro (endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso só por rótulo), a capacidade, as divergências entre fontes e a lista de seções. Em `secoes`, peça já as que a pergunta exige: campos_do_dossie (o que a equipe preencheu, inclusive campos internos, checklist de saída e emergência), anuncio (tudo o que o anúncio informa), avaliacoes, perguntas_frequentes, manuais, regras_de_reserva (mínimo de noites, antecedência em HORAS, janela, animais, reserva instantânea), precos_do_anuncio (taxas declaradas; nunca o total nem a diária de uma data), divergencias, cadastro (só para texto longo que não coube no cadastro). Seção com `secao_incompleta`: leia o resto passando `continuar_em` como veio, ou pule a um item por `itens`; se não ler, diga que está incompleta. Item com `parte` continua na parte seguinte. `lido_em_parte` = uma fonte da seção não pôde ser comprovada. `ambiguo` = há mais de um anúncio ligado ao imóvel. Estado `nao_visivel` = esta pessoa não enxerga; `nao_lido` e `desconhecido` = não deu para saber: nunca responda que não existe. `trecho_protegido` = havia uma senha ou código no texto. `mesmo_local` = o que as outras unidades do mesmo endereço declaram. Data livre é do calendário, não daqui. NÃO devolve senhas nem códigos (para isso, `consultar_credenciais_imovel`). Use `listar_imoveis` antes para achar o id.",
+        "Lê o Dossiê de UM imóvel. Sempre devolve o cadastro (endereço, horários de check-in/out, instruções, regras da casa, estacionamento, acesso só por rótulo), a capacidade, as divergências entre fontes e a lista de seções. Em `secoes`, peça já as que a pergunta exige: campos_do_dossie (o que a equipe preencheu, inclusive campos internos, checklist de saída e emergência), anuncio (tudo o que o anúncio informa), avaliacoes, perguntas_frequentes, manuais, regras_de_reserva (mínimo de noites GERAL do anúncio, o de uma data vem em `estadiaInteira` de `consultar_portfolico_comparativo`; antecedência em HORAS, janela, animais, reserva instantânea), precos_do_anuncio (taxas declaradas; nunca o total nem a diária de uma data), divergencias, cadastro (só para texto longo que não coube no cadastro). Seção com `secao_incompleta`: leia o resto passando `continuar_em` como veio, ou pule a um item por `itens`; se não ler, diga que está incompleta. Item com `parte` continua na parte seguinte. `lido_em_parte` = uma fonte da seção não pôde ser comprovada. `ambiguo` = há mais de um anúncio ligado ao imóvel. Estado `nao_visivel` = esta pessoa não enxerga; `nao_lido` e `desconhecido` = não deu para saber: nunca responda que não existe. `trecho_protegido` = havia uma senha ou código no texto. `mesmo_local` = o que as outras unidades do mesmo endereço declaram. Data livre é do calendário, não daqui. NÃO devolve senhas nem códigos (para isso, `consultar_credenciais_imovel`). Use `listar_imoveis` antes para achar o id.",
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
@@ -260,7 +283,8 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             ? { erro: "Não consegui ler o cadastro agora." }
             : notVisible;
         const sections = DOSSIER_SECTIONS.filter((x): x is DossierSection => asked.has(x));
-        const out = renderAssistantDossier(read.data, sections, list(args.itens), from);
+        const clean = await fetchTextCleaner(db, [id]);
+        const out = renderAssistantDossier(read.data, sections, list(args.itens), from, clean);
         // a continuação de uma seção já teve o mesmo local na primeira resposta
         const dossie = from ? out : { ...out, ...(await samePlaceFor(db, id, ctx.propertyIds)) };
         if (!asked.has("avaliacoes")) return dossie;
@@ -366,7 +390,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "panorama_geral_operacao",
       description:
-        "Saúde da operação INTEIRA (todos os imóveis que a pessoa enxerga) num período: check-ins, check-outs, limpezas aguardando/em andamento/concluídas, ocupação global, pendências abertas (manutenção e alta prioridade), alertas e os 3 imóveis com mais manutenção aberta. Só leitura. Use para perguntas de visão geral ('como está o dia', 'o que preciso olhar'). Com `detalhar` = true vem também QUAIS são: os números de cada imóvel, as saídas atrasadas, as limpezas sem prestador e a situação de cada limpeza do período, numa consulta só. `null` em qualquer número ou em `detalhes` = não deu para ler (veja `lacunas`), nunca 'não há nenhum'.",
+        "Saúde da operação INTEIRA (todos os imóveis que a pessoa enxerga) num período: check-ins, check-outs, limpezas aguardando/em andamento/concluídas/não realizadas, ocupação global, pendências abertas (manutenção e alta prioridade), alertas e os 3 imóveis com mais manutenção aberta. Só leitura. Use para perguntas de visão geral ('como está o dia', 'o que preciso olhar'). Com `detalhar` = true vem também QUAIS são: os números de cada imóvel, as saídas atrasadas, as limpezas sem prestador e a situação de cada limpeza do período, numa consulta só. `null` em qualquer número ou em `detalhes` = não deu para ler (veja `lacunas`), nunca 'não há nenhum'.",
       parameters: schema(
         {
           periodo: { type: "string", enum: PERIODOS, description: "hoje, amanha, 7dias ou mes." },
@@ -407,7 +431,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_portfolico_comparativo",
       description:
-        "Lista COMPARATIVA dos imóveis que a pessoa enxerga, com filtros opcionais: cidade, bairro (procurado no texto do endereço), endereço/nome, capacidade mínima de hóspedes, comodidades (ex.: piscina, ar, garagem) e ids. Devolve capacidade, quartos, banheiros, situação de ocupação no período (padrão: próximos 7 dias; ou as datas em `de` e `ate`), noites bloqueadas e noites livres, e se divide edifício/complexo com outro imóvel. Só leitura.",
+        "Lista COMPARATIVA dos imóveis que a pessoa enxerga, com filtros opcionais: cidade, bairro (procurado no texto do endereço), endereço/nome, capacidade mínima de hóspedes, comodidades (ex.: piscina, ar, garagem) e ids. Devolve capacidade, quartos, banheiros, situação de ocupação no período (padrão: próximos 7 dias; ou as datas em `de` e `ate`), noites bloqueadas e noites livres, e se divide edifício/complexo com outro imóvel. Com `de` e `ate`, a partir de hoje e até 31 noites, vem também `estadiaInteira`: o período como UMA estadia, com o mínimo de noites daquela chegada, as datas fechadas do anúncio e se dá para reservar; `desconhecido` = não confirme. Só leitura.",
       parameters: schema(
         {
           cidade: { type: ["string", "null"] },
@@ -488,10 +512,11 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           status: string;
         }> = [];
         const lacunas: string[] = [];
+        const lacunasDaEstadia: string[] = [];
         if (alvo.length) {
           const r = await db
             .from("property_reservations")
-            .select("property_id, checkin_date, checkout_date, status")
+            .select("property_id, checkin_date, checkout_date, status, source")
             .in("property_id", alvo)
             .in("status", ["confirmed", "completed", BLOCKED_STATUS])
             .lte("checkin_date", ate)
@@ -526,6 +551,20 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             if (c.synced_at && c.synced_at > (atualizadoEm.get(c.property_id) ?? ""))
               atualizadoEm.set(c.property_id, c.synced_at);
         }
+        // 8.16: o mínimo de noites e as datas fechadas são da DATA, não a regra geral do anúncio; mesma avaliação da IA
+        // do hóspede. Só para datas escolhidas, que podem ser uma estadia.
+        const noites = daysBetweenIso(de, ate) + 1;
+        let estadias: Map<string, PeriodAssessment> | null = null;
+        if (datas && alvo.length && !lacunas.length && de >= hoje && noites <= STAY_MAX_NIGHTS) {
+          estadias = await assessStayAcrossProperties(db, {
+            propertyIds: alvo,
+            period: { checkin: de, checkout: nextDayIso(ate), nights: noites },
+            rows: stays as CalendarRow[],
+            today: hoje,
+            now: new Date(),
+          }).catch(() => null);
+          if (!estadias) lacunasDaEstadia.push("não consegui ler as regras de estadia dos anúncios: não afirme o mínimo de noites");
+        }
         const occ = occupancyByProperty(stays, alvo, de, ate);
         const livres = freeNightsByProperty(stays, alvo, de, ate);
         const porEndereco = new Map<string, number>();
@@ -554,14 +593,15 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             ...(atualizadoEm.has(p.id)
               ? { calendarioAtualizadoEm: atualizadoEm.get(p.id) }
               : {}),
+            ...(estadias?.has(p.id) ? { estadiaInteira: stayAsOne(estadias.get(p.id)!) } : {}),
           })),
           premissas: [
             "`ate` é a última noite do período",
-            "noite livre = sem reserva e sem bloqueio no calendário do ConciergeIA; não confirma preço nem mínimo de noites",
+            "noite livre = sem reserva e sem bloqueio no calendário do ConciergeIA; não confirma preço; mínimo de noites só em `estadiaInteira`",
             "a taxa de ocupação conta só reservas; bloqueio vem separado",
             "calendarioAtualizadoEm = última leitura do calendário do anúncio (UTC); sem o campo, a data não é conhecida",
           ],
-          lacunas,
+          lacunas: [...lacunas, ...lacunasDaEstadia],
           orientacao: filtrados.length ? undefined : NO_ACCESS_HINT,
         };
       },
@@ -732,7 +772,9 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         const lidos = limitedRows(recs.data as DamageRecordRow[], DAMAGE_READ_LIMIT);
         if (lidos.invalida)
           return toolError("falha_leitura", "Não consegui ler os registros de dano agora.");
-        const { rows, cortado: truncado } = lidos;
+        const { cortado: truncado } = lidos;
+        const clean = await fetchTextCleaner(db, lidos.rows.map((r) => r.property_id));
+        const rows = cleanTextFields(lidos.rows, ["body"], clean);
         const lacunas: string[] = [];
         const names = new Map<string, string>(
           ((props.data ?? []) as Array<{ id: string; name: string | null }>).map((p) => [
@@ -743,6 +785,10 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         if (props.error) lacunas.push("não consegui ler os nomes dos imóveis");
         const ligacoes = await loadDamageLinks(db, rows);
         lacunas.push(...ligacoes.lacunas);
+        if (ligacoes.links.tasks) {
+          const conferidas = cleanTextFields([...ligacoes.links.tasks.values()], ["title", "description", "resolution_note"], clean);
+          ligacoes.links.tasks = new Map(conferidas.map((t) => [t.id, t]));
+        }
         const todas = buildDamageOccurrences(rows, names, ligacoes.links);
         const ocorrencias =
           args.somente_em_aberto === true
@@ -838,13 +884,18 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         const lidos = limitedRows(res.data as PaidRow[], PAID_READ_LIMIT);
         if (lidos.invalida) return toolError("falha_leitura", "Não consegui ler os valores pagos agora.");
         if (lidos.cortado) lacunas.push(TRUNCATION_NOTE);
-        const itens = paidItems(lidos.rows, new Map(liberados.map((p) => [p.id, p.name ?? "(sem nome)"])));
+        const pagos = cleanTextFields(
+          lidos.rows,
+          ["title", "description", "resolution_note"],
+          await fetchTextCleaner(db, lidos.rows.flatMap((r) => (r.property_id ? [r.property_id] : []))),
+        );
+        const itens = paidItems(pagos, new Map(liberados.map((p) => [p.id, p.name ?? "(sem nome)"])));
         const aviso =
           "Valor TOTAL gravado na pendência: pode juntar mais de um item ou mão de obra. É o que já foi pago, na data indicada; não é preço atual nem valor a cobrar.";
         const escolhidos = Array.isArray(args.faixa_de) ? args.faixa_de.map(String).filter(Boolean) : [];
         if (escolhidos.length)
           return {
-            ...paidRange(lidos.rows, escolhidos),
+            ...paidRange(pagos, escolhidos),
             registros: itens.filter((i) => escolhidos.includes(i.id)).slice(0, PAID_LIST_MAX),
             lacunas,
             aviso,
@@ -863,7 +914,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_complexo_endereco",
       description:
-        "Dado um endereço, nome de condomínio/complexo ou de imóvel, agrupa as unidades físicas do mesmo lugar (entre as que a pessoa enxerga), aponta áreas comuns declaradas (piscina, garagem, portão, elevador…) e traz as características individuais de cada studio/apartamento. Só leitura; áreas comuns vêm do cadastro e do anúncio.",
+        "Dado um endereço, nome de condomínio/complexo ou de imóvel, agrupa as unidades físicas do mesmo lugar (entre as que a pessoa enxerga), traz o que as unidades declaram ter (piscina, garagem, portão, elevador…), se a área externa é compartilhada ou privativa e as características individuais de cada studio/apartamento. Só leitura; vem do cadastro e do anúncio.",
       parameters: schema(
         { consulta: { type: "string", description: "Endereço, nome do condomínio ou do imóvel." } },
         ["consulta"],
@@ -969,7 +1020,8 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         );
         if (recsLidos.invalida)
           return toolError("falha_leitura", "Não consegui ler os registros da estadia agora.");
-        const rows = recsLidos.rows;
+        const clean = await fetchTextCleaner(db, [res.property_id]);
+        const rows = cleanTextFields(recsLidos.rows, ["body"], clean);
         // M7.5.9 (T3): cada conjunto tem o seu corte; o dossiê diz QUAL parte está incompleta.
         const tksLidos = limitedRows(tks.data as unknown[], 50);
         const expsLidos = limitedRows(exps.data as unknown[], 100);
@@ -997,14 +1049,16 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             ...r,
             url: r.storage_path ? (urlByPath.get(r.storage_path) ?? null) : null,
           })),
-          tasks: tksLidos.rows as never,
-          expenses: (
+          tasks: cleanTextFields(tksLidos.rows as Array<{ title: string }>, ["title"], clean) as never,
+          expenses: cleanTextFields(
             expsLidos.rows as Array<{
               description: string;
               amount: number | string;
               due_date: string;
               direction: string;
-            }>
+            }>,
+            ["description"],
+            clean,
           ).map((e) => ({ ...e, amount: Number(e.amount) })),
           motivo: String(args.motivo ?? "").trim() || "[PREENCHER]",
           valorReivindicado:
@@ -1038,7 +1092,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           ...(falhas.length || cortados.length ? { completo: false } : {}),
           ...(cortados.length ? { truncado: true, cortes } : {}),
           orientacao:
-            "Apresente as lacunas antes do rascunho. O envio é feito pela pessoa na Central de Resolução do Airbnb.",
+            "Apresente as lacunas antes do rascunho. As despesas são do imóvel no período e as pendências são da reserva: não estão no rascunho porque podem ser de outro assunto. Pergunte quais são deste caso e só inclua no texto as que a pessoa confirmar. O envio é feito pela pessoa na Central de Resolução do Airbnb.",
         };
       },
     },

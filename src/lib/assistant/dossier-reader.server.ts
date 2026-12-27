@@ -5,6 +5,7 @@
 // como existente. (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente.)
 import { ARRIVAL_PROCEDURE_ROW, arrivalProcedurePairProblem } from "@/lib/arrival-procedure";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
+import type { TextCleaner } from "@/lib/guest-ai/data/credentials.server";
 import { plainGuideTags } from "@/lib/guide-tags";
 import { buildPlaybook } from "@/lib/playbook-build";
 import type { BuildPlaybookFn, DossierRowLike } from "@/lib/guest-ai/data/dossier-projection";
@@ -204,13 +205,20 @@ const AUDIENCE_PT = { P: "publico", G: "hospede_com_reserva", I: "interno" } as 
  * Texto livre pode ter senha digitada fora do campo próprio: passa pelo mesmo detector que protege o prompt da IA de
  * hóspedes, com o rótulo como contexto ("Senha do Wi-Fi?" → "Praia2024"). Sai mascarado e sinalizado, nunca em silêncio.
  */
-function guard(item: Item, note: string | null): Item {
+function guard(raw: Item, rawNote: string | null, clean: TextCleaner | null): Item {
+  const c = (t: string) => (clean ? clean(t) : t);
+  const item = { ...raw, rotulo: c(raw.rotulo), valor: raw.valor && c(raw.valor) };
+  const note = rawNote && c(rawNote);
   if (ARRIVAL_PROCEDURE_ROW.test(item.id) && arrivalProcedurePairProblem(item.valor, note) !== null)
     return { ...item, valor: null, retido_por_seguranca: true };
   const label = SECRET_SCRUBBER.scan(item.rotulo);
   const value = item.valor ? SECRET_SCRUBBER.scan(item.valor, { previous: item.rotulo }) : null;
   const extra = note ? SECRET_SCRUBBER.scan(note, { previous: item.valor ?? item.rotulo }) : null;
-  const masked = [label, value, extra].some((x) => x && x.status !== "safe");
+  const masked =
+    [label, value, extra].some((x) => x && x.status !== "safe") ||
+    item.rotulo !== raw.rotulo ||
+    item.valor !== raw.valor ||
+    note !== rawNote;
   return {
     ...item,
     rotulo: label.text,
@@ -219,7 +227,7 @@ function guard(item: Item, note: string | null): Item {
     ...(masked ? { trecho_protegido: true } : {}),
   };
 }
-const entryItem = (e: DossierEntry): Item =>
+const entryItem = (e: DossierEntry, clean: TextCleaner | null): Item =>
   guard(
     {
       id: e.id,
@@ -232,8 +240,9 @@ const entryItem = (e: DossierEntry): Item =>
       ...(e.observedAt ? { data: e.observedAt } : {}),
     },
     e.note,
+    clean,
   );
-const internalItem = (r: DossierRowLike): Item =>
+const internalItem = (r: DossierRowLike, clean: TextCleaner | null): Item =>
   guard(
     {
       id: r.id,
@@ -243,6 +252,7 @@ const internalItem = (r: DossierRowLike): Item =>
       fonte: "playbook",
     },
     r.note.trim() || null,
+    clean,
   );
 
 /**
@@ -362,16 +372,22 @@ export function renderAssistantDossier(
   asked: readonly DossierSection[],
   itemIds: readonly string[] | null,
   from: { section: DossierSection; start: number } | null = null,
+  /** Conferência com o cadastro do imóvel (M7.5.61). */
+  clean: TextCleaner | null = null,
 ): Row {
   const sections = from ? [from.section] : asked;
   const { dossier: d, sources } = a;
   const wanted = itemIds?.length ? new Set(itemIds) : null;
-  const of = (f: (e: DossierEntry) => boolean) => d.entries.filter(f).map(entryItem);
+  const of = (f: (e: DossierEntry) => boolean) =>
+    d.entries.filter(f).map((e) => entryItem(e, clean));
   const isListing = (e: DossierEntry) =>
     e.source === "listing_channex" || e.source === "listing_public_page";
   const isReview = (e: DossierEntry) => e.kind === "guest_review" || e.kind === "host_reply";
   const items: Partial<Record<DossierSection, Item[]>> = {
-    campos_do_dossie: [...of((e) => e.source === "playbook"), ...a.internal.map(internalItem)],
+    campos_do_dossie: [
+      ...of((e) => e.source === "playbook"),
+      ...a.internal.map((r) => internalItem(r, clean)),
+    ],
     anuncio: of((e) => isListing(e) && !isReview(e)),
     avaliacoes: of(isReview),
     perguntas_frequentes: of((e) => e.source === "property_faqs"),
@@ -384,18 +400,21 @@ export function renderAssistantDossier(
           imagens: m.imageRefs.length,
         },
         null,
+        clean,
       ),
     ),
     divergencias: d.conflicts.map((c, i) => ({
       id: `divergencia:${i + 1}`,
       rotulo: `Divergência ${i + 1}`,
-      valor: c,
+      valor: clean ? clean(c) : c,
     })),
     cadastro: Object.entries(a.cadastro)
       .filter(([, v]) => v !== null)
-      .map(([k, v]) =>
-        guard({ id: k, rotulo: k, valor: typeof v === "string" ? v : JSON.stringify(v) }, null),
-      ),
+      .map(([k, v]) => {
+        const valor = typeof v === "string" ? v : JSON.stringify(v);
+        // campo próprio só com número (apartamento, vagas) já diz o que o número é
+        return guard({ id: k, rotulo: k, valor }, null, /\p{L}/u.test(valor) ? clean : null);
+      }),
   };
   const listOf = (s: DossierSection) => items[s] ?? [];
   /** Fontes que alimentam os campos do Dossiê e não puderam ser comprovadas nesta leitura. */

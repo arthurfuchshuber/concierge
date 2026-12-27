@@ -232,7 +232,8 @@ describe("alterações simultâneas", () => {
     h.request.mockImplementation(() => {
       throw new Error("conexão caiu durante o envio");
     });
-    await expect(run(pushOrRestore(cleaning))).rejects.toThrow("conexão caiu durante o envio");
+    const r = await run(pushOrRestore(cleaning));
+    expect(r).toMatchObject({ ok: false, errors: [expect.stringContaining("não consegui confirmar o envio")] });
     expect(h.locks.size).toBe(0);
   });
   it("duas unidades incluídas na mesma conta ao mesmo tempo: nenhuma some da lista", async () => {

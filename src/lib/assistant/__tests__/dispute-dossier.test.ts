@@ -30,4 +30,21 @@ describe("dossiê de disputa", () => {
     expect(d.lacunas).toEqual([]);
     expect(d.rascunhoCentralDeResolucao).toContain("R$ 300,00");
   });
+  it("M7.5.79: despesa e pendência não provadas como do caso ficam só nas evidências", () => {
+    const d = buildDisputeDossier({
+      ...base,
+      records: [rec("checkin"), rec("checkout")],
+      tasks: [{ id: "t1", title: "Trocar lâmpada da varanda", status: "pending", category: "maintenance", due_date: null }],
+      expenses: [{ description: "conta de luz", amount: 187.5, due_date: "2026-12-02", direction: "payable" }],
+      valorReivindicado: 300,
+    });
+    const texto = d.rascunhoCentralDeResolucao;
+    expect(texto).not.toContain("lâmpada");
+    expect(texto).not.toContain("187,50");
+    expect(texto).not.toMatch(/despesa|pendência/i);
+    expect(texto).toContain("Evidências a anexar:");
+    expect(texto).toContain("Valor solicitado: R$ 300,00.");
+    expect(d.evidencias.pendencias).toHaveLength(1);
+    expect(d.evidencias.totalDespesas).toBe(187.5);
+  });
 });

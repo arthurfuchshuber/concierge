@@ -3,6 +3,7 @@
 // encerram conversa; não devolvem o texto das mensagens, telefone, e-mail nem segredo.
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
+import { fetchTextCleaner } from "@/lib/guest-ai/data/credentials.server";
 import type { AgentTool } from "@/lib/llm/gateway.server";
 import { ALL_FEATURES, PLAN_KEY } from "@/lib/billing/plan";
 import { listPage } from "./pending-portfolio";
@@ -137,7 +138,7 @@ export function buildMultiPropertyTools(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "listar_conversas_aguardando",
       description:
-        "Conversas de hóspedes que estão com a EQUIPE, em todos os imóveis de uma vez: as que esperam alguém assumir e as que já têm uma pessoa atendendo, com imóvel, hóspede, motivo, urgência e desde quando. Primeiro as que esperam, da mais antiga para a mais nova. Só leitura: não assume, não responde e não encerra; o texto das mensagens não vem. `desde: null` = o momento não foi registrado. O mesmo hóspede pode ter mais de uma conversa, então conte conversas, não hóspedes.",
+        "Conversas de hóspedes que estão com a EQUIPE, em todos os imóveis de uma vez: as que esperam alguém assumir e as que já têm uma pessoa atendendo, com imóvel, hóspede, motivo, urgência e desde quando. Primeiro as que esperam, da mais antiga para a mais nova. Só leitura: não assume, não responde e não encerra; o texto das mensagens não vem. `em_atendimento` = alguém da equipe já conduz: informe, não cobre. A situação é a do registro e não mostra o que foi resolvido fora do chat. `desde: null` = o momento não foi registrado. O mesmo hóspede pode ter mais de uma conversa, então conte conversas, não hóspedes.",
       parameters: schema(
         {
           imovel_ids: {
@@ -236,9 +237,15 @@ export function buildMultiPropertyTools(ctx: AssistantToolContext): AgentTool[] 
           typeof args.a_partir_de === "number" && args.a_partir_de > 0
             ? Math.floor(args.a_partir_de)
             : 0;
+        const clean = await fetchTextCleaner(
+          db,
+          rows.map((r) => r.property_id),
+        );
         const itens = rows.map((r) => {
           const nome = safeText(r.guest_name);
-          const motivo = safeText(r.handoff_reason);
+          const conferido = r.handoff_reason && clean ? clean(r.handoff_reason) : r.handoff_reason;
+          const motivo = safeText(conferido);
+          if (conferido !== r.handoff_reason) motivo.protegido = true;
           return {
             conversaId: r.id,
             propertyId: r.property_id,
