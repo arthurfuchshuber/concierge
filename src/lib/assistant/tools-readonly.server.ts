@@ -32,6 +32,7 @@ import { buildMultiPropertyTools } from "./tools-multi-property.server";
 import { buildDisputeDossier } from "./dispute-dossier";
 import { COMPLEX_PROPERTY_COLUMNS } from "@/lib/guest-ai/data/projections";
 import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
+import { cleanTextFields, fetchTextCleaner } from "@/lib/guest-ai/data/credentials.server";
 import { periodFactValue, type CalendarRow, type PeriodAssessment } from "@/lib/guest-ai/calendar-occupancy";
 import { assessStayAcrossProperties } from "@/lib/stay-restrictions.server";
 import { loadSamePlace } from "@/lib/guest-ai/data/same-place.server";
@@ -181,7 +182,10 @@ async function samePlaceFor(db: AnyClient, id: string, visibleIds: readonly stri
     const unit = (r: (typeof rows)[number]) => ({ id: r.id, name: publicPropertyTitle(r.name), shortDescription: r.short_description, address: r.address, city: r.city });
     const read = await loadSamePlace(db, id, buildPropertyComplex(unit(self), rows.filter((r) => r.owner_id === self.owner_id).map(unit)), { reserved: true });
     if (read.status === "unavailable") return failed;
-    return read.status === "available" ? { mesmo_local: { como_ler: `As frases ${SAME_PLACE_READING}.`, ...samePlaceFactValue(read.place) } } : {};
+    if (read.status !== "available") return {};
+    const clean = await fetchTextCleaner(db, [id, ...read.place.units.map((u) => u.id)]);
+    const place = { ...read.place, lines: cleanTextFields(read.place.lines, ["text"], clean) };
+    return { mesmo_local: { como_ler: `As frases ${SAME_PLACE_READING}.`, ...samePlaceFactValue(place) } };
   } catch {
     return failed;
   }
@@ -279,7 +283,8 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             ? { erro: "Não consegui ler o cadastro agora." }
             : notVisible;
         const sections = DOSSIER_SECTIONS.filter((x): x is DossierSection => asked.has(x));
-        const out = renderAssistantDossier(read.data, sections, list(args.itens), from);
+        const clean = await fetchTextCleaner(db, [id]);
+        const out = renderAssistantDossier(read.data, sections, list(args.itens), from, clean);
         // a continuação de uma seção já teve o mesmo local na primeira resposta
         const dossie = from ? out : { ...out, ...(await samePlaceFor(db, id, ctx.propertyIds)) };
         if (!asked.has("avaliacoes")) return dossie;
@@ -767,7 +772,9 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         const lidos = limitedRows(recs.data as DamageRecordRow[], DAMAGE_READ_LIMIT);
         if (lidos.invalida)
           return toolError("falha_leitura", "Não consegui ler os registros de dano agora.");
-        const { rows, cortado: truncado } = lidos;
+        const { cortado: truncado } = lidos;
+        const clean = await fetchTextCleaner(db, lidos.rows.map((r) => r.property_id));
+        const rows = cleanTextFields(lidos.rows, ["body"], clean);
         const lacunas: string[] = [];
         const names = new Map<string, string>(
           ((props.data ?? []) as Array<{ id: string; name: string | null }>).map((p) => [
@@ -778,6 +785,10 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         if (props.error) lacunas.push("não consegui ler os nomes dos imóveis");
         const ligacoes = await loadDamageLinks(db, rows);
         lacunas.push(...ligacoes.lacunas);
+        if (ligacoes.links.tasks) {
+          const conferidas = cleanTextFields([...ligacoes.links.tasks.values()], ["title", "description", "resolution_note"], clean);
+          ligacoes.links.tasks = new Map(conferidas.map((t) => [t.id, t]));
+        }
         const todas = buildDamageOccurrences(rows, names, ligacoes.links);
         const ocorrencias =
           args.somente_em_aberto === true
@@ -873,13 +884,18 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         const lidos = limitedRows(res.data as PaidRow[], PAID_READ_LIMIT);
         if (lidos.invalida) return toolError("falha_leitura", "Não consegui ler os valores pagos agora.");
         if (lidos.cortado) lacunas.push(TRUNCATION_NOTE);
-        const itens = paidItems(lidos.rows, new Map(liberados.map((p) => [p.id, p.name ?? "(sem nome)"])));
+        const pagos = cleanTextFields(
+          lidos.rows,
+          ["title", "description", "resolution_note"],
+          await fetchTextCleaner(db, lidos.rows.flatMap((r) => (r.property_id ? [r.property_id] : []))),
+        );
+        const itens = paidItems(pagos, new Map(liberados.map((p) => [p.id, p.name ?? "(sem nome)"])));
         const aviso =
           "Valor TOTAL gravado na pendência: pode juntar mais de um item ou mão de obra. É o que já foi pago, na data indicada; não é preço atual nem valor a cobrar.";
         const escolhidos = Array.isArray(args.faixa_de) ? args.faixa_de.map(String).filter(Boolean) : [];
         if (escolhidos.length)
           return {
-            ...paidRange(lidos.rows, escolhidos),
+            ...paidRange(pagos, escolhidos),
             registros: itens.filter((i) => escolhidos.includes(i.id)).slice(0, PAID_LIST_MAX),
             lacunas,
             aviso,
@@ -1004,7 +1020,8 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
         );
         if (recsLidos.invalida)
           return toolError("falha_leitura", "Não consegui ler os registros da estadia agora.");
-        const rows = recsLidos.rows;
+        const clean = await fetchTextCleaner(db, [res.property_id]);
+        const rows = cleanTextFields(recsLidos.rows, ["body"], clean);
         // M7.5.9 (T3): cada conjunto tem o seu corte; o dossiê diz QUAL parte está incompleta.
         const tksLidos = limitedRows(tks.data as unknown[], 50);
         const expsLidos = limitedRows(exps.data as unknown[], 100);
@@ -1032,14 +1049,16 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             ...r,
             url: r.storage_path ? (urlByPath.get(r.storage_path) ?? null) : null,
           })),
-          tasks: tksLidos.rows as never,
-          expenses: (
+          tasks: cleanTextFields(tksLidos.rows as Array<{ title: string }>, ["title"], clean) as never,
+          expenses: cleanTextFields(
             expsLidos.rows as Array<{
               description: string;
               amount: number | string;
               due_date: string;
               direction: string;
-            }>
+            }>,
+            ["description"],
+            clean,
           ).map((e) => ({ ...e, amount: Number(e.amount) })),
           motivo: String(args.motivo ?? "").trim() || "[PREENCHER]",
           valorReivindicado:

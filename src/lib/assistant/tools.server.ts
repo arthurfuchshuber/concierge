@@ -19,6 +19,8 @@ import type { AgentTool } from "@/lib/llm/gateway.server";
 import { scorePropertyMatch } from "@/lib/fuzzy-match";
 import type { AssistantAction, PendingAction } from "@/lib/assistant-types";
 import { buildReadOnlyAssistantTools } from "./tools-readonly.server";
+import { cleanTextFields, fetchTextCleaner } from "@/lib/guest-ai/data/credentials.server";
+import { withoutMaskedText } from "./masked-text";
 import { withPiiRedaction } from "./pii-redaction";
 import {
   fromDbError,
@@ -510,6 +512,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           rows.map((r) => pendingItem(r, names, today)),
           inicio,
         );
+        const clean = await fetchTextCleaner(db, pagina.items.flatMap((i) => (i.property_id ? [i.property_id] : [])));
         const contagem = pendingByProperty(rows, names, today);
         return {
           hoje: today,
@@ -518,7 +521,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           ...(contagem.length > PENDING_PROPERTIES_MAX
             ? { imoveisForaDaContagem: contagem.length - PENDING_PROPERTIES_MAX }
             : {}),
-          itens: pagina.items,
+          itens: cleanTextFields(pagina.items, ["title"], clean),
           ...(pagina.next !== null ? { proximoInicio: pagina.next } : {}),
           ...(lidos.cortado ? { truncado: true, aviso: PARTIAL_READ_NOTE } : {}),
           ...(props.error ? { lacunas: ["não consegui ler os nomes dos imóveis"] } : {}),
@@ -1742,5 +1745,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     ...buildWebPriceTools(ctx),
   ];
   // Fase 48: consultas que listam imóveis/proprietários e reservas devolvem dados pessoais mascarados ao modelo.
-  return tools.map((t) => (PII_REDACTED_TOOLS.has(t.name) ? withPiiRedaction(t) : t));
+  return tools
+    .map((t) => (PII_REDACTED_TOOLS.has(t.name) ? withPiiRedaction(t) : t))
+    .map((t) => (t.name.startsWith("preparar_") ? withoutMaskedText(t) : t));
 }
