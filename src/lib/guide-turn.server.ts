@@ -101,7 +101,10 @@ export async function completeGuideTurn(
   turn: GuideTurn,
 ): Promise<GuideTurnResult> {
   const { ai, conversationId } = turn;
-  const checkBarrier = guideSendBarrier(supabaseAdmin, turn);
+  const checkBarrier = guideSendBarrier(supabaseAdmin, {
+    ...turn,
+    aiRepliesSeen: ai?.aiRepliesSeen,
+  });
   const barrier = await checkBarrier();
   if (barrier === "human") {
     console.log("[guide-chat] resposta da IA descartada: humano na conversa", conversationId);

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T21:34:34.097Z";
+export const GENERATED_AT = "2026-12-27T21:47:19.740Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1242,10 +1242,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:BarrierMessageRow",
     "kind": "rule",
     "title": "Regra — BarrierMessageRow",
-    "content": "BARREIRA PRÉ-ENVIO (\"disjuntor anti-atropelamento\") — 14/11/2026, caso Jayr (Apê a 2 km do Centro).\n\nA geração leva de 4 a 10 s. Nesse intervalo o mundo muda: o anfitrião pode responder no Airbnb, a equipe pode\nassumir a conversa no painel, o hóspede pode mandar outra mensagem, outro turno pode já ter respondido. A\nchecagem antiga só olhava mensagem NOVA DO HÓSPEDE; a IA falou por cima do atendente humano.\n\nFunção PURA (sem banco, rede nem relógio): o canal lê o estado e pergunta aqui se ainda pode falar.\nRegras:\n - qualquer mensagem do HÓSPEDE mais nova que o gatilho ⇒ aborta (a mais nova responde o bloco);\n - qualquer mensagem HUMANA (anfitrião/equipe) mais nova ⇒ aborta (a fala humana prevalece);\n - qualquer mensagem da IA mais nova (outro turno já respondeu) ⇒ aborta (sem resposta duplicada);\n - posse humana = pausa vigente OU conversa assumida por uma PESSOA (`assigned` com responsável). O `assigned` SEM\n responsável é o resíduo da fala do anfitrião no Airbnb: vencida a pausa, a IA retoma o controle (16/11/2026,\n titular), e cada fala humana nova renova a pausa;\n - mensagem de SISTEMA/programada (boas-vindas, lembretes) NÃO bloqueia: não indica que alguém esteja atendendo\n a pergunta do hóspede, e calar a IA por causa dela deixaria a pergunta sem resposta;\n - nota interna da equipe nunca conta como fala ao hóspede;\n - leitura do estado falhou (`rowsAfter`/`conversation` nulos) ⇒ aborta com `unknown_state`: na dúvida sobre\n haver um humano na conversa, a IA NÃO fala e o canal encaminha à equipe.",
+    "content": "BARREIRA PRÉ-ENVIO (\"disjuntor anti-atropelamento\") — 14/11/2026, caso Jayr (Apê a 2 km do Centro).\n\nA geração leva de 4 a 10 s. Nesse intervalo o mundo muda: o anfitrião pode responder no Airbnb, a equipe pode\nassumir a conversa no painel, o hóspede pode mandar outra mensagem, outro turno pode já ter respondido. A\nchecagem antiga só olhava mensagem NOVA DO HÓSPEDE; a IA falou por cima do atendente humano.\n\nFunção PURA (sem banco, rede nem relógio): o canal lê o estado e pergunta aqui se ainda pode falar.\nRegras:\n - qualquer mensagem do HÓSPEDE mais nova que o gatilho ⇒ aborta (a mais nova responde o bloco);\n - qualquer mensagem HUMANA (anfitrião/equipe) mais nova ⇒ aborta (a fala humana prevalece);\n - qualquer mensagem da IA mais nova (outro turno já respondeu) ⇒ aborta (sem resposta duplicada), salvo a que\n comprovadamente responde a uma mensagem anterior (M7.5.99, respostas cruzadas);\n - posse humana = pausa vigente OU conversa assumida por uma PESSOA (`assigned` com responsável).…",
     "source_path": "src/lib/guest-ai/send-barrier.ts",
     "audience": [],
-    "content_hash": "f003b6a672f20abd2e68c006904e6d49"
+    "content_hash": "50f9402d3b3b72d681edadf676a970de"
   },
   {
     "doc_key": "rule:BASE",
@@ -12822,6 +12822,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aee6c55aa36a9a0b1266d495a9be6a12"
   },
   {
+    "doc_key": "rule:src/lib/guest-ai/crossed-reply.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em crossed-reply.server.ts",
+    "content": "RESPOSTAS CRUZADAS (M7.5.99). Só servidor, só leitura.\n\nO hóspede escreve no instante em que a resposta à mensagem ANTERIOR está saindo. A fala entra na conversa depois da\nmensagem nova e a barreira a tomava por resposta dela: a pergunta ficava sem resposta.\nPrincípio: uma fala só responde às mensagens que existiam quando ela foi escrita. Ela deixa de barrar com duas provas:\n 1. VISTA: estava no histórico de quem escreveu o texto que vai sair (ele não a repete às cegas);\n 2. ORIGEM ANTERIOR: é o texto de outro turno da conversa, cujo texto já estava pronto antes de a mensagem existir (o\n início não basta: uma nova tentativa pode ter lido a mensagem).\nFalta uma, a origem é ambígua ou a leitura falha ⇒ a fala barra, como sempre barrou.",
+    "source_path": "src/lib/guest-ai/crossed-reply.server.ts",
+    "audience": [],
+    "content_hash": "57b29ee6533db33f09ea81fa65113681"
+  },
+  {
     "doc_key": "rule:src/lib/guest-ai/data/airbnb-thread.server.ts:0",
     "kind": "rule",
     "title": "Regra em airbnb-thread.server.ts",
@@ -13650,7 +13659,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "703cf61208333bea1450deb50b6bf579"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/send-barrier.ts:2547",
+    "doc_key": "rule:src/lib/guest-ai/send-barrier.ts:2645",
     "kind": "rule",
     "title": "Regra em send-barrier.ts",
     "content": "M7.1-CREDS-04 (etapa B): falas da IA até este instante já eram conhecidas quando a retomada reservou a vez e não\nbarram. Só a retomada com reserva conferida no banco o preenche; nada mais muda.",
@@ -13659,7 +13668,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1e0c324410e7f83f161c1d91a1df3703"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/send-barrier.ts:2798",
+    "doc_key": "rule:src/lib/guest-ai/send-barrier.ts:3061",
     "kind": "rule",
     "title": "Regra em send-barrier.ts",
     "content": "M7.5.94: falas da equipe até este instante já eram conhecidas quando a leitura achou a pergunta esquecida, e não\nbarram; qualquer uma mais nova barra. Só o turno com a reserva conferida no banco o preenche.",
@@ -13677,7 +13686,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:11981",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:12131",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é\nconsultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.",
@@ -13686,7 +13695,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "49f4a378f27cfcde06141374aec0bf29"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:15158",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:15425",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Nasce `failed` e só muda quando alguém cuidou da fala: a IA a avaliou (`transferred` se ela declarou o problema e que\nprecisa da equipe) ou outro responde (pessoa atendendo, mensagem mais nova). Caminho novo que esquecer disso conta\ncomo falha, nunca como condução.",
@@ -13731,7 +13740,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "793c7003b1adafe2cc970dbc20eeeec6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:38816",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:39265",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -13740,7 +13749,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2601af9e7d226e4e790ac066a8a53374"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:4635",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:4785",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.1-CREDS-04: a entrega não saiu porque faltava credencial no cadastro. Só tipos, nunca valores. `partial` = o que\nnão dependia dela seguiu ao hóspede. `exclusive` = a credencial é o ÚNICO motivo de a conversa ir à equipe: só\nassim a geração deste turno pode ser descartada depois sem apagar outro assunto. Não muda texto, motivo nem urgência.",
@@ -14694,7 +14703,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c473755d248920dcec9888aba2b529fd"
   },
   {
-    "doc_key": "rule:src/lib/guide-turn.server.ts:13196",
+    "doc_key": "rule:src/lib/guide-turn.server.ts:13248",
     "kind": "rule",
     "title": "Regra em guide-turn.server.ts",
     "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",
