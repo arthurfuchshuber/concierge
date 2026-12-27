@@ -14,6 +14,7 @@ import { metaOf, nextFollowUp, reminderMorning, type FollowUpStage } from "@/lib
 import { alertDecisionTeam, cardValidity, deliverAiMessage, loadGuestBurst, notifyDecision, PROPERTY_COLUMNS, teamAlreadyAnswered, zoneOf, type DecideDeps, type DecisionAlert, type DecisionDb } from "@/lib/guest-ai-decision.server";
 import type { WaitingReplyInput } from "@/lib/guest-ai-decision-reply.server";
 import { isPausedNow } from "@/lib/chat/pause";
+import { channelVoiceOf } from "@/lib/guest-ai/turn/channel-voice";
 
 export const FOLLOWUP_EVENT = "guest_ai.decision_followup";
 type Stage = FollowUpStage | "return_outcome" | "return_failed";
@@ -148,6 +149,7 @@ async function followUp(db: DecisionDb, d: HumanDecisionRow, deps: FollowUpDeps,
     guestName: conv.guest_name ?? null,
     guestMessage: burst.join("\n"),
     propertyName: prop.name ?? "",
+    voice: channelVoiceOf(conv.guest_session_id, prop.country),
     forbiddenValues: [prop.wifi_password, prop.gate_code, prop.lock_code, prop.pin_code].filter((x): x is string => typeof x === "string" && x.trim().length > 0),
     ask: meta.ask,
     subject: v.moment?.subject ?? null,

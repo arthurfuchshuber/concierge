@@ -890,6 +890,14 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7574-so-registra-o-que-nao-resolv
 - Fechar e propor não esperam. O desfecho é decidido pela IA que conhece o imóvel: não crie aqui lista de temas nem contagem de tentativas.
 - Medição: `guest_ai.incident_reading` ganhou `reply`. `proven` com `conducting` e o hóspede voltando ao mesmo problema = a IA está segurando demais.
 
+## Teste com a montagem real (M7.5.43, 26/12/2026)
+Testes: `__tests__/m7543-montagem-real.test.ts` (hóspede) e `../assistant/__tests__/m7543-montagem-real-painel.test.ts` (painel); mutantes em `tools/m7543-mutantes.mjs`.
+- Um recurso pode passar nos próprios testes, que recebem a dependência na mão, e estar desligado em produção. Aqui o turno roda sem injetar nada: só são falsos a fábrica do cliente do banco, o provedor do modelo, o push e a rede, com as chaves como estão ligadas. Nenhum caso avalia a qualidade da resposta.
+- O banco falso (`__tests__/helpers/montagem-real.ts`) devolve só as colunas pedidas e anota em `gaps` a função ou o filtro que não conhece. Recurso novo que muda a resposta ou a operação ganha um caso aqui.
+- Injetar `store` ou `ops` em `generate.server.ts` desliga onze partes de uma vez (espera da entrada, etapa, rastro, uso de ferramenta, situação regional, manutenção adiada, releitura da entrada, acesso, cadastro de código, presença, motivo de não avançar). Um teste confere essa lista: parte nova exige caso novo.
+- Cobertas, hóspede: complexo e mesmo local, situação do imóvel, cuidado da casa, ocorrências, aprendizado, situação regional, eventos da cidade, instrução de entrada e instrução retida, senha pelo marcador, baixa de entrada, pergunta com botões e aviso, ferramentas, combinado da equipe, leitura em silêncio, ensino pela equipe, entrada em espera da limpeza, conferência por valor cadastrado, reconsulta com `atualizar`, saída tardia com outro hóspede no dia. Ocorrências e turno morto: `m7574`. Painel: documentação, orçamento, custo, roteador e reserva, agenda, mesmo local, senha com auditoria, alcance por pessoa.
+- Sem uso em produção, de propósito: `loadHumanPause` e `loadConversationOwnership` (a trava é do banco), `batch: null` (a rajada é tratada antes), `hedge`, `hardLimitMs`, `approximate`, `resolvePropertyTimezone.explicit` e `ranking` (o padrão é o valor de produção). Preparados e sem fonte: `priorMilestones` (`milestone_repeated` nunca dispara; quem impede repetir a baixa é o card), `supersededBy`, `aliasTexts`, `perChannel`, `AttemptSettleInput.otherUnits`, `highRisk`. Ligar qualquer um deles é mudança de comportamento, com desenho próprio.
+
 ## Unidades do mesmo endereço formam um só ambiente (M7.5.51, 26/12/2026, titular)
 Testes: `__tests__/m7551-mesmo-local.test.ts`; mutantes em `tools/m7551-mutantes.mjs`.
 - `same-place.ts` (puro) + `data/same-place.server.ts` valem para as DUAS IAs: `ctx:mesmo_local` no turno do hóspede e `mesmo_local` em `consultar_dossie`. Vínculo automático por `buildPropertyComplex` (mesma conta, rua, número e cidade), sem lista manual nem tela. É lido a cada turno: informação nova em uma unidade já vale nas outras. Nada é copiado nem gravado.
@@ -1008,3 +1016,8 @@ Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
 
 ## Reconsulta ao retomar o assunto externo (M7.5.36B, 26/12/2026, titular — `system.2026-12-26.12`)
 - A busca web aceita `atualizar: true` (só naquela chamada ignora o cache de 15 min) e o retorno traz `idade_da_consulta_min` (0 = buscado agora). A frase do roteiro manda buscar de novo quando a pessoa retoma um assunto externo já pesquisado: a fala anterior é histórico, não evidência; diz-se a situação que a fonte mostra agora, ou que não foi possível confirmar agora. Falha ou resultado vazio na reconsulta nunca autoriza tratar a conclusão velha como atual. Sem consulta agendada e sem aviso por conta própria. Risco aceito: retomada indireta ou distante pode não ser reconhecida.
+
+## Falas curtas seguem o canal (UX-4 e DM-03, 27/12/2026)
+- A resposta depois do toque da equipe, o retorno quando ela demora e a instrução escrita pela equipe usam `turn/channel-voice.ts`: idioma do país do imóvel no Airbnb e no guia, idioma do hóspede no WhatsApp, e a mesma `formatForChannel` do turno. A frase de idioma é uma só, lida também por `CHANNEL_RULES`. Antes, as três respondiam no idioma do hóspede em qualquer canal.
+- `short_by_default` (persona `.2026-12-27.1`): o tamanho é o que a pessoa precisa agora, sem número de frases (UX-6). Os 60 e 45 palavras das falas curtas ficam: acompanham o teto de saída do modelo.
+- PENDÊNCIA CONHECIDA: o texto de contingência dessas falas (IA fora do ar) sai só em português. Resolver antes do primeiro imóvel fora do Brasil ou de abrir o WhatsApp.
