@@ -800,6 +800,14 @@ Testes: `src/lib/guest-ai-incidents/__tests__/m7524-problema-transferido.test.ts
 - `wholePeriod` (acusar também as noites do meio do período) fica desligado: na medição em sombra (654 respostas) só acusou respostas corretas. Religar exige caso real.
 - Não ampliar para outros imóveis nem acrescentar palavras à lista: outra acomodação é do registro de unidades.
 
+## Correção da nova tentativa no fim da mensagem (27/12/2026, LIGADA por padrão — `GUEST_AI_RETRY_AT_END=off` desliga)
+Testes: `__tests__/correcao-no-fim.test.ts`.
+- O provedor só reaproveita (a 5% do preço) a leitura que se repete desde o primeiro caractere. Com a correção no meio das instruções, 4 de 72 novas tentativas reaproveitaram; a chamada depois de uma consulta, que só acrescenta no fim, 21 de 22.
+- A nova tentativa repete instruções e mensagem byte a byte e acrescenta, depois do fechamento, `retrySuffix`: a correção, `STAY_CLAIMS` e `NAME_CLAIMS`, com as mesmas palavras e ordem. Bloco novo que só exista na nova tentativa entra ali, nunca em `buildSystemPrompt`.
+- O sufixo só tem códigos fechados e textos do código. Fala do hóspede fica nos blocos de dados, com `<` e `>` codificados.
+- O relógio mostrado (`ctx:agora`, `ctx:reserva_feita_ha_minutos`) é o da primeira tentativa do turno; virou o dia ⇒ vale o novo. Fase, travas e credenciais seguem o relógio real. Dado que mudou de fato entre as tentativas entra atualizado, mesmo sem reaproveitar.
+- Volta: comparar a taxa de segunda recusa seguida (antes: 12 de 67 correções, 13 a 27/12). Subiu de forma consistente ⇒ desligar pela chave.
+
 ## O que a IA declara não saber (F4, primeira etapa, 25/12/2026: só medição)
 Testes: `__tests__/f4-lacunas-declaradas.test.ts`.
 - `missingInformation` e `capabilityNeeds` da decisão final viram, em `blocked_detail` do rastro, `lacunas:<n>;assuntos=<rótulos>;capacidades=<ids>` (`turn/declared-gaps.ts`). O texto do modelo nunca é gravado. Sem a marca numa linha `reply`, `silence` ou `human_action`, a IA não declarou nada; nos outros desfechos não há decisão para medir.
