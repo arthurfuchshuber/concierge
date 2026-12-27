@@ -142,6 +142,31 @@ describe("contexto e prompt", () => {
   });
 });
 
+// M7.1-N2 (26/12/2026): 7 de 7 respostas a pedido pendente repetiam a frase que o próprio roteiro trazia pronta.
+// O roteiro dá o fato e as travas; a redação é da IA. Cenários para conferir em conversa real (comportamento, não frase):
+// N1 só se apresenta: acolhida, sem obrigação de citar o andamento. N2 pergunta se foi aceito: ainda não houve resposta,
+// sem prazo. N3 pergunta da casa: responde à pergunta. N4 quer pagar, reservar de novo ou garantir: o pedido já foi feito,
+// sem sugerir que pagamento, reserva ou confirmação estejam concluídos. N5 insiste sem novidade: não repete a explicação.
+describe("pedido pendente: o roteiro dá o fato, sem frase para copiar (M7.1-N2)", () => {
+  const inquiry = buildSystemPrompt("airbnb", GUEST_PERSONA, { phase: "inquiry" });
+  const rule = inquiry.split("\n").find((l) => l.includes("ctx:pedido_reserva_pendente:"))!;
+  it("diz o estado comprovado e não traz a frase repetida", () => {
+    expect(rule).toContain("ainda não foi aceito nem recusado");
+    expect(rule).not.toMatch(/em análise/);
+  });
+  it("mantém as travas e deixa o andamento para quando importa", () => {
+    expect(rule).toContain("Nunca mande reservar, solicitar ou conferir o anúncio, e nunca diga que a reserva está confirmada, aprovada ou garantida");
+    expect(rule).toContain("o andamento do pedido só entra quando importa para o que ela quer saber");
+    expect(rule).toContain("sem prazo");
+    expect(rule).toContain("com ctx:pedido_reserva_recusado não há reserva");
+  });
+  it("a correção da nova tentativa também não devolve a frase", () => {
+    const retry = buildSystemPrompt("airbnb", GUEST_PERSONA, { phase: "inquiry", retryNote: "text_booking_confirmed_on_pending_request" });
+    expect(retry).toContain("o pedido ainda não foi aceito");
+    expect(retry).not.toMatch(/pedido ainda está em análise/);
+  });
+});
+
 describe("validador com pedido pendente", () => {
   const d = (reply: string) => ({ reply, commitmentKinds: [], promisedTimes: [], handoff: { needed: false } }) as never;
   const ev = { credentialReleaseAllowed: false, lateCheckoutAuthorizedTime: null, humanOwnershipActive: false } as never;

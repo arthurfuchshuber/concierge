@@ -18,6 +18,8 @@ import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
 import { proposeLearningCandidate, type ProposeResult } from "@/lib/guest-ai-learning.server";
+import { fetchStoredTextGuard } from "@/lib/guest-ai/data/credentials.server";
+import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import type { LearningCandidateInput } from "@/lib/guest-ai/learning/learning";
 import {
   buildTeamLearningPrompt,
@@ -252,7 +254,12 @@ export async function learnFromTeamMessage(input: TeamMessageInput, deps: Silent
       .order("decided_at", { ascending: false })
       .limit(TEAM_LEARNING_MAX_LIVING);
     const living = ((livingRows ?? []) as Array<{ id: string; statement: string }>).filter((e) => e && typeof e.statement === "string");
-    const prompt = buildTeamLearningPrompt(input.content, context, { catalog, living });
+    // A mensagem da equipe vai inteira ao modelo: decisão do titular de 02/12/2026 (Dossiê dinâmico, Pilares 1.4 e 8).
+    // A conversa anterior só vai conferida com o cadastro (M7.5.61); sem a conferência, vai a mensagem sozinha: o Dossiê
+    // continua sendo preenchido e nenhum fato é gravado.
+    const guard = await fetchStoredTextGuard(propertyId, { db: admin as unknown as GuestAiDb });
+    const cleaned = guard?.clean(context);
+    const prompt = buildTeamLearningPrompt(input.content, cleaned ? context.map((m, i) => ({ ...m, text: cleaned[i]! })) : [], { catalog, living });
     if (!prompt) return end("skipped", "too_short");
 
     // Sem teto próprio por chamada (decisão do titular, 02/12/2026): o custo vai ao livro e ao orçamento diário do

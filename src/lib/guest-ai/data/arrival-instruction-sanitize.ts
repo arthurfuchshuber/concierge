@@ -50,13 +50,13 @@ const PLACE_FILLER = new Set(["da", "de", "do", "das", "dos", "porta", "portao",
 const MIN_SPOKEN_WORDS = 4;
 /** Verbo de teclado: na mesma frase, "um/uma/meia/meio" contam como algarismo e horário vira número digitado. */
 const KEY_VERBS = new Set(["digite", "digitar", "tecle", "teclar", "aperte", "apertar", "pressione", "pressionar", "insira", "inserir", "informe", "marque", "toque"]);
-const noAccent = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/gu, "").toLowerCase();
+export const noAccent = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/gu, "").toLowerCase();
 const NW_UNIT: Record<string, number> = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9 };
 const NW_TEEN: Record<string, number> = { dez: 10, onze: 11, doze: 12, treze: 13, catorze: 14, quatorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19 };
 const NW_TENS: Record<string, number> = { vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90 };
 const NW_HUND: Record<string, number> = { cem: 100, cento: 100, duzentos: 200, duzentas: 200, trezentos: 300, trezentas: 300, quatrocentos: 400, quatrocentas: 400, quinhentos: 500, quinhentas: 500, seiscentos: 600, seiscentas: 600, setecentos: 700, setecentas: 700, oitocentos: 800, oitocentas: 800, novecentos: 900, novecentas: 900 };
-type Cls = "u" | "t" | "d" | "c" | "m";
-const numWord = (w: string): { cls: Cls; v: number } | null =>
+export type Cls = "u" | "t" | "d" | "c" | "m";
+export const numWord = (w: string): { cls: Cls; v: number } | null =>
   w in NW_UNIT ? { cls: "u", v: NW_UNIT[w]! } : w in NW_TEEN ? { cls: "t", v: NW_TEEN[w]! } : w in NW_TENS ? { cls: "d", v: NW_TENS[w]! } : w in NW_HUND ? { cls: "c", v: NW_HUND[w]! } : w === "mil" ? { cls: "m", v: 1000 } : null;
 
 const bareTok = (t: string) => t.replace(/^[^\p{L}\p{N}*#]+|[^\p{L}\p{N}*#]+$/gu, "");

@@ -881,6 +881,10 @@ export const runEditLearning = createServerOnlyFn(async (data: ReturnType<typeof
       evidence: { source: "team_instruction", propertyId: String(e.property_id), refs: ["edit"], closed: true },
     });
     if (!v.ok) throw new Error("O texto precisa ter de 15 a 400 letras, sem senha, telefone, código de reserva ou valor em dinheiro.");
+    const { fetchStoredTextGuard } = await import("@/lib/guest-ai/data/credentials.server");
+    const guard = await fetchStoredTextGuard(String(e.property_id));
+    if (!guard) throw new Error("Não foi possível conferir o texto agora. Tente de novo em instantes.");
+    if (!guard.storable(data.statement)) throw new Error("O texto tem uma senha ou um número que parece código. Tire esse número e salve de novo.");
     const { error } = await db.from("guest_ai_learning_entries").update({ statement: data.statement }).eq("id", data.id).eq("status", "pending");
     if (error) throw new Error("Não foi possível salvar.");
     return { ok: true };
