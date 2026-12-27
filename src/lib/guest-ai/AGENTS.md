@@ -1107,3 +1107,10 @@ Testes: `__tests__/m7592-assunto-encerrado.test.ts` e a montagem real.
 - Antes de um encaminhamento calado (`heldByTeamTopic`), relê de novo. Só vale o que a IA declarou `related`, sem pedido formal, pergunta à equipe, dano na foto, urgência alta ou emergência: na dúvida, o encaminhamento fica. Com nada mais da equipe em aberto, a IA lê a conversa outra vez, uma vez por turno, com o fato e quem encerrou (`SUBJECT_CLOSED_NOTE`), sem frase sugerida. Sem resposta aproveitável, vale o encaminhamento.
 - A prova é a ocorrência ter sido lida aberta NESTE turno e constar encerrada agora. `resolved_at` não serve: o leitor grava a hora em que a leitura dele começou, que pode ser anterior ao contexto. Reaberta volta a travar. Falha ou demora (1,5 s) ⇒ como antes.
 - LIMITE: a baixa que chega depois da última conferência não é vista por este turno; `releaseQueue` cuida da fila.
+
+## À espera da equipe, a IA ajuda no próprio ponto (M7.5.93, 27/12/2026 — `system.2026-12-27.6`)
+Teste: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`.
+- Decisão do titular (27/12): falta de informação no cadastro NÃO gera tarefa nem aviso antecipado à equipe. A IA conduz o que consegue com as fontes, a conversa, o raciocínio e a pesquisa, e pergunta à equipe só o que só ela sabe.
+- Mudou só a regra "Pergunta à equipe" do roteiro. O geral é dito como geral, nunca como fato deste imóvel; decisão, acesso e o que pode piorar a situação ficam com a equipe.
+- Horário, valor e problema já passado à equipe têm regra própria, que não mudou e prevalece.
+- As duas últimas frases da regra viraram parágrafo próprio, sem trocar palavra, pelo limite de 1.400 caracteres por parágrafo.

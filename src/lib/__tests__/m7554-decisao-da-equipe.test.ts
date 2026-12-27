@@ -808,7 +808,17 @@ describe("o texto do retorno e o roteiro", () => {
     expect(p).toMatch(/Pedido que uma regra desta casa já responde se responde por ela, sem anunciar consulta/);
     expect(p).toMatch(/não repita pergunta nem informação que a conversa já tem, dita por quem for/);
     expect(p).toMatch(/Quem só pergunta o horário recebe o horário; quem vai entrar depois ou sair antes não precisa de liberação/);
-    expect(p).toMatch(/siga cuidando de todo o resto; a resposta dela volta por você/);
+    expect(p).toMatch(/siga cuidando de todo o resto e do próprio ponto no que não depende dela/);
     expect(p).toMatch(/Pergunta e respostas não levam valor, senha nem código/);
+  });
+  it("M7.5.93: à espera da equipe, a IA ajuda no próprio ponto sem inventar fato do imóvel; as regras próprias seguem iguais", () => {
+    const p = buildSystemPrompt("airbnb");
+    const rule = p.split("\n").find((l) => l.includes("Pergunta à equipe: primeiro a regra"))!;
+    expect(rule).toMatch(/o que as fontes e a conversa já permitem concluir, o que a pessoa pode observar e contar, e o que o conhecimento geral ou a pesquisa esclarecem com segurança/);
+    expect(rule).toMatch(/dito como geral e nunca como fato deste imóvel\. A decisão, o acesso e o que pode piorar a situação ficam com a equipe; a resposta dela volta por você\./);
+    // só esta regra ganhou a ajuda no próprio ponto
+    expect(p.split("do próprio ponto no que não depende dela")).toHaveLength(2);
+    expect(p).toMatch(/Entrada antecipada:[^\n]*o pedido vai à equipe sem que você conte/);
+    expect(p).toMatch(/Saída tardia: a resposta é não/);
   });
 });
