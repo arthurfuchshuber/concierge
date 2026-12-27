@@ -1734,8 +1734,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     ...buildWebPriceTools(ctx),
   ];
   // Fase 48: consultas que listam imóveis/proprietários e reservas devolvem dados pessoais mascarados ao modelo.
-  return tools.map((t) => {
-    if (PII_REDACTED_TOOLS.has(t.name)) return withPiiRedaction(t);
-    return t.name.startsWith("preparar_") ? withoutMaskedText(t) : t;
-  });
+  return tools
+    .map((t) => (PII_REDACTED_TOOLS.has(t.name) ? withPiiRedaction(t) : t))
+    .map((t) => (t.name.startsWith("preparar_") ? withoutMaskedText(t) : t));
 }
