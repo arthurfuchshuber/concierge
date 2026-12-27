@@ -59,9 +59,11 @@ import type { HistoryResult } from "@/lib/guest-ai/history";
 import { contextFitCode } from "@/lib/guest-ai/context-fit";
 import { fetchPropertyDossier } from "@/lib/guest-ai/data/property-dossier.server";
 import { ALTERNATIVE_PURPOSE, authorizeCandidateProperty, primaryDossierTarget } from "@/lib/guest-ai/data/property-access.server";
-import { localDate, portfolioCandidateIds, type CalendarFact } from "@/lib/guest-ai/calendar-occupancy";
+import { calendarAlternatives, localDate, portfolioCandidateIds, type CalendarFact } from "@/lib/guest-ai/calendar-occupancy";
 import { propertyTimeZoneOrNull } from "@/lib/property-timezone";
 import { fetchPortfolioListings } from "@/lib/guest-ai/data/property-calendar.server";
+import { fetchOfferedListing } from "@/lib/guest-ai/data/offered-listing.server";
+import { airbnbRoomsId } from "@/lib/guest-ai/validation/unit-mentions";
 import { loadStayAuthorizationSource } from "@/lib/guest-ai/data/stay-authorization.server";
 import { loadSenderIdentitySource } from "@/lib/guest-ai/data/sender-identity.server";
 import {
@@ -167,7 +169,7 @@ export interface TurnGenerateDeps {
   ports?: (
     turn: ValidatedTurn,
     db: GuestAiDb,
-    meta: { onDossierEntries: (n: number) => void; onHistoryMessages: (n: number) => void },
+    meta: { onDossierEntries: (n: number) => void; onHistoryMessages: (n: number) => void; onOfferedUrl: (url: string) => void },
   ) => TurnPorts;
   generator?: (opts: {
     /** `low` só na nova tentativa após o raciocínio estourar o teto de saída (10/11/2026). */
@@ -361,7 +363,7 @@ const defaultSchedule = (fn: () => void, ms: number) => {
 function productionPorts(
   turn: ValidatedTurn,
   db: GuestAiDb,
-  meta: { onDossierEntries: (n: number) => void; onHistoryMessages: (n: number) => void },
+  meta: { onDossierEntries: (n: number) => void; onHistoryMessages: (n: number) => void; onOfferedUrl: (url: string) => void },
 ): TurnPorts {
   let audiences: readonly string[] | null = null;
   let calendar: CalendarFact | null = null;
@@ -388,6 +390,7 @@ function productionPorts(
       );
       audiences = ctx.guest.audiences;
       calendar = ctx.guest.calendar ?? null;
+      if (calendar?.status === "available") for (const a of calendarAlternatives(calendar)) meta.onOfferedUrl(a.url);
       linkedReservationId = linkedStayReservationId(ctx.guest.otherReservations);
       return ctx;
     },
@@ -932,7 +935,13 @@ export async function generateGuestAiTurn(
     let opsTimezone: string | null = null;
     let opsCheckInAt: string | null = null;
     let opsCheckOutAt: string | null = null;
+    // M7.5.82: anúncios que o servidor entregou neste turno, pelo calendário ou pela busca (a leitura deles é autorizada)
+    const offeredNow = new Set<string>();
     const meta = {
+      onOfferedUrl: (url: string) => {
+        const listingId = airbnbRoomsId(url, { officialOnly: true });
+        if (listingId) offeredNow.add(listingId);
+      },
       onDossierEntries: (n: number) => (dossierEntries = n),
       onHistoryMessages: (n: number) => (historyMessages = n),
     };
@@ -1167,6 +1176,8 @@ export async function generateGuestAiTurn(
         today,
         privateTerms: guestPrivateTerms(turn.guestName),
         portfolio,
+        offeredNow,
+        offeredListing: (id: string, signal: AbortSignal) => fetchOfferedListing(turn, id, { offeredNow: offeredNow.has(id) }, { db: abortableDb(abortableDb(db, controller.signal), signal) }),
         // Etapa 2.1B: só carimba a evidência de unidades com a conta do turno validado (nunca vai ao modelo)
         evidenceScope: { tenantId: turn.tenantId },
       };
