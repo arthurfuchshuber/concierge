@@ -102,7 +102,7 @@ describe("escritores reais rejeitam máscara sem gravar", () => {
       for (const m of ["select", "update", "delete", "insert", "upsert"]) b[m] = () => ((rec.op = m === "select" && rec.op !== "select" ? rec.op : m), b);
       for (const m of ["eq", "in", "order", "limit"]) b[m] = () => b;
       b.maybeSingle = () => Promise.resolve({ data: null, error: null });
-      b.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(res);
+      b.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: rec.op === "update" ? [{ id: PID }] : table === "properties" ? [{ id: PID, owner_id: "u1" }] : [], error: null }).then(res);
       return b;
     };
     return { ops, ctx: { userId: "u1", supabase: { from, rpc: async () => ({ data: true, error: null }) } } };

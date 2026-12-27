@@ -42,6 +42,7 @@ export function fakeAdmin(seed: { owner: string; ai_train?: string[]; admins?: s
     const b: Record<string, unknown> = {
       select: () => ((wantSelect = true), b),
       eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), b),
+      is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), b),
       in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), b),
       like: (c: string, pattern: string) => (filters.push((r) => String(r[c] ?? "").startsWith(pattern.replace(/%$/, ""))), b),
       upsert: async (row: Row) => {

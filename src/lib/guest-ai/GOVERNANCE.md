@@ -346,5 +346,8 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   Fato novo vai à equipe sem texto ao hóspede. Silêncio que não se comprova avisa a equipe com o motivo verdadeiro.
 - 26/12/2026 — M7.5.55 (titular, 16:32 a 16:52 UTC: "regida por princípios, nunca por palavras e frases"): as duas IAs leem o
   mesmo núcleo de seis princípios, `src/lib/ai-principles.ts`. REGRA PERMANENTE: Ensinamento novo entra primeiro como princípio. O que só couber num caso precisa de justificativa escrita no PR, e o caso vira cenário de teste.
+- 26/12/2026 — M7.5.61, etapa 1: a exceção da M7.5.32 à B1 se estende à conversa, ao dossiê e à resposta, no mesmo
+  confinamento (`data/credentials.server.ts`): conferência por valor cadastrado, do imóvel do turno e dos do mesmo endereço,
+  na mesma conta. Autorização, D9 e 24 h não mudam.
 - 26/12/2026 — M7.5.73: o que se exige do hóspede (condição, documento, etapa, prazo) só se comunica quando uma fonte traz, e na medida em
   que traz. Exigência com fonte, como documentos para a portaria, segue comunicada por inteiro; pedir o que falta para ajudar não é exigir.
