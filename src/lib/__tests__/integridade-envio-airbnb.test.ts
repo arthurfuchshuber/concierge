@@ -363,6 +363,12 @@ describe("syncRealAvailability: leitura que falha nunca abre data", () => {
       h.channel = { attributes: { rate_plans: [other] } };
       expect(await run(syncRealAvailability(known, null))).toMatchObject({ ok: true, windowDays: 90 });
     });
+    it("só o banco decide: sem anúncio nem par, nada é sincronizado; par de imóvel desativado segue travado", async () => {
+      expect(await run(allSyncTargets())).toEqual([]);
+      h.tables["property_listing_raw_data"]!.push({ property_id: "P", airbnb_listing_id: "A1", channex_channel_id: "C", sync_paused_at: "2026-12-26T00:00:00Z" });
+      h.tables["channex_twin_links"]!.push({ status: "active", channel_id: "C", primary_listing_id: "A1", twin_listing_id: "A2" });
+      expect((await run(allSyncTargets())).map((t) => t.listingId)).toEqual(["A1", "A2"]);
+    });
     it("par gravado com a conta errada: vale a conta atual do anúncio principal, nos dois lados", async () => {
       h.tables["property_listing_raw_data"]!.push({ property_id: "P", airbnb_listing_id: "A1", channex_channel_id: "CERTO" });
       const pair = (n: string) => ({ status: "active", channel_id: "ERRADO", primary_listing_id: `${n}1`, twin_listing_id: `${n}2`, last_sync_at: "2026-10-11T00:00:00Z" });
