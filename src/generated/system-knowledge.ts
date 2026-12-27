@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T00:34:13.878Z";
+export const GENERATED_AT = "2026-12-27T00:47:41.612Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -11346,7 +11346,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "89582b0771b7d33afa3c0c311412c330"
   },
   {
-    "doc_key": "rule:src/lib/atendimento.functions.ts:433",
+    "doc_key": "rule:src/lib/atendimento.functions.ts:501",
     "kind": "rule",
     "title": "Regra em atendimento.functions.ts",
     "content": "ATENDIMENTO REFATORADO (mockups ATD/REG/APR aprovados em 23–26/11/2026) — server functions da tela.\n - contagem das quatro filas (Meus · Precisa Humano · Com a IA · Resolvidas);\n - pergunta da IA à equipe (janela Instruir a IA) e o fluxo \"Enviar à IA\";\n - imóveis da conta para o seletor e o aviso específico de escopo;\n - situação regional: sugestão, marcar/editar/encerrar, \"Agora Não\", faixa da situação ativa;\n - Aprendizados: lista, aprovar, \"Só Desta Vez\", editar e escopo.\nLeituras de conversa passam pela RLS do usuário; escritas exigem `chat_respond` (ou a permissão de treino da\nIA, nos aprendizados) e rodam com o cliente de serviço só depois da checagem.",
@@ -11943,10 +11943,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-decision-reply.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-ai-decision-reply.server.ts",
-    "content": "DECISÃO HUMANA COM 1 CLIQUE — a resposta ÚNICA da IA ao hóspede depois do clique da equipe (10/11/2026).\n\nO texto parte SÓ do que a equipe decidiu (fato fechado, montado pelo sistema) + a mensagem do hóspede (para o\nidioma e o tom). Modelo de baixo custo (Gemini Flash), saída curta, sem ferramentas. Proteções da D9: as\ncredenciais do imóvel vão como `forbiddenValues` (se aparecerem, o Gateway recusa antes da rede) e a saída é\nconferida de novo; qualquer falha ⇒ texto padrão do sistema, que também não contém dado de acesso. Nunca lança.",
+    "content": "DECISÃO HUMANA COM 1 CLIQUE — a resposta ÚNICA da IA ao hóspede depois do clique da equipe (10/11/2026).\n\nO texto parte SÓ do que a equipe decidiu (fato fechado, montado pelo sistema) + a mensagem do hóspede (para o\ntom). Modelo de baixo custo (Gemini Flash), saída curta, sem ferramentas. Proteções da D9: as\ncredenciais do imóvel vão como `forbiddenValues` (se aparecerem, o Gateway recusa antes da rede) e a saída é\nconferida de novo; qualquer falha ⇒ texto padrão do sistema, que também não contém dado de acesso. Nunca lança.",
     "source_path": "src/lib/guest-ai-decision-reply.server.ts",
     "audience": [],
-    "content_hash": "30d0a7dd452e4201def229b11fc27cfe"
+    "content_hash": "f0a56adbb8baf7bd56ee1c9be50225c4"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-decision-rule.server.ts:2492",
@@ -11976,7 +11976,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0cf2f061232dd443df05df1055a308ab"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5110",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5178",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre\ncartão se a leitura COM os horários oficiais do imóvel também achar o pedido.",
@@ -11985,7 +11985,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76ddc8450054e4c0aa199f87a5e2e2a7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5921",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5989",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md\nPilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.",
@@ -13549,6 +13549,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/channel-format.ts",
     "audience": [],
     "content_hash": "6d3874769ecf3ce0f92e346fa96074a9"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/turn/channel-voice.ts:0",
+    "kind": "rule",
+    "title": "Regra em channel-voice.ts",
+    "content": "IDIOMA E FORMA DO CANAL para as falas curtas fora do roteiro (UX-4 e DM-03, 27/12/2026): a resposta depois do toque\nda equipe, o retorno quando ela demora e a instrução escrita pela equipe. O hóspede conversa com uma pessoa só, então\nvalem as mesmas regras do roteiro (`CHANNEL_RULES`): no Airbnb e no guia, o idioma do país do imóvel, porque os dois\ntraduzem para o hóspede; no WhatsApp, o idioma dele. A forma final sai do mesmo `formatForChannel`. Puro.",
+    "source_path": "src/lib/guest-ai/turn/channel-voice.ts",
+    "audience": [],
+    "content_hash": "704e0861dbb8e6f577d86f278717acd7"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:0",

@@ -409,7 +409,7 @@ describe("Decisão · resposta da IA (D9)", () => {
   const input: DecisionReplyInput = {
     conversationId: "00000000-0000-4000-8000-0000000000c1", triggerMessageId: null,
     kind: "late_checkout", intent: "approve", time: "13:00", officialCheckout: "11:00", officialCheckin: "15:00",
-    guestName: "Mariana", guestMessage: "Posso sair às 13h?", propertyName: "Studio 104", forbiddenValues: ["4321", "senha-wifi-123"],
+    guestName: "Mariana", guestMessage: "Posso sair às 13h?", propertyName: "Studio 104", voice: { surface: "airbnb", country: "Brasil" }, forbiddenValues: ["4321", "senha-wifi-123"],
   };
   const ok = (text: string) => ({ ok: true as const, text, finishReason: "stop" as const, telemetry: {} as never });
 
@@ -514,6 +514,7 @@ describe("Decisão · tipos de exceção real", () => {
       guestName: "Mariana",
       guestMessage: "Preciso cancelar e quero o reembolso integral.",
       propertyName: "Studio 104",
+      voice: { surface: "airbnb", country: "Brasil" },
       forbiddenValues: [],
     };
     expect(fallbackDecisionReply(base)).toMatch(/política da sua reserva/);
