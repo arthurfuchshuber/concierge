@@ -1039,7 +1039,6 @@ function PropertyEditor() {
         propertySource.address.trim().slice(0, 120) ||
         propertySource.city.trim() ||
         "Novo imóvel";
-      const galleryImages = propertySource.gallery_images.filter((u) => u.trim()).slice(0, 4);
       const currentSections = sectionSnapshots({ ...formToSave, property: propertySource });
       let sections: Record<string, boolean> | null = null;
       if (silent && savedSectionsRef.current) {
@@ -1134,7 +1133,6 @@ function PropertyEditor() {
     if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
     autosaveTimerRef.current = setTimeout(async () => {
       try {
-        const galleryImages = form.property.gallery_images.filter((u) => u.trim()).slice(0, 4);
         const payload = {
           curationOnly: true,
           sections: { recommendations: true },
