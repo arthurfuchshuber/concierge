@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T20:55:36.360Z";
+export const GENERATED_AT = "2026-12-27T21:07:48.603Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1732,6 +1732,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/card-colors.ts",
     "audience": [],
     "content_hash": "c47eaa9424d89caa750b4901b33ec3df"
+  },
+  {
+    "doc_key": "rule:cardTiming",
+    "kind": "rule",
+    "title": "Regra — cardTiming",
+    "content": "Até quando o cartão vale: até o horário oficial em jogo; nos demais assuntos, ou sem horário oficial no cadastro, até o\nfim da estadia (`stayEndsAt`), ou 48 h quando não há essa data.",
+    "source_path": "src/lib/team-decision.ts",
+    "audience": [],
+    "content_hash": "213fee19c1be7dc47df06e32f6854fb2"
   },
   {
     "doc_key": "rule:cardValidity",
@@ -8844,15 +8853,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8e45c2f54b512a6c60cede8d36d830e8"
   },
   {
-    "doc_key": "rule:returnTiming",
-    "kind": "rule",
-    "title": "Regra — returnTiming",
-    "content": "Quando voltar ao hóspede sem resposta da equipe e até quando o cartão vale.\nTodo assunto: em até 2 h, de dia. Com horário, antes disso se o limite (o oficial ou o que ele pediu) chegar primeiro:\n30 min antes dele, com 20 min de folga para a equipe, e nunca depois dele. Vale até o horário oficial; nos demais\nassuntos, ou sem horário oficial no cadastro, até o fim da estadia (`stayEndsAt`), ou 48 h quando não há essa data.",
-    "source_path": "src/lib/team-decision.ts",
-    "audience": [],
-    "content_hash": "f790491ead6edbe3a83fe537ae454fd0"
-  },
-  {
     "doc_key": "rule:revealGuideAccessCodes",
     "kind": "rule",
     "title": "Regra — revealGuideAccessCodes",
@@ -12276,10 +12276,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-decision-followup.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-ai-decision-followup.server.ts",
-    "content": "M7.5.54 — ACOMPANHAMENTO DAS DECISÕES PENDENTES (26/12/2026). A pergunta foi à equipe com botões e a conversa segue com a\nIA; enquanto ninguém toca:\n - a equipe é lembrada aos 10 e aos 30 min (`remind_1`, `remind_2`) e, nos dias seguintes, uma vez por manhã\n (`remind_daily`, com id de evento por dia); horário a mais de 12 h não a acorda entre 22h e 8h;\n - o hóspede recebe UM retorno, no momento de `returnTiming` (`return`; nunca na entrada antecipada), sem que o cartão deixe de valer: o toque depois\n dele ainda responde;\n - o cartão expira quando a reserva muda ou o prazo do assunto passa.\nCada etapa é reservada no banco por um evento de id fixo antes de acontecer: duas execuções nunca repetem o ato. Etapa\nreservada que não se completa fica no rastro e vai à equipe. Roda no cron do vigia (a cada 5 min). Nunca lança.",
+    "content": "M7.5.54 — ACOMPANHAMENTO DAS DECISÕES PENDENTES (26/12/2026). A pergunta foi à equipe com botões e a conversa segue com a\nIA; enquanto ninguém toca:\n - a equipe é lembrada aos 10 e aos 30 min (`remind_1`, `remind_2`) e, nos dias seguintes, uma vez por manhã\n (`remind_daily`, com id de evento por dia); horário a mais de 12 h não a acorda entre 22h e 8h;\n - o cartão expira quando a reserva muda ou o prazo do assunto passa.\nNada daqui vai ao hóspede (M7.5.97, titular, 27/12/2026): a IA só volta a ele com a resposta, no toque da equipe.\nCada lembrete é reservado no banco por um evento de id fixo antes de sair: duas execuções nunca o repetem. Roda no cron\ndo vigia (a cada 5 min). Nunca lança.",
     "source_path": "src/lib/guest-ai-decision-followup.server.ts",
     "audience": [],
-    "content_hash": "b29fbf58a7dd477f3b270bd75695a78b"
+    "content_hash": "993e58d418e9f5baa916533a3a655fe6"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-decision-reply.server.ts:0",
@@ -12318,7 +12318,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0cf2f061232dd443df05df1055a308ab"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5236",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:5234",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "M7.5.19 (P0a): `fallback_lexical` = o pedido veio do plano B por palavras (sem o modelo). Esse caminho só abre\ncartão se a leitura COM os horários oficiais do imóvel também achar o pedido.",
@@ -12327,7 +12327,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "76ddc8450054e4c0aa199f87a5e2e2a7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:6047",
+    "doc_key": "rule:src/lib/guest-ai-decision.server.ts:6045",
     "kind": "rule",
     "title": "Regra em guest-ai-decision.server.ts",
     "content": "Chegada depois do limite da janela em imóvel com acesso AUTÔNOMO (decisão do titular, 01/12/2026, GOVERNANCE.md\nPilar 4.4): a IA orienta a chegada; não há cartão nem encaminhamento.",
@@ -13995,10 +13995,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/turn/channel-voice.ts:0",
     "kind": "rule",
     "title": "Regra em channel-voice.ts",
-    "content": "IDIOMA E FORMA DO CANAL para as falas curtas fora do roteiro (UX-4 e DM-03, 27/12/2026): a resposta depois do toque\nda equipe, o retorno quando ela demora e a instrução escrita pela equipe. O hóspede conversa com uma pessoa só, então\nvalem as mesmas regras do roteiro (`CHANNEL_RULES`): no Airbnb e no guia, o idioma do país do imóvel, porque os dois\ntraduzem para o hóspede; no WhatsApp, o idioma dele. A forma final sai do mesmo `formatForChannel`. Puro.",
+    "content": "IDIOMA E FORMA DO CANAL para as falas curtas fora do roteiro (UX-4 e DM-03, 27/12/2026): a resposta depois do toque\nda equipe e a instrução escrita pela equipe. O hóspede conversa com uma pessoa só, então\nvalem as mesmas regras do roteiro (`CHANNEL_RULES`): no Airbnb e no guia, o idioma do país do imóvel, porque os dois\ntraduzem para o hóspede; no WhatsApp, o idioma dele. A forma final sai do mesmo `formatForChannel`. Puro.",
     "source_path": "src/lib/guest-ai/turn/channel-voice.ts",
     "audience": [],
-    "content_hash": "704e0861dbb8e6f577d86f278717acd7"
+    "content_hash": "2bbea5146a1576f7422f44f512bba794"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/turn/contracts.ts:0",
@@ -15759,13 +15759,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/team-decision.ts:0",
     "kind": "rule",
     "title": "Regra em team-decision.ts",
-    "content": "M7.5.54, etapa 2 (26/12/2026, titular): em horário e valor a equipe SEMPRE decide, por pergunta objetiva com botões, e a\nIA segue conduzindo. Parte PURA: o que a IA pode propor, os rótulos (o código os escreve quando há horário), o que uma\nopção tocada autoriza, e quando a equipe é lembrada e o hóspede recebe um retorno.",
+    "content": "M7.5.54, etapa 2 (26/12/2026, titular): em horário e valor a equipe SEMPRE decide, por pergunta objetiva com botões, e a\nIA segue conduzindo. Parte PURA: o que a IA pode propor, os rótulos (o código os escreve quando há horário), o que uma\nopção tocada autoriza, quando a equipe é lembrada e até quando o cartão vale.",
     "source_path": "src/lib/team-decision.ts",
     "audience": [],
-    "content_hash": "b6784f4deadb1a5f1f66c66fca57c299"
+    "content_hash": "377f72173a08ca6643a4c4633feca575"
   },
   {
-    "doc_key": "rule:src/lib/team-decision.ts:2419",
+    "doc_key": "rule:src/lib/team-decision.ts:2414",
     "kind": "rule",
     "title": "Regra em team-decision.ts",
     "content": "M7.5.67: cartão que só registra um horário já combinado no chat: a fala de origem e o estado do card quando ele abriu. `confirmed`: a IA já confirma o horário; falso quando a fala pode ser programada.",

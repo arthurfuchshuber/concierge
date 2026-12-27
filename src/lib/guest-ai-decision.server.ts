@@ -34,11 +34,11 @@ import {
 } from "@/lib/guest-ai-decision";
 import {
   buildTeamOptions,
+  cardTiming,
   grantedTime,
   metaOf,
   officialInstant,
   relateToPending,
-  returnTiming,
   stayEndsAt,
   SUBJECT_KIND,
   withMeta,
@@ -189,12 +189,11 @@ export async function cardValidity(
   if (meta.reservation_id && normalizeReservationStatus(stay?.status) !== "valid") return { valid: false };
   const moment = momentOf(meta.subject, stay, i.property);
   if (moment && !stay) return { valid: false };
-  const timing = returnTiming({
+  const timing = cardTiming({
     openedAtMs: Date.parse(i.createdAt),
     moment,
     askedTime: meta.asked_time,
     stayEndsAtMs: stay ? stayEndsAt(momentOf("exit_time", stay, i.property)!) : null,
-    timezone: zoneOf(i.property),
   });
   return { valid: true, moment, timing };
 }
