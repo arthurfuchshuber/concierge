@@ -33,7 +33,7 @@ describe("gentileza sem recitar regra", () => {
   it("os limites do titular continuam os mesmos", () => {
     const p = buildSystemPrompt("airbnb");
     for (const re of [
-      /abrir exceção a eles é decisão da equipe.*sem prometer, negar, dar prazo nem garantir aviso/,
+      /abrir exceção a eles é decisão da equipe[\s\S]*sem prometer, negar, dar prazo nem garantir aviso/,
       /Credencial liberada não autoriza entrar antes do horário oficial/,
       /com outra entrada no dia da saída ou noite ocupada, diga com franqueza e delicadeza que não dá para acrescentar diárias/,
     ])
@@ -51,7 +51,7 @@ describe("gentileza sem recitar regra", () => {
       officialCheckin: "15:00",
       guestName: null,
       guestMessage: "posso sair mais tarde?",
-      propertyName: "Casa",
+      propertyName: "Casa", voice: { surface: "airbnb" as const, country: null },
       forbiddenValues: [],
     })[0].content;
     expect(sys).toMatch(

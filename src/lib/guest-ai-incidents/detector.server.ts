@@ -4,11 +4,13 @@
  * Roda em segundo plano: nunca atrasa nem derruba a resposta. Texto passa pela varredura de segredos antes do modelo.
  * Abrir um chamado também encaminha a conversa à equipe (status `needs_human`; urgência alta só na grave) e envia o push.
  * M7.5.50: só abre com o problema constatado; enquanto cabe orientação, quem resolve é a IA na conversa.
+ * M7.5.74: abrir e reabrir esperam a resposta da IA. O que ela não passou à equipe não vira ocorrência; risco não espera.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmMessage, LlmResult } from "@/lib/guest-ai/llm/contracts";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
+import { conferenceUnavailable, fetchStoredTextGuard } from "@/lib/guest-ai/data/credentials.server";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
 import { getGuestAiDb, type GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import {
@@ -22,6 +24,7 @@ import {
   type EntryState,
   type IncidentSeverity,
   type IncidentView,
+  type ReplyVerdict,
 } from "./contracts";
 import { CLOSURE_PROPOSALS_ON, assumedByPerson, proposeClosure, readProposals } from "./closure-proposal.server";
 import { readQueue, releaseQueue } from "./queue-release.server";
@@ -63,6 +66,8 @@ export interface DetectorInput {
   messageId?: string | null;
   /** Releitura (M7.5.8): a IA falhou e a fala ficou sem resposta. Só serve para abrir ocorrência grave. */
   replyFailed?: boolean;
+  /** O que a resposta desta mesma fala fez com o problema (M7.5.74). Ausente = não há resposta a esperar. */
+  reply?: Promise<ReplyVerdict>;
 }
 
 export function incidentsEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -91,7 +96,7 @@ async function defaultNotify(db: GuestAiDb, p: { conversationId: string; propert
 export const INCIDENT_READING_EVENT = "guest_ai.incident_reading";
 
 /** Rastro da condução (M7.5.50): mede se a IA segura demais. Só códigos, sem texto do hóspede. Nunca lança. */
-async function logReading(db: GuestAiDb, i: { tenantId: string; propertyId: string; conversationId: string; messageId: string | null; needsPerson: string; severity: string }) {
+async function logReading(db: GuestAiDb, i: { tenantId: string; propertyId: string; conversationId: string; messageId: string | null; needsPerson: string; severity: string; reply: ReplyVerdict | null }) {
   try {
     const { logSystemEvent } = await import("@/lib/audit/events.server");
     await logSystemEvent(db as unknown as SupabaseClient, {
@@ -105,7 +110,7 @@ async function logReading(db: GuestAiDb, i: { tenantId: string; propertyId: stri
       severity: "info",
       conversationId: i.conversationId,
       propertyId: i.propertyId,
-      metadata: { needs_person: i.needsPerson, incident_severity: i.severity, contract_version: 1 },
+      metadata: { needs_person: i.needsPerson, incident_severity: i.severity, ...(i.reply ? { reply: i.reply.kind } : {}), contract_version: 1 },
     });
   } catch {
     /* melhor esforço */
@@ -184,15 +189,20 @@ export async function runIncidentDetector(
     const known = proposalsOn ? await readProposals(db, ids, open.map((x) => x.id)) : null;
     // só com chamado aberto há o que baixar, e só aí a fila importa
     const queue = open.length ? await readQueue(db, scope.id) : null;
+    // M7.5.61: a mesma conferência com o cadastro; se ela não puder ser lida, vale o filtro de sempre e a leitura segue
+    const guard = (await fetchStoredTextGuard(scope.propertyId, { db })) ?? conferenceUnavailable("ocorrencias");
+    const conferred = (xs: ReadonlyArray<{ speaker: string; text: string }>) =>
+      (guard ? guard.clean(xs) : xs.map((x) => x.text)).map((t) => SECRET_SCRUBBER.apply(t));
     /** Uma leitura do modelo. `null` = falhou ou veio sem decisão legível (`none` só vale quando ele disse `none`). */
     const readOnce = async (v: ReadingView): Promise<{ action: DetectorAction; clear: boolean } | null> => {
+      const texts = conferred(v.raw);
       const prompt = buildDetectorMessages({
         trigger: input.trigger,
-        messages: v.raw.map((m) => ({ ...m, text: SECRET_SCRUBBER.apply(m.text) })),
+        messages: v.raw.map((m, i) => ({ ...m, text: texts[i]! })),
         open: v.open,
         recentlyResolved: v.resolved,
         entry: v.entry,
-        queueReason: queue ? SECRET_SCRUBBER.apply(queue.reason) : null,
+        queueReason: queue ? conferred([{ speaker: "queue", text: queue.reason }])[0]! : null,
         ...(proposalsOn ? { proposals: { declined: known?.declined ?? new Set<string>() } } : {}),
         ...(input.replyFailed ? { replyFailed: true } : {}),
       });
@@ -217,6 +227,20 @@ export async function runIncidentDetector(
     const first = await readOnce(view);
     if (!first) return { status: "error" };
     let action = first.action;
+
+    // Quem sabe se o problema se resolve na conversa é a IA que responde: sem ela passar o assunto à equipe, nada é
+    // registrado, e quem conduz é ela. Risco a alguém não espera.
+    const waits = action.action === "reopen" || (action.action === "open" && action.needsPerson !== "risk" && action.needsPerson !== "not_yet");
+    const reply = waits && input.reply ? await input.reply : null;
+    if (reply && reply.kind !== "transferred") {
+      if (action.action === "open") await logReading(db, { tenantId: scope.tenantId, propertyId: scope.propertyId, conversationId: scope.id, messageId: input.messageId ?? null, needsPerson: action.needsPerson ?? "ausente", severity: action.severity, reply });
+      // sem resposta, a releitura da falha abre a grave; a que já existia ela não reabre, então é aqui
+      const { incidentId } = action.action === "reopen" ? action : { incidentId: null };
+      const reopened = resolved.find((x) => x.id === incidentId);
+      if (!(reply.kind === "failed" && reopened?.severity === "grave")) return { status: "skipped", reason: reply.kind === "failed" ? "reply_failed" : "ai_conducting" };
+    }
+    /** A transferência da resposta já avisa a equipe; aqui só entra a urgência que ela não deu. */
+    const alerts = (severity: IncidentSeverity) => reply?.kind !== "transferred" || (severity === "grave" && !reply.urgent);
 
     // O hóspede escreveu enquanto a leitura corria: relê UMA vez a conversa atualizada ("consegui" não abre). Se a releitura
     // falha, vale o que já estava constatado. Risco abre já.
@@ -251,7 +275,7 @@ export async function runIncidentDetector(
     if (!gate.allowed) return { status: "blocked", reason: gate.reason ?? "gate" };
 
     if (action.action === "open") {
-      const reading = { tenantId: scope.tenantId, propertyId: scope.propertyId, conversationId: scope.id, messageId: input.messageId ?? null, needsPerson: action.needsPerson ?? "ausente", severity: action.severity };
+      const reading = { tenantId: scope.tenantId, propertyId: scope.propertyId, conversationId: scope.id, messageId: input.messageId ?? null, needsPerson: action.needsPerson ?? "ausente", severity: action.severity, reply };
       // sem resposta a caminho não há condução: a releitura da falha ignora o `not_yet`
       if (action.needsPerson === "not_yet" && !input.replyFailed) {
         await logReading(db, reading);
@@ -279,7 +303,7 @@ export async function runIncidentDetector(
       const id = await insertIncident(db, { tenantId: scope.tenantId, scope, summary: action.summary, severity: action.severity, category: action.category, messageId: input.messageId ?? null });
       if (!id) return { status: "error" };
       try {
-        await (deps.notifyOpened
+        if (alerts(action.severity)) await (deps.notifyOpened
           ? deps.notifyOpened({ conversationId: scope.id, propertyId: scope.propertyId, guestName: scope.guestName, summary: action.summary, severity: action.severity })
           : defaultNotify(db, { conversationId: scope.id, propertyId: scope.propertyId, guestName: scope.guestName, summary: action.summary, severity: action.severity }));
       } catch {
@@ -311,7 +335,7 @@ export async function runIncidentDetector(
     if (ok) {
       try {
         const inc = view.resolved.find((x) => x.id === action.incidentId);
-        await (deps.notifyOpened
+        if (alerts(inc?.severity ?? "normal")) await (deps.notifyOpened
           ? deps.notifyOpened({ conversationId: scope.id, propertyId: scope.propertyId, guestName: scope.guestName, summary: inc?.summary ?? "Ocorrência reaberta", severity: inc?.severity ?? "normal" })
           : defaultNotify(db, { conversationId: scope.id, propertyId: scope.propertyId, guestName: scope.guestName, summary: `Reaberta: ${inc?.summary ?? ""}`, severity: inc?.severity ?? "normal" }));
       } catch {

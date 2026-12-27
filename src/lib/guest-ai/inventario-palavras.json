@@ -449,6 +449,11 @@
   "destino": "fica",
   "motivo": "formato, endereço de página, data ou texto de contrato; não julga o que foi dito"
  },
+ "guest-ai/data/registered-value-scrub.ts#FACT_FORMS": {
+  "palavras": 10,
+  "destino": "fica",
+  "motivo": "formato: data, horário, dinheiro e endereço de página; não julga o que foi dito"
+ },
  "guest-ai/dossier/normalize.ts#kindOfPlaybookRow": {
   "palavras": 23,
   "destino": "fica",
@@ -729,7 +734,7 @@
   "destino": "fica",
   "motivo": "segurança: senha ou dado pessoal não sai do sistema"
  },
- "guest-ai/slot.server.ts#requestGuestAiReply": {
+ "guest-ai/slot.server.ts#produceReply": {
   "palavras": 4,
   "destino": "fica",
   "motivo": "formato, endereço de página, data ou texto de contrato; não julga o que foi dito"
@@ -798,6 +803,11 @@
   "palavras": 22,
   "destino": "muda",
   "motivo": "suspeita de promessa: pede releitura e vale a IA, salvo horário, benefício, senha ou ação em 1ª pessoa (M7.5.53)"
+ },
+ "guest-ai/validation/commitment-text.ts#ALSO_NOTIFIED": {
+  "palavras": 8,
+  "destino": "fica",
+  "motivo": "estrutura da oração (a quem o aviso se dirige): aviso a outra pessoa segue contando como ação concluída"
  },
  "guest-ai/validation/commitment-text.ts#ARRIVAL_TOPIC": {
   "palavras": 7,
@@ -893,6 +903,11 @@
   "palavras": 21,
   "destino": "muda",
   "motivo": "regra do titular (extensão uma vez; chegada tardia com acesso autônomo) detectada por palavra"
+ },
+ "guest-ai/validation/commitment-text.ts#GUEST_NOTICE": {
+  "palavras": 18,
+  "destino": "fica",
+  "motivo": "estrutura da oração (a quem o aviso se dirige): aviso a outra pessoa segue contando como ação concluída"
  },
  "guest-ai/validation/commitment-text.ts#GUEST_SELF_SERVICE": {
   "palavras": 45,

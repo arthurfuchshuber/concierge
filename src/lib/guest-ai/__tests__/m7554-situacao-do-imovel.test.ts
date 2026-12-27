@@ -32,6 +32,7 @@ class FakeDb {
       is: (k: string, v: unknown) => (f.push((r) => (r[k] ?? null) === v), q),
       gte: (k: string, v: unknown) => (f.push((r) => r[k] != null && s(r[k]) >= s(v)), q),
       lt: (k: string, v: unknown) => (f.push((r) => r[k] != null && s(r[k]) < s(v)), q),
+      not: (k: string, _op: string, v: unknown) => (f.push((r) => (r[k] ?? null) !== v), q),
       order: () => q,
       limit: (n: number) => ((lim = n), q),
       then: (ok: (v: unknown) => unknown, no?: (e: unknown) => unknown) => {
@@ -206,7 +207,7 @@ describe("roteiro: princípio, sem lista de situações nem frase pronta", () =>
   const p = buildSystemPrompt("airbnb");
   it("a equipe decide a exceção de horário e o pedido chega a ela, sem promessa", () => {
     expect(p).toMatch(/abrir exceção a eles é decisão da equipe, em qualquer situação do imóvel/);
-    expect(p).toMatch(/mesmo que só pergunte se daria, tem o pedido levado a ela: teamDecision .* early_checkin ou late_checkout em formalChangeRequests/);
+    expect(p).toMatch(/mesmo que só pergunte se daria, tem o pedido levado à equipe: teamDecision .* early_checkin em formalChangeRequests/);
     expect(p).toMatch(/sem prometer, negar, dar prazo nem garantir aviso/);
     expect(p).toMatch(/Imóvel pronto não é entrada liberada/);
     expect(p).not.toMatch(/você trata sozinha os pedidos de horário/);

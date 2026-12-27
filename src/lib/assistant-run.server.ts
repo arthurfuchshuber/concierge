@@ -140,10 +140,12 @@ export async function runAssistantTurn(params: {
   let data = params.data;
   // Rastro do turno (M7.2 7.2.1): começa antes de qualquer gravação ou chamada a modelo.
   const { toolScope } = await import("@/lib/assistant/tool-scope");
-  const { TurnTrace, turnFailureReason } = await import(
+  const { TurnTrace, turnFailureReason, SYNTHESIS_REASON } = await import(
     "@/lib/assistant/turn-trace"
   );
   const trace = new TurnTrace();
+  // M8: sem a versão, a resposta sai do mesmo jeito
+  trace.version = await import("@/lib/assistant/version-mark.server").then((m) => m.assistantVersion()).catch(() => null);
   const db = params.supabase as unknown as AnyClient;
   // F6: conta do turno, para marcar as mensagens novas e delimitar o que pode ser relembrado.
   const { memoryAccount, accountStamp, recallable, countStored, visibleHistory, memoryBlock, buildMemoryTool, withRecalledReach } = await import(
@@ -682,7 +684,7 @@ export async function runAssistantTurn(params: {
           {
             reason:
               run.stop ??
-              (run.synthesis === "skipped" ? "sintese_sem_tempo" : run.synthesis === "done" ? "sintese" : null),
+              (run.synthesis ? SYNTHESIS_REASON[run.synthesis] : null),
           },
         ),
         ...(budgetStatus === "elastic" ? { budget: "elastic" } : {}),

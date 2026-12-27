@@ -3,6 +3,7 @@ import type { ScreenContext } from "@/lib/screen-routine";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { cityKey } from "@/lib/city-key";
+import { channelVoiceOf } from "@/lib/guest-ai/turn/channel-voice";
 import {
   REGIONAL_DEFAULT_NEIGHBORHOODS,
   REGIONAL_VALIDITY_HOURS,
@@ -264,7 +265,7 @@ async function instructOne(p: {
   const db = await admin();
   const { data: conv } = await db
     .from("property_chat_conversations")
-    .select("id, property_id, guest_session_id, guest_name, status, properties:property_id(name, wifi_password, gate_code, lock_code, pin_code)")
+    .select("id, property_id, guest_session_id, guest_name, status, properties:property_id(name, country, wifi_password, gate_code, lock_code, pin_code)")
     .eq("id", p.conversationId)
     .maybeSingle();
   if (!conv) return { sent: false, learning: null, failed: true };
@@ -290,6 +291,7 @@ async function instructOne(p: {
   const r = await composeInstructedReply({
     conversationId: p.conversationId,
     propertyName: prop?.name ?? "",
+    voice: channelVoiceOf(conv.guest_session_id, prop?.country),
     guestName: conv.guest_name ?? null,
     history: history as never,
     aiQuestion: ((turns ?? []) as Array<{ internal_question?: string | null }>)[0]?.internal_question ?? null,
@@ -881,6 +883,10 @@ export const runEditLearning = createServerOnlyFn(async (data: ReturnType<typeof
       evidence: { source: "team_instruction", propertyId: String(e.property_id), refs: ["edit"], closed: true },
     });
     if (!v.ok) throw new Error("O texto precisa ter de 15 a 400 letras, sem senha, telefone, código de reserva ou valor em dinheiro.");
+    const { fetchStoredTextGuard } = await import("@/lib/guest-ai/data/credentials.server");
+    const guard = await fetchStoredTextGuard(String(e.property_id));
+    if (!guard) throw new Error("Não foi possível conferir o texto agora. Tente de novo em instantes.");
+    if (!guard.storable(data.statement)) throw new Error("O texto tem uma senha ou um número que parece código. Tire esse número e salve de novo.");
     const { error } = await db.from("guest_ai_learning_entries").update({ statement: data.statement }).eq("id", data.id).eq("status", "pending");
     if (error) throw new Error("Não foi possível salvar.");
     return { ok: true };

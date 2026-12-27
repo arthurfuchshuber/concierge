@@ -221,7 +221,7 @@ export const RESERVATION_CANCELLATION_COLUMNS = ["id", "property_id", "checkin_d
  */
 export const RESERVATION_PLATFORM_FORBIDDEN_COLUMNS = ["ota_reservation", "ota_reservation_restricted", "ota_reviews"] as const;
 /** Cards da operação da reserva (previsões de chegada/saída e status), sem dados de limpeza ou custo. */
-export const RESERVATION_CARD_COLUMNS = ["kind", "status", "arrival_time_override", "arrival_date_override", "arrival_time_source", "late_checkout_time", "done_at", "reservation_id", "property_id"] as const;
+export const RESERVATION_CARD_COLUMNS = ["kind", "status", "arrival_time_override", "arrival_date_override", "arrival_time_source", "late_checkout_time", "late_checkout_approved_at", "late_checkout_by", "done_at", "reservation_id", "property_id"] as const;
 export const ARRIVAL_STATUS_COLUMNS = [
   "kind",
   "status",
@@ -240,7 +240,7 @@ export const ARRIVAL_STATUS_COLUMNS = [
 ] as const;
 export const ACCESS_LOG_COLUMNS = ["id", "property_id", "checkin_date"] as const;
 /** G2 · ações operacionais: estado do card (sem preço, limpeza ou autores). Usada só por `data/ops-state.server.ts`. */
-export const OPS_CARD_COLUMNS = ["kind", "status", "done_at", "arrival_time_override", "arrival_time_source", "muted_until", "late_checkout_time", "late_checkout_approved_at", "reservation_id"] as const;
+export const OPS_CARD_COLUMNS = ["kind", "status", "done_at", "arrival_time_override", "arrival_time_source", "muted_until", "late_checkout_time", "late_checkout_approved_at", "reservation_id", "note"] as const;
 /** G2 · limites oficiais de horário do imóvel (mesmos do formulário do guia). */
 export const OPS_PROPERTY_TIME_COLUMNS = ["id", "owner_id", "checkin_time", "checkin_time_max", "checkout_time", "checkout_time_min"] as const;
 export const LISTING_COLUMNS = ["property_id", "normalized", "synced_at"] as const;

@@ -3,7 +3,8 @@
 // Tudo recebe o cliente DA PESSOA (RLS) e a lista de imóveis que ela enxerga; nada aqui importa o cliente administrativo.
 // Só LÊ. Onde o dado não existe no cadastro, o resultado diz que não existe (não inventa).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
-import { addressKey } from "@/lib/guest-ai/property-complex";
+import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
+import { addressKey, buildPropertyComplex } from "@/lib/guest-ai/property-complex";
 import { groupByListing, type ReservationListingRow } from "@/lib/reservation-listing";
 import {
   ledgerTotals,
@@ -161,11 +162,13 @@ type CheckoutStatusRow = {
   reservation_id: string | null;
   status: string | null;
   done_at: string | null;
+  concluded_at: string | null;
+  cleaning_type: string | null;
   assigned_provider_id: string | null;
 };
 type TaskRow = { property_id: string | null; category: string; priority: string; status: string };
 
-type LimpezasContagem = { aguardando: number; emAndamento: number; concluidas: number };
+type LimpezasContagem = { aguardando: number; emAndamento: number; concluidas: number; naoRealizadas: number };
 type PendenciasContagem = { total: number; manutencao: number; altaPrioridade: number };
 
 export type Panorama = {
@@ -184,7 +187,7 @@ export type Panorama = {
   detalhes?: PanoramaDetalhes | null;
 };
 
-type SituacaoLimpeza = "aguardando" | "em_andamento" | "concluida";
+type SituacaoLimpeza = "aguardando" | "em_andamento" | "concluida" | "nao_realizada";
 type SaidaItem = { reservationId: string; imovelId: string; imovel: string; saida: string };
 export type PanoramaDetalhes = {
   porImovel: Array<{
@@ -214,18 +217,20 @@ function checkoutDone(s: CheckoutStatusRow | undefined) {
   return Boolean(s && (s.status === "done" || s.done_at));
 }
 
-// Estado de cada limpeza (uma por check-out real): concluída = a baixa do check-out foi dada; em andamento = já há
-// prestador designado e ainda não concluída; aguardando = sem prestador e não concluída.
+// Estado de cada limpeza (uma por check-out real), pelo mesmo registro que a Fila de Limpeza e `property-live-state`
+// usam: só `concluded_at` conclui. A baixa do check-out libera o imóvel, não prova limpeza feita. Conclusão sem tipo é
+// "Limpeza não será realizada". Em andamento = prestador designado; aguardando = sem prestador.
 function cleaningState(s: CheckoutStatusRow | undefined): SituacaoLimpeza {
-  if (checkoutDone(s)) return "concluida";
+  if (s?.concluded_at) return s.cleaning_type ? "concluida" : "nao_realizada";
   return s?.assigned_provider_id ? "em_andamento" : "aguardando";
 }
 
 export function classifyCleanings(checkouts: ResRow[], statuses: Map<string, CheckoutStatusRow>) {
-  const out = { aguardando: 0, emAndamento: 0, concluidas: 0 };
+  const out = { aguardando: 0, emAndamento: 0, concluidas: 0, naoRealizadas: 0 };
   for (const r of checkouts) {
     const s = cleaningState(statuses.get(r.id));
     if (s === "concluida") out.concluidas += 1;
+    else if (s === "nao_realizada") out.naoRealizadas += 1;
     else if (s === "em_andamento") out.emAndamento += 1;
     else out.aguardando += 1;
   }
@@ -305,15 +310,16 @@ export async function loadPanorama(args: {
     imoveisAtivos: ids.length,
     checkins: 0,
     checkouts: 0,
-    limpezas: { aguardando: 0, emAndamento: 0, concluidas: 0 },
+    limpezas: { aguardando: 0, emAndamento: 0, concluidas: 0, naoRealizadas: 0 },
     ocupacaoGlobalPct: 0,
     pendenciasAbertas: { total: 0, manutencao: 0, altaPrioridade: 0 },
     alertas: { checkoutsAtrasados: 0, limpezasNaoIniciadas: 0 },
     topManutencao: [],
     premissas: [
-      "check-ins/check-outs = reservas confirmadas ou concluídas (bloqueios e canceladas não contam)",
-      "limpeza concluída = baixa do check-out dada; em andamento = prestador designado e ainda sem baixa; aguardando = sem prestador e sem baixa",
-      "alertas olham os últimos 2 dias: check-out sem baixa, e limpeza de check-out sem prestador nem baixa",
+      "check-ins/check-outs = reservas confirmadas ou concluídas (bloqueios e canceladas não contam; quem não compareceu não gera check-out nem limpeza)",
+      "limpeza concluída = limpeza finalizada (a baixa do check-out sozinha não conclui); em andamento = prestador designado e ainda não finalizada; aguardando = sem prestador e não finalizada; não realizada = dispensada pela equipe",
+      "alertas olham os últimos 2 dias: check-out sem baixa, e limpeza de check-out sem prestador e não finalizada",
+      "sem baixa, sem prestador ou não finalizada = falta de registro no sistema, não prova de que não foi feito",
       "ocupação = noites ocupadas ÷ (imóveis × dias do período)",
     ],
     lacunas,
@@ -344,15 +350,15 @@ export async function loadPanorama(args: {
   const tasks = (taskQ.data ?? []) as TaskRow[];
 
   const inWin = (d: string) => d >= de && d <= ate;
-  const checkoutsJanela = reservas.filter((r) => inWin(r.checkout_date));
+  const saidasLidas = reservas.filter((r) => inWin(r.checkout_date));
   const checkinsJanela = reservas.filter((r) => inWin(r.checkin_date));
   base.checkins = checkinsJanela.length;
-  base.checkouts = checkoutsJanela.length;
 
   // baixa/prestador dos check-outs (janela + últimos 2 dias, para os alertas)
-  const recentes = reservas.filter((r) => r.checkout_date >= lookback && r.checkout_date <= today);
-  const alvo = [...new Map([...checkoutsJanela, ...recentes].map((r) => [r.id, r])).values()];
+  const recentesLidas = reservas.filter((r) => r.checkout_date >= lookback && r.checkout_date <= today);
+  const alvo = [...new Map([...saidasLidas, ...recentesLidas].map((r) => [r.id, r])).values()];
   const statuses = new Map<string, CheckoutStatusRow>();
+  const naoCompareceu = new Set<string>();
   let baixaLida = true;
   for (const part of chunk(
     alvo.map((r) => r.id),
@@ -360,17 +366,25 @@ export async function loadPanorama(args: {
   )) {
     const { data, error } = await args.db
       .from("guest_arrival_status")
-      .select("reservation_id, status, done_at, assigned_provider_id")
-      .eq("kind", "checkout")
+      .select("reservation_id, kind, status, done_at, concluded_at, cleaning_type, assigned_provider_id")
+      .in("kind", ["checkin", "checkout"])
       .in("reservation_id", part);
     if (error) {
       baixaLida = false;
       lacunas.push("não consegui ler a baixa dos check-outs");
       break;
     }
-    for (const s of (data ?? []) as CheckoutStatusRow[])
-      if (s.reservation_id) statuses.set(s.reservation_id, s);
+    for (const s of (data ?? []) as Array<CheckoutStatusRow & { kind: string }>) {
+      if (!s.reservation_id) continue;
+      if (s.kind === "checkout") statuses.set(s.reservation_id, s);
+      else if (s.status === "no_show") naoCompareceu.add(s.reservation_id);
+    }
   }
+  // Mesma regra do quadro (titular, 04/12/2026): quem não compareceu não tem saída nem limpeza.
+  const houveEstadia = (r: ResRow) => !naoCompareceu.has(r.id);
+  const checkoutsJanela = saidasLidas.filter(houveEstadia);
+  const recentes = recentesLidas.filter(houveEstadia);
+  base.checkouts = checkoutsJanela.length;
   base.limpezas = classifyCleanings(checkoutsJanela, statuses);
   base.ocupacaoGlobalPct = globalOccupancyPct(reservas, ids, de, ate);
   const atrasados = recentes.filter(
@@ -437,7 +451,7 @@ export function renderPanoramaLines(p: Panorama): string[] {
       ? `check-ins e check-outs: ${NAO_LIDO}`
       : `${p.checkins} check-in(s), ${p.checkouts} check-out(s)`;
   const limpezas = l
-    ? `${l.aguardando} aguardando, ${l.emAndamento} em andamento, ${l.concluidas} concluída(s)`
+    ? `${l.aguardando} aguardando, ${l.emAndamento} em andamento, ${l.concluidas} concluída(s)${l.naoRealizadas ? `, ${l.naoRealizadas} não realizada(s)` : ""}`
     : NAO_LIDO;
   const lines = [
     `PANORAMA OPERACIONAL DE HOJE (${p.periodo.hoje}): ${p.imoveisAtivos} imóvel(is) ativo(s); ${movimento}; limpezas: ${limpezas}.`,
@@ -445,16 +459,17 @@ export function renderPanoramaLines(p: Panorama): string[] {
       ? `Pendências abertas: ${pend.total} (${pend.manutencao} de manutenção, ${pend.altaPrioridade} de alta prioridade).`
       : `Pendências abertas: ${NAO_LIDO}.`,
   ];
-  if (!p.alertas) return [...lines, `Alertas imediatos: ${NAO_LIDO}.`];
+  // Falta de registro não prova que não foi feito (M7.5.78): a linha vai em todo turno e diz só o que o sistema sabe.
+  if (!p.alertas) return [...lines, `Saídas e limpezas sem registro: ${NAO_LIDO}.`];
   const alertas: string[] = [];
   if (p.alertas.checkoutsAtrasados)
-    alertas.push(`${p.alertas.checkoutsAtrasados} check-out(s) atrasado(s) sem baixa`);
+    alertas.push(`${p.alertas.checkoutsAtrasados} saída(s) de dias anteriores sem baixa`);
   if (p.alertas.limpezasNaoIniciadas)
-    alertas.push(`${p.alertas.limpezasNaoIniciadas} limpeza(s) sem prestador nem baixa`);
+    alertas.push(`${p.alertas.limpezasNaoIniciadas} limpeza(s) sem prestador e não finalizada(s)`);
   lines.push(
     alertas.length
-      ? `Alertas imediatos: ${alertas.join("; ")}.`
-      : "Alertas imediatos: nenhum identificado.",
+      ? `Sem registro no sistema (pode já ter sido feito): ${alertas.join("; ")}.`
+      : "Saídas e limpezas sem registro: nenhuma identificada.",
   );
   return lines;
 }
@@ -487,6 +502,7 @@ export function hasAmenity(raw: unknown, wanted: string): boolean {
 export type PropertyRow = {
   id: string;
   name: string | null;
+  short_description?: string | null;
   address: string | null;
   address_note?: string | null;
   city: string | null;
@@ -504,7 +520,7 @@ export type PropertyRow = {
 };
 
 export const PORTFOLIO_COLUMNS =
-  "id, name, address, address_note, city, state, apartment_number, apartment_floor, in_condominium, has_elevator, parking_spots, gate_label, airbnb_guest_count, airbnb_bedroom_count, airbnb_bathroom_count, airbnb_amenities";
+  "id, name, short_description, address, address_note, city, state, apartment_number, apartment_floor, in_condominium, has_elevator, parking_spots, gate_label, airbnb_guest_count, airbnb_bedroom_count, airbnb_bathroom_count, airbnb_amenities";
 
 // Chave do prédio/complexo: a MESMA da IA de hóspedes (rua + número + cidade, sem apto nem CEP). Sem número: endereço sem o número da unidade + cidade. Sem endereço não há como agrupar (chave nula).
 export function complexKey(p: Pick<PropertyRow, "address" | "city">): string | null {
@@ -616,12 +632,21 @@ export function groupComplexes(rows: PropertyRow[]) {
       for (const s of seen) bump(s);
     }
     const condo = units.some((u) => u.in_condominium);
+    // A natureza das áreas externas é a MESMA leitura da IA de hóspedes: comodidade declarada não prova uso comum.
+    const locais = units.map((u) => ({
+      id: u.id,
+      name: publicPropertyTitle(u.name),
+      shortDescription: u.short_description ?? null,
+      address: u.address,
+      city: u.city,
+    }));
+    const natureza = new Map(locais.map((u) => [u.id, buildPropertyComplex(u, locais)?.outdoorAreas ?? null]));
     return {
       endereco: units[0]?.address ?? null,
       cidade: units[0]?.city ?? null,
       emCondominio: condo,
       totalUnidades: units.length,
-      areasComunsDeclaradas: [...areas.entries()].map(([item, unidades]) => ({
+      areasDeclaradas: [...areas.entries()].map(([item, unidades]) => ({
         item,
         declaradoEmUnidades: unidades,
       })),
@@ -635,10 +660,11 @@ export function groupComplexes(rows: PropertyRow[]) {
         banheiros: u.airbnb_bathroom_count,
         vagasGaragem: u.parking_spots?.length ?? 0,
         emCondominio: Boolean(u.in_condominium),
+        areasExternas: natureza.get(u.id) ?? null,
       })),
       observacao: key.startsWith("sem-endereco:")
         ? "imóvel sem endereço cadastrado: não dá para saber se divide prédio com outro"
-        : "áreas comuns vêm do que está declarado no cadastro e no anúncio; o cadastro não tem um campo próprio para áreas do condomínio",
+        : "areasDeclaradas é o que o cadastro e o anúncio de cada unidade declaram, não prova de uso comum; areasExternas diz a natureza: compartilhada = alguma unidade do local declara uso comum; privativa_declarada = é só daquela unidade; multiplas_unidades = há outras unidades e nenhuma declara; null = sem outra unidade no local",
     };
   });
 }

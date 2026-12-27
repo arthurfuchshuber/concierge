@@ -13,6 +13,7 @@
  *
  * Somente servidor. Nunca envia calendário, preço ou disponibilidade.
  */
+import { channexFetch } from "@/lib/channex-call-log.server";
 import { getChannelCached } from "@/lib/channex-channel-cache.server";
 const BASE = "https://app.channex.io/api/v1";
 const APP_BASE = "https://app.channex.io";
@@ -25,7 +26,7 @@ const db = (admin: Admin) => admin as unknown as { from: (t: string) => any };
 async function cx<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<T> {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
   if (!key) throw new Error("Conexão com o Airbnb não configurada.");
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await channexFetch(`${BASE}${path}`, {
     method,
     headers: {
       "user-api-key": key,
@@ -42,7 +43,8 @@ async function cx<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknow
  * Garante nos canais do Airbnb as duas opções da Channex que liberam o repasse do coanfitrião:
  * `cohost_payout_calculations` (extrai e calcula as cotas no webhook) e `allow_payout_update`
  * (aceita as atualizações de repasse enviadas depois pela plataforma). Ambas precisam estar `true`.
- * Melhor esforço: nunca derruba a conexão nem a sincronização. Mantém as demais opções do canal.
+ * Melhor esforço: nunca derruba a conexão nem a sincronização. As demais opções vão junto porque o PUT troca o bloco
+ * `settings` INTEIRO (documentação do fornecedor, 27/12/2026); os acessos vão como vieram, mascarados.
  */
 export async function ensureChannelCohostSettings(channelId: string): Promise<void> {
   try {
