@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T00:44:27.835Z";
+export const GENERATED_AT = "2026-12-27T01:39:31.377Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5188,6 +5188,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/playbook-listing-fields.ts",
     "audience": [],
     "content_hash": "a84336379100405a5011631cdd53957d"
+  },
+  {
+    "doc_key": "rule:listsReader",
+    "kind": "rule",
+    "title": "Regra — listsReader",
+    "content": "M7.5.77: quem pode editar o Dossiê lê as listas que edita (perguntas, saída e emergência). Na sessão do membro elas voltam vazias, sem erro, e salvar\npor cima apagaria o que a pessoa não viu. Quem não pode editar continua lendo só com a própria sessão.",
+    "source_path": "src/lib/playbook.functions.ts",
+    "audience": [],
+    "content_hash": "f789e5b7441800198c270fcf317c5c0f"
   },
   {
     "doc_key": "rule:liveDateOverride",
