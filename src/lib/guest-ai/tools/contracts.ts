@@ -38,6 +38,10 @@ export interface GuestToolContext {
   privateTerms?: readonly string[];
   /** Porta do portfólio (imóveis da mesma conta). Ausente ⇒ `query_portfolio` não é oferecida. */
   portfolio?: PortfolioPort | null;
+  /** M7.5.82 · porta de leitura do anúncio de uma opção já oferecida. Ausente ⇒ `read_listing` não é oferecida. */
+  offeredListing?: ((listingId: string, signal: AbortSignal) => Promise<OfferedListingFacts | null>) | null;
+  /** M7.5.82 · anúncios que o `query_portfolio` ENTREGOU neste turno; o executor preenche, a porta confere. */
+  offeredNow?: Set<string>;
   /**
    * Etapa 2.1B (Fase 1): escopo da EVIDÊNCIA de unidades — conta (tenant) do turno validado. Só carimba a
    * evidência que o executor extrai do retorno de `query_portfolio`; nunca vai ao modelo nem a ferramenta
@@ -118,6 +122,15 @@ export interface PortfolioSearchResult {
 /** `null` = leitura falhou (a IA não nega alternativa por causa disso). Lista solta = porta sem funil (compatível). */
 export type PortfolioPort = (q: PortfolioQuery, signal: AbortSignal) => Promise<PortfolioSearchResult | PortfolioListing[] | null>;
 
+/** M7.5.82 · o que o anúncio de uma opção diz em público, já filtrado (sem acesso, endereço, preço nem contato). */
+export interface OfferedListingFacts {
+  name: string;
+  url: string;
+  blocks: Array<{ field: string; lines: string[] }>;
+  /** Alguma leitura bateu no teto. */
+  partial: boolean;
+}
+
 /** Transporte HTTP injetável (produção: gateway do Google Maps; testes: falso, sem rede). */
 export type MapsHttp = (
   path: string,
@@ -186,6 +199,8 @@ export type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number];
 
 export interface GuestTool<A> {
   readonly spec: LlmToolSpec;
+  /** Teto próprio do resultado; ausente ⇒ `TOOL_RESULT_MAX_CHARS`. */
+  readonly resultMaxChars?: number;
   /** Valida os argumentos crus do modelo. `null` ⇒ `argumentos_invalidos`. */
   parse(raw: unknown): A | null;
   execute(args: A, ctx: GuestToolContext, deps: ToolExecDeps): Promise<ToolResult>;

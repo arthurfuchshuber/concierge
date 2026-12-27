@@ -76,6 +76,7 @@ async function attend(t: Tables, answers: unknown, o: { env?: Record<string, str
     turn,
     data: String(turn[0]?.messages[1]?.content ?? ""),
     gaps: [...db.gaps],
+    push: [...edge.push],
     rpc: (fn: string) => db.calls.filter((c) => c.fn === fn).map((c) => c.args),
     events: (type: string) => db.writes.filter((w) => w.table === "ai_system_events" && w.row["event_type"] === type).map((w) => w.row),
     wrote: (table: string) => db.writes.filter((w) => w.table === table).map((w) => w.row),
@@ -137,6 +138,21 @@ describe("o que a IA lê", () => {
     const fact = a.data.slice(a.data.indexOf('"id":"ctx:mesmo_local"')).slice(0, 900);
     expect(fact).toContain("Studio Dois térreo, completo");
     expect(fact).toMatch(/iguais_a_esta.*Andar do imóvel: térreo.*Studio Dois/);
+  });
+
+  it("M7.5.82: pergunta sobre a opção já enviada é respondida pelo anúncio dela, sem chamar a equipe", async () => {
+    const link = "https://www.airbnb.com.br/rooms/1234567890";
+    const t = scene("E essa casa que você mandou, tem escada?", {
+      properties: [property(), property({ id: PROP2, name: "Casa Dois", address: "Rua Dois, 90", lock_code: "7391" })],
+      property_listing_raw_data: [{ property_id: PROP2, airbnb_listing_id: "1234567890", synced_at: "2026-12-27T03:00:00Z", sync_paused_at: null, not_found_at: null, normalized: { facts: [{ key: "aviso_0", content: "É preciso subir uma escada." }, { key: "instrucoes_checkin", content: "ISCA" }] } }],
+    });
+    t["property_chat_messages"]!.push({ ...guest(`Veja a Casa Dois: ${link}`), id: id("e", 2), role: "assistant", sender_type: "ai", delivery_status: "sent", created_at: "2026-12-27T20:50:00.000Z" });
+    const a = await attend(t, [{ tool: "read_listing", args: { link } }, says({ reply: "Sim, é preciso subir uma escada para chegar." })]);
+    const result = (a.turn[1]?.messages ?? []).filter((m) => m.role === "tool").map((m) => String(m.content)).join();
+    expect(result).toContain("É preciso subir uma escada.");
+    expect(result).not.toContain("ISCA");
+    expect(a.push).toEqual([]);
+    expect(a.gaps).toEqual([]);
   });
 
   it("na janela, a instrução de entrada chega sem a senha; fora dela, nem a instrução", async () => {

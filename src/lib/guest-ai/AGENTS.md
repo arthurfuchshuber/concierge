@@ -909,6 +909,14 @@ Testes: `__tests__/m7551-mesmo-local.test.ts`; mutantes em `tools/m7551-mutantes
 - A marca de público olha a pergunta; a resposta e o valor do campo próprio passam pela mesma `faqAudience`, porque podem dizer como entrar naquela unidade. É reforço, não garantia: não aumente a lista de palavras. O código garante o segredo (inclusive número solto de 4 a 8 algarismos); o alcance da frase é julgamento da IA.
 - Medido em 26/12 com os anúncios reais: 0,4 a 5,3 mil caracteres por unidade, nenhuma no teto de 6 mil. As iguais somam até cerca de 2,8 mil antes dos recortes (27/12) e são as primeiras a sair no teto.
 
+## A IA lê o anúncio da opção que ofereceu (M7.5.82, 27/12/2026, titular)
+Testes: `__tests__/m7582-ler-anuncio.test.ts` e a montagem real; mutantes em `tools/m7582-mutantes.mjs`. Custo autorizado: até US$ 1,10 por mês.
+- `read_listing` (`tools/listing-read.ts`) recebe só o link oficial. Quem autoriza é `data/offered-listing.server.ts`: o link veio do `query_portfolio` entregue neste turno (`offeredNow`) ou está em mensagem da IA enviada nesta conversa. Link escrito pela pessoa não autoriza. Conta, cidade e conversa vêm do turno; toda recusa é o mesmo `indisponivel`.
+- `offered-listing.ts` declara as classes que passam; classe nova fica fora. Regra publicada pode ser dita. Nunca passam: entrada, endereço, preço, contato, valor cadastrado e segredo. Preço e disponibilidade são só da busca. Sem a conferência com os valores cadastrados, nada sai.
+- O teto é de 6 mil caracteres, corta do fim e declara. Não escolha frases por palavra.
+- O anúncio lido prova só a identidade da unidade (evidência sem datas), nunca disponibilidade nem oferta.
+- A IA do painel não precisa dela: `consultar_dossie` já lê o Dossiê dos imóveis que a pessoa enxerga.
+
 ## A IA dá baixa no que se resolveu sem gasto nem visita (M7.5.50, etapa 2, 26/12/2026, titular)
 Testes: `src/lib/guest-ai-incidents/__tests__/m7550-baixa.test.ts`; mutantes em `tools/m7550b-mutantes.mjs`.
 - Ao encerrar pela fala do hóspede, o leitor aponta a fala que prova (`proof`, código `m1`, `m2`... do prompt), `teamAction` (`none` só orientação, `done` a equipe já fez, `pending` ainda falta gasto, reparo, cobrança ou visita), `safetyRisk` e `queueReasonSettled`. O código confere: a prova existe, é do hóspede e veio depois do chamado. Campo ausente ou inválido vale pelo lado que NÃO fecha.

@@ -116,6 +116,8 @@ describe("B2.2 · nada de produção usa a capacidade multipropriedade ou o guar
     path.join(SRC, "lib/guest-silent-facts.server.ts"),
     // M7.5.51 (26/12/2026): frase de outra unidade do mesmo endereço só atravessa se o guard REAL não achar segredo. Lista nominal.
     path.join(ROOT, "same-place.ts"),
+    // M7.5.82 (27/12/2026): frase do anúncio de uma opção oferecida só sai se o guard REAL não achar segredo. Lista nominal.
+    path.join(ROOT, "offered-listing.ts"),
     // M7.5.61 (27/12/2026): a gravação preparada pelo Assistente recusa texto com a marca do guard REAL. Lista nominal.
     path.join(SRC, "lib/assistant/masked-text.ts")]));
   // B2.4: `shadow/telemetry.ts` só lê a VERSÃO da resolução de autoridade; proibido em produção (b24-isolation).

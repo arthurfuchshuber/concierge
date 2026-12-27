@@ -62,6 +62,7 @@ import { ALTERNATIVE_PURPOSE, authorizeCandidateProperty, primaryDossierTarget }
 import { localDate, portfolioCandidateIds, type CalendarFact } from "@/lib/guest-ai/calendar-occupancy";
 import { propertyTimeZoneOrNull } from "@/lib/property-timezone";
 import { fetchPortfolioListings } from "@/lib/guest-ai/data/property-calendar.server";
+import { fetchOfferedListing } from "@/lib/guest-ai/data/offered-listing.server";
 import { loadStayAuthorizationSource } from "@/lib/guest-ai/data/stay-authorization.server";
 import { loadSenderIdentitySource } from "@/lib/guest-ai/data/sender-identity.server";
 import {
@@ -1141,6 +1142,8 @@ export async function generateGuestAiTurn(
       };
     };
     // ferramentas de consulta (Google Places / rotas): origem = coordenadas do imóvel do turno validado
+    // M7.5.82: anúncios entregues pelo portfólio em qualquer tentativa deste turno (a leitura de um deles é autorizada)
+    const offeredNow = new Set<string>();
     const loadToolContext = async (): Promise<GuestToolContext | null> => {
       const o = deps.loadPropertyOrigin
         ? await deps.loadPropertyOrigin(turn, db, controller.signal)
@@ -1165,6 +1168,8 @@ export async function generateGuestAiTurn(
         today,
         privateTerms: guestPrivateTerms(turn.guestName),
         portfolio,
+        offeredNow,
+        offeredListing: (id: string, signal: AbortSignal) => fetchOfferedListing(turn, id, { offeredNow: offeredNow.has(id) }, { db: abortableDb(abortableDb(db, controller.signal), signal) }),
         // Etapa 2.1B: só carimba a evidência de unidades com a conta do turno validado (nunca vai ao modelo)
         evidenceScope: { tenantId: turn.tenantId },
       };
