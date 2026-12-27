@@ -70,7 +70,7 @@ describe("inventário: objeto no banco sem arquivo (só alerta)", () => {
 });
 
 // @ts-expect-error módulo .mjs de ferramenta, sem tipos
-import { gerar } from "../../../tools/migrations/gerar-manifesto-v2.mjs";
+import { gerar, posCondicoes } from "../../../tools/migrations/gerar-manifesto-v2.mjs";
 
 describe("manifesto v2 acompanha os arquivos", () => {
   it("diferença só de comentário é classe própria, não igual", () => {
@@ -79,11 +79,30 @@ describe("manifesto v2 acompanha os arquivos", () => {
     expect(r.ok).toBe(false);
     expect(r.formatacao).toBe(true);
   });
-  it("as entradas geradas dos arquivos de 25 e 26/12 estão idênticas às do manifesto (função e gatilho)", () => {
+  it("as entradas geradas dos arquivos desde 25/12 estão idênticas às do manifesto (função e gatilho)", () => {
     const m = JSON.parse(readFileSync("tools/migrations/paridade-manifesto.json", "utf8"));
-    const versoes = m.migrations.map((e: any) => e.version).filter((v: string) => v >= "20261225000000" && v !== "20261226003000");
-    expect(versoes.length).toBeGreaterThanOrEqual(8);
-    for (const g of gerar(versoes)) expect(m.migrations.find((e: any) => e.version === g.version).postconditions).toEqual(g.postconditions);
+    const versoes = m.migrations.map((e: any) => e.version).filter((v: string) => v >= "20261225000000");
+    expect(versoes.length).toBeGreaterThanOrEqual(13);
+    // Regras, índices e privilégios são declarados à mão; o gerador responde só por função e gatilho.
+    const geravel = (p: any) => p.kind === "function" || p.kind === "trigger";
+    for (const g of gerar(versoes))
+      expect(m.migrations.find((e: any) => e.version === g.version).postconditions.filter(geravel), g.version).toEqual(g.postconditions);
+  });
+  it("cobre todas as migrations desde 25/12; a que só insere preços fica isenta e declarada", () => {
+    const m = JSON.parse(readFileSync("tools/migrations/paridade-manifesto.json", "utf8"));
+    const files = readdirSync("supabase/migrations").filter((f) => f >= "20261225" && f < "20261227001501");
+    expect(migrationsSemEntradaNoManifesto({ manifest: m, files })).toEqual([]);
+    expect(m.isentas).toEqual(["20261226161022"]);
+  });
+  it("assinatura sem valor padrão, retorno em tabela como record e só os papéis que o arquivo revoga", () => {
+    const sql = `create or replace function public.f(p_a uuid, p_b date default null, p_c jsonb default null)
+returns table (x int) language sql stable set search_path = public as $x$ select 1 $x$;
+revoke all on function public.f(uuid, date, jsonb) from public, anon, authenticated;
+grant execute on function public.f(uuid, date, jsonb) to authenticated, service_role;`;
+    const [f] = posCondicoes(sql);
+    expect(f.args).toBe("p_a uuid, p_b date, p_c jsonb");
+    expect(f.returnType).toBe("record");
+    expect(f.executeDeniedTo).toEqual(["PUBLIC", "anon"]);
   });
 });
 
