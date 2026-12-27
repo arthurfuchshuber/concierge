@@ -5,6 +5,7 @@
 // Alcance: a pessoa (RLS mais `user_id` explícito) e a MESMA conta do turno. Só leitura, com o cliente dela.
 // (Comentários de linha de propósito: bloco longo em `src/lib` entra na base do Assistente do Painel.)
 import type { AgentTool } from "@/lib/llm/gateway.server";
+import { fetchTextCleaner, type TextCleaner } from "@/lib/guest-ai/data/credentials.server";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
 import { actionStanding, answerWithinReach, OUT_OF_REACH, provenanceOf } from "./memory-validity";
 import { redactPiiForModel } from "./pii-redaction";
@@ -90,7 +91,7 @@ function decode(cursor: string): Position | null {
   return Number.isFinite(Date.parse(created_at)) ? { created_at, role, id } : null;
 }
 
-function shape(r: MemoryRow, propertyIds: readonly string[]) {
+function shape(r: MemoryRow, propertyIds: readonly string[], clean: TextCleaner | null) {
   const situacao = actionStanding(r.meta);
   const base = {
     quando: r.created_at,
@@ -99,13 +100,15 @@ function shape(r: MemoryRow, propertyIds: readonly string[]) {
   };
   if (!answerWithinReach(r.role, r.meta, propertyIds))
     return { ...base, texto: OUT_OF_REACH, resposta_retida: true };
-  const text = SECRET_SCRUBBER.scan(redactPiiForModel(r.content));
+  // só a resposta da IA é conferida com o cadastro: a pergunta é a fala da própria pessoa
+  const content = r.role === "assistant" && clean ? clean(r.content) : r.content;
+  const text = SECRET_SCRUBBER.scan(redactPiiForModel(content));
   const from = r.role === "assistant" && !r.meta?.["executedAction"] ? provenanceOf(r.meta) : null;
   return {
     ...base,
     texto: text.text,
     ...(situacao ? { situacao } : {}),
-    ...(text.status !== "safe" ? { trecho_protegido: true } : {}),
+    ...(text.status !== "safe" || content !== r.content ? { trecho_protegido: true } : {}),
     ...(from?.consultas.length ? { consultas_da_epoca: from.consultas } : {}),
     ...(from && from.registro !== "completo" ? { registro_de_consultas: from.registro } : {}),
   };
@@ -182,8 +185,13 @@ export async function recallConversation(p: {
   const answers = page
     .filter((r) => r.role === "assistant" && answerWithinReach(r.role, r.meta, p.propertyIds))
     .map((r) => provenanceOf(r.meta));
+  // resposta sem o registro completo dos imóveis: confere com todos os que a pessoa enxerga
+  const sources = answers.every((a) => a.registro === "completo")
+    ? answers.flatMap((a) => a.propertyIds)
+    : p.propertyIds;
+  const clean = answers.length ? await fetchTextCleaner(p.db, sources) : null;
   const result = {
-    mensagens: sortAssistantMessages(page).map((r) => shape(r, p.propertyIds)),
+    mensagens: sortAssistantMessages(page).map((r) => shape(r, p.propertyIds, clean)),
     proximo_cursor: more && from ? encode(from) : null,
     ...(outside
       ? {

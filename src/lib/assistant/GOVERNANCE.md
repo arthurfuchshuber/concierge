@@ -209,3 +209,9 @@ continua por `proximoInicio`. Teste: `__tests__/m725-danos-com-hospede.test.ts`.
 
 - O núcleo de seis princípios vive só em `src/lib/ai-principles.ts` e é lido pelas duas IAs; nunca copiar.
 - REGRA PERMANENTE: Ensinamento novo entra primeiro como princípio. O que só couber num caso precisa de justificativa escrita no PR, e o caso vira cenário de teste.
+
+## Texto livre conferido com o cadastro (M7.5.61, etapa 3, 27/12/2026)
+
+- Texto livre que as consultas devolvem passa por `fetchTextCleaner` antes de chegar à IA. Consulta nova que devolva texto livre usa a mesma função.
+- Só com o cliente da própria pessoa: nada aqui amplia o que ela enxerga, e o valor não aparece em resultado, log nem erro.
+- Credencial continua vindo só da ferramenta própria, com as regras dela.

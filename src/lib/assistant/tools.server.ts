@@ -19,6 +19,7 @@ import type { AgentTool } from "@/lib/llm/gateway.server";
 import { scorePropertyMatch } from "@/lib/fuzzy-match";
 import type { AssistantAction, PendingAction } from "@/lib/assistant-types";
 import { buildReadOnlyAssistantTools } from "./tools-readonly.server";
+import { cleanTextFields, fetchTextCleaner } from "@/lib/guest-ai/data/credentials.server";
 import { withPiiRedaction } from "./pii-redaction";
 import {
   fromDbError,
@@ -499,6 +500,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           rows.map((r) => pendingItem(r, names, today)),
           inicio,
         );
+        const clean = await fetchTextCleaner(db, pagina.items.flatMap((i) => (i.property_id ? [i.property_id] : [])));
         const contagem = pendingByProperty(rows, names, today);
         return {
           hoje: today,
@@ -507,7 +509,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           ...(contagem.length > PENDING_PROPERTIES_MAX
             ? { imoveisForaDaContagem: contagem.length - PENDING_PROPERTIES_MAX }
             : {}),
-          itens: pagina.items,
+          itens: cleanTextFields(pagina.items, ["title"], clean),
           ...(pagina.next !== null ? { proximoInicio: pagina.next } : {}),
           ...(lidos.cortado ? { truncado: true, aviso: PARTIAL_READ_NOTE } : {}),
           ...(props.error ? { lacunas: ["não consegui ler os nomes dos imóveis"] } : {}),
