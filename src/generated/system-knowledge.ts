@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T00:12:47.947Z";
+export const GENERATED_AT = "2026-12-27T00:34:13.878Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -16695,10 +16695,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:Write",
     "kind": "rule",
     "title": "Regra — Write",
-    "content": "REGISTRO DE TODA GRAVAÇÃO NA PLATAFORMA (27/12/2026, A10). `channexRequest` já registrava calendário e regras; vínculo,\npublicação, conta, chaves e mensagens saíam por clientes próprios, sem rastro. Mesma tabela (`channex_api_logs`), uma\nlinha por gravação; leituras ficam fora. O texto ao hóspede, arquivos e as configurações da conta (que trazem acessos)\nnunca são guardados, e da resposta só fica o erro. Falha do registro nunca atrapalha a gravação.",
+    "content": "REGISTRO DE TODA GRAVAÇÃO NA PLATAFORMA (27/12/2026, A10). `channexRequest` já registrava calendário e regras; vínculo,\npublicação, conta, chaves e mensagens saíam por clientes próprios, sem rastro. Mesma tabela (`channex_api_logs`), uma\nlinha por gravação; leituras ficam fora. O texto ao hóspede, arquivos e as configurações da conta (que trazem acessos)\nnunca são guardados. Da recusa, o que fica depende da OPERAÇÃO, não da forma do erro: envio ao hóspede guarda só código\ne status (a plataforma pode repetir a mensagem no erro); anúncio, calendário, taxas e vínculo guardam o texto do erro,\ncurto e sem acessos. Falha do registro nunca atrapalha a gravação.",
     "source_path": "src/lib/channex-call-log.server.ts",
     "audience": [],
-    "content_hash": "3136731ff92bae81dd76d8cbb068ea09"
+    "content_hash": "1152105628420c4df57993c4f4b19470"
   },
   {
     "doc_key": "rule:writeAuditLog",
