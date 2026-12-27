@@ -256,6 +256,8 @@ export interface ReleasedLabels {
   others: string[];
   /** Nome de cada entrada fixa, para o catálogo do contrato v8. */
   names?: { lock?: string; gate?: string };
+  /** Há credencial cadastrada cujo nome foi retido por segurança: a lista não prova que algo falta. */
+  incomplete?: true;
 }
 
 /** Rótulo que pode ir à IA: saneado e sem nada com cara de código (valor cadastrado, 3+ algarismos, letra com número). */
@@ -295,8 +297,10 @@ export async function readArrivalInstructionsSanitized(
     if (row["access_mode"] === "pin" && sv(row["pin_code"])) labels.access.push("PIN");
     if (sv(row["wifi_password"])) labels.others.push("Wi-Fi");
     for (const r of extras) {
-      const label = sv(r["value"]) ? safeLabel(s(r["custom_label"]), codes) : null;
+      if (!sv(r["value"])) continue;
+      const label = safeLabel(s(r["custom_label"]), codes);
       if (label) (isAccessPlaceLabel(label) ? labels.access : labels.others).push(label);
+      else labels.incomplete = true;
     }
     const lockText = s(row["lock_instructions"]);
     const gateText = s(row["gate_instructions"]);

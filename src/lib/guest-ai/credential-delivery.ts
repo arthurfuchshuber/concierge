@@ -91,6 +91,53 @@ export function accessUnnamed(reply: string, labels: { access: readonly string[]
   return want.access && !labels.access.some((l) => names(l, want.sentence));
 }
 
+/**
+ * M7.5.95: o marcador pede algo que o cadastro lido neste turno não tem? Usa a MESMA escolha da entrega, só com nomes.
+ * Lista não lida ou incompleta, ou frase que não diz o que entrega havendo algo cadastrado ⇒ não acusa.
+ */
+export function credentialNotRegistered(
+  reply: string,
+  labels: { access: readonly string[]; others: readonly string[]; names?: { lock?: string; gate?: string }; incomplete?: true } | undefined,
+): boolean {
+  if (!labels || labels.incomplete || !hasCredentialMarker(reply)) return false;
+  if (labels.access.length + labels.others.length === 0) return true;
+  const { lock, gate } = labels.names ?? {};
+  const rest = [...labels.access, ...labels.others];
+  const take = (name: string | undefined): string | null => {
+    const at = name === undefined ? -1 : rest.indexOf(name);
+    if (at < 0) return null;
+    rest.splice(at, 1);
+    return REGISTERED;
+  };
+  const registered: GuestCredentials = {
+    lockLabel: lock,
+    lockCode: take(lock),
+    gateLabel: gate,
+    gateCode: take(gate),
+    pinCode: take("PIN"),
+    wifiPassword: take("Wi-Fi"),
+    extras: rest.map((label) => ({ label, value: REGISTERED })),
+  };
+  const text = reply.replace(MARKER_ANY, CREDENTIAL_MARKER);
+  const want = requestOf(text, "", rest);
+  if (!want.scope) return false;
+  return credentialEntries(registered, { reply: text }).length === 0;
+}
+/**
+ * M7.5.95: o pedido à equipe é por credenciais que o cadastro lido neste turno COMPROVADAMENTE tem? Mesma leitura da
+ * entrega. Pedido que não nomeia nada, ou em que falta alguma das nomeadas ⇒ sem prova.
+ */
+export function requestedAreRegistered(question: string, labels: { access: readonly string[]; others: readonly string[] }): boolean {
+  const all = [...labels.access, ...labels.others];
+  const want = requestOf(question, "", all);
+  if (!want.scope) return false;
+  if (want.wifi && !labels.others.includes("Wi-Fi")) return false;
+  return !want.access || placesIn(want.scope).every((w) => labels.access.some((l) => citesLabel(l, w) || wordsOf(l).includes(w)));
+}
+
+/** Marca de "existe no cadastro": nunca é valor e nunca sai daqui. */
+const REGISTERED = "cadastrada";
+
 /** Tipos que o marcador único pede, pela mesma escolha da entrega (`credentialEntries`). Sem marcador ⇒ nenhum. */
 export function markerRequest(reply: string, guestText: string): Array<"access" | "wifi"> {
   if (!hasCredentialMarker(reply)) return [];

@@ -21,6 +21,7 @@
  * transforma uma recusa em autorização para outra ação.
  */
 import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
+import { hasCredentialMarker, requestedAreRegistered } from "@/lib/guest-ai/credential-delivery";
 import { isInformationOnlyHandoff, isProblemHandoff, promiseNeedsRequest } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import { isConductBlock, onlyConductBlocked, reviewedBlocks, type ConductBlock, type Suspicion, type SuspicionBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
 import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
@@ -691,6 +692,18 @@ export type PausedEvaluation =
   | { kind: "alert"; evidenceRefs: string[] }
   | { kind: "paused"; insufficientEvidence: boolean }
   | { kind: "refused"; code: "reply_during_pause" | "paused_decision_invalid" };
+
+/**
+ * M7.5.95: a IA respondeu apoiada na liberação de credenciais, não entregou nada e pediu algo à equipe. Com a lista do
+ * cadastro lida e completa, o pedido é pela credencial que falta e nunca é descartado como dúvida de informação, a menos
+ * que o cadastro prove ter o que ela pediu. Só fatos do turno; nenhuma leitura da fala do hóspede.
+ */
+function asksForMissingCredential(d: ModelDecision, ctx: ConversationContext): boolean {
+  const labels = ctx.guest.credentialCatalog ? undefined : ctx.guest.access?.releasedLabels;
+  if (!labels || labels.incomplete || ctx.credentialPolicy.decision !== "allow") return false;
+  if (!d.handoff.needed || !d.handoff.question || d.credentialIntent !== "none" || hasCredentialMarker(d.reply)) return false;
+  return d.groundedOn.includes("ctx:liberacao_credenciais") && !requestedAreRegistered(d.handoff.question, labels);
+}
 
 /**
  * B2.5 — decisão com a IA PAUSADA pela equipe (pura). A pausa é veto absoluto à resposta:
@@ -1517,6 +1530,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       } catch {
         needsRequest = false;
       }
+      needsRequest ||= asksForMissingCredential(decision, ctx);
     }
     const grounded = new Set(decision.groundedOn);
     const livingUsed = composed.kind === "prompt" ? composed.livingRefs.filter((r) => grounded.has(r.ref)).map((r) => r.itemId) : [];
