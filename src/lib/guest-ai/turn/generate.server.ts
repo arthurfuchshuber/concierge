@@ -291,6 +291,12 @@ export type TurnGenerateResult =
         relatedToPending?: boolean;
         /** Frase curta sobre uma decisão que só espera o toque: a conversa segue com a IA. */
         pendingAck?: boolean;
+        /** Encaminhamento sem texto sobre assunto que só espera o toque da equipe (M7.5.87). */
+        pendingNote?: boolean;
+        /** Decisão pendente que o hóspede encerrou neste turno (M7.5.87). */
+        withdrawnDecision?: string | null;
+        /** Outro ponto da mesma pergunta, que segue com a equipe. */
+        withdrawnRest?: string | null;
         /** UX-8 v2: decisão de credenciais declarada pelo modelo (só contrato v8); `flagOn` = chave ligada neste turno. */
         credentialDecision?: import("@/lib/guest-ai/orchestrator/contracts").CredentialDecision | null;
         credentialDecisionFlagOn?: boolean;
@@ -1967,6 +1973,9 @@ export async function generateGuestAiTurn(
               : null,
           relatedToPending: "decision" in outcome && outcome.decision.caseRelation === "related",
           pendingAck: outcome.kind === "reply" && outcome.situation.teamTopic?.state === "ack" && outcome.situation.teamTopic.onlyPending === true,
+          pendingNote: outcome.kind === "human_action" && outcome.situation.teamTopic?.state === "waiting" && outcome.situation.teamTopic.onlyPending === true && !outcome.situation.intents.some((i) => i === "informational_query" || i === "operational_request"),
+          withdrawnDecision: ("decision" in outcome && outcome.situation.teamTopic?.withdrawn) || null,
+          withdrawnRest: ("decision" in outcome && outcome.situation.teamTopic?.withdrawn && outcome.decision.requestWithdrawn?.rest) || null,
           bareAckWithoutQuestion: bareAck,
           bookingNote: requestNote,
           // com marco ou pendência já gravados por esta resposta, o canal não a refaz

@@ -16,6 +16,9 @@
  *
  * M7.5.54: enquanto a decisão só espera o toque nos botões (ninguém assumiu), a pessoa pode MUDAR o pedido. A IA leva a
  * pergunta nova (`teamDecision`) e diz a frase curta, quantas vezes o pedido mudar; quem troca o cartão é o código.
+ *
+ * M7.5.87: a pessoa também pode DESISTIR do pedido ou aceitar a regra. Aí não há mais assunto da equipe: o cartão sai e a
+ * IA responde normalmente. A IA declara (`requestWithdrawn`); aqui se confere o que dá para provar.
  */
 import { SUBJECT_KIND } from "@/lib/team-decision";
 import type { OpenCase } from "@/lib/guest-ai/types";
@@ -106,6 +109,8 @@ export interface TeamTopicVerdict {
   signal: "none" | "same_kind" | "relation";
   /** O pedido pendente mudou e a pergunta nova vai à equipe. */
   reask?: true;
+  /** M7.5.87: decisão pendente que o próprio hóspede encerrou; quem expira o cartão é o canal. */
+  withdrawn?: string;
   /** Só há decisões à espera do toque: nenhuma pessoa conduz o assunto, e a frase curta não tira a conversa da IA. */
   onlyPending?: true;
   /**
@@ -125,6 +130,8 @@ export function evaluateTeamTopic(
   cases: readonly OpenCase[],
   reviewed = false,
   sameProblemReviewed = false,
+  /** O trecho de `requestWithdrawn` está mesmo numa mensagem do hóspede deste turno? */
+  withdrawalQuoted = false,
 ): TeamTopicVerdict {
   const owned = teamOwnedCases(cases);
   const open = cases.filter((c) => c.topic !== null);
@@ -185,6 +192,18 @@ export function evaluateTeamTopic(
   });
 
   if (sig.intents.includes("emergency")) return as("free");
+  // cancelamento e condição comercial ficam com a equipe mesmo assim: ali a palavra final é dela
+  if (
+    d.requestWithdrawn &&
+    withdrawalQuoted &&
+    related &&
+    onlyPending &&
+    owned.length === 1 &&
+    rigidKinds.length === 0 &&
+    !sameKind &&
+    asksKind !== owned[0]!.decisionKind
+  )
+    return { ...as("free"), protectedKinds: [], withdrawn: owned[0]!.id };
   if (!related && !rigid) {
     if (!otherTopic) return as("unclear");
     return as(sameKind && !reviewed ? "confirm" : "free");

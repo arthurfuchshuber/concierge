@@ -49,7 +49,7 @@ import { DECISION_PARSER_VERSION, parseDecisionText, type DecisionParseErrorCode
 import { resolveCaseOwnership, type CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { isProblemHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import { onlyMilestoneRecordBlocked, validateDecision } from "@/lib/guest-ai/validation/output-validator";
-import { currentGuestEvidence } from "@/lib/guest-ai/ops/policy";
+import { currentGuestBatch, currentGuestEvidence, quotedInCurrentTurn } from "@/lib/guest-ai/ops/policy";
 import { dropFormalIntentWithoutReservation, reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
 import {
   apartmentFromDossierRow,
@@ -619,6 +619,12 @@ const defaultSchedule = (fn: () => void, ms: number) => {
   const t = setTimeout(fn, ms);
   return () => clearTimeout(t);
 };
+
+/** M7.5.87: o trecho que o modelo citou está numa mensagem do hóspede deste turno? */
+function withdrawalQuoted(d: ModelDecision, history: HistoryResult): boolean {
+  if (!d.requestWithdrawn || history.status !== "available") return false;
+  return quotedInCurrentTurn(history.entries, null, currentGuestBatch(history.entries).map((e) => e.ref), d.requestWithdrawn.quote);
+}
 
 function situationOf(d: ModelDecision, ownership: CaseOwnership): ChainSituation {
   const sig = decisionSignals(d);
@@ -1239,7 +1245,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 
     const ownership = resolveCaseOwnership(ctx.guest.openCases, decision.caseRelation);
     // M7.5.24: assunto que está com uma pessoa da equipe (sem caso assim, `free` e nada muda)
-    const teamTopic = evaluateTeamTopic(decision, ctx.guest.openCases, /\bteam_topic_confirm\b/.test(input.retryNote ?? ""), (input.retryNote ?? "").includes(RELAY_ALREADY_SAID_NOTE));
+    const teamTopic = evaluateTeamTopic(decision, ctx.guest.openCases, /\bteam_topic_confirm\b/.test(input.retryNote ?? ""), (input.retryNote ?? "").includes(RELAY_ALREADY_SAID_NOTE), withdrawalQuoted(decision, history));
     const situation: ChainSituation = { ...situationOf(decision, ownership), ...(teamTopic.topics.length ? { teamTopic } : {}) };
 
     // B2.5 — IA pausada pela equipe: só `paused` ou `urgent_internal_alert`; NUNCA resposta ao hóspede.

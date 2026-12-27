@@ -6,8 +6,9 @@
  *
  * Regra:
  * - Chamado aberto = conversa em `needs_human` com `handoff_at` há até `OPEN_HANDOFF_WINDOW_MS`.
- * - Mesmo problema (motivo parecido com um dos problemas em aberto) ⇒ atualiza a descrição dele, sem push; push só
- *   quando a urgência SOBE.
+ * - Mesmo problema (motivo parecido com um dos problemas em aberto) ⇒ sem push; push só quando a urgência SOBE.
+ * - O motivo SOMA (M7.5.87): a semelhança decide o push, nunca apaga texto. Só sai o item já contido em outro, e depois
+ *   da janela o chamado que segue aberto leva junto o que já esperava resposta.
  * - Problema diferente (parecer GPT, PR #427) ⇒ push sempre, mesmo com urgência menor, e o motivo passa a listar os
  *   dois problemas (nenhum problema anterior some do chamado).
  * - Urgência de chamado aberto nunca é rebaixada; `handoff_at` do chamado original é mantido.
@@ -22,8 +23,10 @@
 export const OPEN_HANDOFF_WINDOW_MS = 30 * 60 * 1000;
 /** Separador entre problemas em aberto no motivo do chamado. */
 export const OPEN_PROBLEM_SEPARATOR = " • Também em aberto: ";
-/** Tamanho máximo do motivo acumulado (os problemas mais antigos saem primeiro). */
-export const MAX_HANDOFF_REASON_CHARS = 1000;
+/** Tamanho máximo do motivo acumulado (acima dele os itens são encurtados; nenhum sai). */
+export const MAX_HANDOFF_REASON_CHARS = 4000;
+/** Começo do item de um cartão com botões: quem o resolve é o toque, ou a desistência do hóspede. */
+const DECISION_ITEM = "Decisão pendente";
 
 const RANK: Record<string, number> = { low: 0, normal: 1, high: 2, urgent: 3 };
 function rank(u: string | null | undefined): number {
@@ -107,11 +110,22 @@ export function splitOpenProblems(reason: string | null | undefined): string[] {
     .filter(Boolean);
 }
 
-function joinOpenProblems(list: string[]): string {
-  const out = [...list];
-  while (out.length > 1 && out.join(OPEN_PROBLEM_SEPARATOR).length > MAX_HANDOFF_REASON_CHARS)
-    out.pop();
-  return out.join(OPEN_PROBLEM_SEPARATOR);
+const flat = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Itens do mais recente ao mais antigo, sem o que outro já diz por inteiro; o cartão, que tem botões, vai por último. */
+function joinOpenProblems(list: readonly string[]): string {
+  const kept: string[] = [];
+  for (const item of list) {
+    if (kept.some((k) => flat(k).includes(flat(item)))) continue;
+    for (let i = kept.length - 1; i >= 0; i--) if (flat(item).includes(flat(kept[i]!))) kept.splice(i, 1);
+    kept.push(item);
+  }
+  const isCard = (s: string) => s.startsWith(DECISION_ITEM);
+  const out = [...kept.filter((s) => !isCard(s)), ...kept.filter(isCard)];
+  const whole = out.join(OPEN_PROBLEM_SEPARATOR);
+  if (whole.length <= MAX_HANDOFF_REASON_CHARS) return whole;
+  const each = Math.floor((MAX_HANDOFF_REASON_CHARS - OPEN_PROBLEM_SEPARATOR.length * (out.length - 1)) / out.length);
+  return out.map((s) => (s.length > each ? `${s.slice(0, Math.max(each - 1, 1))}…` : s)).join(OPEN_PROBLEM_SEPARATOR);
 }
 
 /* ─────────── plano ─────────── */
@@ -131,21 +145,20 @@ export function planHandoffAlert(
     Number.isFinite(at) &&
     nowMs - at >= 0 &&
     nowMs - at <= OPEN_HANDOFF_WINDOW_MS;
+  const added = splitOpenProblems(reasonNow);
+  const waiting = prev?.status === "needs_human" ? splitOpenProblems(prev.handoff_reason) : [];
   if (!open) {
     return {
       push: true,
       urgency: next,
       handoffAt: nowIso,
-      reason: reasonNow,
+      reason: joinOpenProblems([...added, ...waiting]),
       sameOpenHandoff: false,
       sameProblem: false,
     };
   }
-  const problems = splitOpenProblems(prev!.handoff_reason);
-  const idx = problems.findIndex((p) => isSameProblem(p, reasonNow));
-  const sameProblem = idx >= 0;
-  const rest = problems.filter((_, i) => i !== idx);
-  const reason = joinOpenProblems([reasonNow, ...rest]);
+  const sameProblem = added.length > 0 && added.every((a) => waiting.some((p) => isSameProblem(p, a)));
+  const reason = joinOpenProblems([...added, ...waiting]);
   const escalates = rank(next) > rank(prev!.handoff_urgency);
   const urgency = escalates ? next : (prev!.handoff_urgency ?? next);
   return {
@@ -286,4 +299,39 @@ export async function applyHandoffAlert(
   );
   const prev = await readOpenHandoff(client, input.conversationId);
   return { ...planHandoffAlert(prev, input.reason, input.urgency, now()), push: true, persistence: "disputa_esgotada" };
+}
+
+/**
+ * O cartão com botões acabou (toque da equipe ou desistência do hóspede): sai SÓ o item dele (M7.5.87). Sem mais nada
+ * esperando, a conversa volta à IA; com outro item, ela fica com a equipe e o motivo passa a dizer só o que falta.
+ * Gravação condicionada ao estado lido: motivo que entrou no meio do caminho é relido, nunca apagado. Nunca lança.
+ */
+export async function settleDecisionItem(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  client: any,
+  conversationId: string,
+  extra: Record<string, unknown> = {},
+): Promise<"released" | "still_waiting" | "not_queued" | "failed"> {
+  try {
+    for (let attempt = 0; attempt < MAX_HANDOFF_CAS_ATTEMPTS; attempt++) {
+      const prev = await readOpenHandoff(client, conversationId);
+      if (!prev) return "failed";
+      if (prev.status !== "needs_human") return "not_queued";
+      const items = splitOpenProblems(prev.handoff_reason);
+      const left = items.filter((s) => !s.startsWith(DECISION_ITEM));
+      if (left.length > 0 && left.length === items.length) return "still_waiting";
+      const patch = left.length > 0 ? { handoff_reason: left.join(OPEN_PROBLEM_SEPARATOR) } : { status: "ai", handoff_reason: null, handoff_urgency: null, ...extra };
+      let q = client.from("property_chat_conversations").update(patch).eq("id", conversationId);
+      for (const col of ["status", "handoff_at", "handoff_urgency", "handoff_reason"] as const) {
+        const v = prev[col] ?? null;
+        q = v === null ? q.is(col, null) : q.eq(col, v);
+      }
+      const { data, error } = await q.select("id");
+      if (error) return "failed";
+      if (Array.isArray(data) && data.length > 0) return left.length > 0 ? "still_waiting" : "released";
+    }
+    return "failed";
+  } catch {
+    return "failed";
+  }
 }

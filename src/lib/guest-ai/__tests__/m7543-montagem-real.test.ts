@@ -391,6 +391,28 @@ describe("o que entrou em 27/12", () => {
     expect(JSON.stringify(a.turn[1]!.messages)).toContain("idade_da_consulta_min");
   });
 
+  it("M7.5.87: a pessoa aceitou o horário ⇒ a IA responde, o cartão sai e só a chave segue com a equipe", async () => {
+    const key = "Como a hóspede retira a chave?";
+    const card = "Decisão pendente: entrada antecipada";
+    for (const [reason, status] of [[card, "ai"], [`${key} • Também em aberto: ${card}`, "needs_human"]] as const) {
+      const t = scene("Tranquilo, chegamos às 15h então, obrigada", {
+        guest_ai_human_decisions: [{ id: "q1", tenant_id: OWNER, property_id: PROP, conversation_id: CONV, trigger_message_id: "m0", kind: "early_checkin", question_text: "Entrar antes das 15h?", options: [], status: "pending", created_at: "2026-12-27T20:00:00Z" }],
+      });
+      Object.assign(t["property_chat_conversations"]![0]!, { status: "needs_human", handoff_reason: reason, handoff_urgency: "high", handoff_at: "2026-12-27T20:30:00Z" });
+      const reply = "Combinado! Até mais tarde.";
+      const a = await attend(
+        t,
+        [says({ reply, groundedOn: [], intents: ["acknowledgment"], caseRelation: "related" }), says({ reply, groundedOn: [], intents: ["acknowledgment"], caseRelation: "related", requestWithdrawn: { quote: "chegamos às 15h então", rest: null } })],
+        { rpcs: { guest_ai_decision_expire: () => ({ result: "expired" }) } },
+      );
+      expect(a.r, status).toMatchObject({ reply, handoff: false });
+      expect(a.rpc("guest_ai_decision_expire")).toEqual([{ p_decision_id: "q1" }]);
+      expect(t["property_chat_conversations"]![0], status).toMatchObject({ status, handoff_reason: status === "ai" ? null : key });
+      expect(a.events("guest_ai.decision_withdrawn")).toHaveLength(1);
+      expect(edge.push).toHaveLength(1);
+    }
+  });
+
   it("saída tardia com outro hóspede entrando no dia ⇒ não abre pergunta com botões", async () => {
     const a = await attend(
       scene("Posso sair às 14h na quarta?", { property_reservations: [stay(), stay({ id: RES2, checkin_date: "2026-12-30", checkout_date: "2027-01-02" })] }),
