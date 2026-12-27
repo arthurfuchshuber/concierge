@@ -1,5 +1,5 @@
 /**
- * M7.5.85 (27/12/2026): o Airbnb aceitou a alteração enquanto a IA escrevia, e ela disse que o pedido seguia em análise.
+ * M7.5.86 (27/12/2026): o Airbnb aceitou a alteração enquanto a IA escrevia, e ela disse que o pedido seguia em análise.
  * Montagem de produção: só são falsos o cliente do banco, o provedor do modelo, o push e a rede.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -42,7 +42,7 @@ const CONV = id("c"), MSG = id("e"), PROP = id("b"), OWNER = id("a"), RES = id("
 const NOW = "2026-12-27T21:00:00.000Z";
 const BMS = { booking_id: "bk1", arrival_date: "2026-12-27", departure_date: "2026-12-30", occ_adults: 2, occ_children: 1, occ_infants: 0, raw_message: { reservation: { initiated_by: "guest" } } };
 const raw = (entity: string, channexId: string, seen: string, payload: Row): Row => ({ id: channexId, entity_type: entity, channex_id: channexId, first_seen_at: seen, payload: { payload } });
-const REQUEST = raw("webhook:alteration_request", "al1", "2026-12-27T20:58:30.000Z", { bms: BMS });
+const REQUEST = raw("webhook:alteration_request", "al1", "2026-12-27T20:58:30.000Z", { id: "al1", resolved: false, bms: BMS });
 const system = (n: number, content: string, at: string): Row => ({ id: id("9", n), conversation_id: CONV, role: "assistant", sender_type: "system", channel: "airbnb", content, is_internal_note: false, created_at: at });
 
 const world = (over: Tables = {}, conv: Row = {}): Tables => ({
@@ -143,6 +143,20 @@ describe("a reserva muda entre a resposta pronta e o envio", () => {
     expect(said(t)).toHaveLength(1);
   });
 
+  it("a primeira resposta já deixou efeito (marco gravado ou pergunta à equipe) ⇒ não refaz, e nada fica em dobro", async () => {
+    const milestone = v6({ reply: "Que bom, aproveitem!", groundedOn: [], intents: ["arrival_confirmation"], hospitalityMilestone: { kind: "checkin_confirmed", evidence: ["hist:guest:h2"] }, milestoneQuote: "Já entramos no apartamento" });
+    const question = v6({ reply: "Vou confirmar com a equipe e já te digo.", groundedOn: [], formalChangeRequests: ["late_checkout"], intents: ["formal_change_request"], handoff: { needed: true, question: "Hóspede pede sair às 14h", urgency: "normal" } });
+    for (const [first, effect] of [[milestone, "guest_ai_ops_claim"], [question, "guest_ai_decision_open"]] as const) {
+      const t = world();
+      t["property_chat_messages"]!.at(-1)!["content"] = first === milestone ? "Já entramos no apartamento, tudo certo" : "Posso sair às 14h na quarta?";
+      const a = mount(t, [first, FRESH], { guest_ai_store_turn: () => (accept(t), { result: "stored" }), guest_ai_decision_open: () => ({ result: "opened", id: "q1" }) });
+      await channel(a.db.client);
+      expect(a.db.calls.filter((c) => c.fn === effect)).toHaveLength(1);
+      expect(a.db.calls.filter((c) => c.fn === "guest_ai_release_unsent_turn")).toHaveLength(0);
+      expect(said(t)).toHaveLength(1);
+    }
+  });
+
   it("nada mudou ⇒ envia sem gerar de novo", async () => {
     const t = world();
     const a = mount(t, [FRESH]);
@@ -187,6 +201,19 @@ describe("a fila depois do desfecho do pedido", () => {
     const t = world();
     await applyAlterationRequest(mount(t, []).db.client, { payload: { id: "al1", resolved: true, bms: BMS } });
     expect(t["property_chat_conversations"]![0]).toMatchObject({ status: "ai", handoff_reason: null });
+  });
+
+  it("resolvido de um pedido antigo não tira da equipe o pedido mais novo; na dúvida, fica", async () => {
+    const newer = raw("webhook:alteration_request", "ev2", "2026-12-27T20:58:50.000Z", { id: "al2", resolved: false, bms: BMS });
+    const done = raw("webhook:alteration_request", "ev3", "2026-12-27T20:59:10.000Z", { id: "al1", resolved: true, bms: BMS });
+    const settle = async (rows: Row[], resolvedId: string) => {
+      const t = world({ channex_raw_records: rows });
+      await applyAlterationRequest(mount(t, []).db.client, { payload: { id: resolvedId, resolved: true, bms: BMS } });
+      return t["property_chat_conversations"]![0]!["status"];
+    };
+    expect(await settle([REQUEST, newer, done], "al1")).toBe("needs_human");
+    expect(await settle([REQUEST, newer, done], "al2")).toBe("ai");
+    expect(await settle([REQUEST, done], "desconhecido")).toBe("needs_human");
   });
 
   it("pedido novo não apaga o motivo que já esperava a equipe", async () => {

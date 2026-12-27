@@ -2529,7 +2529,7 @@ const OCCUPANCY_MAX_DAYS = 1095;
 type OccupancyStay = {
   /** Id da reserva (iCal/Channex): abre o histórico ao clicar na barra. Logs sem reserva não têm. */
   reservationId?: string | null;
-  /** Valor final de pagamento (repasse ao anfitrião, "Payout Amount" da Channex — `property_reservations.amount`) e a moeda dele. */
+  /** Líquido total da reserva, anfitrião + coanfitrião (`property_reservations.net_total`), e a moeda dele. */
   amount?: number | null;
   currency?: string | null;
   propertyId: string;
@@ -2654,7 +2654,7 @@ export const runGetOccupancyBoard = createServerOnlyFn(async (data: ReturnType<t
       context.supabase
         .from("property_reservations")
         .select(
-          `id, property_id, checkin_date, checkout_date, guest_hint, status, raw_summary, source, guest_contacts, amount, currency, raw_payload`,
+          `id, property_id, checkin_date, checkout_date, guest_hint, status, raw_summary, source, guest_contacts, net_total, currency, raw_payload`,
         )
         .in("property_id", propIds)
         .in("source", ["airbnb", "channex", "manual"])
@@ -2739,7 +2739,7 @@ export const runGetOccupancyBoard = createServerOnlyFn(async (data: ReturnType<t
       raw_summary: string | null;
       source?: string | null;
       guest_contacts?: unknown;
-      amount?: number | null;
+      net_total?: number | null;
       currency?: string | null;
       raw_payload?: unknown;
     }>;
@@ -2794,7 +2794,7 @@ export const runGetOccupancyBoard = createServerOnlyFn(async (data: ReturnType<t
       if (match) consumedLogs.add(match);
       stays.push({
         reservationId: r.id,
-        amount: r.amount ?? null,
+        amount: r.net_total ?? null,
         currency: r.currency ?? null,
         ...originOf(r.raw_payload),
         channel: resolveReservationIdentity(r).channel ?? (r.source === "airbnb" ? "Airbnb" : r.source === "channex" ? "Channex" : r.source === "manual" ? "Direta" : null),

@@ -1,5 +1,5 @@
 /**
- * MARCA DA RESERVA (M7.5.85, 27/12/2026) — os fatos que podem mudar enquanto a IA escreve: situação, datas, hóspedes e o
+ * MARCA DA RESERVA (M7.5.86, 27/12/2026) — os fatos que podem mudar enquanto a IA escreve: situação, datas, hóspedes e o
  * último pedido de alteração feito na plataforma. Só leitura e só fatos do banco; nada é lido do texto da conversa.
  *
  * Caso real: o Airbnb aceitou a alteração enquanto a resposta era escrita, e a IA disse que o pedido seguia em análise.

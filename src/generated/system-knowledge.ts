@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T13:11:12.785Z";
+export const GENERATED_AT = "2026-12-27T13:15:09.371Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -621,10 +621,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ALTERATION_STATES",
     "kind": "rule",
     "title": "Regra — ALTERATION_STATES",
-    "content": "M7.5.7 · subtema 2 · A4 (DATE-CHANGE-GOVERNANCE, 17/12/2026) — estado do PEDIDO DE ALTERAÇÃO feito na plataforma\npara a reserva da conversa (código PURO: nada de banco, rede ou relógio).\n\nContrato aprovado pelo GPT (parecer do diagnóstico A4, 17/12):\n - vínculo SÓ por `bms.booking_id` = `external_uid` da reserva da conversa (nunca hóspede, nome ou imóvel);\n - vale só o pedido MAIS RECENTE (first_seen_at; empate desfeito pelo id do evento, determinístico); pedidos nunca\n se misturam; o mesmo evento reprocessado conta uma vez (id);\n - `alteracao_aplicada` exige as DUAS provas: revisão da MESMA reserva depois do pedido escolhido E datas atuais\n iguais às propostas; uma prova sozinha ⇒ `estado_indeterminado` (nunca aplicada, nunca recusada);\n - sem revisão e com datas diferentes: estadia não encerrada ⇒ `pedido_na_plataforma`; encerrada (saída oficial,\n fuso do imóvel) ⇒ `estado_indeterminado`; término não comprovado ⇒ `estado_indeterminado`;\n - reserva cancelada ⇒ `estado_indeterminado` com motivo `reserva_cancelada` (prevalece);\n - NÃO existe estado \"recusada\": não há fonte explícita de recusa;\n - a ocupação proposta nunca é apresentada como atual, salvo quando a da própria reserva já é igual a ela (M7.5.85);\n - falha de leitura ⇒ `indisponivel` (o carregador devolve), nunca `nenhum_pedido`.\nO fato é CONTEXTO: em regra não autoriza, não promete e não diz que a alteração é possível (Pilar 4.5 continua valendo\ne só o anfitrião decide).…",
+    "content": "M7.5.7 · subtema 2 · A4 (DATE-CHANGE-GOVERNANCE, 17/12/2026) — estado do PEDIDO DE ALTERAÇÃO feito na plataforma\npara a reserva da conversa (código PURO: nada de banco, rede ou relógio).\n\nContrato aprovado pelo GPT (parecer do diagnóstico A4, 17/12):\n - vínculo SÓ por `bms.booking_id` = `external_uid` da reserva da conversa (nunca hóspede, nome ou imóvel);\n - vale só o pedido MAIS RECENTE (first_seen_at; empate desfeito pelo id do evento, determinístico); pedidos nunca\n se misturam; o mesmo evento reprocessado conta uma vez (id);\n - `alteracao_aplicada` exige as DUAS provas: revisão da MESMA reserva depois do pedido escolhido E datas atuais\n iguais às propostas; uma prova sozinha ⇒ `estado_indeterminado` (nunca aplicada, nunca recusada);\n - sem revisão e com datas diferentes: estadia não encerrada ⇒ `pedido_na_plataforma`; encerrada (saída oficial,\n fuso do imóvel) ⇒ `estado_indeterminado`; término não comprovado ⇒ `estado_indeterminado`;\n - reserva cancelada ⇒ `estado_indeterminado` com motivo `reserva_cancelada` (prevalece);\n - NÃO existe estado \"recusada\": não há fonte explícita de recusa;\n - a ocupação proposta nunca é apresentada como atual, salvo quando a da própria reserva já é igual a ela (M7.5.86);\n - falha de leitura ⇒ `indisponivel` (o carregador devolve), nunca `nenhum_pedido`.\nO fato é CONTEXTO: em regra não autoriza, não promete e não diz que a alteração é possível (Pilar 4.5 continua valendo\ne só o anfitrião decide).…",
     "source_path": "src/lib/guest-ai/reservation-alteration.ts",
     "audience": [],
-    "content_hash": "f5944441adf717241953dee24648d3a1"
+    "content_hash": "69511bbad1dd8057e139715c51427c92"
   },
   {
     "doc_key": "rule:AlterationInitiator",
@@ -5991,6 +5991,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8447458c8bc681fe5b3091134aee1fa3"
   },
   {
+    "doc_key": "rule:noLaterRequest",
+    "kind": "rule",
+    "title": "Regra — noLaterRequest",
+    "content": "O aviso de \"resolvido\" encerra o que a equipe tinha a decidir? Só se nenhum OUTRO pedido da mesma reserva chegou depois do\nque ele resolve. Pedido original não achado, ou leitura que falha ⇒ `false`: na dúvida, fica com a equipe.",
+    "source_path": "src/lib/guest-ai/data/alteration-request.server.ts",
+    "audience": [],
+    "content_hash": "4e12c6a146722fe83b907cf1f8f50ddf"
+  },
+  {
     "doc_key": "rule:NOME_ETAPA",
     "kind": "rule",
     "title": "Regra — NOME_ETAPA",
@@ -6097,6 +6106,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channel-statement.server.ts",
     "audience": [],
     "content_hash": "098a2f99ce4868ac846075ac49190777"
+  },
+  {
+    "doc_key": "rule:noticeTotal",
+    "kind": "rule",
+    "title": "Regra — noticeTotal",
+    "content": "Valor que um aviso ao usuário pode mostrar (titular, 27/12/2026): o líquido TOTAL da reserva, anfitrião + coanfitrião,\nnunca a parte de um só. Desde 16/12/2026 a Channex manda em `amount` só a parte do anfitrião já na criação da reserva;\nquando nada confirma que o total inclui o coanfitrião, devolve null: o aviso sai sem valor, não com um valor parcial.\nCota ausente não é \"sem coanfitrião\": só vale quando o canal diz isso (0, ou \"N/A\" nas notas).",
+    "source_path": "src/lib/reservation-rich.ts",
+    "audience": [],
+    "content_hash": "b1120c9efdb02cefb46dcf5b57b06406"
   },
   {
     "doc_key": "rule:notifyAutoCheckoutBatch",
@@ -8217,10 +8235,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:releasePlatformChange",
     "kind": "rule",
     "title": "Regra — releasePlatformChange",
-    "content": "M7.5.85: o pedido de alteração do Airbnb teve desfecho (aplicado na reserva ou resolvido na plataforma). A conversa que\nestava com a equipe SÓ por causa dele volta à IA. Outro motivo junto, conversa assumida ou algo em aberto ⇒ fica.",
+    "content": "M7.5.86: o pedido de alteração do Airbnb teve desfecho (aplicado na reserva ou resolvido na plataforma). A conversa que\nestava com a equipe SÓ por causa dele volta à IA. Outro motivo junto, conversa assumida ou algo em aberto ⇒ fica.",
     "source_path": "src/lib/guest-ai-incidents/queue-release.server.ts",
     "audience": [],
-    "content_hash": "8fc7e22b02d8d7955e81dfe496142b71"
+    "content_hash": "28690f6f8d494d30474be7379c727ceb"
   },
   {
     "doc_key": "rule:relinkAutoCheckout",
@@ -10113,7 +10131,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bc52028762b8e4ef22421f5a7d3540d6"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:425290",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:425257",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Dialog de detalhe (quem viu / quem não viu) — extraído do BarRow original\npra poder ser reaproveitado também pelo EngagementCard (cards separados do\ndesktop), sem duplicar esse JSX nos dois lugares.",
@@ -10122,7 +10140,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "191a73d470b9e71e3339a0db344ffb5a"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:425506",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:425473",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Redesign aprovado (Opção C): abas \"Viram\"/\"Não viram\" em vez das 2 listas\nempilhadas — só um grupo por vez, com mais respiro por linha (avatar de\niniciais + nome + imóvel), melhor pra quando a lista de hóspedes cresce.",
@@ -10131,7 +10149,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c550415d35f53c1c826967eef111ae42"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:436730",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:436697",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Controlado de fora (pela coluna do Kanban) quando presente — permite\nrecolher os \"Detalhes da operação\" ao rolar a coluna. Sem isso, cai de\nvolta pro estado local de sempre.",
@@ -10140,7 +10158,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1420a71a82d71664b9b9257192bc6178"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:442251",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:442218",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Marca este card (Check-ins) como \"Não Compareceu\" — pedido explícito,\n05/09/2026: opção no menu \"⋮\", só nos cards de check-in ainda pendentes.",
@@ -10149,7 +10167,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b858b5d3155e42847ae34a889b4053e2"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:443375",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:443342",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Modo \"Lista\" (pedido explícito): mostra só proprietário, imóvel e os\n botões de ação (bem menores) — some com nome do hóspede, código,\n período, previsto e alertas de reserva. Reaproveita o mesmo card e os\n mesmos handlers; só a apresentação muda.",
@@ -10158,7 +10176,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1d6c6050f20d5a028bf2a73ac79c87ba"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:453027",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:452994",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Lista + Concluídos/Não Compareceu = card mínimo (pedido explícito,\n08/09/2026): \"não deve ser apresentada qualquer info que não seja o nome\ndo proprietário, título do anúncio e botões\".\n\nSão as duas listas de ARQUIVO do quadro. Ali ninguém está operando nada:\nestá procurando um card específico para desfazer ou conferir. Período,\nprevisão, nota e alertas de reserva só alongam a linha e atrasam a busca —\no histórico completo continua a um clique (ver o popup de histórico).\n\nA etiqueta ALERTA é a exceção deliberada, por pedido explícito no mesmo\ndia: ela aparece em todo e qualquer card, inclusive aqui.",
@@ -10167,7 +10185,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a7746aeeb81e8c14f77af57b08c454f2"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:453699",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:453666",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "CARD SEMPRE COMPACTO, QUE ABRE NO TOQUE (pedido explícito, 09/09/2026,\nmockup aprovado).\n\nO botão de trocar visualização saiu do sistema. No lugar de uma escolha\nglobal entre \"Completo\" e \"Lista\" — que obrigava a pessoa a decidir de\nantemão, para TODOS os cards, quanta informação queria ver —, cada card\nnasce compacto e abre sozinho quando você toca nele. A escolha deixa de\nser uma configuração e passa a ser um gesto, card a card.\n\n`compact` continua sendo a mesma variável de antes e continua governando o\nmesmo conjunto de detalhes; o que mudou é quem a define. A prop recebida\n(`compactProp`) segue valendo como PADRÃO, e o estado local só a sobrepõe\nquando a pessoa abre aquele card.\n\nO estado NÃO é lembrado entre aberturas da tela: tudo volta compacto.\nLembrar significaria reabrir o quadro com metade dos cards expandidos, o\nque desfaz exatamente o ganho de espaço que motivou a mudança.\n\nSÓ 1 CARD ABERTO POR VEZ (pedido explícito, 25/09/2026: \"a expansividade\npode ser apenas 1 de cada vez, e nao mais de 1 card expandido\nsimultaneamente\") — antes cada card guardava seu `openFull` sozinho, sem\nnenhum dos dois saber do outro, e vários abriam ao mesmo tempo na mesma\nlista. As props `expanded`/`onToggleExpanded` já existiam prontas (vêm\nde `ArrivalGroup`, que já tinha o \"só 1 por coluna\" implementado para\noutro uso e nunca tinha sido ligado aqui) — o card passa a obedecer o pai\nquando ele controla, com o estado local como única saída de reserva para\nquando não há pai controlando.",
@@ -10176,7 +10194,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4994a052e01d25afc8e1c8ede0e52559"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:457569",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:457536",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "A PREVISÃO que este card mostra e edita — a do que vem A SEGUIR, não a da\nlista de origem (pedido explícito, 08/09/2026).\n\nA diferença aparece em \"Em Estadia\": o card vem da lista de CHEGADAS, mas\na chegada já aconteceu. Editar ali a previsão de check-in de quem já fez\ncheck-in não serve para nada — e o caso mais comum da operação é\nexatamente o oposto: o hóspede está dentro do imóvel e avisa a que horas\nvai sair. Por isso Em Estadia, Checkouts e Fila de Limpeza mostram a\nprevisão de SAÍDA, e só Chegadas mostra a de chegada.\n\nConcluído e Não Compareceu não têm previsão a exibir: não há próxima ação\npara prever.",
@@ -10185,7 +10203,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ff40685cfe573d82481eb7ac39c54e77"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:461934",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:461901",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "HISTÓRICO DA RESERVA (pedido explícito, 08/09/2026).\n\nNa visão Lista, o clique no próprio card abre a jornada completa — é o\ngesto natural quando o card mostra pouca coisa. No modo Completo o card\nestá cheio de controles e um clique global roubaria o clique de todos\neles, então ali o caminho é o item do menu \"⋮\". Os dois abrem exatamente\na mesma tela.\n\nSó identificador real: a chave sintética \"ical:<id>\" não é um uuid de\nlog — nesses cards a reserva é quem identifica a estadia.",
@@ -10194,7 +10212,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "91b0393d11ad3250d65978789bbf0665"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:466268",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:466235",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "PERÍODO SEMPRE VISÍVEL, card aberto ou recolhido (pedido explícito,\n23/09/2026, mockup \"Quadrantes v2\" — \"coloque o período fora da\nexpansividade abaixo do título do imóvel\"; estendido a TODA lista em\n24/09/2026 — \"com o card recolhido\", usando o print de Checkouts\nPendentes como referência). Antes só valia para Em Estadia; as demais\nlistas (Kanban, Checkouts, Check-ins, Limpeza) só mostravam o período\ncom o card aberto. Agora o bloco sai de dentro do `!compact` para todo\nmundo — por isso é montado uma vez só, fora da área expansível.",
@@ -10203,7 +10221,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "47d5ea9436296052a75378b64a8fd522"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:518446",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:518413",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Restringe de verdade os horários selecionáveis (inclusive) ao horário\n configurado do imóvel — pedido explícito do cliente (04/09/2026): antes\n só existia um aviso visual (âmbar) depois de já ter escolhido um\n horário fora da janela; agora o horário nem aparece como opção. `null`/\n omitido = sem limite (imóvel sem esse horário configurado).",
@@ -10212,7 +10230,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ebe1ab97a0756cd4e0279b3025812c8"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:523111",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:523078",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "Data e horário previstos são dois campos SEPARADOS de novo (pedido\nexplícito, 05/09/2026: \"quero que fiquem separados como antes, porém\nambos no layout padrão dos tooltips\") — cada botão abre seu próprio\ntooltip (só calendário / só horário, cada um com o mesmo visual dos\ntooltips padrão do sistema), não mais um painel único com os dois juntos.\n\nMas por baixo dos panos continua sendo UMA ÚNICA sessão de edição\n(`open`/pendingDate/pendingTime compartilhados): os dois botões só trocam\nQUAL conteúdo aparece dentro do mesmo Popover (ver `openField`), sem abrir\ne fechar de verdade um popover por vez. Isso é o que preserva o ajuste\nanterior (pedido explícito, mesma data): \"não é mover depois de fechar o\ncalendário, é mover depois de fechar o TOOLTIP inteiro\" — se cada campo\ntivesse seu próprio Popover independente, fechar o de Data já confirmaria\ne moveria o card antes do usuário conseguir abrir o de Horário, voltando\nao bug original. Nada é gravado (nem o card se move) enquanto QUALQUER um\ndos dois estiver \"aberto\" — só quando o usuário clica fora dos dois\nbotões (ou aperta \"Concluir\"/Esc) é que a data e o horário pendentes são\nconfirmados juntos, numa única leva.\n\nO piso/teto do horário reage à data QUE ESTÁ SENDO escolhida (ainda não\nconfirmada) — mesma regra de \"dia mudou → sem piso/teto\" do card, só que\ncalculada aqui em cima do valor pendente, senão a lista de horários\nficaria com a janela do dia errado enquanto o usuário ainda decide.",
@@ -10230,7 +10248,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbd77003e82cc32fac6076e0787b7170"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:548158",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:548125",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "O DIA da previsão, em palavra quando dá — \"hoje\", \"amanhã\", \"ontem\" — e na\ndata cheia quando não dá.\n\nExiste porque um horário sozinho é ambíguo: \"20:00\" de que dia? A previsão\ntem data própria (`arrival_date_override`), separada do horário, e ela pode\ncair num dia diferente do da reserva — o hóspede avisa que só chega amanhã,\na saída é antecipada. Sem esta linha, o card mostraria um horário sem dizer\nde quando ele é.\n\nPedido explícito (08/09/2026): quando é HOJE — o caso da maioria dos cards —\na palavra fica apagada, porque uma informação que se repete em quinze cards\nseguidos deixa de ser lida. Qualquer outro dia ganha destaque, e um dia que\njá passou fica vermelho: é exceção, e é o que precisa ser visto.",
@@ -10239,7 +10257,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "56203b557168af116ea5761629c41dc5"
   },
   {
-    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:550008",
+    "doc_key": "rule:src/components/dashboard/OperationWorkspace.tsx:549975",
     "kind": "rule",
     "title": "Regra em OperationWorkspace.tsx",
     "content": "MESMA virada de noite do seletor de horário logo abaixo (corrigido\n24/09/2026): no checkout, `min` (horário de abertura, ex.: 23:00) pode\nser MAIOR que `max` (horário limite, ex.: 15:00) em minutos-desde-meia-\nnoite. Sem tratar a virada, `a > b` fazia esta função devolver `false`\npara QUALQUER horário informado pelo hóspede — todo checkout com janela\nvirada acendia o aviso \"Horário divergente do padrão\" mesmo quando o\nhorário estava certinho dentro da janela.",
@@ -11796,7 +11814,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a87168c9bfb7e2830fcdd367537e0ee9"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:22596",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:22660",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "IA: remetente estrito (sem fallback silencioso de conta). Ausente = fluxo humano inalterado.\n `{ unresolved }`: a política não resolveu a conta ⇒ nada é enviado, falha registrada e equipe avisada.",
@@ -11805,7 +11823,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "015ac335c5a65d46974274f74f998d2e"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:40586",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:40902",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "TURNO EM REQUISIÇÃO PRÓPRIA (17/11/2026, decisão do titular: mais tempo, raciocínio sem limite). O webhook é\nencerrado pela plataforma em ~30 s; o turno passa a rodar em `/api/public/ia/turno`, disparado pelo banco\n(`dispatch_guest_ai_turn`, pg_net com espera de 150 s), com os prazos de `LONG_TURN`. Se o disparo falhar, roda\naqui mesmo com os prazos curtos de antes (nunca perder a resposta). `GUEST_AI_TURN_DISPATCH=off` desliga.",
@@ -12933,10 +12951,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/data/reservation-mark.server.ts:0",
     "kind": "rule",
     "title": "Regra em reservation-mark.server.ts",
-    "content": "MARCA DA RESERVA (M7.5.85, 27/12/2026) — os fatos que podem mudar enquanto a IA escreve: situação, datas, hóspedes e o\núltimo pedido de alteração feito na plataforma. Só leitura e só fatos do banco; nada é lido do texto da conversa.\n\nCaso real: o Airbnb aceitou a alteração enquanto a resposta era escrita, e a IA disse que o pedido seguia em análise.\nDuas marcas diferentes ⇒ a resposta nasceu de um retrato vencido. Leitura que falha ⇒ `null`: sem prova de mudança, o\nturno segue como sempre.",
+    "content": "MARCA DA RESERVA (M7.5.86, 27/12/2026) — os fatos que podem mudar enquanto a IA escreve: situação, datas, hóspedes e o\núltimo pedido de alteração feito na plataforma. Só leitura e só fatos do banco; nada é lido do texto da conversa.\n\nCaso real: o Airbnb aceitou a alteração enquanto a resposta era escrita, e a IA disse que o pedido seguia em análise.\nDuas marcas diferentes ⇒ a resposta nasceu de um retrato vencido. Leitura que falha ⇒ `null`: sem prova de mudança, o\nturno segue como sempre.",
     "source_path": "src/lib/guest-ai/data/reservation-mark.server.ts",
     "audience": [],
-    "content_hash": "2e9a443a63a7fef047a2d76f28a8f175"
+    "content_hash": "d66843f6e709bc3093f9f2f43015348e"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/data/reservation.server.ts:0",
@@ -13470,7 +13488,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae038d029ddc1b2e9f63f90f7647f93b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:10912",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:11068",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "D9 agora para a conversa (Fase 47): `true` = janela aberta; `false` = negada; `null` = não comprovada. Só é\nconsultada quando a trava de emergência falsa detecta autoridade + exigência de credencial.",
@@ -13479,7 +13497,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "49f4a378f27cfcde06141374aec0bf29"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:13974",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:14130",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Nasce `failed` e só muda quando alguém cuidou da fala: a IA a avaliou (`transferred` se ela declarou o problema e que\nprecisa da equipe) ou outro responde (pessoa atendendo, mensagem mais nova). Caminho novo que esquecer disso conta\ncomo falha, nunca como condução.",
@@ -13506,7 +13524,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d32f2880a5a435ff6fb8ae5b3be10a3"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:34950",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:3295",
+    "kind": "rule",
+    "title": "Regra em slot.server.ts",
+    "content": "M7.5.86: retrato da reserva em que a resposta se baseou; o canal reconfere antes de entregar. Só quando a resposta é o\núnico efeito do turno: com pergunta à equipe, problema, marco ou pendência gravados, refazer desmentiria o que ficou.",
+    "source_path": "src/lib/guest-ai/slot.server.ts",
+    "audience": [],
+    "content_hash": "793c7003b1adafe2cc970dbc20eeeec6"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:35119",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
@@ -13515,7 +13542,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2601af9e7d226e4e790ac066a8a53374"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:4044",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:4200",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "M7.1-CREDS-04: a entrega não saiu porque faltava credencial no cadastro. Só tipos, nunca valores. `partial` = o que\nnão dependia dela seguiu ao hóspede. `exclusive` = a credencial é o ÚNICO motivo de a conversa ir à equipe: só\nassim a geração deste turno pode ser descartada depois sem apagar outro assunto. Não muda texto, motivo nem urgência.",
@@ -16717,6 +16744,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/vision/analyzer.ts",
     "audience": [],
     "content_hash": "7e90fd9b60d48470b7b728e597348cc8"
+  },
+  {
+    "doc_key": "rule:WAIT_REASONS",
+    "kind": "rule",
+    "title": "Regra — WAIT_REASONS",
+    "content": "POR QUE O TURNO ESPEROU antes de gerar. Código fechado e duração; a espera em si não muda. A fila do disparo não entra\naqui: é o `wait_ms` do mesmo registro.",
+    "source_path": "src/lib/turn-queue-metric.server.ts",
+    "audience": [],
+    "content_hash": "da5c3117e35e60801704ad0fec000ec5"
   },
   {
     "doc_key": "rule:warmed",

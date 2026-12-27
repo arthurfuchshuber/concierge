@@ -154,7 +154,7 @@ export type TurnPorts = Required<
   Pick<ChainDeps, "loadGuestProfile" | "loadCityEvents" | "loadLivingDocument" | "loadPendingReply"> & {
     /** M7.5.61: conferência por valor cadastrado. `null` ou ausente ⇒ só o filtro por estrutura. */
     loadRegisteredValueGuard?: (turn: ValidatedTurn, ctx: ConversationContext, signal: AbortSignal) => Promise<RegisteredValueGuard | null>;
-    /** M7.5.85: retrato dos fatos da reserva, para saber se mudaram enquanto a IA escrevia. */
+    /** M7.5.86: retrato dos fatos da reserva, para saber se mudaram enquanto a IA escrevia. */
     loadReservationMark?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<ReservationSeen | null>;
   };
 
@@ -299,7 +299,7 @@ export type TurnGenerateResult =
         bareAckWithoutQuestion?: boolean;
         /** Resposta a uma nota sem pergunta nem pedido, escrita sem reserva vinculada (M7.5.22). */
         bookingNote?: boolean;
-        /** M7.5.85: retrato da reserva em que esta resposta se baseou. */
+        /** M7.5.86: retrato da reserva em que esta resposta se baseou. */
         reservationSeen?: ReservationSeen | null;
         /** M7.5.24 (etapa 4): a IA transferiu um problema que ela mesma declarou. */
         problemTransfer?: { relatedCaseId: string | null } | null;
@@ -1408,7 +1408,7 @@ export async function generateGuestAiTurn(
       return { ...chainDeps, stageTimeoutMs: left, turnDeadlineMs: left };
     };
     const retryMinMs = timings.retryMinMs;
-    // M7.5.85: retrato pedido ANTES da leitura do contexto; mudança entre os dois custa no máximo uma releitura à toa
+    // M7.5.86: retrato pedido ANTES da leitura do contexto; mudança entre os dois custa no máximo uma releitura à toa
     const readMark = async () => (ports.loadReservationMark ? ports.loadReservationMark(turn, controller.signal).catch(() => null) : null);
     const firstMark = readMark();
     let reservationSeen: ReservationSeen | null = null;
@@ -1475,7 +1475,7 @@ export async function generateGuestAiTurn(
       noteCollisions(outcome);
       noteStages(outcome, chainRuns);
     }
-    // FATO NOVO NO MEIO DO TURNO (M7.5.85): a reserva mudou, ou um pedido de alteração chegou, enquanto a IA escrevia. A
+    // FATO NOVO NO MEIO DO TURNO (M7.5.86): a reserva mudou, ou um pedido de alteração chegou, enquanto a IA escrevia. A
     // resposta pronta parte de um retrato vencido; a IA lê tudo de novo e responde com o de agora. Uma vez por turno, só com
     // tempo para terminar e dentro do teto de custo do turno.
     let factNote: string | null = null;
@@ -1965,7 +1965,8 @@ export async function generateGuestAiTurn(
           pendingAck: outcome.kind === "reply" && outcome.situation.teamTopic?.state === "ack" && outcome.situation.teamTopic.onlyPending === true,
           bareAckWithoutQuestion: bareAck,
           bookingNote: requestNote,
-          reservationSeen,
+          // com marco ou pendência já gravados por esta resposta, o canal não a refaz
+          reservationSeen: opsEvaluated || decided?.deferredMaintenance ? null : reservationSeen,
           problemReported: projected.intents.some((i) => i === "problem_report" || i === "emergency"),
           problemTransfer: problemTransferOf(outcome, projected.handoffNeeded),
           pendingReplyAnswered: (outcome.kind === "reply" && !projected.handoffNeeded && outcome.pendingReplyAnswered) || null,

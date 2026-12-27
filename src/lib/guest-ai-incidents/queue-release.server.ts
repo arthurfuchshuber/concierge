@@ -74,7 +74,7 @@ async function leaveQueue(db: GuestAiDb, conversationId: string, seen: QueueStat
 }
 
 /**
- * M7.5.85: o pedido de alteração do Airbnb teve desfecho (aplicado na reserva ou resolvido na plataforma). A conversa que
+ * M7.5.86: o pedido de alteração do Airbnb teve desfecho (aplicado na reserva ou resolvido na plataforma). A conversa que
  * estava com a equipe SÓ por causa dele volta à IA. Outro motivo junto, conversa assumida ou algo em aberto ⇒ fica.
  */
 export async function releasePlatformChange(db: GuestAiDb, conversationId: string): Promise<boolean> {

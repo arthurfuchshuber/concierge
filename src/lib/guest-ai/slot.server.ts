@@ -63,7 +63,10 @@ export type GuestAiReply = {
    * reserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.
    */
   bookingNote?: true;
-  /** M7.5.85: retrato da reserva em que a resposta se baseou; o canal reconfere antes de entregar. */
+  /**
+   * M7.5.86: retrato da reserva em que a resposta se baseou; o canal reconfere antes de entregar. Só quando a resposta é o
+   * único efeito do turno: com pergunta à equipe, problema, marco ou pendência gravados, refazer desmentiria o que ficou.
+   */
   reservationSeen?: import("@/lib/guest-ai/data/reservation-mark.server").ReservationSeen;
   /** M7.5.24 (etapa 4): problema declarado pela IA e transferido neste turno. Não muda texto, motivo nem urgência. */
   problemTransfer?: { turnId: string | null; relatedCaseId: string | null };
@@ -561,7 +564,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
         await (deps.notifyDecision ?? (await import("@/lib/guest-ai-decision.server")).notifyDecisionOpened)({ conversationId: req.conversationId, triggerMessageId: req.messageId, reason: notify }).catch(() => undefined);
       return mustHandoff
         ? withDelivered(formalOf(toHandoff(text, reason, urgency)))
-        : withDelivered({ reply: sanitizeResidualTags(text), handoff: false, ...(res.bookingNote === true ? { bookingNote: true as const } : {}), ...(res.reservationSeen ? { reservationSeen: res.reservationSeen } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) });
+        : withDelivered({ reply: sanitizeResidualTags(text), handoff: false, ...(res.bookingNote === true ? { bookingNote: true as const } : {}), ...(exclusive && res.reservationSeen ? { reservationSeen: res.reservationSeen } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) });
     }
     if (decisionReason !== null) return formalOf(toHandoff("", reason, decisionUrgency));
     if (r.state === "no_suggestion" && !mustHandoff) return SILENT; // silêncio legítimo

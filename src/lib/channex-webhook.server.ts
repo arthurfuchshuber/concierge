@@ -1,4 +1,4 @@
-import { richReservationFields } from "@/lib/reservation-rich";
+import { noticeTotal, richReservationFields } from "@/lib/reservation-rich";
 import { otaGuestAccountId } from "@/lib/channex-guest-identity";
 import { keepKnownGuestId, persistPlatformData } from "@/lib/channex-guest-identity.server";
 import { proposalApplied } from "@/lib/channex-platform-events";
@@ -148,7 +148,7 @@ async function registrarAlteracaoNaConversa(admin: any, reservationId: string, n
       delivery_status: "delivered",
     });
   }
-  // M7.5.85: a reserva ficou como o pedido de alteração propunha ⇒ a equipe não precisa mais decidir nada sobre ele
+  // M7.5.86: a reserva ficou como o pedido de alteração propunha ⇒ a equipe não precisa mais decidir nada sobre ele
   const { latestAlterationRequest } = await import("@/lib/guest-ai/data/alteration-request.server");
   const pedido = await latestAlterationRequest(admin, aplicada.bookingId);
   if (!pedido || pedido === "unavailable") return;
@@ -294,7 +294,7 @@ async function gravarReservaOficial(admin: SupabaseAdmin, booking: ResolvedBooki
       if (!prev && a.status !== "cancelled") {
         // pedido aceito já avisou ("Pedido de Reserva Aceito"): não soma outro push para a mesma reserva
         if (fresh && !(await requestAlreadyAccepted(admin, contacts.code)))
-          await notifyBookingEvent(admin, propertyId, { kind: "new", reservationId, guest, checkin: a.arrival_date, checkout: a.departure_date, amount: numero(a.amount), currency: txt(a.currency) });
+          await notifyBookingEvent(admin, propertyId, { kind: "new", reservationId, guest, checkin: a.arrival_date, checkout: a.departure_date, amount: noticeTotal(completo), currency: txt(a.currency) });
       } else if (prev && a.status === "cancelled" && prev.status !== "cancelled") {
         await notifyBookingEvent(admin, propertyId, { kind: "cancelled", reservationId, guest, checkin: a.arrival_date, checkout: a.departure_date });
       } else if (prev && a.status !== "cancelled") {

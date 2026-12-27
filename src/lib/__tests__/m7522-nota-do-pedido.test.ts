@@ -97,6 +97,7 @@ const h = vi.hoisted(() => ({
   barrier: [] as Array<{ abort: boolean; reason?: string }>,
   request: null as unknown,
   linked: null as string | null,
+  linkedLater: null as string | null,
   reads: 0,
   sent: [] as string[],
   notSent: [] as unknown[],
@@ -214,5 +215,39 @@ describe("canal", () => {
     h.barrier = [{ abort: false }, { abort: true, reason: "newer_guest_message" }];
     await run();
     expect(h.sent).toEqual([]);
+  });
+});
+
+describe("motivo da espera antes de gerar (medição)", () => {
+  const waitsOf = async (over: object = {}) => {
+    const waits: unknown[] = [];
+    vi.useFakeTimers();
+    try {
+      const { runAirbnbAiTurn } = await import("@/lib/channex-messages.server");
+      const done = runAirbnbAiTurn(admin, { ...turn, ...over }, { longTurn: true, onWait: (w) => void waits.push(w) });
+      setTimeout(() => void (h.linked = h.linkedLater), 5_000);
+      await vi.advanceTimersByTimeAsync(140_000);
+      await done;
+    } finally {
+      vi.useRealTimers();
+    }
+    return waits;
+  };
+  beforeEach(() => Object.assign(h, { ai: null, barrier: [], request: null, linked: null, linkedLater: null, sent: [], notSent: [] }));
+
+  it("reserva que não chega: a espera inteira, sem reserva", async () => {
+    expect(await waitsOf()).toEqual([{ reason: "booking_link", ms: 45_000, found: false }]);
+  });
+  it("reserva que chega no meio: a espera até ela", async () => {
+    h.linkedLater = U;
+    expect(await waitsOf()).toEqual([{ reason: "booking_link", ms: 6_000, found: true }]);
+  });
+  it("com consulta registrada não há espera nem registro", async () => {
+    h.request = INQUIRY;
+    expect(await waitsOf()).toEqual([]);
+  });
+  it("espera adaptativa conta como mensagens sendo juntadas", async () => {
+    h.request = INQUIRY;
+    expect(await waitsOf({ lotId: U })).toEqual([{ reason: "burst", ms: 0 }]);
   });
 });

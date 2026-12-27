@@ -12,7 +12,7 @@
  *    fuso do imóvel) ⇒ `estado_indeterminado`; término não comprovado ⇒ `estado_indeterminado`;
  *  - reserva cancelada ⇒ `estado_indeterminado` com motivo `reserva_cancelada` (prevalece);
  *  - NÃO existe estado "recusada": não há fonte explícita de recusa;
- *  - a ocupação proposta nunca é apresentada como atual, salvo quando a da própria reserva já é igual a ela (M7.5.85);
+ *  - a ocupação proposta nunca é apresentada como atual, salvo quando a da própria reserva já é igual a ela (M7.5.86);
  *  - falha de leitura ⇒ `indisponivel` (o carregador devolve), nunca `nenhum_pedido`.
  * O fato é CONTEXTO: em regra não autoriza, não promete e não diz que a alteração é possível (Pilar 4.5 continua valendo
  * e só o anfitrião decide). ÚNICA exceção (A4-R1, decisão do titular em 17/12/2026): `pedido_na_plataforma` com
@@ -89,7 +89,7 @@ export type ReservationAlteration =
           infants: number | null;
         };
       };
-      /** M7.5.85: em `alteracao_aplicada`, os hóspedes atuais da reserva são os do pedido. */
+      /** M7.5.86: em `alteracao_aplicada`, os hóspedes atuais da reserva são os do pedido. */
       occupancyApplied?: true;
     };
 

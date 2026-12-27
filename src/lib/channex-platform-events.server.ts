@@ -86,10 +86,12 @@ export async function applyAlterationRequest(admin: Admin, payload: unknown, now
       });
       noted = true;
       if (resolved) {
-        await (await import("@/lib/guest-ai-incidents/queue-release.server")).releasePlatformChange(admin, c.id);
+        const { noLaterRequest } = await import("@/lib/guest-ai/data/alteration-request.server");
+        if (await noLaterRequest(admin, String(bms["booking_id"]), p["id"]))
+          await (await import("@/lib/guest-ai-incidents/queue-release.server")).releasePlatformChange(admin, c.id);
         continue;
       }
-      // o que já esperava a equipe não some: o pedido entra junto do motivo que estava lá (M7.5.85)
+      // o que já esperava a equipe não some: o pedido entra junto do motivo que estava lá (M7.5.86)
       const waiting = c.status === "needs_human" ? (c.handoff_reason ?? "").trim() : "";
       const reason = !waiting ? PLATFORM_CHANGE_REASON : waiting.includes(PLATFORM_CHANGE_REASON) ? waiting : `${waiting} ${PLATFORM_CHANGE_REASON}`;
       // só o anfitrião aceita ou recusa na plataforma: a equipe é avisada (nunca rebaixa conversa já assumida)

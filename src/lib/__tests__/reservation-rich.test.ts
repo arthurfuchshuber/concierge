@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { richReservationFields } from "@/lib/reservation-rich";
+import { noticeTotal, richReservationFields } from "@/lib/reservation-rich";
 
 const res = { instant_booked: true, cancellation_policy_category: "tiered_pricing_non_refundable", cancellation_policy_id: "CANCEL_TIERED_PRICING_NON_REFUNDABLE", is_airbnborg_stay: false, host_fee_base: "211.84", host_fee_vat: "29.30" };
 const notes = "Listing Base Price: 1134.00\nListing Cancellation Host Fee: 241.14\nCohost Payout: N/A\nCleaning Fee: 190.00\n";
@@ -125,5 +125,37 @@ describe("campos ricos da reserva", () => {
     const g = richReservationFields({ amount: "449.84", notes: "***", meta: { cohost_payout: "203.56", paid_out_amount: "246.28", payout_notification: true } });
     expect(g.net_total).toBe(449.84);
     expect(g.host_net_payout).toBe(246.28);
+  });
+});
+
+describe("valor dos avisos ao usuário (titular, 27/12/2026): sempre o líquido total da reserva", () => {
+  const notes = (total: string, cohost: string) => `Listing Cancellation Payout: ${total}\nCohost Payout: ${cohost}\n`;
+  it("reserva nova em que `amount` já vem só com a parte do anfitrião: avisa a soma das duas partes", () => {
+    const booking = { amount: "600.00", notes: notes("1000.00", "400.00"), meta: { cohost_payout: "400.00" } };
+    expect(noticeTotal(booking)).toBe(1000);
+  });
+  it("`amount` já com o total, ou reserva sem coanfitrião: o próprio valor", () => {
+    expect(noticeTotal({ amount: "1000.00", notes: notes("1000.00", "400.00"), meta: { cohost_payout: "400.00" } })).toBe(1000);
+    expect(noticeTotal({ amount: "500.00", notes: notes("500.00", "N/A") })).toBe(500);
+    // Sem o total nas notas, só vale o "sem coanfitrião" dito pelo canal.
+    expect(noticeTotal({ amount: "500.00", notes: "***", meta: { cohost_payout: "0" } })).toBe(500);
+    expect(noticeTotal({ amount: "500.00", notes: "Cohost Payout: N/A\nCleaning Fee: 90.00\n" })).toBe(500);
+  });
+  it("cota do coanfitrião ausente ou mascarada não é \"sem coanfitrião\": sem valor", () => {
+    expect(noticeTotal({ amount: "500.00", notes: "***" })).toBeNull();
+    expect(noticeTotal({ amount: "500.00" })).toBeNull();
+    expect(noticeTotal({ amount: "500.00", notes: "Cleaning Fee: 90.00\n" })).toBeNull();
+    expect(noticeTotal({ amount: "500.00", notes: "Cohost Payout: ***\n" })).toBeNull();
+    // Cota vazia com um "N/A" solto na linha de baixo não diz nada sobre o coanfitrião.
+    expect(noticeTotal({ amount: "500.00", notes: "Cohost Payout:\nN/A\n" })).toBeNull();
+    expect(noticeTotal({ amount: "500.00", notes: "Cohost Payout: N/A\r\nCleaning Fee: 90.00\r\n" })).toBe(500);
+  });
+  it("com coanfitrião e nada que confirme o total: sem valor, nunca a parte de um só como total", () => {
+    expect(noticeTotal({ amount: "600.00", notes: "***", meta: { cohost_payout: "400.00" } })).toBeNull();
+    expect(noticeTotal({ amount: "600.00", notes: notes("900.00", "400.00"), meta: { cohost_payout: "400.00" } })).toBeNull();
+    expect(noticeTotal({ amount: "0" })).toBeNull();
+  });
+  it("repasse já avisado pelo canal confirma o total", () => {
+    expect(noticeTotal({ amount: "600.00", notes: "***", meta: { cohost_payout: "400.00", paid_out_amount: "600.00" } })).toBe(1000);
   });
 });
