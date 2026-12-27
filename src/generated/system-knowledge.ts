@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T02:52:49.970Z";
+export const GENERATED_AT = "2026-12-27T03:03:24.587Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5634,10 +5634,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:MESSAGE_BATCH_VERSION",
     "kind": "rule",
     "title": "Regra — MESSAGE_BATCH_VERSION",
-    "content": "F2-B · B2.5 — CONTRATO DE AGRUPAMENTO de mensagens em rajada (`GuestMessageBatch`). Puro.\n\nO hóspede costuma mandar várias mensagens curtas seguidas (\"Oi\" / \"Tenho uma dúvida\" / \"O\nestacionamento é coberto?\" / \"E cabe uma caminhonete?\"). O conjunto consecutivo, ainda não\natendido, do MESMO interlocutor na MESMA conversa é UM turno lógico: uma análise, uma decisão e,\nno máximo, uma resposta.\n\nEste módulo só VALIDA e NORMALIZA um lote que um chamador já fechou. Não há coletor, fila, timer,\ndebounce, worker nem webhook (B3). O lote precisa chegar declarado como fechado (`closed: true`):\na janela de silêncio é responsabilidade da B3 (`DebounceConfig`, abaixo, é só contrato).\n\nRegras (fail-closed — qualquer violação recusa o lote inteiro, nunca \"aproveita\" parte dele):\n - nunca mistura conversa, imóvel, tenant, canal ou remetente;\n - mensagem da equipe/IA/sistema nunca entra como se fosse do hóspede;\n - mensagem já atendida/processada nunca entra de novo;\n - duplicata exata (mesmo id e mesmo conteúdo) é removida e registrada; mesmo id com conteúdo\n diferente recusa o lote;\n - ordem por instante confiável + id como desempate estável; cada mensagem mantém id, texto\n original e posição (a fronteira entre mensagens nunca se perde);\n - limites de quantidade e tamanho.\nLotes válidos são emitidos por registro (WeakSet): a cadeia recusa lote forjado ou copiado.",
+    "content": "F2-B · B2.5 — CONTRATO DE AGRUPAMENTO de mensagens em rajada (`GuestMessageBatch`). Puro.\n\nO hóspede costuma mandar várias mensagens curtas seguidas (\"Oi\" / \"Tenho uma dúvida\" / \"O\nestacionamento é coberto?\" / \"E cabe uma caminhonete?\"). O conjunto consecutivo, ainda não\natendido, do MESMO interlocutor na MESMA conversa é UM turno lógico: uma análise, uma decisão e,\nno máximo, uma resposta.\n\nEste módulo só VALIDA e NORMALIZA um lote que um chamador já fechou. Não há coletor, fila, timer,\ndebounce, worker nem webhook (B3). O lote precisa chegar declarado como fechado (`closed: true`):\na janela de silêncio é do turno no webhook (`DEBOUNCE_REFERENCE`, abaixo, só a documenta).\n\nRegras (fail-closed — qualquer violação recusa o lote inteiro, nunca \"aproveita\" parte dele):\n - nunca mistura conversa, imóvel, tenant, canal ou remetente;\n - mensagem da equipe/IA/sistema nunca entra como se fosse do hóspede;\n - mensagem já atendida/processada nunca entra de novo;\n - duplicata exata (mesmo id e mesmo conteúdo) é removida e registrada; mesmo id com conteúdo\n diferente recusa o lote;\n - ordem por instante confiável + id como desempate estável; cada mensagem mantém id, texto\n original e posição (a fronteira entre mensagens nunca se perde);\n - limites de quantidade e tamanho.\nLotes válidos são emitidos por registro (WeakSet): a cadeia recusa lote forjado ou copiado.",
     "source_path": "src/lib/guest-ai/batch/message-batch.ts",
     "audience": [],
-    "content_hash": "97c71f47296fb61fc76cbc7dab11831b"
+    "content_hash": "da5780e0d8a8bd9b97d351cc1a23ea44"
   },
   {
     "doc_key": "rule:MessageCategory",
@@ -11337,7 +11337,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f1a97c654b4c3eac8ceb90a19f5457dc"
   },
   {
-    "doc_key": "rule:src/lib/assistant/reasoning.ts:9365",
+    "doc_key": "rule:src/lib/assistant/reasoning.ts:9253",
     "kind": "rule",
     "title": "Regra em reasoning.ts",
     "content": "PERGUNTA INFORMATIVA (20/09/2026 — \"não pode demorar tanto para responder,\nnem para a equipe nem para hóspedes\").\n\n\"Como faço para anexar um vídeo?\" não manda o sistema fazer nada, não\nenvolve dinheiro nem hóspede e não pede julgamento — e estava pensando no\ntopo, 90 segundos. \"high\" é o mesmo modelo, com a mesma documentação na\nmão, respondendo em uma fração do tempo. O topo continua sendo o padrão de\ntudo que DECIDE ou GRAVA algo.",
@@ -12924,10 +12924,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/dossier/authority.ts:0",
     "kind": "rule",
     "title": "Regra em authority.ts",
-    "content": "F2-B · B2.4 — AUTORIDADE POR DOMÍNIO e RESOLUÇÃO DE CONFLITOS entre fontes (pura).\n\nNão existe hierarquia universal: a autoridade depende do DOMÍNIO da informação. Cada domínio\ndeclara camadas de autoridade (`tiers`, da mais forte para a mais fraca; fontes da mesma camada\ntêm autoridade EQUIVALENTE) e fontes apenas INFORMATIVAS (nunca decidem: avaliações, mensagens\nda equipe sem registro formal, mensagens do hóspede, precedentes).\n\nResolução (diretriz B2.4 §3.4): domínio → fontes → autoridade → vigência → substituição formal →\nevidência. Sem evidência suficiente o conflito é PRESERVADO. Nada aqui escolhe a informação \"mais\nrecente\" ou \"mais favorável\": recência não é autoridade.\n\nFontes REAIS (inventário de 03/11/2026; ver relatório B2.4 §B):\n - `official_property_record`: colunas operacionais de `properties` (`checkin_time`, `checkout_time`,\n `house_rules`…), mantidas pela equipe no sistema;\n - `official_reservation`: `reservations` + cartões `guest_arrival_status` (estado da estadia);\n - `formal_authorization`: autorizações gravadas por gatilho com autor e momento (R6; D9 para acesso);\n - `listing_sync_copy`: cópias do anúncio salvas em `properties.airbnb_*` (NÃO são cadastro operacional);\n - `listing_public`: anúncio normalizado (Channex) e página pública;\n - `dossier_playbook`: linhas aprovadas do Dossiê (`buildPlaybook`), derivadas das fontes acima;\n - informativas: `guest_review`, `precedent`, `staff_message`, `guest_message`.…",
+    "content": "F2-B · B2.4 — AUTORIDADE POR DOMÍNIO e RESOLUÇÃO DE CONFLITOS entre fontes (pura).\n\nNão existe hierarquia universal: a autoridade depende do DOMÍNIO da informação. Cada domínio\ndeclara camadas de autoridade (`tiers`, da mais forte para a mais fraca; fontes da mesma camada\ntêm autoridade EQUIVALENTE) e fontes apenas INFORMATIVAS (nunca decidem: avaliações, mensagens\nda equipe sem registro formal, mensagens do hóspede, precedentes).\n\nResolução (diretriz B2.4 §3.4): domínio → fontes → autoridade → vigência →\nevidência. Sem evidência suficiente o conflito é PRESERVADO. Nada aqui escolhe a informação \"mais\nrecente\" ou \"mais favorável\": recência não é autoridade.\n\nFontes REAIS (inventário de 03/11/2026; ver relatório B2.4 §B):\n - `official_property_record`: colunas operacionais de `properties` (`checkin_time`, `checkout_time`,\n `house_rules`…), mantidas pela equipe no sistema;\n - `official_reservation`: `reservations` + cartões `guest_arrival_status` (estado da estadia);\n - `formal_authorization`: autorizações gravadas por gatilho com autor e momento (R6; D9 para acesso);\n - `listing_sync_copy`: cópias do anúncio salvas em `properties.airbnb_*` (NÃO são cadastro operacional);\n - `listing_public`: anúncio normalizado (Channex) e página pública;\n - `dossier_playbook`: linhas aprovadas do Dossiê (`buildPlaybook`), derivadas das fontes acima;\n - informativas: `guest_review`, `precedent`, `staff_message`, `guest_message`.…",
     "source_path": "src/lib/guest-ai/dossier/authority.ts",
     "audience": [],
-    "content_hash": "b4d3c6591ce9754f2a83bbf7351fdcbf"
+    "content_hash": "423ede2505b8c05fa505858444f93473"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/dossier/contracts.ts:0",
@@ -13596,7 +13596,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1ffdb550cccd9d75cb95475089e1c0c4"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:17519",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:17495",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,\nlinks, ids de imóvel nem texto). `null` = não chegou à etapa.",
@@ -13605,7 +13605,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fa015ca507821f1d2125d1322825c93"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21473",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21449",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Resposta barrada pelos validadores (17/11/2026, auditoria): texto que o modelo escreveu e os bloqueios, para\na auditoria ver POR QUE foi barrada. Só existe quando o guard de saída diz que o texto é seguro (sem\ncredencial); caso contrário fica `null`.",
@@ -13614,7 +13614,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c60fcb7d9af5cbe0e121a64ddf078d60"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21848",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:21824",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash\ntruncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.",
@@ -13623,7 +13623,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "001afc4d22531e50c676fbd8fb893904"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22288",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22264",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "M7.5.48: a recusa é só de condução (jeito de falar) e esta é a resposta que ela segurou, já validada por inteiro\nem autoridade e fato, com as ações e marcos DELA. O turno a entrega se a releitura não der outra. Só em memória.",
@@ -13632,7 +13632,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a4d4892eb9f8bc997dd05199ffa2915e"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24106",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24045",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade\n(imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha\n⇒ nada autorizado (não recusa o turno: só impede promessas).",
@@ -13641,7 +13641,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9bef0357039b4d1a134e33ef6ce4acc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24729",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:24668",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Memória do hóspede recorrente — perfil canônico (só leitura). Enriquecimento: falha ou ausência ⇒\n`indisponivel` no prompt, nunca recusa o turno. Cancelamento externo continua encerrando o turno.",
@@ -13650,7 +13650,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "642fd8eac8b7c3de7c0c007c88868a35"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25251",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25190",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Pilar 1 (06/11/2026) — eventos da Home do guia para a cidade do imóvel (só leitura). Enriquecimento:\nfalha ⇒ bloco `indisponivel` (a IA admite não saber), nunca recusa o turno.",
@@ -13659,7 +13659,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:81417",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:81284",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -14055,7 +14055,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d725f0246b17195fd1b3e0e02f24f241"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6254",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:6065",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas. SÓ em memória: a cadeia as entrega ao turno para virar HASH\nna auditoria; nunca vão à auditoria da cadeia, ao prompt nem à nota corretiva.",
@@ -14064,7 +14064,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "032da41d9e620af3045acc0011e976e7"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7777",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:7425",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "Etapa 2.1B (Fase 1): registro determinístico de unidades do turno/tentativa (`buildTurnUnitRegistry`). Presente ⇒\ntoda unidade citada no texto (qualquer estratégia) é conferida: `text_unit_unverified`, `text_unit_not_offerable`,\n`text_unit_link_mismatch`. Ausente ⇒ a checagem não roda (chamadas diretas antigas seguem iguais).",
@@ -14073,7 +14073,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d0b4356f36fab92c44529fc26b09cbc1"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8419",
+    "doc_key": "rule:src/lib/guest-ai/validation/semantic-validator.ts:8067",
     "kind": "rule",
     "title": "Regra em semantic-validator.ts",
     "content": "O calendário consultado pelo SISTEMA neste turno mostra noites livres e reserváveis (período pedido, datas\npróximas neste imóvel ou imóveis do portfólio). 16/11/2026, caso Pamela: sem isso, dizer ao hóspede que um\nperíodo está disponível era sempre recusado. Dizer que uma noite ocupada está livre segue barrado por\n`text_calendar_collision`.",
@@ -14172,7 +14172,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4b17469ee5cb90b25fd73b2722e91638"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6283",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6153",
     "kind": "rule",
     "title": "Regra em unit-registry.ts",
     "content": "Correção do item 1 (06/12/2026) — link oficial do PRÓPRIO anúncio: o valor da linha `link_do_anuncio` do Dossiê do\nimóvel principal (coluna `properties.airbnb_listing_url`, público \"P\"), e só quando essa linha foi ao prompt FINAL.\nSó IDENTIDADE (N1): nunca cria período, disponibilidade nem oferta. Ausente/`null` ⇒ o principal fica sem link.",
@@ -14181,7 +14181,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "203051f1cdb411c3c6c6a56ad3a16592"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6709",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:6579",
     "kind": "rule",
     "title": "Regra em unit-registry.ts",
     "content": "M7.5.28 (GUEST-OWN-UNIT-IDENTITY): número do cadastro (`apartment_number`) do PRÓPRIO imóvel do turno (mesmo imóvel e\nmesma conta; o chamador lê da entrada primária do Dossiê). Só IDENTIDADE: nunca cria período, disponibilidade nem\noferta; o endereço não é fonte. Ausente/`null`/inválido ⇒ nada é somado.",
@@ -14190,7 +14190,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1c3c69d74abef99958743c13ed852d73"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:7324",
+    "doc_key": "rule:src/lib/guest-ai/validation/unit-registry.ts:7194",
     "kind": "rule",
     "title": "Regra em unit-registry.ts",
     "content": "Endurecimento da exceção do link próprio (06/12/2026): texto do turno ATUAL do hóspede (as mensagens dele no fim\ndo histórico já carregado, inclusive transcrição de mídia). Ausente/`null`/vazio = contexto desconhecido. Só\nRESTRINGE: nunca prova identidade, disponibilidade nem elegibilidade; só lê a pergunta que a resposta responde.",

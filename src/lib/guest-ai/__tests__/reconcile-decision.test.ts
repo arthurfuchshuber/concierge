@@ -100,7 +100,6 @@ describe("Etapa 2.1A · reconciliação factual de disponibilidade", () => {
       context,
       ownership: resolveCaseOwnership(context.guest.openCases, d.caseRelation),
       dossiers: null,
-      priorMilestones: { status: "unknown" },
       guard: SECRET_SCRUBBER,
       ...over,
     });

@@ -77,7 +77,6 @@ import {
   onlyMilestoneSemanticBlocked,
   validateSemantics,
   type AvailabilityStatus,
-  type PriorMilestones,
   type SemanticBlock,
   type SemanticDossierView,
   type SemanticReport,
@@ -451,7 +450,6 @@ export interface ChainDeps {
    */
   unitEvidence?: () => readonly PortfolioEvidence[];
   guard: FreeTextGuard | null;
-  priorMilestones?: PriorMilestones;
   /**
    * B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade
    * (imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha
@@ -1311,7 +1309,6 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         ownership,
         teamTopic,
         dossiers: views,
-        priorMilestones: deps.priorMilestones ?? { status: "unknown" },
         guard: timedGuard,
         stayAuthorizations,
         humanOwnership,

@@ -33,7 +33,6 @@ const sem = (d: ModelDecision) => {
     context,
     ownership: resolveCaseOwnership(context.guest.openCases, d.caseRelation),
     dossiers: null,
-    priorMilestones: { status: "unknown" },
     guard: SECRET_SCRUBBER,
     officialTimes: { officialCheckin: "15:00", officialCheckout: "11:00" },
   });

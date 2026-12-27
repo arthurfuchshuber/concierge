@@ -74,7 +74,6 @@ export const SEMANTIC_BLOCKS = [
   "alternatives_not_grounded",
   "milestone_without_stay",
   "milestone_phase_incompatible",
-  "milestone_repeated",
   "emergency_without_escalation",
   "output_sensitive_content",
   "output_guard_failed",
@@ -96,8 +95,6 @@ export interface SemanticReport {
   blocks: SemanticBlock[];
   /** Tipos de compromisso recusados (enum, sem texto). */
   unauthorizedKinds: CommitmentKind[];
-  /** O sistema não sabe se o marco já foi reconhecido (sem estado durável nesta fase). */
-  milestoneIdempotency: "not_applicable" | "verified_new" | "unverified";
   /** B2.5 — resultado da leitura do texto (só tipos e idioma, nunca o texto). */
   text: (Pick<TextCheck, "detectedKinds" | "undeclaredKinds" | "language"> & Partial<Pick<TextCheck, "wordOnly" | "suspicions">>) | null;
   /** Etapa 2.1B — contagens da checagem de unidades (só números; `null` = registro ausente, checagem não rodou). */
@@ -116,8 +113,6 @@ export interface SemanticDossierView {
   availability: AvailabilityStatus;
 }
 
-export type PriorMilestones = { status: "unknown" } | { status: "known"; acknowledged: readonly HospitalityMilestoneKind[] };
-
 export interface SemanticInput {
   decision: ModelDecision;
   context: ConversationContext;
@@ -126,7 +121,6 @@ export interface SemanticInput {
   teamTopic?: TeamTopicVerdict;
   /** Dossiês efetivamente compostos no turno (vazio/null = nenhum). */
   dossiers: readonly SemanticDossierView[] | null;
-  priorMilestones: PriorMilestones;
   /** Mesmo guard da composição. Ausente ⇒ `output_guard_failed`. */
   guard: OutputScanner | null;
   /** B2.4: autorizações de horário verificadas deterministicamente. Ausente ⇒ nada autorizado. */
@@ -292,7 +286,6 @@ export function portfolioOfferEvidence(
 const MILESTONE_SEMANTIC_BLOCKS: ReadonlySet<SemanticBlock> = new Set<SemanticBlock>([
   "milestone_without_stay",
   "milestone_phase_incompatible",
-  "milestone_repeated",
 ]);
 
 export function onlyMilestoneSemanticBlocked(blocks: readonly SemanticBlock[]): boolean {
@@ -300,7 +293,7 @@ export function onlyMilestoneSemanticBlocked(blocks: readonly SemanticBlock[]): 
 }
 
 export function validateSemantics(input: SemanticInput): SemanticReport {
-  const { decision: d, context: ctx, dossiers, priorMilestones } = input;
+  const { decision: d, context: ctx, dossiers } = input;
   const blocks: SemanticBlock[] = [];
   const add = (b: SemanticBlock) => {
     if (!blocks.includes(b)) blocks.push(b);
@@ -383,18 +376,11 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     else if (!candidates.some((c) => d.groundedOn.some((id) => id.startsWith(`dos:${c.ref}:`)))) add("alternatives_not_grounded");
   }
 
-  // 4) Marcos: estadia existente, fase compatível, sem repetir ritual conhecido.
-  let milestoneIdempotency: SemanticReport["milestoneIdempotency"] = "not_applicable";
+  // 4) Marcos: estadia existente e fase compatível. Quem impede repetir a baixa é o card.
   const m = sig.hospitalityMilestone;
   if (m) {
     if (!ctx.guest.stay) add("milestone_without_stay");
     else if (!MILESTONE_PHASES[m.kind].includes(ctx.guest.phase)) add("milestone_phase_incompatible");
-    if (priorMilestones.status === "known") {
-      if (priorMilestones.acknowledged.includes(m.kind)) add("milestone_repeated");
-      else milestoneIdempotency = "verified_new";
-    } else {
-      milestoneIdempotency = "unverified";
-    }
   }
 
   // 5) Emergência: nunca sem encaminhamento urgente.
@@ -478,7 +464,6 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     verdict: blocks.length ? "block" : "pass",
     blocks,
     unauthorizedKinds,
-    milestoneIdempotency,
     text: { detectedKinds: text.detectedKinds, undeclaredKinds: text.undeclaredKinds, language: text.language, ...(wordOnly.length ? { wordOnly, suspicions } : {}) },
     // sem registro a forma do relatório é a de antes (compatibilidade com chamadas diretas)
     ...(input.units ? { units, unitRejected } : {}),
