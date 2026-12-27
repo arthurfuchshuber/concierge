@@ -143,6 +143,7 @@ export type NotSentReason =
   | "already_answered"
   | "unknown_state"
   | "booking_confirmed" // nota do pedido de reserva, confirmada durante o turno
+  | "nothing_to_deliver" // volta por pergunta esquecida sem a resposta em mãos
   | "lot_superseded" // espera adaptativa: mensagem nova no lote ou prazo da tentativa vencido
   | "duplicate"
   | "empty_text" // nada sobrou depois da limpeza de formato do canal

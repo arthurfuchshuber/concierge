@@ -171,5 +171,7 @@ export interface TurnGenerationRequest {
   expectedOwnerId?: string | null;
   /** M7.1-CREDS-04 (etapa B): retomada com reserva conferida. Tipos de credencial que faltavam e voltaram ao cadastro. */
   credentialsReturned?: readonly string[];
+  /** M7.5.94: a IA volta por uma pergunta que a equipe deixou sem resposta; a pessoa não escreveu agora. */
+  forgottenQuestion?: true;
 }
 

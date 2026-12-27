@@ -339,6 +339,8 @@ export interface GuestContext {
   guideSections?: import("@/lib/guest-ai/guide-sections").GuideSectionKey[];
   /** M7.1-CREDS-04 (etapa B): só na retomada. Tipos que faltavam quando o hóspede pediu e agora existem. */
   credentialsReturned?: readonly string[];
+  /** M7.5.94: só na volta por pergunta que a equipe deixou sem resposta. */
+  forgottenQuestion?: true;
   audiences: GuestAudience[];
   access: {
     credentialsAllowed: boolean;

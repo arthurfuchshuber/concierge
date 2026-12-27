@@ -309,6 +309,8 @@ export type TurnGenerateResult =
         bareAckWithoutQuestion?: boolean;
         /** Resposta a uma nota sem pergunta nem pedido, escrita sem reserva vinculada (M7.5.22). */
         bookingNote?: boolean;
+        /** A resposta deixa retorno para depois (consulta à equipe ou informação que ainda falta). */
+        promisesReturn?: boolean;
         /** M7.5.86: retrato da reserva em que esta resposta se baseou. */
         reservationSeen?: ReservationSeen | null;
         /** M7.5.99: falas da IA posteriores à mensagem que este texto já conhecia (ids). */
@@ -1339,7 +1341,10 @@ export async function generateGuestAiTurn(
     const chainDeps: ChainDeps = {
       loadContext: async (t, sg) => {
         const loaded = await ports.loadContext(t, sg);
-        const ctx = returned.length ? { ...loaded, guest: { ...loaded.guest, credentialsReturned: returned } } : loaded;
+        const ctx =
+          returned.length || req.forgottenQuestion
+            ? { ...loaded, guest: { ...loaded.guest, ...(returned.length ? { credentialsReturned: returned } : {}), ...(req.forgottenQuestion ? { forgottenQuestion: true as const } : {}) } }
+            : loaded;
         for (const incident of teamOwnedIncidentIds(ctx.guest.openCases)) seenWithTeam.add(incident);
         withTeamNow = teamOwnedCases(ctx.guest.openCases).map((c) => c.id);
         reservationLinked = !!ctx.guest.stay;
@@ -2082,6 +2087,7 @@ export async function generateGuestAiTurn(
           withdrawnRest: ("decision" in outcome && outcome.situation.teamTopic?.withdrawn && outcome.decision.requestWithdrawn?.rest) || null,
           bareAckWithoutQuestion: bareAck,
           bookingNote: requestNote,
+          promisesReturn: !("decision" in outcome) || (outcome.decision.commitmentKinds ?? []).some((k) => k === "team_relay" || k === "information_followup"),
           // com marco ou pendência já gravados por esta resposta, o canal não a refaz
           reservationSeen: opsEvaluated || decided?.deferredMaintenance ? null : reservationSeen,
           aiRepliesSeen: aiRepliesSeen ?? [],
