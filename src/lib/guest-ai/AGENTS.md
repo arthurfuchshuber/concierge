@@ -948,17 +948,16 @@ Testes: `src/lib/guest-ai/__tests__/m7554-situacao-do-imovel.test.ts`; mutantes 
 Testes: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`; mutantes em `tools/m7554b-mutantes.mjs`.
 - `teamDecision` (opcional da v6, substitui `factCheck`): assunto, pergunta e 2 a 3 respostas com `effect`. Regra pura em `src/lib/team-decision.ts`. NÃO criar lista de situações: assunto novo cabe em `other`.
 - Quem escreve o rótulo de horário é o código, e opção que não libera nada cai. Sem opção válida valem os botões fixos do tipo. Valor em dinheiro, segredo e concessão em `reservation` são recusados no parser ou na abertura.
-- `options[].meta` (reserva, assunto, pergunta da IA, horário pedido, situação) é gravado pelo servidor e reconferido no toque, na autorização e no retorno. Cartão sem `meta` é anterior: não autoriza horário nem gera lembrete ou retorno.
+- `options[].meta` (reserva, assunto, pergunta da IA, horário pedido, situação) é gravado pelo servidor e reconferido no toque, na autorização e no lembrete. Cartão sem `meta` é anterior: não autoriza horário nem gera lembrete.
 - `question_text` leva fatos da equipe (situação, virada). NUNCA vai ao texto do hóspede: para ele só `meta.ask`.
 - Um cartão pendente por conversa: mesmo assunto sem mudança reaproveita; pedido mudado expira e abre outro; outro assunto = `pending_other` = encaminhamento comum.
 - O slot devolve `handoff: false` quando a pergunta é o ÚNICO motivo (`inParallel`). Outro pedido formal, problema relatado, urgência alta, credencial que faltou ou IA sem texto continuam indo a "Humano".
 - Autorização de ENTRADA: última decisão da equipe no assunto (`verifyEarlyCheckin`); `checkRequestedEarlyCheckin` aceita do horário liberado até antes do oficial. SAÍDA continua só pelo R6 (`internal_set_late_checkout`). A D9 não lê nada disto.
 - Fuso: `resolvePropertyTimezone` passou a aceitar o estado por extenso ("Paraná"). Antes a autorização de saída tardia era sempre negada em produção por isso.
-- Lembretes e retorno: `src/lib/guest-ai-decision-followup.server.ts`, no cron do vigia. Cada etapa é reservada por evento de id fixo (`guest_ai.decision_followup`); retorno reservado sem desfecho em 10 min vai à equipe e não é repetido. O retorno NÃO expira o cartão.
-- Retorno: em até 2 h, de dia, em QUALQUER assunto; horário perto volta 30 min antes do limite. Pedido para dias depois não espera o dia. Lembrete diário só de manhã (8h às 12h), id de evento por dia; precisa de fuso.
+- Lembretes: `src/lib/guest-ai-decision-followup.server.ts`, no cron do vigia, só à equipe. Cada um é reservado por evento de id fixo (`guest_ai.decision_followup`). O diário sai só de manhã (8h às 12h), id de evento por dia; precisa de fuso.
+- Ao hóspede, nada sem resposta da equipe (M7.5.97): ver a seção no fim deste arquivo.
 - Validade: horário até o oficial; demais assuntos até a saída da reserva, ou 48 h sem reserva. Cadastro sem horário oficial ou sem fuso: até o fim do dia da saída (`stayEndsAt`), porque a reserva encerrada segue ativa no banco.
 - No toque, a reserva é relida DEPOIS da trava e antes de qualquer efeito (`stillSameStay`). Mudou ou não deu para ler: `error`, nada ao hóspede, equipe avisada.
-- Risco aceito: toque entre a última conferência e o envio do retorno faz as duas mensagens saírem, na ordem retorno e resposta.
 
 ## Nada decide por palavra (M7.5.53, 26/12/2026, titular)
 Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/inventario-palavras.test.ts`.
@@ -1049,7 +1048,7 @@ Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
 
 ## A regra vem antes da equipe (M7.5.71, 26/12/2026)
 
-- Entrada antecipada: ao hóspede, sempre a regra do Pilar 4.1 (se surgir a possibilidade, avisamos no chat). O cartão com botões segue para a equipe sem ser anunciado, e o toque é o que cumpre o aviso. Sem toque, `runDecisionFollowUps` lembra a equipe e nunca escreve ao hóspede (`noReturn`).
+- Entrada antecipada: ao hóspede, sempre a regra do Pilar 4.1 (se surgir a possibilidade, avisamos no chat). O cartão com botões segue para a equipe sem ser anunciado, e o toque é o que cumpre o aviso. Sem toque, `runDecisionFollowUps` lembra a equipe e nunca escreve ao hóspede.
 - Caso real: "entrar antes das 15 horas" citava o próprio horário oficial, `stayTimeFact` lia como pedido dentro do oficial, o cartão não abria e a conversa caía em "Humano". Com a pergunta montada pela IA, o horário igual ao oficial não contradiz mais o pedido.
 - Saída tardia: recusa gentil, sem pedido formal nem equipe. Só com problema na estadia (leitura da IA) e sem hóspede entrando no dia (fato do código, `same_day_turnover`) a equipe recebe os botões.
 - Não repetir informação que a conversa já tem, de qualquer lado e em qualquer assunto, é princípio do núcleo comum (`ai-principles.ts`), não regra de horário.
@@ -1058,7 +1057,7 @@ Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
 - A busca web aceita `atualizar: true` (só naquela chamada ignora o cache de 15 min) e o retorno traz `idade_da_consulta_min` (0 = buscado agora). A frase do roteiro manda buscar de novo quando a pessoa retoma um assunto externo já pesquisado: a fala anterior é histórico, não evidência; diz-se a situação que a fonte mostra agora, ou que não foi possível confirmar agora. Falha ou resultado vazio na reconsulta nunca autoriza tratar a conclusão velha como atual. Sem consulta agendada e sem aviso por conta própria. Risco aceito: retomada indireta ou distante pode não ser reconhecida.
 
 ## Falas curtas seguem o canal (UX-4 e DM-03, 27/12/2026)
-- A resposta depois do toque da equipe, o retorno quando ela demora e a instrução escrita pela equipe usam `turn/channel-voice.ts`: idioma do país do imóvel no Airbnb e no guia, idioma do hóspede no WhatsApp, e a mesma `formatForChannel` do turno. A frase de idioma é uma só, lida também por `CHANNEL_RULES`. Antes, as três respondiam no idioma do hóspede em qualquer canal.
+- A resposta depois do toque da equipe e a instrução escrita pela equipe usam `turn/channel-voice.ts`: idioma do país do imóvel no Airbnb e no guia, idioma do hóspede no WhatsApp, e a mesma `formatForChannel` do turno. A frase de idioma é uma só, lida também por `CHANNEL_RULES`. Antes, respondiam no idioma do hóspede em qualquer canal.
 - `short_by_default` (persona `.2026-12-27.1`): o tamanho é o que a pessoa precisa agora, sem número de frases (UX-6). Os 60 e 45 palavras das falas curtas ficam: acompanham o teto de saída do modelo.
 - PENDÊNCIA CONHECIDA: o texto de contingência dessas falas (IA fora do ar) sai só em português. Resolver antes do primeiro imóvel fora do Brasil ou de abrir o WhatsApp.
 
@@ -1130,6 +1129,14 @@ Testes: `m7594-fala-da-equipe.test.ts`, `m7543-montagem-real.test.ts`; mutantes:
 - `teamStatus` (contrato v6, opcional): trecho literal da fala da equipe em que o reply se apoia. O código só confere fatos (`teamStatusCase`): um caso aberto, da equipe, que não é decisão; fala da equipe, depois da mensagem que o abriu; se ela falou de novo depois, a IA declara `laterIsOther`.
 - Com pedido formal, pergunta nova à equipe, credencial ou compromisso, a trava de antes vale por inteiro.
 
+## Follow-up só em consulta (M7.5.97, 27/12/2026)
+Teste: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`; mutantes em `tools/m7554b-mutantes.mjs`.
+- Regra do titular (27/12): follow-up só para quem está em consulta, para incentivar a reserva, e com o período ainda vago. Com reserva feita, a IA não escreve por conta própria para retomar contato nem para dizer que ainda espera a equipe.
+- Caso real: hóspede com a entrada já registrada recebeu, 2 h depois da pergunta, "não esqueci de você, ainda aguardo a equipe". Saiu a etapa `return` inteira (M7.5.54), em todos os assuntos, com ou sem reserva.
+- Entregar resposta não é follow-up e continua: toque da equipe, instrução dela, volta depois da espera e turno interrompido.
+- Se a equipe nunca toca, o hóspede não recebe mais nada sobre aquele ponto: a cobrança é interna (lembretes).
+- A retomada de consultas paradas ainda não existe no código.
+
 ## Responder só ao que foi pedido e fala dos bastidores (M7.5.96 e M7.5.98, 27/12/2026 — `system.2026-12-27.9`)
 Teste: `__tests__/m7596-so-o-que-pediu.test.ts`.
 - Caso real: o hóspede pediu para antecipar a entrada para uma noite ocupada; a IA negou, falou do prazo de cancelamento, que ele não trouxe, e convidou a pedir formalmente a mesma mudança. O próprio roteiro mandava dizer as três coisas.
@@ -1137,6 +1144,6 @@ Teste: `__tests__/m7596-so-o-que-pediu.test.ts`.
 - Linha de base em caracteres (mediana, 14 dias até 27/12): modelo anterior 154 na estadia, 221 na consulta e 210 antes da chegada; Gemini Helium 275, 294 e 349 (amostra pequena, 22 respostas). Comparar depois de publicar.
 - O princípio (`PRINCIPLES`, "Só o que foi pedido"): regra e fato servem para chegar à resposta, não são lista do que dizer; para um não, basta o motivo que o resolve. Em recomendações, cabe ser proativa. Fica só no roteiro do hóspede: o Assistente do painel tem regra própria do titular de visão ampla (princípio 20).
 - Pilar 4.5: o caminho no aplicativo só quando o pedido ainda pode ser atendido. Prazo encerrado impede mudar a data e cancelar sem custo, mas cancelar com custo sempre é possível: a IA não diz que é impossível e só orienta se a pessoa perguntar ou insistir. O cálculo do prazo, `formalChangeRequests` e o aviso à equipe não mudaram.
-- M7.5.98, bastidores na fala: a IA assume em primeira pessoa e, no máximo, diz que verifica internamente e retorna quando possível (em problema, o quanto antes). `INSIDE` (`commitment-text.ts`), um termo e não uma lista, dá a "vou verificar internamente" o mesmo tratamento de "vou verificar com a equipe": exige `handoff.needed`, e na chegada tardia com acesso autônomo segue proibido. O retorno quando a equipe demora (`generateWaitingReply`) fala do mesmo jeito.
+- M7.5.98, bastidores na fala: a IA assume em primeira pessoa e, no máximo, diz que verifica internamente e retorna quando possível (em problema, o quanto antes). `INSIDE` (`commitment-text.ts`), um termo e não uma lista, dá a "vou verificar internamente" o mesmo tratamento de "vou verificar com a equipe": exige `handoff.needed`, e na chegada tardia com acesso autônomo segue proibido.
 - Quem pergunta se fala com uma IA ou se há alguém por trás recebe a verdade (persona, `transparent_ai_identity`).
 - LIMITE: é orientação ao modelo, sem trava no código; a prova é a leitura das conversas (rotina de 48 h).

@@ -399,16 +399,16 @@ describe("o card muda só pela rotina oficial ou por um toque", () => {
     expect((await auth()).lateCheckout.status).toBe("authorized");
   });
 
-  it("a própria fala não encerra o cartão, o hóspede não recebe retorno dele e a equipe é lembrada", async () => {
+  it("a própria fala não encerra o cartão, o hóspede não recebe nada dele e a equipe é lembrada mesmo com a IA desligada", async () => {
     await says(EXIT13, exit13);
     expect(await resolvePendingDecisionsOnHumanMessage("c1", { text: EXIT13 }, { db: w.db, topic: async () => "answered" })).toBe(0);
     Object.assign(w.t["property_chat_conversations"]![0]!, { status: "ai", ai_paused: false });
-    const deliver = vi.fn(async () => "x");
+    const messages = w.t["property_chat_messages"]!.length;
     for (const min of [11, 20, 180, 400]) {
       vi.setSystemTime(at("09:01", "2026-12-28") + min * 60_000);
-      await runDecisionFollowUps({ db: w.db, now: () => Date.now(), env: { GUEST_AI_AUTONOMOUS: "on" }, notify, deliver, topic: async () => "not_answered", reply: async () => ({ text: "x" }), alert: async () => undefined });
+      await runDecisionFollowUps({ db: w.db, now: () => Date.now(), env: {}, notify });
     }
-    expect(deliver).not.toHaveBeenCalled();
+    expect(w.t["property_chat_messages"]).toHaveLength(messages);
     expect(notify.mock.calls.length).toBeGreaterThan(1);
   });
 
@@ -458,7 +458,7 @@ describe("horário por extenso", () => {
 });
 const metaRegisters = (n = 0) => cards()[n]!["options"][0]["meta"]["registers"];
 
-const sweep = () => runDecisionFollowUps({ db: w.db, now: () => Date.now(), env: {}, notify, deliver: async () => "x", topic: async () => "not_answered", reply: async () => ({ text: "x" }), alert: async () => undefined });
+const sweep = () => runDecisionFollowUps({ db: w.db, now: () => Date.now(), env: {}, notify });
 const occupy = () => cards().push({ id: "d0", conversation_id: "c1", property_id: "p1", status: "pending", kind: "general_decision", trigger_message_id: "g", options: [], created_at: iso(Date.now()) });
 describe("a conversa estava ocupada por outro cartão", () => {
   it.each(["decided", "expired"])("quando ele fecha (%s), o registro tem a vez dele, uma vez só", async (status) => {
