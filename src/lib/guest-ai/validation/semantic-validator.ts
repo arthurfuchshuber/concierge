@@ -32,7 +32,7 @@
  * esta camada (ver relatório B2.3, riscos residuais).
  */
 import { replaceValueSlots } from "@/lib/guest-ai/credential-slots";
-import { accessUnnamed } from "@/lib/guest-ai/credential-delivery";
+import { accessUnnamed, credentialNotRegistered } from "@/lib/guest-ai/credential-delivery";
 import type { TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
 import {
   CREDENTIAL_MARKER,
@@ -453,6 +453,8 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
   for (const b of text.blocks) add(b);
   // M7.5.62: várias credenciais de acesso liberadas e a frase não diz qual é. Uma releitura; nunca segura a entrega.
   if (!ctx.guest.credentialCatalog && accessUnnamed(d.reply, ctx.guest.access?.releasedLabels)) add("text_credential_unnamed");
+  // M7.5.95: a entrega é de algo que o cadastro não tem. Uma releitura com esse fato, antes de a saída descartar tudo.
+  if (!ctx.guest.credentialCatalog && credentialNotRegistered(d.reply, ctx.guest.access?.releasedLabels)) add("text_credential_not_registered");
 
   // 6d) Etapa 2.1B (Fase 1) — unidades no texto contra o registro do turno, para QUALQUER estratégia com texto. Só
   //     com registro presente (montado pela cadeia, sem leitura de banco aqui). Nunca limita raciocínio: unidade

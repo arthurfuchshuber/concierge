@@ -266,7 +266,7 @@ export interface TextEvidence {
   reservationChange?: ReservationChangeProof | null;
 }
 
-export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host", "text_credential_unnamed"] as const;
+export const TEXT_BLOCKS = ["text_commitment_undeclared", "text_completion_without_evidence", "text_commitment_unclassifiable", "text_time_mismatch", "text_calendar_collision", "text_asks_known_dates", "text_sac_jargon", "text_missing_accents", "text_booking_invite_with_stay", "text_booking_invite_on_pending_request", "text_booking_confirmed_on_pending_request", "text_empty_flattery", "text_denies_portfolio", "text_extension_repeated", "text_late_arrival_relay", "text_third_person_host", "text_credential_unnamed", "text_credential_not_registered"] as const;
 export type TextBlock = (typeof TEXT_BLOCKS)[number];
 
 /**
@@ -285,6 +285,8 @@ export const CONDUCT_BLOCKS = [
   "text_booking_invite_with_stay",
   "text_booking_invite_on_pending_request",
   "text_credential_unnamed",
+  // M7.5.95: se a IA insistir, a saída descarta o texto e chama a equipe, como sempre
+  "text_credential_not_registered",
 ] as const satisfies readonly TextBlock[];
 export type ConductBlock = (typeof CONDUCT_BLOCKS)[number];
 

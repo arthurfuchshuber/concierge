@@ -440,6 +440,75 @@ describe("o que entrou em 27/12", () => {
     }
   });
 
+  describe("M7.5.95: o hóspede pede uma credencial que não está no cadastro", () => {
+    const M = "[[CREDENCIAIS]]";
+    const PORTA = { lock_code: "7391", lock_label: "porta", access_mode: "code" };
+    const ask = (over: Row = {}, checkin = "2026-12-26") =>
+      scene("Que horas é o check-out? E qual a senha do Wi-Fi?", { properties: [property(over)], property_reservations: [stay({ checkin_date: checkin, checkout_date: "2027-01-05" })] });
+    const delivers = says({ reply: `O check-out é até as 11h. A senha do nosso Wi-Fi é ${M}.`, credentialIntent: "would_deliver", groundedOn: ["ctx:liberacao_credenciais", "ctx:checkout_oficial"] });
+    const conducts = says({
+      reply: "O check-out é até as 11h. A senha do Wi-Fi eu te passo por aqui assim que tiver.",
+      handoff: { needed: true, question: "Qual é a senha do Wi-Fi? O hóspede pediu e ela não está no cadastro.", urgency: "normal" },
+    });
+    const release = (data: string) => data.slice(data.indexOf('"id":"ctx:liberacao_credenciais"')).split("},{")[0]!;
+
+    for (const [name, over, list] of [
+      ["nada cadastrado", {}, "[]"],
+      ["só a porta cadastrada", PORTA, '["porta"]'],
+    ] as const)
+      it(`${name} ⇒ a IA sabe disso, relê uma vez, responde e a equipe recebe o pedido`, async () => {
+        const a = await attend(ask(over), [delivers, conducts]);
+        expect(release(a.data)).toContain(`"credenciais_liberadas":${list},"lista_completa":true`);
+        expect(a.turn).toHaveLength(2);
+        expect(JSON.stringify(a.turn[1]!.messages)).toContain("não está cadastrada neste imóvel");
+        expect(a.r).toMatchObject({ reply: expect.stringMatching(/11h.*passo por aqui/), handoff: true, handoffReason: expect.stringContaining("senha do Wi-Fi") });
+        expect(JSON.stringify(edge.requests)).not.toContain("7391");
+      });
+
+    it("a IA já acerta de primeira ⇒ uma geração, resposta ao hóspede e pedido à equipe", async () => {
+      const declared = { ...(conducts as Row), commitments: ["passar a senha do Wi-Fi"], commitmentKinds: ["information_followup"] };
+      const a = await attend(ask(PORTA), declared);
+      expect(a.turn).toHaveLength(1);
+      expect(a.r).toMatchObject({ reply: expect.stringContaining("passo por aqui"), handoff: true, handoffReason: expect.stringContaining("senha do Wi-Fi") });
+    });
+
+    it("acerta de primeira sem declarar o retorno ⇒ o pedido chega à equipe do mesmo jeito", async () => {
+      const a = await attend(ask(PORTA), { ...(conducts as Row), groundedOn: ["ctx:liberacao_credenciais", "ctx:checkout_oficial"] });
+      expect(a.turn).toHaveLength(1);
+      expect(a.r).toMatchObject({ reply: expect.stringContaining("passo por aqui"), handoff: true, handoffReason: expect.stringContaining("senha do Wi-Fi") });
+    });
+
+    it("sem apoio na liberação, com a credencial cadastrada ou antes da liberação ⇒ a dúvida de informação não vai à equipe, como sempre", async () => {
+      const info = (question: string, groundedOn: string[]) => says({ handoff: { needed: true, question, urgency: "normal" }, groundedOn });
+      const both = ["ctx:liberacao_credenciais", "ctx:checkout_oficial"];
+      for (const [t, d] of [
+        [ask(PORTA), info("Qual é a voltagem da tomada?", ["ctx:checkout_oficial"])],
+        [ask({ ...PORTA, wifi_password: "girassol55" }), info("Qual é a senha do Wi-Fi?", both)],
+        [ask({}, "2026-12-31"), info("Qual é a senha do Wi-Fi?", both)],
+      ] as const)
+        expect((await attend(t, d)).r).toMatchObject({ reply: "O check-out é até as 11h.", handoff: false });
+    });
+
+    it("a IA insiste, só cala ou não leva o pedido ⇒ nada inventado sai e a equipe é chamada com urgência alta, como sempre", async () => {
+      for (const second of [delivers, v6({ strategy: "silence", shouldReply: false, reply: "", groundedOn: [] }), says()]) {
+        const a = await attend(ask(), [delivers, second]);
+        expect(a.r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "high", credentialPending: { requested: ["wifi"] } });
+      }
+    });
+
+    it("Wi-Fi cadastrado ⇒ entregue de primeira", async () => {
+      const a = await attend(ask({ wifi_ssid: "casa", wifi_password: "girassol55" }), delivers);
+      expect(a.turn).toHaveLength(1);
+      expect(a.r).toMatchObject({ reply: expect.stringContaining("girassol55"), handoff: false });
+      expect(JSON.stringify(edge.requests)).not.toContain("girassol55");
+    });
+
+    it("antes da liberação, nada diz o que há ou falta no cadastro", async () => {
+      const a = await attend(ask({}, "2026-12-31"), says());
+      expect(release(a.data)).not.toMatch(/credenciais_liberadas|lista_completa/);
+    });
+  });
+
   it("saída tardia com outro hóspede entrando no dia ⇒ não abre pergunta com botões", async () => {
     const a = await attend(
       scene("Posso sair às 14h na quarta?", { property_reservations: [stay(), stay({ id: RES2, checkin_date: "2026-12-30", checkout_date: "2027-01-02" })] }),
