@@ -13,11 +13,14 @@
  * Entrada e saída do sistema: `recordSessionActivity` (`activity.functions.ts`).
  */
 import type { ActivityDescription, ActivityLookup } from "./activity-catalog";
+import type { EditCapture } from "./property-edit-activity.server";
 import {
+  changedFieldsDiff,
   sanitizeActivityDiff,
   sanitizeActivitySummary,
   isActivityArea,
   isActivityOrigin,
+  summaryWithFields,
   ACTIVITY_EVENT_TYPES,
   type UserActivityInput,
 } from "./activity-log";
@@ -64,51 +67,69 @@ export async function actorIdentity(
   return { name, email };
 }
 
-/** Grava a linha. Nunca lança. Devolve `true` se gravou. */
-export async function recordUserActivity(event: UserActivityInput, dbIn?: Db): Promise<boolean> {
+/** Linha pronta para a tabela; `null` quando o evento não é válido. */
+async function activityRow(event: UserActivityInput, db: Db): Promise<Record<string, unknown> | null> {
+  if (!isUuid(event.accountOwnerId)) return null;
+  if (!isActivityArea(event.area) || !isActivityOrigin(event.origin)) return null;
+  if (!(ACTIVITY_EVENT_TYPES as readonly string[]).includes(event.eventType)) return null;
+  const phrase = sanitizeActivitySummary(event.summary);
+  if (!phrase) return null;
+  const fields = event.changedFields ?? [];
+  let userName = event.userName ?? null;
+  let userEmail = event.userEmail ?? null;
+  if (event.userId && (!userName || !userEmail)) {
+    const who = await actorIdentity(db, event.userId, { name: userName, email: userEmail });
+    userName = who.name;
+    userEmail = who.email;
+  }
+  return {
+    account_owner_id: event.accountOwnerId,
+    user_id: isUuid(event.userId) ? event.userId : null,
+    user_name: userName ? userName.slice(0, 160) : null,
+    user_email: userEmail ? userEmail.slice(0, 200) : null,
+    event_type: event.eventType,
+    area: event.area,
+    action: String(event.action || "acao").slice(0, 80),
+    property_id: isUuid(event.propertyId) ? event.propertyId : null,
+    entity_type: event.entityType ? String(event.entityType).slice(0, 60) : null,
+    entity_id: event.entityId ? String(event.entityId).slice(0, 120) : null,
+    summary: event.fieldsInSummary ? summaryWithFields(phrase, fields) : phrase,
+    diff: sanitizeActivityDiff(fields.length ? changedFieldsDiff(fields) : (event.diff ?? {})),
+    origin: event.origin,
+    api_key_id: isUuid(event.apiKeyId) ? event.apiKeyId : null,
+    ip: event.ip ? String(event.ip).slice(0, 64) : null,
+    user_agent: event.userAgent ? String(event.userAgent).slice(0, 300) : null,
+  };
+}
+
+/** Grava as linhas de uma vez (todas ou nenhuma). Nunca lança. Devolve `true` se gravou. */
+export async function recordUserActivities(events: readonly UserActivityInput[], dbIn?: Db): Promise<boolean> {
+  const first = events[0];
   try {
-    if (!isUuid(event.accountOwnerId)) return false;
-    if (!isActivityArea(event.area) || !isActivityOrigin(event.origin)) return false;
-    if (!(ACTIVITY_EVENT_TYPES as readonly string[]).includes(event.eventType)) return false;
-    const summary = sanitizeActivitySummary(event.summary);
-    if (!summary) return false;
     const db = dbIn ?? (await adminDb());
-    let userName = event.userName ?? null;
-    let userEmail = event.userEmail ?? null;
-    if (event.userId && (!userName || !userEmail)) {
-      const who = await actorIdentity(db, event.userId, { name: userName, email: userEmail });
-      userName = who.name;
-      userEmail = who.email;
+    const rows: Array<Record<string, unknown>> = [];
+    for (const event of events) {
+      const row = await activityRow(event, db);
+      if (!row) return false;
+      rows.push(row);
     }
-    const row = {
-      account_owner_id: event.accountOwnerId,
-      user_id: isUuid(event.userId) ? event.userId : null,
-      user_name: userName ? userName.slice(0, 160) : null,
-      user_email: userEmail ? userEmail.slice(0, 200) : null,
-      event_type: event.eventType,
-      area: event.area,
-      action: String(event.action || "acao").slice(0, 80),
-      property_id: isUuid(event.propertyId) ? event.propertyId : null,
-      entity_type: event.entityType ? String(event.entityType).slice(0, 60) : null,
-      entity_id: event.entityId ? String(event.entityId).slice(0, 120) : null,
-      summary,
-      diff: sanitizeActivityDiff(event.diff ?? {}),
-      origin: event.origin,
-      api_key_id: isUuid(event.apiKeyId) ? event.apiKeyId : null,
-      ip: event.ip ? String(event.ip).slice(0, 64) : null,
-      user_agent: event.userAgent ? String(event.userAgent).slice(0, 300) : null,
-    };
-    const { error } = await db.from("account_user_activities").insert(row);
+    if (rows.length === 0) return false;
+    const { error } = await db.from("account_user_activities").insert(rows.length === 1 ? rows[0] : rows);
     if (error) {
-      console.warn("[activity-log] falha ao gravar", event.area, event.action, String(error.message ?? "").slice(0, 160));
+      console.warn("[activity-log] falha ao gravar", first?.area, first?.action, String(error.message ?? "").slice(0, 160));
       return false;
     }
     return true;
   } catch (e) {
     /* silent — activity log is best effort and never breaks the main operation */
-    console.warn("[activity-log] falha ao gravar", event?.area, event?.action, e instanceof Error ? e.message.slice(0, 160) : "erro");
+    console.warn("[activity-log] falha ao gravar", first?.area, first?.action, e instanceof Error ? e.message.slice(0, 160) : "erro");
     return false;
   }
+}
+
+/** Grava uma linha. Nunca lança. Devolve `true` se gravou. */
+export async function recordUserActivity(event: UserActivityInput, dbIn?: Db): Promise<boolean> {
+  return recordUserActivities([event], dbIn);
 }
 
 // ─── Conta e imóvel ───────────────────────────────────────────────────────────
@@ -171,23 +192,29 @@ const asObj = (v: unknown): Record<string, unknown> =>
 /** Prazo curto para a leitura do "antes": o fluxo principal nunca espera mais que isso por causa do registro. */
 export const BEFORE_LOOKUP_DEADLINE_MS = 800;
 
+/** O "antes" de uma ação: o registro simples do catálogo ou, na edição do cadastro, a fotografia do imóvel. */
+export type ActivityBefore = { record: Record<string, unknown> | null; edit: EditCapture | null };
+
 /**
  * Lê o "antes" de uma ação do catálogo (quando declarado). Roda ANTES da rotina, por isso tem prazo curto e
  * nunca lança: sem resposta a tempo, a linha sai sem o antes/depois.
  */
-export async function captureScreenBefore(name: string, payload: unknown): Promise<Record<string, unknown> | null> {
+export async function captureScreenBefore(name: string, payload: unknown): Promise<ActivityBefore | null> {
   try {
     const { activityEntryFor, stakeholderBeforeLookup } = await import("./activity-catalog");
     const entry = activityEntryFor(name);
     if (!entry) return null;
     const p = asObj(payload);
+    const edit = await (await import("./property-edit-activity.server")).captureEditBefore(await adminDb(), name, p);
+    if (edit) return { record: null, edit };
     const lookup = name === "saveStakeholder" ? stakeholderBeforeLookup(p) : (entry.before ?? null);
     if (!lookup) return null;
     const db = await adminDb();
-    return await Promise.race([
+    const record = await Promise.race([
       readLookup(db, lookup, p),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), BEFORE_LOOKUP_DEADLINE_MS)),
     ]);
+    return { record, edit: null };
   } catch (e) {
     /* silent — the before-state is optional context for the activity row */
     console.warn("[activity-log] antes indisponível", name, e instanceof Error ? e.message.slice(0, 120) : "erro");
@@ -209,8 +236,10 @@ export async function recordScreenActivity(
   name: string,
   payload: unknown,
   result: unknown,
-  before: Record<string, unknown> | null,
+  captured: ActivityBefore | null,
   actor: ScreenActor,
+  /** A rotina falhou: só interessa à edição do cadastro, que pode ter salvado uma parte. */
+  failed = false,
 ): Promise<boolean> {
   try {
     const { activityEntryFor } = await import("./activity-catalog");
@@ -218,6 +247,18 @@ export async function recordScreenActivity(
     if (!entry || !isUuid(actor.userId)) return false;
     const db = await adminDb();
     const p = asObj(payload);
+    const before = captured?.record ?? null;
+    if (captured?.edit) {
+      const { recordEditActivity } = await import("./property-edit-activity.server");
+      return await recordEditActivity(
+        db,
+        captured.edit,
+        entry.describe({ payload: p, result: asObj(result), record: null, before: null }),
+        { userId: actor.userId, userName: actor.name ?? null, userEmail: actor.email ?? null, origin: actor.origin, ip: actor.ip ?? null, userAgent: actor.userAgent ?? null },
+        failed,
+      );
+    }
+    if (failed) return false;
     const record = await readFirstLookup(db, entry.lookup, p);
     const description: ActivityDescription | null = entry.describe({ payload: p, result: asObj(result), record, before });
     if (!description) return false;
@@ -319,6 +360,9 @@ export async function recordApiActivity(input: {
   pathParams: Record<string, string>;
   ip?: string | null;
   userAgent?: string | null;
+  /** Edição do cadastro: a fotografia tirada antes da rotina. */
+  edit?: EditCapture | null;
+  failed?: boolean;
 }): Promise<boolean> {
   try {
     const { method, path, body, pathParams } = input;
@@ -329,6 +373,7 @@ export async function recordApiActivity(input: {
     let summary = `${METHOD_VERB[method] ?? "Executou"} ${apiResourceLabel(path)}`;
     let entityId: string | null = pathParams["id"] ?? null;
     let diff = null as UserActivityInput["diff"];
+    let listFields = true;
     // Ações do catálogo (POST /actions/{name}) usam a mesma frase da tela quando ela existe.
     if (path === "/actions/{name}" && pathParams["name"]) {
       const { API_ACTIONS } = await import("./public-api/actions");
@@ -346,6 +391,7 @@ export async function recordApiActivity(input: {
         summary = `${described.summary} (pela API)`;
         entityId = described.entityId ?? null;
         diff = described.diff ?? null;
+        listFields = described.listFields === true;
       } else {
         summary = `${def.what} (pela API)`;
         action = `api_acao_${pathParams["name"]}`.slice(0, 80);
@@ -357,6 +403,17 @@ export async function recordApiActivity(input: {
     let propertyId = isUuid(bodyProperty) ? bodyProperty : path.startsWith("/properties/{id}") ? (pathParams["id"] ?? null) : null;
     if (propertyId && !isUuid(propertyId)) propertyId = null;
     const who = await actorIdentity(input.db, input.caller.ownerId);
+    if (input.edit) {
+      const { recordEditActivity } = await import("./property-edit-activity.server");
+      return await recordEditActivity(
+        input.db,
+        input.edit,
+        { eventType, area, action, summary, entityType: "api", entityId, listFields },
+        { userId: input.caller.ownerId, userName: who.name, userEmail: who.email, origin: "api", apiKeyId: input.caller.keyId, ip: input.ip ?? null, userAgent: input.userAgent ?? null },
+        input.failed === true,
+      );
+    }
+    if (input.failed) return false;
     return await recordUserActivity(
       {
         accountOwnerId: input.caller.ownerId,

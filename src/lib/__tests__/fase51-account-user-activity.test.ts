@@ -119,7 +119,7 @@ describe("Fase 51 · sanitização D9", () => {
     expect(access.area).toBe("acessos");
     expect(JSON.stringify(access)).not.toContain("4321");
     expect(JSON.stringify(access)).not.toContain("minha-senha");
-    expect(access.summary).toContain("código da fechadura");
+    expect(access.listFields).toBe(true); // os nomes entram depois, só os que mudaram (M7.5.75)
 
     expect(playbookFieldInfo("f:senha_do_wi_fi").secret).toBe(true);
     const row = ACTIVITY_CATALOG["savePlaybookRow"]!.describe({

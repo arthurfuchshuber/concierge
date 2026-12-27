@@ -513,6 +513,11 @@ export const bulkUpdateProperties = createServerFn({ method: "POST" })
   .inputValidator(parseBulkUpdateProperties)
   .handler(async ({ data, context }) => runBulkUpdateProperties(data, context));
 
+/** M7.5.75: a cópia de recuperação da edição em massa não guarda valor de acesso (mesma lista da trilha do banco). */
+const ACCESS_COLUMNS = new Set(["lock_code", "gate_code", "pin_code", "access_codes_pin", "wifi_password", "lock_instructions", "gate_instructions", "checkin_instructions"]);
+const withoutAccessValues = (rows: Array<Record<string, unknown>>) =>
+  rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, ACCESS_COLUMNS.has(k) && v ? "***" : v])));
+
 async function bulkLogoForWrite(ids: string[], value: string, userId: string): Promise<string> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { createImageResolverPorts } = await import("@/lib/images/property-image-ports.server");
@@ -641,7 +646,7 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
           action: "properties.bulk_edit.snapshot",
           table_name: "properties",
           record_id: data.ids[0]!,
-          metadata: { before: before.data, fields: patchKeys, ids: data.ids },
+          metadata: { before: withoutAccessValues(before.data as unknown as Array<Record<string, unknown>>), fields: patchKeys, ids: data.ids },
         });
       }
     }

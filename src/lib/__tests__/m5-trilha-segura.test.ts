@@ -51,9 +51,23 @@ describe("M5.3 · a trilha não guarda o valor protegido", () => {
     expect(phrase).not.toContain(FAKE);
   });
 
-  it("legenda vazia continua vazia e conteúdo aninhado do cadastro continua legível", () => {
+  it("legenda vazia continua vazia; pergunta segue legível e o texto livre aninhado vira tamanho", () => {
     const args = { caption: "", property_faqs: [{ question: "Tem garagem?", answer: "Sim" }], details: { content: "Churrasqueira" } };
-    expect(sanitizeArgs(args)).toEqual(args);
+    expect(sanitizeArgs(args)).toEqual({
+      caption: "",
+      property_faqs: [{ question: "Tem garagem?", answer: "[texto: 3 caracteres]" }],
+      details: { content: "[texto: 13 caracteres]" },
+    });
+  });
+
+  it("linha criada à mão, pergunta e nota do Dossiê guardam só o tamanho do texto", () => {
+    for (const data of [
+      { propertyId: PID, rowId: "custom:linha", value: FAKE },
+      { propertyId: PID, rowId: "faq:1", value: FAKE },
+      { propertyId: PID, rowId: "f:regras_da_casa", note: FAKE },
+      { propertyId: PID, section: 4, label: "Extra", value: FAKE },
+    ])
+      expect(JSON.stringify(sanitizeArgs(data))).not.toContain(FAKE);
   });
 
   it("campo parcial ausente continua ausente", () => {

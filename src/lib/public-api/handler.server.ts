@@ -7,6 +7,7 @@ import { securePublicHandler } from "@/lib/public-response-security.server";
 import { apiError, authenticateApiRequest, type ApiCaller, type ApiDb } from "./auth.server";
 import { narrowToProperty, visiblePropertyIds } from "./read.server";
 import type { ApiScope } from "./scopes";
+import type { EditCapture } from "@/lib/property-edit-activity.server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -229,6 +230,8 @@ async function scheduleApiActivity(
   caller: ApiCaller,
   body: Record<string, unknown>,
   pathParams: Record<string, string>,
+  edit: EditCapture | null,
+  failed = false,
 ): Promise<void> {
   try {
     const { registryPathOf } = await import("./registry");
@@ -244,10 +247,27 @@ async function scheduleApiActivity(
       ip = null;
     }
     const userAgent = request.headers.get("user-agent");
-    await runInBackground(() => recordApiActivity({ db, caller, method, path, scope, body, pathParams, ip, userAgent }));
+    await runInBackground(() => recordApiActivity({ db, caller, method, path, scope, body, pathParams, ip, userAgent, edit, failed }));
   } catch (e) {
     /* silent — activity log must never change the API response */
     console.warn("[activity-log] falha ao agendar o registro da API", e instanceof Error ? e.message.slice(0, 120) : "erro");
+  }
+}
+
+/** M7.5.75: fotografia do imóvel antes de uma edição do cadastro pela API; `null` nas demais chamadas. Nunca lança. */
+async function editBefore(request: Request, method: ApiMethod, db: ApiDb, propertyIds: string[], body: Record<string, unknown>, pathParams: Record<string, string>): Promise<EditCapture | null> {
+  try {
+    const { registryPathOf } = await import("./registry");
+    const { apiEditTarget } = await import("@/lib/property-edit-scope");
+    const target = apiEditTarget(method, registryPathOf(new URL(request.url).pathname, method) ?? "", pathParams, body);
+    if (!target) return null;
+    const { captureEditBefore } = await import("@/lib/property-edit-activity.server");
+    const edit = await captureEditBefore(db, target.name, target.payload);
+    // Imóvel fora do alcance da chave: a rotina recusa e não há edição a registrar.
+    return edit && edit.scope.propertyIds.every((id) => propertyIds.includes(id)) ? edit : null;
+  } catch (e) {
+    console.warn("[activity-log] antes da API indisponível", e instanceof Error ? e.name : "erro");
+    return null;
   }
 }
 
@@ -271,13 +291,17 @@ export function apiHandlers(ops: Partial<Record<ApiMethod, ApiOperation>>, getDb
       if (requested && !UUID.test(requested)) return apiError(400, "invalid_request", 'O parâmetro "property_id" é inválido.');
       const propertyIds = narrowToProperty(await visiblePropertyIds(db, caller), requested || null);
       if (!propertyIds) return apiError(403, "property_denied", "Esta chave não tem acesso a este imóvel.");
+      let edit: EditCapture | null = null;
+      let body: Record<string, unknown> = {};
       try {
         const maxBody = typeof op.maxBodyBytes === "function" ? op.maxBodyBytes(routeParams ?? {}) : op.maxBodyBytes;
-        const body = method === "GET" ? {} : await readJsonBody(request, maxBody);
+        body = method === "GET" ? {} : await readJsonBody(request, maxBody);
+        if (method !== "GET") edit = await editBefore(request, method, db, propertyIds, body, routeParams ?? {});
         const result = await op.run({ caller, db, params, propertyIds, finance: caller.scopes.includes("finance:read"), body, pathParams: routeParams ?? {} });
-        if (method !== "GET") await scheduleApiActivity(request, method, op.scope, db, caller, body, routeParams ?? {});
+        if (method !== "GET") await scheduleApiActivity(request, method, op.scope, db, caller, body, routeParams ?? {}, edit);
         return new Response(JSON.stringify(result), { status: op.status ?? 200, headers: { "Content-Type": "application/json; charset=utf-8" } });
       } catch (e) {
+        if (edit) await scheduleApiActivity(request, method, op.scope, db, caller, body, routeParams ?? {}, edit, true);
         if (e instanceof ApiInputError) return apiError(400, "invalid_request", e.message);
         if (e instanceof ApiNotFoundError) return apiError(404, "not_found", e.message);
         if (e instanceof ApiRuleError) return apiError(422, "rule_denied", e.message);

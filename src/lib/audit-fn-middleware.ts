@@ -13,6 +13,7 @@
  * erro. Auditoria nunca derruba a operação — falhas de log são engolidas.
  */
 import { createMiddleware, createServerOnlyFn } from "@tanstack/react-start";
+import type { ActivityBefore } from "@/lib/activity-log.server";
 
 /** Funções que não podem ser auditadas (evita recursão infinita de logs). */
 const SKIP = new Set(["ingestTrail", "recordClientEvent", "listSystemEvents", "getSystemEventTimeline", "getAuditAnalytics", "listAuditTenants"]);
@@ -70,6 +71,8 @@ export const auditServerCalls = createMiddleware({ type: "function" }).server(
       return result;
     } catch (error) {
       await record(name, method, startedAt, error, payload, serverFnMeta?.filename);
+      // M7.5.75: a edição do cadastro pode ter salvado uma parte antes de falhar.
+      if (before?.edit) await scheduleActivity(name, payload, null, before, true);
       throw error;
     }
   },
@@ -86,7 +89,7 @@ const inActivityCatalog = createServerOnlyFn(async function inActivityCatalog(na
   }
 });
 
-const activityBefore = createServerOnlyFn(async function activityBefore(name: string, payload: unknown): Promise<Record<string, unknown> | null> {
+const activityBefore = createServerOnlyFn(async function activityBefore(name: string, payload: unknown): Promise<ActivityBefore | null> {
   if (!(await inActivityCatalog(name))) return null;
   try {
     const { captureScreenBefore } = await import("@/lib/activity-log.server");
@@ -102,7 +105,7 @@ const activityBefore = createServerOnlyFn(async function activityBefore(name: st
  * `account_user_activities` em segundo plano (`runInBackground`), fora do caminho da resposta. Best-effort:
  * nenhuma falha aqui chega à tela.
  */
-const scheduleActivity = createServerOnlyFn(async function scheduleActivity(name: string, payload: unknown, result: unknown, before: Record<string, unknown> | null): Promise<void> {
+const scheduleActivity = createServerOnlyFn(async function scheduleActivity(name: string, payload: unknown, result: unknown, before: ActivityBefore | null, failed = false): Promise<void> {
   try {
     if (!(await inActivityCatalog(name))) return;
     const { getRequestHeader, getRequestIP } = await import("@tanstack/react-start/server");
@@ -122,7 +125,7 @@ const scheduleActivity = createServerOnlyFn(async function scheduleActivity(name
     const { runInBackground } = await import("@/lib/background.server");
     const actorId = actor.id;
     await runInBackground(() =>
-      recordScreenActivity(name, payload, handlerResult, before, { userId: actorId, email: actor.email, origin, ip, userAgent }),
+      recordScreenActivity(name, payload, handlerResult, before, { userId: actorId, email: actor.email, origin, ip, userAgent }, failed),
     );
   } catch (e) {
     /* silent — activity log must not break the main server action */

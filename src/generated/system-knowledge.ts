@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T00:44:27.835Z";
+export const GENERATED_AT = "2026-12-27T00:54:56.649Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8952,6 +8952,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "543ded385437f4b9a4a1292018bcbae9"
   },
   {
+    "doc_key": "rule:sanitizeActivitySummary",
+    "kind": "rule",
+    "title": "Regra — sanitizeActivitySummary",
+    "content": "O resumo é escrito pelo próprio sistema, mas pode citar um texto digitado (título de pendência, descrição).\nPor segurança, sequências que parecem senha/código depois de palavras de acesso viram `[RESTRITO]`, e o texto\né cortado em 300 caracteres. O nome depois da palavra (\"código da porta\") é lido inteiro, para não ser cortado no meio.",
+    "source_path": "src/lib/activity-log.ts",
+    "audience": [],
+    "content_hash": "1db4333854a868ed2704ac1c0ab6674e"
+  },
+  {
     "doc_key": "rule:sanitizeCover",
     "kind": "rule",
     "title": "Regra — sanitizeCover",
@@ -10611,10 +10620,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/activity-catalog.ts:0",
     "kind": "rule",
     "title": "Regra em activity-catalog.ts",
-    "content": "CATÁLOGO DE ATIVIDADES DAS TELAS (Fase 51, 18/12/2026).\n\nCada linha diz como uma rotina de tela (nome do `createServerFn`) vira UMA linha de `account_user_activities`:\nárea, tipo de evento, slug da ação, a frase em português simples e, quando houver, o registro de onde vem o\nimóvel (consulta só leitura por id). O registro acontece DEPOIS que a rotina deu certo, fora do caminho da\nresposta (`activity-log.server.ts`): falha aqui nunca quebra limpeza, check-in, atendimento ou qualquer fluxo.\n\nRegra D9: as frases dizem o FATO (\"Atualizou o código da fechadura\"), nunca o valor. Campos de acesso e\ndados bancários não entram no `diff` (o sanitizador ainda troca qualquer chave sensível por `[RESTRITO]`).\n\nPuro: o servidor faz as leituras declaradas em `lookup`/`before` e chama `describe`.",
+    "content": "CATÁLOGO DE ATIVIDADES DAS TELAS (Fase 51, 18/12/2026).\n\nCada linha diz como uma rotina de tela (nome do `createServerFn`) vira UMA linha de `account_user_activities`:\nárea, tipo de evento, slug da ação, a frase em português simples e, quando houver, o registro de onde vem o\nimóvel (consulta só leitura por id). O registro acontece DEPOIS que a rotina deu certo, fora do caminho da\nresposta (`activity-log.server.ts`): falha aqui nunca quebra limpeza, check-in, atendimento ou qualquer fluxo.\n\nRegra D9: as frases dizem o FATO (\"Atualizou o código da fechadura\"), nunca o valor. Campos de acesso e\ndados bancários não entram no `diff` (o sanitizador ainda troca qualquer chave sensível por `[RESTRITO]`).\nEdição do imóvel, do Dossiê e das credenciais (M7.5.75): o `diff` leva só os NOMES do que mudou, comparando o antes\ncom o depois (`property-edit-scope.ts`); nenhum valor entra.\n\nPuro: o servidor faz as leituras declaradas em `lookup`/`before` e chama `describe`.",
     "source_path": "src/lib/activity-catalog.ts",
     "audience": [],
-    "content_hash": "b97fdd92439d2c3be6bb84fc1d89d196"
+    "content_hash": "2b88e562c51ba1e690363dee078183f6"
   },
   {
     "doc_key": "rule:src/lib/activity-log.server.ts:0",
@@ -14899,6 +14908,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/property-edit-access.server.ts",
     "audience": [],
     "content_hash": "38c44b21cbfd73038977755d19132b28"
+  },
+  {
+    "doc_key": "rule:src/lib/property-edit-activity.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-edit-activity.server.ts",
+    "content": "M7.5.75 · REGISTRO DAS EDIÇÕES DO CADASTRO NA CONTA DO TITULAR (27/12/2026).\n\nFotografa o que a rotina pode mudar ANTES e DEPOIS dela e grava, pelo gravador central (`activity-log.server.ts`), uma\nlinha por imóvel alterado: quem, quando e os NOMES dos campos que ficaram diferentes. Vale para a edição do imóvel\n(também em massa), o Dossiê e as credenciais rápidas, pela tela ou pela API, para titular e membro.\n\n - Nada mudou ⇒ nenhuma linha. Mudou só uma parte dos imóveis ⇒ só eles aparecem.\n - A rotina falhou no meio, mas algo foi gravado ⇒ a linha sai, marcada como salva em parte.\n - Sem a fotografia (banco lento) ⇒ a linha sai dizendo que os campos não foram identificados.\n - O registro nunca impede a edição. Se ele falhar, um evento de erro fica na trilha do sistema.",
+    "source_path": "src/lib/property-edit-activity.server.ts",
+    "audience": [],
+    "content_hash": "1ebd45ef8bc744f7d5d5ea3428f09653"
+  },
+  {
+    "doc_key": "rule:src/lib/property-edit-scope.ts:0",
+    "kind": "rule",
+    "title": "Regra em property-edit-scope.ts",
+    "content": "M7.5.75 · QUAIS CAMPOS DO CADASTRO MUDARAM DE VERDADE (27/12/2026).\n\nPeças PURAS do registro das edições do imóvel, do Dossiê e das credenciais rápidas:\n - `propertyEditScope`: o que cada rotina PODE mudar (colunas do imóvel, listas, linhas do Dossiê, anúncio);\n - `changedFieldNames`: compara a fotografia de antes com a de depois e devolve só os NOMES do que ficou diferente.\n\nO valor de um campo nunca sai daqui: a fotografia vive só na memória da chamada e o registro recebe apenas os nomes.",
+    "source_path": "src/lib/property-edit-scope.ts",
+    "audience": [],
+    "content_hash": "df98952a68580702bea935e75b2331c3"
   },
   {
     "doc_key": "rule:src/lib/property-geo.server.ts:0",

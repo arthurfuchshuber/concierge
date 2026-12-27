@@ -86,8 +86,8 @@ export function isActivityOrigin(value: unknown): value is ActivityOrigin {
   return typeof value === "string" && (ACTIVITY_ORIGINS as readonly string[]).includes(value);
 }
 
-/** `{ campo: { before, after } }` */
-export type ActivityDiff = Record<string, { before: unknown; after: unknown }>;
+/** `{ campo: { before, after } }`; edição do cadastro guarda só o nome: `{ campo: { after: CHANGED } }`. */
+export type ActivityDiff = Record<string, { before?: unknown; after: unknown }>;
 
 export type UserActivityInput = {
   accountOwnerId: string;
@@ -104,6 +104,10 @@ export type UserActivityInput = {
   /** Frase em português simples. Passa pela sanitização antes de gravar. */
   summary: string;
   diff?: ActivityDiff | null;
+  /** Edição do cadastro (M7.5.75): só os NOMES do que mudou. Entram na frase e no `diff`, sem nenhum valor. */
+  changedFields?: readonly string[] | null;
+  /** A frase termina com esses nomes. */
+  fieldsInSummary?: boolean;
   origin: ActivityOrigin;
   apiKeyId?: string | null;
   ip?: string | null;
@@ -111,6 +115,9 @@ export type UserActivityInput = {
 };
 
 export const RESTRICTED = "[RESTRITO]";
+
+/** Marca de "este campo mudou", no lugar do valor. */
+export const CHANGED = "alterado";
 
 /**
  * Chaves cujo VALOR nunca é gravado (D9 e dados bancários). O nome é normalizado (sem acento, camelCase →
@@ -177,7 +184,9 @@ export function sanitizeActivityDiff(diff: unknown): ActivityDiff {
       before?: unknown;
       after?: unknown;
     };
-    if (isSensitiveKey(key)) {
+    if (c.after === CHANGED && !("before" in c)) {
+      out[key] = { after: CHANGED }; // só o nome do campo: não há valor a proteger
+    } else if (isSensitiveKey(key)) {
       out[key] = { before: RESTRICTED, after: RESTRICTED };
     } else {
       const before = safeValue(c.before);
@@ -193,15 +202,28 @@ export function sanitizeActivityDiff(diff: unknown): ActivityDiff {
 /**
  * O resumo é escrito pelo próprio sistema, mas pode citar um texto digitado (título de pendência, descrição).
  * Por segurança, sequências que parecem senha/código depois de palavras de acesso viram `[RESTRITO]`, e o texto
- * é cortado em 300 caracteres.
+ * é cortado em 300 caracteres. O nome depois da palavra ("código da porta") é lido inteiro, para não ser cortado no meio.
  */
 export function sanitizeActivitySummary(summary: string): string {
   const text = String(summary ?? "").replace(/\s+/g, " ").trim();
   const masked = text.replace(
-    /\b(senha|password|c[óo]digo|code|pin|wi-?fi|fechadura|port[ãa]o|cofre|alarme|pix|ag[êe]ncia|conta)(\s*(?:d[aoe]s?\s+\w+\s*)?[:=é]?\s*)([^\s,;.]{3,})/gi,
+    /\b(senha|password|c[óo]digo|code|pin|wi-?fi|fechadura|port[ãa]o|cofre|alarme|pix|ag[êe]ncia|conta)(\s*(?:d[aoe]s?\s+(?:(?:wi-fi|\p{L}+)(?!\p{L}|-fi)\s*|(?=\p{N})))?[:=é]?\s*)([^\s,;.]{3,})/giu,
     (_m, word: string, sep: string) => `${word}${sep}${RESTRICTED}`,
   );
   return masked.length > MAX_VALUE_CHARS ? `${masked.slice(0, MAX_VALUE_CHARS - 1)}…` : masked;
+}
+
+/** `diff` só com os nomes dos campos alterados. */
+export function changedFieldsDiff(names: readonly string[]): ActivityDiff {
+  return Object.fromEntries(names.map((n) => [n, { after: CHANGED }]));
+}
+
+const FIELDS_IN_SUMMARY = 4;
+/** "Editou o cadastro do imóvel: Endereço, Cidade e mais 3". Os nomes são do sistema, por isso não passam pela máscara. */
+export function summaryWithFields(summary: string, names: readonly string[]): string {
+  if (names.length === 0) return summary;
+  const rest = names.length - FIELDS_IN_SUMMARY;
+  return `${summary}: ${names.slice(0, FIELDS_IN_SUMMARY).join(", ")}${rest > 0 ? ` e mais ${rest}` : ""}`.slice(0, MAX_VALUE_CHARS);
 }
 
 /** Diferença simples entre dois objetos, só das chaves pedidas. */
