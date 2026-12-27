@@ -344,7 +344,7 @@ describe("Fase 39 — invariantes do onboarding", () => {
 
   it("trava de listing-writeback.server.ts continua recusando preço manual", () => {
     const s = src("listing-writeback.server.ts");
-    expect(s).toMatch(/if \(args\.patch\.pricing\) \{\s*return \{ ok: false, sent: \[\], errors: \["Preço não é enviado ao Airbnb/);
+    expect(s).toMatch(/if \(args\.patch\.pricing\) \{\s*return refuse\(args, t\?\.owner_id \?\? null, \["Preço não é enviado ao Airbnb/);
   });
 });
 

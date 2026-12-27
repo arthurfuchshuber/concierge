@@ -8,6 +8,7 @@
  */
 import { SEND_TIMEOUT_MS, type DeliveryTrace } from "@/lib/airbnb-delivery-check.server";
 import { usableAirbnbToken } from "@/lib/airbnb-token";
+import { channexFetch } from "@/lib/channex-call-log.server";
 import { kindOfStatus } from "@/lib/provider-http.server";
 
 const CX = "https://app.channex.io/api/v1";
@@ -171,14 +172,14 @@ async function postViaChannexProxyOnce(
   let status: number;
   let body: string;
   try {
-    const res = await fetchImpl(`${CX}/channels/${encodeURIComponent(channelId)}/action/api_proxy`, {
+    const res = await channexFetch(`${CX}/channels/${encodeURIComponent(channelId)}/action/api_proxy`, {
       method: "POST",
       headers: cxHeaders(),
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       body: JSON.stringify({
         request: { endpoint: "messages", method: "post", payload: { thread_id: Number(otaThreadId), message: text } },
       }),
-    });
+    }, fetchImpl);
     status = res.status;
     body = await res.text();
   } catch (e) {

@@ -13,6 +13,7 @@
  *
  * Somente servidor. Nunca envia calendário, preço ou disponibilidade.
  */
+import { channexFetch } from "@/lib/channex-call-log.server";
 import { getChannelCached } from "@/lib/channex-channel-cache.server";
 const BASE = "https://app.channex.io/api/v1";
 const APP_BASE = "https://app.channex.io";
@@ -25,7 +26,7 @@ const db = (admin: Admin) => admin as unknown as { from: (t: string) => any };
 async function cx<T>(method: "GET" | "POST" | "PUT", path: string, body?: unknown): Promise<T> {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
   if (!key) throw new Error("Conexão com o Airbnb não configurada.");
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await channexFetch(`${BASE}${path}`, {
     method,
     headers: {
       "user-api-key": key,

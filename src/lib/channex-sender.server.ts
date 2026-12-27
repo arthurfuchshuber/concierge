@@ -5,6 +5,7 @@
  * O anúncio continua mapeado na Channex como está — preços, calendário e
  * PriceLabs nunca são tocados.
  */
+import { channexFetch } from "@/lib/channex-call-log.server";
 import { getChannelCached } from "@/lib/channex-channel-cache.server";
 const B = "https://app.channex.io/api/v1";
 
@@ -14,7 +15,7 @@ function headers() {
   return { "user-api-key": key, "Content-Type": "application/json", Accept: "application/json" };
 }
 async function cx<T = any>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${B}${path}`, { ...init, headers: headers() });
+  const res = await channexFetch(`${B}${path}`, { ...init, headers: headers() });
   const text = await res.text();
   if (!res.ok) throw new Error(`Channex ${res.status}: ${text.slice(0, 200)}`);
   // Corpo não-JSON (página de erro HTML da Cloudflare/Channex) não lança SyntaxError solto (Fase 27).
