@@ -510,6 +510,10 @@ export async function openHumanDecision(
       const { data: rows } = await db.from("guest_ai_human_decisions").select("id, kind, options").eq("conversation_id", input.conversationId).eq("status", "pending").limit(1);
       return ((rows ?? []) as Array<Pick<HumanDecisionRow, "id" | "kind" | "options">>)[0] ?? null;
     };
+    const lastRow = async () => {
+      const { data: rows } = await db.from("guest_ai_human_decisions").select("id, kind, options").eq("conversation_id", input.conversationId).order("created_at", { ascending: false }).limit(1);
+      return ((rows ?? []) as Array<Pick<HumanDecisionRow, "id" | "kind" | "options">>)[0] ?? null;
+    };
     const relation = (row: Pick<HumanDecisionRow, "kind" | "options">) =>
       relateToPending({ kind: row.kind, meta: metaOf(row.options) }, { kind: cardKind, meta, related: input.relatedToPending === true });
     const before = await pendingRow();
@@ -563,8 +567,11 @@ export async function openHumanDecision(
     if (r.result === "pending_exists" || r.result === "exists") {
       await note(null, "decisao_ja_aberta");
       // corrida: outro turno abriu um cartão entre a leitura e a gravação
-      const now = r.result === "pending_exists" ? await pendingRow() : null;
-      return now && relation(now) === "other" ? { opened: false, code: "pending_other" } : { opened: false, code: r.result, ...card };
+      if (r.result === "exists") return { opened: false, code: "exists", ...card };
+      // M7.5.90: a equipe pode ter decidido esse cartão nesse meio-tempo; sem saber de que assunto era, a pergunta não se perde
+      const now = (await pendingRow()) ?? (await lastRow());
+      if (!now) return { opened: false, code: "error" };
+      return relation(now) === "other" ? { opened: false, code: "pending_other" } : { opened: false, code: "pending_exists", ...card };
     }
     return { opened: false, code: "invalid" };
   } catch {

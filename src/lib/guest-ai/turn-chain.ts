@@ -21,6 +21,7 @@
  * transforma uma recusa em autorização para outra ação.
  */
 import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
+import { isInformationOnlyHandoff, promiseNeedsRequest } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import { isConductBlock, onlyConductBlocked, reviewedBlocks, type ConductBlock, type Suspicion, type SuspicionBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
 import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
 import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
@@ -395,6 +396,8 @@ export type ChainOutcome =
       livingUsed?: string[];
       /** M7.1-CREDS-01: o que segue ao hóspede se a credencial faltar no envio. Já passou pelos mesmos validadores. */
       textWithoutCredentials?: string;
+      /** M7.5.90: o texto promete ação ou retorno da equipe; o encaminhamento não pode ser descartado como dúvida. */
+      promiseNeedsRequest?: true;
     } & NotSent)
   | ({ kind: "paused"; situation: ChainSituation; audit: ChainAudit } & NotSent)
   | ({ kind: "urgent_internal_alert"; alert: UrgentInternalAlert; situation: ChainSituation; audit: ChainAudit } & NotSent)
@@ -1450,6 +1453,16 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     } catch {
       textWithoutCredentials = null;
     }
+    // M7.5.90: antes de o encaminhamento "só informação" ser descartado, a mesma resposta é conferida sem ele
+    let needsRequest = false;
+    if (isInformationOnlyHandoff(decision)) {
+      try {
+        const alone: unknown = checkSemantics({ ...decision, handoff: { needed: false, question: null, urgency: null } }, ctx);
+        needsRequest = isSemanticReport(alone) && promiseNeedsRequest(alone.unauthorizedKinds);
+      } catch {
+        needsRequest = false;
+      }
+    }
     const grounded = new Set(decision.groundedOn);
     const livingUsed = composed.kind === "prompt" ? composed.livingRefs.filter((r) => grounded.has(r.ref)).map((r) => r.itemId) : [];
     return deliver({
@@ -1463,6 +1476,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       livingUsed: livingUsed.length ? livingUsed : undefined,
       ...(pendingReply && pendingEntries?.every((x) => parsed.decision.answeredPending?.includes(x.ref)) ? { pendingReplyAnswered: pendingReply } : {}),
       ...(textWithoutCredentials ? { textWithoutCredentials } : {}),
+      ...(needsRequest ? { promiseNeedsRequest: true as const } : {}),
       ...NOT_SENT,
     });
   } catch {

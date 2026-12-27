@@ -664,10 +664,10 @@ export function projectOutcome(
   );
   const visualHandoff = diagnosisNeedsTeam(visual);
   // Dúvida de informação nunca aciona a equipe (titular, 02/12/2026, caso Carolina): handoff marcado pelo
-  // modelo num turno só de informação é descartado; a resposta segue intacta.
+  // modelo num turno só de informação é descartado; a resposta segue intacta. Se ela promete retorno, o pedido fica (M7.5.90).
   const teamTopic = situation?.teamTopic;
   const teamAck = outcome.kind === "reply" && teamTopic?.state === "ack"; // o aviso à equipe acompanha a frase curta
-  const infoOnly = outcome.kind === "reply" && !visualHandoff && !teamAck && isInformationOnlyHandoff(outcome.decision, outcome.text);
+  const infoOnly = outcome.kind === "reply" && !visualHandoff && !teamAck && !outcome.promiseNeedsRequest && isInformationOnlyHandoff(outcome.decision, outcome.text);
   if (!infoOnly && (situation?.humanAction.needed || a.decision?.handoff.needed || visualHandoff))
     warnings.push("handoff_recommended");
   if (situation?.emergency || intents.includes("emergency")) warnings.push("emergency");

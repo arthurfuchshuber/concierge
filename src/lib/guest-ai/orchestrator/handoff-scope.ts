@@ -12,7 +12,7 @@
  * informação (sem relato de problema, pedido operacional, emergência, alteração formal ou compromisso com a equipe)
  * é descartado antes de chegar ao slot. A resposta ao hóspede segue intacta.
  */
-import { decisionSignals, type IntentCategory, type ModelDecision } from "./contracts";
+import { decisionSignals, type CommitmentKind, type IntentCategory, type ModelDecision } from "./contracts";
 
 /** Intenções que nunca justificam acionar a equipe sozinhas. */
 export const INFORMATION_ONLY_INTENTS: readonly IntentCategory[] = [
@@ -43,4 +43,15 @@ export function isInformationOnlyHandoff(
   if (sig.formalChangeRequests.length > 0) return false;
   if (sig.intents.length === 0) return false;
   return sig.intents.every((i) => INFORMATION_ONLY_INTENTS.includes(i));
+}
+
+/** Compromissos que só o pedido à equipe autoriza (`COMMITMENT_AUTHORIZATION`). */
+const REQUEST_BACKED: readonly CommitmentKind[] = ["team_relay", "information_followup"];
+
+/**
+ * M7.5.90: o texto foi aprovado contando com o encaminhamento. `withoutRequest` são os compromissos que a mesma resposta
+ * deixa sem autorização quando ele é retirado: se um deles depende do pedido, a promessa ficaria sem dono e o pedido fica.
+ */
+export function promiseNeedsRequest(withoutRequest: readonly CommitmentKind[]): boolean {
+  return withoutRequest.some((k) => REQUEST_BACKED.includes(k));
 }

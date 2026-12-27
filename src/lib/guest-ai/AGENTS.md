@@ -1070,3 +1070,10 @@ Teste: `__tests__/m7586-fato-novo-antes-do-envio.test.ts`.
 - A reserva pode mudar enquanto a IA escreve. `data/reservation-mark.server.ts` guarda o retrato (situação, datas, hóspedes, último pedido de alteração) antes do contexto; se mudou, a cadeia roda de novo UMA vez, dentro do prazo e do teto de custo do turno (rastro `fato_novo:relido` ou `fato_novo:sem_prazo`). Só fatos do banco; o texto da conversa não decide.
 - No Airbnb, o canal reconfere antes de entregar: resposta vencida é apagada (`guest_ai_release_unsent_turn`) e refeita uma vez, no turno longo, sem lote, e só quando o texto é o único efeito do turno (com pergunta à equipe, problema, marco ou pendência gravados, não refaz). Não deu para apagar ⇒ envia a que existe.
 - Pedido aplicado (datas e hóspedes iguais aos propostos) ou resolvido (sem outro pedido mais novo, `noLaterRequest`) tira da fila só a conversa cujo motivo é exclusivamente `PLATFORM_CHANGE_REASON` e sem nada aberto (`releasePlatformChange`). Pedido novo soma ao motivo que já estava na fila, nunca o apaga.
+
+## Promessa com pedido por trás (M7.5.90, 27/12/2026)
+Teste: `src/lib/__tests__/m7590-promessa-com-pedido.test.ts`.
+- Dúvida de informação segue sem ir à equipe (`isInformationOnlyHandoff`), mas o texto foi aprovado contando com o encaminhamento. Antes do descarte, a cadeia confere a mesma resposta sem ele: se faltar autorização para `team_relay` ou `information_followup`, o pedido fica (`promiseNeedsRequest`). Reprovação por outro motivo ou erro nessa conferência não muda nada, e o texto nunca muda.
+- Resposta com promessa sai do slot com cartão aberto, cartão pendente do mesmo assunto ou conversa em "Humano". Código novo em `OpenDecisionResult` precisa entrar na tabela do teste.
+- Corrida: cartão recusado porque havia outro pendente que a equipe decidiu nesse instante é lido pelo último da conversa. De outro assunto, ou sem achar qual era, a conversa vai para "Humano".
+- LIMITE: promessa que a IA não declara e que a leitura do texto não percebe continua fora. Só medir; não ampliar por palavras.
