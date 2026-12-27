@@ -417,7 +417,7 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     // Mesmo assunto sob responsabilidade humana: nada de segunda ação paralela (novo encaminhamento),
     // salvo emergência ou mudança relevante de prioridade (urgência alta acima da registrada).
     const escalation = sig.intents.includes("emergency") || (d.handoff.urgency === "high" && own.urgency !== "high");
-    if (d.caseRelation === "related" && d.handoff.needed && !escalation && input.teamTopic?.state !== "ack" && input.teamTopic?.state !== "waiting")
+    if (d.caseRelation === "related" && d.handoff.needed && !escalation && input.teamTopic?.state !== "ack" && input.teamTopic?.state !== "waiting" && !input.teamTopic?.withdrawn)
       add("protected_topic_second_action");
     // Assunto ambíguo: não assumir que é independente — nenhum compromisso até esclarecer.
     if (d.caseRelation === "ambiguous" && d.commitments.length > 0) add("ambiguous_topic_commitment");

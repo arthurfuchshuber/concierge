@@ -8,6 +8,7 @@ import {
   isSameProblem,
   planHandoffAlert,
   readOpenHandoff,
+  settleDecisionItem,
   splitOpenProblems,
 } from "@/lib/handoff-alert";
 
@@ -91,7 +92,7 @@ describe("M7.1 Guest F3: plano do alerta", () => {
     });
   });
 
-  it("mesmo problema, mesma urgência ⇒ sem push; mantém horário; motivo atualizado", () => {
+  it("mesmo problema, mesma urgência ⇒ sem push; mantém horário; motivo somado", () => {
     const prev = open(CHUVEIRO[0]);
     const p = planHandoffAlert(prev, CHUVEIRO[1], "high", NOW);
     expect(p).toMatchObject({
@@ -99,7 +100,7 @@ describe("M7.1 Guest F3: plano do alerta", () => {
       sameProblem: true,
       urgency: "high",
       handoffAt: prev.handoff_at,
-      reason: CHUVEIRO[1],
+      reason: [CHUVEIRO[1], CHUVEIRO[0]].join(OPEN_PROBLEM_SEPARATOR),
     });
   });
 
@@ -118,7 +119,7 @@ describe("M7.1 Guest F3: plano do alerta", () => {
       };
     });
     expect(pushes).toBe(1);
-    expect(splitOpenProblems(prev!.handoff_reason)).toEqual([CHUVEIRO[3]]);
+    expect(splitOpenProblems(prev!.handoff_reason)).toEqual([...CHUVEIRO].reverse());
   });
 
   it("mesmo problema, urgência elevada ⇒ push", () => {
@@ -144,22 +145,22 @@ describe("M7.1 Guest F3: plano do alerta", () => {
     expect(splitOpenProblems(p.reason)).toEqual([ALARME, PORTAO[1]]);
   });
 
-  it("mesmo problema de um chamado com vários: atualiza só aquele e mantém os outros", () => {
+  it("mesmo problema de um chamado com vários: sem push, e nenhum texto sai", () => {
     const reason = [CHUVEIRO[0], ESGOTO[0]].join(OPEN_PROBLEM_SEPARATOR);
     const p = planHandoffAlert(open(reason), ESGOTO[1], "high", NOW);
     expect(p.push).toBe(false);
-    expect(splitOpenProblems(p.reason)).toEqual([ESGOTO[1], CHUVEIRO[0]]);
+    expect(splitOpenProblems(p.reason)).toEqual([ESGOTO[1], CHUVEIRO[0], ESGOTO[0]]);
   });
 
-  it("motivo acumulado respeita o limite tirando os mais antigos", () => {
+  it("motivo acumulado respeita o limite encurtando, sem tirar nenhum item", () => {
     const longo = (n: number) => `Problema ${n} ${"x".repeat(400)} palavra${n}unica`;
     let prev = open(longo(1));
-    for (let n = 2; n <= 5; n++) {
+    for (let n = 2; n <= 12; n++) {
       const p = planHandoffAlert(prev, longo(n), "high", NOW);
       prev = { ...prev, handoff_reason: p.reason };
     }
     expect(prev.handoff_reason.length).toBeLessThanOrEqual(MAX_HANDOFF_REASON_CHARS);
-    expect(splitOpenProblems(prev.handoff_reason)[0]).toContain("palavra5unica");
+    expect(splitOpenProblems(prev.handoff_reason).map((s) => s.slice(0, 11).trim())).toEqual(Array.from({ length: 12 }, (_, i) => `Problema ${12 - i}`));
   });
 
   it("urgência nunca é rebaixada num chamado aberto", () => {
@@ -169,14 +170,14 @@ describe("M7.1 Guest F3: plano do alerta", () => {
     });
   });
 
-  it("chamado fora da janela ⇒ chamado novo", () => {
+  it("chamado fora da janela ⇒ avisa de novo e leva junto o que já esperava", () => {
     const p = planHandoffAlert(
       open(CHUVEIRO[0], "high", OPEN_HANDOFF_WINDOW_MS + 1),
       CHUVEIRO[1],
       "high",
       NOW,
     );
-    expect(p).toMatchObject({ push: true, sameOpenHandoff: false, reason: CHUVEIRO[1] });
+    expect(p).toMatchObject({ push: true, sameOpenHandoff: false, reason: [CHUVEIRO[1], CHUVEIRO[0]].join(OPEN_PROBLEM_SEPARATOR) });
   });
 
   it("borda da janela ainda é o mesmo chamado", () => {
@@ -201,6 +202,37 @@ describe("M7.1 Guest F3: plano do alerta", () => {
         planHandoffAlert({ ...open(CHUVEIRO[0]), handoff_at }, CHUVEIRO[1], "high", NOW).push,
       ).toBe(true);
     }
+  });
+});
+
+describe("o motivo soma e o cartão sai sozinho (M7.5.87)", () => {
+  const CARD = "Decisão pendente: entrada antecipada";
+  const KEY = "Como a hóspede retira a chave?";
+  it("texto repetido não duplica; conversa devolvida à IA não ressuscita motivo antigo", () => {
+    expect(planHandoffAlert(open(CHUVEIRO[0]), CHUVEIRO[0], "high", NOW).reason).toBe(CHUVEIRO[0]);
+    expect(planHandoffAlert({ ...open(KEY), status: "ai" }, ALARME, "high", NOW).reason).toBe(ALARME);
+  });
+  it("o cartão vai por último, para o outro ponto aparecer", () => {
+    expect(splitOpenProblems(planHandoffAlert(open(KEY), CARD, "high", NOW).reason)).toEqual([KEY, CARD]);
+  });
+  const row = (handoff_reason: string | null, status = "needs_human") => ({ status, handoff_at: ago(60_000), handoff_urgency: "high", handoff_reason });
+  it.each<[string, ReturnType<typeof row>, string, Partial<ReturnType<typeof row>>]>([
+    ["só o cartão", row(CARD), "released", { status: "ai", handoff_reason: null }],
+    ["sem motivo gravado", row(null), "released", { status: "ai" }],
+    ["cartão e a chave", row([KEY, CARD].join(OPEN_PROBLEM_SEPARATOR)), "still_waiting", { status: "needs_human", handoff_reason: KEY }],
+    ["só a chave", row(KEY), "still_waiting", { status: "needs_human", handoff_reason: KEY }],
+    ["já com um atendente", row(CARD, "assigned"), "not_queued", { status: "assigned", handoff_reason: CARD }],
+  ])("%s", async (_n, state, result, after) => {
+    const f = fakeDb(state);
+    expect(await settleDecisionItem(f.client, "c1")).toBe(result);
+    expect(state).toMatchObject(after);
+  });
+  it("motivo que entra no meio do caminho não é apagado", async () => {
+    let once = true;
+    const state = row(CARD);
+    const f = fakeDb(state, { beforeUpdate: (r) => { if (once) { once = false; r.handoff_reason = [KEY, CARD].join(OPEN_PROBLEM_SEPARATOR); } } });
+    expect(await settleDecisionItem(f.client, "c1")).toBe("still_waiting");
+    expect(state).toMatchObject({ status: "needs_human", handoff_reason: KEY });
   });
 });
 
@@ -300,7 +332,7 @@ describe("applyHandoffAlert (gravação condicionada ao estado completo)", () =>
     });
     expect(p.push).toBe(false);
     expect(db.writes).toHaveLength(1);
-    expect(splitOpenProblems(db.row.handoff_reason)).toEqual([CHUVEIRO[2]]);
+    expect(splitOpenProblems(db.row.handoff_reason)).toEqual([CHUVEIRO[2], CHUVEIRO[1]]);
   });
 
   it("concorrência, dois problemas DIFERENTES do mesmo estado inicial: nenhum motivo se perde e o segundo avisa", async () => {
@@ -342,7 +374,7 @@ describe("applyHandoffAlert (gravação condicionada ao estado completo)", () =>
       now: () => NOW,
     });
     expect(p.push).toBe(false); // o turno A já avisou
-    expect(db.row.handoff_reason).toBe(CHUVEIRO[1]);
+    expect(splitOpenProblems(db.row.handoff_reason)).toEqual([CHUVEIRO[1], CHUVEIRO[0]]);
   });
 
   it("disputa esgotada: não grava por cima, avisa e registra", async () => {
