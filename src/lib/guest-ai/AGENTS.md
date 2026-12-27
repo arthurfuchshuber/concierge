@@ -1145,4 +1145,13 @@ Teste: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`; mutantes em `tools/m
 - Caso real: hóspede com a entrada já registrada recebeu, 2 h depois da pergunta, "não esqueci de você, ainda aguardo a equipe". Saiu a etapa `return` inteira (M7.5.54), em todos os assuntos, com ou sem reserva.
 - Entregar resposta não é follow-up e continua: toque da equipe, instrução dela, volta depois da espera e turno interrompido.
 - Se a equipe nunca toca, o hóspede não recebe mais nada sobre aquele ponto: a cobrança é interna (lembretes).
-- A retomada de consultas paradas ainda não existe no código.
+
+### Retomada de consulta parada (parte B)
+Código: `src/lib/inquiry-followup.server.ts`, chamado pelo cron do vigia (5 min). Testes: `src/lib/__tests__/inquiry-followup.test.ts`, `m7543-montagem-real.test.ts`; mutantes em `tools/m7597b-mutantes.mjs`.
+- Escolha do titular (27/12): 3 h depois da nossa última fala (da IA ou da equipe), uma única vez por conversa, das 8h às 22h do imóvel, só com o período livre. Teste de 30 dias a partir da primeira reserva, teto de US$ 2; acaba sozinho e só continua com decisão dele. `GUEST_AI_INQUIRY_FOLLOWUP=off` desliga.
+- Ordem: todos os fatos por código, depois a reserva (`guest_ai.inquiry_followup`, id pela conversa), só então o modelo. Condição que não vale ou não se lê termina sem gasto.
+- O banco aceita um turno por mensagem do hóspede, então a linha do turno já respondido é liberada. O que só ela guarda é a pergunta interna: havendo uma, ou um encaminhamento, a conversa não é retomada. As falas da IA depois da mensagem chegam ao novo turno por `sentAfter`.
+- Caminho próprio, fora do `slot`: não encaminha, não abre cartão nem ocorrência e não grava marco. Só sai resposta que se basta; o resto é silêncio.
+- Os fatos e a barreira são refeitos colados no envio e em cada reenvio.
+- Teto: a vez encerrada vale o cobrado no livro (`attempt_settled` não traz a conversa: chega-se a ele pelo `attempt_open`); a aberta vale o teto do turno (US$ 0,30).
+- O contexto recebe um fato (`ctx:consulta_parada`), não um texto. Só recusa clara e despedida encerram; "vou pensar" não cala por si (parecer do GPT).
