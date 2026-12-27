@@ -14208,7 +14208,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c473755d248920dcec9888aba2b529fd"
   },
   {
-    "doc_key": "rule:src/lib/guide-turn.server.ts:12373",
+    "doc_key": "rule:src/lib/guide-turn.server.ts:12168",
     "kind": "rule",
     "title": "Regra em guide-turn.server.ts",
     "content": "O turno em si. Relê tudo; se a conversa mudou depois do clique (a equipe voltou, encerrou, o hóspede escreveu\nde novo, outro turno já cuidou desta mensagem), não gera. Lança quando uma leitura ou a gravação falha.",
@@ -16051,6 +16051,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/turn/generator.server.ts",
     "audience": [],
     "content_hash": "ecafc01330f133a574d18a753fef87ce"
+  },
+  {
+    "doc_key": "rule:TURN_LANES_KEY",
+    "kind": "rule",
+    "title": "Regra — TURN_LANES_KEY",
+    "content": "DISPARO DO TURNO EM REQUISIÇÃO PRÓPRIA (M7.5.69, 27/12/2026). Um só lugar para o Airbnb e para as retomadas.\n\n`GUEST_AI_TURN_LANES=on` (só o titular cria; ausente = desligada) usa as raias: até 3 turnos ao mesmo tempo, mais 1 pelo\ndisparo de sempre, nunca dois da mesma conversa (`supabase/propostas/004_raias_de_atendimento.sql`). Sem a chave, sem\no SQL aplicado ou com erro, vale `dispatch_guest_ai_turn` (pg_net), que atende um lote por vez.",
+    "source_path": "src/lib/turn-dispatch.server.ts",
+    "audience": [],
+    "content_hash": "c75af31fd0b7ee61f81190dc8e31748c"
   },
   {
     "doc_key": "rule:TURN_MAX_COST_USD",
