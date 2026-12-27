@@ -1,5 +1,5 @@
 // M7.5.82: cada recorte da leitura do anúncio de uma opção tem um mutante que o teste precisa matar.
-// Uso: node tools/m7582-mutantes.mjs
+// Uso: node tools/m7582-mutantes.mjs [parte do nome]
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
@@ -7,7 +7,10 @@ const D = "src/lib/guest-ai/data/offered-listing.server.ts";
 const P = "src/lib/guest-ai/offered-listing.ts";
 const L = "src/lib/guest-ai/tools/listing-read.ts";
 const X = "src/lib/guest-ai/tools/executor.ts";
+const G = "src/lib/guest-ai/turn/generate.server.ts";
 const TEST = "src/lib/guest-ai/__tests__/m7582-ler-anuncio.test.ts";
+/** O fio entre o calendário e a leitura só existe no turno montado. */
+const ASSEMBLY = "src/lib/guest-ai/__tests__/m7543-montagem-real.test.ts";
 const M = [
   [D, "link sem oferta", "if (!o.offeredNow && !(await sentByAi(db, turn.conversationId, listingId))) return null;", ""],
   [D, "outra conversa", '.eq("conversation_id", conversationId)', ""],
@@ -23,6 +26,9 @@ const M = [
   [D, "outra cidade", " && city && cityOf(p) === city", ""],
   [D, "cidade desconhecida", " && city && cityOf(p)", " && cityOf(p)"],
   [D, "próprio imóvel", 'r["property_id"] !== turn.propertyId && ', ""],
+  [D, "imóvel vazio no filtro", ".filter(Boolean)", ""],
+  [G, "opção do calendário não autoriza", "if (listingId) offeredNow.add(listingId);", ""],
+  [G, "qualquer link autoriza", "offeredNow: offeredNow.has(id)", "offeredNow: true"],
   [P, "preço", "!PRICE.test(line) &&", ""],
   [P, "número solto", '(field === "estrutura" || !LOOSE_NUMBER.test(line)) &&', ""],
   [P, "ano de construção some", 'field === "estrutura" || !LOOSE', "!LOOSE"],
@@ -40,7 +46,8 @@ const M = [
   [X, "identidade sem prova", 'name !== "query_portfolio" && name !== "read_listing"', 'name !== "query_portfolio"'],
 ];
 let killed = 0;
-for (const [file, name, ...swaps] of M) {
+const RUN = M.filter((m) => m[1].includes(process.argv[2] ?? ""));
+for (const [file, name, ...swaps] of RUN) {
   const orig = readFileSync(file, "utf8");
   let next = orig;
   let valid = true;
@@ -55,12 +62,12 @@ for (const [file, name, ...swaps] of M) {
   writeFileSync(file, next);
   let r;
   try {
-    r = spawnSync("npx", ["vitest", "run", TEST], { encoding: "utf8" });
+    r = spawnSync("npx", ["vitest", "run", ...(file === G ? [ASSEMBLY, "-t", "M7.5.82"] : [TEST])], { encoding: "utf8" });
   } finally {
     writeFileSync(file, orig);
   }
   if (r.status !== 0) killed += 1;
   console.log(`${r.status !== 0 ? "morto" : "VIVO "} ${name}`);
 }
-console.log(`${killed}/${M.length} mortos`);
-process.exit(killed === M.length ? 0 : 1);
+console.log(`${killed}/${RUN.length} mortos`);
+process.exit(killed === RUN.length ? 0 : 1);

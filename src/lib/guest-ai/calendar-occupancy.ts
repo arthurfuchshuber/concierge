@@ -908,11 +908,17 @@ export function accusedClauses(reply: string, occ: CollisionCalendar | null | un
   return out;
 }
 
+type WithAlternatives = Partial<Pick<PropertyCalendarOccupancy, "alternatives" | "stayEdges">> | null | undefined;
+
+/** Toda alternativa que `calendarFactPayload` entrega: a do período pedido e as das noites vizinhas. */
+export function calendarAlternatives(occ: WithAlternatives): PortfolioAlternative[] {
+  return [...(occ?.alternatives ?? []), ...(occ?.stayEdges?.before?.alternatives ?? []), ...(occ?.stayEdges?.after?.alternatives ?? [])];
+}
+
 /** Imóveis do portfólio que o calendário achou livres (alternativas do período e das noites vizinhas), sem repetir. */
-export function portfolioCandidateIds(occ: Partial<Pick<PropertyCalendarOccupancy, "alternatives" | "stayEdges">> | null | undefined, max = 2): string[] {
-  if (!occ) return [];
+export function portfolioCandidateIds(occ: WithAlternatives, max = 2): string[] {
   const out: string[] = [];
-  for (const a of [...(occ.alternatives ?? []), ...(occ.stayEdges?.before?.alternatives ?? []), ...(occ.stayEdges?.after?.alternatives ?? [])]) {
+  for (const a of calendarAlternatives(occ)) {
     if (a.propertyId && !out.includes(a.propertyId)) out.push(a.propertyId);
     if (out.length >= max) break;
   }
@@ -921,7 +927,7 @@ export function portfolioCandidateIds(occ: Partial<Pick<PropertyCalendarOccupanc
 
 /** Padrões do nome das alternativas do portfólio ("Studio n° 101 ..." ⇒ "studio 101", "studio n 101"). */
 function portfolioNamePatterns(occ: Partial<Pick<PropertyCalendarOccupancy, "alternatives" | "stayEdges">>): RegExp[] {
-  const alts = [...(occ.alternatives ?? []), ...(occ.stayEdges?.before?.alternatives ?? []), ...(occ.stayEdges?.after?.alternatives ?? [])];
+  const alts = calendarAlternatives(occ);
   const out: RegExp[] = [];
   for (const a of alts) {
     const m = /^([a-z]+)\W+(?:n\W*)?(\d+)\b/.exec(norm(a.name));

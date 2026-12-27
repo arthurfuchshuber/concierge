@@ -49,6 +49,31 @@ describe("quem pode ser lido", () => {
     expect(JSON.stringify(r)).not.toMatch(/ISCA|cofre|7391|Acácias/);
   });
   it("opção que a busca deste turno trouxe: lê sem mensagem anterior", async () => expect(await read({ property_chat_messages: [] }, true)).not.toBeNull());
+  it("linha do anúncio sem imóvel não derruba a leitura nem vira filtro vazio", async () => {
+    const db = assemblyDb(scene({ property_listing_raw_data: [listing({ property_id: null, synced_at: "2026-12-28" }), listing()] }));
+    const asked: unknown[] = [];
+    const client = new Proxy(db.client as object, {
+      get: (t, k) => {
+        const v = (t as Record<PropertyKey, unknown>)[k];
+        if (k !== "from") return v;
+        return (table: string) => spy((v as (n: string) => object).call(t, table), table);
+      },
+    });
+    const spy = (q: object, table: string): object =>
+      new Proxy(q, {
+        get: (t, k) => {
+          const v = (t as Record<PropertyKey, unknown>)[k];
+          if (typeof v !== "function") return v;
+          return (...a: unknown[]) => {
+            if (k === "in" && table === "properties") asked.push(a[1]);
+            const r = (v as (...x: unknown[]) => unknown).apply(t, a);
+            return k !== "then" && r && typeof r === "object" ? spy(r, table) : r;
+          };
+        },
+      });
+    expect(await fetchOfferedListing(T, ID, { offeredNow: true }, { db: client as unknown as GuestAiDb })).toMatchObject({ name: "Casa Dois" });
+    expect(asked[0]).toEqual([T.propertyId, "p2"]);
+  });
   it.each<[string, Tables]>([
     ["link escrito só pela pessoa", { property_chat_messages: [message({ sender_type: "guest" })] }],
     ["link enviado pela equipe", { property_chat_messages: [message({ sender_type: "host" })] }],

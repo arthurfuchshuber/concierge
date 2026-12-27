@@ -911,7 +911,7 @@ Testes: `__tests__/m7551-mesmo-local.test.ts`; mutantes em `tools/m7551-mutantes
 
 ## A IA lê o anúncio da opção que ofereceu (M7.5.82, 27/12/2026, titular)
 Testes: `__tests__/m7582-ler-anuncio.test.ts` e a montagem real; mutantes em `tools/m7582-mutantes.mjs`. Custo autorizado: até US$ 1,10 por mês.
-- `read_listing` (`tools/listing-read.ts`) recebe só o link oficial. Quem autoriza é `data/offered-listing.server.ts`: o link veio do `query_portfolio` entregue neste turno (`offeredNow`) ou está em mensagem da IA enviada nesta conversa. Link escrito pela pessoa não autoriza. Conta, cidade e conversa vêm do turno; toda recusa é o mesmo `indisponivel`.
+- `read_listing` (`tools/listing-read.ts`) recebe só o link oficial. Quem autoriza é `data/offered-listing.server.ts`: o servidor entregou o link neste turno (`offeredNow`: `query_portfolio` ou alternativa de `ctx:calendario_ocupacao`) ou está em mensagem da IA enviada nesta conversa. Link escrito pela pessoa não autoriza. Conta, cidade e conversa vêm do turno; toda recusa é o mesmo `indisponivel`.
 - `offered-listing.ts` declara as classes que passam; classe nova fica fora. Regra publicada pode ser dita. Nunca passam: entrada, endereço, preço, contato, valor cadastrado e segredo. Preço e disponibilidade são só da busca. Sem a conferência com os valores cadastrados, nada sai.
 - O teto é de 6 mil caracteres, corta do fim e declara. Não escolha frases por palavra.
 - O anúncio lido prova só a identidade da unidade (evidência sem datas), nunca disponibilidade nem oferta.

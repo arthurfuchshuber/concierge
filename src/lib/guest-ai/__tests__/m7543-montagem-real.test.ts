@@ -155,6 +155,27 @@ describe("o que a IA lê", () => {
     expect(a.gaps).toEqual([]);
   });
 
+  it.each([
+    ["a opção que só o calendário trouxe é lida, sem busca nem envio anterior", "1234567890", true],
+    ["link que não foi oferecido continua recusado", "9876543210", false],
+  ])("M7.5.82: %s", async (_n, room, reads) => {
+    const url = (n: string) => `https://www.airbnb.com.br/rooms/${n}`;
+    const PROP3 = id("b", 3);
+    const listing = (p: string, n: string) => ({ property_id: p, airbnb_listing_id: n, synced_at: "2026-12-27T03:00:00Z", sync_paused_at: null, not_found_at: null, raw_settings: { availability_rule: { default_min_nights: 1 } }, normalized: { facts: [{ key: "aviso_0", content: "É preciso subir uma escada." }] } });
+    const t = scene("Dá para ficar mais uma noite?", {
+      // a terceira está ocupada na noite pedida: existe na conta, mas o calendário não a oferece
+      properties: [property(), property({ id: PROP2, name: "Casa Dois", address: "Rua Dois, 90", airbnb_guest_count: 4, airbnb_listing_url: url("1234567890") }), property({ id: PROP3, name: "Casa Três", address: "Rua Três, 9", airbnb_guest_count: 4, airbnb_listing_url: url("9876543210") })],
+      property_reservations: [stay(), ...[PROP, PROP3].map((p, i) => stay({ id: id("d", i + 2), property_id: p, checkin_date: "2026-12-30", checkout_date: "2027-01-02" }))],
+      property_listing_raw_data: [listing(PROP2, "1234567890"), listing(PROP3, "9876543210")],
+    });
+    const a = await attend(t, [{ tool: "read_listing", args: { link: url(room) } }, says()]);
+    expect(a.data).toContain("rooms/1234567890");
+    expect(a.data).not.toContain("rooms/9876543210");
+    const result = (a.turn[1]?.messages ?? []).filter((m) => m.role === "tool").map((m) => String(m.content)).join();
+    expect(result.includes("É preciso subir uma escada.")).toBe(reads);
+    if (!reads) expect(result).toContain("indisponivel");
+  });
+
   it("na janela, a instrução de entrada chega sem a senha; fora dela, nem a instrução", async () => {
     const t = (checkin: string) =>
       scene("Como faço para entrar?", {

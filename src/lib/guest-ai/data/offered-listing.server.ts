@@ -1,6 +1,6 @@
 /**
- * Porta da ferramenta `read_listing` (M7.5.82). O link só é lido se a IA já o ofereceu: veio do `query_portfolio` neste
- * turno, ou está em mensagem da própria IA, enviada nesta conversa. Link escrito só pela pessoa não autoriza nada.
+ * Porta da ferramenta `read_listing` (M7.5.82). O link só é lido se é de uma opção já oferecida: o servidor a entregou
+ * neste turno (`query_portfolio` ou `ctx:calendario_ocupacao`), ou está em mensagem da própria IA, enviada nesta conversa. Link escrito só pela pessoa não autoriza nada.
  * Conta, cidade e conversa vêm do turno validado. Qualquer recusa ou falha ⇒ `null`, sem distinguir o motivo.
  */
 import { buildOfferedListingFacts } from "@/lib/guest-ai/offered-listing";
@@ -55,7 +55,7 @@ export async function fetchOfferedListing(
       .select(cols(OFFERED_LISTING_PROPERTY_COLUMNS))
       .eq("owner_id", turn.tenantId)
       .is("archived_at", null)
-      .in("id", [...new Set([turn.propertyId, ...rows.map((r) => str(r["property_id"]))])]);
+      .in("id", [...new Set([turn.propertyId, ...rows.map((r) => str(r["property_id"])).filter(Boolean)])]);
     if (props.error || !Array.isArray(props.data)) return null;
     const units = (props.data as Row[]).filter((p) => p["owner_id"] === turn.tenantId && !p["archived_at"]);
     const cityOf = (p: Row | undefined) => str(p?.["city"]).trim().toLowerCase();

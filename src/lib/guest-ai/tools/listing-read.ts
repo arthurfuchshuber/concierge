@@ -37,7 +37,7 @@ export const readListing: GuestTool<{ listingId: string }> = {
   spec: {
     name: "read_listing",
     description:
-      "Lê o que o anúncio de outra acomodação nossa diz em público (descrição, comodidades, estrutura, avisos, segurança e regras). Use quando a pessoa pergunta algo sobre uma opção que veio do query_portfolio ou que você já enviou nesta conversa, antes de perguntar à equipe. Preço e disponibilidade são só do query_portfolio. O que o anúncio não diz é desconhecido, não ausente.",
+      "Lê o que o anúncio de outra acomodação nossa diz em público (descrição, comodidades, estrutura, avisos, segurança e regras). Use quando a pessoa pergunta algo sobre uma opção que veio do query_portfolio ou do ctx:calendario_ocupacao, ou que você já enviou nesta conversa, antes de perguntar à equipe. Preço e disponibilidade são só do query_portfolio. O que o anúncio não diz é desconhecido, não ausente.",
     parameters: {
       type: "object",
       properties: { link: { type: "string", maxLength: 80, description: "Link oficial da opção, exatamente como veio." } },

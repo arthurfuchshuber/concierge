@@ -40,7 +40,7 @@ export interface GuestToolContext {
   portfolio?: PortfolioPort | null;
   /** M7.5.82 · porta de leitura do anúncio de uma opção já oferecida. Ausente ⇒ `read_listing` não é oferecida. */
   offeredListing?: ((listingId: string, signal: AbortSignal) => Promise<OfferedListingFacts | null>) | null;
-  /** M7.5.82 · anúncios que o `query_portfolio` ENTREGOU neste turno; o executor preenche, a porta confere. */
+  /** M7.5.82 · anúncios que o servidor ENTREGOU neste turno: o calendário já vem posto e o executor soma os do `query_portfolio`. */
   offeredNow?: Set<string>;
   /**
    * Etapa 2.1B (Fase 1): escopo da EVIDÊNCIA de unidades — conta (tenant) do turno validado. Só carimba a
