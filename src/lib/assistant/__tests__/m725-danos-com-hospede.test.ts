@@ -17,6 +17,7 @@ function fakeDb(tables: Record<string, Row[]>, faults: Record<string, Fault>, re
       const keep = (f: (r: Row) => boolean) => ((rows = rows.filter(f)), q);
       const q: Record<string, unknown> = {
         select: () => q,
+        like: () => q,
         order: (c: string, o?: { ascending?: boolean }) => {
           if (c === "created_at" && o?.ascending === false)
             rows.sort((a, b) => String(b[c]).localeCompare(String(a[c])));
@@ -337,7 +338,7 @@ describe("7.2.5 · período, tamanho e número de leituras", () => {
     expect(new Set(vistos).size).toBe(n);
   });
 
-  it("D15 leituras não crescem por ocorrência: 5 até 100 ligadas, e só mais um lote por tabela acima disso", async () => {
+  it("D15 leituras não crescem por ocorrência: 7 até 100 ligadas, e só mais um lote por tabela acima disso", async () => {
     const conta = async (n: number) => {
       const ids = Array.from({ length: n }, (_, i) => i);
       const { r, reads } = await run(
@@ -354,8 +355,9 @@ describe("7.2.5 · período, tamanho e número de leituras", () => {
       expect(r.lacunas).toEqual([]);
       return reads.length;
     };
-    expect(await conta(1)).toBe(5);
-    expect(await conta(16)).toBe(5);
-    expect(await conta(200)).toBe(8);
+    // M7.5.61: duas são da conferência com o cadastro, fixas
+    expect(await conta(1)).toBe(7);
+    expect(await conta(16)).toBe(7);
+    expect(await conta(200)).toBe(10);
   });
 });

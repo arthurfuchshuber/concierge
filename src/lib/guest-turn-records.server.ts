@@ -5,6 +5,8 @@
  */
 import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import type { GuestAiReply } from "@/lib/guest-ai/slot.server";
+import type { GuideBarrier } from "@/lib/guide-send-barrier.server";
+import type { BarrierReason } from "@/lib/guest-ai/send-barrier";
 import type { HandoffAlertPlan } from "@/lib/handoff-alert";
 import type { PushAttempt } from "@/lib/audit/formal-change-handoff";
 
@@ -99,4 +101,81 @@ export async function closeAnsweredReply(
   if (!ai?.pendingReply) return;
   const { closePendingReply } = await import("@/lib/guest-ai-incidents/pending-reply.server");
   await closePendingReply(db, { ...ai.pendingReply, ...origin, trigger });
+}
+
+export const REPLY_NOT_SENT_EVENT = "guest_ai.reply_not_sent";
+
+/** Por que uma resposta já escrita não saiu. Lista fechada, igual nos dois canais. */
+export type NotSentReason =
+  | "team" // a equipe falou, assumiu ou pausou
+  | "newer_guest_message"
+  | "already_answered"
+  | "unknown_state"
+  | "booking_confirmed" // nota do pedido de reserva, confirmada durante o turno
+  | "lot_superseded" // espera adaptativa: mensagem nova no lote ou prazo da tentativa vencido
+  | "duplicate"
+  | "empty_text" // nada sobrou depois da limpeza de formato do canal
+  | "failed"
+  | "unconfirmed"; // pode ter chegado; a plataforma não confirmou
+
+const BARRIER_REASON: Record<BarrierReason | Exclude<GuideBarrier, "clear">, NotSentReason> = {
+  human_message: "team",
+  human_ownership: "team",
+  human: "team",
+  newer_guest_message: "newer_guest_message",
+  newer_guest: "newer_guest_message",
+  newer_ai_message: "already_answered",
+  answered: "already_answered",
+  unknown_state: "unknown_state",
+  unknown: "unknown_state",
+};
+export const barredReason = (r: keyof typeof BARRIER_REASON): NotSentReason => BARRIER_REASON[r];
+
+/** Desfecho do envio ao Airbnb que não foi confirmado (`deliverToAirbnbThread`). */
+export function undeliveredReason(failure: string | undefined): NotSentReason {
+  if (!failure) return "empty_text";
+  if (failure === "duplicate_suppressed") return "duplicate";
+  return failure === "unconfirmed" ? "unconfirmed" : "failed";
+}
+
+/**
+ * M8 (27/12/2026): a IA escreveu e a resposta não saiu. Um registro por turno, com o motivo e a versão, sem texto.
+ * Turno sem resposta escrita (silêncio, encaminhamento puro) não é registrado: o desfecho dele já está no turno.
+ * Vale o que se sabia na hora: `unconfirmed` pode ser confirmada depois pelo aviso da plataforma. Nunca lança.
+ */
+export async function recordReplyNotSent(
+  db: unknown,
+  origin: TurnOrigin,
+  ai: GuestAiReply | null,
+  reason: NotSentReason,
+): Promise<void> {
+  if (!ai?.reply?.trim()) return;
+  try {
+    const { recordSystemEvent } = await import("@/lib/audit/events.server");
+    const { guestAiVersion } = await import("@/lib/guest-ai/turn/version-mark");
+    const version = await guestAiVersion().catch(() => null);
+    await recordSystemEvent(db as Parameters<typeof recordSystemEvent>[0], {
+      tenantId: origin.tenantId,
+      actorType: "AI_AGENT",
+      eventType: REPLY_NOT_SENT_EVENT,
+      eventCategory: "AI_DECISION",
+      entityType: "property_chat_message",
+      entityId: origin.messageId,
+      source: "guest_ai",
+      channel: origin.channel,
+      conversationId: origin.conversationId,
+      propertyId: origin.propertyId,
+      metadata: {
+        reason,
+        version: version?.code ?? null,
+        build: version?.build ?? null,
+        contract_version: 1,
+      },
+    });
+  } catch (e) {
+    console.error(
+      "[ia-turno] motivo da resposta não enviada não registrado",
+      e instanceof Error ? e.name : "erro",
+    );
+  }
 }

@@ -75,7 +75,8 @@ export async function fetchCancellationTerms(turn: ValidatedTurn, deps?: { db?: 
         time: txt(c["arrival_time_override"], 8),
         date: txt(c["arrival_date_override"], 10),
         source: txt(c["arrival_time_source"], 20),
-        lateCheckout: txt(c["late_checkout_time"], 8),
+        // R6: hora sem o momento e o autor da aprovação não é autorização (mesma regra de `reservation-facts`)
+        lateCheckout: c["late_checkout_approved_at"] && c["late_checkout_by"] ? txt(c["late_checkout_time"], 8) : null,
       }));
   } catch {
     cards = [];

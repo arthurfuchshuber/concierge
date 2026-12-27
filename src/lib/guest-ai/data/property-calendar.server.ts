@@ -30,12 +30,6 @@ import {
   isNightOccupied,
   nearestBookableWindows,
   NEAREST_WINDOW_MAX_SHIFT_DAYS,
-  parseStayRules,
-  buildDynamicRestrictions,
-  DYNAMIC_STALE_AFTER_HOURS,
-  DYNAMIC_READ_FAILED,
-  type DynamicRestrictionRow,
-  type DynamicRestrictions,
   type CalendarRow,
   type PeriodAssessment,
   type PortfolioAlternative,
@@ -44,7 +38,7 @@ import {
   type StayEdgeNight,
   type StayRules,
 } from "@/lib/guest-ai/calendar-occupancy";
-import { effectiveListingSettings } from "@/lib/listing-writeback";
+import { loadDynamicRestrictions, rulesFrom, withDynamic, type ListingRuleRow } from "@/lib/stay-restrictions.server";
 import { abortableDb, getGuestAiDb, type GuestAiDb } from "./client.server";
 import type { PortfolioListing, PortfolioQuery, PortfolioSearchResult } from "@/lib/guest-ai/tools/contracts";
 import {
@@ -54,9 +48,10 @@ import {
   PORTFOLIO_PROPERTY_COLUMNS,
   RESERVATION_COLUMNS,
   cols,
-  CALENDAR_RESTRICTION_COLUMNS,
 } from "./projections";
 import { publicPropertyTitle } from "./public-title";
+
+export { DYNAMIC_MAX_PAGES, DYNAMIC_PAGE_SIZE } from "@/lib/stay-restrictions.server";
 
 /** Quantas alternativas do portfólio vão ao modelo, no máximo, POR CAMADA (mesmo proprietário · outros). */
 export const PORTFOLIO_MAX_ALTERNATIVES = 3;
@@ -77,103 +72,6 @@ export type NightlyPriceFetcher = (
 
 const defaultPrices: NightlyPriceFetcher = async (l, start, end) =>
   (await import("@/lib/airbnb-host-api.server")).fetchAirbnbNightlyPrices(l.channelId, l.listingId, start, end);
-
-type ListingRuleRow = {
-  property_id: string | null;
-  airbnb_listing_id: string | null;
-  channex_channel_id?: string | null;
-  sync_paused_at: string | null;
-  not_found_at: string | null;
-  availability_rule: unknown;
-  live_availability_rules?: unknown;
-};
-
-/** Regras do anúncio ATIVO do imóvel (primeiro sem pausa nem "não encontrado"). Falha ⇒ `null` (desconhecida). */
-function rulesFrom(rows: readonly ListingRuleRow[], propertyId: string): { rules: StayRules | null; listingId: string | null; channelId: string | null } {
-  const row = rows.find((r) => r.property_id === propertyId && !r.sync_paused_at && !r.not_found_at);
-  // a mesma leitura do Dossiê: cópia do canal com a leitura ao vivo do Airbnb por cima
-  const current = row
-    ? effectiveListingSettings({ availability_rule: row.availability_rule, live_listing: { availability_rules: row.live_availability_rules } })
-    : null;
-  return { rules: current ? parseStayRules(current["availability_rule"]) : null, listingId: row?.airbnb_listing_id ?? null, channelId: row?.channex_channel_id ?? null };
-}
-
-/** Página da leitura do calendário dinâmico e teto de páginas (acima dele a leitura não se prova completa). */
-export const DYNAMIC_PAGE_SIZE = 1000;
-export const DYNAMIC_MAX_PAGES = 21; // 20 páginas cheias + a vazia que prova o fim
-
-/**
- * Calendário DINÂMICO por data (M7.5.5): restrições de `channex_calendar_import` dos imóveis no intervalo, lidas por
- * paginação determinística até a página incompleta, mais a prova de sincronização viva de CADA imóvel. Leitura que
- * falha, ou que passa do teto sem se provar completa, marca os imóveis com `DYNAMIC_READ_FAILED`: o período nunca sai
- * confirmado (parecer do GPT, PR 442). Leitura bem-sucedida sem linhas = ausente (regra do anúncio).
- */
-async function loadDynamicRestrictions(
-  db: GuestAiDb,
-  propertyIds: readonly string[],
-  from: string,
-  to: string,
-  now: Date,
-): Promise<Map<string, DynamicRestrictions>> {
-  const out = new Map<string, DynamicRestrictions>();
-  if (propertyIds.length === 0) return out;
-  const failAll = () => {
-    for (const pid of propertyIds) out.set(pid, DYNAMIC_READ_FAILED);
-    return out;
-  };
-  try {
-    const cutoff = new Date(now.getTime() - DYNAMIC_STALE_AFTER_HOURS * 3_600_000).toISOString();
-    // avança pelo número de linhas RECEBIDAS e só termina numa página vazia: um limite de linhas do servidor menor
-    // que a página (max-rows do PostgREST) nunca é lido como fim. Ordem total = chave primária (rate_plan_id, date).
-    const readAll = async (): Promise<DynamicRestrictionRow[] | null> => {
-      const all: DynamicRestrictionRow[] = [];
-      for (let page = 0; page < DYNAMIC_MAX_PAGES; page++) {
-        const res = await db
-          .from("channex_calendar_import")
-          .select(cols(CALENDAR_RESTRICTION_COLUMNS))
-          .in("property_id", propertyIds as string[])
-          .gte("date", from)
-          .lte("date", to)
-          .order("property_id", { ascending: true })
-          .order("date", { ascending: true })
-          .order("rate_plan_id", { ascending: true })
-          .range(all.length, all.length + DYNAMIC_PAGE_SIZE - 1);
-        if (res.error || !Array.isArray(res.data)) return null;
-        if (res.data.length === 0) return all;
-        all.push(...(res.data as DynamicRestrictionRow[]));
-      }
-      return null; // passou do teto: não se prova completa
-    };
-    // prova de vida por imóvel (uma linha basta), sem disputar um limite comum entre imóveis
-    const aliveOf = async (pid: string): Promise<boolean | null> => {
-      const res = await db.from("channex_calendar_import").select("property_id").eq("property_id", pid).gte("synced_at", cutoff).limit(1);
-      return res.error || !Array.isArray(res.data) ? null : res.data.length > 0;
-    };
-    const [rows, alive] = await Promise.all([readAll(), Promise.all(propertyIds.map(aliveOf))]);
-    if (rows === null) return failAll();
-    const byProp = new Map<string, DynamicRestrictionRow[]>();
-    for (const r of rows) {
-      if (!r.property_id) continue;
-      const list = byProp.get(r.property_id) ?? [];
-      list.push(r);
-      byProp.set(r.property_id, list);
-    }
-    propertyIds.forEach((pid, i) => {
-      const dyn = buildDynamicRestrictions(byProp.get(pid) ?? [], now);
-      if (!dyn) return; // leitura completa sem linhas: ausente
-      // sincronização viva = alguma gravação recente do imóvel (um valor antigo pode estar certo: não mudou)
-      out.set(pid, alive[i] === null ? DYNAMIC_READ_FAILED : { ...dyn, fresh: alive[i] === true });
-    });
-  } catch {
-    return failAll();
-  }
-  return out;
-}
-
-/** Regras do anúncio com o calendário dinâmico do intervalo (se houver). */
-function withDynamic(rules: StayRules | null, dyn: DynamicRestrictions | undefined): StayRules | null {
-  return rules && dyn ? { ...rules, dynamic: dyn } : rules;
-}
 
 /** Link oficial do anúncio: o cadastrado no imóvel ou o montado pelo id do Airbnb (só dígitos). */
 export function listingUrl(registered: string | null | undefined, listingId: string | null | undefined): string | null {

@@ -27,7 +27,7 @@ import { decideHumanDecision } from "@/lib/guest-ai-decision.server";
 const base: DecisionReplyInput = {
   conversationId: "c1", triggerMessageId: "m1", kind: "operational_concession", intent: "decline", time: null,
   officialCheckout: "11:00", officialCheckin: "15:00", guestName: "Mariana", guestMessage: "Pode ser?",
-  propertyName: "Studio 104", forbiddenValues: ["4321"],
+  propertyName: "Studio 104", voice: { surface: "airbnb", country: "Brasil" }, forbiddenValues: ["4321"],
 };
 const own = (effect: "grant" | "grant_with_charge" | "deny" | "inform") => ({ effect, label: "Guardar a moto na garagem", ask: "Pode guardar a moto?", own: true });
 const REFUSALS: Array<[string, Partial<DecisionReplyInput>]> = [

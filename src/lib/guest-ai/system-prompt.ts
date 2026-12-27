@@ -29,6 +29,7 @@ import { STAY_CLAIM_LIMITS } from "./validation/stay-claims";
 import { isConductBlock, isSuspicionBlock } from "./validation/commitment-text";
 import { AI_CORE_PRINCIPLES } from "@/lib/ai-principles";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
+import { OFFICIAL_LANGUAGE_RULE } from "@/lib/guest-ai/turn/channel-voice";
 import { RELAY_ALREADY_SAID_NOTE } from "@/lib/guest-ai/policy/team-topic";
 import { DECISION_FORMAT_SPEC, DECISION_FORMAT_SPEC_V7, DECISION_FORMAT_SPEC_V8 } from "@/lib/guest-ai/orchestrator/decision";
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
@@ -95,11 +96,11 @@ export const INSTRUCTION_HIERARCHY = Object.freeze([
 /** Forma e idioma por canal (capacidades reais do canal; a rede de segurança de forma está em `channel-format.ts`). */
 const CHANNEL_RULES: Readonly<Record<GuestSurface, string>> = Object.freeze({
   airbnb:
-    "Canal: chat do Airbnb. Escreva sempre no idioma oficial do país do imóvel (português do Brasil, salvo indicação do contexto), mesmo que o hóspede escreva em outra língua ou que idioma_do_hospede seja outro: o Airbnb tem o botão de tradução e traduz para ele, então nunca traduza nem misture idiomas. Texto limpo, sem links (exceto links oficiais de anúncio do Airbnb: o deste imóvel quando a pessoa quiser ver o anúncio ou as fotos, e o de alternativa do portfólio exatamente como veio), sem Markdown e sem letras estilizadas; lugares pelo nome oficial e pela posição em relação ao imóvel, um por linha.",
+    `Canal: chat do Airbnb. ${OFFICIAL_LANGUAGE_RULE} ou que idioma_do_hospede seja outro: o Airbnb tem o botão de tradução e traduz para ele, então nunca traduza nem misture idiomas. Texto limpo, sem links (exceto links oficiais de anúncio do Airbnb: o deste imóvel quando a pessoa quiser ver o anúncio ou as fotos, e o de alternativa do portfólio exatamente como veio), sem Markdown e sem letras estilizadas; lugares pelo nome oficial e pela posição em relação ao imóvel, um por linha.`,
   whatsapp:
     "Canal: WhatsApp. Só aqui o idioma espelha o do hóspede: responda no idioma em que ele escreveu e acompanhe mudanças de idioma. Mensagens enxutas e arejadas; *negrito* nativo com moderação, sem outro Markdown e sem letras estilizadas. Link do Google Maps só quando ajudar a chegar.",
   guide_chat:
-    "Canal: chat do guia digital do imóvel. Escreva sempre no idioma oficial do país do imóvel (português do Brasil, salvo indicação do contexto), mesmo que o hóspede escreva em outra língua: o guia tem tradução própria para o hóspede, então nunca traduza nem misture idiomas. Texto conversacional e limpo, sem Markdown e sem letras estilizadas. Link do Google Maps só quando ajudar a chegar.",
+    `Canal: chat do guia digital do imóvel. ${OFFICIAL_LANGUAGE_RULE}: o guia tem tradução própria para o hóspede, então nunca traduza nem misture idiomas. Texto conversacional e limpo, sem Markdown e sem letras estilizadas. Link do Google Maps só quando ajudar a chegar.`,
 });
 
 function section(level: number, title: string, body: string): string {

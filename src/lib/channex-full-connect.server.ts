@@ -9,6 +9,7 @@
  * (calendário real aberto antes do vínculo). "Mapeado" é sempre lido ao vivo do canal.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { channexFetch } from "@/lib/channex-call-log.server";
 import { getChannelCached, refreshChannel } from "@/lib/channex-channel-cache.server";
 import type { PricingProgress } from "@/lib/full-connect-status";
 
@@ -16,7 +17,7 @@ const B = "https://app.channex.io/api/v1";
 async function cx<T = any>(path: string, init?: RequestInit): Promise<T> {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
   if (!key) throw new Error("Conexão com o Airbnb não configurada.");
-  const res = await fetch(`${B}${path}`, {
+  const res = await channexFetch(`${B}${path}`, {
     ...init,
     signal: init?.signal ?? AbortSignal.timeout(15_000),
     headers: { "user-api-key": key, "Content-Type": "application/json", Accept: "application/json" },
