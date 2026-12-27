@@ -164,7 +164,7 @@ describe("unir de novo um par que parou no meio", () => {
     expect(h.calls).toEqual([]);
   });
   it("já estava na unidade certa: termina sem publicar um anúncio que o anfitrião pode ter ocultado", async () => {
-    h.plans = [NEW];
+    h.plans = [MAIN, NEW];
     await run(again());
     expect(h.calls).toEqual(["calendário"]);
     expect(h.link.last_sync_at).toBeTruthy();
@@ -184,6 +184,17 @@ describe("conta e calendário", () => {
     await expect(run(again())).rejects.toThrow("nada foi alterado");
     expect(h.calls).toEqual([]);
     expect(h.link.last_sync_at).toBeNull();
+  });
+  it("principal ausente, gêmeo já na unidade certa e publicação pendente: não publica nem conclui", async () => {
+    h.plans = [NEW];
+    h.link.last_error = "Falta publicar o anúncio gêmeo no Airbnb. Tente de novo em 1 minuto.";
+    await expect(run(again())).rejects.toThrow("nada foi alterado");
+    expect(h.calls).toEqual([]);
+    expect(h.link.last_sync_at).toBeNull();
+    // Continua pendente: quando a conta estiver certa, a retomada publica.
+    h.plans = [MAIN, NEW];
+    await run(again());
+    expect(h.calls).toEqual(["publicar", "calendário"]);
   });
   it("sem cadastro do principal e conta certa no par: termina a união", async () => {
     h.raw = null;

@@ -10,6 +10,7 @@
  *    mensagem NÃO é respondida (evita responder com dados do imóvel errado).
  *  - Pausa humana / handoff respeitados (mesma regra do WhatsApp/Guia).
  */
+import type { Resend } from "@/lib/airbnb-delivery-check.server";
 import { channexFetch } from "@/lib/channex-call-log.server";
 import { staffAgreementEnabled } from "@/lib/staff-agreement";
 
@@ -391,15 +392,18 @@ export class StrictSenderError extends Error {
 
 /**
  * `onDoubt` roda uma vez, quando o envio fica sem resposta confiável e ANTES de a conversa ser conferida. Sem conseguir
- * confirmar, lança `DeliveryUnconfirmedError` e nada sai por outro caminho.
+ * confirmar, lança `DeliveryUnconfirmedError` e nada sai por outro caminho. `resend` só no turno da IA: sem ele, em
+ * dúvida o envio para (mensagem escrita por pessoa nunca é repetida sozinha).
  */
-export async function sendChannexThreadMessage(threadId: string, text: string, strict?: StrictSenderOptions, onDoubt?: () => Promise<void>): Promise<string | null> {
-  const { DeliveryUnconfirmedError, findDeliveredMessage } = await import("@/lib/airbnb-delivery-check.server");
+export async function sendChannexThreadMessage(threadId: string, text: string, strict?: StrictSenderOptions, onDoubt?: () => Promise<void>, resend?: Resend): Promise<string | null> {
+  const { DeliveryUnconfirmedError, SEND_TIMEOUT_MS, SendSupersededError, deliveryTrace } = await import("@/lib/airbnb-delivery-check.server");
   // Conta escolhida no seletor de assinatura: envio direto no Airbnb; no fluxo humano uma recusa certa cai na Channex.
   const { sendAsPreferredSenderDetailed } = await import("@/lib/airbnb-direct-sender.server");
-  const direct = await sendAsPreferredSenderDetailed(threadId, text, strict?.expectedChannelId, onDoubt);
+  const trace = deliveryTrace(threadId, text, resend, onDoubt);
+  const direct = await sendAsPreferredSenderDetailed(threadId, text, strict?.expectedChannelId, trace);
   if (direct.outcome === "sent") return direct.messageId;
   if (direct.outcome === "unconfirmed") throw new DeliveryUnconfirmedError();
+  if (direct.outcome === "superseded") throw new SendSupersededError();
   if (!strict && direct.outcome === "failed") console.error("[airbnb-direct] envio direto falhou, usando Channex", direct.reason);
   if (strict) {
     if (direct.outcome === "failed") throw new StrictSenderError("preferred_sender_failed", direct.reason);
@@ -407,13 +411,12 @@ export async function sendChannexThreadMessage(threadId: string, text: string, s
     if (channelThatSends !== strict.expectedChannelId) throw new StrictSenderError("sender_mismatch", channelThatSends);
   }
   const { kindOfStatus } = await import("@/lib/provider-http.server");
-  const sentAt = Date.now();
   try {
     const res = await channexFetch(`${channexBase()}/message_threads/${threadId}/messages`, {
       method: "POST",
       headers: { "user-api-key": apiKey(), Accept: "application/json", "Content-Type": "application/json" },
       body: JSON.stringify({ message: { message: text } }),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
     const body = await res.text();
     if (res.ok) return str((JSON.parse(body) as { data?: { id?: string } } | null)?.data?.id);
@@ -422,8 +425,7 @@ export async function sendChannexThreadMessage(threadId: string, text: string, s
     if (e instanceof RefusedByPlatform) throw e;
     console.error("[channex-messages] envio sem resposta confiável", e instanceof Error ? e.message : e);
   }
-  await onDoubt?.();
-  const seen = await findDeliveredMessage(threadId, text, sentAt).catch(() => "unreadable" as const);
+  const seen = await trace.check();
   if (typeof seen === "object") return seen.found;
   throw new DeliveryUnconfirmedError();
 }
@@ -494,6 +496,8 @@ export async function deliverToAirbnbThread(
     /** IA: remetente estrito (sem fallback silencioso de conta). Ausente = fluxo humano inalterado.
      *  `{ unresolved }`: a política não resolveu a conta ⇒ nada é enviado, falha registrada e equipe avisada. */
     strictSender?: StrictSenderOptions | { unresolved: string };
+    /** Só o turno da IA: até quando pode tentar de novo e a barreira relida, sem contar a linha desta mensagem. */
+    resend?: { until: number; allowed: (ownRowId: string | null) => Promise<boolean> };
   },
 ): Promise<{ ok: boolean; messageId?: string; externalId: string | null; text: string; failure?: string }> {
   const text = toAirbnbPlainText(p.text);
@@ -541,11 +545,17 @@ export async function deliverToAirbnbThread(
     if (error) console.error("[channex-messages] mensagem em conferência não gravada", error.message);
     early = (ins as { id?: string } | null)?.id ?? null;
   };
+  const resend = p.resend && { until: p.resend.until, allowed: () => p.resend!.allowed(early) };
   try {
     const strict = p.strictSender;
     if (strict && "unresolved" in strict) throw new StrictSenderError("sender_unresolved", strict.unresolved);
-    externalId = await sendChannexThreadMessage(p.threadId, text, strict, onDoubt);
+    externalId = await sendChannexThreadMessage(p.threadId, text, strict, onDoubt, resend);
   } catch (e) {
+    if (e instanceof Error && e.name === "SendSupersededError") {
+      // Não é falha: a mensagem nova do hóspede ou a pessoa na conversa assume. Sem linha gravada, nada fica na conversa.
+      if (early) await admin.from("property_chat_messages").update({ delivery_status: "failed" }).eq("id", early).eq("delivery_status", "queued");
+      return { ok: false, externalId: null, text, failure: "superseded" };
+    }
     const unconfirmed = e instanceof Error && e.name === "DeliveryUnconfirmedError";
     status = unconfirmed ? "queued" : "failed";
     failure = e instanceof StrictSenderError ? e.code : unconfirmed ? "unconfirmed" : "delivery_failed";
@@ -1014,7 +1024,11 @@ async function waitForBookingLink(admin: any, convId: string, threadId: string, 
   }
 }
 
-export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean } = {}): Promise<void> {
+/** A requisição do turno longo dura 150 s (`dispatch_guest_ai_turn`): nenhum envio começa sem terminar antes disto. */
+export const TURN_SEND_LIMIT_MS = 140_000;
+
+export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, turn: { longTurn?: boolean } = {}): Promise<void> {
+  const opts = { ...turn, ...(turn.longTurn ? { sendUntil: Date.now() + TURN_SEND_LIMIT_MS } : {}) };
   if (!p.lotId) return void (await runAirbnbAiTurnCore(admin, p, opts));
   const lotMod = await import("@/lib/adaptive-lot.server");
   const store = lotMod.supabaseLotStore(admin);
@@ -1119,7 +1133,7 @@ async function alertAirbnbHandoff(
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean; lot?: { attemptId: string; epoch: number } } = {}): Promise<"done" | "fenced"> {
+async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean; sendUntil?: number; lot?: { attemptId: string; epoch: number } } = {}): Promise<"done" | "fenced"> {
   const startedAt = Date.now();
   const lot = opts.lot ?? null;
   const lotMod = lot ? await import("@/lib/adaptive-lot.server") : null;
@@ -1161,7 +1175,8 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
   // falado nesse intervalo. Vale ANTES de mexer na conversa e de novo imediatamente antes de entregar.
   const { evaluateSendBarrier, readSendBarrierState, HUMAN_BARRIER_REASONS } = await import("@/lib/guest-ai/send-barrier");
   const { UNKNOWN_STATE_REASON } = await import("@/lib/guide-send-barrier.server");
-  const checkBarrier = async () => {
+  /** `ownRowId`: a linha da própria resposta em envio não conta como outra resposta. */
+  const checkBarrier = async (ownRowId: string | null = null) => {
     const state = await readSendBarrierState(admin, p.convId, guestRow.id && guestRow.created_at ? { id: guestRow.id, created_at: guestRow.created_at } : null, async (row) => {
       const { resolvePause } = await import("@/lib/chat/pause");
       return resolvePause(admin, p.convId, row as never);
@@ -1170,6 +1185,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       triggerId: guestRow.id ?? "",
       triggerCreatedAt: guestRow.created_at,
       ...state,
+      rowsAfter: state.rowsAfter && state.rowsAfter.filter((m) => m.id !== ownRowId),
       ownRepliesUntil: resume?.since ?? null,
     });
   };
@@ -1230,15 +1246,18 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       }
     }
     // última conferência colada na entrega (o push acima leva tempo): humano ou hóspede novo ⇒ não envia
+    const askTeam = async () => {
+      if (!handoffTriggered)
+        await alertAirbnbHandoff(admin, p, UNKNOWN_STATE_REASON, "normal").catch((e: unknown) =>
+          console.error("[channex-messages] aviso à equipe falhou", p.convId, UNKNOWN_STATE_REASON, e),
+        );
+    };
     const last = await checkBarrier();
     if (last.abort) {
       console.log("[channex-messages] resposta da IA descartada na última conferência", last.reason, p.convId);
       await abortLot();
       // Sem saber quem atende, a IA não fala; a equipe assume a pergunta (uma vez só por turno).
-      if (last.reason === "unknown_state" && !handoffTriggered)
-        await alertAirbnbHandoff(admin, p, UNKNOWN_STATE_REASON, "normal").catch((e: unknown) =>
-          console.error("[channex-messages] aviso à equipe falhou", p.convId, UNKNOWN_STATE_REASON, e),
-        );
+      if (last.reason === "unknown_state") await askTeam();
       return "done";
     }
     // M7.5.18 PR 2: PONTO SEM RETORNO. A intenção de envio nasce na outbox na MESMA transação em que a tentativa vira
@@ -1251,6 +1270,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
         return "fenced";
       }
     }
+    let lostState = false;
     // Conta do "Assina como" primeiro (envio direto); se ela não puder enviar, a resposta sai pela conta do anúncio
     // — o hóspede nunca fica sem resposta (decisão do titular, 26/11/2026).
     const delivered = await deliverToAirbnbThread(admin, {
@@ -1259,7 +1279,23 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       propertyId: p.propertyId,
       text: finalReply,
       senderType: "ai",
+      ...(opts.sendUntil
+        ? {
+            resend: {
+              until: opts.sendUntil,
+              allowed: async (ownRowId: string | null) => {
+                const now = await checkBarrier(ownRowId);
+                lostState = now.abort && now.reason === "unknown_state";
+                return !now.abort;
+              },
+            },
+          }
+        : {}),
     });
+    if (delivered.failure === "superseded") {
+      console.log("[channex-messages] resposta da IA abandonada durante o envio: a conversa mudou", p.convId);
+      if (lostState) await askTeam();
+    }
     // M7.1-CREDS-04 (etapa B): só o envio confirmado conta como entrega
     if (delivered.ok) await records.recordDeliveredCredentials(admin, origin, ai);
     if (delivered.ok && !handoffTriggered) await records.closeAnsweredReply(admin, origin, ai, guestRow);
@@ -1430,8 +1466,8 @@ export async function pauseOnHostMessage(m: Inbound, automated = false): Promise
       (r) => (m.messageId && r.external_id === m.messageId) || norm(String(r.content ?? "")) === norm(m.text),
     );
     if (echo) {
-      // Envio que ficou sem confirmação: o próprio aviso prova que chegou ao hóspede.
-      if (m.messageId && !echo.external_id && echo.delivery_status === "queued")
+      // Envio que ficou sem confirmação (ou foi abandonado em dúvida): o próprio aviso prova que chegou ao hóspede.
+      if (m.messageId && !echo.external_id && (echo.delivery_status === "queued" || echo.delivery_status === "failed"))
         await admin.from("property_chat_messages").update({ external_id: m.messageId, delivery_status: "delivered" }).eq("id", echo.id).is("external_id", null);
       continue;
     }
