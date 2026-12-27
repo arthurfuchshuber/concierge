@@ -77,6 +77,20 @@ export const getPlaybook = createServerFn({ method: "POST" })
   .inputValidator(parseGetPlaybook)
   .handler(async ({ data, context }) => runGetPlaybook(data, context));
 
+/**
+ * M7.5.77: quem pode editar o Dossiê lê as listas que edita (perguntas, saída e emergência). Na sessão do membro elas voltam vazias, sem erro, e salvar
+ * por cima apagaria o que a pessoa não viu. Quem não pode editar continua lendo só com a própria sessão.
+ */
+async function listsReader(context: { supabase: unknown; userId: string }, propertyId: string): Promise<AnySb> {
+  const { NO_EDIT_PERMISSION } = await import("@/lib/confirmed-write");
+  try {
+    return (await (await import("@/lib/property-edit-access.server")).resolvePropertyEditor(context, [propertyId])).db;
+  } catch (e) {
+    if (e instanceof Error && e.message === NO_EDIT_PERMISSION) return context.supabase;
+    throw e;
+  }
+}
+
 /** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
 export const runGetPlaybook = createServerOnlyFn(async (data: ReturnType<typeof parseGetPlaybook>, context: ScreenContext): Promise<PlaybookData> => {
     const sb = context.supabase as AnySb;
@@ -89,10 +103,11 @@ export const runGetPlaybook = createServerOnlyFn(async (data: ReturnType<typeof 
     if (!propRes.data) throw new Error("Imóvel não encontrado.");
     const property = propRes.data as Record<string, unknown>;
 
+    const lists = await listsReader(context, id);
     const [faqs, checkout, emergency, manuals, links, entries, ownerRes] = await Promise.all([
-      dbq(() => sb.from("property_faqs").select("id, question, answer, position").eq("property_id", id).order("position")),
-      dbq(() => sb.from("property_checkout_items").select("id, label, position").eq("property_id", id).order("position")),
-      dbq(() => sb.from("property_emergency_contacts").select("id, label, number, position").eq("property_id", id).order("position")),
+      dbq(() => lists.from("property_faqs").select("id, question, answer, position").eq("property_id", id).order("position")),
+      dbq(() => lists.from("property_checkout_items").select("id, label, position").eq("property_id", id).order("position")),
+      dbq(() => lists.from("property_emergency_contacts").select("id, label, number, position").eq("property_id", id).order("position")),
       dbq(() => sb.from("property_manual_items").select("id, title, position").eq("property_id", id).order("position")),
       dbq(() => sb.from("property_providers").select("id, provider_id").eq("property_id", id)),
       dbq(() =>
@@ -753,7 +768,8 @@ export const runBulkUpdatePlaybookEntries = createServerOnlyFn(async (data: Retu
     // 3) Origem.
     let src: Parameters<typeof applyBulkToProperty>[3];
     if (data.source.kind === "row" && cls) {
-      const read = await readBulkSource(sb, data.sourcePropertyId, data.source.rowId, cls);
+      // As listas da origem só aparecem para o titular na sessão da pessoa; vazias, apagariam as do destino.
+      const read = await readBulkSource(editor.db as AnySb, data.sourcePropertyId, data.source.rowId, cls);
       if (read.kind === "custom") assertBulkContentSafe(read.label, read.value);
       else if (read.kind === "faq") assertBulkContentSafe(read.question, read.value);
       else assertBulkContentSafe(null, read.value);
