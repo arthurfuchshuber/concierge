@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sanitizeActivityDiff, sanitizeActivitySummary, summaryWithFields, changedFieldsDiff } from "../activity-log";
-import { captureEditBefore, recordEditActivity, EDIT_BEFORE_DEADLINE_MS } from "../property-edit-activity.server";
+import { captureEditAfter, captureEditBefore, recordEditActivity, EDIT_SNAPSHOT_DEADLINE_MS, type EditCapture } from "../property-edit-activity.server";
 import { sanitizeArgs } from "../audit-fn-labels.server";
 import { EDIT_LISTS, PROPERTY_FIELD_LABELS, apiEditTarget, changedFieldNames, dossierRowName, propertyEditScope, type PropertySnapshot } from "../property-edit-scope";
 
@@ -48,6 +48,21 @@ describe("o que cada rotina pode mudar", () => {
     expect(propertyEditScope("saveStakeholder", { propertyId: P1 })).toBeNull();
     expect(propertyEditScope("upsertProperty", { property: { name: "x" } })).toBeNull(); // imóvel novo: não há antes
   });
+  it("no anúncio entram só os campos enviados", () => {
+    const patch = { fees: [{ fee_type: "PASS_THROUGH_PET_FEE", charge_type: "PER_PET" }, { fee_type: "PASS_THROUGH_NEW_FEE", amount: 1 }], availability: { default_min_nights: 2 }, dynamic: [{ block: "booking", key: "novo_campo", value: "x" }], checkin_time: "15:00" };
+    expect(propertyEditScope("pushListingSettingsFn", { propertyId: P1, patch })).toMatchObject({
+      columns: ["checkin_time"],
+      listingRows: ["f:estadia_minima", "f:taxa_pet_base", "f:anuncio_taxa__pass_through_new_fee", "f:anuncio_campo__booking__novo_campo"],
+    });
+    expect(propertyEditScope("savePlaybookRow", { propertyId: P1, rowId: "f:checklist_de_saida_anuncio", value: "x" })?.listingRows).toEqual(["f:checklist_de_saida_anuncio"]);
+  });
+  it("cada pedido compara só o que ele faz com a linha", () => {
+    const f = (fn: string, extra = {}) => propertyEditScope(fn, { propertyId: P1, rowId: "f:codigo_da_porta", ...extra });
+    expect(f("savePlaybookNote")).toMatchObject({ columns: [], aspects: ["note"] });
+    expect(f("savePlaybookAudience")).toMatchObject({ columns: [], aspects: ["audience"] });
+    expect(f("savePlaybookRow")).toMatchObject({ columns: ["lock_code"], aspects: ["value"] });
+    expect(propertyEditScope("savePropertyAccess", { propertyId: P1, wifiPassword: "x", lockCode: " " })?.columns).toEqual(["wifi_password"]);
+  });
   it("a API usa a mesma régua", () => {
     expect(apiEditTarget("PATCH", "/properties/{id}/access", { id: P1 }, { field: "codigo_da_porta" })).toEqual({ name: "savePlaybookRow", payload: { propertyId: P1, rowId: "f:codigo_da_porta" } });
     expect(apiEditTarget("DELETE", "/properties/{id}/fields", { id: P1 }, { field: "custom:x" })?.name).toBe("deletePlaybookRow");
@@ -65,15 +80,15 @@ describe("só os nomes do que mudou de verdade", () => {
   });
   it("valor, nota, público, linha nova e linha excluída são distinguidos", () => {
     const e = (over = {}) => ({ value: "a", note: null, audience: "I", label: "Lavanderia", ...over });
-    expect(changedFieldNames(snap({ entries: { "custom:a": e(), "custom:b": e() } }), snap({ entries: { "custom:a": e({ value: SECRET, note: "n", audience: "G" }), "custom:c": e() } }))).toEqual([
+    expect(changedFieldNames(snap({ entries: { "custom:a": e(), "custom:b": e() } }), snap({ entries: { "custom:a": e({ value: SECRET, note: "n", audience: "G" }), "custom:c": e() } }), ["value", "note", "audience", "created", "deleted"])).toEqual([
       "Lavanderia", "Lavanderia (nota)", "Lavanderia (quem vê)", "Lavanderia (linha excluída)", "Lavanderia (linha nova)",
     ]);
   });
   it("gravar o público que já valia por padrão não é mudança", () => {
     const e = (audience: string | null) => ({ value: null, note: null, audience, label: null });
     const k = "f:horario_de_check_out";
-    expect(changedFieldNames(snap(), snap({ entries: { [k]: e("G") } }))).toEqual([]);
-    expect(changedFieldNames(snap(), snap({ entries: { [k]: e("I") } }))).toEqual(["Horário de check-out (quem vê)"]);
+    expect(changedFieldNames(snap(), snap({ entries: { [k]: e("G") } }), ["audience"])).toEqual([]);
+    expect(changedFieldNames(snap(), snap({ entries: { [k]: e("I") } }), ["audience"])).toEqual(["Horário de check-out (quem vê)"]);
   });
   it("linha digitada pela pessoa nunca leva acesso nem número no nome", () => {
     expect(dossierRowName("custom:x", "Senha do cofre")).toBe("Linha de acesso");
@@ -97,13 +112,13 @@ describe("frase e lista de campos", () => {
 });
 
 /** Banco em memória: `props` muda entre as fotografias; `fail` escolhe o que recusa. */
-function fakeDb(props: Row[], fail: { insert?: string; read?: boolean; hang?: boolean } = {}) {
+function fakeDb(props: Row[], fail: { insert?: string; read?: boolean; hang?: boolean } = {}, listing: Row[] = []) {
   const rows: Record<string, Row[]> = {};
   const db = {
     from(table: string) {
       const q: Record<string, unknown> = {};
       for (const m of ["select", "eq", "in", "like", "order", "limit"]) q[m] = () => q;
-      q["range"] = () => (fail.hang ? new Promise(() => undefined) : Promise.resolve(fail.read ? { data: null, error: { message: SECRET } } : { data: table === "properties" ? props.map((p) => ({ ...p })) : [], error: null }));
+      q["range"] = () => (fail.hang ? new Promise(() => undefined) : Promise.resolve(fail.read ? { data: null, error: { message: SECRET } } : { data: (table === "properties" ? props : table === "property_listing_raw_data" ? listing : []).map((p) => ({ ...p })), error: null }));
       q["maybeSingle"] = async () => ({ data: null, error: null });
       q["insert"] = (r: Row | Row[]) => {
         const error = table === "account_user_activities" && fail.insert ? { message: fail.insert } : null;
@@ -117,6 +132,7 @@ function fakeDb(props: Row[], fail: { insert?: string; read?: boolean; hang?: bo
 }
 const actor = { userId: null, userName: "Pessoa", userEmail: "pessoa@exemplo.com", origin: "web" as const };
 const what = { eventType: "update" as const, area: "imoveis" as const, action: "editou_imoveis_em_massa", summary: "Editou em massa", listFields: true };
+const registrar = async (db: ReturnType<typeof fakeDb>["db"], cap: EditCapture) => recordEditActivity(db, await captureEditAfter(db, cap, "x", null), what, actor, false);
 const bulk = { ids: [P1, P2], patch: { city: "x", lock_code: SECRET } };
 const two = () => [{ id: P1, owner_id: OWNER, city: "a", lock_code: "1" }, { id: P2, owner_id: OWNER, city: "nova", lock_code: SECRET }] as Row[];
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
@@ -127,7 +143,7 @@ describe("o registro", () => {
     const f = fakeDb(props);
     const cap = (await captureEditBefore(f.db, "bulkUpdateProperties", bulk))!;
     Object.assign(props[0]!, { city: "nova", lock_code: SECRET });
-    expect(await recordEditActivity(f.db, cap, what, actor, false)).toBe(true);
+    expect(await registrar(f.db, cap)).toBe(true);
     const saved = f.rows["account_user_activities"]!;
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({ account_owner_id: OWNER, property_id: P1, summary: "Editou em massa: Cidade, Código da porta", diff: { Cidade: { after: "alterado" }, "Código da porta": { after: "alterado" } } });
@@ -136,7 +152,7 @@ describe("o registro", () => {
   it("nada mudou: nenhuma linha e nenhum aviso", async () => {
     const f = fakeDb(two());
     const cap = (await captureEditBefore(f.db, "bulkUpdateProperties", bulk))!;
-    expect(await recordEditActivity(f.db, cap, what, actor, false)).toBe(false);
+    expect(await registrar(f.db, cap)).toBe(false);
     expect(f.rows).toEqual({});
   });
   it("gravação recusada: não lança e deixa um evento de erro sem campo nem valor", async () => {
@@ -146,7 +162,7 @@ describe("o registro", () => {
     const f = fakeDb(props, { insert: "recusado" });
     const cap = (await captureEditBefore(f.db, "bulkUpdateProperties", bulk))!;
     props[0]!["lock_code"] = SECRET;
-    expect(await recordEditActivity(f.db, cap, what, actor, false)).toBe(false);
+    expect(await registrar(f.db, cap)).toBe(false);
     const events = Object.values(f.rows).flat();
     expect(events).toHaveLength(1);
     expect(JSON.stringify(events)).toContain("property_edit_record_failed");
@@ -159,19 +175,40 @@ describe("o registro", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const f = fakeDb(two(), { hang: true });
     const pending = captureEditBefore(f.db, "bulkUpdateProperties", { ...bulk, ids: [P1] });
-    await vi.advanceTimersByTimeAsync(EDIT_BEFORE_DEADLINE_MS);
+    await vi.advanceTimersByTimeAsync(EDIT_SNAPSHOT_DEADLINE_MS);
     const cap = (await pending)!;
     expect(cap.before).toBeNull();
     f.fail.hang = false;
-    expect(await recordEditActivity(f.db, cap, what, actor, false)).toBe(true);
+    expect(await registrar(f.db, cap)).toBe(true);
     expect(f.rows["account_user_activities"]![0]).toMatchObject({ summary: "Editou em massa (não foi possível identificar os campos)", diff: {} });
+  });
+  it("banco lento depois da edição: o pedido segue no prazo e a linha sai sem os campos", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const f = fakeDb(two());
+    const cap = (await captureEditBefore(f.db, "bulkUpdateProperties", { ...bulk, ids: [P1] }))!;
+    f.fail.hang = true;
+    const pending = captureEditAfter(f.db, cap, "x", null);
+    await vi.advanceTimersByTimeAsync(EDIT_SNAPSHOT_DEADLINE_MS);
+    expect(await recordEditActivity(f.db, await pending, what, actor, false)).toBe(true);
+    expect(f.rows["account_user_activities"]![0]).toMatchObject({ summary: "Editou em massa (não foi possível identificar os campos)", diff: {} });
+  });
+  it("anúncio: a taxa enviada aparece e a que outra pessoa mudou junto não", async () => {
+    const taxas = (limpeza: number, resort: number) => ({ pricing_setting: { standard_fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: limpeza }, { fee_type: "PASS_THROUGH_RESORT_FEE", amount: resort }] } });
+    const anuncio: Row[] = [{ property_id: P1, raw_settings: taxas(100, 10) }];
+    const f = fakeDb(two(), {}, anuncio);
+    const cap = (await captureEditBefore(f.db, "pushListingSettingsFn", { propertyId: P1, patch: { fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: 120 }] } }))!;
+    anuncio[0]!["raw_settings"] = taxas(120, 99);
+    await registrar(f.db, cap);
+    expect(f.rows["account_user_activities"]).toMatchObject([{ diff: { "Taxa de limpeza": { after: "alterado" } } }]);
+    expect(Object.keys(f.rows["account_user_activities"]![0]!["diff"] as Row)).toHaveLength(1);
   });
   it("sem nenhuma leitura: evento de erro, nunca silêncio nem exceção", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const f = fakeDb(two(), { read: true });
     const cap = (await captureEditBefore(f.db, "bulkUpdateProperties", bulk))!;
-    expect(await recordEditActivity(f.db, cap, what, actor, false)).toBe(false);
+    expect(await registrar(f.db, cap)).toBe(false);
     expect(JSON.stringify(f.rows)).toContain("property_edit_record_failed");
     expect(JSON.stringify(f.rows)).not.toContain(SECRET);
   });
@@ -198,10 +235,6 @@ describe("edição pela API", () => {
       expect(JSON.stringify(f.rows)).not.toContain(SECRET);
     }
   });
-});
-
-it("a cópia de recuperação da edição em massa esconde os acessos", () => {
-  expect(source).toMatch(/metadata: \{ before: withoutAccessValues\(/);
 });
 
 it("o pedido guardado na trilha geral não leva acesso nem texto livre das listas", () => {

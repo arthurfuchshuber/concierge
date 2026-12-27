@@ -222,6 +222,18 @@ export async function captureScreenBefore(name: string, payload: unknown): Promi
   }
 }
 
+/** Edição do cadastro: a fotografia de depois, tirada assim que a rotina termina. Nunca lança. */
+export async function captureScreenAfter(name: string, captured: ActivityBefore | null, result: unknown): Promise<ActivityBefore | null> {
+  if (!captured?.edit) return captured;
+  try {
+    const { captureEditAfter } = await import("./property-edit-activity.server");
+    return { ...captured, edit: await captureEditAfter(await adminDb(), captured.edit, name, result) };
+  } catch (e) {
+    console.warn("[activity-log] depois indisponível", name, e instanceof Error ? e.name : "erro");
+    return captured;
+  }
+}
+
 export type ScreenActor = {
   userId: string;
   email?: string | null;
@@ -360,7 +372,7 @@ export async function recordApiActivity(input: {
   pathParams: Record<string, string>;
   ip?: string | null;
   userAgent?: string | null;
-  /** Edição do cadastro: a fotografia tirada antes da rotina. */
+  /** Edição do cadastro: as fotografias de antes e de depois da rotina. */
   edit?: EditCapture | null;
   failed?: boolean;
 }): Promise<boolean> {

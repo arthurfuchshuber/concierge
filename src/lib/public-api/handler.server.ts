@@ -271,6 +271,17 @@ async function editBefore(request: Request, method: ApiMethod, db: ApiDb, proper
   }
 }
 
+/** A fotografia de depois sai assim que a rotina termina; só a gravação fica em segundo plano. Nunca lança. */
+async function editAfter(edit: EditCapture | null, db: ApiDb, result: unknown): Promise<EditCapture | null> {
+  if (!edit || edit.after !== undefined) return edit;
+  try {
+    return await (await import("@/lib/property-edit-activity.server")).captureEditAfter(db, edit, "api", result);
+  } catch (e) {
+    console.warn("[activity-log] depois da API indisponível", e instanceof Error ? e.name : "erro");
+    return edit;
+  }
+}
+
 /**
  * Casca única de TODA rota v1: cada método declara o próprio escopo. Método não declarado responde 405.
  * A identidade, o limite de uso, o escopo e o corte por imóvel acontecem antes de qualquer leitura ou escrita.
@@ -298,9 +309,11 @@ export function apiHandlers(ops: Partial<Record<ApiMethod, ApiOperation>>, getDb
         body = method === "GET" ? {} : await readJsonBody(request, maxBody);
         if (method !== "GET") edit = await editBefore(request, method, db, propertyIds, body, routeParams ?? {});
         const result = await op.run({ caller, db, params, propertyIds, finance: caller.scopes.includes("finance:read"), body, pathParams: routeParams ?? {} });
+        edit = await editAfter(edit, db, result);
         if (method !== "GET") await scheduleApiActivity(request, method, op.scope, db, caller, body, routeParams ?? {}, edit);
         return new Response(JSON.stringify(result), { status: op.status ?? 200, headers: { "Content-Type": "application/json; charset=utf-8" } });
       } catch (e) {
+        if (edit) edit = await editAfter(edit, db, null);
         if (edit) await scheduleApiActivity(request, method, op.scope, db, caller, body, routeParams ?? {}, edit, true);
         if (e instanceof ApiInputError) return apiError(400, "invalid_request", e.message);
         if (e instanceof ApiNotFoundError) return apiError(404, "not_found", e.message);

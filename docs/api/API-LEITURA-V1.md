@@ -472,7 +472,10 @@ bancários nunca são gravados: no lugar do valor aparece `"[RESTRITO]"`. IP e n
 
 Edição do cadastro do imóvel, do Dossiê e dos dados de acesso (M7.5.75, 27/12/2026): uma linha por imóvel alterado, na
 conta do titular, com a pessoa, a data e só os NOMES dos campos que ficaram diferentes, sem o antes nem o depois:
-`"diff": { "Endereço": { "after": "alterado" } }`. Salvar sem mudar nada não gera linha. Linhas antigas não são reescritas.
+`"diff": { "Endereço": { "after": "alterado" } }`. Só entra o que o pedido envolve.
+Salvar sem mudar nada não gera linha. Linhas antigas não são reescritas.
+Limite conhecido: se duas pessoas mudarem o MESMO campo no mesmo instante, entre as duas leituras de um pedido, o campo
+pode aparecer nas duas linhas. Se a leitura passar de 1,5 s, a linha sai dizendo que não identificou os campos.
 
 #### GET /activity
 Permissão `activity:read`. Filtros: `user_id`, `from`, `to` (AAAA-MM-DD, horário de Brasília, `to` inclusivo; padrão

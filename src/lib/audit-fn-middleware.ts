@@ -65,14 +65,16 @@ export const auditServerCalls = createMiddleware({ type: "function" }).server(
     try {
       const result = await next();
       if (!read) {
+        const captured = await activityAfter(name, before, result);
         await record(name, method, startedAt, null, payload, serverFnMeta?.filename);
-        await scheduleActivity(name, payload, result, before);
+        await scheduleActivity(name, payload, result, captured);
       }
       return result;
     } catch (error) {
-      await record(name, method, startedAt, error, payload, serverFnMeta?.filename);
       // M7.5.75: a edição do cadastro pode ter salvado uma parte antes de falhar.
-      if (before?.edit) await scheduleActivity(name, payload, null, before, true);
+      const captured = await activityAfter(name, before, null);
+      await record(name, method, startedAt, error, payload, serverFnMeta?.filename);
+      if (captured?.edit) await scheduleActivity(name, payload, null, captured, true);
       throw error;
     }
   },
@@ -97,6 +99,18 @@ const activityBefore = createServerOnlyFn(async function activityBefore(name: st
   } catch {
     /* silent — the before-state is optional context for the activity row */
     return null;
+  }
+});
+
+/** M7.5.75: o "depois" da edição do cadastro sai dentro do pedido, com prazo; só a gravação vai para o segundo plano. */
+const activityAfter = createServerOnlyFn(async function activityAfter(name: string, before: ActivityBefore | null, result: unknown): Promise<ActivityBefore | null> {
+  if (!before?.edit) return before;
+  try {
+    const { captureScreenAfter } = await import("@/lib/activity-log.server");
+    return await captureScreenAfter(name, before, (result as { result?: unknown } | null)?.result ?? null);
+  } catch {
+    /* silent — without the after-state the activity row is written without the field names */
+    return before;
   }
 });
 
