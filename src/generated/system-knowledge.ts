@@ -7746,15 +7746,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ad7b772316dde89761d922a833c8c633"
   },
   {
-    "doc_key": "rule:readPayoutSummary",
-    "kind": "rule",
-    "title": "Regra — readPayoutSummary",
-    "content": "Resumo dos repasses (17/12/2026): reservas CONFIRMADAS com check-in entre `from` e `to` (inclusivo), dos imóveis\nda chave. Soma o Repasse Líquido Total (`net_total`) por destino e, à parte, o que foi para anfitriões e para\ncoanfitriões. Reserva sem valor gravado não entra na soma; é contada em `reservations_without_amount`.\n\n`by_listing` (26/12/2026, regra do titular) mostra cada anúncio isolado; `data` e `by_role` são os totais, onde os\ngêmeos se unem e cada reserva entra uma vez. `listingId` limita a resposta inteira a um anúncio, e\n`reservations_without_listing` conta as da mesma casa e período sem prova de anúncio, que ficaram de fora. Se o anúncio das\nreservas não puder ser lido, `by_listing` vem nulo e os totais continuam; com o filtro, a leitura falha.",
-    "source_path": "src/lib/public-api/read.server.ts",
-    "audience": [],
-    "content_hash": "d962ec60a91e9948b07dc98f24e6b8f3"
-  },
-  {
     "doc_key": "rule:readPropertyFields",
     "kind": "rule",
     "title": "Regra — readPropertyFields",
@@ -7785,10 +7776,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:readStatementSummary",
     "kind": "rule",
     "title": "Regra — readStatementSummary",
-    "content": "Totais por mês inteiro: `from` e `to` valem pelo mês. Três recortes das MESMAS linhas, nunca para somar entre si:\n`data` por perfil, como na página de Ganhos do canal; `by_listing` cada anúncio isolado, o gêmeo com os números dele;\n`by_owner` o proprietário, onde os gêmeos se unem e cada linha entra uma vez.",
+    "content": "Totais por mês inteiro: `from` e `to` valem pelo mês. Três recortes das MESMAS linhas, nunca para somar entre si:\n`data` por perfil, como na página de Ganhos do canal; `by_listing` cada anúncio isolado, o gêmeo com os números dele;\n`by_owner` o proprietário, onde os gêmeos se unem e cada linha entra uma vez. O total do anúncio e do proprietário junta\nos perfis (a parte do dono e a do coanfitrião); `by_month` separa os dois, mês a mês.",
     "source_path": "src/lib/public-api/read.server.ts",
     "audience": [],
-    "content_hash": "e7070c90f12a8b8bb7f7fd15a4c92bd0"
+    "content_hash": "a81c8b793bcf89d3b6269cd95eb8897c"
   },
   {
     "doc_key": "rule:readStoredGuideTheme",
@@ -15214,6 +15205,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-api/read.server.ts",
     "audience": [],
     "content_hash": "1a2f212e2e044f9d2444b2cfca682818"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/read.server.ts:19211",
+    "kind": "rule",
+    "title": "Regra em read.server.ts",
+    "content": "Resumo dos repasses (17/12/2026): reservas CONFIRMADAS com check-in entre `from` e `to` (inclusivo), dos imóveis\nda chave. Soma o Repasse Líquido Total (`net_total`) por destino e, à parte, o que foi para anfitriões e para\ncoanfitriões. Reserva sem valor gravado não entra na soma; é contada em `reservations_without_amount`.\n\n`by_listing` (26/12/2026, regra do titular) mostra cada anúncio isolado; `data` e `by_role` são os totais, onde os\ngêmeos se unem e cada reserva entra uma vez. `listingId` limita a resposta inteira a um anúncio, e\n`reservations_without_listing` conta as da mesma casa e período sem prova de anúncio, que ficaram de fora. Se o anúncio das\nreservas não puder ser lido, `by_listing` vem nulo e os totais continuam; com o filtro, a leitura falha.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "163f497a9409c89caa6951306a02d7b2"
   },
   {
     "doc_key": "rule:src/lib/public-api/registry.ts:0",

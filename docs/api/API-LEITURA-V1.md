@@ -386,6 +386,15 @@ Cria uma limpeza manual (rotina "Nova limpeza"): `property_id`, `provider_id` (d
 #### POST /cleanings/price
 `reservation_id` ou `cleaning_id`, `price` (reais), `reason` (opcional). Ajusta o valor só daquela limpeza; o valor cadastrado do imóvel não muda. Limpeza que ainda não está na fila responde 422.
 
+### Faturamento: qual endereço usar (27/12/2026)
+
+- **Faturamento ou ganhos** (o que o canal pagou, igual ao da página de Ganhos): `GET /statement/summary`, pelo mês do
+  pagamento. Já conta canceladas com valor retido, devoluções e pagamentos extras.
+- **Repasse das reservas** (inclusive o que ainda vai ser pago): `GET /payouts/summary` e `GET /reservations`, pelo mês do
+  check-in. As duas respostas trazem `basis: "checkin"` e `basis_note`; a do extrato traz `basis: "payment_date"`.
+
+Os dois totais não são iguais por natureza: não some reservas para obter o faturamento.
+
 ### Repasses
 
 #### GET /payouts/summary
@@ -448,10 +457,13 @@ Permissão `finance:read`. Filtros `from`, `to` (valem pelo mês inteiro), `chan
 mesmas linhas (não some um com o outro), todos com `total`, `to_confirm` (parte que ainda é só aviso), `lines` e `by_type`:
 
 - `data`: por mês, canal, perfil e moeda; igual ao da página de Ganhos do canal.
-- `by_listing`: cada anúncio isolado. O gêmeo aparece separado do principal.
+- `by_listing`: cada anúncio isolado. O gêmeo aparece separado do principal. Traz `by_month`.
 - `reservations_without_listing`: reservas do período sem prova de anúncio. Com `listing_id`, conta só as da mesma casa,
   que ficaram fora da resposta. Nulo = o anúncio das reservas não pôde ser lido.
-- `by_owner`: total do proprietário, com os anúncios gêmeos unidos e cada lançamento contado uma vez.
+- `by_owner`: total do proprietário, com os anúncios gêmeos unidos e cada lançamento contado uma vez. Traz `by_month`.
+
+`by_month` lista `month`, `profile`, `total` e `to_confirm`. O `total` do anúncio e do proprietário junta os perfis, ou seja,
+a parte do dono e a do coanfitrião: para a parte de um deles, some só as linhas do `profile` dele.
 
 `unlinked_listings` lista os anúncios sem casa, com `reason` `no_proof` ou `conflict`.
 

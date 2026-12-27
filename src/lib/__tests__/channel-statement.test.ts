@@ -433,6 +433,37 @@ describe("resumo da API: anúncio isolado e total do proprietário", () => {
     expect(r.data.map((d) => d.total)).toEqual([105.3]);
   });
 
+  it("mês a mês separa a parte do dono e a do coanfitrião, que o total do proprietário junta", async () => {
+    const line = { ...month, ...house, listing_id: "1", listing_key: "casa", listing_title: "Casa" };
+    const cohost = { profile_key: "2", profile_label: "Coanfitrião" };
+    const source = fakeDb({
+      channel_statement_monthly: [
+        { ...line, amount: 100.1 },
+        { ...line, entry_type: "cohost_share", amount: -40.2 },
+        { ...line, ...cohost, entry_type: "cohost_share", amount: 40.2 },
+        { ...line, month: "2026-06-01", amount: 10, amount_to_confirm: 10 },
+      ],
+      property_owners: [{ id: "dono", account_owner_id: "o", name: "Dono", trade_name: null }],
+    });
+    const r = await readStatementSummary(
+      source as unknown as Parameters<typeof readStatementSummary>[0],
+      caller,
+      { ...query, to: "2026-06-30" },
+    );
+    const expected = [
+      ["2026-05", "1", 59.9, 0],
+      ["2026-05", "2", 40.2, 0],
+      ["2026-06", "1", 10, 10],
+    ];
+    for (const group of [r.by_owner[0]!, r.by_listing[0]!]) {
+      expect(group.total).toBe(110.1);
+      expect(group.by_month.map((m) => [m.month, m.profile.id, m.total, m.to_confirm])).toEqual(
+        expected,
+      );
+    }
+    expect(r.basis).toBe("payment_date");
+  });
+
   it("filtro por anúncio não traz o gêmeo; chave restrita sem imóvel não vê nada", async () => {
     expect((await read({ listingId: "9" })).data.map((d) => d.total)).toEqual([30.2]);
     expect((await read({ restricted: true })).data).toEqual([]);

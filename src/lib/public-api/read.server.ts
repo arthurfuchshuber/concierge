@@ -409,6 +409,13 @@ async function listingsOfReservations(db: ApiDb, propertyIds: string[]) {
  * `reservations_without_listing` conta as da mesma casa e período sem prova de anúncio, que ficaram de fora. Se o anúncio das
  * reservas não puder ser lido, `by_listing` vem nulo e os totais continuam; com o filtro, a leitura falha.
  */
+/** Vai junto dos valores somados por check-in, para quem lê a API não os tomar pelo faturamento pago (27/12/2026). */
+export const CHECKIN_BASIS = {
+  basis: "checkin",
+  basis_note:
+    "Valores das reservas confirmadas pelo mês de check-in, inclusive os que o canal ainda não pagou, sem canceladas com valor retido, devoluções e pagamentos extras. Para faturamento ou ganhos por mês, iguais aos do canal, use GET /statement/summary.",
+} as const;
+
 export async function readPayoutSummary(
   db: ApiDb,
   ownerId: string,
@@ -489,6 +496,7 @@ export async function readPayoutSummary(
   }
   const money = (n: number) => Math.round(n * 100) / 100;
   return {
+    ...CHECKIN_BASIS,
     data: [...groups.values()]
       .map((g) => ({ ...g, total_amount: money(g.total_amount) }))
       .sort((a, b) => b.total_amount - a.total_amount),
@@ -966,28 +974,44 @@ export async function readStatement(db: ApiDb, caller: ApiCaller, q: StatementQu
 /**
  * Totais por mês inteiro: `from` e `to` valem pelo mês. Três recortes das MESMAS linhas, nunca para somar entre si:
  * `data` por perfil, como na página de Ganhos do canal; `by_listing` cada anúncio isolado, o gêmeo com os números dele;
- * `by_owner` o proprietário, onde os gêmeos se unem e cada linha entra uma vez.
+ * `by_owner` o proprietário, onde os gêmeos se unem e cada linha entra uma vez. O total do anúncio e do proprietário junta
+ * os perfis (a parte do dono e a do coanfitrião); `by_month` separa os dois, mês a mês.
  */
 export async function readStatementSummary(db: ApiDb, caller: ApiCaller, q: StatementQuery) {
   const cents = (v: unknown) => Math.round(Number(v ?? 0) * 100);
   const text = (v: unknown) => (typeof v === "string" && v ? v : null);
   /** Agrupa por chave somando em centavos; os centavos viram reais só na saída. */
   const totals = <T extends object>() => {
-    const groups = new Map<string, T & { currency: string; lines: number; total: number; to_confirm: number; by_type: Record<string, number> }>();
+    type Month = { month: string; profile: { id: string; name: string }; total: number; to_confirm: number };
+    const groups = new Map<
+      string,
+      T & { currency: string; lines: number; total: number; to_confirm: number; by_type: Record<string, number>; months: Map<string, Month> }
+    >();
     return {
       add(key: unknown[], r: Row, base: T) {
         const currency = String(r["currency"]);
         const id = JSON.stringify([...key, currency]);
-        const g = groups.get(id) ?? { ...base, currency, lines: 0, total: 0, to_confirm: 0, by_type: {} };
+        const g = groups.get(id) ?? { ...base, currency, lines: 0, total: 0, to_confirm: 0, by_type: {}, months: new Map<string, Month>() };
         const type = String(r["entry_type"]);
         g.lines += Number(r["lines"] ?? 0);
         g.total += cents(r["amount"]);
         g.to_confirm += cents(r["amount_to_confirm"]);
         g.by_type[type] = (g.by_type[type] ?? 0) + cents(r["amount"]);
+        const month = String(r["month"]).slice(0, 7);
+        const monthId = JSON.stringify([month, r["profile_key"]]);
+        const m = g.months.get(monthId) ?? { month, profile: { id: String(r["profile_key"]), name: String(r["profile_label"]) }, total: 0, to_confirm: 0 };
+        m.total += cents(r["amount"]);
+        m.to_confirm += cents(r["amount_to_confirm"]);
+        g.months.set(monthId, m);
         groups.set(id, g);
       },
+      /** O mesmo recorte com `by_month`: mês a mês e perfil a perfil, porque o total junta a parte do dono e a do coanfitrião. */
+      listByMonth() {
+        const byMonth = [...groups.values()].map((g) => [...g.months.values()].map((m) => ({ ...m, total: m.total / 100, to_confirm: m.to_confirm / 100 })));
+        return this.list().map((g, i) => ({ ...g, by_month: byMonth[i] ?? [] }));
+      },
       list: () =>
-        [...groups.values()].map((g) => ({
+        [...groups.values()].map(({ months: _months, ...g }) => ({
           ...g,
           total: g.total / 100,
           to_confirm: g.to_confirm / 100,
@@ -1042,9 +1066,10 @@ export async function readStatementSummary(db: ApiDb, caller: ApiCaller, q: Stat
     owners.add([ownerId], r, { owner_id: ownerId, owner_name: ownerId ? (names.get(ownerId) ?? null) : null });
   }
   return {
+    basis: "payment_date" as const,
     data: months.list(),
-    by_listing: listings.list(),
-    by_owner: owners.list(),
+    by_listing: listings.listByMonth(),
+    by_owner: owners.listByMonth(),
     unlinked_listings: unlinked.list().sort((a, b) => b.lines - a.lines),
   };
 }
