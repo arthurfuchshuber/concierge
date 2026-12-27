@@ -1049,6 +1049,15 @@ Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
 - `short_by_default` (persona `.2026-12-27.1`): o tamanho é o que a pessoa precisa agora, sem número de frases (UX-6). Os 60 e 45 palavras das falas curtas ficam: acompanham o teto de saída do modelo.
 - PENDÊNCIA CONHECIDA: o texto de contingência dessas falas (IA fora do ar) sai só em português. Resolver antes do primeiro imóvel fora do Brasil ou de abrir o WhatsApp.
 
+## Horário dito antes de a reserva ser ligada à conversa (M7.5.84, 27/12/2026)
+Teste: `__tests__/m7584-previsao-antes-do-vinculo.test.ts`.
+- `linkConversationByCode` grava o vínculo com condição (`reservation_id` vazio); só quem gravou chama `fillEtaAfterLink` (`src/lib/guest-eta-after-link.server.ts`), em segundo plano. Falha ali nunca desfaz o vínculo.
+- Não chama modelo: usa a leitura guardada em `guest_ai_ops_actions`. Vale a ÚLTIMA de cada ação, com qualquer desfecho; só segue se terminou em `no_reservation`.
+- `evaluateEtaOnStay` (`ops/policy.ts`) é a parte da previsão que olha a estadia, única para o turno e para esta releitura. Regra nova de previsão entra ali.
+- Só preenche card sem horário, com a condição na própria escrita (`fillEmptyEta`). Mensagem do hóspede ainda não lida pela IA impede, conferido também logo antes de gravar.
+- A recusa fica como história; o resultado sai em `ai_system_events`, `guest_ai.eta_after_link`.
+- LIMITE: não cobre fala que a IA nunca leu, nem o vínculo que chega com mensagem nova do hóspede ou no meio do turno que leu o horário.
+
 ## Problema que volta no imóvel (M7.5.83, 27/12/2026 — `system.2026-12-27.2`)
 Teste: `__tests__/m7583-problema-que-volta.test.ts`.
 - `ctx:operacao_interna` ganhou `ocorrencias_de_outras_estadias` (`guest-ai-incidents/property-history.server.ts`): até 5 do mesmo imóvel, em 60 dias, só as abertas depois da M7.5.74 (antes, o que a IA resolvia também era registrado).

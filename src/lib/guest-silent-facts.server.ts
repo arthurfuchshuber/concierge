@@ -248,7 +248,7 @@ export async function claimDailyRead(db: EventDb, turn: ValidatedTurn, day: stri
   return "limit";
 }
 
-async function productionPorts(db: EventDb, mode: SilentMode = "silent"): Promise<SilentPorts> {
+export async function productionPorts(db: EventDb, mode: SilentMode = "silent"): Promise<SilentPorts> {
   const [scope, client, stateMod, historyMod, newerMod, contextMod, dossierMod, accessMod, reader, executor, slot, events] = await Promise.all([
     import("@/lib/guest-ai/data/scope.server"),
     import("@/lib/guest-ai/data/client.server"),
