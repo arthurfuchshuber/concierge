@@ -138,7 +138,7 @@ export function buildMultiPropertyTools(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "listar_conversas_aguardando",
       description:
-        "Conversas de hóspedes que estão com a EQUIPE, em todos os imóveis de uma vez: as que esperam alguém assumir e as que já têm uma pessoa atendendo, com imóvel, hóspede, motivo, urgência e desde quando. Primeiro as que esperam, da mais antiga para a mais nova. Só leitura: não assume, não responde e não encerra; o texto das mensagens não vem. `desde: null` = o momento não foi registrado. O mesmo hóspede pode ter mais de uma conversa, então conte conversas, não hóspedes.",
+        "Conversas de hóspedes que estão com a EQUIPE, em todos os imóveis de uma vez: as que esperam alguém assumir e as que já têm uma pessoa atendendo, com imóvel, hóspede, motivo, urgência e desde quando. Primeiro as que esperam, da mais antiga para a mais nova. Só leitura: não assume, não responde e não encerra; o texto das mensagens não vem. `em_atendimento` = alguém da equipe já conduz: informe, não cobre. A situação é a do registro e não mostra o que foi resolvido fora do chat. `desde: null` = o momento não foi registrado. O mesmo hóspede pode ter mais de uma conversa, então conte conversas, não hóspedes.",
       parameters: schema(
         {
           imovel_ids: {
