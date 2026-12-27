@@ -13,7 +13,7 @@ import { bearerApiKey, hashApiKey } from "./key-format";
 import { effectiveScopes, isWriteScope, type ApiScope } from "./scopes";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type ApiDb = { from: (table: string) => any };
+export type ApiDb = { from: (table: string) => any; rpc?: (fn: string, args: Record<string, unknown>) => any };
 
 export type ApiCaller = {
   keyId: string;

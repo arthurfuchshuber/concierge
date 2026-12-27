@@ -3201,6 +3201,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e2e455ccbb86e8a30d5213e6edb5c29c"
   },
   {
+    "doc_key": "rule:EarningsRow",
+    "kind": "rule",
+    "title": "Regra — EarningsRow",
+    "content": "FATURAMENTO POR ANÚNCIO, UMA FONTE SÓ (27/12/2026, regra do titular: a mesma informação nunca vem de dois caminhos).\nTudo sai da função `listing_earnings` do banco, que lê o extrato dos canais. Nenhum outro lugar soma reservas para\ndizer faturamento. Aqui só se agrupa e se arredonda; o que o canal ainda não pagou e o que não tem registro no extrato\nficam sempre à parte.",
+    "source_path": "src/lib/listing-earnings.ts",
+    "audience": [],
+    "content_hash": "5560948d2e4ec505ff4cf46081722ea3"
+  },
+  {
     "doc_key": "rule:effectiveListingSettings",
     "kind": "rule",
     "title": "Regra — effectiveListingSettings",
@@ -7749,10 +7758,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:readPayoutSummary",
     "kind": "rule",
     "title": "Regra — readPayoutSummary",
-    "content": "Resumo dos repasses (17/12/2026): reservas CONFIRMADAS com check-in entre `from` e `to` (inclusivo), dos imóveis\nda chave. Soma o Repasse Líquido Total (`net_total`) por destino e, à parte, o que foi para anfitriões e para\ncoanfitriões. Reserva sem valor gravado não entra na soma; é contada em `reservations_without_amount`.\n\n`by_listing` (26/12/2026, regra do titular) mostra cada anúncio isolado; `data` e `by_role` são os totais, onde os\ngêmeos se unem e cada reserva entra uma vez. `listingId` limita a resposta inteira a um anúncio, e\n`reservations_without_listing` conta as da mesma casa e período sem prova de anúncio, que ficaram de fora. Se o anúncio das\nreservas não puder ser lido, `by_listing` vem nulo e os totais continuam; com o filtro, a leitura falha.",
+    "content": "Resumo dos repasses, pela MESMA fonte do extrato (27/12/2026, regra do titular: a mesma informação não vem de dois\ncaminhos). O período vale pelo dia do pagamento; o que o canal ainda não pagou vem à parte, em `scheduled`, pelo\ncheck-in. `listingId` limita tudo a um anúncio; `by_listing` separa o gêmeo do principal.",
     "source_path": "src/lib/public-api/read.server.ts",
     "audience": [],
-    "content_hash": "d962ec60a91e9948b07dc98f24e6b8f3"
+    "content_hash": "c20aed7707d447547eaf3cec49b12dcf"
   },
   {
     "doc_key": "rule:readPropertyFields",
@@ -7785,10 +7794,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:readStatementSummary",
     "kind": "rule",
     "title": "Regra — readStatementSummary",
-    "content": "Totais por mês inteiro: `from` e `to` valem pelo mês. Três recortes das MESMAS linhas, nunca para somar entre si:\n`data` por perfil, como na página de Ganhos do canal; `by_listing` cada anúncio isolado, o gêmeo com os números dele;\n`by_owner` o proprietário, onde os gêmeos se unem e cada linha entra uma vez.",
+    "content": "Totais por mês inteiro: `from` e `to` valem pelo mês. `data` é o recorte por perfil, idêntico ao da página de Ganhos do\ncanal. `by_listing` (cada anúncio isolado, o gêmeo com os números dele) e `by_owner` (gêmeos unidos) saem da fonte única\ndo faturamento, com a parte do anfitrião e a do coanfitrião separadas. Nunca some um recorte com o outro.",
     "source_path": "src/lib/public-api/read.server.ts",
     "audience": [],
-    "content_hash": "e7070c90f12a8b8bb7f7fd15a4c92bd0"
+    "content_hash": "1629b66e8ce03d603ff3672973963e9b"
   },
   {
     "doc_key": "rule:readStoredGuideTheme",
@@ -14568,6 +14577,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32fc246694bdd28e97ca2dc8ca49ed4a"
   },
   {
+    "doc_key": "rule:src/lib/listing-earnings.ts:647",
+    "kind": "rule",
+    "title": "Regra em listing-earnings.ts",
+    "content": "`received` = pago; `to_confirm` = pagamento avisado, ainda fora do arquivo; `scheduled` = ainda não pago;\n`unrecorded` = o canal já devia ter pago e o extrato não tem nenhuma linha: falta importar o arquivo do período.",
+    "source_path": "src/lib/listing-earnings.ts",
+    "audience": [],
+    "content_hash": "c5ba741f47e45e93d173e9c7624f0bcd"
+  },
+  {
     "doc_key": "rule:src/lib/listing-writeback.ts:2183",
     "kind": "rule",
     "title": "Regra em listing-writeback.ts",
@@ -15286,15 +15304,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/reservation-journey.functions.ts",
     "audience": [],
     "content_hash": "57af3ffb8a6df8e3ae6049d9f150ffed"
-  },
-  {
-    "doc_key": "rule:src/lib/reservation-listing.ts:0",
-    "kind": "rule",
-    "title": "Regra em reservation-listing.ts",
-    "content": "RESERVA POR ANÚNCIO (26/12/2026, regra do titular): o que é individual do anúncio aparece no anúncio em que\naconteceu; anúncios gêmeos só se unem nas visões do proprietário. O par vem sempre de `channex_twin_links`.",
-    "source_path": "src/lib/reservation-listing.ts",
-    "audience": [],
-    "content_hash": "8bfbae44d525dac5b70a1e5737f6eae0"
   },
   {
     "doc_key": "rule:src/lib/reservation-records.functions.ts:14342",

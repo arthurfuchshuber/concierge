@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ApiInputError, apiReadHandlers, enumParam, intParam, isoDateParam } from "@/lib/public-api/handler.server";
-import { readReservations } from "@/lib/public-api/read.server";
+import { CHECKIN_BASIS, readReservations } from "@/lib/public-api/read.server";
 
 /** API de leitura v1: reservas dos imóveis da chave. Valores só com o escopo `finance:read`. */
 export const Route = createFileRoute("/api/public/v1/reservations")({
@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/public/v1/reservations")({
       const limit = intParam(params, "limit", 50, 1, 100);
       const offset = intParam(params, "offset", 0, 0, 100_000);
       const page = await readReservations(db, propertyIds, { status, from, to, limit, offset }, finance, caller.ownerId);
-      return { data: page.data, pagination: { limit, offset, has_more: page.hasMore } };
+      return { ...(finance ? CHECKIN_BASIS : {}), data: page.data, pagination: { limit, offset, has_more: page.hasMore } };
     }),
   },
 });

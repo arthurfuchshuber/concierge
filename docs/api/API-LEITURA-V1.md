@@ -386,39 +386,55 @@ Cria uma limpeza manual (rotina "Nova limpeza"): `property_id`, `provider_id` (d
 #### POST /cleanings/price
 `reservation_id` ou `cleaning_id`, `price` (reais), `reason` (opcional). Ajusta o valor só daquela limpeza; o valor cadastrado do imóvel não muda. Limpeza que ainda não está na fila responde 422.
 
+### Faturamento: uma fonte só (27/12/2026)
+
+`GET /statement/summary` e `GET /payouts/summary` leem a mesma fonte, o extrato do canal, **pelo dia do pagamento**. Já contam
+canceladas com valor retido, danos, devoluções e ajustes. Os campos têm o mesmo sentido nos dois:
+
+| Campo | O que é |
+|---|---|
+| `total` | O que o canal pagou pelo anúncio: `host` + `cohost`. |
+| `host` / `cohost` | Parte do anfitrião e parte do coanfitrião. |
+| `gross` / `channel_fee` | Valor antes da comissão, e a comissão do canal. `gross` = `total` + `channel_fee`. |
+| `cleaning_fee` | Taxa de limpeza, já incluída no `total`. |
+| `extras` | Parte do `total` que não é a reserva: danos, devoluções, ajustes e taxas. |
+| `to_confirm` | Parte do `total` que ainda é só aviso de pagamento, sem o arquivo do canal. |
+| `scheduled` | Reservas confirmadas que o canal **ainda não pagou**, pelo check-in. Fora do `total`: nunca some. |
+| `unrecorded` | Reservas confirmadas com check-in há mais de 7 dias e nenhuma linha no extrato: falta importar o arquivo do canal. Não são recebidas nem a receber. Fora do `total`. |
+| `host_unknown` | Quantas reservas pagas só têm a cota do coanfitrião. A parte do anfitrião é desconhecida, não zero. |
+| `complete` | `false` quando há `unrecorded` ou `host_unknown`: não apresente o total como fechado. |
+
+`reservations` conta cada reserva uma vez no período. Uma reserva paga em dois meses aparece nos dois em `by_month`, então a soma
+dos meses pode ser maior que o total.
+
+`GET /reservations` mostra cada reserva pelo check-in (`basis: "checkin"`). Faturamento não é a soma das reservas.
+
 ### Repasses
 
 #### GET /payouts/summary
-Filtros: `from`, `to` (AAAA-MM-DD, check-in dentro do período, `to` inclusivo; padrão últimos 30 dias; máximo 366 dias),
-`property_id`, `listing_id` (limita tudo a um anúncio). Permissão `finance:read`. Soma o repasse líquido total (`net_payout_total`) das reservas confirmadas
-com check-in no período, agrupado por destino, e mostra à parte quanto foi para anfitriões e para coanfitriões.
+Filtros: `from`, `to` (AAAA-MM-DD, dia do pagamento, `to` inclusivo; padrão últimos 30 dias; máximo 366 dias),
+`property_id`, `listing_id` (limita tudo a um anúncio). Permissão `finance:read`.
 
 ```json
-{ "range": { "from": "2026-11-17", "to": "2026-12-17" },
-  "data": [ { "destination_type": "unknown", "destination_label": null, "reservations": 42, "total_amount": 31240.55 } ],
-  "by_role": [ { "role": "host", "reservations": 30, "total_amount": 20110.30 },
-               { "role": "cohost", "reservations": 12, "total_amount": 2480.10 } ],
-  "reservations_without_amount": 1, "reservations_without_split": 12,
-  "by_role_estimated": [ { "role": "host", "reservations": 5, "total_amount": 3100.00 },
-                         { "role": "cohost", "reservations": 4, "total_amount": 610.40 } ],
-  "reservations_with_estimated_split": 5, "reservations_without_listing": 0,
-  "by_listing": [ { "property_id": "…", "listing": { "id": "123", "title": "Casa Principal", "is_twin": false }, "reservations": 30, "total_amount": 21240.55 },
-                  { "property_id": "…", "listing": { "id": "456", "title": "Casa Gêmea", "is_twin": true }, "reservations": 12, "total_amount": 10000.00 } ] }
+{ "range": { "from": "2026-12-01", "to": "2026-12-31" }, "basis": "payment_date",
+  "data": [ { "destination_type": "unknown", "destination_label": null, "currency": "BRL", "reservations": 3, "total_amount": 949.84, "to_confirm": 200, "unrecorded": { "reservations": 0, "net": 0 }, "host_unknown": 0, "complete": true } ],
+  "by_role": [ { "role": "host", "currency": "BRL", "total_amount": 746.28 }, { "role": "cohost", "currency": "BRL", "total_amount": 203.56 } ],
+  "scheduled": { "data": [ { "currency": "BRL", "reservations": 1, "total_amount": 400, "estimated_splits": 1 } ],
+                 "by_role": [ { "role": "host", "currency": "BRL", "total_amount": 300 }, { "role": "cohost", "currency": "BRL", "total_amount": 100 } ] },
+  "by_listing": [ { "property_id": "…", "listing": { "id": "123", "title": "Casa Principal", "is_twin": false }, "total": 449.84, "by_month": [] } ] }
 ```
 
-`by_listing` (26/12/2026): cada anúncio isolado, com o gêmeo separado do principal da mesma casa; os outros campos são
-totais, em que os gêmeos se unem e cada reserva entra uma vez. Some um ou outro, nunca os dois. `listing.id` nulo =
-reserva sem prova de anúncio. `by_listing` nulo = a separação não pôde ser lida agora; os totais continuam certos.
+`by_listing` tem os campos da tabela acima e `by_month`. O gêmeo aparece separado do principal; `data` e `by_role` são os
+totais, em que os dois se unem uma vez. Some um ou outro, nunca os dois. `estimated_splits` conta as reservas a receber
+cuja divisão ainda é estimativa. A Channex não informa o destino bancário, por isso `destination_label` é `null`.
 
-Enquanto a Channex não informar o destino bancário, `data` traz um grupo só, com `destination_label: null`.
-`by_role` soma só as reservas com divisão comprovada (`amounts_reconciled: true`); as demais entram em
-`reservations_without_split`. Divisões estimadas nunca entram em `by_role`: somam à parte em `by_role_estimated`, e a
-quantidade vem em `reservations_with_estimated_split`. Reserva sem valor gravado não entra na soma e é contada em `reservations_without_amount`.
+**Mudou em 27/12/2026:** antes este resumo somava as reservas pelo check-in. Saíram `by_role_estimated`,
+`reservations_with_estimated_split`, `reservations_without_amount`, `reservations_without_split` e `reservations_without_listing`.
 
 ### Extrato dos canais (26/12/2026)
 
 Registro à parte de tudo o que o canal pagou, cobrou, devolveu ou transferiu, **pelo dia do pagamento**. Não muda
-reservas nem `GET /payouts/summary` (que soma por check-in). Começa pelo Airbnb; o canal vem em cada linha.
+reservas. Começa pelo Airbnb; o canal vem em cada linha.
 
 #### GET /statement
 Permissão `finance:read`. Filtros: `from`, `to` (AAAA-MM-DD, dia do pagamento, `to` inclusivo; padrão últimos 12 meses;
@@ -444,14 +460,15 @@ máximo 10 anos), `channel`, `type`, `property_id`, `limit` (1–200, padrão 10
 Dados bancários e contato do hóspede nunca saem. Chave restrita a imóveis só vê linhas ligadas a eles.
 
 #### GET /statement/summary
-Permissão `finance:read`. Filtros `from`, `to` (valem pelo mês inteiro), `channel`, `listing_id`, `property_id`. Três recortes das
-mesmas linhas (não some um com o outro), todos com `total`, `to_confirm` (parte que ainda é só aviso), `lines` e `by_type`:
+Permissão `finance:read`. Filtros `from`, `to` (valem pelo mês inteiro), `channel`, `listing_id`, `property_id`. Três recortes; não
+some um com o outro:
 
-- `data`: por mês, canal, perfil e moeda; igual ao da página de Ganhos do canal.
-- `by_listing`: cada anúncio isolado. O gêmeo aparece separado do principal.
-- `reservations_without_listing`: reservas do período sem prova de anúncio. Com `listing_id`, conta só as da mesma casa,
-  que ficaram fora da resposta. Nulo = o anúncio das reservas não pôde ser lido.
+- `data`: por mês, canal, perfil e moeda; igual ao da página de Ganhos do canal. Traz `total`, `to_confirm`, `lines` e `by_type`.
+- `by_listing`: cada anúncio isolado, com o gêmeo separado do principal.
 - `by_owner`: total do proprietário, com os anúncios gêmeos unidos e cada lançamento contado uma vez.
+
+`by_listing` e `by_owner` têm os campos da tabela "Faturamento: uma fonte só" e `by_month`. A parte do proprietário é `host`; a do
+gestor, `cohost`, quando ele é o coanfitrião. Um valor de `data` pode ser menor que o do anúncio: o canal separa por perfil.
 
 `unlinked_listings` lista os anúncios sem casa, com `reason` `no_proof` ou `conflict`.
 
