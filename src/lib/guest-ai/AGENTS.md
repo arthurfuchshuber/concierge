@@ -1129,16 +1129,6 @@ Testes: `m7594-fala-da-equipe.test.ts`, `m7543-montagem-real.test.ts`; mutantes:
 - `teamStatus` (contrato v6, opcional): trecho literal da fala da equipe em que o reply se apoia. O código só confere fatos (`teamStatusCase`): um caso aberto, da equipe, que não é decisão; fala da equipe, depois da mensagem que o abriu; se ela falou de novo depois, a IA declara `laterIsOther`.
 - Com pedido formal, pergunta nova à equipe, credencial ou compromisso, a trava de antes vale por inteiro.
 
-## Pergunta esquecida pela equipe (M7.5.94, 27/12/2026)
-Código: `src/lib/forgotten-question.server.ts`, chamado por `runPostPauseSweep`. Testes: `src/lib/__tests__/forgotten-question.test.ts`; mutantes: `tools/m7594-esquecida-mutantes.mjs`.
-- A equipe falou por último e a espera acabou: uma leitura barata diz se sobrou pergunta do hóspede sem retorno, fora de ocorrência. Só o sim, com trecho que ele escreveu, dá a vez à IA.
-- Roda depois do laço das retomadas e com limite próprio (`FORGOTTEN_PER_RUN`, 2 por execução): quem espera resposta vem antes.
-- Uma leitura encerrada por espera. Falha ou dúvida: até três tentativas com recuo; depois a IA não fala.
-- Teto do titular, US$ 1 por mês: 120 leituras e 7 respostas (`FORGOTTEN_MONTHLY`). Sem conseguir ler o gasto do mês, não lê. Desliga com `GUEST_AI_FORGOTTEN_CHECK=off`.
-- Regra do titular (27/12): quem não escreveu agora só recebe a resposta de verdade, e só se ela ainda servir. A leitura vê a hora, as datas da reserva, a entrada registrada, as ocorrências abertas e os cartões pendentes. O canal só envia com `complete` (nada foi à equipe, nenhum retorno prometido); fora isso registra `nothing_to_deliver`. O pedido à equipe segue.
-- O turno leva só o id da reserva. A barreira confere a reserva no banco e deixa passar apenas as falas da equipe até `team_until`; qualquer fala mais nova barra.
-- O gasto entra na categoria `ops.host_milestone`, porque categoria nova exige mudança no banco.
-
 ## Follow-up só em consulta (M7.5.97, 27/12/2026)
 Teste: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`; mutantes em `tools/m7554b-mutantes.mjs`.
 - Regra do titular (27/12): follow-up só para quem está em consulta, para incentivar a reserva, e com o período ainda vago. Com reserva feita, a IA não escreve por conta própria para retomar contato nem para dizer que ainda espera a equipe.
@@ -1155,3 +1145,14 @@ Código: `src/lib/inquiry-followup.server.ts`, chamado pelo cron do vigia (5 min
 - Os fatos e a barreira são refeitos colados no envio e em cada reenvio.
 - Teto: a vez encerrada vale o cobrado no livro (`attempt_settled` não traz a conversa: chega-se a ele pelo `attempt_open`); a aberta vale o teto do turno (US$ 0,30).
 - O contexto recebe um fato (`ctx:consulta_parada`), não um texto. Só recusa clara e despedida encerram; "vou pensar" não cala por si (parecer do GPT).
+
+## Pergunta esquecida pela equipe (M7.5.94, 27/12/2026)
+Código: `src/lib/forgotten-question.server.ts`, chamado por `runPostPauseSweep`. Testes: `src/lib/__tests__/forgotten-question.test.ts`; mutantes: `tools/m7594-esquecida-mutantes.mjs`.
+- A equipe falou por último e a espera acabou: uma leitura barata diz se sobrou pergunta do hóspede sem retorno, fora de ocorrência. Só o sim, com trecho que ele escreveu, dá a vez à IA.
+- Roda depois do laço das retomadas e com limite próprio (`FORGOTTEN_PER_RUN`, 2 por execução): quem espera resposta vem antes.
+- Uma leitura encerrada por espera. Falha ou dúvida: até três tentativas com recuo; depois a IA não fala.
+- Teto do titular, US$ 1 por mês: 120 leituras e 7 respostas (`FORGOTTEN_MONTHLY`). Sem conseguir ler o gasto do mês, não lê. Desliga com `GUEST_AI_FORGOTTEN_CHECK=off`.
+- Regra do titular (27/12): quem não escreveu agora só recebe a resposta de verdade, e só se ela ainda servir. A leitura vê a hora, as datas da reserva, a entrada registrada, as ocorrências abertas e os cartões pendentes. O canal só envia com `complete` (nada foi à equipe, nenhum retorno prometido); fora isso registra `nothing_to_deliver`. O pedido à equipe segue.
+- A hora é a do imóvel (`propertyTimeZoneOrNull`); sem fuso comprovado não há leitura.
+- O turno leva só o id da reserva. A barreira confere a reserva no banco e deixa passar apenas as falas da equipe até `team_until`; qualquer fala mais nova barra.
+- O gasto entra na categoria `ops.host_milestone`, porque categoria nova exige mudança no banco.
