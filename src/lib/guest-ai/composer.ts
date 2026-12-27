@@ -677,7 +677,7 @@ function buildContextData(
   // externas do local. Só nomes públicos; o endereço nunca entra.
   const complex = g.property?.complex ?? null;
   if (complex) facts.push({ id: "ctx:complexo", valor: complexFactValue(complex), origem: "unidades_da_conta_no_mesmo_endereco" });
-  // M7.5.51: o que as outras unidades do endereço declaram e esta não. Cada frase passa pelo guard.
+  // M7.5.51: o que as outras unidades do endereço declaram. Cada frase passa pelo guard.
   const place = g.property?.samePlace ?? null;
   if (place) {
     const lines = place.lines.map((l) => ({ ...l, text: guarded(l.text, "same_place") }));

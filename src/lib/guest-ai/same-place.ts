@@ -1,7 +1,11 @@
 /**
  * MESMO LOCAL (M7.5.51, 26/12/2026, titular). O Studio 105 respondeu que não havia ninguém acima; os anúncios das unidades
  * vizinhas, no mesmo endereço, dizem que o andar superior tem moradores. A IA passa a receber o que as OUTRAS unidades do
- * mesmo endereço declaram e esta não declara, com a unidade de origem, e julga o que é do prédio e o que é da unidade.
+ * mesmo endereço declaram, com a unidade de origem, e julga o que é do prédio e o que é da unidade.
+ *
+ * M7.5.81 (27/12/2026): o que a outra unidade diz IGUAL a esta também vai, em lista própria. Antes era descartado como
+ * repetido, e a IA perguntou à equipe em que andar ficava a vizinha, embora as duas declarassem "térreo": sem a frase,
+ * "igual" e "não informado" ficavam idênticos para ela.
  *
  * Puro, usado pelas duas IAs. É evidência, não fusão de cadastros: nada é copiado nem gravado na outra unidade. O código só
  * decide o que nunca atravessa (segurança e autoridade); por isso as classes que passam estão declaradas, e classe nova fica
@@ -12,7 +16,7 @@ import type { LearningCategory } from "@/lib/guest-ai/learning/learning";
 
 /** Como ler o fato: o mesmo texto para a IA do hóspede e a do painel. */
 export const SAME_PLACE_READING =
-  "são frases dos anúncios, do cadastro e da equipe sobre as outras unidades do mesmo endereço, que esta não traz. Entenda cada uma: o que descreve o prédio, o terreno ou o entorno vale também aqui; o que descreve a outra unidade (equipamento, cama, vaga, posição, acesso, regra) não. A posição desta unidade é a dela, mesmo que a outra fique em outro andar. Que algo exista no local não garante acesso, disponibilidade nem uso comum. Se as frases se contradizem ou não dá para saber de que falam, não afirme";
+  "são frases dos anúncios, do cadastro e da equipe sobre as outras unidades do mesmo endereço, com quem diz cada uma: em frases, o que esta unidade não traz; em iguais_a_esta, o que ela também traz. Pergunta sobre uma dessas outras unidades se responde pelo que ela mesma diz nas duas listas, sem perguntar à equipe o que já está ali. Para esta unidade, entenda cada frase: o que descreve o prédio, o terreno ou o entorno vale também aqui; o que descreve a outra unidade (equipamento, cama, vaga, posição, acesso, regra) não. A posição desta unidade é a dela, mesmo que a outra fique em outro andar. Que algo exista no local não garante acesso, disponibilidade nem uso comum. Se as frases se contradizem ou não dá para saber de que falam, não afirme";
 
 export interface SamePlaceUnit {
   id: string;
@@ -31,6 +35,8 @@ export interface SamePlaceLine {
   field: SamePlaceField;
   /** Nomes públicos das unidades que dizem isto. */
   from: string[];
+  /** Esta unidade diz o mesmo. */
+  shared?: true;
 }
 export interface SamePlace {
   units: Array<{ id: string; name: string; block: string | null }>;
@@ -43,7 +49,7 @@ export interface SamePlace {
 }
 export type SamePlaceLoad = { status: "available"; place: SamePlace } | { status: "none" } | { status: "unavailable" };
 
-/** Teto de texto do fato; passando dele, saem primeiro as linhas de descrição (a última da ordem). */
+/** Teto de texto do fato; passando dele, saem primeiro as iguais às desta unidade e, depois, as de descrição. */
 export const SAME_PLACE_MAX_CHARS = 6000;
 const ORDER: readonly SamePlaceField[] = ["aviso", "seguranca", "estrutura", "comodidade", "equipe", "cadastro", "descricao"];
 
@@ -88,6 +94,8 @@ const plain = (s: string) => s.normalize("NFKC").normalize("NFD").replace(/\p{M}
 /** Mesma frase escrita com outro marcador, emoji ou acento é a mesma linha. */
 const lineKey = (s: string) => plain(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const linesOf = (content: string) => content.split(/\r?\n/).map((l) => l.replace(/^[\s•\-*]+/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+/** Título de seção vem todo em maiúsculas; frase que só termina em dois-pontos ("Studio térreo, a minutos do centro:") é conteúdo. */
+const isBareHeading = (line: string) => { const t = line.normalize("NFKC"); return t === t.toUpperCase(); };
 const mayCross = (line: string, field: SamePlaceField) => (field === "estrutura" || !LOOSE_NUMBER.test(line)) && !PRICE.test(line) && !PERSONAL.test(line) && SECRET_SCRUBBER.scan(line).status === "safe";
 
 function publicLines(u: SamePlaceUnit): Array<{ text: string; field: SamePlaceField }> {
@@ -100,7 +108,7 @@ function publicLines(u: SamePlaceUnit): Array<{ text: string; field: SamePlaceFi
     for (const line of linesOf(f.content)) {
       if (field === "descricao" && line.endsWith(":")) {
         reserved = isReservedHeading(line);
-        continue;
+        if (isBareHeading(line)) continue;
       }
       if (reserved || rules.has(lineKey(line)) || !lineKey(line)) continue;
       if (field === "estrutura" && !STRUCTURE_LINE.test(plain(line))) continue;
@@ -111,7 +119,7 @@ function publicLines(u: SamePlaceUnit): Array<{ text: string; field: SamePlaceFi
 }
 
 /**
- * O que as outras unidades dizem e esta não diz. `null` = nada a acrescentar. `reserved` = o turno enxerga conteúdo de
+ * O que as outras unidades dizem, marcado quando esta diz o mesmo. `null` = nada declarado. `reserved` = o turno enxerga conteúdo de
  * reserva ativa (aprendizado de equipamento e manutenção segue a mesma audiência do Documento Vivo).
  */
 export function buildSamePlace(self: SamePlaceUnit, others: readonly SamePlaceUnit[], o: { reserved: boolean; partial?: boolean }): SamePlace | null {
@@ -120,9 +128,9 @@ export function buildSamePlace(self: SamePlaceUnit, others: readonly SamePlaceUn
   const found = new Map<string, SamePlaceLine>();
   const add = (u: SamePlaceUnit, text: string, field: SamePlaceField) => {
     const key = lineKey(text);
-    if (own.has(key) || !mayCross(text, field)) return;
+    if (!mayCross(text, field)) return;
     const prior = found.get(key);
-    if (!prior) found.set(key, { text, field, from: [u.name] });
+    if (!prior) found.set(key, { text, field, from: [u.name], ...(own.has(key) ? { shared: true as const } : {}) });
     else {
       if (!prior.from.includes(u.name)) prior.from.push(u.name);
       if (ORDER.indexOf(field) < ORDER.indexOf(prior.field)) prior.field = field;
@@ -137,7 +145,7 @@ export function buildSamePlace(self: SamePlaceUnit, others: readonly SamePlaceUn
     }
   }
   if (!found.size) return null;
-  const all = [...found.values()].sort((a, b) => ORDER.indexOf(a.field) - ORDER.indexOf(b.field));
+  const all = [...found.values()].sort((a, b) => Number(!!a.shared) - Number(!!b.shared) || ORDER.indexOf(a.field) - ORDER.indexOf(b.field));
   let size = 0;
   const lines = all.filter((l) => (size += l.text.length) <= SAME_PLACE_MAX_CHARS);
   return {
@@ -152,8 +160,11 @@ export function buildSamePlace(self: SamePlaceUnit, others: readonly SamePlaceUn
 /** Valor para o modelo: sem id nem endereço. */
 export function samePlaceFactValue(p: SamePlace): Record<string, unknown> {
   const blocks = p.units.filter((u) => u.block).map((u) => ({ unidade: u.name, bloco: u.block }));
+  const said = (shared: boolean) => p.lines.filter((l) => !!l.shared === shared).map((l) => ({ texto: l.text, campo: l.field, dito_por: l.from }));
+  const same = said(true);
   return {
-    frases: p.lines.map((l) => ({ texto: l.text, campo: l.field, dito_por: l.from })),
+    frases: said(false),
+    ...(same.length ? { iguais_a_esta: same } : {}),
     ...(p.selfBlock ? { bloco_desta_unidade: p.selfBlock } : {}),
     ...(blocks.length ? { bloco_das_outras: blocks } : {}),
     ...(p.omitted ? { frases_que_nao_couberam: p.omitted } : {}),

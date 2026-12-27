@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T08:26:08.449Z";
+export const GENERATED_AT = "2026-12-27T08:45:02.815Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1476,10 +1476,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:buildSamePlace",
     "kind": "rule",
     "title": "Regra — buildSamePlace",
-    "content": "O que as outras unidades dizem e esta não diz. `null` = nada a acrescentar. `reserved` = o turno enxerga conteúdo de\nreserva ativa (aprendizado de equipamento e manutenção segue a mesma audiência do Documento Vivo).",
+    "content": "O que as outras unidades dizem, marcado quando esta diz o mesmo. `null` = nada declarado. `reserved` = o turno enxerga conteúdo de\nreserva ativa (aprendizado de equipamento e manutenção segue a mesma audiência do Documento Vivo).",
     "source_path": "src/lib/guest-ai/same-place.ts",
     "audience": [],
-    "content_hash": "339bee06a648416ed74ba1610d7c48d4"
+    "content_hash": "7af7dc7bbe1847aaf9a4029954fe2d3a"
   },
   {
     "doc_key": "rule:buildStayMemoryPrompt",
@@ -13374,10 +13374,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/same-place.ts:0",
     "kind": "rule",
     "title": "Regra em same-place.ts",
-    "content": "MESMO LOCAL (M7.5.51, 26/12/2026, titular). O Studio 105 respondeu que não havia ninguém acima; os anúncios das unidades\nvizinhas, no mesmo endereço, dizem que o andar superior tem moradores. A IA passa a receber o que as OUTRAS unidades do\nmesmo endereço declaram e esta não declara, com a unidade de origem, e julga o que é do prédio e o que é da unidade.\n\nPuro, usado pelas duas IAs. É evidência, não fusão de cadastros: nada é copiado nem gravado na outra unidade. O código só\ndecide o que nunca atravessa (segurança e autoridade); por isso as classes que passam estão declaradas, e classe nova fica\nfora: credencial, acesso, conteúdo de reserva ativa, preço, regra da casa, horário, cancelamento e dado pessoal.",
+    "content": "MESMO LOCAL (M7.5.51, 26/12/2026, titular). O Studio 105 respondeu que não havia ninguém acima; os anúncios das unidades\nvizinhas, no mesmo endereço, dizem que o andar superior tem moradores. A IA passa a receber o que as OUTRAS unidades do\nmesmo endereço declaram, com a unidade de origem, e julga o que é do prédio e o que é da unidade.\n\nM7.5.81 (27/12/2026): o que a outra unidade diz IGUAL a esta também vai, em lista própria. Antes era descartado como\nrepetido, e a IA perguntou à equipe em que andar ficava a vizinha, embora as duas declarassem \"térreo\": sem a frase,\n\"igual\" e \"não informado\" ficavam idênticos para ela.\n\nPuro, usado pelas duas IAs. É evidência, não fusão de cadastros: nada é copiado nem gravado na outra unidade. O código só\ndecide o que nunca atravessa (segurança e autoridade); por isso as classes que passam estão declaradas, e classe nova fica\nfora: credencial, acesso, conteúdo de reserva ativa, preço, regra da casa, horário, cancelamento e dado pessoal.",
     "source_path": "src/lib/guest-ai/same-place.ts",
     "audience": [],
-    "content_hash": "227e383ef9b9faa538ef22d368fc84df"
+    "content_hash": "703cf61208333bea1450deb50b6bf579"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/send-barrier.ts:2547",
