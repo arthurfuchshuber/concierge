@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T00:12:47.947Z";
+export const GENERATED_AT = "2026-12-27T00:56:04.654Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -967,6 +967,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/calendar-occupancy.ts",
     "audience": [],
     "content_hash": "12e2cc188dfadceb85c475040f14520b"
+  },
+  {
+    "doc_key": "rule:assessStayAcrossProperties",
+    "kind": "rule",
+    "title": "Regra — assessStayAcrossProperties",
+    "content": "O período como UMA estadia, em vários imóveis, com a mesma avaliação que a IA do hóspede faz. `rows` são as ocupações\njá lidas por quem chama. `null` = as regras do anúncio não foram lidas por inteiro: ninguém afirma o mínimo.",
+    "source_path": "src/lib/stay-restrictions.server.ts",
+    "audience": [],
+    "content_hash": "c67f1a5a674aba4c22db8f61388278e2"
   },
   {
     "doc_key": "rule:assistantElasticEnabled",
@@ -5248,7 +5257,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "kind": "rule",
     "title": "Regra — loadDynamicRestrictions",
     "content": "Calendário DINÂMICO por data (M7.5.5): restrições de `channex_calendar_import` dos imóveis no intervalo, lidas por\npaginação determinística até a página incompleta, mais a prova de sincronização viva de CADA imóvel. Leitura que\nfalha, ou que passa do teto sem se provar completa, marca os imóveis com `DYNAMIC_READ_FAILED`: o período nunca sai\nconfirmado (parecer do GPT, PR 442). Leitura bem-sucedida sem linhas = ausente (regra do anúncio).",
-    "source_path": "src/lib/guest-ai/data/property-calendar.server.ts",
+    "source_path": "src/lib/stay-restrictions.server.ts",
     "audience": [],
     "content_hash": "4f294d2152cca77916f7e343b6e32199"
   },
@@ -5257,7 +5266,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "kind": "rule",
     "title": "Regra — loadFormalLateCheckouts",
     "content": "Lê de uma vez as autorizações formais de late checkout (R6) dos imóveis e devolve a busca por card;\n`null` = a leitura falhou (quem chama não deve agir às cegas). Usado pela baixa automática e pelo aviso\nde \"Check-Out Atrasado\", para os dois enxergarem o MESMO corte.",
-    "source_path": "src/lib/auto-checkout.server.ts",
+    "source_path": "src/lib/formal-late-checkout.server.ts",
     "audience": [],
     "content_hash": "91a6bce5c04be3356ecf7335758a1628"
   },
@@ -8479,7 +8488,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "kind": "rule",
     "title": "Regra — resolveTarget",
     "content": "Resolve `logId`/`reservationId` pro formato que `runAdvanceArrival` espera\na partir de um `ArrivalRow`. Mesmo critério de `statusTarget` (em\n`OperationWorkspace.tsx`): `logId` só é aceito quando é um UUID real de\n`guide_access_logs` — uma reserva sem formulário do hóspede usa a chave\nsintética \"ical:<reservation_id>\" (nome histórico) no lugar de um log de\nverdade, e nesse caso é o `reservation_id` embutido que deve ser usado.",
-    "source_path": "src/lib/auto-checkout.server.ts",
+    "source_path": "src/lib/formal-late-checkout.server.ts",
     "audience": [],
     "content_hash": "6b742559b31ab598f53c3d2db2e74eb1"
   },
@@ -11256,7 +11265,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9c54ba184914d9ed95a4942cbf0b7ef5"
   },
   {
-    "doc_key": "rule:src/lib/assistant/tools.server.ts:31858",
+    "doc_key": "rule:src/lib/assistant/tools.server.ts:33007",
     "kind": "rule",
     "title": "Regra em tools.server.ts",
     "content": "PENDÊNCIA PARECIDA JÁ EXISTENTE — pedido explícito (08/09/2026):\n\"se tiver uma pendência parecida com essa que está sendo solicitada,\nvocê não tem que gravar uma nova. Você precisa perguntar para o\nusuário se ele quer gravar mesmo assim\".\n\n\"Parecida\" é comparação do TÍTULO normalizado (sem acento, sem\ncaixa, sem espaço sobrando) entre as pendências ABERTAS do imóvel:\né o que a pessoa reconhece como \"essa já existe\". Comparar por\nsemelhança semântica seria mais esperto e menos previsível — e aqui\nprevisibilidade vale mais, porque o custo do erro é duplicar\nsilenciosamente uma rotina em dezenas de imóveis.",
@@ -11265,7 +11274,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d7e8271f1483a7e715f8a2143417b9a9"
   },
   {
-    "doc_key": "rule:src/lib/assistant/tools.server.ts:36569",
+    "doc_key": "rule:src/lib/assistant/tools.server.ts:37718",
     "kind": "rule",
     "title": "Regra em tools.server.ts",
     "content": "VÁRIAS pendências, UM cartão — arquivar, reabrir ou EXCLUIR de vez.\n\nPedido explícito (09/09/2026): \"remova todas as pendências que você\ncriou agora, de todos os imóveis\" e, na sequência, \"exclua\ndefinitivamente, não quero arquivar\". A IA respondeu que não conseguia\n— e estava certa: não havia ferramenta. Mesma lição da criação em\nlote: o que limita a autonomia quase nunca é o cartão de confirmação,\né a COBERTURA. Sem ação em lote, desfazer uma criação em quinze\nimóveis eram quinze cartões; sem exclusão, \"desfazer\" deixava quinze\nlinhas mortas atrás de um filtro.\n\nA busca é por TÍTULO normalizado (sem acento, sem caixa) porque é\nassim que a pessoa se refere a elas — \"as de limpeza dos filtros\" — e\nporque foi assim que o lote as criou. Sem busca, pega todas as abertas\ndo escopo visível.",
@@ -11274,7 +11283,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "275bc9421587f07589065ec4739ecb06"
   },
   {
-    "doc_key": "rule:src/lib/assistant/tools.server.ts:56166",
+    "doc_key": "rule:src/lib/assistant/tools.server.ts:57315",
     "kind": "rule",
     "title": "Regra em tools.server.ts",
     "content": "A ÚNICA ferramenta que grava na hora, sem cartão — e por um motivo\nlógico, não por exceção: ela É o cartão. Pedir confirmação para\ndesligar a confirmação seria uma piada.\n\nPedido explícito (09/09/2026): \"se o usuário pedir 'dispense a\nconfirmação', então ela tem que acatar e manter isso memorizado para\naquele usuário específico\".\n\nO que ela NÃO faz: ampliar permissão. Com a chave ligada, cada\ngravação continua passando pela MESMA server function da tela e pelo\nMESMO RLS — quem não pode arquivar uma pendência continua não podendo,\ne a falha aparece igual. O que sai é o clique, não a checagem.\n\nEscreve em `profiles` com o cliente do PRÓPRIO usuário: o RLS\n(\"profiles update own\") garante sozinho que ninguém mude a preferência\nde outra pessoa, sem nenhuma checagem extra aqui.",
@@ -11283,7 +11292,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0f2d472a66793ca3a4c802d1f2fd9e81"
   },
   {
-    "doc_key": "rule:src/lib/assistant/tools.server.ts:58694",
+    "doc_key": "rule:src/lib/assistant/tools.server.ts:59843",
     "kind": "rule",
     "title": "Regra em tools.server.ts",
     "content": "A agenda só enxerga 7 dias. Um vídeo de limpeza quase sempre chega\ndepois — \"a limpeza de ontem\", \"a saída da semana passada\" — e sem\nesta consulta o assistente não teria como achar a estadia certa.\nLeitura pelo cliente do usuário: o RLS decide o que aparece.",
@@ -11292,7 +11301,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0164e682b20cbb38190c9aadfae87e9f"
   },
   {
-    "doc_key": "rule:src/lib/assistant/tools.server.ts:61543",
+    "doc_key": "rule:src/lib/assistant/tools.server.ts:62692",
     "kind": "rule",
     "title": "Regra em tools.server.ts",
     "content": "ANEXAR O ARQUIVO DA CONVERSA A UMA ESTADIA (21/09/2026).\n\nPedido explícito: a IA interna precisa conseguir executar qualquer\nação que não seja alteração direta em reserva sincronizada — \"se um\nusuário interno mandar um vídeo pedindo para anexar a alguma reserva\nou alguma limpeza feita, ela tem que conseguir\".\n\nComo todas as outras, esta ferramenta NÃO grava e NÃO sobe nada: ela\nconfere o imóvel contra a permissão, escolhe a categoria e monta o\ncartão. O envio do arquivo e o `createRecordSituation` acontecem na\nconfirmação, pelo mesmo caminho da tela de registros — mesmo RLS,\nmesma numeração, mesma regra de pendência por categoria.",
@@ -11400,7 +11409,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6ea53069bfc424f0c9df1634321fb752"
   },
   {
-    "doc_key": "rule:src/lib/auto-checkout.server.ts:1668",
+    "doc_key": "rule:src/lib/auto-checkout.server.ts:1005",
     "kind": "rule",
     "title": "Regra em auto-checkout.server.ts",
     "content": "Confirma automaticamente o checkout de um card de saída pendente no horário PREVISTO do card ou, sem previsão,\nno CORTE OFICIAL do imóvel. Roda por cron\n(`cron.auto-checkout`, a cada 5 minutos) — não depende de ninguém abrir o app.\n\nCORTE (vale quando não há previsão no card e é o teto das previsões do hóspede/IA):\n · no dia da saída CONFIRMADA da reserva, ao atingir o horário limite oficial de checkout do imóvel\n (`properties.checkout_time`, que chega aqui como `standardTime`), no fuso do imóvel;\n · única exceção: late checkout FORMALMENTE autorizado pela equipe no card de checkout\n (`late_checkout_time` + `late_checkout_approved_at` + `late_checkout_by`, os três preenchidos — gravados\n só pelo trigger `guard_stay_authorizations`, que confere a permissão de quem autorizou). Aí o corte é o\n horário autorizado.\nGATILHO DA PREVISÃO DE VOLTA (titular, 08/11/2026 — substitui a diretriz de 06/11 de que a previsão nunca dá\nbaixa): com um horário previsto no card de saída (`arrival_time_override`, de qualquer origem — equipe, hóspede\npelo guia ou IA pelo chat), a baixa automática acontece ao atingir ESSE horário, no dia da saída confirmada.\n · Previsão da EQUIPE (`staff`) vale como está: antecipa ou estende o corte (só a equipe estende).\n · Previsão do hóspede (`guest`) ou da IA (`guest_ai`) só ANTECIPA: nunca passa do corte (oficial ou late\n checkout formal) — pedido de hóspede nunca estende a saída.\n · Late checkout formal (R6) é o teto de qualquer previsão.\nSem previsão, vale o corte (oficial ou late checkout formal).…",
@@ -12669,7 +12678,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ffb252cd3957a4517b164107ea4fe92"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:10224",
+    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:5318",
     "kind": "rule",
     "title": "Regra em property-calendar.server.ts",
     "content": "M7.5.6: o que a pessoa pediu além de datas e grupo (quartos, comodidade), filtrado ANTES da disponibilidade,\npara o funil ser cumulativo e o teto por camada não esconder a unidade que tem o pedido.",
