@@ -1,0 +1,143 @@
+/**
+ * FATURAMENTO POR ANÚNCIO, UMA FONTE SÓ (27/12/2026, regra do titular: a mesma informação nunca vem de dois caminhos).
+ * Tudo sai da função `listing_earnings` do banco, que lê o extrato dos canais. Nenhum outro lugar soma reservas para
+ * dizer faturamento. Aqui só se agrupa e se arredonda; o que o canal ainda não pagou fica sempre à parte.
+ */
+export type EarningsRow = {
+  channel: string;
+  property_id: string;
+  listing_id: string | null;
+  listing_title: string | null;
+  is_twin: boolean;
+  /** AAAA-MM: mês do pagamento; em `scheduled`, mês do check-in. */
+  month: string;
+  /** `received` = pago; `to_confirm` = pagamento avisado, ainda fora do arquivo; `scheduled` = ainda não pago. */
+  state: "received" | "to_confirm" | "scheduled";
+  currency: string;
+  reservations: number;
+  net: number;
+  host: number;
+  cohost: number;
+  channel_fee: number;
+  cleaning_fee: number;
+  extras: number;
+  estimated_splits: number;
+};
+
+export type Earnings = {
+  reservations: number;
+  /** Bruto = líquido + comissão do canal. */
+  gross: number;
+  channel_fee: number;
+  /** O que o canal pagou: anfitrião + coanfitrião. */
+  net: number;
+  host: number;
+  cohost: number;
+  cleaning_fee: number;
+  /** Parte do líquido que não é a reserva: danos, devoluções, ajustes e taxas. */
+  extras: number;
+  /** Parte do líquido que ainda é só aviso de pagamento. */
+  to_confirm: number;
+  /** Ainda não pago pelo canal: fora de todos os valores acima. */
+  scheduled: {
+    reservations: number;
+    net: number;
+    host: number;
+    cohost: number;
+    estimated_splits: number;
+  };
+};
+
+type RpcDb = {
+  rpc: (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>;
+};
+
+/** Lê a fonte única. Erro nunca vira "sem faturamento": quem chama decide o que dizer. */
+export async function fetchListingEarnings(
+  db: unknown,
+  propertyIds: string[],
+  from: string,
+  to: string,
+): Promise<{
+  rows: EarningsRow[];
+  /** Imóveis pedidos sem permissão financeira: faltam nos valores e quem mostra tem de dizer. */
+  denied: string[];
+  error: { code?: string; message: string } | null;
+}> {
+  const none = { rows: [], denied: [] };
+  if (propertyIds.length === 0) return { ...none, error: null };
+  const { data, error } = await (db as RpcDb).rpc("listing_earnings", {
+    p_property_ids: propertyIds,
+    p_from: from,
+    p_to: to,
+  });
+  if (error) return { ...none, error };
+  const d = data as { rows?: unknown; denied?: unknown } | null;
+  if (!Array.isArray(d?.rows) || !Array.isArray(d.denied))
+    return { ...none, error: { message: "resposta inesperada" } };
+  return { rows: d.rows as EarningsRow[], denied: d.denied as string[], error: null };
+}
+
+const cents = (v: number) => Math.round(Number(v) * 100);
+
+/** Soma linhas da MESMA moeda, em centavos. */
+export function sumEarnings(rows: readonly EarningsRow[]): Earnings {
+  const paid = rows.filter((r) => r.state !== "scheduled");
+  const due = rows.filter((r) => r.state === "scheduled");
+  const sum = (list: readonly EarningsRow[], f: (r: EarningsRow) => number) =>
+    list.reduce((a, r) => a + cents(f(r)), 0) / 100;
+  const count = (list: readonly EarningsRow[], f: (r: EarningsRow) => number) =>
+    list.reduce((a, r) => a + Number(f(r)), 0);
+  return {
+    reservations: count(paid, (r) => r.reservations),
+    gross: (cents(sum(paid, (r) => r.net)) + cents(sum(paid, (r) => r.channel_fee))) / 100,
+    channel_fee: sum(paid, (r) => r.channel_fee),
+    net: sum(paid, (r) => r.net),
+    host: sum(paid, (r) => r.host),
+    cohost: sum(paid, (r) => r.cohost),
+    cleaning_fee: sum(paid, (r) => r.cleaning_fee),
+    extras: sum(paid, (r) => r.extras),
+    to_confirm: sum(
+      paid.filter((r) => r.state === "to_confirm"),
+      (r) => r.net,
+    ),
+    scheduled: {
+      reservations: count(due, (r) => r.reservations),
+      net: sum(due, (r) => r.net),
+      host: sum(due, (r) => r.host),
+      cohost: sum(due, (r) => r.cohost),
+      estimated_splits: count(due, (r) => r.estimated_splits),
+    },
+  };
+}
+
+/** Agrupa pela chave, na ordem em que aparece. */
+export function groupEarnings(
+  rows: readonly EarningsRow[],
+  key: (r: EarningsRow) => unknown,
+): EarningsRow[][] {
+  const groups = new Map<string, EarningsRow[]>();
+  for (const r of rows) {
+    const k = JSON.stringify(key(r));
+    groups.set(k, [...(groups.get(k) ?? []), r]);
+  }
+  return [...groups.values()];
+}
+
+/** Um grupo por anúncio: o gêmeo nunca se junta ao principal. */
+export const byListing = (rows: readonly EarningsRow[]) =>
+  groupEarnings(rows, (r) => [
+    r.channel,
+    r.property_id,
+    r.listing_id ?? r.listing_title,
+    r.listing_id !== null,
+    r.currency,
+  ]);
+
+export const byMonth = (rows: readonly EarningsRow[]) =>
+  groupEarnings(rows, (r) => r.month)
+    .map((g) => ({ month: g[0]!.month, ...sumEarnings(g) }))
+    .sort((a, b) => a.month.localeCompare(b.month));

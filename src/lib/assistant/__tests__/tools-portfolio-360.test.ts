@@ -1,9 +1,11 @@
+import type { EarningsRow } from "@/lib/listing-earnings";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AssistantToolContext } from "../tools.server";
 import { buildReadOnlyAssistantTools } from "../tools-readonly.server";
 import { renderAssistantContext } from "../context/builder.server";
 import {
   complexKey,
+  consolidateFinance,
   loadPanorama,
   occupiedNights,
   periodWindow,
@@ -29,8 +31,36 @@ function fakeDb(tables: Record<string, Row[]>, log: string[] = []) {
       };
       return q;
     },
+    // A função do banco (testada em faturamento-por-anuncio.db.test.ts): só os imóveis pedidos.
+    rpc: async (fn: string, args: { p_property_ids: string[] }) => ({
+      data:
+        fn === "listing_earnings"
+          ? { denied: [], rows: earnings.filter((r) => args.p_property_ids.includes(r.property_id)) }
+          : [],
+      error: null,
+    }),
   };
 }
+
+const earnings: EarningsRow[] = [
+  { property_id: "p1", listing_title: "Studio 101", net: 1000, channel_fee: 150, cleaning_fee: 100 },
+  { property_id: "p2", listing_title: "Studio 102", net: 600, channel_fee: 90, cleaning_fee: 80 },
+  { property_id: "p3", listing_title: "Casa Verde", net: 300, channel_fee: 45, cleaning_fee: 60 },
+  { property_id: "x9", listing_title: "Alheio", net: 99999, channel_fee: 1, cleaning_fee: 1 },
+].map((r) => ({
+  ...r,
+  channel: "airbnb",
+  listing_id: r.property_id,
+  is_twin: false,
+  month: "2026-12",
+  state: "received",
+  currency: "BRL",
+  reservations: 1,
+  host: r.net,
+  cohost: 0,
+  extras: 0,
+  estimated_splits: 0,
+}));
 
 const TODAY = "2026-12-03";
 beforeAll(() => {
@@ -301,12 +331,12 @@ describe("conciliar_financeiro_consolidado", () => {
       ate: "2026-12-31",
       taxaGestaoPct: 10,
     })) as any;
-    expect(out.totais.faturamentoBruto).toBe(1900);
+    expect(out.totais.faturamentoBruto).toBe(2185);
     expect(out.totais.comissaoCanal).toBe(285);
     expect(out.totais.taxaLimpeza).toBe(240);
     expect(out.totais.despesasLivroCaixa).toBe(200);
-    // 1900 − 285 − 240 − 190 − 200 + 50
-    expect(out.repasseGlobal.repasseLiquido).toBe(1035);
+    // 2185 − 285 − 240 − 190 − 200 + 50
+    expect(out.repasseGlobal.repasseLiquido).toBe(1320);
     expect(out.rankingMaiorReceita[0].imovel).toBe("Studio 101");
     expect(out.rankingMaiorCusto[0].imovel).toBe("Studio 101");
     expect(JSON.stringify(out)).not.toContain("99999");
@@ -324,7 +354,7 @@ describe("conciliar_financeiro_consolidado", () => {
       ate: "2026-12-31",
       imovel_ids: ["p3", "x9"],
     })) as any;
-    expect(parcial.totais.faturamentoBruto).toBe(300);
+    expect(parcial.totais.faturamentoBruto).toBe(345);
     expect(parcial.foraDoAlcance).toEqual(["x9"]);
   });
   it("sem taxa de gestão registra pendência e rejeita período inválido", async () => {
@@ -338,6 +368,41 @@ describe("conciliar_financeiro_consolidado", () => {
       ate: "y",
     })) as any;
     expect(bad.erro).toContain("Período inválido");
+  });
+});
+
+describe("consolidado com anúncio gêmeo", () => {
+  it("ranking por anúncio isolado; o total conta cada valor uma vez; fora da permissão vira aviso", () => {
+    const row = (property_id: string, listing_id: string, net: number, is_twin = false) => ({
+      ...earnings[0]!,
+      property_id,
+      listing_id,
+      listing_title: `Anúncio ${listing_id}`,
+      is_twin,
+      net,
+      host: net,
+      channel_fee: 0,
+    });
+    const out = consolidateFinance({
+      earnings: [row("casa", "1", 100), row("casa", "9", 50, true), row("outra", "2", 120)],
+      reservations: [],
+      ledger: [],
+      names: new Map([
+        ["casa", "Casa"],
+        ["outra", "Outra Casa"],
+      ]),
+      taxaGestaoPct: 0,
+    });
+    // Somada com o gêmeo a casa daria 150 e passaria à frente; isolada, fica atrás da outra.
+    expect(
+      out.rankingMaiorReceita.map((x) => [("anuncio" in x && x.anuncio) || x.imovel, x.receitaBruta]),
+    ).toEqual([
+      ["Outra Casa", 120],
+      ["Anúncio 1", 100],
+      ["Anúncio 9", 50],
+    ]);
+    expect(out.totais.faturamentoBruto).toBe(270);
+    expect(out.imoveisConsiderados).toBe(2);
   });
 });
 
