@@ -575,9 +575,11 @@ describe("Etapa 2.1B · D18–D19 — nova tentativa pelo laço existente (MAX_C
     expect(traces[0]!.attempts).toBe(2);
     expect(traces[0]!.retry_reason).toMatch(/^semantic_block [a-z0-9_ ,]*text_unit_unverified/);
     // a nota corretiva da 2ª tentativa: só códigos fechados, nunca o nome recusado
-    const sys2 = systemOf(seen[1]!);
-    expect(sys2).toMatch(/text_unit_unverified/);
-    expect(sys2).not.toMatch(/Studio 205|studio 205|\b205\b/);
+    // a nota vai no fim da mensagem; as instruções de sistema são as mesmas da 1ª (`correcao-no-fim.test.ts`)
+    expect(systemOf(seen[1]!)).toBe(systemOf(seen[0]!));
+    const suffix = String(seen[1]!.messages.at(-1)!.content).split("## Correção desta tentativa")[1] ?? "";
+    expect(suffix).toMatch(/text_unit_unverified/);
+    expect(suffix).not.toMatch(/Studio 205|studio 205|\b205\b/);
     expect(traces[0]!.blocked_detail ?? "").not.toMatch(/205/);
   });
 

@@ -519,6 +519,11 @@ export interface ChainInput {
    */
   stayClaims?: boolean;
   /**
+   * Chave `GUEST_AI_RETRY_AT_END` CAPTURADA UMA VEZ POR TURNO (ligada por padrão): a correção da nova tentativa vai no
+   * fim da mensagem. Desligada ou ausente ⇒ nas instruções de sistema, como antes.
+   */
+  retryAtEnd?: boolean;
+  /**
    * M7.5.48: depois da releitura, bloqueio só de condução vira aviso no rastro (`checks.conductWarnings`) e a resposta
    * segue. Ausente ou `false` ⇒ ele ainda pede a releitura.
    */
@@ -1085,6 +1090,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           ...(pendingEntries ? { pendingReplyRefs: pendingEntries.map((x) => x.ref) } : {}),
           ...(stayClaimsOn ? { stayClaims: true } : {}),
           ...(nameClaimsOn ? { nameClaims: true } : {}),
+          ...(input.retryAtEnd ? { retryAtEnd: true } : {}),
           ...(unitHandles
             ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }
             : {}),

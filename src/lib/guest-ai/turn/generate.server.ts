@@ -77,6 +77,7 @@ import { isTeamTopicHold, RELAY_ALREADY_SAID_NOTE, TEAM_RELAY_SAID_CODE, teamTop
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
+import { retryAtEndEnabled } from "@/lib/guest-ai/system-prompt";
 import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
 import type { StayPhase, ValidatedTurn } from "@/lib/guest-ai/types";
@@ -1235,6 +1236,7 @@ export async function generateGuestAiTurn(
     const credentialDecision = credentialDecisionEnabled(env);
     // M7.5.20 (parte 2): lida UMA vez por turno; só a nova tentativa depois de uma acusação de noite ocupada a usa.
     const stayClaims = stayClaimsEnabled(env);
+    const retryAtEnd = retryAtEndEnabled(env);
     // M7.5.36 2A: consultas externas do turno (todas as tentativas), gravadas no fim, fora do caminho da resposta
     const toolUses: Array<{ o: ToolCallOutcome; delivered: boolean; at: Date }> = [];
     const buildGenerator = (effort?: "low") => {
@@ -1284,6 +1286,20 @@ export async function generateGuestAiTurn(
     let guestAccess: GuestAccess | null = null;
     let hasCatalog = false;
     let generator = makeGenerator();
+    // Relógio mostrado à IA: o da primeira tentativa vale o turno inteiro. Um minuto a mais no relógio já impediria o
+    // reaproveitamento da leitura. As travas e a fase seguem o relógio real; virou o dia ⇒ vale o relógio novo.
+    let shownClock: { now: NonNullable<ConversationContext["guest"]["now"]>; bookedMinutesAgo: number | null | undefined } | null = null;
+    const withShownClock = (ctx: ConversationContext): ConversationContext => {
+      const { now: anchor, stay } = ctx.guest;
+      if (!retryAtEnd || !anchor) return ctx;
+      if (!shownClock || shownClock.now.localDate !== anchor.localDate) {
+        shownClock = { now: anchor, bookedMinutesAgo: stay?.bookedMinutesAgo };
+        return ctx;
+      }
+      const booked = shownClock.bookedMinutesAgo;
+      const keepBooked = stay && typeof stay.bookedMinutesAgo === "number" && typeof booked === "number";
+      return { ...ctx, guest: { ...ctx.guest, now: shownClock.now, ...(keepBooked ? { stay: { ...stay, bookedMinutesAgo: booked } } : {}) } };
+    };
     const chainDeps: ChainDeps = {
       loadContext: async (t, sg) => {
         const loaded = await ports.loadContext(t, sg);
@@ -1317,7 +1333,7 @@ export async function generateGuestAiTurn(
           registered = await ports.loadRegisteredValueGuard(t, ctx, sg).catch(() => null);
           if (!registered) console.warn("[guest-ai] registered_value_guard_unavailable", t.conversationId);
         }
-        return ctx;
+        return withShownClock(ctx);
       },
       loadHistory: async (t, sg) => {
         const loaded = await ports.loadHistory(t, sg);
@@ -1480,7 +1496,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       let next = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true, reviewedSuspicions: reviewed },
+        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
         fresh(),
       );
       await noteUnits(next);
@@ -1512,7 +1528,7 @@ export async function generateGuestAiTurn(
           chainRuns += 1;
           retryUsed = `${note.slice(0, 90)}|resgate`;
           next = await runTurnChain(
-            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, conductAsWarning: true, reviewedSuspicions: reviewed },
+            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
             fresh(),
           );
           await noteUnits(next);
