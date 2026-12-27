@@ -28,7 +28,7 @@ export async function noLaterRequest(db: GuestAiDb, bookingId: string, resolvedI
       .limit(READ_LIMIT);
     if (error || !Array.isArray(data) || data.length >= READ_LIMIT) return false;
     const asked = (data as Array<{ request: unknown; resolved: unknown }>).filter((r) => String(r.resolved) !== "true");
-    return asked.length === 0 || (!!resolvedId && asked[0]!.request === resolvedId);
+    return typeof resolvedId === "string" && resolvedId !== "" && asked[0]?.request === resolvedId;
   } catch {
     return false;
   }

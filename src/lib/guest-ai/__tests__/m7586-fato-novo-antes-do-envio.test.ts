@@ -206,14 +206,19 @@ describe("a fila depois do desfecho do pedido", () => {
   it("resolvido de um pedido antigo não tira da equipe o pedido mais novo; na dúvida, fica", async () => {
     const newer = raw("webhook:alteration_request", "ev2", "2026-12-27T20:58:50.000Z", { id: "al2", resolved: false, bms: BMS });
     const done = raw("webhook:alteration_request", "ev3", "2026-12-27T20:59:10.000Z", { id: "al1", resolved: true, bms: BMS });
-    const settle = async (rows: Row[], resolvedId: string) => {
+    const settle = async (rows: Row[], resolvedId: string | undefined) => {
       const t = world({ channex_raw_records: rows });
       await applyAlterationRequest(mount(t, []).db.client, { payload: { id: resolvedId, resolved: true, bms: BMS } });
       return t["property_chat_conversations"]![0]!["status"];
     };
     expect(await settle([REQUEST, newer, done], "al1")).toBe("needs_human");
     expect(await settle([REQUEST, newer, done], "al2")).toBe("ai");
+    expect(await settle([REQUEST, done], "al1")).toBe("ai");
     expect(await settle([REQUEST, done], "desconhecido")).toBe("needs_human");
+    expect(await settle([REQUEST, done], undefined)).toBe("needs_human");
+    expect(await settle([], "al1")).toBe("needs_human");
+    expect(await settle([], undefined)).toBe("needs_human");
+    expect(await settle([done], "al1")).toBe("needs_human");
   });
 
   it("pedido novo não apaga o motivo que já esperava a equipe", async () => {
