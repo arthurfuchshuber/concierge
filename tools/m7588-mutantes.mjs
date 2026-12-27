@@ -40,6 +40,7 @@ const M = [
     "        if (notSent && (notSent.error || !Array.isArray(notSent.data))) continue;\n",
     "",
   ],
+  [D, "gravação que falhou conta como explicada", ' && e.metadata?.reason !== "failed"', ""],
   [D, "o original que perdeu cala o aviso", 'e.metadata?.reason !== "duplicate"', "true"],
   [D, "retoma sem ficar com a gravação", '=== "inserted";\n        };', '!== "nunca";\n        };'],
   [

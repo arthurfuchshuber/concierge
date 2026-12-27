@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   failUpdate: false,
   failRelease: false,
   failInsert: "",
+  failSay: false,
   failNotSentRead: false,
   onInsert: null as null | ((r: Record<string, unknown>) => void),
   during: () => {},
@@ -76,7 +77,7 @@ function makeDb() {
       update: (p: Row) => ((patch = p), q),
       insert: (r: Row) => {
         const rows = (h.t[table] ??= []);
-        if (h.failInsert && r["event_type"] === h.failInsert) return (failed = true), q;
+        if ((h.failInsert && r["event_type"] === h.failInsert) || (h.failSay && r["sender_type"] === "ai")) return (failed = true), q;
         inserted = { id: `novo${rows.length}`, created_at: new Date().toISOString(), is_internal_note: false, ...r };
         conflict = rows.some((x) => x["id"] === inserted!["id"]);
         if (!conflict) rows.push(inserted);
@@ -187,7 +188,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: T0, toFake: ["Date"] });
   vi.stubEnv("CHANNEX_API_KEY", "chave-de-teste");
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ data: { id: "enviada" } }), { status: 200 }));
-  Object.assign(h, { queue: [], failRead: "", onRead: null, failUpdate: false, failRelease: false, failInsert: "", failNotSentRead: false, onInsert: null, during: () => {}, calls: 0, die: false, push: 0 });
+  Object.assign(h, { queue: [], failRead: "", onRead: null, failUpdate: false, failRelease: false, failInsert: "", failSay: false, failNotSentRead: false, onInsert: null, during: () => {}, calls: 0, die: false, push: 0 });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -509,7 +510,7 @@ describe("M7.5.88 · guia: a IA escreveu e a resposta não chegou", () => {
     expect(h.t["ai_system_events"]).toEqual([]);
   });
 
-  it.each(["team", "newer_guest_message", "already_answered", "unknown_state", "failed"])(
+  it.each(["team", "newer_guest_message", "already_answered", "unknown_state", "empty_text"])(
     "motivo registrado (%s): não retoma",
     async (reason) => {
       seed("guide", { gens: [written()] });
@@ -624,6 +625,57 @@ describe("M7.5.88 · guia: a IA escreveu e a resposta não chegou", () => {
     expect(await sweep(20)).toMatchObject({ alerted: 0, resumed: 0 });
     expect([h.push, h.queue.length, sent()]).toEqual([1, 0, 0]);
     expect(conv()["handoff_reason"]).toEqual(expect.stringContaining(reason));
+  });
+
+  describe("a gravação da resposta falha", () => {
+    /** Turno original cuja gravação falha: fica `failed`, a reserva `entrega` e, se o aviso também falhar, mais nada. */
+    const originalFails = async (landed: boolean) => {
+      seed("guide", { gens: [written()] });
+      const { completeGuideTurn } = await import("../guide-turn.server");
+      await expect(
+        completeGuideTurn(makeDb(), {
+          ai: { reply: "Texto antigo.", handoff: false, turnId: "g-escrita" },
+          prop: { id: PROP, name: "Casa", owner_id: OWNER },
+          conversationId: CONV, trigger: { id: G1, created_at: at(0) }, assigneeAtStart: null,
+          guestName: "H", guestMessage: "x", notifiedUserIds: [],
+          deliver: async () => (landed && h.t["property_chat_messages"]!.push(msg("orig", "ai", 0.6)), false),
+        }),
+      ).rejects.toThrow("guide_delivery_failed");
+      expect(events(NOT_SENT)).toMatchObject([{ metadata: { reason: "failed" } }]);
+    };
+
+    it("na primeira vez, sem aviso no turno: a equipe é avisada uma vez, sem segunda resposta", async () => {
+      await originalFails(false);
+      expect(await sweep(5)).toMatchObject({ resumed: 0, alerted: 0 });
+      expect(await sweep(11)).toMatchObject({ alerted: 1 });
+      conv()["status"] = "ai";
+      expect(await sweep(20)).toMatchObject({ alerted: 0, resumed: 0 });
+      expect([h.queue.length, h.push, sent()]).toEqual([0, 1, 0]);
+    });
+
+    it("a fala entrou apesar do erro: nem retomada nem aviso", async () => {
+      await originalFails(true);
+      for (const m of [5, 11, 20]) expect(await sweep(m)).toMatchObject({ resumed: 0, alerted: 0 });
+      expect([h.push, sent()]).toEqual([0, 1]);
+    });
+
+    it.each([
+      ["o próprio turno avisa", false],
+      ["o aviso do turno também falha", true],
+    ])("na segunda vez, %s: um aviso só", async (_n, noticeFails) => {
+      // o turno da retomada lê o imóvel junto da conversa para avisar
+      seed("guide", { gens: [written()], conv: { properties: { id: PROP, name: "Casa", owner_id: OWNER } } });
+      await sweep(5);
+      Object.assign(h, { failSay: true, failUpdate: noticeFails });
+      await deliver();
+      const before = h.push;
+      Object.assign(h, { failSay: false, failUpdate: false });
+      const later = await sweep(11);
+      expect(later).toMatchObject({ resumed: 0, alerted: noticeFails ? 1 : 0 });
+      expect(await sweep(20)).toMatchObject({ resumed: 0, alerted: 0 });
+      expect([conv()["status"], sent(), h.queue.length]).toEqual(["needs_human", 0, 0]);
+      if (!noticeFails) expect([before, h.push]).toEqual([1, 1]);
+    });
   });
 
   it("falha ao descartar a geração: nada é enviado e a equipe é avisada uma vez", async () => {

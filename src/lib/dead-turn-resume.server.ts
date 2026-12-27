@@ -281,8 +281,11 @@ export async function runDeadTurnResume(deps: SweepDeps = {}): Promise<DeadTurnR
         ]);
         if (gens.error || !Array.isArray(gens.data) || events.error || !Array.isArray(events.data)) continue;
         if (notSent && (notSent.error || !Array.isArray(notSent.data))) continue;
-        // `duplicate` é o turno original que perdeu a reserva para esta retomada: não diz nada sobre a nova vez
-        const explained = ((notSent?.data ?? []) as Array<{ metadata: { reason?: string } | null }>).some((e) => e.metadata?.reason !== "duplicate");
+        // `duplicate` (perdeu a reserva para esta retomada) e `failed` (a gravação falhou) não explicam o silêncio: são
+        // prova de que o hóspede ficou sem resposta. Se ela entrou apesar do erro, a última fala é da IA.
+        const explained = ((notSent?.data ?? []) as Array<{ metadata: { reason?: string } | null }>).some(
+          (e) => e.metadata?.reason !== "duplicate" && e.metadata?.reason !== "failed",
+        );
         const seen = new Map<string, number>(
           (events.data as Array<{ id: string; created_at: string | null }>).map((e) => [e.id, ms(e.created_at) ?? now()]),
         );
