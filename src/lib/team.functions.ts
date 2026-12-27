@@ -456,30 +456,10 @@ export const runRemoveTeamMember = createServerOnlyFn(async (data: ReturnType<ty
       .maybeSingle();
     if (error) throw new Error(error.message);
     // REGRA: toda alteração de acesso é avisada por e-mail ao destinatário.
-    try {
-      const memberId = removed?.member_user_id as string | undefined;
-      if (memberId) {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const [{ data: u }, { data: prof }] = await Promise.all([
-          supabaseAdmin.auth.admin.getUserById(memberId),
-          supabaseAdmin.from("profiles").select("full_name, trade_name").eq("id", ownerId).maybeSingle(),
-        ]);
-        const email = u?.user?.email;
-        if (email) {
-          const { sendAppEmail } = await import("@/lib/email/send-app-email.server");
-          await sendAppEmail({
-            templateName: "access-notice",
-            recipientEmail: email,
-            idempotencyKey: `access-removed-${data.memberId}-${Date.now()}`,
-            templateData: {
-              kind: "removed",
-              accountName: ((prof?.trade_name as string) || (prof?.full_name as string)) ?? null,
-            },
-          });
-        }
-      }
-    } catch (e) {
-      console.error("[access-notice] falha no envio", e instanceof Error ? e.message : e);
+    const memberId = removed?.member_user_id as string | undefined;
+    if (memberId) {
+      const { sendAccessRemovedNotice } = await import("@/lib/access-notice.server");
+      await sendAccessRemovedNotice({ accountId: ownerId, memberUserId: memberId, key: data.memberId });
     }
     return { ok: true };
   });

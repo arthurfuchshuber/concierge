@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T13:10:35.331Z";
+export const GENERATED_AT = "2026-12-27T13:23:53.952Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1606,6 +1606,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/stakeholders/CancellationReviewDialog.tsx",
     "audience": [],
     "content_hash": "d3c327edec42c496f04c190f3ac1114c"
+  },
+  {
+    "doc_key": "rule:cancelProviderWithAccess",
+    "kind": "rule",
+    "title": "Regra — cancelProviderWithAccess",
+    "content": "Cancela a ficha do prestador e retira da conta o login dele, como uma coisa só. Mantém o acesso do titular, de co-titular e de\nquem segue na conta por outra ficha (prestador ou proprietário). Lança erro, em português, quando o cancelamento não valeu.",
+    "source_path": "src/lib/provider-cancellation.server.ts",
+    "audience": [],
+    "content_hash": "57f7ec864a1a8a6560b03bff2867d04f"
   },
   {
     "doc_key": "rule:CANDIDATES",
