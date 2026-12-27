@@ -13,5 +13,7 @@ async function handle(request: Request): Promise<Response> {
 }
 
 export const Route = createFileRoute("/api/public/cron/retomada-pausa")({
-  server: { handlers: { GET: ({ request }) => handle(request), POST: ({ request }) => handle(request) } },
+  server: {
+    handlers: { GET: ({ request }) => handle(request), POST: ({ request }) => handle(request) },
+  },
 });
