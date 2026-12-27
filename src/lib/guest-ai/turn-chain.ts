@@ -1510,6 +1510,16 @@ export const PRIMARY_LISTING_ENTRY = "f:link_do_anuncio";
 /** M7.5.28: linha do Dossiê com o número do apartamento do próprio imóvel (`Apto N · vagas`). */
 export const PRIMARY_APARTMENT_ENTRY = "f:apartamento_e_vaga";
 
+/**
+ * M7.5.85: o que foi de fato dito na conversa. Fala do hóspede e da equipe; da IA e do sistema, só o que chegou a ele
+ * (canal confirmou, ou chat do guia, onde aparecer já é entregar). Mensagem que falhou nunca é fonte.
+ */
+export function saidInConversation(h: Pick<HistoryEntry, "speaker" | "delivery" | "channel">): boolean {
+  if (h.speaker === "guest") return true;
+  if (h.delivery === "failed" || h.speaker === "unknown") return false;
+  return h.speaker === "team" || h.delivery !== "recorded" || h.channel === "guide_chat";
+}
+
 function chainUnitRegistryInput(
   turn: Pick<ValidatedTurn, "tenantId" | "propertyId">,
   ctx: ConversationContext,
@@ -1548,10 +1558,8 @@ function chainUnitRegistryInput(
   }
   const historyTexts: string[] = [];
   if (history.status === "available") {
-    for (const h of history.entries)
-      if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
-    for (const h of history.sentAfter ?? [])
-      if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
+    for (const h of [...history.entries, ...(history.sentAfter ?? [])])
+      if (typeof h.text === "string" && h.text && saidInConversation(h)) historyTexts.push(h.text);
   }
   // Turno ATUAL do hóspede (mensagens dele no fim do histórico já carregado, até a atual): só para a exceção do link
   // próprio ler a pergunta que a resposta responde. Sem consulta nova; histórico indisponível ⇒ contexto desconhecido.
