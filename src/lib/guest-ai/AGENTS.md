@@ -836,6 +836,16 @@ Testes: `__tests__/m7539-entrada-qualquer-assunto.test.ts`.
 - O motivo do não avanço é gravado no fim, por ela. Gravar antes ocuparia a chave mensagem + ação e impediria a baixa.
 - Se o modelo reconhece melhor a entrada nessa segunda leitura é algo que só se mede em produção.
 
+## Entrada reconhecida com a estadia anterior aberta (M7.5.72, 26/12/2026)
+Testes: `src/lib/__tests__/m7572-entrada-em-espera.test.ts`; mutantes em `tools/m7572-mutantes.mjs`.
+- O painel recusa a entrada enquanto a saída ou a limpeza da estadia anterior estiver aberta (`PreviousStayOpenError`). Antes, a entrada reconhecida se perdia. Agora o card continua pendente, em espera, e a baixa sai quando a limpeza termina ou é marcada como "não será realizada". Só `applyOpsAction` com `holdEntry` (executor da IA do hóspede) cria essa espera.
+- A espera mora na nota do card (`host-milestone/standby-note.ts`), com a hora do reconhecimento no fuso do imóvel; essa hora vira o horário do check-in. Reconhecimento, baixa e desistência ficam em `ai_system_events` (`guest_ai.entry_hold`, `_released`, `_undone`).
+- Na auditoria das ações, a recusa que virou espera sai como `entry_waiting_previous_stay`; `panel_refused` fica para as outras.
+- Toda escrita é condicional ao card pendente e à nota lida. Na liberação valem de novo reserva, imóvel, datas e card; se não valem, a espera da IA sai sem check-in.
+- A espera do anfitrião é intocável: a IA não a troca, não a desfaz e não lê a entrada enquanto ela existe.
+- Com a espera da IA, a conversa segue sendo lida. Só `reader_abstain_access_unresolved` a desfaz; prazo, erro e falta de sinal nunca.
+- Limite conhecido: hóspede que desiste sem cancelar a reserva pode ser baixado ao fim da limpeza.
+
 ## M8 · versão da IA em cada turno (26/12/2026)
 - O rastro da geração (`blocked_detail`) começa por `versao:<código>, geracao:<build>` (`turn/version-mark.ts`). O código resume o texto real do roteiro (todos os canais e fases), o contrato (formato e ferramentas), o modelo e o estado das chaves que mudam comportamento. A geração do sistema fica fora do código: publicação sem mudança na IA mantém a versão.
 - O significado do código fica em `ai_system_events` (`guest_ai.version`), gravado por `src/lib/guest-ai-version.server.ts` uma vez por código e geração, sem leitura extra e em melhor esforço. Só estados de chave ("on", "off", "definida"...), nunca o valor.

@@ -4488,15 +4488,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7debd17936f90d854ee645fc0d381bcc"
   },
   {
-    "doc_key": "rule:HOST_CHECKIN_STANDBY_NOTE",
-    "kind": "rule",
-    "title": "Regra — HOST_CHECKIN_STANDBY_NOTE",
-    "content": "Check-in em ESPERA (14/11/2026): o anfitrião confirmou o check-in, mas o imóvel ainda tem limpeza (ou saída)\nda estadia anterior em aberto. A esteira é sequencial, então o card NÃO é concluído: fica pendente com a nota\n`HOST_CHECKIN_STANDBY_NOTE`. Quando a limpeza do imóvel termina, `releaseStandbyCheckins` conclui sozinho\npela mesma rotina do painel (`runAdvanceArrival`). Nunca lança.",
-    "source_path": "src/lib/host-milestone/standby.server.ts",
-    "audience": [],
-    "content_hash": "2a32479c98801443db7fb3a89f64556e"
-  },
-  {
     "doc_key": "rule:HOST_UNREAD_EVENT",
     "kind": "rule",
     "title": "Regra — HOST_UNREAD_EVENT",
@@ -11823,7 +11814,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c5d7c67ab36429e4ef7882a69012e930"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:107419",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:108241",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "Completa o identificador que faltou (pedido explícito, 08/09/2026: o\ncard marcado como \"não compareceu\" continuava espelhado na Fila de\nLimpeza).\n\nO card de chegada e o de saída da MESMA estadia nem sempre carregam o\nmesmo identificador — o casamento formulário↔reserva é mais exigente\ndo lado da chegada (ver `findLogsForReservation`). Gravando só o que o\ncard clicado tinha, o outro lado ficava sem chave em comum e escapava\ndo filtro. Aqui procuramos o par pela estadia e gravamos os DOIS, de\nmodo que qualquer consumidor — não só o quadro — reconheça o\nnão comparecimento por qualquer um dos lados.",
@@ -11832,7 +11823,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "47be47ef7e7c20587e5825edf22d4743"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:82095",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:83126",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "CORREÇÃO (16/09/2026): a trava não tinha recorte de data. Uma estadia\nantiga que ficou sem conclusão na esteira (ninguém arrastou o card até\n\"Concluído\") travava PARA SEMPRE todo check-in futuro do imóvel, sem\nforma de limpar pela tela. A regra só vale enquanto a estadia anterior\nainda está em curso: se a saída dela já passou, o imóvel está livre.",
@@ -11841,7 +11832,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f0dc32f8e039acbdce5c3d639d01aec7"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:85374",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:86437",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "\"Não Compareceu\" NÃO libera o imóvel (pedido explícito, 15/09/2026).\nA estadia continua ocupando o imóvel até que a reserva seja de fato\ncancelada no sistema — só então a próxima chegada é liberada. Como\nmarkNoShow grava concluded_at, essas linhas não aparecem na consulta\nacima; por isso olhamos para elas separadamente.\n\nCORREÇÃO (15/09/2026): a trava não tinha recorte de data. Um \"Não\nCompareceu\" do mês passado, cuja reserva importada por iCal continua\n\"confirmed\" para sempre, travava TODA chegada futura daquele imóvel,\nsem nenhuma forma de limpar. A regra só faz sentido enquanto a estadia\ndo no-show ainda está em curso: se a data de saída dela já passou, o\nimóvel está livre, independentemente do status da reserva.",
@@ -13605,7 +13596,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13743",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13915",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -14269,6 +14260,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/host-milestone/reading.ts",
     "audience": [],
     "content_hash": "fdd5fa8f25873a7d9936aa234b01228c"
+  },
+  {
+    "doc_key": "rule:src/lib/host-milestone/standby.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em standby.server.ts",
+    "content": "Check-in em ESPERA (14/11/2026; M7.5.72, 26/12/2026): a entrada foi confirmada pelo anfitrião ou reconhecida pela IA\ndo hóspede, mas o imóvel ainda tem limpeza (ou saída) da estadia anterior em aberto. A esteira é sequencial, então o\ncard NÃO é concluído: fica pendente com a nota de espera (`standby-note.ts`). Quando a limpeza do imóvel termina,\n`releaseStandbyCheckins` conclui sozinho pela mesma rotina do painel (`runAdvanceArrival`). Nunca lança.",
+    "source_path": "src/lib/host-milestone/standby.server.ts",
+    "audience": [],
+    "content_hash": "b2f2ace781d160a23e2f58f9cb32f2ad"
   },
   {
     "doc_key": "rule:src/lib/host-milestone/unread.server.ts:0",
