@@ -10,6 +10,7 @@
  *    mensagem NÃO é respondida (evita responder com dados do imóvel errado).
  *  - Pausa humana / handoff respeitados (mesma regra do WhatsApp/Guia).
  */
+import { channexFetch } from "@/lib/channex-call-log.server";
 import { staffAgreementEnabled } from "@/lib/staff-agreement";
 
 /** Base da API Channex conforme o ambiente (staging só quando CHANNEX_ENV=staging). */
@@ -24,7 +25,7 @@ function apiKey(): string {
 }
 
 async function channex<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${channexBase()}${path}`, {
+  const res = await channexFetch(`${channexBase()}${path}`, {
     ...init,
     headers: { "user-api-key": apiKey(), Accept: "application/json", "Content-Type": "application/json" },
   });
@@ -408,7 +409,7 @@ export async function sendChannexThreadMessage(threadId: string, text: string, s
   const { kindOfStatus } = await import("@/lib/provider-http.server");
   const sentAt = Date.now();
   try {
-    const res = await fetch(`${channexBase()}/message_threads/${threadId}/messages`, {
+    const res = await channexFetch(`${channexBase()}/message_threads/${threadId}/messages`, {
       method: "POST",
       headers: { "user-api-key": apiKey(), Accept: "application/json", "Content-Type": "application/json" },
       body: JSON.stringify({ message: { message: text } }),
@@ -439,8 +440,20 @@ class RefusedByPlatform extends Error {}
 export async function sendChannexAttachment(threadId: string, file: { base64: string; name: string; mime: string }): Promise<string | null> {
   const { providerJson, ProviderError } = await import("@/lib/provider-http.server");
   const headers = { "user-api-key": apiKey() };
-  const call = (method: "GET" | "POST", path: string, body?: unknown) =>
-    providerJson("Airbnb", `${channexBase()}${path}`, { method, headers, body }, body ? 60_000 : 20_000);
+  const call = async (method: "GET" | "POST", path: string, body?: unknown) => {
+    const run = () => providerJson("Airbnb", `${channexBase()}${path}`, { method, headers, body }, body ? 60_000 : 20_000);
+    if (method === "GET") return run();
+    const { recordChannexWrite } = await import("@/lib/channex-call-log.server");
+    try {
+      const out = await run();
+      await recordChannexWrite({ method, path, body, status: 200 });
+      return out;
+    } catch (e) {
+      const status = e instanceof ProviderError ? e.status : null;
+      await recordChannexWrite({ method, path, body, status, error: e instanceof Error ? e.message : String(e) });
+      throw e;
+    }
+  };
   let bookingId: string | null = null;
   let attachmentId: string | null = null;
   try {

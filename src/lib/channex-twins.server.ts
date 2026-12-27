@@ -4,6 +4,7 @@
  * travados juntos pelo ConciergeIA a partir de `channex_twin_links`.
  */
 import { LockNotAcquiredError, withAirbnbLock } from "@/lib/airbnb-lock.server";
+import { channexFetch } from "@/lib/channex-call-log.server";
 import { getChannelCached, refreshChannel } from "@/lib/channex-channel-cache.server";
 const B = "https://app.channex.io/api/v1";
 
@@ -14,7 +15,7 @@ function headers() {
 }
 
 async function cx<T = any>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${B}${path}`, { ...init, headers: headers() });
+  const res = await channexFetch(`${B}${path}`, { ...init, headers: headers() });
   const text = await res.text();
   if (!res.ok) throw new Error(`Channex ${res.status}: ${text.slice(0, 200)}`);
   // Corpo não-JSON (página de erro HTML da Cloudflare/Channex) não lança SyntaxError solto (Fase 27).

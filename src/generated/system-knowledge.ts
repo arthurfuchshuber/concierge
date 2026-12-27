@@ -7521,6 +7521,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1703644ed9d6de8b36b6deb3e44a8a49"
   },
   {
+    "doc_key": "rule:pushOrRestore",
+    "kind": "rule",
+    "title": "Regra — pushOrRestore",
+    "content": "Envia o que mudou e, se o Airbnb recusar, devolve o sistema ao valor do Airbnb. Nunca lança: erro no meio do envio\nvolta como falha, para quem editou ser avisado (antes, só ia para o console e a tela dizia \"salvo\").",
+    "source_path": "src/lib/listing-writeback.server.ts",
+    "audience": [],
+    "content_hash": "f896e5858c59eaef077b6b8e4a641f6b"
+  },
+  {
     "doc_key": "rule:pushToProvider",
     "kind": "rule",
     "title": "Regra — pushToProvider",
@@ -11634,6 +11643,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "df196a2e474d9ac5b56bbd2fb57c15ac"
   },
   {
+    "doc_key": "rule:src/lib/channex-messages-app.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em channex-messages-app.server.ts",
+    "content": "Ciclo de vida do app \"Channex Messages & Reviews\" por propriedade Channex.\nA chave da IA no painel é a única fonte: ligada = app instalado/ativo\n(Channex passa a entregar mensagens), desligada = app desativado na Channex.\nGêmeos têm propriedade Channex própria, então recebem o mesmo tratamento.",
+    "source_path": "src/lib/channex-messages-app.server.ts",
+    "audience": [],
+    "content_hash": "a2e470fa794eb1f44316ee90aea5addc"
+  },
+  {
     "doc_key": "rule:src/lib/channex-messages.server.ts:0",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
@@ -11643,7 +11661,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a87168c9bfb7e2830fcdd367537e0ee9"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:21601",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:22179",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "IA: remetente estrito (sem fallback silencioso de conta). Ausente = fluxo humano inalterado.\n `{ unresolved }`: a política não resolveu a conta ⇒ nada é enviado, falha registrada e equipe avisada.",
@@ -11652,7 +11670,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "015ac335c5a65d46974274f74f998d2e"
   },
   {
-    "doc_key": "rule:src/lib/channex-messages.server.ts:38865",
+    "doc_key": "rule:src/lib/channex-messages.server.ts:39443",
     "kind": "rule",
     "title": "Regra em channex-messages.server.ts",
     "content": "TURNO EM REQUISIÇÃO PRÓPRIA (17/11/2026, decisão do titular: mais tempo, raciocínio sem limite). O webhook é\nencerrado pela plataforma em ~30 s; o turno passa a rodar em `/api/public/ia/turno`, disparado pelo banco\n(`dispatch_guest_ai_turn`, pg_net com espera de 150 s), com os prazos de `LONG_TURN`. Se o disparo falhar, roda\naqui mesmo com os prazos curtos de antes (nunca perder a resposta). `GUEST_AI_TURN_DISPATCH=off` desliga.",
@@ -16591,6 +16609,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant/property-owners.ts",
     "audience": [],
     "content_hash": "ab582916a8ea2c0326253a16b6c9087b"
+  },
+  {
+    "doc_key": "rule:Write",
+    "kind": "rule",
+    "title": "Regra — Write",
+    "content": "REGISTRO DE TODA GRAVAÇÃO NA PLATAFORMA (27/12/2026, A10). `channexRequest` já registrava calendário e regras; vínculo,\npublicação, conta, chaves e mensagens saíam por clientes próprios, sem rastro. Mesma tabela (`channex_api_logs`), uma\nlinha por gravação; leituras ficam fora. O texto ao hóspede, arquivos e as configurações da conta (que trazem acessos)\nnunca são guardados, e da resposta só fica o erro. Falha do registro nunca atrapalha a gravação.",
+    "source_path": "src/lib/channex-call-log.server.ts",
+    "audience": [],
+    "content_hash": "3136731ff92bae81dd76d8cbb068ea09"
   },
   {
     "doc_key": "rule:writeAuditLog",

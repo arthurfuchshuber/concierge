@@ -4,6 +4,8 @@
  * (Channex passa a entregar mensagens), desligada = app desativado na Channex.
  * Gêmeos têm propriedade Channex própria, então recebem o mesmo tratamento.
  */
+import { channexFetch } from "@/lib/channex-call-log.server";
+
 const BASE = "https://app.channex.io/api/v1";
 const APP_CODE = "channex_messages";
 
@@ -23,7 +25,7 @@ async function listInstalled(): Promise<Installation[]> {
 }
 
 async function setActive(id: string, active: boolean) {
-  const res = await fetch(`${BASE}/applications/installed/${id}`, {
+  const res = await channexFetch(`${BASE}/applications/installed/${id}`, {
     method: "PUT",
     headers: headers(),
     body: JSON.stringify({ application_installation: { is_active: active } }),
@@ -32,7 +34,7 @@ async function setActive(id: string, active: boolean) {
 }
 
 async function install(propertyId: string) {
-  const res = await fetch(`${BASE}/applications/install`, {
+  const res = await channexFetch(`${BASE}/applications/install`, {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ application_installation: { property_id: propertyId, application_code: APP_CODE } }),
