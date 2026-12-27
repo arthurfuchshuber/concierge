@@ -13,10 +13,10 @@ import {
  * membro com a permissão de editar imóveis (`library_edit`) na conta dona. Rotinas REAIS, políticas REAIS das migrations,
  * Postgres efêmero, dados sintéticos.
  *
- * DOSSIE_SQL=<arquivo> aplica por cima o ajuste da regra das linhas próprias, para provar que as rotinas funcionam
- * igual ANTES e DEPOIS dele, e que a gravação direta passa a seguir a mesma permissão.
+ * A migration 20261227001500 (aplicada pelo titular em 27/12/2026) entra por cima das políticas anteriores, como em
+ * produção: a gravação direta nas linhas próprias segue a mesma permissão das rotinas.
  */
-const SQL_FILE = process.env.DOSSIE_SQL;
+const MIGRATION = "supabase/migrations/20261227001500_dossie_gravacao_com_permissao.sql";
 const h = vi.hoisted(() => ({
   audit: vi.fn(async (..._a: unknown[]) => true),
   envio: vi.fn(async (..._a: unknown[]) => ({ ok: true, errors: [] as string[] })),
@@ -289,7 +289,7 @@ beforeAll(() => {
   applyPropertyPolicies();
   applyProductionAccessFunctions();
   psql(`INSERT INTO public.service_providers (member_user_id) VALUES ('${QUEM.prestador}');`);
-  if (SQL_FILE) psql(readFileSync(SQL_FILE, "utf8"));
+  psql(readFileSync(MIGRATION, "utf8"));
 }, 120_000);
 afterAll(() => stopDb());
 beforeEach(() => {
@@ -442,7 +442,7 @@ describe("quem alterou", () => {
   });
 });
 
-describe.runIf(SQL_FILE)("gravação direta nas linhas próprias, depois do ajuste do banco", () => {
+describe("gravação direta nas linhas próprias", () => {
   const direto = (q: Quem, sql: string) => as({ kind: "user", uid: QUEM[q] }, sql);
   const ins = `INSERT INTO public.property_playbook_entries (property_id, field_key, value) VALUES (${lit(P1)}, 'custom:direta', 'x')`;
   const upd = `WITH x AS (UPDATE public.property_playbook_entries SET value='y' WHERE field_key='custom:linha' RETURNING 1) SELECT count(*) FROM x`;
