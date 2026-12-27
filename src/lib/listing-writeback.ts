@@ -546,6 +546,34 @@ export function buildWriteback(args: { channelId: string; mappingId: string; lis
   return { requests, errors };
 }
 
+/** O pedido mexe no bloco de regras do anúncio (horários, política, reserva instantânea, controles, mensagem)? */
+export function changesBooking(patch: ListingPatch): boolean {
+  const keys = ["checkin_time", "checkin_time_max", "checkout_time", "instant_booking", "instant_booking_category", "cancellation_category", "guest_controls", "welcome_message"] as const;
+  return keys.some((k) => patch[k] !== undefined) || (patch.dynamic ?? []).some((d) => d.block === "booking" || d.block === "guest");
+}
+
+/** Mesmo valor nas duas formas que o Airbnb usa: "15", 15 e "15:00"; texto com espaços; preparação como `{ days }`. */
+const comparable = (v: unknown): unknown => {
+  if (typeof v === "string") return /^\d+(:00)?$/.test(v.trim()) ? Number.parseInt(v, 10) : v.trim();
+  const o = plain(v);
+  return o && Object.keys(o).length === 1 && "days" in o ? o["days"] : v;
+};
+
+/**
+ * Chaves que o pedido MUDOU e que o Airbnb não mostra depois do envio (pura). O que só foi reenviado igual não conta,
+ * e dentro de política e controles de hóspedes cada chave é conferida sozinha (a releitura não traz todas as da cópia).
+ */
+export function unconfirmedKeys(before: Any | null | undefined, sent: Any, after: Any | null | undefined): string[] {
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(sent)) {
+    const prev = before?.[k];
+    const now = after?.[k];
+    if (plain(v) && !("days" in v)) out.push(...unconfirmedKeys(plain(prev), v, plain(now)).map((x) => `${k}.${x}`));
+    else if (!sameValue(comparable(v), comparable(prev)) && !sameValue(comparable(v), comparable(now))) out.push(k);
+  }
+  return out;
+}
+
 /** Campos do imóvel que são enviados ao Airbnb quando alguém os altera no sistema. */
 export function diffBidirectional(before: Any | null | undefined, after: Any): ListingPatch {
   const patch: ListingPatch = {};

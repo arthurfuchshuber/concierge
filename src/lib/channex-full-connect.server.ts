@@ -141,13 +141,8 @@ async function createUnit(d: any, r: any): Promise<string> {
     method: "POST",
     body: JSON.stringify({ rate_plan: { title, property_id: prop.data.id, room_type_id: rt.data.id, currency: "BRL", sell_mode: "per_room", rate_mode: "manual", options: [{ occupancy: 2, is_primary: true, rate: 0 }] } }),
   });
-  const ch = (await cx<{ data: any }>(`/channels/${r.channex_channel_id}`)).data?.attributes ?? {};
-  const props: string[] = ch.properties ?? [];
-  if (!props.includes(prop.data.id)) {
-    await cx(`/channels/${r.channex_channel_id}`, { method: "PUT", body: JSON.stringify({ channel: { properties: [...props, prop.data.id] } }) });
-    await refreshChannel(String(r.channex_channel_id)).catch(() => null);
-  }
-  const { grantPriceLabsAccess } = await import("@/lib/channex-twins.server");
+  const { addUnitToChannel, grantPriceLabsAccess } = await import("@/lib/channex-twins.server");
+  if (await addUnitToChannel(String(r.channex_channel_id), prop.data.id)) await refreshChannel(String(r.channex_channel_id)).catch(() => null);
   await grantPriceLabsAccess(prop.data.id).catch((e) => console.error("[full-connect] pricing key", e));
   // Unidade nova nasce com o app Messages: sem ele as mensagens do Airbnb nunca chegam (o cron também autocura).
   const { syncMessagesApp } = await import("@/lib/channex-messages-app.server");
@@ -386,14 +381,21 @@ export async function ensureAccountPricingKey(ownerId: string): Promise<string |
   if (!units.length) return null;
   const { data: row } = await d.from("channex_pricing_keys").select("channex_key_id, api_key").eq("owner_id", ownerId).maybeSingle();
   if (row) {
-    const cur = await cx<{ data: any }>(`/api_keys/${row.channex_key_id}`).catch(() => null);
-    const a = cur?.data?.attributes;
+    const readKey = async () => (await cx<{ data: any }>(`/api_keys/${row.channex_key_id}`).catch(() => null))?.data?.attributes;
+    const missing = (a: any) => units.some((u) => !(a?.property_policy?.properties ?? []).includes(u));
+    const a = await readKey();
     if (a && !a.is_withdrawn) {
-      const have: string[] = a.property_policy?.properties ?? [];
-      if (units.some((u) => !have.includes(u))) {
-        await cx(`/api_keys/${row.channex_key_id}`, {
-          method: "PUT",
-          body: JSON.stringify({ api_key: { property_policy: { mode: "selected", properties: [...new Set([...have, ...units])] } } }),
+      if (missing(a)) {
+        const { PRICING_KEYS_LOCK } = await import("@/lib/channex-twins.server");
+        const { withAirbnbLock } = await import("@/lib/airbnb-lock.server");
+        // Lida de novo dentro da trava: outra unidade pode ter entrado na lista enquanto esperava.
+        await withAirbnbLock(PRICING_KEYS_LOCK, 20_000, async () => {
+          const now = await readKey();
+          if (!now || !missing(now)) return;
+          await cx(`/api_keys/${row.channex_key_id}`, {
+            method: "PUT",
+            body: JSON.stringify({ api_key: { property_policy: { mode: "selected", properties: [...new Set([...(now.property_policy?.properties ?? []), ...units])] } } }),
+          });
         });
       }
       return row.api_key;
