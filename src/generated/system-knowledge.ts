@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T00:34:13.878Z";
+export const GENERATED_AT = "2026-12-27T01:05:39.735Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5197,6 +5197,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/arrival-date-base.ts",
     "audience": [],
     "content_hash": "5b5da7c3d8941186dcff2c60748af76e"
+  },
+  {
+    "doc_key": "rule:livePlansWithPrimary",
+    "kind": "rule",
+    "title": "Regra — livePlansWithPrimary",
+    "content": "Anúncios ligados à conta AGORA (nunca da cópia de até 10 min). Os dois gêmeos vivem na mesma conta: sem o principal\nnela, a conta está errada ou velha, e nada pode ser criado nem alterado.",
+    "source_path": "src/lib/channex-twins.server.ts",
+    "audience": [],
+    "content_hash": "a7f95edbf5d509276a3f7454be6384ec"
   },
   {
     "doc_key": "rule:LlmRole",
