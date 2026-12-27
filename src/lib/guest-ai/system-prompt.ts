@@ -30,13 +30,13 @@ import { isConductBlock, isSuspicionBlock } from "./validation/commitment-text";
 import { AI_CORE_PRINCIPLES, PROBLEM_NEEDS_TEAM } from "@/lib/ai-principles";
 import { CREDENTIAL_MARKER } from "@/lib/guest-ai/orchestrator/contracts";
 import { OFFICIAL_LANGUAGE_RULE } from "@/lib/guest-ai/turn/channel-voice";
-import { PROBLEM_STILL_OPEN_NOTE, RELAY_ALREADY_SAID_NOTE } from "@/lib/guest-ai/policy/team-topic";
+import { PROBLEM_STILL_OPEN_NOTE, RELAY_ALREADY_SAID_NOTE, SUBJECT_CLOSED_NOTE } from "@/lib/guest-ai/policy/team-topic";
 import { DECISION_FORMAT_SPEC, DECISION_FORMAT_SPEC_V7, DECISION_FORMAT_SPEC_V8 } from "@/lib/guest-ai/orchestrator/decision";
 import type { GuestSurface, StayPhase } from "@/lib/guest-ai/types";
 import { SAME_PLACE_READING } from "./same-place";
 import { GUEST_PERSONA, renderPersona, type PersonaSpec } from "./persona";
 
-export const SYSTEM_PROMPT_VERSION = "system.2026-12-27.4";
+export const SYSTEM_PROMPT_VERSION = "system.2026-12-27.5";
 /** Etapa 2.1B · Fase 2: versão do roteiro com o contrato v7 (só com a chave ligada); a v6 acima não muda. */
 export const SYSTEM_PROMPT_V7_VERSION = "system.2026-12-07.v7.1";
 
@@ -388,6 +388,14 @@ const UNIT_REFS_V7 = `## Acomodações citadas na resposta
  * decide de novo se a mensagem pede resposta. Os demais bloqueios pedem resposta completa e coerente.
  */
 function retrySection(retry: string): string {
+  // M7.5.92: o caso saiu do contexto entre uma tentativa e outra. A IA recebe o fato e decide; nenhuma frase é sugerida.
+  const closed = new RegExp(`\\b${SUBJECT_CLOSED_NOTE}:([a-z]+)[ ,]*`).exec(retry);
+  if (closed) {
+    const rest = retry.replace(closed[0], "").trim();
+    const how = closed[1] === "ia" ? "a leitura da conversa mostrou que o problema acabou" : "a equipe deu o problema por resolvido";
+    const fact = `## O que mudou durante este atendimento\nA ocorrência que estava com a equipe foi encerrada agora: ${how}. Nenhuma pessoa da equipe está com esse assunto, e ele não precisa mais ser levado a ela. A conversa é sua: releia a mensagem atual e conclua o que ela pede, inclusive se não pede resposta. Se ela traz outra necessidade, ou mostra que o problema continua, trate como qualquer outra.`;
+    return rest && rest !== "ultima_tentativa" ? `${fact}\n\n${retrySection(rest)}` : fact;
+  }
   // M7.5.70: o aviso de retorno já chegou ao hóspede. Só a IA sabe se a mensagem é do mesmo problema.
   if (retry.includes(RELAY_ALREADY_SAID_NOTE)) {
     return `## Correção desta tentativa\nA tentativa anterior não pôde ser usada (${retry}). Você já levou um problema à equipe, e o hóspede já recebeu o aviso de que ela dá retorno. Releia a conversa e conclua o que a mensagem atual traz. É o mesmo problema, sem nada que mude o que a equipe já sabe: nada ficou devendo, então caseRelation related, shouldReply false, strategy silence e reply vazio, com intents como a mensagem é. É o mesmo problema, com um fato novo que ajuda quem vai resolver: caseRelation related, strategy handoff, reply vazio e, em handoff.question, o fato novo. É outro problema, uma pergunta ou algo que espera resposta: responda a isso com um reply completo, sem repetir o aviso, e use caseRelation new quando for outro problema.`;

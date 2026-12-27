@@ -1099,3 +1099,11 @@ Testes: `__tests__/m7524-assunto-com-equipe.test.ts`, `../__tests__/m7554-decisa
 - O motivo do chamado SOMA (`handoff-alert.ts`): a semelhança decide só o aviso, nunca apaga texto; nem o tempo nem o tamanho tiram item. O toque e a desistência tiram só o item do cartão (`settleDecisionItem`), e a conversa volta à IA quando não sobra nada.
 - Encaminhamento sem texto sobre o que só espera o toque avisa a equipe e não tira a conversa da IA; se a pessoa perguntou algo e ficou sem texto, relatou problema ou há urgência alta, uma pessoa é chamada.
 - LIMITE: se a IA junta dois assuntos num cartão e não preenche `rest`, o código não tem como separar; a pergunta inteira fica visível no cartão.
+
+## Assunto encerrado no meio do turno (M7.5.92, 27/12/2026 — `system.2026-12-27.5`)
+Testes: `__tests__/m7592-assunto-encerrado.test.ts` e a montagem real.
+- Caso real: o hóspede avisou que o problema acabou; o leitor de ocorrências encerrou o chamado em paralelo, e a resposta, presa ao retrato antigo, foi barrada, virou encaminhamento calado e devolveu a conversa a "Humano". Vale para qualquer problema.
+- A cadeia relê no banco, depois da geração, só as ocorrências que estavam com a equipe no contexto (`loadClosedIncidents`). A encerrada sai da trava (`withoutClosedCases`); outra ocorrência, pergunta com botões e conversa assumida seguem como eram.
+- Antes de um encaminhamento calado (`heldByTeamTopic`), relê de novo. Com nada mais da equipe em aberto, a IA lê a conversa outra vez, uma vez por turno, com o fato e quem encerrou (`SUBJECT_CLOSED_NOTE`), sem frase sugerida. Sem resposta aproveitável, vale o encaminhamento.
+- A prova é a ocorrência ter sido lida aberta NESTE turno e constar encerrada agora. `resolved_at` não serve: o leitor grava a hora em que a leitura dele começou, que pode ser anterior ao contexto. Reaberta volta a travar. Falha ou demora (1,5 s) ⇒ como antes.
+- LIMITE: a baixa que chega depois da última conferência não é vista por este turno; `releaseQueue` cuida da fila.

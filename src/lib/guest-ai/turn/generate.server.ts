@@ -75,8 +75,9 @@ import { commitmentKindsOf } from "@/lib/guest-ai/orchestrator/contracts";
 import { accessUnnamed, hasCredentialMarker } from "@/lib/guest-ai/credential-delivery";
 import type { GuestContext } from "@/lib/guest-ai/types";
 import { recordEntryAccessEvent, type EntryAccessEventInput, type EntryAccessNotice } from "@/lib/guest-ai/entry-access-events.server";
+import { closedIncidents } from "@/lib/guest-ai-incidents/store.server";
 import type { NeedsPerson } from "@/lib/guest-ai-incidents/contracts";
-import { isTeamTopicHold, PROBLEM_STILL_OPEN_NOTE, RELAY_ALREADY_SAID_NOTE, TEAM_RELAY_SAID_CODE, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
+import { isTeamTopicHold, SUBJECT_CLOSED_NOTE, teamOwnedCases, teamOwnedIncidentIds, PROBLEM_STILL_OPEN_NOTE, RELAY_ALREADY_SAID_NOTE, TEAM_RELAY_SAID_CODE, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
@@ -152,7 +153,7 @@ export type TurnPorts = Required<
     | "loadSenderIdentitySource"
   >
 > &
-  Pick<ChainDeps, "loadGuestProfile" | "loadCityEvents" | "loadLivingDocument" | "loadPendingReply"> & {
+  Pick<ChainDeps, "loadGuestProfile" | "loadCityEvents" | "loadLivingDocument" | "loadPendingReply" | "loadClosedIncidents"> & {
     /** M7.5.61: conferência por valor cadastrado. `null` ou ausente ⇒ só o filtro por estrutura. */
     loadRegisteredValueGuard?: (turn: ValidatedTurn, ctx: ConversationContext, signal: AbortSignal) => Promise<RegisteredValueGuard | null>;
     /** M7.5.86: retrato dos fatos da reserva, para saber se mudaram enquanto a IA escrevia. */
@@ -452,6 +453,7 @@ function productionPorts(
     loadCityEvents: (t, s) => fetchCityEvents(t, { db, signal: s }),
     loadLivingDocument: (t, s) => fetchLivingDocument(t, { db, signal: s }),
     loadPendingReply: (t) => loadPendingReply(db, t.conversationId),
+    loadClosedIncidents: (_t, ids, s) => closedIncidents(abortableDb(db, s), ids),
     loadReservationMark: (t, s) => loadReservationMark(abortableDb(db, s), t.reservationId),
     loadRegisteredValueGuard: (t, ctx, s) =>
       fetchRegisteredValueGuard(
@@ -625,6 +627,18 @@ export function escalatableRefusal(o: ChainOutcome): boolean {
   if (retryReason(o) === null || o.kind !== "refused") return false;
   if (o.audit.structuralBlocks.some((b) => b === "team_topic_reply" || b === "team_topic_confirm")) return false; // assunto da equipe: idem
   return !o.audit.semanticBlocks.some((b) => GUEST_NEVER_ESCALATE_BLOCKS.has(b as string));
+}
+
+/**
+ * M7.5.92: o turno ia terminar sem texto só porque o assunto estava com a equipe? Outro assunto, urgência alta e
+ * emergência seguem para uma pessoa.
+ */
+export function heldByTeamTopic(o: ChainOutcome): boolean {
+  if (o.kind !== "human_action" && o.kind !== "refused") return false;
+  const s = o.situation;
+  if (!s || s.emergency || s.humanAction.urgency === "high") return false;
+  if (o.kind === "refused") return isTeamTopicHold(s.teamTopic, [...o.audit.structuralBlocks, ...o.audit.semanticBlocks]);
+  return o.decision.caseRelation !== "new" && o.decision.caseRelation !== "independent";
 }
 
 /** Projeção do desfecho da cadeia para a linha do banco (só o texto final da sugestão é texto livre). */
@@ -1310,6 +1324,9 @@ export async function generateGuestAiTurn(
     };
     let credentialCatalogOk = false;
     let teamContextUnavailable = false;
+    // M7.5.92: ocorrências vistas com a equipe em qualquer leitura deste turno, e tudo o que a última leitura mostrou com ela
+    const seenWithTeam = new Set<string>();
+    let withTeamNow: string[] = [];
     let guestAccess: GuestAccess | null = null;
     let hasCatalog = false;
     let generator = makeGenerator();
@@ -1318,6 +1335,8 @@ export async function generateGuestAiTurn(
       loadContext: async (t, sg) => {
         const loaded = await ports.loadContext(t, sg);
         const ctx = returned.length ? { ...loaded, guest: { ...loaded.guest, credentialsReturned: returned } } : loaded;
+        for (const incident of teamOwnedIncidentIds(ctx.guest.openCases)) seenWithTeam.add(incident);
+        withTeamNow = teamOwnedCases(ctx.guest.openCases).map((c) => c.id);
         reservationLinked = !!ctx.guest.stay;
         credentialCatalogOk = ctx.guest.credentialCatalog?.status === "ok";
         guestAccess = ctx.guest.access ?? null;
@@ -1366,6 +1385,7 @@ export async function generateGuestAiTurn(
       loadCityEvents: ports.loadCityEvents,
       loadLivingDocument: ports.loadLivingDocument,
       loadPendingReply: ports.loadPendingReply,
+      loadClosedIncidents: ports.loadClosedIncidents,
       generate: async (prompt, sg) => {
         // C.2: rota inicial pelo router (tabela do AJ-01 + orçamento do AJ-03); só uma vez, antes da 1ª chamada
         if ((routerOn || elastic) && !routedInitial && generator.telemetry().calls === 0) {
@@ -1533,6 +1553,38 @@ export async function generateGuestAiTurn(
     };
     reservationSeen = await firstMark;
     await refreshIfReservationChanged();
+    // ASSUNTO ENCERRADO NO MEIO DO TURNO (M7.5.92): a ocorrência que calou a IA pode ter sido encerrada enquanto ela escrevia.
+    // Com nada mais da equipe em aberto, a IA lê a conversa de novo com esse fato, uma vez por turno e dentro do prazo. Sem
+    // resposta aproveitável (ou sem conseguir ler), vale o encaminhamento de antes.
+    let closedNote: string | null = null;
+    type Held = { outcome: ChainOutcome; generator: typeof generator };
+    let held: Held | null = null;
+    const closedMeanwhile = async (): Promise<string | null> => {
+      if (closedNote || !seenWithTeam.size || !ports.loadClosedIncidents || !heldByTeamTopic(outcome)) return null;
+      const closed = await ports.loadClosedIncidents(turn, [...seenWithTeam], controller.signal).catch(() => null);
+      if (!closed?.size || withTeamNow.some((c) => !closed.has(c))) return null;
+      return `${SUBJECT_CLOSED_NOTE}:${[...closed.values()].includes("equipe") ? "equipe" : "ia"}`;
+    };
+    const rereadIfClosed = async () => {
+      if (closedNote || generator.telemetry().status === "blocked" || remainingMs() <= retryMinMs) return;
+      closedNote = await closedMeanwhile();
+      if (!closedNote) return;
+      held = { outcome, generator };
+      spentInTurnUsd += generator.telemetry().costUsd;
+      if (elastic?.active) turnModel = elastic.active;
+      generator = makeGenerator();
+      chainRuns += 1;
+      retryUsed = closedNote;
+      outcome = await runTurnChain(
+        { turn, traceId: claimed!.suggestionId, batch: null, retryNote: closedNote, unitRefsV7, credentialDecision, retryAtEnd },
+        fresh(),
+      );
+      await noteUnits(outcome);
+      noteCollisions(outcome);
+      noteStages(outcome, chainRuns);
+      noteDone(outcome);
+    };
+    if (outcome.kind === "human_action") await rereadIfClosed(); // a recusa já ganha nova tentativa no laço abaixo
     // A IA CONDUZ ATÉ O FIM (27/11/2026, diretiva do titular: "a IA nunca chama um humano, exceto quando precisa
     // da atuação de um humano"): um bloqueio corrigível não vira encaminhamento silencioso na primeira recusa. Até
     // `MAX_CORRECTIVE_RETRIES` novas tentativas, cada uma com os códigos de TODAS as recusas anteriores; a última
@@ -1544,12 +1596,15 @@ export async function generateGuestAiTurn(
     const reserveTelemetry = conductReserve ? generator.telemetry() : null;
     let reserveNote: string | null = null;
     const askedToName = conductReserve !== null && carriesCredential(conductReserve) && (retryReason(outcome) ?? "").includes("text_credential_unnamed");
-    const seen: string[] = [];
+    const seen: string[] = closedNote ? [closedNote] : [];
     const reviewed: Suspicion[] = outcome.kind === "refused" ? [...(outcome.suspicions ?? [])] : [];
     for (let i = 0; i < MAX_CORRECTIVE_RETRIES; i++) {
       const reason = retryReason(outcome);
       if (!reason || generator.telemetry().status === "blocked" || remainingMs() <= retryMinMs) break;
-      if (!seen.includes(reason)) seen.push(reason);
+      const closedNow = await closedMeanwhile();
+      if (closedNow) seen.splice(0, seen.length, (closedNote = closedNow));
+      // a recusa pela trava que caiu não volta à IA: mandaria calar sobre o que já acabou
+      else if (!seen.includes(reason) && !(closedNote && heldByTeamTopic(outcome))) seen.push(reason);
       if (outcome.audit.decision?.problemHandoff && !seen.includes(PROBLEM_STILL_OPEN_NOTE) && deps.problemReading?.() === "not_yet") seen.push(PROBLEM_STILL_OPEN_NOTE);
       const note = correctiveRetryNote(seen, i === MAX_CORRECTIVE_RETRIES - 1);
       spentInTurnUsd += generator.telemetry().costUsd;
@@ -1643,6 +1698,13 @@ export async function generateGuestAiTurn(
         reserveNote = null;
         if (outcome.kind === "refused" && outcome.conductReserve) outcome = outcome.conductReserve;
       }
+    }
+    // Antes de efetivar o encaminhamento calado, a última conferência: a baixa pode ter chegado durante as novas tentativas.
+    await rereadIfClosed();
+    const before = held as Held | null; // atribuído dentro de `rereadIfClosed`, que o TypeScript não acompanha
+    if (before && (outcome.kind === "technical_error" ? generator.telemetry().blockCode !== "superseded" : outcome.kind === "refused")) {
+      spentInTurnUsd += generator.telemetry().costUsd - before.generator.telemetry().costUsd;
+      ({ outcome, generator } = before);
     }
     const lastTelemetry = generator.telemetry();
     // a linha do turno descreve a chamada que escreveu a resposta entregue
@@ -1765,6 +1827,7 @@ export async function generateGuestAiTurn(
       ...(doneNote ? [`consumado_recusado:t${(doneNote as DoneNote).at}=${(doneNote as DoneNote).kinds}>${(doneNote as DoneNote).next ?? "sem_nova_tentativa"}`] : []),
       ...(reserveNote ? [reserveNote] : []),
       ...(factNote ? [factNote] : []),
+      ...(closedNote ? [closedNote] : []),
       ...cutNotes,
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
     ];
