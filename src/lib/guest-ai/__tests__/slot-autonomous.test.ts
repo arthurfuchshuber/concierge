@@ -61,18 +61,20 @@ describe("slot autônomo · posse humana", () => {
 describe("slot autônomo · projeção da cadeia para o canal", () => {
   it("M7.5.22: o sinal de nota só sai em resposta simples, nunca com encaminhamento nem quando ausente", async () => {
     const g = (r: Record<string, unknown>) => deps({ generate: vi.fn(async () => stored("available", { text: "Bem-vindos!", ...r })) });
-    expect(await requestGuestAiReply(REQ, g({ bookingNote: true }))).toEqual({ reply: "Bem-vindos!", handoff: false, bookingNote: true });
-    expect(await requestGuestAiReply(REQ, g({ bookingNote: false }))).toEqual({ reply: "Bem-vindos!", handoff: false });
+    expect(await requestGuestAiReply(REQ, g({ bookingNote: true }))).toEqual({ reply: "Bem-vindos!", handoff: false, bookingNote: true, turnId: "s1" });
+    expect(await requestGuestAiReply(REQ, g({ bookingNote: false }))).toEqual({ reply: "Bem-vindos!", handoff: false, turnId: "s1" });
     const forwarded = await requestGuestAiReply(REQ, g({ bookingNote: true, handoffNeeded: true }));
     expect(forwarded?.handoff).toBe(true);
     expect(forwarded).not.toHaveProperty("bookingNote");
   });
   it("resposta aprovada: texto, sem encaminhar", async () => {
-    expect(await requestGuestAiReply(REQ, deps())).toEqual({ reply: "O check-in começa às 15h.", handoff: false });
+    expect(await requestGuestAiReply(REQ, deps())).toEqual({ reply: "O check-in começa às 15h.", handoff: false, turnId: "s1" });
+    // só o guia reserva a gravação da resposta (M7.5.88)
+    expect(await requestGuestAiReply({ ...REQ, surface: "airbnb" }, deps())).toEqual({ reply: "O check-in começa às 15h.", handoff: false });
   });
   it("resposta que pede a equipe: texto + encaminhamento com motivo e urgência", async () => {
     const d = deps({ generate: vi.fn(async () => stored("available", { text: "Já chamei a equipe.", handoffNeeded: true, handoffUrgency: "high", internalQuestion: "Vazamento no banheiro" })) });
-    expect(await requestGuestAiReply(REQ, d)).toEqual({ reply: "Já chamei a equipe.", handoff: true, handoffReason: "Vazamento no banheiro", handoffUrgency: "high" });
+    expect(await requestGuestAiReply(REQ, d)).toEqual({ reply: "Já chamei a equipe.", handoff: true, handoffReason: "Vazamento no banheiro", handoffUrgency: "high", turnId: "s1" });
   });
   it("silêncio legítimo: nada a dizer e sem encaminhar", async () => {
     const d = deps({ generate: vi.fn(async () => stored("no_suggestion", {})) });

@@ -420,7 +420,9 @@ export const Route = createFileRoute("/api/public/guide-chat")({
         }
 
 
-        if (!body.stream) return runGuideChat(body, () => {});
+        // M7.5.88: a pessoa pode fechar o guia enquanto a IA escreve; o turno segue sob o `waitUntil` do Worker.
+        const { keepAlive } = await import("@/lib/background.server");
+        if (!body.stream) return keepAlive(runGuideChat(body, () => {}));
 
         // ── Modo streaming (SSE): mesmo protocolo do widget do guia (etapas,
         // resposta em pedaços e evento final "done").
@@ -438,9 +440,10 @@ export const Route = createFileRoute("/api/public/guide-chat")({
             };
             send({ type: "stage", step: "start", label: "Recebi sua mensagem" });
             try {
-              const res = await runGuideChat(
-                body,
-                (stage) => send({ type: "stage", step: stage.step, label: stage.label }),
+              const res = await keepAlive(
+                runGuideChat(body, (stage) =>
+                  send({ type: "stage", step: stage.step, label: stage.label }),
+                ),
               );
               const payload = (await res.json().catch(() => ({}))) as {
                 reply?: string;
