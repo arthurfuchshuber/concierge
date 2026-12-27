@@ -123,10 +123,10 @@ describe("OURO 8 · prazo de geração", () => {
 
 describe("OURO 9 · decisões do titular de 01/12/2026 (GOVERNANCE.md, Pilares 2.4, 3.3, 3.5, 4.1, 4.2)", () => {
   const p = buildSystemPrompt("airbnb");
-  it("4.1: entrada antecipada e saída tardia seguem 100% autônomas (sem 1 clique)", () => {
-    expect(p).toMatch(/você trata sozinha os pedidos de horário/);
-    expect(p).toMatch(/Entrada antecipada: vale o horário oficial/);
-    expect(p).toMatch(/Saída tardia: não é possível estender, nem com cobrança/);
+  it("4.1: entrada antecipada vai à equipe; saída tardia é recusada, salvo problema na estadia sem hóspede entrando (titular, 26/12/2026)", () => {
+    expect(p).toMatch(/abrir exceção a eles é decisão da equipe, em qualquer situação do imóvel/);
+    expect(p).toMatch(/Saída tardia: a resposta é não, nem com cobrança/);
+    expect(p).toMatch(/duas coisas juntas: a pessoa passou por um problema de verdade nesta estadia.*nenhum hóspede entra no dia da saída/);
   });
   it("4.2: madrugada antes do check-in pede diária de véspera, checada no calendário, sem ETA e perguntando na dúvida", () => {
     expect(p).toMatch(/exige reservar também a diária de véspera/);

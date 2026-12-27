@@ -3,6 +3,8 @@ import { z } from "zod";
 
 const Input = z.object({
   propertyId: z.string().uuid(),
+  /** Só a equipe em pré-visualização manda; o hóspede é reconhecido pelo comprovante do navegador. */
+  previewToken: z.string().max(300).optional().nullable(),
   /* A DATA NÃO PODE DERRUBAR A PREVISÃO (11/09/2026).
    *
    * Era `.regex(/^\d{4}-\d{2}-\d{2}$/)`, e uma data fora desse formato fazia o
@@ -65,11 +67,13 @@ export const getLiveWeather = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: prop } = await supabaseAdmin
       .from("properties")
-      .select("lat, lng, city, country")
+      .select("slug, lat, lng, city, country")
       .eq("id", data.propertyId)
       .eq("published", true)
       .maybeSingle();
     if (!prop) return null;
+    const { canUseGuide } = await import("@/lib/guide-identification.server");
+    if (!(await canUseGuide(supabaseAdmin, data.propertyId, prop.slug, data.previewToken))) return null;
 
     let lat: number | null = prop.lat != null ? Number(prop.lat) : null;
     let lng: number | null = prop.lng != null ? Number(prop.lng) : null;

@@ -72,6 +72,17 @@ export const PRICE_SOURCES: readonly PriceSource[] = Object.freeze([
         },
       },
       {
+        modelId: "google/gemini-helium",
+        upstreamModelId: "gemini-helium",
+        modality: GOOGLE_STANDARD_MODALITY,
+        tier: "Standard",
+        rows: {
+          input: "Input price",
+          output: "Output price (including thinking tokens)",
+          cache_read: "Context caching price",
+        },
+      },
+      {
         modelId: "google/gemini-embedding-2",
         upstreamModelId: "gemini-embedding-2",
         modality: GOOGLE_STANDARD_MODALITY,
@@ -183,6 +194,9 @@ const RE_PLAIN = new RegExp(`^${USD}$`);
 const RE_THROUGH = new RegExp(`^${USD} through ${DATE}\\.$`);
 const RE_STARTING = new RegExp(`^${USD} starting ${DATE}\\.$`);
 
+/** Aviso fixo dos modelos Gemini 4 na célula de cache: não traz preço nem vigência. Só a frase exata é ignorada. */
+const GOOGLE_IMPLICIT_CACHE_NOTE = "Implicit caching only (explicit caching is not supported).";
+
 type Statement = Omit<ObservedRate, "rateCategory">;
 
 /** Lê as frases de preço de uma célula do Google. Frase de armazenamento de cache é outra grandeza e fica de fora. */
@@ -192,7 +206,7 @@ function googleStatements(cell: string): Statement[] | string {
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean)) {
-    if (line.includes("(storage price)")) continue;
+    if (line.includes("(storage price)") || line === GOOGLE_IMPLICIT_CACHE_NOTE) continue;
     let m = RE_PLAIN.exec(line);
     if (m) {
       const price = normalizeDecimal(m[1]!);

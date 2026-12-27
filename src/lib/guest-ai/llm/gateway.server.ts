@@ -32,6 +32,7 @@ import {
   type LlmResult,
   type LlmErrorCode,
   type LlmTelemetry,
+  type ModelFallback,
   type LlmToolCall,
   type LlmToolChoice,
   type LlmToolSpec,
@@ -50,6 +51,7 @@ import { failure, isTransient, type ClassifiedError } from "./errors";
 import { estimateTokensFromChars, guestFallbackModel, modelSpec, type ModelSpec } from "./models";
 import { createLovableGatewayProvider } from "./providers/lovable-gateway.server";
 import type { LlmProvider, ProviderOutcome, ProviderRequest, RawUsage } from "./providers/types";
+import { breakerKey, familyFallbackModel, MODEL_REFUSED } from "@/lib/ai-core/catalog";
 import { verdictFor, type BreakerPermit, type CircuitBreaker } from "@/lib/ai-core/router/breaker";
 import { buildLogEvent, defaultLlmLogger, type LlmLogger } from "./telemetry";
 
@@ -395,6 +397,7 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
   /** Custo técnico acumulado das tentativas desta chamada (o mesmo que vai ao livro). */
   let costUsd = 0;
 
+  let fallback: ModelFallback | null = null;
   const telemetryBase = (provider: string, model: string, attempts: number, usage: LlmUsage, _spec: ModelSpec | null, requestId: string | null): LlmTelemetry => ({
     provider,
     model,
@@ -405,6 +408,7 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
     costUsd: Math.round(costUsd * 1e8) / 1e8,
     providerRequestId: requestId,
     traceId,
+    ...(fallback ? { fallback } : {}),
   });
 
   const emit = (result: LlmResult, extra: { timeoutMs: number; effort: ReasoningEffort; format: "text" | "json"; messageCount: number; inputChars: number; outputChars: number }) => {
@@ -486,10 +490,11 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
           break;
         }
         if (deps.breaker) {
-          permit = deps.breaker.acquire(cur.spec.vendor);
+          permit = deps.breaker.acquire(breakerKey(cur.spec));
           if (!permit) {
             lastError = failure("provider_unavailable", 503);
-            if (cur === v && vFallback && deps.breaker.canUse(vFallback.spec.vendor)) {
+            if (cur === v && vFallback && deps.breaker.canUse(breakerKey(vFallback.spec))) {
+              fallback = { from: cur.spec.id, to: vFallback.spec.id, code: "breaker_open", httpStatus: null };
               cur = vFallback;
               continue;
             }
@@ -615,9 +620,18 @@ export async function generateGuestLlm(request: LlmRequest, deps: GatewayDeps = 
           });
         lastError = outcome.error;
         const remaining = v.timeoutMs - (now() - started);
-        const canSwitch = cur === v && vFallback !== null && (isTransient(outcome.error.code) || FALLBACK_ON.has(outcome.error.code));
+        const canSwitch =
+          cur === v &&
+          vFallback !== null &&
+          (isTransient(outcome.error.code) ||
+            FALLBACK_ON.has(outcome.error.code) ||
+            // o provedor recusou o próprio modelo (não a conversa): o mesmo pedido segue no irmão da mesma família
+            (familyFallbackModel(v.spec.id) === fallbackId && MODEL_REFUSED.has(outcome.error.code)));
         if ((!isTransient(outcome.error.code) && !canSwitch) || attempts >= v.maxAttempts || remaining < MIN_RETRY_BUDGET_MS) break;
-        if (canSwitch) cur = vFallback;
+        if (canSwitch) {
+          fallback = { from: cur.spec.id, to: vFallback.spec.id, code: outcome.error.code, httpStatus: outcome.error.httpStatus };
+          cur = vFallback;
+        }
         try {
           await deadline.sleep(RETRY_BACKOFF_MS, schedule);
         } catch {

@@ -19,6 +19,8 @@ import type { AgentTool } from "@/lib/llm/gateway.server";
 import { scorePropertyMatch } from "@/lib/fuzzy-match";
 import type { AssistantAction, PendingAction } from "@/lib/assistant-types";
 import { buildReadOnlyAssistantTools } from "./tools-readonly.server";
+import { cleanTextFields, fetchTextCleaner } from "@/lib/guest-ai/data/credentials.server";
+import { withoutMaskedText } from "./masked-text";
 import { withPiiRedaction } from "./pii-redaction";
 import {
   fromDbError,
@@ -45,9 +47,12 @@ import { buildImageAssistantTools } from "./tools-image.server";
 import { buildLookupAssistantTools } from "./tools-lookup.server";
 import { buildWebPriceTools } from "./tools-web-price.server";
 import { defaultShowInCleaning, type TaskCategory, type TaskPriority } from "@/lib/tasks-types";
+import { loadFormalLateCheckouts } from "@/lib/formal-late-checkout.server";
 import { propertyInScope } from "./scope";
 import { canMarkNoShow, noShowDenied } from "./capabilities.server";
 import { LEAD_TIME_HOURS } from "@/lib/listing-writeback";
+import { liveStateApplies, situationFacts } from "@/lib/property-live-state";
+import { loadPropertyLiveStates } from "@/lib/property-live-state.server";
 import { leadTimeLabel } from "@/lib/playbook-listing-fields";
 
 type AnyClient = { from: (t: string) => any };
@@ -138,11 +143,14 @@ function realLogId(logId: string | null | undefined): string | null {
  *      honesta é "a partir das 11h". Daí a origem viajar junto do valor, para
  *      o agente escolher a palavra certa em vez de adivinhar.
  */
-type HoraPrevista = { hora: string | null; origem: "informado" | "padrao" | "desconhecido" };
+type HoraPrevista = { hora: string | null; origem: "informado" | "padrao" | "desconhecido"; por?: string };
+
+const INFORMADO_POR: Record<string, string> = { staff: "equipe", guest: "hospede", guest_ai: "ia_do_hospede" };
 
 function horaPrevista(
   r: {
     arrivalTimeOverride: string | null;
+    arrivalTimeSource?: string | null;
     guestArrivalTime: string | null;
     standardTime: string | null;
   },
@@ -150,9 +158,25 @@ function horaPrevista(
 ): HoraPrevista {
   const informado =
     kind === "checkin" ? (r.arrivalTimeOverride ?? r.guestArrivalTime) : r.arrivalTimeOverride;
-  if (informado) return { hora: informado, origem: "informado" };
+  // hora dita pelo hóspede é previsão, não autorização: quem lê precisa saber de quem veio
+  const por = r.arrivalTimeOverride ? INFORMADO_POR[r.arrivalTimeSource ?? ""] : "hospede";
+  if (informado) return { hora: informado, origem: "informado", ...(por ? { por } : {}) };
   if (r.standardTime) return { hora: r.standardTime, origem: "padrao" };
   return { hora: null, origem: "desconhecido" };
+}
+
+/** M7.5.54: o mesmo estado do imóvel que a IA do hóspede lê, só para chegadas próximas e ainda sem entrada. */
+async function liveStatesOf(
+  db: AnyClient,
+  rows: ReadonlyArray<{ reservationId: string | null; propertyId: string; date: string; guestCheckout: string | null; status: string }>,
+) {
+  // o quadro de chegadas trabalha no horário de Brasília; o estado acompanha a mesma referência
+  const timezone = "America/Sao_Paulo";
+  const today = todayISO(timezone);
+  const items = rows
+    .filter((r) => r.status !== "done" && liveStateApplies({ today, entryDay: r.date, exitDay: r.guestCheckout }))
+    .flatMap((r) => (r.reservationId ? [{ reservationId: r.reservationId, propertyId: r.propertyId, entryDay: r.date, timezone }] : []));
+  return loadPropertyLiveStates(db, items, new Date().toISOString());
 }
 
 export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
@@ -347,7 +371,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     {
       name: "agenda",
       description:
-        "Chegadas (check-in) ou saídas/limpezas (check-out) do período. Use para perguntas como 'quantas limpezas tenho amanhã' ou 'quem chega hoje'. Cada item traz `horario` e `horarioOrigem`: 'informado' quando alguém de fato definiu aquele horário, 'padrao' quando é apenas o horário padrão do imóvel e ninguém informou nada.",
+        "Chegadas (check-in) ou saídas/limpezas (check-out) do período. Use para perguntas como 'quantas limpezas tenho amanhã' ou 'quem chega hoje'. Cada item traz `horario` e `horarioOrigem`: 'informado' quando alguém de fato definiu aquele horário, 'padrao' quando é apenas o horário padrão do imóvel e ninguém informou nada. Nas chegadas de hoje e de amanhã ainda sem entrada, `situacao` traz o que o sistema registra agora sobre o imóvel (preparo, reparos pendentes), cada fato com `limiteDoRegistro`: o que ele não prova. `horarioInformadoPor` = quem disse; previsão do hóspede não é autorização. `saidaTardiaAutorizadaAte` = saída tardia aprovada pela equipe; `nao_lido` = não deu para ler.",
       parameters: schema(
         {
           tipo: { type: "string", enum: ["chegadas", "saidas"] },
@@ -364,9 +388,15 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           range,
           propIds: ctx.propertyIds,
         });
+        const shown = rows.slice(0, 40);
+        const live = kind === "checkin" ? await liveStatesOf(db, shown) : new Map<string, never>();
+        const late = kind === "checkout" ? await loadFormalLateCheckouts(db as never, [...new Set(shown.map((r) => r.propertyId))]) : null;
         return {
           total: rows.length,
-          itens: rows.slice(0, 40).map((r) => {
+          itens: shown.map((r) => {
+            const tardia = late?.({ logId: r.logId, reservationId: r.reservationId });
+            const tardiaAte = tardia?.time && tardia.approvedAt && tardia.by ? tardia.time.slice(0, 5) : null;
+            const state = r.reservationId ? live.get(r.reservationId) : undefined;
             const h = horaPrevista(r, kind as "checkin" | "checkout");
             return {
               imovel: r.propertyName,
@@ -375,9 +405,16 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
               data: r.date,
               horario: h.hora,
               horarioOrigem: h.origem,
+              ...(h.por ? { horarioInformadoPor: h.por } : {}),
+              ...(kind === "checkout" && (tardiaAte || !late) ? { saidaTardiaAutorizadaAte: tardiaAte ?? "nao_lido" } : {}),
               status: r.status,
               logId: realLogId(r.logId),
               reservationId: r.reservationId,
+              ...(state
+                ? {
+                    situacao: situationFacts(state).map((f) => ({ sobre: f.about, registro: f.known, desde: f.since, limiteDoRegistro: f.limits })),
+                  }
+                : {}),
             };
           }),
         };
@@ -475,6 +512,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           rows.map((r) => pendingItem(r, names, today)),
           inicio,
         );
+        const clean = await fetchTextCleaner(db, pagina.items.flatMap((i) => (i.property_id ? [i.property_id] : [])));
         const contagem = pendingByProperty(rows, names, today);
         return {
           hoje: today,
@@ -483,7 +521,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           ...(contagem.length > PENDING_PROPERTIES_MAX
             ? { imoveisForaDaContagem: contagem.length - PENDING_PROPERTIES_MAX }
             : {}),
-          itens: pagina.items,
+          itens: cleanTextFields(pagina.items, ["title"], clean),
           ...(pagina.next !== null ? { proximoInicio: pagina.next } : {}),
           ...(lidos.cortado ? { truncado: true, aviso: PARTIAL_READ_NOTE } : {}),
           ...(props.error ? { lacunas: ["não consegui ler os nomes dos imóveis"] } : {}),
@@ -1707,5 +1745,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     ...buildWebPriceTools(ctx),
   ];
   // Fase 48: consultas que listam imóveis/proprietários e reservas devolvem dados pessoais mascarados ao modelo.
-  return tools.map((t) => (PII_REDACTED_TOOLS.has(t.name) ? withPiiRedaction(t) : t));
+  return tools
+    .map((t) => (PII_REDACTED_TOOLS.has(t.name) ? withPiiRedaction(t) : t))
+    .map((t) => (t.name.startsWith("preparar_") ? withoutMaskedText(t) : t));
 }

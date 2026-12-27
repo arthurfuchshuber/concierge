@@ -8,7 +8,7 @@
 
 /** Colunas de `properties` que a API lê. NUNCA incluir colunas de acesso (D9) nem contato do anfitrião. */
 export const PROPERTY_COLUMNS =
-  "id, name, city, state, country, checkin_time, checkout_time, airbnb_guest_count, airbnb_bedroom_count, airbnb_bed_count, airbnb_bathroom_count, activated_at, updated_at, owner_contact_id";
+  "id, name, city, state, country, checkin_time, checkout_time, airbnb_guest_count, airbnb_bedroom_count, airbnb_bed_count, airbnb_bathroom_count, activated_at, updated_at, owner_contact_id, airbnb_rating";
 /** Valores da limpeza cadastrados no imóvel (centavos): só lidos quando a chave tem `finance:read`. */
 export const PROPERTY_FINANCE_COLUMNS = "cleaning_price_normal_cents, cleaning_price_full_cents";
 
@@ -59,8 +59,11 @@ export type PropertyLinks = {
   provider_label: string | null;
   /** Taxa de limpeza do anúncio (`PASS_THROUGH_CLEANING_FEE`), em reais. */
   guest_cleaning_fee: number | null;
+  /** Anúncios da casa, cada um com a própria nota: o principal primeiro, depois os gêmeos ativos. `null` = não lido. */
+  listings: PropertyListing[] | null;
 };
-const NO_LINKS: PropertyLinks = { owner_label: null, provider_id: null, provider_label: null, guest_cleaning_fee: null };
+export type PropertyListing = { id: string; title: string | null; is_twin: boolean; rating: number | null };
+const NO_LINKS: PropertyLinks = { owner_label: null, provider_id: null, provider_label: null, guest_cleaning_fee: null, listings: null };
 
 /** Centavos gravados → reais; vazio continua `null` (nunca vira zero). */
 export const centsToReais = (v: unknown): number | null => {
@@ -98,6 +101,7 @@ export function projectProperty(
     cleaning_price_normal: finance ? centsToReais(row["cleaning_price_normal_cents"]) : null,
     cleaning_price_full: finance ? centsToReais(row["cleaning_price_full_cents"]) : null,
     guest_cleaning_fee: finance ? links.guest_cleaning_fee : null,
+    listings: links.listings,
   };
 }
 
@@ -433,6 +437,43 @@ export function projectBankTransaction(row: Row) {
     description: str(row["description"]),
     category: str(row["category"]),
     currency: str(row["currency_code"]) ?? "BRL",
+  };
+}
+
+// ---- Extrato dos canais (26/12/2026). `raw`, `description` de transferência (conta bancária) e hóspede nunca saem.
+export const STATEMENT_COLUMNS =
+  "id, channel, profile_key, profile_label, source, entry_date, entry_type, original_type, confirmation_code, reservation_status, stay_start, stay_end, nights, listing_title, description, currency, amount, transferred_amount, service_fee, cleaning_fee, gross_amount, listing_id, listing_is_twin, property_id, property_basis, reservation_id, notice_state, superseded_at, counted";
+
+export function projectStatementLine(row: Row) {
+  const transfer = row["entry_type"] === "bank_transfer";
+  return {
+    id: String(row["id"]),
+    channel: str(row["channel"]),
+    profile: { id: str(row["profile_key"]), name: str(row["profile_label"]) },
+    date: str(row["entry_date"]),
+    type: str(row["entry_type"]),
+    original_type: str(row["original_type"]),
+    amount: num(row["amount"]),
+    transferred_amount: transfer ? num(row["transferred_amount"]) : null,
+    currency: str(row["currency"]) ?? "BRL",
+    /** Entra na soma? Transferência bancária e aviso já confirmado pelo arquivo não entram. */
+    counted: row["counted"] === true,
+    origin: row["source"] === "notice" ? ("notice" as const) : ("file" as const),
+    notice_state: str(row["notice_state"]),
+    superseded: row["superseded_at"] != null,
+    confirmation_code: str(row["confirmation_code"]),
+    reservation_id: str(row["reservation_id"]),
+    reservation_status: str(row["reservation_status"]),
+    stay: { start: str(row["stay_start"]), end: str(row["stay_end"]), nights: num(row["nights"]) },
+    /** Anúncio em que o lançamento aconteceu: o gêmeo nunca é trocado pelo anúncio principal. */
+    listing: { id: str(row["listing_id"]), title: str(row["listing_title"]), is_twin: row["listing_is_twin"] === true },
+    /** Casa do anúncio (gêmeos têm a mesma): só para totais da casa e do proprietário. */
+    property_id: str(row["property_id"]),
+    property_basis: str(row["property_basis"]),
+    description: transfer ? null : str(row["description"]),
+    gross_amount: num(row["gross_amount"]),
+    service_fee: num(row["service_fee"]),
+    cleaning_fee: num(row["cleaning_fee"]),
   };
 }
 

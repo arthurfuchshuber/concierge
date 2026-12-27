@@ -43,21 +43,3 @@ describe("marco dito pelo anfitrião", () => {
     expect(parseHostReading({ milestone: "talvez", confidence: 1 })).toBeNull();
   });
 });
-
-import { explicitHostConfirmation } from "../decide";
-describe("confirmação explícita do anfitrião", () => {
-  it("'Check-in confirmado.' ⇒ check-in", () => expect(explicitHostConfirmation("Check-in confirmado.")).toBe("checkin_done"));
-  it("'checkout realizado' ⇒ check-out", () => expect(explicitHostConfirmation("Checkout realizado, obrigado!")).toBe("checkout_done"));
-  it("autorização não é confirmação", () => {
-    expect(explicitHostConfirmation("Check-in autorizado")).toBeNull();
-    expect(explicitHostConfirmation("Check-in antecipado confirmado")).toBeNull();
-    expect(explicitHostConfirmation("Check-in confirmado para as 15h? será liberado")).toBeNull();
-  });
-  it("confirmação de reserva/horário futuro não é fato consumado", () => {
-    expect(explicitHostConfirmation("Seu check-in está confirmado para amanhã às 15h")).toBeNull();
-    expect(explicitHostConfirmation("Check-in confirmado a partir das 15h")).toBeNull();
-  });
-  it("'Check-in confirmado, qualquer coisa me chame' continua valendo", () => {
-    expect(explicitHostConfirmation("Check-in confirmado, qualquer coisa me chame quando precisar.")).toBe("checkin_done");
-  });
-});

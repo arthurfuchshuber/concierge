@@ -1,0 +1,100 @@
+{
+  "regras": [
+    {
+      "cmd": "SELECT",
+      "nome": "Admins can view pending invites",
+      "qual": "((status = 'pending'::text) AND ( SELECT has_role(( SELECT auth.uid() AS uid), 'admin'::app_role) AS has_role))",
+      "roles": [
+        "authenticated"
+      ],
+      "tabela": "admin_invites",
+      "permissive": "PERMISSIVE",
+      "with_check": ""
+    }
+  ],
+  "gatilhos": [
+    {
+      "def": "CREATE TRIGGER trg_guard_account_invite_direct_write BEFORE INSERT OR UPDATE ON account_member_invites FOR EACH ROW EXECUTE FUNCTION guard_account_invite_direct_write()",
+      "nome": "trg_guard_account_invite_direct_write",
+      "tabela": "account_member_invites"
+    },
+    {
+      "def": "CREATE TRIGGER trg_guard_account_invites_created_at BEFORE INSERT OR UPDATE ON account_member_invites FOR EACH ROW EXECUTE FUNCTION guard_account_invite_created_at()",
+      "nome": "trg_guard_account_invites_created_at",
+      "tabela": "account_member_invites"
+    },
+    {
+      "def": "CREATE TRIGGER trg_guard_account_member_direct_write BEFORE INSERT OR UPDATE ON account_members FOR EACH ROW EXECUTE FUNCTION guard_account_member_direct_write()",
+      "nome": "trg_guard_account_member_direct_write",
+      "tabela": "account_members"
+    },
+    {
+      "def": "CREATE TRIGGER trg_guard_ai_alerts_update BEFORE UPDATE ON ai_alerts FOR EACH ROW EXECUTE FUNCTION guard_ai_alert_identity()",
+      "nome": "trg_guard_ai_alerts_update",
+      "tabela": "ai_alerts"
+    },
+    {
+      "def": "CREATE TRIGGER trg_guard_btg_credentials_direct_write BEFORE INSERT OR UPDATE ON host_integration_credentials FOR EACH ROW EXECUTE FUNCTION guard_btg_credentials_direct_write()",
+      "nome": "trg_guard_btg_credentials_direct_write",
+      "tabela": "host_integration_credentials"
+    },
+    {
+      "def": "CREATE TRIGGER trg_guard_checkin_direct_write BEFORE INSERT OR UPDATE ON guest_arrival_status FOR EACH ROW EXECUTE FUNCTION guard_checkin_direct_write()",
+      "nome": "trg_guard_checkin_direct_write",
+      "tabela": "guest_arrival_status"
+    },
+    {
+      "def": "CREATE TRIGGER trg_guard_property_activation BEFORE UPDATE ON properties FOR EACH ROW EXECUTE FUNCTION guard_property_activation()",
+      "nome": "trg_guard_property_activation",
+      "tabela": "properties"
+    },
+    {
+      "def": "CREATE TRIGGER trg_guard_property_owner_contact_account BEFORE INSERT OR UPDATE OF owner_contact_id, owner_id ON properties FOR EACH ROW EXECUTE FUNCTION guard_property_owner_contact_account()",
+      "nome": "trg_guard_property_owner_contact_account",
+      "tabela": "properties"
+    },
+    {
+      "def": "CREATE TRIGGER trg_guard_reservation_finance BEFORE INSERT OR UPDATE ON property_reservations FOR EACH ROW EXECUTE FUNCTION guard_reservation_finance()",
+      "nome": "trg_guard_reservation_finance",
+      "tabela": "property_reservations"
+    },
+    {
+      "def": "CREATE TRIGGER trg_guard_user_activities_immutable BEFORE DELETE OR UPDATE ON account_user_activities FOR EACH ROW EXECUTE FUNCTION guard_user_activities_immutable()",
+      "nome": "trg_guard_user_activities_immutable",
+      "tabela": "account_user_activities"
+    }
+  ],
+  "pg_version": "17.6",
+  "constraints": [
+    {
+      "def": "CHECK (field_key !~~ 'custom:cred:%'::text OR NOT is_placeholder_credential(value))",
+      "nome": "playbook_cred_entry_not_mask",
+      "tabela": "property_playbook_entries"
+    },
+    {
+      "def": "CHECK (NOT is_placeholder_credential(access_codes_pin))",
+      "nome": "properties_access_codes_pin_not_mask",
+      "tabela": "properties"
+    },
+    {
+      "def": "CHECK (NOT is_placeholder_credential(gate_code))",
+      "nome": "properties_gate_code_not_mask",
+      "tabela": "properties"
+    },
+    {
+      "def": "CHECK (NOT is_placeholder_credential(lock_code))",
+      "nome": "properties_lock_code_not_mask",
+      "tabela": "properties"
+    },
+    {
+      "def": "CHECK (NOT is_placeholder_credential(pin_code))",
+      "nome": "properties_pin_code_not_mask",
+      "tabela": "properties"
+    },
+    {
+      "def": "CHECK (NOT is_placeholder_credential(wifi_password))",
+      "nome": "properties_wifi_password_not_mask",
+      "tabela": "properties"
+    }
+  ]
+}

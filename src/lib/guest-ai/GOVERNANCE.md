@@ -58,12 +58,19 @@ fingir que já vale.
 1. **Silêncio em confirmação.** Turno só de cortesia/confirmação ("ok", "obrigado", emoji, afirmação sem pergunta)
    sem pergunta nossa pendente ⇒ silêncio decidido em código (`ack-silence.ts`), mesmo que o modelo escreva.
    Encaminhamento e alteração formal nunca são calados.
-2. **Nota no ato da reserva.** Em `pre_stay`, nas 3 primeiras horas da reserva, mensagem sem nenhum `?` e sem mídia
-   cuja decisão é só reconhecimento ⇒ silêncio (`validation/booking-note.ts`). Qualquer `?` é pergunta.
+2. **Nota no ato da reserva.** Nas 3 primeiras horas da reserva, ou com o pedido enviado, a resposta a mensagem sem
+   `?` e sem mídia é relida pela IA (`validation/booking-note.ts` só confere os fatos; `turn/silence-reread.server.ts`
+   decide): saudação, apresentação, agradecimento ou contexto da viagem ⇒ silêncio; pergunta ou pedido ⇒ responde.
+   Nenhuma palavra decide, qualquer `?` é pergunta e quem já está no local ou chegando para entrar recebe resposta.
+   Se a releitura falhar, há uma segunda tentativa curta; falhou de novo, a resposta é enviada.
+   Pedido ainda sem reserva: a nota só é calada depois do aceite. Exceção: a cortesia pura ("ok", item 1) é calada na
+   hora, sem esperar o aceite, como em qualquer fase.
 3. **Rajadas.** O disparo espera o respiro (`AIRBNB_BURST_QUIET_MS` 4 s no Airbnb; `TURN_BURST_QUIET_MS` 6 s na
    geração). Se o hóspede já mandou outra mensagem, a intermediária não gera resposta; a geração da mais nova
    responde AO CONJUNTO (mensagens seguidas formam um único turno). Mensagem nova antes da chamada ao modelo ⇒
-   nenhuma chamada (custo zero); resposta já gerada e superada não é entregue.
+   nenhuma chamada (custo zero); resposta já gerada e superada não é entregue. No Airbnb, a resposta pronta espera
+   até completar 30 s da primeira mensagem sem resposta, com no máximo 20 s acrescentados (M7.5.62); urgência alta não
+   espera.
 4. **Encerramento sóbrio.** Despedida pura e aviso de saída concluída ("check out feito", "deixamos as chaves no
    cofre") ⇒ silêncio, sem tréplica nem roteiro turístico; checagem da acomodação respondida com satisfação ⇒ sem
    tréplica. Os bastidores continuam lendo o fato (baixa do checkout).
@@ -82,7 +89,7 @@ fingir que já vale.
    Diária citada só se vier da diária REAL do anfitrião (`diaria_media_real`); nunca estimada.
 2. **Anti-colisão.** Proibido sugerir, incentivar ou mandar selecionar reserva, extensão ou diária em noite ocupada
    ou bloqueada (`ctx:calendario_ocupacao`, trava em código `text_calendar_collision`). Outra entrada no dia da
-   saída ⇒ saída pontual no horário oficial, dito com franqueza.
+   saída ⇒ saída no horário oficial, dito com franqueza e delicadeza, sem tom de ordem (26/12/2026).
 3. **Condução comercial consultiva.** Em consulta, período reservável ⇒ resposta comercial direta; período que não
    cabe ⇒ primeiro as datas livres mais próximas neste imóvel, depois o portfólio (mesmo proprietário primeiro;
    mesma conta e cidade; capacidade para o grupo), sempre com o link oficial `airbnb.com/rooms/<id>`. Nunca negar
@@ -130,13 +137,27 @@ fingir que já vale.
 
 ## Pilar 4 — Horários oficiais, madrugada e decisões da equipe
 
-1. **Entrada antecipada e saída tardia: IA 100% autônoma (regra de 15/11/2026, mantida pelo titular em 01/12/2026).**
-   A IA trata esses pedidos do início ao fim, sem decisão de 1 clique e sem acionar a equipe sem necessidade. Nunca
-   promete horário sem autorização formal no sistema: entrada antecipada ⇒ horário oficial como padrão ("faremos o
-   possível… a equipe entra em contato no próprio dia"), sem prometer e sem negar; saída tardia ⇒ saída no horário
-   oficial, sem taxa nem exceção, com a extensão consultiva do Pilar 3.3 quando couber. Texto explícito no dossiê ou
-   autorização formal prevalece. Única exceção de encaminhamento: hóspede já no local com a limpeza anterior
-   concluída (a equipe decide a liberação).
+1. **Horários fora do oficial: a equipe decide (decisão do titular, 26/12/2026; substitui a de 15/11 e 01/12/2026).**
+   Exceção de horário é decidida pela equipe, por pergunta objetiva com botões, e a IA segue conduzindo a conversa em
+   paralelo, a partir da situação real (`ctx:situacao_agora`), sem recitar o horário a quem já o conhece. Vale para
+   qualquer situação: limpeza e entrada antecipada foram só o exemplo. Entra em duas etapas (M7.5.54):
+   - Entrada antecipada, em qualquer estado do imóvel, abre a pergunta à equipe com botões (4.3). A IA não promete, não nega, não dá prazo nem
+     garante aviso, e segue conduzindo todo o resto. Imóvel pronto não é entrada liberada.
+   - **O que o hóspede ouve na entrada antecipada é sempre a mesma regra (titular, 14/11, 27/11, 01/12 e 26/12/2026,
+     22:36 UTC): se surgir a possibilidade, avisamos no chat.** A IA não anuncia consulta à equipe, não promete retorno e
+     não repete nem explica o horário que a pessoa já citou. O cartão segue em silêncio; sem toque, o hóspede não recebe
+     mensagem de espera.
+   - **Saída tardia (titular, 20/12 e 26/12/2026, 22:44 UTC): a IA recusa com gentileza e contorna objeções, sem acionar a
+     equipe.** Única exceção, com as duas condições juntas: o hóspede TEVE problema nesta estadia E nenhum hóspede entra no
+     dia da saída. Só aí a equipe recebe a pergunta com botões. Problema com hóspede entrando, ou calendário sem
+     confirmação ⇒ recusa. O problema é leitura da IA; a entrada no dia é fato do código (`same_day_turnover`).
+     Sem calendário, a IA recusa; o código não conclui no lugar dela. Se mesmo assim ela já levou o pedido e a leitura do
+     dia falhou, o cartão abre dizendo em destaque que não foi possível confirmar se há entrada (e, na entrada antecipada,
+     se há saída): a dúvida vai escrita para a equipe, nunca como se o dia estivesse livre.
+   - Quem vai entrar DEPOIS ou sair ANTES do horário oficial não precisa de liberação.
+   - Só o toque em "liberar" vira autorização de horário, desta reserva; negar depois a desfaz e cobrar não autoriza.
+     Horário autorizado nunca libera credencial.
+   Texto explícito no dossiê ou autorização formal prevalece. Credenciais seguem só pela D9 (Pilar 1).
 2. **Madrugada.** Chegada entre 00:00 e 04:59 no fuso do imóvel pertence à noite da data de entrada ("nesta
    madrugada"), nunca "amanhã". Horários sempre os do imóvel (`properties.checkin_time`/`checkout_time`), nunca
    um horário fixo.
@@ -145,11 +166,13 @@ fingir que já vale.
    reservar a noite anterior. A IA explica com gentileza e, com a véspera livre em `ctx:calendario_ocupacao`, orienta
    incluir essa diária na reserva pela plataforma; véspera ocupada ⇒ diz com franqueza que não é possível. Na dúvida
    entre a madrugada que antecede o check-in e a da noite seguinte, a IA pergunta qual é antes de orientar.
-3. **Decisão humana com 1 clique.** Exceto entrada antecipada e saída tardia (4.1) e a chegada tardia com acesso
-   autônomo (4.4), pedido que só a equipe pode conceder (chegada depois do limite da janela com acesso presencial ou
-   não comprovado, outras condições) abre a decisão no painel (`guest_ai_human_decisions`, `openHumanDecision`) e
-   avisa a equipe; a IA acolhe com base nos horários oficiais, sem prometer nem recusar o que está pendente. Decisão
-   pendente não cala o resto da conversa.
+3. **Pergunta à equipe com botões (titular, 26/12/2026).** Tudo o que só a equipe resolve (horário, condição comercial,
+   ponto da reserva, condição física do imóvel, qualquer outro assunto), exceto a chegada tardia com acesso autônomo (4.4)
+   e o que tem regra fixa (4.5), vira UMA pergunta objetiva com respostas prontas, montadas pela IA para aquela situação
+   (`guest_ai_human_decisions`, `openHumanDecision`). A conversa NÃO vai para "Humano" por isso: a IA continua com o
+   hóspede e volta com a resposta. A equipe é lembrada aos 10 e aos 30 min e, enquanto ninguém responder, uma vez por manhã; horário a mais
+   de 12 h não a acorda entre 22h e 8h. Se demorar, o hóspede (exceto na entrada antecipada, 4.1) recebe um único retorno, em até 2 h e de dia (antes, se o
+   horário em jogo estiver perto), dizendo que ainda não há confirmação, e o cartão continua valendo. Valor nunca é proposto pela IA.
 4. **Chegada tardia com acesso autônomo (decisão do titular, 01/12/2026, Frente 1).** Com `ctx:metodo_de_acesso`
    autônomo, chegada depois do limite da janela NUNCA é encaminhada nem abre cartão (trava em `openHumanDecision`,
    código `autonomous_late_arrival`, e no texto, `text_late_arrival_relay`). A IA acolhe; se o hóspede não pediu
@@ -167,7 +190,7 @@ fingir que já vale.
    anfitrião decide abre a decisão de 1 toque com tipo próprio: troca do titular por outra pessoa
    (`guest_substitution`), cancelamento ou reembolso fora da política quando o hóspede insiste
    (`cancellation_exception`) e condição comercial que o anúncio não prevê quando o hóspede insiste em tratar com o
-   proprietário (`commercial_exception`). Os 4.1, 4.5 e 3.7 continuam autônomos e a decisão pendente cala só aquele
+   proprietário (`commercial_exception`). Os 4.5 e 3.7 continuam autônomos e a decisão pendente cala só aquele
    assunto (4.3). Depois do toque, a IA responde ao hóspede na hora pelo canal de origem; em seguida a equipe diz se a
    decisão foi pontual ou vira regra da IA (este imóvel, imóveis escolhidos, cidade ou conta, `guest_ai_rule_promoted`
    em `audit_logs`). Regra salva entra no Documento Vivo e, nos imóveis do escopo, a IA a segue sem abrir decisão.
@@ -190,6 +213,12 @@ fingir que já vale.
    mudou (sem mensagem nova do hóspede, de humano ou da IA; sem pausa vigente). Humano na conversa ⇒ a resposta é
    descartada sem mexer no status. Leitura incerta ⇒ não fala e encaminha.
 3. Encaminhamento nunca rebaixa conversa já assumida; a fala humana recente prevalece sobre qualquer combinado da IA.
+4. **O assunto que a equipe abriu é da equipe** (titular, 27/12/2026, M7.5.78). A IA não o cobra, não o reabre nem o dá
+   por pendente porque falta resposta escrita; responde se o hóspede perguntar. Pergunta da equipe nunca vira pendência
+   da IA (`pending-interaction.ts`).
+5. **Nenhuma solução sem fonte** (titular, 27/12/2026, M7.5.79). Enquanto a equipe age, a IA não improvisa arranjo que
+   faça o hóspede abrir mão do que a reserva inclui; o que fazer na espera vai na pergunta à equipe. Risco imediato a
+   alguém não espera.
 
 ## Pilar 7 — Infraestrutura de envio (proxy da Channex)
 
@@ -272,7 +301,16 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   `system.2026-12-04.2`): sem afetação cerimoniosa nem bajulação ("hóspede ilustre" saiu), concisão proporcional
   obrigatória (1 a 3 frases; mensagem de uma frase recebe no máximo duas ou três), sem panfletagem não pedida, sem
   clichê de SAC e sem cacofonia; redes em código: `text_empty_flattery` e `text_sac_jargon` ampliado.
-- 05/12/2026 — Caso Studio 103 / Izabela: (1) ENTREGA FLUIDA na camada pura de saída (`credential-delivery.ts`,
+- 26/12/2026 — M7.5.67 (DESLIGADA, `GUEST_AI_STAFF_AGREEMENT=on` liga): o horário de entrada ou saída que a EQUIPE combina no
+  chat é lido pela IA, na mesma chamada que lê o marco da equipe, e conferido por fato (trecho, horário escrito, dia, oficial,
+  reserva, fala mais recente). A IA confirma o que foi escrito; condição, cobrança, recusa ou dúvida não confirmam. Conversa e
+  card são separados: o card muda pela rotina oficial, com autor, ou por um toque da equipe. Não libera senha nem muda valor.
+  Horário por extenso só confirma com uma segunda leitura independente igual. Recusa no chat com a saída já registrada pede
+  um toque para desfazer, nunca se desfaz sozinha. Cartão que encontrou a conversa ocupada tem a vez dele quando o outro fecha.
+- 26/12/2026 — M7.5.62 (titular, prioridade máxima): em QUALQUER processo a IA orienta só a etapa atual, confirma e segue;
+  a credencial entra na etapa em que é usada; a mensagem inteira é da IA e o código só põe o valor no ponto marcado
+  (substitui a lista rotulada e a cola do procedimento de 05/12); texto e foto seguidos recebem uma resposta só.
+- 05/12/2026 — [montagem SUBSTITUÍDA pela M7.5.62] Caso Studio 103 / Izabela: (1) ENTREGA FLUIDA na camada pura de saída (`credential-delivery.ts`,
   `introducesCredential`): uma credencial só, sem procedimento, depois de frase que já a apresenta ("utilize o código",
   "a senha do Wi-Fi é") entra na própria frase, sem rótulo; lista rotulada só com várias credenciais, introdução
   genérica ou procedimento — e sem "o código:\nCódigo…" (a introdução vira "os dados abaixo"). O modelo continua sem
@@ -299,3 +337,23 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   `text_denies_portfolio` do Pilar 3.3 e `text_sac_jargon` do 3.9) pedem uma releitura e, mantida a frase, viram aviso no
   rastro: nunca calam a IA nem transferem. Os pilares não mudam: autoridade e fato seguem recusando (compromisso,
   calendário, unidade, credencial, valor, reserva dada como confirmada, extensão repetida e repasse de chegada tardia).
+- 26/12/2026 — titular (16:48 e 16:49 UTC): em horário e valor a equipe SEMPRE decide, por botões, e a IA segue conduzindo;
+  vale para qualquer situação. Substitui, no 4.1 e no 4.3, a saída tardia sempre negada pela IA (01/12/2026) e a virada no
+  mesmo dia sem cartão (11/11/2026). Os 3.7, 4.2, 4.4, 4.5 e 4.6 não mudam.
+- 26/12/2026 — M7.5.71 (titular, 22:36 e 22:38 UTC): na entrada antecipada "a regra é sempre a mesma, se surgir a possibilidade
+  avisaremos no chat". Vale para qualquer assunto: pedido que uma regra já responde se responde por ela, sem anunciar
+  consulta à equipe; e nenhuma informação já dita na conversa, pelo hóspede, pela equipe ou pela IA, é repetida ou explicada quando é redundante (22:47 UTC). Na saída tardia
+  volta a recusa gentil; a equipe só decide quando houve problema na estadia e ninguém entra no dia (4.1).
+- 26/12/2026 — M7.5.70 (silêncio certo tratado como falha): a intenção declarada é sinal, não prova. O silêncio sobre relato de
+  problema ou pedido operacional vale quando a mensagem é do ÚNICO caso aberto e o hóspede já recebeu o aviso de que a equipe dá
+  retorno: direto, se o caso está comprovadamente com a equipe (`ackUsed`); depois de a IA reler e confirmar que é o mesmo
+  problema, se a ocorrência foi aberta por mensagem que chegou logo após o aviso (`relayedBefore`). Pergunta, emergência,
+  ocorrência grave, problema novo, dois casos, encaminhamento, compromisso, credencial, pedido formal e marco seguem recusando.
+  Fato novo vai à equipe sem texto ao hóspede. Silêncio que não se comprova avisa a equipe com o motivo verdadeiro.
+- 26/12/2026 — M7.5.55 (titular, 16:32 a 16:52 UTC: "regida por princípios, nunca por palavras e frases"): as duas IAs leem o
+  mesmo núcleo de seis princípios, `src/lib/ai-principles.ts`. REGRA PERMANENTE: Ensinamento novo entra primeiro como princípio. O que só couber num caso precisa de justificativa escrita no PR, e o caso vira cenário de teste.
+- 26/12/2026 — M7.5.61, etapa 1: a exceção da M7.5.32 à B1 se estende à conversa, ao dossiê e à resposta, no mesmo
+  confinamento (`data/credentials.server.ts`): conferência por valor cadastrado, do imóvel do turno e dos do mesmo endereço,
+  na mesma conta. Autorização, D9 e 24 h não mudam.
+- 26/12/2026 — M7.5.73: o que se exige do hóspede (condição, documento, etapa, prazo) só se comunica quando uma fonte traz, e na medida em
+  que traz. Exigência com fonte, como documentos para a portaria, segue comunicada por inteiro; pedir o que falta para ajudar não é exigir.

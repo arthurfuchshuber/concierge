@@ -145,11 +145,13 @@ export const getDailyTip = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: prop } = await supabaseAdmin
       .from("properties")
-      .select("id, name, city, country, lat, lng, owner_id")
+      .select("id, slug, name, city, country, lat, lng, owner_id")
       .eq("id", data.propertyId)
       .eq("published", true)
       .maybeSingle();
     if (!prop) return null;
+    const { canUseGuide } = await import("@/lib/guide-identification.server");
+    if (!(await canUseGuide(supabaseAdmin, prop.id, prop.slug))) return null;
     if (!prop.city && (prop.lat == null || prop.lng == null)) return null;
 
 

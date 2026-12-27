@@ -9,19 +9,15 @@
  * Os motivos são códigos fixos, sem valores.
  */
 import { authorizeCredentialDecision } from "@/lib/guest-ai/credential-authority";
-import { emphasize, hasCredentialMarker } from "@/lib/guest-ai/credential-delivery";
+import { emphasize, hasCredentialMarker, insideBold } from "@/lib/guest-ai/credential-delivery";
 import { isPlaceholderCredentialValue } from "@/lib/guest-ai/credential-value";
 import type { CredentialDecision } from "@/lib/guest-ai/orchestrator/contracts";
-import { finalizeForChannel } from "@/lib/guest-ai/turn/channel-format";
 import type { GuestCredentials, GuestSurface } from "@/lib/guest-ai/types";
-
-/** Espaço do procedimento de acesso (`includeAccessInstructions`). */
-export const INSTRUCTIONS_SLOT = "acesso";
 
 /** Qualquer tentativa de espaço, bem escrita ou não. */
 const SLOT_ANY = /\[{1,2}\s*valor\s*:[^\]\n]*\]{1,2}/giu;
 /** Única forma aceita. */
-const SLOT_EXACT = /^\[\[valor:(wifi|lock|gate|pin|acesso|extra:x[0-9a-f]{6})\]\]$/u;
+const SLOT_EXACT = /^\[\[valor:(wifi|lock|gate|pin|extra:x[0-9a-f]{6})\]\]$/u;
 /** Ênfase escrita pela IA em volta do espaço: quem destaca o valor é o canal. */
 const SLOT_EMPHASIS = /(\*{1,2}|_{1,2}|`)(\[\[valor:[a-z0-9:]+\]\])\1/gu;
 const BRACKETED = /\[([^[\]\n]{1,60})\]/gu;
@@ -38,9 +34,7 @@ export type SlotProblem =
 
 /** Chave do espaço de cada item declarado. */
 function declaredSlots(decision: CredentialDecision): Set<string> {
-  const keys = new Set(decision.items.map((i) => (i.type === "extra" ? `extra:${i.id}` : i.type)));
-  if (decision.includeAccessInstructions) keys.add(INSTRUCTIONS_SLOT);
-  return keys;
+  return new Set(decision.items.map((i) => (i.type === "extra" ? `extra:${i.id}` : i.type)));
 }
 
 export function hasValueSlot(text: string): boolean {
@@ -113,23 +107,19 @@ export function prepareValueSlots(
   for (const it of auth.items) {
     // um valor com cara de marcador seria cortado adiante e chegaria quebrado
     if (ANY_TAG.test(it.value)) return fail;
-    values.set(it.key, emphasize(it.value, surface));
-  }
-  if (decision.includeAccessInstructions) {
-    const procedure = finalizeForChannel(auth.instructions ?? "", surface);
-    if (!procedure || ANY_TAG.test(procedure)) return fail;
-    values.set(INSTRUCTIONS_SLOT, procedure);
+    values.set(it.key, it.value);
   }
 
   const held: string[] = [];
   let missing = false;
-  const template = clean.replace(SLOT_ANY, (raw) => {
+  const template = clean.replace(SLOT_ANY, (raw, at: number) => {
     const value = values.get(SLOT_EXACT.exec(raw)?.[1] ?? "");
     if (value === undefined) {
       missing = true;
       return "";
     }
-    held.push(value);
+    // dentro de um trecho que a IA já destacou, o valor não ganha destaque de novo
+    held.push(insideBold(clean, at, raw.length) ? value : emphasize(value, surface));
     return HOLD(held.length - 1);
   });
   if (missing) return fail;

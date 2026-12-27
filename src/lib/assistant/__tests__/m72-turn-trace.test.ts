@@ -143,6 +143,9 @@ describe("7.2.1-A/B: turno medido do começo ao fim", () => {
     const a = rows.find((r) => r["role"] === "assistant")!;
     const turn = (a["meta"] as Row)["turn"] as Row;
     expect(turn).toMatchObject({ state: "completed", effort: "max", model: "m" });
+    // M8: a versão da IA vai no rastro da resposta
+    const version = { code: expect.stringMatching(/^[0-9a-f]{12}$/), build: "dev" };
+    expect(turn["version"]).toMatchObject(version);
     expect(turn["modelCalls"]).toHaveLength(2);
     expect(turn["tools"]).toEqual([
       expect.objectContaining({ name: "consultar_danos_portfolio", timedOut: false, codigo: null }),
@@ -150,6 +153,27 @@ describe("7.2.1-A/B: turno medido do começo ao fim", () => {
     expect(typeof turn["knowledgeMs"]).toBe("number");
     // sem conteúdo da conversa no rastro
     expect(JSON.stringify(turn)).not.toContain("pendências");
+  });
+
+  it("M8: sem conseguir calcular a versão, a resposta sai igual, só sem a marca", async () => {
+    vi.doMock("@/lib/assistant/version-mark.server", () => ({
+      assistantVersion: async () => Promise.reject(new Error("x")),
+    }));
+    runAgent.mockResolvedValue({
+      text: "Pronto.",
+      toolCalls: [],
+      usage: { inputTokens: 1, outputTokens: 1, costUsd: 0 },
+      model: "m",
+      steps: 1,
+    });
+    const { runAssistantTurn } = await import("@/lib/assistant-run.server");
+    const { db, inserts } = fakeDb();
+    await runAssistantTurn({ supabase: db, userId: "u", data: { message: "oi", threadId: "th-1" } as never });
+    vi.doUnmock("@/lib/assistant/version-mark.server");
+    const a = msgRows(inserts).find((r) => r["role"] === "assistant")!;
+    expect(a["content"]).toBe("Pronto.");
+    expect((a["meta"] as Row)["turn"]).toMatchObject({ state: "completed" });
+    expect((a["meta"] as Row)["turn"]).not.toHaveProperty("version");
   });
 
   it("F6: o turno entrega ao modelo a releitura da conversa e o aviso do que ele não está vendo", async () => {
@@ -733,5 +757,20 @@ describe("7.2.3 · sinal de vida e falha ultrapassada no histórico", () => {
       ).rows.map((r) => r.id);
     expect(await page([outra, resposta, falha, q])).toEqual(["q", "a", "f2"]);
     expect(await page([falha, q])).toEqual(["q", "f"]);
+  });
+});
+
+describe("fim da síntese no rastro", () => {
+  it("cada fim tem o seu motivo, e a chamada sem texto guarda como o provedor terminou", async () => {
+    const { SYNTHESIS_REASON, TurnTrace: Trace } = await import("@/lib/assistant/turn-trace");
+    expect(new Set(Object.values(SYNTHESIS_REASON)).size).toBe(4);
+    const t = new Trace(() => 0);
+    const call = { step: 4, final: true, ms: 2_007, ok: true, inputTokens: 8_417, outputTokens: 59 };
+    t.modelCall({ ...call, emptyFinish: "other" });
+    t.modelCall(call);
+    const meta = t.toMeta("completed", { reason: SYNTHESIS_REASON.empty }) as { reason: string; modelCalls: object[] };
+    expect(meta.reason).toBe("sintese_vazia");
+    expect(meta.modelCalls[0]).toMatchObject({ emptyFinish: "other" });
+    expect(meta.modelCalls[1]).not.toHaveProperty("emptyFinish");
   });
 });

@@ -908,6 +908,30 @@ export async function scrapePublicListingForProperty(propertyId: string, opts: {
 }
 
 /**
+ * Nota do Airbnb de cada anúncio GÊMEO (26/12/2026, regra do titular: a nota é do anúncio). Lê a página pública do
+ * próprio gêmeo e grava só no par; nunca toca a nota do principal nem o Dossiê. Sem nota ou com falha, mantém a salva.
+ */
+export async function refreshTwinRatings(): Promise<{ checked: number; updated: number; failed: number }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("channex_twin_links").select("twin_listing_id, airbnb_rating").eq("status", "active");
+  if (error) throw new Error(error.message);
+  const rows = data ?? [];
+  const { settleInChunks } = await import("@/lib/chunked-concurrency");
+  const results = await settleInChunks(rows, 3, async (t) => {
+    const pub = await fetchPublicListing(t.twin_listing_id);
+    if (!pub) throw new Error("leitura da página pública falhou");
+    const rating = pub.rating == null ? null : Math.round(pub.rating * 100) / 100;
+    if (rating === null || rating === Number(t.airbnb_rating ?? NaN)) return false;
+    const { error: e } = await supabaseAdmin.from("channex_twin_links").update({ airbnb_rating: rating }).eq("twin_listing_id", t.twin_listing_id);
+    if (e) throw new Error(e.message);
+    return true;
+  });
+  const failed = results.filter((r) => r.status === "rejected").length;
+  if (failed) console.warn("[twins] nota do anúncio gêmeo", { failed, of: rows.length });
+  return { checked: rows.length, updated: results.filter((r) => r.status === "fulfilled" && r.value).length, failed };
+}
+
+/**
  * Backfill/releitura pela API oficial do anfitrião (19/11/2026): para cada anúncio conectado
  * (`airbnb_listing_id` + `channex_channel_id`, sincronização ativa), lê endereço, coordenadas,
  * cômodos, fotos e tarefas de saída, grava em `normalized.host_listing` + fatos do dossiê e

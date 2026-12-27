@@ -37,7 +37,6 @@ function sem(d: ModelDecision, over: Partial<SemanticInput> = {}) {
     context,
     ownership: resolveCaseOwnership(context.guest.openCases, d.caseRelation),
     dossiers: null,
-    priorMilestones: { status: "unknown" },
     guard: SECRET_SCRUBBER,
     officialTimes: { officialCheckin: "15:00", officialCheckout: "11:00" },
     ...over,
@@ -268,7 +267,7 @@ describe("E · roteiro da Frente 1", () => {
     expect(p).toMatch(/confirme com calma se ficou claro/);
     expect(p).toMatch(/Pedido de desconto, sem encaminhar: tarifa dinâmica/);
     expect(p).toMatch(/Encaminhe só se a pessoa insistir em tratar valores com o proprietário/);
-    expect(p).toMatch(/Dúvida sobre regras .* são informação: intenção informational_query, responda com os fatos e os horários oficiais, sem formalChangeRequests e sem encaminhar/);
+    expect(p).toMatch(/Dúvida sobre regras .* são informação: intenção informational_query, responda com os fatos, e com os horários da casa quando ajudarem, sem formalChangeRequests e sem encaminhar/);
     expect(p).toMatch(/inclusive na carência da plataforma: ainda está no prazo/);
     expect(p).toMatch(/encerrado, também no Não reembolsável: nem cancelar sem custo nem alterar/);
     expect(p).toMatch(/depois, oriente o caminho formal pelo aplicativo da plataforma, onde a solicitação chega diretamente para a validação da nossa equipe interna/);

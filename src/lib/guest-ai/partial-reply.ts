@@ -63,6 +63,6 @@ export function decisionWithoutDelivery(d: ModelDecision): ModelDecision | null 
     commitments: [],
     commitmentKinds: [],
     promisedTimes: [],
-    credentialDecision: { status: "none", items: [], includeAccessInstructions: false },
+    credentialDecision: { status: "none", items: [] },
   };
 }

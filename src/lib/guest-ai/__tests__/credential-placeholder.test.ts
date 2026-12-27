@@ -48,13 +48,13 @@ describe("B · fronteira de entrega, seleção antiga", () => {
 
 describe("C · caminho v8 (autoridade)", () => {
   it("C01 item com valor placeholder é 'não cadastrado' e nega tudo, sem substituir", () => {
-    const a = authorizeCredentialDecision({ status: "deliver", items: [{ type: "lock" }, { type: "wifi" }], includeAccessInstructions: false }, { lockCode: "[redacted]", wifiPassword: "W-4488fi" });
+    const a = authorizeCredentialDecision({ status: "deliver", items: [{ type: "lock" }, { type: "wifi" }] }, { lockCode: "[redacted]", wifiPassword: "W-4488fi" });
     expect(a.delivered).toBe(false);
     expect(JSON.stringify(a)).not.toMatch(/W-4488fi|redacted/);
     const r = resolveOutboundText(
       "Segue [[valor:lock]]",
       { surface: "airbnb", credentials: { lockCode: "[redacted]", wifiPassword: "W-4488fi" }, property: null, guideSlug: null },
-      { decision: { status: "deliver", items: [{ type: "lock" }], includeAccessInstructions: false } },
+      { decision: { status: "deliver", items: [{ type: "lock" }] } },
     );
     expect(r.credentialsDelivered).toBe(false);
     expect(r.text).not.toMatch(/redacted/i);

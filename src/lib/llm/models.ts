@@ -58,6 +58,8 @@ export function modelFor(task: AiTask): string {
  * CATÁLOGO ÚNICO (07/11/2026, Diretiva Global): só dois modelos de texto no sistema inteiro.
  *  - Titular: `openai/gpt-6-astra` (atendimento, IA, contratos, assistente do painel).
  *  - Reserva: `google/gemini-3.8-flash` (tarefas rápidas e reserva do titular).
+ *  - Principal configurável das duas IAs: `google/gemini-helium` (26/12/2026, `ai-core/router/primary.ts`); nenhuma
+ *    tarefa desta lista o usa.
  *  - Embeddings: `google/gemini-embedding-2` (sem reserva: trocar de modelo mudaria o espaço de busca).
  * M7.2 · 7.2.10-A1: a fonte é `@/lib/ai-core/catalog`; aqui só reexporta.
  *

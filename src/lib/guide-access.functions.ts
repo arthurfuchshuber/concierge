@@ -377,6 +377,13 @@ export const getGuideStayStatus = createServerFn({ method: "POST" })
     const { verifyGuestPass } = await import("@/lib/guest-pass.server");
     const passName = verifyGuestPass(data.guest_pass ?? null, `guide:${prop.id}`);
     if (!passName) return empty;
+    // Reserva encerrada, cancelada ou com "não compareceu": nada do andamento sai daqui, só o aviso de
+    // "não compareceu", que é o que faz o guia aberto fechar com a mensagem certa.
+    const { canUseGuide } = await import("@/lib/guide-identification.server");
+    if (!(await canUseGuide(supabaseAdmin, prop.id as string, data.slug))) {
+      const { isStayMarkedNoShow } = await import("@/lib/guest-access.server");
+      return { ...empty, noShow: await isStayMarkedNoShow(prop.id as string, data.checkin_date) };
+    }
 
     const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
     const guest = norm(passName);

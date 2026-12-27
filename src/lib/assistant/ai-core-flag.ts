@@ -19,3 +19,13 @@ export function assistantRouterEnabled(env: Record<string, string | undefined> =
   const v = (env["ASSISTANT_AI_ROUTER"] ?? "").trim().toLowerCase();
   return v === "on" || v === "1" || v === "true";
 }
+
+/**
+ * Base elástica (decisão do titular, 26/12/2026): cada modelo decide quanto pensar e quando passar ao outro; nenhuma
+ * lista de palavras escolhe esforço, passos ou modelo. DESLIGADA por padrão e só vale com o router ligado.
+ */
+export function assistantElasticEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  if (!assistantRouterEnabled(env)) return false;
+  const v = (env["ASSISTANT_AI_ELASTIC"] ?? "").trim().toLowerCase();
+  return v === "on" || v === "1" || v === "true";
+}

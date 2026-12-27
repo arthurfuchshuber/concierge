@@ -17,13 +17,26 @@
  */
 import type { ValidatedTurn } from "@/lib/guest-ai/types";
 import { assertIssued } from "@/lib/guest-ai/trust";
-import type { StayAuthorizationInput, StayCardRow } from "@/lib/guest-ai/policy/stay-authorizations";
+import type { EntryDecisionRow, StayAuthorizationInput, StayCardRow } from "@/lib/guest-ai/policy/stay-authorizations";
 import { resolvePropertyTimezone, type PropertyTimezone } from "@/lib/guest-ai/policy/timezone-source";
 import { GuestAiAbortedError, abortableDb, getGuestAiDb, throwIfAborted, type GuestAiDb } from "./client.server";
 import { PROPERTY_TIMEZONE_COLUMNS, RESERVATION_COLUMNS, STAY_AUTH_AUDIT_COLUMNS, STAY_AUTH_CARD_COLUMNS, cols } from "./projections";
 import { GuestAiReadError } from "./airbnb-thread.server";
+import { NO_AGREEMENTS, staffAgreementEnabled, type StaffAgreements } from "@/lib/staff-agreement";
+import { loadAgreements } from "@/lib/staff-agreement-store.server";
 
 export const R6_AUDIT_ACTION_PREFIX = "guest_arrival_status.late_checkout.";
+
+/** M7.5.67: o que a equipe combinou no chat. Desligado ⇒ `undefined`; sem conseguir ler ⇒ nada combinado. */
+export async function readAgreements(db: GuestAiDb, turn: ValidatedTurn, signal?: AbortSignal): Promise<StaffAgreements | undefined> {
+  if (!staffAgreementEnabled()) return undefined;
+  try {
+    return await loadAgreements(db, turn);
+  } catch (e) {
+    if (e instanceof GuestAiAbortedError || signal?.aborted) throw new GuestAiAbortedError();
+    return NO_AGREEMENTS;
+  }
+}
 
 export type StayAuthorizationSource = Omit<StayAuthorizationInput, "turn" | "now" | "lookup"> & { timezoneResolution: PropertyTimezone };
 
@@ -34,10 +47,10 @@ export async function loadStayAuthorizationSource(turn: ValidatedTurn, deps: { d
   try {
     const prop = await db.from("properties").select(cols(PROPERTY_TIMEZONE_COLUMNS)).eq("id", turn.propertyId).maybeSingle();
     if (prop.error || !prop.data) throw new GuestAiReadError("property_lookup_failed");
-    const p = prop.data as { id: string; owner_id: string | null; country: unknown; state: unknown; checkout_time: string | null };
+    const p = prop.data as { id: string; owner_id: string | null; country: unknown; state: unknown; checkin_time?: string | null; checkout_time: string | null };
     if (p.id !== turn.propertyId || p.owner_id !== turn.tenantId) throw new GuestAiReadError("property_scope_mismatch");
     const tz = resolvePropertyTimezone({ country: p.country, state: p.state });
-    const property = { timezone: tz.status === "resolved" ? tz.timezone : null, checkOutTime: p.checkout_time ?? null };
+    const property = { timezone: tz.status === "resolved" ? tz.timezone : null, checkOutTime: p.checkout_time ?? null, checkInTime: p.checkin_time ?? null };
 
     if (!turn.reservationId) return { reservation: null, stayReservationIds: [], property, cards: [], history: { lookup: "ok", events: [] }, timezoneResolution: tz };
     const res = await db.from("property_reservations").select(cols(RESERVATION_COLUMNS)).eq("id", turn.reservationId).maybeSingle();
@@ -78,8 +91,25 @@ export async function loadStayAuthorizationSource(turn: ValidatedTurn, deps: { d
         history = { lookup: "failed", events: [] };
       }
     }
+    // M7.5.54: decisões da equipe sobre a entrada, só desta conversa. Falha ⇒ nada autorizado para a entrada.
+    let entryDecisions: NonNullable<StayAuthorizationInput["entryDecisions"]>;
+    try {
+      const d = await db
+        .from("guest_ai_human_decisions")
+        .select("status, decided_option_id, decided_at, options")
+        .eq("conversation_id", turn.conversationId)
+        .eq("kind", "early_checkin")
+        .eq("status", "decided")
+        .order("decided_at", { ascending: false })
+        .limit(20);
+      entryDecisions = d.error ? { lookup: "failed", rows: [] } : { lookup: "ok", rows: (d.data ?? []) as EntryDecisionRow[] };
+    } catch (e) {
+      if (e instanceof GuestAiAbortedError || deps.signal?.aborted) throw new GuestAiAbortedError();
+      entryDecisions = { lookup: "failed", rows: [] };
+    }
+    const agreements = await readAgreements(db, turn, deps.signal);
     throwIfAborted(deps.signal);
-    return { reservation: r, stayReservationIds: stayIds, property, cards, history, timezoneResolution: tz };
+    return { reservation: r, stayReservationIds: stayIds, property, cards, history, entryDecisions, ...(agreements ? { agreements } : {}), timezoneResolution: tz };
   } catch (e) {
     if (e instanceof GuestAiAbortedError || deps.signal?.aborted) throw new GuestAiAbortedError();
     throw e instanceof GuestAiReadError ? e : new GuestAiReadError("stay_lookup_failed");

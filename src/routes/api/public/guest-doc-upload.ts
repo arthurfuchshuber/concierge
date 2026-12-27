@@ -124,7 +124,13 @@ export const Route = createFileRoute("/api/public/guest-doc-upload")({
           `guide:${(prop as { id: string }).id}`,
         );
         // Só hóspede com código de reserva ativo conferido na 1ª etapa envia documento.
-        if (!passInfo || !passInfo.verified) {
+        // O formulário ainda não foi concluído aqui, então a reserva é relida pelo código do próprio passe.
+        const { lookupReservationByCode } = await import("@/lib/guest-access.server");
+        const activeStay =
+          !!passInfo?.verified &&
+          !!passInfo.code &&
+          (await lookupReservationByCode(parsed.data.slug, (prop as { id: string }).id, passInfo.code)).ok;
+        if (!activeStay) {
           return new Response(JSON.stringify({ error: "needs_pass", message: GUEST_PASS_MISSING }), { status: 401 });
         }
 

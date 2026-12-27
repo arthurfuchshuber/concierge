@@ -27,7 +27,7 @@ describe("catálogo único: os dois registros saem dele, com os mesmos valores d
     expect(MODEL_TITULAR).toBe("openai/gpt-6-astra");
     expect(MODEL_RESERVA).toBe("google/gemini-3.8-flash");
     expect(EMBEDDING_MODEL).toBe("google/gemini-embedding-2");
-    expect([...AUTHORIZED_TEXT_MODELS]).toEqual(["openai/gpt-6-astra", "google/gemini-3.8-flash"]);
+    expect([...AUTHORIZED_TEXT_MODELS]).toEqual(["openai/gpt-6-astra", "google/gemini-3.8-flash", "google/gemini-helium"]);
     expect([...conventional.AUTHORIZED_TEXT_MODELS]).toEqual([...AUTHORIZED_TEXT_MODELS]);
     expect(conventional.AUTHORIZED_EMBEDDING_MODEL).toBe(EMBEDDING_MODEL);
     expect(GUEST_AI_DEFAULT_MODEL).toBe(MODEL_TITULAR);

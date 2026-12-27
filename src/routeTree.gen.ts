@@ -108,6 +108,7 @@ import { Route as ApiPublicV1PropertiesRouteImport } from './routes/api/public/v
 import { Route as ApiPublicV1ProvidersRouteImport } from './routes/api/public/v1.providers'
 import { Route as ApiPublicV1ReservationsRouteImport } from './routes/api/public/v1.reservations'
 import { Route as ApiPublicV1StakeholdersRouteImport } from './routes/api/public/v1.stakeholders'
+import { Route as ApiPublicV1StatementRouteImport } from './routes/api/public/v1.statement'
 import { Route as ApiPublicV1TasksRouteImport } from './routes/api/public/v1.tasks'
 import { Route as ApiPublicWebhooksProviderRouteImport } from './routes/api/public/webhooks.$provider'
 import { Route as ApiPublicWebhooksAsaasRouteImport } from './routes/api/public/webhooks.asaas'
@@ -132,6 +133,8 @@ import { Route as ApiPublicV1FinanceEntriesRouteImport } from './routes/api/publ
 import { Route as ApiPublicV1FinanceOwnersRouteImport } from './routes/api/public/v1.finance.owners'
 import { Route as ApiPublicV1PayoutsSummaryRouteImport } from './routes/api/public/v1.payouts.summary'
 import { Route as ApiPublicV1StakeholdersIdRouteImport } from './routes/api/public/v1.stakeholders.$id'
+import { Route as ApiPublicV1StatementImportRouteImport } from './routes/api/public/v1.statement.import'
+import { Route as ApiPublicV1StatementSummaryRouteImport } from './routes/api/public/v1.statement.summary'
 import { Route as ApiPublicV1TasksIdRouteImport } from './routes/api/public/v1.tasks.$id'
 import { Route as ApiPublicWebhooksBtgCallbackRouteImport } from './routes/api/public/webhooks.btg.callback'
 import { Route as ApiPublicV1ConversationsIdMessagesRouteImport } from './routes/api/public/v1.conversations.$id.messages'
@@ -686,6 +689,11 @@ const ApiPublicV1StakeholdersRoute = ApiPublicV1StakeholdersRouteImport.update({
   path: '/api/public/v1/stakeholders',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1StatementRoute = ApiPublicV1StatementRouteImport.update({
+  id: '/api/public/v1/statement',
+  path: '/api/public/v1/statement',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1TasksRoute = ApiPublicV1TasksRouteImport.update({
   id: '/api/public/v1/tasks',
   path: '/api/public/v1/tasks',
@@ -818,6 +826,18 @@ const ApiPublicV1StakeholdersIdRoute =
     id: '/$id',
     path: '/$id',
     getParentRoute: () => ApiPublicV1StakeholdersRoute,
+  } as any)
+const ApiPublicV1StatementImportRoute =
+  ApiPublicV1StatementImportRouteImport.update({
+    id: '/import',
+    path: '/import',
+    getParentRoute: () => ApiPublicV1StatementRoute,
+  } as any)
+const ApiPublicV1StatementSummaryRoute =
+  ApiPublicV1StatementSummaryRouteImport.update({
+    id: '/summary',
+    path: '/summary',
+    getParentRoute: () => ApiPublicV1StatementRoute,
   } as any)
 const ApiPublicV1TasksIdRoute = ApiPublicV1TasksIdRouteImport.update({
   id: '/$id',
@@ -994,6 +1014,7 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
   '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRouteWithChildren
   '/api/public/v1/stakeholders': typeof ApiPublicV1StakeholdersRouteWithChildren
+  '/api/public/v1/statement': typeof ApiPublicV1StatementRouteWithChildren
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/webhooks/$provider': typeof ApiPublicWebhooksProviderRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
@@ -1020,6 +1041,8 @@ export interface FileRoutesByFullPath {
   '/api/public/v1/finance/owners': typeof ApiPublicV1FinanceOwnersRoute
   '/api/public/v1/payouts/summary': typeof ApiPublicV1PayoutsSummaryRoute
   '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
+  '/api/public/v1/statement/import': typeof ApiPublicV1StatementImportRoute
+  '/api/public/v1/statement/summary': typeof ApiPublicV1StatementSummaryRoute
   '/api/public/v1/tasks/$id': typeof ApiPublicV1TasksIdRoute
   '/api/public/webhooks/btg/callback': typeof ApiPublicWebhooksBtgCallbackRoute
   '/api/public/v1/conversations/$id/messages': typeof ApiPublicV1ConversationsIdMessagesRoute
@@ -1128,6 +1151,7 @@ export interface FileRoutesByTo {
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
   '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRouteWithChildren
   '/api/public/v1/stakeholders': typeof ApiPublicV1StakeholdersRouteWithChildren
+  '/api/public/v1/statement': typeof ApiPublicV1StatementRouteWithChildren
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/webhooks/$provider': typeof ApiPublicWebhooksProviderRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
@@ -1154,6 +1178,8 @@ export interface FileRoutesByTo {
   '/api/public/v1/finance/owners': typeof ApiPublicV1FinanceOwnersRoute
   '/api/public/v1/payouts/summary': typeof ApiPublicV1PayoutsSummaryRoute
   '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
+  '/api/public/v1/statement/import': typeof ApiPublicV1StatementImportRoute
+  '/api/public/v1/statement/summary': typeof ApiPublicV1StatementSummaryRoute
   '/api/public/v1/tasks/$id': typeof ApiPublicV1TasksIdRoute
   '/api/public/webhooks/btg/callback': typeof ApiPublicWebhooksBtgCallbackRoute
   '/api/public/v1/conversations/$id/messages': typeof ApiPublicV1ConversationsIdMessagesRoute
@@ -1267,6 +1293,7 @@ export interface FileRoutesById {
   '/api/public/v1/providers': typeof ApiPublicV1ProvidersRoute
   '/api/public/v1/reservations': typeof ApiPublicV1ReservationsRouteWithChildren
   '/api/public/v1/stakeholders': typeof ApiPublicV1StakeholdersRouteWithChildren
+  '/api/public/v1/statement': typeof ApiPublicV1StatementRouteWithChildren
   '/api/public/v1/tasks': typeof ApiPublicV1TasksRouteWithChildren
   '/api/public/webhooks/$provider': typeof ApiPublicWebhooksProviderRoute
   '/api/public/webhooks/asaas': typeof ApiPublicWebhooksAsaasRoute
@@ -1293,6 +1320,8 @@ export interface FileRoutesById {
   '/api/public/v1/finance/owners': typeof ApiPublicV1FinanceOwnersRoute
   '/api/public/v1/payouts/summary': typeof ApiPublicV1PayoutsSummaryRoute
   '/api/public/v1/stakeholders/$id': typeof ApiPublicV1StakeholdersIdRoute
+  '/api/public/v1/statement/import': typeof ApiPublicV1StatementImportRoute
+  '/api/public/v1/statement/summary': typeof ApiPublicV1StatementSummaryRoute
   '/api/public/v1/tasks/$id': typeof ApiPublicV1TasksIdRoute
   '/api/public/webhooks/btg/callback': typeof ApiPublicWebhooksBtgCallbackRoute
   '/api/public/v1/conversations/$id/messages': typeof ApiPublicV1ConversationsIdMessagesRoute
@@ -1406,6 +1435,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/providers'
     | '/api/public/v1/reservations'
     | '/api/public/v1/stakeholders'
+    | '/api/public/v1/statement'
     | '/api/public/v1/tasks'
     | '/api/public/webhooks/$provider'
     | '/api/public/webhooks/asaas'
@@ -1432,6 +1462,8 @@ export interface FileRouteTypes {
     | '/api/public/v1/finance/owners'
     | '/api/public/v1/payouts/summary'
     | '/api/public/v1/stakeholders/$id'
+    | '/api/public/v1/statement/import'
+    | '/api/public/v1/statement/summary'
     | '/api/public/v1/tasks/$id'
     | '/api/public/webhooks/btg/callback'
     | '/api/public/v1/conversations/$id/messages'
@@ -1540,6 +1572,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/providers'
     | '/api/public/v1/reservations'
     | '/api/public/v1/stakeholders'
+    | '/api/public/v1/statement'
     | '/api/public/v1/tasks'
     | '/api/public/webhooks/$provider'
     | '/api/public/webhooks/asaas'
@@ -1566,6 +1599,8 @@ export interface FileRouteTypes {
     | '/api/public/v1/finance/owners'
     | '/api/public/v1/payouts/summary'
     | '/api/public/v1/stakeholders/$id'
+    | '/api/public/v1/statement/import'
+    | '/api/public/v1/statement/summary'
     | '/api/public/v1/tasks/$id'
     | '/api/public/webhooks/btg/callback'
     | '/api/public/v1/conversations/$id/messages'
@@ -1678,6 +1713,7 @@ export interface FileRouteTypes {
     | '/api/public/v1/providers'
     | '/api/public/v1/reservations'
     | '/api/public/v1/stakeholders'
+    | '/api/public/v1/statement'
     | '/api/public/v1/tasks'
     | '/api/public/webhooks/$provider'
     | '/api/public/webhooks/asaas'
@@ -1704,6 +1740,8 @@ export interface FileRouteTypes {
     | '/api/public/v1/finance/owners'
     | '/api/public/v1/payouts/summary'
     | '/api/public/v1/stakeholders/$id'
+    | '/api/public/v1/statement/import'
+    | '/api/public/v1/statement/summary'
     | '/api/public/v1/tasks/$id'
     | '/api/public/webhooks/btg/callback'
     | '/api/public/v1/conversations/$id/messages'
@@ -1790,6 +1828,7 @@ export interface RootRouteChildren {
   ApiPublicV1ProvidersRoute: typeof ApiPublicV1ProvidersRoute
   ApiPublicV1ReservationsRoute: typeof ApiPublicV1ReservationsRouteWithChildren
   ApiPublicV1StakeholdersRoute: typeof ApiPublicV1StakeholdersRouteWithChildren
+  ApiPublicV1StatementRoute: typeof ApiPublicV1StatementRouteWithChildren
   ApiPublicV1TasksRoute: typeof ApiPublicV1TasksRouteWithChildren
   ApiPublicWebhooksProviderRoute: typeof ApiPublicWebhooksProviderRoute
   ApiPublicWebhooksAsaasRoute: typeof ApiPublicWebhooksAsaasRoute
@@ -2501,6 +2540,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1StakeholdersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/statement': {
+      id: '/api/public/v1/statement'
+      path: '/api/public/v1/statement'
+      fullPath: '/api/public/v1/statement'
+      preLoaderRoute: typeof ApiPublicV1StatementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/tasks': {
       id: '/api/public/v1/tasks'
       path: '/api/public/v1/tasks'
@@ -2668,6 +2714,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/v1/stakeholders/$id'
       preLoaderRoute: typeof ApiPublicV1StakeholdersIdRouteImport
       parentRoute: typeof ApiPublicV1StakeholdersRoute
+    }
+    '/api/public/v1/statement/import': {
+      id: '/api/public/v1/statement/import'
+      path: '/import'
+      fullPath: '/api/public/v1/statement/import'
+      preLoaderRoute: typeof ApiPublicV1StatementImportRouteImport
+      parentRoute: typeof ApiPublicV1StatementRoute
+    }
+    '/api/public/v1/statement/summary': {
+      id: '/api/public/v1/statement/summary'
+      path: '/summary'
+      fullPath: '/api/public/v1/statement/summary'
+      preLoaderRoute: typeof ApiPublicV1StatementSummaryRouteImport
+      parentRoute: typeof ApiPublicV1StatementRoute
     }
     '/api/public/v1/tasks/$id': {
       id: '/api/public/v1/tasks/$id'
@@ -3038,6 +3098,19 @@ const ApiPublicV1StakeholdersRouteWithChildren =
     ApiPublicV1StakeholdersRouteChildren,
   )
 
+interface ApiPublicV1StatementRouteChildren {
+  ApiPublicV1StatementImportRoute: typeof ApiPublicV1StatementImportRoute
+  ApiPublicV1StatementSummaryRoute: typeof ApiPublicV1StatementSummaryRoute
+}
+
+const ApiPublicV1StatementRouteChildren: ApiPublicV1StatementRouteChildren = {
+  ApiPublicV1StatementImportRoute: ApiPublicV1StatementImportRoute,
+  ApiPublicV1StatementSummaryRoute: ApiPublicV1StatementSummaryRoute,
+}
+
+const ApiPublicV1StatementRouteWithChildren =
+  ApiPublicV1StatementRoute._addFileChildren(ApiPublicV1StatementRouteChildren)
+
 interface ApiPublicV1TasksRouteChildren {
   ApiPublicV1TasksIdRoute: typeof ApiPublicV1TasksIdRoute
 }
@@ -3150,6 +3223,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicV1ProvidersRoute: ApiPublicV1ProvidersRoute,
   ApiPublicV1ReservationsRoute: ApiPublicV1ReservationsRouteWithChildren,
   ApiPublicV1StakeholdersRoute: ApiPublicV1StakeholdersRouteWithChildren,
+  ApiPublicV1StatementRoute: ApiPublicV1StatementRouteWithChildren,
   ApiPublicV1TasksRoute: ApiPublicV1TasksRouteWithChildren,
   ApiPublicWebhooksProviderRoute: ApiPublicWebhooksProviderRoute,
   ApiPublicWebhooksAsaasRoute: ApiPublicWebhooksAsaasRoute,

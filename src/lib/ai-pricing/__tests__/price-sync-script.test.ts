@@ -19,7 +19,7 @@ import {
 } from "../catalog";
 import { FLASH_DATED, googleMarkdown, openAiImageMarkdown, openAiMarkdown } from "./fixtures";
 
-const NOW = Date.parse("2026-12-10T09:17:00Z");
+const NOW = Date.parse("2026-12-27T09:17:00Z");
 const page = (body: string, over: { status?: number; type?: string; url?: string } = {}) => {
   const res = new Response(body, {
     status: over.status ?? 200,
@@ -51,7 +51,7 @@ describe("rotina de consulta aos preços oficiais", () => {
     expect(
       r.reports.map((s) => [s.ok, s.sha256?.length, s.targets.map((t) => t.confirmed)]),
     ).toEqual([
-      [true, 64, [6, 1]],
+      [true, 64, [6, 3, 1]],
       [true, 64, [4]],
       [true, 64, [3]],
     ]);
@@ -61,19 +61,19 @@ describe("rotina de consulta aos preços oficiais", () => {
   it("preço novo: proposta com fonte e data, versão seguinte do catálogo, sem duplicar ao rodar de novo", async () => {
     const r = await runPriceCheck({ nowMs: NOW, fetchImpl: web(page(googleMarkdown(RAISED))) });
     expect(r.problems).toEqual([]);
-    expect(r.version).toBe("2026-12-10.1");
+    expect(r.version).toBe("2026-12-27.1");
     expect(r.additions).toHaveLength(1);
     expect(r.additions[0]).toMatchObject({
       modelId: "google/gemini-3.8-flash",
       rateCategory: "input",
       price: "0.9",
-      validFrom: "2026-12-10T09:17:00Z",
-      sourceCheckedAt: "2026-12-10T09:17:00Z",
+      validFrom: "2026-12-27T09:17:00Z",
+      sourceCheckedAt: "2026-12-27T09:17:00Z",
       origin: "sync",
-      catalogVersion: "2026-12-10.1",
+      catalogVersion: "2026-12-27.1",
     });
     expect(renderSummary(r, NOW)).toContain(
-      "| google/gemini-3.8-flash | input | 0.9 | 2026-12-10T09:17:00Z | 2027-01-01T00:00:00Z | 1 |",
+      "| google/gemini-3.8-flash | input | 0.9 | 2026-12-27T09:17:00Z | 2027-01-01T00:00:00Z | 1 |",
     );
     const again = await runPriceCheck({
       nowMs: NOW + 86_400_000,
@@ -82,8 +82,8 @@ describe("rotina de consulta aos preços oficiais", () => {
       currentVersion: r.version,
     });
     expect(again.additions).toEqual([]);
-    expect(nextCatalogVersion("2026-12-10.1", NOW)).toBe("2026-12-10.2");
-    expect(nextCatalogVersion(PRICE_CATALOG_VERSION, NOW)).toBe("2026-12-10.1");
+    expect(nextCatalogVersion("2026-12-27.1", NOW)).toBe("2026-12-27.2");
+    expect(nextCatalogVersion(PRICE_CATALOG_VERSION, NOW)).toBe("2026-12-27.1");
   });
 
   it("fonte ilegível, fora do ar, em outro domínio ou em outro formato: nada é proposto para ela e a execução pede atenção", async () => {
@@ -110,7 +110,9 @@ describe("rotina de consulta aos preços oficiais", () => {
     expect(priceCliffs(semSucessor, NOW)).toEqual([
       expect.stringContaining("google/gemini-3.8-flash"),
     ]);
-    expect(priceCliffs(semSucessor, Date.parse("2026-11-30T00:00:00Z"))).toEqual([]); // ainda a mais de 30 dias
+    // só o Flash: em novembro o Helium ainda não tinha preço no catálogo
+    const soFlash = semSucessor.filter((v) => v.modelId === "google/gemini-3.8-flash");
+    expect(priceCliffs(soFlash, Date.parse("2026-11-30T00:00:00Z"))).toEqual([]); // ainda a mais de 30 dias
   });
 
   it("escreve a proposta: linhas novas no catálogo (sem tocar as existentes), versão nova e migration que só acrescenta", async () => {
@@ -124,12 +126,12 @@ describe("rotina de consulta aos preços oficiais", () => {
       const files = writeProposal(r.additions, r.version, NOW, root);
       expect(files).toEqual([
         "src/lib/ai-pricing/price-catalog.ts",
-        "supabase/migrations/20261210091700_ai_price_catalog_2026_12_10_1.sql",
+        "supabase/migrations/20261227091700_ai_price_catalog_2026_12_27_1.sql",
       ]);
       const before = readFileSync(original, "utf8");
       const after = readFileSync(path.join(root, files[0]!), "utf8");
       expect(after).toContain(
-        'export const PRICE_CATALOG_VERSION = "2026-12-10.1"; // catalog:version',
+        'export const PRICE_CATALOG_VERSION = "2026-12-27.1"; // catalog:version',
       );
       const entries = (src: string) =>
         src
@@ -143,11 +145,11 @@ describe("rotina de consulta aos preços oficiais", () => {
       expect(all).toHaveLength(PRICE_CATALOG.length + 1);
       expect(catalogProblems(all)).toEqual([]);
       expect(readdirSync(path.join(root, "supabase/migrations"))).toEqual([
-        "20261210091700_ai_price_catalog_2026_12_10_1.sql",
+        "20261227091700_ai_price_catalog_2026_12_27_1.sql",
       ]);
       const sql = readFileSync(path.join(root, files[1]!), "utf8");
       expect(sql).toContain("-- catalog:begin");
-      expect(sql).toContain("|input|2026-12-10T09:17:00Z|r1'");
+      expect(sql).toContain("|input|2026-12-27T09:17:00Z|r1'");
       expect(sql.trim().endsWith("commit;")).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });

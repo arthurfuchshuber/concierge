@@ -71,18 +71,16 @@ describe("A3 · elegibilidade e origens no slot", () => {
     const r = await slot({ text: "", formalChangeRequests: ["late_checkout"] }, { opened: true, reason: "Late checkout" });
     expect(r?.formalChange?.origins).toEqual(["modelo", "decisao_1_clique"]);
   });
-  it("O08 códigos do 4a: pendente, virada no mesmo dia; autônomo não contribui", async () => {
+  it("O08 códigos do 4a: pendente; autônomo não contribui", async () => {
     const pend = await slot({ text: "", formalChangeRequests: ["late_checkout"] }, { opened: false, code: "pending_exists", reason: "x" });
     expect(pend?.formalChange?.origins).toEqual(["modelo", "decisao_1_clique_pendente"]);
     const ex = await slot({ text: "", formalChangeRequests: ["late_checkout"] }, { opened: false, code: "exists", reason: "x" });
     expect(ex?.formalChange?.origins).toEqual(["modelo", "decisao_1_clique_pendente"]);
-    const turn = await slot({ text: "", formalChangeRequests: ["late_checkout"] }, { opened: false, code: "same_day_turnover", reason: "x" });
-    expect(turn?.formalChange?.origins).toEqual(["modelo", "virada_mesmo_dia"]);
     expect(decisionOrigin({ opened: false, code: "autonomous_late_arrival" })).toBeNull();
     expect(decisionOrigin({ opened: false, code: "invalid" })).toBeNull();
   });
   it("O09 decisão aberta com texto validado (segue pelo 4b) ⇒ modelo, decisao_1_clique, slot_4b", async () => {
-    const r = await slot({ text: "Vou verificar com a equipe.", formalChangeRequests: ["late_checkout"] }, { opened: true, reason: "x" });
+    const r = await slot({ text: "Vou verificar com a equipe.", formalChangeRequests: ["early_checkin"] }, { opened: true, reason: "x" });
     expect(r?.formalChange?.origins).toEqual(["modelo", "decisao_1_clique", "slot_4b"]);
   });
   it("O10 fallback sem modelo acha o pedido ⇒ fallback_sem_modelo, sem modelo", async () => {

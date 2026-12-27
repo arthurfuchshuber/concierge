@@ -57,6 +57,8 @@ export interface ValidationInput {
   monetary?: unknown;
 }
 
+/** Intenções que o silêncio aceita só quando os fatos mostram que o hóspede já foi avisado naquele caso (M7.5.70). */
+const TOLD_COMPATIBLE_INTENTS: readonly string[] = ["problem_report", "operational_request"];
 /** Mesmo limite do parser (fonte única). */
 export const REPLY_MAX_CHARS = DECISION_LIMITS.replyMaxChars;
 
@@ -138,12 +140,14 @@ export function validateDecision(input: ValidationInput): ValidationReport {
   if (ownership.gate.humanOwnsTopic && d.commitments.length > 0 && input.teamTopic?.state !== "ack") add("human_owned_topic_commitment");
   if (ownership.gate.needsClarification && d.strategy !== "clarify") add("ambiguous_case_requires_clarify");
 
-  // 5) B2.1 — silêncio: legítimo, explícito e só quando nada exige resposta
+  // 5) B2.1 — silêncio: legítimo, explícito e só quando nada exige resposta. M7.5.70: a intenção é sinal, não prova; relato
+  //    de um problema que já está com a equipe, com o aviso de retorno entregue ao hóspede, não deixa resposta devendo.
+  const alreadyTold = input.teamTopic?.alreadyTold === "settled";
   if ((d.strategy === "silence") !== !sig.shouldReply) add("silence_strategy_mismatch");
   if (!sig.shouldReply && d.reply) add("silence_with_reply");
   if (
     !sig.shouldReply &&
-    (sig.intents.some((i) => !SILENCE_COMPATIBLE_INTENTS.includes(i)) ||
+    (sig.intents.some((i) => !SILENCE_COMPATIBLE_INTENTS.includes(i) && !(alreadyTold && TOLD_COMPATIBLE_INTENTS.includes(i))) ||
       d.handoff.needed ||
       d.commitments.length > 0 ||
       d.credentialIntent !== "none" ||

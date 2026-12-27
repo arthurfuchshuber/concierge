@@ -44,19 +44,20 @@ import { createTurnGenerator } from "@/lib/guest-ai/turn/generator.server";
 
 const TITULAR = "openai/gpt-6-astra";
 const RESERVA = "google/gemini-3.8-flash";
+const HELIUM = "google/gemini-helium"; // decisão do titular (26/12/2026): principal configurável das duas IAs
 
 describe("catálogo único de modelos", () => {
-  it("só os dois modelos autorizados (mais o de embeddings) existem no SaaS", () => {
-    expect([...AUTHORIZED_TEXT_MODELS].sort()).toEqual([RESERVA, TITULAR].sort());
+  it("só os três modelos autorizados (mais o de embeddings) existem no SaaS", () => {
+    expect([...AUTHORIZED_TEXT_MODELS].sort()).toEqual([RESERVA, TITULAR, HELIUM].sort());
     expect(AUTHORIZED_EMBEDDING_MODEL).toBe("google/gemini-embedding-2");
     for (const [task, model] of Object.entries(AI_MODELS)) {
       if (task === "embeddings") expect(model).toBe(AUTHORIZED_EMBEDDING_MODEL);
-      else expect(AUTHORIZED_TEXT_MODELS).toContain(model);
+      else expect([TITULAR, RESERVA]).toContain(model); // nenhuma função convencional usa o Helium
     }
   });
 
-  it("registro da Guest AI contém estritamente Titular e Reserva", () => {
-    expect([...GUEST_AI_MODELS.keys()].sort()).toEqual([RESERVA, TITULAR].sort());
+  it("registro da Guest AI contém estritamente Titular, Reserva e Helium", () => {
+    expect([...GUEST_AI_MODELS.keys()].sort()).toEqual([RESERVA, TITULAR, HELIUM].sort());
   });
 
   it("Titular é o padrão global; Reserva só como reserva e rotina de fundo", () => {
@@ -85,7 +86,7 @@ describe("catálogo único de modelos", () => {
   it("reserva automática: Titular → Reserva (e Reserva → Titular nas funções convencionais)", () => {
     expect(fallbackModel(TITULAR)).toBe(RESERVA);
     expect(fallbackModel(RESERVA)).toBe(TITULAR);
-    expect(Object.keys(FALLBACK_MODELS).sort()).toEqual([RESERVA, TITULAR].sort());
+    expect(Object.keys(FALLBACK_MODELS).sort()).toEqual([RESERVA, TITULAR, HELIUM].sort());
     expect(guestFallbackModel(TITULAR)).toBe(RESERVA);
     expect(guestFallbackModel(RESERVA)).toBeNull();
   });

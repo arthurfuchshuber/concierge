@@ -236,7 +236,7 @@ export function looksLikeAction(message: string): boolean {
  */
 export function reasoningFor(
   message: string,
-  opts?: { isAction?: boolean; highRisk?: boolean },
+  opts?: { isAction?: boolean },
 ): ReasoningEffort {
   return classifyMessage(message, opts).effort;
 }
@@ -247,18 +247,17 @@ export function reasoningFor(
  */
 export type MessageCategory = "trivial" | "lookup" | "informativa" | "analitica" | "acao";
 
-export function categoryOf(message: string, opts?: { isAction?: boolean; highRisk?: boolean }): MessageCategory {
+export function categoryOf(message: string, opts?: { isAction?: boolean }): MessageCategory {
   return classifyMessage(message, opts).category;
 }
 
 /** Classificação única: categoria + esforço. `reasoningFor` e `categoryOf` leem daqui. */
 export function classifyMessage(
   message: string,
-  opts?: { isAction?: boolean; highRisk?: boolean },
+  opts?: { isAction?: boolean },
 ): { category: MessageCategory; effort: ReasoningEffort } {
   const r = (category: MessageCategory, effort: ReasoningEffort) => ({ category, effort });
   if (opts?.isAction) return r("acao", "max");
-  if (opts?.highRisk) return r("analitica", "max");
   if (TOUCHY.some((k) => norm(message).includes(norm(k)))) return r("analitica", "max");
   // 25/09/2026: montar uma ação (achar imóvel, preparar rascunho) não precisa
   // do topo — a gravação passa por cartão de confirmação. "high" responde bem

@@ -189,7 +189,7 @@ describe("Decisão · slot (silêncio absoluto da IA)", () => {
 
   it("pedido de exceção ⇒ abre a decisão e push prioritário; o texto VALIDADO do modelo é preservado (diretiva 11/11/2026)", async () => {
     const openDecision = vi.fn(async () => ({ opened: true, reason: "Decisão pendente · late check-out às 13h" }));
-    const r = await requestGuestAiReply(REQ, slotDeps({ generate: async () => stored(), openDecision }) as never);
+    const r = await requestGuestAiReply(REQ, slotDeps({ generate: async () => stored({ handoffNeeded: true }), openDecision }) as never);
     expect(openDecision).toHaveBeenCalledWith(expect.objectContaining({ conversationId: "c1", triggerMessageId: "m1", formalChangeRequests: ["late_checkout"] }));
     expect({ ...r, formalChange: undefined }).toEqual({ reply: "Vou verificar com a equipe!", handoff: true, handoffReason: "Decisão pendente · late check-out às 13h", handoffUrgency: "high" });  // A3: rastro conferido no oráculo m7572-a3
   });
@@ -202,7 +202,7 @@ describe("Decisão · slot (silêncio absoluto da IA)", () => {
 
   it("já havia decisão aberta para o assunto ⇒ o texto validado (demais assuntos) segue; sem texto, encaminhamento silencioso", async () => {
     const openDecision = async () => ({ opened: false, code: "exists", reason: "Decisão pendente · x" });
-    const r = await requestGuestAiReply(REQ, slotDeps({ generate: async () => stored(), openDecision }) as never);
+    const r = await requestGuestAiReply(REQ, slotDeps({ generate: async () => stored({ handoffNeeded: true }), openDecision }) as never);
     expect(r).toMatchObject({ reply: "Vou verificar com a equipe!", handoff: true, handoffReason: "Decisão pendente · x" });
     const mute = await requestGuestAiReply(REQ, slotDeps({ generate: async () => stored({ text: "" }), openDecision }) as never);
     expect(mute?.reply).toBe("");
@@ -210,7 +210,7 @@ describe("Decisão · slot (silêncio absoluto da IA)", () => {
 
   it("late check-out já autorizado ou falha ao abrir (tabela ausente) ⇒ responde e AINDA avisa a equipe (alteração formal)", async () => {
     for (const code of ["already_authorized", "error", "not_an_exception"]) {
-      const r = await requestGuestAiReply(REQ, slotDeps({ generate: async () => stored(), openDecision: async () => ({ opened: false, code }) }) as never);
+      const r = await requestGuestAiReply(REQ, slotDeps({ generate: async () => stored({ handoffNeeded: true }), openDecision: async () => ({ opened: false, code }) }) as never);
       expect({ ...r, formalChange: undefined }, code).toEqual({ reply: "Vou verificar com a equipe!", handoff: true, handoffReason: "Pedido de alteração formal: late check-out", handoffUrgency: "normal" });  // A3: rastro conferido no oráculo m7572-a3
     }
   });
@@ -409,7 +409,7 @@ describe("Decisão · resposta da IA (D9)", () => {
   const input: DecisionReplyInput = {
     conversationId: "00000000-0000-4000-8000-0000000000c1", triggerMessageId: null,
     kind: "late_checkout", intent: "approve", time: "13:00", officialCheckout: "11:00", officialCheckin: "15:00",
-    guestName: "Mariana", guestMessage: "Posso sair às 13h?", propertyName: "Studio 104", forbiddenValues: ["4321", "senha-wifi-123"],
+    guestName: "Mariana", guestMessage: "Posso sair às 13h?", propertyName: "Studio 104", voice: { surface: "airbnb", country: "Brasil" }, forbiddenValues: ["4321", "senha-wifi-123"],
   };
   const ok = (text: string) => ({ ok: true as const, text, finishReason: "stop" as const, telemetry: {} as never });
 
@@ -514,6 +514,7 @@ describe("Decisão · tipos de exceção real", () => {
       guestName: "Mariana",
       guestMessage: "Preciso cancelar e quero o reembolso integral.",
       propertyName: "Studio 104",
+      voice: { surface: "airbnb", country: "Brasil" },
       forbiddenValues: [],
     };
     expect(fallbackDecisionReply(base)).toMatch(/política da sua reserva/);

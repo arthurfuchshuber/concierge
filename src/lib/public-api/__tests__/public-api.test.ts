@@ -1235,7 +1235,7 @@ describe("financeiro do proprietário", () => {
 
 // ============================== 17/12/2026: tudo que a conta permite (documentos, contratos, cadastros, atendimento, acessos) ==============================
 import { apiAccessFieldDef, apiAccessFields } from "../property-fields";
-import { contractById, readAccessFields, readContracts, readConversations, readDocumentFile, readDocuments, readMessages, readStakeholders } from "../read-account.server";
+import { contractById, readAccessFields, readContracts, readConversations, readDocumentFile, readDocuments, readMessages, readStakeholders, stakeholderById } from "../read-account.server";
 import { removeDocument, saveStakeholderViaKey, sendConversationMessage, stakeholderPatchOf, syncContracts, updateAccessField, uploadDocument } from "../write-account.server";
 
 describe("tudo que a conta permite: documentos, contratos, cadastros, atendimento e acessos", () => {
@@ -1260,6 +1260,7 @@ describe("tudo que a conta permite: documentos, contratos, cadastros, atendiment
         { id: OWN_OTHER, account_owner_id: OTHER, name: "Alheio", status: "active" },
       ],
       service_providers: [{ id: "p-1", account_owner_id: OWNER, name: "Ana Limpezas", status: "active", categories: ["limpeza"], category: "limpeza" }],
+      property_providers: [{ id: "pp-1", account_owner_id: OWNER, property_id: P1, provider_id: "p-1" }],
       owner_loose_documents: [
         { id: DOC1, account_owner_id: OWNER, stakeholder_id: OWN1, name: "Contrato", size_bytes: 1200, created_at: "2026-12-01T10:00:00Z", storage_path: "x/y/z.pdf" },
         { id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2", account_owner_id: OWNER, stakeholder_id: OWN2, name: "Procuração", size_bytes: 800, created_at: "2026-12-02T10:00:00Z" },
@@ -1334,6 +1335,10 @@ describe("tudo que a conta permite: documentos, contratos, cadastros, atendiment
     expect((await readStakeholders(db, caller(["stakeholders:read"]), [P1, P2], "owner")).map((o) => o.name).sort()).toEqual(["Bruno Sá", "Carla Dias"]);
     expect((await readStakeholders(db, caller(["stakeholders:read"], [P1]), [P1], "owner")).map((o) => o.name)).toEqual(["Carla Dias"]);
     expect((await readStakeholders(db, caller(["stakeholders:read"]), [P1, P2], "provider"))[0]).toMatchObject({ name: "Ana Limpezas", categories: ["limpeza"] });
+    // Chave restrita a imóveis: só os prestadores vinculados a esses imóveis (p-1 está no P1, não no P2).
+    expect((await readStakeholders(db, caller(["stakeholders:read"], [P1]), [P1], "provider")).map((o) => o.name)).toEqual(["Ana Limpezas"]);
+    expect(await readStakeholders(db, caller(["stakeholders:read"], [P2]), [P2], "provider")).toEqual([]);
+    await expect(stakeholderById(db, caller(["stakeholders:read"], [P2]), [P2], "provider", "p-1")).rejects.toThrow("Cadastro não encontrado.");
     await saveStakeholderViaKey(db, caller(["stakeholders:write"]), [P1, P2], "owner", OWN1, { phone: "45999990000" });
     const [sent, ctx] = acct.saveStakeholder.mock.calls[0]!;
     expect(sent).toMatchObject({ kind: "owner", id: OWN1, accountOwnerId: OWNER, name: "Carla Dias", doc: "52998224725", email: "carla@x.com", phone: "45999990000", status: "paused" });
@@ -1556,6 +1561,65 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
     ]);
     expect(out.reservations_with_estimated_split).toBe(1);
     expect(await readPayoutSummary(db, OWNER, [], { from: "2026-12-01", to: "2026-12-31" })).toMatchObject({ data: [], reservations_without_amount: 0 });
+  });
+
+  it("resumo por anúncio: gêmeo separado do principal, totais sem mudar, filtro por anúncio e sem prova à parte", async () => {
+    const base = await payoutDb(generateApiKey(), []);
+    const extra = fakeDb({
+      channex_twin_links: [
+        { property_id: P1, primary_listing_id: "1", primary_title: "Casa Principal", twin_listing_id: "9", twin_title: "Casa Gêmea", airbnb_rating: 4.8, status: "active" },
+        { property_id: P2, primary_listing_id: "2", primary_title: "X", twin_listing_id: "8", twin_title: "Desfeito", airbnb_rating: 5, status: "removed" },
+      ],
+      channel_reservation_listing: [
+        { reservation_id: "p1", property_id: P1, listing_id: "1" },
+        { reservation_id: "p2", property_id: P1, listing_id: "9" },
+        { reservation_id: "p3", property_id: P2, listing_id: "2" },
+        { reservation_id: "p7", property_id: P2, listing_id: null },
+        { reservation_id: "p9", property_id: P_OTHER, listing_id: "77" },
+      ],
+      property_listing_raw_data: [{ property_id: P1, airbnb_listing_id: "1" }, { property_id: P2, airbnb_listing_id: "2" }],
+      properties: [{ id: P1, name: "Casa Um", airbnb_rating: 4.95 }, { id: P2, name: "Casa Dois", airbnb_rating: null }],
+    });
+    const own = new Set(["channex_twin_links", "channel_reservation_listing", "property_listing_raw_data", "properties"]);
+    const db: ApiDb = { from: (t: string) => (own.has(t) ? extra.db.from(t) : base.from(t)) };
+    const range = { from: "2026-12-01", to: "2026-12-31" };
+    const out = await readPayoutSummary(db, OWNER, [P1, P2], range);
+    expect(out.by_listing).toEqual([
+      { property_id: P1, listing: { id: "1", title: "Casa Principal", is_twin: false }, reservations: 1, total_amount: 449.84 },
+      { property_id: P2, listing: { id: null, title: null, is_twin: false }, reservations: 1, total_amount: 400 },
+      { property_id: P1, listing: { id: "9", title: "Casa Gêmea", is_twin: true }, reservations: 1, total_amount: 300 },
+      { property_id: P2, listing: { id: "2", title: "Casa Dois", is_twin: false }, reservations: 1, total_amount: 200 },
+    ]);
+    expect(out.data[0]?.total_amount).toBe(1349.84);
+    expect(out.reservations_without_listing).toBe(2);
+    const twin = await readPayoutSummary(db, OWNER, [P1, P2], range, "9");
+    expect(twin.data[0]).toMatchObject({ reservations: 1, total_amount: 300 });
+    expect(twin.by_listing).toHaveLength(1);
+    // Diz quantas reservas da MESMA casa ficaram de fora por falta de prova: nenhuma na casa 1, duas na casa 2 (uma sem valor).
+    expect(twin.reservations_without_listing).toBe(0);
+    expect((await readPayoutSummary(db, OWNER, [P1, P2], range, "2")).reservations_without_listing).toBe(2);
+    // Anúncio de imóvel fora da chave não devolve nada.
+    expect((await readPayoutSummary(db, OWNER, [P1, P2], range, "77")).data).toEqual([]);
+
+    // Sem conseguir ler o anúncio: totais intactos e separação nula; com o filtro, falha em vez de responder errado.
+    const broken: ApiDb = {
+      from: (t: string) => {
+        if (t === "channel_reservation_listing") throw new Error("fora do ar");
+        return db.from(t);
+      },
+    };
+    const partial = await readPayoutSummary(broken, OWNER, [P1, P2], range);
+    expect(partial.by_listing).toBeNull();
+    expect(partial.reservations_without_listing).toBeNull();
+    expect(partial.data).toEqual(out.data);
+    await expect(readPayoutSummary(broken, OWNER, [P1, P2], range, "9")).rejects.toThrow();
+
+    const props = await readProperties(db, [P1, P2], OWNER);
+    expect(props.find((p) => p.id === P1)?.listings).toEqual([
+      { id: "1", title: "Casa Principal", is_twin: false, rating: 4.95 },
+      { id: "9", title: "Casa Gêmea", is_twin: true, rating: 4.8 },
+    ]);
+    expect(props.find((p) => p.id === P2)?.listings).toEqual([{ id: "2", title: "Casa Dois", is_twin: false, rating: null }]);
   });
 
   it("período do resumo: padrão 30 dias, máximo 366, datas inválidas recusadas", () => {

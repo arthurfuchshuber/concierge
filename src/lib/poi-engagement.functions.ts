@@ -38,6 +38,7 @@ async function anonKey(raw: string): Promise<string> {
   return anonDigest(raw);
 }
 
+/** Imóvel do guia publicado, só para hóspede com reserva ativa conferida neste navegador. */
 async function resolvePropertyId(slug: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
@@ -46,7 +47,9 @@ async function resolvePropertyId(slug: string) {
     .eq("slug", slug)
     .eq("published", true)
     .maybeSingle();
-  return (data?.id as string | null) ?? null;
+  if (!data?.id) return null;
+  const { canUseGuide } = await import("@/lib/guide-identification.server");
+  return (await canUseGuide(supabaseAdmin, data.id, slug)) ? data.id : null;
 }
 
 export const recordPoiEngagement = createServerFn({ method: "POST" })

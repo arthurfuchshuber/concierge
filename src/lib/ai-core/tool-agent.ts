@@ -13,11 +13,21 @@
  * chama (o provedor recebe um `fetch` medido).
  */
 import type { LlmMessage, LlmToolCall, LlmToolSpec } from "./contracts";
-import type { ModelSpec } from "./catalog";
+import { breakerKey, catalogSpec, familyFallbackModel, MODEL_REFUSED, type ModelSpec } from "./catalog";
 import type { ClassifiedError } from "./errors";
 import type { AgentLlmProvider, AgentProviderRequest, RawUsage } from "./providers/types";
 import { levelFromLegacyEffort, providerEffort } from "./levels";
 import { reserveReasonFor, type ReserveReason, type ReserveSwitch } from "./reserve";
+import {
+  HANDOFF_REFUSED_RESULT,
+  HANDOFF_TOOL,
+  HANDOFF_TOOL_NAME,
+  canonicalJson,
+  HandoffLedger,
+  handoffAcceptedResult,
+  parseHandoffArgs,
+  type HandoffRefusal,
+} from "./elasticity";
 import { serializeAgentToolResult } from "./tool-result";
 import { toGeminiToolSchema } from "./tool-schema";
 import { verdictFor, type BreakerPermit, type CircuitBreaker } from "./router/breaker";
@@ -68,6 +78,8 @@ export interface ToolAgentCallTiming {
   outputTokens: number | null;
   effort?: string;
   timedOut?: boolean;
+  /** Só quando a chamada foi atendida e não trouxe texto nem ferramenta aproveitável: como o provedor disse que terminou. */
+  emptyFinish?: string;
   /** Só com o router (C.2, AJ-07): nível pedido e esforço de fato enviado ao modelo que atendeu. */
   level?: string;
   sentEffort?: string;
@@ -86,6 +98,11 @@ export interface ToolAgentRouter {
   initialContext: string;
   contextTokens: number;
   onDecision?: (d: RouteDecision) => void;
+  /**
+   * Base elástica (`elasticity.ts`): os dois modelos recebem a ferramenta de passagem e decidem quando usar. Os pesos de
+   * ferramenta e contexto deixam de trocar o modelo; do código fica só a rede de segurança (falha e resposta vazia).
+   */
+  modelDecides?: boolean;
 }
 
 export interface ToolAgentParams {
@@ -122,6 +139,12 @@ export interface ToolAgentParams {
   router?: ToolAgentRouter;
 }
 
+/**
+ * Fim da síntese: `done` = virou a resposta; `skipped` = não coube no tempo; `empty` = o modelo respondeu sem texto;
+ * `failed` = a chamada falhou. Fora de `done`, vale o texto que o turno já tinha.
+ */
+export type SynthesisOutcome = "done" | "skipped" | "empty" | "failed";
+
 export interface ToolAgentRun {
   text: string;
   toolCalls: ToolAgentToolCall[];
@@ -132,7 +155,7 @@ export interface ToolAgentRun {
   steps: number;
   stop?: ToolAgentStop | null;
   partial?: boolean;
-  synthesis?: "done" | "skipped" | null;
+  synthesis?: SynthesisOutcome | null;
   /** Só com o router: decisões do turno (escalonamento, reserva, circuito). */
   routeDecisions?: RouteDecision[];
 }
@@ -159,6 +182,7 @@ export const FINAL_SUMMARY_INSTRUCTIONS =
 
 type Effort = AgentProviderRequest["reasoningEffort"];
 const toProviderEffort = (e: string | undefined): Effort => (e === undefined ? "max" : (e as Effort));
+const isFailure = (v: unknown) => !!v && typeof v === "object" && ("error" in v || "erro" in v);
 const NATIVE = new Set(["low", "medium", "high", "xhigh", "max"]);
 
 /**
@@ -176,14 +200,20 @@ export function effortFor(target: ModelSpec, primary: ModelSpec, effort: Effort)
 }
 
 export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRun> {
-  const primary = params.spec;
+  let primary = params.spec;
   let active = primary;
   const reserveSwitches: ReserveSwitch[] = [];
   const router = params.router;
   const decisions: RouteDecision[] = [];
   const tracker = router ? new ExecutionTracker(router.initialContext) : null;
   let escalated = false;
-  const canUse = (vendor: ModelSpec["vendor"]) => !router?.breaker || router.breaker.canUse(vendor);
+  // Base elástica: o par do turno e as passagens já feitas. Sem relógio não há passagem (orçamento desconhecido).
+  const peer = router?.escalation ?? params.reserve ?? null;
+  const handoffs = router?.modelDecides && peer && params.orchestration ? new HandoffLedger() : null;
+  const other = (): ModelSpec => (active.id === primary.id ? peer! : primary);
+  /** Modelo que passou o caso e ainda não foi confirmado pela primeira chamada de quem recebeu. */
+  let handedFrom: ModelSpec | null = null;
+  const canUse = (target: ModelSpec) => !router?.breaker || router.breaker.canUse(breakerKey(target));
   const decide = (d: RouteDecision) => {
     decisions.push(d);
     try {
@@ -195,8 +225,8 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
   const orch = params.orchestration;
   const signal = params.signal;
   const toolMap = new Map(params.tools.map((t) => [t.name, t]));
-  const specsFor = (target: ModelSpec): LlmToolSpec[] =>
-    params.tools.map((t) =>
+  const specsFor = (target: ModelSpec, withHandoff: boolean): LlmToolSpec[] =>
+    [...params.tools, ...(withHandoff ? [HANDOFF_TOOL as Omit<ToolAgentTool, "execute"> as ToolAgentTool] : [])].map((t) =>
       target.wire === "responses"
         ? {
             name: t.name,
@@ -207,22 +237,26 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         : { name: t.name, description: t.description, parameters: toGeminiToolSchema(t.parameters) as Record<string, unknown> },
     );
   const toolSpecsBy = new Map<string, LlmToolSpec[]>();
-  const toolSpecs = (target: ModelSpec) => {
-    let v = toolSpecsBy.get(target.id);
-    if (!v) toolSpecsBy.set(target.id, (v = specsFor(target)));
+  const toolSpecs = (target: ModelSpec, withHandoff: boolean) => {
+    const key = `${target.id}|${withHandoff}`;
+    let v = toolSpecsBy.get(key);
+    if (!v) toolSpecsBy.set(key, (v = specsFor(target, withHandoff)));
     return v;
   };
   /** Troca para o reserva (uma vez por turno). `false` = não há reserva disponível. */
   const switchToReserve = (reason: ReserveReason, step: number): boolean => {
     if (reserveSwitches.length) return false;
     // depois de um escalonamento (C.2), a reserva por falha do Astra é voltar ao primário; senão, a reserva do catálogo
-    const r = escalated ? primary : params.reserve;
+    // na base elástica o turno pode já ter voltado ao primário: a reserva é sempre o outro modelo do par
+    const r = handoffs ? other() : escalated ? primary : params.reserve;
     if (!r || r.id === active.id || !r.supportsTools) return false;
-    if (!escalated && active !== primary) return false;
-    if (!canUse(r.vendor)) return false;
+    if (!handoffs && !escalated && active !== primary) return false;
+    if (!canUse(r)) return false;
     const sw: ReserveSwitch = { from: active.id, to: r.id, reason, step };
     if (router) decide({ step, from: active.id, to: r.id, kind: "reserve", reasonCodes: [reason], score: 0 });
     active = r;
+    handoffs?.close();
+    handedFrom = null;
     reserveSwitches.push(sw);
     try {
       params.onReserve?.(sw);
@@ -234,14 +268,14 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
   const system: LlmMessage = { role: "system", content: params.instructions };
   const conversation: LlmMessage[] = [...params.messages];
 
-  const timed = async <T extends { usage: RawUsage | null }>(
+  const timed = async <T extends { usage: RawUsage | null; text: string; finishReason: string; toolCalls?: readonly LlmToolCall[] }>(
     step: number,
     final: boolean,
     fn: () => Promise<T>,
     extra: { effort?: string; isTimedOut?: () => boolean } = {},
   ): Promise<T> => {
     const t0 = Date.now();
-    const report = (ok: boolean, u?: RawUsage | null) => {
+    const report = (ok: boolean, u?: RawUsage | null, emptyFinish?: string) => {
       try {
         params.onModelCall?.({
           step,
@@ -253,6 +287,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
           outputTokens: u?.outputTokens ?? null,
           ...(extra.effort ? { effort: extra.effort } : {}),
           ...(extra.isTimedOut?.() ? { timedOut: true } : {}),
+          ...(emptyFinish ? { emptyFinish } : {}),
           ...(router && extra.effort
             ? {
                 level: String(levelForEffort(extra.effort === "none" ? "auto" : (extra.effort as Parameters<typeof levelForEffort>[0]))),
@@ -266,7 +301,8 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     };
     try {
       const out = await fn();
-      report(true, out.usage);
+      // na chamada final não há ferramenta: pedido de ferramenta ali também é resposta sem texto
+      report(true, out.usage, !out.text.trim() && (final || !out.toolCalls?.length) ? out.finishReason : undefined);
       return out;
     } catch (err) {
       report(false);
@@ -287,6 +323,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     callSignal: AbortSignal,
     onDelta?: (d: string) => void,
     isTimedOut?: () => boolean,
+    offerHandoff = false,
   ) => {
     for (;;) {
       const target = active;
@@ -294,14 +331,14 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
       // C.2 · B5: o circuito do fornecedor libera (ou não) esta chamada; a vaga de prova é tomada aqui, de forma síncrona
       let permit: BreakerPermit | null = null;
       if (router?.breaker) {
-        permit = router.breaker.acquire(target.vendor);
+        permit = router.breaker.acquire(breakerKey(target));
         if (!permit) {
           if (switchToReserve("breaker_open", step)) continue;
           if (router) decide({ step, from: target.id, to: target.id, kind: "breaker", reasonCodes: [`breaker_open:${target.vendor}`], score: 0 });
           throw new ToolAgentProviderError({ code: "provider_unavailable", retryable: true, httpStatus: 503 });
         }
       }
-      const specs = toolSpecs(target);
+      const specs = toolSpecs(target, offerHandoff && !!handoffs?.open());
       const req: AgentProviderRequest = {
         spec: target,
         messages: [{ ...system, content: instructions }, ...conversation],
@@ -330,14 +367,44 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
       permit?.settle(outcome.kind === "ok" ? "ok" : verdictFor(outcome.error.code, isTimedOut?.() ?? false));
       if (outcome.kind === "error") {
         if (outcome.usage) params.onUsage?.(outcome.usage, target.id);
+        // O provedor recusou o próprio modelo: nada foi gerado. A MESMA chamada segue no irmão, que vira o principal do
+        // turno; nenhuma ferramenta roda de novo e a recusa fica no rastro.
+        const twinId = MODEL_REFUSED.has(outcome.error.code) ? familyFallbackModel(target.id) : null;
+        const twin = twinId ? catalogSpec(twinId) : null;
+        if (twin && !callSignal.aborted) {
+          decide({ step, from: target.id, to: twin.id, kind: "reserve", reasonCodes: [`modelo_recusado:${outcome.error.httpStatus ?? outcome.error.code}`], score: 0 });
+          active = twin;
+          if (primary === target) primary = twin;
+          continue;
+        }
         const reason = reserveReasonFor(outcome.error.code);
         if (reason) tracker?.recordRecoverableFailure();
         if (reason && !streamed && !callSignal.aborted && !params.blockReserve?.() && switchToReserve(reason, step)) continue;
+        // Quem recebeu o caso não conseguiu nem começar (orçamento ou falha): volta a quem passou, que conclui
+        if (handedFrom && !streamed && !callSignal.aborted) {
+          const back = handedFrom;
+          handedFrom = null;
+          handoffs?.close();
+          decide({ step, from: target.id, to: back.id, kind: "handoff_refused", reasonCodes: [(params.blockReserve?.() ? "sem_orcamento" : "falha_de_quem_recebeu") satisfies HandoffRefusal], score: 0 });
+          active = back;
+          continue;
+        }
         throw new ToolAgentProviderError(outcome.error);
       }
       params.onUsage?.(outcome.usage, target.id);
+      // Quem recebeu respondeu sem texto e sem ferramenta: não é resposta. O caso volta uma vez a quem passou.
+      if (handedFrom && !outcome.text.trim() && !outcome.toolCalls?.length && !callSignal.aborted) {
+        const back = handedFrom;
+        handedFrom = null;
+        handoffs?.close();
+        decide({ step, from: target.id, to: back.id, kind: "handoff_refused", reasonCodes: ["resposta_vazia" satisfies HandoffRefusal], score: 0 });
+        active = back;
+        continue;
+      }
+      handedFrom = null;
+      const passing = outcome.toolCalls?.some((c) => c.name === HANDOFF_TOOL_NAME) ?? false;
       // formato sem fluxo (chat do Gemini): a tela recebe o texto inteiro de uma vez, no mesmo índice da chamada
-      if (onDelta && !streamed && outcome.text) {
+      if (onDelta && !streamed && outcome.text && !passing) {
         try {
           onDelta(outcome.text);
         } catch {
@@ -357,7 +424,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
   let streamSeq = 0;
   let stop: ToolAgentStop | null = null;
   let textEffort: string | null = null;
-  let synthesis: "done" | "skipped" | null = null;
+  let synthesis: SynthesisOutcome | null = null;
 
   const orchestratedCall = async (
     step: number,
@@ -366,6 +433,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     instructions: string,
     toolChoice: "auto" | "none",
     allowRetry: boolean,
+    offerHandoff = false,
   ) => {
     let current = effort;
     let reserveOnRetry = false;
@@ -404,6 +472,7 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
                   }
                 : undefined,
               () => timedOut,
+              offerHandoff,
             ),
           { effort: current, isTimedOut: () => timedOut },
         );
@@ -433,11 +502,12 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     const esc = router?.escalation;
     if (!esc || !tracker || escalated || active.vendor === esc.vendor) return false;
     const s = tracker.evaluate({ emptyAnswer, steps: step, maxSteps, contextTokens: router!.contextTokens });
-    if (!scoreEscalates(s)) return false;
+    // Base elástica: quem decide é o modelo; do código fica só a resposta vazia, e só se a ida ainda não foi gasta
+    if (handoffs ? !emptyAnswer || !handoffs.returnLeft() : !scoreEscalates(s)) return false;
     // AJ-03: escalar exige orçamento CONHECIDO de 25 s ou mais; sem relógio (sem orquestração) nunca escala
     const budget = orch ? orch.budget.callTimeoutMs() : null;
     if (budget === null || budget < ESCALATE_MIN_MS) return false;
-    if (!canUse(esc.vendor)) {
+    if (!canUse(esc)) {
       if (!breakerNoted) {
         breakerNoted = true;
         decide({ step, from: active.id, to: active.id, kind: "breaker", reasonCodes: [`breaker_open:${esc.vendor}`, ...s.reasonCodes], score: s.score });
@@ -447,7 +517,34 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     decide({ step, from: active.id, to: esc.id, kind: "escalate", reasonCodes: s.reasonCodes, score: s.score });
     active = esc;
     escalated = true;
+    handoffs?.close();
     return true;
+  };
+
+  /** Ação já feita neste turno não roda de novo depois de uma passagem (mesmo nome e mesmos argumentos). */
+  const actionsDone = new Map<string, unknown>();
+  let passed = false;
+
+  /** O modelo pediu a passagem. Devolve o resultado que o próximo modelo a responder vai ler; nunca encerra o turno. */
+  const passCase = (c: LlmToolCall, step: number): unknown => {
+    const target = other();
+    const args = parseHandoffArgs(c.arguments);
+    const refused: HandoffRefusal | null = !args
+      ? "dados_invalidos"
+      : handoffs!.refusal({ target, budgetMs: orch!.budget.callTimeoutMs(), stepsLeft: maxSteps - step, canUse });
+    if (refused || !args) {
+      handoffs!.close();
+      decide({ step, from: active.id, to: active.id, kind: "handoff_refused", reasonCodes: [refused!], score: 0 });
+      return HANDOFF_REFUSED_RESULT;
+    }
+    const result = handoffAcceptedResult(args, handoffs!.returnLeft());
+    decide({ step, from: active.id, to: target.id, kind: passed ? "handback" : "handoff", reasonCodes: ["modelo_decidiu"], score: 0 });
+    handoffs!.moved();
+    handedFrom = active;
+    active = target;
+    escalated = true;
+    passed = true;
+    return result;
   };
 
   for (let step = 0; step < maxSteps; step += 1) {
@@ -459,7 +556,8 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     if (orch) {
       stepEffort = orch.policy.effortFor(steps, afterTools);
       try {
-        outcome = await orchestratedCall(steps, false, stepEffort, params.instructions, "auto", true);
+        // na última chamada do laço a passagem não é oferecida: ninguém mais responderia depois dela
+        outcome = await orchestratedCall(steps, false, stepEffort, params.instructions, "auto", true, step + 1 < maxSteps);
       } catch (err) {
         if (!(err instanceof BudgetStop)) throw err;
         stop = err.reason;
@@ -475,8 +573,10 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     }
 
     const calls: readonly LlmToolCall[] = outcome.toolCalls ?? [];
+    const pass = handoffs ? calls.find((c) => c.name === HANDOFF_TOOL_NAME) : undefined;
     const stepText = outcome.text.trim();
-    if (stepText) text = stepText;
+    // texto escrito junto com a passagem é bastidor: nunca vira resposta
+    if (stepText && !pass) text = stepText;
 
     if (!calls.length) {
       // C.2: resposta vazia depois de ferramentas é falha de planejamento; com escalonamento, a próxima chamada vai ao Astra
@@ -489,10 +589,10 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
     }
 
     // Estado neutro: o pedido do modelo (texto + chamadas) e, em seguida, o resultado de cada ferramenta.
-    conversation.push({ role: "assistant", content: outcome.text, toolCalls: calls });
+    conversation.push({ role: "assistant", content: pass ? "" : outcome.text, toolCalls: calls });
 
     const settled = await Promise.all(
-      calls.map(async (c) => {
+      calls.filter((c) => !handoffs || c.name !== HANDOFF_TOOL_NAME).map(async (c) => {
         let args: Record<string, unknown> = {};
         try {
           const parsed = JSON.parse(c.arguments || "{}");
@@ -502,15 +602,18 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         }
         const tool = toolMap.get(c.name);
         const startedAt = Date.now();
-        const cacheKey = `${c.name}:${JSON.stringify(args)}`;
+        const cacheKey = `${c.name}:${canonicalJson(args)}`;
         const cacheable = !c.name.startsWith("preparar_") && !c.name.startsWith("definir_");
         let result: unknown;
         if (cacheable && readCache.has(cacheKey)) {
           result = readCache.get(cacheKey);
+        } else if (passed && actionsDone.has(cacheKey)) {
+          result = actionsDone.get(cacheKey);
         } else {
           try {
             result = tool ? await tool.execute(args) : { error: `Ferramenta desconhecida: ${c.name}` };
             if (cacheable) readCache.set(cacheKey, result);
+            else if (handoffs && !isFailure(result)) actionsDone.set(cacheKey, result);
           } catch (err) {
             result = { error: err instanceof Error ? err.message : "Falha ao executar a ferramenta." };
           }
@@ -527,41 +630,44 @@ export async function runToolAgent(params: ToolAgentParams): Promise<ToolAgentRu
         content: serializeAgentToolResult(r.result),
       });
     }
+    if (pass) {
+      // as consultas pedidas na mesma rodada já terminaram: quem recebe vê tudo. Pedido repetido na rodada vale um só.
+      const result = serializeAgentToolResult(passCase(pass, steps));
+      for (const c of calls) if (c.name === HANDOFF_TOOL_NAME) conversation.push({ role: "tool", toolCallId: c.id, content: result });
+    }
     lastEndedWithTools = true;
-    if (tracker) {
+    if (tracker && settled.length) {
       tracker.recordRound(settled.map((r) => ({ name: r.name, args: r.args, result: r.result })));
       if (step + 1 < maxSteps) maybeEscalate(steps, false);
     }
   }
 
-  const closingCall = async (instructions: string, effort: string): Promise<string | null> => {
+  const closingCall = async (instructions: string, effort: string): Promise<{ text: string; end: SynthesisOutcome }> => {
     steps += 1;
     const finalStep = steps;
     try {
       const outcome = await orchestratedCall(finalStep, true, effort, params.instructions + instructions, "none", false);
-      return outcome.text.trim() || null;
+      const closed = outcome.text.trim();
+      return { text: closed, end: closed ? "done" : "empty" };
     } catch (err) {
       if (signal?.aborted) throw err;
-      if (!(err instanceof BudgetStop)) {
-        console.warn("[ai-core] chamada final do turno falhou", err instanceof Error ? err.message : err);
-      }
-      return null;
+      if (err instanceof BudgetStop) return { text: "", end: "skipped" };
+      console.warn("[ai-core] chamada final do turno falhou", err instanceof Error ? err.message : err);
+      return { text: "", end: "failed" };
     }
   };
 
   if (orch && !signal?.aborted) {
     if (stop || (!text && lastEndedWithTools)) {
       stop ??= "passos";
-      text = (await closingCall(orch.partialInstructions, "low")) ?? "";
+      text = (await closingCall(orch.partialInstructions, "low")).text;
       return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), ...(router ? { routeDecisions: decisions } : {}), steps, stop, partial: true, synthesis: null };
     }
     const target = orch.policy.synthesisEffort;
     if (text && target && toolCalls.length > 0 && textEffort !== target) {
       const synthesized = await closingCall(orch.synthesisInstructions, target);
-      if (synthesized) {
-        text = synthesized;
-        synthesis = "done";
-      } else synthesis = "skipped";
+      if (synthesized.text) text = synthesized.text;
+      synthesis = synthesized.end;
     }
     return { text, toolCalls, model: active.id, ...(reserveSwitches.length ? { reserveSwitches } : {}), ...(router ? { routeDecisions: decisions } : {}), steps, stop: null, partial: false, synthesis };
   }

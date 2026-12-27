@@ -6,6 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pausePatch } from "@/lib/chat/pause";
+import { staffAgreementEnabled } from "@/lib/staff-agreement";
 import {
   applyHumanPause,
   revertHumanPause,
@@ -134,6 +135,10 @@ export async function sendHumanMessageToConversation(
       senderUserId: userId,
       strictSender: opts.strictSender,
     });
+    if (r.failure === "unconfirmed") {
+      // Pode ter chegado: a pausa fica, como em toda dúvida.
+      throw new Error("O Airbnb não confirmou o envio. Confira a conversa no Airbnb antes de enviar de novo.");
+    }
     if (!r.ok) {
       await undoPause(); // o canal recusou: nada chegou ao hóspede
       if (r.failure === "preferred_sender_failed" || r.failure === "sender_mismatch" || r.failure === "sender_unresolved") {
@@ -169,6 +174,16 @@ export async function sendHumanMessageToConversation(
       await resolvePendingDecisionsOnHumanMessage(data.conversationId, { actorUserId: userId, text: content });
     } catch (e) {
       console.warn("[handoff] auto-resolução da decisão falhou", e);
+    }
+    // M7.5.67: a fala pelo painel é lida como a que chega pelo canal, em segundo plano. Desligada ⇒ nada.
+    if (staffAgreementEnabled()) {
+      const { runInBackground } = await import("@/lib/background.server");
+      const speech = { conversationId: data.conversationId, hostText: content, automated: false, messageId: sentMessageId };
+      await runInBackground(async () => {
+        const { processHostMilestone, settleAgreementsOf } = await import("@/lib/host-milestone/host-milestone.server");
+        await processHostMilestone(speech);
+        await settleAgreementsOf(speech.conversationId);
+      }).catch((e) => console.warn("[handoff] leitura do combinado falhou", e instanceof Error ? e.name : "erro"));
     }
 
     // Dispara push para o hóspede (se ele tiver ativado notificações).

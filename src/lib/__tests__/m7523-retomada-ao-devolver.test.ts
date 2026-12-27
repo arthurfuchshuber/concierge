@@ -210,7 +210,13 @@ describe("devolver à IA retoma a pendência", () => {
     expect(h.dispatched).toHaveLength(1);
   });
 
-  it.each(["human", "ai", "system"] as const)(
+  it("M7.5.68: mensagem automática depois do hóspede não respondeu a ele, a IA assume", async () => {
+    seed([...ASKED, msg("x", "system", 1)]);
+    await release();
+    expect(h.dispatched.map((t) => t["guestMessageId"])).toEqual(["g1"]);
+  });
+
+  it.each(["human", "ai"] as const)(
     "R2 última fala de %s: nada a retomar",
     async (who) => {
       seed([...ASKED, msg("x", who, 1)]);

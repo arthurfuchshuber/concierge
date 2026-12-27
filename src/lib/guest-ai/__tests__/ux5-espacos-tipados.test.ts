@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { extraIdFor } from "@/lib/guest-ai/credential-catalog";
+import { insideBold } from "@/lib/guest-ai/credential-delivery";
 import { slotProblems } from "@/lib/guest-ai/credential-slots";
 import type { CredentialDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import { resolveOutboundText } from "@/lib/guest-ai/outbound-text";
@@ -20,10 +21,7 @@ const CREDS = {
   accessInstructions: "Entre pela portaria.\nSuba ao segundo andar.",
   extras: [{ label: "Cofre", value: "C-6120", key: "custom:cred:cofre" }],
 };
-const deliver = (
-  items: CredentialDecision["items"],
-  includeAccessInstructions = false,
-): CredentialDecision => ({ status: "deliver", items, includeAccessInstructions });
+const deliver = (items: CredentialDecision["items"]): CredentialDecision => ({ status: "deliver", items });
 const WIFI = deliver([{ type: "wifi" }]);
 const SURFACES = ["airbnb", "whatsapp", "guide_chat"] as const;
 const send = (
@@ -73,12 +71,23 @@ describe("a frase é da IA; o código só coloca o valor", () => {
       expect(send(t, WIFI, CREDS, "guide_chat").text).toBe("É **W-4488fi**.");
     }
   });
-  it("procedimento de acesso entra inteiro no seu espaço", () => {
-    const r = send(
-      "A porta abre com [[valor:lock]].\n\n[[valor:acesso]]",
-      deliver([{ type: "lock" }], true),
-    );
-    expect(r.text).toBe("A porta abre com L-7731.\n\nEntre pela portaria.\nSuba ao segundo andar.");
+  it("frase inteira já destacada pela IA: o valor não ganha destaque de novo", () => {
+    expect(send("*Wi-Fi: [[valor:wifi]]*", WIFI, CREDS, "whatsapp").text).toBe("*Wi-Fi: W-4488fi*");
+    expect(send("**Wi-Fi: [[valor:wifi]]**", WIFI, CREDS, "guide_chat").text).toBe("Wi-Fi: **W-4488fi**");
+    // destaque que já fechou antes não conta
+    expect(send("*Wi-Fi:* [[valor:wifi]]", WIFI, CREDS, "whatsapp").text).toBe("*Wi-Fi:* *W-4488fi*");
+  });
+  it("vários espaços e trechos destacados: cada valor segue só o trecho em que está", () => {
+    const d = deliver([{ type: "wifi" }, { type: "lock" }]);
+    const w = (t: string, dd = WIFI) => send(t, dd, CREDS, "whatsapp").text;
+    expect(w("*Rede: [[valor:wifi]]* e *porta: [[valor:lock]]*", d)).toBe("*Rede: W-4488fi* e *porta: L-7731*");
+    expect(w("*Rede: [[valor:wifi]]* e porta [[valor:lock]]", d)).toBe("*Rede: W-4488fi* e porta *L-7731*");
+    expect(w("*Rede:* [[valor:wifi]] *Porta:* [[valor:lock]]", d)).toBe("*Rede:* *W-4488fi* *Porta:* *L-7731*");
+    expect(w("*Rede* [[valor:wifi]] *agora*")).toBe("*Rede* *W-4488fi* *agora*");
+  });
+  it("asterisco de lista não é destaque", () => {
+    const t = "* senha [[valor:wifi]] *agora*";
+    expect(insideBold(t, t.indexOf("[["), "[[valor:wifi]]".length)).toBe(false);
   });
   it("o valor chega intacto: símbolos, espaços e pontuação da própria senha", () => {
     for (const v of ["a  b", "$&$1", "x_y*z", "fim.", "[casa]9"])
@@ -101,7 +110,7 @@ describe("estilo nunca trava a entrega", () => {
   });
   it("sem credencial, texto com colchetes comuns passa sem mudança", () => {
     const t = "A vaga é a [12], ao lado do elevador.";
-    expect(send(t, { status: "none", items: [], includeAccessInstructions: false })).toEqual({
+    expect(send(t, { status: "none", items: [] })).toEqual({
       text: t,
       needsHandoff: false,
       credentialsDelivered: false,
@@ -114,12 +123,7 @@ describe("o que não fecha não sai", () => {
     ["espaço sem item", "É [[valor:wifi]] e [[valor:lock]].", WIFI, "slot_without_item"],
     ["item trocado", "É [[valor:lock]].", WIFI, "slot_without_item"],
     ["item sem espaço", "A senha da rede é", WIFI, "item_without_slot"],
-    [
-      "procedimento declarado sem espaço",
-      "É [[valor:wifi]].",
-      deliver([{ type: "wifi" }], true),
-      "item_without_slot",
-    ],
+    ["procedimento não é um dado para colar", "É [[valor:wifi]]. [[valor:acesso]]", WIFI, "slot_malformed"],
     ["espaço repetido", "É [[valor:wifi]], repito, [[valor:wifi]].", WIFI, "slot_duplicated"],
     ["espaço desconhecido", "É [[valor:wifi]] [[valor:garagem]].", WIFI, "slot_malformed"],
     ["espaço mal escrito", "É [valor:wifi].", WIFI, "slot_malformed"],
@@ -133,7 +137,7 @@ describe("o que não fecha não sai", () => {
     [
       "pergunta com espaço",
       "É [[valor:wifi]]?",
-      { status: "ask", items: [], includeAccessInstructions: false },
+      { status: "ask", items: [] },
       "slot_without_delivery",
     ],
     ["sem decisão", "É [[valor:wifi]].", null, "slot_without_delivery"],
@@ -148,14 +152,6 @@ describe("o que não fecha não sai", () => {
     const t = "Rede [[valor:wifi]], porta [[valor:lock]].";
     for (const c of [null, { ...CREDS, lockCode: null }, { ...CREDS, lockCode: "[redacted]" }])
       refused(send(t, d, c));
-  });
-  it("procedimento declarado e vazio no cadastro não deixa a frase pendurada", () => {
-    refused(
-      send("Rede [[valor:wifi]]. Faça assim: [[valor:acesso]]", deliver([{ type: "wifi" }], true), {
-        ...CREDS,
-        accessInstructions: null,
-      }),
-    );
   });
   it("valor com cara de marcador não é lido de novo nem sai cortado", () => {
     for (const v of ["[[valor:lock]]", "x[[info:lock-code]]", "{{a}}"])

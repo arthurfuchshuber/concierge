@@ -58,14 +58,14 @@ const MUTANTS = [
   [
     "B-13 grave não vira proposta",
     T,
-    '(inc.severity === "grave" || ctx.proposals.assumed)',
-    "ctx.proposals.assumed",
+    "return ctx.proposals ? { allowed: true, propose: true } : { allowed: false, reason: missing",
+    'return ctx.proposals && inc.severity !== "grave" ? { allowed: true, propose: true } : { allowed: false, reason: missing',
   ],
   [
     "B-14 fala da equipe também vira proposta",
     T,
-    'ctx.proposals && ctx.trigger === "guest" && (',
-    "ctx.proposals && (",
+    'if (ctx.trigger === "team") return',
+    'if (ctx.trigger === "team" && !ctx.proposals) return',
   ],
   ["B-15 propor aceito com a chave desligada", T, "known.proposals && known.open", "known.open"],
   [

@@ -267,7 +267,7 @@ describe("L2 itens do panorama", () => {
     expect(p.detalhes!.checkoutsAtrasados).toHaveLength(1);
     const texto = renderPanoramaLines(p).join(" ");
     expect(texto).toContain("Pendências abertas: não foi possível ler agora");
-    expect(texto).toContain("1 check-out(s) atrasado(s)");
+    expect(texto).toContain("1 saída(s) de dias anteriores sem baixa");
   });
 
   it("falha nas reservas: nada de zero check-in nem de 'nenhum alerta'", async () => {
@@ -283,13 +283,13 @@ describe("L2 itens do panorama", () => {
     });
     expect(p.lacunas).toHaveLength(1);
     const texto = renderPanoramaLines(p).join(" ");
-    expect(texto).not.toMatch(/0 check|nenhum identificado/);
+    expect(texto).not.toMatch(/0 check|nenhuma identificada/);
   });
 
   it("falha na baixa: check-outs contados, limpezas e alertas não confirmados", async () => {
     const p = await panorama("hoje", true, { guest_arrival_status: { message: "x" } });
     expect(p).toMatchObject({ checkouts: 1, limpezas: null, alertas: null, detalhes: null });
-    expect(renderPanoramaLines(p).join(" ")).not.toContain("nenhum identificado");
+    expect(renderPanoramaLines(p).join(" ")).not.toContain("nenhuma identificada");
   });
 
   it("lido e sem nada continua zero", async () => {
@@ -299,7 +299,7 @@ describe("L2 itens do panorama", () => {
       periodo: "hoje",
     });
     expect(p).toMatchObject({ checkins: 0, pendenciasAbertas: { total: 0 }, lacunas: [] });
-    expect(renderPanoramaLines(p).join(" ")).toContain("nenhum identificado");
+    expect(renderPanoramaLines(p).join(" ")).toContain("nenhuma identificada");
   });
 });
 

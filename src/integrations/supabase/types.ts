@@ -2296,6 +2296,7 @@ export type Database = {
       }
       channex_twin_links: {
         Row: {
+          airbnb_rating: number | null
           channel_id: string
           created_at: string
           created_by: string | null
@@ -2319,6 +2320,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          airbnb_rating?: number | null
           channel_id: string
           created_at?: string
           created_by?: string | null
@@ -2341,6 +2343,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          airbnb_rating?: number | null
           channel_id?: string
           created_at?: string
           created_by?: string | null

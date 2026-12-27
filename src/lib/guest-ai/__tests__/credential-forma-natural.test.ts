@@ -18,16 +18,16 @@ describe("forma natural da credencial (seleção atual)", () => {
   for (const surface of SURFACES) {
     it(`${surface}: o caso real vira frase, sem 'Código da Porta:' avulso`, () => {
       const r = applyCredentials(REAL, LOCK, { surface, guestText: "estamos chegando" });
-      expect(r.text).toContain("O código da porta é");
+      expect(r.text).toContain("junto à porta de entrada: ");
       expect(r.text).toContain("4821");
       expect(r.text).not.toMatch(AVULSA);
       expect(r.text).toContain("Tenham uma excelente chegada!");
       expect(r.text.startsWith("Dados recebidos!")).toBe(true);
     });
-    it(`${surface}: várias credenciais saem em frases seguidas, sem rótulo avulso nem marcador de lista`, () => {
+    it(`${surface}: várias credenciais saem uma por linha, cada uma com o ponto de entrada`, () => {
       const r = applyCredentials(`Seguem os dados: ${CREDENTIAL_MARKER}`, { lockCode: "4821", gateCode: "7733", wifiPassword: "casa-praia", accessInstructions: null }, { surface, guestText: "cheguei" });
-      expect(r.text).toMatch(/O código da porta é .*4821/);
-      expect(r.text).toMatch(/O código do portão é .*7733/);
+      expect(r.text).toMatch(/^Porta: \**4821\**$/m);
+      expect(r.text).toMatch(/^Portão: \**7733\**$/m);
       expect(r.text).not.toMatch(AVULSA);
       expect(r.text).not.toContain("• ");
     });
@@ -59,7 +59,7 @@ describe("fluxo completo no slot (caso do print, valor sintético)", () => {
         outboundContext: async () => ({ surface: "airbnb", credentials: LOCK, property: null, guideSlug: null }),
       } as never,
     );
-    expect(r?.reply).toContain("O código da porta é 4821.");
+    expect(r?.reply).toContain("junto à porta de entrada: 4821.");
     expect(r?.reply).not.toMatch(AVULSA);
     expect(r?.handoff).toBe(false);
   });

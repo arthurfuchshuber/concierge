@@ -10,6 +10,7 @@
  */
 
 import type { ToolScope } from "./tool-scope";
+import type { AssistantVersion } from "./version-mark.server";
 import { capRouteTrace, type RouteTrace } from "@/lib/ai-core/router/policy";
 export const TURN_TRACE_VERSION = 1;
 /** Acima disso um turno sem resposta é tratado como interrompido (prazo da rota + folga). */
@@ -36,6 +37,8 @@ export interface ModelCallTrace {
   effort?: string;
   /** Chamada cortada pelo prazo do turno (7.2.2). */
   timedOut?: boolean;
+  /** Chamada atendida sem texto nem ferramenta aproveitável: como o provedor disse que terminou. */
+  emptyFinish?: string;
   /** C.2 (só com o router): modelo da chamada, nível pedido e esforço enviado (AJ-07). */
   model?: string;
   level?: string;
@@ -50,6 +53,14 @@ export interface ToolTrace {
   scope?: ToolScope;
 }
 
+/** Motivo gravado conforme o fim da síntese. Sem síntese, nenhum. */
+export const SYNTHESIS_REASON = {
+  done: "sintese",
+  skipped: "sintese_sem_tempo",
+  empty: "sintese_vazia",
+  failed: "sintese_falhou",
+} as const;
+
 export class TurnTrace {
   readonly startedAt: number;
   effort: string | null = null;
@@ -60,6 +71,8 @@ export class TurnTrace {
   model: string | null = null;
   /** C.2: rastro do router (`meta.turn.route`), só quando a chave `ASSISTANT_AI_ROUTER` está ligada. */
   route: RouteTrace | null = null;
+  /** M8: versão da IA que respondeu; ausente no rastro quando não deu para calcular. */
+  version: AssistantVersion | null = null;
   knowledgeMs: number | null = null;
   readonly modelCalls: ModelCallTrace[] = [];
   readonly tools: ToolTrace[] = [];
@@ -78,6 +91,7 @@ export class TurnTrace {
         outputTokens: c.outputTokens,
         ...(c.effort ? { effort: c.effort } : {}),
         ...(c.timedOut ? { timedOut: true } : {}),
+        ...(c.emptyFinish ? { emptyFinish: c.emptyFinish } : {}),
         ...(c.level ? { model: c.model, level: c.level, ...(c.sentEffort ? { sentEffort: c.sentEffort } : {}) } : {}),
       });
   }
@@ -124,6 +138,7 @@ export class TurnTrace {
       ...(this.reserveSwitches.length ? { reserveSwitches: this.reserveSwitches } : {}),
       ...(this.route ? { route: capRouteTrace(this.route) } : {}),
       model: this.model,
+      ...(this.version ? { version: this.version } : {}),
       knowledgeMs: this.knowledgeMs,
       modelCalls: this.modelCalls,
       tools: this.tools,
@@ -218,6 +233,8 @@ export function findAnswerFor<T extends { id: string; role: string; meta?: unkno
   let userSeen = false;
   for (const r of following) {
     if (r.id === questionId) continue;
+    // Registro de ação confirmada não é resposta: com a rajada, ele pode entrar enquanto a pergunta ainda roda.
+    if (((r.meta ?? {}) as Record<string, unknown>)["executedAction"]) continue;
     if (r.role !== "assistant") {
       userSeen = true;
       continue;

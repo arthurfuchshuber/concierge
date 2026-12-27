@@ -130,6 +130,8 @@ export function renderAssistantContext(params: {
   today: string;
   currentPath: string | null;
   scope: AssistantScope;
+  /** Proprietário por id do imóvel, só o que a pessoa enxerga. */
+  owners?: ReadonlyMap<string, string>;
 }): string {
   const { scope } = params;
   const path = safePath(params.currentPath);
@@ -150,7 +152,14 @@ export function renderAssistantContext(params: {
       : "Esta pessoa não enxerga nenhum imóvel.",
   );
   if (scope.properties.length) {
-    lines.push(scope.properties.map((p) => `· ${p.name} — /admin/properties/${p.id}`).join("\n"));
+    lines.push(
+      scope.properties
+        .map((p) => {
+          const owner = params.owners?.get(p.id);
+          return `· ${p.name}${owner ? ` (proprietário: ${owner})` : ""} — /admin/properties/${p.id}`;
+        })
+        .join("\n"),
+    );
   }
   if (scope.panorama?.length) lines.push(...scope.panorama);
   lines.push(

@@ -9,11 +9,18 @@
  *    códigos fixos, e o valor lido não é atribuído a nenhuma variável de diagnóstico;
  *  - falha na consulta = `null` (sem credenciais), nunca um valor parcial presumido.
  */
+import { sanitizeCatalogLabel } from "@/lib/guest-ai/credential-catalog";
+import { isAccessPlaceLabel } from "@/lib/guest-ai/credential-delivery";
 import { isPlaceholderCredentialValue } from "@/lib/guest-ai/credential-value";
 import type { GuestCredentials } from "@/lib/guest-ai/types";
 import { assertGrantUsable, type CredentialGrant } from "@/lib/guest-ai/policy/grants";
 import { sanitizeArrivalInstruction, type ArrivalInstructionWithheldReason } from "./arrival-instruction-sanitize";
 import { getGuestAiDb, type GuestAiDb } from "./client.server";
+import type { HistoryEntry, HistoryResult } from "@/lib/guest-ai/history";
+import { SECRET_MARKER, SECRET_SCRUBBER, normalizeForScan, type ScrubHint, type ScrubResult } from "@/lib/guest-ai/secret-scrub";
+import { createRegisteredValueMatcher, scrubRegistered, type RegisteredValueMatcher } from "./registered-value-scrub";
+import { buildPropertyComplex } from "@/lib/guest-ai/property-complex";
+import { loadAccountUnits } from "./property-complex.server";
 import { ACCESS_EXISTENCE_COLUMNS, CREDENTIAL_ENTRY_COLUMNS, CREDENTIAL_ENTRY_PREFIX, PROPERTY_CREDENTIAL_COLUMNS, cols } from "./projections";
 
 const s = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -69,6 +76,8 @@ export async function fetchSensitiveCredentials(
     pinCode: pin,
     wifiPassword: sv(row["wifi_password"]),
     accessInstructions: instructions || null,
+    lockLabel: s(row["lock_label"]),
+    gateLabel: s(row["gate_label"]),
     ...(extras.length ? { extras } : {}),
   };
 }
@@ -232,21 +241,39 @@ export async function readCredentialKindsPresence(
  * Lê `lock_instructions`, `gate_instructions` e os códigos reais do imóvel SÓ DENTRO desta função, remove os códigos por
  * igualdade e pelo filtro de estrutura (`sanitizeArrivalInstruction`) e devolve APENAS o texto higienizado ou o motivo da
  * retenção. O texto original nunca sai daqui: nem retorno, nem log, nem erro. Falha de leitura ou dúvida ⇒ retido.
- * Entra DESLIGADA: só com `GUEST_AI_ARRIVAL_INSTRUCTIONS=on` (chave que só o titular cria). Não emite nem usa
+ * M7.5.62: ligada (`GUEST_AI_ARRIVAL_INSTRUCTIONS=off` desliga), lida só com a D9 já liberada no turno. Não emite nem usa
  * `CredentialGrant` e não libera credencial: a senha segue só pelo marcador e na janela de 24 h (D9).
  */
 export type ArrivalInstructionsRead =
   | { status: "off" }
-  | { status: "empty" }
-  | { status: "ok"; lock: string | null; gate: string | null }
-  | { status: "withheld"; reason: ArrivalInstructionWithheldReason | "read_failed" };
+  | { status: "empty"; labels?: ReleasedLabels }
+  | { status: "ok"; labels?: ReleasedLabels; lock: string | null; gate: string | null; /** alguma frase ficou de fora por poder conter senha */ partial?: true }
+  | { status: "withheld"; labels?: ReleasedLabels; reason: ArrivalInstructionWithheldReason | "read_failed" };
+
+/** Nomes das credenciais cadastradas, como a entrega os escreve. NUNCA valores. */
+export interface ReleasedLabels {
+  access: string[];
+  others: string[];
+  /** Nome de cada entrada fixa, para o catálogo do contrato v8. */
+  names?: { lock?: string; gate?: string };
+}
+
+/** Rótulo que pode ir à IA: saneado e sem nada com cara de código (valor cadastrado, 3+ algarismos, letra com número). */
+function safeLabel(label: string | null, codes: ReadonlyArray<string | null>): string | null {
+  const t = sanitizeCatalogLabel(label ?? "");
+  if (!t) return null;
+  const flat = (x: string) => x.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+  if (codes.some((c) => c && flat(c).length > 0 && flat(t).includes(flat(c)))) return null;
+  if ((t.match(/\p{N}/gu) ?? []).length >= 3 || t.split(/\s+/).some((w) => /\p{L}/u.test(w) && /\p{N}/u.test(w))) return null;
+  return t;
+}
 
 export async function readArrivalInstructionsSanitized(
   propertyId: string,
   deps?: { db?: GuestAiDb; env?: Record<string, string | undefined> },
 ): Promise<ArrivalInstructionsRead> {
   const env = deps?.env ?? (typeof process !== "undefined" ? process.env : {});
-  if (env["GUEST_AI_ARRIVAL_INSTRUCTIONS"] !== "on") return { status: "off" };
+  if ((env["GUEST_AI_ARRIVAL_INSTRUCTIONS"] ?? "").trim().toLowerCase() === "off") return { status: "off" };
   if (!propertyId) return { status: "withheld", reason: "read_failed" };
   try {
     const db = deps?.db ?? (await getGuestAiDb());
@@ -257,16 +284,224 @@ export async function readArrivalInstructionsSanitized(
     // credenciais personalizadas do Dossiê também contam como códigos reais do imóvel
     const ex = await db.from("property_playbook_entries").select(cols(CREDENTIAL_ENTRY_COLUMNS)).eq("property_id", propertyId).like("field_key", `${CREDENTIAL_ENTRY_PREFIX}%`);
     if (ex.error) return { status: "withheld", reason: "read_failed" };
-    for (const r of (Array.isArray(ex.data) ? ex.data : []) as Array<Record<string, unknown>>) codes.push(s(r["value"]));
+    const extras = (Array.isArray(ex.data) ? ex.data : []) as Array<Record<string, unknown>>;
+    for (const r of extras) codes.push(s(r["value"]));
+    const labels: ReleasedLabels = { access: [], others: [] };
+    const lockName = sv(row["lock_code"]) ? (safeLabel(s(row["lock_label"]), codes) ?? "porta") : null;
+    const gateName = sv(row["gate_code"]) ? (safeLabel(s(row["gate_label"]), codes) ?? "portão") : null;
+    if (lockName) labels.access.push(lockName);
+    if (gateName) labels.access.push(gateName);
+    if (lockName || gateName) labels.names = { ...(lockName ? { lock: lockName } : {}), ...(gateName ? { gate: gateName } : {}) };
+    if (row["access_mode"] === "pin" && sv(row["pin_code"])) labels.access.push("PIN");
+    if (sv(row["wifi_password"])) labels.others.push("Wi-Fi");
+    for (const r of extras) {
+      const label = sv(r["value"]) ? safeLabel(s(r["custom_label"]), codes) : null;
+      if (label) (isAccessPlaceLabel(label) ? labels.access : labels.others).push(label);
+    }
     const lockText = s(row["lock_instructions"]);
     const gateText = s(row["gate_instructions"]);
-    if (!lockText && !gateText) return { status: "empty" };
+    if (!lockText && !gateText) return { status: "empty", labels };
     const lock = lockText ? sanitizeArrivalInstruction(lockText, codes) : null;
     const gate = gateText ? sanitizeArrivalInstruction(gateText, codes) : null;
-    for (const r of [lock, gate]) if (r && r.status === "withheld") return { status: "withheld", reason: r.reason };
-    return { status: "ok", lock: lock && lock.status === "ok" ? lock.text : null, gate: gate && gate.status === "ok" ? gate.text : null };
+    for (const r of [lock, gate]) if (r && r.status === "withheld") return { status: "withheld", reason: r.reason, labels };
+    const partial = [lock, gate].some((r) => r?.status === "ok" && r.partial === true);
+    return { status: "ok", labels, lock: lock && lock.status === "ok" ? lock.text : null, gate: gate && gate.status === "ok" ? gate.text : null, ...(partial ? { partial: true as const } : {}) };
   } catch {
     /* silent — falha fechada: nada do texto original sai desta função */
     return { status: "withheld", reason: "read_failed" };
   }
+}
+
+/**
+ * M7.5.61 · CONFERÊNCIA DE SEGREDO POR FATO (extensão da exceção da M7.5.32 à B1, parecer do GPT de 26/12/2026).
+ *
+ * Lê os valores cadastrados do imóvel do turno e dos do mesmo endereço, sempre da conta do turno, e os guarda só no
+ * fechamento desta função: quem chama recebe um guard que devolve texto limpo, nunca um valor. O filtro por estrutura
+ * continua como segunda camada. Não emite nem usa `CredentialGrant`: a entrega segue pelo marcador e pela D9.
+ * Falha de leitura ⇒ `null`: vale o filtro de sempre, o turno segue e quem chama registra que faltou a conferência.
+ */
+export interface RegisteredValueGuard {
+  readonly id: string;
+  readonly version: string;
+  scan(text: string, hint?: ScrubHint): ScrubResult;
+  /** Histórico sem os valores, inclusive partidos entre mensagens seguidas da mesma pessoa. */
+  cleanHistory(history: HistoryResult): HistoryResult;
+}
+
+/**
+ * Valores cadastrados dos imóveis pedidos. Uso interno: o que sai deste arquivo são guards. `tenantId` nulo só com o
+ * cliente DA PESSOA (painel): ali quem limita a leitura é a permissão dela no banco.
+ */
+async function readRegistered(
+  db: GuestAiDb,
+  ids: readonly string[],
+  tenantId: string | null,
+): Promise<{ ids: string[]; facts: { names: string[]; addresses: string[] }; valuesOf(of: readonly string[]): string[] } | null> {
+  const asked = db.from("properties").select(cols([...PROPERTY_CREDENTIAL_COLUMNS, "id", "name", "address"])).in("id", ids);
+  const own = await (tenantId === null ? asked : asked.eq("owner_id", tenantId));
+  if (own.error || !Array.isArray(own.data)) return null;
+  const rows = own.data as Array<Record<string, unknown>>;
+  const found = rows.map((r) => String(r["id"]));
+  const ex = await db
+    .from("property_playbook_entries")
+    .select(cols([...CREDENTIAL_ENTRY_COLUMNS, "property_id"]))
+    .in("property_id", found)
+    .like("field_key", `${CREDENTIAL_ENTRY_PREFIX}%`);
+  if (ex.error || !Array.isArray(ex.data)) return null;
+  const extras = ex.data as Array<Record<string, unknown>>;
+  return {
+    ids: found,
+    facts: { names: rows.map((r) => s(r["name"]) ?? ""), addresses: rows.map((r) => s(r["address"]) ?? "") },
+    valuesOf: (of) =>
+      [...rows.filter((r) => of.includes(String(r["id"]))).flatMap((r) => [r["lock_code"], r["gate_code"], r["pin_code"], r["wifi_password"]]), ...extras.filter((e) => of.includes(String(e["property_id"]))).map((e) => e["value"])]
+        .map(sv)
+        .filter((v): v is string => v !== null),
+  };
+}
+
+/** Só com a credencial já liberada no turno: antes disso, dizer que confere confirmaria um palpite. */
+export const GUEST_GAVE_REGISTERED_MARKER = `${SECRET_MARKER} (o hóspede informou o valor cadastrado; isso não prova que digitou certo no equipamento)`;
+
+export async function fetchRegisteredValueGuard(
+  turn: { propertyId: string; tenantId: string },
+  input: { samePlaceIds: readonly string[]; released: boolean },
+  deps?: { db?: GuestAiDb },
+): Promise<RegisteredValueGuard | null> {
+  try {
+    const db = deps?.db ?? (await getGuestAiDb());
+    const ids = [...new Set([turn.propertyId, ...input.samePlaceIds])];
+    const read = await readRegistered(db, ids, turn.tenantId);
+    if (!read || !read.ids.includes(turn.propertyId)) return null;
+    const every = createRegisteredValueMatcher(read.valuesOf(read.ids), read.facts);
+    const mine = createRegisteredValueMatcher(read.valuesOf([turn.propertyId]), read.facts);
+    return registeredValueGuard(every, mine, input.released);
+  } catch {
+    /* silent — nada do que foi lido sai daqui; quem chama registra a falta */
+    return null;
+  }
+}
+
+function registeredValueGuard(every: RegisteredValueMatcher, mine: RegisteredValueMatcher, released: boolean): RegisteredValueGuard {
+  /** Trecho de mensagens seguidas da mesma pessoa, lido como um texto só. */
+  const cleanRun = (run: readonly string[], fromGuest: boolean): string[] => {
+    const first = fromGuest && released ? scrubRegistered(mine, run, GUEST_GAVE_REGISTERED_MARKER).texts : run;
+    return scrubRegistered(every, first).texts;
+  };
+  const cleanEntries = (entries: readonly HistoryEntry[]): HistoryEntry[] => {
+    const out: HistoryEntry[] = [];
+    for (let i = 0; i < entries.length; ) {
+      let j = i + 1;
+      while (j < entries.length && entries[j]!.speaker === entries[i]!.speaker) j += 1;
+      const run = entries.slice(i, j);
+      const guest = run[0]!.speaker === "guest";
+      const texts = cleanRun(run.map((e) => e.text), guest);
+      run.forEach((e, k) => {
+        const media = e.media?.derivedText.status === "available" ? { ...e.media, derivedText: { status: "available" as const, text: cleanRun([e.media.derivedText.text], guest)[0]! } } : e.media;
+        out.push({ ...e, text: texts[k]!, media });
+      });
+      i = j;
+    }
+    return out;
+  };
+  return Object.freeze({
+    id: SECRET_SCRUBBER.id,
+    version: `${SECRET_SCRUBBER.version}+cadastro.1`,
+    scan(text: string, hint: ScrubHint = {}): ScrubResult {
+      const { texts, found } = scrubRegistered(every, [text]);
+      const r = SECRET_SCRUBBER.scan(texts[0]!, hint);
+      if (!found) return r;
+      return { ...r, status: r.status === "safe" ? "sanitized" : r.status, findings: [...r.findings, { category: "access_code", detector: "registered" }] };
+    },
+    cleanHistory(h: HistoryResult): HistoryResult {
+      if (h.status !== "available") return h;
+      return {
+        ...h,
+        entries: cleanEntries(h.entries),
+        ...(h.sentAfter ? { sentAfter: cleanEntries(h.sentAfter) } : {}),
+        ...(h.linkedStay ? { linkedStay: { ...h.linkedStay, entries: cleanEntries(h.linkedStay.entries) } } : {}),
+      };
+    },
+  });
+}
+
+/**
+ * M7.5.61, etapa 2 · TEXTO QUE FICA GUARDADO (aprendizado e memória do hóspede). A mesma conferência, para o imóvel e os do
+ * mesmo endereço, sempre da conta dona. Aqui o número que nenhum fato conhecido explica também impede a frase de ser
+ * guardada: só ela, nunca a conversa. Falha de leitura ⇒ `null`, e quem chama não grava nada.
+ */
+export interface StoredTextGuard {
+  /** Conversa que a IA vai ler para aprender, sem os valores, inclusive partidos entre falas seguidas da mesma pessoa. */
+  clean(messages: ReadonlyArray<{ speaker: string; text: string }>): string[];
+  /** A frase pode ser guardada? */
+  storable(text: string): boolean;
+}
+
+export async function fetchStoredTextGuard(propertyId: string, deps?: { db?: GuestAiDb }): Promise<StoredTextGuard | null> {
+  try {
+    const db = deps?.db ?? (await getGuestAiDb());
+    const { data, error } = await db.from("properties").select(cols(["id", "owner_id"])).eq("id", propertyId).maybeSingle();
+    const tenantId = s((data as Record<string, unknown> | null)?.["owner_id"]);
+    if (error || !tenantId) return null;
+    const units = await loadAccountUnits(db, tenantId);
+    if (!units) return null;
+    const self = units.find((u) => u.id === propertyId);
+    const complex = self ? buildPropertyComplex(self, units) : null;
+    const read = await readRegistered(db, [propertyId, ...(complex?.otherUnits ?? []).map((u) => u.id)], tenantId);
+    if (!read || !read.ids.includes(propertyId)) return null;
+    const matcher = createRegisteredValueMatcher(read.valuesOf(read.ids), read.facts);
+    return Object.freeze({
+      clean(messages: ReadonlyArray<{ speaker: string; text: string }>): string[] {
+        const out: string[] = [];
+        for (let i = 0; i < messages.length; ) {
+          let j = i + 1;
+          while (j < messages.length && messages[j]!.speaker === messages[i]!.speaker) j += 1;
+          out.push(...scrubRegistered(matcher, messages.slice(i, j).map((m) => m.text)).texts);
+          i = j;
+        }
+        return out;
+      },
+      storable: (text: string) => scrubRegistered(matcher, [text]).found === 0 && !matcher.hasUnexplainedNumber(normalizeForScan(text)),
+    });
+  } catch {
+    /* silent — nada do que foi lido sai daqui; quem chama não grava */
+    return null;
+  }
+}
+
+/**
+ * M7.5.61, etapa 3 · TEXTO QUE A IA DO PAINEL LÊ. Só com o cliente da pessoa, nunca o administrativo: quem enxerga o imóvel
+ * já pode consultar as credenciais dele, então nada aqui amplia acesso. O valor só chega à IA pela ferramenta própria.
+ * Falha de leitura ⇒ `null`: vale o filtro de sempre e a IA segue trabalhando.
+ */
+export type TextCleaner = (text: string) => string;
+
+/** Registro técnico: só diz onde faltou a conferência. Sem valor, texto, imóvel nem conteúdo do erro. */
+export function conferenceUnavailable(where: "painel" | "ocorrencias"): null {
+  console.warn("[guest-ai] text_conference_unavailable", where);
+  return null;
+}
+
+export async function fetchTextCleaner(personDb: GuestAiDb, propertyIds: readonly string[]): Promise<TextCleaner | null> {
+  const ids = [...new Set(propertyIds)];
+  if (!ids.length) return null;
+  try {
+    const read = await readRegistered(personDb, ids, null);
+    if (!read) return conferenceUnavailable("painel");
+    // imóvel pedido que não voltou: confere com os encontrados e deixa o registro técnico
+    if (ids.some((id) => !read.ids.includes(id))) conferenceUnavailable("painel");
+    const matcher = createRegisteredValueMatcher(read.valuesOf(read.ids), read.facts);
+    return (text) => scrubRegistered(matcher, [text]).texts[0]!;
+  } catch {
+    return conferenceUnavailable("painel");
+  }
+}
+
+/** Limpa os campos de texto livre das linhas, sem tocar no resto: a conferência com o cadastro e, sempre, o filtro de segredo. */
+export function cleanTextFields<T extends object>(rows: readonly T[], fields: ReadonlyArray<keyof T>, clean: TextCleaner | null): T[] {
+  const safe = (t: string) => SECRET_SCRUBBER.apply(clean ? clean(t) : t);
+  return rows.map((r) => {
+    const out = { ...r };
+    for (const f of fields) if (typeof r[f] === "string") out[f] = safe(r[f] as string) as T[keyof T];
+    return out;
+  });
 }

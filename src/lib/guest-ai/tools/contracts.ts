@@ -140,8 +140,8 @@ export type ExternalHttp = (
   provider: ExternalProvider,
   path: string,
   /** `body` presente ⇒ POST com JSON (busca web); ausente ⇒ GET. */
-  init: { signal: AbortSignal; body?: string },
-) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+  init: { signal: AbortSignal; body?: string; /** M7.5.36B: ignora o cache desta consulta (a pessoa retomou o assunto). */ fresh?: boolean },
+) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown>; /** Idade do resultado em ms; 0 ou ausente = buscado agora. */ ageMs?: number }>;
 
 /** Ferramentas cujo provedor está configurado no ambiente (sem segredo ⇒ não é oferecida). */
 export interface ToolAvailability {
@@ -159,7 +159,18 @@ export interface ToolExecDeps {
 }
 
 /** Resultado de uma ferramenta: JSON serializável. `ok: false` traz só um código fixo. */
-export type ToolResult = { ok: true; [k: string]: unknown } | { ok: false; erro: ToolErrorCode };
+export type ToolResult =
+  | { ok: true; [k: string]: unknown }
+  | { ok: false; erro: ToolErrorCode; estado?: "falhou" | "recusada"; /** código fixo do motivo da recusa (nunca o texto recusado) */ motivo?: string };
+
+/**
+ * M7.5.36 2A: o que a ferramenta entrega ao REGISTRO por fora do que vai ao modelo. O executor tira este campo do
+ * retorno antes de serializar para o modelo.
+ */
+export interface ToolRecordExtras {
+  /** Endereços das fontes, sem parâmetros de consulta nem fragmento. */
+  enderecos?: readonly string[];
+}
 
 export const TOOL_ERROR_CODES = [
   "argumentos_invalidos",

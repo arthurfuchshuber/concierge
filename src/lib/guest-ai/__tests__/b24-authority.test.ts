@@ -82,13 +82,6 @@ describe("B2.4 · resolução de conflitos (§8.1)", () => {
     expect(r).toMatchObject({ status: "unknown", uncertainty: "only_non_authoritative_sources" });
     expect(r.value).toBeUndefined();
   });
-  it("fonte antiga FORMALMENTE substituída sai; substituição sem registro substituto não vale", () => {
-    const r = resolve([claim({ sourceRef: "properties.checkout_time@v1", value: "10:00", supersededBy: "properties.checkout_time@v2" }), claim({ sourceRef: "properties.checkout_time@v2", value: "11:00" })]);
-    expect(r).toMatchObject({ status: "confirmed", value: "11:00" });
-    expect(r.excluded).toContainEqual({ sourceRef: "properties.checkout_time@v1", reason: "superseded" });
-    const orphan = resolve([claim({ sourceRef: "a", value: "10:00", supersededBy: "inexistente" }), claim({ sourceRef: "b", value: "11:00" })]);
-    expect(orphan.status).toBe("conflict");
-  });
   it("informação desconhecida (nenhuma fonte) ⇒ unknown/no_source", () => {
     expect(resolve([])).toMatchObject({ status: "unknown", uncertainty: "no_source" });
   });

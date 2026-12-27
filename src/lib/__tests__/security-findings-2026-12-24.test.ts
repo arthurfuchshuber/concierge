@@ -15,6 +15,8 @@ vi.mock("@tanstack/react-start", () => {
   return { createServerFn: () => chain, createServerOnlyFn: <T,>(fn: T) => fn, createMiddleware: () => ({ server: () => ({}) }) };
 });
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("https://app.test/"), getRequestIP: () => "203.0.113.7" }));
+// A porta da reserva ativa tem teste próprio (guia-somente-reserva-ativa.test.ts); aqui o hóspede está hospedado.
+vi.mock("@/lib/guide-identification.server", () => ({ canUseGuide: async () => true }));
 vi.mock("@/lib/ai-cost/metered-fetch.server", () => ({ AI_GATEWAY_BASE_URL: "https://ia.test", meteredFetch: h.model }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/permissions/permission.enforce.server", () => ({ enforce: async () => undefined }));

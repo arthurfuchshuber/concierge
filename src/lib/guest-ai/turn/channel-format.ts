@@ -5,8 +5,8 @@
  * acrescentado, nenhuma palavra é trocada, só marcação e caracteres que quebram o canal são normalizados.
  *  - todos os canais: letras estilizadas (Unicode matemático "𝐧𝐞𝐠𝐫𝐢𝐭𝐨", largura total "ｔｅｘｔｏ") voltam a
  *    caracteres comuns; espaços no fim da linha saem; 3+ quebras viram uma linha em branco;
- *  - Airbnb: sem links (o canal bloqueia; exceção: link de anúncio do próprio Airbnb), sem Markdown (negrito, itálico, títulos, tabelas, marcadores de
- *    lista) — texto limpo com quebras de linha simples;
+ *  - Airbnb: sem links (o canal bloqueia; exceção: link de anúncio do próprio Airbnb), sem Markdown (negrito, itálico, títulos,
+ *    tabelas). A lista fica: número como veio e os demais marcadores viram "- ", que se lê bem em texto puro (M7.5.62);
  *  - WhatsApp: formatação nativa leve (`*negrito*`, `_itálico_`); `**x**` vira `*x*`; títulos e tabelas viram
  *    texto; `[texto](url)` vira "texto: url";
  *  - Guia digital: texto limpo, sem Markdown.
@@ -70,7 +70,7 @@ function forAirbnb(text: string): string {
   t = t.replace(/(\*\*|__)(?=\S)([^\n]*?\S)\1/g, "$2"); // **negrito** / __negrito__
   t = t.replace(/(^|[\s(])[*_](?=\S)([^*_\n]*?\S)[*_](?=$|[\s.,;:!?)])/gm, "$1$2"); // *x* / _x_
   t = t.replace(/`([^`\n]+)`/g, "$1");
-  t = t.replace(/^[ \t]*(?:[-*•▪◦]|\d+[.)])[ \t]+/gm, ""); // marcadores de lista
+  t = t.replace(/^[ \t]*[-*•▪◦][ \t]+/gm, "- "); // a estrutura da mensagem é da IA: só o símbolo é padronizado
   return t;
 }
 
@@ -108,13 +108,13 @@ export function formatForChannel(text: string, surface: GuestSurface | string): 
  * `formatForChannel`. Só forma, nunca conteúdo — e nunca mexe dentro de uma linha (um valor de senha com `_` ou `*`
  * fica intacto):
  *  - todos os canais: letras estilizadas, espaços no fim da linha, linha só de pontuação (".", ",", "!"), 3+ quebras;
- *  - Airbnb: marcador de lista no começo da linha (•, ▪, ◦) sai e `**negrito**` vira texto.
+ *  - Airbnb: marcador de lista no começo da linha (•, ▪, ◦) vira "- " e `**negrito**` vira texto.
  */
 export function finalizeForChannel(text: string, surface: GuestSurface | string | undefined): string {
   if (typeof text !== "string" || !text) return text;
   let t = text;
   if (surface === "airbnb") {
-    t = t.replace(/^[ \t]*[•▪◦][ \t]*/gm, "").replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, "$1");
+    t = t.replace(/^[ \t]*[•▪◦][ \t]*/gm, "- ").replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, "$1");
   }
   return common(t.replace(/^[ \t]*[.,;:!?…]+[ \t]*$/gm, ""));
 }

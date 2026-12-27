@@ -40,7 +40,7 @@ describe("roteiro: consultiva com critério, despedida com leveza", () => {
       expect(p).toContain("uma por vez; se ele não demonstrar interesse, não insista nem retome");
       expect(p).toContain("cabe uma única sugestão breve");
       expect(p).not.toContain("vale mais que o silêncio");
-      expect(p).toContain("Com problema em aberto ou a pessoa incomodada, cuide disso e deixe a sugestão para outra hora");
+      expect(p).toContain("Com problema em aberto ou a pessoa incomodada, cuide disso e do que ela perguntar; sugestão ou assunto nosso fica para outra hora");
     });
   }
   it("a avaliação some com problema, queixa ou dúvida; o convite para voltar não depende disso", () => {

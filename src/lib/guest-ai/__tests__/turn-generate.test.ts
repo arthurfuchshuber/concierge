@@ -10,6 +10,7 @@ import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import { readdirSync, readFileSync } from "node:fs";
 import pathMod from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { CircuitBreaker } from "@/lib/ai-core/router/breaker";
 import {
   generateGuestAiTurn,
   OPS_NO_ADVANCE_MAX_MS,
@@ -322,6 +323,18 @@ describe("Observabilidade dos bastidores · o 'não avançou' sempre deixa o mot
     expect(n).toHaveBeenCalledTimes(1);
     expect(n.mock.calls[0]![0]).toMatchObject({ code: "reader_abstain_access_unresolved", phase: expect.any(String) });
   });
+  it("só o 'acesso não resolvido' dito pelo leitor desfaz a espera da entrada (M7.5.72)", async () => {
+    const undone = async (extractOps: TurnGenerateDeps["extractOps"]) => {
+      const undoEntryHold = vi.fn(async () => undefined);
+      await run({ extractOps, undoEntryHold });
+      return undoEntryHold.mock.calls.length;
+    };
+    expect(await undone(async () => ({ ...empty, milestoneAbstain: "access_unresolved" }) as never)).toBe(1);
+    expect(await undone(async () => ({ ...empty, milestoneAbstain: "context_unclear" }) as never)).toBe(0);
+    expect(await undone(async () => empty as never)).toBe(0);
+    expect(await undone(async () => null)).toBe(0);
+    expect(await undone(async () => { throw new Error("x"); })).toBe(0);
+  });
   it("leitura sem motivo ⇒ reader_no_signal; leitor indisponível ⇒ reader_model_failed", async () => {
     expect((await run({ extractOps: async () => empty as never })).mock.calls[0]![0]).toMatchObject({ code: "reader_no_signal" });
     expect((await run({ extractOps: async () => null })).mock.calls[0]![0]).toMatchObject({ code: "reader_model_failed" });
@@ -365,18 +378,80 @@ describe("Observabilidade dos bastidores · o 'não avançou' sempre deixa o mot
 });
 
 describe("IA · geração com a cadeia real e o Gateway real (transporte falso)", () => {
-  it("M7.5.22: a nota escrita sem reserva vinculada sai sinalizada; pergunta ou reserva vinculada, não", async () => {
-    const note = "Boa tarde, somos uma família. Agradecemos a disponibilidade.";
-    const noted = async (text: string, context: ReturnType<typeof ctx>) => {
-      const p = fakeProvider(okJson(v6({ reply: "Olá! Recebemos a sua mensagem.", intents: ["other"], groundedOn: [] })));
-      const r = await generateGuestAiTurn(REQ, deps(p, { ports: ports({ loadContext: async () => context, loadHistory: async () => history(text) }) }));
-      expect(r).toMatchObject({ status: "stored", state: "available" });
-      return r.status === "stored" ? r.result?.bookingNote : undefined;
+  describe("M7.5.52: no ato da reserva quem cala é a releitura da IA, nunca uma palavra", () => {
+    const linked = (bookedMinutesAgo: number | null, phase: "pre_stay" | "in_stay" = "pre_stay") => {
+      const c = ctx({ phase });
+      return { ...c, guest: { ...c.guest, stay: { ...c.guest.stay!, phase, bookedMinutesAgo } } } as ReturnType<typeof ctx>;
     };
-    const inquiry = () => ctx({ phase: "inquiry", stay: null });
-    expect(await noted(note, inquiry())).toBe(true);
-    expect(await noted("Boa tarde, tem garagem?", inquiry())).toBe(false);
-    expect(await noted(note, ctx())).toBe(false);
+    const request = (kind: "inquiry" | "reservation_request" | null) =>
+      ctx({ phase: "inquiry", stay: null, inquiry: kind ? { kind, checkinDate: "2026-12-31", checkoutDate: "2027-01-02" } : null } as never);
+    /** 1ª chamada = resposta; 2ª = releitura. */
+    const go = async (text: string, context: ReturnType<typeof ctx>, second: ProviderOutcome | ((n: number) => ProviderOutcome), over: Record<string, unknown> = {}) => {
+      const p = fakeProvider((n) => (n === 1 ? okJson(v6({ reply: "Olá! Que bom receber a mensagem de vocês.", intents: ["other"], groundedOn: [], ...over })) : typeof second === "function" ? second(n) : second));
+      const r = await generateGuestAiTurn(REQ, deps(p, { ports: ports({ loadContext: async () => context, loadHistory: async () => history(text) }) }));
+      if (r.status !== "stored") throw new Error("turno não gravado");
+      return { calls: p.calls, silent: r.result?.bareAckWithoutQuestion, note: r.result?.bookingNote, text: r.result?.text };
+    };
+    const CALAR = okJson({ decisao: "calar", motivo: "só contexto" });
+    const ENVIAR = okJson({ decisao: "enviar", motivo: "há pedido" });
+    // casos reais de dezembro, anonimizados; o primeiro é o de 26/12 ("precisamos" contava como pedido)
+    const NOTES = [
+      "Vamos passar o final de ano em família na cidade e precisamos de hospedagem",
+      "Boa tarde! Viajaremos em família, vamos chegar por volta das 20h. Estaremos de carro.",
+      "Boa opção pela localização",
+      "Boa noite, estamos a passeio e para fazer compras.",
+      "Boa tarde",
+    ];
+    it.each(NOTES)("nota com reserva recém-feita, IA julga calar ⇒ silêncio: %s", async (t) => {
+      expect(await go(t, linked(0), CALAR)).toMatchObject({ calls: 2, silent: true, note: false });
+    });
+    it("a releitura do turno recebe o fato do momento da reserva", async () => {
+      const seen: string[] = [];
+      const p = fakeProvider((n) => (n === 1 ? okJson(v6({ reply: "Olá!", intents: ["other"], groundedOn: [] })) : CALAR));
+      const spy = { ...p, complete: async (r: ProviderRequest) => (seen.push(r.messages.map((m) => llmMessageText(m.content)).join("\n")), (p.complete as (r: ProviderRequest) => Promise<ProviderOutcome>)(r)) };
+      await generateGuestAiTurn(REQ, deps(spy as ReturnType<typeof fakeProvider>, { ports: ports({ loadContext: async () => linked(0), loadHistory: async () => history(NOTES[0]!) }) }));
+      expect(seen[0]).toContain("ctx:confirmacao_ja_enviada");
+      expect(seen[1]).toContain("momento_da_reserva");
+    });
+    it("reserva para o mesmo dia (já em estadia) também é momento da reserva", async () => {
+      expect(await go(NOTES[3]!, linked(1, "in_stay"), CALAR)).toMatchObject({ calls: 2, silent: true });
+    });
+    it.each(["Gostaria de saber o horário do check-in", "Preciso de um berço", "Quanto fica o estacionamento"])("pedido ou pergunta sem ?, IA julga enviar ⇒ responde: %s", async (t) => {
+      expect(await go(t, linked(1), ENVIAR)).toMatchObject({ calls: 2, silent: false, note: false, text: expect.stringContaining("Olá") });
+    });
+    it("qualquer ? responde sem releitura, inclusive 'tudo bem?'", async () => {
+      for (const t of ["Olá, tudo bem? A gente está querendo ir hoje", "Tem garagem?"]) expect(await go(t, linked(1), CALAR)).toMatchObject({ calls: 1, silent: false, note: false });
+    });
+    it("releitura que falha ⇒ uma segunda tentativa e só; falhou de novo ⇒ a resposta sai", async () => {
+      expect(await go(NOTES[0]!, linked(1), okJson({ nada: true }))).toMatchObject({ calls: 3, silent: false, note: false });
+    });
+    it("a segunda tentativa vale: falhou, julgou calar ⇒ silêncio, nos dois momentos", async () => {
+      const flaky = (n: number) => (n === 2 ? okJson({ nada: true }) : CALAR);
+      expect(await go(NOTES[0]!, linked(1), flaky)).toMatchObject({ calls: 3, silent: true });
+      expect(await go(NOTES[0]!, request("reservation_request"), flaky)).toMatchObject({ calls: 3, silent: false, note: true });
+    });
+    // sem "?" e sem rótulo de problema: chegam ao julgamento da IA, e o que ela manda enviar sai
+    it.each(["Estou aqui na frente do prédio", "Chegando em 5 minutos", "Já estamos no portão", "Queria entender como funciona a entrada", "Não sei se vocês aceitam cartão"])(
+      "quem está no local ou pergunta de forma indireta é julgado e respondido: %s",
+      async (t) => {
+        for (const phase of ["in_stay", "pre_stay"] as const) expect(await go(t, linked(1, phase), ENVIAR)).toMatchObject({ calls: 2, silent: false, note: false });
+      },
+    );
+    it("problema nunca vai à releitura", async () => {
+      expect(await go("Não conseguimos entrar", linked(1), CALAR, { intents: ["problem_report"] })).toMatchObject({ silent: false });
+    });
+    it("fora do momento da reserva a mesma frase não é relida", async () => {
+      for (const c of [linked(null), linked(181), request("inquiry")]) expect(await go(NOTES[0]!, c, CALAR)).toMatchObject({ calls: 1, silent: false, note: false });
+    });
+    it("pedido ainda sem reserva: a IA julga e quem cala é o canal, depois do aceite", async () => {
+      for (const k of ["reservation_request", null] as const) {
+        expect(await go(NOTES[0]!, request(k), CALAR)).toMatchObject({ calls: 2, silent: false, note: true });
+        expect(await go("Preciso de um berço", request(k), ENVIAR)).toMatchObject({ silent: false, note: false });
+      }
+    });
+    it("cortesia pura num pedido segue calada na hora, sem depender do aceite", async () => {
+      expect(await go("Ok, obrigado", request("reservation_request"), CALAR)).toMatchObject({ silent: true, note: false });
+    });
   });
   it("disjuntor (10/11/2026): 3ª reivindicação da mesma mensagem ⇒ falha encerrada, NENHUMA chamada ao modelo", async () => {
     const p = fakeProvider(okJson(v6()));
@@ -1420,6 +1495,63 @@ describe("o teto nunca cala a IA (25/12/2026)", () => {
       ceilingMock.usd = null;
     }
   });
+
+  it("M7.5.36 2A: cada consulta externa do turno chega ao registro, e registro que falha não muda a resposta", async () => {
+    const ask: ProviderOutcome = {
+      kind: "ok",
+      text: "",
+      finishReason: "tool_calls",
+      toolCalls: [{ id: "c_dist", name: "calculate_property_distance", arguments: JSON.stringify({ destination_address_or_coords: "Rodoviária de Foz do Iguaçu" }) }],
+      usage: { inputTokens: 900, outputTokens: 100, totalTokens: 1_000 },
+      requestId: "r-tool",
+    };
+    // com o teto real o Astra nem recebe consultas (ver o teste anterior); o teto sobe só aqui
+    ceilingMock.usd = 2;
+    try {
+    const { p } = capture((n) => (n === 1 ? ask : okJson(v6())));
+    const recorded: Array<{ tool: string; ok: boolean; conversationId: string; suggestionId: string; delivered: boolean }> = [];
+    const d = deps(p, {
+      env: { ...ON, GUEST_AI_MODEL: GUEST_AI_DEFAULT_MODEL },
+      loadPropertyOrigin: async () => ({ origin: { lat: -25.5, lng: -54.5 }, city: "Foz do Iguaçu", region: "PR", country: "BR" }) as never,
+      toolHttp: async () => ({ ok: true, status: 200, json: async () => [{ originIndex: 0, destinationIndex: 0, condition: "ROUTE_EXISTS", distanceMeters: 4_200, duration: "600s" }] }),
+      recordToolUse: async (i) => {
+        recorded.push({ tool: i.tool, ok: i.ok, conversationId: i.conversationId, suggestionId: i.suggestionId, delivered: i.delivered });
+        throw new Error("registro fora do ar");
+      },
+    });
+    const r = await generateGuestAiTurn(REQ, d);
+    expect(r).toMatchObject({ status: "stored", state: "available" });
+    expect(recorded).toEqual([{ tool: "calculate_property_distance", ok: true, conversationId: expect.any(String), suggestionId: expect.any(String), delivered: true }]);
+    } finally {
+      ceilingMock.usd = null;
+    }
+  });
+});
+
+describe("M7.5.36 2A · consulta registrada mesmo quando o turno acaba sem resposta", () => {
+  it("o modelo consulta e a chamada final falha ⇒ o turno não responde, mas a consulta está registrada", async () => {
+    ceilingMock.usd = 2;
+    try {
+      const ask: ProviderOutcome = {
+        kind: "ok", text: "", finishReason: "tool_calls",
+        toolCalls: [{ id: "c_dist", name: "calculate_property_distance", arguments: JSON.stringify({ destination_address_or_coords: "Rodoviária de Foz do Iguaçu" }) }],
+        usage: { inputTokens: 900, outputTokens: 100, totalTokens: 1_000 }, requestId: "r-tool",
+      };
+      const p = fakeProvider((n: number) => (n === 1 ? ask : ({ kind: "error", code: "provider_unavailable", requestId: "r-x" } as never))) as never;
+      const recorded: string[] = [];
+      const d = deps(p, {
+        env: { ...ON, GUEST_AI_MODEL: GUEST_AI_DEFAULT_MODEL },
+        loadPropertyOrigin: async () => ({ origin: { lat: -25.5, lng: -54.5 }, city: "Foz do Iguaçu", region: "PR", country: "BR" }) as never,
+        toolHttp: async () => ({ ok: true, status: 200, json: async () => [{ originIndex: 0, destinationIndex: 0, condition: "ROUTE_EXISTS", distanceMeters: 4_200, duration: "600s" }] }),
+        recordToolUse: async (i) => void recorded.push(`${i.tool}:${i.delivered}`),
+      });
+      const r = await generateGuestAiTurn(REQ, d);
+      expect(r).not.toMatchObject({ status: "stored", state: "available" });
+      expect(recorded).toEqual(["calculate_property_distance:true"]);
+    } finally {
+      ceilingMock.usd = null;
+    }
+  });
 });
 
 describe("C.2 · Router Elástico na Guest AI (chave GUEST_AI_ROUTER)", () => {
@@ -1700,5 +1832,90 @@ describe("M7.1-CREDS-04 (etapa B) · retomada depois da resposta parcial", () =>
     };
     expect(await reported(["informational_query"])).toBe(false);
     expect(await reported(["informational_query", "problem_report"])).toBe(true);
+  });
+});
+
+describe("Base elástica no turno (26/12/2026)", () => {
+  const passou = {
+    kind: "ok" as const,
+    text: "",
+    finishReason: "tool_calls" as const,
+    toolCalls: [{ id: "p1", name: "passar_ao_outro_modelo", arguments: JSON.stringify({ motivo: "difícil", falta_resolver: "conciliar" }) }],
+    usage: { inputTokens: 2_000, outputTokens: 50, totalTokens: 2_050 },
+    requestId: "r",
+  };
+  async function turno(env: Record<string, string>, script: unknown[], over: Pick<TurnGenerateDeps, "breaker" | "loadOwnership"> = {}) {
+    const models: string[] = [];
+    const reservas: unknown[] = [];
+    const traces: Array<{ blocked_detail?: string | null }> = [];
+    const provider = {
+      id: "fake",
+      complete: async (req: { spec: { id: string } }) => {
+        models.push(req.spec.id);
+        return (script.shift() ?? okJson(v6())) as never;
+      },
+    };
+    const store = Object.assign(new MemoryTurnStore(), {
+      reserveHandoff: async (i: { turnCeilingUsd: number }) => (reservas.push(i), i.turnCeilingUsd),
+    });
+    const r = await generateGuestAiTurn(
+      REQ,
+      deps(provider as never, { store, env, longTurn: true, breaker: new CircuitBreaker({ onEvent: () => {} }), recordTrace: async (t) => void traces.push(t), ...over }),
+    );
+    return { r, models, reservas, note: traces[0]?.blocked_detail ?? "" };
+  }
+
+  it("ligada: o Gemini passa, o banco reserva para esta geração e a resposta do GPT é a do turno", async () => {
+    const t = await turno({ GUEST_AI_ELASTIC: "on" }, [passou, okJson(v6())]);
+    expect(t.r).toMatchObject({ status: "stored", state: "available" });
+    expect(t.models).toEqual(["google/gemini-3.8-flash", "openai/gpt-6-astra"]);
+    expect(t.reservas).toEqual([
+      { suggestionId: "s-1", attempt: 1, turnCeilingUsd: 2, conversationDailyUsd: 4, dailyCostLimitUsd: 2.5 },
+    ]);
+    expect(t.note).toContain("passagem:google>openai");
+  });
+  it("desligada: uma chamada, sem reserva", async () => {
+    const t = await turno({}, [okJson(v6())]);
+    expect([t.models.length, t.reservas.length]).toEqual([1, 0]);
+  });
+  it("circuito do Gemini aberto: o GPT assume desde a primeira chamada, com a reserva feita", async () => {
+    const breaker = new CircuitBreaker({ onEvent: () => {} });
+    for (let i = 0; i < 10; i += 1) breaker.acquire("google")?.settle("fail");
+    const t = await turno({ GUEST_AI_ELASTIC: "on" }, [okJson(v6())], { breaker });
+    expect(t.models).toEqual(["openai/gpt-6-astra"]);
+    expect(t.reservas).toHaveLength(1);
+    expect(t.note).toContain("passagem:google>openai:fornecedor_indisponivel");
+  });
+  it("a equipe assume enquanto a IA pensa: nada é gasto com o GPT", async () => {
+    let n = 0;
+    const loadOwnership = async () =>
+      ++n === 1 ? ownershipRow() : ownershipRow({ status: "human", assigned_to: "u1", ai_paused: true, paused_until: new Date(Date.now() + 3_600_000).toISOString() });
+    const t = await turno({ GUEST_AI_ELASTIC: "on" }, [passou, okJson(v6())], { loadOwnership });
+    expect(t.models).toEqual(["google/gemini-3.8-flash", "google/gemini-3.8-flash"]);
+    expect(t.reservas).toHaveLength(0);
+    expect(t.note).toContain("passagem_recusada:google:situacao_mudou");
+  });
+  it("releitura da equipe indisponível: a passagem é recusada e o Gemini conclui", async () => {
+    let n = 0;
+    const loadOwnership = async () => {
+      if (++n === 1) return ownershipRow();
+      throw new Error("banco fora");
+    };
+    const t = await turno({ GUEST_AI_ELASTIC: "on" }, [passou, okJson(v6())], { loadOwnership });
+    expect(t.models).toEqual(["google/gemini-3.8-flash", "google/gemini-3.8-flash"]);
+    expect([t.reservas.length, t.note.includes("passagem_recusada:google:situacao_mudou")]).toEqual([0, true]);
+  });
+  it("circuito do Gemini aberto e reserva recusada: o GPT ainda responde e a recusa fica no rastro", async () => {
+    const breaker = new CircuitBreaker({ onEvent: () => {} });
+    for (let i = 0; i < 10; i += 1) breaker.acquire("google")?.settle("fail");
+    let n = 0;
+    const loadOwnership = async () => {
+      if (++n === 1) return ownershipRow();
+      throw new Error("banco fora");
+    };
+    const t = await turno({ GUEST_AI_ELASTIC: "on" }, [okJson(v6())], { breaker, loadOwnership });
+    expect(t.r).toMatchObject({ status: "stored" });
+    expect(t.models).toEqual(["openai/gpt-6-astra"]);
+    expect(t.note).toContain("passagem_recusada:google:situacao_mudou");
   });
 });

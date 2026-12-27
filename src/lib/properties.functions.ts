@@ -158,7 +158,8 @@ const PropertyInput = z.object({
   default_language: z.enum(["pt", "en"]).default("pt"),
   guide_theme: z.enum(["dark", "light"]).default("dark"),
   published: z.boolean().default(true),
-  require_access_gate: z.boolean().default(false),
+  // Regra do titular: nenhum guia abre sem identificação; o valor recebido nunca desliga a trava.
+  require_access_gate: z.boolean().default(true).transform(() => true),
   collect_arrival_time: z.enum(["off", "optional", "required"]).default("off"),
   collect_vehicles: z.enum(["off", "optional", "required"]).default("off"),
   vehicles_max: z.number().int().min(0).max(10).default(2),
@@ -560,10 +561,17 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
       const scope = await import("@/lib/tenant-scope.server");
       await scope.assertPropertiesWritable(await scope.tenantScopeFromContext(context), data.ids);
     }
+    // M7.5.76: TUDO OU NADA. O banco grava os imóveis permitidos e pula os outros sem erro; por isso o conjunto inteiro é
+    // conferido antes da primeira gravação. A contagem de linhas, adiante, fica como segunda rede.
+    const ownerOnlyLists = ["manual", "emergency", "faqs", "checkout"] as const;
+    if (Object.keys(data.patch).length > 0 || ownerOnlyLists.some((k) => (data.lists as Record<string, unknown> | undefined)?.[k] !== undefined))
+      await (await import("@/lib/confirmed-write")).assertCanEditProperties(sb, context.userId, data.ids);
     const patch: Record<string, unknown> = Object.fromEntries(
       Object.entries(data.patch).map(([k, v]) => [k, v === "" ? null : v]),
     );
 
+    // Regra do titular: nenhum guia abre sem identificação; a edição em massa nunca desliga a trava.
+    if ("require_access_gate" in patch) patch.require_access_gate = true;
     for (const k of ["apartment_number", "apartment_floor"] as const) {
       if (typeof patch[k] === "string") patch[k] = cleanLocationText(patch[k] as string);
     }
@@ -622,6 +630,9 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
     const patchKeys = Object.keys(patch);
     const updatedSet = new Set<string>();
     const propertyUpdatedSet = new Set<string>();
+    /** Campos de fato gravados em cada imóvel. */
+    const writtenKeys = new Map<string, Set<string>>();
+    const written = (id: string, ...keys: string[]) => writtenKeys.set(id, new Set([...(writtenKeys.get(id) ?? []), ...keys]));
 
     // Guarda os valores anteriores para permitir recuperação em caso de engano.
     if (patchKeys.length > 0) {
@@ -654,6 +665,7 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
         for (const r of rows ?? []) {
           const id = (r as { id: string }).id;
           propertyUpdatedSet.add(id);
+          written(id, ...patchKeys);
           updatedSet.add(id);
         }
         if (propertyUpdatedSet.size !== data.ids.length) {
@@ -676,9 +688,11 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
             .in("id", targetIds)
             .select("id");
           if (uErr) throw (await import("@/lib/db-errors.server")).safeDbError("properties", uErr);
+          (await import("@/lib/confirmed-write")).assertRowsChanged(uRows, undefined, targetIds.length); // M7.5.76
           for (const r of (uRows ?? []) as unknown as Array<{ id: string }>) {
             propertyUpdatedSet.add(r.id);
             updatedSet.add(r.id);
+            written(r.id, key);
           }
         }
       }
@@ -750,18 +764,18 @@ export const runBulkUpdateProperties = createServerOnlyFn(async (data: ReturnTyp
         }
       }
     }
-    // Campos que o Airbnb também guarda seguem para o anúncio; se recusar, volta ao valor do Airbnb.
-    try {
-      const { diffBidirectional } = await import("@/lib/listing-writeback");
-      const bidi = diffBidirectional(null, patch);
-      if (Object.keys(bidi).length) {
-        const { pushOrRestore } = await import("@/lib/listing-writeback.server");
-        for (const pid of updatedSet) await pushOrRestore({ propertyId: pid, patch: bidi, userId: context.userId, source: "edicao-em-massa" });
-      }
-    } catch (e) {
-      console.warn("[properties] envio em massa ao Airbnb falhou", e);
+    // Campos que o Airbnb também guarda seguem para o anúncio; se recusar, volta ao valor do Airbnb. Cada imóvel recebe só
+    // o que foi gravado NELE (no modo "só vazios" isso varia) e a falha de um não para os outros nem fica calada.
+    const { diffBidirectional } = await import("@/lib/listing-writeback");
+    const { pushOrRestore } = await import("@/lib/listing-writeback.server");
+    const airbnbFailures: Array<{ id: string; errors: string[] }> = [];
+    for (const [id, keys] of writtenKeys) {
+      const bidi = diffBidirectional(null, Object.fromEntries(Object.entries(patch).filter(([k]) => keys.has(k))));
+      if (!Object.keys(bidi).length) continue;
+      const r = await pushOrRestore({ propertyId: id, patch: bidi, userId: context.userId, source: "edicao-em-massa" });
+      if (!r.ok) airbnbFailures.push({ id, errors: r.errors });
     }
-    return { updated: updatedSet.size };
+    return { updated: updatedSet.size, ...(airbnbFailures.length ? { airbnbFailures } : {}) };
   });
 
 

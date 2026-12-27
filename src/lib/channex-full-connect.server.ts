@@ -9,6 +9,7 @@
  * (calendário real aberto antes do vínculo). "Mapeado" é sempre lido ao vivo do canal.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { channexFetch } from "@/lib/channex-call-log.server";
 import { getChannelCached, refreshChannel } from "@/lib/channex-channel-cache.server";
 import type { PricingProgress } from "@/lib/full-connect-status";
 
@@ -16,7 +17,7 @@ const B = "https://app.channex.io/api/v1";
 async function cx<T = any>(path: string, init?: RequestInit): Promise<T> {
   const key = process.env["CHANNEX_API_KEY"] ?? process.env["CHANNEX_STAGING_API_KEY"];
   if (!key) throw new Error("Conexão com o Airbnb não configurada.");
-  const res = await fetch(`${B}${path}`, {
+  const res = await channexFetch(`${B}${path}`, {
     ...init,
     signal: init?.signal ?? AbortSignal.timeout(15_000),
     headers: { "user-api-key": key, "Content-Type": "application/json", Accept: "application/json" },
@@ -141,13 +142,8 @@ async function createUnit(d: any, r: any): Promise<string> {
     method: "POST",
     body: JSON.stringify({ rate_plan: { title, property_id: prop.data.id, room_type_id: rt.data.id, currency: "BRL", sell_mode: "per_room", rate_mode: "manual", options: [{ occupancy: 2, is_primary: true, rate: 0 }] } }),
   });
-  const ch = (await cx<{ data: any }>(`/channels/${r.channex_channel_id}`)).data?.attributes ?? {};
-  const props: string[] = ch.properties ?? [];
-  if (!props.includes(prop.data.id)) {
-    await cx(`/channels/${r.channex_channel_id}`, { method: "PUT", body: JSON.stringify({ channel: { properties: [...props, prop.data.id] } }) });
-    await refreshChannel(String(r.channex_channel_id)).catch(() => null);
-  }
-  const { grantPriceLabsAccess } = await import("@/lib/channex-twins.server");
+  const { addUnitToChannel, grantPriceLabsAccess } = await import("@/lib/channex-twins.server");
+  if (await addUnitToChannel(String(r.channex_channel_id), prop.data.id)) await refreshChannel(String(r.channex_channel_id)).catch(() => null);
   await grantPriceLabsAccess(prop.data.id).catch((e) => console.error("[full-connect] pricing key", e));
   // Unidade nova nasce com o app Messages: sem ele as mensagens do Airbnb nunca chegam (o cron também autocura).
   const { syncMessagesApp } = await import("@/lib/channex-messages-app.server");
@@ -187,10 +183,11 @@ export async function airbnbClosedNights(icalUrl: string | null | undefined): Pr
 
 export const SEED_BASE_RATE = 100;
 
-/** Janela de reservas configurada NO ANÚNCIO (max_days_notice), lida ao vivo do canal. */
-export async function listingWindowDays(channelId: string | null | undefined, listingId: string | null | undefined, fallback = 270): Promise<number> {
+/** Janela de reservas configurada NO ANÚNCIO (max_days_notice), lida ao vivo do canal. `strict`: canal ilegível lança em vez de presumir. */
+export async function listingWindowDays(channelId: string | null | undefined, listingId: string | null | undefined, fallback = 270, strict = false): Promise<number> {
   if (!channelId || !listingId) return fallback;
   const c = await getChannelCached(channelId).catch(() => null);
+  if (strict && !c?.data) throw new Error("Falha ao ler a janela de reservas do anúncio.");
   const rp = (c?.data?.attributes?.rate_plans ?? []).find((x: any) => String(x.settings?.listing_id) === String(listingId));
   const n = Number(rp?.settings?.availability_rule?.max_days_notice);
   return Number.isFinite(n) && n > 0 ? Math.min(n, 730) : fallback;
@@ -216,26 +213,38 @@ export async function listingAvailabilityRule(
  * Carga inicial da unidade ainda NÃO mapeada: espelha o calendário real do Airbnb (fechado = 0,
  * livre = 1 até a janela de reservas do anúncio) e, se a unidade ainda não tem nenhuma diária, uma tarifa base para a
  * ferramenta de preços ter ponto de partida. Seguro: sem mapeamento, nada chega ao Airbnb.
+ * Falha fechada (26/12/2026): se o banco ou a janela do anúncio não puderem ser lidos, lança e nada é enviado; a
+ * unidade nova segue fechada e `safeMapAirbnbListing` recalcula a disponibilidade antes de mapear.
  */
 export async function seedUnitCalendar(propertyId: string, userId: string | null = null) {
   const d = await db();
-  const { data: r } = await d
-    .from("property_listing_raw_data")
-    .select("channex_property_id, channex_room_type_id, channex_rate_plan_id, channex_channel_id, airbnb_listing_id, owner_id, properties(airbnb_ical_url)")
-    .eq("property_id", propertyId)
-    .maybeSingle();
+  const { readOrThrow } = await import("@/lib/db-read-retry.server");
+  const { isImportedWindowTail } = await import("@/lib/ical-window");
+  const r = await readOrThrow<any>(
+    () =>
+      d
+        .from("property_listing_raw_data")
+        .select("channex_property_id, channex_room_type_id, channex_rate_plan_id, channex_channel_id, airbnb_listing_id, owner_id, properties(airbnb_ical_url)")
+        .eq("property_id", propertyId)
+        .maybeSingle(),
+    "a conexão do anúncio",
+  );
   if (!r?.channex_property_id || !r.channex_room_type_id || !r.channex_rate_plan_id) return { ok: false, reason: "no_unit" };
   // Sem iCal: a unidade ainda não está mapeada (nada chega ao Airbnb), então vale o que o ConciergeIA
   // já sabe (reservas confirmadas + bloqueios manuais importados). Com iCal, soma o calendário real.
   const closed = (await airbnbClosedNights((r as any).properties?.airbnb_ical_url)) ?? new Set<string>();
-  const { data: known } = await d
-    .from("property_reservations")
-    .select("checkin_date, checkout_date, status, source")
-    .eq("property_id", propertyId)
-    .in("status", ["confirmed", "blocked"])
-    .gte("checkout_date", isoDay(new Date()));
-  for (const k of (known ?? []) as any[]) {
-    if (k.status === "blocked" && k.source !== "manual") continue;
+  const known = await readOrThrow<any[]>(
+    () =>
+      d
+        .from("property_reservations")
+        .select("checkin_date, checkout_date, status, source, raw_summary, created_at")
+        .eq("property_id", propertyId)
+        .in("status", ["confirmed", "blocked"])
+        .gte("checkout_date", isoDay(new Date())),
+    "bloqueios e reservas do imóvel",
+  );
+  for (const k of known ?? []) {
+    if ((k.status === "blocked" && k.source !== "manual") || isImportedWindowTail(k)) continue;
     for (let x = new Date(`${k.checkin_date}T00:00:00Z`); isoDay(x) < k.checkout_date; x = new Date(x.getTime() + 86_400_000)) closed.add(isoDay(x));
   }
   const { applyCalendarChanges, flushAriOutbox } = await import("@/lib/channex-ari.server");
@@ -243,7 +252,7 @@ export async function seedUnitCalendar(propertyId: string, userId: string | null
   const changes: any[] = [];
   const now = Date.now();
   // Horizonte = janela de reservas do próprio anúncio (não um número fixo).
-  const windowDays = await listingWindowDays(r.channex_channel_id, r.airbnb_listing_id);
+  const windowDays = await listingWindowDays(r.channex_channel_id, r.airbnb_listing_id, 270, true);
   for (let i = 0; i <= Math.max(365, windowDays); i++) {
     const date = isoDay(new Date(now + i * 86_400_000));
     const availability = i > windowDays || closed.has(date) ? 0 : 1;
@@ -373,14 +382,21 @@ export async function ensureAccountPricingKey(ownerId: string): Promise<string |
   if (!units.length) return null;
   const { data: row } = await d.from("channex_pricing_keys").select("channex_key_id, api_key").eq("owner_id", ownerId).maybeSingle();
   if (row) {
-    const cur = await cx<{ data: any }>(`/api_keys/${row.channex_key_id}`).catch(() => null);
-    const a = cur?.data?.attributes;
+    const readKey = async () => (await cx<{ data: any }>(`/api_keys/${row.channex_key_id}`).catch(() => null))?.data?.attributes;
+    const missing = (a: any) => units.some((u) => !(a?.property_policy?.properties ?? []).includes(u));
+    const a = await readKey();
     if (a && !a.is_withdrawn) {
-      const have: string[] = a.property_policy?.properties ?? [];
-      if (units.some((u) => !have.includes(u))) {
-        await cx(`/api_keys/${row.channex_key_id}`, {
-          method: "PUT",
-          body: JSON.stringify({ api_key: { property_policy: { mode: "selected", properties: [...new Set([...have, ...units])] } } }),
+      if (missing(a)) {
+        const { PRICING_KEYS_LOCK } = await import("@/lib/channex-twins.server");
+        const { withAirbnbLock } = await import("@/lib/airbnb-lock.server");
+        // Lida de novo dentro da trava: outra unidade pode ter entrado na lista enquanto esperava.
+        await withAirbnbLock(PRICING_KEYS_LOCK, 20_000, async () => {
+          const now = await readKey();
+          if (!now || !missing(now)) return;
+          await cx(`/api_keys/${row.channex_key_id}`, {
+            method: "PUT",
+            body: JSON.stringify({ api_key: { property_policy: { mode: "selected", properties: [...new Set([...(now.property_policy?.properties ?? []), ...units])] } } }),
+          });
         });
       }
       return row.api_key;

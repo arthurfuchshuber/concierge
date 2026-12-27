@@ -54,6 +54,7 @@ interface Opts {
   /** milissegundos que cada chamada do modelo gasta no relógio falso */
   callMs?: number;
   longTurn?: boolean;
+  env?: Record<string, string>;
 }
 
 async function run(outputs: Array<unknown | ProviderOutcome>, o: Opts = {}) {
@@ -80,7 +81,7 @@ async function run(outputs: Array<unknown | ProviderOutcome>, o: Opts = {}) {
   const deps = {
     db: { from: () => { throw new Error("sem banco real"); } },
     store,
-    env: o.stayClaims ? { GUEST_AI_STAY_CLAIMS: "on" } : {},
+    env: { ...(o.stayClaims ? { GUEST_AI_STAY_CLAIMS: "on" } : {}), ...o.env },
     provider,
     log: () => {},
     now: () => clock,
@@ -281,5 +282,19 @@ describe("M7.5.40 · o resgate não muda a acumulação de notas do laço", () =
     expect(r.trace.final_kind).toBe("technical_error");
     const d = await run([loose(), filtered(), good()], { inquiry: false });
     expect(d.calls).toBe(2);
+  });
+});
+
+describe("Helium como principal: o rastro do turno diz quem respondeu", () => {
+  const env = { GUEST_AI_PRIMARY_MODEL: "google/gemini-helium" };
+  const refused: ProviderOutcome = { kind: "error", error: { code: "bad_request", retryable: false, httpStatus: 400 }, usage: null, requestId: null };
+  it("Helium recusado: o hóspede é respondido pelo 3.8 e a queda fica no rastro", async () => {
+    const { stored, trace } = await run([refused, good()], { env });
+    expect(stored!.state).toBe("available");
+    expect(trace.blocked_detail).toContain("modelo:google/gemini-3.8-flash, queda_modelo:google/gemini-helium>google/gemini-3.8-flash:400");
+  });
+  it("Helium respondeu: só o modelo; sem a chave: rastro igual ao de antes", async () => {
+    expect((await run([good()], { env })).trace.blocked_detail).toMatch(/^modelo:google\/gemini-helium(,|$)/);
+    expect((await run([good()])).trace.blocked_detail ?? "").not.toContain("modelo:");
   });
 });

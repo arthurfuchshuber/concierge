@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BOOKING_NOTE_HOLD_DEADLINE_MS, BOOKING_NOTE_READ_MAX_MS, bookingNoteStep, holdBookingNoteReply, type NoteRequestState } from "@/lib/booking-note-hold";
-import { isBookingNoteTurn } from "@/lib/guest-ai/validation/booking-note";
+import { canRereadBookingNote } from "@/lib/guest-ai/validation/booking-note";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import type { HistoryResult } from "@/lib/guest-ai/history";
 
@@ -78,18 +78,16 @@ const decision = (over: Partial<ModelDecision> = {}): ModelDecision =>
 const hist = (text: string, media: unknown = null): HistoryResult =>
   ({ status: "available", conversationId: "c", currentMessageId: "m", counts: {}, entries: [{ ref: "r", messageId: "m", speaker: "guest", channel: "airbnb", at: "", text, media, delivery: "delivered", current: true }] }) as unknown as HistoryResult;
 
-describe("N8 só a nota recebe o sinal", () => {
-  it.each(["Boa tarde, somos uma família. Agradecemos a disponibilidade.", "Iremos em 3 casais e 2 carros. Conhecer Foz!", "Viagem de última hora, pretendemos fazer compras"])("nota: %s", (t) => {
-    expect(isBookingNoteTurn(decision(), hist(t))).toBe(true);
+describe("N8 só vai à releitura o que pode ser nota (M7.5.52: por fatos, nenhuma palavra)", () => {
+  it.each(["Boa tarde, somos uma família. Agradecemos a disponibilidade.", "Precisamos de hospedagem para o fim de ano", "Gostaria de saber o horário"])("a IA julga: %s", (t) => {
+    expect(canRereadBookingNote(decision(), hist(t))).toBe(true);
   });
-  it.each(["Boa tarde, tudo bem?", "Gostaria de saber o horário", "Vamos levar um cachorro", "Preciso de um berço"])("não é nota: %s", (t) => {
-    expect(isBookingNoteTurn(decision(), hist(t))).toBe(false);
-  });
-  it("mídia ou veto do modelo", () => {
+  it("pergunta com ?, mídia ou veto do modelo ⇒ nunca", () => {
     const t = "Boa tarde, somos uma família.";
-    expect(isBookingNoteTurn(decision(), hist(t, { kind: "image" }))).toBe(false);
+    expect(canRereadBookingNote(decision(), hist("Boa tarde, tudo bem?"))).toBe(false);
+    expect(canRereadBookingNote(decision(), hist(t, { kind: "image" }))).toBe(false);
     for (const over of [{ intents: ["problem_report"] }, { handoff: { needed: true, question: "?", urgency: "normal" } }, { formalChangeRequests: ["dates"] }, { credentialIntent: "would_deliver" }, { commitments: ["x"] }])
-      expect(isBookingNoteTurn(decision(over as unknown as Partial<ModelDecision>), hist(t))).toBe(false);
+      expect(canRereadBookingNote(decision(over as unknown as Partial<ModelDecision>), hist(t))).toBe(false);
   });
 });
 
@@ -101,7 +99,17 @@ const h = vi.hoisted(() => ({
   linked: null as string | null,
   reads: 0,
   sent: [] as string[],
+  notSent: [] as unknown[],
+  fence: null as string | null,
 }));
+vi.mock("@/lib/adaptive-lot.server", async (orig) => {
+  const real = await orig<typeof import("@/lib/adaptive-lot.server")>();
+  return {
+    ...real,
+    awaitLotClaim: async () => ({ kind: "claimed", attemptId: "a", epoch: 1, version: 1, waitedMs: 0, reason: "base" }),
+    lotCalls: { ...real.lotCalls, generating: async () => true, toSending: async () => h.fence, abort: async () => true, resolveConfirmed: async () => "resolved" },
+  };
+});
 vi.mock("@/lib/guest-ai/slot.server", () => ({ NO_AI_HANDOFF_REASON: "x", requestGuestAiReply: async () => h.ai }));
 vi.mock("@/lib/guest-ai/send-barrier", () => ({
   HUMAN_BARRIER_REASONS: new Set(["human_message", "human_ownership"]),
@@ -117,7 +125,11 @@ const admin = {
     for (const k of ["select", "eq", "is", "in", "order", "limit", "update", "gte", "neq"]) q[k] = () => q;
     q["maybeSingle"] = async () => ({ data: table === "property_chat_conversations" ? { reservation_id: h.linked } : null, error: null });
     q["single"] = async () => ({ data: { id: "sent" }, error: null });
-    q["insert"] = (r: { content?: string }) => (typeof r?.content === "string" && h.sent.push(r.content), q);
+    q["insert"] = (r: { content?: string; event_type?: string; metadata?: { reason?: string } }) => {
+      if (typeof r?.content === "string") h.sent.push(r.content);
+      if (r?.event_type === "guest_ai.reply_not_sent") h.notSent.push(r.metadata?.reason);
+      return q;
+    };
     q["then"] = (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok);
     return q;
   },
@@ -130,7 +142,7 @@ const run = async (opts?: { longTurn: boolean }) => (await import("@/lib/channex
 describe("canal", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", async () => new Response("{}", { status: 200 }));
-    Object.assign(h, { ai: { reply: "Bem-vindos!", handoff: false, bookingNote: true }, barrier: [], request: null, linked: null, reads: 0, sent: [] });
+    Object.assign(h, { ai: { reply: "Bem-vindos!", handoff: false, bookingNote: true }, barrier: [], request: null, linked: null, reads: 0, sent: [], notSent: [], fence: null });
   });
   it("nota com reserva vinculada ou aceite ⇒ nada sai", async () => {
     h.linked = U;
@@ -139,6 +151,32 @@ describe("canal", () => {
     h.request = ACCEPTED;
     await run();
     expect(h.sent).toEqual([]);
+    expect(h.notSent).toEqual(["booking_confirmed", "booking_confirmed"]);
+  });
+  it("M8: lote superado na hora de enviar ⇒ nada sai e o motivo fica registrado; com a vez, tenta enviar", async () => {
+    h.ai = { reply: "O check-in é às 15h.", handoff: false };
+    h.linked = U;
+    const { runAirbnbAiTurn } = await import("@/lib/channex-messages.server");
+    await runAirbnbAiTurn(admin, { ...turn, lotId: "l" }, { longTurn: true });
+    expect([h.sent, h.notSent]).toEqual([[], ["lot_superseded"]]);
+    h.fence = "outbox";
+    await runAirbnbAiTurn(admin, { ...turn, lotId: "l" }, { longTurn: true });
+    // aqui o envio não é confirmado: a mensagem entra na conversa e o motivo diz que ela pode ter chegado
+    expect([h.sent, h.notSent]).toEqual([["O check-in é às 15h."], ["lot_superseded", "unconfirmed"]]);
+  });
+  it("M8: o registro nunca lança, nem com a trilha inteira fora", async () => {
+    const { recordReplyNotSent } = await import("@/lib/guest-turn-records.server");
+    vi.doMock("@/lib/audit/events.server", () => ({ recordSystemEvent: async () => Promise.reject(new Error("fora")) }));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const origin = { channel: "airbnb" as const, tenantId: U, propertyId: U, conversationId: U, messageId: U };
+    await expect(recordReplyNotSent(admin, origin, { reply: "Oi", handoff: false } as never, "team")).resolves.toBeUndefined();
+    vi.doUnmock("@/lib/audit/events.server");
+    expect(error).toHaveBeenCalledTimes(1);
+    error.mockRestore();
+  });
+  it("M8: desfecho do envio ⇒ motivo fechado", async () => {
+    const { undeliveredReason } = await import("@/lib/guest-turn-records.server");
+    expect([undefined, "duplicate_suppressed", "unconfirmed", "delivery_failed", "outra"].map(undeliveredReason)).toEqual(["empty_text", "duplicate", "unconfirmed", "failed", "failed"]);
   });
   it("nota em consulta ⇒ sai como hoje", async () => {
     h.request = INQUIRY;
