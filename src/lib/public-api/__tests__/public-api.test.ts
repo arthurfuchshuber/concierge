@@ -1493,6 +1493,16 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
     expect(projectPayout({ ...base, net_total: 10, payout_meta_attrs: { paid_out_amount: "10" } }, HOST, null).status).toBe("paid");
   });
 
+  const EARNINGS = [
+    { property_id: P1, listing_id: "1", listing_title: "Casa Principal", net: 449.84, host: 246.28, cohost: 203.56 },
+    { property_id: P1, listing_id: "9", listing_title: "Casa Gêmea", is_twin: true, net: 300, host: 300 },
+    { property_id: P2, listing_id: "2", listing_title: "Casa Dois", state: "to_confirm", net: 200, host: 200 },
+    { property_id: P2, listing_id: "2", listing_title: "Casa Dois", state: "scheduled", net: 400, host: 300, cohost: 100, estimated_splits: 1 },
+    { property_id: P_OTHER, listing_id: "77", listing_title: "Alheio", net: 5000, host: 5000 },
+  ].map((r, i) => ({
+    channel: "airbnb", is_twin: false, month: "2026-12", state: "received", currency: "BRL", codes: [`c${i}`], host_unknown: [], cohost: 0, channel_fee: 0, cleaning_fee: 0, extras: 0, estimated_splits: 0, ...r,
+  }));
+
   async function payoutDb(key: string, scopes: string[]) {
     const seeded = await seed(key, { scopes });
     const tables: Record<string, Row[]> = {
@@ -1519,7 +1529,12 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
       ],
     };
     const extra = fakeDb(tables);
-    const db: ApiDb = { from: (t: string) => (t in tables ? extra.db.from(t) : seeded.db.from(t)) };
+    // A função do banco (testada em faturamento-por-anuncio.db.test.ts): só responde pelos imóveis pedidos.
+    const rpc = async (_fn: string, a: Record<string, unknown>) => ({
+      data: { denied: [], rows: EARNINGS.filter((r) => (a["p_property_ids"] as string[]).includes(r.property_id)) },
+      error: null,
+    });
+    const db: ApiDb = { from: (t: string) => (t in tables ? extra.db.from(t) : seeded.db.from(t)), rpc };
     return db;
   }
 
@@ -1544,76 +1559,48 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
     expect(JSON.stringify(com)).not.toMatch(/h@x\.com|customer|Conta Alheia/);
   });
 
-  it("resumo: agrupa por destino e por papel, só reservas confirmadas com check-in no período e dos imóveis da chave", async () => {
+  it("resumo: sai da fonte única, com o que falta pagar à parte e só os imóveis da chave", async () => {
     const db = await payoutDb(generateApiKey(), []);
-    const out = await readPayoutSummary(db, OWNER, [P1, P2], { from: "2026-12-01", to: "2026-12-31" });
-    expect(out.data).toEqual([{ destination_type: "unknown", destination_label: null, reservations: 4, total_amount: 1349.84 }]);
+    const range = { from: "2026-12-01", to: "2026-12-31" };
+    const out = await readPayoutSummary(db, [P1, P2], range);
+    expect(out.basis).toBe("payment_date");
+    expect(out.data).toEqual([{ destination_type: "unknown", destination_label: null, currency: "BRL", reservations: 3, total_amount: 949.84, to_confirm: 200, unrecorded: { reservations: 0, net: 0 }, host_unknown: 0, complete: true }]);
     expect(out.by_role).toEqual([
-      { role: "host", reservations: 2, total_amount: 546.28 },
-      { role: "cohost", reservations: 1, total_amount: 203.56 },
+      { role: "host", currency: "BRL", total_amount: 746.28 },
+      { role: "cohost", currency: "BRL", total_amount: 203.56 },
     ]);
-    expect(out.reservations_without_amount).toBe(1);
-    expect(out.reservations_without_split).toBe(1);
-    // Estimativas somam à parte, nunca no total real por papel.
-    expect(out.by_role_estimated).toEqual([
-      { role: "host", reservations: 1, total_amount: 300 },
-      { role: "cohost", reservations: 1, total_amount: 100 },
+    expect(out.scheduled).toEqual({
+      data: [{ currency: "BRL", reservations: 1, total_amount: 400, estimated_splits: 1 }],
+      by_role: [
+        { role: "host", currency: "BRL", total_amount: 300 },
+        { role: "cohost", currency: "BRL", total_amount: 100 },
+      ],
+    });
+    expect(out.by_listing.map((l) => [l.listing, l.total])).toEqual([
+      [{ id: "1", title: "Casa Principal", is_twin: false }, 449.84],
+      [{ id: "9", title: "Casa Gêmea", is_twin: true }, 300],
+      [{ id: "2", title: "Casa Dois", is_twin: false }, 200],
     ]);
-    expect(out.reservations_with_estimated_split).toBe(1);
-    expect(await readPayoutSummary(db, OWNER, [], { from: "2026-12-01", to: "2026-12-31" })).toMatchObject({ data: [], reservations_without_amount: 0 });
+    expect((await readPayoutSummary(db, [P1, P2], range, "9")).data[0]?.total_amount).toBe(300);
+    // Anúncio de imóvel fora da chave não devolve nada; chave sem imóvel também não.
+    expect((await readPayoutSummary(db, [P1, P2], range, "77")).data).toEqual([]);
+    expect((await readPayoutSummary(db, [], range)).data).toEqual([]);
+    const broken: ApiDb = { from: db.from, rpc: async () => ({ data: null, error: { message: "fora do ar" } }) };
+    await expect(readPayoutSummary(broken, [P1], range)).rejects.toThrow();
   });
 
-  it("resumo por anúncio: gêmeo separado do principal, totais sem mudar, filtro por anúncio e sem prova à parte", async () => {
+  it("imóveis: os anúncios de cada casa, com a nota de cada um; par desfeito não aparece", async () => {
     const base = await payoutDb(generateApiKey(), []);
     const extra = fakeDb({
       channex_twin_links: [
         { property_id: P1, primary_listing_id: "1", primary_title: "Casa Principal", twin_listing_id: "9", twin_title: "Casa Gêmea", airbnb_rating: 4.8, status: "active" },
         { property_id: P2, primary_listing_id: "2", primary_title: "X", twin_listing_id: "8", twin_title: "Desfeito", airbnb_rating: 5, status: "removed" },
       ],
-      channel_reservation_listing: [
-        { reservation_id: "p1", property_id: P1, listing_id: "1" },
-        { reservation_id: "p2", property_id: P1, listing_id: "9" },
-        { reservation_id: "p3", property_id: P2, listing_id: "2" },
-        { reservation_id: "p7", property_id: P2, listing_id: null },
-        { reservation_id: "p9", property_id: P_OTHER, listing_id: "77" },
-      ],
       property_listing_raw_data: [{ property_id: P1, airbnb_listing_id: "1" }, { property_id: P2, airbnb_listing_id: "2" }],
       properties: [{ id: P1, name: "Casa Um", airbnb_rating: 4.95 }, { id: P2, name: "Casa Dois", airbnb_rating: null }],
     });
-    const own = new Set(["channex_twin_links", "channel_reservation_listing", "property_listing_raw_data", "properties"]);
+    const own = new Set(["channex_twin_links", "property_listing_raw_data", "properties"]);
     const db: ApiDb = { from: (t: string) => (own.has(t) ? extra.db.from(t) : base.from(t)) };
-    const range = { from: "2026-12-01", to: "2026-12-31" };
-    const out = await readPayoutSummary(db, OWNER, [P1, P2], range);
-    expect(out.by_listing).toEqual([
-      { property_id: P1, listing: { id: "1", title: "Casa Principal", is_twin: false }, reservations: 1, total_amount: 449.84 },
-      { property_id: P2, listing: { id: null, title: null, is_twin: false }, reservations: 1, total_amount: 400 },
-      { property_id: P1, listing: { id: "9", title: "Casa Gêmea", is_twin: true }, reservations: 1, total_amount: 300 },
-      { property_id: P2, listing: { id: "2", title: "Casa Dois", is_twin: false }, reservations: 1, total_amount: 200 },
-    ]);
-    expect(out.data[0]?.total_amount).toBe(1349.84);
-    expect(out.reservations_without_listing).toBe(2);
-    const twin = await readPayoutSummary(db, OWNER, [P1, P2], range, "9");
-    expect(twin.data[0]).toMatchObject({ reservations: 1, total_amount: 300 });
-    expect(twin.by_listing).toHaveLength(1);
-    // Diz quantas reservas da MESMA casa ficaram de fora por falta de prova: nenhuma na casa 1, duas na casa 2 (uma sem valor).
-    expect(twin.reservations_without_listing).toBe(0);
-    expect((await readPayoutSummary(db, OWNER, [P1, P2], range, "2")).reservations_without_listing).toBe(2);
-    // Anúncio de imóvel fora da chave não devolve nada.
-    expect((await readPayoutSummary(db, OWNER, [P1, P2], range, "77")).data).toEqual([]);
-
-    // Sem conseguir ler o anúncio: totais intactos e separação nula; com o filtro, falha em vez de responder errado.
-    const broken: ApiDb = {
-      from: (t: string) => {
-        if (t === "channel_reservation_listing") throw new Error("fora do ar");
-        return db.from(t);
-      },
-    };
-    const partial = await readPayoutSummary(broken, OWNER, [P1, P2], range);
-    expect(partial.by_listing).toBeNull();
-    expect(partial.reservations_without_listing).toBeNull();
-    expect(partial.data).toEqual(out.data);
-    await expect(readPayoutSummary(broken, OWNER, [P1, P2], range, "9")).rejects.toThrow();
-
     const props = await readProperties(db, [P1, P2], OWNER);
     expect(props.find((p) => p.id === P1)?.listings).toEqual([
       { id: "1", title: "Casa Principal", is_twin: false, rating: 4.95 },
@@ -1635,7 +1622,7 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
     const route = (db: ApiDb) =>
       apiReadHandlers("finance:read", async ({ db: d, caller, propertyIds, params }) => {
         const range = payoutSummaryRange(params);
-        return { range, ...(await readPayoutSummary(d, caller.ownerId, propertyIds, range)) };
+        return { range, ...(await readPayoutSummary(d, propertyIds, range)) };
       }, async () => db);
     const path = "/api/public/v1/payouts/summary?from=2026-12-01&to=2026-12-31";
 
@@ -1645,7 +1632,7 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
     expect(ok.headers.get("Cache-Control")).toContain("no-store");
     const body = (await ok.json()) as { range: unknown; data: Array<{ total_amount: number }> };
     expect(body.range).toEqual({ from: "2026-12-01", to: "2026-12-31" });
-    expect(body.data[0]?.total_amount).toBe(1349.84);
+    expect(body.data[0]?.total_amount).toBe(949.84);
 
     const noFinance = generateApiKey();
     const denied = await route(await payoutDb(noFinance, ["reservations:read"])).GET({ request: req(noFinance, path, "2.2.2.2") });
@@ -1663,12 +1650,13 @@ describe("repasses: destino e divisão anfitrião/coanfitrião, do que a Channex
         t === "account_api_keys"
           ? fakeDb({ account_api_keys: [{ id: "k-o", owner_id: OTHER, key_hash: otherHash, scopes: ["finance:read"], property_ids: null, expires_at: null, revoked_at: null, last_used_at: null }] }).db.from(t)
           : otherDb.from(t),
+      rpc: otherDb.rpc!,
     };
     const other = await route(asOther2).GET({ request: req(otherKey, path, "4.4.4.4") });
     expect(other.status).toBe(200);
     const otherBody = (await other.json()) as { data: Array<{ total_amount: number }> };
-    // Só a reserva do imóvel de OTHER (5000); nada dos imóveis desta conta.
-    expect(otherBody.data).toEqual([{ destination_type: "unknown", destination_label: null, reservations: 1, total_amount: 5000 }]);
+    // Só o imóvel de OTHER (5000); nada dos imóveis desta conta.
+    expect(otherBody.data).toMatchObject([{ reservations: 1, total_amount: 5000 }]);
 
     const tooLong = await route(await payoutDb(okKey, ["finance:read"])).GET({ request: req(okKey, "/api/public/v1/payouts/summary?from=2025-01-01&to=2026-12-31", "5.5.5.5") });
     expect(tooLong.status).toBe(400);
