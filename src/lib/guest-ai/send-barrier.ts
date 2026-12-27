@@ -56,6 +56,11 @@ export interface BarrierInput {
    * barram. Só a retomada com reserva conferida no banco o preenche; nada mais muda.
    */
   ownRepliesUntil?: string | null;
+  /**
+   * M7.5.94: falas da equipe até este instante já eram conhecidas quando a leitura achou a pergunta esquecida, e não
+   * barram; qualquer uma mais nova barra. Só o turno com a reserva conferida no banco o preenche.
+   */
+  teamRepliesUntil?: string | null;
   /** Resultado de `resolvePause` agora (`true` = equipe atendendo; `null` = incerto). */
   pausedNow: boolean | null;
 }
@@ -79,7 +84,8 @@ export function evaluateSendBarrier(i: BarrierInput): BarrierVerdict {
   if (!i.conversation || i.rowsAfter === null) return { abort: true, reason: "unknown_state" };
 
   // humano tem prioridade sobre qualquer outro motivo: é o que mais importa não atropelar
-  if (i.rowsAfter.some((r) => !r.is_internal_note && r.id !== i.triggerId && isHumanSender(r))) {
+  const teamUntil = i.teamRepliesUntil ? Date.parse(i.teamRepliesUntil) : NaN;
+  if (i.rowsAfter.some((r) => !r.is_internal_note && r.id !== i.triggerId && isHumanSender(r) && !(Date.parse(r.created_at ?? "") <= teamUntil))) {
     return { abort: true, reason: "human_message" };
   }
   const status = (i.conversation.status ?? "").toLowerCase();

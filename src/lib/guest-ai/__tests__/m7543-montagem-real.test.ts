@@ -435,9 +435,20 @@ describe("o que entrou em 27/12", () => {
         expect(a.turn).toHaveLength(1);
         expect(incident["status"]).toBe("open");
         expect(a.push).toEqual([]);
-      } else expect(a.r["reply"]).not.toBe(reply);
+      } else expect(a.r?.["reply"]).not.toBe(reply);
       expect(a.gaps).toEqual([]);
     }
+  });
+
+  it("M7.5.94: a equipe respondeu uma parte e a IA volta pela pergunta que ficou ⇒ ela lê a fala da equipe e responde o resto", async () => {
+    const t = scene("Tem roupa de cama? E que horas é a saída?");
+    t["property_chat_messages"]!.push({ ...guest("A saída é até as 11h."), id: id("e", 2), role: "assistant", sender_type: "human", created_at: "2026-12-27T20:59:30.000Z" });
+    vi.setSystemTime(new Date("2026-12-27T21:10:00.000Z"));
+    const a = await attend(t, says({ reply: "Sobre a roupa de cama, vou te explicar.", groundedOn: [] }));
+    expect(a.data).toContain("<ja_enviadas_apos_a_atual");
+    expect(a.data).toContain("A saída é até as 11h.");
+    expect(a.turn.length).toBeGreaterThan(0);
+    expect(a.gaps).toEqual([]);
   });
 
   it("M7.5.92: o problema que estava com a equipe é encerrado enquanto a IA escreve ⇒ a resposta sai e ninguém é chamado", async () => {

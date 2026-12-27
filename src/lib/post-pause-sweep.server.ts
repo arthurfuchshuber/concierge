@@ -217,9 +217,9 @@ const attemptKey = (k: PauseKey, n: number) => `${k.messageId}:${k.endsAt}:${n +
 
 /** Quando cada tentativa foi reservada. Lança se não deu para ler: sem saber, ninguém retoma. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function readPauseAttempts(db: any, k: PauseKey): Promise<Array<number | null>> {
+export async function readPauseAttempts(db: any, k: PauseKey, type = PAUSE_RESUME_EVENT): Promise<Array<number | null>> {
   const { eventIdOf } = await import("@/lib/audit/events.server");
-  const ids = PAUSE_RESUME_LEASES_MS.map((_, n) => eventIdOf(PAUSE_RESUME_EVENT, attemptKey(k, n)));
+  const ids = PAUSE_RESUME_LEASES_MS.map((_, n) => eventIdOf(type, attemptKey(k, n)));
   const { data, error } = await db.from("ai_system_events").select("id, created_at").in("id", ids);
   if (error || !Array.isArray(data)) throw new Error("attempts_read_failed");
   const seen = new Map((data as Array<{ id: string; created_at: string | null }>).map((e) => [e.id, ms(e.created_at) ?? Infinity]));
@@ -227,21 +227,22 @@ export async function readPauseAttempts(db: any, k: PauseKey): Promise<Array<num
 }
 
 /** Reserva a tentativa `n` (0 = primeira). A chave da tabela garante um dono só, mesmo com execuções simultâneas. */
-async function claimPauseAttempt(
+export async function claimPauseAttempt(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: any,
   c: ResumableConversation,
   k: PauseKey,
   n: number,
-  origin: "sweep" | "release",
+  origin: "sweep" | "release" | { type: string; teamUntil: string },
 ): Promise<"inserted" | "exists" | "failed"> {
   const { eventIdOf, tryClaimSystemEvent } = await import("@/lib/audit/events.server");
   const { data: prop } = await db.from("properties").select("owner_id").eq("id", c.property_id).maybeSingle();
+  const type = typeof origin === "string" ? PAUSE_RESUME_EVENT : origin.type;
   return await tryClaimSystemEvent(db, {
-    id: eventIdOf(PAUSE_RESUME_EVENT, attemptKey(k, n)),
+    id: eventIdOf(type, attemptKey(k, n)),
     tenantId: (prop as { owner_id?: string | null } | null)?.owner_id ?? null,
     actorType: "AI_AGENT",
-    eventType: PAUSE_RESUME_EVENT,
+    eventType: type,
     eventCategory: "CONVERSATION",
     entityType: "property_chat_message",
     entityId: k.messageId,
@@ -249,7 +250,7 @@ async function claimPauseAttempt(
     result: "pending",
     conversationId: c.id,
     propertyId: c.property_id,
-    metadata: { attempt: n + 1, pause_ends_at: k.endsAt, origin, contract_version: 1 },
+    metadata: { attempt: n + 1, pause_ends_at: k.endsAt, ...(typeof origin === "string" ? { origin } : { team_until: origin.teamUntil }), contract_version: 1 },
   });
 }
 
@@ -315,7 +316,7 @@ export async function resumeConversation(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: any,
   listed: ResumableConversation,
-  plan: { triggerId: string; triggerCreatedAt: string; discardBefore: string; credentialResumeOf?: string },
+  plan: { triggerId: string; triggerCreatedAt: string; discardBefore: string; credentialResumeOf?: string; afterTeam?: string },
   deps: SweepDeps,
   claim?: () => Promise<boolean>,
 ): Promise<boolean> {
@@ -395,6 +396,7 @@ export async function resumeConversation(
     propertyName: ((prop as { name?: string | null }).name ?? "") as string,
     guestMessageId: plan.triggerId,
     guestCreatedAt: plan.triggerCreatedAt,
+    ...(plan.afterTeam ? { afterTeam: plan.afterTeam } : {}),
     ...(plan.credentialResumeOf ? { credentialResumeOf: plan.credentialResumeOf } : {}),
   };
   // mesmo disparo do webhook (17/11/2026): turno em requisição própria, com o prazo longo; falhou ⇒ roda aqui
@@ -441,7 +443,13 @@ export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResu
         const list = (msgs ?? []) as SweepMessage[];
         // só consulta as gerações quando a conversa já passou nos filtros baratos
         const cheap = planPostPauseSweep(list, () => [], nowMs, cfg);
-        if (!cheap) continue;
+        if (!cheap) {
+          const { checkForgotten } = await import("@/lib/forgotten-question.server");
+          const seen = await checkForgotten(db, c, list, nowMs, cfg, deps);
+          if (seen === "resumed") res.answered++;
+          else if (seen === "read") res.skipped++;
+          continue;
+        }
         const { data: gens } = await db
           .from("guest_ai_turns")
           .select("created_at, state, outcome_code, context_human_in_command")

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T20:00:36.596Z";
+export const GENERATED_AT = "2026-12-27T20:05:42.477Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1867,6 +1867,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb-account.functions.ts",
     "audience": [],
     "content_hash": "293c22c32af44c9ee4e8b5ef08a2086c"
+  },
+  {
+    "doc_key": "rule:checkForgotten",
+    "kind": "rule",
+    "title": "Regra — checkForgotten",
+    "content": "Uma conversa em que a equipe falou por último. `true` = a IA recebeu a vez. Uma leitura encerrada por espera; o turno\né o de sempre, com a barreira avisada de que as falas da equipe até `teamUntil` já eram conhecidas.",
+    "source_path": "src/lib/forgotten-question.server.ts",
+    "audience": [],
+    "content_hash": "1801be6d181a5197d5fed59697f512b8"
   },
   {
     "doc_key": "rule:checkinNoShowStays",
@@ -12192,6 +12201,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7cdf85e0b703b5088fbbe197ecb9697e"
   },
   {
+    "doc_key": "rule:src/lib/forgotten-question.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em forgotten-question.server.ts",
+    "content": "Pergunta esquecida (M7.5.94, regra do titular de 27/12/2026): a equipe respondeu uma parte e outra pergunta do hóspede\nficou sem retorno. Ao fim da espera, uma leitura barata diz se sobrou algo fora das ocorrências; só o sim dá a vez à IA.\nQuem entende a conversa é a IA; aqui ficam os fatos, as contas e a reserva. Leitura que falha ou fica em dúvida é refeita,\ncom recuo e limite; esgotada, fica registrada e a IA não fala.",
+    "source_path": "src/lib/forgotten-question.server.ts",
+    "audience": [],
+    "content_hash": "2a35c19c99e83681d74b10005c2cf923"
+  },
+  {
     "doc_key": "rule:src/lib/global-overlay-store.ts:6560",
     "kind": "rule",
     "title": "Regra em global-overlay-store.ts",
@@ -13603,6 +13621,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/send-barrier.ts",
     "audience": [],
     "content_hash": "1e0c324410e7f83f161c1d91a1df3703"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/send-barrier.ts:2798",
+    "kind": "rule",
+    "title": "Regra em send-barrier.ts",
+    "content": "M7.5.94: falas da equipe até este instante já eram conhecidas quando a leitura achou a pergunta esquecida, e não\nbarram; qualquer uma mais nova barra. Só o turno com a reserva conferida no banco o preenche.",
+    "source_path": "src/lib/guest-ai/send-barrier.ts",
+    "audience": [],
+    "content_hash": "5274a12840a94d923afae24458567a81"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/slot.server.ts:0",

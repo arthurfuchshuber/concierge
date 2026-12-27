@@ -920,6 +920,7 @@ export function airbnbTurnPayload(p: AirbnbAiTurn): Record<string, string | null
     guestCreatedAt: p.guestCreatedAt,
     notifiedUserIds: p.notifiedUserIds?.length ? p.notifiedUserIds.join(",") : null,
     ...(p.credentialResumeOf ? { credentialResumeOf: p.credentialResumeOf } : {}),
+    ...(p.afterTeam ? { afterTeam: p.afterTeam } : {}),
   };
 }
 
@@ -952,6 +953,8 @@ export function parseAirbnbTurnPayload(body: unknown): AirbnbAiTurn | null {
   if (lotId !== null && !UUID_RE.test(lotId)) return null;
   const credentialResumeOf = str("credentialResumeOf");
   if (credentialResumeOf !== null && !UUID_RE.test(credentialResumeOf)) return null;
+  const afterTeam = str("afterTeam");
+  if (afterTeam !== null && !UUID_RE.test(afterTeam)) return null;
   return {
     ...(lotId ? { lotId } : {}),
     ...(str("lateWebhook") === "1" ? { lateWebhook: true } : {}),
@@ -966,6 +969,7 @@ export function parseAirbnbTurnPayload(body: unknown): AirbnbAiTurn | null {
     guestCreatedAt: str("guestCreatedAt"),
     ...(notified.length ? { notifiedUserIds: notified } : {}),
     ...(credentialResumeOf ? { credentialResumeOf } : {}),
+    ...(afterTeam ? { afterTeam } : {}),
   };
 }
 
@@ -991,6 +995,8 @@ export interface AirbnbAiTurn {
   lateWebhook?: boolean;
   /** M7.1-CREDS-04 (etapa B): mensagem de origem da pendência; a reserva é conferida no banco antes de valer. */
   credentialResumeOf?: string;
+  /** M7.5.94: reserva da leitura que achou uma pergunta esquecida pela equipe; conferida no banco antes de valer. */
+  afterTeam?: string;
   /** Por que este turno esperou até o disparo. Só medição. */
   waits?: TurnWait[];
 }
@@ -1174,6 +1180,10 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
         originMessageId: p.credentialResumeOf, conversationId: p.convId, anchorMessageId: p.guestMessageId,
       })
     : null;
+  const teamRepliesUntil = p.afterTeam
+    ? await (await import("@/lib/forgotten-question.server")).readForgottenReserve(admin, { reserveId: p.afterTeam, conversationId: p.convId, messageId: p.guestMessageId })
+    : null;
+  if (p.afterTeam && !teamRepliesUntil) return "done"; // sem a reserva, a equipe já falou por último: nem gera
   const ai = await requestGuestAiReply({
     surface: "airbnb",
     conversationId: p.convId,
@@ -1199,6 +1209,7 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
       ...state,
       rowsAfter: state.rowsAfter && state.rowsAfter.filter((m) => m.id !== ownRowId),
       ownRepliesUntil: resume?.since ?? null,
+      teamRepliesUntil,
     });
   };
   const barrier = await checkBarrier();
