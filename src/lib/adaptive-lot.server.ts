@@ -197,10 +197,10 @@ export const lotCalls = {
   },
 };
 
-/** Resultado da entrega no Airbnb → resultado da outbox. Só `delivery_failed` (erro de rede/servidor) é ambíguo. */
+/** Resultado da entrega no Airbnb → resultado da outbox. `unconfirmed` (pode ter chegado) e `delivery_failed` são ambíguos. */
 export function outboxResultFor(r: { ok: boolean; failure?: string }): "sent" | "failed" | "ambiguous" {
   if (r.ok) return "sent";
-  if (r.failure === "delivery_failed") return "ambiguous";
+  if (r.failure === "delivery_failed" || r.failure === "unconfirmed") return "ambiguous";
   return "failed"; // duplicata suprimida, remetente estrito recusado, texto vazio: nada foi enviado
 }
 
