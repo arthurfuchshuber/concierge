@@ -435,7 +435,7 @@ describe("o que entrou em 27/12", () => {
         expect(a.turn).toHaveLength(1);
         expect(incident["status"]).toBe("open");
         expect(a.push).toEqual([]);
-      } else expect(a.r["reply"]).not.toBe(reply);
+      } else expect(a.r?.["reply"]).not.toBe(reply);
       expect(a.gaps).toEqual([]);
     }
   });

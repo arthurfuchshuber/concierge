@@ -1114,3 +1114,9 @@ Teste: `src/lib/__tests__/m7554-decisao-da-equipe.test.ts`.
 - Mudou só a regra "Pergunta à equipe" do roteiro. O geral é dito como geral, nunca como fato deste imóvel; decisão, acesso e o que pode piorar a situação ficam com a equipe.
 - Horário, valor e problema já passado à equipe têm regra própria, que não mudou e prevalece.
 - As duas últimas frases da regra viraram parágrafo próprio, que abre dizendo que trata de `teamDecision`, pelo limite de 1.400 caracteres por parágrafo.
+
+## A volta da IA depois da equipe (M7.5.94, 27/12/2026 — `system.2026-12-27.7`)
+Testes: `m7594-fala-da-equipe.test.ts`, `m7543-montagem-real.test.ts`; mutantes: `tools/m7594-fala-mutantes.mjs`.
+- Regra do titular (27/12): os dez minutos não mudam. Ao voltar, a IA vê o que ficou sem retorno, conduz o que não é ocorrência e fala do problema da equipe pelo ponto em que ele está.
+- `teamStatus` (contrato v6, opcional): trecho literal da fala da equipe em que o reply se apoia. O código só confere fatos (`teamStatusCase`): um caso aberto, da equipe, que não é decisão; fala da equipe, depois da mensagem que o abriu; se ela falou de novo depois, a IA declara `laterIsOther`.
+- Com pedido formal, pergunta nova à equipe, credencial ou compromisso, a trava de antes vale por inteiro.
