@@ -192,6 +192,16 @@ describe("prova da origem", () => {
     expect(await verdict([origin({ suggested_text: "😊" })], [crossed({ content: "🙏" })])).toEqual(barred);
   });
 
+  const others = (n: number) => Array.from({ length: n }, (_, i) => origin({ id: `outro-${i}`, suggested_text: `Outra ${i}`, created_at: at("45:00.000") }));
+
+  it("conversa longa: sem conflito segue; conflito em geração antiga ⇒ barra; leitura cheia não prova nada", async () => {
+    expect(await verdict([...others(40), origin()])).toEqual({ abort: false });
+    const conflict = origin({ id: id("7", 2), generation_finished_at: at("39:06.000"), created_at: at("30:00.000") });
+    expect(await verdict([...others(40), origin({ created_at: at("46:00.000") }), conflict])).toEqual(barred);
+    expect(await verdict([...others(999), origin({ created_at: at("46:00.000") })])).toEqual(barred);
+    expect(await verdict([...others(998), origin()])).toEqual({ abort: false });
+  });
+
   it("uma fala vista e outra não ⇒ barra", async () => {
     expect(await verdict([origin(), origin({ id: id("7", 2), suggested_text: "Segunda" })], [crossed(), crossed({ id: id("9", 2), content: "Segunda" })], [SAID])).toEqual(barred);
   });

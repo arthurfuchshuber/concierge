@@ -14,6 +14,9 @@ import { evaluateSendBarrier, type BarrierInput, type BarrierVerdict } from "@/l
 /** O envio troca formatação e espaços; só letras e números provam que é o mesmo texto. */
 const bare = (s: unknown) => (typeof s === "string" ? s.replace(/[^\p{L}\p{N}]+/gu, "") : "");
 
+/** Todas as gerações da conversa (elas expiram em 14 dias). Leitura cheia não prova que são todas. */
+const MAX_TURNS = 1_000;
+
 type Origin = { trigger_message_id: string; suggested_text: string | null; generation_finished_at: string | null };
 
 async function repliesToEarlierMessages(
@@ -32,9 +35,10 @@ async function repliesToEarlierMessages(
         .select("trigger_message_id, suggested_text, generation_finished_at")
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: false })
-        .limit(20),
+        .limit(MAX_TURNS),
     ]);
     if (said?.error || turns?.error || !Array.isArray(said?.data) || !Array.isArray(turns?.data)) return none;
+    if (turns.data.length >= MAX_TURNS) return none; // pode haver outra origem fora da leitura
     const asked = Date.parse(trigger.createdAt);
     const proven = (said.data as Array<{ id: string; content: string | null }>).filter((m) => {
       const text = bare(m.content);

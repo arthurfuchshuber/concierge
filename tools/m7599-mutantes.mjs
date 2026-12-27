@@ -19,6 +19,8 @@ const M = [
   [R, "não compara o texto", " && bare(t.suggested_text) === text", ""],
   [R, "origem de outra conversa", '        .eq("conversation_id", conversationId)\n        .order', "        .order"],
   [R, "erro na leitura ignorado", "said?.error || turns?.error || ", ""],
+  [R, "só as gerações mais novas", ".limit(MAX_TURNS)", ".limit(20)"],
+  [R, "leitura cheia vale", "if (turns.data.length >= MAX_TURNS) return none;", ""],
   [R, "vista já basta", "crossedReplyIds: crossed }", "crossedReplyIds: new Set(seen) }"],
   [R, "não exige vista", "if (evaluateSendBarrier({ ...input, crossedReplyIds: new Set(seen) }).abort) return verdict;", ""],
   [B, "barreira ignora a prova", "!i.crossedReplyIds?.has(r.id) && ", ""],
