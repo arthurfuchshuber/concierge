@@ -70,6 +70,7 @@ export function assemblyDb(tables: Tables, rpcs: Record<string, (args: Record<st
     let op: "select" | "update" | "insert" | "upsert" | "delete" = "select";
     let payload: Row[] = [];
     let max = Infinity;
+    let skip = 0;
     let one = false;
     let head = false;
     const cmp = (a: unknown, b: unknown) => (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b)));
@@ -89,7 +90,7 @@ export function assemblyDb(tables: Tables, rpcs: Record<string, (args: Record<st
       let hit = all.filter((r) => filters.every((f) => f(r)));
       for (const o of [...orders].reverse()) hit = [...hit].sort((a, b) => (o.asc ? 1 : -1) * cmp(at(a, o.c), at(b, o.c)));
       const count = hit.length;
-      hit = hit.slice(0, max);
+      hit = hit.slice(skip, skip + max);
       if (op === "update")
         for (const r of hit) {
           writes.push({ table, op, row: payload[0]! });
@@ -145,7 +146,7 @@ export function assemblyDb(tables: Tables, rpcs: Record<string, (args: Record<st
       },
       order: (c: string, o?: { ascending?: boolean }) => (orders.push({ c, asc: o?.ascending !== false }), q),
       limit: (n: number) => ((max = n), q),
-      range: (a: number, b: number) => ((max = b - a + 1), q),
+      range: (a: number, b: number) => ((skip = a), (max = b - a + 1), q),
       abortSignal: () => q,
       returns: () => q,
       maybeSingle: () => ((one = true), q),

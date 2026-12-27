@@ -37,6 +37,7 @@ vi.mock("@/lib/handoff.server", () => ({
   sendHandoffPush: async (_db: unknown, o: unknown) => (edge.push.push(o), { sent: 1, failed: 0 }),
 }));
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
+import { generateGuestAiTurn } from "@/lib/guest-ai/turn/generate.server";
 
 const id = (p: string, n = 1) => `${p}0000000-0000-4000-8000-00000000000${n}`;
 const CONV = id("c"), MSG = id("e"), PROP = id("b"), OWNER = id("a"), RES = id("d");
@@ -451,6 +452,59 @@ describe("o que entrou em 27/12", () => {
     expect(a.data).toContain("A saída é até as 11h.");
     expect(a.turn.length).toBeGreaterThan(0);
     expect(a.gaps).toEqual([]);
+  });
+
+  describe("M7.5.97: retomada de consulta parada, com a montagem de produção", () => {
+    const stopped = () => {
+      const t = scene("Tem garagem?");
+      Object.assign(t["property_chat_conversations"]![0]!, { reservation_id: null });
+      t["property_reservations"] = [];
+      t["property_chat_messages"]!.push({ ...guest("Tem sim, uma vaga coberta."), id: id("e", 2), role: "assistant", sender_type: "ai", created_at: "2026-12-27T20:59:30.000Z" });
+      return t;
+    };
+    const again = async (answer: unknown) => {
+      for (const [k, v] of Object.entries(LIVE_KEYS)) vi.stubEnv(k, v);
+      const db = assemblyDb(stopped(), turnRpcs());
+      Object.assign(edge, { client: db.client, answers: [answer], requests: [], push: [] });
+      const r = await generateGuestAiTurn(
+        { surface: "airbnb", conversationId: CONV, messageId: MSG, expectedOwnerId: OWNER, inquiryFollowUp: { hoursSince: 3 } },
+        { longTurn: true, maxTurnCostUsd: 0.3, ops: async () => undefined },
+      );
+      const turn = (edge.requests as Request[]).filter(isTurn);
+      return { r: r as { state?: string; result?: { text: string | null; internalQuestion?: string | null } }, turn, data: String(turn[0]?.messages[1]?.content ?? ""), others: edge.requests.length - turn.length, gaps: [...db.gaps], calls: db.calls.map((c) => c.fn), saved: db.calls.filter((c) => c.fn === "guest_ai_store_turn").map((c) => c.args) };
+    };
+    it("a IA vê por que voltou e o que ela mesma já respondeu", async () => {
+      const a = await again(says({ reply: "Se ajudar a decidir, estou por aqui para o que faltar.", groundedOn: ["ctx:consulta_parada"] }));
+      expect(a.data).toContain("ctx:consulta_parada");
+      expect(a.data).toContain("<ja_enviadas_apos_a_atual");
+      expect(a.data).toContain("Tem sim, uma vaga coberta.");
+      expect(a.gaps).toEqual([]);
+      expect(a.r).toMatchObject({ status: "stored", state: "available" });
+      expect(a.calls.filter((f) => f.startsWith("guest_ai_ops") || f.startsWith("guest_ai_presence"))).toEqual([]);
+    });
+    it("pergunta à equipe fica só no resultado, nunca na linha que a janela da equipe lê", async () => {
+      const reply = "Vou verificar esse ponto e te conto por aqui.";
+      const a = await again(
+        says({
+          reply,
+          groundedOn: [],
+          intents: ["informational_query"],
+          strategy: "answer_and_handoff",
+          handoff: { needed: true, question: "Tem berço?", urgency: "normal" },
+          commitments: [reply],
+          commitmentKinds: ["team_relay"],
+        }),
+      );
+      expect(a.r.result?.internalQuestion).toBe("Tem berço?");
+      expect(a.saved).toHaveLength(1);
+      expect(a.saved[0]).toMatchObject({ p_internal_question: null });
+    });
+    it("pode calar mesmo com a pergunta antiga, já respondida, e numa chamada só", async () => {
+      const a = await again(v6({ reply: "", strategy: "silence", shouldReply: false, intents: ["informational_query"], groundedOn: [] }));
+      expect(a.r).toMatchObject({ status: "stored", state: "no_suggestion" });
+      expect(a.turn).toHaveLength(1);
+      expect(a.others).toBe(0);
+    });
   });
 
   it("M7.5.94: resposta que só promete retorno não se dá por completa; a consulta à equipe segue", async () => {

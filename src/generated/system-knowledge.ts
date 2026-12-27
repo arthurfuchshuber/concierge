@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T21:47:19.740Z";
+export const GENERATED_AT = "2026-12-27T21:59:33.344Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1309,6 +1309,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/connection-endpoint.ts",
     "audience": [],
     "content_hash": "b370a316f8f28ce40fb3acce15b5dc2d"
+  },
+  {
+    "doc_key": "rule:bookedElsewhere",
+    "kind": "rule",
+    "title": "Regra — bookedElsewhere",
+    "content": "A pessoa reservou outro imóvel da conta para esses dias depois de consultar? A consulta só traz o nome, então ele basta\npara calar, nunca para falar. `null` = não deu para ler.",
+    "source_path": "src/lib/inquiry-followup.server.ts",
+    "audience": [],
+    "content_hash": "262fc135de33c6ba0b028e1191483ca8"
   },
   {
     "doc_key": "rule:BOOKING_INVITE",
@@ -9087,6 +9096,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "3e82642ae547edd5478f370d3b52c60a"
   },
   {
+    "doc_key": "rule:runInquiryFollowUpTurn",
+    "kind": "rule",
+    "title": "Regra — runInquiryFollowUpTurn",
+    "content": "O turno da retomada. Escreve só a resposta que se basta; qualquer outra coisa (pergunta à equipe, pedido, problema,\ncredencial, falha) termina em silêncio. Os fatos são conferidos antes do modelo e de novo antes de entregar.",
+    "source_path": "src/lib/inquiry-followup.server.ts",
+    "audience": [],
+    "content_hash": "530edf9f767e4ccebca816166c222ffb"
+  },
+  {
     "doc_key": "rule:runOpsPushScan",
     "kind": "rule",
     "title": "Regra — runOpsPushScan",
@@ -13056,7 +13074,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "8ffb252cd3957a4517b164107ea4fe92"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:5318",
+    "doc_key": "rule:src/lib/guest-ai/data/property-calendar.server.ts:5345",
     "kind": "rule",
     "title": "Regra em property-calendar.server.ts",
     "content": "M7.5.6: o que a pessoa pediu além de datas e grupo (quartos, comodidade), filtrado ANTES da disponibilidade,\npara o funil ser cumulativo e o teto por camada não esconder a unidade que tem o pedido.",
@@ -13992,7 +14010,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "75ddb1c3b0ca2e95a1bfd638e1d79ed6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:87176",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:87249",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",
@@ -14064,7 +14082,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ec01f331734a9ac8f8120ce619c8e50b"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13480",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:13591",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "G2 · ações operacionais (padrão: `runOps`, modo por `GUEST_AI_OPS_MODE`). Roda depois da gravação da\nsugestão, só com decisão validada; nunca altera a sugestão, e falha nunca derruba a geração.",
@@ -14073,7 +14091,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f2125800eea3a703820456980343d9bb"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14311",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14422",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Bastidores (08/11/2026): extrator próprio dos sinais operacionais (padrão: `extractOpsSignals`, Reserva).\nRoda em paralelo com a resposta assim que contexto e histórico estão lidos e NÃO depende dela dar certo.",
@@ -14082,7 +14100,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c9bcd7316c996149fc3fd28a41ff9f43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14617",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14728",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "Observabilidade (14/11/2026): grava o motivo quando o turno terminou SEM avançar card (padrão:\n`recordOpsNoAdvance`, só quando `ops` não é substituído). Prazo próprio de 2,5 s; nunca derruba a geração.",
@@ -14091,7 +14109,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32785530bdc57ba815c5138c10882e76"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:14906",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:15017",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.39: segunda leitura da entrada, em segundo plano, quando a resposta saiu sem registrá-la no dia dela. Grava ela\nmesma o motivo na auditoria do card. Padrão: `rereadEntryAfterReply` (só quando `ops` não é substituído).",
@@ -14100,7 +14118,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6f2703f6f942a1df8d9224bf1b33ed47"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:15451",
+    "doc_key": "rule:src/lib/guest-ai/turn/generate.server.ts:15562",
     "kind": "rule",
     "title": "Regra em generate.server.ts",
     "content": "M7.5.13 (modo sombra, `GUEST_AI_PRESENCE_MODE=shadow`): evidência de presença no imóvel. SÓ observa e audita;\nnunca escreve em card. Padrão: `runPresenceShadow` (só quando `ops` não é substituído). Melhor esforço.",
@@ -14271,7 +14289,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b5135f5f067a4e633ca25fdf27771276"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/types.ts:16256",
+    "doc_key": "rule:src/lib/guest-ai/types.ts:16414",
     "kind": "rule",
     "title": "Regra em types.ts",
     "content": "Como se entra no imóvel (M7.5.2, 17/12/2026): anúncio oficial × credencial cadastrada, lidos à parte\n(`resolveAccessMethod`). `autonomous_unconfigured` = entrada autônoma sem código cadastrado; `in_person` só pelo\nanúncio (`host_checkin`); `unknown`/ausente = não comprovado. Só a modalidade, nunca valor.",
@@ -14872,6 +14890,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/images/property-image-resolver.server.ts",
     "audience": [],
     "content_hash": "a4c7ddb7e5d9265bef613b5b5155504f"
+  },
+  {
+    "doc_key": "rule:src/lib/inquiry-followup.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em inquiry-followup.server.ts",
+    "content": "Retomada de consulta parada (M7.5.97, regra do titular de 27/12/2026): a IA volta, uma única vez, a quem consultou, ainda\nnão reservou e não escreveu desde a nossa última fala, três horas depois dela, entre 8h e 22h e só com o período livre.\n\nTudo o que se pode saber sem modelo é conferido antes: enquanto uma condição não vale, nada é gasto. Depois a IA lê a\nconversa e decide se há algo a acrescentar. Nada daqui chega à equipe: sem encaminhamento, cartão nem ocorrência.\n\nTeste de 30 dias com teto de US$ 2, contados da primeira reserva. `GUEST_AI_INQUIRY_FOLLOWUP=off` desliga.",
+    "source_path": "src/lib/inquiry-followup.server.ts",
+    "audience": [],
+    "content_hash": "08ce0833166efacb7c977172b3bc2d24"
   },
   {
     "doc_key": "rule:src/lib/integration-raw.server.ts:0",
@@ -16546,6 +16573,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/commitment-text.ts",
     "audience": [],
     "content_hash": "99c7e2b48b320e23fb301cd5260e3aaa"
+  },
+  {
+    "doc_key": "rule:trialSpentUsd",
+    "kind": "rule",
+    "title": "Regra — trialSpentUsd",
+    "content": "Quanto do teste já foi usado, no pior caso: a vez encerrada vale o que o livro de custos mostra; a que ainda não encerrou\nvale o teto do turno. `null` = não deu para ler ou o teste acabou: ninguém começa.",
+    "source_path": "src/lib/inquiry-followup.server.ts",
+    "audience": [],
+    "content_hash": "0c983a4052092a40e3125b9bc2d50ed8"
   },
   {
     "doc_key": "rule:trimSeries",

@@ -222,6 +222,8 @@ export interface TurnGenerateDeps {
   existsPollMs?: number;
   /** M7.5.36 2A: registro de cada consulta externa do turno (padrão: `recordToolUse`, fora do módulo da IA). */
   recordToolUse?: (i: ToolUseRecordInput) => Promise<void>;
+  /** M7.5.97: teto de custo deste turno, abaixo do comum (`TURN_MAX_COST_USD`). */
+  maxTurnCostUsd?: number;
   /** Teste: substitui a gravação do rastro da geração. */
   recordTrace?: (row: GenerationTrace) => Promise<void>;
   /** M7.5.68: marca de que o turno chegou à chamada do modelo. Padrão: `recordModelStage` (sem armazenamento injetado). */
@@ -1293,6 +1295,7 @@ export async function generateGuestAiTurn(
         : createTurnGenerator({
             cost: { origin: "guest_reply.generation", turnId: claimed!.suggestionId },
             spentBeforeUsd: spentInTurnUsd,
+            ...(deps.maxTurnCostUsd !== undefined ? { maxTurnCostUsd: deps.maxTurnCostUsd } : {}),
             modelId: turnModel,
             maxOutputTokens: turnMaxOutputTokens(turnModel),
             minOutputTokens: TURN_MIN_OUTPUT_TOKENS,
@@ -1344,8 +1347,8 @@ export async function generateGuestAiTurn(
       loadContext: async (t, sg) => {
         const loaded = await ports.loadContext(t, sg);
         const ctx =
-          returned.length || req.forgottenQuestion
-            ? { ...loaded, guest: { ...loaded.guest, ...(returned.length ? { credentialsReturned: returned } : {}), ...(req.forgottenQuestion ? { forgottenQuestion: true as const } : {}) } }
+          returned.length || req.forgottenQuestion || req.inquiryFollowUp
+            ? { ...loaded, guest: { ...loaded.guest, ...(returned.length ? { credentialsReturned: returned } : {}), ...(req.forgottenQuestion ? { forgottenQuestion: true as const } : {}), ...(req.inquiryFollowUp ? { inquiryFollowUp: req.inquiryFollowUp } : {}) } }
             : loaded;
         for (const incident of teamOwnedIncidentIds(ctx.guest.openCases)) seenWithTeam.add(incident);
         withTeamNow = teamOwnedCases(ctx.guest.openCases).map((c) => c.id);
@@ -1748,7 +1751,9 @@ export async function generateGuestAiTurn(
     // decide é a IA, relendo UMA vez a conversa e a resposta que escreveu. Erro, prazo ou saída inválida ⇒ vale a
     // primeira resposta. Encaminhamento, alteração formal e confirmação de fato nunca passam pela releitura.
     // Na retomada (M7.1-CREDS-04, etapa B) a mensagem é antiga: "ok, aguardo" não diz nada sobre o que voltou agora.
-    const silenceSignal = returned.length === 0 && ((h: HistoryResult | null) => !!h && h.status === "available" && shouldSilenceBareAck(h.entries))(
+    // M7.5.97: na retomada de consulta também: quem decide calar é a própria resposta, sem outra chamada.
+    const oldMessage = returned.length > 0 || !!req.inquiryFollowUp;
+    const silenceSignal = !oldMessage && ((h: HistoryResult | null) => !!h && h.status === "available" && shouldSilenceBareAck(h.entries))(
       history as HistoryResult | null,
     );
     const silenceReply = (projected.text ?? "").trim();
@@ -1756,7 +1761,7 @@ export async function generateGuestAiTurn(
     // Cortesia pura ("ok") num pedido segue a regra comum de silêncio, sem depender do aceite.
     const moment = stayMoment as BookingMoment | null;
     const noteMoment =
-      moment !== null && !(moment === "pedido" && silenceSignal) && returned.length === 0 && outcome.kind === "reply" && history !== null && canRereadBookingNote(outcome.decision, history as HistoryResult)
+      moment !== null && !(moment === "pedido" && silenceSignal) && !oldMessage && outcome.kind === "reply" && history !== null && canRereadBookingNote(outcome.decision, history as HistoryResult)
         ? moment
         : null;
     const reread = (maxTimeoutMs?: number) =>
@@ -1803,7 +1808,8 @@ export async function generateGuestAiTurn(
       attempt: claimed.attempt,
       state: projected.state,
       text: projected.text,
-      internalQuestion: projected.internalQuestion,
+      // na retomada de consulta a pergunta não vai a ninguém: gravada, apareceria na janela "Instruir a IA"
+      internalQuestion: req.inquiryFollowUp ? null : projected.internalQuestion,
       intents: projected.intents,
       strategy: projected.strategy,
       handoffNeeded: projected.handoffNeeded,
