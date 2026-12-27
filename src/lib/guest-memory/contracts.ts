@@ -180,14 +180,17 @@ export const emptyConsolidated = (): Record<AssessmentDimension, ConsolidatedDim
   ) as unknown as Record<AssessmentDimension, ConsolidatedDimension>;
 
 /** Notas de hospitalidade seguras: categoria válida, tamanho, guard de segredos e SEM conteúdo de avaliação. */
-export function sanitizeHospitalityNotes(raw: unknown): HospitalityNote[] {
+export function sanitizeHospitalityNotes(
+  raw: unknown,
+  storable: (text: string) => boolean = () => true,
+): HospitalityNote[] {
   if (!Array.isArray(raw)) return [];
   const out: HospitalityNote[] = [];
   for (const n of raw) {
     if (out.length >= LIMITS.notes) break;
     const o = n && typeof n === "object" ? (n as Record<string, unknown>) : null;
     const text = scrubText(str(o?.["texto"], LIMITS.noteChars));
-    if (!text || hospitalityRisk(text)) continue;
+    if (!text || hospitalityRisk(text) || !storable(text)) continue;
     out.push({ categoria: category(o?.["categoria"]), texto: text });
   }
   return out;
@@ -207,7 +210,10 @@ export class StayMemoryOutputError extends Error {
 export function validateStayMemoryOutput(
   raw: unknown,
   refs: ReadonlySet<string>,
+  /** Conferência com o cadastro do imóvel (M7.5.61): a frase que não passa fica de fora, o resto segue. */
+  storable: (text: string) => boolean = () => true,
 ): StayMemoryResult {
+  const kept = (text: string | null) => (text && storable(text) ? text : "");
   const root =
     raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
   if (!root) throw new StayMemoryOutputError("not_object");
@@ -228,7 +234,7 @@ export function validateStayMemoryOutput(
     const o = item && typeof item === "object" ? (item as Record<string, unknown>) : null;
     const ev = evidence(o?.["evidencias"], refs);
     const text = scrubText(str(o?.["texto"], LIMITS.noteChars));
-    if (!text || ev.length === 0 || hospitalityRisk(text)) continue;
+    if (!text || ev.length === 0 || hospitalityRisk(text) || !storable(text)) continue;
     hospitalidade.push({ categoria: category(o?.["categoria"]), texto: text, evidencias: ev });
   }
 
@@ -242,7 +248,7 @@ export function validateStayMemoryOutput(
     const o = av[d] && typeof av[d] === "object" ? (av[d] as Record<string, unknown>) : null;
     const nivel = level(o?.["nivel"]);
     const ev = evidence(o?.["evidencias"], refs);
-    const resumo = scrubText(str(o?.["resumo"], LIMITS.dimensionChars)) ?? "";
+    const resumo = kept(scrubText(str(o?.["resumo"], LIMITS.dimensionChars)));
     avaliacao[d] =
       nivel === "sem_dados" || ev.length === 0 || !resumo
         ? { nivel: "sem_dados", resumo: "", evidencias: [] }
@@ -250,7 +256,7 @@ export function validateStayMemoryOutput(
   }
 
   // consolidado
-  const behavioralNotes = sanitizeHospitalityNotes(cons["notas_de_hospitalidade"]);
+  const behavioralNotes = sanitizeHospitalityNotes(cons["notas_de_hospitalidade"], storable);
   const internal = emptyConsolidated();
   const ca =
     cons["avaliacao_interna"] && typeof cons["avaliacao_interna"] === "object"
@@ -259,7 +265,7 @@ export function validateStayMemoryOutput(
   for (const d of ASSESSMENT_DIMENSIONS) {
     const o = ca[d] && typeof ca[d] === "object" ? (ca[d] as Record<string, unknown>) : null;
     const nivel = level(o?.["nivel"]);
-    const resumo = scrubText(str(o?.["resumo"], LIMITS.consolidatedDimensionChars)) ?? "";
+    const resumo = kept(scrubText(str(o?.["resumo"], LIMITS.consolidatedDimensionChars)));
     internal[d] =
       nivel === "sem_dados" || !resumo ? { nivel: "sem_dados", resumo: "" } : { nivel, resumo };
   }
