@@ -19,6 +19,7 @@ import {
   type SweepDeps,
   type SweepMessage,
 } from "@/lib/post-pause-sweep.server";
+import { propertyTimeZoneOrNull } from "@/lib/property-timezone";
 import { metaOf } from "@/lib/team-decision";
 import { eventIdOf, recordSystemEvent } from "@/lib/audit/events.server";
 
@@ -141,55 +142,61 @@ const WHO: Record<string, TranscriptLine["who"]> = {
   system: "MENSAGEM PROGRAMADA",
 };
 
-const localStamp = (t: number) =>
+const localStamp = (t: number, timeZone: string) =>
   new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
+    timeZone,
+    year: "numeric",
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
   }).format(t);
 
-/** Em que ponto da estadia a pessoa está, só com fatos do banco. `null` = não deu para ler: sem isso não se julga. */
+/**
+ * Em que ponto da estadia a pessoa está, só com fatos do banco e na hora do imóvel. `null` = não deu para ler, ou o fuso
+ * não está comprovado: sem isso não se julga.
+ */
 async function stayMoment(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: any,
   c: ResumableConversation,
   nowMs: number,
-): Promise<string | null> {
-  const now = `Agora: ${localStamp(nowMs)}.`;
-  const conv = await db
-    .from("property_chat_conversations")
-    .select("reservation_id")
-    .eq("id", c.id)
-    .maybeSingle();
-  if (conv?.error || !conv?.data) return null;
+): Promise<{ text: string; timeZone: string } | null> {
+  const [conv, prop] = await Promise.all([
+    db.from("property_chat_conversations").select("reservation_id").eq("id", c.id).maybeSingle(),
+    db
+      .from("properties")
+      .select("city, country, checkin_time, checkout_time")
+      .eq("id", c.property_id)
+      .maybeSingle(),
+  ]);
+  if (conv?.error || !conv?.data || prop?.error || !prop?.data) return null;
+  const p = prop.data as Record<string, string | null>;
+  const timeZone = propertyTimeZoneOrNull(p["city"], p["country"]);
+  if (!timeZone) return null;
+  const now = `Agora: ${localStamp(nowMs, timeZone)}.`;
   const reservationId = (conv.data as { reservation_id?: string | null }).reservation_id;
-  if (!reservationId) return `${now} A pessoa ainda não tem reserva.`;
-  const [stay, prop, cards] = await Promise.all([
+  if (!reservationId) return { text: `${now} A pessoa ainda não tem reserva.`, timeZone };
+  const [stay, cards] = await Promise.all([
     db
       .from("property_reservations")
       .select("status, checkin_date, checkout_date")
       .eq("id", reservationId)
       .maybeSingle(),
-    db
-      .from("properties")
-      .select("checkin_time, checkout_time")
-      .eq("id", c.property_id)
-      .maybeSingle(),
     db.from("guest_arrival_status").select("kind, status").eq("reservation_id", reservationId),
   ]);
-  if (stay?.error || !stay?.data || prop?.error || cards?.error || !Array.isArray(cards?.data))
-    return null;
+  if (stay?.error || !stay?.data || cards?.error || !Array.isArray(cards?.data)) return null;
   const done = (kind: string) =>
     (cards.data as Array<{ kind: string; status: string }>).some(
       (x) => x.kind === kind && x.status === "done",
     );
   const r = stay.data as Record<string, string | null>;
-  const p = (prop.data ?? {}) as Record<string, string | null>;
   const from = p["checkin_time"] ? ` a partir das ${p["checkin_time"]}` : "";
   const until = p["checkout_time"] ? ` até as ${p["checkout_time"]}` : "";
-  return `${now} Reserva (${r["status"]}): entrada em ${r["checkin_date"]}${from}${done("checkin") ? ", já registrada" : ""}; saída em ${r["checkout_date"]}${until}${done("checkout") ? ", já registrada" : ""}.`;
+  return {
+    text: `${now} Reserva (${r["status"]}): entrada em ${r["checkin_date"]}${from}${done("checkin") ? ", já registrada" : ""}; saída em ${r["checkout_date"]}${until}${done("checkout") ? ", já registrada" : ""}.`,
+    timeZone,
+  };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -197,10 +204,8 @@ async function readForgotten(
   db: any,
   c: ResumableConversation,
   plan: ForgottenPlan,
-  nowMs: number,
+  moment: { text: string; timeZone: string },
 ): Promise<boolean | null> {
-  const moment = await stayMoment(db, c, nowMs);
-  if (moment === null) return null;
   const [msgs, cases, cards] = await Promise.all([
     db
       .from("property_chat_messages")
@@ -235,7 +240,7 @@ async function readForgotten(
     .reverse()
     .map((m) => ({
       id: m.id,
-      at: localStamp(Date.parse(m.created_at)),
+      at: localStamp(Date.parse(m.created_at), moment.timeZone),
       who: WHO[m.sender_type!]!,
       text: (m.content ?? "").replace(DIGITS, "[código]").slice(0, 800),
     }));
@@ -252,9 +257,13 @@ async function readForgotten(
     .filter(Boolean)
     .map((x) => x.replace(DIGITS, "[código]"));
   // mesma categoria de custo da leitura da fala da equipe: uma categoria nova exigiria mudança no banco
-  const { data } = await chatJson<unknown>("content", forgottenMessages(lines, topics, moment), {
-    cost: { origin: "ops.host_milestone", conversationId: c.id },
-  });
+  const { data } = await chatJson<unknown>(
+    "content",
+    forgottenMessages(lines, topics, moment.text),
+    {
+      cost: { origin: "ops.host_milestone", conversationId: c.id },
+    },
+  );
   return parseForgotten(data, guestTexts);
 }
 
@@ -308,6 +317,8 @@ export async function checkForgotten(
     return "none";
   const { resolvePause } = await import("@/lib/chat/pause");
   if (await resolvePause(db, c.id, c as never)) return "none";
+  const moment = await stayMoment(db, c, nowMs);
+  if (!moment) return "none"; // sem chamada não há tentativa nem gasto a contar
   if (
     (await claimPauseAttempt(db, c, key, attempt, {
       teamUntil: plan.teamUntil,
@@ -316,7 +327,7 @@ export async function checkForgotten(
   )
     return "none";
 
-  const forgotten = await readForgotten(db, c, plan, nowMs);
+  const forgotten = await readForgotten(db, c, plan, moment);
   if (forgotten === null) return "read"; // em aberto: a próxima tentativa vem depois do recuo
   if (forgotten) {
     // o registro vem depois da vez dada: se o disparo falha, a tentativa seguinte ainda pode dá-la
@@ -367,6 +378,8 @@ export async function checkForgotten(
 
 /** O disparo pode esperar na fila até 320 s, e a leitura vem antes dele. */
 const CHECK_VALID_MS = 8 * 60_000;
+/** O relógio do banco pode estar um pouco à frente do servidor. */
+const CLOCK_SKEW_MS = 60_000;
 
 /** O turno confere a própria reserva: sem ela, de outra mensagem ou vencida, a barreira não abre exceção nenhuma. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -383,8 +396,9 @@ export async function readForgottenReserve(
       .eq("conversation_id", p.conversationId)
       .eq("entity_id", p.messageId)
       .maybeSingle();
-    if (error || !data || !(Date.now() - Date.parse(data.created_at) <= CHECK_VALID_MS))
-      return null;
+    if (error || !data) return null;
+    const age = Date.now() - Date.parse(data.created_at);
+    if (!(age >= -CLOCK_SKEW_MS && age <= CHECK_VALID_MS)) return null;
     const until = (data.metadata as Record<string, unknown> | null)?.["team_until"];
     return typeof until === "string" ? until : null;
   } catch {

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T20:40:48.679Z";
+export const GENERATED_AT = "2026-12-27T20:55:35.845Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -15952,6 +15952,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/team-decision.ts",
     "audience": [],
     "content_hash": "b69780833c8b36a06746aaf8ac9fb494"
+  },
+  {
+    "doc_key": "rule:stayMoment",
+    "kind": "rule",
+    "title": "Regra — stayMoment",
+    "content": "Em que ponto da estadia a pessoa está, só com fatos do banco e na hora do imóvel. `null` = não deu para ler, ou o fuso\nnão está comprovado: sem isso não se julga.",
+    "source_path": "src/lib/forgotten-question.server.ts",
+    "audience": [],
+    "content_hash": "1593a4335807e02ac057ef6bb9ae9508"
   },
   {
     "doc_key": "rule:StayPhase",

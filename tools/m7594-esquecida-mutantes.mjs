@@ -55,9 +55,16 @@ const M = [
   [F, "turno sem a reserva", "          afterTeam,\n", ""],
   [F, "reserva de outra mensagem", '      .eq("entity_id", p.messageId)\n', ""],
   [F, "reserva de outra conversa", '      .eq("conversation_id", p.conversationId)\n', ""],
-  [F, "reserva vencida", "|| !(Date.now() - Date.parse(data.created_at) <= CHECK_VALID_MS)", ""],
+  [F, "reserva vencida", " && age <= CHECK_VALID_MS", ""],
   [F, "sem cartões pendentes", "[msgs, cases, cards].some(", "[msgs, cases].some("],
-  [F, "sem o momento da estadia", "if (moment === null) return null;", ""],
+  [
+    F,
+    "fuso presumido",
+    'propertyTimeZoneOrNull(p["city"], p["country"])',
+    '(propertyTimeZoneOrNull(p["city"], p["country"]) ?? "America/Sao_Paulo")',
+  ],
+  [F, "reserva no futuro", "age >= -CLOCK_SKEW_MS && ", ""],
+  [F, "sem folga de relógio", "age >= -CLOCK_SKEW_MS", "age >= 0"],
   [F, "entrada registrada ignorada", 'x.kind === kind && x.status === "done"', "false"],
   [C, "aviso de espera sai", "if (teamRepliesUntil && ai?.complete !== true)", "if (false)"],
   [

@@ -1137,5 +1137,6 @@ Código: `src/lib/forgotten-question.server.ts`, chamado por `runPostPauseSweep`
 - Uma leitura encerrada por espera. Falha ou dúvida: até três tentativas com recuo; depois a IA não fala.
 - Teto do titular, US$ 1 por mês: 120 leituras e 7 respostas (`FORGOTTEN_MONTHLY`). Sem conseguir ler o gasto do mês, não lê. Desliga com `GUEST_AI_FORGOTTEN_CHECK=off`.
 - Regra do titular (27/12): quem não escreveu agora só recebe a resposta de verdade, e só se ela ainda servir. A leitura vê a hora, as datas da reserva, a entrada registrada, as ocorrências abertas e os cartões pendentes. O canal só envia com `complete` (nada foi à equipe, nenhum retorno prometido); fora isso registra `nothing_to_deliver`. O pedido à equipe segue.
+- A hora é a do imóvel (`propertyTimeZoneOrNull`); sem fuso comprovado não há leitura.
 - O turno leva só o id da reserva. A barreira confere a reserva no banco e deixa passar apenas as falas da equipe até `team_until`; qualquer fala mais nova barra.
 - O gasto entra na categoria `ops.host_milestone`, porque categoria nova exige mudança no banco.

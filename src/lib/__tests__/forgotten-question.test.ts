@@ -191,7 +191,15 @@ const world = (over: Record<string, Row[]> = {}): Record<string, Row[]> => ({
   ],
   guest_arrival_status: [{ reservation_id: "r1", kind: "checkin", status: "done" }],
   properties: [
-    { id: "p1", name: "Studio", owner_id: "o1", checkin_time: "15:00", checkout_time: "11:00" },
+    {
+      id: "p1",
+      name: "Studio",
+      owner_id: "o1",
+      city: "Foz do Iguaçu",
+      country: "Brasil",
+      checkin_time: "15:00",
+      checkout_time: "11:00",
+    },
   ],
   property_listing_raw_data: [{ property_id: "p1", airbnb_ai_enabled: true }],
   ...over,
@@ -247,7 +255,7 @@ describe("a volta com pergunta esquecida", () => {
   it("a leitura vê a conversa sem os códigos e o que já está com a equipe", async () => {
     await sweep(world(), 12);
     const text = llm.asked[0]!.messages.map((m) => m.content).join("\n");
-    expect(text).toContain("EQUIPE (27/12, 11:01): A saída é até as 11h.");
+    expect(text).toContain("EQUIPE (27/12/2026, 11:01): A saída é até as 11h.");
     expect(text).toContain("(não contam): Chuveiro frio; Tem berço?\n");
     expect(text).not.toContain("7391");
     expect(llm.asked[0]!.opts).toEqual({
@@ -262,12 +270,12 @@ describe("a volta com pergunta esquecida", () => {
       return { turns, text: llm.asked[0]?.messages[1]!.content.split("\n")[1] };
     };
     expect((await ask({})).text).toBe(
-      "Agora: 27/12, 11:12. Reserva (confirmed): entrada em 2026-12-27 a partir das 15:00, já registrada; saída em 2026-12-30 até as 11:00.",
+      "Agora: 27/12/2026, 11:12. Reserva (confirmed): entrada em 2026-12-27 a partir das 15:00, já registrada; saída em 2026-12-30 até as 11:00.",
     );
     expect((await ask({ guest_arrival_status: [] })).text).not.toContain("já registrada");
     const inquiry = { ...world()["property_chat_conversations"]![0]!, reservation_id: null };
     expect((await ask({ property_chat_conversations: [inquiry] })).text).toBe(
-      "Agora: 27/12, 11:12. A pessoa ainda não tem reserva.",
+      "Agora: 27/12/2026, 11:12. A pessoa ainda não tem reserva.",
     );
     expect(await ask({ property_reservations: [] })).toEqual({ turns: [], text: undefined });
   });
@@ -285,6 +293,18 @@ describe("a volta com pergunta esquecida", () => {
     llm.asked = [];
     await sweep(world(), 12, { broken: ["guest_ai_human_decisions"] });
     expect(llm.asked).toEqual([]);
+  });
+
+  it("a hora é a do imóvel; sem fuso comprovado, nenhum modelo é chamado nem tentativa é gasta", async () => {
+    const at = (over: Row) => world({ properties: [{ ...world()["properties"]![0]!, ...over }] });
+    await sweep(at({ city: "Lisboa", country: "Portugal" }), 12);
+    expect(llm.asked[0]!.messages[1]!.content).toContain("Agora: 27/12/2026, 14:12.");
+    expect(llm.asked[0]!.messages[1]!.content).toContain("EQUIPE (27/12/2026, 14:01)");
+    llm.asked = [];
+    const d = at({ city: "Lugar Nenhum", country: null });
+    expect((await sweep(d, 12)).turns).toEqual([]);
+    expect(llm.asked).toEqual([]);
+    expect(events(d, FORGOTTEN_CHECK_EVENT)).toEqual([]);
   });
 
   it("nada esquecido ⇒ registra e não volta a ler", async () => {
@@ -435,6 +455,8 @@ describe("a barreira", () => {
       );
     expect(await reserve(7)).toBe(at(1));
     expect(await reserve(9)).toBeNull();
+    expect(await reserve(-20 / 60)).toBe(at(1));
+    expect(await reserve(-10)).toBeNull();
     for (const over of [
       { entity_id: "g2" },
       { conversation_id: "c2" },
