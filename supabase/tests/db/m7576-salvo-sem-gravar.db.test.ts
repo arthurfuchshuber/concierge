@@ -1,7 +1,6 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { MIGRATIONS_DIR, as, psql, splitSql, startDb, stopDb } from "./harness";
+import { psql, startDb, stopDb } from "./harness";
+import { applyPropertyPolicies, dbClient } from "./property-tables";
 
 /**
  * M7.5.76 (26/12/2026) · "salvo" sem gravar.
@@ -9,6 +8,7 @@ import { MIGRATIONS_DIR, as, psql, splitSql, startDb, stopDb } from "./harness";
  * A RLS de `properties` só deixa titular e admin alterarem; membro só lê. Um UPDATE barrado por ela não devolve erro,
  * devolve zero linhas. Aqui as rotinas REAIS do Dossiê, das credenciais rápidas e do vínculo de proprietário rodam com
  * as políticas REAIS das migrations em Postgres efêmero: ou o dado mudou, ou a pessoa recebe o erro. Dados sintéticos.
+ * O membro daqui NÃO tem a permissão de editar imóveis; os demais perfis estão em dossie-permissao-editar.db.test.ts.
  */
 const h = vi.hoisted(() => ({ audit: vi.fn(async (..._a: unknown[]) => undefined) }));
 vi.mock("@tanstack/react-start", () => {
@@ -44,33 +44,11 @@ const P2 = U(102);
 const FAQ = U(301);
 const CONTACT = U(401);
 
-const TABLES = [
-  "properties",
-  "property_faqs",
-  "property_checkout_items",
-  "property_emergency_contacts",
-  "property_playbook_entries",
-];
-const TABLES_SQL = `
-ALTER TABLE public.properties ADD COLUMN IF NOT EXISTS name text, ADD COLUMN IF NOT EXISTS lock_code text, ADD COLUMN IF NOT EXISTS lock_label text,
-  ADD COLUMN IF NOT EXISTS access_mode text, ADD COLUMN IF NOT EXISTS wifi_ssid text, ADD COLUMN IF NOT EXISTS wifi_password text,
-  ADD COLUMN IF NOT EXISTS lock_instructions text, ADD COLUMN IF NOT EXISTS host_phone text, ADD COLUMN IF NOT EXISTS checkin_time text,
-  ADD COLUMN IF NOT EXISTS checkin_time_max text, ADD COLUMN IF NOT EXISTS airbnb_cancellation_category text,
-  ADD COLUMN IF NOT EXISTS airbnb_instant_booking boolean, ADD COLUMN IF NOT EXISTS vehicles_max integer, ADD COLUMN IF NOT EXISTS owner_contact_id uuid;
-CREATE TABLE IF NOT EXISTS public.property_faqs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), property_id uuid, question text, answer text);
-CREATE TABLE IF NOT EXISTS public.property_checkout_items (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), property_id uuid, label text, position integer);
-CREATE TABLE IF NOT EXISTS public.property_emergency_contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), property_id uuid, label text, number text, position integer);
-CREATE TABLE IF NOT EXISTS public.property_playbook_entries (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), property_id uuid, field_key text, value text, note text,
-  custom_label text, custom_audience text, section_num integer, created_by uuid, UNIQUE (property_id, field_key));
-CREATE TABLE IF NOT EXISTS public.property_owners (id uuid PRIMARY KEY, name text, account_owner_id uuid);
-CREATE TABLE IF NOT EXISTS public.stakeholder_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), account_owner_id uuid, stakeholder_type text,
-  stakeholder_id uuid, kind text, message text, created_by uuid);
-${[...TABLES, "property_owners", "stakeholder_events"].map((t) => `GRANT ALL ON public.${t} TO authenticated, service_role;`).join("\n")}
-`;
 const SEED = `
 INSERT INTO auth.users (id) VALUES ('${OWNER}'),('${MEMBER}');
 INSERT INTO public.properties (id, owner_id) VALUES ('${P1}','${OWNER}'),('${P2}','${OWNER}');
 INSERT INTO public.account_members (owner_id, member_user_id, status, role, all_properties) VALUES ('${OWNER}','${MEMBER}','active','agent',true);
+INSERT INTO public.account_member_permissions (owner_id, member_user_id, permission, granted) VALUES ('${OWNER}','${MEMBER}','library_edit',false);
 `;
 const RESET = `
 DELETE FROM public.property_faqs; DELETE FROM public.property_checkout_items; DELETE FROM public.property_playbook_entries;
@@ -83,106 +61,7 @@ INSERT INTO public.property_playbook_entries (property_id, field_key, custom_aud
 INSERT INTO public.property_owners VALUES ('${CONTACT}','Proprietario','${OWNER}');
 `;
 
-/** Políticas das tabelas do cadastro, na ordem das migrations, sem reescrever nenhuma. */
-function applyPolicies() {
-  const re = new RegExp(
-    `^(create|drop)\\s+policy\\b[\\s\\S]*?\\bon\\s+public\\.(${TABLES.join("|")})\\b`,
-    "i",
-  );
-  let n = 0;
-  for (const file of readdirSync(MIGRATIONS_DIR)
-    .filter((f) => f.endsWith(".sql"))
-    .sort())
-    for (const raw of splitSql(readFileSync(join(MIGRATIONS_DIR, file), "utf8"))) {
-      const s = raw.replace(/^(\s|--[^\n]*\n|\/\*[\s\S]*?\*\/)+/, "");
-      if (re.test(s)) {
-        psql(`${s};`);
-        n += 1;
-      }
-    }
-  for (const t of TABLES) psql(`ALTER TABLE public.${t} ENABLE ROW LEVEL SECURITY;`);
-  return n;
-}
-
-const lit = (v: unknown): string =>
-  v === null || v === undefined ? "NULL" : `'${String(v).replace(/'/g, "''")}'`;
-/** Cliente mínimo do PostgREST sobre `as()`: sem `.select()`, um UPDATE/DELETE não conta o que mudou, como o de verdade. */
-function client(uid: string) {
-  const exec = (sql: string) => {
-    const r = as({ kind: "user", uid }, `${sql.replace(/;$/, "")}; COMMIT; BEGIN`);
-    if (!r.ok)
-      return {
-        data: null,
-        error: { message: r.error, code: /ERROR:\s+(\w{5})/.exec(r.error)?.[1] },
-      };
-    const line = r.out.split("\n").filter(Boolean).pop();
-    return { data: line ? (JSON.parse(line) as unknown[]) : [], error: null };
-  };
-  const from = (table: string) => {
-    let op = "select";
-    let body: unknown = null;
-    let returning = false;
-    let conflict = "";
-    const w: string[] = [];
-    const run = () => {
-      const t = `public.${table}`;
-      const where = w.length ? ` WHERE ${w.join(" AND ")}` : "";
-      if (op === "select")
-        return exec(
-          `SELECT coalesce(jsonb_agg(to_jsonb(t)),'[]')::text FROM (SELECT * FROM ${t}${where}) t`,
-        );
-      let dml = "";
-      if (op === "update")
-        dml = `UPDATE ${t} SET ${Object.entries(body as object)
-          .map(([k, v]) => `${k}=${lit(v)}`)
-          .join(",")}${where}`;
-      if (op === "delete") dml = `DELETE FROM ${t}${where}`;
-      if (op === "insert" || op === "upsert") {
-        const rows = (Array.isArray(body) ? body : [body]) as Array<Record<string, unknown>>;
-        const cols = Object.keys(rows[0]!);
-        dml = `INSERT INTO ${t} (${cols.join(",")}) VALUES ${rows.map((r) => `(${cols.map((c) => lit(r[c])).join(",")})`).join(",")}`;
-        if (op === "upsert")
-          dml += ` ON CONFLICT (${conflict}) DO UPDATE SET ${cols.map((c) => `${c}=EXCLUDED.${c}`).join(",")}`;
-      }
-      if (!returning) return { ...exec(dml), data: null };
-      return exec(
-        `WITH x AS (${dml} RETURNING *) SELECT coalesce(jsonb_agg(to_jsonb(x)),'[]')::text FROM x`,
-      );
-    };
-    const b: Record<string, unknown> = {
-      select: () => ((returning = op !== "select"), b),
-      eq: (c: string, v: unknown) => (w.push(`${c}=${lit(v)}`), b),
-      in: (c: string, v: unknown[]) => (
-        w.push(v.length ? `${c} IN (${v.map(lit).join(",")})` : "false"),
-        b
-      ),
-      like: (c: string, v: string) => (w.push(`${c} LIKE ${lit(v)}`), b),
-      order: () => b,
-      maybeSingle: async () => {
-        const r = run();
-        return { data: r.data?.[0] ?? null, error: r.error };
-      },
-      then: (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) =>
-        Promise.resolve().then(run).then(ok, no),
-    };
-    for (const m of ["update", "insert", "delete", "upsert"])
-      b[m] = (v?: unknown, o?: { onConflict?: string }) => (
-        (op = m),
-        (body = v),
-        (conflict = o?.onConflict ?? ""),
-        b
-      );
-    return b;
-  };
-  const rpc = async (fn: string, a: Record<string, unknown>) => {
-    const args = Object.entries(a)
-      .map(([k, v]) => `${k} => ${lit(v)}`)
-      .join(", ");
-    const r = exec(`SELECT jsonb_build_array(public.${fn}(${args}))::text`);
-    return { data: r.data?.[0] ?? null, error: r.error };
-  };
-  return { from, rpc };
-}
+const client = (uid: string) => dbClient({ kind: "user", uid });
 let ctxNow: { userId: string; supabase: unknown };
 const ctx = (uid: string) => (ctxNow = { userId: uid, supabase: client(uid) });
 const val = (sql: string) => psql(sql).split("\n").pop()!.trim();
@@ -192,8 +71,7 @@ const SEM_PERMISSAO = /Não foi possível salvar: você não tem permissão para
 
 beforeAll(() => {
   startDb(SEED);
-  psql(TABLES_SQL);
-  expect(applyPolicies()).toBeGreaterThanOrEqual(10);
+  expect(applyPropertyPolicies()).toBeGreaterThanOrEqual(10);
 }, 120_000);
 afterAll(() => stopDb());
 beforeEach(() => {
@@ -225,7 +103,6 @@ type Case = {
   run: () => Promise<unknown>;
   estado: () => string;
   depois: string;
-  erro?: RegExp;
 };
 const pb = () => import("@/lib/playbook.functions");
 const CASES: Case[] = [
@@ -269,7 +146,6 @@ const CASES: Case[] = [
       ),
     estado: () => val(`SELECT answer FROM public.property_faqs`),
     depois: "nova",
-    erro: /pergunta não existe mais ou você não tem permissão/,
   },
   {
     nome: "Dossiê, excluir pergunta frequente",
@@ -280,7 +156,6 @@ const CASES: Case[] = [
         `SELECT (SELECT count(*) FROM public.property_faqs) || '|' || (SELECT count(*) FROM public.property_playbook_entries)`,
       ),
     depois: "0|0",
-    erro: /pergunta não existe mais ou você não tem permissão/,
   },
   {
     nome: "Dossiê, limpar a lista de saída",
@@ -356,7 +231,7 @@ describe("ou grava, ou avisa que não gravou", () => {
     it(`${c.nome}: membro recebe o erro e nada muda`, async () => {
       ctx(MEMBER);
       const antes = c.estado();
-      await expect(c.run()).rejects.toThrow(c.erro ?? SEM_PERMISSAO);
+      await expect(c.run()).rejects.toThrow(SEM_PERMISSAO);
       expect(c.estado()).toBe(antes);
     });
   }
@@ -428,50 +303,5 @@ describe("ou grava, ou avisa que não gravou", () => {
       await editar([P3], { patch: { wifi_ssid: "Nova" } });
       expect(col("wifi_ssid", P3)).toBe("Nova");
     });
-  });
-
-  it("replicar para outro imóvel: titular aplica; membro vê o imóvel na lista dos que falharam", async () => {
-    const { runBulkUpdatePlaybookEntries } = await pb();
-    const { BULK_COLUMN_FIELDS } = await import("@/lib/playbook-bulk");
-    const [key, column] = Object.entries(BULK_COLUMN_FIELDS)[0]!;
-    psql(
-      `ALTER TABLE public.properties ADD COLUMN IF NOT EXISTS ${column} text; UPDATE public.properties SET ${column}='texto da origem' WHERE id='${P2}'; UPDATE public.properties SET ${column}='texto antigo' WHERE id='${P1}';`,
-    );
-    const input = {
-      sourcePropertyId: P2,
-      targetPropertyIds: [P1],
-      action: "content" as const,
-      source: { kind: "row" as const, rowId: `f:${key}` },
-    };
-    ctx(MEMBER);
-    const m = (await runBulkUpdatePlaybookEntries(input, ctxNow as never)) as {
-      ok: boolean;
-      applied: number;
-      failed: Array<{ error: string }>;
-    };
-    expect(m).toMatchObject({ ok: false, applied: 0 });
-    expect(m.failed[0]!.error).toMatch(SEM_PERMISSAO);
-    expect(col(column)).toBe("texto antigo");
-    ctx(OWNER);
-    expect(await runBulkUpdatePlaybookEntries(input, ctxNow as never)).toMatchObject({
-      ok: true,
-      applied: 1,
-    });
-    expect(col(column)).toBe("texto da origem");
-  });
-
-  it("o que o membro já podia gravar continua gravando", async () => {
-    ctx(MEMBER);
-    await (
-      await pb()
-    ).runSavePlaybookRow(
-      { propertyId: P1, rowId: "f:voltagem_das_tomadas", value: "220V" },
-      ctxNow,
-    );
-    expect(
-      val(
-        `SELECT value FROM public.property_playbook_entries WHERE field_key='f:voltagem_das_tomadas'`,
-      ),
-    ).toBe("220V");
   });
 });

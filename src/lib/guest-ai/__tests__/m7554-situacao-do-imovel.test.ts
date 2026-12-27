@@ -32,6 +32,7 @@ class FakeDb {
       is: (k: string, v: unknown) => (f.push((r) => (r[k] ?? null) === v), q),
       gte: (k: string, v: unknown) => (f.push((r) => r[k] != null && s(r[k]) >= s(v)), q),
       lt: (k: string, v: unknown) => (f.push((r) => r[k] != null && s(r[k]) < s(v)), q),
+      not: (k: string, _op: string, v: unknown) => (f.push((r) => (r[k] ?? null) !== v), q),
       order: () => q,
       limit: (n: number) => ((lim = n), q),
       then: (ok: (v: unknown) => unknown, no?: (e: unknown) => unknown) => {
