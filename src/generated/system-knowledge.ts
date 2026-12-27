@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T01:29:22.214Z";
+export const GENERATED_AT = "2026-12-27T01:37:50.527Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -14940,10 +14940,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/property-edit-activity.server.ts:0",
     "kind": "rule",
     "title": "Regra em property-edit-activity.server.ts",
-    "content": "M7.5.75 · REGISTRO DAS EDIÇÕES DO CADASTRO NA CONTA DO TITULAR (27/12/2026).\n\nFotografa só o que o pedido envolve ANTES e logo DEPOIS da rotina (as duas leituras com prazo) e grava, em segundo plano, pelo gravador central (`activity-log.server.ts`), uma\nlinha por imóvel alterado: quem, quando e os NOMES dos campos que ficaram diferentes. Vale para a edição do imóvel\n(também em massa), o Dossiê e as credenciais rápidas, pela tela ou pela API, para titular e membro.\n\n - Nada mudou ⇒ nenhuma linha. Mudou só uma parte dos imóveis ⇒ só eles aparecem.\n - A rotina falhou no meio, mas algo foi gravado ⇒ a linha sai, marcada como salva em parte.\n - Sem a fotografia (banco lento) ⇒ a linha sai dizendo que os campos não foram identificados.\n - O registro nunca impede a edição. Se ele falhar, um evento de erro fica na trilha do sistema.",
+    "content": "M7.5.75 · REGISTRO DAS EDIÇÕES DO CADASTRO NA CONTA DO TITULAR (27/12/2026).\n\nFotografa só o que o pedido envolve ANTES e logo DEPOIS da rotina (as duas leituras com prazo) e grava, em segundo plano, pelo gravador central (`activity-log.server.ts`), uma\nlinha por imóvel alterado: quem, quando e os NOMES dos campos que ficaram diferentes. Vale para a edição do imóvel\n(também em massa), o Dossiê e as credenciais rápidas, pela tela ou pela API, para titular e membro.\n\n - Nada mudou ⇒ nenhuma linha. Mudou só uma parte dos imóveis ⇒ só eles aparecem.\n - A rotina falhou no meio, mas algo foi gravado ⇒ a linha sai, marcada como salva em parte.\n - Sem uma das fotografias (banco lento) ⇒ cada imóvel do pedido ganha uma linha que não afirma mudança nem cita campo.\n - O registro nunca impede a edição. Se ele falhar, um evento de erro fica na trilha do sistema.",
     "source_path": "src/lib/property-edit-activity.server.ts",
     "audience": [],
-    "content_hash": "47b3fea504485907924f4706a10af867"
+    "content_hash": "2b04d9e244070c54bc3dce5b020d81f9"
   },
   {
     "doc_key": "rule:src/lib/property-edit-scope.ts:0",

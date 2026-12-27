@@ -119,6 +119,12 @@ export const RESTRICTED = "[RESTRITO]";
 /** Marca de "este campo mudou", no lugar do valor. */
 export const CHANGED = "alterado";
 
+/** Pedido de edição do cadastro sem uma das duas leituras: a linha existe, mas não afirma que algo mudou (M7.5.75). */
+export const UNCONFIRMED_EDIT = {
+  summary: "Pedido de edição enviado; não foi possível confirmar se houve mudança",
+  diff: { confirmado: { after: "não" } },
+} as const;
+
 /**
  * Chaves cujo VALOR nunca é gravado (D9 e dados bancários). O nome é normalizado (sem acento, camelCase →
  * snake_case) e quebrado em palavras: `lock_code`, `wifiPassword`, `gate`, `pix_key`, `senha_do_cofre`… Palavra
@@ -184,8 +190,9 @@ export function sanitizeActivityDiff(diff: unknown): ActivityDiff {
       before?: unknown;
       after?: unknown;
     };
-    if (c.after === CHANGED && !("before" in c)) {
-      out[key] = { after: CHANGED }; // só o nome do campo: não há valor a proteger
+    const fixed = c.after === CHANGED || (key === "confirmado" && c.after === UNCONFIRMED_EDIT.diff.confirmado.after);
+    if (fixed && !("before" in c)) {
+      out[key] = { after: c.after }; // nome do campo ou marca do sistema: não há valor a proteger
     } else if (isSensitiveKey(key)) {
       out[key] = { before: RESTRICTED, after: RESTRICTED };
     } else {

@@ -133,6 +133,7 @@ function fakeDb(props: Row[], fail: { insert?: string; read?: boolean; hang?: bo
 const actor = { userId: null, userName: "Pessoa", userEmail: "pessoa@exemplo.com", origin: "web" as const };
 const what = { eventType: "update" as const, area: "imoveis" as const, action: "editou_imoveis_em_massa", summary: "Editou em massa", listFields: true };
 const registrar = async (db: ReturnType<typeof fakeDb>["db"], cap: EditCapture) => recordEditActivity(db, await captureEditAfter(db, cap, "x", null), what, actor, false);
+const SEM_CONFIRMAR = { summary: "Pedido de edição enviado; não foi possível confirmar se houve mudança", diff: { confirmado: { after: "não" } }, entity_id: P1 };
 const bulk = { ids: [P1, P2], patch: { city: "x", lock_code: SECRET } };
 const two = () => [{ id: P1, owner_id: OWNER, city: "a", lock_code: "1" }, { id: P2, owner_id: OWNER, city: "nova", lock_code: SECRET }] as Row[];
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
@@ -170,7 +171,7 @@ describe("o registro", () => {
     expect(JSON.stringify(events)).not.toContain("Código");
     expect(err).toHaveBeenCalled();
   });
-  it("banco lento antes da edição: ela segue no prazo e a linha diz que não identificou os campos", async () => {
+  it("banco lento antes da edição: ela segue no prazo e a linha não afirma mudança", async () => {
     vi.useFakeTimers();
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const f = fakeDb(two(), { hang: true });
@@ -180,9 +181,9 @@ describe("o registro", () => {
     expect(cap.before).toBeNull();
     f.fail.hang = false;
     expect(await registrar(f.db, cap)).toBe(true);
-    expect(f.rows["account_user_activities"]![0]).toMatchObject({ summary: "Editou em massa (não foi possível identificar os campos)", diff: {} });
+    expect(f.rows["account_user_activities"]![0]).toMatchObject(SEM_CONFIRMAR);
   });
-  it("banco lento depois da edição: o pedido segue no prazo e a linha sai sem os campos", async () => {
+  it("banco lento depois da edição: o pedido segue no prazo e a linha não afirma mudança", async () => {
     vi.useFakeTimers();
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const f = fakeDb(two());
@@ -191,7 +192,26 @@ describe("o registro", () => {
     const pending = captureEditAfter(f.db, cap, "x", null);
     await vi.advanceTimersByTimeAsync(EDIT_SNAPSHOT_DEADLINE_MS);
     expect(await recordEditActivity(f.db, await pending, what, actor, false)).toBe(true);
-    expect(f.rows["account_user_activities"]![0]).toMatchObject({ summary: "Editou em massa (não foi possível identificar os campos)", diff: {} });
+    expect(f.rows["account_user_activities"]![0]).toMatchObject(SEM_CONFIRMAR);
+  });
+  it("em massa, só parte mudou: com as duas leituras aparece só quem mudou; sem a de depois, cada imóvel do pedido, sem afirmar", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    for (const leu of [true, false]) {
+      const props = two();
+      const f = fakeDb(props);
+      const cap = (await captureEditBefore(f.db, "bulkUpdateProperties", bulk))!;
+      props[0]!["lock_code"] = SECRET; // P2 já tinha o valor
+      f.fail.read = !leu;
+      const after = await captureEditAfter(f.db, cap, "x", null);
+      f.fail.read = false;
+      expect(await recordEditActivity(f.db, after, what, actor, false)).toBe(true);
+      const saved = f.rows["account_user_activities"]!;
+      expect(saved.map((r) => r["property_id"])).toEqual(leu ? [P1] : [P1, P2]);
+      if (leu) expect(saved[0]!["diff"]).toEqual({ "Código da porta": { after: "alterado" } });
+      else for (const r of saved) expect(r).toMatchObject({ summary: SEM_CONFIRMAR.summary, diff: SEM_CONFIRMAR.diff });
+      expect(JSON.stringify(saved)).not.toContain(SECRET);
+      if (!leu) expect(JSON.stringify(saved)).not.toMatch(/Código|Cidade|Editou/);
+    }
   });
   it("anúncio: a taxa enviada aparece e a que outra pessoa mudou junto não", async () => {
     const taxas = (limpeza: number, resort: number) => ({ pricing_setting: { standard_fees: [{ fee_type: "PASS_THROUGH_CLEANING_FEE", amount: limpeza }, { fee_type: "PASS_THROUGH_RESORT_FEE", amount: resort }] } });

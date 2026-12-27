@@ -475,7 +475,9 @@ conta do titular, com a pessoa, a data e só os NOMES dos campos que ficaram dif
 `"diff": { "Endereço": { "after": "alterado" } }`. Só entra o que o pedido envolve.
 Salvar sem mudar nada não gera linha. Linhas antigas não são reescritas.
 Limite conhecido: se duas pessoas mudarem o MESMO campo no mesmo instante, entre as duas leituras de um pedido, o campo
-pode aparecer nas duas linhas. Se a leitura passar de 1,5 s, a linha sai dizendo que não identificou os campos.
+pode aparecer nas duas linhas. Se uma das leituras falhar ou
+passar de 1,5 s, cada imóvel do pedido ganha uma linha que não afirma a edição: `"summary": "Pedido de edição enviado;
+não foi possível confirmar se houve mudança"`, `"diff": { "confirmado": { "after": "não" } }`, sem nome de campo.
 
 #### GET /activity
 Permissão `activity:read`. Filtros: `user_id`, `from`, `to` (AAAA-MM-DD, horário de Brasília, `to` inclusivo; padrão

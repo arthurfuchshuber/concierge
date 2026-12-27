@@ -7,10 +7,10 @@
  *
  *  - Nada mudou ⇒ nenhuma linha. Mudou só uma parte dos imóveis ⇒ só eles aparecem.
  *  - A rotina falhou no meio, mas algo foi gravado ⇒ a linha sai, marcada como salva em parte.
- *  - Sem a fotografia (banco lento) ⇒ a linha sai dizendo que os campos não foram identificados.
+ *  - Sem uma das fotografias (banco lento) ⇒ cada imóvel do pedido ganha uma linha que não afirma mudança nem cita campo.
  *  - O registro nunca impede a edição. Se ele falhar, um evento de erro fica na trilha do sistema.
  */
-import type { UserActivityInput } from "./activity-log";
+import { UNCONFIRMED_EDIT, type UserActivityInput } from "./activity-log";
 import type { ActivityDescription } from "./activity-catalog";
 import {
   EDIT_LISTS,
@@ -223,7 +223,11 @@ export async function recordEditActivity(db: Db, capture: EditCapture, descripti
       if (!account) continue;
       const names = b && a ? changedFieldNames(b, a, scope.aspects, capture.createdKey ?? null) : null;
       if (names && names.length === 0) continue;
-      const note = names === null ? " (não foi possível identificar os campos)" : failed ? " (salvo em parte)" : "";
+      if (names === null) {
+        const { summary, diff } = UNCONFIRMED_EDIT;
+        events.push({ ...actor, accountOwnerId: account, eventType: "update", area: description.area, action: description.action, propertyId: id, entityType: "property", entityId: id, summary, diff });
+        continue;
+      }
       events.push({
         ...actor,
         accountOwnerId: account,
@@ -233,8 +237,8 @@ export async function recordEditActivity(db: Db, capture: EditCapture, descripti
         propertyId: id,
         entityType: description.entityType ?? null,
         entityId: description.entityId ?? id,
-        summary: `${description.summary}${note}`,
-        changedFields: names ?? [],
+        summary: `${description.summary}${failed ? " (salvo em parte)" : ""}`,
+        changedFields: names,
         fieldsInSummary: description.listFields === true,
       });
     }
