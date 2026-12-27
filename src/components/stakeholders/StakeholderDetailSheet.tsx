@@ -428,7 +428,8 @@ export function StakeholderDetailSheet({
     setBusy(true);
     try {
       if (kind === "provider") {
-        await linkProviderFn({ data: { providerId: id, propertyId, link, accountOwnerId } });
+        const res = await linkProviderFn({ data: { providerId: id, propertyId, link, accountOwnerId } });
+        if (res.warning) toast.warning(res.warning);
       } else {
         await linkFn({ data: { ownerId: id, propertyId, link, accountOwnerId } });
       }
@@ -451,12 +452,14 @@ export function StakeholderDetailSheet({
   async function linkMany(propertyIds: string[]) {
     if (propertyIds.length === 0) return;
     setBusy(true);
+    const warnings: string[] = [];
     try {
       for (const propertyId of propertyIds) {
         if (kind === "provider") {
-          await linkProviderFn({
+          const res = await linkProviderFn({
             data: { providerId: id, propertyId, link: true, accountOwnerId },
           });
+          if (res.warning) warnings.push(res.warning);
         } else {
           await linkFn({ data: { ownerId: id, propertyId, link: true, accountOwnerId } });
         }
@@ -465,11 +468,17 @@ export function StakeholderDetailSheet({
       qc.invalidateQueries({ queryKey });
       qc.invalidateQueries({ queryKey: ["stakeholders", kind] });
       qc.invalidateQueries({ queryKey: ["my-properties"] });
-      toast.success(
-        propertyIds.length === 1
-          ? "Residência vinculada."
-          : `${propertyIds.length} residências vinculadas.`,
-      );
+      if (warnings.length === 1) toast.warning(warnings[0]);
+      else if (warnings.length > 1)
+        toast.warning(
+          `${propertyIds.length} residências vinculadas. Em ${warnings.length} delas não foi possível confirmar o que o prestador vê no painel. Com o login do titular da conta, desvincule e vincule de novo.`,
+        );
+      else
+        toast.success(
+          propertyIds.length === 1
+            ? "Residência vinculada."
+            : `${propertyIds.length} residências vinculadas.`,
+        );
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
