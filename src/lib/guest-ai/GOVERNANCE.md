@@ -110,8 +110,8 @@ fingir que já vale.
    (`toAirbnbPlainText`, `formatForChannel`); lugares e distâncias só com nome e dados reais das ferramentas
    (Google). WhatsApp e Guia: links permitidos.
 7. **Desconto e dúvidas informativas sem encaminhamento (decisão do titular, 01/12/2026, Frente 1).** Pedido de
-   desconto ⇒ resposta comercial autônoma: tarifa dinâmica, um ou dois diferenciais reais do dossiê e alternativas
-   reais mais em conta quando o calendário e o anúncio as mostram (dias de semana com diária menor, estadia longa com
+   desconto ⇒ resposta comercial autônoma e curta (titular, 27/12/2026): tarifa dinâmica e o que mais pesa
+   para a pessoa, um diferencial real do dossiê ou uma alternativa real mais em conta quando o calendário e o anúncio a mostram (dias de semana com diária menor, estadia longa com
    desconto semanal); sem prometer valor e sem encaminhar, salvo o hóspede insistir em tratar valores com o
    proprietário. Dúvida informativa (como funciona, custo de hóspede extra, regras de cancelamento, limite de
    check-in) é respondida com os fatos, sem `formalChangeRequests` e sem encaminhamento: pedido formal é só a
@@ -362,7 +362,8 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
 - 26/12/2026 — M7.5.73: o que se exige do hóspede (condição, documento, etapa, prazo) só se comunica quando uma fonte traz, e na medida em
   que traz. Exigência com fonte, como documentos para a portaria, segue comunicada por inteiro; pedir o que falta para ajudar não é exigir.
 - 27/12/2026 — M7.5.96 (titular, 20:23 e 20:24 UTC): a IA responde só ao que foi pedido, com poucas palavras; em recomendações pode ser
-  mais proativa. Nunca incentiva a cancelar nem a solicitar formalmente o que não dá. Emenda o 4.5: o caminho no aplicativo só é
+  mais proativa. Várias perguntas pedem várias respostas curtas (20:38 UTC); convencer é um argumento ligado ao que a pessoa
+  contou, não uma lista. Sem limite fixo de tamanho. Nunca incentiva a cancelar nem a solicitar formalmente o que não dá. Emenda o 4.5: o caminho no aplicativo só é
   dito quando o pedido ainda pode ser atendido. O que é possível, e o aviso à equipe em paralelo, não mudam.
 - 27/12/2026 — M7.5.98, fala dos bastidores (titular, 20:29 UTC): evitar ao máximo passar a responsabilidade à equipe na fala. No máximo,
   verifica internamente e retorna quando possível, sem prazo; em problema, pode dizer que retorna o quanto antes; fora dele, sem

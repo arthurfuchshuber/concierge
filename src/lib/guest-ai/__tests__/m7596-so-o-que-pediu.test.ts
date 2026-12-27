@@ -28,6 +28,14 @@ describe("M7.5.96", () => {
     expect(p).not.toContain("quando existir, o caminho que ela tem");
   });
 
+  it("várias perguntas pedem várias respostas curtas; persuadir é um argumento, não uma lista", () => {
+    const p = buildSystemPrompt("airbnb", undefined, { phase: "inquiry" });
+    expect(p).toMatch(/várias perguntas na mesma mensagem pedem uma frase curta para cada/);
+    expect(p).toMatch(/um argumento real, ligado ao que ela contou, vale mais que uma lista/);
+    expect(p).toMatch(/Pedido de desconto, sem encaminhar: tarifa dinâmica, já ajustada ao período, e só o que mais pesa/);
+    expect(p).toMatch(/sem deixar pergunta sem resposta/);
+  });
+
   it("o que não muda: o pedido real segue registrado e a equipe avisada", () => {
     expect(buildSystemPrompt("airbnb")).toMatch(/registre em formalChangeRequests \(a equipe é avisada em paralelo\)/);
   });

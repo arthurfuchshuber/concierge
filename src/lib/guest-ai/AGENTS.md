@@ -1124,9 +1124,17 @@ Testes: `__tests__/m7543-montagem-real.test.ts` e `__tests__/mensagem-inteira-da
 - Acertou de primeira sem declarar o retorno: `asksForMissingCredential` mantém o pedido, só por fatos (liberado, lista completa, nada entregue, apoio em `ctx:liberacao_credenciais`), salvo se `requestedAreRegistered` prova que a credencial existe. Fora disso vale a regra de 02/12: dúvida de informação não aciona a equipe.
 - LIMITES: sem apoio declarado na liberação e sem `information_followup`, o pedido ainda pode ser descartado; marcador sem dizer o que entrega, havendo algo cadastrado, segue como antes.
 
+## A volta da IA depois da equipe (M7.5.94, 27/12/2026 — `system.2026-12-27.8`)
+Testes: `m7594-fala-da-equipe.test.ts`, `m7543-montagem-real.test.ts`; mutantes: `tools/m7594-fala-mutantes.mjs`.
+- Regra do titular (27/12): os dez minutos não mudam. Ao voltar, a IA vê o que ficou sem retorno, conduz o que não é ocorrência e fala do problema da equipe pelo ponto em que ele está.
+- `teamStatus` (contrato v6, opcional): trecho literal da fala da equipe em que o reply se apoia. O código só confere fatos (`teamStatusCase`): um caso aberto, da equipe, que não é decisão; fala da equipe, depois da mensagem que o abriu; se ela falou de novo depois, a IA declara `laterIsOther`.
+- Com pedido formal, pergunta nova à equipe, credencial ou compromisso, a trava de antes vale por inteiro.
+
 ## Responder só ao que foi pedido e fala dos bastidores (M7.5.96 e M7.5.98, 27/12/2026 — `system.2026-12-27.9`)
 Teste: `__tests__/m7596-so-o-que-pediu.test.ts`.
 - Caso real: o hóspede pediu para antecipar a entrada para uma noite ocupada; a IA negou, falou do prazo de cancelamento, que ele não trouxe, e convidou a pedir formalmente a mesma mudança. O próprio roteiro mandava dizer as três coisas.
+- Segundo caso real: cinco perguntas curtas numa consulta viraram 1.201 caracteres, com o detalhe do cadastro em cada resposta. Várias perguntas pedem uma frase para cada; persuadir é um argumento ligado ao que a pessoa contou. No desconto, a posição é a mesma, dita com um só argumento.
+- Linha de base em caracteres (mediana, 14 dias até 27/12): modelo anterior 154 na estadia, 221 na consulta e 210 antes da chegada; Gemini Helium 275, 294 e 349 (amostra pequena, 22 respostas). Comparar depois de publicar.
 - O princípio (`PRINCIPLES`, "Só o que foi pedido"): regra e fato servem para chegar à resposta, não são lista do que dizer; para um não, basta o motivo que o resolve. Em recomendações, cabe ser proativa. Fica só no roteiro do hóspede: o Assistente do painel tem regra própria do titular de visão ampla (princípio 20).
 - Pilar 4.5: o caminho no aplicativo só quando o pedido ainda pode ser atendido. O cálculo do prazo, `formalChangeRequests` e o aviso à equipe não mudaram.
 - M7.5.98, bastidores na fala: a IA assume em primeira pessoa e, no máximo, diz que verifica internamente e retorna quando possível (em problema, o quanto antes). `INSIDE` (`commitment-text.ts`), um termo e não uma lista, dá a "vou verificar internamente" o mesmo tratamento de "vou verificar com a equipe": exige `handoff.needed`, e na chegada tardia com acesso autônomo segue proibido. O retorno quando a equipe demora (`generateWaitingReply`) fala do mesmo jeito.

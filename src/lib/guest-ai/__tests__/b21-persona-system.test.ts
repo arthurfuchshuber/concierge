@@ -45,7 +45,7 @@ describe("B2.1 · persona", () => {
     expect(Object.isFrozen(GUEST_PERSONA)).toBe(true);
     expect(Object.isFrozen(GUEST_PERSONA.firmness)).toBe(true);
     expect(GUEST_PERSONA.version).toBe(PERSONA_VERSION);
-    expect(PERSONA_VERSION).toBe("persona.2026-12-27.2");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-27.3");
     expect(renderPersona()).toBe(renderPersona());
   });
 
