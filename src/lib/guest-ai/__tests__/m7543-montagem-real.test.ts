@@ -1,0 +1,364 @@
+/**
+ * M7.5.43: o que muda o atendimento quando NADA é injetado. Os testes de cada recurso passam a dependência na mão; aqui
+ * o turno inteiro roda com a montagem de produção, e um fio solto entre o recurso e o turno aparece. Só são falsos o
+ * cliente do banco, o provedor do modelo, o push e a rede. Nenhum caso avalia a qualidade da resposta.
+ */
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { assemblyDb, turnRpcs, type Row, type Tables } from "./helpers/montagem-real";
+import { v6 } from "./helpers/b23-chain";
+
+type Request = { messages: Array<{ role: string; content: unknown }> };
+const edge = vi.hoisted(() => ({ client: null as unknown, answers: [] as unknown[], requests: [] as unknown[], push: [] as unknown[], reader: '{"action":"none"}' }));
+// a fábrica do cliente, e não o módulo do projeto: importado em paralelo, o módulo trocado às vezes volta como o real
+vi.mock("@supabase/supabase-js", async (orig) => ({
+  ...(await orig<object>()),
+  createClient: () => new Proxy({}, { get: (_t, k) => (edge.client as Record<PropertyKey, unknown>)[k] }),
+}));
+const isTurn = (r: unknown) => (r as Request).messages.some((m) => String(m.content).includes("<dossies"));
+vi.mock("@/lib/guest-ai/llm/providers/lovable-gateway.server", () => ({
+  createLovableGatewayProvider: () => ({
+    id: "falso",
+    complete: async (r: unknown) => {
+      edge.requests.push(r);
+      const base = { kind: "ok", finishReason: "stop", usage: { inputTokens: 9, outputTokens: 9, totalTokens: 18 }, requestId: "r" };
+      // leitores à parte (ocorrência, marcos, presença) não acham nada: aqui só interessa o turno
+      if (!isTurn(r)) return { ...base, text: edge.reader };
+      const next = edge.answers.length > 1 ? edge.answers.shift() : edge.answers[0];
+      const tool = (next as { tool?: string }).tool;
+      if (tool) return { ...base, text: "", finishReason: "tool_calls", toolCalls: [{ id: "t1", name: tool, arguments: JSON.stringify((next as { args: unknown }).args) }] };
+      return { ...base, text: JSON.stringify(next) };
+    },
+  }),
+}));
+vi.mock("@/lib/handoff.server", () => ({
+  getPropertyNotifiableUsers: async () => ["u1"],
+  sendHandoffPush: async (_db: unknown, o: unknown) => (edge.push.push(o), { sent: 1, failed: 0 }),
+}));
+import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
+
+const id = (p: string, n = 1) => `${p}0000000-0000-4000-8000-00000000000${n}`;
+const CONV = id("c"), MSG = id("e"), PROP = id("b"), OWNER = id("a"), RES = id("d");
+const PROP2 = id("b", 2), RES2 = id("d", 2);
+const NOW = "2026-12-27T21:00:00.000Z";
+const REF = "hist:guest:h1";
+
+const guest = (content: string): Row => ({
+  id: MSG, conversation_id: CONV, role: "user", sender_type: "guest", channel: "airbnb", content, is_internal_note: false, created_at: "2026-12-27T20:59:00.000Z",
+});
+const property = (over: Row = {}): Row => ({
+  id: PROP, owner_id: OWNER, name: "Studio Um", city: "Foz do Iguaçu", state: "PR", country: "BR", checkin_time: "15:00", checkout_time: "11:00",
+  address: "Rua Um, 60 - Centro, Foz do Iguaçu - PR", lat: -25.5, lng: -54.5, published: true, slug: "um", ...over,
+});
+const stay = (over: Row = {}): Row => ({
+  id: RES, property_id: PROP, source: "airbnb", status: "confirmed", checkin_date: "2026-12-27", checkout_date: "2026-12-30", created_at: "2026-12-10T10:00:00Z", occupancy: { adults: 2 }, ...over,
+});
+const scene = (content: string, over: Tables = {}): Tables => ({
+  properties: [property()],
+  property_chat_conversations: [{ id: CONV, property_id: PROP, reservation_id: RES, guest_session_id: "airbnb:t1", guest_name: "Pessoa Teste", status: "ai", ai_paused: false, created_at: "2026-12-20T10:00:00Z", properties: { owner_id: OWNER } }],
+  property_chat_messages: [guest(content)],
+  property_reservations: [stay()],
+  ...over,
+});
+
+/** As chaves como estão em produção (evento `guest_ai.version` de 26/12) e a do combinado da equipe, já autorizada. */
+const LIVE_KEYS = { GUEST_AI_AUTONOMOUS: "on", GUEST_AI_OPS_MODE: "live", GUEST_AI_LEARNING_EXTRACTOR: "on", GUEST_AI_PRESENCE_MODE: "shadow", GUEST_AI_STAY_CLAIMS: "on", GUEST_AI_STAFF_AGREEMENT: "on" };
+async function attend(t: Tables, answers: unknown, o: { env?: Record<string, string>; rpcs?: Parameters<typeof turnRpcs>[0] } = {}) {
+  for (const [k, v] of Object.entries(LIVE_KEYS)) vi.stubEnv(k, v);
+  for (const [k, v] of Object.entries(o.env ?? {})) vi.stubEnv(k, v);
+  const db = assemblyDb(t, turnRpcs(o.rpcs));
+  Object.assign(edge, { client: db.client, answers: [answers].flat(), requests: [], push: [] });
+  const r = await requestGuestAiReply({ surface: "airbnb", conversationId: CONV, messageId: MSG, expectedOwnerId: OWNER, longTurn: true });
+  await new Promise((ok) => setTimeout(ok, 60)); // o que corre em segundo plano termina depois da resposta
+  const turn = (edge.requests as Request[]).filter(isTurn);
+  return {
+    r,
+    turn,
+    data: String(turn[0]?.messages[1]?.content ?? ""),
+    gaps: [...db.gaps],
+    rpc: (fn: string) => db.calls.filter((c) => c.fn === fn).map((c) => c.args),
+    events: (type: string) => db.writes.filter((w) => w.table === "ai_system_events" && w.row["event_type"] === type).map((w) => w.row),
+    wrote: (table: string) => db.writes.filter((w) => w.table === table).map((w) => w.row),
+  };
+}
+const says = (over: Row = {}) => v6({ reply: "O check-out é até as 11h.", groundedOn: ["ctx:checkout_oficial"], ...over });
+
+beforeEach(() => {
+  vi.stubEnv("SUPABASE_URL", "http://banco.teste");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "teste");
+  edge.reader = '{"action":"none"}';
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(NOW) });
+  for (const m of ["info", "log", "warn"] as const) vi.spyOn(console, m).mockImplementation(() => undefined);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("o que a IA lê", () => {
+  it("o que o sistema sabe do imóvel, do prédio, da casa e da cidade chega ao modelo", async () => {
+    const a = await attend(
+      scene("Que horas é o check-out?", {
+        properties: [property(), property({ id: PROP2, name: "Studio Dois" })],
+        property_reservations: [stay(), stay({ id: RES2, checkin_date: "2026-12-24", checkout_date: "2026-12-27" })],
+        guest_arrival_status: [{ id: "k1", property_id: PROP, reservation_id: RES2, kind: "checkout", status: "done", cleaning_type: "completa", concluded_at: "2026-12-27T16:00:00Z" }],
+        tasks: [{ id: "t1", property_id: PROP, category: "maintenance", status: "pending", title: "Trocar torneira do banheiro", created_at: "2026-12-26T10:00:00Z", due_date: "2026-12-28" }],
+        guest_ai_incidents: [{ id: "i1", property_id: PROP, conversation_id: CONV, reservation_id: RES, status: "open", severity: "normal", summary: "Chuveiro frio", opened_at: "2026-12-27T19:00:00Z" }],
+        guest_ai_regional_situations: [{ id: "s1", owner_id: OWNER, status: "active", city: "Foz do Iguaçu", kind: "water", neighborhoods: "Centro", ai_text: "Falta de água no Centro", starts_at: "2026-12-27T10:00:00Z", expires_at: null }],
+        guest_ai_learning_entries: [
+          { id: "l1", property_id: PROP, status: "approved", category: "vizinhanca", statement: "A garagem cabe um carro", source: "team_instruction", decided_at: "2026-12-20T10:00:00Z" },
+          { id: "l2", property_id: PROP2, status: "approved", category: "vizinhanca", statement: "O prédio tem um lance de escadas", source: "team_instruction", decided_at: "2026-12-20T10:00:00Z" },
+        ],
+        city_daily_news: [{ city_key: "foz-do-iguacu", date: "2026-12-27", items: [{ title: "Feira na praça", startDate: "2026-12-28" }] }],
+      }),
+      says(),
+    );
+    const fact = (name: string) => a.data.slice(a.data.indexOf(`"id":"${name}"`)).slice(0, 900);
+    for (const [name, text] of [
+      ["ctx:cuidado_da_casa", '"ultima_limpeza_dia":"2026-12-27"'],
+      ["ctx:situacao_agora", "ha_reparo_pendente"],
+      ["ctx:ocorrencias_da_estadia", '"registradas":1'],
+      ["ctx:complexo", "Studio Dois"],
+      ["ctx:mesmo_local", "lance de escadas"],
+    ] as const) {
+      expect(a.data, name).toContain(`"id":"${name}"`);
+      expect(fact(name), name).toContain(text);
+    }
+    for (const text of ["Chuveiro frio", "Falta de água no Centro", "A garagem cabe um carro", "Feira na praça", '"id":"case:c1"']) expect(a.data).toContain(text);
+    expect(a.gaps).toEqual([]);
+  });
+
+  it("na janela, a instrução de entrada chega sem a senha; fora dela, nem a instrução", async () => {
+    const t = (checkin: string) =>
+      scene("Como faço para entrar?", {
+        properties: [property({ lock_code: "7391", lock_label: "porta", gate_instructions: "O portão fica à esquerda da padaria.", access_mode: "code" })],
+        property_reservations: [stay({ checkin_date: checkin, checkout_date: "2027-01-05" })],
+      });
+    const inside = await attend(t("2026-12-27"), says());
+    expect(inside.data).toContain("ctx:instrucao_de_entrada");
+    expect(inside.data).toContain("à esquerda da padaria");
+    expect(JSON.stringify(edge.requests)).not.toContain("7391");
+    const before = await attend(t("2026-12-31"), says());
+    expect(before.data).not.toContain("à esquerda da padaria");
+    expect(JSON.stringify(edge.requests)).not.toContain("7391");
+  });
+});
+
+describe("o que o turno registra e aciona", () => {
+  it("a senha sai pelo marcador, só na entrega", async () => {
+    const a = await attend(
+      scene("Cheguei no prédio, como entro?", { properties: [property({ lock_code: "7391", lock_label: "porta", access_mode: "code" })] }),
+      says({ reply: "Que bom que chegou! [[CREDENCIAIS]]", credentialIntent: "would_deliver", groundedOn: ["ctx:liberacao_credenciais"] }),
+    );
+    expect(a.r).toMatchObject({ reply: expect.stringContaining("7391"), handoff: false, credentialsDelivered: ["access"] });
+    expect(a.rpc("guest_ai_store_turn")[0]).toMatchObject({ p_text: expect.not.stringContaining("7391") });
+    // a resposta não registrou a entrada no dia dela: a segunda leitura roda sozinha
+    expect(a.events("guest_ai.silent_read_result")).toMatchObject([{ metadata: { mode: "after_reply", outcome: "no_milestone" } }]);
+  });
+
+  it("marcas do turno: versão, etapa, rastro e o motivo de nenhum card ter avançado", async () => {
+    const a = await attend(scene("Que horas é o check-out?", { property_reservations: [stay({ checkin_date: "2026-12-26" })] }), says());
+    expect(a.events("guest_ai.turn_stage")).toHaveLength(1);
+    expect(a.rpc("guest_ai_record_trace")).toMatchObject([{ p_trace: { final_kind: "reply", blocked_detail: expect.stringContaining("versao:") } }]);
+    expect(a.rpc("guest_ai_ops_record")).toMatchObject([{ p_action: "checkin_done", p_outcome: "refused", p_code: "response_no_signal" }]);
+  });
+
+  it("o hóspede confirma que entrou ⇒ a baixa é reservada, gravada no card e concluída", async () => {
+    const t = scene("Já entramos no apartamento, tudo certo");
+    const a = await attend(t, says({ reply: "Que bom, aproveitem!", groundedOn: [], intents: ["arrival_confirmation"], hospitalityMilestone: { kind: "checkin_confirmed", evidence: [REF] }, milestoneQuote: "Já entramos no apartamento" }));
+    expect(a.rpc("guest_ai_ops_claim")).toMatchObject([{ p_action: "checkin_done", p_evidence_message_id: MSG }]);
+    expect(t["guest_arrival_status"]).toMatchObject([{ reservation_id: RES, kind: "checkin", status: "done" }]);
+    expect(a.rpc("guest_ai_ops_finish")).toMatchObject([{ p_id: "acao-1", p_outcome: "applied" }]);
+  });
+
+  it("detalhe menor relatado ⇒ pendência baixa no próximo checkout, sem chamar a equipe", async () => {
+    const a = await attend(
+      scene("A lâmpada do corredor queimou, mas sem problema"),
+      says({ reply: "Obrigado por avisar, vamos trocar.", groundedOn: [], intents: ["problem_report"], deferredMaintenance: { item: "lâmpada do corredor queimada", evidence: [REF], quote: "A lâmpada do corredor queimou" } }),
+    );
+    expect(a.wrote("tasks")).toMatchObject([{ title: "Verificar no próximo checkout: Lâmpada do corredor queimada", due_date: "2026-12-30", created_by: null }]);
+    expect(a.r).toMatchObject({ handoff: false });
+  });
+
+  it("entrada autônoma sem código, na véspera ⇒ pendência de cadastro à equipe", async () => {
+    const a = await attend(
+      scene("Que horas é o check-out?", {
+        property_reservations: [stay({ checkin_date: "2026-12-28", checkout_date: "2026-12-31" })],
+        property_listing_raw_data: [{ property_id: PROP, synced_at: NOW, airbnb_ai_enabled: true, normalized: { host_listing: { raw: { listing: { check_in_option: { category: "keypad" } } } } } }],
+      }),
+      says(),
+    );
+    expect(a.wrote("tasks")).toMatchObject([{ title: "Cadastrar o código de acesso antes da chegada", reservation_id: RES }]);
+  });
+
+  it("instrução com senha que não está no cadastro é retida, e a equipe é avisada para corrigir", async () => {
+    const a = await attend(
+      scene("Como faço para entrar?", { properties: [property({ lock_code: "7391", lock_label: "porta", access_mode: "code", lock_instructions: "A senha da porta é 5512." })] }),
+      says(),
+    );
+    expect(a.events("guest_ai.instruction_withheld")).toHaveLength(1);
+    expect(a.data).toContain('"id":"ctx:instrucao_de_entrada","valor":{"indisponivel":true}');
+    expect(JSON.stringify([edge.requests, a.events("guest_ai.instruction_withheld")])).not.toContain("5512");
+  });
+
+  it("consulta externa: a IA chama, o retorno volta ao modelo e o uso fica registrado", async () => {
+    const a = await attend(scene("Vai chover amanhã?"), [{ tool: "get_weather_forecast", args: { days: 2 } }, says({ reply: "Não consegui confirmar a previsão agora.", groundedOn: [] })]);
+    expect(a.turn.length).toBeGreaterThan(1);
+    expect(a.turn[1]!.messages.some((m) => m.role === "tool")).toBe(true);
+    expect(a.events("guest_ai.tool_use")).toHaveLength(1);
+  });
+
+  it("situação regional citada na resposta conta uma conversa", async () => {
+    const a = await attend(
+      scene("Estou sem água, sabe de algo?", {
+        guest_ai_regional_situations: [{ id: "s1", owner_id: OWNER, status: "active", city: "Foz do Iguaçu", kind: "water", neighborhoods: "Centro", ai_text: "Falta de água no Centro", starts_at: "2026-12-27T10:00:00Z", expires_at: null }],
+      }),
+      says({ reply: "Há falta de água no Centro.", groundedOn: ["vivo:1"] }),
+    );
+    expect(a.rpc("guest_ai_regional_record_use")).toEqual([{ p_ids: ["s1"], p_conversation_id: CONV }]);
+  });
+
+  it("pedido de horário ⇒ pergunta com botões e aviso à equipe; a conversa segue com a IA", async () => {
+    const a = await attend(
+      scene("Posso sair às 14h na quarta?"),
+      says({ reply: "Vou confirmar com a equipe e já te digo.", groundedOn: [], formalChangeRequests: ["late_checkout"], intents: ["formal_change_request"], handoff: { needed: true, question: "Hóspede pede sair às 14h", urgency: "normal" } }),
+      { rpcs: { guest_ai_decision_open: () => ({ result: "opened", id: "q1" }) } },
+    );
+    expect(a.rpc("guest_ai_decision_open")).toMatchObject([{ p_kind: "late_checkout" }]);
+    expect(a.r).toMatchObject({ handoff: false, reply: expect.stringContaining("equipe") });
+    expect(edge.push).toHaveLength(1);
+  });
+
+  it("presença em observação: lê e registra, sem mexer no card", async () => {
+    const t = scene("O chuveiro daqui é elétrico?");
+    const a = await attend(t, says({ groundedOn: [], reply: "Vou te explicar." }), { env: { GUEST_AI_PRESENCE_MODE: "shadow" } });
+    expect(a.rpc("guest_ai_presence_record").length).toBeGreaterThan(0);
+    expect(t["guest_arrival_status"] ?? []).toEqual([]);
+  });
+});
+
+describe("o que a equipe escreve", () => {
+  const STAFF = id("e", 2);
+  const staff = (content: string): Row => ({ id: STAFF, conversation_id: CONV, role: "assistant", sender_type: "human", sender_user_id: OWNER, channel: "airbnb", content, is_internal_note: false, created_at: "2026-12-27T20:30:00.000Z" });
+  /** Tudo o que corre fora do turno usa o mesmo banco que o turno vai ler. */
+  const world = (t: Tables, rpcs: Parameters<typeof turnRpcs>[0] = {}) => {
+    const db = assemblyDb(t, turnRpcs(rpcs));
+    edge.client = db.client;
+    return db;
+  };
+
+  it("horário combinado pela equipe ⇒ lido, guardado e no contexto do próximo turno", async () => {
+    vi.stubEnv("GUEST_AI_STAFF_AGREEMENT", "on");
+    vi.stubEnv("GUEST_AI_OPS_MODE", "live");
+    vi.stubEnv("LOVABLE_API_KEY", "teste");
+    const text = "Pode sair até 13h, sem problema";
+    const t = scene("Então a saída é que horas mesmo?");
+    t["property_chat_messages"]!.unshift(staff(text));
+    const reading = { milestone: "none", confidence: 0.9, agreements: [{ about: "exit", verdict: "granted", time: "13:00", now: false, quote: "sair até 13h" }] };
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify(reading) }, finish_reason: "stop" }], usage: { prompt_tokens: 5, completion_tokens: 5 } })));
+    world(t);
+    const { processHostMilestone } = await import("@/lib/host-milestone/host-milestone.server");
+    await processHostMilestone({ conversationId: CONV, hostText: text, automated: false });
+    const a = await attend(t, says());
+    expect(a.data).toContain('"status":"autorizada_formalmente","data":"2026-12-30","horario":"13:00"');
+  });
+
+  it("com uma pessoa atendendo, a IA não escreve, mas lê a entrada e dá a baixa", async () => {
+    vi.stubEnv("GUEST_AI_AUTONOMOUS", "on");
+    vi.stubEnv("GUEST_AI_OPS_MODE", "live");
+    const t = scene("Já entramos no apartamento, tudo certo");
+    Object.assign(t["property_chat_conversations"]![0]!, { status: "assigned", ai_paused: true, paused_until: "2026-12-27T21:20:00.000Z" });
+    const db = world(t);
+    edge.reader = JSON.stringify({ hospitalityMilestone: { kind: "checkin_confirmed", evidence: [REF] }, milestoneQuote: "Já entramos no apartamento" });
+    const { readGuestFactsInSilence } = await import("@/lib/guest-silent-facts.server");
+    await readGuestFactsInSilence(db.client as never, { surface: "airbnb", conversationId: CONV, messageId: MSG, expectedOwnerId: OWNER });
+    // corre em segundo plano, depois do respiro da rajada
+    await vi.waitFor(() => expect(db.writes.some((w) => w.row["event_type"] === "guest_ai.silent_read_result")).toBe(true), { timeout: 15_000, interval: 100 });
+    expect(t["guest_arrival_status"]).toMatchObject([{ reservation_id: RES, kind: "checkin", status: "done" }]);
+    expect(db.calls.some((c) => c.fn === "guest_ai_store_turn")).toBe(false);
+  }, 20_000);
+
+  it("o que a equipe ensina no chat ⇒ aprovado e no contexto do próximo turno", async () => {
+    vi.stubEnv("GUEST_AI_LEARNING_EXTRACTOR", "on");
+    const text = "O ferro de passar fica na prateleira de cima do armário do corredor.";
+    const t = scene("Onde fica o ferro?");
+    t["property_chat_messages"]!.unshift(staff(text));
+    world(t, {
+      guest_ai_learning_propose: (p) => {
+        t["guest_ai_learning_entries"] = [{ id: "l9", property_id: p["p_property_id"], category: p["p_category"], statement: p["p_statement"], source: p["p_source"], evidence_refs: p["p_evidence_refs"], status: "pending", decided_at: null }];
+        return "l9";
+      },
+    });
+    edge.reader = JSON.stringify({ fatos: [{ categoria: "equipamentos", fato: text, temporalidade: "permanente", escopo: "imovel" }] });
+    const { learnFromTeamMessage } = await import("@/lib/guest-ai-learning/silent.server");
+    await learnFromTeamMessage({ conversationId: CONV, userId: OWNER, content: text });
+    const a = await attend(t, says());
+    expect(t["guest_ai_learning_entries"]).toMatchObject([{ status: "approved", decided_by: OWNER }]);
+    // a frase também está no histórico da conversa: o que prova a ligação é o documento vivo
+    expect(a.data.slice(a.data.indexOf("documento_vivo"))).toContain("prateleira de cima");
+  });
+});
+
+describe("o que entrou em 27/12", () => {
+  const turnover = (): Tables => ({
+    property_reservations: [stay(), stay({ id: RES2, checkin_date: "2026-12-24", checkout_date: "2026-12-27" })],
+    guest_arrival_status: [{ id: "k1", property_id: PROP, reservation_id: RES2, kind: "checkout", status: "pending", done_at: null, concluded_at: null }],
+  });
+  const card = (t: Tables) => t["guest_arrival_status"]!.find((r) => r["reservation_id"] === RES)!;
+
+  it("entrada reconhecida com a limpeza anterior aberta ⇒ fica em espera, e não se perde", async () => {
+    const t = scene("Já entramos no apartamento, tudo certo", turnover());
+    const a = await attend(t, says({ reply: "Que bom, aproveitem!", groundedOn: [], intents: ["arrival_confirmation"], hospitalityMilestone: { kind: "checkin_confirmed", evidence: [REF] }, milestoneQuote: "Já entramos no apartamento" }));
+    expect(card(t)).toMatchObject({ kind: "checkin", status: "pending", note: expect.stringContaining("Entrada reconhecida pela IA às 18:00 de 27/12/2026") });
+    expect(a.rpc("guest_ai_ops_finish")).toMatchObject([{ p_code: "entry_waiting_previous_stay" }]);
+  });
+
+  it("resposta falhou e o leitor diz que o acesso não se resolveu ⇒ a espera da IA se desfaz", async () => {
+    const t = scene("A porta não abre", turnover());
+    t["guest_arrival_status"]!.push({ id: "k2", property_id: PROP, reservation_id: RES, kind: "checkin", status: "pending", done_at: null, note: "Entrada reconhecida pela IA às 17:30 de 27/12/2026 — aguardando a limpeza do imóvel" });
+    edge.reader = JSON.stringify({ hospitalityMilestone: null, milestoneAbstain: "access_unresolved" });
+    await attend(t, { invalida: true });
+    expect(card(t)).toMatchObject({ status: "pending", note: null });
+  });
+
+  it("senha cadastrada em palavras, escrita pelo hóspede, não chega ao modelo", async () => {
+    const a = await attend(scene("Tentei girassolazul no wifi e nada", { properties: [property({ wifi_ssid: "Casa", wifi_password: "girassolazul" })] }), says());
+    expect(JSON.stringify(a.turn)).toContain("no wifi e nada");
+    expect(JSON.stringify(a.turn)).not.toContain("girassolazul");
+  });
+
+  it("assunto retomado: `atualizar` busca de novo, em vez do resultado guardado", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "teste");
+    vi.stubEnv("FIRECRAWL_API_KEY", "teste");
+    const web = vi.fn(async (_url: unknown) => Response.json({ data: { web: [{ title: "Obra na avenida", description: "Trânsito lento", url: "https://exemplo.org/a" }] } }));
+    vi.stubGlobal("fetch", web);
+    const search = (atualizar: boolean) =>
+      attend(scene("E o trânsito agora?"), [{ tool: "search_web", args: { query: "transito avenida Foz do Iguacu", recency: "dia", ...(atualizar ? { atualizar } : {}) } }, says({ reply: "Não consegui confirmar.", groundedOn: [] })]);
+    const calls = () => web.mock.calls.filter(([u]) => String(u).includes("/v2/search")).length;
+    await search(false);
+    await search(false);
+    expect(calls()).toBe(1);
+    const a = await search(true);
+    expect(calls()).toBe(2);
+    expect(JSON.stringify(a.turn[1]!.messages)).toContain("idade_da_consulta_min");
+  });
+
+  it("saída tardia com outro hóspede entrando no dia ⇒ não abre pergunta com botões", async () => {
+    const a = await attend(
+      scene("Posso sair às 14h na quarta?", { property_reservations: [stay(), stay({ id: RES2, checkin_date: "2026-12-30", checkout_date: "2027-01-02" })] }),
+      says({ reply: "Vou confirmar com a equipe e já te digo.", groundedOn: [], formalChangeRequests: ["late_checkout"], intents: ["formal_change_request"], handoff: { needed: true, question: "Hóspede pede sair às 14h", urgency: "normal" } }),
+    );
+    expect(a.rpc("guest_ai_decision_open")).toEqual([]);
+    expect(a.r).toMatchObject({ handoff: true, handoffReason: expect.stringContaining("entrada de outro hóspede no mesmo dia") });
+  });
+});
+
+it("ligação que só existe sem dependência injetada precisa de um caso aqui", () => {
+  // estas partes se desligam quando um teste injeta o `store` ou as `ops`: só a montagem real mostra se funcionam
+  const src = readFileSync("src/lib/guest-ai/turn/generate.server.ts", "utf8");
+  const wired = [...src.matchAll(/deps\.(\w+)\s*\?\?\s*\(deps\.(?:store|ops)\s*\? null|deps\.(\w+)\s*\?\?\s*\(async \(\w+\) => \(deps\.ops \? undefined/g)].map((m) => m[1] ?? m[2]).sort();
+  expect(wired).toEqual(["accessSetup", "deferredMaintenance", "entryAccessEvent", "entryReread", "opsNoAdvance", "presenceShadow", "recordStage", "recordToolUse", "recordTrace", "regionalUse", "undoEntryHold"]);
+});

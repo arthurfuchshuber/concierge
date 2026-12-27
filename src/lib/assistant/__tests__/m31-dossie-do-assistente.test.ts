@@ -114,12 +114,16 @@ function fakeDb(t: Record<string, Row[]>, opts: { hidden?: string[]; fail?: stri
   const from = (table: string) => {
     let cols: string[] = [];
     const eq: Array<[string, unknown]> = [];
+    const inside: Array<[string, unknown[]]> = [];
+    const prefix: Array<[string, string]> = [];
     const result = () =>
       opts.fail?.includes(table)
         ? { data: null, error: { message: "x" } }
         : {
             data: (opts.hidden?.includes(table) ? [] : (t[table] ?? []))
               .filter((r) => eq.every(([k, v]) => r[k] === v))
+              .filter((r) => inside.every(([k, v]) => v.includes(r[k])))
+              .filter((r) => prefix.every(([k, v]) => String(r[k]).startsWith(v)))
               .map((r) => Object.fromEntries(cols.map((c) => project(r, c)))),
             error: null,
           };
@@ -130,6 +134,8 @@ function fakeDb(t: Record<string, Row[]>, opts: { hidden?: string[]; fail?: stri
       return q;
     };
     q["eq"] = (k: string, v: unknown) => (eq.push([k, v]), q);
+    q["like"] = (k: string, v: string) => (prefix.push([k, v.replace("%", "")]), q);
+    q["in"] = (k: string, v: unknown[]) => (inside.push([k, v]), q);
     for (const op of ["order", "limit", "is", "abortSignal"]) q[op] = () => q;
     q["maybeSingle"] = async () => {
       const r = result();
@@ -257,14 +263,42 @@ describe("consultar_dossie", () => {
 
   it("nenhum segredo: nem coluna de senha, nem credencial cadastrada, nem senha em texto livre", async () => {
     const { out, selects, text } = await consult();
+    // M7.5.61: a conferência lê as colunas numa consulta só dela; nenhuma outra leitura as pede, e o valor não sai
+    const conference = selects.filter((x) => /\block_code\b/.test(x));
+    expect(conference).toHaveLength(1);
     for (const c of SENSITIVE_PROPERTY_COLUMNS)
-      expect(selects.join("\n")).not.toMatch(new RegExp(`\\b${c}\\b`));
+      expect(selects.filter((x) => x !== conference[0]).join("\n")).not.toMatch(
+        new RegExp(`\\b${c}\\b`),
+      );
+    expect(Object.keys(out.dossie)).toEqual(DOSSIER_SAFE_COLUMNS.split(", "));
     for (const v of [...PROTECTED_VALUES, "5599", "Praia2024", "Netflix55"])
       expect(text).not.toContain(v);
     expect(selects.join("\n")).not.toMatch(/raw_settings(,|$)/m);
     expect(out.secoes.perguntas_frequentes.itens[0].trecho_protegido).toBe(true);
     expect(text).toContain("Credencial cadastrada");
     expect(text).not.toContain("PRIVADO-P1");
+  });
+
+  it("M7.5.61: valor cadastrado escrito num campo comum sai mascarado; número de campo próprio fica", async () => {
+    const withText = (value: string) =>
+      tables({
+        property_playbook_entries: [entry("custom:portaria", "Porteiro", value, "I")],
+        properties: tables()["properties"]!.map((p) =>
+          p["id"] === P1 ? { ...p, lock_code: "4821", apartment_number: "4821" } : p,
+        ),
+      });
+    const porteiro = (out: { secoes: { campos_do_dossie: { itens: Row[] } } }) =>
+      out.secoes.campos_do_dossie.itens.find((i) => i["rotulo"] === "Porteiro")!;
+    const hit = await consult({ t: withText("Aperte 4821 e gire.") });
+    expect(porteiro(hit.out)).toMatchObject({ trecho_protegido: true });
+    expect(porteiro(hit.out)["valor"]).toMatch(/^Aperte \[.+\] e gire\.$/);
+    expect(hit.out.dossie.apartment_number).toBe("4821");
+    expect(
+      hit.out.secoes.cadastro.itens.find((i: Row) => i["rotulo"] === "apartment_number"),
+    ).toMatchObject({ valor: "4821" });
+    const plain = porteiro((await consult({ t: withText("Atende até 22:00.") })).out);
+    expect(plain["valor"]).toBe("Atende até 22:00.");
+    expect(plain).not.toHaveProperty("trecho_protegido");
   });
 
   it("campos do Dossiê: fonte que falhou nunca vira vazio", async () => {
