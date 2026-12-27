@@ -17,7 +17,7 @@ ALTER TABLE public.properties ADD COLUMN IF NOT EXISTS name text, ADD COLUMN IF 
   ADD COLUMN IF NOT EXISTS lock_instructions text, ADD COLUMN IF NOT EXISTS host_phone text, ADD COLUMN IF NOT EXISTS checkin_time text,
   ADD COLUMN IF NOT EXISTS checkin_time_max text, ADD COLUMN IF NOT EXISTS airbnb_cancellation_category text,
   ADD COLUMN IF NOT EXISTS airbnb_instant_booking boolean, ADD COLUMN IF NOT EXISTS vehicles_max integer, ADD COLUMN IF NOT EXISTS checkin_note text, ADD COLUMN IF NOT EXISTS owner_contact_id uuid;
-CREATE TABLE IF NOT EXISTS public.property_faqs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), property_id uuid, question text, answer text);
+CREATE TABLE IF NOT EXISTS public.property_faqs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), property_id uuid, question text, answer text, position integer, tags text[]);
 CREATE TABLE IF NOT EXISTS public.property_checkout_items (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), property_id uuid, label text, position integer);
 CREATE TABLE IF NOT EXISTS public.property_emergency_contacts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), property_id uuid, label text, number text, position integer);
 CREATE TABLE IF NOT EXISTS public.property_playbook_entries (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), property_id uuid, field_key text, value text, note text,
@@ -51,7 +51,9 @@ export function applyPropertyPolicies() {
 }
 
 export const lit = (v: unknown): string =>
-  v === null || v === undefined ? "NULL" : `'${String(v).replace(/'/g, "''")}'`;
+  v === null || v === undefined
+    ? "NULL"
+    : `'${(typeof v === "object" ? JSON.stringify(v) : String(v)).replace(/'/g, "''")}'`;
 /** Cliente mínimo do PostgREST sobre `as()`: sem `.select()`, um UPDATE/DELETE não conta o que mudou, como o de verdade. */
 export function dbClient(actor: Actor) {
   const exec = (sql: string) => {
@@ -70,12 +72,14 @@ export function dbClient(actor: Actor) {
     let returning = false;
     let conflict = "";
     const w: string[] = [];
+    const sort: string[] = [];
+    let page = "";
     const run = () => {
       const t = `public.${table}`;
       const where = w.length ? ` WHERE ${w.join(" AND ")}` : "";
       if (op === "select")
         return exec(
-          `SELECT coalesce(jsonb_agg(to_jsonb(t)),'[]')::text FROM (SELECT * FROM ${t}${where}) t`,
+          `SELECT coalesce(jsonb_agg(to_jsonb(t)),'[]')::text FROM (SELECT * FROM ${t}${where}${sort.length ? ` ORDER BY ${sort.join(",")}` : ""}${page}) t`,
         );
       let dml = "";
       if (op === "update")
@@ -103,7 +107,8 @@ export function dbClient(actor: Actor) {
         b
       ),
       like: (c: string, v: string) => (w.push(`${c} LIKE ${lit(v)}`), b),
-      order: () => b,
+      order: (c: string) => (sort.push(c), b),
+      range: (a: number, z: number) => ((page = ` LIMIT ${z - a + 1} OFFSET ${a}`), b),
       maybeSingle: async () => {
         const r = run();
         return { data: r.data?.[0] ?? null, error: r.error };

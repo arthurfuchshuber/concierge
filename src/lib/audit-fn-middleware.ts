@@ -13,6 +13,7 @@
  * erro. Auditoria nunca derruba a operação — falhas de log são engolidas.
  */
 import { createMiddleware, createServerOnlyFn } from "@tanstack/react-start";
+import type { ActivityBefore } from "@/lib/activity-log.server";
 
 /** Funções que não podem ser auditadas (evita recursão infinita de logs). */
 const SKIP = new Set(["ingestTrail", "recordClientEvent", "listSystemEvents", "getSystemEventTimeline", "getAuditAnalytics", "listAuditTenants"]);
@@ -64,12 +65,16 @@ export const auditServerCalls = createMiddleware({ type: "function" }).server(
     try {
       const result = await next();
       if (!read) {
+        const captured = await activityAfter(name, before, result);
         await record(name, method, startedAt, null, payload, serverFnMeta?.filename);
-        await scheduleActivity(name, payload, result, before);
+        await scheduleActivity(name, payload, result, captured);
       }
       return result;
     } catch (error) {
+      const captured = await activityAfter(name, before, null);
       await record(name, method, startedAt, error, payload, serverFnMeta?.filename);
+      // M7.5.75: a edição do cadastro pode ter salvado uma parte antes de falhar.
+      if (captured?.edit) await scheduleActivity(name, payload, null, captured, true);
       throw error;
     }
   },
@@ -86,7 +91,7 @@ const inActivityCatalog = createServerOnlyFn(async function inActivityCatalog(na
   }
 });
 
-const activityBefore = createServerOnlyFn(async function activityBefore(name: string, payload: unknown): Promise<Record<string, unknown> | null> {
+const activityBefore = createServerOnlyFn(async function activityBefore(name: string, payload: unknown): Promise<ActivityBefore | null> {
   if (!(await inActivityCatalog(name))) return null;
   try {
     const { captureScreenBefore } = await import("@/lib/activity-log.server");
@@ -97,12 +102,24 @@ const activityBefore = createServerOnlyFn(async function activityBefore(name: st
   }
 });
 
+/** M7.5.75: o "depois" da edição do cadastro sai dentro do pedido, com prazo; só a gravação vai para o segundo plano. */
+const activityAfter = createServerOnlyFn(async function activityAfter(name: string, before: ActivityBefore | null, result: unknown): Promise<ActivityBefore | null> {
+  if (!before?.edit) return before;
+  try {
+    const { captureScreenAfter } = await import("@/lib/activity-log.server");
+    return await captureScreenAfter(name, before, (result as { result?: unknown } | null)?.result ?? null);
+  } catch {
+    /* silent — without the after-state the activity row is written without the field names */
+    return before;
+  }
+});
+
 /**
  * REGISTRO DE ATIVIDADE DA EQUIPE (Fase 51): depois que a rotina DEU CERTO, agenda a linha de
  * `account_user_activities` em segundo plano (`runInBackground`), fora do caminho da resposta. Best-effort:
  * nenhuma falha aqui chega à tela.
  */
-const scheduleActivity = createServerOnlyFn(async function scheduleActivity(name: string, payload: unknown, result: unknown, before: Record<string, unknown> | null): Promise<void> {
+const scheduleActivity = createServerOnlyFn(async function scheduleActivity(name: string, payload: unknown, result: unknown, before: ActivityBefore | null, failed = false): Promise<void> {
   try {
     if (!(await inActivityCatalog(name))) return;
     const { getRequestHeader, getRequestIP } = await import("@tanstack/react-start/server");
@@ -122,7 +139,7 @@ const scheduleActivity = createServerOnlyFn(async function scheduleActivity(name
     const { runInBackground } = await import("@/lib/background.server");
     const actorId = actor.id;
     await runInBackground(() =>
-      recordScreenActivity(name, payload, handlerResult, before, { userId: actorId, email: actor.email, origin, ip, userAgent }),
+      recordScreenActivity(name, payload, handlerResult, before, { userId: actorId, email: actor.email, origin, ip, userAgent }, failed),
     );
   } catch (e) {
     /* silent — activity log must not break the main server action */
