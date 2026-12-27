@@ -56,6 +56,7 @@ const P2 = U(102);
 const OUTRA = U(103); // imóvel de outra conta
 const FAQ = U(301);
 const FAQ_OUTRA = U(302);
+const FAQ_ORIGEM = U(303);
 const LINK = U(501);
 const TITULAR = U(1);
 const OUTRO_TITULAR = U(9);
@@ -115,8 +116,8 @@ DELETE FROM public.property_faqs; DELETE FROM public.property_checkout_items; DE
 DELETE FROM public.property_emergency_contacts; DELETE FROM public.property_providers;
 UPDATE public.properties SET lock_code='antigo', checkout_time='11:00', host_phone='tel', checkin_note='nota antiga';
 UPDATE public.properties SET checkin_note='nota da origem' WHERE id='${P2}';
-INSERT INTO public.property_faqs (id, property_id, question, answer) VALUES ('${FAQ}','${P1}','Tem garagem?','antiga'),('${FAQ_OUTRA}','${OUTRA}','Tem garagem?','da outra conta');
-INSERT INTO public.property_checkout_items (property_id, label, position) VALUES ('${P1}','Apague as luzes',0);
+INSERT INTO public.property_faqs (id, property_id, question, answer) VALUES ('${FAQ}','${P1}','Tem garagem?','antiga'),('${FAQ_OUTRA}','${OUTRA}','Tem garagem?','da outra conta'),('${FAQ_ORIGEM}','${P2}','Tem garagem?','da origem');
+INSERT INTO public.property_checkout_items (property_id, label, position) VALUES ('${P1}','Apague as luzes',0),('${P2}','Da origem',0);
 INSERT INTO public.property_emergency_contacts (property_id, label, number, position) VALUES ('${P1}','Bombeiros','193',0);
 INSERT INTO public.property_playbook_entries (property_id, field_key, value, custom_label, custom_audience, section_num) VALUES ('${P1}','custom:linha','valor antigo','Linha','I',4);
 INSERT INTO public.property_providers (id, property_id, account_owner_id) VALUES ('${LINK}','${P1}','${TITULAR}');
@@ -152,6 +153,11 @@ const salvar = async (rowId: string, value: string, audience?: "G" | "P" | "I") 
   (await pb()).runSavePlaybookRow({ propertyId: P1, rowId, value, audience }, ctxNow);
 const excluir = async (rowId: string) =>
   (await pb()).runDeletePlaybookRow({ propertyId: P1, rowId }, ctxNow);
+const replicar = async (rowId: string) =>
+  (await pb()).runBulkUpdatePlaybookEntries(
+    { sourcePropertyId: P2, targetPropertyIds: [P1], action: "content", source: { kind: "row", rowId } } as never,
+    ctxNow as never,
+  );
 const ACOES: Acao[] = [
   {
     nome: "campo do imóvel",
@@ -177,7 +183,7 @@ const ACOES: Acao[] = [
   {
     nome: "lista de saída",
     run: () => salvar("f:checklist_de_saida", "Feche tudo"),
-    prova: `SELECT string_agg(label,',') FROM public.property_checkout_items`,
+    prova: `SELECT string_agg(label,',') FROM public.property_checkout_items WHERE property_id='${P1}'`,
     depois: "Feche tudo",
   },
   {
@@ -274,6 +280,18 @@ const ACOES: Acao[] = [
     depois: "nota da origem",
   },
   {
+    nome: "replicar lista de saída",
+    run: () => replicar("f:checklist_de_saida"),
+    prova: `SELECT string_agg(label,',') FROM public.property_checkout_items WHERE property_id='${P1}'`,
+    depois: "Da origem",
+  },
+  {
+    nome: "replicar pergunta",
+    run: () => replicar(`faq:${FAQ_ORIGEM}`),
+    prova: `SELECT answer FROM public.property_faqs WHERE id='${FAQ}'`,
+    depois: "da origem",
+  },
+  {
     nome: "credenciais rápidas",
     run: async () =>
       (await import("@/lib/property-credentials.functions")).savePropertyAccess({
@@ -311,11 +329,32 @@ describe.each(NAO_PODE)("%s não grava, recebe o aviso e nada muda", (q) => {
     entrar(q);
     const antes = foto();
     await expect(a.run()).rejects.toThrow(
-      a.nome === "replicar" ? /não tem (permissão|acesso)/i : RECUSA,
+      a.nome.startsWith("replicar") ? /não tem (permissão|acesso)/i : RECUSA,
     );
     expect(foto()).toBe(antes);
     expect(h.audit).not.toHaveBeenCalled();
     expect(h.envio).not.toHaveBeenCalled();
+  });
+});
+
+describe("quem edita vê as listas que edita, para não salvar por cima do que não viu", () => {
+  const ler = async () => {
+    const { source } = await (await pb()).runGetPlaybook({ propertyId: P1 }, ctxNow as never);
+    return [source.faqs.length, source.checkout.length, source.emergency.length];
+  };
+  beforeAll(() => {
+    psql(`CREATE TABLE IF NOT EXISTS public.property_manual_items (id uuid PRIMARY KEY, property_id uuid, title text, position integer);
+      CREATE TABLE IF NOT EXISTS public.property_listing_raw_data (property_id uuid, listing_meta jsonb, normalized jsonb, raw_settings jsonb, channex_channel_id text, channex_rate_plan_id text, sync_paused_at text);
+      GRANT SELECT ON public.property_manual_items, public.property_listing_raw_data, public.service_providers TO authenticated, service_role;`);
+  });
+  it.each(PODE)("%s lê", async (q) => {
+    entrar(q);
+    expect(await ler()).toEqual([1, 1, 1]);
+  });
+  // Nada muda para quem só consulta.
+  it.each(["operador sem a permissão", "leitor", "prestador"] as Quem[])("%s segue como antes", async (q) => {
+    entrar(q);
+    expect(await ler()).toEqual([0, 0, 0]);
   });
 });
 

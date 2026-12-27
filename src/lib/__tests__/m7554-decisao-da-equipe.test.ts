@@ -673,7 +673,7 @@ describe("a conversa segue com a IA", () => {
 });
 
 describe("o texto do retorno e o roteiro", () => {
-  const input = { conversationId: "c1", triggerMessageId: null, guestName: "Ana", guestMessage: "Can I check in earlier?", propertyName: "Studio", forbiddenValues: ["4471"], ask: "Dá para liberar antes?", subject: "entry_time" as const, officialTime: "15:00" };
+  const input = { conversationId: "c1", triggerMessageId: null, guestName: "Ana", guestMessage: "Can I check in earlier?", propertyName: "Studio", voice: { surface: "airbnb" as const, country: "Brasil" }, forbiddenValues: ["4471"], ask: "Dá para liberar antes?", subject: "entry_time" as const, officialTime: "15:00" };
   const llm = (text: string) => ({ llm: async () => ({ ok: true as const, text, finishReason: "stop" as const, telemetry: {} as never }) });
   it("usa o modelo; senha, link ou horário que não é o oficial caem no texto padrão", async () => {
     expect(await generateWaitingReply(input, llm("Still no confirmation, check-in stays at 15:00."))).toMatchObject({ source: "model" });
