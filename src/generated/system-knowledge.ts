@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T11:16:23.294Z";
+export const GENERATED_AT = "2026-12-27T11:37:33.609Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3435,6 +3435,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "bf4397a2b338aa38422482862226d9de"
   },
   {
+    "doc_key": "rule:evaluateEtaOnStay",
+    "kind": "rule",
+    "title": "Regra — evaluateEtaOnStay",
+    "content": "A previsão contra a ESTADIA (reserva, datas, prazo, card, limites do imóvel). Parte única do turno e da releitura\nfeita quando a reserva é ligada depois da fala (M7.5.84): quem chama já conferiu a fala.",
+    "source_path": "src/lib/guest-ai/ops/policy.ts",
+    "audience": [],
+    "content_hash": "6df22bbd0141173e65f40b029260db9e"
+  },
+  {
     "doc_key": "rule:evaluatePausedDecision",
     "kind": "rule",
     "title": "Regra — evaluatePausedDecision",
@@ -3685,6 +3694,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/contract-fill.server.ts",
     "audience": [],
     "content_hash": "b53e260469b18dce69d27a8b94392cea"
+  },
+  {
+    "doc_key": "rule:fillEmptyEta",
+    "kind": "rule",
+    "title": "Regra — fillEmptyEta",
+    "content": "Previsão dita ANTES de a reserva ser ligada à conversa (M7.5.84): só preenche card sem horário e ainda aberto. A\ncondição vai na própria escrita, então o horário do guia, da equipe ou de um turno mais novo sempre vence.",
+    "source_path": "src/lib/guest-ai-ops-apply.server.ts",
+    "audience": [],
+    "content_hash": "b6e8690ba95c80ccb0bd49edf6db4be5"
   },
   {
     "doc_key": "rule:FILTER_PANEL_CLASS",
@@ -14206,6 +14224,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/validation/unit-registry.ts",
     "audience": [],
     "content_hash": "0c53d2d183409d8af4af07760d438c0b"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-eta-after-link.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em guest-eta-after-link.server.ts",
+    "content": "PREVISÃO DITA ANTES DO VÍNCULO (M7.5.84). Só servidor.\n\nO hóspede diz a que horas chega (ou sai), a IA entende, e a política recusa com `no_reservation` porque a reserva ainda\nnão está ligada à conversa. Quando o vínculo é gravado, esta rotina volta à leitura JÁ GUARDADA em\n`guest_ai_ops_actions` e a avalia contra a reserva, pela mesma política. Não chama modelo e não escreve ao hóspede.\n\n - Vale a ÚLTIMA leitura de cada ação, com qualquer desfecho: só segue se ela terminou em `no_reservation`.\n - Mensagem do hóspede que a IA ainda não leu pode corrigir o horário: não grava. Conferido de novo antes da escrita.\n - Só preenche card sem horário (`fillEmptyEta`).\n - A recusa fica como história (a chave de lá é mensagem + ação); o resultado vai para `ai_system_events`.\nNunca lança.",
+    "source_path": "src/lib/guest-eta-after-link.server.ts",
+    "audience": [],
+    "content_hash": "c42fd6dd788524a335dd382fdc9acae4"
   },
   {
     "doc_key": "rule:src/lib/guest-input-sanitizer.ts:0",

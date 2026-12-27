@@ -1039,3 +1039,12 @@ Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
 - A resposta depois do toque da equipe, o retorno quando ela demora e a instrução escrita pela equipe usam `turn/channel-voice.ts`: idioma do país do imóvel no Airbnb e no guia, idioma do hóspede no WhatsApp, e a mesma `formatForChannel` do turno. A frase de idioma é uma só, lida também por `CHANNEL_RULES`. Antes, as três respondiam no idioma do hóspede em qualquer canal.
 - `short_by_default` (persona `.2026-12-27.1`): o tamanho é o que a pessoa precisa agora, sem número de frases (UX-6). Os 60 e 45 palavras das falas curtas ficam: acompanham o teto de saída do modelo.
 - PENDÊNCIA CONHECIDA: o texto de contingência dessas falas (IA fora do ar) sai só em português. Resolver antes do primeiro imóvel fora do Brasil ou de abrir o WhatsApp.
+
+## Horário dito antes de a reserva ser ligada à conversa (M7.5.84, 27/12/2026)
+Teste: `__tests__/m7584-previsao-antes-do-vinculo.test.ts`.
+- `linkConversationByCode` grava o vínculo com condição (`reservation_id` vazio); só quem gravou chama `fillEtaAfterLink` (`src/lib/guest-eta-after-link.server.ts`), em segundo plano. Falha ali nunca desfaz o vínculo.
+- Não chama modelo: usa a leitura guardada em `guest_ai_ops_actions`. Vale a ÚLTIMA de cada ação, com qualquer desfecho; só segue se terminou em `no_reservation`.
+- `evaluateEtaOnStay` (`ops/policy.ts`) é a parte da previsão que olha a estadia, única para o turno e para esta releitura. Regra nova de previsão entra ali.
+- Só preenche card sem horário, com a condição na própria escrita (`fillEmptyEta`). Mensagem do hóspede ainda não lida pela IA impede, conferido também logo antes de gravar.
+- A recusa fica como história; o resultado sai em `ai_system_events`, `guest_ai.eta_after_link`.
+- LIMITE: não cobre fala que a IA nunca leu, nem o vínculo que chega com mensagem nova do hóspede ou no meio do turno que leu o horário.

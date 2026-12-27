@@ -400,24 +400,40 @@ function arrivesBeforeCheckinDay(input: OpsPolicyInput, messageId: string | null
   return start === null || etaMin < start;
 }
 
+/** Dados da previsão já conferida na fala do hóspede. */
+export type StayEta = Pick<GuestEta, "card" | "date" | "time">;
+
+/** Madrugada (item 1): chegada 00:00 a 05:00 é da noite da data de entrada, mesmo que a leitura use a data civil seguinte. */
+function proposedEta(input: OpsPolicyInput, eta: StayEta): { date: string; time: string; madrugada: boolean } {
+  const checkinDate = input.reservation?.checkinDate;
+  const madrugada = eta.card === "checkin" && isMadrugada(eta.time);
+  const date = madrugada && checkinDate && eta.date === addDaysIso(checkinDate, 1) ? checkinDate : eta.date;
+  return { date, time: eta.time, madrugada };
+}
+
 function evaluateEta(input: OpsPolicyInput, eta: GuestEta): OpsEvaluation {
   const action: OpsAction = eta.card === "checkin" ? "eta_checkin" : "eta_checkout";
-  const card = input.cards ? input.cards[eta.card] : null;
-  const r = input.reservation;
-  // Madrugada (item 1): chegada 00:00–05:00 é da noite da data de entrada, mesmo que o modelo tenha usado a
-  // data civil seguinte. O card proposto é sempre o da data de entrada.
-  const madrugada = eta.card === "checkin" && isMadrugada(eta.time);
-  const cardDate =
-    madrugada && r?.checkinDate && eta.date === addDaysIso(r.checkinDate, 1)
-      ? r.checkinDate
-      : eta.date;
-  const proposed = { date: cardDate, time: eta.time, madrugada };
   const ev = checkEvidence(input, eta.evidence, eta.quote, eta.card === "checkin" ? null : "eta_checkout");
-  const fail = (code: OpsRefusalCode) => evaluation(action, code, ev.messageId, card, proposed);
+  const fail = (code: OpsRefusalCode) =>
+    evaluation(action, code, ev.messageId, input.cards ? input.cards[eta.card] : null, proposedEta(input, eta));
   if (ev.code) return fail(ev.code);
   if (!timeAppearsInQuote(eta.quote, eta.time) && !input.confirmed?.includes(eta.card === "checkin" ? "eta_checkin" : "eta_checkout"))
     return fail("time_not_in_quote");
-  if (madrugada && arrivesBeforeCheckinDay(input, ev.messageId, eta.time)) return fail("eta_madrugada_before_checkin");
+  return evaluateEtaOnStay(input, eta, ev.messageId);
+}
+
+/**
+ * A previsão contra a ESTADIA (reserva, datas, prazo, card, limites do imóvel). Parte única do turno e da releitura
+ * feita quando a reserva é ligada depois da fala (M7.5.84): quem chama já conferiu a fala.
+ */
+export function evaluateEtaOnStay(input: OpsPolicyInput, eta: StayEta, messageId: string | null): OpsEvaluation {
+  const action: OpsAction = eta.card === "checkin" ? "eta_checkin" : "eta_checkout";
+  const card = input.cards ? input.cards[eta.card] : null;
+  const r = input.reservation;
+  const proposed = proposedEta(input, eta);
+  const { date: cardDate, madrugada } = proposed;
+  const fail = (code: OpsRefusalCode) => evaluation(action, code, messageId, card, proposed);
+  if (madrugada && arrivesBeforeCheckinDay(input, messageId, eta.time)) return fail("eta_madrugada_before_checkin");
   const res = reservationBlock(input);
   if (res) return fail(res);
   if (!input.cards || !input.property) return fail("state_unavailable");
@@ -439,7 +455,7 @@ function evaluateEta(input: OpsPolicyInput, eta: GuestEta): OpsEvaluation {
   if (!inBounds) return fail("eta_out_of_bounds");
   const team = teamOrNegotiationBlock(input);
   if (team) return fail(team);
-  return evaluation(action, null, ev.messageId, card, proposed);
+  return evaluation(action, null, messageId, card, proposed);
 }
 
 /**
