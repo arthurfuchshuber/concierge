@@ -268,22 +268,17 @@ export async function dispatchGuideResume(
   env: Record<string, string | undefined> = process.env,
 ): Promise<boolean> {
   if ((env["GUEST_AI_TURN_DISPATCH"] ?? "on").trim().toLowerCase() !== "off") {
-    try {
-      const { dispatchStamp } = await import("@/lib/turn-queue-metric.server");
-      const p_turn = {
-        ...dispatchStamp(),
-        surface: "guide_chat",
-        conversationId: r.conversationId,
-        messageId: r.messageId,
-        ...(r.awaitingTeam ? { awaitingTeam: true } : {}),
-        ...(r.credentialResumeOf ? { credentialResumeOf: r.credentialResumeOf } : {}),
-      };
-      const { data, error } = await db.rpc("dispatch_guest_ai_turn", { p_turn });
-      if (!error && data !== null && data !== undefined) return true;
-      console.error("[retomada-guia] disparo falhou", error?.message ?? "sem id");
-    } catch (e) {
-      console.error("[retomada-guia] disparo falhou", e instanceof Error ? e.name : "erro");
-    }
+    const { dispatchStamp } = await import("@/lib/turn-queue-metric.server");
+    const { requestTurnDispatch } = await import("@/lib/turn-dispatch.server");
+    const turn = {
+      ...dispatchStamp(),
+      surface: "guide_chat",
+      conversationId: r.conversationId,
+      messageId: r.messageId,
+      ...(r.awaitingTeam ? { awaitingTeam: true } : {}),
+      ...(r.credentialResumeOf ? { credentialResumeOf: r.credentialResumeOf } : {}),
+    };
+    if (await requestTurnDispatch(db, turn, "[retomada-guia] disparo falhou", env)) return true;
   }
   // na fila da equipe o chamado já está aberto, com o motivo certo
   if (!r.awaitingTeam) await notifyResumeHandoff(db, r);

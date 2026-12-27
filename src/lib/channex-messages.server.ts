@@ -891,14 +891,9 @@ export async function handleChannexMessage(payload: unknown, opts: { arrivedAtIs
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function dispatchAirbnbAiTurn(admin: any, p: AirbnbAiTurn, env: Record<string, string | undefined> = process.env): Promise<"dispatched" | "inline"> {
   if ((env["GUEST_AI_TURN_DISPATCH"] ?? "on").trim().toLowerCase() !== "off" && p.guestMessageId) {
-    try {
-      const { dispatchStamp } = await import("@/lib/turn-queue-metric.server");
-      const { data, error } = await admin.rpc("dispatch_guest_ai_turn", { p_turn: { ...airbnbTurnPayload(p), ...dispatchStamp() } });
-      if (!error && data !== null && data !== undefined) return "dispatched";
-      console.error("[channex-messages] disparo do turno falhou; rodando aqui", error?.message ?? "sem id");
-    } catch (e) {
-      console.error("[channex-messages] disparo do turno falhou; rodando aqui", e);
-    }
+    const { dispatchStamp } = await import("@/lib/turn-queue-metric.server");
+    const { requestTurnDispatch } = await import("@/lib/turn-dispatch.server");
+    if (await requestTurnDispatch(admin, { ...airbnbTurnPayload(p), ...dispatchStamp() }, "[channex-messages] disparo do turno falhou", env)) return "dispatched";
   }
   await runAirbnbAiTurn(admin, p);
   return "inline";
