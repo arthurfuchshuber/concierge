@@ -47,6 +47,7 @@ import {
 } from "@/lib/guest-ai/orchestrator/contracts";
 import { DECISION_PARSER_VERSION, parseDecisionText, type DecisionParseErrorCode } from "@/lib/guest-ai/orchestrator/decision";
 import { resolveCaseOwnership, type CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
+import { isProblemHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import { onlyMilestoneRecordBlocked, validateDecision } from "@/lib/guest-ai/validation/output-validator";
 import { currentGuestEvidence } from "@/lib/guest-ai/ops/policy";
 import { dropFormalIntentWithoutReservation, reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
@@ -279,6 +280,8 @@ export interface ChainDecisionSummary {
   caseRelation: ModelCaseRelation;
   credentialIntent: "none" | "would_deliver";
   milestone: string | null;
+  /** Transfere só por causa de um problema relatado: sem emergência, pedido formal, pergunta com botões, dano em foto nem caso já aberto (M7.5.89). */
+  problemHandoff?: true;
 }
 
 export interface ChainSecurityChecks {
@@ -1230,6 +1233,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       caseRelation: decision.caseRelation,
       credentialIntent: decision.credentialIntent,
       milestone: sig0.hospitalityMilestone ? sig0.hospitalityMilestone.kind : null,
+      ...(isProblemHandoff(decision) ? { problemHandoff: true as const } : {}),
     };
     completed.push("parse");
 

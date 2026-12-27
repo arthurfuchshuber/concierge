@@ -75,7 +75,8 @@ import { commitmentKindsOf } from "@/lib/guest-ai/orchestrator/contracts";
 import { accessUnnamed, hasCredentialMarker } from "@/lib/guest-ai/credential-delivery";
 import type { GuestContext } from "@/lib/guest-ai/types";
 import { recordEntryAccessEvent, type EntryAccessEventInput, type EntryAccessNotice } from "@/lib/guest-ai/entry-access-events.server";
-import { isTeamTopicHold, RELAY_ALREADY_SAID_NOTE, TEAM_RELAY_SAID_CODE, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
+import type { NeedsPerson } from "@/lib/guest-ai-incidents/contracts";
+import { isTeamTopicHold, PROBLEM_STILL_OPEN_NOTE, RELAY_ALREADY_SAID_NOTE, TEAM_RELAY_SAID_CODE, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
@@ -214,6 +215,8 @@ export interface TurnGenerateDeps {
    * (até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).
    */
   longTurn?: boolean;
+  /** M7.5.89: o que o leitor de ocorrências já concluiu sobre esta mensagem; `null` = nada ainda. Nunca se espera por ele. */
+  problemReading?: () => NeedsPerson | null;
   /** Teste: intervalo de leitura quando outra execução já gera a mesma mensagem (padrão `EXISTS_POLL_MS`). */
   existsPollMs?: number;
   /** M7.5.36 2A: registro de cada consulta externa do turno (padrão: `recordToolUse`, fora do módulo da IA). */
@@ -1521,6 +1524,7 @@ export async function generateGuestAiTurn(
       const reason = retryReason(outcome);
       if (!reason || generator.telemetry().status === "blocked" || remainingMs() <= retryMinMs) break;
       if (!seen.includes(reason)) seen.push(reason);
+      if (outcome.audit.decision?.problemHandoff && !seen.includes(PROBLEM_STILL_OPEN_NOTE) && deps.problemReading?.() === "not_yet") seen.push(PROBLEM_STILL_OPEN_NOTE);
       const note = correctiveRetryNote(seen, i === MAX_CORRECTIVE_RETRIES - 1);
       spentInTurnUsd += generator.telemetry().costUsd;
       // C.2 · AJ-04: só a 1ª nova tentativa de bloqueio corrigível troca para o Astra (as seguintes ficam nele)
