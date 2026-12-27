@@ -987,6 +987,14 @@ Teste: `src/lib/__tests__/m7569-tempo-na-fila.test.ts`.
 - A chegada é a primeira linha de `/api/public/ia/turno`. Não ponha leitura nem espera antes dela.
 - Só mede. A decisão de separar a fila depende do número, não deste código.
 
+## Raias de atendimento (M7.5.69, solução, 27/12/2026, DESLIGADA)
+Testes: `src/lib/__tests__/m7569-raias.test.ts`, `supabase/tests/db/m7569-raias.db.test.ts`.
+- `requestTurnDispatch` (`src/lib/turn-dispatch.server.ts`) é o único disparo de turno, do Airbnb e das retomadas. Com `GUEST_AI_TURN_LANES=on` usa `enqueue_guest_ai_turn`; sem a chave, sem o SQL ou com erro, `dispatch_guest_ai_turn`.
+- O SQL é a proposta `supabase/propostas/004_raias_de_atendimento.sql`, NÃO aplicada. A chave e o SQL são do titular, depois da semana de medição.
+- Limite: 3 raias + 1 vaga no pg_net. Uma conversa nunca em dois turnos; a mensagem mais nova só assume a vez da que não começou; retomada nunca é trocada.
+- A transação da raia dura até 205 s: enquanto espera, ela só lê. Gravar ali trava as outras.
+- Espera na fila até 180 s e desistência da resposta do pg_net em 300 s ficam abaixo dos 330 s da M7.5.68. Mude os três juntos.
+
 ## Princípios comuns às duas IAs (M7.5.55, 26/12/2026)
 
 - O núcleo de seis princípios vive só em `src/lib/ai-principles.ts` e é lido pelas duas IAs; nunca copiar.
