@@ -17,6 +17,7 @@ import { generateGuestLlm } from "@/lib/guest-ai/llm/gateway.server";
 import type { LlmMessage } from "@/lib/guest-ai/llm/contracts";
 import type { AiCostContext } from "@/lib/ai-cost/ledger";
 import { GUEST_AI_RESERVE_MODEL } from "@/lib/guest-ai/orchestrator/contracts";
+import { languageLine, shapeForVoice, type ChannelVoice } from "@/lib/guest-ai/turn/channel-voice";
 import { LEARNING_CATEGORIES, type LearningCategory } from "@/lib/guest-ai/learning/learning";
 
 type Llm = (
@@ -50,6 +51,8 @@ export interface InstructInput {
   /** Conversa em que a equipe escreveu a instrução (origem do custo). */
   conversationId: string;
   propertyName: string;
+  /** Canal da conversa e país do imóvel: decidem o idioma e a forma (UX-4). */
+  voice: ChannelVoice;
   guestName: string | null;
   history: readonly HistoryLine[];
   /** Pergunta que a IA fez à equipe ao encaminhar (quando houver). */
@@ -71,7 +74,7 @@ export function buildInstructPrompt(i: InstructInput): LlmMessage[] {
   const system = [
     `Você é o concierge do imóvel "${i.propertyName}". A equipe deu uma instrução para você levar ao hóspede.`,
     "1) Leia a conversa. Se, depois da última mensagem do hóspede, a equipe já respondeu o ponto que a instrução trata, não envie nada (needs_reply=false). Envie só o que ainda está em aberto, sem repetir nem contradizer a equipe.",
-    "2) Se for preciso responder, redija UMA mensagem com as suas palavras, a partir da instrução da equipe, no idioma da conversa, curta, acolhedora e objetiva, sem Markdown, sem links, sem dizer que consultou a equipe e sem prometer o que a instrução não diz.",
+    `2) Se for preciso responder, redija UMA mensagem com as suas palavras, a partir da instrução da equipe, curta, acolhedora e objetiva, sem Markdown, sem links, sem dizer que consultou a equipe e sem prometer o que a instrução não diz. ${languageLine(i.voice)}`,
     i.teach
       ? `3) Resuma a instrução como um fato DURADOURO do imóvel (vale para próximos hóspedes), em terceira pessoa, sem nomes, datas, horários de uma estadia nem dados desta reserva; escolha a categoria entre: ${LEARNING_CATEGORIES.join(", ")}. Se não houver fato duradouro, use learning=null.`
       : "3) learning = null.",
@@ -105,9 +108,10 @@ export async function composeInstructedReply(i: InstructInput, deps: { llm?: Llm
     });
     if (!r.ok || !r.json || typeof r.json !== "object") return null;
     const j = r.json as { needs_reply?: unknown; reply?: unknown; learning?: unknown };
-    const reply = typeof j.reply === "string" ? j.reply.replace(/\*\*|__|`/g, "").trim() : "";
-    const needsReply = j.needs_reply === true && reply.length > 0 && reply.length <= 1200 && !/https?:\/\//i.test(reply);
-    if (needsReply && forbidden.some((v) => reply.includes(v.trim()))) return null;
+    const raw = typeof j.reply === "string" ? j.reply : "";
+    const reply = shapeForVoice(raw, i.voice);
+    const needsReply = j.needs_reply === true && reply.length > 0 && reply.length <= 1200 && !/https?:\/\//i.test(raw);
+    if (needsReply && forbidden.some((v) => reply.includes(v.trim()) || raw.includes(v.trim()))) return null;
     let learning: InstructResult["learning"] = null;
     const l = j.learning as { statement?: unknown; category?: unknown } | null;
     if (i.teach && l && typeof l.statement === "string" && (LEARNING_CATEGORIES as readonly string[]).includes(String(l.category))) {
