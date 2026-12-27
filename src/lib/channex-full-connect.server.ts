@@ -219,7 +219,6 @@ export async function listingAvailabilityRule(
 export async function seedUnitCalendar(propertyId: string, userId: string | null = null) {
   const d = await db();
   const { readOrThrow } = await import("@/lib/db-read-retry.server");
-  const { isImportedWindowTail } = await import("@/lib/ical-window");
   const r = await readOrThrow<any>(
     () =>
       d
@@ -237,14 +236,14 @@ export async function seedUnitCalendar(propertyId: string, userId: string | null
     () =>
       d
         .from("property_reservations")
-        .select("checkin_date, checkout_date, status, source, raw_summary, created_at")
+        .select("checkin_date, checkout_date, status, source")
         .eq("property_id", propertyId)
         .in("status", ["confirmed", "blocked"])
         .gte("checkout_date", isoDay(new Date())),
     "bloqueios e reservas do imóvel",
   );
   for (const k of known ?? []) {
-    if ((k.status === "blocked" && k.source !== "manual") || isImportedWindowTail(k)) continue;
+    if (k.status === "blocked" && k.source !== "manual") continue;
     for (let x = new Date(`${k.checkin_date}T00:00:00Z`); isoDay(x) < k.checkout_date; x = new Date(x.getTime() + 86_400_000)) closed.add(isoDay(x));
   }
   const { applyCalendarChanges, flushAriOutbox } = await import("@/lib/channex-ari.server");
