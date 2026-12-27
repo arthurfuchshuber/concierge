@@ -844,6 +844,7 @@ Testes: `src/lib/__tests__/m7572-entrada-em-espera.test.ts`; mutantes em `tools/
 - Toda escrita é condicional ao card pendente e à nota lida. Na liberação valem de novo reserva, imóvel, datas e card; se não valem, a espera da IA sai sem check-in.
 - A espera do anfitrião é intocável: a IA não a troca, não a desfaz e não lê a entrada enquanto ela existe.
 - Com a espera da IA, a conversa segue sendo lida. Só `reader_abstain_access_unresolved` a desfaz; prazo, erro e falta de sinal nunca.
+- A cada 5 minutos, a rotina do auto-checkout tenta liberar as esperas da IA (`sweepAiEntryHolds`): a trava também cai quando a data de saída anterior passa sem limpeza concluída.
 - Limite conhecido: hóspede que desiste sem cancelar a reserva pode ser baixado ao fim da limpeza.
 
 ## M8 · versão da IA em cada turno (26/12/2026)

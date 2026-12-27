@@ -8,6 +8,8 @@ export const HOST_CHECKIN_STANDBY_NOTE = "Check-in confirmado pelo anfitrião �
 
 const AI_HEAD = "Entrada reconhecida pela IA às ";
 const AI_TAIL = " — aguardando a limpeza do imóvel";
+/** Filtro de consulta das notas da IA (o formato exato é conferido na liberação). */
+export const AI_STANDBY_LIKE = `${AI_HEAD}%`;
 const AI_WHEN = /^(\d{2}):(\d{2}) de (\d{2})\/(\d{2})\/(\d{4})$/;
 /** Lê a nota que o próprio código escreveu: começo e fim exatos, com a hora no meio. */
 const aiWhen = (note: string) =>

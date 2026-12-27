@@ -5,7 +5,7 @@
  * `releaseStandbyCheckins` conclui sozinho pela mesma rotina do painel (`runAdvanceArrival`). Nunca lança.
  */
 import { propertyTimeZone, todayInTZ } from "@/lib/property-timezone";
-import { HOST_CHECKIN_STANDBY_NOTE, aiStandbyNote, recognizedAtOf, standbyOf } from "./standby-note";
+import { AI_STANDBY_LIKE, HOST_CHECKIN_STANDBY_NOTE, aiStandbyNote, recognizedAtOf, standbyOf } from "./standby-note";
 
 export { HOST_CHECKIN_STANDBY_NOTE };
 
@@ -122,7 +122,7 @@ export async function undoAiEntryHold(propertyId: string, reservationId: string,
 }
 
 /** Conclui os check-ins em espera do imóvel (ou só o de uma reserva), conferindo os fatos no momento da baixa. */
-export async function releaseStandbyCheckins(propertyId: string, only?: { reservationId: string }): Promise<number> {
+export async function releaseStandbyCheckins(propertyId: string, only?: { reservationId: string; origin?: "ai" }): Promise<number> {
   try {
     const admin = await adminDb();
     let q = admin
@@ -136,7 +136,7 @@ export async function releaseStandbyCheckins(propertyId: string, only?: { reserv
     if (only) q = q.eq("reservation_id", only.reservationId);
     const { data } = await q;
     const rows = ((data ?? []) as Array<{ reservation_id: string | null; status: string | null; done_at: string | null; note: string | null }>)
-      .filter((r) => r.reservation_id && r.status === "pending" && !r.done_at && standbyOf(r.note));
+      .filter((r) => r.reservation_id && r.status === "pending" && !r.done_at && standbyOf(r.note) && (!only?.origin || standbyOf(r.note) === only.origin));
     if (!rows.length) return 0;
     const [{ runAdvanceArrival }, { normalizeReservationStatus }, timezone] = await Promise.all([
       import("@/lib/dashboard.functions"),
@@ -177,6 +177,31 @@ export async function releaseStandbyCheckins(propertyId: string, only?: { reserv
     return n;
   } catch (e) {
     console.error("[checkin-standby] falha ao liberar", message(e));
+    return 0;
+  }
+}
+
+/**
+ * Varredura das esperas da IA (cron de 5 min do auto-checkout): a trava do painel também cai quando a data de saída
+ * anterior passa sem ninguém concluir a limpeza, e isso não dispara nenhuma liberação. A do anfitrião fica de fora.
+ */
+export async function sweepAiEntryHolds(): Promise<number> {
+  try {
+    const admin = await adminDb();
+    const { data, error } = await admin
+      .from("guest_arrival_status")
+      .select("property_id, reservation_id")
+      .eq("kind", "checkin")
+      .eq("status", "pending")
+      .is("done_at", null)
+      .like("note", AI_STANDBY_LIKE);
+    if (error) throw new Error(error.message);
+    let n = 0;
+    for (const r of data ?? [])
+      if (r.reservation_id) n += await releaseStandbyCheckins(r.property_id, { reservationId: r.reservation_id, origin: "ai" });
+    return n;
+  } catch (e) {
+    console.error("[checkin-standby] falha na varredura", message(e));
     return 0;
   }
 }
