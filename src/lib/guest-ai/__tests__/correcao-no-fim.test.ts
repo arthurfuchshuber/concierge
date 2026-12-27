@@ -8,6 +8,7 @@ import type { TurnClaimInput, TurnResultInput, TurnStore } from "@/lib/guest-ai/
 import type { ProviderRequest } from "@/lib/ai-core/providers/types";
 import { buildSystemPrompt, retrySuffix, type PromptOptions } from "@/lib/guest-ai/system-prompt";
 import { shownClockKeeper } from "@/lib/guest-ai/turn/shown-clock";
+import { prefixState } from "@/lib/guest-ai/context-fit";
 import { buildOccupancy, type CalendarRow } from "@/lib/guest-ai/calendar-occupancy";
 import { CONV, ctx, history, turn, v6 } from "./helpers/b23-chain";
 import { fakeProvider, okJson } from "./helpers/turn-provider";
@@ -121,6 +122,18 @@ describe("mesmas palavras, mesma ordem", () => {
   });
 });
 
+describe("medida do começo da nova tentativa", () => {
+  const p = (user: string, system = "s") => ({ system, user });
+  it("diz onde apareceu a primeira diferença, sem nenhum texto", () => {
+    const a = "dados\n\n<dossies total=\"1\">\n[1]\n</dossies>\n\n<historico x=\"h1\">\n[2]\n</historico>\n\nfim";
+    expect(prefixState(p(a), p(`${a}\n\ncorreção`))).toBe("igual");
+    expect(prefixState(p(a), p(a, "outro"))).toBe("instrucoes");
+    expect(prefixState(p(a), p(a.replace("[1]", "[9]")))).toBe("dossies");
+    expect(prefixState(p(a), p(a.replace("[2]", "[9]")))).toBe("historico");
+    expect(prefixState(p(a), p(a.replace("fim", "fom")))).toBe("entre_blocos");
+  });
+});
+
 describe("turno de ponta a ponta", () => {
   it("a nova tentativa só acrescenta a correção no fim", async () => {
     const r = await run([loose(), good()]);
@@ -128,6 +141,7 @@ describe("turno de ponta a ponta", () => {
     expect(r.calls[0]!.user + r.calls[0]!.system).not.toContain(HEAD);
     expect(added(r.calls)).toBe(retrySuffix({ retryNote: r.trace.retry_reason! }));
     expect(r.stored).toMatchObject({ state: "available" });
+    expect(r.trace.blocked_detail).toMatch(/, prefixo:igual$/);
   });
 
   it("a terceira também parte da primeira, e a resposta corrigida passa por todas as travas de novo", async () => {
@@ -142,6 +156,7 @@ describe("turno de ponta a ponta", () => {
     expect(off.calls[0]).toEqual(on.calls[0]);
     expect(off.calls[1]!.system).toContain(HEAD);
     expect(off.calls[1]!.user).toBe(off.calls[0]!.user);
+    expect(off.trace.blocked_detail).toMatch(/, prefixo:instrucoes$/);
   });
 
   it("noite ocupada: a declaração vai junto no fim e continua exigida", async () => {
@@ -170,6 +185,7 @@ describe("turno de ponta a ponta", () => {
     added(same.calls);
     const next = await run([loose(), good()], { clocks: [at("23:59"), at("00:00", "2026-11-04")] });
     expect(next.calls[1]!.user).toContain("2026-11-04");
+    expect(next.trace.blocked_detail).toMatch(/, prefixo:dados_validados$/);
     expect(next.calls[1]!.user.startsWith(next.calls[0]!.user)).toBe(false);
   });
 

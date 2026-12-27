@@ -134,3 +134,80 @@ export function composeWithinBudget<D extends { candidates?: readonly unknown[] 
 export function contextFitCode(f: ContextFit): string {
   return `contexto_enxuto:carregadas=${f.loaded};enviadas=${f.sent};retiradas=${f.omitted};sem=${f.dropped.join("+") || "nada"};caracteres=${f.fullChars}`;
 }
+
+/** Rótulo curto de cada parte no rastro. Parte sem rótulo aparece como `outros`. */
+const PART_LABEL: Readonly<Record<string, string>> = {
+  system: "sis",
+  context: "ctx",
+  dossiers: "dos",
+  living_document: "vivo",
+  city_events: "eve",
+  guest_profile: "perfil",
+  linked_stay: "emend",
+  history: "hist",
+  sent_after: "apos",
+  correction: "corr",
+};
+
+/** Campos do item da ficha que dizem procedência ou identidade, e se repetem de item a item. */
+const REPEATED_KEYS: ReadonlySet<string> = new Set(["id", "tipo", "fonte", "temporal"]);
+
+export interface DossierSize {
+  dossiers: number;
+  items: number;
+  /** Caracteres de tudo o que informa: rótulos, valores, notas, datas, "também em", conflitos, resolvidos, desconhecidos. */
+  text: number;
+  /** Caracteres dos valores que se repetem (`REPEATED_KEYS`). O resto do bloco é nome de campo e pontuação. */
+  repeated: number;
+}
+
+/** Mede as fichas como vão ao modelo, já saneadas. Só conta caracteres. */
+export function measureDossiers(items: ReadonlyArray<Record<string, unknown>>): DossierSize {
+  const size: DossierSize = { dossiers: items.length, items: 0, text: 0, repeated: 0 };
+  const walk = (v: unknown, repeated: boolean): void => {
+    if (v === null || v === undefined) return;
+    if (Array.isArray(v)) return v.forEach((x) => walk(x, repeated));
+    if (typeof v === "object") return Object.entries(v).forEach(([k, x]) => walk(x, REPEATED_KEYS.has(k)));
+    size[repeated ? "repeated" : "text"] += String(v).length;
+  };
+  for (const it of items) {
+    for (const list of [it["entradas"], it["manuais"]]) size.items += Array.isArray(list) ? list.length : 0;
+    walk(it, false);
+  }
+  return size;
+}
+
+/** Só medição (custo da entrada): caracteres de cada parte do que foi ao modelo. Só números, nenhum texto. */
+export function contextSizeCode(sections: ReadonlyArray<{ name: string; chars: number }>, dossier: DossierSize | null = null): string {
+  const sizes = new Map<string, number>();
+  for (const s of sections) {
+    const label = PART_LABEL[s.name] ?? "outros";
+    sizes.set(label, (sizes.get(label) ?? 0) + s.chars);
+  }
+  if (dossier) {
+    sizes.set("dosn", dossier.dossiers);
+    sizes.set("dositens", dossier.items);
+    sizes.set("dostxt", dossier.text);
+    sizes.set("dosrep", dossier.repeated);
+  }
+  return `tamanho:${[...sizes].map(([k, v]) => `${k}=${v}`).join(";")}`;
+}
+
+interface SentPrompt {
+  system: string;
+  user: string;
+}
+
+/**
+ * Só medição: o começo da nova tentativa ficou idêntico ao da primeira? `igual`, `instrucoes` ou o bloco de dados onde
+ * apareceu a primeira diferença. Separa o que é nosso do que é do provedor quando a leitura não é reaproveitada.
+ */
+export function prefixState(first: SentPrompt, next: SentPrompt): string {
+  if (first.system !== next.system) return "instrucoes";
+  if (next.user.startsWith(first.user)) return "igual";
+  let i = 0;
+  while (i < first.user.length && first.user[i] === next.user[i]) i += 1;
+  // os blocos são nossos: `<` e `>` de qualquer dado vão codificados
+  const open = [...first.user.slice(0, i).matchAll(/<(\/?)([a-z_]+)[^>]*>/g)].at(-1);
+  return open && !open[1] ? open[2]! : "entre_blocos";
+}
