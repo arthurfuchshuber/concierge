@@ -101,12 +101,41 @@ export function roundUpToSlot(time: string): string {
   return `${hh}:${mm}`;
 }
 
+const etaPatch = (time: string) => ({ arrival_time_override: roundUpToSlot(time), arrival_time_source: GUEST_AI_ARRIVAL_SOURCE });
+
+/**
+ * Previsão dita ANTES de a reserva ser ligada à conversa (M7.5.84): só preenche card sem horário e ainda aberto. A
+ * condição vai na própria escrita, então o horário do guia, da equipe ou de um turno mais novo sempre vence.
+ */
+export async function fillEmptyEta(
+  db: Pick<Db, "from">,
+  req: { kind: "checkin" | "checkout"; propertyId: string; reservationId: string; time: string },
+): Promise<"filled" | "already_filled" | "failed"> {
+  const patch = etaPatch(req.time);
+  const upd = await db
+    .from("guest_arrival_status")
+    .update(patch)
+    .eq("reservation_id", req.reservationId)
+    .eq("kind", req.kind)
+    .is("arrival_time_override", null)
+    .is("done_at", null)
+    .select("id");
+  if (upd.error) return "failed";
+  if (Array.isArray(upd.data) && upd.data.length > 0) return "filled";
+  // Nada atualizado: o card não existe, ou existe com horário. A chave única (reserva + tipo) separa os dois casos.
+  const ins = await db
+    .from("guest_arrival_status")
+    .insert({ property_id: req.propertyId, reservation_id: req.reservationId, kind: req.kind, ...patch });
+  if (!ins.error) return "filled";
+  return (ins.error as { code?: string }).code === "23505" ? "already_filled" : "failed";
+}
+
 async function applyEta(
   db: Db,
   req: Extract<OpsApplyRequest, { action: "eta_checkin" | "eta_checkout" }>,
 ): Promise<OpsApplyResult> {
   const kind = req.action === "eta_checkin" ? "checkin" : "checkout";
-  const patch = { arrival_time_override: roundUpToSlot(req.time), arrival_time_source: GUEST_AI_ARRIVAL_SOURCE };
+  const patch = etaPatch(req.time);
   // a informação mais recente do hóspede vale, mesmo sobre previsão da equipe (diretriz 07/11/2026)
   const upd = await db
     .from("guest_arrival_status")

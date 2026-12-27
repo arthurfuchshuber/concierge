@@ -35,15 +35,32 @@ export async function linkConversationByCode(
   admin: SupabaseClient,
   p: { conversationId: string; propertyId: string; code: string | null | undefined },
 ): Promise<string | null> {
-  const { data: conv } = await admin
-    .from("property_chat_conversations")
-    .select("reservation_id")
-    .eq("id", p.conversationId)
-    .maybeSingle();
-  const current = (conv as { reservation_id?: string | null } | null)?.reservation_id ?? null;
+  const linkedTo = async () => {
+    const { data } = await admin
+      .from("property_chat_conversations")
+      .select("reservation_id")
+      .eq("id", p.conversationId)
+      .maybeSingle();
+    return (data as { reservation_id?: string | null } | null)?.reservation_id ?? null;
+  };
+  const current = await linkedTo();
   if (current) return current;
   const rid = await findReservationIdByCode(admin, p.propertyId, p.code);
   if (!rid) return null;
-  await admin.from("property_chat_conversations").update({ reservation_id: rid }).eq("id", p.conversationId);
+  // Dois avisos ao mesmo tempo: só um grava, e só quem gravou segue adiante.
+  const { data: won, error } = await admin
+    .from("property_chat_conversations")
+    .update({ reservation_id: rid })
+    .eq("id", p.conversationId)
+    .is("reservation_id", null)
+    .select("id");
+  if (error || !won?.length) return await linkedTo();
+  // O horário que o hóspede disse antes da reserva não se perde (M7.5.84). Falha aqui nunca desfaz o vínculo.
+  try {
+    const { fillEtaAfterLink } = await import("@/lib/guest-eta-after-link.server");
+    await fillEtaAfterLink(admin, p.conversationId);
+  } catch {
+    console.warn("[previsao-apos-vinculo] falhou");
+  }
   return rid;
 }
