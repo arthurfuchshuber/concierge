@@ -174,6 +174,8 @@ const tables = {
       kind: "checkout",
       status: "done",
       done_at: "2026-12-03T10:00:00Z",
+      concluded_at: "2026-12-03T10:00:00Z",
+      cleaning_type: "normal",
       assigned_provider_id: "prov1",
     },
   ],
@@ -237,7 +239,7 @@ describe("panorama_geral_operacao", () => {
     expect(out.imoveisAtivos).toBe(3);
     expect(out.checkins).toBe(1); // r1 (r4 é de imóvel alheio, r5 é bloqueio)
     expect(out.checkouts).toBe(2); // r2 e r3
-    expect(out.limpezas).toEqual({ aguardando: 0, emAndamento: 1, concluidas: 1 });
+    expect(out.limpezas).toEqual({ aguardando: 0, emAndamento: 1, concluidas: 1, naoRealizadas: 0 });
     expect(out.ocupacaoGlobalPct).toBe(33.33); // 1 noite ocupada (p1) de 3 imóveis
     expect(out.pendenciasAbertas).toEqual({ total: 4, manutencao: 3, altaPrioridade: 2 });
     expect(out.topManutencao!.map((t) => [t.imovel, t.abertas])).toEqual([
@@ -349,10 +351,10 @@ describe("consultar_complexo_endereco e comparativo", () => {
     const g = out.complexos[0];
     expect(g.totalUnidades).toBe(2); // x9 não é visível
     expect(g.unidades.map((u: any) => u.nome).sort()).toEqual(["Studio 101", "Studio 102"]);
-    expect(g.areasComunsDeclaradas.find((a: any) => a.item === "Piscina").declaradoEmUnidades).toBe(
+    expect(g.areasDeclaradas.find((a: any) => a.item === "Piscina").declaradoEmUnidades).toBe(
       2,
     );
-    expect(g.areasComunsDeclaradas.some((a: any) => a.item.includes("Portão A"))).toBe(true);
+    expect(g.areasDeclaradas.some((a: any) => a.item.includes("Portão A"))).toBe(true);
   });
   it("filtra por capacidade e comodidade e informa ocupação e edifício compartilhado", async () => {
     const out = (await tool("consultar_portfolico_comparativo").execute({
