@@ -22,6 +22,24 @@ export const DONO_ESPERADO = "postgres";
 
 const VOLATILIDADE = { volatile: "v", stable: "s", immutable: "i" };
 
+/** Assinatura como o catálogo devolve: sem os valores padrão dos parâmetros. */
+export function assinatura(args) {
+  return args.replace(/\s+/g, " ").trim().replace(/\s+default\s+[^,]+/gi, "").trim();
+}
+
+const PAPEIS = { public: "PUBLIC", anon: "anon", authenticated: "authenticated" };
+
+/** Papéis públicos que o arquivo impede de executar a função: citados num REVOKE e sem GRANT no mesmo arquivo. */
+export function papeisSemExecucao(sql, nome) {
+  const citados = (verbo, liga) => {
+    const re = new RegExp(`\\b${verbo}\\s+(?:all|execute)\\s+on\\s+function\\s+public\\.${nome}\\s*\\([^)]*\\)\\s+${liga}\\s+([\\w\\s,]+)`, "gi");
+    return new Set([...sql.matchAll(re)].flatMap((m) => m[1].toLowerCase().split(/[\s,]+/)));
+  };
+  const revoga = citados("revoke", "from");
+  const concede = citados("grant", "to");
+  return Object.keys(PAPEIS).filter((r) => revoga.has(r) && !concede.has(r)).map((r) => PAPEIS[r]);
+}
+
 /** Funções public.* criadas no arquivo (inclui as embutidas em EXECUTE $registro$...$registro$). */
 export function funcoesDoArquivo(sql) {
   const out = [];
@@ -34,14 +52,15 @@ export function funcoesDoArquivo(sql) {
     const sp = /set\s+search_path\s*(?:=|to)\s*([^\n]+?)(?:\s+(?:as|language|security)\b|\s*$)/i.exec(cabecalho);
     out.push({
       nome,
-      args: args.replace(/\s+/g, " ").trim(),
-      retorno: ret ? ret[1].trim().toLowerCase() : null,
+      args: assinatura(args),
+      // "returns table (...)" aparece no catálogo como "record".
+      retorno: /returns\s+table\s*\(/i.test(cabecalho) ? "record" : ret ? ret[1].trim().toLowerCase() : null,
       securityDefiner: /security\s+definer/i.test(cabecalho),
       volatilidade: VOLATILIDADE[(vol ? vol[1] : "volatile").toLowerCase()],
       searchPath: sp ? sp[1].replace(/['"]/g, "").trim() : null,
       md5: md5(corpo),
       md5SemComentarios: md5(semComentariosDeLinha(corpo)),
-      revogaExecute: new RegExp(`revoke\\s+(?:all|execute)\\s+on\\s+function\\s+public\\.${nome}\\b`, "i").test(sql),
+      semExecucao: papeisSemExecucao(sql, nome),
     });
   }
   return out;
@@ -63,7 +82,7 @@ export function posCondicoes(sql) {
     const pc = { kind: "function", name: f.nome, owner: DONO_ESPERADO, args: f.args, bodyMd5In: [f.md5], returnType: f.retorno, securityDefiner: f.securityDefiner, volatility: f.volatilidade };
     if (f.md5SemComentarios !== f.md5) pc.bodyMd5FormatOnly = [f.md5SemComentarios];
     if (f.searchPath) pc.searchPath = f.searchPath;
-    if (f.revogaExecute) pc.executeDeniedTo = ["PUBLIC", "anon", "authenticated"];
+    if (f.semExecucao.length > 0) pc.executeDeniedTo = f.semExecucao;
     pcs.push(pc);
   }
   for (const t of gatilhosDoArquivo(sql)) pcs.push({ kind: "trigger", table: `public.${t.tabela}`, name: t.nome, function: t.funcao, enabled: "O" });
