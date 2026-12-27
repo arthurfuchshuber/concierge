@@ -27,6 +27,7 @@ const h = vi.hoisted(() => ({
   dispatched: [] as Array<Record<string, unknown>>,
   dispatchFails: false,
   rpcFails: false,
+  failInsert: false,
   triggerReadFails: false,
   allowed: true,
   gate: null as null | (() => Promise<void>),
@@ -61,6 +62,13 @@ function makeDb() {
       like: () => q,
       order: () => ((desc = true), q),
       update: (p: Row) => ((patch = p), q),
+      insert: async (r: Row) => {
+        if (h.failInsert) return { error: { code: "08006" } };
+        const rows = (h.tables[table] ??= []);
+        if (rows.some((x) => x["id"] === r["id"])) return { error: { code: "23505" } };
+        rows.push({ created_at: new Date().toISOString(), ...r });
+        return { error: null };
+      },
       eq: (c: string, v: unknown) => add((r) => r[c] === v),
       neq: (c: string, v: unknown) => add((r) => r[c] !== v),
       is: (c: string, v: unknown) => add((r) => (r[c] ?? null) === v),
@@ -157,6 +165,7 @@ function seed(messages: Row[], c: Row = {}, gens: Row[] = [], aiOn = true) {
     guest_ai_turns: gens,
     properties: [{ id: "p1", name: "Casa X", owner_id: "o1" }],
     property_listing_raw_data: [{ property_id: "p1", airbnb_ai_enabled: aiOn }],
+    ai_system_events: [],
   };
 }
 const ASKED = [msg("h1", "human", 0), msg("g1", "guest", 0.5)];
@@ -168,7 +177,7 @@ async function release() {
     userId: USER,
   } as never);
 }
-const sweep = () => runPostPauseSweep({ db: makeDb(), now: () => T0 + 12 * 60_000, env: {} });
+const sweep = (min = 12) => runPostPauseSweep({ db: makeDb(), now: () => T0 + min * 60_000, env: {} });
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
@@ -176,6 +185,7 @@ beforeEach(() => {
     dispatched: [],
     dispatchFails: false,
     rpcFails: false,
+    failInsert: false,
     triggerReadFails: false,
     allowed: true,
     gate: null,
@@ -446,6 +456,72 @@ describe("devolução e varredura não se repetem", () => {
     settle("generation_failed", "stage_timeout");
     await sweep();
     expect(h.dispatched).toHaveLength(2);
+  });
+
+  it("M7.5.94 a devolução disparou há pouco e o turno ainda está na fila: a varredura não dispara outro", async () => {
+    seed([msg("h1", "human", 0), msg("g1", "guest", 0.5)]);
+    vi.setSystemTime(T0 + 9 * 60_000);
+    await release();
+    await sweep();
+    expect(h.dispatched).toHaveLength(1);
+  });
+
+  it("M7.5.94 a varredura disparou há pouco: devolver não chama a IA de novo; turno já vencido, chama", async () => {
+    seed(ASKED);
+    vi.setSystemTime(T0 + 12 * 60_000);
+    await sweep();
+    expect(h.dispatched).toHaveLength(1);
+    const reservedAt = (min: number) => (h.tables["ai_system_events"]![0]!["created_at"] = at(min));
+    const again = async (min: number) => {
+      vi.setSystemTime(T0 + min * 60_000);
+      Object.assign(conv(), { status: "needs_human" });
+      await release();
+    };
+    reservedAt(12);
+    await again(14);
+    expect(h.dispatched).toHaveLength(1);
+    await again(18);
+    expect(h.dispatched).toHaveLength(2);
+    // segunda reserva em curso: a ordem da equipe só espera os mesmos 5 min e meio, não o recuo da varredura
+    h.tables["ai_system_events"]![1]!["created_at"] = at(18);
+    await again(24);
+    expect(h.dispatched).toHaveLength(3);
+    h.tables["ai_system_events"]![2]!["created_at"] = at(24);
+    await again(30);
+    expect(h.dispatched).toHaveLength(4);
+  });
+
+  it.each([
+    ["ainda gerando: espera", "generating", null, 1],
+    ["falhou: a vez fica livre antes do prazo", "generation_failed", "stage_timeout", 2],
+  ])("M7.5.94 devolvida no fim da espera, a geração %s", async (_n, state, outcome_code, turns) => {
+    seed(ASKED);
+    vi.setSystemTime(T0 + 9 * 60_000);
+    await release();
+    h.tables["guest_ai_turns"] = [gen("g1", { state, outcome_code, created_at: at(9.2) })];
+    await sweep(11);
+    expect(h.dispatched).toHaveLength(turns);
+    expect(h.tables["ai_system_events"]).toHaveLength(turns);
+  });
+
+  it("M7.5.94 não deu para ler a mensagem: a tentativa conta, e a próxima espera a vez", async () => {
+    seed(ASKED);
+    vi.setSystemTime(T0 + 11 * 60_000);
+    h.triggerReadFails = true;
+    await sweep(11);
+    expect(h.tables["ai_system_events"]).toHaveLength(1);
+    h.triggerReadFails = false;
+    await sweep(12);
+    expect(h.dispatched).toHaveLength(0);
+    await sweep(17);
+    expect(h.dispatched).toHaveLength(1);
+  });
+
+  it("M7.5.94 reserva que não grava não impede a ordem da equipe", async () => {
+    seed(ASKED);
+    h.failInsert = true;
+    await release();
+    expect(h.dispatched).toHaveLength(1);
   });
 
   it("R11 sem devolução, com a pausa vigente, a varredura segue calada", async () => {
