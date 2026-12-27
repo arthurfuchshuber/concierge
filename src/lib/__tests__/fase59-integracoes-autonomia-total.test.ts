@@ -322,17 +322,32 @@ describe("ClickSign: contratos", () => {
 describe("Airbnb: pedido de alteração", () => {
   const RES = "77777777-7777-4777-8777-777777777777";
   const LIVE = "88888888-8888-4888-8888-888888888888";
+  const decided = (status: string) => ({ data: { id: LIVE, attributes: { event: "alteration_request", payload: { status } } } });
   beforeEach(() => {
     vi.stubEnv("CHANNEX_API_KEY", "k");
     t("property_reservations").push({ id: RES, external_uid: "bk1", source: "channex", checkin_date: "2027-01-10", checkout_date: "2027-01-12", properties: { owner_id: OWNER } });
     t("channex_raw_records").push({ entity_type: "webhook:alteration_request", channex_property_id: "p1", payload: { payload: { bms: { booking_id: "bk1" } } } });
-    h.reply = (m) => (m === "GET" ? { status: 200, body: { data: [{ id: LIVE, attributes: { event: "alteration_request", payload: { bms: { booking_id: "bk1", arrival_date: "2027-01-11", departure_date: "2027-01-13", occ_adults: 2, occ_children: 0, occ_infants: 0 } } } }, { id: "x", attributes: { event: "alteration_request", payload: { bms: { booking_id: "outra" } } } }] } } : { status: 200, body: {} });
+    h.reply = (m) => (m === "GET" ? { status: 200, body: { data: [{ id: LIVE, attributes: { event: "alteration_request", payload: { bms: { booking_id: "bk1", arrival_date: "2027-01-11", departure_date: "2027-01-13", occ_adults: 2, occ_children: 0, occ_infants: 0 } } } }, { id: "x", attributes: { event: "alteration_request", payload: { bms: { booking_id: "outra" } } } }] } } : { status: 200, body: decided("DECLINED") });
   });
   it("mostra só o pedido desta reserva e responde pelo caminho oficial, com trilha", async () => {
     expect((await alteration.runListReservationAlterations({ reservationId: RES }, ctx)).requests).toEqual([{ requestId: LIVE, checkin: "2027-01-11", checkout: "2027-01-13", guests: 2 }]);
     await alteration.runResolveReservationAlteration({ reservationId: RES, requestId: LIVE, decision: "decline" }, ctx);
     expect(posts(`/live_feed/${LIVE}/resolve`)[0]!.body).toEqual({ resolution: { accept: "decline" } });
     expect(h.audit[0]).toMatchObject({ action: "reservation.alteration_decline", record_id: RES });
+  });
+  it("resposta sem a decisão: relê o pedido e só então confirma", async () => {
+    const list = h.reply;
+    h.reply = (m, url, body) => (m === "POST" ? { status: 200, body: {} } : url.endsWith(LIVE) ? { status: 200, body: decided("ACCEPTED") } : list(m, url, body));
+    expect(await alteration.runResolveReservationAlteration({ reservationId: RES, requestId: LIVE, decision: "accept" }, ctx)).toEqual({ ok: true, decision: "accept" });
+  });
+  it.each([
+    ["CANCELED", "já tinha sido respondido", "other"],
+    ["", "ainda não confirmou", "unknown"],
+  ])("decisão %s no Airbnb não vira sucesso", async (status, message, result) => {
+    const list = h.reply;
+    h.reply = (m, url, body) => (m === "POST" || url.endsWith(LIVE) ? { status: 200, body: decided(status) } : list(m, url, body));
+    await expect(alteration.runResolveReservationAlteration({ reservationId: RES, requestId: LIVE, decision: "accept" }, ctx)).rejects.toThrow(message);
+    expect(h.audit[0]).toMatchObject({ metadata: { result } });
   });
   it("outra conta e pedido de outra reserva são negados sem responder nada", async () => {
     await expect(alteration.runResolveReservationAlteration({ reservationId: RES, requestId: LIVE, decision: "accept" }, otherCtx)).rejects.toThrow("permissão");

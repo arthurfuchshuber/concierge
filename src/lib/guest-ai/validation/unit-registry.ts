@@ -104,8 +104,6 @@ export interface UnitRegistryDossier {
   tenantId: string;
   publicName: string | null;
   availability: { status: string; checkIn?: string | null; checkOut?: string | null };
-  /** Textos do cadastro do imóvel PRINCIPAL (endereço, condomínio) para apelidos do prédio. */
-  aliasTexts?: readonly string[];
 }
 
 export interface BuildUnitRegistryInput {
@@ -317,8 +315,6 @@ export function buildTurnUnitRegistry(input: BuildUnitRegistryInput): TurnUnitRe
       prop.listingFacts?.shortDescription ?? "",
       prop.listingFacts?.address ?? "",
     ];
-    for (const d of input.dossiers)
-      if (d.role === "primary" && d.aliasTexts) aliasTexts.push(...d.aliasTexts);
     for (const a of buildingAliases(aliasTexts)) addName(primary, a);
     // M7.5.28: o número do cadastro é identidade do PRÓPRIO imóvel ("apartamento 202"; "apto" e "unidade" caem na mesma forma).
     // Bloco, andar e garagem não entram; só um token curto com dígito. Nunca período nem oferta.

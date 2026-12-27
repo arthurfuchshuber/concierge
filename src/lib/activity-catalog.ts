@@ -8,12 +8,14 @@
  *
  * Regra D9: as frases dizem o FATO ("Atualizou o código da fechadura"), nunca o valor. Campos de acesso e
  * dados bancários não entram no `diff` (o sanitizador ainda troca qualquer chave sensível por `[RESTRITO]`).
+ * Edição do imóvel, do Dossiê e das credenciais (M7.5.75): o `diff` leva só os NOMES do que mudou, comparando o antes
+ * com o depois (`property-edit-scope.ts`); nenhum valor entra.
  *
  * Puro: o servidor faz as leituras declaradas em `lookup`/`before` e chama `describe`.
  */
 import { PLAYBOOK_FIELDS } from "./playbook-catalog";
 import type { ActivityArea, ActivityDiff, ActivityEventType } from "./activity-log";
-import { buildDiff, isSensitiveKey, RESTRICTED } from "./activity-log";
+import { buildDiff, isSensitiveKey } from "./activity-log";
 
 type Obj = Record<string, unknown>;
 
@@ -46,6 +48,8 @@ export type ActivityDescription = {
   diff?: ActivityDiff | null;
   /** Imóvel quando não vem do pedido nem do `lookup`. */
   propertyId?: string | null;
+  /** Edição do cadastro: a frase termina com os nomes dos campos alterados (quando ela já não diz qual foi). */
+  listFields?: boolean;
 };
 
 export type ActivityCatalogEntry = {
@@ -402,7 +406,6 @@ export const ACTIVITY_CATALOG: Readonly<Record<string, ActivityCatalogEntry>> = 
           summary: `Atualizou o dado de acesso “${info.label}”`,
           entityType: "playbook_field",
           entityId: str(payload["rowId"]),
-          diff: { [info.label]: { before: RESTRICTED, after: RESTRICTED } },
         };
       return {
         eventType: "update",
@@ -411,7 +414,6 @@ export const ACTIVITY_CATALOG: Readonly<Record<string, ActivityCatalogEntry>> = 
         summary: `Editou “${info.label}” no Dossiê`,
         entityType: "playbook_field",
         entityId: str(payload["rowId"]),
-        diff: { [info.label]: { after: payload["value"] ?? null } as never },
       };
     },
   },
@@ -426,7 +428,6 @@ export const ACTIVITY_CATALOG: Readonly<Record<string, ActivityCatalogEntry>> = 
         summary: info.secret ? `Atualizou o dado de acesso “${info.label}”` : `Editou “${info.label}” no Dossiê`,
         entityType: "playbook_field",
         entityId: str(payload["rowId"]),
-        diff: info.secret ? { [info.label]: { before: RESTRICTED, after: RESTRICTED } } : { [info.label]: { after: payload["parts"] ?? null } as never },
       };
     },
   },
@@ -470,27 +471,59 @@ export const ACTIVITY_CATALOG: Readonly<Record<string, ActivityCatalogEntry>> = 
   },
   savePropertyAccess: {
     propertyFrom: "propertyId",
+    describe: ({ payload }) => ({
+      eventType: "update",
+      area: "acessos",
+      action: "alterou_acessos",
+      summary: "Atualizou os dados de acesso do imóvel",
+      entityType: "property_access",
+      entityId: str(payload["propertyId"]),
+      listFields: true,
+    }),
+  },
+  savePlaybookNote: {
+    propertyFrom: "propertyId",
     describe: ({ payload }) => {
-      const names: Array<[string, string]> = [
-        ["method", "método de acesso"],
-        ["lockCode", "código da fechadura"],
-        ["lockInstructions", "instruções de entrada"],
-        ["wifiSsid", "nome do Wi-Fi"],
-        ["wifiPassword", "senha do Wi-Fi"],
-      ];
-      const changed = names.filter(([k]) => payload[k] !== undefined && payload[k] !== "").map(([, label]) => label);
-      const diff: ActivityDiff = {};
-      for (const label of changed) diff[label] = { before: RESTRICTED, after: RESTRICTED };
+      const info = playbookFieldInfo(String(payload["rowId"] ?? ""));
       return {
         eventType: "update",
-        area: "acessos",
-        action: "alterou_acessos",
-        summary: changed.length ? `Atualizou os dados de acesso do imóvel (${changed.join(", ")})` : "Atualizou os dados de acesso do imóvel",
-        entityType: "property_access",
-        entityId: str(payload["propertyId"]),
-        diff,
+        area: info.secret ? "acessos" : "dossie",
+        action: "editou_nota_dossie",
+        summary: `Editou a nota de “${info.label}” no Dossiê`,
+        entityType: "playbook_field",
+        entityId: str(payload["rowId"]),
       };
     },
+  },
+  bulkUpdatePlaybookEntries: {
+    describe: () => ({
+      eventType: "update",
+      area: "dossie",
+      action: "replicou_linha_dossie",
+      summary: "Replicou uma linha do Dossiê de outro imóvel",
+      entityType: "playbook_field",
+      listFields: true,
+    }),
+  },
+  pushListingSettingsFn: {
+    propertyFrom: "propertyId",
+    describe: ({ payload }) =>
+      payload["dryRun"] === true
+        ? null
+        : { eventType: "update", area: "dossie", action: "editou_campo_anuncio", summary: "Editou o anúncio pelo Dossiê", entityType: "listing", entityId: str(payload["propertyId"]), listFields: true },
+  },
+
+  // ── Cadastro do imóvel ───────────────────────────────────────────────────
+  upsertProperty: {
+    propertyFrom: "id",
+    describe: ({ payload }) => ({ eventType: "update", area: "imoveis", action: "editou_imovel", summary: "Editou o cadastro do imóvel", entityType: "property", entityId: str(payload["id"]), listFields: true }),
+  },
+  bulkUpdateProperties: {
+    describe: () => ({ eventType: "update", area: "imoveis", action: "editou_imoveis_em_massa", summary: "Editou o cadastro em uma edição em massa", entityType: "property", listFields: true }),
+  },
+  transferPropertyOwner: {
+    propertyFrom: "propertyId",
+    describe: ({ payload }) => ({ eventType: "update", area: "imoveis", action: "trocou_proprietario", summary: "Trocou o proprietário do imóvel", entityType: "property", entityId: str(payload["propertyId"]) }),
   },
 
   // ── Proprietários e prestadores ──────────────────────────────────────────

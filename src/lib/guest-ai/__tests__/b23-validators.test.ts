@@ -31,7 +31,6 @@ function sem(d: ModelDecision, over: Partial<SemanticInput> = {}) {
     context,
     ownership: resolveCaseOwnership(context.guest.openCases, d.caseRelation),
     dossiers: null,
-    priorMilestones: { status: "unknown" },
     guard: SECRET_SCRUBBER,
     ...over,
   });
@@ -46,7 +45,7 @@ describe("B2.3 · validador estrutural — campos incompatíveis e coerência v3
     const d = dec();
     expect(structural(d)).toEqual({ verdict: "pass", blocks: [] });
     // B2.5: o relatório inclui o resumo da leitura do texto (só tipos e idioma)
-    expect(sem(d)).toEqual({ verdict: "pass", blocks: [], unauthorizedKinds: [], milestoneIdempotency: "not_applicable", text: { detectedKinds: [], undeclaredKinds: [], language: "pt" } });
+    expect(sem(d)).toEqual({ verdict: "pass", blocks: [], unauthorizedKinds: [], text: { detectedKinds: [], undeclaredKinds: [], language: "pt" } });
   });
   it("pergunta ou urgência à equipe sem encaminhamento não bloqueia mais (14/11/2026, fluidez)", () => {
     expect(structural(dec({ handoff: { needed: false, question: "Pode verificar?", urgency: null } })).blocks).not.toContain("handoff_fields_without_need");
@@ -167,12 +166,6 @@ describe("B2.3 · semântico — alteração contratual, alternativas e contexto
     const arrival = dec({ intents: ["arrival_confirmation"], hospitalityMilestone: { kind: "checkin_confirmed", evidence: ["hist:guest:h1"] } });
     expect(sem(arrival, { context: inq }).blocks).toContain("milestone_without_stay");
     expect(sem(arrival).blocks).toEqual([]);
-  });
-  it("ritual: repetido quando o sistema sabe; novo verificado; desconhecido fica registrado como não verificado", () => {
-    const arrival = dec({ intents: ["arrival_confirmation"], hospitalityMilestone: { kind: "checkin_confirmed", evidence: ["hist:guest:h1"] } });
-    expect(sem(arrival, { priorMilestones: { status: "known", acknowledged: ["checkin_confirmed"] } }).blocks).toContain("milestone_repeated");
-    expect(sem(arrival, { priorMilestones: { status: "known", acknowledged: [] } }).milestoneIdempotency).toBe("verified_new");
-    expect(sem(arrival).milestoneIdempotency).toBe("unverified");
   });
   it("emergência nunca sem encaminhamento urgente", () => {
     const e = { intents: ["emergency"] };

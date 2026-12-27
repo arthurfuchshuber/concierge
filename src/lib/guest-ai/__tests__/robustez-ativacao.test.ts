@@ -33,7 +33,6 @@ const sem = (d: ModelDecision) => {
     context,
     ownership: resolveCaseOwnership(context.guest.openCases, d.caseRelation),
     dossiers: null,
-    priorMilestones: { status: "unknown" },
     guard: SECRET_SCRUBBER,
     officialTimes: { officialCheckin: "15:00", officialCheckout: "11:00" },
   });
@@ -103,7 +102,7 @@ describe("3 · item comum fora do cadastro não é negado sem fonte", () => {
     expect(p).not.toMatch(/conferirem um item da casa/);
   });
   it("persona: sem repetir o princípio do roteiro, versão nova", () => {
-    expect(PERSONA_VERSION).toBe("persona.2026-12-27.1");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-27.2");
     // M7.5.55: o princípio fica uma vez só, no roteiro
     expect(personaPrinciples().map((x) => x.id)).not.toContain("no_false_absence");
   });

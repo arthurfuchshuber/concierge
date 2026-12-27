@@ -809,7 +809,7 @@ Testes: `__tests__/f4-lacunas-declaradas.test.ts`.
 Testes: `__tests__/m7535-marco-em-rajada.test.ts`; mutantes em `tools/m7535-mutantes.mjs`.
 - Caso: "Acabei de chegar" e, em seguida, uma pergunta. O validador exigia que a prova do marco fosse a ÚLTIMA mensagem; a política dos cards aceitava a rajada inteira. A resposta foi recusada três vezes, o prazo acabou e a conversa foi transferida.
 - Critério ÚNICO: `currentGuestEvidence` (`ops/policy.ts`), usado pelo validador e pela política: só falas do hóspede, ao menos uma ainda sem resposta (`currentGuestBatch`). Fala já respondida, da equipe, id inexistente ou fato do contexto não provam. Trecho literal, reserva, fase e card seguem na política.
-- Marco mal comprovado (`milestone_inconsistent`, `milestone_without_current_guest_evidence`) como ÚNICO bloqueio ⇒ sai o marco e a resposta segue, sem nova tentativa. Vale igual para os três do validador semântico (`milestone_repeated`, `milestone_phase_incompatible`, `milestone_without_stay`): a resposta é REVALIDADA sem o marco. Com outro bloqueio junto, continua barrada. Nada é baixado e o leitor de reserva não roda.
+- Marco mal comprovado (`milestone_inconsistent`, `milestone_without_current_guest_evidence`) como ÚNICO bloqueio ⇒ sai o marco e a resposta segue, sem nova tentativa. Vale igual para os dois do validador semântico (`milestone_phase_incompatible`, `milestone_without_stay`): a resposta é REVALIDADA sem o marco. Com outro bloqueio junto, continua barrada. Nada é baixado e o leitor de reserva não roda.
 - O motivo fica em `checks.milestoneDropped`, no rastro da geração (`marco_retirado:<marco>:<bloqueios>`) e na auditoria do card (`evidence_not_current`/`evidence_not_guest`).
 
 ## Leitura em silêncio: entrada e saída com a equipe atendendo (M7.5.38, 25/12/2026, decisão do titular)
@@ -851,6 +851,8 @@ Testes: `src/lib/__tests__/m7572-entrada-em-espera.test.ts`; mutantes em `tools/
 - O rastro da geração (`blocked_detail`) começa por `versao:<código>, geracao:<build>` (`turn/version-mark.ts`). O código resume o texto real do roteiro (todos os canais e fases), o contrato (formato e ferramentas), o modelo e o estado das chaves que mudam comportamento. A geração do sistema fica fora do código: publicação sem mudança na IA mantém a versão.
 - O significado do código fica em `ai_system_events` (`guest_ai.version`), gravado por `src/lib/guest-ai-version.server.ts` uma vez por código e geração, sem leitura extra e em melhor esforço. Só estados de chave ("on", "off", "definida"...), nunca o valor.
 - Chave `GUEST_AI_*` nova precisa entrar em `BEHAVIOR_KEYS` ou `SCOPE_KEYS`; o teste `m8-versao-no-turno.test.ts` recusa chave sem classificação. Limite: texto montado fora do roteiro (blocos do `composer.ts` sem mudança de `COMPOSER_VERSION`) só aparece na troca de geração.
+- IA do painel (27/12/2026): a versão vai no próprio rastro da resposta (`meta.turn.version`, `src/lib/assistant/version-mark.server.ts`), já com o significado. Chave `ASSISTANT_*` nova precisa ser classificada em `m8-versao-do-painel.test.ts`. As ferramentas entram por nome, descrição e parâmetros, montadas sem pessoa nem imóvel: descrição que variasse por pessoa quebraria a comparação.
+- Resposta escrita que não saiu (27/12/2026): `recordReplyNotSent` (`src/lib/guest-turn-records.server.ts`) grava `guest_ai.reply_not_sent` em `ai_system_events`, um por turno, com motivo de lista fechada (`NotSentReason`) e versão, nunca o texto. Silêncio e encaminhamento sem resposta não entram. Toda saída nova entre a geração e a entrega, em qualquer canal, precisa do registro; a matriz `m71-ops02-paridade-canais.test.ts` fixa quais cenários registram. `unconfirmed` é o que se sabia na hora: cruzar com `delivery_status` da mensagem antes de contar como não entregue. O mesmo vale para o envio em dúvida abandonado porque a conversa mudou, que leva o motivo da barreira.
 
 ## Jeito de falar nunca cala a IA (M7.5.48, 26/12/2026)
 Testes: `__tests__/m7548-trava-de-conducao.test.ts`; mutantes em `tools/m7548-mutantes.mjs`.
@@ -896,7 +898,7 @@ Testes: `__tests__/m7543-montagem-real.test.ts` (hóspede) e `../assistant/__tes
 - O banco falso (`__tests__/helpers/montagem-real.ts`) devolve só as colunas pedidas e anota em `gaps` a função ou o filtro que não conhece. Recurso novo que muda a resposta ou a operação ganha um caso aqui.
 - Injetar `store` ou `ops` em `generate.server.ts` desliga onze partes de uma vez (espera da entrada, etapa, rastro, uso de ferramenta, situação regional, manutenção adiada, releitura da entrada, acesso, cadastro de código, presença, motivo de não avançar). Um teste confere essa lista: parte nova exige caso novo.
 - Cobertas, hóspede: complexo e mesmo local, situação do imóvel, cuidado da casa, ocorrências, aprendizado, situação regional, eventos da cidade, instrução de entrada e instrução retida, senha pelo marcador, baixa de entrada, pergunta com botões e aviso, ferramentas, combinado da equipe, leitura em silêncio, ensino pela equipe, entrada em espera da limpeza, conferência por valor cadastrado, reconsulta com `atualizar`, saída tardia com outro hóspede no dia. Ocorrências e turno morto: `m7574`. Painel: documentação, orçamento, custo, roteador e reserva, agenda, mesmo local, senha com auditoria, alcance por pessoa.
-- Sem uso em produção, de propósito: `loadHumanPause` e `loadConversationOwnership` (a trava é do banco), `batch: null` (a rajada é tratada antes), `hedge`, `hardLimitMs`, `approximate`, `resolvePropertyTimezone.explicit` e `ranking` (o padrão é o valor de produção). Preparados e sem fonte: `priorMilestones` (`milestone_repeated` nunca dispara; quem impede repetir a baixa é o card), `supersededBy`, `aliasTexts`, `perChannel`, `AttemptSettleInput.otherUnits`, `highRisk`. Ligar qualquer um deles é mudança de comportamento, com desenho próprio.
+- Sem uso em produção, de propósito: `loadHumanPause` e `loadConversationOwnership` (a trava é do banco), `batch: null` (a rajada é tratada antes), `hedge`, `hardLimitMs`, `approximate`, `resolvePropertyTimezone.explicit` e `ranking` (o padrão é o valor de produção). As ligações preparadas e sem fonte (marcos já reconhecidos, fonte substituída, apelidos do dossiê, janela por canal, outras unidades de consumo, risco alto do painel) foram retiradas em 27/12/2026: nenhum caminho real as preenchia. Quem impede repetir a baixa é o card. Não crie dependência opcional sem a fonte no mesmo PR: ela passa nos testes com objeto falso e nunca roda em produção.
 
 ## Unidades do mesmo endereço formam um só ambiente (M7.5.51, 26/12/2026, titular)
 Testes: `__tests__/m7551-mesmo-local.test.ts`; mutantes em `tools/m7551-mutantes.mjs`.
@@ -994,6 +996,14 @@ Teste: `src/lib/__tests__/m7569-tempo-na-fila.test.ts`.
 - O pg_net entrega em lotes, um depois do outro: o turno de um hóspede pode esperar o de outro ou uma rotina. `guest_ai.turn_arrived` e `guest_ai.turn_left` guardam disparo, chegada e saída, pelo relógio do servidor, sem texto. O corpo do disparo leva `dispatchedAt`.
 - A chegada é a primeira linha de `/api/public/ia/turno`. Não ponha leitura nem espera antes dela.
 - Só mede. A decisão de separar a fila depende do número, não deste código.
+
+## Raias de atendimento (M7.5.69, solução, 27/12/2026, DESLIGADA)
+Testes: `src/lib/__tests__/m7569-raias.test.ts`, `supabase/tests/db/m7569-raias.db.test.ts`.
+- `requestTurnDispatch` (`src/lib/turn-dispatch.server.ts`) é o único disparo de turno, do Airbnb e das retomadas. Com `GUEST_AI_TURN_LANES=on` usa `enqueue_guest_ai_turn`; sem a chave, sem o SQL ou com erro, `dispatch_guest_ai_turn`.
+- O SQL é a proposta `supabase/propostas/004_raias_de_atendimento.sql`, NÃO aplicada. A chave e o SQL são do titular, depois da semana de medição.
+- Limite: 3 raias + 1 vaga no pg_net. Uma conversa nunca em dois turnos; a mensagem mais nova só assume a vez da que não começou; retomada nunca é trocada.
+- A transação da raia dura até 205 s: enquanto espera, ela só lê. Gravar ali trava as outras.
+- Espera na fila até 180 s e desistência da resposta do pg_net em 300 s ficam abaixo dos 330 s da M7.5.68. Mude os três juntos.
 
 ## Princípios comuns às duas IAs (M7.5.55, 26/12/2026)
 

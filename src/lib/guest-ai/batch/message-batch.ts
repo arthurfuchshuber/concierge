@@ -8,7 +8,7 @@
  *
  * Este módulo só VALIDA e NORMALIZA um lote que um chamador já fechou. Não há coletor, fila, timer,
  * debounce, worker nem webhook (B3). O lote precisa chegar declarado como fechado (`closed: true`):
- * a janela de silêncio é responsabilidade da B3 (`DebounceConfig`, abaixo, é só contrato).
+ * a janela de silêncio é do turno no webhook (`DEBOUNCE_REFERENCE`, abaixo, só a documenta).
  *
  * Regras (fail-closed — qualquer violação recusa o lote inteiro, nunca "aproveita" parte dele):
  *  - nunca mistura conversa, imóvel, tenant, canal ou remetente;
@@ -189,28 +189,8 @@ export function buildGuestMessageBatch(input: BuildBatchInput): BuildBatchResult
   return { ok: true, batch };
 }
 
-// ─────────────────────────── Preparação da B3 (SÓ contrato; nada é executado aqui) ───────────────────────────
-
 /**
- * Política de agrupamento. Referência (refinamento de hospitalidade, 06/11/2026): respiro de ~6 s dentro de
- * 5–8 s — o turno no webhook já aplica uma janela de rajada antes de gerar.
+ * Janela de rajada de referência (refinamento de hospitalidade, 06/11/2026): respiro de ~6 s dentro de 5–8 s.
+ * Só documenta; quem espera é o turno no webhook, antes de gerar.
  */
-export interface DebounceConfig {
-  /** Silêncio que encerra o lote (ms). Nova mensagem válida reinicia a contagem. */
-  quietWindowMs: number;
-  /** Espera máxima desde a 1ª mensagem (ms), contra inanição em rajadas longas. */
-  maxWaitMs: number;
-  maxMessages: number;
-  maxTotalChars: number;
-  perChannel?: Partial<Record<BatchChannel, { quietWindowMs?: number; maxWaitMs?: number }>>;
-}
 export const DEBOUNCE_REFERENCE = Object.freeze({ quietWindowMs: 6_000, minQuietWindowMs: 5_000, maxQuietWindowMs: 8_000 });
-
-/** Valida uma configuração proposta (faixas de sanidade); não agenda nada. */
-export function checkDebounceConfig(c: DebounceConfig): "ok" | "quiet_window_out_of_range" | "max_wait_below_quiet_window" | "limits_invalid" {
-  const windows = [c.quietWindowMs, ...Object.values(c.perChannel ?? {}).map((p) => p?.quietWindowMs).filter((x): x is number => typeof x === "number")];
-  if (windows.some((w) => !Number.isFinite(w) || w < DEBOUNCE_REFERENCE.minQuietWindowMs || w > DEBOUNCE_REFERENCE.maxQuietWindowMs)) return "quiet_window_out_of_range";
-  if (!Number.isFinite(c.maxWaitMs) || c.maxWaitMs < c.quietWindowMs) return "max_wait_below_quiet_window";
-  if (!(c.maxMessages >= 1 && c.maxMessages <= HARD_CAPS.maxMessages) || !(c.maxTotalChars >= 1 && c.maxTotalChars <= HARD_CAPS.maxTotalChars)) return "limits_invalid";
-  return "ok";
-}

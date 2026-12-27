@@ -144,6 +144,8 @@ export async function runAssistantTurn(params: {
     "@/lib/assistant/turn-trace"
   );
   const trace = new TurnTrace();
+  // M8: sem a versão, a resposta sai do mesmo jeito
+  trace.version = await import("@/lib/assistant/version-mark.server").then((m) => m.assistantVersion()).catch(() => null);
   const db = params.supabase as unknown as AnyClient;
   // F6: conta do turno, para marcar as mensagens novas e delimitar o que pode ser relembrado.
   const { memoryAccount, accountStamp, recallable, countStored, visibleHistory, memoryBlock, buildMemoryTool, withRecalledReach } = await import(

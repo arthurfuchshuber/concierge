@@ -1,6 +1,7 @@
 // DOSSIÊ DE DISPUTA (02/12/2026, parte PURA): organiza as evidências de uma estadia e monta o rascunho para a Central de
 // Resolução do Airbnb. Não inventa fato: o rascunho só afirma o que está nas evidências e deixa o valor da reivindicação
-// e a descrição do dano para a pessoa preencher quando não constam.
+// e a descrição do dano para a pessoa preencher quando não constam. Despesas (do imóvel no período) e pendências (da
+// reserva) ficam só em `evidencias`: nada prova que são deste caso, então só a pessoa pode levá-las ao texto (M7.5.79).
 // (Comentários de linha de propósito: bloco longo em `src/lib` entra na base do Assistente do Painel.)
 
 export type DisputeRecord = {
@@ -33,7 +34,6 @@ export function buildDisputeDossier(i: DisputeInput) {
   const entrada = media.filter((r) => r.card_mode === "checkin");
   const saida = media.filter((r) => r.card_mode === "checkout" || r.card_mode === "cleaning");
   const notas = i.records.filter((r) => r.kind === "note" && r.body);
-  const abertas = i.tasks.filter((t) => t.status !== "done" && t.status !== "completed" && t.status !== "concluida");
   const despesas = i.expenses.filter((e) => e.direction === "payable");
   const totalDespesas = Math.round(despesas.reduce((a, e) => a + e.amount, 0) * 100) / 100;
 
@@ -48,13 +48,11 @@ export function buildDisputeDossier(i: DisputeInput) {
     "",
     `Motivo: ${i.motivo}`,
     "",
-    "Evidências anexadas:",
+    "Evidências a anexar:",
     `- Registros do check-in: ${entrada.length}`,
     `- Registros do check-out/limpeza: ${saida.length}`,
     `- Anotações da equipe: ${notas.length}`,
-    `- Despesas/comprovantes lançados: ${despesas.length}${despesas.length ? ` (total ${brl(totalDespesas)})` : ""}`,
   ];
-  if (abertas.length) linhas.push(`- Pendências abertas ligadas ao caso: ${abertas.map((t) => t.title).join("; ")}`);
   linhas.push(
     "",
     i.valorReivindicado != null

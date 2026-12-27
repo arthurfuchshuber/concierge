@@ -30,7 +30,20 @@ async function loadTarget(propertyId: string) {
 
 async function log(row: Record<string, unknown>) {
   const sb = await admin();
-  await sb.from("channex_writeback_log").insert(row as never).then(undefined, () => undefined);
+  await sb.from("channex_writeback_log").insert(row as never).then(
+    (r: { error?: { message?: string } | null } | null) => r?.error && console.error("[writeback] registro falhou", r.error.message),
+    (e: unknown) => console.error("[writeback] registro falhou", e instanceof Error ? e.message : e),
+  );
+}
+
+/** Recusa ANTES de qualquer envio (27/12/2026, A10): também fica no registro, para o "não chegou" ter motivo. */
+async function refuse(args: PushArgs, ownerId: string | null, errors: string[]): Promise<Result> {
+  if (!args.dryRun)
+    await log({
+      property_id: args.propertyId, owner_id: ownerId, user_id: args.userId, source: args.source ?? "system",
+      operation: "not_sent", request: args.patch, status: "refused", error: errors.join(" "),
+    });
+  return { ok: false, sent: [], errors };
 }
 
 /** Mapping id = `rate_plans[].id` do canal (não o rate_plan_id da Channex). */
@@ -121,7 +134,7 @@ export async function pushListingSettings(args: PushArgs): Promise<Result> {
     return await withAirbnbLock(`anuncio:${args.propertyId}`, EDIT_WAIT_MS, () => pushUnlocked(args));
   } catch (e) {
     // Só quando a alteração nem começou: erro no meio dela pode já ter enviado algo e segue para quem chamou.
-    if (e instanceof LockNotAcquiredError) return { ok: false, sent: [], errors: [e.message] };
+    if (e instanceof LockNotAcquiredError) return refuse(args, null, [e.message]);
     throw e;
   }
 }
@@ -130,24 +143,24 @@ async function pushUnlocked(args: PushArgs): Promise<Result> {
   const t = await loadTarget(args.propertyId);
   if (args.patch.checkout_tasks !== undefined) {
     const { checkout_tasks, ...rest } = args.patch;
-    if (t?.sync_paused_at) return { ok: false, sent: [], errors: ["A sincronização deste anúncio está pausada."] };
-    if (!t) return { ok: false, sent: [], errors: ["Este anúncio não está conectado para receber alterações."] };
+    if (t?.sync_paused_at) return refuse(args, t?.owner_id ?? null, ["A sincronização deste anúncio está pausada."]);
+    if (!t) return refuse(args, null, ["Este anúncio não está conectado para receber alterações."]);
     if (args.dryRun) return { ok: true, sent: [], errors: [], dryRun: true, preview: { checkout_tasks } as Record<string, any> };
     const tasks = await pushCheckoutTasks(t, args, checkout_tasks);
     if (Object.keys(rest).length === 0) return tasks;
     const others = await pushUnlocked({ ...args, patch: rest });
     return { ok: tasks.ok && others.ok, sent: [...tasks.sent, ...others.sent], errors: [...tasks.errors, ...others.errors] };
   }
-  if (t?.sync_paused_at) return { ok: false, sent: [], errors: ["A sincronização deste anúncio está pausada."] };
-  if (t?.airbnb_listing_id && (!t.channex_channel_id || !t.channex_rate_plan_id)) return { ok: false, sent: [], errors: ["O anúncio ainda não tem conexão configurada para receber alterações."] };
+  if (t?.sync_paused_at) return refuse(args, t?.owner_id ?? null, ["A sincronização deste anúncio está pausada."]);
+  if (t?.airbnb_listing_id && (!t.channex_channel_id || !t.channex_rate_plan_id)) return refuse(args, t?.owner_id ?? null, ["O anúncio ainda não tem conexão configurada para receber alterações."]);
   // Imóvel sem anúncio conectado: não há o que enviar, o sistema é a fonte (não é erro).
   if (!t?.channex_channel_id || !t.channex_rate_plan_id) return { ok: true, sent: [], errors: [] };
   // Vale nos modos Light e Full. Preço é a exceção: o calendário/preço do Airbnb só é IMPORTADO.
   if (args.patch.pricing) {
-    return { ok: false, sent: [], errors: ["Preço não é enviado ao Airbnb: o calendário e os preços da plataforma só são importados."] };
+    return refuse(args, t?.owner_id ?? null, ["Preço não é enviado ao Airbnb: o calendário e os preços da plataforma só são importados."]);
   }
   const mappingId = await mappingIdOf(t.channex_channel_id, t.channex_rate_plan_id).catch(() => null);
-  if (!mappingId) return { ok: false, sent: [], errors: ["Não encontrei o mapeamento deste anúncio no canal."] };
+  if (!mappingId) return refuse(args, t?.owner_id ?? null, ["Não encontrei o mapeamento deste anúncio no canal."]);
 
   // Taxas, hóspedes incluídos e disponibilidade vão como BLOCO INTEIRO: a base é sempre a leitura ao vivo do anúncio
   // no Airbnb, feita agora. Sem essa leitura nada é enviado (um bloco montado de cópia antiga apagaria o que falta).
@@ -161,14 +174,14 @@ async function pushUnlocked(args: PushArgs): Promise<Result> {
   if (wantsPricing || wantsAvailability || wantsBooking) {
     const live = t.airbnb_listing_id ? await readLive(t.channex_channel_id, t.airbnb_listing_id) : null;
     if (!live || (wantsPricing && !Array.isArray(live.pricing_settings?.["standard_fees"])) || (wantsAvailability && !live.availability_rules) || (wantsBooking && !live.booking_settings)) {
-      return { ok: false, sent: [], errors: [LIVE_UNAVAILABLE] };
+      return refuse(args, t?.owner_id ?? null, [LIVE_UNAVAILABLE]);
     }
     settings = { ...settings, live_listing: live };
   }
 
   const built = buildWriteback({ channelId: t.channex_channel_id, mappingId, listingId: t.airbnb_listing_id, current: effectiveListingSettings(settings), patch: args.patch });
   if (args.dryRun) return { ok: built.errors.length === 0, sent: [], errors: built.errors, dryRun: true, preview: built.requests as unknown as Record<string, any> };
-  if (built.errors.length) return { ok: false, sent: [], errors: built.errors };
+  if (built.errors.length) return refuse(args, t.owner_id, built.errors);
   if (!built.requests.length) {
     // Nada a enviar, mas a leitura ao vivo recém-feita fica guardada: o Dossiê passa a mostrar o que o Airbnb tem.
     if (settings !== (t.raw_settings ?? {})) await saveSettings(args.propertyId, t, settings).catch(() => undefined);
@@ -366,9 +379,18 @@ export async function restoreFromAirbnb(propertyId: string): Promise<void> {
   });
 }
 
-/** Envia o que mudou e, se o Airbnb recusar, devolve o sistema ao valor do Airbnb. */
-export async function pushOrRestore(args: { propertyId: string; patch: ListingPatch; userId: string | null; source: string }) {
-  const r = await pushListingSettings(args);
+/**
+ * Envia o que mudou e, se o Airbnb recusar, devolve o sistema ao valor do Airbnb. Nunca lança: erro no meio do envio
+ * volta como falha, para quem editou ser avisado (antes, só ia para o console e a tela dizia "salvo").
+ */
+export async function pushOrRestore(args: { propertyId: string; patch: ListingPatch; userId: string | null; source: string }): Promise<Result> {
+  const r = await pushListingSettings(args).catch(async (e): Promise<Result> => {
+    console.error("[writeback] envio interrompido", e);
+    const detail = e instanceof Error ? e.message : String(e);
+    await log({ property_id: args.propertyId, user_id: args.userId, source: args.source, operation: "interrupted", request: args.patch, status: "failed", error: detail.slice(0, 500) })
+      .catch((err) => console.error("[writeback] registro falhou", err));
+    return { ok: false, sent: [], errors: ["não consegui confirmar o envio; confira o anúncio no Airbnb"] };
+  });
   if (!r.ok && r.errors.length) await restoreFromAirbnb(args.propertyId).catch((e) => console.error("[writeback] restaurar", e));
   return r;
 }

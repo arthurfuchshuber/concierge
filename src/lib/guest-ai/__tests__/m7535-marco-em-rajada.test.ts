@@ -82,14 +82,13 @@ describe("validador: a rajada inteira prova o marco", () => {
 
 });
 
-describe("validador semântico: marco repetido, fora de fase ou sem estadia", () => {
+describe("validador semântico: marco fora de fase ou sem estadia", () => {
   const leaving = (over: Record<string, unknown> = {}) =>
     decided(["hist:guest:h3"], { intents: ["departure_confirmation"], hospitalityMilestone: { kind: "checkout_confirmed", evidence: ["hist:guest:h3"] }, ...over });
   const semanticChain = async (output: unknown, context: ReturnType<typeof ctx>, deps: Partial<ChainDeps> = {}) =>
     runTurnChain({ turn: turn(), traceId: "t", batch: null }, harness(output, { loadContext: async () => context, loadHistory: async () => burst(), ...deps }).deps);
 
   it.each([
-    ["repetido", decided(["hist:guest:h3"]), inStay(), { priorMilestones: { status: "known", acknowledged: ["checkin_confirmed"] } }, "milestone_repeated"],
     ["fora de fase", leaving(), inStay("pre_stay"), {}, "milestone_phase_incompatible"],
     ["sem estadia", decided(["hist:guest:h3"]), ctx({ phase: "in_stay", stay: null }), {}, "milestone_without_stay"],
   ])("%s ⇒ o marco sai, o motivo fica e a resposta segue", async (_n, output, context, deps, block) => {
