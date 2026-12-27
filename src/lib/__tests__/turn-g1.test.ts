@@ -11,6 +11,7 @@ import {
   backgroundAvailable,
   createLifecycle,
   drainLifecycle,
+  keepAlive,
   resolveWaitUntil,
   runInBackground,
   withRequestLifecycle,
@@ -64,6 +65,21 @@ describe("G1 · R2: trabalho em segundo plano nunca fica solto", () => {
     expect(nested.context.waitUntil).toHaveBeenCalledTimes(1);
     expect(resolveWaitUntil({}, {})).toBeNull();
     expect(resolveWaitUntil(undefined)).toBeNull();
+  });
+
+  it("keepAlive (M7.5.88): entrega o turno ao waitUntil; sem ele, não segura a resposta da requisição", async () => {
+    const gate = deferred();
+    const handed: Promise<unknown>[] = [];
+    const work = gate.promise.then(() => 7);
+    const kept = withRequestLifecycle(createLifecycle((p) => handed.push(p)), () => keepAlive(work));
+    expect([kept === work, handed.length]).toEqual([true, 1]);
+    const plain = createLifecycle(null);
+    expect(withRequestLifecycle(plain, () => keepAlive(work))).toBe(work);
+    expect(plain.pending).toHaveLength(0);
+    expect(keepAlive(work)).toBe(work);
+    gate.resolve();
+    await handed[0];
+    expect(await kept).toBe(7);
   });
 
   it("com waitUntil: devolve na hora e entrega a tarefa ao waitUntil (que só resolve no fim da tarefa)", async () => {

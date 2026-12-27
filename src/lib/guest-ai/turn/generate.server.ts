@@ -75,7 +75,8 @@ import { commitmentKindsOf } from "@/lib/guest-ai/orchestrator/contracts";
 import { accessUnnamed, hasCredentialMarker } from "@/lib/guest-ai/credential-delivery";
 import type { GuestContext } from "@/lib/guest-ai/types";
 import { recordEntryAccessEvent, type EntryAccessEventInput, type EntryAccessNotice } from "@/lib/guest-ai/entry-access-events.server";
-import { isTeamTopicHold, RELAY_ALREADY_SAID_NOTE, TEAM_RELAY_SAID_CODE, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
+import type { NeedsPerson } from "@/lib/guest-ai-incidents/contracts";
+import { isTeamTopicHold, PROBLEM_STILL_OPEN_NOTE, RELAY_ALREADY_SAID_NOTE, TEAM_RELAY_SAID_CODE, teamTopicAckCode, TEAM_TOPIC_HELD_CODE, teamTopicNotice } from "@/lib/guest-ai/policy/team-topic";
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
@@ -214,6 +215,8 @@ export interface TurnGenerateDeps {
    * (até 80 s, chamadas de até 45 s, raciocínio sempre `auto`, nova tentativa também `auto`).
    */
   longTurn?: boolean;
+  /** M7.5.89: o que o leitor de ocorrências já concluiu sobre esta mensagem; `null` = nada ainda. Nunca se espera por ele. */
+  problemReading?: () => NeedsPerson | null;
   /** Teste: intervalo de leitura quando outra execução já gera a mesma mensagem (padrão `EXISTS_POLL_MS`). */
   existsPollMs?: number;
   /** M7.5.36 2A: registro de cada consulta externa do turno (padrão: `recordToolUse`, fora do módulo da IA). */
@@ -1409,9 +1412,15 @@ export async function generateGuestAiTurn(
     // (só códigos fechados). O silêncio é legítimo (ex.: "ok, obrigado") e não é refeito. Credenciais (D9), guard,
     // escopo e falhas técnicas NÃO são recontadas aqui.
     // cada tentativa usa o prazo que REALMENTE resta (antes: o calculado no início, e a 2ª passava do teto)
-    const fresh = (): ChainDeps => {
+    // M7.5.91: cada tentativa guarda o retrato da reserva de ANTES da sua leitura, para reconferir quando a resposta diz
+    // que a reserva já foi alterada. Sem um dos dois retratos não há prova, e a frase não passa.
+    const fresh = (before: Promise<ReservationSeen | null> = readMark()): ChainDeps => {
       const left = Math.max(1_000, Math.min(stageMaxMs, Math.floor(remainingMs())));
-      return { ...chainDeps, stageTimeoutMs: left, turnDeadlineMs: left };
+      const reservationUnchanged = async () => {
+        const [seen, current] = [await before, await readMark()];
+        return !!seen && !!current && seen.reservationId === current.reservationId && seen.mark === current.mark;
+      };
+      return { ...chainDeps, stageTimeoutMs: left, turnDeadlineMs: left, reservationUnchanged };
     };
     const retryMinMs = timings.retryMinMs;
     // M7.5.86: retrato pedido ANTES da leitura do contexto; mudança entre os dois custa no máximo uma releitura à toa
@@ -1422,7 +1431,7 @@ export async function generateGuestAiTurn(
     let retryUsed: string | null = null;
     let outcome = await runTurnChain(
       { turn, traceId: claimed.suggestionId, batch: null, retryNote: null, unitRefsV7, credentialDecision },
-      fresh(),
+      fresh(firstMark),
     );
     // Etapa 2.1B — unidades recusadas: só HASH truncado (SHA-256) vai ao rastro; os nomes nunca saem da memória.
     // `unitRepeats` conta formas recusadas de novo numa tentativa seguinte (repetição apesar da nota corretiva).
@@ -1451,6 +1460,18 @@ export async function generateGuestAiTurn(
       if (o.kind === "refused" && o.collisionNights?.length) collisions.push(`noite_colidida:t${chainRuns}=${o.collisionNights.join("|")}`);
     };
     noteCollisions(outcome);
+    // M7.5.91 (só medição): a primeira recusa por fato consumado sem prova e o que a tentativa seguinte deu. Só códigos.
+    type DoneNote = { at: number; kinds: string; next?: string };
+    let doneNote: DoneNote | null = null;
+    const noteDone = (o: ChainOutcome) => {
+      if (doneNote) {
+        doneNote.next ??= o.kind === "refused" && o.conductReserve ? "reply" : o.kind;
+        return;
+      }
+      const kinds = o.kind === "refused" ? (o.audit.checks.unprovenDone ?? []) : [];
+      if (kinds.length) doneNote = { at: chainRuns, kinds: [...new Set(kinds.map((k) => (k === "reservation_change" ? "reserva" : k === "resolution" ? "resolvido" : "outro")))].join("|") };
+    };
+    noteDone(outcome);
     // telemetria de prazo (10/11/2026): em corte por tempo, registra EM QUE ETAPA estourou (código fixo, sem dados)
     if (outcome.kind === "technical_error")
       console.warn("[ia-turno] turno interrompido", outcome.code, `etapa=${outcome.stage}`, `restante_ms=${Math.round(remainingMs())}`);
@@ -1480,6 +1501,7 @@ export async function generateGuestAiTurn(
       await noteUnits(outcome);
       noteCollisions(outcome);
       noteStages(outcome, chainRuns);
+      noteDone(outcome);
     }
     // FATO NOVO NO MEIO DO TURNO (M7.5.86): a reserva mudou, ou um pedido de alteração chegou, enquanto a IA escrevia. A
     // resposta pronta parte de um retrato vencido; a IA lê tudo de novo e responde com o de agora. Uma vez por turno, só com
@@ -1507,6 +1529,7 @@ export async function generateGuestAiTurn(
       await noteUnits(outcome);
       noteCollisions(outcome);
       noteStages(outcome, chainRuns);
+      noteDone(outcome);
     };
     reservationSeen = await firstMark;
     await refreshIfReservationChanged();
@@ -1527,6 +1550,7 @@ export async function generateGuestAiTurn(
       const reason = retryReason(outcome);
       if (!reason || generator.telemetry().status === "blocked" || remainingMs() <= retryMinMs) break;
       if (!seen.includes(reason)) seen.push(reason);
+      if (outcome.audit.decision?.problemHandoff && !seen.includes(PROBLEM_STILL_OPEN_NOTE) && deps.problemReading?.() === "not_yet") seen.push(PROBLEM_STILL_OPEN_NOTE);
       const note = correctiveRetryNote(seen, i === MAX_CORRECTIVE_RETRIES - 1);
       spentInTurnUsd += generator.telemetry().costUsd;
       // C.2 · AJ-04: só a 1ª nova tentativa de bloqueio corrigível troca para o Astra (as seguintes ficam nele)
@@ -1546,6 +1570,7 @@ export async function generateGuestAiTurn(
       await noteUnits(next);
       noteCollisions(next);
       noteStages(next, chainRuns);
+      noteDone(next);
       // M7.5.62: a releitura era só para nomear a credencial. Voltou sem a entrega ⇒ vale a reserva: a redação nunca
       // deixa o hóspede sem a senha. Mensagem nova e situação que mudou seguem as regras de baixo.
       if (conductReserve && askedToName && next.kind !== "refused" && next.kind !== "technical_error" && !carriesCredential(next)) {
@@ -1578,6 +1603,7 @@ export async function generateGuestAiTurn(
           await noteUnits(next);
           noteCollisions(next);
           noteStages(next, chainRuns);
+          noteDone(next);
           // `ok` respondeu ou calou; `bloqueada` voltou com recusa corrigível (as regras do laço seguem); `falhou` não entregou
           const rescued = next.kind === "reply" || next.kind === "silence" ? "ok" : retryReason(next) !== null ? "bloqueada" : "falhou";
           cutNotes.push(cutNote({ attempt: chainRuns - 1, kind: cutKind, outputTokens: cutTokens, outcome: rescued }));
@@ -1736,6 +1762,7 @@ export async function generateGuestAiTurn(
       ...(outcome.audit.checks.formalIntentDropped ? ["intencao_formal_retirada:sem_reserva"] : []),
       ...(outcome.audit.checks.conductWarnings?.length ? [`conducao_aviso:${outcome.audit.checks.conductWarnings.join("|")}`] : []),
       ...(outcome.audit.checks.wordWarnings?.length ? [`suspeita_mantida:${outcome.audit.checks.wordWarnings.join("|")}`] : []),
+      ...(doneNote ? [`consumado_recusado:t${(doneNote as DoneNote).at}=${(doneNote as DoneNote).kinds}>${(doneNote as DoneNote).next ?? "sem_nova_tentativa"}`] : []),
       ...(reserveNote ? [reserveNote] : []),
       ...(factNote ? [factNote] : []),
       ...cutNotes,

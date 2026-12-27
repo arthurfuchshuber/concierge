@@ -13,6 +13,7 @@
  * é descartado antes de chegar ao slot. A resposta ao hóspede segue intacta.
  */
 import { decisionSignals, type CommitmentKind, type IntentCategory, type ModelDecision } from "./contracts";
+import { diagnosisNeedsTeam } from "@/lib/guest-ai/vision/analyzer";
 
 /** Intenções que nunca justificam acionar a equipe sozinhas. */
 export const INFORMATION_ONLY_INTENTS: readonly IntentCategory[] = [
@@ -54,4 +55,21 @@ const REQUEST_BACKED: readonly CommitmentKind[] = ["team_relay", "information_fo
  */
 export function promiseNeedsRequest(withoutRequest: readonly CommitmentKind[]): boolean {
   return withoutRequest.some((k) => REQUEST_BACKED.includes(k));
+}
+
+/**
+ * M7.5.89: a transferência é só por um problema que o hóspede relatou? Risco, pedido formal, pergunta com botões, dano visto
+ * em foto e caso que já está aberto têm caminho próprio e ficam de fora.
+ */
+export function isProblemHandoff(d: ModelDecision): boolean {
+  const { intents, formalChangeRequests } = decisionSignals(d);
+  return (
+    d.handoff.needed &&
+    intents.includes("problem_report") &&
+    !intents.includes("emergency") &&
+    formalChangeRequests.length === 0 &&
+    !d.teamDecision &&
+    !diagnosisNeedsTeam(d.visualDiagnosis) &&
+    d.caseRelation !== "related"
+  );
 }

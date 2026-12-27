@@ -965,6 +965,8 @@ Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/invent
 - `SUSPICION_BLOCKS` (`text_commitment_unclassifiable`, `text_completion_without_evidence`): a leitura não soube classificar a frase, ou tomou a ocupação de uma noite ("a noite 28 já está ocupada") por ação concluída. Pede releitura; se a IA mantém, a frase sai e o rastro guarda `suspeita_mantida:<códigos>`.
 - A suspeita se liga ao CONTEÚDO (`Suspicion`: tipo, datas, noites e horários), nunca à redação. A mesma ideia reescrita é a mesma suspeita; tipo ou dado novo pede outra releitura.
 - Nunca vira aviso: permissão de horário sem fonte, saída tardia, entrada antecipada, benefício, senha, ação dita em 1ª pessoa, alteração, cancelamento ou resolução afirmados sem prova, noite que o calendário contradiz, compromisso declarado sem autorização, e suspeita junto de autoridade ou fato. A 1ª resposta não fica de reserva.
+- M7.5.91 (27/12/2026, teste `__tests__/m7591-reserva-alterada.test.ts`): "sua reserva já foi alterada" passa quando `ctx:alteracao_reserva` é `alteracao_aplicada` e todo dado citado na frase (data, ano, noites, hóspedes) é o da reserva de agora (`validation/reservation-change-proof.ts`). Hóspedes só com `occupancyApplied`. Cancelamento, dinheiro e ação em 1ª pessoa ficam de fora. Antes de liberar, a cadeia reconfere a reserva (`reservationUnchanged`): mudou de novo ou a leitura falhou ⇒ sem prova.
+- Medição: `consumado_recusado:t<tentativa>=<reserva|resolvido|outro>><desfecho da tentativa seguinte>` no rastro da geração. Só códigos.
 - Limite conhecido: em idioma que a leitura não conhece, compromisso NÃO declarado e sem horário não é percebido pelo código; depende da declaração da IA.
 - `stripOpeningGreeting` e `stripRoboticAck` tiram só saudação e recibo. Antes levavam a frase inteira: "Olá, Ana, o check-out é até as 11h" saía sem o horário. Na dúvida sobre onde a saudação acaba, nada sai.
 - `inventario-palavras.json` registra toda lista de palavras das duas IAs, com destino e motivo. Lista nova ou maior quebra o teste. Só entram senha, dinheiro, permissão, isolamento e formato; o que julga intenção, assunto ou condução é da IA.
@@ -1007,6 +1009,17 @@ Testes: `src/lib/__tests__/m7568-turno-morto.test.ts`, `__tests__/m7568-marca-de
 - Mensagem automática (`system`) não responde ninguém: `lastSpeech` a ignora aqui, na varredura e na devolução pelo botão, como a barreira de envio sempre fez.
 - `resolvePause` limpa só a pausa que foi lida (compara `paused_until` como o banco devolveu) e `resumeConversation` relê a conversa antes de decidir. Sem isso, a varredura apagava a pausa que a equipe acabara de renovar.
 - `guest_ai.turn_stage` marca que o turno chegou à chamada do modelo. Geração morta SEM a marca = morreu montando o contexto.
+
+## Resposta escrita que não chega ao hóspede, chat do guia (M7.5.88, 27/12/2026)
+Testes: o bloco M7.5.88 de `m7568-turno-morto.test.ts`, `turn-g1.test.ts` (`keepAlive`) e `m7523-guia-equipe-entra-durante-geracao.test.ts`; mutantes em `tools/m7588-mutantes.mjs`.
+- Caso real: 1 turno do guia em 30 dias terminou com `reply` pronto e nada gravado, sem erro nem aviso. Causa NÃO provada; a hipótese é a página fechada no meio (o Worker pode cancelar o que resta da requisição).
+- O turno do guia roda dentro da requisição do hóspede, sob `keepAlive`. Isso dá até 30 s após a desconexão, não o turno inteiro.
+- `runDeadTurnResume` trata como turno morto, SÓ no guia, a geração `available` + `reply` com texto, terminada há 3 min, sem fala depois e sem `guest_ai.reply_not_sent` que explique (`duplicate` e `failed` não explicam). A IA escreve de novo; o texto antigo nunca é entregue. `no_question_ack` e silêncio são decisão da IA. Uma nova vez só; falhou = um aviso.
+- `guest_ai.guide_delivery` (chave única por geração) dá um só dono à gravação: `entrega` (o turno que escreveu, antes da última barreira) ou `retomada` (antes de descartar). Quem perde não grava. Erro ao reservar: a retomada não anda, o turno original responde.
+- Gravação que falhou (`failed`) mantém a reserva: um erro de rede não prova que o banco recusou, e escrever de novo poderia duplicar. O próprio turno já chama a equipe; se esse aviso também falhou, a varredura avisa.
+- Medir: `dead_turn_resume` e `dead_turn_alerted` com `reason = resposta_nao_entregue`; duplicidade evitada = `reply_not_sent` com `duplicate` no guia, ou retomada cuja geração tem `guide_delivery` = `entrega`.
+- Toda saída nova que descarte uma resposta escrita no guia precisa registrar o motivo (`recordReplyNotSent`), senão a retomada a entende como perdida.
+- Airbnb: sem retomada de resposta escrita (o envio passa pela plataforma, que pode ter recebido).
 
 ## Tempo do turno na fila do disparo (M7.5.69, medição, 26/12/2026)
 Teste: `src/lib/__tests__/m7569-tempo-na-fila.test.ts`.

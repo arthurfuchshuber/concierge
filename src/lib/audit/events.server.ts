@@ -140,6 +140,14 @@ export const claimSystemEvent = createServerOnlyFn(async function claimSystemEve
   return (await insertSystemEvent(supabase, event)) === "inserted";
 });
 
+/** Como `claimSystemEvent`, para quem precisa separar "outro já reservou" (`exists`) de "não deu para gravar" (`failed`). */
+export const tryClaimSystemEvent = createServerOnlyFn(async function tryClaimSystemEvent(
+  supabase: SupabaseClient,
+  event: SystemEventInput & { id: string },
+): Promise<"inserted" | "exists" | "failed"> {
+  return insertSystemEvent(supabase, event);
+});
+
 /** Grava um evento. Auditoria nunca pode derrubar a operação principal. */
 export const logSystemEvent = createServerOnlyFn(async function logSystemEvent(
   supabase: SupabaseClient,
