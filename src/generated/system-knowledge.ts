@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T08:45:02.815Z";
+export const GENERATED_AT = "2026-12-27T11:15:49.648Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -16825,5 +16825,14 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/audit-log.server.ts",
     "audience": [],
     "content_hash": "d92e89e83662c2a628487670cc08c7fd"
+  },
+  {
+    "doc_key": "rule:writeIfPhotosUnchanged",
+    "kind": "rule",
+    "title": "Regra — writeIfPhotosUnchanged",
+    "content": "Grava condicionado ao carimbo. Nunca \"ler e depois gravar\": cada tentativa é UMA gravação que só acerta a linha com\naquele carimbo. Zero linhas = relê; fotos mudaram = `conflict`; só outro campo mudou = tenta com o carimbo novo, no\nmáximo PHOTO_WRITE_ATTEMPTS vezes (`busy`); carimbo igual = a linha existe mas quem pediu não pode gravar (`denied`).\nO carimbo viaja como o texto recebido do banco: passar por `Date` perderia os microssegundos.",
+    "source_path": "src/lib/images/editor-images.server.ts",
+    "audience": [],
+    "content_hash": "0045976dfe2ff9cbbfcf3042eabc3b7d"
   }
 ];

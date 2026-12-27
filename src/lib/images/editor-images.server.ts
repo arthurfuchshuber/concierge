@@ -223,21 +223,40 @@ export function reconcileEditorImages(
   return out;
 }
 
-// Condições de gravação: o update só vale se as colunas de foto ainda estiverem como foram lidas na conferência
-// (fecha a janela entre conferir e gravar; zero linhas = alguém alterou no meio).
-export type ImageWriteGuard = { col: string; op: "is" | "eq"; value: string | null };
+// Trava de gravação das fotos: o update só vale se a linha ainda tiver o `updated_at` lido na conferência (o gatilho
+// `properties_touch` troca esse carimbo em TODA alteração). Um valor só no endereço do pedido, seja qual for a galeria.
+export const PHOTO_WRITE_ATTEMPTS = 5;
 
-function pgTextArray(a: readonly string[]): string {
-  return `{${a.map((x) => `"${x.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`).join(",")}}`;
+/** As colunas de foto enviadas continuam iguais às conferidas? (jsonb e text[] chegam sempre na mesma forma do banco) */
+export function sameStoredPhotos(before: Stored, now: Stored, fields: readonly ReconciledField[]): boolean {
+  return fields.every((f) => JSON.stringify(before[f] ?? null) === JSON.stringify(now[f] ?? null));
 }
 
-export function imageWriteGuards(stored: Stored, fields: readonly ReconciledField[]): ImageWriteGuard[] {
-  return fields.map((f): ImageWriteGuard => {
-    const v = stored[f];
-    if (f === "hero_image_url" || f === "brand_logo_url") return v == null ? { col: f, op: "is", value: null } : { col: f, op: "eq", value: String(v) };
-    if (f === "gallery_images") return { col: f, op: "eq", value: pgTextArray(Array.isArray(v) ? (v as string[]) : []) };
-    return { col: f, op: "eq", value: JSON.stringify(v ?? {}) };
-  });
+/**
+ * Grava condicionado ao carimbo. Nunca "ler e depois gravar": cada tentativa é UMA gravação que só acerta a linha com
+ * aquele carimbo. Zero linhas = relê; fotos mudaram = `conflict`; só outro campo mudou = tenta com o carimbo novo, no
+ * máximo PHOTO_WRITE_ATTEMPTS vezes (`busy`); carimbo igual = a linha existe mas quem pediu não pode gravar (`denied`).
+ * O carimbo viaja como o texto recebido do banco: passar por `Date` perderia os microssegundos.
+ */
+export async function writeIfPhotosUnchanged<T>(deps: {
+  stored: Stored & { updated_at: string };
+  fields: readonly ReconciledField[];
+  write: (updatedAt: string) => Promise<T | null>;
+  reread: () => Promise<(Stored & { updated_at: string }) | null>;
+  wait?: (ms: number) => Promise<void>;
+}): Promise<{ status: "written"; row: T } | { status: "conflict" | "busy" | "denied" }> {
+  const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  let stamp = deps.stored.updated_at;
+  for (let i = 0; i < PHOTO_WRITE_ATTEMPTS; i += 1) {
+    if (i > 0) await wait(50 * i);
+    const row = await deps.write(stamp);
+    if (row) return { status: "written", row };
+    const now = await deps.reread();
+    if (!now || now.updated_at === stamp) return { status: "denied" };
+    if (!sameStoredPhotos(deps.stored, now, deps.fields)) return { status: "conflict" };
+    stamp = now.updated_at;
+  }
+  return { status: "busy" };
 }
 
 // LEITURA de um conjunto FECHADO de campos: com o assinador legado (as quatro mídias de acesso e logo) ou com `sign` identidade
