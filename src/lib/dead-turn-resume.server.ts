@@ -16,6 +16,10 @@ import {
   isHuman,
   lastSpeech,
   ms,
+  nextPauseAttempt,
+  NO_GENERATION_MIN_MS,
+  pauseEndOf,
+  readPauseAttempts,
   rereadConversation,
   RESUMABLE_COLS,
   resumeConversation,
@@ -38,13 +42,12 @@ export const DEAD_TURN_REASON =
 export const UNDELIVERED_REASON =
   "A resposta da IA não chegou ao hóspede por falha técnica e a última mensagem dele segue sem resposta.";
 
+export const PAUSE_RESUME_FAILED_REASON =
+  "A IA não conseguiu retomar a conversa depois da pausa, por falha técnica, e a última mensagem do hóspede segue sem resposta.";
+
+export { NO_GENERATION_MIN_MS };
 /** Geração aberta há mais que isto não está viva: o turno longo entrega a contingência em 95 s. */
 export const DEAD_GENERATION_MIN_MS = 3 * 60_000;
-/**
- * Sem geração, o disparo pode ainda estar na fila: até 180 s atrás do lote anterior (maior prazo de uma rotina), mais
- * 45 s de espera da reserva e 95 s de turno = 320 s. Não encurte sem ler a fila: turno na fila não é turno morto.
- */
-export const NO_GENERATION_MIN_MS = 330_000;
 /** O aviso à equipe pode vir depois da idade máxima da retomada, nunca muito depois. */
 const ALERT_EXTRA_MS = 60 * 60_000;
 export const DEAD_TURN_ALERT_ATTEMPTS = 3;
@@ -80,9 +83,11 @@ export function planDeadTurn(i: {
   sweepCovers: boolean;
   /** M7.5.88: o canal retoma resposta escrita e não gravada, e nenhum motivo foi registrado para ela não sair. */
   recoverWritten?: boolean;
+  /** M7.5.94: a varredura pós-pausa esgotou as tentativas dela nesta mensagem. */
+  pauseAttemptsOver?: boolean;
   nowMs: number;
   maxAgeMs: number;
-}): { step: DeadTurnStep; triggerId: string; triggerCreatedAt: string; generationAt: string | null; undelivered: string | null } | null {
+}): { step: DeadTurnStep; triggerId: string; triggerCreatedAt: string; generationAt: string | null; undelivered: string | null; pauseFailed?: true } | null {
   const last = lastSpeech(i.messages);
   if (!last || !isGuest(last.m)) return null;
   if (i.nowMs - last.t > i.maxAgeMs + (i.resumedAt === null ? 0 : ALERT_EXTRA_MS)) return null;
@@ -107,7 +112,7 @@ export function planDeadTurn(i: {
   }
   const human = visibleInOrder(i.messages).filter((r) => isHuman(r.m) && r.t < last.t).at(-1);
   const pauseEnd = human && last.t <= human.t + HUMAN_PAUSE_WINDOW_MS ? human.t + HUMAN_PAUSE_WINDOW_MS : null;
-  if (pauseEnd !== null && i.sweepCovers && !(newest && at(newest) >= pauseEnd)) return null;
+  if (pauseEnd !== null && i.sweepCovers && !(newest && at(newest) >= pauseEnd)) return i.pauseAttemptsOver ? { ...out, undelivered: null, step: "alert", pauseFailed: true } : null;
   const dead = newest
     ? i.nowMs - idleSince(newest) >= DEAD_GENERATION_MIN_MS
     : i.nowMs - Math.max(last.t, pauseEnd ?? 0) >= NO_GENERATION_MIN_MS;
@@ -172,7 +177,7 @@ async function alertOnce(
   messageId: string,
   seen: ReadonlyMap<string, number>,
   nowMs: number,
-  undelivered: boolean,
+  why: { text: string; code: string },
 ): Promise<boolean> {
   const { claimSystemEvent, eventIdOf, recordSystemEvent } = await import("@/lib/audit/events.server");
   if (seen.has(eventIdOf(DEAD_TURN_ALERTED_EVENT, messageId))) return false;
@@ -191,7 +196,7 @@ async function alertOnce(
   const { plan } = await alertTeam(db, {
     conversationId: c.id,
     property: { id: c.property_id, name: owner.name },
-    reason: undelivered ? UNDELIVERED_REASON : DEAD_TURN_REASON,
+    reason: why.text,
     urgency: "normal",
     guestMessage: msg?.content ?? null,
     guest: async () => ({ name: c.guest_name, checkinDate: null }),
@@ -203,7 +208,7 @@ async function alertOnce(
   await recordSystemEvent(db, {
     ...eventOf(DEAD_TURN_ALERTED_EVENT, eventIdOf(DEAD_TURN_ALERTED_EVENT, messageId), ref),
     severity: "error",
-    reason: undelivered ? "resposta_nao_entregue" : "segunda_interrupcao",
+    reason: why.code,
   });
   // o leitor de ocorrências morreu junto, nas duas vezes: a releitura da falha (M7.5.8) olha a grave que ficou sem dono
   const { rereadAfterReplyFailure } = await import("@/lib/guest-ai-incidents/detector.server");
@@ -289,18 +294,27 @@ export async function runDeadTurnResume(deps: SweepDeps = {}): Promise<DeadTurnR
         const seen = new Map<string, number>(
           (events.data as Array<{ id: string; created_at: string | null }>).map((e) => [e.id, ms(e.created_at) ?? now()]),
         );
+        // só o Airbnb tem a varredura; leitura que falha lança e a conversa fica para a próxima execução
+        const pause = airbnb ? pauseEndOf(messages) : null;
+        const pauseAttemptsOver = pause !== null && nextPauseAttempt(await readPauseAttempts(db, pause), gens.data as SweepGeneration[], now()) === "exhausted";
         const plan = planDeadTurn({
           messages,
           generations: gens.data as SweepGeneration[],
           resumedAt: seen.get(resumeId) ?? null,
           sweepCovers: airbnb,
           recoverWritten: !airbnb && !explained,
+          pauseAttemptsOver,
           nowMs: now(),
           maxAgeMs: cfg.maxAgeMs,
         });
         if (!plan) continue;
         if (plan.step === "alert") {
-          if (await alertOnce(db, c, messageId, seen, now(), plan.undelivered !== null)) res.alerted++;
+          const why = plan.pauseFailed
+            ? { text: PAUSE_RESUME_FAILED_REASON, code: "retomada_apos_pausa" }
+            : plan.undelivered !== null
+              ? { text: UNDELIVERED_REASON, code: "resposta_nao_entregue" }
+              : { text: DEAD_TURN_REASON, code: "segunda_interrupcao" };
+          if (await alertOnce(db, c, messageId, seen, now(), why)) res.alerted++;
           continue;
         }
         if (airbnb && plan.generationAt === null && !(await aiWasOn(db, c.property_id, plan.triggerCreatedAt))) continue;

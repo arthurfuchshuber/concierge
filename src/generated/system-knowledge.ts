@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-27T20:01:03.931Z";
+export const GENERATED_AT = "2026-12-27T20:07:30.215Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -6000,6 +6000,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e8f190a33bbda7aa9f9e7756538f0c97"
   },
   {
+    "doc_key": "rule:nextPauseAttempt",
+    "kind": "rule",
+    "title": "Regra — nextPauseAttempt",
+    "content": "Decisão PURA: qual tentativa pode ser reservada agora. `at[n]` = quando a tentativa n foi reservada. Geração encerrada\ndepois da reserva prova que aquele turno terminou, e a vez fica livre antes do prazo.",
+    "source_path": "src/lib/post-pause-sweep.server.ts",
+    "audience": [],
+    "content_hash": "05717c9c0d487397e96510b504c31768"
+  },
+  {
     "doc_key": "rule:nextRecordName",
     "kind": "rule",
     "title": "Regra — nextRecordName",
@@ -6040,7 +6049,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "kind": "rule",
     "title": "Regra — NO_GENERATION_MIN_MS",
     "content": "Sem geração, o disparo pode ainda estar na fila: até 180 s atrás do lote anterior (maior prazo de uma rotina), mais\n45 s de espera da reserva e 95 s de turno = 320 s. Não encurte sem ler a fila: turno na fila não é turno morto.",
-    "source_path": "src/lib/dead-turn-resume.server.ts",
+    "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
     "content_hash": "8ff0fd31bd877de6c361481bca2c9de7"
   },
