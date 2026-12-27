@@ -101,6 +101,25 @@ describe("abertura", () => {
     expect(push.sent).toEqual([]);
     expect(trail()).toEqual([{ needs_person: "not_yet", incident_severity: "normal", contract_version: 1 }]);
   });
+  it.each([{ kind: "transferred", urgent: false }, { kind: "conducting" }] as const)("ainda cabe orientação e a resposta deu $kind ⇒ nada abre, e o rastro guarda os dois (M7.5.89)", async (verdict) => {
+    let settle: (v: typeof verdict) => void = () => undefined;
+    const reply = new Promise<typeof verdict>((ok) => (settle = ok));
+    const seen: unknown[] = [];
+    const onReading = (v: unknown) => {
+      seen.push(v); // a leitura chega antes de a resposta terminar
+      settle(verdict);
+    };
+    await runIncidentDetector({ conversationId: "c1", trigger: "guest", messageId: "g1", reply, onReading }, { db: db(t), llm: answer(open({ needsPerson: "not_yet" })), enabled: true });
+    expect(seen).toEqual(["not_yet"]);
+    expect(incidents()).toEqual([]);
+    expect(trail()).toEqual([{ needs_person: "not_yet", incident_severity: "normal", reply: verdict.kind, contract_version: 1 }]);
+  });
+  it("leitura de outra mensagem, mais nova, não chega à resposta desta (M7.5.89)", async () => {
+    t["property_chat_messages"]!.push(m("g2", "guest", 1, "E o chuveiro também"));
+    const seen: unknown[] = [];
+    await runIncidentDetector({ conversationId: "c1", trigger: "guest", messageId: "g1", onReading: (v) => seen.push(v) }, { db: db(t), llm: answer(open({ needsPerson: "not_yet" })), enabled: true });
+    expect(seen).toEqual([]);
+  });
   it("não conseguir entrar também: enquanto cabe orientação, a grave não abre", async () => {
     await read(answer(open({ severity: "grave", category: "acesso", needsPerson: "not_yet" })));
     expect(incidents()).toEqual([]);

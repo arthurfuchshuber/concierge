@@ -10,7 +10,7 @@ import {
   type PendingReply,
 } from "@/lib/guest-ai-incidents/pending-reply.server";
 import { contingencyReason } from "@/lib/guest-ai/contingency";
-import { applyHandoffAlert } from "@/lib/handoff-alert";
+import { applyHandoffAlert, OPEN_PROBLEM_SEPARATOR } from "@/lib/handoff-alert";
 import { recordProblemTransfer } from "@/lib/guest-ai-incidents/problem-transfer.server";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
@@ -158,20 +158,20 @@ describe("o que conta como pergunta sem resposta", () => {
     expect(await fail(t, "m3", 90, COMMERCIAL_CONTINGENCY_REASON)).toBe(true);
     expect(await load(t)).toMatchObject({ handoffAt: at(90), messageIds: ["m1", "m2", "m3"] });
   });
-  it("C4: um pedido da IA no meio quebra a corrente, mesmo que outra falha apague o motivo dele", async () => {
+  it("C4: um pedido da IA no meio quebra a corrente, mesmo com outra falha depois, e o motivo dele fica", async () => {
     const { t } = await queued();
     await handoff(t, "Chuveiro queimado", 10);
     expect(await load(t)).toBeNull();
     await handoff(t, "Chuveiro queimado", 60);
     expect(await fail(t, "m2", 100)).toBe(false);
-    expect(c1(t)["handoff_reason"]).toBe(CONTINGENCY_REASON);
+    expect(c1(t)["handoff_reason"]).toBe(`${CONTINGENCY_REASON}${OPEN_PROBLEM_SEPARATOR}Chuveiro queimado`);
     expect(await load(t)).toBeNull();
   });
-  it("C4: o pedido somado ao motivo da falha também quebra, mesmo apagado depois", async () => {
+  it("C4: o pedido somado ao motivo da falha também quebra, e continua no chamado", async () => {
     const { t } = await queued();
     await handoff(t, "Chuveiro queimado", 10);
     expect(await fail(t, "m2", 50)).toBe(false);
-    expect(c1(t)["handoff_reason"]).toBe(CONTINGENCY_REASON);
+    expect(c1(t)["handoff_reason"]).toBe(`${CONTINGENCY_REASON}${OPEN_PROBLEM_SEPARATOR}Chuveiro queimado`);
     expect(await load(t)).toBeNull();
   });
   it("falha dentro de um chamado que já existia não vira item", async () => {

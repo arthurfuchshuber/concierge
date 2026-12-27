@@ -43,6 +43,7 @@ function fakeDb(rows: Rows, rpc: (fn: string, args: Record<string, unknown>) => 
       const q: Record<string, unknown> = {
         select: () => q,
         eq: (k: string, v: unknown) => (filters.push([k, v]), q),
+        is: (k: string, v: null) => (filters.push([k, v ?? undefined]), q),
         gt: (k: string, v: string) => (gts.push([k, v]), q),
         neq: () => q,
         in: () => q,

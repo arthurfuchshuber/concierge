@@ -13,7 +13,7 @@
  */
 import { CAPABILITY_IDS, isCapabilityId } from "./capabilities";
 import { parseNameClaims } from "../validation/name-claims";
-import { parseTeamDecision, TEAM_EFFECTS, TEAM_MINUTES, TEAM_OPTION_MAX_CHARS, TEAM_QUESTION_MAX_CHARS, TEAM_SUBJECTS } from "@/lib/team-decision";
+import { parseTeamDecision, TEAM_EFFECTS, TEAM_MINUTES, TEAM_OPTION_MAX_CHARS, TEAM_QUESTION_MAX_CHARS, TEAM_REST_MAX_CHARS, TEAM_SUBJECTS } from "@/lib/team-decision";
 import { parseStayClaims } from "../validation/stay-claims";
 import { VISUAL_DIAGNOSIS_SPEC, parseVisualDiagnosis, type VisualDiagnosis } from "../vision/analyzer";
 import {
@@ -69,7 +69,7 @@ const V5_KEYS = ["guestEtas", "milestoneQuote"] as const;
 /** Visão de incidentes (decisão v6, 07/11/2026): exige TODAS as chaves v5 + esta. */
 const V6_KEYS = ["visualDiagnosis"] as const;
 /** Chave OPCIONAL da v6 (01/12/2026): não define versão; ausente ou malformada ⇒ `null` (enriquecimento). */
-const V6_OPTIONAL_KEYS = ["deferredMaintenance", "teamDecision"] as const;
+const V6_OPTIONAL_KEYS = ["deferredMaintenance", "teamDecision", "requestWithdrawn"] as const;
 /**
  * Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026): exige TODAS as chaves v6 + estas. Só é pedido ao modelo com a chave
  * `GUEST_AI_UNIT_REFS_V7` ligada; com ela desligada a cadeia exige a v6 e uma v7 vira `version_mismatch`.
@@ -494,6 +494,8 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
   const deferredMaintenance = version >= 6 ? parseDeferredMaintenance(raw["deferredMaintenance"]) : null;
   if (has(raw, "teamDecision") && version < 6) return fail("mixed_version", "teamDecision");
   const teamDecision = version >= 6 ? parseTeamDecision(raw["teamDecision"]) : null;
+  if (has(raw, "requestWithdrawn") && version < 6) return fail("mixed_version", "requestWithdrawn");
+  const requestWithdrawn = version >= 6 ? parseRequestWithdrawn(raw["requestWithdrawn"]) : null;
   let unitRefs: UnitRef[] | undefined;
   let answers: string[] | undefined;
   if (version === 7) {
@@ -528,7 +530,7 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
     ...(commitmentKinds ? { commitmentKinds } : {}),
     ...(promisedTimes ? { promisedTimes } : {}),
     ...(guestEtas ? { guestEtas, milestoneQuote: milestoneQuote ?? null } : {}),
-    ...(version >= 6 ? { visualDiagnosis, deferredMaintenance, teamDecision } : {}),
+    ...(version >= 6 ? { visualDiagnosis, deferredMaintenance, teamDecision, ...(requestWithdrawn ? { requestWithdrawn } : {}) } : {}),
     ...(version === 7 ? { unitRefs, answers } : {}),
     ...(credentialDecision ? { credentialDecision } : {}),
     // malformada ⇒ nada foi atendido (a resposta em texto segue normalmente)
@@ -566,6 +568,15 @@ function looksTruncated(t: string): boolean {
     else if (c === "}" || c === "]") depth -= 1;
   }
   return inStr || depth > 0;
+}
+
+/** Desistência sem trecho legível não encerra nada. */
+function parseRequestWithdrawn(v: unknown): { quote: string; rest?: string } | null {
+  const o = typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const quote = typeof o["quote"] === "string" ? o["quote"].trim() : "";
+  if (!quote || quote.length > DECISION_LIMITS.quoteMaxChars) return null;
+  const rest = typeof o["rest"] === "string" ? o["rest"].trim().slice(0, TEAM_REST_MAX_CHARS) : "";
+  return { quote, ...(rest ? { rest } : {}) };
 }
 
 /**
@@ -612,7 +623,8 @@ export const DECISION_FORMAT_SPEC = `Responda APENAS com um objeto JSON com exat
  "milestoneQuote": string|null (com hospitalityMilestone, o trecho literal da mensagem do hóspede que confirma a entrada ou a saída, até ${DECISION_LIMITS.quoteMaxChars} caracteres; null sem marco),
  ${VISUAL_DIAGNOSIS_SPEC},
  "deferredMaintenance": null | {"item": string até ${DEFERRED_ITEM_MAX_CHARS} caracteres, "evidence": [ids das mensagens do hóspede], "quote": trecho literal} (só detalhe menor que não impede o uso; null nos demais casos),
- "teamDecision": null | {"subject": ${q(TEAM_SUBJECTS)}, "question": pergunta objetiva para a equipe até ${TEAM_QUESTION_MAX_CHARS} caracteres, "options": [2 a 3 respostas possíveis e distintas: {"effect": ${q(TEAM_EFFECTS)}, "text": string até ${TEAM_OPTION_MAX_CHARS} caracteres|null, "time": "HH:MM"|null, "inMinutes": inteiro de ${TEAM_MINUTES.min} a ${TEAM_MINUTES.max}|null}]} (o que só a equipe resolve; em entry_time e exit_time, grant e grant_with_charge levam time ou inMinutes, nunca os dois, e text null; nos demais casos só text; nunca valores, senhas nem, em reservation, concessão; com teamDecision, marque handoff com urgência normal e declare team_relay; null nos demais casos)}
+ "teamDecision": null | {"subject": ${q(TEAM_SUBJECTS)}, "question": pergunta objetiva para a equipe até ${TEAM_QUESTION_MAX_CHARS} caracteres, "options": [2 a 3 respostas possíveis e distintas: {"effect": ${q(TEAM_EFFECTS)}, "text": string até ${TEAM_OPTION_MAX_CHARS} caracteres|null, "time": "HH:MM"|null, "inMinutes": inteiro de ${TEAM_MINUTES.min} a ${TEAM_MINUTES.max}|null}], "rest": string até ${TEAM_REST_MAX_CHARS} caracteres|null (o que mais a equipe precisa responder ou fazer agora e que essas respostas não resolvem)} (o que só a equipe resolve, um assunto por pergunta; em entry_time e exit_time, grant e grant_with_charge levam time ou inMinutes, nunca os dois, e text null; nos demais casos só text; nunca valores, senhas nem, em reservation, concessão; com teamDecision, marque handoff com urgência normal e declare team_relay; null nos demais casos),
+ "requestWithdrawn": null | {"quote": trecho literal da mensagem atual, até ${DECISION_LIMITS.quoteMaxChars} caracteres, "rest": string até ${TEAM_REST_MAX_CHARS} caracteres|null (o que a equipe ainda precisa responder sobre outro ponto daquela pergunta)} (só quando a pessoa desiste de um pedido que espera a equipe ou aceita seguir pela regra)}
 Listas com no máximo ${DECISION_LIMITS.listMaxItems} itens.`;
 
 /**

@@ -148,6 +148,19 @@ export async function completeGuideTurn(
 
   const reply = (ai?.reply ?? "").trim();
   if (!reply) return { reply: "", handoff };
+  // M7.5.88: a retomada pode ter ficado com esta resposta enquanto o turno demorava; quem perde a reserva não grava.
+  // Reserva que falhou por erro não cala o guia: a retomada também não anda sem a dela.
+  if (
+    ai?.turnId &&
+    (await records.claimGuideDelivery(
+      supabaseAdmin,
+      { ...originOf(turn), turnId: ai.turnId },
+      "entrega",
+    )) === "exists"
+  ) {
+    await records.recordReplyNotSent(supabaseAdmin, originOf(turn), ai, "duplicate");
+    return { reply: "", handoff };
+  }
   // Última conferência colada na gravação (o aviso acima leva tempo). Resta a janela entre esta leitura e a gravação.
   const last = await checkBarrier();
   if (last !== "clear") {

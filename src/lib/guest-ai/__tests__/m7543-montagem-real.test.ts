@@ -9,7 +9,7 @@ import { assemblyDb, turnRpcs, type Row, type Tables } from "./helpers/montagem-
 import { v6 } from "./helpers/b23-chain";
 
 type Request = { messages: Array<{ role: string; content: unknown }> };
-const edge = vi.hoisted(() => ({ client: null as unknown, answers: [] as unknown[], requests: [] as unknown[], push: [] as unknown[], reader: '{"action":"none"}' }));
+const edge = vi.hoisted(() => ({ client: null as unknown, answers: [] as unknown[], requests: [] as unknown[], push: [] as unknown[], reader: '{"action":"none"}', writing: null as null | (() => void) }));
 // a fábrica do cliente, e não o módulo do projeto: importado em paralelo, o módulo trocado às vezes volta como o real
 vi.mock("@supabase/supabase-js", async (orig) => ({
   ...(await orig<object>()),
@@ -24,6 +24,7 @@ vi.mock("@/lib/guest-ai/llm/providers/lovable-gateway.server", () => ({
       const base = { kind: "ok", finishReason: "stop", usage: { inputTokens: 9, outputTokens: 9, totalTokens: 18 }, requestId: "r" };
       // leitores à parte (ocorrência, marcos, presença) não acham nada: aqui só interessa o turno
       if (!isTurn(r)) return { ...base, text: edge.reader };
+      edge.writing?.(); // o que acontece no banco enquanto a IA escreve
       const next = edge.answers.length > 1 ? edge.answers.shift() : edge.answers[0];
       const tool = (next as { tool?: string }).tool;
       if (tool) return { ...base, text: "", finishReason: "tool_calls", toolCalls: [{ id: "t1", name: tool, arguments: JSON.stringify((next as { args: unknown }).args) }] };
@@ -88,6 +89,7 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_URL", "http://banco.teste");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "teste");
   edge.reader = '{"action":"none"}';
+  edge.writing = null;
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(NOW) });
   for (const m of ["info", "log", "warn"] as const) vi.spyOn(console, m).mockImplementation(() => undefined);
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
@@ -389,6 +391,53 @@ describe("o que entrou em 27/12", () => {
     const a = await search(true);
     expect(calls()).toBe(2);
     expect(JSON.stringify(a.turn[1]!.messages)).toContain("idade_da_consulta_min");
+  });
+
+  it("M7.5.87: a pessoa aceitou o horário ⇒ a IA responde, o cartão sai e só a chave segue com a equipe", async () => {
+    const key = "Como a hóspede retira a chave?";
+    const card = "Decisão pendente: entrada antecipada";
+    for (const [reason, status] of [[card, "ai"], [`${key} • Também em aberto: ${card}`, "needs_human"]] as const) {
+      const t = scene("Tranquilo, chegamos às 15h então, obrigada", {
+        guest_ai_human_decisions: [{ id: "q1", tenant_id: OWNER, property_id: PROP, conversation_id: CONV, trigger_message_id: "m0", kind: "early_checkin", question_text: "Entrar antes das 15h?", options: [], status: "pending", created_at: "2026-12-27T20:00:00Z" }],
+      });
+      Object.assign(t["property_chat_conversations"]![0]!, { status: "needs_human", handoff_reason: reason, handoff_urgency: "high", handoff_at: "2026-12-27T20:30:00Z" });
+      const reply = "Combinado! Até mais tarde.";
+      const a = await attend(
+        t,
+        [says({ reply, groundedOn: [], intents: ["acknowledgment"], caseRelation: "related" }), says({ reply, groundedOn: [], intents: ["acknowledgment"], caseRelation: "related", requestWithdrawn: { quote: "chegamos às 15h então", rest: null } })],
+        { rpcs: { guest_ai_decision_expire: () => ({ result: "expired" }) } },
+      );
+      expect(a.r, status).toMatchObject({ reply, handoff: false });
+      expect(a.rpc("guest_ai_decision_expire")).toEqual([{ p_decision_id: "q1" }]);
+      expect(t["property_chat_conversations"]![0], status).toMatchObject({ status, handoff_reason: status === "ai" ? null : key });
+      expect(a.events("guest_ai.decision_withdrawn")).toHaveLength(1);
+      expect(edge.push).toHaveLength(1);
+    }
+  });
+
+  it("M7.5.92: o problema que estava com a equipe é encerrado enquanto a IA escreve ⇒ a resposta sai e ninguém é chamado", async () => {
+    const reply = "De nada! Qualquer coisa, é só chamar por aqui.";
+    for (const closes of [true, false]) {
+      const incident: Row = { id: "i1", tenant_id: OWNER, property_id: PROP, conversation_id: CONV, reservation_id: RES, summary: "Chuveiro sem água quente", severity: "normal", category: null, status: "open", opened_at: "2026-12-27T19:00:05Z", opened_message_id: "m0", resolved_at: null, resolved_by: null };
+      const t = scene("Voltou a funcionar, obrigado", {
+        property_chat_messages: [
+          { ...guest("O chuveiro está sem água quente"), id: "m0", created_at: "2026-12-27T19:00:00.000Z" },
+          { ...guest("Estamos indo verificar"), id: "m1", role: "assistant", sender_type: "human", created_at: "2026-12-27T19:10:00.000Z" },
+          guest("Voltou a funcionar, obrigado"),
+        ],
+        guest_ai_incidents: [incident],
+      });
+      if (closes) edge.writing = () => Object.assign(incident, { status: "resolved", resolved_by: "ai", resolved_at: "2026-12-27T20:59:30Z" });
+      else edge.writing = null;
+      const a = await attend(t, says({ reply, groundedOn: [], intents: ["acknowledgment"], caseRelation: "related" }));
+      if (closes) {
+        expect(a.r).toMatchObject({ reply, handoff: false });
+        expect(a.turn).toHaveLength(1);
+        expect(t["property_chat_conversations"]![0]).toMatchObject({ status: "ai" });
+        expect(a.push).toEqual([]);
+      } else expect(a.r).toMatchObject({ handoff: true });
+      expect(a.gaps).toEqual([]);
+    }
   });
 
   it("saída tardia com outro hóspede entrando no dia ⇒ não abre pergunta com botões", async () => {

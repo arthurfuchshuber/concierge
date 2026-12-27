@@ -9,9 +9,12 @@ import {
   resolveSide,
   type ManagerSide,
   type SideDeduction,
+  sumManagementFees,
+  type GestaoDerivada,
   type SideStatus,
   type SplitReservation,
 } from "./management-fee";
+import { paidReservationIds, type EarningsRow } from "@/lib/listing-earnings";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnySb = any;
@@ -169,4 +172,40 @@ export async function loadManagerSides(db: AnySb, propertyIds: string[]): Promis
     byProperty.set(id, uniq.length === 1 ? (perfilById.get(uniq[0])?.status ?? null) : null);
   }
   return { byProperty, perfis, avisos };
+}
+
+// Taxa de gestão das reservas PAGAS no período (27/12/2026, fonte única): as reservas vêm das próprias linhas do extrato
+// (`reservation_ids`), nunca de outra consulta por check-in, para gestão e faturamento falarem das mesmas reservas.
+export const GESTAO_SEM_LISTA =
+  "a taxa de gestão pelos pagamentos não foi calculada: o banco ainda não manda a lista das reservas pagas (falta aplicar a atualização de 27/12)";
+
+export async function loadPaidManagementFees(
+  db: AnySb,
+  rows: readonly EarningsRow[],
+  propertyIds: string[],
+): Promise<{ gestao: GestaoDerivada | null; avisos: string[] }> {
+  const ids = paidReservationIds(rows);
+  if (ids == null) return { gestao: null, avisos: [GESTAO_SEM_LISTA] };
+  if (!ids.length) return { gestao: null, avisos: [] };
+  const reservas: Array<SplitReservation & { property_id: string }> = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const r = await db
+      .from("property_reservations")
+      .select("id, property_id, status, net_total, amount, cleaning_fee, cohost_payout")
+      .in("id", ids.slice(i, i + 200))
+      .limit(200);
+    if (r.error)
+      return {
+        gestao: null,
+        avisos: ["não consegui ler as reservas pagas: taxa de gestão dos pagamentos não calculada"],
+      };
+    reservas.push(...((r.data ?? []) as Array<SplitReservation & { property_id: string }>));
+  }
+  const lados = await loadManagerSides(db, propertyIds);
+  const gestao = sumManagementFees(
+    reservas,
+    (r) =>
+      lados.byProperty.get((r as SplitReservation & { property_id: string }).property_id) ?? null,
+  );
+  return { gestao, avisos: lados.avisos };
 }

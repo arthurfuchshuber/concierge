@@ -38,7 +38,7 @@ describe("turno longo", () => {
     expect(msgs).toMatch(/requestTurnDispatch\(admin, /);
     expect(readFileSync("src/lib/post-pause-sweep.server.ts", "utf8")).toMatch(/dispatchAirbnbAiTurn\(d, t\)/);
     const route = readFileSync("src/routes/api/public/ia.turno.ts", "utf8");
-    expect(route).toMatch(/runAirbnbAiTurn\(supabaseAdmin, turn, \{ longTurn: true \}\)/);
+    expect(route).toMatch(/runAirbnbAiTurn\(supabaseAdmin, turn, \{ longTurn: true, onWait: /);
     expect(route).toMatch(/CRON_SECRET/);
     expect(readFileSync("src/lib/guest-ai/slot.server.ts", "utf8")).toMatch(/longTurn: req\.longTurn === true/);
   });

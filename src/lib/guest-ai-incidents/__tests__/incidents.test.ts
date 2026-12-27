@@ -193,7 +193,7 @@ describe("incidentes · contexto do leitor (M7.5.26)", () => {
       const system = String(buildDetectorMessages({ trigger: "guest", entry: "not_confirmed", open: [], recentlyResolved: [], messages: [], ...(proposals ? { proposals } : {}) })[0]!.content);
       expect(system).toContain("antes de ela ser respondida");
       expect(system).toContain("ainda não é não conseguir entrar, mesmo já na porta");
-      expect(system).toContain("ele fez o que foi orientado e continua igual");
+      expect(system).toContain("a orientação foi seguida e continua igual");
       expect(system).toContain("Risco à segurança ou à saúde de alguém não espera nada disso");
       expect(system.indexOf("a ocorrência é grave, venha de onde vier")).toBeLessThan(system.indexOf("antes de ela ser respondida"));
     }

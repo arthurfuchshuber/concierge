@@ -1129,6 +1129,51 @@
   "destino": "muda",
   "motivo": "conserta rótulo incoerente quando o calendário comprova; não barra sozinho"
  },
+ "guest-ai/validation/reservation-change-proof.ts#DATE_ASPECT": {
+  "palavras": 4,
+  "destino": "fica",
+  "motivo": "fato: confere data, noites e hóspedes citados com a reserva de agora; só libera com a prova da plataforma (M7.5.91)"
+ },
+ "guest-ai/validation/reservation-change-proof.ts#ENTRY": {
+  "palavras": 5,
+  "destino": "fica",
+  "motivo": "fato: confere data, noites e hóspedes citados com a reserva de agora; só libera com a prova da plataforma (M7.5.91)"
+ },
+ "guest-ai/validation/reservation-change-proof.ts#EXIT": {
+  "palavras": 5,
+  "destino": "fica",
+  "motivo": "fato: confere data, noites e hóspedes citados com a reserva de agora; só libera com a prova da plataforma (M7.5.91)"
+ },
+ "guest-ai/validation/reservation-change-proof.ts#MONTHS": {
+  "palavras": 34,
+  "destino": "fica",
+  "motivo": "fato: confere data, noites e hóspedes citados com a reserva de agora; só libera com a prova da plataforma (M7.5.91)"
+ },
+ "guest-ai/validation/reservation-change-proof.ts#NEUTRAL_CHANGE": {
+  "palavras": 4,
+  "destino": "fica",
+  "motivo": "fato: confere data, noites e hóspedes citados com a reserva de agora; só libera com a prova da plataforma (M7.5.91)"
+ },
+ "guest-ai/validation/reservation-change-proof.ts#NIGHTS": {
+  "palavras": 4,
+  "destino": "fica",
+  "motivo": "fato: confere data, noites e hóspedes citados com a reserva de agora; só libera com a prova da plataforma (M7.5.91)"
+ },
+ "guest-ai/validation/reservation-change-proof.ts#NOT_PROVEN": {
+  "palavras": 42,
+  "destino": "fica",
+  "motivo": "fato: confere data, noites e hóspedes citados com a reserva de agora; só libera com a prova da plataforma (M7.5.91)"
+ },
+ "guest-ai/validation/reservation-change-proof.ts#PEOPLE": {
+  "palavras": 17,
+  "destino": "fica",
+  "motivo": "fato: confere data, noites e hóspedes citados com a reserva de agora; só libera com a prova da plataforma (M7.5.91)"
+ },
+ "guest-ai/validation/reservation-change-proof.ts#WEEKDAYS": {
+  "palavras": 19,
+  "destino": "fica",
+  "motivo": "fato: confere data, noites e hóspedes citados com a reserva de agora; só libera com a prova da plataforma (M7.5.91)"
+ },
  "guest-ai/validation/unit-mentions.ts#ABBREV": {
   "palavras": 6,
   "destino": "muda",

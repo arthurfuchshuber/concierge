@@ -92,6 +92,9 @@ export function lastSpeech(messages: readonly SweepMessage[]): { m: SweepMessage
 
 /** Geração já gravada para a mensagem-gatilho. */
 export interface SweepGeneration {
+  id?: string;
+  outcome_kind?: string | null;
+  suggested_text?: string | null;
   created_at: string | null;
   state?: string | null;
   outcome_code?: string | null;

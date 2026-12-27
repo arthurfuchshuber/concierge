@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { loadManagerSides } from "../management-side.server";
+import {
+  GESTAO_SEM_LISTA,
+  loadManagerSides,
+  loadPaidManagementFees,
+} from "../management-side.server";
+import type { EarningsRow } from "@/lib/listing-earnings";
 
 // Cliente falso com a mesma forma das consultas do supabase-js usadas pelo leitor (só o que ele chama).
 type Rows = Record<string, Array<Record<string, unknown>>>;
@@ -120,5 +125,52 @@ describe("lado do gestor por perfil (leitura com a sessão da pessoa)", () => {
     const out = await loadManagerSides(fakeDb(base, ["channex_twin_links"]), ["p1"]);
     expect(out.byProperty.size).toBe(0);
     expect(out.avisos[0]).toMatch(/gêmeos/);
+  });
+});
+
+describe("gestão das reservas PAGAS no período (fonte única, 27/12/2026)", () => {
+  const linha = (over: Partial<EarningsRow>): EarningsRow => ({
+    channel: "airbnb",
+    property_id: "p1",
+    listing_id: "1",
+    listing_title: "Studio",
+    is_twin: false,
+    month: "2026-12",
+    state: "received",
+    currency: "BRL",
+    codes: [],
+    host_unknown: [],
+    net: 0,
+    host: 0,
+    cohost: 0,
+    channel_fee: 0,
+    cleaning_fee: 0,
+    extras: 0,
+    estimated_splits: 0,
+    ...over,
+  });
+  it("usa só as reservas das linhas pagas, nunca as previstas", async () => {
+    const rows = [
+      linha({ reservation_ids: ["r1"] }),
+      linha({ state: "scheduled", reservation_ids: ["r2"] }),
+    ];
+    const out = await loadPaidManagementFees(fakeDb(base), rows, ["p1"]);
+    expect(out.gestao?.reservasComGestao).toBe(1);
+    expect(out.gestao?.valor).toBe(50.6);
+    expect(out.gestao?.estimativa).toBe(true);
+  });
+  it("banco sem a lista das reservas: não deriva e avisa, nunca soma por check-in", async () => {
+    const out = await loadPaidManagementFees(fakeDb(base), [linha({})], ["p1"]);
+    expect(out.gestao).toBeNull();
+    expect(out.avisos).toEqual([GESTAO_SEM_LISTA]);
+  });
+  it("falha ao ler as reservas pagas vira aviso, não gestão zero", async () => {
+    const out = await loadPaidManagementFees(
+      fakeDb(base, ["property_reservations"]),
+      [linha({ reservation_ids: ["r1"] })],
+      ["p1"],
+    );
+    expect(out.gestao).toBeNull();
+    expect(out.avisos[0]).toMatch(/não consegui ler as reservas pagas/);
   });
 });

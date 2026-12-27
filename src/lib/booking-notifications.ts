@@ -10,7 +10,7 @@ import { truncateLine } from "@/lib/push-format";
 import { formatStayRange } from "@/lib/stay-range";
 
 export type BookingEvent =
-  | { kind: "new"; reservationId: string; guest: string | null; checkin: string; checkout: string; amount: number | null; currency: string | null }
+  | { kind: "new"; reservationId: string; guest: string | null; checkin: string; checkout: string; /** Líquido total da reserva (`noticeTotal`), nunca a parte de um só. */ amount: number | null; currency: string | null }
   | { kind: "request"; code: string; conversationId: string | null; guest: string | null; checkin: string; checkout: string }
   | { kind: "accepted"; code: string; guest: string | null; checkin: string; checkout: string }
   | { kind: "declined"; code: string; conversationId: string | null; guest: string | null; checkin: string; checkout: string }

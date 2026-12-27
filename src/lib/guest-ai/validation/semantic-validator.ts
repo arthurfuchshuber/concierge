@@ -48,8 +48,10 @@ import type { StayPhase } from "@/lib/guest-ai/types";
 import type { HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { checkRequestedEarlyCheckin, checkRequestedLateCheckout, unavailableStayAuthorizations, type StayAuthorization, type StayAuthorizations } from "@/lib/guest-ai/policy/stay-authorizations";
 import { TEXT_BLOCKS, asksToExtendStay, checkReplyAgainstDecision, suggestsStayExtension, type Suspicion, type TextCheck, type TextContext } from "./commitment-text";
+import { citesAmount } from "./monetary-output";
 import { canReconcileAvailabilityLabel } from "./reconcile";
-import { dateChangeShowsAvailability } from "@/lib/guest-ai/calendar-occupancy";
+import { dateChangeShowsAvailability, localDate } from "@/lib/guest-ai/calendar-occupancy";
+import { reservationChangeProof } from "./reservation-change-proof";
 import { checkUnitMentions, normalizeUnitName, UNIT_BLOCKS, type UnitCheckResult, type UnitCheckSummary } from "./unit-mentions";
 import type { TurnUnitRegistry } from "./unit-registry";
 
@@ -96,7 +98,7 @@ export interface SemanticReport {
   /** Tipos de compromisso recusados (enum, sem texto). */
   unauthorizedKinds: CommitmentKind[];
   /** B2.5 — resultado da leitura do texto (só tipos e idioma, nunca o texto). */
-  text: (Pick<TextCheck, "detectedKinds" | "undeclaredKinds" | "language"> & Partial<Pick<TextCheck, "wordOnly" | "suspicions">>) | null;
+  text: (Pick<TextCheck, "detectedKinds" | "undeclaredKinds" | "language"> & Partial<Pick<TextCheck, "wordOnly" | "suspicions" | "unprovenDone" | "usedReservationChange">>) | null;
   /** Etapa 2.1B — contagens da checagem de unidades (só números; `null` = registro ausente, checagem não rodou). */
   units?: UnitCheckSummary | null;
   /**
@@ -125,6 +127,8 @@ export interface SemanticInput {
   guard: OutputScanner | null;
   /** B2.4: autorizações de horário verificadas deterministicamente. Ausente ⇒ nada autorizado. */
   stayAuthorizations?: StayAuthorizations | null;
+  /** M7.5.91: a cadeia consegue reconferir a reserva antes de liberar "já foi alterada"? Ausente ⇒ a frase não tem prova. */
+  reservationRecheck?: boolean;
   /** B2.4: estado do atendimento humano por assunto. Ausente ⇒ só a regra B1 de `caseRelation`. */
   humanOwnership?: HumanOwnershipSnapshot | null;
   /** B2.5: horários oficiais LOCAIS (HH:MM) para interpretar permissões com horário no texto. */
@@ -292,6 +296,13 @@ export function onlyMilestoneSemanticBlocked(blocks: readonly SemanticBlock[]): 
   return blocks.length > 0 && blocks.every((b) => MILESTONE_SEMANTIC_BLOCKS.has(b));
 }
 
+/** Datas da estadia da conversa no fuso do imóvel; sem fuso ou sem estadia, nenhuma. */
+function stayDates(ctx: ConversationContext): { checkin: string | null; checkout: string | null } {
+  const s = ctx.guest.stay;
+  const at = (iso: string | null | undefined) => (iso && s?.timezone ? localDate(iso, s.timezone) : null);
+  return { checkin: at(s?.checkInAt), checkout: at(s?.checkOutAt) };
+}
+
 export function validateSemantics(input: SemanticInput): SemanticReport {
   const { decision: d, context: ctx, dossiers } = input;
   const blocks: SemanticBlock[] = [];
@@ -309,7 +320,6 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
   const own = input.humanOwnership;
   // Etapa 2.1B — leitura das unidades no texto (pura), feita uma vez aqui: os bloqueios entram no passo 6d e, desde a
   // M7.1 F1, a prova de oferta do portfólio também alimenta as regras de alternativa (3) e de disponibilidade (B2.5).
-  const unitCheck = unitCheckEarly;
 
   // B2.5 — o TEXTO confrontado com a estrutura e com a evidência do sistema (fail-closed). A leitura é feita AQUI,
   // antes das regras, porque a condição 5 da reconciliação factual (Etapa 2.1A) precisa saber se há colisão com o
@@ -322,7 +332,20 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     humanOwnershipActive: !!own?.active || ctx.humanOwnership.openCaseCount > 0,
     calendarAvailability: auth.calendarAvailability,
     ...(portfolioClause ? { availabilityInClause: portfolioClause } : {}),
+    ...(input.reservationRecheck ? { reservationChange: reservationChangeProof(ctx.guest.reservationAlteration, stayDates(ctx)) } : {}),
   });
+
+  // M7.5.85: numa citação sem oferta basta o número comprovado. Com valor, disponibilidade ou acesso na mesma resposta,
+  // vale a regra inteira, com o tipo e a prova de cada caso. Senha escrita à mão já foi recusada na conferência de forma.
+  const numberProves =
+    d.strategy !== "suggest_alternatives" &&
+    d.credentialIntent === "none" &&
+    !text.detectedKinds.some((k) => k === "availability" || k === "credential_release") &&
+    !citesAmount(d.reply);
+  const unitCheck =
+    unitCheckEarly?.blocks.includes("text_unit_unverified") && numberProves
+      ? checkUnitMentions(d.reply, input.units, { numberProves })
+      : unitCheckEarly;
 
   // 1) Compromissos: tipo declarado e autorizado pelo sistema.
   const kinds = commitmentKindsOf(d);
@@ -394,7 +417,7 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     // Mesmo assunto sob responsabilidade humana: nada de segunda ação paralela (novo encaminhamento),
     // salvo emergência ou mudança relevante de prioridade (urgência alta acima da registrada).
     const escalation = sig.intents.includes("emergency") || (d.handoff.urgency === "high" && own.urgency !== "high");
-    if (d.caseRelation === "related" && d.handoff.needed && !escalation && input.teamTopic?.state !== "ack" && input.teamTopic?.state !== "waiting")
+    if (d.caseRelation === "related" && d.handoff.needed && !escalation && input.teamTopic?.state !== "ack" && input.teamTopic?.state !== "waiting" && !input.teamTopic?.withdrawn)
       add("protected_topic_second_action");
     // Assunto ambíguo: não assumir que é independente — nenhum compromisso até esclarecer.
     if (d.caseRelation === "ambiguous" && d.commitments.length > 0) add("ambiguous_topic_commitment");
@@ -464,7 +487,7 @@ export function validateSemantics(input: SemanticInput): SemanticReport {
     verdict: blocks.length ? "block" : "pass",
     blocks,
     unauthorizedKinds,
-    text: { detectedKinds: text.detectedKinds, undeclaredKinds: text.undeclaredKinds, language: text.language, ...(wordOnly.length ? { wordOnly, suspicions } : {}) },
+    text: { detectedKinds: text.detectedKinds, undeclaredKinds: text.undeclaredKinds, language: text.language, ...(text.unprovenDone ? { unprovenDone: text.unprovenDone } : {}), ...(text.usedReservationChange ? { usedReservationChange: true as const } : {}), ...(wordOnly.length ? { wordOnly, suspicions } : {}) },
     // sem registro a forma do relatório é a de antes (compatibilidade com chamadas diretas)
     ...(input.units ? { units, unitRejected } : {}),
   };

@@ -188,38 +188,29 @@ describe("repasse ao proprietário com a gestão dos pagamentos (fórmula de 02/
       20,
       sumManagementFees([r({ cohost_payout: null })], () => est),
     );
-    expect(comPct.componentes.taxaGestao).toBe(200);
-    expect(comPct.repasseLiquido).toBe(670);
+    // sem gestão derivada, o % incide sobre o valor pago pelas reservas (bruto − comissão), regra de 27/12/2026
+    expect(comPct.componentes.taxaGestao).toBe(194);
+    expect(comPct.repasseLiquido).toBe(676);
   });
-  it("consolidado usa o lado de cada imóvel", () => {
+  it("consolidado usa a gestão das reservas pagas, com o lado de cada imóvel", () => {
+    const sides: Record<string, ReturnType<typeof resolveSide>> = {
+      p1: conf,
+      p2: resolveSide(deduceManagerSide(["a", "b", "c"].map(casa)), "host"),
+    };
+    const pagas = [
+      { ...studio("a"), property_id: "p1" },
+      { ...casa("b"), property_id: "p2" },
+    ];
     const out = consolidateFinance({
-      reservations: [
-        {
-          ...studio("a"),
-          property_id: "p1",
-          checkin_date: "2026-12-01",
-          checkout_date: "2026-12-02",
-          source: "channex",
-          amount: 300,
-          ota_commission: 0,
-          host_net_payout: 169.4,
-        },
-        {
-          ...casa("b"),
-          property_id: "p2",
-          checkin_date: "2026-12-01",
-          checkout_date: "2026-12-02",
-          source: "channex",
-          amount: 510,
-          ota_commission: 0,
-          host_net_payout: 230,
-        },
-      ] as never,
+      earnings: [],
+      reservations: [],
       ledger: [],
       names: new Map(),
       taxaGestaoPct: null,
-      sideOf: (p) =>
-        p === "p1" ? conf : resolveSide(deduceManagerSide(["a", "b", "c"].map(casa)), "host"),
+      gestao: sumManagementFees(
+        pagas,
+        (r) => sides[(r as (typeof pagas)[number]).property_id] ?? null,
+      ),
     });
     expect(out.repasseGlobal.componentes.taxaGestao).toBe(170.6);
     expect(out.repasseGlobal.repasseEhEstimativa).toBe(false);

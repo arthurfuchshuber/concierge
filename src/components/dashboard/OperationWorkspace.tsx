@@ -6948,8 +6948,8 @@ function OccupancyPanel({
 
   /* CLIQUE NA RESERVA + NOME E VALOR NA BARRA (pedido explícito, 15–16/10/2026,
      mockups "Cal-Desktop"/"Cal-Mobile" aprovados): a barra mostra o nome do
-     hóspede e o VALOR FINAL DE PAGAMENTO da reserva (o repasse ao anfitrião,
-     `amount` = "Payout Amount" da Channex; bruto = amount + comissão) —
+     hóspede e o LÍQUIDO TOTAL da reserva (anfitrião + coanfitrião, `net_total`;
+     bruto = net_total + comissão) —
      e tocar nela abre o histórico da reserva numa janela central. */
   const [journeyReservationId, setJourneyReservationId] = useRestorableState<string | null>("occ:journey", null);
   /* COMEÇA EM HOJE: o quadro agora tem o período todo (passado e futuro), mas

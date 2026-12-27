@@ -16,6 +16,9 @@
  *
  * M7.5.54: enquanto a decisão só espera o toque nos botões (ninguém assumiu), a pessoa pode MUDAR o pedido. A IA leva a
  * pergunta nova (`teamDecision`) e diz a frase curta, quantas vezes o pedido mudar; quem troca o cartão é o código.
+ *
+ * M7.5.87: a pessoa também pode DESISTIR do pedido ou aceitar a regra. Aí não há mais assunto da equipe: o cartão sai e a
+ * IA responde normalmente. A IA declara (`requestWithdrawn`); aqui se confere o que dá para provar.
  */
 import { SUBJECT_KIND } from "@/lib/team-decision";
 import type { OpenCase } from "@/lib/guest-ai/types";
@@ -46,6 +49,14 @@ export const TEAM_RELAY_SAID_CODE = "team_relay_said";
  * A IA relê e conclui; mantido o silêncio, ele vale.
  */
 export const RELAY_ALREADY_SAID_NOTE = "aviso_ja_dado";
+/**
+ * M7.5.89: entra na nota de uma nova tentativa que já ia acontecer, quando a anterior transferiu um problema e o leitor de
+ * ocorrências entendeu que ainda cabe orientação. É aviso, nunca veto: vale o que a IA concluir.
+ */
+export const PROBLEM_STILL_OPEN_NOTE = "problem_still_open";
+/** M7.5.92: a ocorrência que estava com a equipe foi encerrada enquanto a IA escrevia. Vai com quem encerrou. */
+export const SUBJECT_CLOSED_NOTE = "assunto_encerrado";
+export type ClosedBy = "ia" | "equipe";
 /** Código gravado quando as tentativas se esgotam e só a equipe é avisada. */
 export const TEAM_TOPIC_HELD_CODE = "team_topic_held";
 /** Tamanho máximo da frase curta (assinatura estrutural; o conteúdo segue nos validadores de sempre). */
@@ -101,6 +112,8 @@ export interface TeamTopicVerdict {
   signal: "none" | "same_kind" | "relation";
   /** O pedido pendente mudou e a pergunta nova vai à equipe. */
   reask?: true;
+  /** M7.5.87: decisão pendente que o próprio hóspede encerrou; quem expira o cartão é o canal. */
+  withdrawn?: string;
   /** Só há decisões à espera do toque: nenhuma pessoa conduz o assunto, e a frase curta não tira a conversa da IA. */
   onlyPending?: true;
   /**
@@ -114,12 +127,29 @@ export function teamOwnedCases(cases: readonly OpenCase[]): OpenCase[] {
   return cases.filter((c) => c.teamOwned === true && c.topic !== null);
 }
 
+/** M7.5.92: ocorrências sob posse da equipe, as únicas que a leitura da conversa pode encerrar durante o turno. */
+export function teamOwnedIncidentIds(cases: readonly OpenCase[]): string[] {
+  return teamOwnedCases(cases).filter((c) => c.source === "incident").map((c) => c.id);
+}
+
+/**
+ * M7.5.92: os casos como estão AGORA. A encerrada deixa de ser da equipe; as demais seguem como estavam. Havendo outro
+ * assunto aberto, ela continua na lista: sem ela, uma mensagem sobre o que acabou seria atribuída ao caso que sobrou.
+ */
+export function withoutClosedCases(cases: readonly OpenCase[], closed: ReadonlySet<string>): OpenCase[] {
+  const left = cases.filter((c) => !closed.has(c.id));
+  if (!left.some((c) => c.topic !== null)) return left;
+  return cases.map((c) => (closed.has(c.id) ? { ...c, status: "resolved", teamOwned: false, ackUsed: false, relayedBefore: false } : c));
+}
+
 /** `reviewed`: a IA já recebeu a contradição de volta neste turno (a conclusão dela prevalece). */
 export function evaluateTeamTopic(
   d: ModelDecision,
   cases: readonly OpenCase[],
   reviewed = false,
   sameProblemReviewed = false,
+  /** O trecho de `requestWithdrawn` está mesmo numa mensagem do hóspede deste turno? */
+  withdrawalQuoted = false,
 ): TeamTopicVerdict {
   const owned = teamOwnedCases(cases);
   const open = cases.filter((c) => c.topic !== null);
@@ -180,6 +210,18 @@ export function evaluateTeamTopic(
   });
 
   if (sig.intents.includes("emergency")) return as("free");
+  // cancelamento e condição comercial ficam com a equipe mesmo assim: ali a palavra final é dela
+  if (
+    d.requestWithdrawn &&
+    withdrawalQuoted &&
+    related &&
+    onlyPending &&
+    owned.length === 1 &&
+    rigidKinds.length === 0 &&
+    !sameKind &&
+    asksKind !== owned[0]!.decisionKind
+  )
+    return { ...as("free"), protectedKinds: [], withdrawn: owned[0]!.id };
   if (!related && !rigid) {
     if (!otherTopic) return as("unclear");
     return as(sameKind && !reviewed ? "confirm" : "free");

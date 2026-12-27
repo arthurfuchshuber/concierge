@@ -3,14 +3,15 @@
 // Tudo recebe o cliente DA PESSOA (RLS) e a lista de imóveis que ela enxerga; nada aqui importa o cliente administrativo.
 // Só LÊ. Onde o dado não existe no cadastro, o resultado diz que não existe (não inventa).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
-import { sumManagementFees, type SideStatus } from "./management-fee";
+import type { GestaoDerivada } from "./management-fee";
 import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
 import { addressKey, buildPropertyComplex } from "@/lib/guest-ai/property-complex";
-import { groupByListing, type ReservationListingRow } from "@/lib/reservation-listing";
+import { byListing, groupEarnings, type EarningsRow } from "@/lib/listing-earnings";
 import {
   ledgerTotals,
   reconcileProperty,
   repasseLiquido,
+  totaisDoExtrato,
   type ReconcileReservation,
 } from "./finance-reconcile";
 
@@ -680,36 +681,31 @@ type LedgerRow = {
   paid_at: string | null;
 };
 
-/** Faturamento de cada anúncio de uma casa com gêmeo, isolado. */
-export function receitaPorAnuncio<T extends ReconcileReservation>(rows: T[], listings: ReadonlyMap<string, ReservationListingRow>) {
-  return groupByListing(rows, listings).map((g) => {
-    const { estadias, totais } = reconcileProperty(g.rows);
-    return {
-      anuncio: g.listing.title ?? "(anúncio não identificado)",
-      gemeo: g.listing.is_twin,
-      estadias,
-      receitaBruta: totais.faturamentoBruto,
-      comissaoCanal: totais.comissaoCanal,
-      taxaLimpeza: totais.taxaLimpeza,
-      repasseCoAnfitriao: totais.repasseCoAnfitriao,
-      liquidoDoAnfitriao: totais.liquidoDoAnfitriao,
-      repasseCoAnfitriaoEstimado: totais.repasseCoAnfitriaoEstimado,
-    };
-  });
+/** Faturamento de cada anúncio, isolado: o principal primeiro. Linhas de `listing_earnings`. */
+export function receitaPorAnuncio(rows: readonly EarningsRow[]) {
+  return byListing(rows)
+    .map((g) => ({
+      anuncio: g[0]!.listing_title ?? "(anúncio não identificado)",
+      gemeo: g[0]!.is_twin,
+      ...totaisDoExtrato(g),
+    }))
+    .sort((a, b) => Number(a.gemeo) - Number(b.gemeo) || a.anuncio.localeCompare(b.anuncio, "pt-BR"));
 }
 
 export function consolidateFinance(args: {
+  /** Fonte única do faturamento, já em uma moeda só. */
+  earnings: readonly EarningsRow[];
+  /** Só para apontar as reservas que não fecham. */
   reservations: FinReservation[];
   ledger: LedgerRow[];
   names: Map<string, string>;
   taxaGestaoPct: number | null;
+  /** Taxa de gestão derivada dos pagamentos das reservas pagas no período (19/12/2026), já somada. */
+  gestao?: GestaoDerivada | null;
   ranking?: number;
-  // lado do gestor por imóvel (19/12/2026): sem ele, nada de gestão derivada dos pagamentos
-  sideOf?: (propertyId: string) => SideStatus | null;
-  /** Anúncio de cada reserva das casas com gêmeo (`reservation_listings`). */
-  listings?: ReadonlyMap<string, ReservationListingRow>;
 }) {
   const top = args.ranking ?? 5;
+  const earningsBy = new Map(groupEarnings(args.earnings, (r) => r.property_id).map((g) => [g[0]!.property_id, g]));
   const byProp = new Map<string, FinReservation[]>();
   for (const r of args.reservations)
     byProp.set(r.property_id, [...(byProp.get(r.property_id) ?? []), r]);
@@ -717,53 +713,61 @@ export function consolidateFinance(args: {
   for (const e of args.ledger)
     if (e.property_id) ledgerBy.set(e.property_id, [...(ledgerBy.get(e.property_id) ?? []), e]);
 
-  const porImovel = [...new Set([...byProp.keys(), ...ledgerBy.keys()])].map((id) => {
-    const rec = reconcileProperty(byProp.get(id) ?? []);
+  const porImovel = [...new Set([...earningsBy.keys(), ...byProp.keys(), ...ledgerBy.keys()])].map((id) => {
+    const { estadias, totais } = totaisDoExtrato(earningsBy.get(id) ?? []);
     const lanc = ledgerTotals(ledgerBy.get(id) ?? []);
     const despesas = round2(lanc.aPagarAberto + lanc.aPagarQuitado);
     return {
       imovelId: id,
       imovel: args.names.get(id) ?? "(sem nome)",
-      estadias: rec.estadias,
-      receitaBruta: rec.totais.faturamentoBruto,
-      comissaoCanal: rec.totais.comissaoCanal,
-      taxaLimpeza: rec.totais.taxaLimpeza,
+      estadias,
+      receitaBruta: totais.faturamentoBruto,
+      comissaoCanal: totais.comissaoCanal,
+      liquidoPagoPeloCanal: totais.liquidoPagoPeloCanal,
+      taxaLimpeza: totais.taxaLimpeza,
       despesasLivroCaixa: despesas,
-      custoTotal: round2(rec.totais.comissaoCanal + rec.totais.taxaLimpeza + despesas),
-      discrepancias: rec.discrepancias.length,
+      custoTotal: round2(totais.comissaoCanal + totais.taxaLimpeza + despesas),
+      discrepancias: reconcileProperty(byProp.get(id) ?? []).discrepancias.length,
     };
   });
-  const sum = (f: (r: (typeof porImovel)[number]) => number) =>
-    round2(porImovel.reduce((a, r) => a + f(r), 0));
-  const totais = {
-    faturamentoBruto: sum((r) => r.receitaBruta),
-    comissaoCanal: sum((r) => r.comissaoCanal),
-    taxaLimpeza: sum((r) => r.taxaLimpeza),
-  };
+  const { estadias, totais, aReceber, semRegistroNoExtrato, reservasSemParteDoAnfitriao, totaisCompletos } =
+    totaisDoExtrato(args.earnings);
   const lanc = ledgerTotals(args.ledger);
-  const sideOf = args.sideOf;
-  const gestao = sideOf
-    ? sumManagementFees(args.reservations, (r) => sideOf((r as FinReservation).property_id))
-    : null;
-  const repasse = repasseLiquido(totais, lanc, args.taxaGestaoPct, gestao);
+  const repasse = repasseLiquido(totais, lanc, args.taxaGestaoPct, args.gestao);
   const semImovel = args.ledger.filter((e) => !e.property_id).length;
   // Regra do titular (26/12/2026): faturamento é do anúncio. Casa com gêmeo entra no ranking como anúncios separados;
   // os totais e o custo (livro-caixa é da casa) continuam por imóvel, sem contar nenhuma reserva duas vezes.
-  const comGemeo = new Set([...(args.listings?.values() ?? [])].map((l) => l.property_id));
+  const comGemeo = new Set(args.earnings.filter((r) => r.is_twin).map((r) => r.property_id));
   const anuncios = [...comGemeo].flatMap((id) =>
-    receitaPorAnuncio(byProp.get(id) ?? [], args.listings!).map((a) => ({ imovelId: id, imovel: args.names.get(id) ?? "(sem nome)", ...a })),
+    receitaPorAnuncio(earningsBy.get(id) ?? []).map(({ anuncio, gemeo, estadias: n, totais: t }) => ({
+      imovelId: id,
+      imovel: args.names.get(id) ?? "(sem nome)",
+      anuncio,
+      gemeo,
+      estadias: n,
+      receitaBruta: t.faturamentoBruto,
+      comissaoCanal: t.comissaoCanal,
+      liquidoPagoPeloCanal: t.liquidoPagoPeloCanal,
+      liquidoDoAnfitriao: t.liquidoDoAnfitriao,
+      repasseCoAnfitriao: t.repasseCoAnfitriao,
+      taxaLimpeza: t.taxaLimpeza,
+    })),
   );
   const receita = [
     ...porImovel.filter((r) => !comGemeo.has(r.imovelId)),
     ...anuncios,
   ];
   return {
-    estadias: sum((r) => r.estadias),
+    estadias,
     totais: {
       ...totais,
       despesasLivroCaixa: repasse.componentes.despesasAPagar,
       recebiveisLivroCaixa: repasse.componentes.recebiveis,
     },
+    aReceber,
+    semRegistroNoExtrato,
+    reservasSemParteDoAnfitriao,
+    totaisCompletos,
     repasseGlobal: repasse,
     rankingMaiorReceita: receita
       .sort((a, b) => b.receitaBruta - a.receitaBruta)

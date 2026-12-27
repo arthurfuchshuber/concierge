@@ -23,7 +23,10 @@ const RAW = "permission denied for table secret_internal_table (SQLSTATE 42P01) 
 function fakeDb(tables: Record<string, Row[]>, fail: Record<string, Fail> = {}) {
   return {
     rpc: (fn: string) =>
-      Promise.resolve(fail[fn] ? { data: null, error: fail[fn] } : { data: tables[fn] ?? [], error: null }),
+      Promise.resolve(fail[fn] ? { data: null, error: fail[fn] } : {
+        data: fn === "listing_earnings" ? { denied: tables["denied"] ?? [], rows: tables[fn] ?? [] } : (tables[fn] ?? []),
+        error: null,
+      }),
     from(t: string) {
       let rows = [...(tables[t] ?? [])];
       const result = () => (fail[t] ? { data: null, error: fail[t] } : { data: rows, error: null });
@@ -370,34 +373,65 @@ describe("conciliação financeira: livro-caixa ilegível não some em silêncio
     expect(r.fechaSemDiscrepancia).toBe(false);
   });
 
-  it("casa com anúncio gêmeo: cada anúncio com o faturamento dele; sem essa leitura, avisa que está somado", async () => {
-    const duas = [reservas[0]!, { ...reservas[0]!, id: "r2", amount: 200, host_net_payout: 180 }];
+  it("casa com anúncio gêmeo: cada anúncio com o faturamento dele; sem leitura ou sem permissão, nunca responde zero", async () => {
     const args = { propertyId: "p1", de: "2026-12-01", ate: "2026-12-31", taxaGestaoPct: 0 };
-    const l = { property_id: "p1", is_twin: false };
-    const r = await runRo(
-      ctx({
-        property_reservations: duas,
-        reservation_listings: [
-          { ...l, reservation_id: "r1", listing_id: "1", listing_title: "Casa Principal" },
-          { ...l, reservation_id: "r2", listing_id: "9", listing_title: "Casa Gêmea", is_twin: true },
-        ],
-      }),
-      "conciliar_financeiro_imovel",
-      args,
-    );
+    const l = {
+      channel: "airbnb",
+      property_id: "p1",
+      listing_id: "1",
+      listing_title: "Casa Principal",
+      is_twin: false,
+      month: "2026-12",
+      state: "received",
+      currency: "BRL",
+      codes: ["c1"],
+      host_unknown: [],
+      reservation_ids: [],
+      net: 500,
+      host: 500,
+      cohost: 0,
+      channel_fee: 50,
+      cleaning_fee: 0,
+      extras: 0,
+      estimated_splits: 0,
+    };
+    const twin = { ...l, listing_id: "9", listing_title: "Casa Gêmea", is_twin: true, net: 200, host: 200 };
+    const usd = { ...l, currency: "USD", net: 9 };
+    const tables = { property_reservations: reservas, listing_earnings: [twin, l, usd] };
+    const r = await runRo(ctx(tables), "conciliar_financeiro_imovel", args);
     expect(r.porAnuncio).toMatchObject([
-      { anuncio: "Casa Principal", gemeo: false, receitaBruta: 500 },
-      { anuncio: "Casa Gêmea", gemeo: true, receitaBruta: 200 },
+      { anuncio: "Casa Principal", gemeo: false, totais: { faturamentoBruto: 550 } },
+      { anuncio: "Casa Gêmea", gemeo: true, totais: { faturamentoBruto: 250 } },
     ]);
-    expect(r.totais).toMatchObject({ faturamentoBruto: 700 });
-    const semLeitura = await runRo(
-      ctx({ property_reservations: duas }, { reservation_listings: { message: RAW } }),
+    expect(r.totais).toMatchObject({ faturamentoBruto: 800, liquidoPagoPeloCanal: 700 });
+    expect(r.porMes).toMatchObject([{ mes: "2026-12", bruto: 800 }]);
+    expect(r.avisos).toEqual([expect.stringContaining("USD")]);
+
+    const incompleto = await runRo(
+      ctx({ ...tables, listing_earnings: [l, { ...l, state: "unrecorded", codes: ["c2"], net: 70 }] }),
       "conciliar_financeiro_imovel",
       args,
     );
-    expect(semLeitura).not.toHaveProperty("porAnuncio");
-    expect(semLeitura.avisos).toEqual([expect.stringContaining("não consegui separar por anúncio")]);
-    expect(JSON.stringify(semLeitura)).not.toContain("secret_internal_table");
+    expect(incompleto).toMatchObject({
+      totais: { liquidoPagoPeloCanal: 500 },
+      semRegistroNoExtrato: { estadias: 1, liquido: 70 },
+      totaisCompletos: false,
+      fechaSemDiscrepancia: false,
+      avisos: [expect.stringContaining("sem registro no extrato")],
+    });
+
+    const consolidado = { ...args, imovel_ids: null };
+    for (const [tool, a] of [
+      ["conciliar_financeiro_imovel", args],
+      ["conciliar_financeiro_consolidado", consolidado],
+    ] as const) {
+      const falha = await runRo(ctx(tables, { listing_earnings: { message: RAW } }), tool, a);
+      expect(falha.codigo).toBe("falha_leitura");
+      expect(JSON.stringify(falha)).not.toContain("secret_internal_table");
+      const ids = tool === "conciliar_financeiro_imovel" ? ["p1"] : ["p1", "p2"];
+      const semPermissao = await runRo(ctx({ denied: ids as unknown as Row[] }), tool, a);
+      expect(semPermissao.codigo).toBe("sem_permissao");
+    }
   });
 
   it("falha nas reservas devolve falha_leitura do contrato", async () => {

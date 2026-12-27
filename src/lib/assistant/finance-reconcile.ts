@@ -3,6 +3,7 @@
 // Fórmula aprovada pelo titular (02/12/2026): Repasse Líquido = Diárias Brutas − Comissão OTA − Taxa de Limpeza − Taxa de Gestão (%) − Despesas a Pagar (livro-caixa) + Recebíveis (livro-caixa). Se a conta não fecha, as discrepâncias são listadas.
 // (Comentários de linha de propósito: bloco longo em `src/lib` entra na base do Assistente do Painel.)
 
+import { sumEarnings, type EarningsRow } from "@/lib/listing-earnings";
 import type { GestaoDerivada } from "./management-fee";
 
 export type ReconcileReservation = {
@@ -15,13 +16,9 @@ export type ReconcileReservation = {
   // Total líquido de TODOS os repasses (anfitrião + coanfitrião). Depois do repasse notificado pelo Airbnb, `amount`
   // passa a ser só a parte do anfitrião (16/12/2026): por isso o valor da reserva é `net_total` quando existe.
   net_total?: number | null;
-  ota_commission: number | null;
   cleaning_fee: number | null;
   cohost_payout: number | null;
   host_net_payout: number | null;
-  // ESTIMATIVA da parte do coanfitrião (decisão do titular, 17/12/2026): só existe quando a plataforma ainda não informou
-  // a divisão; nunca entra nos totais reais, sai em campos próprios com "Estimado" no nome.
-  cohost_payout_estimate?: number | null;
 };
 
 export type Discrepancy = { reservaId: string; checkin: string; tipo: string; detalhe: string };
@@ -66,20 +63,35 @@ export function reconcileProperty(rows: ReconcileReservation[]) {
         detalhe: "taxa de limpeza não identificada na reserva",
       });
   }
-  const sum = (f: (r: ReconcileReservation) => number | null) =>
-    round2(stays.reduce((a, r) => a + n(f(r)), 0));
+  return { estadias: stays.length, discrepancias };
+}
+
+// Totais de um conjunto de linhas da fonte única do faturamento (extrato dos canais), nos nomes que o Assistente usa.
+// O que o canal ainda não pagou (`aReceber`) e o que não tem registro no extrato nunca entram nos totais.
+export function totaisDoExtrato(rows: readonly EarningsRow[]) {
+  const e = sumEarnings(rows);
   return {
-    estadias: stays.length,
+    estadias: e.reservations,
     totais: {
-      faturamentoBruto: sum((r) => valorDaReserva(r)),
-      comissaoCanal: sum((r) => r.ota_commission),
-      taxaLimpeza: sum((r) => r.cleaning_fee),
-      repasseCoAnfitriao: sum((r) => r.cohost_payout),
-      liquidoDoAnfitriao: sum((r) => r.host_net_payout),
-      repasseCoAnfitriaoEstimado: sum((r) => (r.cohost_payout == null ? (r.cohost_payout_estimate ?? null) : null)),
-      reservasComDivisaoEstimada: stays.filter((r) => r.cohost_payout == null && r.cohost_payout_estimate != null).length,
+      faturamentoBruto: e.gross,
+      comissaoCanal: e.channel_fee,
+      liquidoPagoPeloCanal: e.net,
+      liquidoDoAnfitriao: e.host,
+      repasseCoAnfitriao: e.cohost,
+      taxaLimpeza: e.cleaning_fee,
+      extras: e.extras,
+      aindaPorConfirmar: e.to_confirm,
     },
-    discrepancias,
+    aReceber: {
+      estadias: e.scheduled.reservations,
+      liquido: e.scheduled.net,
+      doAnfitriao: e.scheduled.host,
+      doCoAnfitriao: e.scheduled.cohost,
+      comDivisaoEstimada: e.scheduled.estimated_splits,
+    },
+    semRegistroNoExtrato: { estadias: e.unrecorded.reservations, liquido: e.unrecorded.net },
+    reservasSemParteDoAnfitriao: e.host_unknown,
+    totaisCompletos: e.complete,
   };
 }
 
@@ -96,18 +108,22 @@ export function ledgerTotals(
   return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, round2(v)])) as typeof t;
 }
 
-// Fórmula do repasse líquido ao proprietário (aprovada em 02/12/2026, não muda). A taxa de gestão vem, desde 19/12/2026,
-// da DIVISÃO REAL do Airbnb em cada reserva (`gestao`, ver management-fee.ts): ninguém digita percentual. Enquanto o lado
-// do gestor não for confirmado, a gestão sai como estimativa aguardando confirmação. Reserva sem divisão real fica sem
-// gestão (vira pendência); só para ESSAS reservas um % dito na conversa (`taxaGestaoPct`) ainda incide sobre as diárias.
+// Fórmula do repasse líquido ao proprietário (aprovada em 02/12/2026). As diárias brutas são o valor ANTES da comissão do
+// canal (líquido + comissão; 27/12/2026: antes a comissão saía duas vezes). A taxa de gestão vem, desde 19/12/2026, da
+// DIVISÃO REAL do Airbnb em cada reserva PAGA no período (`gestao`, ver management-fee.ts): ninguém digita percentual.
+// Enquanto o lado do gestor não for confirmado, ela sai como estimativa aguardando confirmação. Reserva sem divisão real
+// fica sem gestão (vira pendência); só para ESSAS reservas um % dito na conversa (`taxaGestaoPct`) incide, sobre o valor
+// pago por elas. Sem gestão derivada, o % incide sobre o valor pago pelas reservas (bruto menos comissão, sem danos nem
+// ajustes); sem nenhum dos dois, o cálculo sai SEM gestão e isso é dito como pendência.
 export function repasseLiquido(
-  totais: { faturamentoBruto: number; comissaoCanal: number; taxaLimpeza: number },
+  totais: { faturamentoBruto: number; comissaoCanal: number; taxaLimpeza: number; extras?: number },
   ledger: { aPagarAberto: number; aPagarQuitado: number; aReceberAberto: number; aReceberQuitado: number },
   taxaGestaoPct: number | null,
   gestao?: GestaoDerivada | null,
 ) {
   const derivada = gestao && gestao.reservasComGestao > 0 ? gestao : null;
-  const baseDoPct = derivada ? derivada.baseSemGestao : totais.faturamentoBruto;
+  const valorPago = totais.faturamentoBruto - totais.comissaoCanal - (totais.extras ?? 0);
+  const baseDoPct = derivada ? derivada.baseSemGestao : valorPago;
   const semDerivada = derivada ? derivada.reservasSemGestao : null;
   const gestaoPct = taxaGestaoPct == null || semDerivada === 0 ? 0 : round2((baseDoPct * taxaGestaoPct) / 100);
   const gestaoValor = round2((derivada?.valor ?? 0) + gestaoPct);
@@ -118,9 +134,7 @@ export function repasseLiquido(
   );
   const pendencias: string[] = [];
   if (!derivada && taxaGestaoPct == null)
-    pendencias.push(
-      "taxa de gestão (%) não informada: o repasse acima NÃO desconta gestão. Peça o percentual ao gestor.",
-    );
+    pendencias.push("taxa de gestão (%) não informada: o repasse acima NÃO desconta gestão. Peça o percentual ao gestor.");
   if (derivada && derivada.reservasSemGestao > 0 && taxaGestaoPct == null)
     pendencias.push(
       `${derivada.reservasSemGestao} reserva(s) sem a divisão do pagamento informada pelo Airbnb: a gestão delas NÃO foi descontada.`,

@@ -12,6 +12,7 @@
  * Tabela ausente (migração ainda não aplicada) ou erro de leitura ⇒ comportamento de antes (encaminhamento
  * normal). D9 intocada: nenhuma credencial é lida para o hóspede; as do imóvel só entram como valores proibidos.
  */
+import { settleDecisionItem } from "@/lib/handoff-alert";
 import { staffAgreementEnabled } from "@/lib/staff-agreement";
 import { loadAgreements } from "@/lib/staff-agreement-store.server";
 import {
@@ -510,21 +511,30 @@ export async function openHumanDecision(
       const { data: rows } = await db.from("guest_ai_human_decisions").select("id, kind, options").eq("conversation_id", input.conversationId).eq("status", "pending").limit(1);
       return ((rows ?? []) as Array<Pick<HumanDecisionRow, "id" | "kind" | "options">>)[0] ?? null;
     };
-    const relation = (row: Pick<HumanDecisionRow, "kind" | "options">) =>
-      relateToPending({ kind: row.kind, meta: metaOf(row.options) }, { kind: cardKind, meta, related: input.relatedToPending === true });
+    const lastRow = async () => {
+      const { data: rows } = await db.from("guest_ai_human_decisions").select("id, kind, options").eq("conversation_id", input.conversationId).order("created_at", { ascending: false }).limit(1);
+      return ((rows ?? []) as Array<Pick<HumanDecisionRow, "id" | "kind" | "options">>)[0] ?? null;
+    };
+    const relation = (row: Pick<HumanDecisionRow, "kind" | "options">) => {
+      const own = metaOf(row.options);
+      // perguntar se um texto programado valia não responde ao hóspede: o pedido dele abre o cartão próprio
+      // o toque que desfaz o registro já é a equipe tratando deste horário
+      const about = own?.registers && own.subject === subject ? own.registers : null;
+      if (about?.undo) return "same";
+      if (about && !about.confirmed) return "changed";
+      return relateToPending({ kind: row.kind, meta: own }, { kind: cardKind, meta, related: input.relatedToPending === true });
+    };
     const before = await pendingRow();
     if (before) {
       // M7.5.67: o horário pedido é o que a equipe já combinou no chat e só falta registrar: não há o que decidir
       const own = metaOf(before.options);
       if (own?.registers?.confirmed && own.subject === subject && (meta.asked_time === null || meta.asked_time === own.asked_time)) return await note(null, "ja_concedido"), { opened: false, code: "already_authorized" };
-      // perguntar se um texto programado valia não responde ao hóspede: o pedido dele abre o cartão próprio
-      // o toque que desfaz o registro já é a equipe tratando deste horário
-      const about = own?.registers && own.subject === subject ? own.registers : null;
-      const rel = about?.undo ? "same" : about && !about.confirmed ? "changed" : relation(before);
+      const rel = relation(before);
       if (rel === "other") return await note(null, "decisao_ja_aberta"), { opened: false, code: "pending_other" };
-      const expired = rel === "changed" ? ((await db.rpc("guest_ai_decision_expire", { p_decision_id: before.id })).data as { result?: string } | null)?.result === "expired" : false;
-      // sem mudança, ou a equipe tocou neste instante: vale o que já está lá
-      if (!expired) return await note(null, "decisao_ja_aberta"), { opened: false, code: "pending_exists", ...card };
+      if (rel === "same") return await note(null, "decisao_ja_aberta"), { opened: false, code: "pending_exists", ...card };
+      // M7.5.90: mudou ⇒ o antigo sai e o novo abre abaixo. Se a equipe tocou neste instante, a resposta vale para o pedido
+      // antigo e o novo abre do mesmo jeito; o banco nunca deixa dois pendentes.
+      await db.rpc("guest_ai_decision_expire", { p_decision_id: before.id });
     }
 
     const facts = cardKind === "fact_confirmation" ? `${FACT_QUESTION_PREFIX}${asked!.question}` : buildDecisionQuestion({
@@ -563,8 +573,12 @@ export async function openHumanDecision(
     if (r.result === "pending_exists" || r.result === "exists") {
       await note(null, "decisao_ja_aberta");
       // corrida: outro turno abriu um cartão entre a leitura e a gravação
-      const now = r.result === "pending_exists" ? await pendingRow() : null;
-      return now && relation(now) === "other" ? { opened: false, code: "pending_other" } : { opened: false, code: r.result, ...card };
+      if (r.result === "exists") return { opened: false, code: "exists", ...card };
+      // M7.5.90: a equipe pode ter decidido esse cartão nesse meio-tempo. Só o mesmo pedido vale o que já está lá; mudado, de
+      // outro assunto ou sem achar qual era, a pergunta vai para a equipe pela conversa
+      const now = (await pendingRow()) ?? (await lastRow());
+      if (!now) return { opened: false, code: "error" };
+      return relation(now) === "same" ? { opened: false, code: "pending_exists", ...card } : { opened: false, code: "pending_other" };
     }
     return { opened: false, code: "invalid" };
   } catch {
@@ -975,14 +989,9 @@ export async function decideHumanDecision(
         answer: option.label,
       }).catch(() => undefined);
     }
-    // a exceção foi resolvida: o chamado sai da fila humana (só se ninguém assumiu a conversa)
-    if (conv.status === "needs_human") {
-      await db
-        .from("property_chat_conversations")
-        .update({ status: "ai", handoff_reason: null, handoff_urgency: null, last_message_at: (deps.now ?? (() => new Date()))().toISOString() })
-        .eq("id", d.conversation_id)
-        .eq("status", "needs_human");
-    }
+    // a exceção foi resolvida: o chamado sai da fila humana, salvo se outro ponto ainda espera a equipe (M7.5.87)
+    if (conv.status === "needs_human")
+      await settleDecisionItem(db, d.conversation_id, { last_message_at: (deps.now ?? (() => new Date()))().toISOString() });
     return { ok: true, outcome: "replied", replySource: reply.source };
   } catch {
     return { ok: false, code: "error" };
@@ -1004,6 +1013,61 @@ export async function expirePendingDecisions(conversationId: string, deps: { db?
   }
 }
 
+
+export const DECISION_WITHDRAWN_EVENT = "guest_ai.decision_withdrawn";
+
+/** `team_first` = a equipe tocou ou assumiu antes: vale a equipe, e a IA não fala por cima. */
+export type WithdrawResult = "withdrawn" | "team_first" | "failed";
+
+/**
+ * M7.5.87: o hóspede desistiu do pedido ou aceitou a regra. Só sai o cartão pendente DESTA conversa. A equipe é avisada com
+ * a pergunta que saiu: se havia nela outro ponto que a IA não separou, ele não some calado. O registro não leva texto.
+ * Nunca lança: na falha, o cartão fica e a equipe decide.
+ */
+export async function withdrawPendingDecision(
+  p: { conversationId: string; messageId: string; decisionId: string },
+  deps: { db?: DecisionDb; notify?: typeof notifyDecision; settle?: typeof settleDecisionItem } = {},
+): Promise<WithdrawResult> {
+  try {
+    const db = deps.db ?? (await adminDb());
+    const { data: conv, error: convError } = await db.from("property_chat_conversations").select("id, status").eq("id", p.conversationId).maybeSingle();
+    if (convError || !conv) return "failed";
+    if (conv.status === "assigned") return "team_first";
+    const { data, error } = await db.from("guest_ai_human_decisions").select("id, tenant_id, property_id, kind, question_text, status").eq("id", p.decisionId).eq("conversation_id", p.conversationId).maybeSingle();
+    const row = data as { id: string; tenant_id: string; property_id: string; kind: string; question_text: string | null; status: string } | null;
+    if (error || !row) return "failed";
+    if (row.status !== "pending") return "team_first";
+    const { data: r, error: rpcError } = await db.rpc("guest_ai_decision_expire", { p_decision_id: row.id });
+    if (rpcError) return "failed";
+    if ((r as { result?: string } | null)?.result !== "expired") return "team_first";
+    const queue = await (deps.settle ?? settleDecisionItem)(db, p.conversationId);
+    // alguém pode ter assumido entre a primeira leitura e a retirada do cartão: aí a conversa é dessa pessoa
+    let result: WithdrawResult = "withdrawn";
+    if (queue === "not_queued" || queue === "failed") {
+      const { data: now } = await db.from("property_chat_conversations").select("status").eq("id", p.conversationId).maybeSingle();
+      // só a situação conta: o responsável de um atendimento antigo pode continuar gravado
+      if (now?.status === "assigned") result = "team_first";
+    }
+    await (deps.notify ?? notifyDecision)(db, { conversationId: p.conversationId, reason: `O hóspede encerrou este pedido, e os botões saíram. Se a pergunta trazia outro ponto, ele ainda precisa de resposta: ${(row.question_text ?? "").replace(/\*\*/g, "").trim()}` }).catch(() => false);
+    const { logSystemEvent } = await import("@/lib/audit/events.server");
+    await logSystemEvent(db as never, {
+      tenantId: row.tenant_id,
+      actorType: "AI_AGENT",
+      eventType: DECISION_WITHDRAWN_EVENT,
+      eventCategory: "CONVERSATION",
+      entityType: "guest_ai_human_decision",
+      entityId: row.id,
+      source: "guest_ai",
+      severity: "info",
+      conversationId: p.conversationId,
+      propertyId: row.property_id,
+      metadata: { kind: row.kind, message_id: p.messageId, contract_version: 1 },
+    }).catch(() => undefined);
+    return result;
+  } catch {
+    return "failed";
+  }
+}
 
 /**
  * Falas da equipe (não notas) depois do pedido e o veredito "já respondeu este assunto?". Sem fala da equipe ⇒

@@ -103,6 +103,37 @@ export async function closeAnsweredReply(
   await closePendingReply(db, { ...ai.pendingReply, ...origin, trigger });
 }
 
+export const GUIDE_DELIVERY_EVENT = "guest_ai.guide_delivery";
+
+/**
+ * M7.5.88: a gravação da resposta de uma geração no guia tem um só dono, disputado pela chave única dos eventos. O turno
+ * que escreveu reserva antes de gravar (`entrega`); a retomada reserva antes de descartar a geração (`retomada`).
+ * `exists` = o outro lado ficou com ela; `failed` = não deu para saber.
+ */
+export async function claimGuideDelivery(
+  db: unknown,
+  origin: TurnOrigin & { turnId: string },
+  by: "entrega" | "retomada",
+): Promise<"inserted" | "exists" | "failed"> {
+  const { eventIdOf, tryClaimSystemEvent } = await import("@/lib/audit/events.server");
+  return tryClaimSystemEvent(db as Parameters<typeof tryClaimSystemEvent>[0], {
+    id: eventIdOf(GUIDE_DELIVERY_EVENT, origin.turnId),
+    tenantId: origin.tenantId,
+    actorType: "AI_AGENT",
+    eventType: GUIDE_DELIVERY_EVENT,
+    eventCategory: "CONVERSATION",
+    entityType: "property_chat_message",
+    entityId: origin.messageId,
+    source: "guest_ai",
+    channel: origin.channel,
+    conversationId: origin.conversationId,
+    propertyId: origin.propertyId,
+    reason: by,
+    result: "pending",
+    metadata: { turn_id: origin.turnId },
+  });
+}
+
 export const REPLY_NOT_SENT_EVENT = "guest_ai.reply_not_sent";
 
 /** Por que uma resposta já escrita não saiu. Lista fechada, igual nos dois canais. */

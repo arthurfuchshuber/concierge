@@ -21,6 +21,7 @@
  * transforma uma recusa em autorização para outra ação.
  */
 import type { PendingReply } from "@/lib/guest-ai-incidents/pending-reply.server";
+import { isInformationOnlyHandoff, isProblemHandoff, promiseNeedsRequest } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import { isConductBlock, onlyConductBlocked, reviewedBlocks, type ConductBlock, type Suspicion, type SuspicionBlock, type TextContext } from "@/lib/guest-ai/validation/commitment-text";
 import { decisionWithoutDelivery } from "@/lib/guest-ai/partial-reply";
 import { findCalendarCollisions } from "@/lib/guest-ai/calendar-occupancy";
@@ -34,6 +35,7 @@ import {
   CREDENTIAL_DECISION_VERSION,
   TURN_MAX_DEADLINE_MS,
   decisionSignals,
+  type CommitmentKind,
   type ComposedPrompt,
   type ConversationContext,
   type DecisionContractVersion,
@@ -48,7 +50,7 @@ import {
 import { DECISION_PARSER_VERSION, parseDecisionText, type DecisionParseErrorCode } from "@/lib/guest-ai/orchestrator/decision";
 import { resolveCaseOwnership, type CaseOwnership } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { onlyMilestoneRecordBlocked, validateDecision } from "@/lib/guest-ai/validation/output-validator";
-import { currentGuestEvidence } from "@/lib/guest-ai/ops/policy";
+import { currentGuestBatch, currentGuestEvidence, quotedInCurrentTurn } from "@/lib/guest-ai/ops/policy";
 import { dropFormalIntentWithoutReservation, reconcileDecision, type ReconcileContext } from "@/lib/guest-ai/validation/reconcile";
 import {
   apartmentFromDossierRow,
@@ -91,7 +93,7 @@ import { isIssued } from "@/lib/guest-ai/trust";
 import { deriveHumanOwnership, type ConversationOwnershipRow, type HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { isIssuedBatch, type GuestMessageBatch } from "@/lib/guest-ai/batch/message-batch";
 import { resolveSenderIdentity, type SenderIdentity, type SenderIdentitySource } from "@/lib/guest-ai/policy/sender-identity";
-import { evaluateTeamTopic, RELAY_ALREADY_SAID_NOTE, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
+import { evaluateTeamTopic, RELAY_ALREADY_SAID_NOTE, teamOwnedIncidentIds, withoutClosedCases, type ClosedBy, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
 import { deriveHumanPause, type HumanPauseSource, type HumanPauseState } from "@/lib/guest-ai/policy/human-pause";
 import {
   checkRequestedEarlyCheckin,
@@ -279,6 +281,8 @@ export interface ChainDecisionSummary {
   caseRelation: ModelCaseRelation;
   credentialIntent: "none" | "would_deliver";
   milestone: string | null;
+  /** Transfere só por causa de um problema relatado: sem emergência, pedido formal, pergunta com botões, dano em foto nem caso já aberto (M7.5.89). */
+  problemHandoff?: true;
 }
 
 export interface ChainSecurityChecks {
@@ -307,6 +311,8 @@ export interface ChainSecurityChecks {
   conductWarnings?: ConductBlock[];
   /** M7.5.53: suspeita de palavra que a IA releu, avisada, e manteve. Só códigos. */
   wordWarnings?: SuspicionBlock[];
+  /** M7.5.91: o que a tentativa afirmou como fato consumado sem prova. Só códigos. */
+  unprovenDone?: CommitmentKind[];
   /** M7.5.40: intenção `formal_change_request` sem tipo de pedido retirada numa consulta sem reserva. */
   formalIntentDropped?: boolean;
   /** M7.5.35: marco retirado da decisão porque o registro dele não se sustentava; a resposta seguiu e nada foi baixado. */
@@ -395,6 +401,8 @@ export type ChainOutcome =
       livingUsed?: string[];
       /** M7.1-CREDS-01: o que segue ao hóspede se a credencial faltar no envio. Já passou pelos mesmos validadores. */
       textWithoutCredentials?: string;
+      /** M7.5.90: o texto promete ação ou retorno da equipe; o encaminhamento não pode ser descartado como dúvida. */
+      promiseNeedsRequest?: true;
     } & NotSent)
   | ({ kind: "paused"; situation: ChainSituation; audit: ChainAudit } & NotSent)
   | ({ kind: "urgent_internal_alert"; alert: UrgentInternalAlert; situation: ChainSituation; audit: ChainAudit } & NotSent)
@@ -442,6 +450,8 @@ export interface ChainDeps {
   loadDossiers?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<ChainDossiers | null>;
   /** M7.5.17 (etapa C): mensagens que ficaram sem resposta por falha da IA. Enriquecimento; nunca recusa o turno. */
   loadPendingReply?: (turn: ValidatedTurn, signal: AbortSignal) => Promise<PendingReply | null>;
+  /** M7.5.92: das ocorrências lidas abertas neste turno, as que já foram encerradas. `null` = não deu para ler. */
+  loadClosedIncidents?: (turn: ValidatedTurn, ids: readonly string[], signal: AbortSignal) => Promise<ReadonlyMap<string, ClosedBy> | null>;
   /** Gerador da saída do modelo. Nesta fase: SEMPRE um falso de teste (o módulo não importa o Gateway). */
   generate: (prompt: ComposedPrompt, signal: AbortSignal) => Promise<unknown>;
   /**
@@ -486,6 +496,11 @@ export interface ChainDeps {
   /** B2.5 — cancelamento externo: aborta a etapa em curso e encerra em `stage_aborted` (sem texto). */
   signal?: AbortSignal;
   now?: () => number;
+  /**
+   * M7.5.91 — a reserva continua como estava quando esta tentativa leu o contexto? Só chamada quando a resposta afirma que
+   * a reserva já foi alterada. Leitura que falha ou retrato diferente ⇒ falso, e a frase perde a prova. Ausente ⇒ sem prova.
+   */
+  reservationUnchanged?: (signal: AbortSignal) => Promise<boolean>;
   schedule?: (fn: () => void, ms: number) => () => void;
   log?: (audit: ChainAudit) => void;
   /** Só para testes de fail-closed: substitui um validador por outro (inclusive um quebrado). */
@@ -616,6 +631,12 @@ const defaultSchedule = (fn: () => void, ms: number) => {
   const t = setTimeout(fn, ms);
   return () => clearTimeout(t);
 };
+
+/** M7.5.87: o trecho que o modelo citou está numa mensagem do hóspede deste turno? */
+function withdrawalQuoted(d: ModelDecision, history: HistoryResult): boolean {
+  if (!d.requestWithdrawn || history.status !== "available") return false;
+  return quotedInCurrentTurn(history.entries, null, currentGuestBatch(history.entries).map((e) => e.ref), d.requestWithdrawn.quote);
+}
 
 function situationOf(d: ModelDecision, ownership: CaseOwnership): ChainSituation {
   const sig = decisionSignals(d);
@@ -806,6 +827,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       ...(checks.stayCleared?.length ? { stayCleared: [...checks.stayCleared] } : {}),
       ...(checks.conductWarnings?.length ? { conductWarnings: [...checks.conductWarnings] } : {}),
       ...(checks.wordWarnings?.length ? { wordWarnings: [...checks.wordWarnings] } : {}),
+      ...(checks.unprovenDone?.length ? { unprovenDone: [...checks.unprovenDone] } : {}),
       contextFit: checks.contextFit ? { ...checks.contextFit, dropped: [...checks.contextFit.dropped] } : null,
       senderIdentity: checks.senderIdentity ? { ...checks.senderIdentity } : null,
       promisedTimes: checks.promisedTimes.map((p) => ({ ...p })),
@@ -1230,12 +1252,27 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       caseRelation: decision.caseRelation,
       credentialIntent: decision.credentialIntent,
       milestone: sig0.hospitalityMilestone ? sig0.hospitalityMilestone.kind : null,
+      ...(isProblemHandoff(decision) ? { problemHandoff: true as const } : {}),
     };
     completed.push("parse");
 
+    // M7.5.92: o leitor pode ter encerrado a ocorrência enquanto a IA escrevia; a trava vale pelo que está aberto agora.
+    const withTeam = deps.loadClosedIncidents && !paused ? teamOwnedIncidentIds(ctx.guest.openCases) : [];
+    if (withTeam.length) {
+      try {
+        const closed = await timeAsync("context", () => step((s) => deps.loadClosedIncidents!(turn, withTeam, s)));
+        if (closed?.size) {
+          const openCases = withoutClosedCases(ctx.guest.openCases, new Set(closed.keys()));
+          const cases = ctx.humanOwnership.cases.filter((c) => !closed.has(c.caseId));
+          ctx = { ...ctx, guest: { ...ctx.guest, openCases }, humanOwnership: { openCaseCount: cases.length, cases } };
+        }
+      } catch (e) {
+        if (deps.signal?.aborted) return failure("context", e);
+      }
+    }
     const ownership = resolveCaseOwnership(ctx.guest.openCases, decision.caseRelation);
     // M7.5.24: assunto que está com uma pessoa da equipe (sem caso assim, `free` e nada muda)
-    const teamTopic = evaluateTeamTopic(decision, ctx.guest.openCases, /\bteam_topic_confirm\b/.test(input.retryNote ?? ""), (input.retryNote ?? "").includes(RELAY_ALREADY_SAID_NOTE));
+    const teamTopic = evaluateTeamTopic(decision, ctx.guest.openCases, /\bteam_topic_confirm\b/.test(input.retryNote ?? ""), (input.retryNote ?? "").includes(RELAY_ALREADY_SAID_NOTE), withdrawalQuoted(decision, history));
     const situation: ChainSituation = { ...situationOf(decision, ownership), ...(teamTopic.topics.length ? { teamTopic } : {}) };
 
     // B2.5 — IA pausada pela equipe: só `paused` ou `urgent_internal_alert`; NUNCA resposta ao hóspede.
@@ -1308,6 +1345,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       const d = r.role === "primary" ? dossiers?.primary : (dossiers?.candidates ?? []).find((c) => c.propertyId === r.propertyId);
       return { ref: r.ref, role: r.role, availability: d ? d.availability.status : "not_consulted" };
     });
+    let reservationRecheck = !!deps.reservationUnchanged;
     const checkSemantics = (decision: ModelDecision, ctx: ConversationContext) =>
       (deps.validators?.semantic ?? validateSemantics)({
         decision,
@@ -1317,6 +1355,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
         dossiers: views,
         guard: timedGuard,
         stayAuthorizations,
+        reservationRecheck,
         humanOwnership,
         officialTimes: { ...officialLocalTimes(ctx), ...(stayClaimsOn ? { stayClaimsRequested: true } : {}) },
         // v7: a checagem de unidades já rodou (B3 + renderização); `null` evita a dupla leitura do texto renderizado
@@ -1334,6 +1373,25 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       return technical("semantic_validation", "validator_exception");
     }
     if (!isSemanticReport(semantic)) return refuse("semantic_validation", "semantic_validator_invalid", situation);
+    // M7.5.91: "já foi alterada" vale para a reserva de AGORA. Mudou de novo, ou não deu para reconferir ⇒ confere sem a prova.
+    if (semantic.text?.usedReservationChange) {
+      let same = false;
+      try {
+        same = await step((s) => deps.reservationUnchanged!(s));
+      } catch (e) {
+        if (deps.signal?.aborted) return failure("semantic_validation", e);
+      }
+      if (!same) {
+        reservationRecheck = false;
+        try {
+          semantic = timeIt("semantic_validation", () => checkSemantics(decision, ctx));
+        } catch {
+          return technical("semantic_validation", "validator_exception");
+        }
+        if (!isSemanticReport(semantic)) return refuse("semantic_validation", "semantic_validator_invalid", situation);
+      }
+    }
+    if (semantic.text?.unprovenDone?.length) checks.unprovenDone = [...semantic.text.unprovenDone];
     // M7.5.53: suspeita de palavra que voltou para a IA neste turno e ela manteve ⇒ vale o
     // que ela entendeu, com aviso no rastro. Só quando nada de autoridade ou fato foi acusado junto.
     // A frase pode vir com outra redação; tipo ou dado (data, noite, horário) que ela ainda não releu é suspeita nova.
@@ -1450,6 +1508,16 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     } catch {
       textWithoutCredentials = null;
     }
+    // M7.5.90: antes de o encaminhamento "só informação" ser descartado, a mesma resposta é conferida sem ele
+    let needsRequest = false;
+    if (isInformationOnlyHandoff(decision)) {
+      try {
+        const alone: unknown = checkSemantics({ ...decision, handoff: { needed: false, question: null, urgency: null } }, ctx);
+        needsRequest = isSemanticReport(alone) && promiseNeedsRequest(alone.unauthorizedKinds);
+      } catch {
+        needsRequest = false;
+      }
+    }
     const grounded = new Set(decision.groundedOn);
     const livingUsed = composed.kind === "prompt" ? composed.livingRefs.filter((r) => grounded.has(r.ref)).map((r) => r.itemId) : [];
     return deliver({
@@ -1463,6 +1531,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
       livingUsed: livingUsed.length ? livingUsed : undefined,
       ...(pendingReply && pendingEntries?.every((x) => parsed.decision.answeredPending?.includes(x.ref)) ? { pendingReplyAnswered: pendingReply } : {}),
       ...(textWithoutCredentials ? { textWithoutCredentials } : {}),
+      ...(needsRequest ? { promiseNeedsRequest: true as const } : {}),
       ...NOT_SENT,
     });
   } catch {
@@ -1516,6 +1585,16 @@ export const PRIMARY_LISTING_ENTRY = "f:link_do_anuncio";
 /** M7.5.28: linha do Dossiê com o número do apartamento do próprio imóvel (`Apto N · vagas`). */
 export const PRIMARY_APARTMENT_ENTRY = "f:apartamento_e_vaga";
 
+/**
+ * M7.5.85: o que foi de fato dito na conversa. Fala do hóspede e da equipe; da IA e do sistema, só o que chegou a ele
+ * (canal confirmou, ou chat do guia, onde aparecer já é entregar). Mensagem que falhou nunca é fonte.
+ */
+export function saidInConversation(h: Pick<HistoryEntry, "speaker" | "delivery" | "channel">): boolean {
+  if (h.speaker === "guest") return true;
+  if (h.delivery === "failed" || h.speaker === "unknown") return false;
+  return h.speaker === "team" || h.delivery !== "recorded" || h.channel === "guide_chat";
+}
+
 function chainUnitRegistryInput(
   turn: Pick<ValidatedTurn, "tenantId" | "propertyId">,
   ctx: ConversationContext,
@@ -1554,10 +1633,8 @@ function chainUnitRegistryInput(
   }
   const historyTexts: string[] = [];
   if (history.status === "available") {
-    for (const h of history.entries)
-      if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
-    for (const h of history.sentAfter ?? [])
-      if (typeof h.text === "string" && h.text) historyTexts.push(h.text);
+    for (const h of [...history.entries, ...(history.sentAfter ?? [])])
+      if (typeof h.text === "string" && h.text && saidInConversation(h)) historyTexts.push(h.text);
   }
   // Turno ATUAL do hóspede (mensagens dele no fim do histórico já carregado, até a atual): só para a exceção do link
   // próprio ler a pergunta que a resposta responde. Sem consulta nova; histórico indisponível ⇒ contexto desconhecido.

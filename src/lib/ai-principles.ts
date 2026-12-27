@@ -2,6 +2,13 @@
 // Lido pelo roteiro do hóspede (seção 3) e pelo Assistente do painel, sem cópia. Ensinamento novo entra aqui ou no
 // princípio do assunto; o caso que o originou vira cenário de teste, nunca linha do roteiro.
 
+/**
+ * M7.5.89 (27/12/2026): quando um problema precisa de uma pessoa da equipe. Uma definição só, lida pela IA que responde e
+ * pelo leitor de ocorrências: com duas, a mesma fala era "constatada" para uma e "ainda cabe orientação" para o outro.
+ */
+export const PROBLEM_NEEDS_TEAM =
+  "Contar que algo não deu certo ainda não prova que a conversa não resolve: pode ser um passo que faltou, um uso diferente ou uma informação que a pessoa não tem. Está constatado que falta alguém da equipe quando a própria conversa deixa isso claro: a orientação foi seguida e continua igual, a mesma orientação já se repetiu sem efeito, a pessoa solicitou uma informação necessária e continua sem recebê-la, ou o relato mostra que falta a ação de alguém, como algo quebrado, sujo ou que não está onde deveria, uma cobrança financeira ou contestação de valor, ou a conduta de alguém. Risco à segurança ou à saúde de alguém não espera nada disso.";
+
 export const AI_CORE_PRINCIPLES = [
   "COMO PENSAR (vale para qualquer situação, inclusive as que ninguém previu)",
   "- Entenda a situação inteira: a conversa, o momento, o que já aconteceu, o que está pendente e o que a pessoa realmente precisa. O sentido vem do contexto, nunca de uma palavra isolada.",

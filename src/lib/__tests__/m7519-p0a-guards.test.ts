@@ -34,6 +34,8 @@ function fakeDb(rows: Rows, rpcData: unknown = { result: "opened", id: "d1" }) {
     },
     rpc(fn, args) {
       calls.push({ fn, args });
+      // o banco só recusa por cartão pendente quando ele existe
+      if ((rpcData as { result?: string }).result === "pending_exists") rows["guest_ai_human_decisions"] = [{ id: "d0", conversation_id: "c1", kind: args["p_kind"], options: args["p_options"], status: "pending" }];
       return Promise.resolve({ data: rpcData, error: null });
     },
   };

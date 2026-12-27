@@ -5,7 +5,7 @@
 import type { DecisionOption } from "@/lib/guest-ai-decision";
 import { metaOf } from "@/lib/team-decision";
 import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
-import { TEAM_RELAY_SAID_CODE, TEAM_TOPIC_ACK_CODE, teamTopicAckCode } from "@/lib/guest-ai/policy/team-topic";
+import { TEAM_RELAY_SAID_CODE, TEAM_TOPIC_ACK_CODE, teamTopicAckCode, type ClosedBy } from "@/lib/guest-ai/policy/team-topic";
 import {
   INCIDENT_RECENT_RESOLVED_HOURS,
   entryStateFromCard,
@@ -221,6 +221,30 @@ export async function undoResolved(db: GuestAiDb, id: string, resolvedAt: string
     return data.length ? "undone" : "kept";
   } catch {
     return "failed";
+  }
+}
+
+const CLOSED_READ_MAX_MS = 1_500;
+
+/**
+ * M7.5.92: quais destas ocorrências, lidas ABERTAS neste turno, já estão encerradas, e por quem. Reaberta volta a constar
+ * como aberta e não sai aqui. A hora da baixa não serve de prova: o leitor grava a do início da leitura dele. `null` = não
+ * deu para ler, e o assunto segue com a equipe.
+ */
+export async function closedIncidents(db: GuestAiDb, ids: readonly string[]): Promise<Map<string, ClosedBy> | null> {
+  if (!ids.length) return new Map();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const read = Promise.resolve(db.from("guest_ai_incidents").select("id, status, resolved_by").in("id", [...ids]));
+    // a resposta já está pronta: leitura lenta não a segura
+    const late = new Promise<{ data: null; error: true }>((ok) => (timer = setTimeout(() => ok({ data: null, error: true }), CLOSED_READ_MAX_MS)));
+    const { data, error } = await Promise.race([read, late]);
+    if (error || !Array.isArray(data)) return null;
+    return new Map(data.filter((r) => r?.status === "resolved").map((r) => [String(r.id), r.resolved_by === "ai" ? "ia" : "equipe"]));
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

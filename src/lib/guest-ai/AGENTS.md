@@ -965,6 +965,8 @@ Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/invent
 - `SUSPICION_BLOCKS` (`text_commitment_unclassifiable`, `text_completion_without_evidence`): a leitura não soube classificar a frase, ou tomou a ocupação de uma noite ("a noite 28 já está ocupada") por ação concluída. Pede releitura; se a IA mantém, a frase sai e o rastro guarda `suspeita_mantida:<códigos>`.
 - A suspeita se liga ao CONTEÚDO (`Suspicion`: tipo, datas, noites e horários), nunca à redação. A mesma ideia reescrita é a mesma suspeita; tipo ou dado novo pede outra releitura.
 - Nunca vira aviso: permissão de horário sem fonte, saída tardia, entrada antecipada, benefício, senha, ação dita em 1ª pessoa, alteração, cancelamento ou resolução afirmados sem prova, noite que o calendário contradiz, compromisso declarado sem autorização, e suspeita junto de autoridade ou fato. A 1ª resposta não fica de reserva.
+- M7.5.91 (27/12/2026, teste `__tests__/m7591-reserva-alterada.test.ts`): "sua reserva já foi alterada" passa quando `ctx:alteracao_reserva` é `alteracao_aplicada` e todo dado citado na frase (data, ano, noites, hóspedes) é o da reserva de agora (`validation/reservation-change-proof.ts`). Hóspedes só com `occupancyApplied`. Cancelamento, dinheiro e ação em 1ª pessoa ficam de fora. Antes de liberar, a cadeia reconfere a reserva (`reservationUnchanged`): mudou de novo ou a leitura falhou ⇒ sem prova.
+- Medição: `consumado_recusado:t<tentativa>=<reserva|resolvido|outro>><desfecho da tentativa seguinte>` no rastro da geração. Só códigos.
 - Limite conhecido: em idioma que a leitura não conhece, compromisso NÃO declarado e sem horário não é percebido pelo código; depende da declaração da IA.
 - `stripOpeningGreeting` e `stripRoboticAck` tiram só saudação e recibo. Antes levavam a frase inteira: "Olá, Ana, o check-out é até as 11h" saía sem o horário. Na dúvida sobre onde a saudação acaba, nada sai.
 - `inventario-palavras.json` registra toda lista de palavras das duas IAs, com destino e motivo. Lista nova ou maior quebra o teste. Só entram senha, dinheiro, permissão, isolamento e formato; o que julga intenção, assunto ou condução é da IA.
@@ -973,6 +975,7 @@ Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/invent
 - Citação neutra passa quando a unidade é do cadastro (número do próprio apartamento, inclusive "202, Bloco 1"), está numa linha do Dossiê do imóvel que foi ao prompt, ou é unidade real da conta. Duas unidades reais com o mesmo número: citar pode, oferecer não.
 - Nome próprio que a leitura achou que é acomodação ("reservar o <passeio>") é SUSPEITA: a IA relê uma vez (`UnitCheckResult.suspects`) e DECLARA o que cada nome é (`nameClaims`, `validation/name-claims.ts`, só na nova tentativa que segue a acusação). `other` mantém o nome; `lodging`, sem declaração ou malformada seguem recusados, porque o nome acusado é justamente o que nenhuma fonte traz.
 - Seguem recusando sempre: oferta de hospedagem ou disponibilidade sem prova, alternativa declarada sem candidato, número de unidade que nenhuma fonte traz e link que não é o oficial.
+- M7.5.85 (27/12/2026): citação sem oferta se confere pelo NÚMERO, com qualquer nome ("apartamento 102" para o "Studio 102"): conversa, Dossiê do imóvel ou cadastro da conta, qualquer uma basta. Na conversa vale também o número sozinho, de três a cinco algarismos ou com letra; valor, data, hora, telefone, quantidade e parte de número maior não contam. Com valor, disponibilidade, acesso ou alternativa na resposta, vale a prova inteira. Fonte na conversa é só o que foi dito de fato (`saidInConversation`): mensagem que falhou ou sem envio confirmado da IA não prova. `citedByNumber` é só contagem.
 
 ## Baixa de saída: a palavra só levanta dúvida (M7.5.65, 26/12/2026)
 - A baixa de saída, a saída antes da data e a previsão de saída seguem o julgamento da IA. `ops/lexical.ts` nunca recusa sozinho: levanta a dúvida (`signalInDoubt`), e uma segunda leitura independente da IA (`reread`) resolve. Só a confirmação da MESMA saída (na previsão, com o mesmo horário), apoiada numa mesma mensagem do turno atual em que os dois trechos existam, libera.
@@ -1006,6 +1009,17 @@ Testes: `src/lib/__tests__/m7568-turno-morto.test.ts`, `__tests__/m7568-marca-de
 - Mensagem automática (`system`) não responde ninguém: `lastSpeech` a ignora aqui, na varredura e na devolução pelo botão, como a barreira de envio sempre fez.
 - `resolvePause` limpa só a pausa que foi lida (compara `paused_until` como o banco devolveu) e `resumeConversation` relê a conversa antes de decidir. Sem isso, a varredura apagava a pausa que a equipe acabara de renovar.
 - `guest_ai.turn_stage` marca que o turno chegou à chamada do modelo. Geração morta SEM a marca = morreu montando o contexto.
+
+## Resposta escrita que não chega ao hóspede, chat do guia (M7.5.88, 27/12/2026)
+Testes: o bloco M7.5.88 de `m7568-turno-morto.test.ts`, `turn-g1.test.ts` (`keepAlive`) e `m7523-guia-equipe-entra-durante-geracao.test.ts`; mutantes em `tools/m7588-mutantes.mjs`.
+- Caso real: 1 turno do guia em 30 dias terminou com `reply` pronto e nada gravado, sem erro nem aviso. Causa NÃO provada; a hipótese é a página fechada no meio (o Worker pode cancelar o que resta da requisição).
+- O turno do guia roda dentro da requisição do hóspede, sob `keepAlive`. Isso dá até 30 s após a desconexão, não o turno inteiro.
+- `runDeadTurnResume` trata como turno morto, SÓ no guia, a geração `available` + `reply` com texto, terminada há 3 min, sem fala depois e sem `guest_ai.reply_not_sent` que explique (`duplicate` e `failed` não explicam). A IA escreve de novo; o texto antigo nunca é entregue. `no_question_ack` e silêncio são decisão da IA. Uma nova vez só; falhou = um aviso.
+- `guest_ai.guide_delivery` (chave única por geração) dá um só dono à gravação: `entrega` (o turno que escreveu, antes da última barreira) ou `retomada` (antes de descartar). Quem perde não grava. Erro ao reservar: a retomada não anda, o turno original responde.
+- Gravação que falhou (`failed`) mantém a reserva: um erro de rede não prova que o banco recusou, e escrever de novo poderia duplicar. O próprio turno já chama a equipe; se esse aviso também falhou, a varredura avisa.
+- Medir: `dead_turn_resume` e `dead_turn_alerted` com `reason = resposta_nao_entregue`; duplicidade evitada = `reply_not_sent` com `duplicate` no guia, ou retomada cuja geração tem `guide_delivery` = `entrega`.
+- Toda saída nova que descarte uma resposta escrita no guia precisa registrar o motivo (`recordReplyNotSent`), senão a retomada a entende como perdida.
+- Airbnb: sem retomada de resposta escrita (o envio passa pela plataforma, que pode ter recebido).
 
 ## Tempo do turno na fila do disparo (M7.5.69, medição, 26/12/2026)
 Teste: `src/lib/__tests__/m7569-tempo-na-fila.test.ts`.
@@ -1047,3 +1061,49 @@ Teste: `__tests__/m7561-valor-cadastrado.test.ts`.
 - A resposta depois do toque da equipe, o retorno quando ela demora e a instrução escrita pela equipe usam `turn/channel-voice.ts`: idioma do país do imóvel no Airbnb e no guia, idioma do hóspede no WhatsApp, e a mesma `formatForChannel` do turno. A frase de idioma é uma só, lida também por `CHANNEL_RULES`. Antes, as três respondiam no idioma do hóspede em qualquer canal.
 - `short_by_default` (persona `.2026-12-27.1`): o tamanho é o que a pessoa precisa agora, sem número de frases (UX-6). Os 60 e 45 palavras das falas curtas ficam: acompanham o teto de saída do modelo.
 - PENDÊNCIA CONHECIDA: o texto de contingência dessas falas (IA fora do ar) sai só em português. Resolver antes do primeiro imóvel fora do Brasil ou de abrir o WhatsApp.
+
+## Horário dito antes de a reserva ser ligada à conversa (M7.5.84, 27/12/2026)
+Teste: `__tests__/m7584-previsao-antes-do-vinculo.test.ts`.
+- `linkConversationByCode` grava o vínculo com condição (`reservation_id` vazio); só quem gravou chama `fillEtaAfterLink` (`src/lib/guest-eta-after-link.server.ts`), em segundo plano. Falha ali nunca desfaz o vínculo.
+- Não chama modelo: usa a leitura guardada em `guest_ai_ops_actions`. Vale a ÚLTIMA de cada ação, com qualquer desfecho; só segue se terminou em `no_reservation`.
+- `evaluateEtaOnStay` (`ops/policy.ts`) é a parte da previsão que olha a estadia, única para o turno e para esta releitura. Regra nova de previsão entra ali.
+- Só preenche card sem horário, com a condição na própria escrita (`fillEmptyEta`). Mensagem do hóspede ainda não lida pela IA impede, conferido também logo antes de gravar.
+- A recusa fica como história; o resultado sai em `ai_system_events`, `guest_ai.eta_after_link`.
+- LIMITE: não cobre fala que a IA nunca leu, nem o vínculo que chega com mensagem nova do hóspede ou no meio do turno que leu o horário.
+
+## Problema que volta no imóvel (M7.5.83, 27/12/2026 — `system.2026-12-27.2`)
+Teste: `__tests__/m7583-problema-que-volta.test.ts`.
+- `ctx:operacao_interna` ganhou `ocorrencias_de_outras_estadias` (`guest-ai-incidents/property-history.server.ts`): até 5 do mesmo imóvel, em 60 dias, só as abertas depois da M7.5.74 (antes, o que a IA resolvia também era registrado).
+- O código não decide o que é "a mesma causa" nem conta repetição: a IA julga, e conta à equipe no encaminhamento que já existe. Ao hóspede, nada.
+- O resumo é texto livre sobre outra pessoa: só vai com a reserva dela lida e sem nome nem contato dela no texto. Sem essa prova, vão assunto, data e situação. `resolution_reason` nunca vai (traz fala do hóspede).
+- Falha de leitura é dita como falha; vazio não gera texto. Unidades vizinhas ficam fora (aprendizados já passam pela M7.5.51).
+
+## Fato novo antes do envio (M7.5.86, 27/12/2026)
+Teste: `__tests__/m7586-fato-novo-antes-do-envio.test.ts`.
+- A reserva pode mudar enquanto a IA escreve. `data/reservation-mark.server.ts` guarda o retrato (situação, datas, hóspedes, último pedido de alteração) antes do contexto; se mudou, a cadeia roda de novo UMA vez, dentro do prazo e do teto de custo do turno (rastro `fato_novo:relido` ou `fato_novo:sem_prazo`). Só fatos do banco; o texto da conversa não decide.
+- No Airbnb, o canal reconfere antes de entregar: resposta vencida é apagada (`guest_ai_release_unsent_turn`) e refeita uma vez, no turno longo, sem lote, e só quando o texto é o único efeito do turno (com pergunta à equipe, problema, marco ou pendência gravados, não refaz). Não deu para apagar ⇒ envia a que existe.
+- Pedido aplicado (datas e hóspedes iguais aos propostos) ou resolvido (sem outro pedido mais novo, `noLaterRequest`) tira da fila só a conversa cujo motivo é exclusivamente `PLATFORM_CHANGE_REASON` e sem nada aberto (`releasePlatformChange`). Pedido novo soma ao motivo que já estava na fila, nunca o apaga.
+
+## Promessa com pedido por trás (M7.5.90, 27/12/2026)
+Teste: `src/lib/__tests__/m7590-promessa-com-pedido.test.ts`.
+- Dúvida de informação segue sem ir à equipe (`isInformationOnlyHandoff`), mas o texto foi aprovado contando com o encaminhamento. Antes do descarte, a cadeia confere a mesma resposta sem ele: se faltar autorização para `team_relay` ou `information_followup`, o pedido fica (`promiseNeedsRequest`). Reprovação por outro motivo ou erro nessa conferência não muda nada, e o texto nunca muda.
+- Resposta com promessa sai do slot com cartão aberto, cartão pendente do mesmo assunto ou conversa em "Humano". Código novo em `OpenDecisionResult` precisa entrar na tabela do teste.
+- Só pedido igual (`same`) vale o cartão que já está lá. Mudou e a equipe decidiu o antigo no instante da retirada ⇒ o novo abre. Recusado na gravação por um cartão de outro turno, pendente ou já decidido, que não seja o mesmo pedido ⇒ "Humano". Nunca há dois pendentes.
+- LIMITE: promessa que a IA não declara e que a leitura do texto não percebe continua fora. Só medir; não ampliar por palavras.
+
+## Pergunta à equipe não se perde nem trava a conversa (M7.5.87, 27/12/2026 — `system.2026-12-27.3`)
+Testes: `__tests__/m7524-assunto-com-equipe.test.ts`, `../__tests__/m7554-decisao-da-equipe.test.ts`, `../__tests__/m71-handoff-alert.test.ts` e a montagem real.
+- Caso real: a pergunta tinha dois assuntos e virou um cartão cujos botões só respondiam um; a pessoa aceitou a regra, a resposta foi barrada e a conversa caiu em "Humano".
+- `requestWithdrawn`: a IA declara que a pessoa desistiu ou aceitou a regra. O código só retira o cartão com o trecho literal na mensagem atual, um único caso, `related`, decisão pendente que ninguém assumiu e nenhum pedido igual no turno. Cancelamento e condição comercial ficam com a equipe. Quem tocou ou assumiu antes vale mais: a IA não fala.
+- `teamDecision.rest` e `requestWithdrawn.rest`: o que os botões não respondem vai à equipe como item próprio. Ausente não quer dizer resolvido: ao retirar o cartão, a equipe recebe a pergunta inteira que saiu.
+- O motivo do chamado SOMA (`handoff-alert.ts`): a semelhança decide só o aviso, nunca apaga texto; nem o tempo nem o tamanho tiram item. O toque e a desistência tiram só o item do cartão (`settleDecisionItem`), e a conversa volta à IA quando não sobra nada.
+- Encaminhamento sem texto sobre o que só espera o toque avisa a equipe e não tira a conversa da IA; se a pessoa perguntou algo e ficou sem texto, relatou problema ou há urgência alta, uma pessoa é chamada.
+- LIMITE: se a IA junta dois assuntos num cartão e não preenche `rest`, o código não tem como separar; a pergunta inteira fica visível no cartão.
+
+## Assunto encerrado no meio do turno (M7.5.92, 27/12/2026 — `system.2026-12-27.5`)
+Testes: `__tests__/m7592-assunto-encerrado.test.ts` e a montagem real.
+- Caso real: o hóspede avisou que o problema acabou; o leitor de ocorrências encerrou o chamado em paralelo, e a resposta, presa ao retrato antigo, foi barrada, virou encaminhamento calado e devolveu a conversa a "Humano". Vale para qualquer problema.
+- A cadeia relê no banco, depois da geração, só as ocorrências que estavam com a equipe no contexto (`loadClosedIncidents`). A encerrada sai da trava (`withoutClosedCases`); outra ocorrência, pergunta com botões e conversa assumida seguem como eram.
+- Antes de um encaminhamento calado (`heldByTeamTopic`), relê de novo. Só vale o que a IA declarou `related`, sem pedido formal, pergunta à equipe, dano na foto, urgência alta ou emergência: na dúvida, o encaminhamento fica. Com nada mais da equipe em aberto, a IA lê a conversa outra vez, uma vez por turno, com o fato e quem encerrou (`SUBJECT_CLOSED_NOTE`), sem frase sugerida. Sem resposta aproveitável, vale o encaminhamento.
+- A prova é a ocorrência ter sido lida aberta NESTE turno e constar encerrada agora. `resolved_at` não serve: o leitor grava a hora em que a leitura dele começou, que pode ser anterior ao contexto. Reaberta volta a travar. Falha ou demora (1,5 s) ⇒ como antes.
+- LIMITE: a baixa que chega depois da última conferência não é vista por este turno; `releaseQueue` cuida da fila.
