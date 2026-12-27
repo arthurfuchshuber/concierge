@@ -6102,10 +6102,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:noticeTotal",
     "kind": "rule",
     "title": "Regra — noticeTotal",
-    "content": "Valor que um aviso ao usuário pode mostrar (titular, 27/12/2026): o líquido TOTAL da reserva, anfitrião + coanfitrião,\nnunca a parte de um só. Desde 16/12/2026 a Channex manda em `amount` só a parte do anfitrião já na criação da reserva;\nquando nada confirma que o total inclui o coanfitrião, devolve null: o aviso sai sem valor, não com um valor parcial.",
+    "content": "Valor que um aviso ao usuário pode mostrar (titular, 27/12/2026): o líquido TOTAL da reserva, anfitrião + coanfitrião,\nnunca a parte de um só. Desde 16/12/2026 a Channex manda em `amount` só a parte do anfitrião já na criação da reserva;\nquando nada confirma que o total inclui o coanfitrião, devolve null: o aviso sai sem valor, não com um valor parcial.\nCota ausente não é \"sem coanfitrião\": só vale quando o canal diz isso (0, ou \"N/A\" nas notas).",
     "source_path": "src/lib/reservation-rich.ts",
     "audience": [],
-    "content_hash": "c040652cb7d609fe5d9d0dba67ca3484"
+    "content_hash": "b1120c9efdb02cefb46dcf5b57b06406"
   },
   {
     "doc_key": "rule:notifyAutoCheckoutBatch",
