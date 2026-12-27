@@ -529,12 +529,29 @@ function buildContextData(
       });
     }
     const ops = g.stay.internalOps ?? null;
+    const prior = ops?.priorIncidents;
     if (ops) {
       facts.push({
         id: "ctx:operacao_interna",
         valor: {
           uso: "somente_conhecimento_interno",
           registros_recentes_do_imovel: ops.recentRecords.map((x) => ({ em: x.at, tipo: x.category, texto: guarded(x.text, "operacao.registro") })),
+          ...(prior
+            ? {
+                ocorrencias_de_outras_estadias:
+                  prior.status === "unavailable"
+                    ? "leitura_indisponivel_nao_conclua_que_nunca_aconteceu"
+                    : {
+                        limite_do_registro: "aconteceu_antes_neste_imovel_nao_prova_que_a_causa_e_a_mesma_nem_que_continua",
+                        itens: prior.items.map((x) => ({
+                          em: x.on,
+                          assunto: x.category ? guarded(x.category, "operacao.ocorrencia_assunto") : null,
+                          situacao: x.outcome,
+                          ...(x.summary ? { resumo: guarded(x.summary, "operacao.ocorrencia") } : {}),
+                        })),
+                      },
+              }
+            : {}),
         },
         origem: "operacao",
       });
