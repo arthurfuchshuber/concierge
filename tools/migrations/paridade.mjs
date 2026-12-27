@@ -19,7 +19,7 @@ import { readFileSync, readdirSync } from "node:fs";
 
 export const ESTADOS = ["ausente", "nao_aplicada", "aplicada_sem_registro", "drift", "inconclusivo", "consistente"];
 
-const SECOES = { function: "functions", trigger: "triggers", constraint: "constraints", index: "indexes", no_privilege: "privileges", policy: "policies" };
+const SECOES = { function: "functions", trigger: "triggers", constraint: "constraints", index: "indexes", no_privilege: "privileges", policy: "policies", policy_absent: "policies" };
 
 function norm(s) {
   return String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -131,6 +131,10 @@ export function checkPostcondition(pc, snap) {
       if (r.permissive !== pc.permissive) return { ok: false, motivo: `tipo (permissiva/restritiva) da regra ${pc.name} diverge` };
     }
     return { ok: true };
+  }
+  // regra antiga que a migration removeu: regras se somam, então ela de volta desfaz a restrição das novas
+  if (pc.kind === "policy_absent") {
+    return rows.some((x) => x.table === pc.table && x.name === pc.name) ? { ok: false, motivo: `regra de acesso ${pc.name} ainda existe` } : { ok: true };
   }
   if (pc.kind === "index") {
     return rows.some((r) => r.table === pc.table && r.name === pc.name) ? { ok: true } : { ok: false, ausente: true, motivo: `índice ${pc.name} não encontrado` };

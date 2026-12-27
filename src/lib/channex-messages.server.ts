@@ -13,6 +13,7 @@
 import type { Resend } from "@/lib/airbnb-delivery-check.server";
 import { channexFetch } from "@/lib/channex-call-log.server";
 import { staffAgreementEnabled } from "@/lib/staff-agreement";
+import type { TurnWait } from "@/lib/turn-queue-metric.server";
 
 /** Base da API Channex conforme o ambiente (staging só quando CHANNEX_ENV=staging). */
 export function channexBase(): string {
@@ -759,6 +760,9 @@ export async function handleChannexMessage(payload: unknown, opts: { arrivedAtIs
     .update({ last_message_at: new Date().toISOString() })
     .eq("id", convId);
 
+  // por que o turno esperou até o disparo: só mede
+  const waitLog = (await import("@/lib/turn-queue-metric.server")).startWaitLog();
+
   // Código da reserva liga a conversa à reserva oficial, mesmo com a IA pausada. ANTES da IA (07/11/2026):
   // o vínculo concluído e gravado evita que a sugestão rode com a conversa ainda sem reserva.
   try {
@@ -770,7 +774,7 @@ export async function handleChannexMessage(payload: unknown, opts: { arrivedAtIs
     if (!code && res?.pendingBookingId) {
       const { waitForReservationCode } = await import("@/lib/chat/reservation-wait");
       const bookingId = res.pendingBookingId;
-      code = await waitForReservationCode(() => codeForBooking(admin, listing.property_id, bookingId));
+      code = await waitLog.time("reservation_code", () => waitForReservationCode(() => codeForBooking(admin, listing.property_id, bookingId)), (c) => c !== null);
     }
     if (code) await link.linkConversationByCode(admin, { conversationId: convId, propertyId: listing.property_id, code });
   } catch (e) {
@@ -863,7 +867,7 @@ export async function handleChannexMessage(payload: unknown, opts: { arrivedAtIs
   }
   if (!lotId) {
     const { AIRBNB_BURST_QUIET_MS } = await import("@/lib/chat/burst-guard");
-    await new Promise((r) => setTimeout(r, AIRBNB_BURST_QUIET_MS));
+    await waitLog.time("burst", () => new Promise((r) => setTimeout(r, AIRBNB_BURST_QUIET_MS)));
     if (await newerGuestMessage()) return;
   }
 
@@ -879,6 +883,7 @@ export async function handleChannexMessage(payload: unknown, opts: { arrivedAtIs
     guestMessageId: guestRow?.id ?? null,
     guestCreatedAt: guestRow?.created_at ?? null,
     notifiedUserIds,
+    waits: waitLog.close(),
   });
 }
 
@@ -893,7 +898,7 @@ export async function dispatchAirbnbAiTurn(admin: any, p: AirbnbAiTurn, env: Rec
   if ((env["GUEST_AI_TURN_DISPATCH"] ?? "on").trim().toLowerCase() !== "off" && p.guestMessageId) {
     const { dispatchStamp } = await import("@/lib/turn-queue-metric.server");
     const { requestTurnDispatch } = await import("@/lib/turn-dispatch.server");
-    if (await requestTurnDispatch(admin, { ...airbnbTurnPayload(p), ...dispatchStamp() }, "[channex-messages] disparo do turno falhou", env)) return "dispatched";
+    if (await requestTurnDispatch(admin, { ...airbnbTurnPayload(p), ...dispatchStamp(p.waits) }, "[channex-messages] disparo do turno falhou", env)) return "dispatched";
   }
   await runAirbnbAiTurn(admin, p);
   return "inline";
@@ -986,6 +991,8 @@ export interface AirbnbAiTurn {
   lateWebhook?: boolean;
   /** M7.1-CREDS-04 (etapa B): mensagem de origem da pendência; a reserva é conferida no banco antes de valer. */
   credentialResumeOf?: string;
+  /** Por que este turno esperou até o disparo. Só medição. */
+  waits?: TurnWait[];
 }
 
 /**
@@ -1027,7 +1034,7 @@ async function waitForBookingLink(admin: any, convId: string, threadId: string, 
 /** A requisição do turno longo dura 150 s (`dispatch_guest_ai_turn`): nenhum envio começa sem terminar antes disto. */
 export const TURN_SEND_LIMIT_MS = 140_000;
 
-export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, turn: { longTurn?: boolean } = {}): Promise<void> {
+export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, turn: { longTurn?: boolean; onWait?: (w: TurnWait) => void } = {}): Promise<void> {
   const opts = { ...turn, ...(turn.longTurn ? { sendUntil: Date.now() + TURN_SEND_LIMIT_MS } : {}) };
   if (!p.lotId) return void (await runAirbnbAiTurnCore(admin, p, opts));
   const lotMod = await import("@/lib/adaptive-lot.server");
@@ -1068,6 +1075,7 @@ export async function runAirbnbAiTurn(admin: any, p: AirbnbAiTurn, turn: { longT
   const w = await lotMod.awaitLotClaim(store, { lotId: p.lotId, messageId: p.guestMessageId ?? "", lateWebhook: p.lateWebhook === true, owner: "turno" });
   console.log("[adaptive-wait]", w.kind === "claimed" ? { claimed: true, waitedMs: w.waitedMs, reason: w.reason, version: w.version } : { claimed: false, reason: w.reason });
   if (w.kind !== "claimed") return;
+  opts.onWait?.({ reason: "burst", ms: w.waitedMs });
   try {
     await runAirbnbAiTurnCore(admin, p, { ...opts, lot: { attemptId: w.attemptId, epoch: w.epoch } });
   } catch (e) {
@@ -1104,6 +1112,7 @@ async function dispatchNextLotTurn(admin: any, p: AirbnbAiTurn): Promise<void> {
       lotId: next.id,
       lateWebhook: (lm as { late_webhook?: boolean } | null)?.late_webhook === true,
       notifiedUserIds: [],
+      waits: undefined,
     });
   } catch (e) {
     console.error("[adaptive-wait] próximo lote não despachado", e instanceof Error ? e.message : "erro");
@@ -1133,7 +1142,7 @@ async function alertAirbnbHandoff(
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean; sendUntil?: number; lot?: { attemptId: string; epoch: number } } = {}): Promise<"done" | "fenced"> {
+async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn?: boolean; onWait?: (w: TurnWait) => void; sendUntil?: number; lot?: { attemptId: string; epoch: number }; reread?: true } = {}): Promise<"done" | "fenced"> {
   const startedAt = Date.now();
   const lot = opts.lot ?? null;
   const lotMod = lot ? await import("@/lib/adaptive-lot.server") : null;
@@ -1149,7 +1158,10 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
   // mensagem do hóspede chega 20–35 s antes do booking. Sem consulta (inquiry) e sem reserva ligada, a conversa só
   // pode ser de uma reserva a caminho: no turno longo, espera o vínculo (até `BOOKING_LINK_WAIT_MS`) antes de gerar,
   // para a IA não tratar um hóspede confirmado como consulta.
-  if (opts.longTurn) await waitForBookingLink(admin, p.convId, p.threadId);
+  if (opts.longTurn) {
+    const booking = await waitForBookingLink(admin, p.convId, p.threadId);
+    if (booking !== "not_needed") opts.onWait?.({ reason: "booking_link", ms: Date.now() - startedAt, found: booking === "linked" });
+  }
   if (lot && lotMod && !(await lotMod.lotCalls.generating(admin, lot.attemptId, lot.epoch))) {
     console.log("[adaptive-wait] tentativa cancelada antes de gerar (mensagem nova ou lease)", p.convId);
     return "fenced";
@@ -1248,6 +1260,18 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
         return "done";
       }
     }
+    // M7.5.86: a reserva mudou, ou chegou um pedido de alteração, na espera acima. A resposta ainda não saiu: ela é
+    // descartada e a IA escreve outra com os fatos de agora. Uma vez por turno, só com tempo para um turno inteiro.
+    if (ai?.reservationSeen && !handoffTriggered && !lot && !opts.reread && opts.sendUntil && guestRow.id) {
+      const { LONG_TURN } = await import("@/lib/guest-ai/turn/contracts");
+      if (Date.now() + LONG_TURN.fallbackMs < opts.sendUntil) {
+        const { loadReservationMark, reservationChanged } = await import("@/lib/guest-ai/data/reservation-mark.server");
+        if (reservationChanged(ai.reservationSeen, await loadReservationMark(admin, ai.reservationSeen.reservationId)) && (await discardUnsentTurn(admin, p.convId, guestRow.id))) {
+          console.log("[channex-messages] a reserva mudou antes do envio: resposta refeita", p.convId);
+          return runAirbnbAiTurnCore(admin, p, { ...opts, reread: true });
+        }
+      }
+    }
     // última conferência colada na entrega (o push acima leva tempo): humano ou hóspede novo ⇒ não envia
     const askTeam = async () => {
       if (!handoffTriggered)
@@ -1317,6 +1341,21 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     if (!delivered.ok) await records.recordReplyNotSent(admin, origin, ai, delivered.failure === "superseded" && changed ? records.barredReason(changed) : records.undeliveredReason(delivered.failure));
   }
   return "done";
+}
+
+/** Apaga a resposta pronta que não saiu, para a mesma mensagem ganhar outra. `false` = segue valendo a que existe. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function discardUnsentTurn(admin: any, convId: string, messageId: string): Promise<boolean> {
+  try {
+    const { data, error } = await admin.rpc("guest_ai_release_unsent_turn", {
+      p_conversation_id: convId,
+      p_trigger_message_id: messageId,
+      p_before: new Date(Date.now() + 60_000).toISOString(),
+    });
+    return !error && Number(data) > 0;
+  } catch {
+    return false;
+  }
 }
 
 /** Espera antes da última conferência da barreira: tempo para o webhook de uma fala humana já enviada chegar. */

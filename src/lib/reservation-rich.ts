@@ -193,6 +193,25 @@ export function richReservationFields(booking: unknown): RichReservation {
   };
 }
 
+/**
+ * Valor que um aviso ao usuário pode mostrar (titular, 27/12/2026): o líquido TOTAL da reserva, anfitrião + coanfitrião,
+ * nunca a parte de um só. Desde 16/12/2026 a Channex manda em `amount` só a parte do anfitrião já na criação da reserva;
+ * quando nada confirma que o total inclui o coanfitrião, devolve null: o aviso sai sem valor, não com um valor parcial.
+ * Cota ausente não é "sem coanfitrião": só vale quando o canal diz isso (0, ou "N/A" nas notas).
+ */
+export function noticeTotal(booking: unknown): number | null {
+  const { amount, notes } = (booking ?? {}) as Record<string, unknown>;
+  const { net_total: total, host_net_payout: host, cohost_payout: cohost } = richReservationFields(booking);
+  if (total == null) return null;
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
+  const informed = parseNotes(notes)["Listing Cancellation Payout"] ?? null;
+  if (informed != null) return near(total, informed) ? total : null;
+  if (cohost == null) return typeof notes === "string" && /^[ \t]*Cohost Payout:[ \t]*n\/?a[ \t]*\r?$/im.test(notes) ? total : null;
+  const hostOnlyAmount = num(amount);
+  const consolidated = host != null && hostOnlyAmount != null && near(host, hostOnlyAmount);
+  return cohost === 0 || consolidated ? total : null;
+}
+
 export const POLICY_LABEL: Record<string, string> = {
   moderate: "Moderada",
   flexible: "Flexível",

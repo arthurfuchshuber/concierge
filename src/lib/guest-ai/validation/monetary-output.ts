@@ -371,6 +371,20 @@ function findMentions(s: string): Mention[] {
   return res;
 }
 
+const readable = (text: string) => maskNonMoney(` ${strip(text)} `);
+
+/** O texto cita algum valor em dinheiro? A mesma leitura do validador, sem autorizar nem recusar. */
+export function citesAmount(text: string): boolean {
+  return findMentions(readable(text)).length > 0;
+}
+
+/** Texto dobrado sem o que é valor, data, hora ou telefone: o número que sobra é só um número. */
+export function withoutAmountsAndDates(text: string): string {
+  let t = readable(text);
+  for (const m of findMentions(t).reverse()) t = t.slice(0, m.start) + NEUTRAL + t.slice(m.end);
+  return t;
+}
+
 // ───────────────────────────── regras de linguagem ─────────────────────────────
 
 const MONEY_ANCHOR_RE = new RegExp(`\\b(?:${[...ANCHORS].join("|")})\\b`);

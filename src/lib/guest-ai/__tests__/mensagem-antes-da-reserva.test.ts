@@ -15,7 +15,7 @@ describe("mensagem que chega antes da reserva", () => {
   it("a espera cobre os atrasos vistos (Karen 19 s, Simone 22 s) e só existe no turno longo", () => {
     expect(BOOKING_LINK_WAIT_MS).toBeGreaterThanOrEqual(40_000);
     const src = readFileSync("src/lib/channex-messages.server.ts", "utf8");
-    expect(src).toMatch(/if \(opts\.longTurn\) await waitForBookingLink\(admin, p\.convId, p\.threadId\);/);
+    expect(src).toMatch(/if \(opts\.longTurn\) \{\s*const booking = await waitForBookingLink\(admin, p\.convId, p\.threadId\);/);
     // a espera vem ANTES de pedir a geração
     expect(src.indexOf("await waitForBookingLink(admin, p.convId, p.threadId)")).toBeLessThan(src.indexOf("const ai = await requestGuestAiReply({"));
   });

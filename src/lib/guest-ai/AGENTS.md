@@ -973,6 +973,7 @@ Testes: `__tests__/m7553-palavra-nao-decide.test.ts` e `src/lib/__tests__/invent
 - Citação neutra passa quando a unidade é do cadastro (número do próprio apartamento, inclusive "202, Bloco 1"), está numa linha do Dossiê do imóvel que foi ao prompt, ou é unidade real da conta. Duas unidades reais com o mesmo número: citar pode, oferecer não.
 - Nome próprio que a leitura achou que é acomodação ("reservar o <passeio>") é SUSPEITA: a IA relê uma vez (`UnitCheckResult.suspects`) e DECLARA o que cada nome é (`nameClaims`, `validation/name-claims.ts`, só na nova tentativa que segue a acusação). `other` mantém o nome; `lodging`, sem declaração ou malformada seguem recusados, porque o nome acusado é justamente o que nenhuma fonte traz.
 - Seguem recusando sempre: oferta de hospedagem ou disponibilidade sem prova, alternativa declarada sem candidato, número de unidade que nenhuma fonte traz e link que não é o oficial.
+- M7.5.85 (27/12/2026): citação sem oferta se confere pelo NÚMERO, com qualquer nome ("apartamento 102" para o "Studio 102"): conversa, Dossiê do imóvel ou cadastro da conta, qualquer uma basta. Na conversa vale também o número sozinho, de três a cinco algarismos ou com letra; valor, data, hora, telefone, quantidade e parte de número maior não contam. Com valor, disponibilidade, acesso ou alternativa na resposta, vale a prova inteira. Fonte na conversa é só o que foi dito de fato (`saidInConversation`): mensagem que falhou ou sem envio confirmado da IA não prova. `citedByNumber` é só contagem.
 
 ## Baixa de saída: a palavra só levanta dúvida (M7.5.65, 26/12/2026)
 - A baixa de saída, a saída antes da data e a previsão de saída seguem o julgamento da IA. `ops/lexical.ts` nunca recusa sozinho: levanta a dúvida (`signalInDoubt`), e uma segunda leitura independente da IA (`reread`) resolve. Só a confirmação da MESMA saída (na previsão, com o mesmo horário), apoiada numa mesma mensagem do turno atual em que os dois trechos existam, libera.
@@ -1056,3 +1057,16 @@ Teste: `__tests__/m7584-previsao-antes-do-vinculo.test.ts`.
 - Só preenche card sem horário, com a condição na própria escrita (`fillEmptyEta`). Mensagem do hóspede ainda não lida pela IA impede, conferido também logo antes de gravar.
 - A recusa fica como história; o resultado sai em `ai_system_events`, `guest_ai.eta_after_link`.
 - LIMITE: não cobre fala que a IA nunca leu, nem o vínculo que chega com mensagem nova do hóspede ou no meio do turno que leu o horário.
+
+## Problema que volta no imóvel (M7.5.83, 27/12/2026 — `system.2026-12-27.2`)
+Teste: `__tests__/m7583-problema-que-volta.test.ts`.
+- `ctx:operacao_interna` ganhou `ocorrencias_de_outras_estadias` (`guest-ai-incidents/property-history.server.ts`): até 5 do mesmo imóvel, em 60 dias, só as abertas depois da M7.5.74 (antes, o que a IA resolvia também era registrado).
+- O código não decide o que é "a mesma causa" nem conta repetição: a IA julga, e conta à equipe no encaminhamento que já existe. Ao hóspede, nada.
+- O resumo é texto livre sobre outra pessoa: só vai com a reserva dela lida e sem nome nem contato dela no texto. Sem essa prova, vão assunto, data e situação. `resolution_reason` nunca vai (traz fala do hóspede).
+- Falha de leitura é dita como falha; vazio não gera texto. Unidades vizinhas ficam fora (aprendizados já passam pela M7.5.51).
+
+## Fato novo antes do envio (M7.5.86, 27/12/2026)
+Teste: `__tests__/m7586-fato-novo-antes-do-envio.test.ts`.
+- A reserva pode mudar enquanto a IA escreve. `data/reservation-mark.server.ts` guarda o retrato (situação, datas, hóspedes, último pedido de alteração) antes do contexto; se mudou, a cadeia roda de novo UMA vez, dentro do prazo e do teto de custo do turno (rastro `fato_novo:relido` ou `fato_novo:sem_prazo`). Só fatos do banco; o texto da conversa não decide.
+- No Airbnb, o canal reconfere antes de entregar: resposta vencida é apagada (`guest_ai_release_unsent_turn`) e refeita uma vez, no turno longo, sem lote, e só quando o texto é o único efeito do turno (com pergunta à equipe, problema, marco ou pendência gravados, não refaz). Não deu para apagar ⇒ envia a que existe.
+- Pedido aplicado (datas e hóspedes iguais aos propostos) ou resolvido (sem outro pedido mais novo, `noLaterRequest`) tira da fila só a conversa cujo motivo é exclusivamente `PLATFORM_CHANGE_REASON` e sem nada aberto (`releasePlatformChange`). Pedido novo soma ao motivo que já estava na fila, nunca o apaga.

@@ -67,6 +67,13 @@ describe("roteamento e invariantes", () => {
     expect(src).toMatch(/kind: "changed"/);
     expect(src).toMatch(/requestAlreadyAccepted/);
   });
+  it("todo valor mostrado é o líquido total (anfitrião + coanfitrião): push, calendário e janela da reserva", () => {
+    expect(src).toMatch(/kind: "new",[^\n]*amount: noticeTotal\(completo\)/);
+    expect(readFileSync("src/lib/dashboard.functions.ts", "utf8")).toMatch(/amount: r\.net_total \?\? null/);
+    const journey = readFileSync("src/lib/reservation-journey.functions.ts", "utf8");
+    expect(journey).toMatch(/Number\(payout\.net_total\)/);
+    expect(journey).not.toMatch(/payout\.amount/);
+  });
   it("mensagem comum do hóspede continua sem push (só handoff ou IA desligada/pausada)", () => {
     const msgs = readFileSync("src/lib/channex-messages.server.ts", "utf8");
     expect(msgs).not.toMatch(/notifyBookingEvent|booking-notifications/);
