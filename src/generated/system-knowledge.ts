@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-26T23:45:41.177Z";
+export const GENERATED_AT = "2026-12-27T00:12:47.947Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -886,6 +886,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/dossier/contracts.ts",
     "audience": [],
     "content_hash": "9e30e151d2b47aa815e8a857eb7e83c3"
+  },
+  {
+    "doc_key": "rule:assertCanEditProperties",
+    "kind": "rule",
+    "title": "Regra — assertCanEditProperties",
+    "content": "Mesma condição da regra de `properties` e das listas do imóvel (titular da conta ou administrador), para o que a\ncontagem de linhas não responde: esvaziar uma lista já vazia, ou gravar outra coisa ANTES da linha principal.",
+    "source_path": "src/lib/confirmed-write.ts",
+    "audience": [],
+    "content_hash": "8402782440fbf32eba53f8625d54b934"
   },
   {
     "doc_key": "rule:assertCredentialEntryWritable",
@@ -5881,6 +5890,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/ManualCleaningButton.tsx",
     "audience": [],
     "content_hash": "e6ba5a6a9fee3da6c9354397c4d7d6f5"
+  },
+  {
+    "doc_key": "rule:NO_EDIT_PERMISSION",
+    "kind": "rule",
+    "title": "Regra — NO_EDIT_PERMISSION",
+    "content": "M7.5.76 (26/12/2026) · GRAVAÇÃO CONFERIDA do cadastro do imóvel.\n\nA regra de acesso do banco (RLS) não devolve erro quando barra um UPDATE ou DELETE: só altera zero linhas. Sem conferir,\na tela dizia \"salvo\" a quem não pode alterar o imóvel. Quem grava com a sessão da pessoa pede as linhas de volta\n(`.select(\"id\")`) e passa o resultado por aqui. Nada neste arquivo muda quem pode editar.",
+    "source_path": "src/lib/confirmed-write.ts",
+    "audience": [],
+    "content_hash": "e89d986eff7ca6d668578b341591fd15"
   },
   {
     "doc_key": "rule:NO_GENERATION_MIN_MS",
@@ -14820,7 +14838,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f09b82f6c37a4bd3cf14461841d4d114"
   },
   {
-    "doc_key": "rule:src/lib/playbook.functions.ts:3542",
+    "doc_key": "rule:src/lib/playbook.functions.ts:3643",
     "kind": "rule",
     "title": "Regra em playbook.functions.ts",
     "content": "Comodidades do anúncio PÚBLICO agrupadas pelas categorias oficiais do Airbnb (Fase 45). Só exibição na\nseção 3 do Dossiê: fica FORA de `source`/`buildPlaybook`, então não muda o que a IA lê.",
@@ -14838,7 +14856,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2acf3ff9dd2a5ada7a2fb027e33c8542"
   },
   {
-    "doc_key": "rule:src/lib/property-credentials.functions.ts:424",
+    "doc_key": "rule:src/lib/property-credentials.functions.ts:483",
     "kind": "rule",
     "title": "Regra em property-credentials.functions.ts",
     "content": "COFRE DE CREDENCIAIS NO ONBOARDING (Fase 45, 12/12/2026).\n\nTrês funções, todas com a sessão da pessoa (RLS) e conferência de acesso ao imóvel:\n - `listPropertiesMissingCredentials`: imóveis ativos da conta sem NENHUM dos três dados de chegada\n (código da porta, código do portão, senha do Wi-Fi). Só ids e contagem: nenhum valor secreto sai daqui.\n - `getQuickCredentialsData`: o que a janela \"Credenciais rápidas\" mostra por imóvel. Os códigos já\n cadastrados NUNCA voltam ao navegador; só a indicação de que existem (regra de 16/09/2026).\n - `savePropertyAccess`: grava nas MESMAS colunas do imóvel que o Dossiê, o Guia e a IA já leem\n (`lock_code`, `lock_instructions`, `lock_label`, `access_mode`, `wifi_ssid`, `wifi_password`).\n Campo vazio = mantém o que já existe. Auditoria sem valores (só nomes dos campos).",
