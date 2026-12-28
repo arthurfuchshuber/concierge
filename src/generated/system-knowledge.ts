@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-28T13:47:10.078Z";
+export const GENERATED_AT = "2026-12-28T15:26:22.137Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2364,6 +2364,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e141a1e3eae936940c66b19b4ad59a87"
   },
   {
+    "doc_key": "rule:compareDossierWithStoredListing",
+    "kind": "rule",
+    "title": "Regra — compareDossierWithStoredListing",
+    "content": "Logo depois de alguém gravar no Dossiê: refaz a comparação com a ÚLTIMA leitura guardada do anúncio (sem ir ao\nAirbnb), para a diferença aparecer na hora e não só na próxima leitura periódica. Nunca lança.",
+    "source_path": "src/lib/listing-latest-wins.server.ts",
+    "audience": [],
+    "content_hash": "079f2585967a7bc3d8441833190dd749"
+  },
+  {
     "doc_key": "rule:compareLateRows",
     "kind": "rule",
     "title": "Regra — compareLateRows",
@@ -4623,6 +4632,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "443b927b9493c6905950dc38164ca827"
   },
   {
+    "doc_key": "rule:HeldInfo",
+    "kind": "rule",
+    "title": "Regra — HeldInfo",
+    "content": "VALE A INFORMAÇÃO MAIS RECENTE (titular, 28/12/2026; substitui \"o anúncio é soberano\" de 19/11/2026).\n\nToda leitura periódica do anúncio (Channex, API do anfitrião, página pública) passa por aqui antes de gravar no\nimóvel. Para cada campo guardamos a \"impressão\" do valor do anúncio e do valor do Dossiê vistos na última leitura:\n - o anúncio mudou e o Dossiê não ⇒ o anúncio é o mais recente: entra no Dossiê;\n - o Dossiê mudou e o anúncio não ⇒ o Dossiê é o mais recente: fica, e o campo é marcado como diferente do Airbnb\n (o que a conexão aceita é enviado; o resto vira aviso com atalho para a tela certa do Airbnb);\n - os dois mudaram entre duas leituras ⇒ não há como saber qual veio depois: o Dossiê fica e a diferença é\n marcada como \"conferir\" (`amb`). Nada é perdido em silêncio.\nDossiê vazio nunca segura nada: o valor do anúncio entra. O Airbnb não informa a hora de cada alteração; a ordem\né deduzida do que mudou entre duas leituras (4x/dia e a cada leitura por evento).\n\nPuro: sem banco, rede nem relógio (o instante chega por parâmetro).",
+    "source_path": "src/lib/listing-latest-wins.ts",
+    "audience": [],
+    "content_hash": "d58c9434ea426988e5dc2353c1768319"
+  },
+  {
     "doc_key": "rule:HISTORY_PAGE",
     "kind": "rule",
     "title": "Regra — HISTORY_PAGE",
@@ -5350,6 +5368,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/airbnb-host-api.ts",
     "audience": [],
     "content_hash": "34a9fc0fc7f919ee341e06d4f8239414"
+  },
+  {
+    "doc_key": "rule:ListingDivergenceBanner",
+    "kind": "rule",
+    "title": "Regra — ListingDivergenceBanner",
+    "content": "AVISO \"DOSSIÊ DIFERENTE DO AIRBNB\" (titular, 28/12/2026: vale sempre a informação mais recente).\n\nAparece no topo do Dashboard (todos os imóveis da conta) e no topo do Dossiê (`propertyId`: só aquele imóvel)\nenquanto houver campo em que o Dossiê ficou com um valor mais recente que o do anúncio e a conexão não envia ao\nAirbnb (Wi-Fi, instruções, endereço, fotos…). A janela mostra os dois valores e três saídas: abrir a tela certa\ndo Airbnb, avisar que já ajustou lá (relê o anúncio) ou ficar com o valor do Airbnb.\nSem piscada: nada aparece até a consulta responder; falha de consulta = não desenha. Senha nunca é mostrada.",
+    "source_path": "src/components/dashboard/ListingDivergenceBanner.tsx",
+    "audience": [],
+    "content_hash": "319d1b88042c0bbcefd635f77ff8710e"
   },
   {
     "doc_key": "rule:ListingExtraField",
@@ -8086,6 +8113,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/ical-window.ts",
     "audience": [],
     "content_hash": "768ad572f229c17afa0e818cde932ddc"
+  },
+  {
+    "doc_key": "rule:reapplyStoredListing",
+    "kind": "rule",
+    "title": "Regra — reapplyStoredListing",
+    "content": "Reaplica no imóvel a ÚLTIMA leitura guardada do anúncio, sem ir à rede, aceitando o valor do Airbnb nos campos\ninformados (\"usar o do Airbnb\" numa diferença em aberto, 28/12/2026). Os demais campos seguem a regra da informação\nmais recente.",
+    "source_path": "src/lib/channex-listing.server.ts",
+    "audience": [],
+    "content_hash": "2e4962a387558c651a28db964a3c2c08"
   },
   {
     "doc_key": "rule:REARM_MIN_FILLED_STREAK",
@@ -10914,7 +10950,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aeb8ef6876f8c35b3503c9ceafb83748"
   },
   {
-    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:12319",
+    "doc_key": "rule:src/components/playbook/PlaybookPage.tsx:12409",
     "kind": "rule",
     "title": "Regra em PlaybookPage.tsx",
     "content": "DOSSIÊ SEM CAMPOS VAZIOS (24/10/2026): campo manual opcional sem valor não aparece.\nSó os campos-padrão abaixo ficam sempre visíveis; os demais entram pelo\n\"Adicionar campo\" da seção e somem de novo quando o valor é excluído.",
@@ -12055,6 +12091,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-listing.server.ts",
     "audience": [],
     "content_hash": "df196a2e474d9ac5b56bbd2fb57c15ac"
+  },
+  {
+    "doc_key": "rule:src/lib/channex-listing.server.ts:35204",
+    "kind": "rule",
+    "title": "Regra em channex-listing.server.ts",
+    "content": "Reflexo de um envio NOSSO ao Airbnb (aceito ou recusado): o anúncio é a referência e entra no imóvel. As leituras\nperiódicas não passam isto: nelas vale a informação mais recente (`listing-latest-wins.ts`).",
+    "source_path": "src/lib/channex-listing.server.ts",
+    "audience": [],
+    "content_hash": "d53248667437f0449ee9a14e25fde416"
   },
   {
     "doc_key": "rule:src/lib/channex-messages-app.server.ts:0",
@@ -14991,6 +15036,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "32fc246694bdd28e97ca2dc8ca49ed4a"
   },
   {
+    "doc_key": "rule:src/lib/listing-divergence.functions.ts:475",
+    "kind": "rule",
+    "title": "Regra em listing-divergence.functions.ts",
+    "content": "DIFERENÇAS ENTRE O DOSSIÊ E O AIRBNB (titular, 28/12/2026: \"tem que prevalecer sempre a informação mais recente\").\n\n - `listListingDivergences`: campos em que o Dossiê ficou com um valor diferente do anúncio, por imóvel, com o\n atalho para a tela do Airbnb. Prestador não recebe nada (o Dossiê não é dele). Segredo nunca sai daqui.\n - `acceptListingValue`: a pessoa escolhe ficar com o valor do Airbnb num campo; exige poder editar o imóvel.\n - `recheckListingDivergences`: relê o anúncio agora (depois de a pessoa ajustar no Airbnb) e refaz a comparação.",
+    "source_path": "src/lib/listing-divergence.functions.ts",
+    "audience": [],
+    "content_hash": "b13b563f4de2809152c4aa15c757f5f1"
+  },
+  {
+    "doc_key": "rule:src/lib/listing-divergence.ts:0",
+    "kind": "rule",
+    "title": "Regra em listing-divergence.ts",
+    "content": "DIFERENÇAS ENTRE O DOSSIÊ E O AIRBNB (28/12/2026): nome de cada campo e o atalho para a tela do Airbnb em que ele\né editado. A Channex não grava conteúdo do anúncio (Wi-Fi, instruções, endereço, fotos, comodidades; resposta do\nsuporte de 28/12/2026, previsão 2027), então para esses campos o caminho é a pessoa abrir a tela certa e ajustar.\nPuro e seguro para o navegador.",
+    "source_path": "src/lib/listing-divergence.ts",
+    "audience": [],
+    "content_hash": "86f51d8f6c3ebb7dc67737d20eb3f1c3"
+  },
+  {
     "doc_key": "rule:src/lib/listing-earnings.ts:647",
     "kind": "rule",
     "title": "Regra em listing-earnings.ts",
@@ -14998,6 +15061,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/listing-earnings.ts",
     "audience": [],
     "content_hash": "c5ba741f47e45e93d173e9c7624f0bcd"
+  },
+  {
+    "doc_key": "rule:src/lib/listing-latest-wins.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em listing-latest-wins.server.ts",
+    "content": "VALE A INFORMAÇÃO MAIS RECENTE — lado do servidor (28/12/2026). Regra em `listing-latest-wins.ts`.\n\nA impressão da última leitura de cada imóvel fica em `channex_raw_records` (`entity_type = dossier_listing_sync`,\n`channex_id` = id do imóvel): tabela só do servidor, fora do Dossiê, do Guia e do que a IA lê. Guarda impressões\n(não os valores) e, para os campos em aberto, um trecho curto do valor do anúncio para a tela mostrar a diferença;\nnunca o de um campo secreto.",
+    "source_path": "src/lib/listing-latest-wins.server.ts",
+    "audience": [],
+    "content_hash": "9a8495c64ba9a3aaa85ee561c306c489"
   },
   {
     "doc_key": "rule:src/lib/listing-writeback.ts:2183",

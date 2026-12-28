@@ -370,6 +370,8 @@ export async function runSavePlaybookRow(
     throw new Error("Este campo não é editável aqui.");
   }
   await editor.record("update", data.propertyId, { row: data.rowId, change: "valor" });
+  // Vale a informação mais recente (28/12/2026): a diferença com o anúncio aparece na hora, sem esperar a próxima leitura.
+  if (kind === "f" && COLUMN_FIELDS[key]) await (await import("@/lib/listing-latest-wins.server")).compareDossierWithStoredListing(data.propertyId);
   return { ok: true };
 }
 
@@ -443,6 +445,7 @@ export async function runSavePlaybookParts(
   let airbnb: { ok: boolean; errors: string[] } | undefined;
   if (before) airbnb = await writebackToListing(data.propertyId, before, columns, context.userId);
   await editor.record("update", data.propertyId, { row: data.rowId, change: "partes" });
+  await (await import("@/lib/listing-latest-wins.server")).compareDossierWithStoredListing(data.propertyId);
   return { ok: true, airbnb };
 }
 

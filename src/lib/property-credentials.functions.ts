@@ -190,5 +190,6 @@ export const savePropertyAccess = createServerFn({ method: "POST" })
       record_id: data.propertyId,
       metadata: { fields, method: data.method ?? null, source: "credenciais-rapidas" },
     });
+    await (await import("@/lib/listing-latest-wins.server")).compareDossierWithStoredListing(data.propertyId);
     return { ok: true, saved: fields };
   });
