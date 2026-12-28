@@ -596,13 +596,25 @@ describe("etapa 4: problema transferido e conversa devolvida", () => {
       "problemTransfer",
     );
   });
-  it("E2: devolvida, o hóspede cobra ⇒ uma frase curta e a equipe avisada; já dita, só a equipe", async () => {
-    const first = await run([ack()], [problem()]);
-    expect(first.reply).toMatchObject({ handoff: true, reply: expect.stringContaining("equipe") });
-    expect((await run([ack()], [problem({ ackUsed: true })])).reply).toMatchObject({
-      reply: "",
-      handoff: true,
-    });
+  it.each([
+    ["problema transferido", problem()],
+    ["ocorrência com a equipe", incident({ teamOwned: true })],
+    ["ocorrência que a IA já avisou", incident({ relayedBefore: true })],
+    ["ocorrência grave que a IA já avisou", incident({ relayedBefore: true, severity: "grave" })],
+  ])("E2 (M7.5.101): %s, o hóspede cobra ⇒ nenhum texto a ele, e a equipe é cobrada", async (_n, c) => {
+    const insists = ack({ intents: ["problem_report"], strategy: "answer_and_handoff" });
+    expect((await run([insists], [c])).reply).toMatchObject({ reply: "", handoff: true });
+    const charge = relay({ intents: ["problem_report"], caseRelation: "related", handoff: { needed: true, urgency: "high", question: "A hóspede está cobrando o conserto." } });
+    const r = await run([charge], [c]);
+    expect(r.reply).toMatchObject({ reply: "", handoff: true });
+    expect([r.calls, r.stored.internalQuestion]).toEqual([1, "A hóspede está cobrando o conserto."]);
+  });
+  it("M7.5.101: risco a alguém e outro assunto continuam com resposta; decisão pendente mantém a frase curta", () => {
+    const st = (over: Record<string, unknown>, c: OpenCase) => evaluateTeamTopic(v6({ caseRelation: "related", ...over }) as never, [c]).state;
+    expect(st({ intents: ["problem_report", "emergency"] }, problem())).toBe("free");
+    expect(st({ caseRelation: "independent" }, problem())).toBe("free");
+    expect(evaluateTeamTopic(ack() as never, [problem()]).state).toBe("blocked");
+    expect(evaluateTeamTopic(ack() as never, [problem({ source: "decision", status: "pending", decisionKind: "early_checkin" })]).state).toBe("ack");
   });
   it("E3: pergunta de outro assunto ⇒ responde normalmente", async () => {
     const r = await run(
