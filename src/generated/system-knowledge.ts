@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-28T14:20:29.684Z";
+export const GENERATED_AT = "2026-12-28T16:12:51.796Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -1669,6 +1669,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/post-pause-sweep.server.ts",
     "audience": [],
     "content_hash": "12b46fee7fe3b1553217c17eccf5a62f"
+  },
+  {
+    "doc_key": "rule:canSeeReservationMoney",
+    "kind": "rule",
+    "title": "Regra — canSeeReservationMoney",
+    "content": "Quem vê os valores da reserva (repasse, comissão): titular, quem tem `financial_view` (o banco nunca a concede a\nprestador) e administrador SaaS. Qualquer falha na conferência = não vê.",
+    "source_path": "src/lib/provider-boundary.server.ts",
+    "audience": [],
+    "content_hash": "a1f2b2a777e60e6e38719f82c702981d"
   },
   {
     "doc_key": "rule:canUseGuide",
@@ -7641,10 +7650,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:PropertyIdInput",
     "kind": "rule",
     "title": "Regra — PropertyIdInput",
-    "content": "PLAYBOOK DO IMÓVEL — leitura e gravação (21/10/2026).\n\nO Playbook é o cadastro do imóvel editado direto na tela: o valor dos campos\nmanuais é gravado nas MESMAS colunas/listas que o guia e a IA já leem — nada\né copiado para outro lugar. Só o que não tinha coluna (voltagem, lixo…), a\n\"Nota do anfitrião\" e as linhas criadas à mão vão para\n`property_playbook_entries`. Lê quem enxerga o imóvel (`user_can_access_property`); grava quem, além disso, tem a\npermissão de editar imóveis na conta dona dele (`openForEdit`).",
+    "content": "PLAYBOOK DO IMÓVEL — leitura e gravação (21/10/2026).\n\nO Playbook é o cadastro do imóvel editado direto na tela: o valor dos campos\nmanuais é gravado nas MESMAS colunas/listas que o guia e a IA já leem — nada\né copiado para outro lugar. Só o que não tinha coluna (voltagem, lixo…), a\n\"Nota do anfitrião\" e as linhas criadas à mão vão para\n`property_playbook_entries`. Lê quem enxerga o imóvel (`user_can_access_property`), menos prestador de serviço (Fase 52); grava quem, além disso, tem a\npermissão de editar imóveis na conta dona dele (`openForEdit`).",
     "source_path": "src/lib/playbook.functions.ts",
     "audience": [],
-    "content_hash": "ac8104b8a544e2234abbf5b4b1de0350"
+    "content_hash": "a31395e815e38f5478a339f075079bf2"
   },
   {
     "doc_key": "rule:PropertyLinks",
@@ -12291,7 +12300,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c5d7c67ab36429e4ef7882a69012e930"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:108241",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:109177",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "Completa o identificador que faltou (pedido explícito, 08/09/2026: o\ncard marcado como \"não compareceu\" continuava espelhado na Fila de\nLimpeza).\n\nO card de chegada e o de saída da MESMA estadia nem sempre carregam o\nmesmo identificador — o casamento formulário↔reserva é mais exigente\ndo lado da chegada (ver `findLogsForReservation`). Gravando só o que o\ncard clicado tinha, o outro lado ficava sem chave em comum e escapava\ndo filtro. Aqui procuramos o par pela estadia e gravamos os DOIS, de\nmodo que qualquer consumidor — não só o quadro — reconheça o\nnão comparecimento por qualquer um dos lados.",
@@ -12300,7 +12309,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "47be47ef7e7c20587e5825edf22d4743"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:83126",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:84062",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "CORREÇÃO (16/09/2026): a trava não tinha recorte de data. Uma estadia\nantiga que ficou sem conclusão na esteira (ninguém arrastou o card até\n\"Concluído\") travava PARA SEMPRE todo check-in futuro do imóvel, sem\nforma de limpar pela tela. A regra só vale enquanto a estadia anterior\nainda está em curso: se a saída dela já passou, o imóvel está livre.",
@@ -12309,7 +12318,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f0dc32f8e039acbdce5c3d639d01aec7"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:86437",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:87373",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "\"Não Compareceu\" NÃO libera o imóvel (pedido explícito, 15/09/2026).\nA estadia continua ocupando o imóvel até que a reserva seja de fato\ncancelada no sistema — só então a próxima chegada é liberada. Como\nmarkNoShow grava concluded_at, essas linhas não aparecem na consulta\nacima; por isso olhamos para elas separadamente.\n\nCORREÇÃO (15/09/2026): a trava não tinha recorte de data. Um \"Não\nCompareceu\" do mês passado, cuja reserva importada por iCal continua\n\"confirmed\" para sempre, travava TODA chegada futura daquele imóvel,\nsem nenhuma forma de limpar. A regra só faz sentido enquanto a estadia\ndo no-show ainda está em curso: se a data de saída dela já passou, o\nimóvel está livre, independentemente do status da reserva.",
@@ -15468,7 +15477,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f09b82f6c37a4bd3cf14461841d4d114"
   },
   {
-    "doc_key": "rule:src/lib/playbook.functions.ts:4101",
+    "doc_key": "rule:src/lib/playbook.functions.ts:4348",
     "kind": "rule",
     "title": "Regra em playbook.functions.ts",
     "content": "Comodidades do anúncio PÚBLICO agrupadas pelas categorias oficiais do Airbnb (Fase 45). Só exibição na\nseção 3 do Dossiê: fica FORA de `source`/`buildPlaybook`, então não muda o que a IA lê.",
@@ -15574,6 +15583,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/property-sync-pipeline.server.ts",
     "audience": [],
     "content_hash": "c6ee8ad88785b0fca22da9725efbc8a1"
+  },
+  {
+    "doc_key": "rule:src/lib/provider-boundary.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em provider-boundary.server.ts",
+    "content": "FASE 52 · FRONTEIRA DO PRESTADOR DE SERVIÇO (regra do titular, 18/12/2026; reforçada em 28/12/2026).\n\nO prestador recebe só os cards da operação: não abre o Dossiê e não recebe valores da reserva em nenhuma tela.\n\"Prestador\" é a MESMA definição de `has_member_permission` no banco: quem aparece em\n`service_providers.member_user_id`, em qualquer conta. Na própria conta a pessoa é titular, nunca prestador.",
+    "source_path": "src/lib/provider-boundary.server.ts",
+    "audience": [],
+    "content_hash": "5725ee85cb4014d37c26e016480ccdd7"
   },
   {
     "doc_key": "rule:src/lib/public-api/actions.server.ts:0",
@@ -16218,10 +16236,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:stripArrivalFinancials",
     "kind": "rule",
     "title": "Regra — stripArrivalFinancials",
-    "content": "REGRA (titular, 14/12/2026): informação financeira NUNCA aparece para usuário externo. Sem `financial_view`\n(o titular sempre tem), o card não recebe repasse nem os dados financeiros da reserva; a taxa de limpeza\n(informação de limpeza) continua. Falha na consulta da permissão = sem financeiro (falha fechada).",
+    "content": "REGRA (titular, 14/12/2026): informação financeira NUNCA aparece para usuário externo. Sem `financial_view`\n(o titular sempre tem), o card não recebe repasse nem os dados financeiros da reserva; a taxa de limpeza\n(informação de limpeza) continua para a equipe. Falha na consulta da permissão = sem financeiro (falha fechada).\nFase 52: prestador de serviço também não recebe a taxa de limpeza da reserva (o preço da própria limpeza fica: a\nescolha Normal/Completa ao finalizar depende dele). A conta conferida é a MESMA que `accessiblePropertyIds` usou:\nsem conta informada, vale a conta em que a pessoa atua, nunca a própria pessoa como se fosse titular.",
     "source_path": "src/lib/dashboard.functions.ts",
     "audience": [],
-    "content_hash": "c8ad333e583b98e045122ced6a2ddb95"
+    "content_hash": "b035331ed975cfc5f6b88cbd4132ea2f"
   },
   {
     "doc_key": "rule:STRIPE_PUBLISHABLE_KEY",

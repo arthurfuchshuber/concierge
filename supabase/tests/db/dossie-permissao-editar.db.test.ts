@@ -83,6 +83,8 @@ const PODE: Quem[] = [
   "membro administrador do sistema",
 ];
 const NAO_PODE = (Object.keys(QUEM) as Quem[]).filter((q) => !PODE.includes(q));
+/** Fase 52: o prestador não abre o Dossiê, nem para ler. Recusa própria dele, antes da permissão de editar. */
+const RECUSA_PRESTADOR = /prestadores de serviço não possuem acesso ao Dossiê/;
 const RECUSA = /você não tem permissão para alterar este imóvel|Você não tem acesso a este imóvel/;
 
 const m = (q: Quem, role: string, all = true, status = "active") =>
@@ -329,7 +331,11 @@ describe.each(NAO_PODE)("%s não grava, recebe o aviso e nada muda", (q) => {
     entrar(q);
     const antes = foto();
     await expect(a.run()).rejects.toThrow(
-      a.nome.startsWith("replicar") ? /não tem (permissão|acesso)/i : RECUSA,
+      q === "prestador" && a.nome !== "credenciais rápidas"
+        ? RECUSA_PRESTADOR
+        : a.nome.startsWith("replicar")
+          ? /não tem (permissão|acesso)/i
+          : RECUSA,
     );
     expect(foto()).toBe(antes);
     expect(h.audit).not.toHaveBeenCalled();
@@ -352,9 +358,13 @@ describe("quem edita vê as listas que edita, para não salvar por cima do que n
     expect(await ler()).toEqual([1, 1, 1]);
   });
   // Nada muda para quem só consulta.
-  it.each(["operador sem a permissão", "leitor", "prestador"] as Quem[])("%s segue como antes", async (q) => {
+  it.each(["operador sem a permissão", "leitor"] as Quem[])("%s segue como antes", async (q) => {
     entrar(q);
     expect(await ler()).toEqual([0, 0, 0]);
+  });
+  it("prestador não abre o Dossiê", async () => {
+    entrar("prestador");
+    await expect(ler()).rejects.toThrow(RECUSA_PRESTADOR);
   });
 });
 
@@ -377,7 +387,7 @@ describe("campos do Dossiê que vão ao anúncio", () => {
   it.each(NAO_PODE.filter((q) => q !== semVinculo))("%s não envia nada", async (q) => {
     entrar(q);
     for (const run of [enviar, () => enviar(true), tarefas])
-      await expect(run()).rejects.toThrow(/permissão|não tem acesso/);
+      await expect(run()).rejects.toThrow(/permissão|não tem acesso|não possuem acesso ao Dossiê/);
     expect(h.envio).not.toHaveBeenCalled();
   });
   it("quem tem a permissão envia as tarefas de check-out do anúncio", async () => {

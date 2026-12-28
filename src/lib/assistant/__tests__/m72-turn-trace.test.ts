@@ -87,6 +87,11 @@ beforeEach(() => {
   buildAssistantTools.mockReturnValue([]);
 });
 
+// As chaves da IA podem estar ligadas no ambiente de quem roda a suíte: cada cenário declara as suas.
+const AI_FLAGS = ["ASSISTANT_AI_CORE", "ASSISTANT_AI_ROUTER", "ASSISTANT_AI_ELASTIC"] as const;
+const aiFlagsOff = () => AI_FLAGS.forEach((k) => vi.stubEnv(k, "off"));
+beforeEach(aiFlagsOff);
+
 describe("7.2.1-A/B: turno medido do começo ao fim", () => {
   it("a pergunta é gravada com estado running ANTES do modelo; a resposta leva o rastro completo", async () => {
     buildAssistantTools.mockReturnValue([
@@ -687,8 +692,8 @@ describe("7.2.10-A2: chave ASSISTANT_AI_CORE no turno do Assistente", () => {
     steps: 1,
   };
   async function turnWith(flag: string | undefined) {
-    if (flag === undefined) vi.unstubAllEnvs();
-    else vi.stubEnv("ASSISTANT_AI_CORE", flag);
+    aiFlagsOff();
+    if (flag !== undefined) vi.stubEnv("ASSISTANT_AI_CORE", flag);
     runAgent.mockReset();
     runAgent.mockResolvedValue(answer);
     const { runAssistantTurn } = await import("@/lib/assistant-run.server");

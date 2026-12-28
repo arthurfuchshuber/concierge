@@ -17,7 +17,7 @@ import type { PublicAmenityCategory } from "@/lib/airbnb-public-parse";
  * manuais é gravado nas MESMAS colunas/listas que o guia e a IA já leem — nada
  * é copiado para outro lugar. Só o que não tinha coluna (voltagem, lixo…), a
  * "Nota do anfitrião" e as linhas criadas à mão vão para
- * `property_playbook_entries`. Lê quem enxerga o imóvel (`user_can_access_property`); grava quem, além disso, tem a
+ * `property_playbook_entries`. Lê quem enxerga o imóvel (`user_can_access_property`), menos prestador de serviço (Fase 52); grava quem, além disso, tem a
  * permissão de editar imóveis na conta dona dele (`openForEdit`).
  */
 
@@ -32,6 +32,8 @@ async function assertAccess(supabase: AnySb, userId: string, propertyId: string)
   );
   if (error) throw safeDbError("playbook_access", error);
   if (!data) throw new Error("Você não tem acesso a este imóvel.");
+  // Fase 52: enxergar o imóvel na operação não abre o Dossiê para prestador de serviço.
+  await (await import("@/lib/provider-boundary.server")).assertNotProviderForDossier({ supabase, userId }, propertyId);
 }
 
 /** Porta ÚNICA das gravações do Dossiê: enxergar o imóvel e poder editá-lo. Devolve o cliente que grava. */
