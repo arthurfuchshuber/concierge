@@ -167,6 +167,7 @@ describe("não saber resolver leva a investigar, não a transferir", () => {
   it("roteiro, busca e passagem dizem a mesma coisa, sem assunto nenhum", () => {
     expect(p).toContain("Problema que você ainda não sabe resolver é motivo para investigar, não para transferir");
     expect(p).toContain("passe-o antes de envolver uma pessoa");
+    expect(p).toContain("peça esse detalhe em vez de tratá-la como inexistente");
     expect(p).not.toContain("o estável dispensa consulta");
     expect(searchWeb.spec.description).toContain("como funciona ou se resolve algo que você identificou");
     expect(HANDOFF_TOOL.description).toContain("Não saber como resolver");
