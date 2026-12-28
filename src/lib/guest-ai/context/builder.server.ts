@@ -32,6 +32,7 @@ import { parseInstant, wallClockToInstant, isValidIanaTimezone } from "@/lib/gue
 import { validateTurnScope, GuestAiScopeError, type TurnInput } from "@/lib/guest-ai/data/scope.server";
 import type { GuestAiDb } from "@/lib/guest-ai/data/client.server";
 import { abortableDb, getGuestAiDb, throwIfAborted } from "@/lib/guest-ai/data/client.server";
+import type { InquiryRead } from "@/lib/guest-ai-inquiry/store.server";
 import { fetchListingFacts, detectListingConflicts } from "@/lib/guest-ai/data/listing.server";
 import { fetchReservationState, type ReservationLookup } from "@/lib/guest-ai/data/reservation.server";
 import { fetchCancellationTerms } from "@/lib/guest-ai/data/cancellation-terms.server";
@@ -103,7 +104,7 @@ export interface BuilderDeps {
   /** Existência (nunca valor) de credencial de acesso autônomo cadastrada; ausente em testes antigos ⇒ `unknown`. */
   /** Chamados de ocorrência abertos da conversa/reserva; ausente ou com erro ⇒ nenhum. */
   /** Dados da consulta do Airbnb (evento `inquiry`); ausente ⇒ leitura real. */
-  fetchInquiryDetails?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<InquiryDetails | null>;
+  fetchInquiry?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<InquiryRead>;
   fetchOpenIncidents?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<IncidentView[]>;
   /** M7.5.34: ocorrências já registradas na estadia, em qualquer estado; `null` = leitura falhou. */
   fetchStayIncidentCount?: (turn: ValidatedTurn, db: GuestAiDb) => Promise<number | null>;
@@ -279,11 +280,13 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
   // Consulta do Airbnb (15/11/2026, caso Lauriete): sem reserva vinculada, o período/hóspedes/valor vêm do evento
   // `inquiry` da Channex. Melhor esforço; ausência ⇒ null (a IA nunca presume o período).
   let inquiry: InquiryDetails | null = null;
+  // Só a leitura concluída sem evento prova a ausência; falha fica `false` (M7.5.103).
+  let inquiryAbsent = false;
   if (!state.exists) {
     try {
-      inquiry = deps.fetchInquiryDetails
-        ? await deps.fetchInquiryDetails(turn, db)
-        : await (await import("@/lib/guest-ai-inquiry/store.server")).loadInquiryDetails(db, turn.guestSessionId);
+      const read = await (deps.fetchInquiry ?? (async (t, d) => (await import("@/lib/guest-ai-inquiry/store.server")).readInquiry(d, t.guestSessionId)))(turn, db);
+      inquiry = read.status === "found" ? read.details : null;
+      inquiryAbsent = read.status === "absent";
     } catch {
       inquiry = null;
     }
@@ -524,6 +527,7 @@ export async function buildGuestContext(input: TurnInput, deps: BuilderDeps = {}
     phase,
     now: timeAnchor(nowIso, timezone),
     inquiry: state.exists ? null : inquiry,
+    ...(inquiryAbsent ? { inquiryAbsent: true as const } : {}),
     stayIncidents,
     careFacts,
     ...(propertyLiveState ? { propertyLiveState } : {}),

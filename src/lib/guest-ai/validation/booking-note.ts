@@ -28,7 +28,7 @@ export function bookingMoment(p: {
   phase: StayPhase | null | undefined;
   linked: boolean;
   bookedMinutesAgo: number | null | undefined;
-  inquiryKind: InquiryDetails["kind"] | "none";
+  inquiryKind: InquiryDetails["kind"] | "none" | "unknown";
   requestOutcome?: InquiryDetails["requestOutcome"];
 }): BookingMoment | null {
   if (p.linked) {
@@ -40,6 +40,7 @@ export function bookingMoment(p: {
   }
   // Sem evento (`none`) também é pedido: o da consulta chega sempre ANTES da mensagem (36 de 36 em dezembro) e o do pedido,
   // depois dela, ou nem chega enquanto a plataforma confere a identidade (caso de 28/12). Evento sem tipo é consulta.
+  // `none` exige leitura concluída; se ela falhou (`unknown`), não se classifica e a resposta segue.
   // Pedido recusado não tem reserva a caminho: segue a conversa comum.
   if (p.requestOutcome === "declined") return null;
   return p.phase === "inquiry" &&

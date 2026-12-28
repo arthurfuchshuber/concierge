@@ -384,7 +384,7 @@ describe("IA · geração com a cadeia real e o Gateway real (transporte falso)"
       return { ...c, guest: { ...c.guest, stay: { ...c.guest.stay!, phase, bookedMinutesAgo } } } as ReturnType<typeof ctx>;
     };
     const request = (kind: "inquiry" | "reservation_request" | null, requestOutcome?: "pending" | "accepted" | "declined") =>
-      ctx({ phase: "inquiry", stay: null, inquiry: kind ? { kind, requestOutcome, checkinDate: "2026-12-31", checkoutDate: "2027-01-02" } : null } as never);
+      ctx({ phase: "inquiry", stay: null, inquiry: kind ? { kind, requestOutcome, checkinDate: "2026-12-31", checkoutDate: "2027-01-02" } : null, ...(kind ? {} : { inquiryAbsent: true }) } as never);
     /** 1ª chamada = resposta; 2ª = releitura. */
     const go = async (text: string, context: ReturnType<typeof ctx>, second: ProviderOutcome | ((n: number) => ProviderOutcome), over: Record<string, unknown> = {}) => {
       const p = fakeProvider((n) => (n === 1 ? okJson(v6({ reply: "Olá! Que bom receber a mensagem de vocês.", intents: ["other"], groundedOn: [], ...over })) : typeof second === "function" ? second(n) : second));
@@ -449,6 +449,10 @@ describe("IA · geração com a cadeia real e o Gateway real (transporte falso)"
         expect(await go("Preciso de um berço", c, ENVIAR)).toMatchObject({ calls: 2, silent: false });
         expect(await go("Aceitam cachorro?", c, CALAR)).toMatchObject({ calls: 1, silent: false });
       }
+    });
+    it("a leitura do evento falhou ⇒ não classifica e a resposta sai", async () => {
+      const c = ctx({ phase: "inquiry", stay: null, inquiry: null } as never);
+      expect(await go("Aniversário casamento", c, CALAR)).toMatchObject({ calls: 1, silent: false });
     });
     it("pedido recusado segue a conversa comum", async () => {
       expect(await go(NOTES[0]!, request("reservation_request", "declined"), CALAR)).toMatchObject({ calls: 1, silent: false });

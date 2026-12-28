@@ -1364,10 +1364,10 @@ export async function generateGuestAiTurn(
           phase: ctx.guest.phase,
           linked: !!ctx.guest.stay,
           bookedMinutesAgo: ctx.guest.stay?.bookedMinutesAgo,
-          inquiryKind: ctx.guest.inquiry ? (ctx.guest.inquiry.kind ?? "inquiry") : "none",
+          inquiryKind: ctx.guest.inquiry ? (ctx.guest.inquiry.kind ?? "inquiry") : ctx.guest.inquiryAbsent ? "none" : "unknown",
           requestOutcome: ctx.guest.inquiry?.requestOutcome,
         });
-        noPlatformEvent = !ctx.guest.stay && !ctx.guest.inquiry;
+        noPlatformEvent = !ctx.guest.stay && ctx.guest.inquiryAbsent === true;
         opsPhase = ctx.guest.phase;
         teamContextUnavailable = ctx.guest.teamContextUnavailable === true;
         opsTimezone = ctx.guest.stay?.timezone ?? ctx.guest.property.timezone ?? null;
