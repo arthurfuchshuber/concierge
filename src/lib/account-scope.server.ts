@@ -45,9 +45,12 @@ export async function resolveAuthorizedAccountOwnerId(
   if (ownerIds.length === 1) return ownerIds[0];
   return userId;
 }
+
+export const COMPANY_MANAGER_ONLY_MESSAGE = "Apenas o titular, um sócio ou o administrador da conta pode alterar esta integração.";
+
 /**
- * Conta efetiva para AÇÕES que mudam a conta (conectar/desconectar integrações): além de
- * `resolveAuthorizedAccountOwnerId`, exige ser o titular ou administrador SaaS — membro de equipe só lê.
+ * Conta efetiva para AÇÕES que mudam o que é da EMPRESA (conectar/desconectar integrações): além de
+ * `resolveAuthorizedAccountOwnerId`, exige ser o titular, um sócio ou administrador SaaS. O resto da equipe só lê.
  */
 export async function resolveManagedAccountOwnerId(
   supabase: SupabaseClient,
@@ -58,7 +61,7 @@ export async function resolveManagedAccountOwnerId(
   if (owner === userId) return owner;
   const { data: isAdmin, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
   if (error) throw new Error("Não foi possível validar o acesso à conta.");
-  if (!isAdmin) throw new Error("Apenas o administrador da conta pode alterar esta integração.");
+  if (!isAdmin && !(await (await import("@/lib/account-partner.server")).isAccountPartner(userId, owner))) throw new Error(COMPANY_MANAGER_ONLY_MESSAGE);
   return owner;
 }
 

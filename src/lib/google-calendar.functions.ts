@@ -7,13 +7,19 @@ import type { GcalStatus, GcalEvent } from "@/lib/google-calendar.types";
 
 export type { GcalStatus, GcalCalendar, GcalEvent, GcalAttachment } from "@/lib/google-calendar.types";
 
-/** Status da conexão do anfitrião logado com o Google Agenda. */
+/**
+ * A GOOGLE AGENDA É DE CADA PESSOA (28/12/2026, regra do titular): cada usuário conecta, consulta e desconecta a
+ * PRÓPRIA conta Google, sem depender do titular. Nenhuma rotina daqui lê ou altera a agenda de outra pessoa:
+ * a agenda é sempre a de `context.userId`. `ownerId` (conta em tela) só escolhe de qual conta vêm os cadastros
+ * usados para vincular eventos.
+ */
+/** Status da conexão de quem está logado com o Google Agenda. */
 export const getMyGoogleCalendarStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw) => z.object({ ownerId: z.string().uuid().nullish() }).parse(raw ?? {}))
   .handler(async ({ data, context }): Promise<GcalStatus> => {
-    const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
-    const ownerId = await resolveAuthorizedAccountOwnerId(context.supabase, context.userId, data.ownerId);
+    void data;
+    const ownerId = context.userId;
     const { getConnectionKeyForUser } = await import("@/lib/app-user-connections.server");
     const { CONNECTOR_ID, fetchCalendars } = await import("@/lib/google-calendar.server");
     const { rawKeeper } = await import("@/lib/integration-raw.server");
@@ -37,8 +43,8 @@ export const getMyGoogleCalendarStatus = createServerFn({ method: "GET" })
 export const startGoogleCalendarConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { enforce } = await import("@/lib/permissions/permission.enforce.server");
-    await enforce(context.userId, "integracoes.write", { });
+    const { assertCalendarPerson } = await import("@/lib/google-calendar-mirror.server");
+    await assertCalendarPerson(context.userId);
     const clientAPIKey = process.env['GOOGLE_CALENDAR_APP_USER_CONNECTOR_CLIENT_API_KEY'];
     if (!clientAPIKey) throw new Error("GOOGLE_CALENDAR_APP_USER_CONNECTOR_CLIENT_API_KEY is not set");
 
@@ -76,6 +82,8 @@ export const completeGoogleCalendarConnection = createServerFn({ method: "POST" 
   .middleware([requireSupabaseAuth])
   .inputValidator((raw) => z.object({ code: z.string().min(1).max(2000) }).parse(raw))
   .handler(async ({ data, context }) => {
+    const { assertCalendarPerson } = await import("@/lib/google-calendar-mirror.server");
+    await assertCalendarPerson(context.userId);
     const { GATEWAY_BASE_URL, CONNECTOR_ID } = await import("@/lib/google-calendar.server");
     const { exchangeAppUserOAuthCode } = await import("@/integrations/lovable/appUserConnector");
     const { connectionAPIKey, connectorId } = await exchangeAppUserOAuthCode(GATEWAY_BASE_URL, data.code);
@@ -86,7 +94,7 @@ export const completeGoogleCalendarConnection = createServerFn({ method: "POST" 
     await auditIntegration("integration_connected", {
       userId: context.userId,
       integration: "google_calendar",
-      description: "Google Agenda conectado à conta.",
+      description: "Google Agenda conectado (agenda pessoal).",
     });
     return { ok: true };
   });
@@ -95,8 +103,8 @@ export const completeGoogleCalendarConnection = createServerFn({ method: "POST" 
 export const disconnectMyGoogleCalendar = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { enforce } = await import("@/lib/permissions/permission.enforce.server");
-    await enforce(context.userId, "integracoes.write", { });
+    const { assertCalendarPerson } = await import("@/lib/google-calendar-mirror.server");
+    await assertCalendarPerson(context.userId);
     const { GATEWAY_BASE_URL, CONNECTOR_ID } = await import("@/lib/google-calendar.server");
     const { getConnectionKeyForUser, deleteConnectionForUser } = await import(
       "@/lib/app-user-connections.server"
@@ -117,7 +125,7 @@ export const disconnectMyGoogleCalendar = createServerFn({ method: "POST" })
     await auditIntegration("integration_disconnected", {
       userId: context.userId,
       integration: "google_calendar",
-      description: "Google Agenda desconectado da conta.",
+      description: "Google Agenda desconectado (agenda pessoal).",
       severity: "notice",
     });
     return { ok: true };
@@ -131,15 +139,16 @@ export const listMyGoogleCalendarEvents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw) => z.object({ calendarId: z.string().min(1).max(300).default("all"), ownerId: z.string().uuid().nullish() }).parse(raw ?? {}))
   .handler(async ({ data, context }): Promise<GcalEvent[]> => {
+    // Agenda pessoal: os eventos são sempre os de quem está logado; a conta em tela só dá os cadastros do vínculo.
+    const { assertCalendarPerson } = await import("@/lib/google-calendar-mirror.server");
+    await assertCalendarPerson(context.userId);
     const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
-    const ownerId = await resolveAuthorizedAccountOwnerId(context.supabase, context.userId, data.ownerId);
-    // Agenda pessoal: só o próprio dono da conexão lê seus eventos.
-    if (ownerId !== context.userId) return [];
+    const accountId = await resolveAuthorizedAccountOwnerId(context.supabase, context.userId, data.ownerId);
     const { fetchAllEvents, fetchEventsForCalendar, gcalMessage } = await import("@/lib/google-calendar.server");
     const { rawKeeper } = await import("@/lib/integration-raw.server");
     try {
-      if (data.calendarId === "all") return await fetchAllEvents(context.supabase, ownerId, rawKeeper("gcal"));
-      return await fetchEventsForCalendar(context.supabase, ownerId, data.calendarId, undefined, rawKeeper("gcal"));
+      if (data.calendarId === "all") return await fetchAllEvents(context.supabase, context.userId, rawKeeper("gcal"), accountId);
+      return await fetchEventsForCalendar(context.supabase, context.userId, data.calendarId, undefined, rawKeeper("gcal"), accountId);
     } catch (e) {
       throw new Error(await gcalMessage(e, "ler seus eventos"));
     }
@@ -147,9 +156,10 @@ export const listMyGoogleCalendarEvents = createServerFn({ method: "POST" })
 
 // ── Escrita (Fase 59, 22/12/2026): a agenda é sempre a de quem age ──────────
 
+/** A agenda é pessoal: quem age mexe na própria. O que da operação pode ir para ela é decidido em `mirrorScope`. */
 const authorizeCalendar = createServerOnlyFn(async (userId: string) => {
-  const { enforce } = await import("@/lib/permissions/permission.enforce.server");
-  await enforce(userId, "integracoes.write", {});
+  const { assertCalendarPerson } = await import("@/lib/google-calendar-mirror.server");
+  await assertCalendarPerson(userId);
 });
 const calendarId = z.string().min(1).max(300);
 const moment = z.string().refine((v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) || z.string().datetime({ offset: true }).safeParse(v).success) && !Number.isNaN(Date.parse(v)), "Informe uma data válida");

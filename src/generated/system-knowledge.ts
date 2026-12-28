@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-28T12:43:51.461Z";
+export const GENERATED_AT = "2026-12-28T12:55:32.770Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -337,6 +337,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/ack-silence.ts",
     "audience": [],
     "content_hash": "f1d783c90813ee4f5d5d36b73c8e26f6"
+  },
+  {
+    "doc_key": "rule:AccountIntegrationsStatus",
+    "kind": "rule",
+    "title": "Regra — AccountIntegrationsStatus",
+    "content": "O que está ligado na CONTA (28/12/2026, regra do titular: as integrações são da conta; só a API do ConciergeIA\ne a Google Agenda são de cada pessoa e por isso não entram aqui; quem não pode mexer precisa ao menos VER o que\nestá ativo e o que não está).\nSó sim/não por integração: nenhuma chave, saldo, conta, CNPJ ou e-mail sai daqui. Quem conecta, edita ou\ndesconecta continua sendo decidido por cada rotina de escrita. Prestador de serviço fica fora (Fase 52).",
+    "source_path": "src/lib/integrations-status.functions.ts",
+    "audience": [],
+    "content_hash": "d511c64dabfbb62682ed5186c0a7aa89"
   },
   {
     "doc_key": "rule:accusedClauses",
@@ -711,10 +720,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ApiKeysPanel",
     "kind": "rule",
     "title": "Regra — ApiKeysPanel",
-    "content": "Janela \"API do ConciergeIA\" (17/12/2026): o titular gera chaves para outros sistemas lerem e, quando marcado,\nalterarem os dados da PRÓPRIA conta (permissões e imóveis por chave). A chave inteira aparece uma única vez, nesta\njanela, e nunca é guardada no navegador.",
+    "content": "Janela \"API do ConciergeIA\" (17/12/2026; aberta à equipe em 28/12/2026): qualquer pessoa da conta gera chaves para\noutros sistemas lerem e, quando marcado, alterarem os dados da conta (permissões e imóveis por chave). Quem não é\no titular só vê para marcar o que o próprio acesso permite, e a chave acompanha esse acesso. A chave inteira\naparece uma única vez, nesta janela, e nunca é guardada no navegador.",
     "source_path": "src/components/admin-pages/ApiKeysPanel.tsx",
     "audience": [],
-    "content_hash": "fc815b97d5816388ab8f161d56515f2a"
+    "content_hash": "4d5a984a919f1f2345d156ee536a38b5"
   },
   {
     "doc_key": "rule:apiManualFields",
@@ -4857,6 +4866,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "43d3533699aefe02c121ad48656a9fbb"
   },
   {
+    "doc_key": "rule:isAccountPartner",
+    "kind": "rule",
+    "title": "Regra — isAccountPartner",
+    "content": "Sócio (28/12/2026, regra do titular): vínculo ATIVO com papel \"owner\" na conta, e não prestador de serviço\n(mesma ordem de `has_member_permission`: prestador nunca herda o papel). Leitura com falha = não é sócio.",
+    "source_path": "src/lib/account-partner.server.ts",
+    "audience": [],
+    "content_hash": "ce6461811410e903686c5066ab9d170c"
+  },
+  {
     "doc_key": "rule:isAffirmativeStatement",
     "kind": "rule",
     "title": "Regra — isAffirmativeStatement",
@@ -5865,6 +5883,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e1bcc9408f15217f2cebc71c75623f2c"
   },
   {
+    "doc_key": "rule:mirrorScope",
+    "kind": "rule",
+    "title": "Regra — mirrorScope",
+    "content": "Alcance de quem é dono da agenda, lido do banco a cada chamada (sem cache: mudou a permissão ou os imóveis da\npessoa, o próximo envio já segue). `null` = a pessoa não pode receber a operação (prestador, sem permissão de\nver a operação, ou vínculo com mais de uma conta, em que não há como saber qual enviar).",
+    "source_path": "src/lib/google-calendar-mirror.server.ts",
+    "audience": [],
+    "content_hash": "e3ce78567b4890c53f068b937dc0c209"
+  },
+  {
     "doc_key": "rule:missingPortugueseAccents",
     "kind": "rule",
     "title": "Regra — missingPortugueseAccents",
@@ -6304,6 +6331,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-schema-sentinel.ts",
     "audience": [],
     "content_hash": "9999dc405c3779b9a901222cd3efa003"
+  },
+  {
+    "doc_key": "rule:obsolete",
+    "kind": "rule",
+    "title": "Regra — obsolete",
+    "content": "Eventos que saíram da lista e não valem mais: reserva cancelada/apagada, levada para fora da janela, ou de um\nimóvel que a pessoa deixou de atender. Os que já passaram (de imóvel ainda no alcance) ficam.",
+    "source_path": "src/lib/google-calendar-mirror.server.ts",
+    "audience": [],
+    "content_hash": "aa999c055a9b4dcfa7586b9b995404db"
   },
   {
     "doc_key": "rule:occDays",
@@ -6918,6 +6954,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ae627340456b7c46d3c83dbb2de14dba"
   },
   {
+    "doc_key": "rule:PARTNER_CAN_MANAGE",
+    "kind": "rule",
+    "title": "Regra — PARTNER_CAN_MANAGE",
+    "content": "Da empresa em que o sócio (co-titular) já altera de verdade: a rotina do servidor resolve a CONTA e aceita o sócio\n(`resolveManagedAccountOwnerId`). ClickSign, Asaas e Notas Fiscais ainda gravam na conta de quem age, então ali\nsó o titular altera até essas rotinas passarem a resolver a conta.",
+    "source_path": "src/components/admin-pages/IntegracoesPage.tsx",
+    "audience": [],
+    "content_hash": "929381ef5827eaefb95bb8667d7589e0"
+  },
+  {
     "doc_key": "rule:PartsEditor",
     "kind": "rule",
     "title": "Regra — PartsEditor",
@@ -7105,6 +7150,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/channex-guest-identity.server.ts",
     "audience": [],
     "content_hash": "93bc6e0c46ad348d962a135fa6546ca6"
+  },
+  {
+    "doc_key": "rule:PERSONAL",
+    "kind": "rule",
+    "title": "Regra — PERSONAL",
+    "content": "INDIVIDUAL × EMPRESA (28/12/2026, regra do titular): o que é de cada pessoa, ela mesma conecta e cuida; o que é\nda empresa, só titular, sócio ou administrador alteram, e o resto da equipe vê a situação.\nDe cada pessoa: as chaves da API do ConciergeIA (o painel aplica o teto dela) e a Google Agenda (conta Google própria).",
+    "source_path": "src/components/admin-pages/IntegracoesPage.tsx",
+    "audience": [],
+    "content_hash": "17fecc127440c286c55c588d6a64c7c7"
   },
   {
     "doc_key": "rule:PERTINHO_MAX_METERS",
@@ -10941,6 +10995,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "472982f8ac09b0dc9a5fe604246e974b"
   },
   {
+    "doc_key": "rule:src/lib/account-partner.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em account-partner.server.ts",
+    "content": "Quem é sócio e o que a equipe consulta do que é da empresa (28/12/2026). Fica fora de `account-scope.server.ts` porque\nlê com o cliente de serviço, e o Assistente do painel alcança aquele módulo (guarda do Pilar 3,\n`assistant-service-role-graph.test.ts`).",
+    "source_path": "src/lib/account-partner.server.ts",
+    "audience": [],
+    "content_hash": "07d94f5133b6b58d0fd520c5ccb46267"
+  },
+  {
     "doc_key": "rule:src/lib/activity-catalog.ts:0",
     "kind": "rule",
     "title": "Regra em activity-catalog.ts",
@@ -11301,13 +11364,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbc93c369f394c0a9f6b79b55a7a7b66"
   },
   {
-    "doc_key": "rule:src/lib/api-keys.functions.ts:353",
+    "doc_key": "rule:src/lib/api-keys.functions.ts:371",
     "kind": "rule",
     "title": "Regra em api-keys.functions.ts",
-    "content": "CHAVES DA API DO CONCIERGEIA (17/12/2026). Só o TITULAR da conta cria, vê e revoga as próprias chaves: toda\nconsulta usa a sessão de quem está logado e a regra do banco (`owner_id = auth.uid()`), sem acesso\nadministrativo. A chave inteira é devolvida UMA vez, na criação; o banco guarda apenas o resumo.",
+    "content": "CHAVES DA API DO CONCIERGEIA (17/12/2026; aberta à equipe em 28/12/2026, regra do titular).\n\nQualquer pessoa com vínculo ativo na conta cria chaves, menos prestador de serviço (fronteira da Fase 52).\n- Titular: cria com qualquer permissão, vê e revoga TODAS as chaves da conta (inclusive as da equipe).\n- Membro da equipe: só oferece e só aceita o que a própria pessoa pode ver e fazer na conta\n (`public-api/member-ceiling.ts`), nos imóveis dela; vê e revoga só as chaves que criou. A chave guarda o\n autor (`created_by`) e, a cada chamada, vale no máximo pelo que a pessoa pode naquele momento.\nToda consulta usa a sessão de quem está logado e a regra do banco. A chave inteira é devolvida UMA vez, na\ncriação; o banco guarda apenas o resumo.",
     "source_path": "src/lib/api-keys.functions.ts",
     "audience": [],
-    "content_hash": "d69b445f596e315acadc25678a57de55"
+    "content_hash": "cb4f998c18ff09c4926630bdf6c50a51"
   },
   {
     "doc_key": "rule:src/lib/ari-alert.server.ts:0",
@@ -12276,10 +12339,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/google-calendar-mirror.server.ts:0",
     "kind": "rule",
     "title": "Regra em google-calendar-mirror.server.ts",
-    "content": "OPERAÇÃO NO GOOGLE AGENDA (Fase 59, 22/12/2026): check-ins, check-outs e limpezas dos próximos 7 dias, montados pela\nMESMA esteira do painel (`buildArrivalRows`), para a agenda nunca dizer algo diferente da tela.\n\nControle em `google_calendar_synced_events`: uma linha por evento, com o resumo do conteúdo (só regrava o que mudou),\nmais uma linha `settings` por conta com a agenda escolhida e a situação do último envio.",
+    "content": "OPERAÇÃO NO GOOGLE AGENDA (Fase 59, 22/12/2026): check-ins, check-outs e limpezas dos próximos 7 dias, montados pela\nMESMA esteira do painel (`buildArrivalRows`), para a agenda nunca dizer algo diferente da tela.\n\nControle em `google_calendar_synced_events`: uma linha por evento, com o resumo do conteúdo (só regrava o que mudou),\nmais uma linha `settings` por pessoa com a agenda escolhida e a situação do último envio.\n\nA AGENDA É DE CADA PESSOA (28/12/2026, regra do titular): `account_owner_id` nesta tabela é o DONO DA AGENDA\n(titular ou membro da equipe), não a conta. O que cada um recebe é recalculado a cada envio por `mirrorScope`:\no titular recebe a conta inteira; o membro, só os imóveis que atende, e só enquanto puder ver a operação.",
     "source_path": "src/lib/google-calendar-mirror.server.ts",
     "audience": [],
-    "content_hash": "9088003dfc26c202e03c99bd2d183d8f"
+    "content_hash": "7049cd087c46c169113fd1d10bfacfd3"
+  },
+  {
+    "doc_key": "rule:src/lib/google-calendar.functions.ts:478",
+    "kind": "rule",
+    "title": "Regra em google-calendar.functions.ts",
+    "content": "A GOOGLE AGENDA É DE CADA PESSOA (28/12/2026, regra do titular): cada usuário conecta, consulta e desconecta a\nPRÓPRIA conta Google, sem depender do titular. Nenhuma rotina daqui lê ou altera a agenda de outra pessoa:\na agenda é sempre a de `context.userId`. `ownerId` (conta em tela) só escolhe de qual conta vêm os cadastros\nusados para vincular eventos.",
+    "source_path": "src/lib/google-calendar.functions.ts",
+    "audience": [],
+    "content_hash": "7061e44fd8a516d25d2475703e103613"
   },
   {
     "doc_key": "rule:src/lib/guest-access.server.ts:0",
@@ -15498,10 +15570,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/public-api/auth.server.ts:0",
     "kind": "rule",
     "title": "Regra em auth.server.ts",
-    "content": "AUTENTICAÇÃO DA API v1 (17/12/2026).\n\nOrdem, fechada na primeira falha: limite por IP → chave bem formada (`Authorization: Bearer`, `Authorization` puro ou `X-API-Key`) → resumo\nSHA-256 encontrado em `account_api_keys` → não revogada → não vencida → limite por chave → escopo pedido.\nToda falha de identidade responde o MESMO 401 (chave inexistente, revogada, vencida ou mal formada), para\nque uma varredura não descubra quais chaves existem. Falta de escopo responde 403.\n\nA conta e os imóveis vêm SEMPRE da chave; nada do pedido escolhe a conta.",
+    "content": "AUTENTICAÇÃO DA API v1 (17/12/2026).\n\nOrdem, fechada na primeira falha: limite por IP → chave bem formada (`Authorization: Bearer`, `Authorization` puro ou `X-API-Key`) → resumo\nSHA-256 encontrado em `account_api_keys` → não revogada → não vencida → limite por chave → escopo pedido.\nToda falha de identidade responde o MESMO 401 (chave inexistente, revogada, vencida ou mal formada), para\nque uma varredura não descubra quais chaves existem. Falta de escopo responde 403.\n\nA conta e os imóveis vêm SEMPRE da chave; nada do pedido escolhe a conta.\n\nCHAVE DE MEMBRO DA EQUIPE (28/12/2026): chave criada por alguém que não é o titular (`created_by`) vale, a cada\nchamada, só pelo que essa pessoa pode AGORA na conta (`member-ceiling.ts`): escopos e imóveis são cortados pelo\nteto dela; sem vínculo ativo (ou virou prestador) a chave responde o mesmo 401. Teto ilegível = 503 (fecha).",
     "source_path": "src/lib/public-api/auth.server.ts",
     "audience": [],
-    "content_hash": "1a31b3d6c505060926eb20828440b7c5"
+    "content_hash": "84991df0ad984a8167c2e3baa7e61329"
   },
   {
     "doc_key": "rule:src/lib/public-api/listing-fields.ts:0",
@@ -15511,6 +15583,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-api/listing-fields.ts",
     "audience": [],
     "content_hash": "1ff1bd78bbc9deb5f1649aeff213f405"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/member-ceiling.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em member-ceiling.server.ts",
+    "content": "Lê o teto de uma pessoa da equipe na conta (ver `member-ceiling.ts`). Usado na criação da chave e em TODA chamada\nde uma chave criada por membro. `null` = a pessoa não pode ter chave nesta conta (sem vínculo ativo, ou prestador\nde serviço: fronteira da Fase 52). Falha de leitura LANÇA: quem chama fecha (nunca vira \"tudo liberado\").",
+    "source_path": "src/lib/public-api/member-ceiling.server.ts",
+    "audience": [],
+    "content_hash": "1d2a015891a170b1938ee7120ada95b1"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/member-ceiling.ts:0",
+    "kind": "rule",
+    "title": "Regra em member-ceiling.ts",
+    "content": "TETO DA CHAVE CRIADA POR UM MEMBRO DA EQUIPE (28/12/2026, regra do titular: \"a API precisa seguir rigorosamente\no que cada usuário que a conectou possui de autonomia, permissões e acessos dentro do sistema\").\n\nA chave do titular vale pelo que foi marcado nela. A chave de um membro vale por, no máximo, o que ESSA pessoa\npode ver e fazer AGORA na conta: o teto é recalculado a cada chamada, então tirar uma permissão, um imóvel ou\na pessoa da equipe reduz ou encerra a chave na hora, sem regerar nada.\n\nCada escopo da API aponta para a área das telas que o libera: o nó da árvore de permissões (com o nível exigido)\nE as permissões da equipe (`has_member_permission`). O escopo só entra no teto com TODAS as exigências atendidas.\nEscopo novo em `API_SCOPES` não compila sem uma linha aqui. Módulo puro (sem banco).",
+    "source_path": "src/lib/public-api/member-ceiling.ts",
+    "audience": [],
+    "content_hash": "57781be622d022eeecf24b0bc6cc1c57"
   },
   {
     "doc_key": "rule:src/lib/public-api/projections.ts:0",
@@ -16357,6 +16447,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/reservation-journey.functions.ts",
     "audience": [],
     "content_hash": "6a51ac0ea4aff905f371434f2a8b9faf"
+  },
+  {
+    "doc_key": "rule:TEAM_CAN_CONSULT",
+    "kind": "rule",
+    "title": "Regra — TEAM_CAN_CONSULT",
+    "content": "Integrações da empresa cuja janela a equipe pode abrir só para consulta. Entra aqui apenas a janela que, em\n`readOnly`, não mostra campo de segredo, salvar nem desconectar, e cuja leitura aceita membro com vínculo ativo.\nBancos, Asaas e Notas Fiscais ficam fora: a janela traz saldos e dados da empresa.",
+    "source_path": "src/components/admin-pages/IntegracoesPage.tsx",
+    "audience": [],
+    "content_hash": "51d61e2910ec588fb0f1d300cbc96cf2"
   },
   {
     "doc_key": "rule:teamAlreadyAnswered",

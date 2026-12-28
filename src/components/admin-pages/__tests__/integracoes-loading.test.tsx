@@ -29,6 +29,7 @@ vi.mock("@/lib/api-keys.functions", () => ({ listApiKeys: () => Promise.resolve(
 vi.mock("@/components/admin-pages/ApiKeysPanel", () => ({ ApiKeysPanel: () => null, API_KEYS_QUERY_KEY: ["api-keys"] }));
 vi.mock("@/hooks/useImpersonation", () => ({ useImpersonation: () => ({ impersonation: null }) }));
 vi.mock("@/hooks/useMyPermissions", () => ({ useMyPermissions: () => ({ isOwner: true, can: () => true, loading: false }) }));
+vi.mock("@/lib/integrations-status.functions", () => ({ getAccountIntegrationsStatus: () => Promise.resolve({ airbnb_ai: false, clicksign: false, bancos: false, asaas: false, btg: false, fiscal: false }) }));
 vi.mock("@/hooks/useIsAdmin", () => ({ useIsAdmin: () => ({ isAdmin: false }) }));
 vi.mock("@/components/admin-pages/ClicksignPanel", () => ({ ClicksignPanel: () => null }));
 vi.mock("@/components/admin-pages/GoogleCalendarPanel", () => ({ GoogleCalendarPanel: () => null }));
@@ -52,10 +53,10 @@ describe("IntegracoesPage — sem flash de cards desconectados", () => {
     expect(container.querySelector(".bg-success")).toBeNull();
   });
 
-  it("skeleton mobile usa a mesma casca e altura h-[108px]", () => {
+  it("skeleton mobile usa a mesma casca e altura h-[128px]", () => {
     renderPage();
-    const sk = screen.getAllByTestId("integration-skeleton").find((e) => e.className.includes("h-[108px]"))!;
-    for (const c of ["h-[108px]", "rounded-[12px]", "border-border/70", "bg-card", "py-3.5", "pl-[17px]", "pr-3.5"]) {
+    const sk = screen.getAllByTestId("integration-skeleton").find((e) => e.className.includes("h-[128px]"))!;
+    for (const c of ["h-[128px]", "rounded-[12px]", "border-border/70", "bg-card", "py-3.5", "pl-[17px]", "pr-3.5"]) {
       expect(sk.className).toContain(c);
     }
   });
@@ -74,7 +75,7 @@ describe("IntegracoesPage — sem flash de cards desconectados", () => {
     renderPage();
     resolvers.cs({ hasToken: false });
     resolvers.gcal({ connected: false });
-    const soon = (await screen.findByText("Em breve")).closest("button")!;
+    const soon = (await screen.findByRole("button", { name: "Em breve" })).closest("button")!;
     const card = soon.closest(".bg-card")!;
     expect(card.textContent).toContain("BTG Pactual Empresas");
     expect(card.textContent).not.toContain("Conectar");
