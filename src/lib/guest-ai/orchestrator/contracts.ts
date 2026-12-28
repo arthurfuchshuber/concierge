@@ -63,6 +63,8 @@ export type HandoffUrgency = (typeof HANDOFF_URGENCIES)[number];
 export interface TeamStatusSignal {
   quote: string;
   laterIsOther: boolean;
+  /** M7.5.101: o trecho responde ao que a pessoa perguntou ou confirma solução já feita; andamento não conta. */
+  answers: boolean;
 }
 
 /** O que o MODELO devolve (JSON). Validado por `decision.ts` com parse estrito. */

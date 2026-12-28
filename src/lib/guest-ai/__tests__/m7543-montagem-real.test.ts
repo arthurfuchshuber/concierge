@@ -3,6 +3,7 @@
  * o turno inteiro roda com a montagem de produção, e um fio solto entre o recurso e o turno aparece. Só são falsos o
  * cliente do banco, o provedor do modelo, o push e a rede. Nenhum caso avalia a qualidade da resposta.
  */
+import { decidedNotToWrite } from "@/lib/post-pause-sweep.server";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assemblyDb, turnRpcs, type Row, type Tables } from "./helpers/montagem-real";
@@ -439,7 +440,7 @@ describe("o que entrou em 27/12", () => {
         guest_ai_incidents: [incident],
       });
       edge.writing = null;
-      const a = await attend(t, says({ reply, groundedOn: [], intents: ["informational_query"], caseRelation: "related", teamStatus: { quote: backed ? said : "O técnico já foi", laterIsOther: false } }));
+      const a = await attend(t, says({ reply, groundedOn: [], intents: ["informational_query"], caseRelation: "related", teamStatus: { quote: backed ? said : "O técnico já foi", laterIsOther: false, answers: true } }));
       if (backed) {
         expect(a.r).toMatchObject({ reply, handoff: false });
         expect(a.turn).toHaveLength(1);
@@ -448,6 +449,30 @@ describe("o que entrou em 27/12", () => {
       } else expect(a.r?.["reply"]).not.toBe(reply);
       expect(a.gaps).toEqual([]);
     }
+  });
+
+  it("M7.5.101: na volta da pausa, cobrança de ocorrência ⇒ silêncio e equipe avisada, sem nova vez; a pergunta que veio junto é respondida", async () => {
+    const said = "Vamos verificar e já te falamos.";
+    const play = async (output: unknown) => {
+      const t = scene("E o chuveiro, alguém viu? E que horas é a saída?", {
+        property_chat_messages: [
+          { ...guest("O chuveiro está sem água quente"), id: "m0", created_at: "2026-12-27T19:00:00.000Z" },
+          { ...guest(said), id: "m1", role: "assistant", sender_type: "human", created_at: "2026-12-27T19:10:00.000Z" },
+          guest("E o chuveiro, alguém viu? E que horas é a saída?"),
+        ],
+        guest_ai_incidents: [{ id: "i1", tenant_id: OWNER, property_id: PROP, conversation_id: CONV, reservation_id: RES, summary: "Chuveiro sem água quente", severity: "normal", category: null, status: "open", opened_at: "2026-12-27T19:00:05Z", opened_message_id: "m0", resolved_at: null, resolved_by: null }],
+      });
+      edge.writing = null;
+      return attend(t, output);
+    };
+    const progress = await play(says({ reply: "A equipe ficou de verificar o chuveiro.", groundedOn: [], caseRelation: "related", teamStatus: { quote: said, laterIsOther: false, answers: false } }));
+    expect(progress.r).toMatchObject({ reply: "", handoff: true });
+    const charge = await play(says({ reply: "", strategy: "handoff", groundedOn: [], intents: ["problem_report"], caseRelation: "related", handoff: { needed: true, urgency: "high", question: "A hóspede está cobrando o chuveiro." } }));
+    expect(charge.r).toMatchObject({ reply: "", handoff: true });
+    expect(charge.turn).toHaveLength(1);
+    expect(decidedNotToWrite({ created_at: null, state: "no_suggestion", context_human_in_command: false })).toBe(true);
+    const other = await play(says({ reply: "A saída é até as 11h.", caseRelation: "independent" }));
+    expect(other.r).toMatchObject({ reply: "A saída é até as 11h.", handoff: false });
   });
 
   it("M7.5.94: a equipe respondeu uma parte e a IA volta pela pergunta que ficou ⇒ ela lê a fala da equipe e responde o resto", async () => {

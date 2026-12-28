@@ -46,6 +46,8 @@ const M = [
     "    d.commitments.length === 0",
   ],
   [P, "compromisso passa", " &&\n    d.commitments.length === 0", ""],
+  [P, "andamento vale como resposta (M7.5.101)", "!d.teamStatus?.answers", "!d.teamStatus"],
+  [D, "resposta sem declaração (M7.5.101)", 'o["answers"] === true', "true"],
   [D, "dúvida vira certeza", 'o["laterIsOther"] === true', 'Boolean(o["laterIsOther"])'],
   [
     D,

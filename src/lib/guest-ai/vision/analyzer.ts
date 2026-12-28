@@ -142,9 +142,12 @@ export function diagnosisReliable(d: VisualDiagnosis | null | undefined): boolea
   return !!d && d.uncertainty !== "high";
 }
 
-/** O incidente visto exige a equipe? (exigência declarada ou gravidade alta com incidente). */
+/**
+ * O incidente visto exige a equipe? Gravidade alta com incidente sempre; exigência declarada, só com leitura confiável: a foto
+ * que não permite concluir não constata que falta alguém (27/12/2026).
+ */
 export function diagnosisNeedsTeam(d: VisualDiagnosis | null | undefined): boolean {
-  return !!d && (d.requiresStaffIntervention || (d.hasIncident && d.severity === "high"));
+  return !!d && ((d.requiresStaffIntervention && diagnosisReliable(d)) || (d.hasIncident && d.severity === "high"));
 }
 
 /** Urgência coerente com a gravidade (alta ⇒ high; média ⇒ normal; baixa ⇒ low). */
