@@ -85,5 +85,5 @@ export type ListingDivergenceProperty = { propertyId: string; name: string; item
 export function divergenceBannerMessage(properties: number, items: number): string {
   const what = items === 1 ? "1 informação diferente" : `${items} informações diferentes`;
   const where = properties === 1 ? "em 1 imóvel" : `em ${properties} imóveis`;
-  return `O Dossiê tem ${what} do Airbnb ${where}. Vale a mais recente; o que o Airbnb não deixa enviar precisa ser ajustado lá.`;
+  return `O Dossiê tem ${what} do Airbnb ${where}. Veja cada uma e escolha qual vale.`;
 }

@@ -588,7 +588,15 @@ export async function applyListingToProperty(args: {
   sovereign?: readonly string[];
   /** Campos em que a pessoa escolheu "usar o do Airbnb" numa diferença em aberto. */
   accept?: readonly string[];
-}): Promise<{ title: string }> {
+  /** Imóvel recém-criado a partir deste anúncio: os valores iniciais do sistema dão lugar aos do anúncio. */
+  newProperty?: boolean;
+}): Promise<{
+  title: string;
+  /** A leitura chegou ao Dossiê; `false` = o imóvel foi editado sem parar durante a gravação e nada foi sobrescrito. */
+  applied: boolean;
+  /** A impressão da leitura foi guardada (falha registrada em `saveSyncState`). */
+  stateSaved: boolean;
+}> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { listingTitle } = await import("@/lib/channex-entity-sync.server");
   const cleanTitle = listingTitle(args.host?.name ?? args.meta.title);
@@ -698,55 +706,88 @@ export async function applyListingToProperty(args: {
   // VALE A INFORMAÇÃO MAIS RECENTE (titular, 28/12/2026): o que foi editado no Dossiê depois da última leitura do
   // anúncio não é sobrescrito; só entra o que mudou no anúncio depois. Regra em `listing-latest-wins.ts`.
   const manual = houseManualText(args.host)?.slice(0, 20_000);
-  let manualCurrent: { value: string | null } | null = null;
-  if (manual) {
-    const { data: cur } = await supabaseAdmin
-      .from("property_playbook_entries")
-      .select("value")
-      .eq("property_id", args.propertyId)
-      .eq("field_key", HOUSE_MANUAL_ENTRY.fieldKey)
-      .maybeSingle();
-    manualCurrent = (cur as { value: string | null } | null) ?? null;
-  }
   const { openDossierMerge } = await import("@/lib/listing-latest-wins.server");
   const { withoutInvalidCredentials: validView } = await import("@/lib/credential-write-guard");
-  const merge = await openDossierMerge({
-    propertyId: args.propertyId,
-    listingId: args.listingId,
-    patch,
-    hostView: args.host ? validView(hostPropertyPatch(args.host, {})) : {},
-    manual: manual ? { listing: manual, dossier: manualCurrent?.value ?? null } : null,
-    source: args.host ? "full" : "channel",
-    ...(args.sovereign ? { sovereign: args.sovereign } : {}),
-    ...(args.accept?.length ? { accept: args.accept } : {}),
-  });
-  if (Object.keys(merge.patch).length) {
-    const { error } = await supabaseAdmin.from("properties").update(merge.patch as never).eq("id", args.propertyId);
-    if (error) throw new Error(error.message);
-  }
-  // Manual da casa do anúncio no campo "Manual da casa" do Dossiê (a etiqueta escolhida pelo usuário é preservada).
-  // Sem manual no anúncio, nada é apagado.
-  if (manual && merge.writeManual) {
-    if (!manualCurrent) {
-      await supabaseAdmin.from("property_playbook_entries").insert({
-        property_id: args.propertyId,
-        field_key: HOUSE_MANUAL_ENTRY.fieldKey,
-        custom_label: HOUSE_MANUAL_ENTRY.label,
-        custom_audience: HOUSE_MANUAL_ENTRY.audience,
-        section_num: HOUSE_MANUAL_ENTRY.section,
-        value: manual,
-      } as never);
-    } else {
-      await supabaseAdmin
+  type Merge = Awaited<ReturnType<typeof openDossierMerge>>;
+  let merge: Merge | null = null;
+  let first: Merge | null = null;
+  let applied = false;
+  let row: Record<string, unknown> | null = null;
+  let manualCurrent: { value: string | null; updated_at?: string } | null = null;
+  // A equipe pode gravar entre a leitura e a gravação desta sincronização: só grava se o imóvel continua como foi lido;
+  // se mudou, compara de novo com o que a equipe deixou.
+  for (let attempt = 0; attempt < 4 && !applied; attempt++) {
+    if (manual) {
+      const { data: cur, error } = await supabaseAdmin
         .from("property_playbook_entries")
-        .update({ value: manual } as never)
+        .select("value, updated_at")
         .eq("property_id", args.propertyId)
-        .eq("field_key", HOUSE_MANUAL_ENTRY.fieldKey);
+        .eq("field_key", HOUSE_MANUAL_ENTRY.fieldKey)
+        .maybeSingle();
+      if (error) throw new Error("Não foi possível ler o Manual da casa para comparar com o anúncio.");
+      manualCurrent = (cur as { value: string | null; updated_at?: string } | null) ?? null;
     }
+    const next: Merge = await openDossierMerge({
+      propertyId: args.propertyId,
+      listingId: args.listingId,
+      patch,
+      hostView: args.host ? validView(hostPropertyPatch(args.host, {})) : {},
+      manual: manual ? { listing: manual, dossier: manualCurrent?.value ?? null } : null,
+      source: args.host ? "full" : "channel",
+      ...(args.sovereign ? { sovereign: args.sovereign } : {}),
+      ...(args.accept?.length ? { accept: args.accept } : {}),
+      ...(args.newProperty ? { newProperty: true } : {}),
+      ...(first ? { firstSeen: first.current } : {}),
+    });
+    merge = next;
+    first ??= next;
+    const columns = Object.keys(next.patch);
+    if (!columns.length) {
+      applied = true;
+      break;
+    }
+    let write = supabaseAdmin.from("properties").update(next.patch as never).eq("id", args.propertyId);
+    if (next.readAt) write = write.eq("updated_at", next.readAt);
+    const { data: saved, error } = await write.select(["id", ...columns].join(", "));
+    if (error) throw new Error(error.message);
+    row = ((saved ?? []) as unknown as Array<Record<string, unknown>>)[0] ?? null;
+    applied = row !== null || !next.readAt;
   }
-  await merge.commit();
-  // O que a conexão aceita (horários, política, reserva instantânea) e ficou com o Dossiê segue para o Airbnb.
-  if (!args.sovereign) await merge.pushWritable();
+  let stateSaved = false;
+  if (merge && applied) {
+    // Manual da casa do anúncio no campo "Manual da casa" do Dossiê (a etiqueta escolhida pelo usuário é preservada).
+    // Sem manual no anúncio, nada é apagado. Mesma condição: só grava se continua como foi lido.
+    let manualWritten = true;
+    if (manual && merge.writeManual) {
+      if (!manualCurrent) {
+        const { error } = await supabaseAdmin.from("property_playbook_entries").insert({
+          property_id: args.propertyId,
+          field_key: HOUSE_MANUAL_ENTRY.fieldKey,
+          custom_label: HOUSE_MANUAL_ENTRY.label,
+          custom_audience: HOUSE_MANUAL_ENTRY.audience,
+          section_num: HOUSE_MANUAL_ENTRY.section,
+          value: manual,
+        } as never);
+        manualWritten = !error;
+        if (error) console.warn("[latest-wins] Manual da casa não gravado; a próxima leitura compara de novo", args.propertyId, error.message);
+      } else {
+        let write = supabaseAdmin
+          .from("property_playbook_entries")
+          .update({ value: manual } as never)
+          .eq("property_id", args.propertyId)
+          .eq("field_key", HOUSE_MANUAL_ENTRY.fieldKey);
+        if (manualCurrent.updated_at) write = write.eq("updated_at", manualCurrent.updated_at);
+        const { data: saved, error } = await write.select("id");
+        manualWritten = !error && Boolean(saved?.length);
+        if (!manualWritten) console.warn("[latest-wins] Manual da casa não gravado; a próxima leitura compara de novo", args.propertyId, error?.message ?? "editado durante a leitura");
+      }
+    }
+    stateSaved = (await merge.commit({ row, manualWritten })).saved;
+    // O que a conexão aceita (horários, política, reserva instantânea) e ficou com o Dossiê segue para o Airbnb.
+    if (!args.sovereign) await merge.pushWritable();
+  } else {
+    console.error("[latest-wins] imóvel editado durante todas as tentativas; o Dossiê ficou como está e a próxima leitura compara de novo", args.propertyId);
+  }
   if (cleanTitle) {
     const tw = supabaseAdmin.from("channex_twin_links" as never) as any;
     await tw.update({ primary_title: cleanTitle }).eq("primary_listing_id", args.listingId);
@@ -760,7 +801,7 @@ export async function applyListingToProperty(args: {
   } catch (err) {
     console.warn("[enrichPropertyGeo] falha na ingestão:", err);
   }
-  return { title: cleanTitle };
+  return { title: cleanTitle, applied, stateSaved };
 }
 
 /**
@@ -772,6 +813,8 @@ export async function syncAccountListing(args: {
   channelId: string;
   propertyId: string;
   ownerId: string;
+  /** Imóvel recém-criado a partir deste anúncio (ver `applyListingToProperty`). */
+  newProperty?: boolean;
 }): Promise<{ facts: number; title: string }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   type Ch = {
@@ -881,6 +924,7 @@ export async function syncAccountListing(args: {
     settings: effective,
     pub,
     host,
+    ...(args.newProperty ? { newProperty: true } : {}),
   });
   // Conta/anúncio novo: já puxa o calendário da plataforma (somente importação).
   try {

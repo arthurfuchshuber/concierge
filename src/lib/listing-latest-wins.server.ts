@@ -5,13 +5,16 @@
  * `channex_id` = id do imóvel): tabela só do servidor, fora do Dossiê, do Guia e do que a IA lê. Guarda impressões
  * (não os valores) e, para os campos em aberto, um trecho curto do valor do anúncio para a tela mostrar a diferença;
  * nunca o de um campo secreto.
+ *
+ * IMPRESSÕES (parecer de segurança, 28/12/2026): SHA-256 nos campos comuns; nos secretos e nos textos que podem trazer
+ * código de acesso, HMAC-SHA-256 com chave derivada da chave de serviço do servidor (nenhum segredo novo), presa ao
+ * imóvel e ao campo. Nunca saem do servidor: não vão para a tela, a API nem a IA. Trocar a chave só leva os campos
+ * secretos que estiverem diferentes para "conferir".
  */
-import { HOUSE_MANUAL_KEY, resolveLatestWins, fingerprint, type ListingSource, type MergeResult, type SyncState } from "@/lib/listing-latest-wins";
+import { HOUSE_MANUAL_KEY, STATE_VERSION, canon, isKeyedColumn, resolveLatestWins, type Fingerprinter, type ListingSource, type MergeResult, type SyncState } from "@/lib/listing-latest-wins";
 import { WRITABLE_COLUMNS } from "@/lib/listing-divergence";
 
 export const SYNC_ENTITY = "dossier_listing_sync";
-/** Folga entre a gravação da sincronização e o carimbo `updated_at` do imóvel. */
-const EDITED_AFTER_SYNC_MS = 120_000;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnySb = any;
@@ -21,18 +24,38 @@ async function admin(): Promise<AnySb> {
   return supabaseAdmin as AnySb;
 }
 
-function asState(payload: unknown): SyncState | null {
-  const p = payload as Partial<SyncState> | null;
-  if (!p || p.v !== 1 || !p.cols || typeof p.cols !== "object") return null;
-  return { v: 1, listingId: p.listingId ?? null, cols: p.cols as SyncState["cols"], at: String(p.at ?? "") };
+/** Folga entre os relógios (sincronização e banco): dentro dela não há prova de qual veio antes. */
+const CLOCK_SLACK_MS = 120_000;
+
+/** Impressões do imóvel e o identificador da chave em uso. */
+async function fingerprints(propertyId: string): Promise<{ fingerprint: Fingerprinter; keyId: string }> {
+  const secret = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  if (!secret) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY");
+  const { createHash, createHmac } = await import("node:crypto");
+  const key = createHmac("sha256", secret).update("dossier-listing-sync:v2").digest();
+  const keyId = createHmac("sha256", key).update("key-id").digest("base64url").slice(0, 12);
+  const fingerprint: Fingerprinter = (column, value) =>
+    isKeyedColumn(column)
+      ? `h.${createHmac("sha256", key).update(JSON.stringify([propertyId, column, canon(value)])).digest("base64url")}`
+      : `s.${createHash("sha256").update(canon(value)).digest("base64url")}`;
+  return { fingerprint, keyId };
 }
 
-export async function loadSyncState(propertyId: string): Promise<{ state: SyncState | null; unreadable: boolean }> {
+function asState(payload: unknown): SyncState | null {
+  const p = payload as Partial<SyncState> | null;
+  if (!p || p.v !== STATE_VERSION || !p.cols || typeof p.cols !== "object") return null;
+  return { v: STATE_VERSION, listingId: p.listingId ?? null, ...(p.k ? { k: String(p.k) } : {}), cols: p.cols as SyncState["cols"], at: String(p.at ?? "") };
+}
+
+export async function loadSyncState(propertyId: string): Promise<{ state: SyncState | null; unreadable: boolean; outdated?: boolean }> {
   try {
     const sb = await admin();
     const { data, error } = await sb.from("channex_raw_records").select("payload").eq("entity_type", SYNC_ENTITY).eq("channex_id", propertyId).maybeSingle();
     if (error) return { state: null, unreadable: true };
-    return { state: asState((data as { payload?: unknown } | null)?.payload), unreadable: false };
+    const payload = (data as { payload?: unknown } | null)?.payload;
+    const state = asState(payload);
+    // `outdated`: há uma impressão, mas de outra versão do formato, que não serve para comparar.
+    return { state, unreadable: false, outdated: Boolean(payload) && !state };
   } catch {
     /* silent — unreadable state is reported to the caller, which then never overwrites the Dossiê */
     return { state: null, unreadable: true };
@@ -54,18 +77,28 @@ export async function loadSyncStates(propertyIds: readonly string[]): Promise<Ma
   return out;
 }
 
-/** Nunca lança: sem a impressão gravada, a próxima leitura repete a mesma decisão. */
-export async function saveSyncState(propertyId: string, state: SyncState): Promise<void> {
-  try {
-    const sb = await admin();
-    const now = new Date().toISOString();
-    const { error } = await sb
-      .from("channex_raw_records")
-      .upsert({ entity_type: SYNC_ENTITY, channex_id: propertyId, property_id: propertyId, payload: state, source: "sync", last_synced_at: now } as never, { onConflict: "entity_type,channex_id" });
-    if (error) console.warn("[latest-wins] estado não gravado", propertyId, error.message);
-  } catch (e) {
-    console.warn("[latest-wins] estado não gravado", propertyId, e instanceof Error ? e.message : e);
+/**
+ * Guarda a impressão da leitura. Nunca lança (o imóvel já foi gravado), mas o resultado é explícito e a falha, depois
+ * de uma segunda tentativa, fica registrada. Sem ela a próxima leitura compara com a impressão anterior e fica do lado
+ * seguro: o que entrou está igual ao anúncio, e uma edição posterior do Dossiê conta como mudança e é mantida.
+ */
+export async function saveSyncState(propertyId: string, state: SyncState): Promise<{ saved: boolean }> {
+  let reason = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const sb = await admin();
+      const now = new Date().toISOString();
+      const { error } = await sb
+        .from("channex_raw_records")
+        .upsert({ entity_type: SYNC_ENTITY, channex_id: propertyId, property_id: propertyId, payload: state, source: "sync", last_synced_at: now } as never, { onConflict: "entity_type,channex_id" });
+      if (!error) return { saved: true };
+      reason = error.message;
+    } catch (e) {
+      reason = e instanceof Error ? e.message : String(e);
+    }
   }
+  console.error("[latest-wins] impressão da leitura NÃO gravada; a próxima leitura compara com a anterior", { propertyId, reason });
+  return { saved: false };
 }
 
 export type DossierMerge = {
@@ -74,8 +107,15 @@ export type DossierMerge = {
   /** O Manual da casa do anúncio entra no Dossiê nesta leitura. */
   writeManual: boolean;
   held: string[];
-  /** Grava a impressão desta leitura; chamar DEPOIS de gravar o imóvel. */
-  commit: () => Promise<void>;
+  /** Dossiê como foi lido para esta decisão (o Manual da casa em `HOUSE_MANUAL_KEY`). */
+  current: Record<string, unknown>;
+  /** `updated_at` do imóvel nesta leitura: a gravação só vale se ele continuar igual. */
+  readAt: string | null;
+  /**
+   * Grava a impressão desta leitura; chamar DEPOIS de gravar o imóvel, com a linha devolvida pela própria gravação.
+   * `manualWritten: false` = o Manual da casa mudou no meio e não foi gravado: a decisão dele fica para a próxima leitura.
+   */
+  commit: (written?: { row?: Record<string, unknown> | null; manualWritten?: boolean }) => Promise<{ saved: boolean }>;
   /**
    * Envia ao Airbnb o que a conexão aceita e ficou com o Dossiê. Diferença em que não se sabe qual lado é o mais
    * recente (`amb`) não é enviada: poderia desfazer uma alteração feita no Airbnb. Nunca lança.
@@ -95,6 +135,10 @@ export async function openDossierMerge(args: {
   source: ListingSource;
   sovereign?: readonly string[];
   accept?: readonly string[];
+  /** Imóvel recém-criado a partir deste anúncio: o que há nele são os valores iniciais do sistema, não uma edição. */
+  newProperty?: boolean;
+  /** Nova tentativa (o imóvel foi editado no meio): o Dossiê visto na primeira. */
+  firstSeen?: Record<string, unknown>;
 }): Promise<DossierMerge> {
   const sb = await admin();
   const view: Record<string, unknown> = { ...args.hostView, ...args.patch };
@@ -104,7 +148,9 @@ export async function openDossierMerge(args: {
 
   const columns = Object.keys(view).filter((c) => c !== HOUSE_MANUAL_KEY);
   let current: Record<string, unknown> = {};
-  let editedAfterSync = false;
+  let readAt: string | null = null;
+  // Só com os dois horários válidos e a edição claramente anterior à sincronização há prova de que o Dossiê não mudou.
+  let provenUntouched = false;
   if (columns.length) {
     const { data, error } = await sb
       .from("properties")
@@ -113,13 +159,28 @@ export async function openDossierMerge(args: {
       .maybeSingle();
     if (error) throw new Error("Não foi possível ler o imóvel para comparar com o anúncio.");
     current = { ...((data as Record<string, unknown> | null) ?? {}) };
-    const edited = Date.parse(String(current["updated_at"] ?? ""));
+    readAt = current["updated_at"] ? String(current["updated_at"]) : null;
+    const edited = Date.parse(readAt ?? "");
     const synced = Date.parse(String(current["airbnb_listing_last_synced_at"] ?? ""));
-    editedAfterSync = Number.isFinite(edited) && Number.isFinite(synced) && edited - synced > EDITED_AFTER_SYNC_MS;
+    provenUntouched = Number.isFinite(edited) && Number.isFinite(synced) && synced - edited > CLOCK_SLACK_MS;
   }
   if (args.manual) current[HOUSE_MANUAL_KEY] = args.manual.dossier;
 
-  const { state, unreadable } = await loadSyncState(args.propertyId);
+  // Campo editado durante a gravação deixa de seguir o anúncio por envio nosso ou por escolha anterior à edição.
+  const untouched = (c: string) => !args.firstSeen || canon(args.firstSeen[c]) === canon(current[c]);
+  const sovereign = args.sovereign?.filter(untouched);
+  const accept = args.accept?.filter(untouched);
+  const { fingerprint, keyId } = await fingerprints(args.propertyId);
+  const loaded = await loadSyncState(args.propertyId);
+  const { unreadable } = loaded;
+  let { state } = loaded;
+  const listingId = /^\d{5,}$/.test(args.listingId) ? args.listingId : (state?.listingId ?? null);
+  // Outro anúncio ligado ao imóvel: as impressões são do anterior e os horários também. Recomeça do lado seguro.
+  const relinked = Boolean(state?.listingId && listingId !== state.listingId);
+  if (relinked) state = null;
+  // Chave trocada: as impressões secretas não são mais comparáveis.
+  const rekeyed = Boolean(state && state.k !== keyId);
+  if (state && rekeyed) state = { ...state, cols: Object.fromEntries(Object.entries(state.cols).filter(([c]) => !isKeyedColumn(c))) };
   const now = new Date().toISOString();
   const result: MergeResult = resolveLatestWins({
     view,
@@ -127,28 +188,30 @@ export async function openDossierMerge(args: {
     current,
     state,
     now,
+    fingerprint,
     source: args.source,
-    ...(args.sovereign?.length ? { sovereign: args.sovereign } : {}),
-    ...(args.accept?.length ? { accept: args.accept } : {}),
-    bootstrapHold: editedAfterSync,
+    ...(sovereign?.length ? { sovereign } : {}),
+    ...(accept?.length ? { accept } : {}),
+    bootstrapHold: !(args.newProperty && !args.firstSeen) && (loaded.outdated || relinked || rekeyed || !provenUntouched),
     stateUnreadable: unreadable,
   });
   const writeManual = HOUSE_MANUAL_KEY in result.patch;
   const patch = { ...result.patch };
   delete patch[HOUSE_MANUAL_KEY];
 
-  const commit = async () => {
-    if (unreadable) return;
+  const commit: DossierMerge["commit"] = async (written = {}) => {
+    if (unreadable) return { saved: false };
     const cols = { ...result.cols };
-    // O banco pode guardar o valor em outro formato (hora com segundos, número arredondado): a impressão do Dossiê é
-    // a do que ficou gravado, para a próxima leitura não confundir formato com edição.
-    const written = result.applied.filter((c) => c !== HOUSE_MANUAL_KEY && c in patch);
-    if (written.length) {
-      const { data, error } = await sb.from("properties").select(written.join(", ")).eq("id", args.propertyId).maybeSingle();
-      const row = (data as Record<string, unknown> | null) ?? null;
-      if (!error && row) for (const c of written) if (c in row && cols[c]) cols[c] = { ...cols[c], d: fingerprint(row[c]) };
+    // O banco pode guardar o valor em outro formato (hora com segundos, número arredondado): a impressão do Dossiê é a
+    // do que ESTA gravação deixou (nunca uma releitura, que poderia trazer uma edição feita logo depois).
+    const row = written.row ?? null;
+    if (row) for (const c of result.applied) if (c in row && c in patch && cols[c]) cols[c] = { ...cols[c], d: fingerprint(c, row[c]) };
+    if (written.manualWritten === false) {
+      const before = state?.cols[HOUSE_MANUAL_KEY];
+      if (before) cols[HOUSE_MANUAL_KEY] = before;
+      else delete cols[HOUSE_MANUAL_KEY];
     }
-    await saveSyncState(args.propertyId, { v: 1, listingId: /^\d{5,}$/.test(args.listingId) ? args.listingId : (state?.listingId ?? null), cols, at: now });
+    return saveSyncState(args.propertyId, { v: STATE_VERSION, listingId, k: keyId, cols, at: now });
   };
 
   const pushWritable = async () => {
@@ -177,7 +240,7 @@ export async function openDossierMerge(args: {
     }
   };
 
-  return { patch, writeManual, held: result.held, commit, pushWritable };
+  return { patch, writeManual, held: result.held, current, readAt, commit, pushWritable };
 }
 
 /**

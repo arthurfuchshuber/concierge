@@ -16,7 +16,7 @@ import { useRestorableState } from "@/lib/window-restore";
  * AVISO "DOSSIÊ DIFERENTE DO AIRBNB" (titular, 28/12/2026: vale sempre a informação mais recente).
  *
  * Aparece no topo do Dashboard (todos os imóveis da conta) e no topo do Dossiê (`propertyId`: só aquele imóvel)
- * enquanto houver campo em que o Dossiê ficou com um valor mais recente que o do anúncio e a conexão não envia ao
+ * enquanto houver campo em que o Dossiê ficou com um valor diferente do anúncio e a conexão não envia ao
  * Airbnb (Wi-Fi, instruções, endereço, fotos…). A janela mostra os dois valores e três saídas: abrir a tela certa
  * do Airbnb, avisar que já ajustou lá (relê o anúncio) ou ficar com o valor do Airbnb.
  * Sem piscada: nada aparece até a consulta responder; falha de consulta = não desenha. Senha nunca é mostrada.
@@ -65,7 +65,7 @@ export function ListingDivergenceBanner({ propertyId }: { propertyId?: string })
           <DialogHeader>
             <DialogTitle className="pr-11 font-display text-[18px] font-extrabold leading-[1.2]">Diferenças com o Airbnb</DialogTitle>
             <DialogDescription className="text-[13px] leading-[1.5] text-muted-foreground [text-wrap:pretty]">
-              O Dossiê ficou com a informação mais recente. O Airbnb ainda não deixa enviar estes dados pela conexão: ajuste lá ou fique com o valor do anúncio.
+              Estas informações estão diferentes nos dois lugares, e o Dossiê foi mantido. Se ele estiver certo, ajuste no Airbnb. Se o certo for o anúncio, use o valor do Airbnb.
             </DialogDescription>
           </DialogHeader>
           <div className="grid min-w-0 gap-5">

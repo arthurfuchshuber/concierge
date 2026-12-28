@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canon, fingerprint, heldColumns, resolveLatestWins, type SyncState } from "@/lib/listing-latest-wins";
+import { canon, heldColumns, resolveLatestWins, type SyncState } from "@/lib/listing-latest-wins";
 import { airbnbEditorUrl, divergenceBannerMessage, divergenceLabel } from "@/lib/listing-divergence";
 
 /**
@@ -7,6 +7,8 @@ import { airbnbEditorUrl, divergenceBannerMessage, divergenceLabel } from "@/lib
  * Caso real: em 26/12/2026 a rede Wi-Fi desfeito pelo anúncio foi corrigida no Dossiê ("RedeNova") e a leitura
  * seguinte do anúncio devolveu o valor antigo ("RedeAntiga").
  */
+/** Impressão de teste (a real, criptográfica, é do servidor): distingue valores sem os conter. */
+const fingerprint = (_column: string, v: unknown) => `${canon(v).length}.${[...canon(v)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)}`;
 const NOW = "2026-12-28T15:00:00.000Z";
 const LATER = "2026-12-28T21:00:00.000Z";
 
@@ -22,10 +24,11 @@ function read(args: { listing: Record<string, unknown>; dossier: Record<string, 
     ...(args.source ? { source: args.source } : {}),
     ...(args.sovereign ? { sovereign: args.sovereign } : {}),
     ...(args.accept ? { accept: args.accept } : {}),
-    ...(args.bootstrapHold ? { bootstrapHold: true } : {}),
+    fingerprint,
+    bootstrapHold: args.bootstrapHold ?? false,
     ...(args.stateUnreadable ? { stateUnreadable: true } : {}),
   });
-  const state: SyncState = { v: 1, listingId: "123456", cols: r.cols, at: args.now ?? NOW };
+  const state: SyncState = { v: 2, listingId: "123456", cols: r.cols, at: args.now ?? NOW };
   return { ...r, state };
 }
 
@@ -93,7 +96,7 @@ describe("vale a informação mais recente", () => {
   it("mesma informação em formatos diferentes não é diferença nem edição", () => {
     expect(canon("15:00:00")).toBe(canon("15:00"));
     expect(canon(" Rua A \r\n")).toBe(canon("Rua A"));
-    expect(fingerprint({ b: 1, a: [2, { d: 1, c: 2 }] })).toBe(fingerprint({ a: [2, { c: 2, d: 1 }], b: 1 }));
+    expect(canon({ b: 1, a: [2, { d: 1, c: 2 }] })).toBe(canon({ a: [2, { c: 2, d: 1 }], b: 1 }));
     const r = read({ listing: { checkin_time: "15:00" }, dossier: { checkin_time: "15:00:00" }, state: null });
     expect(r.patch).toEqual({});
     expect(r.held).toEqual([]);
@@ -180,6 +183,19 @@ describe("vale a informação mais recente", () => {
     expect(r.patch).toEqual({ checkin_time: "16:00" });
   });
 
+  it("a leitura completa vê o campo pela primeira vez, já diferente do Dossiê: fica para conferir", () => {
+    const seed = read({ listing: { name: "Studio A" }, dossier: { name: "Studio A" }, state: null, source: "channel" });
+    const r = read({ listing: { name: "Studio B" }, dossier: { name: "Studio A" }, state: seed.state });
+    expect(r.patch).toEqual({});
+    expect(heldColumns(r.state)[0]).toMatchObject({ column: "name", amb: true });
+  });
+
+  it("nota e link do anúncio são do próprio Airbnb: sem leitura anterior, entram", () => {
+    const listing = { airbnb_rating: 4.9, airbnb_listing_url: "https://www.airbnb.com.br/rooms/2" };
+    const r = read({ listing, dossier: { airbnb_rating: 4.8, airbnb_listing_url: "https://www.airbnb.com.br/rooms/1" }, state: null, bootstrapHold: true });
+    expect(r.patch).toEqual(listing);
+  });
+
   it("texto que pode trazer código de acesso não é guardado na diferença", () => {
     const seed = read({ listing: { checkin_instructions: "Cofre 7788" }, dossier: { checkin_instructions: "Cofre 7788" }, state: null });
     const r = read({ listing: { checkin_instructions: "Cofre 7788" }, dossier: { checkin_instructions: "Cofre 9876" }, state: seed.state });
@@ -203,6 +219,7 @@ describe("atalho para o Airbnb e aviso", () => {
 
   it("texto do aviso concorda em número", () => {
     expect(divergenceBannerMessage(1, 1)).toContain("1 informação diferente do Airbnb em 1 imóvel");
+    expect(divergenceBannerMessage(1, 1)).not.toMatch(/mais recente/);
     expect(divergenceBannerMessage(3, 7)).toContain("7 informações diferentes do Airbnb em 3 imóveis");
   });
 });

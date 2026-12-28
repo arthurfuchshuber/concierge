@@ -11,6 +11,10 @@
  * Dossiê vazio nunca segura nada: o valor do anúncio entra. O Airbnb não informa a hora de cada alteração; a ordem
  * é deduzida do que mudou entre duas leituras (4x/dia e a cada leitura por evento).
  *
+ * SEM PROVA, FICA O DOSSIÊ: campo diferente sem leitura anterior com que comparar (primeira leitura, troca do anúncio
+ * ligado ao imóvel, impressão ilegível ou de outra versão/chave) fica com o Dossiê, "para conferir". Só entra o valor
+ * do anúncio quando o imóvel comprovadamente não foi editado depois da última sincronização (`bootstrapHold: false`).
+ *
  * DUAS FONTES, DUAS IMPRESSÕES: a cópia do canal (`source: "channel"`, leitura sem os dados do anfitrião) monta alguns
  * campos de outro jeito ou com atraso em relação à leitura completa (regras da casa, horários, capacidade). Cada fonte
  * só é comparada com ela mesma (`l` e `lc`): a troca de fonte nunca é lida como "o anúncio mudou".
@@ -40,7 +44,20 @@ export type ColState = {
 
 export type ListingSource = "full" | "channel";
 
-export type SyncState = { v: 1; listingId: string | null; cols: Record<string, ColState>; at: string };
+/** Versão do formato das impressões; linha de outra versão é descartada e refeita ("para conferir"). */
+export const STATE_VERSION = 2;
+
+export type SyncState = {
+  v: typeof STATE_VERSION;
+  listingId: string | null;
+  /** Identifica (sem revelar) a chave das impressões secretas: chave trocada ⇒ elas não são comparáveis. */
+  k?: string;
+  cols: Record<string, ColState>;
+  at: string;
+};
+
+/** Impressão de um valor: só serve para saber se mudou. A do servidor é criptográfica (`listing-latest-wins.server.ts`). */
+export type Fingerprinter = (column: string, value: unknown) => string;
 
 /** Mudam a cada leitura e não são informação do imóvel. */
 export const SKIP_COLUMNS: ReadonlySet<string> = new Set(["airbnb_listing_last_synced_at"]);
@@ -50,6 +67,10 @@ export const HOUSE_MANUAL_KEY = "@manual_da_casa";
 export const SECRET_COLUMNS: ReadonlySet<string> = new Set(["wifi_password"]);
 /** Texto que pode trazer código ou trajeto de acesso: a diferença aparece, o conteúdo não é guardado nem mostrado. */
 export const PRIVATE_TEXT_COLUMNS: ReadonlySet<string> = new Set(["checkin_instructions", "checkout_instructions", "address_note", HOUSE_MANUAL_KEY]);
+/** Impressão com chave do servidor: sem a chave, ninguém testa candidatas a partir do que está guardado. */
+export const isKeyedColumn = (col: string): boolean => SECRET_COLUMNS.has(col) || PRIVATE_TEXT_COLUMNS.has(col);
+/** Dados do próprio Airbnb sobre o anúncio ligado: sem leitura anterior, não há versão do Dossiê a preservar. */
+const PLATFORM_COLUMNS: ReadonlySet<string> = new Set(["airbnb_rating", "airbnb_listing_url"]);
 /** Campos que só fazem sentido juntos: se um fica com o Dossiê, o par inteiro fica. */
 const GROUPS: readonly (readonly string[])[] = [
   ["lat", "lng"],
@@ -83,17 +104,6 @@ export function canon(v: unknown): string {
 
 export const isEmptyValue = (v: unknown): boolean => canon(v) === "";
 
-/** Impressão curta de um valor (FNV-1a + tamanho): serve só para saber se mudou. */
-export function fingerprint(v: unknown): string {
-  const s = canon(v);
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return `${s.length.toString(36)}.${(h >>> 0).toString(36)}`;
-}
-
 function preview(col: string, v: unknown): string | undefined {
   if (SECRET_COLUMNS.has(col) || PRIVATE_TEXT_COLUMNS.has(col)) return undefined;
   if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return canon(v).slice(0, 240);
@@ -110,6 +120,7 @@ export type MergeInput = {
   current: Record<string, unknown>;
   state: SyncState | null;
   now: string;
+  fingerprint: Fingerprinter;
   /** De onde veio `view`: leitura completa (padrão) ou só a cópia do canal. */
   source?: ListingSource;
   /**
@@ -120,10 +131,11 @@ export type MergeInput = {
   /** Campos em que a pessoa escolheu "usar o do Airbnb". */
   accept?: readonly string[];
   /**
-   * Campo ainda sem impressão guardada (primeira leitura com a regra) e o imóvel foi editado depois da última
-   * sincronização. Não há prova de qual lado mudou: o Dossiê fica, marcado para conferir (`amb`), e nada é enviado.
+   * O que fazer com campo diferente e ainda sem leitura anterior. `true`: não há prova de qual lado é o mais recente, o
+   * Dossiê fica, marcado para conferir (`amb`), e nada é enviado. `false`: imóvel comprovadamente sem edição depois da
+   * última sincronização (ou recém-criado a partir do anúncio), então o anúncio entra.
    */
-  bootstrapHold?: boolean;
+  bootstrapHold: boolean;
   /** A impressão guardada não pôde ser lida: na dúvida, o Dossiê não é sobrescrito. */
   stateUnreadable?: boolean;
 };
@@ -141,6 +153,7 @@ export type MergeResult = {
 type Verdict = "agree" | "apply" | "hold" | "hold_amb" | "keep";
 
 export function resolveLatestWins(input: MergeInput): MergeResult {
+  const { fingerprint } = input;
   const cols: Record<string, ColState> = { ...(input.state?.cols ?? {}) };
   const patch: Record<string, unknown> = { ...input.patch };
   const accept = new Set(input.accept ?? []);
@@ -153,7 +166,7 @@ export function resolveLatestWins(input: MergeInput): MergeResult {
     return {
       ...(before?.l !== undefined ? { l: before.l } : {}),
       ...(before?.lc !== undefined ? { lc: before.lc } : {}),
-      [key]: fingerprint(L),
+      [key]: fingerprint(col, L),
     };
   };
 
@@ -178,18 +191,20 @@ export function resolveLatestWins(input: MergeInput): MergeResult {
       continue;
     }
     if (!st) {
-      verdicts.set(col, sovereign.has(col) || !input.bootstrapHold ? "apply" : "hold_amb");
+      verdicts.set(col, sovereign.has(col) || PLATFORM_COLUMNS.has(col) || !input.bootstrapHold ? "apply" : "hold_amb");
       continue;
     }
     // Primeira vez que ESTA fonte vê o campo: não há com o que comparar, então não conta como mudança do anúncio.
-    const listingChanged = st[key] !== undefined && fingerprint(L) !== st[key];
-    const dossierChanged = fingerprint(D) !== st.d;
+    const listingChanged = st[key] !== undefined && fingerprint(col, L) !== st[key];
+    const dossierChanged = fingerprint(col, D) !== st.d;
     if (st.held) {
       if (listingChanged && !dossierChanged && !sovereign.has(col)) verdicts.set(col, "apply");
       else verdicts.set(col, listingChanged && dossierChanged ? "hold_amb" : "hold");
       continue;
     }
     if (sovereign.has(col)) verdicts.set(col, "apply");
+    // A leitura completa vê o campo pela primeira vez e difere do Dossiê: a cópia do canal não prova qual é o mais recente.
+    else if (key === "l" && st.l === undefined) verdicts.set(col, "hold_amb");
     else if (!listingChanged && !dossierChanged) verdicts.set(col, "keep"); // mesma informação em formatos diferentes
     else if (listingChanged && !dossierChanged) verdicts.set(col, "apply");
     else verdicts.set(col, listingChanged ? "hold_amb" : "hold");
@@ -207,10 +222,10 @@ export function resolveLatestWins(input: MergeInput): MergeResult {
     const L = input.view[col];
     const D = input.current[col];
     if (verdict === "agree") {
-      cols[col] = { ...seen(col, L), d: fingerprint(D) };
+      cols[col] = { ...seen(col, L), d: fingerprint(col, D) };
     } else if (verdict === "apply") {
       patch[col] = L;
-      cols[col] = { ...seen(col, L), d: fingerprint(L) };
+      cols[col] = { ...seen(col, L), d: fingerprint(col, L) };
       applied.push(col);
     } else if (verdict === "keep") {
       delete patch[col];
@@ -219,11 +234,11 @@ export function resolveLatestWins(input: MergeInput): MergeResult {
     } else {
       delete patch[col];
       const before = cols[col];
-      const sameDossier = before?.held && fingerprint(D) === before.d;
+      const sameDossier = before?.held && fingerprint(col, D) === before.d;
       const lv = preview(col, L);
       cols[col] = {
         ...seen(col, L),
-        d: fingerprint(D),
+        d: fingerprint(col, D),
         held: {
           since: before?.held?.since ?? input.now,
           ...(verdict === "hold_amb" || (sameDossier && before?.held?.amb) ? { amb: true as const } : {}),
