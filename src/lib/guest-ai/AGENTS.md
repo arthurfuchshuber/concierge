@@ -999,6 +999,8 @@ Testes: `__tests__/mensagem-inteira-da-ia.test.ts`.
 - `ctx:liberacao_credenciais` traz os NOMES das credenciais liberadas, nunca valores. Mais de uma de acesso e a frase sem nomear ⇒ `text_credential_unnamed` (condução: uma releitura). Persistiu, falhou ou voltou sem a entrega ⇒ a primeira resposta sai, cada valor com o seu nome.
 - Roteiro: "Condução por etapas", "Forma da mensagem" e "Complemento" são princípios, sem frase pronta; o Assistente do Painel tem os mesmos em `assistant/persona.ts`.
 
+- M7.5.105, 28/12/2026 (`system.2026-12-28.2`): a condução por etapas vale também ao resolver um problema. Caso real: o cadastro informava o aparelho, e a IA o tratou como hipótese, deu dois caminhos juntos e só no fim perguntou o que aparecia. Princípio: quando o caminho depende do que só a pessoa vê, a pergunta vem antes da instrução; havendo um passo simples e seguro comum a todos os caminhos, ele vem primeiro.
+
 ## Turno que o servidor encerrou no meio (M7.5.68, 26/12/2026)
 Testes: `src/lib/__tests__/m7568-turno-morto.test.ts`, `__tests__/m7568-marca-de-etapa.test.ts`; mutantes em `tools/m7568-mutantes.mjs`.
 - Caso real: a plataforma cortou o processo por limite de recursos (HTTP 503, erro 1102). Nenhum `catch` roda, a linha vira `generation_timeout` pela rotina do banco e a mensagem ficava sem dono. Medido: 4 de 477 turnos em 14 dias, nenhum respondido depois.
