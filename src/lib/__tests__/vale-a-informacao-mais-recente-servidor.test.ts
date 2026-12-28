@@ -266,6 +266,19 @@ describe("leitura do anúncio com a regra da informação mais recente", () => {
       expect(db.property["airbnb_rooms_beds"]).toEqual(FULL);
       expect(openColumns()).toEqual([]);
     });
+    it("impressão gravada antes da marca de formato não apaga a edição da equipe", async () => {
+      await read(h(), { pub });
+      const saved = state()!;
+      const rooms = saved.cols["airbnb_rooms_beds"]!;
+      expect([rooms.l, rooms.d].every((x) => x!.startsWith("o.s."))).toBe(true);
+      const mine = [{ room: "Suíte", beds: "1 cama king" }];
+      edit({ airbnb_rooms_beds: mine });
+      db.raw.set(P, { ...saved, cols: { ...saved.cols, airbnb_rooms_beds: { l: "s.antiga", d: "s.antiga" } } });
+      await read(h(), { pub });
+      await read(h(), { pub });
+      expect(db.property["airbnb_rooms_beds"]).toEqual(mine);
+      expect(openColumns()).toEqual(["airbnb_rooms_beds"]);
+    });
     it("cômodos editados pela equipe continuam mantidos", async () => {
       await read(h(), { pub });
       const mine = [{ room: "Suíte", beds: "1 cama king" }];

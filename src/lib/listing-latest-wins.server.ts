@@ -11,7 +11,7 @@
  * imóvel e ao campo. Nunca saem do servidor: não vão para a tela, a API nem a IA. Trocar a chave só leva os campos
  * secretos que estiverem diferentes para "conferir".
  */
-import { HOUSE_MANUAL_KEY, STATE_VERSION, canonOf, isKeyedColumn, resolveLatestWins, type Fingerprinter, type ListingSource, type MergeResult, type SyncState } from "@/lib/listing-latest-wins";
+import { HOUSE_MANUAL_KEY, STATE_VERSION, canonOf, isKeyedColumn, markFormat, resolveLatestWins, type Fingerprinter, type ListingSource, type MergeResult, type SyncState } from "@/lib/listing-latest-wins";
 import { WRITABLE_COLUMNS } from "@/lib/listing-divergence";
 
 export const SYNC_ENTITY = "dossier_listing_sync";
@@ -34,10 +34,11 @@ async function fingerprints(propertyId: string): Promise<{ fingerprint: Fingerpr
   const { createHash, createHmac } = await import("node:crypto");
   const key = createHmac("sha256", secret).update("dossier-listing-sync:v2").digest();
   const keyId = createHmac("sha256", key).update("key-id").digest("base64url").slice(0, 12);
-  const fingerprint: Fingerprinter = (column, value) =>
+  const fingerprint = markFormat((column, value) =>
     isKeyedColumn(column)
       ? `h.${createHmac("sha256", key).update(JSON.stringify([propertyId, column, canonOf(column, value)])).digest("base64url")}`
-      : `s.${createHash("sha256").update(canonOf(column, value)).digest("base64url")}`;
+      : `s.${createHash("sha256").update(canonOf(column, value)).digest("base64url")}`,
+  );
   return { fingerprint, keyId };
 }
 

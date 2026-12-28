@@ -668,9 +668,8 @@ export async function applyListingToProperty(args: {
     const cur = (curRow ?? {}) as HostCurrent;
     if (args.host) {
       const fromHost = hostPropertyPatch(args.host, cur);
-      // Campo que a API do anfitrião informa e já está igual no Dossiê: a versão da página pública (cômodos contados de
-      // outro jeito, por exemplo) não toma o lugar dela.
-      for (const c of Object.keys(hostPropertyPatch(args.host, {}))) if (!(c in fromHost)) delete patch[c];
+      // Cômodos já iguais aos da API do anfitrião: a versão da página pública, contada de outro jeito, não toma o lugar.
+      if (args.host.rooms.length && !("airbnb_rooms_beds" in fromHost)) delete patch["airbnb_rooms_beds"];
       Object.assign(patch, fromHost);
       // Descrição COMPLETA (todas as seções) e regras escritas pelo anfitrião somadas às estruturadas.
       const full = fullDescriptionText(args.host);
