@@ -9,7 +9,7 @@
  */
 import type { ApiCaller, ApiDb } from "./auth.server";
 import { ApiInputError, ApiNotFoundError, ApiRuleError, requireScope } from "./handler.server";
-import { actionByName, type ApiActionDef, type ProofKind, type StringProof } from "./actions";
+import { actionByName, COMPANY_MANAGEMENT_ACTIONS, type ApiActionDef, type ProofKind, type StringProof } from "./actions";
 import { audit, guarded } from "./write.server";
 
 type Row = Record<string, unknown>;
@@ -303,6 +303,12 @@ export async function runAction(input: { db: ApiDb; caller: ApiCaller; propertyI
   requireScope(caller, def.scope);
   for (const s of def.also ?? []) requireScope(caller, s);
   if (def.wide && caller.propertyIds !== null) throw new ApiRuleError(ACCOUNT_WIDE);
+
+  // Da empresa: chave criada por alguém da equipe só altera integração da conta se a pessoa for sócia.
+  if (caller.memberUserId && COMPANY_MANAGEMENT_ACTIONS.has(name)) {
+    const { isAccountPartner, COMPANY_MANAGER_ONLY_MESSAGE } = await import("@/lib/account-management.server");
+    if (!(await isAccountPartner(caller.memberUserId, caller.ownerId))) throw new ApiRuleError(COMPANY_MANAGER_ONLY_MESSAGE);
+  }
 
   // A conta é sempre a do titular da chave: nunca a de alguém de quem ele seja só membro.
   const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");

@@ -165,10 +165,10 @@ const PERSONAL = new Set<string>(["api_leitura", "gcal"]);
 
 /**
  * Da empresa em que o sócio (co-titular) já altera de verdade: a rotina do servidor resolve a CONTA e aceita o sócio
- * (`resolveManagedAccountOwnerId`). ClickSign, Asaas e Notas Fiscais ainda gravam na conta de quem age, então ali
- * só o titular altera até essas rotinas passarem a resolver a conta.
+ * (`resolveManagedAccountOwnerId`; Notas Fiscais pelo guarda fiscal, `authorizeFiscal`). Asaas e BTG ainda gravam na
+ * conta de quem age, então ali só o titular altera (o servidor recusa os demais) até resolverem a conta.
  */
-const PARTNER_CAN_MANAGE = new Set<string>(["bancos", "airbnb_ai"]);
+const PARTNER_CAN_MANAGE = new Set<string>(["bancos", "airbnb_ai", "clicksign", "fiscal"]);
 
 /**
  * Integrações da empresa cuja janela a equipe pode abrir só para consulta. Entra aqui apenas a janela que, em
@@ -213,14 +213,14 @@ export function useIntegrationStatusQueries() {
     staleTime: QUERY_STALE_MS,
     gcTime: QUERY_GC_MS,
   });
-  // Notas fiscais: só o titular. Contas sem o módulo respondem com erro, tratado como "não conectado" (nunca estoura).
+  // Notas fiscais: titular ou sócio (28/12/2026). Contas sem o módulo respondem com erro, tratado como "não conectado" (nunca estoura).
   // A conta ativa pode ser a PRÓPRIA (o seletor grava o próprio id em "sg-impersonate"): isso continua sendo o titular.
-  const { isOwner } = useMyPermissions();
+  const { isOwner, isPartner } = useMyPermissions();
   const fiscalFn = useServerFn(fiscalStatus);
   const fiscal = useQuery({
     queryKey: FISCAL_STATUS_KEY,
     queryFn: () => fiscalFn({ data: {} }),
-    enabled: isOwner,
+    enabled: isOwner || isPartner,
     retry: false,
     staleTime: QUERY_STALE_MS,
     gcTime: QUERY_GC_MS,
@@ -265,8 +265,8 @@ export function IntegracoesPage() {
   const fiscalActive = !!fiscal.data?.companies.some((c) => c.status !== "Pendente") || !!acct?.fiscal;
   const airbnbActive = (channex.data?.imported ?? 0) > 0 || !!acct?.airbnb_ai;
   const [fiscalView, setFiscalView] = useRestorableState<FiscalView>("IntegracoesPage:IntegracoesPage:fiscalView", "main", { perInstance: true });
-  // Titular da própria conta (inclui o admin que está na sua conta). Os demais VEEM o card, em modo informativo.
-  const fiscalTitular = isOwner && (!accountOwnerId || accountOwnerId === myUserId);
+  // Titular da própria conta (inclui o admin que está na sua conta) ou sócio na conta dele. Os demais VEEM o card.
+  const fiscalTitular = (isOwner || isPartner) && (!accountOwnerId || accountOwnerId === myUserId);
   // API do ConciergeIA (28/12/2026): qualquer pessoa da equipe gera chaves, limitadas ao que ela mesma pode na conta.
   const [apiView, setApiView] = useRestorableState<ApiKeysView>("IntegracoesPage:IntegracoesPage:apiView", "list", { perInstance: true });
   const apiKeysFn = useServerFn(listApiKeys);
@@ -456,7 +456,7 @@ export function IntegracoesPage() {
             // Pessoal: quem abre cuida da própria agenda. Vincular eventos a cadastros segue com o titular.
             <GoogleCalendarPanel accountOwnerId={accountOwnerId} linkable={isOwner} inWindow />
           ) : panelCfg?.key === "clicksign" ? (
-            <ClicksignPanel accountOwnerId={accountOwnerId} readOnly={!!accountOwnerId || !canManage} inWindow />
+            <ClicksignPanel accountOwnerId={accountOwnerId} readOnly={!!accountOwnerId || !manages("clicksign")} inWindow />
           ) : panelCfg?.key === "bancos" ? (
             <BancosPanel inWindow readOnly={!manages("bancos")} ownerId={accountOwnerId} />
           ) : panelCfg?.key === "airbnb_ai" ? (

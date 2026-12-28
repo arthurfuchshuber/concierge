@@ -18,7 +18,7 @@ vi.mock("@/lib/stakeholders.functions", () => ({ listStakeholders: vi.fn(async (
 vi.mock("@/lib/btg.functions", () => ({ getMyBtgConfig: async () => ({ available: { sandbox: true, production: true }, connected: false, needsReconnect: false, environment: "production", cnpj: null, accounts: [], webhookActive: false, lastSyncAt: null }), startBtgConnection: vi.fn(), activateBtgWebhook: vi.fn(), syncBtgBankData: vi.fn(), disconnectBtg: vi.fn(), listBtgMovements: vi.fn(), listBtgReservations: vi.fn(), createBtgCharge: vi.fn(), extendBtgChargeDueDate: vi.fn(), cancelBtgCharge: vi.fn(), refundBtgPix: vi.fn(), createBtgTransfer: vi.fn(), lookupBtgBill: vi.fn(), checkBtgMovement: vi.fn() }));
 vi.mock("@/lib/properties.functions", () => ({ listMyPropertiesBrief: vi.fn(async () => []) }));
 vi.mock("@/lib/asaas.functions", () => ({ getMyAsaasConfig: async () => ({ connected: false, hasOwnKey: false, webhookActive: false, lastEventAt: null }), listAsaasMovements: vi.fn(), createAsaasCharge: vi.fn(), createAsaasTransfer: vi.fn(), cancelAsaasCharge: vi.fn(), checkAsaasMovement: vi.fn(), saveMyAsaasConfig: vi.fn() }));
-vi.mock("@/lib/fiscal/fiscal.functions", () => ({ fiscalStatus: h.fiscalStatus, fiscalCompanyPrefill: vi.fn(async () => ({ ok: false, code: "no_cnpj" })) }));
+vi.mock("@/lib/fiscal/fiscal.functions", () => ({ fiscalStatus: h.fiscalStatus, fiscalCompanyPrefill: vi.fn(async () => ({ ok: false, code: "no_cnpj" })), fiscalServicesList: vi.fn(async () => ({ items: [] })) }));
 vi.mock("@/lib/channex.functions", () => ({ getChannexStatus: async () => ({ imported: 1 }) }));
 vi.mock("@/lib/clicksign.functions", () => ({ getMyClicksignConfig: async () => ({ hasToken: true }) }));
 vi.mock("@/lib/google-calendar.functions", () => ({ getMyGoogleCalendarStatus: async () => ({ connected: h.gcalConnected }) }));
@@ -35,7 +35,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import { IntegracoesPage } from "../IntegracoesPage";
 
 const page = () => render(<QueryClientProvider client={new QueryClient()}><IntegracoesPage /></QueryClientProvider>);
-const INFO = "Apenas o titular da empresa pode ativar e gerenciar o módulo fiscal.";
+const INFO = "Apenas o titular ou um sócio da empresa pode ativar e gerenciar o módulo fiscal.";
 
 describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
   beforeEach(() => {
@@ -66,9 +66,19 @@ describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
     page();
     const card = (await screen.findByText("Notas Fiscais (NFS-e)")).closest("div.relative") as HTMLElement;
     expect(within(card).getByTestId("integration-status").textContent).toBe("Inativa");
-    expect(within(card).getByText("Só o titular altera")).toBeTruthy();
+    expect(within(card).getByText("Titular ou sócio altera")).toBeTruthy();
     expect(within(card).queryByRole("button")).toBeNull();
     expect(h.fiscalStatus).not.toHaveBeenCalled();
+  });
+  it("sócio: consulta a situação fiscal e abre Notas Fiscais para ativar e gerenciar (28/12/2026)", async () => {
+    h.isOwner = false;
+    h.isPartner = true;
+    page();
+    const card = (await screen.findByText("Notas Fiscais (NFS-e)")).closest("div.relative") as HTMLElement;
+    await waitFor(() => expect(h.fiscalStatus).toHaveBeenCalled());
+    fireEvent.click(within(card).getByRole("button", { name: /Gerenciar|Conectar/ }));
+    await waitFor(() => expect(screen.queryByText(INFO)).toBeNull());
+    expect(within(card).queryByTestId("owner-only-note")).toBeNull();
   });
   it("membro vê o que está ativo na conta (Bancos, Asaas, Notas Fiscais), sem consultar os dados do titular", async () => {
     h.isOwner = false;
@@ -105,7 +115,7 @@ describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
     expect(within(bancos).queryByRole("button")).toBeNull();
     expect(within(bancos).getByTestId("owner-only-note").textContent).toBe("Titular ou sócio altera");
   });
-  it("sócio altera Bancos e IA no Airbnb; ClickSign segue só com o titular", async () => {
+  it("sócio altera Bancos, IA no Airbnb e ClickSign; Asaas segue só com o titular", async () => {
     h.isOwner = false;
     h.isPartner = true;
     h.summary = { ...h.summary, airbnb_ai: true, bancos: true };
@@ -115,7 +125,10 @@ describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
       expect(within(card).getByRole("button", { name: /Gerenciar/ })).toBeTruthy();
     }
     const cs = (await screen.findByText("ClickSign")).closest("div.relative") as HTMLElement;
-    expect(within(cs).queryByRole("button", { name: /Gerenciar/ })).toBeNull();
+    expect(within(cs).getByRole("button", { name: /Gerenciar|Conectar/ })).toBeTruthy();
+    const asaas = (await screen.findByText("Asaas PJ")).closest("div.relative") as HTMLElement;
+    expect(within(asaas).queryByRole("button", { name: /Gerenciar|Conectar/ })).toBeNull();
+    expect(within(asaas).getByText("Só o titular altera")).toBeTruthy();
   });
   it("Google Agenda mostra só a conexão de quem está logado, nunca a do titular", async () => {
     h.isOwner = false;

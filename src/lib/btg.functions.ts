@@ -130,6 +130,11 @@ const adminDb = createServerOnlyFn(async () => (await import("@/integrations/sup
 const authorize = createServerOnlyFn(async (userId: string) => {
   const { enforce } = await import("@/lib/permissions/permission.enforce.server");
   await enforce(userId, "integracoes.write", {});
+  // Da EMPRESA (28/12/2026): esta integração grava na conta de quem age, então só o titular a conecta e opera.
+  // Quem é só da equipe cairia numa conexão "pessoal" que a empresa não enxerga; sócio entra quando a rotina resolver a conta.
+  const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
+  const { COMPANY_OWNER_ONLY_MESSAGE } = await import("@/lib/account-management.server");
+  if ((await resolveAuthorizedAccountOwnerId(await adminDb(), userId, null)) !== userId) throw new Error(COMPANY_OWNER_ONLY_MESSAGE);
 });
 const audit = createServerOnlyFn(async (userId: string, action: string, table: string, id: string, metadata: Row) => {
   const { writeAuditLog } = await import("@/lib/audit-log.server");

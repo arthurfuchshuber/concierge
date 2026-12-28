@@ -72,11 +72,26 @@ export const getMyClicksignConfig = createServerFn({ method: "GET" })
     };
   });
 
+/**
+ * ClickSign é da EMPRESA (regra do titular, 28/12/2026): conectar, trocar chave, sincronizar e desconectar valem para
+ * a CONTA, e só titular, sócio ou administrador fazem (`resolveManagedAccountOwnerId`). Para o sócio as linhas são do
+ * titular (a proteção de linha do banco as esconde), então a rotina usa o cliente de serviço e filtra pela conta.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const companyAccount = createServerOnlyFn(async (context: { supabase: any; userId: string }) => {
+  const { resolveManagedAccountOwnerId } = await import("@/lib/account-management.server");
+  const accountId = await resolveManagedAccountOwnerId(context.supabase, context.userId, null);
+  const supabase = accountId === context.userId ? context.supabase : (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  return { accountId, supabase };
+});
+
 export const rotateMyClicksignWebhookSecret = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw) => z.object({ secret: z.string().trim().min(8).max(200) }).parse(raw ?? {}))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
+    const { enforce } = await import("@/lib/permissions/permission.enforce.server");
+    await enforce(context.userId, "integracoes.write", {});
+    const { accountId: userId, supabase } = await companyAccount(context);
     const secret = data.secret;
     const { error } = await supabase
       .from("host_integration_credentials")
@@ -91,9 +106,10 @@ export const saveMyClicksignConfig = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw) => SAVE_INPUT.parse(raw))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
-    await enforce(userId, "integracoes.write", {});
+    await enforce(context.userId, "integracoes.write", {});
+    // `userId` daqui em diante é a CONTA (titular); quem agiu segue em `context.userId`.
+    const { accountId: userId, supabase } = await companyAccount(context);
     const { csFetch } = await import("@/lib/clicksign.server");
     const { encryptToken, decryptToken } = await import("@/lib/whatsapp.server");
 
@@ -170,9 +186,10 @@ export const disconnectMyClicksign = createServerFn({ method: "POST" })
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runDisconnectMyClicksign = createServerOnlyFn(async (data: ReturnType<typeof parseDisconnectMyClicksign>, context: ScreenContext) => {
-    const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
-    await enforce(userId, "integracoes.write", {});
+    await enforce(context.userId, "integracoes.write", {});
+    // `userId` daqui em diante é a CONTA (titular); quem agiu segue em `context.userId`.
+    const { accountId: userId, supabase } = await companyAccount(context);
 
     if (data.purge) {
       // Remove tudo que a integração criou: contratos importados e os cadastros
@@ -189,7 +206,7 @@ export const runDisconnectMyClicksign = createServerOnlyFn(async (data: ReturnTy
           .eq("account_owner_id", userId)
           .eq("created_via", "clicksign"),
       ]);
-      const ids = [...(owners ?? []).map((r) => r.id), ...(providers ?? []).map((r) => r.id)];
+      const ids = [...(owners ?? []).map((r: { id: string }) => r.id), ...(providers ?? []).map((r: { id: string }) => r.id)];
       if (ids.length) {
         await supabase
           .from("stakeholder_link_aliases")
@@ -249,9 +266,10 @@ export const syncMyClicksignDocuments = createServerFn({ method: "POST" })
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const runSyncClicksignDocuments = createServerOnlyFn(async (data: z.infer<typeof SYNC_INPUT>, context: { supabase: any; userId: string }) => {
-    const { supabase, userId } = context;
     const { enforce } = await import("@/lib/permissions/permission.enforce.server");
-    await enforce(userId, "integracoes.write", {});
+    await enforce(context.userId, "integracoes.write", {});
+    // `userId` daqui em diante é a CONTA (titular); quem agiu segue em `context.userId`.
+    const { accountId: userId, supabase } = await companyAccount(context);
     const { decryptToken } = await import("@/lib/whatsapp.server");
     const cs = await import("@/lib/clicksign.server");
 

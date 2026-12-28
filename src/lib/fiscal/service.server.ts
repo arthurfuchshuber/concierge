@@ -57,13 +57,33 @@ export function guardPorts(db: Db): FiscalGuardPorts {
       const { data } = await db.from("fiscal_tenant_enablement").select("enabled").eq("owner_id", ownerId).maybeSingle();
       return data?.enabled === true;
     },
+    async isPartner(userId, ownerId) {
+      const { isAccountPartner } = await import("@/lib/account-management.server");
+      return isAccountPartner(userId, ownerId);
+    },
   };
 }
 
-/** `owner_only`: a conta é SEMPRE a do próprio usuário autenticado. Outra conta pedida ⇒ 403 (sem exceção para admin SaaS). */
+/**
+ * Conta fiscal de quem chama (28/12/2026). Conta pedida: é ela (o guarda confere titular ou sócio). Sem conta pedida:
+ * a própria quando a pessoa tem imóveis seus; senão, a ÚNICA conta em que ela é sócia; em qualquer dúvida (duas
+ * sociedades, leitura com falha), a própria. Nunca devolve a conta de outra pessoa sem o guarda conferir depois.
+ */
+export async function resolveFiscalAccount(db: Db, userId: string, requestedOwnerId?: string | null): Promise<string> {
+  if (requestedOwnerId) return requestedOwnerId;
+  const [own, partner] = await Promise.all([
+    db.from("properties").select("id").eq("owner_id", userId).limit(1),
+    db.from("account_members").select("owner_id").eq("member_user_id", userId).eq("status", "active").eq("role", "owner"),
+  ]);
+  if (own.error || partner.error || (own.data ?? []).length > 0) return userId;
+  const accounts = [...new Set((partner.data ?? []).map((r) => String(r.owner_id)))].filter((id) => id !== userId);
+  return accounts.length === 1 ? accounts[0]! : userId;
+}
+
+/** Titular ou sócio da conta. Outra conta pedida por quem não é sócio dela ⇒ 403 (sem exceção para admin SaaS). */
 export async function authorizeFiscal(userId: string, requestedOwnerId: string | null | undefined, action: FiscalAction): Promise<{ db: Db; ownerId: string }> {
   const db = await adminDb();
-  const ownerId = requestedOwnerId || userId;
+  const ownerId = await resolveFiscalAccount(db, userId, requestedOwnerId);
   await requireFiscalAccess(guardPorts(db), { userId, ownerId, action });
   return { db, ownerId };
 }
@@ -334,7 +354,7 @@ export async function submitCompanyCertificate(
 }
 
 /**
- * Ativação de ponta a ponta pelo titular (White-Label): habilita o módulo para a própria conta, valida os dados, envia empresa +
+ * Ativação de ponta a ponta pelo titular ou por um sócio (White-Label; `accountId` = conta já resolvida, padrão a de quem chama): habilita o módulo para a conta, valida os dados, envia empresa +
  * certificado A1 à Focus (POST /v2/empresas, conexão mestre da plataforma) e SÓ DEPOIS registra a empresa como ativa.
  * O `.pfx` e a senha vivem apenas nesta requisição: não são gravados, logados nem devolvidos; erros passam por `scrubCertificate`.
  * Retorna somente metadados públicos. `dryRun` (opcional) simula na Focus sem criar a empresa e não grava nada local.
@@ -343,12 +363,13 @@ export async function setupCompanyWithCertificate(
   db: Db, userId: string,
   args: CompanySetupFields & { pfxBase64: string; password: string; dryRun?: boolean },
   fetchImpl?: FetchLike,
+  accountId?: string,
 ): Promise<{ ok: true; certificateValidUntil: string | null; legalName: string; dryRun: boolean; webhook?: TenantWebhookState } | { ok: false; code: string }> {
-  const ownerId = userId; // owner_only: a conta é sempre a do próprio usuário autenticado
+  const ownerId = accountId ?? userId; // a conta do titular; o sócio chega com a conta resolvida e o guarda confere
   const { pfxBase64, password } = args;
   const dryRun = args.dryRun === true;
   try {
-    await requireFiscalAccess({ moduleEnabled: async () => true }, { userId, ownerId, action: "empresas.ativar" });
+    await requireFiscalAccess({ ...guardPorts(db), moduleEnabled: async () => true }, { userId, ownerId, action: "empresas.ativar" });
     const f = buildSetupCompanyFields(args);
     validateCertificateInput(pfxBase64, password);
     const body = buildCompanyBody(f.providerFields, pfxBase64, password, f.taxId);
@@ -375,7 +396,7 @@ export async function setupCompanyWithCertificate(
 
     // Aprovada pela Focus: habilita o módulo para esta conta (incluído no plano) e registra a empresa.
     const now = new Date().toISOString();
-    must(await db.from("fiscal_tenant_enablement").upsert({ owner_id: ownerId, enabled: true, enabled_by: userId, enabled_at: now, note: "ativado pelo titular (incluído no plano)", updated_at: now }, { onConflict: "owner_id" }), "habilitar módulo");
+    must(await db.from("fiscal_tenant_enablement").upsert({ owner_id: ownerId, enabled: true, enabled_by: userId, enabled_at: now, note: userId === ownerId ? "ativado pelo titular (incluído no plano)" : "ativado por sócio (incluído no plano)", updated_at: now }, { onConflict: "owner_id" }), "habilitar módulo");
     const meta = {
       municipal_registration: args.municipalRegistration.trim(), contact_email: f.contact.email, contact_phone: f.contact.phone,
       simples_option: args.simples ?? null, cnae_code: args.cnaeCode ? onlyDigitsStr(args.cnaeCode) : null, cnae_description: args.cnaeDescription?.trim() || null,

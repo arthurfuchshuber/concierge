@@ -119,6 +119,11 @@ describe("teto do membro", () => {
     expect(everything).not.toContain("fiscal:read");
     expect(everything).not.toContain("fiscal:write");
     expect(everything).toContain("finance:write");
+    // Sócio (28/12/2026): alcança Notas Fiscais, como nas telas; o resto da regra não muda para ele.
+    const partner = scopesWithinReach(allTree, new Proxy({}, { get: () => true }) as Record<string, boolean>, true);
+    expect(partner).toContain("fiscal:read");
+    expect(partner).toContain("fiscal:write");
+    expect(scopesWithinReach(() => false, {}, true).filter((s) => !s.startsWith("fiscal:"))).toEqual([]);
 
     // Vê a operação, não age nela, não vê o financeiro.
     const viewer = scopesWithinReach(allTree, { operation_view: true, library_view: true });
