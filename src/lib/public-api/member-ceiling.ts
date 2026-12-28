@@ -19,7 +19,7 @@ export type ScopeNeed = {
   level: "READ" | "WRITE";
   /** Permissões da equipe exigidas juntas. */
   team: readonly MemberPermission[];
-  /** Área que a tela só abre para o titular da conta: nenhum membro recebe. */
+  /** Área que a tela só abre para o titular ou um sócio da conta (Notas Fiscais): o resto da equipe não recebe. */
   ownerOnly?: true;
 };
 
@@ -97,10 +97,11 @@ export function treeChecksInUse(): Array<{ node: string; level: "READ" | "WRITE"
 export function scopesWithinReach(
   treeAllows: (node: string, level: "READ" | "WRITE") => boolean,
   team: Partial<Record<string, boolean>>,
+  partner = false,
 ): ApiScope[] {
   return API_SCOPES.filter((s) => {
     const n = SCOPE_NEEDS[s];
-    if (n.ownerOnly) return false;
+    if (n.ownerOnly) return partner === true;
     if (n.node && !treeAllows(n.node, n.level)) return false;
     return n.team.every((p) => team[p] === true);
   });

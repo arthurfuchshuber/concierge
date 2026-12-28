@@ -17,7 +17,7 @@ export const listBankConnections = createServerFn({ method: "GET" })
 export const runListBankConnections = createServerOnlyFn(async (input: ReturnType<typeof parseListBankConnections>, context: ScreenContext) => {
     // Mesma resolução de conta das demais integrações (titular, membro ativo ou admin SaaS):
     // o status de Bancos/Asaas PJ tem que refletir a conta que está na tela.
-    const { resolveManagedAccountOwnerId } = await import("@/lib/account-scope.server");
+    const { resolveManagedAccountOwnerId } = await import("@/lib/account-management.server");
     const userId = await resolveManagedAccountOwnerId(context.supabase, context.userId, input.ownerId);
     const supabase =
       userId === context.userId
@@ -50,7 +50,7 @@ export const getBankConnectToken = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { createConnectToken } = await import("@/lib/malvo.server");
-    const { resolveManagedAccountOwnerId } = await import("@/lib/account-scope.server");
+    const { resolveManagedAccountOwnerId } = await import("@/lib/account-management.server");
     const owner = await resolveManagedAccountOwnerId(context.supabase, context.userId, data.ownerId);
     if (data.itemId) await assertOwnItem(owner, data.itemId);
     return { connectToken: await createConnectToken(owner, data.itemId) };
@@ -79,7 +79,7 @@ export const syncBankConnection = createServerFn({ method: "POST" })
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runSyncBankConnection = createServerOnlyFn(async (data: ReturnType<typeof parseSyncBankConnection>, context: ScreenContext) => {
     const { malvoFetch, syncMalvoItem } = await import("@/lib/malvo.server");
-    const { resolveManagedAccountOwnerId } = await import("@/lib/account-scope.server");
+    const { resolveManagedAccountOwnerId } = await import("@/lib/account-management.server");
     const owner = await resolveManagedAccountOwnerId(context.supabase, context.userId, data.ownerId);
     // Checa o dono real ignorando RLS: item de outra conta é rejeitado mesmo invisível ao chamador.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -109,7 +109,7 @@ export const disconnectBank = createServerFn({ method: "POST" })
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runDisconnectBank = createServerOnlyFn(async (data: ReturnType<typeof parseDisconnectBank>, context: ScreenContext) => {
-    const { resolveManagedAccountOwnerId } = await import("@/lib/account-scope.server");
+    const { resolveManagedAccountOwnerId } = await import("@/lib/account-management.server");
     const owner = await resolveManagedAccountOwnerId(context.supabase, context.userId, data.ownerId);
     await assertOwnItem(owner, data.itemId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

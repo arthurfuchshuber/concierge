@@ -21,6 +21,8 @@ vi.mock("@/lib/whatsapp.server", () => ({
   decryptToken: (t: string) => t,
 }));
 vi.mock("@/lib/audit/platform.server", () => ({ auditIntegration: vi.fn() }));
+// Quem está logado é o titular: a conta resolvida é a dele mesmo.
+vi.mock("@/lib/account-management.server", () => ({ resolveManagedAccountOwnerId: async (_db: unknown, userId: string) => userId }));
 vi.mock("@/integrations/supabase/client.server", () => {
   const read = {
     select: () => read,

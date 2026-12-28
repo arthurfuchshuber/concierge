@@ -165,3 +165,17 @@
 - [x] Testes: `fase55-dossier-forced-materialization.test.ts` (17) e suíte inteira verde.
 - [x] Merge com o cartão do titular: PR 549.
 - [ ] Publicação: nada disso vale no site até o titular publicar.
+
+## Integrações: individual × da empresa (28/12/2026, regra do titular)
+- [x] Trabalho recuperado da cópia de segurança (`1f4034db2`) depois que o push do PR 900 substituiu a branch.
+- [x] Individual (cada pessoa conecta): API do ConciergeIA e Google Agenda.
+- [x] Da empresa: equipe vê "Conectada"/"Inativa"; consulta de ClickSign e IA no Airbnb; titular, sócio ou administrador alteram IA no Airbnb, Bancos e ClickSign.
+- [x] Asaas e BTG: o servidor recusa quem não é o titular. API: chave de membro só altera integração da empresa se a pessoa for sócia.
+- [x] Conferido na prévia como a Josieli (cards e botões); testes de integrações e API verdes.
+- [x] Contas do Airbnb (conectar, reativar, desconectar): titular, sócio ou administrador; antes só o titular, e a detecção de conta nova aceitava quem tinha "gerenciar clientes".
+- [ ] Modo Leve/Full e anúncios gêmeos: as rotinas da tela exigem administrador da plataforma (mais restrito que a regra); não alterado.
+- [ ] Teste `m72-turn-trace` do Assistente (esforço "auto" × "max") falha sem relação com esta mudança; não investigado.
+- [ ] Sócio em Asaas e BTG: as rotinas ainda gravam na conta de quem age; falta resolverem a conta.
+- [x] Notas Fiscais para o sócio (28/12, resposta do titular: "Titular e sócio"): guarda fiscal, tela, ativação da empresa e chave de API do sócio.
+- [ ] Teste `fase59` "dois toques ao mesmo tempo pagam uma vez só" (Asaas) já falhava antes desta mudança; não investigado.
+- [ ] Publicação: só vale no site depois de publicar.

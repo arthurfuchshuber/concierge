@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-28T14:11:25.167Z";
+export const GENERATED_AT = "2026-12-28T14:20:23.688Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2328,6 +2328,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c985da08335d34800968b717a3992aa6"
   },
   {
+    "doc_key": "rule:COMPANY_MANAGEMENT_ACTIONS",
+    "kind": "rule",
+    "title": "Regra — COMPANY_MANAGEMENT_ACTIONS",
+    "content": "Ações que mudam o que é da EMPRESA (regra do titular, 28/12/2026): conectar, desconectar ou trocar o modo de uma\nintegração da conta. Pela chave do titular seguem como antes; pela chave de alguém da equipe só rodam se essa\npessoa for sócia (`isAccountPartner`), a mesma regra das telas (`resolveManagedAccountOwnerId`).",
+    "source_path": "src/lib/public-api/actions.ts",
+    "audience": [],
+    "content_hash": "aa3fb9c7fbbfcdbb7871c7e5fcdb878f"
+  },
+  {
+    "doc_key": "rule:COMPANY_OWNER_ONLY_MESSAGE",
+    "kind": "rule",
+    "title": "Regra — COMPANY_OWNER_ONLY_MESSAGE",
+    "content": "Quem ALTERA e quem só CONSULTA o que é da empresa (regra do titular, 28/12/2026). Fica fora de\n`account-scope.server.ts` porque lê o vínculo com o cliente de serviço (a proteção de linha do banco esconde do\nsócio as linhas do titular), e aquele módulo é alcançado pelo Assistente do painel, que não usa cliente de serviço.",
+    "source_path": "src/lib/account-management.server.ts",
+    "audience": [],
+    "content_hash": "9db633a3b493fb472969c7018968348e"
+  },
+  {
     "doc_key": "rule:compareArrivalRowsServer",
     "kind": "rule",
     "title": "Regra — compareArrivalRowsServer",
@@ -3942,10 +3960,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:FiscalAction",
     "kind": "rule",
     "title": "Regra — FiscalAction",
-    "content": "FiscalGuard — acesso ao módulo fiscal, fail-closed e `owner_only` (diretriz do proprietário, 14/11/2026).\nSó o TITULAR da conta (userId === ownerId) com o módulo habilitado. Administradores operacionais, membros de equipe,\nprestadores e o admin SaaS recebem 403. Não há acesso por herança nem por permissão da árvore.",
+    "content": "FiscalGuard — acesso ao módulo fiscal, fail-closed (diretriz do proprietário, 14/11/2026; sócio incluído em 28/12/2026).\nSó o TITULAR da conta (userId === ownerId) ou um SÓCIO dela (vínculo ativo com papel `owner`, porta `isPartner`), com o\nmódulo habilitado. Administradores operacionais, membros de equipe, prestadores e o admin SaaS recebem 403. Não há\nacesso por permissão da árvore. Sem a porta `isPartner`, ou com ela falhando, vale só o titular.",
     "source_path": "src/lib/fiscal/guard.ts",
     "audience": [],
-    "content_hash": "ffa35095c26596ec9fc4acd1879224ee"
+    "content_hash": "74ea810e2a6a8484f8710d3c9a34f081"
   },
   {
     "doc_key": "rule:FiscalPanel",
@@ -4870,7 +4888,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "kind": "rule",
     "title": "Regra — isAccountPartner",
     "content": "Sócio (28/12/2026, regra do titular): vínculo ATIVO com papel \"owner\" na conta, e não prestador de serviço\n(mesma ordem de `has_member_permission`: prestador nunca herda o papel). Leitura com falha = não é sócio.",
-    "source_path": "src/lib/account-partner.server.ts",
+    "source_path": "src/lib/account-management.server.ts",
     "audience": [],
     "content_hash": "ce6461811410e903686c5066ab9d170c"
   },
@@ -6966,10 +6984,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:PARTNER_CAN_MANAGE",
     "kind": "rule",
     "title": "Regra — PARTNER_CAN_MANAGE",
-    "content": "Da empresa em que o sócio (co-titular) já altera de verdade: a rotina do servidor resolve a CONTA e aceita o sócio\n(`resolveManagedAccountOwnerId`). ClickSign, Asaas e Notas Fiscais ainda gravam na conta de quem age, então ali\nsó o titular altera até essas rotinas passarem a resolver a conta.",
+    "content": "Da empresa em que o sócio (co-titular) já altera de verdade: a rotina do servidor resolve a CONTA e aceita o sócio\n(`resolveManagedAccountOwnerId`; Notas Fiscais pelo guarda fiscal, `authorizeFiscal`). Asaas e BTG ainda gravam na\nconta de quem age, então ali só o titular altera (o servidor recusa os demais) até resolverem a conta.",
     "source_path": "src/components/admin-pages/IntegracoesPage.tsx",
     "audience": [],
-    "content_hash": "929381ef5827eaefb95bb8667d7589e0"
+    "content_hash": "e325905ff19bb88b4589e920b4e480f8"
   },
   {
     "doc_key": "rule:PartsEditor",
@@ -8745,6 +8763,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e849061fb0a59522b74e7b88c070732d"
   },
   {
+    "doc_key": "rule:resolveFiscalAccount",
+    "kind": "rule",
+    "title": "Regra — resolveFiscalAccount",
+    "content": "Conta fiscal de quem chama (28/12/2026). Conta pedida: é ela (o guarda confere titular ou sócio). Sem conta pedida:\na própria quando a pessoa tem imóveis seus; senão, a ÚNICA conta em que ela é sócia; em qualquer dúvida (duas\nsociedades, leitura com falha), a própria. Nunca devolve a conta de outra pessoa sem o guarda conferir depois.",
+    "source_path": "src/lib/fiscal/service.server.ts",
+    "audience": [],
+    "content_hash": "f981f43485b95c8d30506b23e052add1"
+  },
+  {
     "doc_key": "rule:resolveParty",
     "kind": "rule",
     "title": "Regra — resolveParty",
@@ -9738,10 +9765,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:setupCompanyWithCertificate",
     "kind": "rule",
     "title": "Regra — setupCompanyWithCertificate",
-    "content": "Ativação de ponta a ponta pelo titular (White-Label): habilita o módulo para a própria conta, valida os dados, envia empresa +\ncertificado A1 à Focus (POST /v2/empresas, conexão mestre da plataforma) e SÓ DEPOIS registra a empresa como ativa.\nO `.pfx` e a senha vivem apenas nesta requisição: não são gravados, logados nem devolvidos; erros passam por `scrubCertificate`.\nRetorna somente metadados públicos. `dryRun` (opcional) simula na Focus sem criar a empresa e não grava nada local.",
+    "content": "Ativação de ponta a ponta pelo titular ou por um sócio (White-Label; `accountId` = conta já resolvida, padrão a de quem chama): habilita o módulo para a conta, valida os dados, envia empresa +\ncertificado A1 à Focus (POST /v2/empresas, conexão mestre da plataforma) e SÓ DEPOIS registra a empresa como ativa.\nO `.pfx` e a senha vivem apenas nesta requisição: não são gravados, logados nem devolvidos; erros passam por `scrubCertificate`.\nRetorna somente metadados públicos. `dryRun` (opcional) simula na Focus sem criar a empresa e não grava nada local.",
     "source_path": "src/lib/fiscal/service.server.ts",
     "audience": [],
-    "content_hash": "380e428e3ac769fb398790ae61a0cf88"
+    "content_hash": "7f08da263326c63cedbd08d5836a6bc4"
   },
   {
     "doc_key": "rule:shape",
@@ -11004,15 +11031,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "472982f8ac09b0dc9a5fe604246e974b"
   },
   {
-    "doc_key": "rule:src/lib/account-partner.server.ts:0",
-    "kind": "rule",
-    "title": "Regra em account-partner.server.ts",
-    "content": "Quem é sócio e o que a equipe consulta do que é da empresa (28/12/2026). Fica fora de `account-scope.server.ts` porque\nlê com o cliente de serviço, e o Assistente do painel alcança aquele módulo (guarda do Pilar 3,\n`assistant-service-role-graph.test.ts`).",
-    "source_path": "src/lib/account-partner.server.ts",
-    "audience": [],
-    "content_hash": "07d94f5133b6b58d0fd520c5ccb46267"
-  },
-  {
     "doc_key": "rule:src/lib/activity-catalog.ts:0",
     "kind": "rule",
     "title": "Regra em activity-catalog.ts",
@@ -12208,6 +12226,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/city-news-official.ts",
     "audience": [],
     "content_hash": "d09961faa065618574916d6cf273e5fa"
+  },
+  {
+    "doc_key": "rule:src/lib/clicksign.functions.ts:3188",
+    "kind": "rule",
+    "title": "Regra em clicksign.functions.ts",
+    "content": "ClickSign é da EMPRESA (regra do titular, 28/12/2026): conectar, trocar chave, sincronizar e desconectar valem para\na CONTA, e só titular, sócio ou administrador fazem (`resolveManagedAccountOwnerId`). Para o sócio as linhas são do\ntitular (a proteção de linha do banco as esconde), então a rotina usa o cliente de serviço e filtra pela conta.",
+    "source_path": "src/lib/clicksign.functions.ts",
+    "audience": [],
+    "content_hash": "93e84e5bf90eb6c94b8c5211b4938631"
   },
   {
     "doc_key": "rule:src/lib/credential-resume.server.ts:0",

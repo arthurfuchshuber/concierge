@@ -447,3 +447,13 @@ export function actionsFor(scopes: readonly string[]) {
     };
   });
 }
+
+/**
+ * Ações que mudam o que é da EMPRESA (regra do titular, 28/12/2026): conectar, desconectar ou trocar o modo de uma
+ * integração da conta. Pela chave do titular seguem como antes; pela chave de alguém da equipe só rodam se essa
+ * pessoa for sócia (`isAccountPartner`), a mesma regra das telas (`resolveManagedAccountOwnerId`).
+ */
+export const COMPANY_MANAGEMENT_ACTIONS: ReadonlySet<string> = new Set([
+  "disconnectMyClicksign", "disconnectBtg", "disconnectBank", "disconnectAirbnbAccount",
+  "activateFullMode", "chooseLightMode", "setAirbnbAiToggle", "setListingSender",
+]);

@@ -45,26 +45,6 @@ export async function resolveAuthorizedAccountOwnerId(
   if (ownerIds.length === 1) return ownerIds[0];
   return userId;
 }
-
-export const COMPANY_MANAGER_ONLY_MESSAGE = "Apenas o titular, um sócio ou o administrador da conta pode alterar esta integração.";
-
-/**
- * Conta efetiva para AÇÕES que mudam o que é da EMPRESA (conectar/desconectar integrações): além de
- * `resolveAuthorizedAccountOwnerId`, exige ser o titular, um sócio ou administrador SaaS. O resto da equipe só lê.
- */
-export async function resolveManagedAccountOwnerId(
-  supabase: SupabaseClient,
-  userId: string,
-  requestedOwnerId?: string | null,
-): Promise<string> {
-  const owner = await resolveAuthorizedAccountOwnerId(supabase, userId, requestedOwnerId);
-  if (owner === userId) return owner;
-  const { data: isAdmin, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
-  if (error) throw new Error("Não foi possível validar o acesso à conta.");
-  if (!isAdmin && !(await (await import("@/lib/account-partner.server")).isAccountPartner(userId, owner))) throw new Error(COMPANY_MANAGER_ONLY_MESSAGE);
-  return owner;
-}
-
 /**
  * Perfil pessoal: nunca herda a conta por vínculo implícito de equipe.
  * Só usa outro titular quando explicitamente solicitado (impersonação) e autorizado.
