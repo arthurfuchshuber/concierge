@@ -136,6 +136,14 @@ describe("o que a IA lê", () => {
     expect(a.gaps).toEqual([]);
   });
 
+  it.each([["on", "agrupada", '\nficha {"ref":"principal"'], ["off", "itens", '\n[{"ref":"principal"']])("ficha do imóvel com a chave %s: um formato só no turno inteiro, dito no rastro", async (key, format, mark) => {
+    const refused = v6({ reply: "Dá sim, o check-in é a partir das 15h.", intents: ["formal_change_request"], formalChangeRequests: [], groundedOn: [] });
+    const a = await attend(scene("Que horas é o check-out?"), [refused, says()], { env: { GUEST_AI_GROUPED_SHEET: key } });
+    expect(a.turn).toHaveLength(2);
+    for (const r of a.turn) expect(String(r.messages[1]!.content)).toContain(mark);
+    expect(a.rpc("guest_ai_record_trace")).toMatchObject([{ p_trace: { blocked_detail: expect.stringContaining(`ficha:${format}, `) } }]);
+  });
+
   it("M7.5.81: o que a vizinha do mesmo endereço diz igual a esta chega ao modelo", async () => {
     const listing = (id: string, n: string) => ({ property_id: id, synced_at: "2026-12-27T03:00:00Z", normalized: { facts: [{ key: "estrutura_imovel", content: "Andar do imóvel: térreo" }, { key: "descricao_0", content: `${n} térreo, completo e a poucos minutos do Paraguai:` }] } });
     const a = await attend(scene("Acima vocês não têm nenhum disponível?", { properties: [property({}), property({ id: PROP2, name: "Studio Dois" })], property_listing_raw_data: [listing(PROP, "Studio Um"), listing(PROP2, "Studio Dois")] }), says());

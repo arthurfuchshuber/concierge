@@ -808,6 +808,7 @@ Testes: `__tests__/correcao-no-fim.test.ts`.
 - O relógio mostrado (`ctx:agora`, `ctx:reserva_feita_ha_minutos`) é o da primeira tentativa do turno; virou o dia ⇒ vale o novo. Fase, travas e credenciais seguem o relógio real. Dado que mudou de fato entre as tentativas entra atualizado, mesmo sem reaproveitar.
 - Volta: comparar a taxa de segunda recusa seguida (antes: 12 de 67 correções, 13 a 27/12). Subiu de forma consistente ⇒ desligar pela chave.
 - Medida da entrada: `tamanho:` no fim do rastro (`contextSizeCode`) traz os caracteres de cada parte do que foi ao modelo; nas fichas, `dostxt` é tudo o que informa, `dosrep` são id, tipo, fonte e temporalidade repetidos item a item, e o resto de `dos` é nome de campo e pontuação. Só números. Na nova tentativa, `prefixo:` diz se o começo ficou `igual` ou onde mudou (`ferramentas`, `instrucoes` ou o bloco).
+- Ficha agrupada (28/12/2026, `grouped-sheet.ts`, teste `ficha-agrupada.test.ts`): fonte, tipo e temporalidade ditos uma vez para os itens SEGUIDOS que os compartilham; ordem, ids e valores iguais, e cada texto é string JSON numa linha do código. `GUEST_AI_GROUPED_SHEET`: ligada por padrão; `off` volta ao JSON item a item. O rastro diz `ficha:agrupada` ou `ficha:itens`. LIMITE: o teste prova a mesma informação, não a mesma qualidade de leitura pelo modelo; essa só o uso real mostra.
 
 ## O que a IA declara não saber (F4, primeira etapa, 25/12/2026: só medição)
 Testes: `__tests__/f4-lacunas-declaradas.test.ts`.

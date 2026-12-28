@@ -18,7 +18,7 @@ describe("M8 · versão da IA no turno", () => {
   });
 
   it.each([...BEHAVIOR_KEYS])("mudar %s muda o código", async (key) => {
-    expect((await guestAiVersion({ [key]: key === "GUEST_AI_MODEL" ? "valor" : ["GUEST_AI_STAY_CLAIMS", "GUEST_AI_RETRY_AT_END"].includes(key) ? "off" : "on" })).code).not.toBe(base.code);
+    expect((await guestAiVersion({ [key]: key === "GUEST_AI_MODEL" ? "valor" : ["GUEST_AI_STAY_CLAIMS", "GUEST_AI_RETRY_AT_END", "GUEST_AI_GROUPED_SHEET"].includes(key) ? "off" : "on" })).code).not.toBe(base.code);
   });
 
   it("chave que só escolhe imóvel ou teto não muda o código", async () => {
