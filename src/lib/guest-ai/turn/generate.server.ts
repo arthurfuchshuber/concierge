@@ -1762,7 +1762,7 @@ export async function generateGuestAiTurn(
       history as HistoryResult | null,
     );
     const silenceReply = (projected.text ?? "").trim();
-    // M7.5.52 e M7.5.102: no ato da reserva, os FATOS (reserva recém-feita ou pedido enviado) também dão o sinal; nenhuma palavra decide.
+    // M7.5.52 e M7.5.103: no ato da reserva, os FATOS (reserva recém-feita ou pedido enviado) também dão o sinal; nenhuma palavra decide.
     // O pedido não espera o aceite para calar: quem já pediu a reserva não está consultando (titular, 28/12).
     const moment = stayMoment as BookingMoment | null;
     const noteMoment =
