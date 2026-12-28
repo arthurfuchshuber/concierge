@@ -94,7 +94,8 @@ import { isIssued } from "@/lib/guest-ai/trust";
 import { deriveHumanOwnership, type ConversationOwnershipRow, type HumanOwnershipSnapshot } from "@/lib/guest-ai/orchestrator/case-ownership";
 import { isIssuedBatch, type GuestMessageBatch } from "@/lib/guest-ai/batch/message-batch";
 import { resolveSenderIdentity, type SenderIdentity, type SenderIdentitySource } from "@/lib/guest-ai/policy/sender-identity";
-import { evaluateTeamTopic, RELAY_ALREADY_SAID_NOTE, teamOwnedIncidentIds, teamStatusCase, withoutClosedCases, type ClosedBy, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
+import { evaluateTeamTopic, PROBLEM_STILL_OPEN_NOTE, RELAY_ALREADY_SAID_NOTE, teamOwnedIncidentIds, teamStatusCase, withoutClosedCases, type ClosedBy, type TeamTopicVerdict } from "@/lib/guest-ai/policy/team-topic";
+import type { NeedsPerson } from "@/lib/guest-ai-incidents/contracts";
 import { deriveHumanPause, type HumanPauseSource, type HumanPauseState } from "@/lib/guest-ai/policy/human-pause";
 import {
   checkRequestedEarlyCheckin,
@@ -546,6 +547,8 @@ export interface ChainInput {
    * segue. Ausente ou `false` ⇒ ele ainda pede a releitura.
    */
   conductAsWarning?: boolean;
+  /** O que o leitor de ocorrências já concluiu sobre esta mensagem; consultado, nunca esperado (M7.5.89). */
+  problemReading?: (() => NeedsPerson | null) | undefined;
   /** M7.5.53: suspeitas de palavra que a IA já recebeu de volta neste turno (tipo e dados, nunca o texto). */
   reviewedSuspicions?: readonly Suspicion[];
 }
@@ -1481,13 +1484,16 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
     completed.push("semantic_validation");
 
     // 11) Decisão final — silêncio é resultado legítimo e NUNCA vira texto.
-    const holdForReread = conductOnly && input.conductAsWarning !== true;
+    // A IA passou um problema à equipe e outra leitura da mesma conversa diz que ainda cabe orientação: ela relê uma vez,
+    // com a resposta pronta de reserva. É aviso, nunca veto: mantida a transferência, ela vale.
+    const earlyHandoff = input.conductAsWarning !== true && isProblemHandoff(decision) && input.problemReading?.() === "not_yet";
+    const holdForReread = (conductOnly && input.conductAsWarning !== true) || earlyHandoff;
     /** Segurada para a releitura: a recusa leva a resposta pronta, sem registrar o desfecho dela como o da tentativa. */
     const deliver = (o: DeliverableOutcome): ChainOutcome => {
       if (!holdForReread) return emit(o);
-      const conduct = checks.conductWarnings ?? [];
+      const conduct = [...(checks.conductWarnings ?? []), ...(earlyHandoff ? [PROBLEM_STILL_OPEN_NOTE] : [])];
       delete checks.conductWarnings;
-      semanticBlocks = [...conduct];
+      semanticBlocks = [...conduct] as typeof semanticBlocks;
       completed.splice(completed.indexOf("semantic_validation"));
       return {
         ...refuse("semantic_validation", "semantic_block", situation),
