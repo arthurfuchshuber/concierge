@@ -11,8 +11,10 @@
  *  - o modelo declara a relação `related`.
  * Relação ambígua ou ausente continua com as regras que já existiam (esclarecer / recusar).
  *
- * Sobre esse assunto a IA pode: calar, encaminhar sem texto, ou (uma única vez desde a última fala da equipe) dizer em
- * uma frase curta que a equipe dá o retorno, sempre com encaminhamento. Emergência mantém as regras próprias.
+ * Sobre esse assunto a IA pode: calar, encaminhar sem texto, ou, só em decisão pendente (uma única vez desde a última fala
+ * da equipe), dizer em uma frase curta que há retorno, sempre com encaminhamento. Emergência mantém as regras próprias.
+ *
+ * M7.5.101 (titular, 28/12/2026): cobrança de ocorrência em aberto não gera texto ao hóspede; a IA cobra a equipe.
  *
  * M7.5.54: enquanto a decisão só espera o toque nos botões (ninguém assumiu), a pessoa pode MUDAR o pedido. A IA leva a
  * pergunta nova (`teamDecision`) e diz a frase curta, quantas vezes o pedido mudar; quem troca o cartão é o código.
@@ -185,7 +187,8 @@ export function evaluateTeamTopic(
   if (owned.length === 0 && only?.relayedBefore && only.severity !== "grave" && !decisionSignals(d).intents.includes("emergency"))
     return {
       // com texto, a IA segue livre como em qualquer ocorrência; sem texto, a mensagem pode ir à equipe que já está com o problema
-      state: d.reply.trim() === "" ? "waiting" : "free",
+      // o aviso de retorno já foi dado: repeti-lo é falar da cobrança
+      state: d.reply.trim() === "" ? "waiting" : (commitmentKindsOf(d) ?? []).includes("team_relay") ? "blocked" : "free",
       protectedKinds: [],
       topics: [only.topic as string],
       caseIds: [only.id],
@@ -269,6 +272,7 @@ export function evaluateTeamTopic(
   const kinds = commitmentKindsOf(d) ?? [];
   const shortAck =
     related &&
+    owned.every((c) => c.source === "decision") &&
     (reask || sig.formalChangeRequests.length === 0) &&
     d.handoff.needed &&
     d.credentialIntent === "none" &&
