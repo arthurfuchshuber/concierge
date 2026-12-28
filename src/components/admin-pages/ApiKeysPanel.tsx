@@ -53,22 +53,23 @@ function keyState(k: ApiKeyListItem): { label: string; tone: "ok" | "bad" | "neu
 /** A lista de endereços vem do registro único da API: recurso novo aparece aqui sozinho. */
 const ENDPOINTS = API_RESOURCES;
 
-const READ_SCOPES = API_SCOPES.filter((s) => !isWriteScope(s));
-const WRITE_SCOPES = API_SCOPES.filter(isWriteScope);
-
 /**
- * Janela "API do ConciergeIA" (17/12/2026): o titular gera chaves para outros sistemas lerem e, quando marcado,
- * alterarem os dados da PRÓPRIA conta (permissões e imóveis por chave). A chave inteira aparece uma única vez, nesta
- * janela, e nunca é guardada no navegador.
+ * Janela "API do ConciergeIA" (17/12/2026; aberta à equipe em 28/12/2026): qualquer pessoa da conta gera chaves para
+ * outros sistemas lerem e, quando marcado, alterarem os dados da conta (permissões e imóveis por chave). Quem não é
+ * o titular só vê para marcar o que o próprio acesso permite, e a chave acompanha esse acesso. A chave inteira
+ * aparece uma única vez, nesta janela, e nunca é guardada no navegador.
  */
 export function ApiKeysPanel({
   view,
   setView,
-  readOnly = false,
+  readOnly: forcedReadOnly = false,
+  accountOwnerId = null,
 }: {
   view: ApiKeysView;
   setView: (v: ApiKeysView) => void;
   readOnly?: boolean;
+  /** Conta aberta no painel; `null` = a própria conta de quem está logado. */
+  accountOwnerId?: string | null;
 }) {
   const listFn = useServerFn(listApiKeys);
   const createFn = useServerFn(createApiKey);
@@ -87,13 +88,20 @@ export function ApiKeysPanel({
   const [toRevoke, setToRevoke] = useRestorableState<string | null>("ApiKeysPanel:toRevoke", null, { perInstance: true });
 
   const list = useQuery({
-    queryKey: API_KEYS_QUERY_KEY,
-    queryFn: () => listFn(),
-    enabled: !readOnly,
+    queryKey: [...API_KEYS_QUERY_KEY, accountOwnerId ?? "self"],
+    queryFn: () => listFn({ data: { accountOwnerId } }),
+    enabled: !forcedReadOnly,
     retry: false,
   });
   const keys = list.data?.keys ?? [];
   const properties = list.data?.properties ?? [];
+  // O servidor diz o que esta pessoa pode marcar (e recusa o resto de qualquer forma).
+  const readOnly = forcedReadOnly || list.data?.canManage === false;
+  const isOwner = list.data?.isOwner !== false;
+  const available = list.data?.availableScopes;
+  const offered = useMemo(() => (available ? API_SCOPES.filter((s) => available.includes(s)) : [...API_SCOPES]), [available]);
+  const READ_SCOPES = offered.filter((s) => !isWriteScope(s));
+  const WRITE_SCOPES = offered.filter(isWriteScope);
   const shownProperties = useMemo(() => {
     const term = search.trim().toLowerCase();
     return term ? properties.filter((p) => p.name.toLowerCase().includes(term)) : properties;
@@ -112,7 +120,7 @@ export function ApiKeysPanel({
   const create = useMutation({
     mutationFn: () =>
       createFn({
-        data: { name: name.trim(), scopes, propertyIds: allProperties ? null : propertyIds, expiresInDays: validity },
+        data: { name: name.trim(), scopes: scopes.filter((s) => offered.includes(s)), propertyIds: allProperties ? null : propertyIds, expiresInDays: validity, ...(accountOwnerId ? { accountOwnerId } : {}) },
       }),
     onSuccess: (r) => {
       setCreatedKey(r.key);
@@ -134,7 +142,7 @@ export function ApiKeysPanel({
   });
 
   const canCreate =
-    name.trim().length >= 2 && scopes.length > 0 && (allProperties || propertyIds.length > 0) && !create.isPending;
+    name.trim().length >= 2 && scopes.some((s) => offered.includes(s)) && (allProperties || propertyIds.length > 0) && !create.isPending;
 
   const toggleScope = (s: ApiScope) => setScopes((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
   const toggleProperty = (id: string) => setPropertyIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -145,7 +153,7 @@ export function ApiKeysPanel({
     return (
       <IntegrationShell inWindow title="API do ConciergeIA" subtitle="Acesso para outros sistemas" bodyDeps={[readOnly]}>
         <p className="rounded-[10px] border border-border bg-[var(--card-surface)] px-3 py-2.5 text-[12px] leading-[1.45] text-foreground/85">
-          Somente o titular da conta cria e revoga chaves de API.
+          Seu acesso não permite criar chaves de API nesta conta.
         </p>
       </IntegrationShell>
     );
@@ -208,6 +216,11 @@ export function ApiKeysPanel({
             />
           </MergedField>
 
+          {!isOwner && (
+            <p className="rounded-[10px] border border-border bg-[var(--card-surface)] px-3 py-2.5 text-[12px] leading-[1.45] text-foreground/85">
+              A chave segue o seu acesso: só aparece o que você pode ver e fazer nesta conta. Se o seu acesso mudar, a chave muda junto.
+            </p>
+          )}
           <fieldset className="grid min-w-0 gap-1.5">
             <legend className="mb-1.5 text-[12px] text-muted-foreground">O que a chave pode ler</legend>
             <div className="overflow-hidden rounded-[12px] border border-border bg-[var(--card-surface)]">
@@ -222,7 +235,7 @@ export function ApiKeysPanel({
               ))}
             </div>
           </fieldset>
-          <fieldset className="grid min-w-0 gap-1.5">
+          {WRITE_SCOPES.length > 0 && <fieldset className="grid min-w-0 gap-1.5">
             <legend className="mb-1.5 text-[12px] text-muted-foreground">O que a chave pode alterar</legend>
             <div className="overflow-hidden rounded-[12px] border border-border bg-[var(--card-surface)]">
               {WRITE_SCOPES.map((s, i) => (
@@ -235,14 +248,14 @@ export function ApiKeysPanel({
                 </label>
               ))}
             </div>
-            <p className="text-[11.5px] leading-[1.4] text-muted-foreground">Marque só para sistemas de confiança: a chave age na sua conta, nos imóveis marcados.</p>
-          </fieldset>
+            <p className="text-[11.5px] leading-[1.4] text-muted-foreground">Marque só para sistemas de confiança: a chave age na conta, nos imóveis marcados.</p>
+          </fieldset>}
 
           <fieldset className="grid min-w-0 gap-1.5">
             <legend className="mb-1.5 text-[12px] text-muted-foreground">Imóveis</legend>
             <label className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-[12px] border border-border bg-[var(--card-surface)] px-3 py-2.5">
               <Checkbox checked={allProperties} onCheckedChange={(v) => setAllProperties(v === true)} />
-              <span className="min-w-0 text-[12.5px] font-semibold text-foreground">Todos os imóveis da conta</span>
+              <span className="min-w-0 text-[12.5px] font-semibold text-foreground">{isOwner ? "Todos os imóveis da conta" : "Todos os imóveis que eu atendo"}</span>
             </label>
             {!allProperties && (
               <div className="overflow-hidden rounded-[12px] border border-border bg-[var(--card-surface)]">
@@ -389,6 +402,7 @@ export function ApiKeysPanel({
                     </StatusTag>
                   </div>
                   <div className="mt-1.5 text-[11px] leading-[1.45] text-muted-foreground">
+                    {k.createdByName && <div>Criada por: {k.createdByName}</div>}
                     <div>{used ? `Último uso: ${used}` : "Ainda não usada"}</div>
                     {k.expiresAt && !k.revokedAt && <div>Vence em: {fmt(k.expiresAt)}</div>}
                     {k.revokedAt && <div>Revogada em: {fmt(k.revokedAt)}</div>}

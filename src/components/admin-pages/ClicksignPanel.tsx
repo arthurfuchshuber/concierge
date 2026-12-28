@@ -225,10 +225,14 @@ export function ClicksignPanel({
     }
   }
 
+  // Consulta da equipe (28/12/2026): só a lista de contratos. Webhook, segredo, salvar, atualizar e desconectar
+  // são do titular; em `readOnly` nem chegam a ser desenhados.
+  const shownView: View = readOnly ? "contratos" : view;
+
   const openDoc = (d: Doc) => {
     const url = d.url_signed ?? d.url_original;
-    // Visão de outra conta (admin): o leitor busca pelo dono logado, então abre o link direto.
-    if (accountOwnerId) {
+    // Visão de outra conta (admin) ou consulta da equipe: o leitor busca pelo dono logado, então abre o link direto.
+    if (accountOwnerId || readOnly) {
       if (url) window.open(url, "_blank", "noopener,noreferrer");
       return;
     }
@@ -326,8 +330,8 @@ export function ClicksignPanel({
         inWindow={inWindow}
         title="ClickSign"
         subtitle="Documentos · Conectado"
-        bodyDeps={[view, sortedDocs.length, docs.isLoading]}
-        toggles={
+        bodyDeps={[shownView, sortedDocs.length, docs.isLoading]}
+        toggles={readOnly ? undefined : (
           <SoftToggles
             items={[
               { key: "webhook", label: "Webhook" },
@@ -336,8 +340,8 @@ export function ClicksignPanel({
             value={view}
             onChange={setView}
           />
-        }
-        footer={
+        )}
+        footer={readOnly ? null : (
           <>
             {view === "contratos" && !readOnly ? (
               <>
@@ -365,9 +369,9 @@ export function ClicksignPanel({
               disabled={disconnect.isPending}
             />
           </>
-        }
+        )}
       >
-        {view === "webhook" ? (
+        {shownView === "webhook" ? (
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5">
             <MergedField label="URL do Webhook">
               <CopyValue value={webhookUrl} label="URL copiada." className="block truncate font-mono text-[11.5px]">
@@ -442,7 +446,7 @@ export function ClicksignPanel({
                   key={d.id}
                   type="button"
                   data-clip-row
-                  disabled={!hasFile && (!!accountOwnerId || d.status === "sending")}
+                  disabled={!hasFile && (!!accountOwnerId || readOnly || d.status === "sending")}
                   onClick={() => openDoc(d)}
                   className={`flex min-h-[42px] min-w-0 items-center gap-2 text-left disabled:cursor-default ${
                     i ? "border-t border-[var(--panel-div)]" : ""
