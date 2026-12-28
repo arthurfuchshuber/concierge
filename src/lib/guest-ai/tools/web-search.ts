@@ -184,11 +184,11 @@ export const searchWeb: GuestTool<WebSearchArgs> = {
   spec: {
     name: "search_web",
     description:
-      "Busca na web em tempo real, para informação externa ou atual que o dossiê e as outras ferramentas não cobrem. Escreva a consulta com o lugar e o assunto, nunca com nome, telefone, e-mail, código, endereço completo ou qualquer dado do hóspede ou da reserva. Cada resultado traz a data quando a fonte informa: só trate como atual o que tem data recente; sem data ou antigo, não apresente como fato de agora. Relato de uma região é indício, não confirmação da causa no imóvel. O retorno traz só fatos: estado da busca (ok, falhou ou recusada), quantidade de resultados e profundidade (resumo: nenhuma página foi lida). Quantidade zero não prova que o fato não existe, e busca que falhou ou foi recusada não diz nada sobre o assunto.",
+      "Busca na web em tempo real, para informação externa que o dossiê e as outras ferramentas não cobrem: o que muda com o tempo e também como funciona ou se resolve algo que você identificou. Escreva a consulta com o assunto, o que o identifica e, quando importa, o lugar, nunca com nome, telefone, e-mail, código, endereço completo ou qualquer dado do hóspede ou da reserva. Cada resultado traz a data quando a fonte informa: só trate como atual o que tem data recente; sem data ou antigo, não apresente como fato de agora. Relato de uma região é indício, não confirmação da causa no imóvel. O retorno traz só fatos: estado da busca (ok, falhou ou recusada), quantidade de resultados e profundidade (resumo: nenhuma página foi lida). Quantidade zero não prova que o fato não existe, e busca que falhou ou foi recusada não diz nada sobre o assunto.",
     parameters: {
       type: "object",
       properties: {
-        query: { type: "string", minLength: 3, maxLength: WEB_SEARCH_QUERY_MAX_CHARS, description: "Consulta curta com o assunto e o lugar (cidade, bairro ou rodovia)." },
+        query: { type: "string", minLength: 3, maxLength: WEB_SEARCH_QUERY_MAX_CHARS, description: "Consulta curta com o assunto e, quando ele depende do lugar, a cidade, o bairro ou a rodovia." },
         recency: { type: "string", enum: [...WEB_RECENCY], description: "Janela de tempo dos resultados: dia (o que muda de hora em hora), semana, mes ou qualquer (informação estável)." },
         atualizar: { type: "boolean", description: "true quando a pessoa retoma um assunto já pesquisado: ignora o resultado guardado e busca de novo." },
       },

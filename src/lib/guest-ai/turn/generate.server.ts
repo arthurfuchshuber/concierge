@@ -626,6 +626,8 @@ export const GUEST_NEVER_ESCALATE_BLOCKS: ReadonlySet<string> = new Set([
   "protected_topic_second_action",
   "ambiguous_topic_commitment",
   "emergency_without_escalation",
+  // só pede que a IA releia a própria decisão
+  PROBLEM_STILL_OPEN_NOTE,
 ]);
 
 /** O desfecho autoriza a nova tentativa no Astra? Só bloqueio corrigível (`retryReason`) sem bloqueio de autoridade. */
@@ -1468,7 +1470,7 @@ export async function generateGuestAiTurn(
     let chainRuns = 1;
     let retryUsed: string | null = null;
     let outcome = await runTurnChain(
-      { turn, traceId: claimed.suggestionId, batch: null, retryNote: null, unitRefsV7, credentialDecision },
+      { turn, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
       fresh(firstMark),
     );
     // Etapa 2.1B — unidades recusadas: só HASH truncado (SHA-256) vai ao rastro; os nomes nunca saem da memória.
@@ -1533,7 +1535,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = "model_truncated_or_timeout";
       outcome = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: null, unitRefsV7, credentialDecision },
+        { turn, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
         fresh(),
       );
       await noteUnits(outcome);
@@ -1561,7 +1563,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = "reservation_changed";
       outcome = await runTurnChain(
-        { turn, traceId: claimed!.suggestionId, batch: null, retryNote: null, unitRefsV7, credentialDecision },
+        { turn, traceId: claimed!.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
         fresh(),
       );
       await noteUnits(outcome);
@@ -1594,7 +1596,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = closedNote;
       outcome = await runTurnChain(
-        { turn, traceId: claimed!.suggestionId, batch: null, retryNote: closedNote, unitRefsV7, credentialDecision, retryAtEnd },
+        { turn, traceId: claimed!.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: closedNote, unitRefsV7, credentialDecision, retryAtEnd },
         fresh(),
       );
       await noteUnits(outcome);
@@ -1624,7 +1626,7 @@ export async function generateGuestAiTurn(
       if (closedNow) seen.splice(0, seen.length, (closedNote = closedNow));
       // a recusa pela trava que caiu não volta à IA: mandaria calar sobre o que já acabou
       else if (!seen.includes(reason) && !(closedNote && heldByTeamTopic(outcome))) seen.push(reason);
-      if (outcome.audit.decision?.problemHandoff && !seen.includes(PROBLEM_STILL_OPEN_NOTE) && deps.problemReading?.() === "not_yet") seen.push(PROBLEM_STILL_OPEN_NOTE);
+      if (outcome.audit.decision?.problemHandoff && !seen.some((x) => x.includes(PROBLEM_STILL_OPEN_NOTE)) && deps.problemReading?.() === "not_yet") seen.push(PROBLEM_STILL_OPEN_NOTE);
       const note = correctiveRetryNote(seen, i === MAX_CORRECTIVE_RETRIES - 1);
       spentInTurnUsd += generator.telemetry().costUsd;
       // C.2 · AJ-04: só a 1ª nova tentativa de bloqueio corrigível troca para o Astra (as seguintes ficam nele)
@@ -1638,7 +1640,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       let next = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
+        { turn, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
         fresh(),
       );
       await noteUnits(next);
@@ -1681,7 +1683,7 @@ export async function generateGuestAiTurn(
           chainRuns += 1;
           retryUsed = `${note.slice(0, 90)}|resgate`;
           next = await runTurnChain(
-            { turn, traceId: claimed.suggestionId, batch: null, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
+            { turn, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
             fresh(),
           );
           await noteUnits(next);

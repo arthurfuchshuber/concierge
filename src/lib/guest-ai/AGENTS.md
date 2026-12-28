@@ -1158,6 +1158,16 @@ Teste: `__tests__/m7596-so-o-que-pediu.test.ts`.
 - Quem pergunta se fala com uma IA ou se há alguém por trás recebe a verdade (persona, `transparent_ai_identity`).
 - LIMITE: é orientação ao modelo, sem trava no código; a prova é a leitura das conversas (rotina de 48 h).
 
+## Investigar antes de transferir, de verdade (M7.5.100, 27/12/2026 — `system.2026-12-27.10`)
+Teste: `__tests__/m7589-nao-transferir-antes-da-hora.test.ts`.
+- A leitura "ainda cabe orientação" só chegava à IA quando a resposta caía por outro motivo. Agora a transferência por problema na PRIMEIRA tentativa, com leitura `not_yet` pronta, pede UMA releitura (`problem_still_open`), com a resposta pronta de reserva (`conductReserve`). É aviso: mantida a transferência, ela vale; releitura que falha entrega a reserva; risco, constatado e leitura ausente não mudam nada; a leitura nunca é esperada.
+- Medido em 14 dias, em mensagens com relato de problema: 54 turnos, 37 transferidos, nenhum com ferramenta. A passagem ao outro modelo só existe aqui desde 27/12 01:36 UTC: 0 em 41 turnos de todo tipo, 8 deles de problema. O 3.8 transferiu 31 de 46 e o Helium 6 de 8: não é efeito do modelo novo. O roteiro dizia que o uso de aparelhos é conhecimento geral e que o estável dispensa consulta; a busca pedia "o lugar e o assunto"; e nada dizia que não saber resolver é motivo para passar o caso.
+- Princípio: não saber resolver leva a investigar, depois a pesquisar o que foi identificado, depois ao outro modelo, e só então a uma pessoa. Está no roteiro, em `search_web`, em `HANDOFF_TOOL` (que é o mesmo do Assistente do painel) e no texto da releitura. A decisão continua do modelo.
+- Segundo caso real: a foto trazia a identificação que faltava, em ângulo ilegível, e a IA a deu por inexistente e transferiu. Informação que aparece e não se lê é pedida.
+- Foto: `requiresStaffIntervention` só chama a equipe com leitura confiável (`uncertainty` diferente de `high`); gravidade alta com incidente chama sempre.
+- LIMITE de tempo: passar ao GPT exige 45 s livres dos 80 s. Resposta, releitura e passagem cabem; com uma busca no meio, quase nunca, e a ferramenta deixa de ser oferecida. Os prazos não mudaram: medir antes.
+- LIMITE: não verificado com modelo real. Conferir `tool_rounds`, `passagem:` em `blocked_detail` e `guest_ai.incident_reading` com `not_yet` + `transferred`.
+
 ## Respostas cruzadas (M7.5.99, 27/12/2026)
 Testes: `__tests__/m7599-respostas-cruzadas.test.ts`; mutantes em `tools/m7599-mutantes.mjs`.
 - Caso real: o hóspede perguntou 0,9 s antes de a resposta à mensagem ANTERIOR ser gravada. A barreira tomou essa fala por resposta da pergunta nova e segurou a que estava pronta. Princípio: uma fala só responde às mensagens que existiam quando ela foi escrita.
