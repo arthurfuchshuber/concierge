@@ -101,11 +101,25 @@ export function threadIdFromSession(guestSessionId: string | null | undefined): 
   return m ? m[1]! : null;
 }
 
+/**
+ * Leitura do evento da conversa. `absent` só quando o banco respondeu e não há evento; erro, exceção, conversa de outro
+ * canal ou evento que não se entende são `failed` (M7.5.103: só a ausência comprovada diz algo sobre a reserva).
+ */
+export type InquiryRead = { status: "found"; details: InquiryDetails } | { status: "absent" } | { status: "failed" };
+
+/** Dados da consulta ou do pedido; ausência e falha ⇒ `null`. Quem precisa distinguir as duas usa `readInquiry`. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function loadInquiryDetails(db: any, guestSessionId: string | null | undefined): Promise<InquiryDetails | null> {
+  const r = await readInquiry(db, guestSessionId);
+  return r.status === "found" ? r.details : null;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function readInquiry(db: any, guestSessionId: string | null | undefined): Promise<InquiryRead> {
+  const found = (details: InquiryDetails): InquiryRead => ({ status: "found", details });
   try {
     const threadId = threadIdFromSession(guestSessionId);
-    if (!threadId) return null;
+    if (!threadId) return { status: "failed" };
     // Consulta OU pedido de reserva (04/12/2026, caso Marcelo): vale o evento mais recente da conversa. Um pedido
     // depois da consulta muda a fase: a pessoa já solicitou a reserva.
     const { data, error } = await db
@@ -115,12 +129,13 @@ export async function loadInquiryDetails(db: any, guestSessionId: string | null 
       .eq("payload->payload->>message_thread_id", threadId)
       .order("first_seen_at", { ascending: false })
       .limit(1);
-    if (error || !Array.isArray(data) || data.length === 0) return null;
+    if (error || !Array.isArray(data)) return { status: "failed" };
+    if (data.length === 0) return { status: "absent" };
     const row = data[0] as { entity_type?: string; payload?: unknown; first_seen_at?: string | null };
     const at = typeof row.first_seen_at === "string" ? row.first_seen_at : null;
     if (row.entity_type === "webhook:reservation_request") {
       const req = parseReservationRequestPayload(row.payload, at);
-      if (!req) return null;
+      if (!req) return { status: "failed" };
       // Desfecho do pedido: aceite/recusa chegam só com o código (sem a conversa), antes da reserva se vincular.
       if (req.confirmationCode) {
         const { data: outcome } = await db
@@ -132,13 +147,13 @@ export async function loadInquiryDetails(db: any, guestSessionId: string | null 
           .limit(1);
         const o = Array.isArray(outcome) ? (outcome[0] as { entity_type?: string; first_seen_at?: string } | undefined) : undefined;
         const outcome2 = o?.entity_type === "webhook:accepted_reservation" ? "accepted" : o?.entity_type === "webhook:declined_reservation" ? "declined" : null;
-        if (outcome2 && (!at || !o?.first_seen_at || o.first_seen_at >= at)) return { ...req, isPendingApproval: false, requestOutcome: outcome2 };
+        if (outcome2 && (!at || !o?.first_seen_at || o.first_seen_at >= at)) return found({ ...req, isPendingApproval: false, requestOutcome: outcome2 });
       }
-      return { ...req, requestOutcome: req.isPendingApproval ? "pending" : undefined };
+      return found({ ...req, requestOutcome: req.isPendingApproval ? "pending" : undefined });
     }
     const inquiry = parseInquiryPayload(row.payload, at);
-    return inquiry ? { ...inquiry, kind: "inquiry" } : null;
+    return inquiry ? found({ ...inquiry, kind: "inquiry" }) : { status: "failed" };
   } catch {
-    return null;
+    return { status: "failed" };
   }
 }

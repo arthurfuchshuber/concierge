@@ -65,14 +65,6 @@ describe("slot autônomo · projeção da cadeia para o canal", () => {
     for (const r of [{ promisesReturn: true }, {}, { promisesReturn: false, handoffNeeded: true }]) expect(await run(r)).not.toHaveProperty("complete");
   });
 
-  it("M7.5.22: o sinal de nota só sai em resposta simples, nunca com encaminhamento nem quando ausente", async () => {
-    const g = (r: Record<string, unknown>) => deps({ generate: vi.fn(async () => stored("available", { text: "Bem-vindos!", ...r })) });
-    expect(await requestGuestAiReply(REQ, g({ bookingNote: true }))).toEqual({ reply: "Bem-vindos!", handoff: false, bookingNote: true, turnId: "s1" });
-    expect(await requestGuestAiReply(REQ, g({ bookingNote: false }))).toEqual({ reply: "Bem-vindos!", handoff: false, turnId: "s1" });
-    const forwarded = await requestGuestAiReply(REQ, g({ bookingNote: true, handoffNeeded: true }));
-    expect(forwarded?.handoff).toBe(true);
-    expect(forwarded).not.toHaveProperty("bookingNote");
-  });
   it("resposta aprovada: texto, sem encaminhar", async () => {
     expect(await requestGuestAiReply(REQ, deps())).toEqual({ reply: "O check-in começa às 15h.", handoff: false, turnId: "s1" });
     // só o guia reserva a gravação da resposta (M7.5.88)

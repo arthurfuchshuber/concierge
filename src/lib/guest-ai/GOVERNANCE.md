@@ -63,8 +63,8 @@ fingir que já vale.
    decide): saudação, apresentação, agradecimento ou contexto da viagem ⇒ silêncio; pergunta ou pedido ⇒ responde.
    Nenhuma palavra decide, qualquer `?` é pergunta e quem já está no local ou chegando para entrar recebe resposta.
    Se a releitura falhar, há uma segunda tentativa curta; falhou de novo, a resposta é enviada.
-   Pedido ainda sem reserva: a nota só é calada depois do aceite. Exceção: a cortesia pura ("ok", item 1) é calada na
-   hora, sem esperar o aceite, como em qualquer fase.
+   Pedido de reserva ainda sem aceite vale como reserva: a nota é calada na hora (titular, 28/12/2026). No primeiro
+   contato, conversa sem reserva e sem evento de consulta também é pedido. Consulta e pedido recusado ficam de fora.
 3. **Rajadas.** O disparo espera o respiro (`AIRBNB_BURST_QUIET_MS` 4 s no Airbnb; `TURN_BURST_QUIET_MS` 6 s na
    geração). Se o hóspede já mandou outra mensagem, a intermediária não gera resposta; a geração da mais nova
    responde AO CONJUNTO (mensagens seguidas formam um único turno). Mensagem nova antes da chamada ao modelo ⇒

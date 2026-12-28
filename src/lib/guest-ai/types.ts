@@ -276,6 +276,8 @@ export interface GuestContext {
   now?: { localDate: string; localTime: string; weekday: string } | null;
   /** Dados da consulta do Airbnb (período, hóspedes, valor); `null` quando não há ou não foi possível ler. */
   inquiry?: InquiryDetails | null;
+  /** A leitura terminou e não há evento de consulta nem de pedido. Falha de leitura NÃO marca: `inquiry` nulo sozinho não prova ausência. */
+  inquiryAbsent?: true;
   /** Ocorrências registradas na estadia (qualquer estado, mesmo resolvidas); `null`/ausente = não lido ou sem reserva. */
   stayIncidents?: { registered: number } | null;
   /** M7.5.36: fatos internos do imóvel (última limpeza com baixa, outra estadia depois); `null`/ausente = sem fato (nunca "não houve"). */

@@ -231,6 +231,9 @@ describe("roteiro: princípios, nas duas IAs", () => {
     for (const s of ["airbnb", "whatsapp", "guide_chat"] as const) {
       const prompt = buildSystemPrompt(s as never);
       expect(prompt).toContain("Oriente somente a etapa atual");
+      expect(prompt).toContain("depende de algo que só ela pode ver, pergunte isso antes de instruir");
+      expect(prompt).toContain("Se um passo simples e seguro serve a todos os caminhos possíveis, oriente só ele e pergunte o resultado");
+      expect(prompt).toContain("O que as fontes da casa já informam é o ponto de partida");
       expect(prompt).toContain("A credencial entra somente na etapa em que será usada");
       expect(prompt).toContain("Perguntas simples, de resposta única, recebem resposta direta");
       expect(prompt).toContain("Uma ideia por parágrafo curto");
