@@ -184,4 +184,4 @@
 - [x] Apagados: `auditoria-ia-2026-11-16.md` (relatório superado), `package-lock.json` (parado desde 06/11; o projeto usa `bun.lock`), pasta `mem/` (cópia da memória parada em 22/10) e a dependência `@tanstack/zod-adapter` (sem nenhum uso).
 - [x] Menções ajustadas: `.prettierignore` e o comentário de `.github/workflows/testes.yml`.
 - [x] Mantidos de propósito: `drizzle.config.ts`, `drizzle/schema.ts`, `drizzle-kit`, `drizzle-orm` e `postgres` (a GOV-2, item 3, manda manter `drizzle/`, usado pelo Lovable).
-- [ ] Regra antiga de tom na pré-reserva (só existia em `mem/`): descartada até resposta do titular.
+- [x] Regra antiga de tom na pré-reserva (só existia em `mem/`): descartada por decisão do titular (28/12).
