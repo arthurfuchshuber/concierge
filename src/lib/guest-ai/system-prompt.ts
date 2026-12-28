@@ -442,6 +442,11 @@ function closedRetryNote(note: string | null | undefined): string | null {
   return note && /^[a-z0-9_ ,:]{1,200}$/.test(note) ? note : null;
 }
 
+/** Só `off` desliga: tudo volta a ir numa mensagem só, sem publicar código. */
+export function splitInputEnabled(env: Record<string, string | undefined>): boolean {
+  return (env["GUEST_AI_SPLIT_INPUT"] ?? "").trim().toLowerCase() !== "off";
+}
+
 /** Só `off` desliga: volta a correção para dentro das instruções de sistema, sem publicar código. */
 export function retryAtEndEnabled(env: Record<string, string | undefined>): boolean {
   return (env["GUEST_AI_RETRY_AT_END"] ?? "").trim().toLowerCase() !== "off";

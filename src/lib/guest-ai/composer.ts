@@ -41,6 +41,7 @@ import { catalogFact } from "@/lib/guest-ai/credential-catalog";
 import { guideSectionsFact } from "@/lib/guest-ai/guide-sections";
 import { reservationLinksFactValue } from "@/lib/guest-ai/reservation-relation";
 import { reservationAlterationFactValue } from "@/lib/guest-ai/reservation-alteration";
+import { groupedSheets } from "@/lib/guest-ai/grouped-sheet";
 import { measureDossiers, type DossierSize } from "@/lib/guest-ai/context-fit";
 import { timeAnchorFact } from "@/lib/guest-ai/time-anchor";
 import { calendarFactValue } from "@/lib/guest-ai/calendar-occupancy";
@@ -113,6 +114,10 @@ export interface ComposeInput {
   nameClaims?: boolean;
   /** A correção vai no fim da mensagem, e o resto fica idêntico ao da primeira tentativa. Ausente ⇒ nas instruções. */
   retryAtEnd?: boolean;
+  /** Ficha do imóvel agrupada (`grouped-sheet.ts`): mesma informação, outra escrita. Ausente ⇒ JSON item a item. */
+  groupedSheet?: boolean;
+  /** O que não muda durante a conversa vai numa mensagem própria (`splitInputEnabled`). Ausente ⇒ tudo numa só. */
+  splitInput?: boolean;
   /**
    * B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote
    * são marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é
@@ -1088,7 +1093,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
         return dossierItem(d, ref, guarded, dossierIds);
       });
       dossierSize = measureDossiers(items);
-      dossierJson = encodeDataBlock(items);
+      dossierJson = input.groupedSheet ? groupedSheets(items, encodeDataBlock) : encodeDataBlock(items);
       // O Explorar do anfitrião NÃO entra no prompt (07/11/2026): é navegação do hóspede, não base nem teto
       // da IA. Lugares e distâncias reais vêm das ferramentas de consulta (Google Places / rotas).
     }
@@ -1149,23 +1154,27 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   // (contexto com o "agora", histórico, fechamento) vem por último. O prefixo idêntico (instruções de sistema +
   // dossiê) é reaproveitado pelo provedor a cada nova mensagem da mesma conversa/imóvel: menos custo e menos
   // latência, sem tirar nada do que o modelo vê.
-  const user = [
+  const stable = [
     preamble,
     ...(dossierBlock ? [dossierBlock] : []),
     ...(livingBlock ? [livingBlock] : []),
     ...(eventsBlock ? [eventsBlock] : []),
     ...(profileBlock ? [profileBlock] : []),
+  ];
+  const live = [
     contextBlock,
     ...(unitsBlock ? [unitsBlock] : []),
     ...(linkedBlock ? [linkedBlock] : []),
     historyBlock,
     ...(sentAfterBlock ? [sentAfterBlock] : []),
     closing,
-    // depois do fechamento e fora de todo bloco de dados: texto do sistema, só com códigos fechados
-    ...(correction ? [correction] : []),
-  ].join("\n\n");
-
-  const messages: ComposedPrompt["messages"] = [{ role: "user", content: user }];
+  ];
+  // depois do fechamento e fora de todo bloco de dados: texto do sistema, só com códigos fechados
+  const tail = correction ? [correction] : [];
+  // 28/12/2026: o provedor quase só reaproveita mensagem inteira; mudou o fim, perdeu a mensagem toda. Mesmo texto e
+  // mesma ordem nos dois formatos: juntar as mensagens com uma linha em branco dá exatamente a mensagem única.
+  const groups = input.splitInput ? [stable, live, tail] : [[...stable, ...live, ...tail]];
+  const messages: ComposedPrompt["messages"] = groups.filter((g) => g.length > 0).map((g) => ({ role: "user", content: g.join("\n\n") }));
   const verdict = evaluateBudget(
     [{ content: system }, ...messages],
     [

@@ -542,6 +542,10 @@ export interface ChainInput {
    * fim da mensagem. Desligada ou ausente ⇒ nas instruções de sistema, como antes.
    */
   retryAtEnd?: boolean;
+  /** Ficha agrupada nesta conversa (`GUEST_AI_GROUPED_SHEET`), decidida UMA VEZ POR TURNO. */
+  groupedSheet?: boolean;
+  /** Entrada dividida em mensagens (`GUEST_AI_SPLIT_INPUT`), decidida UMA VEZ POR TURNO. */
+  splitInput?: boolean;
   /**
    * M7.5.48: depois da releitura, bloqueio só de condução vira aviso no rastro (`checks.conductWarnings`) e a resposta
    * segue. Ausente ou `false` ⇒ ele ainda pede a releitura.
@@ -1131,6 +1135,8 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           ...(stayClaimsOn ? { stayClaims: true } : {}),
           ...(nameClaimsOn ? { nameClaims: true } : {}),
           ...(input.retryAtEnd ? { retryAtEnd: true } : {}),
+          ...(input.groupedSheet ? { groupedSheet: true } : {}),
+          ...(input.splitInput ? { splitInput: true } : {}),
           ...(unitHandles
             ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }
             : {}),

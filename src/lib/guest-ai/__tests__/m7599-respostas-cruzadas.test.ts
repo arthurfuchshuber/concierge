@@ -32,6 +32,7 @@ import { runAirbnbAiTurn } from "@/lib/channex-messages.server";
 import { sendVerdict } from "@/lib/guest-ai/crossed-reply.server";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
 import { completeGuideTurn } from "@/lib/guide-turn.server";
+import { sentData } from "./helpers/turn-provider";
 
 const id = (p: string, n = 1) => `${p}0000000-0000-4000-8000-00000000000${n}`;
 const CONV = id("c"), A = id("e", 1), B = id("e", 2), SAID = id("9"), PROP = id("b"), OWNER = id("a"), RES = id("d");
@@ -80,7 +81,7 @@ const mount = (t: Tables, answers: unknown[] = [REPLY]) => {
     },
   });
   Object.assign(edge, { client, answers, requests: [] });
-  return { client, reads: () => reads, turns: () => (edge.requests as Request[]).filter(isTurn).map((r) => String(r.messages[1]?.content ?? "")) };
+  return { client, reads: () => reads, turns: () => (edge.requests as Request[]).filter(isTurn).map((r) => sentData(r.messages)) };
 };
 const airbnb = (client: unknown) =>
   runAirbnbAiTurn(client, { convId: CONV, threadId: "t1", guestName: "Pessoa Teste", guestContent: "E que horas é a saída?", propertyId: PROP, ownerId: OWNER, propertyName: "Studio Um", guestMessageId: B, guestCreatedAt: B_AT }, { longTurn: true });

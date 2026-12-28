@@ -81,7 +81,8 @@ import { isTeamTopicHold, SUBJECT_CLOSED_NOTE, teamOwnedCases, teamOwnedIncident
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
-import { retryAtEndEnabled } from "@/lib/guest-ai/system-prompt";
+import { groupedSheetFor } from "@/lib/guest-ai/grouped-sheet";
+import { retryAtEndEnabled, splitInputEnabled } from "@/lib/guest-ai/system-prompt";
 import { shownClockKeeper } from "./shown-clock";
 import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
 import type { LlmLogger } from "@/lib/guest-ai/llm/telemetry";
@@ -1287,6 +1288,8 @@ export async function generateGuestAiTurn(
     // M7.5.20 (parte 2): lida UMA vez por turno; só a nova tentativa depois de uma acusação de noite ocupada a usa.
     const stayClaims = stayClaimsEnabled(env);
     const retryAtEnd = retryAtEndEnabled(env);
+    const groupedSheet = groupedSheetFor(turn.conversationId, env);
+    const splitInput = splitInputEnabled(env);
     // M7.5.36 2A: consultas externas do turno (todas as tentativas), gravadas no fim, fora do caminho da resposta
     const toolUses: Array<{ o: ToolCallOutcome; delivered: boolean; at: Date }> = [];
     const buildGenerator = (effort?: "low") => {
@@ -1435,7 +1438,7 @@ export async function generateGuestAiTurn(
             generator = makeGenerator();
           }
         }
-        sentPrompts.push({ system: prompt.system, user: prompt.messages[0]?.content ?? "", by: generator });
+        sentPrompts.push({ system: prompt.system, user: prompt.messages.map((m) => m.content).join("\n\n"), by: generator });
         return generateWithinBudget(prompt, sg); // `generator` é trocado na nova tentativa (cada um serve a 1 chamada)
       },
       // Etapa 2.1B: evidência do `query_portfolio` do gerador DESTA tentativa (o mesmo que acabou de gerar)
@@ -1470,7 +1473,7 @@ export async function generateGuestAiTurn(
     let chainRuns = 1;
     let retryUsed: string | null = null;
     let outcome = await runTurnChain(
-      { turn, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
+      { turn, groupedSheet, splitInput, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
       fresh(firstMark),
     );
     // Etapa 2.1B — unidades recusadas: só HASH truncado (SHA-256) vai ao rastro; os nomes nunca saem da memória.
@@ -1535,7 +1538,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = "model_truncated_or_timeout";
       outcome = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
+        { turn, groupedSheet, splitInput, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
         fresh(),
       );
       await noteUnits(outcome);
@@ -1563,7 +1566,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = "reservation_changed";
       outcome = await runTurnChain(
-        { turn, traceId: claimed!.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
+        { turn, groupedSheet, splitInput, traceId: claimed!.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
         fresh(),
       );
       await noteUnits(outcome);
@@ -1596,7 +1599,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = closedNote;
       outcome = await runTurnChain(
-        { turn, traceId: claimed!.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: closedNote, unitRefsV7, credentialDecision, retryAtEnd },
+        { turn, groupedSheet, splitInput, traceId: claimed!.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: closedNote, unitRefsV7, credentialDecision, retryAtEnd },
         fresh(),
       );
       await noteUnits(outcome);
@@ -1640,7 +1643,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       let next = await runTurnChain(
-        { turn, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
+        { turn, groupedSheet, splitInput, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
         fresh(),
       );
       await noteUnits(next);
@@ -1683,7 +1686,7 @@ export async function generateGuestAiTurn(
           chainRuns += 1;
           retryUsed = `${note.slice(0, 90)}|resgate`;
           next = await runTurnChain(
-            { turn, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
+            { turn, groupedSheet, splitInput, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
             fresh(),
           );
           await noteUnits(next);
@@ -1864,6 +1867,9 @@ export async function generateGuestAiTurn(
       ...(closedNote ? [closedNote] : []),
       ...cutNotes,
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
+      // os formatos da entrada se comparam pelo rastro, com ou sem resposta
+      `ficha:${groupedSheet ? "agrupada" : "itens"}`,
+      `entrada:${splitInput ? "dividida" : "unica"}`,
     ];
     // F4 (só medição): por último, para nunca cortar as marcas que já existiam (o banco guarda 500 caracteres).
     const gaps = declaredGapsCode("decision" in outcome ? outcome.decision : null);
