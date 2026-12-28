@@ -62,8 +62,10 @@ async function visiblePropertyIds(
 }
 
 /** Desconectar/reativar uma conta do Airbnb arquiva ou devolve imóveis: só o titular da conta pode. */
-function assertAccountOwner(userId: string, accountId: string) {
-  if (userId !== accountId) throw new Error("Somente o titular da conta pode desconectar ou reativar contas do Airbnb.");
+/** Conta do Airbnb é da EMPRESA (28/12/2026): conectar, reativar e desconectar só titular, sócio ou administrador. */
+async function assertAccountOwner(userId: string, accountId: string) {
+  const { assertCompanyManager } = await import("@/lib/account-management.server");
+  await assertCompanyManager(userId, accountId);
 }
 
 /** Todos os anúncios dos canais do Airbnb já conectados à conta. */
@@ -342,7 +344,7 @@ export const startAirbnbConnect = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
-    assertAccountOwner(context.userId, accountId);
+    await assertAccountOwner(context.userId, accountId);
     const { startConnect, registry } = await import("@/lib/airbnb-accounts.server");
     if (data.reauthChannelId) {
       const mine = await registry(admin, accountId, true);
@@ -361,7 +363,7 @@ export const checkAirbnbReconnection = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => Base.extend({ channelId: z.string().min(8).max(64) }).parse(i))
   .handler(async ({ data, context }) => {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
-    assertAccountOwner(context.userId, accountId);
+    await assertAccountOwner(context.userId, accountId);
     const { registry, accountAuthorized, reactivate } =
       await import("@/lib/airbnb-accounts.server");
     const mine = await registry(admin, accountId, true);
@@ -381,6 +383,7 @@ export const detectAirbnbConnection = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => Base.extend({ baseline: z.array(z.string()).max(500) }).parse(i))
   .handler(async ({ data, context }) => {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
+    await assertAccountOwner(context.userId, accountId);
     const { requireMemberPermission } = await import("@/lib/member-permissions.server");
     await requireMemberPermission(context.supabase as never, context.userId, accountId, "clients_manage");
     const { detectNew } = await import("@/lib/airbnb-accounts.server");
@@ -397,7 +400,7 @@ export const disconnectAirbnbAccount = createServerFn({ method: "POST" })
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runDisconnectAirbnbAccount = createServerOnlyFn(async (data: ReturnType<typeof parseDisconnectAirbnbAccount>, context: ScreenContext) => {
     const { accountId, admin } = await ctx(context.supabase, context.userId, data.accountOwnerId);
-    assertAccountOwner(context.userId, accountId);
+    await assertAccountOwner(context.userId, accountId);
     const { disconnect } = await import("@/lib/airbnb-accounts.server");
     const result = await disconnect(admin, accountId, data.channelId);
     // M5.2: as gravações deste arquivo usam o cliente de serviço, que a trilha automática do banco ignora; o autor é

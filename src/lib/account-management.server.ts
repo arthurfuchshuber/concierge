@@ -59,3 +59,15 @@ export async function resolveTeamReadScope(
   const { visiblePropertyIds } = await import("@/lib/permissions/property-scope.server");
   return { ownerId, allowed: await visiblePropertyIds(userId, ownerId) };
 }
+
+/**
+ * Trava das rotinas que já recebem a CONTA resolvida (contas do Airbnb): titular, sócio ou administrador passam;
+ * o resto da equipe recebe a recusa. Leitura que falha = recusa.
+ */
+export async function assertCompanyManager(userId: string, accountId: string): Promise<void> {
+  if (userId === accountId) return;
+  if (await isAccountPartner(userId, accountId)) return;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (error || !data) throw new Error(COMPANY_MANAGER_ONLY_MESSAGE);
+}

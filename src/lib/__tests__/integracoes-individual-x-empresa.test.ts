@@ -30,7 +30,7 @@ vi.mock("@/lib/permissions/property-scope.server", () => ({ visiblePropertyIds: 
 vi.mock("@/lib/app-user-connections.server", () => ({ getConnectionKeyForUser: async (userId: string) => { h.keyUser.push(userId); return null; } }));
 vi.mock("@/lib/integration-raw.server", () => ({ rawKeeper: () => undefined }));
 
-import { COMPANY_MANAGER_ONLY_MESSAGE, resolveManagedAccountOwnerId, resolveTeamReadScope } from "../account-management.server";
+import { assertCompanyManager, COMPANY_MANAGER_ONLY_MESSAGE, resolveManagedAccountOwnerId, resolveTeamReadScope } from "../account-management.server";
 import { mirrorScope } from "../google-calendar-mirror.server";
 import { getMyGoogleCalendarStatus } from "../google-calendar.functions";
 
@@ -57,6 +57,15 @@ describe("individual × empresa nas integrações", () => {
     await expect(managed("prestador")).rejects.toThrow(COMPANY_MANAGER_ONLY_MESSAGE);
     h.admin = true;
     expect(await managed("atendente")).toBe("conta");
+  });
+
+  it("conta do Airbnb (conectar, reativar, desconectar): titular, sócio e administrador; o resto da equipe não", async () => {
+    await expect(assertCompanyManager("conta", "conta")).resolves.toBeUndefined();
+    await expect(assertCompanyManager("socio", "conta")).resolves.toBeUndefined();
+    await expect(assertCompanyManager("atendente", "conta")).rejects.toThrow(COMPANY_MANAGER_ONLY_MESSAGE);
+    await expect(assertCompanyManager("prestador", "conta")).rejects.toThrow(COMPANY_MANAGER_ONLY_MESSAGE);
+    h.admin = true;
+    await expect(assertCompanyManager("atendente", "conta")).resolves.toBeUndefined();
   });
 
   it("consulta do que é da empresa: equipe vê os imóveis que atende; prestador fica fora", async () => {

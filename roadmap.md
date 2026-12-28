@@ -172,6 +172,9 @@
 - [x] Da empresa: equipe vê "Conectada"/"Inativa"; consulta de ClickSign e IA no Airbnb; titular, sócio ou administrador alteram IA no Airbnb, Bancos e ClickSign.
 - [x] Asaas e BTG: o servidor recusa quem não é o titular. API: chave de membro só altera integração da empresa se a pessoa for sócia.
 - [x] Conferido na prévia como a Josieli (cards e botões); testes de integrações e API verdes.
+- [x] Contas do Airbnb (conectar, reativar, desconectar): titular, sócio ou administrador; antes só o titular, e a detecção de conta nova aceitava quem tinha "gerenciar clientes".
+- [ ] Modo Leve/Full e anúncios gêmeos: as rotinas da tela exigem administrador da plataforma (mais restrito que a regra); não alterado.
+- [ ] Teste `m72-turn-trace` do Assistente (esforço "auto" × "max") falha sem relação com esta mudança; não investigado.
 - [ ] Sócio em Asaas e BTG: as rotinas ainda gravam na conta de quem age; falta resolverem a conta.
 - [ ] Notas Fiscais para o sócio: aguarda resposta do titular (hoje só o titular, regra de 14/11).
 - [ ] Teste `fase59` "dois toques ao mesmo tempo pagam uma vez só" (Asaas) já falhava antes desta mudança; não investigado.
