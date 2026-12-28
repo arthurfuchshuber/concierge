@@ -13,7 +13,10 @@ async function handle(request: Request): Promise<Response> {
   const out = await runHandoffWatchdog();
   // M7.5.54: decisões que esperam o toque da equipe com a conversa ainda na IA (o vigia acima só vê "Humano")
   const { runDecisionFollowUps } = await import("@/lib/guest-ai-decision-followup.server");
-  return Response.json({ ...out, decisions: await runDecisionFollowUps() });
+  const decisions = await runDecisionFollowUps();
+  // M7.5.97: consulta parada há 3 h, com o período ainda livre
+  const { runInquiryFollowUps } = await import("@/lib/inquiry-followup.server");
+  return Response.json({ ...out, decisions, inquiries: await runInquiryFollowUps() });
 }
 
 export const Route = createFileRoute("/api/public/cron/handoff-watchdog")({

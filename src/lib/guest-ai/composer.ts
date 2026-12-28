@@ -41,6 +41,7 @@ import { catalogFact } from "@/lib/guest-ai/credential-catalog";
 import { guideSectionsFact } from "@/lib/guest-ai/guide-sections";
 import { reservationLinksFactValue } from "@/lib/guest-ai/reservation-relation";
 import { reservationAlterationFactValue } from "@/lib/guest-ai/reservation-alteration";
+import { measureDossiers, type DossierSize } from "@/lib/guest-ai/context-fit";
 import { timeAnchorFact } from "@/lib/guest-ai/time-anchor";
 import { calendarFactValue } from "@/lib/guest-ai/calendar-occupancy";
 import type { ComposedPrompt, ConversationContext, UnitHandleTableLike } from "@/lib/guest-ai/orchestrator/contracts";
@@ -213,6 +214,8 @@ export type ComposeResult =
       kind: "prompt";
       prompt: ComposedPrompt;
       metrics: BudgetMetrics;
+      /** Só medição: quanto das fichas é informação e quanto é forma. `null` = sem ficha. */
+      dossierSize: DossierSize | null;
       manifest: ComposeManifest;
       guardMetrics: GuardMetrics;
       dossierRefs: DossierRef[];
@@ -689,6 +692,29 @@ function buildContextData(
       valor: { tipos: g.credentialsReturned, situacao: "faltavam quando o hóspede pediu e não foram entregues; agora existem" },
       origem: "cadastro_do_imovel_sem_valores",
     });
+  // M7.5.94: por que a IA fala sem a pessoa ter escrito agora. Fato; ela decide o que escrever.
+  if (g.forgottenQuestion)
+    facts.push({
+      id: "ctx:pergunta_que_ficou_sem_resposta",
+      valor: {
+        situacao: "a equipe falou por último e uma pergunta da pessoa ficou sem resposta; ela não escreveu de novo",
+        o_que_sai: "só a resposta que já existe e ainda serve no momento dela; aviso de espera ou de que vai verificar não é enviado",
+      },
+      origem: "sistema",
+    });
+  // M7.5.97: retomada de consulta parada. Fato; a IA julga se há algo a acrescentar e, se não houver, cala.
+  if (g.inquiryFollowUp)
+    facts.push({
+      id: "ctx:consulta_parada",
+      valor: {
+        situacao: "a pessoa consultou e não reservou; a última fala é nossa e ela não escreveu desde então; o período dela segue livre",
+        horas_desde_a_nossa_ultima_fala: g.inquiryFollowUp.hoursSince,
+        vez: "única vez em que você volta a ela por iniciativa própria, mesmo que já a tenha convidado a reservar",
+        o_que_sai: "só algo curto que a ajude a decidir e que ainda não foi dito; sem isso, ou se ela recusou claramente ou se despediu, silêncio",
+        limites: "sem urgência criada, sem preço, desconto ou condição, sem dizer quantas pessoas olham ou quantas vagas restam",
+      },
+      origem: "sistema",
+    });
   // UX-7: seções que existem no guia deste imóvel (só no chat do guia, com a chave ligada).
   if (g.guideSections?.length)
     facts.push({ id: "ctx:secoes_do_guia", valor: guideSectionsFact(g.guideSections), origem: "guia_publicado_do_imovel" });
@@ -704,11 +730,17 @@ function buildContextData(
   }
   // só os nomes do cadastro; na v8 quem os traz é o catálogo
   const labels = catalog ? undefined : g.access?.releasedLabels;
-  const released = labels && ctx.credentialPolicy.decision === "allow" ? [...labels.access, ...labels.others].map((l) => guarded(l, "credential_label")) : [];
+  // M7.5.95: liberado, a lista vai sempre, mesmo vazia; antes da liberação nada se diz sobre o cadastro
+  const released =
+    catalog || ctx.credentialPolicy.decision !== "allow"
+      ? {}
+      : labels
+        ? { credenciais_liberadas: [...labels.access, ...labels.others].map((l) => guarded(l, "credential_label")), lista_completa: labels.incomplete !== true }
+        : { credenciais_liberadas: "leitura_indisponivel" };
   facts.push(
     {
       id: "ctx:liberacao_credenciais",
-      valor: { decisao: ctx.credentialPolicy.decision, motivo: ctx.credentialPolicy.reason, ...(released.length ? { credenciais_liberadas: released } : {}) },
+      valor: { decisao: ctx.credentialPolicy.decision, motivo: ctx.credentialPolicy.reason, ...released },
       origem: "politica_d9",
     },
     { id: "ctx:entrada_antecipada", valor: stayFact("early", op), origem: op?.stayAuthorizations ? "verificacao_formal" : "backend" },
@@ -987,6 +1019,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
   let sentAfterJson: string | null = null;
   let linkedJson: string | null = null;
   let dossierJson: string | null = null;
+  let dossierSize: DossierSize | null = null;
   let profileJson: string | null = null;
   const profileIds: string[] = [];
   let eventsJson: string | null = null;
@@ -1054,6 +1087,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
         dossierRefs.push({ ref, propertyId: d.propertyId, role: d.role });
         return dossierItem(d, ref, guarded, dossierIds);
       });
+      dossierSize = measureDossiers(items);
       dossierJson = encodeDataBlock(items);
       // O Explorar do anfitrião NÃO entra no prompt (07/11/2026): é navegação do hóspede, não base nem teto
       // da IA. Lugares e distâncias reais vêm das ferramentas de consulta (Google Places / rotas).
@@ -1175,6 +1209,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
       ...(input.unitsV7 ? { unitHandles: input.unitsV7.handles } : {}),
     },
     metrics: verdict.metrics,
+    dossierSize,
     manifest: {
       promptVersion: input.unitsV7 ? PROMPT_VERSION_V7 : PROMPT_VERSION,
       guard: { id: guard.id, version: guard.version },

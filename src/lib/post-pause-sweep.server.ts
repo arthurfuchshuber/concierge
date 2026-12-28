@@ -173,6 +173,87 @@ export function planPostPauseSweep(
   return { triggerId: last.m.id, triggerCreatedAt: last.m.created_at as string, pauseEndsAt: new Date(pauseEnd).toISOString() };
 }
 
+// ── Reserva da vez (M7.5.94) ──────────────────────────────────────────────────────────────────────────────────
+
+export const PAUSE_RESUME_EVENT = "guest_ai.pause_resume";
+/**
+ * Sem geração, o disparo pode ainda estar na fila: até 180 s atrás do lote anterior (maior prazo de uma rotina), mais
+ * 45 s de espera da reserva e 95 s de turno = 320 s. Não encurte sem ler a fila: turno na fila não é turno morto.
+ */
+export const NO_GENERATION_MIN_MS = 330_000;
+/** Quanto vale cada reserva. Vencida sem geração, o turno morreu: a tentativa seguinte pode vir; depois da última, a equipe. */
+export const PAUSE_RESUME_LEASES_MS = [NO_GENERATION_MIN_MS, 2 * NO_GENERATION_MIN_MS, NO_GENERATION_MIN_MS] as const;
+
+/** Fim da pausa em que a última fala do hóspede chegou; `null` = ela não chegou durante uma pausa. */
+export function pauseEndOf(messages: readonly SweepMessage[]): { messageId: string; endsAt: string } | null {
+  const last = lastSpeech(messages);
+  if (!last || !isGuest(last.m)) return null;
+  const human = visibleInOrder(messages).filter((r) => isHuman(r.m) && r.t < last.t).at(-1);
+  if (!human || last.t > human.t + HUMAN_PAUSE_WINDOW_MS) return null;
+  return { messageId: last.m.id, endsAt: new Date(human.t + HUMAN_PAUSE_WINDOW_MS).toISOString() };
+}
+
+/**
+ * Decisão PURA: qual tentativa pode ser reservada agora. `at[n]` = quando a tentativa n foi reservada. Geração encerrada
+ * depois da reserva prova que aquele turno terminou, e a vez fica livre antes do prazo.
+ */
+export function nextPauseAttempt(
+  at: ReadonlyArray<number | null>,
+  generations: readonly SweepGeneration[],
+  nowMs: number,
+  leases: readonly number[] = PAUSE_RESUME_LEASES_MS,
+): number | "wait" | "exhausted" {
+  const used = at.reduce<number>((last, x, n) => (x !== null ? n : last), -1);
+  if (used < 0) return 0;
+  const since = at[used]!;
+  const over = generations.some((g) => g.state !== "generating" && (ms(g.created_at) ?? -Infinity) >= since);
+  if (!over && nowMs - since < leases[Math.min(used, leases.length - 1)]!) return "wait";
+  return used + 1 < PAUSE_RESUME_LEASES_MS.length ? used + 1 : "exhausted";
+}
+
+type PauseKey = { messageId: string; endsAt: string };
+/** O fim da pausa entra na chave: fala nova da equipe abre outra espera, com reservas próprias. */
+const attemptKey = (k: PauseKey, n: number) => `${k.messageId}:${k.endsAt}:${n + 1}`;
+
+/** Quando cada tentativa foi reservada. Lança se não deu para ler: sem saber, ninguém retoma. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function readPauseAttempts(db: any, k: PauseKey, type = PAUSE_RESUME_EVENT): Promise<Array<number | null>> {
+  const { eventIdOf } = await import("@/lib/audit/events.server");
+  const ids = PAUSE_RESUME_LEASES_MS.map((_, n) => eventIdOf(type, attemptKey(k, n)));
+  const { data, error } = await db.from("ai_system_events").select("id, created_at").in("id", ids);
+  if (error || !Array.isArray(data)) throw new Error("attempts_read_failed");
+  const seen = new Map((data as Array<{ id: string; created_at: string | null }>).map((e) => [e.id, ms(e.created_at) ?? Infinity]));
+  return ids.map((id) => seen.get(id) ?? null);
+}
+
+/** Reserva a tentativa `n` (0 = primeira). A chave da tabela garante um dono só, mesmo com execuções simultâneas. */
+export async function claimPauseAttempt(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  db: any,
+  c: ResumableConversation,
+  k: PauseKey,
+  n: number,
+  origin: "sweep" | "release" | { type: string; teamUntil: string },
+): Promise<"inserted" | "exists" | "failed"> {
+  const { eventIdOf, tryClaimSystemEvent } = await import("@/lib/audit/events.server");
+  const { data: prop } = await db.from("properties").select("owner_id").eq("id", c.property_id).maybeSingle();
+  const type = typeof origin === "string" ? PAUSE_RESUME_EVENT : origin.type;
+  return await tryClaimSystemEvent(db, {
+    id: eventIdOf(type, attemptKey(k, n)),
+    tenantId: (prop as { owner_id?: string | null } | null)?.owner_id ?? null,
+    actorType: "AI_AGENT",
+    eventType: type,
+    eventCategory: "CONVERSATION",
+    entityType: "property_chat_message",
+    entityId: k.messageId,
+    source: "guest_ai",
+    result: "pending",
+    conversationId: c.id,
+    propertyId: c.property_id,
+    metadata: { attempt: n + 1, pause_ends_at: k.endsAt, ...(typeof origin === "string" ? { origin } : { team_until: origin.teamUntil }), contract_version: 1 },
+  });
+}
+
 export interface SweepResult {
   checked: number;
   eligible: number;
@@ -235,7 +316,7 @@ export async function resumeConversation(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: any,
   listed: ResumableConversation,
-  plan: { triggerId: string; triggerCreatedAt: string; discardBefore: string; credentialResumeOf?: string },
+  plan: { triggerId: string; triggerCreatedAt: string; discardBefore: string; credentialResumeOf?: string; afterTeam?: string },
   deps: SweepDeps,
   claim?: () => Promise<boolean>,
 ): Promise<boolean> {
@@ -315,6 +396,7 @@ export async function resumeConversation(
     propertyName: ((prop as { name?: string | null }).name ?? "") as string,
     guestMessageId: plan.triggerId,
     guestCreatedAt: plan.triggerCreatedAt,
+    ...(plan.afterTeam ? { afterTeam: plan.afterTeam } : {}),
     ...(plan.credentialResumeOf ? { credentialResumeOf: plan.credentialResumeOf } : {}),
   };
   // mesmo disparo do webhook (17/11/2026): turno em requisição própria, com o prazo longo; falhou ⇒ roda aqui
@@ -347,6 +429,7 @@ export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResu
     const rows = (convs ?? []) as ResumableConversation[];
     res.checked = rows.length;
 
+    const quiet: Array<{ c: ResumableConversation; list: SweepMessage[] }> = [];
     for (const c of rows) {
       if (res.answered + res.skipped >= cfg.perRun) break;
       // conversa assumida por uma PESSOA no painel: não é resíduo do Airbnb, a IA não retoma
@@ -361,7 +444,10 @@ export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResu
         const list = (msgs ?? []) as SweepMessage[];
         // só consulta as gerações quando a conversa já passou nos filtros baratos
         const cheap = planPostPauseSweep(list, () => [], nowMs, cfg);
-        if (!cheap) continue;
+        if (!cheap) {
+          quiet.push({ c, list });
+          continue;
+        }
         const { data: gens } = await db
           .from("guest_ai_turns")
           .select("created_at, state, outcome_code, context_human_in_command")
@@ -373,13 +459,42 @@ export async function runPostPauseSweep(deps: SweepDeps = {}): Promise<SweepResu
         const created = generations.map((g) => g.created_at ?? "");
         const plan = planPostPauseSweep(list, () => created, nowMs, cfg);
         if (!plan) continue;
+        // M7.5.94: a execução anterior já reservou esta mensagem e o turno dela ainda pode estar na fila ou gerando
+        const key = { messageId: plan.triggerId, endsAt: plan.pauseEndsAt };
+        const attempt = nextPauseAttempt(await readPauseAttempts(db, key), generations, nowMs);
+        if (typeof attempt === "string") continue; // esgotadas: `runDeadTurnResume` avisa a equipe
         res.eligible++;
 
-        if (!(await resumeConversation(db, c, { ...plan, discardBefore: plan.pauseEndsAt }, deps))) continue;
+        let claimed = false;
+        const claim = async () => {
+          claimed = true;
+          return (await claimPauseAttempt(db, c, key, attempt, "sweep")) === "inserted";
+        };
+        try {
+          if (!(await resumeConversation(db, c, { ...plan, discardBefore: plan.pauseEndsAt }, deps, claim))) continue;
+        } catch (e) {
+          // falhou antes de reservar: a tentativa conta assim mesmo, para a próxima esperar a vez
+          if (!claimed) await claim();
+          throw e;
+        }
         res.answered++;
       } catch (e) {
         res.skipped++;
         console.error("[post-pause-sweep] conversa falhou", e instanceof Error ? e.name : "erro");
+      }
+    }
+    // depois de quem espera resposta, e com limite próprio: a leitura nunca adia uma retomada
+    const { checkForgotten, FORGOTTEN_PER_RUN } = await import("@/lib/forgotten-question.server");
+    let reads = 0;
+    for (const { c, list } of quiet) {
+      if (reads >= FORGOTTEN_PER_RUN) break;
+      try {
+        const seen = await checkForgotten(db, c, list, nowMs, cfg, deps);
+        if (seen !== "none") reads++;
+        if (seen === "resumed") res.answered++;
+      } catch (e) {
+        reads++;
+        console.error("[post-pause-sweep] leitura falhou", e instanceof Error ? e.name : "erro");
       }
     }
   } catch (e) {
@@ -548,6 +663,14 @@ async function tryResume(conversationId: string, deps: SweepDeps, mayWait: boole
   if (!plan) return "not_eligible";
   const waitMs = mayWait ? deliveryWaitMs(generations, nowMs) : 0;
   if (waitMs > 0) return { waitMs };
-  const ok = await resumeConversation(db, c, { ...plan, discardBefore: new Date(nowMs).toISOString() }, deps);
+  // M7.5.94: a devolução e a varredura disputam a mesma reserva; a ordem da equipe só espera um turno que pode estar vivo
+  const key = pauseEndOf(list);
+  const claim = async (): Promise<boolean> => {
+    if (!key) return true;
+    const attempt = nextPauseAttempt(await readPauseAttempts(db, key), generations, nowMs, [NO_GENERATION_MIN_MS]);
+    if (attempt === "wait") return false;
+    return attempt === "exhausted" || (await claimPauseAttempt(db, c, key, attempt, "release")) !== "exists";
+  };
+  const ok = await resumeConversation(db, c, { ...plan, discardBefore: new Date(nowMs).toISOString() }, deps, claim);
   return ok ? "resumed" : "not_eligible";
 }

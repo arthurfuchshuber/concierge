@@ -339,6 +339,10 @@ export interface GuestContext {
   guideSections?: import("@/lib/guest-ai/guide-sections").GuideSectionKey[];
   /** M7.1-CREDS-04 (etapa B): só na retomada. Tipos que faltavam quando o hóspede pediu e agora existem. */
   credentialsReturned?: readonly string[];
+  /** M7.5.97: a IA volta a uma consulta parada; a pessoa não escreveu agora. Horas desde a nossa última fala. */
+  inquiryFollowUp?: { hoursSince: number };
+  /** M7.5.94: só na volta por pergunta que a equipe deixou sem resposta. */
+  forgottenQuestion?: true;
   audiences: GuestAudience[];
   access: {
     credentialsAllowed: boolean;
@@ -351,7 +355,7 @@ export interface GuestContext {
     /** M7.5.62: instrução cadastrada de porta e portão, já sem senha; só com a credencial liberada agora. */
     entryInstruction?: { text: string; partial: boolean } | { unavailable: "withheld" | "read_failed" } | null;
     /** Nomes das credenciais liberadas neste turno (NUNCA valores), para a IA dizer o que cada uma abre. */
-    releasedLabels?: { access: string[]; others: string[]; names?: { lock?: string; gate?: string } };
+    releasedLabels?: { access: string[]; others: string[]; names?: { lock?: string; gate?: string }; /** há credencial cadastrada cujo nome não pôde vir: a lista não prova ausência */ incomplete?: true };
     accessMethod?: "autonomous" | "autonomous_unconfigured" | "in_person" | "unknown";
     /** M7.5.2: detalhe (configuração do código, origem, conflito oficial × cadastro). Só modalidade, nunca valor. */
     accessDetail?: import("@/lib/guest-ai/data/credentials.server").AccessMethodResolution;

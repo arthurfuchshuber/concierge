@@ -59,6 +59,12 @@ export type ModelCaseRelation = (typeof CASE_RELATIONS)[number];
 export const HANDOFF_URGENCIES = ["low", "normal", "high"] as const;
 export type HandoffUrgency = (typeof HANDOFF_URGENCIES)[number];
 
+/** M7.5.94: fala da equipe em que a resposta se apoia (`ModelDecision.teamStatus`). */
+export interface TeamStatusSignal {
+  quote: string;
+  laterIsOther: boolean;
+}
+
 /** O que o MODELO devolve (JSON). Validado por `decision.ts` com parse estrito. */
 export interface ModelDecision {
   strategy: Strategy;
@@ -135,6 +141,12 @@ export interface ModelDecision {
    * trecho literal e, em `rest`, o que da mesma pergunta ainda espera a equipe; `policy/team-topic.ts` confere e decide se o assunto acabou. Opcional da v6; malformado ⇒ `null`.
    */
   requestWithdrawn?: { quote: string; rest?: string } | null;
+  /**
+   * M7.5.94: a resposta fala do problema que está com a equipe pelo que a própria equipe já disse à pessoa. O modelo lê a
+   * conversa e aponta o trecho literal da fala mais recente dela sobre o assunto; `laterIsOther` = as falas da equipe
+   * depois dessa tratam de outra coisa. O código confere só fatos (`policy/team-topic.ts`). Opcional da v6; malformado ⇒ `null`.
+   */
+  teamStatus?: TeamStatusSignal | null;
   /**
    * M7.5.17 (etapa C): mensagens que estavam sem resposta por falha da IA e que esta resposta atende (`hist:guest:hN`).
    * Só existe no turno cujo prompt a pediu.

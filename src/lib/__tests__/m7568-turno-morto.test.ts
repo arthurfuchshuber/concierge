@@ -688,3 +688,151 @@ describe("M7.5.88 · guia: a IA escreveu e a resposta não chegou", () => {
 
   const deliveryId = async () => (await import("../audit/events.server")).eventIdOf(DELIVERY, "g-escrita");
 });
+
+/** M7.5.94: varredura pós-pausa, reserva, disparo, turno do Airbnb, barreira e aviso REAIS, minuto a minuto. */
+describe("retomada depois da pausa · uma vez só, e nunca abandonada", () => {
+  const paused = (o: Parameters<typeof seed>[1] = {}) =>
+    seed("airbnb", {
+      gens: [],
+      messages: [msg("h1", "human", 0), msg(G1, "guest", 3)],
+      conv: { ai_paused: true, paused_until: at(10), last_message_at: at(3) },
+      ...o,
+    });
+  const resume = async (min: number) => {
+    vi.setSystemTime(T0 + min * 60_000);
+    const { runPostPauseSweep } = await import("../post-pause-sweep.server");
+    return runPostPauseSweep({ db: makeDb(), env: {} });
+  };
+  const reserved = () => events("guest_ai.pause_resume");
+
+  it("um minuto depois da espera a IA responde, e só uma vez", async () => {
+    paused();
+    expect(await resume(10)).toMatchObject({ answered: 0 });
+    expect(await resume(10.6)).toMatchObject({ answered: 1 });
+    await deliver();
+    for (const m of [11.6, 12.6, 17, 30]) await resume(m);
+    expect([sent(), h.queue.length, reserved().length]).toEqual([1, 0, 1]);
+  });
+
+  it("a reserva guarda só dado técnico, com o dono da conta", async () => {
+    paused();
+    await resume(10.6);
+    expect(reserved()[0]).toMatchObject({
+      tenant_id: OWNER,
+      entity_id: G1,
+      result: "pending",
+      metadata: { attempt: 1, pause_ends_at: at(10), origin: "sweep", contract_version: 1 },
+    });
+  });
+
+  it("duas execuções ao mesmo tempo (a de 1 e a de 5 minutos): um disparo", async () => {
+    paused();
+    await Promise.all([resume(10.6), resume(10.6)]);
+    expect([h.queue.length, reserved().length]).toEqual([1, 1]);
+  });
+
+  it("disparo parado na fila: as execuções seguintes não disparam outro", async () => {
+    paused();
+    for (const m of [10.6, 11.6, 12.6, 13.6, 14.6, 15.6]) await resume(m);
+    expect(h.queue).toHaveLength(1);
+    await deliver();
+    expect([sent(), h.calls]).toEqual([1, 1]);
+  });
+
+  it("turno que morre sem deixar geração: recuo entre as tentativas e um aviso à equipe no fim", async () => {
+    paused();
+    const tries: number[] = [];
+    for (let m = 11; m < 60; m++) {
+      await resume(m);
+      if (h.queue.length) tries.push(m);
+      h.queue = [];
+      if (!h.push) await sweep(m);
+      if (h.push && !tries.includes(-m) && conv()["status"] === "needs_human") break;
+    }
+    expect(tries).toEqual([11, 17, 28]);
+    expect([h.push, sent()]).toEqual([1, 0]);
+    expect(conv()["handoff_reason"]).toContain("depois da pausa");
+    // a equipe devolve sem responder: nem disparo nem segundo aviso
+    conv()["status"] = "ai";
+    await resume(70);
+    await sweep(70);
+    expect([h.queue.length, h.push]).toEqual([0, 1]);
+  });
+
+  it("antes de esgotar as tentativas a outra rotina não avisa nem dispara", async () => {
+    paused();
+    await resume(11);
+    h.queue = [];
+    expect(await sweep(20)).toMatchObject({ resumed: 0, alerted: 0 });
+  });
+
+  it("turno que morre já gerando: quem retoma é a rotina do turno morto, e a varredura não repete", async () => {
+    paused();
+    await resume(11);
+    h.die = true;
+    await deliver();
+    h.die = false;
+    expect(await resume(12)).toMatchObject({ answered: 0 });
+    expect(await sweep(16)).toMatchObject({ resumed: 1 });
+    await deliver();
+    expect([sent(), h.queue.length, h.push]).toEqual([1, 0, 0]);
+  });
+
+  it("a equipe fala entre a reserva e o turno: a IA se cala", async () => {
+    paused();
+    await resume(10.6);
+    h.t["property_chat_messages"]!.push(msg("h2", "human", 10.7));
+    Object.assign(conv(), { ai_paused: true, paused_until: at(20.7) });
+    await deliver();
+    expect([sent(), h.push]).toEqual([0, 0]);
+  });
+
+  it("a equipe fala enquanto a IA escreve: a última conferência descarta a resposta", async () => {
+    paused();
+    await resume(10.6);
+    h.during = () => void h.t["property_chat_messages"]!.push(msg("h2", "human", 10.7));
+    await deliver();
+    expect([h.calls, sent()]).toEqual([1, 0]);
+  });
+
+  it("nova fala da equipe e nova pergunta: reserva nova, contada do novo fim da espera", async () => {
+    paused();
+    await resume(10.6);
+    h.queue = [];
+    h.t["property_chat_messages"]!.push(msg("h2", "human", 11), msg("g2", "guest", 12));
+    Object.assign(conv(), { ai_paused: true, paused_until: at(21), last_message_at: at(12) });
+    expect(await resume(20)).toMatchObject({ answered: 0 });
+    expect(await resume(21.6)).toMatchObject({ answered: 1 });
+    expect(reserved().map((e) => (e["metadata"] as Row)["pause_ends_at"])).toEqual([at(10), at(21)]);
+  });
+
+  it("a chave traz o fim da espera: reservas de uma espera não gastam as de outra", async () => {
+    const { readPauseAttempts } = await import("../post-pause-sweep.server");
+    paused();
+    await resume(10.6);
+    const used = async (endsAt: string) => (await readPauseAttempts(makeDb(), { messageId: G1, endsAt })).filter((x) => x !== null).length;
+    expect([await used(at(10)), await used(at(21))]).toEqual([1, 0]);
+  });
+
+  it("reserva que não grava, ou que não dá para ler: ninguém dispara", async () => {
+    paused();
+    h.failInsert = "guest_ai.pause_resume";
+    expect(await resume(11)).toMatchObject({ answered: 0 });
+    h.failInsert = "";
+    h.failRead = "ai_system_events";
+    expect(await resume(12)).toMatchObject({ answered: 0 });
+    expect(h.queue).toHaveLength(0);
+    h.failRead = "";
+    expect(await resume(13)).toMatchObject({ answered: 1 });
+  });
+
+  it("falha antes do disparo também conta: a próxima espera a vez", async () => {
+    paused({ gens: [gen({ created_at: at(3.1), state: "available", outcome_code: null, context_human_in_command: true })] });
+    h.failRelease = true;
+    await resume(11);
+    await resume(12);
+    expect(reserved()).toHaveLength(1);
+    h.failRelease = false;
+    expect(await resume(17)).toMatchObject({ answered: 1 });
+  });
+});

@@ -19,7 +19,12 @@
  *
  * M7.5.87: a pessoa também pode DESISTIR do pedido ou aceitar a regra. Aí não há mais assunto da equipe: o cartão sai e a
  * IA responde normalmente. A IA declara (`requestWithdrawn`); aqui se confere o que dá para provar.
+ *
+ * M7.5.94: sobre um problema que está com a equipe, a IA também pode responder pelo que a PRÓPRIA equipe já disse à pessoa
+ * (vai verificar, está verificando, já respondeu). Quem entende a sequência é a IA (`teamStatus`); aqui se confere o trecho.
  */
+import { sentenceContaining } from "@/lib/guest-ai/ops/lexical";
+import type { HistoryEntry } from "@/lib/guest-ai/history";
 import { SUBJECT_KIND } from "@/lib/team-decision";
 import type { OpenCase } from "@/lib/guest-ai/types";
 import {
@@ -114,6 +119,8 @@ export interface TeamTopicVerdict {
   reask?: true;
   /** M7.5.87: decisão pendente que o próprio hóspede encerrou; quem expira o cartão é o canal. */
   withdrawn?: string;
+  /** M7.5.94: a resposta se apoia numa fala da própria equipe, conferida na conversa. */
+  fromTeam?: true;
   /** Só há decisões à espera do toque: nenhuma pessoa conduz o assunto, e a frase curta não tira a conversa da IA. */
   onlyPending?: true;
   /**
@@ -142,6 +149,24 @@ export function withoutClosedCases(cases: readonly OpenCase[], closed: ReadonlyS
   return cases.map((c) => (closed.has(c.id) ? { ...c, status: "resolved", teamOwned: false, ackUsed: false, relayedBefore: false } : c));
 }
 
+/**
+ * M7.5.94: o caso cujo andamento a IA contou com base numa fala da equipe, se os fatos fecham: um só caso aberto, que é um
+ * problema com ela (decisão fica de fora); trecho literal numa fala humana desta conversa, depois da mensagem que abriu o
+ * caso; e, havendo fala posterior da equipe, a IA leu que trata de outro assunto. Sem poder conferir, `null`: vale a trava.
+ */
+export function teamStatusCase(d: ModelDecision, cases: readonly OpenCase[], history: readonly HistoryEntry[]): string | null {
+  const open = cases.filter((c) => c.topic !== null);
+  const only = open.length === 1 && open[0]!.teamOwned === true && open[0]!.source !== "decision" ? open[0]! : null;
+  if (!d.teamStatus || !only) return null;
+  const { quote, laterIsOther } = d.teamStatus;
+  const last = (ok: (e: HistoryEntry) => boolean) => history.reduce((at, e, i) => (ok(e) ? i : at), -1);
+  const opened = last((e) => (only.originMessageIds ?? []).includes(e.messageId));
+  const said = last((e) => e.speaker === "team" && sentenceContaining(e.text, quote) !== null);
+  if (opened < 0 || said < opened) return null;
+  const later = history.slice(said + 1).some((e) => e.speaker === "team");
+  return later && !laterIsOther ? null : only.id;
+}
+
 /** `reviewed`: a IA já recebeu a contradição de volta neste turno (a conclusão dela prevalece). */
 export function evaluateTeamTopic(
   d: ModelDecision,
@@ -150,6 +175,8 @@ export function evaluateTeamTopic(
   sameProblemReviewed = false,
   /** O trecho de `requestWithdrawn` está mesmo numa mensagem do hóspede deste turno? */
   withdrawalQuoted = false,
+  /** Caso conferido por `teamStatusCase`. */
+  statusCase: string | null = null,
 ): TeamTopicVerdict {
   const owned = teamOwnedCases(cases);
   const open = cases.filter((c) => c.topic !== null);
@@ -227,6 +254,17 @@ export function evaluateTeamTopic(
     return as(sameKind && !reviewed ? "confirm" : "free");
   }
   if (d.reply.trim() === "") return as("waiting");
+
+  if (
+    related &&
+    statusCase !== null &&
+    caseIds.includes(statusCase) &&
+    sig.formalChangeRequests.length === 0 &&
+    !d.teamDecision &&
+    d.credentialIntent === "none" &&
+    d.commitments.length === 0
+  )
+    return { ...as("free"), fromTeam: true };
 
   const kinds = commitmentKindsOf(d) ?? [];
   const shortAck =

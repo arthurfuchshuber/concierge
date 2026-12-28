@@ -37,6 +37,7 @@ vi.mock("@/lib/handoff.server", () => ({
   sendHandoffPush: async (_db: unknown, o: unknown) => (edge.push.push(o), { sent: 1, failed: 0 }),
 }));
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
+import { generateGuestAiTurn } from "@/lib/guest-ai/turn/generate.server";
 
 const id = (p: string, n = 1) => `${p}0000000-0000-4000-8000-00000000000${n}`;
 const CONV = id("c"), MSG = id("e"), PROP = id("b"), OWNER = id("a"), RES = id("d");
@@ -64,12 +65,12 @@ const scene = (content: string, over: Tables = {}): Tables => ({
 
 /** As chaves como estão em produção (evento `guest_ai.version` de 26/12) e a do combinado da equipe, já autorizada. */
 const LIVE_KEYS = { GUEST_AI_AUTONOMOUS: "on", GUEST_AI_OPS_MODE: "live", GUEST_AI_LEARNING_EXTRACTOR: "on", GUEST_AI_PRESENCE_MODE: "shadow", GUEST_AI_STAY_CLAIMS: "on", GUEST_AI_STAFF_AGREEMENT: "on" };
-async function attend(t: Tables, answers: unknown, o: { env?: Record<string, string>; rpcs?: Parameters<typeof turnRpcs>[0] } = {}) {
+async function attend(t: Tables, answers: unknown, o: { env?: Record<string, string>; rpcs?: Parameters<typeof turnRpcs>[0]; forgotten?: true } = {}) {
   for (const [k, v] of Object.entries(LIVE_KEYS)) vi.stubEnv(k, v);
   for (const [k, v] of Object.entries(o.env ?? {})) vi.stubEnv(k, v);
   const db = assemblyDb(t, turnRpcs(o.rpcs));
   Object.assign(edge, { client: db.client, answers: [answers].flat(), requests: [], push: [] });
-  const r = await requestGuestAiReply({ surface: "airbnb", conversationId: CONV, messageId: MSG, expectedOwnerId: OWNER, longTurn: true });
+  const r = await requestGuestAiReply({ surface: "airbnb", conversationId: CONV, messageId: MSG, expectedOwnerId: OWNER, longTurn: true, ...(o.forgotten ? { forgottenQuestion: true as const } : {}) });
   await new Promise((ok) => setTimeout(ok, 60)); // o que corre em segundo plano termina depois da resposta
   const turn = (edge.requests as Request[]).filter(isTurn);
   return {
@@ -415,6 +416,116 @@ describe("o que entrou em 27/12", () => {
     }
   });
 
+  it("M7.5.94: a pessoa cobra um problema que a equipe já respondeu ⇒ a IA conta o que a equipe disse", async () => {
+    const reply = "A equipe já respondeu aqui em cima: é o disjuntor atrás da porta. Conseguiu ver?";
+    const said = "Olá! É só ligar o disjuntor atrás da porta";
+    for (const backed of [true, false]) {
+      const incident: Row = { id: "i1", tenant_id: OWNER, property_id: PROP, conversation_id: CONV, reservation_id: RES, summary: "Chuveiro sem água quente", severity: "normal", category: null, status: "open", opened_at: "2026-12-27T19:00:05Z", opened_message_id: "m0", resolved_at: null, resolved_by: null };
+      const t = scene("E o chuveiro, alguém viu?", {
+        property_chat_messages: [
+          { ...guest("O chuveiro está sem água quente"), id: "m0", created_at: "2026-12-27T19:00:00.000Z" },
+          { ...guest(said), id: "m1", role: "assistant", sender_type: "human", created_at: "2026-12-27T19:10:00.000Z" },
+          guest("E o chuveiro, alguém viu?"),
+        ],
+        guest_ai_incidents: [incident],
+      });
+      edge.writing = null;
+      const a = await attend(t, says({ reply, groundedOn: [], intents: ["informational_query"], caseRelation: "related", teamStatus: { quote: backed ? said : "O técnico já foi", laterIsOther: false } }));
+      if (backed) {
+        expect(a.r).toMatchObject({ reply, handoff: false });
+        expect(a.turn).toHaveLength(1);
+        expect(incident["status"]).toBe("open");
+        expect(a.push).toEqual([]);
+      } else expect(a.r?.["reply"]).not.toBe(reply);
+      expect(a.gaps).toEqual([]);
+    }
+  });
+
+  it("M7.5.94: a equipe respondeu uma parte e a IA volta pela pergunta que ficou ⇒ ela lê a fala da equipe e responde o resto", async () => {
+    const t = scene("Tem roupa de cama? E que horas é a saída?");
+    t["property_chat_messages"]!.push({ ...guest("A saída é até as 11h."), id: id("e", 2), role: "assistant", sender_type: "human", created_at: "2026-12-27T20:59:30.000Z" });
+    vi.setSystemTime(new Date("2026-12-27T21:10:00.000Z"));
+    const a = await attend(t, says({ reply: "O check-out é até as 11h, e pode sair quando quiser antes disso." }), { forgotten: true });
+    expect(a.data).toContain("ctx:pergunta_que_ficou_sem_resposta");
+    expect(a.r).toMatchObject({ handoff: false, complete: true });
+    expect(a.data).toContain("<ja_enviadas_apos_a_atual");
+    expect(a.data).toContain("A saída é até as 11h.");
+    expect(a.turn.length).toBeGreaterThan(0);
+    expect(a.gaps).toEqual([]);
+  });
+
+  describe("M7.5.97: retomada de consulta parada, com a montagem de produção", () => {
+    const stopped = () => {
+      const t = scene("Tem garagem?");
+      Object.assign(t["property_chat_conversations"]![0]!, { reservation_id: null });
+      t["property_reservations"] = [];
+      t["property_chat_messages"]!.push({ ...guest("Tem sim, uma vaga coberta."), id: id("e", 2), role: "assistant", sender_type: "ai", created_at: "2026-12-27T20:59:30.000Z" });
+      return t;
+    };
+    const again = async (answer: unknown) => {
+      for (const [k, v] of Object.entries(LIVE_KEYS)) vi.stubEnv(k, v);
+      const db = assemblyDb(stopped(), turnRpcs());
+      Object.assign(edge, { client: db.client, answers: [answer], requests: [], push: [] });
+      const r = await generateGuestAiTurn(
+        { surface: "airbnb", conversationId: CONV, messageId: MSG, expectedOwnerId: OWNER, inquiryFollowUp: { hoursSince: 3 } },
+        { longTurn: true, maxTurnCostUsd: 0.3, ops: async () => undefined },
+      );
+      const turn = (edge.requests as Request[]).filter(isTurn);
+      return { r: r as { state?: string; result?: { text: string | null; internalQuestion?: string | null } }, turn, data: String(turn[0]?.messages[1]?.content ?? ""), others: edge.requests.length - turn.length, gaps: [...db.gaps], calls: db.calls.map((c) => c.fn), saved: db.calls.filter((c) => c.fn === "guest_ai_store_turn").map((c) => c.args) };
+    };
+    it("a IA vê por que voltou e o que ela mesma já respondeu", async () => {
+      const a = await again(says({ reply: "Se ajudar a decidir, estou por aqui para o que faltar.", groundedOn: ["ctx:consulta_parada"] }));
+      expect(a.data).toContain("ctx:consulta_parada");
+      expect(a.data).toContain("<ja_enviadas_apos_a_atual");
+      expect(a.data).toContain("Tem sim, uma vaga coberta.");
+      expect(a.gaps).toEqual([]);
+      expect(a.r).toMatchObject({ status: "stored", state: "available" });
+      expect(a.calls.filter((f) => f.startsWith("guest_ai_ops") || f.startsWith("guest_ai_presence"))).toEqual([]);
+    });
+    it("pergunta à equipe fica só no resultado, nunca na linha que a janela da equipe lê", async () => {
+      const reply = "Vou verificar esse ponto e te conto por aqui.";
+      const a = await again(
+        says({
+          reply,
+          groundedOn: [],
+          intents: ["informational_query"],
+          strategy: "answer_and_handoff",
+          handoff: { needed: true, question: "Tem berço?", urgency: "normal" },
+          commitments: [reply],
+          commitmentKinds: ["team_relay"],
+        }),
+      );
+      expect(a.r.result?.internalQuestion).toBe("Tem berço?");
+      expect(a.saved).toHaveLength(1);
+      expect(a.saved[0]).toMatchObject({ p_internal_question: null });
+    });
+    it("pode calar mesmo com a pergunta antiga, já respondida, e numa chamada só", async () => {
+      const a = await again(v6({ reply: "", strategy: "silence", shouldReply: false, intents: ["informational_query"], groundedOn: [] }));
+      expect(a.r).toMatchObject({ status: "stored", state: "no_suggestion" });
+      expect(a.turn).toHaveLength(1);
+      expect(a.others).toBe(0);
+    });
+  });
+
+  it("M7.5.94: resposta que só promete retorno não se dá por completa; a consulta à equipe segue", async () => {
+    const reply = "Vou verificar esse ponto com a equipe e te conto por aqui.";
+    const a = await attend(
+      scene("Tem berço para o bebê?"),
+      says({
+        reply,
+        groundedOn: [],
+        intents: ["informational_query"],
+        strategy: "answer_and_handoff",
+        handoff: { needed: true, question: "Tem berço?", urgency: "normal" },
+        commitments: [reply],
+        commitmentKinds: ["team_relay"],
+      }),
+      { forgotten: true },
+    );
+    expect(a.r).not.toHaveProperty("complete");
+    expect(a.turn.length).toBeGreaterThan(0);
+  });
+
   it("M7.5.92: o problema que estava com a equipe é encerrado enquanto a IA escreve ⇒ a resposta sai e ninguém é chamado", async () => {
     const reply = "De nada! Qualquer coisa, é só chamar por aqui.";
     for (const closes of [true, false]) {
@@ -438,6 +549,75 @@ describe("o que entrou em 27/12", () => {
       } else expect(a.r).toMatchObject({ handoff: true });
       expect(a.gaps).toEqual([]);
     }
+  });
+
+  describe("M7.5.95: o hóspede pede uma credencial que não está no cadastro", () => {
+    const M = "[[CREDENCIAIS]]";
+    const PORTA = { lock_code: "7391", lock_label: "porta", access_mode: "code" };
+    const ask = (over: Row = {}, checkin = "2026-12-26") =>
+      scene("Que horas é o check-out? E qual a senha do Wi-Fi?", { properties: [property(over)], property_reservations: [stay({ checkin_date: checkin, checkout_date: "2027-01-05" })] });
+    const delivers = says({ reply: `O check-out é até as 11h. A senha do nosso Wi-Fi é ${M}.`, credentialIntent: "would_deliver", groundedOn: ["ctx:liberacao_credenciais", "ctx:checkout_oficial"] });
+    const conducts = says({
+      reply: "O check-out é até as 11h. A senha do Wi-Fi eu te passo por aqui assim que tiver.",
+      handoff: { needed: true, question: "Qual é a senha do Wi-Fi? O hóspede pediu e ela não está no cadastro.", urgency: "normal" },
+    });
+    const release = (data: string) => data.slice(data.indexOf('"id":"ctx:liberacao_credenciais"')).split("},{")[0]!;
+
+    for (const [name, over, list] of [
+      ["nada cadastrado", {}, "[]"],
+      ["só a porta cadastrada", PORTA, '["porta"]'],
+    ] as const)
+      it(`${name} ⇒ a IA sabe disso, relê uma vez, responde e a equipe recebe o pedido`, async () => {
+        const a = await attend(ask(over), [delivers, conducts]);
+        expect(release(a.data)).toContain(`"credenciais_liberadas":${list},"lista_completa":true`);
+        expect(a.turn).toHaveLength(2);
+        expect(JSON.stringify(a.turn[1]!.messages)).toContain("não está cadastrada neste imóvel");
+        expect(a.r).toMatchObject({ reply: expect.stringMatching(/11h.*passo por aqui/), handoff: true, handoffReason: expect.stringContaining("senha do Wi-Fi") });
+        expect(JSON.stringify(edge.requests)).not.toContain("7391");
+      });
+
+    it("a IA já acerta de primeira ⇒ uma geração, resposta ao hóspede e pedido à equipe", async () => {
+      const declared = { ...(conducts as Row), commitments: ["passar a senha do Wi-Fi"], commitmentKinds: ["information_followup"] };
+      const a = await attend(ask(PORTA), declared);
+      expect(a.turn).toHaveLength(1);
+      expect(a.r).toMatchObject({ reply: expect.stringContaining("passo por aqui"), handoff: true, handoffReason: expect.stringContaining("senha do Wi-Fi") });
+    });
+
+    it("acerta de primeira sem declarar o retorno ⇒ o pedido chega à equipe do mesmo jeito", async () => {
+      const a = await attend(ask(PORTA), { ...(conducts as Row), groundedOn: ["ctx:liberacao_credenciais", "ctx:checkout_oficial"] });
+      expect(a.turn).toHaveLength(1);
+      expect(a.r).toMatchObject({ reply: expect.stringContaining("passo por aqui"), handoff: true, handoffReason: expect.stringContaining("senha do Wi-Fi") });
+    });
+
+    it("sem apoio na liberação, com a credencial cadastrada ou antes da liberação ⇒ a dúvida de informação não vai à equipe, como sempre", async () => {
+      const info = (question: string, groundedOn: string[]) => says({ handoff: { needed: true, question, urgency: "normal" }, groundedOn });
+      const both = ["ctx:liberacao_credenciais", "ctx:checkout_oficial"];
+      for (const [t, d] of [
+        [ask(PORTA), info("Qual é a voltagem da tomada?", ["ctx:checkout_oficial"])],
+        [ask({ ...PORTA, wifi_password: "girassol55" }), info("Qual é a senha do Wi-Fi?", both)],
+        [ask({}, "2026-12-31"), info("Qual é a senha do Wi-Fi?", both)],
+      ] as const)
+        expect((await attend(t, d)).r).toMatchObject({ reply: "O check-out é até as 11h.", handoff: false });
+    });
+
+    it("a IA insiste, só cala ou não leva o pedido ⇒ nada inventado sai e a equipe é chamada com urgência alta, como sempre", async () => {
+      for (const second of [delivers, v6({ strategy: "silence", shouldReply: false, reply: "", groundedOn: [] }), says()]) {
+        const a = await attend(ask(), [delivers, second]);
+        expect(a.r).toMatchObject({ reply: "", handoff: true, handoffUrgency: "high", credentialPending: { requested: ["wifi"] } });
+      }
+    });
+
+    it("Wi-Fi cadastrado ⇒ entregue de primeira", async () => {
+      const a = await attend(ask({ wifi_ssid: "casa", wifi_password: "girassol55" }), delivers);
+      expect(a.turn).toHaveLength(1);
+      expect(a.r).toMatchObject({ reply: expect.stringContaining("girassol55"), handoff: false });
+      expect(JSON.stringify(edge.requests)).not.toContain("girassol55");
+    });
+
+    it("antes da liberação, nada diz o que há ou falta no cadastro", async () => {
+      const a = await attend(ask({}, "2026-12-31"), says());
+      expect(release(a.data)).not.toMatch(/credenciais_liberadas|lista_completa/);
+    });
   });
 
   it("saída tardia com outro hóspede entrando no dia ⇒ não abre pergunta com botões", async () => {

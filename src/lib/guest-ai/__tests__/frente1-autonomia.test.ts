@@ -270,7 +270,7 @@ describe("E · roteiro da Frente 1", () => {
     expect(p).toMatch(/Dúvida sobre regras .* são informação: intenção informational_query, responda com os fatos, e com os horários da casa quando ajudarem, sem formalChangeRequests e sem encaminhar/);
     expect(p).toMatch(/inclusive na carência da plataforma: ainda está no prazo/);
     expect(p).toMatch(/encerrado, também no Não reembolsável: nem cancelar sem custo nem alterar/);
-    expect(p).toMatch(/depois, oriente o caminho formal pelo aplicativo da plataforma, onde a solicitação chega diretamente para a validação da nossa equipe interna/);
+    expect(p).toMatch(/Só quando ainda pode dar, depois, oriente o caminho formal pelo aplicativo da plataforma, onde a solicitação chega diretamente para a nossa avaliação interna/);
     expect(p).not.toMatch(/avisa o anfitrião|não temos autonomia/);
     expect(p).toMatch(/a equipe é avisada em paralelo/);
     expect(p).toMatch(/dúvida sobre regras é informational_query/);
