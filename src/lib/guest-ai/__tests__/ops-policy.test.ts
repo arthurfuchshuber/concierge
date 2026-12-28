@@ -4,6 +4,7 @@
  * temporária, acesso que não é ao imóvel, incerteza) são recusados ANTES de qualquer efeito.
  */
 import { describe, expect, it } from "vitest";
+import type { StaffAgreement, StaffAgreements } from "@/lib/staff-agreement";
 import { DECISION_FORMAT_SPEC, parseDecision } from "@/lib/guest-ai/orchestrator/decision";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import {
@@ -312,24 +313,34 @@ describe("G2 · política determinística", () => {
     expect(one(input({ phase: "inquiry" })).code).toBe("not_in_stay");
   });
 
-  it("entrada antecipada combinada pela equipe no chat ⇒ conclui o check-in no dia da entrada", () => {
+  it("entrada antecipada combinada pela equipe, lida pela IA ⇒ conclui o check-in no dia da entrada", () => {
     const early = new Date("2026-11-10T14:00:00Z"); // 11:00 em São Paulo, antes das 15:00
-    const hist = (team: string) => [
-      { ref: "hist:team:h1", messageId: "m-team-1", speaker: "team", text: team, at: "2026-11-10T12:00:00Z" },
-      { ref: "hist:guest:h2", messageId: MSG, speaker: "guest", text: "Oi! Já entramos, tudo lindo." },
-    ];
-    const run = (team: string, now = early) =>
-      one(input({ phase: "pre_stay", now, history: hist(team) }));
-    expect(run("Pode entrar às 11h, o apartamento já está pronto").outcome).toBe("would_apply");
-    expect(run("Check-in antecipado liberado!").outcome).toBe("would_apply");
-    expect(run("Infelizmente não dá para entrar antes das 15h").code).toBe("not_in_stay");
-    expect(run("Vou verificar se dá para entrar mais cedo").code).toBe("not_in_stay");
-    expect(run("Pode entrar às 11h com taxa de R$ 50").code).toBe("not_in_stay");
-    expect(run("Seja bem-vindo").code).toBe("not_in_stay");
-    // sem alinhamento: antes do horário oficial nunca conclui
-    expect(one(input({ phase: "pre_stay", now: early })).code).toBe("not_in_stay");
+    const agreed = (over: Partial<StaffAgreement> = {}): StaffAgreements => ({
+      entry_time: { messageId: "m-team-1", verdict: "granted", code: null, time: "11:00", templated: false, worded: false, ...over } as StaffAgreement,
+      exit_time: null,
+    });
+    const run = (agreements?: StaffAgreements, now = early) =>
+      one(
+        input({
+          phase: "pre_stay",
+          now,
+          history: [
+            { ref: "hist:team:h1", messageId: "m-team-1", speaker: "team", text: "Check-in antecipado liberado!", at: "2026-11-10T12:00:00Z" },
+            { ref: "hist:guest:h2", messageId: MSG, speaker: "guest", text: "Oi! Já entramos, tudo lindo." },
+          ],
+          ...(agreements ? { agreements } : {}),
+        }),
+      );
+    expect(run(agreed()).outcome).toBe("would_apply");
+    // a frase sozinha não libera nada: quem lê é a IA
+    expect(run().code).toBe("not_in_stay");
+    expect(run({ entry_time: null, exit_time: null }).code).toBe("not_in_stay");
+    // recusa, condição ou cobrança lidas pela IA; mensagem programada ou horário por extenso pedem a equipe
+    expect(run(agreed({ code: "refused" })).code).toBe("not_in_stay");
+    expect(run(agreed({ templated: true })).code).toBe("not_in_stay");
+    expect(run(agreed({ worded: true })).code).toBe("not_in_stay");
     // concessão não vale em outro dia
-    expect(run("Pode entrar às 11h", new Date("2026-11-09T14:00:00Z")).code).toBe("not_in_stay");
+    expect(run(agreed(), new Date("2026-11-09T14:00:00Z")).code).toBe("not_in_stay");
   });
 
   it("reserva: sem vínculo, cancelada, no-show, sem fuso ⇒ recusa", () => {

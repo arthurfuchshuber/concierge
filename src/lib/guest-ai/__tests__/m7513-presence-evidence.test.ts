@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import type { StaffAgreements } from "@/lib/staff-agreement";
 import {
   evaluatePresence,
   parsePresenceReading,
@@ -90,15 +91,21 @@ describe("M7.5.13 · aceita (P)", () => {
   });
   it("P05 entrada antecipada registrada pela equipe no dia (pré-estadia) vale como fase", () => {
     const rows: Row[] = [
-      { speaker: "team", text: "Pode fazer o check-in antecipado hoje, está liberado.", at: "2026-12-10T20:00:00Z" },
+      { speaker: "team", text: "Prontinho, é só subir!", at: "2026-12-10T20:00:00Z" },
       G("Já tomei banho aqui", "2026-12-10T21:00:00Z"),
     ];
-    const i = base(rows, [item({ refs: [ref(2)] })], {
+    const over: Partial<PresenceInput> = {
       phase: "pre_stay",
       now: new Date("2026-12-10T21:05:00Z"),
       reservation: { id: "r1", status: "confirmed", checkinDate: "2026-12-10", checkoutDate: "2026-12-14" },
-    });
-    expect(outcome(i)).toBe("would_conclude");
+    };
+    const run = (agreements?: StaffAgreements) =>
+      outcome(base(rows, [item({ refs: [ref(2)] })], { ...over, ...(agreements ? { agreements } : {}) }));
+    const entry = { messageId: "m1", verdict: "granted", code: null, time: "17:00", templated: false, worded: false } as unknown as StaffAgreements["entry_time"];
+    expect(run({ entry_time: entry, exit_time: null })).toBe("would_conclude");
+    // sem a leitura da IA, nada foi liberado
+    expect(run({ entry_time: null, exit_time: null })).not.toBe("would_conclude");
+    expect(run()).not.toBe("would_conclude");
   });
 });
 

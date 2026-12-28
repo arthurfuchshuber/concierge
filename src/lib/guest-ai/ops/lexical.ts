@@ -297,3 +297,28 @@ const PAST_DEPARTURE = W([
 export function pastDepartureMarker(sentence: string): boolean {
   return PAST_DEPARTURE.test(normalizeText(sentence));
 }
+
+/** Horários escritos numa frase já normalizada ("13h", "13:30", "1pm"), em HH:MM. */
+export function timesIn(sentence: string): string[] {
+  const out = new Set<string>();
+  const t = sentence;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  for (const m of t.matchAll(/(?:^|[^0-9])(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?=$|[^a-z])/g)) {
+    let h = Number(m[1]);
+    const mi = Number(m[2] ?? "0");
+    if (h < 1 || h > 12 || mi > 59) continue;
+    if (m[3] === "pm" && h !== 12) h += 12;
+    if (m[3] === "am" && h === 12) h = 0;
+    out.add(`${pad(h)}:${pad(mi)}`);
+  }
+  const stripped = t.replace(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?=$|[^a-z])/g, " ");
+  for (const m of stripped.matchAll(
+    /(?:^|[^0-9:])(\d{1,2})\s*(?:h|:|hs|horas?)\s*(\d{2})?(?=$|[^0-9])/g,
+  )) {
+    const h = Number(m[1]);
+    const mi = Number(m[2] ?? "0");
+    if (h > 23 || mi > 59) continue;
+    out.add(`${pad(h)}:${pad(mi)}`);
+  }
+  return [...out];
+}
