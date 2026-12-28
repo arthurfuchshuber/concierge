@@ -320,12 +320,11 @@ describe.skipIf(!PG_AVAILABLE)("G2c · auditoria em modo live contra PostgreSQL 
     expect((await ins("shadow", "claimed")).ok).toBe(false);
     expect((await ins("live", "would_apply")).ok).toBe(false);
     // paridade TS × SQL das ações (com a G2c) e dos desfechos
-    const staff = await message(C1, "assistant");
     for (const a of OPS_ACTIONS) {
       const m = await message();
       const r = await record(m, {
         p_action: a,
-        p_evidence_message_id: a === "late_checkout" ? staff : m,
+        p_evidence_message_id: m,
       });
       expect(r.result, a).toBe("recorded");
     }

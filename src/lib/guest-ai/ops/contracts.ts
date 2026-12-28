@@ -20,10 +20,6 @@ export const OPS_MODE_ENV = "GUEST_AI_OPS_MODE";
 export const OPS_PROPERTIES_ENV = "GUEST_AI_OPS_PROPERTY_IDS";
 
 /**
- * `late_checkout` (G2c, diretriz de 06/11/2026, item 3): concessão EXPRESSA de horário de saída estendido
- * feita por atendente humano da equipe no chat ⇒ registrada no card de saída com autoria do atendente
- * (`internal_set_late_checkout`). Pedido do hóspede nunca é autorização.
- *
  * `early_departure` (diretriz 3): o hóspede confirma, com fato consumado, que JÁ saiu antes da data final da
  * reserva ⇒ o card de checkout é concluído e puxado para HOJE (data local do imóvel).
  */
@@ -33,7 +29,6 @@ export const OPS_ACTIONS = [
   "checkin_done",
   "checkout_done",
   "early_departure",
-  "late_checkout",
 ] as const;
 export type OpsAction = (typeof OPS_ACTIONS)[number];
 
@@ -78,10 +73,6 @@ export const OPS_REFUSAL_CODES = [
   "access_context_missing",
   "not_checkout_day",
   "early_departure_not_certain",
-  // late checkout concedido pela equipe (G2c)
-  "staff_grant_ambiguous",
-  "staff_grant_not_explicit",
-  "not_checkout_window",
   "eta_date_mismatch",
   "eta_phase_mismatch",
   "eta_out_of_bounds",
@@ -105,9 +96,6 @@ export const OPS_REFUSAL_CODES = [
   "entry_waiting_previous_stay",
   "apply_failed",
   "staff_prediction_race",
-  "staff_author_unknown",
-  "staff_not_authorized",
-  "late_checkout_rejected",
   // LEITOR DOS BASTIDORES: o turno terminou SEM avançar nenhum card e o motivo fica na auditoria (sem buraco negro)
   "reader_no_signal",
   "reader_no_history",

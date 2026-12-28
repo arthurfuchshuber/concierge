@@ -12,7 +12,6 @@ import {
   isMadrugada,
   type OpsPolicyInput,
 } from "@/lib/guest-ai/ops/policy";
-import { detectStaffLateCheckout } from "@/lib/guest-ai/ops/late-checkout";
 import { GUEST_AI_ARRIVAL_SOURCE, type OpsCardState } from "@/lib/guest-ai/ops/contracts";
 import { predictionDayLabel } from "@/lib/prediction-day-label";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
@@ -137,40 +136,5 @@ describe("3. madrugada = 00:00–04:59 no fuso do imóvel", () => {
   it("card de amanhã com chegada na madrugada não vira 'amanhã'", () => {
     expect(predictionDayLabel("2026-11-09", "2026-11-08", "03:00", "checkin", 10 * 60).label).toBe("madrugada");
     expect(predictionDayLabel("2026-11-09", "2026-11-08", "15:00", "checkin", 10 * 60).label).toBe("amanhã");
-  });
-});
-
-describe("4. late checkout só com autorização humana expressa", () => {
-  const now = at("2026-11-08", "08:00");
-  const h = (speaker: "guest" | "team", text: string, hm = "07:00") => ({
-    messageId: `${speaker}-${hm}`,
-    speaker,
-    text,
-    at: at("2026-11-08", hm).toISOString(),
-  });
-
-  it("pedido ou afirmação do hóspede nunca é autorização", () => {
-    expect(
-      detectStaffLateCheckout([h("guest", "Posso sair às 14h?"), h("guest", "Vou sair às 14h", "07:30")], {
-        officialCheckout: "11:00",
-        now,
-      }),
-    ).toBeNull();
-  });
-
-  it("concessão afirmativa explícita da equipe com um horário depois do oficial ⇒ concedida", () => {
-    const r = detectStaffLateCheckout([h("guest", "Posso sair às 14h?"), h("team", "Pode sim, pode sair às 14h!", "07:30")], {
-      officialCheckout: "11:00",
-      now,
-    });
-    expect(r).toMatchObject({ status: "granted", time: "14:00" });
-  });
-
-  it("equipe com pergunta/condição ⇒ não concede", () => {
-    const r = detectStaffLateCheckout([h("team", "Se a limpeza permitir, pode sair às 14h", "07:30")], {
-      officialCheckout: "11:00",
-      now,
-    });
-    expect(r?.status === "granted").toBe(false);
   });
 });

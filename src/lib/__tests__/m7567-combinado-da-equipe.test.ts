@@ -236,9 +236,8 @@ describe("a IA confirma o que a equipe escreveu", () => {
   it("a baixa de entrada antes do oficial aceita o que a IA leu, e não as palavras", async () => {
     vi.setSystemTime(at("12:30"));
     await says("prontinho, é só subir", [agree({ about: "entry", now: true, quote: "é só subir" })]);
-    const history = [{ messageId: "x", speaker: "team", text: "entrada liberada", at: iso(Date.now()) }];
-    expect(staffReleasedEntry({ agreements: await now(), history, now: new Date() })).toBe(true);
-    expect(staffReleasedEntry({ agreements: { entry_time: null, exit_time: null }, history, now: new Date() })).toBe(false);
+    expect(staffReleasedEntry({ agreements: await now() })).toBe(true);
+    expect(staffReleasedEntry({ agreements: { entry_time: null, exit_time: null } })).toBe(false);
     expect(cards()).toHaveLength(0); // já está acontecendo: nada a registrar
   });
 
@@ -620,13 +619,13 @@ describe("a equipe voltou atrás no chat com a saída já registrada", () => {
 });
 
 describe("a chave", () => {
-  it("nasce desligada: nem lê a mais, nem grava, nem registra, e vale a detecção de antes", async () => {
+  it("nasce desligada: nem lê a mais, nem grava, nem registra, e nada fica combinado", async () => {
     vi.stubEnv("GUEST_AI_STAFF_AGREEMENT", "");
     vi.setSystemTime(at("10:00", "2026-12-24"));
     expect(await says(EXIT13, exit13)).toBe("outside_window");
     expect(chatJson).not.toHaveBeenCalled();
     expect([w.t["ai_system_events"]!.length, cards().length]).toEqual([0, 0]);
-    expect(staffReleasedEntry({ history: [{ messageId: "x", speaker: "team", text: "entrada liberada", at: iso(Date.now()) }], now: new Date() })).toBe(true);
+    expect(staffReleasedEntry({})).toBe(false);
   });
 
   it("desligada, o que ficou sem vez não é tentado", async () => {
@@ -643,12 +642,12 @@ describe("a chave", () => {
     expect(cards()).toHaveLength(0);
   });
 
-  it("ligada, a detecção por palavra da saída não roda", () => {
+  it("nenhuma frase da equipe vira ação sozinha, com a leitura ligada ou desligada", () => {
     const base = {
       decision: { hospitalityMilestone: null, milestoneQuote: null, guestEtas: [] }, history: [{ ref: "a", messageId: "a", speaker: "team", text: "pode sair às 13h", at: iso(Date.now()) }], phase: "in_stay", timezone: "America/Sao_Paulo", now: new Date(Date.now() + 1),
       reservation: { id: "r1", status: "confirmed", checkinDate: "2026-12-26", checkoutDate: "2026-12-29" }, conversation: null, cards: { checkin: null, checkout: null }, property: { checkinTime: "15:00", checkinTimeMax: null, checkoutTime: "11:00", checkoutTimeMin: null }, defaultHandoffReason: "",
     } as never as Parameters<typeof evaluateOpsSignals>[0];
-    expect(evaluateOpsSignals(base)).toHaveLength(1);
+    expect(evaluateOpsSignals(base)).toHaveLength(0);
     expect(evaluateOpsSignals({ ...base, agreements: { entry_time: null, exit_time: null } })).toHaveLength(0);
   });
 });

@@ -16,9 +16,9 @@
  *    data de entrada (nunca "amanhã"); janela que atravessa a meia-noite (ex.: 15:00–02:00) é respeitada;
  *    na CHEGADA, quem julga que a fala é uma previsão é a IA, sem lista de palavras (M7.5.31);
  *  - item 6: chamado aberto, atendente atribuído, equipe no comando, problema ou negociação ⇒ nada;
- *  - LATE CHECKOUT (G2c, item 3 da diretriz definitiva): concessão expressa de um atendente HUMANO no chat
- *    (`ops/late-checkout.ts`) ⇒ registro no card de saída com autoria do atendente; pedido do hóspede nunca
- *    é autorização. As travas do item 6 não se aplicam: a decisão é da própria equipe.
+ *  - horário que a EQUIPE combina no chat (entrada antecipada e saída tardia): quem lê é a IA (M7.5.67,
+ *    `src/lib/staff-agreement.ts`), nunca uma lista de palavras. A saída chega ao card por
+ *    `staff-agreement-card.server.ts`; aqui só se consulta se a entrada foi liberada.
  *
  * Cada sinal do modelo vira UMA avaliação (`would_apply` ou `refused` com motivo fechado). Sem sinal,
  * nenhuma avaliação. Qualquer verificação que falhe ⇒ recusa. A política não escreve nada.
@@ -45,9 +45,7 @@ import {
   type LexicalKind,
 } from "./lexical";
 import { addDaysIso } from "../policy/wall-clock";
-import { detectStaffLateCheckout } from "./late-checkout";
 import { confirmable, type StaffAgreements } from "@/lib/staff-agreement";
-import { detectStaffEarlyCheckin } from "./early-checkin";
 
 /** Entrada do histórico do turno (mesma origem do prompt; `ref` = id citável, `messageId` = id real). */
 export interface OpsHistoryEntry {
@@ -79,7 +77,7 @@ export interface OpsPolicyInput {
   defaultHandoffReason: string;
   /** Sinais que uma segunda leitura da IA confirmou: a dúvida de redação deixa de valer (M7.5.65 e M7.5.66). */
   confirmed?: readonly DoubtfulSignal[];
-  /** M7.5.67: o que a equipe combinou no chat, lido pela IA. Ausente ⇒ leitura desligada. */
+  /** M7.5.67: o que a equipe combinou no chat, lido pela IA. Ausente ⇒ leitura desligada, nada combinado. */
   agreements?: StaffAgreements;
 }
 
@@ -310,10 +308,9 @@ function evaluation(
   };
 }
 
-/** A equipe liberou a entrada antes do horário? Lido pela IA (M7.5.67); com a leitura desligada, vale a detecção anterior. */
-export function staffReleasedEntry(input: Pick<OpsPolicyInput, "agreements" | "now"> & { history: ReadonlyArray<{ messageId: string; speaker: string; text: string; at?: string | null }> }): boolean {
-  if (input.agreements) return confirmable(input.agreements.entry_time);
-  return detectStaffEarlyCheckin(input.history.map((e) => ({ messageId: e.messageId, speaker: e.speaker, text: e.text, at: e.at ?? "" })), { now: input.now }) !== null;
+/** A equipe liberou a entrada antes do horário? Só a leitura da IA responde (M7.5.67); sem leitura, nada foi liberado. */
+export function staffReleasedEntry(input: Pick<OpsPolicyInput, "agreements">): boolean {
+  return confirmable(input.agreements?.entry_time);
 }
 
 function evaluateDone(input: OpsPolicyInput, kind: "checkin" | "checkout"): OpsEvaluation {
@@ -458,50 +455,11 @@ export function evaluateEtaOnStay(input: OpsPolicyInput, eta: StayEta, messageId
   return evaluation(action, null, messageId, card, proposed);
 }
 
-/**
- * Late checkout concedido pela equipe no chat. `null` = nada a avaliar (sem concessão candidata, ou o card já
- * reflete essa concessão, ou a equipe ajustou o card depois da mensagem).
- */
-function evaluateLateCheckout(input: OpsPolicyInput): OpsEvaluation | null {
-  // M7.5.67: com a leitura pela IA ligada, o combinado chega ao card na hora da fala, por `staff-agreement-card`
-  if (input.agreements) return null;
-  const official = input.property?.checkoutTime ?? null;
-  const entries = input.history.map((e) => ({
-    messageId: e.messageId,
-    speaker: e.speaker,
-    text: e.text,
-    at: e.at ?? "",
-  }));
-  const cand = detectStaffLateCheckout(entries, { officialCheckout: official, now: input.now });
-  if (!cand) return null;
-  const card = input.cards ? input.cards.checkout : null;
-  if (cand.status === "granted" && card?.lateCheckoutTime === cand.time) return null;
-  const decidedAt = card?.lateCheckoutApprovedAt ? Date.parse(card.lateCheckoutApprovedAt) : NaN;
-  if (Number.isFinite(decidedAt) && decidedAt >= Date.parse(cand.at)) return null;
-  const r = input.reservation;
-  const proposed = { date: r?.checkoutDate ?? null, time: cand.time };
-  const fail = (code: OpsRefusalCode) =>
-    evaluation("late_checkout", code, cand.messageId, card, proposed);
-  if (cand.status === "refused") return fail(cand.code);
-  const res = reservationBlock(input);
-  if (res) return fail(res);
-  if (!input.cards) return fail("state_unavailable");
-  const today = localDate(input.now, input.timezone!);
-  if (!today || !r!.checkoutDate || today > r!.checkoutDate) return fail("not_checkout_window");
-  if (input.phase !== "pre_stay" && input.phase !== "in_stay" && input.phase !== "post_checkout")
-    return fail("not_checkout_window");
-  if (card && (card.status === "done" || card.status === "no_show" || card.doneAt))
-    return fail("card_done");
-  return evaluation("late_checkout", null, cand.messageId, card, proposed);
-}
-
-/** Avalia os sinais operacionais da decisão (v5) e a concessão de late checkout da equipe. */
+/** Avalia os sinais operacionais da decisão (v5). */
 export function evaluateOpsSignals(input: OpsPolicyInput): OpsEvaluation[] {
   const out: OpsEvaluation[] = [];
   const m = input.decision.hospitalityMilestone;
   if (m) out.push(evaluateDone(input, m.kind === "checkin_confirmed" ? "checkin" : "checkout"));
   for (const eta of input.decision.guestEtas ?? []) out.push(evaluateEta(input, eta));
-  const late = evaluateLateCheckout(input);
-  if (late) out.push(late);
   return out;
 }
