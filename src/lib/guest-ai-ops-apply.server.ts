@@ -12,8 +12,6 @@
  *    automática acontece nesse horário, sem nunca passar do corte oficial/late formal — 08/11/2026). Escrita CONDICIONAL: nunca sobre previsão da equipe (`staff`), conferido no próprio UPDATE.
  *    Vale a informação mais recente entre o chat e o guia: o guia grava `guest` por cima, a IA grava
  *    `guest_ai` por cima de `guest`/`guest_ai`.
- *  - `late_checkout`: concessão expressa de atendente humano no chat ⇒ `internal_set_late_checkout` em nome
- *    do próprio atendente (o banco confere a permissão e grava autor/momento).
  * Nunca lança: erro vira código fechado. Nenhum texto do hóspede passa por aqui.
  */
 import { GUEST_AI_ARRIVAL_SOURCE } from "@/lib/guest-ai/ops/contracts";
@@ -29,10 +27,6 @@ export type OpsApplyResult =
 interface Db {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   from(table: string): any;
-  rpc(
-    fn: string,
-    args: Record<string, unknown>,
-  ): PromiseLike<{ error: { message?: string } | null }>;
 }
 type Advance = (
   db: never,
@@ -153,72 +147,6 @@ async function applyEta(
   return { ok: true, cardAfter: await snapshot(db, req.reservationId, kind) };
 }
 
-/**
- * Late checkout concedido por atendente humano no chat: grava pelo caminho interno oficial
- * (`internal_set_late_checkout`, service_role) EM NOME DO ATENDENTE que enviou a mensagem. O trigger
- * `guard_stay_authorizations` confere se ele pode autorizar (`can_manage_stay_authorizations`), exige horário
- * depois do oficial, grava autor e momento, e o histórico vai para `audit_logs`. Nenhuma autoria é inventada:
- * sem remetente humano identificado na própria mensagem, nada é gravado.
- */
-async function applyLateCheckout(
-  db: Db,
-  req: Extract<OpsApplyRequest, { action: "late_checkout" }>,
-): Promise<OpsApplyResult> {
-  const msg = await db
-    .from("property_chat_messages")
-    .select("sender_user_id, sender_type, role, is_internal_note")
-    .eq("id", req.staffMessageId)
-    .eq("conversation_id", req.conversationId)
-    .maybeSingle();
-  if (msg.error) return { ok: false, code: "apply_failed" };
-  const m = msg.data as Record<string, unknown> | null;
-  const actor =
-    m && typeof m["sender_user_id"] === "string" ? (m["sender_user_id"] as string) : null;
-  if (
-    !m ||
-    !actor ||
-    m["sender_type"] !== "human" ||
-    m["role"] !== "assistant" ||
-    m["is_internal_note"] === true
-  )
-    return { ok: false, code: "staff_author_unknown" };
-
-  const found = await db
-    .from("guest_arrival_status")
-    .select("id")
-    .eq("reservation_id", req.reservationId)
-    .eq("kind", "checkout")
-    .limit(1);
-  if (found.error) return { ok: false, code: "apply_failed" };
-  let cardId = (found.data as Array<{ id?: unknown }> | null)?.[0]?.id;
-  if (typeof cardId !== "string") {
-    const ins = await db
-      .from("guest_arrival_status")
-      .insert({ property_id: req.propertyId, reservation_id: req.reservationId, kind: "checkout" })
-      .select("id");
-    cardId = (ins.data as Array<{ id?: unknown }> | null)?.[0]?.id;
-    if (ins.error || typeof cardId !== "string") return { ok: false, code: "apply_failed" };
-  }
-  const r = await db.rpc("internal_set_late_checkout", {
-    _arrival_status_id: cardId,
-    _actor: actor,
-    _time: req.time,
-  });
-  if (r.error) {
-    const e = r.error.message ?? "";
-    if (/late_checkout_(forbidden|requires_identity)|internal_actor_required/.test(e))
-      return { ok: false, code: "staff_not_authorized" };
-    if (
-      /late_checkout_(must_be_after_official|requires_official_checkout|invalid_time|checkout_only)/.test(
-        e,
-      )
-    )
-      return { ok: false, code: "late_checkout_rejected" };
-    return { ok: false, code: "apply_failed" };
-  }
-  return { ok: true, cardAfter: await snapshot(db, req.reservationId, "checkout") };
-}
-
 export async function applyOpsAction(
   req: OpsApplyRequest,
   deps: OpsApplyDeps = {},
@@ -229,7 +157,6 @@ export async function applyOpsAction(
       ((await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as Db);
     if (req.action === "eta_checkin" || req.action === "eta_checkout")
       return await applyEta(db, req);
-    if (req.action === "late_checkout") return await applyLateCheckout(db, req);
     const advance =
       deps.advance ??
       ((await import("@/lib/dashboard.functions")).runAdvanceArrival as unknown as Advance);

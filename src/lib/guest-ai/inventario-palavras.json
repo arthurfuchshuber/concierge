@@ -194,11 +194,6 @@
   "destino": "fica",
   "motivo": "formato, endereço de página, data ou texto de contrato; não julga o que foi dito"
  },
- "guest-ai-ops-apply.server.ts#applyLateCheckout": {
-  "palavras": 20,
-  "destino": "fica",
-  "motivo": "formato, endereço de página, data ou texto de contrato; não julga o que foi dito"
- },
  "guest-ai/ack-silence.ts#ACCOMMODATION_CHECK": {
   "palavras": 32,
   "destino": "fica",
@@ -498,36 +493,6 @@
   "palavras": 4,
   "destino": "fica",
   "motivo": "segurança: senha ou dado pessoal não sai do sistema"
- },
- "guest-ai/ops/early-checkin.ts#CHECKIN_CONTEXT": {
-  "palavras": 21,
-  "destino": "fica",
-  "motivo": "M7.5.67: a IA lê o combinado da equipe; esta lista só vale com GUEST_AI_STAFF_AGREEMENT desligada e sai do código quando ela ligar"
- },
- "guest-ai/ops/early-checkin.ts#DEFER": {
-  "palavras": 25,
-  "destino": "fica",
-  "motivo": "M7.5.67: a IA lê o combinado da equipe; esta lista só vale com GUEST_AI_STAFF_AGREEMENT desligada e sai do código quando ela ligar"
- },
- "guest-ai/ops/early-checkin.ts#GRANT": {
-  "palavras": 34,
-  "destino": "fica",
-  "motivo": "M7.5.67: a IA lê o combinado da equipe; esta lista só vale com GUEST_AI_STAFF_AGREEMENT desligada e sai do código quando ela ligar"
- },
- "guest-ai/ops/late-checkout.ts#CHECKOUT_CONTEXT": {
-  "palavras": 21,
-  "destino": "fica",
-  "motivo": "M7.5.67: a IA lê o combinado da equipe; esta lista só vale com GUEST_AI_STAFF_AGREEMENT desligada e sai do código quando ela ligar"
- },
- "guest-ai/ops/late-checkout.ts#DEFER": {
-  "palavras": 27,
-  "destino": "fica",
-  "motivo": "M7.5.67: a IA lê o combinado da equipe; esta lista só vale com GUEST_AI_STAFF_AGREEMENT desligada e sai do código quando ela ligar"
- },
- "guest-ai/ops/late-checkout.ts#GRANT": {
-  "palavras": 40,
-  "destino": "fica",
-  "motivo": "M7.5.67: a IA lê o combinado da equipe; esta lista só vale com GUEST_AI_STAFF_AGREEMENT desligada e sai do código quando ela ligar"
  },
  "guest-ai/ops/lexical.ts#ETA_NEGATION": {
   "palavras": 12,

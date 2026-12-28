@@ -305,7 +305,7 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   `system.2026-12-04.2`): sem afetação cerimoniosa nem bajulação ("hóspede ilustre" saiu), concisão proporcional
   obrigatória (1 a 3 frases; mensagem de uma frase recebe no máximo duas ou três), sem panfletagem não pedida, sem
   clichê de SAC e sem cacofonia; redes em código: `text_empty_flattery` e `text_sac_jargon` ampliado.
-- 26/12/2026 — M7.5.67 (DESLIGADA, `GUEST_AI_STAFF_AGREEMENT=on` liga): o horário de entrada ou saída que a EQUIPE combina no
+- 26/12/2026 — M7.5.67 (LIGADA desde 27/12/2026, `GUEST_AI_STAFF_AGREEMENT=on`; as listas de palavras saíram do código em 28/12/2026): o horário de entrada ou saída que a EQUIPE combina no
   chat é lido pela IA, na mesma chamada que lê o marco da equipe, e conferido por fato (trecho, horário escrito, dia, oficial,
   reserva, fala mais recente). A IA confirma o que foi escrito; condição, cobrança, recusa ou dúvida não confirmam. Conversa e
   card são separados: o card muda pela rotina oficial, com autor, ou por um toque da equipe. Não libera senha nem muda valor.

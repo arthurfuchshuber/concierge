@@ -211,8 +211,8 @@ describe.skipIf(!PG_AVAILABLE)(
         reason: "values",
       }); // previsão só em eta_*
       expect(await record(args(m, { p_card_before: [1] }))).toMatchObject({ reason: "values" });
-      // paridade TS × SQL (`late_checkout` nasce na G2c; paridade dela em ops-live-pg.test.ts)
-      for (const a of OPS_ACTIONS.filter((x) => x !== "late_checkout"))
+      // paridade TS × SQL
+      for (const a of OPS_ACTIONS)
         expect((await record(args(await message(), { p_action: a }))).result, a).toBe("recorded");
       for (const c of OPS_REFUSAL_CODES) expect(c).toMatch(/^[a-z][a-z0-9_]{0,63}$/);
     });

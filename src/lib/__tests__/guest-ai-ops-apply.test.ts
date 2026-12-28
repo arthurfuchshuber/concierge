@@ -13,21 +13,17 @@ import { applyOpsAction } from "@/lib/guest-ai-ops-apply.server";
 type Row = Record<string, unknown> & { reservation_id: string; kind: string };
 
 /**
- * Banco falso com a semântica usada: `guest_arrival_status` (select/update condicional/insert),
- * `property_chat_messages` (leitura da mensagem da equipe) e `rpc` (caminho interno de late checkout).
+ * Banco falso com a semântica usada: `guest_arrival_status` (select/update condicional/insert).
  */
 function fakeDb(
   rows: Row[] = [],
   opts: {
     failUpdate?: boolean;
-    messages?: Array<Record<string, unknown>>;
-    rpcError?: string;
   } = {},
 ) {
   const log: string[] = [];
-  const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = [];
-  const table = (name: string) => {
-    const source = (name === "property_chat_messages" ? (opts.messages ?? []) : rows) as Row[];
+  const table = () => {
+    const source = rows;
     const filters: Array<(r: Row) => boolean> = [];
     let op: { kind: "select" | "update"; patch?: Record<string, unknown> } = { kind: "select" };
     const run = () => {
@@ -69,20 +65,9 @@ function fakeDb(
     return q;
   };
   const db = {
-    from: (name: string) => table(name),
-    rpc: async (fn: string, args: Record<string, unknown>) => {
-      rpcCalls.push({ fn, args });
-      if (opts.rpcError) return { error: { message: opts.rpcError } };
-      const card = rows.find((r) => r["id"] === args["_arrival_status_id"]);
-      if (card)
-        Object.assign(card, {
-          late_checkout_time: args["_time"],
-          late_checkout_by: args["_actor"],
-        });
-      return { error: null };
-    },
+    from: () => table(),
   };
-  return { rows, log, rpcCalls, db };
+  return { rows, log, db };
 }
 
 const BASE = { propertyId: "p1", reservationId: "r1" };
@@ -252,76 +237,6 @@ describe("G2c · previsão com origem guest_ai", () => {
     expect(
       await applyOpsAction({ action: "eta_checkin", ...BASE, time: "16:30" }, { db: f.db }),
     ).toEqual({ ok: false, code: "apply_failed" });
-  });
-});
-
-describe("G2c · late checkout concedido pela equipe (em nome do atendente)", () => {
-  const STAFF = "a3000000-0000-4000-8000-000000000003";
-  const LC = { ...BASE, conversationId: "c1", staffMessageId: "m1", time: "13:00" } as const;
-  const msg = (over: Record<string, unknown> = {}) => ({
-    id: "m1",
-    conversation_id: "c1",
-    sender_user_id: STAFF,
-    sender_type: "human",
-    role: "assistant",
-    is_internal_note: false,
-    ...over,
-  });
-  const card = () => ({ id: "g1", reservation_id: "r1", kind: "checkout", status: "pending" });
-
-  it("grava no card de saída com autoria do remetente da mensagem", async () => {
-    const f = fakeDb([card()], { messages: [msg()] });
-    const r = await applyOpsAction({ action: "late_checkout", ...LC }, { db: f.db });
-    expect(f.rpcCalls).toEqual([
-      {
-        fn: "internal_set_late_checkout",
-        args: { _arrival_status_id: "g1", _actor: STAFF, _time: "13:00" },
-      },
-    ]);
-    expect(r).toMatchObject({
-      ok: true,
-      cardAfter: { exists: true, late_checkout_time: "13:00", late_checkout_by: STAFF },
-    });
-  });
-
-  it("sem card de saída: cria o card e grava", async () => {
-    const f = fakeDb([], { messages: [msg()] });
-    const r = await applyOpsAction({ action: "late_checkout", ...LC }, { db: f.db });
-    expect(f.log).toEqual(["insert:checkout"]);
-    expect(f.rpcCalls).toHaveLength(1);
-    expect(r.ok).toBe(true);
-  });
-
-  it("mensagem que não é de atendente humano identificado ⇒ staff_author_unknown, nada gravado", async () => {
-    for (const over of [
-      { sender_user_id: null },
-      { sender_type: "ai" },
-      { sender_type: "guest", role: "user" },
-      { is_internal_note: true },
-      { conversation_id: "outra" },
-    ]) {
-      const f = fakeDb([card()], { messages: [msg(over)] });
-      expect(await applyOpsAction({ action: "late_checkout", ...LC }, { db: f.db })).toEqual({
-        ok: false,
-        code: "staff_author_unknown",
-      });
-      expect(f.rpcCalls).toEqual([]);
-    }
-  });
-
-  it("recusas do banco viram códigos fechados", async () => {
-    const cases: Array<[string, string]> = [
-      ["late_checkout_forbidden", "staff_not_authorized"],
-      ["late_checkout_must_be_after_official", "late_checkout_rejected"],
-      ["boom", "apply_failed"],
-    ];
-    for (const [err, code] of cases) {
-      const f = fakeDb([card()], { messages: [msg()], rpcError: err });
-      expect(await applyOpsAction({ action: "late_checkout", ...LC }, { db: f.db })).toEqual({
-        ok: false,
-        code,
-      });
-    }
   });
 });
 

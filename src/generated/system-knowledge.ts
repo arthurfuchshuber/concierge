@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-28T12:35:22.337Z";
+export const GENERATED_AT = "2026-12-28T12:43:51.461Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3028,15 +3028,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/root-entry.ts",
     "audience": [],
     "content_hash": "91fbced06d88fb0d07245c67c9d9726b"
-  },
-  {
-    "doc_key": "rule:detectStaffLateCheckout",
-    "kind": "rule",
-    "title": "Regra — detectStaffLateCheckout",
-    "content": "Concessão de late checkout pela equipe no histórico recente. `null` = nada a fazer (sem mensagem da\nequipe sobre saída na janela, ou a mais recente não cita horário depois do oficial).",
-    "source_path": "src/lib/guest-ai/ops/late-checkout.ts",
-    "audience": [],
-    "content_hash": "da3ee8855210648143127919495a69c9"
   },
   {
     "doc_key": "rule:deterministicFallback",
@@ -6403,15 +6394,6 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant/ask-queue.ts",
     "audience": [],
     "content_hash": "157c84f2a1ce1e0f9d392fe7c80ef503"
-  },
-  {
-    "doc_key": "rule:OPS_ACTIONS",
-    "kind": "rule",
-    "title": "Regra — OPS_ACTIONS",
-    "content": "`late_checkout` (G2c, diretriz de 06/11/2026, item 3): concessão EXPRESSA de horário de saída estendido\nfeita por atendente humano da equipe no chat ⇒ registrada no card de saída com autoria do atendente\n(`internal_set_late_checkout`). Pedido do hóspede nunca é autorização.\n\n`early_departure` (diretriz 3): o hóspede confirma, com fato consumado, que JÁ saiu antes da data final da\nreserva ⇒ o card de checkout é concluído e puxado para HOJE (data local do imóvel).",
-    "source_path": "src/lib/guest-ai/ops/contracts.ts",
-    "audience": [],
-    "content_hash": "4e4f80d51871151eb469b17eceaa9cc7"
   },
   {
     "doc_key": "rule:OPS_EXTRACTOR_MAX_INPUT_TOKENS",
@@ -12582,10 +12564,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-ops-apply.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-ai-ops-apply.server.ts",
-    "content": "GATE G2c · ESCRITA REAL das ações operacionais da IA nos cards (`guest_arrival_status`). Só servidor.\n\nFica FORA de `src/lib/guest-ai/` de propósito: aquele módulo é somente leitura (só RPCs de auditoria em\nlista fechada). A decisão de agir é da política determinística (`guest-ai/ops/policy.ts`); aqui só se\nexecuta, sempre com as MESMAS rotinas do painel — nenhum caminho paralelo de escrita:\n - `checkin_done` / `checkout_done`: `runAdvanceArrival(admin, …, { origin: \"ai\" })`, com todas as travas\n do painel (no-show, estadia anterior aberta, fechar a estadia no checkout, avisos);\n - `early_departure`: concluída pelo mesmo avanço e, em seguida, o card de saída é puxado para HOJE\n (`arrival_date_override`, com a data original em `arrival_date_base`, como no formulário do guia);\n - `eta_*`: `arrival_time_override` com `arrival_time_source = 'guest_ai'` (no card de SAÍDA a baixa\n automática acontece nesse horário, sem nunca passar do corte oficial/late formal — 08/11/2026). Escrita CONDICIONAL: nunca sobre previsão da equipe (`staff`), conferido no próprio UPDATE.\n Vale a informação mais recente entre o chat e o guia: o guia grava `guest` por cima, a IA grava\n `guest_ai` por cima de `guest`/`guest_ai`.\n - `late_checkout`: concessão expressa de atendente humano no chat ⇒ `internal_set_late_checkout` em nome\n do próprio atendente (o banco confere a permissão e grava autor/momento).\nNunca lança: erro vira código fechado. Nenhum texto do hóspede passa por aqui.",
+    "content": "GATE G2c · ESCRITA REAL das ações operacionais da IA nos cards (`guest_arrival_status`). Só servidor.\n\nFica FORA de `src/lib/guest-ai/` de propósito: aquele módulo é somente leitura (só RPCs de auditoria em\nlista fechada). A decisão de agir é da política determinística (`guest-ai/ops/policy.ts`); aqui só se\nexecuta, sempre com as MESMAS rotinas do painel — nenhum caminho paralelo de escrita:\n - `checkin_done` / `checkout_done`: `runAdvanceArrival(admin, …, { origin: \"ai\" })`, com todas as travas\n do painel (no-show, estadia anterior aberta, fechar a estadia no checkout, avisos);\n - `early_departure`: concluída pelo mesmo avanço e, em seguida, o card de saída é puxado para HOJE\n (`arrival_date_override`, com a data original em `arrival_date_base`, como no formulário do guia);\n - `eta_*`: `arrival_time_override` com `arrival_time_source = 'guest_ai'` (no card de SAÍDA a baixa\n automática acontece nesse horário, sem nunca passar do corte oficial/late formal — 08/11/2026). Escrita CONDICIONAL: nunca sobre previsão da equipe (`staff`), conferido no próprio UPDATE.\n Vale a informação mais recente entre o chat e o guia: o guia grava `guest` por cima, a IA grava\n `guest_ai` por cima de `guest`/`guest_ai`.\nNunca lança: erro vira código fechado. Nenhum texto do hóspede passa por aqui.",
     "source_path": "src/lib/guest-ai-ops-apply.server.ts",
     "audience": [],
-    "content_hash": "c302d419c1959ec7e349a91559cd8627"
+    "content_hash": "251745aae541c56e98ada0137199cb6a"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-tool-use.server.ts:0",
@@ -13362,31 +13344,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "03a885ec8011b54b9879f4c56e7baf9a"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/ops/early-checkin.ts:0",
-    "kind": "rule",
-    "title": "Regra em early-checkin.ts",
-    "content": "ENTRADA ANTECIPADA COMBINADA COM A EQUIPE NO CHAT (puro: sem banco, rede nem relógio).\n\nDiretriz do titular (07/11/2026): se um atendente HUMANO combinou expressamente a entrada antecipada na\nconversa (\"pode entrar às 11h\", \"check-in antecipado liberado\"), a confirmação de entrada do hóspede conclui\no card de check-in mesmo antes do horário oficial. Pedido do hóspede nunca é autorização; só mensagens da\nequipe (`speaker = team`). A palavra mais recente da equipe sobre a entrada é a que vale.",
-    "source_path": "src/lib/guest-ai/ops/early-checkin.ts",
-    "audience": [],
-    "content_hash": "0ebad2f04d559dfa297ce60ffb78b9df"
-  },
-  {
     "doc_key": "rule:src/lib/guest-ai/ops/executor.server.ts:0",
     "kind": "rule",
     "title": "Regra em executor.server.ts",
-    "content": "GATE G2 · EXECUTOR das ações operacionais (servidor; nunca lança).\n\nRoda depois da geração da IA (D-G2-4: mesma chamada ao modelo, custo novo zero), com a decisão JÁ\nvalidada pela cadeia. Lê o estado (somente leitura, `data/ops-state.server.ts`), aplica a política\ndeterminística (`ops/policy.ts`) e, conforme `GUEST_AI_OPS_MODE`:\n - `live` (ou `on`) — G2c: recusa ⇒ `guest_ai_ops_record` (`refused`); ação aprovada ⇒ `guest_ai_ops_claim`\n (reserva idempotente por mensagem + ação: reentrega nunca aplica duas vezes) → escrita no card pela porta\n `apply` (fora do módulo, rotinas oficiais do painel) → `guest_ai_ops_finish` (`applied` com a foto depois,\n ou `refused` com o motivo da recusa do painel);\n Late checkout concedido por atendente humano no chat (`ops/late-checkout.ts`) segue o mesmo caminho, com\n a escrita feita por `internal_set_late_checkout` em nome do atendente (o banco confere a permissão);\n - `shadow` — só registra (`would_apply`/`refused`), sem escrever em card;\n - qualquer outro valor — nada.\nA resposta ao hóspede continua sendo só a sugestão da IA (D-G2-1); `slot.server.ts` devolve `null`.\nLogs só com códigos fechados — nunca texto do hóspede ou do modelo.",
+    "content": "GATE G2 · EXECUTOR das ações operacionais (servidor; nunca lança).\n\nRoda depois da geração da IA (D-G2-4: mesma chamada ao modelo, custo novo zero), com a decisão JÁ\nvalidada pela cadeia. Lê o estado (somente leitura, `data/ops-state.server.ts`), aplica a política\ndeterminística (`ops/policy.ts`) e, conforme `GUEST_AI_OPS_MODE`:\n - `live` (ou `on`) — G2c: recusa ⇒ `guest_ai_ops_record` (`refused`); ação aprovada ⇒ `guest_ai_ops_claim`\n (reserva idempotente por mensagem + ação: reentrega nunca aplica duas vezes) → escrita no card pela porta\n `apply` (fora do módulo, rotinas oficiais do painel) → `guest_ai_ops_finish` (`applied` com a foto depois,\n ou `refused` com o motivo da recusa do painel);\n - `shadow` — só registra (`would_apply`/`refused`), sem escrever em card;\n - qualquer outro valor — nada.\nA resposta ao hóspede continua sendo só a sugestão da IA (D-G2-1); `slot.server.ts` devolve `null`.\nLogs só com códigos fechados — nunca texto do hóspede ou do modelo.",
     "source_path": "src/lib/guest-ai/ops/executor.server.ts",
     "audience": [],
-    "content_hash": "27bb64c598a29e62c9d9bcc0f3fbb211"
-  },
-  {
-    "doc_key": "rule:src/lib/guest-ai/ops/late-checkout.ts:0",
-    "kind": "rule",
-    "title": "Regra em late-checkout.ts",
-    "content": "GATE G2c · LATE CHECKOUT CONCEDIDO PELA EQUIPE NO CHAT (puro: sem banco, rede nem relógio).\n\nDiretriz definitiva (06/11/2026, item 3): quando um atendente HUMANO da equipe concede expressamente, na\nconversa, um horário de saída depois do oficial (\"combinado, pode sair às 13h\", \"autorizado o checkout até\n14h00\"), a IA registra esse late checkout no card de saída — com autoria do próprio atendente\n(`internal_set_late_checkout`; o banco confere se ele pode autorizar). Pedido ou pergunta do hóspede NUNCA\né autorização: só mensagens da equipe (`speaker = team`, `role=assistant` + `sender_type=human`, sem nota\ninterna) são lidas aqui; a IA antiga/legada e o sistema não contam.\n\nDetecção conservadora, por frase da mensagem MAIS RECENTE da equipe que fala de saída (a palavra mais nova\nda equipe sobre o assunto é a que vale: uma recusa posterior anula a concessão anterior):\n 1. candidata: contexto de saída + UM horário depois do oficial do imóvel (senão, nada — nem auditoria);\n 2. concessão: marca afirmativa explícita; recusa ⇒ negação, pergunta, condição/adiamento (\"vou ver\",\n \"confirmo depois\") ou cobrança pendente (taxa, valor, pagamento: negociação fica com a equipe);\n 3. mais de um horário na frase ⇒ ambíguo ⇒ recusa.",
-    "source_path": "src/lib/guest-ai/ops/late-checkout.ts",
-    "audience": [],
-    "content_hash": "c8f716e4c5a8e62d34190185216f91e6"
+    "content_hash": "a4e5d92aafed680fcbcb7661461e11d3"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/lexical.ts:0",
