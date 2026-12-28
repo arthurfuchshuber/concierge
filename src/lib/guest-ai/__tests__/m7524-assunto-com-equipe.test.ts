@@ -600,6 +600,7 @@ describe("etapa 4: problema transferido e conversa devolvida", () => {
     ["problema transferido", problem()],
     ["ocorrência com a equipe", incident({ teamOwned: true })],
     ["ocorrência que a IA já avisou", incident({ relayedBefore: true })],
+    ["ocorrência grave que a IA já avisou", incident({ relayedBefore: true, severity: "grave" })],
   ])("E2 (M7.5.101): %s, o hóspede cobra ⇒ nenhum texto a ele, e a equipe é cobrada", async (_n, c) => {
     const insists = ack({ intents: ["problem_report"], strategy: "answer_and_handoff" });
     expect((await run([insists], [c])).reply).toMatchObject({ reply: "", handoff: true });

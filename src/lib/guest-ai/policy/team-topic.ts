@@ -185,17 +185,24 @@ export function evaluateTeamTopic(
   const open = cases.filter((c) => c.topic !== null);
   // com mais de um caso não se sabe de qual a mensagem fala: nada se conclui
   const only = d.caseRelation === "related" && open.length === 1 ? open[0]! : null;
-  if (owned.length === 0 && only?.relayedBefore && only.severity !== "grave" && !decisionSignals(d).intents.includes("emergency"))
+  const repeatsRelay = d.reply.trim() !== "" && (commitmentKindsOf(d) ?? []).includes("team_relay");
+  // a grave só entra aqui pela repetição do aviso: calar sem levar nada à equipe continua fora
+  if (
+    owned.length === 0 &&
+    only?.relayedBefore &&
+    (only.severity !== "grave" || repeatsRelay) &&
+    !decisionSignals(d).intents.includes("emergency")
+  )
     return {
       // com texto, a IA segue livre como em qualquer ocorrência; sem texto, a mensagem pode ir à equipe que já está com o problema
       // o aviso de retorno já foi dado: repeti-lo é falar da cobrança
-      state: d.reply.trim() === "" ? "waiting" : (commitmentKindsOf(d) ?? []).includes("team_relay") ? "blocked" : "free",
+      state: d.reply.trim() === "" ? "waiting" : repeatsRelay ? "blocked" : "free",
       protectedKinds: [],
       topics: [only.topic as string],
       caseIds: [only.id],
       declaredKinds: [],
       signal: "relation",
-      alreadyTold: sameProblemReviewed ? "settled" : "confirm",
+      ...(only.severity !== "grave" ? { alreadyTold: sameProblemReviewed ? ("settled" as const) : ("confirm" as const) } : {}),
     };
   if (owned.length === 0)
     return {
