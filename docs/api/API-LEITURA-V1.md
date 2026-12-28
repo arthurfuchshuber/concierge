@@ -870,6 +870,9 @@ O PDF do contrato vai em `pdfBase64` (até 10 MB). Prazos de contrato: até 90 d
 | `getPropertyCovers` | leitura | `properties:read` | Foto de capa dos imóveis; cada item traz `cover` (principal) e `alternatives` (até 4 fotos de reserva da galeria, na ordem) |
 | `listBulkTargets` | leitura | `properties:read` | Imóveis que podem receber a réplica de uma linha do Dossiê (conta inteira) |
 | `listPropertiesMissingCredentials` | leitura | `properties:read` | Imóveis ainda sem senhas e códigos de acesso (conta inteira) |
+| `listListingDivergences` | leitura | `properties:read` | Informações em que o Dossiê ficou com um valor mais recente que o do anúncio no Airbnb, por imóvel, com o endereço da tela do Airbnb onde ajustar (conta inteira). Senha nunca é devolvida |
+| `acceptListingValue` | escrita | `properties:write` | Numa diferença com o Airbnb, fica com o valor do anúncio (`propertyId`, `column`) |
+| `recheckListingDivergences` | escrita | `properties:write` | Relê o anúncio no Airbnb e refaz a comparação com o Dossiê (`propertyId`) |
 | `getAccessSetup` | leitura | `access:read` | Forma de acesso do hóspede configurada no imóvel. Sem URL de foto: devolve só `hasOwnHero` (a foto vem de `getPropertyCovers`) |
 | `saveAccessSetup` | escrita | `access:write` | Define a forma de acesso do hóspede e os códigos |
 

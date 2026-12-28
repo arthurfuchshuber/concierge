@@ -177,5 +177,11 @@
 - [ ] Teste `m72-turn-trace` do Assistente (esforço "auto" × "max") falha sem relação com esta mudança; não investigado.
 - [ ] Sócio em Asaas e BTG: as rotinas ainda gravam na conta de quem age; falta resolverem a conta.
 - [x] Notas Fiscais para o sócio (28/12, resposta do titular: "Titular e sócio"): guarda fiscal, tela, ativação da empresa e chave de API do sócio.
-- [ ] Teste `fase59` "dois toques ao mesmo tempo pagam uma vez só" (Asaas) já falhava antes desta mudança; não investigado.
+- [x] Teste `fase59` "dois toques ao mesmo tempo pagam uma vez só" (Asaas): causa era o vitest entregar o módulo real ao segundo `import()` simultâneo de um módulo simulado; o teste agora segura os dois toques na consulta de saldo e os solta juntos (28/12).
 - [ ] Publicação: só vale no site depois de publicar.
+
+## Limpeza integral (GOV-2, 28/12/2026)
+- [x] Apagados: `auditoria-ia-2026-11-16.md` (relatório superado), `package-lock.json` (parado desde 06/11; o projeto usa `bun.lock`), pasta `mem/` (cópia da memória parada em 22/10) e a dependência `@tanstack/zod-adapter` (sem nenhum uso).
+- [x] Menções ajustadas: `.prettierignore` e o comentário de `.github/workflows/testes.yml`.
+- [x] Mantidos de propósito: `drizzle.config.ts`, `drizzle/schema.ts`, `drizzle-kit`, `drizzle-orm` e `postgres` (a GOV-2, item 3, manda manter `drizzle/`, usado pelo Lovable).
+- [x] Regra antiga de tom na pré-reserva (só existia em `mem/`): descartada por decisão do titular (28/12).

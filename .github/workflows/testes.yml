@@ -22,7 +22,7 @@
 #   - Execução manual fora da `main`: só testes (o job da `main` fica pulado). Execução manual ou push em ramo do
 #     Lovable confere no fim que o SHA testado ainda é o HEAD do ramo; se não for, falha (o HEAD novo tem a própria
 #     execução).
-# A instalação não usa o package-lock.json: parte dele aponta para o cache privado do Lovable, inacessível fora de lá.
+# O repositório não guarda lockfile do npm (o projeto usa o bun.lock): a instalação do npm roda sem gravar um.
 # Executores hospedados padrão em repositório público: sem custo.
 name: Testes
 
