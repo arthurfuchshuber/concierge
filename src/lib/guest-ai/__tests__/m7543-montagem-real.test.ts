@@ -430,7 +430,7 @@ describe("o que entrou em 27/12", () => {
         guest_ai_incidents: [incident],
       });
       edge.writing = null;
-      const a = await attend(t, says({ reply, groundedOn: [], intents: ["informational_query"], caseRelation: "related", teamStatus: { quote: backed ? said : "O técnico já foi", laterIsOther: false } }));
+      const a = await attend(t, says({ reply, groundedOn: [], intents: ["informational_query"], caseRelation: "related", teamStatus: { quote: backed ? said : "O técnico já foi", laterIsOther: false, answers: true } }));
       if (backed) {
         expect(a.r).toMatchObject({ reply, handoff: false });
         expect(a.turn).toHaveLength(1);

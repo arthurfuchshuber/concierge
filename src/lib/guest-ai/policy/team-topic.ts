@@ -23,7 +23,8 @@
  * IA responde normalmente. A IA declara (`requestWithdrawn`); aqui se confere o que dá para provar.
  *
  * M7.5.94: sobre um problema que está com a equipe, a IA também pode responder pelo que a PRÓPRIA equipe já disse à pessoa
- * (vai verificar, está verificando, já respondeu). Quem entende a sequência é a IA (`teamStatus`); aqui se confere o trecho.
+ * (M7.5.101: só o que já responde ou resolve, nunca o andamento). Quem entende a sequência é a IA (`teamStatus`); aqui se
+ * confere o trecho.
  */
 import { sentenceContaining } from "@/lib/guest-ai/ops/lexical";
 import type { HistoryEntry } from "@/lib/guest-ai/history";
@@ -159,7 +160,7 @@ export function withoutClosedCases(cases: readonly OpenCase[], closed: ReadonlyS
 export function teamStatusCase(d: ModelDecision, cases: readonly OpenCase[], history: readonly HistoryEntry[]): string | null {
   const open = cases.filter((c) => c.topic !== null);
   const only = open.length === 1 && open[0]!.teamOwned === true && open[0]!.source !== "decision" ? open[0]! : null;
-  if (!d.teamStatus || !only) return null;
+  if (!d.teamStatus?.answers || !only) return null;
   const { quote, laterIsOther } = d.teamStatus;
   const last = (ok: (e: HistoryEntry) => boolean) => history.reduce((at, e, i) => (ok(e) ? i : at), -1);
   const opened = last((e) => (only.originMessageIds ?? []).includes(e.messageId));

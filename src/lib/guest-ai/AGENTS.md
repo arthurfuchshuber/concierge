@@ -1172,7 +1172,8 @@ Teste: `__tests__/m7589-nao-transferir-antes-da-hora.test.ts`.
 Teste: `__tests__/m7524-assunto-com-equipe.test.ts` (E2).
 - Regra: quando o hóspede cobra uma ocorrência em aberto, a IA não escreve a ele e cobra a equipe (`handoff`, reply vazio, `related`). Quem conclui que é cobrança é a IA. O primeiro aviso, no turno em que ela transfere o problema, não mudou.
 - A frase curta (`ack`) vale só em decisão pendente. Em ocorrência ou problema com a equipe, ou já avisado (`relayedBefore`), repetir o retorno é `team_topic_reply`: relê, e insistindo só a equipe é avisada.
-- Substitui em parte a M7.5.94: "vai verificar" e "está verificando" passam a silêncio; resposta que a equipe JÁ deu e a pessoa não viu continua podendo ser retomada (`teamStatus`).
+- Substitui em parte a M7.5.94: `teamStatus` só libera texto com `answers`, a declaração da IA de que o trecho responde à pessoa ou confirma solução já feita. "Vai verificar" e "está verificando" são silêncio.
+- Fato novo não é cobrança: resolvido segue a baixa, com resposta; urgência que sobe avisa mesmo dentro dos 30 min (`planHandoffAlert`).
 - A equipe é cobrada pelo que já existia: push de cada mensagem com conversa em `needs_human` ou assumida, e push do encaminhamento quando ela está com a IA; o mesmo problema em 30 min não repete o push (`handoff-alert.ts`).
 - O silêncio grava `human_action`/`no_suggestion`: a volta da pausa, a devolução e o turno morto não o tratam como falta de resposta (`decidedNotToWrite`).
 - LIMITE: texto sobre a cobrança sem `team_relay` declarado, em ocorrência que ainda não é da equipe, depende da leitura do modelo.
