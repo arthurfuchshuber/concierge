@@ -290,17 +290,19 @@ export async function fetchEventsForCalendar(
   calendarId: string,
   calendarName?: string,
   keep?: KeepRaw,
+  /** Conta cujos cadastros servem de vínculo. A agenda é sempre a de `userId`. */
+  accountOwnerId: string = userId,
 ): Promise<GcalEvent[]> {
   const [raws, index] = await Promise.all([
     fetchRawEvents(userId, calendarId, keep),
-    loadMatchIndex(supabase, userId),
+    loadMatchIndex(supabase, accountOwnerId),
   ]);
   return raws.filter(isMeeting).map((r) => mapEvent(r, calendarId, calendarName ?? calendarId, index));
 }
 
-/** Todos os eventos de TODAS as agendas da conta conectada. */
-export async function fetchAllEvents(supabase: SupabaseClient, userId: string, keep?: KeepRaw): Promise<GcalEvent[]> {
-  const [calendars, index] = await Promise.all([fetchCalendars(userId, keep), loadMatchIndex(supabase, userId)]);
+/** Todos os eventos de TODAS as agendas da pessoa conectada (`userId`); os vínculos vêm dos cadastros de `accountOwnerId`. */
+export async function fetchAllEvents(supabase: SupabaseClient, userId: string, keep?: KeepRaw, accountOwnerId: string = userId): Promise<GcalEvent[]> {
+  const [calendars, index] = await Promise.all([fetchCalendars(userId, keep), loadMatchIndex(supabase, accountOwnerId)]);
   const out: GcalEvent[] = [];
   for (const cal of calendars) {
     try {

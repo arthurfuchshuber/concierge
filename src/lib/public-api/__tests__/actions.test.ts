@@ -35,8 +35,9 @@ const memberships = vi.hoisted(() => ({ rows: [] as Array<Record<string, unknown
 
 const audit = vi.hoisted(() => ({ write: vi.fn(async () => true) }));
 vi.mock("@/lib/audit-log.server", () => ({ writeAuditLog: audit.write }));
-const scope = vi.hoisted(() => ({ resolved: "" }));
+const scope = vi.hoisted(() => ({ resolved: "", partners: [] as string[] }));
 vi.mock("@/lib/account-scope.server", () => ({ resolveAuthorizedAccountOwnerId: async () => scope.resolved }));
+vi.mock("@/lib/account-management.server", () => ({ isAccountPartner: async (userId: string) => scope.partners.includes(userId), COMPANY_MANAGER_ONLY_MESSAGE: "Apenas o titular, um sócio ou o administrador da conta pode alterar esta integração." }));
 const screen = vi.hoisted(() => ({
   run: vi.fn(async (_data: unknown, _ctx: { supabase: unknown; userId: string }) => ({ ok: true }) as unknown),
   parse: vi.fn((d: unknown) => d),
@@ -74,7 +75,7 @@ const channels = vi.hoisted(() => ({ scope: null as Set<string> | null }));
 vi.mock("@/lib/airbnb-accounts.server", () => ({ accountChannelScope: async () => channels.scope }));
 
 import type { ApiCaller, ApiDb } from "../auth.server";
-import { API_ACTIONS, actionsFor } from "../actions";
+import { API_ACTIONS, COMPANY_MANAGEMENT_ACTIONS, actionsFor } from "../actions";
 import { ACTION_MODULES, collectIds, kindOfPath, runAction, valuesAt } from "../actions.server";
 import { SCREEN_COVERAGE, pendingCoverage } from "../coverage";
 import { ApiInputError, ApiNotFoundError, ApiRuleError, ApiScopeError } from "../handler.server";
@@ -141,6 +142,7 @@ beforeEach(() => {
   screen.parse.mockClear();
   audit.write.mockClear();
   scope.resolved = OWNER;
+  scope.partners = [];
   channels.scope = new Set([CHANNEL]);
   memberships.rows = [];
 });
@@ -239,6 +241,17 @@ describe("motor das ações: prova antes de rodar", () => {
     await expect(call("naoExiste", {})).rejects.toBeInstanceOf(ApiNotFoundError);
     await expect(call("claimHandoffConversation", { conversationId: CONV }, { scopes: ["chat:read"] })).rejects.toBeInstanceOf(ApiScopeError);
     expect(screen.run).not.toHaveBeenCalled();
+  });
+
+  it("integração da empresa: chave de alguém da equipe só altera se a pessoa for sócia; a do titular segue valendo", async () => {
+    // Toda ação da lista existe no catálogo (nome trocado não pode deixar a trava solta).
+    for (const name of COMPANY_MANAGEMENT_ACTIONS) expect(API_ACTIONS.some((a) => a.name === name)).toBe(true);
+    await expect(call("setListingSender", { listingIds: ["111"], channelId: CHANNEL }, { memberUserId: USER_B })).rejects.toThrow("Apenas o titular, um sócio");
+    expect(screen.run).not.toHaveBeenCalled();
+    scope.partners = [USER_B];
+    await call("setListingSender", { listingIds: ["111"], channelId: CHANNEL }, { memberUserId: USER_B });
+    await call("setListingSender", { listingIds: ["111"], channelId: CHANNEL });
+    expect(screen.run).toHaveBeenCalledTimes(2);
   });
 
   it("conversa de outra conta, ou de imóvel fora da chave, é o mesmo 404", async () => {
@@ -418,6 +431,6 @@ describe("Fase 50b: leitura completa de cada tela pela mesma rotina (ordem do ti
     for (const n of full) expect(names, n).toContain(n);
     // Nenhuma leitura de tela ficou só no atalho: o que resta em "route:" é escrita (ou a rota é a própria leitura inteira).
     const routeReads = Object.entries(SCREEN_COVERAGE).filter(([n, why]) => why.startsWith("route:") && /^(list|get)/.test(n)).map(([n]) => n).sort();
-    expect(routeReads).toEqual(["getAccountActivitiesSummaryFn", "getChannexStatus", "getClicksignDocumentFile", "getConnectedListingsInventory", "getOwnerLooseDocFile", "listAccountActivitiesFn", "listActivePropertyOwnersForSelect", "listActivityOperatorsFn", "listMyProperties", "listMyPropertiesBrief"].filter((n) => !names.includes(n)).sort());
+    expect(routeReads).toEqual(["getAccountActivitiesSummaryFn", "getAccountIntegrationsStatus", "getChannexStatus", "getClicksignDocumentFile", "getConnectedListingsInventory", "getOwnerLooseDocFile", "listAccountActivitiesFn", "listActivePropertyOwnersForSelect", "listActivityOperatorsFn", "listMyProperties", "listMyPropertiesBrief"].filter((n) => !names.includes(n)).sort());
   });
 });

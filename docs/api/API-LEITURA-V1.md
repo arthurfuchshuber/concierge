@@ -22,7 +22,11 @@ curl -H "Authorization: Bearer cia_live_SUA_CHAVE" \
 Também é aceito o cabeçalho `X-API-Key: cia_live_SUA_CHAVE`. A chave tem 73 caracteres (`cia_live_` + 64);
 o começo mostrado na lista de chaves do painel (`cia_live_a1b2c3…`) não é a chave.
 
-A chave é criada pelo titular em **Integrações › API do ConciergeIA › Nova Chave** e aparece uma única vez.
+A chave é criada em **Integrações › API do ConciergeIA › Nova Chave** e aparece uma única vez. Qualquer pessoa da
+equipe da conta pode criar chaves (menos prestadores de serviço). A chave criada por alguém da equipe vale, a cada
+chamada, só pelo que essa pessoa pode ver e fazer na conta naquele momento, nos imóveis que ela atende: se o acesso
+dela mudar, a chave muda junto; se ela sair da equipe, a chave passa a responder `401`. `GET /capabilities` mostra
+o que a chave pode agora.
 Use a chave apenas em servidores; nunca em páginas ou aplicativos abertos ao público.
 
 ## Permissões

@@ -81,10 +81,39 @@ describe("janela API do ConciergeIA", () => {
     await waitFor(() => expect(api.revoke).toHaveBeenCalledWith({ data: { id: "k1" } }));
   });
 
-  it("quem não é o titular não lê nem cria chaves", () => {
-    render(<Harness readOnly />);
-    expect(screen.getByText("Somente o titular da conta cria e revoga chaves de API.")).toBeTruthy();
-    expect(api.list).not.toHaveBeenCalled();
+  it("quem não pode ter chaves nesta conta (prestador, sem vínculo) não cria", async () => {
+    api.list.mockResolvedValue({ keys: [], properties: [], availableScopes: [], canManage: false, isOwner: false });
+    render(<Harness />);
+    expect(await screen.findByText("Seu acesso não permite criar chaves de API nesta conta.")).toBeTruthy();
     expect(screen.queryByText("Nova Chave")).toBeNull();
+  });
+
+  it("pessoa da equipe só vê para marcar o que o próprio acesso permite", async () => {
+    api.list.mockResolvedValue({
+      keys: [],
+      properties: [{ id: "p1", name: "Studio 101" }],
+      availableScopes: ["reservations:read", "cleanings:read"],
+      canManage: true,
+      isOwner: false,
+    });
+    render(<Harness />);
+    fireEvent.click(await screen.findByText("Nova Chave"));
+    expect(screen.getByText(/A chave segue o seu acesso/)).toBeTruthy();
+    expect(screen.getByText("Reservas")).toBeTruthy();
+    expect(screen.queryByText("Valores")).toBeNull();
+    expect(screen.queryByText("O que a chave pode alterar")).toBeNull();
+    expect(screen.getByText("Todos os imóveis que eu atendo")).toBeTruthy();
+  });
+
+  it("o titular vê quem da equipe criou cada chave", async () => {
+    api.list.mockResolvedValue({
+      properties: [],
+      availableScopes: ["calendar:read"],
+      canManage: true,
+      isOwner: true,
+      keys: [{ id: "k9", name: "Planilha", keyPrefix: "cia_live_zzz999", scopes: ["calendar:read"], propertyIds: null, lastUsedAt: null, expiresAt: null, revokedAt: null, createdAt: "2026-12-28T00:00:00Z", createdByName: "Carolina" }],
+    });
+    render(<Harness />);
+    expect(await screen.findByText("Criada por: Carolina")).toBeTruthy();
   });
 });
