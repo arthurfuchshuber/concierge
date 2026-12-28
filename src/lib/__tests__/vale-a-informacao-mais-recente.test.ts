@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canon, heldColumns, resolveLatestWins, type SyncState } from "@/lib/listing-latest-wins";
+import { canon, canonOf, heldColumns, resolveLatestWins, type SyncState } from "@/lib/listing-latest-wins";
 import { airbnbEditorUrl, divergenceBannerMessage, divergenceLabel } from "@/lib/listing-divergence";
 
 /**
@@ -8,7 +8,7 @@ import { airbnbEditorUrl, divergenceBannerMessage, divergenceLabel } from "@/lib
  * seguinte do anúncio devolveu o valor antigo ("RedeAntiga").
  */
 /** Impressão de teste (a real, criptográfica, é do servidor): distingue valores sem os conter. */
-const fingerprint = (_column: string, v: unknown) => `${canon(v).length}.${[...canon(v)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)}`;
+const fingerprint = (column: string, v: unknown) => `${canonOf(column, v).length}.${[...canonOf(column, v)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)}`;
 const NOW = "2026-12-28T15:00:00.000Z";
 const LATER = "2026-12-28T21:00:00.000Z";
 
@@ -181,6 +181,21 @@ describe("vale a informação mais recente", () => {
     const seed = read({ listing: { checkin_time: "15:00" }, dossier: { checkin_time: "15:00" }, state: null, source: "channel" });
     const r = read({ listing: { checkin_time: "16:00" }, dossier: { checkin_time: "15:00" }, state: seed.state, source: "channel" });
     expect(r.patch).toEqual({ checkin_time: "16:00" });
+  });
+
+  it("ordem trocada pelo Airbnb (descrição, comodidades, cômodos) não é diferença nem mudança do anúncio", () => {
+    const a = { airbnb_description_full: "Casa ampla.\n\nPerto do centro.", airbnb_amenities: [{ name: "Wi-Fi", available: true }, { name: "Piscina", available: true }], airbnb_rooms_beds: [{ room: "Quarto", beds: "1" }, { room: "Sala", beds: "0" }] };
+    const b = { airbnb_description_full: "Perto do centro.\n\nCasa ampla.", airbnb_amenities: [...a.airbnb_amenities].reverse(), airbnb_rooms_beds: [...a.airbnb_rooms_beds].reverse() };
+    const first = read({ listing: b, dossier: a, state: null, bootstrapHold: true });
+    expect(first.held).toEqual([]);
+    expect(first.patch).toEqual({}); // não regrava só para trocar a ordem
+    // e uma edição da equipe não é desfeita porque o Airbnb trocou a ordem na leitura seguinte
+    const edited = { ...a, airbnb_description_full: "Casa ampla e reformada.\n\nPerto do centro." };
+    const held = read({ listing: a, dossier: edited, state: first.state });
+    const shuffled = read({ listing: b, dossier: edited, state: held.state });
+    expect(shuffled.patch).toEqual({});
+    expect(shuffled.held).toEqual(["airbnb_description_full"]);
+    expect(canonOf("name", "B\n\nA")).not.toBe(canonOf("name", "A\n\nB"));
   });
 
   it("a leitura completa vê o campo pela primeira vez, já diferente do Dossiê: fica para conferir", () => {

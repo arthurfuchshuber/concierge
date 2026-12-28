@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-28T18:56:44.566Z";
+export const GENERATED_AT = "2026-12-28T21:22:04.254Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -15081,7 +15081,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9eb6a5b63da9277995ebb938fcf62dae"
   },
   {
-    "doc_key": "rule:src/lib/listing-latest-wins.server.ts:6053",
+    "doc_key": "rule:src/lib/listing-latest-wins.server.ts:6075",
     "kind": "rule",
     "title": "Regra em listing-latest-wins.server.ts",
     "content": "Grava a impressão desta leitura; chamar DEPOIS de gravar o imóvel, com a linha devolvida pela própria gravação.\n`manualWritten: false` = o Manual da casa mudou no meio e não foi gravado: a decisão dele fica para a próxima leitura.",
@@ -15090,7 +15090,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "43795a263d91f5f3926503726225b4fc"
   },
   {
-    "doc_key": "rule:src/lib/listing-latest-wins.server.ts:6426",
+    "doc_key": "rule:src/lib/listing-latest-wins.server.ts:6448",
     "kind": "rule",
     "title": "Regra em listing-latest-wins.server.ts",
     "content": "Envia ao Airbnb o que a conexão aceita e ficou com o Dossiê. Diferença em que não se sabe qual lado é o mais\nrecente (`amb`) não é enviada: poderia desfazer uma alteração feita no Airbnb. Nunca lança.",
@@ -15099,7 +15099,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "10aae2ed8d1f40a71d780844330d9426"
   },
   {
-    "doc_key": "rule:src/lib/listing-latest-wins.ts:6320",
+    "doc_key": "rule:src/lib/listing-latest-wins.ts:7032",
     "kind": "rule",
     "title": "Regra em listing-latest-wins.ts",
     "content": "Reflexo de um envio nosso ao Airbnb (aceito ou recusado): SÓ nos campos enviados o anúncio é a referência; os\ndemais seguem a regra normal. Nunca desfaz uma diferença já registrada e mantida.",
@@ -15108,7 +15108,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "cd458c6f9e1aeaf04d09182f26a49752"
   },
   {
-    "doc_key": "rule:src/lib/listing-latest-wins.ts:6658",
+    "doc_key": "rule:src/lib/listing-latest-wins.ts:7279",
+    "kind": "rule",
+    "title": "Regra em listing-latest-wins.ts",
+    "content": "O mesmo campo como a OUTRA parte da mesma leitura o descreve (página pública x API do anfitrião). Dossiê igual a\nele foi preenchido pelo próprio anúncio, não pela equipe: não é disputa, o valor principal entra.",
+    "source_path": "src/lib/listing-latest-wins.ts",
+    "audience": [],
+    "content_hash": "6ca44629056aae6a0025c12d18fb87f2"
+  },
+  {
+    "doc_key": "rule:src/lib/listing-latest-wins.ts:7645",
     "kind": "rule",
     "title": "Regra em listing-latest-wins.ts",
     "content": "O que fazer com campo diferente e ainda sem leitura anterior. `true`: não há prova de qual lado é o mais recente, o\nDossiê fica, marcado para conferir (`amb`), e nada é enviado. `false`: imóvel comprovadamente sem edição depois da\núltima sincronização (ou recém-criado a partir do anúncio), então o anúncio entra.",

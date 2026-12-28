@@ -102,6 +102,17 @@ export function canon(v: unknown): string {
   return JSON.stringify(sortKeys(v));
 }
 
+/** O Airbnb devolve estes campos em ordem diferente a cada leitura: a ordem não é informação. */
+const ANY_ORDER_COLUMNS: ReadonlySet<string> = new Set(["airbnb_description_full", "airbnb_amenities", "airbnb_rooms_beds"]);
+
+/** `canon` do campo: nos de ordem livre (parágrafos da descrição, comodidades, cômodos), sem levar a ordem em conta. */
+export function canonOf(col: string, v: unknown): string {
+  if (!ANY_ORDER_COLUMNS.has(col)) return canon(v);
+  if (typeof v === "string") return canon(v).split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).sort().join("\n\n");
+  if (Array.isArray(v)) return v.length ? JSON.stringify(v.map((x) => JSON.stringify(sortKeys(x))).sort()) : "";
+  return canon(v);
+}
+
 export const isEmptyValue = (v: unknown): boolean => canon(v) === "";
 
 function preview(col: string, v: unknown): string | undefined {
@@ -128,6 +139,11 @@ export type MergeInput = {
    * demais seguem a regra normal. Nunca desfaz uma diferença já registrada e mantida.
    */
   sovereign?: readonly string[];
+  /**
+   * O mesmo campo como a OUTRA parte da mesma leitura o descreve (página pública x API do anfitrião). Dossiê igual a
+   * ele foi preenchido pelo próprio anúncio, não pela equipe: não é disputa, o valor principal entra.
+   */
+  alternatives?: Record<string, unknown>;
   /** Campos em que a pessoa escolheu "usar o do Airbnb". */
   accept?: readonly string[];
   /**
@@ -175,13 +191,14 @@ export function resolveLatestWins(input: MergeInput): MergeResult {
     const L = input.view[col];
     const D = input.current[col];
     const inPatch = col in input.patch;
-    if (canon(L) === canon(D)) {
+    if (canonOf(col, L) === canonOf(col, D)) {
       verdicts.set(col, "agree");
       continue;
     }
     // A leitura informa o valor, mas a sincronização não o gravaria (só preenche o vazio): não é disputa.
     if (!inPatch) continue;
-    if (isEmptyValue(D) || accept.has(col)) {
+    const alternative = input.alternatives?.[col];
+    if (isEmptyValue(D) || accept.has(col) || (!isEmptyValue(alternative) && canonOf(col, alternative) === canonOf(col, D))) {
       verdicts.set(col, "apply");
       continue;
     }
@@ -222,6 +239,7 @@ export function resolveLatestWins(input: MergeInput): MergeResult {
     const L = input.view[col];
     const D = input.current[col];
     if (verdict === "agree") {
+      if (ANY_ORDER_COLUMNS.has(col) && !isEmptyValue(D)) delete patch[col]; // mesma informação: não regrava só para trocar a ordem
       cols[col] = { ...seen(col, L), d: fingerprint(col, D) };
     } else if (verdict === "apply") {
       patch[col] = L;

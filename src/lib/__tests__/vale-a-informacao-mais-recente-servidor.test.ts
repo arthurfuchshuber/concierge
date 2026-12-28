@@ -249,6 +249,33 @@ describe("leitura do anúncio com a regra da informação mais recente", () => {
     });
   });
 
+  describe("cômodos: página pública e API do anfitrião descrevem o mesmo anúncio de jeitos diferentes", () => {
+    const PAGE = [{ room: "Quarto", beds: "1 cama queen" }];
+    const FULL = [{ room: "Quarto 1", beds: "1 cama queen" }, { room: "Banheiro", beds: "sem camas" }];
+    const h = (): HostListing => ({ ...host(), rooms: FULL });
+    const pub = { descriptions: [], amenities: [], unavailable: [], roomsBeds: PAGE } as unknown as NonNullable<Parameters<typeof applyListingToProperty>[0]["pub"]>;
+    it("Dossiê preenchido pela página recebe a versão completa, sem virar diferença", async () => {
+      db.property = { airbnb_rooms_beds: PAGE, updated_at: "2026-12-28T12:00:05.000Z", airbnb_listing_last_synced_at: "2026-12-28T12:00:00.000Z" };
+      await read(h(), { pub });
+      expect(db.property["airbnb_rooms_beds"]).toEqual(FULL);
+      expect(openColumns()).toEqual([]);
+    });
+    it("e a versão da página não toma o lugar da completa na leitura seguinte", async () => {
+      await read(h(), { pub });
+      await read(h(), { pub });
+      expect(db.property["airbnb_rooms_beds"]).toEqual(FULL);
+      expect(openColumns()).toEqual([]);
+    });
+    it("cômodos editados pela equipe continuam mantidos", async () => {
+      await read(h(), { pub });
+      const mine = [{ room: "Suíte", beds: "1 cama king" }];
+      edit({ airbnb_rooms_beds: mine });
+      await read(h(), { pub });
+      expect(db.property["airbnb_rooms_beds"]).toEqual(mine);
+      expect(openColumns()).toEqual(["airbnb_rooms_beds"]);
+    });
+  });
+
   describe("a equipe grava entre a leitura e a gravação da sincronização", () => {
     it("lê, a equipe corrige, a sincronização não grava por cima", async () => {
       await read(host());
