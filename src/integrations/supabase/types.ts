@@ -17,6 +17,7 @@ export type Database = {
       account_api_keys: {
         Row: {
           created_at: string
+          created_by: string | null
           expires_at: string | null
           id: string
           key_hash: string
@@ -33,6 +34,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          created_by?: string | null
           expires_at?: string | null
           id?: string
           key_hash: string
@@ -48,6 +50,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          created_by?: string | null
           expires_at?: string | null
           id?: string
           key_hash?: string
@@ -1068,6 +1071,13 @@ export type Database = {
             foreignKeyName: "asaas_charges_reservation_id_fkey"
             columns: ["reservation_id"]
             isOneToOne: false
+            referencedRelation: "channel_reservation_listing"
+            referencedColumns: ["reservation_id"]
+          },
+          {
+            foreignKeyName: "asaas_charges_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
             referencedRelation: "property_reservations"
             referencedColumns: ["id"]
           },
@@ -1678,6 +1688,13 @@ export type Database = {
             foreignKeyName: "btg_charges_reservation_id_fkey"
             columns: ["reservation_id"]
             isOneToOne: false
+            referencedRelation: "channel_reservation_listing"
+            referencedColumns: ["reservation_id"]
+          },
+          {
+            foreignKeyName: "btg_charges_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
             referencedRelation: "property_reservations"
             referencedColumns: ["id"]
           },
@@ -1885,10 +1902,214 @@ export type Database = {
             foreignKeyName: "btg_transfers_reservation_id_fkey"
             columns: ["reservation_id"]
             isOneToOne: false
+            referencedRelation: "channel_reservation_listing"
+            referencedColumns: ["reservation_id"]
+          },
+          {
+            foreignKeyName: "btg_transfers_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
             referencedRelation: "property_reservations"
             referencedColumns: ["id"]
           },
         ]
+      }
+      channel_statement_entries: {
+        Row: {
+          account_owner_id: string
+          amount: number | null
+          available_date: string | null
+          booked_on: string | null
+          channel: string
+          cleaning_fee: number | null
+          confirmation_code: string | null
+          created_at: string
+          currency: string
+          description: string | null
+          entry_date: string
+          entry_type: string
+          gross_amount: number | null
+          id: string
+          import_id: string | null
+          line_key: string
+          listing_title: string | null
+          nights: number | null
+          notice_property_id: string | null
+          original_type: string
+          profile_key: string
+          profile_label: string
+          raw: NonNullable<Json>
+          reference_code: string | null
+          replaced_by_entry_id: string | null
+          reservation_status: string | null
+          service_fee: number | null
+          source: string
+          stay_end: string | null
+          stay_start: string | null
+          superseded_at: string | null
+          superseded_import_id: string | null
+          superseded_reason: string | null
+          transferred_amount: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_owner_id: string
+          amount?: number | null
+          available_date?: string | null
+          booked_on?: string | null
+          channel: string
+          cleaning_fee?: number | null
+          confirmation_code?: string | null
+          created_at?: string
+          currency?: string
+          description?: string | null
+          entry_date: string
+          entry_type: string
+          gross_amount?: number | null
+          id?: string
+          import_id?: string | null
+          line_key: string
+          listing_title?: string | null
+          nights?: number | null
+          notice_property_id?: string | null
+          original_type: string
+          profile_key: string
+          profile_label: string
+          raw?: NonNullable<Json>
+          reference_code?: string | null
+          replaced_by_entry_id?: string | null
+          reservation_status?: string | null
+          service_fee?: number | null
+          source: string
+          stay_end?: string | null
+          stay_start?: string | null
+          superseded_at?: string | null
+          superseded_import_id?: string | null
+          superseded_reason?: string | null
+          transferred_amount?: number | null
+        }
+        Update: {
+          account_owner_id?: string
+          amount?: number | null
+          available_date?: string | null
+          booked_on?: string | null
+          channel?: string
+          cleaning_fee?: number | null
+          confirmation_code?: string | null
+          created_at?: string
+          currency?: string
+          description?: string | null
+          entry_date?: string
+          entry_type?: string
+          gross_amount?: number | null
+          id?: string
+          import_id?: string | null
+          line_key?: string
+          listing_title?: string | null
+          nights?: number | null
+          notice_property_id?: string | null
+          original_type?: string
+          profile_key?: string
+          profile_label?: string
+          raw?: NonNullable<Json>
+          reference_code?: string | null
+          replaced_by_entry_id?: string | null
+          reservation_status?: string | null
+          service_fee?: number | null
+          source?: string
+          stay_end?: string | null
+          stay_start?: string | null
+          superseded_at?: string | null
+          superseded_import_id?: string | null
+          superseded_reason?: string | null
+          transferred_amount?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_statement_entries_import_id_fkey"
+            columns: ["import_id"]
+            isOneToOne: false
+            referencedRelation: "channel_statement_imports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_statement_entries_notice_property_id_fkey"
+            columns: ["notice_property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_statement_entries_replaced_by_entry_id_fkey"
+            columns: ["replaced_by_entry_id"]
+            isOneToOne: false
+            referencedRelation: "channel_statement"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_statement_entries_replaced_by_entry_id_fkey"
+            columns: ["replaced_by_entry_id"]
+            isOneToOne: false
+            referencedRelation: "channel_statement_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_statement_entries_superseded_import_id_fkey"
+            columns: ["superseded_import_id"]
+            isOneToOne: false
+            referencedRelation: "channel_statement_imports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      channel_statement_imports: {
+        Row: {
+          account_owner_id: string
+          channel: string
+          covers_from: string | null
+          covers_to: string | null
+          created_at: string
+          id: string
+          lines_new: number
+          lines_total: number
+          period_from: string | null
+          period_to: string | null
+          profile_key: string
+          profile_label: string
+          report: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          account_owner_id: string
+          channel: string
+          covers_from?: string | null
+          covers_to?: string | null
+          created_at?: string
+          id?: string
+          lines_new?: number
+          lines_total?: number
+          period_from?: string | null
+          period_to?: string | null
+          profile_key: string
+          profile_label: string
+          report?: NonNullable<Json>
+        }
+        Update: {
+          account_owner_id?: string
+          channel?: string
+          covers_from?: string | null
+          covers_to?: string | null
+          created_at?: string
+          id?: string
+          lines_new?: number
+          lines_total?: number
+          period_from?: string | null
+          period_to?: string | null
+          profile_key?: string
+          profile_label?: string
+          report?: NonNullable<Json>
+        }
+        Relationships: []
       }
       channex_account_settings: {
         Row: {
@@ -2542,6 +2763,28 @@ export type Database = {
           created_at?: string
           date?: string
           items?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      city_daily_news_backup_20261226: {
+        Row: {
+          city_key: string | null
+          created_at: string | null
+          date: string | null
+          items: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          city_key?: string | null
+          created_at?: string | null
+          date?: string | null
+          items?: Json | null
+        }
+        Update: {
+          city_key?: string | null
+          created_at?: string | null
+          date?: string | null
+          items?: Json | null
         }
         Relationships: []
       }
@@ -4494,6 +4737,7 @@ export type Database = {
           generation_attempts: number
           generation_finished_at: string | null
           generation_started_at: string
+          handoff_ceiling_usd: number | null
           handoff_needed: boolean
           handoff_urgency: string | null
           id: string
@@ -4533,6 +4777,7 @@ export type Database = {
           generation_attempts?: number
           generation_finished_at?: string | null
           generation_started_at?: string
+          handoff_ceiling_usd?: number | null
           handoff_needed?: boolean
           handoff_urgency?: string | null
           id?: string
@@ -4570,6 +4815,7 @@ export type Database = {
           generation_attempts?: number
           generation_finished_at?: string | null
           generation_started_at?: string
+          handoff_ceiling_usd?: number | null
           handoff_needed?: boolean
           handoff_urgency?: string | null
           id?: string
@@ -4734,6 +4980,13 @@ export type Database = {
             foreignKeyName: "guest_arrival_status_manual_reservation_id_fkey"
             columns: ["manual_reservation_id"]
             isOneToOne: false
+            referencedRelation: "channel_reservation_listing"
+            referencedColumns: ["reservation_id"]
+          },
+          {
+            foreignKeyName: "guest_arrival_status_manual_reservation_id_fkey"
+            columns: ["manual_reservation_id"]
+            isOneToOne: false
             referencedRelation: "property_reservations"
             referencedColumns: ["id"]
           },
@@ -4743,6 +4996,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "properties"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guest_arrival_status_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "channel_reservation_listing"
+            referencedColumns: ["reservation_id"]
           },
           {
             foreignKeyName: "guest_arrival_status_reservation_id_fkey"
@@ -7934,6 +8194,13 @@ export type Database = {
             foreignKeyName: "reservation_payout_events_reservation_id_fkey"
             columns: ["reservation_id"]
             isOneToOne: false
+            referencedRelation: "channel_reservation_listing"
+            referencedColumns: ["reservation_id"]
+          },
+          {
+            foreignKeyName: "reservation_payout_events_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
             referencedRelation: "property_reservations"
             referencedColumns: ["id"]
           },
@@ -9070,6 +9337,161 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      channel_reservation_listing: {
+        Row: {
+          account_owner_id: string | null
+          basis: string | null
+          listing_id: string | null
+          property_id: string | null
+          reservation_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "property_reservations_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      channel_statement: {
+        Row: {
+          account_owner_id: string | null
+          amount: number | null
+          available_date: string | null
+          booked_on: string | null
+          channel: string | null
+          cleaning_fee: number | null
+          confirmation_code: string | null
+          counted: boolean | null
+          created_at: string | null
+          currency: string | null
+          description: string | null
+          entry_date: string | null
+          entry_type: string | null
+          gross_amount: number | null
+          id: string | null
+          import_id: string | null
+          line_key: string | null
+          listing_id: string | null
+          listing_is_twin: boolean | null
+          listing_title: string | null
+          nights: number | null
+          notice_property_id: string | null
+          notice_state: string | null
+          original_type: string | null
+          profile_key: string | null
+          profile_label: string | null
+          property_basis: string | null
+          property_id: string | null
+          raw: Json | null
+          reference_code: string | null
+          replaced_by_entry_id: string | null
+          reservation_id: string | null
+          reservation_status: string | null
+          service_fee: number | null
+          source: string | null
+          stay_end: string | null
+          stay_start: string | null
+          superseded_at: string | null
+          superseded_import_id: string | null
+          superseded_reason: string | null
+          transferred_amount: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "channel_statement_entries_import_id_fkey"
+            columns: ["import_id"]
+            isOneToOne: false
+            referencedRelation: "channel_statement_imports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_statement_entries_notice_property_id_fkey"
+            columns: ["notice_property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_statement_entries_replaced_by_entry_id_fkey"
+            columns: ["replaced_by_entry_id"]
+            isOneToOne: false
+            referencedRelation: "channel_statement"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_statement_entries_replaced_by_entry_id_fkey"
+            columns: ["replaced_by_entry_id"]
+            isOneToOne: false
+            referencedRelation: "channel_statement_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_statement_entries_superseded_import_id_fkey"
+            columns: ["superseded_import_id"]
+            isOneToOne: false
+            referencedRelation: "channel_statement_imports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      channel_statement_listing_map: {
+        Row: {
+          account_owner_id: string | null
+          basis: string | null
+          channel: string | null
+          listing_id: string | null
+          listing_key: string | null
+          property_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      channel_statement_monthly: {
+        Row: {
+          account_owner_id: string | null
+          amount: number | null
+          amount_to_confirm: number | null
+          channel: string | null
+          currency: string | null
+          entry_type: string | null
+          lines: number | null
+          listing_id: string | null
+          listing_is_twin: boolean | null
+          listing_key: string | null
+          listing_title: string | null
+          month: string | null
+          profile_key: string | null
+          profile_label: string | null
+          property_basis: string | null
+          property_id: string | null
+          property_owner_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "properties_owner_contact_id_fkey"
+            columns: ["property_owner_id"]
+            isOneToOne: false
+            referencedRelation: "property_owners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      channel_statement_reservations: {
+        Row: {
+          account_owner_id: string | null
+          confirmation_code: string | null
+          property_id: string | null
+          reservation_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       _may_inspect_user: { Args: { _user_id: string }; Returns: boolean }
@@ -9128,11 +9550,13 @@ export type Database = {
           spent_usd: number
         }[]
       }
+      audit_without_secrets: { Args: { _row: Json }; Returns: Json }
       can_access_stakeholder_data: {
         Args: { _owner_id: string; _user_id: string }
         Returns: boolean
       }
       can_edit_task_finance: { Args: { _tenant: string }; Returns: boolean }
+      can_hold_api_key: { Args: { _owner_id: string }; Returns: boolean }
       can_join_presence_topic: { Args: { _topic: string }; Returns: boolean }
       can_manage_stay_authorizations: {
         Args: { _property_id: string; _user_id: string }
@@ -9147,6 +9571,10 @@ export type Database = {
         Args: { _account_owner_id: string }
         Returns: boolean
       }
+      channel_statement_listing_key: {
+        Args: { p_title: string }
+        Returns: string
+      }
       claim_billing_sync: {
         Args: { _limit?: number }
         Returns: {
@@ -9160,6 +9588,10 @@ export type Database = {
       }
       cohost_rule_for_property: {
         Args: { p_exclude?: string; p_property: string }
+        Returns: Json
+      }
+      cohost_rule_from_values: {
+        Args: { p_cleaning: number; p_cohost: number; p_net: number }
         Returns: Json
       }
       current_verified_email: {
@@ -9531,6 +9963,16 @@ export type Database = {
         }
         Returns: number
       }
+      guest_ai_reserve_handoff: {
+        Args: {
+          p_attempt: number
+          p_conversation_daily_usd: number
+          p_daily_cost_limit_usd: number
+          p_suggestion_id: string
+          p_turn_ceiling_usd: number
+        }
+        Returns: Json
+      }
       guest_ai_resolve_guest_profile: {
         Args: {
           p_ota_account_id: string
@@ -9660,6 +10102,20 @@ export type Database = {
         }
         Returns: boolean
       }
+      import_channel_statement: {
+        Args: {
+          p_channel: string
+          p_covers_from?: string
+          p_covers_to?: string
+          p_lines: Json
+          p_owner: string
+          p_profile_key: string
+          p_profile_label: string
+          p_report: Json
+          p_totals?: Json
+        }
+        Returns: Json
+      }
       internal_guest_ai_learning_review: {
         Args: {
           p_action: string
@@ -9691,6 +10147,10 @@ export type Database = {
         Returns: undefined
       }
       kick_card_check: { Args: Record<PropertyKey, never>; Returns: undefined }
+      listing_earnings: {
+        Args: { p_from: string; p_property_ids: string[]; p_to: string }
+        Returns: Json
+      }
       match_ai_system_docs: {
         Args: { match_count?: number; query_embedding: string }
         Returns: {
@@ -9753,6 +10213,16 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      reservation_listings: {
+        Args: { p_from: string; p_property_ids: string[]; p_to: string }
+        Returns: {
+          is_twin: boolean
+          listing_id: string
+          listing_title: string
+          property_id: string
+          reservation_id: string
+        }[]
       }
       search_ai_system_docs_text: {
         Args: { _query: string; match_count?: number }
