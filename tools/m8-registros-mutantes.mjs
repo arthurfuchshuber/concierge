@@ -10,7 +10,7 @@ const TRACE = "src/lib/assistant/turn-trace.ts";
 const RUN = "src/lib/assistant-run.server.ts";
 const TESTS = [
   "src/lib/__tests__/m71-ops02-paridade-canais.test.ts",
-  "src/lib/__tests__/m7522-nota-do-pedido.test.ts",
+  "src/lib/__tests__/canal-resposta-nao-enviada.test.ts",
   "src/lib/assistant/__tests__/m8-versao-do-painel.test.ts",
   "src/lib/assistant/__tests__/m72-turn-trace.test.ts",
 ];

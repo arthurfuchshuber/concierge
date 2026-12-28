@@ -18,7 +18,7 @@ import type { InquiryDetails, StayPhase } from "@/lib/guest-ai/types";
 /** Janela da reserva recém-feita (as 3 primeiras horas). */
 export const BOOKING_NOTE_WINDOW_MINUTES = 180;
 
-/** `reservada` = reserva recém-feita e vinculada; `pedido` = pedido enviado, a reserva pode chegar durante o turno. */
+/** `reservada` = reserva recém-feita e vinculada; `pedido` = pedido enviado, aceito ou não. */
 export type BookingMoment = "reservada" | "pedido";
 
 const NEVER_REREAD_INTENTS = new Set(["problem_report", "emergency", "formal_change_request"]);
@@ -29,6 +29,7 @@ export function bookingMoment(p: {
   linked: boolean;
   bookedMinutesAgo: number | null | undefined;
   inquiryKind: InquiryDetails["kind"] | "none";
+  requestOutcome?: InquiryDetails["requestOutcome"];
 }): BookingMoment | null {
   if (p.linked) {
     const m = p.bookedMinutesAgo;
@@ -37,7 +38,10 @@ export function bookingMoment(p: {
       ? "reservada"
       : null;
   }
-  // sem evento da plataforma (`none`) o pedido ainda pode chegar; evento sem tipo é consulta (contrato de `InquiryDetails`)
+  // Sem evento (`none`) também é pedido: o da consulta chega sempre ANTES da mensagem (36 de 36 em dezembro) e o do pedido,
+  // depois dela, ou nem chega enquanto a plataforma confere a identidade (caso de 28/12). Evento sem tipo é consulta.
+  // Pedido recusado não tem reserva a caminho: segue a conversa comum.
+  if (p.requestOutcome === "declined") return null;
   return p.phase === "inquiry" &&
     (p.inquiryKind === "reservation_request" || p.inquiryKind === "none")
     ? "pedido"
@@ -54,6 +58,14 @@ function currentGuestEntries(history: HistoryResult) {
     out.push(e);
   }
   return out;
+}
+
+/** Ninguém nosso falou ainda? Só no primeiro contato a falta de evento diz que é um pedido. Mensagem automática não conta. */
+export function isFirstContact(history: HistoryResult): boolean {
+  return (
+    history.status === "available" &&
+    history.entries.every((e) => e.speaker === "guest" || e.speaker === "system")
+  );
 }
 
 /** A resposta deste turno pode passar pela releitura do momento da reserva? Só fatos, nenhuma palavra. */

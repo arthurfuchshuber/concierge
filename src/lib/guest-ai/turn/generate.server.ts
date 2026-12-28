@@ -45,7 +45,7 @@ import { linkedStayReservationId } from "@/lib/guest-ai/reservation-relation";
 import type { Suspicion } from "@/lib/guest-ai/validation/commitment-text";
 import { greetedRecently, shouldSilenceBareAck, stripOpeningGreeting } from "@/lib/guest-ai/ack-silence";
 import { SILENCE_REREAD_RETRY_TIMEOUT_MS, decideSilence, rereadSilence } from "@/lib/guest-ai/turn/silence-reread.server";
-import { bookingMoment, canRereadBookingNote, type BookingMoment } from "@/lib/guest-ai/validation/booking-note";
+import { bookingMoment, canRereadBookingNote, isFirstContact, type BookingMoment } from "@/lib/guest-ai/validation/booking-note";
 import { fetchGuestImages, type GuestImage } from "@/lib/guest-ai/data/guest-images.server";
 import { fetchGuestProfile } from "@/lib/guest-ai/data/guest-profile.server";
 import { fetchCityEvents } from "@/lib/guest-ai/data/city-events.server";
@@ -310,8 +310,6 @@ export type TurnGenerateResult =
         textWithoutCredentials?: string | null;
         /** A IA releu a conversa e a resposta e decidiu calar (M7.5.29; antes, a lista de frases descartava a resposta). */
         bareAckWithoutQuestion?: boolean;
-        /** Resposta a uma nota sem pergunta nem pedido, escrita sem reserva vinculada (M7.5.22). */
-        bookingNote?: boolean;
         /** A resposta deixa retorno para depois (consulta à equipe ou informação que ainda falta). */
         promisesReturn?: boolean;
         /** M7.5.86: retrato da reserva em que esta resposta se baseou. */
@@ -967,6 +965,7 @@ export async function generateGuestAiTurn(
     let reservationLinked: boolean | null = null;
     let stayPhase: string | null = null;
     let stayMoment: BookingMoment | null = null;
+    let noPlatformEvent = false;
     let opsPhase: StayPhase | null = null;
     // M7.5.2: método de acesso e estadia do turno (pendência "cadastrar o código" antes da chegada)
     let opsAccess: AccessSetupRunInput["access"] = null;
@@ -1366,7 +1365,9 @@ export async function generateGuestAiTurn(
           linked: !!ctx.guest.stay,
           bookedMinutesAgo: ctx.guest.stay?.bookedMinutesAgo,
           inquiryKind: ctx.guest.inquiry ? (ctx.guest.inquiry.kind ?? "inquiry") : "none",
+          requestOutcome: ctx.guest.inquiry?.requestOutcome,
         });
+        noPlatformEvent = !ctx.guest.stay && !ctx.guest.inquiry;
         opsPhase = ctx.guest.phase;
         teamContextUnavailable = ctx.guest.teamContextUnavailable === true;
         opsTimezone = ctx.guest.stay?.timezone ?? ctx.guest.property.timezone ?? null;
@@ -1761,11 +1762,11 @@ export async function generateGuestAiTurn(
       history as HistoryResult | null,
     );
     const silenceReply = (projected.text ?? "").trim();
-    // M7.5.52: no ato da reserva, os FATOS (reserva recém-feita ou pedido enviado) também dão o sinal; nenhuma palavra decide.
-    // Cortesia pura ("ok") num pedido segue a regra comum de silêncio, sem depender do aceite.
+    // M7.5.52 e M7.5.102: no ato da reserva, os FATOS (reserva recém-feita ou pedido enviado) também dão o sinal; nenhuma palavra decide.
+    // O pedido não espera o aceite para calar: quem já pediu a reserva não está consultando (titular, 28/12).
     const moment = stayMoment as BookingMoment | null;
     const noteMoment =
-      moment !== null && !(moment === "pedido" && silenceSignal) && !oldMessage && outcome.kind === "reply" && history !== null && canRereadBookingNote(outcome.decision, history as HistoryResult)
+      moment !== null && !oldMessage && outcome.kind === "reply" && history !== null && !(noPlatformEvent && !isFirstContact(history as HistoryResult)) && canRereadBookingNote(outcome.decision, history as HistoryResult)
         ? moment
         : null;
     const reread = (maxTimeoutMs?: number) =>
@@ -1795,9 +1796,7 @@ export async function generateGuestAiTurn(
       reread: () => reread(),
       ...(noteMoment !== null ? { retry: () => reread(SILENCE_REREAD_RETRY_TIMEOUT_MS) } : {}),
     });
-    // pedido ainda sem reserva: a IA julgou que é só nota, mas quem cala é o canal, depois de ver o aceite (M7.5.22)
-    const requestNote = silenceDecision.silence && noteMoment === "pedido";
-    const bareAck = silenceDecision.silence && !requestNote;
+    const bareAck = silenceDecision.silence;
     const silenceNote = silenceDecision.telemetry ? `silencio_releitura:${silenceDecision.telemetry.verdict}:${silenceDecision.telemetry.reason}${silenceDecision.telemetry.firstFailure ? `:apos_${silenceDecision.telemetry.firstFailure}` : ""}` : null;
     // bloqueio do gerador (orçamento do turno, substituída, prazo) ⇒ código fechado em vez do técnico genérico
     const outcomeCode =
@@ -2105,7 +2104,6 @@ export async function generateGuestAiTurn(
           withdrawnDecision: ("decision" in outcome && outcome.situation.teamTopic?.withdrawn) || null,
           withdrawnRest: ("decision" in outcome && outcome.situation.teamTopic?.withdrawn && outcome.decision.requestWithdrawn?.rest) || null,
           bareAckWithoutQuestion: bareAck,
-          bookingNote: requestNote,
           promisesReturn: !("decision" in outcome) || (outcome.decision.commitmentKinds ?? []).some((k) => k === "team_relay" || k === "information_followup"),
           // com marco ou pendência já gravados por esta resposta, o canal não a refaz
           reservationSeen: opsEvaluated || decided?.deferredMaintenance ? null : reservationSeen,
