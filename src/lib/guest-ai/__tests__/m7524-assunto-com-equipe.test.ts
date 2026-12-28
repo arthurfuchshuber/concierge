@@ -702,3 +702,49 @@ describe("silêncio certo sobre problema já levado à equipe", () => {
     expect(st({ intents: ["problem_report"], reply: "" }).state).toBe("waiting");
   });
 });
+
+/**
+ * M7.5.104 — caso de 28/12: com uma pergunta já entregue à equipe, a pessoa escreveu só "Olá" em outro canal e ficou sem resposta.
+ * Quem conclui que é retomada do contato, e não cobrança, é a IA: na 1ª tentativa pelo roteiro, na 2ª pela nota.
+ */
+describe("quem só retoma o contato é recebido, mesmo com assunto na equipe", () => {
+  const problem: OpenCase = { id: "p1", source: "problem", topic: "Confirmar se o imóvel está liberado.", status: "open", teamOwned: true };
+  const pending = cancel({ status: "pending", decisionKind: "operational_concession", topic: "pedido à espera da equipe" });
+  const REFUSED = "Ainda estamos verificando a liberação do imóvel.";
+  const refused = ack({ reply: REFUSED, handoff: { needed: false, urgency: null, question: null } });
+  const hello = v6({ reply: "Olá! Em que posso ajudar?", caseRelation: "independent", intents: ["other"], groundedOn: [] });
+  const cases: Array<[string, OpenCase]> = [
+    ["problema transferido", problem],
+    ["ocorrência com a equipe", incident({ teamOwned: true })],
+    ["decisão pendente", pending],
+  ];
+
+  it.each(cases)("%s: o texto recusado não sai e a saudação chega, sem novo aviso à equipe", async (_n, c) => {
+    const r = await run([refused, hello], [c]);
+    expect(r.calls).toBe(2);
+    expect(r.trace.retry_reason).toContain("team_topic_reply");
+    expect(r.reply).toMatchObject({ reply: expect.stringContaining("Em que posso ajudar?"), handoff: false });
+    expect(JSON.stringify(r.stored)).not.toContain(REFUSED);
+    expect(r.openDecision).not.toHaveBeenCalled();
+  });
+  it.each(["E o conserto, alguma novidade", "Olá, e o conserto"])("cobrança continua sem texto, também junto da saudação: %s", async (message) => {
+    const charge = relay({ handoff: { needed: true, urgency: "normal", question: "A pessoa está cobrando." } });
+    const r = await run([refused, charge], [problem], { message });
+    expect(r.reply).toMatchObject({ reply: "", handoff: true });
+    expect(r.stored.internalQuestion).toBe("A pessoa está cobrando.");
+  });
+  it("saudação que volta a falar do assunto da equipe segue recusada", async () => {
+    expect((await run([refused], [problem])).reply).toMatchObject({ reply: "", handoff: true });
+  });
+  it("na 1ª tentativa a saudação já sai, em uma chamada só", async () => {
+    for (const [, c] of cases) {
+      const r = await run([hello], [c]);
+      expect(r.reply).toMatchObject({ reply: expect.stringContaining("Em que posso ajudar?"), handoff: false });
+      expect(r.calls).toBe(1);
+    }
+  });
+  it("o princípio está no roteiro, ao lado da cobrança, e na nota da nova tentativa", () => {
+    expect(buildSystemPrompt("airbnb")).toMatch(/Cobrança de ocorrência em aberto:[^\n]*Retomar o contato também não é cobrança/);
+    expect(buildSystemPrompt("airbnb", undefined, { retryNote: "structural_block team_topic_reply" })).toContain("Se a pessoa apenas retoma o contato");
+  });
+});
