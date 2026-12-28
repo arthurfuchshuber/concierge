@@ -7,10 +7,15 @@
  * que uma varredura não descubra quais chaves existem. Falta de escopo responde 403.
  *
  * A conta e os imóveis vêm SEMPRE da chave; nada do pedido escolhe a conta.
+ *
+ * CHAVE DE MEMBRO DA EQUIPE (28/12/2026): chave criada por alguém que não é o titular (`created_by`) vale, a cada
+ * chamada, só pelo que essa pessoa pode AGORA na conta (`member-ceiling.ts`): escopos e imóveis são cortados pelo
+ * teto dela; sem vínculo ativo (ou virou prestador) a chave responde o mesmo 401. Teto ilegível = 503 (fecha).
  */
 import { allowPublicRate, clientIpFrom } from "@/lib/public-rate-limit.server";
 import { bearerApiKey, hashApiKey } from "./key-format";
 import { effectiveScopes, isWriteScope, type ApiScope } from "./scopes";
+import { propertiesWithinReach, type MemberCeiling } from "./member-ceiling";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ApiDb = { from: (table: string) => any; rpc?: (fn: string, args: Record<string, unknown>) => any };
@@ -21,7 +26,14 @@ export type ApiCaller = {
   scopes: ApiScope[];
   /** `null` = todos os imóveis da conta; lista = só esses (lista vazia = nenhum). */
   propertyIds: string[] | null;
+  /** Pessoa da equipe que criou a chave; ausente = chave do titular. */
+  memberUserId?: string;
 };
+
+/** Leitura do teto de um membro (trocável nos testes). */
+export type CeilingLoader = (ownerId: string, memberUserId: string) => Promise<MemberCeiling | null>;
+const defaultCeilingLoader: CeilingLoader = async (ownerId, memberUserId) =>
+  (await import("./member-ceiling.server")).loadMemberCeiling(ownerId, memberUserId);
 
 export const API_RATE_PER_KEY = 120;
 export const API_RATE_PER_IP = 300;
@@ -52,7 +64,10 @@ type KeyRow = {
   expires_at: string | null;
   revoked_at: string | null;
   last_used_at: string | null;
+  created_by?: string | null;
 };
+
+const KEY_COLUMNS = "id, owner_id, scopes, property_ids, expires_at, revoked_at, last_used_at";
 
 export type AuthResult = { ok: true; caller: ApiCaller } | { ok: false; response: Response };
 
@@ -62,6 +77,7 @@ export async function authenticateApiRequest(
   scope: ApiScope | null,
   db: ApiDb,
   nowMs: number = Date.now(),
+  loadCeiling: CeilingLoader = defaultCeilingLoader,
 ): Promise<AuthResult> {
   const ip = clientIpFrom(request);
   if (!allowPublicRate(`api-v1:ip:${ip}`, API_RATE_PER_IP, WINDOW_MS)) return { ok: false, response: tooMany() };
@@ -75,11 +91,12 @@ export async function authenticateApiRequest(
   const key = bearerApiKey(request.headers.get("authorization"), request.headers.get("x-api-key"));
   if (!key) return deny();
 
-  const { data, error } = await db
-    .from("account_api_keys")
-    .select("id, owner_id, scopes, property_ids, expires_at, revoked_at, last_used_at")
-    .eq("key_hash", await hashApiKey(key))
-    .maybeSingle();
+  const keyHash = await hashApiKey(key);
+  let { data, error } = await db.from("account_api_keys").select(`${KEY_COLUMNS}, created_by`).eq("key_hash", keyHash).maybeSingle();
+  // Banco ainda sem a coluna do autor: só existem chaves do titular, lidas como antes.
+  if (error && /created_by|42703|PGRST204/.test(`${String(error.code ?? "")} ${String(error.message ?? "")}`)) {
+    ({ data, error } = await db.from("account_api_keys").select(KEY_COLUMNS).eq("key_hash", keyHash).maybeSingle());
+  }
   if (error) {
     console.warn("[public-api] falha ao ler a chave", { error: String(error.message ?? "erro") });
     return { ok: false, response: apiError(503, "unavailable", "Serviço indisponível no momento. Tente novamente.") };
@@ -91,13 +108,23 @@ export async function authenticateApiRequest(
   if (!allowPublicRate(`api-v1:key:${row.id}`, API_RATE_PER_KEY, WINDOW_MS)) return { ok: false, response: tooMany() };
 
   // Fase 53: chave criada com permissão total reconhece sozinha os escopos novos (scopes.ts › effectiveScopes).
-  const scopes = effectiveScopes(row.scopes);
-  const caller: ApiCaller = {
-    keyId: row.id,
-    ownerId: row.owner_id,
-    scopes,
-    propertyIds: Array.isArray(row.property_ids) ? row.property_ids.filter((v): v is string => typeof v === "string") : null,
-  };
+  let scopes = effectiveScopes(row.scopes);
+  let propertyIds = Array.isArray(row.property_ids) ? row.property_ids.filter((v): v is string => typeof v === "string") : null;
+  const memberUserId = row.created_by && row.created_by !== row.owner_id ? row.created_by : null;
+  if (memberUserId) {
+    let ceiling: MemberCeiling | null;
+    try {
+      ceiling = await loadCeiling(row.owner_id, memberUserId);
+    } catch (e) {
+      console.warn("[public-api] teto do membro ilegível", { keyId: row.id, error: e instanceof Error ? e.message.slice(0, 120) : "erro" });
+      return { ok: false, response: apiError(503, "unavailable", "Serviço indisponível no momento. Tente novamente.") };
+    }
+    if (!ceiling) return deny();
+    const allowed = new Set(ceiling.scopes);
+    scopes = scopes.filter((s) => allowed.has(s));
+    propertyIds = propertiesWithinReach(propertyIds, ceiling.propertyIds);
+  }
+  const caller: ApiCaller = { keyId: row.id, ownerId: row.owner_id, scopes, propertyIds, ...(memberUserId ? { memberUserId } : {}) };
 
   const path = new URL(request.url).pathname;
   if (scope && !scopes.includes(scope)) {
@@ -126,6 +153,6 @@ async function auditApi(caller: ApiCaller, action: string, path: string, scope: 
     user_id: caller.ownerId,
     table_name: "account_api_keys",
     record_id: caller.keyId,
-    metadata: { via: "api_key", path, scope },
+    metadata: { via: "api_key", path, scope, ...(caller.memberUserId ? { created_by: caller.memberUserId } : {}) },
   });
 }

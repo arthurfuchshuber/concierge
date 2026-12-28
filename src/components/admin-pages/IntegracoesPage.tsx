@@ -225,13 +225,12 @@ export function IntegracoesPage() {
   const [fiscalView, setFiscalView] = useRestorableState<FiscalView>("IntegracoesPage:IntegracoesPage:fiscalView", "main", { perInstance: true });
   // Titular da própria conta (inclui o admin que está na sua conta). Os demais VEEM o card, em modo informativo.
   const fiscalTitular = isOwner && (!accountOwnerId || accountOwnerId === myUserId);
-  // API de leitura: só o titular da própria conta gera e vê chaves.
+  // API do ConciergeIA (28/12/2026): qualquer pessoa da equipe gera chaves, limitadas ao que ela mesma pode na conta.
   const [apiView, setApiView] = useRestorableState<ApiKeysView>("IntegracoesPage:IntegracoesPage:apiView", "list", { perInstance: true });
   const apiKeysFn = useServerFn(listApiKeys);
   const apiKeys = useQuery({
-    queryKey: API_KEYS_QUERY_KEY,
-    queryFn: () => apiKeysFn(),
-    enabled: fiscalTitular,
+    queryKey: [...API_KEYS_QUERY_KEY, accountOwnerId ?? "self"],
+    queryFn: () => apiKeysFn({ data: { accountOwnerId } }),
     retry: false,
     staleTime: QUERY_STALE_MS,
     gcTime: QUERY_GC_MS,
@@ -400,7 +399,7 @@ export function IntegracoesPage() {
           ) : panelCfg?.key === "fiscal" ? (
             <FiscalPanel view={fiscalView} setView={setFiscalView} readOnly={!fiscalTitular} />
           ) : panelCfg?.key === "api_leitura" ? (
-            <ApiKeysPanel view={apiView} setView={setApiView} readOnly={!fiscalTitular} />
+            <ApiKeysPanel view={apiView} setView={setApiView} accountOwnerId={accountOwnerId} />
           ) : panelCfg?.key === "asaas" ? (
             <AsaasPanel inWindow readOnly={!canManage} ownerId={accountOwnerId} />
           ) : panelCfg?.key === "btg" ? (

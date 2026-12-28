@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-28T00:16:15.137Z";
+export const GENERATED_AT = "2026-12-28T11:24:11.820Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -711,10 +711,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ApiKeysPanel",
     "kind": "rule",
     "title": "Regra — ApiKeysPanel",
-    "content": "Janela \"API do ConciergeIA\" (17/12/2026): o titular gera chaves para outros sistemas lerem e, quando marcado,\nalterarem os dados da PRÓPRIA conta (permissões e imóveis por chave). A chave inteira aparece uma única vez, nesta\njanela, e nunca é guardada no navegador.",
+    "content": "Janela \"API do ConciergeIA\" (17/12/2026; aberta à equipe em 28/12/2026): qualquer pessoa da conta gera chaves para\noutros sistemas lerem e, quando marcado, alterarem os dados da conta (permissões e imóveis por chave). Quem não é\no titular só vê para marcar o que o próprio acesso permite, e a chave acompanha esse acesso. A chave inteira\naparece uma única vez, nesta janela, e nunca é guardada no navegador.",
     "source_path": "src/components/admin-pages/ApiKeysPanel.tsx",
     "audience": [],
-    "content_hash": "fc815b97d5816388ab8f161d56515f2a"
+    "content_hash": "4d5a984a919f1f2345d156ee536a38b5"
   },
   {
     "doc_key": "rule:apiManualFields",
@@ -11310,13 +11310,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "dbc93c369f394c0a9f6b79b55a7a7b66"
   },
   {
-    "doc_key": "rule:src/lib/api-keys.functions.ts:353",
+    "doc_key": "rule:src/lib/api-keys.functions.ts:371",
     "kind": "rule",
     "title": "Regra em api-keys.functions.ts",
-    "content": "CHAVES DA API DO CONCIERGEIA (17/12/2026). Só o TITULAR da conta cria, vê e revoga as próprias chaves: toda\nconsulta usa a sessão de quem está logado e a regra do banco (`owner_id = auth.uid()`), sem acesso\nadministrativo. A chave inteira é devolvida UMA vez, na criação; o banco guarda apenas o resumo.",
+    "content": "CHAVES DA API DO CONCIERGEIA (17/12/2026; aberta à equipe em 28/12/2026, regra do titular).\n\nQualquer pessoa com vínculo ativo na conta cria chaves, menos prestador de serviço (fronteira da Fase 52).\n- Titular: cria com qualquer permissão, vê e revoga TODAS as chaves da conta (inclusive as da equipe).\n- Membro da equipe: só oferece e só aceita o que a própria pessoa pode ver e fazer na conta\n (`public-api/member-ceiling.ts`), nos imóveis dela; vê e revoga só as chaves que criou. A chave guarda o\n autor (`created_by`) e, a cada chamada, vale no máximo pelo que a pessoa pode naquele momento.\nToda consulta usa a sessão de quem está logado e a regra do banco. A chave inteira é devolvida UMA vez, na\ncriação; o banco guarda apenas o resumo.",
     "source_path": "src/lib/api-keys.functions.ts",
     "audience": [],
-    "content_hash": "d69b445f596e315acadc25678a57de55"
+    "content_hash": "cb4f998c18ff09c4926630bdf6c50a51"
   },
   {
     "doc_key": "rule:src/lib/ari-alert.server.ts:0",
@@ -15525,10 +15525,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/public-api/auth.server.ts:0",
     "kind": "rule",
     "title": "Regra em auth.server.ts",
-    "content": "AUTENTICAÇÃO DA API v1 (17/12/2026).\n\nOrdem, fechada na primeira falha: limite por IP → chave bem formada (`Authorization: Bearer`, `Authorization` puro ou `X-API-Key`) → resumo\nSHA-256 encontrado em `account_api_keys` → não revogada → não vencida → limite por chave → escopo pedido.\nToda falha de identidade responde o MESMO 401 (chave inexistente, revogada, vencida ou mal formada), para\nque uma varredura não descubra quais chaves existem. Falta de escopo responde 403.\n\nA conta e os imóveis vêm SEMPRE da chave; nada do pedido escolhe a conta.",
+    "content": "AUTENTICAÇÃO DA API v1 (17/12/2026).\n\nOrdem, fechada na primeira falha: limite por IP → chave bem formada (`Authorization: Bearer`, `Authorization` puro ou `X-API-Key`) → resumo\nSHA-256 encontrado em `account_api_keys` → não revogada → não vencida → limite por chave → escopo pedido.\nToda falha de identidade responde o MESMO 401 (chave inexistente, revogada, vencida ou mal formada), para\nque uma varredura não descubra quais chaves existem. Falta de escopo responde 403.\n\nA conta e os imóveis vêm SEMPRE da chave; nada do pedido escolhe a conta.\n\nCHAVE DE MEMBRO DA EQUIPE (28/12/2026): chave criada por alguém que não é o titular (`created_by`) vale, a cada\nchamada, só pelo que essa pessoa pode AGORA na conta (`member-ceiling.ts`): escopos e imóveis são cortados pelo\nteto dela; sem vínculo ativo (ou virou prestador) a chave responde o mesmo 401. Teto ilegível = 503 (fecha).",
     "source_path": "src/lib/public-api/auth.server.ts",
     "audience": [],
-    "content_hash": "1a31b3d6c505060926eb20828440b7c5"
+    "content_hash": "84991df0ad984a8167c2e3baa7e61329"
   },
   {
     "doc_key": "rule:src/lib/public-api/listing-fields.ts:0",
@@ -15538,6 +15538,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-api/listing-fields.ts",
     "audience": [],
     "content_hash": "1ff1bd78bbc9deb5f1649aeff213f405"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/member-ceiling.server.ts:0",
+    "kind": "rule",
+    "title": "Regra em member-ceiling.server.ts",
+    "content": "Lê o teto de uma pessoa da equipe na conta (ver `member-ceiling.ts`). Usado na criação da chave e em TODA chamada\nde uma chave criada por membro. `null` = a pessoa não pode ter chave nesta conta (sem vínculo ativo, ou prestador\nde serviço: fronteira da Fase 52). Falha de leitura LANÇA: quem chama fecha (nunca vira \"tudo liberado\").",
+    "source_path": "src/lib/public-api/member-ceiling.server.ts",
+    "audience": [],
+    "content_hash": "1d2a015891a170b1938ee7120ada95b1"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/member-ceiling.ts:0",
+    "kind": "rule",
+    "title": "Regra em member-ceiling.ts",
+    "content": "TETO DA CHAVE CRIADA POR UM MEMBRO DA EQUIPE (28/12/2026, regra do titular: \"a API precisa seguir rigorosamente\no que cada usuário que a conectou possui de autonomia, permissões e acessos dentro do sistema\").\n\nA chave do titular vale pelo que foi marcado nela. A chave de um membro vale por, no máximo, o que ESSA pessoa\npode ver e fazer AGORA na conta: o teto é recalculado a cada chamada, então tirar uma permissão, um imóvel ou\na pessoa da equipe reduz ou encerra a chave na hora, sem regerar nada.\n\nCada escopo da API aponta para a área das telas que o libera: o nó da árvore de permissões (com o nível exigido)\nE as permissões da equipe (`has_member_permission`). O escopo só entra no teto com TODAS as exigências atendidas.\nEscopo novo em `API_SCOPES` não compila sem uma linha aqui. Módulo puro (sem banco).",
+    "source_path": "src/lib/public-api/member-ceiling.ts",
+    "audience": [],
+    "content_hash": "57781be622d022eeecf24b0bc6cc1c57"
   },
   {
     "doc_key": "rule:src/lib/public-api/projections.ts:0",
