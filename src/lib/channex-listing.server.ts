@@ -667,7 +667,10 @@ export async function applyListingToProperty(args: {
       .maybeSingle();
     const cur = (curRow ?? {}) as HostCurrent;
     if (args.host) {
-      Object.assign(patch, hostPropertyPatch(args.host, cur));
+      const fromHost = hostPropertyPatch(args.host, cur);
+      // Cômodos já iguais aos da API do anfitrião: a versão da página pública, contada de outro jeito, não toma o lugar.
+      if (args.host.rooms.length && !("airbnb_rooms_beds" in fromHost)) delete patch["airbnb_rooms_beds"];
+      Object.assign(patch, fromHost);
       // Descrição COMPLETA (todas as seções) e regras escritas pelo anfitrião somadas às estruturadas.
       const full = fullDescriptionText(args.host);
       if (full) patch["airbnb_description_full"] = full.slice(0, 20_000);
@@ -734,6 +737,7 @@ export async function applyListingToProperty(args: {
       hostView: args.host ? validView(hostPropertyPatch(args.host, {})) : {},
       manual: manual ? { listing: manual, dossier: manualCurrent?.value ?? null } : null,
       source: args.host ? "full" : "channel",
+      ...(args.host?.rooms.length && args.pub?.roomsBeds?.length ? { alternatives: { airbnb_rooms_beds: args.pub.roomsBeds.slice(0, 30) } } : {}),
       ...(args.sovereign ? { sovereign: args.sovereign } : {}),
       ...(args.accept?.length ? { accept: args.accept } : {}),
       ...(args.newProperty ? { newProperty: true } : {}),
