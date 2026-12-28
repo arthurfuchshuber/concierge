@@ -102,6 +102,40 @@ export function canon(v: unknown): string {
   return JSON.stringify(sortKeys(v));
 }
 
+/** O Airbnb devolve estes campos em ordem diferente a cada leitura: a ordem não é informação. */
+const ANY_ORDER_COLUMNS: ReadonlySet<string> = new Set(["airbnb_description_full", "airbnb_amenities", "airbnb_rooms_beds"]);
+
+/** `canon` do campo: nos de ordem livre (parágrafos da descrição, comodidades, cômodos), sem levar a ordem em conta. */
+export function canonOf(col: string, v: unknown): string {
+  if (!ANY_ORDER_COLUMNS.has(col)) return canon(v);
+  if (typeof v === "string") return canon(v).split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).sort().join("\n\n");
+  if (Array.isArray(v)) return v.length ? JSON.stringify(v.map((x) => JSON.stringify(sortKeys(x))).sort()) : "";
+  return canon(v);
+}
+
+/** Marca das impressões feitas sem levar a ordem em conta; as gravadas antes disso (28/12/2026) não a têm. */
+const ANY_ORDER_MARK = "o.";
+/** Põe a marca de formato nas impressões dos campos de ordem livre. */
+export const markFormat =
+  (fingerprint: Fingerprinter): Fingerprinter =>
+  (col, v) =>
+    ANY_ORDER_COLUMNS.has(col) ? ANY_ORDER_MARK + fingerprint(col, v) : fingerprint(col, v);
+
+/**
+ * Impressão de campo de ordem livre no formato antigo não serve para comparar: a do anúncio conta como inexistente e a
+ * do Dossiê como desconhecida (`d` vazio, que nenhum valor produz). Sem isso, a troca de formato pareceria "o anúncio
+ * mudou" e apagaria uma edição da equipe. Os demais campos seguem comparáveis.
+ */
+function comparable(cols: Record<string, ColState>): Record<string, ColState> {
+  const current = (fp: string | undefined): fp is string => fp !== undefined && fp.startsWith(ANY_ORDER_MARK);
+  return Object.fromEntries(
+    Object.entries(cols).map(([col, { l, lc, d, ...rest }]) => {
+      if (!ANY_ORDER_COLUMNS.has(col)) return [col, cols[col]!];
+      return [col, { ...rest, ...(current(l) ? { l } : {}), ...(current(lc) ? { lc } : {}), d: current(d) ? d : "" }];
+    }),
+  );
+}
+
 export const isEmptyValue = (v: unknown): boolean => canon(v) === "";
 
 function preview(col: string, v: unknown): string | undefined {
@@ -120,6 +154,7 @@ export type MergeInput = {
   current: Record<string, unknown>;
   state: SyncState | null;
   now: string;
+  /** Com a marca de formato (`markFormat`). */
   fingerprint: Fingerprinter;
   /** De onde veio `view`: leitura completa (padrão) ou só a cópia do canal. */
   source?: ListingSource;
@@ -128,6 +163,11 @@ export type MergeInput = {
    * demais seguem a regra normal. Nunca desfaz uma diferença já registrada e mantida.
    */
   sovereign?: readonly string[];
+  /**
+   * O mesmo campo como a OUTRA parte da mesma leitura o descreve (página pública x API do anfitrião). Dossiê igual a
+   * ele foi preenchido pelo próprio anúncio, não pela equipe: não é disputa, o valor principal entra.
+   */
+  alternatives?: Record<string, unknown>;
   /** Campos em que a pessoa escolheu "usar o do Airbnb". */
   accept?: readonly string[];
   /**
@@ -154,7 +194,7 @@ type Verdict = "agree" | "apply" | "hold" | "hold_amb" | "keep";
 
 export function resolveLatestWins(input: MergeInput): MergeResult {
   const { fingerprint } = input;
-  const cols: Record<string, ColState> = { ...(input.state?.cols ?? {}) };
+  const cols: Record<string, ColState> = comparable(input.state?.cols ?? {});
   const patch: Record<string, unknown> = { ...input.patch };
   const accept = new Set(input.accept ?? []);
   const sovereign = new Set(input.sovereign ?? []);
@@ -175,13 +215,14 @@ export function resolveLatestWins(input: MergeInput): MergeResult {
     const L = input.view[col];
     const D = input.current[col];
     const inPatch = col in input.patch;
-    if (canon(L) === canon(D)) {
+    if (canonOf(col, L) === canonOf(col, D)) {
       verdicts.set(col, "agree");
       continue;
     }
     // A leitura informa o valor, mas a sincronização não o gravaria (só preenche o vazio): não é disputa.
     if (!inPatch) continue;
-    if (isEmptyValue(D) || accept.has(col)) {
+    const alternative = input.alternatives?.[col];
+    if (isEmptyValue(D) || accept.has(col) || (!isEmptyValue(alternative) && canonOf(col, alternative) === canonOf(col, D))) {
       verdicts.set(col, "apply");
       continue;
     }
@@ -192,6 +233,10 @@ export function resolveLatestWins(input: MergeInput): MergeResult {
     }
     if (!st) {
       verdicts.set(col, sovereign.has(col) || PLATFORM_COLUMNS.has(col) || !input.bootstrapHold ? "apply" : "hold_amb");
+      continue;
+    }
+    if (st.d === "" && !sovereign.has(col)) {
+      verdicts.set(col, "hold_amb"); // não se sabe o que havia no Dossiê na última leitura
       continue;
     }
     // Primeira vez que ESTA fonte vê o campo: não há com o que comparar, então não conta como mudança do anúncio.
@@ -222,6 +267,7 @@ export function resolveLatestWins(input: MergeInput): MergeResult {
     const L = input.view[col];
     const D = input.current[col];
     if (verdict === "agree") {
+      if (ANY_ORDER_COLUMNS.has(col) && !isEmptyValue(D)) delete patch[col]; // mesma informação: não regrava só para trocar a ordem
       cols[col] = { ...seen(col, L), d: fingerprint(col, D) };
     } else if (verdict === "apply") {
       patch[col] = L;

@@ -11,7 +11,7 @@
  * imóvel e ao campo. Nunca saem do servidor: não vão para a tela, a API nem a IA. Trocar a chave só leva os campos
  * secretos que estiverem diferentes para "conferir".
  */
-import { HOUSE_MANUAL_KEY, STATE_VERSION, canon, isKeyedColumn, resolveLatestWins, type Fingerprinter, type ListingSource, type MergeResult, type SyncState } from "@/lib/listing-latest-wins";
+import { HOUSE_MANUAL_KEY, STATE_VERSION, canonOf, isKeyedColumn, markFormat, resolveLatestWins, type Fingerprinter, type ListingSource, type MergeResult, type SyncState } from "@/lib/listing-latest-wins";
 import { WRITABLE_COLUMNS } from "@/lib/listing-divergence";
 
 export const SYNC_ENTITY = "dossier_listing_sync";
@@ -34,10 +34,11 @@ async function fingerprints(propertyId: string): Promise<{ fingerprint: Fingerpr
   const { createHash, createHmac } = await import("node:crypto");
   const key = createHmac("sha256", secret).update("dossier-listing-sync:v2").digest();
   const keyId = createHmac("sha256", key).update("key-id").digest("base64url").slice(0, 12);
-  const fingerprint: Fingerprinter = (column, value) =>
+  const fingerprint = markFormat((column, value) =>
     isKeyedColumn(column)
-      ? `h.${createHmac("sha256", key).update(JSON.stringify([propertyId, column, canon(value)])).digest("base64url")}`
-      : `s.${createHash("sha256").update(canon(value)).digest("base64url")}`;
+      ? `h.${createHmac("sha256", key).update(JSON.stringify([propertyId, column, canonOf(column, value)])).digest("base64url")}`
+      : `s.${createHash("sha256").update(canonOf(column, value)).digest("base64url")}`,
+  );
   return { fingerprint, keyId };
 }
 
@@ -135,6 +136,8 @@ export async function openDossierMerge(args: {
   source: ListingSource;
   sovereign?: readonly string[];
   accept?: readonly string[];
+  /** Ver `MergeInput.alternatives`. */
+  alternatives?: Record<string, unknown>;
   /** Imóvel recém-criado a partir deste anúncio: o que há nele são os valores iniciais do sistema, não uma edição. */
   newProperty?: boolean;
   /** Nova tentativa (o imóvel foi editado no meio): o Dossiê visto na primeira. */
@@ -167,7 +170,7 @@ export async function openDossierMerge(args: {
   if (args.manual) current[HOUSE_MANUAL_KEY] = args.manual.dossier;
 
   // Campo editado durante a gravação deixa de seguir o anúncio por envio nosso ou por escolha anterior à edição.
-  const untouched = (c: string) => !args.firstSeen || canon(args.firstSeen[c]) === canon(current[c]);
+  const untouched = (c: string) => !args.firstSeen || canonOf(c, args.firstSeen[c]) === canonOf(c, current[c]);
   const sovereign = args.sovereign?.filter(untouched);
   const accept = args.accept?.filter(untouched);
   const { fingerprint, keyId } = await fingerprints(args.propertyId);
@@ -189,6 +192,7 @@ export async function openDossierMerge(args: {
     state,
     now,
     fingerprint,
+    ...(args.alternatives ? { alternatives: args.alternatives } : {}),
     source: args.source,
     ...(sovereign?.length ? { sovereign } : {}),
     ...(accept?.length ? { accept } : {}),

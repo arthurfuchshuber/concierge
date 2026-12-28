@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canon, heldColumns, resolveLatestWins, type SyncState } from "@/lib/listing-latest-wins";
+import { canon, canonOf, heldColumns, markFormat, resolveLatestWins, type SyncState } from "@/lib/listing-latest-wins";
 import { airbnbEditorUrl, divergenceBannerMessage, divergenceLabel } from "@/lib/listing-divergence";
 
 /**
@@ -8,7 +8,10 @@ import { airbnbEditorUrl, divergenceBannerMessage, divergenceLabel } from "@/lib
  * seguinte do anúncio devolveu o valor antigo ("RedeAntiga").
  */
 /** Impressão de teste (a real, criptográfica, é do servidor): distingue valores sem os conter. */
-const fingerprint = (_column: string, v: unknown) => `${canon(v).length}.${[...canon(v)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)}`;
+const plain = (text: string) => `${text.length}.${[...text].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)}`;
+const fingerprint = markFormat((column, v) => plain(canonOf(column, v)));
+/** Formato gravado até 28/12/2026: a ordem contava e não havia marca. */
+const oldFingerprint = (v: unknown) => plain(canon(v));
 const NOW = "2026-12-28T15:00:00.000Z";
 const LATER = "2026-12-28T21:00:00.000Z";
 
@@ -181,6 +184,67 @@ describe("vale a informação mais recente", () => {
     const seed = read({ listing: { checkin_time: "15:00" }, dossier: { checkin_time: "15:00" }, state: null, source: "channel" });
     const r = read({ listing: { checkin_time: "16:00" }, dossier: { checkin_time: "15:00" }, state: seed.state, source: "channel" });
     expect(r.patch).toEqual({ checkin_time: "16:00" });
+  });
+
+  it("ordem trocada pelo Airbnb (descrição, comodidades, cômodos) não é diferença nem mudança do anúncio", () => {
+    const a = { airbnb_description_full: "Casa ampla.\n\nPerto do centro.", airbnb_amenities: [{ name: "Wi-Fi", available: true }, { name: "Piscina", available: true }], airbnb_rooms_beds: [{ room: "Quarto", beds: "1" }, { room: "Sala", beds: "0" }] };
+    const b = { airbnb_description_full: "Perto do centro.\n\nCasa ampla.", airbnb_amenities: [...a.airbnb_amenities].reverse(), airbnb_rooms_beds: [...a.airbnb_rooms_beds].reverse() };
+    const first = read({ listing: b, dossier: a, state: null, bootstrapHold: true });
+    expect(first.held).toEqual([]);
+    expect(first.patch).toEqual({}); // não regrava só para trocar a ordem
+    // e uma edição da equipe não é desfeita porque o Airbnb trocou a ordem na leitura seguinte
+    const edited = { ...a, airbnb_description_full: "Casa ampla e reformada.\n\nPerto do centro." };
+    const held = read({ listing: a, dossier: edited, state: first.state });
+    const shuffled = read({ listing: b, dossier: edited, state: held.state });
+    expect(shuffled.patch).toEqual({});
+    expect(shuffled.held).toEqual(["airbnb_description_full"]);
+    expect(canonOf("name", "B\n\nA")).not.toBe(canonOf("name", "A\n\nB"));
+  });
+
+  describe("impressões gravadas no formato antigo (a ordem contava)", () => {
+    const COL = "airbnb_description_full";
+    const LISTING = "Perto do centro.\n\nCasa ampla.";
+    const old = (dossier: string, extra: object = {}): SyncState => ({ v: 2, listingId: "123456", at: NOW, cols: { [COL]: { l: oldFingerprint(LISTING), d: oldFingerprint(dossier), ...extra } } });
+    const held = { held: { since: NOW, amb: true as const } };
+
+    it.each([
+      ["um parágrafo só", "Texto novo da equipe."],
+      ["parágrafos já em ordem alfabética", "A equipe escreveu.\n\nZona turística."],
+      ["parágrafos fora de ordem", "Zona turística.\n\nA equipe escreveu."],
+    ])("edição mantida da equipe não é apagada, em nenhuma fonte: %s", (_n, mine) => {
+      for (const extra of [held, { ...held, lc: oldFingerprint(LISTING) }, {}]) {
+        for (const source of ["full", "channel"] as const) {
+          const first = read({ listing: { [COL]: LISTING }, dossier: { [COL]: mine }, state: old(mine, extra), source, now: LATER });
+          expect(first.patch).toEqual({});
+          expect(heldColumns(first.state)[0]).toMatchObject({ column: COL, amb: true, since: "held" in extra ? NOW : LATER });
+          // e continua mantida nas leituras seguintes, na mesma fonte e na outra
+          for (const next of ["channel", "full"] as const) {
+            const r = read({ listing: { [COL]: "Casa ampla.\n\nPerto do centro." }, dossier: { [COL]: mine }, state: first.state, source: next });
+            expect(r.patch).toEqual({});
+            expect(r.held).toEqual([COL]);
+          }
+        }
+      }
+    });
+
+    it("diferença falsa, com os dois lados equivalentes, se encerra sem regravar", () => {
+      const mine = "Casa ampla.\n \n\nPerto do centro."; // também com separação de parágrafos diferente
+      const r = read({ listing: { [COL]: LISTING }, dossier: { [COL]: mine }, state: old(mine, held) });
+      expect(r.patch).toEqual({});
+      expect(heldColumns(r.state)).toEqual([]);
+    });
+
+    it("depois de refeita, a impressão volta a reconhecer a mudança do anúncio", () => {
+      const seed = read({ listing: { [COL]: LISTING }, dossier: { [COL]: LISTING }, state: old(LISTING) });
+      const r = read({ listing: { [COL]: "Casa reformada." }, dossier: { [COL]: LISTING }, state: seed.state });
+      expect(r.patch).toEqual({ [COL]: "Casa reformada." });
+    });
+
+    it("os outros campos seguem comparáveis", () => {
+      const state: SyncState = { v: 2, listingId: "123456", at: NOW, cols: { ...old("x").cols, wifi_ssid: { l: oldFingerprint("RedeAntiga"), d: oldFingerprint("RedeAntiga") } } };
+      expect(read({ listing: { wifi_ssid: "Casa5G" }, dossier: { wifi_ssid: "RedeAntiga" }, state }).patch).toEqual({ wifi_ssid: "Casa5G" });
+      expect(heldColumns(read({ listing: { wifi_ssid: "RedeAntiga" }, dossier: { wifi_ssid: "RedeNova" }, state }).state)).toEqual([{ column: "wifi_ssid", since: NOW, lv: "RedeAntiga" }]);
+    });
   });
 
   it("a leitura completa vê o campo pela primeira vez, já diferente do Dossiê: fica para conferir", () => {
