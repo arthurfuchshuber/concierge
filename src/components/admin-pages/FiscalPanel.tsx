@@ -32,7 +32,7 @@ export function FiscalPanel({ view, setView, readOnly = false }: { view: FiscalV
     return (
       <IntegrationShell inWindow bodyPad="pl-4 pr-2" title="Notas Fiscais (NFS-e)" subtitle="Financeiro" bodyDeps={["readonly"]}>
         <div className="rounded-[12px] border border-border bg-[var(--card-surface)] p-3 text-[12px] leading-[1.5] text-muted-foreground">
-          Apenas o titular da empresa pode ativar e gerenciar o módulo fiscal.
+          Apenas o titular ou um sócio da empresa pode ativar e gerenciar o módulo fiscal.
         </div>
       </IntegrationShell>
     );

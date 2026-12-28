@@ -38,7 +38,8 @@ export async function loadMemberCeiling(ownerId: string, memberUserId: string): 
   }
 
   return {
-    scopes: scopesWithinReach((node, level) => tree.get(`${node}|${level}`) === true, team),
+    // Sócio (papel `owner`, nunca prestador: já saiu acima) alcança o que é do titular ou sócio, como nas telas.
+    scopes: scopesWithinReach((node, level) => tree.get(`${node}|${level}`) === true, team, role === "owner"),
     // Recorte por residência da pessoa (o mesmo das telas): todas, ou só as marcadas para ela.
     propertyIds: propertiesWithinReach(null, snapshot.allProperties === true ? null : snapshot.properties),
   };

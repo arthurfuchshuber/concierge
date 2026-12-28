@@ -176,6 +176,6 @@
 - [ ] Modo Leve/Full e anúncios gêmeos: as rotinas da tela exigem administrador da plataforma (mais restrito que a regra); não alterado.
 - [ ] Teste `m72-turn-trace` do Assistente (esforço "auto" × "max") falha sem relação com esta mudança; não investigado.
 - [ ] Sócio em Asaas e BTG: as rotinas ainda gravam na conta de quem age; falta resolverem a conta.
-- [ ] Notas Fiscais para o sócio: aguarda resposta do titular (hoje só o titular, regra de 14/11).
+- [x] Notas Fiscais para o sócio (28/12, resposta do titular: "Titular e sócio"): guarda fiscal, tela, ativação da empresa e chave de API do sócio.
 - [ ] Teste `fase59` "dois toques ao mesmo tempo pagam uma vez só" (Asaas) já falhava antes desta mudança; não investigado.
 - [ ] Publicação: só vale no site depois de publicar.

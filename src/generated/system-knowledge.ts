@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-28T13:38:33.962Z";
+export const GENERATED_AT = "2026-12-28T13:47:10.078Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3960,10 +3960,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:FiscalAction",
     "kind": "rule",
     "title": "Regra — FiscalAction",
-    "content": "FiscalGuard — acesso ao módulo fiscal, fail-closed e `owner_only` (diretriz do proprietário, 14/11/2026).\nSó o TITULAR da conta (userId === ownerId) com o módulo habilitado. Administradores operacionais, membros de equipe,\nprestadores e o admin SaaS recebem 403. Não há acesso por herança nem por permissão da árvore.",
+    "content": "FiscalGuard — acesso ao módulo fiscal, fail-closed (diretriz do proprietário, 14/11/2026; sócio incluído em 28/12/2026).\nSó o TITULAR da conta (userId === ownerId) ou um SÓCIO dela (vínculo ativo com papel `owner`, porta `isPartner`), com o\nmódulo habilitado. Administradores operacionais, membros de equipe, prestadores e o admin SaaS recebem 403. Não há\nacesso por permissão da árvore. Sem a porta `isPartner`, ou com ela falhando, vale só o titular.",
     "source_path": "src/lib/fiscal/guard.ts",
     "audience": [],
-    "content_hash": "ffa35095c26596ec9fc4acd1879224ee"
+    "content_hash": "74ea810e2a6a8484f8710d3c9a34f081"
   },
   {
     "doc_key": "rule:FiscalPanel",
@@ -6975,10 +6975,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:PARTNER_CAN_MANAGE",
     "kind": "rule",
     "title": "Regra — PARTNER_CAN_MANAGE",
-    "content": "Da empresa em que o sócio (co-titular) já altera de verdade: a rotina do servidor resolve a CONTA e aceita o sócio\n(`resolveManagedAccountOwnerId`). Asaas, BTG e Notas Fiscais ainda gravam na conta de quem age, então ali\nsó o titular altera (o servidor recusa os demais) até essas rotinas passarem a resolver a conta.",
+    "content": "Da empresa em que o sócio (co-titular) já altera de verdade: a rotina do servidor resolve a CONTA e aceita o sócio\n(`resolveManagedAccountOwnerId`; Notas Fiscais pelo guarda fiscal, `authorizeFiscal`). Asaas e BTG ainda gravam na\nconta de quem age, então ali só o titular altera (o servidor recusa os demais) até resolverem a conta.",
     "source_path": "src/components/admin-pages/IntegracoesPage.tsx",
     "audience": [],
-    "content_hash": "ca7aece734796d29097ff79b0aa3fb83"
+    "content_hash": "e325905ff19bb88b4589e920b4e480f8"
   },
   {
     "doc_key": "rule:PartsEditor",
@@ -8754,6 +8754,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e849061fb0a59522b74e7b88c070732d"
   },
   {
+    "doc_key": "rule:resolveFiscalAccount",
+    "kind": "rule",
+    "title": "Regra — resolveFiscalAccount",
+    "content": "Conta fiscal de quem chama (28/12/2026). Conta pedida: é ela (o guarda confere titular ou sócio). Sem conta pedida:\na própria quando a pessoa tem imóveis seus; senão, a ÚNICA conta em que ela é sócia; em qualquer dúvida (duas\nsociedades, leitura com falha), a própria. Nunca devolve a conta de outra pessoa sem o guarda conferir depois.",
+    "source_path": "src/lib/fiscal/service.server.ts",
+    "audience": [],
+    "content_hash": "f981f43485b95c8d30506b23e052add1"
+  },
+  {
     "doc_key": "rule:resolveParty",
     "kind": "rule",
     "title": "Regra — resolveParty",
@@ -9747,10 +9756,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:setupCompanyWithCertificate",
     "kind": "rule",
     "title": "Regra — setupCompanyWithCertificate",
-    "content": "Ativação de ponta a ponta pelo titular (White-Label): habilita o módulo para a própria conta, valida os dados, envia empresa +\ncertificado A1 à Focus (POST /v2/empresas, conexão mestre da plataforma) e SÓ DEPOIS registra a empresa como ativa.\nO `.pfx` e a senha vivem apenas nesta requisição: não são gravados, logados nem devolvidos; erros passam por `scrubCertificate`.\nRetorna somente metadados públicos. `dryRun` (opcional) simula na Focus sem criar a empresa e não grava nada local.",
+    "content": "Ativação de ponta a ponta pelo titular ou por um sócio (White-Label; `accountId` = conta já resolvida, padrão a de quem chama): habilita o módulo para a conta, valida os dados, envia empresa +\ncertificado A1 à Focus (POST /v2/empresas, conexão mestre da plataforma) e SÓ DEPOIS registra a empresa como ativa.\nO `.pfx` e a senha vivem apenas nesta requisição: não são gravados, logados nem devolvidos; erros passam por `scrubCertificate`.\nRetorna somente metadados públicos. `dryRun` (opcional) simula na Focus sem criar a empresa e não grava nada local.",
     "source_path": "src/lib/fiscal/service.server.ts",
     "audience": [],
-    "content_hash": "380e428e3ac769fb398790ae61a0cf88"
+    "content_hash": "7f08da263326c63cedbd08d5836a6bc4"
   },
   {
     "doc_key": "rule:shape",
