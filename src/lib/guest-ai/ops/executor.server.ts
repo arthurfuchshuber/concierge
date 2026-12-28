@@ -8,8 +8,6 @@
  *    (reserva idempotente por mensagem + ação: reentrega nunca aplica duas vezes) → escrita no card pela porta
  *    `apply` (fora do módulo, rotinas oficiais do painel) → `guest_ai_ops_finish` (`applied` com a foto depois,
  *    ou `refused` com o motivo da recusa do painel);
- *    Late checkout concedido por atendente humano no chat (`ops/late-checkout.ts`) segue o mesmo caminho, com
- *    a escrita feita por `internal_set_late_checkout` em nome do atendente (o banco confere a permissão);
  *  - `shadow` — só registra (`would_apply`/`refused`), sem escrever em card;
  *  - qualquer outro valor — nada.
  * A resposta ao hóspede continua sendo só a sugestão da IA (D-G2-1); `slot.server.ts` devolve `null`.
@@ -61,15 +59,6 @@ export type OpsApplyPortRequest =
       propertyId: string;
       reservationId: string;
       time: string;
-    }
-  | {
-      /** Late checkout concedido pela equipe: autoria = remetente da mensagem (conferido na porta e no banco). */
-      action: "late_checkout";
-      propertyId: string;
-      reservationId: string;
-      conversationId: string;
-      staffMessageId: string;
-      time: string;
     };
 export type OpsApplyPortResult =
   | { ok: true; cardAfter: Record<string, unknown> }
@@ -80,10 +69,7 @@ export type OpsApplyPortResult =
         | "entry_waiting_previous_stay"
         | "card_done"
         | "apply_failed"
-        | "staff_prediction_race"
-        | "staff_author_unknown"
-        | "staff_not_authorized"
-        | "late_checkout_rejected";
+        | "staff_prediction_race";
     };
 export type OpsApplyPort = (req: OpsApplyPortRequest) => Promise<OpsApplyPortResult>;
 
@@ -367,28 +353,19 @@ export async function runOps(input: OpsRunInput, deps: OpsRunDeps = {}): Promise
               reservationId,
               time: ev.proposedTime!,
             }
-          : ev.action === "late_checkout"
+          : ev.action === "early_departure"
             ? {
-                action: "late_checkout",
+                action: "early_departure",
                 propertyId: input.turn.propertyId,
                 reservationId,
-                conversationId: input.turn.conversationId,
-                staffMessageId: ev.evidenceMessageId!,
-                time: ev.proposedTime!,
+                today: ev.proposedDate!,
+                checkoutDate: state.reservation!.checkoutDate!,
               }
-            : ev.action === "early_departure"
-              ? {
-                  action: "early_departure",
-                  propertyId: input.turn.propertyId,
-                  reservationId,
-                  today: ev.proposedDate!,
-                  checkoutDate: state.reservation!.checkoutDate!,
-                }
-              : {
-                  action: ev.action as "checkin_done" | "checkout_done",
-                  propertyId: input.turn.propertyId,
-                  reservationId,
-                };
+            : {
+                action: ev.action as "checkin_done" | "checkout_done",
+                propertyId: input.turn.propertyId,
+                reservationId,
+              };
       let res: OpsApplyPortResult;
       try {
         res = await apply(req);

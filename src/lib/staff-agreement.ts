@@ -7,7 +7,7 @@
  */
 import { localDate } from "@/lib/guest-ai/calendar-occupancy";
 import { normalizeText, quotesClockTime, timeAppearsInQuote } from "@/lib/guest-ai/ops/lexical";
-import { timesIn } from "@/lib/guest-ai/ops/late-checkout";
+import { timesIn } from "@/lib/guest-ai/ops/lexical";
 import { parseHm, wallClockStatus, wallClockToInstant } from "@/lib/guest-ai/policy/wall-clock";
 import { officialInstant, type StayMoment } from "@/lib/team-decision";
 

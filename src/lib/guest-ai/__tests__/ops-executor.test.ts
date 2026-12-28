@@ -409,59 +409,6 @@ describe("G2c · executor: live (ação real)", () => {
     });
   });
 
-  it("late checkout concedido pela equipe chega à porta com a mensagem da equipe e o horário", async () => {
-    const lc = input({
-      decision: decision({ hospitalityMilestone: null, milestoneQuote: null, intents: [] }),
-    });
-    const entries = (lc.history as unknown as { entries: Array<Record<string, unknown>> }).entries;
-    entries[0] = {
-      ...entries[0],
-      text: "Combinado, pode sair às 13h!",
-      at: "2026-11-12T21:00:00Z",
-    };
-    entries[1] = { ...entries[1], text: "Obrigado!", at: "2026-11-12T21:10:00Z" };
-    const r = fakeRpc();
-    const apply = vi.fn(async () => ({
-      ok: true as const,
-      cardAfter: { exists: true, late_checkout_time: "13:00" },
-    }));
-    const res = await runOps(lc, {
-      env: LIVE,
-      rpc: r.rpc,
-      loadState: async () => STATE,
-      now: () => new Date("2026-11-12T22:00:00Z"),
-      apply,
-    });
-    expect(res).toMatchObject({ status: "done", applied: 1 });
-    expect(apply).toHaveBeenCalledWith({
-      action: "late_checkout",
-      propertyId: TURN.propertyId,
-      reservationId: STATE.reservation!.id,
-      conversationId: TURN.conversationId,
-      staffMessageId: "t0",
-      time: "13:00",
-    });
-    expect(r.calls.find((c) => c.fn === "guest_ai_ops_claim")?.args).toMatchObject({
-      p_action: "late_checkout",
-      p_evidence_message_id: "t0",
-      p_proposed_date: "2026-11-13",
-      p_proposed_time: "13:00",
-    });
-    // mensagem da equipe sobre outro assunto: estado lido, nada registrado
-    entries[0] = { ...entries[0], text: "O wifi é CasaNet" };
-    const r2 = fakeRpc();
-    expect(
-      await runOps(lc, {
-        env: LIVE,
-        rpc: r2.rpc,
-        loadState: async () => STATE,
-        now: () => new Date("2026-11-12T22:00:00Z"),
-        apply,
-      }),
-    ).toEqual({ status: "no_signal" });
-    expect(r2.calls).toEqual([]);
-  });
-
   it("falha ao ler o estado ⇒ error, sem escrita", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const apply = vi.fn();
