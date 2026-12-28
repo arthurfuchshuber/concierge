@@ -26,7 +26,8 @@ import type { BookingMoment } from "@/lib/guest-ai/validation/booking-note";
 
 export const SILENCE_REREAD_MAX_MESSAGES = 10;
 export const SILENCE_REREAD_MAX_CHARS = 500;
-export const SILENCE_REREAD_MAX_OUTPUT_TOKENS = 200;
+/** O raciocínio do modelo sai deste teto: com 200, duas de oito releituras vieram cortadas antes da decisão (28/12). */
+export const SILENCE_REREAD_MAX_OUTPUT_TOKENS = 800;
 export const SILENCE_REREAD_TIMEOUT_MS = 6_000;
 /** Segunda e última tentativa, só no momento da reserva (M7.5.52): curta, para não atrasar a resposta. */
 export const SILENCE_REREAD_RETRY_TIMEOUT_MS = 3_000;
@@ -34,7 +35,8 @@ export const SILENCE_REREAD_RETRY_TIMEOUT_MS = 3_000;
 export const SILENCE_REREAD_MIN_MS = 2_000;
 /** Tempo que a releitura NUNCA pode tomar: o turno ainda precisa gravar e enviar a primeira resposta. */
 export const SILENCE_REREAD_RESERVE_MS = 8_000;
-export const SILENCE_REREAD_MAX_INPUT_TOKENS = 6_000;
+/** Contado em BYTES (limite folgado): cabem o roteiro e as 10 mensagens de até 500 caracteres. */
+export const SILENCE_REREAD_MAX_INPUT_TOKENS = 18_000;
 
 /** Resultado da releitura (vira telemetria: manteve, calou ou falhou). */
 export type SilenceRereadVerdict = "keep" | "silence" | "failed";
@@ -94,7 +96,7 @@ export const BOOKING_MOMENT_RULE = [
   "CALAR quando a pessoa só cumprimenta, se apresenta, agradece, afirma, concorda, elogia ou conta da viagem (motivo, quem vem, quando chega). Dizer que procura ou precisa da hospedagem que acabou de pedir é contexto, não pedido. Repetir confirmação, datas ou boas-vindas, ou prometer instruções futuras, não acrescenta nada.",
   "ENVIAR quando a pessoa espera algo de nós: pergunta, com ou sem ponto de interrogação, pedido, dificuldade, dúvida, resposta a uma pergunta nossa que ainda depende de retorno, ou informação que muda as condições da reserva ou esbarra numa regra (mais gente do que o reservado, animal, evento, chegada fora do horário permitido).",
   "Contar quando vai chegar é contexto. Já estar no local, ou estar chegando agora para entrar, é diferente: essa pessoa espera acesso, orientação ou ajuda, mesmo sem perguntar. ENVIAR.",
-  "Com situacao pedido_de_reserva, decida como se a reserva já estivesse aceita: o sistema só cala depois de confirmar o aceite.",
+  "Com situacao pedido_de_reserva, a pessoa já pediu a reserva e só falta o aceite: não é uma consulta e o silêncio não custa a reserva. Decida como se ela já estivesse aceita.",
 ].join("\n");
 
 const SPEAKER_LABEL: Record<string, string> = { guest: "hospede", team: "equipe", legacy_ai: "ia", system: "automatica" };

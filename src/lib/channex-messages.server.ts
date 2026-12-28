@@ -1268,26 +1268,6 @@ async function runAirbnbAiTurnCore(admin: any, p: AirbnbAiTurn, opts: { longTurn
     const waits = opts.longTurn === true && !lot && HUMAN_WEBHOOK_GRACE_MS > 0 && !!ai && !ai.replyFailed && ai.handoffUrgency !== "high";
     const grace = deliveryHoldMs({ graceMs: HUMAN_WEBHOOK_GRACE_MS, guestAtMs: waits ? await firstUnansweredAtMs(admin, p.convId, p.guestCreatedAt) : NaN, nowMs: Date.now(), waits });
     if (grace > 0) await new Promise((r) => setTimeout(r, grace));
-    // M7.5.22: nota escrita junto do pedido de reserva. A reserva pode ter chegado enquanto a IA escrevia; se chegou
-    // (ou o pedido foi aceito), a nota não pede resposta. Só para esse sinal; a barreira abaixo segue sendo a última palavra.
-    if (ai?.bookingNote === true && !handoffTriggered) {
-      const { BOOKING_NOTE_HOLD_DEADLINE_MS, holdBookingNoteReply } = await import("@/lib/booking-note-hold");
-      const { loadInquiryDetails } = await import("@/lib/guest-ai-inquiry/store.server");
-      const verdict = await holdBookingNoteReply(opts.longTurn ? startedAt + BOOKING_NOTE_HOLD_DEADLINE_MS : 0, {
-        readLinked: async () => {
-          const { data, error } = await admin.from("property_chat_conversations").select("reservation_id").eq("id", p.convId).maybeSingle();
-          if (error) throw error;
-          return !!(data as { reservation_id?: string | null } | null)?.reservation_id;
-        },
-        readRequest: () => loadInquiryDetails(admin, `airbnb:${p.threadId}`),
-      });
-      if (verdict === "silence") {
-        console.log("[channex-messages] nota do pedido de reserva: reserva confirmada durante o turno, sem resposta", p.convId);
-        await abortLot();
-        await records.recordReplyNotSent(admin, origin, ai, "booking_confirmed");
-        return "done";
-      }
-    }
     // M7.5.86: a reserva mudou, ou chegou um pedido de alteração, na espera acima. A resposta ainda não saiu: ela é
     // descartada e a IA escreve outra com os fatos de agora. Uma vez por turno, só com tempo para um turno inteiro.
     if (ai?.reservationSeen && !handoffTriggered && !lot && !opts.reread && opts.sendUntil && guestRow.id) {

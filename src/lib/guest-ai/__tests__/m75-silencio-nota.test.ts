@@ -7,7 +7,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { TEST_COST } from "@/lib/ai-cost/__tests__/test-cost";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
-import type { LlmProvider, ProviderOutcome } from "@/lib/guest-ai/llm/providers/types";
+import type {
+  LlmProvider,
+  ProviderOutcome,
+  ProviderRequest,
+} from "@/lib/guest-ai/llm/providers/types";
 import type { HistoryResult } from "@/lib/guest-ai/history";
 import {
   BOOKING_MOMENT_RULE,
@@ -20,6 +24,7 @@ import {
   rereadSilence,
   type SilenceRereadInput,
 } from "@/lib/guest-ai/turn/silence-reread.server";
+import { fakeProvider, okJson } from "./helpers/turn-provider";
 import { bookingMoment, canRereadBookingNote } from "@/lib/guest-ai/validation/booking-note";
 
 const reply = (over: Partial<ModelDecision> = {}): ModelDecision =>
@@ -106,6 +111,15 @@ describe("momento da reserva: só fatos", () => {
     expect(un("reservation_request")).toBe("pedido");
     expect(un("none")).toBe("pedido");
     expect(un("inquiry")).toBeNull();
+    const request = {
+      linked: false,
+      phase: "inquiry",
+      bookedMinutesAgo: null,
+      inquiryKind: "reservation_request",
+    } as const;
+    for (const requestOutcome of ["pending", "accepted", undefined] as const)
+      expect(m({ ...request, requestOutcome })).toBe("pedido");
+    expect(m({ ...request, requestOutcome: "declined" })).toBeNull();
   });
 });
 
@@ -210,6 +224,43 @@ describe("o que a IA recebe para julgar", () => {
     const p = payload(input({ entries }));
     expect(p.ultima_mensagem_nossa.quem).toBe("ia");
     expect(JSON.stringify(p.mensagens)).toContain("A que horas vocês chegam?");
+  });
+});
+
+describe("a conversa longa cabe na releitura (28/12: histórico grande falhava por tamanho, e raciocínio cortava a decisão)", () => {
+  it("10 mensagens acentuadas no tamanho máximo e a regra do momento passam, com folga para o raciocínio", async () => {
+    const one = hist(NOTE).entries.at(-1)!;
+    const entries = Array.from({ length: 12 }, (_, i) => ({
+      ...one,
+      ref: `hist:guest:h${i}`,
+      text: "ã".repeat(900),
+    }));
+    let out = 0;
+    const p = fakeProvider(okJson({ decisao: "calar", motivo: "x" }));
+    const provider = {
+      id: "fake",
+      complete: async (r: ProviderRequest) => (
+        (out = r.maxOutputTokens),
+        (p.complete as (r: ProviderRequest) => Promise<ProviderOutcome>)(r)
+      ),
+    } as LlmProvider;
+    const r = await rereadSilence(
+      {
+        entries,
+        draft: "ã".repeat(900),
+        phase: "inquiry",
+        reservationLinked: false,
+        bookingMoment: "pedido",
+        now: new Date("2026-12-28T17:00:00Z"),
+        traceId: "t",
+        cost: TEST_COST,
+        remainingMs: () => 60_000,
+        signal: new AbortController().signal,
+      },
+      { provider, log: () => {} },
+    );
+    expect(r.reason).toBe("reread_silence");
+    expect(out).toBeGreaterThanOrEqual(800);
   });
 });
 

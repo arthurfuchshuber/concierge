@@ -9,7 +9,7 @@ import { issue } from "@/lib/guest-ai/trust";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { normalizeHistory } from "@/lib/guest-ai/history";
 import type { InquiryDetails, ValidatedTurn } from "@/lib/guest-ai/types";
-import { loadInquiryDetails, parseInquiryPayload, threadIdFromSession } from "@/lib/guest-ai-inquiry/store.server";
+import { loadInquiryDetails, readInquiry, parseInquiryPayload, threadIdFromSession } from "@/lib/guest-ai-inquiry/store.server";
 import { conversationContext, CONV, MSG, row, TEST_GUARD } from "./helpers/b21-fixtures";
 
 const THREAD = "bfd6ee9a-e2b9-43ab-bf3b-41b830d2711f";
@@ -91,6 +91,20 @@ describe("loadInquiryDetails", () => {
     expect(q?.kind).toBe("inquiry");
     expect(calls).toContainEqual(["eq", "payload->payload->>message_thread_id", THREAD]);
     expect(calls).toContainEqual(["order", "first_seen_at", { ascending: false }]);
+  });
+  it("readInquiry separa encontrado, ausente e falha (erro, exceção, evento que não se entende)", async () => {
+    const S = `airbnb:${THREAD}`;
+    expect((await readInquiry(fake([{ payload: event("1633.29"), first_seen_at: null }]).db, S)).status).toBe("found");
+    expect((await readInquiry(fake([]).db, S)).status).toBe("absent");
+    const failed = [
+      fake(null, { message: "x" }).db,
+      fake([], { message: "x" }).db,
+      { from: () => { throw new Error("boom"); } },
+      fake([{ entity_type: "webhook:inquiry", payload: { payload: {} } }]).db,
+      fake([{ entity_type: "webhook:reservation_request", payload: null }]).db,
+    ];
+    for (const db of failed) expect((await readInquiry(db, S)).status).toBe("failed");
+    expect((await readInquiry(fake([]).db, "wa:1")).status).toBe("failed");
   });
   it("sem registro, erro, thread inválida ou exceção ⇒ null (nunca presume)", async () => {
     expect(await loadInquiryDetails(fake([]).db, `airbnb:${THREAD}`)).toBeNull();

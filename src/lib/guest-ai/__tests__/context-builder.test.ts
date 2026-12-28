@@ -60,6 +60,19 @@ afterEach(() => {
 });
 
 describe("F1 · GuestContextBuilder — cenários", () => {
+  it("M7.5.103: só a leitura concluída sem evento marca a ausência; falha e exceção não", async () => {
+    const semReserva = (fetchInquiry: BuilderDeps["fetchInquiry"]) => {
+      const db = makeDb();
+      for (const c of db.tables["property_chat_conversations"]!) c["reservation_id"] = null;
+      return buildGuestContext(ab, deps(db, T.beforeWindow, { fetchInquiry }));
+    };
+    expect(await semReserva(async () => ({ status: "absent" }))).toMatchObject({ stay: null, inquiry: null, inquiryAbsent: true });
+    for (const f of [async () => ({ status: "failed" }) as const, async () => { throw new Error("boom"); }]) {
+      const c = await semReserva(f);
+      expect(c).toMatchObject({ stay: null, inquiry: null });
+      expect(c.inquiryAbsent).toBeUndefined();
+    }
+  });
   it("M7.5.25: na estadia, diz se a entrada já foi registrada; antes do horário de entrada, não se aplica", async () => {
     const recorded = async (rows: unknown[], now: string) =>
       (await buildGuestContext(guide, deps(makeDb({ guest_arrival_status: rows } as never), now))).stay?.entryRecorded;

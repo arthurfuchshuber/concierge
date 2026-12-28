@@ -62,11 +62,6 @@ export type GuestAiReply = {
    */
   formalChange?: { kinds: string[]; origins: string[]; turnId: string | null };
   /**
-   * M7.5.22: resposta simples a uma nota sem pergunta nem pedido, escrita sem reserva vinculada. O canal reconfere a
-   * reserva antes de entregar (`booking-note-hold.ts`). Nunca presente com encaminhamento.
-   */
-  bookingNote?: true;
-  /**
    * M7.5.94: a resposta se basta: nada foi à equipe e nenhum retorno ficou prometido. A volta por pergunta esquecida só
    * envia com ela (regra do titular, 27/12: com reserva feita, nada de "ainda estou verificando").
    */
@@ -438,7 +433,6 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
       /** Outro ponto da mesma pergunta, que segue com a equipe. */
       withdrawnRest?: string | null;
       bareAckWithoutQuestion?: boolean;
-      bookingNote?: boolean;
       promisesReturn?: boolean;
       reservationSeen?: import("@/lib/guest-ai/data/reservation-mark.server").ReservationSeen | null;
       aiRepliesSeen?: readonly string[];
@@ -616,7 +610,7 @@ async function produceReply(req: GuestAiRequest, deps: SlotDeps, turnView: TurnV
       const complete = !inParallel && res.promisesReturn === false && res.formalChangeRequests.length === 0 && !res.teamDecision;
       return mustHandoff
         ? withDelivered(formalOf(toHandoff(text, reason, urgency)))
-        : withDelivered({ reply: sanitizeResidualTags(text), handoff: false, ...(complete ? { complete: true as const } : {}), ...(res.bookingNote === true ? { bookingNote: true as const } : {}), ...(exclusive && res.reservationSeen ? { reservationSeen: res.reservationSeen } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) });
+        : withDelivered({ reply: sanitizeResidualTags(text), handoff: false, ...(complete ? { complete: true as const } : {}), ...(exclusive && res.reservationSeen ? { reservationSeen: res.reservationSeen } : {}), ...(res.pendingReplyAnswered ? { pendingReply: { turnId, pending: res.pendingReplyAnswered } } : {}) });
     }
     if (decisionReason !== null) return formalOf(toHandoff("", reason, decisionUrgency));
     if (r.state === "no_suggestion" && !mustHandoff) {

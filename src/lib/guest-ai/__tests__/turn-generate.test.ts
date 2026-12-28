@@ -383,14 +383,14 @@ describe("IA · geração com a cadeia real e o Gateway real (transporte falso)"
       const c = ctx({ phase });
       return { ...c, guest: { ...c.guest, stay: { ...c.guest.stay!, phase, bookedMinutesAgo } } } as ReturnType<typeof ctx>;
     };
-    const request = (kind: "inquiry" | "reservation_request" | null) =>
-      ctx({ phase: "inquiry", stay: null, inquiry: kind ? { kind, checkinDate: "2026-12-31", checkoutDate: "2027-01-02" } : null } as never);
+    const request = (kind: "inquiry" | "reservation_request" | null, requestOutcome?: "pending" | "accepted" | "declined") =>
+      ctx({ phase: "inquiry", stay: null, inquiry: kind ? { kind, requestOutcome, checkinDate: "2026-12-31", checkoutDate: "2027-01-02" } : null, ...(kind ? {} : { inquiryAbsent: true }) } as never);
     /** 1ª chamada = resposta; 2ª = releitura. */
     const go = async (text: string, context: ReturnType<typeof ctx>, second: ProviderOutcome | ((n: number) => ProviderOutcome), over: Record<string, unknown> = {}) => {
       const p = fakeProvider((n) => (n === 1 ? okJson(v6({ reply: "Olá! Que bom receber a mensagem de vocês.", intents: ["other"], groundedOn: [], ...over })) : typeof second === "function" ? second(n) : second));
       const r = await generateGuestAiTurn(REQ, deps(p, { ports: ports({ loadContext: async () => context, loadHistory: async () => history(text) }) }));
       if (r.status !== "stored") throw new Error("turno não gravado");
-      return { calls: p.calls, silent: r.result?.bareAckWithoutQuestion, note: r.result?.bookingNote, text: r.result?.text };
+      return { calls: p.calls, silent: r.result?.bareAckWithoutQuestion, text: r.result?.text };
     };
     const CALAR = okJson({ decisao: "calar", motivo: "só contexto" });
     const ENVIAR = okJson({ decisao: "enviar", motivo: "há pedido" });
@@ -403,7 +403,7 @@ describe("IA · geração com a cadeia real e o Gateway real (transporte falso)"
       "Boa tarde",
     ];
     it.each(NOTES)("nota com reserva recém-feita, IA julga calar ⇒ silêncio: %s", async (t) => {
-      expect(await go(t, linked(0), CALAR)).toMatchObject({ calls: 2, silent: true, note: false });
+      expect(await go(t, linked(0), CALAR)).toMatchObject({ calls: 2, silent: true });
     });
     it("a releitura do turno recebe o fato do momento da reserva", async () => {
       const seen: string[] = [];
@@ -417,40 +417,62 @@ describe("IA · geração com a cadeia real e o Gateway real (transporte falso)"
       expect(await go(NOTES[3]!, linked(1, "in_stay"), CALAR)).toMatchObject({ calls: 2, silent: true });
     });
     it.each(["Gostaria de saber o horário do check-in", "Preciso de um berço", "Quanto fica o estacionamento"])("pedido ou pergunta sem ?, IA julga enviar ⇒ responde: %s", async (t) => {
-      expect(await go(t, linked(1), ENVIAR)).toMatchObject({ calls: 2, silent: false, note: false, text: expect.stringContaining("Olá") });
+      expect(await go(t, linked(1), ENVIAR)).toMatchObject({ calls: 2, silent: false, text: expect.stringContaining("Olá") });
     });
     it("qualquer ? responde sem releitura, inclusive 'tudo bem?'", async () => {
-      for (const t of ["Olá, tudo bem? A gente está querendo ir hoje", "Tem garagem?"]) expect(await go(t, linked(1), CALAR)).toMatchObject({ calls: 1, silent: false, note: false });
+      for (const t of ["Olá, tudo bem? A gente está querendo ir hoje", "Tem garagem?"]) expect(await go(t, linked(1), CALAR)).toMatchObject({ calls: 1, silent: false });
     });
     it("releitura que falha ⇒ uma segunda tentativa e só; falhou de novo ⇒ a resposta sai", async () => {
-      expect(await go(NOTES[0]!, linked(1), okJson({ nada: true }))).toMatchObject({ calls: 3, silent: false, note: false });
+      expect(await go(NOTES[0]!, linked(1), okJson({ nada: true }))).toMatchObject({ calls: 3, silent: false });
     });
     it("a segunda tentativa vale: falhou, julgou calar ⇒ silêncio, nos dois momentos", async () => {
       const flaky = (n: number) => (n === 2 ? okJson({ nada: true }) : CALAR);
       expect(await go(NOTES[0]!, linked(1), flaky)).toMatchObject({ calls: 3, silent: true });
-      expect(await go(NOTES[0]!, request("reservation_request"), flaky)).toMatchObject({ calls: 3, silent: false, note: true });
+      expect(await go(NOTES[0]!, request("reservation_request"), flaky)).toMatchObject({ calls: 3, silent: true });
     });
     // sem "?" e sem rótulo de problema: chegam ao julgamento da IA, e o que ela manda enviar sai
     it.each(["Estou aqui na frente do prédio", "Chegando em 5 minutos", "Já estamos no portão", "Queria entender como funciona a entrada", "Não sei se vocês aceitam cartão"])(
       "quem está no local ou pergunta de forma indireta é julgado e respondido: %s",
       async (t) => {
-        for (const phase of ["in_stay", "pre_stay"] as const) expect(await go(t, linked(1, phase), ENVIAR)).toMatchObject({ calls: 2, silent: false, note: false });
+        for (const phase of ["in_stay", "pre_stay"] as const) expect(await go(t, linked(1, phase), ENVIAR)).toMatchObject({ calls: 2, silent: false });
       },
     );
     it("problema nunca vai à releitura", async () => {
       expect(await go("Não conseguimos entrar", linked(1), CALAR, { intents: ["problem_report"] })).toMatchObject({ silent: false });
     });
     it("fora do momento da reserva a mesma frase não é relida", async () => {
-      for (const c of [linked(null), linked(181), request("inquiry")]) expect(await go(NOTES[0]!, c, CALAR)).toMatchObject({ calls: 1, silent: false, note: false });
+      for (const c of [linked(null), linked(181), request("inquiry")]) expect(await go(NOTES[0]!, c, CALAR)).toMatchObject({ calls: 1, silent: false });
     });
-    it("pedido ainda sem reserva: a IA julga e quem cala é o canal, depois do aceite", async () => {
-      for (const k of ["reservation_request", null] as const) {
-        expect(await go(NOTES[0]!, request(k), CALAR)).toMatchObject({ calls: 2, silent: false, note: true });
-        expect(await go("Preciso de um berço", request(k), ENVIAR)).toMatchObject({ silent: false, note: false });
+    it("pedido ainda sem reserva: a nota é calada na hora, sem esperar o aceite (caso de 28/12)", async () => {
+      for (const c of [request("reservation_request", "pending"), request("reservation_request", "accepted"), request(null)]) {
+        expect(await go("Aniversário casamento", c, CALAR)).toMatchObject({ calls: 2, silent: true });
+        expect(await go("Preciso de um berço", c, ENVIAR)).toMatchObject({ calls: 2, silent: false });
+        expect(await go("Aceitam cachorro?", c, CALAR)).toMatchObject({ calls: 1, silent: false });
       }
     });
-    it("cortesia pura num pedido segue calada na hora, sem depender do aceite", async () => {
-      expect(await go("Ok, obrigado", request("reservation_request"), CALAR)).toMatchObject({ silent: true, note: false });
+    it("a leitura do evento falhou ⇒ não classifica e a resposta sai", async () => {
+      const c = ctx({ phase: "inquiry", stay: null, inquiry: null } as never);
+      expect(await go("Aniversário casamento", c, CALAR)).toMatchObject({ calls: 1, silent: false });
+    });
+    it("pedido recusado segue a conversa comum", async () => {
+      expect(await go(NOTES[0]!, request("reservation_request", "declined"), CALAR)).toMatchObject({ calls: 1, silent: false });
+    });
+    it("sem evento da plataforma, só o primeiro contato conta como pedido", async () => {
+      const h = history(NOTES[0]!);
+      if (h.status !== "available") throw new Error("sem histórico");
+      const before = (speaker: string) => ({ ...h, entries: [{ ...h.entries.at(-1)!, ref: "hist:x:h0", messageId: "m0", speaker, text: "Olá!", current: false }, h.entries.at(-1)!] }) as typeof h;
+      const turnOf = async (speaker: string, context: ReturnType<typeof ctx>) => {
+        const p = fakeProvider((n) => (n === 1 ? okJson(v6({ reply: "Olá! Que bom receber a mensagem de vocês.", intents: ["other"], groundedOn: [] })) : CALAR));
+        const r = await generateGuestAiTurn(REQ, deps(p, { ports: ports({ loadContext: async () => context, loadHistory: async () => before(speaker) }) }));
+        return r.status === "stored" ? r.result?.bareAckWithoutQuestion : undefined;
+      };
+      expect(await turnOf("legacy_ai", request(null))).toBe(false);
+      expect(await turnOf("team", request(null))).toBe(false);
+      expect(await turnOf("system", request(null))).toBe(true);
+      expect(await turnOf("legacy_ai", request("reservation_request", "pending"))).toBe(true);
+    });
+    it("cortesia pura num pedido também é calada na hora", async () => {
+      expect(await go("Ok, obrigado", request("reservation_request"), CALAR)).toMatchObject({ silent: true });
     });
   });
   it("disjuntor (10/11/2026): 3ª reivindicação da mesma mensagem ⇒ falha encerrada, NENHUMA chamada ao modelo", async () => {
@@ -1428,7 +1450,7 @@ describe("o teto nunca cala a IA (25/12/2026)", () => {
 
   it("Astra fixado que não cabe no teto ⇒ o mesmo turno segue no principal e grava o modelo que respondeu", async () => {
     const { p, seen } = capture();
-    const d = deps(p, { env: { ...ON, GUEST_AI_MODEL: GUEST_AI_DEFAULT_MODEL }, ports: portsWith(bigHistory("Olá")) });
+    const d = deps(p, { env: { ...ON, GUEST_AI_MODEL: GUEST_AI_DEFAULT_MODEL }, ports: portsWith(bigHistory("Tem garagem?")) });
     const r = await generateGuestAiTurn(REQ, d);
     expect(r).toMatchObject({ status: "stored", state: "available" });
     expect(seen.map((s) => s.spec.id)).toEqual([GUEST_AI_RESERVE_MODEL]);
@@ -1445,7 +1467,7 @@ describe("o teto nunca cala a IA (25/12/2026)", () => {
     const early = v6({ reply: "Pode entrar às 10h.", commitments: ["entrada às 10h"], commitmentKinds: ["early_checkin"], groundedOn: ["ctx:entrada_antecipada"] });
     const { p, seen } = capture((n) => (n === 1 ? okJson(early) : okJson(v6())));
     const { CircuitBreaker } = await import("@/lib/ai-core/router/breaker");
-    const d = deps(p, { env: { ...ON, GUEST_AI_ROUTER: "on" }, breaker: new CircuitBreaker({ onEvent: () => {} }), ports: portsWith(bigHistory("Olá")) });
+    const d = deps(p, { env: { ...ON, GUEST_AI_ROUTER: "on" }, breaker: new CircuitBreaker({ onEvent: () => {} }), ports: portsWith(bigHistory("Tem garagem?")) });
     const r = await generateGuestAiTurn(REQ, d);
     expect(r).toMatchObject({ status: "stored", state: "available" });
     expect(seen.map((s) => s.spec.id)).toEqual([GUEST_AI_RESERVE_MODEL, GUEST_AI_RESERVE_MODEL]);
