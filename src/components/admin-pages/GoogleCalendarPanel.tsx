@@ -105,10 +105,14 @@ const LONG_PRESS_MS = 450;
 export function GoogleCalendarPanel({
   accountOwnerId = null,
   readOnly = false,
+  linkable = true,
   inWindow = false,
 }: {
+  /** Conta em tela: só escolhe de onde vêm os cadastros do vínculo. A agenda é sempre a de quem está logado. */
   accountOwnerId?: string | null;
   readOnly?: boolean;
+  /** Vincular eventos a cadastros da conta (hoje só o titular). */
+  linkable?: boolean;
   /** Dentro da janela (celular): cabeçalho e recuos da janela. */
   inWindow?: boolean;
 }) {
@@ -172,6 +176,8 @@ export function GoogleCalendarPanel({
     onSuccess: () => {
       toast.success("Google Agenda desconectado.");
       qc.invalidateQueries({ queryKey: ["gcal-status"] });
+      qc.invalidateQueries({ queryKey: ["gcal-events"] });
+      qc.invalidateQueries({ queryKey: MIRROR_KEY });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -199,7 +205,7 @@ export function GoogleCalendarPanel({
     if (pressTimer.current !== null) window.clearTimeout(pressTimer.current);
     pressTimer.current = null;
   };
-  const canSelect = tab === "sem" && !readOnly;
+  const canSelect = tab === "sem" && !readOnly && linkable;
   const toggle = (id: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -258,8 +264,8 @@ export function GoogleCalendarPanel({
         }
       >
         <p className="text-[12px] leading-[1.45] text-muted-foreground">
-          Conecte a conta Google desta operação para importar agendas, eventos e os arquivos de
-          gravação e transcrição gerados pelo Google Meet.
+          Conecte a sua conta Google para ver suas agendas e eventos, com as gravações e transcrições
+          do Google Meet, e receber a operação na sua agenda. A conexão é só sua: cada pessoa conecta a própria.
         </p>
       </IntegrationShell>
     );
@@ -407,7 +413,7 @@ export function GoogleCalendarPanel({
                         >
                           {ev.summary}
                         </span>
-                        {tab === "sem" && !selecting && !readOnly ? (
+                        {tab === "sem" && !selecting && !readOnly && linkable ? (
                           <button
                             type="button"
                             aria-label="Vincular"

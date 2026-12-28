@@ -58,6 +58,7 @@ export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   // route:/finance/owners
   // route:/integrations
   getChannexStatus: "route:/integrations",
+  getAccountIntegrationsStatus: "route:/integrations",
   getConnectedListingsInventory: "route:/integrations",
   // route:/properties
   listMyProperties: "route:/properties",

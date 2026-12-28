@@ -15,6 +15,7 @@ import {
   Landmark,
   Wallet,
   Bot,
+  Eye,
   ReceiptText,
   KeyRound,
 } from "lucide-react";
@@ -33,6 +34,7 @@ import { asaasItem, isBtgItem, onlyBanks } from "@/lib/bank-account-label";
 import { getMyGoogleCalendarStatus } from "@/lib/google-calendar.functions";
 import { getMyClicksignConfig } from "@/lib/clicksign.functions";
 import { getChannexStatus } from "@/lib/channex.functions";
+import { getAccountIntegrationsStatus } from "@/lib/integrations-status.functions";
 import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
 import { ActionButton } from "@/components/admin-pages/admin-mobile-ui";
 import { cn } from "@/lib/utils";
@@ -84,12 +86,12 @@ const INTEGRATIONS: IntegrationConfig[] = [
   {
     key: "gcal",
     nome: "Google Agenda",
-    descricao: "Espelhe chegadas, saídas, limpezas, gravações e transcrições da equipe.",
+    descricao: "Sua agenda pessoal: chegadas, saídas, limpezas, gravações e transcrições.",
     subtitulo: "Agendas do Gmail",
     categoria: "Operação",
     icon: CalendarDays,
     detalhe:
-      "Conecte a conta Google desta operação (OAuth). Importamos todas as agendas, eventos e os arquivos de gravação e transcrição gerados pelo Google Meet vinculados a cada evento.",
+      "Conecte a sua conta Google (OAuth). Cada pessoa conecta a própria agenda: importamos suas agendas, eventos e os arquivos de gravação e transcrição gerados pelo Google Meet vinculados a cada evento.",
   },
   {
     key: "bancos",
@@ -151,6 +153,30 @@ const QUERY_GC_MS = 30 * 60 * 1000;
 
 const STATUS_ORDER: Record<StatusKey, number> = { ativa: 0, inativa: 1, em_breve: 2 };
 
+/** Situação escrita no card (28/12/2026): a equipe lê "Conectada" ou "Inativa", sem depender só da faixa lateral. */
+const STATUS_LABEL: Record<StatusKey, string> = { ativa: "Conectada", inativa: "Inativa", em_breve: "Em breve" };
+
+/**
+ * INDIVIDUAL × EMPRESA (28/12/2026, regra do titular): o que é de cada pessoa, ela mesma conecta e cuida; o que é
+ * da empresa, só titular, sócio ou administrador alteram, e o resto da equipe vê a situação.
+ * De cada pessoa: as chaves da API do ConciergeIA (o painel aplica o teto dela) e a Google Agenda (conta Google própria).
+ */
+const PERSONAL = new Set<string>(["api_leitura", "gcal"]);
+
+/**
+ * Da empresa em que o sócio (co-titular) já altera de verdade: a rotina do servidor resolve a CONTA e aceita o sócio
+ * (`resolveManagedAccountOwnerId`). ClickSign, Asaas e Notas Fiscais ainda gravam na conta de quem age, então ali
+ * só o titular altera até essas rotinas passarem a resolver a conta.
+ */
+const PARTNER_CAN_MANAGE = new Set<string>(["bancos", "airbnb_ai"]);
+
+/**
+ * Integrações da empresa cuja janela a equipe pode abrir só para consulta. Entra aqui apenas a janela que, em
+ * `readOnly`, não mostra campo de segredo, salvar nem desconectar, e cuja leitura aceita membro com vínculo ativo.
+ * Bancos, Asaas e Notas Fiscais ficam fora: a janela traz saldos e dados da empresa.
+ */
+const TEAM_CAN_CONSULT = new Set<string>(["clicksign", "airbnb_ai"]);
+
 /**
  * Status das integrações (ClickSign, Google Agenda, Bancos e Asaas PJ), com cache quente.
  * O Administrativo chama este hook ao abrir QUALQUER aba, então quando a pessoa toca em
@@ -199,7 +225,17 @@ export function useIntegrationStatusQueries() {
     staleTime: QUERY_STALE_MS,
     gcTime: QUERY_GC_MS,
   });
-  return { cs, gcal, banks, channex, fiscal };
+  // O que está ligado na CONTA, só sim/não (28/12/2026): é o que mostra ativa/inativa para quem não pode
+  // abrir os dados de cada integração. As consultas acima seguem valendo para quem gerencia.
+  const summaryFn = useServerFn(getAccountIntegrationsStatus);
+  const summary = useQuery({
+    queryKey: ["integrations-status", accountOwnerId],
+    queryFn: () => summaryFn({ data: { ownerId: accountOwnerId } }),
+    retry: false,
+    staleTime: QUERY_STALE_MS,
+    gcTime: QUERY_GC_MS,
+  });
+  return { cs, gcal, banks, channex, fiscal, summary };
 }
 
 export function IntegracoesPage() {
@@ -207,31 +243,36 @@ export function IntegracoesPage() {
   const accountOwnerId = impersonation?.userId ?? null;
   const [q, setQ] = useState("");
 
-  const { cs, gcal, banks, channex, fiscal } = useIntegrationStatusQueries();
-  // Todos veem os cards e as informações; só titular/administrador conecta, edita ou desconecta.
-  const { isOwner, myUserId } = useMyPermissions();
+  const { cs, gcal, banks, channex, fiscal, summary } = useIntegrationStatusQueries();
+  // As integrações são da conta: o resumo vale para todos; a consulta própria de cada uma só soma.
+  const acct = summary.data;
+  // Todos veem os cards; o que é da empresa, só titular, sócio ou administrador conecta, edita ou desconecta.
+  const { isOwner, isPartner, myUserId } = useMyPermissions();
   const { isAdmin } = useIsAdmin();
   const canManage = isOwner || isAdmin;
-  const csActive = !!cs.data?.hasToken;
+  /** Quem mexe em cada integração: a pessoa nas suas; titular/administrador em tudo; o sócio onde o servidor já aceita. */
+  const manages = (key: string) => canManage || PERSONAL.has(key) || (isPartner && PARTNER_CAN_MANAGE.has(key));
+  const csActive = !!cs.data?.hasToken || !!acct?.clicksign;
+  // Agenda pessoal: vale só a conexão de quem está logado, nunca a do titular.
   const gcalActive = !!gcal.data?.connected;
   const bankItems = onlyBanks(banks.data?.items ?? []);
-  const bancosActive = bankItems.length > 0;
+  const bancosActive = bankItems.length > 0 || !!acct?.bancos;
   const asaasRow = asaasItem(banks.data?.items ?? []);
-  const asaasActive = !!asaasRow;
+  const asaasActive = !!asaasRow || !!acct?.asaas;
   // A conexão do BTG é da própria conta; em outra conta, o que se vê é o banco já espelhado no painel.
   const btg = useBtgConfig(!COMING_SOON.has("btg") && canManage && !accountOwnerId);
-  const btgActive = (!!btg.data?.connected && !btg.data.needsReconnect) || (banks.data?.items ?? []).some((i) => isBtgItem(i.malvo_item_id));
-  const fiscalActive = !!fiscal.data?.companies.some((c) => c.status !== "Pendente");
+  const btgActive = (!!btg.data?.connected && !btg.data.needsReconnect) || (banks.data?.items ?? []).some((i) => isBtgItem(i.malvo_item_id)) || !!acct?.btg;
+  const fiscalActive = !!fiscal.data?.companies.some((c) => c.status !== "Pendente") || !!acct?.fiscal;
+  const airbnbActive = (channex.data?.imported ?? 0) > 0 || !!acct?.airbnb_ai;
   const [fiscalView, setFiscalView] = useRestorableState<FiscalView>("IntegracoesPage:IntegracoesPage:fiscalView", "main", { perInstance: true });
   // Titular da própria conta (inclui o admin que está na sua conta). Os demais VEEM o card, em modo informativo.
   const fiscalTitular = isOwner && (!accountOwnerId || accountOwnerId === myUserId);
-  // API de leitura: só o titular da própria conta gera e vê chaves.
+  // API do ConciergeIA (28/12/2026): qualquer pessoa da equipe gera chaves, limitadas ao que ela mesma pode na conta.
   const [apiView, setApiView] = useRestorableState<ApiKeysView>("IntegracoesPage:IntegracoesPage:apiView", "list", { perInstance: true });
   const apiKeysFn = useServerFn(listApiKeys);
   const apiKeys = useQuery({
-    queryKey: API_KEYS_QUERY_KEY,
-    queryFn: () => apiKeysFn(),
-    enabled: fiscalTitular,
+    queryKey: [...API_KEYS_QUERY_KEY, accountOwnerId ?? "self"],
+    queryFn: () => apiKeysFn({ data: { accountOwnerId } }),
     retry: false,
     staleTime: QUERY_STALE_MS,
     gcTime: QUERY_GC_MS,
@@ -244,7 +285,7 @@ export function IntegracoesPage() {
   // Primeira carga: até cada consulta responder não sabemos se a integração está ativa.
   // Nunca declarar "inativa"/"Conectar" nesse intervalo (evita o flash e o layout shift).
   const mobileLoading =
-    (cs.isLoading && !cs.data) || (gcal.isLoading && !gcal.data) || (banks.isLoading && !banks.data);
+    (cs.isLoading && !cs.data) || (gcal.isLoading && !gcal.data) || (banks.isLoading && !banks.data) || (summary.isLoading && !summary.data);
 
   const items = useMemo(
     () =>
@@ -254,7 +295,7 @@ export function IntegracoesPage() {
         else if (cfg.key === "clicksign") statusKey = csActive ? "ativa" : "inativa";
         else if (cfg.key === "gcal") statusKey = gcalActive ? "ativa" : "inativa";
         else if (cfg.key === "bancos") statusKey = bancosActive ? "ativa" : "inativa";
-        else if (cfg.key === "airbnb_ai") statusKey = (channex.data?.imported ?? 0) > 0 ? "ativa" : "inativa";
+        else if (cfg.key === "airbnb_ai") statusKey = airbnbActive ? "ativa" : "inativa";
         else if (cfg.key === "asaas") statusKey = asaasActive ? "ativa" : "inativa";
         else if (cfg.key === "btg") statusKey = btgActive ? "ativa" : "inativa";
         else if (cfg.key === "fiscal") statusKey = fiscalActive ? "ativa" : "inativa";
@@ -265,7 +306,7 @@ export function IntegracoesPage() {
           (a, b) =>
             STATUS_ORDER[a.statusKey] - STATUS_ORDER[b.statusKey] || a.cfg.nome.localeCompare(b.cfg.nome, "pt-BR"),
         ),
-    [csActive, gcalActive, bancosActive, asaasActive, btgActive, fiscalActive, apiActive],
+    [csActive, gcalActive, bancosActive, asaasActive, btgActive, fiscalActive, apiActive, airbnbActive],
   );
 
   // CELULAR — mockup "Proposta · Integrações" (05/11/2026): quadradinhos compactos, sem rótulos de seção;
@@ -290,7 +331,9 @@ export function IntegracoesPage() {
     else toast.error("Não foi possível conectar o BTG Pactual. Tente novamente.");
     setPanel("btg");
   }, [setPanel]);
-  const panelCfg = INTEGRATIONS.find((i) => i.key === panel && !COMING_SOON.has(i.key)) ?? null;
+  // A janela só abre para quem pode abrir aquela integração (inclui o estado restaurado ao recarregar).
+  const consults = (key: string) => TEAM_CAN_CONSULT.has(key) && items.some((i) => i.cfg.key === key && i.statusKey === "ativa");
+  const panelCfg = INTEGRATIONS.find((i) => i.key === panel && !COMING_SOON.has(i.key) && (manages(i.key) || consults(i.key))) ?? null;
 
   return (
     <>
@@ -313,18 +356,20 @@ export function IntegracoesPage() {
           const isBancos = cfg.key === "bancos";
           const canToggle = isBancos && act && bankRows.length > 0;
           const open = canToggle && bancosOpen;
+          const manageable = manages(cfg.key);
+          const consultable = !manageable && consults(cfg.key);
           return (
             <div
               key={cfg.key}
               className={cn(
-                "relative min-h-[108px] min-w-0 rounded-[12px] border border-border/70 bg-card py-3.5 pl-[17px] pr-3.5 shadow-sm",
+                "relative min-h-[128px] min-w-0 rounded-[12px] border border-border/70 bg-card py-3.5 pl-[17px] pr-3.5 shadow-sm",
               )}
             >
               {act && <span aria-hidden className="edge-bar-b bg-success" />}
               {statusKey === "inativa" && (
                 <span aria-hidden data-testid="inactive-strip" className="edge-bar-b bg-muted-foreground/30" />
               )}
-              <div className="flex min-h-[79px] flex-col">
+              <div className="flex min-h-[99px] flex-col">
                 <div className="min-w-0">
                   <div className="flex items-center justify-between gap-1.5">
                     <div className="ds-card-title text-foreground">{cfg.nome}</div>
@@ -341,6 +386,16 @@ export function IntegracoesPage() {
                     )}
                   </div>
                   <div className="mt-[3px] min-h-[15px] truncate text-[11px] leading-[15px] text-muted-foreground">{cfg.subtitulo}</div>
+                  <div
+                    data-testid="integration-status"
+                    className={cn(
+                      "mt-1.5 flex min-w-0 items-center gap-1.5 text-[10.5px] font-semibold leading-[14px]",
+                      act ? "text-success" : "text-muted-foreground",
+                    )}
+                  >
+                    <span aria-hidden className={cn("size-1.5 flex-none rounded-full", act ? "bg-success" : "bg-muted-foreground/50")} />
+                    <span className="truncate">{STATUS_LABEL[statusKey]}</span>
+                  </div>
                 </div>
                 {open && (
                   <div className="mt-2.5 min-w-0 border-t border-border/60 pt-2">
@@ -352,22 +407,30 @@ export function IntegracoesPage() {
                     ))}
                   </div>
                 )}
-                {/* Visão do membro (mockup de 18/11/2026): o card aparece, mas o botão fica apagado — só o titular altera. */}
-                <div className={cn("mt-auto flex items-center gap-1.5 pt-2.5", !canManage && "pointer-events-none opacity-45")} aria-disabled={!canManage || undefined}>
-                  {act ? (
-                    <>
-                      <ActionButton full icon={<Settings2 className="size-3" strokeWidth={2.2} />} onClick={() => setPanel(cfg.key)}>
-                        Gerenciar
-                      </ActionButton>
-                    </>
-                  ) : statusKey === "em_breve" ? (
+                {/* Visão do membro (28/12/2026): a situação fica escrita no card; quem não pode alterar não vê botão morto. */}
+                <div className="mt-auto flex items-center gap-1.5 pt-2.5">
+                  {statusKey === "em_breve" ? (
                     <ActionButton full disabled>
                       Em breve
                     </ActionButton>
-                  ) : (
-                    <ActionButton kind="primary" full className="bg-primary text-primary-foreground hover:bg-primary/90" icon={<Plug className="size-3" strokeWidth={2.2} />} onClick={() => setPanel(cfg.key)}>
-                      Conectar
+                  ) : manageable ? (
+                    act ? (
+                      <ActionButton full icon={<Settings2 className="size-3" strokeWidth={2.2} />} onClick={() => setPanel(cfg.key)}>
+                        Gerenciar
+                      </ActionButton>
+                    ) : (
+                      <ActionButton kind="primary" full className="bg-primary text-primary-foreground hover:bg-primary/90" icon={<Plug className="size-3" strokeWidth={2.2} />} onClick={() => setPanel(cfg.key)}>
+                        Conectar
+                      </ActionButton>
+                    )
+                  ) : consultable ? (
+                    <ActionButton full icon={<Eye className="size-3" strokeWidth={2.2} />} onClick={() => setPanel(cfg.key)}>
+                      Consultar
                     </ActionButton>
+                  ) : (
+                    <div data-testid="owner-only-note" className="flex h-7 min-w-0 flex-1 items-center text-[10.5px] leading-[14px] text-muted-foreground">
+                      <span className="truncate">{PARTNER_CAN_MANAGE.has(cfg.key) ? "Titular ou sócio altera" : "Só o titular altera"}</span>
+                    </div>
                   )}
                 </div>
               </div>
@@ -390,17 +453,18 @@ export function IntegracoesPage() {
           }
         >
           {panelCfg?.key === "gcal" ? (
-            <GoogleCalendarPanel accountOwnerId={accountOwnerId} readOnly={!!accountOwnerId || !canManage} inWindow />
+            // Pessoal: quem abre cuida da própria agenda. Vincular eventos a cadastros segue com o titular.
+            <GoogleCalendarPanel accountOwnerId={accountOwnerId} linkable={isOwner} inWindow />
           ) : panelCfg?.key === "clicksign" ? (
             <ClicksignPanel accountOwnerId={accountOwnerId} readOnly={!!accountOwnerId || !canManage} inWindow />
           ) : panelCfg?.key === "bancos" ? (
-            <BancosPanel inWindow readOnly={!canManage} ownerId={accountOwnerId} />
+            <BancosPanel inWindow readOnly={!manages("bancos")} ownerId={accountOwnerId} />
           ) : panelCfg?.key === "airbnb_ai" ? (
-            <AirbnbAiPanel readOnly={!canManage} />
+            <AirbnbAiPanel readOnly={!manages("airbnb_ai")} />
           ) : panelCfg?.key === "fiscal" ? (
             <FiscalPanel view={fiscalView} setView={setFiscalView} readOnly={!fiscalTitular} />
           ) : panelCfg?.key === "api_leitura" ? (
-            <ApiKeysPanel view={apiView} setView={setApiView} readOnly={!fiscalTitular} />
+            <ApiKeysPanel view={apiView} setView={setApiView} accountOwnerId={accountOwnerId} />
           ) : panelCfg?.key === "asaas" ? (
             <AsaasPanel inWindow readOnly={!canManage} ownerId={accountOwnerId} />
           ) : panelCfg?.key === "btg" ? (
@@ -419,12 +483,13 @@ function IntegrationSkeletonMobile() {
     <div
       data-testid="integration-skeleton"
       aria-hidden
-      className="relative h-[108px] min-w-0 overflow-hidden rounded-[12px] border border-border/70 bg-card py-3.5 pl-[17px] pr-3.5 shadow-sm"
+      className="relative h-[128px] min-w-0 overflow-hidden rounded-[12px] border border-border/70 bg-card py-3.5 pl-[17px] pr-3.5 shadow-sm"
     >
       <div className="flex h-full flex-col">
         <div className="min-w-0">
           <Skeleton className="h-[14px] w-3/4 rounded-[4px]" />
           <Skeleton className="mt-1.5 h-[9px] w-1/2 rounded-[3px]" />
+          <Skeleton className="mt-2.5 h-[9px] w-1/3 rounded-[3px]" />
         </div>
         <Skeleton className="mt-auto h-7 w-full rounded-[8px]" />
       </div>

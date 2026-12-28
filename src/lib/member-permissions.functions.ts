@@ -377,7 +377,7 @@ export const runGetMyPermissions = createServerOnlyFn(
         { isAccountOwner: true, memberRole: null, isServiceProvider: false },
         {},
       );
-      return { isOwner: true, permissions: all };
+      return { isOwner: true, isPartner: false, permissions: all };
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [member, rows, providers] = await Promise.all([
@@ -395,7 +395,7 @@ export const runGetMyPermissions = createServerOnlyFn(
         .eq("member_user_id", userId),
       supabaseAdmin.from("service_providers").select("id").eq("member_user_id", userId).limit(1),
     ]);
-    if (member.error || rows.error || providers.error) return { isOwner: false, permissions: { ...DEFAULTS } };
+    if (member.error || rows.error || providers.error) return { isOwner: false, isPartner: false, permissions: { ...DEFAULTS } };
     const explicit: Record<string, boolean> = {};
     for (const r of rows.data ?? []) explicit[r.permission as string] = !!r.granted;
     const perms = resolveMemberPermissionMap(
@@ -407,7 +407,9 @@ export const runGetMyPermissions = createServerOnlyFn(
       },
       explicit,
     );
-    return { isOwner: false, permissions: perms };
+    // Sócio = co-titular ativo que não é prestador: altera o que é da empresa junto com o titular.
+    const isPartner = member.data?.role === "owner" && (providers.data ?? []).length === 0;
+    return { isOwner: false, isPartner, permissions: perms };
   },
 );
 

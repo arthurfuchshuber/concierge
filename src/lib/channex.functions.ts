@@ -126,8 +126,12 @@ export const getAirbnbAiToggles = createServerFn({ method: "GET" })
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runGetAirbnbAiToggles = createServerOnlyFn(async (_data: undefined, context: ScreenContext): Promise<AirbnbAiToggle[]> => {
-    await requireAdmin(context as never);
-    const userId = (context as { userId: string }).userId;
+    // Consulta (28/12/2026): é da empresa, então a equipe vê os anúncios que atende; só titular, sócio e
+    // administrador alteram (`runSetAirbnbAiToggle`). `userId` aqui é a CONTA, não quem chama.
+    const ctx = context as { supabase: any; userId: string };
+    const { resolveTeamReadScope } = await import("@/lib/account-partner.server");
+    const scope = await resolveTeamReadScope(ctx.supabase, ctx.userId);
+    const userId = scope.ownerId;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [{ data }, { data: twins }] = await Promise.all([
       supabaseAdmin
@@ -168,7 +172,9 @@ export const runGetAirbnbAiToggles = createServerOnlyFn(async (_data: undefined,
     }
     const out: AirbnbAiToggle[] = [];
     const byProp = new Map<string, AirbnbAiToggle>();
+    const reach = scope.allowed ? new Set(scope.allowed) : null;
     for (const r of (data ?? []) as any[]) {
+      if (reach && !reach.has(r.property_id)) continue;
       const own = r.properties?.owner_contact_id ? (ownerById.get(r.properties.owner_contact_id) ?? null) : null;
       const row: AirbnbAiToggle = {
         propertyId: r.property_id,
@@ -230,15 +236,18 @@ export const setAirbnbAiToggle = createServerFn({ method: "POST" })
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runSetAirbnbAiToggle = createServerOnlyFn(async (data: ReturnType<typeof parseSetAirbnbAiToggle>, context: ScreenContext) => {
-    await requireAdmin(context as never);
-    const userId = (context as { userId: string }).userId;
+    // Da empresa: só titular, sócio ou administrador liga/desliga. `userId` segue sendo quem agiu (autoria).
+    const ctx = context as { supabase: any; userId: string };
+    const userId = ctx.userId;
+    const { resolveManagedAccountOwnerId } = await import("@/lib/account-scope.server");
+    const accountId = await resolveManagedAccountOwnerId(ctx.supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: prop } = await supabaseAdmin
       .from("properties")
       .select("owner_id")
       .eq("id", data.propertyId)
       .maybeSingle();
-    if (!prop || (prop as any).owner_id !== userId) throw new Error("Imóvel não pertence à sua conta.");
+    if (!prop || (prop as any).owner_id !== accountId) throw new Error("Imóvel não pertence à sua conta.");
     const { error } = await supabaseAdmin
       .from("property_listing_raw_data" as never)
       .update({
@@ -261,10 +270,15 @@ export const getListingSenders = createServerFn({ method: "GET" })
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runGetListingSenders = createServerOnlyFn(async (_data: undefined, context: ScreenContext) => {
-    await requireAdmin(context as never);
-    const userId = (context as { userId: string }).userId;
+    const ctx = context as { supabase: any; userId: string };
+    const { resolveTeamReadScope } = await import("@/lib/account-partner.server");
+    const scope = await resolveTeamReadScope(ctx.supabase, ctx.userId);
     const { listListingSenders } = await import("@/lib/channex-sender.server");
-    return listListingSenders(userId);
+    const senders = await listListingSenders(scope.ownerId);
+    if (!scope.allowed) return senders;
+    // Equipe com imóveis marcados: só os anúncios (e gêmeos) desses imóveis.
+    const reach = new Set((await runGetAirbnbAiToggles(undefined, context)).map((t) => t.listingId));
+    return senders.filter((s) => reach.has(s.listingId));
   });
 
 
@@ -282,9 +296,10 @@ export const setListingSender = createServerFn({ method: "POST" })
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runSetListingSender = createServerOnlyFn(async (data: ReturnType<typeof parseSetListingSender>, context: ScreenContext) => {
-    await requireAdmin(context as never);
-    const userId = (context as { userId: string }).userId;
+    const ctx = context as { supabase: any; userId: string };
+    const { resolveManagedAccountOwnerId } = await import("@/lib/account-scope.server");
+    const accountId = await resolveManagedAccountOwnerId(ctx.supabase, ctx.userId);
     const { switchListingSender } = await import("@/lib/channex-sender.server");
-    return switchListingSender(userId, data.listingIds, data.channelId);
+    return switchListingSender(accountId, data.listingIds, data.channelId, ctx.userId);
   });
 

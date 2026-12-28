@@ -3,7 +3,11 @@
  * MESMA esteira do painel (`buildArrivalRows`), para a agenda nunca dizer algo diferente da tela.
  *
  * Controle em `google_calendar_synced_events`: uma linha por evento, com o resumo do conteúdo (só regrava o que mudou),
- * mais uma linha `settings` por conta com a agenda escolhida e a situação do último envio.
+ * mais uma linha `settings` por pessoa com a agenda escolhida e a situação do último envio.
+ *
+ * A AGENDA É DE CADA PESSOA (28/12/2026, regra do titular): `account_owner_id` nesta tabela é o DONO DA AGENDA
+ * (titular ou membro da equipe), não a conta. O que cada um recebe é recalculado a cada envio por `mirrorScope`:
+ * o titular recebe a conta inteira; o membro, só os imóveis que atende, e só enquanto puder ver a operação.
  */
 import { createHash } from "node:crypto";
 import type { ArrivalRow } from "@/lib/dashboard-arrival-types";
@@ -17,6 +21,59 @@ export type MirrorEvent = { type: "checkin" | "checkout" | "cleaning"; entityId:
 type SyncedRow = { id: string; entity_type: string; entity_id: string; calendar_id: string; google_event_id: string; last_synced_hash: string | null };
 
 const db = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+
+/** O que a pessoa pode levar para a própria agenda. `guestContacts` = pode ver o telefone do hóspede. */
+export type MirrorScope = { accountId: string; propIds: string[]; guestContacts: boolean };
+export const MIRROR_DENIED_MESSAGE = "Seu acesso não inclui a operação da conta. Peça ao titular para liberar.";
+export class MirrorAccessError extends Error {
+  constructor() {
+    super(MIRROR_DENIED_MESSAGE);
+    this.name = "MirrorAccessError";
+  }
+}
+
+/** Prestador de serviço não usa a agenda do painel (fronteira da Fase 52: só os cards de limpeza). */
+export async function assertCalendarPerson(userId: string): Promise<void> {
+  const { data, error } = await (await db()).from("service_providers").select("id").eq("member_user_id", userId).limit(1);
+  if (error) throw new Error("Não foi possível validar o acesso agora. Tente novamente.");
+  if ((data ?? []).length > 0) throw new Error("A Google Agenda do painel não está disponível para prestadores de serviço.");
+}
+
+/**
+ * Alcance de quem é dono da agenda, lido do banco a cada chamada (sem cache: mudou a permissão ou os imóveis da
+ * pessoa, o próximo envio já segue). `null` = a pessoa não pode receber a operação (prestador, sem permissão de
+ * ver a operação, ou vínculo com mais de uma conta, em que não há como saber qual enviar).
+ */
+export async function mirrorScope(person: string): Promise<MirrorScope | null> {
+  const sb = await db();
+  const own = await sb.from("properties").select("id").eq("owner_id", person);
+  if (own.error) throw new Error("Não foi possível ler os imóveis agora.");
+  if ((own.data ?? []).length > 0) return { accountId: person, propIds: (own.data ?? []).map((p) => p.id), guestContacts: true };
+  const [members, provider] = await Promise.all([
+    sb.from("account_members").select("owner_id, role").eq("member_user_id", person).eq("status", "active"),
+    sb.from("service_providers").select("id").eq("member_user_id", person).limit(1),
+  ]);
+  if (members.error || provider.error) throw new Error("Não foi possível validar o acesso à conta.");
+  if ((provider.data ?? []).length > 0) return null;
+  const rows = members.data ?? [];
+  // Conta própria ainda sem imóveis: nada a enviar, mas a agenda é dela.
+  if (rows.length === 0) return { accountId: person, propIds: [], guestContacts: true };
+  if (new Set(rows.map((m) => String(m.owner_id))).size !== 1) return null;
+  const accountId = String(rows[0]!.owner_id);
+  const role = (rows[0]!.role as string | null) ?? null;
+  const grants = await sb.from("account_member_permissions").select("permission, granted").eq("owner_id", accountId).eq("member_user_id", person).in("permission", ["operation_view", "guests_view"]);
+  if (grants.error) throw new Error("Não foi possível validar o acesso à conta.");
+  const explicit = new Map((grants.data ?? []).map((g) => [String(g.permission), !!g.granted]));
+  const { resolveMemberPermission } = await import("@/lib/member-permission-resolver");
+  const can = (p: string) => resolveMemberPermission(p, { isAccountOwner: false, memberRole: role, isServiceProvider: false, explicitGrant: explicit.get(p) });
+  if (!can("operation_view")) return null;
+  const all = await sb.from("properties").select("id").eq("owner_id", accountId);
+  if (all.error) throw new Error("Não foi possível ler os imóveis agora.");
+  const { visiblePropertyIds } = await import("@/lib/permissions/property-scope.server");
+  const allowed = await visiblePropertyIds(person, accountId);
+  const reach = allowed ? new Set(allowed) : null;
+  return { accountId, propIds: (all.data ?? []).map((p) => p.id).filter((id) => !reach || reach.has(id)), guestContacts: can("guests_view") };
+}
 export const hashOf = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 export const mirrorEventId = (owner: string, type: string, entityId: string) => `cia${hashOf([owner, type, entityId]).slice(0, 40)}`;
 
@@ -86,11 +143,10 @@ export function buildMirrorEvents(input: {
   return [...new Map(out.map((e) => [`${e.type}:${e.entityId}`, e])).values()];
 }
 
-async function currentEvents(owner: string): Promise<MirrorEvent[]> {
+async function currentEvents(scope: MirrorScope): Promise<MirrorEvent[]> {
   const sb = await db();
-  const { data: props, error } = await sb.from("properties").select("id").eq("owner_id", owner);
-  if (error) throw new Error("Não foi possível ler os imóveis agora.");
-  const propIds = (props ?? []).map((p) => p.id);
+  const owner = scope.accountId;
+  const propIds = scope.propIds;
   if (!propIds.length) return [];
   const { buildArrivalRows } = await import("@/lib/arrival-board.server");
   const { buildManualCleaningRows } = await import("@/lib/manual-cleaning.server");
@@ -117,26 +173,32 @@ async function currentEvents(owner: string): Promise<MirrorEvent[]> {
     if (name && key) providers.set(key, name);
   }
   const { siteUrl } = await import("@/lib/site-url");
-  return buildMirrorEvents({ checkins: ci.rows, checkouts: co.rows, manual, providers, site: siteUrl() });
+  // Sem permissão de ver hóspedes, o telefone não vai para a agenda da pessoa.
+  const safe = (rows: ArrivalRow[]) => (scope.guestContacts ? rows : rows.map((r) => ({ ...r, guestPhone: null })));
+  return buildMirrorEvents({ checkins: safe(ci.rows), checkouts: safe(co.rows), manual, providers, site: siteUrl() });
 }
 
-/** Eventos que saíram da lista e não valem mais: reserva cancelada/apagada ou levada para fora da janela. Os que já passaram ficam. */
-async function obsolete(rows: SyncedRow[]): Promise<SyncedRow[]> {
+/**
+ * Eventos que saíram da lista e não valem mais: reserva cancelada/apagada, levada para fora da janela, ou de um
+ * imóvel que a pessoa deixou de atender. Os que já passaram (de imóvel ainda no alcance) ficam.
+ */
+async function obsolete(rows: SyncedRow[], reach: Set<string>): Promise<SyncedRow[]> {
   if (!rows.length) return [];
   const sb = await db();
   const ids = [...new Set(rows.map((r) => r.entity_id))];
   const [res, logs, manual] = await Promise.all([
-    sb.from("property_reservations").select("id, status, checkin_date, checkout_date").in("id", ids),
-    sb.from("guide_access_logs").select("id, checkin_date, checkout_date").in("id", ids),
-    sb.from("guest_arrival_status").select("id, manual_date").eq("manual", true).in("id", ids),
+    sb.from("property_reservations").select("id, property_id, status, checkin_date, checkout_date").in("id", ids),
+    sb.from("guide_access_logs").select("id, property_id, checkin_date, checkout_date").in("id", ids),
+    sb.from("guest_arrival_status").select("id, property_id, manual_date").eq("manual", true).in("id", ids),
   ]);
   // Leitura com falha não é prova de cancelamento: nada é apagado.
   if (res.error || logs.error || manual.error) return [];
   const limit = addDays(today(), DAYS - 1);
   const known = new Map<string, { gone: boolean; in: string | null; out: string | null }>();
-  for (const r of res.data ?? []) known.set(r.id, { gone: /cancel/i.test(r.status ?? ""), in: r.checkin_date, out: r.checkout_date });
-  for (const r of logs.data ?? []) if (!known.has(r.id)) known.set(r.id, { gone: false, in: r.checkin_date, out: r.checkout_date });
-  for (const r of manual.data ?? []) known.set(r.id, { gone: false, in: r.manual_date, out: r.manual_date });
+  const out = (propertyId: string | null) => !propertyId || !reach.has(propertyId);
+  for (const r of res.data ?? []) known.set(r.id, { gone: /cancel/i.test(r.status ?? "") || out(r.property_id), in: r.checkin_date, out: r.checkout_date });
+  for (const r of logs.data ?? []) if (!known.has(r.id)) known.set(r.id, { gone: out(r.property_id), in: r.checkin_date, out: r.checkout_date });
+  for (const r of manual.data ?? []) known.set(r.id, { gone: out(r.property_id), in: r.manual_date, out: r.manual_date });
   return rows.filter((r) => {
     const k = known.get(r.entity_id);
     if (!k || k.gone) return true;
@@ -166,7 +228,9 @@ const removeRow = async (owner: string, id: string) => {
 async function pushAll(owner: string, calendarId: string): Promise<{ sent: number; unchanged: number; removed: number }> {
   const { upsertGoogleCalendarEvent, deleteGoogleCalendarEvent } = await import("@/lib/google-calendar.server");
   const sb = await db();
-  const [events, rows] = await Promise.all([currentEvents(owner), syncedRows(owner)]);
+  const scope = await mirrorScope(owner);
+  if (!scope) throw new MirrorAccessError();
+  const [events, rows] = await Promise.all([currentEvents(scope), syncedRows(owner)]);
   const byKey = new Map(rows.map((r) => [`${r.entity_type}:${r.entity_id}`, r]));
   const wanted = new Set(events.map((e) => `${e.type}:${e.entityId}`));
   let sent = 0;
@@ -188,7 +252,7 @@ async function pushAll(owner: string, calendarId: string): Promise<{ sent: numbe
     if (error) throw new Error("Não foi possível registrar o evento enviado.");
     sent++;
   }
-  const gone = await obsolete(rows.filter((r) => !wanted.has(`${r.entity_type}:${r.entity_id}`)));
+  const gone = await obsolete(rows.filter((r) => !wanted.has(`${r.entity_type}:${r.entity_id}`)), new Set(scope.propIds));
   for (const r of gone) {
     await deleteGoogleCalendarEvent(owner, r.calendar_id, r.google_event_id);
     await removeRow(owner, r.id);
@@ -251,6 +315,13 @@ export async function refreshAllMirrors(): Promise<number> {
       await saveSettings(s.account_owner_id, s.calendar_id, "ok");
       done++;
     } catch (e) {
+      if (e instanceof MirrorAccessError) {
+        // A pessoa perdeu o acesso à operação: o envio desliga e os eventos saem da agenda dela.
+        await stopMirror(s.account_owner_id).catch(() => {
+          /* silent — the next scheduled run tries to remove the events again */
+        });
+        continue;
+      }
       const auth = e instanceof ProviderError && e.kind === "auth";
       console.error("[gcal] agenda não atualizada", { motivo: auth ? "reconectar" : "falha" });
       await saveSettings(s.account_owner_id, s.calendar_id, auth ? "reconnect" : "error").catch(() => {
