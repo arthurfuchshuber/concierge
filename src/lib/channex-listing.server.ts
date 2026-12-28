@@ -581,6 +581,13 @@ export async function applyListingToProperty(args: {
   pub?: PublicListing | null;
   /** Dados cadastrais da API oficial do anfitrião (endereço, coordenadas, cômodos, fotos, tarefas de saída). */
   host?: HostListing | null;
+  /**
+   * Reflexo de um envio NOSSO ao Airbnb (aceito ou recusado): o anúncio é a referência e entra no imóvel. As leituras
+   * periódicas não passam isto: nelas vale a informação mais recente (`listing-latest-wins.ts`).
+   */
+  sovereign?: boolean;
+  /** Campos em que a pessoa escolheu "usar o do Airbnb" numa diferença em aberto. */
+  accept?: readonly string[];
 }): Promise<{ title: string }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { listingTitle } = await import("@/lib/channex-entity-sync.server");
@@ -609,7 +616,7 @@ export async function applyListingToProperty(args: {
       .eq("id", args.propertyId)
       .maybeSingle();
     const c = cur as { airbnb_cancellation_policy?: string | null; airbnb_house_rules?: string | null } | null;
-    // Anúncio soberano (19/11/2026): divergência substitui, mesmo texto já preenchido.
+    // Valor do anúncio; quem decide se entra é a regra da informação mais recente, adiante.
     if (st.cancellation_policy_label && c?.airbnb_cancellation_policy !== st.cancellation_policy_label) patch["airbnb_cancellation_policy"] = st.cancellation_policy_label;
     const hr = houseRulesText(st.house_rules);
     if (hr && c?.airbnb_house_rules !== hr) patch["airbnb_house_rules"] = hr;
@@ -642,9 +649,9 @@ export async function applyListingToProperty(args: {
     patch["airbnb_listing_last_synced_at"] = new Date().toISOString();
   }
   {
-    // Campos nativos (19/11/2026): o anúncio é SOBERANO — localização, instruções, capacidade,
-    // cômodos e galeria completa substituem o do sistema em qualquer divergência (uma foto
-    // diferente troca a galeria inteira). Sem fotos da API, a capa pública só preenche o vazio.
+    // Campos nativos: aqui se monta o que o ANÚNCIO informa (localização, instruções, capacidade, cômodos, galeria
+    // completa: uma foto diferente troca a galeria inteira). O que de fato entra no imóvel é decidido adiante pela
+    // regra da informação mais recente (28/12/2026). Sem fotos da API, a capa pública só preenche o vazio.
     const { data: curRow } = await supabaseAdmin
       .from("properties")
       .select("lat, lng, address, city, state, country, checkin_instructions, checkout_instructions, address_note, maps_url, apartment_floor, apartment_number, in_condominium, parking_spots, hero_image_url, gallery_images, airbnb_guest_count, airbnb_bedroom_count, airbnb_bed_count, airbnb_bathroom_count, airbnb_rooms_beds, wifi_ssid, wifi_password, checkin_time, checkin_time_max, checkout_time")
@@ -688,39 +695,58 @@ export async function applyListingToProperty(args: {
     const clean = withoutInvalidCredentials(patch);
     for (const k of Object.keys(patch)) if (!(k in clean)) delete patch[k];
   }
-  if (Object.keys(patch).length) {
-    const { error } = await supabaseAdmin.from("properties").update(patch as never).eq("id", args.propertyId);
+  // VALE A INFORMAÇÃO MAIS RECENTE (titular, 28/12/2026): o que foi editado no Dossiê depois da última leitura do
+  // anúncio não é sobrescrito; só entra o que mudou no anúncio depois. Regra em `listing-latest-wins.ts`.
+  const manual = houseManualText(args.host)?.slice(0, 20_000);
+  let manualCurrent: { value: string | null } | null = null;
+  if (manual) {
+    const { data: cur } = await supabaseAdmin
+      .from("property_playbook_entries")
+      .select("value")
+      .eq("property_id", args.propertyId)
+      .eq("field_key", HOUSE_MANUAL_ENTRY.fieldKey)
+      .maybeSingle();
+    manualCurrent = (cur as { value: string | null } | null) ?? null;
+  }
+  const { openDossierMerge } = await import("@/lib/listing-latest-wins.server");
+  const { withoutInvalidCredentials: validView } = await import("@/lib/credential-write-guard");
+  const merge = await openDossierMerge({
+    propertyId: args.propertyId,
+    listingId: args.listingId,
+    patch,
+    hostView: args.host ? validView(hostPropertyPatch(args.host, {})) : {},
+    manual: manual ? { listing: manual, dossier: manualCurrent?.value ?? null } : null,
+    source: args.host ? "full" : "channel",
+    ...(args.sovereign ? { sovereign: true } : {}),
+    ...(args.accept?.length ? { accept: args.accept } : {}),
+  });
+  if (Object.keys(merge.patch).length) {
+    const { error } = await supabaseAdmin.from("properties").update(merge.patch as never).eq("id", args.propertyId);
     if (error) throw new Error(error.message);
   }
-  {
-    // Manual da casa do anúncio no campo "Manual da casa" do Dossiê (anúncio soberano no texto; a
-    // etiqueta escolhida pelo usuário é preservada). Sem manual no anúncio, nada é apagado.
-    const manual = houseManualText(args.host)?.slice(0, 20_000);
-    if (manual) {
-      const { data: cur } = await supabaseAdmin
+  // Manual da casa do anúncio no campo "Manual da casa" do Dossiê (a etiqueta escolhida pelo usuário é preservada).
+  // Sem manual no anúncio, nada é apagado.
+  if (manual && merge.writeManual) {
+    if (!manualCurrent) {
+      await supabaseAdmin.from("property_playbook_entries").insert({
+        property_id: args.propertyId,
+        field_key: HOUSE_MANUAL_ENTRY.fieldKey,
+        custom_label: HOUSE_MANUAL_ENTRY.label,
+        custom_audience: HOUSE_MANUAL_ENTRY.audience,
+        section_num: HOUSE_MANUAL_ENTRY.section,
+        value: manual,
+      } as never);
+    } else {
+      await supabaseAdmin
         .from("property_playbook_entries")
-        .select("value")
+        .update({ value: manual } as never)
         .eq("property_id", args.propertyId)
-        .eq("field_key", HOUSE_MANUAL_ENTRY.fieldKey)
-        .maybeSingle();
-      if (!cur) {
-        await supabaseAdmin.from("property_playbook_entries").insert({
-          property_id: args.propertyId,
-          field_key: HOUSE_MANUAL_ENTRY.fieldKey,
-          custom_label: HOUSE_MANUAL_ENTRY.label,
-          custom_audience: HOUSE_MANUAL_ENTRY.audience,
-          section_num: HOUSE_MANUAL_ENTRY.section,
-          value: manual,
-        } as never);
-      } else if ((cur as { value: string | null }).value !== manual) {
-        await supabaseAdmin
-          .from("property_playbook_entries")
-          .update({ value: manual } as never)
-          .eq("property_id", args.propertyId)
-          .eq("field_key", HOUSE_MANUAL_ENTRY.fieldKey);
-      }
+        .eq("field_key", HOUSE_MANUAL_ENTRY.fieldKey);
     }
   }
+  await merge.commit();
+  // O que a conexão aceita (horários, política, reserva instantânea) e ficou com o Dossiê segue para o Airbnb.
+  if (!args.sovereign) await merge.pushWritable();
   if (cleanTitle) {
     const tw = supabaseAdmin.from("channex_twin_links" as never) as any;
     await tw.update({ primary_title: cleanTitle }).eq("primary_listing_id", args.listingId);
@@ -903,8 +929,35 @@ export async function scrapePublicListingForProperty(propertyId: string, opts: {
       .update({ normalized: { ...(row.normalized ?? {}), facts, public_listing: pub }, updated_at: new Date().toISOString() } as never)
       .eq("property_id", propertyId);
   }
-  await applyListingToProperty({ propertyId, listingId: lid, meta: meta as Record<string, unknown>, settings, pub, host: row.normalized?.host_listing ?? null });
+  await applyListingToProperty({ propertyId, listingId: lid, meta: meta as Record<string, unknown>, settings: effectiveListingSettings(settings), pub, host: row.normalized?.host_listing ?? null });
   return { ok: Boolean(pub), changed };
+}
+
+/**
+ * Reaplica no imóvel a ÚLTIMA leitura guardada do anúncio, sem ir à rede, aceitando o valor do Airbnb nos campos
+ * informados ("usar o do Airbnb" numa diferença em aberto, 28/12/2026). Os demais campos seguem a regra da informação
+ * mais recente.
+ */
+export async function reapplyStoredListing(propertyId: string, accept: readonly string[]): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("property_listing_raw_data" as never)
+    .select("airbnb_listing_id, listing_meta, raw_settings, normalized")
+    .eq("property_id", propertyId)
+    .maybeSingle();
+  if (error) throw new Error("Não foi possível consultar o anúncio.");
+  const row = data as { airbnb_listing_id?: string; listing_meta?: Record<string, unknown>; raw_settings?: Record<string, any>; normalized?: Record<string, any> } | null;
+  if (!row?.airbnb_listing_id) return false;
+  await applyListingToProperty({
+    propertyId,
+    listingId: String(row.airbnb_listing_id),
+    meta: row.listing_meta ?? {},
+    settings: effectiveListingSettings(row.raw_settings ?? {}),
+    pub: (row.normalized?.["public_listing"] as PublicListing | null) ?? null,
+    host: (row.normalized?.["host_listing"] as HostListing | null) ?? null,
+    accept,
+  });
+  return true;
 }
 
 /**

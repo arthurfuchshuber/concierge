@@ -109,7 +109,7 @@ async function pushCheckoutTasks(t: Target, args: { propertyId: string; userId: 
   if (error) return { ok: false, sent: ["update_checkout_tasks"], errors: ["As tarefas foram enviadas ao Airbnb, mas não conseguimos atualizar o Dossiê. Sincronize o anúncio."] };
   try {
     const { applyListingToProperty } = await import("@/lib/channex-listing.server");
-    await applyListingToProperty({ propertyId: args.propertyId, listingId: t.airbnb_listing_id, meta: t.listing_meta ?? {}, settings, pub: null, ...(host ? { host } : {}) });
+    await applyListingToProperty({ propertyId: args.propertyId, listingId: t.airbnb_listing_id, meta: t.listing_meta ?? {}, settings, pub: null, ...(host ? { host } : {}), sovereign: true });
   } catch (e) {
     console.error("[writeback] reflexo das tarefas no imóvel", e);
   }
@@ -284,7 +284,7 @@ async function saveSettings(propertyId: string, t: Target, settings: Record<stri
   if (error) return "O envio ocorreu, mas o reflexo local falhou; sincronize o anúncio antes de tentar novamente.";
   try {
     const { applyListingToProperty } = await import("@/lib/channex-listing.server");
-    await applyListingToProperty({ propertyId, listingId: t.airbnb_listing_id ?? "", meta: t.listing_meta ?? {}, settings: effectiveListingSettings(settings), pub: null });
+    await applyListingToProperty({ propertyId, listingId: t.airbnb_listing_id ?? "", meta: t.listing_meta ?? {}, settings: effectiveListingSettings(settings), pub: null, sovereign: true });
   } catch (e) {
     console.error("[writeback] reflexo no imóvel", e);
     return "O envio ocorreu, mas os campos do imóvel não foram atualizados.";
@@ -376,6 +376,7 @@ export async function restoreFromAirbnb(propertyId: string): Promise<void> {
     // Com a leitura ao vivo por cima: sem ela, voltaria ao valor da cópia, que pode ser mais antigo que o do Airbnb.
     settings: effectiveListingSettings(data.raw_settings ?? {}),
     pub: null,
+    sovereign: true,
   });
 }
 
