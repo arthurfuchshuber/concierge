@@ -81,7 +81,7 @@ import { isTeamTopicHold, SUBJECT_CLOSED_NOTE, teamOwnedCases, teamOwnedIncident
 import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
-import { groupedSheetFor } from "@/lib/guest-ai/grouped-sheet";
+import { groupedSheetEnabled } from "@/lib/guest-ai/grouped-sheet";
 import { retryAtEndEnabled } from "@/lib/guest-ai/system-prompt";
 import { shownClockKeeper } from "./shown-clock";
 import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
@@ -1288,7 +1288,7 @@ export async function generateGuestAiTurn(
     // M7.5.20 (parte 2): lida UMA vez por turno; só a nova tentativa depois de uma acusação de noite ocupada a usa.
     const stayClaims = stayClaimsEnabled(env);
     const retryAtEnd = retryAtEndEnabled(env);
-    const groupedSheet = groupedSheetFor(turn.conversationId, env);
+    const groupedSheet = groupedSheetEnabled(env);
     // M7.5.36 2A: consultas externas do turno (todas as tentativas), gravadas no fim, fora do caminho da resposta
     const toolUses: Array<{ o: ToolCallOutcome; delivered: boolean; at: Date }> = [];
     const buildGenerator = (effort?: "low") => {
@@ -1866,7 +1866,7 @@ export async function generateGuestAiTurn(
       ...(closedNote ? [closedNote] : []),
       ...cutNotes,
       ...(outcome.audit.checks.contextFit ? [contextFitCode(outcome.audit.checks.contextFit)] : []),
-      // os dois grupos se comparam pelo rastro, com ou sem resposta
+      // o formato da ficha em todo turno, com ou sem resposta
       `ficha:${groupedSheet ? "agrupada" : "itens"}`,
     ];
     // F4 (só medição): por último, para nunca cortar as marcas que já existiam (o banco guarda 500 caracteres).

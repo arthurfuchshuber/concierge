@@ -12,8 +12,7 @@ import {
 import { fetchPropertyDossier } from "@/lib/guest-ai/data/property-dossier.server";
 import {
   GROUPED_SHEET_GUIDE,
-  groupedSheetFor,
-  groupedSheetMode,
+  groupedSheetEnabled,
   groupedSheets,
 } from "@/lib/guest-ai/grouped-sheet";
 import { SECRET_SCRUBBER } from "@/lib/guest-ai/secret-scrub";
@@ -214,17 +213,9 @@ describe("texto do anúncio não vira estrutura", () => {
   });
 });
 
-describe("quais conversas", () => {
-  const ids = Array.from({ length: 2_000 }, (_, i) => `conversa-${i}`);
-  it("metade, e sempre a mesma metade", () => {
-    const on = ids.filter((id) => groupedSheetFor(id, {}));
-    expect(on.length).toBeGreaterThan(900);
-    expect(on.length).toBeLessThan(1_100);
-    expect(ids.filter((id) => groupedSheetFor(id, {}))).toEqual(on);
-  });
-  it("a chave decide por todas; valor desconhecido não desliga nem liga", () => {
-    expect(ids.some((id) => groupedSheetFor(id, { GUEST_AI_GROUPED_SHEET: " OFF " }))).toBe(false);
-    expect(ids.every((id) => groupedSheetFor(id, { GUEST_AI_GROUPED_SHEET: "on" }))).toBe(true);
-    expect(groupedSheetMode({ GUEST_AI_GROUPED_SHEET: "talvez" })).toBe("metade");
-  });
+it("ligada por padrão; só `off` desliga", () => {
+  expect(
+    [undefined, "", "on", "talvez"].map((v) => groupedSheetEnabled({ GUEST_AI_GROUPED_SHEET: v })),
+  ).toEqual([true, true, true, true]);
+  expect(groupedSheetEnabled({ GUEST_AI_GROUPED_SHEET: " OFF " })).toBe(false);
 });

@@ -542,7 +542,7 @@ export interface ChainInput {
    * fim da mensagem. Desligada ou ausente ⇒ nas instruções de sistema, como antes.
    */
   retryAtEnd?: boolean;
-  /** Ficha agrupada nesta conversa (`GUEST_AI_GROUPED_SHEET`), decidida UMA VEZ POR TURNO. */
+  /** Ficha agrupada (`GUEST_AI_GROUPED_SHEET`, ligada por padrão), decidida UMA VEZ POR TURNO. */
   groupedSheet?: boolean;
   /**
    * M7.5.48: depois da releitura, bloqueio só de condução vira aviso no rastro (`checks.conductWarnings`) e a resposta

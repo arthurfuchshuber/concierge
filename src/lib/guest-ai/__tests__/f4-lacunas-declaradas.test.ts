@@ -123,7 +123,7 @@ describe("F4 · o que a IA declara não saber", () => {
     expect(gaps.requests).toEqual(clean.requests);
     expect(gaps.traces).toHaveLength(1);
     // o formato da ficha e a medida da entrada vão em todo turno, igual nos dois: a lacuna é a única diferença
-    expect(clean.trace?.blocked_detail).toMatch(/^ficha:(agrupada|itens), tamanho:[a-z]+=\d+(;[a-z]+=\d+)*$/);
+    expect(clean.trace?.blocked_detail).toMatch(/^ficha:agrupada, tamanho:[a-z]+=\d+(;[a-z]+=\d+)*$/);
     expect(gaps.trace?.blocked_detail).toBe(
       clean.trace!.blocked_detail!.replace(", tamanho:", ", lacunas:1;assuntos=itens_da_casa;capacidades=local_places, tamanho:"),
     );

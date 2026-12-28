@@ -42,20 +42,7 @@ export function groupedSheets(items: readonly Item[], encode: Encode): string {
   return [GROUPED_SHEET_GUIDE, ...items.map((it) => sheet(it, encode))].join("\n");
 }
 
-/** Metade das conversas, sempre a mesma metade (FNV-1a). A chave `off` volta todas; `on` põe todas no formato novo. */
-export function groupedSheetFor(
-  conversationId: string,
-  env: Record<string, string | undefined>,
-): boolean {
-  const mode = groupedSheetMode(env);
-  if (mode !== "metade") return mode === "on";
-  let h = 0x811c9dc5;
-  for (const c of `ficha:${conversationId}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
-  // os bits altos: o último bit do FNV só reflete a paridade do texto
-  return h >>> 31 === 1;
-}
-
-export function groupedSheetMode(env: Record<string, string | undefined>): "on" | "off" | "metade" {
-  const v = (env["GUEST_AI_GROUPED_SHEET"] ?? "").trim().toLowerCase();
-  return v === "on" || v === "off" ? v : "metade";
+/** Só `off` desliga: volta o JSON item a item, sem publicar código. */
+export function groupedSheetEnabled(env: Record<string, string | undefined>): boolean {
+  return (env["GUEST_AI_GROUPED_SHEET"] ?? "").trim().toLowerCase() !== "off";
 }
