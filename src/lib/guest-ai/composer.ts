@@ -41,6 +41,7 @@ import { catalogFact } from "@/lib/guest-ai/credential-catalog";
 import { guideSectionsFact } from "@/lib/guest-ai/guide-sections";
 import { reservationLinksFactValue } from "@/lib/guest-ai/reservation-relation";
 import { reservationAlterationFactValue } from "@/lib/guest-ai/reservation-alteration";
+import { groupedSheets } from "@/lib/guest-ai/grouped-sheet";
 import { measureDossiers, type DossierSize } from "@/lib/guest-ai/context-fit";
 import { timeAnchorFact } from "@/lib/guest-ai/time-anchor";
 import { calendarFactValue } from "@/lib/guest-ai/calendar-occupancy";
@@ -113,6 +114,8 @@ export interface ComposeInput {
   nameClaims?: boolean;
   /** A correção vai no fim da mensagem, e o resto fica idêntico ao da primeira tentativa. Ausente ⇒ nas instruções. */
   retryAtEnd?: boolean;
+  /** Ficha do imóvel agrupada (`grouped-sheet.ts`): mesma informação, outra escrita. Ausente ⇒ JSON item a item. */
+  groupedSheet?: boolean;
   /**
    * B2.5: lote fechado de mensagens consecutivas do hóspede (um turno lógico). As mensagens do lote
    * são marcadas no histórico (`lote_atual`), cada uma com a sua identidade e fronteira; o guard é
@@ -1088,7 +1091,7 @@ export function composeTurnPrompt(input: ComposeInput, options: ComposeOptions =
         return dossierItem(d, ref, guarded, dossierIds);
       });
       dossierSize = measureDossiers(items);
-      dossierJson = encodeDataBlock(items);
+      dossierJson = input.groupedSheet ? groupedSheets(items, encodeDataBlock) : encodeDataBlock(items);
       // O Explorar do anfitrião NÃO entra no prompt (07/11/2026): é navegação do hóspede, não base nem teto
       // da IA. Lugares e distâncias reais vêm das ferramentas de consulta (Google Places / rotas).
     }

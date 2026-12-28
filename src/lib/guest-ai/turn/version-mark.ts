@@ -8,6 +8,7 @@ import { PROMPT_VERSION, PROMPT_VERSION_V7 } from "@/lib/guest-ai/composer";
 import { GUEST_AI_FALLBACK_MODELS } from "@/lib/ai-core/catalog";
 import { appBuild, shortHash } from "@/lib/ai-core/version";
 import { buildSystemPrompt, retryAtEndEnabled } from "@/lib/guest-ai/system-prompt";
+import { groupedSheetEnabled } from "@/lib/guest-ai/grouped-sheet";
 import { GUEST_TOOLS } from "@/lib/guest-ai/tools/registry";
 import { GUEST_SURFACES, type StayPhase } from "@/lib/guest-ai/types";
 import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
@@ -23,6 +24,7 @@ export const BEHAVIOR_KEYS = [
   "GUEST_AI_UNIT_REFS_V7",
   "GUEST_AI_STAY_CLAIMS",
   "GUEST_AI_RETRY_AT_END",
+  "GUEST_AI_GROUPED_SHEET",
   "GUEST_AI_CREDENTIAL_DECISION",
   "GUEST_AI_CREDENTIAL_RESUME",
   "GUEST_AI_ARRIVAL_INSTRUCTIONS",
@@ -99,6 +101,7 @@ export async function guestAiVersion(env: Env = process.env): Promise<GuestAiVer
   // ligadas por padrão: vale o estado em vigor, senão a troca do padrão não mudaria a versão
   keys["GUEST_AI_STAY_CLAIMS"] = stayClaimsEnabled(env) ? "on" : "off";
   keys["GUEST_AI_RETRY_AT_END"] = retryAtEndEnabled(env) ? "on" : "off";
+  keys["GUEST_AI_GROUPED_SHEET"] = groupedSheetEnabled(env) ? "on" : "off";
   const code = await shortHash(JSON.stringify([fixed.prompt, fixed.contract, model, fallbackModel, keys]));
   return { code, build: appBuild(), ...fixed, model, fallbackModel, keys };
 }
