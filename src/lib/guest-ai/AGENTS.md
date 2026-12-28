@@ -1168,6 +1168,16 @@ Teste: `__tests__/m7589-nao-transferir-antes-da-hora.test.ts`.
 - LIMITE de tempo: passar ao GPT exige 45 s livres dos 80 s. Resposta, releitura e passagem cabem; com uma busca no meio, quase nunca, e a ferramenta deixa de ser oferecida. Os prazos não mudaram: medir antes.
 - LIMITE: não verificado com modelo real. Conferir `tool_rounds`, `passagem:` em `blocked_detail` e `guest_ai.incident_reading` com `not_yet` + `transferred`.
 
+## Cobrança de ocorrência em aberto (M7.5.101, 28/12/2026, titular — `system.2026-12-28.1`)
+Teste: `__tests__/m7524-assunto-com-equipe.test.ts` (E2).
+- Regra: quando o hóspede cobra uma ocorrência em aberto, a IA não escreve a ele e cobra a equipe (`handoff`, reply vazio, `related`). Quem conclui que é cobrança é a IA. O primeiro aviso, no turno em que ela transfere o problema, não mudou.
+- A frase curta (`ack`) vale só em decisão pendente. Em ocorrência ou problema com a equipe, ou já avisado (`relayedBefore`), repetir o retorno é `team_topic_reply`: relê, e insistindo só a equipe é avisada.
+- Substitui em parte a M7.5.94: `teamStatus` só libera texto com `answers`, a declaração da IA de que o trecho responde à pessoa ou confirma solução já feita. "Vai verificar" e "está verificando" são silêncio.
+- Fato novo não é cobrança: resolvido segue a baixa, com resposta; urgência que sobe avisa mesmo dentro dos 30 min (`planHandoffAlert`).
+- A equipe é cobrada pelo que já existia: push de cada mensagem com conversa em `needs_human` ou assumida, e push do encaminhamento quando ela está com a IA; o mesmo problema em 30 min não repete o push (`handoff-alert.ts`).
+- O silêncio grava `human_action`/`no_suggestion`: a volta da pausa, a devolução e o turno morto não o tratam como falta de resposta (`decidedNotToWrite`).
+- LIMITE: texto sobre a cobrança sem `team_relay` declarado, em ocorrência que ainda não é da equipe, depende da leitura do modelo.
+
 ## Respostas cruzadas (M7.5.99, 27/12/2026)
 Testes: `__tests__/m7599-respostas-cruzadas.test.ts`; mutantes em `tools/m7599-mutantes.mjs`.
 - Caso real: o hóspede perguntou 0,9 s antes de a resposta à mensagem ANTERIOR ser gravada. A barreira tomou essa fala por resposta da pergunta nova e segurou a que estava pronta. Princípio: uma fala só responde às mensagens que existiam quando ela foi escrita.
