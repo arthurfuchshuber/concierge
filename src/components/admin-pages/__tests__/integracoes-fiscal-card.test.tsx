@@ -81,18 +81,20 @@ describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
     }
     expect(h.fiscalStatus).not.toHaveBeenCalled();
   });
-  it("membro abre a API do ConciergeIA (é de cada pessoa) e consulta ClickSign e Google Agenda", async () => {
+  it("membro abre a API do ConciergeIA (é de cada pessoa) e consulta só a Google Agenda", async () => {
     h.isOwner = false;
     page();
     const api = (await screen.findByText("API do ConciergeIA")).closest("div.relative") as HTMLElement;
     const abrir = within(api).getByRole("button", { name: /Conectar/ });
     expect(abrir.closest("[aria-disabled]")).toBeNull();
     expect(abrir.closest(".pointer-events-none")).toBeNull();
-    for (const nome of ["ClickSign", "Google Agenda"]) {
-      const card = (await screen.findByText(nome)).closest("div.relative") as HTMLElement;
-      expect(within(card).getByRole("button", { name: /Consultar/ })).toBeTruthy();
-      expect(within(card).queryByRole("button", { name: /Gerenciar|Conectar/ })).toBeNull();
-    }
+    const agenda = (await screen.findByText("Google Agenda")).closest("div.relative") as HTMLElement;
+    expect(within(agenda).getByRole("button", { name: /Consultar/ })).toBeTruthy();
+    expect(within(agenda).queryByRole("button", { name: /Gerenciar|Conectar/ })).toBeNull();
+    // ClickSign conectada: a janela mostra segredo, salvar e desconectar; a equipe só lê a situação.
+    const cs = (await screen.findByText("ClickSign")).closest("div.relative") as HTMLElement;
+    expect(within(cs).getByTestId("integration-status").textContent).toBe("Conectada");
+    expect(within(cs).queryByRole("button")).toBeNull();
   });
   it("titular: toda integração traz a situação escrita e o botão de sempre", async () => {
     page();

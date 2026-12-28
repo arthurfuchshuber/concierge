@@ -159,8 +159,12 @@ const STATUS_LABEL: Record<StatusKey, string> = { ativa: "Conectada", inativa: "
 /** De cada pessoa, não da conta: qualquer membro abre e cuida das próprias chaves (o painel aplica o teto dela). */
 const PERSONAL = new Set<string>(["api_leitura"]);
 
-/** Integrações da conta cuja janela a equipe pode abrir só para consulta (a leitura já aceita membro com vínculo ativo). */
-const TEAM_CAN_CONSULT = new Set<string>(["clicksign", "gcal"]);
+/**
+ * Integrações da conta cuja janela a equipe pode abrir só para consulta. Entra aqui apenas a janela que, em
+ * `readOnly`, não mostra campo de segredo, salvar nem desconectar, e cuja leitura aceita membro com vínculo ativo.
+ * ClickSign fica fora: conectada, a janela ainda mostra o segredo do webhook, salvar e desconectar.
+ */
+const TEAM_CAN_CONSULT = new Set<string>(["gcal"]);
 
 /**
  * Status das integrações (ClickSign, Google Agenda, Bancos e Asaas PJ), com cache quente.
