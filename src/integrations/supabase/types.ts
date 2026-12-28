@@ -17,6 +17,7 @@ export type Database = {
       account_api_keys: {
         Row: {
           created_at: string
+          created_by: string | null
           expires_at: string | null
           id: string
           key_hash: string
@@ -33,6 +34,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          created_by?: string | null
           expires_at?: string | null
           id?: string
           key_hash: string
@@ -48,6 +50,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          created_by?: string | null
           expires_at?: string | null
           id?: string
           key_hash?: string
@@ -9553,6 +9556,7 @@ export type Database = {
         Returns: boolean
       }
       can_edit_task_finance: { Args: { _tenant: string }; Returns: boolean }
+      can_hold_api_key: { Args: { _owner_id: string }; Returns: boolean }
       can_join_presence_topic: { Args: { _topic: string }; Returns: boolean }
       can_manage_stay_authorizations: {
         Args: { _property_id: string; _user_id: string }
