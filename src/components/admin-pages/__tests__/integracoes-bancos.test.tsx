@@ -42,7 +42,7 @@ vi.mock("@/hooks/useImpersonation", () => ({
   useImpersonation: () => ({ impersonation: state.impersonating ? { userId: "other", name: "Outra", email: null } : null }),
 }));
 vi.mock("@/hooks/useMyPermissions", () => ({ useMyPermissions: () => ({ isOwner: true, can: () => true, loading: false }) }));
-vi.mock("@/lib/integrations-status.functions", () => ({ getAccountIntegrationsStatus: () => Promise.resolve({ airbnb_ai: false, clicksign: false, gcal: false, bancos: false, asaas: false, btg: false, fiscal: false }) }));
+vi.mock("@/lib/integrations-status.functions", () => ({ getAccountIntegrationsStatus: () => Promise.resolve({ airbnb_ai: false, clicksign: false, bancos: false, asaas: false, btg: false, fiscal: false }) }));
 vi.mock("@/hooks/useIsAdmin", () => ({ useIsAdmin: () => ({ isAdmin: false }) }));
 vi.mock("@/components/admin-pages/ClicksignPanel", () => ({ ClicksignPanel: () => null }));
 vi.mock("@/components/admin-pages/GoogleCalendarPanel", () => ({ GoogleCalendarPanel: () => null }));

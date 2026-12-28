@@ -86,12 +86,12 @@ const INTEGRATIONS: IntegrationConfig[] = [
   {
     key: "gcal",
     nome: "Google Agenda",
-    descricao: "Espelhe chegadas, saídas, limpezas, gravações e transcrições da equipe.",
+    descricao: "Sua agenda pessoal: chegadas, saídas, limpezas, gravações e transcrições.",
     subtitulo: "Agendas do Gmail",
     categoria: "Operação",
     icon: CalendarDays,
     detalhe:
-      "Conecte a conta Google desta operação (OAuth). Importamos todas as agendas, eventos e os arquivos de gravação e transcrição gerados pelo Google Meet vinculados a cada evento.",
+      "Conecte a sua conta Google (OAuth). Cada pessoa conecta a própria agenda: importamos suas agendas, eventos e os arquivos de gravação e transcrição gerados pelo Google Meet vinculados a cada evento.",
   },
   {
     key: "bancos",
@@ -156,15 +156,26 @@ const STATUS_ORDER: Record<StatusKey, number> = { ativa: 0, inativa: 1, em_breve
 /** Situação escrita no card (28/12/2026): a equipe lê "Conectada" ou "Inativa", sem depender só da faixa lateral. */
 const STATUS_LABEL: Record<StatusKey, string> = { ativa: "Conectada", inativa: "Inativa", em_breve: "Em breve" };
 
-/** De cada pessoa, não da conta: qualquer membro abre e cuida das próprias chaves (o painel aplica o teto dela). */
-const PERSONAL = new Set<string>(["api_leitura"]);
+/**
+ * INDIVIDUAL × EMPRESA (28/12/2026, regra do titular): o que é de cada pessoa, ela mesma conecta e cuida; o que é
+ * da empresa, só titular, sócio ou administrador alteram, e o resto da equipe vê a situação.
+ * De cada pessoa: as chaves da API do ConciergeIA (o painel aplica o teto dela) e a Google Agenda (conta Google própria).
+ */
+const PERSONAL = new Set<string>(["api_leitura", "gcal"]);
 
 /**
- * Integrações da conta cuja janela a equipe pode abrir só para consulta. Entra aqui apenas a janela que, em
- * `readOnly`, não mostra campo de segredo, salvar nem desconectar, e cuja leitura aceita membro com vínculo ativo.
- * ClickSign fica fora: conectada, a janela ainda mostra o segredo do webhook, salvar e desconectar.
+ * Da empresa em que o sócio (co-titular) já altera de verdade: a rotina do servidor resolve a CONTA e aceita o sócio
+ * (`resolveManagedAccountOwnerId`). ClickSign, Asaas e Notas Fiscais ainda gravam na conta de quem age, então ali
+ * só o titular altera até essas rotinas passarem a resolver a conta.
  */
-const TEAM_CAN_CONSULT = new Set<string>(["gcal"]);
+const PARTNER_CAN_MANAGE = new Set<string>(["bancos", "airbnb_ai"]);
+
+/**
+ * Integrações da empresa cuja janela a equipe pode abrir só para consulta. Entra aqui apenas a janela que, em
+ * `readOnly`, não mostra campo de segredo, salvar nem desconectar, e cuja leitura aceita membro com vínculo ativo.
+ * Bancos, Asaas e Notas Fiscais ficam fora: a janela traz saldos e dados da empresa.
+ */
+const TEAM_CAN_CONSULT = new Set<string>(["clicksign", "airbnb_ai"]);
 
 /**
  * Status das integrações (ClickSign, Google Agenda, Bancos e Asaas PJ), com cache quente.
@@ -235,12 +246,15 @@ export function IntegracoesPage() {
   const { cs, gcal, banks, channex, fiscal, summary } = useIntegrationStatusQueries();
   // As integrações são da conta: o resumo vale para todos; a consulta própria de cada uma só soma.
   const acct = summary.data;
-  // Todos veem os cards e as informações; só titular/administrador conecta, edita ou desconecta.
-  const { isOwner, myUserId } = useMyPermissions();
+  // Todos veem os cards; o que é da empresa, só titular, sócio ou administrador conecta, edita ou desconecta.
+  const { isOwner, isPartner, myUserId } = useMyPermissions();
   const { isAdmin } = useIsAdmin();
   const canManage = isOwner || isAdmin;
+  /** Quem mexe em cada integração: a pessoa nas suas; titular/administrador em tudo; o sócio onde o servidor já aceita. */
+  const manages = (key: string) => canManage || PERSONAL.has(key) || (isPartner && PARTNER_CAN_MANAGE.has(key));
   const csActive = !!cs.data?.hasToken || !!acct?.clicksign;
-  const gcalActive = !!gcal.data?.connected || !!acct?.gcal;
+  // Agenda pessoal: vale só a conexão de quem está logado, nunca a do titular.
+  const gcalActive = !!gcal.data?.connected;
   const bankItems = onlyBanks(banks.data?.items ?? []);
   const bancosActive = bankItems.length > 0 || !!acct?.bancos;
   const asaasRow = asaasItem(banks.data?.items ?? []);
@@ -318,10 +332,8 @@ export function IntegracoesPage() {
     setPanel("btg");
   }, [setPanel]);
   // A janela só abre para quem pode abrir aquela integração (inclui o estado restaurado ao recarregar).
-  const panelCfg =
-    INTEGRATIONS.find(
-      (i) => i.key === panel && !COMING_SOON.has(i.key) && (canManage || PERSONAL.has(i.key) || TEAM_CAN_CONSULT.has(i.key)),
-    ) ?? null;
+  const consults = (key: string) => TEAM_CAN_CONSULT.has(key) && items.some((i) => i.cfg.key === key && i.statusKey === "ativa");
+  const panelCfg = INTEGRATIONS.find((i) => i.key === panel && !COMING_SOON.has(i.key) && (manages(i.key) || consults(i.key))) ?? null;
 
   return (
     <>
@@ -344,9 +356,8 @@ export function IntegracoesPage() {
           const isBancos = cfg.key === "bancos";
           const canToggle = isBancos && act && bankRows.length > 0;
           const open = canToggle && bancosOpen;
-          // Quem mexe: titular/administrador em tudo; a API do ConciergeIA, cada pessoa na sua.
-          const manageable = canManage || PERSONAL.has(cfg.key);
-          const consultable = !manageable && act && TEAM_CAN_CONSULT.has(cfg.key);
+          const manageable = manages(cfg.key);
+          const consultable = !manageable && consults(cfg.key);
           return (
             <div
               key={cfg.key}
@@ -418,7 +429,7 @@ export function IntegracoesPage() {
                     </ActionButton>
                   ) : (
                     <div data-testid="owner-only-note" className="flex h-7 min-w-0 flex-1 items-center text-[10.5px] leading-[14px] text-muted-foreground">
-                      <span className="truncate">Só o titular altera</span>
+                      <span className="truncate">{PARTNER_CAN_MANAGE.has(cfg.key) ? "Titular ou sócio altera" : "Só o titular altera"}</span>
                     </div>
                   )}
                 </div>
@@ -442,13 +453,14 @@ export function IntegracoesPage() {
           }
         >
           {panelCfg?.key === "gcal" ? (
-            <GoogleCalendarPanel accountOwnerId={accountOwnerId} readOnly={!!accountOwnerId || !canManage} inWindow />
+            // Pessoal: quem abre cuida da própria agenda. Vincular eventos a cadastros segue com o titular.
+            <GoogleCalendarPanel accountOwnerId={accountOwnerId} linkable={isOwner} inWindow />
           ) : panelCfg?.key === "clicksign" ? (
             <ClicksignPanel accountOwnerId={accountOwnerId} readOnly={!!accountOwnerId || !canManage} inWindow />
           ) : panelCfg?.key === "bancos" ? (
-            <BancosPanel inWindow readOnly={!canManage} ownerId={accountOwnerId} />
+            <BancosPanel inWindow readOnly={!manages("bancos")} ownerId={accountOwnerId} />
           ) : panelCfg?.key === "airbnb_ai" ? (
-            <AirbnbAiPanel readOnly={!canManage} />
+            <AirbnbAiPanel readOnly={!manages("airbnb_ai")} />
           ) : panelCfg?.key === "fiscal" ? (
             <FiscalPanel view={fiscalView} setView={setFiscalView} readOnly={!fiscalTitular} />
           ) : panelCfg?.key === "api_leitura" ? (

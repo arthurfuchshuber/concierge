@@ -5,15 +5,15 @@ import type { ScreenContext } from "@/lib/screen-routine";
 import { asaasItem, isBtgItem, onlyBanks } from "@/lib/bank-account-label";
 
 /**
- * O que está ligado na CONTA (28/12/2026, regra do titular: as integrações são da conta, só a API do ConciergeIA
- * é de cada pessoa; quem não pode mexer precisa ao menos VER o que está ativo e o que não está).
+ * O que está ligado na CONTA (28/12/2026, regra do titular: as integrações são da conta; só a API do ConciergeIA
+ * e a Google Agenda são de cada pessoa e por isso não entram aqui; quem não pode mexer precisa ao menos VER o que
+ * está ativo e o que não está).
  * Só sim/não por integração: nenhuma chave, saldo, conta, CNPJ ou e-mail sai daqui. Quem conecta, edita ou
  * desconecta continua sendo decidido por cada rotina de escrita. Prestador de serviço fica fora (Fase 52).
  */
 export type AccountIntegrationsStatus = {
   airbnb_ai: boolean;
   clicksign: boolean;
-  gcal: boolean;
   bancos: boolean;
   asaas: boolean;
   btg: boolean;
@@ -40,9 +40,8 @@ export const runGetAccountIntegrationsStatus = createServerOnlyFn(
       if ((provider.data ?? []).length > 0) throw new Error("Acesso negado à conta solicitada.");
     }
     // Toda consulta filtra pela conta no código: aqui o cliente é o de serviço, a RLS não protege.
-    const [creds, gcal, bankItems, airbnb, listings, fiscalCompanies, fiscalConns] = await Promise.all([
+    const [creds, bankItems, airbnb, listings, fiscalCompanies, fiscalConns] = await Promise.all([
       db.from("host_integration_credentials").select("provider, status, api_token_encrypted").eq("owner_id", ownerId).in("provider", ["clicksign", "btg"]),
-      db.from("app_user_connections").select("user_id").eq("user_id", ownerId).eq("connector_id", "google_calendar").limit(1),
       db.from("malvo_items").select("malvo_item_id").eq("account_owner_id", ownerId).is("deleted_at", null),
       db.from("airbnb_accounts").select("id").eq("owner_id", ownerId).eq("status", "active").is("disconnected_at", null).limit(1),
       db.from("property_listing_raw_data").select("property_id, properties!inner(owner_id)").eq("properties.owner_id", ownerId).limit(1),
@@ -50,7 +49,7 @@ export const runGetAccountIntegrationsStatus = createServerOnlyFn(
       db.from("fiscal_provider_connections").select("id, status").or(`owner_id.eq.${ownerId},owner_id.is.null`),
     ]);
     // Leitura que falhou nunca vira "inativa": a tela mostra que não conseguiu ler.
-    for (const r of [creds, gcal, bankItems, airbnb, fiscalCompanies, fiscalConns]) {
+    for (const r of [creds, bankItems, airbnb, fiscalCompanies, fiscalConns]) {
       if (r.error) throw new Error("Não foi possível ler as integrações da conta. Tente novamente.");
     }
     const items = (bankItems.data ?? []).map((i) => ({ malvo_item_id: String(i.malvo_item_id) }));
@@ -61,7 +60,6 @@ export const runGetAccountIntegrationsStatus = createServerOnlyFn(
       // O vínculo com o anúncio é complementar: se essa leitura falhar, vale a conta do Airbnb conectada.
       airbnb_ai: (airbnb.data ?? []).length > 0 || (!listings.error && (listings.data ?? []).length > 0),
       clicksign: credRows.some((c) => c.provider === "clicksign" && !!c.api_token_encrypted),
-      gcal: (gcal.data ?? []).length > 0,
       bancos: onlyBanks(items).length > 0,
       asaas: !!asaasItem(items),
       btg: (!!btgCred && btgCred.status !== "expired") || items.some((i) => isBtgItem(i.malvo_item_id)),

@@ -41,11 +41,16 @@ describe("situação das integrações da conta", () => {
       fiscal_companies: rows([{ connection_id: "c1", status: "active" }]),
       fiscal_provider_connections: rows([{ id: "c1", status: "active" }]),
     };
-    expect(await call("membro")).toEqual({ airbnb_ai: true, clicksign: true, gcal: false, bancos: true, asaas: true, btg: false, fiscal: true });
+    expect(await call("membro")).toEqual({ airbnb_ai: true, clicksign: true, bancos: true, asaas: true, btg: false, fiscal: true });
+  });
+
+  it("a Google Agenda não entra na situação da conta: é de cada pessoa", async () => {
+    h.tables = { app_user_connections: rows([{ user_id: "owner" }]) };
+    expect(await call("membro")).not.toHaveProperty("gcal");
   });
 
   it("conta sem nada conectado: tudo inativo", async () => {
-    expect(await call("membro")).toEqual({ airbnb_ai: false, clicksign: false, gcal: false, bancos: false, asaas: false, btg: false, fiscal: false });
+    expect(await call("membro")).toEqual({ airbnb_ai: false, clicksign: false, bancos: false, asaas: false, btg: false, fiscal: false });
   });
 
   it("empresa fiscal pendente não conta como ativa", async () => {

@@ -6,9 +6,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const h = vi.hoisted(() => ({
   impersonation: null as null | { userId: string },
   isOwner: true,
+  isPartner: false,
+  gcalConnected: true,
   me: "me-1",
   fiscalStatus: vi.fn(async () => ({ companies: [] })),
-  summary: { airbnb_ai: false, clicksign: false, gcal: false, bancos: false, asaas: false, btg: false, fiscal: false },
+  summary: { airbnb_ai: false, clicksign: false, bancos: false, asaas: false, btg: false, fiscal: false },
 }));
 vi.mock("@/lib/integrations-status.functions", () => ({ getAccountIntegrationsStatus: async () => h.summary }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -19,12 +21,12 @@ vi.mock("@/lib/asaas.functions", () => ({ getMyAsaasConfig: async () => ({ conne
 vi.mock("@/lib/fiscal/fiscal.functions", () => ({ fiscalStatus: h.fiscalStatus, fiscalCompanyPrefill: vi.fn(async () => ({ ok: false, code: "no_cnpj" })) }));
 vi.mock("@/lib/channex.functions", () => ({ getChannexStatus: async () => ({ imported: 1 }) }));
 vi.mock("@/lib/clicksign.functions", () => ({ getMyClicksignConfig: async () => ({ hasToken: true }) }));
-vi.mock("@/lib/google-calendar.functions", () => ({ getMyGoogleCalendarStatus: async () => ({ connected: true }) }));
+vi.mock("@/lib/google-calendar.functions", () => ({ getMyGoogleCalendarStatus: async () => ({ connected: h.gcalConnected }) }));
 vi.mock("@/lib/malvo.functions", () => ({ listBankConnections: async () => ({ items: [], accounts: [], transactions: 0 }), getBankConnectToken: vi.fn(), syncBankConnection: vi.fn(), disconnectBank: vi.fn() }));
 vi.mock("@/lib/api-keys.functions", () => ({ listApiKeys: () => Promise.resolve({ keys: [], properties: [] }) }));
 vi.mock("@/components/admin-pages/ApiKeysPanel", () => ({ ApiKeysPanel: () => null, API_KEYS_QUERY_KEY: ["api-keys"] }));
 vi.mock("@/hooks/useImpersonation", () => ({ useImpersonation: () => ({ impersonation: h.impersonation }) }));
-vi.mock("@/hooks/useMyPermissions", () => ({ useMyPermissions: () => ({ isOwner: h.isOwner, can: () => true, loading: false, myUserId: h.me }) }));
+vi.mock("@/hooks/useMyPermissions", () => ({ useMyPermissions: () => ({ isOwner: h.isOwner, isPartner: h.isPartner, can: () => true, loading: false, myUserId: h.me }) }));
 vi.mock("@/hooks/useIsAdmin", () => ({ useIsAdmin: () => ({ isAdmin: false }) }));
 vi.mock("@/components/admin-pages/ClicksignPanel", () => ({ ClicksignPanel: () => null }));
 vi.mock("@/components/admin-pages/GoogleCalendarPanel", () => ({ GoogleCalendarPanel: () => null }));
@@ -37,8 +39,8 @@ const INFO = "Apenas o titular da empresa pode ativar e gerenciar o módulo fisc
 
 describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
   beforeEach(() => {
-    cleanup(); vi.clearAllMocks(); h.impersonation = null; h.isOwner = true;
-    h.summary = { airbnb_ai: false, clicksign: false, gcal: false, bancos: false, asaas: false, btg: false, fiscal: false };
+    cleanup(); vi.clearAllMocks(); h.impersonation = null; h.isOwner = true; h.isPartner = false; h.gcalConnected = true;
+    h.summary = { airbnb_ai: false, clicksign: false, bancos: false, asaas: false, btg: false, fiscal: false };
   });
 
   it("titular sem conta selecionada: card visível e status consultado", async () => {
@@ -81,20 +83,47 @@ describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
     }
     expect(h.fiscalStatus).not.toHaveBeenCalled();
   });
-  it("membro abre a API do ConciergeIA (é de cada pessoa) e consulta só a Google Agenda", async () => {
+  it("membro cuida do que é dele (API do ConciergeIA e Google Agenda) e só consulta o que é da empresa", async () => {
     h.isOwner = false;
+    h.summary = { ...h.summary, airbnb_ai: true, bancos: true };
     page();
     const api = (await screen.findByText("API do ConciergeIA")).closest("div.relative") as HTMLElement;
     const abrir = within(api).getByRole("button", { name: /Conectar/ });
     expect(abrir.closest("[aria-disabled]")).toBeNull();
     expect(abrir.closest(".pointer-events-none")).toBeNull();
+    // Agenda pessoal: a pessoa gerencia a própria conexão, sem depender do titular.
     const agenda = (await screen.findByText("Google Agenda")).closest("div.relative") as HTMLElement;
-    expect(within(agenda).getByRole("button", { name: /Consultar/ })).toBeTruthy();
-    expect(within(agenda).queryByRole("button", { name: /Gerenciar|Conectar/ })).toBeNull();
-    // ClickSign conectada: a janela mostra segredo, salvar e desconectar; a equipe só lê a situação.
+    expect(within(agenda).getByRole("button", { name: /Gerenciar/ })).toBeTruthy();
+    // Da empresa: ClickSign e IA no Airbnb abrem só para consulta; Bancos mostra só a situação.
+    for (const nome of ["ClickSign", "IA no Airbnb"]) {
+      const card = (await screen.findByText(nome)).closest("div.relative") as HTMLElement;
+      expect(within(card).getByTestId("integration-status").textContent).toBe("Conectada");
+      expect(within(card).getByRole("button", { name: /Consultar/ })).toBeTruthy();
+      expect(within(card).queryByRole("button", { name: /Gerenciar|Conectar/ })).toBeNull();
+    }
+    const bancos = (await screen.findByText("Bancos")).closest("div.relative") as HTMLElement;
+    expect(within(bancos).queryByRole("button")).toBeNull();
+    expect(within(bancos).getByTestId("owner-only-note").textContent).toBe("Titular ou sócio altera");
+  });
+  it("sócio altera Bancos e IA no Airbnb; ClickSign segue só com o titular", async () => {
+    h.isOwner = false;
+    h.isPartner = true;
+    h.summary = { ...h.summary, airbnb_ai: true, bancos: true };
+    page();
+    for (const nome of ["Bancos", "IA no Airbnb"]) {
+      const card = (await screen.findByText(nome)).closest("div.relative") as HTMLElement;
+      expect(within(card).getByRole("button", { name: /Gerenciar/ })).toBeTruthy();
+    }
     const cs = (await screen.findByText("ClickSign")).closest("div.relative") as HTMLElement;
-    expect(within(cs).getByTestId("integration-status").textContent).toBe("Conectada");
-    expect(within(cs).queryByRole("button")).toBeNull();
+    expect(within(cs).queryByRole("button", { name: /Gerenciar/ })).toBeNull();
+  });
+  it("Google Agenda mostra só a conexão de quem está logado, nunca a do titular", async () => {
+    h.isOwner = false;
+    h.gcalConnected = false;
+    page();
+    const agenda = (await screen.findByText("Google Agenda")).closest("div.relative") as HTMLElement;
+    expect(within(agenda).getByTestId("integration-status").textContent).toBe("Inativa");
+    expect(within(agenda).getByRole("button", { name: /Conectar/ })).toBeTruthy();
   });
   it("titular: toda integração traz a situação escrita e o botão de sempre", async () => {
     page();
