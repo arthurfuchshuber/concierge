@@ -59,12 +59,13 @@ describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
     fireEvent.click(within(card).getByRole("button", { name: /Conectar/ }));
     expect(await screen.findByText(INFO)).toBeTruthy();
   });
-  it("não titular (membro): card visível e informativo", async () => {
+  it("não titular (membro): card visível com a situação escrita, sem botão morto", async () => {
     h.isOwner = false;
     page();
     const card = (await screen.findByText("Notas Fiscais (NFS-e)")).closest("div.relative") as HTMLElement;
-    fireEvent.click(within(card).getByRole("button", { name: /Conectar/ }));
-    expect(await screen.findByText(INFO)).toBeTruthy();
+    expect(within(card).getByTestId("integration-status").textContent).toBe("Inativa");
+    expect(within(card).getByText("Só o titular altera")).toBeTruthy();
+    expect(within(card).queryByRole("button")).toBeNull();
     expect(h.fiscalStatus).not.toHaveBeenCalled();
   });
   it("membro vê o que está ativo na conta (Bancos, Asaas, Notas Fiscais), sem consultar os dados do titular", async () => {
@@ -73,9 +74,33 @@ describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
     page();
     for (const nome of ["Bancos", "Asaas PJ", "Notas Fiscais (NFS-e)"]) {
       const card = (await screen.findByText(nome)).closest("div.relative") as HTMLElement;
-      await waitFor(() => expect(within(card).getByRole("button", { name: /Gerenciar/ })).toBeTruthy());
+      await waitFor(() => expect(within(card).getByTestId("integration-status").textContent).toBe("Conectada"));
       expect(within(card).queryByTestId("inactive-strip")).toBeNull();
+      // Dados financeiros e da empresa: a equipe vê a situação, não abre a janela.
+      expect(within(card).queryByRole("button")).toBeNull();
     }
     expect(h.fiscalStatus).not.toHaveBeenCalled();
+  });
+  it("membro abre a API do ConciergeIA (é de cada pessoa) e consulta ClickSign e Google Agenda", async () => {
+    h.isOwner = false;
+    page();
+    const api = (await screen.findByText("API do ConciergeIA")).closest("div.relative") as HTMLElement;
+    const abrir = within(api).getByRole("button", { name: /Conectar/ });
+    expect(abrir.closest("[aria-disabled]")).toBeNull();
+    expect(abrir.closest(".pointer-events-none")).toBeNull();
+    for (const nome of ["ClickSign", "Google Agenda"]) {
+      const card = (await screen.findByText(nome)).closest("div.relative") as HTMLElement;
+      expect(within(card).getByRole("button", { name: /Consultar/ })).toBeTruthy();
+      expect(within(card).queryByRole("button", { name: /Gerenciar|Conectar/ })).toBeNull();
+    }
+  });
+  it("titular: toda integração traz a situação escrita e o botão de sempre", async () => {
+    page();
+    const cs = (await screen.findByText("ClickSign")).closest("div.relative") as HTMLElement;
+    expect(within(cs).getByTestId("integration-status").textContent).toBe("Conectada");
+    expect(within(cs).getByRole("button", { name: /Gerenciar/ })).toBeTruthy();
+    const fiscal = (await screen.findByText("Notas Fiscais (NFS-e)")).closest("div.relative") as HTMLElement;
+    expect(within(fiscal).getByTestId("integration-status").textContent).toBe("Inativa");
+    expect(within(fiscal).getByRole("button", { name: /Conectar/ })).toBeTruthy();
   });
 });

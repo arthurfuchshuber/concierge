@@ -15,6 +15,7 @@ import {
   Landmark,
   Wallet,
   Bot,
+  Eye,
   ReceiptText,
   KeyRound,
 } from "lucide-react";
@@ -151,6 +152,15 @@ const QUERY_STALE_MS = 5 * 60 * 1000;
 const QUERY_GC_MS = 30 * 60 * 1000;
 
 const STATUS_ORDER: Record<StatusKey, number> = { ativa: 0, inativa: 1, em_breve: 2 };
+
+/** Situação escrita no card (28/12/2026): a equipe lê "Conectada" ou "Inativa", sem depender só da faixa lateral. */
+const STATUS_LABEL: Record<StatusKey, string> = { ativa: "Conectada", inativa: "Inativa", em_breve: "Em breve" };
+
+/** De cada pessoa, não da conta: qualquer membro abre e cuida das próprias chaves (o painel aplica o teto dela). */
+const PERSONAL = new Set<string>(["api_leitura"]);
+
+/** Integrações da conta cuja janela a equipe pode abrir só para consulta (a leitura já aceita membro com vínculo ativo). */
+const TEAM_CAN_CONSULT = new Set<string>(["clicksign", "gcal"]);
 
 /**
  * Status das integrações (ClickSign, Google Agenda, Bancos e Asaas PJ), com cache quente.
@@ -303,7 +313,11 @@ export function IntegracoesPage() {
     else toast.error("Não foi possível conectar o BTG Pactual. Tente novamente.");
     setPanel("btg");
   }, [setPanel]);
-  const panelCfg = INTEGRATIONS.find((i) => i.key === panel && !COMING_SOON.has(i.key)) ?? null;
+  // A janela só abre para quem pode abrir aquela integração (inclui o estado restaurado ao recarregar).
+  const panelCfg =
+    INTEGRATIONS.find(
+      (i) => i.key === panel && !COMING_SOON.has(i.key) && (canManage || PERSONAL.has(i.key) || TEAM_CAN_CONSULT.has(i.key)),
+    ) ?? null;
 
   return (
     <>
@@ -326,18 +340,21 @@ export function IntegracoesPage() {
           const isBancos = cfg.key === "bancos";
           const canToggle = isBancos && act && bankRows.length > 0;
           const open = canToggle && bancosOpen;
+          // Quem mexe: titular/administrador em tudo; a API do ConciergeIA, cada pessoa na sua.
+          const manageable = canManage || PERSONAL.has(cfg.key);
+          const consultable = !manageable && act && TEAM_CAN_CONSULT.has(cfg.key);
           return (
             <div
               key={cfg.key}
               className={cn(
-                "relative min-h-[108px] min-w-0 rounded-[12px] border border-border/70 bg-card py-3.5 pl-[17px] pr-3.5 shadow-sm",
+                "relative min-h-[128px] min-w-0 rounded-[12px] border border-border/70 bg-card py-3.5 pl-[17px] pr-3.5 shadow-sm",
               )}
             >
               {act && <span aria-hidden className="edge-bar-b bg-success" />}
               {statusKey === "inativa" && (
                 <span aria-hidden data-testid="inactive-strip" className="edge-bar-b bg-muted-foreground/30" />
               )}
-              <div className="flex min-h-[79px] flex-col">
+              <div className="flex min-h-[99px] flex-col">
                 <div className="min-w-0">
                   <div className="flex items-center justify-between gap-1.5">
                     <div className="ds-card-title text-foreground">{cfg.nome}</div>
@@ -354,6 +371,16 @@ export function IntegracoesPage() {
                     )}
                   </div>
                   <div className="mt-[3px] min-h-[15px] truncate text-[11px] leading-[15px] text-muted-foreground">{cfg.subtitulo}</div>
+                  <div
+                    data-testid="integration-status"
+                    className={cn(
+                      "mt-1.5 flex min-w-0 items-center gap-1.5 text-[10.5px] font-semibold leading-[14px]",
+                      act ? "text-success" : "text-muted-foreground",
+                    )}
+                  >
+                    <span aria-hidden className={cn("size-1.5 flex-none rounded-full", act ? "bg-success" : "bg-muted-foreground/50")} />
+                    <span className="truncate">{STATUS_LABEL[statusKey]}</span>
+                  </div>
                 </div>
                 {open && (
                   <div className="mt-2.5 min-w-0 border-t border-border/60 pt-2">
@@ -365,22 +392,30 @@ export function IntegracoesPage() {
                     ))}
                   </div>
                 )}
-                {/* Visão do membro (mockup de 18/11/2026): o card aparece, mas o botão fica apagado — só o titular altera. */}
-                <div className={cn("mt-auto flex items-center gap-1.5 pt-2.5", !canManage && "pointer-events-none opacity-45")} aria-disabled={!canManage || undefined}>
-                  {act ? (
-                    <>
-                      <ActionButton full icon={<Settings2 className="size-3" strokeWidth={2.2} />} onClick={() => setPanel(cfg.key)}>
-                        Gerenciar
-                      </ActionButton>
-                    </>
-                  ) : statusKey === "em_breve" ? (
+                {/* Visão do membro (28/12/2026): a situação fica escrita no card; quem não pode alterar não vê botão morto. */}
+                <div className="mt-auto flex items-center gap-1.5 pt-2.5">
+                  {statusKey === "em_breve" ? (
                     <ActionButton full disabled>
                       Em breve
                     </ActionButton>
-                  ) : (
-                    <ActionButton kind="primary" full className="bg-primary text-primary-foreground hover:bg-primary/90" icon={<Plug className="size-3" strokeWidth={2.2} />} onClick={() => setPanel(cfg.key)}>
-                      Conectar
+                  ) : manageable ? (
+                    act ? (
+                      <ActionButton full icon={<Settings2 className="size-3" strokeWidth={2.2} />} onClick={() => setPanel(cfg.key)}>
+                        Gerenciar
+                      </ActionButton>
+                    ) : (
+                      <ActionButton kind="primary" full className="bg-primary text-primary-foreground hover:bg-primary/90" icon={<Plug className="size-3" strokeWidth={2.2} />} onClick={() => setPanel(cfg.key)}>
+                        Conectar
+                      </ActionButton>
+                    )
+                  ) : consultable ? (
+                    <ActionButton full icon={<Eye className="size-3" strokeWidth={2.2} />} onClick={() => setPanel(cfg.key)}>
+                      Consultar
                     </ActionButton>
+                  ) : (
+                    <div data-testid="owner-only-note" className="flex h-7 min-w-0 flex-1 items-center text-[10.5px] leading-[14px] text-muted-foreground">
+                      <span className="truncate">Só o titular altera</span>
+                    </div>
                   )}
                 </div>
               </div>
@@ -432,12 +467,13 @@ function IntegrationSkeletonMobile() {
     <div
       data-testid="integration-skeleton"
       aria-hidden
-      className="relative h-[108px] min-w-0 overflow-hidden rounded-[12px] border border-border/70 bg-card py-3.5 pl-[17px] pr-3.5 shadow-sm"
+      className="relative h-[128px] min-w-0 overflow-hidden rounded-[12px] border border-border/70 bg-card py-3.5 pl-[17px] pr-3.5 shadow-sm"
     >
       <div className="flex h-full flex-col">
         <div className="min-w-0">
           <Skeleton className="h-[14px] w-3/4 rounded-[4px]" />
           <Skeleton className="mt-1.5 h-[9px] w-1/2 rounded-[3px]" />
+          <Skeleton className="mt-2.5 h-[9px] w-1/3 rounded-[3px]" />
         </div>
         <Skeleton className="mt-auto h-7 w-full rounded-[8px]" />
       </div>
