@@ -8,7 +8,9 @@ const h = vi.hoisted(() => ({
   isOwner: true,
   me: "me-1",
   fiscalStatus: vi.fn(async () => ({ companies: [] })),
+  summary: { airbnb_ai: false, clicksign: false, gcal: false, bancos: false, asaas: false, btg: false, fiscal: false },
 }));
+vi.mock("@/lib/integrations-status.functions", () => ({ getAccountIntegrationsStatus: async () => h.summary }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/stakeholders.functions", () => ({ listStakeholders: vi.fn(async () => ({ rows: [] })) }));
 vi.mock("@/lib/btg.functions", () => ({ getMyBtgConfig: async () => ({ available: { sandbox: true, production: true }, connected: false, needsReconnect: false, environment: "production", cnpj: null, accounts: [], webhookActive: false, lastSyncAt: null }), startBtgConnection: vi.fn(), activateBtgWebhook: vi.fn(), syncBtgBankData: vi.fn(), disconnectBtg: vi.fn(), listBtgMovements: vi.fn(), listBtgReservations: vi.fn(), createBtgCharge: vi.fn(), extendBtgChargeDueDate: vi.fn(), cancelBtgCharge: vi.fn(), refundBtgPix: vi.fn(), createBtgTransfer: vi.fn(), lookupBtgBill: vi.fn(), checkBtgMovement: vi.fn() }));
@@ -34,7 +36,10 @@ const page = () => render(<QueryClientProvider client={new QueryClient()}><Integ
 const INFO = "Apenas o titular da empresa pode ativar e gerenciar o módulo fiscal.";
 
 describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
-  beforeEach(() => { cleanup(); vi.clearAllMocks(); h.impersonation = null; h.isOwner = true; });
+  beforeEach(() => {
+    cleanup(); vi.clearAllMocks(); h.impersonation = null; h.isOwner = true;
+    h.summary = { airbnb_ai: false, clicksign: false, gcal: false, bancos: false, asaas: false, btg: false, fiscal: false };
+  });
 
   it("titular sem conta selecionada: card visível e status consultado", async () => {
     page();
@@ -60,6 +65,17 @@ describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
     const card = (await screen.findByText("Notas Fiscais (NFS-e)")).closest("div.relative") as HTMLElement;
     fireEvent.click(within(card).getByRole("button", { name: /Conectar/ }));
     expect(await screen.findByText(INFO)).toBeTruthy();
+    expect(h.fiscalStatus).not.toHaveBeenCalled();
+  });
+  it("membro vê o que está ativo na conta (Bancos, Asaas, Notas Fiscais), sem consultar os dados do titular", async () => {
+    h.isOwner = false;
+    h.summary = { ...h.summary, bancos: true, asaas: true, fiscal: true };
+    page();
+    for (const nome of ["Bancos", "Asaas PJ", "Notas Fiscais (NFS-e)"]) {
+      const card = (await screen.findByText(nome)).closest("div.relative") as HTMLElement;
+      await waitFor(() => expect(within(card).getByRole("button", { name: /Gerenciar/ })).toBeTruthy());
+      expect(within(card).queryByTestId("inactive-strip")).toBeNull();
+    }
     expect(h.fiscalStatus).not.toHaveBeenCalled();
   });
 });

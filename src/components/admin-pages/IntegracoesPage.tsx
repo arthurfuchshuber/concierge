@@ -33,6 +33,7 @@ import { asaasItem, isBtgItem, onlyBanks } from "@/lib/bank-account-label";
 import { getMyGoogleCalendarStatus } from "@/lib/google-calendar.functions";
 import { getMyClicksignConfig } from "@/lib/clicksign.functions";
 import { getChannexStatus } from "@/lib/channex.functions";
+import { getAccountIntegrationsStatus } from "@/lib/integrations-status.functions";
 import { SearchActionRow } from "@/components/dashboard/SearchActionRow";
 import { ActionButton } from "@/components/admin-pages/admin-mobile-ui";
 import { cn } from "@/lib/utils";
@@ -199,7 +200,17 @@ export function useIntegrationStatusQueries() {
     staleTime: QUERY_STALE_MS,
     gcTime: QUERY_GC_MS,
   });
-  return { cs, gcal, banks, channex, fiscal };
+  // O que está ligado na CONTA, só sim/não (28/12/2026): é o que mostra ativa/inativa para quem não pode
+  // abrir os dados de cada integração. As consultas acima seguem valendo para quem gerencia.
+  const summaryFn = useServerFn(getAccountIntegrationsStatus);
+  const summary = useQuery({
+    queryKey: ["integrations-status", accountOwnerId],
+    queryFn: () => summaryFn({ data: { ownerId: accountOwnerId } }),
+    retry: false,
+    staleTime: QUERY_STALE_MS,
+    gcTime: QUERY_GC_MS,
+  });
+  return { cs, gcal, banks, channex, fiscal, summary };
 }
 
 export function IntegracoesPage() {
@@ -207,21 +218,24 @@ export function IntegracoesPage() {
   const accountOwnerId = impersonation?.userId ?? null;
   const [q, setQ] = useState("");
 
-  const { cs, gcal, banks, channex, fiscal } = useIntegrationStatusQueries();
+  const { cs, gcal, banks, channex, fiscal, summary } = useIntegrationStatusQueries();
+  // As integrações são da conta: o resumo vale para todos; a consulta própria de cada uma só soma.
+  const acct = summary.data;
   // Todos veem os cards e as informações; só titular/administrador conecta, edita ou desconecta.
   const { isOwner, myUserId } = useMyPermissions();
   const { isAdmin } = useIsAdmin();
   const canManage = isOwner || isAdmin;
-  const csActive = !!cs.data?.hasToken;
-  const gcalActive = !!gcal.data?.connected;
+  const csActive = !!cs.data?.hasToken || !!acct?.clicksign;
+  const gcalActive = !!gcal.data?.connected || !!acct?.gcal;
   const bankItems = onlyBanks(banks.data?.items ?? []);
-  const bancosActive = bankItems.length > 0;
+  const bancosActive = bankItems.length > 0 || !!acct?.bancos;
   const asaasRow = asaasItem(banks.data?.items ?? []);
-  const asaasActive = !!asaasRow;
+  const asaasActive = !!asaasRow || !!acct?.asaas;
   // A conexão do BTG é da própria conta; em outra conta, o que se vê é o banco já espelhado no painel.
   const btg = useBtgConfig(!COMING_SOON.has("btg") && canManage && !accountOwnerId);
-  const btgActive = (!!btg.data?.connected && !btg.data.needsReconnect) || (banks.data?.items ?? []).some((i) => isBtgItem(i.malvo_item_id));
-  const fiscalActive = !!fiscal.data?.companies.some((c) => c.status !== "Pendente");
+  const btgActive = (!!btg.data?.connected && !btg.data.needsReconnect) || (banks.data?.items ?? []).some((i) => isBtgItem(i.malvo_item_id)) || !!acct?.btg;
+  const fiscalActive = !!fiscal.data?.companies.some((c) => c.status !== "Pendente") || !!acct?.fiscal;
+  const airbnbActive = (channex.data?.imported ?? 0) > 0 || !!acct?.airbnb_ai;
   const [fiscalView, setFiscalView] = useRestorableState<FiscalView>("IntegracoesPage:IntegracoesPage:fiscalView", "main", { perInstance: true });
   // Titular da própria conta (inclui o admin que está na sua conta). Os demais VEEM o card, em modo informativo.
   const fiscalTitular = isOwner && (!accountOwnerId || accountOwnerId === myUserId);
@@ -243,7 +257,7 @@ export function IntegracoesPage() {
   // Primeira carga: até cada consulta responder não sabemos se a integração está ativa.
   // Nunca declarar "inativa"/"Conectar" nesse intervalo (evita o flash e o layout shift).
   const mobileLoading =
-    (cs.isLoading && !cs.data) || (gcal.isLoading && !gcal.data) || (banks.isLoading && !banks.data);
+    (cs.isLoading && !cs.data) || (gcal.isLoading && !gcal.data) || (banks.isLoading && !banks.data) || (summary.isLoading && !summary.data);
 
   const items = useMemo(
     () =>
@@ -253,7 +267,7 @@ export function IntegracoesPage() {
         else if (cfg.key === "clicksign") statusKey = csActive ? "ativa" : "inativa";
         else if (cfg.key === "gcal") statusKey = gcalActive ? "ativa" : "inativa";
         else if (cfg.key === "bancos") statusKey = bancosActive ? "ativa" : "inativa";
-        else if (cfg.key === "airbnb_ai") statusKey = (channex.data?.imported ?? 0) > 0 ? "ativa" : "inativa";
+        else if (cfg.key === "airbnb_ai") statusKey = airbnbActive ? "ativa" : "inativa";
         else if (cfg.key === "asaas") statusKey = asaasActive ? "ativa" : "inativa";
         else if (cfg.key === "btg") statusKey = btgActive ? "ativa" : "inativa";
         else if (cfg.key === "fiscal") statusKey = fiscalActive ? "ativa" : "inativa";
@@ -264,7 +278,7 @@ export function IntegracoesPage() {
           (a, b) =>
             STATUS_ORDER[a.statusKey] - STATUS_ORDER[b.statusKey] || a.cfg.nome.localeCompare(b.cfg.nome, "pt-BR"),
         ),
-    [csActive, gcalActive, bancosActive, asaasActive, btgActive, fiscalActive, apiActive],
+    [csActive, gcalActive, bancosActive, asaasActive, btgActive, fiscalActive, apiActive, airbnbActive],
   );
 
   // CELULAR — mockup "Proposta · Integrações" (05/11/2026): quadradinhos compactos, sem rótulos de seção;

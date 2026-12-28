@@ -29,6 +29,7 @@ vi.mock("@/lib/api-keys.functions", () => ({ listApiKeys: () => Promise.resolve(
 vi.mock("@/components/admin-pages/ApiKeysPanel", () => ({ ApiKeysPanel: () => null, API_KEYS_QUERY_KEY: ["api-keys"] }));
 vi.mock("@/hooks/useImpersonation", () => ({ useImpersonation: () => ({ impersonation: null }) }));
 vi.mock("@/hooks/useMyPermissions", () => ({ useMyPermissions: () => ({ isOwner: true, can: () => true, loading: false }) }));
+vi.mock("@/lib/integrations-status.functions", () => ({ getAccountIntegrationsStatus: () => Promise.resolve({ airbnb_ai: false, clicksign: false, gcal: false, bancos: false, asaas: false, btg: false, fiscal: false }) }));
 vi.mock("@/hooks/useIsAdmin", () => ({ useIsAdmin: () => ({ isAdmin: false }) }));
 vi.mock("@/components/admin-pages/ClicksignPanel", () => ({ ClicksignPanel: () => null }));
 vi.mock("@/components/admin-pages/GoogleCalendarPanel", () => ({ GoogleCalendarPanel: () => null }));
