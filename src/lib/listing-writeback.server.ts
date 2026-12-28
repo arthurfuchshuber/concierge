@@ -109,7 +109,7 @@ async function pushCheckoutTasks(t: Target, args: { propertyId: string; userId: 
   if (error) return { ok: false, sent: ["update_checkout_tasks"], errors: ["As tarefas foram enviadas ao Airbnb, mas não conseguimos atualizar o Dossiê. Sincronize o anúncio."] };
   try {
     const { applyListingToProperty } = await import("@/lib/channex-listing.server");
-    await applyListingToProperty({ propertyId: args.propertyId, listingId: t.airbnb_listing_id, meta: t.listing_meta ?? {}, settings, pub: null, ...(host ? { host } : {}) });
+    await applyListingToProperty({ propertyId: args.propertyId, listingId: t.airbnb_listing_id, meta: t.listing_meta ?? {}, settings, pub: null, ...(host ? { host } : {}), sovereign: ["checkout_instructions"] });
   } catch (e) {
     console.error("[writeback] reflexo das tarefas no imóvel", e);
   }
@@ -184,7 +184,7 @@ async function pushUnlocked(args: PushArgs): Promise<Result> {
   if (built.errors.length) return refuse(args, t.owner_id, built.errors);
   if (!built.requests.length) {
     // Nada a enviar, mas a leitura ao vivo recém-feita fica guardada: o Dossiê passa a mostrar o que o Airbnb tem.
-    if (settings !== (t.raw_settings ?? {})) await saveSettings(args.propertyId, t, settings).catch(() => undefined);
+    if (settings !== (t.raw_settings ?? {})) await saveSettings(args.propertyId, t, settings, sentColumns(args.patch)).catch(() => undefined);
     return { ok: true, sent: [], errors: [] };
   }
   const { channexRequest } = await import("@/lib/channex-ari.server");
@@ -236,7 +236,7 @@ async function pushUnlocked(args: PushArgs): Promise<Result> {
     }
   }
   if (sent.length) {
-    const failed = await saveSettings(args.propertyId, t, settings);
+    const failed = await saveSettings(args.propertyId, t, settings, sentColumns(args.patch));
     if (failed) return { ok: false, sent, errors: [...errors, failed] };
   }
   return { ok: errors.length === 0, sent, errors };
@@ -266,8 +266,22 @@ function refusal(operation: string, error: string | null | undefined): string {
   return `O Airbnb não aceitou ${what}. Nada mudou no anúncio.`;
 }
 
+/** Colunas do imóvel que refletem o que foi enviado: só nelas o anúncio vale por cima do Dossiê depois do envio. */
+function sentColumns(p: ListingPatch): string[] {
+  return [
+    ...(p.checkin_time !== undefined ? ["checkin_time"] : []),
+    ...(p.checkin_time_max !== undefined ? ["checkin_time_max"] : []),
+    ...(p.checkout_time !== undefined ? ["checkout_time"] : []),
+    ...(p.instant_booking !== undefined ? ["airbnb_instant_booking"] : []),
+    ...(p.cancellation_category !== undefined ? ["airbnb_cancellation_category", "airbnb_cancellation_policy"] : []),
+    ...(p.guest_controls ? ["airbnb_house_rules"] : []),
+    ...(p.extra_guest ? ["airbnb_guest_count"] : []),
+    ...(p.checkout_tasks ? ["checkout_instructions"] : []),
+  ];
+}
+
 /** Grava `raw_settings`, os fatos e as colunas do imóvel a partir das configurações já enviadas. Devolve a falha, se houver. */
-async function saveSettings(propertyId: string, t: Target, settings: Record<string, any>): Promise<string | null> {
+async function saveSettings(propertyId: string, t: Target, settings: Record<string, any>, sovereign: readonly string[]): Promise<string | null> {
   // Reflexo imediato: raw_settings, normalized e as colunas do imóvel.
   const sb = await admin();
   const hadCohost = Boolean(t.normalized?.["cohosts"]?.length);
@@ -284,7 +298,7 @@ async function saveSettings(propertyId: string, t: Target, settings: Record<stri
   if (error) return "O envio ocorreu, mas o reflexo local falhou; sincronize o anúncio antes de tentar novamente.";
   try {
     const { applyListingToProperty } = await import("@/lib/channex-listing.server");
-    await applyListingToProperty({ propertyId, listingId: t.airbnb_listing_id ?? "", meta: t.listing_meta ?? {}, settings: effectiveListingSettings(settings), pub: null });
+    await applyListingToProperty({ propertyId, listingId: t.airbnb_listing_id ?? "", meta: t.listing_meta ?? {}, settings: effectiveListingSettings(settings), pub: null, sovereign });
   } catch (e) {
     console.error("[writeback] reflexo no imóvel", e);
     return "O envio ocorreu, mas os campos do imóvel não foram atualizados.";
@@ -358,9 +372,9 @@ export async function pushCalendar(_args: {
 /**
  * O Airbnb é a FONTE DA VERDADE do que existe no anúncio. Se o envio de uma alteração falhar,
  * o sistema volta ao valor do Airbnb (guardado em `raw_settings`/`listing_meta`) em vez de
- * ficar com um valor que o anúncio não tem.
+ * ficar com um valor que o anúncio não tem. Só os campos do envio voltam; o resto segue a informação mais recente.
  */
-export async function restoreFromAirbnb(propertyId: string): Promise<void> {
+export async function restoreFromAirbnb(propertyId: string, sovereign: readonly string[]): Promise<void> {
   const sb = await admin();
   const { data } = await sb
     .from("property_listing_raw_data")
@@ -376,6 +390,7 @@ export async function restoreFromAirbnb(propertyId: string): Promise<void> {
     // Com a leitura ao vivo por cima: sem ela, voltaria ao valor da cópia, que pode ser mais antigo que o do Airbnb.
     settings: effectiveListingSettings(data.raw_settings ?? {}),
     pub: null,
+    sovereign,
   });
 }
 
@@ -391,6 +406,6 @@ export async function pushOrRestore(args: { propertyId: string; patch: ListingPa
       .catch((err) => console.error("[writeback] registro falhou", err));
     return { ok: false, sent: [], errors: ["não consegui confirmar o envio; confira o anúncio no Airbnb"] };
   });
-  if (!r.ok && r.errors.length) await restoreFromAirbnb(args.propertyId).catch((e) => console.error("[writeback] restaurar", e));
+  if (!r.ok && r.errors.length) await restoreFromAirbnb(args.propertyId, sentColumns(args.patch)).catch((e) => console.error("[writeback] restaurar", e));
   return r;
 }

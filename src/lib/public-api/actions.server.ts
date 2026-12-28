@@ -80,6 +80,7 @@ export const ACTION_MODULES: Record<string, () => Promise<ScreenModule>> = {
   "guide-tag-items": () => import("@/lib/guide-tag-items.functions"),
   "property-credentials": () => import("@/lib/property-credentials.functions"),
   "manager-side": () => import("@/lib/manager-side.functions"),
+  "listing-divergence": () => import("@/lib/listing-divergence.functions"),
   onboarding: () => import("@/lib/onboarding.functions"),
   "stakeholder-feed": () => import("@/lib/stakeholder-feed.functions"),
   "stakeholder-access": () => import("@/lib/stakeholder-access.functions"),
