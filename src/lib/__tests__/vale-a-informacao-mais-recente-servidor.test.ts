@@ -89,6 +89,8 @@ const openColumns = () => heldColumns(state()).map((h) => h.column).sort();
 const state = () => (db.raw.get(P) ?? null) as SyncState | null;
 
 beforeEach(() => {
+  // As edições do cenário têm data fixa (28/12/2026 18:00 UTC): o relógio da leitura também precisa ter.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-28T17:00:00.000Z") });
   db.property = {};
   db.raw = new Map();
   db.pushes = [];
@@ -102,7 +104,10 @@ beforeEach(() => {
   for (const m of ["warn", "error"] as const) vi.spyOn(console, m).mockImplementation(() => undefined);
 });
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
 
 describe("leitura do anúncio com a regra da informação mais recente", () => {
   it("Wi-Fi corrigido no Dossiê sobrevive à leitura seguinte e vira diferença em aberto", async () => {
