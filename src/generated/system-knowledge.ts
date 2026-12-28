@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-28T12:20:01.425Z";
+export const GENERATED_AT = "2026-12-28T12:29:45.580Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -3055,6 +3055,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/assistant/orchestration.ts",
     "audience": [],
     "content_hash": "754a8c666e399ff4f3c8a87553136316"
+  },
+  {
+    "doc_key": "rule:diagnosisNeedsTeam",
+    "kind": "rule",
+    "title": "Regra — diagnosisNeedsTeam",
+    "content": "O incidente visto exige a equipe? Gravidade alta com incidente sempre; exigência declarada, só com leitura confiável: a foto\nque não permite concluir não constata que falta alguém (27/12/2026).",
+    "source_path": "src/lib/guest-ai/vision/analyzer.ts",
+    "audience": [],
+    "content_hash": "a3f4ba446fd58e30a88167c23189c8d7"
   },
   {
     "doc_key": "rule:diagnosisReliable",
@@ -13425,7 +13434,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea58bee5de7b6a796dacc14849396ee"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:19096",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:19230",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TODOS os chamados abertos da conversa (não só o primeiro). Hoje a fonte é o status da conversa,\nentão há no máximo 1; o contrato já suporta N. Motivo/horário do encaminhamento chegam na B2.",
@@ -13434,7 +13443,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "7aed59877f46fe0fc090269f96d1f58c"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:5589",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:5723",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TIPOS de compromisso que o `reply` assume (conjunto, sem repetição). Classificação semântica\nfeita pelo MODELO; a AUTORIZAÇÃO de cada tipo é decidida pelo sistema (`semantic-validator.ts`).\nVazio ⇔ `commitments` vazio. Ausente (v1/v2) ⇒ compromissos não verificáveis.",
@@ -13443,7 +13452,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "25777e27b8ff24a2654486f522c06324"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:6203",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:6337",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Horários que o `reply` promete, um por compromisso temporal (hoje: saída tardia; entrada\nantecipada nunca é autorizada). Data ISO, hora HH:MM e fuso IANA do imóvel — sem formato livre.\nO sistema compara com a autorização formal (R6) e recusa qualquer divergência.",
@@ -13452,7 +13461,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ef586923924f97175d2f0abde31150e8"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:7349",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:7483",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Manutenção adiável (01/12/2026, roteiro: nível (c) dos incidentes). Chave OPCIONAL da v6 (aditiva; ausente =\n`null`): o hóspede relatou um detalhe menor que não impede o uso (lâmpada secundária, torneira pingando, detalhe\nestético). O modelo só DECLARA; a política `ops/deferred-maintenance.ts` decide e os bastidores registram uma\npendência de prioridade baixa no checklist do próximo checkout. Nunca aciona prestador nem a equipe.",
@@ -13461,7 +13470,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2e889f825bcca81fa39a1249fb475528"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:8249",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:8383",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "M7.5.87: a pessoa desistiu do pedido que esperava a equipe, ou aceitou seguir pela regra. O modelo só DECLARA, com o\ntrecho literal e, em `rest`, o que da mesma pergunta ainda espera a equipe; `policy/team-topic.ts` confere e decide se o assunto acabou. Opcional da v6; malformado ⇒ `null`.",
@@ -13470,7 +13479,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "25a4b7044da10883856a1755740e9fb1"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:9778",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:9912",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026), SÓ com a chave `GUEST_AI_UNIT_REFS_V7` ligada: referências às\nunidades citadas na resposta (marcadores `[[unidade:rN]]` e `[[link:rN]]`). O sistema renderiza nome e link\noficiais; o modelo nunca escreve nome de outra unidade nem link de anúncio fora de marcador. Ausente na v6.",
@@ -13488,7 +13497,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e05ed70b0144703b37b47f8f5c161c58"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:35873",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:36101",
     "kind": "rule",
     "title": "Regra em decision.ts",
     "content": "Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas\nconstantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.",
@@ -13608,13 +13617,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/policy/team-topic.ts:0",
     "kind": "rule",
     "title": "Regra em team-topic.ts",
-    "content": "M7.5.24 · etapa 1 — TRAVA POR ASSUNTO (pura).\n\nQuando uma pessoa da equipe está cuidando de um assunto, a IA não conversa sobre ELE; os demais assuntos da mesma\nconversa seguem com ela (regra do titular, 24/12/2026). Nunca é bloqueio da conversa: sem caso sob posse da equipe\no resultado é sempre `free` e nada muda.\n\nDois sinais dizem que a mensagem é sobre o assunto da equipe:\n - o modelo declara pedido formal do MESMO tipo do caso (em cancelamento e valor, com qualquer relação declarada; nos\n demais tipos, dizer que é outro assunto só devolve a contradição a ele, uma vez);\n - o modelo declara a relação `related`.\nRelação ambígua ou ausente continua com as regras que já existiam (esclarecer / recusar).\n\nSobre esse assunto a IA pode: calar, encaminhar sem texto, ou (uma única vez desde a última fala da equipe) dizer em\numa frase curta que a equipe dá o retorno, sempre com encaminhamento. Emergência mantém as regras próprias.\n\nM7.5.54: enquanto a decisão só espera o toque nos botões (ninguém assumiu), a pessoa pode MUDAR o pedido. A IA leva a\npergunta nova (`teamDecision`) e diz a frase curta, quantas vezes o pedido mudar; quem troca o cartão é o código.\n\nM7.5.87: a pessoa também pode DESISTIR do pedido ou aceitar a regra. Aí não há mais assunto da equipe: o cartão sai e a\nIA responde normalmente. A IA declara (`requestWithdrawn`); aqui se confere o que dá para provar.\n\nM7.5.94: sobre um problema que está com a equipe, a IA também pode responder pelo que a PRÓPRIA equipe já disse à pessoa\n(vai verificar, está verificando, já respondeu).…",
+    "content": "M7.5.24 · etapa 1 — TRAVA POR ASSUNTO (pura).\n\nQuando uma pessoa da equipe está cuidando de um assunto, a IA não conversa sobre ELE; os demais assuntos da mesma\nconversa seguem com ela (regra do titular, 24/12/2026). Nunca é bloqueio da conversa: sem caso sob posse da equipe\no resultado é sempre `free` e nada muda.\n\nDois sinais dizem que a mensagem é sobre o assunto da equipe:\n - o modelo declara pedido formal do MESMO tipo do caso (em cancelamento e valor, com qualquer relação declarada; nos\n demais tipos, dizer que é outro assunto só devolve a contradição a ele, uma vez);\n - o modelo declara a relação `related`.\nRelação ambígua ou ausente continua com as regras que já existiam (esclarecer / recusar).\n\nSobre esse assunto a IA pode: calar, encaminhar sem texto, ou, só em decisão pendente (uma única vez desde a última fala\nda equipe), dizer em uma frase curta que há retorno, sempre com encaminhamento. Emergência mantém as regras próprias.\n\nM7.5.101 (titular, 28/12/2026): cobrança de ocorrência em aberto não gera texto ao hóspede; a IA cobra a equipe.\n\nM7.5.54: enquanto a decisão só espera o toque nos botões (ninguém assumiu), a pessoa pode MUDAR o pedido. A IA leva a\npergunta nova (`teamDecision`) e diz a frase curta, quantas vezes o pedido mudar; quem troca o cartão é o código.\n\nM7.5.87: a pessoa também pode DESISTIR do pedido ou aceitar a regra. Aí não há mais assunto da equipe: o cartão sai e a\nIA responde normalmente. A IA declara (`requestWithdrawn`); aqui se confere o que dá para provar.…",
     "source_path": "src/lib/guest-ai/policy/team-topic.ts",
     "audience": [],
-    "content_hash": "a3bbb2c35317dacf0a63c33371f042cf"
+    "content_hash": "62804213598d2a2c9c316ec02bff618f"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/policy/team-topic.ts:6380",
+    "doc_key": "rule:src/lib/guest-ai/policy/team-topic.ts:6531",
     "kind": "rule",
     "title": "Regra em team-topic.ts",
     "content": "M7.5.70: relato de problema ligado a UM caso aberto, com o aviso de retorno já entregue ao hóspede. `settled` = calar não\ndeixa nada devendo. `confirm` = falta a IA reler e dizer que é o mesmo problema.",
@@ -13938,7 +13947,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1ffdb550cccd9d75cb95475089e1c0c4"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:15724",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:15820",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Transfere só por causa de um problema relatado: sem emergência, pedido formal, pergunta com botões, dano em foto nem caso já aberto (M7.5.89).",
@@ -13947,7 +13956,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5592e2a31efd590ce3f973adb2980141"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:18294",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:18390",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — registro de unidades do turno e checagem do texto: SÓ contagens e códigos (nunca nomes,\nlinks, ids de imóvel nem texto). `null` = não chegou à etapa.",
@@ -13956,7 +13965,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4fa015ca507821f1d2125d1322825c93"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22401",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22497",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Resposta barrada pelos validadores (17/11/2026, auditoria): texto que o modelo escreveu e os bloqueios, para\na auditoria ver POR QUE foi barrada. Só existe quando o guard de saída diz que o texto é seguro (sem\ncredencial); caso contrário fica `null`.",
@@ -13965,7 +13974,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c60fcb7d9af5cbe0e121a64ddf078d60"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22776",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:22872",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B — formas canônicas das unidades recusadas NESTA tentativa. Só em memória: o turno as reduz a hash\ntruncado para a auditoria (`blocked_detail`); nunca vão a `audit`, ao log, ao prompt nem à nota corretiva.",
@@ -13974,7 +13983,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "001afc4d22531e50c676fbd8fb893904"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:23216",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:23312",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "M7.5.48: a recusa é só de condução (jeito de falar) e esta é a resposta que ela segurou, já validada por inteiro\nem autoridade e fato, com as ações e marcos DELA. O turno a entrega se a releitura não der outra. Só em memória.",
@@ -13983,7 +13992,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "a4d4892eb9f8bc997dd05199ffa2915e"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25254",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25350",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "B2.4 — fonte das autorizações de horário (R6; entrada antecipada sem fonte). A identidade\n(imóvel, reserva) e o instante vêm SEMPRE do turno/cadeia, nunca desta fonte. Ausente ou falha\n⇒ nada autorizado (não recusa o turno: só impede promessas).",
@@ -13992,7 +14001,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "9bef0357039b4d1a134e33ef6ce4acc6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25877",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:25973",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Memória do hóspede recorrente — perfil canônico (só leitura). Enriquecimento: falha ou ausência ⇒\n`indisponivel` no prompt, nunca recusa o turno. Cancelamento externo continua encerrando o turno.",
@@ -14001,7 +14010,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "642fd8eac8b7c3de7c0c007c88868a35"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:26399",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:26495",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Pilar 1 (06/11/2026) — eventos da Home do guia para a cidade do imóvel (só leitura). Enriquecimento:\nfalha ⇒ bloco `indisponivel` (a IA admite não saber), nunca recusa o turno.",
@@ -14010,7 +14019,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4158ba65580cd272c28d959516a03c43"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:27681",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:27777",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "M7.5.91 — a reserva continua como estava quando esta tentativa leu o contexto? Só chamada quando a resposta afirma que\na reserva já foi alterada. Leitura que falha ou retrato diferente ⇒ falso, e a frase perde a prova. Ausente ⇒ sem prova.",
@@ -14019,7 +14028,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "75ddb1c3b0ca2e95a1bfd638e1d79ed6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:87435",
+    "doc_key": "rule:src/lib/guest-ai/turn-chain.ts:88152",
     "kind": "rule",
     "title": "Regra em turn-chain.ts",
     "content": "Etapa 2.1B (Fase 1) — monta o registro de unidades de UMA tentativa a partir do que o sistema pôs no prompt FINAL.\nPura salvo a leitura da evidência da tentativa (`unitEvidence`, em memória). Sem banco, sem modelo.\n - calendário/complexo só contam se o fato foi ao prompt (`prompt.sourceIds`);\n - dossiês só os da composição final (`dossierRefs`), cruzados por imóvel com os carregados;\n - evidência do portfólio: a desta tentativa; falha de leitura ⇒ nenhuma (nunca \"não há alternativas\");\n - histórico (todos os falantes, inclusive o já enviado depois da mensagem atual) só para N4.",

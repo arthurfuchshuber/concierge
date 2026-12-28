@@ -11,8 +11,10 @@
  *  - o modelo declara a relação `related`.
  * Relação ambígua ou ausente continua com as regras que já existiam (esclarecer / recusar).
  *
- * Sobre esse assunto a IA pode: calar, encaminhar sem texto, ou (uma única vez desde a última fala da equipe) dizer em
- * uma frase curta que a equipe dá o retorno, sempre com encaminhamento. Emergência mantém as regras próprias.
+ * Sobre esse assunto a IA pode: calar, encaminhar sem texto, ou, só em decisão pendente (uma única vez desde a última fala
+ * da equipe), dizer em uma frase curta que há retorno, sempre com encaminhamento. Emergência mantém as regras próprias.
+ *
+ * M7.5.101 (titular, 28/12/2026): cobrança de ocorrência em aberto não gera texto ao hóspede; a IA cobra a equipe.
  *
  * M7.5.54: enquanto a decisão só espera o toque nos botões (ninguém assumiu), a pessoa pode MUDAR o pedido. A IA leva a
  * pergunta nova (`teamDecision`) e diz a frase curta, quantas vezes o pedido mudar; quem troca o cartão é o código.
@@ -21,7 +23,8 @@
  * IA responde normalmente. A IA declara (`requestWithdrawn`); aqui se confere o que dá para provar.
  *
  * M7.5.94: sobre um problema que está com a equipe, a IA também pode responder pelo que a PRÓPRIA equipe já disse à pessoa
- * (vai verificar, está verificando, já respondeu). Quem entende a sequência é a IA (`teamStatus`); aqui se confere o trecho.
+ * (M7.5.101: só o que já responde ou resolve, nunca o andamento). Quem entende a sequência é a IA (`teamStatus`); aqui se
+ * confere o trecho.
  */
 import { sentenceContaining } from "@/lib/guest-ai/ops/lexical";
 import type { HistoryEntry } from "@/lib/guest-ai/history";
@@ -157,7 +160,7 @@ export function withoutClosedCases(cases: readonly OpenCase[], closed: ReadonlyS
 export function teamStatusCase(d: ModelDecision, cases: readonly OpenCase[], history: readonly HistoryEntry[]): string | null {
   const open = cases.filter((c) => c.topic !== null);
   const only = open.length === 1 && open[0]!.teamOwned === true && open[0]!.source !== "decision" ? open[0]! : null;
-  if (!d.teamStatus || !only) return null;
+  if (!d.teamStatus?.answers || !only) return null;
   const { quote, laterIsOther } = d.teamStatus;
   const last = (ok: (e: HistoryEntry) => boolean) => history.reduce((at, e, i) => (ok(e) ? i : at), -1);
   const opened = last((e) => (only.originMessageIds ?? []).includes(e.messageId));
@@ -182,16 +185,24 @@ export function evaluateTeamTopic(
   const open = cases.filter((c) => c.topic !== null);
   // com mais de um caso não se sabe de qual a mensagem fala: nada se conclui
   const only = d.caseRelation === "related" && open.length === 1 ? open[0]! : null;
-  if (owned.length === 0 && only?.relayedBefore && only.severity !== "grave" && !decisionSignals(d).intents.includes("emergency"))
+  const repeatsRelay = d.reply.trim() !== "" && (commitmentKindsOf(d) ?? []).includes("team_relay");
+  // a grave só entra aqui pela repetição do aviso: calar sem levar nada à equipe continua fora
+  if (
+    owned.length === 0 &&
+    only?.relayedBefore &&
+    (only.severity !== "grave" || repeatsRelay) &&
+    !decisionSignals(d).intents.includes("emergency")
+  )
     return {
       // com texto, a IA segue livre como em qualquer ocorrência; sem texto, a mensagem pode ir à equipe que já está com o problema
-      state: d.reply.trim() === "" ? "waiting" : "free",
+      // o aviso de retorno já foi dado: repeti-lo é falar da cobrança
+      state: d.reply.trim() === "" ? "waiting" : repeatsRelay ? "blocked" : "free",
       protectedKinds: [],
       topics: [only.topic as string],
       caseIds: [only.id],
       declaredKinds: [],
       signal: "relation",
-      alreadyTold: sameProblemReviewed ? "settled" : "confirm",
+      ...(only.severity !== "grave" ? { alreadyTold: sameProblemReviewed ? ("settled" as const) : ("confirm" as const) } : {}),
     };
   if (owned.length === 0)
     return {
@@ -269,6 +280,7 @@ export function evaluateTeamTopic(
   const kinds = commitmentKindsOf(d) ?? [];
   const shortAck =
     related &&
+    owned.every((c) => c.source === "decision") &&
     (reask || sig.formalChangeRequests.length === 0) &&
     d.handoff.needed &&
     d.credentialIntent === "none" &&

@@ -53,7 +53,7 @@ const PARAMETERS = Object.freeze({
 export const HANDOFF_TOOL = Object.freeze({
   name: HANDOFF_TOOL_NAME,
   description:
-    "Passa este caso ao outro modelo de IA, que recebe toda a conversa e tudo o que já foi consultado. Use quando você julgar que ele resolve melhor o que falta, ou para devolver o caso depois de resolver a parte difícil. Se você consegue resolver bem, responda você. É um passo interno: não avise a pessoa nem escreva a resposta junto com a passagem.",
+    "Passa este caso ao outro modelo de IA, que recebe toda a conversa e tudo o que já foi consultado. Use quando você julgar que ele resolve melhor o que falta, ou para devolver o caso depois de resolver a parte difícil. Não saber como resolver, ou estar perto de entregar a uma pessoa o que talvez se resolva aqui, é sinal de passar o caso. Se você consegue resolver bem, responda você. É um passo interno: não avise a pessoa nem escreva a resposta junto com a passagem.",
   parameters: PARAMETERS as unknown as Record<string, unknown>,
 });
 
