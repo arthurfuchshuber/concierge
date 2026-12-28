@@ -93,7 +93,7 @@ export async function openDossierMerge(args: {
   manual?: { listing: string; dossier: string | null } | null;
   /** Leitura completa (com os dados do anfitrião) ou só a cópia do canal. */
   source: ListingSource;
-  sovereign?: boolean;
+  sovereign?: readonly string[];
   accept?: readonly string[];
 }): Promise<DossierMerge> {
   const sb = await admin();
@@ -128,7 +128,7 @@ export async function openDossierMerge(args: {
     state,
     now,
     source: args.source,
-    ...(args.sovereign ? { sovereign: true } : {}),
+    ...(args.sovereign?.length ? { sovereign: args.sovereign } : {}),
     ...(args.accept?.length ? { accept: args.accept } : {}),
     bootstrapHold: editedAfterSync,
     stateUnreadable: unreadable,

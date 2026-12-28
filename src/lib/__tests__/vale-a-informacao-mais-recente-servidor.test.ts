@@ -55,7 +55,7 @@ import { heldColumns, type SyncState } from "@/lib/listing-latest-wins";
 const LISTING = "861064410587298479";
 const P = "p1";
 const host = (over: Record<string, unknown> = {}): HostListing =>
-  hostListingFromChannexDetails(LISTING, { data: { listing: { id: LISTING, name: "Studio 3", wifi_network: "RedeAntiga", wifi_password: "senha-antiga-1", ...over } } })!;
+  hostListingFromChannexDetails(LISTING, { data: { listing: { id: LISTING, name: "Casa Exemplo", wifi_network: "RedeAntiga", wifi_password: "senha-antiga-1", ...over } } })!;
 const read = (h: HostListing, extra: Partial<Parameters<typeof applyListingToProperty>[0]> = {}) =>
   applyListingToProperty({ propertyId: P, listingId: LISTING, meta: {}, settings: { booking_setting: { check_in_time_start: "15", check_out_time: "11" } }, pub: null, host: h, ...extra });
 const state = () => (db.raw.get(P) ?? null) as SyncState | null;
@@ -149,9 +149,19 @@ describe("leitura do anúncio com a regra da informação mais recente", () => {
   it("reflexo de um envio nosso (sovereign) grava o valor do anúncio e não dispara novo envio", async () => {
     await read(host());
     db.property["checkin_time"] = "16:30"; // gravado no Dossiê e recusado pelo Airbnb
-    await read(host(), { sovereign: true });
+    await read(host(), { sovereign: ["checkin_time"] });
     expect(db.property["checkin_time"]).toBe("15:00");
     expect(db.pushes).toHaveLength(0);
+  });
+
+  it("enviar tarefas de saída não desfaz o Wi-Fi corrigido no Dossiê sem nova leitura no meio", async () => {
+    await read(host());
+    db.property["wifi_ssid"] = "RedeNova"; // correção pelo atendimento: ainda sem diferença registrada
+    db.property["wifi_password"] = "senha-nova-22";
+    await read(host(), { sovereign: ["checkout_instructions"] });
+    expect(db.property["wifi_ssid"]).toBe("RedeNova");
+    expect(db.property["wifi_password"]).toBe("senha-nova-22");
+    expect(heldColumns(state()).map((h) => h.column).sort()).toEqual(["wifi_password", "wifi_ssid"]);
   });
 
   it("Dossiê vazio é preenchido pelo anúncio mesmo na primeira leitura", async () => {

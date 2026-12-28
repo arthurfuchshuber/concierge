@@ -10,7 +10,7 @@ import { airbnbEditorUrl, divergenceBannerMessage, divergenceLabel } from "@/lib
 const NOW = "2026-12-28T15:00:00.000Z";
 const LATER = "2026-12-28T21:00:00.000Z";
 
-function read(args: { listing: Record<string, unknown>; dossier: Record<string, unknown>; state: SyncState | null; now?: string; sovereign?: boolean; accept?: string[]; bootstrapHold?: boolean; stateUnreadable?: boolean; source?: "full" | "channel" }) {
+function read(args: { listing: Record<string, unknown>; dossier: Record<string, unknown>; state: SyncState | null; now?: string; sovereign?: string[]; accept?: string[]; bootstrapHold?: boolean; stateUnreadable?: boolean; source?: "full" | "channel" }) {
   const patch: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(args.listing)) if (canon(v) !== canon(args.dossier[k])) patch[k] = v;
   const r = resolveLatestWins({
@@ -20,7 +20,7 @@ function read(args: { listing: Record<string, unknown>; dossier: Record<string, 
     state: args.state,
     now: args.now ?? NOW,
     ...(args.source ? { source: args.source } : {}),
-    ...(args.sovereign ? { sovereign: true } : {}),
+    ...(args.sovereign ? { sovereign: args.sovereign } : {}),
     ...(args.accept ? { accept: args.accept } : {}),
     ...(args.bootstrapHold ? { bootstrapHold: true } : {}),
     ...(args.stateUnreadable ? { stateUnreadable: true } : {}),
@@ -82,9 +82,9 @@ describe("vale a informação mais recente", () => {
   });
 
   it("vale para qualquer campo, não só senhas", () => {
-    const fields = { name: "Studio 3", address: "Rua A, 10", checkout_instructions: "Lixo fora", airbnb_guest_count: 4, checkin_time: "15:00", maps_url: "https://maps.app/x" };
+    const fields = { name: "Casa Exemplo", address: "Rua A, 10", checkout_instructions: "Lixo fora", airbnb_guest_count: 4, checkin_time: "15:00", maps_url: "https://maps.app/x" };
     const seed = read({ listing: fields, dossier: fields, state: null });
-    const edited = { name: "Studio Três", address: "Rua B, 20", checkout_instructions: "Louça lavada", airbnb_guest_count: 5, checkin_time: "16:00", maps_url: "https://maps.app/y" };
+    const edited = { name: "Casa Exemplo 2", address: "Rua B, 20", checkout_instructions: "Louça lavada", airbnb_guest_count: 5, checkin_time: "16:00", maps_url: "https://maps.app/y" };
     const r = read({ listing: fields, dossier: edited, state: seed.state });
     expect(r.patch).toEqual({});
     expect(r.held.sort()).toEqual(Object.keys(fields).sort());
@@ -125,10 +125,10 @@ describe("vale a informação mais recente", () => {
 
   it("recusa do Airbnb a um envio nosso devolve o valor do anúncio, mas não desfaz uma diferença já mantida", () => {
     const seed = read({ listing: { checkin_time: "15:00" }, dossier: { checkin_time: "15:00" }, state: null });
-    const restore = read({ listing: { checkin_time: "15:00" }, dossier: { checkin_time: "15:30" }, state: seed.state, sovereign: true });
+    const restore = read({ listing: { checkin_time: "15:00" }, dossier: { checkin_time: "15:30" }, state: seed.state, sovereign: ["checkin_time"] });
     expect(restore.patch).toEqual({ checkin_time: "15:00" });
     const held = read({ listing: { wifi_ssid: "RedeAntiga" }, dossier: { wifi_ssid: "Pousada" }, state: read({ listing: { wifi_ssid: "RedeAntiga" }, dossier: { wifi_ssid: "RedeAntiga" }, state: null }).state });
-    const kept = read({ listing: { wifi_ssid: "RedeAntiga" }, dossier: { wifi_ssid: "Pousada" }, state: held.state, sovereign: true });
+    const kept = read({ listing: { wifi_ssid: "RedeAntiga" }, dossier: { wifi_ssid: "Pousada" }, state: held.state, sovereign: ["wifi_ssid"] });
     expect(kept.patch).toEqual({});
   });
 

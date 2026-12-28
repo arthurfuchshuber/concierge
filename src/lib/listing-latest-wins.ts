@@ -48,9 +48,9 @@ export const SKIP_COLUMNS: ReadonlySet<string> = new Set(["airbnb_listing_last_s
 export const HOUSE_MANUAL_KEY = "@manual_da_casa";
 /** O valor do anúncio nunca é guardado nem mostrado. */
 export const SECRET_COLUMNS: ReadonlySet<string> = new Set(["wifi_password"]);
-/** Campos que só fazem sentido juntos: se um fica com o Dossiê, o par inteiro fica. */
 /** Texto que pode trazer código ou trajeto de acesso: a diferença aparece, o conteúdo não é guardado nem mostrado. */
 export const PRIVATE_TEXT_COLUMNS: ReadonlySet<string> = new Set(["checkin_instructions", "checkout_instructions", "address_note", HOUSE_MANUAL_KEY]);
+/** Campos que só fazem sentido juntos: se um fica com o Dossiê, o par inteiro fica. */
 const GROUPS: readonly (readonly string[])[] = [
   ["lat", "lng"],
   ["gallery_images", "hero_image_url"],
@@ -113,10 +113,10 @@ export type MergeInput = {
   /** De onde veio `view`: leitura completa (padrão) ou só a cópia do canal. */
   source?: ListingSource;
   /**
-   * Reflexo de um envio nosso ao Airbnb (aceito ou recusado): o anúncio é a referência. Nunca desfaz uma diferença
-   * já registrada e mantida.
+   * Reflexo de um envio nosso ao Airbnb (aceito ou recusado): SÓ nos campos enviados o anúncio é a referência; os
+   * demais seguem a regra normal. Nunca desfaz uma diferença já registrada e mantida.
    */
-  sovereign?: boolean;
+  sovereign?: readonly string[];
   /** Campos em que a pessoa escolheu "usar o do Airbnb". */
   accept?: readonly string[];
   /**
@@ -144,6 +144,7 @@ export function resolveLatestWins(input: MergeInput): MergeResult {
   const cols: Record<string, ColState> = { ...(input.state?.cols ?? {}) };
   const patch: Record<string, unknown> = { ...input.patch };
   const accept = new Set(input.accept ?? []);
+  const sovereign = new Set(input.sovereign ?? []);
   const verdicts = new Map<string, Verdict>();
   const key = input.source === "channel" ? "lc" : "l";
   /** Impressões do anúncio depois desta leitura: a da outra fonte é preservada. */
@@ -177,18 +178,18 @@ export function resolveLatestWins(input: MergeInput): MergeResult {
       continue;
     }
     if (!st) {
-      verdicts.set(col, input.sovereign || !input.bootstrapHold ? "apply" : "hold_amb");
+      verdicts.set(col, sovereign.has(col) || !input.bootstrapHold ? "apply" : "hold_amb");
       continue;
     }
     // Primeira vez que ESTA fonte vê o campo: não há com o que comparar, então não conta como mudança do anúncio.
     const listingChanged = st[key] !== undefined && fingerprint(L) !== st[key];
     const dossierChanged = fingerprint(D) !== st.d;
     if (st.held) {
-      if (listingChanged && !dossierChanged && !input.sovereign) verdicts.set(col, "apply");
+      if (listingChanged && !dossierChanged && !sovereign.has(col)) verdicts.set(col, "apply");
       else verdicts.set(col, listingChanged && dossierChanged ? "hold_amb" : "hold");
       continue;
     }
-    if (input.sovereign) verdicts.set(col, "apply");
+    if (sovereign.has(col)) verdicts.set(col, "apply");
     else if (!listingChanged && !dossierChanged) verdicts.set(col, "keep"); // mesma informação em formatos diferentes
     else if (listingChanged && !dossierChanged) verdicts.set(col, "apply");
     else verdicts.set(col, listingChanged ? "hold_amb" : "hold");

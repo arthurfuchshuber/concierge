@@ -582,10 +582,10 @@ export async function applyListingToProperty(args: {
   /** Dados cadastrais da API oficial do anfitrião (endereço, coordenadas, cômodos, fotos, tarefas de saída). */
   host?: HostListing | null;
   /**
-   * Reflexo de um envio NOSSO ao Airbnb (aceito ou recusado): o anúncio é a referência e entra no imóvel. As leituras
-   * periódicas não passam isto: nelas vale a informação mais recente (`listing-latest-wins.ts`).
+   * Reflexo de um envio NOSSO ao Airbnb (aceito ou recusado): os campos ENVIADOS, em que o anúncio é a referência. Os
+   * demais seguem a informação mais recente (`listing-latest-wins.ts`), como nas leituras periódicas, que não passam isto.
    */
-  sovereign?: boolean;
+  sovereign?: readonly string[];
   /** Campos em que a pessoa escolheu "usar o do Airbnb" numa diferença em aberto. */
   accept?: readonly string[];
 }): Promise<{ title: string }> {
@@ -717,7 +717,7 @@ export async function applyListingToProperty(args: {
     hostView: args.host ? validView(hostPropertyPatch(args.host, {})) : {},
     manual: manual ? { listing: manual, dossier: manualCurrent?.value ?? null } : null,
     source: args.host ? "full" : "channel",
-    ...(args.sovereign ? { sovereign: true } : {}),
+    ...(args.sovereign ? { sovereign: args.sovereign } : {}),
     ...(args.accept?.length ? { accept: args.accept } : {}),
   });
   if (Object.keys(merge.patch).length) {

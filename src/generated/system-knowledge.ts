@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-28T16:29:27.388Z";
+export const GENERATED_AT = "2026-12-28T16:31:28.787Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8919,10 +8919,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:restoreFromAirbnb",
     "kind": "rule",
     "title": "Regra — restoreFromAirbnb",
-    "content": "O Airbnb é a FONTE DA VERDADE do que existe no anúncio. Se o envio de uma alteração falhar,\no sistema volta ao valor do Airbnb (guardado em `raw_settings`/`listing_meta`) em vez de\nficar com um valor que o anúncio não tem.",
+    "content": "O Airbnb é a FONTE DA VERDADE do que existe no anúncio. Se o envio de uma alteração falhar,\no sistema volta ao valor do Airbnb (guardado em `raw_settings`/`listing_meta`) em vez de\nficar com um valor que o anúncio não tem. Só os campos do envio voltam; o resto segue a informação mais recente.",
     "source_path": "src/lib/listing-writeback.server.ts",
     "audience": [],
-    "content_hash": "8b2e622ad35c0bb26d74f7015abb08ff"
+    "content_hash": "edbd69031040494c14dfde638f7e143b"
   },
   {
     "doc_key": "rule:resume",
@@ -12105,10 +12105,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/channex-listing.server.ts:35204",
     "kind": "rule",
     "title": "Regra em channex-listing.server.ts",
-    "content": "Reflexo de um envio NOSSO ao Airbnb (aceito ou recusado): o anúncio é a referência e entra no imóvel. As leituras\nperiódicas não passam isto: nelas vale a informação mais recente (`listing-latest-wins.ts`).",
+    "content": "Reflexo de um envio NOSSO ao Airbnb (aceito ou recusado): os campos ENVIADOS, em que o anúncio é a referência. Os\ndemais seguem a informação mais recente (`listing-latest-wins.ts`), como nas leituras periódicas, que não passam isto.",
     "source_path": "src/lib/channex-listing.server.ts",
     "audience": [],
-    "content_hash": "d53248667437f0449ee9a14e25fde416"
+    "content_hash": "a4a79765f37cdff2d3bcc404e48f1d4a"
   },
   {
     "doc_key": "rule:src/lib/channex-messages-app.server.ts:0",
@@ -15090,7 +15090,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "10aae2ed8d1f40a71d780844330d9426"
   },
   {
-    "doc_key": "rule:src/lib/listing-latest-wins.ts:5631",
+    "doc_key": "rule:src/lib/listing-latest-wins.ts:5359",
+    "kind": "rule",
+    "title": "Regra em listing-latest-wins.ts",
+    "content": "Reflexo de um envio nosso ao Airbnb (aceito ou recusado): SÓ nos campos enviados o anúncio é a referência; os\ndemais seguem a regra normal. Nunca desfaz uma diferença já registrada e mantida.",
+    "source_path": "src/lib/listing-latest-wins.ts",
+    "audience": [],
+    "content_hash": "cd458c6f9e1aeaf04d09182f26a49752"
+  },
+  {
+    "doc_key": "rule:src/lib/listing-latest-wins.ts:5697",
     "kind": "rule",
     "title": "Regra em listing-latest-wins.ts",
     "content": "Campo ainda sem impressão guardada (primeira leitura com a regra) e o imóvel foi editado depois da última\nsincronização. Não há prova de qual lado mudou: o Dossiê fica, marcado para conferir (`amb`), e nada é enviado.",
