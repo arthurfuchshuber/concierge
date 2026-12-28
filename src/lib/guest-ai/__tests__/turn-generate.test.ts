@@ -1664,7 +1664,7 @@ describe("C.2 · Router Elástico na Guest AI (chave GUEST_AI_ROUTER)", () => {
       expect(escalatableRefusal(refused("semantic_block", ["unauthorized_commitment", b]))).toBe(false);
     }
     expect([...GUEST_NEVER_ESCALATE_BLOCKS].sort()).toEqual(
-      ["ambiguous_topic_commitment", "emergency_without_escalation", "output_guard_failed", "output_sensitive_content", "protected_topic_second_action"],
+      ["ambiguous_topic_commitment", "emergency_without_escalation", "output_guard_failed", "output_sensitive_content", "problem_still_open", "protected_topic_second_action"],
     );
     for (const c of ["credentials_present", "guard_blocked", "guard_failed", "guard_ambiguous", "guard_missing", "scope_refused", "ai_paused_by_team", "compose_over_budget"]) {
       expect(retryReason(refused(c))).toBeNull();

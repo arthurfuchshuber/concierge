@@ -11,6 +11,9 @@ import { isProblemHandoff } from "@/lib/guest-ai/orchestrator/handoff-scope";
 import type { ModelDecision } from "@/lib/guest-ai/orchestrator/contracts";
 import { PROBLEM_STILL_OPEN_NOTE } from "@/lib/guest-ai/policy/team-topic";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
+import { HANDOFF_TOOL } from "@/lib/ai-core/elasticity";
+import { searchWeb } from "@/lib/guest-ai/tools/web-search";
+import { diagnosisNeedsTeam, VISUAL_CATEGORIES } from "@/lib/guest-ai/vision/analyzer";
 import { buildSystemPrompt } from "@/lib/guest-ai/system-prompt";
 import { generateGuestAiTurn, type GenerationTrace, type TurnGenerateDeps } from "@/lib/guest-ai/turn/generate.server";
 import { ctx, history, turn, v6 } from "./helpers/b23-chain";
@@ -48,7 +51,7 @@ describe("transferência só por problema relatado", () => {
     ["emergência", { intents: ["problem_report", "emergency"] }],
     ["pedido formal", { intents: ["problem_report", "formal_change_request"], formalChangeRequests: ["cancellation"] }],
     ["pergunta com botões", { teamDecision: { subject: "other", question: "?", options: [] } }],
-    ["dano visto na foto", { visualDiagnosis: { requiresStaffIntervention: true } }],
+    ["dano visto na foto", { visualDiagnosis: { requiresStaffIntervention: true, uncertainty: "low" } }],
     ["caso já aberto", { caseRelation: "related" }],
   ])("%s fica de fora", (_n, over) => expect(is(over)).toBe(false));
 });
@@ -123,10 +126,52 @@ describe("a leitura pronta na nova tentativa", () => {
     const r = await run([okJson(v6({ strategy: "clarify", reply: REFUSED, intents: ["problem_report"], caseRelation: "no_open_case" })), conducts], () => "not_yet");
     expect(r.notes).toEqual([false, false]);
   });
-  it("transferiu na primeira, sem recusa ⇒ não há chamada nova: vale o que a IA decidiu", async () => {
-    const r = await run([keeps], () => "not_yet");
+  it("transferiu na primeira e ainda cabe orientação ⇒ relê uma vez, sabendo disso, e a IA conduz", async () => {
+    const r = await run([keeps, conducts], () => "not_yet");
+    expect(r.notes).toEqual([false, true]);
+    expect(r).toMatchObject({ text: "A água sai fria ou não sai?", handoff: false });
+    expect(r.trace.retry_reason).toContain(PROBLEM_STILL_OPEN_NOTE);
+  });
+  it("releu e manteve ⇒ transfere, sem terceira chamada", async () => {
+    const r = await run([keeps, keeps, conducts], () => "not_yet");
+    expect(r.notes).toEqual([false, true]);
+    expect(r.handoff).toBe(true);
+  });
+  it.each([["risk"], ["proven"], [null]] as const)("transferiu na primeira com leitura %s ⇒ não há chamada nova", async (v) => {
+    const r = await run([keeps], () => v);
     expect(r.notes).toEqual([false]);
     expect(r.handoff).toBe(true);
+  });
+  it("a releitura falha ⇒ vale a resposta que já estava pronta, com a transferência", async () => {
+    const r = await run([keeps, { kind: "ok", raw: "isto não é json" } as unknown as ProviderOutcome], () => "not_yet");
+    expect(r).toMatchObject({ text: "O chuveiro caiu da parede. A água ficou fechada?", handoff: true });
+  });
+  it("vale também quando a foto, sozinha, não permitia concluir", async () => {
+    const uncertain = { hasIncident: true, category: VISUAL_CATEGORIES[0], severity: "medium", detectedApplianceOrFixture: "chuveiro", visualEvidence: "painel do chuveiro", userFriendlyDiagnosis: "não dá para concluir", suggestedAction: "testar", uncertainty: "high", requiresStaffIntervention: true };
+    const r = await run([okJson(problem({ reply: "O chuveiro caiu da parede. A água ficou fechada?", visualDiagnosis: uncertain })), conducts], () => "not_yet");
+    expect(r.handoff).toBe(false);
+  });
+});
+
+describe("a foto que não permite concluir não chama a equipe sozinha", () => {
+  const d = (over: Record<string, unknown>) => diagnosisNeedsTeam({ hasIncident: true, severity: "medium", uncertainty: "low", requiresStaffIntervention: true, ...over } as never);
+  it("leitura confiável chama; incerta não; gravidade alta chama sempre", () => {
+    expect(d({})).toBe(true);
+    expect(d({ uncertainty: "high" })).toBe(false);
+    expect(d({ uncertainty: "high", severity: "high" })).toBe(true);
+  });
+});
+
+describe("não saber resolver leva a investigar, não a transferir", () => {
+  const p = buildSystemPrompt("airbnb", undefined, { phase: "in_stay" });
+  it("roteiro, busca e passagem dizem a mesma coisa, sem assunto nenhum", () => {
+    expect(p).toContain("Problema que você ainda não sabe resolver é motivo para investigar, não para transferir");
+    expect(p).toContain("passe-o antes de envolver uma pessoa");
+    expect(p).toContain("peça esse detalhe em vez de tratá-la como inexistente");
+    expect(p).not.toContain("o estável dispensa consulta");
+    expect(searchWeb.spec.description).toContain("como funciona ou se resolve algo que você identificou");
+    expect(HANDOFF_TOOL.description).toContain("Não saber como resolver");
+    expect(p.slice(p.indexOf("Problema que você ainda não sabe"), p.indexOf("Busca na web (search_web)"))).not.toMatch(/chuveiro|disjuntor|aparelho/i);
   });
 });
 
