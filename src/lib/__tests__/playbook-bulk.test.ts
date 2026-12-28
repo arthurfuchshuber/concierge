@@ -12,7 +12,7 @@ vi.mock("@tanstack/react-start", () => {
   return { createServerFn: () => make(), createServerOnlyFn: <T,>(fn: T) => fn };
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: (t: string) => from(t) } }));
 const audit = vi.fn(async () => undefined);
 vi.mock("@/lib/permissions/permission.repository.server", () => ({ recordAudit: audit }));
 vi.mock("@/lib/db-errors.server", () => ({

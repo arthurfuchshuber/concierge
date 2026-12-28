@@ -301,7 +301,6 @@ export const runGetReservationJourney = createServerOnlyFn(async (data: ReturnTy
       );
       if (tw) payout = tw;
     }
-    const payoutAmount = payout && Number(payout.net_total) > 0 ? Number(payout.net_total) : null;
 
     // ---- 2. Imóvel e proprietário ----
     const { data: prop } = await db
@@ -314,6 +313,12 @@ export const runGetReservationJourney = createServerOnlyFn(async (data: ReturnTy
       owner_id: string | null;
       owner_contact_id: string | null;
     } | null;
+    // Fase 52: o valor da reserva só sai para quem vê o financeiro da conta dona do imóvel (nunca para prestador).
+    const { canSeeReservationMoney } = await import("@/lib/provider-boundary.server");
+    const payoutAmount =
+      payout && Number(payout.net_total) > 0 && (await canSeeReservationMoney(context, property?.owner_id ?? null))
+        ? Number(payout.net_total)
+        : null;
     let ownerName: string | null = null;
     let ownerPhone: string | null = null;
     let ownerPhoneCountry: string | null = null;

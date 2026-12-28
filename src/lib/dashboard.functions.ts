@@ -1085,18 +1085,27 @@ const BatchInput = z.object({
 /**
  * REGRA (titular, 14/12/2026): informação financeira NUNCA aparece para usuário externo. Sem `financial_view`
  * (o titular sempre tem), o card não recebe repasse nem os dados financeiros da reserva; a taxa de limpeza
- * (informação de limpeza) continua. Falha na consulta da permissão = sem financeiro (falha fechada).
+ * (informação de limpeza) continua para a equipe. Falha na consulta da permissão = sem financeiro (falha fechada).
+ * Fase 52: prestador de serviço também não recebe a taxa de limpeza da reserva (o preço da própria limpeza fica: a
+ * escolha Normal/Completa ao finalizar depende dele). A conta conferida é a MESMA que `accessiblePropertyIds` usou:
+ * sem conta informada, vale a conta em que a pessoa atua, nunca a própria pessoa como se fosse titular.
  */
 async function stripArrivalFinancials(
   context: { supabase: unknown; userId: string },
   ownerId: string | null | undefined,
   rows: ArrivalRow[],
 ): Promise<ArrivalRow[]> {
+  if (rows.length === 0) return rows;
+  const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
+  const accountId = await resolveAuthorizedAccountOwnerId(context.supabase as never, context.userId, ownerId ?? null);
   const { hasMemberPermission } = await import("@/lib/member-permissions.server");
-  const allowed = await hasMemberPermission(context.supabase as never, context.userId, ownerId ?? context.userId, "financial_view");
+  const allowed = await hasMemberPermission(context.supabase as never, context.userId, accountId, "financial_view");
   if (allowed) return rows;
+  const { isServiceProviderIn } = await import("@/lib/provider-boundary.server");
+  const isProvider = await isServiceProviderIn(context.userId, accountId).catch(() => true);
   return rows.map((r) => ({
     ...r,
+    ...(isProvider ? { cleaningFee: null } : {}),
     platformDetails: [],
     payoutAmount: null,
     netTotal: null,
@@ -1159,10 +1168,10 @@ export const runListDashboardArrivalsBatch = createServerOnlyFn(async (data: Ret
       if (r.kind !== "checkout" || r.range === "tomorrow" || manual.length === 0) return b;
       return { rows: [...b.rows, ...manual] };
     });
-    const gated = await Promise.all(
-      results.map(async (g) => ({ ...g, rows: await stripArrivalFinancials(context, data.ownerId, g.rows) })),
-    );
-    return { results: gated };
+    // Uma conferência só para o lote inteiro; as linhas voltam para a lista de onde saíram.
+    const gated = await stripArrivalFinancials(context, data.ownerId, results.flatMap((g) => g.rows));
+    let at = 0;
+    return { results: results.map((g) => ({ ...g, rows: gated.slice(at, (at += g.rows.length)) })) };
   });
 
 // ----- Mutations -----
@@ -2989,6 +2998,12 @@ export const runGetOccupancyBoard = createServerOnlyFn(async (data: ReturnType<t
         };
       })
       .filter((r): r is NonNullable<typeof r> => !!r);
+
+    // Fase 52: o valor da reserva no calendário segue a mesma regra dos cards.
+    const { resolveAuthorizedAccountOwnerId } = await import("@/lib/account-scope.server");
+    const accountId = await resolveAuthorizedAccountOwnerId(context.supabase as never, context.userId, data.ownerId ?? null);
+    const { canSeeReservationMoney } = await import("@/lib/provider-boundary.server");
+    if (!(await canSeeReservationMoney(context, accountId))) for (const s of stays) if (s.amount != null) s.amount = null;
 
     return { start, days, properties, stays, freeToday, twinRows };
   });

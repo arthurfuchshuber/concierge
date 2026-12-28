@@ -23,6 +23,11 @@ vi.mock("@tanstack/react-start", () => {
   return { createServerFn: () => make(), createServerOnlyFn: <T>(fn: T) => fn };
 });
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return dbClient({ kind: "service_role" });
+  },
+}));
 vi.mock("@/lib/audit-log.server", () => ({ writeAuditLog: h.audit }));
 vi.mock("@/lib/permissions/permission.enforce.server", () => ({ enforce: async () => undefined }));
 vi.mock("@/lib/account-scope.server", () => ({
@@ -72,6 +77,8 @@ const SEM_PERMISSAO = /Não foi possível salvar: você não tem permissão para
 beforeAll(() => {
   startDb(SEED);
   expect(applyPropertyPolicies()).toBeGreaterThanOrEqual(10);
+  psql(`CREATE TABLE IF NOT EXISTS public.service_providers (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), member_user_id uuid);
+    GRANT SELECT ON public.service_providers TO service_role;`);
 }, 120_000);
 afterAll(() => stopDb());
 beforeEach(() => {
