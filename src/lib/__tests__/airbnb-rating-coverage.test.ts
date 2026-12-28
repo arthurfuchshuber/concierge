@@ -39,6 +39,7 @@ beforeEach(() => {
   db.updates = [];
   db.rows = {};
   vi.unstubAllGlobals();
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "chave-de-teste");
 });
 
 describe("extração da nota (JSON real da página pública)", () => {

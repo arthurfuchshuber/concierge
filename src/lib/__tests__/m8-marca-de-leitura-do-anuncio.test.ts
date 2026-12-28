@@ -63,6 +63,7 @@ const details = (over: Row = {}): Row => ({ id: LISTING, name: "Casa Teste", ...
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   vi.stubEnv("CHANNEX_API_KEY", "chave-de-teste");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "chave-de-teste");
   st.row = {
     property_id: "p1", airbnb_listing_id: LISTING, channex_channel_id: "0a1b2c3d-0000-4000-8000-000000000001",
     listing_meta: { title: "Casa Teste" }, raw_settings: { live_listing: structuredClone(BLOCKS) }, normalized: {},

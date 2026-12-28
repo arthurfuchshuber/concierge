@@ -1,3 +1,4 @@
+import { ListingDivergenceBanner } from "@/components/dashboard/ListingDivergenceBanner";
 import { listingExtraField, listingField, listingFieldPatch, listingRowAlwaysVisible } from "@/lib/playbook-listing-fields";
 import { pushListingSettingsFn } from "@/lib/listing-writeback.functions";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -330,7 +331,9 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
   const [shown, setShown] = useState<string[]>([]);
 
   const sections = useMemo(() => (query.data ? buildPlaybook(query.data.source) : []), [query.data]);
-  const refresh = () => qc.invalidateQueries({ queryKey: ["playbook", propertyId] });
+  const refresh = async () => {
+    await Promise.all([qc.invalidateQueries({ queryKey: ["playbook", propertyId] }), qc.invalidateQueries({ queryKey: ["listing-divergences"] })]);
+  };
 
   async function run(action: () => Promise<unknown>, ok: string) {
     setBusy(true);
@@ -519,6 +522,8 @@ export function PlaybookPage({ propertyId }: { propertyId: string }) {
           onBack={() => navigate({ to: "/admin/proprietarios" })}
           className="-mx-2.5 -mt-5 -mb-[14px] sm:-mx-5 lg:m-0 lg:rounded-[16px] print:hidden"
         />
+
+        <ListingDivergenceBanner propertyId={propertyId} />
 
         <SearchActionRow
           value={q}

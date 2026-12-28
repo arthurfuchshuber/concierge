@@ -531,6 +531,7 @@ async function createFromListing(
       channelId: l.channelId,
       propertyId,
       ownerId: accountId,
+      newProperty: true,
     });
     return { propertyId, title: l.title, pending: await finishLinked(admin, propertyId, l.title) };
   } catch (e) {

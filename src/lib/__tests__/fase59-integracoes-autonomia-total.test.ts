@@ -207,7 +207,24 @@ describe("Asaas: cobrar", () => {
 describe("Asaas: pagar", () => {
   it("dois toques ao mesmo tempo pagam uma vez só", async () => {
     asaasOk();
-    const r = await Promise.all([asaas.runCreateAsaasTransfer(transfer(), ctx), asaas.runCreateAsaasTransfer(transfer(), ctx)]);
+    // Os dois toques ficam parados na consulta de saldo, já depois da conferência "este pedido existe?", e só então seguem
+    // juntos: é a janela real da corrida, decidida pela reserva única no banco. (Disparar os dois no mesmo instante fazia o
+    // vitest entregar o módulo de verdade, sem simulação, ao segundo `import()` simultâneo, e o teste falhava por isso.)
+    const send = globalThis.fetch;
+    let waiting = 0;
+    let release = () => {};
+    const gate = new Promise<void>((ok) => { release = ok; });
+    vi.stubGlobal("fetch", async (url: string, init: { method: string; body?: string }) => {
+      if (url.includes("/finance/balance")) { waiting += 1; await gate; }
+      return send(url, init as RequestInit);
+    });
+    const first = asaas.runCreateAsaasTransfer(transfer(), ctx);
+    await vi.waitFor(() => expect(waiting).toBe(1));
+    const second = asaas.runCreateAsaasTransfer(transfer(), ctx);
+    await vi.waitFor(() => expect(waiting).toBe(2));
+    expect(t("asaas_transfers")).toHaveLength(0);
+    release();
+    const r = await Promise.all([first, second]);
     expect(r.filter((x) => !x.replayed)).toHaveLength(1);
     expect(posts("/v3/transfers")).toHaveLength(1);
     expect(posts("/v3/transfers")[0]!.body).toMatchObject({ pixAddressKey: "52998224725", externalReference: `cia:${REQ}` });
