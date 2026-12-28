@@ -36,6 +36,7 @@ import { applyAlterationRequest } from "@/lib/channex-platform-events.server";
 import { puxarFeedReservas } from "@/lib/channex-webhook.server";
 import { PLATFORM_CHANGE_REASON } from "@/lib/guest-ai-incidents/contracts";
 import { requestGuestAiReply } from "@/lib/guest-ai/slot.server";
+import { sentData } from "./helpers/turn-provider";
 
 const id = (p: string, n = 1) => `${p}0000000-0000-4000-8000-00000000000${n}`;
 const CONV = id("c"), MSG = id("e"), PROP = id("b"), OWNER = id("a"), RES = id("d"), ROOM = id("f");
@@ -69,7 +70,7 @@ const FRESH = v6({ reply: "Tudo certo, a reserva já está para 3 hóspedes.", g
 const mount = (t: Tables, answers: unknown[], rpcs: Parameters<typeof turnRpcs>[0] = {}) => {
   const db = assemblyDb(t, turnRpcs({ guest_ai_release_unsent_turn: () => 1, ...rpcs }));
   Object.assign(edge, { client: db.client, answers, requests: [] });
-  return { db, turns: () => (edge.requests as Request[]).filter(isTurn).map((r) => String(r.messages[1]?.content ?? "")) };
+  return { db, turns: () => (edge.requests as Request[]).filter(isTurn).map((r) => sentData(r.messages)) };
 };
 const reply = () => requestGuestAiReply({ surface: "airbnb", conversationId: CONV, messageId: MSG, expectedOwnerId: OWNER, longTurn: true });
 const channel = async (client: unknown) => {

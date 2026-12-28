@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assemblyDb, turnRpcs, type Row, type Tables } from "./helpers/montagem-real";
 import { v6 } from "./helpers/b23-chain";
+import { sentData } from "./helpers/turn-provider";
 
 type Request = { messages: Array<{ role: string; content: unknown }> };
 const edge = vi.hoisted(() => ({ client: null as unknown, answers: [] as unknown[], requests: [] as unknown[], push: [] as unknown[], reader: '{"action":"none"}', writing: null as null | (() => void) }));
@@ -76,7 +77,7 @@ async function attend(t: Tables, answers: unknown, o: { env?: Record<string, str
   return {
     r,
     turn,
-    data: String(turn[0]?.messages[1]?.content ?? ""),
+    data: sentData(turn[0]?.messages ?? []),
     gaps: [...db.gaps],
     push: [...edge.push],
     rpc: (fn: string) => db.calls.filter((c) => c.fn === fn).map((c) => c.args),
@@ -139,7 +140,7 @@ describe("o que a IA lê", () => {
     const refused = v6({ reply: "Dá sim, o check-in é a partir das 15h.", intents: ["formal_change_request"], formalChangeRequests: [], groundedOn: [] });
     const a = await attend(scene("Que horas é o check-out?"), [refused, says()], { env: { GUEST_AI_GROUPED_SHEET: key } });
     expect(a.turn).toHaveLength(2);
-    for (const r of a.turn) expect(String(r.messages[1]!.content)).toContain(mark);
+    for (const r of a.turn) expect(sentData(r.messages)).toContain(mark);
     expect(a.rpc("guest_ai_record_trace")).toMatchObject([{ p_trace: { blocked_detail: expect.stringContaining(`ficha:${format}, `) } }]);
   });
 
@@ -479,7 +480,7 @@ describe("o que entrou em 27/12", () => {
         { longTurn: true, maxTurnCostUsd: 0.3, ops: async () => undefined },
       );
       const turn = (edge.requests as Request[]).filter(isTurn);
-      return { r: r as { state?: string; result?: { text: string | null; internalQuestion?: string | null } }, turn, data: String(turn[0]?.messages[1]?.content ?? ""), others: edge.requests.length - turn.length, gaps: [...db.gaps], calls: db.calls.map((c) => c.fn), saved: db.calls.filter((c) => c.fn === "guest_ai_store_turn").map((c) => c.args) };
+      return { r: r as { state?: string; result?: { text: string | null; internalQuestion?: string | null } }, turn, data: sentData(turn[0]?.messages ?? []), others: edge.requests.length - turn.length, gaps: [...db.gaps], calls: db.calls.map((c) => c.fn), saved: db.calls.filter((c) => c.fn === "guest_ai_store_turn").map((c) => c.args) };
     };
     it("a IA vê por que voltou e o que ela mesma já respondeu", async () => {
       const a = await again(says({ reply: "Se ajudar a decidir, estou por aqui para o que faltar.", groundedOn: ["ctx:consulta_parada"] }));

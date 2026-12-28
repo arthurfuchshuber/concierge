@@ -61,6 +61,7 @@ async function run(
     beforeNetwork?: () => Promise<boolean>;
     chars?: number;
     cap?: number;
+    messages?: ComposedPrompt["messages"];
   } = {},
 ) {
   const seen: ProviderRequest[] = [];
@@ -86,7 +87,7 @@ async function run(
         });
   const prompt: ComposedPrompt = {
     system: "S".repeat(o.chars ?? 120_000),
-    messages: [{ role: "user", content: "oi" }],
+    messages: o.messages ?? [{ role: "user", content: "oi" }],
     sourceIds: null,
     promptVersion: "t",
   };
@@ -122,6 +123,15 @@ async function run(
     lastTool: () => seen.at(-1)!.messages.filter((m) => m.role === "tool").at(-1)?.content,
   };
 }
+
+describe("entrada dividida", () => {
+  it("quem recebe o caso lê as mesmas mensagens, com os mesmos rótulos e na mesma ordem", async () => {
+    const messages: ComposedPrompt["messages"] = ["<dossies>\nficha\n</dossies>", "<historico>\nconversa\n</historico>", "correção"].map((content) => ({ role: "user", content }));
+    const r = await run([ask(PASS), say("ok")], { messages });
+    expect(r.models).toEqual([MODEL_RESERVA, MODEL_TITULAR]);
+    for (const call of r.seen) expect(call.messages.slice(1, 4)).toEqual(messages);
+  });
+});
 
 describe("chave", () => {
   it("desligada por padrão; ligada, não vale com um modelo fixado", () => {

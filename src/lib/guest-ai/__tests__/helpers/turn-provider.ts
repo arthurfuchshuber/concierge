@@ -17,3 +17,7 @@ export function fakeProvider(outcome: ProviderOutcome | ((n: number) => Provider
   return p;
 }
 export const okJson = (body: unknown, usage = { inputTokens: 900, outputTokens: 120, totalTokens: 1020 }): ProviderOutcome => ({ kind: "ok", text: JSON.stringify(body), finishReason: "stop", usage, requestId: "req-1" });
+
+/** O que foi ao modelo como dados do turno, seja numa mensagem só ou dividido: as mensagens de usuário, na ordem. */
+export const sentData = (messages: ReadonlyArray<{ role: string; content: unknown }>): string =>
+  messages.filter((m) => m.role === "user").map((m) => String(m.content)).join("\n\n");
