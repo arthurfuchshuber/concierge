@@ -21,6 +21,7 @@ vi.mock("@/lib/ai-cost/metered-fetch.server", () => ({ AI_GATEWAY_BASE_URL: "htt
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/permissions/permission.enforce.server", () => ({ enforce: async () => undefined }));
 vi.mock("@/lib/account-scope.server", () => ({ resolveAuthorizedAccountOwnerId: async (_db: unknown, userId: string) => userId }));
+vi.mock("@/lib/account-management.server", () => ({ COMPANY_OWNER_ONLY_MESSAGE: "Por enquanto, só o titular da conta conecta e opera esta integração." }));
 vi.mock("@/lib/audit-log.server", () => ({ writeAuditLog: async () => undefined }));
 vi.mock("@/lib/address-coords.server", () => ({ hasAddress: () => false, geocodeAddress: async () => null }));
 vi.mock("@/lib/integration-raw.server", () => ({ saveIntegrationRawRecord: async () => undefined, saveIntegrationRawRecords: async () => undefined }));

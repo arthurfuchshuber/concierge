@@ -7,7 +7,7 @@ const O = "owner", U = "user";
 const ports = (o: Partial<FiscalGuardPorts> = {}): FiscalGuardPorts => ({ moduleEnabled: async () => true, ...o });
 const ACTIONS = ["empresas.ver","empresas.cadastrar","empresas.certificado","empresas.desativar","documentos.ver","documentos.preparar","documentos.consultar","documentos.baixar","documentos.cancelar-preparar","autorizacoes.ver","autorizacoes.autorizar","autorizacoes.rejeitar","provedor.ver","provedor.configurar","provedor.webhook","provedor.testar","auditoria"] as const;
 
-describe("FiscalGuard (owner_only)", () => {
+describe("FiscalGuard (titular ou sócio)", () => {
   it("módulo desabilitado nega até o dono", async () => {
     await expect(requireFiscalAccess(ports({ moduleEnabled: async () => false }), { userId: O, ownerId: O, action: "documentos.ver" })).rejects.toMatchObject({ code: "module_disabled", httpStatus: 403 });
   });
@@ -22,6 +22,18 @@ describe("FiscalGuard (owner_only)", () => {
   it("não-titular não descobre se o módulo está habilitado (mesmo erro com módulo ligado ou desligado)", async () => {
     const off = requireFiscalAccess(ports({ moduleEnabled: async () => false }), { userId: U, ownerId: O, action: "documentos.ver" });
     await expect(off).rejects.toMatchObject({ code: "not_owner" });
+  });
+  it("sócio da conta passa em toda ação; sócio de OUTRA conta, não (28/12/2026)", async () => {
+    const p = ports({ isPartner: async (u, o) => u === "socio" && o === O });
+    for (const a of ACTIONS) await requireFiscalAccess(p, { userId: "socio", ownerId: O, action: a });
+    await expect(requireFiscalAccess(p, { userId: "socio", ownerId: "outra-conta", action: "documentos.ver" })).rejects.toMatchObject({ code: "not_owner", httpStatus: 403 });
+    await expect(requireFiscalAccess(p, { userId: "membro", ownerId: O, action: "documentos.ver" })).rejects.toMatchObject({ code: "not_owner" });
+  });
+  it("sócio com módulo desligado recebe module_disabled; leitura do vínculo que falha nega", async () => {
+    const off = ports({ isPartner: async () => true, moduleEnabled: async () => false });
+    await expect(requireFiscalAccess(off, { userId: "socio", ownerId: O, action: "documentos.ver" })).rejects.toMatchObject({ code: "module_disabled" });
+    const broken = ports({ isPartner: async () => { throw new Error("banco fora"); } });
+    await expect(requireFiscalAccess(broken, { userId: "socio", ownerId: O, action: "documentos.ver" })).rejects.toMatchObject({ code: "not_owner" });
   });
   it("contexto vazio é entrada inválida (400), nunca acesso", async () => {
     await expect(requireFiscalAccess(ports(), { userId: "", ownerId: "", action: "documentos.ver" })).rejects.toMatchObject({ code: "invalid_input", httpStatus: 400 });

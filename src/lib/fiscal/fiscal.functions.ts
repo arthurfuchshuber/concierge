@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
- * Funções de servidor do módulo fiscal. TODA função passa por `authorizeFiscal` (módulo habilitado + titular da conta: `owner_only`).
+ * Funções de servidor do módulo fiscal. TODA função passa por `authorizeFiscal` (módulo habilitado + titular ou sócio da conta).
  * Ninguém mais — nem admin SaaS, admin operacional, membro ou prestador — tem caminho aqui (403).
  */
 const Owner = z.object({ ownerId: z.string().uuid().nullish() });
@@ -188,8 +188,9 @@ export const fiscalSetupCompanyWithCertificate = createServerFn({ method: "POST"
     const db = await s.adminDb();
     const { assertTaxIdIsAccountCnpj } = await import("./company-prefill");
     // CNPJ da empresa (do perfil ou informado pelo titular): precisa ser válido; o certificado e a Focus validam o resto.
-    if (!(await assertTaxIdIsAccountCnpj(db, context.userId, data.taxId))) return { ok: false as const, code: "cnpj_invalid" };
-    return s.setupCompanyWithCertificate(db, context.userId, data);
+    const accountId = await s.resolveFiscalAccount(db, context.userId, null);
+    if (!(await assertTaxIdIsAccountCnpj(db, accountId, data.taxId))) return { ok: false as const, code: "cnpj_invalid" };
+    return s.setupCompanyWithCertificate(db, context.userId, data, undefined, accountId);
   });
 
 /** Janelas Fiscal/Serviços/Preferências (mockups A–R). Todas `owner_only` pelo guarda; empresa sempre conferida contra a conta. */
@@ -294,14 +295,17 @@ export const fiscalCompanyPrefill = createServerFn({ method: "GET" })
     const s = await svc();
     if (typed) {
       // Consulta livre de CNPJ só para quem pode cadastrar empresas fiscais na própria conta.
-      await s.authorizeFiscal(context.userId, context.userId, "empresas.cadastrar");
+      await s.authorizeFiscal(context.userId, null, "empresas.cadastrar");
       return lookupCompanyByCnpj(typed);
     }
     const db = await s.adminDb();
-    const { data: ac } = await db.from("account_companies").select("*").eq("owner_id", context.userId).maybeSingle();
+    // Empresa da CONTA: a do titular; o sócio só recebe a da conta em que o guarda o reconhece como sócio.
+    let accountId = await s.resolveFiscalAccount(db, context.userId, null);
+    if (accountId !== context.userId && !(await s.guardPorts(db).isPartner?.(context.userId, accountId))) accountId = context.userId;
+    const { data: ac } = await db.from("account_companies").select("*").eq("owner_id", accountId).maybeSingle();
     const fromProfile = await prefillFromAccountCompany(ac);
     if (fromProfile) return fromProfile;
-    const { data } = await db.from("profiles").select("cpf").eq("id", context.userId).maybeSingle();
+    const { data } = await db.from("profiles").select("cpf").eq("id", accountId).maybeSingle();
     return lookupCompanyByCnpj(data?.cpf);
   });
 
