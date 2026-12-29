@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-29T12:52:25.061Z";
+export const GENERATED_AT = "2026-12-29T13:16:22.838Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -6547,6 +6547,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/assistant/AssistantPanel.tsx",
     "audience": [],
     "content_hash": "4d19f38c974bfc49a8cba94305612c3b"
+  },
+  {
+    "doc_key": "rule:openCardBill",
+    "kind": "rule",
+    "title": "Regra — openCardBill",
+    "content": "A fatura a pagar: a de vencimento mais próximo entre as que vencem hoje ou depois. Fatura já vencida nunca\nconta (o valor dela não é mais o que a pessoa deve) e fatura sem data ou sem valor é ignorada.",
+    "source_path": "src/lib/bank-card-bill.ts",
+    "audience": [],
+    "content_hash": "642b195d358382fca74e1ed529af63e2"
   },
   {
     "doc_key": "rule:openedMeanwhile",

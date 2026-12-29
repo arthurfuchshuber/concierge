@@ -4,6 +4,7 @@ import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
+import { billDueOf } from "@/lib/bank-card-bill";
 import { acceptsConnector, malvoClientUserId, parseMalvoClientUserId, scopeOfInstitution, PERSONAL_BANK_TYPE, type BankScope } from "@/lib/bank-scope";
 
 // CONTAS BANCÁRIAS PJ × PF (29/12/2026, regra do titular; `bank-scope.ts`).
@@ -52,13 +53,15 @@ export const runListBankConnections = createServerOnlyFn(async (input: Scoped<Re
     const [accounts, tx] = await Promise.all([
       supabase
         .from("malvo_accounts")
-        .select("malvo_account_id, malvo_item_id, name, marketing_name, type, subtype, number, bank_data, balance, currency_code, balance_updated_at")
+        .select("malvo_account_id, malvo_item_id, name, marketing_name, type, subtype, number, bank_data, balance, balance_payload, currency_code, balance_updated_at")
         .eq("account_owner_id", userId)
         .in("malvo_item_id", ids),
       supabase.from("malvo_transactions").select("id", { count: "exact", head: true }).eq("account_owner_id", userId).in("malvo_item_id", ids).is("deleted_at", null),
     ]);
     if (accounts.error) throw new Error("Não foi possível ler as contas bancárias. Tente novamente.");
-    return { items: items ?? [], accounts: accounts.data ?? [], transactions: tx.count ?? 0 };
+    // Do registro do saldo só sai o vencimento da fatura usada como valor do cartão (ver `bank-card-bill.ts`).
+    const rows = (accounts.data ?? []).map(({ balance_payload, ...a }) => ({ ...a, bill_due_date: billDueOf(balance_payload) }));
+    return { items: items ?? [], accounts: rows, transactions: tx.count ?? 0 };
   });
 
 export const getBankConnectToken = createServerFn({ method: "POST" })

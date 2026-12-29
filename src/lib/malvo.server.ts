@@ -11,6 +11,7 @@
  */
 // Comparação canônica em tempo constante (Fase 6, 08/12/2026): sem cópia local.
 import { safeEqual } from "@/lib/cron-auth.server";
+import { openCardBill, todayInBrazil } from "@/lib/bank-card-bill";
 import { acceptsConnector, connectorTypesFor, malvoClientUserId, parseMalvoClientUserId, PERSONAL_BANK_TYPE, type BankScope } from "@/lib/bank-scope";
 
 const BASE = "https://api.malvo.io";
@@ -318,6 +319,11 @@ export async function syncMalvoItem(itemId: string, ownerHint?: string | null, o
   for (const acc of accounts) {
     const balance = await malvoFetch(`/accounts/${encodeURIComponent(acc.id)}/balance`).catch(() => null);
     if (balance) await saveRaw(owner, "account_balance", [balance], { parent: acc.id, idKey: "__none", itemId });
+    // Faturas do cartão: lidas ANTES de gravar a conta, porque o valor mostrado no cartão é o da fatura a vencer.
+    const isCard = acc.type === "CREDIT" || acc.subtype === "CREDIT_CARD";
+    const bills = isCard ? await pageAll(`/bills?accountId=${encodeURIComponent(acc.id)}`).catch(() => []) : [];
+    if (bills.length) await saveRaw(owner, "bill", bills, { itemId });
+    const bill = isCard ? openCardBill(bills, todayInBrazil()) : null;
     const { data: prev } = await db.from("malvo_accounts").select("last_tx_sync_at").eq("malvo_account_id", acc.id).maybeSingle();
     await db.from("malvo_accounts").upsert(
       {
@@ -332,9 +338,10 @@ export async function syncMalvoItem(itemId: string, ownerHint?: string | null, o
         owner_name: acc.owner ?? null,
         tax_number: acc.taxNumber ?? null,
         currency_code: acc.currencyCode ?? null,
-        balance: num(balance?.balance ?? acc.balance),
+        // Cartão com fatura a vencer mostra o valor da fatura; o saldo informado pelo Malvo fica em `balance_payload`.
+        balance: bill ? bill.totalAmount : num(balance?.balance ?? acc.balance),
         balance_updated_at: balance?.updateDateTime ?? acc.balanceUpdatedAt ?? null,
-        balance_payload: balance ?? null,
+        balance_payload: bill ? { ...(balance ?? {}), bill } : (balance ?? null),
         credit_data: acc.creditData ?? null,
         bank_data: acc.bankData ?? null,
         payload: acc,
@@ -344,11 +351,6 @@ export async function syncMalvoItem(itemId: string, ownerHint?: string | null, o
       { onConflict: "malvo_account_id" },
     );
     txCount += await syncTransactions(owner, itemId, acc, prev?.last_tx_sync_at ?? null);
-
-    if (acc.type === "CREDIT" || acc.subtype === "CREDIT_CARD") {
-      const bills = await pageAll(`/bills?accountId=${encodeURIComponent(acc.id)}`).catch(() => []);
-      await saveRaw(owner, "bill", bills, { itemId });
-    }
   }
 
   const investments = await pageAll(`/investments?itemId=${encodeURIComponent(itemId)}`).catch(() => []);

@@ -317,7 +317,7 @@ Corpo: `status` (`done`, `pending` ou `canceled`), e opcionais `resolution_note`
 ### Bancos
 
 #### GET /banks
-Bancos conectados em Integrações (Open Finance, Asaas e BTG Pactual pela conexão oficial), com contas e saldos. São da conta inteira, não de um imóvel. Só as contas da empresa (Contas Bancárias PJ): as contas pessoais de cada usuário (Contas Bancárias PF) nunca saem pela API, nem na lista nem no extrato.
+Bancos conectados em Integrações (Open Finance, Asaas e BTG Pactual pela conexão oficial), com contas e saldos. São da conta inteira, não de um imóvel. Só as contas da empresa (Contas Bancárias PJ): as contas pessoais de cada usuário (Contas Bancárias PF) nunca saem pela API, nem na lista nem no extrato. Em cartão de crédito, `balance` é o valor da fatura que ainda vai vencer; quando não há fatura a vencer, é o saldo informado pelo banco.
 
 ```json
 { "data": [ { "id": "…", "name": "BTG Empresas", "source": "open_finance", "status": "connected", "last_synced_at": "…",

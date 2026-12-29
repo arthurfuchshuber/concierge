@@ -1,6 +1,8 @@
 // Rótulos das contas bancárias nos cards de Integrações ("Ag. 0050 · 00877408-7").
 // Função pura, sem dependências, para poder ser testada isoladamente.
 
+import { billDueLabel } from "./bank-card-bill";
+
 export type BankAccountLike = {
   malvo_item_id: string;
   type?: string | null;
@@ -59,6 +61,8 @@ export type BankAccountRow = BankAccountLike & {
   name?: string | null;
   marketing_name?: string | null;
   balance?: number | string | null;
+  /** Vencimento (AAAA-MM-DD) da fatura cujo valor está em `balance`; nulo quando o valor é o saldo do Malvo. */
+  bill_due_date?: string | null;
 };
 
 export const isCreditCard = (a: BankAccountLike) =>
@@ -73,11 +77,12 @@ export function accountTitle(a: BankAccountRow): string {
   return a.marketing_name ?? a.name ?? "Conta";
 }
 
-/** Subtítulo: cartão → "final 9366"; conta → "Ag. 0050 · 00877408-7". */
+/** Subtítulo: cartão → "final 9366" (com fatura a vencer: "final 5961 · fatura vence 04/01"); conta → "Ag. 0050 · 00877408-7". */
 export function accountDetail(a: BankAccountRow): string | null {
   if (isCreditCard(a)) {
     const last4 = (a.number ?? "").replace(/\D/g, "").slice(-4);
-    return last4 ? `final ${last4}` : null;
+    const due = billDueLabel(a.bill_due_date);
+    return [last4 ? `final ${last4}` : null, due ? `fatura vence ${due}` : null].filter(Boolean).join(" · ") || null;
   }
   return formatBankAccount(a);
 }
