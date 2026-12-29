@@ -1205,6 +1205,7 @@ Teste: `__tests__/m75106-responder-so-a-pergunta.test.ts`.
 - Caso real: a pessoa disse a que horas sairia e perguntou onde podia deixar a chave. A IA abriu comentando o horário, que ninguém perguntou, e levou a chave à equipe.
 - O que a pessoa conta para situar o pedido é contexto da resposta: não se repete, confirma nem comenta. "Sair antes não precisa de liberação" só se diz a quem pergunta se pode.
 - Dado que falta no cadastro não é, sozinho, motivo para perguntar à equipe. Combinado simples, de engano pequeno e fácil de corrigir, a IA conclui e responde, sem apresentá-lo como instrução do imóvel. Dinheiro, reserva, liberar entrada ou credencial, segurança e exceção a regra da casa seguem com a equipe.
+- `system.2026-12-29.2`: a quem só informa ou confirma, nada se acrescenta. Saiu a ressalva "sem estar no meio de uma ação", que desfazia a regra: quem contou que estava saindo de viagem recebeu um pedido do cadastro que ninguém perguntou. Quem está executando, decidindo ou travado segue recebendo o próximo passo.
 - Devolver a chave não é liberar entrada. Sem fonte, vale o bom senso, com o imóvel seguro e a chave recuperável. Na persona (`physical_vs_digital_role`), "chaves" saiu dos exemplos de presença física e deu lugar a "levar ou buscar algo no local"; o acesso que depende da equipe (portão remoto, chaves na chegada) não mudou.
 - O roteiro não cresceu: o acréscimo foi pago com cortes de repetição.
 - LIMITE: é orientação ao modelo, sem trava no código; a prova é a leitura de conversas reais.

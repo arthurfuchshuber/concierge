@@ -21,6 +21,12 @@ describe.each(SURFACES)("M7.5.106 (%s)", (surface) => {
     expect(p).not.toMatch(/conte com naturalidade o que já se sabe do momento/);
   });
 
+  it("a quem só informa ou confirma nada se acrescenta, sem ressalva que desfaça a regra; quem está executando segue conduzido", () => {
+    expect(p).toMatch(
+      /acrescente o próximo passo só quando a pessoa está de fato executando, decidindo ou travada[^;]*; a quem só informa ou confirma, não acrescente nada, salvo a sugestão consultiva da estadia já em curso/,
+    );
+  });
+
   it("dado que falta no cadastro não basta para chamar a equipe", () => {
     expect(
       p.split("Dado que falta no cadastro não é, sozinho, motivo para perguntar"),
