@@ -1211,8 +1211,8 @@ Teste: `__tests__/m75106-responder-so-a-pergunta.test.ts`.
 
 ## Leitura antes da resposta (M7.5.106, etapa 2, 29/12/2026 — só com `GUEST_AI_INTERPRETATION=on`)
 Teste: `__tests__/m75106-leitura-antes-da-resposta.test.ts`. Código: `orchestrator/interpretation.ts`.
-- A IA declara `interpretation` antes de `reply`: cada pedido (`excerpt`, `known`, `unknown`) e, à parte, o que a pessoa só contou (`context_only`). Vale para v6, v7 e v8.
+- A IA declara `interpretation` como PRIMEIRA chave, antes de `strategy`, que já escolhe o caminho: cada assunto que espera resposta ou ação, inclusive problema, risco e pedido implícito (`excerpt`, `known`, `unknown`) e, à parte, o que só situa a conversa (`context_only`). Vale para v6, v7 e v8.
 - `teamDecision.why` diz por que só a equipe resolve. Só mede.
 - As duas saem da decisão ANTES do parser: nada adiante decide por elas. Ausente ou malformada não segura a resposta nem gera nova tentativa.
-- Rastro (`blocked_detail`): `leitura:p<pedidos>f<com algo faltando>c<só contexto>`, `ausente` ou `invalida`; `|depois` quando veio depois do reply; `motivo_equipe:<código>`. Nunca texto.
+- Rastro (`blocked_detail`): `leitura:p<pedidos>f<com algo faltando>c<só contexto>`, `ausente` ou `invalida`; `|depois` quando veio depois de `strategy` ou `reply`; `motivo_equipe:<código>`. Nunca texto.
 - Chave desligada: roteiro, contrato e parser idênticos aos anteriores. Ligar é decisão do titular (custo), nunca junto com o PR 902.

@@ -1,5 +1,5 @@
 /**
- * M7.5.106, etapa 2 (titular, 28/12/2026): a IA registra o que entendeu ANTES de escrever a resposta. Cada pedido da
+ * M7.5.106, etapa 2 (titular, 28/12/2026): a IA registra o que entendeu ANTES de escolher o caminho e responder. Cada pedido da
  * mensagem com o que já sabe e o que falta; o que a pessoa só contou fica à parte. É raciocínio e medição: sai da
  * decisão antes do parser, então nada adiante pode decidir por ela. Ausente ou malformada NÃO segura a resposta.
  * Aqui nunca se guarda texto: só contagens e códigos fechados vão ao rastro.
@@ -62,7 +62,9 @@ function readingCode(raw: Obj): string {
   )
     return "leitura:invalida";
   const keys = Object.keys(raw);
-  const late = keys.indexOf("interpretation") > keys.indexOf("reply");
+  // depois do caminho (`strategy`) ou da resposta, a leitura já não ajudou a decidir
+  const at = keys.indexOf("interpretation");
+  const late = ["strategy", "reply"].some((k) => has(raw, k) && keys.indexOf(k) < at);
   return `leitura:p${requests.length}f${requests.filter((r) => (r as Obj)["unknown"] !== null).length}c${context.length}${late ? "|depois" : ""}`;
 }
 
@@ -79,16 +81,25 @@ export function takeInterpretation(raw: Obj): { rest: Obj; code: string } {
   return { rest, code };
 }
 
-const REPLY_AT = '\n "reply": ';
+const FIRST_KEY_AT = '{"strategy": ';
 const QUESTION_AT = ', "question": pergunta objetiva para a equipe';
 
-/** Acrescenta a leitura e o motivo à descrição de QUALQUER versão do formato (v6, v7 ou v8). */
+/** Troca literal que nunca falha calada: o lugar tem de existir uma única vez. */
+function insertAt(spec: string, place: string, replacement: string): string {
+  const parts = spec.split(place);
+  if (parts.length !== 2) throw new Error("interpretation_place_not_found");
+  return parts.join(replacement);
+}
+
+/** Acrescenta a leitura (1ª chave) e o motivo à descrição de QUALQUER versão do formato (v6, v7 ou v8). */
 export function withInterpretation(spec: string): string {
   const { maxItems, excerptMaxChars, noteMaxChars } = INTERPRETATION_LIMITS;
   const optional = `string até ${noteMaxChars} caracteres|null`;
-  const reading = `\n "interpretation": {"requests": [{"excerpt": trecho literal da mensagem atual com o pedido, até ${excerptMaxChars} caracteres, "known": ${optional} (o que já permite responder: fonte, conversa ou conclusão segura), "unknown": ${optional} (só o que falta e muda a resposta; null se nada falta)}], "context_only": [trechos literais do que a pessoa só contou, sem pedir nada]} (escreva antes de reply; um item por pedido, até ${maxItems} em cada lista, vazias quando não houver; reply responde aos requests, e context_only ajuda a entender, não vira assunto),`;
+  const reading = `{"interpretation": {"requests": [{"excerpt": trecho literal, das mensagens deste turno, com o que espera resposta ou ação: pergunta, pedido, problema ou risco, dito ou implícito, até ${excerptMaxChars} caracteres, "known": ${optional} (o que já permite responder: fonte, conversa ou conclusão segura), "unknown": ${optional} (só o que falta e muda a resposta; null se nada falta)}], "context_only": [trechos literais do que só situa a conversa, até ${excerptMaxChars} caracteres cada]} (primeira chave do JSON: escreva antes de decidir e de responder; um item por assunto, até ${maxItems} em cada lista, vazias quando não houver; reply atende aos requests, e context_only ajuda a entender, não vira assunto; sem requests, valem as regras do roteiro para saudação, aviso e silêncio),`;
   const why = `, "why": ${TEAM_WHYS.map((w) => `"${w}"`).join("|")} (por que só a equipe resolve)`;
-  return spec
-    .replace(REPLY_AT, () => reading + REPLY_AT)
-    .replace(QUESTION_AT, () => why + QUESTION_AT);
+  return insertAt(
+    insertAt(spec, FIRST_KEY_AT, `${reading}\n "strategy": `),
+    QUESTION_AT,
+    why + QUESTION_AT,
+  );
 }

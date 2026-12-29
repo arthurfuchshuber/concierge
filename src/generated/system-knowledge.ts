@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-29T00:18:45.967Z";
+export const GENERATED_AT = "2026-12-29T00:22:21.571Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -4896,10 +4896,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:INTERPRETATION_LIMITS",
     "kind": "rule",
     "title": "Regra — INTERPRETATION_LIMITS",
-    "content": "M7.5.106, etapa 2 (titular, 28/12/2026): a IA registra o que entendeu ANTES de escrever a resposta. Cada pedido da\nmensagem com o que já sabe e o que falta; o que a pessoa só contou fica à parte. É raciocínio e medição: sai da\ndecisão antes do parser, então nada adiante pode decidir por ela. Ausente ou malformada NÃO segura a resposta.\nAqui nunca se guarda texto: só contagens e códigos fechados vão ao rastro.",
+    "content": "M7.5.106, etapa 2 (titular, 28/12/2026): a IA registra o que entendeu ANTES de escolher o caminho e responder. Cada pedido da\nmensagem com o que já sabe e o que falta; o que a pessoa só contou fica à parte. É raciocínio e medição: sai da\ndecisão antes do parser, então nada adiante pode decidir por ela. Ausente ou malformada NÃO segura a resposta.\nAqui nunca se guarda texto: só contagens e códigos fechados vão ao rastro.",
     "source_path": "src/lib/guest-ai/orchestrator/interpretation.ts",
     "audience": [],
-    "content_hash": "8415415aec12a8777c1982ebf5b8aff2"
+    "content_hash": "1de3d146fd8f1917bccfa5a42ac71c40"
   },
   {
     "doc_key": "rule:INTERRUPTED_AFTER_MS",

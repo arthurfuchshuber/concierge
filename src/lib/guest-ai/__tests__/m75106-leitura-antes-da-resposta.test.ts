@@ -50,7 +50,6 @@ const reading = {
   context_only: ["pretendemos sair amanhã às 6h"],
 };
 const team = { subject: "other", question: "Podemos trocar o sofá da sala?", options: null };
-const { strategy, ...afterStrategy } = base;
 const on = { interpretation: true } as const;
 const code = (raw: unknown) => {
   const r = parseDecision(raw, on);
@@ -84,24 +83,34 @@ describe("chave ligada", () => {
     ["v6", DECISION_FORMAT_SPEC],
     ["v7", DECISION_FORMAT_SPEC_V7],
     ["v8", DECISION_FORMAT_SPEC_V8],
-  ])("%s: pede a leitura antes do reply e o motivo só dentro de teamDecision", (_, spec) => {
+  ])("%s: a leitura é a primeira chave, e o motivo fica só dentro de teamDecision", (_, spec) => {
     const s = withInterpretation(spec);
     expect(s.split('"interpretation": ')).toHaveLength(2);
-    expect(s.indexOf('"interpretation": ')).toBeLessThan(s.indexOf('\n "reply": '));
+    // a primeira chave do objeto, antes até do caminho escolhido
+    expect(s.slice(s.indexOf("\n{") + 1)).toMatch(/^\{"interpretation": /);
+    expect(s).toContain('\n "strategy": ');
     expect(s.split('"why": ')).toHaveLength(2);
     expect(s).toMatch(/"teamDecision": null \| \{"subject": [^,]+, "why": /);
     for (const w of TEAM_WHYS) expect(s).toContain(`"${w}"`);
   });
 
+  it("se o formato mudar e o encaixe não achar o lugar, quebra em vez de falhar calado", () => {
+    for (const gone of ['{"strategy": ', ', "question": pergunta objetiva para a equipe'])
+      expect(() => withInterpretation(DECISION_FORMAT_SPEC.replace(gone, ""))).toThrow(
+        "interpretation_place_not_found",
+      );
+  });
+
+  it("problema, risco e pedido implícito são assunto; sem pedidos, saudação e aviso seguem o roteiro", () => {
+    const s = withInterpretation(DECISION_FORMAT_SPEC);
+    expect(s).toContain("pergunta, pedido, problema ou risco, dito ou implícito");
+    expect(s).toContain("sem requests, valem as regras do roteiro para saudação, aviso e silêncio");
+  });
+
   it("a decisão que segue adiante é a mesma de quem não declarou leitura", () => {
     const plain = parseDecision({ ...base, teamDecision: team });
     const read = parseDecisionText(
-      JSON.stringify({
-        strategy,
-        interpretation: reading,
-        ...afterStrategy,
-        teamDecision: { ...team, why: "money" },
-      }),
+      JSON.stringify({ interpretation: reading, ...base, teamDecision: { ...team, why: "money" } }),
       on,
     );
     expect(read).toEqual({ ...plain, interpretationCode: "leitura:p1f0c1, motivo_equipe:money" });
@@ -109,9 +118,9 @@ describe("chave ligada", () => {
   });
 
   it("listas vazias são válidas", () => {
-    expect(
-      code({ strategy, interpretation: { requests: [], context_only: [] }, ...afterStrategy }),
-    ).toBe("leitura:p0f0c0");
+    expect(code({ interpretation: { requests: [], context_only: [] }, ...base })).toBe(
+      "leitura:p0f0c0",
+    );
   });
 
   it("ausente, malformada, fora de ordem ou com motivo estranho: a resposta segue e o rastro conta", () => {
@@ -124,25 +133,20 @@ describe("chave ligada", () => {
       { requests: [], context_only: [1] },
       { requests: [], context_only: Array(7).fill("a") },
     ])
-      expect(code({ strategy, interpretation: bad, ...afterStrategy })).toBe("leitura:invalida");
+      expect(code({ interpretation: bad, ...base })).toBe("leitura:invalida");
     expect(code({ ...base, interpretation: reading })).toBe("leitura:p1f0c1|depois");
+    const { strategy, ...rest } = base;
+    expect(code({ strategy, interpretation: reading, ...rest })).toBe("leitura:p1f0c1|depois");
     expect(
-      code({
-        strategy,
-        interpretation: reading,
-        ...afterStrategy,
-        teamDecision: { ...team, why: "porque sim" },
-      }),
+      code({ interpretation: reading, ...base, teamDecision: { ...team, why: "porque sim" } }),
     ).toBe("leitura:p1f0c1, motivo_equipe:invalido");
-    expect(code({ strategy, interpretation: reading, ...afterStrategy, teamDecision: team })).toBe(
+    expect(code({ interpretation: reading, ...base, teamDecision: team })).toBe(
       "leitura:p1f0c1, motivo_equipe:ausente",
     );
   });
 
   it("o rastro nunca leva texto do hóspede", () => {
-    expect(code({ strategy, interpretation: reading, ...afterStrategy })).not.toMatch(
-      /chave|sair|combinado/,
-    );
+    expect(code({ interpretation: reading, ...base })).not.toMatch(/chave|sair|combinado/);
   });
 
   it("não afrouxa o resto: chave de escopo e campo desconhecido continuam recusados", () => {
@@ -235,11 +239,10 @@ async function run(flag: string | undefined, answer: Record<string, unknown>) {
 
 describe("turno inteiro", () => {
   const plain = v6() as unknown as Record<string, unknown>;
-  const { strategy: s, ...rest } = plain;
 
   it("ligada: o modelo recebe o pedido, a resposta guardada é a mesma e o rastro leva só contagens", async () => {
     const off = await run(undefined, plain);
-    const lit = await run("on", { strategy: s, interpretation: reading, ...rest });
+    const lit = await run("on", { interpretation: reading, ...plain });
     expect(off.prompts[0]).not.toContain("context_only");
     expect(lit.prompts[0]).toContain("context_only");
     expect(lit.prompts).toHaveLength(1);
