@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-29T14:48:05.656Z";
+export const GENERATED_AT = "2026-12-29T17:05:53.037Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -355,6 +355,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai/ack-silence.ts",
     "audience": [],
     "content_hash": "f1d783c90813ee4f5d5d36b73c8e26f6"
+  },
+  {
+    "doc_key": "rule:accountBillDisplay",
+    "kind": "rule",
+    "title": "Regra — accountBillDisplay",
+    "content": "O que o cartão mostra. Fatura publicada a vencer: o valor oficial, sem etiqueta. Sem ela: a soma do que o banco\njá lançou no ciclo aberto, com a etiqueta \"Estimativa Parcial\" (é um piso: o banco conta compras que ainda não\ndetalhou); sem lançamento nenhum, traço. Saldo contábil e fatura passada nunca ocupam o destaque.",
+    "source_path": "src/lib/bank-account-label.ts",
+    "audience": [],
+    "content_hash": "cb86450b545e303edd4f9d20d56835d6"
   },
   {
     "doc_key": "rule:AccountIntegrationsStatus",
@@ -1779,6 +1788,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4c196526bd47a11b81a5a5ce93afbb90"
   },
   {
+    "doc_key": "rule:cardForecast",
+    "kind": "rule",
+    "title": "Regra — cardForecast",
+    "content": "O que já foi lançado e ainda não faturado, por período: o ciclo aberto e os três seguintes (parcelas já\ncontratadas). Pagamentos de fatura ficam fora; estornos entram como crédito. Devolve nulo quando não há nenhum\nlançamento sem fatura a partir do ciclo aberto.",
+    "source_path": "src/lib/bank-card-forecast.ts",
+    "audience": [],
+    "content_hash": "36a67e74d065e73bbdf1d7a5384c55d8"
+  },
+  {
     "doc_key": "rule:CardStage",
     "kind": "rule",
     "title": "Regra — CardStage",
@@ -2308,6 +2326,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/guest-ai-learning/silent.server.ts",
     "audience": [],
     "content_hash": "6d480b5b9cb3186ab16e91deaded4c0d"
+  },
+  {
+    "doc_key": "rule:closingOf",
+    "kind": "rule",
+    "title": "Regra — closingOf",
+    "content": "Corte (fechamento) da última fatura publicada, lido dos lançamentos ligados a ela. Quando todos trazem a mesma\ndata de lançamento na fatura, ela é o fechamento; senão vale a data do lançamento mais novo. Ligações atrasadas\nem um ciclo (corte a mais de um mês do vencimento) são trazidas para o ciclo da própria fatura.",
+    "source_path": "src/lib/bank-card-forecast.ts",
+    "audience": [],
+    "content_hash": "a593ac1a4a4c4fdfa4be15bf2408d49c"
   },
   {
     "doc_key": "rule:CLOSURE_PROPOSALS_ON",
@@ -16474,6 +16501,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/PropertyAccessButton.tsx",
     "audience": [],
     "content_hash": "62c0abe03a1ff3c254ddea1cf576f71c"
+  },
+  {
+    "doc_key": "rule:storeCardForecast",
+    "kind": "rule",
+    "title": "Regra — storeCardForecast",
+    "content": "Ciclo aberto do cartão (`bank-card-forecast.ts`): soma do que o banco já lançou e ainda não faturou, guardada em\n`balance_payload.forecast`. Lê os lançamentos já gravados; nunca altera valor nem fatura. Falha = nada muda.",
+    "source_path": "src/lib/malvo.server.ts",
+    "audience": [],
+    "content_hash": "cc97a7bb97db776d79f1f14912c0467d"
   },
   {
     "doc_key": "rule:StoredTextGuard",

@@ -11,7 +11,8 @@
  */
 // Comparação canônica em tempo constante (Fase 6, 08/12/2026): sem cópia local.
 import { safeEqual } from "@/lib/cron-auth.server";
-import { openCardBill, todayInBrazil } from "@/lib/bank-card-bill";
+import { openCardBill, todayInBrazil, type CardBillLike, type OpenCardBill } from "@/lib/bank-card-bill";
+import { addMonths, cardForecast, type CardBillRef, type CardTxLike } from "@/lib/bank-card-forecast";
 import { bankReturnUrl } from "@/lib/bank-return";
 import { acceptsConnector, connectorTypesFor, malvoClientUserId, parseMalvoClientUserId, PERSONAL_BANK_TYPE, type BankScope } from "@/lib/bank-scope";
 
@@ -286,6 +287,51 @@ async function syncTransactions(owner: string, itemId: string, acc: any, lastSyn
   return count;
 }
 
+/** Fatura guardada junto do saldo, reaproveitada quando a leitura das faturas falha. */
+function keptBill(balancePayload: unknown): OpenCardBill | null {
+  const b = (balancePayload as { bill?: unknown } | null)?.bill;
+  return b && typeof b === "object" ? openCardBill([b as CardBillLike], "0000-00-00") : null;
+}
+
+/**
+ * Ciclo aberto do cartão (`bank-card-forecast.ts`): soma do que o banco já lançou e ainda não faturou, guardada em
+ * `balance_payload.forecast`. Lê os lançamentos já gravados; nunca altera valor nem fatura. Falha = nada muda.
+ */
+export async function storeCardForecast(accountId: string, bills: readonly CardBillRef[], today: string = todayInBrazil()) {
+  const db = await admin();
+  const from = addMonths(today, -4);
+  const txs: CardTxLike[] = [];
+  let last = "";
+  for (let guard = 0; guard < 50; guard++) {
+    const { data, error } = await db
+      .from("malvo_transactions")
+      .select("malvo_transaction_id, date, amount, type, category_id, credit_card_metadata")
+      .eq("malvo_account_id", accountId)
+      .is("deleted_at", null)
+      .gte("date", from)
+      .gt("malvo_transaction_id", last)
+      .order("malvo_transaction_id")
+      .limit(1000);
+    if (error) {
+      console.warn("[malvo] ciclo aberto do cartão não calculado", { accountId, motivo: error.message });
+      return null;
+    }
+    const rows = (data ?? []) as Array<Record<string, any>>;
+    for (const r of rows) {
+      txs.push({ date: r["date"], amount: r["amount"], type: r["type"], categoryId: r["category_id"], billId: r["credit_card_metadata"]?.billId, billPostDate: r["credit_card_metadata"]?.billPostDate });
+    }
+    if (rows.length < 1000) break;
+    last = String(rows[rows.length - 1]?.["malvo_transaction_id"] ?? "");
+    if (!last) break;
+  }
+  const forecast = cardForecast(bills, txs, today);
+  const { data: row } = await db.from("malvo_accounts").select("balance_payload").eq("malvo_account_id", accountId).maybeSingle();
+  const { forecast: _old, ...rest } = (((row as any)?.balance_payload ?? {}) as Record<string, unknown>);
+  const next = forecast ? { ...rest, forecast } : rest;
+  await db.from("malvo_accounts").update({ balance_payload: Object.keys(next).length ? next : null } as never).eq("malvo_account_id", accountId);
+  return forecast;
+}
+
 /** Puxa 100% dos dados de uma conexão: item, contas, saldos, transações, faturas, investimentos, empréstimos e identidade. */
 export async function syncMalvoItem(itemId: string, ownerHint?: string | null, opts: { only?: BankClaim } = {}) {
   const db = await admin();
@@ -325,10 +371,20 @@ export async function syncMalvoItem(itemId: string, ownerHint?: string | null, o
     if (balance) await saveRaw(owner, "account_balance", [balance], { parent: acc.id, idKey: "__none", itemId });
     // Faturas do cartão: lidas ANTES de gravar a conta, porque o valor mostrado no cartão é o da fatura a vencer.
     const isCard = acc.type === "CREDIT" || acc.subtype === "CREDIT_CARD";
-    const bills = isCard ? await pageAll(`/bills?accountId=${encodeURIComponent(acc.id)}`).catch(() => []) : [];
+    // Leitura das faturas que falha NÃO é "cartão sem fatura": mantém a fatura e o ciclo já guardados (em 29/12/2026
+    // uma falha dessas devolveu o cartão do BTG ao saldo do Malvo, R$ 4.147,69, no lugar da fatura).
+    const billsRead: any[] | null = isCard
+      ? await pageAll(`/bills?accountId=${encodeURIComponent(acc.id)}`).catch((e) => {
+          console.warn("[malvo] faturas do cartão não lidas; mantida a fatura guardada", { accountId: acc.id, motivo: (e as Error).message });
+          return null;
+        })
+      : [];
+    const bills = billsRead ?? [];
     if (bills.length) await saveRaw(owner, "bill", bills, { itemId });
-    const bill = isCard ? openCardBill(bills, todayInBrazil()) : null;
-    const { data: prev } = await db.from("malvo_accounts").select("last_tx_sync_at").eq("malvo_account_id", acc.id).maybeSingle();
+    const { data: prev } = await db.from("malvo_accounts").select("last_tx_sync_at, balance_payload").eq("malvo_account_id", acc.id).maybeSingle();
+    const kept = billsRead === null ? keptBill((prev as any)?.balance_payload) : null;
+    const bill = isCard ? (billsRead === null ? kept : openCardBill(bills, todayInBrazil())) : null;
+    const keptForecast = billsRead === null ? ((prev as any)?.balance_payload?.forecast ?? null) : null;
     await db.from("malvo_accounts").upsert(
       {
         account_owner_id: owner,
@@ -345,7 +401,7 @@ export async function syncMalvoItem(itemId: string, ownerHint?: string | null, o
         // Cartão com fatura a vencer mostra o valor da fatura; o saldo informado pelo Malvo fica em `balance_payload`.
         balance: bill ? bill.totalAmount : num(balance?.balance ?? acc.balance),
         balance_updated_at: balance?.updateDateTime ?? acc.balanceUpdatedAt ?? null,
-        balance_payload: bill ? { ...(balance ?? {}), bill } : (balance ?? null),
+        balance_payload: bill || keptForecast ? { ...(balance ?? {}), ...(bill ? { bill } : {}), ...(keptForecast ? { forecast: keptForecast } : {}) } : (balance ?? null),
         credit_data: acc.creditData ?? null,
         bank_data: acc.bankData ?? null,
         payload: acc,
@@ -354,7 +410,8 @@ export async function syncMalvoItem(itemId: string, ownerHint?: string | null, o
       } as never,
       { onConflict: "malvo_account_id" },
     );
-    txCount += await syncTransactions(owner, itemId, acc, prev?.last_tx_sync_at ?? null);
+    txCount += await syncTransactions(owner, itemId, acc, (prev as any)?.last_tx_sync_at ?? null);
+    if (isCard && billsRead !== null) await storeCardForecast(acc.id, bills);
   }
 
   const investments = await pageAll(`/investments?itemId=${encodeURIComponent(itemId)}`).catch(() => []);

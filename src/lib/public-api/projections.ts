@@ -6,6 +6,7 @@
  * Valores só saem com o escopo `finance:read`; sem ele o bloco `financial` nem existe na resposta.
  */
 import { billDueOf, cardBillState, todayInBrazil } from "@/lib/bank-card-bill";
+import { forecastOf } from "@/lib/bank-card-forecast";
 
 
 /** Colunas de `properties` que a API lê. NUNCA incluir colunas de acesso (D9) nem contato do anfitrião. */
@@ -396,6 +397,13 @@ export function bankAccountType(row: Row): "checking" | "savings" | "credit_card
   return "other";
 }
 
+function projectOpenCycle(balancePayload: unknown) {
+  const f = forecastOf(balancePayload);
+  if (!f) return null;
+  const period = (p: { until: string; amount: number; count: number }) => ({ until: p.until, posted_amount: p.amount, transactions: p.count });
+  return { partial: true as const, basis: f.basis, current: period(f.open), upcoming: f.upcoming.map(period) };
+}
+
 export function projectBankAccount(row: Row, today: string = todayInBrazil()) {
   const type = bankAccountType(row);
   const digits = (str(row["number"]) ?? "").replace(/\D/g, "");
@@ -416,6 +424,8 @@ export function projectBankAccount(row: Row, today: string = todayInBrazil()) {
           bill_due_date: billDueOf(row["balance_payload"]),
           bill_status: cardBillState(billDueOf(row["balance_payload"]), today),
           current_bill_amount: cardBillState(billDueOf(row["balance_payload"]), today) === "published" ? num(row["balance"]) : null,
+          // Ciclo aberto: soma PARCIAL do que o banco já lançou e ainda não faturou; nunca é a fatura.
+          open_cycle: projectOpenCycle(row["balance_payload"]),
         }
       : {}),
   };

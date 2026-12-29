@@ -2,6 +2,7 @@
 // Função pura, sem dependências, para poder ser testada isoladamente.
 
 import { billLabel, cardBillState, todayInBrazil } from "./bank-card-bill";
+import { cycleMonthLabel, type CardForecast } from "./bank-card-forecast";
 
 export type BankAccountLike = {
   malvo_item_id: string;
@@ -65,6 +66,8 @@ export type BankAccountRow = BankAccountLike & {
   bill_due_date?: string | null;
   /** Limite disponível do cartão, informado pelo banco. */
   available_limit?: number | null;
+  /** Ciclo aberto: o que o banco já lançou e ainda não faturou (parcial). */
+  open_cycle?: CardForecast | null;
 };
 
 export const isCreditCard = (a: BankAccountLike) =>
@@ -97,19 +100,32 @@ export function accountLimit(a: BankAccountRow): string | null {
   return `Limite disponível ${Number(a.available_limit).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`;
 }
 
-/** Nunca apresentar saldo contábil ou fatura passada como a fatura atual. O histórico continua consultável. */
+const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Etiqueta do valor em destaque quando ele NÃO é a fatura do banco (decisão do titular, 29/12/2026). */
+export const PARTIAL_ESTIMATE_TAG = "Estimativa Parcial";
+
+/**
+ * O que o cartão mostra. Fatura publicada a vencer: o valor oficial, sem etiqueta. Sem ela: a soma do que o banco
+ * já lançou no ciclo aberto, com a etiqueta "Estimativa Parcial" (é um piso: o banco conta compras que ainda não
+ * detalhou); sem lançamento nenhum, traço. Saldo contábil e fatura passada nunca ocupam o destaque.
+ */
 export function accountBillDisplay(a: BankAccountRow, today: string = todayInBrazil()) {
   if (!isCreditCard(a) || cardBillState(a.bill_due_date, today) === "published") {
-    return { value: a.balance ?? null, notice: null, history: null };
+    return { value: a.balance ?? null, tag: null, notice: null, history: null, upcoming: null };
   }
   const historical = cardBillState(a.bill_due_date, today) === "historical";
   const amount = a.balance == null || a.balance === "" ? NaN : Number(a.balance);
+  const cycle = a.open_cycle ?? null;
+  // Soma zerada ou credora (só ajustes e estornos) não é estimativa de fatura.
+  const partial = cycle && cycle.open.count > 0 && cycle.open.amount > 0 ? cycle.open.amount : null;
+  const next = (cycle?.upcoming ?? []).filter((p) => p.amount > 0).map((p) => `${cycleMonthLabel(p.until)} ${brl(p.amount)}`);
   return {
-    value: null,
-    notice: "Fatura atual não informada pelo banco",
-    history: historical && Number.isFinite(amount)
-      ? `Valor da última fatura: ${amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
-      : null,
+    value: partial,
+    tag: partial === null ? null : PARTIAL_ESTIMATE_TAG,
+    notice: partial === null ? "Fatura atual não informada pelo banco" : "Fatura ainda não publicada pelo banco. Soma do que ele já lançou neste ciclo; pode faltar compra.",
+    history: historical && Number.isFinite(amount) ? `Valor da última fatura: ${brl(amount)}` : null,
+    upcoming: next.length ? `Parcelas já lançadas: ${next.join(" · ")}` : null,
   };
 }
 

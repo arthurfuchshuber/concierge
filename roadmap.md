@@ -186,3 +186,9 @@
 - [x] Menções ajustadas: `.prettierignore` e o comentário de `.github/workflows/testes.yml`.
 - [x] Mantidos de propósito: `drizzle.config.ts`, `drizzle/schema.ts`, `drizzle-kit`, `drizzle-orm` e `postgres` (a GOV-2, item 3, manda manter `drizzle/`, usado pelo Lovable).
 - [x] Regra antiga de tom na pré-reserva (só existia em `mem/`): descartada por decisão do titular (28/12).
+
+## Ciclo aberto dos cartões (29/12/2026)
+- [x] Cálculo único para todo banco do que já foi lançado e ainda não faturado, mais as parcelas dos três períodos seguintes.
+- [x] Destaque do cartão com a etiqueta "Estimativa Parcial" (resposta do titular); a fatura oficial assume sozinha quando o banco publica.
+- [x] Leitura de faturas que falha mantém a fatura guardada (o BTG tinha voltado a R$ 4.147,69).
+- [ ] Limite conhecido: a soma fica abaixo do aplicativo do banco (BTG R$ 4.341,86 × R$ 6.293,24; Mercado Pago R$ 410,51 × R$ 878,51) porque parte das compras ainda não chega pelo Open Finance.

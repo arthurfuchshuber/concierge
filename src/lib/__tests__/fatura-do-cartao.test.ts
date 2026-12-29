@@ -23,13 +23,13 @@ describe("fatura do cartão", () => {
   });
   it("não inventa fatura atual a partir de saldo sem fatura nem de limite utilizado", () => {
     const card = { malvo_item_id: "mp", type: "CREDIT", balance: 4414.65, available_limit: 4314.03 };
-    expect(accountBillDisplay(card, "2026-12-29")).toEqual({ value: null, notice: "Fatura atual não informada pelo banco", history: null });
+    expect(accountBillDisplay(card, "2026-12-29")).toEqual({ value: null, tag: null, notice: "Fatura atual não informada pelo banco", history: null, upcoming: null });
     expect(accountBillDisplay({ ...card, type: "BANK" }, "2026-12-29").value).toBe(4414.65);
   });
   it("fatura publicada a vencer mantém seu valor, inclusive zero ou crédito", () => {
     for (const balance of [4523.03, 0, -328.68]) {
       expect(accountBillDisplay({ malvo_item_id: "a", type: "CREDIT", balance, bill_due_date: "2027-01-04" }, "2026-12-29"))
-        .toEqual({ value: balance, notice: null, history: null });
+        .toEqual({ value: balance, tag: null, notice: null, history: null, upcoming: null });
     }
   });
   it("API preserva o valor histórico e identifica que o valor atual não foi publicado", () => {

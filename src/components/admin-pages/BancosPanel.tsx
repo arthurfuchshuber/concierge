@@ -335,9 +335,7 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accou
                 title={accountTitle(a)}
                 detail={accountDetail(a)}
                 extra={accountLimit(a)}
-                notice={accountBillDisplay(a).notice}
-                history={accountBillDisplay(a).history}
-                value={accountBillDisplay(a).value}
+                {...accountBillDisplay(a)}
                 first={i === 0}
               />
             ))}
@@ -375,7 +373,7 @@ export function SummaryCard({ label, value, chips, negative }: { label: string; 
 }
 
 /** Linha de conta: título + detalhe à esquerda, saldo à direita (zerado fica discreto). */
-function AccountLine({ title, detail, extra, notice, history, value, first }: { title: string; detail: string | null; extra?: string | null; notice?: string | null; history?: string | null; value: number | string | null; first?: boolean }) {
+function AccountLine({ title, detail, extra, notice, history, upcoming, tag, value, first }: { title: string; detail: string | null; extra?: string | null; notice?: string | null; history?: string | null; upcoming?: string | null; tag?: string | null; value: number | string | null; first?: boolean }) {
   const zero = Number(value ?? 0) === 0;
   return (
     <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 py-2.5", !first && "border-t border-border/70")}>
@@ -385,10 +383,16 @@ function AccountLine({ title, detail, extra, notice, history, value, first }: { 
         {extra ? <p className="mt-px text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{extra}</p> : null}
         {notice ? <p className="mt-1 text-[10.5px] leading-[14px] text-muted-foreground">{notice}</p> : null}
         {history ? <p className="mt-px text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{history}</p> : null}
+        {upcoming ? <p className="mt-px text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{upcoming}</p> : null}
       </div>
-      <span className={cn("shrink-0 text-[13px] tabular-nums", zero ? "font-semibold text-muted-foreground" : "font-extrabold text-foreground")}>
-        {brl(value == null ? null : Number(value))}
-      </span>
+      <div className="flex shrink-0 flex-col items-end gap-1 self-start">
+        <span className={cn("text-[13px] tabular-nums", zero ? "font-semibold text-muted-foreground" : "font-extrabold text-foreground")}>
+          {brl(value == null ? null : Number(value))}
+        </span>
+        {tag ? (
+          <span className="inline-flex h-[18px] items-center rounded-full bg-warning/15 px-2 text-[9.5px] font-bold leading-none text-warning">{tag}</span>
+        ) : null}
+      </div>
     </div>
   );
 }
