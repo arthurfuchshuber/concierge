@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { PropertyCover } from "@/components/ds/PropertyCover";
 import { TaskResolveDialog, settlementToServer, type ResolveValues } from "@/components/dashboard/TaskResolveDialog";
-import { uploadPendingAttachments } from "@/components/dashboard/TaskAttachments";
+import { anexosNaoEnviados, uploadPendingAttachments } from "@/components/dashboard/TaskAttachments";
 import { supabase } from "@/integrations/supabase/client";
 import { usePropertyCoverSets } from "@/hooks/usePropertyCovers";
 import { attachTaskRecord } from "@/lib/reservation-records.functions";
@@ -195,7 +195,7 @@ function CleaningPendenciesWindow({
     mutationFn: async ({ task, v }: { task: TaskRow; v: import("@/components/dashboard/ProviderConcludeDialog").ProviderReportValues }) => {
       await reportFn({ data: { taskId: task.id, outcome: v.outcome, amountCents: v.amountCents, note: v.note } });
       if (v.files.length > 0 && task.propertyId) {
-        await uploadPendingAttachments(attachFn as never, v.files, {
+        return await uploadPendingAttachments(attachFn as never, v.files, {
           propertyId: task.propertyId,
           taskId: task.id,
           logId: task.logId ?? undefined,
@@ -203,10 +203,12 @@ function CleaningPendenciesWindow({
           isResolution: true,
         });
       }
+      return null;
     },
-    onSuccess: (_d, { v }) => {
+    onSuccess: (sent, { v }) => {
       invalidateAll();
       toast.success(v.outcome === "resolved" ? "Enviado para aprovação." : "Registrado. A pendência continua aberta.");
+      if (sent && sent.failed > 0) toast.error(anexosNaoEnviados(sent.failed, v.files.length), { duration: 12_000 });
     },
   });
   const giveBack = useMutation({
@@ -221,7 +223,7 @@ function CleaningPendenciesWindow({
     mutationFn: async ({ task, v }: { task: TaskRow; v: ResolveValues }) => {
       await setStatusFn({ data: { taskId: task.id, status: "done", ...settlementToServer(v) } });
       if (v.files.length > 0 && task.propertyId) {
-        await uploadPendingAttachments(attachFn as never, v.files, {
+        return await uploadPendingAttachments(attachFn as never, v.files, {
           propertyId: task.propertyId,
           taskId: task.id,
           logId: task.logId ?? undefined,
@@ -229,8 +231,10 @@ function CleaningPendenciesWindow({
           isResolution: true,
         });
       }
+      return null;
     },
-    onSuccess: () => {
+    onSuccess: (sent, { v }) => {
+      if (sent && sent.failed > 0) toast.error(anexosNaoEnviados(sent.failed, v.files.length), { duration: 12_000 });
       void qc.invalidateQueries({ queryKey: ["cleaning-pendencies"] });
       void qc.invalidateQueries({ queryKey: ["dash-tasks"] });
       void qc.invalidateQueries({ queryKey: ["account-records"] });

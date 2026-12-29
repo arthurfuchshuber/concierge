@@ -152,13 +152,23 @@ export async function uploadPendingAttachments(
         const id = await enviarUm(f);
         if (id) ids.push(id);
         sent++;
-      } catch {
+      } catch (e) {
+        console.warn("[task-attachments] anexo não enviado", f.kind, e instanceof Error ? e.message : String(e));
         failed++;
       }
     }
   };
   await Promise.all(Array.from({ length: Math.min(ANEXOS_EM_PARALELO, files.length) }, trabalhador));
   return { sent, failed, ids };
+}
+
+/** Aviso de anexo que não chegou: a ação principal já foi gravada, mas a pessoa precisa saber o que faltou. */
+export function anexosNaoEnviados(failed: number, total: number): string {
+  return failed >= total
+    ? total === 1
+      ? "O anexo não foi enviado. Abra a pendência e anexe de novo."
+      : "Nenhum anexo foi enviado. Abra a pendência e anexe de novo."
+    : `${failed} de ${total} anexos não foram enviados. Abra a pendência e anexe de novo.`;
 }
 
 /** Acrescenta um anexo à lista, preservando os que já estavam lá. */

@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-28T23:52:53.655Z";
+export const GENERATED_AT = "2026-12-29T00:05:38.227Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -9123,6 +9123,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1c29a2afe6d4d17c2aec9a2af5fb31c9"
   },
   {
+    "doc_key": "rule:Row",
+    "kind": "rule",
+    "title": "Regra — Row",
+    "content": "FECHAR A ESTADIA DEPOIS DA LIMPEZA (28/12/2026).\n\n\"Finalizar Limpeza\" grava a limpeza (linha de check-out) com a sessão de quem clicou e, em seguida, fecha a linha\nde check-in da mesma estadia. Esse segundo passo era um `upsert` com `status: \"done\"`: no Postgres o gatilho\nBEFORE INSERT dispara ANTES de o banco descobrir que a linha já existe, então a trava\n`guard_checkin_direct_write` (só quem tem `operation_edit` conclui check-in) recusava o prestador com\n\"Acesso negado\" DEPOIS de a limpeza já estar gravada, em todo card sem ficha do hóspede (só reserva).\n\nFechar o check-in aqui é consequência de uma ação já autorizada e gravada com a sessão da pessoa, não uma\nconclusão de check-in feita por ela: por isso é a rotina do servidor que grava. A linha existente é ATUALIZADA\n(nunca `upsert`) e o estado só muda quando ainda estava pendente; \"não compareceu\" nunca é reescrito.\n\nO servidor não passa pelas regras de acesso da pessoa: tudo aqui fica preso ao IMÓVEL da limpeza autorizada. Leitura\ne gravação filtram por `property_id`, e reserva ou ficha de outro imóvel nunca é vinculada a uma linha nova.",
+    "source_path": "src/lib/close-checkin-after-cleaning.server.ts",
+    "audience": [],
+    "content_hash": "c5746831f10702f4c3d2c4facc92a8a9"
+  },
+  {
     "doc_key": "rule:rowByStay",
     "kind": "rule",
     "title": "Regra — rowByStay",
@@ -10239,7 +10248,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "65824de58ba08c658c44c614dd7c68ec"
   },
   {
-    "doc_key": "rule:src/components/dashboard/CleaningPendencies.tsx:1438",
+    "doc_key": "rule:src/components/dashboard/CleaningPendencies.tsx:1457",
     "kind": "rule",
     "title": "Regra em CleaningPendencies.tsx",
     "content": "\"PENDÊNCIAS DE LIMPEZA!\" — faixa âmbar no topo do card da Fila de Limpeza + a janela que ela abre\n(mockups \"Kanban REAL · Fila Limpeza com faixa de pendências\", pend, pend-concluir, pend-detalhe e\nrecorrência h — 13/11/2026).\n\n · A faixa só existe no card de Limpeza e só quando há pendência ABERTA ligada àquela reserva\n (`tasks.show_in_cleaning` + `reservation_id`/`log_id`); a pílula conta as abertas.\n · Toque na faixa → janela (capa desfocada do imóvel, \"Abertas · N\", \"Concluídas · N\", \"Total em aberto\").\n · Toque na caixinha → \"Concluir pendência\" (a mesma janela de prestação de contas das Pendências).\n · \"Detalhes\" abre o detalhe NA MESMA janela, com \"‹ Voltar\" no canto.\n · Ocorrência de recorrência mostra \"prevista dd/mm\" e, quando a data não é a do checkout,\n \"Movida para o checkout de dd/mm\" (ou \"· checkout do dia\").",
@@ -12372,7 +12381,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c5d7c67ab36429e4ef7882a69012e930"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:109177",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:109829",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "Completa o identificador que faltou (pedido explícito, 08/09/2026: o\ncard marcado como \"não compareceu\" continuava espelhado na Fila de\nLimpeza).\n\nO card de chegada e o de saída da MESMA estadia nem sempre carregam o\nmesmo identificador — o casamento formulário↔reserva é mais exigente\ndo lado da chegada (ver `findLogsForReservation`). Gravando só o que o\ncard clicado tinha, o outro lado ficava sem chave em comum e escapava\ndo filtro. Aqui procuramos o par pela estadia e gravamos os DOIS, de\nmodo que qualquer consumidor — não só o quadro — reconheça o\nnão comparecimento por qualquer um dos lados.",
@@ -17302,6 +17311,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/city-news.functions.ts",
     "audience": [],
     "content_hash": "d891947a24a93ae4622d08fa6c6e1c37"
+  },
+  {
+    "doc_key": "rule:VIDEO_STALL_MS",
+    "kind": "rule",
+    "title": "Regra — VIDEO_STALL_MS",
+    "content": "PRAZOS DA OTIMIZAÇÃO (28/12/2026): a conversão não tinha prazo nenhum. Em celular em que o codificador do\naparelho trava (ou é lento demais), o vídeo ficava \"rodando\" para sempre e nada subia; recarregar a página\nrecomeçava do zero. Agora: sem avanço por `STALL_MS`, ou passando de `TOTAL_MS`, a conversão é cancelada e o\nORIGINAL segue para o envio. A leitura inicial do arquivo tem o próprio prazo.",
+    "source_path": "src/lib/video-compress.ts",
+    "audience": [],
+    "content_hash": "62d96a2f922e8d377b7467ee7f5bc4de"
   },
   {
     "doc_key": "rule:View",

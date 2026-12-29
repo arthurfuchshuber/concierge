@@ -2085,7 +2085,19 @@ export async function runAdvanceArrival(
       cleaning_approval_status: cleaningType === "completa" ? "pending" : null,
       cleaning_done_by: opts?.byUserId ?? null,
     });
-    await upsertStatus("checkin", { status: "done", concluded_at: nowIso });
+    // A limpeza já está gravada com a sessão de quem clicou. Fechar o check-in da mesma estadia é consequência dela,
+    // feita pela rotina do servidor: o `upsert` de antes era recusado ao prestador pela trava de conclusão de
+    // check-in em todo card sem ficha do hóspede (ver `close-checkin-after-cleaning.server.ts`).
+    {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { closeCheckinAfterCleaning } = await import("@/lib/close-checkin-after-cleaning.server");
+      await closeCheckinAfterCleaning(supabaseAdmin, {
+        propertyId: propertyId!,
+        logId: data.logId ?? null,
+        reservationId: data.reservationId ?? null,
+        nowIso,
+      });
+    }
     await releaseWaitingCheckins();
   }
 
