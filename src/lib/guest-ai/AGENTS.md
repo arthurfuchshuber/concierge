@@ -1208,3 +1208,11 @@ Teste: `__tests__/m75106-responder-so-a-pergunta.test.ts`.
 - Devolver a chave não é liberar entrada. Sem fonte, vale o bom senso, com o imóvel seguro e a chave recuperável. Na persona (`physical_vs_digital_role`), "chaves" saiu dos exemplos de presença física e deu lugar a "levar ou buscar algo no local"; o acesso que depende da equipe (portão remoto, chaves na chegada) não mudou.
 - O roteiro não cresceu: o acréscimo foi pago com cortes de repetição.
 - LIMITE: é orientação ao modelo, sem trava no código; a prova é a leitura de conversas reais.
+
+## Leitura antes da resposta (M7.5.106, etapa 2, 29/12/2026 — só com `GUEST_AI_INTERPRETATION=on`)
+Teste: `__tests__/m75106-leitura-antes-da-resposta.test.ts`. Código: `orchestrator/interpretation.ts`.
+- A IA declara `interpretation` como PRIMEIRA chave, antes de `strategy`, que já escolhe o caminho: cada assunto que espera resposta ou ação, inclusive problema, risco e pedido implícito (`excerpt`, `known`, `unknown`) e, à parte, o que só situa a conversa (`context_only`). Vale para v6, v7 e v8.
+- `teamDecision.why` diz por que só a equipe resolve. Só mede.
+- As duas saem da decisão ANTES do parser: nada adiante decide por elas. Ausente ou malformada não segura a resposta nem gera nova tentativa.
+- Rastro (`blocked_detail`): `leitura:p<pedidos>f<com algo faltando>c<só contexto>`, `ausente` ou `invalida`; `|depois` quando veio depois de `strategy` ou `reply`; `motivo_equipe:<código>`. Nunca texto.
+- Chave desligada: roteiro, contrato e parser idênticos aos anteriores. Ligar é decisão do titular (custo), nunca junto com o PR 902.

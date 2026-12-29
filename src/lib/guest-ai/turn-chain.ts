@@ -309,6 +309,8 @@ export interface ChainSecurityChecks {
   contextFit?: ContextFit | null;
   /** Só medição: caracteres de cada parte do que foi ao modelo (`contextSizeCode`). Só números. */
   contextSize?: string;
+  /** M7.5.106 (etapa 2), só medição: contagens da leitura e motivo da ida à equipe, em código fechado. */
+  interpretation?: string;
   /** M7.5.20 (parte 2): noites acusadas que a declaração, conferida no calendário, explicou. Só datas. */
   stayCleared?: string[];
   /** M7.5.48: condução apontada pela leitura por palavra que não segurou a resposta. Só códigos. */
@@ -544,6 +546,8 @@ export interface ChainInput {
   retryAtEnd?: boolean;
   /** Ficha agrupada (`GUEST_AI_GROUPED_SHEET`, ligada por padrão), decidida UMA VEZ POR TURNO. */
   groupedSheet?: boolean;
+  /** M7.5.106 (etapa 2) — `GUEST_AI_INTERPRETATION` CAPTURADA UMA VEZ POR TURNO. Ausente ⇒ contrato anterior inteiro. */
+  interpretation?: boolean;
   /**
    * M7.5.48: depois da releitura, bloqueio só de condução vira aviso no rastro (`checks.conductWarnings`) e a resposta
    * segue. Ausente ou `false` ⇒ ele ainda pede a releitura.
@@ -1134,6 +1138,7 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
           ...(nameClaimsOn ? { nameClaims: true } : {}),
           ...(input.retryAtEnd ? { retryAtEnd: true } : {}),
           ...(input.groupedSheet ? { groupedSheet: true } : {}),
+          ...(input.interpretation ? { interpretation: true } : {}),
           ...(unitHandles
             ? { unitsV7: { handles: unitHandles, items: unitPromptItems(turn, ctx, o.dossiers, o.history, unitHandles) } }
             : {}),
@@ -1178,9 +1183,10 @@ export async function runTurnChain(input: ChainInput, deps: ChainDeps): Promise<
 
     // 8) Parser (contrato exigido = o que o prompt pediu)
     const parsed = timeIt("parse", () =>
-      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION, ...(pendingEntries ? { pendingReply: true } : {}), ...(stayClaimsOn ? { stayClaims: true } : {}), ...(nameClaimsOn ? { nameClaims: true } : {}) }),
+      parseDecisionText(raw, { expectVersion: v8On ? CREDENTIAL_DECISION_VERSION : v7On ? UNIT_REFS_DECISION_VERSION : CURRENT_DECISION_VERSION, ...(pendingEntries ? { pendingReply: true } : {}), ...(stayClaimsOn ? { stayClaims: true } : {}), ...(nameClaimsOn ? { nameClaims: true } : {}), ...(input.interpretation ? { interpretation: true } : {}) }),
     );
     if (!parsed.ok) return refuse("parse", `parse_${parsed.error.code}`);
+    if (parsed.interpretationCode) checks.interpretation = parsed.interpretationCode;
     decisionVersion = parsed.version;
     // Etapa 2.1A — fechamento de integração (06/12/2026, caso Thiago): a reconciliação recebe o contexto FACTUAL do
     // turno (calendário consultado pelo sistema e quantidade de dossiês candidatos), para que o rótulo benigno

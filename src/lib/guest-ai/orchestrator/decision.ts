@@ -11,6 +11,7 @@
  * e pode exigir a versão que o prompt pediu. `parseDecisionText` cobre JSON malformado/truncado/vazio.
  * `parseModelDecision` (B1) continua com o mesmo comportamento para seus consumidores.
  */
+import { takeInterpretation } from "@/lib/guest-ai/orchestrator/interpretation";
 import { CAPABILITY_IDS, isCapabilityId } from "./capabilities";
 import { parseNameClaims } from "../validation/name-claims";
 import { parseTeamDecision, TEAM_EFFECTS, TEAM_MINUTES, TEAM_OPTION_MAX_CHARS, TEAM_QUESTION_MAX_CHARS, TEAM_REST_MAX_CHARS, TEAM_SUBJECTS } from "@/lib/team-decision";
@@ -179,7 +180,7 @@ export interface DecisionParseError {
 }
 
 export type DecisionParseResult =
-  | { ok: true; decision: ModelDecision; version: DecisionContractVersion }
+  | { ok: true; decision: ModelDecision; version: DecisionContractVersion; /** M7.5.106: só medição, códigos fechados; presente quando a leitura foi pedida. */ interpretationCode?: string }
   | { ok: false; error: DecisionParseError };
 
 export interface DecisionParseOptions {
@@ -191,6 +192,8 @@ export interface DecisionParseOptions {
   stayClaims?: boolean;
   /** M7.5.60 (etapa 2): o prompt desta tentativa pediu `nameClaims`. Sem isto a chave é desconhecida. */
   nameClaims?: boolean;
+  /** M7.5.106 (etapa 2): o prompt pediu `interpretation`. Sem isto a chave é desconhecida. */
+  interpretation?: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -404,6 +407,11 @@ const fail = (code: DecisionParseErrorCode, field: DecisionField = null, extra: 
  */
 export function parseDecision(raw: unknown, options: DecisionParseOptions = {}): DecisionParseResult {
   if (!isObj(raw)) return fail("not_object");
+  if (options.interpretation) {
+    const { rest, code } = takeInterpretation(raw);
+    const r = parseDecision(rest, { ...options, interpretation: false });
+    return r.ok ? { ...r, interpretationCode: code } : r;
+  }
   if (findScopeKey(raw)) return fail("scope_field_forbidden");
   const keys = Object.keys(raw);
   const unknown = keys.filter((k) => !KNOWN_KEYS.includes(k) && !(options.pendingReply && k === "answeredPending") && !(options.stayClaims && k === "stayClaims") && !(options.nameClaims && k === "nameClaims"));
