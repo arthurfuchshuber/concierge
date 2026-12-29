@@ -12,8 +12,9 @@ import { acceptsConnector, malvoClientUserId, parseMalvoClientUserId, scopeOfIns
 //     SEMPRE sob o titular, nunca sob o membro.
 // PF: de cada pessoa. Vale só quem está logado (`ownerId` é ignorado): ninguém, nem o titular nem o administrador,
 //     abre a conta pessoal de outra pessoa.
-// A API do ConciergeIA usa os validadores `parse*` (sem `scope`) e por isso só alcança PJ: lá o autor é o titular da
-// chave, e uma chave criada por um membro leria a conta pessoal do titular.
+// A API do ConciergeIA usa os validadores `parse*`: sem `scope` vale PJ (a rotina roda como o titular da conta); com
+// `scope: "pf"` a API roda a rotina em nome de QUEM CRIOU A CHAVE (`runAction`, ações `personal`), nunca do titular,
+// para a chave de um membro alcançar só a conta pessoal dele.
 
 const scopeField = { scope: z.enum(["pj", "pf"]).default("pj") };
 type Scoped<T> = T & { scope?: BankScope };
@@ -25,7 +26,7 @@ async function resolveBankOwner(context: ScreenContext, scope: BankScope, reques
   return resolveManagedAccountOwnerId(context.supabase, context.userId, requestedOwnerId);
 }
 
-export const parseListBankConnections = (raw: unknown) => z.object({ ownerId: z.string().uuid().nullish() }).parse(raw ?? {});
+export const parseListBankConnections = (raw: unknown) => z.object({ ownerId: z.string().uuid().nullish(), scope: z.enum(["pj", "pf"]).optional() }).parse(raw ?? {});
 export const listBankConnections = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw: unknown) => z.object({ ownerId: z.string().uuid().nullish(), ...scopeField }).parse(raw ?? {}))
@@ -105,7 +106,7 @@ async function assertOwnItem(ownerId: string, itemId: string, scope: BankScope) 
 
 /** Chamado logo após o widget concluir (best-effort; o webhook continua sendo a fonte da verdade). */
 export const parseSyncBankConnection = (i: unknown) =>
-    z.object({ itemId: z.string().min(1).max(100), ownerId: z.string().uuid().nullish() }).parse(i);
+    z.object({ itemId: z.string().min(1).max(100), ownerId: z.string().uuid().nullish(), scope: z.enum(["pj", "pf"]).optional() }).parse(i);
 export const syncBankConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ itemId: z.string().min(1).max(100), ownerId: z.string().uuid().nullish(), ...scopeField }).parse(i))
@@ -144,7 +145,7 @@ export const runSyncBankConnection = createServerOnlyFn(async (data: Scoped<Retu
 
 
 export const parseDisconnectBank = (i: unknown) =>
-    z.object({ itemId: z.string().min(1).max(100), ownerId: z.string().uuid().nullish() }).parse(i);
+    z.object({ itemId: z.string().min(1).max(100), ownerId: z.string().uuid().nullish(), scope: z.enum(["pj", "pf"]).optional() }).parse(i);
 export const disconnectBank = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ itemId: z.string().min(1).max(100), ownerId: z.string().uuid().nullish(), ...scopeField }).parse(i))

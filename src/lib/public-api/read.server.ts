@@ -4,7 +4,7 @@
  * e filtra por `property_id IN (...)`; bancos e prestadores são da conta da chave. Só leitura: este arquivo não tem
  * `insert`, `update`, `upsert` nem `delete`.
  */
-import type { ApiCaller, ApiDb } from "./auth.server";
+import { apiPersonId, type ApiCaller, type ApiDb } from "./auth.server";
 import { scopeOfInstitution } from "@/lib/bank-scope";
 import { byListing, fetchListingEarnings, groupEarnings, sumEarnings, type Earnings, type EarningsRow } from "@/lib/listing-earnings";
 import {
@@ -621,49 +621,134 @@ export async function readProviders(db: ApiDb, caller: ApiCaller, propertyIds: s
 }
 
 /**
- * Só o que é da EMPRESA (29/12/2026): as contas pessoais (PF, `bank-scope.ts`) de quem é titular ficam sob o mesmo
- * dono, mas são da pessoa. A chave pode ter sido criada por alguém da equipe, então elas nunca saem pela API.
+ * CONTAS BANCÁRIAS PJ × PF NA API (29/12/2026, regra do titular: "a API precisa liberar todo e qualquer dado que
+ * AQUELE USUÁRIO possa ter acesso"). A chave vale pela pessoa que a criou (`apiPersonId`):
+ *  - PJ (da empresa): linhas do titular que NÃO são de instituição de pessoa física; só com `banks:read` na conta.
+ *  - PF (individual): linhas de instituição de pessoa física gravadas sob a PRÓPRIA pessoa. A conta pessoal do
+ *    titular nunca sai pela chave de um membro, nem a de um colega: o filtro é o dono da linha, em código.
  */
 const isCompanyBank = (item: Row) => scopeOfInstitution(typeof item["institution_type"] === "string" ? item["institution_type"] : null) === "pj";
 
-/** Bancos conectados da conta (Open Finance e Asaas), com as contas e os saldos. São da conta inteira, não de um imóvel. */
+/** Conexões que esta chave alcança, já com o alcance de cada uma. Leitura que falha = erro, nunca "tudo". */
+async function reachableBankItems(
+  db: ApiDb,
+  caller: ApiCaller,
+  columns: string,
+  onlyActive: boolean,
+): Promise<{ items: Array<{ item: Row; scope: "pj" | "pf" }>; blocked: Set<string> }> {
+  const person = apiPersonId(caller);
+  const company = caller.scopes.includes("banks:read");
+  const owners = [...new Set(company ? [caller.ownerId, person] : [person])];
+  const out: Array<{ item: Row; scope: "pj" | "pf" }> = [];
+  /** Conexões lidas e recusadas (pessoal de outra pessoa, pessoal desligada, da empresa sem a permissão da conta). */
+  const blocked = new Set<string>();
+  for (const owner of owners) {
+    const rows = await readAll(() => {
+      const q = db.from("malvo_items").select(`${columns}, institution_type, account_owner_id, deleted_at`).eq("account_owner_id", owner);
+      return (onlyActive ? q.is("deleted_at", null) : q).order("created_at").order("malvo_item_id");
+    });
+    for (const item of rows) {
+      if (isCompanyBank(item) ? company && owner === caller.ownerId : owner === person && item["deleted_at"] == null) {
+        out.push({ item, scope: isCompanyBank(item) ? "pj" : "pf" });
+      } else {
+        blocked.add(String(item["malvo_item_id"]));
+      }
+    }
+  }
+  return { items: out, blocked };
+}
+
+/**
+ * Bancos conectados (Open Finance, Asaas e BTG), com as contas e os saldos: os da empresa e os pessoais de quem criou
+ * a chave, cada um com `scope`. São da conta ou da pessoa, não de um imóvel.
+ */
 export async function readBanks(db: ApiDb, caller: ApiCaller) {
-  const items = (
-    await readAll(() =>
-      db.from("malvo_items").select(`${BANK_ITEM_COLUMNS}, institution_type`).eq("account_owner_id", caller.ownerId).is("deleted_at", null).order("created_at").order("malvo_item_id"),
-    )
-  ).filter(isCompanyBank);
+  const { items } = await reachableBankItems(db, caller, BANK_ITEM_COLUMNS, true);
   if (items.length === 0) return [];
-  const accounts = await readAll(() => db.from("malvo_accounts").select(BANK_ACCOUNT_COLUMNS).eq("account_owner_id", caller.ownerId).order("malvo_account_id"));
-  return items.map((it) => projectBank(it, accounts.filter((a) => a["malvo_item_id"] === it["malvo_item_id"])));
+  const accounts: Row[] = [];
+  for (const owner of new Set(items.map((i) => String(i.item["account_owner_id"])))) {
+    accounts.push(...(await readAll(() => db.from("malvo_accounts").select(BANK_ACCOUNT_COLUMNS).eq("account_owner_id", owner).order("malvo_account_id"))));
+  }
+  return items.map(({ item, scope }) => projectBank(item, accounts.filter((a) => a["malvo_item_id"] === item["malvo_item_id"]), scope));
 }
 
 export type BankTransactionQuery = { from: string; to: string; accountId: string | null; limit: number; offset: number };
 
-/** Extrato das contas conectadas, do mais novo para o mais antigo. `to` é inclusivo. */
-export async function readBankTransactions(db: ApiDb, caller: ApiCaller, q: BankTransactionQuery) {
-  // Titular com conta pessoal conectada: o extrato sai só das contas da empresa. Leitura que falha = erro, nunca "tudo".
-  const allItems = await readAll(() => db.from("malvo_items").select("malvo_item_id, institution_type").eq("account_owner_id", caller.ownerId).order("malvo_item_id"));
-  const personal = new Set(allItems.filter((it) => !isCompanyBank(it)).map((it) => String(it["malvo_item_id"])));
-  let companyAccounts: string[] | null = null;
-  if (personal.size > 0) {
-    const accounts = await readAll(() => db.from("malvo_accounts").select("malvo_account_id, malvo_item_id").eq("account_owner_id", caller.ownerId).order("malvo_account_id"));
-    companyAccounts = accounts.filter((a) => !personal.has(String(a["malvo_item_id"]))).map((a) => String(a["malvo_account_id"]));
-    if (companyAccounts.length === 0) return { data: [], hasMore: false };
+/** Contas por pedido ao banco: muitas num filtro só estouram o endereço da consulta. */
+const BANK_ACCOUNTS_PER_READ = 60;
+
+/** Contas (com o dono da linha) cujo extrato esta chave alcança. */
+async function reachableBankAccounts(db: ApiDb, caller: ApiCaller): Promise<Array<{ owner: string; id: string }>> {
+  const person = apiPersonId(caller);
+  const company = caller.scopes.includes("banks:read");
+  // Conexões já desligadas da empresa continuam no extrato (histórico); as pessoais desligadas, não.
+  const { items, blocked } = await reachableBankItems(db, caller, "malvo_item_id", false);
+  const scopeOf = new Map(items.map((i) => [String(i.item["malvo_item_id"]), i.scope]));
+  const out: Array<{ owner: string; id: string }> = [];
+  for (const owner of new Set(company ? [caller.ownerId, person] : [person])) {
+    const accounts = await readAll(() => db.from("malvo_accounts").select("malvo_account_id, malvo_item_id").eq("account_owner_id", owner).order("malvo_account_id"));
+    for (const a of accounts) {
+      const item = String(a["malvo_item_id"]);
+      const scope = scopeOf.get(item);
+      // Conta da empresa cuja conexão não tem mais linha (histórico antigo) segue valendo, só sob o titular e só com a
+      // permissão da conta. Conexão lida e recusada nunca entra.
+      const ok = scope === "pf" ? owner === person : scope === "pj" || (!blocked.has(item) && company && owner === caller.ownerId);
+      if (ok) out.push({ owner, id: String(a["malvo_account_id"]) });
+    }
   }
-  let query = db
-    .from("malvo_transactions")
-    .select(BANK_TRANSACTION_COLUMNS)
-    .eq("account_owner_id", caller.ownerId)
-    .is("deleted_at", null)
-    .gte("date", `${q.from}T00:00:00-03:00`)
-    .lte("date", `${q.to}T23:59:59.999-03:00`);
-  if (companyAccounts) query = query.in("malvo_account_id", companyAccounts);
-  if (q.accountId) query = query.eq("malvo_account_id", q.accountId);
-  const { data, error } = await query.order("date", { ascending: false }).order("malvo_transaction_id", { ascending: true }).range(q.offset, q.offset + q.limit);
-  if (error) throw new Error("public-api read failed");
-  const rows = (data ?? []) as Row[];
-  return { data: rows.slice(0, q.limit).map(projectBankTransaction), hasMore: rows.length > q.limit };
+  return out;
+}
+
+const newestFirst = (a: Row, b: Row) =>
+  Date.parse(String(b["date"])) - Date.parse(String(a["date"])) || String(a["malvo_transaction_id"]).localeCompare(String(b["malvo_transaction_id"]));
+
+/** Extrato das contas que a chave alcança (empresa + pessoais de quem a criou), do mais novo para o mais antigo. `to` é inclusivo. */
+export async function readBankTransactions(db: ApiDb, caller: ApiCaller, q: BankTransactionQuery) {
+  const allowed = await reachableBankAccounts(db, caller);
+  const wanted = q.accountId ? allowed.filter((a) => a.id === q.accountId) : allowed;
+  if (wanted.length === 0) return { data: [], hasMore: false };
+
+  const groups: Array<{ owner: string; ids: string[] }> = [];
+  for (const owner of new Set(wanted.map((a) => a.owner))) {
+    const ids = wanted.filter((a) => a.owner === owner).map((a) => a.id);
+    for (let i = 0; i < ids.length; i += BANK_ACCOUNTS_PER_READ) groups.push({ owner, ids: ids.slice(i, i + BANK_ACCOUNTS_PER_READ) });
+  }
+  const read = async (g: { owner: string; ids: string[] }, from: number, to: number): Promise<Row[]> => {
+    const { data, error } = await db
+      .from("malvo_transactions")
+      .select(BANK_TRANSACTION_COLUMNS)
+      .eq("account_owner_id", g.owner)
+      .is("deleted_at", null)
+      .gte("date", `${q.from}T00:00:00-03:00`)
+      .lte("date", `${q.to}T23:59:59.999-03:00`)
+      .in("malvo_account_id", g.ids)
+      .order("date", { ascending: false })
+      .order("malvo_transaction_id", { ascending: true })
+      .range(from, to);
+    if (error) throw new Error("public-api read failed");
+    return (data ?? []) as Row[];
+  };
+
+  // Um só pedido (o caso comum): a página sai direto do banco.
+  if (groups.length === 1) {
+    const rows = (await read(groups[0] as { owner: string; ids: string[] }, q.offset, q.offset + q.limit)).sort(newestFirst);
+    return { data: rows.slice(0, q.limit).map(projectBankTransaction), hasMore: rows.length > q.limit };
+  }
+  // Vários (empresa + contas pessoais, ou muitas contas): cada um traz até o fim da página pedida, em blocos, e a
+  // página sai da junção ordenada. Leitura vazia encerra o bloco; nunca se confia em resposta curta.
+  const need = q.offset + q.limit + 1;
+  const rows: Row[] = [];
+  for (const g of groups) {
+    for (let from = 0; from < need; ) {
+      const part = await read(g, from, Math.min(from + 999, need - 1));
+      if (part.length === 0) break;
+      rows.push(...part);
+      from += part.length;
+    }
+  }
+  rows.sort(newestFirst);
+  const page = rows.slice(q.offset, q.offset + q.limit + 1);
+  return { data: page.slice(0, q.limit).map(projectBankTransaction), hasMore: page.length > q.limit };
 }
 
 /** Contas do BTG Pactual Empresas pela conexão oficial. São da conta inteira, como `/banks`. */

@@ -412,10 +412,12 @@ export function projectBankAccount(row: Row) {
   };
 }
 
-export function projectBank(item: Row, accounts: Row[]) {
+/** `scope`: "pj" = da empresa (Contas Bancárias PJ); "pf" = conta pessoal de quem criou a chave (Contas Bancárias PF). */
+export function projectBank(item: Row, accounts: Row[], scope: "pj" | "pf" = "pj") {
   const status = (str(item["status"]) ?? "").toUpperCase();
   return {
     id: String(item["malvo_item_id"]),
+    scope,
     name: str(item["connector_name"]),
     source: str(item["environment"]) === "asaas_api" ? ("asaas" as const) : str(item["environment"]) === "btg_api" ? ("btg" as const) : ("open_finance" as const),
     status: status === "UPDATED" ? ("connected" as const) : status === "UPDATING" ? ("updating" as const) : ("attention" as const),

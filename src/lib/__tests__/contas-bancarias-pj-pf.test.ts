@@ -164,12 +164,14 @@ describe("quem vê o quê", () => {
     expect(own.items.map((i) => i.malvo_item_id)).toEqual(["pf-titular"]);
     expect(own.transactions).toBe(2);
   });
-  it("sem alcance informado vale PJ, e os validadores da API não deixam passar o alcance", async () => {
+  it("sem alcance informado vale PJ; a API só passa \"pf\" nas ações pessoais, em nome de quem criou a chave", async () => {
     const out = await runListBankConnections({}, ctx(OWNER));
     expect(JSON.stringify(out)).not.toContain("pf-titular");
-    expect(parseListBankConnections({ scope: "pf" })).not.toHaveProperty("scope");
-    expect(parseSyncBankConnection({ itemId: "x", scope: "pf" })).not.toHaveProperty("scope");
-    expect(parseDisconnectBank({ itemId: "x", scope: "pf" })).not.toHaveProperty("scope");
+    expect(parseListBankConnections({})).not.toHaveProperty("scope");
+    expect(parseListBankConnections({ scope: "pf" })).toMatchObject({ scope: "pf" });
+    expect(parseSyncBankConnection({ itemId: "x", scope: "pf" })).toMatchObject({ scope: "pf" });
+    expect(parseDisconnectBank({ itemId: "x", scope: "pf" })).toMatchObject({ scope: "pf" });
+    expect(() => parseDisconnectBank({ itemId: "x", scope: "todos" })).toThrow();
   });
 });
 

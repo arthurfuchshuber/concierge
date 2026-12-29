@@ -730,19 +730,73 @@ describe("bancos: a API reconhece o que está conectado na conta", () => {
     ]);
   });
 
-  it("conta pessoal (PF) do titular nunca sai pela API: nem na lista de bancos nem no extrato", async () => {
-    const { db } = opsDb({
-      malvo_items: [{ malvo_item_id: "pf-titular", account_owner_id: OWNER, connector_name: "Banco Pessoal", institution_type: "PERSONAL_BANK", status: "UPDATED", environment: "PRODUCTION", deleted_at: null }],
-      malvo_accounts: [{ malvo_account_id: "pf-a", malvo_item_id: "pf-titular", account_owner_id: OWNER, type: "BANK", subtype: "CHECKING_ACCOUNT", number: "1/999", balance: 77 }],
-      malvo_transactions: [{ malvo_transaction_id: "pf-x", malvo_account_id: "pf-a", account_owner_id: OWNER, date: "2026-12-16T13:00:00+00:00", amount: -9, type: "DEBIT", status: "POSTED", description: "MERCADO PESSOAL", deleted_at: null }],
+  // Regra do titular (29/12/2026): "a API precisa liberar todo e qualquer dado que AQUELE USUÁRIO possa ter acesso".
+  const PERSON = "44444444-4444-4444-8444-444444444444";
+  const personalWorld = () =>
+    opsDb({
+      malvo_items: [
+        { malvo_item_id: "pf-titular", account_owner_id: OWNER, connector_name: "Banco Pessoal do Titular", institution_type: "PERSONAL_BANK", status: "UPDATED", environment: "PRODUCTION", deleted_at: null },
+        { malvo_item_id: "pf-membro", account_owner_id: PERSON, connector_name: "Banco Pessoal do Membro", institution_type: "PERSONAL_BANK", status: "UPDATED", environment: "PRODUCTION", deleted_at: null },
+        { malvo_item_id: "pf-membro-off", account_owner_id: PERSON, connector_name: "Pessoal Desligado", institution_type: "PERSONAL_BANK", status: "UPDATED", environment: "PRODUCTION", deleted_at: "2026-12-01T00:00:00Z" },
+        // O membro também é titular de outra conta: a empresa DELE não é desta chave.
+        { malvo_item_id: "pj-do-membro", account_owner_id: PERSON, connector_name: "Empresa do Membro", institution_type: "BUSINESS_BANK", status: "UPDATED", environment: "PRODUCTION", deleted_at: null },
+      ],
+      malvo_accounts: [
+        { malvo_account_id: "pf-a", malvo_item_id: "pf-titular", account_owner_id: OWNER, type: "BANK", subtype: "CHECKING_ACCOUNT", number: "1/999", balance: 77 },
+        { malvo_account_id: "pm-a", malvo_item_id: "pf-membro", account_owner_id: PERSON, type: "BANK", subtype: "CHECKING_ACCOUNT", number: "1/555", balance: 33 },
+        { malvo_account_id: "pm-off", malvo_item_id: "pf-membro-off", account_owner_id: PERSON, type: "BANK", subtype: "CHECKING_ACCOUNT", number: "1/444", balance: 1 },
+        { malvo_account_id: "pjm-a", malvo_item_id: "pj-do-membro", account_owner_id: PERSON, type: "BANK", subtype: "CHECKING_ACCOUNT", number: "1/333", balance: 2 },
+      ],
+      malvo_transactions: [
+        { malvo_transaction_id: "pf-x", malvo_account_id: "pf-a", account_owner_id: OWNER, date: "2026-12-16T13:00:00+00:00", amount: -9, type: "DEBIT", status: "POSTED", description: "MERCADO DO TITULAR", deleted_at: null },
+        { malvo_transaction_id: "pm-x", malvo_account_id: "pm-a", account_owner_id: PERSON, date: "2026-12-16T14:00:00+00:00", amount: -7, type: "DEBIT", status: "POSTED", description: "MERCADO DO MEMBRO", deleted_at: null },
+        { malvo_transaction_id: "pm-off-x", malvo_account_id: "pm-off", account_owner_id: PERSON, date: "2026-12-16T15:00:00+00:00", amount: -1, type: "DEBIT", status: "POSTED", description: "CONTA DESLIGADA", deleted_at: null },
+        { malvo_transaction_id: "pjm-x", malvo_account_id: "pjm-a", account_owner_id: PERSON, date: "2026-12-16T16:00:00+00:00", amount: -2, type: "DEBIT", status: "POSTED", description: "EMPRESA DO MEMBRO", deleted_at: null },
+      ],
     });
-    const banks = await readBanks(db, caller(["banks:read"]));
-    expect(banks.map((b) => b.id)).toEqual(["btg", "asaas"]);
-    const page = await readBankTransactions(db, caller(["banks:read"]), { from: "2026-12-01", to: "2026-12-17", accountId: null, limit: 100, offset: 0 });
-    expect(page.data.map((t) => t.id)).toEqual(["x1"]);
-    const direct = await readBankTransactions(db, caller(["banks:read"]), { from: "2026-12-01", to: "2026-12-17", accountId: "pf-a", limit: 100, offset: 0 });
-    expect(direct.data).toEqual([]);
-    expect(JSON.stringify([banks, page])).not.toContain("Pessoal");
+  const range = { from: "2026-12-01", to: "2026-12-17", accountId: null, limit: 100, offset: 0 };
+
+  it("chave do titular: sai a empresa (pj) E a conta pessoal dele (pf), na lista e no extrato; nunca a de outra pessoa", async () => {
+    const { db } = personalWorld();
+    const key = caller(["banks:read"]);
+    const banks = await readBanks(db, key);
+    expect(banks.map((b) => [b.id, b.scope])).toEqual([["btg", "pj"], ["asaas", "pj"], ["pf-titular", "pf"]]);
+    expect(banks[2]!.accounts.map((a) => [a.id, a.number_last4, a.balance])).toEqual([["pf-a", "1999", 77]]);
+    const page = await readBankTransactions(db, key, range);
+    expect(page.data.map((t) => t.id)).toEqual(["pf-x", "x1"]);
+    expect(JSON.stringify([banks, page])).not.toMatch(/Membro|MEMBRO|DESLIGADA/);
+  });
+
+  it("chave de um membro: sai a empresa e SÓ a conta pessoal dele; a do titular, a desligada e a empresa de outra conta dele ficam fora", async () => {
+    const { db } = personalWorld();
+    const key = { ...caller(["banks:read"]), memberUserId: PERSON };
+    const banks = await readBanks(db, key);
+    expect(banks.map((b) => [b.id, b.scope])).toEqual([["btg", "pj"], ["asaas", "pj"], ["pf-membro", "pf"]]);
+    const page = await readBankTransactions(db, key, range);
+    expect(page.data.map((t) => t.id)).toEqual(["pm-x", "x1"]);
+    for (const hidden of ["pf-a", "pm-off", "pjm-a"]) {
+      expect((await readBankTransactions(db, key, { ...range, accountId: hidden })).data).toEqual([]);
+    }
+    expect(JSON.stringify([banks, page])).not.toMatch(/Titular|TITULAR|DESLIGADA|Empresa do Membro/);
+  });
+
+  it("membro sem a permissão dos bancos da empresa: a chave entrega só a conta pessoal dele", async () => {
+    const { db } = personalWorld();
+    const key = { ...caller([]), memberUserId: PERSON, personalScopes: normalizeScopes(["banks:read"]) };
+    const banks = await readBanks(db, key);
+    expect(banks.map((b) => [b.id, b.scope])).toEqual([["pf-membro", "pf"]]);
+    const page = await readBankTransactions(db, key, range);
+    expect(page.data.map((t) => t.id)).toEqual(["pm-x"]);
+    expect((await readBankTransactions(db, key, { ...range, accountId: "a1" })).data).toEqual([]);
+  });
+
+  it("extrato juntando empresa e conta pessoal: a paginação segue a ordem do mais novo para o mais antigo", async () => {
+    const { db } = personalWorld();
+    const key = { ...caller(["banks:read"]), memberUserId: PERSON };
+    const first = await readBankTransactions(db, key, { ...range, limit: 1 });
+    expect([first.data.map((t) => t.id), first.hasMore]).toEqual([["pm-x"], true]);
+    const second = await readBankTransactions(db, key, { ...range, limit: 1, offset: 1 });
+    expect([second.data.map((t) => t.id), second.hasMore]).toEqual([["x1"], false]);
   });
 
   it("chave sem a permissão de bancos recebe 403; com ela, a rota responde", async () => {

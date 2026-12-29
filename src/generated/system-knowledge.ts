@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-29T13:16:22.838Z";
+export const GENERATED_AT = "2026-12-29T13:39:33.058Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -5031,10 +5031,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:isCompanyBank",
     "kind": "rule",
     "title": "Regra — isCompanyBank",
-    "content": "Só o que é da EMPRESA (29/12/2026): as contas pessoais (PF, `bank-scope.ts`) de quem é titular ficam sob o mesmo\ndono, mas são da pessoa. A chave pode ter sido criada por alguém da equipe, então elas nunca saem pela API.",
+    "content": "CONTAS BANCÁRIAS PJ × PF NA API (29/12/2026, regra do titular: \"a API precisa liberar todo e qualquer dado que\nAQUELE USUÁRIO possa ter acesso\"). A chave vale pela pessoa que a criou (`apiPersonId`):\n - PJ (da empresa): linhas do titular que NÃO são de instituição de pessoa física; só com `banks:read` na conta.\n - PF (individual): linhas de instituição de pessoa física gravadas sob a PRÓPRIA pessoa. A conta pessoal do\n titular nunca sai pela chave de um membro, nem a de um colega: o filtro é o dono da linha, em código.",
     "source_path": "src/lib/public-api/read.server.ts",
     "audience": [],
-    "content_hash": "993eb4b76de3f9177a1194f4be65a281"
+    "content_hash": "ae4f1c73438db9f1df7c859ba4ab9812"
   },
   {
     "doc_key": "rule:isDeadReservationStatus",
@@ -8095,6 +8095,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-api/read.server.ts",
     "audience": [],
     "content_hash": "32a8474c7356d02956353adf8c1de789"
+  },
+  {
+    "doc_key": "rule:readBanks",
+    "kind": "rule",
+    "title": "Regra — readBanks",
+    "content": "Bancos conectados (Open Finance, Asaas e BTG), com as contas e os saldos: os da empresa e os pessoais de quem criou\na chave, cada um com `scope`. São da conta ou da pessoa, não de um imóvel.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "e2348db67518b163da8ed5697fae135d"
   },
   {
     "doc_key": "rule:readBurst",
@@ -15846,6 +15855,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d290029a4b8a67d8c1408029a49734e8"
   },
   {
+    "doc_key": "rule:src/lib/public-api/actions.ts:2712",
+    "kind": "rule",
+    "title": "Regra em actions.ts",
+    "content": "A ação também vale para o que é da PRÓPRIA pessoa (Contas Bancárias PF): com `scope: \"pf\"` no pedido ela roda em\nnome de quem criou a chave, sem as travas da conta da empresa (imóveis, sócio) e com o escopo só individual.",
+    "source_path": "src/lib/public-api/actions.ts",
+    "audience": [],
+    "content_hash": "bb2dbe5debda003878417eb9e1c64ed1"
+  },
+  {
     "doc_key": "rule:src/lib/public-api/auth.server.ts:0",
     "kind": "rule",
     "title": "Regra em auth.server.ts",
@@ -15853,6 +15871,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-api/auth.server.ts",
     "audience": [],
     "content_hash": "84991df0ad984a8167c2e3baa7e61329"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/auth.server.ts:1690",
+    "kind": "rule",
+    "title": "Regra em auth.server.ts",
+    "content": "Escopos que a chave de um membro tem SÓ para o que é da própria pessoa (hoje: as Contas Bancárias PF dela),\nquando o teto da equipe tirou o escopo da conta. Nunca abre dado da empresa: não entra em `scopes`.",
+    "source_path": "src/lib/public-api/auth.server.ts",
+    "audience": [],
+    "content_hash": "f38668f92ecaaf135fc783b1d517baa1"
   },
   {
     "doc_key": "rule:src/lib/public-api/listing-fields.ts:0",

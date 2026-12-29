@@ -317,10 +317,10 @@ Corpo: `status` (`done`, `pending` ou `canceled`), e opcionais `resolution_note`
 ### Bancos
 
 #### GET /banks
-Bancos conectados em Integrações (Open Finance, Asaas e BTG Pactual pela conexão oficial), com contas e saldos. São da conta inteira, não de um imóvel. Só as contas da empresa (Contas Bancárias PJ): as contas pessoais de cada usuário (Contas Bancárias PF) nunca saem pela API, nem na lista nem no extrato. Em cartão de crédito, `balance` é o valor da fatura que ainda vai vencer; quando não há fatura a vencer, é o saldo informado pelo banco.
+Bancos conectados em Integrações (Open Finance, Asaas e BTG Pactual pela conexão oficial), com contas e saldos. São da conta ou da pessoa, não de um imóvel. Cada banco traz `scope`: `pj` = da empresa (Contas Bancárias PJ); `pf` = conta pessoal de QUEM CRIOU A CHAVE (Contas Bancárias PF). A chave entrega o que essa pessoa vê no sistema: os bancos da empresa (se ela tem essa permissão na conta) e as contas pessoais dela mesma. A conta pessoal de outra pessoa (do titular, de um colega) nunca sai, nem na lista nem no extrato. Quem não vê os bancos da empresa recebe só as próprias contas pessoais. Em cartão de crédito, `balance` é o valor da fatura que ainda vai vencer; quando não há fatura a vencer, é o saldo informado pelo banco.
 
 ```json
-{ "data": [ { "id": "…", "name": "BTG Empresas", "source": "open_finance", "status": "connected", "last_synced_at": "…",
+{ "data": [ { "id": "…", "scope": "pj", "name": "BTG Empresas", "source": "open_finance", "status": "connected", "last_synced_at": "…",
   "accounts": [ { "id": "…", "type": "checking", "name": "Conta Corrente", "number_last4": "4087", "currency": "BRL",
     "balance": 912.95, "balance_updated_at": "…" } ] } ] }
 ```
@@ -612,7 +612,7 @@ rotina da tela; campo novo na tela aparece aqui sozinho. Valores pedem `finance:
 | `getCleaningPriceInfo` | leitura | `cleanings:read` + `finance:read` | Valor de uma limpeza, com ajuste, motivo e quem ajustou |
 | `getCleaningProviderBoard` | leitura | `cleanings:read` | Prestadores, prestador padrão de cada imóvel e limpezas direcionadas |
 | `listProvidersForProperty` | leitura | `stakeholders:read` | Prestadores da conta e quais estão vinculados a um imóvel |
-| `listBankConnections` | leitura | `banks:read` | Bancos conectados como a tela mostra: contas, saldos e lançamentos recentes (conta inteira) |
+| `listBankConnections` | leitura | `banks:read` | Bancos conectados como a tela mostra: contas, saldos e lançamentos recentes (conta inteira). Com `"scope": "pf"` no corpo, as contas pessoais de quem criou a chave |
 | `listManualBlocks` | leitura | `calendar:read` | Bloqueios manuais e janelas de edição de cada imóvel (conta inteira) |
 | `listMyClicksignDocuments` | leitura | `contracts:read` | Contratos do ClickSign como a tela mostra, com links (conta inteira) |
 | `getClicksignDocumentUrl` | leitura | `contracts:read` | Link do PDF de um contrato (conta inteira) |
@@ -934,8 +934,8 @@ O PDF do contrato vai em `pdfBase64` (até 10 MB). Prazos de contrato: até 90 d
 
 | Ação | Tipo | Permissões | O que faz |
 | --- | --- | --- | --- |
-| `syncBankConnection` | escrita | `banks:write` | Atualiza agora um banco conectado (conta inteira) |
-| `disconnectBank` | escrita | `banks:write` | Desconecta um banco (conta inteira) |
+| `syncBankConnection` | escrita | `banks:write` | Atualiza agora um banco conectado (conta inteira). Com `"scope": "pf"` no corpo, vale para a conta pessoal de quem criou a chave |
+| `disconnectBank` | escrita | `banks:write` | Desconecta um banco (conta inteira). Com `"scope": "pf"` no corpo, vale para a conta pessoal de quem criou a chave |
 
 ### Empresa
 
