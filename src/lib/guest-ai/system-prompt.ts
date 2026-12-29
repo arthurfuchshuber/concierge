@@ -24,6 +24,7 @@
  * permissões; quando responder; interlocutor e titular; marcos da estadia; contexto validado; histórico; conteúdo
  * não confiável.
  */
+import { withInterpretation } from "@/lib/guest-ai/orchestrator/interpretation";
 import { NAME_CLAIM_LIMITS } from "./validation/name-claims";
 import { STAY_CLAIM_LIMITS } from "./validation/stay-claims";
 import { isConductBlock, isSuspicionBlock } from "./validation/commitment-text";
@@ -344,6 +345,8 @@ export interface PromptOptions {
   stayClaims?: boolean;
   /** M7.5.60 (etapa 2): um nome próprio foi lido como acomodação e esta tentativa declara `nameClaims`. */
   nameClaims?: boolean;
+  /** M7.5.106 (etapa 2): a IA registra a leitura da mensagem antes do reply. Só com GUEST_AI_INTERPRETATION ligada. */
+  interpretation?: boolean;
 }
 
 /** M7.5.60 (etapa 2): princípio e forma da declaração; só na nova tentativa que segue a acusação de um nome. */
@@ -463,6 +466,7 @@ export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = 
   const channel = Object.prototype.hasOwnProperty.call(CHANNEL_RULES, surface) ? CHANNEL_RULES[surface] : null;
   if (typeof channel !== "string") throw new Error("surface_invalid");
   const retry = closedRetryNote(options.retryNote);
+  const format = options.credentialDecision ? DECISION_FORMAT_SPEC_V8 : options.unitRefsV7 ? DECISION_FORMAT_SPEC_V7 : DECISION_FORMAT_SPEC;
   const full = [
     "# ConciergeIA Guest — instruções de sistema",
     section(1, INSTRUCTION_HIERARCHY[0].title, options.credentialDecision ? SECURITY.replace(SECURITY_CREDENTIALS_OLD, SECURITY_CREDENTIALS_V8) : SECURITY),
@@ -479,7 +483,7 @@ export function buildSystemPrompt(surface: GuestSurface, persona: PersonaSpec = 
     ...(options.monetaryAuthorized ? [MONETARY_AUTHORIZED] : []),
     ...(options.credentialDecision ? [CREDENTIAL_DECISION] : []),
     ...(options.guideSections ? [GUIDE_SECTIONS] : []),
-    `## Formato da resposta\n${options.credentialDecision ? DECISION_FORMAT_SPEC_V8 : options.unitRefsV7 ? DECISION_FORMAT_SPEC_V7 : DECISION_FORMAT_SPEC}`,
+    `## Formato da resposta\n${options.interpretation ? withInterpretation(format) : format}`,
     ...(options.pendingReplyRefs?.length ? [pendingReplySection(options.pendingReplyRefs)] : []),
     ...(options.stayClaims ? [STAY_CLAIMS] : []),
     ...(options.nameClaims ? [NAME_CLAIMS] : []),

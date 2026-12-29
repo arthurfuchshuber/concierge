@@ -82,6 +82,7 @@ import { isInformationOnlyHandoff } from "@/lib/guest-ai/orchestrator/handoff-sc
 import type { LlmProvider } from "@/lib/guest-ai/llm/providers/types";
 import { guestAiVersion, withVersionMark } from "./version-mark";
 import { groupedSheetEnabled } from "@/lib/guest-ai/grouped-sheet";
+import { interpretationEnabled } from "@/lib/guest-ai/orchestrator/interpretation";
 import { retryAtEndEnabled } from "@/lib/guest-ai/system-prompt";
 import { shownClockKeeper } from "./shown-clock";
 import { stayClaimsEnabled } from "@/lib/guest-ai/validation/stay-claims";
@@ -1288,6 +1289,8 @@ export async function generateGuestAiTurn(
     const stayClaims = stayClaimsEnabled(env);
     const retryAtEnd = retryAtEndEnabled(env);
     const groupedSheet = groupedSheetEnabled(env);
+    // M7.5.106 (etapa 2): lida UMA vez por turno, igual em todas as tentativas; desligada = tudo como antes.
+    const interpretation = interpretationEnabled(env);
     // M7.5.36 2A: consultas externas do turno (todas as tentativas), gravadas no fim, fora do caminho da resposta
     const toolUses: Array<{ o: ToolCallOutcome; delivered: boolean; at: Date }> = [];
     const buildGenerator = (effort?: "low") => {
@@ -1473,7 +1476,7 @@ export async function generateGuestAiTurn(
     let chainRuns = 1;
     let retryUsed: string | null = null;
     let outcome = await runTurnChain(
-      { turn, groupedSheet, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
+      { turn, groupedSheet, interpretation, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
       fresh(firstMark),
     );
     // Etapa 2.1B — unidades recusadas: só HASH truncado (SHA-256) vai ao rastro; os nomes nunca saem da memória.
@@ -1538,7 +1541,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = "model_truncated_or_timeout";
       outcome = await runTurnChain(
-        { turn, groupedSheet, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
+        { turn, groupedSheet, interpretation, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
         fresh(),
       );
       await noteUnits(outcome);
@@ -1566,7 +1569,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = "reservation_changed";
       outcome = await runTurnChain(
-        { turn, groupedSheet, traceId: claimed!.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
+        { turn, groupedSheet, interpretation, traceId: claimed!.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: null, unitRefsV7, credentialDecision },
         fresh(),
       );
       await noteUnits(outcome);
@@ -1599,7 +1602,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = closedNote;
       outcome = await runTurnChain(
-        { turn, groupedSheet, traceId: claimed!.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: closedNote, unitRefsV7, credentialDecision, retryAtEnd },
+        { turn, groupedSheet, interpretation, traceId: claimed!.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: closedNote, unitRefsV7, credentialDecision, retryAtEnd },
         fresh(),
       );
       await noteUnits(outcome);
@@ -1643,7 +1646,7 @@ export async function generateGuestAiTurn(
       chainRuns += 1;
       retryUsed = note.slice(0, 120);
       let next = await runTurnChain(
-        { turn, groupedSheet, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
+        { turn, groupedSheet, interpretation, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
         fresh(),
       );
       await noteUnits(next);
@@ -1686,7 +1689,7 @@ export async function generateGuestAiTurn(
           chainRuns += 1;
           retryUsed = `${note.slice(0, 90)}|resgate`;
           next = await runTurnChain(
-            { turn, groupedSheet, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
+            { turn, groupedSheet, interpretation, traceId: claimed.suggestionId, batch: null, problemReading: deps.problemReading, retryNote: note, unitRefsV7, credentialDecision, stayClaims, retryAtEnd, conductAsWarning: true, reviewedSuspicions: reviewed },
             fresh(),
           );
           await noteUnits(next);
@@ -1853,6 +1856,7 @@ export async function generateGuestAiTurn(
       ...(primaryModel !== GUEST_AI_RESERVE_MODEL && g.model ? [`modelo:${g.model}`] : []),
       ...[...new Set(modelDrops)].map((d) => `queda_modelo:${d}`),
       ...(elastic?.notes ?? []),
+      ...(outcome.audit.checks.interpretation ? [outcome.audit.checks.interpretation] : []),
       ...(outcome.audit.checks.stayCleared?.length ? [`noite_explicada:t${chainRuns}=${outcome.audit.checks.stayCleared.join("|")}`] : []),
       ...(dropped ? [`marco_retirado:${dropped.kind}:${dropped.blocks.join("|")}`] : []),
       ...(teamContextUnavailable ? ["posse_equipe:indisponivel"] : []),

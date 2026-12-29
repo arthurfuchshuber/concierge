@@ -26,6 +26,7 @@ export const BEHAVIOR_KEYS = [
   "GUEST_AI_RETRY_AT_END",
   "GUEST_AI_GROUPED_SHEET",
   "GUEST_AI_CREDENTIAL_DECISION",
+  "GUEST_AI_INTERPRETATION",
   "GUEST_AI_CREDENTIAL_RESUME",
   "GUEST_AI_ARRIVAL_INSTRUCTIONS",
   "GUEST_AI_GUIDE_SECTIONS",
@@ -71,7 +72,7 @@ const PHASES: readonly StayPhase[] = ["inquiry", "pre_stay", "in_stay", "post_ch
 
 /** Texto real do roteiro em todos os canais e fases, sem e com as seções que dependem de chave. */
 function promptHash(): Promise<string> {
-  const all = { unitRefsV7: true, monetaryAuthorized: true, credentialDecision: true, guideSections: true, stayClaims: true, nameClaims: true };
+  const all = { unitRefsV7: true, monetaryAuthorized: true, credentialDecision: true, guideSections: true, stayClaims: true, nameClaims: true, interpretation: true };
   return shortHash(GUEST_SURFACES.flatMap((s) => PHASES.flatMap((phase) => [{}, { unitRefsV7: true }, all].map((o) => buildSystemPrompt(s, undefined, { ...o, phase })))).join("\n---\n"));
 }
 
