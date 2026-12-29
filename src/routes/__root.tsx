@@ -11,7 +11,8 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { mudouDePessoa, precisaRevalidarAoAbrir } from "@/lib/session-events";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -319,6 +320,7 @@ function RootComponent() {
     }
   }, []);
 
+  const pessoaConhecida = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     const {
       data: { subscription },
@@ -335,7 +337,16 @@ function RootComponent() {
       }
       // Fase 51: entrada no sistema no registro de atividade (uma vez por sessão de login; nunca bloqueia).
       if (event === "SIGNED_IN") noteLogin(session?.access_token);
+      // O login só é "novo" quando a PESSOA mudou. O cliente de login repete `SIGNED_IN` para a mesma pessoa
+      // ao abrir a página e toda vez que a aba volta ao primeiro plano; tratar cada um como login novo relia
+      // o sistema inteiro várias vezes seguidas (29/12/2026). `INITIAL_SESSION` só informa quem já estava.
+      const pessoa = session?.user?.id ?? null;
+      const mudou = mudouDePessoa(pessoaConhecida.current, event, pessoa);
+      if (event === "INITIAL_SESSION" || event === "SIGNED_IN" || event === "SIGNED_OUT") {
+        pessoaConhecida.current = event === "SIGNED_OUT" ? null : pessoa;
+      }
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      if (event === "SIGNED_IN" && !mudou) return;
       if (event === "SIGNED_OUT") {
         // Nada do usuário anterior pode sobreviver no aparelho: sem isso, o
         // próximo login enxergava a última visão em cache de outra empresa.
@@ -652,10 +663,11 @@ function RootComponent() {
       client={queryClient}
       onSuccess={() => {
         if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-        // Ao abrir (logado ou voltando de sessão salva) TUDO é revalidado: a tela
-        // pinta com a última visão e o servidor corrige na hora, sem exceção de
-        // prefixo. Os dados antigos permanecem visíveis até a resposta chegar.
-        queryClient.invalidateQueries();
+        // Ao abrir (logado ou voltando de sessão salva) TUDO o que veio da última visão é revalidado: a tela
+        // pinta com ela e o servidor corrige na hora, sem exceção de prefixo. Só entra o que JÁ tem dado e não
+        // está sendo lido (29/12/2026): com internet nada é restaurado, e invalidar tudo cancelava as leituras
+        // que a tela acabara de pedir e as disparava de novo (cada chamada da abertura saía duas vezes).
+        queryClient.invalidateQueries({ predicate: precisaRevalidarAoAbrir });
       }}
 
       persistOptions={{
