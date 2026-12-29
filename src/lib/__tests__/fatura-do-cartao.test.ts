@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { accountDetail, accountLimit } from "../bank-account-label";
+import { accountBillDisplay, accountDetail, accountLimit } from "../bank-account-label";
+import { projectBankAccount } from "../public-api/projections";
 import { availableLimitOf, billDueLabel, billDueOf, billLabel, openCardBill, todayInBrazil } from "../bank-card-bill";
 
 // Caso real (Nubank PF, 29/12/2026): o saldo do cartão vinha R$ 2.913,38 e a fatura fechada, a vencer em 04/01,
@@ -12,6 +13,31 @@ const bills = [
 ];
 
 describe("fatura do cartão", () => {
+  it("Mercado Pago: preserva o crédito histórico sem apresentá-lo como fatura atual", () => {
+    const card = { malvo_item_id: "mp", type: "CREDIT", balance: -328.68, bill_due_date: "2026-12-16", available_limit: 4314.03 };
+    const display = accountBillDisplay(card, "2026-12-29");
+    expect(display.value).toBeNull();
+    expect(display.notice).toBe("Fatura atual não informada pelo banco");
+    expect(display.history?.replace(/\s/g, " ")).toBe("Valor da última fatura: -R$ 328,68");
+    expect(accountLimit(card)?.replace(/\s/g, " ")).toBe("Limite disponível R$ 4.314,03");
+  });
+  it("não inventa fatura atual a partir de saldo sem fatura nem de limite utilizado", () => {
+    const card = { malvo_item_id: "mp", type: "CREDIT", balance: 4414.65, available_limit: 4314.03 };
+    expect(accountBillDisplay(card, "2026-12-29")).toEqual({ value: null, notice: "Fatura atual não informada pelo banco", history: null });
+    expect(accountBillDisplay({ ...card, type: "BANK" }, "2026-12-29").value).toBe(4414.65);
+  });
+  it("fatura publicada a vencer mantém seu valor, inclusive zero ou crédito", () => {
+    for (const balance of [4523.03, 0, -328.68]) {
+      expect(accountBillDisplay({ malvo_item_id: "a", type: "CREDIT", balance, bill_due_date: "2027-01-04" }, "2026-12-29"))
+        .toEqual({ value: balance, notice: null, history: null });
+    }
+  });
+  it("API preserva o valor histórico e identifica que o valor atual não foi publicado", () => {
+    const row = { malvo_account_id: "mp", type: "CREDIT", balance: -328.68, balance_payload: { bill: { dueDate: "2026-12-16" } }, credit_data: { availableCreditLimit: 4314.03 } };
+    expect(projectBankAccount(row, "2026-12-29")).toMatchObject({ balance: -328.68, bill_status: "historical", current_bill_amount: null, available_credit_limit: 4314.03 });
+    expect(projectBankAccount({ ...row, balance: 878.51, balance_payload: { bill: { dueDate: "2027-01-16" } } }, "2026-12-29"))
+      .toMatchObject({ bill_status: "published", current_bill_amount: 878.51 });
+  });
   it("vale a fatura que ainda vai vencer, em centavos", () => {
     expect(openCardBill(bills, "2026-12-29")).toEqual({ id: "jan", dueDate: "2027-01-04", totalAmount: 4523.03, minimumPaymentAmount: 899.24 });
   });
@@ -36,10 +62,10 @@ describe("fatura do cartão", () => {
   });
   it("a tela nunca chama de 'vence' uma fatura passada, e mostra o limite que o banco informa", () => {
     const card = { malvo_item_id: "a", type: "CREDIT", subtype: "CREDIT_CARD", number: "xxxx5655" };
-    expect(billLabel("2026-12-21", "2026-12-29")).toBe("fatura venceu 21/12");
+    expect(billLabel("2026-12-21", "2026-12-29")).toBe("última fatura · vencimento 21/12");
     expect(billLabel("2026-12-29", "2026-12-29")).toBe("fatura vence 29/12");
     expect(billLabel(null, "2026-12-29")).toBeNull();
-    expect(accountDetail({ ...card, bill_due_date: "2026-12-21" }, "2026-12-29")).toBe("final 5655 · fatura venceu 21/12");
+    expect(accountDetail({ ...card, bill_due_date: "2026-12-21" }, "2026-12-29")).toBe("final 5655 · última fatura · vencimento 21/12");
     expect(availableLimitOf({ availableCreditLimit: 12561.9, creditLimit: 21535 })).toBe(12561.9);
     expect(availableLimitOf(null)).toBeNull();
     expect(accountLimit({ ...card, available_limit: 12561.9 })?.replace(/\s/g, " ")).toBe("Limite disponível R$ 12.561,90");

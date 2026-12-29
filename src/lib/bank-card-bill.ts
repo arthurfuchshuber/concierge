@@ -44,11 +44,17 @@ export function openCardBill(bills: readonly CardBillLike[] | null | undefined, 
   return next ?? last;
 }
 
-/** "fatura vence 04/01" (hoje ou depois) ou "fatura venceu 21/12": a tela nunca chama de "a vencer" uma fatura passada. */
+/** A data passada não comprova dívida em atraso nem o valor da fatura aberta. */
 export function billLabel(due: string | null | undefined, today: string): string | null {
   const d = day(due);
   const label = billDueLabel(d);
-  return d && label ? `fatura ${d >= today ? "vence" : "venceu"} ${label}` : null;
+  return d && label ? (d >= today ? `fatura vence ${label}` : `última fatura · vencimento ${label}`) : null;
+}
+
+/** Estado da fatura publicada, sem presumir fechamento, pagamento ou período da fatura aberta. */
+export function cardBillState(due: string | null | undefined, today: string): "published" | "historical" | "unavailable" {
+  const d = day(due);
+  return !d ? "unavailable" : d < today ? "historical" : "published";
 }
 
 /** Limite disponível do cartão, como o banco informa (`creditData.availableCreditLimit`); nulo quando não vem. */

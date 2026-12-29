@@ -5,7 +5,7 @@
  *
  * Valores só saem com o escopo `finance:read`; sem ele o bloco `financial` nem existe na resposta.
  */
-import { billDueOf } from "@/lib/bank-card-bill";
+import { billDueOf, cardBillState, todayInBrazil } from "@/lib/bank-card-bill";
 
 
 /** Colunas de `properties` que a API lê. NUNCA incluir colunas de acesso (D9) nem contato do anfitrião. */
@@ -396,7 +396,7 @@ export function bankAccountType(row: Row): "checking" | "savings" | "credit_card
   return "other";
 }
 
-export function projectBankAccount(row: Row) {
+export function projectBankAccount(row: Row, today: string = todayInBrazil()) {
   const type = bankAccountType(row);
   const digits = (str(row["number"]) ?? "").replace(/\D/g, "");
   const credit = obj(row["credit_data"]);
@@ -414,6 +414,8 @@ export function projectBankAccount(row: Row) {
           available_credit_limit: num(credit["availableCreditLimit"]),
           // Vencimento da fatura cujo valor está em `balance`; nulo quando `balance` é o saldo informado pelo banco.
           bill_due_date: billDueOf(row["balance_payload"]),
+          bill_status: cardBillState(billDueOf(row["balance_payload"]), today),
+          current_bill_amount: cardBillState(billDueOf(row["balance_payload"]), today) === "published" ? num(row["balance"]) : null,
         }
       : {}),
   };
@@ -429,7 +431,7 @@ export function projectBank(item: Row, accounts: Row[], scope: "pj" | "pf" = "pj
     source: str(item["environment"]) === "asaas_api" ? ("asaas" as const) : str(item["environment"]) === "btg_api" ? ("btg" as const) : ("open_finance" as const),
     status: status === "UPDATED" ? ("connected" as const) : status === "UPDATING" ? ("updating" as const) : ("attention" as const),
     last_synced_at: str(item["last_synced_at"]),
-    accounts: accounts.map(projectBankAccount),
+    accounts: accounts.map((account) => projectBankAccount(account)),
   };
 }
 

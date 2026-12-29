@@ -1,7 +1,7 @@
 // Rótulos das contas bancárias nos cards de Integrações ("Ag. 0050 · 00877408-7").
 // Função pura, sem dependências, para poder ser testada isoladamente.
 
-import { billLabel, todayInBrazil } from "./bank-card-bill";
+import { billLabel, cardBillState, todayInBrazil } from "./bank-card-bill";
 
 export type BankAccountLike = {
   malvo_item_id: string;
@@ -80,7 +80,7 @@ export function accountTitle(a: BankAccountRow): string {
 }
 
 /**
- * Subtítulo: cartão → "final 9366" (com fatura: "final 5961 · fatura vence 04/01" ou "… · fatura venceu 21/12");
+ * Subtítulo: cartão → final + data da fatura publicada, distinguindo histórico de vencimento futuro;
  * conta → "Ag. 0050 · 00877408-7".
  */
 export function accountDetail(a: BankAccountRow, today: string = todayInBrazil()): string | null {
@@ -95,6 +95,22 @@ export function accountDetail(a: BankAccountRow, today: string = todayInBrazil()
 export function accountLimit(a: BankAccountRow): string | null {
   if (!isCreditCard(a) || a.available_limit == null || !Number.isFinite(Number(a.available_limit))) return null;
   return `Limite disponível ${Number(a.available_limit).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`;
+}
+
+/** Nunca apresentar saldo contábil ou fatura passada como a fatura atual. O histórico continua consultável. */
+export function accountBillDisplay(a: BankAccountRow, today: string = todayInBrazil()) {
+  if (!isCreditCard(a) || cardBillState(a.bill_due_date, today) === "published") {
+    return { value: a.balance ?? null, notice: null, history: null };
+  }
+  const historical = cardBillState(a.bill_due_date, today) === "historical";
+  const amount = a.balance == null || a.balance === "" ? NaN : Number(a.balance);
+  return {
+    value: null,
+    notice: "Fatura atual não informada pelo banco",
+    history: historical && Number.isFinite(amount)
+      ? `Valor da última fatura: ${amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
+      : null,
+  };
 }
 
 const num = (v: number | string | null | undefined) => (v == null || v === "" ? 0 : Number(v) || 0);

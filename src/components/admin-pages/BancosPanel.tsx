@@ -11,7 +11,7 @@ import {
   syncBankConnection,
 } from "@/lib/malvo.functions";
 import {
-  accountDetail, accountLimit,
+  accountDetail, accountLimit, accountBillDisplay,
   accountTitle,
   asaasItem,
   formatBankAccount,
@@ -335,7 +335,9 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accou
                 title={accountTitle(a)}
                 detail={accountDetail(a)}
                 extra={accountLimit(a)}
-                value={a.balance}
+                notice={accountBillDisplay(a).notice}
+                history={accountBillDisplay(a).history}
+                value={accountBillDisplay(a).value}
                 first={i === 0}
               />
             ))}
@@ -373,14 +375,16 @@ export function SummaryCard({ label, value, chips, negative }: { label: string; 
 }
 
 /** Linha de conta: título + detalhe à esquerda, saldo à direita (zerado fica discreto). */
-function AccountLine({ title, detail, extra, value, first }: { title: string; detail: string | null; extra?: string | null; value: number | string | null; first?: boolean }) {
+function AccountLine({ title, detail, extra, notice, history, value, first }: { title: string; detail: string | null; extra?: string | null; notice?: string | null; history?: string | null; value: number | string | null; first?: boolean }) {
   const zero = Number(value ?? 0) === 0;
   return (
-    <div className={cn("flex items-center justify-between gap-2.5 py-2.5", !first && "border-t border-border/70")}>
+    <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 py-2.5", !first && "border-t border-border/70")}>
       <div className="min-w-0">
         <p className="truncate text-xs font-semibold leading-4 text-foreground">{title}</p>
-        {detail ? <p className="mt-px truncate text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{detail}</p> : null}
+        {detail ? <p className="mt-px text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{detail}</p> : null}
         {extra ? <p className="mt-px text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{extra}</p> : null}
+        {notice ? <p className="mt-1 text-[10.5px] leading-[14px] text-muted-foreground">{notice}</p> : null}
+        {history ? <p className="mt-px text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{history}</p> : null}
       </div>
       <span className={cn("shrink-0 text-[13px] tabular-nums", zero ? "font-semibold text-muted-foreground" : "font-extrabold text-foreground")}>
         {brl(value == null ? null : Number(value))}
