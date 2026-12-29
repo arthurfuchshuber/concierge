@@ -41,6 +41,7 @@ import { AccessCheckFailed, AccessDenied } from "@/components/permissions/AreaGa
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { AdminAreaError, adminAreaShouldCatch } from "@/components/admin/AdminAreaError";
+import { currentSessionUser } from "@/lib/session-user";
 
 
 
@@ -316,7 +317,7 @@ function AdminLayout() {
 
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
+    void currentSessionUser().then((user) => setEmail(user?.email ?? ""));
   }, []);
 
   // A gaveta fecha ao trocar de página — EXCETO quando a troca veio de abrir uma

@@ -65,6 +65,7 @@ import { attachStaffMessage } from "@/lib/chat-attachments.functions";
 import { isPausedNow, minutesLeft } from "@/lib/chat/pause";
 import { messageActions } from "@/lib/chat/message-actions";
 import { longPressCopyClass, useLongPressCopyGroup } from "@/lib/use-long-press-copy";
+import { currentSessionUser } from "@/lib/session-user";
 import {
   ArrowRightLeft,
   Check,
@@ -1907,7 +1908,7 @@ export { nightsLabel, guestsLabel, CopyCode };
 export function useMyUserId() {
   const [id, setId] = useState<string | null>(null);
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setId(data.user?.id ?? null));
+    void currentSessionUser().then((user) => setId(user?.id ?? null));
   }, []);
   return id;
 }

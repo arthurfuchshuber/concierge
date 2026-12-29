@@ -682,6 +682,7 @@ export function RecordsWorkspace() {
   // "6 de 38 · danos" — exatamente a legenda do mockup.
   const subtitle = (() => {
     if (q.isLoading) return "Carregando…";
+    if (q.isError && !q.data) return "Não foi possível carregar.";
     const total = q.data?.total ?? 0;
     if (total === 0) return "Nenhum registro por aqui ainda.";
     if (category) {
@@ -813,7 +814,7 @@ export function RecordsWorkspace() {
                 label={c.short}
                 icon={c.icon}
                 open={q.data?.openCounts?.[c.key] ?? 0}
-                loading={q.isLoading}
+                loading={q.isLoading || (q.isError && !q.data)}
                 active={category === c.key}
                 onClick={() => setCounterOpen(c.key)}
               />
@@ -826,6 +827,8 @@ export function RecordsWorkspace() {
             <div className="grid place-items-center py-16 text-muted-foreground">
               <Loader2 className="size-5 animate-spin" />
             </div>
+          ) : q.isError && !q.data ? (
+            <RecordsLoadError onRetry={() => void q.refetch()} retrying={q.isFetching} />
           ) : groups.length === 0 || (strictPending && attentionGroups.length === 0) ? (
             <p className="py-14 text-center text-sm text-muted-foreground">
               {onlyOpen || strictPending
@@ -1155,6 +1158,8 @@ function CategoryPendingDialog({
             <div className="grid place-items-center py-10 text-muted-foreground">
               <Loader2 className="size-5 animate-spin" />
             </div>
+          ) : q.isError && !q.data ? (
+            <RecordsLoadError onRetry={() => void q.refetch()} retrying={q.isFetching} />
           ) : groups.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               {total === 0
@@ -1534,6 +1539,28 @@ const CARD_ICON_TONE: Record<RecordCategory, string> = {
  * luz no topo, fio em gradiente na borda de cima e indicador embaixo, em tom
  * claro neutro (opção N1 aprovada em 04/10/2026).
  */
+/**
+ * Falha ao ler NÃO é lista vazia (29/12/2026): sem isto a tela mostrava zeros e "Os registros feitos nos cards
+ * aparecem aqui." para uma conta com centenas de registros quando a leitura falhava.
+ */
+function RecordsLoadError({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
+  return (
+    <div role="alert" className="flex flex-col items-center gap-3 py-12 text-center">
+      <p className="text-sm text-muted-foreground">
+        Não foi possível carregar os registros agora. Eles continuam salvos.
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={retrying}
+        className="rounded-full bg-secondary px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-secondary/80 disabled:opacity-60"
+      >
+        {retrying ? "Tentando de novo…" : "Tentar de novo"}
+      </button>
+    </div>
+  );
+}
+
 function StatusCell({
   label,
   icon: Icon,

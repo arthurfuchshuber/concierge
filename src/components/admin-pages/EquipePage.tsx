@@ -35,7 +35,6 @@ import {
   isPushSupported,
   currentPushSubscription,
 } from "@/lib/push-client";
-import { supabase } from "@/integrations/supabase/client";
 import {
   Accordion,
   AccordionItem,
@@ -56,6 +55,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmActionDialog } from "@/components/permissions/ConfirmActionDialog";
+import { currentSessionUser } from "@/lib/session-user";
 
 export { EquipePage };
 
@@ -102,7 +102,7 @@ function EquipePage() {
 
   const [myUserId, setMyUserId] = useState<string | null>(null);
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setMyUserId(data.user?.id ?? null));
+    void currentSessionUser().then((user) => setMyUserId(user?.id ?? null));
   }, []);
 
   const [email, setEmail] = useState("");

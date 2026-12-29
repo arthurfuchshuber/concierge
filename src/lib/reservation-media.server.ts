@@ -13,17 +13,29 @@ export function isOwnPropertyPath(propertyId: unknown, path: unknown): boolean {
     && /^[0-9a-f-]{36}$/i.test(propertyId) && path.startsWith(`${propertyId}/`) && !path.includes("..");
 }
 
+/** Storage paths per database read: each is ~120 characters and travels in the request address. */
+export const MEDIA_PATHS_PER_READ = 40;
+
 type MediaClient = { from: (table: string) => any };
 export async function reservationMediaLinks(db: MediaClient, paths: string[], userId: string) {
   const out = new Map<string, string>();
   if (!paths.length) return out;
   // Mint only from records the caller can currently read through RLS.
-  const { data, error } = await db.from("reservation_records")
-    .select("id, property_id, storage_path").in("storage_path", paths);
-  if (error) throw new Error("Não foi possível consultar os arquivos da reserva.");
+  // The paths travel in the request address, which the database API refuses past a few kilobytes (measured
+  // 29/12/2026: 150 paths answered, 200 came back "400 Bad Request" and the whole Registros list failed).
+  // Read them in small lots, all at once; one refused lot still fails the read (never a partial gallery).
+  const unique = Array.from(new Set(paths));
+  const lots: string[][] = [];
+  for (let i = 0; i < unique.length; i += MEDIA_PATHS_PER_READ) lots.push(unique.slice(i, i + MEDIA_PATHS_PER_READ));
+  const reads = await Promise.all(
+    lots.map((lot) => db.from("reservation_records").select("id, property_id, storage_path").in("storage_path", lot)),
+  );
+  if (reads.some((r: { error?: unknown }) => r.error)) throw new Error("Não foi possível consultar os arquivos da reserva.");
   const origin = getRequestUrl().origin;
-  for (const row of (data ?? []) as Array<{ id: string; property_id: string; storage_path: string | null }>) {
-    if (row.storage_path && isOwnPropertyPath(row.property_id, row.storage_path)) out.set(row.storage_path, reservationMediaUrl(row.id, userId, origin));
+  for (const { data } of reads as Array<{ data: Array<{ id: string; property_id: string; storage_path: string | null }> | null }>) {
+    for (const row of data ?? []) {
+      if (row.storage_path && isOwnPropertyPath(row.property_id, row.storage_path)) out.set(row.storage_path, reservationMediaUrl(row.id, userId, origin));
+    }
   }
   return out;
 }

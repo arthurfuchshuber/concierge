@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-29T01:05:55.740Z";
+export const GENERATED_AT = "2026-12-29T11:25:12.073Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2805,6 +2805,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ed86ea76e2ecb724ded58fb66e703435"
   },
   {
+    "doc_key": "rule:currentSessionUser",
+    "kind": "rule",
+    "title": "Regra — currentSessionUser",
+    "content": "Quem está logado, lido da sessão guardada no aparelho — SEM ir ao servidor.\n\n`supabase.auth.getUser()` faz uma chamada de rede a cada uso. Telas que só precisam do id, do nome ou do\ne-mail para se desenhar (menu, presença, permissões) chamavam isso cada uma por conta própria: 8 a 12\nchamadas simultâneas na abertura do painel (medido em 29/12/2026). Aqui a leitura é local e instantânea.\n\nIsto NÃO autoriza nada: toda permissão continua decidida no servidor, que valida o token a cada chamada.",
+    "source_path": "src/lib/session-user.ts",
+    "audience": [],
+    "content_hash": "7a44505785105c633e362485d3ec6d46"
+  },
+  {
     "doc_key": "rule:CutKind",
     "kind": "rule",
     "title": "Regra — CutKind",
@@ -3735,10 +3744,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:fetchEngagementSectionEvents",
     "kind": "rule",
     "title": "Regra — fetchEngagementSectionEvents",
-    "content": "The Data API caps each response at 1,000 rows even when a larger limit is\nrequested. Engagement events must therefore be read page by page; otherwise\nolder, less frequent events such as `checkin-lido` disappear from cards.\n\nUma falha temporária do banco não pode derrubar o painel inteiro: tentamos de\nnovo algumas vezes e, se ainda assim falhar, devolvemos o que já foi lido.",
+    "content": "The Data API caps each response at 1,000 rows even when a larger limit is\nrequested. Engagement events must therefore be read page by page; otherwise\nolder, less frequent events such as `checkin-lido` disappear from cards.\n\nAS PÁGINAS SAEM JUNTAS (29/12/2026): a primeira traz também o total exato e as demais são pedidas todas ao\nmesmo tempo. Uma atrás da outra, 5 páginas somavam 17 s na abertura do painel (medido no app publicado).\n\nUma falha temporária do banco não pode derrubar o painel inteiro: tentamos de\nnovo algumas vezes e, se ainda assim falhar, devolvemos o que já foi lido (as páginas seguidas a partir da\nprimeira; depois de uma página que faltou nada entra, para a lista nunca ter um buraco no meio).",
     "source_path": "src/lib/engagement-events.server.ts",
     "audience": [],
-    "content_hash": "935803d2864c1bb2099b18c17b23bfba"
+    "content_hash": "40c464243d3a38de2188fcf9f510bc15"
   },
   {
     "doc_key": "rule:fetchGuestReservationLinks",
@@ -6016,6 +6025,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/RecordsWorkspace.tsx",
     "audience": [],
     "content_hash": "afd8a16a1012a86677887a9b4aa399d8"
+  },
+  {
+    "doc_key": "rule:mudouDePessoa",
+    "kind": "rule",
+    "title": "Regra — mudouDePessoa",
+    "content": "`SIGNED_IN` vale como login novo só quando a pessoa conhecida era OUTRA (ou ninguém, depois de sair).\n`undefined` = ainda não se sabe quem estava (abertura da página): não é login novo, a tela já está lendo.",
+    "source_path": "src/lib/session-events.ts",
+    "audience": [],
+    "content_hash": "aa3b67957ddc8bae986fb7d2ab2ea133"
   },
   {
     "doc_key": "rule:MultiLinkPicker",
@@ -8385,6 +8403,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "640ff124c5e3c649ef223f4f69769c0c"
   },
   {
+    "doc_key": "rule:RecordsLoadError",
+    "kind": "rule",
+    "title": "Regra — RecordsLoadError",
+    "content": "Falha ao ler NÃO é lista vazia (29/12/2026): sem isto a tela mostrava zeros e \"Os registros feitos nos cards\naparecem aqui.\" para uma conta com centenas de registros quando a leitura falhava.",
+    "source_path": "src/components/dashboard/RecordsWorkspace.tsx",
+    "audience": [],
+    "content_hash": "99b2ef6c562f789930303766a11d0b6d"
+  },
+  {
     "doc_key": "rule:recordSystemEvent",
     "kind": "rule",
     "title": "Regra — recordSystemEvent",
@@ -10734,7 +10761,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "921b94e2b28e53f61ef460f4945f7be2"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:61351",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:61702",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "Contador/filtro de uma categoria. Mesma casca dos KPIs da Operacional.\n\nA COR DO NÚMERO É UM SEMÁFORO, NÃO UMA ETIQUETA (pedido explícito,\n10/09/2026): zerado é BRANCO em todas as categorias — não há nada ali, nada\na sinalizar. Acima de zero, a cor diz o quanto aquilo pesa: manutenção e\ndano em vermelho (é trabalho parado), esquecidos e outros em âmbar (é\natenção), auditoria de limpeza no violeta de sempre (é rotina, não alarme)\ne \"Todos\" sempre branco, porque somar tudo não é sinal de nada.\n\nCartão zerado NÃO é mais esmaecido — todos têm a mesma tonalidade.",
@@ -10743,7 +10770,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "0d8acd5693abba2abe9b8f2962b36ba3"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:68690",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:69919",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "O CARTÃO DO IMÓVEL EM DOIS ANDARES (mockup B, aprovado 10/09/2026).\n\nAntes era uma fileira de quadrados cinzentos com um ponto de 6px: um dano\nsem conserto e uma foto de auditoria eram visualmente o mesmo quadrado. O\ncartão passa a admitir que há duas naturezas ali dentro —\n\n A RESOLVER o que abriu pendência e ela ainda está de pé (dano,\n manutenção, objeto esquecido). Vira LINHA, com título\n legível, porque é trabalho e trabalho precisa de nome.\n REGISTROS o resto. Continua miniatura, porque é prova.\n\nSem nada em aberto o primeiro andar não existe e o cartão fica igual ao de\nantes — a mesma regra de sempre: o aviso só aparece quando há aviso.",
@@ -10752,7 +10779,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1bede5e40def9ea40c009fa805397bcc"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:69417",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:70646",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "A FAIXA LATERAL DO CARTÃO DO IMÓVEL (pedido explícito, 10/09/2026).\n\nMesma barra de 3px dos cards do Kanban, mas dizendo outra coisa: aqui ela\nresponde \"o que mais tem neste imóvel?\" antes de a pessoa ler qualquer\nlinha. A cor é a da CATEGORIA MAIS FREQUENTE entre os registros daquele\nimóvel, com UMA exceção pedida pelo cliente:\n\n \"só nunca usar a cor da auditoria de limpeza quando tiver registro de\n outras categorias junto. só usar a cor da auditoria da limpeza quando só\n tiver isso no imóvel\"\n\nFaz sentido: auditoria é ROTINA — todo imóvel limpo gera vídeo, então ela\nganharia quase sempre na contagem e a faixa viraria uma fileira roxa que não\ninforma nada. Tirando-a da disputa, a faixa passa a mostrar o que exige\natenção; roxo então significa exatamente \"aqui só há prova de limpeza, nada\npendente\".\n\nEmpate: vence a mais grave — dano, depois manutenção, depois esquecidos,\ndepois outros.",
@@ -10761,7 +10788,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "ac3013773b1e44cf4e096d38a8c66d5a"
   },
   {
-    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:70383",
+    "doc_key": "rule:src/components/dashboard/RecordsWorkspace.tsx:71612",
     "kind": "rule",
     "title": "Regra em RecordsWorkspace.tsx",
     "content": "O DEGRADÊ MORA DENTRO DA BARRA (pedido explícito, 10/09/2026).\n\nA primeira tentativa deixava a cor sangrar para dentro do cartão e o\ncliente cortou na hora: \"eu não quero que a cor vaze para o quadrante, eu\nsó quero que o efeito da barra conceda uma leveza na cor, sem torná-la\ngritante\".\n\nEntão a faixa continua sendo SÓ a faixa — nada invade o conteúdo. O que\nmudou é que ela deixou de ser um bloco chapado: cheia na quina de fora e\ndissolvendo até quase transparente do lado de dentro. De longe continua\ndizendo a cor; de perto é um fio de luz, não um adesivo.\n\nDois botões de ajuste, se quiser calibrar: a LARGURA (`w-[4px]`) e a\nOPACIDADE das duas pontas do degradê.",
@@ -12381,7 +12408,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "c5d7c67ab36429e4ef7882a69012e930"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:109829",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:110137",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "Completa o identificador que faltou (pedido explícito, 08/09/2026: o\ncard marcado como \"não compareceu\" continuava espelhado na Fila de\nLimpeza).\n\nO card de chegada e o de saída da MESMA estadia nem sempre carregam o\nmesmo identificador — o casamento formulário↔reserva é mais exigente\ndo lado da chegada (ver `findLogsForReservation`). Gravando só o que o\ncard clicado tinha, o outro lado ficava sem chave em comum e escapava\ndo filtro. Aqui procuramos o par pela estadia e gravamos os DOIS, de\nmodo que qualquer consumidor — não só o quadro — reconheça o\nnão comparecimento por qualquer um dos lados.",
@@ -12390,7 +12417,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "47be47ef7e7c20587e5825edf22d4743"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:84062",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:84370",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "CORREÇÃO (16/09/2026): a trava não tinha recorte de data. Uma estadia\nantiga que ficou sem conclusão na esteira (ninguém arrastou o card até\n\"Concluído\") travava PARA SEMPRE todo check-in futuro do imóvel, sem\nforma de limpar pela tela. A regra só vale enquanto a estadia anterior\nainda está em curso: se a saída dela já passou, o imóvel está livre.",
@@ -12399,7 +12426,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f0dc32f8e039acbdce5c3d639d01aec7"
   },
   {
-    "doc_key": "rule:src/lib/dashboard.functions.ts:87373",
+    "doc_key": "rule:src/lib/dashboard.functions.ts:87681",
     "kind": "rule",
     "title": "Regra em dashboard.functions.ts",
     "content": "\"Não Compareceu\" NÃO libera o imóvel (pedido explícito, 15/09/2026).\nA estadia continua ocupando o imóvel até que a reserva seja de fato\ncancelada no sistema — só então a próxima chegada é liberada. Como\nmarkNoShow grava concluded_at, essas linhas não aparecem na consulta\nacima; por isso olhamos para elas separadamente.\n\nCORREÇÃO (15/09/2026): a trava não tinha recorte de data. Um \"Não\nCompareceu\" do mês passado, cuja reserva importada por iCal continua\n\"confirmed\" para sempre, travava TODA chegada futura daquele imóvel,\nsem nenhuma forma de limpar. A regra só faz sentido enquanto a estadia\ndo no-show ainda está em curso: se a data de saída dela já passou, o\nimóvel está livre, independentemente do status da reserva.",
@@ -15970,6 +15997,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/service-situations.functions.ts",
     "audience": [],
     "content_hash": "fcb9c2c311d09d0a37ecb5959c54a0ee"
+  },
+  {
+    "doc_key": "rule:src/lib/session-events.ts:0",
+    "kind": "rule",
+    "title": "Regra em session-events.ts",
+    "content": "Regras puras de quando a abertura da página ou um aviso de login deve reler os dados (29/12/2026).\n\nMedido no app publicado: cada chamada da abertura do painel saía duas vezes, e toda volta da aba ao primeiro\nplano relia o sistema inteiro, porque o cliente de login repete `SIGNED_IN` para a MESMA pessoa nesses\nmomentos e a restauração da última visão invalidava também o que a tela acabara de pedir.",
+    "source_path": "src/lib/session-events.ts",
+    "audience": [],
+    "content_hash": "3e5845e6d770d95dcb9d148fd1324d58"
   },
   {
     "doc_key": "rule:src/lib/site-url.ts:0",

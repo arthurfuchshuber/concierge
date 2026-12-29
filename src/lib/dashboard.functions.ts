@@ -1458,16 +1458,20 @@ export const listStayDateEditablePropertyIds = createServerFn({ method: "POST" }
 export const runListStayDateEditablePropertyIds = createServerOnlyFn(async (data: ReturnType<typeof parseListStayDateEditablePropertyIds>, context: ScreenContext) => {
     const ids = await accessiblePropertyIds(context.supabase, data.ownerId ?? null, context.userId);
     const { requireOperationEditForProperty } = await import("./operation-authz.server");
-    const allowed: string[] = [];
-    for (const id of ids) {
-      try {
-        await requireOperationEditForProperty(context.supabase as never, context.userId, id);
-        allowed.push(id);
-      } catch {
-        /* silent — sem permissão ou validação indisponível: o controle não aparece (falha fechada) */
-      }
-    }
-    return { propertyIds: allowed };
+    // Todos os imóveis conferidos ao mesmo tempo (29/12/2026): em fila, 15 imóveis custavam 55 idas ao banco
+    // uma atrás da outra (6 s medidos). A conferência de cada imóvel é a mesma; a ordem da lista é preservada.
+    const checks = await Promise.all(
+      ids.map(async (id) => {
+        try {
+          await requireOperationEditForProperty(context.supabase as never, context.userId, id);
+          return id;
+        } catch {
+          /* silent — sem permissão ou validação indisponível: o controle não aparece (falha fechada) */
+          return null;
+        }
+      }),
+    );
+    return { propertyIds: checks.filter((id): id is string => id !== null) };
   });
 
 
