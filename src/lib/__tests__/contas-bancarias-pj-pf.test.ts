@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   managed: vi.fn(async (_s: unknown, userId: string, requested?: string | null) => requested ?? userId),
   http: [] as Array<{ method: string; path: string; body: unknown }>,
   remote: {} as Record<string, unknown>,
+  accounts: [] as Record<string, unknown>[],
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -51,6 +52,9 @@ function query(table: string) {
     eq: (c: string, v: unknown) => (tests.push((r) => r[c] === v), q),
     is: (c: string, v: unknown) => (tests.push((r) => (r[c] ?? null) === v), q),
     in: (c: string, v: unknown[]) => (tests.push((r) => v.includes(r[c])), q),
+    gte: (c: string, v: string) => (tests.push((r) => String(r[c]) >= v), q),
+    lte: (c: string, v: string) => (tests.push((r) => String(r[c]) <= v), q),
+    limit: () => q,
     or: (expr: string) => {
       if (expr !== "institution_type.is.null,institution_type.neq.PERSONAL_BANK") throw new Error(`filtro não previsto: ${expr}`);
       tests.push((r) => (r["institution_type"] ?? null) !== "PERSONAL_BANK");
@@ -67,7 +71,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from:
 
 import { acceptsConnector, connectorTypesFor, malvoClientUserId, parseMalvoClientUserId, scopeOfInstitution } from "../bank-scope";
 import { parseDisconnectBank, parseListBankConnections, parseSyncBankConnection, runDisconnectBank, runListBankConnections, runSyncBankConnection } from "../malvo.functions";
-import { createConnectToken, syncMalvoItem } from "../malvo.server";
+import { createConnectToken, finishPendingConnections, syncMalvoItem } from "../malvo.server";
 
 const ctx = (userId: string) => ({ supabase: {} as never, userId });
 const item = (id: string, owner: string, type: string | null): Row => ({ malvo_item_id: id, account_owner_id: owner, institution_type: type, connector_name: id, deleted_at: null });
@@ -86,6 +90,7 @@ beforeEach(() => {
   h.managed.mockClear();
   h.http = [];
   h.remote = {};
+  h.accounts = [];
   process.env["MALVO_CLIENT_ID"] = "id";
   process.env["MALVO_CLIENT_SECRET"] = "secret";
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
@@ -98,6 +103,7 @@ beforeEach(() => {
     if (method === "DELETE") return new Response(null, { status: 204 });
     const m = /^\/items\/([^/?]+)$/.exec(path);
     if (m) return h.remote[m[1]!] ? Response.json(h.remote[m[1]!]) : new Response("", { status: 404 });
+    if (path.startsWith("/accounts?")) return Response.json({ results: h.accounts, totalPages: 1 });
     return Response.json({ results: [], totalPages: 1 });
   });
 });
@@ -214,5 +220,100 @@ describe("conexão nova no Malvo", () => {
     h.remote["novo"] = { id: "novo", clientUserId: `pf:${MEMBER}`, connector: { id: 2, name: "Banco PF", type: "PERSONAL_BANK" } };
     await expect(runSyncBankConnection({ itemId: "novo", scope: "pf" }, ctx(OWNER))).rejects.toThrow("Conexão bancária não encontrada.");
     await expect(runSyncBankConnection({ itemId: "novo", scope: "pj" }, ctx(OWNER))).rejects.toThrow("Conexão bancária não encontrada.");
+  });
+});
+
+/**
+ * O Malvo NÃO devolve o dono da conexão (nem na conexão, nem no aviso; conferido em 29/12/2026). Quando o banco
+ * devolve a pessoa por outra página, a janela também não avisa a tela. A conexão tem de terminar sozinha no
+ * servidor, pelo pedido guardado quando a pessoa abriu a janela.
+ */
+describe("a conexão termina sozinha no servidor, sem depender da janela", () => {
+  const OTHER = "33333333-3333-4333-8333-333333333333";
+  const novo = (type: string, extra: Row = {}): Row => ({ id: "novo", clientUserId: null, createdAt: new Date().toISOString(), connector: { id: 9, name: "Banco", type }, ...extra });
+  const saved = () => h.tables["malvo_items"]!.find((i) => i["malvo_item_id"] === "novo");
+
+  it("abrir a janela guarda o pedido de conexão e manda o dono também dentro de `options`", async () => {
+    await createConnectToken(MEMBER, undefined, "pf");
+    expect(h.tables["malvo_raw_records"]).toMatchObject([{ entity_type: "connect_intent", account_owner_id: MEMBER, payload: { scope: "pf", userId: MEMBER } }]);
+    const body = h.http.find((c) => c.path === "/connect_token")!.body as Row;
+    expect(body["options"]).toMatchObject({ clientUserId: `pf:${MEMBER}`, connectorTypes: ["PERSONAL_BANK"] });
+  });
+  it("atualizar uma conexão que já existe não cria pedido novo", async () => {
+    await createConnectToken(OWNER, "pj-nubank", "pj");
+    expect(h.tables["malvo_raw_records"] ?? []).toHaveLength(0);
+  });
+  it("só com o aviso do Malvo (sem dono informado) a conta pessoal é guardada sob quem abriu a janela", async () => {
+    await createConnectToken(MEMBER, undefined, "pf");
+    h.remote["novo"] = novo("PERSONAL_BANK");
+    await syncMalvoItem("novo", null);
+    expect(saved()).toMatchObject({ account_owner_id: MEMBER, institution_type: "PERSONAL_BANK" });
+  });
+  it("o mesmo vale para o banco da empresa: fica sob o titular", async () => {
+    await createConnectToken(OWNER, undefined, "pj");
+    h.remote["novo"] = novo("BUSINESS_BANK");
+    await syncMalvoItem("novo", "");
+    expect(saved()).toMatchObject({ account_owner_id: OWNER, institution_type: "BUSINESS_BANK" });
+  });
+  it("sem pedido de conexão ninguém vira dono: a conexão não é guardada", async () => {
+    h.remote["novo"] = novo("PERSONAL_BANK");
+    await expect(syncMalvoItem("novo", null)).rejects.toThrow("Conexão sem empresa vinculada.");
+    expect(saved()).toBeUndefined();
+  });
+  it("pedido vencido (janela aberta há mais tempo do que o token vale) não conta", async () => {
+    await createConnectToken(MEMBER, undefined, "pf");
+    h.remote["novo"] = novo("PERSONAL_BANK", { createdAt: new Date(Date.now() + 40 * 60_000).toISOString() });
+    await expect(syncMalvoItem("novo", null)).rejects.toThrow("Conexão sem empresa vinculada.");
+  });
+  it("um pedido só e instituição de outro tipo: recusada, encerrada no Malvo e a recusa fica marcada para a tela", async () => {
+    await createConnectToken(MEMBER, undefined, "pf");
+    h.remote["novo"] = novo("BUSINESS_BANK");
+    expect(await syncMalvoItem("novo", null)).toEqual({ refused: true });
+    expect(saved()).toBeUndefined();
+    expect(h.http).toContainEqual({ method: "DELETE", path: "/items/novo", body: null });
+    expect(await finishPendingConnections({ scope: "pf", userId: MEMBER }, new Date(Date.now() - 60_000).toISOString())).toEqual({ refused: true });
+    expect(await finishPendingConnections({ scope: "pj", userId: MEMBER }, new Date(Date.now() - 60_000).toISOString())).toEqual({ refused: false });
+  });
+  it("duas janelas abertas ao mesmo tempo (empresa e pessoal): cada conexão vai para o pedido do seu tipo", async () => {
+    await createConnectToken(OWNER, undefined, "pj");
+    await createConnectToken(MEMBER, undefined, "pf");
+    h.remote["novo"] = novo("PERSONAL_BANK");
+    await syncMalvoItem("novo", null);
+    expect(saved()).toMatchObject({ account_owner_id: MEMBER });
+  });
+  it("duas pessoas conectando conta pessoal ao mesmo tempo: o CPF do titular da conta decide", async () => {
+    await createConnectToken(MEMBER, undefined, "pf");
+    await createConnectToken(OTHER, undefined, "pf");
+    h.tables["profiles"] = [{ id: MEMBER, cpf: "11122233344" }, { id: OTHER, cpf: "555.666.777-88" }];
+    h.accounts = [{ id: "acc-novo", itemId: "novo", taxNumber: "555.666.777-88" }];
+    h.remote["novo"] = novo("PERSONAL_BANK");
+    await syncMalvoItem("novo", null);
+    expect(saved()).toMatchObject({ account_owner_id: OTHER });
+  });
+  it("empate sem CPF que decida: ninguém recebe a conta de outra pessoa", async () => {
+    await createConnectToken(MEMBER, undefined, "pf");
+    await createConnectToken(OTHER, undefined, "pf");
+    h.tables["profiles"] = [{ id: MEMBER, cpf: null }, { id: OTHER, cpf: null }];
+    h.accounts = [{ id: "acc-novo", itemId: "novo", taxNumber: "555.666.777-88" }];
+    h.remote["novo"] = novo("PERSONAL_BANK");
+    await expect(syncMalvoItem("novo", null)).rejects.toThrow("Conexão sem empresa vinculada.");
+    expect(saved()).toBeUndefined();
+  });
+  it("retorno da janela: quem abriu traz a sua conexão; quem não abriu janela nenhuma não traz", async () => {
+    await createConnectToken(MEMBER, undefined, "pf");
+    h.remote["novo"] = novo("PERSONAL_BANK");
+    await expect(runSyncBankConnection({ itemId: "novo", scope: "pf" }, ctx(OWNER))).rejects.toThrow("Conexão bancária não encontrada.");
+    await runSyncBankConnection({ itemId: "novo", scope: "pf" }, ctx(MEMBER));
+    expect(saved()).toMatchObject({ account_owner_id: MEMBER });
+  });
+  it("aviso que ficou na fila: a tela que espera conclui só a conexão de quem a pediu", async () => {
+    await createConnectToken(MEMBER, undefined, "pf");
+    h.remote["novo"] = novo("PERSONAL_BANK");
+    h.tables["malvo_webhook_events"] = [{ malvo_item_id: "novo", status: "pending", created_at: new Date().toISOString() }];
+    const since = new Date(Date.now() - 60_000).toISOString();
+    await finishPendingConnections({ scope: "pf", userId: OWNER }, since);
+    expect(saved()).toBeUndefined();
+    await finishPendingConnections({ scope: "pf", userId: MEMBER }, since);
+    expect(saved()).toMatchObject({ account_owner_id: MEMBER });
   });
 });

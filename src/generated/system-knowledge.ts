@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-29T12:20:37.804Z";
+export const GENERATED_AT = "2026-12-29T12:52:25.061Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -2655,10 +2655,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:createConnectToken",
     "kind": "rule",
     "title": "Regra — createConnectToken",
-    "content": "Token da janela do Malvo. O alcance (PJ da empresa × PF da pessoa, `bank-scope.ts`) vai escrito no dono da conexão\ne no filtro de instituições; quem garante de verdade é `syncMalvoItem`, que recusa a instituição de outro tipo.",
+    "content": "Token da janela do Malvo. O alcance (PJ da empresa × PF da pessoa, `bank-scope.ts`) vai no filtro de instituições\ne no pedido de conexão guardado AQUI (`recordConnectIntent`): o Malvo não devolve `clientUserId` na conexão nem\nnos avisos (conferido em 29/12/2026), então quem diz de quem é a conexão nova é o nosso próprio registro.",
     "source_path": "src/lib/malvo.server.ts",
     "audience": [],
-    "content_hash": "caebb7ffa603ef9868d9a8db2654dfee"
+    "content_hash": "f50be2e32d821c2cbe22c44704d246e7"
   },
   {
     "doc_key": "rule:createGuidePreviewToken",
@@ -4000,6 +4000,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/manual-cleaning.functions.ts",
     "audience": [],
     "content_hash": "1b5b48ab59a0226be0a19ef7e2532e74"
+  },
+  {
+    "doc_key": "rule:finishBankConnection",
+    "kind": "rule",
+    "title": "Regra — finishBankConnection",
+    "content": "A tela que espera a conexão chama isto de tempos em tempos: a conexão termina no servidor (aviso do Malvo), sem\ndepender do retorno da janela, que se perde quando o banco devolve a pessoa por outra página.",
+    "source_path": "src/lib/malvo.functions.ts",
+    "audience": [],
+    "content_hash": "ad66e556132913d457332d098c07c6a9"
+  },
+  {
+    "doc_key": "rule:finishPendingConnections",
+    "kind": "rule",
+    "title": "Regra — finishPendingConnections",
+    "content": "Reserva da tela que espera a conexão: se o aviso do Malvo chegou e a conexão ainda não foi guardada (fila em nova\ntentativa), conclui agora as conexões novas DESTA pessoa e deste alcance. Diz também se houve recusa por tipo.",
+    "source_path": "src/lib/malvo.server.ts",
+    "audience": [],
+    "content_hash": "0efad95653bb1051a4bc77300247eeee"
   },
   {
     "doc_key": "rule:FIRST_PAGE_ORDER",
@@ -8887,6 +8905,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/service.server.ts",
     "audience": [],
     "content_hash": "f981f43485b95c8d30506b23e052add1"
+  },
+  {
+    "doc_key": "rule:resolveNewItemOwner",
+    "kind": "rule",
+    "title": "Regra — resolveNewItemOwner",
+    "content": "Dono de uma conexão NOVA, decidido só no servidor. Ordem: o que o Malvo ou o aviso assinado disserem; senão o\npedido de conexão vivo. Um pedido só = é dele (mesmo de outro tipo: aí a conexão é recusada). Vários = o único do\ntipo da instituição; em conta pessoal ainda empatada, o CPF do titular da conta decide. Sem certeza = sem dono.",
+    "source_path": "src/lib/malvo.server.ts",
+    "audience": [],
+    "content_hash": "446f32676589220d24affda47b69d375"
   },
   {
     "doc_key": "rule:resolveParty",
@@ -17410,6 +17437,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/stable-media-url.ts",
     "audience": [],
     "content_hash": "85629ce720378d6b45bdff223a0c9a5a"
+  },
+  {
+    "doc_key": "rule:WATCH_EVERY_MS",
+    "kind": "rule",
+    "title": "Regra — WATCH_EVERY_MS",
+    "content": "Espera da conexão (29/12/2026): quando o banco devolve a pessoa por outra página, a janela do Malvo perde o canal\ncom esta tela e nunca avisa que terminou. Por isso a tela não depende dela: a conexão termina no servidor (aviso\ndo Malvo) e aqui só se olha a lista até a conta nova aparecer, fechando a janela sozinha.",
+    "source_path": "src/components/admin-pages/BancosPanel.tsx",
+    "audience": [],
+    "content_hash": "073499db779ff45d63bd78d6fe1a42e5"
   },
   {
     "doc_key": "rule:WatchdogRow",

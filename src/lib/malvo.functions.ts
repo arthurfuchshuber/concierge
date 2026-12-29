@@ -4,7 +4,7 @@ import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-import { acceptsConnector, malvoClientUserId, scopeOfInstitution, PERSONAL_BANK_TYPE, type BankScope } from "@/lib/bank-scope";
+import { acceptsConnector, malvoClientUserId, parseMalvoClientUserId, scopeOfInstitution, PERSONAL_BANK_TYPE, type BankScope } from "@/lib/bank-scope";
 
 // CONTAS BANCÁRIAS PJ × PF (29/12/2026, regra do titular; `bank-scope.ts`).
 // PJ: da empresa. Titular, sócio e administrador conectam e enxergam; `ownerId` é a conta em tela e tudo é gravado
@@ -70,7 +70,22 @@ export const getBankConnectToken = createServerFn({ method: "POST" })
     const { createConnectToken } = await import("@/lib/malvo.server");
     const owner = await resolveBankOwner(context, data.scope, data.ownerId);
     if (data.itemId) await assertOwnItem(owner, data.itemId, data.scope);
-    return { connectToken: await createConnectToken(owner, data.itemId, data.scope) };
+    // `startedAt`: a tela devolve este instante ao perguntar se a conexão já terminou (`finishBankConnection`).
+    const startedAt = new Date().toISOString();
+    return { connectToken: await createConnectToken(owner, data.itemId, data.scope), startedAt };
+  });
+
+/**
+ * A tela que espera a conexão chama isto de tempos em tempos: a conexão termina no servidor (aviso do Malvo), sem
+ * depender do retorno da janela, que se perde quando o banco devolve a pessoa por outra página.
+ */
+export const finishBankConnection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ ownerId: z.string().uuid().nullish(), since: z.string().datetime(), ...scopeField }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { finishPendingConnections } = await import("@/lib/malvo.server");
+    const owner = await resolveBankOwner(context, data.scope, data.ownerId);
+    return finishPendingConnections({ scope: data.scope, userId: owner }, data.since);
   });
 
 /** A conexão é deste dono E deste alcance (uma conta pessoal nunca é aberta pela janela da empresa, nem o contrário). A conferência usa o cliente administrativo: a RLS esconde as linhas do titular de um sócio. */
@@ -95,7 +110,7 @@ export const syncBankConnection = createServerFn({ method: "POST" })
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
 export const runSyncBankConnection = createServerOnlyFn(async (data: Scoped<ReturnType<typeof parseSyncBankConnection>>, context: ScreenContext) => {
-    const { malvoFetch, syncMalvoItem } = await import("@/lib/malvo.server");
+    const { holdsConnectIntent, malvoFetch, syncMalvoItem } = await import("@/lib/malvo.server");
     const scope: BankScope = data.scope ?? "pj";
     const owner = await resolveBankOwner(context, scope, data.ownerId);
     // Checa o dono real ignorando RLS: item de outra conta (ou do outro alcance) é rejeitado mesmo invisível ao chamador.
@@ -109,9 +124,12 @@ export const runSyncBankConnection = createServerOnlyFn(async (data: Scoped<Retu
       throw new Error("Conexão bancária não encontrada.");
     }
     if (!known) {
-      // Conexão recém-criada: só aceita se o próprio Malvo disser que é desta pessoa/conta e deste alcance.
+      // Conexão recém-criada: só aceita se for desta pessoa/conta e deste alcance. Vale o que o Malvo disser; como
+      // ele não devolve o dono, vale o pedido de conexão guardado quando esta pessoa abriu a janela.
       const item = await malvoFetch(`/items/${encodeURIComponent(data.itemId)}`);
-      if (!item || item.clientUserId !== malvoClientUserId(scope, owner)) throw new Error("Conexão bancária não encontrada.");
+      const stated = parseMalvoClientUserId(item?.clientUserId);
+      const mine = !!item && (stated ? stated.scope === scope && stated.userId === owner : await holdsConnectIntent({ scope, userId: owner }, item));
+      if (!mine) throw new Error("Conexão bancária não encontrada.");
       if (!acceptsConnector(scope, item.connector?.type)) {
         // `syncMalvoItem` encerra a autorização no Malvo e não guarda nada.
         await syncMalvoItem(data.itemId, malvoClientUserId(scope, owner));

@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Clock, Info, KeyRound, Landmark, Plug, Plus, Send, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import {
   disconnectBank,
+  finishBankConnection,
   getBankConnectToken,
   listBankConnections,
   syncBankConnection,
@@ -45,6 +46,19 @@ function loadWidget(): Promise<void> {
   });
 }
 
+/**
+ * Espera da conexão (29/12/2026): quando o banco devolve a pessoa por outra página, a janela do Malvo perde o canal
+ * com esta tela e nunca avisa que terminou. Por isso a tela não depende dela: a conexão termina no servidor (aviso
+ * do Malvo) e aqui só se olha a lista até a conta nova aparecer, fechando a janela sozinha.
+ */
+const WATCH_EVERY_MS = 4_000;
+const WATCH_MAX_MS = 10 * 60_000;
+/** Janela fechada pela pessoa: ainda espera este tempo, porque o banco pode ter autorizado antes de ela fechar. */
+const WATCH_AFTER_CLOSE_MS = 2 * 60_000;
+/** A cada quantas olhadas a tela pede ao servidor para concluir o que ficou na fila (a primeira aos ~16 s). */
+const WATCH_FINISH_EVERY = 10;
+const WATCH_FINISH_FIRST = 4;
+
 const brl = (v: number | null) =>
   v == null ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -79,6 +93,11 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accou
   const personal = scope === "pf";
   const qc = useQueryClient();
   const tokenFn = useServerFn(getBankConnectToken);
+  const listFn = useServerFn(listBankConnections);
+  const finishFn = useServerFn(finishBankConnection);
+  const [waiting, setWaiting] = useState(false);
+  const stopWatch = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopWatch.current?.(), []);
   const syncFn = useServerFn(syncBankConnection);
   const disconnectFn = useServerFn(disconnectBank);
   const [askConfirm, confirmDialog] = useConfirmDialog();
@@ -88,29 +107,74 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accou
   async function connect(itemId?: string) {
     setBusy(itemId ?? "new");
     try {
-      const { connectToken } = await tokenFn({ data: { itemId, ownerId, scope } });
+      const before = new Set((q.data?.items ?? []).map((i) => i.malvo_item_id));
+      const { connectToken, startedAt } = await tokenFn({ data: { itemId, ownerId, scope } });
       await loadWidget();
-      window.MalvoConnect!.init({
+      stopWatch.current?.();
+      const refusedText = personal ? "Aqui só entram contas de pessoa física. A conexão não foi guardada." : "Aqui só entram contas da empresa (PJ). A conexão não foi guardada.";
+      let done = false;
+      let closedAt: number | null = null;
+      let timer: number | null = null;
+      let handle: { close: () => void } | null = null;
+      const stop = () => {
+        if (timer != null) window.clearInterval(timer);
+        timer = null;
+        setWaiting(false);
+      };
+      // Um desfecho só, venha ele do retorno da janela ou da espera: fecha a janela do banco e atualiza a lista.
+      const finish = (refused: boolean) => {
+        if (done) return;
+        done = true;
+        stop();
+        handle?.close();
+        if (refused) toast.error(refusedText);
+        else toast.success("Banco conectado. Os dados estão sendo importados.");
+        void qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
+      };
+      handle = window.MalvoConnect!.init({
         connectToken,
         // A janela do Malvo lista só as instituições deste alcance (empresa ou pessoa física).
         connectorTypes: connectorTypesFor(scope),
+        onClose: () => {
+          closedAt ??= Date.now();
+        },
         onSuccess: async (d: { item?: { id?: string } }) => {
           const id = d?.item?.id;
           if (!id) return;
           try {
             const r = await syncFn({ data: { itemId: id, ownerId, scope } });
-            if (r && "refused" in r) toast.error(personal ? "Aqui só entram contas de pessoa física. A conexão não foi guardada." : "Aqui só entram contas da empresa (PJ). A conexão não foi guardada.");
-            else toast.success("Banco conectado. Os dados estão sendo importados.");
+            finish(!!r && "refused" in r);
           } catch (e) {
             /* silent — bank sync failure will be handled by webhook notification */
-            // Só a recusa por alcance (PJ × PF) é dita à pessoa.
-            const msg = (e as Error).message ?? "";
-            if (msg.startsWith("Aqui só entram")) toast.error(msg);
-            else toast.success("Banco conectado. Os dados estão sendo importados.");
+            // Só a recusa por alcance (PJ × PF) é dita à pessoa; o resto a espera abaixo conclui.
+            if (((e as Error).message ?? "").startsWith("Aqui só entram")) finish(true);
           }
-          qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
         },
       });
+      if (itemId) return;
+      const started = Date.now();
+      let looks = 0;
+      let looking = false;
+      setWaiting(true);
+      stopWatch.current = stop;
+      timer = window.setInterval(async () => {
+        if (done || looking) return;
+        if (Date.now() - started > WATCH_MAX_MS || (closedAt != null && Date.now() - closedAt > WATCH_AFTER_CLOSE_MS)) return stop();
+        looking = true;
+        looks += 1;
+        try {
+          if (looks % WATCH_FINISH_EVERY === WATCH_FINISH_FIRST) {
+            const r = await finishFn({ data: { ownerId, scope, since: startedAt } });
+            if (r.refused) return finish(true);
+          }
+          const fresh = await listFn({ data: { ownerId, scope } });
+          if (fresh.items.some((i) => !before.has(i.malvo_item_id))) finish(false);
+        } catch {
+          /* silent — the next look retries; the server finishes the connection by itself */
+        } finally {
+          looking = false;
+        }
+      }, WATCH_EVERY_MS);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -149,7 +213,7 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accou
       icon={<Landmark />}
       title={BANK_SCOPE_TITLE[scope]}
       subtitle={personal ? "Suas contas pessoais · Open Finance" : "Contas da empresa · Open Finance"}
-      bodyDeps={[items.length, accounts.length]}
+      bodyDeps={[items.length, accounts.length, waiting]}
       footer={
         readOnly ? undefined : (
           <PrimaryAction icon={<Plus strokeWidth={2.2} />} onClick={() => connect()} disabled={busy === "new"}>
@@ -161,6 +225,11 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accou
       {q.isLoading ? <p className="py-3 text-xs text-muted-foreground">Carregando…</p> : null}
       {!q.isLoading && !items.length ? (
         <p className="py-3 text-xs text-muted-foreground">{personal ? "Nenhuma conta pessoal conectada ainda. Só você vê as contas que conectar aqui." : "Nenhum banco da empresa conectado ainda."}</p>
+      ) : null}
+      {waiting ? (
+        <p role="status" className="py-3 text-xs text-muted-foreground">
+          Aguardando a autorização no banco. Assim que ela terminar, a conta aparece aqui sozinha e a janela do banco se fecha.
+        </p>
       ) : null}
       {items.length ? (
         <SummaryCard
