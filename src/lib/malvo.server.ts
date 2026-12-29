@@ -12,6 +12,7 @@
 // Comparação canônica em tempo constante (Fase 6, 08/12/2026): sem cópia local.
 import { safeEqual } from "@/lib/cron-auth.server";
 import { openCardBill, todayInBrazil } from "@/lib/bank-card-bill";
+import { bankReturnUrl } from "@/lib/bank-return";
 import { acceptsConnector, connectorTypesFor, malvoClientUserId, parseMalvoClientUserId, PERSONAL_BANK_TYPE, type BankScope } from "@/lib/bank-scope";
 
 const BASE = "https://api.malvo.io";
@@ -59,11 +60,14 @@ export async function malvoFetch(path: string, init: RequestInit = {}, retry = t
  * Token da janela do Malvo. O alcance (PJ da empresa × PF da pessoa, `bank-scope.ts`) vai no filtro de instituições
  * e no pedido de conexão guardado AQUI (`recordConnectIntent`): o Malvo não devolve `clientUserId` na conexão nem
  * nos avisos (conferido em 29/12/2026), então quem diz de quem é a conexão nova é o nosso próprio registro.
+ * `returnOrigin` (endereço do próprio app, já validado por `bankReturnOrigin`): registra em `oauthRedirectUri` para
+ * onde o banco devolve a pessoa ao fim da autorização; sem ele o Malvo para na página dele ("pode fechar esta janela").
  */
-export async function createConnectToken(ownerId: string, itemId?: string, scope: BankScope = "pj") {
+export async function createConnectToken(ownerId: string, itemId?: string, scope: BankScope = "pj", returnOrigin?: string | null) {
   const webhookUrl = process.env["MALVO_WEBHOOK_URL"] ?? "https://conciergeia.app/api/public/webhooks/malvo";
   const connectorTypes = connectorTypesFor(scope);
-  const options = { clientUserId: malvoClientUserId(scope, ownerId), webhookUrl, avoidDuplicates: true, connectorTypes };
+  const options: Record<string, unknown> = { clientUserId: malvoClientUserId(scope, ownerId), webhookUrl, avoidDuplicates: true, connectorTypes };
+  if (returnOrigin) options["oauthRedirectUri"] = bankReturnUrl(returnOrigin, scope);
   const body: any = { ...options, options };
   if (itemId) body.itemId = itemId;
   // Sem o pedido guardado a conexão nova ficaria sem dono: nesse caso a janela nem abre.

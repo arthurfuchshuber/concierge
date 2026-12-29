@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-29T14:15:31.318Z";
+export const GENERATED_AT = "2026-12-29T14:48:05.656Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -193,6 +193,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/routes/auth.tsx",
     "audience": [],
     "content_hash": "b78f16241f4c5c37c9a3ead90fc80bad"
+  },
+  {
+    "doc_key": "route:/banco/retorno",
+    "kind": "route",
+    "title": "Voltando ao ConciergeIA | Contas Bancárias — tela /banco/retorno",
+    "content": "Caminho no sistema: /banco/retorno\n\nFinalizando a conexão da sua conta bancária com o ConciergeIA.",
+    "source_path": "src/routes/banco.retorno.tsx",
+    "audience": [],
+    "content_hash": "1fa909d836f6de3bd61b3ef60242d30d"
   },
   {
     "doc_key": "route:/checklist",
@@ -1224,10 +1233,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:BancosPanel",
     "kind": "rule",
     "title": "Regra — BancosPanel",
-    "content": "Janelas \"Contas Bancárias PJ\" e \"Contas Bancárias PF\" (29/12/2026): conectar, atualizar e desconectar as\ninstituições do Open Finance. `scope` decide o alcance: PJ = contas da empresa (a janela do Malvo só lista bancos\nde empresa); PF = contas pessoais de quem está logado (só bancos de pessoa física).\n`ownerId`: conta em tela (só PJ). O servidor valida o acesso e conecta sempre sob o titular. `readOnly` só esconde as ações.",
+    "content": "Janelas \"Contas Bancárias PJ\" e \"Contas Bancárias PF\" (29/12/2026): conectar, atualizar e desconectar as\ninstituições do Open Finance. `scope` decide o alcance: PJ = contas da empresa (a janela do Malvo só lista bancos\nde empresa); PF = contas pessoais de quem está logado (só bancos de pessoa física).\n`ownerId`: conta em tela (só PJ). O servidor valida o acesso e conecta sempre sob o titular. `readOnly` só esconde as ações.\n`returned`: a pessoa voltou do banco por ESTA aba (a página de retorno não pôde se fechar): a janela conclui a\nconexão e mostra o resultado, uma vez só.",
     "source_path": "src/components/admin-pages/BancosPanel.tsx",
     "audience": [],
-    "content_hash": "cde0445b75eba98505144fbd2dcf90a5"
+    "content_hash": "614ac51a4a40942f98b46aa73b1775ac"
+  },
+  {
+    "doc_key": "rule:bankReturnOrigin",
+    "kind": "rule",
+    "title": "Regra — bankReturnOrigin",
+    "content": "Endereço do próprio app para onde o banco devolve a pessoa: o primeiro candidato (origem do pedido, página de\nonde ele veio, endereço do pedido) que seja HTTPS e um endereço NOSSO. O Malvo recusa `http` e `localhost`, e um\nendereço de fora nunca é registrado; sem candidato válido não se registra retorno (vale a página do Malvo).",
+    "source_path": "src/lib/bank-return.ts",
+    "audience": [],
+    "content_hash": "6509d9707c52cd2005026ac5005ac50f"
   },
   {
     "doc_key": "rule:BarEdge",
@@ -2655,10 +2673,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:createConnectToken",
     "kind": "rule",
     "title": "Regra — createConnectToken",
-    "content": "Token da janela do Malvo. O alcance (PJ da empresa × PF da pessoa, `bank-scope.ts`) vai no filtro de instituições\ne no pedido de conexão guardado AQUI (`recordConnectIntent`): o Malvo não devolve `clientUserId` na conexão nem\nnos avisos (conferido em 29/12/2026), então quem diz de quem é a conexão nova é o nosso próprio registro.",
+    "content": "Token da janela do Malvo. O alcance (PJ da empresa × PF da pessoa, `bank-scope.ts`) vai no filtro de instituições\ne no pedido de conexão guardado AQUI (`recordConnectIntent`): o Malvo não devolve `clientUserId` na conexão nem\nnos avisos (conferido em 29/12/2026), então quem diz de quem é a conexão nova é o nosso próprio registro.\n`returnOrigin` (endereço do próprio app, já validado por `bankReturnOrigin`): registra em `oauthRedirectUri` para\nonde o banco devolve a pessoa ao fim da autorização; sem ele o Malvo para na página dele (\"pode fechar esta janela\").",
     "source_path": "src/lib/malvo.server.ts",
     "audience": [],
-    "content_hash": "f50be2e32d821c2cbe22c44704d246e7"
+    "content_hash": "9c6a1785cd1799ccfebeb9d410cd758c"
   },
   {
     "doc_key": "rule:createGuidePreviewToken",

@@ -31,6 +31,7 @@ import { INTEGRATION_WINDOW_CLASS } from "@/components/admin-pages/integration-w
 import { AsaasPanel, BancosPanel, bankSummaryRows, useBankConnections } from "@/components/admin-pages/BancosPanel";
 import { BtgPanel, useBtgConfig } from "@/components/admin-pages/BtgPanel";
 import { asaasItem, isBtgItem, onlyBanks } from "@/lib/bank-account-label";
+import { parseIntegrationsReturn, type BankReturn } from "@/lib/bank-return";
 import { getMyGoogleCalendarStatus } from "@/lib/google-calendar.functions";
 import { getMyClicksignConfig } from "@/lib/clicksign.functions";
 import { getChannexStatus } from "@/lib/channex.functions";
@@ -349,6 +350,18 @@ export function IntegracoesPage() {
     else toast.error("Não foi possível conectar o BTG Pactual. Tente novamente.");
     setPanel("btg");
   }, [setPanel]);
+  // Volta do banco por ESTA aba (`/banco/retorno` não pôde se fechar): abre a janela de contas do alcance e entrega
+  // o resultado a ela uma vez; o endereço é limpo para um recarregar não repetir.
+  const [bankReturn, setBankReturn] = useState<BankReturn | null>(null);
+  useEffect(() => {
+    const r = parseIntegrationsReturn(window.location.search, Date.now());
+    if (!r) return;
+    const url = new URL(window.location.href);
+    for (const k of ["banco", "resultado", "item"]) url.searchParams.delete(k);
+    window.history.replaceState(window.history.state, "", url);
+    setBankReturn(r);
+    setPanel(r.scope === "pf" ? "bancos_pf" : "bancos");
+  }, [setPanel]);
   // A janela só abre para quem pode abrir aquela integração (inclui o estado restaurado ao recarregar).
   const consults = (key: string) => TEAM_CAN_CONSULT.has(key) && items.some((i) => i.cfg.key === key && i.statusKey === "ativa");
   const panelCfg = INTEGRATIONS.find((i) => i.key === panel && !COMING_SOON.has(i.key) && (manages(i.key) || consults(i.key))) ?? null;
@@ -478,10 +491,10 @@ export function IntegracoesPage() {
           ) : panelCfg?.key === "clicksign" ? (
             <ClicksignPanel accountOwnerId={accountOwnerId} readOnly={!!accountOwnerId || !manages("clicksign")} inWindow />
           ) : panelCfg?.key === "bancos" ? (
-            <BancosPanel inWindow readOnly={!manages("bancos")} ownerId={accountOwnerId} />
+            <BancosPanel inWindow readOnly={!manages("bancos")} ownerId={accountOwnerId} returned={bankReturn?.scope === "pj" ? bankReturn : null} />
           ) : panelCfg?.key === "bancos_pf" ? (
             // Pessoal: quem abre cuida das próprias contas, em qualquer conta em tela.
-            <BancosPanel inWindow scope="pf" />
+            <BancosPanel inWindow scope="pf" returned={bankReturn?.scope === "pf" ? bankReturn : null} />
           ) : panelCfg?.key === "airbnb_ai" ? (
             <AirbnbAiPanel readOnly={!manages("airbnb_ai")} />
           ) : panelCfg?.key === "fiscal" ? (

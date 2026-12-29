@@ -241,6 +241,15 @@ describe("a conexão termina sozinha no servidor, sem depender da janela", () =>
     const body = h.http.find((c) => c.path === "/connect_token")!.body as Row;
     expect(body["options"]).toMatchObject({ clientUserId: `pf:${MEMBER}`, connectorTypes: ["PERSONAL_BANK"] });
   });
+  it("o token registra para onde o banco devolve a pessoa; sem endereço do app, nada é registrado", async () => {
+    await createConnectToken(MEMBER, undefined, "pf", "https://conciergeia.app");
+    await createConnectToken(OWNER, "pj-nubank", "pj", "https://conciergeia.app");
+    await createConnectToken(MEMBER, undefined, "pf", null);
+    const [pf, pj, none] = h.http.filter((c) => c.path === "/connect_token").map((c) => (c.body as Row)["options"] as Row);
+    expect(pf!["oauthRedirectUri"]).toBe("https://conciergeia.app/banco/retorno?alcance=pf");
+    expect(pj!["oauthRedirectUri"]).toBe("https://conciergeia.app/banco/retorno?alcance=pj");
+    expect(none).not.toHaveProperty("oauthRedirectUri");
+  });
   it("atualizar uma conexão que já existe não cria pedido novo", async () => {
     await createConnectToken(OWNER, "pj-nubank", "pj");
     expect(h.tables["malvo_raw_records"] ?? []).toHaveLength(0);

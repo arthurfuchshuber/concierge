@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
 import { availableLimitOf, billDueOf } from "@/lib/bank-card-bill";
+import { bankReturnOrigin } from "@/lib/bank-return";
 import { acceptsConnector, malvoClientUserId, parseMalvoClientUserId, scopeOfInstitution, PERSONAL_BANK_TYPE, type BankScope } from "@/lib/bank-scope";
 
 // CONTAS BANCÁRIAS PJ × PF (29/12/2026, regra do titular; `bank-scope.ts`).
@@ -81,7 +82,11 @@ export const getBankConnectToken = createServerFn({ method: "POST" })
     if (data.itemId) await assertOwnItem(owner, data.itemId, data.scope);
     // `startedAt`: a tela devolve este instante ao perguntar se a conexão já terminou (`finishBankConnection`).
     const startedAt = new Date().toISOString();
-    return { connectToken: await createConnectToken(owner, data.itemId, data.scope), startedAt };
+    // Para onde o banco devolve a pessoa: o próprio endereço de onde ela abriu a janela, se for um endereço nosso.
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const request = getRequest();
+    const returnOrigin = bankReturnOrigin([request?.headers.get("origin"), request?.headers.get("referer"), request?.url]);
+    return { connectToken: await createConnectToken(owner, data.itemId, data.scope, returnOrigin), startedAt };
   });
 
 /**

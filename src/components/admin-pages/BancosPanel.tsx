@@ -22,6 +22,7 @@ import {
   syncedLabel,
 } from "@/lib/bank-account-label";
 import { BANK_SCOPE_TITLE, connectorTypesFor, type BankScope } from "@/lib/bank-scope";
+import { listenBankReturn, type BankReturn } from "@/lib/bank-return";
 import { cn } from "@/lib/utils";
 import { ActionSquare, IntegrationShell, PrimaryAction, SoftToggles } from "@/components/admin-pages/integration-window";
 import { ASAAS_CONFIG_KEY, AsaasChargeDialog, AsaasConnectDialog, AsaasMovementList, AsaasTransferDialog } from "@/components/admin-pages/AsaasActions";
@@ -59,6 +60,11 @@ const WATCH_AFTER_CLOSE_MS = 2 * 60_000;
 const WATCH_FINISH_EVERY = 10;
 const WATCH_FINISH_FIRST = 4;
 
+const CONNECTED_TEXT = "Banco conectado. Os dados estão sendo importados.";
+const FAILED_TEXT = "A autorização não foi concluída no banco. Tente conectar de novo.";
+const refusedTextOf = (personal: boolean) =>
+  personal ? "Aqui só entram contas de pessoa física. A conexão não foi guardada." : "Aqui só entram contas da empresa (PJ). A conexão não foi guardada.";
+
 const brl = (v: number | null) =>
   v == null ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -87,8 +93,10 @@ export function useBankConnections(enabled = true, ownerId: string | null = null
  * instituições do Open Finance. `scope` decide o alcance: PJ = contas da empresa (a janela do Malvo só lista bancos
  * de empresa); PF = contas pessoais de quem está logado (só bancos de pessoa física).
  * `ownerId`: conta em tela (só PJ). O servidor valida o acesso e conecta sempre sob o titular. `readOnly` só esconde as ações.
+ * `returned`: a pessoa voltou do banco por ESTA aba (a página de retorno não pôde se fechar): a janela conclui a
+ * conexão e mostra o resultado, uma vez só.
  */
-export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accountOwnerId = null, scope = "pj" }: { inWindow?: boolean; readOnly?: boolean; ownerId?: string | null; scope?: BankScope }) {
+export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accountOwnerId = null, scope = "pj", returned = null }: { inWindow?: boolean; readOnly?: boolean; ownerId?: string | null; scope?: BankScope; returned?: BankReturn | null }) {
   const ownerId = scope === "pf" ? null : accountOwnerId;
   const personal = scope === "pf";
   const qc = useQueryClient();
@@ -104,6 +112,35 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accou
   const [busy, setBusy] = useState<string | null>(null);
   const q = useBankConnections(true, ownerId, scope);
 
+  const handledReturn = useRef<number | null>(null);
+  useEffect(() => {
+    if (!returned || returned.scope !== scope || handledReturn.current === returned.at) return;
+    handledReturn.current = returned.at;
+    if (returned.status === "ERROR") {
+      toast.error(FAILED_TEXT);
+      return;
+    }
+    const id = returned.itemId;
+    if (returned.status !== "SUCCESS" || !id) return;
+    setWaiting(true);
+    void syncFn({ data: { itemId: id, ownerId, scope } })
+      .then((r) => {
+        if (r && "refused" in r) toast.error(refusedTextOf(personal));
+        else toast.success(CONNECTED_TEXT);
+      })
+      .catch((e: unknown) => {
+        const text = e instanceof Error ? e.message : "";
+        if (text.startsWith("Aqui só entram")) toast.error(text);
+        // O servidor conclui pelo aviso do Malvo; aqui só falta o banco liberar os dados.
+        else toast.message("Autorização concluída. A conta aparece aqui assim que o banco liberar os dados.");
+      })
+      .finally(() => {
+        setWaiting(false);
+        void qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returned]);
+
   async function connect(itemId?: string) {
     setBusy(itemId ?? "new");
     try {
@@ -111,25 +148,39 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accou
       const { connectToken, startedAt } = await tokenFn({ data: { itemId, ownerId, scope } });
       await loadWidget();
       stopWatch.current?.();
-      const refusedText = personal ? "Aqui só entram contas de pessoa física. A conexão não foi guardada." : "Aqui só entram contas da empresa (PJ). A conexão não foi guardada.";
+      const started = Date.now();
       let done = false;
       let closedAt: number | null = null;
       let timer: number | null = null;
       let handle: { close: () => void } | null = null;
+      let unlisten: (() => void) | null = null;
       const stop = () => {
         if (timer != null) window.clearInterval(timer);
         timer = null;
+        unlisten?.();
+        unlisten = null;
         setWaiting(false);
       };
-      // Um desfecho só, venha ele do retorno da janela ou da espera: fecha a janela do banco e atualiza a lista.
-      const finish = (refused: boolean) => {
+      // Um desfecho só, venha ele do retorno da janela, da volta do banco ou da espera: fecha a janela do banco e atualiza a lista.
+      const finish = (outcome: "connected" | "refused" | "failed") => {
         if (done) return;
         done = true;
         stop();
         handle?.close();
-        if (refused) toast.error(refusedText);
-        else toast.success("Banco conectado. Os dados estão sendo importados.");
+        if (outcome === "refused") toast.error(refusedTextOf(personal));
+        else if (outcome === "failed") toast.error(FAILED_TEXT);
+        else toast.success(CONNECTED_TEXT);
         void qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
+      };
+      const settle = async (id: string) => {
+        try {
+          const r = await syncFn({ data: { itemId: id, ownerId, scope } });
+          finish(r && "refused" in r ? "refused" : "connected");
+        } catch (e) {
+          /* silent — bank sync failure will be handled by webhook notification */
+          // Só a recusa por alcance (PJ × PF) é dita à pessoa; o resto a espera abaixo conclui.
+          if (((e as Error).message ?? "").startsWith("Aqui só entram")) finish("refused");
+        }
       };
       handle = window.MalvoConnect!.init({
         connectToken,
@@ -138,21 +189,20 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accou
         onClose: () => {
           closedAt ??= Date.now();
         },
-        onSuccess: async (d: { item?: { id?: string } }) => {
+        onSuccess: (d: { item?: { id?: string } }) => {
           const id = d?.item?.id;
-          if (!id) return;
-          try {
-            const r = await syncFn({ data: { itemId: id, ownerId, scope } });
-            finish(!!r && "refused" in r);
-          } catch (e) {
-            /* silent — bank sync failure will be handled by webhook notification */
-            // Só a recusa por alcance (PJ × PF) é dita à pessoa; o resto a espera abaixo conclui.
-            if (((e as Error).message ?? "").startsWith("Aqui só entram")) finish(true);
-          }
+          if (id) void settle(id);
         },
       });
+      // Volta do banco (`/banco/retorno`): a página de retorno avisa esta tela, que fecha a janela do Malvo que ficou
+      // aberta em "Continuar para a instituição" e conclui. Sem conexão identificada, a espera abaixo segue olhando.
+      unlisten = listenBankReturn(scope, started, (r) => {
+        handle?.close();
+        if (r.status === "ERROR") finish("failed");
+        else if (r.status === "SUCCESS" && r.itemId) void settle(r.itemId);
+      });
+      stopWatch.current = stop;
       if (itemId) return;
-      const started = Date.now();
       let looks = 0;
       let looking = false;
       setWaiting(true);
@@ -165,10 +215,10 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accou
         try {
           if (looks % WATCH_FINISH_EVERY === WATCH_FINISH_FIRST) {
             const r = await finishFn({ data: { ownerId, scope, since: startedAt } });
-            if (r.refused) return finish(true);
+            if (r.refused) return finish("refused");
           }
           const fresh = await listFn({ data: { ownerId, scope } });
-          if (fresh.items.some((i) => !before.has(i.malvo_item_id))) finish(false);
+          if (fresh.items.some((i) => !before.has(i.malvo_item_id))) finish("connected");
         } catch {
           /* silent — the next look retries; the server finishes the connection by itself */
         } finally {
