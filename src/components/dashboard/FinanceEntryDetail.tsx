@@ -18,8 +18,8 @@ import { PhoneActionButton } from "@/components/PhoneActionButton";
 import { setCleaningPriceOverride, setCleaningType } from "@/lib/cleaning-price.functions";
 import { attachCleaningRecord, setCleaningConcludedAt, updateExtraService } from "@/lib/finance-edit.functions";
 import { attachTaskRecord, deleteReservationRecord } from "@/lib/reservation-records.functions";
-import { supabase } from "@/integrations/supabase/client";
 import { uploadPendingAttachments, type PendingAttachment } from "@/components/dashboard/TaskAttachments";
+import { enviarMidia } from "@/lib/media-upload";
 import { useAreaAccess } from "@/lib/permissions/useAreaAccess";
 import { useCleaningBoard, useCleaningProviderControl } from "@/components/dashboard/CleaningProviderAvatar";
 import { MediaLightbox } from "@/components/dashboard/MediaLightbox";
@@ -479,10 +479,9 @@ export function FinanceEntryDetail({
               try {
                 const ext_ = (f.mime.split("/")[1] ?? "bin").replace("jpeg", "jpg").split(";")[0];
                 const path = `${it.propertyId}/cleaning-${it.id}/${crypto.randomUUID()}.${ext_}`;
-                const { error } = await supabase.storage
-                  .from("reservation-records")
-                  .upload(path, f.blob, { contentType: f.mime, upsert: false });
-                if (error) throw new Error(error.message);
+                // Mesmo envio dos demais anexos: com cão de guarda e novas tentativas (o envio direto não tinha prazo).
+                const up = await enviarMidia({ bucket: "reservation-records", path, blob: f.blob, contentType: f.mime });
+                if (!up.ok) throw new Error(up.mensagem);
                 await attachClean({
                   data: {
                     statusId: it.id,

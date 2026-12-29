@@ -83,4 +83,14 @@ describe("conclusão de check-in pelo painel", () => {
       as(user(VIEWER), "update public.guest_arrival_status set status = 'pending' where id = 5"),
     ).toMatchObject({ ok: true });
   });
+
+  // 28/12/2026: "Finalizar Limpeza" fechava o check-in com upsert na sessão do prestador. O gatilho de inclusão roda
+  // antes de o banco ver que a linha já existe, e recusava mesmo com o check-in já concluído.
+  it("upsert sobre check-in já concluído é recusado a quem não opera; a rotina do servidor fecha a estadia", () => {
+    const seed = "update public.guest_arrival_status set status = 'done' where id = 6;";
+    psql(seed);
+    denied(as(user(VIEWER), `insert into public.guest_arrival_status values (6, '${PROPERTY}', 'checkin', 'done') on conflict (id) do update set status = excluded.status`));
+    expect(as(server, conclude(6))).toMatchObject({ ok: true });
+    expect(as(server, create(24))).toMatchObject({ ok: true });
+  });
 });
