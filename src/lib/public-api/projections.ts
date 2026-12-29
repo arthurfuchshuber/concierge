@@ -5,6 +5,8 @@
  *
  * Valores só saem com o escopo `finance:read`; sem ele o bloco `financial` nem existe na resposta.
  */
+import { billDueOf } from "@/lib/bank-card-bill";
+
 
 /** Colunas de `properties` que a API lê. NUNCA incluir colunas de acesso (D9) nem contato do anfitrião. */
 export const PROPERTY_COLUMNS =
@@ -382,7 +384,7 @@ export function projectProvider(row: Row, properties: ProviderProperty[] = []) {
 // ---- Bancos (Open Finance e Asaas): só leitura. Documento, titular e número inteiro da conta nunca saem.
 export const BANK_ITEM_COLUMNS = "malvo_item_id, connector_name, status, environment, last_synced_at";
 export const BANK_ACCOUNT_COLUMNS =
-  "malvo_account_id, malvo_item_id, type, subtype, name, marketing_name, number, currency_code, balance, balance_updated_at, credit_data";
+  "malvo_account_id, malvo_item_id, type, subtype, name, marketing_name, number, currency_code, balance, balance_updated_at, balance_payload, credit_data";
 export const BANK_TRANSACTION_COLUMNS = "malvo_transaction_id, malvo_account_id, date, amount, type, status, description, category, currency_code";
 
 export function bankAccountType(row: Row): "checking" | "savings" | "credit_card" | "other" {
@@ -407,7 +409,12 @@ export function projectBankAccount(row: Row) {
     balance: num(row["balance"]),
     balance_updated_at: str(row["balance_updated_at"]),
     ...(type === "credit_card"
-      ? { credit_limit: num(credit["creditLimit"]), available_credit_limit: num(credit["availableCreditLimit"]) }
+      ? {
+          credit_limit: num(credit["creditLimit"]),
+          available_credit_limit: num(credit["availableCreditLimit"]),
+          // Vencimento da fatura cujo valor está em `balance`; nulo quando `balance` é o saldo informado pelo banco.
+          bill_due_date: billDueOf(row["balance_payload"]),
+        }
       : {}),
   };
 }

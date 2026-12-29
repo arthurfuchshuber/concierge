@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { accountDetail } from "../bank-account-label";
-import { billDueLabel, billDueOf, openCardBill, todayInBrazil } from "../bank-card-bill";
+import { accountDetail, accountLimit } from "../bank-account-label";
+import { availableLimitOf, billDueLabel, billDueOf, billLabel, openCardBill, todayInBrazil } from "../bank-card-bill";
 
 // Caso real (Nubank PF, 29/12/2026): o saldo do cartão vinha R$ 2.913,38 e a fatura fechada, a vencer em 04/01,
 // era de R$ 4.523,03. O valor do cartão é o da fatura a vencer.
@@ -15,15 +15,42 @@ describe("fatura do cartão", () => {
   it("vale a fatura que ainda vai vencer, em centavos", () => {
     expect(openCardBill(bills, "2026-12-29")).toEqual({ id: "jan", dueDate: "2027-01-04", totalAmount: 4523.03, minimumPaymentAmount: 899.24 });
   });
-  it("no dia do vencimento a fatura ainda conta; no dia seguinte, não", () => {
+  it("no dia do vencimento a fatura ainda é a que vai vencer; no dia seguinte continua valendo, como a mais recente", () => {
     expect(openCardBill(bills, "2027-01-04")?.id).toBe("jan");
-    expect(openCardBill(bills, "2027-01-05")).toBeNull();
+    expect(openCardBill(bills, "2027-01-05")?.id).toBe("jan");
+  });
+  // Casos reais de 29/12/2026: Itaú e Caixa só publicam faturas já vencidas. Antes elas eram descartadas e o
+  // cartão mostrava o "saldo" do Malvo (R$ 7.178,48 e R$ -22,00); os apps dos bancos mostravam R$ 1.794,62 e R$ 871,99.
+  it("banco que só publica faturas vencidas: vale a mais recente, nunca o saldo", () => {
+    const itau = [
+      { id: "nov", dueDate: "2026-11-23T00:00:00.000Z", totalAmount: 1794.62 },
+      { id: "dez", dueDate: "2026-12-21T00:00:00.000Z", totalAmount: 1794.62, minimumPaymentAmount: 179.46 },
+      { id: "mai", dueDate: "2026-05-10T00:00:00.000Z", totalAmount: 5 },
+    ];
+    expect(openCardBill(itau, "2026-12-29")).toEqual({ id: "dez", dueDate: "2026-12-21", totalAmount: 1794.62, minimumPaymentAmount: 179.46 });
+    const caixa = [{ id: "dez", dueDate: "2026-12-10T00:00:00.000Z", totalAmount: 871.99 }, { id: "jun", dueDate: "2026-06-10T00:00:00.000Z", totalAmount: 891.11 }];
+    expect(openCardBill(caixa, "2026-12-29")?.totalAmount).toBe(871.99);
+  });
+  it("uma fatura a vencer sempre ganha de uma vencida, em qualquer ordem da lista", () => {
+    expect(openCardBill([...bills].reverse(), "2026-12-29")?.id).toBe("jan");
+  });
+  it("a tela nunca chama de 'vence' uma fatura passada, e mostra o limite que o banco informa", () => {
+    const card = { malvo_item_id: "a", type: "CREDIT", subtype: "CREDIT_CARD", number: "xxxx5655" };
+    expect(billLabel("2026-12-21", "2026-12-29")).toBe("fatura venceu 21/12");
+    expect(billLabel("2026-12-29", "2026-12-29")).toBe("fatura vence 29/12");
+    expect(billLabel(null, "2026-12-29")).toBeNull();
+    expect(accountDetail({ ...card, bill_due_date: "2026-12-21" }, "2026-12-29")).toBe("final 5655 · fatura venceu 21/12");
+    expect(availableLimitOf({ availableCreditLimit: 12561.9, creditLimit: 21535 })).toBe(12561.9);
+    expect(availableLimitOf(null)).toBeNull();
+    expect(accountLimit({ ...card, available_limit: 12561.9 })?.replace(/\s/g, " ")).toBe("Limite disponível R$ 12.561,90");
+    expect(accountLimit({ ...card, available_limit: null })).toBeNull();
+    expect(accountLimit({ malvo_item_id: "a", type: "BANK", available_limit: 10 })).toBeNull();
   });
   it("com duas a vencer, vale a de vencimento mais próximo", () => {
     const more = [{ id: "fev", dueDate: "2027-02-04T00:00:00.000Z", totalAmount: 100 }, ...bills];
     expect(openCardBill(more, "2026-12-29")?.id).toBe("jan");
   });
-  it("sem fatura a vencer, sem data ou sem valor: nenhuma (fica o saldo informado)", () => {
+  it("sem fatura nenhuma, sem data ou sem valor: nenhuma (fica o saldo informado)", () => {
     expect(openCardBill([], "2026-12-29")).toBeNull();
     expect(openCardBill(null, "2026-12-29")).toBeNull();
     expect(openCardBill([{ dueDate: null, totalAmount: 10 }, { dueDate: "2027-01-04", totalAmount: null }], "2026-12-29")).toBeNull();
@@ -37,7 +64,7 @@ describe("fatura do cartão", () => {
     expect(billDueOf({ balance: 2913.38, bill: { dueDate: "2027-01-04", totalAmount: 4523.03 } })).toBe("2027-01-04");
     expect(billDueOf({ balance: 2913.38 })).toBeNull();
     expect(billDueLabel("2027-01-04")).toBe("04/01");
-    expect(accountDetail({ ...card, bill_due_date: "2027-01-04" })).toBe("final 5961 · fatura vence 04/01");
+    expect(accountDetail({ ...card, bill_due_date: "2027-01-04" }, "2026-12-29")).toBe("final 5961 · fatura vence 04/01");
     expect(accountDetail({ ...card, bill_due_date: null })).toBe("final 5961");
   });
 });

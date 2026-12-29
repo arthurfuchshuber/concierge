@@ -3,7 +3,11 @@
 // O "saldo" que o Malvo devolve para um cartão (`/accounts/:id/balance`) NÃO é a fatura a pagar: no Nubank PF
 // de 29/12/2026 ele dizia R$ 2.913,38 enquanto a fatura fechada, com vencimento em 04/01, era de R$ 4.523,03
 // (a lista `/bills` trazia o valor certo). Por isso o valor mostrado no cartão é o da fatura que ainda vai
-// vencer; sem fatura a vencer, vale o saldo informado pelo Malvo, como antes.
+// vencer. Cada banco publica as faturas de um jeito: Nubank e Santander já entregam a que vai vencer; Itaú e
+// Caixa (29/12/2026) só entregam as já fechadas, e a mais nova delas tem vencimento passado. Descartá-la fazia o
+// cartão cair no "saldo" do Malvo, que ali era outra coisa (Itaú R$ 7.178,48 e Caixa R$ -22,00 contra faturas de
+// R$ 1.794,62 e R$ 871,99). Por isso, sem fatura a vencer, vale a fatura MAIS RECENTE, e a tela diz "venceu";
+// só um cartão sem fatura nenhuma usa o saldo informado pelo Malvo.
 
 export type CardBillLike = { id?: unknown; dueDate?: unknown; totalAmount?: unknown; minimumPaymentAmount?: unknown };
 
@@ -21,19 +25,36 @@ export function todayInBrazil(now: Date = new Date()): string {
 }
 
 /**
- * A fatura a pagar: a de vencimento mais próximo entre as que vencem hoje ou depois. Fatura já vencida nunca
- * conta (o valor dela não é mais o que a pessoa deve) e fatura sem data ou sem valor é ignorada.
+ * A fatura do cartão: a de vencimento mais próximo entre as que vencem hoje ou depois; quando o banco não publica
+ * nenhuma a vencer, a mais recente das já vencidas. Fatura sem data ou sem valor é ignorada; a ordem em que o
+ * banco entrega a lista não importa.
  */
 export function openCardBill(bills: readonly CardBillLike[] | null | undefined, today: string): OpenCardBill | null {
-  let best: OpenCardBill | null = null;
+  let next: OpenCardBill | null = null;
+  let last: OpenCardBill | null = null;
   for (const b of bills ?? []) {
     const due = day(b?.dueDate);
     const total = cents(b?.totalAmount);
-    if (!due || total === null || due < today) continue;
-    if (best && best.dueDate <= due) continue;
-    best = { id: typeof b.id === "string" ? b.id : null, dueDate: due, totalAmount: total, minimumPaymentAmount: cents(b.minimumPaymentAmount) };
+    if (!due || total === null) continue;
+    const bill = { id: typeof b.id === "string" ? b.id : null, dueDate: due, totalAmount: total, minimumPaymentAmount: cents(b.minimumPaymentAmount) };
+    if (due >= today) {
+      if (!next || due < next.dueDate) next = bill;
+    } else if (!last || due > last.dueDate) last = bill;
   }
-  return best;
+  return next ?? last;
+}
+
+/** "fatura vence 04/01" (hoje ou depois) ou "fatura venceu 21/12": a tela nunca chama de "a vencer" uma fatura passada. */
+export function billLabel(due: string | null | undefined, today: string): string | null {
+  const d = day(due);
+  const label = billDueLabel(d);
+  return d && label ? `fatura ${d >= today ? "vence" : "venceu"} ${label}` : null;
+}
+
+/** Limite disponível do cartão, como o banco informa (`creditData.availableCreditLimit`); nulo quando não vem. */
+export function availableLimitOf(creditData: unknown): number | null {
+  if (!creditData || typeof creditData !== "object" || Array.isArray(creditData)) return null;
+  return cents((creditData as Record<string, unknown>)["availableCreditLimit"]);
 }
 
 /** "2027-01-04" → "04/01". */
