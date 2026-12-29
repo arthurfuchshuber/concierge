@@ -50,7 +50,7 @@ describe("prompt por fase (16/11/2026)", () => {
     for (const phase of PHASES) {
       const s = sys(phase);
       expect(s).toMatch(/abrir exceção a eles é decisão da equipe/);
-      expect(s).toMatch(/quem vai entrar depois ou sair antes não precisa de liberação/);
+      expect(s).toMatch(/entrar depois ou sair antes não precisa de liberação, e isso só se diz a quem pergunta se pode/);
       expect(s).toMatch(/Chegada dentro da janela de check-in é previsão normal/);
       expect(s).toMatch(/Quando não cabe aqui, seja consultora/);
       expect(s).toMatch(/Pedido de desconto, sem encaminhar/);
