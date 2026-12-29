@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { accountBillDisplay, accountDetail, accountLimit } from "../bank-account-label";
 import { projectBankAccount } from "../public-api/projections";
-import { availableLimitOf, billDueLabel, billDueOf, billLabel, openCardBill, todayInBrazil } from "../bank-card-bill";
+import { availableLimitOf, billDueLabel, billDueOf, billLabel, openCardBill, todayInBrazil, usedLimitOf } from "../bank-card-bill";
 
 // Caso real (Nubank PF, 29/12/2026): o saldo do cartão vinha R$ 2.913,38 e a fatura fechada, a vencer em 04/01,
 // era de R$ 4.523,03. O valor do cartão é o da fatura a vencer.
@@ -32,11 +32,43 @@ describe("fatura do cartão", () => {
         .toEqual({ value: balance, tag: null, notice: null, history: null, upcoming: null });
     }
   });
-  it("API preserva o valor histórico e identifica que o valor atual não foi publicado", () => {
-    const row = { malvo_account_id: "mp", type: "CREDIT", balance: -328.68, balance_payload: { bill: { dueDate: "2026-12-16" } }, credit_data: { availableCreditLimit: 4314.03 } };
-    expect(projectBankAccount(row, "2026-12-29")).toMatchObject({ balance: -328.68, bill_status: "historical", current_bill_amount: null, available_credit_limit: 4314.03 });
-    expect(projectBankAccount({ ...row, balance: 878.51, balance_payload: { bill: { dueDate: "2027-01-16" } } }, "2026-12-29"))
-      .toMatchObject({ bill_status: "published", current_bill_amount: 878.51 });
+  it("API: fatura passada nunca sai em balance; vai em last_closed_bill (Mercado Pago)", () => {
+    const row = { malvo_account_id: "mp", type: "CREDIT", balance: -328.68, balance_payload: { balance: 4414.65, bill: { dueDate: "2026-12-16", totalAmount: -328.68 } }, credit_data: { creditLimit: 8400, availableCreditLimit: 4314.03 } };
+    expect(projectBankAccount(row, "2026-12-29")).toMatchObject({
+      balance: null, bill_status: "historical", current_bill: null, current_bill_amount: null,
+      last_closed_bill: { amount: -328.68, due_date: "2026-12-16" },
+      available_credit_limit: 4314.03, used_credit_limit: 4085.97, reported_balance: 4414.65,
+    });
+    expect(projectBankAccount({ ...row, balance: 878.51, balance_payload: { bill: { dueDate: "2027-01-16", totalAmount: 878.51 } } }, "2026-12-29"))
+      .toMatchObject({ balance: 878.51, bill_status: "published", current_bill: { amount: 878.51, due_date: "2027-01-16" }, current_bill_amount: 878.51, last_closed_bill: null });
+  });
+  it("API: a fatura de dezembro do BTG, já vencida, não é o débito atual (caso de 29/12/2026)", () => {
+    const row = { malvo_account_id: "btg", type: "CREDIT", balance: 6360.58, balance_payload: { balance: 4147.69, bill: { dueDate: "2026-12-15", totalAmount: 6360.58 } }, credit_data: { creditLimit: 94000, availableCreditLimit: 80892.09 } };
+    const p = projectBankAccount(row, "2026-12-29");
+    expect(p).toMatchObject({ balance: null, current_bill: null, last_closed_bill: { amount: 6360.58, due_date: "2026-12-15" }, used_credit_limit: 13107.91, reported_balance: 4147.69 });
+    // A mesma fatura, lida antes do vencimento, era a oficial a vencer; no dia seguinte ao vencimento deixa de ser.
+    expect(projectBankAccount(row, "2026-12-15")).toMatchObject({ balance: 6360.58, current_bill: { amount: 6360.58, due_date: "2026-12-15" } });
+    expect(projectBankAccount(row, "2026-12-16")).toMatchObject({ balance: null, bill_status: "historical" });
+  });
+  it("API: cartão sem fatura nenhuma não tem balance; o saldo informado sai com nome próprio", () => {
+    const p = projectBankAccount({ malvo_account_id: "x", type: "CREDIT", balance: 4414.65, balance_payload: { balance: 4414.65 }, credit_data: {} }, "2026-12-29");
+    expect(p).toMatchObject({ balance: null, bill_status: "unavailable", current_bill: null, last_closed_bill: null, reported_balance: 4414.65, used_credit_limit: null });
+  });
+  it("API: conta corrente continua com o saldo em balance e sem campos de cartão", () => {
+    expect(projectBankAccount({ malvo_account_id: "c", type: "BANK", subtype: "CHECKING_ACCOUNT", balance: 912.95 }, "2026-12-29"))
+      .toEqual({ id: "c", type: "checking", name: null, number_last4: null, currency: "BRL", balance: 912.95, balance_updated_at: null });
+  });
+  it("limite em uso = total − disponível, só com os dois informados e nunca negativo", () => {
+    expect(usedLimitOf({ creditLimit: 94000, availableCreditLimit: 80892.09 })).toBe(13107.91);
+    expect(usedLimitOf({ creditLimit: "8400", availableCreditLimit: "4314.03" })).toBe(4085.97);
+    expect(usedLimitOf({ availableCreditLimit: 10 })).toBeNull();
+    expect(usedLimitOf({ creditLimit: 10 })).toBeNull();
+    expect(usedLimitOf({ creditLimit: 100, availableCreditLimit: 150 })).toBeNull();
+    expect(usedLimitOf(null)).toBeNull();
+  });
+  it("a tela mostra o limite em uso ao lado do disponível", () => {
+    expect(accountLimit({ malvo_item_id: "mp", type: "CREDIT", available_limit: 4314.03, used_limit: 4085.97 })?.replace(/\s/g, " "))
+      .toBe("Limite disponível R$ 4.314,03 · em uso R$ 4.085,97");
   });
   it("vale a fatura que ainda vai vencer, em centavos", () => {
     expect(openCardBill(bills, "2026-12-29")).toEqual({ id: "jan", dueDate: "2027-01-04", totalAmount: 4523.03, minimumPaymentAmount: 899.24 });

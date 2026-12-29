@@ -4,7 +4,7 @@ import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-import { availableLimitOf, billDueOf } from "@/lib/bank-card-bill";
+import { availableLimitOf, billDueOf, usedLimitOf } from "@/lib/bank-card-bill";
 import { forecastOf } from "@/lib/bank-card-forecast";
 import { bankReturnOrigin } from "@/lib/bank-return";
 import { acceptsConnector, malvoClientUserId, parseMalvoClientUserId, scopeOfInstitution, PERSONAL_BANK_TYPE, type BankScope } from "@/lib/bank-scope";
@@ -68,6 +68,8 @@ export const runListBankConnections = createServerOnlyFn(async (input: Scoped<Re
       ...a,
       bill_due_date: billDueOf(balance_payload),
       available_limit: availableLimitOf(credit_data),
+      // Limite em uso (total − disponível): o banco atualiza na hora da compra; não é a fatura.
+      used_limit: usedLimitOf(credit_data),
       // Ciclo aberto do cartão: soma parcial do que o banco já lançou e ainda não faturou (`bank-card-forecast.ts`).
       open_cycle: forecastOf(balance_payload),
     }));

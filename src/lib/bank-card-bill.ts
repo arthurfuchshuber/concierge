@@ -63,6 +63,22 @@ export function availableLimitOf(creditData: unknown): number | null {
   return cents((creditData as Record<string, unknown>)["availableCreditLimit"]);
 }
 
+/**
+ * Limite em uso do cartão: limite total menos o disponível, os dois informados pelo banco. É o único número do
+ * cartão que o banco atualiza na hora da compra (antes de detalhar o lançamento), mas NÃO é a fatura: soma a fatura
+ * aberta, as parcelas dos meses seguintes e o que ainda não foi pago. Nulo quando falta um dos dois ou a conta
+ * daria negativo.
+ */
+export function usedLimitOf(creditData: unknown): number | null {
+  if (!creditData || typeof creditData !== "object" || Array.isArray(creditData)) return null;
+  const c = creditData as Record<string, unknown>;
+  const total = cents(c["creditLimit"]);
+  const available = cents(c["availableCreditLimit"]);
+  if (total === null || available === null) return null;
+  const used = Math.round((total - available) * 100) / 100;
+  return used < 0 ? null : used;
+}
+
 /** "2027-01-04" → "04/01". */
 export function billDueLabel(due: string | null | undefined): string | null {
   const d = day(due);
@@ -75,4 +91,18 @@ export function billDueOf(balancePayload: unknown): string | null {
   const bill = (balancePayload as Record<string, unknown>)["bill"];
   if (!bill || typeof bill !== "object" || Array.isArray(bill)) return null;
   return day((bill as Record<string, unknown>)["dueDate"]);
+}
+
+/** Fatura guardada junto do saldo (`balance_payload.bill`): vencimento e valor oficial; nulo quando não há. */
+export function storedBillOf(balancePayload: unknown): { dueDate: string; totalAmount: number | null } | null {
+  const dueDate = billDueOf(balancePayload);
+  if (!dueDate) return null;
+  const bill = (balancePayload as Record<string, Record<string, unknown>>)["bill"];
+  return { dueDate, totalAmount: cents(bill?.["totalAmount"]) };
+}
+
+/** Saldo que o agregador informa para a conta (`balance_payload.balance`); em cartão NÃO é a fatura. */
+export function reportedBalanceOf(balancePayload: unknown): number | null {
+  if (!balancePayload || typeof balancePayload !== "object" || Array.isArray(balancePayload)) return null;
+  return cents((balancePayload as Record<string, unknown>)["balance"]);
 }

@@ -716,7 +716,7 @@ describe("bancos: a API reconhece o que está conectado na conta", () => {
     ]);
     expect(banks[0]!.accounts).toEqual([
       { id: "a1", type: "checking", name: "Conta Corrente", number_last4: "4087", currency: "BRL", balance: 912.95, balance_updated_at: null },
-      { id: "a2", type: "credit_card", name: "Cartão PME GOLD", number_last4: "9366", currency: "BRL", balance: -1770.38, balance_updated_at: null, credit_limit: 47000, available_credit_limit: 41828.96, bill_due_date: null, bill_status: "unavailable", current_bill_amount: null, open_cycle: null },
+      { id: "a2", type: "credit_card", name: "Cartão PME GOLD", number_last4: "9366", currency: "BRL", balance: null, balance_updated_at: null, credit_limit: 47000, available_credit_limit: 41828.96, used_credit_limit: 5171.04, bill_status: "unavailable", current_bill: null, last_closed_bill: null, open_cycle: null, reported_balance: -1770.38, current_bill_amount: null, bill_due_date: null },
     ]);
     const text = JSON.stringify(banks);
     for (const leak of ["57.851", "EMPRESA LTDA", "00877408-7", "Itaú", "nu-old"]) expect(text).not.toContain(leak);

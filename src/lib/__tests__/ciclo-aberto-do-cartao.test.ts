@@ -124,10 +124,11 @@ describe("ciclo aberto do cartão", () => {
     expect(d.notice).toBe("Fatura atual não informada pelo banco");
   });
 
-  it("a API entrega o ciclo marcado como parcial e não mexe em balance", () => {
+  it("a API entrega o ciclo marcado como parcial, fora de balance", () => {
     const row = { malvo_account_id: "a", type: "CREDIT", balance: 6360.58, balance_payload: { bill: { dueDate: "2026-12-15" }, forecast: card.open_cycle } };
     const p = projectBankAccount(row, "2026-12-29") as Record<string, unknown>;
-    expect(p["balance"]).toBe(6360.58);
+    expect(p["balance"]).toBeNull();
+    expect(p["last_closed_bill"]).toEqual({ amount: 6360.58, due_date: "2026-12-15" });
     expect(p["current_bill_amount"]).toBeNull();
     expect(p["open_cycle"]).toEqual({
       partial: true,

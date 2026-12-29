@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-29T17:05:53.037Z";
+export const GENERATED_AT = "2026-12-29T19:04:48.389Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -373,6 +373,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/integrations-status.functions.ts",
     "audience": [],
     "content_hash": "d511c64dabfbb62682ed5186c0a7aa89"
+  },
+  {
+    "doc_key": "rule:accountLimit",
+    "kind": "rule",
+    "title": "Regra — accountLimit",
+    "content": "Segunda linha do cartão: \"Limite disponível R$ 12.561,90 · em uso R$ 4.085,97\"; nulo em conta ou quando o banco\nnão informa o disponível. O limite em uso é o número que o banco atualiza na hora da compra; não é a fatura\n(inclui as parcelas dos meses seguintes).",
+    "source_path": "src/lib/bank-account-label.ts",
+    "audience": [],
+    "content_hash": "b87cc45ad0eba2cc046dc7c9ed03a121"
   },
   {
     "doc_key": "rule:accusedClauses",
@@ -7726,6 +7735,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/service.server.ts",
     "audience": [],
     "content_hash": "d0fde98753e25059bb7f6afccc600b78"
+  },
+  {
+    "doc_key": "rule:projectBankAccount",
+    "kind": "rule",
+    "title": "Regra — projectBankAccount",
+    "content": "Conta ou cartão na API. Em CARTÃO, `balance` só tem valor quando existe fatura publicada a vencer (é ela); sem\nisso é `null`. Em 29/12/2026 ele trazia a última fatura (BTG: R$ 6.360,58, vencida em 15/12 e paga) e um robô\nrespondeu que aquele era o \"débito atual\". Cada número do cartão sai no seu campo, com nome próprio:\n`current_bill` (oficial, a vencer), `last_closed_bill` (histórico), `open_cycle` (parcial) e `used_credit_limit`\n(limite em uso, atualizado pelo banco na hora da compra; não é a fatura).",
+    "source_path": "src/lib/public-api/projections.ts",
+    "audience": [],
+    "content_hash": "455e31edf48b684b458067b3c42855cf"
   },
   {
     "doc_key": "rule:projectPayout",
@@ -17338,6 +17356,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/stakeholders/useCoverUrlsById.ts",
     "audience": [],
     "content_hash": "fc4eec6c095f83a20daffa5e7a5cf0ba"
+  },
+  {
+    "doc_key": "rule:usedLimitOf",
+    "kind": "rule",
+    "title": "Regra — usedLimitOf",
+    "content": "Limite em uso do cartão: limite total menos o disponível, os dois informados pelo banco. É o único número do\ncartão que o banco atualiza na hora da compra (antes de detalhar o lançamento), mas NÃO é a fatura: soma a fatura\naberta, as parcelas dos meses seguintes e o que ainda não foi pago. Nulo quando falta um dos dois ou a conta\ndaria negativo.",
+    "source_path": "src/lib/bank-card-bill.ts",
+    "audience": [],
+    "content_hash": "759f3100b5c7dbe2f136d3659d677994"
   },
   {
     "doc_key": "rule:useIntegrationStatusQueries",

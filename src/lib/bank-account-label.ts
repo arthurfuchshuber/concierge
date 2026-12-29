@@ -66,6 +66,8 @@ export type BankAccountRow = BankAccountLike & {
   bill_due_date?: string | null;
   /** Limite disponível do cartão, informado pelo banco. */
   available_limit?: number | null;
+  /** Limite em uso (total − disponível), informado pelo banco na hora da compra; não é a fatura. */
+  used_limit?: number | null;
   /** Ciclo aberto: o que o banco já lançou e ainda não faturou (parcial). */
   open_cycle?: CardForecast | null;
 };
@@ -94,10 +96,16 @@ export function accountDetail(a: BankAccountRow, today: string = todayInBrazil()
   return formatBankAccount(a);
 }
 
-/** Segunda linha do cartão: "Limite disponível R$ 12.561,90"; nulo em conta ou quando o banco não informa. */
+/**
+ * Segunda linha do cartão: "Limite disponível R$ 12.561,90 · em uso R$ 4.085,97"; nulo em conta ou quando o banco
+ * não informa o disponível. O limite em uso é o número que o banco atualiza na hora da compra; não é a fatura
+ * (inclui as parcelas dos meses seguintes).
+ */
 export function accountLimit(a: BankAccountRow): string | null {
   if (!isCreditCard(a) || a.available_limit == null || !Number.isFinite(Number(a.available_limit))) return null;
-  return `Limite disponível ${Number(a.available_limit).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`;
+  const money = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const used = a.used_limit != null && Number.isFinite(Number(a.used_limit)) ? ` · em uso ${money(Number(a.used_limit))}` : "";
+  return `Limite disponível ${money(Number(a.available_limit))}${used}`;
 }
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
