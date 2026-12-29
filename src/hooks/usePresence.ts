@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSessionUser } from "@/lib/session-user";
 
 export type PresenceUser = {
   userId: string;
@@ -65,12 +66,12 @@ export function usePresence(roomKey: string | null) {
 
   useEffect(() => {
     let cancelled = false;
-    supabase.auth.getUser().then(({ data }) => {
-      if (cancelled || !data.user) return;
+    void currentSessionUser().then((user) => {
+      if (cancelled || !user) return;
       const displayName =
-        (data.user.user_metadata?.full_name as string | undefined)?.trim() ||
-        (data.user.email ? nameFromEmail(data.user.email) : "Alguém");
-      setMe({ userId: data.user.id, name: displayName });
+        (user.user_metadata?.["full_name"] as string | undefined)?.trim() ||
+        (user.email ? nameFromEmail(user.email) : "Alguém");
+      setMe({ userId: user.id, name: displayName });
     });
     return () => {
       cancelled = true;

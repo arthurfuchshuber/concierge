@@ -636,29 +636,37 @@ export async function buildArrivalRows(
         try {
           const convs: Array<{ id: string; property_id: string; reservation_id: string | null; guest_name: string | null }> = [];
           const pids = Array.from(codeProps.keys());
-          for (let i = 0; i < pids.length; i += 100) {
-            const chunk = pids.slice(i, i + 100);
-            const { data: cs } = await memo<any>("convs:" + chunk.join(","), () => context.supabase
+          // Só interessam mensagens dos últimos 60 dias: uma conversa cuja última mensagem é mais antiga não tem
+          // nenhuma (conversa sem data de última mensagem continua entrando). Os lotes saem todos juntos
+          // (29/12/2026): em fila, 4 lotes de mensagens somavam 17 s na abertura do painel.
+          const since = new Date(Date.now() - 1000 * 60 * 60 * 24 * 60).toISOString();
+          const pidChunks: string[][] = [];
+          for (let i = 0; i < pids.length; i += 100) pidChunks.push(pids.slice(i, i + 100));
+          const convReads = await Promise.all(
+            pidChunks.map((chunk) => memo<any>("convs:" + chunk.join(","), () => context.supabase
               .from("property_chat_conversations")
               .select("id, property_id, reservation_id, guest_name")
               .in("property_id", chunk)
+              .or(`last_message_at.gte.${since},last_message_at.is.null`)
               .order("last_message_at", { ascending: false })
-              .limit(2000));
-            convs.push(...((cs ?? []) as typeof convs));
-          }
+              .limit(2000))),
+          );
+          for (const { data: cs } of convReads) convs.push(...((cs ?? []) as typeof convs));
           const convById = new Map(convs.map((c) => [c.id, c]));
           const convIds = Array.from(convById.keys());
-          const since = new Date(Date.now() - 1000 * 60 * 60 * 24 * 60).toISOString();
-          for (let i = 0; i < convIds.length; i += 100) {
-            const chunk = convIds.slice(i, i + 100);
-            const { data: ms } = await memo<any>("msgs:" + chunk.join(","), () => context.supabase
+          const convChunks: string[][] = [];
+          for (let i = 0; i < convIds.length; i += 100) convChunks.push(convIds.slice(i, i + 100));
+          const msgReads = await Promise.all(
+            convChunks.map((chunk) => memo<any>("msgs:" + chunk.join(","), () => context.supabase
               .from("property_chat_messages")
               .select("conversation_id, content")
               .in("conversation_id", chunk)
               .in("sender_type", ["ai", "human"])
               .eq("is_internal_note", false)
               .gte("created_at", since)
-              .limit(5000));
+              .limit(5000))),
+          );
+          for (const { data: ms } of msgReads) {
             for (const m of (ms ?? []) as Array<{ conversation_id: string; content: string | null }>) {
               const conv = convById.get(m.conversation_id);
               if (!conv) continue;
