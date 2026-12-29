@@ -542,6 +542,7 @@ export function parseDecision(raw: unknown, options: DecisionParseOptions = {}):
     ...(promisedTimes ? { promisedTimes } : {}),
     ...(guestEtas ? { guestEtas, milestoneQuote: milestoneQuote ?? null } : {}),
     ...(version >= 6 ? { visualDiagnosis, deferredMaintenance, teamDecision, ...(requestWithdrawn ? { requestWithdrawn } : {}), ...(teamStatus ? { teamStatus } : {}) } : {}),
+    ...(version >= 6 && !deferredMaintenance && raw["deferredMaintenance"] != null ? { deferredMaintenanceInvalid: true as const } : {}),
     ...(version === 7 ? { unitRefs, answers } : {}),
     ...(credentialDecision ? { credentialDecision } : {}),
     // malformada ⇒ nada foi atendido (a resposta em texto segue normalmente)
