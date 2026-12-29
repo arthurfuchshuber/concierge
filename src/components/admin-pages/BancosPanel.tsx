@@ -20,6 +20,7 @@ import {
   summarizeBanks,
   syncedLabel,
 } from "@/lib/bank-account-label";
+import { BANK_SCOPE_TITLE, connectorTypesFor, type BankScope } from "@/lib/bank-scope";
 import { cn } from "@/lib/utils";
 import { ActionSquare, IntegrationShell, PrimaryAction, SoftToggles } from "@/components/admin-pages/integration-window";
 import { ASAAS_CONFIG_KEY, AsaasChargeDialog, AsaasConnectDialog, AsaasMovementList, AsaasTransferDialog } from "@/components/admin-pages/AsaasActions";
@@ -50,12 +51,16 @@ const brl = (v: number | null) =>
 /** Chave única da lista de conexões: Bancos, Asaas PJ e a rota /bancos compartilham o mesmo cache. */
 export const BANK_CONNECTIONS_KEY = ["bank-connections"] as const;
 
-/** Conexões e contas (cache compartilhado). Só o dono da conta enxerga; sob personificação fica desligada. */
-export function useBankConnections(enabled = true, ownerId: string | null = null) {
+/**
+ * Conexões e contas (cache compartilhado). PJ (padrão): contas da empresa em tela, para titular, sócio e administrador.
+ * PF: contas pessoais de quem está logado, em qualquer conta (o servidor ignora `ownerId`).
+ */
+export function useBankConnections(enabled = true, ownerId: string | null = null, scope: BankScope = "pj") {
   const list = useServerFn(listBankConnections);
+  const account = scope === "pf" ? null : ownerId;
   return useQuery({
-    queryKey: [...BANK_CONNECTIONS_KEY, ownerId],
-    queryFn: () => list({ data: { ownerId } }),
+    queryKey: [...BANK_CONNECTIONS_KEY, scope, account],
+    queryFn: () => list({ data: { ownerId: account, scope } }),
     enabled,
     retry: false,
     staleTime: 5 * 60 * 1000,
@@ -63,32 +68,45 @@ export function useBankConnections(enabled = true, ownerId: string | null = null
   });
 }
 
-/** Janela "Bancos": conectar, atualizar e desconectar as instituições do Open Finance. */
-/** `ownerId`: conta em tela (membro de equipe/admin). O servidor valida o acesso e conecta sempre sob o titular. `readOnly` só esconde as ações. */
-export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null }: { inWindow?: boolean; readOnly?: boolean; ownerId?: string | null }) {
+/**
+ * Janelas "Contas Bancárias PJ" e "Contas Bancárias PF" (29/12/2026): conectar, atualizar e desconectar as
+ * instituições do Open Finance. `scope` decide o alcance: PJ = contas da empresa (a janela do Malvo só lista bancos
+ * de empresa); PF = contas pessoais de quem está logado (só bancos de pessoa física).
+ * `ownerId`: conta em tela (só PJ). O servidor valida o acesso e conecta sempre sob o titular. `readOnly` só esconde as ações.
+ */
+export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accountOwnerId = null, scope = "pj" }: { inWindow?: boolean; readOnly?: boolean; ownerId?: string | null; scope?: BankScope }) {
+  const ownerId = scope === "pf" ? null : accountOwnerId;
+  const personal = scope === "pf";
   const qc = useQueryClient();
   const tokenFn = useServerFn(getBankConnectToken);
   const syncFn = useServerFn(syncBankConnection);
   const disconnectFn = useServerFn(disconnectBank);
   const [askConfirm, confirmDialog] = useConfirmDialog();
   const [busy, setBusy] = useState<string | null>(null);
-  const q = useBankConnections(true, ownerId);
+  const q = useBankConnections(true, ownerId, scope);
 
   async function connect(itemId?: string) {
     setBusy(itemId ?? "new");
     try {
-      const { connectToken } = await tokenFn({ data: { itemId, ownerId } });
+      const { connectToken } = await tokenFn({ data: { itemId, ownerId, scope } });
       await loadWidget();
       window.MalvoConnect!.init({
         connectToken,
+        // A janela do Malvo lista só as instituições deste alcance (empresa ou pessoa física).
+        connectorTypes: connectorTypesFor(scope),
         onSuccess: async (d: { item?: { id?: string } }) => {
           const id = d?.item?.id;
           if (!id) return;
-          toast.success("Banco conectado. Importando os dados…");
           try {
-            await syncFn({ data: { itemId: id, ownerId } });
-          } catch {
+            const r = await syncFn({ data: { itemId: id, ownerId, scope } });
+            if (r && "refused" in r) toast.error(personal ? "Aqui só entram contas de pessoa física. A conexão não foi guardada." : "Aqui só entram contas da empresa (PJ). A conexão não foi guardada.");
+            else toast.success("Banco conectado. Os dados estão sendo importados.");
+          } catch (e) {
             /* silent — bank sync failure will be handled by webhook notification */
+            // Só a recusa por alcance (PJ × PF) é dita à pessoa.
+            const msg = (e as Error).message ?? "";
+            if (msg.startsWith("Aqui só entram")) toast.error(msg);
+            else toast.success("Banco conectado. Os dados estão sendo importados.");
           }
           qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
         },
@@ -110,7 +128,7 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
     if (!ok) return;
     setBusy(itemId);
     try {
-      await disconnectFn({ data: { itemId, ownerId } });
+      await disconnectFn({ data: { itemId, ownerId, scope } });
       qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
     } catch (e) {
       toast.error((e as Error).message);
@@ -129,8 +147,8 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
     <IntegrationShell
       inWindow={inWindow}
       icon={<Landmark />}
-      title="Bancos"
-      subtitle="Open Finance"
+      title={BANK_SCOPE_TITLE[scope]}
+      subtitle={personal ? "Suas contas pessoais · Open Finance" : "Contas da empresa · Open Finance"}
       bodyDeps={[items.length, accounts.length]}
       footer={
         readOnly ? undefined : (
@@ -142,7 +160,7 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
     >
       {q.isLoading ? <p className="py-3 text-xs text-muted-foreground">Carregando…</p> : null}
       {!q.isLoading && !items.length ? (
-        <p className="py-3 text-xs text-muted-foreground">Nenhum banco conectado ainda.</p>
+        <p className="py-3 text-xs text-muted-foreground">{personal ? "Nenhuma conta pessoal conectada ainda. Só você vê as contas que conectar aqui." : "Nenhum banco da empresa conectado ainda."}</p>
       ) : null}
       {items.length ? (
         <SummaryCard

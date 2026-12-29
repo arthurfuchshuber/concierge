@@ -4,68 +4,85 @@ import type { ScreenContext } from "@/lib/screen-routine";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-// Dados bancários da empresa: o titular, os membros ativos da conta e o admin SaaS conectam e enxergam.
-// `ownerId` é a conta em tela; o servidor valida o acesso e grava SEMPRE sob o titular, nunca sob o membro.
+import { acceptsConnector, malvoClientUserId, scopeOfInstitution, PERSONAL_BANK_TYPE, type BankScope } from "@/lib/bank-scope";
+
+// CONTAS BANCÁRIAS PJ × PF (29/12/2026, regra do titular; `bank-scope.ts`).
+// PJ: da empresa. Titular, sócio e administrador conectam e enxergam; `ownerId` é a conta em tela e tudo é gravado
+//     SEMPRE sob o titular, nunca sob o membro.
+// PF: de cada pessoa. Vale só quem está logado (`ownerId` é ignorado): ninguém, nem o titular nem o administrador,
+//     abre a conta pessoal de outra pessoa.
+// A API do ConciergeIA usa os validadores `parse*` (sem `scope`) e por isso só alcança PJ: lá o autor é o titular da
+// chave, e uma chave criada por um membro leria a conta pessoal do titular.
+
+const scopeField = { scope: z.enum(["pj", "pf"]).default("pj") };
+type Scoped<T> = T & { scope?: BankScope };
+
+/** Dono das linhas no alcance pedido, sempre decidido no servidor. */
+async function resolveBankOwner(context: ScreenContext, scope: BankScope, requestedOwnerId?: string | null): Promise<string> {
+  if (scope === "pf") return context.userId;
+  const { resolveManagedAccountOwnerId } = await import("@/lib/account-management.server");
+  return resolveManagedAccountOwnerId(context.supabase, context.userId, requestedOwnerId);
+}
 
 export const parseListBankConnections = (raw: unknown) => z.object({ ownerId: z.string().uuid().nullish() }).parse(raw ?? {});
 export const listBankConnections = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseListBankConnections)
+  .inputValidator((raw: unknown) => z.object({ ownerId: z.string().uuid().nullish(), ...scopeField }).parse(raw ?? {}))
   .handler(async ({ data, context }) => runListBankConnections(data, context));
 
 /** Corpo da rotina acima, fora do server function para a API do ConciergeIA chamar a MESMA rotina da tela. */
-export const runListBankConnections = createServerOnlyFn(async (input: ReturnType<typeof parseListBankConnections>, context: ScreenContext) => {
-    // Mesma resolução de conta das demais integrações (titular, membro ativo ou admin SaaS):
-    // o status de Bancos/Asaas PJ tem que refletir a conta que está na tela.
-    const { resolveManagedAccountOwnerId } = await import("@/lib/account-management.server");
-    const userId = await resolveManagedAccountOwnerId(context.supabase, context.userId, input.ownerId);
-    const supabase =
-      userId === context.userId
-        ? context.supabase
-        : ((await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as typeof context.supabase);
-    const [{ data: items }, { data: accounts }] = await Promise.all([
-      supabase
-        .from("malvo_items")
-        .select("malvo_item_id, connector_name, status, execution_status, last_updated_at, consent_expires_at, environment, last_synced_at")
-        .eq("account_owner_id", userId)
-        .is("deleted_at", null)
-        .order("created_at"),
+export const runListBankConnections = createServerOnlyFn(async (input: Scoped<ReturnType<typeof parseListBankConnections>>, context: ScreenContext) => {
+    const scope: BankScope = input.scope ?? "pj";
+    const userId = await resolveBankOwner(context, scope, input.ownerId);
+    // Cliente de serviço: a proteção de linha esconde do sócio as linhas do titular. Toda consulta filtra dono e
+    // alcance no código, porque as contas pessoais do titular ficam sob o mesmo dono das contas da empresa.
+    const { supabaseAdmin: supabase } = await import("@/integrations/supabase/client.server");
+    const itemsQuery = supabase
+      .from("malvo_items")
+      .select("malvo_item_id, connector_name, status, execution_status, last_updated_at, consent_expires_at, environment, last_synced_at")
+      .eq("account_owner_id", userId)
+      .is("deleted_at", null);
+    const { data: items, error } = await (scope === "pf"
+      ? itemsQuery.eq("institution_type", PERSONAL_BANK_TYPE)
+      : itemsQuery.or(`institution_type.is.null,institution_type.neq.${PERSONAL_BANK_TYPE}`)
+    ).order("created_at");
+    if (error) throw new Error("Não foi possível ler as contas bancárias. Tente novamente.");
+    const ids = (items ?? []).map((i) => i.malvo_item_id);
+    if (!ids.length) return { items: [], accounts: [], transactions: 0 };
+    const [accounts, tx] = await Promise.all([
       supabase
         .from("malvo_accounts")
         .select("malvo_account_id, malvo_item_id, name, marketing_name, type, subtype, number, bank_data, balance, currency_code, balance_updated_at")
-        .eq("account_owner_id", userId),
+        .eq("account_owner_id", userId)
+        .in("malvo_item_id", ids),
+      supabase.from("malvo_transactions").select("id", { count: "exact", head: true }).eq("account_owner_id", userId).in("malvo_item_id", ids).is("deleted_at", null),
     ]);
-    const { count } = await supabase
-      .from("malvo_transactions")
-      .select("id", { count: "exact", head: true })
-      .eq("account_owner_id", userId)
-      .is("deleted_at", null);
-    return { items: items ?? [], accounts: accounts ?? [], transactions: count ?? 0 };
+    if (accounts.error) throw new Error("Não foi possível ler as contas bancárias. Tente novamente.");
+    return { items: items ?? [], accounts: accounts.data ?? [], transactions: tx.count ?? 0 };
   });
 
 export const getBankConnectToken = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) =>
-    z.object({ itemId: z.string().max(100).optional(), ownerId: z.string().uuid().nullish() }).parse(i ?? {}),
+    z.object({ itemId: z.string().max(100).optional(), ownerId: z.string().uuid().nullish(), ...scopeField }).parse(i ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { createConnectToken } = await import("@/lib/malvo.server");
-    const { resolveManagedAccountOwnerId } = await import("@/lib/account-management.server");
-    const owner = await resolveManagedAccountOwnerId(context.supabase, context.userId, data.ownerId);
-    if (data.itemId) await assertOwnItem(owner, data.itemId);
-    return { connectToken: await createConnectToken(owner, data.itemId) };
+    const owner = await resolveBankOwner(context, data.scope, data.ownerId);
+    if (data.itemId) await assertOwnItem(owner, data.itemId, data.scope);
+    return { connectToken: await createConnectToken(owner, data.itemId, data.scope) };
   });
 
-/** `ownerId` já foi autorizado por resolveManagedAccountOwnerId; a RLS esconde as linhas do titular de um membro, então a conferência usa o cliente administrativo. */
-async function assertOwnItem(ownerId: string, itemId: string) {
+/** A conexão é deste dono E deste alcance (uma conta pessoal nunca é aberta pela janela da empresa, nem o contrário). A conferência usa o cliente administrativo: a RLS esconde as linhas do titular de um sócio. */
+async function assertOwnItem(ownerId: string, itemId: string, scope: BankScope) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
     .from("malvo_items")
-    .select("malvo_item_id")
+    .select("malvo_item_id, institution_type")
     .eq("malvo_item_id", itemId)
     .eq("account_owner_id", ownerId)
     .maybeSingle();
-  if (!data) throw new Error("Conexão bancária não encontrada.");
+  if (!data || scopeOfInstitution(data.institution_type) !== scope) throw new Error("Conexão bancária não encontrada.");
 }
 
 /** Chamado logo após o widget concluir (best-effort; o webhook continua sendo a fonte da verdade). */
@@ -73,30 +90,35 @@ export const parseSyncBankConnection = (i: unknown) =>
     z.object({ itemId: z.string().min(1).max(100), ownerId: z.string().uuid().nullish() }).parse(i);
 export const syncBankConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseSyncBankConnection)
+  .inputValidator((i: unknown) => z.object({ itemId: z.string().min(1).max(100), ownerId: z.string().uuid().nullish(), ...scopeField }).parse(i))
   .handler(async ({ data, context }) => runSyncBankConnection(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export const runSyncBankConnection = createServerOnlyFn(async (data: ReturnType<typeof parseSyncBankConnection>, context: ScreenContext) => {
+export const runSyncBankConnection = createServerOnlyFn(async (data: Scoped<ReturnType<typeof parseSyncBankConnection>>, context: ScreenContext) => {
     const { malvoFetch, syncMalvoItem } = await import("@/lib/malvo.server");
-    const { resolveManagedAccountOwnerId } = await import("@/lib/account-management.server");
-    const owner = await resolveManagedAccountOwnerId(context.supabase, context.userId, data.ownerId);
-    // Checa o dono real ignorando RLS: item de outra conta é rejeitado mesmo invisível ao chamador.
+    const scope: BankScope = data.scope ?? "pj";
+    const owner = await resolveBankOwner(context, scope, data.ownerId);
+    // Checa o dono real ignorando RLS: item de outra conta (ou do outro alcance) é rejeitado mesmo invisível ao chamador.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: known } = await supabaseAdmin
       .from("malvo_items")
-      .select("account_owner_id")
+      .select("account_owner_id, institution_type")
       .eq("malvo_item_id", data.itemId)
       .maybeSingle();
-    if (known && (known as { account_owner_id: string }).account_owner_id !== owner) {
+    if (known && (known.account_owner_id !== owner || scopeOfInstitution(known.institution_type) !== scope)) {
       throw new Error("Conexão bancária não encontrada.");
     }
     if (!known) {
-      // Conexão recém-criada: só aceita se o próprio Malvo disser que é deste usuário.
+      // Conexão recém-criada: só aceita se o próprio Malvo disser que é desta pessoa/conta e deste alcance.
       const item = await malvoFetch(`/items/${encodeURIComponent(data.itemId)}`);
-      if (!item || item.clientUserId !== owner) throw new Error("Conexão bancária não encontrada.");
+      if (!item || item.clientUserId !== malvoClientUserId(scope, owner)) throw new Error("Conexão bancária não encontrada.");
+      if (!acceptsConnector(scope, item.connector?.type)) {
+        // `syncMalvoItem` encerra a autorização no Malvo e não guarda nada.
+        await syncMalvoItem(data.itemId, malvoClientUserId(scope, owner));
+        throw new Error(scope === "pf" ? "Aqui só entram contas de pessoa física. A conexão não foi guardada." : "Aqui só entram contas da empresa (PJ). A conexão não foi guardada.");
+      }
     }
-    return syncMalvoItem(data.itemId, owner);
+    return syncMalvoItem(data.itemId, malvoClientUserId(scope, owner));
   });
 
 
@@ -104,14 +126,14 @@ export const parseDisconnectBank = (i: unknown) =>
     z.object({ itemId: z.string().min(1).max(100), ownerId: z.string().uuid().nullish() }).parse(i);
 export const disconnectBank = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(parseDisconnectBank)
+  .inputValidator((i: unknown) => z.object({ itemId: z.string().min(1).max(100), ownerId: z.string().uuid().nullish(), ...scopeField }).parse(i))
   .handler(async ({ data, context }) => runDisconnectBank(data, context));
 
 /** Corpo da função acima, fora do server function para a API do ConciergeIA (17/12/2026) chamar a MESMA rotina da tela. */
-export const runDisconnectBank = createServerOnlyFn(async (data: ReturnType<typeof parseDisconnectBank>, context: ScreenContext) => {
-    const { resolveManagedAccountOwnerId } = await import("@/lib/account-management.server");
-    const owner = await resolveManagedAccountOwnerId(context.supabase, context.userId, data.ownerId);
-    await assertOwnItem(owner, data.itemId);
+export const runDisconnectBank = createServerOnlyFn(async (data: Scoped<ReturnType<typeof parseDisconnectBank>>, context: ScreenContext) => {
+    const scope: BankScope = data.scope ?? "pj";
+    const owner = await resolveBankOwner(context, scope, data.ownerId);
+    await assertOwnItem(owner, data.itemId, scope);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { isAsaasItem, isBtgItem } = await import("@/lib/bank-account-label");
     if (isBtgItem(data.itemId)) {

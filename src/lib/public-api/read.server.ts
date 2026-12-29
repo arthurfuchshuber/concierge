@@ -5,6 +5,7 @@
  * `insert`, `update`, `upsert` nem `delete`.
  */
 import type { ApiCaller, ApiDb } from "./auth.server";
+import { scopeOfInstitution } from "@/lib/bank-scope";
 import { byListing, fetchListingEarnings, groupEarnings, sumEarnings, type Earnings, type EarningsRow } from "@/lib/listing-earnings";
 import {
   ACTIVITY_COLUMNS,
@@ -619,11 +620,19 @@ export async function readProviders(db: ApiDb, caller: ApiCaller, propertyIds: s
   });
 }
 
+/**
+ * Só o que é da EMPRESA (29/12/2026): as contas pessoais (PF, `bank-scope.ts`) de quem é titular ficam sob o mesmo
+ * dono, mas são da pessoa. A chave pode ter sido criada por alguém da equipe, então elas nunca saem pela API.
+ */
+const isCompanyBank = (item: Row) => scopeOfInstitution(typeof item["institution_type"] === "string" ? item["institution_type"] : null) === "pj";
+
 /** Bancos conectados da conta (Open Finance e Asaas), com as contas e os saldos. São da conta inteira, não de um imóvel. */
 export async function readBanks(db: ApiDb, caller: ApiCaller) {
-  const items = await readAll(() =>
-    db.from("malvo_items").select(BANK_ITEM_COLUMNS).eq("account_owner_id", caller.ownerId).is("deleted_at", null).order("created_at").order("malvo_item_id"),
-  );
+  const items = (
+    await readAll(() =>
+      db.from("malvo_items").select(`${BANK_ITEM_COLUMNS}, institution_type`).eq("account_owner_id", caller.ownerId).is("deleted_at", null).order("created_at").order("malvo_item_id"),
+    )
+  ).filter(isCompanyBank);
   if (items.length === 0) return [];
   const accounts = await readAll(() => db.from("malvo_accounts").select(BANK_ACCOUNT_COLUMNS).eq("account_owner_id", caller.ownerId).order("malvo_account_id"));
   return items.map((it) => projectBank(it, accounts.filter((a) => a["malvo_item_id"] === it["malvo_item_id"])));
@@ -633,6 +642,15 @@ export type BankTransactionQuery = { from: string; to: string; accountId: string
 
 /** Extrato das contas conectadas, do mais novo para o mais antigo. `to` é inclusivo. */
 export async function readBankTransactions(db: ApiDb, caller: ApiCaller, q: BankTransactionQuery) {
+  // Titular com conta pessoal conectada: o extrato sai só das contas da empresa. Leitura que falha = erro, nunca "tudo".
+  const allItems = await readAll(() => db.from("malvo_items").select("malvo_item_id, institution_type").eq("account_owner_id", caller.ownerId).order("malvo_item_id"));
+  const personal = new Set(allItems.filter((it) => !isCompanyBank(it)).map((it) => String(it["malvo_item_id"])));
+  let companyAccounts: string[] | null = null;
+  if (personal.size > 0) {
+    const accounts = await readAll(() => db.from("malvo_accounts").select("malvo_account_id, malvo_item_id").eq("account_owner_id", caller.ownerId).order("malvo_account_id"));
+    companyAccounts = accounts.filter((a) => !personal.has(String(a["malvo_item_id"]))).map((a) => String(a["malvo_account_id"]));
+    if (companyAccounts.length === 0) return { data: [], hasMore: false };
+  }
   let query = db
     .from("malvo_transactions")
     .select(BANK_TRANSACTION_COLUMNS)
@@ -640,6 +658,7 @@ export async function readBankTransactions(db: ApiDb, caller: ApiCaller, q: Bank
     .is("deleted_at", null)
     .gte("date", `${q.from}T00:00:00-03:00`)
     .lte("date", `${q.to}T23:59:59.999-03:00`);
+  if (companyAccounts) query = query.in("malvo_account_id", companyAccounts);
   if (q.accountId) query = query.eq("malvo_account_id", q.accountId);
   const { data, error } = await query.order("date", { ascending: false }).order("malvo_transaction_id", { ascending: true }).range(q.offset, q.offset + q.limit);
   if (error) throw new Error("public-api read failed");

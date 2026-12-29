@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-29T12:00:56.604Z";
+export const GENERATED_AT = "2026-12-29T12:20:37.804Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -62,11 +62,11 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
     "doc_key": "route:/admin/dashboard/bancos",
     "kind": "route",
-    "title": "Contas Bancárias | ConciergeIA — tela /admin/dashboard/bancos",
+    "title": "Contas Bancárias PJ | ConciergeIA — tela /admin/dashboard/bancos",
     "content": "Caminho no sistema: /admin/dashboard/bancos\n\nContas bancárias da empresa conectadas via Open Finance.",
     "source_path": "src/routes/_authenticated/admin.dashboard.bancos.tsx",
     "audience": [],
-    "content_hash": "0180b3c5009aebdf2cc3ee4097f8363f"
+    "content_hash": "3e1b03098dd20e58921d1c6680898328"
   },
   {
     "doc_key": "route:/admin/dashboard/financeiro",
@@ -274,6 +274,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/reservation-records.functions.ts",
     "audience": [],
     "content_hash": "01d444953dcf5e7fce254d2e3265a71b"
+  },
+  {
+    "doc_key": "rule:acceptsConnector",
+    "kind": "rule",
+    "title": "Regra — acceptsConnector",
+    "content": "A instituição conectada é do alcance pedido? PF só aceita pessoa física. PJ só aceita empresa (sem tipo informado\nvale como empresa, como as conexões antigas). Investimentos não entram em nenhuma das duas.",
+    "source_path": "src/lib/bank-scope.ts",
+    "audience": [],
+    "content_hash": "39814a6ed3872933056339caed96dd1b"
   },
   {
     "doc_key": "rule:ACCESS_EXISTENCE_COLUMNS",
@@ -945,10 +954,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:assertOwnItem",
     "kind": "rule",
     "title": "Regra — assertOwnItem",
-    "content": "`ownerId` já foi autorizado por resolveManagedAccountOwnerId; a RLS esconde as linhas do titular de um membro, então a conferência usa o cliente administrativo.",
+    "content": "A conexão é deste dono E deste alcance (uma conta pessoal nunca é aberta pela janela da empresa, nem o contrário). A conferência usa o cliente administrativo: a RLS esconde as linhas do titular de um sócio.",
     "source_path": "src/lib/malvo.functions.ts",
     "audience": [],
-    "content_hash": "a6d17449acc0eea6482ee0a8e6f1dbee"
+    "content_hash": "bc911efbf7849a476d39183397a1e4c2"
   },
   {
     "doc_key": "rule:assertPixKeyOfParty",
@@ -1215,10 +1224,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:BancosPanel",
     "kind": "rule",
     "title": "Regra — BancosPanel",
-    "content": "`ownerId`: conta em tela (membro de equipe/admin). O servidor valida o acesso e conecta sempre sob o titular. `readOnly` só esconde as ações.",
+    "content": "Janelas \"Contas Bancárias PJ\" e \"Contas Bancárias PF\" (29/12/2026): conectar, atualizar e desconectar as\ninstituições do Open Finance. `scope` decide o alcance: PJ = contas da empresa (a janela do Malvo só lista bancos\nde empresa); PF = contas pessoais de quem está logado (só bancos de pessoa física).\n`ownerId`: conta em tela (só PJ). O servidor valida o acesso e conecta sempre sob o titular. `readOnly` só esconde as ações.",
     "source_path": "src/components/admin-pages/BancosPanel.tsx",
     "audience": [],
-    "content_hash": "4a0f7cca7712ccc8417e2b18b2011711"
+    "content_hash": "cde0445b75eba98505144fbd2dcf90a5"
   },
   {
     "doc_key": "rule:BarEdge",
@@ -2641,6 +2650,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/billing/billing.functions.ts",
     "audience": [],
     "content_hash": "ac4bf71e9b3350d76328bf7e35be5804"
+  },
+  {
+    "doc_key": "rule:createConnectToken",
+    "kind": "rule",
+    "title": "Regra — createConnectToken",
+    "content": "Token da janela do Malvo. O alcance (PJ da empresa × PF da pessoa, `bank-scope.ts`) vai escrito no dono da conexão\ne no filtro de instituições; quem garante de verdade é `syncMalvoItem`, que recusa a instituição de outro tipo.",
+    "source_path": "src/lib/malvo.server.ts",
+    "audience": [],
+    "content_hash": "caebb7ffa603ef9868d9a8db2654dfee"
   },
   {
     "doc_key": "rule:createGuidePreviewToken",
@@ -4992,6 +5010,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "5c12b1ecc8d9d117042501bffab7edd3"
   },
   {
+    "doc_key": "rule:isCompanyBank",
+    "kind": "rule",
+    "title": "Regra — isCompanyBank",
+    "content": "Só o que é da EMPRESA (29/12/2026): as contas pessoais (PF, `bank-scope.ts`) de quem é titular ficam sob o mesmo\ndono, mas são da pessoa. A chave pode ter sido criada por alguém da equipe, então elas nunca saem pela API.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "993eb4b76de3f9177a1194f4be65a281"
+  },
+  {
     "doc_key": "rule:isDeadReservationStatus",
     "kind": "rule",
     "title": "Regra — isDeadReservationStatus",
@@ -7254,10 +7281,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:PERSONAL",
     "kind": "rule",
     "title": "Regra — PERSONAL",
-    "content": "INDIVIDUAL × EMPRESA (28/12/2026, regra do titular): o que é de cada pessoa, ela mesma conecta e cuida; o que é\nda empresa, só titular, sócio ou administrador alteram, e o resto da equipe vê a situação.\nDe cada pessoa: as chaves da API do ConciergeIA (o painel aplica o teto dela) e a Google Agenda (conta Google própria).",
+    "content": "INDIVIDUAL × EMPRESA (28/12/2026, regra do titular): o que é de cada pessoa, ela mesma conecta e cuida; o que é\nda empresa, só titular, sócio ou administrador alteram, e o resto da equipe vê a situação.\nDe cada pessoa: as chaves da API do ConciergeIA (o painel aplica o teto dela), a Google Agenda (conta Google própria)\ne as Contas Bancárias PF (29/12/2026: contas pessoais de quem conecta; ninguém mais as vê).",
     "source_path": "src/components/admin-pages/IntegracoesPage.tsx",
     "audience": [],
-    "content_hash": "17fecc127440c286c55c588d6a64c7c7"
+    "content_hash": "8cc6cf0d5b273b828b22756b95c96837"
   },
   {
     "doc_key": "rule:PERTINHO_MAX_METERS",

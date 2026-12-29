@@ -635,11 +635,11 @@ const T1 = "dddddddd-dddd-4ddd-8ddd-ddddddddddd1";
 const T_OTHER = "dddddddd-dddd-4ddd-8ddd-ddddddddddd9";
 const PROV = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1";
 
-function opsDb() {
+function opsDb(extra: Record<string, Row[]> = {}) {
   const stay = (id: string, property: string, extra: Row = {}) => ({
     id, property_id: property, source: "channex", status: "confirmed", checkin_date: "2020-01-01", checkout_date: "2020-01-05", ...extra,
   });
-  return fakeDb({
+  const tables: Record<string, Row[]> = {
     properties: [
       { id: P1, owner_id: OWNER, archived_at: null, checkin_time: "15:00", checkin_time_max: "22:00", checkout_time: "11:00", cleaning_price_normal_cents: 15000, cleaning_price_full_cents: 30000, cleaning_duration_normal_minutes: 120, cleaning_duration_full_minutes: 240, maps_url: "https://maps.example/x", lock_code: "1234", wifi_password: "segredo" },
       { id: P2, owner_id: OWNER, archived_at: null },
@@ -695,7 +695,9 @@ function opsDb() {
     property_playbook_entries: [{ property_id: P1, field_key: "f:descarte_de_lixo", value: "Lixeira azul" }],
     property_checkout_items: [],
     property_emergency_contacts: [],
-  });
+  };
+  for (const [name, rows] of Object.entries(extra)) tables[name] = [...(tables[name] ?? []), ...rows];
+  return fakeDb(tables);
 }
 
 const lastAudit = () => (audit.write.mock.calls.at(-1) as unknown as [string, Row])[1];
@@ -726,6 +728,21 @@ describe("bancos: a API reconhece o que está conectado na conta", () => {
     expect(page.data).toEqual([
       { id: "x1", account_id: "a1", date: "2026-12-16T12:00:00+00:00", amount: -150, direction: "debit", status: "posted", description: "PIX ENVIADO", category: "Transfer", currency: "BRL" },
     ]);
+  });
+
+  it("conta pessoal (PF) do titular nunca sai pela API: nem na lista de bancos nem no extrato", async () => {
+    const { db } = opsDb({
+      malvo_items: [{ malvo_item_id: "pf-titular", account_owner_id: OWNER, connector_name: "Banco Pessoal", institution_type: "PERSONAL_BANK", status: "UPDATED", environment: "PRODUCTION", deleted_at: null }],
+      malvo_accounts: [{ malvo_account_id: "pf-a", malvo_item_id: "pf-titular", account_owner_id: OWNER, type: "BANK", subtype: "CHECKING_ACCOUNT", number: "1/999", balance: 77 }],
+      malvo_transactions: [{ malvo_transaction_id: "pf-x", malvo_account_id: "pf-a", account_owner_id: OWNER, date: "2026-12-16T13:00:00+00:00", amount: -9, type: "DEBIT", status: "POSTED", description: "MERCADO PESSOAL", deleted_at: null }],
+    });
+    const banks = await readBanks(db, caller(["banks:read"]));
+    expect(banks.map((b) => b.id)).toEqual(["btg", "asaas"]);
+    const page = await readBankTransactions(db, caller(["banks:read"]), { from: "2026-12-01", to: "2026-12-17", accountId: null, limit: 100, offset: 0 });
+    expect(page.data.map((t) => t.id)).toEqual(["x1"]);
+    const direct = await readBankTransactions(db, caller(["banks:read"]), { from: "2026-12-01", to: "2026-12-17", accountId: "pf-a", limit: 100, offset: 0 });
+    expect(direct.data).toEqual([]);
+    expect(JSON.stringify([banks, page])).not.toContain("Pessoal");
   });
 
   it("chave sem a permissão de bancos recebe 403; com ela, a rota responde", async () => {

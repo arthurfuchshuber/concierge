@@ -11,6 +11,7 @@
  */
 // Comparação canônica em tempo constante (Fase 6, 08/12/2026): sem cópia local.
 import { safeEqual } from "@/lib/cron-auth.server";
+import { acceptsConnector, connectorTypesFor, malvoClientUserId, parseMalvoClientUserId, type BankScope } from "@/lib/bank-scope";
 
 const BASE = "https://api.malvo.io";
 
@@ -53,9 +54,14 @@ export async function malvoFetch(path: string, init: RequestInit = {}, retry = t
   return res.json();
 }
 
-export async function createConnectToken(accountOwnerId: string, itemId?: string) {
+/**
+ * Token da janela do Malvo. O alcance (PJ da empresa × PF da pessoa, `bank-scope.ts`) vai escrito no dono da conexão
+ * e no filtro de instituições; quem garante de verdade é `syncMalvoItem`, que recusa a instituição de outro tipo.
+ */
+export async function createConnectToken(ownerId: string, itemId?: string, scope: BankScope = "pj") {
   const webhookUrl = process.env["MALVO_WEBHOOK_URL"] ?? "https://conciergeia.app/api/public/webhooks/malvo";
-  const body: any = { clientUserId: accountOwnerId, webhookUrl, avoidDuplicates: true };
+  const connectorTypes = connectorTypesFor(scope);
+  const body: any = { clientUserId: malvoClientUserId(scope, ownerId), webhookUrl, avoidDuplicates: true, connectorTypes, options: { connectorTypes } };
   if (itemId) body.itemId = itemId;
   const j = await malvoFetch("/connect_token", { method: "POST", body: JSON.stringify(body) });
   return j?.accessToken as string;
@@ -208,7 +214,16 @@ export async function syncMalvoItem(itemId: string, ownerHint?: string | null) {
     return { deleted: true };
   }
   const { data: existing } = await db.from("malvo_items").select("account_owner_id").eq("malvo_item_id", itemId).maybeSingle();
-  const owner = existing?.account_owner_id ?? ownerHint ?? item.clientUserId ?? null;
+  // Dono e alcance (PJ × PF) vêm do que o Malvo guarda na conexão, nunca de quem chamou.
+  const claim = parseMalvoClientUserId(item.clientUserId) ?? parseMalvoClientUserId(ownerHint);
+  if (!existing && claim && !acceptsConnector(claim.scope, item.connector?.type)) {
+    // Instituição de outro tipo (pessoa física na janela da empresa, ou o contrário): nada é guardado aqui e a
+    // autorização é encerrada no Malvo, para não ficar um consentimento que ninguém vê.
+    console.warn("[malvo] conexão recusada: instituição fora do alcance", { itemId, scope: claim.scope, type: item.connector?.type ?? null });
+    await malvoFetch(`/items/${encodeURIComponent(itemId)}`, { method: "DELETE" }).catch((e) => console.warn("[malvo] falha ao encerrar a conexão recusada", (e as Error).message));
+    return { refused: true as const };
+  }
+  const owner = existing?.account_owner_id ?? claim?.userId ?? null;
   if (!owner || !/^[0-9a-f-]{36}$/i.test(owner)) throw new Error("Conexão sem empresa vinculada.");
 
   await upsertItem(owner, item);
