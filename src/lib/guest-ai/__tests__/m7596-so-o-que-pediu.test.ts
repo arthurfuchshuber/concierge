@@ -14,7 +14,7 @@ describe("M7.5.96", () => {
     for (const phase of [undefined, "inquiry", "pre_stay", "in_stay", "post_checkout"] as const) {
       const p = buildSystemPrompt(surface, undefined, { phase });
       expect(p.split("Só o que foi pedido, com poucas palavras")).toHaveLength(2);
-      expect(p).toMatch(/não são lista do que dizer/);
+      expect(p).toMatch(/o que a pessoa conta para situar o pedido servem para você chegar à resposta: não se repetem, confirmam nem comentam/);
       expect(p).toMatch(/salvo quando sem ele ela correria risco ou decidiria errado/);
       expect(p).toMatch(/Em recomendações, cabe ser mais proativa/);
     }

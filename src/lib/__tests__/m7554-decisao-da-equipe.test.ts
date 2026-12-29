@@ -760,7 +760,7 @@ describe("o texto e o roteiro", () => {
     expect(p).toMatch(/A resposta ao hóspede é sempre a mesma regra.*se surgir a possibilidade, avisamos por aqui.*nada de dizer que vai verificar, consultar ou voltar com resposta/);
     expect(p).toMatch(/Pedido que uma regra desta casa já responde se responde por ela, sem anunciar consulta/);
     expect(p).toMatch(/não repita pergunta nem informação que a conversa já tem, dita por quem for/);
-    expect(p).toMatch(/Quem só pergunta o horário recebe o horário; quem vai entrar depois ou sair antes não precisa de liberação/);
+    expect(p).toMatch(/Quem só pergunta o horário recebe o horário; entrar depois ou sair antes não precisa de liberação, e isso só se diz a quem pergunta se pode/);
     expect(p).toMatch(/siga cuidando de todo o resto e do próprio ponto no que não depende dela/);
     expect(p).toMatch(/Em teamDecision, a pergunta e as respostas prontas não levam valor, senha nem código/);
   });
@@ -771,7 +771,7 @@ describe("o texto e o roteiro", () => {
       /o que as fontes e a conversa já permitem concluir, o que a pessoa pode observar e contar, e o que o conhecimento geral ou a pesquisa esclarecem com segurança/,
     );
     expect(rule).toMatch(
-      /dito como geral e nunca como fato deste imóvel\. A decisão, o acesso e o que pode piorar a situação ficam com a equipe; a resposta dela volta por você\./,
+      /dito como geral e nunca como fato deste imóvel\. A decisão, a liberação de entrada e o que pode piorar a situação ficam com a equipe; a resposta dela volta por você\./,
     );
     // só esta regra ganhou a ajuda no próprio ponto
     expect(p.split("do próprio ponto no que não depende dela")).toHaveLength(2);

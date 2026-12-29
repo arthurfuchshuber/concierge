@@ -369,3 +369,6 @@ pilares (2.4, 3.3, 3.5, 4.1 e 4.2).
   verifica internamente e retorna quando possível, sem prazo; em problema, pode dizer que retorna o quanto antes; fora dele, sem
   ênfase. Substitui a permissão de citar "nossa equipe interna" (06/12/2026). A equipe segue acionada, e as regras que já
   proíbem prometer retorno (entrada antecipada, 4.1) prevalecem.
+- 29/12/2026 — M7.5.106 (titular, 28/12, 23:52 e 23:56 UTC): a IA responde ao que foi perguntado, sem comentar o que a pessoa só contou, e não
+  leva à equipe o que ela mesma conclui pelo contexto. Precisa o 4.3: faltar o dado no cadastro não basta para perguntar. O que
+  envolve dinheiro, reserva, liberar entrada ou credencial, segurança ou exceção a regra da casa não muda.

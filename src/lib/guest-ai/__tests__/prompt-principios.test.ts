@@ -20,8 +20,8 @@ const has = (...patterns: RegExp[]) => {
 
 describe("versões e tamanho", () => {
   it("versões da reestruturação", () => {
-    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-28.3");
-    expect(PERSONA_VERSION).toBe("persona.2026-12-27.3");
+    expect(SYSTEM_PROMPT_VERSION).toBe("system.2026-12-29.1");
+    expect(PERSONA_VERSION).toBe("persona.2026-12-29.1");
   });
   // 02/12/2026 (titular): sem teto de tamanho; a auditoria de repetição vive em prompt-orcamento.test.ts.
   it("cada fase recebe só o que é dela (recorte por escopo)", () => {
@@ -121,7 +121,7 @@ describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
     has(
       /abrir exceção a eles é decisão da equipe/,
       /sem prometer, negar, dar prazo nem garantir aviso/,
-      /quem vai entrar depois ou sair antes não precisa de liberação/,
+      /entrar depois ou sair antes não precisa de liberação, e isso só se diz a quem pergunta se pode/,
       /Com ctx:metodo_de_acesso autonomo, sem equipe nem encaminhamento/,
       /Presencial ou nao_comprovado: diga que vai verificar internamente a possibilidade de receber nesse horário e marque handoff com urgência alta, team_relay e other_conditions/,
     );
