@@ -4,7 +4,7 @@ import { render, screen, waitFor, cleanup, fireEvent } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const { bankData, state } = vi.hoisted(() => ({
-  state: { empty: false, impersonating: false },
+  state: { empty: false, impersonating: false, pf: { items: [], accounts: [], transactions: 0 } as { items: unknown[]; accounts: unknown[]; transactions: number } },
   bankData: {
     items: [
       { malvo_item_id: "btg", connector_name: "BTG Empresas", status: "UPDATED", environment: "PRODUCTION" },
@@ -31,7 +31,9 @@ vi.mock("@/lib/channex.functions", () => ({ getChannexStatus: "getChannexStatus"
 vi.mock("@/lib/clicksign.functions", () => ({ getMyClicksignConfig: () => Promise.resolve({ hasToken: true }) }));
 vi.mock("@/lib/google-calendar.functions", () => ({ getMyGoogleCalendarStatus: () => Promise.resolve({ connected: true }) }));
 vi.mock("@/lib/malvo.functions", () => ({
-  listBankConnections: () => Promise.resolve(state.empty ? { items: [], accounts: [], transactions: 0 } : bankData),
+  // PJ = contas da empresa; PF = contas pessoais de quem está logado (`state.pf`).
+  listBankConnections: (a?: { data?: { scope?: string } }) =>
+    Promise.resolve(a?.data?.scope === "pf" ? state.pf : state.empty ? { items: [], accounts: [], transactions: 0 } : bankData),
   getBankConnectToken: vi.fn(),
   syncBankConnection: vi.fn(),
   disconnectBank: vi.fn(),
@@ -60,13 +62,14 @@ describe("IntegracoesPage (celular) — Bancos e Asaas PJ", () => {
     cleanup();
     state.empty = false;
     state.impersonating = false;
+    state.pf = { items: [], accounts: [], transactions: 0 };
   });
 
   it("mostra subtítulos em todos os cards e as contas dos bancos, sem a etiqueta 'Ativa'", async () => {
     renderPage();
     await waitFor(() => expect(screen.queryAllByTestId("integration-skeleton")).toHaveLength(0));
-    expect(screen.getByText("Bancos")).toBeTruthy();
-    expect(screen.getByText("Integração bancária")).toBeTruthy();
+    expect(screen.getByText("Contas Bancárias PJ")).toBeTruthy();
+    expect(screen.getByText("Contas da empresa")).toBeTruthy();
     expect(screen.getByText("Contratos digitais")).toBeTruthy();
     expect(screen.getByText("Agendas do Gmail")).toBeTruthy();
     expect(screen.getByText("Extrato e transações")).toBeTruthy();
@@ -101,17 +104,41 @@ describe("IntegracoesPage (celular) — Bancos e Asaas PJ", () => {
     state.empty = true;
     renderPage();
     await waitFor(() => expect(screen.queryAllByTestId("integration-skeleton")).toHaveLength(0));
-    expect(screen.getByText("Bancos")).toBeTruthy();
+    expect(screen.getByText("Contas Bancárias PJ")).toBeTruthy();
     expect(screen.getByText("Asaas PJ")).toBeTruthy();
     expect(screen.queryByLabelText("Recolher bancos")).toBeNull();
     expect(screen.getAllByText("Conectar").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("Contas Bancárias PF é um card próprio, de cada pessoa: mostra só as contas pessoais de quem está logado", async () => {
+    state.pf = {
+      items: [{ malvo_item_id: "pf1", connector_name: "Nubank", status: "UPDATED", environment: "PRODUCTION" }],
+      accounts: [{ malvo_account_id: "9", malvo_item_id: "pf1", type: "BANK", subtype: "CHECKING_ACCOUNT", number: "0001/123456-7", bank_data: null }],
+      transactions: 0,
+    };
+    renderPage();
+    await waitFor(() => expect(screen.queryAllByTestId("integration-skeleton")).toHaveLength(0));
+    expect(screen.getByText("Contas Bancárias PJ")).toBeTruthy();
+    expect(screen.getByText("Contas Bancárias PF")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Expandir contas pessoais"));
+    expect(screen.getByText("Ag. 0001 · 123456-7")).toBeTruthy();
+    // A lista da empresa segue recolhida e separada.
+    expect(screen.queryByText("BTG Empresas")).toBeNull();
+  });
+
+  it("sem conta pessoal conectada, o card PF fica inativo com 'Conectar', mesmo com os bancos da empresa ativos", async () => {
+    renderPage();
+    await waitFor(() => expect(screen.queryAllByTestId("integration-skeleton")).toHaveLength(0));
+    const card = screen.getByText("Contas Bancárias PF").closest("div.relative") as HTMLElement;
+    expect(card.querySelector('[data-testid="integration-status"]')?.textContent).toBe("Inativa");
+    expect(screen.queryByLabelText("Expandir contas pessoais")).toBeNull();
   });
 
   it("vendo outra conta, os cards continuam visíveis mas sem os dados bancários da sessão logada", async () => {
     state.impersonating = true;
     renderPage();
     await waitFor(() => expect(screen.queryAllByTestId("integration-skeleton")).toHaveLength(0));
-    expect(screen.getByText("Bancos")).toBeTruthy();
+    expect(screen.getByText("Contas Bancárias PJ")).toBeTruthy();
     expect(screen.getByText("Asaas PJ")).toBeTruthy();
     expect(screen.queryByText("BTG Empresas")).toBeNull();
   });

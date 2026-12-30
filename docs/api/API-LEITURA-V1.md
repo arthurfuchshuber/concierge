@@ -317,10 +317,29 @@ Corpo: `status` (`done`, `pending` ou `canceled`), e opcionais `resolution_note`
 ### Bancos
 
 #### GET /banks
-Bancos conectados em Integrações (Open Finance, Asaas e BTG Pactual pela conexão oficial), com contas e saldos. São da conta inteira, não de um imóvel.
+Bancos conectados em Integrações (Open Finance, Asaas e BTG Pactual pela conexão oficial), com contas e saldos. São da conta ou da pessoa, não de um imóvel. Cada banco traz `scope`: `pj` = da empresa (Contas Bancárias PJ); `pf` = conta pessoal de QUEM CRIOU A CHAVE (Contas Bancárias PF). A chave entrega o que essa pessoa vê no sistema: os bancos da empresa (se ela tem essa permissão na conta) e as contas pessoais dela mesma. A conta pessoal de outra pessoa (do titular, de um colega) nunca sai, nem na lista nem no extrato. Quem não vê os bancos da empresa recebe só as próprias contas pessoais. Em conta corrente e poupança, `balance` é o saldo.
+
+**Cartão de crédito: cada número tem o seu campo, e nenhum substitui o outro.** O banco só publica a fatura no fechamento e demora a detalhar as compras recentes; por isso a API nunca apresenta um número como "débito atual" sem que o banco o tenha publicado.
+
+| Campo | O que é | Precisão |
+| --- | --- | --- |
+| `current_bill` (`amount`, `due_date`) | Fatura oficial publicada pelo banco, com vencimento hoje ou depois. `null` enquanto o banco não a publica. | Oficial |
+| `balance` | Igual a `current_bill.amount`. **`null` quando não há fatura publicada a vencer.** Nunca traz fatura passada nem estimativa. | Oficial ou `null` |
+| `last_closed_bill` (`amount`, `due_date`) | Última fatura publicada, com vencimento já passado. É histórico: não prova dívida em atraso nem pagamento. `null` quando existe `current_bill` ou o cartão não tem fatura. | Oficial, histórico |
+| `open_cycle` | Soma do que o banco já lançou e ainda não faturou (abaixo). | Parcial (piso) |
+| `used_credit_limit` | Limite em uso: `credit_limit` − `available_credit_limit`. É o único número que o banco atualiza na hora da compra. **Não é a fatura**: soma a fatura aberta, as parcelas dos meses seguintes e o que ainda não foi pago. `null` se o banco não informa os dois limites. | Oficial, mas é o total comprometido |
+| `credit_limit`, `available_credit_limit` | Limite total e disponível, informados pelo banco. | Oficial |
+| `reported_balance` | Saldo que o banco informa para o cartão pelo Open Finance. Não é a fatura e muda de sentido de banco para banco; serve só para conferência. | Sem garantia |
+| `bill_status` | `published` (há `current_bill`), `historical` (só `last_closed_bill`) ou `unavailable` (cartão sem fatura). | |
+
+Como responder "quanto devo no cartão": com `current_bill`, é o valor dela e o vencimento. Sem `current_bill`, a fatura atual **ainda não foi publicada pelo banco**: informe `open_cycle.current.posted_amount` como parcial (pode faltar compra) e `used_credit_limit` como o total comprometido no limite; `last_closed_bill` só como histórico. `current_bill_amount` e `bill_due_date` continuam saindo para quem já integrou (iguais a `current_bill.amount` e ao vencimento da fatura guardada, atual ou passada).
+
+> Mudança de 29/12/2026: até então `balance` do cartão trazia a última fatura mesmo já vencida (ex.: R$ 6.360,58 de uma fatura de 15/12 lida em 29/12), o que levava integrações a tratá-la como débito atual. Agora, sem fatura a vencer, `balance` é `null`.
+
+Em cartão sem fatura publicada a vencer, `open_cycle` traz o **ciclo aberto**: `partial: true` (sempre), `basis` (`cycle` = períodos contados do fechamento da última fatura; `month` = meses do calendário, quando não há fatura de base), `current` e `upcoming` (até três períodos), cada um com `until` (último dia; em `cycle` é o fechamento estimado), `posted_amount` (soma do que o banco já lançou e ainda não faturou; pagamentos de fatura ficam fora, estornos entram) e `transactions`. É um piso, não a fatura: o banco conta compras que ainda não enviou (em 29/12/2026 a soma ficou 31% abaixo do aplicativo no BTG e 53% no Mercado Pago). `null` quando não há lançamento sem fatura. Quando o banco publica a fatura, `current_bill_amount` passa a trazer o valor oficial.
 
 ```json
-{ "data": [ { "id": "…", "name": "BTG Empresas", "source": "open_finance", "status": "connected", "last_synced_at": "…",
+{ "data": [ { "id": "…", "scope": "pj", "name": "BTG Empresas", "source": "open_finance", "status": "connected", "last_synced_at": "…",
   "accounts": [ { "id": "…", "type": "checking", "name": "Conta Corrente", "number_last4": "4087", "currency": "BRL",
     "balance": 912.95, "balance_updated_at": "…" } ] } ] }
 ```
@@ -612,7 +631,7 @@ rotina da tela; campo novo na tela aparece aqui sozinho. Valores pedem `finance:
 | `getCleaningPriceInfo` | leitura | `cleanings:read` + `finance:read` | Valor de uma limpeza, com ajuste, motivo e quem ajustou |
 | `getCleaningProviderBoard` | leitura | `cleanings:read` | Prestadores, prestador padrão de cada imóvel e limpezas direcionadas |
 | `listProvidersForProperty` | leitura | `stakeholders:read` | Prestadores da conta e quais estão vinculados a um imóvel |
-| `listBankConnections` | leitura | `banks:read` | Bancos conectados como a tela mostra: contas, saldos e lançamentos recentes (conta inteira) |
+| `listBankConnections` | leitura | `banks:read` | Bancos conectados como a tela mostra: contas, saldos e lançamentos recentes (conta inteira). Com `"scope": "pf"` no corpo, as contas pessoais de quem criou a chave |
 | `listManualBlocks` | leitura | `calendar:read` | Bloqueios manuais e janelas de edição de cada imóvel (conta inteira) |
 | `listMyClicksignDocuments` | leitura | `contracts:read` | Contratos do ClickSign como a tela mostra, com links (conta inteira) |
 | `getClicksignDocumentUrl` | leitura | `contracts:read` | Link do PDF de um contrato (conta inteira) |
@@ -934,8 +953,8 @@ O PDF do contrato vai em `pdfBase64` (até 10 MB). Prazos de contrato: até 90 d
 
 | Ação | Tipo | Permissões | O que faz |
 | --- | --- | --- | --- |
-| `syncBankConnection` | escrita | `banks:write` | Atualiza agora um banco conectado (conta inteira) |
-| `disconnectBank` | escrita | `banks:write` | Desconecta um banco (conta inteira) |
+| `syncBankConnection` | escrita | `banks:write` | Atualiza agora um banco conectado (conta inteira). Com `"scope": "pf"` no corpo, vale para a conta pessoal de quem criou a chave |
+| `disconnectBank` | escrita | `banks:write` | Desconecta um banco (conta inteira). Com `"scope": "pf"` no corpo, vale para a conta pessoal de quem criou a chave |
 
 ### Empresa
 

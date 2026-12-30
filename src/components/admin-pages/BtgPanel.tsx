@@ -181,7 +181,7 @@ export function BtgPanel({ inWindow = false, readOnly = false, ownerId = null }:
             {duplicated ? (
               <p className="pt-3 text-[11.5px] leading-[1.45] text-muted-foreground">
                 <Info className="mr-1.5 inline size-[13px] align-[-2px]" aria-hidden />
-                Esta conta também está em Bancos, pelo Open Finance. Para nada contar duas vezes, o painel financeiro usa só aquela.
+                Esta conta também está em Contas Bancárias PJ, pelo Open Finance. Para nada contar duas vezes, o painel financeiro usa só aquela.
               </p>
             ) : null}
             {c.environment === "sandbox" ? (

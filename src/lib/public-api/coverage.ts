@@ -127,6 +127,7 @@ export const SCREEN_COVERAGE: Readonly<Record<string, string>> = {
   fiscalSaveConnection: "interactive",
   fiscalSetupCompanyWithCertificate: "interactive",
   fiscalSubmitCertificate: "interactive",
+  finishBankConnection: "interactive",
   getBankConnectToken: "interactive",
   getMyAsaasConfig: "interactive",
   getMyBtgConfig: "interactive",

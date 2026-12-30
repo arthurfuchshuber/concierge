@@ -197,6 +197,36 @@ function esperar(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/**
+ * "O ARQUIVO JÁ ESTÁ LÁ" (30/12/2026, caso Esther / Studio n° 104).
+ *
+ * O servidor de arquivos NÃO responde com o código HTTP 409 quando o caminho
+ * já existe: responde HTTP 400 e põe o 409 dentro do corpo
+ * (`{"statusCode":"409","error":"Duplicate","message":"The resource already
+ * exists"}`). Olhar só o código HTTP fazia a foto que JÁ tinha chegado ser
+ * tratada como "o servidor recusou o arquivo", e a fila do aparelho parava
+ * para sempre. O caminho tem identificador único por arquivo, então "já
+ * existe" só acontece quando a tentativa anterior gravou e a resposta se
+ * perdeu: é sucesso.
+ */
+export function arquivoJaGuardado(status: number, corpo: string): boolean {
+  if (status === 409) return true;
+  if (status !== 400 || !corpo) return false;
+  try {
+    const dados: unknown = JSON.parse(corpo);
+    if (dados && typeof dados === "object") {
+      const r = dados as Record<string, unknown>;
+      if (String(r["statusCode"] ?? "") === "409") return true;
+      if (String(r["error"] ?? "").toLowerCase() === "duplicate") return true;
+      if (/already exists/i.test(String(r["message"] ?? ""))) return true;
+    }
+    return false;
+  } catch {
+    /* silent — body is not JSON, fall back to the plain text check */
+    return /already exists|"statusCode"\s*:\s*"?409/i.test(corpo);
+  }
+}
+
 type UmaTentativa = { ok: true } | { ok: false; motivo: MotivoFalha; repetivel: boolean };
 
 function tentarUmaVez(params: {
@@ -282,7 +312,13 @@ function tentarUmaVez(params: {
        * perdeu no caminho (rede móvel da equipe de limpeza). Tratar isso como
        * erro fazia o registro ser marcado como falho com o vídeo inteiro já
        * guardado — foi o que a equipe viu. Aqui é sucesso. */
-      if (s === 409) {
+      let corpo = "";
+      try {
+        corpo = xhr.responseText ?? "";
+      } catch {
+        /* silent — response body is unreadable for this response type */
+      }
+      if (arquivoJaGuardado(s, corpo)) {
         params.onProgress?.(100);
         finalizar({ ok: true });
         return;
