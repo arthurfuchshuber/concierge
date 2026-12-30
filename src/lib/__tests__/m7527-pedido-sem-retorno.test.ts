@@ -140,9 +140,16 @@ describe("M7.5.27 etapa 2 · pedido à equipe sem retorno", () => {
     expect(classifyLastReply(null, false)).toBe("turn_missing");
   });
 
-  it("conta sem avisar, sem marcar a conversa e sem mudar o retorno do vigia", async () => {
+  it("conta e avisa uma vez, sem marcar a conversa e sem mudar o retorno do vigia", async () => {
     const r = await run(base(12));
-    expect(r.push).not.toHaveBeenCalled();
+    expect(r.push).toHaveBeenCalledTimes(1);
+    expect(r.push).toHaveBeenCalledWith(r.db, {
+      propertyId: "p1",
+      conversationId: "c1",
+      guestName: "Ana",
+      reason: "Pedido à equipe sem retorno há mais de 10 min. Vaga",
+      urgency: "high",
+    });
     expect(r.result).toEqual({ checked: 1, reminded: 0, escalated: 0 });
     expect(r.writes.map((w) => `${w.op}:${w.table}`)).toEqual(["insert:ai_system_events"]);
     expect(r.events()[0]).toMatchObject({
@@ -315,7 +322,8 @@ describe("M7.5.27 etapa 2 · pedido à equipe sem retorno", () => {
 
   it("recusa do banco ao gravar vai ao log e não interrompe as demais", async () => {
     const { db } = memoryDb(base(12));
-    const record = vi.fn(async () => false);
+    const record = vi.fn(async () => "failed" as const);
+    const notify = vi.fn(async () => {});
     await countUnansweredHandoffs(
       db,
       [
@@ -323,13 +331,66 @@ describe("M7.5.27 etapa 2 · pedido à equipe sem retorno", () => {
         { row: conv(12), stage: "remind" },
       ],
       NOW,
+      notify,
       record,
     );
+    expect(notify).not.toHaveBeenCalled();
     expect(record).toHaveBeenCalledTimes(2);
     expect(console.error).toHaveBeenCalledWith(
       "[handoff-watchdog] contagem de pedido à equipe sem retorno incompleta",
       2,
     );
+  });
+
+  it("avisa de novo aos 30 min, sem repetir entre um prazo e outro", async () => {
+    const tables = base(12);
+    expect((await run(tables)).push).toHaveBeenCalledTimes(1);
+    expect((await run(tables, [], NOW + 5 * 60_000)).push).not.toHaveBeenCalled();
+    const late = await run(tables, [], NOW + 20 * 60_000);
+    expect(late.push).toHaveBeenCalledWith(
+      late.db,
+      expect.objectContaining({ reason: "Pedido à equipe sem retorno há mais de 30 min (escalonamento). Vaga" }),
+    );
+    expect((await run(tables, [], NOW + 25 * 60_000)).push).not.toHaveBeenCalled();
+  });
+
+  it("quem perde a vez de gravar não avisa", async () => {
+    const notify = vi.fn(async () => {});
+    const { db } = memoryDb(base(12));
+    await countUnansweredHandoffs(db, [{ row: conv(12), stage: "remind" }], NOW, notify, async () => "exists");
+    expect(notify).not.toHaveBeenCalled();
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("sem o turno que prove o pedido, só conta", async () => {
+    const tables = base(12);
+    tables["guest_ai_turns"] = [];
+    const r = await run(tables);
+    expect(r.events()).toMatchObject([{ metadata: { outcome: "turn_missing" } }]);
+    expect(r.push).not.toHaveBeenCalled();
+  });
+
+  it("equipe já falou depois do pedido: nem conta nem avisa", async () => {
+    const tables = base(12);
+    tables["property_chat_messages"]!.push({
+      id: "h1", conversation_id: "c1", role: "assistant", sender_type: "human", content: "Já vi",
+      is_internal_note: false, created_at: ago(12.5),
+    });
+    const r = await run(tables);
+    expect(r.events()).toEqual([]);
+    expect(r.push).not.toHaveBeenCalled();
+  });
+
+  it("aviso que falha vai ao log e não derruba o vigia", async () => {
+    const m = memoryDb(base(12));
+    const result = await runHandoffWatchdog({
+      db: m.db, now: () => NOW, env: {},
+      push: vi.fn(async () => {
+        throw new Error("fora");
+      }),
+    });
+    expect(result).toEqual({ checked: 1, reminded: 0, escalated: 0 });
+    expect(console.error).toHaveBeenCalledWith("[handoff-watchdog] aviso de pedido sem retorno falhou", 1);
   });
 
   it("hóspede sem resposta segue avisado como hoje, e não entra na contagem", async () => {
