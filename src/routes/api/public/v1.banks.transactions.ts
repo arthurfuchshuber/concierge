@@ -18,6 +18,6 @@ export const Route = createFileRoute("/api/public/v1/banks/transactions")({
       const offset = intParam(params, "offset", 0, 0, 100_000);
       const page = await readBankTransactions(db, caller, { from, to, accountId: accountId || null, limit, offset });
       return { range: { from, to }, data: page.data, pagination: { limit, offset, has_more: page.hasMore } };
-    }),
+    }, undefined, { personal: true }),
   },
 });

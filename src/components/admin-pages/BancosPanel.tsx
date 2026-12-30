@@ -1,16 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Clock, Info, KeyRound, Landmark, Plug, Plus, Send, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import {
   disconnectBank,
+  finishBankConnection,
   getBankConnectToken,
   listBankConnections,
   syncBankConnection,
 } from "@/lib/malvo.functions";
 import {
-  accountDetail,
+  accountDetail, accountLimit, accountBillDisplay,
   accountTitle,
   asaasItem,
   formatBankAccount,
@@ -20,6 +21,8 @@ import {
   summarizeBanks,
   syncedLabel,
 } from "@/lib/bank-account-label";
+import { BANK_SCOPE_TITLE, connectorTypesFor, type BankScope } from "@/lib/bank-scope";
+import { listenBankReturn, type BankReturn } from "@/lib/bank-return";
 import { cn } from "@/lib/utils";
 import { ActionSquare, IntegrationShell, PrimaryAction, SoftToggles } from "@/components/admin-pages/integration-window";
 import { ASAAS_CONFIG_KEY, AsaasChargeDialog, AsaasConnectDialog, AsaasMovementList, AsaasTransferDialog } from "@/components/admin-pages/AsaasActions";
@@ -44,18 +47,40 @@ function loadWidget(): Promise<void> {
   });
 }
 
+/**
+ * Espera da conexão (29/12/2026): quando o banco devolve a pessoa por outra página, a janela do Malvo perde o canal
+ * com esta tela e nunca avisa que terminou. Por isso a tela não depende dela: a conexão termina no servidor (aviso
+ * do Malvo) e aqui só se olha a lista até a conta nova aparecer, fechando a janela sozinha.
+ */
+const WATCH_EVERY_MS = 4_000;
+const WATCH_MAX_MS = 10 * 60_000;
+/** Janela fechada pela pessoa: ainda espera este tempo, porque o banco pode ter autorizado antes de ela fechar. */
+const WATCH_AFTER_CLOSE_MS = 2 * 60_000;
+/** A cada quantas olhadas a tela pede ao servidor para concluir o que ficou na fila (a primeira aos ~16 s). */
+const WATCH_FINISH_EVERY = 10;
+const WATCH_FINISH_FIRST = 4;
+
+const CONNECTED_TEXT = "Banco conectado. Os dados estão sendo importados.";
+const FAILED_TEXT = "A autorização não foi concluída no banco. Tente conectar de novo.";
+const refusedTextOf = (personal: boolean) =>
+  personal ? "Aqui só entram contas de pessoa física. A conexão não foi guardada." : "Aqui só entram contas da empresa (PJ). A conexão não foi guardada.";
+
 const brl = (v: number | null) =>
   v == null ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /** Chave única da lista de conexões: Bancos, Asaas PJ e a rota /bancos compartilham o mesmo cache. */
 export const BANK_CONNECTIONS_KEY = ["bank-connections"] as const;
 
-/** Conexões e contas (cache compartilhado). Só o dono da conta enxerga; sob personificação fica desligada. */
-export function useBankConnections(enabled = true, ownerId: string | null = null) {
+/**
+ * Conexões e contas (cache compartilhado). PJ (padrão): contas da empresa em tela, para titular, sócio e administrador.
+ * PF: contas pessoais de quem está logado, em qualquer conta (o servidor ignora `ownerId`).
+ */
+export function useBankConnections(enabled = true, ownerId: string | null = null, scope: BankScope = "pj") {
   const list = useServerFn(listBankConnections);
+  const account = scope === "pf" ? null : ownerId;
   return useQuery({
-    queryKey: [...BANK_CONNECTIONS_KEY, ownerId],
-    queryFn: () => list({ data: { ownerId } }),
+    queryKey: [...BANK_CONNECTIONS_KEY, scope, account],
+    queryFn: () => list({ data: { ownerId: account, scope } }),
     enabled,
     retry: false,
     staleTime: 5 * 60 * 1000,
@@ -63,36 +88,143 @@ export function useBankConnections(enabled = true, ownerId: string | null = null
   });
 }
 
-/** Janela "Bancos": conectar, atualizar e desconectar as instituições do Open Finance. */
-/** `ownerId`: conta em tela (membro de equipe/admin). O servidor valida o acesso e conecta sempre sob o titular. `readOnly` só esconde as ações. */
-export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null }: { inWindow?: boolean; readOnly?: boolean; ownerId?: string | null }) {
+/**
+ * Janelas "Contas Bancárias PJ" e "Contas Bancárias PF" (29/12/2026): conectar, atualizar e desconectar as
+ * instituições do Open Finance. `scope` decide o alcance: PJ = contas da empresa (a janela do Malvo só lista bancos
+ * de empresa); PF = contas pessoais de quem está logado (só bancos de pessoa física).
+ * `ownerId`: conta em tela (só PJ). O servidor valida o acesso e conecta sempre sob o titular. `readOnly` só esconde as ações.
+ * `returned`: a pessoa voltou do banco por ESTA aba (a página de retorno não pôde se fechar): a janela conclui a
+ * conexão e mostra o resultado, uma vez só.
+ */
+export function BancosPanel({ inWindow = false, readOnly = false, ownerId: accountOwnerId = null, scope = "pj", returned = null }: { inWindow?: boolean; readOnly?: boolean; ownerId?: string | null; scope?: BankScope; returned?: BankReturn | null }) {
+  const ownerId = scope === "pf" ? null : accountOwnerId;
+  const personal = scope === "pf";
   const qc = useQueryClient();
   const tokenFn = useServerFn(getBankConnectToken);
+  const listFn = useServerFn(listBankConnections);
+  const finishFn = useServerFn(finishBankConnection);
+  const [waiting, setWaiting] = useState(false);
+  const stopWatch = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopWatch.current?.(), []);
   const syncFn = useServerFn(syncBankConnection);
   const disconnectFn = useServerFn(disconnectBank);
   const [askConfirm, confirmDialog] = useConfirmDialog();
   const [busy, setBusy] = useState<string | null>(null);
-  const q = useBankConnections(true, ownerId);
+  const q = useBankConnections(true, ownerId, scope);
+
+  const handledReturn = useRef<number | null>(null);
+  useEffect(() => {
+    if (!returned || returned.scope !== scope || handledReturn.current === returned.at) return;
+    handledReturn.current = returned.at;
+    if (returned.status === "ERROR") {
+      toast.error(FAILED_TEXT);
+      return;
+    }
+    const id = returned.itemId;
+    if (returned.status !== "SUCCESS" || !id) return;
+    setWaiting(true);
+    void syncFn({ data: { itemId: id, ownerId, scope } })
+      .then((r) => {
+        if (r && "refused" in r) toast.error(refusedTextOf(personal));
+        else toast.success(CONNECTED_TEXT);
+      })
+      .catch((e: unknown) => {
+        const text = e instanceof Error ? e.message : "";
+        if (text.startsWith("Aqui só entram")) toast.error(text);
+        // O servidor conclui pelo aviso do Malvo; aqui só falta o banco liberar os dados.
+        else toast.message("Autorização concluída. A conta aparece aqui assim que o banco liberar os dados.");
+      })
+      .finally(() => {
+        setWaiting(false);
+        void qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returned]);
 
   async function connect(itemId?: string) {
     setBusy(itemId ?? "new");
     try {
-      const { connectToken } = await tokenFn({ data: { itemId, ownerId } });
+      const before = new Set((q.data?.items ?? []).map((i) => i.malvo_item_id));
+      const { connectToken, startedAt } = await tokenFn({ data: { itemId, ownerId, scope } });
       await loadWidget();
-      window.MalvoConnect!.init({
+      stopWatch.current?.();
+      const started = Date.now();
+      let done = false;
+      let closedAt: number | null = null;
+      let timer: number | null = null;
+      let handle: { close: () => void } | null = null;
+      let unlisten: (() => void) | null = null;
+      const stop = () => {
+        if (timer != null) window.clearInterval(timer);
+        timer = null;
+        unlisten?.();
+        unlisten = null;
+        setWaiting(false);
+      };
+      // Um desfecho só, venha ele do retorno da janela, da volta do banco ou da espera: fecha a janela do banco e atualiza a lista.
+      const finish = (outcome: "connected" | "refused" | "failed") => {
+        if (done) return;
+        done = true;
+        stop();
+        handle?.close();
+        if (outcome === "refused") toast.error(refusedTextOf(personal));
+        else if (outcome === "failed") toast.error(FAILED_TEXT);
+        else toast.success(CONNECTED_TEXT);
+        void qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
+      };
+      const settle = async (id: string) => {
+        try {
+          const r = await syncFn({ data: { itemId: id, ownerId, scope } });
+          finish(r && "refused" in r ? "refused" : "connected");
+        } catch (e) {
+          /* silent — bank sync failure will be handled by webhook notification */
+          // Só a recusa por alcance (PJ × PF) é dita à pessoa; o resto a espera abaixo conclui.
+          if (((e as Error).message ?? "").startsWith("Aqui só entram")) finish("refused");
+        }
+      };
+      handle = window.MalvoConnect!.init({
         connectToken,
-        onSuccess: async (d: { item?: { id?: string } }) => {
+        // A janela do Malvo lista só as instituições deste alcance (empresa ou pessoa física).
+        connectorTypes: connectorTypesFor(scope),
+        onClose: () => {
+          closedAt ??= Date.now();
+        },
+        onSuccess: (d: { item?: { id?: string } }) => {
           const id = d?.item?.id;
-          if (!id) return;
-          toast.success("Banco conectado. Importando os dados…");
-          try {
-            await syncFn({ data: { itemId: id, ownerId } });
-          } catch {
-            /* silent — bank sync failure will be handled by webhook notification */
-          }
-          qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
+          if (id) void settle(id);
         },
       });
+      // Volta do banco (`/banco/retorno`): a página de retorno avisa esta tela, que fecha a janela do Malvo que ficou
+      // aberta em "Continuar para a instituição" e conclui. Sem conexão identificada, a espera abaixo segue olhando.
+      unlisten = listenBankReturn(scope, started, (r) => {
+        handle?.close();
+        if (r.status === "ERROR") finish("failed");
+        else if (r.status === "SUCCESS" && r.itemId) void settle(r.itemId);
+      });
+      stopWatch.current = stop;
+      if (itemId) return;
+      let looks = 0;
+      let looking = false;
+      setWaiting(true);
+      stopWatch.current = stop;
+      timer = window.setInterval(async () => {
+        if (done || looking) return;
+        if (Date.now() - started > WATCH_MAX_MS || (closedAt != null && Date.now() - closedAt > WATCH_AFTER_CLOSE_MS)) return stop();
+        looking = true;
+        looks += 1;
+        try {
+          if (looks % WATCH_FINISH_EVERY === WATCH_FINISH_FIRST) {
+            const r = await finishFn({ data: { ownerId, scope, since: startedAt } });
+            if (r.refused) return finish("refused");
+          }
+          const fresh = await listFn({ data: { ownerId, scope } });
+          if (fresh.items.some((i) => !before.has(i.malvo_item_id))) finish("connected");
+        } catch {
+          /* silent — the next look retries; the server finishes the connection by itself */
+        } finally {
+          looking = false;
+        }
+      }, WATCH_EVERY_MS);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -110,7 +242,7 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
     if (!ok) return;
     setBusy(itemId);
     try {
-      await disconnectFn({ data: { itemId, ownerId } });
+      await disconnectFn({ data: { itemId, ownerId, scope } });
       qc.invalidateQueries({ queryKey: BANK_CONNECTIONS_KEY });
     } catch (e) {
       toast.error((e as Error).message);
@@ -129,9 +261,9 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
     <IntegrationShell
       inWindow={inWindow}
       icon={<Landmark />}
-      title="Bancos"
-      subtitle="Open Finance"
-      bodyDeps={[items.length, accounts.length]}
+      title={BANK_SCOPE_TITLE[scope]}
+      subtitle={personal ? "Suas contas pessoais · Open Finance" : "Contas da empresa · Open Finance"}
+      bodyDeps={[items.length, accounts.length, waiting]}
       footer={
         readOnly ? undefined : (
           <PrimaryAction icon={<Plus strokeWidth={2.2} />} onClick={() => connect()} disabled={busy === "new"}>
@@ -142,7 +274,12 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
     >
       {q.isLoading ? <p className="py-3 text-xs text-muted-foreground">Carregando…</p> : null}
       {!q.isLoading && !items.length ? (
-        <p className="py-3 text-xs text-muted-foreground">Nenhum banco conectado ainda.</p>
+        <p className="py-3 text-xs text-muted-foreground">{personal ? "Nenhuma conta pessoal conectada ainda. Só você vê as contas que conectar aqui." : "Nenhum banco da empresa conectado ainda."}</p>
+      ) : null}
+      {waiting ? (
+        <p role="status" className="py-3 text-xs text-muted-foreground">
+          Aguardando a autorização no banco. Assim que ela terminar, a conta aparece aqui sozinha e a janela do banco se fecha.
+        </p>
       ) : null}
       {items.length ? (
         <SummaryCard
@@ -197,7 +334,8 @@ export function BancosPanel({ inWindow = false, readOnly = false, ownerId = null
                 key={a.malvo_account_id}
                 title={accountTitle(a)}
                 detail={accountDetail(a)}
-                value={a.balance}
+                extra={accountLimit(a)}
+                {...accountBillDisplay(a)}
                 first={i === 0}
               />
             ))}
@@ -235,17 +373,26 @@ export function SummaryCard({ label, value, chips, negative }: { label: string; 
 }
 
 /** Linha de conta: título + detalhe à esquerda, saldo à direita (zerado fica discreto). */
-function AccountLine({ title, detail, value, first }: { title: string; detail: string | null; value: number | string | null; first?: boolean }) {
+function AccountLine({ title, detail, extra, notice, history, upcoming, tag, value, first }: { title: string; detail: string | null; extra?: string | null; notice?: string | null; history?: string | null; upcoming?: string | null; tag?: string | null; value: number | string | null; first?: boolean }) {
   const zero = Number(value ?? 0) === 0;
   return (
-    <div className={cn("flex items-center justify-between gap-2.5 py-2.5", !first && "border-t border-border/70")}>
+    <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 py-2.5", !first && "border-t border-border/70")}>
       <div className="min-w-0">
         <p className="truncate text-xs font-semibold leading-4 text-foreground">{title}</p>
-        {detail ? <p className="mt-px truncate text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{detail}</p> : null}
+        {detail ? <p className="mt-px text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{detail}</p> : null}
+        {extra ? <p className="mt-px text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{extra}</p> : null}
+        {notice ? <p className="mt-1 text-[10.5px] leading-[14px] text-muted-foreground">{notice}</p> : null}
+        {history ? <p className="mt-px text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{history}</p> : null}
+        {upcoming ? <p className="mt-px text-[10.5px] leading-[14px] tabular-nums text-muted-foreground">{upcoming}</p> : null}
       </div>
-      <span className={cn("shrink-0 text-[13px] tabular-nums", zero ? "font-semibold text-muted-foreground" : "font-extrabold text-foreground")}>
-        {brl(value == null ? null : Number(value))}
-      </span>
+      <div className="flex shrink-0 flex-col items-end gap-1 self-start">
+        <span className={cn("text-[13px] tabular-nums", zero ? "font-semibold text-muted-foreground" : "font-extrabold text-foreground")}>
+          {brl(value == null ? null : Number(value))}
+        </span>
+        {tag ? (
+          <span className="inline-flex h-[18px] items-center rounded-full bg-warning/15 px-2 text-[9.5px] font-bold leading-none text-warning">{tag}</span>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -28,7 +28,22 @@ export type ApiCaller = {
   propertyIds: string[] | null;
   /** Pessoa da equipe que criou a chave; ausente = chave do titular. */
   memberUserId?: string;
+  /**
+   * Escopos que a chave de um membro tem SÓ para o que é da própria pessoa (hoje: as Contas Bancárias PF dela),
+   * quando o teto da equipe tirou o escopo da conta. Nunca abre dado da empresa: não entra em `scopes`.
+   */
+  personalScopes?: ApiScope[];
 };
+
+/** Escopos com uma parte individual (da pessoa, não da empresa). Ver `personalScopes`. */
+export const PERSONAL_API_SCOPES: readonly ApiScope[] = ["banks:read", "banks:write"];
+
+/** A pessoa por trás da chave: quem a criou. É dela o que é individual (Contas Bancárias PF). */
+export const apiPersonId = (caller: Pick<ApiCaller, "ownerId" | "memberUserId">): string => caller.memberUserId ?? caller.ownerId;
+
+/** A chave alcança este escopo ao menos para o que é da própria pessoa? */
+export const hasPersonalScope = (caller: Pick<ApiCaller, "scopes" | "personalScopes">, scope: ApiScope): boolean =>
+  caller.scopes.includes(scope) || (caller.personalScopes ?? []).includes(scope);
 
 /** Leitura do teto de um membro (trocável nos testes). */
 export type CeilingLoader = (ownerId: string, memberUserId: string) => Promise<MemberCeiling | null>;
@@ -78,6 +93,8 @@ export async function authenticateApiRequest(
   db: ApiDb,
   nowMs: number = Date.now(),
   loadCeiling: CeilingLoader = defaultCeilingLoader,
+  /** `personal`: rota que também entrega o que é da própria pessoa; aceita o escopo só individual (`personalScopes`). */
+  opts: { personal?: boolean } = {},
 ): Promise<AuthResult> {
   const ip = clientIpFrom(request);
   if (!allowPublicRate(`api-v1:ip:${ip}`, API_RATE_PER_IP, WINDOW_MS)) return { ok: false, response: tooMany() };
@@ -110,6 +127,7 @@ export async function authenticateApiRequest(
   // Fase 53: chave criada com permissão total reconhece sozinha os escopos novos (scopes.ts › effectiveScopes).
   let scopes = effectiveScopes(row.scopes);
   let propertyIds = Array.isArray(row.property_ids) ? row.property_ids.filter((v): v is string => typeof v === "string") : null;
+  let personalScopes: ApiScope[] = [];
   const memberUserId = row.created_by && row.created_by !== row.owner_id ? row.created_by : null;
   if (memberUserId) {
     let ceiling: MemberCeiling | null;
@@ -121,13 +139,16 @@ export async function authenticateApiRequest(
     }
     if (!ceiling) return deny();
     const allowed = new Set(ceiling.scopes);
+    // Individual (29/12/2026): a tela mostra as Contas Bancárias PF a qualquer pessoa que abre Integrações. A chave
+    // dela mantém esse alcance SÓ para as contas pessoais, mesmo sem a permissão de ver os bancos da empresa.
+    if (allowed.has("integrations:read")) personalScopes = scopes.filter((s) => PERSONAL_API_SCOPES.includes(s) && !allowed.has(s));
     scopes = scopes.filter((s) => allowed.has(s));
     propertyIds = propertiesWithinReach(propertyIds, ceiling.propertyIds);
   }
-  const caller: ApiCaller = { keyId: row.id, ownerId: row.owner_id, scopes, propertyIds, ...(memberUserId ? { memberUserId } : {}) };
+  const caller: ApiCaller = { keyId: row.id, ownerId: row.owner_id, scopes, propertyIds, ...(memberUserId ? { memberUserId } : {}), ...(personalScopes.length ? { personalScopes } : {}) };
 
   const path = new URL(request.url).pathname;
-  if (scope && !scopes.includes(scope)) {
+  if (scope && !scopes.includes(scope) && !(opts.personal === true && personalScopes.includes(scope))) {
     await auditApi(caller, isWriteScope(scope) ? "api.write.denied" : "api.read.denied", path, scope);
     return { ok: false, response: forbiddenScope(scope) };
   }

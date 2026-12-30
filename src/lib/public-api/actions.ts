@@ -50,6 +50,11 @@ export type ApiActionDef = {
   ids?: Readonly<Record<string, ProofKind>>;
   propertyScope?: string;
   wide?: true;
+  /**
+   * A ação também vale para o que é da PRÓPRIA pessoa (Contas Bancárias PF): com `scope: "pf"` no pedido ela roda em
+   * nome de quem criou a chave, sem as travas da conta da empresa (imóveis, sócio) e com o escopo só individual.
+   */
+  personal?: true;
   /** Identificadores que não são UUID, provados pelo caminho declarado: anúncio do Airbnb e caminho de arquivo. */
   strings?: Readonly<Record<string, StringProof>>;
   /** Campos que a API fixa, porque a chave age só dentro da própria conta. */
@@ -172,8 +177,8 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
   { name: "listAirbnbAccountListings", module: "airbnb-account", kind: "read", scope: "integrations:read", area: "Integrações", what: "Anúncios de cada conta do Airbnb", ids: acct, wide: true },
   { name: "setAirbnbListingActive", module: "airbnb-account", kind: "write", scope: "integrations:write", area: "Integrações", what: "Liga ou desliga a sincronização do anúncio", ids: { propertyId: "property", ...acct } },
   { name: "refreshListingFromAirbnb", module: "airbnb-account", kind: "write", scope: "integrations:write", area: "Integrações", what: "Busca agora os dados do anúncio no Airbnb", ids: { propertyId: "property", ...acct } },
-  { name: "syncBankConnection", module: "malvo", kind: "write", scope: "banks:write", area: "Bancos", what: "Atualiza agora um banco conectado", ids: { itemId: "routine", ...own }, wide: true },
-  { name: "disconnectBank", module: "malvo", kind: "write", scope: "banks:write", area: "Bancos", what: "Desconecta um banco", ids: { itemId: "routine", ...own }, wide: true },
+  { name: "syncBankConnection", module: "malvo", kind: "write", scope: "banks:write", area: "Bancos", what: "Atualiza agora um banco conectado (scope \"pf\" = conta pessoal de quem criou a chave)", ids: { itemId: "routine", ...own }, wide: true, personal: true },
+  { name: "disconnectBank", module: "malvo", kind: "write", scope: "banks:write", area: "Bancos", what: "Desconecta um banco (scope \"pf\" = conta pessoal de quem criou a chave)", ids: { itemId: "routine", ...own }, wide: true, personal: true },
   { name: "getMyCompany", module: "company-profile", kind: "read", scope: "account:read", area: "Empresa", what: "Dados da empresa da conta", ids: own, wide: true },
   { name: "saveMyCompany", module: "company-profile", kind: "write", scope: "account:write", area: "Empresa", what: "Altera os dados da empresa (CNPJ validado na Receita)", ids: own, wide: true },
   { name: "getAccountBilling", module: "billing/billing", kind: "read", scope: "account:read", area: "Assinatura", what: "Plano, unidades cobradas e situação da assinatura", ids: own, wide: true },
@@ -378,7 +383,7 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
   A("getCleaningPriceInfo", "cleaning-price", "read", "cleanings:read", "Limpezas", "Valor de uma limpeza, com ajuste, motivo e quem ajustou", { also: ["finance:read"], ids: stay }),
   A("getCleaningProviderBoard", "cleaning-assign", "read", "cleanings:read", "Limpezas", "Prestadores, prestador padrão de cada imóvel e limpezas direcionadas", { ids: { ...own, propertyIds: "property" }, propertyScope: "propertyIds" }),
   A("listProvidersForProperty", "stakeholders", "read", "stakeholders:read", "Cadastros", "Prestadores da conta e quais estão vinculados a um imóvel", { ids: { propertyId: "property" } }),
-  A("listBankConnections", "malvo", "read", "banks:read", "Bancos", "Bancos conectados como a tela mostra: contas, saldos e lançamentos recentes", { ids: own, wide: true }),
+  A("listBankConnections", "malvo", "read", "banks:read", "Bancos", "Bancos conectados como a tela mostra: contas, saldos e lançamentos recentes (scope \"pf\" = contas pessoais de quem criou a chave)", { ids: own, wide: true, personal: true }),
   A("listManualBlocks", "manual-blocks", "read", "calendar:read", "Calendário", "Bloqueios manuais e janelas de edição de cada imóvel", { ids: own, wide: true }),
   A("listMyClicksignDocuments", "clicksign", "read", "contracts:read", "Contratos", "Contratos do ClickSign como a tela mostra, com links", { ids: own, wide: true }),
   A("getClicksignDocumentUrl", "clicksign", "read", "contracts:read", "Contratos", "Link do PDF de um contrato", { ids: { id: "routine" }, wide: true }),
@@ -436,16 +441,20 @@ export const API_ACTIONS: readonly ApiActionDef[] = [
 export const actionByName = (name: string): ApiActionDef | undefined => API_ACTIONS.find((a) => a.name === name);
 
 /** O que uma chave com estas permissões pode acionar. */
-export function actionsFor(scopes: readonly string[]) {
+export function actionsFor(scopes: readonly string[], personalScopes: readonly string[] = []) {
   return API_ACTIONS.map((a) => {
     const needed = [a.scope, ...(a.also ?? [])];
+    const account = needed.every((s) => scopes.includes(s));
+    // Ação que também vale para o que é da própria pessoa: liberada só com `scope: "pf"` quando falta o escopo da conta.
+    const own = a.personal === true && !account && needed.every((s) => scopes.includes(s) || personalScopes.includes(s));
     return {
       action: a.name,
       area: a.area,
       summary: a.what,
       type: a.kind,
       permissions: needed,
-      allowed: needed.every((s) => scopes.includes(s)),
+      allowed: account || own,
+      ...(own ? { personal_only: true } : {}),
       account_wide: a.wide === true,
     };
   });

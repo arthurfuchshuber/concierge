@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-29T12:12:35.646Z";
+export const GENERATED_AT = "2026-12-30T19:04:37.011Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -62,11 +62,11 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
     "doc_key": "route:/admin/dashboard/bancos",
     "kind": "route",
-    "title": "Contas Bancárias | ConciergeIA — tela /admin/dashboard/bancos",
+    "title": "Contas Bancárias PJ | ConciergeIA — tela /admin/dashboard/bancos",
     "content": "Caminho no sistema: /admin/dashboard/bancos\n\nContas bancárias da empresa conectadas via Open Finance.",
     "source_path": "src/routes/_authenticated/admin.dashboard.bancos.tsx",
     "audience": [],
-    "content_hash": "0180b3c5009aebdf2cc3ee4097f8363f"
+    "content_hash": "3e1b03098dd20e58921d1c6680898328"
   },
   {
     "doc_key": "route:/admin/dashboard/financeiro",
@@ -195,6 +195,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b78f16241f4c5c37c9a3ead90fc80bad"
   },
   {
+    "doc_key": "route:/banco/retorno",
+    "kind": "route",
+    "title": "Voltando ao ConciergeIA | Contas Bancárias — tela /banco/retorno",
+    "content": "Caminho no sistema: /banco/retorno\n\nFinalizando a conexão da sua conta bancária com o ConciergeIA.",
+    "source_path": "src/routes/banco.retorno.tsx",
+    "audience": [],
+    "content_hash": "1fa909d836f6de3bd61b3ef60242d30d"
+  },
+  {
     "doc_key": "route:/checklist",
     "kind": "route",
     "title": "CheckList de Imóvel — Anfitrião Sigma — tela /checklist",
@@ -276,6 +285,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "01d444953dcf5e7fce254d2e3265a71b"
   },
   {
+    "doc_key": "rule:acceptsConnector",
+    "kind": "rule",
+    "title": "Regra — acceptsConnector",
+    "content": "A instituição conectada é do alcance pedido? PF só aceita pessoa física. PJ só aceita empresa (sem tipo informado\nvale como empresa, como as conexões antigas). Investimentos não entram em nenhuma das duas.",
+    "source_path": "src/lib/bank-scope.ts",
+    "audience": [],
+    "content_hash": "39814a6ed3872933056339caed96dd1b"
+  },
+  {
     "doc_key": "rule:ACCESS_EXISTENCE_COLUMNS",
     "kind": "rule",
     "title": "Regra — ACCESS_EXISTENCE_COLUMNS",
@@ -339,6 +357,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f1d783c90813ee4f5d5d36b73c8e26f6"
   },
   {
+    "doc_key": "rule:accountBillDisplay",
+    "kind": "rule",
+    "title": "Regra — accountBillDisplay",
+    "content": "O que o cartão mostra. Fatura publicada a vencer: o valor oficial, sem etiqueta. Sem ela: a soma do que o banco\njá lançou no ciclo aberto, com a etiqueta \"Estimativa Parcial\" (é um piso: o banco conta compras que ainda não\ndetalhou); sem lançamento nenhum, traço. Saldo contábil e fatura passada nunca ocupam o destaque.",
+    "source_path": "src/lib/bank-account-label.ts",
+    "audience": [],
+    "content_hash": "cb86450b545e303edd4f9d20d56835d6"
+  },
+  {
     "doc_key": "rule:AccountIntegrationsStatus",
     "kind": "rule",
     "title": "Regra — AccountIntegrationsStatus",
@@ -346,6 +373,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/integrations-status.functions.ts",
     "audience": [],
     "content_hash": "d511c64dabfbb62682ed5186c0a7aa89"
+  },
+  {
+    "doc_key": "rule:accountLimit",
+    "kind": "rule",
+    "title": "Regra — accountLimit",
+    "content": "Segunda linha do cartão: \"Limite disponível R$ 12.561,90 · em uso R$ 4.085,97\"; nulo em conta ou quando o banco\nnão informa o disponível. O limite em uso é o número que o banco atualiza na hora da compra; não é a fatura\n(inclui as parcelas dos meses seguintes).",
+    "source_path": "src/lib/bank-account-label.ts",
+    "audience": [],
+    "content_hash": "b87cc45ad0eba2cc046dc7c9ed03a121"
   },
   {
     "doc_key": "rule:accusedClauses",
@@ -834,6 +870,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "f5a072be47e2e09fbb90667c37bb02ca"
   },
   {
+    "doc_key": "rule:arquivoJaGuardado",
+    "kind": "rule",
+    "title": "Regra — arquivoJaGuardado",
+    "content": "\"O ARQUIVO JÁ ESTÁ LÁ\" (30/12/2026, caso Esther / Studio n° 104).\n\nO servidor de arquivos NÃO responde com o código HTTP 409 quando o caminho\njá existe: responde HTTP 400 e põe o 409 dentro do corpo\n(`{\"statusCode\":\"409\",\"error\":\"Duplicate\",\"message\":\"The resource already\nexists\"}`). Olhar só o código HTTP fazia a foto que JÁ tinha chegado ser\ntratada como \"o servidor recusou o arquivo\", e a fila do aparelho parava\npara sempre. O caminho tem identificador único por arquivo, então \"já\nexiste\" só acontece quando a tentativa anterior gravou e a resposta se\nperdeu: é sucesso.",
+    "source_path": "src/lib/media-upload.ts",
+    "audience": [],
+    "content_hash": "06b40c760f48d40b6a6ea6dea4f71e04"
+  },
+  {
     "doc_key": "rule:ArrivalInstructionsRead",
     "kind": "rule",
     "title": "Regra — ArrivalInstructionsRead",
@@ -945,10 +990,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:assertOwnItem",
     "kind": "rule",
     "title": "Regra — assertOwnItem",
-    "content": "`ownerId` já foi autorizado por resolveManagedAccountOwnerId; a RLS esconde as linhas do titular de um membro, então a conferência usa o cliente administrativo.",
+    "content": "A conexão é deste dono E deste alcance (uma conta pessoal nunca é aberta pela janela da empresa, nem o contrário). A conferência usa o cliente administrativo: a RLS esconde as linhas do titular de um sócio.",
     "source_path": "src/lib/malvo.functions.ts",
     "audience": [],
-    "content_hash": "a6d17449acc0eea6482ee0a8e6f1dbee"
+    "content_hash": "bc911efbf7849a476d39183397a1e4c2"
   },
   {
     "doc_key": "rule:assertPixKeyOfParty",
@@ -1215,10 +1260,19 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:BancosPanel",
     "kind": "rule",
     "title": "Regra — BancosPanel",
-    "content": "`ownerId`: conta em tela (membro de equipe/admin). O servidor valida o acesso e conecta sempre sob o titular. `readOnly` só esconde as ações.",
+    "content": "Janelas \"Contas Bancárias PJ\" e \"Contas Bancárias PF\" (29/12/2026): conectar, atualizar e desconectar as\ninstituições do Open Finance. `scope` decide o alcance: PJ = contas da empresa (a janela do Malvo só lista bancos\nde empresa); PF = contas pessoais de quem está logado (só bancos de pessoa física).\n`ownerId`: conta em tela (só PJ). O servidor valida o acesso e conecta sempre sob o titular. `readOnly` só esconde as ações.\n`returned`: a pessoa voltou do banco por ESTA aba (a página de retorno não pôde se fechar): a janela conclui a\nconexão e mostra o resultado, uma vez só.",
     "source_path": "src/components/admin-pages/BancosPanel.tsx",
     "audience": [],
-    "content_hash": "4a0f7cca7712ccc8417e2b18b2011711"
+    "content_hash": "614ac51a4a40942f98b46aa73b1775ac"
+  },
+  {
+    "doc_key": "rule:bankReturnOrigin",
+    "kind": "rule",
+    "title": "Regra — bankReturnOrigin",
+    "content": "Endereço do próprio app para onde o banco devolve a pessoa: o primeiro candidato (origem do pedido, página de\nonde ele veio, endereço do pedido) que seja HTTPS e um endereço NOSSO. O Malvo recusa `http` e `localhost`, e um\nendereço de fora nunca é registrado; sem candidato válido não se registra retorno (vale a página do Malvo).",
+    "source_path": "src/lib/bank-return.ts",
+    "audience": [],
+    "content_hash": "6509d9707c52cd2005026ac5005ac50f"
   },
   {
     "doc_key": "rule:BarEdge",
@@ -1752,6 +1806,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4c196526bd47a11b81a5a5ce93afbb90"
   },
   {
+    "doc_key": "rule:cardForecast",
+    "kind": "rule",
+    "title": "Regra — cardForecast",
+    "content": "O que já foi lançado e ainda não faturado, por período: o ciclo aberto e os três seguintes (parcelas já\ncontratadas). Pagamentos de fatura ficam fora; estornos entram como crédito. Devolve nulo quando não há nenhum\nlançamento sem fatura a partir do ciclo aberto.",
+    "source_path": "src/lib/bank-card-forecast.ts",
+    "audience": [],
+    "content_hash": "36a67e74d065e73bbdf1d7a5384c55d8"
+  },
+  {
     "doc_key": "rule:CardStage",
     "kind": "rule",
     "title": "Regra — CardStage",
@@ -2283,6 +2346,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "6d480b5b9cb3186ab16e91deaded4c0d"
   },
   {
+    "doc_key": "rule:closingOf",
+    "kind": "rule",
+    "title": "Regra — closingOf",
+    "content": "Corte (fechamento) da última fatura publicada, lido dos lançamentos ligados a ela. Quando todos trazem a mesma\ndata de lançamento na fatura, ela é o fechamento; senão vale a data do lançamento mais novo. Ligações atrasadas\nem um ciclo (corte a mais de um mês do vencimento) são trazidas para o ciclo da própria fatura.",
+    "source_path": "src/lib/bank-card-forecast.ts",
+    "audience": [],
+    "content_hash": "a593ac1a4a4c4fdfa4be15bf2408d49c"
+  },
+  {
     "doc_key": "rule:CLOSURE_PROPOSALS_ON",
     "kind": "rule",
     "title": "Regra — CLOSURE_PROPOSALS_ON",
@@ -2641,6 +2713,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/billing/billing.functions.ts",
     "audience": [],
     "content_hash": "ac4bf71e9b3350d76328bf7e35be5804"
+  },
+  {
+    "doc_key": "rule:createConnectToken",
+    "kind": "rule",
+    "title": "Regra — createConnectToken",
+    "content": "Token da janela do Malvo. O alcance (PJ da empresa × PF da pessoa, `bank-scope.ts`) vai no filtro de instituições\ne no pedido de conexão guardado AQUI (`recordConnectIntent`): o Malvo não devolve `clientUserId` na conexão nem\nnos avisos (conferido em 29/12/2026), então quem diz de quem é a conexão nova é o nosso próprio registro.\n`returnOrigin` (endereço do próprio app, já validado por `bankReturnOrigin`): registra em `oauthRedirectUri` para\nonde o banco devolve a pessoa ao fim da autorização; sem ele o Malvo para na página dele (\"pode fechar esta janela\").",
+    "source_path": "src/lib/malvo.server.ts",
+    "audience": [],
+    "content_hash": "9c6a1785cd1799ccfebeb9d410cd758c"
   },
   {
     "doc_key": "rule:createGuidePreviewToken",
@@ -3984,6 +4065,24 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "1b5b48ab59a0226be0a19ef7e2532e74"
   },
   {
+    "doc_key": "rule:finishBankConnection",
+    "kind": "rule",
+    "title": "Regra — finishBankConnection",
+    "content": "A tela que espera a conexão chama isto de tempos em tempos: a conexão termina no servidor (aviso do Malvo), sem\ndepender do retorno da janela, que se perde quando o banco devolve a pessoa por outra página.",
+    "source_path": "src/lib/malvo.functions.ts",
+    "audience": [],
+    "content_hash": "ad66e556132913d457332d098c07c6a9"
+  },
+  {
+    "doc_key": "rule:finishPendingConnections",
+    "kind": "rule",
+    "title": "Regra — finishPendingConnections",
+    "content": "Reserva da tela que espera a conexão: se o aviso do Malvo chegou e a conexão ainda não foi guardada (fila em nova\ntentativa), conclui agora as conexões novas DESTA pessoa e deste alcance. Diz também se houve recusa por tipo.",
+    "source_path": "src/lib/malvo.server.ts",
+    "audience": [],
+    "content_hash": "0efad95653bb1051a4bc77300247eeee"
+  },
+  {
     "doc_key": "rule:FIRST_PAGE_ORDER",
     "kind": "rule",
     "title": "Regra — FIRST_PAGE_ORDER",
@@ -4990,6 +5089,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/service-situations.ts",
     "audience": [],
     "content_hash": "5c12b1ecc8d9d117042501bffab7edd3"
+  },
+  {
+    "doc_key": "rule:isCompanyBank",
+    "kind": "rule",
+    "title": "Regra — isCompanyBank",
+    "content": "CONTAS BANCÁRIAS PJ × PF NA API (29/12/2026, regra do titular: \"a API precisa liberar todo e qualquer dado que\nAQUELE USUÁRIO possa ter acesso\"). A chave vale pela pessoa que a criou (`apiPersonId`):\n - PJ (da empresa): linhas do titular que NÃO são de instituição de pessoa física; só com `banks:read` na conta.\n - PF (individual): linhas de instituição de pessoa física gravadas sob a PRÓPRIA pessoa. A conta pessoal do\n titular nunca sai pela chave de um membro, nem a de um colega: o filtro é o dono da linha, em código.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "ae4f1c73438db9f1df7c859ba4ab9812"
   },
   {
     "doc_key": "rule:isDeadReservationStatus",
@@ -6504,6 +6612,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "4d19f38c974bfc49a8cba94305612c3b"
   },
   {
+    "doc_key": "rule:openCardBill",
+    "kind": "rule",
+    "title": "Regra — openCardBill",
+    "content": "A fatura do cartão: a de vencimento mais próximo entre as que vencem hoje ou depois; quando o banco não publica\nnenhuma a vencer, a mais recente das já vencidas. Fatura sem data ou sem valor é ignorada; a ordem em que o\nbanco entrega a lista não importa.",
+    "source_path": "src/lib/bank-card-bill.ts",
+    "audience": [],
+    "content_hash": "5863d756d61ead27d439027263ed234e"
+  },
+  {
     "doc_key": "rule:openedMeanwhile",
     "kind": "rule",
     "title": "Regra — openedMeanwhile",
@@ -7263,10 +7380,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:PERSONAL",
     "kind": "rule",
     "title": "Regra — PERSONAL",
-    "content": "INDIVIDUAL × EMPRESA (28/12/2026, regra do titular): o que é de cada pessoa, ela mesma conecta e cuida; o que é\nda empresa, só titular, sócio ou administrador alteram, e o resto da equipe vê a situação.\nDe cada pessoa: as chaves da API do ConciergeIA (o painel aplica o teto dela) e a Google Agenda (conta Google própria).",
+    "content": "INDIVIDUAL × EMPRESA (28/12/2026, regra do titular): o que é de cada pessoa, ela mesma conecta e cuida; o que é\nda empresa, só titular, sócio ou administrador alteram, e o resto da equipe vê a situação.\nDe cada pessoa: as chaves da API do ConciergeIA (o painel aplica o teto dela), a Google Agenda (conta Google própria)\ne as Contas Bancárias PF (29/12/2026: contas pessoais de quem conecta; ninguém mais as vê).",
     "source_path": "src/components/admin-pages/IntegracoesPage.tsx",
     "audience": [],
-    "content_hash": "17fecc127440c286c55c588d6a64c7c7"
+    "content_hash": "8cc6cf0d5b273b828b22756b95c96837"
   },
   {
     "doc_key": "rule:PERTINHO_MAX_METERS",
@@ -7636,6 +7753,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/service.server.ts",
     "audience": [],
     "content_hash": "d0fde98753e25059bb7f6afccc600b78"
+  },
+  {
+    "doc_key": "rule:projectBankAccount",
+    "kind": "rule",
+    "title": "Regra — projectBankAccount",
+    "content": "Conta ou cartão na API. Em CARTÃO, `balance` só tem valor quando existe fatura publicada a vencer (é ela); sem\nisso é `null`. Em 29/12/2026 ele trazia a última fatura (BTG: R$ 6.360,58, vencida em 15/12 e paga) e um robô\nrespondeu que aquele era o \"débito atual\". Cada número do cartão sai no seu campo, com nome próprio:\n`current_bill` (oficial, a vencer), `last_closed_bill` (histórico), `open_cycle` (parcial) e `used_credit_limit`\n(limite em uso, atualizado pelo banco na hora da compra; não é a fatura).",
+    "source_path": "src/lib/public-api/projections.ts",
+    "audience": [],
+    "content_hash": "455e31edf48b684b458067b3c42855cf"
   },
   {
     "doc_key": "rule:projectPayout",
@@ -8050,6 +8176,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-api/read.server.ts",
     "audience": [],
     "content_hash": "32a8474c7356d02956353adf8c1de789"
+  },
+  {
+    "doc_key": "rule:readBanks",
+    "kind": "rule",
+    "title": "Regra — readBanks",
+    "content": "Bancos conectados (Open Finance, Asaas e BTG), com as contas e os saldos: os da empresa e os pessoais de quem criou\na chave, cada um com `scope`. São da conta ou da pessoa, não de um imóvel.",
+    "source_path": "src/lib/public-api/read.server.ts",
+    "audience": [],
+    "content_hash": "e2348db67518b163da8ed5697fae135d"
   },
   {
     "doc_key": "rule:readBurst",
@@ -8869,6 +9004,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/fiscal/service.server.ts",
     "audience": [],
     "content_hash": "f981f43485b95c8d30506b23e052add1"
+  },
+  {
+    "doc_key": "rule:resolveNewItemOwner",
+    "kind": "rule",
+    "title": "Regra — resolveNewItemOwner",
+    "content": "Dono de uma conexão NOVA, decidido só no servidor. Ordem: o que o Malvo ou o aviso assinado disserem; senão o\npedido de conexão vivo. Um pedido só = é dele (mesmo de outro tipo: aí a conexão é recusada). Vários = o único do\ntipo da instituição; em conta pessoal ainda empatada, o CPF do titular da conta decide. Sem certeza = sem dono.",
+    "source_path": "src/lib/malvo.server.ts",
+    "audience": [],
+    "content_hash": "446f32676589220d24affda47b69d375"
   },
   {
     "doc_key": "rule:resolveParty",
@@ -15810,6 +15954,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "d290029a4b8a67d8c1408029a49734e8"
   },
   {
+    "doc_key": "rule:src/lib/public-api/actions.ts:2712",
+    "kind": "rule",
+    "title": "Regra em actions.ts",
+    "content": "A ação também vale para o que é da PRÓPRIA pessoa (Contas Bancárias PF): com `scope: \"pf\"` no pedido ela roda em\nnome de quem criou a chave, sem as travas da conta da empresa (imóveis, sócio) e com o escopo só individual.",
+    "source_path": "src/lib/public-api/actions.ts",
+    "audience": [],
+    "content_hash": "bb2dbe5debda003878417eb9e1c64ed1"
+  },
+  {
     "doc_key": "rule:src/lib/public-api/auth.server.ts:0",
     "kind": "rule",
     "title": "Regra em auth.server.ts",
@@ -15817,6 +15970,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/public-api/auth.server.ts",
     "audience": [],
     "content_hash": "84991df0ad984a8167c2e3baa7e61329"
+  },
+  {
+    "doc_key": "rule:src/lib/public-api/auth.server.ts:1690",
+    "kind": "rule",
+    "title": "Regra em auth.server.ts",
+    "content": "Escopos que a chave de um membro tem SÓ para o que é da própria pessoa (hoje: as Contas Bancárias PF dela),\nquando o teto da equipe tirou o escopo da conta. Nunca abre dado da empresa: não entra em `scopes`.",
+    "source_path": "src/lib/public-api/auth.server.ts",
+    "audience": [],
+    "content_hash": "f38668f92ecaaf135fc783b1d517baa1"
   },
   {
     "doc_key": "rule:src/lib/public-api/listing-fields.ts:0",
@@ -16393,6 +16555,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/components/dashboard/PropertyAccessButton.tsx",
     "audience": [],
     "content_hash": "62c0abe03a1ff3c254ddea1cf576f71c"
+  },
+  {
+    "doc_key": "rule:storeCardForecast",
+    "kind": "rule",
+    "title": "Regra — storeCardForecast",
+    "content": "Ciclo aberto do cartão (`bank-card-forecast.ts`): soma do que o banco já lançou e ainda não faturou, guardada em\n`balance_payload.forecast`. Lê os lançamentos já gravados; nunca altera valor nem fatura. Falha = nada muda.",
+    "source_path": "src/lib/malvo.server.ts",
+    "audience": [],
+    "content_hash": "cc97a7bb97db776d79f1f14912c0467d"
   },
   {
     "doc_key": "rule:StoredTextGuard",
@@ -17223,6 +17394,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "fc4eec6c095f83a20daffa5e7a5cf0ba"
   },
   {
+    "doc_key": "rule:usedLimitOf",
+    "kind": "rule",
+    "title": "Regra — usedLimitOf",
+    "content": "Limite em uso do cartão: limite total menos o disponível, os dois informados pelo banco. É o único número do\ncartão que o banco atualiza na hora da compra (antes de detalhar o lançamento), mas NÃO é a fatura: soma a fatura\naberta, as parcelas dos meses seguintes e o que ainda não foi pago. Nulo quando falta um dos dois ou a conta\ndaria negativo.",
+    "source_path": "src/lib/bank-card-bill.ts",
+    "audience": [],
+    "content_hash": "759f3100b5c7dbe2f136d3659d677994"
+  },
+  {
     "doc_key": "rule:useIntegrationStatusQueries",
     "kind": "rule",
     "title": "Regra — useIntegrationStatusQueries",
@@ -17410,6 +17590,15 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "source_path": "src/lib/stable-media-url.ts",
     "audience": [],
     "content_hash": "85629ce720378d6b45bdff223a0c9a5a"
+  },
+  {
+    "doc_key": "rule:WATCH_EVERY_MS",
+    "kind": "rule",
+    "title": "Regra — WATCH_EVERY_MS",
+    "content": "Espera da conexão (29/12/2026): quando o banco devolve a pessoa por outra página, a janela do Malvo perde o canal\ncom esta tela e nunca avisa que terminou. Por isso a tela não depende dela: a conexão termina no servidor (aviso\ndo Malvo) e aqui só se olha a lista até a conta nova aparecer, fechando a janela sozinha.",
+    "source_path": "src/components/admin-pages/BancosPanel.tsx",
+    "audience": [],
+    "content_hash": "073499db779ff45d63bd78d6fe1a42e5"
   },
   {
     "doc_key": "rule:WatchdogRow",

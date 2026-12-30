@@ -28,6 +28,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as ApiAssistantStreamRouteImport } from './routes/api/assistant-stream'
 import { Route as ApiCompletePasswordChangeRouteImport } from './routes/api/complete-password-change'
 import { Route as ApiFiscalConnectionRouteImport } from './routes/api/fiscal-connection'
+import { Route as BancoRetornoRouteImport } from './routes/banco.retorno'
 import { Route as GSlugRouteImport } from './routes/g.$slug'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
@@ -244,6 +245,11 @@ const ApiCompletePasswordChangeRoute =
 const ApiFiscalConnectionRoute = ApiFiscalConnectionRouteImport.update({
   id: '/api/fiscal-connection',
   path: '/api/fiscal-connection',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BancoRetornoRoute = BancoRetornoRouteImport.update({
+  id: '/banco/retorno',
+  path: '/banco/retorno',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GSlugRoute = GSlugRouteImport.update({
@@ -943,6 +949,7 @@ export interface FileRoutesByFullPath {
   '/api/assistant-stream': typeof ApiAssistantStreamRoute
   '/api/complete-password-change': typeof ApiCompletePasswordChangeRoute
   '/api/fiscal-connection': typeof ApiFiscalConnectionRoute
+  '/banco/retorno': typeof BancoRetornoRoute
   '/g/$slug': typeof GSlugRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/admin/acomodacoes': typeof AuthenticatedAdminAcomodacoesRoute
@@ -1083,6 +1090,7 @@ export interface FileRoutesByTo {
   '/api/assistant-stream': typeof ApiAssistantStreamRoute
   '/api/complete-password-change': typeof ApiCompletePasswordChangeRoute
   '/api/fiscal-connection': typeof ApiFiscalConnectionRoute
+  '/banco/retorno': typeof BancoRetornoRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/admin/acomodacoes': typeof AuthenticatedAdminAcomodacoesRoute
   '/admin/administrativo': typeof AuthenticatedAdminAdministrativoRoute
@@ -1224,6 +1232,7 @@ export interface FileRoutesById {
   '/api/assistant-stream': typeof ApiAssistantStreamRoute
   '/api/complete-password-change': typeof ApiCompletePasswordChangeRoute
   '/api/fiscal-connection': typeof ApiFiscalConnectionRoute
+  '/banco/retorno': typeof BancoRetornoRoute
   '/g/$slug': typeof GSlugRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/admin/acomodacoes': typeof AuthenticatedAdminAcomodacoesRoute
@@ -1367,6 +1376,7 @@ export interface FileRouteTypes {
     | '/api/assistant-stream'
     | '/api/complete-password-change'
     | '/api/fiscal-connection'
+    | '/banco/retorno'
     | '/g/$slug'
     | '/.lovable/oauth/consent'
     | '/admin/acomodacoes'
@@ -1507,6 +1517,7 @@ export interface FileRouteTypes {
     | '/api/assistant-stream'
     | '/api/complete-password-change'
     | '/api/fiscal-connection'
+    | '/banco/retorno'
     | '/.lovable/oauth/consent'
     | '/admin/acomodacoes'
     | '/admin/administrativo'
@@ -1647,6 +1658,7 @@ export interface FileRouteTypes {
     | '/api/assistant-stream'
     | '/api/complete-password-change'
     | '/api/fiscal-connection'
+    | '/banco/retorno'
     | '/g/$slug'
     | '/.lovable/oauth/consent'
     | '/_authenticated/admin/acomodacoes'
@@ -1789,6 +1801,7 @@ export interface RootRouteChildren {
   ApiAssistantStreamRoute: typeof ApiAssistantStreamRoute
   ApiCompletePasswordChangeRoute: typeof ApiCompletePasswordChangeRoute
   ApiFiscalConnectionRoute: typeof ApiFiscalConnectionRoute
+  BancoRetornoRoute: typeof BancoRetornoRoute
   GSlugRoute: typeof GSlugRouteWithChildren
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicAsaasWebhookRoute: typeof ApiPublicAsaasWebhookRoute
@@ -1992,6 +2005,13 @@ declare module '@tanstack/react-router' {
       path: '/api/fiscal-connection'
       fullPath: '/api/fiscal-connection'
       preLoaderRoute: typeof ApiFiscalConnectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/banco/retorno': {
+      id: '/banco/retorno'
+      path: '/banco/retorno'
+      fullPath: '/banco/retorno'
+      preLoaderRoute: typeof BancoRetornoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/g/$slug': {
@@ -3188,6 +3208,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAssistantStreamRoute: ApiAssistantStreamRoute,
   ApiCompletePasswordChangeRoute: ApiCompletePasswordChangeRoute,
   ApiFiscalConnectionRoute: ApiFiscalConnectionRoute,
+  BancoRetornoRoute: BancoRetornoRoute,
   GSlugRoute: GSlugRouteWithChildren,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicAsaasWebhookRoute: ApiPublicAsaasWebhookRoute,

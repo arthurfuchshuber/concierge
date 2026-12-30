@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Mercado Pago (29/12): fatura histórica separada da atual na tela e na API, valores oficiais preservados; 132 testes passaram, compilação OK e janela real conferida como o titular em 390px. O print informa R$ 878,51 e fechamento em 11/jan; a Malvo consultada não publicou esses dados (pendência externa, não corrigível por valor manual), somente a última fatura de -R$ 328,68 e limite disponível de R$ 4.314,03.
 - [x] Build repair 25/12: restored server-only audit boundaries in commit 2ccd9fdfe; 58 audit regressions passed and the complete development build exited 0. Non-blocking prerender warnings remain. No data, AI decisions or publication changes.
 - [x] Fase 49 (17/12, decisão do titular): o guia não envia mais datas de reservas antes do código; só informa se o imóvel tem reservas ligadas. Os 8 guias publicados já entram só com o código. Detalhes em docs/roadmap/ROADMAP-MESTRE.md (M4.F49c).
 - [x] Fase 49 completa (17/12): tipagens de repasse/coanfitrião restauradas; calendário do guia 15/min, eventos do guia 30/min com validação, dica diária 10/min, tradução do hóspede até 15/hora por sessão (sem login), convites no máximo 10/hora por titular, push da equipe com texto do hóspede limpo. Gatilho de plano em membros/convites entregue como migration para o titular aplicar (não aplicada); ativação de imóvel já protegida em produção. Detalhes em docs/roadmap/ROADMAP-MESTRE.md (M4.F49b).
@@ -185,3 +186,9 @@
 - [x] Menções ajustadas: `.prettierignore` e o comentário de `.github/workflows/testes.yml`.
 - [x] Mantidos de propósito: `drizzle.config.ts`, `drizzle/schema.ts`, `drizzle-kit`, `drizzle-orm` e `postgres` (a GOV-2, item 3, manda manter `drizzle/`, usado pelo Lovable).
 - [x] Regra antiga de tom na pré-reserva (só existia em `mem/`): descartada por decisão do titular (28/12).
+
+## Ciclo aberto dos cartões (29/12/2026)
+- [x] Cálculo único para todo banco do que já foi lançado e ainda não faturado, mais as parcelas dos três períodos seguintes.
+- [x] Destaque do cartão com a etiqueta "Estimativa Parcial" (resposta do titular); a fatura oficial assume sozinha quando o banco publica.
+- [x] Leitura de faturas que falha mantém a fatura guardada (o BTG tinha voltado a R$ 4.147,69).
+- [ ] Limite conhecido: a soma fica abaixo do aplicativo do banco (BTG R$ 4.341,86 × R$ 6.293,24; Mercado Pago R$ 410,51 × R$ 878,51) porque parte das compras ainda não chega pelo Open Finance.

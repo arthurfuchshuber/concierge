@@ -23,6 +23,8 @@ export type ApiResource = {
   needs?: ApiScope;
   what: string;
   params: string;
+  /** A rota também entrega o que é da própria pessoa (Contas Bancárias PF) e abre com o escopo só individual. */
+  personal?: true;
 };
 
 export const API_RESOURCES: readonly ApiResource[] = [
@@ -50,8 +52,8 @@ export const API_RESOURCES: readonly ApiResource[] = [
   { method: "GET", path: "/tasks", scope: "tasks:read", what: "Pendências", params: "status, limit, offset, property_id" },
   { method: "POST", path: "/tasks", scope: "tasks:write", what: "Cria uma pendência", params: "property_id, title, description, category, priority, due_date" },
   { method: "PATCH", path: "/tasks/{id}", scope: "tasks:write", needs: "finance:write", what: "Conclui, reabre ou cancela a pendência", params: "status, resolution_note, amount_spent" },
-  { method: "GET", path: "/banks", scope: "banks:read", what: "Bancos conectados, contas e saldos", params: "nenhum" },
-  { method: "GET", path: "/banks/transactions", scope: "banks:read", what: "Extrato das contas conectadas", params: "from, to, account_id, limit, offset" },
+  { method: "GET", path: "/banks", scope: "banks:read", what: "Bancos conectados, contas e saldos: os da empresa (scope pj) e os pessoais de quem criou a chave (scope pf)", params: "nenhum", personal: true },
+  { method: "GET", path: "/banks/transactions", scope: "banks:read", what: "Extrato das contas conectadas (empresa e pessoais de quem criou a chave)", params: "from, to, account_id, limit, offset", personal: true },
   { method: "GET", path: "/payouts/summary", scope: "finance:read", what: "O que o canal pagou no período, por anfitrião/coanfitrião e por anúncio isolado, com o que ainda não foi pago à parte; mesma fonte de /statement/summary", params: "from, to, listing_id, property_id" },
   { method: "GET", path: "/statement", scope: "finance:read", what: "Extrato dos canais: cada pagamento, cota, dano, devolução, taxa e transferência, pelo dia do pagamento", params: "from, to, channel, type, listing_id, property_id, limit, offset" },
   { method: "GET", path: "/statement/summary", scope: "finance:read", what: "FONTE DO FATURAMENTO: o que o canal pagou, por mês e perfil (igual ao dos Ganhos do canal), por anúncio isolado e por proprietário mês a mês, com a parte de cada um, o que falta confirmar e o que ainda não foi pago", params: "from, to, channel, listing_id, property_id" },
@@ -97,12 +99,14 @@ export function routeFileOf(path: string): string {
 }
 
 /** O que uma chave com estas permissões pode chamar. Valores a mais (`needs`) aparecem como aviso, não como bloqueio. */
-export function resourcesFor(scopes: readonly string[]) {
+export function resourcesFor(scopes: readonly string[], personalScopes: readonly string[] = []) {
   return API_RESOURCES.map((r) => ({
     method: r.method,
     path: r.path,
     permission: r.scope,
-    allowed: r.scope === null || scopes.includes(r.scope),
+    // `personal`: a rota também entrega o que é da própria pessoa, e abre com o escopo só individual.
+    allowed: r.scope === null || scopes.includes(r.scope) || (r.personal === true && personalScopes.includes(r.scope)),
+    ...(r.personal === true && !scopes.includes(r.scope as string) && personalScopes.includes(r.scope as string) ? { personal_only: true } : {}),
     ...(r.needs ? { values_permission: r.needs, values_allowed: scopes.includes(r.needs) } : {}),
     summary: r.what,
     fields: r.params,
