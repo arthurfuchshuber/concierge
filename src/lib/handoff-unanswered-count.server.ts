@@ -1,9 +1,11 @@
 /**
- * PEDIDO À EQUIPE SEM RETORNO (M7.5.27, etapa 2, 26/12/2026): só CONTA, não avisa ninguém.
+ * PEDIDO À EQUIPE SEM RETORNO (M7.5.27, etapas 2 e 3): conta e avisa a equipe.
  *
  * O vigia considera respondida a conversa cuja última fala é da IA, mesmo quando ela só disse que a equipe retornaria.
- * Aqui, com os mesmos prazos do vigia (`planWatchdog`), fica um evento por encaminhamento e por prazo vencido, para o
- * titular saber quantos avisos a etapa 3 criaria. Sem push, sem mudar a conversa, sem fala ao hóspede.
+ * Aqui, com os mesmos prazos do vigia (`planWatchdog`), fica um evento por encaminhamento e por prazo vencido. Desde a
+ * etapa 3 (decisão do titular, 30/12/2026), quando o pedido está provado (`handoff_requested`) a equipe recebe o aviso,
+ * a qualquer hora. Só quem acabou de gravar o evento avisa; sem prova (`turn_missing`) só conta. Não muda a conversa nem
+ * fala com o hóspede.
  *
  * A prova é o turno da própria última fala: a última mensagem visível é da IA, o turno da mensagem do hóspede que ela
  * respondeu pediu a equipe e nenhuma decisão humana foi tomada depois dele. Isso prova o pedido, não o que a IA prometeu
@@ -11,7 +13,7 @@
  * Leitura com falha não conta: só vai ao log. O evento guarda ids e situações, nunca texto. Nunca lança.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { eventIdOf, recordSystemEvent, type SystemEventInput } from "@/lib/audit/events.server";
+import { eventIdOf, tryClaimSystemEvent, type SystemEventInput } from "@/lib/audit/events.server";
 import type { WatchdogAction, WatchdogRow } from "@/lib/handoff-watchdog.server";
 
 export const HANDOFF_UNANSWERED_EVENT = "guest_ai.handoff_unanswered";
@@ -41,6 +43,14 @@ export const unansweredEventId = (
 ): string =>
   eventIdOf(HANDOFF_UNANSWERED_EVENT, `${row.id}:${Date.parse(String(row.handoff_at))}:${stage}`);
 
+export type UnansweredNotify = (p: {
+  propertyId: string;
+  conversationId: string;
+  guestName: string | null;
+  reason: string;
+  urgency: string;
+}) => Promise<void>;
+
 type Row = Record<string, unknown>;
 
 export async function countUnansweredHandoffs(
@@ -48,10 +58,12 @@ export async function countUnansweredHandoffs(
   db: any,
   due: ReadonlyArray<{ row: WatchdogRow; stage: WatchdogAction["stage"] }>,
   nowMs: number,
-  record: (e: SystemEventInput) => Promise<boolean> = (e) =>
-    recordSystemEvent(db as SupabaseClient, e),
+  notify: UnansweredNotify,
+  record: (e: SystemEventInput & { id: string }) => Promise<"inserted" | "exists" | "failed"> = (e) =>
+    tryClaimSystemEvent(db as SupabaseClient, e),
 ): Promise<void> {
   let failed = 0;
+  let unsent = 0;
   const read = async (q: PromiseLike<{ data: unknown; error?: unknown }>): Promise<Row[]> => {
     const { data, error } = await q;
     if (error || !Array.isArray(data)) throw new Error("read_failed");
@@ -106,6 +118,13 @@ export async function countUnansweredHandoffs(
         : [];
       const outcome = classifyLastReply(turn, decided.length > 0);
       if (!outcome) continue;
+      // equipe já falou depois do pedido: houve retorno, mesmo que a IA tenha falado em seguida
+      if (turn) {
+        const team = await read(
+          messages("id").eq("sender_type", "human").gte("created_at", turn.created_at).limit(1),
+        );
+        if (team.length > 0) continue;
+      }
 
       const [property] = await read(
         db.from("properties").select("owner_id").eq("id", row.property_id).limit(1),
@@ -133,11 +152,25 @@ export async function countUnansweredHandoffs(
           contract_version: 1,
         },
       });
-      if (!saved) failed++;
+      if (saved === "failed") failed++;
+      if (saved !== "inserted" || outcome !== "handoff_requested") continue;
+      const wait = stage === "remind" ? "há mais de 10 min" : "há mais de 30 min (escalonamento)";
+      try {
+        await notify({
+          propertyId: row.property_id,
+          conversationId: row.id,
+          guestName: row.guest_name,
+          reason: `Pedido à equipe sem retorno ${wait}. ${row.handoff_reason ?? ""}`.trim(),
+          urgency: "high",
+        });
+      } catch {
+        unsent++;
+      }
     } catch {
       failed++;
     }
   }
   if (failed > 0)
     console.error("[handoff-watchdog] contagem de pedido à equipe sem retorno incompleta", failed);
+  if (unsent > 0) console.error("[handoff-watchdog] aviso de pedido sem retorno falhou", unsent);
 }
