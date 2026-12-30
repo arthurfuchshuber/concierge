@@ -386,6 +386,7 @@ describe("conciliação financeira: livro-caixa ilegível não some em silêncio
       currency: "BRL",
       codes: ["c1"],
       host_unknown: [],
+      reservation_ids: [],
       net: 500,
       host: 500,
       cohost: 0,

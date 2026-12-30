@@ -22,6 +22,11 @@ export type EarningsRow = {
   codes: string[];
   /** Reservas em que só se conhece a cota do coanfitrião. */
   host_unknown: string[];
+  /**
+   * Ids das reservas da linha (`property_reservations`), para a taxa de gestão sair das MESMAS reservas pagas no período.
+   * Ausente enquanto a migration 20261227200000 não for aplicada.
+   */
+  reservation_ids?: string[];
   net: number;
   host: number;
   cohost: number;
@@ -159,3 +164,13 @@ export const byMonth = (rows: readonly EarningsRow[]) =>
   groupEarnings(rows, (r) => r.month)
     .map((g) => ({ month: g[0]!.month, ...sumEarnings(g) }))
     .sort((a, b) => a.month.localeCompare(b.month));
+
+/**
+ * Reservas pagas (recebido ou avisado) nas linhas, para a taxa de gestão sair das mesmas reservas do faturamento.
+ * `null` = o banco ainda não manda a lista (falta a migration 20261227200000): quem chama não deriva gestão e diz isso.
+ */
+export function paidReservationIds(rows: readonly EarningsRow[]): string[] | null {
+  const paid = rows.filter((r) => r.state === "received" || r.state === "to_confirm");
+  if (paid.some((r) => !Array.isArray(r.reservation_ids))) return null;
+  return [...new Set(paid.flatMap((r) => r.reservation_ids ?? []))];
+}

@@ -4,6 +4,7 @@
 // (Comentários de linha de propósito: bloco longo em `src/lib` entra na base do Assistente do Painel.)
 
 import { sumEarnings, type EarningsRow } from "@/lib/listing-earnings";
+import type { GestaoDerivada } from "./management-fee";
 
 export type ReconcileReservation = {
   id: string;
@@ -107,35 +108,63 @@ export function ledgerTotals(
   return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, round2(v)])) as typeof t;
 }
 
-// Fórmula do repasse líquido ao proprietário. As diárias brutas são o valor ANTES da comissão do canal (líquido + comissão,
-// 27/12/2026: antes entrava o valor já sem comissão e ela saía duas vezes). A taxa de gestão (%) continua sobre o valor pago
-// pelas reservas (bruto menos comissão, sem danos nem ajustes) e vem de quem pergunta: não existe coluna cadastrada para ela. Sem o percentual, o cálculo sai SEM gestão e isso é dito como pendência.
+// Fórmula do repasse líquido ao proprietário (aprovada em 02/12/2026). As diárias brutas são o valor ANTES da comissão do
+// canal (líquido + comissão; 27/12/2026: antes a comissão saía duas vezes). A taxa de gestão vem, desde 19/12/2026, da
+// DIVISÃO REAL do Airbnb em cada reserva PAGA no período (`gestao`, ver management-fee.ts): ninguém digita percentual.
+// Enquanto o lado do gestor não for confirmado, ela sai como estimativa aguardando confirmação. Reserva sem divisão real
+// fica sem gestão (vira pendência); só para ESSAS reservas um % dito na conversa (`taxaGestaoPct`) incide, sobre o valor
+// pago por elas. Sem gestão derivada, o % incide sobre o valor pago pelas reservas (bruto menos comissão, sem danos nem
+// ajustes); sem nenhum dos dois, o cálculo sai SEM gestão e isso é dito como pendência.
 export function repasseLiquido(
   totais: { faturamentoBruto: number; comissaoCanal: number; taxaLimpeza: number; extras?: number },
   ledger: { aPagarAberto: number; aPagarQuitado: number; aReceberAberto: number; aReceberQuitado: number },
   taxaGestaoPct: number | null,
+  gestao?: GestaoDerivada | null,
 ) {
-  const gestao = taxaGestaoPct == null ? 0 : round2(((totais.faturamentoBruto - totais.comissaoCanal - (totais.extras ?? 0)) * taxaGestaoPct) / 100);
+  const derivada = gestao && gestao.reservasComGestao > 0 ? gestao : null;
+  const valorPago = totais.faturamentoBruto - totais.comissaoCanal - (totais.extras ?? 0);
+  const baseDoPct = derivada ? derivada.baseSemGestao : valorPago;
+  const semDerivada = derivada ? derivada.reservasSemGestao : null;
+  const gestaoPct = taxaGestaoPct == null || semDerivada === 0 ? 0 : round2((baseDoPct * taxaGestaoPct) / 100);
+  const gestaoValor = round2((derivada?.valor ?? 0) + gestaoPct);
   const despesas = round2(ledger.aPagarAberto + ledger.aPagarQuitado);
   const recebiveis = round2(ledger.aReceberAberto + ledger.aReceberQuitado);
   const liquido = round2(
-    totais.faturamentoBruto - totais.comissaoCanal - totais.taxaLimpeza - gestao - despesas + recebiveis,
+    totais.faturamentoBruto - totais.comissaoCanal - totais.taxaLimpeza - gestaoValor - despesas + recebiveis,
   );
   const pendencias: string[] = [];
-  if (taxaGestaoPct == null)
+  if (!derivada && taxaGestaoPct == null)
     pendencias.push("taxa de gestão (%) não informada: o repasse acima NÃO desconta gestão. Peça o percentual ao gestor.");
+  if (derivada && derivada.reservasSemGestao > 0 && taxaGestaoPct == null)
+    pendencias.push(
+      `${derivada.reservasSemGestao} reserva(s) sem a divisão do pagamento informada pelo Airbnb: a gestão delas NÃO foi descontada.`,
+    );
+  if (derivada?.estimativa)
+    pendencias.push(
+      "taxa de gestão é ESTIMATIVA aguardando confirmação: o lado do gestor (anfitrião ou coanfitrião) foi deduzido pelos pagamentos e o gestor ainda não confirmou. Nunca apresente como valor definitivo.",
+    );
   return {
     formula: "Diárias Brutas − Comissão OTA − Taxa de Limpeza − Taxa de Gestão − Despesas a Pagar + Recebíveis",
     componentes: {
       diariasBrutas: totais.faturamentoBruto,
       comissaoOta: totais.comissaoCanal,
       taxaLimpeza: totais.taxaLimpeza,
-      taxaGestao: gestao,
-      taxaGestaoPct,
+      taxaGestao: gestaoValor,
+      taxaGestaoPct: derivada ? null : taxaGestaoPct,
+      taxaGestaoOrigem: derivada
+        ? derivada.estimativa
+          ? "pagamentos do Airbnb (estimativa aguardando confirmação)"
+          : "pagamentos do Airbnb (lado do gestor confirmado)"
+        : taxaGestaoPct == null
+          ? "não descontada"
+          : "percentual informado na conversa",
+      reservasComGestaoDosPagamentos: derivada?.reservasComGestao ?? 0,
+      reservasSemDivisaoDoAirbnb: derivada?.reservasSemGestao ?? null,
       despesasAPagar: despesas,
       recebiveis,
     },
     repasseLiquido: liquido,
+    repasseEhEstimativa: Boolean(derivada?.estimativa),
     pendencias,
   };
 }

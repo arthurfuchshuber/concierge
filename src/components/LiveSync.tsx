@@ -70,6 +70,8 @@ const TABLES = [
   "guest_ai_human_decisions",
   // 26/11/2026 — situação regional (migration 20261126120000_atendimento_regional_instrucoes.sql).
   "guest_ai_regional_situations",
+  // 19/12/2026 — confirmação do lado do gestor por perfil do Airbnb (migration 20261219150000_manager_side_events.sql).
+  "manager_side_events",
 ]; 
 
 /**

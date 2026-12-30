@@ -3,6 +3,7 @@
 // que pode ser falta de acesso. Nenhuma devolve segredo (senha de fechadura, portão, Wi-Fi, PIN): essas colunas nem são
 // selecionadas. Nenhuma importa o cliente administrativo (`assistant-governance.test.ts` confere).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
+import { loadPaidManagementFees } from "./management-side.server";
 import { withPiiRedaction } from "./pii-redaction";
 import {
   fromDbError,
@@ -312,7 +313,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "conciliar_financeiro_imovel",
       description:
-        "Concilia o financeiro de UM imóvel num período, pelo dia do pagamento, igual aos Ganhos do canal: faturamento bruto, comissão do canal, taxa de limpeza, repasse do co-anfitrião, líquido do anfitrião por mês, o que ainda falta receber e lançamentos locais a pagar/receber; aponta reservas que não fecham. Só leitura. Aplica a fórmula aprovada: Repasse Líquido = Diárias Brutas − Comissão OTA − Taxa de Limpeza − Taxa de Gestão (%) − Despesas a Pagar + Recebíveis (livro-caixa). Passe `taxaGestaoPct` quando a pessoa informar; sem ele a gestão não é descontada e isso vira pendência. Liste SEMPRE as discrepâncias quando houver.",
+        "Concilia o financeiro de UM imóvel num período, pelo dia do pagamento, igual aos Ganhos do canal: faturamento bruto, comissão do canal, taxa de limpeza, repasse do co-anfitrião, líquido do anfitrião por mês, o que ainda falta receber e lançamentos locais a pagar/receber; aponta reservas que não fecham. Só leitura. Aplica a fórmula aprovada: Repasse Líquido = Diárias Brutas − Comissão OTA − Taxa de Limpeza − Taxa de Gestão (%) − Despesas a Pagar + Recebíveis (livro-caixa). A taxa de gestão sai dos PAGAMENTOS do Airbnb (divisão real anfitrião/coanfitrião de cada reserva paga no período); se `repasse.repasseEhEstimativa` for true, diga que é estimativa aguardando o gestor confirmar o lado dele no perfil do Airbnb. Só para reservas sem divisão do Airbnb um `taxaGestaoPct` informado pela pessoa incide; sem ele essas reservas ficam sem gestão e isso vira pendência. Liste SEMPRE as discrepâncias quando houver.",
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
@@ -379,7 +380,9 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           Number(pctRaw) > 100
             ? null
             : Number(pctRaw);
-        const repasse = repasseLiquido(totais, lanc, pct);
+        const pagas = await loadPaidManagementFees(db, fat.rows, [id]);
+        avisosLeitura.push(...pagas.avisos);
+        const repasse = repasseLiquido(totais, lanc, pct, pagas.gestao);
         return {
           periodo: { de, ate },
           estadias,
@@ -412,7 +415,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
             : {}),
           premissas: [
             ...EARNINGS_NOTES,
-            "diárias brutas = o que o canal pagou mais a comissão dele; taxa de gestão incide sobre o valor pago pelas reservas; livro-caixa filtrado por vencimento no período",
+            "diárias brutas = o que o canal pagou mais a comissão dele; taxa de gestão = fatia do gestor na divisão real do Airbnb de cada reserva paga no período (sem a limpeza); livro-caixa filtrado por vencimento no período",
             "discrepâncias: reservas com check-in no período",
           ],
           orientacao: fat.rows.length ? undefined : NO_ACCESS_HINT,
@@ -641,7 +644,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "conciliar_financeiro_consolidado",
       description:
-        "Concilia o financeiro de VÁRIOS imóveis de uma vez (pagamentos entre `de` e `ate`, igual aos Ganhos do canal): faturamento bruto, comissões do canal, taxa de limpeza, despesas do livro-caixa, repasse líquido global e rankings dos imóveis de maior receita e maior custo. `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Mesma fórmula do `conciliar_financeiro_imovel`; sem `taxaGestaoPct` a gestão não é descontada e isso vira pendência. Só leitura.",
+        "Concilia o financeiro de VÁRIOS imóveis de uma vez (pagamentos entre `de` e `ate`, igual aos Ganhos do canal): faturamento bruto, comissões do canal, taxa de limpeza, despesas do livro-caixa, repasse líquido global e rankings dos imóveis de maior receita e maior custo. `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Mesma fórmula do `conciliar_financeiro_imovel`; a gestão sai dos pagamentos do Airbnb (estimativa enquanto o lado do gestor não for confirmado); `taxaGestaoPct` só vale para reservas sem divisão do Airbnb. Só leitura.",
       parameters: schema(
         {
           de: { type: "string", description: "YYYY-MM-DD." },
@@ -705,7 +708,9 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           Number(pctRaw) > 100
             ? null
             : Number(pctRaw);
+        const pagas = await loadPaidManagementFees(db, fat.rows, ids);
         const out = consolidateFinance({
+          gestao: pagas.gestao,
           earnings: fat.rows,
           reservations: res.data ?? [],
           ledger: led.error ? [] : (led.data ?? []),
@@ -720,13 +725,14 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
           avisos: [
             ...out.avisos,
             ...fat.avisos,
+            ...pagas.avisos,
             ...(led.error ? ["não consegui ler o livro-caixa: despesas não incluídas"] : []),
             ...(cortado ? [TRUNCATION_NOTE] : []),
           ],
           ...(cortado ? { truncado: true } : {}),
           premissas: [
             ...EARNINGS_NOTES,
-            "livro-caixa filtrado por vencimento no período; taxa de gestão incide sobre o valor pago pelas reservas",
+            "livro-caixa filtrado por vencimento no período; taxa de gestão = fatia do gestor na divisão real do Airbnb de cada reserva paga no período (sem a limpeza)",
             "custo do imóvel = comissão do canal + taxa de limpeza + despesas do livro-caixa",
           ],
           orientacao: fat.rows.length ? undefined : NO_ACCESS_HINT,

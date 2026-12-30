@@ -3,6 +3,7 @@
 // Tudo recebe o cliente DA PESSOA (RLS) e a lista de imóveis que ela enxerga; nada aqui importa o cliente administrativo.
 // Só LÊ. Onde o dado não existe no cadastro, o resultado diz que não existe (não inventa).
 // (Comentários de linha de propósito: bloco longo em `src/lib/` entra na base do Assistente do Painel.)
+import type { GestaoDerivada } from "./management-fee";
 import { publicPropertyTitle } from "@/lib/guest-ai/data/public-title";
 import { addressKey, buildPropertyComplex } from "@/lib/guest-ai/property-complex";
 import { byListing, groupEarnings, type EarningsRow } from "@/lib/listing-earnings";
@@ -699,6 +700,8 @@ export function consolidateFinance(args: {
   ledger: LedgerRow[];
   names: Map<string, string>;
   taxaGestaoPct: number | null;
+  /** Taxa de gestão derivada dos pagamentos das reservas pagas no período (19/12/2026), já somada. */
+  gestao?: GestaoDerivada | null;
   ranking?: number;
 }) {
   const top = args.ranking ?? 5;
@@ -730,7 +733,7 @@ export function consolidateFinance(args: {
   const { estadias, totais, aReceber, semRegistroNoExtrato, reservasSemParteDoAnfitriao, totaisCompletos } =
     totaisDoExtrato(args.earnings);
   const lanc = ledgerTotals(args.ledger);
-  const repasse = repasseLiquido(totais, lanc, args.taxaGestaoPct);
+  const repasse = repasseLiquido(totais, lanc, args.taxaGestaoPct, args.gestao);
   const semImovel = args.ledger.filter((e) => !e.property_id).length;
   // Regra do titular (26/12/2026): faturamento é do anúncio. Casa com gêmeo entra no ranking como anúncios separados;
   // os totais e o custo (livro-caixa é da casa) continuam por imóvel, sem contar nenhuma reserva duas vezes.
