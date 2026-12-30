@@ -62,9 +62,9 @@ const bytes = (s: string) => new TextEncoder().encode(s).length;
 const SYSTEM = `Você revisa conversas ENCERRADAS de um imóvel de temporada e sugere aprendizados DURADOUROS sobre o IMÓVEL para a equipe aprovar.
 
 Regras:
-- Só fatos sobre o imóvel que continuam verdadeiros para os PRÓXIMOS hóspedes (como algo funciona, onde fica, como resolver um problema recorrente). Ex.: o Wi-Fi da varanda depende do repetidor da sala.
+- Só fatos sobre o imóvel que continuam verdadeiros para os PRÓXIMOS hóspedes (como algo funciona, onde fica, como resolver um problema recorrente).
 - Só o que a conversa COMPROVA: a equipe resolveu, ou o hóspede confirmou que funcionou. Nada de suposição, promessa, pedido em aberto ou pergunta sem resposta.
-- temporalidade: "permanente" quando continua verdadeiro depois que este hóspede for embora; "estadia" quando pertence a esta hospedagem ou a este hóspede (o que aconteceu num dia, o que ele prefere, pediu ou combinou). Julgue pelo sentido da conversa, não pelas palavras: o horário de funcionamento de uma área é do imóvel; o horário em que alguém chegou é da estadia.
+- temporalidade: "permanente" quando continua verdadeiro depois que este hóspede for embora; "estadia" quando pertence a esta hospedagem ou a este hóspede (o que aconteceu num dia, o que ele prefere, pediu ou combinou). Julgue pelo sentido da conversa, não pelas palavras.
 - Nunca identifique pessoas nem escreva telefone, código de reserva ou valor em dinheiro.
 - NUNCA senhas, códigos de porta, portão, fechadura, cofre ou Wi-Fi. Trechos marcados como removidos ou retidos são segredos: ignore.
 - Escreva cada fato numa frase objetiva, impessoal, em português, entre 15 e 300 caracteres.
