@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-30T12:58:55.436Z";
+export const GENERATED_AT = "2026-12-30T19:08:29.062Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -8757,10 +8757,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:ReplyVerdict",
     "kind": "rule",
     "title": "Regra — ReplyVerdict",
-    "content": "M7.5.74 (26/12/2026, titular): a IA tenta resolver antes de registrar. `conducting` = ela segue no assunto (ou uma pessoa\njá atende, ou outra mensagem responde): nada é registrado. `transferred` = ela passou o problema à equipe. `failed` = não\nhouve resposta.",
+    "content": "M7.5.74 (26/12/2026, titular): a IA tenta resolver antes de registrar. `conducting` = ela segue no assunto (ou uma pessoa\njá atende, ou outra mensagem responde): nada é registrado. `transferred` = ela passou o problema à equipe. `failed` = não\nhouve resposta. `handedOff` = passou o assunto à equipe sem declarar problema: só o rastro usa (M7.5.107).",
     "source_path": "src/lib/guest-ai-incidents/contracts.ts",
     "audience": [],
-    "content_hash": "1ff7758ba8cd24d04163cac686f70faa"
+    "content_hash": "85aec23e2af5fe5cd7207777a82a4048"
   },
   {
     "doc_key": "rule:reportTaskAsProvider",
@@ -12750,7 +12750,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "b77bbd35121c777222354ae357307200"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:15272",
+    "doc_key": "rule:src/lib/guest-ai-incidents/contracts.ts:15381",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "Propostas ligadas: o que a IA não pode fechar sozinha vira proposta. `assumed` = uma pessoa\nassumiu a conversa; `null` = não deu para ler isso ou as recusas da equipe.",
@@ -12915,10 +12915,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai-maintenance-task.server.ts:0",
     "kind": "rule",
     "title": "Regra em guest-ai-maintenance-task.server.ts",
-    "content": "MANUTENÇÃO ADIÁVEL · ESCRITA (01/12/2026, pedido do titular). Só servidor; nunca lança.\n\nFica FORA de `src/lib/guest-ai/` de propósito: aquele módulo é somente leitura. A decisão é da política pura\n`guest-ai/ops/deferred-maintenance.ts`; aqui só se grava, na MESMA tabela das pendências do painel (`tasks`):\ncategoria manutenção, prioridade BAIXA, presa ao checkout desta reserva (`reservation_id` + `due_date` = data da\nsaída) e visível no checklist da limpeza (`show_in_cleaning`). Nada de prestador, push ou texto ao hóspede.\nIdempotente: mesma reserva + mesmo título pendente ⇒ `exists`; no máximo\n`DEFERRED_MAINTENANCE_MAX_PER_RESERVATION` pendências da IA por reserva ⇒ `limit_reached`.",
+    "content": "MANUTENÇÃO ADIÁVEL · ESCRITA (01/12/2026, pedido do titular). Só servidor; nunca lança.\n\nFica FORA de `src/lib/guest-ai/` de propósito: aquele módulo é somente leitura. A decisão é da política pura\n`guest-ai/ops/deferred-maintenance.ts`; aqui só se grava, na MESMA tabela das pendências do painel (`tasks`):\ncategoria manutenção, prioridade BAIXA, presa ao checkout desta reserva (`reservation_id` + `due_date` = data da\nsaída) e visível no checklist da limpeza (`show_in_cleaning`). Nada de prestador, push ou texto ao hóspede.\nIdempotente: mesma reserva + mesmo título pendente ⇒ `exists`; no máximo\n`DEFERRED_MAINTENANCE_MAX_PER_RESERVATION` pendências da IA por reserva ⇒ `limit_reached`.\nM7.5.107: quem conta ao sair pode chegar depois da limpeza. Aí a pendência é a de hoje (`afterCleaning`), fora do\nchecklist. Sem conseguir ler a limpeza, também: numa limpeza encerrada ninguém a veria.",
     "source_path": "src/lib/guest-ai-maintenance-task.server.ts",
     "audience": [],
-    "content_hash": "45a6e7160c5f51135073ea09aba89317"
+    "content_hash": "9653ada75da83f3e6ad74e86017b4e9c"
   },
   {
     "doc_key": "rule:src/lib/guest-ai-ops-apply.server.ts:0",
@@ -13698,10 +13698,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/guest-ai/ops/deferred-maintenance.ts:0",
     "kind": "rule",
     "title": "Regra em deferred-maintenance.ts",
-    "content": "MANUTENÇÃO ADIÁVEL (01/12/2026, pedido do titular; roteiro: nível (c) dos incidentes). Política PURA.\n\nQuando o hóspede relata um detalhe menor que não impede o uso (lâmpada secundária, torneira pingando, detalhe\nestético), a IA pergunta com tato se incomoda e se ele prefere ajuste durante o dia ou depois do checkout, sem\nmandar ninguém. Para o defeito não cair no esquecimento (o hóspede pode nem responder), os bastidores registram NA\nHORA uma pendência de prioridade BAIXA no imóvel, presa ao checkout desta reserva e visível no checklist da limpeza\n(\"verificar no próximo checkout\"). Nunca aciona prestador, nunca avisa a equipe com urgência, nunca fala com o\nhóspede. O modelo só DECLARA o sinal (`deferredMaintenance`); esta política decide e a escrita é do executor.",
+    "content": "MANUTENÇÃO ADIÁVEL (01/12/2026, pedido do titular; roteiro: nível (c) dos incidentes). Política PURA.\n\nQuando o hóspede relata um detalhe menor que não impede o uso (lâmpada secundária, torneira pingando, detalhe\nestético), a IA pergunta com tato se incomoda e se ele prefere ajuste durante o dia ou depois do checkout, sem\nmandar ninguém. Para o defeito não cair no esquecimento (o hóspede pode nem responder), os bastidores registram NA\nHORA uma pendência de prioridade BAIXA no imóvel, presa ao checkout desta reserva e visível no checklist da limpeza\n(\"verificar no próximo checkout\"). Nunca aciona prestador, nunca avisa a equipe com urgência, nunca fala com o\nhóspede.\n\nM7.5.107 (29/12/2026): vale também para quem conta o defeito ao sair. Limpeza daquela saída ainda aberta ⇒ a pendência\nentra nela; já concluída ⇒ pendência de hoje (`afterCleaning`), sem reabrir a limpeza nem esperar a próxima saída.\nO modelo só DECLARA o sinal (`deferredMaintenance`); esta política decide e a escrita é do executor.",
     "source_path": "src/lib/guest-ai/ops/deferred-maintenance.ts",
     "audience": [],
-    "content_hash": "03a885ec8011b54b9879f4c56e7baf9a"
+    "content_hash": "761a08b8808d43bc1222f1add60a96cf"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/ops/executor.server.ts:0",
@@ -13758,7 +13758,16 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "aea58bee5de7b6a796dacc14849396ee"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:19230",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:10057",
+    "kind": "rule",
+    "title": "Regra em contracts.ts",
+    "content": "Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026), SÓ com a chave `GUEST_AI_UNIT_REFS_V7` ligada: referências às\nunidades citadas na resposta (marcadores `[[unidade:rN]]` e `[[link:rN]]`). O sistema renderiza nome e link\noficiais; o modelo nunca escreve nome de outra unidade nem link de anúncio fora de marcador. Ausente na v6.",
+    "source_path": "src/lib/guest-ai/orchestrator/contracts.ts",
+    "audience": [],
+    "content_hash": "a091a6ede7437d9880511618d886295d"
+  },
+  {
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:19375",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "TODOS os chamados abertos da conversa (não só o primeiro). Hoje a fonte é o status da conversa,\nentão há no máximo 1; o contrato já suporta N. Motivo/horário do encaminhamento chegam na B2.",
@@ -13794,22 +13803,13 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "2e889f825bcca81fa39a1249fb475528"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:8383",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:8528",
     "kind": "rule",
     "title": "Regra em contracts.ts",
     "content": "M7.5.87: a pessoa desistiu do pedido que esperava a equipe, ou aceitou seguir pela regra. O modelo só DECLARA, com o\ntrecho literal e, em `rest`, o que da mesma pergunta ainda espera a equipe; `policy/team-topic.ts` confere e decide se o assunto acabou. Opcional da v6; malformado ⇒ `null`.",
     "source_path": "src/lib/guest-ai/orchestrator/contracts.ts",
     "audience": [],
     "content_hash": "25a4b7044da10883856a1755740e9fb1"
-  },
-  {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/contracts.ts:9912",
-    "kind": "rule",
-    "title": "Regra em contracts.ts",
-    "content": "Etapa 2.1B · Fase 2 — contrato v7 (07/12/2026), SÓ com a chave `GUEST_AI_UNIT_REFS_V7` ligada: referências às\nunidades citadas na resposta (marcadores `[[unidade:rN]]` e `[[link:rN]]`). O sistema renderiza nome e link\noficiais; o modelo nunca escreve nome de outra unidade nem link de anúncio fora de marcador. Ausente na v6.",
-    "source_path": "src/lib/guest-ai/orchestrator/contracts.ts",
-    "audience": [],
-    "content_hash": "a091a6ede7437d9880511618d886295d"
   },
   {
     "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:0",
@@ -13821,7 +13821,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "e05ed70b0144703b37b47f8f5c161c58"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:36639",
+    "doc_key": "rule:src/lib/guest-ai/orchestrator/decision.ts:36777",
     "kind": "rule",
     "title": "Regra em decision.ts",
     "content": "Etapa 2.1B · Fase 2 — descrição do formato v7 (SÓ com a chave ligada). É a v6 inteira (mesmo texto, gerado das mesmas\nconstantes) + `unitRefs` e `answers`. A v6 (`DECISION_FORMAT_SPEC`) não muda.",
@@ -14055,7 +14055,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "49f4a378f27cfcde06141374aec0bf29"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:15181",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:15382",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Nasce `failed` e só muda quando alguém cuidou da fala: a IA a avaliou (`transferred` se ela declarou o problema e que\nprecisa da equipe) ou outro responde (pessoa atendendo, mensagem mais nova). Caminho novo que esquecer disso conta\ncomo falha, nunca como condução.",
@@ -14091,7 +14091,7 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "content_hash": "793c7003b1adafe2cc970dbc20eeeec6"
   },
   {
-    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:38923",
+    "doc_key": "rule:src/lib/guest-ai/slot.server.ts:39124",
     "kind": "rule",
     "title": "Regra em slot.server.ts",
     "content": "Fallback sem modelo (timeout, erro ou resultado inválido): lê a rajada do hóspede por regex e, se houver pedido\nde saída tardia/entrada antecipada, abre a decisão com botões e responde com os horários oficiais. Sem pedido\nreconhecido, mantém o encaminhamento de sempre (fila humana + push), sem texto.",
