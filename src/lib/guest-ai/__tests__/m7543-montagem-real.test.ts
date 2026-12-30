@@ -238,6 +238,30 @@ describe("o que o turno registra e aciona", () => {
     );
     expect(a.wrote("tasks")).toMatchObject([{ title: "Verificar no próximo checkout: Lâmpada do corredor queimada", due_date: "2026-12-30", created_by: null }]);
     expect(a.r).toMatchObject({ handoff: false });
+    expect(a.events("guest_ai.deferred_maintenance")).toMatchObject([{ metadata: { outcome: "created", stay_phase: "in_stay" } }]);
+  });
+
+  it.each([
+    ["aberta", null, "Verificar no próximo checkout: Pilhas do controle fracas", true],
+    ["concluída", "2026-12-27T18:00:00Z", "Verificar no imóvel: Pilhas do controle fracas", false],
+  ])("quem já saiu conta um defeito menor, limpeza %s ⇒ a pendência fica à vista (M7.5.107)", async (_, concluded_at, title, show_in_cleaning) => {
+    const a = await attend(
+      scene("Já saímos. As pilhas do controle estão fracas", {
+        property_reservations: [stay({ checkin_date: "2026-12-24", checkout_date: "2026-12-27" })],
+        guest_arrival_status: [{ reservation_id: RES, property_id: PROP, kind: "checkout", status: "done", done_at: "2026-12-27T14:00:00Z", concluded_at }],
+      }),
+      says({ reply: "Obrigado por avisar. Boa viagem!", groundedOn: [], intents: ["problem_report"], deferredMaintenance: { item: "pilhas do controle fracas", evidence: [REF], quote: "As pilhas do controle estão fracas" } }),
+    );
+    expect(a.wrote("tasks")).toMatchObject([{ title, show_in_cleaning, due_date: "2026-12-27", priority: "low" }]);
+    expect(a.r).toMatchObject({ handoff: false });
+    expect(a.events("guest_ai.deferred_maintenance")).toMatchObject([{ metadata: { outcome: "created", stay_phase: "post_checkout" } }]);
+  });
+
+  it("pendência declarada fora do formato deixa rastro e a resposta segue (M7.5.107)", async () => {
+    const a = await attend(scene("A lâmpada do corredor queimou"), says({ reply: "Obrigado por avisar.", groundedOn: [], intents: ["problem_report"], deferredMaintenance: { item: "lâmpada" } }));
+    expect(a.wrote("tasks")).toEqual([]);
+    expect(a.r).toMatchObject({ reply: expect.stringContaining("Obrigado") });
+    expect(a.events("guest_ai.deferred_maintenance")).toMatchObject([{ metadata: { outcome: "rejected:invalid_signal" } }]);
   });
 
   it("entrada autônoma sem código, na véspera ⇒ pendência de cadastro à equipe", async () => {

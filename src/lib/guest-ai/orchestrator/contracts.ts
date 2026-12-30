@@ -132,6 +132,8 @@ export interface ModelDecision {
    * pendência de prioridade baixa no checklist do próximo checkout. Nunca aciona prestador nem a equipe.
    */
   deferredMaintenance?: DeferredMaintenanceSignal | null;
+  /** A IA declarou a pendência, mas fora do formato (M7.5.107). Só para o rastro: nada decide por isto. */
+  deferredMaintenanceInvalid?: true;
   /**
    * PERGUNTA À EQUIPE COM BOTÕES (M7.5.54, 26/12/2026; substitui `factCheck`): horário, valor, reserva, condição física
    * do imóvel ou qualquer ponto que só a equipe resolve. A IA propõe pergunta e respostas; o código confere, escreve os

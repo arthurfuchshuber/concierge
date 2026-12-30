@@ -263,7 +263,9 @@ export async function requestGuestAiReply(req: GuestAiRequest, deps: SlotDeps = 
   } finally {
     const { outcome } = turnView;
     if (outcome === "transferred" && reply?.handoff) settle({ kind: "transferred", urgent: reply.handoffUrgency === "high" });
-    else settle({ kind: outcome === "failed" ? "failed" : "conducting" });
+    else if (outcome === "failed") settle({ kind: "failed" });
+    // passou o assunto à equipe sem declarar problema: nada muda para a ocorrência, só o rastro separa (M7.5.107)
+    else settle({ kind: "conducting", ...(reply?.handoff ? { handedOff: true as const } : {}) });
   }
 }
 
