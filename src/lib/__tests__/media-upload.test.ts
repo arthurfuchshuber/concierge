@@ -17,9 +17,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { getSession, refreshSession } },
 }));
 
-import { comPrazo, enviarMidia, garantirToken } from "@/lib/media-upload";
+import { arquivoJaGuardado, comPrazo, enviarMidia, garantirToken } from "@/lib/media-upload";
 
-type Cenario = { status: number; erroDeRede?: boolean; nuncaResponde?: boolean };
+type Cenario = { status: number; corpo?: string; erroDeRede?: boolean; nuncaResponde?: boolean };
 
 let cenarios: Cenario[] = [];
 let chamadas = 0;
@@ -28,6 +28,7 @@ const abortadas: FakeXHR[] = [];
 class FakeXHR {
   upload = { onprogress: null as ((e: ProgressEvent) => void) | null };
   status = 0;
+  responseText = "";
   onload: (() => void) | null = null;
   onerror: (() => void) | null = null;
   ontimeout: (() => void) | null = null;
@@ -55,6 +56,7 @@ class FakeXHR {
         return;
       }
       this.status = c.status;
+      this.responseText = c.corpo ?? "";
       this.onload?.();
     }, 0);
   }
@@ -117,6 +119,35 @@ describe("enviarMidia", () => {
     const r = await enviarMidia(base);
     expect(r).toMatchObject({ ok: false, motivo: "permissao" });
     expect(chamadas).toBe(1);
+  });
+
+  it("arquivo que já chegou (HTTP 400 com 409 no corpo) é sucesso, não recusa", async () => {
+    cenarios = [
+      {
+        status: 400,
+        corpo: '{"statusCode":"409","error":"Duplicate","message":"The resource already exists"}',
+      },
+    ];
+    const r = await enviarMidia({ bucket: "b", path: "p", blob: new Blob(["x"]), contentType: "image/jpeg" });
+    expect(r.ok).toBe(true);
+    expect(chamadas).toBe(1);
+  });
+
+  it("HTTP 400 por outro motivo continua sendo recusa do arquivo", async () => {
+    cenarios = [{ status: 400, corpo: '{"statusCode":"413","error":"Payload too large","message":"The object exceeded the maximum allowed size"}' }];
+    const r = await enviarMidia({ bucket: "b", path: "p", blob: new Blob(["x"]), contentType: "image/jpeg" });
+    expect(r).toMatchObject({ ok: false, motivo: "servidor" });
+  });
+
+  it("reconhece o arquivo já guardado só pelo que o servidor disse", () => {
+    expect(arquivoJaGuardado(409, "")).toBe(true);
+    expect(arquivoJaGuardado(400, '{"statusCode":"409"}')).toBe(true);
+    expect(arquivoJaGuardado(400, '{"error":"Duplicate"}')).toBe(true);
+    expect(arquivoJaGuardado(400, "The resource already exists")).toBe(true);
+    expect(arquivoJaGuardado(400, "")).toBe(false);
+    expect(arquivoJaGuardado(400, '{"statusCode":"400","error":"InvalidKey"}')).toBe(false);
+    expect(arquivoJaGuardado(403, '{"statusCode":"409"}')).toBe(false);
+    expect(arquivoJaGuardado(500, "already exists")).toBe(false);
   });
 
   it("desiste depois de três tentativas em vez de ficar pendurado", async () => {

@@ -21,7 +21,7 @@ export const PANEL_ROUTES: PanelRoute[] = [
     label: "Financeiro",
     about: "lançamentos, limpezas e serviços",
   },
-  { path: "/admin/dashboard/bancos", label: "Bancos conectados", about: "Open Finance e extratos" },
+  { path: "/admin/dashboard/bancos", label: "Contas Bancárias PJ", about: "Contas da empresa pelo Open Finance e extratos" },
   {
     path: "/admin/dashboard/registros",
     label: "Registros",

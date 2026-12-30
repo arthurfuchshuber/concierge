@@ -84,7 +84,7 @@ describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
     h.isOwner = false;
     h.summary = { ...h.summary, bancos: true, asaas: true, fiscal: true };
     page();
-    for (const nome of ["Bancos", "Asaas PJ", "Notas Fiscais (NFS-e)"]) {
+    for (const nome of ["Contas Bancárias PJ", "Asaas PJ", "Notas Fiscais (NFS-e)"]) {
       const card = (await screen.findByText(nome)).closest("div.relative") as HTMLElement;
       await waitFor(() => expect(within(card).getByTestId("integration-status").textContent).toBe("Conectada"));
       expect(within(card).queryByTestId("inactive-strip")).toBeNull();
@@ -111,7 +111,7 @@ describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
       expect(within(card).getByRole("button", { name: /Consultar/ })).toBeTruthy();
       expect(within(card).queryByRole("button", { name: /Gerenciar|Conectar/ })).toBeNull();
     }
-    const bancos = (await screen.findByText("Bancos")).closest("div.relative") as HTMLElement;
+    const bancos = (await screen.findByText("Contas Bancárias PJ")).closest("div.relative") as HTMLElement;
     expect(within(bancos).queryByRole("button")).toBeNull();
     expect(within(bancos).getByTestId("owner-only-note").textContent).toBe("Titular ou sócio altera");
   });
@@ -120,7 +120,7 @@ describe("card Notas Fiscais (NFS-e) na aba Integrações", () => {
     h.isPartner = true;
     h.summary = { ...h.summary, airbnb_ai: true, bancos: true };
     page();
-    for (const nome of ["Bancos", "IA no Airbnb"]) {
+    for (const nome of ["Contas Bancárias PJ", "IA no Airbnb"]) {
       const card = (await screen.findByText(nome)).closest("div.relative") as HTMLElement;
       expect(within(card).getByRole("button", { name: /Gerenciar/ })).toBeTruthy();
     }

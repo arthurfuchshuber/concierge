@@ -10,7 +10,7 @@ export const Route = createFileRoute("/api/public/v1/actions")({
         scope: null,
         run: async ({ caller }) => ({
           how: "POST /actions/{action} com o corpo em JSON, nos mesmos campos que a tela usa. Leituras também são POST.",
-          data: actionsFor(caller.scopes),
+          data: actionsFor(caller.scopes, caller.personalScopes),
         }),
       },
     }),

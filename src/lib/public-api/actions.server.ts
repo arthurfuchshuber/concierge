@@ -7,8 +7,8 @@
  * conta do titular fixada → corte por imóvel → validador da tela → prova de cada identificador (identificador
  * não declarado é recusado) → rotina da tela → trilha de auditoria (`api.action.<nome>`, com o id da chave).
  */
-import type { ApiCaller, ApiDb } from "./auth.server";
-import { ApiInputError, ApiNotFoundError, ApiRuleError, requireScope } from "./handler.server";
+import { apiPersonId, hasPersonalScope, type ApiCaller, type ApiDb } from "./auth.server";
+import { ApiInputError, ApiNotFoundError, ApiRuleError, ApiScopeError, requireScope } from "./handler.server";
 import { actionByName, COMPANY_MANAGEMENT_ACTIONS, type ApiActionDef, type ProofKind, type StringProof } from "./actions";
 import { audit, guarded } from "./write.server";
 
@@ -301,12 +301,17 @@ export async function runAction(input: { db: ApiDb; caller: ApiCaller; propertyI
   const { db, caller, name } = input;
   const def = actionByName(name);
   if (!def) throw new ApiNotFoundError("Ação não encontrada. Veja GET /actions.");
-  requireScope(caller, def.scope);
+  // Individual (Contas Bancárias PF, 29/12/2026): o pedido com `scope: "pf"` é da pessoa que criou a chave, não da
+  // empresa. Vale o escopo individual, não valem as travas da conta, e a rotina roda em nome DESSA pessoa.
+  const personal = def.personal === true && input.body["scope"] === "pf";
+  if (personal) {
+    if (!hasPersonalScope(caller, def.scope)) throw new ApiScopeError(def.scope);
+  } else requireScope(caller, def.scope);
   for (const s of def.also ?? []) requireScope(caller, s);
-  if (def.wide && caller.propertyIds !== null) throw new ApiRuleError(ACCOUNT_WIDE);
+  if (def.wide && !personal && caller.propertyIds !== null) throw new ApiRuleError(ACCOUNT_WIDE);
 
   // Da empresa: chave criada por alguém da equipe só altera integração da conta se a pessoa for sócia.
-  if (caller.memberUserId && COMPANY_MANAGEMENT_ACTIONS.has(name)) {
+  if (!personal && caller.memberUserId && COMPANY_MANAGEMENT_ACTIONS.has(name)) {
     const { isAccountPartner, COMPANY_MANAGER_ONLY_MESSAGE } = await import("@/lib/account-management.server");
     if (!(await isAccountPartner(caller.memberUserId, caller.ownerId))) throw new ApiRuleError(COMPANY_MANAGER_ONLY_MESSAGE);
   }
@@ -359,6 +364,8 @@ export async function runAction(input: { db: ApiDb; caller: ApiCaller; propertyI
     /* silent — the screen validator refused the request; answered as an invalid request */
     throw new ApiInputError(validationMessage(e));
   }
+  // O alcance pessoal só existe nas ações declaradas `personal`: fora delas, a rotina nunca roda como "pf".
+  if (!personal && (data as Row | undefined)?.["scope"] === "pf") throw new ApiInputError('O campo "scope" não aceita "pf" nesta ação.');
 
   const groups = new Map<ProofKind, Set<string>>();
   for (const { path, id } of collectIds(data)) {
@@ -372,7 +379,7 @@ export async function runAction(input: { db: ApiDb; caller: ApiCaller; propertyI
   for (const [kind, ids] of groups) await prove(ctx, kind, [...ids]);
   for (const [path, kind] of Object.entries(def.strings ?? {})) await proveString(ctx, kind, valuesAt(data, path));
 
-  const result = await guarded(() => run(data, { supabase: db, userId: caller.ownerId }));
+  const result = await guarded(() => run(data, { supabase: db, userId: personal ? apiPersonId(caller) : caller.ownerId }));
   if (def.kind === "write") {
     const firstId = [...groups.entries()].find(([k]) => k !== "account")?.[1].values().next().value ?? caller.ownerId;
     await audit(caller, `api.action.${def.name}`, String(firstId), { metadata: { area: def.area } }, "api_actions");
