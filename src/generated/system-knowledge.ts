@@ -11,7 +11,7 @@ export type GeneratedSystemDoc = {
   content_hash: string;
 };
 
-export const GENERATED_AT = "2026-12-30T19:08:29.062Z";
+export const GENERATED_AT = "2026-12-30T19:27:59.600Z";
 
 export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
   {
@@ -15120,10 +15120,10 @@ export const SYSTEM_KNOWLEDGE: GeneratedSystemDoc[] = [
     "doc_key": "rule:src/lib/handoff-unanswered-count.server.ts:0",
     "kind": "rule",
     "title": "Regra em handoff-unanswered-count.server.ts",
-    "content": "PEDIDO À EQUIPE SEM RETORNO (M7.5.27, etapa 2, 26/12/2026): só CONTA, não avisa ninguém.\n\nO vigia considera respondida a conversa cuja última fala é da IA, mesmo quando ela só disse que a equipe retornaria.\nAqui, com os mesmos prazos do vigia (`planWatchdog`), fica um evento por encaminhamento e por prazo vencido, para o\ntitular saber quantos avisos a etapa 3 criaria. Sem push, sem mudar a conversa, sem fala ao hóspede.\n\nA prova é o turno da própria última fala: a última mensagem visível é da IA, o turno da mensagem do hóspede que ela\nrespondeu pediu a equipe e nenhuma decisão humana foi tomada depois dele. Isso prova o pedido, não o que a IA prometeu\nao hóspede. Sem turno, conta à parte (`turn_missing`); vale o primeiro registro, mesmo que o turno apareça depois.\nLeitura com falha não conta: só vai ao log. O evento guarda ids e situações, nunca texto. Nunca lança.",
+    "content": "PEDIDO À EQUIPE SEM RETORNO (M7.5.27, etapas 2 e 3): conta e avisa a equipe.\n\nO vigia considera respondida a conversa cuja última fala é da IA, mesmo quando ela só disse que a equipe retornaria.\nAqui, com os mesmos prazos do vigia (`planWatchdog`), fica um evento por encaminhamento e por prazo vencido. Desde a\netapa 3 (decisão do titular, 30/12/2026), quando o pedido está provado (`handoff_requested`) a equipe recebe o aviso,\na qualquer hora. Só quem acabou de gravar o evento avisa; sem prova (`turn_missing`) só conta. Não muda a conversa nem\nfala com o hóspede.\n\nA prova é o turno da própria última fala: a última mensagem visível é da IA, o turno da mensagem do hóspede que ela\nrespondeu pediu a equipe e nenhuma decisão humana foi tomada depois dele. Isso prova o pedido, não o que a IA prometeu\nao hóspede. Sem turno, conta à parte (`turn_missing`); vale o primeiro registro, mesmo que o turno apareça depois.\nLeitura com falha não conta: só vai ao log. O evento guarda ids e situações, nunca texto. Nunca lança.",
     "source_path": "src/lib/handoff-unanswered-count.server.ts",
     "audience": [],
-    "content_hash": "8986ead3ef691b1e10e92a0f719e45ee"
+    "content_hash": "d6220d66a1acef47a46d3becf1c62d14"
   },
   {
     "doc_key": "rule:src/lib/host-milestone/host-milestone.server.ts:0",
