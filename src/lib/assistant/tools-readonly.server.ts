@@ -422,7 +422,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "panorama_geral_operacao",
       description:
-        "Saúde da operação INTEIRA (todos os imóveis que a pessoa enxerga) num período: check-ins, check-outs, limpezas aguardando/em andamento/concluídas/não realizadas, ocupação global, pendências abertas (manutenção e alta prioridade), alertas e os 3 imóveis com mais manutenção aberta. Só leitura. Use para perguntas de visão geral ('como está o dia', 'o que preciso olhar'). Com `detalhar` = true vem também QUAIS são: os números de cada imóvel, as saídas atrasadas, as limpezas sem prestador e a situação de cada limpeza do período, numa consulta só. `null` em qualquer número ou em `detalhes` = não deu para ler (veja `lacunas`), nunca 'não há nenhum'.",
+        "Saúde da operação INTEIRA (todos os imóveis que a pessoa enxerga) num período: check-ins, check-outs, limpezas aguardando/em andamento/concluídas/não realizadas, ocupação global, pendências abertas (manutenção e alta prioridade), alertas e os 3 imóveis com mais manutenção aberta. Só leitura. Use para perguntas de visão geral da operação. Com `detalhar` = true vem também QUAIS são: os números de cada imóvel, as saídas atrasadas, as limpezas sem prestador e a situação de cada limpeza do período, numa consulta só. `null` em qualquer número ou em `detalhes` = não deu para ler (veja `lacunas`), nunca significa zero.",
       parameters: schema(
         {
           periodo: { type: "string", enum: PERIODOS, description: "hoje, amanha, 7dias ou mes." },
@@ -463,7 +463,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_portfolico_comparativo",
       description:
-        "Lista COMPARATIVA dos imóveis que a pessoa enxerga, com filtros opcionais: cidade, bairro (procurado no texto do endereço), endereço/nome, capacidade mínima de hóspedes, comodidades (ex.: piscina, ar, garagem) e ids. Devolve capacidade, quartos, banheiros, situação de ocupação no período (padrão: próximos 7 dias; ou as datas em `de` e `ate`), noites bloqueadas e noites livres, e se divide edifício/complexo com outro imóvel. Com `de` e `ate`, a partir de hoje e até 31 noites, vem também `estadiaInteira`: o período como UMA estadia, com o mínimo de noites daquela chegada, as datas fechadas do anúncio e se dá para reservar; `desconhecido` = não confirme. Só leitura.",
+        "Lista COMPARATIVA dos imóveis que a pessoa enxerga, com filtros opcionais: cidade, bairro (procurado no texto do endereço), endereço/nome, capacidade mínima de hóspedes, comodidades e ids. Devolve capacidade, quartos, banheiros, situação de ocupação no período (padrão: próximos 7 dias; ou as datas em `de` e `ate`), noites bloqueadas e noites livres, e se divide edifício/complexo com outro imóvel. Com `de` e `ate`, a partir de hoje e até 31 noites, vem também `estadiaInteira`: o período como UMA estadia, com o mínimo de noites daquela chegada, as datas fechadas do anúncio e se dá para reservar; `desconhecido` = não confirme. Só leitura.",
       parameters: schema(
         {
           cidade: { type: ["string", "null"] },
@@ -865,7 +865,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_valores_pagos",
       description:
-        "Quanto a operação JÁ PAGOU em pendências concluídas (reposição, conserto, limpeza extra…): título, detalhe, resolução, imóvel, data e valor. Não é preço de mercado, orçamento nem cobrança. Para o custo de repor um item, leia a lista e escolha você os registros comparáveis (mesmo tipo de item, material, tamanho, estado e quantidade); se nenhum for, diga que não há referência. Para uma faixa, chame de novo com `faixa_de` = ids escolhidos: a conta é feita aqui, nunca por você. `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Só leitura.",
+        "Quanto a operação JÁ PAGOU em pendências concluídas: título, detalhe, resolução, imóvel, data e valor. Não é preço de mercado, orçamento nem cobrança. Para o custo de repor um item, leia a lista e escolha você os registros comparáveis (mesmo tipo de item, material, tamanho, estado e quantidade); se nenhum for, diga que não há referência. Para uma faixa, chame de novo com `faixa_de` = ids escolhidos: a conta é feita aqui, nunca por você. `imovel_ids` vazio/nulo = todos os imóveis que a pessoa enxerga. Só leitura.",
       parameters: schema(
         {
           imovel_ids: { type: ["array", "null"], items: { type: "string" } },
@@ -947,7 +947,7 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "consultar_complexo_endereco",
       description:
-        "Dado um endereço, nome de condomínio/complexo ou de imóvel, agrupa as unidades físicas do mesmo lugar (entre as que a pessoa enxerga), traz o que as unidades declaram ter (piscina, garagem, portão, elevador…), se a área externa é compartilhada ou privativa e as características individuais de cada studio/apartamento. Só leitura; vem do cadastro e do anúncio.",
+        "Dado um endereço, nome de condomínio/complexo ou de imóvel, agrupa as unidades físicas do mesmo lugar (entre as que a pessoa enxerga), traz o que as unidades declaram ter, se a área externa é compartilhada ou privativa e as características individuais de cada studio/apartamento. Só leitura; vem do cadastro e do anúncio.",
       parameters: schema(
         { consulta: { type: "string", description: "Endereço, nome do condomínio ou do imóvel." } },
         ["consulta"],
@@ -989,13 +989,13 @@ function buildReadOnlyAssistantToolsRaw(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "compilar_dossie_disputa",
       description:
-        "Compila (SÓ LEITURA) o dossiê de disputa de UMA estadia: fotos/vídeos do check-in e do check-out/limpeza (com link temporário que confere o acesso atual), anotações da equipe, pendências, despesas do imóvel no período da estadia e um rascunho para a Central de Resolução do Airbnb. Aponta lacunas (ex.: sem foto de check-in). Não envia nada ao Airbnb. Use `reservas_do_imovel` para achar o id da reserva.",
+        "Compila (SÓ LEITURA) o dossiê de disputa de UMA estadia: fotos/vídeos do check-in e do check-out/limpeza (com link temporário que confere o acesso atual), anotações da equipe, pendências, despesas do imóvel no período da estadia e um rascunho para a Central de Resolução do Airbnb. Aponta as lacunas de prova. Não envia nada ao Airbnb. Use `reservas_do_imovel` para achar o id da reserva.",
       parameters: schema(
         {
           reservationId: { type: "string", description: "Id da reserva." },
           motivo: {
             type: "string",
-            description: "Motivo da disputa, nas palavras da pessoa (ex.: dano no sofá).",
+            description: "Motivo da disputa, nas palavras da pessoa.",
           },
           valorReivindicado: {
             type: ["number", "null"],

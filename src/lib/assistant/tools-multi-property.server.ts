@@ -276,7 +276,7 @@ export function buildMultiPropertyTools(ctx: AssistantToolContext): AgentTool[] 
     {
       name: "comparar_cadastro_imoveis",
       description:
-        "Compara o CADASTRO de todos os imóveis numa consulta só: escolha até 8 campos e vem uma linha por imóvel, com o valor ou null quando não está preenchido, e quantos estão vazios em cada campo. Use para 'em quais imóveis falta X' ou 'quais têm Y' em vez de ler o dossiê de um por um. Textos longos (instruções, observações, regras da casa, link do mapa) vêm só como preenchido ou não; o conteúdo está em `consultar_dossie`. Vale só para o cadastro: campo vazio aqui pode existir no anúncio. Não traz senha, código nem Wi-Fi.",
+        "Compara o CADASTRO de todos os imóveis numa consulta só: escolha até 8 campos e vem uma linha por imóvel, com o valor ou null quando não está preenchido, e quantos estão vazios em cada campo. Use para saber em quais imóveis um dado falta ou está preenchido, em vez de ler o dossiê de um por um. Textos longos (instruções, observações, regras da casa, link do mapa) vêm só como preenchido ou não; o conteúdo está em `consultar_dossie`. Vale só para o cadastro: campo vazio aqui pode existir no anúncio. Não traz senha, código nem Wi-Fi.",
       parameters: schema(
         {
           campos: {

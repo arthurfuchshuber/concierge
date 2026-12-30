@@ -227,7 +227,7 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
           propertyId: { type: "string", description: "Id do imóvel." },
           valor: { type: "number", description: "Valor em reais (positivo)." },
           vencimento: { type: "string", description: "Vencimento, YYYY-MM-DD." },
-          categoria: { type: "string", description: "Ex.: manutenção, limpeza, enxoval." },
+          categoria: { type: "string", description: "Categoria da despesa, como a operação a chama." },
           fornecedor: { type: ["string", "null"], description: "Quem recebe (null se não houver)." },
           descricao: { type: ["string", "null"], description: "Detalhe curto (null se não houver)." },
           tipo: { type: ["string", "null"], enum: ["a_pagar", "a_receber", null], description: "null = a_pagar." },
@@ -281,7 +281,7 @@ export function buildWriteAssistantTools(ctx: AssistantToolContext): AgentTool[]
       parameters: schema(
         {
           propertyId: { type: "string", description: "Id do imóvel." },
-          campo: { type: "string", description: "Chave do campo do Dossiê (ex.: como_chegar, link_do_mapa)." },
+          campo: { type: "string", description: "Chave do campo do Dossiê." },
           valor: { type: "string", description: "Novo valor (texto)." },
         },
         ["propertyId", "campo", "valor"],

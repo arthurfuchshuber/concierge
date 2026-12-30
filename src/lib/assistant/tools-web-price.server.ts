@@ -140,14 +140,14 @@ export function buildWebPriceTools(
         type: "object",
         additionalProperties: false,
         properties: {
-          produto: { type: "string", description: "O item, ex.: jarra de vidro com tampa." },
+          produto: { type: "string", description: "O item, com o material e o que mais o distingue." },
           marca_modelo: {
             type: ["string", "null"],
             description: "Marca e modelo, quando souber (melhora muito o resultado).",
           },
           medida: {
             type: ["string", "null"],
-            description: "Tamanho, capacidade ou voltagem, ex.: 1,5 litro.",
+            description: "Tamanho, capacidade ou voltagem, com a unidade.",
           },
         },
         required: ["produto", "marca_modelo", "medida"],
@@ -205,7 +205,7 @@ export function buildWebPriceTools(
               type: "object",
               additionalProperties: false,
               properties: {
-                resultado_id: { type: "string", description: "Id do resultado, ex.: b1r3." },
+                resultado_id: { type: "string", description: "Id do resultado, exatamente como a busca devolveu." },
                 valor: { type: "number", description: "Preço escrito no trecho, em reais." },
                 unidades: { type: "integer", description: "Peças incluídas nesse preço." },
               },
