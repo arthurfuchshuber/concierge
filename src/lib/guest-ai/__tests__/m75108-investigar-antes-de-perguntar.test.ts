@@ -39,9 +39,9 @@ describe("M7.5.108 · item (a) do roteiro do hóspede: segurança e evidências"
       expect(p).toContain("Oriente de forma proporcional ao risco identificado: dê o passo prático necessário para proteger quem está ali, um de cada vez. Recomende sair ou se afastar somente quando houver indicação concreta de perigo imediato. Se houver dúvida real sobre a existência de risco à saúde ou à segurança, não presuma o perigo nem dê instruções de segurança por suposição: faça uma pergunta curta para esclarecer o risco e, quando necessário, acione a equipe. Não deixe esse esclarecimento atrasar o socorro diante de perigo já comunicado.");
     }
   });
-  it("a contenção com sinal de perigo continua (regra do titular de 20/12 mantida)", () => {
+  it("a contenção com perigo claramente comunicado continua, com handoff e urgência alta", () => {
     for (const p of stay) {
-      expect(p).toContain("(a) Risco físico ou à saúde (vazamento forte, cheiro de queimado, faísca, gás): contenção de segurança primeiro (registro geral, disjuntor) e equipe já (answer_and_handoff, urgência high)");
+      expect(p).toContain("(a) Diante de perigo imediato claramente comunicado, priorize a proteção das pessoas e a contenção do dano pelo meio mais seguro, sem expor o hóspede a riscos ou atribuir a ele tarefas técnicas. Acione a equipe imediatamente, com urgência alta (answer_and_handoff, urgência high).");
       expect(p).toContain("Risco a alguém vai na hora");
     }
   });

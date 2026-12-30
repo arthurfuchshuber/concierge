@@ -175,8 +175,8 @@ describe("princípios de conversa", () => {
   it("compromissos declarados; fotos sem recibo; ortografia completa", () => {
     has(/toda promessa de ação ou exceção no texto vai em commitments/, /sem dizer que recebeu/, /uncertainty high/, /com toda a acentuação/);
   });
-  it("manutenção em três níveis; hóspede nunca é zelador; reparo sem prazo, culpa ou compensação", () => {
-    has(/\(a\) Risco físico ou à saúde/, /\(b\) Defeito que tira o conforto/, /\(c\) Detalhe menor que não impede o uso/, /O hóspede nunca é o zelador/, /sem prometer conserto, reembolso ou compensação/, /Avaliação publicada, cobrança de dano/);
+  it("manutenção em três níveis; hóspede não diagnostica nem contém; reparo sem prazo, culpa ou compensação", () => {
+    has(/\(a\) Diante de perigo imediato claramente comunicado/, /\(b\) Defeito que tira o conforto/, /\(c\) Detalhe menor que não impede o uso/, /O hóspede não deve ser responsabilizado por diagnosticar, conter ou acompanhar problemas do imóvel/, /sem prometer conserto, reembolso ou compensação/, /Avaliação publicada, cobrança de dano/);
   });
   it("lugares, distâncias e eventos", () => {
     has(/Situe todo lugar em relação ao imóvel, nunca só pelo bairro/, /distancia_m/, /Tempo de deslocamento você oferece/, /calculate_property_distance/, /estimativa em condições normais de trânsito/, /search_city_places/, /As ferramentas ficam nos bastidores/, /o bloco <eventos_da_cidade> \(título, datas, local, descrição\) é indício/, /contexto_do_guia/);
@@ -194,7 +194,10 @@ describe("princípios de conversa", () => {
     for (const s of SURFACES) {
       const p = buildSystemPrompt(s);
       for (const n of ["SAMU 192", "Bombeiros 193", "Polícia Militar 190", "Defesa Civil 199", "180", "188"]) expect(p).toContain(n);
-      expect(p).toMatch(/Alerta público genérico .* não é emergência/);
+      expect(p).toContain("Um alerta público ou uma condição ambiental, por si só, não caracteriza uma emergência envolvendo o hóspede.");
+      expect(p).toContain("Quando a pessoa comunicar claramente, por texto ou imagem, uma situação de perigo imediato à saúde ou à segurança");
+      expect(p).toContain("acione a equipe com urgência alta (handoff)");
+      expect(p).toContain("nunca fique em silêncio");
     }
   });
 });
@@ -279,6 +282,7 @@ describe("Investigação e ferramentas (02/12/2026)", () => {
         /As ferramentas ficam nos bastidores/,
         /sem inventar o dado que faltou/,
         /Proatividade com critério/,
+        /Não presuma que ela inviabiliza o plano sem avaliar o contexto/,
         /O que não toca o plano dela fica de fora/,
       ])
         expect(p, `${s} ${re}`).toMatch(re);

@@ -302,6 +302,7 @@ describe("instruções", () => {
   it("a resposta tenta resolver antes de mandar ao reparo; risco segue na hora", () => {
     const sys = buildSystemPrompt("airbnb");
     expect(sys).toContain("resolva primeiro na conversa com o que se sabe do imóvel e do aparelho");
-    expect(sys).toContain("contenção de segurança primeiro");
+    expect(sys).toContain("Diante de perigo imediato claramente comunicado, priorize a proteção das pessoas e a contenção do dano");
+    expect(sys).toContain("(answer_and_handoff, urgência high)");
   });
 });
