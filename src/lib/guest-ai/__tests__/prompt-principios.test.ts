@@ -128,7 +128,7 @@ describe("Pilar 4 · horários oficiais, madrugada e decisões", () => {
   });
   it("madrugada, véspera e previsões", () => {
     has(
-      /à noite da data de entrada: fale dela como parte dessa noite, nunca como o dia seguinte/,
+      /à noite da data de entrada: trate-a como parte da noite em curso, nunca como o dia seguinte/,
       /diária de véspera/,
       /agradeça em uma frase e pare/,
       /declare-a em guestEtas com o horário de chegada ao imóvel \(não o do voo\)/,
