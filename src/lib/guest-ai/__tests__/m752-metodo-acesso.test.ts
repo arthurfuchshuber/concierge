@@ -134,7 +134,7 @@ describe("roteiro", () => {
     it(`${surface}: cruza o que o hóspede disse com os fatos do imóvel e, faltando dado de acesso, conduz e encaminha em silêncio`, () => {
       const p = buildSystemPrompt(surface);
       expect(p).toMatch(/Cruze o que a pessoa disse .* com os fatos do imóvel que tocam o assunto e tire a conclusão óbvia/);
-      expect(p).toMatch(/máximo de 1 veículo é uma vaga/);
+      expect(p).toMatch(/Cruze o que a pessoa disse sobre si, o grupo e os planos com os fatos do imóvel/);
       expect(p).toMatch(/encaminhe em silêncio no mesmo turno com a pergunta objetiva à equipe/);
       expect(p).toMatch(/não conte ao hóspede que acionou a equipe e, se ele perguntar, não negue/);
       expect(p).toMatch(/senha só retida pela janela de 24 h não é falta e não chama a equipe/);
@@ -149,7 +149,7 @@ describe("roteiro", () => {
       expect(p).toMatch(/Uma queixa só não prova falha, porque muita gente digita errado/);
       expect(p).toMatch(/acione a equipe então, sem insistir/);
       expect(p).toMatch(/quando o que falta não depende da pessoa/);
-      expect(p).toMatch(/exposto a risco, como não conseguir sair, acione a equipe na hora, sem sequência de diagnóstico/);
+      expect(p).toMatch(/Se alguém estiver exposto a risco, acione a equipe na hora, sem sequência de diagnóstico/);
       expect(p).not.toMatch(/falta de água ou energia, fechadura travada/);
     });
   // 25/12: a IA prometeu "instruções de acesso serão enviadas antes da chegada" sem ninguém ter dito isso na conversa.

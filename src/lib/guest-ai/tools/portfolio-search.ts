@@ -84,7 +84,7 @@ export const queryPortfolio: GuestTool<PortfolioArgs> = {
   spec: {
     name: "query_portfolio",
     description:
-      "Consulta outros imóveis da mesma administração, na mesma cidade, livres no período pedido (exato ou com entrada/saída até 2 dias diferente). Use ativamente sempre que este imóvel não atender o que a pessoa quer: indisponível nas datas, grupo maior que a capacidade, mais quartos ou banheiros, ou uma comodidade que ele não tem ou não tem do jeito pedido (piscina só para o grupo, banheira, churrasqueira, vaga coberta). Devolve nome, capacidade, quartos, banheiros, comodidades principais, áreas externas (natureza: compartilhada ou multiplas_unidades = uso comum entre as unidades do local; unidade_unica_no_endereco = só da reserva), mínimo de noites, link oficial do Airbnb e a diária real quando conhecida. Se nada servir, motivo_sem_opcao diz onde a busca zerou. Ofereça primeiro os de camada mesmo_proprietario; descreva a alternativa só com os dados dela que vieram aqui, diga por que ela atende o desejo da pessoa, cite nome, datas e link exatamente como vieram e nunca prometa disponibilidade além do retorno.",
+      "Consulta outros imóveis da mesma administração, na mesma cidade, livres no período pedido (exato ou com entrada/saída até 2 dias diferente). Use ativamente sempre que este imóvel não atender o que a pessoa quer: indisponível nas datas, grupo maior que a capacidade, mais quartos ou banheiros, ou uma comodidade que ele não tem ou não tem do jeito pedido. Devolve nome, capacidade, quartos, banheiros, comodidades principais, áreas externas (natureza: compartilhada ou multiplas_unidades = uso comum entre as unidades do local; unidade_unica_no_endereco = só da reserva), mínimo de noites, link oficial do Airbnb e a diária real quando conhecida. Se nada servir, motivo_sem_opcao diz onde a busca zerou. Ofereça primeiro os de camada mesmo_proprietario; descreva a alternativa só com os dados dela que vieram aqui, diga por que ela atende o desejo da pessoa, cite nome, datas e link exatamente como vieram e nunca prometa disponibilidade além do retorno.",
     parameters: {
       type: "object",
       properties: {
@@ -92,7 +92,7 @@ export const queryPortfolio: GuestTool<PortfolioArgs> = {
         checkout: { type: "string", description: "Data de saída AAAA-MM-DD (depois da entrada)." },
         guests: { type: "integer", minimum: 1, maximum: PORTFOLIO_MAX_GUESTS, description: "Tamanho do grupo (adultos + crianças), se conhecido." },
         min_bedrooms: { type: "integer", minimum: 1, maximum: 20, description: "Mínimo de quartos, se a pessoa pediu." },
-        amenity: { type: "string", maxLength: 40, description: "Comodidade que a pessoa quer, uma palavra ou expressão curta (ex.: piscina, banheira, churrasqueira, ar-condicionado)." },
+        amenity: { type: "string", maxLength: 40, description: "Comodidade que a pessoa quer, uma palavra ou expressão curta." },
       },
       required: ["checkin", "checkout"],
       additionalProperties: false,
