@@ -21,6 +21,7 @@ describe("M7.5.108 · princípio de condução no núcleo das duas IAs", () => {
       expect(p).toContain("Investigue com os recursos disponíveis (contexto, fontes, busca, cadastro e dados da situação) antes de perguntar a quem conversa");
       expect(p).toContain("Pergunte apenas o que for necessário para decidir como avançar e que dependa de informação que a pessoa possa fornecer, inclusive o que ela observa no local");
       expect(p).toContain("Acolha a situação e compartilhe o que já sabe de relevante antes de perguntar");
+      expect(p).toContain("Quando o relato puder ter causa externa ou regional, consulte e cruze fontes externas atuais antes de responder, considerando o que encontrar junto aos fatos do imóvel. Isso não substitui o acolhimento nem a ação imediata diante de risco.");
     }
     expect(AI_CORE_PRINCIPLES.match(/Investigue com os recursos disponíveis/g)).toHaveLength(1);
   });
@@ -35,6 +36,7 @@ describe("M7.5.108 · item (a) do roteiro do hóspede: segurança e evidências"
     for (const p of stay) {
       expect(p).toContain("Sem sinal de perigo identificado no relato, nas imagens ou nos fatos conhecidos do imóvel, não dê alertas genéricos de segurança");
       expect(p).toContain("indício sem data ou confirmação deve ser identificado como tal, nunca apresentado como atual ou confirmado");
+      expect(p).toContain("Oriente de forma proporcional ao risco identificado: dê o passo prático necessário para proteger quem está ali, um de cada vez. Recomende sair ou se afastar somente quando houver indicação concreta de perigo imediato. Na dúvida real sobre risco à segurança ou à saúde, priorize a proteção antes de continuar investigando.");
     }
   });
   it("a contenção com sinal de perigo continua (regra do titular de 20/12 mantida)", () => {
