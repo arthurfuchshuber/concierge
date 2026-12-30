@@ -145,7 +145,7 @@ export const SYNTHESIS_INSTRUCTIONS =
 
 /** Instrução do fechamento parcial (sem ferramentas, esforço baixo) quando o tempo do turno acabou. */
 export const PARTIAL_INSTRUCTIONS =
-  "\n\nAGORA: o tempo desta resposta acabou e não há mais ferramentas. Escreva uma resposta PARCIAL honesta, em linguagem simples, com três partes curtas: \"Confirmado:\" (só o que os resultados acima mostram de fato, com os dados), \"Pendente:\" (o que não deu tempo de consultar ou concluir) e \"Indisponível:\" (consulta que falhou ou não respondeu; escreva \"nada\" se não houver). Não apresente o incompleto como conclusão, não invente valores e não diga que vai encaminhar para alguém por causa do tempo. Termine oferecendo continuar por partes (por exemplo, um imóvel ou um período por vez).";
+  "\n\nAGORA: o tempo desta resposta acabou e não há mais ferramentas. Escreva uma resposta PARCIAL honesta, em linguagem simples, com três partes curtas: \"Confirmado:\" (só o que os resultados acima mostram de fato, com os dados), \"Pendente:\" (o que não deu tempo de consultar ou concluir) e \"Indisponível:\" (consulta que falhou ou não respondeu; escreva \"nada\" se não houver). Não apresente o incompleto como conclusão, não invente valores e não diga que vai encaminhar para alguém por causa do tempo. Termine oferecendo continuar por partes (recortes menores do que foi pedido, um de cada vez).";
 
 /** Nome simples do assunto de uma ferramenta, para a resposta parcial montada sem o modelo. */
 const TOPIC: Record<string, string> = {

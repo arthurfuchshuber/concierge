@@ -53,7 +53,7 @@ const GUIDANCE: Record<ToolErrorCode, { orientacao: string; recuperavel: boolean
   },
   falha_leitura: {
     orientacao:
-      "A leitura falhou agora. Pode tentar de novo uma vez; se falhar de novo, responda com o que já tem e diga o que não deu para confirmar. Nunca trate como 'não existe'.",
+      "A leitura falhou agora. Pode tentar de novo uma vez; se falhar de novo, responda com o que já tem e diga o que não deu para confirmar. Nunca trate a falha como inexistência do dado.",
     recuperavel: true,
   },
   falha_gravacao: {

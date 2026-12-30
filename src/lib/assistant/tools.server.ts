@@ -326,13 +326,13 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     {
       name: "listar_imoveis",
       description:
-        "Lista/procura os imóveis que este usuário pode ver, com cidade, endereço, proprietário e link do mapa. A busca é aproximada: aceita nome do imóvel, NOME DO PROPRIETÁRIO, rua, bairro ou cidade, palavras soltas e com erro de digitação (ex.: 'Florata Arthur'). Use antes de qualquer outra ferramenta que precise do imóvel. Se vier 1 resultado, siga com ele dizendo qual escolheu; 2 a 5, pergunte qual; 0, use `sugestoes` ou pergunte nome, bairro ou proprietário. Não repita a mesma busca.",
+        "Lista/procura os imóveis que este usuário pode ver, com cidade, endereço, proprietário e link do mapa. A busca é aproximada: aceita nome do imóvel, NOME DO PROPRIETÁRIO, rua, bairro ou cidade, palavras soltas e com erro de digitação. Use antes de qualquer outra ferramenta que precise do imóvel. Se vier 1 resultado, siga com ele dizendo qual escolheu; 2 a 5, pergunte qual; 0, use `sugestoes` ou pergunte nome, bairro ou proprietário. Não repita a mesma busca.",
       parameters: schema(
         {
           busca: {
             type: ["string", "null"],
             description:
-              'Palavras do jeito que a pessoa escreveu (nome, proprietário, endereço), ex.: "Florata Arthur" ou "105". Null lista todos.',
+              'Palavras do jeito que a pessoa escreveu (nome, proprietário, endereço). Null lista todos.',
           },
         },
         ["busca"],
@@ -371,7 +371,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     {
       name: "agenda",
       description:
-        "Chegadas (check-in) ou saídas/limpezas (check-out) do período. Use para perguntas como 'quantas limpezas tenho amanhã' ou 'quem chega hoje'. Cada item traz `horario` e `horarioOrigem`: 'informado' quando alguém de fato definiu aquele horário, 'padrao' quando é apenas o horário padrão do imóvel e ninguém informou nada. Nas chegadas de hoje e de amanhã ainda sem entrada, `situacao` traz o que o sistema registra agora sobre o imóvel (preparo, reparos pendentes), cada fato com `limiteDoRegistro`: o que ele não prova. `horarioInformadoPor` = quem disse; previsão do hóspede não é autorização. `saidaTardiaAutorizadaAte` = saída tardia aprovada pela equipe; `nao_lido` = não deu para ler.",
+        "Chegadas (check-in) ou saídas/limpezas (check-out) do período. Use para saber quem chega, quem sai e quais limpezas o período tem. Cada item traz `horario` e `horarioOrigem`: 'informado' quando alguém de fato definiu aquele horário, 'padrao' quando é apenas o horário padrão do imóvel e ninguém informou nada. Nas chegadas de hoje e de amanhã ainda sem entrada, `situacao` traz o que o sistema registra agora sobre o imóvel (preparo, reparos pendentes), cada fato com `limiteDoRegistro`: o que ele não prova. `horarioInformadoPor` = quem disse; previsão do hóspede não é autorização. `saidaTardiaAutorizadaAte` = saída tardia aprovada pela equipe; `nao_lido` = não deu para ler.",
       parameters: schema(
         {
           tipo: { type: "string", enum: ["chegadas", "saidas"] },
@@ -545,7 +545,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           recorrenciaDias: {
             type: ["integer", "null"],
             description:
-              'Repete a pendência a cada N dias. Ex.: "trocar filtro a cada 90 dias" → 90; "revisão mensal" → 30. Null quando é uma pendência única. Ao concluir, ela volta pendente sozinha com o prazo N dias à frente.',
+              'Repete a pendência a cada N dias. Converta para dias o intervalo que a pessoa disse (um mês conta como 30). Null quando é uma pendência única. Ao concluir, ela volta pendente sozinha com o prazo N dias à frente.',
           },
           mostrarNaLimpeza: {
             type: ["boolean", "null"],
@@ -641,7 +641,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       name: "preparar_criar_pendencia_em_lote",
       description:
         "Monta (SEM gravar) a MESMA pendência em VÁRIOS imóveis de uma vez, com UMA única confirmação. Use sempre que o " +
-        "pedido cobrir mais de um imóvel — 'em todos os imóveis', 'em todos os studios', 'nos imóveis do proprietário X'. " +
+        "pedido cobrir mais de um imóvel: todos, um grupo reconhecido pelo nome ou os de um proprietário. " +
         "NUNCA faça um imóvel por vez pedindo confirmação a cada um. A ferramenta já verifica pendências parecidas e deixa " +
         "de fora os imóveis que já têm uma; ela devolve essa lista para você AVISAR a pessoa e perguntar se quer duplicar.",
       parameters: schema(
@@ -662,7 +662,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           busca: {
             type: ["string", "null"],
             description:
-              "Filtra os imóveis pelo nome (ex.: 'studio'). Null = TODOS os imóveis que a pessoa pode ver.",
+              "Filtra os imóveis por um trecho do nome. Null = TODOS os imóveis que a pessoa pode ver.",
           },
           incluirDuplicados: {
             type: "boolean",
@@ -870,10 +870,10 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       name: "preparar_acao_em_lote_pendencias",
       description:
         "Monta (SEM gravar) uma ação sobre VÁRIAS pendências ao mesmo tempo: arquivar, reabrir ou EXCLUIR DEFINITIVAMENTE. " +
-        "Use sempre que o pedido cobrir mais de uma pendência ('remova todas', 'apague as que você criou', 'arquive as de limpeza'). " +
+        "Use sempre que o pedido cobrir mais de uma pendência. " +
         "É PROIBIDO fazer uma por vez pedindo confirmação a cada uma. " +
-        "ARQUIVAR tira da lista mas mantém a linha no banco; EXCLUIR apaga de verdade e não tem desfazer — quando a pessoa disser " +
-        "'excluir', 'apagar', 'remover de vez' ou '100%', use excluir, não arquivar. A ferramenta devolve a lista do que será " +
+        "ARQUIVAR tira da lista mas mantém a linha no banco; EXCLUIR apaga de verdade e não tem desfazer — quando a intenção da " +
+        "pessoa é apagar de vez, e não só tirar da lista, use excluir, não arquivar. A ferramenta devolve a lista do que será " +
         "afetado: diga quantas e quais são antes de a pessoa confirmar.",
       parameters: schema(
         {
@@ -881,7 +881,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
           busca: {
             type: ["string", "null"],
             description:
-              "Filtra pelo título da pendência (ex.: 'limpeza dos filtros'). Null = todas as pendências do estado escolhido.",
+              "Filtra pelo título da pendência. Null = todas as pendências do estado escolhido.",
           },
           imovel: {
             type: ["string", "null"],
@@ -1063,7 +1063,7 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
     {
       name: "preparar_definir_previsao",
       description:
-        'Monta (SEM gravar) a DATA e/ou o HORÁRIO PREVISTOS de uma chegada ou saída — a mesma faixa "Previsto Check-in/Checkout" do card. Use para pedidos como "o hóspede do 105 avisou que chega às 22h" ou "o checkout do 302 vai ser amanhã". Use `agenda` antes para obter logId/reservationId. Passar null num campo LIMPA aquele campo. A pessoa confirma na tela.',
+        'Monta (SEM gravar) a DATA e/ou o HORÁRIO PREVISTOS de uma chegada ou saída — a mesma faixa "Previsto Check-in/Checkout" do card. Use quando a pessoa informar a data ou a hora em que uma chegada ou saída vai acontecer. Use `agenda` antes para obter logId/reservationId. Passar null num campo LIMPA aquele campo. A pessoa confirma na tela.',
       parameters: schema(
         {
           logId: { type: ["string", "null"] },
@@ -1325,8 +1325,8 @@ export function buildAssistantTools(ctx: AssistantToolContext): AgentTool[] {
       description:
         "Liga ou desliga a confirmação automática das ações DESTE usuário. Ligada, tudo que você preparar é gravado na hora, " +
         "sem o cartão de confirmação — e a preferência fica memorizada para as próximas conversas. Use SEMPRE que a pessoa " +
-        "pedir para dispensar/parar de pedir confirmação, confiar em você, agir direto, e também quando ela pedir o contrário " +
-        "('volte a me perguntar antes'). Não pergunte se pode: a pessoa já pediu. Depois de chamar, diga em uma linha o que " +
+        "pedir para dispensar/parar de pedir confirmação, confiar em você, agir direto, e também quando ela pedir o contrário. " +
+        "Não pergunte se pode: a pessoa já pediu. Depois de chamar, diga em uma linha o que " +
         "passou a valer e que ela pode reverter quando quiser.",
       parameters: schema(
         {
