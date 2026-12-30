@@ -158,7 +158,7 @@ describe("normalizeToolResult", () => {
       unknown
     >;
     expect(a).toMatchObject({ codigo: "falha_leitura", recuperavel: true });
-    expect(String(a.orientacao)).toMatch(/Nunca trate como 'não existe'/);
+    expect(String(a.orientacao)).toMatch(/Nunca trate a falha como inexistência/);
     const b = normalizeToolResult({
       erro: "Imóvel fora do alcance desta pessoa (ou inexistente).",
       orientacao: "própria",

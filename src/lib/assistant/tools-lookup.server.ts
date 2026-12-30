@@ -97,12 +97,12 @@ export function buildLookupAssistantTools(
     {
       name: "consultar_voo_hospede",
       description:
-        "Situação REAL de um voo pelo código IATA (ex.: LA3456): programado, em voo, pousou, cancelado ou desviado, aeroportos, terminal, horários previstos/estimados/reais e atraso. Sem esta consulta, não afirme horário de voo.",
+        "Situação REAL de um voo pelo código IATA (companhia e número): programado, em voo, pousou, cancelado ou desviado, aeroportos, terminal, horários previstos/estimados/reais e atraso. Sem esta consulta, não afirme horário de voo.",
       parameters: {
         type: "object",
         additionalProperties: false,
         properties: {
-          voo: { type: "string", description: "Código IATA do voo, ex.: LA3456." },
+          voo: { type: "string", description: "Código IATA do voo (companhia e número, sem espaço)." },
           data: {
             type: ["string", "null"],
             description: "Data do voo (AAAA-MM-DD); null se não souber.",
@@ -118,7 +118,7 @@ export function buildLookupAssistantTools(
         if (!parsed)
           return {
             ok: false,
-            erro: "Código de voo inválido. Use o código IATA (ex.: LA3456) e, se informar a data, AAAA-MM-DD.",
+            erro: "Código de voo inválido. Use o código IATA (companhia e número, sem espaço) e, se informar a data, AAAA-MM-DD.",
           };
         if (!env()["AVIATIONSTACK_API_KEY"])
           return { status: "indisponivel", mensagem: MSG_FLIGHT_OFF };
@@ -154,7 +154,7 @@ export function buildLookupAssistantTools(
     {
       name: "buscar_locais_rotas",
       description:
-        "Distância REAL de trajeto da porta do imóvel até um destino (`tipo` = distancia; a pé até 1 km, acima disso de carro, sempre com o tempo estimado de trajeto em trânsito normal) ou lugares próximos reais (`tipo` = locais: farmácia, mercado, restaurante, atração), com nota, se está aberto, a distância e o tempo estimado de cada um. Em `consulta`, o destino (nome/endereço) ou o termo da busca.",
+        "Distância REAL de trajeto da porta do imóvel até um destino (`tipo` = distancia; a pé até 1 km, acima disso de carro, sempre com o tempo estimado de trajeto em trânsito normal) ou lugares próximos reais (`tipo` = locais: estabelecimentos e pontos de interesse), com nota, se está aberto, a distância e o tempo estimado de cada um. Em `consulta`, o destino (nome/endereço) ou o termo da busca.",
       parameters: {
         type: "object",
         additionalProperties: false,
