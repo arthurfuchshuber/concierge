@@ -593,12 +593,16 @@ seguros as (
   select m.id, m.caminho, m.original, m.campo_sql, m.modo, m.motivo_modo_texto, m.todos_literais,
          case
            when m.modo = 'acl' then m.original
-           when m.modo = 'texto' and m.todos_literais and position('''' in m.original) > 0
-             then '[omitido: literal em contexto sensível sem leitura segura do SQL]'
-           when (select v.vestigio from verificacao v where v.id = m.id and v.caminho = m.caminho
-                 order by v.n desc limit 1)
-             then '[omitido: possível segredo não mascarado com segurança]'
-           else m.mascarado
+           else regexp_replace(regexp_replace(
+             case
+               when m.modo = 'texto' and m.todos_literais and position('''' in m.original) > 0
+                 then '[omitido: literal em contexto sensível sem leitura segura do SQL]'
+               when (select v.vestigio from verificacao v where v.id = m.id and v.caminho = m.caminho
+                     order by v.n desc limit 1)
+                 then '[omitido: possível segredo não mascarado com segurança]'
+               else m.mascarado
+             end,
+             '/[*].*$', '[omitido]'), '--[^' || chr(10) || chr(13) || ']*', '--[omitido]', 'g')
          end as texto_seguro
   from mascarados m
 ),
